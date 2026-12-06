@@ -401,84 +401,9 @@ public class GraphRagService {
         out.put("triples", rows);
         // 两种聚合视图（右栏「按关系类型」「按来源文档」）：前端只做展示，分组口径由服务端定，
         // 免得两处各写一套「空谓词归其他」「空来源归未标注」的规则而慢慢漂移。
-        out.put("groupedByPredicate", groupByPredicate(rows));
-        out.put("groupedByDoc", groupByDoc(rows));
+        out.put("groupedByPredicate", GraphTripleGrouper.byPredicate(rows));
+        out.put("groupedByDoc", GraphTripleGrouper.byDoc(rows));
         return out;
-    }
-
-    /**
-     * 按谓词聚合：每组 {@code {predicate, count, facts:[{other, otherId, doc, docId, chunkId, chunkIndex}]}}。
-     * <p>「other」是关系对端的实体名（当前实体在主语位取宾语，反之取主语），前端不必再判方向。
-     * 谓词为空的行归「其他」，不丢数据。组按条数降序、同数按谓词字典序，保证每次刷新顺序稳定。
-     */
-    private static List<Map<String, Object>> groupByPredicate(List<Map<String, Object>> rows) {
-        Map<String, List<Map<String, Object>>> buckets = new LinkedHashMap<>();
-        for (Map<String, Object> r : rows) {
-            String pred = str(r.get("predicate"));
-            buckets.computeIfAbsent(pred.isEmpty() ? "其他" : pred, k -> new ArrayList<>()).add(r);
-        }
-        List<Map<String, Object>> groups = new ArrayList<>();
-        buckets.forEach((pred, list) -> {
-            List<Map<String, Object>> facts = new ArrayList<>();
-            for (Map<String, Object> r : list) {
-                Map<String, Object> f = new LinkedHashMap<>();
-                f.put("other", str(r.get("other")));
-                f.put("otherId", r.get("otherId"));
-                f.put("doc", r.get("doc"));
-                f.put("docId", r.get("docId"));
-                f.put("chunkId", r.get("chunkId"));
-                f.put("chunkIndex", r.get("chunkIndex"));
-                facts.add(f);
-            }
-            Map<String, Object> g = new LinkedHashMap<>();
-            g.put("predicate", pred);
-            g.put("count", list.size());
-            g.put("facts", facts);
-            groups.add(g);
-        });
-        groups.sort(Comparator.<Map<String, Object>>comparingInt(g -> (Integer) g.get("count")).reversed()
-                .thenComparing(g -> (String) g.get("predicate")));
-        return groups;
-    }
-
-    /**
-     * 按来源文档聚合：每组 {@code {doc, docId, count, facts:[{predicate, other, otherId, chunkId, chunkIndex}]}}。
-     * <p>来源文档不可用的行归「来源文档不可用」组（与右栏文案一致）。组按条数降序，
-     * 同数按文档名，保证顺序稳定。
-     */
-    private static List<Map<String, Object>> groupByDoc(List<Map<String, Object>> rows) {
-        Map<String, List<Map<String, Object>>> buckets = new LinkedHashMap<>();
-        for (Map<String, Object> r : rows) {
-            String doc = str(r.get("doc"));
-            buckets.computeIfAbsent(doc.isEmpty() ? "来源文档不可用" : doc, k -> new ArrayList<>()).add(r);
-        }
-        List<Map<String, Object>> groups = new ArrayList<>();
-        buckets.forEach((doc, list) -> {
-            List<Map<String, Object>> facts = new ArrayList<>();
-            for (Map<String, Object> r : list) {
-                Map<String, Object> f = new LinkedHashMap<>();
-                f.put("predicate", str(r.get("predicate")));
-                f.put("other", str(r.get("other")));
-                f.put("otherId", r.get("otherId"));
-                f.put("chunkId", r.get("chunkId"));
-                f.put("chunkIndex", r.get("chunkIndex"));
-                facts.add(f);
-            }
-            Map<String, Object> g = new LinkedHashMap<>();
-            g.put("doc", doc);
-            g.put("docId", list.get(0).get("docId"));
-            g.put("count", list.size());
-            g.put("facts", facts);
-            groups.add(g);
-        });
-        groups.sort(Comparator.<Map<String, Object>>comparingInt(g -> (Integer) g.get("count")).reversed()
-                .thenComparing(g -> (String) g.get("doc")));
-        return groups;
-    }
-
-    /** 空值安全的字符串取值（分组键用） */
-    private static String str(Object v) {
-        return v == null ? "" : String.valueOf(v).trim();
     }
 
     /**
