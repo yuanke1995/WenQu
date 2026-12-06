@@ -256,8 +256,8 @@ public class KnowledgeBaseController {
         return ResultJson.ok(Map.of("id", id));
     }
 
-    @Operation(summary = "导出知识库", description = "打包为 zip（manifest.json + 各文档源文件；url 文档带源地址不带文件）。"
-            + "只带源料不带产物——向量按导入库的绑定重嵌，知识块随解析重算。仅创建者可导")
+    @Operation(summary = "导出知识库", description = "打包为 zip：各文档源文件平铺在根目录、按原文件名（网页文档为抓取的 HTML 快照）。"
+            + "只出纯文件，不带清单，任何工具可直接使用；只带源料不带产物——向量按导入库的绑定重嵌，知识块随解析重算。仅创建者可导")
     @Permission("kb:export")
     @GetMapping("/{id}/export")
     public void export(@PathVariable("id") String id, jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {

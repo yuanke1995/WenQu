@@ -105,7 +105,7 @@
                       <a-menu-item key="probe">试检索</a-menu-item>
                       <a-menu-item v-if="canManage(kb)" key="edit">编辑设置</a-menu-item>
                       <a-menu-item v-if="canManage(kb) && kb.builtin !== 1" key="graph">知识图谱</a-menu-item>
-                      <a-menu-item v-if="canManage(kb) && kb.builtin !== 1" key="export">导出 zip</a-menu-item>
+                      <a-menu-item v-if="canManage(kb) && kb.builtin !== 1" key="export">导出文档</a-menu-item>
                       <a-menu-item v-if="kb.archived !== 1" key="copy">复制为模板</a-menu-item>
                       <a-menu-divider v-if="canManage(kb) && kb.isDefault !== 1 && kb.builtin !== 1" />
                       <a-menu-item v-if="canManage(kb) && kb.isDefault !== 1 && kb.builtin !== 1" key="archive">

@@ -896,7 +896,7 @@ export const updateKnowledgeBase = (id, body) => request(`/kb/${id}`, { method: 
 /** 删除知识库（默认库或库内仍有文档时后端会拒绝并返回原因） */
 export const deleteKnowledgeBase = id => request(`/kb/${id}`, { method: 'DELETE' })
 
-/** 导出知识库为 zip（manifest + 各文档源文件；url 文档带源地址）并触发浏览器下载 */
+/** 导出知识库为 zip（纯文件：各文档源文件平铺、按原名，不带清单）并触发浏览器下载 */
 export async function exportKnowledgeBase (id, kbName) {
   const r = await fetch(`${BASE}/kb/${id}/export`, { headers: authHeaders() })
   if (!r.ok) {

@@ -1,8 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.common.DuplicateUploadException;
@@ -36,12 +33,13 @@ import java.util.zip.ZipOutputStream;
 /**
  * 知识库资料的导出与导入。
  * <p>
- * <b>导出</b>：单库打包为 zip——manifest.json（库元信息 + 文档清单含标签/描述/url 源）+
- * files/ 下各文档的源文件。**只带源料不带产物**（向量/知识块/图片描述不出包）：产物可由源重算，
- * 且向量绑定目标库的向量模型，跨实例环境不同，重放旧向量只会有害。
+ * <b>导出</b>：单库打包为 zip，**只出纯文件**——各文档的源文件平铺在根目录、按原文件名命名，
+ * 不带清单也不带目录结构，拿去任何工具都能直接用。**只带源料不带产物**（向量/知识块/图片描述
+ * 不出包）：产物可由源重算，且向量绑定目标库的向量模型，跨实例环境不同，重放旧向量只会有害。
+ * 代价是不带标签/描述/网页源地址——导回问渠时这些元信息会丢。
  * <p>
- * <b>导入</b>：接受的输入不限于自家导出的包——散选文档、任意只装文档的压缩包、
- * 问渠导出包（含 manifest，额外还原标签/描述/url 源）都能进。摊平与格式准入见
+ * <b>导入</b>：接受的输入不限于自家导出的包——散选文档、任意只装文档的压缩包都能进
+ * （老版本导出的含 manifest 的包也仍按清单还原标签/描述/url 源）。摊平与格式准入见
  * {@link KbArchiveExpander}；本类只负责「按冲突策略逐篇递交上传管线」：
  * 解析/分块/向量化/索引全自动，向量按目标库绑定的向量模型重新嵌入。
  * 同名 upsert 语义与网页上传一致——重复导入同一批文件是安全的。
@@ -74,8 +72,13 @@ public class KbTransferService {
     // ==================== 导出 ====================
 
     /**
-     * 导出知识库为 zip 写入输出流（生效文档，含回收站外全部；url 文档不带源文件、带源地址）。
-     * 字节流式写，不落盘中转；单个源文件缺失跳过并在 manifest 标 missingSourceFile（导入侧按说明重建）。
+     * 导出知识库为 zip 写入输出流（生效文档，回收站外全部）。
+     * <p>
+     * **只出纯文件**：包内就是各文档的源文件本身，平铺在根目录、按原文件名命名——不带 manifest、
+     * 不带目录结构，拿去任何工具里都能直接用。网页导入的文档导出抓取时的 HTML 快照（补 .html 后缀）。
+     * 代价是不再携带标签/描述/网页源地址，导回问渠时这些元信息会丢；要完整还原元信息请用同库备份。
+     * <p>
+     * 重名（同名文档/快照与文件撞名）后者加「 (2)」序号；源文件缺失的跳过并计数，不静默少几篇。
      */
     public String exportZip(String kbId, OutputStream out) {
         KnowledgeBase kb = kbOf(kbId);
@@ -83,55 +86,66 @@ public class KbTransferService {
                 .eq(AiDocument::getKbId, kbId)
                 .eq(AiDocument::getDeleted, 0)
                 .orderByAsc(AiDocument::getCreateTime));
+        Set<String> usedNames = new HashSet<>();
         int exported = 0;
         int skippedFiles = 0;
         try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
-            JSONArray docArr = new JSONArray();
             for (AiDocument d : docs) {
-                JSONObject o = new JSONObject(new LinkedHashMap<>());
-                o.put("fileName", d.getFileName());
-                o.put("fileType", d.getFileType());
-                o.put("description", d.getDescription());
-                o.put("tags", d.getTags());
-                o.put("sourceUrl", d.getSourceUrl());
-                o.put("fileSize", d.getFileSize());
-                String entry = null;
-                if (d.getFileType() != null && !"url".equalsIgnoreCase(d.getFileType())) {
-                    Path src = Paths.get(properties.getImages().getDir(), "files", d.getId(),
-                            FileNameSanitizer.sanitize(d.getFileName() == null ? "unnamed" : d.getFileName()));
-                    if (Files.exists(src) && Files.size(src) <= KbArchiveExpander.MAX_FILE_BYTES) {
-                        entry = "files/" + d.getId() + "/" + FileNameSanitizer.sanitize(
-                                d.getFileName() == null ? "unnamed" : d.getFileName());
-                        zip.putNextEntry(new ZipEntry(entry));
-                        Files.copy(src, zip);
-                        zip.closeEntry();
-                    } else {
-                        skippedFiles++;
-                        o.put("missingSourceFile", true);
-                    }
+                Path src = sourceFileOf(d);
+                if (src == null) {
+                    skippedFiles++;
+                    continue;
                 }
-                o.put("entry", entry);
-                docArr.add(o);
+                String entry = uniqueEntryName(exportNameOf(d), usedNames);
+                zip.putNextEntry(new ZipEntry(entry));
+                Files.copy(src, zip);
+                zip.closeEntry();
                 exported++;
             }
-            JSONObject manifest = new JSONObject(new LinkedHashMap<>());
-            manifest.put("format", "wenqu-kb-export");
-            manifest.put("version", 1);
-            manifest.put("exportedAt", java.time.LocalDateTime.now().toString());
-            manifest.put("kb", Map.of(
-                    "name", kb.getName() == null ? "" : kb.getName(),
-                    "description", kb.getDescription() == null ? "" : kb.getDescription()));
-            manifest.put("documents", docArr);
-            zip.putNextEntry(new ZipEntry("manifest.json"));
-            zip.write(JSON.toJSONString(manifest, com.alibaba.fastjson2.JSONWriter.Feature.PrettyFormat)
-                    .getBytes(StandardCharsets.UTF_8));
-            zip.closeEntry();
         } catch (IOException e) {
             throw new BizException("导出打包失败：" + e.getMessage());
         }
         audit.record("[AUDIT] 知识库导出 operator={} kbId={} docs={} skippedFiles={}",
                 com.wenqu.ai.util.RequestUser.uid(), kbId, exported, skippedFiles);
         return "已导出 " + exported + " 个文档" + (skippedFiles > 0 ? "（" + skippedFiles + " 个源文件缺失未打包）" : "");
+    }
+
+    /** 文档源文件路径；不存在或超出单篇上限返回 null（调用方按跳过计数） */
+    private Path sourceFileOf(AiDocument d) {
+        String fileName = d.getFileName() == null ? "unnamed" : d.getFileName();
+        Path src = Paths.get(properties.getImages().getDir(), "files", d.getId(),
+                FileNameSanitizer.sanitize(fileName));
+        try {
+            return Files.exists(src) && Files.size(src) <= KbArchiveExpander.MAX_FILE_BYTES ? src : null;
+        } catch (IOException e) {
+            log.warn("[KbExport] 源文件读取失败 docId={} error={}", d.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 导出条目名 = 原文件名；网页文档的源文件是抓取时的 HTML 快照、文档名是页面标题（无扩展名），
+     * 补 .html 让解压后能直接打开；已有扩展名的按原名。
+     */
+    private String exportNameOf(AiDocument d) {
+        String name = FileNameSanitizer.sanitize(d.getFileName() == null ? "unnamed" : d.getFileName(), 180);
+        if ("url".equalsIgnoreCase(d.getFileType()) && !name.contains(".")) {
+            return name + ".html";
+        }
+        return name;
+    }
+
+    /** 包内重名去重：同名后者加「 (2)」「 (3)」…（保留扩展名） */
+    private String uniqueEntryName(String name, Set<String> used) {
+        if (used.add(name.toLowerCase(java.util.Locale.ROOT))) return name;
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        String ext = dot > 0 ? name.substring(dot) : "";
+        for (int i = 2; i < 1000; i++) {
+            String candidate = stem + " (" + i + ")" + ext;
+            if (used.add(candidate.toLowerCase(java.util.Locale.ROOT))) return candidate;
+        }
+        return name;
     }
 
     // ==================== 导入 ====================
