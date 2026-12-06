@@ -1,5 +1,5 @@
 <template>
-  <div v-if="show" class="ans-head" :class="{ 'is-warn': warn, 'is-run': running, 'no-id': !hasIdentity }">
+  <div v-if="show" ref="headEl" class="ans-head" :class="{ 'is-warn': warn, 'is-run': running, 'no-id': !hasIdentity }">
     <span v-if="agent" class="ah-ava"><AgentAvatar :agent="agent" :size="26" /></span>
     <div class="ah-id">
       <div v-if="hasIdentity" class="ah-name">
@@ -33,13 +33,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { DownOutlined } from '@ant-design/icons-vue'
 import AgentAvatar from './AgentAvatar.vue'
 import AnswerOutline from './AnswerOutline.vue'
 import TraceWave from './TraceWave.vue'
 import { turnShow, turnOpen, toggleTurn, turnHead, turnToggleable, turnWarn, turnExpandable, holdTick } from '../chat/projections'
 import { roundSteps } from '../chat/roundSummary'
+import { revealMargin, scrollerOf } from '../chat/turnReveal'
 
 const props = defineProps({
   m: { type: Object, required: true },
@@ -66,7 +67,28 @@ const steps = computed(() => roundSteps(props.m))
 const stepCount = computed(() => (turnExpandable(props.m) ? steps.value.length : 0))
 const failCount = computed(() => steps.value.filter(t => t.status === 'error').length)
 
-const onToggle = () => { toggleTurn(props.m) }
+const headEl = ref(null)
+
+// 展开时把过程块滚到吸顶头正下方：按钮在吸顶头里、内容在正文顶，长回答滚到中段时
+// 点开的内容在屏幕上方，不补这一下就得自己往上翻。收起不滚——收起时正文才是要看的东西。
+// 用 msgIndex 限定到本条消息的 .md，避免同一屏里别轮的过程块被误滚。
+const revealProcess = async () => {
+  await nextTick()
+  const headNode = headEl.value
+  const block = headNode && headNode.closest('.msg-block')
+    ?.querySelector(`.md[data-msg-index="${props.msgIndex}"] .tl-turn-process`)
+  if (!block || typeof block.scrollIntoView !== 'function') return
+  const sc = scrollerOf(headNode)
+  const padTop = sc ? (parseFloat(getComputedStyle(sc).paddingTop) || 0) : 0
+  block.style.scrollMarginTop = revealMargin(padTop, headNode.getBoundingClientRect().height)
+  block.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const onToggle = () => {
+  const wasOpen = open.value
+  toggleTurn(props.m)
+  if (!wasOpen) revealProcess()
+}
 
 // 跑动中这一行是跟着秒走的状态行。原先这口表由 TurnBar 挂；状态行并入回答头后必须在这里补上，
 // 否则「正在溯源，用时 3 秒」会停在第一秒。答完或卸载即摘。
@@ -84,13 +106,13 @@ onBeforeUnmount(() => { if (releaseTick) releaseTick() })
    不需要 IntersectionObserver，也不会盖到下一轮。 */
 .ans-head {
   position: sticky; top: 0; z-index: 6;
-  display: flex; align-items: flex-start; gap: 10px;
+  display: flex; align-items: center; gap: 10px;
   padding: 7px 0 9px; margin: 0 0 12px;
   background: var(--app-panel);
   border-bottom: .5px solid var(--app-border);
 }
 .ah-ava { flex: none; line-height: 0; }
-.ah-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
+.ah-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .ah-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .ah-agent { font-size: 14px; font-weight: 600; color: var(--app-text); white-space: nowrap; }
 .ah-model {

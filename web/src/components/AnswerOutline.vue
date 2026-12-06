@@ -6,13 +6,11 @@
       <span class="ao-n">{{ items.length }}</span>
     </button>
     <div v-if="open" class="ao-pop" role="menu" @click.stop>
-      <div class="ao-head"><span>本条回答</span><span class="ao-head-n">{{ items.length }} 节</span></div>
       <button v-for="(it, idx) in items" :key="it.srcIdx" type="button" class="ao-row"
               :class="{ on: it.srcIdx === activeIdx, h3: it.level >= 4 }" role="menuitem" @click="jump(it)">
         <span class="ao-no">{{ String(idx + 1).padStart(2, '0') }}</span>
         <span class="ao-txt" :title="it.text">{{ it.text }}</span>
       </button>
-      <div class="ao-foot">点一节跳到该段；正文标题已可直接深链</div>
     </div>
   </span>
 </template>
@@ -159,12 +157,6 @@ onBeforeUnmount(() => {
   border-radius: 10px; box-shadow: var(--app-shadow-lg, 0 12px 32px rgba(16, 24, 40, .12));
   padding: 5px;
 }
-.ao-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 6px 8px 7px; font-size: 10.5px; color: var(--app-text3);
-  border-bottom: .5px solid var(--app-border); margin-bottom: 4px;
-}
-.ao-head-n { font-variant-numeric: tabular-nums; }
 .ao-row {
   display: flex; align-items: center; gap: 8px; width: 100%;
   padding: 6px 8px; border: 0; border-radius: 6px; background: transparent;
@@ -179,10 +171,6 @@ onBeforeUnmount(() => {
 }
 .ao-row.on .ao-no { color: var(--app-accent); }
 .ao-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ao-foot {
-  margin-top: 4px; padding: 6px 8px 4px; border-top: .5px solid var(--app-border);
-  font-size: 9.5px; color: var(--app-text3);
-}
 @media (max-width: 768px) {
   .ao-pop { width: min(286px, calc(100vw - 40px)); }
   .ao-btn { min-height: 32px; }

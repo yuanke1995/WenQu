@@ -11,6 +11,15 @@ test('工具摘要：白名单字段优先，数组转 JSON，非 JSON 纯文本
   assert.equal(toolBrief({ name: 'x' }), '')
 })
 
+test('工具摘要：会话/轮次 UUID 不裸显，检索词照常显示', () => {
+  const sid = '9a6636e91cca49669d26d054415bec96'
+  // 只有 sessionId 时不能退回整串 args，否则 UUID 又从兜底里冒出来
+  assert.equal(toolBrief({ name: 'readConversation', args: JSON.stringify({ sessionId: sid }) }), '')
+  assert.equal(toolBrief({ name: 'session_event_read', args: JSON.stringify({ sessionId: sid, turnId: 'turn-1' }) }), '')
+  // 同一次调用里若有关键词，仍亮关键词而不是 UUID
+  assert.equal(toolBrief({ name: 'searchConversations', args: JSON.stringify({ keyword: '周末', sessionId: sid }) }), '周末')
+})
+
 test('工具摘要：早产卡只报正在生成，带 brief 时前置', () => {
   assert.equal(toolBrief({ preparing: true, chars: 1234 }), '正在生成 1,234 字')
   assert.equal(toolBrief({ preparing: true, chars: 0 }), '正在生成内容')

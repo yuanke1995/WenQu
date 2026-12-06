@@ -497,7 +497,7 @@
               </a-menu>
             </template>
           </a-dropdown>
-          <a-dropdown v-if="!store.memberViewRoot" :open="store.agentPickerOpen" :trigger="['click']" placement="topLeft">
+          <a-dropdown v-if="!store.memberViewRoot" v-model:open="store.agentPickerOpen" :trigger="['click']" placement="topLeft">
           <button class="agent-pill" :class="{ on: !!store.currentAgentId, open: store.agentPickerOpen, 'as-icon': store.isNarrow }"
           title="选择作答的智能体：换人立即生效（下一问起就是它）；不挑就沿用本会话上一问的智能体，新会话用默认助手。模型在右侧选择">
           <AgentAvatar v-if="store.currentAgent" :agent="store.currentAgent" :size="16" />

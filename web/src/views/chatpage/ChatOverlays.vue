@@ -87,7 +87,6 @@
                 <compress-outlined />
                 <span>{{ store.compacting ? '压缩中…' : '压缩上下文' }}</span>
               </button>
-              <div v-if="store.loading && !store.compacting" class="ctxcap-tip">本轮结束后可压缩</div>
             </div>
           </template>
           <div v-else class="ctxcap-empty">该模型未登记上下文窗口，请在「模型供应商」里声明</div>

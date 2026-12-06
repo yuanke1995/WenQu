@@ -8,6 +8,9 @@ import { toolLabel } from './tools.js'
 export const TOOL_BRIEF_KEYS = ['command', 'query', 'path', 'dir', 'filename', 'url', 'kbIds',
   'member_name', 'subject', 'to_member', 'task_id', 'message']
 const SKILL_READ_TOOL_NAMES = new Set(['load_skill_through_path', 'read_skill', 'use_skill'])
+// 会话/轮次 id 是 UUID：裸显在卡片标题上既不友好也无意义（用户关心的是搜了什么词、读了哪段）。
+// 这类字段一律不进摘要；读取类工具因此尾巴留空，标题只留「读取历史对话」。
+const ID_BRIEF_KEYS = new Set(['sessionId', 'turnId', 'parentSessionId'])
 
 const bareSkillNameOf = id => {
   const s = String(id || '').trim()
@@ -66,11 +69,13 @@ export const toolBrief = t => {
     if (Array.isArray(v) && v.length) return oneLine(JSON.stringify(v), 56)
   }
   for (const k of Object.keys(obj)) { // 兜底：第一个非空字符串字段（跳过 content/newString 等大文本）
-    if (k === 'content' || k === 'newString') continue
+    if (k === 'content' || k === 'newString' || ID_BRIEF_KEYS.has(k)) continue
     const v = obj[k]
     if (typeof v === 'string' && v.trim()) return oneLine(v, 56)
   }
-  return oneLine(t.args, 48)
+  // 所有字段都被跳过（如 readConversation 只传了 sessionId）时，绝不能退回整串 args——
+  // 那等于把刚跳过的 UUID 又原样吐出来。
+  return ''
 }
 
 export const prettyIo = s => {

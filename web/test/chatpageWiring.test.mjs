@@ -170,6 +170,17 @@ test('chatpage 里所有单向 :open 的 a-modal / a-drawer 必须带关闭回�
   assert.deepEqual(problems, [], '以下单向 :open 弹窗缺 @cancel/@close/@update:open，点 X 关不掉：\n' + problems.join('\n'))
 })
 
+test('chatpage 里单向 :open 的 a-dropdown 必须带 @update:open（否则点击永远展不开）', () => {
+  // 回归：2026-11 拆分时把智能体胶囊的 `v-model:open="agentPickerOpen"` 误写成 `:open="store.agentPickerOpen"`。
+  // 单向受控下点击触发器只发 update:open 事件，没人把 agentPickerOpen 置 true，下拉永远展不开。
+  // 弹窗有 @cancel 兜底，dropdown 只能靠 v-model:open 或 @update:open 写回。
+  const problems = files.flatMap(file => {
+    const src = readFileSync(file, 'utf8')
+    return missingCloseModals(src, 'dropdown').map(x => `${file}:${x.line} ${x.tag.slice(0, 80)}`)
+  })
+  assert.deepEqual(problems, [], '以下单向 :open 下拉缺 @update:open，点击展不开：\n' + problems.join('\n'))
+})
+
 test('setXxxRef 是 setter 函数，必须调用（store.setXxxRef(el)），不能用 setRef 赋值覆盖', () => {
   // 回归：useEditResend 的 setEditingRef / setEditAttachInputRef 是「把元素写进内部 ref」的 setter，
   // 不是 ref 本身。模板写成 `:ref="el => setRef('setEditAttachInputRef', el)"` 时，
