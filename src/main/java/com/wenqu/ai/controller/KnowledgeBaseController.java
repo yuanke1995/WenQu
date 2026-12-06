@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -270,25 +271,26 @@ public class KnowledgeBaseController {
         response.setHeader("X-Export-Summary", java.net.URLEncoder.encode(summary, java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    @Operation(summary = "导入文档包到知识库", description = "上传导出 zip → 目标库逐文档走既有上传/URL 导入管线（解析/分块/向量化/索引全自动，"
-            + "向量按目标库绑定重嵌）；同名 upsert，重复导入安全。仅创建者可导")
+    @Operation(summary = "导入资料到知识库", description = "上传文档（可多选）或压缩包 → 摊平后逐篇走既有上传/URL 导入管线"
+            + "（解析/分块/向量化/索引全自动，向量按目标库绑定重嵌）；压缩包内的问渠导出包额外还原标签/描述/url 源。"
+            + "同名 upsert，重复导入安全。仅创建者可导")
     @Permission("kb:import")
     @PostMapping("/{id}/import")
-    public ResultJson importZip(@PathVariable("id") String id,
-                                @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file,
-                                @org.springframework.web.bind.annotation.RequestParam(value = "conflictStrategy", required = false) String conflictStrategy) {
+    public ResultJson importFiles(@PathVariable("id") String id,
+                                  @RequestParam("file") MultipartFile[] files,
+                                  @RequestParam(value = "conflictStrategy", required = false) String conflictStrategy) {
         requireManage(mustGet(id));
-        return ResultJson.ok(kbTransferService.importZip(file, id, conflictStrategy));
+        return ResultJson.ok(kbTransferService.importFiles(files, id, conflictStrategy));
     }
 
-    @Operation(summary = "预览导入文档包", description = "只解析 manifest 返回文档清单与同名冲突，不落库、不触发解析；"
+    @Operation(summary = "预览导入清单", description = "只展开清单（压缩包解包、格式准入、目标库同名冲突），不落库、不触发解析；"
             + "前端据此展示清单并让用户选择冲突策略（replace/skip/keepBoth）。仅创建者可导")
     @Permission("kb:import")
     @PostMapping("/{id}/import/preview")
     public ResultJson importPreview(@PathVariable("id") String id,
-                                    @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+                                    @RequestParam("file") MultipartFile[] files) {
         requireManage(mustGet(id));
-        return ResultJson.ok(kbTransferService.previewZip(file, id));
+        return ResultJson.ok(kbTransferService.previewFiles(files, id));
     }
 
     @Operation(summary = "知识库概览", description = "本人可见知识库 + 体检数据：文档状态分布、知识块、90 天命中、"

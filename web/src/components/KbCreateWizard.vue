@@ -83,16 +83,27 @@
 
     <div v-else class="wiz-body wiz-import">
       <div class="wiz-left">
-        <a-upload-dragger :before-upload="onImportFile" :show-upload-list="false" accept=".zip"
+        <a-upload-dragger :before-upload="onImportFile" :show-upload-list="false"
+                          :accept="acceptExts" multiple
                           :disabled="saving || !!createdKb" style="margin-top:0">
           <p class="ant-upload-drag-icon"><inbox-outlined /></p>
-          <p class="ant-upload-text">{{ importFile ? importFile.name : '点击或拖拽 zip 文档包到此处（可选）' }}</p>
-          <p class="ant-upload-hint">不选也可以先创建空库，稍后从文档管理上传；新库没有同名冲突</p>
+          <p class="ant-upload-text">点击或拖拽文件到此处，可多选（可选）</p>
+          <p class="ant-upload-hint">
+            支持 {{ allowedExts.join(' / ') }}，也可上传只装这些文件的 zip；不选也可以先创建空库，稍后从文档管理上传
+          </p>
         </a-upload-dragger>
+        <div v-if="importFiles.length" class="ip-files">
+          <div v-for="(f, i) in importFiles" :key="i" class="ip-file">
+            <file-text-outlined class="ip-ic" />
+            <span class="ip-name" :title="f.name">{{ f.name }}</span>
+            <button class="ip-x" :disabled="saving || importing || !!createdKb" title="移除"
+                    @click="removeImportFile(i)"><close-outlined /></button>
+          </div>
+        </div>
         <div class="import-note">
           导入后按本库参数重新解析、分块、向量化；解析在后台队列执行，可离开页面。
         </div>
-        <!-- 清单预览：创建后才有库 id，故先创建再拉 manifest，冲突策略在开始导入前选择 -->
+        <!-- 清单预览：创建后才有库 id，故先创建再拉清单，冲突策略在开始导入前选择 -->
         <a-spin :spinning="previewing">
           <div v-if="previewError" class="import-err">{{ previewError }}</div>
           <div v-if="preview" class="import-preview">
@@ -100,13 +111,17 @@
               共 <b>{{ preview.total }}</b> 个文档
               <span v-if="preview.conflicts" class="ip-warn">同名冲突 {{ preview.conflicts }}</span>
               <span v-else class="ip-ok">无同名冲突</span>
+              <span v-if="preview.unsupported" class="ip-muted">跳过 {{ preview.unsupported }}</span>
             </div>
             <div class="ip-list">
               <div v-for="d in (preview.documents || []).slice(0, 8)" :key="d.fileName" class="ip-row">
                 <file-text-outlined class="ip-ic" />
                 <span class="ip-name" :title="d.fileName">{{ d.fileName }}</span>
-                <span v-if="d.exists" class="ip-tag">已存在</span>
-                <span v-if="d.missingSourceFile" class="ip-tag err">源文件缺失</span>
+                <span v-if="d.skipReason" class="ip-tag muted">{{ d.skipReason }}</span>
+                <template v-else>
+                  <span v-if="d.exists" class="ip-tag">已存在</span>
+                  <span v-if="d.missingSourceFile" class="ip-tag err">源文件缺失</span>
+                </template>
               </div>
               <div v-if="(preview.documents || []).length > 8" class="ip-more">
                 还有 {{ preview.documents.length - 8 }} 个文件…
@@ -159,7 +174,7 @@
         <div class="preset-row"><span>向量模型</span><b>{{ form.embeddingRef ? '已选择' : '未选择' }}</b></div>
         <div class="preset-row"><span>参数</span><b>{{ seededParams ? '复制原库' : currentTpl.name }}</b></div>
         <div class="preset-row"><span>知识图谱</span><b>{{ form.graphEnabled ? '开启' : '关闭' }}</b></div>
-        <div class="preset-row"><span>资料</span><b>{{ importFile ? importFile.name : '先建空库' }}</b></div>
+        <div class="preset-row"><span>资料</span><b>{{ importFiles.length ? `${importFiles.length} 个文件` : '先建空库' }}</b></div>
         <div class="preset-tip">
           {{ createdKb ? '知识库已创建，可运行自检或继续导入资料。' : '创建后可随时在「编辑设置 → 高级参数」里调整。' }}
         </div>
@@ -173,29 +188,29 @@
       <a-button v-if="step > 1 && !createdKb" @click="step--">上一步</a-button>
       <a-button v-if="step === 1" type="primary" @click="step = 2">下一步</a-button>
       <a-button v-else-if="step === 2" type="primary" @click="step = 3">下一步：导入资料</a-button>
-      <a-button v-else-if="createdKb && importFile && !importResult" type="primary"
+      <a-button v-else-if="createdKb && importFiles.length && !importResult" type="primary"
                 :loading="importing" :disabled="!preview" @click="startImport">
         开始导入（{{ preview?.total ?? '…' }} 个文档）
       </a-button>
       <a-button v-else-if="createdKb" type="primary" @click="emit('update:open', false)">完成</a-button>
       <a-button v-else type="primary" :loading="saving || importing" @click="create">
-        {{ importFile ? '创建并预览清单' : '创建知识库' }}
+        {{ importFiles.length ? '创建并预览清单' : '创建知识库' }}
       </a-button>
     </div>
   </a-modal>
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   AimOutlined, BookOutlined, BulbOutlined, CheckCircleOutlined, CheckOutlined, CloseCircleOutlined,
-  CodeOutlined, CustomerServiceOutlined, FileTextOutlined, InboxOutlined, PlusOutlined,
+  CloseOutlined, CodeOutlined, CustomerServiceOutlined, FileTextOutlined, InboxOutlined, PlusOutlined,
   SafetyCertificateOutlined
 } from '@ant-design/icons-vue'
 import ModelSelect from './ModelSelect.vue'
 import {
-  createKnowledgeBase, importKnowledgeBase, previewKnowledgeBaseImport, probeKnowledgeBase
+  createKnowledgeBase, getRuntimeConfig, importKnowledgeBase, previewKnowledgeBaseImport, probeKnowledgeBase
 } from '../api'
 
 const props = defineProps({
@@ -268,7 +283,7 @@ const step = ref(1)
 const template = ref('law')
 const saving = ref(false)
 const importing = ref(false)
-const importFile = ref(null)
+const importFiles = ref([])
 const importResult = ref(null)
 const createdKb = ref(null)
 const seededParams = ref(null)
@@ -343,7 +358,7 @@ watch(() => props.open, v => {
   form.embeddingRef = ''
   form.graphEnabled = false
   form.graphModelRef = ''
-  importFile.value = null
+  importFiles.value = []
   importResult.value = null
   createdKb.value = null
   seededParams.value = null
@@ -382,14 +397,38 @@ function pick (key) {
   }
 }
 
+/** 支持格式以服务端解析器声明为准（与文档页上传同一份清单）；zip 额外放行 */
+const allowedExts = ref(['csv', 'docx', 'md', 'pdf', 'ppt', 'pptx', 'txt', 'xlsx'])
+const acceptExts = computed(() => ['.zip', ...allowedExts.value.map(e => '.' + e)].join(','))
+
+onMounted(async () => {
+  try {
+    const r = await getRuntimeConfig()
+    const exts = r?.data?.upload?.allowedExts
+    if (Array.isArray(exts) && exts.length) allowedExts.value = exts
+  } catch (e) { /* 保持默认清单 */ }
+})
+
 function onImportFile (file) {
-  if (!/\.zip$/i.test(file.name)) { message.warning('只支持知识库导出 zip 包'); return false }
-  importFile.value = file
+  if (createdKb.value) return false   // 库已创建：清单已按当时的文件算好，不再改
+  const ext = (file.name.split('.').pop() || '').toLowerCase()
+  if (ext !== 'zip' && !allowedExts.value.includes(ext)) {
+    message.warning(`不支持的格式 .${ext}（支持 ${allowedExts.value.join('/')} 或 zip）`)
+    return false
+  }
+  if (importFiles.value.some(f => f.name === file.name && f.size === file.size)) return false
+  importFiles.value.push(file)
   importResult.value = null
   preview.value = null
   previewError.value = ''
   strategy.value = 'replace'
   return false
+}
+
+function removeImportFile (i) {
+  importFiles.value.splice(i, 1)
+  importResult.value = null
+  if (!importFiles.value.length) { preview.value = null; previewError.value = '' }
 }
 
 function paramSummary (raw) {
@@ -426,7 +465,7 @@ async function create () {
     message.success('知识库已创建')
     emit('created', kb)
     // 有 zip：先拉导入清单给用户确认冲突策略；没有 zip：留在向导里跑建库后自检
-    if (importFile.value) await loadPreview()
+    if (importFiles.value.length) await loadPreview()
   } catch (e) {
     message.error(e.message || '创建失败')
   } finally {
@@ -435,27 +474,27 @@ async function create () {
 }
 
 async function loadPreview () {
-  if (!createdKb.value?.id || !importFile.value) return
+  if (!createdKb.value?.id || !importFiles.value.length) return
   previewing.value = true
   previewError.value = ''
   try {
-    const r = await previewKnowledgeBaseImport(createdKb.value.id, importFile.value)
-    if (r.success === false) { previewError.value = r.msg || '读取导出包失败'; return }
+    const r = await previewKnowledgeBaseImport(createdKb.value.id, importFiles.value)
+    if (r.success === false) { previewError.value = r.msg || '读取文件失败'; return }
     preview.value = r.data || null
     if (preview.value?.conflicts) strategy.value = 'replace'
   } catch (e) {
     preview.value = null
-    previewError.value = e.message || '读取导出包失败'
+    previewError.value = e.message || '读取文件失败'
   } finally {
     previewing.value = false
   }
 }
 
 async function startImport () {
-  if (!createdKb.value?.id || !importFile.value || importing.value) return
+  if (!createdKb.value?.id || !importFiles.value.length || importing.value) return
   importing.value = true
   try {
-    const ir = await importKnowledgeBase(createdKb.value.id, importFile.value, strategy.value)
+    const ir = await importKnowledgeBase(createdKb.value.id, importFiles.value, strategy.value)
     if (ir.success === false) {
       message.error(ir.msg || '导入失败，可稍后到文档管理重试')
       return
@@ -574,6 +613,13 @@ async function runSelfCheck () {
 .ip-tag { flex: none; font-size: 9.5px; color: var(--app-warn-text); background: var(--app-warn-weak);
   border-radius: 3px; padding: 1px 5px; }
 .ip-tag.err { color: var(--app-danger); background: var(--app-danger-weak); }
+.ip-tag.muted { color: var(--app-text3); background: var(--app-panel-2); }
+.ip-muted { color: var(--app-text3); }
+.ip-files { margin-top: 8px; border: 1px solid var(--app-border); border-radius: 6px; max-height: 110px; overflow-y: auto; }
+.ip-file { display: flex; align-items: center; gap: 7px; padding: 4px 10px; font-size: 11px; }
+.ip-file + .ip-file { border-top: 1px solid var(--app-border); }
+.ip-x { border: 0; background: none; color: var(--app-text3); cursor: pointer; padding: 0 2px; }
+.ip-x:hover { color: var(--app-danger); }
 .ip-more { padding: 6px 10px; border-top: 1px solid var(--app-border); font-size: 10.5px; color: var(--app-text3); }
 .conflict-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--app-border);
   background: var(--app-warn-weak); font-size: 11.5px; color: var(--app-text2); }

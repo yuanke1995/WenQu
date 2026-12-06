@@ -907,18 +907,23 @@ export async function exportKnowledgeBase (id, kbName) {
   saveBlob(await r.blob(), (kbName || '知识库') + '.zip')
 }
 
-/** 导入文档包（导出 zip）到目标知识库：逐文档走既有解析管线，返回逐条结果；
+/** 导入资料到知识库：files 可为多篇文档或压缩包（问渠导出的包也在此导入），摊平后逐篇走解析管线；
  *  conflictStrategy: replace(默认)/skip/keepBoth */
-export function importKnowledgeBase (kbId, file, conflictStrategy = 'replace') {
+export function importKnowledgeBase (kbId, files, conflictStrategy = 'replace') {
   const fd = new FormData()
-  fd.append('file', file)
+  asFileList(files).forEach(f => fd.append('file', f))
   return upload(`/kb/${encodeURIComponent(kbId)}/import?conflictStrategy=${encodeURIComponent(conflictStrategy)}`, fd)
 }
-/** 导入前预览：只解析 manifest + 目标库同名冲突，不落库 */
-export function previewKnowledgeBaseImport (kbId, file) {
+/** 导入前预览：只展开清单（解包/格式准入/同名冲突），不落库 */
+export function previewKnowledgeBaseImport (kbId, files) {
   const fd = new FormData()
-  fd.append('file', file)
+  asFileList(files).forEach(f => fd.append('file', f))
   return upload(`/kb/${encodeURIComponent(kbId)}/import/preview`, fd)
+}
+/** 单文件与多文件两种入参统一成数组（调用方既有传单个 File 的写法，也有传数组的） */
+function asFileList (files) {
+  if (!files) return []
+  return Array.isArray(files) ? files : [files]
 }
 /** 知识库概览（含体检数据与归档库） */
 export const getKbOverview = () => request('/kb/overview')

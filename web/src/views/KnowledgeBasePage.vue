@@ -11,7 +11,7 @@
           <a-radio-button value="table"><unordered-list-outlined /></a-radio-button>
         </a-radio-group>
         <button class="app-btn ghost" @click="openImport()">
-          <import-outlined /> 导入文档包
+          <import-outlined /> 导入资料
         </button>
         <button class="app-btn" @click="openWizard()">
           <plus-outlined /> 新建知识库
@@ -173,10 +173,10 @@
 
           <div v-if="!loading && !filtered.length" class="kb-empty">
             <div class="empty-title">没有匹配的知识库</div>
-            <div class="empty-sub">调整筛选，或新建一个知识库 / 导入已有文档包</div>
+            <div class="empty-sub">调整筛选，或新建一个知识库 / 导入资料</div>
             <div class="empty-acts">
               <button class="app-btn" @click="openWizard()"><plus-outlined /> 新建知识库</button>
-              <button class="app-btn ghost" @click="openImport()"><import-outlined /> 导入文档包</button>
+              <button class="app-btn ghost" @click="openImport()"><import-outlined /> 导入资料</button>
               <button class="app-btn ghost" @click="openWizard()"><bulb-outlined /> 从模板开始</button>
             </div>
           </div>
