@@ -98,7 +98,6 @@
 > 带 ✅ 的是本轮已定，未标注的仍待拍板。
 
 - 线 C 机器身份：把已有 `c_ai_service_account` 升为对外一等主体（先核查 `svc:` uid 在会话归属/配额/租户过滤/沙盒/记忆链路的假设，再给迁移清单）；**不推翻**「API Key 恒绑签发人」的 11-02 拍板，也不上 OAuth2 授权服务器
-- KB 导出导入通用化两路线：纯文档 zip vs Dify 格式
 - 游客审批卡 fail-closed + 数据字典注入
 - 分享安全：P3 费用面 / P4 注入面（P1 ClientIp、P2 share-read 桶已修）
 - 工作区上下文装配 0.4s（延迟线尾巴）
@@ -250,6 +249,8 @@
 | §14 | 移动端 H5（M0~M3 分包/引擎/移动壳/SW + M4~P6 收官） | ✅ |
 
 ### 其他已完成流
+
+- **知识库导入通用化**（2026-12-06，46edebc2）：原「导入文档包」只认问渠自己导出的 zip（必须带 `manifest.json`），换个来源就用不上——用户指出「文档包是问渠自己的概念，不通用」。拍板走「任意 zip + 多选散文件」：新增 `KbArchiveExpander` 负责摊平（散文件原样、压缩包解包展平子目录、`__MACOSX`/`.DS_Store`/`._*` 静默丢弃、压缩包内嵌套 zip 不展开、不支持的扩展名作为「跳过 + 原因」返回而不是静默少几篇、单次 500 篇/单篇 200MB/解压总量 400MB 三道限额），格式准入直接问 `DocumentParser.supports`（解析器增删自动跟随，不另存白名单）；`KbTransferService` 改为 `importFiles/previewFiles`，问渠导出包走原 manifest 路径（额外还原标签/描述/url 源），其余走通用展开，冲突策略（replace/skip/keepBoth）收编一处。端点 `POST /kb/{id}/import`、`/import/preview` 改收 `MultipartFile[]`。前端弹窗/新建向导改多选 + 拖入即列文件清单 + 跳过项显示原因，文案统一「导入资料」；**顺带修真 bug**：多选时 before-upload 逐个触发多个预览请求并发，先发后到的响应把清单覆盖成旧快照（只显示 1 篇），加请求序号只认最后一次。应用内手册 05 同步。验证：`KbArchiveExpanderTest` 9 测绿、`mvn verify` 533 测全绿、前端 681 测 + typecheck + e2e 3/3；隔离库 8090+5802 真机走通散文件/混合 zip/导出包回灌/三种冲突策略/向导第三步。Dify 格式兼容未做（其自身不支持 zip 导入、无公开稳定契约，逆向易漂）。
 
 - **子智能体运行视角**（2026-11-07，41142f14）：实时直播+事后回放落地——收集通道转发白名单加宽（retrieved/artifact/warn/ask_user）、分支收束统一写一条 `type=subagent` 账本事件（挂父会话+父轮，关键帧 ≤240×2000 字，`appendLarge` 200k 上限、payload 列升 MEDIUMTEXT 已 ALTER）、前端 `SubAgentRunFrames.vue` 共用渲染（派遣卡「完整过程」抽屉直播吃 `_frames`/终态账本懒取 + 事件面板 subagent 聚合块）。四轮真机 E2E 全过（直播帧/刷新回放/账本聚合/老消息优雅空态）；**顺带修复**：DSH 平铺行路径原本不挂 SubAgentChatCard，subChat（问它/它的回答）在新口径下不可见——已在平铺行详情挂载，两条路径同构。遗留债：BranchMode(digest/full) 在框架通路未按档分流。
 
