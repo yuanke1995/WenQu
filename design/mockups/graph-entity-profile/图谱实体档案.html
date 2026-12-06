@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 · 图谱实体档案 效果图</title>
+<style>
+/* 令牌与 web/src/views/app.css 完全一致（浅色档），保证效果图与真机同色 */
+:root {
+  --app-bg: #f7f8fa; --app-panel: #ffffff; --app-panel-2: #fafbfc;
+  --app-border: #e6e9ed; --app-border-strong: #d8dde3;
+  --app-text: #1f2329; --app-text2: #5f6570; --app-text3: #98a0aa;
+  --app-accent: #2e6be6; --app-accent-weak: #eef2f7; --app-accent-border: #bcd0f7;
+  --app-danger: #d4552e; --app-ok: #3b8f4e; --app-warn: #c77c14;
+  --app-ok-weak: #eaf5ec; --app-warn-weak: #faf3e6; --app-warn-border: #f0dfb6; --app-warn-text: #a3691b;
+  --app-shadow-lg: 0 12px 32px rgba(16,24,40,.12);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); background: var(--app-bg); color: var(--app-text);
+  font-size: 13px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+button { font-family: var(--font); cursor: pointer; }
+
+.report { max-width: 1180px; margin: 26px auto 60px; background: var(--app-panel);
+  border: 1px solid var(--app-border); border-radius: 16px; box-shadow: var(--app-shadow-lg); overflow: hidden; }
+.cover { padding: 40px 44px 30px; border-bottom: 1px solid var(--app-border);
+  background: linear-gradient(180deg, #fbfcff, #fff); }
+.eyebrow { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; color: var(--app-accent); text-transform: uppercase; }
+.cover h1 { margin: 12px 0 0; font-size: 27px; line-height: 1.3; letter-spacing: -.01em; font-weight: 700; }
+.lede { max-width: 820px; margin: 12px 0 0; color: var(--app-text2); font-size: 13px; line-height: 1.85; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.meta-chip { font-size: 11.5px; color: var(--app-text2); border: 1px solid var(--app-border);
+  background: var(--app-panel); border-radius: 999px; padding: 3px 11px; }
+.meta-chip b { color: var(--app-text); font-weight: 600; }
+
+.scene { padding: 26px 44px 34px; border-bottom: 1px solid var(--app-border); }
+.scene:last-child { border-bottom: 0; }
+.scene-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.scene-no { font-family: var(--mono); font-size: 10.5px; color: var(--app-accent); letter-spacing: .08em; }
+.scene-title { font-size: 15.5px; font-weight: 650; }
+.scene-desc { color: var(--app-text2); font-size: 12.5px; margin: 2px 0 14px; max-width: 900px; }
+
+/* ============ 图谱工作台三栏（与真机同构：228 / 1fr / 338） ============ */
+.workbench { display: flex; gap: 12px; height: 470px; padding: 10px;
+  background: var(--app-bg); border: 1px solid var(--app-border); border-radius: 10px; }
+.wb-left { width: 200px; flex: none; border: 1px solid var(--app-border); border-radius: 8px;
+  background: var(--app-panel); padding: 10px; display: flex; flex-direction: column; overflow: hidden; }
+.wb-search { height: 26px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-panel-2);
+  color: var(--app-text3); font-size: 11px; display: flex; align-items: center; padding: 0 8px; margin-bottom: 8px; }
+.wb-types { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.wb-type { height: 19px; padding: 0 7px; border: 1px solid var(--app-border); border-radius: 999px;
+  background: var(--app-panel-2); font-size: 10px; color: var(--app-text3); display: inline-flex; align-items: center; gap: 4px; }
+.wb-type.on { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); }
+.wb-type i { width: 6px; height: 6px; border-radius: 50%; }
+.wb-sec { display: flex; justify-content: space-between; padding: 0 2px 6px; font-size: 10.5px;
+  font-weight: 600; color: var(--app-text3); letter-spacing: .03em; }
+.wb-entity { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 6px;
+  font-size: 11.5px; color: var(--app-text2); }
+.wb-entity.on { background: var(--app-accent-weak); color: var(--app-accent); font-weight: 500; }
+.wb-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.wb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-deg { font-size: 10px; color: var(--app-text3); }
+
+.wb-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wb-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11px; color: var(--app-text2); }
+.wb-canvas { flex: 1; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel);
+  position: relative; overflow: hidden; }
+.wb-node { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column;
+  align-items: center; gap: 4px; font-size: 10.5px; color: var(--app-text2); }
+.wb-node i { width: 26px; height: 26px; border-radius: 50%; background: var(--app-accent-weak);
+  border: 2px solid var(--app-accent); display: block; }
+.wb-node.dim i { background: var(--app-panel-2); border-color: var(--app-border-strong); }
+.wb-node.focus i { width: 34px; height: 34px; border-width: 3px; box-shadow: 0 0 0 6px rgba(46,107,230,.12); }
+.wb-legend { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 12px; align-items: center;
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 6px; padding: 5px 9px;
+  font-size: 10px; color: var(--app-text3); }
+.wb-legend .lg { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+
+/* ============ 右栏：本次改动的核心 ============ */
+.wb-right { width: 338px; flex: none; border: 1px solid var(--app-border); border-radius: 8px;
+  background: var(--app-panel); padding: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.detail-head { flex: none; display: flex; align-items: center; gap: 9px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--app-border); }
+.detail-avatar { width: 30px; height: 30px; border-radius: 8px; background: var(--app-accent-weak);
+  color: var(--app-accent); font-size: 13px; font-weight: 600; display: flex; align-items: center;
+  justify-content: center; flex: none; }
+.detail-title { flex: 1; min-width: 0; }
+.detail-title .nm { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-title .sub { font-size: 10.5px; color: var(--app-text3); margin-top: 2px; }
+.type-badge { display: inline-block; font-size: 9.5px; padding: 1px 6px; border-radius: 999px;
+  margin-right: 6px; font-weight: 500; }
+.link-btn { border: 0; background: none; color: var(--app-accent); font-size: 11px; padding: 0; }
+
+/* 新增：视图切换 */
+.view-tabs { flex: none; display: flex; gap: 2px; margin: 9px 0 8px; padding: 2px;
+  background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 7px; }
+.view-tab { flex: 1; border: 0; background: none; font-size: 11px; color: var(--app-text2);
+  padding: 4px 0; border-radius: 5px; }
+.view-tab.on { background: var(--app-panel); color: var(--app-text); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+
+.detail-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+
+/* 分组折叠组 */
+.grp { border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel); overflow: hidden; }
+.grp-head { display: flex; align-items: center; gap: 7px; padding: 7px 9px; cursor: pointer;
+  font-size: 11.5px; }
+.grp-head .caret { font-size: 9px; color: var(--app-text3); transition: transform .15s; }
+.grp.open .grp-head .caret { transform: rotate(90deg); }
+.grp-pred { color: var(--app-accent); background: var(--app-accent-weak); border-radius: 3px;
+  padding: 0 5px; font-size: 10px; }
+.grp-name { font-weight: 600; color: var(--app-text); }
+.grp-count { margin-left: auto; font-size: 10px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
+.grp-body { display: none; border-top: 1px dashed var(--app-border); padding: 5px 9px 7px; }
+.grp.open .grp-body { display: block; }
+.fact { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; font-size: 11.5px; }
+.fact b { color: var(--app-text); font-weight: 500; }
+.fact .doc { margin-left: auto; flex: none; max-width: 96px; font-size: 9.5px; color: var(--app-text3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fact .chunk { border: 0; background: none; color: var(--app-accent); font-size: 9.5px; padding: 0; flex: none; }
+
+/* 全部（旧视图）平铺卡 */
+.card { border: 1px solid var(--app-border); border-radius: 8px; padding: 7px 9px; }
+.card .triple { font-size: 11.5px; line-height: 1.6; color: var(--app-text2); }
+.card .triple b { color: var(--app-text); font-weight: 500; }
+.pred { display: inline-block; font-size: 10px; color: var(--app-accent); background: var(--app-accent-weak);
+  border-radius: 3px; padding: 0 5px; margin: 0 4px; }
+.card-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 4px;
+  border-top: 1px dashed var(--app-border); }
+.card-foot .doc { flex: 1; min-width: 0; font-size: 10px; color: var(--app-text3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 说明区 */
+.notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.note-card { border: 1px solid var(--app-border); border-radius: 10px; padding: 12px 14px; background: var(--app-panel-2); }
+.note-card h4 { margin: 0 0 6px; font-size: 12px; font-weight: 650; color: var(--app-text); }
+.note-card ul { margin: 0; padding-left: 16px; color: var(--app-text2); font-size: 11.5px; line-height: 1.8; }
+.note-card code { font-family: var(--mono); font-size: 10.5px; background: var(--app-panel);
+  border: 1px solid var(--app-border); border-radius: 4px; padding: 0 4px; }
+.tag-keep { color: var(--app-ok); font-weight: 600; }
+.tag-new { color: var(--app-accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="report">
+
+  <div class="cover">
+    <div class="eyebrow">Design Mockup · 2026-12-06</div>
+    <h1>知识图谱 · 实体档案：右栏三视图</h1>
+    <p class="lede">
+      现在点开一个实体，右栏把全部三元组<strong>平铺成卡片</strong>——42 条关系就是 42 张卡，同一文档重复出现 42 次文档名，
+      想找「他写过什么」得一路滚到底。<br>
+      本次<strong>只改右栏内部</strong>：加一组视图切换（按关系类型 / 按来源文档 / 全部），
+      画布、左栏、搜索、构建、源块弹层<strong>全部不动</strong>。
+    </p>
+    <div class="meta-row">
+      <span class="meta-chip">改动范围 <b>仅右栏</b></span>
+      <span class="meta-chip">后端 <b>entityDetail 加 2 个聚合字段</b></span>
+      <span class="meta-chip">新表 <b>无</b></span>
+      <span class="meta-chip">迁移 <b>无</b></span>
+      <span class="meta-chip">新端点 <b>无</b></span>
+    </div>
+  </div>
+
+  <!-- 场景 1 -->
+  <div class="scene">
+    <div class="scene-head"><span class="scene-no">01</span><span class="scene-title">按关系类型（新 · 默认视图）</span></div>
+    <p class="scene-desc">同谓词的关系归一组，组头显示条数；默认展开前两组。找「他写过什么」直接看「著有」组。</p>
+    <div class="workbench">
+      <div class="wb-left">
+        <div class="wb-search">搜索实体…</div>
+        <div class="wb-types">
+          <span class="wb-type on"><i style="background:var(--app-accent)"></i>全部</span>
+          <span class="wb-type"><i style="background:#8b5cf6"></i>人物</span>
+          <span class="wb-type"><i style="background:#0ea5e9"></i>著作</span>
+          <span class="wb-type"><i style="background:#f59e0b"></i>地点</span>
+        </div>
+        <div class="wb-sec"><span>实体</span><span>86 / 214</span></div>
+        <div class="wb-entity on"><span class="wb-dot" style="background:var(--app-accent)"></span><span class="wb-name">张仲景</span><span class="wb-deg">42</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#8b5cf6"></span><span class="wb-name">华佗</span><span class="wb-deg">31</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#0ea5e9"></span><span class="wb-name">伤寒杂病论</span><span class="wb-deg">18</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#f59e0b"></span><span class="wb-name">南阳</span><span class="wb-deg">9</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#8b5cf6"></span><span class="wb-name">王叔和</span><span class="wb-deg">7</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#0ea5e9"></span><span class="wb-name">金匮要略</span><span class="wb-deg">6</span></div>
+      </div>
+
+      <div class="wb-center">
+        <div class="wb-toolbar"><span>实体 214 · 三元组 631</span><span style="margin-left:auto">重新构建</span></div>
+        <div class="wb-canvas">
+          <div class="wb-node focus" style="left:50%;top:44%"><i></i><span>张仲景</span></div>
+          <div class="wb-node" style="left:24%;top:22%"><i></i><span>伤寒杂病论</span></div>
+          <div class="wb-node" style="left:76%;top:24%"><i></i><span>金匮要略</span></div>
+          <div class="wb-node" style="left:20%;top:68%"><i></i><span>南阳</span></div>
+          <div class="wb-node dim" style="left:80%;top:70%"><i></i><span>王叔和</span></div>
+          <div class="wb-node dim" style="left:50%;top:84%"><i></i><span>长沙</span></div>
+          <div class="wb-legend"><span><i class="lg" style="background:var(--app-accent)"></i>聚焦</span><span><i class="lg" style="background:var(--app-border-strong)"></i>关联</span></div>
+        </div>
+      </div>
+
+      <div class="wb-right">
+        <div class="detail-head">
+          <span class="detail-avatar">张</span>
+          <div class="detail-title">
+            <div class="nm">张仲景</div>
+            <div class="sub"><span class="type-badge" style="background:#8b5cf622;color:#8b5cf6">人物</span>42 条关系 · 出现于 8 个文档 · 又名 张机</div>
+          </div>
+          <button class="link-btn">收起</button>
+        </div>
+
+        <div class="view-tabs">
+          <button class="view-tab on">按关系类型</button>
+          <button class="view-tab">按来源文档</button>
+          <button class="view-tab">全部</button>
+        </div>
+
+        <div class="detail-body">
+          <div class="grp open">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-pred">著有</span><span class="grp-count">12 条</span></div>
+            <div class="grp-body">
+              <div class="fact"><b>伤寒杂病论</b><span class="doc">医史.docx</span><button class="chunk">源块</button></div>
+              <div class="fact"><b>金匮要略</b><span class="doc">医史.docx</span><button class="chunk">源块</button></div>
+              <div class="fact"><b>伤寒论</b><span class="doc">方剂学.pdf</span><button class="chunk">源块</button></div>
+              <div class="fact"><b>辨脉法</b><span class="doc">伤寒论注.docx</span><button class="chunk">源块</button></div>
+            </div>
+          </div>
+
+          <div class="grp open">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-pred">出生于</span><span class="grp-count">1 条</span></div>
+            <div class="grp-body">
+              <div class="fact"><b>南阳</b><span class="doc">医史.docx</span><button class="chunk">源块</button></div>
+            </div>
+          </div>
+
+          <div class="grp">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-pred">任职于</span><span class="grp-count">3 条</span></div>
+          </div>
+          <div class="grp">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-pred">师从</span><span class="grp-count">1 条</span></div>
+          </div>
+          <div class="grp">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-pred">影响</span><span class="grp-count">6 条</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景 2 -->
+  <div class="scene">
+    <div class="scene-head"><span class="scene-no">02</span><span class="scene-title">按来源文档（新）</span></div>
+    <p class="scene-desc">同一文档贡献的关系折叠成一条，组头显示文档名与条数。核对「这段结论出自哪篇」时不用来回找。</p>
+    <div class="workbench">
+      <div class="wb-left">
+        <div class="wb-search">搜索实体…</div>
+        <div class="wb-types">
+          <span class="wb-type on"><i style="background:var(--app-accent)"></i>全部</span>
+          <span class="wb-type"><i style="background:#8b5cf6"></i>人物</span>
+          <span class="wb-type"><i style="background:#0ea5e9"></i>著作</span>
+        </div>
+        <div class="wb-sec"><span>实体</span><span>86 / 214</span></div>
+        <div class="wb-entity on"><span class="wb-dot" style="background:var(--app-accent)"></span><span class="wb-name">张仲景</span><span class="wb-deg">42</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#8b5cf6"></span><span class="wb-name">华佗</span><span class="wb-deg">31</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#0ea5e9"></span><span class="wb-name">伤寒杂病论</span><span class="wb-deg">18</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#f59e0b"></span><span class="wb-name">南阳</span><span class="wb-deg">9</span></div>
+      </div>
+
+      <div class="wb-center">
+        <div class="wb-toolbar"><span>实体 214 · 三元组 631</span><span style="margin-left:auto">重新构建</span></div>
+        <div class="wb-canvas">
+          <div class="wb-node focus" style="left:50%;top:44%"><i></i><span>张仲景</span></div>
+          <div class="wb-node" style="left:24%;top:22%"><i></i><span>伤寒杂病论</span></div>
+          <div class="wb-node" style="left:76%;top:24%"><i></i><span>金匮要略</span></div>
+          <div class="wb-node" style="left:20%;top:68%"><i></i><span>南阳</span></div>
+          <div class="wb-node dim" style="left:80%;top:70%"><i></i><span>王叔和</span></div>
+          <div class="wb-legend"><span><i class="lg" style="background:var(--app-accent)"></i>聚焦</span><span><i class="lg" style="background:var(--app-border-strong)"></i>关联</span></div>
+        </div>
+      </div>
+
+      <div class="wb-right">
+        <div class="detail-head">
+          <span class="detail-avatar">张</span>
+          <div class="detail-title">
+            <div class="nm">张仲景</div>
+            <div class="sub"><span class="type-badge" style="background:#8b5cf622;color:#8b5cf6">人物</span>42 条关系 · 出现于 8 个文档 · 又名 张机</div>
+          </div>
+          <button class="link-btn">收起</button>
+        </div>
+
+        <div class="view-tabs">
+          <button class="view-tab">按关系类型</button>
+          <button class="view-tab on">按来源文档</button>
+          <button class="view-tab">全部</button>
+        </div>
+
+        <div class="detail-body">
+          <div class="grp open">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-name">医史.docx</span><span class="grp-count">11 条</span></div>
+            <div class="grp-body">
+              <div class="fact"><span class="grp-pred">著有</span><b>伤寒杂病论</b><button class="chunk">源块</button></div>
+              <div class="fact"><span class="grp-pred">著有</span><b>金匮要略</b><button class="chunk">源块</button></div>
+              <div class="fact"><span class="grp-pred">出生于</span><b>南阳</b><button class="chunk">源块</button></div>
+              <div class="fact"><span class="grp-pred">任职于</span><b>长沙</b><button class="chunk">源块</button></div>
+            </div>
+          </div>
+          <div class="grp open">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-name">方剂学.pdf</span><span class="grp-count">9 条</span></div>
+            <div class="grp-body">
+              <div class="fact"><span class="grp-pred">著有</span><b>伤寒论</b><button class="chunk">源块</button></div>
+              <div class="fact"><span class="grp-pred">影响</span><b>桂枝汤</b><button class="chunk">源块</button></div>
+            </div>
+          </div>
+          <div class="grp">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-name">伤寒论注.docx</span><span class="grp-count">7 条</span></div>
+          </div>
+          <div class="grp">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-name">中医基础理论.pdf</span><span class="grp-count">6 条</span></div>
+          </div>
+          <div class="grp">
+            <div class="grp-head"><span class="caret">▶</span><span class="grp-name">金匮要略讲义.docx</span><span class="grp-count">5 条</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景 3 -->
+  <div class="scene">
+    <div class="scene-head"><span class="scene-no">03</span><span class="scene-title">全部（保留现有视图，零行为变化）</span></div>
+    <p class="scene-desc">与今天完全一致的平铺卡。保留它，是给习惯旧视图的人一个落点，也保证「不加新东西也能用」。</p>
+    <div class="workbench" style="height:360px">
+      <div class="wb-left">
+        <div class="wb-search">搜索实体…</div>
+        <div class="wb-types"><span class="wb-type on"><i style="background:var(--app-accent)"></i>全部</span></div>
+        <div class="wb-sec"><span>实体</span><span>86 / 214</span></div>
+        <div class="wb-entity on"><span class="wb-dot" style="background:var(--app-accent)"></span><span class="wb-name">张仲景</span><span class="wb-deg">42</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#8b5cf6"></span><span class="wb-name">华佗</span><span class="wb-deg">31</span></div>
+        <div class="wb-entity"><span class="wb-dot" style="background:#0ea5e9"></span><span class="wb-name">伤寒杂病论</span><span class="wb-deg">18</span></div>
+      </div>
+      <div class="wb-center">
+        <div class="wb-toolbar"><span>实体 214 · 三元组 631</span><span style="margin-left:auto">重新构建</span></div>
+        <div class="wb-canvas">
+          <div class="wb-node focus" style="left:50%;top:44%"><i></i><span>张仲景</span></div>
+          <div class="wb-node" style="left:24%;top:22%"><i></i><span>伤寒杂病论</span></div>
+          <div class="wb-node" style="left:76%;top:24%"><i></i><span>金匮要略</span></div>
+          <div class="wb-node" style="left:20%;top:68%"><i></i><span>南阳</span></div>
+        </div>
+      </div>
+      <div class="wb-right">
+        <div class="detail-head">
+          <span class="detail-avatar">张</span>
+          <div class="detail-title">
+            <div class="nm">张仲景</div>
+            <div class="sub"><span class="type-badge" style="background:#8b5cf622;color:#8b5cf6">人物</span>42 条关系 · 出现于 8 个文档 · 又名 张机</div>
+          </div>
+          <button class="link-btn">收起</button>
+        </div>
+        <div class="view-tabs">
+          <button class="view-tab">按关系类型</button>
+          <button class="view-tab">按来源文档</button>
+          <button class="view-tab on">全部</button>
+        </div>
+        <div class="detail-body">
+          <div class="card">
+            <div class="triple"><span class="pred">著有</span><b>伤寒杂病论</b></div>
+            <div class="card-foot"><span class="doc">医史.docx</span><button class="chunk" style="border:0;background:none;color:var(--app-accent);font-size:10px;padding:0">源块 →</button></div>
+          </div>
+          <div class="card">
+            <div class="triple"><span class="pred">出生于</span><b>南阳</b></div>
+            <div class="card-foot"><span class="doc">医史.docx</span><button class="chunk" style="border:0;background:none;color:var(--app-accent);font-size:10px;padding:0">源块 →</button></div>
+          </div>
+          <div class="card">
+            <div class="triple"><b>王叔和</b><span class="pred">整理</span><b>伤寒杂病论</b></div>
+            <div class="card-foot"><span class="doc">医史.docx</span><button class="chunk" style="border:0;background:none;color:var(--app-accent);font-size:10px;padding:0">源块 →</button></div>
+          </div>
+          <div class="card">
+            <div class="triple"><span class="pred">任职于</span><b>长沙</b></div>
+            <div class="card-foot"><span class="doc">中医基础理论.pdf</span><button class="chunk" style="border:0;background:none;color:var(--app-accent);font-size:10px;padding:0">源块 →</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 边界说明 -->
+  <div class="scene">
+    <div class="scene-head"><span class="scene-no">04</span><span class="scene-title">改动边界</span></div>
+    <div class="notes">
+      <div class="note-card">
+        <h4><span class="tag-new">新增</span></h4>
+        <ul>
+          <li>右栏顶部三视图切换（按关系类型 / 按来源文档 / 全部）</li>
+          <li>后端 <code>entityDetail</code> 返回 <code>groupedByPredicate</code> 与 <code>groupedByDoc</code> 两个聚合字段</li>
+          <li>分组折叠组样式（组头 + 条数 + 展开体）</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h4><span class="tag-keep">不动</span></h4>
+        <ul>
+          <li>画布、左栏实体列表、类型筛选、搜索</li>
+          <li>顶部工具条、构建进度、失败重试</li>
+          <li>源块弹层、<code>view()</code> / <code>neighbor()</code> 接口</li>
+          <li>现有 <code>triples</code> 数组（「全部」视图直接用）</li>
+          <li>图谱构建、抽取、检索链路</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h4>文案口径</h4>
+        <ul>
+          <li>组头只写谓词与条数，不写「点击展开查看详情」这类旁注</li>
+          <li>来源文档只显示文件名，完整路径进 <code>title</code></li>
+          <li>无关系时沿用现有「该实体暂无关系」</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h4>空态与降级</h4>
+        <ul>
+          <li>谓词为空的三元组归入「其他」组，不丢数据</li>
+          <li>来源文档不可用时显示「来源文档不可用」，源块按钮隐藏</li>
+          <li>只有 1 个分组时仍显示视图切换（保持位置稳定）</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

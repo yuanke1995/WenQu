@@ -123,8 +123,53 @@
               </div>
               <button class="app-link-btn" @click="closeEntityPanel">收起</button>
             </div>
+            <!-- 视图切换：按关系类型 / 按来源文档 聚合，全部=原平铺（零行为变化） -->
+            <div class="gp-views" role="tablist">
+              <button v-for="v in DETAIL_VIEWS" :key="v.key" type="button" role="tab"
+                      class="gp-view" :class="{ on: detailView === v.key }"
+                      :aria-selected="detailView === v.key" @click="detailView = v.key">{{ v.label }}</button>
+            </div>
             <a-spin :spinning="entityLoading" size="small">
-              <div class="gp-cards">
+              <!-- 按关系类型 -->
+              <div v-if="detailView === 'predicate'" class="gp-groups">
+                <div v-for="(g, gi) in selectedDetail.groupedByPredicate || []" :key="g.predicate"
+                     class="gp-grp" :class="{ open: isGroupOpen('p:' + g.predicate, gi) }">
+                  <button type="button" class="gp-grp-head" @click="toggleGroup('p:' + g.predicate, gi)">
+                    <span class="gp-caret">▶</span>
+                    <span class="gp-pred">{{ g.predicate }}</span>
+                    <span class="gp-grp-count">{{ g.count }} 条</span>
+                  </button>
+                  <div v-show="isGroupOpen('p:' + g.predicate, gi)" class="gp-grp-body">
+                    <div v-for="(f, fi) in g.facts" :key="fi" class="gp-fact">
+                      <b class="gp-fact-name">{{ f.other }}</b>
+                      <span class="gp-doc" :title="f.doc">{{ f.doc || '来源文档不可用' }}</span>
+                      <button v-if="f.chunkId" class="app-link-btn" @click="openChunk(f)">源块</button>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="!(selectedDetail.groupedByPredicate || []).length" class="graph-note">该实体暂无关系</div>
+              </div>
+              <!-- 按来源文档 -->
+              <div v-else-if="detailView === 'doc'" class="gp-groups">
+                <div v-for="(g, gi) in selectedDetail.groupedByDoc || []" :key="g.doc"
+                     class="gp-grp" :class="{ open: isGroupOpen('d:' + g.doc, gi) }">
+                  <button type="button" class="gp-grp-head" @click="toggleGroup('d:' + g.doc, gi)">
+                    <span class="gp-caret">▶</span>
+                    <span class="gp-grp-doc" :title="g.doc">{{ g.doc }}</span>
+                    <span class="gp-grp-count">{{ g.count }} 条</span>
+                  </button>
+                  <div v-show="isGroupOpen('d:' + g.doc, gi)" class="gp-grp-body">
+                    <div v-for="(f, fi) in g.facts" :key="fi" class="gp-fact">
+                      <span class="gp-pred">{{ f.predicate || '其他' }}</span>
+                      <b class="gp-fact-name">{{ f.other }}</b>
+                      <button v-if="f.chunkId" class="app-link-btn" @click="openChunk(f)">源块</button>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="!(selectedDetail.groupedByDoc || []).length" class="graph-note">该实体暂无关系</div>
+              </div>
+              <!-- 全部（原平铺卡，保持原样） -->
+              <div v-else class="gp-cards">
                 <div v-for="r in selectedDetail.triples" :key="r.id" class="gp-card">
                   <div class="gp-triple">
                     <template v-if="r.subject === selectedDetail.entity.name">
@@ -578,9 +623,33 @@ function disposeChart() {
 const selectedDetail = ref(null)
 const entityLoading = ref(false)
 
+/**
+ * 右栏视图：按来源文档 / 按关系类型 聚合（服务端算好分组），全部=原平铺卡。
+ * 默认「按来源文档」——谓词由模型自由抽取、天然发散（实测同库 381 个谓词、六成只出现一次），
+ * 拿它当分组轴会把「属于/属性/属性为」拆成多组；来源文档是确定的结构维度，读起来也更贴近
+ * 「这段结论出自哪篇」。
+ */
+const DETAIL_VIEWS = [
+  { key: 'doc', label: '按来源文档' },
+  { key: 'predicate', label: '按关系类型' },
+  { key: 'all', label: '全部' }
+]
+const detailView = ref('doc')
+/**
+ * 分组的展开态：只记录「用户显式点过」的组，没点过的按位置默认展开前两组。
+ * 单状态而非「默认集合 + 关闭集合」两份，避免两处互相打架。
+ */
+const groupOverride = ref({})
+const isGroupOpen = (key, index) => (key in groupOverride.value ? groupOverride.value[key] : index < 2)
+const toggleGroup = (key, index) => {
+  groupOverride.value = { ...groupOverride.value, [key]: !isGroupOpen(key, index) }
+}
+
 const loadEntityDetail = async entityId => {
   if (!kbId()) return
   entityLoading.value = true
+  // 切实体时重置展开态与视图：否则上一实体的分组键会误命中同名的下一实体
+  groupOverride.value = {}
   try {
     const r = await graphEntityDetail(kbId(), entityId)
     if (r.success) selectedDetail.value = r.data || null
@@ -828,6 +897,33 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis; white-space: nowrap; }
 .gx-detail-title .sub { font-size: 10.5px; color: var(--app-text3); margin-top: 2px; }
 .gp-cards { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+/* 视图切换：分段控件，与左栏类型筛选同一套视觉 */
+.gp-views { flex: none; display: flex; gap: 2px; margin: 0 0 8px; padding: 2px;
+  background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 7px; }
+.gp-view { flex: 1; border: 0; background: none; font-size: 11px; color: var(--app-text2);
+  padding: 4px 0; border-radius: 5px; cursor: pointer; }
+.gp-view:hover { color: var(--app-text); }
+.gp-view.on { background: var(--app-panel); color: var(--app-text); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
+/* 聚合视图：分组折叠 */
+.gp-groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.gp-grp { border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel); overflow: hidden; }
+.gp-grp-head { display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 9px;
+  border: 0; background: none; cursor: pointer; text-align: left; }
+.gp-grp-head:hover { background: var(--app-panel-2); }
+.gp-caret { font-size: 9px; color: var(--app-text3); transition: transform .15s; flex: none; }
+.gp-grp.open .gp-caret { transform: rotate(90deg); }
+.gp-grp-doc { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--app-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-grp-count { margin-left: auto; flex: none; font-size: 10px; color: var(--app-text3);
+  font-variant-numeric: tabular-nums; }
+.gp-grp-body { border-top: 1px dashed var(--app-border); padding: 4px 9px 6px; }
+.gp-fact { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; font-size: 11.5px; }
+.gp-fact-name { color: var(--app-text); font-weight: 500; flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-fact .gp-doc { flex: none; max-width: 92px; font-size: 9.5px; }
+.gp-fact .app-link-btn { flex: none; font-size: 9.5px; }
+.gp-fact .gp-pred { flex: none; margin: 0; }
 .gp-card { border: 1px solid var(--app-border); border-radius: 8px; padding: 8px 9px; background: var(--app-panel); }
 .gp-triple { font-size: 11.5px; line-height: 1.65; color: var(--app-text2); word-break: break-word; }
 .gp-triple b { color: var(--app-text); font-weight: 500; }
