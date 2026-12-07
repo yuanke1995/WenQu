@@ -192,7 +192,7 @@
     <suppress files="[\\/]service[\\/]ExternalUserService\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]service[\\/]GoalService\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]GraphRagService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]HybridRetrievalService\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
+    <suppress files="[\\/]service[\\/]HybridRetrievalService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]IdentityProviderService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]KbInsightsService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]KbTransferService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
