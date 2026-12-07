@@ -166,7 +166,7 @@
     <suppress files="[\\/]service[\\/]AgentEvalRunner\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]AgentEvalScorer\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]AgentEvalService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]AgentService\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
+    <suppress files="[\\/]service[\\/]AgentService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]AnnouncementService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]ArtifactService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]AuditService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>

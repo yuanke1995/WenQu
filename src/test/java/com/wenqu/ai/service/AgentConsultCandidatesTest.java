@@ -57,6 +57,7 @@ class AgentConsultCandidatesTest {
                 mock(com.wenqu.ai.service.workflowtool.WorkflowToolService.class),
                 mock(ConfigCryptoService.class),
                 mock(com.wenqu.ai.service.AgentBindingService.class),
+                mock(AgentVersionService.class), mock(AgentFieldMapper.class),
                 mock(com.wenqu.ai.mapper.AgentBindingMapper.class));
     }
 

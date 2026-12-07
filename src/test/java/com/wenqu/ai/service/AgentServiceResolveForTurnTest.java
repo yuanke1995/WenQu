@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
@@ -39,9 +40,12 @@ class AgentServiceResolveForTurnTest {
 
     private AgentService service() {
         when(resourceVisibilityService.canRead(any(), nullable(String.class))).thenReturn(true);
+        // 版本协作者用真实实现（resolveForTurn 读历史快照要走 parseConfig），字段映射本用例用不到
+        AgentVersionService versions = new AgentVersionService(versionMapper, bindingService,
+                mock(com.wenqu.ai.service.httptool.HttpToolService.class));
         return new AgentService(null, agentMapper, versionMapper, null, configService,
                 resourceVisibilityService, null, null, null, workflowToolService, null,
-                bindingService, null);
+                bindingService, versions, null, null);
     }
 
     @Test

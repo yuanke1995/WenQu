@@ -112,52 +112,12 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     private final com.wenqu.ai.service.ConfigCryptoService cryptoService;
     /** 能力绑定门面：双写与切读（c_ai_agent 能力列 → c_ai_agent_binding） */
     private final AgentBindingService agentBindingService;
+    /** 配置版本管理（白名单/快照/diff/回滚的唯一出口） */
+    private final AgentVersionService versionService;
+    /** 请求体 → 实体/列 的字段映射（三态与空串语义的写入口） */
+    private final AgentFieldMapper fieldMapper;
     /** 绑定表删除（智能体删除时清孤儿行） */
     private final com.wenqu.ai.mapper.AgentBindingMapper bindingMapper;
-
-    /**
-     * 配置快照字段白名单（有序：字段 → 中文名），只快照「调优内容」——改动才产生新版本的字段。
-     * <p>刻意不含 {@code isDefault}（全局下拉预选，非调优）、
-     * {@code isBuiltin}（系统标记）——这些不是"改砸了要回滚"的对象，回滚也不该顺带改动它们。
-     * 新增可调优字段时记得在此登记（否则该字段的改动不进快照、也无法回滚）。</p>
-     */
-    private static final Map<String, String> VERSION_FIELDS;
-    static {
-        Map<String, String> m = new LinkedHashMap<>();
-        m.put("name", "名称");
-        m.put("icon", "图标");
-        m.put("description", "描述");
-        m.put("systemPrompt", "系统提示词");
-        m.put("knowledgeScope", "文档范围");
-        m.put("knowledgeBaseIds", "关联知识库");
-        m.put("knowledgeTags", "检索标签收窄");
-        m.put("knowledgeFilter", "检索文档条件");
-        m.put("knowledgeDisabled", "不使用知识库");
-        m.put("toolKnowledge", "知识库检索");
-        m.put("toolBuiltin", "向用户提问");
-        m.put("toolSkill", "技能 Skills");
-        m.put("toolArtifact", "产物交付");
-        m.put("toolMcp", "MCP 外部工具");
-        m.put("toolBrowser", "浏览器操作");
-        m.put("toolWebsearch", "联网搜索");
-        m.put("toolHttp", "HTTP 工具");
-        m.put("httpTools", "HTTP 工具集");
-        m.put("toolWorkflow", "工作流工具");
-        m.put("workflowTools", "工作流工具集");
-        m.put("callbackUrl", "轮终回调地址");
-        m.put("memoryMode", "记忆域");
-        m.put("toolApprovalMode", "工具审批模式");
-        m.put("permissionPreset", "权限档位");
-        m.put("toolDeny", "工具黑名单");
-        m.put("maxToolSteps", "工具步数上限");
-        m.put("skills", "技能范围");
-        m.put("mcps", "MCP 范围");
-        m.put("builtinTools", "内置工具范围");
-        m.put("isSubagent", "用途（主/子智能体）");
-        m.put("subAgentIds", "可委派的子智能体");
-        m.put("queryParams", "检索开关覆盖（是否重排）");
-        VERSION_FIELDS = Collections.unmodifiableMap(m);
-    }
 
     /**
      * 启动时按租户维护内置「问渠」智能体：多于一个时保留「默认优先、创建最早」的一条，
@@ -684,7 +644,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         // 否则 toEntity 合并后 a 的能力字段全空，保存会把没提交的能力一并清掉。
         agentBindingService.applyTo(existing);
         // 改动前的快照串先算好：toEntity 会就地改写 existing（合并 body 字段），之后就拿不到原值了
-        String beforeJson = snapshotJson(existing);
+        String beforeJson = versionService.snapshotJson(existing);
         Agent a = toEntity(body, existing);
         a.setUpdateTime(LocalDateTime.now());
         // 默认智能体不允许停用：未显式指定 agentId 的会话全走 defaultAgent()，
@@ -700,8 +660,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         }
         // 存量智能体（版本表还空着）首次保存：先把改动前的状态补成 v1，这样本次改动本身也能一键回滚
         // （否则首版即当前态，改砸了没有"上一版"可退）
-        if (versionCount(id) == 0) {
-            recordVersion(id, beforeJson, "初始");
+        if (versionService.currentVersionNumber(id) == 0) {
+            versionService.recordVersion(id, beforeJson, "初始");
         }
         updateColumns(id, body, a);
         // 能力列已退役（V42）：能力只写绑定表。a 上是本次保存后的完整能力视图，
@@ -714,39 +674,25 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     }
 
     /**
-     * 显式 set body 中出现过的字段（**含 null**），只更新这些列。
-     * <p><b>不能用 {@code updateById}</b>：MyBatis-Plus 默认更新策略是 NOT_NULL，会跳过 null 列，
-     * 于是「清空描述」「把能力改回跟随全局（tool*=null / *范围=null）」「知识库范围改回全部文档」
-     * 这类操作都会静默不生效，故一律用显式 set。</p>
+     * 出参脱敏：HTTP 工具集的鉴权密文不出服务层（回显只留 hasValue）。
+     * mask 失败返回 null = 整段不回显——宁可编辑表单空白，不回显密文。
+     */
+    private void maskHttpTools(Agent a) {
+        if (a == null || a.getHttpTools() == null) return;
+        a.setHttpTools(httpToolService.mask(a.getHttpTools()));
+    }
+
+    /** 把请求体字段映射到实体（见 {@link AgentFieldMapper#toEntity}）。 */
+    private Agent toEntity(Map<String, Object> body, Agent a) {
+        return fieldMapper.toEntity(body, a);
+    }
+
+    /**
+     * 显式 set body 中出现过的字段（见 {@link AgentFieldMapper#updateColumns}）：
+     * 不能用 updateById，NOT_NULL 策略会跳过 null 列，「清空/改回跟随」都会静默不生效。
      */
     private void updateColumns(String id, Map<String, Object> body, Agent a) {
-        Map<String, Object> b = body == null ? java.util.Collections.emptyMap() : body;
-        LambdaUpdateWrapper<Agent> uw = new LambdaUpdateWrapper<Agent>().eq(Agent::getId, id);
-        if (b.containsKey("name")) uw.set(Agent::getName, a.getName());
-        // 图标（wenqu=问渠品牌标 / emoji；空 → null = 默认展示）
-        if (b.containsKey("icon")) uw.set(Agent::getIcon, a.getIcon());
-        if (b.containsKey("description")) uw.set(Agent::getDescription, a.getDescription());
-        if (b.containsKey("systemPrompt")) uw.set(Agent::getSystemPrompt, a.getSystemPrompt());
-        if (b.containsKey("callbackUrl")) uw.set(Agent::getCallbackUrl, a.getCallbackUrl());
-        if (b.containsKey("callbackSecret")) uw.set(Agent::getCallbackSecret, a.getCallbackSecret());
-        if (b.containsKey("memoryMode")) uw.set(Agent::getMemoryMode, a.getMemoryMode());
-        // 工具执行审批三态（auto/ask/off；null=跟随权限档位的建议值）
-        if (b.containsKey("toolApprovalMode")) uw.set(Agent::getToolApprovalMode, a.getToolApprovalMode());
-        // 权限档位（null=跟随平台默认档）
-        if (b.containsKey("permissionPreset")) uw.set(Agent::getPermissionPreset, a.getPermissionPreset());
-        // 工具黑名单（null/空=不禁用任何具体工具）
-        // 单轮工具步数上限（null=继承全局）
-        if (b.containsKey("maxToolSteps")) uw.set(Agent::getMaxToolSteps, a.getMaxToolSteps());
-        if (b.containsKey("isSubagent")) uw.set(Agent::getIsSubagent, a.getIsSubagent());
-        if (b.containsKey("subAgentIds")) uw.set(Agent::getSubAgentIds, a.getSubAgentIds());
-        if (b.containsKey("isDefault")) uw.set(Agent::getIsDefault, a.getIsDefault());
-        // 停用开关（二态，null 归一为启用）：是生命周期状态，不进版本快照，回滚不会顺带启用/停用
-        if (b.containsKey("disabled")) uw.set(Agent::getDisabled, Integer.valueOf(1).equals(a.getDisabled()) ? 1 : 0);
-        // 检索开关覆盖（rerank.enabled；仅显式 false=强制关有语义，true/缺省=跟随「绑了模型才重排」；
-        // 可清空：null = 跟随）
-        if (b.containsKey("queryParams")) uw.set(Agent::getQueryParams, a.getQueryParams());
-        uw.set(Agent::getUpdateTime, a.getUpdateTime());
-        mapper.update(null, uw);
+        fieldMapper.updateColumns(id, body, a);
     }
 
     /** 删除智能体（内置标记与平台预置的禁止删除） */
@@ -796,168 +742,6 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         log.info("[AGENT] 设默认智能体 {}", id);
     }
 
-    /** 把请求体字段映射到实体（仅覆盖 body 中出现的字段，其余保持原值） */
-    private Agent toEntity(Map<String, Object> body, Agent a) {
-        if (body == null) return a;
-        if (body.containsKey("name")) {
-            String name = body.get("name") == null ? null : String.valueOf(body.get("name")).trim();
-            if (!StringUtils.hasText(name)) throw new com.wenqu.ai.common.BizException("智能体名称不能为空");
-            if (name.length() > 200) name = name.substring(0, 200);
-            a.setName(name);
-        }
-        if (body.containsKey("description")) a.setDescription(asText(body.get("description"), 500));
-        // 图标：'wenqu'=问渠品牌标 / emoji 字符；空串归一为 null（= 默认展示，前端按内置标记兜底品牌标）。
-        // 品牌标为内置「问渠」专属：非内置智能体（含新建）不可使用，直接拒绝（fail-loud）
-        if (body.containsKey("icon")) {
-            String icon = asText(body.get("icon"), 32);
-            if ("wenqu".equals(icon) && !Integer.valueOf(1).equals(a.getIsBuiltin())) {
-                throw new com.wenqu.ai.common.BizException("问渠品牌标为内置「问渠」专属，其它智能体不可使用");
-            }
-            a.setIcon(icon);
-        }
-        if (body.containsKey("systemPrompt")) a.setSystemPrompt(asText(body.get("systemPrompt"), 60000));
-        if (body.containsKey("knowledgeScope")) a.setKnowledgeScope(asText(body.get("knowledgeScope"), 2000));
-        if (body.containsKey("knowledgeBaseIds")) a.setKnowledgeBaseIds(asText(body.get("knowledgeBaseIds"), 1000));
-        // 检索标签收窄：逗号分隔文档标签，检索只收命中其一的文档（空=不过滤）
-        if (body.containsKey("knowledgeTags")) a.setKnowledgeTags(asText(body.get("knowledgeTags"), 500));
-        // 检索文档条件（类型/最近更新）：JSON 白名单校验后落库；空串=不限制
-        if (body.containsKey("knowledgeFilter")) {
-            a.setKnowledgeFilter(normalizeKnowledgeFilter(body.get("knowledgeFilter")));
-        }
-        // 「不使用知识库」：纯角色智能体（法律顾问/写作助手等）——1=跳过检索链路；null 视为 0
-        if (body.containsKey("knowledgeDisabled")) a.setKnowledgeDisabled(toTri(body.get("knowledgeDisabled")));
-        if (body.containsKey("toolKnowledge")) a.setToolKnowledge(toTri(body.get("toolKnowledge")));
-        if (body.containsKey("toolBuiltin")) a.setToolBuiltin(toTri(body.get("toolBuiltin")));
-        if (body.containsKey("toolSkill")) a.setToolSkill(toTri(body.get("toolSkill")));
-        if (body.containsKey("toolArtifact")) a.setToolArtifact(toTri(body.get("toolArtifact")));
-        if (body.containsKey("toolMcp")) a.setToolMcp(toTri(body.get("toolMcp")));
-        if (body.containsKey("toolBrowser")) a.setToolBrowser(toTri(body.get("toolBrowser")));
-        if (body.containsKey("toolWebsearch")) a.setToolWebsearch(toTri(body.get("toolWebsearch")));
-        if (body.containsKey("toolHttp")) a.setToolHttp(toTri(body.get("toolHttp")));
-        // HTTP 工具集：归一化+上限+凭据加密（先于 toolDeny 校验，后者要认识新配置里的动态工具名）
-        if (body.containsKey("httpTools")) {
-            String prev = a.getHttpTools();
-            a.setHttpTools(httpToolService.normalizeFromSave(body.get("httpTools"), prev));
-        }
-        // 轮终回调（v2 对外能力第二批）：URL 保存期过 scheme+SSRF 校验（fail-loud）；
-        // 密钥留空=沿用旧密文（前端掩码回显），非空=新明文 JWE 加密——与 HTTP 工具凭据同一口径
-        if (body.containsKey("callbackUrl")) {
-            String u = asText(body.get("callbackUrl"), 512);
-            if (u != null && !u.isBlank()) com.wenqu.ai.util.OutboundWebhook.assertUrl(u);
-            a.setCallbackUrl(u == null || u.isBlank() ? null : u.trim());
-        }
-        if (body.containsKey("callbackSecret")) {
-            String s = body.get("callbackSecret") == null ? null : String.valueOf(body.get("callbackSecret"));
-            if (s != null && !s.isBlank()) a.setCallbackSecret(cryptoService.encrypt(s.trim()));
-        }
-        // 记忆域三态：NULL/0=跟随全局 1=专属 2=叠加。不用 toTri（非零归一成 1 会把叠加压成专属），
-        // 认不得的值直接拒——静默归 null 会让「配了叠加」变成「其实跟着全局」，配置页看不出漂移
-        if (body.containsKey("memoryMode")) {
-            Integer m = toIntOrNull(body.get("memoryMode"));
-            if (m != null && m != 0 && m != 1 && m != 2) {
-                throw new com.wenqu.ai.common.BizException("记忆域取值无法识别：" + m + "（可选 0=跟随全局 / 1=专属 / 2=叠加，留空=跟随全局）");
-            }
-            a.setMemoryMode(m == null || m == 0 ? null : m);
-        }
-        if (body.containsKey("toolWorkflow")) a.setToolWorkflow(toTri(body.get("toolWorkflow")));
-        // 工作流工具集：归一化+存在性/发布态校验（同上，先于 toolDeny 校验）
-        if (body.containsKey("workflowTools")) {
-            a.setWorkflowTools(workflowToolService.normalizeFromSave(body.get("workflowTools")));
-        }
-        // 目标模式（资源级三态）：与任务态投影/候选要求工具同源判据，改它要重建常驻实例
-        if (body.containsKey("goalEnabled")) a.setGoalEnabled(toTri(body.get("goalEnabled")));
-        // 工具执行审批三态（auto/ask/off；null/空=跟随权限档位的建议值）
-        // auto 必须原样落库：null 的含义是「跟随档位」，常规档的建议值又是 ask，把 auto 归一成 null
-        // 会让「自动执行」保存后回显成「执行前确认」，且实际仍然逐次弹卡。
-        if (body.containsKey("toolApprovalMode")) {
-            String m = body.get("toolApprovalMode") == null ? null : String.valueOf(body.get("toolApprovalMode")).trim();
-            a.setToolApprovalMode("auto".equals(m) || "ask".equals(m) || "off".equals(m) ? m : null);
-        }
-        // 权限档位：null/空=跟随平台默认档；认不出的值直接拒绝——静默归 null 等于把「写错了的
-        // 全自主」变成「其实没设」，配置页上看着有值、跑的是平台默认，那种漂移没人能从界面上看出来
-        if (body.containsKey("permissionPreset")) {
-            String rawPreset = body.get("permissionPreset") == null
-                    ? null : String.valueOf(body.get("permissionPreset")).trim();
-            if (rawPreset == null || rawPreset.isEmpty()) {
-                a.setPermissionPreset(null);
-            } else {
-                com.wenqu.ai.agent.permission.PermissionPreset p =
-                        com.wenqu.ai.agent.permission.PermissionPreset.fromCode(rawPreset);
-                if (p == null) {
-                    throw new com.wenqu.ai.common.BizException("权限档位无法识别：" + rawPreset
-                            + "（可选 research / standard / autonomous，留空=跟随平台默认档）");
-                }
-                a.setPermissionPreset(p.code());
-            }
-        }
-        // 工具黑名单：逐个核对名字。存一个拼错的名字不会报错、只会静默不生效——
-        // 「我明明禁了 webSearch，它怎么还在被调用」这种问题从界面上完全看不出来，所以在写入口就拒。
-        // 但只有静态声明的工具核对得了：MCP 工具名由外部 server 自定（ToolInventoryService 对 MCP 族
-        // 只给「按用户动态接入」一行），离线无从核对；而运行时 ExecutionPolicy#denies 本来就两种写法
-        // 都认（挂载名 wen_qu_browser_click 与 server 裸名 browser_click）。所以认不出的名字只在这个
-        // 智能体<根本不挂 MCP 族>、且不是库里已有的旧值时判为拼错——否则平台预置的「网页操作助手」
-        // 这类带 MCP 裸名的黑名单，一打开编辑页点保存就会被整串拒掉。旧值放行是为了「关掉 MCP 后
-        // 保留原黑名单另存其它字段」这种编辑不被卡住。
-        if (body.containsKey("toolDeny")) {
-            Object rawDeny = body.get("toolDeny");
-            String text = rawDeny == null ? null : String.valueOf(rawDeny).trim();
-            if (text == null || text.isEmpty()) {
-                a.setToolDeny(null);
-            } else {
-                // toolMcp 三态：0=不挂 MCP 族；1=按 mcps 指定挂；null=跟随全局（可能挂）
-                boolean mcpFamilyPossible = a.getToolMcp() == null || a.getToolMcp() != 0;
-                java.util.Set<String> before = new java.util.HashSet<>();
-                if (a.getToolDeny() != null) {   // 此刻尚未被本次覆盖，仍是库里的旧值（新建为 null）
-                    for (String s : a.getToolDeny().split(",")) {
-                        if (!s.isBlank()) before.add(s.trim());
-                    }
-                }
-                List<String> names = new ArrayList<>();
-                List<String> unknown = new ArrayList<>();
-                for (String part : text.split(",")) {
-                    String n = part.trim();
-                    if (n.isEmpty()) continue;
-                    if (names.contains(n)) continue;   // 重复项去重，不报错（同一条禁两次没有第二种语义）
-                    if (toolRegistry.find(n).isEmpty()
-                            && !com.wenqu.ai.agent.tool.ToolFamily.looksLikeMcpTool(n)
-                            && !httpToolService.opNames(a.getHttpTools()).contains(n)
-                            && !workflowToolService.opNames(a.getWorkflowTools()).contains(n)
-                            && !mcpFamilyPossible
-                            && !before.contains(n)) {
-                        unknown.add(n);
-                    }
-                    names.add(n);
-                }
-                if (!unknown.isEmpty()) {
-                    throw new com.wenqu.ai.common.BizException("工具黑名单里有平台不认识的名字："
-                            + String.join("、", unknown) + "（工具名以配置页下拉为准；外部 MCP 工具可直接按名填写，需先启用「MCP 外部工具」）");
-                }
-                a.setToolDeny(names.isEmpty() ? null : String.join(",", names));
-            }
-        }
-        // 单轮工具步数上限（NULL=继承全局；0=不限制；N=上限。负数归一 null）
-        // 注意：不能用 toTri——它是三态解析器（任何非零数字都归一成 1），会把 15 存成 1，
-        // 等于把"上限 15 步"变成"只准 1 步"，用工具的智能体直接被卡死
-        if (body.containsKey("maxToolSteps")) {
-            Integer steps = toIntOrNull(body.get("maxToolSteps"));
-            a.setMaxToolSteps(steps != null && steps < 0 ? null : steps);
-        }
-        // 具体项范围（技能 / MCP Server / 内置工具）：null=跟随全局、空串=不使用、逗号串=仅这些
-        if (body.containsKey("skills")) a.setSkills(toScopeText(body.get("skills"), 1000));
-        if (body.containsKey("mcps")) a.setMcps(toScopeText(body.get("mcps"), 1000));
-        if (body.containsKey("builtinTools")) a.setBuiltinTools(toScopeText(body.get("builtinTools"), 500));
-        if (body.containsKey("isSubagent")) a.setIsSubagent(toTri(body.get("isSubagent")));
-        // 委派列表为空串/空时归一为 null（= 不设限，派遣全部可读助手；见 consultCandidates）
-        if (body.containsKey("subAgentIds")) a.setSubAgentIds(asText(body.get("subAgentIds"), 1000));
-        if (body.containsKey("isDefault")) a.setIsDefault(toTri(body.get("isDefault")));
-        // 停用开关是二态：null/缺省归一为启用（不沿用 toTri 的「null=继承」语义）
-        if (body.containsKey("disabled")) {
-            a.setDisabled(Integer.valueOf(1).equals(toTri(body.get("disabled"))) ? 1 : 0);
-        }
-        if (body.containsKey("queryParams")) a.setQueryParams(asText(body.get("queryParams"), 2000));
-        return a;
-    }
-
     /**
      * 清掉其它智能体上的默认标记，为把 {@code keepId} 设为默认做准备。
      * <p><b>必须排除 {@code keepId} 本身</b>：本行若原本就是默认，清零后若请求体没带 isDefault，
@@ -976,148 +760,54 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     }
 
     // ==================================================================================================
-    // 配置版本管理：每次保存落一版（快照 = VERSION_FIELDS 白名单），可查看字段级 diff、一键回滚。
-    // 口径对齐工作流版本：回滚 = 把历史配置"再存一版"（历史不被改写，回滚动作本身也可再回滚）。
+    // 配置版本管理（委托 AgentVersionService）：白名单、快照、diff、回滚都在那边。
     // ==================================================================================================
 
-    /**
-     * 版本列表（新→旧）：每版带 config（配置对象）、changes（与上一版的字段级差异）、
-     * current（是否最新版记录）、identical（内容是否与当前配置一致，回滚过去等于没变）。
-     */
+    /** 版本列表（新→旧）：每版带 config、changes、current、identical。 */
     public List<Map<String, Object>> listVersions(String id) {
         if (isPlatformSharedAgent(id)) {
-            return TenantContext.as(PLATFORM_TENANT, () -> doListVersions(id));
+            return TenantContext.as(PLATFORM_TENANT, () -> versionService.listVersions(versionHost, id));
         }
-        return doListVersions(id);
+        return versionService.listVersions(versionHost, id);
     }
 
-    private List<Map<String, Object>> doListVersions(String id) {
-        Agent agent = mapper.selectById(id);
-        if (agent == null) throw new BizException(404, "智能体不存在");
-        List<AgentVersion> rows = versionMapper.selectList(new LambdaQueryWrapper<AgentVersion>()
-                .eq(AgentVersion::getAgentId, id)
-                .orderByDesc(AgentVersion::getVersion));
-        Map<String, Object> currentCfg = configOf(agent);
-        maskCfgHttpTools(currentCfg);   // 与下方展示快照同一脱敏，否则 identical 比较恒不等
-        int latest = rows.isEmpty() ? 0 : rows.get(0).getVersion();
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++) {
-            AgentVersion v = rows.get(i);
-            Map<String, Object> cfg = parseConfig(v.getConfig());
-            maskCfgHttpTools(cfg);
-            Map<String, Object> prev = i + 1 < rows.size() ? parseConfig(rows.get(i + 1).getConfig()) : null;
-            maskCfgHttpTools(prev);   // 两侧同脱敏，否则 diff 恒把 httpTools 记成变更
-
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("version", v.getVersion());
-            m.put("reason", v.getReason());
-            m.put("operator", v.getOperator());
-            m.put("createTime", v.getCreateTime() == null ? null : v.getCreateTime().toString());
-            m.put("config", cfg);
-            m.put("changes", diffConfig(prev, cfg));
-            // 「当前版本」= 最新一条版本记录（配置只经 create/update/rollback 写入，每次写入都落版，
-            // 故最新版即当前配置）。**不能按"内容与现状一致"判**：回滚到 v1 后 v1 与新版内容相同，
-            // 会把两版同时标成「当前」。
-            m.put("current", v.getVersion() == latest);
-            // 内容与现状一致（回滚过去等于没变）——前端据此收敛"回滚到此版本"按钮，避免点了没反应
-            m.put("identical", diffConfig(cfg, currentCfg).isEmpty());
-            out.add(m);
-        }
-        return out;
-    }
-
-    /** 回滚到指定历史版本：把该版配置重新应用并落一版新快照（reason 记「回滚自 vX」），返回新版本号 */
+    /** 回滚到指定历史版本：把该版配置重新应用并落一版新快照。 */
     public Map<String, Object> rollback(String id, int targetVersion) {
         // 平台共享行的名称/用途/提示词随产品固定，历史快照里的身份字段不应被整行写回；
         // 版本列表仍可查看（排查配置漂移），但不提供回滚
         if (isPlatformSharedAgent(id)) {
             throw new BizException("平台预置智能体的配置随产品定型，不提供历史回滚");
         }
-        return doRollback(id, targetVersion);
+        return versionService.rollback(versionHost, id, targetVersion);
     }
 
-    private Map<String, Object> doRollback(String id, int targetVersion) {
-        Agent agent = mapper.selectById(id);
-        if (agent == null) throw new BizException(404, "智能体不存在");
-        ensureManageable(agent);
-        AgentVersion target = versionMapper.selectOne(new LambdaQueryWrapper<AgentVersion>()
-                .eq(AgentVersion::getAgentId, id)
-                .eq(AgentVersion::getVersion, targetVersion));
-        if (target == null) throw new BizException(404, "版本 v" + targetVersion + " 不存在");
-        applyConfig(id, parseConfig(target.getConfig()), Integer.valueOf(1).equals(agent.getIsBuiltin()));
-        Agent updated = mapper.selectById(id);
-        if (updated != null) agentBindingService.syncFromAgent(updated);
-        // 版本记录 best-effort：配置已应用，快照写失败不应把回滚报成失败（否则用户以为没回滚、实际已回滚）
-        recordVersion(id, snapshotJson(updated), "回滚自 v" + targetVersion);
-        maskHttpTools(updated);
-        log.info("[AGENT] 回滚智能体 {}（{}）至 v{} → 新版本 uid={}", id, updated.getName(), targetVersion, RequestUser.uid());
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("id", id);
-        r.put("appliedVersion", targetVersion);
-        r.put("agent", updated);
-        return r;
-    }
-
-    /** 落一版快照（best-effort：版本记录失败不影响本次保存本身） */
+    /** 落一版快照（best-effort：版本记录失败不影响本次保存本身）。 */
     private void snapshot(Agent a, String reason) {
-        recordVersion(a.getId(), snapshotJson(a), reason);
+        versionService.snapshot(a, reason);
     }
 
-    /** 落一版快照（best-effort）：快照属审计辅助，任何失败只告警，不拖垮调用方的主流程 */
-    private void recordVersion(String agentId, String json, String reason) {
-        try {
-            insertVersion(agentId, json, reason);
-        } catch (Exception e) {
-            log.warn("[AGENT] 版本快照写入失败（不影响主流程）id={} reason={}: {}", agentId, reason, e.getMessage());
+    /** 版本协作者需要回填的动作（读行、应用配置、归属校验、脱敏）。 */
+    private final AgentVersionService.Host versionHost = new AgentVersionService.Host() {
+        @Override
+        public Agent agentById(String id) {
+            return mapper.selectById(id);
         }
-    }
 
-    /** 插入版本行：内容与最新一版相同则跳过（避免重复保存刷版本）；插入后按保留份数裁剪 */
-    private void insertVersion(String agentId, String json, String reason) {
-        AgentVersion latest = latestVersion(agentId);
-        if (latest != null && json != null && json.equals(latest.getConfig())) return;
-        AgentVersion row = new AgentVersion();
-        row.setAgentId(agentId);
-        row.setVersion(latest == null ? 1 : latest.getVersion() + 1);
-        row.setConfig(json);
-        row.setOperator(RequestUser.uid());
-        row.setReason(reason);
-        row.setCreateTime(LocalDateTime.now());
-        versionMapper.insert(row);
-        trimVersions(agentId);
-    }
-
-    private AgentVersion latestVersion(String agentId) {
-        return versionMapper.selectOne(new LambdaQueryWrapper<AgentVersion>()
-                .eq(AgentVersion::getAgentId, agentId)
-                .orderByDesc(AgentVersion::getVersion)
-                .last("LIMIT 1"));
-    }
-
-    private int versionCount(String agentId) {
-        Long n = versionMapper.selectCount(new LambdaQueryWrapper<AgentVersion>()
-                .eq(AgentVersion::getAgentId, agentId));
-        return n == null ? 0 : n.intValue();
-    }
-
-    /** 只保留最近 20 份（平台固定） */
-    private void trimVersions(String agentId) {
-        int keep = Math.max(1, ConfigDefaults.AGENT_VERSION_KEEP);
-        List<AgentVersion> rows = versionMapper.selectList(new LambdaQueryWrapper<AgentVersion>()
-                .eq(AgentVersion::getAgentId, agentId)
-                .orderByDesc(AgentVersion::getVersion));
-        for (int i = keep; i < rows.size(); i++) {
-            versionMapper.deleteById(rows.get(i).getId());
+        @Override
+        public void applyConfig(String agentId, Map<String, Object> cfg, boolean builtin) {
+            AgentService.this.applyConfig(agentId, cfg, builtin);
         }
-    }
 
-    /** 智能体行 → 快照串（只取白名单字段；显式写出 null，否则"改回空"这一变更在 diff 里看不见） */
-    private String snapshotJson(Agent a) {
-        JSONObject all = (JSONObject) JSON.toJSON(a);
-        JSONObject o = new JSONObject();
-        for (String f : VERSION_FIELDS.keySet()) o.put(f, all.get(f));
-        return o.toJSONString(JSONWriter.Feature.WriteMapNullValue);
-    }
+        @Override
+        public void ensureManageable(Agent a) {
+            AgentService.this.ensureManageable(a);
+        }
+
+        @Override
+        public void maskHttpTools(Agent a) {
+            AgentService.this.maskHttpTools(a);
+        }
+    };
 
     /**
      * 配置快照 JSON（{@link #VERSION_FIELDS} 白名单）——市场上架「应用模板」用，
@@ -1127,7 +817,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * 脱敏后模板携带工具集结构（地址/操作/schema），凭据由安装者自己填。
      */
     public String configJson(Agent a) {
-        String json = snapshotJson(a);
+        String json = versionService.snapshotJson(a);
         if (a == null || a.getHttpTools() == null || a.getHttpTools().isBlank()) return json;
         try {
             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(json);
@@ -1147,64 +837,6 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         }
     }
 
-    /** 智能体行 → 快照对象（与 snapshotJson 同源，供列表比对当前态） */
-    private Map<String, Object> configOf(Agent a) {
-        return parseConfig(snapshotJson(a));
-    }
-
-    /**
-     * 出参脱敏：HTTP 工具集的鉴权密文不出服务层（回显只留 hasValue）。
-     * mask 失败返回 null = 整段不回显——宁可编辑表单空白，不回显密文。
-     */
-    private void maskHttpTools(Agent a) {
-        if (a == null || a.getHttpTools() == null) return;
-        a.setHttpTools(httpToolService.mask(a.getHttpTools()));
-    }
-
-    /** 版本快照展示的脱敏（config 里的 httpTools 是 JSON 字符串；与实体出参同一口径） */
-    private void maskCfgHttpTools(Map<String, Object> cfg) {
-        if (cfg == null || cfg.get("httpTools") == null) return;
-        Object v = cfg.get("httpTools");
-        String s = v instanceof String str ? str : com.alibaba.fastjson2.JSON.toJSONString(v);
-        cfg.put("httpTools", httpToolService.mask(s));
-    }
-
-    private Map<String, Object> parseConfig(String json) {
-        if (json == null || json.isBlank()) return new LinkedHashMap<>();
-        try {
-            JSONObject o = JSON.parseObject(json);
-            return new LinkedHashMap<>(o);
-        } catch (Exception e) {
-            log.warn("[AGENT] 版本快照解析失败: {}", e.getMessage());
-            return new LinkedHashMap<>();
-        }
-    }
-
-    /** 字段级 diff：逐字段比较（按 VERSION_FIELDS 顺序），返回 [{field,label,from,to}]，空 = 无差异 */
-    private List<Map<String, Object>> diffConfig(Map<String, Object> from, Map<String, Object> to) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map.Entry<String, String> e : VERSION_FIELDS.entrySet()) {
-            String f = e.getKey();
-            String a = AgentCodecs.norm(from == null ? null : from.get(f));
-            String b = AgentCodecs.norm(to == null ? null : to.get(f));
-            if (a.equals(b)) continue;
-            Map<String, Object> c = new LinkedHashMap<>();
-            c.put("field", f);
-            c.put("label", e.getValue());
-            c.put("from", a);
-            c.put("to", b);
-            out.add(c);
-        }
-        return out;
-    }
-
-
-    /**
-     * 本轮智能体视图：历史版本快照 + 白名单 override，<b>只读、不改库</b>。
-     * <p>评测重测和历史对比必须走这里，不能回滚线上配置——回滚会改变别的会话下一轮看到的智能体。
-     * 版本快照是展示层共用的同一份白名单 JSON，不经过脱敏（脱敏只在版本列表出参做）。
-     * revision 不存在、智能体不可读/已停用、内置智能体被要求改知识范围时 fail-loud，不静默回落。
-     */
     public Agent resolveForTurn(String agentId, com.wenqu.ai.agent.chat.AgentTurnOverride override) {
         Agent current = get(agentId);          // 可读 + 未停用，游客/API 路径也走同一道闸
         if (current == null) return null;
@@ -1218,7 +850,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                     .eq(AgentVersion::getAgentId, agentId)
                     .eq(AgentVersion::getVersion, revision));
             if (row == null) throw new BizException(404, "智能体版本 v" + revision + " 不存在");
-            applySnapshotToView(view, parseConfig(row.getConfig()));
+            applySnapshotToView(view, versionService.parseConfig(row.getConfig()));
         }
         var knowledge = override.knowledge();
         if (knowledge != null) {
@@ -1276,13 +908,12 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
 
     /** 当前版本号（保存即 +1 的计数口径）：评测运行快照与「有变更未评测」门禁判据的读数出口 */
     public int currentVersionNumber(String agentId) {
-        return versionCount(agentId);
+        return versionService.currentVersionNumber(agentId);
     }
 
     /** 当前最新版本快照号（c_ai_agent_version.version；没有快照返回 0）。 */
     public Integer currentRevision(String agentId) {
-        AgentVersion latest = latestVersion(agentId);
-        return latest == null ? null : latest.getVersion();
+        return versionService.currentRevision(agentId);
     }
 
     /**
@@ -1295,17 +926,17 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     public List<Map<String, Object>> diffForGate(String agentId, Map<String, Object> payload) {
         Agent a = mapper.selectById(agentId);
         if (a == null) throw new BizException(404, "智能体不存在");
-        JSONObject from = (JSONObject) JSON.parse(snapshotJson(a));
+        JSONObject from = (JSONObject) JSON.parse(versionService.snapshotJson(a));
         JSONObject to = new JSONObject();
         to.putAll(from);
         if (payload != null && !payload.isEmpty()) {
             JSONObject p = (JSONObject) JSON.toJSON(payload);
-            for (String f : VERSION_FIELDS.keySet()) {
+            for (String f : AgentVersionService.VERSION_FIELDS.keySet()) {
                 if (p.containsKey(f)) to.put(f, p.get(f));
             }
         }
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> c : diffConfig(from, to)) {
+        for (Map<String, Object> c : versionService.diffConfig(from, to)) {
             if (AgentCodecs.isEmptyish(c.get("from")) && AgentCodecs.isEmptyish(c.get("to"))) continue;
             out.add(c);
         }
@@ -1380,71 +1011,9 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         return s.length() > max ? s.substring(0, max) : s;
     }
 
-    /** 检索文档条件可接受的类型（与文档解析器支持的扩展名一致） */
-    private static final java.util.Set<String> KNOWLEDGE_FILTER_TYPES = java.util.Set.of(
-            "pdf", "docx", "xlsx", "ppt", "pptx", "url", "html", "htm", "txt", "md", "markdown", "csv");
-
-    /**
-     * 检索文档条件（{@code knowledge_filter}）的保存期归一：只保留白名单键与合法值。
-     * <ul>
-     *   <li>JSON 非法 / 类型不在白名单 / 天数越界 → 400（不静默丢弃用户提交的条件）；</li>
-     *   <li>空数组、空白值、未知键 → 丢弃；归一后为空 → null（= 不限制）。</li>
-     * </ul>
-     */
-    private String normalizeKnowledgeFilter(Object v) {
-        if (v == null) return null;
-        String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
-        JSONObject in;
-        try {
-            in = JSON.parseObject(s);
-        } catch (Exception e) {
-            throw new BizException("检索文档条件不是有效 JSON");
-        }
-        if (in == null) return null;
-        java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>();
-        var arr = in.getJSONArray("fileTypes");
-        if (arr != null) {
-            for (int i = 0; i < arr.size(); i++) {
-                String t = arr.getString(i);
-                if (t == null || t.isBlank()) continue;
-                t = t.trim().toLowerCase(java.util.Locale.ROOT);
-                if (!KNOWLEDGE_FILTER_TYPES.contains(t)) {
-                    throw new BizException("不支持的文档类型：" + t);
-                }
-                types.add(t);
-            }
-        }
-        Integer days = in.getInteger("updatedWithinDays");
-        if (days != null && (days < 1 || days > 3650)) {
-            throw new BizException("最近更新天数需在 1~3650 之间");
-        }
-        Map<String, Object> out = new LinkedHashMap<>();
-        if (!types.isEmpty()) out.put("fileTypes", new ArrayList<>(types));
-        if (days != null) out.put("updatedWithinDays", days);
-        return out.isEmpty() ? null : JSON.toJSONString(out);
-    }
 
     /** 工具集字段是否有内容（前端传数组，存量可能是 JSON 串）：空数组/空串/空 JSON 都算空 */
 
-    /**
-     * 「具体项范围」字段解析（与主流智能体平台资源选择语义一致）：
-     * null → null（跟随全局）；空串 → ""（显式一个都不用）；"a,b" → 归一化后的 "a,b"。
-     * <p>与 asText 的关键区别：**保留空串语义**——空串表示"显式不使用"，
-     * 若像 asText 那样归一成 null 就变成"跟随全局"，两者含义正好相反。</p>
-     */
-    private String toScopeText(Object v, int max) {
-        if (v == null) return null;
-        String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return "";
-        String joined = Arrays.stream(s.split(","))
-                .map(String::trim)
-                .filter(x -> !x.isEmpty())
-                .distinct()
-                .collect(Collectors.joining(","));
-        if (joined.isEmpty()) return "";
-        return joined.length() > max ? joined.substring(0, max) : joined;
-    }
 
     /** 三态解析：true/1 → 1，false/0 → 0，null/其它 → null（继承） */
     private Integer toTri(Object v) {
@@ -1458,16 +1027,4 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         return null;
     }
 
-    /** 整数字段解析（保留任意值，不做 0/1 归一）：null/空/非法 → null */
-    private Integer toIntOrNull(Object v) {
-        if (v == null) return null;
-        if (v instanceof Number n) return n.intValue();
-        String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
-        try {
-            return Integer.valueOf(s);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
 }
