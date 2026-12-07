@@ -1,0 +1,259 @@
+.wf-editor { display: flex; flex-direction: column; height: 100%; min-width: 0; }
+/* 市场详情预览：只留画布（工具栏与小地图都是编辑态控件，预览里只会误导） */
+.wf-preview .wf-toolbar { display: none; }
+.wf-preview :deep(.wf-minimap) { display: none; }
+.wf-toolbar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;
+  padding: 9px 14px; background: var(--app-panel);
+  border-bottom: 1px solid var(--app-border); flex: none;
+}
+.wf-tb-back { flex: none; }
+.wf-name { width: 200px; flex: none; }
+.wf-ws { width: 150px; flex: none; }
+.wf-tb-status { display: flex; align-items: center; gap: 8px; flex: none; }
+.wf-tb-sep { width: 1px; height: 14px; background: var(--app-border); }
+/* 状态点：比纯文字更快读出"有没有未保存改动" */
+.wf-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.dot-saved { background: var(--app-ok); }
+.dot-dirty { background: var(--app-warn); }
+.wf-tb-actions { display: flex; align-items: center; gap: 6px; flex: none; margin-left: 4px; }
+.wf-save-hint { font-size: 12px; color: var(--app-text3); white-space: nowrap; }
+.wf-ver { margin: 0; }
+.flex-gap { flex: 1; }
+.wf-body { flex: 1; min-height: 0; display: flex; }
+
+.wf-palette {
+  width: 168px; flex: none; border-right: 1px solid var(--app-border);
+  background: var(--app-panel); padding: 10px 8px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.wf-palette-title { font-size: 12px; color: var(--app-text3); margin-bottom: 2px; font-weight: 500; }
+.wf-palette-group {
+  font-size: 11px; color: var(--app-text3); opacity: .85;
+  margin: 8px 0 2px 2px; letter-spacing: .5px;
+}
+.wf-palette-group:first-of-type { margin-top: 2px; }
+.wf-palette-item {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--app-border); border-radius: 7px;
+  padding: 6px 8px; cursor: grab; background: var(--app-bg, #fff); font-size: 13px;
+  user-select: none; transition: border-color .15s, box-shadow .15s;
+}
+.wf-palette-item:hover { border-color: var(--app-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
+.wf-palette-item.disabled { opacity: 0.4; cursor: not-allowed; }
+.wf-palette-hint { font-size: 11px; color: var(--app-text3); line-height: 1.7; margin-top: 8px; }
+
+.wf-canvas-wrap { flex: 1; min-width: 0; position: relative; background: var(--app-bg, #f5f6f8); }
+/* 连线：默认细灰；悬停加深加粗；选中（点击）用主题色明显加粗 + 光晕——
+   注意线宽/颜色必须走 CSS（内联 style 会压死选中态，见 EDGE_OPTIONS 注释） */
+.wf-canvas-wrap :deep(.vue-flow__edge-path) { stroke: #b3bac6; stroke-width: 1.8; transition: stroke .12s, stroke-width .12s; }
+.wf-canvas-wrap :deep(.vue-flow__edge:hover .vue-flow__edge-path) { stroke: #7f8a9e; stroke-width: 2.2; cursor: pointer; }
+.wf-canvas-wrap :deep(.vue-flow__edge.selected .vue-flow__edge-path) {
+  stroke: var(--app-accent); stroke-width: 2.8;
+  filter: drop-shadow(0 0 3px rgba(51, 112, 255, 0.45));
+}
+/* 分支标签：选中时标签底色跟着提色，和线一体 */
+.wf-canvas-wrap :deep(.vue-flow__edge.selected .vue-flow__edge-text) { fill: var(--app-accent); font-weight: 600; }
+.wf-canvas-wrap :deep(.vue-flow__edge.selected .vue-flow__edge-textbg) { fill: rgba(51, 112, 255, 0.08); }
+.wf-canvas-wrap :deep(.vue-flow__connection-path) { stroke: var(--app-accent); stroke-width: 2.2; }
+.wf-canvas-wrap :deep(.vue-flow__edge-text) { font-size: 11px; }
+.wf-canvas-wrap :deep(.vue-flow__edge-textbg) { fill: #fff; }
+/* 小地图与缩放控件 */
+.wf-minimap {
+  background: var(--app-bg, #fff); border: 1px solid var(--app-border);
+  border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+.wf-controls { display: flex; gap: 2px; }
+.wf-controls :deep(.vue-flow__controls-button) {
+  background: var(--app-bg, #fff); border-bottom: 1px solid var(--app-border);
+  border-radius: 6px; width: 26px; height: 26px;
+}
+.wf-controls :deep(.vue-flow__controls-button svg) { fill: var(--app-text2); }
+
+/* 画布节点（slot 内容带本组件 scoped 属性，可直接命中） */
+.wf-node {
+  background: var(--app-panel); border: 1.5px solid var(--app-border); border-radius: 10px;
+  border-left: 3px solid var(--nc, var(--app-border));
+  padding: 8px 12px; min-width: 168px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  font-size: 13px; position: relative; transition: box-shadow .15s, border-color .15s;
+}
+.wf-node:hover { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.10); }
+/* 选中态由 vue-flow 挂在父节点上：用 :deep 命中 */
+.wf-canvas-wrap :deep(.vue-flow__node.selected) .wf-node {
+  border-color: var(--nc, var(--app-accent));
+  box-shadow: 0 0 0 3px rgba(51, 112, 255, 0.14);
+}
+.wf-node-head { display: flex; align-items: center; gap: 8px; }
+/* 图标统一为「圆角方块底衬 + 类型色符号」：11 类各有色，扫读分得清 */
+.wf-node-ico {
+  width: 22px; height: 22px; border-radius: 6px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1;
+}
+.wf-node-icon { font-size: 12px; }
+.wf-node-titles { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.wf-node-label { font-weight: 500; line-height: 1.3; }
+.wf-node-id { font-size: 11px; color: var(--app-text3); font-family: ui-monospace, Menlo, monospace; line-height: 1.2; }
+.wf-node-sub {
+  font-size: 11px; color: var(--app-text3); margin-top: 5px; max-width: 190px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wf-node :deep(.vue-flow__handle) { width: 8px; height: 8px; background: var(--app-accent); border: none; }
+.wf-node.run-success { border-color: var(--app-ok); box-shadow: 0 0 0 2px rgba(82, 196, 26, 0.15); }
+.wf-node.run-failed { border-color: var(--app-danger); box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.15); }
+.wf-node.run-waiting { border-color: var(--app-warn); box-shadow: 0 0 0 2px rgba(250, 140, 22, 0.2); }
+.wf-node.run-retrying { border-color: var(--app-warn); box-shadow: 0 0 0 2px rgba(250, 173, 20, 0.18); }
+/* 第 4 期并发可视化：执行中呼吸灯（node_start 实时点亮；并行分支多节点同亮，完成被 ✓/✕ 徽章覆盖） */
+.wf-node.run-running { border-color: var(--nc, var(--app-accent)); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12); }
+.wf-node-running {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 6px; font-size: 11px; color: var(--nc, var(--app-accent));
+}
+.wf-node-breath {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--nc, var(--app-accent));
+  animation: wf-breath 1.6s ease-in-out infinite;
+}
+@keyframes wf-breath {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.25; transform: scale(0.72); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-node-breath { animation: none; opacity: 0.55; }
+}
+.wf-node-badge {
+  position: absolute; top: -9px; right: -9px;
+  font-size: 10px; line-height: 1; padding: 3px 6px; border-radius: 9px; color: #fff;
+}
+.badge-success { background: var(--app-ok); }
+.badge-failed { background: var(--app-danger); }
+.badge-waiting { background: var(--app-warn); }
+.badge-retrying { background: var(--app-warn); }
+
+/* 人工审核审批卡 */
+.wf-approval-card {
+  border: 1.5px solid var(--app-warn); border-radius: 8px; padding: 12px 14px;
+  background: var(--app-warn-weak); margin-bottom: 14px;
+}
+/* 排队中卡片（第 2 期）：并发满时进入队列，提供取消入口 */
+.wf-queued-card {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+  border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px; background: var(--app-bg);
+}
+.wf-queued-txt { flex: 1 1 auto; font-size: 13px; color: var(--app-text2); }
+/* 凭据管理（第 3 期） */
+.cred-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 0;
+  border-bottom: 1px solid var(--app-border);
+}
+.cred-main { flex: 1 1 auto; display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.cred-name { font-size: 13px; font-weight: 500; }
+.cred-val { font-size: 12px; color: var(--app-text3); font-family: ui-monospace, monospace; }
+.cred-form { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--app-border); }
+.cred-form-title { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+.wf-del { color: var(--app-danger, #d4380d); }
+/* 凭据插入浮层（与共享弹窗的选择列表同观感；组件 scoped 样式不跨组件，故此处自带一份） */
+.sel-panel { width: 220px; }
+.sel-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.sel-title { font-size: 12px; font-weight: 500; color: var(--app-text); }
+.sel-list { max-height: 200px; overflow-y: auto; }
+.sel-item { padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+.sel-item:hover { background: var(--app-accent-weak); }
+.sel-label { font-size: 12px; color: var(--app-text2); }
+.wf-approval-head { font-weight: 500; font-size: 13px; margin-bottom: 6px; }
+.wf-approval-prompt { font-size: 13px; white-space: pre-wrap; word-break: break-word; margin-bottom: 8px; }
+.wf-approval-meta { font-size: 12px; color: var(--app-text3); display: flex; gap: 12px; margin-bottom: 10px; }
+.wf-approval-actions { display: flex; gap: 10px; }
+
+/* 抽屉表单 */
+.wf-form { display: flex; flex-direction: column; gap: 14px; }
+/* 只作用于本表单自绘的 label。antd 组件根节点本身就是 <label class="ant-*">（Checkbox/Radio 等），
+   且 Vue scoped 会把父 scope id 加到子组件根元素上，所以这条规则必然命中它们；
+   display:block 盖掉组件的 inline-flex 后，勾选框与文字会被拆成两行。故按组件前缀排除。 */
+.wf-form-item label:not([class*="ant-"]) { display: block; font-size: 12px; color: var(--app-text3); margin-bottom: 4px; }
+.wf-form-item { font-size: 13px; }
+.wf-form-static { color: var(--app-text2); font-family: monospace; font-size: 12px; }
+/* 节点说明卡：类型色贯穿（左边条 + 图标底衬），输出键 chip 化 */
+.wf-node-brief {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid var(--app-border); border-left: 3px solid var(--nc, var(--app-border));
+  border-radius: 8px; padding: 10px 12px; background: var(--app-bg, var(--app-panel-2));
+}
+.wf-brief-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wf-brief-title { font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.wf-brief-desc { font-size: 12px; color: var(--app-text2); line-height: 1.6; }
+.wf-brief-out { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.wf-out-label { font-size: 11px; color: var(--app-text3); }
+.wf-brief-out code {
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 4px;
+  padding: 1px 6px; font-size: 11px; font-family: ui-monospace, Menlo, monospace;
+}
+.wf-rows { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.wf-row-type { width: 88px; flex: none; }
+.wf-row-desc { flex: 1 1 160px; min-width: 0; }
+.wf-row-key { width: 110px; flex: none; }
+.wf-row-value { flex: 1; min-width: 0; }
+.wf-row-grow { flex: 1; min-width: 0; }
+/* 行内「必填」勾选：文字禁换行（默认会被 flex 压成竖排两字），勾选框与文字都不缩 */
+.wf-req-cb { flex: none; white-space: nowrap; }
+.wf-req-cb :deep(.ant-checkbox + span) { white-space: nowrap; padding-inline-start: 4px; padding-inline-end: 0; }
+.wf-row-del { flex: none; }
+.wf-branch { border: 1px dashed var(--app-border); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+.wf-branch-radio { padding: 2px 0; }
+.wf-hint { font-size: 12px; color: var(--app-text3); line-height: 1.7; }
+/* M5 节点级失败重试（通用高级字段行） */
+.wf-retry-row { display: flex; align-items: center; gap: 12px; border-top: 1px dashed var(--app-border); padding-top: 10px; margin-top: 4px; }
+.wf-retry-row .wf-hint { flex: 1; min-width: 0; }
+/* 变量引用选择器：贴在输入框下方，窄条不抢输入框的视觉主位 */
+.wf-ref-pick { margin-top: 6px; width: 100%; }
+.wf-hint code { background: var(--app-panel); padding: 1px 4px; border-radius: 3px; font-size: 11px; }
+.wf-drawer-actions { margin-top: 16px; display: flex; justify-content: flex-end; }
+.wf-req { color: var(--app-danger); margin-left: 2px; }
+
+/* 运行输出 */
+.wf-trace-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--app-text3); margin-bottom: 8px; }
+.wf-trace-error { font-size: 13px; color: var(--app-danger, var(--app-danger)); margin: 6px 0; word-break: break-all; }
+.wf-trace-block { margin-top: 8px; }
+.wf-trace-label { font-size: 12px; color: var(--app-text3); margin-bottom: 4px; }
+.wf-trace-pre {
+  background: var(--app-panel); border-radius: 6px; padding: 8px 10px;
+  font-size: 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+  margin: 0;
+}
+
+/* 运行历史 */
+.wf-history { display: flex; flex-direction: column; gap: 8px; }
+.wf-history-item { border: 1px solid var(--app-border); border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+.wf-history-item:hover { border-color: var(--app-accent); }
+.wf-history-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wf-history-meta { font-size: 12px; color: var(--app-text3); }
+.wf-history-link { margin-left: auto; font-size: 12px; color: var(--app-accent); }
+
+/* 右键菜单（Teleport 到 body，scoped 属性随元素带出，样式照常命中） */
+.wf-ctx-menu {
+  position: fixed; z-index: 1030; min-width: 168px;
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.13);
+  padding: 4px; font-size: 13px; color: var(--app-text);
+  user-select: none;
+}
+.wf-ctx-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+}
+.wf-ctx-item:hover { background: var(--app-accent-weak); color: var(--app-accent); }
+.wf-ctx-item.disabled { opacity: 0.4; cursor: not-allowed; }
+.wf-ctx-item.disabled:hover { background: transparent; color: inherit; }
+.wf-ctx-ico { width: 16px; text-align: center; font-size: 12px; flex: none; }
+.wf-ctx-key { margin-left: 14px; font-size: 11px; color: var(--app-text3); }
+.wf-ctx-arrow { margin-left: 14px; font-size: 11px; color: var(--app-text3); }
+.wf-ctx-sep { height: 1px; background: var(--app-border); margin: 4px 6px; }
+.wf-ctx-item.has-sub { position: relative; }
+.wf-ctx-sub {
+  display: none; position: absolute; left: 100%; top: -5px; min-width: 150px;
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.13);
+  padding: 4px; max-height: 330px; overflow-y: auto;
+}
+.wf-ctx-item.has-sub:hover .wf-ctx-sub { display: block; }
+.wf-ctx-sub .wf-ctx-item:hover { background: var(--app-accent-weak); color: var(--app-accent); }
