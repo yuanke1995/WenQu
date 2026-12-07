@@ -168,450 +168,8 @@
       <button class="app-link-btn" type="button" @click="openCompactSummary">查看摘要</button>
     </MsgDivider>
 
-    <!-- ==================== 输入区 ==================== -->
-    <footer class="m-composer">
-      <!-- 本轮随行内容 chips -->
-      <div v-if="hasChips" class="m-chips">
-        <!-- 计划模式开启态：工具条上不再有那颗药丸，这一排就是唯一会说「下一轮先出计划」的地方。
-             名字与 PC 正文里那颗 chip 同一个词（「计划」），× 即关闭。发送即消费，chip 与这一排
-             其它本轮内容一起退场（见引擎 send）。 -->
-        <span v-if="planModeOn" class="m-chip m-chip-plan">
-          计划<button class="m-chip-del" type="button" title="关闭计划模式" @click="setPlanMode(false)">×</button>
-        </span>
-        <span v-for="(p, i) in pendingImages" :key="'img' + i" class="m-chip m-chip-img">
-          <img :src="p.dataUrl" alt="" @click="openPreview(pendingImages.map(x => x.dataUrl), i)" />
-          <button class="m-chip-del" type="button" title="移除" @click="removePendingImage(i)">×</button>
-        </span>
-        <template v-for="(f, i) in pendingFiles" :key="'f' + i">
-          <span v-if="f.paste" class="m-paste" @click="openPasteView(f)">
-            <file-text-outlined class="m-paste-ic" />
-            <span class="m-paste-txt">
-              <span class="m-paste-name">{{ pasteTitle(f.name) }}</span>
-              <span class="m-paste-sub">{{ pasteSub(f) }}</span>
-            </span>
-            <button class="m-chip-del" type="button" title="移除" @click.stop="removePendingFile(i)">×</button>
-          </span>
-          <span v-else class="m-chip">
-            {{ f.uploading ? '上传中…' : f.name }}<button class="m-chip-del" type="button" title="移除" @click="removePendingFile(i)">×</button>
-          </span>
-        </template>
-        <span v-for="s in pickedSkills" :key="'s' + s" class="m-chip m-chip-skill">
-          技能 · {{ s }}<button class="m-chip-del" type="button" title="移除" @click="toggleSkill(s)">×</button>
-        </span>
-        <span v-for="(mm, i) in pendingMentions" :key="'m' + i" class="m-chip m-chip-mention">
-          {{ mm.name || mm.id }}<button class="m-chip-del" type="button" title="移除" @click="removeMention(i)">×</button>
-        </span>
-        <span v-for="(h, i) in pendingHistoryRefs" :key="'h' + i" class="m-chip">
-          历史 · {{ (h.digest || h.messageId).slice(0, 8) }}<button class="m-chip-del" type="button" title="移除" @click="removeHistoryRef(i)">×</button>
-        </span>
-      </div>
-
-      <!-- 子智能体药丸（与 PC 标题栏那一颗同一份组件，触屏形态点开走底部 sheet）：
-           放在输入卡正上方而不是顶栏——顶栏那六个图标已经挤满，而这一条只在跑轮的那几分钟里出现，
-           是「此刻正在发生什么」，与目标条同一族（目标条也常驻在这儿）。 -->
-      <SubagentPill mobile :msg="panelAi" @focus="focusSpawn" />
-
-      <!-- 深度执行条（常驻摘要条，与 PC 那一条同一套词汇与判据）：横跨多轮的目标不属于哪一颗气泡，
-           所以常驻在输入卡正上方。第一行只留身份 + 主行动（暂停/继续）+「更多」，
-           轮次与提示落到第二行——触屏没有 hover，PC 收在悬浮里的东西在这儿必须落在地上。
-           「更多」进底部 sheet：修改原文、看过程、取消（结束并留痕）、删除记录（仅终态）。 -->
-      <div v-if="goalBarVisible" class="m-goalbar" data-goal-bar>
-        <div class="m-gb-row">
-          <!-- 状态药丸读的就是引擎那一份词（只读，不可点）：在跑还是停住/让位，一眼分得开 -->
-          <span class="m-gb-pill" :class="'st-' + goalStateClass" :title="goalBarMeta">
-            <aim-outlined class="m-gb-ic" />{{ goalStateLabel }}
-          </span>
-          <span class="m-gb-objective">{{ sessionGoal.objective }}</span>
-          <span class="m-gb-ver">{{ goalVersionLabel }}</span>
-          <button v-if="goalCanPause" type="button" class="m-gb-btn" :disabled="sessionGoal.busy"
-                  title="暂停执行（可以再继续）" aria-label="暂停执行（可以再继续）" @click="runGoalAction('pause')"><pause-circle-outlined /></button>
-          <button v-else-if="goalCanResume" type="button" class="m-gb-btn" :disabled="sessionGoal.busy"
-                  title="继续执行" aria-label="继续执行" @click="runGoalAction('resume')"><play-circle-outlined /></button>
-        </div>
-        <div class="m-gb-progress">
-          <span class="m-gb-round">{{ goalRoundLine }}</span>
-          <span v-if="mGoalElapsedText" class="m-gb-extra">{{ mGoalElapsedText }}</span>
-          <span v-if="goalProgressPercent != null" class="m-gb-budget">
-            <span class="m-gb-track" :title="'预算已用 ' + goalProgressPercent + '%'"><i :style="{ width: goalProgressPercent + '%' }" /></span>
-            <span>{{ goalProgressPercent }}%</span>
-          </span>
-          <button v-if="goalDelivery" type="button" class="m-gb-dlv"
-                  :title="'打开交付包：' + goalDelivery.fileCount + ' 件'"
-                  @click="openDelivery(goalDelivery)">产出 {{ goalDelivery.fileCount }} 件</button>
-          <span v-if="goalBarError" class="m-gb-error" role="alert">{{ goalBarError }}</span>
-          <span v-else-if="goalBarMeta" class="m-gb-meta">{{ goalBarMeta }}</span>
-          <!-- 第二行只留元信息 + 「更多」；修改/过程/取消/删除记录全进底部 sheet -->
-          <button type="button" class="m-gb-more" title="更多执行操作" aria-label="更多执行操作"
-                  @click="openGoalActions">更多</button>
-        </div>
-      </div>
-
-      <!-- 任务清单：本会话最近一次 writeTodo 的整表快照，坐在输入卡正上方，与 PC 同一列同一顺序
-           （先看还差几步，再看整件事推到哪；插话队列仍排在它下面——那是「还没发出去的话」，离输入框最近）。
-           默认收成一行计数：触屏没有 hover，PC 藏进悬浮的东西在这儿必须落在地上，
-           而清单摊开常有十行，会常驻吃掉输入区上方那一屏。显隐与计数判据吃引擎那一份。 -->
-      <div v-if="todoBarVisible" class="m-todo" :class="{ open: todoOpen }">
-        <button class="mt-head" type="button" @click="todoOpen = !todoOpen"
-                :title="todoOpen ? '收起任务清单' : '展开任务清单'">
-          <ordered-list-outlined class="mt-ico" />
-          <span class="mt-label">任务清单</span>
-          <span class="mt-count">{{ todoSummary }}</span>
-          <caret-right-outlined class="mt-caret" :class="{ open: todoOpen }" />
-        </button>
-        <div v-show="todoOpen" class="mt-list">
-          <div v-for="(t, ti) in sessionTodos.items" :key="ti" class="mt-item" :class="t.status">
-            <!-- 进行中且本轮还在跑：框里换成转圈 + 整行底色 + 「执行中」文字（与 PC 同一套判据）。
-                 转圈仍要坐在这个框里：这一列其余行都是方框，裸图标会在框的位置留一个洞。
-                 本轮已停时不给转圈——清单是快照，停掉的那一项再转下去就是撒谎。 -->
-            <span class="mt-box" :class="{ run: t.status === 'doing' && loading }">
-              <loading-outlined v-if="t.status === 'doing' && loading" spin />
-              <template v-else>{{ t.status === 'done' ? '✓' : (t.status === 'failed' ? '✕' : '') }}</template>
-            </span>
-            <span class="mt-txt">{{ t.content }}</span>
-            <span v-if="t.status === 'doing' && loading" class="mt-run-tag">执行中</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 插话队列：跑着的这一轮里发出去的话先落在这里排队，<b>没点「立即发送」就是还没发出去</b>。
-           吃的是引擎那份 steerQueue（与 PC 同一状态、同一组动作），条目里的状态文字也同词。
-           刻意不搬 PC 的拖动排序：触屏没有可靠的 HTML5 拖拽，而顺序只影响收尾结算的发出次序，
-           入队序已经是对的，做不出「排得更快」就别加一颗拖不动的把手。
-           版式是文字一行、动作一行：360px 屏上把三颗 44px 热区挤到文字同一侧会吞掉整句话。 -->
-      <div v-if="steerQueue.length" class="m-steer">
-        <div v-for="(it, qi) in steerQueue" :key="qi" class="ms-item"
-             :class="{ sending: it.sending, deferred: it.deferred, awaiting: it.awaiting, queued: it.queued }">
-          <div class="ms-txt">{{ it.text }}</div>
-          <div class="ms-foot">
-            <span v-if="it.deferred" class="ms-state">本轮结束后自动发出</span>
-            <span v-else-if="it.sending" class="ms-state">发送中…</span>
-            <span v-else-if="it.awaiting" class="ms-state">已送出，等这一轮听到</span>
-            <span v-else-if="it.queued" class="ms-state">{{ it.lastError || '排队中：等待送达' }}</span>
-            <template v-if="!it.deferred && !it.sending && !it.awaiting">
-              <button class="ms-act ghost" type="button" title="丢弃这条" aria-label="丢弃这条" @click="dropSteer(it)"><delete-outlined /></button>
-              <button class="ms-act" type="button" title="取回输入框改" aria-label="取回输入框改" @click="editSteer(it)"><edit-outlined /></button>
-              <button class="ms-go" type="button" @click="sendSteer(it)">立即发送</button>
-            </template>
-          </div>
-        </div>
-      </div>
-
-      <!-- 智能体提问面板（一卡多问）：当前会话有挂起提问时整块替换输入卡。
-           触屏直接点选；逐题翻页、底部一次提交；答复后面板撤下、输入卡回归，问答记录留在气泡原位 -->
-      <div v-if="pendingAsk" class="m-input-card m-askp">
-        <div class="m-askp-head">
-          <span class="m-askp-tag">{{ mCurAsk.topic || '向用户提问' }}</span>
-          <span v-if="mAskQueueCount" class="m-askp-state">还有 {{ mAskQueueCount }} 张待答</span>
-          <span class="m-askp-q">{{ mCurAsk.question }}</span>
-          <span v-if="mCurAsk.multi" class="m-askp-multi">可多选</span>
-          <span v-if="pendingAsk.ask.continued" class="m-askp-state">本轮已先继续 · 答完作为用户消息送达</span>
-          <span v-else-if="mAskExpired" class="m-askp-state warn">已超时</span>
-          <span v-if="mAskCountdownText" class="m-askp-timer" :class="{ warn: mAskExpired }">{{ mAskCountdownText }}</span>
-          <span v-if="pendingAsk.ask.questions.length > 1" class="m-askp-pager">
-            <button class="m-askp-page-btn" type="button" :disabled="mAskPage <= 0 || pendingAsk.ask.busy" @click="mAskPage--">‹</button>
-            <span class="m-askp-page-num">{{ mAskPage + 1 }} / {{ pendingAsk.ask.questions.length }}</span>
-            <button class="m-askp-page-btn" type="button" :disabled="mAskPage >= pendingAsk.ask.questions.length - 1 || pendingAsk.ask.busy" @click="mAskPage++">›</button>
-          </span>
-        </div>
-        <div class="m-askp-opts">
-          <button v-for="(op, oi) in mCurAsk.options" :key="oi" class="m-askp-opt" type="button"
-                  :class="{ sel: askOptionPicked(pendingAsk.ask, mAskPage, oi) }"
-                  :disabled="pendingAsk.ask.busy || pendingAsk.ask.answered || mAskExpired" @click="onPickM(oi)">
-            <!-- 与 PC 同一条规则：多选行前方块=勾选框，单选行不画圈（一行只可能留一项，画两遍没意义） -->
-            <span v-if="mCurAsk.multi" class="m-askp-tick" :class="{ on: askOptionPicked(pendingAsk.ask, mAskPage, oi) }"></span>
-            <span class="m-askp-no">{{ oi + 1 }}.</span>
-            <span class="m-askp-kw">{{ askOptionParts(op).kw }}<span v-if="oi === 0" class="m-askp-rec">（推荐）</span></span>
-            <span v-if="askOptionParts(op).rest" class="m-askp-rest">{{ askOptionParts(op).rest }}</span>
-          </button>
-          <div class="m-askp-opt m-askp-custom" :class="{ sel: askCustomPicked(pendingAsk.ask, mAskPage) }">
-            <span v-if="mCurAsk.multi" class="m-askp-tick" :class="{ on: askCustomPicked(pendingAsk.ask, mAskPage) }"></span>
-            <span class="m-askp-no">{{ mCurAsk.options.length + 1 }}.</span>
-            <input v-model="pendingAsk.ask.customs[mAskPage]" class="m-askp-input" :maxlength="2000" enterkeyhint="done"
-                   :disabled="pendingAsk.ask.busy || pendingAsk.ask.answered || mAskExpired"
-                   placeholder="输入你的回答…" @blur="commitCustomM(mAskPage, false)"
-                   @keydown.enter.prevent="commitCustomM(mAskPage, true)" />
-          </div>
-        </div>
-        <div class="m-askp-foot">
-          <span class="m-askp-hint">{{ mAskHint }}</span>
-          <span class="m-askp-actions">
-            <button v-if="!pendingAsk.ask.continued" class="m-rec-btn ghost" type="button" :disabled="pendingAsk.ask.busy || pendingAsk.ask.answered || mAskExpired" @click="ignoreAsk(pendingAsk)">忽略</button>
-            <button class="m-rec-btn primary" type="button" :disabled="pendingAsk.ask.busy || pendingAsk.ask.answered || mAskExpired" @click="askSubmitAll(pendingAsk)">提交（{{ askAnsweredCount(pendingAsk.ask) }} / {{ pendingAsk.ask.questions.length }}）</button>
-          </span>
-        </div>
-      </div>
-
-      <!-- 计划确认栏（人在回路）：待批准期间整块顶替输入卡，与 PC 的 planp-* 同一套引擎状态
-          （pendingPlan / curPlanCard / planExpired / planCountdownText 都在 useChatEngine 里，不在此重算）。
-           计划正文不在这里重复一份——它随气泡里的执行计划卡呈现（共用 chat/PlanCard.vue）。
-           触屏没有 Enter 提交这回事：写完意见点「继续对话」。 -->
-      <div v-else-if="pendingPlan" class="m-input-card m-planp">
-        <div class="m-planp-head">
-          <span class="m-planp-tag">执行计划</span>
-          <span class="m-planp-ver">v{{ ((curPlanCard.versions || []).length) + 1 }}</span>
-          <span v-if="planExpired" class="m-planp-state warn">已超时，本轮将停止</span>
-          <span v-else class="m-planp-state">{{ curPlanCard.revising ? '修改中…' : '待确认' }}</span>
-          <span v-if="planCountdownText" class="m-planp-timer" :class="{ warn: planExpired }">{{ planCountdownText }}</span>
-        </div>
-        <textarea v-model="curPlanCard.editText" class="m-planp-ta" rows="2" :maxlength="8000"
-                  :disabled="curPlanCard.busy || planExpired"
-                  :placeholder="curPlanCard.restored ? '这张卡是恢复的，修改意见会作为新消息发出…' : '不满意？写下要改什么…'"></textarea>
-        <div class="m-planp-acts">
-          <template v-if="!curPlanCard.restored">
-            <button class="m-rec-btn warn" type="button"
-                    :disabled="curPlanCard.busy || planExpired || !(curPlanCard.editText || '').trim()"
-                    @click="revisePlanInPlace(pendingPlan, curPlanCard.editText)">提修改意见</button>
-            <button class="m-rec-btn primary" type="button" :disabled="curPlanCard.busy || planExpired"
-                    @click="submitPlanApproval(pendingPlan, 'approve')">确认执行</button>
-          </template>
-          <button v-else class="m-rec-btn primary" type="button"
-                  :disabled="curPlanCard.busy || planExpired || !(curPlanCard.editText || '').trim()"
-                  @click="continuePlanConversation(pendingPlan, curPlanCard.editText)">转到对话修改</button>
-        </div>
-        <div class="m-planp-foot">
-          <span class="m-planp-hint">修改会在同一轮生成新版本；确认后才开始动手</span>
-          <span class="m-planp-actions">
-            <button v-if="!curPlanCard.restored" class="m-planp-link" type="button"
-                    :disabled="curPlanCard.busy || planExpired || !(curPlanCard.editText || '').trim()"
-                    @click="continuePlanConversation(pendingPlan, curPlanCard.editText)">转到对话修改</button>
-            <button class="m-planp-link" type="button" :disabled="curPlanCard.busy || planExpired"
-                    @click="submitPlanApproval(pendingPlan, 'cancel')">退出计划</button>
-            <button class="m-planp-link quiet" type="button" :disabled="curPlanCard.busy"
-                    @click="stop()">停止本轮</button>
-          </span>
-        </div>
-      </div>
-
-      <div v-else class="m-input-card m-compose-card">
-        <textarea
-          ref="ta"
-          v-model="text"
-          class="m-ta"
-          rows="1"
-          :placeholder="goalTurnStreaming ? '插话：先回答你这句，目标随后自动继续' : '问点什么？'"
-          enterkeyhint="enter"
-          @paste="onComposerPaste"
-          @input="onComposerInput"
-        ></textarea>
-        <div class="m-tools">
-          <button class="m-tool m-tool-model" type="button" title="模型与思考" @click="modelOpen = true">
-            <thunderbolt-outlined :class="{ 'm-tool-on': deepThinkOn }" />
-            <span class="m-tool-text">{{ effectiveModelLabel }}</span>
-          </button>
-          <!-- 工具条只留这两颗：模型名要占位，「+」是唯一的收口入口。计划/目标收进「+」的
-               「本轮模式」区，开启态由输入框上方那颗 chip 提示，避免窄屏把送出键挤出卡外。 -->
-          <button class="m-tool" type="button" title="添加：模式 / 技能 / 引用 / 历史 / 附件" aria-label="添加：模式 / 技能 / 引用 / 历史 / 附件" @click="attachOpen = true">
-            <plus-circle-outlined />
-          </button>
-          <span class="m-tools-sp" />
-          <!-- 生成中且框里有字 → 这一点是「插话」；目标轮在跑时它是真正的插话（不排队，先答你这句），
-               普通本轮生成中仍是排进队列（不发请求）；没字才是停止本轮。 -->
-          <button v-if="loading && canSend" class="m-send" type="button"
-                  :title="goalTurnStreaming ? '插话：先回答你这句，目标随后自动继续' : '插话：发送后立刻插进本轮'"
-                  :aria-label="goalTurnStreaming ? '插话：先回答你这句，目标随后自动继续' : '插话：发送后立刻插进本轮'"
-                  :class="{ interject: goalTurnStreaming }" @click="send()">
-            <arrow-up-outlined />
-          </button>
-          <button v-else-if="loading" class="m-send stop" type="button" title="停止生成" aria-label="停止生成" @click="stop()">
-            <pause-circle-outlined />
-          </button>
-          <button v-else class="m-send" type="button" title="发送" aria-label="发送" :disabled="!canSend" @click="send()">
-            <arrow-up-outlined />
-          </button>
-        </div>
-      </div>
-    </footer>
-
-    <!-- ==================== sheet 族 ==================== -->
-    <MobileSessionSheet :open="sessionsOpen" :current-id="currentSessionId || ''"
-                        @close="sessionsOpen = false"
-                        @select="onSelectSession"
-                        @new-chat="onNewChat"
-                        @profile="() => onGoPage('/profile')"
-                        @help="() => onGoPage('/help')"
-                        @artifacts="() => onGoPage('/artifacts')"
-                        @knowledge="() => onGoPage('/knowledge')" />
-    <MobileModelSheet :open="modelOpen" @close="modelOpen = false" />
-    <MobileAttachSheet :open="attachOpen" @close="attachOpen = false" @goal="onGoalFromSheet" />
-
-    <!-- 技能正文查看：与 PC 端同一个组件（sheet 关掉也留着，读正文不该被「+」面板的生命周期带走） -->
-    <SkillContentModal :open="!!skillDoc" :name="skillDoc" :entry="skillDocEntry"
-                       :session-id="currentSessionId || ''"
-                       @update:open="v => { if (!v) skillDoc = '' }" />
-    <MobileRefSheet :open="refOpen" :packages="deliveryPackages" @close="refOpen = false"
-                    @source="openSourceDetail" @open-hitl="focusHitlM" @delivery-view="onRefDelivery"
-                    @events="onRefEvents" />
-    <MobileNotifSheet :open="notifOpen" @close="notifOpen = false" />
-    <MobileRoundSheet :open="roundOpen" :index="roundIdx" @close="roundOpen = false" @events="openRoundEvents" />
-    <!-- 过程回放（事件账本）：顶栏入口看整个会话，单轮 sheet 里的那一项只看那一轮。
-         取数与渲染与 PC 共用 SessionEventsPanel，两端不许各写一遍 -->
-    <MobileEventsSheet :open="eventsOpen" :session-id="currentSessionId || ''" :turn-id="eventsTurnId"
-                       :message="eventsMsg" :question="eventsQuestion" @close="eventsOpen = false"
-                       @citation="openSourceDetail" @preview="openPreview" />
-
-    <!-- ==================== 来源详情 ==================== -->
-    <BottomSheet :open="src.visible" :title="src.title" max-height="72dvh" @close="src.visible = false">
-      <div class="m-src">
-        <a v-if="src.url" class="m-src-url" :href="src.url" target="_blank" rel="noopener">
-          <global-outlined /> 打开原网页
-        </a>
-        <div v-if="src.loading" class="m-src-tip">正在读取原文…</div>
-        <div v-if="src.snippet" class="m-src-snippet">{{ src.snippet }}</div>
-        <!-- 原文配图按 PC 同口径内联回正文：先给无编号的 [图片] 补上序号，再让 renderMd 按下标还原，
-             让配图与正文里的编号对得上。 -->
-        <div v-if="src.content" class="md m-src-content"
-             v-html="renderMd(prepKnowledgeContent(src.content, src.images), src.images)" />
-        <div v-if="!src.loading && !src.content && !src.snippet" class="m-src-tip">该来源没有可展示的内容</div>
-      </div>
-    </BottomSheet>
-
-    <!-- ==================== 图片查看 ==================== -->
-    <!-- 手势挂在整层上（含黑边）：双指缩放 1–4x、双击 1x↔2x、放大后拖动、1x 左右滑切换、下滑关闭。
-         pointerdown 时排掉按钮，否则左右那两颗切图钮会被当成滑动起点 -->
-    <Teleport to="body">
-      <div v-if="preview.list.length" class="m-lightbox" @click="onLightboxClick"
-           @pointerdown="lbDown" @pointermove="lbMove" @pointerup="lbUp" @pointercancel="lbUp">
-        <img ref="lbImgEl" :src="preview.list[preview.idx]" class="m-lightbox-img"
-             :class="{ dragging: lbDragging }" :style="lbImgStyle" alt="图片" @click.stop />
-        <div v-if="lbScale > 1.01" class="m-lb-zoom">{{ lbScale.toFixed(1) }}×</div>
-        <button v-if="preview.list.length > 1" class="m-lb-nav prev" type="button" @click.stop="lbNav(-1)">‹</button>
-        <button v-if="preview.list.length > 1" class="m-lb-nav next" type="button" @click.stop="lbNav(1)">›</button>
-        <button class="m-lb-close" type="button" title="关闭" @click="closePreview">×</button>
-        <div v-if="preview.list.length > 1" class="m-lb-count">{{ preview.idx + 1 }} / {{ preview.list.length }}</div>
-      </div>
-    </Teleport>
-
-    <!-- ==================== 编辑重发（全屏编辑） ==================== -->
-    <Teleport to="body">
-      <div v-if="edit.open" class="m-edit">
-        <header class="m-edit-bar">
-          <button class="m-bar-btn" type="button" title="取消" aria-label="取消" @click="closeEdit"><close-outlined /></button>
-          <div class="m-edit-title">编辑后从这一轮重新生成</div>
-          <button class="m-edit-ok" type="button" :disabled="!edit.text.trim()" @click="confirmEdit">重新生成</button>
-        </header>
-        <textarea ref="editTa" v-model="edit.text" class="m-edit-ta" placeholder="修改你的问题…"></textarea>
-      </div>
-    </Teleport>
-
-    <!-- ==================== 早期对话摘要（分隔线「查看摘要」，与 PC 弹窗同一份数据源） ==================== -->
-    <BottomSheet :open="compactSummaryOpen" title="早期对话摘要"
-                 subtitle="后续回答里的「更早的对话」就按这一份带入"
-                 max-height="76dvh" @close="compactSummaryOpen = false">
-      <div class="m-csum-stats">
-        <div v-if="compactSummary && compactSummary.freed > 0" class="m-csum-stat">
-          <span>本次腾出</span><b>约 {{ fmtTokens(compactSummary.freed) }} tokens</b>
-        </div>
-        <div v-if="compactSummary" class="m-csum-stat">
-          <span>摘要规模</span><b>{{ fmtTokens(compactSummary.tokens) }} tokens</b>
-        </div>
-        <div v-if="compactSummary && compactSummary.keepTurns > 0" class="m-csum-stat">
-          <span>逐字保留</span><b>最近 {{ compactSummary.keepTurns }} 次问答</b>
-        </div>
-      </div>
-      <!-- 摘要正文本身是模型给的条目化 Markdown：按 Markdown 渲染，别用 pre 把 - 和 # 原样摊出来 -->
-      <div class="md m-csum-md" v-html="renderMd(compactSummary ? compactSummary.text : '')"></div>
-      <div class="m-csum-tip">完整问答仍保留，可往上回看</div>
-      <div class="m-csum-acts">
-        <button class="app-btn ghost small" type="button" @click="csumInstrOpen = !csumInstrOpen">
-          <edit-outlined /> 带要求重新压缩
-        </button>
-        <button class="app-btn small" type="button"
-                @click="copyText(compactSummary ? compactSummary.text : '', '已复制摘要')">
-          <copy-outlined /> 复制摘要
-        </button>
-      </div>
-      <div v-if="csumInstrOpen" class="m-csum-instr">
-        <input v-model="csumInstr" class="m-csum-instr-input" maxlength="200" enterkeyhint="done"
-               placeholder="这次摘要要保留什么、忽略什么" @keyup.enter="applyRecompact" />
-        <button class="app-btn small" type="button" :disabled="compacting" @click="applyRecompact">
-          {{ compacting ? '压缩中…' : '重新压缩' }}
-        </button>
-        <button class="app-btn ghost small" type="button" @click="csumInstrOpen = false">取消</button>
-      </div>
-    </BottomSheet>
-
-    <!-- ==================== 粘贴文本全文（点粘贴卡片打开） ==================== -->
-    <BottomSheet :open="pasteView.open" :title="pasteTitle(pasteView.name)"
-                 :subtitle="pasteView.text.length + ' 字'" max-height="70dvh" @close="pasteView.open = false">
-      <pre class="mc-sum-body">{{ pasteView.text }}</pre>
-      <button class="m-paste-copy" type="button" @click="copyText(pasteView.text, '已复制全文')">
-        <copy-outlined /> 复制全文
-      </button>
-    </BottomSheet>
-
-    <!-- ==================== 反馈 ==================== -->
-    <BottomSheet :open="fb.open" :title="fb.rating === 1 ? '这条回答有帮助' : '这条回答没帮助'" max-height="60dvh" @close="fb.open = false">
-      <textarea v-model="fb.text" class="m-fb-ta" rows="3" placeholder="补充说明（选填）：哪里好 / 哪里不对？"></textarea>
-      <button class="m-fb-ok" type="button" :disabled="fb.busy" @click="doFeedback">提交反馈</button>
-    </BottomSheet>
-
-    <!-- ==================== 目标改订（与 PC 条子里的就地编辑同一批字段、同一个保存出口） ====================
-         只改「这件事要做到什么」：目标没有验收标准那套东西要维护，也不提供另起一条的口径
-         ——换一句就地把原文改掉，保存后从下一轮起按新的继续跑。 -->
-    <BottomSheet :open="goalEditing" title="改任务" max-height="78dvh" @close="goalEditing = false">
-      <div class="m-goale">
-        <div class="m-goale-label">这件事要做到什么</div>
-        <textarea v-model="goalEdit.objective" class="m-goale-ta" rows="4" maxlength="4000"
-                  placeholder="写清楚要达成什么；助手会自己一轮轮往下推进"></textarea>
-        <div class="m-goale-hint">
-          <span class="m-vrail"><span>{{ goalVersionLabel }}</span><span class="arr">→</span><span class="on">{{ mGoalNextVersion }}</span></span>
-          <span>下一轮起按新任务执行 · 已跑的 <b>{{ mGoalRounds }} 轮</b> 保留</span>
-          <span class="warn">正在跑的这一轮不受影响</span>
-        </div>
-        <div class="m-goale-foot">
-          <button class="m-rec-btn ghost" type="button" :disabled="goalEditBusy" @click="goalEditing = false">取消</button>
-          <button class="m-rec-btn primary" type="button" :disabled="goalEditBusy || !goalEditSaveable"
-                  @click="saveGoalEdit">保存为新版</button>
-        </div>
-      </div>
-    </BottomSheet>
-    <!-- 目标操作：第一行只留主行动，其余动作收在这里（触屏点不开 hover，也不能把四颗图标挤在一行） -->
-    <BottomSheet :open="goalActionsOpen" title="深度执行操作" max-height="60dvh" @close="goalActionsOpen = false">
-      <div class="m-goalact">
-        <button v-if="goalDelivery" type="button" class="m-goalact-row" @click="actFromGoalSheet('delivery')">
-          <folder-open-outlined class="m-goalact-ic" />
-          <span class="m-goalact-t">查看交付</span>
-          <span class="m-goalact-s">{{ goalDelivery.fileCount }} 件 · 入口与全部文件</span>
-        </button>
-        <button v-if="goalCanEdit" type="button" class="m-goalact-row" @click="actFromGoalSheet('edit')">
-          <edit-outlined class="m-goalact-ic" />
-          <span class="m-goalact-t">修改任务</span>
-          <span class="m-goalact-s">从下一轮生效 · 已跑的 {{ mGoalRounds }} 轮保留</span>
-        </button>
-        <button type="button" class="m-goalact-row" @click="actFromGoalSheet('view')">
-          <fund-projection-screen-outlined class="m-goalact-ic" />
-          <span class="m-goalact-t">查看过程</span>
-          <span class="m-goalact-s">版本、用量与每一轮都在这儿</span>
-        </button>
-        <button v-if="!goalCancelAsk && goalCanCancel" type="button" class="m-goalact-row danger" @click="goalCancelAsk = true">
-          <stop-outlined class="m-goalact-ic" />
-          <span class="m-goalact-t">取消执行</span>
-          <span class="m-goalact-s">结束并留痕：历史与过程都保留</span>
-        </button>
-        <div v-if="goalCancelAsk" class="m-goalact-confirm">
-          <div class="m-goalact-ct">取消这次深度执行？</div>
-          <div class="m-goalact-cs">停止自动推进，已经跑出的 <b>{{ mGoalRounds }} 轮</b>、正文与过程都会保留；以后想看，终态卡还在这儿。</div>
-          <div class="m-goalact-ca">
-            <button type="button" class="m-rec-btn ghost" @click="goalCancelAsk = false">继续推进</button>
-            <button type="button" class="m-rec-btn danger" @click="actFromGoalSheet('cancel')">取消执行</button>
-          </div>
-        </div>
-        <button v-if="goalCanClearRecord" type="button" class="m-goalact-row danger" @click="actFromGoalSheet('delete')">
-          <delete-outlined class="m-goalact-ic" />
-          <span class="m-goalact-t">删除记录</span>
-          <span class="m-goalact-s">只从界面撤下，会话里的历史不动</span>
-        </button>
-      </div>
-    </BottomSheet>
-    <!-- 目标过程：与 PC 同款抽屉，移动端组件自身切全屏 -->
-    <GoalViewer :open="goalViewerOpen" :session-id="currentSessionId || ''" :goal="sessionGoal" device="h5"
-                @close="goalViewerOpen = false"
-                @action="onGoalViewerAction" @jump="jumpToGoalTurn" />
-    <!-- 交付包：卡片/目标条/终态卡/「状态与来源」四处入口共用这一个 sheet（内容与 PC 抽屉同一份） -->
-    <BottomSheet :open="deliveryOpen" :title="deliveryTarget ? deliveryTarget.name : '交付包'"
-                 max-height="78dvh" @close="deliveryOpen = false">
-      <DeliveryPanel :delivery="deliveryTarget" @zip="downloadDeliveryZip" />
-    </BottomSheet>
+    <MobileComposer />
+    <MobileOverlays />
   </div>
 </template>
 
@@ -631,6 +189,10 @@ import {
 import { pasteTitle, pasteSub, spawnAnchorOf, openDispatchCard } from '../chat/projections'
 import { useChatEngine } from '../chat/useChatEngine'
 import { useChatSearch } from '../chat/useChatSearch'
+import { useMobileGoalPlan } from './mobilechat/useMobileGoalPlan'
+import { useMobileLightbox } from './mobilechat/useMobileLightbox'
+import MobileComposer from './mobilechat/MobileComposer.vue'
+import MobileOverlays from './mobilechat/MobileOverlays.vue'
 import { useNotifications } from '../chat/useNotifications'
 import { submitFeedback as apiSubmitFeedback, getKnowledgeDetail } from '../api'
 import { renderMd, prepKnowledgeContent, enhanceDiagrams } from '../utils/markdown'
@@ -798,294 +360,18 @@ const {
   ready
 } = engine
 
-// ==================== 目标操作（移动壳） ====================
-// 第一行只留主行动 + 「更多」：修改/过程/取消/删除记录进底部 sheet（触屏没有 hover，
-// 四颗图标挤一行会互相误触）。取消在 sheet 内做二次确认——说清「取消 ≠ 删除」。
-const goalActionsOpen = ref(false)
-const goalCancelAsk = ref(false)
-// 目标条第二行：已跑时长 / 已跑轮次 / 下一版号；与 PC 同一份预算字段，不在这里另算口径
-const mGoalElapsedText = computed(() => {
-  const b = sessionGoal.value && sessionGoal.value.budget
-  const ms = Number(b && b.ms) || 0
-  if (ms <= 0) return ''
-  const s = Math.round(ms / 1000)
-  if (s < 60) return `已跑 ${s} 秒`
-  const m = Math.floor(s / 60)
-  return m < 60 ? `已跑 ${m} 分${s % 60 ? ' ' + (s % 60) + ' 秒' : ''}` : `已跑 ${Math.floor(m / 60)} 小时${m % 60 ? ' ' + (m % 60) + ' 分' : ''}`
-})
-const mGoalRounds = computed(() => {
-  const g = sessionGoal.value
-  return Number(g && g.budget && g.budget.rounds) || Number(g && g.round) || 0
-})
-const mGoalNextVersion = computed(() => {
-  const n = Number(sessionGoal.value && sessionGoal.value.objectiveVersion) || 0
-  return 'v' + (n + 2)
-})
-const goalViewerOpen = ref(false)
-// 交付包面板：卡片/目标条/终态卡三处入口都落到同一包；底部 sheet 与 PC 抽屉同一份内容
-const deliveryOpen = ref(false)
-const deliveryTarget = ref(null)
-function openDelivery (pkg) {
-  if (!pkg) return
-  deliveryTarget.value = pkg
-  deliveryOpen.value = true
-}
-/** 「状态与来源」里点交付包：先收起那张 sheet，再开交付 panel（同一层不叠两层） */
-function onRefDelivery (pkg) {
-  refOpen.value = false
-  openDelivery(pkg)
-}
-/** 「状态与来源」里的「看完整过程」：同一条口径，先收本层再开账本 */
-function onRefEvents () {
-  refOpen.value = false
-  openEvents()
-}
-function openGoalActions () {
-  goalCancelAsk.value = false
-  goalActionsOpen.value = true
-}
-async function actFromGoalSheet (action) {
-  if (action === 'edit') {
-    goalActionsOpen.value = false
-    startGoalInlineEdit()
-    return
-  }
-  if (action === 'view') {
-    goalActionsOpen.value = false
-    goalViewerOpen.value = true
-    return
-  }
-  if (action === 'delivery') {
-    goalActionsOpen.value = false
-    openDelivery(goalDelivery.value)
-    return
-  }
-  if (action === 'cancel') {
-    goalActionsOpen.value = false
-    goalCancelAsk.value = false
-    await runGoalAction('cancel')
-    return
-  }
-  goalActionsOpen.value = false
-  await runGoalAction(action)
-}
-async function onGoalViewerAction (action) {
-  if (action === 'edit') {
-    goalViewerOpen.value = false
-    startGoalInlineEdit()
-    return
-  }
-  if (action === 'cancel') {
-    goalViewerOpen.value = false
-    goalActionsOpen.value = true
-    goalCancelAsk.value = true
-    return
-  }
-  await runGoalAction(action)
-  if (action === 'delete') goalViewerOpen.value = false
-}
-/** 过程抽屉里点某一轮：按 turnId 找回回答，滚到它对应的提问行（移动壳行契约同为 data-row-index） */
-function jumpToGoalTurn (turnId) {
-  goalViewerOpen.value = false
-  const list = messages.value || []
-  const aiIdx = list.findIndex(m => m && m.turnId === turnId)
-  if (aiIdx < 0) return
-  let userIdx = aiIdx
-  while (userIdx > 0 && list[userIdx] && list[userIdx].role !== 'user') userIdx--
-  nextTick(() => {
-    const el = box.value?.querySelector(`[data-row-index="${userIdx}"]`)
-    el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  })
-}
-watch(() => sessionGoal.value && (sessionGoal.value.goalId + ':' + sessionGoal.value.status), () => {
-  if (!goalBarVisible.value) { goalActionsOpen.value = false; goalCancelAsk.value = false }
-})
-// 换会话时收起目标操作面板与过程视图：它们读的都是「当前会话的那一条目标」
-watch(currentSessionId, () => {
-  goalActionsOpen.value = false
-  goalCancelAsk.value = false
-  goalViewerOpen.value = false
-  deliveryOpen.value = false
-  deliveryTarget.value = null
-})
+// ==================== 目标与计划（移动壳形状，逻辑在 h5/mobilechat/useMobileGoalPlan.js） ====================
+const {
+  goalActionsOpen, goalCancelAsk, goalViewerOpen, deliveryOpen, deliveryTarget,
+  mGoalElapsedText, mGoalRounds, mGoalNextVersion,
+  openDelivery, onRefDelivery, onRefEvents, openGoalActions, actFromGoalSheet, onGoalViewerAction,
+  jumpToGoalTurn,
+  planViewer, openPlanViewer, closePlanViewer, viewerMsgLive, viewerProgress, viewerAdjusts,
+  onViewerStop, onViewerAdjust, onViewerLocateSource, locateReplanned, locatePlanSource,
+  planAdjust, openPlanAdjust, closePlanAdjust, submitPlanAdjust,
+  onViewerApprove, onViewerRevise, onViewerSupersede
+} = useMobileGoalPlan({ engine, box, refOpen, openEvents: (...a) => openEvents(...a) })
 
-// ==================== 计划视图（移动壳） ====================
-// 与 PC 同一个 PlanViewer；≤720px 时组件自身切全屏 sheet。卡片 / 裁决都还在这页，抽屉只读完整计划。
-const planViewer = reactive({ open: false, card: null, sid: '', pkey: '', title: '', version: -1, tab: 'plan', mi: -1 })
-/** 卡片「查看完整计划/执行详情」→ 全屏计划视图（version=null 按上次停留版/当前版） */
-function openPlanViewer ({ m, index, version, tab } = {}) {
-  if (!m || !m.planCard) return
-  planViewer.card = m.planCard
-  planViewer.sid = currentSessionId.value || ''
-  planViewer.pkey = m.planCard.id || ('i' + index)
-  planViewer.mi = index
-  planViewer.version = Number.isInteger(version) ? version : -1
-  planViewer.tab = tab === 'exec' ? 'exec' : 'plan'
-  let title = ''
-  for (let j = index - 1; j >= 0; j--) {
-    const prev = messages.value[j]
-    if (prev && prev.role === 'user' && String(prev.content || '').trim()) {
-      title = String(prev.content).trim().split('\n')[0]
-      break
-    }
-  }
-  planViewer.title = title.length > 60 ? title.slice(0, 60) + '…' : title
-  planViewer.open = true
-}
-const closePlanViewer = () => { planViewer.open = false }
-const viewerMsg = () => {
-  if (!planViewer.card || planViewer.sid !== (currentSessionId.value || '')) return null
-  return messages.value.find(m => m && m.planCard === planViewer.card) || null
-}
-/** 抽屉当前那条消息与执行进度（执行页签用；消息流/清单变化时一起刷新） */
-const viewerMsgLive = computed(() => viewerMsg())
-const viewerProgress = computed(() => {
-  const m = viewerMsgLive.value
-  return m ? planExecProgressOf(m) : null
-})
-/** 执行页签的「停止执行」：与输入区的停止按钮同一入口 */
-const onViewerStop = () => { stop() }
-/** 抽屉里的本轮调整记录（执行页签） */
-const viewerAdjusts = computed(() => {
-  const m = viewerMsgLive.value
-  return m ? planAdjustsOfMsg(m) : []
-})
-/** 抽屉里点「调整计划」：面板盖在抽屉上，成功后一起收 */
-const onViewerAdjust = () => {
-  const m = viewerMsg()
-  if (m) openPlanAdjust({ m, fromViewer: true })
-}
-/** 抽屉卡头的血缘标：回到旧计划的执行记录 */
-const onViewerLocateSource = () => {
-  const id = planViewer.card && planViewer.card.adjustFrom && planViewer.card.adjustFrom.cardId
-  closePlanViewer()
-  locatePlanCardById(id)
-}
-/** 按计划卡 id 定位（H5 用行的 data-row-index 滚动，不另造一套锚点） */
-const locatePlanCardById = id => {
-  if (!id) return
-  const mi = messages.value.findIndex(m => m && m.planCard && m.planCard.id === id)
-  if (mi < 0) return
-  nextTick(() => {
-    document.querySelector(`[data-row-index="${mi}"]`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  })
-}
-const locateReplanned = m => {
-  const id = m && m.planCard && m.planCard.replannedBy && m.planCard.replannedBy.cardId
-  locatePlanCardById(id)
-}
-const locatePlanSource = m => {
-  const id = m && m.planCard && m.planCard.adjustFrom && m.planCard.adjustFrom.cardId
-  locatePlanCardById(id)
-}
-
-// ==================== 批准后调整计划（与 PC 同一份引擎动作） ====================
-const planAdjust = reactive({
-  open: false, m: null, fromViewer: false,
-  running: false, done: 0, doing: 0, total: 0, failed: 0, stepLabel: '',
-  busy: false, error: '', suggestReplan: false
-})
-/* 面板打开期间本轮结束：running 跟着消息对象走；切会话时整块作废 */
-watch(() => planAdjust.m && planAdjust.m.loading, v => {
-  if (!planAdjust.open) return
-  planAdjust.running = !!v
-})
-watch(currentSessionId, () => {
-  planAdjust.open = false
-  planAdjust.m = null
-  planAdjust.error = ''
-  planAdjust.suggestReplan = false
-})
-const openPlanAdjust = ({ m, fromViewer = false } = {}) => {
-  const c = m && m.planCard
-  if (!c || c.status !== 'approved' || c.restored) return
-  if (c.replannedBy || c.replannedAt) return
-  const prog = planExecProgressOf(m)
-  const items = (prog && prog.items) || []
-  const doingAt = items.findIndex(i => i.status === 'doing')
-  planAdjust.m = m
-  planAdjust.fromViewer = !!fromViewer
-  planAdjust.running = !!m.loading
-  planAdjust.done = prog ? prog.done : 0
-  planAdjust.doing = doingAt >= 0 ? 1 : 0
-  planAdjust.total = prog ? prog.total : 0
-  planAdjust.failed = prog ? prog.failed : 0
-  planAdjust.stepLabel = doingAt >= 0 ? `第 ${doingAt + 1} 步「${items[doingAt].text}」` : ''
-  planAdjust.busy = false
-  planAdjust.error = ''
-  planAdjust.suggestReplan = false
-  planAdjust.open = true
-}
-const closePlanAdjust = () => {
-  if (planAdjust.busy) return
-  planAdjust.open = false
-  planAdjust.m = null
-  planAdjust.error = ''
-  planAdjust.suggestReplan = false
-}
-const submitPlanAdjust = async ({ text, mode }) => {
-  if (planAdjust.busy) return
-  const m = planAdjust.m
-  if (!m) return
-  planAdjust.busy = true
-  planAdjust.error = ''
-  planAdjust.suggestReplan = false
-  let r
-  try {
-    r = await adjustPlanAfterApproval(m, text, mode)
-  } catch (e) {
-    r = { ok: false, reason: 'error' }
-  }
-  planAdjust.busy = false
-  if (!r || !r.ok) {
-    const reason = r && r.reason
-    planAdjust.error = reason === 'ended'
-      ? '这一轮刚好结束了。要改计划，请改用「停止并重新计划」。'
-      : reason === 'stop-failed'
-        ? '这一轮没停下来，先不要重新计划。可以稍后再试。'
-        : reason === 'busy'
-          ? '还有一轮在跑，等它结束再调整。'
-          : reason === 'restored'
-          ? '这张计划是恢复的，请回到发起它的设备调整。'
-          : reason === 'model'
-            ? '还没有可用模型，请先选择模型。'
-            : reason === 'empty'
-              ? '先写下要改什么。'
-              : '提交失败，请重试。'
-    if (reason === 'ended') planAdjust.suggestReplan = true
-    return
-  }
-  const wasRunning = planAdjust.running
-  const fromViewer = planAdjust.fromViewer
-  planAdjust.open = false
-  planAdjust.m = null
-  planAdjust.error = ''
-  planAdjust.suggestReplan = false
-  if (fromViewer) closePlanViewer()
-  message.info(mode === 'replan'
-    ? (wasRunning ? '已停止本轮，正在按新意见重新计划' : '正在按新意见重新计划')
-    : (r.queued
-      ? '这一轮暂时收不下，已排队：目标轮下一次开跑时自动送达'
-      : '已送到正在执行的一轮，下一步开始前生效'))
-}
-const onViewerApprove = () => {
-  const m = viewerMsg()
-  if (!m) return
-  submitPlanApproval(m, 'approve')
-  closePlanViewer()
-}
-const onViewerRevise = t => {
-  const m = viewerMsg()
-  if (m) revisePlanInPlace(m, t)
-}
-const onViewerSupersede = async t => {
-  const m = viewerMsg()
-  if (!m) return
-  closePlanViewer()
-  await continuePlanConversation(m, t)
-}
-watch(currentSessionId, () => { planViewer.open = false })
 
 // 空态引导用：本轮 @ 引用的资料名（欢迎副标题会说明「只在这些资料里找答案」）
 const mentionNames = computed(() => pendingMentions.value.map(m => m.name || m.id))
@@ -1282,153 +568,14 @@ const preview = reactive({ list: [], idx: 0 })
 const openPreview = (list, idx) => { preview.list = list || []; preview.idx = idx || 0 }
 const closePreview = () => { preview.list = []; preview.idx = 0 }
 
-// ==================== 图片查看手势 ====================
+// ==================== 图片查看手势（逻辑在 h5/mobilechat/useMobileLightbox.js） ====================
 // 手机上要能看清截图/表格：双指缩放 1–4x、双击 1x↔2x、放大后单指拖动、1x 左右滑切换、下滑关闭。
-// 用 Pointer Events（不是 touch）：同一套数学在触屏与鼠标下都只算一遍；PC 宽屏进不到这个壳。
-// 返回键先复位缩放再关闭：放大看细节时误触返回不该直接把整个查看层收掉。
-const LB_MAX = 4
-const lbImgEl = ref(null)
-const lbScale = ref(1)
-const lbTx = ref(0)
-const lbTy = ref(0)
-const lbDragging = ref(false)
-const lbImgStyle = computed(() => ({
-  transform: `translate3d(${lbTx.value}px, ${lbTy.value}px, 0) scale(${lbScale.value})`
-}))
-const lbPtrs = new Map()
-let lbPinch = null
-let lbSingle = null
-let lbSuppressClick = false
-let lbLastTap = { t: 0, x: 0, y: 0 }
-const lbZoomed = () => lbScale.value > 1.01
-const lbResetZoom = () => { lbScale.value = 1; lbTx.value = 0; lbTy.value = 0 }
-/** 放大后拖动不出图：offsetWidth/Height 是不含 transform 的布局盒，按当前倍率换算可拖范围 */
-function lbClamp (tx, ty, scale) {
-  const el = lbImgEl.value
-  if (!el) return { x: tx, y: ty }
-  const maxX = Math.max(0, (el.offsetWidth * scale - window.innerWidth) / 2)
-  const maxY = Math.max(0, (el.offsetHeight * scale - window.innerHeight) / 2)
-  return { x: Math.min(maxX, Math.max(-maxX, tx)), y: Math.min(maxY, Math.max(-maxY, ty)) }
-}
-function lbDown (e) {
-  // 切图/关闭钮不是滑动起点，否则点它们会先被当成一次手势
-  if (e.target && e.target.closest && e.target.closest('button')) return
-  if (e.pointerType === 'mouse' && e.button !== 0) return
-  lbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
-  lbDragging.value = true
-  lbSuppressClick = false
-  try { e.currentTarget.setPointerCapture(e.pointerId) } catch (err) { /* 无捕获也能收到层内移动 */ }
-  if (lbPtrs.size === 1) {
-    lbPinch = null
-    lbSingle = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false, tx: lbTx.value, ty: lbTy.value }
-  } else if (lbPtrs.size === 2) {
-    lbSingle = null
-    const [a, b] = [...lbPtrs.values()]
-    lbPinch = {
-      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
-      scale: lbScale.value,
-      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-      tx: lbTx.value, ty: lbTy.value
-    }
-  }
-}
-function lbMove (e) {
-  const p = lbPtrs.get(e.pointerId)
-  if (!p) return
-  p.x = e.clientX; p.y = e.clientY
-  if (lbPinch && lbPtrs.size >= 2) {
-    const [a, b] = [...lbPtrs.values()]
-    const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-    const g = lbPinch
-    const scale = Math.min(LB_MAX, Math.max(1, g.scale * dist / g.dist))
-    if (scale <= 1.01) lbResetZoom()
-    else {
-      // 以双指中点为锚：缩放前后，指尖下那一点停在原处；双指整体位移同时换算成拖动
-      const fx = g.mid.x - window.innerWidth / 2
-      const fy = g.mid.y - window.innerHeight / 2
-      const c = lbClamp(
-        fx - (fx - g.tx) * (scale / g.scale) + (mid.x - g.mid.x),
-        fy - (fy - g.ty) * (scale / g.scale) + (mid.y - g.mid.y), scale)
-      lbScale.value = scale
-      lbTx.value = c.x
-      lbTy.value = c.y
-    }
-    lbSuppressClick = true
-    return
-  }
-  if (!lbSingle) return
-  const dx = e.clientX - lbSingle.x
-  const dy = e.clientY - lbSingle.y
-  if (Math.hypot(dx, dy) > 6) { lbSingle.moved = true; lbSuppressClick = true }
-  if (lbZoomed()) {
-    const c = lbClamp(lbSingle.tx + dx, lbSingle.ty + dy, lbScale.value)
-    lbTx.value = c.x; lbTy.value = c.y
-  } else if (Math.abs(dx) >= Math.abs(dy)) {
-    lbTx.value = dx
-  } else if (dy > 0) {
-    lbTy.value = dy
-  }
-}
-function lbUp (e) {
-  if (!lbPtrs.has(e.pointerId)) return
-  lbPtrs.delete(e.pointerId)
-  try { e.currentTarget.releasePointerCapture(e.pointerId) } catch (err) { /* 系统已收回 */ }
-  // 双指松开一指：别把剩下那根当成一次新的点按
-  if (lbPinch && lbPtrs.size === 1) {
-    const r = [...lbPtrs.values()][0]
-    lbPinch = null
-    lbSingle = { x: r.x, y: r.y, t: Date.now(), moved: true, tx: lbTx.value, ty: lbTy.value }
-    return
-  }
-  if (lbPtrs.size) return
-  lbDragging.value = false
-  const single = lbSingle
-  lbPinch = null
-  lbSingle = null
-  if (!single) return
-  const dx = lbTx.value
-  const dy = lbTy.value
-  if (!single.moved && Date.now() - single.t < 250) {
-    // 双击：命中同一点两次（300ms/30px 内）→ 1x↔2x；只点一次不当双击
-    const now = Date.now()
-    const last = lbLastTap
-    if (now - last.t < 300 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
-      lbLastTap = { t: 0, x: 0, y: 0 }
-      if (lbZoomed()) lbResetZoom()
-      else lbZoomTo(e.clientX, e.clientY)
-    } else {
-      lbLastTap = { t: now, x: e.clientX, y: e.clientY }
-    }
-    return
-  }
-  if (lbZoomed()) return
-  // 1x：左右滑切图（60px 阈值，横向占优），下滑关闭；都不满足就弹回
-  if (Math.abs(dx) > Math.abs(dy) * 1.2 && Math.abs(dx) > 60) lbNav(dx < 0 ? 1 : -1)
-  else if (dy > 80 && Math.abs(dy) > Math.abs(dx) * 1.2) { lbResetZoom(); closePreview() }
-  else { lbTx.value = 0; lbTy.value = 0 }
-}
-function lbZoomTo (x, y) {
-  const scale = 2
-  const fx = x - window.innerWidth / 2
-  const fy = y - window.innerHeight / 2
-  const c = lbClamp(fx * (1 - scale), fy * (1 - scale), scale)
-  lbScale.value = scale
-  lbTx.value = c.x
-  lbTy.value = c.y
-}
-function lbNav (dir) {
-  if (preview.list.length < 2) return
-  lbResetZoom()
-  preview.idx = (preview.idx + dir + preview.list.length) % preview.list.length
-}
-/** 点黑边关闭；刚做过手势的那一下 click 要吞掉，否则一滑就直接把自己关了 */
-const onLightboxClick = () => {
-  if (lbSuppressClick) { lbSuppressClick = false; return }
-  closePreview()
-}
-// 返回键：放大态先复位，再按一次才关（与 sheetStack 的结算顺序一致）
-const lbBack = () => { if (lbZoomed()) lbResetZoom(); else closePreview() }
+const lbStack = useMobileLightbox({ preview, closePreview })
+const {
+  lbImgEl, lbScale, lbDragging, lbImgStyle,
+  lbDown, lbMove, lbUp, lbNav, onLightboxClick, lbBack, unbind: unbindLightbox
+} = lbStack
+
 
 // 输入框粘贴：文件与图片挂成待发送附件，整段长文本转成「粘贴的文本」附件（短粘贴照常内联，可继续编辑）
 const onComposerPaste = e => { if (takePastedFiles(e)) return; takePastedText(e) }
@@ -1557,20 +704,15 @@ function revealApprovalCard (id) {
   })
 }
 
-const openSourceDetail = async s => {
-  if (!s) return
-  src.visible = true
-  src.url = ''
-  src.images = []
-  src.content = ''
-  src.loading = false
-  const isExternal = s.origin === 'WEB' || s.origin === 'MCP'
-  if (isExternal) {
-    src.title = (s.siteName || (s.origin === 'MCP' ? 'MCP 来源' : '联网来源')) + (s.title ? ' §' + s.title : '')
-    src.snippet = s.snippet || '（该来源未提供摘要）'
-    src.url = s.url || ''
-    return
-  }
+/** 外部来源（联网 / MCP）：只展示摘要与原网页，不去拉知识块原文 */
+function fillExternalSource(s) {
+  src.title = (s.siteName || (s.origin === 'MCP' ? 'MCP 来源' : '联网来源')) + (s.title ? ' §' + s.title : '')
+  src.snippet = s.snippet || '（该来源未提供摘要）'
+  src.url = s.url || ''
+}
+
+/** 站内知识块来源：先给标题与片段，再拉原文（失败就停在片段上） */
+async function fillKnowledgeSource(s) {
   src.title = (s.fileName || (s.docId ? '来源文档不可用' : '手动补充的知识')) + (s.title ? ' §' + s.title : '')
   src.snippet = s.snippet || '（无原文片段）'
   src.images = Array.isArray(s.images) ? s.images : []
@@ -1583,6 +725,17 @@ const openSourceDetail = async s => {
       if (r.data.title) src.title = (s.fileName || '来源') + ' §' + r.data.title
     }
   } catch (e) { /* 接口失败回退 snippet */ } finally { src.loading = false }
+}
+
+const openSourceDetail = async s => {
+  if (!s) return
+  src.visible = true
+  src.url = ''
+  src.images = []
+  src.content = ''
+  src.loading = false
+  if (s.origin === 'WEB' || s.origin === 'MCP') { fillExternalSource(s); return }
+  await fillKnowledgeSource(s)
 }
 
 // 反馈：移动端用 sheet（可选补充说明）
@@ -1623,18 +776,8 @@ watch(messages, () => {
 // 图片查看与全屏编辑不是 BottomSheet（整屏、无抓手，形状不同），但同样得吃系统返回键，
 // 所以按同一套 API 各登记一层。baseZ 与它们各自的 CSS 对齐（1300 / 1250），
 // 保证「后开的在上面」与「后开的先关」是同一个顺序——事件 sheet 里点图就是这种叠法。
-let lbToken = 0
-watch(() => preview.list.length, n => {
-  if (n && !lbToken) lbToken = addSheet(lbBack, 1300)
-  else if (!n && lbToken) { removeSheet(lbToken); lbToken = 0 }
-  // 关闭/换一批图：缩放与手势状态一并归零，下次打开不能继承上一次的倍率与拖动位置
-  if (!n) {
-    lbResetZoom()
-    lbPtrs.clear(); lbPinch = null; lbSingle = null; lbDragging.value = false; lbSuppressClick = false
-    lbLastTap = { t: 0, x: 0, y: 0 }
-  }
-})
-watch(() => preview.idx, () => lbResetZoom())
+// 图片查看层接进 sheet 栈（返回键先复位缩放再关闭）
+lbStack.bindSheetStack(addSheet, removeSheet)
 let editToken = 0
 watch(() => edit.open, v => {
   if (v && !editToken) editToken = addSheet(closeEdit, 1250)
@@ -1697,570 +840,94 @@ onUnmounted(() => {
   // 1s 心跳永续空转（写已死的 ref）直到整页刷新
   if (mAskTimer) { clearInterval(mAskTimer); mAskTimer = null }
   // 全屏层随页面走：栈里不能留死条目，否则下一次返回会去关一个已经不存在的界面
-  if (lbToken) { removeSheet(lbToken); lbToken = 0 }
+  unbindLightbox()
   if (editToken) { removeSheet(editToken); editToken = 0 }
 })
+
+// ==================== 子视图的开关收口 ====================
+// 子组件不直接给注入的 ref 赋值：所有开关都经这里的方法，模板里写 closeXxx()/toggleXxx()。
+const closeSheet = key => {
+  if (key === 'sessions') sessionsOpen.value = false
+  else if (key === 'model') modelOpen.value = false
+  else if (key === 'attach') attachOpen.value = false
+  else if (key === 'ref') refOpen.value = false
+  else if (key === 'notif') notifOpen.value = false
+  else if (key === 'round') roundOpen.value = false
+  else if (key === 'events') eventsOpen.value = false
+}
+const closeSource = () => { src.visible = false }
+const closeCompactSummary = () => { compactSummaryOpen.value = false }
+const toggleCsumInstr = () => { csumInstrOpen.value = !csumInstrOpen.value }
+const closeCsumInstr = () => { csumInstrOpen.value = false }
+const closePasteView = () => { pasteView.open = false }
+const closeFeedback = () => { fb.open = false }
+const closeGoalEdit = () => { goalEditing.value = false }
+const closeGoalActions = () => { goalActionsOpen.value = false }
+const askGoalCancel = () => { goalCancelAsk.value = true }
+const unaskGoalCancel = () => { goalCancelAsk.value = false }
+const closeGoalViewer = () => { goalViewerOpen.value = false }
+const closeDelivery = () => { deliveryOpen.value = false }
+const toggleTodo = () => { todoOpen.value = !todoOpen.value }
+const openModel = () => { modelOpen.value = true }
+const openAttach = () => { attachOpen.value = true }
+const askPagePrev = () => { if (mAskPage.value > 0) mAskPage.value-- }
+const askPageNext = () => {
+  const qs = (pendingAsk.value && pendingAsk.value.ask && pendingAsk.value.ask.questions) || []
+  if (mAskPage.value < qs.length - 1) mAskPage.value++
+}
+
+const pageCtx = {
+  // 引擎态（输入区与覆盖层都要）
+  text, canSend, send, stop, messages, loading, currentSessionId, currentSessionTitle, panelAi,
+  steerQueue, sendSteer, editSteer, dropSteer,
+  deepThinkOn, effectiveModelLabel, showRelatedSuggestions, regenerate, switchBranch, variantSwitching,
+  resolveApproval, askSubmitAll, createNewSession, pendingImages, pendingFiles, pickedSkills, pendingMentions,
+  pickAskOption, commitAskCustom, askOptionPicked, askCustomPicked, askQuestionAnswered,
+  askAnsweredCount, askNextUnanswered, askAutoSubmittable, askHintText,
+  pendingHistoryRefs, toggleSkill, removePendingImage, removePendingFile, removeMention, removeHistoryRef,
+  skillDoc, loadSkills, skillList, takePastedFiles, takePastedText, ignoreAsk,
+  planModeOn, setPlanMode, submitPlanApproval, revisePlanInPlace, continuePlanConversation,
+  pendingPlan, curPlanCard, planExpired, planCountdownText,
+  approvalNow,
+  sessionGoal, goalStateLabel, goalStateClass, startGoal,
+  goalBarVisible, goalBarMeta, goalBarError, goalRoundLine, goalProgressPercent,
+  goalCanPause, goalCanResume, goalCanEdit, goalCanCancel, goalCanClearRecord,
+  goalTerminalCard, goalTerminalTitle, goalTerminalNote, goalVersionLabel, goalTurnStreaming, runGoalAction,
+  goalDelivery, deliveryPackages, deliveryCardOfMessage, downloadDeliveryZip,
+  artifactPendingOf, freshDeliveryOf,
+  goalEditing, goalEdit, goalEditBusy, goalEditSaveable, startGoalInlineEdit, saveGoalEdit,
+  sessionTodos, todoSummary, todoBarVisible,
+  historyError, retryHistory,
+  compacting, manualCompacting, compactNotice, compactContext, compactDividerAt, liveCompactAt,
+  compactSummaryOpen, compactSummary, compactSummaryLoading, openCompactSummary, recompactWith,
+  // 页内局部态
+  sessionsOpen, modelOpen, attachOpen, refOpen, notifOpen, roundOpen, roundIdx, eventsOpen,
+  eventsTurnId, eventsMsg, eventsQuestion, src, csumInstr, csumInstrOpen, pasteView, fb, edit,
+  preview, todoOpen, mAskPage, mAskQueueCount, mCurAsk, mAskHint, mAskExpired, mAskCountdownText,
+  mGoalElapsedText,
+  // 目标与计划域
+  goalActionsOpen, goalCancelAsk, goalViewerOpen, deliveryOpen, deliveryTarget,
+  mGoalRounds, mGoalNextVersion,
+  openDelivery, onRefDelivery, onRefEvents, openGoalActions, actFromGoalSheet, onGoalViewerAction,
+  jumpToGoalTurn,
+  planViewer, openPlanViewer, closePlanViewer, viewerMsgLive, viewerProgress, viewerAdjusts,
+  onViewerStop, onViewerAdjust, onViewerLocateSource, locateReplanned, locatePlanSource,
+  planAdjust, openPlanAdjust, closePlanAdjust, submitPlanAdjust,
+  onViewerApprove, onViewerRevise, onViewerSupersede,
+  // 灯箱域
+  lbDown, lbMove, lbUp, lbNav, onLightboxClick, lbDragging, lbImgStyle, lbScale,
+  // 页内动作
+  onComposerInput, onComposerPaste, openPasteView, openPreview, closePreview,
+  onSelectSession, onNewChat, onGoPage, openSourceDetail, openRoundEvents, applyRecompact,
+  doFeedback, confirmEdit, closeEdit, focusSpawn, focusHitlM, onPickM, commitCustomM,
+  // 子视图开关收口
+  closeSheet, closeSource, closeCompactSummary, toggleCsumInstr, closeCsumInstr,
+  closePasteView, closeFeedback, closeGoalEdit, closeGoalActions, askGoalCancel, unaskGoalCancel,
+  closeGoalViewer, closeDelivery, toggleTodo, openModel, openAttach, askPagePrev, askPageNext,
+  // 纯函数
+  pasteTitle, pasteSub, fmtTokens, renderMd, prepKnowledgeContent, copyText
+}
+provide('mcPageCtx', pageCtx)
 </script>
 
-<style scoped>
-/* 满高容器：--app-vh 由 h5/keyboard.js 写（视觉视口高，已扣软键盘）——
-   键盘弹起时容器收缩，输入区自然上移，不会出现「fixed 贴在布局视口底部被键盘盖住」。 */
-.m-chat {
-  position: relative;   /* .m-jump 的定位基准 */
-  height: 100vh; height: var(--app-vh, 100dvh);
-  display: flex; flex-direction: column;
-  background: var(--app-bg); color: var(--app-text);
-  overflow: hidden;
-  /* 正文列宽上限：平板横屏（iPad 1024×768 也是触屏且宽 ≤1024，落进移动壳）不封顶就会把
-     一行正文拉到 1000px 宽，眼睛回不了行。手机取 100% —— 这条对 ≤720px 的屏零影响。 */
-  --m-col: min(100%, 720px);
-}
-.m-list > *, .m-composer > *, .m-find { width: var(--m-col); margin-inline: auto }
-
-/* ---- 顶栏（安全区让开刘海）---- */
-.m-bar {
-  flex: none; display: flex; align-items: center; gap: 4px;
-  padding: 6px 8px; padding-top: calc(6px + var(--sat, 0px));
-  background: var(--app-panel); border-bottom: 1px solid var(--app-border);
-}
-.m-bar-btn {
-  width: 40px; height: 40px; flex: none; border: none; border-radius: 10px; background: transparent;
-  color: var(--app-text2); font-size: 18px; display: inline-flex; align-items: center; justify-content: center;
-  position: relative; touch-action: manipulation;
-}
-.m-bar-btn:active { background: var(--app-accent-weak); color: var(--app-accent); }
-.m-bar-dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--app-accent); }
-/* 未读角标：数字形态（PC 铃铛是 a-badge，这里自绘保持移动壳零 antd 组件依赖） */
-.m-bar-badge {
-  position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px;
-  border-radius: 8px; background: var(--app-danger); color: #fff;
-  font-size: 10px; line-height: 16px; font-weight: 600; text-align: center;
-}
-.m-bar-title {
-  flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  border: none; background: transparent; color: var(--app-text); font-size: 15px; font-weight: 600;
-  min-height: 40px; touch-action: manipulation;
-}
-.m-bar-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
-.m-bar-caret { font-size: 11px; color: var(--app-text3); }
-
-/* ---- 新版本提示（SW 更新就绪）---- */
-/* 与顶栏同宽的窄条：只说「已就绪」和一颗刷新，不弹窗、不自动刷新，生成中的回答不被打断 */
-.m-update {
-  flex: none; display: flex; align-items: center; gap: 8px;
-  width: var(--m-col); margin-inline: auto; box-sizing: border-box;
-  padding: 8px 12px; background: var(--app-accent-weak);
-  border-bottom: 1px solid var(--app-accent-border);
-}
-.m-update-t { flex: 1; min-width: 0; font-size: 13px; color: var(--app-accent); font-weight: 500; }
-.m-update-go {
-  flex: none; min-height: 32px; padding: 0 12px; border: none; border-radius: 8px;
-  background: var(--app-accent); color: #fff; font-size: 13px; touch-action: manipulation;
-}
-.m-update-x {
-  flex: none; width: 32px; height: 32px; border: none; border-radius: 8px;
-  background: transparent; color: var(--app-accent); font-size: 18px; touch-action: manipulation;
-}
-
-/* ---- 会话内查找条 ---- */
-.m-find {
-  flex: none; display: flex; align-items: center; gap: 6px;
-  padding: 6px 8px; background: var(--app-panel); border-bottom: 1px solid var(--app-border);
-}
-.mf-ic { color: var(--app-text3); flex: none; font-size: 13px; }
-.mf-input {
-  flex: 1; min-width: 0; min-height: 36px; box-sizing: border-box;
-  border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-panel-2);
-  color: var(--app-text); font-size: 16px; padding: 0 10px; outline: none;
-}
-.mf-input:focus { border-color: var(--app-accent-border); }
-.mf-count { flex: none; font-size: 12px; color: var(--app-text3); min-width: 40px; text-align: right; }
-.mf-btn {
-  width: 34px; height: 34px; flex: none; border: none; border-radius: 9px; background: transparent;
-  color: var(--app-text2); font-size: 12px; display: inline-flex; align-items: center; justify-content: center;
-  touch-action: manipulation;
-}
-.mf-btn:disabled { color: var(--app-text3); opacity: .5; }
-.mf-btn:active { background: var(--app-accent-weak); color: var(--app-accent); }
-
-/* ---- 计划确认栏的按钮 ---- */
-.m-rec-btn {
-  min-height: 36px; padding: 0 14px; border: 1px solid var(--app-border); border-radius: 9px;
-  background: var(--app-panel); color: var(--app-text2); font-size: 13px; touch-action: manipulation;
-}
-.m-rec-btn:disabled { opacity: .55; }
-.m-rec-btn.primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
-.m-rec-btn.primary:disabled { background: var(--app-accent-disabled); border-color: var(--app-accent-disabled); }
-.m-rec-btn.ghost { border-style: dashed; color: var(--app-text3); }
-.m-rec-btn.warn { color: var(--app-warn-text); border-color: var(--app-warn-border); background: var(--app-panel); font-weight: 600; }
-.m-rec-btn.danger { background: var(--app-danger); border-color: var(--app-danger); color: #fff; }
-
-/* ---- 消息流 ---- */
-.m-list {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 12px 12px 8px;
-}
-.m-welcome { display: flex; flex-direction: column; align-items: center; padding: 20px 0 8px; }
-/* 历史取数失败卡：整卡中性（坏的是这一次请求，不是这条会话），只有图标用危险色。
-   重试按 44px 热区口径——它是这块屏幕上唯一该被点中的东西。 */
-.m-herr {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  margin: 20px auto 8px; padding: 18px 16px 20px;
-  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 12px;
-  text-align: center;
-}
-.mhe-ic { font-size: 22px; color: var(--app-danger); }
-.mhe-t { font-size: 15px; font-weight: 600; color: var(--app-text); }
-.mhe-s { font-size: 12px; color: var(--app-text3); line-height: 1.6; word-break: break-word; }
-.mhe-btn {
-  width: 100%; margin-top: 10px; min-height: 44px; border: none; border-radius: 12px;
-  background: var(--app-accent); color: #fff; font-size: 15px; touch-action: manipulation;
-}
-.mhe-btn:active { opacity: .82; }
-/* 示例卡组件自带 12px 横向内边距（PC 窄屏布局用语）；在列表已加内边距时取消，避免双层缩进 */
-.m-brand { font-size: 40px; }
-.m-welcome-title { margin-top: 12px; font-size: 19px; font-weight: 600; }
-.m-welcome-sub { margin: 6px 0 16px; font-size: 13px; color: var(--app-text3); text-align: center; }
-/* 配置引导卡：SetupGuide 是 PC 宽度设计（max-width 560px），容器内收边并左对齐文字 */
-.m-setup { width: 100%; max-width: 460px; padding: 0 4px; box-sizing: border-box; text-align: left; }
-.m-jump {
-  position: absolute; right: 14px; bottom: calc(150px + var(--sab, 0px) + var(--kb, 0px));
-  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--app-border);
-  background: var(--app-panel); color: var(--app-text2); font-size: 16px; box-shadow: var(--app-shadow);
-  display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; z-index: 5;
-}
-
-/* ---- 上下文压缩：流内分隔线 + 摘要 sheet ---- */
-.m-cdiv { margin: 2px 0 8px; }
-.m-cdiv-tail { flex: none; margin: 0 12px 6px; }
-.m-csum-stats {
-  display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px;
-  padding: 8px 10px; border-radius: 8px; background: var(--app-panel-2);
-}
-.m-csum-stat { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12px; }
-.m-csum-stat span { color: var(--app-text3); }
-.m-csum-stat b { color: var(--app-text); font-weight: 500; }
-/* 摘要正文按 Markdown 渲染（模型产出的就是条目化列表） */
-.m-csum-md {
-  max-height: 40dvh; overflow: auto; padding: 10px 12px; border-radius: 8px;
-  background: var(--app-panel-2); border: 1px solid var(--app-border); font-size: 13px; line-height: 1.7;
-}
-.m-csum-tip { margin: 8px 0; font-size: 12px; color: var(--app-text3); line-height: 1.6; }
-.m-csum-acts { display: flex; gap: 8px; }
-.m-csum-instr { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.m-csum-instr-input {
-  flex: 1; min-width: 0; padding: 8px 10px; font-size: 13px;
-  border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel); color: var(--app-text);
-}
-/* 粘贴全文 sheet 仍用这份 pre 容器 */
-.mc-sum-body {
-  margin: 0; max-height: 52dvh; overflow: auto; padding: 10px 12px; border-radius: 8px;
-  background: var(--app-panel-2); border: 1px solid var(--app-border); color: var(--app-text2);
-  font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word;
-}
-
-/* ---- 输入区 ---- */
-.m-composer {  /* 键盘弹起（--kb>0）时容器已按视觉视口收缩，安全区不再叠加——max() 让两者互斥 */
-  flex: none; padding: 6px 10px calc(8px + max(0px, var(--sab, 0px) - var(--kb, 0px)));
-  background: var(--app-panel); border-top: 1px solid var(--app-border);
-}
-.m-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 8px; }
-.m-chip {
-  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
-  font-size: 12px; color: var(--app-text2); background: var(--app-panel-2);
-  border: 1px solid var(--app-border); border-radius: 999px; padding: 4px 6px 4px 10px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.m-chip-skill { background: var(--app-info-weak); border-color: var(--app-info-border); color: var(--app-accent); }
-.m-chip-mention { background: var(--app-accent-weak); border-color: var(--app-accent-border); color: var(--app-accent); }
-/* 计划模式开启态：警示色——它改变的是这一轮要不要先出计划，不是「又一个开关」，
-   与底部计划确认栏的「待确认」标同一色源（原来收在工具条药丸上时也是这个色） */
-.m-chip-plan { background: var(--app-warn-weak); border-color: var(--app-warn-border); color: var(--app-warn-text); }
-.m-chip-img { padding: 0 0 0 0; border: none; background: transparent; position: relative; }
-.m-chip-img img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; display: block; }
-.m-chip-del {
-  width: 26px; height: 26px; flex: none; border: none; border-radius: 50%; background: transparent;
-  color: var(--app-text3); font-size: 15px; line-height: 1; touch-action: manipulation;
-}
-.m-chip-img .m-chip-del { position: absolute; top: -6px; right: -6px; background: var(--app-panel); box-shadow: var(--app-shadow-sm); }
-/* 长文本粘贴卡片：图标块 + 名称与体积/字数两行，点一下看全文（普通附件仍是单行 chip） */
-.m-paste {
-  display: flex; align-items: center; gap: 8px; max-width: 250px;
-  padding: 6px 2px 6px 8px; border-radius: 10px;
-  background: var(--app-panel-2); border: 1px solid var(--app-border);
-}
-.m-paste-ic {
-  flex: none; width: 30px; height: 30px; border-radius: 7px; font-size: 15px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--app-panel); border: 1px solid var(--app-border); color: var(--app-accent);
-}
-.m-paste-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.m-paste-name { font-size: 13px; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-paste-sub { font-size: 11px; color: var(--app-text3); }
-.m-paste-copy {
-  width: 100%; margin-top: 10px; min-height: 44px; border: 1px solid var(--app-border);
-  border-radius: 12px; background: var(--app-panel-2); color: var(--app-text); font-size: 14px;
-  touch-action: manipulation;
-}
-.m-input-card {
-  border: 1px solid var(--app-border); border-radius: 14px; background: var(--app-panel-2);
-  padding: 6px 8px 6px;
-}
-.m-input-card:focus-within { border-color: var(--app-accent-border); }
-
-/* ==================== 智能体提问面板（替换输入卡） ==================== */
-.m-askp { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.m-askp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.m-askp-tag { flex: none; font-size: 12px; line-height: 1; padding: 5px 9px; border-radius: 999px; background: var(--app-panel); border: 1px solid var(--app-border); color: var(--app-text2); }
-/* 与桌面壳同因：题面 basis 0 + grow，长题干在自己盒内折行，倒计时不再被挤到第二行孤行 */
-.m-askp-q { flex: 1 1 0; min-width: 0; font-size: 14px; font-weight: 600; color: var(--app-text); }
-/* 「可多选」与勾选框与 PC 的 askp-multi / askp-tick 同一套语义（触屏框更大一号）：
-   勾上=这一项进答案，再点取消；单选题不画框，一行只可能留一项 */
-.m-askp-multi { flex: none; font-size: 11px; line-height: 1.5; padding: 1px 6px; border-radius: 999px; background: var(--app-panel); border: 1px solid var(--app-border); color: var(--app-text2); }
-.m-askp-tick { flex: none; width: 17px; height: 17px; margin-top: 2px; border: 1.5px solid var(--app-border); border-radius: 4px; background: var(--app-panel); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.m-askp-tick.on { background: var(--app-accent, var(--app-ok)); border-color: var(--app-accent, var(--app-ok)); }
-.m-askp-tick.on::after { content: ''; display: block; width: 8px; height: 4px; margin-top: -2px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
-.m-askp-state.warn { font-size: 12px; color: var(--app-warn); }
-.m-askp-timer { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
-.m-askp-timer.warn { color: var(--app-warn); }
-.m-askp-pager { flex: none; margin-left: 8px; display: inline-flex; align-items: center; gap: 2px; }
-.m-askp-page-btn { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--app-border); background: var(--app-panel); color: var(--app-text2); border-radius: 6px; font-size: 15px; line-height: 1; padding: 0; }
-.m-askp-page-btn:disabled { opacity: 0.4; }
-.m-askp-page-num { min-width: 36px; text-align: center; font-size: 12px; color: var(--app-text2); font-variant-numeric: tabular-nums; }
-.m-askp-opts { display: flex; flex-direction: column; gap: 2px; }
-.m-askp-opt { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; background: none; border: none; border-radius: 8px; padding: 9px 8px; font-size: 14px; line-height: 1.55; color: var(--app-text); touch-action: manipulation; }
-.m-askp-opt.sel { background: var(--app-panel); box-shadow: inset 2px 0 0 var(--app-accent, var(--app-ok)); }
-.m-askp-opt:active { background: var(--app-panel); }
-.m-askp-opt:disabled { opacity: 0.55; }
-.m-askp-no { flex: none; color: var(--app-text3); font-variant-numeric: tabular-nums; }
-.m-askp-kw { font-weight: 600; }
-.m-askp-rec { font-weight: 600; color: var(--app-ok); }
-/* —— 计划确认栏（与提问面板同形，顶替输入卡）：正文在气泡的执行计划卡里，这里只放裁决 ——
-   版式对齐 plan-mode-ux：头部身份 + 意见框 + 两个主按钮 + 脚注次要入口。 */
-.m-planp { padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--app-warn-weak); border-color: var(--app-warn-border); }
-.m-planp-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.m-planp-tag { flex: none; font-size: 10.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; background: var(--app-panel); border: 1px solid var(--app-warn-border); color: var(--app-warn-text); }
-.m-planp-ver { flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; line-height: 16px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--app-warn-border); background: var(--app-panel); color: var(--app-warn-text); }
-.m-planp-state { font-size: 11.5px; font-weight: 600; color: var(--app-warn-text); }
-.m-planp-state.warn { color: var(--app-warn); }
-.m-planp-timer { flex: none; margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--app-text2); font-variant-numeric: tabular-nums; }
-.m-planp-timer.warn { color: var(--app-warn); }
-.m-planp-ta { width: 100%; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel); outline: none; resize: none; font: inherit; font-size: 13px; line-height: 1.55; color: var(--app-text); padding: 7px 9px; }
-.m-planp-ta:focus { border-color: var(--app-accent); box-shadow: 0 0 0 2px var(--app-accent-weak); }
-.m-planp-ta:disabled { color: var(--app-text3); background: var(--app-panel-2); }
-.m-planp-acts { display: flex; gap: 8px; }
-.m-planp-acts .m-rec-btn { flex: 1; }
-.m-planp-foot { display: flex; flex-direction: column; gap: 4px; }
-.m-planp-hint { font-size: 11px; color: var(--app-text3); line-height: 1.5; }
-.m-planp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.m-planp-link { border: 0; background: none; padding: 0; font-size: 11px; color: var(--app-warn-text); cursor: pointer; }
-.m-planp-link.quiet { color: var(--app-text3); }
-.m-planp-link:disabled { opacity: .5; cursor: default; }
-/* 目标条（常驻摘要条，与 PC 那一条同一套词汇与判据）：压在输入卡正上方，两行——
-   第一行状态药丸＋目标原文（单行截断）＋三颗图标动作，第二行是 PC 收在悬浮里的那些数（触屏没有 hover）。 */
-.m-goalbar {
-  display: flex; flex-direction: column; gap: 5px;
-  border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-panel);
-  padding: 8px 9px 9px; margin-bottom: 8px;
-  box-shadow: 0 2px 8px rgba(16, 24, 40, .04);
-}
-.m-gb-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-/* 状态药丸是只读的：状态词由引擎那一份给出，颜色只表达「在跑 / 停住」，不接受点按，
-   别把状态显示做成按钮 */
-.m-gb-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px;
-  background: var(--app-panel-2); border: 1px solid var(--app-border); color: var(--app-text2);
-  white-space: nowrap;
-}
-.m-gb-pill.st-running { background: var(--app-accent-weak); border-color: var(--app-accent-border); color: var(--app-accent); }
-.m-gb-pill.st-paused { background: var(--app-warn-weak); border-color: var(--app-warn-border); color: var(--app-warn-text); }
-.m-gb-pill.st-achieved { background: var(--app-success-weak, #ecfdf3); border-color: var(--app-success-border, var(--app-border)); color: var(--app-success, #067647); }
-.m-gb-pill.st-failed { background: var(--app-danger-weak); border-color: var(--app-danger-border, var(--app-border)); color: var(--app-danger); }
-.m-gb-pill.st-cancelled { color: var(--app-text3); }
-.m-gb-ic { flex: none; font-size: 12px; }
-.m-gb-objective { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 18px; color: var(--app-text); }
-/* 版本：改过原文就换一版；窄条上只报第几版，不抢原文 */
-.m-gb-ver { flex: none; font-size: 10.5px; line-height: 16px; padding: 0 5px; border-radius: 5px; background: var(--app-panel-2); color: var(--app-text3); }
-.m-gb-acts { flex: none; display: flex; align-items: center; gap: 2px; }
-/* 触屏热区按 36px 起（PC 是 28px 圆形幽灵键，这里不照抄尺寸只照抄语义） */
-.m-gb-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%;
-  background: transparent; color: var(--app-text3); font-size: 15px;
-}
-.m-gb-btn.more { width: 40px; font-size: 14px; letter-spacing: 1px; font-weight: 600; }
-.m-gb-btn:active:not(:disabled) { background: var(--app-panel-2); color: var(--app-text2); }
-.m-gb-btn:disabled { opacity: .4; }
-/* 第二行：轮次 + 细进度条 + 停因/让位提示（PC 收在悬浮里的数，触屏上落到地上） */
-.m-gb-progress { display: flex; align-items: center; gap: 7px; min-width: 0; padding-left: 1px; flex-wrap: wrap; }
-.m-gb-round { flex: none; font-size: 10px; line-height: 16px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--app-border); color: var(--app-text3); white-space: nowrap; }
-.m-gb-extra { flex: none; font-size: 10px; color: var(--app-text3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.m-gb-budget { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
-.m-gb-track { flex: none; width: 52px; height: 3px; border-radius: 999px; background: var(--app-border); overflow: hidden; }
-.m-gb-track i { display: block; height: 100%; border-radius: 999px; background: var(--app-accent); transition: width .25s ease; }
-/* 产出入口：第二行里唯一可点的数，用浅蓝胶囊把它从停因灰字里拎出来 */
-.m-gb-dlv {
-  flex: none; padding: 0 7px; border-radius: 5px;
-  border: 1px solid var(--app-accent-border);
-  background: var(--app-accent-weak); color: var(--app-accent);
-  font-size: 11px; line-height: 16px; white-space: nowrap;
-}
-.m-gb-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 16px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
-.m-gb-error { flex: 1; min-width: 0; font-size: 11.5px; line-height: 16px; color: var(--app-danger); word-break: break-word; }
-.m-gb-more { margin-left: auto; flex: none; border: none; background: none; padding: 0; font-size: 10px; line-height: 16px; color: var(--app-accent); }
-/* 目标操作 sheet：一行一个动作，说明写在标题下面；危险动作（取消/删除）单独一档色 */
-.m-goalact { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 8px; }
-.m-goalact-row {
-  display: flex; align-items: baseline; gap: 8px; width: 100%;
-  padding: 12px 12px; border: none; border-radius: 10px; background: transparent; text-align: left;
-}
-.m-goalact-row:active { background: var(--app-panel-2); }
-.m-goalact-ic { flex: none; font-size: 16px; color: var(--app-text2); }
-.m-goalact-t { flex: none; font-size: 14px; line-height: 20px; color: var(--app-text); }
-.m-goalact-s { flex: 1; min-width: 0; font-size: 11.5px; line-height: 18px; color: var(--app-text3); }
-.m-goalact-row.danger .m-goalact-ic, .m-goalact-row.danger .m-goalact-t { color: var(--app-danger); }
-.m-goalact-confirm { margin: 4px 4px 8px; padding: 12px; border-radius: 10px; background: var(--app-danger-weak); display: flex; flex-direction: column; gap: 6px; }
-.m-goalact-ct { font-size: 13px; font-weight: 600; color: var(--app-text); }
-.m-goalact-cs { font-size: 12px; line-height: 18px; color: var(--app-text3); }
-.m-goalact-ca { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-
-/* 任务清单（输入卡正上方）：快照与判据都吃引擎那一份，这里只管触屏版式。
-   刻意不搬 PC 那对「条目负 margin 外扩＋列表内缩 6px」的写法——滚动容器会把外扩裁掉
-   （高亮带被切成直角），而触屏本来没有 hover 需要加宽命中区。
-   展开区封顶约四行、超出在卡内滚：十项清单就是十行长句，不设帽会把输入区顶出屏幕。 */
-.m-todo {
-  border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel);
-  padding: 0 6px; margin-bottom: 8px;
-}
-.mt-head {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
-  padding: 0 4px; background: none; border: none; text-align: left; touch-action: manipulation;
-}
-.m-todo.open .mt-head { border-bottom: 1px solid var(--app-border); }
-.mt-ico { flex: none; font-size: 14px; color: var(--app-text3); }
-.mt-label { flex: none; font-size: 13px; font-weight: 600; color: var(--app-text); }
-.mt-count {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 12px; font-variant-numeric: tabular-nums; color: var(--app-text3);
-}
-.mt-caret { flex: none; font-size: 11px; color: var(--app-text3); transition: transform .18s; }
-.mt-caret.open { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .mt-caret { transition: none; } }
-.mt-list { max-height: 172px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 4px 8px; }
-.mt-item {
-  display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.5;
-  padding: 5px 6px; border-radius: 7px;
-}
-.mt-item.doing { background: var(--app-accent-weak); }
-.mt-box {
-  flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 14px; height: 14px; margin-top: 2px; border: 1px solid var(--app-border);
-  border-radius: 4px; font-size: 10px; line-height: 1; color: var(--app-panel);
-}
-.mt-box.run { border-color: var(--app-accent); color: var(--app-accent); font-size: 11px; }
-.mt-item.done .mt-box { background: var(--app-ok); border-color: var(--app-ok); }
-.mt-item.done .mt-txt { color: var(--app-text3); text-decoration: line-through; }
-.mt-item.doing .mt-txt { color: var(--app-accent); font-weight: 500; }
-.mt-item.failed .mt-box { background: #fff1f0; border-color: var(--app-danger, #cf1322); color: var(--app-danger, #cf1322); }
-.mt-item.failed .mt-txt { color: var(--app-danger, #cf1322); }
-.mt-txt { min-width: 0; word-break: break-word; }
-.mt-run-tag { flex: none; margin-left: 2px; font-size: 11px; line-height: 18px; color: var(--app-accent); }
-
-/* 插话队列（移动端形态）：虚线边＝「这句还没发出去」，点了之后转实线并换成状态文字。
-   动作钮按 44px 热区口径（与 PC 窄屏那颗发送键同一标准，仓库里 share/mshell 都按 44 断言）。 */
-.m-steer { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.ms-item {
-  border: 1px dashed var(--app-border-strong); border-radius: 12px;
-  background: var(--app-panel); padding: 6px 6px 6px 10px;
-}
-.ms-item.sending, .ms-item.deferred, .ms-item.awaiting { border-style: solid; }
-.ms-txt {
-  font-size: 13px; line-height: 1.45; color: var(--app-text); word-break: break-word;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-}
-.ms-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; }
-.ms-state { flex: 1; min-width: 0; font-size: 11.5px; line-height: 16px; color: var(--app-text3); text-align: right; }
-.ms-go {
-  flex: none; min-height: 44px; padding: 0 14px; border: none; border-radius: 10px;
-  background: var(--app-accent); color: #fff; font-size: 13px; touch-action: manipulation;
-}
-.ms-go:active { background: var(--app-accent-hover); }
-.ms-act {
-  flex: none; width: 44px; height: 44px; border: none; border-radius: 10px;
-  background: var(--app-panel-2); color: var(--app-text2); font-size: 15px;
-  display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation;
-}
-.ms-act.ghost { background: transparent; color: var(--app-text3); }
-.ms-act:active { background: var(--app-accent-weak); color: var(--app-accent); }
-
-/* 目标改订 sheet（PC 在条子里就地长开，移动壳开底部 sheet）：只有一个目标原文输入框——
-   没有验收标准要维护，也没有「另起一条」这条岔路 */
-.m-goale { display: flex; flex-direction: column; gap: 8px; }
-.m-goale-label { font-size: 12.5px; font-weight: 600; color: var(--app-text2); margin-top: 4px; }
-.m-goale-ta { width: 100%; box-sizing: border-box; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-panel); color: var(--app-text); font: inherit; font-size: 15px; line-height: 1.55; padding: 8px 10px; resize: none; }
-.m-goale-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-.m-goale-hint { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10.5px; line-height: 1.6; color: var(--app-text3); }
-.m-goale-hint b { color: var(--app-accent); font-weight: 600; }
-.m-goale-hint .warn { color: var(--app-warn-text); }
-.m-vrail { display: inline-flex; align-items: center; gap: 3px; }
-.m-vrail span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--app-border); color: var(--app-text3); }
-.m-vrail span.on { background: var(--app-accent-weak); border-color: var(--app-accent-border); color: var(--app-accent); font-weight: 700; }
-.m-vrail .arr { border: none; color: var(--app-text3); }
-.m-askp-rest { color: var(--app-text2); margin-left: 8px; flex: 1; min-width: 0; }
-.m-askp-custom { align-items: center; }
-.m-askp-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 15px; color: var(--app-text); padding: 0; }
-.m-askp-input::placeholder { color: var(--app-text3); }
-.m-askp-foot { display: flex; align-items: center; gap: 8px; }
-.m-askp-hint { font-size: 12px; color: var(--app-text3); margin-right: auto; }
-.m-askp-actions { display: flex; align-items: center; gap: 8px; }
-.m-ta {
-  width: 100%; box-sizing: border-box; border: none; background: transparent; resize: none;
-  color: var(--app-text); font-size: 16px; line-height: 1.5; padding: 6px 4px;
-  max-height: 132px; outline: none; font-family: inherit;
-}
-.m-tools { display: flex; align-items: center; gap: 6px; padding: 2px 0 0; }
-/* min-width:0 是这一排不溢出的唯一保证：药丸里的文字是 nowrap，不写这条则 flex-shrink 整个失效
-   （每颗都按全文宽占位），max-width 与省略号沦为摆设，窄屏上送出键会被挤出输入卡。 */
-.m-tool {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 10px;
-  border: 1px solid var(--app-border); border-radius: 999px; background: var(--app-panel);
-  color: var(--app-text2); font-size: 13px; touch-action: manipulation;
-  flex: 0 1 auto; min-width: 0; max-width: 62%;
-}
-.m-tool-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-tool-on { color: var(--app-accent); }
-.m-tools-sp { flex: 1; }
-.m-send {
-  width: 42px; height: 42px; flex: none; border: none; border-radius: 50%;
-  background: var(--app-accent); color: #fff; font-size: 18px;
-  display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation;
-}
-/* 禁用态：浅蓝底 + 白图标对比度太低，图标几乎看不见（看着像按钮坏了）。
-   改灰底灰图标，与 PC 端 .send-btn / 分享页 .sc-send 同一口径。 */
-.m-send:disabled { background: var(--app-border); color: var(--app-text3); }
-.m-send.stop { background: var(--app-danger-weak); color: var(--app-danger-text); border: 1px solid var(--app-danger-border); }
-/* 目标轮在跑时的发送键：同一个向上箭头，但语义是「让位一轮」而不是排队。
-   加一圈拂晓般的淡蓝光环，与停止键的浅红底拉开；拇指一过就能看出这颗不是停止。 */
-.m-send.interject { box-shadow: 0 0 0 3px var(--app-accent-weak, rgba(46,107,230,.15)); }
-
-/* ---- 来源详情 ---- */
-.m-src { display: flex; flex-direction: column; gap: 10px; }
-.m-src-url { display: inline-flex; align-items: center; gap: 6px; color: var(--app-accent); font-size: 14px; text-decoration: none; }
-.m-src-tip { font-size: 13px; color: var(--app-text3); }
-.m-src-snippet { font-size: 13px; color: var(--app-text2); background: var(--app-panel-2); border-radius: 8px; padding: 10px; line-height: 1.7; }
-.m-src-content { font-size: 14px; line-height: 1.75; }
-
-/* ---- 图片查看 ---- */
-.m-lightbox {
-  position: fixed; inset: 0; z-index: 1300; background: rgba(0, 0, 0, .9);
-  display: flex; align-items: center; justify-content: center;
-  /* 缩放/滑动全部由 pointer 手势接管：不让浏览器再插手滚动与双击放大 */
-  touch-action: none;
-}
-.m-lightbox-img {
-  max-width: 96vw; max-height: 86vh; border-radius: 4px;
-  /* 松手/双击复位时补一段过渡；拖动中加 .dragging 关掉，手指才跟得上 */
-  transition: transform .18s ease-out;
-  will-change: transform;
-  user-select: none; -webkit-user-drag: none;
-}
-.m-lightbox-img.dragging { transition: none; }
-/* 放大倍率：只在放大态出现，让用户知道现在看到的是几倍（也是「怎么退回 1x」的心理出口） */
-.m-lb-zoom {
-  position: fixed; top: calc(14px + var(--sat, 0px)); left: 50%; transform: translateX(-50%);
-  color: rgba(255, 255, 255, .85); font-size: 12px; font-weight: 600;
-  background: rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px 10px; pointer-events: none;
-}
-.m-lb-close { position: fixed; top: calc(10px + var(--sat, 0px)); right: 12px; width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 22px; touch-action: manipulation; }
-.m-lb-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; background: rgba(0, 0, 0, .4); color: #fff; font-size: 24px; touch-action: manipulation; }
-.m-lb-nav.prev { left: 10px; }
-.m-lb-nav.next { right: 10px; }
-.m-lb-count { position: fixed; bottom: calc(20px + var(--sab, 0px)); left: 50%; transform: translateX(-50%); color: rgba(255, 255, 255, .8); font-size: 13px; background: rgba(0, 0, 0, .5); border-radius: 999px; padding: 3px 12px; }
-
-/* ---- 全屏编辑 ---- */
-.m-edit {
-  position: fixed; inset: 0; z-index: 1250; background: var(--app-bg);
-  display: flex; flex-direction: column;
-}
-.m-edit-bar {
-  flex: none; display: flex; align-items: center; gap: 8px;
-  padding: 6px 8px; padding-top: calc(6px + var(--sat, 0px));
-  background: var(--app-panel); border-bottom: 1px solid var(--app-border);
-}
-.m-edit-title { flex: 1; font-size: 13px; color: var(--app-text3); text-align: center; }
-.m-edit-ok {
-  min-height: 38px; padding: 0 14px; border: none; border-radius: 10px;
-  background: var(--app-accent); color: #fff; font-size: 14px; touch-action: manipulation;
-}
-.m-edit-ok:disabled { background: var(--app-accent-disabled); }
-.m-edit-ta {
-  flex: 1; margin: 12px; padding: 12px; box-sizing: border-box;
-  border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel);
-  color: var(--app-text); font-size: 16px; line-height: 1.7; outline: none; resize: none; font-family: inherit;
-}
-
-/* ---- 反馈 ---- */
-.m-fb-ta {
-  width: 100%; box-sizing: border-box; border: 1px solid var(--app-border); border-radius: 10px;
-  background: var(--app-panel-2); color: var(--app-text); font-size: 16px; padding: 10px; outline: none; resize: none; font-family: inherit;
-}
-.m-fb-ok { width: 100%; margin-top: 10px; min-height: 44px; border: none; border-radius: 12px; background: var(--app-accent); color: #fff; font-size: 15px; touch-action: manipulation; }
-.m-fb-ok:disabled { background: var(--app-accent-disabled); }
-
-/* ==================== 触屏热区补齐 ====================
-   这些控件的视觉尺寸**一律不动**——把框改大会把同一排挤爆。所以只加一层透明伪元素
-   把命中区补到 44：手指打的是这块透明区域，看起来还是原来那颗小钮。
-   两档分开，不能一刀切：
-   - 孤立或左右留白的钮 → 双向补（发送、图片查看关闭、回到底部）；
-   - 密集成排的钮（顶栏六颗、目标条四颗、提问卡翻页 ‹ ›、查找条上下颗）→ **只补高度**。
-     横向对扩会互相挡点击：后渲染的那颗的透明区会盖住前一颗的外侧半区，点上去没反应。
-   chip 的 × 单独处理：向右扩，向左只让出 8px，否则会盖住同一颗 chip 上的图片预览入口。
-   判据用 elementFromPoint 逐颗量——getBoundingClientRect 是布局盒，量不出命中区。 */
-.m-bar-btn, .m-bar-title, .mf-btn, .m-chip-del, .m-tool, .m-send, .m-gb-btn,
-.m-askp-page-btn, .m-lb-close, .m-rec-btn, .m-jump { position: relative; }
-.m-bar-btn::after, .m-bar-title::after, .mf-btn::after, .m-tool::after,
-.m-gb-btn::after, .m-askp-page-btn::after, .m-rec-btn::after {
-  content: ''; position: absolute; top: 50%; left: 0; right: 0;
-  height: 44px; transform: translateY(-50%);
-}
-.m-send::after, .m-lb-close::after, .m-jump::after {
-  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 44px; height: 44px;
-}
-.m-chip-del::after {
-  content: ''; position: absolute; top: 50%; right: -6px; transform: translateY(-50%);
-  width: 40px; height: 44px;
-}
-
-/* ==================== 横屏（max-height 500） ====================
-   844×390 实测里顶栏与输入区吃掉约 37%，正文只剩不到 200px。这里只收内容、不缩热区：
-   主操作仍是原尺寸，腾出来的是工具行、第二行副文案与多余内边距。
-   只命中「矮且横」的屏——竖屏、平板横屏（768 高）与 PC 都不触发。 */
-@media (max-height: 500px) and (orientation: landscape) {
-  .m-bar { padding-top: calc(2px + var(--sat, 0px)); padding-bottom: 2px; }
-  .m-bar-btn { width: 40px; height: 40px; }
-  /* 视觉收到 40，命中区仍是 44：左右各让 2px，热区口径不随视觉缩 */
-  .m-bar-btn::after { left: -2px; right: -2px; }
-  .m-bar-title { min-height: 40px; }
-  .m-list { padding: 8px 12px 4px; }
-  .m-find { padding: 2px 8px; }
-  .m-composer { padding: 4px 10px calc(6px + max(0px, var(--sab, 0px) - var(--kb, 0px))); }
-  /* chips 单行横滚：这一排常有两三颗，换行就等于再吃一行正文 */
-  .m-chips { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; scrollbar-width: none; }
-  .m-chips::-webkit-scrollbar { display: none; }
-  /* 目标条与任务清单各收成一行：目标只留身份与主行动，清单只留计数 */
-  .m-goalbar { padding: 4px 6px 4px 10px; margin-bottom: 6px; }
-  .m-gb-progress { display: none; }
-  .m-todo { margin-bottom: 6px; }
-  .m-todo .mt-head { min-height: 40px; }
-  .mt-list { max-height: 72px; }
-  /* 输入卡单行：输入框与工具同一行，模型名并进「+」（那里仍能看到当前模型） */
-  .m-compose-card { display: flex; align-items: flex-end; gap: 8px; padding: 4px 8px; }
-  .m-compose-card .m-ta { flex: 1; min-width: 0; max-height: 44px; padding: 8px 4px; }
-  .m-compose-card .m-tools { flex: none; padding: 0; }
-  .m-compose-card .m-tool-model { display: none; }
-  .m-steer { max-height: 44px; overflow-y: auto; }
-}
-</style>
+<style scoped src="./mobilechat/MobileChatPage.css"></style>
