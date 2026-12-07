@@ -88,7 +88,6 @@ public class MarketService {
 
     private static final int MAX_SUMMARY = 256;
     private static final int MAX_NAME = 128;
-    private static final int MAX_VERSION = 32;
     private static final int DEFAULT_PAGE_SIZE = 24;
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_PAGE = 10000;
@@ -168,7 +167,7 @@ public class MarketService {
                                           String tag, boolean mineOnly,
                                           String sort, int page, int pageSize) {
         QueryWrapper<MarketItem> w = listWrapper(uid, type, keyword, tag, mineOnly);
-        String sortCol = sortColumn(sort);
+        String sortCol = MarketCodecs.sortColumn(sort);
         w.orderByDesc(sortCol);
         if (!"update_time".equals(sortCol)) w.orderByDesc("update_time");
         int size = pageSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(pageSize, MAX_PAGE_SIZE);
@@ -193,10 +192,6 @@ public class MarketService {
     }
 
     /** 排序白名单：未知值一律按「最新」处理，不把前端字符串直接拼进 SQL。 */
-    private static String sortColumn(String sort) {
-        return "install_count".equalsIgnoreCase(sort == null ? "" : sort.trim())
-                ? "install_count" : "update_time";
-    }
 
     /**
      * 我安装的：安装记录 join 现存条目，按最近一次安装时间倒序。
@@ -207,7 +202,7 @@ public class MarketService {
         String k = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         List<InstalledEntry> matched = installedEntries(uid).stream()
                 .filter(e -> t.isEmpty() || t.equals(e.item.getItemType()))
-                .filter(e -> k.isEmpty() || matchesKeyword(e.item, k))
+                .filter(e -> k.isEmpty() || MarketCodecs.matchesKeyword(e.item, k))
                 .collect(Collectors.toList());
         int size = pageSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(pageSize, MAX_PAGE_SIZE);
         int current = Math.max(1, Math.min(page, MAX_PAGE));
@@ -232,7 +227,7 @@ public class MarketService {
      */
     public Map<String, Object> updates(String uid) {
         List<InstalledEntry> entries = installedEntries(uid).stream()
-                .filter(e -> isUpdatable(e.item, e.rec))
+                .filter(e -> MarketCodecs.isUpdatable(e.item, e.rec))
                 .collect(Collectors.toList());
         List<MarketItem> rows = entries.stream().map(e -> e.item).collect(Collectors.toList());
         Map<String, MarketInstall> recs = new LinkedHashMap<>();
@@ -254,11 +249,11 @@ public class MarketService {
         List<MarketVersion> rows = versionMapper.selectList(new QueryWrapper<MarketVersion>()
                 .eq("item_id", id).orderByDesc("released_at_ms").orderByDesc("create_time"));
         MarketInstall rec = installsOf(uid, Set.of(id)).get(id);
-        String installedHash = rec == null ? null : normalizeHash(rec.getContentHash());
+        String installedHash = rec == null ? null : MarketCodecs.normalizeHash(rec.getContentHash());
         int installedIndex = -1;
         if (installedHash != null) {
             for (int i = 0; i < rows.size(); i++) {
-                if (installedHash.equals(normalizeHash(rows.get(i).getContentHash()))) {
+                if (installedHash.equals(MarketCodecs.normalizeHash(rows.get(i).getContentHash()))) {
                     installedIndex = i;
                     break;
                 }
@@ -267,20 +262,20 @@ public class MarketService {
         boolean matched = installedIndex >= 0;
         List<MarketVersion> fresh = matched ? rows.subList(0, installedIndex) : rows;
         return Map.of(
-                "items", versionMaps(rows),
-                "newItems", versionMaps(fresh),
+                "items", MarketCodecs.versionMaps(rows),
+                "newItems", MarketCodecs.versionMaps(fresh),
                 "matched", matched);
     }
 
     /** 编辑展示信息：只动卡片文案，不动快照、版本与指纹，因此不会产生新版本、不会触发「有更新」。 */
     public Map<String, Object> updateMeta(String uid, String id, String summary, String description, String tags) {
         MarketItem item = requireManageable(uid, id);
-        String s = clean(summary, MAX_SUMMARY, "简介");
+        String s = MarketCodecs.clean(summary, MAX_SUMMARY, "简介");
         itemMapper.update(null, new UpdateWrapper<MarketItem>()
                 .eq("id", item.getId())
                 .set("summary", s)
                 .set("description", description == null ? "" : description.trim())
-                .set("tags", normalizeTags(tags)));
+                .set("tags", MarketCodecs.normalizeTags(tags)));
         audit.record("[AUDIT] 市场编辑信息 uid={} item={}", uid, id);
         MarketItem fresh = itemMapper.selectById(id);
         return view(fresh, installsOf(uid, Set.of(id)).get(id),
@@ -365,26 +360,8 @@ public class MarketService {
                 deleted, INSTALL_LOG_RETENTION_DAYS);
     }
 
-    private static boolean matchesKeyword(MarketItem item, String lowerKeyword) {
-        String name = item.getName() == null ? "" : item.getName().toLowerCase(Locale.ROOT);
-        String summary = item.getSummary() == null ? "" : item.getSummary().toLowerCase(Locale.ROOT);
-        String tags = item.getTags() == null ? "" : item.getTags().toLowerCase(Locale.ROOT);
-        return name.contains(lowerKeyword) || summary.contains(lowerKeyword) || tags.contains(lowerKeyword);
-    }
 
-    private static boolean isUpdatable(MarketItem item, MarketInstall rec) {
-        return MarketItem.STATUS_ONLINE.equals(item.getStatus())
-                && !MarketItem.TYPE_MCP.equals(item.getItemType())
-                && hasUpdate(item, rec);
-    }
 
-    private static boolean hasUpdate(MarketItem item, MarketInstall rec) {
-        if (rec == null) return false;
-        String curHash = normalizeHash(item.getContentHash());
-        String insHash = normalizeHash(rec.getContentHash());
-        if (curHash != null && insHash != null) return !curHash.equals(insHash);
-        return !Objects.equals(item.getVersion(), rec.getVersion());
-    }
 
     private List<InstalledEntry> installedEntries(String uid) {
         List<MarketInstall> recs = installMapper.selectList(new QueryWrapper<MarketInstall>()
@@ -412,8 +389,8 @@ public class MarketService {
                 String url;
                 try {
                     JSONObject payload = payloadJson(item);
-                    name = str(payload, "name");
-                    url = str(payload, "url");
+                    name = MarketCodecs.str(payload, "name");
+                    url = MarketCodecs.str(payload, "url");
                 } catch (RuntimeException e) {
                     continue;
                 }
@@ -424,17 +401,6 @@ public class MarketService {
         return out;
     }
 
-    private static List<Map<String, Object>> versionMaps(List<MarketVersion> rows) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (MarketVersion v : rows) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("version", v.getVersion());
-            m.put("releaseNote", v.getReleaseNote());
-            m.put("createTime", v.getCreateTime() == null ? null : v.getCreateTime().toString());
-            out.add(m);
-        }
-        return out;
-    }
 
     /** 安装记录 + 现存条目（安装清单与可更新清单的共用数据源）。 */
     private static final class InstalledEntry {
@@ -465,7 +431,7 @@ public class MarketService {
         List<InstalledEntry> installed = installedEntries(uid);
         out.put("installed", (long) installed.size());
         out.put("updates", installed.stream()
-                .filter(e -> isUpdatable(e.item, e.rec)).count());
+                .filter(e -> MarketCodecs.isUpdatable(e.item, e.rec)).count());
         // MCP 配额（「已达上限（N/10）」文案与四态判定的同源数据）：一张卡都不用猜
         Long used = userMcpMapper.selectCount(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
@@ -527,7 +493,7 @@ public class MarketService {
     public Map<String, Object> publish(String uid, String type, String ref,
                                        String summary, String description, String tags, String version,
                                        String releaseNote) {
-        String t = normalizeType(type);
+        String t = MarketCodecs.normalizeType(type);
         String itemKey;
         String name;
         String defaultSummary;
@@ -541,7 +507,7 @@ public class MarketService {
                             + "（内置技能随版本分发人人都有，无需上架；工作区技能请在对话里另存后再上架）");
                 }
                 itemKey = meta.name();
-                name = clean(meta.name(), MAX_NAME, "展示名");
+                name = MarketCodecs.clean(meta.name(), MAX_NAME, "展示名");
                 defaultSummary = meta.description();
                 payloadExt = ".zip";
                 payload = skillZipBytes(uid, meta.name());
@@ -551,7 +517,7 @@ public class MarketService {
                 if (a == null) throw new BizException(404, "智能体不存在或对当前用户不可见");
                 if (!agentService.manageable(a)) throw new BizException("只能上架自己可管理的智能体");
                 itemKey = a.getName();
-                name = clean(a.getName(), MAX_NAME, "展示名");
+                name = MarketCodecs.clean(a.getName(), MAX_NAME, "展示名");
                 defaultSummary = a.getDescription();
                 payloadExt = ".json";
                 payload = agentPayloadJson(uid, a).getBytes(StandardCharsets.UTF_8);
@@ -559,7 +525,7 @@ public class MarketService {
             case MarketItem.TYPE_WORKFLOW -> {
                 Workflow wf = workflowService.requireManage(ref);
                 itemKey = wf.getName();
-                name = clean(wf.getName(), MAX_NAME, "展示名");
+                name = MarketCodecs.clean(wf.getName(), MAX_NAME, "展示名");
                 defaultSummary = wf.getDescription();
                 payloadExt = ".json";
                 payload = workflowPayloadJson(wf.getName(), wf.getDescription(), wf.getDsl())
@@ -567,17 +533,17 @@ public class MarketService {
             }
             default -> throw new BizException("暂不支持该物品类型：" + type);
         }
-        String finalSummary = clean(summary == null || summary.isBlank()
+        String finalSummary = MarketCodecs.clean(summary == null || summary.isBlank()
                 ? defaultSummary : summary.trim(), MAX_SUMMARY, "简介");
         String finalVersion = resolveVersion(uid, t, ref, version);
-        String finalTags = normalizeTags(tags);
+        String finalTags = MarketCodecs.normalizeTags(tags);
 
         MarketItem item = itemMapper.selectOne(new QueryWrapper<MarketItem>()
                 .eq("item_type", t)
                 .eq("item_key", itemKey)
                 .eq("author_uid", uid));
         boolean update = item != null;
-        String previousHash = update ? normalizeHash(item.getContentHash()) : null;
+        String previousHash = update ? MarketCodecs.normalizeHash(item.getContentHash()) : null;
         if (item == null) item = new MarketItem();
         if (!update) {
             item.setId(UUID.randomUUID().toString().replace("-", ""));
@@ -600,7 +566,7 @@ public class MarketService {
         item.setPayloadPath(rel);
         // 内容指纹：徽标只认内容变化，不认版本号（版本号纯展示）。
         // 技能 zip 对同一份技能字节确定（文件按名排序、条目时间取 mtime），内容没变指纹就不变
-        String hash = sha256Of(payload);
+        String hash = MarketCodecs.sha256Of(payload);
         item.setContentHash(hash);
         String note = releaseNote == null ? "" : releaseNote.trim();
         if (note.length() > MAX_RELEASE_NOTE) {
@@ -642,15 +608,15 @@ public class MarketService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> publishMcp(String uid, Map<String, Object> body) {
         if (!isAdmin()) throw new BizException(403, "MCP 目录仅平台管理员可维护");
-        String name = str(body, "name");
-        String url = str(body, "url");
-        String mcpType = McpServerRules.normalizeType(str(body, "mcpType"));
+        String name = MarketCodecs.str(body, "name");
+        String url = MarketCodecs.str(body, "url");
+        String mcpType = McpServerRules.normalizeType(MarketCodecs.str(body, "mcpType"));
         McpServerRules.validate(name, url);
         boolean requiresAuth = Boolean.TRUE.equals(body.get("requiresAuth"))
                 || "true".equalsIgnoreCase(String.valueOf(body.get("requiresAuth")));
-        String summary = clean(str(body, "summary"), MAX_SUMMARY, "简介");
-        String finalTags = normalizeTags(str(body, "tags"));
-        String version = resolveVersion(uid, MarketItem.TYPE_MCP, name, str(body, "version"));
+        String summary = MarketCodecs.clean(MarketCodecs.str(body, "summary"), MAX_SUMMARY, "简介");
+        String finalTags = MarketCodecs.normalizeTags(MarketCodecs.str(body, "tags"));
+        String version = resolveVersion(uid, MarketItem.TYPE_MCP, name, MarketCodecs.str(body, "version"));
 
         JSONObject payload = new JSONObject();
         payload.put("name", name);
@@ -665,7 +631,7 @@ public class MarketService {
                 .eq("item_key", name)
                 .eq("author_uid", MarketItem.AUTHOR_SYSTEM));
         boolean update = item != null;
-        String previousHash = update ? normalizeHash(item.getContentHash()) : null;
+        String previousHash = update ? MarketCodecs.normalizeHash(item.getContentHash()) : null;
         if (item == null) item = new MarketItem();
         if (!update) {
             item.setId(UUID.randomUUID().toString().replace("-", ""));
@@ -676,14 +642,14 @@ public class MarketService {
         }
         item.setName(name);
         item.setSummary(summary);
-        item.setDescription(str(body, "description") == null ? "" : str(body, "description").trim());
+        item.setDescription(MarketCodecs.str(body, "description") == null ? "" : MarketCodecs.str(body, "description").trim());
         item.setTags(finalTags);
         item.setVersion(version);
         item.setStatus(MarketItem.STATUS_ONLINE);
         String rel = MarketItem.TYPE_MCP + "/" + item.getId() + ".json";
         writePayloadBytes(payloadBytes, rel);
         item.setPayloadPath(rel);
-        String hash = sha256Of(payloadBytes);
+        String hash = MarketCodecs.sha256Of(payloadBytes);
         item.setContentHash(hash);
         if (update) {
             itemMapper.updateById(item);
@@ -702,8 +668,8 @@ public class MarketService {
     /** MCP 目录安装：落安装人自己的 {@code c_ai_user_mcp}（安装即复制）并后台连接；重名/超限走既有失败语义。 */
     private UserMcp installMcp(String uid, MarketItem item) {
         JSONObject payload = payloadJson(item);
-        String name = str(payload, "name");
-        String url = str(payload, "url");
+        String name = MarketCodecs.str(payload, "name");
+        String url = MarketCodecs.str(payload, "url");
         McpServerRules.validate(name, url);
         List<UserMcp> mine = userMcpMapper.selectList(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
@@ -727,7 +693,7 @@ public class MarketService {
         row.setScope(UserMcp.SCOPE_PERSONAL);
         row.setName(name);
         row.setUrl(url);
-        row.setType(McpServerRules.normalizeType(str(payload, "type")));
+        row.setType(McpServerRules.normalizeType(MarketCodecs.str(payload, "type")));
         row.setEnabled(1);
         userMcpMapper.insert(row);
         mcpClientService.refresh(uid); // 增量对齐：只连这一个新服务，其余连接不动
@@ -760,20 +726,14 @@ public class MarketService {
                 m.put("mcpState", "broken");
                 continue;
             }
-            m.put("url", str(payload, "url"));
-            m.put("mcpType", McpServerRules.normalizeType(str(payload, "type")));
+            m.put("url", MarketCodecs.str(payload, "url"));
+            m.put("mcpType", McpServerRules.normalizeType(MarketCodecs.str(payload, "type")));
             m.put("requiresAuth", Boolean.TRUE.equals(payload.get("requiresAuth")));
-            m.put("mcpState", mcpState(str(payload, "name"), str(payload, "url"),
+            m.put("mcpState", MarketCodecs.mcpState(MarketCodecs.str(payload, "name"), MarketCodecs.str(payload, "url"),
                     mineUrlByName, mine.size()));
         }
     }
 
-    private static String mcpState(String name, String url, Map<String, String> mineUrlByName, int mineCount) {
-        String owned = mineUrlByName.get(name);
-        if (owned != null) return url.equals(owned) ? "installed" : "name_conflict";
-        if (mineCount >= McpServerRules.MAX_SERVERS_PER_USER) return "quota_full";
-        return "installable";
-    }
 
     // ==================== 安装 ====================
 
@@ -803,7 +763,7 @@ public class MarketService {
             case MarketItem.TYPE_WORKFLOW -> {
                 JSONObject payload = payloadJson(item);
                 Workflow wf = workflowService.create(
-                        str(payload, "name"), str(payload, "description"), str(payload, "dsl"));
+                        MarketCodecs.str(payload, "name"), MarketCodecs.str(payload, "description"), MarketCodecs.str(payload, "dsl"));
                 m = finishInstall(uid, item, MarketInstallLog.ACTION_COPY);
                 m.put("workflowId", wf.getId());
                 m.put("workflowName", wf.getName());
@@ -866,12 +826,12 @@ public class MarketService {
         JSONObject cfg = payload.getJSONObject("agent");
         if (cfg == null || cfg.isEmpty()) throw new BizException("物品包损坏（缺少智能体配置），请联系作者重新上架");
         // 知识库：装的人可读才保留；全数不可见时清空（=回落默认知识库，见 c_ai_agent.knowledge_base_ids 语义）
-        String kbIds = str(cfg, "knowledgeBaseIds");
+        String kbIds = MarketCodecs.str(cfg, "knowledgeBaseIds");
         if (kbIds != null && !kbIds.isBlank()) {
             List<String> keep = new ArrayList<>();
             List<String> dropped = new ArrayList<>();
             ResourceVisibilityService.Principal p = principalOf(uid);
-            for (String kbId : splitCsv(kbIds)) {
+            for (String kbId : MarketCodecs.splitCsv(kbIds)) {
                 KnowledgeBase kb = kbMapper.selectById(kbId);
                 if (kb != null && visibility.canReadBuiltinKb(p, kb.getBuiltin(), kb.getCreatedBy())) {
                     keep.add(kbId);
@@ -886,14 +846,14 @@ public class MarketService {
             cfg.put("knowledgeBaseIds", keep.isEmpty() ? null : String.join(",", keep));
         }
         // MCP：装的人登记过同名 Server 才保留（MCP 配置按用户隔离，引用断链不如明确剔除）
-        String mcps = str(cfg, "mcps");
+        String mcps = MarketCodecs.str(cfg, "mcps");
         if (mcps != null && !mcps.isBlank()) {
             Set<String> mine = userMcpMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
                             .eq(UserMcp::getUid, uid))
                     .stream().map(UserMcp::getName).collect(Collectors.toSet());
             List<String> keep = new ArrayList<>();
             List<String> dropped = new ArrayList<>();
-            for (String n : splitCsv(mcps)) {
+            for (String n : MarketCodecs.splitCsv(mcps)) {
                 if (mine.contains(n)) keep.add(n);
                 else dropped.add(n);
             }
@@ -903,11 +863,11 @@ public class MarketService {
             cfg.put("mcps", keep.isEmpty() ? "" : String.join(",", keep));
         }
         // 技能：引用保留但缺装的提示（技能的获得渠道就是技能市场，装上即生效）
-        String skills = str(cfg, "skills");
+        String skills = MarketCodecs.str(cfg, "skills");
         if (skills != null && !skills.isBlank()) {
             Set<String> mine = new LinkedHashSet<>(skillRepository.builtinNames());
             for (UserSkillStore.InstalledSkill s : skillStore.list(uid)) mine.add(s.name());
-            List<String> missing = splitCsv(skills).stream()
+            List<String> missing = MarketCodecs.splitCsv(skills).stream()
                     .filter(n -> !mine.contains(n)).collect(Collectors.toList());
             if (!missing.isEmpty()) {
                 warnings.add("技能未安装（装上后引用即生效，可在技能市场找找）：" + String.join("、", missing));
@@ -1155,49 +1115,21 @@ public class MarketService {
     }
 
     /** 物品类型归一：空/未知按 skill 兜底（v1 只有技能时的旧调用不带 type）。 */
-    private static String normalizeType(String raw) {
-        String t = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
-        return switch (t) {
-            case "", MarketItem.TYPE_SKILL -> MarketItem.TYPE_SKILL;
-            case MarketItem.TYPE_AGENT -> MarketItem.TYPE_AGENT;
-            case MarketItem.TYPE_WORKFLOW -> MarketItem.TYPE_WORKFLOW;
-            default -> throw new BizException("暂不支持该物品类型：" + raw + "（可选 skill / agent / workflow）");
-        };
-    }
 
     /** 版本号：显式填的 > 技能 SKILL.md frontmatter 里的 > "1"（agent/workflow 无 frontmatter 可回落）。 */
     private String resolveVersion(String uid, String type, String ref, String override) {
         String v = override == null ? "" : override.trim();
         if (v.isEmpty() && MarketItem.TYPE_SKILL.equals(type)) v = skillStore.versionOf(uid, ref);
         if (v.isEmpty()) v = "1";
-        if (v.length() > MAX_VERSION) {
-            throw new BizException("版本号过长（最多 " + MAX_VERSION + " 字符）");
+        if (v.length() > MarketCodecs.MAX_VERSION) {
+            throw new BizException("版本号过长（最多 " + MarketCodecs.MAX_VERSION + " 字符）");
         }
         return v;
     }
 
     /** csv 拆分（空白容忍，保序去空）。 */
-    private static List<String> splitCsv(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
-        List<String> out = new ArrayList<>();
-        for (String part : raw.split("[,，\\s]+")) {
-            String v = part.trim();
-            if (!v.isEmpty()) out.add(v);
-        }
-        return out;
-    }
 
-    private static String str(JSONObject o, String key) {
-        if (o == null) return null;
-        Object v = o.get(key);
-        return v == null ? null : String.valueOf(v);
-    }
 
-    private static String str(Map<String, Object> body, String key) {
-        if (body == null) return null;
-        Object v = body.get(key);
-        return v == null ? null : String.valueOf(v);
-    }
 
     /** 安装人的身份三元组（KB 可读性判定用；角色取主角色——管理员优先，判定口径一致）。 */
     private ResourceVisibilityService.Principal principalOf(String uid) {
@@ -1218,7 +1150,7 @@ public class MarketService {
                 .eq("author_uid", MarketItem.AUTHOR_SYSTEM));
         String payload = workflowPayloadJson(name, description, dsl);
         byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
-        String hash = sha256Of(bytes);
+        String hash = MarketCodecs.sha256Of(bytes);
         if (item == null) {
             item = new MarketItem();
             item.setId(UUID.randomUUID().toString().replace("-", ""));
@@ -1227,7 +1159,7 @@ public class MarketService {
             item.setAuthorUid(MarketItem.AUTHOR_SYSTEM);
             item.setInstallCount(0);
             item.setName(name);
-            item.setSummary(clean(description, MAX_SUMMARY, "简介"));
+            item.setSummary(MarketCodecs.clean(description, MAX_SUMMARY, "简介"));
             item.setDescription(description);
             item.setTags("");
             item.setVersion("1");
@@ -1242,9 +1174,9 @@ public class MarketService {
         }
         // 已存在：DSL 没变就不动库（避免 updateTime 跳动改列表排序）；文件始终重写一份（容错孤儿删除）
         writePayloadBytes(bytes, item.getPayloadPath());
-        if (!Objects.equals(normalizeHash(item.getContentHash()), hash)) {
+        if (!Objects.equals(MarketCodecs.normalizeHash(item.getContentHash()), hash)) {
             item.setName(name);
-            item.setSummary(clean(description, MAX_SUMMARY, "简介"));
+            item.setSummary(MarketCodecs.clean(description, MAX_SUMMARY, "简介"));
             item.setDescription(description);
             item.setContentHash(hash);
             itemMapper.updateById(item);
@@ -1254,26 +1186,7 @@ public class MarketService {
     }
 
     /** 标签：逗号/顿号/空白分隔 → 去重、单个 ≤32 字、总量 ≤256 字（列宽）。 */
-    private static String normalizeTags(String raw) {
-        if (raw == null || raw.isBlank()) return "";
-        Set<String> out = new LinkedHashSet<>();
-        for (String part : raw.split("[,，、\\s]+")) {
-            String t = part.trim();
-            if (t.isEmpty()) continue;
-            if (t.length() > 32) throw new BizException("单个标签过长（最多 32 字）：" + t);
-            out.add(t);
-        }
-        String joined = String.join(",", out);
-        if (joined.length() > 256) throw new BizException("标签过多（总计最多 256 字）");
-        return joined;
-    }
 
-    private static String clean(String raw, int max, String label) {
-        String v = raw == null ? "" : raw.trim();
-        if (v.isEmpty()) throw new BizException("缺少" + label);
-        if (v.length() > max) throw new BizException(label + "过长（最多 " + max + " 字）");
-        return v;
-    }
 
     private Map<String, MarketInstall> installsOf(String uid, Set<String> itemIds) {
         if (itemIds.isEmpty()) return Map.of();
@@ -1323,21 +1236,11 @@ public class MarketService {
         m.put("installed", install != null);
         m.put("installedVersion", install == null ? null : install.getVersion());
         // 「有更新」按内容指纹判定；指纹缺失（历史行/异常路径）退回版本号比对
-        m.put("hasUpdate", hasUpdate(item, install));
+        m.put("hasUpdate", MarketCodecs.hasUpdate(item, install));
         return m;
     }
 
     /** 空串归一成 null（指纹缺失的统一表达）。 */
-    private static String normalizeHash(String h) {
-        return h == null || h.isBlank() ? null : h.trim();
-    }
 
     /** 文件 SHA-256（hex）。失败抛业务异常——指纹缺失会让徽标退回版本比对，宁可上架失败也不静默降级。 */
-    private static String sha256Of(byte[] bytes) {
-        try {
-            return com.wenqu.ai.util.Hashes.sha256Hex(bytes);
-        } catch (Exception e) {
-            throw new BizException("计算物品指纹失败：" + e.getMessage());
-        }
-    }
 }
