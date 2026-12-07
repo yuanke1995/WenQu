@@ -88,7 +88,6 @@ const GRANDFATHERED = [
   'src/utils/memoryDoc.js',
   'src/utils/previewStage.js',
   'src/utils/setupGuide.js',
-  'src/views/AgentEvalPage.vue',
   'src/views/FlowEditor.vue',
   'src/views/KnowledgeBasePage.vue',
   'src/views/MarketplacePage.vue',
