@@ -35,7 +35,7 @@ import lombok.extern.slf4j.Slf4j;
  *       upload_file / download_file）经 {@link SandboxRuntimeClient} 接口隔离，{@link #buildClient} 返回
  *       {@link AgentSandboxRuntimeClient}（按 SDK 的 wire 契约重建 file / shell 两组端点）。
  *       运行仍以沙盒 runtime 在线为前提，不可达时按异常上抛——<b>绝不静默成功</b>。</li>
- *   <li>{@code deepagents.backends.sandbox.MAX_BINARY_BYTES} 为框架常量，本工程以 {@link #MAX_BINARY_BYTES}
+ *   <li>{@code deepagents.backends.sandbox.MAX_BINARY_BYTES} 为框架常量，本工程以 {@code SandboxFileReader.MAX_BINARY_BYTES}
  *       取代并标注（预览上限）。</li>
  *   <li>{@code deepagents.backends.utils._get_file_type} 为 magic 嗅探，本工程以扩展名启发式
  *       {@link #getFileType} 取代（未知扩展名默认 text；已知音视频/归档/可执行扩展名判 binary）。</li>
@@ -70,15 +70,6 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     /** 沙盒内 user-data 虚拟根（可读写；新栈读 SANDBOX_VIRTUAL_PATH_PREFIX）。 */
     private final String userDataRoot;
-    private static final int MAX_BINARY_BYTES = 1_000_000;
-
-    private static final String BINARY_PREVIEW_TOO_LARGE_ERROR =
-            "Binary file exceeds maximum preview size of " + MAX_BINARY_BYTES + " bytes";
-    private static final String DOCUMENT_READ_ERROR =
-            "read_file does not support PDF or Office documents. Use ocr_parse_file to convert the file to Markdown first.";
-    private static final String BINARY_READ_ERROR =
-            "read_file only supports UTF-8 text and image files. This file type is not supported.";
-
     private final ProvisionerSandboxProvider provider;
     private final String threadId;
     private final String uid;
@@ -263,17 +254,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     // ==================== 文件分类 / 行窗口 ====================
 
-
-
     /** 扩展名启发式文件类型（对应 deepagents _get_file_type；能力差异见类注释）。 */
-
-
-    // ==================== 结果塑形 / 错误识别 ====================
-
-
-
-
-
 
 
     // ==================== 连接 / client ====================
@@ -334,14 +315,21 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     // ==================== 读 ====================
 
-    private static byte[] normalizeReadContent(SandboxRuntimeClient.SandboxReadFileResult result) {
-        if (result.content() == null) {
-            return new byte[0];
-        }
-        if ("base64".equalsIgnoreCase(result.encoding())) {
-            return Base64.getDecoder().decode(result.content());
-        }
-        return result.content();
+    private final SandboxFileReader fileReader = new SandboxFileReader(this);
+
+    /** 文本/图片读取（语义见 {@link SandboxFileReader}）。 */
+    public ReadResult read(String file_path) {
+        return fileReader.read(file_path);
+    }
+
+    /** 带行窗口的读取（offset 0-based，limit 行数；limit≤0 = 明确要求 0 行）。 */
+    public ReadResult read(String file_path, int offset, Integer limit) {
+        return fileReader.read(file_path, offset, limit);
+    }
+
+    /** 读原始字节（整体）。 */
+    private byte[] readBinary(String path) {
+        return readBinary(path, 0, null);
     }
 
     private byte[] readBinary(String path, int offset, Integer limit) {
@@ -352,133 +340,10 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return normalizeReadContent(result);
     }
 
-    /** 等价 {@code read_binary(path)}：读取整个文件（对应 Python 单参签名）。 */
-    private byte[] readBinary(String path) {
-        return readBinary(path, 0, null);
-    }
-
-    private int fileSizeBytes(String path) {
-        String pathB64 = Base64.getEncoder().encodeToString(path.getBytes(StandardCharsets.UTF_8));
-        String command = "python3 -c \"import base64, os, stat; "
-                + "path = base64.b64decode('" + pathB64 + "').decode('utf-8'); "
-                + "st = os.stat(path); "
-                + "print(st.st_size if stat.S_ISREG(st.st_mode) else -1)\"";
-        ExecuteResponse result = execute(command);
-        if (result.exitCode() != null && result.exitCode() != 0) {
-            String detail = result.output() == null ? "" : result.output().strip();
-            throw new RuntimeException(detail.isEmpty() ? "failed to stat '" + path + "'" : detail);
-        }
-        String output = result.output() == null ? "" : result.output().strip();
-        String[] lines = output.split("\n");
-        String last = lines.length == 0 ? "" : lines[lines.length - 1].strip();
-        int size;
-        try {
-            size = Integer.parseInt(last);
-        } catch (NumberFormatException exc) {
-            throw new RuntimeException("failed to stat '" + path + "'");
-        }
-        if (size < 0) {
-            throw new IsADirectoryError(path);
-        }
-        return size;
-    }
-
-    private String readFileBase64(String path) {
-        String pathB64 = Base64.getEncoder().encodeToString(path.getBytes(StandardCharsets.UTF_8));
-        String outputPath = "/tmp/yuxi-read-file-" + UUID.randomUUID().toString().replace("-", "") + ".b64";
-        String outputPathB64 = Base64.getEncoder().encodeToString(outputPath.getBytes(StandardCharsets.UTF_8));
-        String command = "python3 -c \"import base64; "
-                + "path = base64.b64decode('" + pathB64 + "').decode('utf-8'); "
-                + "output_path = base64.b64decode('" + outputPathB64 + "').decode('utf-8'); "
-                + "open(output_path, 'w').write(base64.b64encode(open(path, 'rb').read()).decode('ascii'))\"";
-        SandboxRuntimeClient client = getClient();
-        try {
-            ExecuteResponse result = execute(command);
-            String output = result.output() == null ? "" : result.output();
-            if (result.exitCode() != null && result.exitCode() != 0) {
-                throw new RuntimeException(output.strip().isEmpty() ? "failed to read '" + path + "'" : output.strip());
-            }
-            String content = new String(readBinary(outputPath), StandardCharsets.US_ASCII).strip();
-            Base64.getDecoder().decode(content);
-            return content;
-        } finally {
-            try {
-                client.execCommand("rm -f " + outputPath, Duration.ofSeconds(10), false);
-            } catch (RuntimeException ignore) {
-                // best-effort cleanup
-            }
-        }
-    }
-
-    private ReadResult readBase64File(String path) {
-        if (fileSizeBytes(path) > MAX_BINARY_BYTES) {
-            return ReadResult.errorOf(BINARY_PREVIEW_TOO_LARGE_ERROR);
-        }
-        return new ReadResult(null, false, new FileData(readFileBase64(path), "base64"), 0, 0, 0, null);
-    }
-
-    private ReadResult textContentReadResult(byte[] content, int startLine) {
-        if (SandboxPathRules.looksLikeBinary(content)) {
-            return ReadResult.errorOf(BINARY_READ_ERROR);
-        }
-        return textReadResult(new String(content, StandardCharsets.UTF_8), startLine);
-    }
-
-    private static ReadResult textReadResult(String text, int startLine) {
-        String[] lines = text.split("\n", -1);
-        int linesReturned = lines.length;
-        if (linesReturned <= 0) {
-            return new ReadResult(null, false, new FileData(text, "utf-8"), startLine, 0, 0, null);
-        }
-        int endLine = startLine + linesReturned - 1;
-        return new ReadResult(null, false, new FileData(text, "utf-8"), startLine, endLine, endLine, null);
-    }
-
-    public ReadResult read(String file_path) {
-        return read(file_path, 0, 2000);
-    }
-
-    public ReadResult read(String file_path, int offset, Integer limit) {
-        String normalized;
-        try {
-            normalized = normalizePath(file_path);
-        } catch (RuntimeException exc) {
-            return ReadResult.errorOf("Invalid path '" + file_path + "': " + exc.getMessage());
-        }
-        if (!canReadPath(normalized)) {
-            return ReadResult.errorOf(SandboxPathRules.permissionError("read", normalized));
-        }
-        if (limit != null && limit <= 0) {
-            return ReadResult.noLinesRequested();
-        }
-        int startLine = Math.max(0, offset) + 1;
-        try {
-            String kind = SandboxPathRules.readFileKind(normalized);
-            if ("image".equals(kind)) {
-                return readBase64File(normalized);
-            }
-            if ("document".equals(kind)) {
-                fileSizeBytes(normalized);
-                return ReadResult.errorOf(DOCUMENT_READ_ERROR);
-            }
-            if ("binary".equals(kind)) {
-                fileSizeBytes(normalized);
-                return ReadResult.errorOf(BINARY_READ_ERROR);
-            }
-            byte[] content;
-            try {
-                content = readBinary(normalized, startLine - 1, limit);
-            } catch (RuntimeException exc) {
-                if (!SandboxPathRules.isUtf8DecodeFailure(exc)) {
-                    throw exc;
-                }
-                return ReadResult.errorOf(BINARY_READ_ERROR);
-            }
-            return textContentReadResult(content, startLine);
-        } catch (RuntimeException exc) {
-            String error = SandboxPathRules.describeReadError(file_path, exc);
-            return ReadResult.errorOf(SandboxPathRules.stripErrorPrefix(error));
-        }
+    private static byte[] normalizeReadContent(SandboxRuntimeClient.SandboxReadFileResult result) {
+        if (result.content() == null) return new byte[0];
+        if ("base64".equalsIgnoreCase(result.encoding())) return java.util.Base64.getDecoder().decode(result.content());
+        return result.content();
     }
 
     // ==================== 执行 ====================
@@ -531,43 +396,6 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return timeout == null ? null : Math.max(timeout, MIN_TOOL_TIMEOUT_SECONDS);
     }
 
-
-    /**
-     * 进程归属标记的环境变量名。子进程<b>继承</b>它（exec 出去、fork 出来的都带着），
-     * 所以扫一遍 {@code /proc} 下各进程的 {@code environ} 就能把「哪条命令漏下的进程」还原出来——
-     * 不需要在 Java 侧维护一份会和容器 reality 漂移的台账。
-     */
-    public static final String PROC_TAG_VAR = "WQ_PROC_TAG";
-
-    /** 标记形状：{@code wq1.<会话 id>.<8 位随机>}。会话 id 只留 shell 安全字符，随机位让同一会话两轮可分。 */
-    private static final java.util.regex.Pattern PROC_TAG_PATTERN =
-            java.util.regex.Pattern.compile("^wq1\\.([A-Za-z0-9_-]{1,64})\\.([a-f0-9]{8})$");
-
-    /**
-     * 给一条会话上下文里的 backend 生成进程归属标记。
-     *
-     * @return null=没有会话上下文（SYSTEM/空 id），这一路起的进程不进「后台进程」清单
-     */
-    public static String procTagFor(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
-        String sid = sessionId.strip().replaceAll("[^A-Za-z0-9_-]", "");
-        if (sid.length() > 64) sid = sid.substring(0, 64);
-        if (sid.isEmpty()) return null;
-        String nonce = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        return "wq1." + sid + "." + nonce;
-    }
-
-    /** 标记里编的会话 id；形状不对返回 null（别人手工塞的标记不当会话用）。 */
-    public static String sessionOfProcTag(String tag) {
-        if (tag == null) return null;
-        java.util.regex.Matcher m = PROC_TAG_PATTERN.matcher(tag);
-        return m.matches() ? m.group(1) : null;
-    }
-
-    /** 本 backend 的标记（null=不打标记）。 */
-    public String procTag() {
-        return procTag;
-    }
 
     /**
      * 把命令包成「先进入工作目录再执行」，并打上进程归属标记。
@@ -702,348 +530,75 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     // ==================== 沙盒内的后台进程（「后台进程」卡的取数口） ====================
 
     /**
-     * 扫容器里<b>带着本平台标记</b>的存活进程。
-     *
-     * <p><b>为什么扫 {@code /proc} 而不在 Java 侧记一本台账</b>：进程的真实状态只有容器自己知道。
-     * 记一份「我起过什么」的表，就要面对「表说在跑、其实早退了」和反过来的两种漂移（还要处理重启、
-     * 多副本、空闲回收后表还留着）；而子进程<b>天然继承</b>环境变量这一条 POSIX 语义，
-     * 让标记本身就长在进程上，扫一次就是实况。
-     *
-     * <p>输出形状（每行一条，解析在 {@code SandboxProcService}）：
-     * <ul>
-     *   <li>{@code WQPROC|pid|ppid|已跑秒|标记|命令行}</li>
-     *   <li>{@code WQPORT|pid|端口}（{@code ss} 只给得到自己那批，够用）</li>
-     * </ul>
+     * 进程归属标记的环境变量名（子进程继承它，扫 {@code /proc} 即可还原归属）。
      */
-    private static final String PROC_SCAN = """
-            __ps=$(ps -eo pid=,ppid=,etimes= 2>/dev/null)
-            for d in /proc/[0-9]*; do
-              [ -r "$d/environ" ] || continue
-              __t=$(tr '\\0' '\\n' < "$d/environ" 2>/dev/null | sed -n 's/^WQ_PROC_TAG=//p' | head -1)
-              [ -n "$__t" ] || continue
-              __p=${d#/proc/}
-              __row=$(echo "$__ps" | awk -v p="$__p" '$1==p{print $2" "$3}')
-              __pp=${__row%% *}
-              __et=${__row##* }
-              __cmd=$(tr '\\0' ' ' < "$d/cmdline" 2>/dev/null | head -c 240 | tr '|' '/')
-              echo "WQPROC|${__p}|${__pp}|${__et}|${__t}|${__cmd}"
-            done
-            ss -ltnp 2>/dev/null | awk 'NR>1 && match($0,/pid=[0-9]+/){p=substr($0,RSTART+4,RLENGTH-4);n=split($4,a,":");print "WQPORT|"p"|"a[n]}'
-            echo WQSCAN_DONE""";
+    public static final String PROC_TAG_VAR = SandboxProcTracker.PROC_TAG_VAR;
+
+    private final SandboxProcTracker procTracker = new SandboxProcTracker(this);
 
     /**
-     * 按标记杀整棵进程树：先 TERM 给它一次清理的机会，一秒后对幸存的补 KILL，再等一秒结算。
-     * <p>结算<b>必须等一拍</b>且要认僵尸态：{@code kill -KILL} 之后 {@code /proc/<pid>} 还会短暂存在
-     * （等父进程回收），当场查会把「已经杀掉」如实报成「幸存」。
-     * 僵尸态（{@code Z}）进程已经死了、只剩一条
-     * 待回收的记录，同样不算幸存。
-     * <p>标记已经过 {@link #PROC_TAG_PATTERN} 校验（只含 {@code [A-Za-z0-9_.-]}），
-     * 拼进单引号里不构成注入面；这道校验是<b>必须</b>的，标记来自前端请求。
+     * 给一条会话上下文里的 backend 生成进程归属标记。
+     *
+     * @return null=没有会话上下文（SYSTEM/空 id），这一路起的进程不进「后台进程」清单
      */
-    private static String procKillScript(String tag) {
-        return """
-                __pids=""
-                for d in /proc/[0-9]*; do
-                  [ -r "$d/environ" ] || continue
-                  if tr '\\0' '\\n' < "$d/environ" 2>/dev/null | grep -qxF 'WQ_PROC_TAG=%1$s'; then
-                    __pids="$__pids ${d#/proc/}"
-                  fi
-                done
-                [ -n "$__pids" ] && kill -TERM $__pids 2>/dev/null
-                sleep 1
-                __left=""
-                for p in $__pids; do [ -d "/proc/$p" ] && __left="$__left $p"; done
-                [ -n "$__left" ] && kill -KILL $__left 2>/dev/null
-                sleep 1
-                __still=""
-                for p in $__pids; do
-                  __st=$(ps -o stat= -p "$p" 2>/dev/null | tr -d ' ')
-                  case "$__st" in ''|Z*) ;; *) __still="$__still $p" ;; esac
-                done
-                echo "WQKILLED|%2$s|%3$s"
-                """.formatted(tag, "${__pids## }", "${__still## }");
+    public static String procTagFor(String sessionId) {
+        return SandboxProcTracker.procTagFor(sessionId);
+    }
+
+    /** 标记里编的会话 id；形状不对返回 null（别人手工塞的标记不当会话用）。 */
+    public static String sessionOfProcTag(String tag) {
+        return SandboxProcTracker.sessionOfProcTag(tag);
+    }
+
+    /** 本 backend 的标记（null=不打标记）。 */
+    public String procTag() {
+        return procTag;
     }
 
     /**
-     * 扫一遍带标记的存活进程。
+     * 扫一遍带标记的存活进程（语义见 {@link SandboxProcTracker#scanProcs}）。
      *
-     * @return 行列表（含 {@code WQPROC|} 与 {@code WQPORT|} 两类）；<b>null=没扫成</b>（沙盒不可达、
-     *         命令没跑完）——调用方必须按「读不到」如实报，不许当成「容器里没有后台进程」
+     * @return 行列表；<b>null=没扫成</b>——调用方必须按「读不到」如实报
      */
     public List<String> scanProcs() {
-        ExecuteResponse r = executeUntracked(PROC_SCAN, 25);
-        if (r.infraError() || r.exitCode() == null || r.exitCode() != 0 || r.output() == null) {
-            return null;
-        }
-        String out = r.output();
-        if (!out.contains("WQSCAN_DONE")) {
-            return null;   // 输出被截断或掺了别的东西：宁可报读不到，不给一份缺行的清单
-        }
-        List<String> lines = new ArrayList<>();
-        for (String line : out.split("\n")) {
-            String s = line.strip();
-            if (s.startsWith("WQPROC|") || s.startsWith("WQPORT|")) lines.add(s);
-        }
-        return lines;
+        return procTracker.scanProcs();
     }
 
     /**
-     * 按标记杀掉一棵进程树。
+     * 按标记杀掉一棵进程树（语义见 {@link SandboxProcTracker#killByProcTag}）。
      *
-     * @return {@code [已杀掉的 pid 数, 仍幸存的 pid 串]}；null=标记形状不合法或这条通道没做成
-     *         （<b>没做成不等于杀干净了</b>，调用方要如实报「停止命令没发出去」）
+     * @return {@code [已杀掉的 pid 数, 仍幸存的 pid 数]}；null=标记形状不合法或通道没做成
      */
     public int[] killByProcTag(String tag) {
-        if (sessionOfProcTag(tag) == null) return null;
-        ExecuteResponse r = executeUntracked(procKillScript(tag), 40);
-        if (r.output() == null) return null;
-        String targets = null;
-        String still = null;
-        for (String line : r.output().split("\n")) {
-            String s = line.strip();
-            if (s.startsWith("WQKILLED|")) {
-                String[] parts = s.split("\\|", -1);
-                targets = parts.length > 1 ? parts[1].strip() : "";
-                still = parts.length > 2 ? parts[2].strip() : "";
-            }
-        }
-        if (targets == null) return null;   // 脚本没跑到结算那一行：读不到，不猜
-        Set<String> alive = new java.util.HashSet<>();
-        for (String p : still.split(" ")) {
-            if (!p.isBlank()) alive.add(p.strip());
-        }
-        int killed = 0;
-        for (String p : targets.split(" ")) {
-            if (!p.isBlank() && !alive.contains(p.strip())) killed++;
-        }
-        return new int[]{killed, alive.size()};
+        return procTracker.killByProcTag(tag);
     }
 
-    /**
-     * 命令超时后补一句实话：这一条在容器里留下了什么还活着。
-     *
-     * @return null=没扫到 / 扫不到（不硬编一句「有进程」，读不到就照原样回）
-     */
+    /** 命令超时后补一句实话：这一条在容器里留下了什么还活着。 */
     private String survivorNote() {
-        List<String> lines = scanProcs();
-        if (lines == null) return null;
-        List<String> mine = new ArrayList<>();
-        for (String line : lines) {
-            if (!line.startsWith("WQPROC|")) continue;
-            String[] parts = line.split("\\|", 6);
-            if (parts.length < 6 || !procTag.equals(parts[4])) continue;
-            mine.add("pid=" + parts[1] + " " + parts[5]);
-        }
-        if (mine.isEmpty()) return null;
-        StringBuilder sb = new StringBuilder("【这条命令留下的进程还在容器里跑，没被杀】共 ")
-                .append(mine.size()).append(" 个：\n");
-        for (int i = 0; i < Math.min(5, mine.size()); i++) {
-            sb.append("  ").append(mine.get(i)).append('\n');
-        }
-        if (mine.size() > 5) sb.append("  …其余 ").append(mine.size() - 5).append(" 个略\n");
-        sb.append("端口/文件锁仍被它占着，原样重跑会撞「address already in use」或互相覆盖。")
-                .append("要继续调试：先杀掉它（用户可在对话右侧「后台进程」里停，你也可以让它换个端口重起）。");
-        return sb.toString();
+        return procTracker.survivorNote();
+    }
+
+    /** 命令超时缺省档（流式执行用；与 provider 下发值同源）。 */
+    int commandTimeoutSeconds() {
+        return commandTimeoutSeconds;
+    }
+
+    /** 单次输出上限（流式执行截断用；与 provider 下发值同源）。 */
+    int maxOutputBytes() {
+        return maxOutputBytes;
     }
 
     // ==================== 流式执行（实时输出） ====================
 
-    /** 输出增量采样间隔（ms）：粒度权衡——太小打爆 HTTP，太大滚动不"实时"。 */
-    private static final long STREAM_POLL_INTERVAL_MS = 800;
-    /** 沙盒内流式输出的临时目录与文件前缀（进程结束/超时后即清理）。 */
-    private static final String STREAM_DIR = "/tmp/.wq-stream";
+    private final SandboxStreamingExecutor streamingExecutor = new SandboxStreamingExecutor(this);
 
     /**
-     * 流式执行：命令在沙盒内后台脱离运行（{@code &}），stdout/stderr 全量重定向进 log 文件、
-     * 退出码写 exit 标记文件；本方法按行轮询 log 追增量，每片经 {@code outputListener} 实时回调
-     * （上层转 SSE {@code tool_output} 事件），返回值仍是完整的 {@link ExecuteResponse}（output=全文）。
-     *
-     * <p>命令原文先落盘成脚本、以 {@code /bin/bash <脚本>} 执行——绝不把命令拼进 shell 包装串：
-     * 拼接会改写命令末行，heredoc 终止符被 {@code " ; }"} 尾缀破坏后 shell 会一直等续行输入、
-     * 挂到超时。落盘执行让
-     * heredoc/多行/引号原样保真。
-     *
-     * <p>为什么不直接流式：runtime（all-in-one-sandbox 镜像）的 {@code /v1/shell/exec} 是同步一次性
-     * 返回（async 模式的 wait 也仅在 completed 时给 output），无流式端点；而「后台脱离 + 读文件」
-     * 只依赖 shell 的 POSIX 语义与既有的按行读文件端点，镜像零改动。与同步 {@link #execute} 的差异
-     * 要如实知道：输出经文件中转（语义等价）；超时返回已收到的输出并注明命令可能仍在后台运行
-     * （沙盒空闲回收会清理）。
+     * 流式执行（语义与镜像边界见 {@link SandboxStreamingExecutor}）：命令在沙盒内后台脱离运行，
+     * 按行轮询 log 追增量、每片经 {@code outputListener} 实时回调，返回值仍是完整 ExecuteResponse。
      */
-    public ExecuteResponse executeStreaming(String command, Integer timeout, java.util.function.Consumer<String> outputListener) {
-        try {
-            SandboxRuntimeClient client = getClient();
-            String streamId = UUID.randomUUID().toString().replace("-", "");
-            String cmdPath = STREAM_DIR + "/" + streamId + ".sh";
-            String logPath = STREAM_DIR + "/" + streamId + ".log";
-            String exitPath = STREAM_DIR + "/" + streamId + ".exit";
-            String okPath = STREAM_DIR + "/" + streamId + ".ok";
-            // ① 同步准备：建目录、清同名残留（顺带确认沙盒可用，失败即返回错误——不静默降级到同步执行）
-            ExecuteResponse prep = execute("mkdir -p " + STREAM_DIR + " && rm -f " + cmdPath + " " + logPath
-                    + " " + exitPath + " " + okPath + " && echo READY");
-            if (prep.exitCode() == null || prep.exitCode() != 0) {
-                return new ExecuteResponse("Error: 沙盒输出流初始化失败: " + prep.output(), 1, false, true);
-            }
-            // ①′ 命令原文落盘为脚本（heredoc/多行/引号保真；理由见方法注释）
-            // 脚本首行先进入工作目录：runtime 的 exec 固定在 /home/gem，而 /home/gem/user-data 才是
-            // 挂到宿主的工作区目录（见 WORKSPACE_ROOT 注释）。写在脚本里而不是拼命令行，是为了
-            // 保住 heredoc/多行/引号的原样语义（拼 shell 包装串会破坏 heredoc 终止符）。
-            SandboxRuntimeClient.SandboxWriteResult wrote = client.writeFile(cmdPath,
-                    "cd " + WORKSPACE_ROOT + " || exit 1\n"
-                            // 与同步 execute 同一套归属标记：脚本里 export，它起走的一切后代都带着
-                            + (procTag == null ? "" : "export " + PROC_TAG_VAR + "=" + procTag + "\n")
-                            + command);
-            if (!wrote.success()) {
-                return new ExecuteResponse("Error: 沙盒命令脚本落盘失败: "
-                        + (wrote.message() == null ? "unknown error" : wrote.message()), 1, false, true);
-            }
-            // ② 后台启动：花括号组后台化，组内先跑命令（2>&1 合并）、再写退出码标记；组输出进 log。
-            //    启动成功判据 = ok 标记文件落盘（echo BG_OK > ok），不判 stdout 文本：
-            //    runtime 的 exec 用带 job control 的 shell，秒级命令的完成通知（[1]+ Done …）
-            //    会在 BG_OK 之后混进同一响应，任何文本前后缀匹配都会被噪音击穿。
-            String wrapped = "{ { /bin/bash " + cmdPath + " ; } 2>&1; echo $? > " + exitPath + "; } > " + logPath
-                    + " 2>&1 & echo BG_OK > " + okPath;
-            SandboxRuntimeClient.SandboxExecResult launch = client.execCommand(wrapped, null, false);
-            if (!waitForMarker(client, okPath, 5000)) {
-                String launchOut = launch.output() == null ? "" : launch.output().strip();
-                return new ExecuteResponse("Error: 沙盒后台执行启动失败: " + launchOut, 1, false, true);
-            }
-            // ③ 轮询：追增量 → 回调；exit 标记出现即完成；总时长受 timeout（缺省 commandTimeoutSeconds）约束
-            StringBuilder all = new StringBuilder();
-            int linesRead = 0;
-            int timeoutSeconds = timeout != null && timeout > 0 ? timeout : commandTimeoutSeconds;
-            long deadline = System.currentTimeMillis() + timeoutSeconds * 1000L;
-            Integer exitCode = null;
-            boolean timedOut = false;
-            while (true) {
-                try {
-                    Thread.sleep(STREAM_POLL_INTERVAL_MS);
-                } catch (InterruptedException exc) {
-                    Thread.currentThread().interrupt();
-                    timedOut = true;
-                    break;
-                }
-                linesRead = drainLines(client, logPath, linesRead, all, outputListener, false);
-                exitCode = tryReadExitCode(client, exitPath);
-                if (exitCode != null) {
-                    break;
-                }
-                if (System.currentTimeMillis() > deadline) {
-                    timedOut = true;
-                    break;
-                }
-            }
-            // ④ 收尾：最后追平一次（命令已结束，进行中的尾行按完整行收掉），清理临时文件
-            linesRead = drainLines(client, logPath, linesRead, all, outputListener, true);
-            cleanupStream(client, cmdPath, logPath, exitPath, okPath);
-            String output = all.toString();
-            boolean truncated = false;
-            String fullOutput = null;
-            byte[] encoded = output.getBytes(StandardCharsets.UTF_8);
-            if (encoded.length > maxOutputBytes) {
-                fullOutput = output.length() <= MAX_FULL_OUTPUT_CHARS ? output : null;
-                output = new String(encoded, encoded.length - maxOutputBytes, maxOutputBytes, StandardCharsets.UTF_8);
-                truncated = true;
-            }
-            if (timedOut) {
-                output = output + "\n…（等待超时（上限 " + timeoutSeconds + "s），已停止追踪；命令可能仍在沙盒内运行）";
-                if (fullOutput != null) {
-                    fullOutput = fullOutput + "\n…（等待超时（上限 " + timeoutSeconds + "s），已停止追踪；命令可能仍在沙盒内运行）";
-                }
-            }
-            return new ExecuteResponse(output, exitCode, truncated, false, fullOutput);
-        } catch (RuntimeException exc) {
-            log.warn("[SANDBOX] 流式执行失败 thread={}: {}", threadId, exc.toString());
-            return new ExecuteResponse("Error: " + exc, 1, false, true);
-        }
-    }
-
-    /**
-     * 追读 log 自 {@code linesRead}（0-based 行号）之后的新增完整行：追加进 {@code all} 并回调
-     * {@code outputListener}，返回新的已读行数。只发完整行（以 \n 结尾才算），避免把"正在写的行"
-     * 反复重发；{@code forceTail} 用于终局追平——命令已结束，把未完成尾行按完整行收掉。
-     */
-    private int drainLines(SandboxRuntimeClient client, String logPath, int linesRead,
-                           StringBuilder all, java.util.function.Consumer<String> outputListener, boolean forceTail) {
-        String chunk;
-        try {
-            SandboxRuntimeClient.SandboxReadFileResult result = client.readFile(logPath, linesRead, null);
-            byte[] raw = result.content() == null ? new byte[0] : result.content();
-            chunk = new String(raw, StandardCharsets.UTF_8);
-        } catch (RuntimeException exc) {
-            if (SandboxPathRules.isMissingFileError(exc)) {
-                return linesRead; // log 尚未落盘（启动竞态）：不算失败，下一轮再读
-            }
-            throw exc;
-        }
-        if (chunk.isEmpty()) {
-            return linesRead;
-        }
-        String[] parts = chunk.split("\n", -1);
-        boolean endsNewline = chunk.endsWith("\n");
-        int complete;
-        if (endsNewline) {
-            complete = parts.length - 1; // 尾部空串是最后一个 \n 之后的占位，不是一行
-        } else {
-            complete = forceTail ? parts.length : parts.length - 1; // 尾行还在写：留到下一轮（保证不漏不重）
-        }
-        if (complete <= 0) {
-            return linesRead;
-        }
-        StringBuilder delta = new StringBuilder();
-        for (int i = 0; i < complete; i++) {
-            delta.append(parts[i]).append('\n');
-        }
-        all.append(delta);
-        if (outputListener != null) {
-            outputListener.accept(delta.toString());
-        }
-        return linesRead + complete;
-    }
-
-    /** 读退出码标记文件：不存在（404）= 命令未结束，返回 null；存在则解析首行整数。 */
-    private Integer tryReadExitCode(SandboxRuntimeClient client, String exitPath) {
-        try {
-            SandboxRuntimeClient.SandboxReadFileResult result = client.readFile(exitPath, 0, null);
-            byte[] raw = result.content() == null ? new byte[0] : result.content();
-            String content = new String(raw, StandardCharsets.UTF_8).strip();
-            return content.isEmpty() ? null : Integer.valueOf(content.split("\n")[0].strip());
-        } catch (RuntimeException exc) {
-            if (SandboxPathRules.isMissingFileError(exc)) {
-                return null;
-            }
-            throw exc;
-        }
-    }
-
-    /** 短轮询等待标记文件出现（readFile 404 = 未落盘）：出现即 true，超时/中断为 false。 */
-    private boolean waitForMarker(SandboxRuntimeClient client, String path, long timeoutMs) {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            try {
-                client.readFile(path, 0, null);
-                return true;
-            } catch (RuntimeException exc) {
-                if (!SandboxPathRules.isMissingFileError(exc)) {
-                    throw exc;
-                }
-                try {
-                    Thread.sleep(200);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    return false;
-                }
-            }
-        }
-        return false;
-    }
-
-    /** 清理流式临时文件（命令脚本/日志/标记；best-effort：清理失败不影响结果，残留随沙盒回收清理）。 */
-    private void cleanupStream(SandboxRuntimeClient client, String cmdPath, String logPath, String exitPath, String okPath) {
-        try {
-            client.execCommand("rm -f " + cmdPath + " " + logPath + " " + exitPath + " " + okPath, Duration.ofSeconds(10), false);
-        } catch (RuntimeException ignore) {
-            // best-effort cleanup
-        }
+    public ExecuteResponse executeStreaming(String command, Integer timeout,
+                                            java.util.function.Consumer<String> outputListener) {
+        return streamingExecutor.executeStreaming(command, timeout, outputListener);
     }
 
     // ==================== 列目录 ====================
@@ -1387,233 +942,54 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     // ==================== 授权路径安全操作 ====================
 
+    private final SandboxAuthorizedFiles authorizedFiles = new SandboxAuthorizedFiles(this);
+
+    /** 授权根下的普通文件是否存在（语义见 {@link SandboxAuthorizedFiles#regularFileExists}）。 */
     public boolean regularFileExists(String path) {
-        String normalized = normalizePath(path);
-        if (!canReadPath(normalized)) {
-            return false;
-        }
-        String root = firstChildRoot(normalized);
-        if (root == null) {
-            return false;
-        }
-        String pathB64 = Base64.getEncoder().encodeToString(normalized.getBytes(StandardCharsets.UTF_8));
-        String rootB64 = Base64.getEncoder().encodeToString(root.getBytes(StandardCharsets.UTF_8));
-        String command = "python3 -c \"import base64, os, stat; "
-                + "path = base64.b64decode('" + pathB64 + "').decode('utf-8'); "
-                + "root = base64.b64decode('" + rootB64 + "').decode('utf-8'); "
-                + "st = os.lstat(path); "
-                + "inside = os.path.commonpath([os.path.realpath(path), os.path.realpath(root)]) == os.path.realpath(root); "
-                + "raise SystemExit(0 if stat.S_ISREG(st.st_mode) and inside else 2)\"";
-        try {
-            ExecuteResponse result = execute(command);
-            // 只认真拿到的 0：没拿到退出码（沙盒不可达 / 到点没跑完）不等于「这文件在」
-            return result.exitCode() != null && result.exitCode() == 0;
-        } catch (RuntimeException exc) {
-            return false;
-        }
+        return authorizedFiles.regularFileExists(path);
     }
 
-    private String firstChildRoot(String normalized) {
-        for (String candidate : readableRoots()) {
-            if (!candidate.equals(normalized) && isSameOrChild(normalized, candidate)) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private int downloadScopedFileToPath(String normalized, String root, String targetPath, int maxBytes) {
-        if (maxBytes < 0) {
-            throw new IllegalArgumentException("file download limit must be non-negative");
-        }
-        String[] relativeParts = normalized.substring(root.length() + 1).split("/");
-        String exportPath = "/tmp/.yuxi-file-snapshot-" + UUID.randomUUID().toString().replace("-", "");
-        String command = SandboxFileScripts.snapshotCommand(root, relativeParts, exportPath, maxBytes);
-        RuntimeException operationError = null;
-        try {
-            ExecuteResponse result = execute(command);
-            if (result.exitCode() != null && result.exitCode() != 0) {
-                SandboxPathRules.raiseAuthorizedPathOperationError(result.output(), normalized, "authorized file snapshot failed: " + normalized);
-            }
-            String snapshotLine = SandboxFileScripts.firstSnapshotLine(result.output());
-            if (snapshotLine == null) {
-                ExecuteResponse metadata = execute(SandboxFileScripts.metadataCommand(exportPath));
-                if (metadata.exitCode() != null && metadata.exitCode() != 0) {
-                    SandboxPathRules.raiseAuthorizedPathOperationError(
-                            metadata.output(), normalized, "sandbox snapshot metadata read failed");
-                }
-                snapshotLine = SandboxFileScripts.firstSnapshotLine(metadata.output());
-                if (snapshotLine == null) {
-                    throw new RuntimeException("sandbox file snapshot did not report size and checksum");
-                }
-            }
-            String[] tokens = snapshotLine.split(" ");
-            int tokenCount = tokens.length;
-            int expectedSize = Integer.parseInt(tokens[tokenCount - 2]);
-            String expectedDigest = tokens[tokenCount - 1];
-
-            SandboxRuntimeClient client = getClient();
-            MessageDigest actualDigest;
-            try {
-                actualDigest = MessageDigest.getInstance("SHA-256");
-            } catch (java.security.NoSuchAlgorithmException exc) {
-                throw new RuntimeException(exc);
-            }
-            int actualSize = 0;
-            try {
-                FileOutputStream out = new FileOutputStream(targetPath);
-                try {
-                    for (byte[] chunk : client.downloadFile(exportPath, Duration.ofSeconds(commandTimeoutSeconds))) {
-                        actualSize += chunk.length;
-                        if (actualSize > maxBytes) {
-                            throw new FileTransferLimitError("file exceeds transfer limit: " + normalized);
-                        }
-                        actualDigest.update(chunk);
-                        out.write(chunk);
-                    }
-                } finally {
-                    try {
-                        out.close();
-                    } catch (java.io.IOException ignore) {
-                        // best-effort
-                    }
-                }
-            } catch (java.io.IOException exc) {
-                throw new RuntimeException(exc);
-            }
-            if (actualSize != expectedSize
-                    || !HexFormat.of().formatHex(actualDigest.digest()).equals(expectedDigest)) {
-                throw new IllegalArgumentException("file changed during transfer: " + normalized);
-            }
-            return actualSize;
-        } catch (RuntimeException exc) {
-            operationError = exc;
-            try {
-                java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(targetPath));
-            } catch (Exception ignore) {
-                // best-effort
-            }
-            throw exc;
-        } finally {
-            try {
-                ExecuteResponse cleanup = execute("python3 -c \"import base64,os; "
-                        + "p=base64.b64decode('"
-                        + Base64.getEncoder().encodeToString(exportPath.getBytes(StandardCharsets.UTF_8))
-                        + "').decode(); os.path.exists(p) and os.unlink(p)\"");
-                if (cleanup.exitCode() != null && cleanup.exitCode() != 0) {
-                    if (operationError == null) {
-                        try {
-                            java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(targetPath));
-                        } catch (Exception ignore) {
-                            // best-effort
-                        }
-                        throw new RuntimeException("sandbox file snapshot cleanup failed: " + exportPath);
-                    }
-                }
-            } catch (RuntimeException exc) {
-                if (operationError == null) {
-                    try {
-                        java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(targetPath));
-                    } catch (Exception ignore) {
-                        // best-effort
-                    }
-                    throw exc;
-                }
-                log.warn("[SANDBOX] 清理文件快照失败 {}: {}", exportPath, exc.toString());
-            }
-        }
-    }
-
-
-
-
+    /** 下载授权根内的文件到本地路径，返回实际字节数。 */
     public int downloadAuthorizedFileToPath(String path, String targetPath, int maxBytes) {
-        String normalized = normalizePath(path);
-        String root = firstChildRoot(normalized);
-        if (root == null) {
-            throw new IllegalArgumentException("file path is outside authorized roots: " + normalized);
-        }
-        return downloadScopedFileToPath(normalized, root, targetPath, maxBytes);
+        return authorizedFiles.download(path, targetPath, maxBytes);
     }
 
+    /** 从本地文件上传到授权根内的路径。 */
     public void uploadAuthorizedFileFromPath(String path, String sourcePath) {
-        String normalized = normalizePath(path);
-        if (normalized.equals(userDataRoot) || !isSameOrChild(normalized, userDataRoot)) {
-            throw new IllegalArgumentException("write path is outside authorized roots: " + normalized);
-        }
-        String[] relativeParts = normalized.substring(userDataRoot.length() + 1).split("/");
-        String exportPath = "/tmp/.yuxi-file-upload-" + UUID.randomUUID().toString().replace("-", "");
-        String command = SandboxFileScripts.uploadCommand(userDataRoot, relativeParts, exportPath);
-        SandboxRuntimeClient client = getClient();
-        try (java.io.FileInputStream source = new java.io.FileInputStream(sourcePath)) {
-            SandboxRuntimeClient.SandboxWriteResult result = client.uploadFile(
-                    new java.io.File(sourcePath), exportPath);
-            if (!result.success()) {
-                throw new RuntimeException(result.message() != null ? result.message() : "failed to upload source for " + normalized);
-            }
-        } catch (java.io.IOException exc) {
-            throw new RuntimeException("failed to read source for " + normalized, exc);
-        }
-        ExecuteResponse install = execute(command);
-        if (install.exitCode() != null && install.exitCode() != 0) {
-            SandboxPathRules.raiseAuthorizedPathOperationError(install.output(), normalized, "failed to write " + normalized);
-        }
+        authorizedFiles.upload(path, sourcePath);
     }
 
-
+    /** 列授权根下的目录。 */
     public List<Map<String, Object>> listAuthorizedDirectory(String path, String root) {
-        String normalized = normalizePath(path);
-        String normalizedRoot = normalizePath(root);
-        if (!normalized.equals(normalizedRoot) && !isSameOrChild(normalized, normalizedRoot)) {
-            throw new IllegalArgumentException("directory path is outside authorized root: " + normalized);
-        }
-        String[] relativeParts = normalized.equals(normalizedRoot)
-                ? new String[0]
-                : normalized.substring(normalizedRoot.length() + 1).split("/");
-        ExecuteResponse result = execute(SandboxFileScripts.listCommand(normalizedRoot, relativeParts));
-        if (result.exitCode() != null && result.exitCode() != 0) {
-            throw new FileNotFoundError(normalized);
-        }
-        String payload = SandboxFileScripts.firstSafeListLine(result.output());
-        if (payload == null) {
-            throw new RuntimeException("sandbox directory listing did not return a safe payload");
-        }
-        return SandboxFileScripts.parseSafeList(payload);
+        return authorizedFiles.listDirectory(path, root);
     }
 
+    /** 在授权根下建一层目录，返回新目录绝对路径。 */
     public String createAuthorizedDirectory(String parentPath, String name, String root) {
-        if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")
-                || name.contains("/") || name.contains("\\")) {
-            throw new IllegalArgumentException("directory name must be one path component");
-        }
-        String normalizedParent = normalizePath(parentPath);
-        String normalizedRoot = normalizePath(root);
-        if (!normalizedParent.equals(normalizedRoot) && !isSameOrChild(normalizedParent, normalizedRoot)) {
-            throw new IllegalArgumentException("parent path is outside authorized root");
-        }
-        String targetPath = normalizedParent.replaceAll("/+$", "") + "/" + name;
-        String[] relativeParts = normalizedParent.equals(normalizedRoot)
-                ? new String[0]
-                : normalizedParent.substring(normalizedRoot.length() + 1).split("/");
-        ExecuteResponse result = execute(SandboxFileScripts.mkdirCommand(normalizedRoot, relativeParts, name));
-        if (result.exitCode() != null && result.exitCode() != 0) {
-            throw new IllegalArgumentException(result.output() == null || result.output().isEmpty()
-                    ? "failed to create directory" : result.output());
-        }
-        return targetPath;
+        return authorizedFiles.createDirectory(parentPath, name, root);
     }
 
+    /** 删除授权根下的路径（不许删根自身）。 */
     public void deleteAuthorizedPath(String path, String root) {
-        String normalized = normalizePath(path);
-        String normalizedRoot = normalizePath(root);
-        if (normalized.equals(normalizedRoot) || !isSameOrChild(normalized, normalizedRoot)) {
-            throw new IllegalArgumentException("delete path is outside authorized root or is the root");
-        }
-        String[] parts = normalized.substring(normalizedRoot.length() + 1).split("/");
-        ExecuteResponse result = execute(SandboxFileScripts.deleteCommand(normalizedRoot, parts));
-        if (result.exitCode() != null && result.exitCode() != 0) {
-            throw new FileNotFoundError(normalized);
-        }
+        authorizedFiles.delete(path, root);
+    }
+
+    // ---- 授权文件搬运的宿主出口（供 SandboxAuthorizedFiles 使用）----
+
+    boolean canReadPathForAuthorized(String normalized) {
+        return canReadPath(normalized);
+    }
+
+    List<String> readableRootsForAuthorized() {
+        return readableRoots();
+    }
+
+    String userDataRootForAuthorized() {
+        return userDataRoot;
+    }
+
+    int commandTimeoutSecondsForAuthorized() {
+        return commandTimeoutSeconds;
     }
 
     // ==================== 结果 DTO ====================

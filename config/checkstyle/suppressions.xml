@@ -155,7 +155,7 @@
     <!-- sandbox -->
     <suppress files="[\\/]sandbox[\\/]AgentSandboxRuntimeClient\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]sandbox[\\/]ExecutorFilesystem\.java\z" checks="NPathComplexity"/>
-    <suppress files="[\\/]sandbox[\\/]ProvisionerSandboxBackend\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
+    <suppress files="[\\/]sandbox[\\/]ProvisionerSandboxBackend\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]sandbox[\\/]ProvisionerSandboxFilesystem\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]sandbox[\\/]ProvisionerSandboxProvider\.java\z" checks="NPathComplexity"/>
 
