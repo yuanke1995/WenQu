@@ -28,7 +28,6 @@ const GRANDFATHERED = [
   // 由 `eslint . -f json` 实测生成：本次引入规则前就已存在违规的 96 个文件。
   // 这些文件只豁免本次引入的规则，其它规则照常生效；重构后逐个删除对应行。
   'src/agents/useDelegationTopo.js',
-  'src/api.js',
   'src/chat/answerViewer.js',
   'src/chat/applyDonePayload.js',
   'src/chat/approvalActions.js',

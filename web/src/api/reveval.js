@@ -1,0 +1,69 @@
+// 检索评估（新版资源型端点：总览 / 评估集 / 运行）
+//
+// 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
+// 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
+
+import { request } from './http.js'
+
+// ==================== 检索评估（新版资源型端点） ====================
+/** 总览：健康度、最近运行、趋势、待处理题、评估集质量、自动体检与灰度应用状态 */
+export const getEvalOverview = scopeKbId =>
+  request('/eval/overview' + (scopeKbId ? `?scopeKbId=${encodeURIComponent(scopeKbId)}` : ''))
+
+/** 评估集历史版本 */
+export const listEvalSets = () => request('/eval/sets')
+
+/** 用例列表：filter=all|miss|low|stale|unverified|verified|disabled，keyword 搜索问题/期望块标题 */
+export const getEvalCases = ({ setId, filter = 'all', keyword = '', page = 1, size = 20 } = {}) => {
+  const qs = new URLSearchParams({ filter, keyword, page: String(page), size: String(size) })
+  if (setId) qs.set('setId', setId)
+  return request('/eval/cases?' + qs.toString())
+}
+
+export const createEvalCase = body =>
+  request('/eval/cases', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateEvalCase = (id, body) =>
+  request(`/eval/cases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteEvalCase = id =>
+  request(`/eval/cases/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export const importEvalCases = cases =>
+  request('/eval/cases/import', { method: 'POST', body: JSON.stringify({ cases }) })
+
+export const exportEvalCases = setId =>
+  request('/eval/cases/export' + (setId ? `?setId=${encodeURIComponent(setId)}` : ''))
+
+/** 启动异步实验：body={setId?,caseIds?,groups,kList,includeJudge}，返回 runId 后轮询 getEvalRun */
+export const startEvalRun = body =>
+  request('/eval/runs', { method: 'POST', body: JSON.stringify(body), timeout: 60000 })
+
+export const listEvalRuns = (page = 1, size = 20, setId) => {
+  const qs = new URLSearchParams({ page: String(page), size: String(size) })
+  if (setId) qs.set('setId', setId)
+  return request('/eval/runs?' + qs.toString())
+}
+
+export const getEvalRun = id => request(`/eval/runs/${encodeURIComponent(id)}`)
+
+export const getEvalRunResults = (id, group, page = 1, size = 100) => {
+  const qs = new URLSearchParams({ page: String(page), size: String(size) })
+  if (group) qs.set('group', group)
+  return request(`/eval/runs/${encodeURIComponent(id)}/results?` + qs.toString())
+}
+
+export const cancelEvalRun = id =>
+  request(`/eval/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' })
+
+export const setEvalBaseline = id =>
+  request(`/eval/runs/${encodeURIComponent(id)}/baseline`, { method: 'POST' })
+
+export const compareEvalRuns = (id, base, group) => {
+  const qs = new URLSearchParams({ base })
+  if (group) qs.set('group', group)
+  return request(`/eval/runs/${encodeURIComponent(id)}/compare?` + qs.toString())
+}
+
+export const exportEvalRun = (id, format = 'csv') =>
+  request(`/eval/runs/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`)
