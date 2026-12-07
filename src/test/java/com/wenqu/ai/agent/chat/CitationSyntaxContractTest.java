@@ -13,18 +13,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 引用标记语法的前后端契约：后端解析认的 {@code [N]} / {@code [图片N：描述]} 与前端
- * {@code web/src/utils/markdown.js} 渲染角标/图片占位认的必须是同一套形状。
+ * {@code web/src/utils/markdown/render.js} 渲染角标/图片占位认的必须是同一套形状。
  * <p>两端各写一份正则时，任何一侧放宽或收紧都会静默分叉：后端剔得掉的标记前端渲染不出、
  * 或前端渲染成角标的文本后端判不成引用——角标错位与悬空标记都长在这条缝上。
  * 本测试直接从前端源码里抽出正则跑同一组样本，改任何一端都会在这里先红。
  */
 class CitationSyntaxContractTest {
 
-    /** surefire 工作目录=仓库根；读不到说明前端文件挪了位置，契约本身就该报警 */
+    /**
+     * surefire 工作目录=仓库根；读不到说明前端文件挪了位置，契约本身就该报警。
+     * <p>2026-12 markdown.js 拆成 ./markdown/ 十个子模块后，渲染管线与两个契约常量
+     * （{@code IMG_MARK_SRC}、角标 {@code /\[\d+\]/}）都落在 render.js——读取路径随之指向那里，
+     * 常量命名未动（名字变了就等于契约变了，仍由 compileFromJsLiteral 的断言守）。
+     */
     private static String frontendSource() throws Exception {
-        Path p = Path.of("web", "src", "utils", "markdown.js");
+        Path p = Path.of("web", "src", "utils", "markdown", "render.js");
         assertThat(p)
-                .as("markdown.js 位置变了：同步更新本契约测试的读取路径")
+                .as("markdown/render.js 位置变了：同步更新本契约测试的读取路径")
                 .exists();
         return Files.readString(p);
     }
