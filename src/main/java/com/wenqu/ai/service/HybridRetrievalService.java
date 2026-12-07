@@ -3,9 +3,7 @@ package com.wenqu.ai.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.config.ConfigKeys;
-import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
@@ -51,7 +49,6 @@ public class HybridRetrievalService {
     /** 附加索引命中解析：向量命中的 id 不是知识块 id 时，经 QA 问法表 / 子块表解析回来源块 */
     private final com.wenqu.ai.mapper.KnowledgeQaMapper knowledgeQaMapper;
     private final com.wenqu.ai.mapper.KnowledgeChildMapper knowledgeChildMapper;
-    private final AiDocumentMapper documentMapper;
     private final KeywordExtractor keywordExtractor;
     private final ConfigService configService;
     private final KeywordIndexService keywordIndexService;
@@ -846,46 +843,6 @@ public class HybridRetrievalService {
     // ==================== 元数据下推 / 非生效文档过滤 ====================
 
     /**
-     * 按元数据条件取命中文档 id（最多 limit 条，用于判断是否能精确下推）。
-     * <p>查询失败返回 null（不下推，也不放行）——最终资格判定仍按命中文档逐条过滤，安全方向不变。
-     */
-    private Set<String> queryEligibleDocIds(RetrievalFilter f, int limit) {
-        try {
-            LambdaQueryWrapper<AiDocument> w =
-                    new LambdaQueryWrapper<>();
-            w.select(AiDocument::getId)
-                    .eq(AiDocument::getDeleted, 0)
-                    .eq(AiDocument::getStatus, 0);
-            if (f.kbIds() != null && !f.kbIds().isEmpty()) w.in(AiDocument::getKbId, f.kbIds());
-            if (f.tags() != null && !f.tags().isEmpty()) {
-                w.and(q -> {
-                    int i = 0;
-                    for (String tag : f.tags()) {
-                        String pattern = tagLikePattern(tag);
-                        if (i++ == 0) {
-                            q.apply("CONCAT(',', REGEXP_REPLACE(REGEXP_REPLACE(tags,'，',','), '\\\\s*,\\\\s*', ','), ',') LIKE {0}", pattern);
-                        } else {
-                            q.or().apply("CONCAT(',', REGEXP_REPLACE(REGEXP_REPLACE(tags,'，',','), '\\\\s*,\\\\s*', ','), ',') LIKE {0}", pattern);
-                        }
-                    }
-                });
-            }
-            if (f.fileTypes() != null && !f.fileTypes().isEmpty()) w.in(AiDocument::getFileType, f.fileTypes());
-            if (f.updatedAfter() != null) w.ge(AiDocument::getUpdateTime, f.updatedAfter());
-            if (f.updatedBefore() != null) w.lt(AiDocument::getUpdateTime, f.updatedBefore());
-            if (f.createdBy() != null) w.eq(AiDocument::getCreatedBy, f.createdBy());
-            w.last("LIMIT " + Math.max(1, limit));
-            return documentMapper.selectList(w).stream()
-                    .map(AiDocument::getId).filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toCollection(LinkedHashSet::new));
-        } catch (Exception e) {
-            log.warn("[RAG] 元数据过滤解析文档范围失败，本次不下推（仍由资格判定过滤）: {}", e.getMessage());
-            return null;
-        }
-    }
-
-
-    /**
      * 解析可精确下推的文档范围。
      *
      * <p>为什么分段：条件越严，命中文档越少——正好落在「≤上限精确下推」；条件越宽，命中文档越多，
@@ -908,7 +865,7 @@ public class HybridRetrievalService {
             if (diag != null) diag.filterPushdown("exact");
             return explicit;
         }
-        Set<String> ids = queryEligibleDocIds(f, DOC_FILTER_PUSHDOWN_MAX + 1);
+        Set<String> ids = eligibility.queryEligibleDocIds(f, DOC_FILTER_PUSHDOWN_MAX + 1);
         if (ids == null) {
             if (diag != null) diag.filterPushdown("none");
             return null;

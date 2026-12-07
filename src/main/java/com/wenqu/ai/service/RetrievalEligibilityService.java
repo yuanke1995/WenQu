@@ -1,5 +1,6 @@
 package com.wenqu.ai.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -37,6 +38,10 @@ public class RetrievalEligibilityService {
     private final ResourceVisibilityService resourceVisibilityService;
     private final KnowledgeBaseService knowledgeBaseService;
     private final DocumentAclTags documentAclTags;
+
+    /** 标签列等值匹配表达式（前后补逗号 + 归一化全角逗号/空白，转义通配符由 {@link #tagLikePattern} 负责）。 */
+    private static final String TAG_MATCH_SQL =
+            "CONCAT(',', REGEXP_REPLACE(REGEXP_REPLACE(tags,'，',','), '\\\\s*,\\\\s*', ','), ',') LIKE {0}";
 
     /** 资格判定结果：可进入上下文的文档 id 集合 + 被元数据条件剔除的条数（诊断用）。 */
     public record Eligibility(Set<String> docIds, int metaRejected) {}
@@ -267,6 +272,44 @@ public class RetrievalEligibilityService {
 
 
 
+
+    /**
+     * 按元数据条件取命中文档 id（最多 limit 条，用于判断是否能精确下推）。
+     * <p>查询失败返回 null（不下推，也不放行）——最终资格判定仍按命中文档逐条过滤，安全方向不变。
+     */
+    public Set<String> queryEligibleDocIds(RetrievalFilter f, int limit) {
+        try {
+            LambdaQueryWrapper<AiDocument> w = new LambdaQueryWrapper<>();
+            w.select(AiDocument::getId)
+                    .eq(AiDocument::getDeleted, 0)
+                    .eq(AiDocument::getStatus, 0);
+            if (f.kbIds() != null && !f.kbIds().isEmpty()) w.in(AiDocument::getKbId, f.kbIds());
+            if (f.tags() != null && !f.tags().isEmpty()) {
+                w.and(q -> {
+                    int i = 0;
+                    for (String tag : f.tags()) {
+                        String pattern = tagLikePattern(tag);
+                        if (i++ == 0) {
+                            q.apply(TAG_MATCH_SQL, pattern);
+                        } else {
+                            q.or().apply(TAG_MATCH_SQL, pattern);
+                        }
+                    }
+                });
+            }
+            if (f.fileTypes() != null && !f.fileTypes().isEmpty()) w.in(AiDocument::getFileType, f.fileTypes());
+            if (f.updatedAfter() != null) w.ge(AiDocument::getUpdateTime, f.updatedAfter());
+            if (f.updatedBefore() != null) w.lt(AiDocument::getUpdateTime, f.updatedBefore());
+            if (f.createdBy() != null) w.eq(AiDocument::getCreatedBy, f.createdBy());
+            w.last("LIMIT " + Math.max(1, limit));
+            return documentMapper.selectList(w).stream()
+                    .map(AiDocument::getId).filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        } catch (Exception e) {
+            log.warn("[RAG] 元数据过滤解析文档范围失败，本次不下推（仍由资格判定过滤）: {}", e.getMessage());
+            return null;
+        }
+    }
 
     /** 不可召回文档 id（委托 {@link KnowledgeChunkLoader}，两条召回路径同口径）。 */
     public Set<String> loadNonRetrievableDocIds(Map<String, Knowledge> kidMap) {

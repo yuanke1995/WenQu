@@ -330,6 +330,17 @@ public class ConfigService {
      * 本合并只服务升级后首轮折算存量行。
      */
 
+    private void migrateMergedRetentionAndCadence() {
+        for (ConfigMigrationTables.MergeFamily fam : ConfigMigrationTables.MERGED_FAMILIES) {
+            try {
+                migrateOneFamily(fam);
+            } catch (Exception e) {
+                log.warn("[Config][收敛] {}（{}）迁移失败，仍按出厂默认运行: {}",
+                        fam.newKey(), e.getClass().getSimpleName(), e.getMessage());
+            }
+        }
+    }
+
     private void migrateOneFamily(ConfigMigrationTables.MergeFamily fam) {
         String newKey = fam.newKey();
         if (storedValue(newKey) != null) {
@@ -341,7 +352,7 @@ public class ConfigService {
         long merged = fam.intervalFamily() ? Long.MAX_VALUE : Long.MIN_VALUE;
         List<String> offSources = new ArrayList<>();
         int counted = 0;
-        for (MergeSource src : fam.sources()) {
+        for (ConfigMigrationTables.MergeSource src : fam.sources()) {
             String raw = storedValue(src.key());
             String v = raw != null ? raw : defs.get(src.key());
             if (v == null || v.isBlank()) continue;   // schema/defaults/库 三处都没有：不参与

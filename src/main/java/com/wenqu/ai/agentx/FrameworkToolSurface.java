@@ -149,7 +149,8 @@ public class FrameworkToolSurface {
                 h.agent().getDelegate().saveAgentState(uid, sessionId);
                 log.info("[agentx] 会话 {} 本轮工具面：+{} -{}", key, toAdd, toRemove);
             }
-            return toolContext.getActivatedGroups();
+            // 框架返回的是 List：包装成 Set 保持方法契约（调用方按集合做包含判定）
+            return new java.util.LinkedHashSet<>(toolContext.getActivatedGroups());
         } catch (RuntimeException e) {
             log.warn("[agentx] 本轮工具面写入失败（session={}）：{}", key, e.toString());
             problems.add("本轮能力面未能按配置收窄（框架拒了这次会话状态写入），已沿用上一轮的工具面");

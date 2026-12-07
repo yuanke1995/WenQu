@@ -124,6 +124,8 @@ public class FrameworkSessions {
     private final FrameworkToolSurface toolSurface = new FrameworkToolSurface(this::heldOrNull, this::key);
     /** 计划模式进出（独立协作者） */
     private final FrameworkPlanMode planMode = new FrameworkPlanMode(this::heldOrNull, this::key);
+    /** 手动 /compact 的就地压缩（独立协作者） */
+    private final FrameworkCompaction compaction = new FrameworkCompaction(this::heldOrNull, this::requestCompact);
     /**
      * 待办的持久化落点（同一张 {@code c_ai_tool_approval}）。
      * <p>不落这一行的后果是用户看得见的具体问题：<b>刷新页面后框架引擎的确认卡/提问卡/计划卡取不回来</b>
@@ -318,7 +320,7 @@ public class FrameworkSessions {
                 // bindingKey 现在含本机绝对路径（显式工作区的 root、隐式会话的 wsRoot），不落日志原文：
                 // 只打短哈希供「这次是不是同一份键」排障，完整串仅内存比较。
                 log.info("[agentx] 会话 {} 智能体换绑/改配置（binding {}→{}），重建实例并接管同一会话",
-                        key, bindingFingerprint(current.bindingKey()), bindingFingerprint(wantBinding));
+                        key, FrameworkKeys.bindingFingerprint(current.bindingKey()), FrameworkKeys.bindingFingerprint(wantBinding));
             }
         }
         String ctxUid = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
@@ -1154,22 +1156,6 @@ public class FrameworkSessions {
         }
     }
 
-    /** bindingKey 含本机绝对路径，日志只留短指纹（SHA-256 前 12 位），够判「是不是同一份键」。 */
-    private static String bindingFingerprint(String bindingKey) {
-        if (bindingKey == null || bindingKey.isEmpty()) return "-";
-        try {
-            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(bindingKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < digest.length && sb.length() < 12; i++) {
-                sb.append(String.format("%02x", digest[i]));
-            }
-            return sb.toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            return Integer.toHexString(bindingKey.hashCode());
-        }
-    }
-
     private void closeQuietly(String key, Held h) {
         sandboxAttached.remove(key);
         try {
@@ -1191,6 +1177,13 @@ public class FrameworkSessions {
     public java.util.List<String> applyToolSurface(ChatCommand cmd, java.util.Set<String> allowed,
                                                    com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
         return toolSurface.applyToolSurface(cmd, allowed, policy);
+    }
+
+    /**
+     * 手动 /compact：有活实例就地压并写回，没有则排到下一次提问前（实现见 {@link FrameworkCompaction}）。
+     */
+    public Map<String, Object> compactNow(String userId, String sessionId, String instruction) {
+        return compaction.compactNow(userId, sessionId, instruction);
     }
 
     /** 会话键 → 进程内实例（工具面协作者的回调落点）。 */
