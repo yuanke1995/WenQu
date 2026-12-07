@@ -66,13 +66,15 @@ test('知识图谱工作台能开：三栏 + 工具栏 + 实体列表 + 点实�
   await page.goto('/knowledge')
   await kbLoaded
 
-  // 1) 从卡片菜单进图谱（装配入口）
+  // 1) 从卡片菜单进图谱（装配入口）。
+  //    图谱视图请求的等待必须**先挂**再点菜单：请求可能在点击返回前就已完成，
+  //    先点后挂会偶发等不到（整轮并发跑时命中过一次）。
+  const viewLoaded = page.waitForResponse(r => r.url().includes('/graph/kb-smoke/view'))
   await page.locator('.kb-card').first().click({ button: 'right' }).catch(() => {})
   await page.locator('.kb-card .app-icon-btn').first().click()
   await page.getByRole('menuitem', { name: '知识图谱' }).click()
 
   // 2) 三栏都在（左中右各是独立子视图，装配错位就整栏消失）
-  const viewLoaded = page.waitForResponse(r => r.url().includes('/graph/kb-smoke/view'))
   await viewLoaded
   await expect(page.locator('.gx-left')).toBeVisible()
   await expect(page.locator('.gx-center')).toBeVisible()
