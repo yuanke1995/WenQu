@@ -105,7 +105,7 @@ class MarketPublishLocalTest {
                                                   MarketVersionMapper versionMapper, SqlSessionTemplate template,
                                                   RoleService roleService,
                                                   DataSourceTransactionManager txManager) {
-        return new MarketService(payloadDir.toString(), itemMapper,
+        return new MarketService(itemMapper,
                 template.getMapper(MarketInstallMapper.class), versionMapper,
                 template.getMapper(MarketInstallLogMapper.class),
                 mock(UserSkillStore.class), mock(WenquSkillRepository.class),
@@ -113,6 +113,8 @@ class MarketPublishLocalTest {
                 mock(WorkflowService.class), mock(com.wenqu.ai.mapper.KnowledgeBaseMapper.class),
                 mock(com.wenqu.ai.mapper.UserMcpMapper.class), mock(McpClientService.class),
                 mock(ResourceVisibilityService.class), mock(UserRoleService.class),
+                new MarketPayloadStore(mock(AgentService.class), mock(UserSkillStore.class),
+                        payloadDir.toString()),
                 mock(AuditService.class), txManager);
     }
 

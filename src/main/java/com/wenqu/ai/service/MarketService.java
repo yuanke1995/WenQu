@@ -39,7 +39,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -116,14 +115,13 @@ public class MarketService {
     private final McpClientService mcpClientService;
     private final ResourceVisibilityService visibility;
     private final UserRoleService userRoleService;
+    /** 物品包落盘与读取（路径校验/大小上限/坏包 fail-loud 的唯一出口） */
+    private final MarketPayloadStore payloadStore;
 
-    /** 物品包根目录（与 user-data 同域，可配）。 */
-    private final Path payloadRoot;
     /** 只包住多表写：payload 打包与快照文件写在事务外，避免把 zip I/O 一起挂进事务。 */
     private final TransactionTemplate tx;
 
     public MarketService(
-            @Value("${wenqu.market.payload-dir:user-data/market}") String payloadDir,
             MarketItemMapper itemMapper, MarketInstallMapper installMapper,
             MarketVersionMapper versionMapper, MarketInstallLogMapper installLogMapper,
             UserSkillStore skillStore, WenquSkillRepository skillRepository,
@@ -132,11 +130,10 @@ public class MarketService {
             KnowledgeBaseMapper kbMapper, UserMcpMapper userMcpMapper,
             McpClientService mcpClientService,
             ResourceVisibilityService visibility, UserRoleService userRoleService,
+            MarketPayloadStore payloadStore,
             AuditService audit, PlatformTransactionManager txManager) {
         this.audit = audit;
         this.tx = new TransactionTemplate(txManager);
-        this.payloadRoot = Paths.get(payloadDir == null || payloadDir.isBlank()
-                ? "user-data/market" : payloadDir).toAbsolutePath().normalize();
         this.itemMapper = itemMapper;
         this.installMapper = installMapper;
         this.versionMapper = versionMapper;
@@ -151,6 +148,7 @@ public class MarketService {
         this.userMcpMapper = userMcpMapper;
         this.mcpClientService = mcpClientService;
         this.visibility = visibility;
+        this.payloadStore = payloadStore;
         this.userRoleService = userRoleService;
     }
 
@@ -959,137 +957,46 @@ public class MarketService {
     }
 
     private Path payloadOf(MarketItem item) {
-        Path zip = payloadRoot.resolve(item.getPayloadPath()).normalize();
-        if (!zip.startsWith(payloadRoot)) throw new BizException("物品包路径不合法");
-        if (!Files.isRegularFile(zip)) {
-            throw new BizException("物品包缺失，请联系作者重新上架（已安装的副本不受影响）");
-        }
-        return zip;
+        return payloadStore.payloadOf(item);
     }
 
     private void writePayloadBytes(byte[] bytes, String rel) {
-        Path target = payloadRoot.resolve(rel).normalize();
-        if (!target.startsWith(payloadRoot)) throw new BizException("物品包路径不合法");
-        try {
-            Files.createDirectories(target.getParent());
-            Files.write(target, bytes);
-        } catch (IOException e) {
-            throw new BizException("物品包写入失败：" + e.getMessage());
-        }
+        payloadStore.writePayloadBytes(bytes, rel);
     }
 
     /** 技能 → zip 字节（与技能页下载同一打包口径）。 */
     private byte[] skillZipBytes(String uid, String skillName) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try {
-            skillStore.writeZip(uid, skillName, out);
-        } catch (IOException e) {
-            throw new BizException("技能打包失败：" + e.getMessage());
-        }
-        return out.toByteArray();
+        return payloadStore.skillZipBytes(uid, skillName);
     }
 
     /** 智能体 → 应用模板载荷：配置快照（VERSION_FIELDS 白名单，剔除 fork 后必断链的引用）。 */
     private String agentPayloadJson(String uid, Agent a) {
-        JSONObject cfg = JSON.parseObject(agentService.configJson(a));
-        // subAgentIds 引用别的智能体 id，装到谁名下都必断链——模板里带上只会制造幽灵引用
-        cfg.remove("subAgentIds");
-        JSONObject payload = new JSONObject();
-        payload.put("agent", cfg);
-        return payload.toJSONString(JSONWriter.Feature.WriteMapNullValue);
+        return payloadStore.agentPayloadJson(a);
     }
 
     /** 工作流 → 载荷 JSON（与 /workflow/{id}/export 同一份格式）。 */
     private String workflowPayloadJson(String name, String description, String dsl) {
-        JSONObject payload = new JSONObject();
-        payload.put("name", name);
-        payload.put("description", description == null ? "" : description);
-        payload.put("dsl", dsl == null ? "" : dsl);
-        return payload.toJSONString();
+        return payloadStore.workflowPayloadJson(name, description, dsl);
     }
 
     /** 读 JSON 载荷（agent/workflow）：文件缺失/超限/坏 JSON 都按「物品包损坏」fail-loud。 */
     private JSONObject payloadJson(MarketItem item) {
-        Path file = payloadOf(item);
-        try {
-            long size = Files.size(file);
-            if (size > MAX_PAYLOAD_JSON_BYTES) throw new BizException("物品包过大（上限 512KB）");
-            JSONObject o = JSON.parseObject(Files.readString(file, StandardCharsets.UTF_8));
-            if (o == null) throw new BizException("物品包内容为空");
-            return o;
-        } catch (BizException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new BizException("物品包损坏，请联系作者重新上架");
-        }
+        return payloadStore.payloadJson(item);
     }
 
     /** 详情页的载荷预览（pretty JSON，超限截断）。 */
     private String prettyPayload(MarketItem item) {
-        try {
-            String raw = Files.readString(payloadOf(item), StandardCharsets.UTF_8);
-            if (raw.getBytes(StandardCharsets.UTF_8).length > MAX_PAYLOAD_JSON_BYTES) {
-                return raw.substring(0, MAX_PAYLOAD_JSON_BYTES / 2) + "\n…（内容过长已截断）";
-            }
-            return JSON.toJSONString(JSON.parseObject(raw), JSONWriter.Feature.PrettyFormat);
-        } catch (Exception e) {
-            return "（载荷读取失败：" + e.getMessage() + "）";
-        }
+        return payloadStore.prettyPayload(item);
     }
 
     /** 从快照 zip 里读 SKILL.md（详情页预览，让装的人在装前看到模型将读到的正文）。 */
     private String readSkillMdFromPayload(MarketItem item) {
-        if (!MarketItem.TYPE_SKILL.equals(item.getItemType())) return "";
-        try {
-            Path zip = payloadOf(item);
-            try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zip), StandardCharsets.UTF_8)) {
-                ZipEntry e;
-                while ((e = zis.getNextEntry()) != null) {
-                    if (e.isDirectory()) continue;
-                    String n = e.getName();
-                    if (!"SKILL.md".equals(n) && !n.endsWith("/SKILL.md")) continue;
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int read = 0;
-                    int r;
-                    while ((r = zis.read(buf)) >= 0) {
-                        read += r;
-                        if (read > MAX_SKILL_MD_BYTES) return "";
-                        out.write(buf, 0, r);
-                    }
-                    return out.toString(StandardCharsets.UTF_8);
-                }
-            }
-            return "";
-        } catch (IOException | RuntimeException e) {
-            log.warn("[MARKET] 读取快照 SKILL.md 失败 item={}: {}", item.getId(), e.toString());
-            return "";
-        }
+        return payloadStore.readSkillMd(item);
     }
 
     /** 技能包内文件清单（详情页展示附件数量与名字；最多 50 条，不含目录）。 */
     private List<Map<String, Object>> skillFiles(MarketItem item) {
-        if (!MarketItem.TYPE_SKILL.equals(item.getItemType())) return List.of();
-        List<Map<String, Object>> out = new ArrayList<>();
-        try {
-            Path zip = payloadOf(item);
-            try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zip), StandardCharsets.UTF_8)) {
-                ZipEntry e;
-                while ((e = zis.getNextEntry()) != null && out.size() < MAX_SKILL_FILES) {
-                    if (e.isDirectory()) continue;
-                    String name = e.getName();
-                    // SKILL.md 是正文本身，不算「附带文件」
-                    if ("SKILL.md".equals(name) || name.endsWith("/SKILL.md")) continue;
-                    Map<String, Object> f = new LinkedHashMap<>();
-                    f.put("name", name);
-                    f.put("size", e.getSize() < 0 ? 0 : e.getSize());
-                    out.add(f);
-                }
-            }
-        } catch (IOException | RuntimeException e) {
-            log.warn("[MARKET] 读取快照文件清单失败 item={}: {}", item.getId(), e.toString());
-        }
-        return out;
+        return payloadStore.skillFiles(item);
     }
 
     /** 写一条版本历史并裁剪到最近 20 条（版本号只展示，匹配与排序用时间）。 */
