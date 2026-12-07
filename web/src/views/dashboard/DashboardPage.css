@@ -253,3 +253,4 @@
   .budget-row { grid-template-columns: 1fr; gap: 4px; }
   .budget-meta { text-align: left; }
   .head-acts { width: 100%; }
+}

@@ -1,0 +1,224 @@
+/* 上传弹窗：待传文件清单 */
+.upload-pending { margin-top: 10px; border: 1px solid var(--app-border); border-radius: 6px; max-height: 180px; overflow-y: auto; }
+.upload-pending-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 12px; }
+.upload-pending-row + .upload-pending-row { border-top: 1px solid var(--app-border); }
+.upf-ic { color: var(--app-text3); flex: none; }
+.upf-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--app-text); }
+.upf-size { flex: none; color: var(--app-text3); font-size: 11px; }
+/* 上传弹窗：图片理解模型（默认一行摘要，点「修改」展开选择器） */
+.uv-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.uv-label { flex: none; font-size: 13px; color: var(--app-text2); }
+.uv-summary { flex: 1; min-width: 0; font-size: 12px; color: var(--app-text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uv-toggle { flex: none; margin-left: auto; }
+.uv-edit { margin-top: 6px; }
+.uv-hint { margin-top: 4px; color: var(--app-text3); font-size: 12px; }
+.head-stat { font-size: 12px; color: var(--app-text3); }
+.batch-bar {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 10px;
+  background: var(--app-accent-weak); border: 1px solid var(--app-accent-border); border-radius: 8px;
+  font-size: 12px; color: var(--app-accent);
+}
+.doc-row {
+  display: flex; align-items: center; gap: 10px; padding: 9px 14px;
+  border-bottom: 1px solid var(--app-panel-2); font-size: 12px; color: var(--app-text2); min-width: 0;
+}
+.doc-row:last-child { border-bottom: none; }
+.doc-foot { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--app-border);
+  background: var(--app-panel-2); font-size: 10.5px; color: var(--app-text3); }
+.doc-foot .sp { flex: 1; }
+.doc-foot-note { color: var(--app-text3); }
+.doc-row:not(.head-row):hover { background: var(--app-panel-2); }
+/* 整行可点展开（见 onRowClick），光标给出可点暗示；行内按钮/下拉自身是 pointer */
+.doc-row:not(.head-row) { cursor: pointer; }
+.head-row { font-size: 11px; color: var(--app-text3); background: var(--app-panel-2); border-bottom: 1px solid var(--app-border); user-select: none; }
+.col-check { width: 26px; flex: none; }
+.col-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+/* 归属列要能读完「库名（文档数）」：常态 220px；行宽不够时先由本列让（可缩到 132px），
+   而不是把文件名挤没——下拉按内容自适应宽，让了也不会读不到候选库名。 */
+.col-kb { flex: 0 1 220px; min-width: 132px; }
+.file-ic {
+  width: 34px; height: 24px; border-radius: 5px; font-size: 9px; font-weight: 500; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; letter-spacing: .5px;
+}
+.file-name { color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.file-desc { font-style: normal; color: var(--app-text3); margin-left: 8px; font-size: 11px; }
+.col-num { width: 48px; flex: none; text-align: right; }
+.col-size { width: 72px; flex: none; text-align: right; }
+.col-status { width: 130px; flex: none; }
+.col-time { width: 130px; flex: none; }
+/* 操作列：行内只有「知识块 / 下载 / 弃用·启用」三个链接 + 一个 ⋯，约 165px（旧值 250 是给十个按钮留的） */
+.col-act { width: 168px; flex: none; text-align: right; white-space: nowrap; }
+.row-more { vertical-align: middle; }
+.row-danger { color: var(--app-danger); }
+/* 状态概览：点击即筛选 */
+.doc-statusbar { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; flex-wrap: wrap; }
+.st-chip { height: 26px; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px;
+  border: 1px solid var(--app-border); background: var(--app-panel); font-size: 11.5px; color: var(--app-text2); cursor: pointer; }
+.st-chip b { font-weight: 600; color: var(--app-text); }
+.st-chip:hover { border-color: var(--app-accent-border); }
+.st-chip.on { border-color: var(--app-accent-border); background: var(--app-accent-weak); color: var(--app-accent); }
+.st-chip.on b { color: var(--app-accent); }
+.st-chip.warn { border-color: var(--app-warn-border); background: var(--app-warn-weak); color: var(--app-warn-text); }
+.st-chip .d { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
+.st-chip .d.ok { background: var(--app-ok); } .st-chip .d.run { background: var(--app-warn); }
+.st-chip .d.err { background: var(--app-danger); } .st-chip .d.off { background: #c9cfd6; }
+.doc-statusbar .sp { flex: 1; }
+.doc-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.doc-toolbar .sp { flex: 1; }
+/* 标签筛选：「标签：」是常驻前缀，只有值区域用占位符「全部」，选中后前缀不丢 */
+.filter-field { display: inline-flex; align-items: center; height: 32px; padding: 0 6px 0 10px;
+  border: 1px solid var(--app-border-strong); border-radius: 6px; background: var(--app-panel); }
+.filter-label { font-size: 12px; color: var(--app-text2); white-space: nowrap; }
+.filter-field :deep(.ant-select-selector) { padding-inline: 0 !important; }
+.filter-field :deep(.ant-select-selection-item) { color: var(--app-text); }
+.filter-field :deep(.ant-select-selection-placeholder) { color: var(--app-text3); }
+.menu-badge { margin-left: 6px; font-size: 10px; color: var(--app-accent); background: var(--app-accent-weak);
+  border-radius: 999px; padding: 0 5px; }
+/* 行内展开 */
+.doc-toggle { width: 18px; height: 18px; border: none; background: transparent; color: var(--app-text3);
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; flex: none; cursor: pointer; }
+.doc-toggle:hover { color: var(--app-accent); }
+.doc-toggle .flip { transform: rotate(-90deg); transition: transform .15s; }
+.doc-row.row-open { background: var(--app-accent-weak); }
+.doc-expand { padding: 10px 16px 12px 60px; background: var(--app-panel-2); border-bottom: 1px solid var(--app-border); }
+/* 详情区：属性网格（标签在上、值在下），描述占宽位；归属是轻胶囊而非表单框。
+   flex-wrap 而非 grid：中等宽度（侧栏占掉后 900–1100）时自动折行，不会横向溢出。 */
+.de-grid { display: flex; flex-wrap: wrap; column-gap: 22px; row-gap: 10px; align-items: flex-start; }
+.de-item { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.de-item-desc { flex: 2.4 1 220px; }
+/* 长描述最多两行，悬停看全文：避免一个属性把整行拉高、其它属性孤零零挂在顶部 */
+.de-item-desc .de-v { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.de-k { font-size: 10.5px; line-height: 16px; color: var(--app-text3); }
+.de-v { min-width: 0; font-size: 12px; line-height: 20px; color: var(--app-text); word-break: break-all; }
+.de-v a { color: var(--app-accent); }
+.de-muted { color: var(--app-text3); }
+.de-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal; }
+.de-parsing { color: var(--app-warn-text); }
+/* 归属胶囊：包住无边框下拉；库图标 + 库名（含文档数）+ 箭头，悬停才强调描边 */
+.de-kbwrap { display: inline-flex; align-items: center; gap: 6px; height: 26px; max-width: 100%;
+  padding: 0 2px 0 8px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel);
+  box-shadow: var(--app-shadow-sm); transition: border-color .15s; }
+.de-kbwrap:hover { border-color: var(--app-accent-border); }
+.de-kbic { font-size: 12px; color: var(--app-accent); flex: none; }
+.de-kb { flex: 0 1 auto; min-width: 88px; max-width: 190px; font-size: 12px; }
+.de-kb :deep(.ant-select-selector) { padding: 0 20px 0 0 !important; height: 24px !important; }
+.de-kb :deep(.ant-select-selection-item) { line-height: 24px !important; color: var(--app-text); }
+.de-kb :deep(.ant-select-arrow) { inset-inline-end: 2px; color: var(--app-text3); font-size: 10px; }
+/* 底部操作条：左说明、右链接；窄屏整体折行 */
+.de-bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 9px;
+  border-top: 1px solid var(--app-border); flex-wrap: wrap; row-gap: 4px; }
+.de-hint { font-size: 10.5px; color: var(--app-text3); }
+.de-links { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.de-links .app-link-btn { font-size: 11.5px; }
+/* 上传队列浮层 */
+/* 队列收起后的悬浮入口：与展开卡同位置，点一下原样展开 */
+.uploadq-pill { position: fixed; right: 24px; bottom: 24px; display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 13px; border-radius: 999px; background: var(--app-panel); border: 1px solid var(--app-border);
+  box-shadow: 0 12px 32px rgba(16,24,40,.14); font-family: inherit; font-size: 12px; color: var(--app-text2);
+  cursor: pointer; z-index: 1000; }
+.uploadq-pill:hover { color: var(--app-accent); border-color: var(--app-accent-border); }
+.upl-run { color: var(--app-warn-text); font-size: 10.5px; }
+.upl-open { color: var(--app-accent); font-size: 11px; }
+.uploadq { position: fixed; right: 24px; bottom: 24px; width: 320px; background: var(--app-panel); border: 1px solid var(--app-border);
+  border-radius: 10px; box-shadow: 0 12px 32px rgba(16,24,40,.14); z-index: 1000; overflow: hidden; }
+.uq-head { display: flex; align-items: center; gap: 7px; padding: 9px 11px; border-bottom: 1px solid var(--app-border);
+  font-size: 11.5px; font-weight: 600; color: var(--app-text2); }
+.uq-head .sp { flex: 1; }
+.uq-pct { font-size: 10.5px; color: var(--app-text3); font-weight: 400; }
+.uq-close { flex: none; font-size: 10.5px; }
+.uq-row { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-bottom: 1px solid var(--app-border); }
+.uq-row:last-child { border-bottom: none; }
+.uq-ic { color: var(--app-text3); flex: none; }
+.uq-main { flex: 1; min-width: 0; }
+.uq-name { font-size: 11px; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uq-sub { font-size: 9.5px; color: var(--app-text3); margin-top: 2px; }
+.uq-track { height: 3px; border-radius: 999px; background: var(--app-bg-layer-3); margin-top: 4px; overflow: hidden; }
+.uq-track i { display: block; height: 100%; background: var(--app-accent); transition: width .2s; }
+.uq-state { font-size: 10px; color: var(--app-text3); flex: none; }
+.uq-state.done { color: var(--app-ok); }
+.uq-state.error { color: var(--app-danger); }
+/* 弹窗内的说明行（标签、自动刷新共用） */
+.modal-note { margin: 10px 0 6px; font-size: 12px; color: var(--app-text3); }
+.rf-row { display: flex; align-items: center; gap: 10px; }
+.parse-desc { font-size: 11px; color: var(--app-text3); display: inline-block; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 解析中：状态徽标 + 细进度条 + 进度文案（与效果图一致，不再用带百分比的 a-progress） */
+.parse-cell { display: flex; flex-direction: column; gap: 3px; min-width: 118px; }
+.parse-cell .app-pill { align-self: flex-start; }
+.parse-bar { display: block; height: 3px; border-radius: 999px; background: var(--app-bg-layer-3); overflow: hidden; }
+.parse-bar i { display: block; height: 100%; background: var(--app-accent); transition: width .2s; }
+/* 解析队列指示：队列非空时常驻页头/状态栏，点工具栏按钮/刷新不会丢；状态栏用与效果图同款琥珀色胶囊 */
+.queue-chip { flex: none; cursor: default; }
+.doc-statusbar .queue-chip { display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11px; color: var(--app-warn-text);
+  background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); }
+/* 作废胶囊：可点击下钻，区别于排队/执行的只读指示 */
+.dead-chip { cursor: pointer; }
+.dead-chip:hover { filter: brightness(0.96); }
+.dead-list { display: flex; flex-direction: column; gap: 10px; }
+.dead-card { border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px; background: var(--app-panel); }
+.dead-card-head { display: flex; align-items: center; gap: 8px; }
+.dead-name { flex: 1; min-width: 0; font-size: 13px; color: var(--app-text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dead-meta { flex: none; font-size: 11px; color: var(--app-text3); }
+.dead-reason { margin-top: 6px; font-size: 12px; color: var(--app-danger); line-height: 1.5; word-break: break-all; }
+.dead-foot { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+.dead-time { flex: 1; font-size: 11px; color: var(--app-text3); }
+.dead-acts { flex: none; }
+/* 文档标签：贴在文件名后的小号 chip；标签多时行内收起（悬浮 title 仍全量可见） */
+.doc-tags { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: 8px; max-width: 260px; overflow: hidden; max-height: 22px; }
+.doc-tag-chip { margin-inline-end: 0; font-size: 9.5px; line-height: 15px; padding: 0 4px; border-radius: 3px;
+  color: var(--app-text3); background: var(--app-panel-2); border-color: var(--app-border); }
+/* 回收站徽标：数量小圆点贴在按钮文字后 */
+.recycle-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; padding: 0 4px; margin-left: 6px;
+  border-radius: 999px; background: var(--app-danger-weak); color: var(--app-danger);
+  font-size: 11px; line-height: 1;
+}
+/* 回收站表格单元格：定宽列里的「692.0 KB」「恢复/彻底删除」被挤成两行会撑高整行 */
+.rc-nowrap { white-space: nowrap; }
+.drag-mask {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(46,107,230,.08);
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+}
+.drag-mask-tip {
+  text-align: center; color: var(--app-accent); font-size: 15px;
+  background: var(--app-panel); border: 2px dashed var(--app-accent); border-radius: 12px;
+  padding: 24px 40px; display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+
+/* ==================== 窄屏适配 ====================
+   低优列按屏宽逐级隐藏，保住「文件名 + 状态 + 操作」这条主线；隐藏比挤压可读。 */
+@media (max-width: 900px) {
+  .col-kb, .col-time { display: none; }
+}
+@media (max-width: 640px) {
+  .col-num, .col-size, .col-status { display: none; }
+  .col-act { width: 158px; }
+  .doc-row { gap: 8px; }
+}
+/* 窄屏（≤768，与全站窄屏基准同口径；/knowledge 已进窄屏白名单，只读浏览）：行重排成两行——
+   首行文件名占满，次行状态 pill + 操作右对齐。表头栅格在重排后失去对照意义，整体隐藏；
+   多选勾选随批量操作栏一起退出窄屏（行内单条操作仍在，管理动作回桌面做）。 */
+.doc-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+@media (max-width: 768px) {
+  .head-row { display: none; }
+  .doc-row { flex-wrap: wrap; row-gap: 6px; padding: 10px 12px; }
+  .col-check { display: none; }
+  .col-name { flex: 1 1 100%; }
+  /* 状态列在 ≤640 被隐藏，这里恢复：解析中/失败是只读浏览最需要看见的状态 */
+  .col-status { display: flex; width: auto; flex: 1 1 auto; min-width: 0; }
+  .col-act { width: auto; flex: none; margin-left: auto; }
+  .file-desc { display: none; }   /* 描述挤进首行只会截断成噪声，悬浮 title 仍在 */
+  .doc-row :deep(.ant-checkbox-wrapper) { width: 30px; height: 44px; }
+  /* 页头工具组：被 flex 压到 min-content 时四字标签会竖排叠字——整组换行铺开、按钮不换行 */
+  .doc-tools { width: 100%; margin-left: 0; flex-wrap: wrap; row-gap: 6px; }
+  .doc-tools .app-btn { white-space: nowrap; min-height: 38px; padding: 0 10px; font-size: 12px; }
+  /* 展开区没有勾选列，左内距从 60 收到文件名起点 */
+  .doc-expand { padding-left: 34px; }
+}
+/* 详情属性组：窄屏自然折行（flex-wrap），只需把展开区左内距收回到文件名起点 */
+@media (max-width: 640px) {
+  .de-item { flex-basis: 46%; }
+  .de-item-desc { flex-basis: 100%; }
+}

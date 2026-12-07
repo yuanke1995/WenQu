@@ -1,8 +1,4 @@
 <template>
-    <a-tab-pane key="pool">
-  <template #tab>
-    <span class="tab-label">采样标注<em v-if="counts.pool" class="tab-badge">{{ counts.pool }}</em></span>
-  </template>
   <div class="app-card">
     <div class="app-card-title">采样闭环漏斗 <span class="card-sub">入池 → 处置 → 回流评测集</span>
       <button class="app-btn ghost small" style="margin-left:auto" :disabled="sampling" @click="doSample">立即采样</button>
@@ -67,5 +63,5 @@
 import { inject } from 'vue'
 
 const dashCtx = inject('dashCtx')
-const { counts, sampling, doSample, funnel, poolStats, fmtTime, poolStatus, loadPool, poolRows, srcClass, srcText, fmtAgo, openLabel, doDismiss, poolPage, poolTotal, POOL_SIZE } = dashCtx
+const { sampling, doSample, funnel, poolStats, fmtTime, poolStatus, loadPool, poolRows, srcClass, srcText, fmtAgo, openLabel, doDismiss, poolPage, poolTotal, POOL_SIZE } = dashCtx
 </script>
