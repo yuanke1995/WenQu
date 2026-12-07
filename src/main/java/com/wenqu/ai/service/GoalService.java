@@ -83,12 +83,12 @@ public class GoalService {
     public static final String VERIFYING = "VERIFYING";
 
     /** 同会话「还归用户管」的目标：有这些状态的行才算当前目标。 */
-    private static final Set<String> CURRENT = Set.of(QUEUED, RUNNING, PAUSED, VERIFYING,
+    static final Set<String> CURRENT = Set.of(QUEUED, RUNNING, PAUSED, VERIFYING,
             WAITING_APPROVAL, WAITING_EVENT);
     /** 会被调度器继续推进的状态。 */
-    private static final Set<String> ACTIVE = Set.of(QUEUED, RUNNING, VERIFYING,
+    static final Set<String> ACTIVE = Set.of(QUEUED, RUNNING, VERIFYING,
             WAITING_APPROVAL, WAITING_EVENT);
-    private static final Set<String> TERMINAL = Set.of(ACHIEVED, FAILED, CANCELLED);
+    static final Set<String> TERMINAL = Set.of(ACHIEVED, FAILED, CANCELLED);
 
     /**
      * 目标轮的轮 id 前缀（跨轮续跑的幂等键 {@code goal:{goalId}:{n}}）。
@@ -110,19 +110,39 @@ public class GoalService {
 
     private final GoalMapper goalMapper;
     private final GoalRoundMapper roundMapper;
-    private final com.wenqu.ai.mapper.GoalEvidenceMapper evidenceMapper;
     private final SessionEventService sessionEventService;
     private final ChatRunBus chatRunBus;
-    private final com.wenqu.ai.agentx.FrameworkSessions sessions;
     private final SessionService sessionService;
     private final ArtifactService artifactService;
     private final GoalSettings settings;
-    private final GoalVerifier verifier;
     private final GoalPromptBuilder promptBuilder;
+    /** 只读视图模型（右栏/目标条/deep_state 帧同一份口径） */
+    private final GoalViewAssembler viewAssembler;
+    /** 终态/暂停写入（status/phase/end_reason/outcome 一组列的唯一写口） */
+    private final GoalTerminalWriter terminalWriter;
+    /** 叫停判定与中断（内存标记 + 库内第一手事实两条判据） */
+    private final GoalAbortGuard abortGuard;
+    /** 目标轮收尾的七档状态迁移（原 onRoundSettled 280 行） */
+    private final GoalRoundSettler settler;
+    /** 租约抢占/续租/崩溃恢复 */
+    private final GoalLeaseReclaimer reclaimer;
+    /** 目标轮起跑（抢锁—建行—提交—失败回收） */
+    private final GoalRoundLauncher launcher;
+
+    /** 终态写入之后要做的两件事（发帧、放租约）：写口在 GoalTerminalWriter，动作留在本类。 */
+    private final GoalTerminalWriter.SideEffects terminalFx = new GoalTerminalWriter.SideEffects() {
+        @Override
+        public void emitState(Goal goal, RunChannel channel) {
+            GoalService.this.emitState(goal, channel);
+        }
+
+        @Override
+        public void releaseLease(Goal goal) {
+            GoalService.this.releaseLease(goal);
+        }
+    };
     /** 目标进终态时喊人回来（旁路：写不进通知不影响目标本身）。跨轮不逐轮报，只在这一处说话 */
-    private final TurnNotifyService turnNotify;
     /** 插话待发队列：目标取消/删除后，还排着的项不能再假装「等轮开跑」 */
-    private final SteerQueueService steerQueue;
 
     /** 续跑驱动（引擎实现，构造期后绑）：控制流归调度器，这里只把一轮交给引擎。 */
     private volatile GoalTurnDriver turnDriver;
@@ -153,38 +173,28 @@ public class GoalService {
     /** 每目标一把锁：用户动作与轮次结算不许并发。跨实例由 DB 租约兜底。 */
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
 
-    /**
-     * 已被叫停的目标轮（turnId → 置上时刻）：取消/暂停/删除与用户插话让位时写入。
-     * <p>为什么不能只靠 {@code session.interrupt()}：本轮还没真正起跑时它是空操作（runId 为空），
-     * 返回值也说明不了什么；跨副本时会话实例根本不在本进程。跟随循环与起轮路径要的是一个
-     * <b>可复读</b>的判据，而不是「尽力喊一嗓子」。
-     */
-    private final Map<String, Long> abortedTurns = new ConcurrentHashMap<>();
-    /** 跨副本/重启的兜底复查节流：turnId → 上次查库时刻。 */
-    private final Map<String, Long> abortRecheckedAt = new ConcurrentHashMap<>();
-    private static final long ABORT_RECHECK_MS = 1000L;
-
     public GoalService(GoalMapper goalMapper, GoalRoundMapper roundMapper,
-                       com.wenqu.ai.mapper.GoalEvidenceMapper evidenceMapper,
                        SessionEventService sessionEventService, ChatRunBus chatRunBus,
-                       com.wenqu.ai.agentx.FrameworkSessions sessions,
                        SessionService sessionService, ArtifactService artifactService,
-                       GoalSettings settings, GoalVerifier verifier,
-                       GoalPromptBuilder promptBuilder, TurnNotifyService turnNotify,
-                       SteerQueueService steerQueue) {
+                       GoalSettings settings, GoalPromptBuilder promptBuilder,
+                       GoalViewAssembler viewAssembler,
+                       GoalTerminalWriter terminalWriter, GoalAbortGuard abortGuard,
+                       GoalRoundSettler settler, GoalLeaseReclaimer reclaimer,
+                       GoalRoundLauncher launcher) {
         this.goalMapper = goalMapper;
         this.roundMapper = roundMapper;
-        this.evidenceMapper = evidenceMapper;
         this.sessionEventService = sessionEventService;
         this.chatRunBus = chatRunBus;
-        this.sessions = sessions;
         this.sessionService = sessionService;
         this.artifactService = artifactService;
         this.settings = settings;
-        this.verifier = verifier;
         this.promptBuilder = promptBuilder;
-        this.turnNotify = turnNotify;
-        this.steerQueue = steerQueue;
+        this.viewAssembler = viewAssembler;
+        this.terminalWriter = terminalWriter;
+        this.abortGuard = abortGuard;
+        this.settler = settler;
+        this.reclaimer = reclaimer;
+        this.launcher = launcher;
     }
 
     /** 续跑驱动（引擎侧实现）。由装配处显式绑定——引擎是那里 new 的，不归 Spring 管。 */
@@ -442,221 +452,88 @@ public class GoalService {
         }
     }
 
-    /** 结束前把在飞的那一轮收掉：打断执行、把轮标记为 INTERRUPTED（终态只写一次）。 */
-    private void interruptRunningRound(Goal goal) {
-        markRunningRoundAborted(goal);
-        GoalRound running = roundMapper.runningOf(goal.getId());
-        if (running == null) return;
-        interruptRunningGoalTurn(goal);
-        running.setStatus(GoalRound.INTERRUPTED);
-        running.setEndedAt(LocalDateTime.now());
-        roundMapper.updateById(running);
+    /** 打断正在跑的目标轮（停止/删除/让位用户时；实例不在本进程时静默跳过）。 */
+    private void interruptRunningGoalTurn(Goal goal) {
+        abortGuard.interruptRunningGoalTurn(goal);
     }
 
-    /**
-     * 把目标「当前这一轮」标记为叫停。优先认在飞的轮次行；还没建行时退回目标上的 last_turn_id
-     * （起轮时先写它再提交，正是取消与起跑赛跑的那个窗口）。
-     */
-    private void markRunningRoundAborted(Goal goal) {
-        GoalRound running = roundMapper.runningOf(goal.getId());
-        String turnId = running != null && running.getTurnId() != null
-                ? running.getTurnId() : goal.getLastTurnId();
-        if (turnId != null && !turnId.isBlank()) markTurnAborted(turnId);
+    /** 结束前把在飞的那一轮收掉（见 {@link GoalAbortGuard#interruptRunningRound}）。 */
+    private void interruptRunningRound(Goal goal) {
+        abortGuard.interruptRunningRound(goal);
     }
 
     private void markTurnAborted(String turnId) {
-        if (turnId == null || turnId.isBlank()) return;
-        long now = System.currentTimeMillis();
-        if (abortedTurns.size() > 512) {
-            // 兜底清理：取消后从未起跑的轮不会再有收尾回调来摘标记
-            abortedTurns.entrySet().removeIf(e -> now - e.getValue() > 3_600_000L);
-            abortRecheckedAt.entrySet().removeIf(e -> now - e.getValue() > 3_600_000L);
-        }
-        abortedTurns.put(turnId, now);
-        log.info("[GOAL] 目标轮已标记为叫停: turn={}", turnId);
+        abortGuard.markTurnAborted(turnId);
+    }
+
+    private void markRunningRoundAborted(Goal goal) {
+        abortGuard.markRunningRoundAborted(goal);
     }
 
     /**
-     * 这一轮真的收场了，摘掉叫停标记。
-     * <p>不能放在 {@code onRoundSettled} 里清：那里早于收尾的产物结算与落库，
-     * 提前清掉会让「已叫停的一轮」又把产物交付出去（线上「取消了还产出东西」正是这条路径）。
+     * 这一轮真的收场了，摘掉叫停标记（见 {@link GoalAbortGuard#clearTurnAbort}）。
      */
     public void clearTurnAbort(String turnId) {
-        if (turnId == null || turnId.isBlank()) return;
-        abortedTurns.remove(turnId);
-        abortRecheckedAt.remove(turnId);
+        abortGuard.clearTurnAbort(turnId);
     }
 
     /**
-     * 这一轮目标轮是不是已经被叫停（应当尽快退出、不再产生任何交付）。
-     * <p>判据两段：进程内标记（取消/暂停当场置）→ 每 {@value #ABORT_RECHECK_MS}ms 读一次库
-     * （跨副本与重启兜底）：目标不在 ACTIVE、或阶段已不是执行中，即视为叫停。
-     * <p>非目标轮恒为 false：用户轮有自己的停止把手，不走这条。
+     * 这一轮目标轮是不是已经被叫停（应当尽快退出、不再产生任何交付），
+     * 判据见 {@link GoalAbortGuard#goalTurnAborted}。
      */
     public boolean goalTurnAborted(String turnId) {
-        if (!GoalTexts.isGoalTurn(turnId)) return false;
-        if (abortedTurns.containsKey(turnId)) return true;
-        long now = System.currentTimeMillis();
-        Long last = abortRecheckedAt.get(turnId);
-        if (last != null && now - last < ABORT_RECHECK_MS) return false;
-        abortRecheckedAt.put(turnId, now);
-        Goal fresh;
-        try {
-            fresh = reload(GoalTexts.goalIdOfTurn(turnId));
-        } catch (RuntimeException e) {
-            // 目标已不存在：没有再继续的理由，按叫停处理（否则这条轮会跑完再交付）
-            abortedTurns.put(turnId, now);
-            return true;
-        }
-        // 先看轮次行：它才是「这一轮还在不在跑」的第一手事实。
-        // 只看目标阶段会把「刚收完尾、正在核验/排下一轮」误判成叫停——线上就是这么把两轮产物
-        // 在收尾时全丢了的（20:24/20:27 两条「已被叫停，丢弃本轮产物交付」）。
-        GoalRound round = roundMapper.byTurnId(turnId);
-        boolean aborted;
-        if (round == null) {
-            // 轮次行还没建：只有目标已经是终态/被删才算叫停（取消与起跑赛跑的那个窗口）
-            aborted = CANCELLED.equals(fresh.getStatus());
-        } else if (GoalRound.INTERRUPTED.equals(round.getStatus())) {
-            aborted = true;
-        } else if (GoalRound.RUNNING.equals(round.getStatus())) {
-            aborted = !(ACTIVE.contains(fresh.getStatus())
-                    && (GoalPhase.EXECUTING.equals(fresh.getPhase())
-                        || GoalPhase.COMPLETION_CHECK.equals(fresh.getPhase())));
-        } else {
-            // SETTLED / FAILED：这一轮是正常收尾，产物该交付
-            aborted = CANCELLED.equals(fresh.getStatus());
-        }
-        if (aborted) abortedTurns.put(turnId, now);
-        return aborted;
+        return abortGuard.goalTurnAborted(turnId);
     }
 
     // ==================== 调度器钩子 ====================
 
-    /**
-     * 抢一批可调度的目标（条件 UPDATE，affected=1 才算抢到）。
-     * <p>由 {@link com.wenqu.ai.agent.goal.GoalScheduler} 周期调用。
-     */
+    // ==================== 租约抢占/续租/恢复（委托 GoalLeaseReclaimer） ====================
+
+    /** 抢一批可调度的目标（条件 UPDATE，affected=1 才算抢到）。 */
     public List<Goal> claimReady(String owner, int limit) {
-        List<Goal> out = new ArrayList<>();
-        for (Goal g : goalMapper.ready(limit)) {
-            if (goalMapper.claim(g.getId(), owner, leaseSeconds()) == 1) {
-                out.add(g);
-            }
-        }
-        return out;
+        return reclaimer.claimReady(owner, limit);
     }
 
     /** 续租：调度器每跳续一次，进程卡住时租约自然过期。 */
     public void renewLeases(String owner) {
-        goalMapper.renewLeases(owner, leaseSeconds());
+        reclaimer.renewLeases(owner);
     }
 
     /**
-     * 回收过期租约：崩溃/换副本后，把「有人拿着租约但心跳断了」的目标重新接管。
-     * <p>执行中的轮先标 INTERRUPTED 再排下一轮；连续恢复超过阈值转 PAUSED，
-     * 避免一个坏目标把预算烧在重跑上。
+     * 回收过期租约：崩溃/换副本后把「有人拿着租约但心跳断了」的目标重新接管
+     * （实现见 {@link GoalLeaseReclaimer#recoverExpiredLeases}）。
      */
     public void recoverExpiredLeases(String owner) {
-        for (Goal g : goalMapper.expiredLeases(50)) {
-            if (owner.equals(g.getLeaseOwner())) continue;
-            if (goalMapper.claimExpired(g.getId(), owner, leaseSeconds()) != 1) continue;
-            try {
-                recoverOne(g.getId(), owner);
-            } catch (Exception e) {
-                log.warn("[GOAL] 过期租约恢复失败: goal={} {}", g.getId(), e.toString());
-                releaseLease(g.getId(), owner);
-            }
-        }
-        // 收尾没写完状态：next_run_at 空、租约也空。把它们重新排到「现在」。
-        for (Goal g : goalMapper.stranded(50)) {
-            synchronized (lockFor(g.getId())) {
-                Goal fresh = reload(g.getId());
-                if (!ACTIVE.contains(fresh.getStatus()) || fresh.getNextRunAt() != null) continue;
-                if (fresh.getContinuationJson() == null || fresh.getContinuationJson().isBlank()) {
-                    // 缺续跑上下文时不能自动重跑：那等于让模型从零再猜一遍。
-                    // 如实转「待恢复」，用户点继续时再从 objective 建 Continuation。
-                    fresh.setStatus(PAUSED);
-                    fresh.setPhase(GoalPhase.QUEUED);
-                    fresh.setEndReason("orphaned");
-                    fresh.setBlockedReason("目标缺少续跑上下文，已停下等确认");
-                    fresh.setErrorClass(GoalErrorClass.ORPHANED.name());
-                    fresh.setNextRunAt(null);
-                    goalMapper.updateById(fresh);
-                    emitState(fresh, null);
-                    log.info("[GOAL] 目标缺续跑上下文，转待恢复: goal={}", fresh.getId());
-                    continue;
-                }
-                fresh.setNextRunAt(LocalDateTime.now());
-                goalMapper.updateById(fresh);
-                log.info("[GOAL] 收尾遗留目标重新入队: goal={}", fresh.getId());
-            }
-        }
+        reclaimer.recoverExpiredLeases(reclaimerHost, owner);
     }
 
-    private void recoverOne(String goalId, String owner) {
-        synchronized (lockFor(goalId)) {
-            Goal goal = reload(goalId);
-            if (!ACTIVE.contains(goal.getStatus())) {
-                releaseLease(goal);
-                return;
-            }
-            boolean executing = GoalPhase.EXECUTING.equals(goal.getPhase())
-                    || GoalPhase.COMPLETION_CHECK.equals(goal.getPhase())
-                    || GoalPhase.VERIFYING.equals(goal.getPhase())
-                    || GoalPhase.RECOVERING.equals(goal.getPhase());
-            GoalRound running = roundMapper.runningOf(goalId);
-            if (executing || running != null) {
-                if (running != null) {
-                    LocalDateTime interruptedAt = LocalDateTime.now();
-                    // 崩溃轮的 token 也是真花掉的：不记进预算，恢复后的预算会比实际成本小一截。
-                    long interruptedTokens = running.getStartedAt() == null ? 0
-                            : goalMapper.sumTokensBetween(goal.getSessionId(), running.getStartedAt(),
-                                    interruptedAt);
-                    running.setUsedTokens(interruptedTokens);
-                    running.setStatus(GoalRound.INTERRUPTED);
-                    running.setEndedAt(interruptedAt);
-                    running.setSummary("执行中断（租约过期）");
-                    roundMapper.updateById(running);
-                    goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + interruptedTokens);
-                    goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
-                    goal.setLastTurnId(running.getTurnId());
-                    if (goal.getFirstTurnId() == null) goal.setFirstTurnId(running.getTurnId());
-                    if (interruptedTokens > 0) {
-                        log.info("[GOAL] 中断轮补记 token: goal={} round={} tokens={}",
-                                goalId, running.getN(), interruptedTokens);
-                    }
-                }
-                int recoveries = GoalTexts.ni(goal.getRecoveryCount()) + 1;
-                goal.setRecoveryCount(recoveries);
-                if (recoveries > settings.maxRecoveries()) {
-                    goal.setStatus(PAUSED);
-                    goal.setPhase(GoalPhase.QUEUED);
-                    goal.setEndReason("orphaned");
-                    goal.setBlockedReason("连续执行中断，已停下等人工确认");
-                    goal.setErrorClass(GoalErrorClass.ORPHANED.name());
-                    goal.setNextRunAt(null);
-                    goal.setOutcomeJson(GoalOutcome.of("FAILED", "orphaned",
-                            "连续执行中断，已停下等人工确认").toJson());
-                    goalMapper.updateById(goal);
-                    releaseLease(goal);
-                    emitState(goal, null);
-                    return;
-                }
-                goal.setStatus(RUNNING);
-                goal.setPhase(GoalPhase.RECOVERING);
-                goal.setEndReason(null);
-                goal.setErrorClass(GoalErrorClass.ORPHANED.name());
-                goal.setNextRunAt(LocalDateTime.now());
-                goalMapper.updateById(goal);
-                log.warn("[GOAL] 检测到执行中断，准备恢复: goal={} 第 {} 次", goalId, recoveries);
-            } else {
-                goal.setNextRunAt(LocalDateTime.now());
-                goalMapper.updateById(goal);
-            }
-            releaseLease(goal);
-            emitState(goal, null);
+    /** 回收协作者需要回填的动作（发帧/放租约/加锁/重读）。 */
+    private final GoalLeaseReclaimer.Host reclaimerHost = new GoalLeaseReclaimer.Host() {
+        @Override
+        public void emitState(Goal goal, RunChannel channel) {
+            GoalService.this.emitState(goal, channel);
         }
-    }
+
+        @Override
+        public void releaseLease(Goal goal) {
+            GoalService.this.releaseLease(goal);
+        }
+
+        @Override
+        public void releaseLease(String goalId, String owner) {
+            GoalService.this.releaseLease(goalId, owner);
+        }
+
+        @Override
+        public ReentrantLock lockFor(String id) {
+            return GoalService.this.lockFor(id);
+        }
+
+        @Override
+        public Goal reload(String goalId) {
+            return GoalService.this.reload(goalId);
+        }
+    };
 
     /**
      * 调度器抢到租约后真正起一轮（在 worker 线程里跑）。
@@ -686,7 +563,7 @@ public class GoalService {
         }
         String budget = hardBudgetExceeded(goal);
         if (budget != null) {
-            fail(goal, FAILED, "budget", budget, channelOf(goal));
+            fail(goal, FAILED, "budget", budget, null);
             releaseLease(goalId(goal), owner);
             return;
         }
@@ -725,89 +602,59 @@ public class GoalService {
     }
 
     private void launchRoundLocked(Goal goal) {
-        GoalTurnDriver driver = this.turnDriver;
-        if (driver == null) {
-            markContinueFailed(goal, "续跑驱动未绑定");
-            return;
-        }
-        GoalContinuation c = continuation(goal);
-        int n = Math.max(GoalTexts.ni(goal.getTurnCounter()), roundMapper.maxN(goal.getId())) + 1;
-        int max = GoalSettings.MAX_ROUNDS;
-        if (n > max) {
-            fail(goal, FAILED, "budget", "轮次预算已用完（" + max + " 轮）；未完成项见任务状态", null);
-            return;
-        }
-        // 先抢会话轮锁再建轮次行：抢不到说明用户轮正在这条会话里答着，自动轮让位。
-        // 不在这里抢、等引擎提交前才发现，就会留下一条 RUNNING 轮次行白占轮号（线上那条取消后
-        // 仍起跑的轮次就是这么来的）。让位不消耗轮号：下一拍调度器重抢。
-        if (!acquireSession(goal.getSessionId())) {
-            goal.setPhase(GoalPhase.QUEUED);
-            goal.setNextRunAt(LocalDateTime.now().plusSeconds(GATE_RETRY_SECONDS));
-            goalMapper.updateById(goal);
-            releaseLease(goal);
-            log.info("[GOAL] 会话正被用户轮占用，目标轮让位重试: goal={}", goal.getId());
-            return;
-        }
-        boolean handedOff = false;
-        boolean recovery = GoalPhase.RECOVERING.equals(goal.getPhase());
-        boolean completionCheck = c.isCompletionCheck();
-        // 进展指纹在开跑前落一次：收尾时比较，判断这一轮到底有没有新增事实/产物/计划。
-        c.setProgressHash(GoalTexts.progressHash(c));
-        c.setNoProgressRounds(GoalTexts.ni(goal.getNoProgressRounds()));
-        c.setUpdatedAt(LocalDateTime.now());
-        String input = completionCheck
-                ? promptBuilder.completionCheckPrompt(goal, c, n, max)
-                : promptBuilder.roundPrompt(goal, c, n, max, budgetNote(goal), recovery);
-        String turnId = GOAL_TURN_ID_PREFIX + goal.getId() + ":" + n;
-        LocalDateTime now = LocalDateTime.now();
-
-        GoalRound round = new GoalRound();
-        round.setGoalId(goal.getId());
-        round.setN(n);
-        round.setStatus(GoalRound.RUNNING);
-        round.setTurnId(turnId);
-        round.setLeaseOwner(goal.getLeaseOwner());
-        round.setInputHash(GoalTexts.sha256(input));
-        round.setPrompt(input);
-        round.setStartedAt(now);
-        round.setUsedTokens(0L);
-        round.setUsedMs(0L);
-        round.setUsedToolCalls(0);
-        round.setCreatedAt(now);
-        roundMapper.insert(round);
-
-        goal.setTurnCounter(n);
-        goal.setStatus(RUNNING);
-        goal.setPhase(completionCheck ? GoalPhase.COMPLETION_CHECK : GoalPhase.EXECUTING);
-        goal.setNextRunAt(null);
-        goal.setEndReason(null);
-        goal.setWaitingReason(null);
-        goal.setLastTurnId(turnId);
-        if (goal.getFirstTurnId() == null) goal.setFirstTurnId(turnId);
-        if (goal.getStartedAt() == null) goal.setStartedAt(now);
-        goal.setContinuationJson(c.toJson());
-        goal.setLeaseUntil(now.plusSeconds(leaseSeconds()));
-        goal.setHeartbeatAt(now);
-        goalMapper.updateById(goal);
-
-        log.info("[GOAL] 起第 {} 轮: goal={} recovery={} completionCheck={}",
-                n, goal.getId(), recovery, completionCheck);
-        try {
-            driver.continueTurn(goal, input, n);
-            // 正常路径：锁的归属交给跟随循环收尾释放（见引擎 startFollowing 的 finally）
-            handedOff = true;
-        } catch (RuntimeException e) {
-            log.warn("[GOAL] 目标轮提交失败: goal={} n={} {}", goal.getId(), n, e.toString());
-            // 不要把轮次先改成 FAILED 再交给 onRoundSettled——那边只处理 RUNNING 的轮，
-            // 先改状态会让失败被静默吞掉、目标卡在 EXECUTING。交给它统一收口。
-            round.setErrorClass(GoalErrorClass.UNKNOWN.name());
-            round.setSummary(e.getMessage());
-            onRoundSettled(goal.getSessionId(), goal.getUserId(), turnId, 0, 0, null,
-                    "", false, false, e.getMessage());
-        } finally {
-            if (!handedOff) releaseSession(goal.getSessionId());
-        }
+        launcher.launchLocked(launcherHost, goal);
     }
+
+    /** 起跑协作者需要回填的动作（驱动/锁/收尾/预算提示）。 */
+    private final GoalRoundLauncher.Host launcherHost = new GoalRoundLauncher.Host() {
+        @Override
+        public GoalTurnDriver driver() {
+            return turnDriver;
+        }
+
+        @Override
+        public void releaseLease(Goal goal) {
+            GoalService.this.releaseLease(goal);
+        }
+
+        @Override
+        public boolean acquireSession(String sessionId) {
+            return GoalService.this.acquireSession(sessionId);
+        }
+
+        @Override
+        public void releaseSession(String sessionId) {
+            GoalService.this.releaseSession(sessionId);
+        }
+
+        @Override
+        public void markContinueFailed(Goal goal, String reason) {
+            GoalService.this.markContinueFailed(goal, reason);
+        }
+
+        @Override
+        public void fail(Goal goal, String status, String reason, String detail, RunChannel channel) {
+            GoalService.this.fail(goal, status, reason, detail, channel);
+        }
+
+        @Override
+        public void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
+                                   int toolCalls, RunChannel channel, String answer,
+                                   boolean healthy, boolean stopped, String failure) {
+            GoalService.this.onRoundSettled(sessionId, userId, turnId, machineMs, toolCalls, channel,
+                    answer, healthy, stopped, failure);
+        }
+
+        @Override
+        public String budgetNote(Goal goal) {
+            return GoalService.this.budgetNote(goal);
+        }
+
+        @Override
+        public int leaseSeconds() {
+            return GoalService.this.leaseSeconds();
+        }
+    };
 
     /** 抢会话轮锁；未绑定（单测/降级）时保持旧行为——不拦。 */
     private boolean acquireSession(String sessionId) {
@@ -842,278 +689,42 @@ public class GoalService {
     public void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
                                int toolCalls, RunChannel channel, String answer, boolean healthy,
                                boolean stopped, String failure) {
-        if (turnId == null || turnId.isBlank()) return;
-        GoalRound round = roundMapper.byTurnId(turnId);
-        if (round == null) {
-            // 用户自己的轮：只处理「让位后自动接上」，不碰目标轮次。
-            if (!GoalTexts.isGoalTurn(turnId)) onUserTurnEnd(sessionId, userId, turnId);
-            return;
-        }
-        Goal goal = get(round.getGoalId());
-        if (goal == null) return;
-        synchronized (lockFor(goal.getId())) {
-            goal = reload(goal.getId());
-            round = roundMapper.selectById(round.getId());
-            if (round == null || !GoalRound.RUNNING.equals(round.getStatus())) return;
-            // fencing：租约被新实例接管后，旧实例迟到的回调不能把状态写回去。
-            if (round.getLeaseOwner() != null && goal.getLeaseOwner() != null
-                    && !round.getLeaseOwner().equals(goal.getLeaseOwner())) {
-                log.warn("[GOAL] 忽略过期执行者的轮终回调: goal={} roundOwner={} currentOwner={}",
-                        goal.getId(), round.getLeaseOwner(), goal.getLeaseOwner());
-                return;
-            }
-            // 用户删除/预算终止/核验完成之后，迟到的轮终回调不得把终态覆盖回去。
-            if (TERMINAL.contains(goal.getStatus())) {
-                round.setStatus(GoalRound.SETTLED);
-                round.setEndedAt(LocalDateTime.now());
-                roundMapper.updateById(round);
-                releaseLease(goal);
-                return;
-            }
-            // 用户已经暂停/让位/目标在等审批：轮终只把轮次收掉，不改用户刚定下的目标状态。
-            // 不加这一道，被 interrupt 的那一轮会以「失败」回来把 preempted 覆盖成 turn-failed。
-            if (PAUSED.equals(goal.getStatus())) {
-                LocalDateTime pausedAt = LocalDateTime.now();
-                long pausedTokens = round.getStartedAt() == null ? 0
-                        : goalMapper.sumTokensBetween(sessionId, round.getStartedAt(), pausedAt);
-                round.setStatus(GoalRound.SETTLED);
-                round.setEndedAt(pausedAt);
-                round.setSummary("目标已暂停，轮次收尾");
-                round.setUsedTokens(pausedTokens);
-                round.setUsedMs(Math.max(0L, machineMs));
-                round.setUsedToolCalls(Math.max(0, toolCalls));
-                goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + pausedTokens);
-                goal.setUsedMs(GoalTexts.nz(goal.getUsedMs()) + Math.max(0L, machineMs));
-                goal.setUsedToolCalls((int) GoalTexts.nz(goal.getUsedToolCalls()) + Math.max(0, toolCalls));
-                roundMapper.updateById(round);
-                goalMapper.updateById(goal);
-                releaseLease(goal);
-                emitState(goal, null);
-                return;
-            }
-
-            LocalDateTime now = LocalDateTime.now();
-            long tokens = round.getStartedAt() == null ? 0
-                    : goalMapper.sumTokensBetween(sessionId, round.getStartedAt(), now);
-            long ms = Math.max(0L, machineMs);
-            int tools = Math.max(0, toolCalls);
-
-            round.setEndedAt(now);
-            round.setUsedTokens(tokens);
-            round.setUsedMs(ms);
-            round.setUsedToolCalls(tools);
-            round.setSummary(GoalTexts.clip(answer, MAX_SUMMARY_CHARS));
-            if (!healthy) round.setErrorClass(GoalErrorClass.of(failure).name());
-
-            goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
-            goal.setUsedMs(GoalTexts.nz(goal.getUsedMs()) + ms);
-            goal.setUsedToolCalls((int) GoalTexts.nz(goal.getUsedToolCalls()) + tools);
-            goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + tokens);
-            goal.setLastTurnId(turnId);
-            if (goal.getFirstTurnId() == null) goal.setFirstTurnId(turnId);
-
-            if (stopped) {
-                round.setStatus(GoalRound.SETTLED);
-                round.setSummary("用户停止");
-                roundMapper.updateById(round);
-                if (ACTIVE.contains(goal.getStatus())) {
-                    goal.setStatus(PAUSED);
-                    goal.setPhase(GoalPhase.QUEUED);
-                    goal.setEndReason("stopped");
-                    goal.setNextRunAt(null);
-                    goal.setOutcomeJson(GoalOutcome.of("CANCELLED", "stopped", "用户停止目标").toJson());
-                }
-                goalMapper.updateById(goal);
-                releaseLease(goal);
-                emitState(goal, channel);
-                return;
-            }
-
-            if (!healthy) {
-                round.setStatus(GoalRound.FAILED);
-                roundMapper.updateById(round);
-                handleFailure(goal, round, failure == null ? "本轮未正常收尾" : failure, channel);
-                return;
-            }
-
-            round.setStatus(GoalRound.SETTLED);
-            GoalContinuation c = continuation(goal);
-            GoalProposal proposal = GoalProposal.fromJson(round.getProposalJson());
-
-            // 兼容：模型没调 goal_submit，但按旧约定写了 marker。只当成「申请」，仍要过 Verifier。
-            if (proposal == null) {
-                String blocked = GoalTexts.declaresBlocked(answer);
-                if (blocked != null) {
-                    proposal = new GoalProposal();
-                    proposal.setBlocked(true);
-                    proposal.setBlockedReason(blocked);
-                } else if (GoalTexts.declaresDone(answer)) {
-                    proposal = new GoalProposal();
-                    proposal.setSummary(GoalTexts.stripMarkers(answer));
-                    collectArtifacts(goal, c);
-                    for (String a : c.getArtifacts()) {
-                        proposal.getEvidence().add(new GoalProposal.Item(
-                                com.wenqu.ai.model.GoalEvidence.KIND_ARTIFACT, a, "自动收集的产物"));
-                    }
-                }
-            }
-
-            if (proposal != null && proposal.isBlocked()) {
-                round.setStatus(GoalRound.SETTLED);
-                roundMapper.updateById(round);
-                if (proposal.getRemaining() != null) c.getGaps().addAll(proposal.getRemaining());
-                goal.setContinuationJson(c.toJson());
-                pauseBlocked(goal, round, proposal.getBlockedReason(), channel);
-                return;
-            }
-
-            if (proposal != null) {
-                roundMapper.updateById(round);
-                GoalVerdict verdict;
-                try {
-                    verdict = verifier.verify(goal, proposal, GoalTexts.ni(round.getN()));
-                } catch (Exception e) {
-                    // 核验器自身异常不能把这一轮连同消息落库一起打挂：按缺口处理，下一轮可重试。
-                    log.warn("[GOAL] 完成申请核验异常: goal={} {}", goal.getId(), e.toString());
-                    verdict = GoalVerdict.fail(
-                            java.util.List.of("证据核验过程异常：" + e.getMessage()), "verifier-error", "wenqu-goal-verifier-v1");
-                }
-                if (verdict.passed()) {
-                    complete(goal, round, proposal, verdict, channel);
-                } else {
-                    // 验证失败不是结束，是新的 Observation：缺口写回续跑上下文，下一轮修。
-                    c.getGaps().clear();
-                    c.getGaps().addAll(verdict.gaps());
-                    if (proposal.getRemaining() != null) c.getGaps().addAll(proposal.getRemaining());
-                    c.setForceReplan(false);
-                    c.setCompletionCheck(false);
-                    c.setCompletionCheckCount(0);
-                    c.setUpdatedAt(now);
-                    goal.setContinuationJson(c.toJson());
-                    goal.setStatus(RUNNING);
-                    goal.setPhase(GoalPhase.QUEUED);
-                    goal.setEndReason(null);
-                    goal.setErrorClass(null);
-                    int verifyAttempts = GoalTexts.ni(goal.getAttempt()) + 1;
-                    goal.setAttempt(verifyAttempts);
-                    if (verifyAttempts >= settings.maxVerifyFailures()) {
-                        goal.setContinuationJson(c.toJson());
-                        fail(goal, FAILED, "verification-failed",
-                                "连续 " + verifyAttempts + " 次完成申请未通过证据核验", channel);
-                        return;
-                    }
-                    goal.setNextRunAt(now.plusSeconds(settings.nextRoundDelaySeconds()));
-                    goal.setOutcomeJson(null);
-                    goalMapper.updateById(goal);
-                    releaseLease(goal);
-                    emitState(goal, channel);
-                    log.info("[GOAL] 完成申请未通过，排下一轮补缺口: goal={} gaps={} 第 {} 次",
-                            goal.getId(), verdict.gaps().size(), verifyAttempts);
-                }
-                return;
-            }
-
-            // 没有完成申请：先看是不是「已交付但没提交」的完成检查触发点，再按进展/预算继续。
-            Set<String> beforeArtifacts = new java.util.LinkedHashSet<>(c.getArtifacts());
-            boolean progressed = applyProgress(goal, c, round);
-            Set<String> newArtifacts = new java.util.LinkedHashSet<>(c.getArtifacts());
-            newArtifacts.removeAll(beforeArtifacts);
-            roundMapper.updateById(round);
-
-            String budget = hardBudgetExceeded(goal);
-            if (budget != null) {
-                fail(goal, FAILED, "budget", budget, channel);
-                return;
-            }
-
-            if (c.isCompletionCheck()) {
-                // 这是「完成检查轮」的收尾：remaining 非空=明确未完成；否则视为没回答。
-                int checks = c.getCompletionCheckCount() + 1;
-                c.setCompletionCheckCount(checks);
-                // 触发检查时 gaps 一定为空；所以检查轮收尾只要 gaps 非空，就是模型通过
-                // goal_note(remaining) 明确回答了“还没完成”。不能用“本轮前后有没有变化”判断：
-                // goal_note 是在轮内写入的，收尾时读到的已经是写后的值。
-                if (!c.getGaps().isEmpty()) {
-                    c.setCompletionCheck(false);
-                    c.setCompletionCheckCount(0);
-                    log.info("[GOAL] 完成检查回答未完成，进入补缺口轮: goal={} remaining={}",
-                            goal.getId(), c.getGaps().size());
-                } else {
-                    int maxChecks = settings.maxCompletionChecks();
-                    if (checks >= maxChecks) {
-                        goal.setContinuationJson(c.toJson());
-                        pauseCompletionUnconfirmed(goal, c, channel);
-                        return;
-                    }
-                    c.setCompletionCheck(true);
-                    c.setUpdatedAt(now);
-                    goal.setContinuationJson(c.toJson());
-                    goal.setStatus(RUNNING);
-                    goal.setPhase(GoalPhase.COMPLETION_CHECK);
-                    goal.setEndReason(null);
-                    goal.setErrorClass(null);
-                    goal.setNextRunAt(now.plusSeconds(settings.nextRoundDelaySeconds()));
-                    goalMapper.updateById(goal);
-                    releaseLease(goal);
-                    emitState(goal, channel);
-                    log.info("[GOAL] 完成检查未得到提交/缺口，再检查一次: goal={} {}/{}",
-                            goal.getId(), checks, maxChecks);
-                    return;
-                }
-            } else if (!newArtifacts.isEmpty() && c.getGaps().isEmpty() && GoalTexts.declaresDelivery(answer)) {
-                // 交付了产物、回答也像完成，但没提交：给一次便宜的确认机会，不直接判完成。
-                // 产物存在 ≠ 目标满足（初稿/骨架也会产出），所以只触发检查，不自动 ACHIEVED。
-                c.setCompletionCheck(true);
-                c.setCompletionCheckCount(0);
-                c.setUpdatedAt(now);
-                goal.setContinuationJson(c.toJson());
-                goal.setStatus(RUNNING);
-                goal.setPhase(GoalPhase.COMPLETION_CHECK);
-                goal.setEndReason(null);
-                goal.setErrorClass(null);
-                goal.setNextRunAt(now.plusSeconds(settings.nextRoundDelaySeconds()));
-                goalMapper.updateById(goal);
-                releaseLease(goal);
-                emitState(goal, channel);
-                log.info("[GOAL] 交付未提交，排完成检查轮: goal={} artifacts={}",
-                        goal.getId(), newArtifacts.size());
-                return;
-            }
-
-            if (progressed) {
-                goal.setNoProgressRounds(0);
-                goal.setLastProgressAt(now);
-                goal.setAttempt(0);
-                goal.setRecoveryCount(0);
-                c.setNoProgressRounds(0);
-                c.setForceReplan(false);
-                c.setCompletionCheckCount(0);
-            } else {
-                int noProgress = GoalTexts.ni(goal.getNoProgressRounds()) + 1;
-                goal.setNoProgressRounds(noProgress);
-                c.setNoProgressRounds(noProgress);
-                c.setForceReplan(noProgress >= 2);
-                if (noProgress >= 3) {
-                    goal.setContinuationJson(c.toJson());
-                    pauseNoProgress(goal, c, channel);
-                    return;
-                }
-            }
-            c.setCompletionCheck(false);
-            c.setUpdatedAt(now);
-            goal.setContinuationJson(c.toJson());
-            goal.setStatus(RUNNING);
-            goal.setPhase(GoalPhase.QUEUED);
-            goal.setEndReason(null);
-            goal.setErrorClass(null);
-            goal.setNextRunAt(now.plusSeconds(settings.nextRoundDelaySeconds()));
-            goalMapper.updateById(goal);
-            releaseLease(goal);
-            emitState(goal, channel);
-            log.info("[GOAL] 第 {} 轮收尾，排下一轮: goal={} progress={}",
-                    round.getN(), goal.getId(), progressed);
-        }
+        settler.settle(settlerHost, sessionId, userId, turnId, machineMs, toolCalls, channel,
+                answer, healthy, stopped, failure);
     }
+
+    /** 收尾协作者需要回填给本类的动作（发帧/放租约/读目标/同一把锁）。 */
+    private final GoalRoundSettler.Host settlerHost = new GoalRoundSettler.Host() {
+        @Override
+        public Goal get(String goalId) {
+            return GoalService.this.get(goalId);
+        }
+
+        @Override
+        public void emitState(Goal goal, RunChannel channel) {
+            GoalService.this.emitState(goal, channel);
+        }
+
+        @Override
+        public void releaseLease(Goal goal) {
+            GoalService.this.releaseLease(goal);
+        }
+
+        @Override
+        public GoalTerminalWriter.SideEffects fx() {
+            return terminalFx;
+        }
+
+        @Override
+        public void onUserTurnEnd(String sessionId, String userId, String endedTurnId) {
+            GoalService.this.onUserTurnEnd(sessionId, userId, endedTurnId);
+        }
+
+        @Override
+        public java.util.concurrent.locks.ReentrantLock lockFor(String id) {
+            return GoalService.this.lockFor(id);
+        }
+    };
 
     /**
      * 用户自己那一轮开跑时调用：后台目标轮还在飞就让位（用户优先），目标转暂停。
@@ -1256,7 +867,7 @@ public class GoalService {
         round.setProposalJson(p.toJson());
         round.setSummary(GoalTexts.clip(summary, MAX_SUMMARY_CHARS));
         roundMapper.updateById(round);
-        sessionEventService.append(goalSessionId(round.getGoalId()), goalUserId(round.getGoalId()),
+        sessionEventService.append(owner.getSessionId(), owner.getUserId(),
                 turnId, round.getGoalId(), "deep_verify",
                 JSON.toJSONString(Map.of(
                         "blocked", p.isBlocked(),
@@ -1346,17 +957,7 @@ public class GoalService {
 
     /** 当前/最近一条目标（右栏与目标条回显，读 DB 不读框架） */
     public Goal latestGoal(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
-        try {
-            Goal goal = goalMapper.selectOne(new LambdaQueryWrapper<Goal>()
-                    .eq(Goal::getSessionId, sessionId)
-                    .orderByDesc(Goal::getCreatedAt)
-                    .last("limit 1"));
-            return GoalTexts.normalize(goal);
-        } catch (Exception e) {
-            log.warn("[GOAL] 最近目标查询失败: session={} {}", sessionId, e.getMessage());
-            return null;
-        }
+        return viewAssembler.latestGoal(sessionId);
     }
 
     public Goal get(String goalId) {
@@ -1365,10 +966,7 @@ public class GoalService {
 
     /** 当前目标（恢复端点用）：形状 {@code {goal: 视图|null}}。 */
     public Map<String, Object> pending(String sessionId, String uid) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        Goal goal = currentGoal(sessionId);
-        out.put("goal", goal == null ? null : view(goal));
-        return out;
+        return viewAssembler.pending(sessionId, currentGoal(sessionId));
     }
 
     /** 目标过程账本（按 goal_id 聚合；过程面板深链/断线增量用）。 */
@@ -1391,120 +989,14 @@ public class GoalService {
         return out;
     }
 
-    /**
-     * 前端视图模型（右栏、目标条、deep_state 帧共用同一份）。
-     * <p>新增 phase/stale/budget/outcome/evidenceCount/lastEventId：前端据此区分「在跑」「等审批」
-     * 「进程挂了待恢复」「证据核验通过」——不再靠 status 一档猜。
-     */
+    /** 前端视图模型（右栏、目标条、deep_state 帧共用同一份，实现见 {@link GoalViewAssembler}）。 */
     public Map<String, Object> view(Goal goal) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        GoalContinuation c = continuation(goal);
-        m.put("goalId", goal.getId());
-        m.put("status", goal.getStatus());
-        m.put("phase", goal.getPhase());
-        m.put("stage", c == null ? null : c.getStage());
-        m.put("objective", goal.getObjective());
-        m.put("objectiveVersion", goal.getObjectiveVersion());
-        m.put("round", GoalTexts.nz(goal.getTurnCounter()));
-        m.put("maxRounds", GoalSettings.MAX_ROUNDS);
-        m.put("hint", hintOf(goal));
-        m.put("endReason", goal.getEndReason());
-        m.put("blockedReason", goal.getBlockedReason());
-        m.put("waitingReason", goal.getWaitingReason());
-        m.put("errorClass", goal.getErrorClass());
-        m.put("attempt", GoalTexts.nz(goal.getAttempt()));
-        m.put("noProgressRounds", GoalTexts.nz(goal.getNoProgressRounds()));
-        m.put("live", isLive(goal));
-        m.put("stale", isStale(goal));
-        m.put("firstTurnId", goal.getFirstTurnId() == null ? "" : goal.getFirstTurnId());
-        m.put("lastTurnId", goal.getLastTurnId() == null ? "" : goal.getLastTurnId());
-        m.put("lastEventId", goal.getLastEventId());
-        m.put("nextRunAt", GoalTexts.iso(goal.getNextRunAt()));
-        m.put("budget", budgetView(goal));
-        m.put("outcome", outcomeOf(goal));
-        m.put("evidenceCount", evidenceCount(goal.getId()));
-        m.put("createdAt", GoalTexts.iso(goal.getCreatedAt()));
-        m.put("startedAt", GoalTexts.iso(goal.getStartedAt()));
-        m.put("endedAt", GoalTexts.iso(goal.getEndedAt()));
-        return m;
+        return viewAssembler.view(goal);
     }
 
-    private String hintOf(Goal goal) {
-        if (!PAUSED.equals(goal.getStatus()) && !FAILED.equals(goal.getStatus())) return null;
-        if ("blocked".equals(goal.getEndReason()) || "round-limit".equals(goal.getEndReason())) return null;
-        return GoalCopy.pausedHint(goal.getEndReason());
-    }
-
-    private boolean isLive(Goal goal) {
-        if (!ACTIVE.contains(goal.getStatus())) return false;
-        if (isStale(goal)) return false;
-        return sessions.peek(goal.getUserId(), goal.getSessionId()) != null;
-    }
-
-    /** 进程还在但心跳停了 / 队列排太久：让 UI 说「待恢复」，而不是永远「进行中」。 */
-    private boolean isStale(Goal goal) {
-        if (!ACTIVE.contains(goal.getStatus())) return false;
-        // 本进程里还有这条会话的常驻实例 = 这一轮有人跟，不判 stale（长轮次里内存里的
-        // heartbeatAt 可能早就旧了，拿它判会把正常在跑的目标显示成「待恢复」）。
-        if (sessions.peek(goal.getUserId(), goal.getSessionId()) != null) return false;
-        LocalDateTime now = LocalDateTime.now();
-        if (GoalPhase.EXECUTING.equals(goal.getPhase())
-                || GoalPhase.COMPLETION_CHECK.equals(goal.getPhase())
-                || GoalPhase.VERIFYING.equals(goal.getPhase())
-                || GoalPhase.RECOVERING.equals(goal.getPhase())) {
-            LocalDateTime beat = goal.getHeartbeatAt();
-            return beat == null || beat.plusSeconds(settings.heartbeatStaleSeconds()).isBefore(now);
-        }
-        if (goal.getNextRunAt() == null && goal.getLeaseOwner() == null) {
-            // 既没有下一轮时间、也没有人持租约：收尾没写完或调度器停了，界面应说「待恢复」。
-            return true;
-        }
-        if (goal.getNextRunAt() != null && goal.getLeaseOwner() == null) {
-            return goal.getNextRunAt().plusSeconds(settings.staleGraceSeconds()).isBefore(now);
-        }
-        return false;
-    }
-
-    /**
-     * 预算视图：轮次是唯一硬预算（恒 20），token/时长/工具调用只剩用量展示。
-     */
-    private Map<String, Object> budgetView(Goal goal) {
-        Map<String, Object> b = new LinkedHashMap<>();
-        b.put("tokens", GoalTexts.nz(goal.getUsedTokens()));
-        b.put("ms", GoalTexts.nz(goal.getUsedMs()));
-        b.put("toolCalls", (int) GoalTexts.nz(goal.getUsedToolCalls()));
-        b.put("rounds", GoalTexts.ni(goal.getTurnCounter()));
-        b.put("maxRounds", GoalSettings.MAX_ROUNDS);
-        b.put("percent", budgetRatio(goal));
-        return b;
-    }
-
-    private Map<String, Object> outcomeOf(Goal goal) {
-        GoalOutcome o = GoalOutcome.fromJson(goal.getOutcomeJson());
-        if (o == null) return null;
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("state", o.getState());
-        m.put("code", o.getCode());
-        m.put("summary", o.getSummary());
-        m.put("remaining", o.getRemaining());
-        m.put("verifier", o.getVerifier());
-        m.put("at", GoalTexts.iso(o.getAt()));
-        m.put("evidence", o.getEvidence());
-        return m;
-    }
-
-    private int evidenceCount(String goalId) {
-        try {
-            Long n = evidenceMapper.selectCount(
-                    com.baomidou.mybatisplus.core.toolkit.Wrappers
-                            .<com.wenqu.ai.model.GoalEvidence>lambdaQuery()
-                            .eq(com.wenqu.ai.model.GoalEvidence::getGoalId, goalId)
-                            .eq(com.wenqu.ai.model.GoalEvidence::getVerified,
-                                    com.wenqu.ai.model.GoalEvidence.PASSED));
-            return n == null ? 0 : n.intValue();
-        } catch (Exception e) {
-            return 0;
-        }
+    /** 是否「待恢复」（租约/心跳判据的唯一出口，见 {@link GoalViewAssembler#isStale}）。 */
+    boolean isStale(Goal goal) {
+        return viewAssembler.isStale(goal);
     }
 
     // ==================== 帧 ====================
@@ -1561,212 +1053,38 @@ public class GoalService {
 
     // ==================== 内部：完成/失败 ====================
 
+    // ==================== 终态/暂停写入（委托 GoalTerminalWriter） ====================
+
     private void complete(Goal goal, GoalRound round, GoalProposal proposal, GoalVerdict verdict,
                           RunChannel channel) {
-        LocalDateTime now = LocalDateTime.now();
-        round.setStatus(GoalRound.SETTLED);
-        round.setEndedAt(now);
-        round.setSummary(GoalTexts.clip(proposal.getSummary(), MAX_SUMMARY_CHARS));
-        roundMapper.updateById(round);
-
-        GoalOutcome outcome = GoalOutcome.of("COMPLETED", "verified", proposal.getSummary());
-        outcome.setEvidence(proposal.getEvidence());
-        outcome.setRemaining(proposal.getRemaining());
-        outcome.setVerifier(verdict.verifier());
-        goal.setStatus(ACHIEVED);
-        goal.setPhase(GoalPhase.DONE);
-        goal.setEndReason("achieved");
-        goal.setBlockedReason(null);
-        goal.setWaitingReason(null);
-        goal.setOutcomeJson(outcome.toJson());
-        goal.setEndedAt(now);
-        goal.setNextRunAt(null);
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        emitState(goal, channel);
-        // 一个能跑到达成的目标通常已经跑了好几轮、几十分钟——人早不在屏幕前了。
-        // 目标轮的「跑完了」由这里统一说话（见 TurnNotifyService 里那条 goal: 前缀判据）
-        turnNotify.onGoalTerminal(goal, true, null);
-        log.info("[GOAL] 目标完成: goal={} 共 {} 轮", goal.getId(), GoalTexts.nz(goal.getTurnCounter()));
+        terminalWriter.complete(goal, round, proposal, verdict, channel, terminalFx);
     }
 
     private void pauseBlocked(Goal goal, GoalRound round, String reason, RunChannel channel) {
-        LocalDateTime now = LocalDateTime.now();
-        GoalContinuation c = continuation(goal);
-        GoalOutcome outcome = GoalOutcome.of("BLOCKED", "blocked", reason);
-        outcome.setRemaining(c.getGaps().isEmpty() ? c.getPlan() : c.getGaps());
-        goal.setStatus(PAUSED);
-        goal.setPhase(GoalPhase.QUEUED);
-        goal.setEndReason("blocked");
-        goal.setBlockedReason(GoalTexts.clip(reason, MAX_BLOCKED_CHARS));
-        goal.setWaitingReason(null);
-        goal.setOutcomeJson(outcome.toJson());
-        goal.setNextRunAt(null);
-        goal.setEndedAt(now);
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        emitState(goal, channel);
-        // 受阻是要人补东西的：助手自己往下走不动了，等人回来给一句才能继续
-        turnNotify.onGoalTerminal(goal, false, reason);
-        log.info("[GOAL] 助手报告受阻，目标暂停: goal={} 原因={}", goal.getId(), reason);
+        terminalWriter.pauseBlocked(goal, reason, channel, terminalFx);
     }
 
     private void pauseNoProgress(Goal goal, GoalContinuation c, RunChannel channel) {
-        goal.setStatus(PAUSED);
-        goal.setPhase(GoalPhase.QUEUED);
-        goal.setEndReason("no-progress");
-        goal.setNextRunAt(null);
-        GoalOutcome outcome = GoalOutcome.of("FAILED", "no-progress",
-                "连续 " + GoalTexts.nz(goal.getNoProgressRounds()) + " 轮没有新增事实/产物/计划进展");
-        outcome.setRemaining(c.getGaps().isEmpty() ? c.getPlan() : c.getGaps());
-        goal.setOutcomeJson(outcome.toJson());
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        emitState(goal, channel);
-        // 通知说人话：那两句 detail 里的 goal_submit、remaining 缺口是框架词汇，用户看得懂的是
-        // 「连着几轮没往前走」和「它自己也不确定做完了没」
-        turnNotify.onGoalTerminal(goal, false, "连着几轮没有新的进展");
-        log.info("[GOAL] 连续无进展，目标暂停: goal={} 轮次={}", goal.getId(), GoalTexts.nz(goal.getNoProgressRounds()));
+        terminalWriter.pauseNoProgress(goal, c, channel, terminalFx);
     }
 
     private void pauseCompletionUnconfirmed(Goal goal, GoalContinuation c, RunChannel channel) {
-        goal.setStatus(PAUSED);
-        goal.setPhase(GoalPhase.QUEUED);
-        goal.setEndReason("completion-unconfirmed");
-        goal.setNextRunAt(null);
-        GoalOutcome outcome = GoalOutcome.of("FAILED", "completion-unconfirmed",
-                "连续完成检查仍未提交 goal_submit，也没有给出 remaining 缺口");
-        outcome.setRemaining(c.getGaps().isEmpty() ? c.getPlan() : c.getGaps());
-        goal.setOutcomeJson(outcome.toJson());
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        emitState(goal, channel);
-        turnNotify.onGoalTerminal(goal, false, "助手反复检查也没确认这件事做完了");
-        log.info("[GOAL] 完成检查连续无结果，目标暂停: goal={} 检查次数={}",
-                goal.getId(), c.getCompletionCheckCount());
+        terminalWriter.pauseCompletionUnconfirmed(goal, c, channel, terminalFx);
     }
 
     private void fail(Goal goal, String status, String reason, String detail, RunChannel channel) {
-        GoalContinuation c = continuation(goal);
-        GoalOutcome outcome = GoalOutcome.of("FAILED", reason, detail);
-        outcome.setRemaining(c == null ? List.of() : (c.getGaps().isEmpty() ? c.getPlan() : c.getGaps()));
-        goal.setStatus(status);
-        goal.setPhase(GoalPhase.DONE);
-        goal.setEndReason(reason);
-        goal.setBlockedReason(GoalTexts.clip(detail, MAX_BLOCKED_CHARS));
-        goal.setOutcomeJson(outcome.toJson());
-        goal.setEndedAt(LocalDateTime.now());
-        goal.setNextRunAt(null);
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        emitState(goal, channel);
-        // detail 已经是给人看的那句（「轮次预算已用完（N 轮）」这种），reason 是内部档位词，别抄进通知
-        turnNotify.onGoalTerminal(goal, false, detail);
-        log.info("[GOAL] 目标终止: goal={} status={} reason={}", goal.getId(), status, reason);
+        terminalWriter.fail(goal, status, reason, detail, channel, terminalFx);
     }
 
     private void handleFailure(Goal goal, GoalRound round, String failure, RunChannel channel) {
-        GoalErrorClass cls = GoalErrorClass.of(failure);
-        int attempt = GoalTexts.ni(goal.getAttempt()) + 1;
-        GoalContinuation cont = continuation(goal);
-        if (cont != null) {
-            cont.setFailedAttempts(trim(cont.getFailedAttempts(), failure));
-            cont.setUpdatedAt(LocalDateTime.now());
-            goal.setContinuationJson(cont.toJson());
-        }
-        round.setStatus(GoalRound.FAILED);
-        round.setErrorClass(cls.name());
-        round.setEndedAt(LocalDateTime.now());
-        round.setSummary(GoalTexts.clip(failure, MAX_SUMMARY_CHARS));
-        roundMapper.updateById(round);
-        goal.setAttempt(attempt);
-        goal.setErrorClass(cls.name());
-        int maxRetry = settings.maxRetries();
-        if (cls.retryable() && attempt <= maxRetry) {
-            long backoff = settings.retryDelaySeconds(attempt);
-            goal.setStatus(RUNNING);
-            goal.setPhase(GoalPhase.QUEUED);
-            goal.setEndReason(null);
-            goal.setNextRunAt(LocalDateTime.now().plusSeconds(backoff));
-            goalMapper.updateById(goal);
-            releaseLease(goal);
-            emitState(goal, channel);
-            log.warn("[GOAL] 本轮失败（{}），{}s 后重试 {}/{}: goal={}",
-                    cls, backoff, attempt, maxRetry, goal.getId());
-            return;
-        }
-        GoalContinuation c = continuation(goal);
-        GoalOutcome outcome = GoalOutcome.of("FAILED", cls.name().toLowerCase(),
-                "目标执行失败：" + GoalTexts.clip(failure, MAX_FAILURE_CHARS));
-        outcome.setRemaining(c == null ? List.of() : c.getGaps());
-        goal.setStatus(PAUSED);
-        goal.setPhase(GoalPhase.QUEUED);
-        goal.setEndReason("turn-failed");
-        goal.setBlockedReason(GoalTexts.clip(failure, MAX_BLOCKED_CHARS));
-        goal.setOutcomeJson(outcome.toJson());
-        goal.setNextRunAt(null);
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        emitState(goal, channel);
-        log.warn("[GOAL] 目标转暂停（{}）: goal={} {}", cls, goal.getId(), failure);
-    }
-
-    private void appendOutcome(Goal goal, GoalOutcome outcome) {
-        sessionEventService.append(goal.getSessionId(), goal.getUserId(), goal.getLastTurnId(),
-                goal.getId(), "deep_outcome", outcome.toJson());
+        terminalWriter.handleFailure(goal, round, failure, channel, terminalFx);
     }
 
     // ==================== 内部：进展/预算/续跑上下文 ====================
 
     private GoalContinuation continuation(Goal goal) {
-        GoalContinuation c = GoalContinuation.fromJson(goal == null ? null : goal.getContinuationJson());
-        if (c == null && goal != null) c = GoalContinuation.of(goal.getObjective());
-        if (c != null && goal != null) {
-            if (c.getObjective() == null || c.getObjective().isBlank()) c.setObjective(goal.getObjective());
-            if (c.getObjectiveVersion() == 0 && goal.getObjectiveVersion() != null) {
-                c.setObjectiveVersion(goal.getObjectiveVersion());
-            }
-        }
-        return c;
+        return GoalTexts.continuationOf(goal);
     }
-
-    private boolean applyProgress(Goal goal, GoalContinuation c, GoalRound round) {
-        String before = c.getProgressHash();
-        int artifactsBefore = c.getArtifacts().size();
-        collectArtifacts(goal, c);
-        int artifactsAdded = c.getArtifacts().size() - artifactsBefore;
-        String after = GoalTexts.progressHash(c);
-        c.setProgressHash(after);
-        boolean changed = before == null || !before.equals(after);
-        if (artifactsAdded > 0) changed = true;
-        return changed;
-    }
-
-    private void collectArtifacts(Goal goal, GoalContinuation c) {
-        try {
-            var artifacts = artifactService.listBySession(goal.getUserId(), goal.getSessionId(),
-                    goal.getStartedAt());
-            for (var a : artifacts) {
-                if (a.getFilename() != null) c.getArtifacts().add(a.getFilename());
-            }
-            c.normalized();
-        } catch (Exception e) {
-            log.warn("[GOAL] 产物收集失败 goal={}: {}", goal.getId(), e.getMessage());
-        }
-    }
-
-    private List<String> trim(List<String> list, String add) {
-        if (add != null && !add.isBlank()) list.add(GoalTexts.clip(add, MAX_FACT_ITEM_CHARS));
-        while (list.size() > GoalContinuation.MAX_LIST) list.remove(0);
-        return list;
-    }
-
 
     private String budgetNote(Goal goal) {
         double ratio = budgetRatio(goal);
@@ -1786,6 +1104,11 @@ public class GoalService {
 
     private double budgetRatio(Goal goal) {
         return Math.min(1.0, (double) GoalTexts.nz(goal.getTurnCounter()) / GoalSettings.MAX_ROUNDS);
+    }
+
+    /** 用户取消/删除：落终态、写 Outcome、释放租约（实现见 {@link GoalTerminalWriter#finish}）。 */
+    private void finish(Goal goal, String status, String endReason, RunChannel channel) {
+        terminalWriter.finish(goal, status, endReason, channel, terminalFx);
     }
 
     // ==================== 内部：租约/锁 ====================
@@ -1846,61 +1169,12 @@ public class GoalService {
 
 
 
-    // ==================== 内部：中断/终态 ====================
-
-    /** 打断正在跑的目标轮（停止/删除/让位用户时）。实例不在本进程时静默跳过。 */
-    private void interruptRunningGoalTurn(Goal goal) {
-        try {
-            io.agentscope.harness.agent.session.AgentSession session =
-                    sessions.peek(goal.getUserId(), goal.getSessionId());
-            if (session != null) session.interrupt();
-        } catch (Exception e) {
-            log.warn("[GOAL] 打断目标轮失败: goal={} {}", goal.getId(), e.getMessage());
-        }
-    }
-
-    /** 用户取消/删除：落终态、写 Outcome、释放租约。 */
-    private void finish(Goal goal, String status, String endReason, RunChannel channel) {
-        goal.setStatus(status);
-        goal.setPhase(GoalPhase.DONE);
-        goal.setEndReason(endReason);
-        goal.setEndedAt(LocalDateTime.now());
-        goal.setNextRunAt(null);
-        goal.setWaitingReason(null);
-        String note = "cleared".equals(endReason) ? "目标记录已删除" : "目标已取消";
-        GoalOutcome outcome = GoalOutcome.of("CANCELLED", endReason, note);
-        goal.setOutcomeJson(outcome.toJson());
-        goalMapper.updateById(goal);
-        releaseLease(goal);
-        appendOutcome(goal, outcome);
-        // 目标走到终态：还排着的插话没有「下一轮」可等了，当场收敛成可见的未送达，不留僵尸行
-        try {
-            steerQueue.dropAllPending(goal.getSessionId());
-        } catch (RuntimeException e) {
-            log.warn("[GOAL] 收敛插话队列失败 goal={}: {}", goal.getId(), e.getMessage());
-        }
-        emitState(goal, channel);
-        log.info("[GOAL] 目标终态: goal={} status={} reason={}", goal.getId(), status, endReason);
-    }
-
-
     // ==================== 小件 ====================
 
     private static String goalId(Goal goal) {
         return goal == null ? null : goal.getId();
     }
 
-    private String goalSessionId(String goalId) {
-        Goal g = get(goalId);
-        return g == null ? null : g.getSessionId();
-    }
 
-    private String goalUserId(String goalId) {
-        Goal g = get(goalId);
-        return g == null ? null : g.getUserId();
-    }
 
-    private RunChannel channelOf(Goal goal) {
-        return null;
-    }
 }

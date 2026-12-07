@@ -68,15 +68,26 @@ class GoalLifecycleLocalTest {
             when(settings.staleGraceSeconds()).thenReturn(90);
             when(settings.nextRoundDelaySeconds()).thenReturn(2);
             SessionService sessionService = mock(SessionService.class);
+            GoalTerminalWriter terminalWriter = new GoalTerminalWriter(goalMapper,
+                    template.getMapper(GoalRoundMapper.class), mock(SessionEventService.class),
+                    mock(TurnNotifyService.class), mock(SteerQueueService.class), settings);
+            GoalViewAssembler viewAssembler = new GoalViewAssembler(goalMapper,
+                    template.getMapper(GoalEvidenceMapper.class), settings,
+                    mock(FrameworkSessions.class));
+            GoalAbortGuard abortGuard = new GoalAbortGuard(goalMapper,
+                    template.getMapper(GoalRoundMapper.class), mock(FrameworkSessions.class));
+            GoalRoundSettler settler = new GoalRoundSettler(goalMapper,
+                    template.getMapper(GoalRoundMapper.class), mock(GoalVerifier.class), settings,
+                    mock(ArtifactService.class), terminalWriter);
+            GoalLeaseReclaimer reclaimer = new GoalLeaseReclaimer(goalMapper,
+                    template.getMapper(GoalRoundMapper.class), settings);
+            GoalRoundLauncher launcher = new GoalRoundLauncher(goalMapper,
+                    template.getMapper(GoalRoundMapper.class), mock(GoalPromptBuilder.class), settings);
             GoalService service = new GoalService(
                     goalMapper, template.getMapper(GoalRoundMapper.class),
-                    template.getMapper(GoalEvidenceMapper.class),
-                    mock(SessionEventService.class), mock(ChatRunBus.class),
-                    mock(FrameworkSessions.class), sessionService,
-                    mock(ArtifactService.class), settings,
-                    mock(GoalVerifier.class), mock(GoalPromptBuilder.class),
-                    mock(TurnNotifyService.class),
-                    mock(SteerQueueService.class));
+                    mock(SessionEventService.class), mock(ChatRunBus.class), sessionService,
+                    mock(ArtifactService.class), settings, mock(GoalPromptBuilder.class),
+                    viewAssembler, terminalWriter, abortGuard, settler, reclaimer, launcher);
 
             String goalId = UUID.randomUUID().toString().replace("-", "");
             Goal seed = new Goal();

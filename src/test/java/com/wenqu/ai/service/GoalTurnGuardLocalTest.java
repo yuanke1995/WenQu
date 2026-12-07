@@ -70,15 +70,25 @@ class GoalTurnGuardLocalTest {
             when(settings.heartbeatStaleSeconds()).thenReturn(90);
             when(settings.staleGraceSeconds()).thenReturn(90);
             when(settings.nextRoundDelaySeconds()).thenReturn(2);
+            GoalTerminalWriter terminalWriter = new GoalTerminalWriter(goalMapper, roundMapper,
+                    mock(SessionEventService.class), mock(TurnNotifyService.class),
+                    mock(SteerQueueService.class), settings);
+            GoalViewAssembler viewAssembler = new GoalViewAssembler(goalMapper,
+                    template.getMapper(GoalEvidenceMapper.class), settings,
+                    mock(FrameworkSessions.class));
+            GoalAbortGuard abortGuard = new GoalAbortGuard(goalMapper, roundMapper,
+                    mock(FrameworkSessions.class));
+            GoalRoundSettler settler = new GoalRoundSettler(goalMapper, roundMapper,
+                    mock(GoalVerifier.class), settings, mock(ArtifactService.class), terminalWriter);
+            GoalLeaseReclaimer reclaimer = new GoalLeaseReclaimer(goalMapper, roundMapper, settings);
+            GoalRoundLauncher launcher = new GoalRoundLauncher(goalMapper, roundMapper,
+                    mock(GoalPromptBuilder.class), settings);
             GoalService service = new GoalService(
                     goalMapper, roundMapper,
-                    template.getMapper(GoalEvidenceMapper.class),
                     mock(SessionEventService.class), mock(ChatRunBus.class),
-                    mock(FrameworkSessions.class), mock(SessionService.class),
-                    mock(ArtifactService.class), settings,
-                    mock(GoalVerifier.class), mock(GoalPromptBuilder.class),
-                    mock(TurnNotifyService.class),
-                    mock(SteerQueueService.class));
+                    mock(SessionService.class), mock(ArtifactService.class), settings,
+                    mock(GoalPromptBuilder.class), viewAssembler, terminalWriter, abortGuard,
+                    settler, reclaimer, launcher);
 
             // ---- 1. 进行中的轮不算「被叫停」；取消之后同一轮必须判为叫停 ----
             String goalId = seedGoal(goalMapper, "s-guard", GoalService.RUNNING, "EXECUTING");

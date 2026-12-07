@@ -72,6 +72,23 @@ public final class GoalTexts {
         };
     }
 
+    /**
+     * 目标行的续跑上下文：库里的 JSON 解析不出时按目标原文重建一份（老行没有这一列）。
+     * <p>重建而不是返回 null：调用方（提示词装配、进展判定）都要一份可写的上下文，
+     * 返回 null 会让它们各自再写一遍「空了怎么办」，口径就漂了。
+     */
+    static GoalContinuation continuationOf(Goal goal) {
+        GoalContinuation c = GoalContinuation.fromJson(goal == null ? null : goal.getContinuationJson());
+        if (c == null && goal != null) c = GoalContinuation.of(goal.getObjective());
+        if (c != null && goal != null) {
+            if (c.getObjective() == null || c.getObjective().isBlank()) c.setObjective(goal.getObjective());
+            if (c.getObjectiveVersion() == 0 && goal.getObjectiveVersion() != null) {
+                c.setObjectiveVersion(goal.getObjectiveVersion());
+            }
+        }
+        return c;
+    }
+
     static boolean isGoalTurn(String turnId) {
         return turnId != null && turnId.startsWith(GoalService.GOAL_TURN_ID_PREFIX);
     }
