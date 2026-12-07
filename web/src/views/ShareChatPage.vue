@@ -82,7 +82,7 @@
          此时打字框发出去也没人接。裁决后面板撤下、输入框回归，记录以工具卡形态留在气泡原位。
          外层 sc-panel-wrap 复用输入区 .ci 的左右留白，卡片自身按 --chat-col 居中——
          不包这一层，卡片就是 .sc-page 的整宽 flex 子项，宽屏下会铺满整页（比正文宽出一大截）。 -->
-    <div class="sc-panel-wrap" v-if="pendingAsk || pendingPlan">
+    <div v-if="pendingAsk || pendingPlan" class="sc-panel-wrap">
       <SharePlanPanel v-if="pendingPlan" ref="planPanelRef" :plan="pendingPlan" @resolve="resolvePlan" />
       <ShareAskPanel v-if="pendingAsk" ref="askPanelRef" :ask="pendingAsk"
                      @submit="submitAsk" @ignore="ignoreAsk" />
@@ -110,7 +110,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 // 只留本页自己画的两个图标：发送/停止、引用箭头、复制/评价/重生成、降级感叹号、附件图标
@@ -132,13 +132,12 @@ import ChatThread from '../chat/ChatThread.vue'
 import ShareAskPanel from '../components/ShareAskPanel.vue'
 // 计划卡：模型进了计划模式就要等人裁决才继续，分享页此前同样没接，死锁形状与提问卡一致
 import SharePlanPanel from '../components/SharePlanPanel.vue'
-import { openImages } from '../chat/answerViewer'
-import { fmtSize, alignTick, applyBlocks } from '../chat/projections'
+import { alignTick, applyBlocks } from '../chat/projections'
 // 起表/配图/done 公共合并语义单源（与主聊天页共用，分叉史见 streamMerge 头注释）
 import { applyTurnStart, applyImageFrame, applyDoneCore } from '../chat/streamMerge'
 // 取材判定层与主聊天页同源（白名单/限额/被拒文案只有一份，改一处两页同时生效）
-import { MAX_IMAGES, MAX_FILES, MAX_FILE_MB, SUPPORTED_EXTS, REJECT, classifyIntake, rejectText,
-         compressImage, pasteFilesOf, isLongPaste, pasteNameOf, isImageFile } from '../chat/intake'
+import { MAX_IMAGES, MAX_FILES, MAX_FILE_MB } from '../chat/intake'
+import { useShareIntake } from './sharechat/useShareIntake'
 import { resolveImg } from '../utils/markdown'
 
 const route = useRoute()
@@ -204,39 +203,6 @@ let controller = null
 
 /** 输入区组件的句柄：开系统选择器、以及 Composer 的 sync/repaint 都走它 */
 const inputRef = ref(null)
-/** 待发送的图片与附件。它们是**数据**，编辑区里的 chip 是**呈现**——
- *  两边靠 syncChips（数组→DOM）与 onKeys（DOM→数组剪枝）对账，与主对话页同一套契约 */
-const pendingImages = ref([])
-const pendingFiles = ref([])
-/** 待发送 chip 的编号源：fileId 要等上传响应回来才有，之前总得有个稳定身份，
- *  否则"这颗 chip 对应数组里哪一条"只能靠文件名猜，重名就串号 */
-let chipSeq = 0
-/** 已挂进编辑区的 chip key（按 DOM 顺序）。Composer 只在「父级改了值」与「我们打了字」之间做区分，
- *  删除动作要靠它反推是哪一条被删了 */
-const inlineKeys = ref([])
-
-const canAttach = computed(() => cap.value.guestImages || cap.value.guestFiles)
-/** 前端预检取「前端默认」与「服务端下发」的较严一档：服务端才是权威，前端不能比它宽松
- *  （否则用户白传一趟才被拒），也不该比它更严（否则功能看起来莫名少了一截） */
-const limits = computed(() => ({
-  maxImages: Math.max(1, Math.min(MAX_IMAGES, cap.value.maxImages || MAX_IMAGES)),
-  maxFiles: Math.max(1, Math.min(MAX_FILES, cap.value.maxAttachments || MAX_FILES)),
-  maxFileMb: Math.max(1, Math.min(MAX_FILE_MB, cap.value.maxAttachmentMb || MAX_FILE_MB))
-}))
-/** 选择器的接收类型：只收能力位允许的那几类，让系统选择器自己就灰掉不支持的格式 */
-const acceptAttr = computed(() => {
-  const parts = []
-  if (cap.value.guestImages) parts.push('image/*')
-  if (cap.value.guestFiles) parts.push(...SUPPORTED_EXTS.map(e => '.' + e))
-  return parts.join(',') || undefined
-})
-const placeholder = computed(() => embedPlaceholder.value
-  || (canAttach.value ? '输入你的问题，或加上图片/文件…' : '输入你的问题…'))
-const welcomeHint = computed(() => canAttach.value
-  ? '在下方输入你的问题；图片和文件可以直接拖进来、粘贴进来，或者点左侧的加号添加。'
-  : '在下方输入你的问题，我会基于所配置的资料与能力回答。')
-const hasUploading = () => pendingFiles.value.some(f => f.uploading)
-const canSend = computed(() => !!draft.value.trim() && !sending.value && !hasUploading())
 
 const visitorId = () => {
   try {
@@ -248,6 +214,24 @@ const visitorId = () => {
     return v
   } catch (e) { return 'v' + Date.now() }
 }
+
+/** 取材域（选择/拖入/粘贴/上传/chip 对账）：send 用可变转发避免与下方的 send 形成循环依赖 */
+let sendNow = () => {}
+const intake = useShareIntake({
+  cap, token, visitorId, sending, inputRef, send: (...a) => sendNow(...a)
+})
+const {
+  pendingImages, pendingFiles, canAttach, acceptAttr, hasUploading,
+  openPicker, onDropFiles, onComposerPaste,
+  clearPending, chipOf, syncChips, onKeys, onChipClick, onInputKeydown, currentPayload
+} = intake
+
+const placeholder = computed(() => embedPlaceholder.value
+  || (canAttach.value ? '输入你的问题，或加上图片/文件…' : '输入你的问题…'))
+const welcomeHint = computed(() => canAttach.value
+  ? '在下方输入你的问题；图片和文件可以直接拖进来、粘贴进来，或者点左侧的加号添加。'
+  : '在下方输入你的问题，我会基于所配置的资料与能力回答。')
+const canSend = computed(() => !!draft.value.trim() && !sending.value && !hasUploading())
 
 /** 当前这段会话的指针（只存这一个，其余靠后端按访客 uid + 智能体列出）；传空=不落盘并清掉 */
 function rememberSession (id) {
@@ -426,168 +410,6 @@ onUnmounted(() => {
   if (controller) controller.abort()
 })
 
-// ==================== 取材：选择 / 拖入 / 粘贴 / 长文本 ====================
-/** 点「+」：分享页没有 + 面板，直接开系统选择器（主对话页那侧是展开面板，各取所需） */
-function openPicker () {
-  if (sending.value) return
-  inputRef.value?.openPicker()
-}
-/** 选择器收下来的文件 */
-function onPickedFiles (files) {
-  if (sending.value) return
-  addFiles(files)
-}
-// 拖拽的进出场与「只有真拖着文件才亮提示」的判据都在 ChatInput 里（它自己数 dragDepth），
-// 这里只接文件数组；生成中不收（本页没有插话能力，收了也发不出去）
-function onDropFiles (files) {
-  if (sending.value) return
-  addFiles(files)
-}
-/** 粘贴：带文件的交给附件管线（Composer 已 preventDefault，不会把文件名当文本插进正文）；
- *  超长文本转成附件（问题正文有长度上限，整篇文档塞进去只会被拒）。
- *  返回 true 表示这次粘贴已被本页消费——Composer 据此决定还要不要把纯文本插进光标处 */
-function onComposerPaste (e) {
-  if (!canAttach.value || sending.value) return
-  const files = pasteFilesOf(e.clipboardData)
-  if (files.length) { addFiles(files); return }
-  if (isLongPaste(e.clipboardData)) {
-    addFiles([new File([e.clipboardData.getData('text/plain')], pasteNameOf(pendingFiles.value), { type: 'text/plain' })])
-    message.info('粘贴的长文本已转为附件')
-  }
-}
-/**
- * 取材统一入口：判定在 intake.js（与主聊天页共用同一份白名单/限额/文案），
- * 这里只落副作用——图片去压缩、附件去上传、越界就提示。
- * <p>先按能力位拦一道：能力没开时**不收**（而不是收下再让服务端拒），
- * 用户当场就知道这条链接不支持，不用等发送。
- */
-function addFiles (files) {
-  let imgAccepted = 0
-  let fileMaxWarned = false
-  for (const f of files) {
-    if (isImageFile(f) && !cap.value.guestImages) { message.warning('该分享未开放图片输入'); continue }
-    if (!isImageFile(f) && !cap.value.guestFiles) { message.warning('该分享未开放附件上传'); continue }
-    // 本批已接受的张数自己累加：compressImage 是异步的，列表长度在循环里不会变
-    const verdict = classifyIntake(f, pendingImages.value.length + imgAccepted, pendingFiles.value.length, limits.value)
-    if (verdict.kind === 'reject') {
-      if (verdict.reason !== REJECT.FILE_MAX || !fileMaxWarned) {
-        message.warning(rejectText(verdict))
-        if (verdict.reason === REJECT.FILE_MAX) fileMaxWarned = true
-      }
-      continue
-    }
-    if (verdict.kind === 'image') {
-      imgAccepted++
-      compressImage(f)
-        .then(dataUrl => pendingImages.value.push({ chipKey: 'p' + (++chipSeq), dataUrl }))
-        .catch(() => message.error(`图片处理失败：${verdict.label}`))
-      continue
-    }
-    uploadOne(f)
-  }
-}
-/** 上传单个附件换 fileId（上传中就挂进卡片，用户能看到进度与失败态，而不是点发送后才知道没传上去） */
-async function uploadOne (f) {
-  const item = reactive({ chipKey: 'f' + (++chipSeq), name: f.name, size: f.size, mime: f.type || '',
-                          fileId: '', uploading: true, error: '' })
-  pendingFiles.value.push(item)
-  try {
-    const r = await uploadShareAttachment(token.value, visitorId(), f)
-    const d = (r && r.data) || {}
-    if (!d.fileId) throw new Error('上传未返回文件标识')
-    item.fileId = d.fileId
-    item.name = d.name || item.name
-    item.mime = d.mime || item.mime
-    if (d.size) item.size = d.size
-    item.uploading = false
-  } catch (e) {
-    item.uploading = false
-    item.error = e.message || '上传失败'
-    message.error(`附件上传失败：${f.name} — ${item.error}`)
-  }
-}
-function clearPending () {
-  pendingImages.value = []
-  pendingFiles.value = []
-}
-
-// ==================== chip 契约（与主对话页同一套：见 chat/Composer.vue 的三条边界）====================
-/** key → 画成什么样。名称/体积/上传进度/失败态都取自**数组**（DOM 只是呈现） */
-function chipOf (key) {
-  if (!key) return null
-  if (/^f\d+$/.test(key)) {
-    const f = pendingFiles.value.find(x => x.chipKey === key)
-    if (!f) return null
-    return {
-      kind: 'file', icon: 'file',
-      name: f.name,
-      sub: f.uploading ? '上传中…' : (f.error ? '上传失败' : fmtSize(f.size)),
-      state: f.uploading ? 'uploading' : (f.error ? 'err' : ''),
-      title: f.error || f.name, delTitle: '移除该附件',
-      fileId: f.fileId || '', mime: f.mime || '', size: f.size || 0
-    }
-  }
-  if (/^p\d+$/.test(key)) {
-    const p = pendingImages.value.find(x => x.chipKey === key)
-    if (!p) return null
-    return { kind: 'img', icon: 'img', name: '', thumb: p.dataUrl,
-             title: '待发送图片（悬浮可看大图）', delTitle: '移除该图片' }
-  }
-  return null
-}
-/** 数组 → 编辑区：增的插到光标处、减的摘掉节点，顺带重画（上传进度/体积/失败态都在 chip 上） */
-function syncChips () {
-  const cp = inputRef.value
-  if (!cp) return
-  cp.sync(desiredKeys())
-  cp.repaint()
-  inlineKeys.value = cp.domKeys()
-}
-const desiredKeys = () => [...pendingImages.value.map(p => p.chipKey), ...pendingFiles.value.map(f => f.chipKey)]
-/** DOM → 数组：Backspace 删掉一颗 chip 等于取消那条材料（不剪枝的话引用还在生效、卡片却没了） */
-function onKeys (keys) {
-  const keep = new Set(keys)
-  const gone = new Set(inlineKeys.value.filter(k => !keep.has(k)))
-  inlineKeys.value = keys
-  if (!gone.size) return
-  if (pendingImages.value.some(p => gone.has(p.chipKey))) {
-    pendingImages.value = pendingImages.value.filter(p => !gone.has(p.chipKey))
-  }
-  if (pendingFiles.value.some(f => gone.has(f.chipKey))) {
-    pendingFiles.value = pendingFiles.value.filter(f => !gone.has(f.chipKey))
-  }
-}
-/** 点图片 chip：开灯箱看大图（附件没有可点开的全文，全名已在悬浮提示里） */
-function onChipClick (key) {
-  const d = chipOf(key)
-  if (d && d.kind === 'img') {
-    const i = pendingImages.value.findIndex(p => p.chipKey === key)
-    if (i >= 0) openImages(pendingImages.value.map(x => x.dataUrl), i)
-  }
-}
-/** 回车发送 / Shift+回车换行由 Composer 自己插换行，这里只管「回车=发送」这一件事 */
-function onInputKeydown (e) {
-  if (e.isComposing || e.keyCode === 229) return   // 输入法组合中（中文候选未上屏）一律放行
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    send()
-  }
-}
-watch([pendingImages, pendingFiles], syncChips, { deep: true })
-
-/** 发送载荷：图片走 data URL 内联、附件只带 fileId（与登录态同一形状，服务端共用一套校验）。
- *  上传失败或还没传完的一律不带——带上去会被后端整轮拒掉，用户看到的就成了"点了没反应"。
- *  <p>附件顺带带上 name/size 只为本轮气泡显示"我发了哪个文件"：服务端会用自己落盘的元信息
- *  覆盖这两项，客户端传什么它都不信（见 ShareController.parseGuestAttachments）。 */
-function currentPayload () {
-  return {
-    images: pendingImages.value.map(p => p.dataUrl),
-    attachments: pendingFiles.value
-      .filter(f => f.fileId && !f.error && !f.uploading)
-      .map(f => ({ fileId: f.fileId, name: f.name, mime: f.mime, size: f.size }))
-  }
-}
-
 function send () {
   const text = draft.value.trim()
   if (sending.value) return
@@ -615,6 +437,8 @@ function send () {
     ...shareStreamHandlers(ai)
   })
 }
+
+sendNow = send
 
 /** 一条等待中的回答（发起与接流共用同一形状） */
 const newAiMessage = () => reactive({
@@ -861,7 +685,7 @@ const fetchToDataUrl = async url => {
   const r = await fetch(url)
   if (!r.ok) throw new Error('HTTP ' + r.status)
   const b = await r.blob()
-  return await new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const fr = new FileReader()
     fr.onload = () => resolve(fr.result)
     fr.onerror = () => reject(new Error('读取失败'))
@@ -949,174 +773,4 @@ async function regenerate (aiIndex) {
 }
 </script>
 
-<style scoped>
-/* 整页白底（对齐 ChatPage .chat2 的 background: var(--app-panel)）。
-   此前用 --app-bg（灰）导致观感整体偏暗：输入框的悬浮阴影浮在灰底上、
-   用户气泡的 --app-panel-2 浅灰几乎与背景同色 —— 这就是"看着不一样"的主因。 */
-.sc-page { display: flex; flex-direction: column; height: 100vh; background: var(--app-panel); }
-
-/* ---------- 头部 ---------- */
-.sc-head {
-  display: flex; gap: 12px; align-items: center; flex: none;
-  padding: 12px 20px; background: var(--app-panel);
-  border-bottom: 1px solid var(--app-border);
-}
-.sc-avatar { flex: none; display: flex; }
-.sc-head-t { min-width: 0; flex: 1; }
-.sc-name {
-  font-size: 15px; font-weight: 600; color: var(--app-text); line-height: 1.35;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* 描述此前强制单行 nowrap：智能体描述普遍是一句话说明，截断成「问渠内置的知识库…」反而看不出能问什么。
-   放宽到两行，超出仍省略。 */
-.sc-desc {
-  font-size: 12.5px; color: var(--app-text3); margin-top: 2px; line-height: 1.5;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.sc-brand {
-  flex: none; display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--app-text3); text-decoration: none;
-  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--app-border);
-}
-.sc-brand:hover { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); }
-
-/* ---------- 会话工具（历史对话 / 新对话）---------- */
-.sc-tools { flex: none; display: flex; align-items: center; gap: 6px; }
-.sc-tool {
-  display: inline-flex; align-items: center; gap: 5px; flex: none;
-  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--app-border);
-  background: transparent; color: var(--app-text2); cursor: pointer;
-  font-size: 12.5px; font-family: inherit; line-height: 1.4;
-  transition: color .2s, border-color .2s, background .2s;
-}
-.sc-tool:hover:not(:disabled) { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); }
-.sc-tool:disabled { color: var(--app-text3); cursor: not-allowed; opacity: .55; }
-/* embed 紧凑模式：头部只剩这一行工具，右对齐收成小条 */
-.sc-head.mini { justify-content: flex-end; padding: 6px 10px; }
-
-/* 历史对话面板：节点由本页渲染（teleport 后 scoped 属性仍在），只出自己的列表样式 */
-.sc-hist { max-height: 320px; overflow-y: auto; }
-.sc-hist-item {
-  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left;
-  padding: 8px 10px; border: none; border-radius: 8px; background: transparent;
-  cursor: pointer; font-family: inherit; color: var(--app-text);
-}
-.sc-hist-item:hover:not(:disabled) { background: var(--app-panel-2); }
-.sc-hist-item.cur { background: var(--app-accent-weak); }
-.sc-hist-item:disabled { cursor: not-allowed; opacity: .6; }
-.sc-hist-title {
-  font-size: 13px; line-height: 1.45; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.sc-hist-meta { font-size: 11.5px; color: var(--app-text3); }
-.sc-hist-empty { padding: 12px 10px; font-size: 12.5px; color: var(--app-text3); text-align: center; }
-.sc-hist-err {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 6px; font-size: 12.5px; color: var(--app-danger-text);
-}
-.sc-hist-retry {
-  flex: none; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--app-danger-border);
-  background: var(--app-danger-weak); color: var(--app-danger-text); cursor: pointer;
-  font-size: 12px; font-family: inherit;
-}
-/* 清除入口：列表底部一条分隔 + 危险色整行按钮；点下去就地换成"问句 + 清除/取消" */
-.sc-hist-foot {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--app-border);
-}
-.sc-hist-clear {
-  flex: 1; min-width: 0; padding: 6px 8px; border: none; border-radius: 8px;
-  background: transparent; color: var(--app-danger-text); cursor: pointer;
-  font-size: 12.5px; font-family: inherit; text-align: center;
-}
-.sc-hist-clear:hover:not(:disabled) { background: var(--app-danger-weak); }
-.sc-hist-clear:disabled { opacity: .55; cursor: not-allowed; }
-.sc-hist-ask { flex: 1; min-width: 0; font-size: 12px; color: var(--app-text2); }
-.sc-hist-yes, .sc-hist-no {
-  flex: none; padding: 4px 10px; border-radius: 999px;
-  font-size: 12px; font-family: inherit; cursor: pointer;
-}
-.sc-hist-yes { border: 1px solid var(--app-danger-border); background: var(--app-danger-weak); color: var(--app-danger-text); }
-.sc-hist-no { border: 1px solid var(--app-border); background: transparent; color: var(--app-text2); }
-
-/* ---------- 消息区：与 ChatPage 同一套设计语言 ----------
-   之前分享页自创了另一套（用户蓝底 + AI 白底带边框 + 消息侧挂头像），
-   与主聊天页观感割裂。关键三条按 ChatPage 对齐：
-   ① 用户气泡是 --app-panel-2 浅灰底，不是主色蓝；
-   ② AI 消息**完全无气泡**（transparent + padding:0），正文直接排版；
-   ③ 消息块 max-width: min(94%, 860px) 居中，与 .input-box 同宽。 */
-.sc-list { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 32px 8px; }
-
-/* 空态 = ChatPage 的 .welcome：靠上（padding 72px 起），不垂直居中 */
-.sc-welcome { text-align: center; padding: 72px 20px 40px; }
-.sc-welcome-mark { display: block; margin: 0 auto; }
-.sc-welcome h2 { margin: 14px 0 6px; font-size: 16px; font-weight: 500; color: var(--app-text); }
-.sc-welcome p { color: var(--app-text3); margin: 0; font-size: 13px; line-height: 1.7; }
-
-
-
-
-@keyframes sc-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-
-
-
-
-/* 提问卡/计划卡顶替打字框时的外层：与 .ci 输入区同一套左右留白与断点，
-   卡片自身按 --chat-col 居中（见 ShareAskPanel / SharePlanPanel 的 max-width）。
-   没有这层，卡片就是 .sc-page 的整宽 flex 子项，宽屏下铺满整页、比正文宽一大截。 */
-.sc-panel-wrap { flex: none; padding: 10px 32px 14px; }
-.sc-page.embed .sc-panel-wrap { padding: 8px 12px; }
-.sc-page.embed-compact .sc-panel-wrap { padding: 6px 8px; }
-
-.sc-foot {
-  max-width: 860px; margin: 8px auto 0; display: flex; justify-content: space-between;
-  gap: 12px; font-size: 11.5px; color: var(--app-text3);
-}
-.sc-foot-hint { white-space: nowrap; }
-
-
-/* iframe 嵌入紧凑模式：无头部、小内边距、空态收紧（宿主给的框通常只有 420×640） */
-.sc-page.embed .sc-list { padding: 12px; }
-.sc-page.embed .sc-welcome { padding: 28px 12px 20px; }
-.sc-page.embed .sc-welcome h2 { font-size: 15px; margin-top: 10px; }
-/* 输入卡片本身归 ChatInput，这里只调它外层的间距（embed 的宿主框通常只有 420×640）。
-   组件根元素带本页的 scope id，所以 :deep() 能命中它，同时不必把 embed 的数值塞进共享组件 */
-.sc-page.embed :deep(.ci) { padding: 8px 12px; }
-.sc-page.embed :deep(.ci-drop) { inset: 6px 12px; }
-.sc-page.embed .sc-foot-hint { display: none; }
-/* no-tool=1：隐藏输入区工具条（附件/图片入口），纯问答挂件不给多余的点击面 */
-.sc-page.embed-notool :deep(.ci-toolbar) { display: none; }
-/* compact=1：小尺寸挂件的紧边距（列表与输入再收一档） */
-.sc-page.embed-compact .sc-list { padding: 8px; }
-.sc-page.embed-compact .sc-welcome { padding: 18px 8px 12px; }
-.sc-page.embed-compact :deep(.ci) { padding: 6px 8px; }
-
-
-/* ==================== 移动端窄屏（h5）====================
-   分享链接大量在微信/手机浏览器里打开，这页不走 AppLayout、此前零窄屏适配。
-   结构本身是 max-width + flex，天然不破版，这里只补三件事：
-   高度交给 --app-vh（键盘）、内边距收窄、触控热区。 */
-@media (max-width: 768px) {
-  /* 100vh 在 iOS 键盘弹起时不变 → 输入框被盖。用 --app-vh（视觉视口高，已扣键盘）；
-     宽屏不写该变量 → 回落 100vh，与改动前一致 */
-  .sc-page { height: 100vh; height: var(--app-vh, 100vh); }
-  /* iOS 上聚焦字号 <16px 的输入框会自动放大页面且不缩回。这条只对分享页成立：
-     /s/:token 不走移动壳（手机直接打开这一页），而主对话页的窄屏是「桌面窗口被拖窄」、
-     没有软键盘，所以 16px 不该塞进共享组件里去改主对话页。 */
-  .sc-page :deep(.composer-edit) { font-size: 16px; }
-  /* 面板槽与 .ci 输入区同款窄屏留白（10px 左右，与上面的 .sc-list 12px 各有出处） */
-  .sc-panel-wrap { padding: 8px 10px calc(10px + var(--sab, 0px)); }
-  .sc-head { padding: calc(10px + var(--sat, 0px)) 12px 10px; gap: 10px; }
-  .sc-desc { -webkit-line-clamp: 1; }
-  .sc-brand span { display: none; }
-  .sc-brand { padding: 5px 7px; }
-  /* 会话工具收成图标（窄屏头部要给名称留位），热区补到 34px */
-  .sc-tool-t { display: none; }
-  .sc-tool { padding: 7px 9px; font-size: 14px; }
-  .sc-list { padding: 14px 12px 8px; overscroll-behavior-y: contain; }
-  .sc-welcome { padding: 40px 8px 24px; }
-  .sc-foot { padding: 0 2px; }
-  .sc-foot-hint { display: none; }
-}
-</style>
+<style scoped src="./sharechat/ShareChatPage.css"></style>

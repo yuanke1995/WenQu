@@ -241,8 +241,10 @@
                 <caret-right-outlined class="caret" :class="{ open: seg.tools[0]._groupOpen }" />
               </button>
               <!-- 有组条时全文挂在组条下面（批次折叠着也点得开）；没有组条时挂在它所属那张卡下面 -->
-              <NoteBody v-if="groupHasBar(seg)" v-for="(nt, ni) in seg.notes" :key="'note' + ni"
-                        :m="m" :note="nt" :viewer="false" @citation="onBodyCitation" @preview="onBodyPreview" />
+              <template v-if="groupHasBar(seg)">
+                <NoteBody v-for="(nt, ni) in seg.notes" :key="'note' + ni"
+                          :m="m" :note="nt" :viewer="false" @citation="onBodyCitation" @preview="onBodyPreview" />
+              </template>
               <div v-if="seg.tools.length === 1 || seg.tools[0]._groupOpen" class="tl-group-body">
                 <div v-for="(t, ti) in seg.tools" :key="ti" class="card tool-card" :data-spawn="spawnAnchorOf(t)"
                      :class="{ run: t.status === 'start', err: t.status === 'error' }">
@@ -258,11 +260,15 @@
                     <span v-if="fanHasBoard(t.fanOut)" class="card-dim">{{ fanHead(t) }}</span>
                     <span v-if="fanRun(t)" class="fan-run">{{ fanRun(t) }}</span>
                     <!-- 这一轮的思考/独白并到步的行尾（与 PC 同形）：标签只写类别名，量级展开后自己看 -->
-                    <NoteTag v-if="ti === 0 && !groupHasBar(seg)" v-for="(nt, ni) in seg.notes" :key="ni" :m="m" :note="nt" />
+                    <template v-if="ti === 0 && !groupHasBar(seg)">
+                      <NoteTag v-for="(nt, ni) in seg.notes" :key="ni" :m="m" :note="nt" />
+                    </template>
                     <caret-right-outlined class="caret" :class="{ open: toolCardOpen(t) }" />
                   </button>
-                  <NoteBody v-if="!groupHasBar(seg)" v-for="(nt, ni) in seg.notes" :key="'note' + ni"
-                            :m="m" :note="nt" :viewer="false" @citation="onBodyCitation" @preview="onBodyPreview" />
+                  <template v-if="!groupHasBar(seg)">
+                    <NoteBody v-for="(nt, ni) in seg.notes" :key="'note' + ni"
+                              :m="m" :note="nt" :viewer="false" @citation="onBodyCitation" @preview="onBodyPreview" />
+                  </template>
                   <!-- askUser 问答记录：可折叠（默认展开），与 PC 同构 -->
                   <AskRecordCard v-if="t.name === 'askUser' && t.status !== 'start'" :t="t" />
                   <SubAgentChatCard v-if="(t.subChat || (t._steps && t._steps.length)) && toolCardOpen(t)" :t="t" :sources="m.sources"
@@ -273,9 +279,9 @@
                     <template v-if="fanHasBoard(t.fanOut)">
                       <div class="io-label">{{ fanTitle(t.fanOut) }}</div>
                       <div class="fan-list">
-                        <div v-for="(s, si) in t.fanOut.items" :key="si" class="fan-row"
+                        <div v-for="(s, fi) in t.fanOut.items" :key="fi" class="fan-row"
                              :class="{ err: s.status === 'error', run: s.status === 'start' }">
-                          <span class="fan-idx">{{ si + 1 }}</span>
+                          <span class="fan-idx">{{ fi + 1 }}</span>
                           <span class="fan-name">{{ toolLabel(s.name, s.label) }}</span>
                           <span class="fan-dur">{{ fanRowState(s) }}</span>
                           <span class="fan-brief">{{ s.brief }}</span>
@@ -399,6 +405,8 @@
 
         <!-- 检索行：折叠看检索词与引用片段 -->
         <div v-if="retrievalLineTitle(m) || toolSearchQueries(m).length || (m.sources && m.sources.length)" class="card">
+          <!-- 检索行的展开态挂在消息对象上（与 PC 共用同一份 m）：显式豁免 prop 变异规则 -->
+          <!-- eslint-disable-next-line vue/no-mutating-props -->
           <button class="card-head" type="button" @click.stop="m.rtOpen = !m.rtOpen">
             <search-outlined class="ic-accent" />
             <span class="card-title">{{ retrievalLineTitle(m) }}</span>
@@ -580,319 +588,4 @@ const onBodyCitation = src => emit('source', src)
 const onBodyPreview = (urls, index) => emit('preview', urls, index)
 </script>
 
-<style scoped>
-/* 顶到容器上沿时留一点呼吸：新问题置顶与查找跳转都走 scrollIntoView({block:'start'})，
-   没有 scroll-margin 会让气泡齐刷刷压在顶部边框上（桌面版靠尾随留白天然有这个间隙）。 */
-.mrow { display: flex; margin-bottom: 12px; scroll-margin-top: 8px; }
-.mrow.is-user { justify-content: flex-end; }
-.mrow-inner { max-width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.mrow.is-ai .mrow-inner { width: 100%; }
-
-/* ---- 用户消息 ---- */
-.ububble {
-  align-self: flex-end; max-width: 86%;
-  background: var(--app-accent-weak); color: var(--app-text);
-  border: 1px solid var(--app-accent-border);
-  border-radius: 14px 14px 4px 14px;
-  padding: 10px 12px;
-}
-.u-text { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.6; }
-/* 目标指令回声的身份胶囊（与 PC 共用外壳同一形状、与输入框上方那条目标条同源）：
-   坐在气泡上方，`.mrow-inner` 的 gap 已经管间距，这里不再另加 margin */
-.cmd-pill {
-  align-self: flex-end; display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 999px;
-  background: var(--app-accent-weak); color: var(--app-accent); font-weight: 500; white-space: nowrap;
-}
-.cmd-ic { flex: none; font-size: 12px; }
-/* 已暂停：用户自己踩的刹车，用警示色而不是「已终结」的红（与目标条 .gb-state 同一档一色） */
-.cmd-pill.st-paused { background: var(--app-warn-weak); color: var(--app-warn-text); }
-.cmd-pill.st-achieved { background: var(--app-ok-weak); color: var(--app-ok); }
-.cmd-pill.st-ended { background: var(--app-danger-weak); color: var(--app-danger-text); }
-.u-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.u-imgs img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.chip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--app-panel); border: 1px solid var(--app-border); color: var(--app-text2); display: inline-flex; align-items: center; gap: 4px; }
-.chip-skill { background: var(--app-info-weak); border-color: var(--app-info-border); color: var(--app-accent); }
-.chip-file em { font-style: normal; color: var(--app-text3); }
-/* 长文本粘贴卡片：图标块 + 名称与体积/字数两行，点一下看全文（与输入区待发送卡片同形） */
-.mp-card {
-  display: flex; align-items: center; gap: 8px; max-width: 220px;
-  padding: 6px 10px; border-radius: 10px;
-  background: var(--app-panel); border: 1px solid var(--app-border);
-}
-.mp-ic {
-  flex: none; width: 30px; height: 30px; border-radius: 7px; font-size: 15px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--app-panel-2); border: 1px solid var(--app-border); color: var(--app-accent);
-}
-.mp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.mp-name { font-size: 13px; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-sub { font-size: 11px; color: var(--app-text3); }
-.u-actions, .ai-actions {
-  display: flex; align-items: center; gap: 2px; flex-wrap: wrap;
-  justify-content: flex-end; padding: 0 2px;
-}
-/* 本轮被叫停且没产出回答：问题下方一行安静说明（与时间戳同一弱化口径） */
-.u-stopped {
-  display: flex; align-items: center; gap: 4px; justify-content: flex-end;
-  margin-top: 2px; font-size: 11px; color: var(--app-text3); user-select: none;
-}
-/* 失败那一行占同一位置，但要人看见：红色 + 最多两行（触屏比 PC 窄，一句指引常常放不下） */
-.u-fail { color: var(--app-danger-text); text-align: right; }
-.ai-actions { justify-content: flex-start; }
-.act-btn {
-  width: 34px; height: 34px; border: none; background: transparent; border-radius: 8px;
-  color: var(--app-text3); font-size: 15px; display: inline-flex; align-items: center; justify-content: center;
-  touch-action: manipulation;
-}
-.act-btn:active { color: var(--app-accent); background: var(--app-accent-weak); }
-.act-btn.on { color: var(--app-accent); }
-.act-btn:disabled { opacity: .45; }
-.act-time { font-size: 11px; color: var(--app-text3); margin-left: 4px; }
-
-/* ---- 助手消息 ---- */
-.agent-tag { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; font-size: 12px; color: var(--app-text3); }
-/* 徽标内头像：AgentAvatar 自带圆角块，只保证不被 flex 压扁（与 PC 的 .agent-tag-ava 同口径） */
-.agent-tag-ava { flex: none; }
-.agent-tag-desc { color: var(--app-text3); opacity: .85; }
-.bubble-md {
-  background: var(--app-panel); border: 1px solid var(--app-border);
-  border-radius: 4px 14px 14px 14px; padding: 10px 12px;
-  font-size: 15px; line-height: 1.7; min-width: 0; overflow-wrap: anywhere;
-}
-/* 顶部过程块（统一正文流）：过程与正文彻底分开，展开时整块出现在正文上方 */
-.tl-turn-process { margin: 0 0 10px; }
-/* 插话段：右对齐、与用户气泡同一形状；长在正文流里模型听到它的那一处，不随过程块收起 */
-.tl-steer { display: flex; justify-content: flex-end; margin: 8px 0; }
-.tl-steer-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 82%; }
-.tl-steer-imgs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.tl-steer-imgs img { max-width: 112px; max-height: 112px; border-radius: 10px; border: 1px solid var(--app-border); object-fit: cover; }
-.tl-steer-atts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.tl-steer-att {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 78vw;
-  padding: 4px 8px; border-radius: 8px; font-size: 13px;
-  background: var(--app-panel-2); border: 1px solid var(--app-border); color: var(--app-text);
-}
-.tl-steer-att-ic { flex: none; font-size: 13px; color: var(--app-accent); }
-.tl-steer-att-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl-steer-att-size { flex: none; font-size: 11px; color: var(--app-text3); }
-.tl-steer-txt {
-  max-width: 100%; padding: 8px 12px; border-radius: 12px; line-height: 1.6; font-size: 15px;
-  background: var(--app-panel-2); color: var(--app-text);
-  white-space: pre-wrap; word-break: break-word;
-}
-
-/* 折叠卡（思考 / 执行过程 / 工具 / 检索 / 编排） */
-.card { border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-panel-2); overflow: hidden; }
-.card-head {
-  width: 100%; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  padding: 10px 12px; border: none; background: transparent; cursor: pointer; text-align: left;
-  color: var(--app-text2); font-size: 13px; min-height: 40px; touch-action: manipulation;
-}
-.card-title { font-weight: 500; }
-/* 思考卡：卡头不换行——标题右侧那一行「开头几个字」按宽度省略，长概要不能把 40px 的卡头
-   撑成两行（与 PC 的 .tl-think-peek 同一套口径） */
-.think-card .card-head { flex-wrap: nowrap; }
-.think-card .card-title { flex: none; }
-.card-peek { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 12px; color: var(--app-text3); }
-.card-dim { font-size: 12px; color: var(--app-text3); }
-.card-body { padding: 0 12px 10px; font-size: 13px; }
-.think-md { font-size: 14px; line-height: 1.7; }
-.proc-body { color: var(--app-text2); white-space: pre-wrap; word-break: break-word; }
-.caret { margin-left: auto; flex: none; transition: transform .18s; color: var(--app-text3); }
-.caret.open { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .caret { transition: none; } }
-.spinner {
-  width: 12px; height: 12px; flex: none; border-radius: 50%;
-  border: 2px solid var(--app-accent-border); border-top-color: var(--app-accent);
-  animation: mspin .8s linear infinite;
-}
-@keyframes mspin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
-.ic-ok { color: var(--app-ok); }
-.ic-err { color: var(--app-danger); }
-.ic-accent { color: var(--app-accent); }
-/* 过程簇（与 PC 同构，DSH 文案法则）：簇头=活动图标+罗列文字（触屏无 hover，展开让位下开三角）；
-   帽体=固定高度裸排清单（触屏口径 180px），行与行 4px 间距。 */
-.proc-cluster { background: var(--app-panel); }
-.proc-cluster .tl-head { color: var(--app-text3); }
-.proc-cluster .card-title { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 活动图标与收起箭头同叠位：收起时恒显活动图标（触屏无悬停），展开后让位给朝上的收起箭头 */
-.tl-cluster-ic { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: inherit; }
-.tl-cluster-ic .tl-ic-a, .tl-cluster-ic .tl-ic-c { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; transition: opacity .1s ease, transform .1s ease; }
-.tl-cluster-ic .tl-ic-c { opacity: 0; }
-.proc-cluster.open .tl-cluster-ic .tl-ic-a, .live-row.open .live-ic .tl-ic-a { opacity: 0; }
-.proc-cluster.open .tl-cluster-ic .tl-ic-c, .live-row.open .live-ic .tl-ic-c { opacity: 1; transform: rotate(180deg); }
-.tl-cluster-ic .ic-err { color: var(--app-danger); }
-/* 扫光文字（与 PC 同一份动效参数） */
-.shimmer, .live-name.shimmer {
-  color: transparent; background: linear-gradient(105deg, var(--app-text3) 0%, var(--app-text3) 40%, var(--app-text) 50%, var(--app-text3) 60%, var(--app-text3) 100%);
-  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text;
-  animation: wq-shimmer 1.8s linear infinite;
-}
-@keyframes wq-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-@media (prefers-reduced-motion: reduce) { .shimmer, .live-name.shimmer { animation: none; color: var(--app-text3); background: none; } }
-/* 跑轮中的簇帽体：固定高度裸排清单（与 PC 同构，帽按触屏口径收成 180px；无内嵌卡壳）。
-   一行一步贴底跟随最新一步；上下 20px 渐隐由 vEdgeFade 切 ef-top/ef-bot。 */
-.cluster-live {
-  max-height: 180px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
-  margin: 0 12px 10px; padding: 2px 0 0;
-}
-.cluster-live > * + * { margin-top: 4px; }
-.cluster-live.ef-top { mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 100%); }
-.cluster-live.ef-bot { mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 20px), transparent 100%); }
-.cluster-live.ef-top.ef-bot { mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%); }
-/* 有一步摊开在读时撤掉顶部渐隐：贴顶吸住的行头正坐在渐隐带里，不撤会被整行抹透。
-   底部渐隐留着（下面还有步骤的暗示不变），与 PC 同一条口径 */
-.cluster-live.reading.ef-top { mask-image: none; }
-.cluster-live.reading.ef-top.ef-bot { mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 20px), transparent 100%); }
-/* 一步＝行头 + 详情一盒：头在展开态于盒内贴顶吸附（与 PC 同构）——
-   往下读长入参/输出时仍看得到在读哪一步；滚过这一盒自然让位给下一行。
-   帽体长在卡片里（.proc-cluster 卡底），吸附底色取卡底 */
-.live-step { position: relative; }
-.live-step > .live-row.open { position: sticky; top: 0; z-index: 1; background: var(--app-panel); }
-/* 步骤行（与 PC 同款）：图标位+动词+2px 点+摘要；触屏热区 32px */
-.live-row { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--app-text3); cursor: pointer; }
-.live-ic { color: inherit; }
-.live-name { flex: none; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 帽体尾行的提要：一行小字、按可用宽度省略（与 PC 的 .tl-live-peek 同一套口径） */
-.live-peek { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; opacity: .9; }
-.live-row.run .live-name { color: var(--app-text2); }
-.live-sep { flex: none; width: 2px; height: 2px; border-radius: 1px; margin: 0 2px; background: currentColor; opacity: .55; }
-.live-brief { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
-.live-row.err .live-brief, .live-row.err .live-name { color: var(--app-danger); }
-.live-flag { flex: none; font-size: 11px; color: var(--app-text3); }
-/* 单步详情（与 PC 同款 IN/OUT 卡）：细边框圆角、分段 grid 独立内滚、段间细分割线 */
-.live-detail { margin: 4px 0 4px 4px; border: 0.5px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2); overflow: hidden; }
-.live-detail .io-sec { display: grid; grid-template-columns: max-content 1fr; column-gap: 12px; align-items: baseline; padding: 8px 12px; max-height: 150px; overflow-y: auto; }
-.live-detail .io-label { position: sticky; top: 0; align-self: start; margin: 0; font-size: 11px; color: var(--app-text3); }
-.live-detail .io-body { min-width: 0; }
-.live-detail .io-div { height: 0.5px; background: var(--app-border); }
-.live-detail .io-pre { margin: 0; max-height: none; overflow: visible; }
-/* 这一步前后的思考 / 簇尾挂不出去的那一组：都只留一层滚动（内容走 NoteBody 的 bare 裸排） */
-.live-think { padding: 8px 12px; max-height: 180px; overflow-y: auto; }
-.live-think-label { margin: 0 0 4px; font-size: 11px; color: var(--app-text3); }
-.live-tail-btn { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;
-  border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.live-tail-body { margin: 2px 0 4px 22px; max-height: 220px; overflow-y: auto; }
-/* 多段连排时给段界：展开后看得出每一段从哪开始 */
-.think-seg + .think-seg { margin-top: 6px; padding-top: 6px; border-top: 0.5px solid var(--app-border); }
-.tl-group { display: flex; flex-direction: column; gap: 6px; }
-.tl-group.inCluster { margin-left: 12px; }
-.tl-group.inCluster .tl-group-body { gap: 0; padding: 0 0 0 8px; border-left: 2px solid var(--app-border); }
-.tl-group.inCluster .tool-card { border: 0; background: transparent; border-radius: 8px; }
-.tl-group.inCluster .tool-card .card-head { padding: 6px 8px; }
-.tl-group.inCluster .tool-card:active { background: var(--app-panel-2); }
-.tl-group.inCluster .card-body { padding: 0 8px 8px; }
-.tl-group-body { display: flex; flex-direction: column; gap: 6px; padding: 0 0 2px; }
-/* 行首序号：与簇头那个「已执行 N 个操作」同一把尺 */
-.tl-idx { flex: none; width: 18px; font-size: 11px; color: var(--app-text3);
-  font-variant-numeric: tabular-nums; text-align: right; }
-/* 行尾那一项与它的全文由共用组件带着（NoteTag / NoteBody），这里只把触屏那一档尺寸递过去 */
-.bubble { --note-tag-fs: 12px; --note-body-fs: 14px; --note-body-ml: 34px; }
-/* 簇尾那一段（还没调工具）自成一节：行壳与工具卡同款，只是没有工具名 */
-.note-head {
-  width: 100%; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: none;
-  background: transparent; cursor: pointer; text-align: left; color: var(--app-text2);
-  font-size: 13px; min-height: 40px; touch-action: manipulation;
-}
-.tool-card .card-head { padding: 8px 10px; }
-.tool-brief { font-family: "SF Mono", Menlo, monospace; font-size: 12px; color: var(--app-text3); background: transparent; overflow: hidden; text-overflow: ellipsis; max-width: 40%; white-space: nowrap; }
-/* 派遣那一支正在跑的第几步：卡头那行本来就会折行，这一条给它自己的主色 */
-.tool-live { font-size: 12px; color: var(--app-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.io-label { font-size: 12px; color: var(--app-text3); margin: 8px 0 4px; }
-.io-pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--app-code-bg); font-family: "SF Mono", Menlo, monospace; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
-.io-pre.live { border-left: 2px solid var(--app-accent); }
-.io-err { color: var(--app-danger-text); }
-.tool-line { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
-.tool-line-name { font-size: 13px; }
-
-/* 智能体提问（askUser）待答态由 MobileChatPage 的 m-askp 面板承载，气泡内不再渲染提问卡 */
-
-/* askUser 问答记录由共用组件 AskRecordCard 承载（自带折叠头与样式）。
-   两处宿主内边距不同，用 :deep 分别覆盖，让折叠头与各自的卡片头左右对齐：
-   ① .tool-card 内的直接子节点 → 对齐 .card-head 的 10px 12px；
-   ② 兜底分支在 .card-body（已有 12px padding）内 → 只需清零自身外边距。 */
-.tool-card :deep(.ask-rec) { --ask-rec-pad: 10px 12px; margin: 0 0 4px; }
-.tool-card :deep(.ask-rec-body) { padding: 4px 12px 0; }
-.card-body :deep(.ask-rec) { margin: 0 0 8px; }
-.card-body :deep(.ask-rec-body) { padding: 4px 0 0; }
-
-/* 咨询子对话卡同理：两处宿主内边距不同，让它与各自的卡片头左右对齐 */
-.tool-card :deep(.sa-chat) { --sa-chat-pad: 0 12px 10px; }
-.card-body :deep(.sa-chat) { --sa-chat-pad: 0 0 10px; }
-
-.err-card { border: 1px solid var(--app-danger-border); background: var(--app-danger-weak); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.err-card.net { border-color: var(--app-warn-border); background: var(--app-warn-weak); }
-.err-head { font-size: 13px; color: var(--app-danger-text); display: flex; align-items: center; gap: 6px; }
-.err-card.net .err-head { color: var(--app-warn-text); }
-.err-tip { font-size: 12px; color: var(--app-text2); }
-
-.approval { border: 1px solid var(--app-warn-border); border-left: 3px solid #dda23f; background: var(--app-warn-weak); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-.approval.flash { animation: approvalFlash 1.6s ease-out; }
-@keyframes approvalFlash {
-  0% { box-shadow: 0 0 0 0 rgba(199, 124, 20, .42); }
-  28% { box-shadow: 0 0 0 5px rgba(199, 124, 20, .18); }
-  100% { box-shadow: 0 0 0 0 rgba(199, 124, 20, 0); }
-}
-.approval-head { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.approval-src { flex: 0 0 auto; font-size: 10px; color: var(--app-text2); background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
-.approval-warn { color: #b07818; flex: 0 0 auto; }
-.approval-lead { font-size: 13px; font-weight: 600; color: var(--app-warn-text); white-space: nowrap; }
-.approval-tool { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.approval-raw { font-size: 10.5px; color: var(--app-text3); font-family: "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34%; }
-.approval-clock { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--app-warn-text); background: var(--app-panel); border: 1px solid var(--app-warn-border); border-radius: 5px; padding: 1px 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.approval-clock.over { color: var(--app-text3); background: var(--app-panel-2); border-color: var(--app-border); }
-/* 「为什么问」：一句话，读得懂，弱化在参数块之上 */
-.approval-why { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--app-warn-text); }
-.approval-actions { display: flex; align-items: center; gap: 8px; width: 100%; }
-.approval-hint { font-size: 11.5px; color: var(--app-text3); margin-right: auto; }
-/* 会话级放行：动作行下面一行弱链接，点按面积仍按触屏最小高 */
-.approval-allowall { display: block; margin: 4px 0 0 auto; padding: 6px 0; background: none; border: none; color: var(--app-text2); font-size: 12px; text-decoration: underline; touch-action: manipulation; }
-.approval-allowall:disabled { color: var(--app-text3); text-decoration: none; }
-.btn-primary { border: none; border-radius: 8px; background: var(--app-accent); color: #fff; font-size: 13px; padding: 8px 14px; min-height: 36px; touch-action: manipulation; }
-.btn-primary:disabled { background: var(--app-accent-disabled); }
-.btn-ghost { border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel); color: var(--app-text2); font-size: 13px; padding: 8px 14px; min-height: 36px; display: inline-flex; align-items: center; gap: 5px; touch-action: manipulation; }
-.btn-ghost:active { color: var(--app-accent); border-color: var(--app-accent); }
-
-.warn-bar { border: 1px solid var(--app-warn-border); background: var(--app-warn-weak); color: var(--app-warn-text); border-radius: 8px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
-
-.rt-terms { font-size: 12px; color: var(--app-text3); margin-bottom: 6px; }
-.rt-ref { padding: 8px 0; border-top: 1px dashed var(--app-border); font-size: 12px; color: var(--app-text2); cursor: pointer; }
-/* 来源多时限高内部滚动：窄屏一屏本就不高，十几条片段会把下面的追问建议整个推出视野 */
-.rt-body { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
-.rt-ref-tag { color: var(--app-accent); font-weight: 600; margin-right: 4px; }
-.rt-origin { font-size: 11px; color: var(--app-accent); border: 1px solid var(--app-accent-border); border-radius: 4px; padding: 0 4px; margin-right: 4px; }
-.rt-snip { color: var(--app-text3); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
-/* 脚本扇出清单（P3b）与分支回报全文（P3a）：窄屏一行一次子调用，摘要自己换行 */
-.fan-list { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 6px; font-size: 12px; }
-.fan-row { display: grid; grid-template-columns: 18px 84px 56px 1fr; gap: 6px; align-items: baseline; }
-.fan-row.err .fan-name, .fan-row.err .fan-brief { color: var(--app-danger); }
-/* 在途那条（实时面板）：还没有结果可摘要，用主色标出"正在跑" */
-.fan-row.run .fan-name, .fan-row.run .fan-dur { color: var(--app-accent); }
-/* 额度/并发上限/交付数一行 */
-.fan-budget { color: var(--app-text3); font-size: 11px; margin: 3px 0 6px; }
-.fan-run { color: var(--app-warn); font-size: 11px; }
-.run-board { color: var(--app-accent); font-size: 11px; }
-.fan-idx { color: var(--app-text3); text-align: right; font-variant-numeric: tabular-nums; }
-.fan-name { color: var(--app-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fan-dur { color: var(--app-text3); font-variant-numeric: tabular-nums; }
-.fan-brief { color: var(--app-text3); overflow-wrap: anywhere; }
-
-.related { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.related-tag { border: 1px solid var(--app-border); background: var(--app-panel); color: var(--app-accent); border-radius: 999px; padding: 6px 12px; font-size: 13px; min-height: 34px; touch-action: manipulation; }
-
-.ver-switch { display: inline-flex; align-items: center; border: 1px solid var(--app-border); border-radius: 8px; overflow: hidden; margin-right: 4px; }
-.ver-btn { width: 34px; height: 34px; border: none; background: var(--app-panel); color: var(--app-text2); font-size: 16px; touch-action: manipulation; }
-/* 触屏热区：操作行、版本切换 ‹ ›、推荐标签都是**密集成排**的钮，只补高度不补宽度——
-   横向对扩会让后渲染的那颗盖住前一颗的外侧半区，点上去没反应。视觉尺寸一律不动。 */
-.act-btn, .ver-btn, .related-tag { position: relative; }
-.act-btn::after, .ver-btn::after, .related-tag::after {
-  content: ''; position: absolute; top: 50%; left: 0; right: 0;
-  height: 44px; transform: translateY(-50%);
-}
-.ver-btn:disabled { opacity: .35; }
-.ver-idx { font-size: 12px; color: var(--app-text3); padding: 0 4px; }
-</style>
+<style scoped src="./mobilechat/MobileMsgRow.css"></style>

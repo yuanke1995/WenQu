@@ -1,0 +1,169 @@
+/* 整页白底（对齐 ChatPage .chat2 的 background: var(--app-panel)）。
+   此前用 --app-bg（灰）导致观感整体偏暗：输入框的悬浮阴影浮在灰底上、
+   用户气泡的 --app-panel-2 浅灰几乎与背景同色 —— 这就是"看着不一样"的主因。 */
+.sc-page { display: flex; flex-direction: column; height: 100vh; background: var(--app-panel); }
+
+/* ---------- 头部 ---------- */
+.sc-head {
+  display: flex; gap: 12px; align-items: center; flex: none;
+  padding: 12px 20px; background: var(--app-panel);
+  border-bottom: 1px solid var(--app-border);
+}
+.sc-avatar { flex: none; display: flex; }
+.sc-head-t { min-width: 0; flex: 1; }
+.sc-name {
+  font-size: 15px; font-weight: 600; color: var(--app-text); line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 描述此前强制单行 nowrap：智能体描述普遍是一句话说明，截断成「问渠内置的知识库…」反而看不出能问什么。
+   放宽到两行，超出仍省略。 */
+.sc-desc {
+  font-size: 12.5px; color: var(--app-text3); margin-top: 2px; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sc-brand {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--app-text3); text-decoration: none;
+  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--app-border);
+}
+.sc-brand:hover { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); }
+
+/* ---------- 会话工具（历史对话 / 新对话）---------- */
+.sc-tools { flex: none; display: flex; align-items: center; gap: 6px; }
+.sc-tool {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--app-border);
+  background: transparent; color: var(--app-text2); cursor: pointer;
+  font-size: 12.5px; font-family: inherit; line-height: 1.4;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.sc-tool:hover:not(:disabled) { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); }
+.sc-tool:disabled { color: var(--app-text3); cursor: not-allowed; opacity: .55; }
+/* embed 紧凑模式：头部只剩这一行工具，右对齐收成小条 */
+.sc-head.mini { justify-content: flex-end; padding: 6px 10px; }
+
+/* 历史对话面板：节点由本页渲染（teleport 后 scoped 属性仍在），只出自己的列表样式 */
+.sc-hist { max-height: 320px; overflow-y: auto; }
+.sc-hist-item {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left;
+  padding: 8px 10px; border: none; border-radius: 8px; background: transparent;
+  cursor: pointer; font-family: inherit; color: var(--app-text);
+}
+.sc-hist-item:hover:not(:disabled) { background: var(--app-panel-2); }
+.sc-hist-item.cur { background: var(--app-accent-weak); }
+.sc-hist-item:disabled { cursor: not-allowed; opacity: .6; }
+.sc-hist-title {
+  font-size: 13px; line-height: 1.45; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sc-hist-meta { font-size: 11.5px; color: var(--app-text3); }
+.sc-hist-empty { padding: 12px 10px; font-size: 12.5px; color: var(--app-text3); text-align: center; }
+.sc-hist-err {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 6px; font-size: 12.5px; color: var(--app-danger-text);
+}
+.sc-hist-retry {
+  flex: none; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--app-danger-border);
+  background: var(--app-danger-weak); color: var(--app-danger-text); cursor: pointer;
+  font-size: 12px; font-family: inherit;
+}
+/* 清除入口：列表底部一条分隔 + 危险色整行按钮；点下去就地换成"问句 + 清除/取消" */
+.sc-hist-foot {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--app-border);
+}
+.sc-hist-clear {
+  flex: 1; min-width: 0; padding: 6px 8px; border: none; border-radius: 8px;
+  background: transparent; color: var(--app-danger-text); cursor: pointer;
+  font-size: 12.5px; font-family: inherit; text-align: center;
+}
+.sc-hist-clear:hover:not(:disabled) { background: var(--app-danger-weak); }
+.sc-hist-clear:disabled { opacity: .55; cursor: not-allowed; }
+.sc-hist-ask { flex: 1; min-width: 0; font-size: 12px; color: var(--app-text2); }
+.sc-hist-yes, .sc-hist-no {
+  flex: none; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-family: inherit; cursor: pointer;
+}
+.sc-hist-yes { border: 1px solid var(--app-danger-border); background: var(--app-danger-weak); color: var(--app-danger-text); }
+.sc-hist-no { border: 1px solid var(--app-border); background: transparent; color: var(--app-text2); }
+
+/* ---------- 消息区：与 ChatPage 同一套设计语言 ----------
+   之前分享页自创了另一套（用户蓝底 + AI 白底带边框 + 消息侧挂头像），
+   与主聊天页观感割裂。关键三条按 ChatPage 对齐：
+   ① 用户气泡是 --app-panel-2 浅灰底，不是主色蓝；
+   ② AI 消息**完全无气泡**（transparent + padding:0），正文直接排版；
+   ③ 消息块 max-width: min(94%, 860px) 居中，与 .input-box 同宽。 */
+.sc-list { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 32px 8px; }
+
+/* 空态 = ChatPage 的 .welcome：靠上（padding 72px 起），不垂直居中 */
+.sc-welcome { text-align: center; padding: 72px 20px 40px; }
+.sc-welcome-mark { display: block; margin: 0 auto; }
+.sc-welcome h2 { margin: 14px 0 6px; font-size: 16px; font-weight: 500; color: var(--app-text); }
+.sc-welcome p { color: var(--app-text3); margin: 0; font-size: 13px; line-height: 1.7; }
+
+
+
+
+@keyframes sc-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+
+
+
+/* 提问卡/计划卡顶替打字框时的外层：与 .ci 输入区同一套左右留白与断点，
+   卡片自身按 --chat-col 居中（见 ShareAskPanel / SharePlanPanel 的 max-width）。
+   没有这层，卡片就是 .sc-page 的整宽 flex 子项，宽屏下铺满整页、比正文宽一大截。 */
+.sc-panel-wrap { flex: none; padding: 10px 32px 14px; }
+.sc-page.embed .sc-panel-wrap { padding: 8px 12px; }
+.sc-page.embed-compact .sc-panel-wrap { padding: 6px 8px; }
+
+.sc-foot {
+  max-width: 860px; margin: 8px auto 0; display: flex; justify-content: space-between;
+  gap: 12px; font-size: 11.5px; color: var(--app-text3);
+}
+.sc-foot-hint { white-space: nowrap; }
+
+
+/* iframe 嵌入紧凑模式：无头部、小内边距、空态收紧（宿主给的框通常只有 420×640） */
+.sc-page.embed .sc-list { padding: 12px; }
+.sc-page.embed .sc-welcome { padding: 28px 12px 20px; }
+.sc-page.embed .sc-welcome h2 { font-size: 15px; margin-top: 10px; }
+/* 输入卡片本身归 ChatInput，这里只调它外层的间距（embed 的宿主框通常只有 420×640）。
+   组件根元素带本页的 scope id，所以 :deep() 能命中它，同时不必把 embed 的数值塞进共享组件 */
+.sc-page.embed :deep(.ci) { padding: 8px 12px; }
+.sc-page.embed :deep(.ci-drop) { inset: 6px 12px; }
+.sc-page.embed .sc-foot-hint { display: none; }
+/* no-tool=1：隐藏输入区工具条（附件/图片入口），纯问答挂件不给多余的点击面 */
+.sc-page.embed-notool :deep(.ci-toolbar) { display: none; }
+/* compact=1：小尺寸挂件的紧边距（列表与输入再收一档） */
+.sc-page.embed-compact .sc-list { padding: 8px; }
+.sc-page.embed-compact .sc-welcome { padding: 18px 8px 12px; }
+.sc-page.embed-compact :deep(.ci) { padding: 6px 8px; }
+
+
+/* ==================== 移动端窄屏（h5）====================
+   分享链接大量在微信/手机浏览器里打开，这页不走 AppLayout、此前零窄屏适配。
+   结构本身是 max-width + flex，天然不破版，这里只补三件事：
+   高度交给 --app-vh（键盘）、内边距收窄、触控热区。 */
+@media (max-width: 768px) {
+  /* 100vh 在 iOS 键盘弹起时不变 → 输入框被盖。用 --app-vh（视觉视口高，已扣键盘）；
+     宽屏不写该变量 → 回落 100vh，与改动前一致 */
+  .sc-page { height: 100vh; height: var(--app-vh, 100vh); }
+  /* iOS 上聚焦字号 <16px 的输入框会自动放大页面且不缩回。这条只对分享页成立：
+     /s/:token 不走移动壳（手机直接打开这一页），而主对话页的窄屏是「桌面窗口被拖窄」、
+     没有软键盘，所以 16px 不该塞进共享组件里去改主对话页。 */
+  .sc-page :deep(.composer-edit) { font-size: 16px; }
+  /* 面板槽与 .ci 输入区同款窄屏留白（10px 左右，与上面的 .sc-list 12px 各有出处） */
+  .sc-panel-wrap { padding: 8px 10px calc(10px + var(--sab, 0px)); }
+  .sc-head { padding: calc(10px + var(--sat, 0px)) 12px 10px; gap: 10px; }
+  .sc-desc { -webkit-line-clamp: 1; }
+  .sc-brand span { display: none; }
+  .sc-brand { padding: 5px 7px; }
+  /* 会话工具收成图标（窄屏头部要给名称留位），热区补到 34px */
+  .sc-tool-t { display: none; }
+  .sc-tool { padding: 7px 9px; font-size: 14px; }
+  .sc-list { padding: 14px 12px 8px; overscroll-behavior-y: contain; }
+  .sc-welcome { padding: 40px 8px 24px; }
+  .sc-foot { padding: 0 2px; }
+  .sc-foot-hint { display: none; }
+}

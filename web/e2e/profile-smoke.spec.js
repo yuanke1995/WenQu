@@ -35,6 +35,10 @@ const ROUTES = [
   },
   { match: (m, p) => p === '/agents', reply: () => json([]) },
   { match: (m, p) => p === '/session-shares', reply: () => json([]) },
+  // API 密钥面板（独立组件 ApiKeysPanel）：列表 + 接入漏斗 + 能力范围目录
+  { match: (m, p) => p === '/api-key/list', reply: () => json([]) },
+  { match: (m, p) => p === '/api-key/insights', reply: () => json(null) },
+  { match: (m, p) => p === '/api-key/scopes', reply: () => json({ all: ['chat', 'kb'], default: ['chat'] }) },
   { match: (m, p) => p === '/auth/me', reply: () => json({ user: 'u-smoke', username: '冒烟用户', avatar: '', role: 'user', admin: false, menus: [] }) },
   { match: (m, p) => p === '/config/public', reply: () => json({ ui: {} }) },
   { match: (m, p) => p === '/project/list', reply: () => json([]) },
@@ -98,7 +102,13 @@ test('个人设置页能开：导航 + 六个面板能切 + 深链直达', async
   await page.locator('.pf-nav-item').filter({ hasText: '分享管理' }).click()
   await expect(page.locator('.shm-card')).toBeVisible()
 
-  // 8) 深链直达最后一个面板（?panel= 与 watch 的接线）
+  // 8) API 密钥面板：工具条 + 空态（面板是独立组件，装配错位就整块消失）
+  await page.locator('.pf-nav-item').filter({ hasText: 'API 密钥' }).click()
+  await expect(page.locator('.akp .key-bar')).toBeVisible()
+  await expect(page.getByRole('button', { name: /创建 API Key/ })).toBeVisible()
+  await expect(page.getByText('还没有 API Key')).toBeVisible()
+
+  // 9) 深链直达最后一个面板（?panel= 与 watch 的接线）
   await page.goto('/profile?panel=security')
   await expect(page.getByText('当前密码')).toBeVisible()
 

@@ -1,0 +1,160 @@
+/* 键值面板专属样式随组件走；app-* 全局类来自 app.css */
+/* 窄窗口下 Key 表要横向滚动：macOS 悬浮式滚动条会直接画在最后一行上，
+   给滚动容器留底部空间，滚动条落在留白里，行内容不再被拦腰盖住 */
+.akp :deep(.ant-table-content),
+.akp :deep(.ant-table-body) { padding-bottom: 10px; }
+.key-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.key-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.key-bar-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+.key-stat { font-size: 12px; color: var(--app-text2); }
+.key-stat b { color: var(--app-text); font-weight: 600; }
+.key-dim { color: var(--app-text3); font-size: 12px; }
+/* 搜索框（与设置页其它面板同一形态） */
+.res-search { width: 220px; }
+.res-search :deep(.ant-input-affix-wrapper) { border-radius: 8px; }
+.res-search :deep(.ant-input-prefix) { margin-right: 6px; }
+.res-search-ic { color: var(--app-text3); font-size: 12px; }
+.app-btn.small { padding: 3px 10px; font-size: 11px; border-radius: 6px; margin-left: 10px; }
+.app-btn.small + .app-btn.small { margin-left: 8px; }
+/* 名称与状态标签同一行：inline-flex 垂直居中（inline-block 的基线对齐会让标签高低不齐） */
+.key-name-wrap { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.key-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key-tag { font-size: 11px; flex: none; line-height: 18px; }
+.key-prefix { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 22px; color: var(--app-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 明文整串都要看得见：不截断，在格内换行（48 字约 345px，列宽 230 装不下一行） */
+.key-prefix.plain { color: var(--app-text); white-space: normal; word-break: break-all; overflow: visible; text-overflow: clip; }
+/* Key 单元格：密文态 + 眼睛/复制（回显是敏感动作，图标做小、悬停才有着色） */
+/* flex 0 1 auto + min-width:0：code 不撑满整列（否则图标被推到列尾、中间空一大片），
+   明文超长时又能缩到内容以下换行，而不是把整列顶宽 */
+.key-cell { display: flex; align-items: flex-start; gap: 2px; min-width: 0; }
+.key-cell .key-prefix { flex: 0 1 auto; min-width: 0; }
+.key-mini {
+  border: none; background: transparent; color: var(--app-text3); cursor: pointer;
+  width: 22px; height: 22px; border-radius: 5px; flex: none; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+}
+.key-mini:hover { background: var(--app-accent-weak); color: var(--app-accent); }
+.key-mini:disabled { opacity: .5; cursor: wait; }
+/* 空态 */
+.key-empty { text-align: center; padding: 36px 20px; border: 1px dashed var(--app-border); border-radius: 8px; }
+.key-empty-title { font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+.key-empty-desc { font-size: 12px; color: var(--app-text3); margin-bottom: 14px; line-height: 1.7; }
+/* 如何使用 */
+.key-usage { margin-top: 16px; border-top: 1px solid var(--app-border); padding-top: 10px; }
+.fold-head { font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; }
+.fold-head:hover { color: var(--app-accent); }
+.fold-caret { display: inline-block; width: 12px; color: var(--app-text3); }
+/* 完整对接文档入口：折叠头右侧的次级链接，点它不翻折叠块 */
+.fold-head-link { float: right; font-weight: 400; font-size: 12px; color: var(--app-accent); cursor: pointer; }
+.key-usage-body { padding: 10px 0 0 12px; }
+.key-usage-label { font-size: 12px; color: var(--app-text2); margin-bottom: 6px; }
+/* 平台级 MCP 接入点：同一张卡里第二、三个 label 之间要留出间距，否则两块代码框贴成一片 */
+.mcp-entry { margin-top: 14px; }
+.mcp-entry .key-usage-label + .key-code + .key-usage-label { margin-top: 12px; }
+/* mcp.json 是多行 pre：.key-code 那套 code 选择器不管 pre，这里补上，并给右上角复制按钮让位 */
+.key-code-pre {
+  margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  line-height: 1.7; white-space: pre-wrap; word-break: break-all; color: var(--app-text);
+}
+.key-code { position: relative; background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 6px; padding: 10px 34px 10px 12px; }
+.key-code code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; color: var(--app-text); }
+.key-copy {
+  position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border: none; border-radius: 5px;
+  background: transparent; color: var(--app-text3); cursor: pointer; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.key-copy:hover { background: var(--app-accent-weak); color: var(--app-accent); }
+.key-copy-ok { color: var(--app-ok); }
+.key-usage-list { margin: 10px 0 0; padding-left: 18px; font-size: 12px; color: var(--app-text2); line-height: 1.9; }
+.key-usage-list code { background: var(--app-panel-2); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+/* 弹窗内 */
+.key-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.key-field-hint { margin-top: 6px; font-size: 12px; color: var(--app-text3); line-height: 1.6; }
+.key-self-bind { padding: 5px 10px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-panel-2); font-size: 12px; color: var(--app-text2); }
+.key-self-bind code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--app-text); }
+/* 能力范围勾选组：横排自动换行，勾选项之间留呼吸 */
+.key-scope-group { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.key-done-warn {
+  background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); color: var(--app-warn-text);
+  border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; line-height: 1.6;
+}
+.key-done-meta { font-size: 12px; color: var(--app-text2); margin-bottom: 8px; }
+.key-done-box {
+  position: relative; background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 6px;
+  padding: 12px 36px 12px 12px;
+}
+.key-done-box code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; color: var(--app-text); }
+/* MCP 调用审计 */
+.audit-summary { display: flex; gap: 16px; font-size: 12px; color: var(--app-text2); margin-bottom: 10px; flex-wrap: wrap; }
+.audit-summary b { font-weight: 600; color: var(--app-text); }
+.audit-summary b.ok { color: var(--app-ok); }
+.audit-summary b.bad { color: var(--app-danger); }
+.audit-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.audit-chip { font-size: 11px; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.audit-chip.agent { color: var(--app-accent); background: var(--app-accent-weak); }
+.audit-chip.platform { color: var(--app-warn-text); background: var(--app-warn-weak); }
+.audit-chip.outbound { color: var(--app-text2); background: var(--app-panel-2); }
+.audit-chip.pass { color: var(--app-ok); background: var(--app-ok-weak); }
+.audit-chip.fail { color: var(--app-danger); background: var(--app-danger-weak); }
+.audit-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.audit-pager { display: flex; align-items: center; gap: 12px; margin-top: 10px; justify-content: flex-end; }
+
+/* 用途模板与签发后自检 */
+.key-tpl-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.key-tpl {
+  height: 26px; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 6px;
+  background: var(--app-panel); color: var(--app-text2); font-size: 12px; cursor: pointer;
+}
+.key-tpl:hover { border-color: var(--app-accent-border); color: var(--app-accent); }
+.key-tpl.on { border-color: var(--app-accent); background: var(--app-accent-weak); color: var(--app-accent); font-weight: 600; }
+.key-selfcheck { margin-top: 14px; border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px; background: var(--app-panel-2); }
+.sc-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--app-text2); flex-wrap: wrap; }
+.sc-head b { color: var(--app-text); font-size: 13px; }
+.sc-head .app-link-btn { margin-left: auto; font-size: 12px; }
+.sc-head code { font-size: 11px; }
+.sc-body { margin-top: 8px; font-size: 12px; color: var(--app-text3); }
+.sc-body.err { color: var(--app-danger); line-height: 1.6; }
+.sc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; margin-top: 10px; }
+.sc-grid > div { display: flex; gap: 8px; font-size: 12px; min-width: 0; }
+.sc-grid span { color: var(--app-text3); flex: none; width: 62px; }
+.sc-grid b { color: var(--app-text); font-weight: 600; word-break: break-all; }
+.sc-hint { margin-top: 10px; font-size: 11.5px; color: var(--app-text3); line-height: 1.6; }
+.sc-hint code { font-size: 11px; }
+@media (max-width: 600px) { .sc-grid { grid-template-columns: 1fr; } }
+/* ==================== 接入漏斗 ==================== */
+/* 一条横向的信息带：左标题、中间四个 KPI、右侧展开。刻意不做成第二张表——
+   看板要能「一眼扫过」，表格已经用来管 Key 了 */
+.key-funnel {
+  border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2);
+  padding: 10px 12px; margin-bottom: 12px;
+}
+.kf-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.kf-title { font-size: 12.5px; font-weight: 600; color: var(--app-text); }
+.kf-kpi { font-size: 12px; color: var(--app-text2); }
+.kf-kpi b { color: var(--app-text); font-weight: 600; margin-left: 2px; }
+.kf-bad-text { color: var(--app-danger) !important; }
+.kf-bad { color: var(--app-danger); font-size: 11.5px; }
+.kf-toggle {
+  margin-left: auto; border: 1px solid var(--app-border); background: var(--app-panel);
+  color: var(--app-text2); font-size: 11.5px; padding: 2px 10px; border-radius: 6px;
+  cursor: pointer; height: 24px; font-family: inherit;
+}
+.kf-toggle:hover { border-color: var(--app-accent-border); color: var(--app-accent); }
+/* 趋势柱：容器固定高度，柱子从底部往上长（bad 在上当「失败帽」，ok 在下是主体） */
+.kf-trend { display: flex; align-items: flex-end; gap: 2px; height: 36px; margin-top: 10px; }
+.kf-bar-wrap { display: flex; flex-direction: column; justify-content: flex-end; flex: 1 1 0; min-width: 2px; max-width: 18px; }
+.kf-bar-ok { background: var(--app-accent); opacity: .55; border-radius: 1px; }
+.kf-bar-bad { background: var(--app-danger); opacity: .75; border-radius: 1px; }
+.kf-bar-empty { height: 1px; background: var(--app-border); }
+.kf-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; margin-top: 12px; border-top: 1px solid var(--app-border); padding-top: 10px; }
+.kf-col { min-width: 0; }
+.kf-col-title { font-size: 12px; font-weight: 500; color: var(--app-text); margin-bottom: 8px; }
+.kf-row { margin-bottom: 8px; min-width: 0; }
+.kf-row-head { display: flex; align-items: baseline; gap: 8px; }
+.kf-row-label { font-size: 12px; color: var(--app-text); }
+.kf-row-calls { font-size: 11.5px; color: var(--app-text3); margin-left: auto; flex: none; }
+.kf-row-hint { font-size: 11.5px; color: var(--app-text3); line-height: 1.6; margin-top: 2px; }
+.kf-row--ep { display: flex; align-items: baseline; gap: 8px; }
+.kf-ep { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--app-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kf-empty-line { font-size: 12px; color: var(--app-text3); }
+@media (max-width: 720px) { .kf-body { grid-template-columns: 1fr; } }
