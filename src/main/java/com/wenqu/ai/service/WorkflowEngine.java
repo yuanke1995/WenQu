@@ -77,7 +77,7 @@ public class WorkflowEngine {
 
     /** 节点级 LLM 超时（config.timeoutSeconds，1~3600；未声明用默认 600） */
     private static int llmTimeoutSeconds(WorkflowDsl.Node n) {
-        return cfgInt(n, "timeoutSeconds", LLM_DEFAULT_TIMEOUT_SECONDS, 1, 3600);
+        return WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", LLM_DEFAULT_TIMEOUT_SECONDS, 1, 3600);
     }
 
     /** 变量引用语法：{{nodeId.key}}（与校验器/表达式求值器同一口径） */
@@ -285,7 +285,7 @@ public class WorkflowEngine {
             // 并发可视化：节点开始事件（重试不重复回调；挂起/短路重放的节点不回调——它们不是"开始"）
             if (ctx != null) ctx.nodeStart(n.getId(), n.getType());
             Map<String, Object> inputSnapshot = ctx == null ? Map.of() : inputSnapshot(n, ctx, state);
-            int attempts = cfgInt(n, "retries", 0, 0, 3) + 1;
+            int attempts = WorkflowNodeConfig.cfgInt(n, "retries", 0, 0, 3) + 1;
             Exception last = null;
             final long startMs = ctx == null ? 0 : t0 - ctx.t0;   // 执行起点偏移：历史页并行段重建用
             for (int attempt = 1; attempt <= attempts; attempt++) {
@@ -360,30 +360,10 @@ public class WorkflowEngine {
     }
 
     /** 配置里声明的输入键（cfg.key）取值；未填且必填 → fail-loud（错误信息带节点 id） */
-    private static String cfgStr(WorkflowDsl.Node n, String key, boolean required) {
-        Object v = n.getConfig() == null ? null : n.getConfig().get(key);
-        String s = v == null ? "" : String.valueOf(v).trim();
-        if (required && s.isEmpty()) {
-            throw new BizException("节点「" + n.getId() + "」缺少必填配置 " + key);
-        }
-        return s;
-    }
 
     /** 整数配置（缺省默认值 + 范围钳制） */
-    private static int cfgInt(WorkflowDsl.Node n, String key, int dft, int min, int max) {
-        Object v = n.getConfig() == null ? null : n.getConfig().get(key);
-        int val = v instanceof Number num ? num.intValue() : dft;
-        return Math.max(min, Math.min(max, val));
-    }
 
     /** 布尔配置：true/1 均视为开（画布开关落 boolean，手写 DSL 可能给 "1"/"true"） */
-    private static boolean cfgBool(WorkflowDsl.Node n, String key, boolean dft) {
-        Object v = n.getConfig() == null ? null : n.getConfig().get(key);
-        if (v == null) return dft;
-        if (v instanceof Boolean b) return b;
-        String s = String.valueOf(v).trim().toLowerCase();
-        return "true".equals(s) || "1".equals(s);
-    }
 
     /**
      * LLM 节点：渲染 prompt → ChatClient 调用（模型引用已在 run 前 assertUsable 并解析进 ctx）。
@@ -395,7 +375,7 @@ public class WorkflowEngine {
      */
     private Function<OverAllState, NodeOut> llmBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
-            String prompt = render(cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
+            String prompt = render(WorkflowNodeConfig.cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
             boolean stream = ctx != null && ctx.tokenSink != null;
             if (stream) {
                 try {
@@ -534,9 +514,9 @@ public class WorkflowEngine {
      */
     private Function<OverAllState, NodeOut> retrievalBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
-            String query = render(cfgStr(n, "query", true), ref -> resolveRef(ref, ctx, state));
-            Collection<String> kbIds = kbIdsOf(n);
-            int topK = cfgInt(n, "topK", 5, 1, MAX_TOPK);
+            String query = render(WorkflowNodeConfig.cfgStr(n, "query", true), ref -> resolveRef(ref, ctx, state));
+            Collection<String> kbIds = WorkflowNodeConfig.kbIdsOf(n);
+            int topK = WorkflowNodeConfig.cfgInt(n, "topK", 5, 1, MAX_TOPK);
             // adaptiveTopK=true：节点按 topK 截断，权限剔掉的名额会让节点结果直接变少，补采后由 topK 再裁剪
             List<Hit> hits = withReplay(ctx, () -> retrievalService.search(query, null, kbIds, true));
             if (hits == null) hits = List.of();
@@ -689,15 +669,6 @@ public class WorkflowEngine {
     }
 
     /** config.kbIds：JSON 数组 → Collection；空/null → null（全局检索） */
-    private static Collection<String> kbIdsOf(WorkflowDsl.Node n) {
-        Object v = n.getConfig() == null ? null : n.getConfig().get("kbIds");
-        if (!(v instanceof List<?> list) || list.isEmpty()) return null;
-        List<String> ids = new ArrayList<>();
-        for (Object o : list) {
-            if (o != null && !String.valueOf(o).isBlank()) ids.add(String.valueOf(o).trim());
-        }
-        return ids.isEmpty() ? null : ids;
-    }
 
     // ----条件路由（condition 原语义 + loop 计数闸共用一个节点体）----
 
@@ -713,7 +684,7 @@ public class WorkflowEngine {
             Integer loopCount = null;
             Map<String, Object> output = new LinkedHashMap<>();
             if (isLoop) {
-                int maxLoops = cfgInt(n, "maxLoops", 5, 1, 100);
+                int maxLoops = WorkflowNodeConfig.cfgInt(n, "maxLoops", 5, 1, 100);
                 int count = 1;
                 try {
                     Object prev = state.value(nsKey(n.getId(), "loopCount")).orElse(null);
@@ -896,22 +867,22 @@ public class WorkflowEngine {
     private Function<OverAllState, NodeOut> httpBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
             Secrets secrets = new Secrets(ctx);   // 本次执行的凭据解析器（明文只活在这里）
-            String method = cfgStr(n, "method", false).toUpperCase(Locale.ROOT);
+            String method = WorkflowNodeConfig.cfgStr(n, "method", false).toUpperCase(Locale.ROOT);
             if (method.isEmpty()) method = "GET";
             if (!List.of("GET", "POST", "PUT", "DELETE").contains(method)) {
                 throw new BizException("节点「" + n.getId() + "」不支持的 HTTP 方法：" + method);
             }
             // URL/请求头/请求体三处都支持 {{credential:名称}}：解析成明文出站，模板本身留在 DSL 里
-            String url = secrets.resolve(render(cfgStr(n, "url", true), ref -> resolveRef(ref, ctx, state)), n.getId());
+            String url = secrets.resolve(render(WorkflowNodeConfig.cfgStr(n, "url", true), ref -> resolveRef(ref, ctx, state)), n.getId());
             URI uri;
             try {
                 uri = URI.create(url.trim());
             } catch (Exception e) {
                 throw new BizException("节点「" + n.getId() + "」URL 不合法：" + secrets.redact(url));
             }
-            int timeoutMs = cfgInt(n, "timeoutMs", 15_000, 1_000, 60_000);
+            int timeoutMs = WorkflowNodeConfig.cfgInt(n, "timeoutMs", 15_000, 1_000, 60_000);
             // 渲染抓取模式（SPA）：不走 Java HttpClient，改在沙盒里用 Playwright 无头浏览器执行 JS 后取 DOM
-            if (cfgBool(n, "render", false)) {
+            if (WorkflowNodeConfig.cfgBool(n, "render", false)) {
                 return renderFetch(n, ctx, uri, timeoutMs);
             }
             Map<String, String> headers = new LinkedHashMap<>();
@@ -932,7 +903,7 @@ public class WorkflowEngine {
                 }
             }
             String reqBody = "GET".equals(method) ? null
-                    : secrets.resolve(render(cfgStr(n, "body", false), ref -> resolveRef(ref, ctx, state)), n.getId());
+                    : secrets.resolve(render(WorkflowNodeConfig.cfgStr(n, "body", false), ref -> resolveRef(ref, ctx, state)), n.getId());
 
             HttpClient client = HttpClient.newBuilder()
                     .version(HttpClient.Version.HTTP_1_1)   // 明文 http 的 h2c 升级坑，钉死 HTTP/1.1
@@ -1022,12 +993,12 @@ public class WorkflowEngine {
             if (!configService.getBoolean("tool.sandbox.enabled")) {
                 throw new BizException("节点「" + n.getId() + "」代码执行依赖沙盒，请先在设置页开启「沙盒 API 与工作流节点」（tool.sandbox.enabled）");
             }
-            String lang = cfgStr(n, "language", true).toLowerCase(Locale.ROOT);
+            String lang = WorkflowNodeConfig.cfgStr(n, "language", true).toLowerCase(Locale.ROOT);
             if (!List.of("python", "node").contains(lang)) {
                 throw new BizException("节点「" + n.getId() + "」仅支持 python / node（当前 " + lang + "）");
             }
-            String code = cfgStr(n, "code", true);
-            int timeoutSeconds = cfgInt(n, "timeoutSeconds", 60, 1, 300);
+            String code = WorkflowNodeConfig.cfgStr(n, "code", true);
+            int timeoutSeconds = WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", 60, 1, 300);
             String file = "/tmp/wf_" + n.getId() + "_" + System.currentTimeMillis() + ("python".equals(lang) ? ".py" : ".js");
             String cmd = ("python".equals(lang) ? "python3 " : "node ") + file;
             // 上游数据注入：开始节点入参（裸键，如 question）+ 各节点输出（wf:<id>.<key>）序列化成 JSON，
@@ -1075,9 +1046,9 @@ public class WorkflowEngine {
      */
     private Function<OverAllState, NodeOut> subagentBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
-            String agentId = cfgStr(n, "agentId", true);
-            String prompt = render(cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
-            String modelRef = cfgStr(n, "modelRef", false);   // 空 → 走触发者个人默认（管线内解析）
+            String agentId = WorkflowNodeConfig.cfgStr(n, "agentId", true);
+            String prompt = render(WorkflowNodeConfig.cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
+            String modelRef = WorkflowNodeConfig.cfgStr(n, "modelRef", false);   // 空 → 走触发者个人默认（管线内解析）
             Agent agent = withReplay(ctx, () -> agentService.resolveForTurn(agentId, null));
             if (agent == null) {
                 throw new BizException("节点「" + n.getId() + "」智能体不存在或对当前用户不可见");
@@ -1156,8 +1127,8 @@ public class WorkflowEngine {
                 trace.put("decision", decision ? "approved" : "rejected");
                 return new NodeOut(output, null, null, trace);
             }
-            String prompt = render(cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
-            int timeoutSeconds = cfgInt(n, "timeoutSeconds", 120, 30, 86_400);
+            String prompt = render(WorkflowNodeConfig.cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
+            int timeoutSeconds = WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", 120, 30, 86_400);
             ToolApproval rec = new ToolApproval();
             rec.setId(java.util.UUID.randomUUID().toString());
             rec.setSessionId(ctx.runId);                 // 审批记录的 sessionId 语义 = 工作流运行 id
@@ -1181,7 +1152,7 @@ public class WorkflowEngine {
     /** 模板/变量聚合节点：多路输出拼 prompt——纯文本渲染，输出 {text}（多视角并行的汇总场景） */
     private Function<OverAllState, NodeOut> templateBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
-            String text = render(cfgStr(n, "template", true), ref -> resolveRef(ref, ctx, state));
+            String text = render(WorkflowNodeConfig.cfgStr(n, "template", true), ref -> resolveRef(ref, ctx, state));
             return NodeOut.of(Map.of("text", text));
         };
     }
@@ -1200,12 +1171,12 @@ public class WorkflowEngine {
      */
     private Function<OverAllState, NodeOut> kbWriteBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
-            String kbId = cfgStr(n, "kbId", true);
-            String mode = cfgStr(n, "mode", false);
+            String kbId = WorkflowNodeConfig.cfgStr(n, "kbId", true);
+            String mode = WorkflowNodeConfig.cfgStr(n, "mode", false);
             boolean update = "update".equalsIgnoreCase(mode);
-            String title = render(cfgStr(n, "title", !update), ref -> resolveRef(ref, ctx, state));
-            String content = render(cfgStr(n, "content", true), ref -> resolveRef(ref, ctx, state));
-            String docIdRef = render(cfgStr(n, "docId", false), ref -> resolveRef(ref, ctx, state));
+            String title = render(WorkflowNodeConfig.cfgStr(n, "title", !update), ref -> resolveRef(ref, ctx, state));
+            String content = render(WorkflowNodeConfig.cfgStr(n, "content", true), ref -> resolveRef(ref, ctx, state));
+            String docIdRef = render(WorkflowNodeConfig.cfgStr(n, "docId", false), ref -> resolveRef(ref, ctx, state));
             com.wenqu.ai.model.AiDocument doc = withReplay(ctx, () -> {
                 try {
                     return documentService.ingestText(title, content, kbId, mode, docIdRef);
@@ -1305,8 +1276,8 @@ public class WorkflowEngine {
      */
     private Function<OverAllState, NodeOut> mcpBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
         return state -> {
-            String server = cfgStr(n, "server", true);
-            String tool = cfgStr(n, "tool", true);
+            String server = WorkflowNodeConfig.cfgStr(n, "server", true);
+            String tool = WorkflowNodeConfig.cfgStr(n, "tool", true);
             Map<String, Object> args = renderArgs(n, ctx, state);
             List<org.springframework.ai.tool.ToolCallback> callbacks =
                     withReplay(ctx, () -> mcpClientService.toolCallbacks(ctx.uid, Set.of(server)));
