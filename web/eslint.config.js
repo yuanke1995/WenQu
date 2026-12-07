@@ -21,7 +21,6 @@ const GRANDFATHERED = [
   // 超大文件（只超行数，没有其它错误）
   'src/components/ApiKeysPanel.vue',
   'src/components/KnowledgeGraphModal.vue',
-  'src/views/ProfilePage.vue',
   'src/views/SkillsPage.vue',
 
   // 由 `eslint . -f json` 实测生成：本次引入规则前就已存在违规的 96 个文件。

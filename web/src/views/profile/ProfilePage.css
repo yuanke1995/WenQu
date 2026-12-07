@@ -1,0 +1,484 @@
+/* ---- 通知方式：两行卡片（系统级推送 / 邮件），状态徽标 + 一句副文案 + 行尾操作 ---- */
+.np-ways { margin-top: 12px; border: 1px solid var(--app-border); border-radius: 10px; overflow: hidden; }
+.np-way { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.np-way + .np-way { border-top: 1px solid var(--app-border); }
+.np-way-ic {
+  width: 30px; height: 30px; flex: none; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--app-border); border-radius: 9px;
+  background: var(--app-panel-2); color: var(--app-text2);
+}
+.np-way-main { min-width: 0; flex: 1; }
+.np-way-name { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--app-text); }
+.np-way-sub { margin-top: 3px; font-size: 11px; line-height: 1.55; color: var(--app-text3); }
+/* 状态徽标：开启用绿，未开启保持弱灰（红色会让「没开推送」看着像故障） */
+.np-badge {
+  flex: none; font-size: 10px; font-weight: 400; line-height: 1; padding: 3px 6px;
+  border: 1px solid var(--app-border); border-radius: 999px;
+  background: var(--app-panel-2); color: var(--app-text3); white-space: nowrap;
+}
+.np-badge.on { background: var(--app-ok-weak); border-color: #cfe9db; color: #1a7f4b; }
+.np-way-acts { flex: none; display: flex; align-items: center; gap: 8px; }
+.np-way-acts :deep(.ant-input) { width: 200px; }
+
+/* 收哪些类：开关 + 图标 + 标签成行，行尾是可选的邮件开关；窄屏自动换列 */
+.np-groups { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.np-group { border: 1px solid var(--app-border); border-radius: 8px; overflow: hidden; }
+.np-group-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--app-panel-2); }
+/* 分组的语义色小圆点：待处理 / 异常 / 完成一眼分得开，标题本身不必染色 */
+.np-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--app-text3); }
+.np-dot.tone-warn { background: var(--app-warn); }
+.np-dot.tone-err { background: var(--app-danger); }
+.np-dot.tone-ok { background: var(--app-ok); }
+.np-group-title { font-size: 12px; font-weight: 600; color: var(--app-text); }
+.np-group-count { font-size: 11px; color: var(--app-text3); }
+.np-collapsed-tag { font-size: 11px; color: var(--app-text3); }
+.np-group-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.np-group .np-grid { padding: 10px; }
+.np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
+.np-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--app-text); min-width: 0; }
+/* 已静音整行压暗：静音是「我不想收到」，行内控件同步变弱比只看开关更直观 */
+.np-item.muted .np-item-label, .np-item.muted .np-ic { opacity: .45; }
+/* 标签单行截断：长标签挤走行尾邮件开关会让两列参差不齐 */
+.np-item-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-field-main { min-width: 0; }
+.np-field-main .pf-sub-hint { margin: 2px 0 0; }
+.np-head-acts { flex: none; display: inline-flex; align-items: center; gap: 10px; }
+/* 「只看已静音」筛选芯片：与链接按钮同排，做成可勾选的胶囊以示「这是一个筛选」 */
+.np-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
+  border: 1px solid var(--app-border); border-radius: 999px; background: transparent;
+  font: inherit; font-size: 11px; color: var(--app-text2); cursor: pointer;
+}
+.np-chip:hover { border-color: var(--app-accent-border); color: var(--app-text); }
+.np-chip.on { border-color: var(--app-accent-border); background: var(--app-accent-weak); color: var(--app-text); }
+.np-chip-box {
+  width: 12px; height: 12px; flex: none; position: relative;
+  border: 1px solid var(--app-border-strong); border-radius: 3px; background: var(--app-panel);
+}
+.np-chip.on .np-chip-box { background: var(--app-accent); border-color: var(--app-accent); }
+.np-chip.on .np-chip-box::after {
+  content: '✓'; position: absolute; inset: 0; color: #fff; font-size: 9px; line-height: 12px; text-align: center;
+}
+/* 邮件开关：行尾信封图标按钮。与站内开关同形会分不清谁是谁；
+   开启态只着色不放大，避免整排出现第二列「主开关」的视觉噪音 */
+.np-mail-wrap { margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: flex-end; }
+.np-mail {
+  width: 22px; height: 22px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  color: var(--app-text3); font-size: 14px; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.np-mail:hover { background: var(--app-accent-weak); color: var(--app-text); }
+.np-mail.on { background: var(--app-accent-weak); border-color: var(--app-accent-border); color: var(--app-accent); }
+.np-mail:focus-visible { outline: 2px solid var(--app-accent-border); outline-offset: 1px; }
+/* 锁定（已静音 / 未填邮箱）：只压暗，不隐藏——让用户看得到有这一项以及为什么用不了 */
+.np-mail.off { opacity: .3; cursor: not-allowed; }
+.np-mail.off:hover { background: transparent; color: var(--app-text3); }
+.np-ic { font-size: 15px; flex: none; }
+.np-ic.ok { color: var(--app-ok); }
+.np-ic.err { color: var(--app-danger); }
+.np-ic.warn { color: var(--app-warn); }
+.np-foot-note { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--app-border); font-size: 11px; line-height: 1.6; color: var(--app-text3); }
+
+.pf-body { flex: 1; min-height: 0; display: flex; }
+.pf-page-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pf-page-sub { margin: 0; font-size: 12px; color: var(--app-text3); }
+.pf-nav {
+  width: 168px; flex: none; border-right: 1px solid var(--app-border); background: var(--app-panel);
+  padding: 12px 10px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+}
+.pf-nav-group { display: flex; flex-direction: column; gap: 2px; }
+/* 分组小标题：只做扫读锚点，弱色调、不可点击 */
+.pf-nav-group-title {
+  padding: 0 10px 5px; font-size: 11px; color: var(--app-text3);
+  letter-spacing: .02em; user-select: none;
+}
+.pf-nav-item {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px 7px 12px; border-radius: 8px; font-size: 13px;
+  color: var(--app-text2); cursor: pointer; border: none; background: transparent; text-align: left;
+  transition: background .15s, color .15s;
+}
+.pf-nav-item:hover { background: var(--app-accent-weak); color: var(--app-text); }
+.pf-nav-item.active { background: var(--app-accent-weak); color: var(--app-text); font-weight: 500; }
+/* 选中项左侧短竖条：只靠浅底在长列表里不够显眼 */
+.pf-nav-item.active::before {
+  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--app-accent);
+}
+.pf-nav-icon { flex: none; font-size: 14px; color: var(--app-text3); transition: color .15s; }
+.pf-nav-item:hover .pf-nav-icon, .pf-nav-item.active .pf-nav-icon { color: var(--app-accent); }
+.pf-nav-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-content { flex: 1; min-width: 0; overflow-y: auto; padding: 14px 20px 24px; }
+.pf-card { max-width: 640px; padding: 18px 20px; }
+/* API 密钥面板：表格比其它个人设置卡宽，不限 640 上限（内边距与 pf-card 一致）。
+   8 列定宽合计 948 + 名称列，内容框要 1060 才不用横向滚动 */
+.akp-card { max-width: 1240px; padding: 18px 20px; }
+.pf-panel-head { margin-bottom: 16px; }
+.pf-panel-head .app-card-title { margin-bottom: 3px; }
+.pf-panel-sub { margin: 0; font-size: 12px; color: var(--app-text3); line-height: 1.6; }
+.pf-sub-hint { font-size: 11px; color: var(--app-text3); margin: 10px 0 0; }
+.pf-row { display: flex; align-items: center; gap: 10px; }
+/* 即时保存的进行中提示：选择器在 PUT 期间只是变灰，不写一句看不出「在等什么」 */
+.pf-saving-tip { margin: 0; white-space: nowrap; }
+/* 昵称输入框：PC 定宽 280（与保存按钮并排）；窄屏改全宽（见下方 768 块） */
+.pf-nick-input { width: 280px; }
+/* 表单最大宽度：PC 上限避免长行难读；窄屏取消（见下方 768 块） */
+.pf-form { max-width: 360px; }
+.pf-err { color: var(--app-danger); font-size: 12px; margin: 0 0 8px; }
+
+/* 头像区：左预览（可直接点击换图）+ 右侧身份、按钮与说明 */
+.pf-identity { display: flex; align-items: flex-start; gap: 18px; padding-bottom: 18px; }
+.pf-avatar-btn {
+  position: relative; flex: none; padding: 0; border: none; border-radius: 50%;
+  background: transparent; cursor: pointer; line-height: 0;
+}
+.pf-avatar-btn:disabled { cursor: default; }
+/* 悬浮遮罩：提示头像是可点击的换图入口，同时不改变圆形裁切 */
+.pf-avatar-mask {
+  position: absolute; inset: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .4); color: #fff; font-size: 20px;
+  opacity: 0; transition: opacity .15s;
+}
+.pf-avatar-btn:hover .pf-avatar-mask,
+.pf-avatar-btn:focus-visible .pf-avatar-mask { opacity: 1; }
+.pf-identity-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+.pf-identity-name {
+  font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--app-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pf-identity-state { font-size: 12px; color: var(--app-text3); }
+.pf-identity-main .pf-sub-hint { margin: 0; }
+.pf-op-row { display: flex; align-items: center; gap: 8px; }
+/* ghost 按钮 disabled 时全局样式不降透明度，这里补上，避免「恢复昵称首字」看着仍可点 */
+.pf-identity-main .app-btn.ghost:disabled { opacity: .45; color: var(--app-text3); }
+
+/* 分区：图标 / 昵称 / 账号信息各自成块，用分隔线分层级 */
+.pf-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--app-border); }
+.pf-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.pf-section-head .pf-sub-hint { margin: 2px 0 0; }
+.pf-label { font-size: 12px; font-weight: 500; color: var(--app-text); }
+.pf-count { flex: none; font-size: 11px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
+.pf-meta-right { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.pf-dirty {
+  font-size: 11px; line-height: 1; color: var(--app-warn-text); background: var(--app-warn-weak);
+  border: 1px solid var(--app-warn-border); border-radius: 4px; padding: 3px 6px;
+}
+.pf-account-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-account-value {
+  min-width: 0; max-width: 100%;
+  font-family: var(--app-font-mono, ui-monospace, monospace); font-size: 12px;
+  color: var(--app-text2); background: var(--app-panel-2);
+  border: 1px solid var(--app-border); border-radius: 4px; padding: 2px 7px;
+  overflow-wrap: anywhere;
+}
+.pf-account-row .pf-sub-hint { margin: 0; }
+
+/* 分区间距（通知面板沿用旧类名） */
+.pf-field { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--app-border); }
+.pf-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.pf-field-head .pf-sub-hint { margin: 0; }
+/* 个人可覆盖字段的问号说明（与设置页同一份 tips 文案） */
+.pf-tip-icon { font-size: 12px; color: var(--app-text3); cursor: help; }
+
+/* ---- 问答偏好：按用途分块（默认模型 / 检索 / 联网搜索），块内一行一项，块间用分隔线 ---- */
+.pf-grp + .pf-grp { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--app-border); }
+.pf-grp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.pf-grp-head-main { min-width: 0; }
+.pf-grp-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--app-text); display: flex; align-items: center; gap: 6px; }
+.pf-grp-hint { margin: 3px 0 0; font-size: 11px; line-height: 1.6; color: var(--app-text3); }
+.pf-grp-body { display: flex; flex-direction: column; gap: 12px; }
+.pf-grp-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.pf-grp-foot .pf-grp-hint { margin: 0; }
+.pf-fld { min-width: 0; }
+.pf-fld-head { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; }
+.pf-fld-note { margin: 5px 0 0; font-size: 11px; line-height: 1.55; color: var(--app-text3); }
+/* 高级配置：两列排（窄屏回落单列），长字段（地址/请求体）吃满整行 */
+.pf-fld-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.pf-ctl { max-width: 100%; }
+.pf-ctl-sm { width: 160px; }
+.pf-ctl-block { width: 100%; }
+.pf-secret.is-masked :deep(input) { -webkit-text-security: disc; }
+.pf-secret-eye { display: inline-flex; color: var(--app-text3); cursor: pointer; }
+.pf-secret-eye:hover { color: var(--app-text2); }
+/* ---- 联网搜索：服务商预设卡片（普通用户只选哪家，地址/模板/取数路径由预设填好） ---- */
+.pf-ws-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.pf-ws-preset {
+  position: relative; min-width: 0; padding: 10px 9px 9px; text-align: left; font: inherit; color: inherit;
+  border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-panel);
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.pf-ws-preset:hover { border-color: var(--app-accent-border); background: var(--app-info-weak); }
+.pf-ws-preset.on { border-color: var(--app-accent); background: var(--app-info-weak); box-shadow: inset 0 0 0 1px var(--app-accent); }
+.pf-ws-ico {
+  display: flex; width: 22px; height: 22px; margin-bottom: 7px; border-radius: 6px;
+  align-items: center; justify-content: center; color: #fff; background: #8a94a3;
+  font-size: 11px; font-weight: 700; line-height: 1;
+}
+.ws-ico-deepseek { background: #4d6bfe; }
+.ws-ico-tavily { background: #1f2329; }
+.ws-ico-bocha { background: #2f7dff; }
+.ws-ico-custom { background: #5f6570; font-size: 9px; }
+.pf-ws-name { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.pf-ws-desc { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.4; color: var(--app-text3); }
+.pf-ws-check {
+  position: absolute; top: 7px; right: 7px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--app-accent); color: #fff; font-size: 9px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+/* 状态行：当前哪家 · Key 是否已配 · 每次几条，替代逐个字段猜 */
+.pf-ws-status {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 7px 10px;
+  border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2);
+  font-size: 11px; color: var(--app-text2);
+}
+.pf-ws-status b { color: var(--app-text); font-weight: 600; }
+.pf-ws-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--app-ok); flex: none; }
+.pf-ws-sep { color: var(--app-border-strong); }
+/* 高级配置收起时给一行摘要：不用展开也知道现在按什么在跑 */
+.pf-ws-adv-summary {
+  margin: 0; font-size: 10.5px; line-height: 1.6; color: var(--app-text3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all;
+}
+/* 请求体模板这类长文本在高级区独占一行 */
+.pf-fld-wide { grid-column: 1 / -1; }
+/* 状态胶囊：已设置 / 已自定义 */
+.pf-set-badge {
+  flex: none; font-size: 10px; line-height: 1; color: var(--app-text3);
+  background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 999px; padding: 2px 6px;
+}
+/* 探测结果：成功为绿，失败沿用弱灰（错误原因本身已经说明了问题，不必整行飘红） */
+.pf-probe-hint { font-size: 11px; color: var(--app-text3); }
+.pf-probe-hint.ok { color: var(--app-ok, #2e7d32); }
+/* 无「保存」按钮的即时保存说明：放在面板头右侧，替用户回答「改完要不要点保存」 */
+.pf-pref-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pf-autosave { flex: none; font-size: 11px; color: var(--app-text3); white-space: nowrap; }
+
+/* 图标集：10 列定宽网格（30 个正好三行、不留残行）；去掉逐格边框与白底，只靠 hover / 选中环表达状态 */
+.pf-emoji-pick { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.pf-emoji-opt {
+  aspect-ratio: 1 / 1; min-width: 0; padding: 0; font-size: 20px; line-height: 1;
+  border: none; border-radius: 9px; background: transparent; cursor: pointer; color: inherit;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background .15s, box-shadow .15s, transform .12s;
+}
+.pf-emoji-opt:hover { background: var(--app-accent-weak); }
+.pf-emoji-opt:active { transform: scale(.92); }
+.pf-emoji-opt.on { background: var(--app-accent-weak); box-shadow: inset 0 0 0 1.5px var(--app-accent); }
+.pf-emoji-opt:disabled { cursor: not-allowed; opacity: .5; }
+.pf-emoji-opt.on:disabled { opacity: 1; }
+/* 长期记忆：卡片比其他面板略宽（长句记忆要完整换行展示，640 略挤） */
+.mem-card { max-width: 720px; }
+/* 标题旁条数胶囊 */
+.mem-count { font-size: 11px; font-weight: 400; line-height: 1; color: var(--app-text3); background: var(--app-panel-2); padding: 3px 8px; border-radius: 999px; }
+/* 危险动作（清除全部 / 行内删除） */
+.mem-danger { color: var(--app-danger); }
+.mem-danger:hover:not(:disabled) { background: var(--app-danger-weak); }
+
+/* ---- 分享管理 ---- */
+.shm-card { max-width: 760px; }
+.shm-list { display: flex; flex-direction: column; gap: 8px; }
+.shm-item {
+  border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px;
+  display: flex; align-items: flex-start; gap: 12px;
+}
+/* 已停止：整条压暗，让"生效中"的几条在长列表里一眼可辨（这是本页要回答的首要问题） */
+.shm-item.off { opacity: .68; }
+/* 深链定位：从侧栏分享标记点进来时短暂标一下"就是这条" */
+.shm-item.focus { border-color: var(--app-accent); background: var(--app-accent-weak); }
+.shm-main { flex: 1; min-width: 0; }
+.shm-title {
+  font-size: 13px; color: var(--app-text); font-weight: 500;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.shm-tag {
+  font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 4px;
+  background: var(--app-panel-2); color: var(--app-text3); font-weight: 400; white-space: nowrap;
+}
+.shm-tag.on { background: #e8f5ee; color: #1a7f4b; }
+.shm-tag.warn { background: #fdeceb; color: #b0322f; }
+.shm-meta { font-size: 11px; color: var(--app-text3); margin-top: 4px; }
+.shm-link { margin-top: 6px; }
+/* 链接单行截断：URL 很长，全量换行会把这一行撑得很高 */
+.shm-url {
+  display: block; font-family: var(--app-font-mono, ui-monospace, monospace); font-size: 11px;
+  color: var(--app-text3); background: var(--app-bg); border: 1px solid var(--app-border);
+  border-radius: 4px; padding: 4px 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.shm-note { font-size: 11px; color: var(--app-text3); margin-top: 6px; }
+.shm-acts {
+  flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  justify-content: flex-end; max-width: 320px;
+}
+.shm-off-note { font-size: 11px; color: var(--app-text3); }
+.mem-meta { flex: none; font-size: 11px; color: var(--app-text3); }
+/* 编辑态：文本域 + 底部按钮行（计数靠左、按钮靠右，互不重叠） */
+.mem-edit-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.mem-edit-count { margin-right: auto; font-size: 11px; color: var(--app-text3); }
+/* 空态 */
+.mem-empty { text-align: center; padding: 26px 0 18px; }
+.mem-empty-ico { font-size: 26px; line-height: 1; }
+.mem-empty-title { font-size: 13px; color: var(--app-text2); margin: 8px 0 2px; }
+.mem-empty .pf-sub-hint { margin: 0; }
+/* 自动提炼开关行：左说明右开关（位于「我的记忆」面板顶部） */
+.mem-auto-row { padding: 10px 12px; margin-bottom: 14px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2); }
+.mem-auto-text { flex: 1; min-width: 0; }
+.mem-auto-title { font-size: 13px; color: var(--app-text); font-weight: 500; margin-bottom: 2px; }
+.mem-auto-row .pf-sub-hint { margin: 0; }
+
+/* ---- 我的记忆 ---- */
+.mem-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.mem-warn {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 9px 12px; border-radius: 8px;
+  background: var(--app-warn-weak); color: var(--app-warn-text);
+  border: 1px solid var(--app-warn-border); font-size: 12px; line-height: 1.5;
+}
+.mem-warn .app-link-btn { color: var(--app-warn-text); text-decoration: underline; }
+.mem-md {
+  margin: 0; padding: 12px 14px; max-height: 360px; overflow: auto;
+  border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2);
+  font-family: var(--app-font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.65;
+  color: var(--app-text); white-space: pre-wrap; word-break: break-word;
+}
+.mem-edit-area { width: 100%; font-family: var(--app-font-mono, ui-monospace, monospace); font-size: 12px; }
+/* 阅读态：结构化呈现（分类 + 条目，不要求用户懂 Markdown） */
+.mem-view {
+  padding: 12px 14px; max-height: 480px; overflow: auto;
+  border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2);
+}
+.mem-view-empty { margin: 0; font-size: 12px; color: var(--app-text3); }
+.mem-sec + .mem-sec { margin-top: 14px; }
+.mem-sec-title { font-size: 13px; font-weight: 600; color: var(--app-text); }
+.mem-sub-title { margin: 10px 0 2px; font-size: 12px; font-weight: 500; color: var(--app-text2); }
+.mem-line { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 12px; line-height: 1.65; color: var(--app-text); }
+.mem-line.indent { padding-left: 16px; }
+.mem-dot { flex: none; color: var(--app-text3); }
+.mem-line-text { min-width: 0; white-space: pre-wrap; word-break: break-word; }
+/* 原文段（非 '- ' 行，如裁剪说明）：等宽 + 弱化，表明不是普通条目 */
+.mem-line.raw .mem-line-text { font-family: var(--app-font-mono, ui-monospace, monospace); color: var(--app-text2); }
+/* 编辑态：结构化编辑 */
+.mem-edit { padding: 4px 14px 12px; border: 1px solid var(--app-border); border-radius: 8px; }
+.mem-edit .mem-sec { margin-top: 12px; }
+.mem-edit .mem-sec:first-child { margin-top: 8px; }
+.mem-edit-hint { margin: 0 0 8px; }
+.mem-sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mem-sec-head .mem-sec-title { cursor: pointer; border-radius: 4px; }
+.mem-sec-head .mem-sec-title:hover { color: var(--app-accent); }
+.mem-sec-input { max-width: 280px; }
+.mem-sec-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.mem-edit .mem-line { padding: 2px 0; }
+.mem-edit .mem-line-text { cursor: pointer; border-radius: 4px; }
+.mem-edit .mem-line-text:hover { background: var(--app-accent-weak); }
+/* 行内动作：默认隐藏，hover 到该行或正在编辑时才出现（触屏无 hover，见 768 块常显） */
+.mem-line-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.mem-line:hover .mem-line-acts, .mem-line.editing .mem-line-acts { opacity: 1; }
+.mem-line-input { flex: 1; min-width: 0; }
+.mem-add-sec { margin-top: 12px; }
+.mem-edit-count.over { color: var(--app-danger); }
+.mem-days { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--app-border); }
+.mem-days-head { font-size: 12px; font-weight: 500; color: var(--app-text); margin-bottom: 6px; }
+.mem-day-row {
+  display: flex; align-items: center; gap: 10px; padding: 7px 0;
+  border-bottom: 1px dashed var(--app-border);
+}
+.mem-day-row:last-child { border-bottom: none; }
+.mem-day-date { font-size: 12px; color: var(--app-text2); font-family: var(--app-font-mono, ui-monospace, monospace); }
+.mem-day-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+
+/* ==================== 窄屏（手机）适配 ====================
+   这一页是手机上的白名单页（改昵称/头像/密码是刚需），窄屏必须真能用：
+   左列 Tab 竖排 + 定宽卡片 + 并排表单在 412px 上会把内容挤到破版。
+   这里把结构改成移动端设置页的常规形态：顶部横滑 Tab + 全宽卡片 + 换行表单。 */
+@media (max-width: 768px) {
+  /* 页头大标题与移动顶栏重复（顶栏已随路由显示「个人设置」），隐藏省一截首屏；
+     scoped 只作用于本组件，不影响 /help 等同样用 .app-page-head 的页面 */
+  .app-page-head { display: none; }
+
+  /* Tab：左列竖排 → 顶部横滑胶囊（竖排会吃掉 1/3 宽度）。
+     分组容器改成 contents，让各分组下的按钮直接参与横向排列；分组小标题在手机上隐藏 */
+  .pf-body { flex-direction: column; }
+  .pf-nav {
+    width: auto; flex-direction: row; gap: 6px;
+    border-right: none; border-bottom: 1px solid var(--app-border);
+    padding: 8px 10px; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .pf-nav::-webkit-scrollbar { display: none; }
+  .pf-nav-group { display: contents; }
+  .pf-nav-group-title { display: none; }
+  .pf-nav-item {
+    flex: none; white-space: nowrap; min-height: 36px; padding: 8px 14px;
+    border: 1px solid var(--app-border); border-radius: 999px; font-size: 13px;
+    display: inline-flex; align-items: center; touch-action: manipulation;
+  }
+  .pf-nav-item::before { display: none; }
+  .pf-nav-item.active { border-color: var(--app-accent-border); color: var(--app-accent); }
+
+  /* 内容区与卡片：全宽（640/720 上限在 412px 上只会让右侧留白不齐） */
+  .pf-content { padding: 12px 12px calc(24px + var(--sab, 0px)); }
+  .pf-card, .mem-card, .shm-card { max-width: none; padding: 14px; }
+  .akp-card { max-width: none; padding: 14px; }
+  /* 高级配置的单行点路径在窄屏两列会截断，回落单列 */
+  .pf-fld-grid { grid-template-columns: 1fr; }
+
+  /* 表单行换行：昵称输入 + 保存按钮并排会挤压（保存两字被压成竖排） */
+  .pf-row { flex-wrap: wrap; }
+  .pf-nick-input { width: 100%; }
+  .pf-form { max-width: none; }
+
+  /* 头像区纵向居中：84px 头像 + 按钮行 + 说明横向放不下（「恢复昵称首字」会被挤出视口） */
+  .pf-identity { flex-direction: column; align-items: center; gap: 12px; }
+  .pf-identity-main { align-items: center; width: 100%; text-align: center; padding-top: 0; }
+  .pf-op-row { flex-wrap: wrap; justify-content: center; }
+  .pf-identity-main .pf-sub-hint { text-align: center; }
+  .pf-section-head { align-items: flex-start; }
+
+  /* emoji 网格 8 列：10 列时每格约 35px，手指容易点偏 */
+  .pf-emoji-pick { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .pf-emoji-opt { font-size: 20px; }
+
+  /* 触控热区下限 */
+  .pf-nav-item, .pf-emoji-opt, .app-btn { min-height: 34px; }
+  /* 通知开关是「小号」控件：44px 热区把 16px 高的开关撑成一块蓝色色块。
+     热区交给整行（.np-item 撑高），开关本体保持原尺寸 */
+  .np-item { min-height: 40px; }
+  .np-item :deep(.ant-switch) { min-width: 0; min-height: 0; }
+  .np-mail-wrap { min-width: 34px; min-height: 34px; }
+  /* 通知方式：窄屏两行堆叠，操作（按钮 / 邮箱输入）换到第二行 */
+  .np-way { flex-wrap: wrap; }
+  .np-way-acts { width: 100%; }
+  .np-way-acts :deep(.ant-input) { flex: 1 1 160px; width: auto; min-width: 0; }
+  .np-way-acts .app-btn { white-space: nowrap; }
+  /* 列表头：说明与筛选芯片在窄屏各占一行（并排会把说明挤成三行） */
+  .pf-field-head { flex-wrap: wrap; }
+  .np-head-acts { width: 100%; flex-wrap: wrap; row-gap: 6px; }
+  /* 记忆页的添加行：输入框占满整行（原 min-width 200 与分类框并排会溢出） */
+  .mem-add-row { gap: 8px; }
+  .mem-add-input { min-width: 100%; }
+  .mem-add-cat { flex: 1; width: auto; }
+  /* 分享管理：一行两栏（左正文 + 右操作）在手机上必然破版——操作区是 flex:none
+     且按内容定宽（五个链接钮约 300px），336px 的行里正文只剩 2px，
+     窄屏改成纵向：正文占满整行，操作另起一行左对齐。 */
+  .shm-item { flex-direction: column; align-items: stretch; gap: 8px; }
+  .shm-acts { max-width: none; justify-content: flex-start; row-gap: 2px; column-gap: 14px;
+    border-top: 1px dashed var(--app-border); padding-top: 6px; }
+  /* 链接式小按钮原本 18px 高，手指点不准（本页其它可点元素已统一 34px 下限） */
+  .shm-acts .app-link-btn { min-height: 34px; padding: 6px 2px; }
+  /* 我的记忆：按钮行换行，统计信息独占一行 */
+  .mem-toolbar { gap: 6px; }
+  .mem-toolbar .mem-meta { width: 100%; }
+  .mem-md { max-height: 300px; }
+  /* 触屏没有 hover：结构化编辑的行内「编辑/删除」常显 */
+  .mem-line-acts { opacity: 1; }
+}
+
+/* H5 P2：≤1024 触屏/窄桌面统一主操作热区 44px */
+@media (max-width: 1024px) {
+  button, .pf-nav-item, .pf-emoji-opt, .app-btn, .app-link-btn { min-width: 44px; min-height: 44px; }
+}

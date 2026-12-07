@@ -49,7 +49,8 @@ test('移动端：MobileMsgRow 受 showRelated 控制，MobileChatPage 传值', 
 })
 
 test('个人设置：对话显示分组 + 默认开感知的开关提交', () => {
-  const src = read('src/views/ProfilePage.vue')
+  // 2026-12 ProfilePage 拆分后，分组与提交逻辑落在 profile 域模块；断言点跟着搬，语义不变。
+  const src = read('src/views/profile/useProfileChat.js')
   assert.match(src, /title: '对话显示'/)
   assert.match(src, /f\.panel !== 'ui'/)
   // 默认开的开关关掉是有效改动，必须落库（不能沿用「false 等于默认就跳过」）
