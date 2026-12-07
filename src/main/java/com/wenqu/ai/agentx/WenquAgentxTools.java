@@ -680,7 +680,7 @@ public class WenquAgentxTools {
         // 框架 DEFAULT 下模型直调照样弹卡（那是看得见的逐项确认），但脚本里没有那个卡位。
         // 而且这条判据在装配前就被本族把过——approvalMode=ask 时 run_code 根本不挂
         //（见 SandboxToolProvider#runCodeAllowed），所以这里通常是空转的兜底。
-        boolean asksHuman = asksHuman(t.policy());
+        boolean asksHuman = AgentxApprovalRules.asksHuman(t.policy());
         List<org.springframework.ai.tool.ToolCallback> forScript = new java.util.ArrayList<>();
         for (org.springframework.ai.tool.ToolCallback cb : surface.rawCallbacks()) {
             String name = cb.getToolDefinition() == null ? null : cb.getToolDefinition().name();
@@ -745,17 +745,6 @@ public class WenquAgentxTools {
      * 本轮的工具步数上限（0=不限制）：与问答侧同一份解析（{@code ToolAssemblyService#maxToolSteps}），
      * 分支深度也照读 {@code cmd.getSubagentDepth()}——两边走的是同一把预算，不是各数各的。
      */
-    /**
-     * 「这一轮会不会问人」——判据必须与 {@code ApprovalGate} 一字不差：智能体的审批档位是
-     * {@code ask} 才算会问人（{@code auto}/{@code off}/未登记都算不问），档位没解析出来时按最保守的会问人处理。
-     * <p>为什么单独收成一处：若只判「这把工具有没有副作用」，auto 档也会每把写操作都弹卡，
-     * 与问答侧口径不一致。
-     * 卡片没人答的代价不是「多问一句」而是整轮悬到确认超时、正文什么都没有。
-     */
-    public static boolean asksHuman(com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
-        String approval = policy == null ? "ask" : policy.approvalMode();
-        return "ask".equalsIgnoreCase(approval == null ? "auto" : approval.trim());
-    }
 
     /**
      * 把成员轮的策略钳到根会话当前生效策略之下：沙盒取更严档、审批取更严档、deny 取并集。
@@ -802,7 +791,7 @@ public class WenquAgentxTools {
             // 封顶「悄悄」改档是线上最容易被读成 bug 的一件事：成员自己配的是自动执行，界面也显示自动执行，
             // 却照样弹审批卡——用的人看到的是「配置没生效」。这里把两边一起说出来，
             // 排障时 `成员 auto ask` 一眼就知道该去改哪一头。
-            if (!sameApproval(memberPolicy, capped)) {
+            if (!AgentxApprovalRules.sameApproval(memberPolicy, capped)) {
                 log.info("[PERM] 成员审批档被根会话封顶: member={} root={} memberAgent={}({}) rootAgent={}({}) "
                                 + "memberApproval={} → {}（取更严的一侧；要免确认就放宽根会话的结果）",
                         cmd.getMemberSessionId(), root, cmd.getAgentId(),
@@ -826,7 +815,7 @@ public class WenquAgentxTools {
         var rSm = rootPolicy.sandboxMode();
         var sm = mSm.rank() <= rSm.rank() ? mSm : rSm;
         var preset = rSm.rank() < mSm.rank() ? rootPolicy.preset() : memberPolicy.preset();
-        String approval = stricterApproval(memberPolicy.approvalMode(), rootPolicy.approvalMode());
+        String approval = AgentxApprovalRules.stricterApproval(memberPolicy.approvalMode(), rootPolicy.approvalMode());
         java.util.Set<String> deny = new java.util.LinkedHashSet<>(memberPolicy.deny());
         deny.addAll(rootPolicy.deny());
         var enforcement = (sm == com.wenqu.ai.agent.permission.SandboxMode.WORKSPACE_WRITE && sm.executable())
@@ -848,26 +837,8 @@ public class WenquAgentxTools {
         return rootAgent == null && (rootPreset == null || rootPreset.isBlank());
     }
 
-    private static boolean sameApproval(com.wenqu.ai.agent.permission.ExecutionPolicy a,
-                                        com.wenqu.ai.agent.permission.ExecutionPolicy b) {
-        String x = a == null || a.approvalMode() == null ? "auto" : a.approvalMode().trim();
-        String y = b == null || b.approvalMode() == null ? "auto" : b.approvalMode().trim();
-        return x.equalsIgnoreCase(y);
-    }
 
-    /** 审批档严格度：off（禁用副作用工具）&gt; ask（逐项确认）&gt; auto（免确认）；null 视为 auto。 */
-    private static String stricterApproval(String a, String b) {
-        return approvalRank(a) >= approvalRank(b) ? a : b;
-    }
 
-    private static int approvalRank(String mode) {
-        String m = mode == null ? "auto" : mode.trim().toLowerCase();
-        return switch (m) {
-            case "off" -> 2;
-            case "ask" -> 1;
-            default -> 0;
-        };
-    }
 
     public int maxToolSteps(ChatCommand cmd) {
         return toolAssembly.maxToolSteps(agentOf(cmd), cmd.getSubagentDepth());
@@ -1103,7 +1074,7 @@ public class WenquAgentxTools {
                     ? null
                     : sid -> liveFeed.listen(sid, (frameType, raw) -> {
                 if (!"token".equals(frameType) && !"thinking".equals(frameType)) return;
-                Object content = frameContentOf(raw);
+                Object content = AgentxApprovalRules.frameContentOf(raw);
                 if (content == null || String.valueOf(content).isEmpty()) return;
                 Map<String, Object> step = new LinkedHashMap<>();
                 step.put("i", branchIndex);
@@ -1185,7 +1156,7 @@ public class WenquAgentxTools {
             // 唯一豁免：游客轮里发布者授权名单内的 MCP 工具按「发布者预批」处理——分享页没有审批卡
             // 通道（approvalCanAsk=false），不豁免的话名单挂上了也一把调不动，逐个 deny 白烧步数。
             // 名单外的一切照旧：装配期根本不会挂，这里也拦不到。
-            boolean needsApproval = asksHuman(policy)
+            boolean needsApproval = AgentxApprovalRules.asksHuman(policy)
                     && toolRegistry.requiresApproval(name)
                     && !mc.guestPreapproved(name);
             // 只读标记同样只问登记处那一份等级（读类/纯计算=只读）。未登记的名字按非只读处理，
@@ -1247,16 +1218,6 @@ public class WenquAgentxTools {
         }
     }
 
-    /** 从一条会话帧的原始 JSON 里取 content（tap 拿到的是整帧文本）。取不出就是 null，调用方跳过。 */
-    private static Object frameContentOf(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        try {
-            com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(raw);
-            return o == null ? null : o.get("content");
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
 
     /** 调用期的档位：优先当轮那份（管理员中途改审批档也能立刻生效），轮间空档才回落到建实例那份。 */
     private static com.wenqu.ai.agent.permission.ExecutionPolicy policyOf(
