@@ -235,7 +235,7 @@ public class AgentxModelConfig {
         // 摘要要求走同一道生命周期：它烤进这一个实例的提示词，实例一换就回默认，不会串到之后的轮次。
         sessions.markRebuildAfterCompact(key);
         if (!forcedInstruction.isBlank()) {
-            b.summaryPrompt(FrameworkSessions.summaryPromptWith(forcedInstruction));
+            b.summaryPrompt(CompactionViews.summaryPromptWith(forcedInstruction));
         }
         return b.triggerMessages(1).build();
     }

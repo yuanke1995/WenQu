@@ -54,7 +54,7 @@ public class FrameworkSessions {
      *                   人设、工具挂载、技能范围都是 <b>build 期</b>定死的，换了智能体或改了它的配置
      *                   而只比 {@code modelRef} 的话，旧实例会继续用上一个人的提示词与工具表作答。
      */
-    private record Held(HarnessAgent agent, AgentSession session, String modelRef, String bindingKey) {
+    record Held(HarnessAgent agent, AgentSession session, String modelRef, String bindingKey) {
     }
 
     private final Map<String, Held> held = new ConcurrentHashMap<>();
@@ -95,12 +95,6 @@ public class FrameworkSessions {
      */
     private final Map<String, AgentxFrameworkToolGate> frameworkToolGates = new ConcurrentHashMap<>();
 
-    /**
-     * 每条常驻会话「交给组管理的注册名」（工具面第一刀）。
-     * <p>就是建实例那一轮注册进 Toolkit 并建了组的那批名字。每轮激活集<b>只在这份名单里增删</b>，
-     * 名单外的组一律不碰——框架的技能工具组是它自己按技能激活的，整份覆盖会把那些一起关掉。
-     */
-    private final Map<String, java.util.Set<String>> groupedSurfaces = new ConcurrentHashMap<>();
 
     /**
      * 每条常驻会话的「当前轮」槽位。
@@ -126,6 +120,10 @@ public class FrameworkSessions {
      * 答复端点要问的是「我这次答完，有没有人接着把这一轮跑完并落库」——只有这个表能答。
      */
     private final Map<String, Boolean> followers = new ConcurrentHashMap<>();
+    /** 工具面组激活集管理（每轮写组激活集 + 双跑比对，独立协作者） */
+    private final FrameworkToolSurface toolSurface = new FrameworkToolSurface(this::heldOrNull, this::key);
+    /** 计划模式进出（独立协作者） */
+    private final FrameworkPlanMode planMode = new FrameworkPlanMode(this::heldOrNull, this::key);
     /**
      * 待办的持久化落点（同一张 {@code c_ai_tool_approval}）。
      * <p>不落这一行的后果是用户看得见的具体问题：<b>刷新页面后框架引擎的确认卡/提问卡/计划卡取不回来</b>
@@ -190,23 +188,9 @@ public class FrameworkSessions {
      * {@code stateStore} 里，完全可以从表里取回归属、把这条待办重新接上跑完并落库。
      */
     public interface ResumeHandler {
-        /**
-         * @param kind approval（工具确认）/ ask（提问卡）/ plan（计划卡）
-         * @return 接续出来的那条任务；null = 接不动，调用方按失效处理
-         */
         AgentSession.Task resume(String sessionId, String userId, String turnId, String requestId,
                                  String kind, boolean approved, String reason, String answer);
 
-        /**
-         * 答复已经送进框架会话，但这一轮没有活着的跟随者——补起一个把它跟到收尾并落库。
-         * <p>为什么要它：跟随循环有墙钟上限（{@code chat.sseTimeoutMs}），到点就退；退了之后卡片仍可答复，
-         * 框架也会重新起一轮执行，但没有人在那儿读事件、也没有人落库，用户看到的就是一次「已批准」
-         * 加上一件什么都没发生的事。
-         *
-         * @param recover  这是不是进程中断后的接续轮：恢复轮要先封存上一进程残留的会话写者、
-         *                 把未决工具标成未知，否则框架的收件箱会一直等那个已经不存在的 writer
-         * @param guestUid 免登录分享会话的访客号（非访客轮传 null）：接续要按原来那一轮的口径挂工具面
-         */
         void follow(String sessionId, String userId, String turnId, boolean recover, String guestUid);
     }
 
@@ -227,11 +211,6 @@ public class FrameworkSessions {
         h.follow(sessionId, userId, turnId, recover, guestUid);
     }
 
-    /**
-     * 进程重启后接回一条待办：归属只在这张表里，所以先查行再交给引擎重新起一轮。
-     *
-     * @return null = 没有这条记录或引擎接不动（调用方回落旧通道，按失效处理）
-     */
     AgentSession.Task resume(String requestId, String kind, boolean approved, String reason, String answer) {
         ResumeHandler h = resumeHandler;
         if (h == null || requestId == null) return null;
@@ -278,15 +257,6 @@ public class FrameworkSessions {
     }
 
 
-    /**
-     * 取这一轮的会话。{@code agentFactory} 只在需要新建、模型已换、或智能体绑定已变时被调用
-     * （框架侧建实例有成本，每请求都建就失去常驻的意义）。
-     *
-     * @param bindingKey 本轮智能体配置指纹：与建实例时那份不同就必须重建。人设
-     *                   （{@code sysPrompt(rolePrompt(...))}）、工具挂载（{@code tools.frameworkTools}）、
-     *                   技能白名单（{@code .skillFilter}）全在 build 期固化，实例复用时不会重算。
-     *                   传空串表示「本轮没有智能体绑定」（默认助手），与真正绑定了智能体的实例区分开。
-     */
     /**
      * open 的按会话分片串行锁（固定 64 片）：open 本体是 check-then-act（held.get → 建实例 → held.put），
      * 用户问答轮有轮级互斥挡着，但<b>目标续跑、接回待办、答完补跟随</b>三条旁路不经过它——
@@ -416,109 +386,7 @@ public class FrameworkSessions {
         return session;
     }
 
-    /** 登记这条会话本轮建了组的注册名（引擎在 buildAgent 里回调，与 stepBudget 同一套登记口）。 */
-    public void noteGroupedSurface(String sessionKey, java.util.Set<String> names) {
-        if (sessionKey == null || names == null || names.isEmpty()) return;
-        groupedSurfaces.put(sessionKey, java.util.Set.copyOf(names));
-    }
 
-    /**
-     * 把本轮的工具面写成框架的组激活集，并与老装配判据<b>双跑比对</b>（工具面第一刀）。
-     *
-     * <p><b>为什么每轮都要写</b>：激活集是持久化在会话状态里的（{@code tool_context.activated_groups}），
-     * 而实例按会话常驻、换绑重建也不重置它——只在 build 期写一次，第二轮起模型看到的就是上一任配置的
-     * 那一份面。{@code initialActiveToolGroups} 只在<b>首次</b>建态时生效，不是每轮的默认值。
-     *
-     * <p><b>为什么是相对更新</b>：只在<b>问渠管的这张面</b>里增删——名单是建实例那轮按描述符建的组，
-     * 加上框架自带的沙盒文件/命令那几把（build 之后才进工具表，这里就地补建一把一组的 EXTERNAL 组）。
-     * 框架的技能工具组由它自己按技能激活，整份覆盖会把那些一并关掉。
-     *
-     * <p><b>写不动时选哪一头</b>：框架拒这次状态写入（事件日志有未结算的工具调用、或快照已过期）时，
-     * 这一轮沿用旧面并<b>说出来</b>，而不是静默少一道闸，也不是把整轮打挂。
-     *
-     * @param allowed 本轮按老装配判据允许的注册名（{@code WenquAgentxTools#turnGroupedNames}）
-     * @param policy  本轮执行档位：框架那几把沙盒工具没有描述符，只能按档位与按名黑名单判
-     * @return 需要让用户看见的问题；空表=组激活逐字复现了判据
-     */
-    public java.util.List<String> applyToolSurface(ChatCommand cmd, java.util.Set<String> allowed,
-                                                   com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
-        String key = key(cmd);
-        Held h = held.get(key);
-        if (h == null || h.agent() == null) return java.util.List.of();
-        java.util.Set<String> stored = groupedSurfaces.get(key);
-        // 框架自带的沙盒文件/命令工具是 build 之后才进工具表的，也没有问渠描述符：
-        // 在这一刻补进同一张组管理面，档位收紧才能在模型的工具表上生效（而不是调用后被拒）。
-        io.agentscope.core.tool.Toolkit surfaceToolkit = h.agent().getToolkit();
-        java.util.Set<String> managed = new java.util.LinkedHashSet<>(
-                stored == null ? java.util.Set.<String>of() : stored);
-        java.util.Set<String> frameworkManaged = WenquAgentxTools.groupFrameworkSurface(surfaceToolkit, managed);
-        if (managed.isEmpty()) return java.util.List.of();
-        String uid = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
-        // 两组名字两套判据，都不在这里新写：描述符那批问老装配（族开关/三态/游客/档位/黑名单/在场），
-        // 框架沙盒那批按档位与黑名单判（判据与档位闸执行期那条同源）。
-        java.util.function.Predicate<String> want = name -> frameworkManaged.contains(name)
-                ? WenquAgentxTools.tierAllows(policy, surfaceToolkit.getTool(name))
-                : (allowed != null && allowed.contains(name));
-        java.util.List<String> problems = new java.util.ArrayList<>();
-        java.util.List<String> activated;
-        try {
-            var state = h.agent().getDelegate().getAgentState(uid, cmd.getSessionId());
-            var toolContext = state.getToolContext();
-            java.util.Set<String> current = new java.util.LinkedHashSet<>(toolContext.getActivatedGroups());
-            java.util.List<String> toAdd = new java.util.ArrayList<>();
-            java.util.List<String> toRemove = new java.util.ArrayList<>();
-            for (String name : managed) {
-                boolean wanted = want.test(name);
-                if (wanted && !current.contains(name)) toAdd.add(name);
-                if (!wanted && current.contains(name)) toRemove.add(name);
-            }
-            if (!toAdd.isEmpty() || !toRemove.isEmpty()) {
-                toolContext.replaceActivatedGroups(toRemove, toAdd);
-                h.agent().getDelegate().saveAgentState(uid, cmd.getSessionId());
-                log.info("[agentx] 会话 {} 本轮工具面：+{} -{}", key, toAdd, toRemove);
-            }
-            activated = toolContext.getActivatedGroups();
-        } catch (RuntimeException e) {
-            log.warn("[agentx] 本轮工具面写入失败（session={}）：{}", key, e.toString());
-            problems.add("本轮能力面未能按配置收窄（框架拒了这次会话状态写入），已沿用上一轮的工具面");
-            return problems;
-        }
-        // 双跑比对：框架真正下发给模型的那份 schema 与老装配判据逐名对齐。
-        // 这一步不是为了打印——它是「别名写错→建了空组、真工具无组=永远可见」唯一的能抓到的地方。
-        try {
-            io.agentscope.core.tool.Toolkit toolkit = h.agent().getToolkit();
-            if (toolkit == null) return problems;
-            java.util.Set<String> schemaNames = new java.util.LinkedHashSet<>();
-            for (var schema : toolkit.getToolSchemas(activated)) {
-                schemaNames.add(schema.getName());
-            }
-            java.util.List<String> missing = new java.util.ArrayList<>();
-            java.util.List<String> extra = new java.util.ArrayList<>();
-            for (String name : managed) {
-                boolean wanted = want.test(name);
-                boolean seen = schemaNames.contains(name);
-                if (wanted && !seen) missing.add(name);
-                if (!wanted && seen) extra.add(name);
-            }
-            if (!missing.isEmpty() || !extra.isEmpty()) {
-                log.error("[agentx] 工具面双跑不一致（session={}）：应挂未挂={}，不该挂却挂着={}",
-                        key, missing, extra);
-                if (!missing.isEmpty()) {
-                    problems.add("这轮有允许的能力没挂上（配置允许、框架工具表里没有）：" + String.join("、", missing));
-                }
-                if (!extra.isEmpty()) {
-                    problems.add("这轮有已禁的能力仍出现在工具表里（配置不允许、框架工具表里有）：" + String.join("、", extra));
-                }
-            }
-            // 阳性对照：一致也要留一行，否则「没报错」分不清是「比过了」还是「压根没跑到」
-            log.info("[agentx] 工具面双跑（session={}）：组管理 {} 把、本轮允许 {} 把、下发工具表 {} 把，{}",
-                    key, managed.size(), allowed == null ? 0 : allowed.size(), schemaNames.size(),
-                    missing.isEmpty() && extra.isEmpty() ? "一致" : "不一致");
-        } catch (RuntimeException e) {
-            log.warn("[agentx] 工具面双跑比对未跑成（session={}）：{}", key, e.toString());
-        }
-        return problems;
-    }
 
     /**
      * 按「谁 + 哪条会话」取<b>当前进程内</b>的框架会话实例（只读，不新建、不建实例）。
@@ -973,35 +841,11 @@ public class FrameworkSessions {
      * 按「这一轮」进出计划模式。实例是按会话常驻的，所以计划模式不能在 build 期定死；
      * 框架给的是 {@code enterPlanMode(userId, sessionId)} 这一对显式开关，用完必须退出，
      * 否则下一条不想要计划的轮会继承它。
-     */
-    /**
-     * 按「这一轮」进出计划模式。实例是按会话常驻的，所以计划模式不能在 build 期定死；
-     * 框架给的是 {@code enterPlanMode(userId, sessionId)} 这一对显式开关，用完必须退出，
-     * 否则下一条不想要计划的轮会继承它。
      *
      * @return 这一轮计划模式最终是否真的处于激活位（on=true 时若没能进入即返回 false）
      */
     public boolean setPlanMode(ChatCommand cmd, boolean on) {
-        Held h = held.get(key(cmd));
-        if (h == null) return false;
-        String userId = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
-        try {
-            if (on) {
-                h.agent().enterPlanMode(userId, cmd.getSessionId());
-                // 计划模式是不是真的进了，直接决定 plan_* 那一族工具能不能被模型调用
-                // （框架的 PlanModeMiddleware 会把不在计划位上的计划工具调用滤掉，症状是「空补全」而不是报错）
-                boolean active = h.agent().isPlanModeActive(userId, cmd.getSessionId());
-                log.info("[agentx] 计划模式已开启？key={} active={}", key(cmd), active);
-                return active;
-            }
-            else if (h.agent().isPlanModeActive(userId, cmd.getSessionId())) {
-                h.agent().exitPlanMode(userId, cmd.getSessionId());
-            }
-        } catch (Exception e) {
-            log.warn("[agentx] 计划模式切换失败 on={}: {}", on, e.toString());
-            return false;
-        }
-        return false;
+        return planMode.setPlanMode(cmd, on);
     }
 
     /**
@@ -1014,172 +858,6 @@ public class FrameworkSessions {
      */
     // 强制压缩的「下一次提问生效」指令：同样落 TransientSessionState（Redis），取走即清。
 
-    /**
-     * 手动 /compact 在框架引擎下的<b>就地压缩</b>。
-     * <p>框架自己在 {@code HarnessAgent#forceCompactAndRetry} 里就是这么用的：
-     * 取 state 上下文 → {@code ConversationCompactor.compactIfNeeded(forceConfig)} → 写回
-     * {@code state.contextMutable()}。而更规范的写回口是 {@code ReActAgent#updateAgentState}
-     * （native 模式走 {@code SessionStateAccess.update}，拿 writer lease、判 pending/uncertain
-     * 后提交 {@code context/replaced}）。
-     * <p>两条路：
-     * <ul>
-     *   <li><b>进程内持有活实例</b>：当场压并写回——用户立即拿到压缩结果（摘要、腾出多少 token），
-     *       不必等下一次提问开跑才生效。</li>
-     *   <li><b>无活实例</b>（进程重启后 / 从未在本进程答过）：回落 {@link #requestCompact}
-     *       排到下一次建实例时压（下一轮 open 会带 triggerMessages(1) 强制压）。</li>
-     * </ul>
-     *
-     * @return 压缩结果（与问渠手写侧同形，前端 {@code compactContext} 按同套键渲染）：
-     *         <ul>
-     *           <li>{@code scheduled=true} = 没压成、排到了下一次提问前（无活实例 / 压缩失败回落）</li>
-     *           <li>否则 {@code compressedTurns}（被覆盖的消息条数）、{@code freedTokens}（净腾出）、
-     *               {@code summary}（摘要正文，不含框架那段给模型看的取数指引）、{@code summaryTokens}（摘要自身 token）</li>
-     *         </ul>
-     *         没得压（对话还短）返回 {@code compressedTurns=0}。
-     * @param instruction 这一次摘要的附加要求（可空）：非空时并进框架的摘要提示词；
-     *                    走回落那一路时随强制压缩一起留下一次提问生效
-     */
-    public Map<String, Object> compactNow(String userId, String sessionId, String instruction) {
-        String key = (userId == null || userId.isBlank() ? "guest" : userId) + "|" + sessionId;
-        String req = instruction == null ? "" : instruction.trim();
-        Held h = held.get(key);
-        if (h == null) {
-            // 无活实例：回落「排到下一次建实例时压」（那一路会带上 triggerMessages(1) 强制压缩）
-            requestCompact(userId, sessionId, req);
-            return java.util.Map.of("scheduled", true, "compressedTurns", 0);
-        }
-        HarnessAgent agent = h.agent();
-        RuntimeContext ctx = RuntimeContext.builder()
-                .userId(userId == null || userId.isBlank() ? "guest" : userId)
-                .sessionId(sessionId)
-                .build();
-        try {
-            AgentState state = agent.getDelegate().getAgentState(ctx);
-            if (state == null) {
-                requestCompact(userId, sessionId, req);
-                return java.util.Map.of("scheduled", true, "compressedTurns", 0);
-            }
-            // 上下文里可能混有 SYSTEM / 合成消息：压缩器只吃对话消息（与 CompactionMiddleware 的
-            // 拆分一致——SYSTEM 由 HarnessContextBuilder 单独装配，不参与压缩）。
-            List<Msg> conversation = new java.util.ArrayList<>();
-            for (Msg m : state.contextMutable()) {
-                if (m.getRole() != null && "SYSTEM".equals(String.valueOf(m.getRole()))) continue;
-                conversation.add(m);
-            }
-            if (conversation.isEmpty()) {
-                return noneCompacted();
-            }
-            int before = TokenCounterUtil.calculateToken(conversation);
-            // 与框架 forceCompactAndRetry 同一套压缩器与强制配置：有一条就先压（逐字留最近 20 条）
-            WorkspaceManager ws = agent.getWorkspaceManager();
-            MemoryFlushManager fm = new MemoryFlushManager(ws, agent.getModel());
-            ConversationCompactor compactor = new ConversationCompactor(agent.getModel(), fm);
-            CompactionConfig.Builder force = CompactionConfig.builder().triggerMessages(1);
-            if (!req.isEmpty()) force.summaryPrompt(summaryPromptWith(req));
-            CompactionConfig forceConfig = force.build();
-            Optional<List<Msg>> opt = compactor
-                    .compactIfNeeded(ctx, conversation, forceConfig, agent.getName(), sessionId)
-                    .block(Duration.ofSeconds(120));
-            if (opt == null || opt.isEmpty()) {
-                // 压不动（safe cutoff 0 等）：不是失败，就是没得压
-                return noneCompacted();
-            }
-            List<Msg> compacted = opt.get();
-            int after = TokenCounterUtil.calculateToken(compacted);
-            List<Msg> finalCompacted = compacted;
-            // 写回：native 模式走 SessionStateAccess.update（writer lease + context/replaced）
-            agent.getDelegate().updateAgentState(ctx, "manual_compact", s -> {
-                s.contextMutable().clear();
-                s.contextMutable().addAll(finalCompacted);
-            });
-            // 摘要与覆盖消息数从摘要消息（name=__compaction_summary__，首位）提取
-            CompactionSummary cs = summaryOf(compacted);
-            String summary = cs == null ? "" : cs.text();
-            int covered = cs == null ? 0 : cs.coveredMessages();
-            // 按问渠自己的计数器数这份正文：分隔线那条「摘要规模」两条路径（当场 /compact 与刷新后按会话读）
-            // 必须是同一个口径，用框架数整条消息的口径会比出另一个数
-            int summaryTokens = TokenCounter.estimate(summary);
-            log.info("[agentx] 手动 /compact 就地压缩完成: session={} covered={} freedTokens={}",
-                    sessionId, covered, Math.max(0, before - after));
-            return java.util.Map.of(
-                    "scheduled", false,
-                    "compressedTurns", Math.max(1, covered),
-                    "freedTokens", Math.max(0, before - after),
-                    "summary", summary,
-                    "summaryTokens", summaryTokens);
-        } catch (Exception e) {
-            log.warn("[agentx] 手动 /compact 就地压缩失败，回落排到下一次: session={}, {}",
-                    sessionId, e.toString());
-            requestCompact(userId, sessionId, req);
-            return java.util.Map.of("scheduled", true, "compressedTurns", 0);
-        }
-    }
-
-    /** 框架摘要提示词里那句占位符——压缩时由 {@code ConversationCompactor} 换成对话原文。 */
-    private static final String SUMMARY_MESSAGES_SLOT = "{messages}";
-
-    /**
-     * 把用户给这一次压缩的要求并进框架的摘要提示词。
-     * <p>不另写一份提示词：框架那份（SESSION INTENT / SUMMARY / ARTIFACTS / NEXT STEPS）就是摘要的
-     * 结构，这里只在 {@code {messages}} 前插一段要求，让模型带着它读那段对话。占位符必须原样留着，
-     * 否则框架替换不到对话、摘要会空转，所以认不出占位符时如实告警并交回框架原文——
-     * 宁可少一条要求，也不能把压缩弄坏。
-     */
-    public static String summaryPromptWith(String instruction) {
-        String base = CompactionConfig.DEFAULT_SUMMARY_PROMPT;
-        String req = instruction == null ? "" : instruction.trim();
-        if (req.isEmpty()) return base;
-        if (!base.contains(SUMMARY_MESSAGES_SLOT)) {
-            log.warn("[agentx] 框架摘要提示词里没有 {} 占位符，本次摘要要求无法带入（框架改过模板？）",
-                    SUMMARY_MESSAGES_SLOT);
-            return base;
-        }
-        return base.replace(SUMMARY_MESSAGES_SLOT, "<user_requirements>\n"
-                + "The user asked for these specific requirements for this extraction. "
-                + "Weight what you keep accordingly; keep the output structure above unchanged.\n\n"
-                + req + "\n</user_requirements>\n\n" + SUMMARY_MESSAGES_SLOT);
-    }
-
-    /** 「没得压」的统一返回（对话还短 / 压不动）：字段与压缩成功时同形，前端按同一套键渲染。 */
-    private static Map<String, Object> noneCompacted() {
-        return java.util.Map.of("scheduled", false,
-                "compressedTurns", 0, "freedTokens", 0, "summary", "", "summaryTokens", 0);
-    }
-
-    /** 框架那份滚动摘要：给用户看的正文（已剥掉框架的提示词脚手架）+ 被它折进去的消息条数。 */
-    public record CompactionSummary(String text, int coveredMessages) {
-    }
-
-    /** 框架摘要消息正文里包住真摘要的那对标记。 */
-    private static final String SUMMARY_OPEN = "<summary>";
-    private static final String SUMMARY_CLOSE = "</summary>";
-
-    /**
-     * 从一份压缩产物里认出摘要消息——压缩器恒把摘要放在 {@code [summaryMsg + tail]} 的第 0 位。
-     * <p>摘要消息的正文外面还包着一段框架写给模型的取数指引（大意是「这段对话已被摘要，更早的原文
-     * 用 session_history(...) 去取，下面是一份精简摘要」），那是提示词不是内容，所以只取
-     * {@code <summary>} 里的那段；认不出标记就整条交回——框架改文案不该把摘要弄没。
-     *
-     * @return null=首位不是摘要消息（这条会话没压过 / 上下文头被别的路径改写了）
-     */
-    public static CompactionSummary summaryOf(List<Msg> messages) {
-        if (messages == null || messages.isEmpty()) return null;
-        Msg head = messages.get(0);
-        if (head == null || !ConversationCompactor.SUMMARY_MSG_NAME.equals(head.getName())) return null;
-        String raw = head.getTextContent();
-        if (raw == null || raw.isBlank()) return null;
-        int from = raw.indexOf(SUMMARY_OPEN);
-        int to = raw.lastIndexOf(SUMMARY_CLOSE);
-        String text = from >= 0 && to > from
-                ? raw.substring(from + SUMMARY_OPEN.length(), to).trim()
-                : raw.trim();
-        int covered = 0;
-        if (head.getMetadata() != null
-                && head.getMetadata().get("context.covered_messages") instanceof List<?> ids) {
-            covered = ids.size();
-        }
-        return new CompactionSummary(text, covered);
-    }
 
     /**
      * 这条会话<b>当前生效</b>的那份框架摘要：只读进程内活实例的框架状态，绝不新建实例。
@@ -1190,7 +868,7 @@ public class FrameworkSessions {
      *
      * @return null=本进程没有这条会话的活实例，或它当前没有摘要
      */
-    public CompactionSummary liveCompactionSummary(String userId, String sessionId) {
+    public CompactionViews.CompactionSummary liveCompactionSummary(String userId, String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return null;
         String uid = (userId == null || userId.isBlank()) ? "guest" : userId;
         Held h = held.get(uid + "|" + sessionId);
@@ -1198,7 +876,7 @@ public class FrameworkSessions {
         try {
             RuntimeContext ctx = RuntimeContext.builder().userId(uid).sessionId(sessionId).build();
             AgentState state = h.agent().getDelegate().getAgentState(ctx);
-            return state == null ? null : summaryOf(state.contextMutable());
+            return state == null ? null : CompactionViews.summaryOf(state.contextMutable());
         } catch (Exception e) {
             log.warn("[agentx] 框架活摘要读不出 (session={}): {}", sessionId, e.toString());
             return null;
@@ -1504,5 +1182,19 @@ public class FrameworkSessions {
         } catch (Exception e) {
             log.warn("[agentx] 关闭框架实例失败 {}: {}", key, e.toString());
         }
+    }
+
+    public void noteGroupedSurface(String sessionKey, java.util.Set<String> names) {
+        toolSurface.noteGroupedSurface(sessionKey, names);
+    }
+
+    public java.util.List<String> applyToolSurface(ChatCommand cmd, java.util.Set<String> allowed,
+                                                   com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
+        return toolSurface.applyToolSurface(cmd, allowed, policy);
+    }
+
+    /** 会话键 → 进程内实例（工具面协作者的回调落点）。 */
+    FrameworkSessions.Held heldOrNull(String sessionKey) {
+        return sessionKey == null ? null : held.get(sessionKey);
     }
 }

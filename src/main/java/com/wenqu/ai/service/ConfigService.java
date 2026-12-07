@@ -330,7 +330,7 @@ public class ConfigService {
      * 本合并只服务升级后首轮折算存量行。
      */
 
-    private void migrateOneFamily(ConfigMigrationTables.ConfigMigrationTables.MergeFamily fam) {
+    private void migrateOneFamily(ConfigMigrationTables.MergeFamily fam) {
         String newKey = fam.newKey();
         if (storedValue(newKey) != null) {
             log.info("[Config][收敛] {} 已有行（值 {}）⇒ 跳过合并，以库里的值为准（迁移只认第一次启动）",

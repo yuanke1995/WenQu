@@ -193,7 +193,7 @@ public class AgentxTurnPersister {
     }
 
     private void persistCompactionSummary(ChatCommand cmd) {
-        FrameworkSessions.CompactionSummary live = sessions.liveCompactionSummary(cmd.getUserId(), cmd.getSessionId());
+        CompactionViews.CompactionSummary live = sessions.liveCompactionSummary(cmd.getUserId(), cmd.getSessionId());
         if (live == null || live.text().isBlank()) {
             log.warn("[FAIL-LOUD] 本轮压过上下文但摘要没落库（框架活状态里认不出摘要消息）: session={}",
                     cmd.getSessionId());

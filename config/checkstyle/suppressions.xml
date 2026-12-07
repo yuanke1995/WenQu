@@ -79,7 +79,7 @@
     <suppress files="[\\/]agentx[\\/]AgentxNativeToolGuard\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]AgentxRepeatGuard\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]AgentxTurnRecording\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]agentx[\\/]FrameworkSessions\.java\z" checks="FileLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
+    <suppress files="[\\/]agentx[\\/]FrameworkSessions\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]JournalRotation\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]MeteredModel\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]ReadImageTool\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
