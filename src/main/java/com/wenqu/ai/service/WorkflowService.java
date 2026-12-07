@@ -450,7 +450,7 @@ public class WorkflowService {
         if (agent == null) {
             throw new BizException(404, "智能体不存在或对当前用户不可见");
         }
-        List<String> subIds = splitCsv(agent.getSubAgentIds());
+        List<String> subIds = WorkflowDslCodecs.splitCsv(agent.getSubAgentIds());
         if (subIds.isEmpty()) {
             throw new BizException("智能体「" + agent.getName() + "」未配置委派编排（子智能体为空），没有可转换的编排关系");
         }
@@ -468,7 +468,7 @@ public class WorkflowService {
         WorkflowDsl.Node start = new WorkflowDsl.Node();
         start.setId("start");
         start.setType("start");
-        start.setPosition(pos(0));
+        start.setPosition(WorkflowDslCodecs.pos(0));
         start.configPut("inputs", List.of(Map.of("key", "question", "type", "string", "required", true)));
         nodes.add(start);
         StringBuilder tpl = new StringBuilder();
@@ -478,7 +478,7 @@ public class WorkflowService {
             WorkflowDsl.Node n = new WorkflowDsl.Node();
             n.setId("sub_" + i);
             n.setType("subagent");
-            n.setPosition(pos(1));
+            n.setPosition(WorkflowDslCodecs.pos(1));
             n.configPut("agentId", sub.getId());
             n.configPut("prompt", "{{start.question}}");
             nodes.add(n);
@@ -487,13 +487,13 @@ public class WorkflowService {
         WorkflowDsl.Node tplNode = new WorkflowDsl.Node();
         tplNode.setId("template_1");
         tplNode.setType("template");
-        tplNode.setPosition(pos(2));
+        tplNode.setPosition(WorkflowDslCodecs.pos(2));
         tplNode.configPut("template", tpl.toString().trim());
         nodes.add(tplNode);
         WorkflowDsl.Node llmSum = new WorkflowDsl.Node();
         llmSum.setId("llm_sum");
         llmSum.setType("llm");
-        llmSum.setPosition(pos(3));
+        llmSum.setPosition(WorkflowDslCodecs.pos(3));
         llmSum.configPut("prompt", "以下是多个智能体对同一问题的各自回答：\n\n{{template_1.text}}"
                 + "\n\n请综合各视角（去重、消解冲突）给出一条最终回答，不要逐条罗列原文。");
         llmSum.configPut("temperature", 0.5);
@@ -501,17 +501,17 @@ public class WorkflowService {
         WorkflowDsl.Node end = new WorkflowDsl.Node();
         end.setId("end_1");
         end.setType("end");
-        end.setPosition(pos(4));
+        end.setPosition(WorkflowDslCodecs.pos(4));
         end.configPut("outputs", Map.of("answer", "{{llm_sum.answer}}"));
         nodes.add(end);
         List<WorkflowDsl.Edge> edges = new ArrayList<>();
         for (WorkflowDsl.Node n : nodes) {
-            if ("subagent".equals(n.getType())) edges.add(edge("start", n.getId()));
+            if ("subagent".equals(n.getType())) edges.add(WorkflowDslCodecs.edge("start", n.getId()));
         }
-        edges.add(edge("template_1", "llm_sum"));
-        edges.add(edge("llm_sum", "end_1"));
+        edges.add(WorkflowDslCodecs.edge("template_1", "llm_sum"));
+        edges.add(WorkflowDslCodecs.edge("llm_sum", "end_1"));
         // start → sub_i 边已在上面生成；sub_i → template_1 依序补
-        for (int k = 1; k <= subs.size(); k++) edges.add(edge("sub_" + k, "template_1"));
+        for (int k = 1; k <= subs.size(); k++) edges.add(WorkflowDslCodecs.edge("sub_" + k, "template_1"));
         WorkflowDsl dsl = new WorkflowDsl();
         dsl.setNodes(nodes);
         dsl.setEdges(edges);
@@ -526,29 +526,8 @@ public class WorkflowService {
                 dslText);
     }
 
-    private static List<String> splitCsv(String csv) {
-        List<String> out = new ArrayList<>();
-        if (csv == null || csv.isBlank()) return out;
-        for (String part : csv.split(",")) {
-            String t = part == null ? "" : part.trim();
-            if (!t.isEmpty()) out.add(t);
-        }
-        return out;
-    }
 
-    private static Map<String, Object> pos(int col) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("x", 80 + col * 260);
-        m.put("y", 180);
-        return m;
-    }
 
-    private static WorkflowDsl.Edge edge(String from, String to) {
-        WorkflowDsl.Edge e = new WorkflowDsl.Edge();
-        e.setFrom(from);
-        e.setTo(to);
-        return e;
-    }
 
     // --------------------------------------------------------------------------------------------------
     // 发布与版本（草稿可改，已发布行为冻结；回滚 = 以历史版本 DSL 再发一版）
@@ -1206,7 +1185,7 @@ public class WorkflowService {
         WorkflowDsl dsl = parseDsl(run.getDslSnapshot());
         WorkflowRunCtx ctx = new WorkflowRunCtx(runId, RequestUser.uid(), RequestUser.departmentId(), RequestUser.role(),
                 configService.currentOverrides(), userConfigService.overrides(RequestUser.uid()),
-                parseJsonObject(run.getInputs()),
+                WorkflowDslCodecs.parseJsonObject(run.getInputs()),
                 configService.getDouble("chat.temperature"),
                 configService.getInt("workflow.maxSteps", ConfigDefaults.WORKFLOW_MAX_STEPS),
                 null, null,
@@ -1228,7 +1207,7 @@ public class WorkflowService {
         }
         ctx.approvalDecisions.put(pendingNode, approved);
         // 之前的 trace 原样保留（恢复运行的短路与新增节点续写在后面）
-        List<Map<String, Object>> prevTraces = parseTraceList(run.getNodeTraces());
+        List<Map<String, Object>> prevTraces = WorkflowDslCodecs.parseTraceList(run.getNodeTraces());
         ctx.traces.addAll(prevTraces);
         try {
             engine.resolveModels(dsl, ctx);
@@ -1286,7 +1265,7 @@ public class WorkflowService {
         WorkflowDsl dsl = parseDsl(run.getDslSnapshot());
         WorkflowRunCtx ctx = new WorkflowRunCtx(runId, RequestUser.uid(), RequestUser.departmentId(), RequestUser.role(),
                 configService.currentOverrides(), userConfigService.overrides(RequestUser.uid()),
-                parseJsonObject(run.getInputs()),
+                WorkflowDslCodecs.parseJsonObject(run.getInputs()),
                 configService.getDouble("chat.temperature"),
                 configService.getInt("workflow.maxSteps", ConfigDefaults.WORKFLOW_MAX_STEPS),
                 null, null,
@@ -1305,7 +1284,7 @@ public class WorkflowService {
             ctx.fullOutputs.put(e.getKey(), nodeOut);
         }
         // 之前的 trace 原样保留（续跑节点的新 trace 续写在后面，时间线连续可回放）
-        List<Map<String, Object>> prevTraces = parseTraceList(run.getNodeTraces());
+        List<Map<String, Object>> prevTraces = WorkflowDslCodecs.parseTraceList(run.getNodeTraces());
         ctx.traces.addAll(prevTraces);
         try {
             engine.resolveModels(dsl, ctx);
@@ -1374,7 +1353,7 @@ public class WorkflowService {
             java.time.LocalDateTime anchor = java.time.LocalDateTime.now();
             if (rec != null) {
                 anchor = rec.getCreatedAt() == null ? anchor : rec.getCreatedAt();
-                Map<String, Object> args = parseJsonObject(rec.getRequestArgs());
+                Map<String, Object> args = WorkflowDslCodecs.parseJsonObject(rec.getRequestArgs());
                 Object ts = args.get("timeoutSeconds");
                 if (ts instanceof Number num) timeoutSeconds = num.intValue();
             } else {
@@ -1416,35 +1395,8 @@ public class WorkflowService {
 
     /** JSON 对象解析（空/非法返回空 map，不抛） */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> parseJsonObject(String s) {
-        if (s == null || s.isBlank()) return new LinkedHashMap<>();
-        try {
-            return JSON.parseObject(s);
-        } catch (Exception e) {
-            return new LinkedHashMap<>();
-        }
-    }
 
     /** trace JSON 数组解析（空/非法返回空列表，不抛） */
-    private static List<Map<String, Object>> parseTraceList(String s) {
-        if (s == null || s.isBlank()) return new ArrayList<>();
-        try {
-            JSONArray arr = JSON.parseArray(s);
-            List<Map<String, Object>> out = new ArrayList<>();
-            if (arr != null) {
-                for (Object o : arr) {
-                    if (o instanceof Map<?, ?> m) {
-                        Map<String, Object> t = new LinkedHashMap<>();
-                        for (Map.Entry<?, ?> e : m.entrySet()) t.put(String.valueOf(e.getKey()), e.getValue());
-                        out.add(t);
-                    }
-                }
-            }
-            return out;
-        } catch (Exception e) {
-            return new ArrayList<>();
-        }
-    }
 
     /** 收口：写终态 + trace + 耗时（error 非空时仅在 run 还在 running 才置 failed——timeout 等终态由调用方先行设定） */
     private WorkflowRun finish(WorkflowRun run, WorkflowRunCtx ctx, String error) {
@@ -1521,7 +1473,7 @@ public class WorkflowService {
      */
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter subscribeRunStream(String workflowId, String runId) {
         WorkflowRun run = getRun(workflowId, runId);
-        return stream.subscribe(runId, run.getStatus(), parseTraceList(run.getNodeTraces()));
+        return stream.subscribe(runId, run.getStatus(), WorkflowDslCodecs.parseTraceList(run.getNodeTraces()));
     }
 
     // --------------------------------------------------------------------------------------------------
@@ -1556,7 +1508,7 @@ public class WorkflowService {
         boolean setUrl = body.containsKey("callbackUrl");
         String callbackUrl = setUrl ? asStr(body.get("callbackUrl")) : null;
         if (setUrl && callbackUrl != null && callbackUrl.isBlank()) callbackUrl = null;
-        if (callbackUrl != null) assertCallbackUrl(callbackUrl);
+        if (callbackUrl != null) com.wenqu.ai.util.OutboundWebhook.assertUrl(callbackUrl);
         boolean setSecret = body.containsKey("callbackSecret");
         String secret = setSecret ? asStr(body.get("callbackSecret")) : null;
         if (setSecret && secret != null && secret.isBlank()) secret = null;
@@ -1804,9 +1756,6 @@ public class WorkflowService {
     }
 
     /** 回调地址校验：收编到 {@code OutboundWebhook.assertUrl}（智能体轮终回调共用同一份口径） */
-    private static void assertCallbackUrl(String url) {
-        com.wenqu.ai.util.OutboundWebhook.assertUrl(url);
-    }
 
     /** 终态回调（仅 success/failed/timeout）：异步 POST，失败只告警、不影响运行收口 */
     private void fireCallbackIfConfigured(WorkflowRun run) {
@@ -1825,7 +1774,7 @@ public class WorkflowService {
         payload.put("startedAt", run.getStartedAt() == null ? null : run.getStartedAt().toString());
         payload.put("finishedAt", run.getFinishedAt() == null ? null : run.getFinishedAt().toString());
         payload.put("durationMs", run.getDurationMs());
-        payload.put("outputs", parseJsonObject(run.getOutputs()));
+        payload.put("outputs", WorkflowDslCodecs.parseJsonObject(run.getOutputs()));
         payload.put("error", run.getError());
         final String body = JSON.toJSONString(payload);
         ThreadPoolManager.execute(() -> postCallback(url, body, secret, run.getId()));
