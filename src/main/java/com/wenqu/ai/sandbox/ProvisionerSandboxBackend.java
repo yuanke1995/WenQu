@@ -2,9 +2,6 @@ package com.wenqu.ai.sandbox;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -74,15 +71,6 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     /** 沙盒内 user-data 虚拟根（可读写；新栈读 SANDBOX_VIRTUAL_PATH_PREFIX）。 */
     private final String userDataRoot;
     private static final int MAX_BINARY_BYTES = 1_000_000;
-
-    private static final java.util.Set<String> IMAGE_EXTENSIONS = Set.of(
-            ".gif", ".heic", ".heif", ".jpeg", ".jpg", ".png", ".webp");
-    private static final java.util.Set<String> DOCUMENT_EXTENSIONS = Set.of(
-            ".doc", ".docx", ".pdf", ".ppt", ".pptx", ".xls", ".xlsx");
-    private static final java.util.Set<String> BINARY_BY_EXTENSION = Set.of(
-            ".mp3", ".mp4", ".wav", ".mov", ".avi", ".mkv", ".webm",
-            ".zip", ".gz", ".tar", ".tgz", ".7z", ".rar", ".bz2", ".xz",
-            ".bin", ".exe", ".dll", ".so", ".dylib", ".class", ".o", ".pyc");
 
     private static final String BINARY_PREVIEW_TOO_LARGE_ERROR =
             "Binary file exceeds maximum preview size of " + MAX_BINARY_BYTES + " bytes";
@@ -181,23 +169,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return isSameOrChild(path, root) || isSameOrChild(root, path);
     }
 
-    static String globForSearchRoot(String pattern, String root) {
-        String bare = (pattern == null ? "*" : pattern).replaceAll("^/+", "");
-        String bareRoot = root.replaceAll("^/+", "").replaceAll("/+$", "");
-        if (bare.equals(bareRoot)) {
-            return "*";
-        }
-        String prefix = bareRoot + "/";
-        if (bare.startsWith(prefix)) {
-            String rest = bare.substring(prefix.length());
-            return rest.isEmpty() ? "*" : rest;
-        }
-        return pattern;
-    }
 
-    private static String permissionError(String operation, String path) {
-        return "permission denied for " + operation + " on '" + path + "'";
-    }
 
     private List<String> readableRoots() {
         return List.of(userDataRoot);
@@ -251,7 +223,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         } catch (RuntimeException e) {
             return "Error: Invalid path '" + path + "': " + e.getMessage();
         }
-        return canReadPath(normalized) ? null : "Error: " + permissionError("read", normalized);
+        return canReadPath(normalized) ? null : "Error: " + SandboxPathRules.permissionError("read", normalized);
     }
 
     String guardList(String path) {
@@ -261,7 +233,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         } catch (RuntimeException e) {
             return "Error: Invalid path '" + path + "': " + e.getMessage();
         }
-        return canListPath(normalized) ? null : "Error: " + permissionError("list", normalized);
+        return canListPath(normalized) ? null : "Error: " + SandboxPathRules.permissionError("list", normalized);
     }
 
     String guardWrite(String path) {
@@ -271,7 +243,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         } catch (RuntimeException e) {
             return "Error: Invalid path '" + path + "': " + e.getMessage();
         }
-        return canWritePath(normalized) ? null : "Error: " + permissionError("write", normalized);
+        return canWritePath(normalized) ? null : "Error: " + SandboxPathRules.permissionError("write", normalized);
     }
 
     private List<String> readableSearchPaths(String path) {
@@ -287,158 +259,22 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return result;
     }
 
-    private List<FsEntry> filterReadableInfos(List<FsEntry> infos) {
-        List<FsEntry> result = new ArrayList<>();
-        for (FsEntry info : infos) {
-            String path;
-            try {
-                path = normalizePath(info.path);
-            } catch (RuntimeException exc) {
-                continue;
-            }
-            if (canListPath(path)) {
-                result.add(info);
-            }
-        }
-        return result;
-    }
 
-    private List<GrepMatch> filterReadableMatches(List<GrepMatch> matches) {
-        List<GrepMatch> result = new ArrayList<>();
-        for (GrepMatch match : matches) {
-            String path;
-            try {
-                path = normalizePath(match.path);
-            } catch (RuntimeException exc) {
-                continue;
-            }
-            if (canReadPath(path)) {
-                result.add(match);
-            }
-        }
-        return result;
-    }
 
     // ==================== 文件分类 / 行窗口 ====================
 
-    private static String suffix(String path) {
-        int dot = path.lastIndexOf('.');
-        if (dot < 0) {
-            return "";
-        }
-        return path.substring(dot).toLowerCase();
-    }
 
-    private static String readFileKind(String path) {
-        String ext = suffix(path);
-        if (IMAGE_EXTENSIONS.contains(ext)) {
-            return "image";
-        }
-        if (DOCUMENT_EXTENSIONS.contains(ext)) {
-            return "document";
-        }
-        if (!"text".equals(getFileType(path))) {
-            return "binary";
-        }
-        return "text";
-    }
 
     /** 扩展名启发式文件类型（对应 deepagents _get_file_type；能力差异见类注释）。 */
-    private static String getFileType(String path) {
-        String ext = suffix(path);
-        if (BINARY_BY_EXTENSION.contains(ext)) {
-            return "binary";
-        }
-        return "text";
-    }
 
-    private static int[] readWindow(int offset, Integer limit) {
-        int startLine = Math.max(0, offset);
-        Integer endLine = limit == null ? null : startLine + limit;
-        return new int[] {startLine, endLine == null ? Integer.MAX_VALUE : endLine};
-    }
 
     // ==================== 结果塑形 / 错误识别 ====================
 
-    private static boolean looksLikeBinary(byte[] content) {
-        if (content == null || content.length == 0) {
-            return false;
-        }
-        for (byte b : content) {
-            if (b == 0) {
-                return true;
-            }
-        }
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT);
-        try {
-            decoder.decode(ByteBuffer.wrap(content));
-            return false;
-        } catch (Exception exc) {
-            return true;
-        }
-    }
 
-    private static boolean isUtf8DecodeFailure(RuntimeException exc) {
-        String detail = exc.getMessage() == null ? "" : exc.getMessage().toLowerCase();
-        return detail.contains("utf-8") && (detail.contains("decode") || detail.contains("malformed"));
-    }
 
-    private static boolean isMissingFileError(RuntimeException exc) {
-        if (exc instanceof FileNotFoundError) {
-            return true;
-        }
-        String detail = exc.getMessage() == null ? "" : exc.getMessage().toLowerCase();
-        return detail.contains("status_code: 404") || detail.contains("file does not exist");
-    }
 
-    private static void raiseAuthorizedPathOperationError(String output, String path, String fallback) {
-        String detail = output == null ? "" : output;
-        if (detail.contains("FileNotFoundError") || detail.contains("No such file or directory")) {
-            throw new FileNotFoundError(path);
-        }
-        if (detail.contains("IsADirectoryError") || detail.contains("source is a directory")) {
-            throw new IsADirectoryError(path);
-        }
-        if (detail.contains("OverflowError") || detail.contains("exceeds transfer limit")) {
-            throw new FileTransferLimitError("file exceeds transfer limit");
-        }
-        if (detail.contains("NotADirectoryError")
-                || detail.contains("PermissionError")
-                || detail.contains("Too many levels of symbolic links")
-                || detail.contains("source is not regular")) {
-            throw new PermissionError(path);
-        }
-        throw new RuntimeException(detail.isEmpty() ? fallback : detail);
-    }
 
-    private static String describeReadError(String file_path, RuntimeException exc) {
-        if (exc instanceof FileNotFoundError) {
-            return "Error: File '" + file_path + "' not found";
-        }
-        if (exc instanceof IsADirectoryError) {
-            return "Error: Path '" + file_path + "' is a directory";
-        }
-        if (exc instanceof PermissionError) {
-            return "Error: Access denied for '" + file_path + "'";
-        }
-        if (exc instanceof IllegalArgumentException) {
-            return "Error: Invalid path '" + file_path + "': " + exc.getMessage();
-        }
-        String detail = exc.getMessage() == null ? "" : exc.getMessage().strip();
-        if (!detail.isEmpty()) {
-            return "Error: Failed to read '" + file_path + "': " + detail;
-        }
-        return "Error: Failed to read '" + file_path + "'";
-    }
 
-    private static String stripErrorPrefix(String error) {
-        if (error.startsWith("Error: ")) {
-            return error.substring("Error: ".length());
-        }
-        return error;
-    }
 
     // ==================== 连接 / client ====================
 
@@ -509,7 +345,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     }
 
     private byte[] readBinary(String path, int offset, Integer limit) {
-        int[] window = readWindow(offset, limit);
+        int[] window = SandboxPathRules.readWindow(offset, limit);
         SandboxRuntimeClient client = getClient();
         SandboxRuntimeClient.SandboxReadFileResult result = client.readFile(
                 path, window[0], limit == null ? null : window[1]);
@@ -582,7 +418,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     }
 
     private ReadResult textContentReadResult(byte[] content, int startLine) {
-        if (looksLikeBinary(content)) {
+        if (SandboxPathRules.looksLikeBinary(content)) {
             return ReadResult.errorOf(BINARY_READ_ERROR);
         }
         return textReadResult(new String(content, StandardCharsets.UTF_8), startLine);
@@ -610,14 +446,14 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             return ReadResult.errorOf("Invalid path '" + file_path + "': " + exc.getMessage());
         }
         if (!canReadPath(normalized)) {
-            return ReadResult.errorOf(permissionError("read", normalized));
+            return ReadResult.errorOf(SandboxPathRules.permissionError("read", normalized));
         }
         if (limit != null && limit <= 0) {
             return ReadResult.noLinesRequested();
         }
         int startLine = Math.max(0, offset) + 1;
         try {
-            String kind = readFileKind(normalized);
+            String kind = SandboxPathRules.readFileKind(normalized);
             if ("image".equals(kind)) {
                 return readBase64File(normalized);
             }
@@ -633,15 +469,15 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             try {
                 content = readBinary(normalized, startLine - 1, limit);
             } catch (RuntimeException exc) {
-                if (!isUtf8DecodeFailure(exc)) {
+                if (!SandboxPathRules.isUtf8DecodeFailure(exc)) {
                     throw exc;
                 }
                 return ReadResult.errorOf(BINARY_READ_ERROR);
             }
             return textContentReadResult(content, startLine);
         } catch (RuntimeException exc) {
-            String error = describeReadError(file_path, exc);
-            return ReadResult.errorOf(stripErrorPrefix(error));
+            String error = SandboxPathRules.describeReadError(file_path, exc);
+            return ReadResult.errorOf(SandboxPathRules.stripErrorPrefix(error));
         }
     }
 
@@ -1134,7 +970,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             byte[] raw = result.content() == null ? new byte[0] : result.content();
             chunk = new String(raw, StandardCharsets.UTF_8);
         } catch (RuntimeException exc) {
-            if (isMissingFileError(exc)) {
+            if (SandboxPathRules.isMissingFileError(exc)) {
                 return linesRead; // log 尚未落盘（启动竞态）：不算失败，下一轮再读
             }
             throw exc;
@@ -1172,7 +1008,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             String content = new String(raw, StandardCharsets.UTF_8).strip();
             return content.isEmpty() ? null : Integer.valueOf(content.split("\n")[0].strip());
         } catch (RuntimeException exc) {
-            if (isMissingFileError(exc)) {
+            if (SandboxPathRules.isMissingFileError(exc)) {
                 return null;
             }
             throw exc;
@@ -1187,7 +1023,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
                 client.readFile(path, 0, null);
                 return true;
             } catch (RuntimeException exc) {
-                if (!isMissingFileError(exc)) {
+                if (!SandboxPathRules.isMissingFileError(exc)) {
                     throw exc;
                 }
                 try {
@@ -1221,7 +1057,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             return new LsResult("Invalid path '" + dir + "': " + exc.getMessage(), null);
         }
         if (!canListPath(normalized)) {
-            return new LsResult(permissionError("read", normalized), null);
+            return new LsResult(SandboxPathRules.permissionError("read", normalized), null);
         }
         try {
             SandboxRuntimeClient client = getClient();
@@ -1232,7 +1068,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             for (SandboxRuntimeClient.SandboxFileEntry entry : entries) {
                 infos.add(new FsEntry(entry.path(), entry.isDirectory(), entry.size()));
             }
-            return new LsResult(null, filterReadableInfos(infos));
+            return new LsResult(null, SandboxPathRules.filterReadableInfos(infos, this::canListPath));
         } catch (RuntimeException exc) {
             String message = exc.getMessage() == null ? "Failed to list '" + dir + "'" : exc.getMessage();
             return new LsResult(message, null);
@@ -1247,30 +1083,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         if (allParts.length <= 1) {
             return;
         }
-        StringBuilder partsTuple = new StringBuilder("(");
-        for (int i = 0; i < allParts.length - 1; i++) {
-            if (i > 0) {
-                partsTuple.append(", ");
-            }
-            partsTuple.append("'").append(allParts[i]).append("'");
-        }
-        partsTuple.append(")");
-        String script = "import os\n\n"
-                + "directory_fd = os.open('" + userDataRoot + "', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n"
-                + "try:\n"
-                + "    for part in " + partsTuple + ":\n"
-                + "        try:\n"
-                + "            os.mkdir(part, 0o755, dir_fd=directory_fd)\n"
-                + "        except FileExistsError:\n"
-                + "            pass\n"
-                + "        child_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "        os.close(directory_fd)\n"
-                + "        directory_fd = child_fd\n"
-                + "finally:\n"
-                + "    os.close(directory_fd)\n";
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_8));
-        ExecuteResponse result = execute(
-                "python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\"");
+        String[] parentParts = java.util.Arrays.copyOf(allParts, allParts.length - 1);
+        ExecuteResponse result = execute(SandboxFileScripts.ensureParentCommand(userDataRoot, parentParts));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new PermissionError(result.output() == null || result.output().isEmpty()
                     ? file_path : result.output());
@@ -1294,7 +1108,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             return new WriteResult("Error: Invalid path '" + file_path + "': " + exc.getMessage(), null);
         }
         if (!canWritePath(normalized)) {
-            return new WriteResult("Error: " + permissionError("write", normalized), null);
+            return new WriteResult("Error: " + SandboxPathRules.permissionError("write", normalized), null);
         }
         if (content == null || !(content instanceof String)) {
             return new WriteResult(
@@ -1346,7 +1160,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             return new EditResult("Error: Invalid path '" + file_path + "': " + exc.getMessage(), null, null);
         }
         if (!canWritePath(normalized)) {
-            return new EditResult("Error: " + permissionError("write", normalized), null, null);
+            return new EditResult("Error: " + SandboxPathRules.permissionError("write", normalized), null, null);
         }
         String text;
         try {
@@ -1404,7 +1218,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         }
         List<String> searchPaths = readableSearchPaths(normalized);
         if (searchPaths.isEmpty()) {
-            return new GrepResult(null, permissionError("read", normalized), false);
+            return new GrepResult(null, SandboxPathRules.permissionError("read", normalized), false);
         }
         List<GrepMatch> matches = new ArrayList<>();
         boolean truncated = false;
@@ -1428,7 +1242,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             matches = matches.subList(0, maxCount);
             truncated = true;
         }
-        return new GrepResult(filterReadableMatches(matches), null, truncated);
+        return new GrepResult(SandboxPathRules.filterReadableMatches(matches, this::canReadPath), null, truncated);
     }
 
     /** 进程内 grep 实现（对应 deepagents 基类 grep；能力差异见类注释）。测试可覆写。 */
@@ -1480,25 +1294,25 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         } catch (RuntimeException exc) {
             return new GlobResult(null, "Invalid path '" + path + "': " + exc.getMessage());
         }
-        if (containsTraversal(pattern)) {
+        if (SandboxPathRules.containsTraversal(pattern)) {
             return new GlobResult(null, "Invalid glob pattern: path traversal is not allowed");
         }
         List<String> searchPaths = readableSearchPaths(normalized);
         if (searchPaths.isEmpty()) {
-            return new GlobResult(null, permissionError("read", normalized));
+            return new GlobResult(null, SandboxPathRules.permissionError("read", normalized));
         }
         List<FsEntry> infos = new ArrayList<>();
         for (String searchPath : searchPaths) {
             SandboxRuntimeClient client = getClient();
             SandboxRuntimeClient.SandboxFindFilesResult result =
-                    client.findFiles(searchPath, globForSearchRoot(pattern, searchPath));
+                    client.findFiles(searchPath, SandboxPathRules.globForSearchRoot(pattern, searchPath));
             if (result.files() != null) {
                 for (String file : result.files()) {
                     infos.add(new FsEntry(file, false, null));
                 }
             }
         }
-        infos = filterReadableInfos(infos);
+        infos = SandboxPathRules.filterReadableInfos(infos, this::canListPath);
         infos.sort((a, b) -> a.path.compareTo(b.path));
         List<GlobMatch> matches = new ArrayList<>();
         for (FsEntry e : infos) {
@@ -1507,14 +1321,6 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return new GlobResult(matches, null);
     }
 
-    private static boolean containsTraversal(String pattern) {
-        for (String part : pattern.split("/")) {
-            if ("..".equals(part)) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     // ==================== 上传 / 下载 ====================
 
@@ -1569,7 +1375,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             } catch (IllegalArgumentException exc) {
                 responses.add(new DownloadResult("invalid_path", null));
             } catch (RuntimeException exc) {
-                if (isMissingFileError(exc)) {
+                if (SandboxPathRules.isMissingFileError(exc)) {
                     responses.add(new DownloadResult("file_not_found", null));
                 } else {
                     responses.add(new DownloadResult("read_failed: " + exc, null));
@@ -1622,23 +1428,21 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         }
         String[] relativeParts = normalized.substring(root.length() + 1).split("/");
         String exportPath = "/tmp/.yuxi-file-snapshot-" + UUID.randomUUID().toString().replace("-", "");
-        String script = buildSnapshotScript(root, relativeParts, exportPath, maxBytes);
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_8));
+        String command = SandboxFileScripts.snapshotCommand(root, relativeParts, exportPath, maxBytes);
         RuntimeException operationError = null;
         try {
-            ExecuteResponse result = execute(
-                    "python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\"");
+            ExecuteResponse result = execute(command);
             if (result.exitCode() != null && result.exitCode() != 0) {
-                raiseAuthorizedPathOperationError(result.output(), normalized, "authorized file snapshot failed: " + normalized);
+                SandboxPathRules.raiseAuthorizedPathOperationError(result.output(), normalized, "authorized file snapshot failed: " + normalized);
             }
-            String snapshotLine = firstSnapshotLine(result.output());
+            String snapshotLine = SandboxFileScripts.firstSnapshotLine(result.output());
             if (snapshotLine == null) {
-                ExecuteResponse metadata = execute(metadataScript(exportPath));
+                ExecuteResponse metadata = execute(SandboxFileScripts.metadataCommand(exportPath));
                 if (metadata.exitCode() != null && metadata.exitCode() != 0) {
-                    raiseAuthorizedPathOperationError(
+                    SandboxPathRules.raiseAuthorizedPathOperationError(
                             metadata.output(), normalized, "sandbox snapshot metadata read failed");
                 }
-                snapshotLine = firstSnapshotLine(metadata.output());
+                snapshotLine = SandboxFileScripts.firstSnapshotLine(metadata.output());
                 if (snapshotLine == null) {
                     throw new RuntimeException("sandbox file snapshot did not report size and checksum");
                 }
@@ -1720,94 +1524,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         }
     }
 
-    private static String buildSnapshotScript(String root, String[] relativeParts, String exportPath, int maxBytes) {
-        StringBuilder partsTuple = new StringBuilder("(");
-        for (int i = 0; i < relativeParts.length; i++) {
-            if (i > 0) {
-                partsTuple.append(", ");
-            }
-            partsTuple.append("'").append(relativeParts[i]).append("'");
-        }
-        partsTuple.append(")");
-        return "import hashlib\n"
-                + "import os\n"
-                + "import stat\n\n"
-                + "root = '" + root + "'\n"
-                + "parts = " + partsTuple + "\n"
-                + "export_path = '" + exportPath + "'\n"
-                + "max_bytes = " + maxBytes + "\n"
-                + "directory_fd = None\n"
-                + "source_fd = None\n"
-                + "target_fd = None\n"
-                + "try:\n"
-                + "    directory_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n"
-                + "    for part in parts[:-1]:\n"
-                + "        child_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "        os.close(directory_fd)\n"
-                + "        directory_fd = child_fd\n"
-                + "    source_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "    source_mode = os.fstat(source_fd).st_mode\n"
-                + "    if stat.S_ISDIR(source_mode):\n"
-                + "        raise IsADirectoryError('source is a directory')\n"
-                + "    if not stat.S_ISREG(source_mode):\n"
-                + "        raise PermissionError('source is not regular')\n"
-                + "    target_fd = os.open(export_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)\n"
-                + "    size = 0\n"
-                + "    digest = hashlib.sha256()\n"
-                + "    while True:\n"
-                + "        chunk = os.read(source_fd, 1048576)\n"
-                + "        if not chunk:\n"
-                + "            break\n"
-                + "        size += len(chunk)\n"
-                + "        if size > max_bytes:\n"
-                + "            raise OverflowError('file exceeds transfer limit')\n"
-                + "        digest.update(chunk)\n"
-                + "        offset = 0\n"
-                + "        while offset < len(chunk):\n"
-                + "            offset += os.write(target_fd, chunk[offset:])\n"
-                + "    os.close(target_fd)\n"
-                + "    target_fd = None\n"
-                + "    print(f'YUXI_FILE_SNAPSHOT {size} {digest.hexdigest()}')\n"
-                + "except Exception:\n"
-                + "    if target_fd is not None:\n"
-                + "        os.close(target_fd)\n"
-                + "    try:\n"
-                + "        os.unlink(export_path)\n"
-                + "    except FileNotFoundError:\n"
-                + "        pass\n"
-                + "    raise\n"
-                + "finally:\n"
-                + "    if source_fd is not None:\n"
-                + "        os.close(source_fd)\n"
-                + "    if directory_fd is not None:\n"
-                + "        os.close(directory_fd)\n";
-    }
 
-    private static String metadataScript(String exportPath) {
-        return "python3 -c \"import base64,hashlib,os,stat; "
-                + "p=base64.b64decode('"
-                + Base64.getEncoder().encodeToString(exportPath.getBytes(StandardCharsets.UTF_8))
-                + "').decode(); "
-                + "fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW); st=os.fstat(fd); "
-                + "(_ for _ in ()).throw(PermissionError()) if not stat.S_ISREG(st.st_mode) else None; "
-                + "digest=hashlib.sha256(); "
-                + "size=sum((digest.update(chunk) or len(chunk)) "
-                + "for chunk in iter(lambda:os.read(fd,1048576),b'')); "
-                + "os.close(fd); "
-                + "print(f'YUXI_FILE_SNAPSHOT {size} {digest.hexdigest()}')\"";
-    }
 
-    private static String firstSnapshotLine(String output) {
-        if (output == null) {
-            return null;
-        }
-        for (String line : output.split("\n")) {
-            if (line.startsWith("YUXI_FILE_SNAPSHOT ")) {
-                return line;
-            }
-        }
-        return null;
-    }
 
     public int downloadAuthorizedFileToPath(String path, String targetPath, int maxBytes) {
         String normalized = normalizePath(path);
@@ -1825,8 +1543,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         }
         String[] relativeParts = normalized.substring(userDataRoot.length() + 1).split("/");
         String exportPath = "/tmp/.yuxi-file-upload-" + UUID.randomUUID().toString().replace("-", "");
-        String script = buildUploadScript(userDataRoot, relativeParts, exportPath);
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_8));
+        String command = SandboxFileScripts.uploadCommand(userDataRoot, relativeParts, exportPath);
         SandboxRuntimeClient client = getClient();
         try (java.io.FileInputStream source = new java.io.FileInputStream(sourcePath)) {
             SandboxRuntimeClient.SandboxWriteResult result = client.uploadFile(
@@ -1837,71 +1554,12 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         } catch (java.io.IOException exc) {
             throw new RuntimeException("failed to read source for " + normalized, exc);
         }
-        ExecuteResponse install = execute(
-                "python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\"");
+        ExecuteResponse install = execute(command);
         if (install.exitCode() != null && install.exitCode() != 0) {
-            raiseAuthorizedPathOperationError(install.output(), normalized, "failed to write " + normalized);
+            SandboxPathRules.raiseAuthorizedPathOperationError(install.output(), normalized, "failed to write " + normalized);
         }
     }
 
-    private static String buildUploadScript(String root, String[] relativeParts, String exportPath) {
-        StringBuilder partsTuple = new StringBuilder("(");
-        for (int i = 0; i < relativeParts.length; i++) {
-            if (i > 0) {
-                partsTuple.append(", ");
-            }
-            partsTuple.append("'").append(relativeParts[i]).append("'");
-        }
-        partsTuple.append(")");
-        return "import os\n"
-                + "import stat\n\n"
-                + "root = '" + root + "'\n"
-                + "parts = " + partsTuple + "\n"
-                + "source_path = '" + exportPath + "'\n"
-                + "temp_name = '.yuxi-write-" + UUID.randomUUID().toString().replace("-", "") + "'\n"
-                + "directory_fd = None\n"
-                + "source_fd = None\n"
-                + "target_fd = None\n"
-                + "try:\n"
-                + "    directory_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n"
-                + "    for part in parts[:-1]:\n"
-                + "        try:\n"
-                + "            os.mkdir(part, 0o755, dir_fd=directory_fd)\n"
-                + "        except FileExistsError:\n"
-                + "            pass\n"
-                + "        child_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "        os.close(directory_fd)\n"
-                + "        directory_fd = child_fd\n"
-                + "    source_fd = os.open(source_path, os.O_RDONLY | os.O_NOFOLLOW)\n"
-                + "    if not stat.S_ISREG(os.fstat(source_fd).st_mode):\n"
-                + "        raise ValueError('upload source is not regular')\n"
-                + "    target_fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=directory_fd)\n"
-                + "    while True:\n"
-                + "        chunk = os.read(source_fd, 1048576)\n"
-                + "        if not chunk:\n"
-                + "            break\n"
-                + "        offset = 0\n"
-                + "        while offset < len(chunk):\n"
-                + "            offset += os.write(target_fd, chunk[offset:])\n"
-                + "    os.close(target_fd)\n"
-                + "    target_fd = None\n"
-                + "    os.rename(temp_name, parts[-1], src_dir_fd=directory_fd, dst_dir_fd=directory_fd)\n"
-                + "finally:\n"
-                + "    if target_fd is not None:\n"
-                + "        os.close(target_fd)\n"
-                + "    if source_fd is not None:\n"
-                + "        os.close(source_fd)\n"
-                + "    if directory_fd is not None:\n"
-                + "        try:\n"
-                + "            os.unlink(temp_name, dir_fd=directory_fd)\n"
-                + "        except FileNotFoundError:\n"
-                + "            pass\n"
-                + "        os.close(directory_fd)\n"
-                + "    try:\n"
-                + "        os.unlink(source_path)\n"
-                + "    except FileNotFoundError:\n"
-                + "        pass\n";
-    }
 
     public List<Map<String, Object>> listAuthorizedDirectory(String path, String root) {
         String normalized = normalizePath(path);
@@ -1912,77 +1570,15 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         String[] relativeParts = normalized.equals(normalizedRoot)
                 ? new String[0]
                 : normalized.substring(normalizedRoot.length() + 1).split("/");
-        String script = buildListScript(normalizedRoot, relativeParts);
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_8));
-        ExecuteResponse result = execute(
-                "python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\"");
+        ExecuteResponse result = execute(SandboxFileScripts.listCommand(normalizedRoot, relativeParts));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new FileNotFoundError(normalized);
         }
-        String payload = firstSafeListLine(result.output());
+        String payload = SandboxFileScripts.firstSafeListLine(result.output());
         if (payload == null) {
             throw new RuntimeException("sandbox directory listing did not return a safe payload");
         }
-        return parseSafeList(payload);
-    }
-
-    private static String buildListScript(String root, String[] relativeParts) {
-        StringBuilder partsTuple = new StringBuilder("(");
-        for (int i = 0; i < relativeParts.length; i++) {
-            if (i > 0) {
-                partsTuple.append(", ");
-            }
-            partsTuple.append("'").append(relativeParts[i]).append("'");
-        }
-        partsTuple.append(")");
-        return "import base64\n"
-                + "import json\n"
-                + "import os\n"
-                + "import stat\n\n"
-                + "root = '" + root + "'\n"
-                + "parts = " + partsTuple + "\n"
-                + "directory_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n"
-                + "try:\n"
-                + "    for part in parts:\n"
-                + "        child_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "        os.close(directory_fd)\n"
-                + "        directory_fd = child_fd\n"
-                + "    entries = []\n"
-                + "    for name in sorted(os.listdir(directory_fd), key=str.lower):\n"
-                + "        item_stat = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)\n"
-                + "        if not (stat.S_ISDIR(item_stat.st_mode) or stat.S_ISREG(item_stat.st_mode)):\n"
-                + "            continue\n"
-                + "        entries.append({\n"
-                + "            'name': name,\n"
-                + "            'is_dir': stat.S_ISDIR(item_stat.st_mode),\n"
-                + "            'size': 0 if stat.S_ISDIR(item_stat.st_mode) else item_stat.st_size,\n"
-                + "            'modified_at': item_stat.st_mtime,\n"
-                + "        })\n"
-                + "    print('YUXI_SAFE_LIST ' + base64.b64encode(json.dumps(entries).encode()).decode())\n"
-                + "finally:\n"
-                + "    os.close(directory_fd)\n";
-    }
-
-    private static String firstSafeListLine(String output) {
-        if (output == null) {
-            return null;
-        }
-        for (String line : output.split("\n")) {
-            if (line.startsWith("YUXI_SAFE_LIST ")) {
-                return line.substring("YUXI_SAFE_LIST ".length());
-            }
-        }
-        return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> parseSafeList(String payload) {
-        byte[] decoded = Base64.getDecoder().decode(payload);
-        Object parsed = com.alibaba.fastjson2.JSON.parse(new String(decoded, StandardCharsets.UTF_8));
-        if (parsed instanceof List<?> list) {
-            return (List<Map<String, Object>>) list;
-        }
-        return List.of();
+        return SandboxFileScripts.parseSafeList(payload);
     }
 
     public String createAuthorizedDirectory(String parentPath, String name, String root) {
@@ -1999,39 +1595,12 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         String[] relativeParts = normalizedParent.equals(normalizedRoot)
                 ? new String[0]
                 : normalizedParent.substring(normalizedRoot.length() + 1).split("/");
-        String script = buildMkdirScript(normalizedRoot, relativeParts, name);
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_8));
-        ExecuteResponse result = execute(
-                "python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\"");
+        ExecuteResponse result = execute(SandboxFileScripts.mkdirCommand(normalizedRoot, relativeParts, name));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new IllegalArgumentException(result.output() == null || result.output().isEmpty()
                     ? "failed to create directory" : result.output());
         }
         return targetPath;
-    }
-
-    private static String buildMkdirScript(String root, String[] relativeParts, String name) {
-        StringBuilder partsTuple = new StringBuilder("(");
-        for (int i = 0; i < relativeParts.length; i++) {
-            if (i > 0) {
-                partsTuple.append(", ");
-            }
-            partsTuple.append("'").append(relativeParts[i]).append("'");
-        }
-        partsTuple.append(")");
-        return "import os\n"
-                + "root = '" + root + "'\n"
-                + "parts = " + partsTuple + "\n"
-                + "name = '" + name + "'\n"
-                + "directory_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n"
-                + "try:\n"
-                + "    for part in parts:\n"
-                + "        child_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "        os.close(directory_fd)\n"
-                + "        directory_fd = child_fd\n"
-                + "    os.mkdir(name, 0o755, dir_fd=directory_fd)\n"
-                + "finally:\n"
-                + "    os.close(directory_fd)\n";
     }
 
     public void deleteAuthorizedPath(String path, String root) {
@@ -2041,49 +1610,10 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             throw new IllegalArgumentException("delete path is outside authorized root or is the root");
         }
         String[] parts = normalized.substring(normalizedRoot.length() + 1).split("/");
-        String script = buildDeleteScript(normalizedRoot, parts);
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_8));
-        ExecuteResponse result = execute(
-                "python3 -c \"import base64;exec(base64.b64decode('" + encoded + "'))\"");
+        ExecuteResponse result = execute(SandboxFileScripts.deleteCommand(normalizedRoot, parts));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new FileNotFoundError(normalized);
         }
-    }
-
-    private static String buildDeleteScript(String root, String[] parts) {
-        StringBuilder partsTuple = new StringBuilder("(");
-        for (int i = 0; i < parts.length; i++) {
-            if (i > 0) {
-                partsTuple.append(", ");
-            }
-            partsTuple.append("'").append(parts[i]).append("'");
-        }
-        partsTuple.append(")");
-        return "import os\n"
-                + "import stat\n\n"
-                + "root = '" + root + "'\n"
-                + "parts = " + partsTuple + "\n\n"
-                + "def remove_entry(parent_fd, name):\n"
-                + "    item_stat = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)\n"
-                + "    if not stat.S_ISDIR(item_stat.st_mode):\n"
-                + "        os.unlink(name, dir_fd=parent_fd)\n"
-                + "        return\n"
-                + "    child_fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)\n"
-                + "    try:\n"
-                + "        for child_name in os.listdir(child_fd):\n"
-                + "            remove_entry(child_fd, child_name)\n"
-                + "    finally:\n"
-                + "        os.close(child_fd)\n"
-                + "    os.rmdir(name, dir_fd=parent_fd)\n\n"
-                + "directory_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n"
-                + "try:\n"
-                + "    for part in parts[:-1]:\n"
-                + "        child_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
-                + "        os.close(directory_fd)\n"
-                + "        directory_fd = child_fd\n"
-                + "    remove_entry(directory_fd, parts[-1])\n"
-                + "finally:\n"
-                + "    os.close(directory_fd)\n";
     }
 
     // ==================== 结果 DTO ====================
