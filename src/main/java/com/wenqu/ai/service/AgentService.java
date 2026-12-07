@@ -233,13 +233,13 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                     dirty = true;
                     log.warn("[AGENT] 内置「问渠」系统提示词随产品固定，已归一: {}（{}）", keeper.getName(), keeper.getId());
                 }
-                if (hasItems(keeper.getHttpTools()) || Integer.valueOf(1).equals(keeper.getToolHttp())) {
+                if (AgentCodecs.hasItems(keeper.getHttpTools()) || Integer.valueOf(1).equals(keeper.getToolHttp())) {
                     fix.set(Agent::getHttpTools, null);
                     fix.set(Agent::getToolHttp, 0);
                     dirty = true;
                     log.warn("[AGENT] 内置「问渠」不支持 HTTP 工具，已清空: {}（{}）", keeper.getName(), keeper.getId());
                 }
-                if (hasItems(keeper.getWorkflowTools()) || Integer.valueOf(1).equals(keeper.getToolWorkflow())) {
+                if (AgentCodecs.hasItems(keeper.getWorkflowTools()) || Integer.valueOf(1).equals(keeper.getToolWorkflow())) {
                     fix.set(Agent::getWorkflowTools, null);
                     fix.set(Agent::getToolWorkflow, 0);
                     dirty = true;
@@ -417,7 +417,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      */
     public List<Agent> consultCandidates(String selfAgentId) {
         Agent self = StringUtils.hasText(selfAgentId) ? get(selfAgentId) : null;
-        List<String> declared = splitIds(self == null ? null : self.getSubAgentIds());
+        List<String> declared = AgentCodecs.splitIds(self == null ? null : self.getSubAgentIds());
         List<Agent> out = new ArrayList<>();
         for (Agent a : list()) {
             if (!readable(a)) continue;
@@ -431,15 +431,6 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     }
 
     /** 逗号串 → 去空白去空的 id 列表（{@code subAgentIds} 的落库形态）。 */
-    private static List<String> splitIds(String csv) {
-        if (csv == null || csv.isBlank()) return List.of();
-        List<String> out = new ArrayList<>();
-        for (String part : csv.split(",")) {
-            String v = part == null ? "" : part.trim();
-            if (!v.isEmpty()) out.add(v);
-        }
-        return out;
-    }
 
     /**
      * 一位候选助手的说明（{@code 名称：职责范围}，不带 id）。
@@ -672,11 +663,11 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                 }
             }
             if ((body.containsKey("toolHttp") && Integer.valueOf(1).equals(toTri(body.get("toolHttp"))))
-                    || (body.containsKey("httpTools") && hasItems(body.get("httpTools")))) {
+                    || (body.containsKey("httpTools") && AgentCodecs.hasItems(body.get("httpTools")))) {
                 throw new BizException("内置智能体「" + existing.getName() + "」不支持 HTTP 工具");
             }
             if ((body.containsKey("toolWorkflow") && Integer.valueOf(1).equals(toTri(body.get("toolWorkflow"))))
-                    || (body.containsKey("workflowTools") && hasItems(body.get("workflowTools")))) {
+                    || (body.containsKey("workflowTools") && AgentCodecs.hasItems(body.get("workflowTools")))) {
                 throw new BizException("内置智能体「" + existing.getName() + "」不支持工作流工具");
             }
             if (body.containsKey("callbackUrl") && asText(body.get("callbackUrl"), 512) != null) {
@@ -1194,8 +1185,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map.Entry<String, String> e : VERSION_FIELDS.entrySet()) {
             String f = e.getKey();
-            String a = norm(from == null ? null : from.get(f));
-            String b = norm(to == null ? null : to.get(f));
+            String a = AgentCodecs.norm(from == null ? null : from.get(f));
+            String b = AgentCodecs.norm(to == null ? null : to.get(f));
             if (a.equals(b)) continue;
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("field", f);
@@ -1207,9 +1198,6 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         return out;
     }
 
-    private static String norm(Object v) {
-        return v == null ? "" : String.valueOf(v);
-    }
 
     /**
      * 本轮智能体视图：历史版本快照 + 白名单 override，<b>只读、不改库</b>。
@@ -1246,44 +1234,44 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     /** 把版本快照的配置字段写进内存视图（与 {@link #applyConfig} 同一份白名单和归一口径，但不写库）。 */
     private void applySnapshotToView(Agent a, Map<String, Object> cfg) {
         boolean builtin = Integer.valueOf(1).equals(a.getIsBuiltin());
-        String name = raw(cfg.get("name"));
+        String name = AgentCodecs.raw(cfg.get("name"));
         if (StringUtils.hasText(name)) a.setName(name);
         if (builtin) {
             a.setIcon(BUILTIN_ICON);
             a.setIsSubagent(0);
         } else {
-            a.setIcon(raw(cfg.get("icon")));
+            a.setIcon(AgentCodecs.raw(cfg.get("icon")));
         }
-        a.setDescription(raw(cfg.get("description")));
-        a.setSystemPrompt(raw(cfg.get("systemPrompt")));
-        a.setKnowledgeScope(raw(cfg.get("knowledgeScope")));
-        a.setKnowledgeBaseIds(raw(cfg.get("knowledgeBaseIds")));
-        a.setKnowledgeTags(raw(cfg.get("knowledgeTags")));
-        a.setKnowledgeFilter(raw(cfg.get("knowledgeFilter")));
-        a.setKnowledgeDisabled(asInt(cfg.get("knowledgeDisabled")));
-        a.setToolKnowledge(asInt(cfg.get("toolKnowledge")));
-        a.setToolBuiltin(asInt(cfg.get("toolBuiltin")));
-        a.setToolSkill(asInt(cfg.get("toolSkill")));
-        a.setToolArtifact(asInt(cfg.get("toolArtifact")));
-        a.setToolMcp(asInt(cfg.get("toolMcp")));
-        a.setToolBrowser(asInt(cfg.get("toolBrowser")));
-        a.setToolWebsearch(asInt(cfg.get("toolWebsearch")));
-        a.setToolHttp(asInt(cfg.get("toolHttp")));
-        a.setHttpTools(raw(cfg.get("httpTools")));
-        a.setToolWorkflow(asInt(cfg.get("toolWorkflow")));
-        a.setWorkflowTools(raw(cfg.get("workflowTools")));
-        a.setCallbackUrl(raw(cfg.get("callbackUrl")));
-        a.setMemoryMode(asInt(cfg.get("memoryMode")));
-        a.setToolApprovalMode(raw(cfg.get("toolApprovalMode")));
-        a.setPermissionPreset(raw(cfg.get("permissionPreset")));
-        a.setToolDeny(raw(cfg.get("toolDeny")));
-        a.setMaxToolSteps(asInt(cfg.get("maxToolSteps")));
-        a.setSkills(raw(cfg.get("skills")));
-        a.setMcps(raw(cfg.get("mcps")));
-        a.setBuiltinTools(raw(cfg.get("builtinTools")));
-        if (!builtin) a.setIsSubagent(asInt(cfg.get("isSubagent")));
-        a.setSubAgentIds(raw(cfg.get("subAgentIds")));
-        a.setQueryParams(raw(cfg.get("queryParams")));
+        a.setDescription(AgentCodecs.raw(cfg.get("description")));
+        a.setSystemPrompt(AgentCodecs.raw(cfg.get("systemPrompt")));
+        a.setKnowledgeScope(AgentCodecs.raw(cfg.get("knowledgeScope")));
+        a.setKnowledgeBaseIds(AgentCodecs.raw(cfg.get("knowledgeBaseIds")));
+        a.setKnowledgeTags(AgentCodecs.raw(cfg.get("knowledgeTags")));
+        a.setKnowledgeFilter(AgentCodecs.raw(cfg.get("knowledgeFilter")));
+        a.setKnowledgeDisabled(AgentCodecs.asInt(cfg.get("knowledgeDisabled")));
+        a.setToolKnowledge(AgentCodecs.asInt(cfg.get("toolKnowledge")));
+        a.setToolBuiltin(AgentCodecs.asInt(cfg.get("toolBuiltin")));
+        a.setToolSkill(AgentCodecs.asInt(cfg.get("toolSkill")));
+        a.setToolArtifact(AgentCodecs.asInt(cfg.get("toolArtifact")));
+        a.setToolMcp(AgentCodecs.asInt(cfg.get("toolMcp")));
+        a.setToolBrowser(AgentCodecs.asInt(cfg.get("toolBrowser")));
+        a.setToolWebsearch(AgentCodecs.asInt(cfg.get("toolWebsearch")));
+        a.setToolHttp(AgentCodecs.asInt(cfg.get("toolHttp")));
+        a.setHttpTools(AgentCodecs.raw(cfg.get("httpTools")));
+        a.setToolWorkflow(AgentCodecs.asInt(cfg.get("toolWorkflow")));
+        a.setWorkflowTools(AgentCodecs.raw(cfg.get("workflowTools")));
+        a.setCallbackUrl(AgentCodecs.raw(cfg.get("callbackUrl")));
+        a.setMemoryMode(AgentCodecs.asInt(cfg.get("memoryMode")));
+        a.setToolApprovalMode(AgentCodecs.raw(cfg.get("toolApprovalMode")));
+        a.setPermissionPreset(AgentCodecs.raw(cfg.get("permissionPreset")));
+        a.setToolDeny(AgentCodecs.raw(cfg.get("toolDeny")));
+        a.setMaxToolSteps(AgentCodecs.asInt(cfg.get("maxToolSteps")));
+        a.setSkills(AgentCodecs.raw(cfg.get("skills")));
+        a.setMcps(AgentCodecs.raw(cfg.get("mcps")));
+        a.setBuiltinTools(AgentCodecs.raw(cfg.get("builtinTools")));
+        if (!builtin) a.setIsSubagent(AgentCodecs.asInt(cfg.get("isSubagent")));
+        a.setSubAgentIds(AgentCodecs.raw(cfg.get("subAgentIds")));
+        a.setQueryParams(AgentCodecs.raw(cfg.get("queryParams")));
     }
 
     /** 当前版本号（保存即 +1 的计数口径）：评测运行快照与「有变更未评测」门禁判据的读数出口 */
@@ -1318,42 +1306,37 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> c : diffConfig(from, to)) {
-            if (isEmptyish(c.get("from")) && isEmptyish(c.get("to"))) continue;
+            if (AgentCodecs.isEmptyish(c.get("from")) && AgentCodecs.isEmptyish(c.get("to"))) continue;
             out.add(c);
         }
         return out;
     }
 
     /** 空值/空串/空集合/字面 "null" 都算「空」——门禁 diff 的噪声归一口径 */
-    private static boolean isEmptyish(Object v) {
-        if (v == null) return true;
-        String s = String.valueOf(v).trim();
-        return s.isEmpty() || "null".equals(s) || "[]".equals(s) || "{}".equals(s) || "''".equals(s);
-    }
 
     /** 把快照配置写回智能体行：逐列显式 set（含 null——回滚到"未设置"是合法目标，NOT_NULL 策略会漏掉）
      *  <p>内置「问渠」跳过 icon / isSubagent：这两项是身份锁死项，历史快照里可能存着旧值
      *  （本次锁死之前允许改），回滚若照写会把身份字段改回去，而配置页已无入口可纠正。</p> */
     private void applyConfig(String agentId, Map<String, Object> cfg, boolean builtin) {
         LambdaUpdateWrapper<Agent> uw = new LambdaUpdateWrapper<Agent>().eq(Agent::getId, agentId);
-        String name = raw(cfg.get("name"));
+        String name = AgentCodecs.raw(cfg.get("name"));
         // 名称是 NOT NULL 且内置智能体名称不可变：快照里缺名称时保留现值，不写入 null
         if (StringUtils.hasText(name)) uw.set(Agent::getName, name);
         if (builtin) {
             uw.set(Agent::getIcon, BUILTIN_ICON).set(Agent::getIsSubagent, 0);
         } else {
-            uw.set(Agent::getIcon, raw(cfg.get("icon")));
+            uw.set(Agent::getIcon, AgentCodecs.raw(cfg.get("icon")));
         }
-        uw.set(Agent::getDescription, raw(cfg.get("description")));
-        uw.set(Agent::getSystemPrompt, raw(cfg.get("systemPrompt")));
-        uw.set(Agent::getCallbackUrl, raw(cfg.get("callbackUrl")));
-        uw.set(Agent::getMemoryMode, asInt(cfg.get("memoryMode")));
-        uw.set(Agent::getToolApprovalMode, raw(cfg.get("toolApprovalMode")));
-        uw.set(Agent::getPermissionPreset, raw(cfg.get("permissionPreset")));
-        uw.set(Agent::getMaxToolSteps, asInt(cfg.get("maxToolSteps")));
-        if (!builtin) uw.set(Agent::getIsSubagent, asInt(cfg.get("isSubagent")));
-        uw.set(Agent::getSubAgentIds, raw(cfg.get("subAgentIds")));
-        uw.set(Agent::getQueryParams, raw(cfg.get("queryParams")));
+        uw.set(Agent::getDescription, AgentCodecs.raw(cfg.get("description")));
+        uw.set(Agent::getSystemPrompt, AgentCodecs.raw(cfg.get("systemPrompt")));
+        uw.set(Agent::getCallbackUrl, AgentCodecs.raw(cfg.get("callbackUrl")));
+        uw.set(Agent::getMemoryMode, AgentCodecs.asInt(cfg.get("memoryMode")));
+        uw.set(Agent::getToolApprovalMode, AgentCodecs.raw(cfg.get("toolApprovalMode")));
+        uw.set(Agent::getPermissionPreset, AgentCodecs.raw(cfg.get("permissionPreset")));
+        uw.set(Agent::getMaxToolSteps, AgentCodecs.asInt(cfg.get("maxToolSteps")));
+        if (!builtin) uw.set(Agent::getIsSubagent, AgentCodecs.asInt(cfg.get("isSubagent")));
+        uw.set(Agent::getSubAgentIds, AgentCodecs.raw(cfg.get("subAgentIds")));
+        uw.set(Agent::getQueryParams, AgentCodecs.raw(cfg.get("queryParams")));
         uw.set(Agent::getUpdateTime, LocalDateTime.now());
         mapper.update(null, uw);
         // 能力列已退役（V42）：回滚时能力由快照重建到绑定表，与行上的人设/策略分开写
@@ -1364,44 +1347,30 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     private Agent agentViewOf(String agentId, Map<String, Object> cfg) {
         Agent view = new Agent();
         view.setId(agentId);
-        view.setKnowledgeScope(raw(cfg.get("knowledgeScope")));
-        view.setKnowledgeBaseIds(raw(cfg.get("knowledgeBaseIds")));
-        view.setKnowledgeTags(raw(cfg.get("knowledgeTags")));
-        view.setKnowledgeFilter(raw(cfg.get("knowledgeFilter")));
-        view.setKnowledgeDisabled(asInt(cfg.get("knowledgeDisabled")));
-        view.setToolKnowledge(asInt(cfg.get("toolKnowledge")));
-        view.setToolBuiltin(asInt(cfg.get("toolBuiltin")));
-        view.setToolSkill(asInt(cfg.get("toolSkill")));
-        view.setToolArtifact(asInt(cfg.get("toolArtifact")));
-        view.setToolMcp(asInt(cfg.get("toolMcp")));
-        view.setToolBrowser(asInt(cfg.get("toolBrowser")));
-        view.setToolWebsearch(asInt(cfg.get("toolWebsearch")));
-        view.setToolHttp(asInt(cfg.get("toolHttp")));
-        view.setHttpTools(raw(cfg.get("httpTools")));
-        view.setToolWorkflow(asInt(cfg.get("toolWorkflow")));
-        view.setWorkflowTools(raw(cfg.get("workflowTools")));
-        view.setToolDeny(raw(cfg.get("toolDeny")));
-        view.setSkills(raw(cfg.get("skills")));
-        view.setMcps(raw(cfg.get("mcps")));
-        view.setBuiltinTools(raw(cfg.get("builtinTools")));
+        view.setKnowledgeScope(AgentCodecs.raw(cfg.get("knowledgeScope")));
+        view.setKnowledgeBaseIds(AgentCodecs.raw(cfg.get("knowledgeBaseIds")));
+        view.setKnowledgeTags(AgentCodecs.raw(cfg.get("knowledgeTags")));
+        view.setKnowledgeFilter(AgentCodecs.raw(cfg.get("knowledgeFilter")));
+        view.setKnowledgeDisabled(AgentCodecs.asInt(cfg.get("knowledgeDisabled")));
+        view.setToolKnowledge(AgentCodecs.asInt(cfg.get("toolKnowledge")));
+        view.setToolBuiltin(AgentCodecs.asInt(cfg.get("toolBuiltin")));
+        view.setToolSkill(AgentCodecs.asInt(cfg.get("toolSkill")));
+        view.setToolArtifact(AgentCodecs.asInt(cfg.get("toolArtifact")));
+        view.setToolMcp(AgentCodecs.asInt(cfg.get("toolMcp")));
+        view.setToolBrowser(AgentCodecs.asInt(cfg.get("toolBrowser")));
+        view.setToolWebsearch(AgentCodecs.asInt(cfg.get("toolWebsearch")));
+        view.setToolHttp(AgentCodecs.asInt(cfg.get("toolHttp")));
+        view.setHttpTools(AgentCodecs.raw(cfg.get("httpTools")));
+        view.setToolWorkflow(AgentCodecs.asInt(cfg.get("toolWorkflow")));
+        view.setWorkflowTools(AgentCodecs.raw(cfg.get("workflowTools")));
+        view.setToolDeny(AgentCodecs.raw(cfg.get("toolDeny")));
+        view.setSkills(AgentCodecs.raw(cfg.get("skills")));
+        view.setMcps(AgentCodecs.raw(cfg.get("mcps")));
+        view.setBuiltinTools(AgentCodecs.raw(cfg.get("builtinTools")));
         return view;
     }
 
-    private static String raw(Object v) {
-        return v == null ? null : String.valueOf(v);
-    }
 
-    private static Integer asInt(Object v) {
-        if (v == null) return null;
-        if (v instanceof Number n) return n.intValue();
-        String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
-        try {
-            return Integer.valueOf(s);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
 
     /** 文本字段：null/空返回 null；超长截断（空字符串也视为未设置→null，避免存空串干扰"继承"判定） */
     private String asText(Object v, int max) {
@@ -1457,13 +1426,6 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     }
 
     /** 工具集字段是否有内容（前端传数组，存量可能是 JSON 串）：空数组/空串/空 JSON 都算空 */
-    private static boolean hasItems(Object v) {
-        if (v == null) return false;
-        if (v instanceof java.util.Collection<?> c) return !c.isEmpty();
-        if (v instanceof Object[] a) return a.length > 0;
-        String s = String.valueOf(v).trim();
-        return !s.isEmpty() && !"[]".equals(s) && !"null".equalsIgnoreCase(s);
-    }
 
     /**
      * 「具体项范围」字段解析（与主流智能体平台资源选择语义一致）：
