@@ -83,7 +83,6 @@ const GRANDFATHERED = [
   'src/utils/auth.js',
   'src/utils/chartLayout.js',
   'src/utils/fileName.js',
-  'src/utils/markdown.js',
   'src/utils/memoryDoc.js',
   'src/utils/previewStage.js',
   'src/utils/setupGuide.js',
