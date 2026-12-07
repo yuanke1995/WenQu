@@ -110,6 +110,8 @@ public class SessionService {
     private final ProjectService projectService;
     /** 本机执行器在线状态：聊天页要如实说「那台电脑现在连没连上」，不能等一轮跑失败才知道 */
     private final com.wenqu.ai.executor.ExecutorRegistry executorRegistry;
+    /** 会话历史只读出口（消息实体 → 前端展示 Map、三种历史查询） */
+    private final SessionHistoryReader historyReader;
 
     /**
      * 最近有会话的用户（沙盒热池预热用）：按最后会话时间倒序，去重。
@@ -1139,7 +1141,7 @@ public class SessionService {
      * 不再用空的假历史掩盖 DB 故障。
      */
     public List<Map<String, Object>> getHistory(String sessionId) {
-        return readFromMysql(sessionId);
+        return historyReader.readAll(sessionId);
     }
 
     /**
@@ -1147,17 +1149,11 @@ public class SessionService {
      * 返回 null 表示"读取失败"（fail-loud：调用方需区分"无历史"与"历史读取失败"，不得静默当无历史）
      */
     public List<Map<String, Object>> getRecentHistory(String sessionId, int rounds) {
-        return readRecentFromMysql(sessionId, rounds);
+        return historyReader.readRecent(sessionId, rounds);
     }
 
 
     /** 消息判重键：role + content，content 为空（纯图消息）时附加图片序列，防止同文本合法重复被误判 */
-    static String messageKey(Object role, Object content, Object images) {
-        String img = images instanceof List<?> list ? JSON.toJSONString(list)
-                : (images == null ? "" : String.valueOf(images));
-        return String.valueOf(role == null ? "" : role) + '\u0001'
-                + String.valueOf(content == null ? "" : content) + '\u0001' + img;
-    }
 
     /**
      * 按 sequence 升序取摘要覆盖点之后的会话消息（历史压缩用）：
@@ -1165,18 +1161,7 @@ public class SessionService {
      * 返回 null 表示读取失败（调用方 fail-loud），空列表表示无新消息。
      */
     public List<Map<String, Object>> getHistoryAfter(String sessionId, long afterSeq, int limit) {
-        try {
-            LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(Message::getSessionId, sessionId)
-                    .gt(Message::getSequence, afterSeq)
-                    .orderByAsc(Message::getSequence)
-                    .last("LIMIT " + Math.max(1, limit));
-            List<Message> messages = messageMapper.selectList(wrapper);
-            return messages.stream().map(this::toMessageMap).collect(Collectors.toList());
-        } catch (Exception e) {
-            log.warn("[FAIL-LOUD] MySQL 按序号读取会话历史失败 (session={}): {}", sessionId, e.getMessage());
-            return null;
-        }
+        return historyReader.readAfter(sessionId, afterSeq, limit);
     }
 
     /**
@@ -1199,23 +1184,6 @@ public class SessionService {
      * 直读最近 N 轮对话：ORDER BY sequence DESC LIMIT rounds*2 后反转，
      * 避免全量读取该会话所有消息（每次问答该路径被调 2~3 次，会话越长差异越大）
      */
-    private List<Map<String, Object>> readRecentFromMysql(String sessionId, int rounds) {
-        int limit = Math.max(1, rounds * 2);
-        try {
-            LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(Message::getSessionId, sessionId)
-                    .orderByDesc(Message::getSequence)
-                    .last("LIMIT " + limit);
-            List<Message> messages = messageMapper.selectList(wrapper);
-            if (messages.isEmpty()) return Collections.emptyList();
-            Collections.reverse(messages); // 恢复时间正序（最新在后）
-            return messages.stream().map(this::toMessageMap).collect(Collectors.toList());
-        } catch (Exception e) {
-            // fail-loud：读失败返回 null（区分"无历史"与"读取失败"），调用方上报而非静默跳过记忆
-            log.warn("[FAIL-LOUD] MySQL 读取最近会话历史失败 (session={}): {}", sessionId, e.getMessage());
-            return null;
-        }
-    }
 
     /**
      * 追加消息：只写 MySQL，失败重试一次后 fail-loud。
@@ -1992,182 +1960,10 @@ public class SessionService {
     /**
      * 从 MySQL 读取会话历史
      */
-    private List<Map<String, Object>> readFromMysql(String sessionId) {
-        try {
-            LambdaQueryWrapper<Message> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(Message::getSessionId, sessionId)
-                    .orderByAsc(Message::getSequence);
-            List<Message> messages = messageMapper.selectList(wrapper);
-            if (messages.isEmpty()) return Collections.emptyList();
-
-            return messages.stream().map(this::toMessageMap).collect(Collectors.toList());
-        } catch (Exception e) {
-            log.error("[ALERT][MSG] MySQL 读取会话历史失败 session={}", sessionId, e);
-            throw new BizException(503, "会话历史读取失败，请稍后重试");
-        }
-    }
 
     /**
      * 消息实体 → 前端展示 Map（含思考/图片/引用来源；字段名与 SSE done 事件一致）
      */
-    private Map<String, Object> toMessageMap(Message m) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("role", m.getRole());
-        map.put("content", m.getContent());
-        map.put("messageId", m.getId()); // 与 SSE done 事件字段名一致，供前端反馈/导出等操作
-        map.put("sequence", m.getSequence()); // 消息序号（历史压缩的摘要覆盖点推进用）
-        map.put("createTime", m.getCreateTime()); // 气泡下方时间展示
-        // 本轮身份：前端据此挂逐气泡「过程」入口（按轮取事件账本）；存量为 NULL=这一轮没有过程记录
-        if (m.getTurnId() != null && !m.getTurnId().isBlank()) {
-            map.put("turnId", m.getTurnId());
-        }
-        // 本轮终止原因（记在用户提问上）：前端据此在问题下方显示「本轮已停止 · 未产生回答」
-        if (m.getEndReason() != null && !m.getEndReason().isBlank()) {
-            map.put("endReason", m.getEndReason());
-        }
-        // 本轮失败原因（挂在回答上，零产出轮挂在那一问上）：前端据此重建错误卡，刷新后仍看得见为什么断
-        if (m.getFailMsg() != null && !m.getFailMsg().isBlank()) {
-            map.put("failMsg", m.getFailMsg());
-        }
-        // 智能体归属（随消息落库的当轮快照）：历史回显「这条是谁答的」；无值表示本轮未使用智能体
-        if (m.getAgentId() != null && !m.getAgentId().isBlank()) {
-            map.put("agentId", m.getAgentId());
-            map.put("agentName", m.getAgentName() == null ? "" : m.getAgentName());
-        }
-        if (m.getThinking() != null && !m.getThinking().isBlank()) {
-            map.put("thinking", m.getThinking());
-        }
-        if (m.getImages() != null && !m.getImages().isBlank()) {
-            try {
-                map.put("images", JSON.parseArray(m.getImages(), String.class));
-            } catch (Exception e) {
-                // images 解析失败忽略
-            }
-        }
-        if (m.getSources() != null && !m.getSources().isBlank()) {
-            try {
-                map.put("sources", JSON.parseArray(m.getSources(), Map.class));
-            } catch (Exception e) {
-                // sources 解析失败忽略
-            }
-        }
-        if (m.getRetrieved() != null && !m.getRetrieved().isBlank()) {
-            map.put("retrieved", m.getRetrieved()); // 检索状态行（前端 JSON.parse）
-        }
-        if (m.getRelated() != null && !m.getRelated().isBlank()) {
-            try {
-                map.put("related", JSON.parseArray(m.getRelated(), String.class)); // 「接下来可以」推荐（历史回显）
-            } catch (Exception e) {
-                // related 解析失败忽略
-            }
-        }
-        if (m.getDegradations() != null && !m.getDegradations().isBlank()) {
-            try {
-                // 本轮降级事件（历史回显：刷新后降级条仍在，与当轮流式观感一致）
-                map.put("degradations", JSON.parseArray(m.getDegradations(), Map.class));
-            } catch (Exception e) {
-                // degradations 解析失败忽略
-            }
-        }
-        if (m.getArtifacts() != null && !m.getArtifacts().isBlank()) {
-            try {
-                List<com.alibaba.fastjson2.JSONObject> arts =
-                        JSON.parseArray(m.getArtifacts(), com.alibaba.fastjson2.JSONObject.class); // 产物卡片（前端按需签名下载）
-                // 预览判据由服务端统一给出：落库的旧产物清单没有 preview 字段，这里按 ext/文件名补齐
-                for (com.alibaba.fastjson2.JSONObject a : arts) {
-                    if (a == null || a.containsKey("preview")) continue;
-                    String ext = a.get("ext") == null ? "" : String.valueOf(a.get("ext"));
-                    if (ext.isBlank()) ext = PreviewTypes.extOf(String.valueOf(a.get("filename")));
-                    a.put("preview", PreviewTypes.kindOf(ext));
-                }
-                map.put("artifacts", arts);
-            } catch (Exception e) {
-                // artifacts 解析失败忽略
-            }
-        }
-        // 本轮警示条（沙盒基建异常/权限拒绝这类当场看得见的异常）：只随流下发时刷新即消失
-        if (m.getWarnMsg() != null && !m.getWarnMsg().isBlank()) {
-            map.put("warnMsg", m.getWarnMsg());
-        }
-        if (m.getToolCalls() != null && !m.getToolCalls().isBlank()) {
-            try {
-                map.put("toolCalls", JSON.parseArray(m.getToolCalls(), Map.class)); // 工具调用过程（历史回显）
-            } catch (Exception e) {
-                // toolCalls 解析失败忽略
-            }
-        }
-        // 每轮文件改动（历史回显：改动卡刷新后仍在；只含相对路径与行数，差异按需再取）
-        if (m.getChanges() != null && !m.getChanges().isBlank()) {
-            try {
-                map.put("changes", JSON.parse(m.getChanges()));
-            } catch (Exception e) {
-                // changes 解析失败忽略
-            }
-        }
-        if (m.getPlan() != null && !m.getPlan().isBlank()) {
-            try {
-                map.put("plan", JSON.parse(m.getPlan())); // 计划批准卡（历史回显：每轮计划各留一张，前端重建气泡计划卡）
-            } catch (Exception e) {
-                // plan 解析失败忽略
-            }
-        }
-        // 目标指令回声（记在用户提问上）：前端据此挂命令标注并撤掉普通消息动作；NULL=普通提问
-        if (m.getGoalCommand() != null && !m.getGoalCommand().isBlank()) {
-            map.put("goalCommand", m.getGoalCommand());
-        }
-        if (m.getTokens() != null && !m.getTokens().isBlank()) {
-            try {
-                map.put("tokens", JSON.parse(m.getTokens())); // Token 用量（历史回看「本次用量/会话累计」）
-            } catch (Exception e) {
-                // tokens 解析失败忽略
-            }
-        }
-        // 本轮生效模型引用（助手消息落库）：前端「模型已切换」分隔记录按相邻助手消息的模型比对渲染
-        if (m.getModel() != null && !m.getModel().isBlank()) {
-            map.put("model", m.getModel());
-        }
-        if (m.getTimeline() != null && !m.getTimeline().isBlank()) {
-            try {
-                map.put("timeline", JSON.parseArray(m.getTimeline(), Map.class)); // 回答时间线（历史回显交错顺序）
-            } catch (Exception e) {
-                // timeline 解析失败忽略
-            }
-        }
-        if (m.getProcessText() != null && !m.getProcessText().isBlank()) {
-            map.put("processText", m.getProcessText()); // 过程独白全文（历史回显灰字过程段）
-        }
-        if (m.getBlocks() != null && !m.getBlocks().isBlank()) {
-            try {
-                map.put("blocks", JSON.parse(m.getBlocks())); // 显示块投影（新前端优先于 timeline）
-            } catch (Exception e) {
-                // blocks 解析失败忽略，前端按 timeline/processText 兜底
-            }
-        }
-        if (m.getAttachments() != null && !m.getAttachments().isBlank()) {
-            try {
-                map.put("attachments", JSON.parseArray(m.getAttachments(), Map.class)); // 附件标签（历史回显）
-            } catch (Exception e) {
-                // attachments 解析失败忽略
-            }
-        }
-        // @ 引用（用户消息常驻标注）：刷新/历史回显保留，前端气泡渲染 chip
-        if (m.getMentions() != null && !m.getMentions().isBlank()) {
-            try {
-                map.put("mentions", JSON.parseArray(m.getMentions(), Map.class));
-            } catch (Exception e) {
-                // mentions 解析失败忽略
-            }
-        }
-        // # 历史引用（用户消息常驻标注）：同上
-        if (m.getHistoryRefs() != null && !m.getHistoryRefs().isBlank()) {
-            try {
-                map.put("historyRefs", JSON.parseArray(m.getHistoryRefs(), Map.class));
-            } catch (Exception e) {
-                // historyRefs 解析失败忽略
-            }
-        }
-        return map;
-    }
 
 
 

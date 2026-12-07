@@ -68,7 +68,8 @@ class SessionWriteLocalTest {
                     template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
                     mock(SessionShareMapper.class), mock(ArtifactMapper.class), tx,
                     mock(ModelRegistryService.class), mock(ProjectService.class),
-                    mock(ExecutorRegistry.class));
+                    mock(ExecutorRegistry.class),
+                    new SessionHistoryReader(template.getMapper(MessageMapper.class)));
 
             Session seed = new Session();
             seed.setId("s1");
@@ -160,7 +161,8 @@ class SessionWriteLocalTest {
                     template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
                     mock(SessionShareMapper.class), mock(ArtifactMapper.class), tx,
                     mock(ModelRegistryService.class), mock(ProjectService.class),
-                    mock(ExecutorRegistry.class));
+                    mock(ExecutorRegistry.class),
+                    new SessionHistoryReader(template.getMapper(MessageMapper.class)));
 
             Session seed = new Session();
             seed.setId("s-rb");
