@@ -152,7 +152,7 @@ public class McpClientService {
                 stale.addAll(detachPool(p));
             }
         });
-        closeQuietly(stale);
+        McpCodecs.closeQuietly(stale);
     }
 
     /**
@@ -359,7 +359,7 @@ public class McpClientService {
                     m.put("name", t.name());
                     // 手工中文名（管理页工具清单里改的）；没起名就写裸名，前端按裸名展示
                     m.put("label", java.util.Objects.requireNonNullElse(labelService.label(uid, t.name()), t.name()));
-                    m.put("description", brief(t.description()));
+                    m.put("description", McpCodecs.brief(t.description()));
                     tools.add(m);
                 }
                 toolsOk.put(row.getName(), tools);
@@ -503,15 +503,15 @@ public class McpClientService {
                 synchronized (pool) {
                     if (pool.clients.get(name) != client) continue;
                     pool.clients.remove(name);
-                    pool.states.put(name, "failed:" + rootMessage(e));
+                    pool.states.put(name, "failed:" + McpCodecs.rootMessage(e));
                     for (UserMcp r : pool.rows) {
                         if (name.equals(r.getName())) { row = r; break; }
                     }
                     Integer t = pool.tokens.get(name);
                     token = t == null ? 0 : t;
                 }
-                log.info("[MCP] uid={} server {} 巡检失败，已翻红并进入退避重试: {}", uid, name, rootMessage(e));
-                closeQuietly(List.of(client));
+                log.info("[MCP] uid={} server {} 巡检失败，已翻红并进入退避重试: {}", uid, name, McpCodecs.rootMessage(e));
+                McpCodecs.closeQuietly(List.of(client));
                 if (row != null) scheduleRetry(uid, pool, new ConnectTarget(row, token), 1);
             }
         }
@@ -535,11 +535,11 @@ public class McpClientService {
                 if ("connecting".equals(pool.states.get(name))) continue; // 后台任务正在连，别重复建连（会互踩+泄漏连接）
                 stale.addAll(detachServer(pool, name));
                 pool.states.put(name, "connecting");
-                pool.specs.put(name, specOf(row));
+                pool.specs.put(name, McpCodecs.specOf(row));
                 targets.add(new ConnectTarget(row, bumpToken(pool, name)));
             }
         }
-        closeQuietly(stale); // 旧连接的 closeGracefully 是远程 IO，锁外关闭
+        McpCodecs.closeQuietly(stale); // 旧连接的 closeGracefully 是远程 IO，锁外关闭
 
         // 锁外逐个重连（与后台 connectAsync 同为慢 IO；只碰坏连接，代价与失败服务数成正比）
         Map<String, McpSyncClient> ok = new LinkedHashMap<>();
@@ -562,8 +562,8 @@ public class McpClientService {
                         // 半初始化的连接，关闭失败无需处理
                     }
                 }
-                bad.put(name, "failed:" + rootMessage(e));
-                log.info("[MCP] uid={} server {} 刷新时重连仍失败: {}", uid, name, rootMessage(e));
+                bad.put(name, "failed:" + McpCodecs.rootMessage(e));
+                log.info("[MCP] uid={} server {} 刷新时重连仍失败: {}", uid, name, McpCodecs.rootMessage(e));
             }
         }
 
@@ -586,7 +586,7 @@ public class McpClientService {
             }
             bad.forEach(pool.states::put);
         }
-        closeQuietly(discard);
+        McpCodecs.closeQuietly(discard);
     }
 
     /**
@@ -611,7 +611,7 @@ public class McpClientService {
             stale = detachPool(pool); // 摘掉全部连接并作废在途任务
             pool.fingerprint = "";    // 清指纹 → ensureConnections 按当前配置整池重连
         }
-        closeQuietly(stale);
+        McpCodecs.closeQuietly(stale);
         ensureConnections(uid);
     }
 
@@ -641,13 +641,13 @@ public class McpClientService {
             // 摘旧连接 + 作废该服务在途任务（detachServer 已 bumpToken 一次）
             stale = detachServer(pool, name);
             pool.states.put(name, "connecting");
-            pool.specs.put(name, specOf(row));
+            pool.specs.put(name, McpCodecs.specOf(row));
             int token = bumpToken(pool, name); // 再前进一代：本次重连的回写判定用当前代次
             ConnectTarget target = new ConnectTarget(row, token);
             pool.tasks.removeIf(Future::isDone);
             pool.tasks.add(connectExecutor.submit(() -> connectAsync(uid, pool, List.of(target))));
         }
-        closeQuietly(stale); // 旧连接锁外关闭：closeGracefully 是远程 IO，不进临界区
+        McpCodecs.closeQuietly(stale); // 旧连接锁外关闭：closeGracefully 是远程 IO，不进临界区
     }
 
     /**
@@ -674,7 +674,7 @@ public class McpClientService {
             client.initialize();
             List<Map<String, String>> tools = new ArrayList<>();
             for (McpSchema.Tool tool : client.listTools().tools()) {
-                tools.add(Map.of("name", tool.name(), "description", brief(tool.description())));
+                tools.add(Map.of("name", tool.name(), "description", McpCodecs.brief(tool.description())));
             }
             out.put("available", true);
             out.put("tools", tools);
@@ -720,7 +720,7 @@ public class McpClientService {
                 tools = client.listTools().tools();
                 putCacheIfCurrent(pool, serverName, client, tools);
             } catch (Exception e) {
-                throw new BizException("获取工具清单失败：" + rootMessage(e));
+                throw new BizException("获取工具清单失败：" + McpCodecs.rootMessage(e));
             }
         }
         McpSchema.Tool target = tools.stream()
@@ -779,10 +779,10 @@ public class McpClientService {
         long start = System.currentTimeMillis();
         List<ToolCallback> callbacks = toolCallbacks(uid, Set.of(serverName), null, internalBrowser);
         ToolCallback target = callbacks.stream()
-                .filter(c -> toolName.equals(originalToolName(c)))
+                .filter(c -> toolName.equals(McpCodecs.originalToolName(c)))
                 .findFirst().orElse(null);
         if (target == null) {
-            return invokeFail("找不到工具「" + toolName + "」（服务未启用、连接失败或该服务没有同名工具）", start);
+            return McpCodecs.invokeFail("找不到工具「" + toolName + "」（服务未启用、连接失败或该服务没有同名工具）", start);
         }
         try {
             String text = target.call(JSON.toJSONString(args == null ? Map.of() : args));
@@ -793,24 +793,13 @@ public class McpClientService {
             out.put("resultText", body.length() > 50_000 ? body.substring(0, 50_000) + "…" : body);
             return out;
         } catch (Exception e) {
-            return invokeFail(e.getMessage() == null || e.getMessage().isBlank()
+            return McpCodecs.invokeFail(e.getMessage() == null || e.getMessage().isBlank()
                     ? e.getClass().getSimpleName() : e.getMessage(), start);
         }
     }
 
-    private static Map<String, Object> invokeFail(String error, long start) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("ok", false);
-        out.put("error", error);
-        out.put("durationMs", System.currentTimeMillis() - start);
-        return out;
-    }
 
     /** 回调的裸工具名（MCP server 报的名字）：{@code SyncMcpToolCallback.getOriginalToolName()}。 */
-    private static String originalToolName(ToolCallback c) {
-        if (c instanceof SyncMcpToolCallback sync) return sync.getOriginalToolName();
-        return c.getToolDefinition() == null ? null : c.getToolDefinition().name();
-    }
 
     /**
      * 探测用的请求头：显式传了 headers 就以它为准（空对象=明确不带凭据），
@@ -844,26 +833,12 @@ public class McpClientService {
     }
 
     /** 工具描述截断（界面展开用，避免超长描述撑坏卡片） */
-    private static String brief(String s) {
-        if (s == null) return "";
-        String one = s.replaceAll("\\s+", " ").trim();
-        return one.length() > 100 ? one.substring(0, 100) + "…" : one;
-    }
 
     /**
      * 取异常链最深一层的消息。SDK 把初始化/传输失败层层包装（如 "Client failed to initialize
      * by explicit API call" ← TimeoutException / McpTransportException），只打 getMessage()
      * 会丢掉真正的原因（本次排查 context7 超时即栽在这里），状态与日志都展示根因。
      */
-    private static String rootMessage(Throwable e) {
-        Throwable cur = e, cause = e.getCause();
-        while (cause != null && cause != cur) {
-            cur = cause;
-            cause = cur.getCause();
-        }
-        String msg = cur.getMessage() == null ? cur.getClass().getSimpleName() : cur.getMessage();
-        return msg.length() > 300 ? msg.substring(0, 300) + "…" : msg;
-    }
 
     /**
      * 按该用户当前配置对齐连接（懒加载；配置指纹变化才做增量对齐）。<b>只对齐清单、立即返回</b>：
@@ -905,7 +880,7 @@ public class McpClientService {
         }
         // 旧连接的 closeGracefully 是远程 IO（streamable 会发 DELETE 关会话），锁外关闭——
         // 放在临界区里会把池锁握在手里等网络
-        closeQuietly(stale);
+        McpCodecs.closeQuietly(stale);
         // 空闲回收也不再持本池锁调用（它要拿别的池的锁）：锁内嵌套他池锁既拖长临界区又有
         // 理论上的锁序死锁面；两个分支现在统一在锁外做这一步
         evictIdlePools();
@@ -948,7 +923,7 @@ public class McpClientService {
             String name = row.getName();
             if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()) continue;
             alive.add(name);
-            String spec = specOf(row);
+            String spec = McpCodecs.specOf(row);
             if (!Integer.valueOf(1).equals(row.getEnabled())) {
                 stale.addAll(detachServer(pool, name));
                 pool.states.put(name, "disabled"); // 停用的服务直接跳过连接
@@ -984,11 +959,6 @@ public class McpClientService {
     }
 
     /** 服务连接配置（地址+类型+请求头摘要）：变了就必须重连，没变就沿用现有连接 */
-    private static String specOf(UserMcp row) {
-        String url = row.getUrl() == null ? "" : row.getUrl().trim();
-        String type = row.getType() == null || row.getType().isBlank() ? "streamable" : row.getType().trim();
-        return url + "|" + type.toLowerCase() + "|h:" + McpHeaders.digest(row.getHeaders());
-    }
 
     /** 摘掉某服务的连接并清其目标配置（调用方持池锁）；返回的 client 由调用方锁外关闭 */
     private static List<McpSyncClient> detachServer(UserPool pool, String name) {
@@ -1051,10 +1021,10 @@ public class McpClientService {
             }
             synchronized (pool) {
                 if (!tokenCurrent(pool, name, target.token())) return; // 该服务已停用/删除/改配置，本轮作废
-                pool.states.put(name, "failed:" + rootMessage(e));
+                pool.states.put(name, "failed:" + McpCodecs.rootMessage(e));
             }
             log.warn("[MCP] uid={} server {} ({}) 连接失败（跳过，不影响问答）: {}",
-                    uid, name, type, rootMessage(e));
+                    uid, name, type, McpCodecs.rootMessage(e));
             scheduleRetry(uid, pool, target, attempt + 1);
             return;
         }
@@ -1063,12 +1033,12 @@ public class McpClientService {
             keep = tokenCurrent(pool, name, target.token());
             if (keep) {
                 pool.clients.put(name, client);
-                pool.specs.put(name, specOf(row));
+                pool.specs.put(name, McpCodecs.specOf(row));
                 pool.states.put(name, "connected");
             }
         }
         if (!keep) {
-            closeQuietly(List.of(client)); // 过期任务：关掉刚建的连接直接收工（锁外关，远程 IO）
+            McpCodecs.closeQuietly(List.of(client)); // 过期任务：关掉刚建的连接直接收工（锁外关，远程 IO）
             return;
         }
         int toolCount = -1;
@@ -1161,15 +1131,6 @@ public class McpClientService {
     }
 
     /** 关闭一批已摘出池的连接（必须锁外调用）；单个关闭失败不影响其余 */
-    private static void closeQuietly(List<McpSyncClient> clients) {
-        for (McpSyncClient c : clients) {
-            try {
-                c.closeGracefully();
-            } catch (Exception ignore) {
-                // 关闭失败不影响重建/回收
-            }
-        }
-    }
 
     /**
      * 回收长时间未使用的用户连接池：SSE/streamable 都是有状态长连接，用户下线不再问答后
@@ -1193,7 +1154,7 @@ public class McpClientService {
                 log.info("[MCP] 用户 {} 的 MCP 连接池空闲超时已回收", e.getKey());
             }
         }
-        closeQuietly(stale); // 锁外关闭：closeGracefully 是远程 IO，不进临界区
+        McpCodecs.closeQuietly(stale); // 锁外关闭：closeGracefully 是远程 IO，不进临界区
     }
 
     /** 配置指纹：服务名/地址/类型/启停/请求头任一变化都要重建连接（请求头只比摘要，不把凭据塞进指纹串） */
