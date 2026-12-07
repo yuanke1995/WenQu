@@ -1,0 +1,145 @@
+<template>
+  <!-- 总览：健康度环 + KPI 卡 + 质量趋势 + 最近运行 + 问题清单 -->
+    <!-- ==================== 总览 ==================== -->
+    <div v-show="activeTab === 'overview'" class="ev-pane">
+      <div v-if="!caseCount" class="app-card ev-empty">
+        <div class="ev-empty-ico">⌁</div>
+        <div class="ev-empty-title">还没有可用的评估集</div>
+        <p>从历史问答的真实引用回放生成 25 条左右的评估集，先完成一次体检。<br>
+          弱监督标签只代表「当时引用了什么」，后续可逐条人工确认。</p>
+        <div class="ev-empty-acts">
+          <a-input-number v-model:value="generateCount" :min="5" :max="500" style="width:100px" />
+          <span class="muted">条用例</span>
+          <button class="app-btn" :disabled="generating || !canWrite" @click="doGenerate(true)">
+            {{ generating ? '生成中…' : '生成评估集' }}
+          </button>
+          <button class="app-btn ghost" @click="switchTab('cases')">先看看用例</button>
+        </div>
+      </div>
+
+      <template v-else>
+        <div class="ev-kpi">
+          <div class="app-card ev-health">
+            <div class="ev-card-h">检索健康度 <span class="card-sub">4 项加权</span></div>
+            <div class="ev-health-main">
+              <svg viewBox="0 0 80 80" class="ev-ring">
+                <circle cx="40" cy="40" r="31" fill="none" stroke="var(--app-border)" stroke-width="7" />
+                <circle cx="40" cy="40" r="31" fill="none" :stroke="healthColor" stroke-width="7"
+                        stroke-linecap="round" :stroke-dasharray="`${healthDash} 195`" transform="rotate(-90 40 40)" />
+              </svg>
+              <div>
+                <div class="ev-health-score" :style="{ color: healthColor }">{{ health?.score ?? '—' }}<span> / 100</span></div>
+                <div class="ev-health-line">
+                  <span class="app-pill" :class="healthPillTone">{{ health?.label || '待体检' }}</span>
+                  <span v-if="health?.delta != null" class="ev-delta" :class="health.delta >= 0 ? 'up' : 'down'">
+                    {{ health.delta >= 0 ? '▲' : '▼' }} {{ Math.abs(health.delta).toFixed(1) }}
+                  </span>
+                </div>
+                <div class="ev-muted">{{ lastRunText }}</div>
+              </div>
+            </div>
+            <div class="ev-health-parts">
+              <span>recall@5 <b>{{ fmtMetric(metrics['recall@5'], 2) }}</b></span>
+              <span>MRR <b>{{ fmtMetric(metrics.MRR, 2) }}</b></span>
+              <span>命中 <b>{{ fmtPct(metrics.hitRate) }}</b></span>
+              <span>评估集 <b>{{ overview?.qualityScore ?? '—' }}</b></span>
+            </div>
+          </div>
+
+          <div v-for="m in kpiCards" :key="m.key" class="app-card ev-metric">
+            <div class="ev-metric-label">{{ m.label }}</div>
+            <div class="ev-metric-num">{{ m.value }}<i v-if="m.unit">{{ m.unit }}</i></div>
+            <div class="ev-metric-foot">
+              <span class="ev-delta" :class="m.deltaClass">{{ m.deltaText }}</span>
+              <span class="ev-muted">{{ m.hint }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ev-grid-2">
+          <div class="app-card">
+            <div class="ev-card-h">质量趋势
+              <span class="card-sub">最近 {{ overview?.trend?.length || 0 }} 次运行</span>
+            </div>
+            <EvalTrendChart v-if="overview?.trend?.length" :rows="overview.trend" :series="overviewSeries" height="230px" />
+            <a-empty v-else :image="false" description="还没有运行记录，点右上「立即体检」开始" />
+          </div>
+
+          <div class="app-card">
+            <div class="ev-card-h">评估集质量 <span class="card-sub">这把尺子有多可信</span></div>
+            <div class="ev-quality">
+              <div class="ev-quality-score" :class="qualityTone">{{ overview?.qualityScore ?? 0 }}</div>
+              <div class="ev-quality-main">
+                <div class="ev-quality-bar"><i :style="{ width: (overview?.qualityScore || 0) + '%' }" :class="qualityTone"></i></div>
+                <div class="ev-muted">人工确认 {{ overview?.verifiedCount || 0 }} · 弱监督 {{ overview?.weakCount || 0 }} · 失效块 {{ overview?.staleExpected || 0 }}</div>
+              </div>
+            </div>
+            <div class="ev-quality-rows">
+              <div><span>有期望标签</span><b>{{ overview?.withExpectedCount || 0 }} / {{ caseCount }}</b></div>
+              <div><span>待人工确认</span><b>{{ overview?.weakCount || 0 }}</b></div>
+              <div><span>期望块失效</span><b :class="{ danger: (overview?.staleExpected || 0) > 0 }">{{ overview?.staleExpected || 0 }}</b></div>
+            </div>
+            <div class="ev-card-foot">
+              <button class="app-link-btn" @click="openCases('unverified')">去校验用例</button>
+              <button class="app-link-btn" @click="openCases('stale')">修复失效标签</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ev-grid-2">
+          <div class="app-card">
+            <div class="ev-card-h">需要处理 <span class="card-sub">失败优先</span>
+              <button class="app-link-btn" style="margin-left:auto" @click="openCases('miss')">查看全部</button>
+            </div>
+            <div v-if="issueRows.length" class="ev-issues">
+              <div v-for="r in issueRows" :key="r.key" class="ev-issue-row">
+                <span class="tag" :class="r.tone">{{ r.tag }}</span>
+                <div class="ev-issue-main">
+                  <div class="ev-issue-q">{{ r.question }}</div>
+                  <div class="ev-muted">{{ r.meta }}</div>
+                </div>
+                <button class="app-link-btn" @click="openCaseByQuestion(r.question)">看题目</button>
+                <button v-if="r.caseId" class="app-link-btn" @click="addToExperiment(r.caseId)">加入调参</button>
+              </div>
+            </div>
+            <a-empty v-else :image="false" description="本次体检没有发现明显落空题" />
+          </div>
+
+          <div class="app-card">
+            <div class="ev-card-h">最近运行 <span class="card-sub">手动与自动同列</span>
+              <button class="app-link-btn" style="margin-left:auto" @click="switchTab('history')">全部运行</button>
+            </div>
+            <div v-if="recentRuns.length" class="ev-recent">
+              <div v-for="r in recentRuns" :key="r.runId" class="ev-recent-row" @click="openRunRow(r)">
+                <span class="ev-muted">{{ fmtTime(r.time) }}</span>
+                <span class="tag" :class="r.trigger === 'scheduled' ? 'grey' : 'blue'">{{ r.trigger === 'scheduled' ? '自动' : '手动' }}</span>
+                <span class="ev-recent-main">{{ r.bestGroupName || '当前配置' }}</span>
+                <span class="ev-recent-num">{{ fmtMetric(r.recall5, 2) }}</span>
+                <span class="app-pill" :class="runPillTone(r.status)">{{ runStatusText(r.status) }}</span>
+              </div>
+            </div>
+            <a-empty v-else :image="false" description="还没有运行记录" />
+          </div>
+        </div>
+      </template>
+    </div>
+</template>
+
+<script setup>
+// 总览：健康度环 + KPI 卡 + 质量趋势 + 最近运行 + 问题清单（从 EvaluationPage.vue 抽出）。
+// 状态经 provide('evalPageCtx') 交进来——页面持有数据与动作，本组件只负责这一屏的渲染。
+import { inject } from 'vue'
+import EvalTrendChart from '../eval/EvalTrendChart.vue'
+import { computed } from 'vue'
+import { fmtMetric, fmtPct, fmtTime, scoreTone, runStatusText, runPillTone } from './evalFormat'
+const ctx = inject('evalPageCtx')
+const {
+  activeTab, loading, overview, caseCount, generating, checking, generateCount, canWrite,
+  health, healthDash, healthColor, healthPillTone, kpiCards, metrics, lastRunText, autoTone, autoText,
+  overviewSeries, recentRuns, issueRows, switchTab, doGenerate, doHealth, openCaseByQuestion, openCases,
+  addToExperiment, openRunRow, qualityTone
+} = ctx
+
+</script>
+
+<style scoped src="./EvaluationPage.css"></style>

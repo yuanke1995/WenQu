@@ -1,0 +1,137 @@
+// @ts-check
+// 检索评估页的纯函数与小常量：数值格式化、运行状态文案、参数组预设与差异说明。
+//
+// 抽出理由：约 110 行、零响应式状态——「怎么把 0.8234 说成 82%」「这组参数与线上差在哪」，
+// 与页面加载、轮询、弹窗状态无关。摊在 1600 行 SFC 里时，改一条格式化口径要翻整页。
+
+/** 空/坏值 → null；其余转数字（非有限数也归 null） */
+export const num = v => {
+  if (v == null || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+export const fmtMetric = (v, digits = 2) => {
+  const n = num(v)
+  return n == null ? '—' : n.toFixed(digits)
+}
+export const fmtPct = v => {
+  const n = num(v)
+  return n == null ? '—' : Math.round(n * 100) + '%'
+}
+/** 后端时间串 → 「YYYY-MM-DD HH:mm」（截到分钟；空格/T 两种分隔都认） */
+export const fmtTime = t => {
+  if (!t) return '—'
+  const s = String(t).replace('T', ' ')
+  return s.length >= 16 ? s.slice(0, 16) : s
+}
+export const scoreTone = v => {
+  const n = num(v)
+  return n == null ? 'dim' : n >= 0.8 ? 'ok' : n >= 0.6 ? 'warn' : 'err'
+}
+export const runStatusText = s => ({
+  running: '运行中', succeeded: '正常', partial: '部分超时', failed: '失败', cancelled: '已取消'
+}[s] || s || '—')
+export const runPillTone = s => ({ succeeded: 'ok', partial: 'warn', running: 'blue', failed: 'err', cancelled: 'grey' }[s] || 'grey')
+
+export const sourceText = s => ({ session: '历史引用', feedback: '差评回流', manual: '手工', import: '导入' }[s] || (s || '—'))
+export const sourceTone = s => ({ session: 'grey', feedback: 'err', manual: 'blue', import: 'grey' }[s] || 'grey')
+export const qualityText = q => ({ verified: '已确认', unverified: '待确认', stale: '失效' }[q] || q || '—')
+export const qualityTagTone = q => ({ verified: 'ok', unverified: 'warn', stale: 'err' }[q] || 'grey')
+
+/** 参数组空白值（第一组=跟随线上配置的基线） */
+export const defaultGroup = (preset = {}) => ({
+  name: '当前配置', mode: 'normal',
+  vectorWeight: null, keywordWeight: null, vecThreshold: null,
+  keywordLimit: null, topK: null, rerankEnabled: null,
+  lowConfidencePolicy: null, top1Floor: null, enabled: true,
+  ...preset
+})
+
+/** 预设：只写要覆盖的键，其余留 null（= 跟随线上） */
+export const PRESETS = {
+  kw: { name: '关键词优先', vectorWeight: 0.3, keywordWeight: 0.7 },
+  vec: { name: '向量优先', vectorWeight: 0.7, keywordWeight: 0.3 },
+  rerank: { name: '向量+重排', vectorWeight: 0.7, keywordWeight: 0.3, rerankEnabled: null },
+  multi: { name: '多路模拟', mode: 'multi' },
+  low: { name: '低置信保底', lowConfidencePolicy: 'top1' },
+  blank: {}
+}
+
+/** 参数组与线上配置的差异说明（第一组恒为基线） */
+export const groupDiff = (g, gi, cur) => {
+  if (gi === 0) return '跟随线上配置 · 基线不可删除'
+  const diff = []
+  const add = (label, key, fullKey) => {
+    if (g[key] == null) return
+    const before = cur(fullKey)
+    if (String(before) !== String(g[key])) diff.push(`${label} ${before || '—'} → ${g[key]}`)
+  }
+  add('向量', 'vectorWeight', 'retrieval.vectorWeight')
+  add('关键词', 'keywordWeight', 'retrieval.keywordWeight')
+  add('阈值', 'vecThreshold', 'retrieval.vecThreshold')
+  add('关键词上限', 'keywordLimit', 'retrieval.keywordLimit')
+  add('召回', 'topK', 'retrieval.vectorTopK')
+  if (g.rerankEnabled === false) diff.push('重排 跟随 → 强制关')
+  if (g.lowConfidencePolicy != null && String(g.lowConfidencePolicy) !== cur('retrieval.lowConfidencePolicy')) {
+    diff.push(`低置信 ${cur('retrieval.lowConfidencePolicy') || '—'} → ${g.lowConfidencePolicy}`)
+  }
+  if (g.top1Floor != null && String(g.top1Floor) !== cur('retrieval.top1Floor')) {
+    diff.push(`保底分 ${cur('retrieval.top1Floor') || '—'} → ${g.top1Floor}`)
+  }
+  return diff.length ? `较基线：${diff.join(' · ')}` : '与当前配置一致'
+}
+
+/** 配置树（{group:{key:{value}}}）→ 扁平表（'group.key' → value） */
+export const flattenConfig = d => {
+  const flat = {}
+  for (const [g, keys] of Object.entries(d || {})) {
+    for (const [k, meta] of Object.entries(keys || {})) {
+      if (meta && typeof meta === 'object' && 'value' in meta) flat[`${g}.${k}`] = meta.value
+    }
+  }
+  return flat
+}
+
+export const HISTORY_METRICS = [
+  { key: 'recall5', label: 'recall@5' },
+  { key: 'mrr', label: 'MRR' },
+  { key: 'hitRate', label: '命中率' }
+]
+
+export const CASE_COLUMNS = [
+  { title: '问题', key: 'question', ellipsis: true },
+  { title: '期望知识块（标题）', key: 'expected', width: 330 },
+  { title: '来源', key: 'source', width: 82 },
+  { title: '质量', key: 'quality', width: 82 },
+  { title: '最近 recall@5', key: 'last', width: 110 },
+  { title: '操作', key: 'ops', width: 130 }
+]
+
+export const HISTORY_COLUMNS = [
+  { title: '时间', key: 'time', width: 140 },
+  { title: '触发', key: 'trigger', width: 72 },
+  { title: '评估集', key: 'set', width: 72 },
+  { title: '最佳组', key: 'group', width: 130 },
+  { title: 'recall@5', key: 'recall5', width: 90 },
+  { title: 'MRR', key: 'mrr', width: 78 },
+  { title: '命中率', key: 'hit', width: 78 },
+  { title: '状态', key: 'status', width: 130 },
+  { title: '操作', key: 'ops', width: 190 }
+]
+
+export const ANSWER_COLUMNS = [
+  { title: '问题', key: 'question', ellipsis: true },
+  { title: '证据', key: 'evidence', width: 70 },
+  { title: '忠实度', key: 'faithfulness', width: 80 },
+  { title: '相关性', key: 'relevance', width: 80 },
+  { title: '问题说明', key: 'issue', ellipsis: true }
+]
+
+export const COMPARE_COLUMNS = [
+  { title: '问题', dataIndex: 'question', key: 'question', ellipsis: true },
+  { title: '基线排名', key: 'aRank', width: 90 },
+  { title: '本次排名', key: 'bRank', width: 90 },
+  { title: '基线 recall@5', key: 'aRecall5', width: 110 },
+  { title: '本次 recall@5', key: 'bRecall5', width: 110 },
+  { title: '结论', key: 'verdict', width: 80 }
+]
