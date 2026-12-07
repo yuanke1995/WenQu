@@ -98,7 +98,6 @@ const GRANDFATHERED = [
   'src/views/MembersPage.vue',
   'src/views/PermissionsPage.vue',
   'src/views/ProjectPage.vue',
-  'src/views/ScheduledPanel.vue',
   'src/views/SettingsPage.vue',
   'src/views/ShareChatPage.vue',
   'src/views/TenantApplyPage.vue',
