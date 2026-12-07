@@ -206,7 +206,7 @@
     <suppress files="[\\/]service[\\/]McpServerService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]MenuService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]ModelReferenceScanner\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]ModelRegistryService\.java\z" checks="FileLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
+    <suppress files="[\\/]service[\\/]ModelRegistryService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]NotificationService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]OfficeDocumentService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]OidcService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>

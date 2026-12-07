@@ -9,6 +9,7 @@ import com.wenqu.ai.mapper.ModelInfoMapper;
 import com.wenqu.ai.mapper.ProviderMapper;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -87,6 +88,8 @@ public class ModelRegistryService {
     private final ConfigCryptoService crypto;
     private final StringRedisTemplate redisTemplate;
     private final RedisProperties redisProperties;
+    /** 思考档位与推理参数的映射表（纯查表，无状态） */
+    private final ModelReasoningCatalog reasoningCatalog = new ModelReasoningCatalog();
 
     private volatile Snapshot snap = Snapshot.of(List.of(), List.of());
 
@@ -575,58 +578,62 @@ public class ModelRegistryService {
         for (Provider p : snap.providers()) {
             if (canUse(p, uid, role)) ps.add(p);
         }
-        ps.sort(Comparator.comparingInt((Provider p) -> p.getSortOrder() == null ? 0 : p.getSortOrder())
-                .thenComparing(p -> nz(p.getName())));
+        ps.sort(ModelViews.providerOrder());
         List<Map<String, Object>> result = new ArrayList<>(ps.size());
-        for (Provider p : ps) {
-            Map<String, Object> m = new java.util.LinkedHashMap<>();
-            m.put("id", p.getId());
-            m.put("name", p.getName());
-            m.put("icon", p.getIcon());
-            m.put("baseUrl", p.getBaseUrl());
-            m.put("apiKeyMasked", mask(p.getApiKey()));
-            m.put("completionsPath", p.getCompletionsPath());
-            m.put("embeddingsPath", p.getEmbeddingsPath());
-            m.put("apiType", p.getApiType());
-            m.put("enabled", !Integer.valueOf(0).equals(p.getEnabled()));
-            m.put("remark", p.getRemark());
-            m.put("sortOrder", p.getSortOrder());
-            m.put("ownerUid", p.getOwnerUid());
-            m.put("manageable", canManage(p, uid, role));
-            // 额度状态：让供应商列表直接呈现「额度不足」标记与原因，不必另开接口
-            m.putAll(ModelQuotaService.quotaFields(p));
-            // 主动核验结果（ProviderVerifyService 写回）：列表页状态点与「上次核验」的唯一数据源。
-            // 与 quotaBlocked 一起决定健康档位——被动撞错的结论不因一次可达核验被抹掉
-            m.put("lastVerifiedAt", p.getLastVerifiedAt());
-            m.put("lastVerifyMs", p.getLastVerifyMs());
-            m.put("verifyStatus", p.getVerifyStatus());
-            m.put("verifyMessage", p.getVerifyMessage());
-            Map<String, Integer> typeCounts = new java.util.LinkedHashMap<>();
-            for (String t : TYPES) typeCounts.put(t, 0);
-            int total = 0;
-            // 模型速览 chips：卡片不打开「管理模型」也要看得见登记了什么（名称+类型+单价）；
-            // 上限 12 防单家几百模型撑爆列表载荷，超出部分前端折叠为「+N」进矩阵看全量
-            List<Map<String, Object>> briefs = new ArrayList<>();
-            for (ModelInfo mi : snap.modelsOf(p.getId())) {
-                total++;
-                typeCounts.merge(mi.getModelType() == null ? TYPE_OTHER : mi.getModelType(), 1, Integer::sum);
-                if (Integer.valueOf(0).equals(mi.getEnabled()) || briefs.size() >= 12) continue;
-                Map<String, Object> b = new java.util.LinkedHashMap<>();
-                b.put("modelId", mi.getModelId());
-                b.put("displayName", mi.getDisplayName());
-                b.put("modelType", mi.getModelType());
-                b.put("inputPrice", mi.getInputPrice());
-                b.put("outputPrice", mi.getOutputPrice());
-                b.put("contextWindow", mi.getContextWindow());
-                briefs.add(b);
-            }
-            m.put("modelBriefs", briefs);
-            m.put("modelCount", total);
-            m.put("typeCounts", typeCounts);
-            result.add(m);
-        }
+        for (Provider p : ps) result.add(ModelViews.providerRow(p, role, providerViewDeps));
         return result;
     }
+
+    /** 供应商行拼装依赖（脱敏/管理权/模型读取/类型表）。 */
+    private final ModelViews.ProviderViewDeps providerViewDeps = new ModelViews.ProviderViewDeps() {
+        @Override
+        public String mask(String apiKey) {
+            return ModelRegistryService.this.mask(apiKey);
+        }
+
+        @Override
+        public boolean canManage(Provider p) {
+            return ModelRegistryService.this.canManage(p, RequestUser.uid(), RequestUser.role());
+        }
+
+        @Override
+        public List<ModelInfo> modelsOf(String providerId) {
+            return snap.modelsOf(providerId);
+        }
+
+        @Override
+        public List<String> types() {
+            return new ArrayList<>(TYPES);
+        }
+
+        @Override
+        public String otherType() {
+            return TYPE_OTHER;
+        }
+    };
+
+    /** 模型行拼装依赖（能力判定与思考档解析）。 */
+    private final ModelViews.ModelViewDeps modelViewDeps = new ModelViews.ModelViewDeps() {
+        @Override
+        public boolean visionCapable(ModelInfo mi) {
+            return ModelRegistryService.this.visionCapable(mi);
+        }
+
+        @Override
+        public boolean toolCapable(ModelInfo mi) {
+            return ModelRegistryService.this.toolCapable(mi);
+        }
+
+        @Override
+        public List<String> reasoningLevelsOf(ModelInfo mi) {
+            return ModelRegistryService.this.reasoningLevelsOf(mi);
+        }
+
+        @Override
+        public String resolveThinking(ModelInfo mi) {
+            return ModelRegistryService.this.resolveThinking(mi);
+        }
+    };
 
     /** 某供应商的模型列表（管理界面） */
     public List<Map<String, Object>> listModels(String providerId) {
@@ -654,7 +661,7 @@ public class ModelRegistryService {
             m.put("defaultReasoningLevel", mi.getDefaultReasoningLevel());
             // 思考参数映射：编辑弹窗回显覆盖项；dialectAuto 是「不点名时按模型名判定」的结果，
             // 判定规则只在后端有一份，界面要显示「此刻按谁下发」就得从这里取
-            m.put("reasoningParams", reasoningParamsOf(mi));
+            m.put("reasoningParams", ModelReasoningCatalog.reasoningParamsOf(mi));
             m.put("reasoningDialectAuto", reasoningDialectOf(mi.getModelId()).name());
             m.put("contextWindow", mi.getContextWindow());
             m.put("maxOutput", mi.getMaxOutput());
@@ -669,93 +676,17 @@ public class ModelRegistryService {
         return result;
     }
 
-    /** 思考能力合法值：auto=按模型名判定（存储默认） none=不支持 switchable=可开关 always=恒思考 */
-    public static final String THINK_AUTO = "auto";
-    public static final String THINK_NONE = "none";
-    public static final String THINK_SWITCHABLE = "switchable";
-    public static final String THINK_ALWAYS = "always";
-    /** 同 TYPES：LinkedHashSet 容忍 saveModels 的 contains(null) 探测（缺失字段落 auto） */
-    public static final Set<String> THINKING_LEVELS =
-            Collections.unmodifiableSet(new LinkedHashSet<>(
-                    List.of(THINK_AUTO, THINK_NONE, THINK_SWITCHABLE, THINK_ALWAYS)));
+    // 思考档位与推理参数的映射表/常量/查表函数全部搬到 ModelReasoningCatalog（纯映射集合）。
+    // 这里只留转发，保证既有调用点（AgentxModelConfig / CitationIntegrityService 等）零改动。
 
-    /** 恒思考模型的名称特征（DeepSeek-R1 / QwQ / OpenAI o 系 / 带 thinking 字样） */
-    private static final List<String> ALWAYS_THINK_TOKENS = List.of("r1", "qwq", "thinking");
-    private static final List<String> ALWAYS_THINK_PREFIXES = List.of("o1", "o3", "o4");
-    /**
-     * 可开关思考模型的名称特征（2026 国产主力全量，按各家官方「思考模式」文档补齐）：
-     * Qwen3.x/3.5/3.6/3.7/3.8、GLM-4.5+/5.x、Doubao-Seed 2.x、DeepSeek V3/V4（默认开思考）、
-     * Kimi/Moonshot、MiniMax M2/M3、混元 Hunyuan、讯飞星火 Spark、Hunyuan-Large 等。
-     * 旧名单只认 deepseek-v3，V4 已是主力 → 漏判成"不支持思考"，用户连思考都开不了。
-     */
-    private static final List<String> SWITCHABLE_THINK_TOKENS = List.of(
-            "qwen3", "qwq", "qwen-vl",
-            "glm-4", "glm-5", "glm-4v", "glm-5v",
-            "doubao-seed", "doubao-1", "seed-2",
-            "deepseek-v3", "deepseek-v4", "deepseek-flash", "deepseek-chat",
-            "kimi", "moonshot",
-            "minimax", "abab",
-            "claude", "gemini", "grok-2-vision", "grok-4", "hybrid",
-            // OpenAI 思考系（gpt-5 走 reasoning_effort，o1/o3/o4 已被 ALWAYS 前缀覆盖）
-            "gpt-5", "gpt-oss",
-            // 下列各家支持思考开关/强度但**方言未实证**（reasoningDialectOf 返回 NONE）：
-            // 仍标为可开关，让用户能开思考（开关走各自网关的默认语义），
-            // 强度档位在界面上不给（登记了也会被 fail-loud 提示"网关不支持强度调节"，不假装生效）
-            "hunyuan", "混元", "spark", "xinghuo", "星火", "ernie", "文心", "step-", "stepfun");
+    public static final String THINK_AUTO = ModelReasoningCatalog.THINK_AUTO;
+    public static final String THINK_NONE = ModelReasoningCatalog.THINK_NONE;
+    public static final String THINK_SWITCHABLE = ModelReasoningCatalog.THINK_SWITCHABLE;
+    public static final String THINK_ALWAYS = ModelReasoningCatalog.THINK_ALWAYS;
+    public static final Set<String> THINKING_LEVELS = ModelReasoningCatalog.THINKING_LEVELS;
+    public static final List<String> REASONING_LEVEL_LIST = ModelReasoningCatalog.REASONING_LEVEL_LIST;
+    public static final List<String> REASONING_LEVELS = ModelReasoningCatalog.REASONING_LEVELS;
 
-
-
-    // ==================== 思考强度档位（厂商方言映射） ====================
-    // 国产主力几乎全部支持 OpenAI 兼容的 reasoning_effort，
-    // 差异只在「档位取值的收敛规则」与「是否需要额外的开关字段」。
-
-    /** 思考强度档位（按推理预算由弱到强；max 为各家上限档） */
-    public static final List<String> REASONING_LEVEL_LIST = List.of("low", "medium", "high", "xhigh", "max");
-    public static final List<String> REASONING_LEVELS = REASONING_LEVEL_LIST;
-
-    /** 档位 → 思考预算 token（Claude 等「只给 token 预算」的门网关） */
-    private static final Map<String, Integer> LEVEL_TOKEN_BUDGET = Map.of(
-            "low", 1024, "medium", 4096, "high", 16384, "xhigh", 32768, "max", 65536);
-
-    /** 档位 → Anthropic thinking.budget_tokens（Claude 预算型，量级比 Qwen 系大） */
-    private static final Map<String, Integer> LEVEL_CLAUDE_BUDGET = Map.of(
-            "low", 2048, "medium", 8192, "high", 24576, "xhigh", 49152, "max", 98304);
-
-    /**
-     * 档位 → reasoning_effort 的收敛表（每家只认自己那几个值，多传的会被静默忽略或报错）。
-     * <p>依据各厂商官方文档的映射表：
-     * <ul>
-     *   <li>OpenAI o 系 / gpt-5：low/medium/high（官方无 xhigh/max）</li>
-     *   <li>DeepSeek V4：low/high/max，medium→high、xhigh→high</li>
-     *   <li>GLM-5.2+：max(默认)/xhigh/high/medium/low/minimal/none，low/medium→high、xhigh→max</li>
-     *   <li>豆包 Seed：none/minimal/low/medium/high/xhigh/max（官方七档，与本表同序）</li>
-     *   <li>MiniMax M3.x：low/medium/high/xhigh/max（本表同序）</li>
-     *   <li>Qwen3.5+：none/low/medium/high/max，xhigh→max</li>
-     *   <li>Kimi K3 / K2 Code：max（恒思考档）或 low/high/max</li>
-     * </ul>
-     */
-    private static final Map<String, String> EFFORT_FULL =
-            Map.of("low", "low", "medium", "medium", "high", "high", "xhigh", "xhigh", "max", "max");
-    private static final Map<String, String> EFFORT_OPENAI =
-            Map.of("low", "low", "medium", "medium", "high", "high", "xhigh", "high", "max", "high");
-    private static final Map<String, String> EFFORT_DEEPSEEK =
-            Map.of("low", "low", "medium", "high", "high", "high", "xhigh", "high", "max", "max");
-    private static final Map<String, String> EFFORT_GLM =
-            Map.of("low", "high", "medium", "high", "high", "high", "xhigh", "max", "max", "max");
-    private static final Map<String, String> EFFORT_QWEN =
-            Map.of("low", "low", "medium", "medium", "high", "high", "xhigh", "max", "max", "max");
-    private static final Map<String, String> EFFORT_MINIMAX =
-            Map.of("low", "low", "medium", "medium", "high", "high", "xhigh", "xhigh", "max", "max");
-
-    /**
-     * 按模型族判定思考强度的方言（决定 extraBody 走哪种字段）：
-     * <ul>
-     *   <li>ANTHROPIC = thinking.type + budget_tokens（Claude 走 token 预算，无 effort 概念）</li>
-     *   <li>QWEN_BUDGET = enable_thinking + thinking_budget（Qwen 除 effort 外另支持预算，双保险下发）</li>
-     *   <li>EFFORT_* = 各家 reasoning_effort（OpenAI / DeepSeek / GLM / 豆包 / MiniMax / Kimi）</li>
-     *   <li>NONE = 网关无强度语义，只透传思考开关，不假装生效</li>
-     * </ul>
-     */
     public enum ReasoningDialect {
         /** reasoning_effort：OpenAI 通用档位（xhigh/max 收敛 high） */
         OPENAI,
@@ -777,263 +708,65 @@ public class ModelRegistryService {
         NONE
     }
 
-    /**
-     * 按模型名判定思考强度方言。
-     * <p>归类依据 2026 年各家官方文档的思考模式说明；名字不在关键字表里的（中转改名的、混元/星火这类
-     * 方言未实证的）一律 {@code NONE}=不下发强度，不假装生效。判定错了不必等这里加关键字：
-     * 模型登记页可以把方言点名成真实那一家（{@code reasoning_params.dialect}，见 {@link #dialectOf}）。
-     */
+
     public static ReasoningDialect reasoningDialectOf(String modelId) {
-        String m = modelId == null ? "" : modelId.toLowerCase();
-        if (m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4") || m.contains("gpt-5")) {
-            return ReasoningDialect.OPENAI;
-        }
-        if (m.contains("claude")) return ReasoningDialect.ANTHROPIC;
-        if (m.contains("deepseek")) return ReasoningDialect.DEEPSEEK;
-        if (m.contains("glm")) return ReasoningDialect.GLM;
-        if (m.contains("doubao") || m.contains("seed")) return ReasoningDialect.DOUBAO;
-        if (m.contains("kimi") || m.contains("moonshot")) return ReasoningDialect.KIMI;
-        if (m.contains("minimax") || m.contains("abab")) return ReasoningDialect.MINIMAX;
-        if (m.contains("qwen") || m.contains("qwq")) return ReasoningDialect.QWEN;
-        return ReasoningDialect.NONE;
+        return ModelReasoningCatalog.reasoningDialectOf(modelId);
     }
 
-    /** 该模型的思考参数覆盖（{@code reasoning_params}）；未登记或解析不出=无覆盖段，与未填同口径 */
-    private static com.alibaba.fastjson2.JSONObject reasoningParamsOf(ModelInfo mi) {
-        if (mi == null || mi.getReasoningParams() == null || mi.getReasoningParams().isBlank()) return null;
-        try {
-            return JSON.parseObject(mi.getReasoningParams());
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static com.alibaba.fastjson2.JSONObject paramsSection(ModelInfo mi, String section) {
-        com.alibaba.fastjson2.JSONObject p = reasoningParamsOf(mi);
-        return p == null ? null : p.getJSONObject(section);
-    }
-
-    /**
-     * 该模型生效的思考方言：登记里点名的 {@code dialect} 优先，没点名按模型名判定。
-     * <p>点名值不在方言枚举里按没点名处理（保存时已拦一道，这里防手改库把整轮问答复现成「不发参数」）。
-     */
     public static ReasoningDialect dialectOf(ModelInfo mi) {
-        if (mi == null) return ReasoningDialect.NONE;
-        com.alibaba.fastjson2.JSONObject p = reasoningParamsOf(mi);
-        String d = p == null ? null : p.getString("dialect");
-        if (d != null && !d.isBlank()) {
-            try {
-                return ReasoningDialect.valueOf(d.trim().toUpperCase());
-            } catch (IllegalArgumentException ignored) {
-                // 非法方言名不猜，退回模型名判定
-            }
-        }
-        return reasoningDialectOf(mi.getModelId());
+        return ModelReasoningCatalog.dialectOf(mi);
     }
 
-    /** 该档位的 {@code reasoning_effort} 覆盖值（没覆盖返回 null=走内置收敛表） */
-    private static String effortOverride(ModelInfo mi, String level) {
-        com.alibaba.fastjson2.JSONObject e = paramsSection(mi, "effort");
-        if (e == null) return null;
-        String v = e.getString(level);
-        return v == null || v.isBlank() ? null : v.trim();
-    }
-
-    /** 该档位的思考预算 token：登记覆盖优先，其次该方言的内置预算表；两者都没有=不下发预算 */
-    private static Integer budgetOf(ModelInfo mi, String level, ReasoningDialect d) {
-        com.alibaba.fastjson2.JSONObject b = paramsSection(mi, "budget");
-        if (b != null) {
-            Integer over = b.getInteger(level);
-            if (over != null && over > 0) return over;
-        }
-        return switch (d) {
-            case QWEN -> LEVEL_TOKEN_BUDGET.get(level);
-            case ANTHROPIC -> LEVEL_CLAUDE_BUDGET.get(level);
-            default -> null;
-        };
-    }
-
-    /** 方言在下拉里的名字（登记界面唯一出口，前端不另抄一份） */
-    private static String dialectLabel(ReasoningDialect d) {
-        return switch (d) {
-            case OPENAI -> "OpenAI（reasoning_effort 三档）";
-            case DEEPSEEK -> "DeepSeek（effort + thinking.type）";
-            case GLM -> "智谱 GLM（effort + thinking.type）";
-            case DOUBAO -> "豆包 Seed（effort + thinking.type）";
-            case KIMI -> "Kimi（effort + thinking.type）";
-            case MINIMAX -> "MiniMax（effort + thinking.type）";
-            case QWEN -> "通义 Qwen（effort + enable_thinking + 预算）";
-            case ANTHROPIC -> "Claude（无 effort，只给 budget_tokens）";
-            case NONE -> "无强度语义（只透传思考开关）";
-        };
-    }
-
-    /**
-     * 思考参数方言目录：登记界面的下拉、占位值与「此刻按谁下发」的唯一数据源。
-     * <p>前端不抄内置收敛表——那些值是按各家文档调研来的，会随版本修正，抄一份就对不上账了。
-     */
     public List<Map<String, Object>> reasoningDialectCatalog() {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (ReasoningDialect d : ReasoningDialect.values()) {
-            Map<String, Object> m = new java.util.LinkedHashMap<>();
-            m.put("value", d.name());
-            m.put("label", dialectLabel(d));
-            m.put("effort", effortTable(d));
-            m.put("budget", d == ReasoningDialect.QWEN ? LEVEL_TOKEN_BUDGET
-                    : d == ReasoningDialect.ANTHROPIC ? LEVEL_CLAUDE_BUDGET : null);
-            out.add(m);
-        }
-        return out;
+        return reasoningCatalog.reasoningDialectCatalog();
     }
 
-    /** 该方言的 reasoning_effort 收敛表（NONE/ANTHROPIC 无 effort 概念，返回 null） */
-    private static Map<String, String> effortTable(ReasoningDialect d) {
-        return switch (d) {
-            case OPENAI -> EFFORT_OPENAI;
-            case DEEPSEEK -> EFFORT_DEEPSEEK;
-            case GLM -> EFFORT_GLM;
-            case DOUBAO -> EFFORT_FULL;
-            case KIMI -> EFFORT_FULL;
-            case MINIMAX -> EFFORT_MINIMAX;
-            case QWEN -> EFFORT_QWEN;
-            case ANTHROPIC, NONE -> null;
-        };
-    }
-
-    /**
-     * 思考强度的请求体增量（方言映射结果）：调用方合入 extraBody。
-     * <ul>
-     *   <li>level 空 / 引用无效 / 模型无档位登记 → 空 Map（不强指定，由网关默认决定）</li>
-     *   <li>方言 NONE（该网关无强度语义）→ 空 Map，且调用方应登记 fail-loud 提示，
-     *       因为用户明确登记了档位却无处下发，属配置与网关不匹配，不能装作生效</li>
-     *   <li>其余 → 该方言的强度字段；effort 型方言同时带 thinking.type=enabled
-     *       （DeepSeek/GLM/豆包/Kimi/MiniMax/Qwen 的开关字段，缺省会走网关默认值）</li>
-     * </ul>
-     */
-    /**
-     * 思考强度的请求体增量（方言映射结果）：调用方合入 extraBody。
-     * <p><b>不含 reasoning_effort</b>：该字段由 {@link #reasoningEffortValue} 单独返回，
-     * 走 OpenAiChatOptions 的原生 setter。原因是 ChatCompletionRequest 同时有原生
-     * {@code reasoningEffort} 组件与 {@code extraBody}，若把同名键放进 extraBody，
-     * Spring AI 会把它写进两处，序列化出<重复字段>——DeepSeek 直接返回
-     * 422 "duplicate field reasoning_effort"。
-     * <ul>
-     *   <li>level 空 / 引用无效 / 模型无档位登记 → 空 Map（不强指定，由网关默认决定）</li>
-     *   <li>方言 NONE（该网关无强度语义）→ 空 Map，且调用方应登记 fail-loud 提示，
-     *       因为用户明确登记了档位却无处下发，属配置与网关不匹配，不能装作生效</li>
-     *   <li>其余 → 该方言的开关/预算字段（Claude budget、Qwen thinking_budget、
-     *       DeepSeek/GLM/豆包等 thinking.type）</li>
-     * </ul>
-     */
     public Map<String, Object> reasoningExtraBody(String ref, String level, boolean thinkingOn) {
-        if (level == null || level.isBlank()) return Map.of();
-        ModelInfo mi = modelInfoOf(ref);
-        if (mi == null) return Map.of();
-        String lv = level.trim().toLowerCase();
-        if (!REASONING_LEVEL_LIST.contains(lv)) return Map.of();
-        if (!reasoningLevelsOf(mi).contains(lv)) return Map.of();
-        Map<String, Object> body = new java.util.LinkedHashMap<>();
-        ReasoningDialect dialect = dialectOf(mi);
-        switch (dialect) {
-            case ANTHROPIC -> {
-                // Claude 思考必须显式开并给预算；预算不可为 0，否则网关按「不思考」处理
-                Integer budget = budgetOf(mi, lv, dialect);
-                body.put("thinking", Map.of("type", "enabled",
-                        "budget_tokens", budget == null ? LEVEL_CLAUDE_BUDGET.getOrDefault(lv, 24576) : budget));
-            }
-            case QWEN -> {
-                if (thinkingOn) {
-                    body.put("enable_thinking", true);
-                    // thinking_budget 与原生 reasoning_effort 互补：部分网关只认其中之一
-                    Integer budget = budgetOf(mi, lv, dialect);
-                    body.put("thinking_budget", budget == null ? LEVEL_TOKEN_BUDGET.getOrDefault(lv, 16384) : budget);
-                }
-            }
-            case NONE -> {
-                return Map.of();
-            }
-            default -> {
-                // 这些网关的思考开关字段（与 effort 独立，传 enabled 更稳）
-                if (thinkingOn && dialect != ReasoningDialect.OPENAI) {
-                    body.put("thinking", Map.of("type", "enabled"));
-                }
-            }
-        }
-        return body;
+        return reasoningCatalog.reasoningExtraBody(reasoningHost, ref, level, thinkingOn);
     }
 
-    /**
-     * 思考关闭的请求体增量（与 {@link #reasoningExtraBody} 对称，「能关就关」的辅助调用用）：
-     * 摘要/改写这类不需要推理的调用里，思考 token 与正文共享 max_tokens，默认开思考的模型
-     * （DeepSeek V3/V4、GLM-5、豆包 Seed 等）会把输出预算花在推理上，正文返回空。
-     * <p>返回空 Map = <b>关不掉或不敢关</b>：恒思考模型（R1/QwQ 等）没有关闭开关，发关闭字段
-     * 多半被网关拒绝；未识别方言与 OpenAI 系同理不下发未知字段（宁可多给输出预算，也不冒 400 风险）。
-     */
     public Map<String, Object> reasoningOffBody(String ref) {
-        ModelInfo mi = modelInfoOf(ref);
-        if (mi == null) return Map.of();
-        // 只有登记为「可开关思考」的模型才存在"关"这个动作
-        if (!THINK_SWITCHABLE.equals(resolveThinking(mi))) return Map.of();
-        return switch (dialectOf(mi)) {
-            case QWEN -> Map.of("enable_thinking", false);
-            // GLM（Ark，如 glm-5-3-flash-260828）不接受 thinking.type=disabled：
-            // 返回 400 InvalidParameter「thinking.type `disabled` is not supported by this model」——
-            // 它只认 enabled，不带即不思考。所以 GLM 的「关」= 不下发该字段（落到 default），
-            // 别把它和 DeepSeek/豆包/Kimi 归为一类发 disabled，否则引用自检等辅助调用全被 400 打断。
-            case DEEPSEEK, DOUBAO, KIMI, MINIMAX -> Map.of("thinking", Map.of("type", "disabled"));
-            default -> Map.of();
-        };
+        return reasoningCatalog.reasoningOffBody(reasoningHost, ref);
     }
 
-    /**
-     * 思考强度的 {@code reasoning_effort} 取值（已按厂商收敛表映射）：供调用方走
-     * OpenAiChatOptions 的<b>原生</b> setter 下发——不能经 extraBody（同名键会重复序列化）。
-     * <p>返回 null 表示该方言不用 effort（Claude 走 token 预算、网关无强度语义），
-     * 调用方此时不应设置该字段。
-     */
     public String reasoningEffortValue(String ref, String level, boolean thinkingOn) {
-        if (!thinkingOn || level == null || level.isBlank()) return null;
-        ModelInfo mi = modelInfoOf(ref);
-        if (mi == null) return null;
-        String lv = level.trim().toLowerCase();
-        if (!REASONING_LEVEL_LIST.contains(lv)) return null;
-        if (!reasoningLevelsOf(mi).contains(lv)) return null;
-        String over = effortOverride(mi, lv);
-        if (over != null) return over;
-        Map<String, String> table = effortTable(dialectOf(mi));
-        return table == null ? null : table.getOrDefault(lv, "high");
+        return reasoningCatalog.reasoningEffortValue(reasoningHost, ref, level, thinkingOn);
     }
 
-
-    /**
-     * 按模型名启发式判定思考能力（仅 thinking=auto 档兜底；管理员在模型库可显式覆盖）：
-     * 命中恒思考特征 → always；命中可开关特征 → switchable；其余 → none。
-     */
     public static String guessThinking(String modelId) {
-        String m = (modelId == null ? "" : modelId).toLowerCase();
-        for (String t : ALWAYS_THINK_TOKENS) if (m.contains(t)) return THINK_ALWAYS;
-        for (String p : ALWAYS_THINK_PREFIXES) if (m.startsWith(p)) return THINK_ALWAYS;
-        for (String t : SWITCHABLE_THINK_TOKENS) if (m.contains(t)) return THINK_SWITCHABLE;
-        return THINK_NONE;
+        return ModelReasoningCatalog.guessThinking(modelId);
     }
 
-    /** 解析登记行的最终思考能力：auto → 按模型名启发式；空 → auto */
     public static String resolveThinking(ModelInfo mi) {
-        String v = mi == null || mi.getThinking() == null || mi.getThinking().isBlank()
-                ? THINK_AUTO : mi.getThinking();
-        return THINK_AUTO.equals(v) ? guessThinking(mi.getModelId()) : v;
+        return ModelReasoningCatalog.resolveThinking(mi);
     }
 
-    /**
-     * 按模型引用解析思考能力（问答入口归一 deepThink 用）：
-     * 引用 → 查模型库登记（auto/空 → 启发式）；引用无效或遗留裸名 → switchable（保持现状行为）。
-     */
     public String referenceThinking(String modelValue) {
-        ModelRegistryService.ModelRoute r = resolveReference(modelValue);
-        if (r == null) return THINK_SWITCHABLE;
-        ModelInfo mi = snap.modelIndex().get(r.providerId() + "/" + r.modelId());
-        return mi == null ? THINK_SWITCHABLE : resolveThinking(mi);
+        return reasoningCatalog.referenceThinking(reasoningHost, modelValue);
     }
+
+    /** 推理映射表用到的读取口（按引用查模型、能力判定、路由解析）。 */
+    private final ModelReasoningCatalog.Host reasoningHost = new ModelReasoningCatalog.Host() {
+        @Override
+        public ModelInfo modelInfoOf(String ref) {
+            return ModelRegistryService.this.modelInfoOf(ref);
+        }
+
+        @Override
+        public List<String> reasoningLevelsOf(ModelInfo mi) {
+            return ModelRegistryService.this.reasoningLevelsOf(mi);
+        }
+
+        @Override
+        public ModelRoute resolveReference(String ref) {
+            return ModelRegistryService.this.resolveReference(ref);
+        }
+
+        @Override
+        public ModelInfo modelByRef(ModelRoute r) {
+            return snap.modelIndex().get(r.providerId() + "/" + r.modelId());
+        }
+    };
 
     /**
      * 可用模型清单（选择器数据源，登录即可见）：enabled 供应商下 enabled 模型，按类型过滤，
@@ -1042,63 +775,35 @@ public class ModelRegistryService {
      */
     public List<Map<String, Object>> available(String type, String uid, String role) {
         List<Provider> ps = new ArrayList<>(snap.providers());
-        ps.sort(Comparator.comparingInt((Provider p) -> p.getSortOrder() == null ? 0 : p.getSortOrder())
-                .thenComparing(p -> nz(p.getName())));
+        ps.sort(ModelViews.providerOrder());
         List<Map<String, Object>> result = new ArrayList<>();
         for (Provider p : ps) {
-            if (Integer.valueOf(0).equals(p.getEnabled())) continue;
-            if (!canUse(p, uid, role)) continue;
+            if (Integer.valueOf(0).equals(p.getEnabled()) || !canUse(p, uid, role)) continue;
             // 额度不足判定整供应商一次（同一 Key 下所有模型同时不可用，无需逐模型算）
             boolean quotaBlocked = ModelQuotaService.isBlocked(p);
             List<Map<String, Object>> ms = new ArrayList<>();
             for (ModelInfo mi : snap.modelsOf(p.getId())) {
                 if (Integer.valueOf(0).equals(mi.getEnabled())) continue;
-                // type 支持逗号分隔多类型（如 "vision,ocr"，与前端 ModelSelect 的 type 契约一致）；
-                // 期望 vision 时放宽口径：具备图片理解能力的模型（visionCapable，可与聊天并存）同样入选；
-                // 期望 chat 时放行 omni：全模态本质是对话模型（另带视觉/音频），与 WorkflowEngine 的 chat 闸门同口径
-                if (type != null && !type.isBlank()) {
-                    java.util.Set<String> wanted = new java.util.HashSet<>();
-                    for (String t : type.split(",")) {
-                        String s = t.trim();
-                        if (!s.isEmpty()) wanted.add(s);
-                    }
-                    if (!wanted.isEmpty() && !wanted.contains(mi.getModelType())
-                            && !(wanted.contains(TYPE_VISION) && visionCapable(mi))
-                            && !(wanted.contains(TYPE_CHAT) && TYPE_OMNI.equals(mi.getModelType()))) continue;
-                }
-                Map<String, Object> m = new java.util.LinkedHashMap<>();
-                m.put("ref", p.getId() + "/" + mi.getModelId());
-                m.put("modelId", mi.getModelId());
-                m.put("displayName", mi.getDisplayName() == null || mi.getDisplayName().isBlank()
-                        ? mi.getModelId() : mi.getDisplayName());
-                m.put("type", mi.getModelType());
-                m.put("visionCapable", visionCapable(mi));
-                m.put("toolCapable", toolCapable(mi));
-                m.put("reasoningLevels", reasoningLevelsOf(mi));
-                m.put("defaultReasoningLevel", mi.getDefaultReasoningLevel());
-                m.put("thinking", resolveThinking(mi));
-                // 上下文窗口（null=未登记用全局默认）：聊天页模型悬浮面板只展示这个登记上限
-                m.put("contextWindow", mi.getContextWindow());
-                // 额度不足标记（供应商级）：选择器据此把该供应商下所有模型标灰禁选并说明原因。
-                // 整供应商而非单模型——余额/配额是网关账户级的事，一个模型欠费意味着同一 Key
-                // 下全部模型都调不通；个别模型单独不可用（如套餐不含某模型）由网关文案区分，
-                // 但同样表现为额度类失败，标在供应商级才不会漏。
-                m.put("quotaBlocked", quotaBlocked);
-                m.put("quotaMessage", quotaBlocked ? p.getQuotaMessage() : null);
-                ms.add(m);
+                if (!ModelViews.typeMatches(mi, type, modelViewDeps)) continue;
+                ms.add(ModelViews.modelRow(p, mi, quotaBlocked, modelViewDeps));
             }
             if (ms.isEmpty()) continue;
-            Map<String, Object> g = new java.util.LinkedHashMap<>();
-            g.put("providerId", p.getId());
-            g.put("name", p.getName());
-            g.put("icon", p.getIcon());
-            // 供应商级额度标记（前端可只读分组头，不必逐行判断）
-            g.put("quotaBlocked", quotaBlocked);
-            g.put("quotaMessage", quotaBlocked ? p.getQuotaMessage() : null);
-            g.put("models", ms);
-            result.add(g);
+            result.add(providerGroup(p, quotaBlocked, ms));
         }
         return result;
+    }
+
+    /** 选择器的供应商分组头（供应商级额度标记供前端只读分组头，不必逐行判断）。 */
+    private static Map<String, Object> providerGroup(Provider p, boolean quotaBlocked,
+                                                     List<Map<String, Object>> models) {
+        Map<String, Object> g = new java.util.LinkedHashMap<>();
+        g.put("providerId", p.getId());
+        g.put("name", p.getName());
+        g.put("icon", p.getIcon());
+        g.put("quotaBlocked", quotaBlocked);
+        g.put("quotaMessage", quotaBlocked ? p.getQuotaMessage() : null);
+        g.put("models", models);
+        return g;
     }
 
     /**
@@ -1234,59 +939,7 @@ public class ModelRegistryService {
         for (Map<String, Object> item : incoming == null ? List.<Map<String, Object>>of() : incoming) {
             String modelId = str(item.get("modelId"));
             if (modelId == null || modelId.isBlank() || !seen.add(modelId)) continue;
-            String type = str(item.get("modelType"));
-            if (!TYPES.contains(type)) type = TYPE_CHAT;
-            ModelInfo mi = new ModelInfo();
-            mi.setProviderId(providerId);
-            mi.setModelId(modelId.trim());
-            mi.setDisplayName(str(item.get("displayName")));
-            mi.setModelType(type);
-            // 图片理解能力三态：显式 1/0 落库；"auto"/未传 → NULL=按类型与模型名自动判定（读时 visionCapable 解析）
-            mi.setVisionCapable(visionTriState(item.get("visionCapable")));
-            // 工具调用能力三态：同上（读时 toolCapable 解析）
-            mi.setToolCapable(visionTriState(item.get("toolCapable")));
-            String thinking = str(item.get("thinking"));
-            mi.setThinking(THINKING_LEVELS.contains(thinking) ? thinking : "auto");
-            // 思考强度档位：支持档位（逗号分隔，非法值过滤）+ 默认档位
-            mi.setReasoningLevels(normalizeReasoningLevels(item.get("reasoningLevels")));
-            String defLevel = str(item.get("defaultReasoningLevel"));
-            defLevel = defLevel == null ? null : defLevel.trim().toLowerCase();
-            // 默认档位必须在支持档位内，否则显式拒绝（存出自相矛盾的配置，运行时无法判断该听谁的）
-            if (defLevel != null && !defLevel.isBlank() && !reasoningLevelsOf(mi).contains(defLevel)) {
-                throw new IllegalArgumentException("模型 " + modelId.trim() + " 的默认思考强度（" + defLevel
-                        + "）不在其支持档位内（" + (mi.getReasoningLevels() == null ? "未登记任何档位" : mi.getReasoningLevels())
-                        + "），请先勾选该档位或留空由网关默认决定");
-            }
-            mi.setDefaultReasoningLevel(defLevel == null || defLevel.isBlank() ? null : defLevel);
-            mi.setReasoningParams(normalizeReasoningParams(
-                    item.get("reasoningParams"), reasoningLevelsOf(mi), modelId.trim()));
-            mi.setContextWindow(intOrNull(item.get("contextWindow")));
-            mi.setMaxOutput(intOrNull(item.get("maxOutput")));
-            // 单价（元/百万 tokens，输入/输出分开）：费用报表的价格源；留空=未配置（该模型费用显示未计价）
-            mi.setInputPrice(decOrNull(item.get("inputPrice")));
-            mi.setOutputPrice(decOrNull(item.get("outputPrice")));
-            // 窗口无全局兜底：对话类模型（chat/vision/omni 参与问答检索预算）必须声明窗口——
-            // 不强制的话运行时该模型检索预算被托底 1000（fail-loud 降级），登记时就拦住
-            if (mi.getContextWindow() == null
-                    && (TYPE_CHAT.equals(type) || TYPE_VISION.equals(type) || TYPE_OMNI.equals(type))) {
-                throw new IllegalArgumentException("模型 " + modelId.trim() + " 未声明上下文窗口（对话类模型必填，"
-                        + "窗口决定这一轮的输入总容量与折上下文的时机）；向量/重排/OCR/语音等能力型类型可留空");
-            }
-            // 跨字段一致性（预算 = 窗口×安全系数−输出限制）：两个都声明时输出不能吃光预算——
-            // 否则该模型下上下文预算被运行时托底成 1000，检索资料塞不进。安全系数为平台固定策略。
-            if (mi.getContextWindow() != null && mi.getMaxOutput() != null) {
-                double safety = CONTEXT_SAFETY_FACTOR;
-                long windowBudget = (long) (mi.getContextWindow() * safety);
-                if (mi.getMaxOutput() >= windowBudget) {
-                    throw new IllegalArgumentException("模型 " + modelId.trim() + " 的最大输出（" + mi.getMaxOutput()
-                            + "）必须小于其上下文窗口预算（" + mi.getContextWindow() + " × 安全系数 " + safety
-                            + " = " + windowBudget + "），否则该模型下检索资料将无法填入上下文");
-                }
-            }
-            Object en = item.get("enabled");
-            mi.setEnabled(en == null || Boolean.parseBoolean(String.valueOf(en)) ? 1 : 0);
-            mi.setRemark(str(item.get("remark")));
-            desired.add(mi);
+            desired.add(ModelEntryMapper.of(providerId, item, this::reasoningLevelsOf));
         }
         // 全量同步：模型登记是纯配置数据且量小，顺序写即可；整体包在事务里，中途失败全量回滚
         for (ModelInfo mi : modelMapper.selectList(new LambdaQueryWrapper<ModelInfo>().eq(ModelInfo::getProviderId, providerId))) {
@@ -1426,112 +1079,6 @@ public class ModelRegistryService {
         return false;
     }
 
-    /** 图片理解能力入参三态归一：1/true→1，0/false→0；null/"auto"/""→null（按类型与模型名自动判定） */
-    private static Integer visionTriState(Object v) {
-        if (v == null) return null;
-        String s = String.valueOf(v).trim().toLowerCase();
-        if (s.isEmpty() || "auto".equals(s) || "null".equals(s)) return null;
-        return ("1".equals(s) || "true".equals(s)) ? 1 : 0;
-    }
-
-    /**
-     * 思考参数映射覆盖归一：只留合法且用得上的段，全空 → null（=完全跟随内置表）。
-     * <p>档位不在该模型已勾选的支持档位里就丢掉——没勾的档位运行时根本不会被选中，
-     * 留着覆盖只会让人以为改了没生效。非法值直接拒绝而不是静默吞：半截覆盖存进库后，
-     * 运行时到底发内置值还是发覆盖值没人说得清。
-     */
-    private static String normalizeReasoningParams(Object v, List<String> levels, String modelId) {
-        if (v == null) return null;
-        com.alibaba.fastjson2.JSONObject in;
-        if (v instanceof CharSequence cs) {
-            if (cs.toString().isBlank()) return null;
-            try {
-                in = JSON.parseObject(cs.toString());
-            } catch (Exception e) {
-                throw new IllegalArgumentException("模型 " + modelId + " 的思考参数映射不是合法 JSON");
-            }
-        } else {
-            Object j = JSON.toJSON(v);
-            if (!(j instanceof com.alibaba.fastjson2.JSONObject o)) {
-                throw new IllegalArgumentException("模型 " + modelId + " 的思考参数映射格式不对，应为对象");
-            }
-            in = o;
-        }
-        if (in == null) return null;
-
-        Map<String, Object> out = new java.util.LinkedHashMap<>();
-        ReasoningDialect dialect = null;
-        String d = in.getString("dialect");
-        if (d != null && !d.isBlank()) {
-            try {
-                dialect = ReasoningDialect.valueOf(d.trim().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("模型 " + modelId + " 点名的思考参数方言「" + d.trim()
-                        + "」不存在，可选：" + java.util.Arrays.toString(ReasoningDialect.values()));
-            }
-            out.put("dialect", dialect.name());
-        }
-
-        Map<String, String> effort = new java.util.LinkedHashMap<>();
-        com.alibaba.fastjson2.JSONObject eo = in.getJSONObject("effort");
-        if (eo != null) {
-            for (String lv : REASONING_LEVEL_LIST) {
-                String val = eo.getString(lv);
-                if (val == null || val.isBlank() || !levels.contains(lv)) continue;
-                String trimmed = val.trim();
-                if (trimmed.length() > 32) {
-                    throw new IllegalArgumentException("模型 " + modelId + " 的「" + lv + "」档 reasoning_effort 值过长（"
-                            + trimmed.length() + " 字符），应是网关认的档位名");
-                }
-                effort.put(lv, trimmed);
-            }
-        }
-
-        Map<String, Integer> budget = new java.util.LinkedHashMap<>();
-        com.alibaba.fastjson2.JSONObject bo = in.getJSONObject("budget");
-        if (bo != null) {
-            for (String lv : REASONING_LEVEL_LIST) {
-                Integer val = bo.getInteger(lv);
-                if (val == null || val <= 0 || !levels.contains(lv)) continue;
-                if (val > 1_000_000) {
-                    throw new IllegalArgumentException("模型 " + modelId + " 的「" + lv + "」档思考预算（" + val
-                            + "）超过 1000000 token，明显不是预算值");
-                }
-                budget.put(lv, val);
-            }
-        }
-
-        if (!effort.isEmpty()) out.put("effort", effort);
-        if (!budget.isEmpty()) out.put("budget", budget);
-        if (out.isEmpty()) return null;
-        // 无强度语义这一家什么都不发，存着覆盖值等于骗自己「改了会生效」
-        if (dialect == ReasoningDialect.NONE && (!effort.isEmpty() || !budget.isEmpty())) {
-            throw new IllegalArgumentException("模型 " + modelId + " 点名方言为「无强度语义」，"
-                    + "档位参数映射不会下发——请改点名成网关真实那一家，或清空映射");
-        }
-        return JSON.toJSONString(out);
-    }
-
-    /**
-     * 支持档位入参归一：接受逗号分隔字符串或数组，按合法档位去重并<b>按强度由弱到强排序</b>后回写规范串；
-     * 非法档位静默丢弃（前端多选已限定合法值，这里防手改请求/脏数据），全空 → null（=只支持思考开关）。
-     */
-    private static String normalizeReasoningLevels(Object v) {
-        List<String> raw = new ArrayList<>();
-        if (v instanceof java.util.Collection<?> c) {
-            for (Object o : c) if (o != null) raw.add(String.valueOf(o));
-        } else if (v != null) {
-            for (String s : String.valueOf(v).split(",")) if (!s.isBlank()) raw.add(s);
-        }
-        List<String> out = new ArrayList<>(5);
-        for (String lv : REASONING_LEVEL_LIST) { // 遍历合法档位天然有序
-            for (String s : raw) {
-                if (lv.equals(s.trim().toLowerCase()) && !out.contains(lv)) out.add(lv);
-            }
-        }
-        return out.isEmpty() ? null : String.join(",", out);
-    }
-
     // ==================== 工具 ====================
 
     /** 供应商名称→图标 key 的合法值由前端约定；此处仅做字符串工具 */
@@ -1549,33 +1096,6 @@ public class ModelRegistryService {
 
     private static String str(Object o) {
         return o == null ? null : String.valueOf(o);
-    }
-
-    /** 前端表单值 → Integer（空串/null/非数字 → null=未声明；负数视为未声明） */
-    private static Integer intOrNull(Object o) {
-        if (o == null) return null;
-        String s = String.valueOf(o).trim();
-        if (s.isEmpty()) return null;
-        try {
-            int v = Integer.parseInt(s);
-            return v > 0 ? v : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** 前端表单值 → 价格（元/百万 tokens）。空=未配置（NULL）；**0 是合法值**（免费模型）；
-     *  负数/非数字视为未配置（登记噪声不落库，费用报表宁缺勿错）。 */
-    private static java.math.BigDecimal decOrNull(Object o) {
-        if (o == null) return null;
-        String s = String.valueOf(o).trim();
-        if (s.isEmpty()) return null;
-        try {
-            java.math.BigDecimal v = new java.math.BigDecimal(s);
-            return v.signum() >= 0 ? v.setScale(2, java.math.RoundingMode.HALF_UP) : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     private static String trim(String s) {
