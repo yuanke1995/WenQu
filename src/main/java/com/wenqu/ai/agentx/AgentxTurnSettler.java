@@ -159,7 +159,7 @@ public class AgentxTurnSettler {
                 c.channel, c.answer, goalTurnHealthy, c.loop.stopped() || c.loop.stalled(), c.failure);
         // 收尾标记（【目标完成】/【目标受阻】…）是平台控制信号，落库与下发的正文里不出现：
         // 摘在 onTurnEnd 之后、finish 之前，用户读到的最后一条就是干净的交付说明。
-        c.answer = com.wenqu.ai.service.GoalService.stripMarkers(c.answer);
+        c.answer = com.wenqu.ai.service.GoalTexts.stripMarkers(c.answer);
         // 重启接续的轮：旧进程干到哪一步，新实例这边没有记录（AgentxTurnRecording 是新的一份），框架侧也没有
         // 待跑步骤——正文与过程两头空时，收尾判据会把整轮静默丢掉，历史里只剩提问、清单卡还写着已完成。
         // 这种轮必须落一句话交代清楚；本轮真跑出过东西（正文/工具/思考）就不算「空转」，交给正常收尾。

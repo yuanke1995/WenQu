@@ -235,7 +235,7 @@ public class GoalService {
      * <p>同会话已有未结束目标时不允许再建：要么改它、要么先删/等它做完。
      */
     public Goal start(String sessionId, String uid, String agentId, String objective, RunChannel channel) {
-        String text = normalizeObjective(objective);
+        String text = GoalTexts.normalizeObjective(objective);
         synchronized (lockFor("session:" + sessionId)) {
             Goal current = currentGoal(sessionId);
             if (current != null) {
@@ -366,7 +366,7 @@ public class GoalService {
     @Transactional(rollbackFor = Exception.class)
     public Goal edit(String goalId, String uid, String objective, RunChannel channel) {
         Goal goal = own(goalId, uid);
-        String text = normalizeObjective(objective);
+        String text = GoalTexts.normalizeObjective(objective);
         synchronized (lockFor(goalId)) {
             goal = reload(goalId);
             // 未完成（FAILED）也允许直接改：用户最常见的动作就是「改一下再试」，
@@ -421,7 +421,7 @@ public class GoalService {
             }
             interruptRunningRound(goal);
             finish(goal, CANCELLED, "cancelled", channel);
-            log.info("[GOAL] 目标已取消: goal={} 已跑 {} 轮", goalId, nz(goal.getTurnCounter()));
+            log.info("[GOAL] 目标已取消: goal={} 已跑 {} 轮", goalId, GoalTexts.nz(goal.getTurnCounter()));
             return goal;
         }
     }
@@ -494,7 +494,7 @@ public class GoalService {
      * <p>非目标轮恒为 false：用户轮有自己的停止把手，不走这条。
      */
     public boolean goalTurnAborted(String turnId) {
-        if (!isGoalTurn(turnId)) return false;
+        if (!GoalTexts.isGoalTurn(turnId)) return false;
         if (abortedTurns.containsKey(turnId)) return true;
         long now = System.currentTimeMillis();
         Long last = abortRecheckedAt.get(turnId);
@@ -502,7 +502,7 @@ public class GoalService {
         abortRecheckedAt.put(turnId, now);
         Goal fresh;
         try {
-            fresh = reload(goalIdOfTurn(turnId));
+            fresh = reload(GoalTexts.goalIdOfTurn(turnId));
         } catch (RuntimeException e) {
             // 目标已不存在：没有再继续的理由，按叫停处理（否则这条轮会跑完再交付）
             abortedTurns.put(turnId, now);
@@ -617,8 +617,8 @@ public class GoalService {
                     running.setEndedAt(interruptedAt);
                     running.setSummary("执行中断（租约过期）");
                     roundMapper.updateById(running);
-                    goal.setUsedTokens(nz(goal.getUsedTokens()) + interruptedTokens);
-                    goal.setUsedTurns((int) nz(goal.getUsedTurns()) + 1);
+                    goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + interruptedTokens);
+                    goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
                     goal.setLastTurnId(running.getTurnId());
                     if (goal.getFirstTurnId() == null) goal.setFirstTurnId(running.getTurnId());
                     if (interruptedTokens > 0) {
@@ -626,7 +626,7 @@ public class GoalService {
                                 goalId, running.getN(), interruptedTokens);
                     }
                 }
-                int recoveries = ni(goal.getRecoveryCount()) + 1;
+                int recoveries = GoalTexts.ni(goal.getRecoveryCount()) + 1;
                 goal.setRecoveryCount(recoveries);
                 if (recoveries > settings.maxRecoveries()) {
                     goal.setStatus(PAUSED);
@@ -731,7 +731,7 @@ public class GoalService {
             return;
         }
         GoalContinuation c = continuation(goal);
-        int n = Math.max(ni(goal.getTurnCounter()), roundMapper.maxN(goal.getId())) + 1;
+        int n = Math.max(GoalTexts.ni(goal.getTurnCounter()), roundMapper.maxN(goal.getId())) + 1;
         int max = GoalSettings.MAX_ROUNDS;
         if (n > max) {
             fail(goal, FAILED, "budget", "轮次预算已用完（" + max + " 轮）；未完成项见任务状态", null);
@@ -752,8 +752,8 @@ public class GoalService {
         boolean recovery = GoalPhase.RECOVERING.equals(goal.getPhase());
         boolean completionCheck = c.isCompletionCheck();
         // 进展指纹在开跑前落一次：收尾时比较，判断这一轮到底有没有新增事实/产物/计划。
-        c.setProgressHash(progressHash(c));
-        c.setNoProgressRounds(ni(goal.getNoProgressRounds()));
+        c.setProgressHash(GoalTexts.progressHash(c));
+        c.setNoProgressRounds(GoalTexts.ni(goal.getNoProgressRounds()));
         c.setUpdatedAt(LocalDateTime.now());
         String input = completionCheck
                 ? promptBuilder.completionCheckPrompt(goal, c, n, max)
@@ -767,7 +767,7 @@ public class GoalService {
         round.setStatus(GoalRound.RUNNING);
         round.setTurnId(turnId);
         round.setLeaseOwner(goal.getLeaseOwner());
-        round.setInputHash(sha256(input));
+        round.setInputHash(GoalTexts.sha256(input));
         round.setPrompt(input);
         round.setStartedAt(now);
         round.setUsedTokens(0L);
@@ -846,7 +846,7 @@ public class GoalService {
         GoalRound round = roundMapper.byTurnId(turnId);
         if (round == null) {
             // 用户自己的轮：只处理「让位后自动接上」，不碰目标轮次。
-            if (!isGoalTurn(turnId)) onUserTurnEnd(sessionId, userId, turnId);
+            if (!GoalTexts.isGoalTurn(turnId)) onUserTurnEnd(sessionId, userId, turnId);
             return;
         }
         Goal goal = get(round.getGoalId());
@@ -882,9 +882,9 @@ public class GoalService {
                 round.setUsedTokens(pausedTokens);
                 round.setUsedMs(Math.max(0L, machineMs));
                 round.setUsedToolCalls(Math.max(0, toolCalls));
-                goal.setUsedTokens(nz(goal.getUsedTokens()) + pausedTokens);
-                goal.setUsedMs(nz(goal.getUsedMs()) + Math.max(0L, machineMs));
-                goal.setUsedToolCalls((int) nz(goal.getUsedToolCalls()) + Math.max(0, toolCalls));
+                goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + pausedTokens);
+                goal.setUsedMs(GoalTexts.nz(goal.getUsedMs()) + Math.max(0L, machineMs));
+                goal.setUsedToolCalls((int) GoalTexts.nz(goal.getUsedToolCalls()) + Math.max(0, toolCalls));
                 roundMapper.updateById(round);
                 goalMapper.updateById(goal);
                 releaseLease(goal);
@@ -902,13 +902,13 @@ public class GoalService {
             round.setUsedTokens(tokens);
             round.setUsedMs(ms);
             round.setUsedToolCalls(tools);
-            round.setSummary(clip(answer, MAX_SUMMARY_CHARS));
+            round.setSummary(GoalTexts.clip(answer, MAX_SUMMARY_CHARS));
             if (!healthy) round.setErrorClass(GoalErrorClass.of(failure).name());
 
-            goal.setUsedTurns((int) nz(goal.getUsedTurns()) + 1);
-            goal.setUsedMs(nz(goal.getUsedMs()) + ms);
-            goal.setUsedToolCalls((int) nz(goal.getUsedToolCalls()) + tools);
-            goal.setUsedTokens(nz(goal.getUsedTokens()) + tokens);
+            goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
+            goal.setUsedMs(GoalTexts.nz(goal.getUsedMs()) + ms);
+            goal.setUsedToolCalls((int) GoalTexts.nz(goal.getUsedToolCalls()) + tools);
+            goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + tokens);
             goal.setLastTurnId(turnId);
             if (goal.getFirstTurnId() == null) goal.setFirstTurnId(turnId);
 
@@ -942,14 +942,14 @@ public class GoalService {
 
             // 兼容：模型没调 goal_submit，但按旧约定写了 marker。只当成「申请」，仍要过 Verifier。
             if (proposal == null) {
-                String blocked = declaresBlocked(answer);
+                String blocked = GoalTexts.declaresBlocked(answer);
                 if (blocked != null) {
                     proposal = new GoalProposal();
                     proposal.setBlocked(true);
                     proposal.setBlockedReason(blocked);
-                } else if (declaresDone(answer)) {
+                } else if (GoalTexts.declaresDone(answer)) {
                     proposal = new GoalProposal();
-                    proposal.setSummary(stripMarkers(answer));
+                    proposal.setSummary(GoalTexts.stripMarkers(answer));
                     collectArtifacts(goal, c);
                     for (String a : c.getArtifacts()) {
                         proposal.getEvidence().add(new GoalProposal.Item(
@@ -971,7 +971,7 @@ public class GoalService {
                 roundMapper.updateById(round);
                 GoalVerdict verdict;
                 try {
-                    verdict = verifier.verify(goal, proposal, ni(round.getN()));
+                    verdict = verifier.verify(goal, proposal, GoalTexts.ni(round.getN()));
                 } catch (Exception e) {
                     // 核验器自身异常不能把这一轮连同消息落库一起打挂：按缺口处理，下一轮可重试。
                     log.warn("[GOAL] 完成申请核验异常: goal={} {}", goal.getId(), e.toString());
@@ -994,7 +994,7 @@ public class GoalService {
                     goal.setPhase(GoalPhase.QUEUED);
                     goal.setEndReason(null);
                     goal.setErrorClass(null);
-                    int verifyAttempts = ni(goal.getAttempt()) + 1;
+                    int verifyAttempts = GoalTexts.ni(goal.getAttempt()) + 1;
                     goal.setAttempt(verifyAttempts);
                     if (verifyAttempts >= settings.maxVerifyFailures()) {
                         goal.setContinuationJson(c.toJson());
@@ -1060,7 +1060,7 @@ public class GoalService {
                             goal.getId(), checks, maxChecks);
                     return;
                 }
-            } else if (!newArtifacts.isEmpty() && c.getGaps().isEmpty() && declaresDelivery(answer)) {
+            } else if (!newArtifacts.isEmpty() && c.getGaps().isEmpty() && GoalTexts.declaresDelivery(answer)) {
                 // 交付了产物、回答也像完成，但没提交：给一次便宜的确认机会，不直接判完成。
                 // 产物存在 ≠ 目标满足（初稿/骨架也会产出），所以只触发检查，不自动 ACHIEVED。
                 c.setCompletionCheck(true);
@@ -1089,7 +1089,7 @@ public class GoalService {
                 c.setForceReplan(false);
                 c.setCompletionCheckCount(0);
             } else {
-                int noProgress = ni(goal.getNoProgressRounds()) + 1;
+                int noProgress = GoalTexts.ni(goal.getNoProgressRounds()) + 1;
                 goal.setNoProgressRounds(noProgress);
                 c.setNoProgressRounds(noProgress);
                 c.setForceReplan(noProgress >= 2);
@@ -1189,13 +1189,13 @@ public class GoalService {
                 running.setStatus(GoalRound.FAILED);
                 running.setEndedAt(LocalDateTime.now());
                 running.setErrorClass(GoalErrorClass.of(reason).name());
-                running.setSummary(clip(reason, MAX_SUMMARY_CHARS));
+                running.setSummary(GoalTexts.clip(reason, MAX_SUMMARY_CHARS));
                 roundMapper.updateById(running);
             }
             fresh.setStatus(PAUSED);
             fresh.setPhase(GoalPhase.QUEUED);
             fresh.setEndReason("turn-failed");
-            fresh.setBlockedReason(clip(reason, MAX_BLOCKED_CHARS));
+            fresh.setBlockedReason(GoalTexts.clip(reason, MAX_BLOCKED_CHARS));
             fresh.setErrorClass(GoalErrorClass.of(reason).name());
             fresh.setNextRunAt(null);
             fresh.setOutcomeJson(GoalOutcome.of("FAILED", "turn-failed",
@@ -1209,8 +1209,8 @@ public class GoalService {
 
     /** 这个轮号是不是「完成检查轮」（引擎据此收窄工具面）。 */
     public boolean isCompletionCheck(String turnId) {
-        if (!isGoalTurn(turnId)) return false;
-        Goal goal = get(goalIdOfTurn(turnId));
+        if (!GoalTexts.isGoalTurn(turnId)) return false;
+        Goal goal = get(GoalTexts.goalIdOfTurn(turnId));
         if (goal == null) return false;
         GoalContinuation c = continuation(goal);
         return c != null && c.isCompletionCheck();
@@ -1247,14 +1247,14 @@ public class GoalService {
             return "目标已结束，目标申请未记录。";
         }
         GoalProposal p = new GoalProposal();
-        p.setSummary(clip(summary, MAX_PROPOSAL_SUMMARY_CHARS));
+        p.setSummary(GoalTexts.clip(summary, MAX_PROPOSAL_SUMMARY_CHARS));
         p.setBlocked(Boolean.TRUE.equals(blocked));
-        p.setBlockedReason(clip(blockedReason, MAX_SUMMARY_CHARS));
+        p.setBlockedReason(GoalTexts.clip(blockedReason, MAX_SUMMARY_CHARS));
         p.setRoundN(round.getN());
-        p.setEvidence(parseEvidence(evidenceJson));
-        p.setRemaining(parseList(remainingJson));
+        p.setEvidence(GoalTexts.parseEvidence(evidenceJson));
+        p.setRemaining(GoalTexts.parseList(remainingJson));
         round.setProposalJson(p.toJson());
-        round.setSummary(clip(summary, MAX_SUMMARY_CHARS));
+        round.setSummary(GoalTexts.clip(summary, MAX_SUMMARY_CHARS));
         roundMapper.updateById(round);
         sessionEventService.append(goalSessionId(round.getGoalId()), goalUserId(round.getGoalId()),
                 turnId, round.getGoalId(), "deep_verify",
@@ -1295,11 +1295,11 @@ public class GoalService {
         synchronized (lockFor(goal.getId())) {
             goal = reload(goal.getId());
             GoalContinuation c = continuation(goal);
-            c.merge(parseList(planJson), parseList(factsJson), parseList(artifactsJson),
-                    normalizeStage(stage), summary);
+            c.merge(GoalTexts.parseList(planJson), GoalTexts.parseList(factsJson), GoalTexts.parseList(artifactsJson),
+                    GoalTexts.normalizeStage(stage), summary);
             if (remainingJson != null) {
                 c.getGaps().clear();
-                c.getGaps().addAll(parseList(remainingJson));
+                c.getGaps().addAll(GoalTexts.parseList(remainingJson));
                 c.normalized();
             }
             goal.setContinuationJson(c.toJson());
@@ -1337,7 +1337,7 @@ public class GoalService {
                     .in(Goal::getStatus, CURRENT)
                     .orderByDesc(Goal::getCreatedAt)
                     .last("limit 1"));
-            return normalize(goal);
+            return GoalTexts.normalize(goal);
         } catch (Exception e) {
             log.warn("[GOAL] 当前目标查询失败: session={} {}", sessionId, e.getMessage());
             return null;
@@ -1352,7 +1352,7 @@ public class GoalService {
                     .eq(Goal::getSessionId, sessionId)
                     .orderByDesc(Goal::getCreatedAt)
                     .last("limit 1"));
-            return normalize(goal);
+            return GoalTexts.normalize(goal);
         } catch (Exception e) {
             log.warn("[GOAL] 最近目标查询失败: session={} {}", sessionId, e.getMessage());
             return null;
@@ -1360,7 +1360,7 @@ public class GoalService {
     }
 
     public Goal get(String goalId) {
-        return normalize(goalId == null ? null : goalMapper.selectById(goalId));
+        return GoalTexts.normalize(goalId == null ? null : goalMapper.selectById(goalId));
     }
 
     /** 当前目标（恢复端点用）：形状 {@code {goal: 视图|null}}。 */
@@ -1405,27 +1405,27 @@ public class GoalService {
         m.put("stage", c == null ? null : c.getStage());
         m.put("objective", goal.getObjective());
         m.put("objectiveVersion", goal.getObjectiveVersion());
-        m.put("round", nz(goal.getTurnCounter()));
+        m.put("round", GoalTexts.nz(goal.getTurnCounter()));
         m.put("maxRounds", GoalSettings.MAX_ROUNDS);
         m.put("hint", hintOf(goal));
         m.put("endReason", goal.getEndReason());
         m.put("blockedReason", goal.getBlockedReason());
         m.put("waitingReason", goal.getWaitingReason());
         m.put("errorClass", goal.getErrorClass());
-        m.put("attempt", nz(goal.getAttempt()));
-        m.put("noProgressRounds", nz(goal.getNoProgressRounds()));
+        m.put("attempt", GoalTexts.nz(goal.getAttempt()));
+        m.put("noProgressRounds", GoalTexts.nz(goal.getNoProgressRounds()));
         m.put("live", isLive(goal));
         m.put("stale", isStale(goal));
         m.put("firstTurnId", goal.getFirstTurnId() == null ? "" : goal.getFirstTurnId());
         m.put("lastTurnId", goal.getLastTurnId() == null ? "" : goal.getLastTurnId());
         m.put("lastEventId", goal.getLastEventId());
-        m.put("nextRunAt", iso(goal.getNextRunAt()));
+        m.put("nextRunAt", GoalTexts.iso(goal.getNextRunAt()));
         m.put("budget", budgetView(goal));
         m.put("outcome", outcomeOf(goal));
         m.put("evidenceCount", evidenceCount(goal.getId()));
-        m.put("createdAt", iso(goal.getCreatedAt()));
-        m.put("startedAt", iso(goal.getStartedAt()));
-        m.put("endedAt", iso(goal.getEndedAt()));
+        m.put("createdAt", GoalTexts.iso(goal.getCreatedAt()));
+        m.put("startedAt", GoalTexts.iso(goal.getStartedAt()));
+        m.put("endedAt", GoalTexts.iso(goal.getEndedAt()));
         return m;
     }
 
@@ -1470,10 +1470,10 @@ public class GoalService {
      */
     private Map<String, Object> budgetView(Goal goal) {
         Map<String, Object> b = new LinkedHashMap<>();
-        b.put("tokens", nz(goal.getUsedTokens()));
-        b.put("ms", nz(goal.getUsedMs()));
-        b.put("toolCalls", (int) nz(goal.getUsedToolCalls()));
-        b.put("rounds", ni(goal.getTurnCounter()));
+        b.put("tokens", GoalTexts.nz(goal.getUsedTokens()));
+        b.put("ms", GoalTexts.nz(goal.getUsedMs()));
+        b.put("toolCalls", (int) GoalTexts.nz(goal.getUsedToolCalls()));
+        b.put("rounds", GoalTexts.ni(goal.getTurnCounter()));
         b.put("maxRounds", GoalSettings.MAX_ROUNDS);
         b.put("percent", budgetRatio(goal));
         return b;
@@ -1488,7 +1488,7 @@ public class GoalService {
         m.put("summary", o.getSummary());
         m.put("remaining", o.getRemaining());
         m.put("verifier", o.getVerifier());
-        m.put("at", iso(o.getAt()));
+        m.put("at", GoalTexts.iso(o.getAt()));
         m.put("evidence", o.getEvidence());
         return m;
     }
@@ -1566,7 +1566,7 @@ public class GoalService {
         LocalDateTime now = LocalDateTime.now();
         round.setStatus(GoalRound.SETTLED);
         round.setEndedAt(now);
-        round.setSummary(clip(proposal.getSummary(), MAX_SUMMARY_CHARS));
+        round.setSummary(GoalTexts.clip(proposal.getSummary(), MAX_SUMMARY_CHARS));
         roundMapper.updateById(round);
 
         GoalOutcome outcome = GoalOutcome.of("COMPLETED", "verified", proposal.getSummary());
@@ -1588,7 +1588,7 @@ public class GoalService {
         // 一个能跑到达成的目标通常已经跑了好几轮、几十分钟——人早不在屏幕前了。
         // 目标轮的「跑完了」由这里统一说话（见 TurnNotifyService 里那条 goal: 前缀判据）
         turnNotify.onGoalTerminal(goal, true, null);
-        log.info("[GOAL] 目标完成: goal={} 共 {} 轮", goal.getId(), nz(goal.getTurnCounter()));
+        log.info("[GOAL] 目标完成: goal={} 共 {} 轮", goal.getId(), GoalTexts.nz(goal.getTurnCounter()));
     }
 
     private void pauseBlocked(Goal goal, GoalRound round, String reason, RunChannel channel) {
@@ -1599,7 +1599,7 @@ public class GoalService {
         goal.setStatus(PAUSED);
         goal.setPhase(GoalPhase.QUEUED);
         goal.setEndReason("blocked");
-        goal.setBlockedReason(clip(reason, MAX_BLOCKED_CHARS));
+        goal.setBlockedReason(GoalTexts.clip(reason, MAX_BLOCKED_CHARS));
         goal.setWaitingReason(null);
         goal.setOutcomeJson(outcome.toJson());
         goal.setNextRunAt(null);
@@ -1619,7 +1619,7 @@ public class GoalService {
         goal.setEndReason("no-progress");
         goal.setNextRunAt(null);
         GoalOutcome outcome = GoalOutcome.of("FAILED", "no-progress",
-                "连续 " + nz(goal.getNoProgressRounds()) + " 轮没有新增事实/产物/计划进展");
+                "连续 " + GoalTexts.nz(goal.getNoProgressRounds()) + " 轮没有新增事实/产物/计划进展");
         outcome.setRemaining(c.getGaps().isEmpty() ? c.getPlan() : c.getGaps());
         goal.setOutcomeJson(outcome.toJson());
         goalMapper.updateById(goal);
@@ -1629,7 +1629,7 @@ public class GoalService {
         // 通知说人话：那两句 detail 里的 goal_submit、remaining 缺口是框架词汇，用户看得懂的是
         // 「连着几轮没往前走」和「它自己也不确定做完了没」
         turnNotify.onGoalTerminal(goal, false, "连着几轮没有新的进展");
-        log.info("[GOAL] 连续无进展，目标暂停: goal={} 轮次={}", goal.getId(), nz(goal.getNoProgressRounds()));
+        log.info("[GOAL] 连续无进展，目标暂停: goal={} 轮次={}", goal.getId(), GoalTexts.nz(goal.getNoProgressRounds()));
     }
 
     private void pauseCompletionUnconfirmed(Goal goal, GoalContinuation c, RunChannel channel) {
@@ -1657,7 +1657,7 @@ public class GoalService {
         goal.setStatus(status);
         goal.setPhase(GoalPhase.DONE);
         goal.setEndReason(reason);
-        goal.setBlockedReason(clip(detail, MAX_BLOCKED_CHARS));
+        goal.setBlockedReason(GoalTexts.clip(detail, MAX_BLOCKED_CHARS));
         goal.setOutcomeJson(outcome.toJson());
         goal.setEndedAt(LocalDateTime.now());
         goal.setNextRunAt(null);
@@ -1672,7 +1672,7 @@ public class GoalService {
 
     private void handleFailure(Goal goal, GoalRound round, String failure, RunChannel channel) {
         GoalErrorClass cls = GoalErrorClass.of(failure);
-        int attempt = ni(goal.getAttempt()) + 1;
+        int attempt = GoalTexts.ni(goal.getAttempt()) + 1;
         GoalContinuation cont = continuation(goal);
         if (cont != null) {
             cont.setFailedAttempts(trim(cont.getFailedAttempts(), failure));
@@ -1682,7 +1682,7 @@ public class GoalService {
         round.setStatus(GoalRound.FAILED);
         round.setErrorClass(cls.name());
         round.setEndedAt(LocalDateTime.now());
-        round.setSummary(clip(failure, MAX_SUMMARY_CHARS));
+        round.setSummary(GoalTexts.clip(failure, MAX_SUMMARY_CHARS));
         roundMapper.updateById(round);
         goal.setAttempt(attempt);
         goal.setErrorClass(cls.name());
@@ -1702,12 +1702,12 @@ public class GoalService {
         }
         GoalContinuation c = continuation(goal);
         GoalOutcome outcome = GoalOutcome.of("FAILED", cls.name().toLowerCase(),
-                "目标执行失败：" + clip(failure, MAX_FAILURE_CHARS));
+                "目标执行失败：" + GoalTexts.clip(failure, MAX_FAILURE_CHARS));
         outcome.setRemaining(c == null ? List.of() : c.getGaps());
         goal.setStatus(PAUSED);
         goal.setPhase(GoalPhase.QUEUED);
         goal.setEndReason("turn-failed");
-        goal.setBlockedReason(clip(failure, MAX_BLOCKED_CHARS));
+        goal.setBlockedReason(GoalTexts.clip(failure, MAX_BLOCKED_CHARS));
         goal.setOutcomeJson(outcome.toJson());
         goal.setNextRunAt(null);
         goalMapper.updateById(goal);
@@ -1741,7 +1741,7 @@ public class GoalService {
         int artifactsBefore = c.getArtifacts().size();
         collectArtifacts(goal, c);
         int artifactsAdded = c.getArtifacts().size() - artifactsBefore;
-        String after = progressHash(c);
+        String after = GoalTexts.progressHash(c);
         c.setProgressHash(after);
         boolean changed = before == null || !before.equals(after);
         if (artifactsAdded > 0) changed = true;
@@ -1762,19 +1762,11 @@ public class GoalService {
     }
 
     private List<String> trim(List<String> list, String add) {
-        if (add != null && !add.isBlank()) list.add(clip(add, MAX_FACT_ITEM_CHARS));
+        if (add != null && !add.isBlank()) list.add(GoalTexts.clip(add, MAX_FACT_ITEM_CHARS));
         while (list.size() > GoalContinuation.MAX_LIST) list.remove(0);
         return list;
     }
 
-    private static String progressHash(GoalContinuation c) {
-        if (c == null) return "";
-        String raw = String.join("\u0001", c.getPlan()) + "\u0002"
-                + String.join("\u0001", c.getFacts()) + "\u0002"
-                + String.join("\u0001", c.getArtifacts()) + "\u0002"
-                + String.join("\u0001", c.getGaps());
-        return sha256(raw);
-    }
 
     private String budgetNote(Goal goal) {
         double ratio = budgetRatio(goal);
@@ -1786,14 +1778,14 @@ public class GoalService {
     }
 
     private String hardBudgetExceeded(Goal goal) {
-        if (nz(goal.getTurnCounter()) >= GoalSettings.MAX_ROUNDS) {
+        if (GoalTexts.nz(goal.getTurnCounter()) >= GoalSettings.MAX_ROUNDS) {
             return "轮次预算已用完（" + GoalSettings.MAX_ROUNDS + " 轮）";
         }
         return null;
     }
 
     private double budgetRatio(Goal goal) {
-        return Math.min(1.0, (double) nz(goal.getTurnCounter()) / GoalSettings.MAX_ROUNDS);
+        return Math.min(1.0, (double) GoalTexts.nz(goal.getTurnCounter()) / GoalSettings.MAX_ROUNDS);
     }
 
     // ==================== 内部：租约/锁 ====================
@@ -1822,7 +1814,7 @@ public class GoalService {
     }
 
     private Goal reload(String goalId) {
-        Goal fresh = normalize(goalMapper.selectById(goalId));
+        Goal fresh = GoalTexts.normalize(goalMapper.selectById(goalId));
         if (fresh == null) throw new IllegalArgumentException("目标不存在");
         return fresh;
     }
@@ -1840,191 +1832,18 @@ public class GoalService {
     // ==================== 内部：杂项 ====================
 
     /** 老行归一（只读内存，不写库）：把历史的中间态与终态映射到当前状态机。 */
-    private static Goal normalize(Goal goal) {
-        if (goal == null) return null;
-        String s = goal.getStatus();
-        if (s == null) {
-            goal.setStatus(PAUSED);
-            s = PAUSED;
-        }
-        switch (s) {
-            case "DRAFT", "CLARIFYING", "AWAITING_CONFIRMATION", "WAITING_INPUT" -> goal.setStatus(PAUSED);
-            case "ENDED_INCOMPLETE" -> goal.setStatus(CANCELLED);
-            default -> { /* 原样 */ }
-        }
-        if (TERMINAL.contains(goal.getStatus())) {
-            // 存量库补列时 phase 默认 QUEUED，终态行必须按状态纠正，否则 UI/恢复会把它当成可调度目标。
-            goal.setPhase(GoalPhase.DONE);
-        } else if (goal.getPhase() == null || goal.getPhase().isBlank()) {
-            goal.setPhase(switch (goal.getStatus()) {
-                case RUNNING -> GoalPhase.EXECUTING;
-                case VERIFYING -> GoalPhase.VERIFYING;
-                case WAITING_APPROVAL -> GoalPhase.WAITING_APPROVAL;
-                case WAITING_EVENT -> GoalPhase.WAITING_EVENT;
-                default -> GoalPhase.QUEUED;
-            });
-        }
-        if (goal.getObjectiveVersion() == null) goal.setObjectiveVersion(0);
-        if (goal.getAttempt() == null) goal.setAttempt(0);
-        if (goal.getNoProgressRounds() == null) goal.setNoProgressRounds(0);
-        if (goal.getRecoveryCount() == null) goal.setRecoveryCount(0);
-        if (goal.getRowVersion() == null) goal.setRowVersion(0L);
-        return goal;
-    }
 
-    private static boolean isGoalTurn(String turnId) {
-        return turnId != null && turnId.startsWith("goal:");
-    }    static String goalIdOfTurn(String turnId) {
-        if (!isGoalTurn(turnId)) return null;
-        String rest = turnId.substring("goal:".length());
-        int colon = rest.indexOf(':');
-        return colon > 0 ? rest.substring(0, colon) : rest;
-    }
 
-    /** 助手有没有在这一轮自报「做完了」：回答最后一行以完成标记开头算。 */
-    static boolean declaresDone(String answer) {
-        String last = lastNonBlankLine(answer);
-        if (last == null) return false;
-        String compact = last.replaceAll("[\\s*`#>_]+", "");
-        return compact.startsWith(GoalCopy.DONE_MARKER);
-    }
 
-    /**
-     * 回答里有没有明确的「已交付/已完成」语义（完成检查的触发条件之一）。
-     * <p>刻意排除「未完成/还差/待补」等否定句：模型说“还差最后一步”不能被当成完成。
-     * 它只决定“要不要起一次便宜的检查轮”，不决定终态——终态仍由 Verifier 判。
-     */
-    static boolean declaresDelivery(String answer) {
-        if (answer == null || answer.isBlank()) return false;
-        String a = answer.toLowerCase();
-        if (a.contains("未完成") || a.contains("没完成") || a.contains("还差")
-                || a.contains("未交付") || a.contains("待补") || a.contains("尚未")
-                || a.contains("不能交付") || a.contains("没有完成")) {
-            return false;
-        }
-        return a.contains("已交付") || a.contains("已完成") || a.contains("定稿")
-                || a.contains("已生成") || a.contains("已保存") || a.contains("已导出")
-                || a.contains("已写入") || a.contains("完成并交付");
-    }
 
-    /** 助手有没有在这一轮自报「受阻」：最后一行以受阻标记开头算。 */
-    static String declaresBlocked(String answer) {
-        String last = lastNonBlankLine(answer);
-        if (last == null) return null;
-        String cleaned = stripDecorations(last);
-        if (!cleaned.startsWith(GoalCopy.BLOCKED_MARKER)) return null;
-        String reason = cleaned.substring(GoalCopy.BLOCKED_MARKER.length())
-                .replaceFirst("^[*`\\s：:，,。.]+", "")
-                .strip();
-        return reason.isEmpty() ? "助手报告目标受阻" : reason;
-    }
 
-    /** 把收尾标记从回答里摘掉（落库/下发前调）。 */
-    public static String stripMarkers(String answer) {
-        if (answer == null || answer.isBlank()) return answer;
-        List<String> lines = new ArrayList<>(answer.lines().toList());
-        int last = -1;
-        for (int i = 0; i < lines.size(); i++) {
-            if (!lines.get(i).isBlank()) last = i;
-        }
-        if (last < 0) return answer;
-        String line = lines.get(last);
-        if (!declaresDone(line) && declaresBlocked(line) == null) return answer;
-        lines.remove(last);
-        return String.join("\n", lines).stripTrailing();
-    }
 
-    private static String lastNonBlankLine(String answer) {
-        if (answer == null || answer.isBlank()) return null;
-        String last = null;
-        for (String line : answer.lines().toList()) {
-            if (!line.isBlank()) last = line;
-        }
-        return last;
-    }
 
-    private static String stripDecorations(String line) {
-        return line.strip()
-                .replaceAll("^[*`#>_\\s]+", "")
-                .replaceAll("[*`。！!，,；;.\\s]+$", "");
-    }
 
-    private static String normalizeObjective(String objective) {
-        String text = objective == null ? "" : objective.strip();
-        if (text.isEmpty()) throw new IllegalArgumentException("目标不能为空");
-        if (text.length() > MAX_OBJECTIVE_CHARS) {
-            throw new IllegalArgumentException("目标太长（上限 " + MAX_OBJECTIVE_CHARS + " 字）");
-        }
-        return text;
-    }
 
-    private static String normalizeStage(String stage) {
-        if (stage == null) return null;
-        String s = stage.strip().toUpperCase();
-        return switch (s) {
-            case "EXPLORE", "PLAN", "EXECUTE", "VERIFY", "DELIVER" -> s;
-            default -> null;
-        };
-    }
 
-    private static List<String> parseList(String jsonOrText) {
-        if (jsonOrText == null || jsonOrText.isBlank()) return new ArrayList<>();
-        String s = jsonOrText.strip();
-        if (s.startsWith("[")) {
-            try {
-                List<String> list = JSON.parseArray(s, String.class);
-                return list == null ? new ArrayList<>() : list;
-            } catch (Exception ignored) {
-                // 不是字符串数组，可能是对象数组；让下面按行拆，至少不丢内容
-            }
-        }
-        List<String> out = new ArrayList<>();
-        for (String line : s.split("\\r?\\n")) {
-            String v = line.strip().replaceFirst("^[-*\\d.、\\s]+", "");
-            if (!v.isBlank()) out.add(v);
-        }
-        return out;
-    }
 
-    private static List<GoalProposal.Item> parseEvidence(String json) {
-        List<GoalProposal.Item> out = new ArrayList<>();
-        if (json == null || json.isBlank()) return out;
-        try {
-            List<GoalProposal.Item> items = JSON.parseArray(json, GoalProposal.Item.class);
-            if (items != null) out.addAll(items);
-            return out;
-        } catch (Exception ignored) {
-            // 兼容模型只给了文件名列表/一行文本
-        }
-        for (String s : parseList(json)) {
-            out.add(new GoalProposal.Item(com.wenqu.ai.model.GoalEvidence.KIND_ARTIFACT, s, null));
-        }
-        return out;
-    }
 
-    private static String sha256(String text) {
-        // 摘要失败不再降级为 hashCode()：8 位 32 位哈希会让同一条证据被误判为「重复」或「不同」，
-        // 而目标核验正是靠这个指纹判断证据有没有变。见 com.wenqu.ai.util.Hashes 类注释。
-        return com.wenqu.ai.util.Hashes.sha256Hex(text);
-    }
-
-    private static String clip(String s, int max) {
-        if (s == null) return null;
-        String v = s.strip();
-        return v.length() <= max ? v : v.substring(0, max) + "…";
-    }
-
-    private static long nz(Long v) {
-        return v == null ? 0L : v;
-    }
-
-    private static long nz(Integer v) {
-        return v == null ? 0L : v.longValue();
-    }
-
-    private static String iso(LocalDateTime t) {
-        return t == null ? null : t.toString();
-    }
 
 
     // ==================== 内部：中断/终态 ====================
@@ -2064,9 +1883,6 @@ public class GoalService {
         log.info("[GOAL] 目标终态: goal={} status={} reason={}", goal.getId(), status, endReason);
     }
 
-    private static int ni(Integer v) {
-        return v == null ? 0 : v;
-    }
 
     // ==================== 小件 ====================
 
