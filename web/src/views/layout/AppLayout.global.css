@@ -1,0 +1,84 @@
+/* 拖拽幽灵行：teleport 到 body，视觉规格必须与 .nav-edit-row 逐项对齐
+   （padding/gap/字号/图标尺寸），否则「拿起来的那份」在手上会变形。
+   变量走同一套主题变量，明暗主题自动跟随。
+   pointer-events:none 是必须的：幽灵压着指针，不让事件穿透就会挡住下面所有行，
+   拖到列表外时pointermove 直接断流。 */
+.nav-edit-ghost {
+  position: fixed; top: 0; left: 0; z-index: 3000;
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+  border-radius: 8px; pointer-events: none;
+  background: var(--app-panel); border: 1px solid var(--app-accent);
+  box-shadow: var(--app-shadow-lg, 0 6px 20px rgba(0, 0, 0, .16));
+  opacity: .96; user-select: none;
+  transition: none;              /* 幽灵自己由指针驱动，任何过渡都会变成滞后 */
+  will-change: transform;
+}
+.nav-edit-ghost .nav-edit-grip {
+  flex: none; font-size: 11px; line-height: 1; letter-spacing: -2px;
+  color: var(--app-text3); opacity: .55;
+}
+.nav-edit-ghost .nav-edit-ic { flex: none; font-size: 14px; color: var(--app-text2); }
+.nav-edit-ghost .nav-edit-name {
+  flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--app-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.notif-popover .ant-popover-inner { padding: 10px; border-radius: var(--app-radius); }
+/* 固定高度：从「待处理」切到「全部」时面板不再抽高/缩回；列表在内部滚动，页头与页脚不动 */
+.notif-popover .notif-panel {
+  width: 380px;
+  height: min(460px, 64vh);
+  display: flex;
+  flex-direction: column;
+}
+.notif-popover .notif-head,
+.notif-popover .notif-tabs,
+.notif-popover .notif-foot { flex: none; }
+.notif-popover .notif-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 8px; border-bottom: 1px solid var(--app-border); }
+.notif-popover .notif-title { font-weight: 600; font-size: 13px; color: var(--app-text); }
+.notif-popover .notif-unread { font-size: 10.5px; color: var(--app-warn-text); background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); border-radius: 999px; padding: 3px 7px; line-height: 1; }
+.notif-popover .notif-readall { border: none; background: none; color: var(--app-accent); cursor: pointer; font-size: 12px; padding: 0; margin-left: auto; }
+.notif-popover .notif-readall:hover { color: var(--app-accent-hover); }
+.notif-popover .notif-head-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.notif-popover .notif-tabs { display: flex; gap: 2px; padding: 6px 4px 0; border-bottom: 1px solid var(--app-border); }
+.notif-popover .notif-tab { border: 0; background: transparent; color: var(--app-text2); font-size: 11.5px; padding: 4px 8px 7px; border-bottom: 2px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.notif-popover .notif-tab:hover { color: var(--app-accent); }
+.notif-popover .notif-tab.on { color: var(--app-accent); border-bottom-color: var(--app-accent); font-weight: 600; }
+.notif-popover .notif-tab-b { font-family: var(--ui-monospace, monospace); font-size: 9.5px; color: var(--app-warn-text); background: var(--app-warn-weak); border-radius: 4px; padding: 0 4px; }
+.notif-popover .notif-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -4px; padding: 4px 0; }
+.notif-popover .notif-foot { display: flex; align-items: center; padding: 8px 4px 0; border-top: 1px solid var(--app-border); margin-top: 4px; font-size: 10.5px; color: var(--app-text3); }
+.notif-popover .notif-foot-links { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.notif-popover .notif-link { border: 0; background: transparent; color: var(--app-accent); font-size: 11px; cursor: pointer; padding: 0; }
+.notif-popover .notif-link:hover { text-decoration: underline; }
+.notif-popover .notif-set { width: 22px; height: 22px; font-size: 12px; }
+/* 新建工作区：本机源文件夹（可多个） */
+.pj-mode-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.pj-mode-label { font-size: 12px; color: var(--app-text2); white-space: nowrap; }
+.pj-mode-tail { margin-left: 8px; color: var(--app-text3); }
+
+/* 侧栏右键菜单：teleport 到 body，位置由光标坐标驱动（见 openCtxMenu），这里只管外观。
+   菜单项压成 dropdown 的紧凑档（32px 行高），与行尾 ⋯ 菜单视觉一致。 */
+.ctx-menu {
+  position: fixed; z-index: 1050; min-width: 168px; padding: 4px;
+  background: var(--app-panel); border: 1px solid var(--app-border);
+  border-radius: var(--app-radius); box-shadow: var(--app-shadow-lg);
+}
+.ctx-menu .ant-menu { background: transparent; border: none; box-shadow: none; }
+.ctx-menu .ant-menu-item {
+  height: 32px; line-height: 32px; margin: 0; padding: 0 12px;
+  border-radius: var(--app-radius-sm); font-size: 13px;
+}
+.ctx-menu .ant-menu-item .anticon { font-size: 13px; }
+.ctx-menu .ant-menu-item-danger { color: var(--app-danger); }
+.ctx-menu .ant-menu-item-divider { margin: 4px 0; }
+
+/* H5 P2：≤1024 触屏/窄桌面把侧栏与顶栏图标补到 44px 热区（≥1025 桌面尺寸不变） */
+@media (max-width: 1024px) {
+  .nav-item { min-height: 44px; }
+  .app-icon-btn { min-width: 44px; min-height: 44px; }
+  .side-sec-head { min-height: 44px; }
+  .side-sec-op { min-width: 44px; min-height: 44px; }
+  .side-inline-btn { min-height: 44px; }
+  .foot-user { min-height: 44px; }
+  .help-fab { min-width: 44px; min-height: 44px; }
+}

@@ -1,0 +1,559 @@
+<style scoped>
+.pref-section { margin-bottom: 4px; }
+.pref-label { font-weight: 600; margin-bottom: 8px; }
+.pref-row { display: flex; align-items: center; gap: 8px; }
+.pref-hint { font-size: 12px; color: var(--app-text3, var(--app-text3)); margin-top: 6px; }
+.pwd-err { color: var(--app-danger); font-size: 12px; margin: 0 0 8px; }
+.pj-modal-hint { margin-top: var(--app-sp-2); font-size: var(--app-fs-sm); color: var(--app-label-tertiary); }
+.sess-clock-flag { font-size: 11px; color: var(--app-label-tertiary); flex-shrink: 0; }
+.side {
+  /* 232px：工作区分组需要「图标 + 名字 + 余量 + 两个操作位」排在一行，
+     200px 下名字会被挤成省略号、查看更多也要换行。 */
+  width: 232px; flex: none; display: flex; flex-direction: column;
+  background: var(--app-panel); border-right: 1px solid var(--app-border);
+  padding: 10px 8px 0; transition: width .18s ease; overflow: hidden;
+}
+.side.collapsed { width: 56px; }
+.side-logo { position: relative; display: flex; align-items: center; gap: 8px; padding: 2px 6px 12px; }
+/* 折叠态：logo 与收起按钮总宽超出 56px 会被 overflow:hidden 裁掉按钮 → 折叠态只渲染一个
+   按钮，图标即问渠品牌标（点击展开侧边栏），比裸的展开箭头更能表明"这是谁家的栏" */
+.side.collapsed .side-logo { justify-content: center; padding: 2px 0 12px; }
+/* 折叠态导航图标对齐到侧边栏中轴 */
+.side.collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+/* 折叠态：底部竖排（头像=个人设置入口 + 主题 + 退出），沿侧边栏中轴对齐——
+   横排 3 个 26px 图标在 ~56px 图标条里放不下 */
+.side.collapsed .side-foot { flex-direction: column; gap: 6px; padding: 8px 0; }
+.side.collapsed .side-foot .app-icon-btn { margin-left: 0 !important; }
+/* 折叠态只剩头像：28px 头像要落在 56px 条的中轴上，不能再左对齐 */
+.side.collapsed .foot-user { flex: none; justify-content: center; padding: 0; }
+/* 品牌标用 BrandMark 组件（SVG 自带圆角与品牌渐变，明暗主题通用）；此处只留占位规则 */
+.logo-name { font-weight: 500; font-size: 13px; white-space: nowrap; }
+/* 形态操作组：编辑 + 折叠，整体靠右（margin-left:auto 必须落在**容器**上——
+   落在单个按钮上只会推走那一个，另一个留在品牌名旁）。 */
+.side-logo-ops { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.side-logo-ops .app-icon-btn.on { color: var(--app-accent); background: var(--app-accent-weak); }
+/* auto 由 .side-logo-ops 承担（展开态才渲染该容器），折叠态下无右侧元素可推 */
+.fold { margin-left: 0; }
+/* 编辑态：折叠按钮隐身但**留位**（visibility:hidden 保留占位）。
+   不用 v-if 摘掉——摘掉后整组靠右对齐，✓ 会右移 28px 正好补进折叠图标原来的格子，
+   用户的「点一下别处」很容易落在那格上，一按就退出编辑态（看着像图标自己消失了）。
+   visibility:hidden 同时摘掉点击与 Tab 焦点，不留任何可误触的热区。 */
+.fold.slot-hidden { visibility: hidden; pointer-events: none; }
+/* 折叠态：容器里只剩折叠按钮（图标=品牌标），居中交给 .side-logo 的 justify-content，
+   这里必须把 margin-left:auto 撤掉——auto 在只有一个子项时会把它推到右边缘，居中失效 */
+.side.collapsed .side-logo-ops { margin-left: 0; }
+
+/* ---- 展开态的悬浮形态：默认隐身，鼠标移到 logo **这一行**才浮现 ----
+   触发区刻意只给这一行（不是整个侧栏）：鼠标扫过会话列表时不该有东西在顶上闪。
+   绝对定位 ⇒ 不占 logo 行的排版空间（那一行平时只有品牌名），
+   只改 opacity 不改 display ⇒ 浮出过程没有布局抖动。
+   无边框无底色：就是两个裸图标浮在行尾，不加「小工具条」那种外框。
+   只在**真有悬停能力**的环境隐身：触屏点了才亮一次，藏起来就等于没有入口（见下方 any-pointer 兜底）。 */
+@media (hover: hover) and (pointer: fine) {
+  .side:not(.collapsed) .side-logo-ops {
+    position: absolute; top: 1px; right: 0; z-index: 3;
+    opacity: 0; pointer-events: none;
+    transition: opacity .16s ease;
+  }
+  /* 显形三条路，选择器都必须带上 .side:not(.collapsed) 前缀：
+     隐身规则的 specificity 是 (0,3,0)，写成 .side-logo-ops.pinned 这种 (0,2,0) 会被它压住——
+     编辑态里鼠标一移开图标就消失，连「保存」都点不到。
+     · hover：鼠标移到 logo 行；
+     · :has(:focus-visible)：**键盘** Tab 到按钮（pointer-events:none 挡不住焦点，
+       看不见的按钮等于没入口）。这里刻意不用 :focus-within —— 鼠标点完按钮后焦点仍留在它身上
+       （Chrome 里 click 就等价于 focus），:focus-within 会把整组钉在屏幕上：点「✓」退出编辑态后
+       图标一直常驻，直到用户再点别处才消失，看着就像"退出没生效"；
+       :focus-visible 只在键盘导航时命中，鼠标点击不触发。
+     · pinned：编辑态，用户正在用的工具条不能因为鼠标移开就消失。 */
+  .side:not(.collapsed) .side-logo:hover .side-logo-ops,
+  .side:not(.collapsed) .side-logo-ops:has(:focus-visible),
+  .side:not(.collapsed) .side-logo-ops.pinned { opacity: 1; pointer-events: auto; }
+}
+/* 粗指针（触屏、含带触摸屏的笔记本）：恒显且退回常规文档流。
+   写在 hover 块之后：两者同时命中时（触摸屏笔记本）由这里覆盖。 */
+@media (any-pointer: coarse) {
+  /* 触屏没有 hover：工作区行的 ⋯ 必须常显，否则等于没有操作入口 */
+  .space-op,
+  .space-add { opacity: 1; }
+  .side:not(.collapsed) .side-logo-ops {
+    position: static; opacity: 1; pointer-events: auto;
+  }
+}
+
+/* 编辑态行：与 .nav-item 同宽同高，肉眼只多出把手和开关 */
+.nav-edit-row {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px;
+  cursor: grab; user-select: none;
+  border: 1px solid transparent;
+  /* 让位动画（FLIP 脚本写 transform，这里只给过渡）。占位行 .dragging 关掉——
+     它由指针直接驱动，再叠一层过渡会跟手变成"追着手指跑"的滞后感。 */
+  transition: transform .16s cubic-bezier(.2, .8, .25, 1), background .15s, opacity .15s, border-color .15s;
+  touch-action: none;  /* 触屏：否则 pointermove 会被滚动手势吃掉，拖不动 */
+}
+.nav-edit-row:hover { background: var(--app-panel-2); }
+.nav-edit-row.off { opacity: .5; }
+/* 拖起后原行留作虚线占位：高度不能塌，否则上下行会补跳一段（列表看起来"抽动"）。
+   内容整体降透明，让用户明确"拿起来的是幽灵，原位是坑"。 */
+.nav-edit-row.dragging {
+  cursor: grabbing;
+  border-style: dashed; border-color: var(--app-accent);
+  background: var(--app-accent-weak);
+  transition: background .15s, opacity .15s, border-color .15s;
+  opacity: .45;
+}
+/* 把手：默认浅灰，hover 整行时加深 —— 平时不抢眼，但要让人看出这行能拖 */
+.nav-edit-grip {
+  flex: none; font-size: 11px; line-height: 1; letter-spacing: -2px;
+  color: var(--app-text3); opacity: .55; transition: opacity .12s, color .12s;
+}
+.nav-edit-row:hover .nav-edit-grip { opacity: 1; color: var(--app-text2); }
+.nav-edit-ic { flex: none; font-size: 14px; color: var(--app-text2); }
+.nav-edit-name { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--app-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 操作条：单行按钮，接替入口行、与它等高 ⇒ 进/出编辑态侧栏总高不变，
+   下方会话列表不会被顶下去（提示语降为 title，不占垂直空间）。
+   white-space:nowrap 是硬要求：一换行按钮就变竖排单字。 */
+.nav-edit-bar {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 4px; padding: 0;
+}
+.nav-edit-ops { display: flex; align-items: center; gap: 6px; width: 100%; }
+.nav-edit-btn {
+  flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--app-border); border-radius: 6px;
+  padding: 5px 6px; font-size: 12px; line-height: 1.2;
+  cursor: pointer; white-space: nowrap; background: transparent; color: var(--app-text2);
+}
+.nav-edit-btn:hover:not(:disabled) { color: var(--app-accent); border-color: var(--app-accent); }
+.nav-edit-btn.primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+.nav-edit-btn.primary:hover:not(:disabled) { background: #4a80ef; color: #fff; }
+.nav-edit-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* 禁用的主按钮不涂实心底色：浅蓝实心看着像"能点但没反应"，
+   改成虚线边 + 弱化文字才读得出「此刻按不了」 */
+.nav-edit-btn.primary:disabled {
+  background: transparent; border-style: dashed; border-color: var(--app-border);
+  color: var(--app-text3); opacity: 1;
+}
+
+/* user-select/callout 全关：长按进入编辑态是这一区域的手势，
+   鼠标按住时顺手选中一片文字、或触屏弹出系统菜单，都会把它打断 */
+.side-nav {
+  display: flex; flex-direction: column; gap: 1px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+/* 分组标题（renderAs=group）：不可点、无 hover，仅视觉归类。
+   折叠态缩成一条细线——标题只剩占位会让图标条更乱，藏掉更干净 */
+.nav-group {
+  margin: 6px 9px 1px; padding: 0; font-size: 11px; color: var(--app-text3);
+  letter-spacing: .05em; white-space: nowrap; user-select: none;
+}
+.side.collapsed .nav-group { height: 1px; margin: 6px 8px; padding: 0; overflow: hidden; background: var(--app-border); }
+.nav-item {
+  display: flex; align-items: center; gap: 9px; border: none; background: transparent;
+  padding: 6px 9px; border-radius: 8px; font-size: 13px; color: var(--app-text2);
+  cursor: pointer; text-align: left; white-space: nowrap; transition: background .15s, color .15s;
+  position: relative; /* 折叠态/窄屏的待配置圆点绝对定位于行内右上角 */
+}
+.nav-item:hover { background: var(--app-accent-weak); color: var(--app-text); }
+.nav-item.active { background: var(--app-accent-weak); color: var(--app-text); font-weight: 500; }
+/* 租户待审角标：红色计数，跟在「租户与开通」后面；折叠态隐藏 */
+.nav-pending-badge {
+  margin-left: auto; flex: none; font-size: 10px; line-height: 16px;
+  padding: 0 6px; border-radius: 9px; background: var(--app-danger); color: #fff;
+}
+
+/* ==================== 新手配置引导：菜单 tag + 折叠圆点 + 侧栏入口 ==================== */
+/* 展开态行尾琥珀 pill（复用 .app-pill 形态，配色走主题变量以兼容暗色） */
+.nav-item .app-pill.nav-pending {
+  margin-left: auto; flex: none;
+  font-size: 10px; padding: 2.5px 7px;
+  color: var(--app-warn-text); background: var(--app-warn-weak);
+}
+/* 知识库缺口用中性「未启用」：它是可选能力，不该和聊天的必配项抢注意力 */
+.nav-item .app-pill.nav-muted {
+  margin-left: auto; flex: none;
+  font-size: 10px; padding: 2.5px 7px;
+  color: var(--app-text3); background: #f1f3f5;
+}
+/* 折叠态：span 文本被隐藏，用 <i> 圆点提示待配置（span 会被隐藏规则吞掉）。
+   窄屏抽屉是展开形态（宽度够放文字与计数），不需要圆点，故只在 .collapsed 下生效 */
+.nav-dot {
+  display: none; position: absolute; top: 6px; right: 9px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--app-warn); flex: none;
+}
+.side.collapsed .nav-dot { display: block; }
+/* 侧栏引导入口（导航组末尾）：与上方导航留分组间距；必配态主色弱底 + 琥珀计数角标 */
+.guide-entry { margin-top: 6px; background: var(--app-accent-weak); }
+.guide-entry-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.guide-count {
+  flex: none; font-size: 10px; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  color: var(--app-warn-text); background: var(--app-warn-weak);
+}
+
+/* ==================== 会话树：分区 / 工作区 / 会话行 ==================== */
+/* 分区标题：小号、加字距、计数紧跟其后，做成「任务 (0)」「工作区 (2)」那种目录式表头 */
+.side-sec { display: flex; flex-direction: column; padding: 0 2px; }
+.side-sec + .side-sec { margin-top: 2px; }
+/* 分区表头吸顶：会话一多，列表整段往下滚，「会话 (109)」「工作区 (N)」会先被滚出视野，
+   用户就不知道自己翻到哪一堆里了。sticky 到滚动容器（.side-sessions）顶部，
+   分区滚完时自然被下一段表头顶走；底色必须不透明，否则下面的会话行会透上来。 */
+.side-sec-head {
+  display: flex; align-items: center; gap: 4px; padding: 9px 6px 3px; min-height: 28px;
+  user-select: none; touch-action: none;
+  position: sticky; top: 0; z-index: 2; background: var(--app-panel);
+}
+.side-sec-title { font-size: 11px; font-weight: 600; color: var(--app-text3); letter-spacing: .04em; }
+.side-sec-count { font-size: 11px; color: var(--app-text3); opacity: .8; }
+.side-sec-ops { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.side-sec-op {
+  flex: none; width: 20px; height: 20px; border: none; border-radius: 6px;
+  background: transparent; color: var(--app-text3); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+  transition: color .15s, background .15s;
+}
+.side-sec-op:hover { color: var(--app-accent); background: var(--app-accent-weak); }
+.side-sec-sub {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  border: none; background: transparent; cursor: pointer; text-align: left;
+  margin-top: 2px; padding: 7px 8px; border-radius: 6px;
+  font-size: 11px; color: var(--app-text3);
+  transition: color .15s, background .15s;
+}
+.side-sec-sub:hover { color: var(--app-text2); background: var(--app-panel-2); }
+.group-caret { flex: none; margin-left: auto; font-size: 9px; transition: transform .15s; }
+.group-caret.open { transform: rotate(90deg); }
+/* 分区与工作区的折叠体：高度动画期间两层都要裁掉溢出，内容才不会压到相邻行 */
+.side-sec-body, .space-body { display: flex; flex-direction: column; }
+.fold-enter-active, .fold-leave-active {
+  overflow: hidden;
+  transition: height .18s cubic-bezier(.4, 0, .2, 1), opacity .14s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-enter-active, .fold-leave-active { transition: none; }
+  .group-caret { transition: none; }
+}
+/* 分区表头（会话 / 工作区）整段可点：光标 + 文字提亮给到可点感，不给整行底色
+   （这一行的上下 padding 是 9/3 不对称的分区留白，铺底色会明显偏上）。
+   箭头紧跟计数、不 .group-caret 那样靠右——它属于「会话 (187)」这个标题，
+   右侧那一组是操作区，两者分开才不会让人以为箭头是某个按钮的图标。 */
+.side-sec-head.clickable { cursor: pointer; }
+.side-sec-head.clickable:hover .side-sec-title,
+.side-sec-head.clickable:hover .side-sec-count { color: var(--app-text2); }
+/* 长按进入拖动：整行「抬起来」，抓着的手势 + 阴影告知现在松手就会落位 */
+.side-sec-head.dragging {
+  position: relative; z-index: 3; cursor: grabbing;
+  background: var(--app-bg, #fff); border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .16);
+}
+.sec-caret { margin-left: 0; color: var(--app-text3); }
+
+/* 工作区：一行「图标 + 名字（点名字展开/收起） + 折叠箭头 + ⋯ + 新建对话」。
+   名字仍是折叠开关；箭头只做状态提示，与分区表头、已归档同一枚。 */
+.space { display: flex; flex-direction: column; }
+.space-head {
+  display: flex; align-items: center; gap: 6px; min-height: 30px;
+  padding: 5px 4px 5px 6px; border-radius: 7px; cursor: pointer;
+  transition: background .12s;
+}
+.space-head:hover { background: var(--app-accent-weak); }
+.space-icon {
+  flex: none; width: 20px; height: 20px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--app-panel-2); color: var(--app-accent); font-size: 12px;
+  transition: background .16s;
+}
+/* 展开态给主题色弱底：自定义图标（咖啡等）没有「开/关」两态，靠这层底色统一表达折叠状态，
+   否则只有文件夹图标会开合、别的图标点下去毫无反馈。 */
+.space-head.open .space-icon,
+.space-head:hover .space-icon { background: var(--app-accent-weak); }
+/* 折叠箭头按状态分两档：折叠态常显（此时它是这一行收着的唯一线索）；展开态不常驻，
+   与 ⋯/＋ 一样平时隐身、hover 这一行才浮现。开着的工作区本来就有一串会话在下面，
+   箭头再一直挂着只是把每行行尾变成一排「>」，反而和「查看更多 (N)」、归档头混在一起读。
+   箭头比 ⋯/＋ 更淡：这一行的主开关是名字，箭头只回答「开还是关」，不该和操作图标等重。 */
+.space-caret {
+  /* 覆盖 .group-caret 的 margin-left:auto——名字的 flex:1 已经把箭头推到右侧，这里只留 2px 呼吸 */
+  flex: none; margin-left: 0; font-size: 8px; color: var(--app-text3);
+  opacity: .85; transition: transform .15s, opacity .12s;
+}
+.space-caret.open { transform: rotate(-90deg); opacity: 0; }
+.space-name {
+  flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--app-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* single 扁平态的后缀：分区头隐去后把「这一行是什么」说回来。
+   名字太长时 ellipsis 会先裁掉后缀——文件夹图标与 ⋯ 菜单仍能表意，可接受。 */
+.space-tag { color: var(--app-text3); font-weight: 400; }
+/* 就地改名：输入框顶替名字那一格，字号对齐；负外边距抵掉自身高度，行高保持不变 */
+.space-name-input {
+  flex: 1; min-width: 0; height: 24px; margin: -3px 0; padding: 0 5px;
+  font: inherit; font-size: 12.5px; font-weight: 500; color: var(--app-text);
+  border: 1px solid var(--app-accent-border); border-radius: 5px;
+  background: var(--app-panel); outline: none;
+}
+.space-name-input:focus { border-color: var(--app-accent); }
+.space-spin { flex: none; margin-right: 2px; }
+/* ⋯ 与 ＋：触屏/窄屏没有 hover，走这里的常显档（压到 .8 不与工作区名抢注意力）；
+   有鼠标的环境下默认隐身、移到这一行才浮现（见下方 hover 媒体查询）。
+   只改 opacity 不改 display ⇒ 工作区名的可用宽度两种状态一致，不会一动就重排。
+   两者同一个 20×20 命中框（触屏 24、可点面积不缩），字形一律 12px；
+   只有描边/底色的存在感不同：⋯ 常驻无描边，＋ 默认近乎隐形、hover 到这一行才显出圆扣。 */
+.space-op, .space-add {
+  flex: none; padding: 0; border: none; background: transparent;
+  color: var(--app-text2); cursor: pointer; opacity: .8;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: opacity .12s, color .12s, background .12s, border-color .12s;
+}
+.space-op { width: 20px; height: 20px; border-radius: 5px; font-size: 12px; }
+/* + 用一圈细边的小圆扣，和 ⋯ 区分开（一个管管理，一个管新建）。
+   默认不描边：三个图标同时带边框就是三个不同的感叹号，眼睛不知道看哪；
+   描边只在 hover / 键盘聚焦这一行时才亮出来，作为「可以点」的提示。 */
+.space-add {
+  width: 20px; height: 20px; border-radius: 50%; font-size: 12px;
+  border: 1px solid transparent;
+}
+.space-head:hover .space-op,
+.space-head:hover .space-add { opacity: 1; }
+.space-head:hover .space-add { border-color: var(--app-border); }
+.space-op:hover { color: var(--app-accent); background: var(--app-accent-weak); }
+.space-add:hover { color: var(--app-accent); border-color: var(--app-accent); background: var(--app-accent-weak); }
+/* ---- 有悬停能力的环境：表头操作组与工作区行右侧图标一律「平时隐身、hover 这一行显形」 ----
+   与 logo 行 .side-logo-ops 同一套口径（触发区只给所在那一行，鼠标扫过列表时不该有东西在闪）。
+   :has(:focus-visible) 兜键盘：Tab 到按钮才显形，看不见的按钮等于没入口；
+   刻意不用 :focus-within —— 鼠标点完焦点会留在按钮上，会把图标一直钉在屏幕上。
+   写在 .space-op/.side-sec-ops 基础规则之后：媒体查询不加 specificity，顺序决定谁生效。 */
+@media (hover: hover) and (pointer: fine) {
+  .side-sec-ops,
+  .space-op,
+  .space-add { opacity: 0; }
+  .side-sec-head:hover .side-sec-ops,
+  .side-sec-ops:has(:focus-visible),
+  .space-head:hover .space-op,
+  .space-head:hover .space-add,
+  .space-head:has(:focus-visible) .space-op,
+  .space-head:has(:focus-visible) .space-add { opacity: 1; }
+  /* 展开态的折叠箭头同档隐身；折叠态常显，不吃这条——收着的工作区没有别的线索 */
+  .space-caret.open { opacity: 0; }
+  .space-head:hover .space-caret,
+  .space-head:has(:focus-visible) .space-caret { opacity: .85; }
+}
+/* 已归档工作区整体压暗：仍可点进去，但不该与"正在推进"的工作区抢注意力 */
+.space.archived .space-head { opacity: .72; }
+/* 6 + 按钮自带的 6px 左内边距（给 hover 弱底留呼吸）= 会话行 12px 的文字左缘 */
+.space-foot { display: flex; align-items: center; gap: 4px; padding-left: 6px; }
+
+/* 批量操作条：独立一行贴列表上方，主题色弱底提示「处于批量模式」 */
+.sess-batch-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 2px 6px; padding: 5px 8px; border-radius: 7px;
+  background: var(--app-accent-weak); border: 1px solid var(--app-accent-weak);
+  font-size: 11px; color: var(--app-text2);
+}
+.batch-count { white-space: nowrap; }
+.batch-actions { display: inline-flex; align-items: center; gap: 7px; }
+.batch-btn { border: none; background: transparent; color: var(--app-accent); cursor: pointer; font-size: 11px; padding: 0; }
+.batch-btn.danger { color: var(--app-danger); }
+.batch-btn:disabled { color: var(--app-text3); cursor: not-allowed; }
+/* 批量模式行首勾选块（选中填主题色 + 白勾） */
+.batch-check {
+  width: 14px; height: 14px; border-radius: 4px; flex: none; margin-right: 6px;
+  border: 1px solid var(--app-border); background: var(--app-panel);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 9px; color: #fff;
+}
+.batch-check.on { background: var(--app-accent); border-color: var(--app-accent); }
+.side-sessions { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+/* 会话行统一 12px 左缘：比分区标题多让 6px，贴死标题左缘会让整列文字顶在侧栏边上。
+   工作区内的行也不再按工作区名缩进——232px 的栏里 33px 只会在每行行首白掉一截，
+   归属由工作区头与分组间距表达。 */
+.sess-item {
+  display: flex; align-items: center; gap: 3px;
+  padding: 5px 6px 5px 12px; border-radius: 7px; min-height: 27px;
+  font-size: 12.5px; color: var(--app-text2); cursor: pointer; min-width: 0;
+  transition: background .12s;
+}
+.sess-item:hover { background: var(--app-panel-2); }
+/* 当前行：弱底 + 左缘主题色窄条（比纯底色多一层方位感）；批量选中行共用弱底（无窄条） */
+.sess-item.active { background: var(--app-accent-weak); color: var(--app-text); box-shadow: inset 2px 0 0 var(--app-accent); }
+.sess-item.picked { background: var(--app-accent-weak); color: var(--app-text); }
+.sess-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+/* 会话就地改名：多行输入（textarea 按内容自动撑高，见 autoGrowRenameInput）。
+   宽度吃掉整行、行长随内容变高；最多 96px 后内部滚动，不会把整列会话顶出屏幕。 */
+.sess-name-input {
+  flex: 1; min-width: 0; padding: 2px 5px; margin: -1px 0;
+  font: inherit; font-size: 12.5px; line-height: 18px;
+  color: var(--app-text); background: var(--app-panel);
+  border: 1px solid var(--app-accent-border); border-radius: 5px;
+  outline: none; resize: none; overflow-y: auto;
+  min-height: 22px; max-height: 96px; word-break: break-word; cursor: text;
+}
+.sess-name-input:focus { border-color: var(--app-accent); }
+.sess-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--app-text3); margin: 0 auto; }
+.sess-item.active .sess-dot { background: var(--app-accent); }
+/* 折叠成图标条：圆点居中，行不再左缩进 */
+.side.collapsed .sess-item { padding: 6px 0; justify-content: center; }
+
+/* 这一行「亮着」的两种来路（见 sessBusy）：本机还在生成回答（chatStreams 持有它的流），
+   或它的沙盒里还背着没停的后台进程（procSessions）。两者共用同一套呼吸，不再为后者另画一套：
+   它要传达的是同一件事——「这条会话还没完事」。是哪种由悬停提示说清。
+   不用转圈图标：行右端是 hover 操作位、行首已排着置顶/分享标记，再插一个会打架；
+   也不用 background-clip 流光：那会让 text-overflow 的省略号一起透明，长标题看不出被截断。
+   只改 color，省略号与收藏星标跟着一起呼吸，深浅主题同源。
+   相位按行的全序下标错开（--sess-i 由模板注入，负延迟即从动画中段起步）：
+   同时在跑的会话是各自轮流亮，而不是整列一起眨眼。步长取 0.37s 而非整拍的 0.4s——
+   波长 1.6/0.37≈4.3 行，错开几行才撞一次相位，同列表里的两行几乎不会同步。 */
+.sess-item.running { --sess-pulse-delay: calc(var(--sess-i, 0) * -0.37s); }
+.sess-item.running .sess-title {
+  color: var(--app-accent);
+  animation: sess-running 1.6s ease-in-out infinite;
+  animation-delay: var(--sess-pulse-delay, 0s);
+}
+.sess-item.running .sess-dot {
+  background: var(--app-accent);
+  animation: sess-running-dot 1.6s ease-in-out infinite;
+  animation-delay: var(--sess-pulse-delay, 0s);
+}
+@keyframes sess-running { 0%, 100% { color: var(--app-text2); } 50% { color: var(--app-accent); } }
+@keyframes sess-running-dot { 0%, 100% { background: var(--app-text3); } 50% { background: var(--app-accent); } }
+@media (prefers-reduced-motion: reduce) {
+  /* 关动效时退化为常亮主色：状态还在，只是不闪 */
+  .sess-item.running .sess-title,
+  .sess-item.running .sess-dot { animation: none; }
+}
+.sess-del { color: var(--app-text3); opacity: 0; flex: none; margin-left: 4px; font-size: 12px; }
+.sess-item:hover .sess-del { opacity: 1; }
+.sess-del:hover { color: var(--app-danger); }
+.sess-export { color: var(--app-text3); opacity: 0; flex: none; margin-left: 4px; font-size: 12px; }
+.sess-item:hover .sess-export { opacity: 1; }
+.sess-export:hover { color: var(--app-accent); }
+
+/* 会话搜索框（列表顶部，防抖走后端检索）
+   视觉与导航项同一语言：无边框弱底胶囊，聚焦时才浮现边框 */
+.sess-search-wrap {
+  position: relative; display: flex; align-items: center; margin: 6px 2px 2px;
+  height: 30px; padding: 0 2px;
+  border: 1px solid transparent; border-radius: 8px; background: var(--app-panel-2);
+}
+.sess-search-wrap:focus-within { border-color: var(--app-accent); background: var(--app-bg, #fff); }
+.sess-search-ic { color: var(--app-text3); font-size: 11px; margin-left: 7px; flex: none; }
+.sess-search {
+  flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+  font-size: 12px; padding: 5px 6px 5px 5px; color: var(--app-text);
+}
+.sess-search::placeholder { color: var(--app-text3); }
+.sess-search-clear { border: none; background: transparent; color: var(--app-text3); cursor: pointer; padding: 2px 6px; font-size: 10px; }
+.sess-search-clear:hover { color: var(--app-text); }
+
+/* 会话项操作区（hover 出现）：置顶快捷按钮 + 更多菜单（重命名/收藏/导出/删除） */
+.sess-op {
+  border: none; background: transparent; color: var(--app-text3); opacity: 0;
+  flex: none; margin-left: 4px; font-size: 12px; cursor: pointer; padding: 0 1px;
+  display: inline-flex; align-items: center;
+}
+.sess-item:hover .sess-op { opacity: 1; }
+.sess-op:hover { color: var(--app-accent); }
+/* 置顶/收藏的快捷按钮在触屏上没有 hover，常显（≤1024 的媒体查询也会兜一层） */
+.sess-op.on { opacity: 1; color: var(--app-accent); }
+/* 分享标记：与置顶/收藏同级常显（不是 hover 才出现的操作按钮）——它是"这段对话正在对外"
+   的状态告知，藏起来就失去了感知意义。琥珀色区别于置顶的强调色，避免两者混淆 */
+.sess-share-flag { color: var(--app-warn); font-size: 10px; flex: none; margin-right: 3px; cursor: pointer; }
+.sess-fav-flag { color: var(--app-warn); font-size: 10px; margin-right: 3px; }
+.sess-title.fav { color: var(--app-text); }
+
+/* 空态：左对齐并缩进到会话行文字处，和行一起读，而不是页面中央的一行灰字 */
+.side-empty { padding: 2px 8px 6px; font-size: 11.5px; color: var(--app-text3); line-height: 1.6; }
+.space .side-empty { padding-left: 12px; }
+.side-empty.err { color: var(--app-danger); }
+.side-inline-btn {
+  border: none; background: none; cursor: pointer; padding: 0 2px;
+  color: var(--app-accent); font-size: 11.5px;
+}
+.side-inline-btn:hover { text-decoration: underline; }
+
+/* 「查看更多 (N)」：静默认的次级动作，hover 才提亮；不用主题色实心/粗体抢注意力。
+   静置色走弱文本档：会话行本身是 .text2，同色同字号时这行会读成「第 5 条会话」而不是列表收尾 */
+.side-more-btn {
+  border: none; background: none; cursor: pointer;
+  font-size: 11.5px; color: var(--app-text3); padding: 3px 6px; border-radius: 6px;
+}
+.side-more-btn:hover { color: var(--app-accent); background: var(--app-accent-weak); }
+.side-more-btn:disabled { color: var(--app-text3); opacity: .6; cursor: default; background: none; }
+.side-more-btn.muted { color: var(--app-text3); }
+
+/* 这一排到侧栏底边的距离由 .side-foot 自己的上下 padding 决定（.side 的 padding-bottom 已让给它）：
+   否则「分隔线→内容」6px 与「内容→窗口底边」12px 不等，整排看着贴在线上、下面空一大块 */
+.side-foot {
+  display: flex; align-items: center; gap: 2px; padding: 9px 8px;
+  border-top: 1px solid var(--app-border);
+}
+/* 头像+昵称 = 个人设置入口（点击进 /profile），占满剩余宽度把右侧三个图标推到行尾 */
+.foot-user {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  border: none; background: transparent; cursor: pointer; padding: 4px;
+  border-radius: 7px; text-align: left;
+  transition: background .15s;
+}
+/* 整块入口用第三级底而不是主色弱底：hover 时不至于把整条底栏染蓝 */
+.foot-user:hover { background: var(--app-bg-layer-3); }
+/* 头像加一圈淡描边：主色弱底与面板白太接近，28px 无边界会看着发飘 */
+.foot-user :deep(.ua) { box-shadow: inset 0 0 0 1px var(--app-accent-border); }
+.foot-identity { display: flex; flex-direction: column; min-width: 0; }
+.user-name {
+  font-size: 13px; line-height: 17px; font-weight: 500; color: var(--app-text);
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 租户/角色是状态不是动作：11px 弱文本，跟在名字下方，不与头像争注意力 */
+.foot-meta {
+  font-size: var(--app-fs-xs); line-height: 14px; color: var(--app-text3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 底部动作图标统一 28px 命中区（原 26px 与 22px 头像光学不齐），图标本身 15px */
+.side-foot .app-icon-btn { width: 28px; height: 28px; font-size: 15px; }
+.pwd-err { margin: 4px 0 0; font-size: 12px; color: var(--app-danger); }
+
+/* .main 恒为纵向 flex 容器，.main-body 吃掉剩余高度。
+   看似多包一层，但这一层是必需的：窄屏要在 .main 顶部插入 MobileTopBar，
+   若让页面直接做 .main 的子节点，就得给每个页面都加「跳过顶栏」的偏移。
+   关键是 .main-body 必须**在宽屏也有高度**（flex:1 + min-height:0）——
+   各页面靠 height:100% 逐级继承（.app-root → .main → 页面），一旦这层塌成 auto，
+   页面高度就断链、内容会被压扁。 */
+.main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.main-body { flex: 1; min-height: 0; }
+
+/* ==================== 响应式：窄屏适配 ====================
+   ≤768：左侧栏整体变左侧抽屉（.side 变 fixed + translateX 滑出），主内容区顶部插入
+        MobileTopBar。DOM 结构与 PC 完全一致，靠 CSS 与 :class 切换。
+   ≤1024：会话操作图标常显（触屏无 hover）。 */
+@media (max-width: 1024px) {
+  .sess-op,
+  .space-op,
+  .space-add { opacity: 1; }
+}
+@media (max-width: 768px) {
+  /* 抽屉：脱离文档流（fixed），所以 .app-root 保持 flex-direction: row 无需改。
+     min(84vw, 320px)：窄屏留出右侧一条可点区域关抽屉，宽屏不超常规抽屉宽度。 */
+  .side {
+    position: fixed; inset: 0 auto 0 0; z-index: 40;
+    width: min(84vw, 320px); height: 100dvh;
+    padding-top: var(--sat, 0px);
+    padding-bottom: var(--sab, 0px);
+    border-right: none; box-shadow: var(--app-shadow-lg);
+    /* 用 transform 而非 left：left 动画会每帧触发布局，transform 走合成层 */
+    transform: translateX(-100%);
+    transition: transform .24s cubic-bezier(.16, 1, .3, 1);
+  }
+  .side.open { transform: none; }
+  /* 抽屉内的安全区补偿：底部 .side-foot 贴底区需要额外留白，否则退出按钮压住 Home Indicator */
+  .side .side-foot { padding-bottom: calc(8px + var(--sab, 0px)); }
+  .side-mask {
+    position: fixed; inset: 0; z-index: 39;
+    background: rgba(0, 0, 0, .38);
+    animation: side-fade .2s ease;
+  }
+  @keyframes side-fade { from { opacity: 0; } to { opacity: 1; } }
+  /* .main / .main-body 的纵向 flex 结构在**宽屏样式里已声明**（见上），此处不重复 ——
+     窄屏只是多了一个顶栏，结构不变。绝不能把它只写在窄屏块里：
+     那样宽屏下 .main-body 无高度，各页面的 height:100% 继承链会断在这里。 */
+}
