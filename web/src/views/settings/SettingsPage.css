@@ -1,0 +1,216 @@
+.dirty-hint { font-size: 12px; color: var(--app-warn-text); background: var(--app-warn-weak); border-radius: 6px; padding: 3px 10px; }
+/* .head-hint-plain 在 app.css 里作为全局共用样式（供应商/知识库/技能/MCP 页也用它） */
+.app-btn.dis { background: var(--app-accent-disabled); cursor: not-allowed; }
+.set-body { flex: 1; min-height: 0; display: flex; }
+.set-nav {
+  width: 150px; flex: none; border-right: 1px solid var(--app-border); background: var(--app-panel);
+  padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
+}
+.set-nav-item { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; font-size: 12px; color: var(--app-text2); cursor: pointer; }
+.set-nav-item:hover { background: var(--app-accent-weak); }
+.set-nav-item.active { background: var(--app-accent-weak); color: var(--app-text); font-weight: 500; }
+/* 导航角标：默认可见 / 本组总数——一眼看出这组被收掉了多少 */
+.set-nav-count { margin-left: auto; font-size: 10px; color: var(--app-text3); background: var(--app-panel-2); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+.set-nav-item.active .set-nav-count { background: #fff; }
+.set-content { flex: 1; min-width: 0; overflow-y: auto; padding: 14px 20px 24px; }
+/* 顶部统计带：本页一共多少项、默认露出多少、收起多少（含比例条） */
+.tier-stat { display: flex; align-items: center; gap: 12px; margin: 12px 20px; padding: 9px 13px;
+  background: var(--app-card); border: 1px solid var(--app-border); border-radius: 10px; font-size: 12px; }
+.tier-stat-main { color: var(--app-text2); }
+.tier-stat-main b { font-size: 15px; color: var(--app-text); }
+.tier-stat-off { color: var(--app-warn-text); }
+.tier-stat-off .key-dim { margin-left: 4px; }
+.tier-stat-bar { margin-left: auto; width: 230px; height: 9px; border-radius: 6px; overflow: hidden;
+  display: flex; background: var(--app-panel-2); }
+.tier-stat-bar i { display: block; height: 100%; }
+.tier-stat-bar .must { background: #2b5fd9; }
+.tier-stat-bar .tuned { background: #8fb0ef; }
+.tier-stat-bar .engine { background: #dfe4ec; }
+/* 运行状态页签：整块不再随内容长高，滚动交给内部表格。
+   .set-content 是 flex:1 但无固定高度 ⇒ 它跟着内容长高，overflow-y 永不触发；
+   所以这里让 .set-content 自身在 fill 模式下不再滚动，由表格体限高来吸收多余高度。 */
+.set-panel--fill { overflow: hidden; }
+.set-panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+/* 工程参数铺开开关：「提醒色药丸」。它确实是视图偏好，但被收起的是 100 多项，
+   颜色弱到看不见反而让人以为参数丢了——用 warning 底、字仍是正文色，抢眼但不刺目 */
+.engine-switch { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--app-text2);
+  cursor: pointer; background: var(--app-warn-weak, #fdf4e6); border: 1px solid var(--app-warn-border, #f0dcb4);
+  border-radius: 7px; padding: 3px 9px; }
+.engine-switch--on { background: var(--app-accent-weak); border-color: var(--app-accent-border, #c9d8f7); }
+.engine-switch-hint { color: var(--app-text3); }
+.set-card { padding: 18px 20px 6px; }
+/* 长标签（「聊天档/工作区档自动分流」这类工程参数铺开后才会露出来）兜底折行：
+   antd 默认 nowrap，窄窗口下会直接压到右侧控件上 */
+.set-card :deep(.ant-form-item-label > label) { white-space: normal; line-height: 1.35; height: auto; min-height: 32px; }
+.cfg-sub { font-size: 12px; font-weight: 500; color: var(--app-text3); margin: 14px 0 2px; padding-bottom: 4px; border-bottom: 1px dashed var(--app-border); }
+.tip-icon { color: var(--app-text3); font-size: 12px; cursor: help; }
+.app-btn.small { padding: 3px 10px; font-size: 11px; border-radius: 6px; margin-left: 10px; }
+.app-btn.small + .app-btn.small { margin-left: 8px; }
+.probe-btn { margin-left: 8px; }
+.probe-chip { margin-left: 8px; font-size: 11px; border-radius: 999px; padding: 3px 9px; cursor: help; }
+.probe-chip.ok { color: var(--app-ok); background: var(--app-ok-weak); }
+.probe-chip.bad { color: var(--app-danger); background: var(--app-danger-weak); }
+/* API 密钥（6.5） */
+.key-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.key-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.key-bar-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+.key-stat { font-size: 12px; color: var(--app-text2); }
+.key-stat b { color: var(--app-text); font-weight: 600; }
+.key-dim { color: var(--app-text3); font-size: 12px; }
+/* 搜索框（三面板统一肩部工具栏用） */
+.res-search { width: 220px; }
+.res-search :deep(.ant-input-affix-wrapper) { border-radius: 8px; }
+.res-search :deep(.ant-input-prefix) { margin-right: 6px; }
+.res-search-ic { color: var(--app-text3); font-size: 12px; }
+/* 名称与状态标签同一行：inline-flex 垂直居中（inline-block 的基线对齐会让标签高低不齐） */
+.key-name-wrap { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.key-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key-tag { font-size: 11px; flex: none; line-height: 18px; }
+.key-prefix { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--app-text2); }
+/* 空态 */
+.key-empty { text-align: center; padding: 36px 20px; border: 1px dashed var(--app-border); border-radius: 8px; }
+.key-empty-title { font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+.key-empty-desc { font-size: 12px; color: var(--app-text3); margin-bottom: 14px; line-height: 1.7; }
+/* 如何使用 */
+.key-usage { margin-top: 16px; border-top: 1px solid var(--app-border); padding-top: 10px; }
+/* 通用折叠头（如何使用 / 高级编辑 / 技能设置） */
+.res-fold { margin-top: 14px; border-top: 1px solid var(--app-border); padding-top: 10px; }
+.fold-head { font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; }
+.fold-head:hover { color: var(--app-accent); }
+.fold-caret { display: inline-block; width: 12px; color: var(--app-text3); }
+.key-usage-body { padding: 10px 0 0 12px; }
+.key-usage-label { font-size: 12px; color: var(--app-text2); margin-bottom: 6px; }
+/* 平台级 MCP 接入点：同一张卡里第二、三个 label 之间要留出间距，否则两块代码框贴成一片 */
+.mcp-entry { margin-top: 14px; }
+.mcp-entry .key-usage-label + .key-code + .key-usage-label { margin-top: 12px; }
+/* mcp.json 是多行 pre：.key-code 那套 code 选择器不管 pre，这里补上，并给右上角复制按钮让位 */
+.key-code-pre {
+  margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  line-height: 1.7; white-space: pre-wrap; word-break: break-all; color: var(--app-text);
+}
+.key-code { position: relative; background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 6px; padding: 10px 34px 10px 12px; }
+.key-code code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; color: var(--app-text); }
+.key-copy {
+  position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border: none; border-radius: 5px;
+  background: transparent; color: var(--app-text3); cursor: pointer; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.key-copy:hover { background: var(--app-accent-weak); color: var(--app-accent); }
+.key-copy-ok { color: var(--app-ok); }
+.key-usage-list { margin: 10px 0 0; padding-left: 18px; font-size: 12px; color: var(--app-text2); line-height: 1.9; }
+.key-usage-list code { background: var(--app-panel-2); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+/* 弹窗内 */
+.key-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.key-field-hint { margin-top: 6px; font-size: 12px; color: var(--app-text3); line-height: 1.6; }
+.key-done-warn {
+  background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); color: var(--app-warn-text);
+  border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; line-height: 1.6;
+}
+.key-done-meta { font-size: 12px; color: var(--app-text2); margin-bottom: 8px; }
+.key-done-box {
+  position: relative; background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 6px;
+  padding: 12px 36px 12px 12px;
+}
+.key-done-box code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; color: var(--app-text); }
+/* MCP 调用审计 */
+.audit-summary { display: flex; gap: 16px; font-size: 12px; color: var(--app-text2); margin-bottom: 10px; flex-wrap: wrap; }
+.audit-summary b { font-weight: 600; color: var(--app-text); }
+.audit-summary b.ok { color: var(--app-ok); }
+.audit-summary b.bad { color: var(--app-danger); }
+.audit-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.audit-chip { font-size: 11px; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.audit-chip.agent { color: var(--app-accent); background: var(--app-accent-weak); }
+.audit-chip.platform { color: var(--app-warn-text); background: var(--app-warn-weak); }
+.audit-chip.outbound { color: var(--app-text2); background: var(--app-panel-2); }
+.audit-chip.pass { color: var(--app-ok); background: var(--app-ok-weak); }
+.audit-chip.fail { color: var(--app-danger); background: var(--app-danger-weak); }
+/* 定时任务卡片：状态徽标与辅助信息 */
+.audit-chip.run { color: var(--app-accent); background: var(--app-accent-weak); }
+.audit-chip.paused { color: var(--app-warn-text); background: var(--app-warn-weak); }
+.audit-chip.idle { color: var(--app-text3); background: var(--app-border, rgba(127,127,127,.15)); }
+/* 定时任务页签条（风格对齐智能体 hub 的 a-tabs：同样字号/内边距/分割线） */
+.sched-tabs { margin: 0 4px; }
+.sched-tabs :deep(.ant-tabs-nav) { margin-bottom: 0; }
+.sched-tabs :deep(.ant-tabs-tab) { font-size: 13px; padding: 10px 2px; }
+.sched-tabs :deep(.ant-tabs-nav::before) { border-color: var(--app-border); }
+.sched-tabs :deep(.ant-tabs-content-holder) { display: none; }
+.sched-pane { padding: 12px 0 0; }
+/* 定时任务·运行状态：表格体高度由 tableScrollY 按容器真实高度限定，表头由 antd 自己固定。
+   不要给 th 加 position:sticky——设了 scroll.y 后 antd 会把表头拆成独立的
+   .ant-table-header，两份表格出现行高错位（表格里还有一张隐藏的 measure row，
+   tr 数量比数据行多一行，Playwright 的可点性检查会被它误判成"被遮挡"）。 */
+/* 定时任务·运行状态：展开行里的任务专属参数。两列网格铺开——单列会让 6 项参数拉得很长 */
+.sched-expanded { padding: 4px 0 10px; }
+.sched-expanded-title { margin-top: 0; }
+.sched-expanded-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 20px;
+}
+.sched-no-params { padding: 6px 2px; }
+.sched-param-row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.sched-param-label { font-size: 12px; color: var(--app-text3); flex: none; max-width: 150px; line-height: 1.3; }
+/* 各配置面板共用的分节折叠块（组标题 = config-schema.json 的 section） */
+/* 页签条自身不留下边距（它的余量算进了运行状态表格高度），折叠区自己顶开一条缝 */
+.cfg-fold-wrap { margin-top: 14px; }
+/* 部署属性只读区：压在参数堆底部，视觉上要和「能改的」拉开——不画输入框，只做一行Label + 值 */
+.deploy-props { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--app-border); font-size: 12px; }
+.deploy-props-title { font-weight: 600; color: var(--app-text2); margin-bottom: 2px; }
+.deploy-props-hint { margin-bottom: 8px; line-height: 1.7; }
+.deploy-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; line-height: 2; }
+.deploy-row code { background: var(--app-panel-2); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+.deploy-tag { color: #d48806; }
+.deploy-key { font-size: 11px; }
+.cfg-fold-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cfg-fold { border-bottom: 1px solid var(--app-border); }
+.cfg-fold:last-child { border-bottom: none; }
+.cfg-fold-head { display: flex; align-items: center; gap: 8px; padding: 9px 2px; }
+.cfg-fold-n { font-size: 11px; color: var(--app-text3); background: var(--app-panel-2); border-radius: 999px; padding: 1px 8px; }
+/* 整节都是工程参数时的占位行：虚线框，读起来是「这一节在这儿，只是收着」而不是「这一节不存在」 */
+.cfg-fold-engine { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 10px;
+  border: 1px dashed var(--app-border); border-radius: 8px; font-size: 12px; color: var(--app-text2); cursor: pointer; }
+.cfg-fold-engine:hover { border-color: var(--app-accent-border, #c9d8f7); background: var(--app-accent-weak); }
+.sched-cfgkey { font-size: 11px; margin-top: 2px; }
+.sched-cfgkey code { font-size: 11px; color: var(--app-text3); }
+
+.sched-err {
+  display: inline-block; margin-left: 6px; width: 16px; height: 16px; line-height: 16px;
+  border-radius: 50%; text-align: center; font-size: 11px; font-weight: 600;
+  color: var(--app-danger); background: var(--app-danger-weak); cursor: help;
+}
+.sched-ok { color: var(--app-ok); }
+/* 暂停代价提示标记：停掉该任务会留下不易察觉的副作用（挂起 run 不落终态等），鼠标悬停看说明 */
+.sched-risk {
+  display: inline-block; margin-left: 4px; width: 14px; height: 14px; line-height: 14px;
+  border-radius: 50%; text-align: center; font-size: 10px; font-weight: 600;
+  color: var(--app-warn-text); background: var(--app-warn-weak); cursor: help;
+}
+.sched-bad { color: var(--app-danger); }
+.audit-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.audit-pager { display: flex; align-items: center; gap: 12px; margin-top: 10px; justify-content: flex-end; }
+/* 检索索引运维（「索引与健康」页签）：状态行内联排布，与知识库健康上下相邻 */
+.idx-ops { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--app-border); display: flex; flex-direction: column; gap: 8px; }
+/* 首卡直接接在页签条下，没有上方内容要分隔，去掉虚线与上边距 */
+.sched-pane > .idx-ops:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+.idx-ops-head { display: flex; align-items: center; gap: 8px; }
+.idx-ops-head .cfg-sub { margin: 0; }
+.idx-ops-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.idx-ops-name { font-weight: 600; font-size: 13px; color: var(--app-text); min-width: 90px; }
+.idx-ops-act { display: inline-flex; gap: 8px; margin-left: auto; }
+.idx-ops-diag {
+  display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--app-text2);
+  background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 8px; padding: 8px 10px;
+}
+.idx-ops-diag code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.mail-ops { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--app-border); }
+.mail-ops-head { margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--app-text); }
+.mail-ops-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mail-ops-hint { font-size: 11.5px; color: var(--app-text3); }
+.mail-ops-result { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
+.mail-ops-result.ok { background: var(--app-ok-weak); color: var(--app-ok); }
+.mail-ops-result.bad { background: var(--app-danger-weak); color: var(--app-danger); }
+.mail-log-hint { margin-bottom: 8px; font-size: 11.5px; color: var(--app-text3); }
+.mail-log-status.pending { color: var(--app-warn); }
+.mail-log-status.success { color: var(--app-ok); }
+.mail-log-status.exhausted { color: var(--app-danger); }
+.mail-log-status.skipped { color: var(--app-text3); }
+.mail-log-err { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: var(--app-text3); font-size: 11.5px; }
