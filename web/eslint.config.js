@@ -21,7 +21,6 @@ const GRANDFATHERED = [
   // 超大文件（只超行数，没有其它错误）
   'src/components/ApiKeysPanel.vue',
   'src/components/KnowledgeGraphModal.vue',
-  'src/views/ArtifactsPage.vue',
   'src/views/ProfilePage.vue',
   'src/views/SkillsPage.vue',
 
