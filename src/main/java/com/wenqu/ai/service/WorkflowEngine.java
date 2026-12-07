@@ -61,36 +61,9 @@ import java.util.function.Function;
 @Service
 public class WorkflowEngine {
 
-    /**
-     * 单节点 LLM 调用的默认结束等待上限（秒）：只防"网关连上却永不结束"的悬挂，
-     * 不是节点超时策略的主体——节点 config.timeoutSeconds 可按节点覆盖（1~3600）。
-     */
-    private static final int LLM_DEFAULT_TIMEOUT_SECONDS = 600;
-
-    /** LLM 节点的超时等待池：非流式调用丢进来带时限等待（daemon cached，并发 = 并发 LLM 节点数） */
-    private static final java.util.concurrent.ExecutorService LLM_POOL =
-            java.util.concurrent.Executors.newCachedThreadPool(r -> {
-                Thread t = new Thread(r, "wf-llm");
-                t.setDaemon(true);
-                return t;
-            });
-
-    /** 节点级 LLM 超时（config.timeoutSeconds，1~3600；未声明用默认 600） */
-    private static int llmTimeoutSeconds(WorkflowDsl.Node n) {
-        return WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", LLM_DEFAULT_TIMEOUT_SECONDS, 1, 3600);
-    }
-
     /** 变量引用语法：{{nodeId.key}}（与校验器/表达式求值器同一口径） */
     public static final java.util.regex.Pattern VAR_REF =
             java.util.regex.Pattern.compile("\\{\\{\\s*([A-Za-z0-9_-]+)\\.([A-Za-z0-9_]+)\\s*\\}\\}");
-
-    /**
-     * 凭据引用语法：{@code {{credential:名称}}}——http 节点的 URL / 请求头 / 请求体里可用，
-     * 执行时按归属人解密替换为明文。刻意与 {@link #VAR_REF} 的「node.key」形态区分（冒号非点），
-     * 因此不会混进变量引用的输入快照，也不会被误当作节点输出引用。
-     */
-    private static final java.util.regex.Pattern CRED_REF =
-            java.util.regex.Pattern.compile("\\{\\{\\s*credential\\s*:\\s*([^{}]+?)\\s*\\}\\}");
 
     /**
      * 代码节点的上游数据注入路径：引擎进沙盒执行代码前，把<b>开始节点入参</b>（裸键，如 {@code question}）
@@ -258,9 +231,9 @@ public class WorkflowEngine {
     // --------------------------------------------------------------------------------------------------
 
     /** 节点体执行结果：output 进 state（裸键，包装层再加节点前缀）；traceOutput 只进 trace 不进 state */
-    private record NodeOut(Map<String, Object> output, Integer promptTokens, Integer completionTokens,
+    record NodeOut(Map<String, Object> output, Integer promptTokens, Integer completionTokens,
                            Object traceOutput) {
-        static NodeOut of(Map<String, Object> output) {
+        public static NodeOut of(Map<String, Object> output) {
             return new NodeOut(output, null, null, output);
         }
     }
@@ -365,283 +338,62 @@ public class WorkflowEngine {
 
     /** 布尔配置：true/1 均视为开（画布开关落 boolean，手写 DSL 可能给 "1"/"true"） */
 
-    /**
-     * LLM 节点：渲染 prompt → ChatClient 调用（模型引用已在 run 前 assertUsable 并解析进 ctx）。
-     * 显式 internalToolExecutionEnabled(false)：chatClient 挂了 ToolCall Advisor，裸调用会抛；
-     * 工作流节点是确定性的单步执行，不触发工具调用。
-     * <p>
-     * 对话型接入：ctx.tokenSink 非空时改走<b>流式</b>调用，每个文本块即时交给 sink（由调用方推给前端），
-     * 节点输出仍是完整文本——流式只影响"边跑边看"，不改变节点语义与下游引用。
-     */
+    /** LLM 节点（语义与超时/流式口径见 {@link WorkflowLlmNode}）。 */
     private Function<OverAllState, NodeOut> llmBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
-        return state -> {
-            String prompt = render(WorkflowNodeConfig.cfgStr(n, "prompt", true), ref -> resolveRef(ref, ctx, state));
-            boolean stream = ctx != null && ctx.tokenSink != null;
-            if (stream) {
-                try {
-                    return llmStreaming(n, ctx, prompt);
-                } catch (BizException e) {
-                    throw e;
-                } catch (Exception e) {
-                    throw new BizException("节点「" + n.getId() + "」LLM 流式调用失败（"
-                            + ctx.resolvedModels.get(n.getId()) + "）：" + e.getMessage());
-                }
-            }
-            String model = ctx.resolvedModels.get(n.getId());
-            Object t = n.getConfig() == null ? null : n.getConfig().get("temperature");
-            double temperature = t instanceof Number num ? num.doubleValue() : ctx.defaultTemperature;
-            int timeoutSeconds = llmTimeoutSeconds(n);
-            String answer;
-            Integer pTok = null, cTok = null;
-            try {
-                // 非流式调用也带硬超时（丢进等待池带时限取结果）：网关挂起不拖死整个 run
-                java.util.concurrent.Future<org.springframework.ai.chat.model.ChatResponse> future =
-                        LLM_POOL.submit(() -> chatClient.prompt()
-                                .user(prompt)
-                                .options(OpenAiChatOptions.builder()
-                                        .model(model)
-                                        .temperature(temperature)
-                                        .internalToolExecutionEnabled(false)
-                                        .build())
-                                .call()
-                                .chatResponse());
-                org.springframework.ai.chat.model.ChatResponse resp;
-                try {
-                    resp = future.get(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS);
-                } catch (java.util.concurrent.TimeoutException te) {
-                    future.cancel(true);
-                    throw new BizException("节点「" + n.getId() + "」LLM 调用超时（" + timeoutSeconds
-                            + " 秒；可在节点属性里调 timeoutSeconds）");
-                } catch (java.util.concurrent.ExecutionException ee) {
-                    Throwable c = ee.getCause() != null ? ee.getCause() : ee;
-                    throw c instanceof Exception ex ? ex : ee;
-                }
-                answer = resp == null || resp.getResult() == null || resp.getResult().getOutput() == null
-                        ? "" : resp.getResult().getOutput().getText();
-                Usage usage = resp == null || resp.getMetadata() == null ? null : resp.getMetadata().getUsage();
-                if (usage != null) {
-                    pTok = usage.getPromptTokens();
-                    cTok = usage.getCompletionTokens();
-                }
-            } catch (BizException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new BizException("节点「" + n.getId() + "」LLM 调用失败（" + model + "）：" + e.getMessage());
-            }
-            Map<String, Object> trace = new LinkedHashMap<>();
-            trace.put("model", model);
-            trace.put("answer", answer == null ? "" : answer);
-            return new NodeOut(Map.of("answer", answer == null ? "" : answer), pTok, cTok, trace);
-        };
+        return llmNode.body(llmHost, n, ctx);
     }
 
-    /**
-     * LLM 节点的流式分支（对话型接入用）：订阅 chatResponse 流，文本块即时进 sink、
-     * 同时累积成完整回答；末块 metadata 有 usage 则取真实 token 数。
-     * <p>
-     * 用 latch 等流结束而不用 Flux 的阻塞迭代：节点体跑在图调度的线程上，阻塞式迭代
-     * 在响应式调度器里会被拒（IllegalStateException），subscribe + await 是确定性做法。
-     */
-    private NodeOut llmStreaming(WorkflowDsl.Node n, WorkflowRunCtx ctx, String prompt) {
-        String model = ctx.resolvedModels.get(n.getId());
-        Object t = n.getConfig() == null ? null : n.getConfig().get("temperature");
-        double temperature = t instanceof Number num ? num.doubleValue() : ctx.defaultTemperature;
-        StringBuilder full = new StringBuilder();
-        Integer[] tokens = new Integer[2];
-        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
-        chatClient.prompt()
-                .user(prompt)
-                .options(OpenAiChatOptions.builder()
-                        .model(model)
-                        .temperature(temperature)
-                        .internalToolExecutionEnabled(false)
-                        .build())
-                .stream()
-                .chatResponse()
-                .subscribe(resp -> {
-                    Usage usage = resp == null || resp.getMetadata() == null ? null : resp.getMetadata().getUsage();
-                    if (usage != null) {
-                        if (usage.getPromptTokens() != null && usage.getPromptTokens() > 0) tokens[0] = usage.getPromptTokens();
-                        if (usage.getCompletionTokens() != null && usage.getCompletionTokens() > 0) tokens[1] = usage.getCompletionTokens();
-                    }
-                    Object out = resp == null || resp.getResult() == null ? null : resp.getResult().getOutput();
-                    String delta = (out instanceof org.springframework.ai.chat.messages.AssistantMessage am
-                            ? (am.getText() == null ? "" : am.getText()) : "");
-                    if (!delta.isEmpty()) {
-                        full.append(delta);
-                        try {
-                            ctx.tokenSink.accept(delta);
-                        } catch (Exception ignore) {
-                            // sink 抛错（SSE 通道已断）不打断节点执行：图仍需收口，最终回答照常落库
-                        }
-                    }
-                }, e -> {
-                    failure.set(e);
-                    latch.countDown();
-                }, latch::countDown);
-        try {
-            if (!latch.await(llmTimeoutSeconds(n), java.util.concurrent.TimeUnit.SECONDS)) {
-                throw new BizException("节点「" + n.getId() + "」LLM 流式调用超时（"
-                        + llmTimeoutSeconds(n) + " 秒无结束信号；可在节点属性里调 timeoutSeconds）");
-            }
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new BizException("节点「" + n.getId() + "」LLM 流式调用被中断");
-        }
-        if (failure.get() != null) {
-            Throwable e = failure.get();
-            throw new BizException("节点「" + n.getId() + "」LLM 调用失败（" + model + "）：" + e.getMessage());
-        }
-        String answer = full.toString();
-        Map<String, Object> trace = new LinkedHashMap<>();
-        trace.put("model", model);
-        trace.put("answer", answer);
-        trace.put("streamed", true);
-        return new NodeOut(Map.of("answer", answer), tokens[0], tokens[1], trace);
-    }
+    private final WorkflowLlmNode llmNode = new WorkflowLlmNode();
 
-    /** 检索节点 topK 上限（单节点召回预算；主链路上限同量级） */
-    private static final int MAX_TOPK = 20;
+    private final WorkflowLlmNode.Host llmHost = new WorkflowLlmNode.Host() {
+        @Override
+        public ChatClient chatClient() {
+            return WorkflowEngine.this.chatClient;
+        }
 
-    /**
-     * 知识库检索节点：query 模板渲染 → 混合检索（kbIds 限定库界，null=全局）→ 低分门过滤 → 取前 topK。
-     * 输出 chunks（结构化列表）/ text（拼接文本，直接可拼 prompt）/ count。
-     * <p>
-     * 低分门：节点 config.minScore 显式声明时作为重排分门（优先于库级）；未声明则按命中块所属库
-     * 逐库取 {@code retrieval.minContextScore}/{@code retrieval.minFusionScore} 与低分保底策略——
-     * 与主问答管线同口径：排序分 = 重排分??融合分，低于阈值的块不进结果也不占 topK 名额；0 = 不过滤。
-     */
+        @Override
+        public Object resolveRef(String ref, WorkflowRunCtx ctx, OverAllState state) {
+            return WorkflowEngine.resolveRef(ref, ctx, state);
+        }
+    };
+
+    /** 知识库检索节点（语义见 {@link WorkflowRetrievalNode}）。 */
     private Function<OverAllState, NodeOut> retrievalBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
-        return state -> {
-            String query = render(WorkflowNodeConfig.cfgStr(n, "query", true), ref -> resolveRef(ref, ctx, state));
-            Collection<String> kbIds = WorkflowNodeConfig.kbIdsOf(n);
-            int topK = WorkflowNodeConfig.cfgInt(n, "topK", 5, 1, MAX_TOPK);
-            // adaptiveTopK=true：节点按 topK 截断，权限剔掉的名额会让节点结果直接变少，补采后由 topK 再裁剪
-            List<Hit> hits = withReplay(ctx, () -> retrievalService.search(query, null, kbIds, true));
-            if (hits == null) hits = List.of();
-            // 补重排（强制窗口）：search() 只出融合分，低分门若直接比较，词面重叠的无关块（融合分 0.6+）
-            // 会盖过真实重排分 ~0.000x 混进节点结果——与 searchKnowledge 工具同源的分域错配问题。
-            // rankForced 不受 minHits 窗口限制；失败回退融合分序，门随之落回融合域（见下）。
-            // 参数覆盖须在节点线程内重放（rerank.enabled 等）；重排模型再按节点命中的库收敛一层。
-            final List<Hit> candidates = hits;
-            final List<String> hitKbIds = candidates.stream().map(Hit::kbId).toList();
-            hits = withReplay(ctx, () -> kbRetrievalParams.withRerankModel(kbIds, hitKbIds,
-                    () -> rerankService.rankForced(candidates, query)));
-            boolean rerankActive = hits != null && hits.stream().anyMatch(h -> h.rerankScore() != null);
-            // 节点 config.minScore 是调用方级显式声明，压过库级重排门；未声明（null）则逐库取。
-            Double nodeGate = declaredMinScore(n);
-            // 分域门逐库生效（与主检索工具/咨询来源同一份 RetrievalGate.applyPerKb 判据）：
-            // 参数解析须在节点线程内重放，池化线程读不到触发线程的覆盖层
-            Map<String, KbRetrievalParamService.Params> gateKbParams = withReplay(ctx, () ->
-                    kbRetrievalParams.forScope(hitKbIds.stream()
-                            .filter(k -> k != null && !k.isBlank()).distinct().toList()));
-            KbRetrievalParamService.Params defGateParams = withReplay(ctx, kbRetrievalParams::defaults);
-            RetrievalGate.Result gate = RetrievalGate.applyPerKb(hits, rerankActive,
-                    kbId -> gateKbParams.getOrDefault(kbId, defGateParams), nodeGate);
-            List<Hit> kept = gate.kept();
-            int skipped = hits.size() - kept.size();
-            List<Map<String, Object>> chunks = new ArrayList<>();
-            StringBuilder text = new StringBuilder();
-            // 知识库节点正文是不可信数据：数据声明 + 逐块信封（UntrustedContent，与主链路检索同口径）
-            text.append(com.wenqu.ai.util.UntrustedContent.DATA_RULE).append("\n\n");
-            if (gate.lowConfidence()) {
-                text.append("（低置信度：以下仅 1 条最相关片段，可能不足以回答问题；请如实说明不足，不要臆测。）\n\n");
-            }
-            int count = 0;
-            for (Hit h : kept) {
-                if (count >= topK) break;
-                count++;
-                String content = numberImages(h, ctx);
-                Map<String, Object> c = new LinkedHashMap<>();
-                c.put("title", h.title());
-                c.put("titlePath", h.titlePath());
-                c.put("content", content);
-                c.put("score", h.rerankScore() != null ? h.rerankScore() : h.score());
-                chunks.add(c);
-                if (h.title() != null && !h.title().isBlank()) text.append("【").append(com.wenqu.ai.util.UntrustedContent.sanitize(h.title())).append("】");
-                if (h.titlePath() != null && !h.titlePath().isBlank()) text.append(com.wenqu.ai.util.UntrustedContent.sanitize(h.titlePath())).append("\n");
-                if (text.length() > 0 && !text.toString().endsWith("\n")) text.append("\n");
-                // 块正文套信封：知识库节点正文与主链路检索同口径（注入防护，UntrustedContent）
-                text.append(com.wenqu.ai.util.UntrustedContent.envelope("工作流知识库节点", content == null ? "" : content)).append("\n\n");
-            }
-            // 对话型接入：编号完成后把累计图片清单推给调用方（ChatService 签名后发 SSE image 事件，
-            // 时序与主链路一致——image 事件先于 LLM token）。sink 抛错（SSE 已断）不打断节点执行。
-            if (ctx != null && ctx.imageSink != null && !ctx.imageUrls.isEmpty()) {
-                try {
-                    ctx.imageSink.accept(List.copyOf(ctx.imageUrls));
-                } catch (Exception ignore) {
-                    // 同 llm 节点 tokenSink 的容错口径：图仍随 done.finalImages 下发，不丢
-                }
-            }
-            Map<String, Object> trace = new LinkedHashMap<>();
-            trace.put("query", query);
-            trace.put("kbIds", kbIds == null ? "全部知识库" : kbIds);
-            trace.put("topK", topK);
-            trace.put("count", count);
-            if (nodeGate != null && nodeGate > 0) trace.put("minScore", nodeGate);
-            if (skipped > 0) trace.put("lowScoreSkipped", skipped);
-            if (!ctx.imageUrls.isEmpty()) trace.put("images", ctx.imageUrls.size());
-            return new NodeOut(Map.of("chunks", chunks, "text", text.toString().trim(), "count", count),
-                    null, null, trace);
-        };
+        return retrievalNode.body(retrievalHost, n, ctx);
     }
 
-    /**
-     * 命中块图片占位编号（镜像 {@code ChatService} 上下文填充的同名逻辑，工作流无片段截取故实现更简）：
-     * 把正文里的 [图片] / [图片：描述] 占位按出现顺序配对块内图片 URL，替换为全局编号 [图片N：描述]
-     * （N 跨节点连续，挂在 ctx 上）；图片多于占位时剩余的以 [图片N] 追加在块尾（与主链路一致）。
-     * 与主链路的差异：无"描述与检索问题相关性"预筛——块本身已经过检索/低分门筛选，
-     * 块内图片的 relevance 由块级命中背书；引用错配由前端只认编号 + 后续图片过滤兜底。
-     */
-    private static final java.util.regex.Pattern IMG_PLACEHOLDER =
-            java.util.regex.Pattern.compile("\\[图片(：.*?)?\\]");
+    private final WorkflowRetrievalNode retrievalNode = new WorkflowRetrievalNode();
 
-    private String numberImages(Hit h, WorkflowRunCtx ctx) {
-        String raw = h.content() == null ? "" : h.content();
-        List<String> urls = h.images();
-        if (raw.isEmpty()) return raw;
-        if (ctx == null || urls == null || urls.isEmpty()) {
-            // 无 ctx（编译 dry-run）或块无图：无编号能力，占位保持原文（对齐主链路"无图不编号"）
-            return raw;
+    private final WorkflowRetrievalNode.Host retrievalHost = new WorkflowRetrievalNode.Host() {
+        @Override
+        public HybridRetrievalService retrieval() {
+            return retrievalService;
         }
-        java.util.regex.Matcher m = IMG_PLACEHOLDER.matcher(raw);
-        StringBuffer sb = new StringBuffer();
-        int idx = 0;
-        while (m.find()) {
-            if (idx >= urls.size()) {
-                m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group()));
-                continue;
-            }
-            String g = m.group();
-            String desc = "";
-            int colon = g.indexOf("：");
-            if (colon >= 0 && g.length() > colon + 2) {
-                desc = g.substring(colon + 1, g.length() - 1).trim();
-            }
-            int seq = ctx.imageUrls.size() + 1;
-            ctx.imageUrls.add(urls.get(idx));
-            String replacement = desc.isEmpty() ? "[图片" + seq + "]" : "[图片" + seq + "：" + desc + "]";
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(replacement));
-            idx++;
+
+        @Override
+        public RerankService rerank() {
+            return rerankService;
         }
-        m.appendTail(sb);
-        String text = sb.toString();
-        if (idx < urls.size()) {
-            StringBuilder tail = new StringBuilder(text);
-            for (int i = idx; i < urls.size(); i++) {
-                tail.append("\n[图片").append(ctx.imageUrls.size() + 1).append("]");
-                ctx.imageUrls.add(urls.get(i));
-            }
-            text = tail.toString();
+
+        @Override
+        public KbRetrievalParamService kbParams() {
+            return kbRetrievalParams;
         }
-        return text;
-    }
+
+        @Override
+        public <T> T withReplay(WorkflowRunCtx ctx, java.util.function.Supplier<T> body) {
+            return WorkflowEngine.this.withReplay(ctx, body);
+        }
+
+        @Override
+        public Object resolveRef(String ref, WorkflowRunCtx ctx, OverAllState state) {
+            return WorkflowEngine.resolveRef(ref, ctx, state);
+        }
+    };
 
     /** 节点显式声明的低分阈值（config.minScore）；未声明返回 null = 跟随命中库的库级门 */
     private Double declaredMinScore(WorkflowDsl.Node n) {
-        Object v = n.getConfig() == null ? null : n.getConfig().get("minScore");
-        return v instanceof Number num ? Math.max(0, num.doubleValue()) : null;
+        return WorkflowRetrievalNode.declaredMinScore(n);
     }
 
     /** 低分门：排序分（重排分??融合分，与主链路同口径）低于阈值的块剔除；阈值 ≤0 原样返回（公开纯函数，供用例直接验证） */
@@ -745,239 +497,44 @@ public class WorkflowEngine {
 
     // ----http ----
 
-    private static final int MAX_REDIRECT_HOPS = 5;
-    private static final int MAX_HTTP_BODY_BYTES = 2 * 1024 * 1024;   // 响应体读取上限（超限拒绝，防拖垮实例）
-    private static final int HTTP_BODY_STATE_CHARS = 20_000;         // 进 state 的正文截断（trace 同）
-    /** SPA 壳判定：原始 HTML 超过该长度必有真实内容，不再做特征匹配 */
-    private static final int SPA_SHELL_MAX_CHARS = 4_096;
-
-    /**
-     * 渲染抓取（http 节点 render 模式）：Playwright + Chromium 在沙盒内无头渲染后输出 JSON。
-     * URL 由引擎以 JSON 字符串字面量嵌入（Jackson 转义，防注入）；输出 ensure_ascii（默认），
-     * 全 ASCII——沙盒 execute 有 maxOutputBytes（默认 256KB）截断，正文预截 3 万字符（约 ≤180KB）
-     * 保证 JSON 完整可解析；总结场景下游 clean 只取 6 千字符文本，够用。
-     */
-    private static final String RENDER_PY = """
-            import json
-            from playwright.sync_api import sync_playwright
-
-            url = __URL_JSON__
-            try:
-                with sync_playwright() as p:
-                    browser = p.chromium.launch(headless=True, channel="chromium",
-                        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"])
-                    ctx = browser.new_context(
-                        user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-                        locale="zh-CN", timezone_id="Asia/Shanghai",
-                        viewport={"width": 1440, "height": 900})
-                    # 隐藏 webdriver 指纹：只帮「仅做 JS 指纹检测」的站点；强 WAF（百度安全验证等
-                    # 弹交互验证码的）属站方明确的真人要求，不做验证码绕过
-                    ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined}); window.chrome = window.chrome || {runtime: {}};")
-                    page = ctx.new_page()
-                    resp = page.goto(url, wait_until="networkidle", timeout=25000)
-                    html = page.content()
-                    status = resp.status if resp else 0
-                    ctype = (resp.headers.get("content-type", "") if resp else "") or "text/html"
-                    browser.close()
-            except Exception as e:
-                print(json.dumps({"renderError": str(e)[:300]}, ensure_ascii=False))
-                raise SystemExit(3)
-            print(json.dumps({"status": status, "contentType": ctype, "body": html[:30000]}, ensure_ascii=True))
-            """;
-
-    /**
-     * 前端渲染（SPA）页面壳判定（静态可测）：HTML 响应 + 体积小 + 命中「启用 JavaScript」类提示词。
-     * 特征在<b>去空白后的小写</b>上匹配——中文提示通常无空格、英文提示空格不统一；
-     * 刻意收紧为「提示词 + 体积」双条件，避免对引用了这类措辞的正常页面误报。
-     */
-    static boolean isSpaShell(String body, String contentType) {
-        if (body == null || body.isEmpty() || body.length() > SPA_SHELL_MAX_CHARS) return false;
-        if (contentType != null && !contentType.isBlank() && !contentType.toLowerCase().contains("html")) return false;
-        String flat = body.toLowerCase().replaceAll("\\s+", "");
-        return flat.contains("enablejavascript")            // Please/Enable JavaScript to...
-                || flat.contains("javascriptenabled")       // ...without JavaScript enabled
-                || flat.contains("javascriptisdisabled")
-                || flat.contains("requiresjavascript")
-                || flat.contains("needjavascript")
-                || flat.contains("请启用javascript")
-                || flat.contains("需要启用javascript")
-                || flat.contains("浏览器不支持javascript");
-    }
-
-    /**
-     * 渲染抓取（render 模式）：URL 先过 SSRF 校验，再把 Playwright 脚本放进沙盒执行——无头 Chromium
-     * 加载页面、等 networkidle 后取渲染后 DOM，输出 JSON（status/contentType/body）。输出键与普通模式
-     * 完全一致，下游节点无感知差异。脚本/注入文件用 putFile（覆盖语义 + /tmp 可写 + fail-loud）。
-     * <p>
-     * 边界如实标注：目标站点有反爬（无头浏览器指纹被 WAF 识别）时照样拿不到（如百度系返回 403
-     * 安全验证页）——渲染抓取解决「JS 渲染」，不解决「反爬」。
-     */
-    private NodeOut renderFetch(WorkflowDsl.Node n, WorkflowRunCtx ctx, URI uri, int timeoutMs) {
-        if (!configService.getBoolean("tool.sandbox.enabled")) {
-            throw new BizException("节点「" + n.getId() + "」渲染抓取依赖沙盒，请先在设置页开启「沙盒 API 与工作流节点」（tool.sandbox.enabled）");
-        }
-        SsrfGuard.requirePublicHost(uri);   // 沙盒内发起的请求 JVM 管不到，主 URL 必须先过校验
-        String urlJson;
-        try {
-            urlJson = CODE_INPUTS_MAPPER.writeValueAsString(uri.toString());
-        } catch (Exception ex) {
-            throw new BizException("节点「" + n.getId() + "」渲染 URL 序列化失败：" + ex.getMessage());
-        }
-        String file = "/tmp/wf_render_" + n.getId() + "_" + System.currentTimeMillis() + ".py";
-        // 超时：渲染含浏览器启动与 networkidle 等待，钳在 30~120s（timeoutMs 只配普通模式的 HTTP 超时）
-        int timeoutSeconds = Math.max(30, Math.min(120, timeoutMs / 1000));
-        ProvisionerSandboxBackend.ExecuteResponse resp = withReplay(ctx, () -> {
-            ProvisionerSandboxBackend backend = sandboxService.backend("workflow", ctx.uid);
-            backend.putFile(file, RENDER_PY.replace("__URL_JSON__", urlJson));
-            return backend.execute("python3 " + file, timeoutSeconds);
-        });
-        String output = resp.output() == null ? "" : resp.output().trim();
-        if (resp.exitCode() == null || resp.exitCode() != 0) {
-            throw new BizException("节点「" + n.getId() + "」渲染抓取失败（exit=" + resp.exitCode() + "）："
-                    + WorkflowRunCtx.abbreviate(output, 500));
-        }
-        Map<String, Object> parsed;
-        try {
-            parsed = CODE_INPUTS_MAPPER.readValue(output, Map.class);
-        } catch (Exception ex) {
-            throw new BizException("节点「" + n.getId() + "」渲染输出不是合法 JSON（可能被输出上限截断）："
-                    + WorkflowRunCtx.abbreviate(output, 300));
-        }
-        int status = parsed.get("status") instanceof Number num ? num.intValue() : 0;
-        String contentType = String.valueOf(parsed.getOrDefault("contentType", ""));
-        String body = String.valueOf(parsed.getOrDefault("body", ""));
-        Map<String, Object> trace = new LinkedHashMap<>();
-        trace.put("url", uri.toString());
-        trace.put("render", true);
-        trace.put("status", status);
-        trace.put("contentType", contentType);
-        trace.put("bodyChars", body.length());
-        String stateBody = body.length() > HTTP_BODY_STATE_CHARS
-                ? body.substring(0, HTTP_BODY_STATE_CHARS) + "…（已截断，全长 " + body.length() + " 字符）"
-                : body;
-        return new NodeOut(Map.of("status", status, "body", stateBody, "contentType", contentType),
-                null, null, trace);
-    }
-
-    /**
-     * HTTP 请求节点：方法/URL/头/体 + 超时；SSRF 复用 SsrfGuard 逐跳内网校验（fail-loud）。
-     * 重定向手动跟进且每跳重新过校验（自动跟随会绕过单次校验，同 DocumentService 口径）。
-     * 输出 status / body（进 state 截断 2 万字符）/ contentType。
-     */
+    /** http 节点（含 SPA 渲染抓取与凭据脱敏，语义见 {@link WorkflowHttpNode}）。 */
     private Function<OverAllState, NodeOut> httpBody(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
-        return state -> {
-            Secrets secrets = new Secrets(ctx);   // 本次执行的凭据解析器（明文只活在这里）
-            String method = WorkflowNodeConfig.cfgStr(n, "method", false).toUpperCase(Locale.ROOT);
-            if (method.isEmpty()) method = "GET";
-            if (!List.of("GET", "POST", "PUT", "DELETE").contains(method)) {
-                throw new BizException("节点「" + n.getId() + "」不支持的 HTTP 方法：" + method);
-            }
-            // URL/请求头/请求体三处都支持 {{credential:名称}}：解析成明文出站，模板本身留在 DSL 里
-            String url = secrets.resolve(render(WorkflowNodeConfig.cfgStr(n, "url", true), ref -> resolveRef(ref, ctx, state)), n.getId());
-            URI uri;
-            try {
-                uri = URI.create(url.trim());
-            } catch (Exception e) {
-                throw new BizException("节点「" + n.getId() + "」URL 不合法：" + secrets.redact(url));
-            }
-            int timeoutMs = WorkflowNodeConfig.cfgInt(n, "timeoutMs", 15_000, 1_000, 60_000);
-            // 渲染抓取模式（SPA）：不走 Java HttpClient，改在沙盒里用 Playwright 无头浏览器执行 JS 后取 DOM
-            if (WorkflowNodeConfig.cfgBool(n, "render", false)) {
-                return renderFetch(n, ctx, uri, timeoutMs);
-            }
-            Map<String, String> headers = new LinkedHashMap<>();
-            Object hCfg = n.getConfig() == null ? null : n.getConfig().get("headers");
-            if (hCfg instanceof Map<?, ?> m) {
-                for (Map.Entry<?, ?> e : m.entrySet()) {
-                    if (e.getKey() != null) {
-                        headers.put(String.valueOf(e.getKey()), secrets.resolve(render(
-                                String.valueOf(e.getValue() == null ? "" : e.getValue()), ref -> resolveRef(ref, ctx, state)), n.getId()));
-                    }
-                }
-            } else if (hCfg instanceof List<?> list) {
-                for (Object o : list) {
-                    if (o instanceof Map<?, ?> m && m.get("key") != null) {
-                        headers.put(String.valueOf(m.get("key")), secrets.resolve(render(
-                                String.valueOf(m.get("value") == null ? "" : m.get("value")), ref -> resolveRef(ref, ctx, state)), n.getId()));
-                    }
-                }
-            }
-            String reqBody = "GET".equals(method) ? null
-                    : secrets.resolve(render(WorkflowNodeConfig.cfgStr(n, "body", false), ref -> resolveRef(ref, ctx, state)), n.getId());
-
-            HttpClient client = HttpClient.newBuilder()
-                    .version(HttpClient.Version.HTTP_1_1)   // 明文 http 的 h2c 升级坑，钉死 HTTP/1.1
-                    .connectTimeout(Duration.ofMillis(timeoutMs))
-                    .followRedirects(HttpClient.Redirect.NEVER)   // 手动逐跳：每跳都过 SSRF 校验
-                    .build();
-            int status = -1;
-            String contentType = "";
-            String bodyText = "";
-            URI current = uri;
-            for (int hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
-                SsrfGuard.requirePublicHost(current);
-                HttpRequest.Builder rb = HttpRequest.newBuilder(current).timeout(Duration.ofMillis(timeoutMs));
-                headers.forEach(rb::header);
-                HttpRequest req;
-                if ("GET".equals(method) || reqBody == null) {
-                    req = rb.method(method, HttpRequest.BodyPublishers.noBody()).build();
-                } else {
-                    req = rb.method(method, HttpRequest.BodyPublishers.ofString(reqBody)).build();
-                }
-                HttpResponse<byte[]> resp;
-                try {
-                    resp = client.send(req, HttpResponse.BodyHandlers.ofByteArray());
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new BizException("节点「" + n.getId() + "」HTTP 请求被中断");
-                } catch (java.io.IOException e) {
-                    throw new BizException("节点「" + n.getId() + "」HTTP 请求失败：" + secrets.redact(e.getMessage()));
-                }
-                status = resp.statusCode();
-                if (status >= 300 && status < 400) {
-                    String location = resp.headers().firstValue("Location").orElse(null);
-                    if (location == null || location.isBlank()) {
-                        throw new BizException("节点「" + n.getId() + "」重定向缺少 Location（HTTP " + status + "）");
-                    }
-                    current = current.resolve(location.trim());
-                    continue;
-                }
-                contentType = resp.headers().firstValue("Content-Type").orElse("");
-                byte[] raw = resp.body();
-                if (raw != null && raw.length > MAX_HTTP_BODY_BYTES) {
-                    throw new BizException("节点「" + n.getId() + "」响应体超过 2MB 上限，已拒绝");
-                }
-                bodyText = raw == null ? "" : new String(raw, java.nio.charset.StandardCharsets.UTF_8);
-                break;
-            }
-            if (bodyText.isEmpty() && status >= 300 && status < 400) {
-                throw new BizException("节点「" + n.getId() + "」重定向超过 " + MAX_REDIRECT_HOPS + " 次，已停止跟进");
-            }
-            // SPA 壳检测：前端渲染页面的 HTTP 原始响应只有挂载点空壳 + 「启用 JavaScript」提示，
-            // 正文要等浏览器执行 JS 后由接口拉取——纯 HTTP 抓取永远拿不到。抓到壳就 fail-loud 指明
-            // 能力边界，不把壳文本喂给下游 LLM 产出「无法总结」式回答。
-            if (isSpaShell(bodyText, contentType)) {
-                throw new BizException("节点「" + n.getId() + "」抓到的是前端渲染（SPA）页面壳，正文需浏览器执行 JavaScript 才存在，"
-                        + "HTTP 抓取拿不到（" + secrets.redact(url) + "）。可在节点配置开启「渲染抓取（SPA 页面）」改走沙盒无头浏览器执行 JS，"
-                        + "或改用服务端渲染的数据源");
-            }
-            Map<String, Object> trace = new LinkedHashMap<>();
-            // trace 里的 URL 也脱敏：用户可能把凭据放在 query 上（如 ?key={{credential:xx}}）
-            trace.put("url", secrets.redact(url));
-            trace.put("status", status);
-            trace.put("contentType", contentType);
-            trace.put("bodyChars", bodyText.length());
-            // 响应体同样要脱敏：出站请求头解的是明文，而回显型服务
-            // （httpbin /get、各类调试代理）会把收到的请求头原样写回响应体——不脱敏则凭据明文
-            // 经 body 进 state → end 节点 outputs → 前端/run 记录/trace 全链路可见，
-            // 违反「凭据明文不出现在任何 trace/日志/前端返回」的验收口径。
-            String stateBody = bodyText.length() > HTTP_BODY_STATE_CHARS
-                    ? bodyText.substring(0, HTTP_BODY_STATE_CHARS) + "…（已截断，全长 " + bodyText.length() + " 字符）"
-                    : bodyText;
-            return new NodeOut(Map.of("status", status, "body", secrets.redact(stateBody), "contentType", contentType),
-                    null, null, trace);
-        };
+        return httpNode.body(httpHost, n, ctx);
     }
+
+    private final WorkflowHttpNode httpNode = new WorkflowHttpNode();
+
+    private final WorkflowHttpNode.Host httpHost = new WorkflowHttpNode.Host() {
+        @Override
+        public boolean sandboxEnabled() {
+            return configService.getBoolean("tool.sandbox.enabled");
+        }
+
+        @Override
+        public ProvisionerSandboxBackend backend(String scope, String uid) {
+            return sandboxService.backend(scope, uid);
+        }
+
+        @Override
+        public <T> T withReplay(WorkflowRunCtx ctx, java.util.function.Supplier<T> body) {
+            return WorkflowEngine.this.withReplay(ctx, body);
+        }
+
+        @Override
+        public Object resolveRef(String ref, WorkflowRunCtx ctx, OverAllState state) {
+            return WorkflowEngine.resolveRef(ref, ctx, state);
+        }
+
+        @Override
+        public Map<String, String> credentialPlain(String uid) {
+            return credentialService.plainByName(uid);
+        }
+
+        @Override
+        public NodeOut nodeOut(Map<String, Object> output, Object trace) {
+            return new NodeOut(output, null, null, trace);
+        }
+    };
 
     // ----code ----
 
@@ -1385,59 +942,6 @@ public class WorkflowEngine {
     // --------------------------------------------------------------------------------------------------
     // 运行支持：身份/配置重放、变量解析渲染、输入快照、出参提取、模型预解析
     // --------------------------------------------------------------------------------------------------
-
-    /**
-     * 单次 http 节点执行的凭据解析器：把 {@code {{credential:名称}}} 换成明文，
-     * 并记住本次用到的明文，用于 trace 与报错的脱敏出口。
-     * <p>
-     * 明文只活在这个对象里（节点执行结束即可回收），不写入 state、不进 trace、不打日志；
-     * 名称未配置 → fail-loud（不静默留空，否则会把残缺的 URL/请求头发出去）。
-     */
-    private final class Secrets {
-        private final WorkflowRunCtx ctx;
-        /** 本次用到的明文（脱敏用；去重） */
-        private final List<String> values = new ArrayList<>();
-        /** 该用户凭据明文（名称 → 明文），首次用到时查一次库 */
-        private Map<String, String> cache;
-
-        Secrets(WorkflowRunCtx ctx) {
-            this.ctx = ctx;
-        }
-
-        private String plain(String name) {
-            if (cache == null) {
-                cache = withReplay(ctx, () -> credentialService.plainByName(ctx.uid));
-            }
-            return cache.get(name);
-        }
-
-        /** 把 {{credential:名称}} 替换为明文（按归属人取；未配置 → fail-loud） */
-        String resolve(String template, String nodeId) {
-            if (template == null || template.isEmpty()) return template;
-            java.util.regex.Matcher m = CRED_REF.matcher(template);
-            StringBuilder sb = new StringBuilder();
-            while (m.find()) {
-                String name = m.group(1).trim();
-                String plain = plain(name);
-                if (plain == null) {
-                    throw new BizException("节点「" + nodeId + "」引用了未配置的凭据「" + name
-                            + "」：请先在画布的「凭据」里添加（值加密保存，不会写进 DSL）");
-                }
-                if (!plain.isEmpty() && !values.contains(plain)) values.add(plain);
-                m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(plain));
-            }
-            m.appendTail(sb);
-            return sb.toString();
-        }
-
-        /** 脱敏：把本次用到的明文替换为 ****（trace 与报错出口专用） */
-        String redact(String s) {
-            if (s == null || values.isEmpty()) return s;
-            String out = s;
-            for (String v : values) out = out.replace(v, "****");
-            return out;
-        }
-    }
 
     /**
      * 节点体内的身份与配置重放：线程上已有**同一**身份（顺序执行=触发线程）则不动；

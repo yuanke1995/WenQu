@@ -255,8 +255,8 @@
     <suppress files="[\\/]service[\\/]UserConfigService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]UserRoleService\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]service[\\/]WebPushNotifier\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]WorkflowEngine\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]WorkflowService\.java\z" checks="FileLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
+    <suppress files="[\\/]service[\\/]WorkflowEngine\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
+    <suppress files="[\\/]service[\\/]WorkflowService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]WorkflowValidator\.java\z" checks="MethodLength|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
 
     <!-- service/httptool -->
