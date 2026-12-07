@@ -20,7 +20,6 @@ import pluginVue from 'eslint-plugin-vue'
 const GRANDFATHERED = [
   // 超大文件（只超行数，没有其它错误）
   'src/components/ApiKeysPanel.vue',
-  'src/views/SkillsPage.vue',
 
   // 由 `eslint . -f json` 实测生成：本次引入规则前就已存在违规的 96 个文件。
   // 这些文件只豁免本次引入的规则，其它规则照常生效；重构后逐个删除对应行。
@@ -85,8 +84,6 @@ const GRANDFATHERED = [
   'src/utils/previewStage.js',
   'src/utils/setupGuide.js',
   'src/views/KnowledgeBasePage.vue',
-  'src/views/MarketplacePage.vue',
-  'src/views/McpPanel.vue',
   'src/views/ShareChatPage.vue',
   'src/views/TenantApplyPage.vue',
   'src/views/WorkflowPanel.vue',

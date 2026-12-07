@@ -1,0 +1,134 @@
+.head-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.head-search { width: 300px; }
+.head-search-ic { color: var(--app-text3); font-size: 12px; }
+.key-empty { text-align: center; padding: 40px 20px; }
+.key-empty-title { font-weight: 600; margin-bottom: 6px; }
+.key-empty-desc { font-size: 13px; color: var(--app-text3); line-height: 1.7; max-width: 560px; margin: 0 auto 14px; }
+.key-empty-ops { display: flex; justify-content: center; gap: 8px; }
+.key-tag { font-size: 11px; flex: none; line-height: 18px; }
+.key-modal-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 18px; }
+
+/* 页签条：与成员/权限管理页同形态（a-tabs 只当导航，内容区在下方按 tab 渲染） */
+.mk-tabs { flex: none; background: var(--app-panel); }
+.mk-tabs :deep(.ant-tabs-nav) { margin: 0; padding: 0 20px; background: var(--app-panel); }
+.mk-tabs :deep(.ant-tabs-nav::before) { border-color: var(--app-border); }
+.mk-tabs :deep(.ant-tabs-tab) { font-size: 13px; padding: 10px 0; }
+.mk-tabs :deep(.ant-tabs-tab-active) { font-weight: 600; }
+.mk-tab { display: inline-flex; align-items: center; }
+/* 全局搜索时结果跨类型，页签不参与筛选：隐藏选中态，避免「MCP 高亮却显示工作流结果」的误导 */
+.mk-tabs.is-searching :deep(.ant-tabs-tab-active) .mk-tab { color: var(--app-text); font-weight: 400; }
+.mk-tabs.is-searching :deep(.ant-tabs-tab-active) .mk-badge { background: var(--app-accent-weak); color: var(--app-text3); }
+.mk-tabs.is-searching :deep(.ant-tabs-ink-bar) { display: none; }
+.mk-badge { font-style: normal; font-size: 11px; line-height: 16px; margin-left: 6px; padding: 0 6px;
+  border-radius: 999px; background: var(--app-accent-weak); color: var(--app-text3); }
+.mk-tabs :deep(.ant-tabs-tab-active) .mk-badge { background: var(--app-accent); color: #fff; }
+
+/* 工具行：统一 8px 间隔，控件 24-26px，避免输入框底边被裁切 */
+.mk-toolbar { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; }
+.mk-sort { width: 116px; flex: none; }
+.mk-chip-row { display: flex; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+.mk-chip { height: 24px; display: inline-flex; align-items: center; padding: 0 10px; flex: none;
+  border: 1px solid var(--app-border); border-radius: 999px; background: var(--app-panel);
+  font-size: 11px; color: var(--app-text2); cursor: pointer; white-space: nowrap; }
+.mk-chip:hover { color: var(--app-accent); border-color: var(--app-accent-border); }
+.mk-chip.on { border-color: var(--app-accent-border); background: var(--app-accent-weak);
+  color: var(--app-accent); font-weight: 500; }
+.mk-search-hint { padding-bottom: 10px; font-size: 12px; color: var(--app-text3); }
+.mk-search-hint b { color: var(--app-text); font-weight: 600; }
+/* 我安装的：汇总条（数量与侧栏红点同源） */
+.mk-summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px;
+  background: var(--app-accent-weak); border: 1px solid var(--app-accent-border); border-radius: 8px; }
+.mk-summary-text { font-size: 13px; color: var(--app-text); }
+.mk-summary-text b { color: var(--app-accent); font-weight: 600; }
+/* 我的上架：安装趋势 + 最近安装人 */
+.mk-stats { margin-bottom: 8px; }
+.mk-stats-line { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--app-text3); }
+.mk-stats-line b { color: var(--app-text2); font-weight: 600; }
+.mk-spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; flex: 1; min-width: 0; overflow: hidden; }
+.mk-spark i { width: 3px; flex: none; border-radius: 1px; background: var(--app-accent); opacity: .75; }
+.mk-installers { display: flex; gap: 4px; margin-top: 6px; }
+.mk-ava { width: 18px; height: 18px; border-radius: 50%; background: var(--app-panel-2); color: var(--app-text2);
+  font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* 卡片网格：1600 宽三列，窄屏两列/单列 */
+.mk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+@media (max-width: 1360px) { .mk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 980px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
+.mk-card { display: flex; flex-direction: column; min-height: 172px; padding: 13px 15px 12px; }
+.mk-card:hover { border-color: var(--app-accent-border); }
+.mk-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mk-type-icon { flex: none; width: 18px; height: 18px; border-radius: 4px; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 11px; }
+.mk-type-icon.skill { background: var(--app-panel-2); color: var(--app-text2); }
+.mk-type-icon.agent { background: var(--app-ok-weak); color: var(--app-ok); }
+.mk-type-icon.workflow { background: var(--app-warn-weak); color: var(--app-warn-text); }
+.mk-type-icon.mcp { background: #f3e8ff; color: #7c3aed; }
+html[data-theme='dark'] .mk-type-icon.mcp { background: #2a2140; color: #b69cff; }
+.mk-card-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-card-desc { font-size: 12px; color: var(--app-text3); line-height: 19px; margin: 7px 0; height: 38px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mk-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.mk-tag { border: 0; background: var(--app-panel-2); color: var(--app-text2); border-radius: 999px;
+  padding: 1px 8px; font-size: 11px; line-height: 18px; cursor: pointer; }
+.mk-tag:hover { color: var(--app-accent); }
+.mk-card-meta { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--app-text3);
+  margin-bottom: 8px; white-space: nowrap; overflow: hidden; }
+.mk-author { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-ver { background: var(--app-panel-2); border-radius: 999px; padding: 0 7px; line-height: 17px;
+  color: var(--app-text2); font-size: 10px; flex: none; }
+.mk-ver.delta { background: var(--app-accent-weak); color: var(--app-accent); }
+.mk-note { font-size: 11px; color: var(--app-text3); }
+/* MCP 目录条目：官方描边徽标（区别于普通 pill 的实心底） */
+.mk-official { border: 1px solid var(--app-accent); color: var(--app-accent); background: transparent; }
+/* MCP 地址行：传输类型等宽 pill + 等宽地址（一眼可辨装的是什么） */
+.mk-url-row { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 6px; }
+.mk-transport { flex: none; font-family: var(--app-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10.5px; line-height: 17px; padding: 0 6px; border-radius: 3px;
+  background: var(--app-panel-2); color: var(--app-text3); }
+.mk-url { min-width: 0; flex: 1; font-family: var(--app-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px; color: var(--app-text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* MCP 详情弹窗：认证提醒常驻条 */
+.mk-auth-note { margin-top: 10px; padding: 9px 11px; border: 1px solid #f0dfb6; background: #faf3e6;
+  border-radius: 8px; font-size: 12px; line-height: 1.7; color: #a3691b; }
+html[data-theme='dark'] .mk-auth-note { border-color: rgba(240, 223, 182, .25); background: rgba(250, 243, 230, .08); }
+.mk-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: auto;
+  border-top: 1px dashed var(--app-border); padding-top: 6px; }
+.app-link-btn.accent { color: var(--app-accent); font-weight: 600; }
+.app-link-btn:disabled { opacity: .55; cursor: not-allowed; }
+.mk-foot-hint { font-size: 12px; color: var(--app-text3); line-height: 1.7; margin: 4px 0 0; }
+.mk-load-more { display: flex; justify-content: center; margin: 2px 0 6px; }
+
+/* 全局搜索结果：按类型分组的紧凑行 */
+.mk-res-group { margin-bottom: 14px; }
+.mk-res-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 7px; }
+.mk-res-head .t { font-size: 12px; font-weight: 600; color: var(--app-text); }
+.mk-res-head .n { font-size: 11px; color: var(--app-text3); }
+.mk-res-more { margin-left: auto; border: none; background: transparent; padding: 0;
+  font-size: 11.5px; color: var(--app-accent); cursor: pointer; }
+.mk-res-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px;
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 8px; margin-bottom: 6px; }
+.mk-res-main { flex: 1; min-width: 0; }
+.mk-res-name { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--app-text); }
+.mk-res-name .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-res-desc { margin-top: 2px; font-size: 11.5px; color: var(--app-text3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-res-meta { flex: none; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--app-text3); }
+.mk-res-act { flex: none; display: flex; align-items: center; gap: 10px; }
+
+.mk-view-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; color: var(--app-text3); margin-bottom: 8px; }
+.mk-view-tabs { display: flex; gap: 14px; border-bottom: 1px solid var(--app-border); padding-bottom: 6px; margin-bottom: 8px; }
+.mk-view-tabs .app-link-btn { position: relative; color: var(--app-text3); padding-bottom: 4px; }
+.mk-view-tabs .app-link-btn.on { color: var(--app-accent); font-weight: 600; }
+.mk-view-tabs .app-link-btn.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -7px;
+  height: 2px; border-radius: 1px; background: var(--app-accent); }
+.mk-view-body { max-height: 52vh; overflow-y: auto; border: 1px solid var(--app-border); border-radius: 6px; padding: 12px 14px; }
+.mk-versions { border: 1px solid var(--app-border); border-radius: 8px; max-height: 52vh; overflow-y: auto;
+  padding: 2px 12px; }
+.mk-versions-empty { padding: 18px; text-align: center; font-size: 12px; color: var(--app-text3); }
+.mk-version { padding: 9px 0; border-bottom: 1px dashed var(--app-border); }
+.mk-version:last-child { border-bottom: 0; }
+.mk-version-head { display: flex; align-items: baseline; gap: 8px; }
+.mk-version-no { font-size: 12px; font-weight: 600; color: var(--app-text); }
+.mk-version-date { font-size: 11px; color: var(--app-text3); }
+.mk-version-note { margin-top: 3px; font-size: 12px; line-height: 1.7; color: var(--app-text2); white-space: pre-wrap; }
+.mk-version-note.muted { color: var(--app-text3); }
