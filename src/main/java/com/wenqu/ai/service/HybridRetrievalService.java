@@ -294,7 +294,7 @@ public class HybridRetrievalService {
 
         // 3. 批量加载向量命中的知识块元数据（一次 selectBatchIds 替代逐条 selectById）+ 不可召回文档集合
         Map<String, Knowledge> kidMap = eligibility.loadKnowledgeBatch(vectorDocs);
-        Set<String> blockedDocIds = keywordRecall.loadNonRetrievableDocIds(kidMap);
+        Set<String> blockedDocIds = eligibility.loadNonRetrievableDocIds(kidMap);
 
         // 4. 资格过滤（**晚绑定**：召回后才判，只查「本轮命中的那些文档」）
         //    若召回前全表扫 c_ai_document 算不可见集合，文档量涨上去就是每问一次全表，
@@ -931,15 +931,27 @@ public class HybridRetrievalService {
     }
 
     public List<Knowledge> keywordSearch(String query, RetrievalDiag diag) {
-        return keywordRecall.keywordSearch(query, diag);
+        return keywordRecall.keywordSearch(query, adapter(diag));
     }
 
     public List<Knowledge> keywordSearch(String query, RetrievalDiag diag, int limit) {
-        return keywordRecall.keywordSearch(query, diag, limit);
+        return keywordRecall.keywordSearch(query, adapter(diag), limit);
     }
 
     public List<Knowledge> keywordSearch(String query, RetrievalDiag diag, int limit, RetrievalFilter filter) {
-        return keywordRecall.keywordSearch(query, diag, limit, filter);
+        return keywordRecall.keywordSearch(query, adapter(diag), limit, filter);
     }
+
+    /** RetrievalDiag → 关键词诊断回调适配（null 安全）。 */
+    private static KeywordRecallService.Diagnostics adapter(RetrievalDiag diag) {
+        if (diag == null) return null;
+        return new KeywordRecallService.Diagnostics() {
+            @Override public void keywordEngine(String engine) { diag.keywordEngine(engine); }
+            @Override public void keywordFailed() { diag.keywordFailed(); }
+            @Override public void keywordBusy() { diag.keywordBusy(); }
+            @Override public void keywordFallback() { diag.keywordFallback(); }
+        };
+    }
+
 
 }

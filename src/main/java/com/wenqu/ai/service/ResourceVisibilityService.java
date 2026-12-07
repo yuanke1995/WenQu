@@ -50,6 +50,13 @@ public class ResourceVisibilityService {
         public static final Principal SYSTEM = new Principal(
                 com.wenqu.ai.util.RequestUser.SYSTEM, null, "system");
         public boolean superadmin() { return "superadmin".equals(role); }
+
+        /** 从登录态派生当前操作者（唯一入口，避免各处手抄 uid/dept/role 三连）。 */
+        public static Principal current() {
+            return new Principal(com.wenqu.ai.util.RequestUser.uid(),
+                    com.wenqu.ai.util.RequestUser.departmentId(),
+                    com.wenqu.ai.util.RequestUser.role());
+        }
     }
 
     private final RoleDataScopeMapper roleDataScopeMapper;

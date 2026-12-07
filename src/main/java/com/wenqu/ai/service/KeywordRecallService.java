@@ -30,11 +30,18 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class KeywordRecallService {
 
+    /** 关键词路诊断回调（解耦 RetrievalDiag 的具体类型，只暴露关键词需要的四个信号）。 */
+    public interface Diagnostics {
+        void keywordEngine(String engine);
+        void keywordFailed();
+        void keywordBusy();
+        void keywordFallback();
+    }
+
     private final KeywordExtractor keywordExtractor;
     private final KeywordIndexService keywordIndexService;
+    private final KnowledgeChunkLoader chunkLoader;
     private final ConfigService configService;
-    /** 非生效文档过滤（与向量路同口径，资格判定唯一出口） */
-    private final RetrievalEligibilityService eligibility;
 
     private long keywordTimeoutMs() { return configService.getInt("retrieval.keywordTimeoutMs", 800); }
     private int keywordLimit() { return configService.getInt("retrieval.keywordLimit", 20); }
@@ -75,7 +82,7 @@ public class KeywordRecallService {
     }
 
     /** 带诊断的关键词检索（fail-loud：Meili 不可用/降级 MySQL/繁忙跳过写入 diag） */
-    public List<Knowledge> keywordSearch(String query, HybridRetrievalService.RetrievalDiag diag) {
+    public List<Knowledge> keywordSearch(String query, Diagnostics diag) {
         return keywordSearch(query, diag, 0);
     }
 
@@ -83,7 +90,7 @@ public class KeywordRecallService {
      * 带诊断 + 指定召回上限的关键词检索。{@code limit}<=0 时回落 {@link #keywordLimit()}
      * （显式线程覆盖仍生效）；主检索链路传按轮解析的库级值（参与库最大值）。
      */
-    public List<Knowledge> keywordSearch(String query, HybridRetrievalService.RetrievalDiag diag, int limit) {
+    public List<Knowledge> keywordSearch(String query, Diagnostics diag, int limit) {
         return keywordSearch(query, diag, limit, RetrievalFilter.NONE);
     }
 
@@ -95,7 +102,7 @@ public class KeywordRecallService {
      * {@code doc_id IN (SELECT ...)}，让 {@code LIMIT} 作用在过滤之后，是精确的。
      * 代价是 LIKE 更慢，但有 {@code keywordTimeoutMs} 兜底；这条取舍写进 diag 供面板展示。
      */
-    public List<Knowledge> keywordSearch(String query, HybridRetrievalService.RetrievalDiag diag, int limit, RetrievalFilter filter) {
+    public List<Knowledge> keywordSearch(String query, Diagnostics diag, int limit, RetrievalFilter filter) {
         List<String> terms = keywordExtractor.extract(query);
         if (terms.isEmpty()) return List.of();
         // LIMIT 必须在调用线程求值：supplyAsync 内跑在 commonPool 线程，ThreadLocal 参数覆盖（评估扫参）传不进去
@@ -141,14 +148,14 @@ public class KeywordRecallService {
         for (KeywordIndexService.ScoredId s : scored) scoreById.put(s.id(), s.score());
         Map<String, Knowledge> byId = loadByIds(scoreById.keySet());
         if (byId.isEmpty()) return List.of();
-        Set<String> blockedDocIds = eligibility.loadNonRetrievableDocIds(byId);
+        Set<String> blockedDocIds = chunkLoader.loadNonRetrievableDocIds(byId);
         return keepScoredHits(scoreById, byId, blockedDocIds, terms, limit);
     }
 
     /** 平台视图批量载回知识块（失败返回空表并降级）。 */
     private Map<String, Knowledge> loadByIds(Set<String> ids) {
         try {
-            return eligibility.loadByIds(ids);
+            return chunkLoader.loadByIds(ids);
         } catch (Exception e) {
             log.warn("[Keyword] 批量载回知识块失败，降级 MySQL: {}", e.getMessage());
             return Map.of();
@@ -194,7 +201,7 @@ public class KeywordRecallService {
     }
 
     /** 带诊断的 MySQL 关键词召回（fail-loud：繁忙/超时跳过整路写入 diag） */
-    private List<Knowledge> keywordSearchMysql(List<String> terms, int limit, HybridRetrievalService.RetrievalDiag diag) {
+    private List<Knowledge> keywordSearchMysql(List<String> terms, int limit, Diagnostics diag) {
         return keywordSearchMysql(terms, limit, diag, RetrievalFilter.NONE);
     }
 
@@ -202,7 +209,7 @@ public class KeywordRecallService {
      * 带元数据过滤的 MySQL 关键词召回：条件拼进 {@code doc_id IN (SELECT ...)} 子查询，
      * 让 {@code LIMIT} 作用在过滤之后——这是「标签收窄后结果变少」的根治点，而不是召回后再剔。
      */
-    private List<Knowledge> keywordSearchMysql(List<String> terms, int limit, HybridRetrievalService.RetrievalDiag diag,
+    private List<Knowledge> keywordSearchMysql(List<String> terms, int limit, Diagnostics diag,
                                                RetrievalFilter filter) {
         RetrievalFilter f = filter == null ? RetrievalFilter.NONE : filter;
         Future<List<Knowledge>> future;
@@ -236,7 +243,7 @@ public class KeywordRecallService {
                 wrapper.last("LIMIT " + limit);
                 // 平台视图查询：可见性已由 doc_id IN (生效/可见文档) 谓词在 SQL 里强制，
                 // 租户闸不能再按当前租户滤掉 tenant_id=default 的官方手册块。
-                List<Knowledge> hits = eligibility.selectKnowledge(wrapper);
+                List<Knowledge> hits = chunkLoader.selectKnowledge(wrapper);
                 if (hits.isEmpty()) return hits;
                 return scoreKeywordHits(hits, terms);
             });

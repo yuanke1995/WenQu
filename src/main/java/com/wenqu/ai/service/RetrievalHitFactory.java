@@ -23,7 +23,7 @@ public final class RetrievalHitFactory {
      * 与直接命中该块的可引用性完全一致
      */
     public static HybridRetrievalService.Hit buildAugHit(Document doc, Knowledge k, String kid, double score, String kbId) {
-        String docId = metadataDocId(doc);
+        String docId = RetrievalEligibilityService.metadataDocId(doc);
         if (docId == null || docId.isEmpty()) {
             docId = k.getDocId() == null ? "" : String.valueOf(k.getDocId());
         }
@@ -34,7 +34,7 @@ public final class RetrievalHitFactory {
     }
     public static HybridRetrievalService.Hit buildHit(Document doc, Knowledge k, String kid, double score, String kbId) {
         Map<String, Object> md = doc.getMetadata();
-        String docId = metadataDocId(doc);
+        String docId = RetrievalEligibilityService.metadataDocId(doc);
         String title = md.get("title") == null ? "" : String.valueOf(md.get("title"));
         List<String> images = imagesFromMd(md);
         Integer chunkIndex = null;

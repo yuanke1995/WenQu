@@ -49,7 +49,7 @@ class WebSearchPersonalLayerTest {
     private Map<String, String> platform = new HashMap<>();
 
     private ConfigService stub() {
-        return new ConfigService(null, null, null, null, null, null, null, null) {
+        return new ConfigService(null, null, null, null, null, null, null, null, null) {
             @Override
             public String get(String key) {
                 Map<String, String> ov = currentUserOverrides();
@@ -114,7 +114,7 @@ class WebSearchPersonalLayerTest {
         platform.put("webSearch.enabled", "true");
         // USER_OVERRIDE 是 ConfigService 的 static ThreadLocal：上一测试残留的个人覆盖必须清掉，
         // 否则「个人未设置」用例会被前一个用例的 custom 配置污染
-        new ConfigService(null, null, null, null, null, null, null, null).clearUserOverrides();
+        new ConfigService(null, null, null, null, null, null, null, null, null).clearUserOverrides();
     }
 
     private String base() {

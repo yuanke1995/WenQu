@@ -59,7 +59,7 @@ class RerankProbeAuthTest {
                 return new ModelRoute("p1", baseUrl, KEY, null, null, "BAAI/bge-reranker-v2-m3", "rerank");
             }
         };
-        ConfigService config = new ConfigService(null, null, null, null, null, null, null, null) {
+        ConfigService config = new ConfigService(null, null, null, null, null, null, null, null, null) {
             @Override
             public String get(String key) {
                 return null;

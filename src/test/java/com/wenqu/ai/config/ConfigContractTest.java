@@ -26,6 +26,8 @@ class ConfigContractTest {
 
     private static final Path SCHEMA = Path.of("src", "main", "resources", "config-schema.json");
     private static final Path CONFIG_SERVICE = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "ConfigService.java");
+    /** 默认值种子表已从 ConfigService.defaults() 抽到独立协作者，契约测试随源码位置同步。 */
+    private static final Path CONFIG_DEFAULTS_SEEDER = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "ConfigDefaultsSeeder.java");
 
     /** 设置页不可见、但仍是运行时默认值的键（隐藏调参 / env 部署项）。新增必须在这里登记。 */
     private static final Set<String> HIDDEN_DEFAULTS = Set.of(
@@ -247,7 +249,7 @@ class ConfigContractTest {
 
     private static Set<String> allDefaultsPutKeys() throws Exception {
         Matcher m = Pattern.compile("d\\.put\\(\\s*\"([^\"]+)\"")
-                .matcher(defaultsBlock(Files.readString(CONFIG_SERVICE)));
+                .matcher(seederDefaultsBlock(Files.readString(CONFIG_DEFAULTS_SEEDER)));
         Set<String> keys = new LinkedHashSet<>();
         while (m.find()) keys.add(m.group(1));
         return keys;
@@ -266,10 +268,47 @@ class ConfigContractTest {
 
     private static Map<String, String> literalDefaults() throws Exception {
         Matcher m = Pattern.compile("d\\.put\\(\\s*\"([^\"]+)\"\\s*,\\s*\"([^\"]*)\"\\s*\\)")
-                .matcher(defaultsBlock(Files.readString(CONFIG_SERVICE)));
+                .matcher(seederDefaultsBlock(Files.readString(CONFIG_DEFAULTS_SEEDER)));
         Map<String, String> out = new LinkedHashMap<>();
         while (m.find()) out.put(m.group(1), m.group(2));
         return out;
+    }
+
+    /** 拼接 seed() 与全部 seedPartN() 的方法体（d.put 可能分散在多个私有方法里）。 */
+    private static String seederDefaultsBlock(String src) {
+        StringBuilder sb = new StringBuilder();
+        for (String sig : new String[] {"public Map<String, String> seed() {"}) {
+            sb.append(methodBlock(src, sig));
+        }
+        for (int i = 1; i <= 9; i++) {
+            String sig = "private void seedPart" + i + "(Map<String, String> d) {";
+            if (src.contains(sig)) sb.append(methodBlock(src, sig));
+        }
+        return sb.toString();
+    }
+
+    /** 按方法签名截取从 { 到匹配 } 的块。 */
+    private static String methodBlock(String src, String sig) {
+        int decl = src.indexOf(sig);
+        assertThat(decl).as("找不到方法 " + sig).isGreaterThanOrEqualTo(0);
+        int open = src.indexOf('{', decl);
+        int depth = 0;
+        boolean inStr = false, inChar = false, inLine = false, inBlock = false;
+        for (int i = open; i < src.length(); i++) {
+            char c = src.charAt(i);
+            char n = i + 1 < src.length() ? src.charAt(i + 1) : '\0';
+            if (inLine) { if (c == '\n') inLine = false; continue; }
+            if (inBlock) { if (c == '*' && n == '/') { inBlock = false; i++; } continue; }
+            if (inStr) { if (c == '\\') i++; else if (c == '"') inStr = false; continue; }
+            if (inChar) { if (c == '\\') i++; else if (c == '\'') inChar = false; continue; }
+            if (c == '/' && n == '/') { inLine = true; i++; }
+            else if (c == '/' && n == '*') { inBlock = true; i++; }
+            else if (c == '"') inStr = true;
+            else if (c == '\'') inChar = true;
+            else if (c == '{') depth++;
+            else if (c == '}') { depth--; if (depth == 0) return src.substring(open, i + 1); }
+        }
+        throw new IllegalStateException("方法未闭合: " + sig);
     }
 
     private static String defaultsBlock(String src) {

@@ -42,7 +42,7 @@ class CustomSearchProviderTest {
                 "webSearch.customUrlPath", "url",
                 "webSearch.customSnippetPath", "content"));
         merged.putAll(cfg);
-        ConfigService stub = new ConfigService(null, null, null, null, null, null, null, null) {
+        ConfigService stub = new ConfigService(null, null, null, null, null, null, null, null, null) {
             @Override
             public String get(String key) {
                 String v = merged.get(key);

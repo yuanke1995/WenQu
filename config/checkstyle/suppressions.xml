@@ -174,7 +174,7 @@
     <suppress files="[\\/]service[\\/]ChatAttachmentService\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]service[\\/]ChatRunBus\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]ChatService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]ConfigService\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
+    <suppress files="[\\/]service[\\/]ConfigService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]ConversationSearchService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]DashboardService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]DeploymentSecrets\.java\z" checks="ClassFanOutComplexity"/>
