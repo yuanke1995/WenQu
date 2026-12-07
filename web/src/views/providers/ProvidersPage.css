@@ -1,0 +1,292 @@
+/* 页头统计（与技能 / MCP 面板同款）：数字加重、小字说明 */
+.head-count { font-size: 12px; color: var(--app-text2); white-space: nowrap; }
+.head-count b { color: var(--app-text); font-weight: 600; }
+/* 批量操作区（页头最右，分隔线与常规按钮划清界限）：开关恒在最右、进出模式位置不动 */
+.batch-group { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--app-border); }
+.batch-on { color: var(--app-accent); border-color: var(--app-accent); }
+.batch-del { color: var(--app-danger); }
+.pv-check { flex: none; }
+/* 内边距/滚动由 .app-page-body 提供（与智能体/技能/MCP 同一套骨架），此处只放网格与卡片细节 */
+.pv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+/* 卡片改纵向 flex：同一行里各卡内容行数不同（额度条/备注有无），操作按钮统一沉到卡片底部对齐 */
+.pv-card { padding: 14px 16px; display: flex; flex-direction: column; }
+.pv-head { display: flex; align-items: center; gap: 12px; }
+.pv-title { flex: 1; min-width: 0; }
+.pv-name { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.pv-disabled-tag { font-size: 11px; line-height: 16px; }
+.pv-owner-tag { font-size: 11px; line-height: 16px; }
+.pv-url {
+  font-size: 12px; color: var(--app-text3, var(--app-text3));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pv-models { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
+.pv-type-tag { font-size: 11px; line-height: 20px; margin-inline-end: 0; }
+/* 单元格内一组 tag：flex 换行 + gap，纵向不压叠 */
+.pv-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pv-none { color: var(--app-text3, var(--app-text3)); font-size: 12px; }
+.pv-remark { margin-top: 6px; font-size: 12px; color: var(--app-text3, var(--app-text3)); }
+.pv-actions { margin-top: auto; padding-top: 10px; display: flex; gap: 4px; }
+.pv-empty { text-align: center; padding: 40px 20px; }
+.pv-empty-title { font-weight: 600; margin-bottom: 6px; }
+.pv-empty-desc { color: var(--app-text3, var(--app-text3)); font-size: 13px; max-width: 520px; margin: 0 auto; }
+.pv-hint { font-size: 12px; color: var(--app-text3, var(--app-text3)); }
+/* ==================== 额度不足标记与被引用清单 ====================
+   样式一律走 --app-* token，亮/暗主题自动跟随（暗色下 --app-danger-weak 是深棕底而非浅粉）。 */
+.pv-quota-tag { font-size: 11px; line-height: 18px; margin-inline-end: 0; }
+.pv-quota-bar {
+  margin-top: 8px; padding: 7px 9px;
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--app-danger-border); border-radius: 8px;
+  background: var(--app-danger-weak);
+}
+.pv-quota-msg {
+  flex: 1; min-width: 0; font-size: 12px; color: var(--app-danger-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 停用后仍有人在用的常驻提醒条：琥珀档（额度不足是「坏了」=红，这一条是「你停用完了但没改干净」） */
+.pv-refs-bar {
+  margin-top: 8px; padding: 7px 9px;
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--app-warn-border); border-radius: 8px;
+  background: var(--app-warn-weak);
+}
+.pv-refs-msg {
+  flex: 1; min-width: 0; font-size: 12px; color: var(--app-warn-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pv-refs-error {
+  padding: 14px 0; text-align: center; font-size: 13px; color: var(--app-danger-text);
+}
+.pv-refs-head { font-size: 13px; color: var(--app-text2, var(--app-text2)); margin-bottom: 10px; }
+.pv-refs-empty {
+  padding: 18px 0; text-align: center; font-size: 13px;
+  color: var(--app-text3, var(--app-text3));
+}
+.pv-refs-list { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.pv-ref-item {
+  padding: 8px 10px; border: 1px solid var(--app-border, var(--app-border));
+  border-radius: 8px; background: var(--app-panel-2);
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  column-gap: 10px; row-gap: 2px;
+}
+.pv-ref-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pv-ref-kind { font-size: 11px; line-height: 18px; margin-inline-end: 0; flex: none; }
+.pv-ref-name {
+  font-size: 13px; color: var(--app-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pv-ref-hint {
+  grid-column: 1; font-size: 11px; color: var(--app-text3, var(--app-text3));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pv-ref-go { grid-column: 2; grid-row: 1 / span 2; flex: none; }
+.pv-ref-note {
+  grid-column: 2; grid-row: 1 / span 2; font-size: 11px; color: var(--app-text3, var(--app-text3));
+}
+/* 弹窗底部的反悔出口：与上面的清单分开，避免读成「这也是要改的一处」 */
+.pv-refs-foot {
+  margin-top: 12px; padding-top: 10px; display: flex; align-items: center; gap: 8px;
+  border-top: 1px solid var(--app-border, var(--app-border));
+}
+.pv-refs-foot button[disabled] { opacity: .55; cursor: not-allowed; }
+.pv-refs-foot-hint { font-size: 11px; color: var(--app-text3, var(--app-text3)); }
+/* API Key 的掩码与眼睛按钮：掩码靠 CSS，浏览器就不会把它识别成密码框 */
+.pv-secret.is-masked :deep(input) { -webkit-text-security: disc; }
+.pv-secret-eye { display: inline-flex; color: var(--app-text3, var(--app-text3)); cursor: pointer; }
+.pv-secret-eye:hover { color: var(--app-text2, var(--app-text2)); }
+.pv-icon-picker {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  max-height: 132px; overflow-y: auto; padding: 2px;
+}
+.pv-icon-cell {
+  width: 30px; height: 30px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.pv-icon-cell:hover { background: #f0f2f5; }
+.pv-icon-cell.active { border-color: var(--app-accent); background: #e6f4ff; }
+/* ==================== 新建/编辑弹窗：品牌快捷区 / 图标弱化行 / footer ==================== */
+/* 品牌快捷区：弹窗第一入口，点一下自动填名称、图标与网关地址（弱底弱框，不抢必填字段的视线） */
+.pv-brand-zone {
+  margin-bottom: 16px; padding: 10px 12px;
+  border-radius: 8px; background: var(--app-panel-2);
+}
+.pv-brand-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.pv-brand-label { font-size: 13px; font-weight: 600; color: var(--app-text); }
+.pv-brand-hint { font-size: 12px; color: var(--app-text3); }
+.pv-brand-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-brand-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 12px 3px 6px; border-radius: 999px;
+  border: 1px solid var(--app-border); background: var(--app-panel);
+  color: var(--app-text); font-size: 12px; cursor: pointer;
+}
+.pv-brand-chip:hover { border-color: var(--app-accent); }
+.pv-brand-chip.on { border-color: var(--app-accent); color: var(--app-accent); background: var(--app-accent-weak); }
+.pv-brand-chip.ghost { padding: 3px 12px; background: transparent; color: var(--app-text3); }
+/* 图标弱化成一行：虚线框示意「这是可选项」，左侧预览即当前生效图标 */
+.pv-icon-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 10px; border: 1px dashed var(--app-border); border-radius: 8px;
+}
+.pv-icon-row-text {
+  flex: 1; min-width: 0; font-size: 12px; color: var(--app-text3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* footer：测试连接贴左与保存并列，结果就地显示（超长省略，title 看全文） */
+.pv-edit-foot { display: flex; align-items: center; gap: 8px; }
+.pv-edit-foot > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-edit-foot-acts { margin-left: auto; display: flex; gap: 8px; flex: none; }
+.pv-test-ok { color: var(--app-ok, var(--app-ok)); font-size: 12px; margin-left: 8px; }
+.pv-test-err { color: var(--app-danger); font-size: 12px; margin-left: 8px; }
+.pv-row-actions { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.app-link-btn.t-ok { color: var(--app-ok, var(--app-ok)); }
+.app-link-btn.t-bad { color: var(--app-danger); }
+.pv-probe-chip.ok { color: var(--app-ok, var(--app-ok)); background: #f6ffed; }
+.pv-probe-chip.bad { color: var(--app-danger); background: #fff1f0; }
+.pv-advanced { margin: 0 0 8px; }
+.pv-models-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pv-candidates {
+  border: 1px solid var(--app-code-inline-bg); border-radius: 8px;
+  padding: 8px 10px; margin-bottom: 10px;
+}
+.pv-candidates-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; }
+.pv-candidate-search { width: 220px; }
+.pv-candidate-list { max-height: 240px; overflow-y: auto; }
+.pv-candidate {
+  display: flex; align-items: center; gap: 8px;
+  padding: 3px 2px; font-size: 13px;
+}
+.pv-candidate:hover { background: var(--app-panel-2); }
+.pv-candidate-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-models-footer { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+.app-btn.primary { background: var(--app-accent); color: #fff; }
+
+/* ==================== 模型管理表格速览列 ==================== */
+.pm-mid { min-width: 0; }
+.pm-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-display { font-size: 12px; color: var(--app-text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-ctx { font-size: 12px; color: var(--app-text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ==================== 模型配置表单弹窗（对齐 ZCode：全宽字段 + ? 提示 + 高级折叠） ==================== */
+.pm-form { padding-top: 2px; }
+.pm-field { margin-bottom: 14px; }
+.pm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.pm-label {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 13px; color: var(--app-text2); margin-bottom: 6px;
+}
+.pm-q { color: var(--app-text3); font-size: 13px; cursor: help; }
+.pm-hint { font-size: 12px; color: var(--app-text3); line-height: 1.6; margin: -4px 0 12px; }
+.pm-hint-bad { color: var(--app-danger); }
+.pm-advanced { margin: 2px 0 0; }
+.pm-advanced :deep(.ant-collapse-header) { padding: 8px 0; font-size: 13px; color: var(--app-text2); }
+.pm-advanced :deep(.ant-collapse-content-box) { padding: 4px 0 0 !important; }
+.pm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-chips :deep(.ant-tag-checkable) {
+  margin: 0; padding: 1px 10px; font-size: 12px; line-height: 20px;
+  border: 1px solid var(--app-border); border-radius: 6px; color: var(--app-text3);
+}
+.pm-chips :deep(.ant-tag-checkable-checked) {
+  border-color: var(--app-accent); color: var(--app-accent); background: light-dark(#e6f4ff, #1e2636);
+}
+/* 思考参数映射：方言解析结果 + 档位覆盖表 */
+.pm-dialect-now { font-size: 12px; color: var(--app-text3); margin-top: 6px; }
+.pm-dialect-now b { color: var(--app-text2); font-weight: 500; }
+.pm-dialect-warn {
+  font-size: 12px; line-height: 1.6; margin: -6px 0 14px; padding: 7px 10px; border-radius: 6px;
+  color: var(--app-danger-text); background: var(--app-danger-weak, light-dark(#fff2f0, #33201c));
+  border: 1px solid var(--app-danger-border, light-dark(#ffccc7, #5a342a));
+}
+.pm-map { width: 100%; border-collapse: collapse; border: 1px solid var(--app-border); border-radius: 8px; }
+.pm-map th {
+  font-size: 12px; font-weight: 400; color: var(--app-text2); text-align: left;
+  padding: 6px 8px; background: var(--app-panel-2); border-bottom: 1px solid var(--app-border);
+}
+.pm-map td { padding: 6px 8px; border-bottom: 1px solid var(--app-border); vertical-align: middle; }
+.pm-map tr:last-child td { border-bottom: none; }
+.pm-map-lv { font-size: 13px; color: var(--app-text); }
+.pm-map-code { display: block; font-size: 11px; color: var(--app-text3); }
+.pm-map-ov { font-size: 11px; color: var(--app-accent); margin-right: 4px; }
+.pm-map-fl { font-size: 11px; color: var(--app-text3); }
+.pm-map :deep(.ant-input-affix-wrapper-sm), .pm-map :deep(.ant-input-sm) { font-size: 12px; }
+.pm-map :deep(.ant-input-number-sm) { width: 100%; font-size: 12px; }
+.pm-footer { display: flex; align-items: center; }
+.pm-footer-actions { margin-left: auto; display: flex; gap: 8px; }
+
+/* ==================== 列表页骨架升级：工具栏 / 状态点 / 模型 chips / meta 行 ==================== */
+/* 配置引导深链条：说明来意 + 返回出口，不占页头高度 */
+.pv-setup-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 10px 20px 0; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid var(--app-accent-border); background: var(--app-info-weak);
+  color: var(--app-text2); font-size: 12px;
+}
+.pv-setup-bar .app-link-btn { margin-left: auto; font-size: 12px; }
+/* 页头容纳筛选与工具组后控件变多：允许提前换行（全局兜底只在 ≤768px 生效，这里更宽就折） */
+.pv-page-head { flex-wrap: wrap; row-gap: 8px; }
+.pv-search { width: 200px; flex: 0 1 200px; min-width: 130px; }
+.pv-head-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.pv-view-on { color: var(--app-accent); background: var(--app-accent-weak); }
+
+/* 健康状态点：颜色 + 文字双编码（暗色自适应、读屏有字），圆点只是装饰，语义在文字 */
+.pv-health { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11px; white-space: nowrap; }
+.pv-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pv-h-ok { color: var(--app-ok); }
+.pv-h-bad { color: var(--app-danger); }
+.pv-h-idle { color: var(--app-text3); }
+
+/* 模型速览 chip：类型是 chip 内的浅色后缀，不与名称抢宽 */
+.pv-model-chip {
+  max-width: 100%; display: inline-flex; align-items: center; gap: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pv-chip-type { font-style: normal; font-size: 10px; color: var(--app-text3); flex: none; }
+.pv-chip-more { flex: none; }
+
+/* meta 行沉到卡片底部：margin-top:auto 从 .pv-actions 挪到 meta，虚线正好落在小字与操作之间 */
+.pv-meta { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--app-text3); }
+.pv-meta-sep { color: var(--app-border); }
+.pv-actions { margin-top: 0; border-top: 1px dashed var(--app-border); }
+.pv-more-btn { display: inline-flex; align-items: center; }
+
+/* 首屏骨架卡：轮廓与真卡一致，数据到位时不跳版 */
+.pv-skeleton { min-height: 150px; }
+
+/* 表格视图单元 */
+.pv-tp-prov { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pv-tp-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-tp-count { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.pv-tp-types { font-size: 11px; color: var(--app-text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 引用弹窗的批量替换条：压在清单上方，与逐条「去修改」分区（accent 弱底提示这是「一次做完」的快捷路） */
+.pv-replace-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 10px; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--app-accent); background: var(--app-accent-weak);
+}
+.pv-replace-lead { font-size: 12px; color: var(--app-text2); }
+.pv-replace-lead b { color: var(--app-text); }
+.pv-replace-select { width: 200px; }
+
+/* 模型矩阵：粘性表头 + 按 modelId 分组，同源 ≥2 家整组弱底高亮 */
+.pmx-list { max-height: 60vh; overflow-y: auto; }
+.pmx-row {
+  display: grid; grid-template-columns: 1.4fr .7fr 1.3fr .7fr .7fr .7fr .8fr;
+  align-items: center; gap: 8px; padding: 5px 10px; font-size: 12px;
+}
+.pmx-head-row { position: sticky; top: 0; z-index: 1; background: var(--app-panel); color: var(--app-text2); font-size: 11px; border-bottom: 1px solid var(--app-border); }
+.pmx-group { border-bottom: 1px solid var(--app-border); }
+.pmx-group:last-child { border-bottom: none; }
+.pmx-group.pmx-same { background: var(--app-accent-weak); }
+.pmx-group-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px 3px; }
+.pmx-model { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmx-prov { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmx-off { font-style: normal; font-size: 10px; color: var(--app-text3); border: 1px solid var(--app-border); border-radius: 4px; padding: 0 3px; flex: none; }
+.pmx-num { font-variant-numeric: tabular-nums; color: var(--app-text2); white-space: nowrap; }
+.pmx-empty { padding: 28px 0; text-align: center; font-size: 13px; color: var(--app-text3); }
