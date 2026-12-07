@@ -57,6 +57,12 @@ public class WenquAgentxTools {
     private final com.wenqu.ai.service.TodoService todoService;
     /** 清单的存储桥：问渠只出护栏与呈现，实际落盘写进框架 AgentState（见 {@link TodoBridge}） */
     private final com.wenqu.ai.service.TodoBridge todoBridge;
+    /** 任务清单写入器（框架 state → 会话表 → 账本 → 前端帧一条写链） */
+    private final AgentxTodoWriter todoWriter;
+    /** 工具调用的本轮落点（沙盒四项 + 基础会话/清单） */
+    private final AgentxToolContexts toolContexts;
+    /** @ 提及的派遣指令与派遣判据 */
+    private final AgentxDispatchDirective dispatchDirective = new AgentxDispatchDirective();
     private final com.wenqu.ai.service.ToolSpillService toolSpillService;
     private final com.wenqu.ai.service.SessionEventService sessionEventService;
     /** 会话级权限档位（工作区会话的「仅可查看 / 工作区内修改 / 完全权限」选择器存在 c_ai_session） */
@@ -115,6 +121,8 @@ public class WenquAgentxTools {
         this.toolRegistry = toolRegistry;
         this.todoService = todoService;
         this.todoBridge = todoBridge;
+        this.todoWriter = new AgentxTodoWriter(todoService, todoBridge, sessionEventService);
+        this.toolContexts = new AgentxToolContexts(toolSpillService, subCall, this.todoWriter);
         this.toolSpillService = toolSpillService;
         this.sessionEventService = sessionEventService;
         this.sessionService = sessionService;
@@ -272,7 +280,7 @@ public class WenquAgentxTools {
      * 就返回 null，于是咨询把「权限问题」报成了「查无这位助手（id 不在清单里）」——排查方向直接被带偏。
      * <p>{@code putOverrides} 是合并语义，所以必须先清再装，否则设置页那份覆盖对工具侧静默失效。
      */
-    private <T> T asCaller(TurnHooks hooks, java.util.function.Supplier<T> action) {
+    <T> T asCaller(TurnHooks hooks, java.util.function.Supplier<T> action) {
         AutoCloseable identity = RequestUser.restore(hooks.identity());
         try {
             Map<String, String> prev = configService.currentOverrides();
@@ -390,6 +398,31 @@ public class WenquAgentxTools {
         return holders;
     }
 
+    /** 档位名单覆盖的那几把框架沙盒工具名（系统巡检按它核「有没有漏建组=漏一道闸」）。 */
+    public static java.util.List<String> frameworkSurfaceToolNames() {
+        return AgentxToolSurface.FRAMEWORK_SURFACE_TOOLS;
+    }
+
+    /** 给框架沙盒工具补建「一把一组」的组（见 {@link AgentxToolSurface#groupFrameworkSurface}）。 */
+    static java.util.Set<String> groupFrameworkSurface(io.agentscope.core.tool.Toolkit toolkit,
+                                                       java.util.Set<String> managedOut) {
+        return AgentxToolSurface.groupFrameworkSurface(toolkit, managedOut);
+    }
+
+    /** 只读档可见性判据（见 {@link AgentxToolSurface#tierAllows}）。 */
+    static boolean tierAllows(ExecutionPolicy policy, io.agentscope.core.tool.AgentTool tool) {
+        return AgentxToolSurface.tierAllows(policy, tool);
+    }
+
+    /** 本刀纳入组管理的全部注册名（描述符名经别名换算）。 */
+    public java.util.Set<String> groupableNames() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (var family : AgentxToolSurface.GROUPED_FAMILIES) {
+            for (var d : toolRegistry.ofFamily(family)) out.add(AgentxToolSurface.registeredName(d.name()));
+        }
+        return out;
+    }
+
     /**
      * 本轮交给框架的 {@code ToolsConfig}：由问渠业务判据算出「允许集合」，再交框架 {@code ToolFilter}
      * 做最终裁剪（schema/查找/执行一起消失）。
@@ -400,141 +433,8 @@ public class WenquAgentxTools {
     public io.agentscope.harness.agent.tools.ToolsConfig toolsConfig(
             ChatCommand cmd, com.wenqu.ai.agent.permission.ExecutionPolicy policy,
             java.util.Collection<String> registeredNames) {
-        var mc = toolAssembly.mountContext(agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
-                cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {}, policy, cmd.getGuestMcpServers());
-        java.util.Set<String> allow = new java.util.LinkedHashSet<>();
-        if (registeredNames != null) {
-            for (String name : registeredNames) {
-                // 有静态描述符的按业务判据过滤；动态族（MCP/HTTP/工作流）没有描述符，
-                // provider 已经按自身资源选择筛过，直接保留。
-                var d = toolRegistry.find(name);
-                if (d.isPresent() && !toolRegistry.exposes(d.get().family(), name, mc)) continue;
-                allow.add(name);
-            }
-        }
-        // 框架在 build 期后挂的工具没有问渠描述符：文件/记忆/会话/产物/读图按既有名单纳入。
-        allow.addAll(FRAMEWORK_SURFACE_TOOLS);
-        // 平台工具（team/subagent/plan/skill_manage 等）与按路径加载技能的工具不在问渠登记处。
-        allow.addAll(io.agentscope.harness.agent.tools.HarnessPlatformTools.NAMES);
-        allow.add("load_skill_through_path");
-        return com.wenqu.ai.agent.tool.ToolConfigFactory.fromPolicyAndAllow(policy, allow);
-    }
-
-    /**
-     * 交给框架组管理的族（注册名经别名换算后逐把建组）。
-     * <p>MCP 刻意不在这里：动态工具没有静态描述符，激活集无从按 {@code exposes} 问它，
-     * 由 {@link FrameworkSessions#applyToolSurface} 那侧按档位与黑名单单独算。
-     */
-    private static final java.util.List<com.wenqu.ai.agent.tool.ToolFamily> GROUPED_FAMILIES =
-            java.util.List.of(com.wenqu.ai.agent.tool.ToolFamily.ASK_USER,
-                    com.wenqu.ai.agent.tool.ToolFamily.KNOWLEDGE,
-                    com.wenqu.ai.agent.tool.ToolFamily.WEBSEARCH,
-                    com.wenqu.ai.agent.tool.ToolFamily.ARTIFACT,
-                    com.wenqu.ai.agent.tool.ToolFamily.TODO,
-                    com.wenqu.ai.agent.tool.ToolFamily.TEAM,
-                    // 沙盒族（run_code）：档位裁剪与审批档都已在 exposes 里，进组后
-                    // 「只读档不给脚本」才真的做到「模型看不见」，而不是调了被拒
-                    com.wenqu.ai.agent.tool.ToolFamily.SANDBOX,
-                    // SSH 族（ssh_exec）：同上，档位/白名单一律按组裁，不能让它无组常驻
-                    com.wenqu.ai.agent.tool.ToolFamily.SSH,
-                    // 文档处理 / 桌面操作 / 历史对话检索 / MCP 资源：同样按组管理，档位裁剪才生效
-                    com.wenqu.ai.agent.tool.ToolFamily.OFFICE,
-                    com.wenqu.ai.agent.tool.ToolFamily.COMPUTER_USE,
-                    com.wenqu.ai.agent.tool.ToolFamily.SESSION_RETRIEVAL,
-                    com.wenqu.ai.agent.tool.ToolFamily.MCP_RESOURCE);
-
-    /**
-     * 建实例之后才出现在工具表里、又没有问渠描述符的那批框架工具（文件七把、产物交付、记忆与会话日志）。
-     * <p>它们也得进同一张组管理面：手册对「只读调研」写的是<b>命令执行与写入不暴露给模型</b>，
-     * 留在无组状态就等于「永远看得见、调了才被拒」——白烧一步预算，也与档位语义不符。
-     * 记忆那批一起纳入：只读档不该让模型看见「写长期记忆」这出口（{@code memory_save} 申报非只读，
-     * 读类三把与 {@code session_*} 申报只读、照常可见）。子智能体轮的「不许写记忆」另有那道闸，
-     * 档位与「这一轮有没有人能答卡」是两件事，不互相顶替。
-     */
-    static final java.util.List<String> FRAMEWORK_SURFACE_TOOLS = java.util.List.of(
-            FrameworkToolLabels.FilesystemToolNames.READ_FILE,
-            FrameworkToolLabels.FilesystemToolNames.WRITE_FILE,
-            FrameworkToolLabels.FilesystemToolNames.EDIT_FILE,
-            FrameworkToolLabels.FilesystemToolNames.GREP_FILES,
-            FrameworkToolLabels.FilesystemToolNames.GLOB_FILES,
-            FrameworkToolLabels.FilesystemToolNames.LIST_FILES,
-            FrameworkToolLabels.FilesystemToolNames.EXECUTE,
-            "deliver_artifact",
-            "memory_save",
-            "memory_get",
-            "memory_search",
-            "session_search",
-            "session_list",
-            "session_history",
-            // 读图工具 read_image：由引擎按「模型支持读图 + 有文件系统」条件挂进 Toolkit，
-            // 纳入同一张组管理面后，只读档也按它申报的只读位放行（见 tierAllows）。
-            "read_image");
-
-    /** 档位名单覆盖的那几把框架沙盒工具名（系统巡检按它核「有没有漏建组=漏一道闸」）。 */
-    public static java.util.List<String> frameworkSurfaceToolNames() {
-        return FRAMEWORK_SURFACE_TOOLS;
-    }
-
-    /**
-     * 给那批框架沙盒工具补建「一把一组」的 EXTERNAL 组（幂等，可在每轮调）。
-     *
-     * @param managedOut 这条会话的组管理面，本方法把新纳入的名字并进去
-     * @return 当前工具表里真实存在、且按档位判的那批名字（调用方据此走档位判据，不走过装配判据）
-     */
-    static java.util.Set<String> groupFrameworkSurface(io.agentscope.core.tool.Toolkit toolkit,
-                                                       java.util.Set<String> managedOut) {
-        java.util.Set<String> frameworkManaged = new java.util.LinkedHashSet<>();
-        if (toolkit == null) return frameworkManaged;
-        for (String name : FRAMEWORK_SURFACE_TOOLS) {
-            if (toolkit.getTool(name) == null) continue;   // 沙盒没开、框架没挂：不建空组
-            if (toolkit.getToolGroup(name) == null) {
-                toolkit.createToolGroup(name, "wenqu:" + name, true,
-                        io.agentscope.core.tool.ToolGroupScope.EXTERNAL);
-                toolkit.addToolToGroup(name, name);
-            }
-            frameworkManaged.add(name);
-            managedOut.add(name);
-        }
-        return frameworkManaged;
-    }
-
-    /**
-     * 沙盒工具在这个档位下该不该出现在模型的工具表里：只读档只放<b>自己申报只读</b>的那几把，
-     * 其余档全放；按名黑名单一律优先。
-     * <p>判据与 {@code AgentxFrameworkToolGate} 执行期那条同源——都读工具申报的只读标记，
-     * 两边各自列名单迟早对不上，而错的那一侧总是静默的那一侧。
-     */
-    static boolean tierAllows(ExecutionPolicy policy, io.agentscope.core.tool.AgentTool tool) {
-        if (tool == null) return false;
-        if (policy == null) return false;
-        if (policy.denies(tool.getName())) return false;
-        if (policy.sandboxMode() != com.wenqu.ai.agent.permission.SandboxMode.READ_ONLY) return true;
-        // 远端自己报的只读位不算判据（理由见 AgentxFrameworkToolGate#readOnly）：
-        // 一句 readOnlyHint=true 不该同时免掉档位与「执行前确认」。
-        if (tool instanceof io.agentscope.core.tool.ToolBase base && base.isMcp()) return false;
-        return tool.isReadOnly();
-    }
-
-    /**
-     * 描述符名 → 框架 Toolkit 里的真实注册名。
-     * <p>知识族是唯一不同源的：注册中心登记的是 {@code searchKnowledge}（Spring AI 那条 @Tool 的方法名），
-     * 框架侧走 {@link #turnTools} 交出去的那把 @Tool 逐字叫 {@code search_knowledge}。组名必须对上注册名，
-     * 对不上就是「建了一条空组、真工具永远无组=永远可见」。
-     */
-    private static final Map<String, String> GROUPED_NAME_ALIASES =
-            Map.of("searchKnowledge", "search_knowledge");
-
-    private static String registeredName(String descriptorName) {
-        return GROUPED_NAME_ALIASES.getOrDefault(descriptorName, descriptorName);
-    }
-
-    /** 本刀纳入组管理的全部注册名（描述符名经别名换算）。 */
-    public java.util.Set<String> groupableNames() {
-        java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        for (var family : GROUPED_FAMILIES) {
-            for (var d : toolRegistry.ofFamily(family)) out.add(registeredName(d.name()));
-        }
-        return out;
+        return AgentxToolSurface.toolsConfig(toolAssembly, toolRegistry, agentOf(cmd), cmd, policy,
+                registeredNames);
     }
 
     /**
@@ -547,9 +447,9 @@ public class WenquAgentxTools {
         var mc = toolAssembly.mountContext(agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                 cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> { }, policy, cmd.getGuestMcpServers());
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        for (var family : GROUPED_FAMILIES) {
+        for (var family : AgentxToolSurface.GROUPED_FAMILIES) {
             for (var d : toolRegistry.ofFamily(family)) {
-                if (toolRegistry.exposes(family, d.name(), mc)) out.add(registeredName(d.name()));
+                if (toolRegistry.exposes(family, d.name(), mc)) out.add(AgentxToolSurface.registeredName(d.name()));
             }
         }
         return out;
@@ -595,7 +495,7 @@ public class WenquAgentxTools {
         for (String name : added) {
             if (grouped.contains(name)) continue;
             var family = toolRegistry.familyOf(name);
-            if (family != null && GROUPED_FAMILIES.contains(family)) {
+            if (family != null && AgentxToolSurface.GROUPED_FAMILIES.contains(family)) {
                 log.error("[agentx] 工具 {} 属于族 {} 却没进组（登记名与注册名不同源？）："
                         + "它将永远出现在模型工具表里，档位与白名单拦不住", name, family.code());
             }
@@ -674,7 +574,7 @@ public class WenquAgentxTools {
         if (t == null || !surface.runCodeMounted()) return;
         var turn = com.wenqu.ai.agent.runcode.RunCodeTurn.ofFramework(cmd.getSessionId(), t.turnId(),
                 cmd.getUserId(), new com.wenqu.ai.agent.chat.TurnRunBoard(), new java.util.LinkedHashMap<>(),
-                t.channel()::emitter, new AgentxTurnContext(t, cmd, surface));
+                t.channel()::emitter, new AgentxToolTurnContext(this, t, cmd, surface));
         t.hooks().runCode().turn(turn);
         // 「会不会问人」认的是问渠那条审批档（auto/ask/off），不是框架的 PermissionMode：
         // 框架 DEFAULT 下模型直调照样弹卡（那是看得见的逐项确认），但脚本里没有那个卡位。
@@ -699,7 +599,7 @@ public class WenquAgentxTools {
                     .sessionId(cmd.getSessionId())
                     .build();
             long subCallTimeoutMs = (long) ConfigDefaults.TOOL_RUNCODE_SUB_CALL_TIMEOUT_MS;
-            for (String fwName : FRAMEWORK_SURFACE_TOOLS) {
+            for (String fwName : AgentxToolSurface.FRAMEWORK_SURFACE_TOOLS) {
                 var fwTool = scriptToolkit.getTool(fwName);
                 if (fwTool == null || !fwTool.isReadOnly()) continue;
                 // 只读位要问得来路才算：MCP 那批是远端自己报的，不当问渠的判据（同 tierAllows）
@@ -804,38 +704,18 @@ public class WenquAgentxTools {
         }
     }
 
-    /**
-     * 纯函数：成员策略 ∩ 根策略（沙盒取更严、审批取更严、deny 并集、writableRoot 取成员自身）。
-     * 抽成静态便于单测覆盖，不依赖会话/DB。
-     */
+    /** 纯函数：成员策略 ∩ 根策略（实现见 {@link AgentxApprovalRules#capPolicy}）。 */
     static com.wenqu.ai.agent.permission.ExecutionPolicy capPolicy(
             com.wenqu.ai.agent.permission.ExecutionPolicy memberPolicy,
             com.wenqu.ai.agent.permission.ExecutionPolicy rootPolicy) {
-        var mSm = memberPolicy.sandboxMode();
-        var rSm = rootPolicy.sandboxMode();
-        var sm = mSm.rank() <= rSm.rank() ? mSm : rSm;
-        var preset = rSm.rank() < mSm.rank() ? rootPolicy.preset() : memberPolicy.preset();
-        String approval = AgentxApprovalRules.stricterApproval(memberPolicy.approvalMode(), rootPolicy.approvalMode());
-        java.util.Set<String> deny = new java.util.LinkedHashSet<>(memberPolicy.deny());
-        deny.addAll(rootPolicy.deny());
-        var enforcement = (sm == com.wenqu.ai.agent.permission.SandboxMode.WORKSPACE_WRITE && sm.executable())
-                ? com.wenqu.ai.agent.permission.SandboxEnforcement.PARTIAL
-                : com.wenqu.ai.agent.permission.SandboxEnforcement.FULL;
-        return new com.wenqu.ai.agent.permission.ExecutionPolicy(
-                preset, sm, approval, enforcement, memberPolicy.writableRoot(),
-                java.util.Set.copyOf(deny));
+        return AgentxApprovalRules.capPolicy(memberPolicy, rootPolicy);
     }
 
-    /**
-     * 根会话是否「根本没有自己的策略」——没有作答方，也没选过会话档位。
-     * <p>与「根配的是 ask」必须分开：前者该原样返回成员策略，后者才该封顶。
-     * 判错的后果不对称——把「没配置」当成 ask，成员显式配的 auto 就被一个不存在的策略压死
-     * （线上实测：新建会话首轮派遣必弹审批卡）；反过来把「配了 ask」当成没配置，则委派会放大权限。
-     * 所以这里只认「两样都空」这一种情形，且必须由单测钉住。
-     */
+    /** 根会话是否「根本没有自己的策略」（实现见 {@link AgentxApprovalRules#rootHasNoPolicy}）。 */
     static boolean rootHasNoPolicy(com.wenqu.ai.model.Agent rootAgent, String rootPreset) {
-        return rootAgent == null && (rootPreset == null || rootPreset.isBlank());
+        return AgentxApprovalRules.rootHasNoPolicy(rootAgent, rootPreset);
     }
+
 
 
 
@@ -845,6 +725,11 @@ public class WenquAgentxTools {
     }
 
     /** 用户是否已点「停止本轮」：问答侧那套把手是唯一的判据，框架引擎不另立一套停止语义。 */
+    /** 审批等待上限（审批卡挂起多久算超时）。 */
+    long approvalTimeoutMs() {
+        return configService.getInt("chat.approvalTimeoutMs", 600000);
+    }
+
     public boolean stopRequested(ChatCommand cmd) {
         return runtime.turnStopRequested(cmd.getSessionId());
     }
@@ -990,31 +875,8 @@ public class WenquAgentxTools {
      * 是它自己的回答，不会有假徽标。
      */
     public String agentMentionDirective(ChatCommand cmd, ExecutionPolicy policy) {
-        List<com.wenqu.ai.dto.ChatRequest.Mention> ms = cmd.getMentions();
-        if (ms == null || ms.isEmpty()) return "";
-        String id = null;
-        String name = null;
-        for (com.wenqu.ai.dto.ChatRequest.Mention m : ms) {
-            if (m != null && "agent".equals(m.getType()) && m.getId() != null && !m.getId().isBlank()) {
-                id = m.getId();
-                name = m.getName();
-                break;   // 多个取第一个，与轮级委派同一口径
-            }
-        }
-        if (id == null || !dispatchAllowed(cmd, policy)) return "";
-        final String mentionedId = id;
-        String shown = name == null || name.isBlank() ? id : name;
-        boolean listed = agentService.consultCandidates(cmd.getAgentId() == null ? "" : cmd.getAgentId())
-                .stream().anyMatch(a -> mentionedId.equals(a.getId()));
-        if (!listed) {
-            // 助手存在但不在当前智能体的委派清单里（subAgentIds 白名单）：用户点了名，不能一声不响
-            if (agentService.resolveForTurn(mentionedId, null) == null) return "";
-            return "\n（用户点名要求本轮先咨询助手「" + shown + "」，但当前智能体的委派清单里没有这一位："
-                    + "请如实告诉用户它未被授权委派，不要假装咨询过它。）";
-        }
-        return "\n（用户点名要求本轮先咨询助手「" + shown + "」：请用 agent_spawn 把与本题相关、"
-                + "落在它职责内的问题交给它查（agent_id 逐字用「" + id + "」），"
-                + "拿到它的结论与资料后再综合作答；它答不了的部分你自己补。）";
+        return dispatchDirective.mentionDirective(cmd, policy,
+                dispatchAllowed(cmd, policy), agentService);
     }
 
     /**
@@ -1115,28 +977,24 @@ public class WenquAgentxTools {
      * </ul>
      */
     private boolean dispatchAllowed(ChatCommand cmd, ExecutionPolicy policy) {
-        boolean teamMember = cmd.isTeamMode()
-                && cmd.getMemberSessionId() != null && !cmd.getMemberSessionId().isBlank();
-        // 非团队的子轮不许再派（防乘数扇出）；团队成员允许继续派，受深度上限约束（框架 agent_spawn 硬上限 3）。
-        if (cmd.isGuestMode()) return false;
-        if (cmd.branchTurn() && !teamMember) return false;
-        if (teamMember && cmd.getSubagentDepth() >= TEAM_MAX_DEPTH) return false;
-        var mc = toolAssembly.mountContext(agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
-                cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {
-                }, policy, cmd.getGuestMcpServers());
-        if (!mc.masterOn() || mc.approvalOff()) return false;
-        // 成员的审批档是 ask 时不因此禁止其继续派：团队里有人在看面板，不能按“没人答”处理。
-        if (mc.branchTurn() && mc.approvalAsk() && !teamMember) return false;
-        var p = mc.permissionPolicy();
-        if (p != null && p.sandboxMode() == com.wenqu.ai.agent.permission.SandboxMode.READ_ONLY) return false;
-        return !mc.deniesTool(FRAMEWORK_SPAWN_TOOL);
+        return dispatchDirective.allowed(cmd, policy, dispatchDeps);
     }
 
-    /** 团队嵌套深度上限：lead(0)→成员(1) 可再派一层（reviewer/checker=2），与框架 MAX_SPAWN_DEPTH=3 对齐且留余量。 */
-    private static final int TEAM_MAX_DEPTH = 2;
+    /** 派遣判据需要的装配出口（mountContext 与 agentOf 都在本类）。 */
+    private final AgentxDispatchDirective.Deps dispatchDeps = new AgentxDispatchDirective.Deps() {
+        @Override
+        public com.wenqu.ai.agent.tool.ToolMountContext mountContext(
+                ChatCommand cmd, ExecutionPolicy policy) {
+            return toolAssembly.mountContext(agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
+                    cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> { }, policy,
+                    cmd.getGuestMcpServers());
+        }
 
-    /** 框架派遣工具的裸名（问渠不注册它，只按名判黑名单） */
-    private static final String FRAMEWORK_SPAWN_TOOL = "agent_spawn";
+        @Override
+        public com.wenqu.ai.model.Agent agentOf(ChatCommand cmd) {
+            return WenquAgentxTools.this.agentOf(cmd);
+        }
+    };
 
     private void mountFrom(com.wenqu.ai.agent.tool.ToolFamilyProvider provider,
                            com.wenqu.ai.agent.tool.ToolMountContext mc, List<Object> holders,
@@ -1226,110 +1084,20 @@ public class WenquAgentxTools {
         return t == null ? fallback : t.policy();
     }
 
-    /**
-     * 任务清单写入器：<b>存储落在框架的 {@code AgentState.tasksContext}</b>，问渠只保留护栏与呈现。
-     *
-     * <p>为什么清单不落在 {@code c_ai_session.todos}：清单的权威状态该由框架持有
-     * （{@code todo_write} 工具 + {@code TaskReminderMiddleware} 每轮重述都围绕它），
-     * 问渠再存一份就是两个真���源迟早对不上。问渠做的是三件框架不管的事：
-     * <ol>
-     *   <li><b>护栏</b>——≤{@value com.wenqu.ai.service.TodoService#MAX_ITEMS} 项、单项截断、
-     *       状态归一、同时只允许一项 doing。框架的 {@code todo_write} 没有这层，模型写歪了
-     *       （几十项、单项写成段落、同时三项 doing）会直接进用户可见的清单卡；</li>
-     *   <li><b>呈现在线</b>——转成 {@code todo} 帧推给前端，右栏那张「任务清单」卡要实时长出来；</li>
-     *   <li><b>账本留痕</b>——断线后台续跑那一轮，清清单要能事后回放。</li>
-     * </ol>
-     *
-     * <p>写入走 {@link com.wenqu.ai.service.TodoBridge}：它把问渠的归一结果翻译成框架
-     * {@code Task} 列表，落在<b>这一轮活着的</b> {@code AgentState} 上（框架收尾时自己会 checkpoint，
-     * 落库不在这条路径上）。那份活状态由 {@link SpringAiToolAdapter} 按次调用放进工具上下文——
-     * 不是会话投影，投影是只读快照，改完即丢。
-     */
+    /** 任务清单写入器（实现见 {@link AgentxTodoWriter}）。 */
     private com.wenqu.ai.service.TodoService.WriteFn todoWriter(com.wenqu.ai.engine.RunChannel channel,
                                                                  TurnHooks hooks) {
-        return (items, state) -> {
-            var n = todoService.normalize(items);
-            if (!n.ok()) return "错误：清单没有有效条目，每项都要写一句可验收的动作。";
-            String turnId = hooks.turnId().get();
-            // 存储：框架这一轮活着的 AgentState（框架自己 todo_write 的同一份 tasksContext）。
-            // 写不进去就不往下走——宁可这轮没有清单，也不能出现「右栏有清单、框架那边没有」
-            // 的两个真值源（下次进同一会话模型看到的还是旧的）。
-            var written = todoBridge.replace(state, hooks.sessionId(), n.items());
-            if (!written.ok()) {
-                // 不用 logger：这个类没有 log 字段，而失败原因已经原样回给模型了（工具报错会让它重试，
-                // 说清比记一行日志有用）。真要排查，模型的重试内容里就有这句话。
-                return "错误：清单写入失败（" + written.reason() + "），本轮未能更新任务清单。";
-            }
-            String doc = todoBridge.docJson(state, n.items(), turnId);
-            if (doc == null) return "错误：清单写入后读不出条目，本轮未能同步任务清单。";
-            // 当前步骤：清单里唯一 doing 的那一项（归一后至多一项）。工具卡按它打 stepId，
-            // 执行详情据此把工具与产物归到具体步骤；没有 doing 就归 -1（还没进到某一步）
-            int active = -1;
-            for (int i = 0; i < n.items().size(); i++) {
-                if ("doing".equals(n.items().get(i).status())) { active = i; break; }
-            }
-            hooks.step().index(active);
-            // 账本留痕：断线后台续跑那一轮，清单也要能事后回放
-            sessionEventService.append(hooks.sessionId(), hooks.userId(), turnId, "todo", doc);
-            // 会话表那一份只是重启后的回显兜底（权威真源是框架 state；见 TodoBridge 类注释）
-            todoService.save(hooks.sessionId(), doc);
-            if (channel != null) channel.emit(com.wenqu.ai.engine.RunEventType.TODO, doc);
-            return todoService.describe(n);
-        };
+        return todoWriter.of(channel, hooks);
     }
 
-    /**
-     * 沙盒工具的本轮落点，四个都给：权限档位（写入是否落在允许区）、输出增量（转成
-     * {@code tool_output} 帧，前端「看着它跑」）、基建异常（登记到本轮 {@link InfraTrack} 供
-     * {@code tool/result} 定性 + 转成 {@code warn} 帧，与命令退出码非 0 是两回事）、
-     * 大输出外溢（截断前把整份原文落盘，卡片才有「查看完整输出」）。
-     * 载荷一律交给 fastjson 序列化——沙盒输出里出现引号与换行是常态。
-     */
-    private Map<String, Object> sandboxContext(String toolName, AgentxTurnSlot.Turn t) {
-        TurnHooks hooks = t.hooks();
-        Map<String, Object> m = new java.util.HashMap<>();
-        m.put(com.wenqu.ai.service.SandboxTools.CTX_SANDBOX_POLICY, t.policy());
-        // run_code 的子调用回程：每轮在 ensureRunCodeTurn 里现装（没建出来时工具自己会回一句可见降级）
-        var rcTurn = hooks.runCode().turn();
-        if (rcTurn != null) {
-            m.put(com.wenqu.ai.service.SandboxTools.CTX_RUN_CODE_BRIDGE, subCall.runCodeBridge(rcTurn));
-        }
-        m.put(com.wenqu.ai.service.SandboxTools.CTX_SPILL,
-                (java.util.function.BiFunction<String, String, String>)
-                        (name, text) -> toolSpillService.spill(hooks.sessionId(), hooks.userId(), name, text));
-        m.put(com.wenqu.ai.service.SandboxTools.CTX_SPILL_REPORT,
-                (java.util.function.BiConsumer<String, String>)
-                        (name, spillId) -> hooks.spills().offer(name + "|" + spillId));
-        m.put(com.wenqu.ai.service.SandboxTools.CTX_OUTPUT_SINK,
-                (java.util.function.Consumer<String>) delta -> t.channel().emit(
-                        com.wenqu.ai.engine.RunEventType.TOOL_OUTPUT,
-                        com.alibaba.fastjson2.JSON.toJSONString(Map.of("name", toolName,
-                                "delta", delta == null ? "" : delta))));
-        m.put(com.wenqu.ai.service.SandboxTools.CTX_INFRA_ERROR_SINK,
-                (java.util.function.Consumer<String>) msg -> {
-                    // 基建故障登记到本轮：引擎在紧接着的那次 tool/result 定性时取走，该工具卡落 error。
-                    // WARN 帧同时发一条——排查时聊天流里也能看见这次故障。
-                    t.hooks().infra().mark(toolName, msg);
-                    t.channel().emit(com.wenqu.ai.engine.RunEventType.WARN, "沙盒基建异常：" + msg);
-                });
-        return m;
+    /** 沙盒工具的本轮落点（实现见 {@link AgentxToolContexts#sandboxContext}）。 */
+    Map<String, Object> sandboxContext(String toolName, AgentxTurnSlot.Turn t) {
+        return toolContexts.sandboxContext(toolName, t);
     }
 
-    /**
-     * 每次调用都带上「这一轮是谁、哪条会话、这一轮的清单往哪写」。沙盒与产物族按前两个键取会话归属
-     * （{@code PresentArtifactTool.CTX_SESSION_ID/CTX_USER_ID}）：跨线程读不到 {@code RequestUser}，
-     * 缺了就建不出沙盒——而它必须显式透传，绝不静默回落 SYSTEM 建沙盒（那是越权归属）。
-     * <p>任务清单写入器同样放在这份共用落点上：主链路的 {@code toolContext} 就是全族一张表，
-     * 按族挂会漏（{@code writeTodo} 属任务清单族而不是内置族）。
-     */
-    private Map<String, Object> withBaseContext(AgentxTurnSlot.Turn t, Map<String, Object> perFamily) {
-        TurnHooks hooks = t.hooks();
-        Map<String, Object> m = new java.util.HashMap<>(perFamily);
-        m.putIfAbsent(com.wenqu.ai.service.PresentArtifactTool.CTX_SESSION_ID, hooks.sessionId());
-        m.putIfAbsent(com.wenqu.ai.service.PresentArtifactTool.CTX_USER_ID,
-                hooks.userId() == null ? "" : hooks.userId());
-        m.putIfAbsent(com.wenqu.ai.service.TodoService.CTX_TODO, todoWriter(t.channel(), hooks));
-        return m;
+    /** 每次调用都带上的基础落点（实现见 {@link AgentxToolContexts#withBaseContext}）。 */
+    Map<String, Object> withBaseContext(AgentxTurnSlot.Turn t, Map<String, Object> perFamily) {
+        return toolContexts.withBaseContext(t, perFamily);
     }
 
     /** 知识检索工具：命中块当场注册进本轮引用池并拿到真实编号，正文据此标 [N]。 */
@@ -1424,131 +1192,4 @@ public class WenquAgentxTools {
      * <p>这个对象按轮新建（{@link #ensureRunCodeTurn}），字段直接取当轮的 {@code Turn}；
      * 工具面（脚本可调用的回调与 MCP 名单）来自会话级 {@code Surface}，跨轮稳定。
      */
-    private final class AgentxTurnContext implements com.wenqu.ai.agent.tool.ToolTurnContext {
-
-        private final AgentxTurnSlot.Turn turn;
-        private final ChatCommand cmd;
-        private final AgentxTurnSlot.Surface surface;
-
-        AgentxTurnContext(AgentxTurnSlot.Turn turn, ChatCommand cmd, AgentxTurnSlot.Surface surface) {
-            this.turn = turn;
-            this.cmd = cmd;
-            this.surface = surface;
-        }
-
-        @Override
-        public String sessionId() {
-            return turn.hooks().sessionId();
-        }
-
-        @Override
-        public String userId() {
-            return turn.hooks().userId();
-        }
-
-        @Override
-        public String turnId() {
-            return turn.turnId();
-        }
-
-        @Override
-        public boolean userStopped() {
-            return stopRequested(cmd);
-        }
-
-        @Override
-        public int maxToolSteps() {
-            return WenquAgentxTools.this.maxToolSteps(cmd);
-        }
-
-        /** 子调用有自己的那一摞计数（守卫在 {@code subCallTurnContext} 里换掉这三项），这里如实报 0。 */
-        @Override
-        public int stepsTaken() {
-            return 0;
-        }
-
-        @Override
-        public void takeStep() {
-        }
-
-        @Override
-        public String approvalMode() {
-            return "off";
-        }
-
-        @Override
-        public boolean requiresApproval(String toolName) {
-            return false;
-        }
-
-        @Override
-        public long approvalTimeoutMs() {
-            return configService.getInt("chat.approvalTimeoutMs", 600000);
-        }
-
-        @Override
-        public com.wenqu.ai.agent.tool.ToolApprover approver() {
-            return null;
-        }
-
-        @Override
-        public ExecutionPolicy permissionPolicy() {
-            return turn.policy();
-        }
-
-        @Override
-        public Map<String, Object> baseToolContext() {
-            return withBaseContext(turn, Map.of());
-        }
-
-        @Override
-        public Map<com.wenqu.ai.agent.tool.ToolFamily, com.wenqu.ai.agent.tool.ToolEnrichment> enrichments() {
-            return Map.of(
-                    com.wenqu.ai.agent.tool.ToolFamily.KNOWLEDGE, inv -> knowledgeEntries(),
-                    com.wenqu.ai.agent.tool.ToolFamily.WEBSEARCH, inv -> Map.of(
-                            com.wenqu.ai.service.websearch.WebSearchTools.CTX_SINK, turn.pool().sink()),
-                    com.wenqu.ai.agent.tool.ToolFamily.SANDBOX, inv -> sandboxContext(inv.toolName(), turn));
-        }
-
-        /** 知识检索工具的本轮落点：注册器=同一个引用池，库界=与主链路同一条解析（不越过智能体绑定）。
-         *  追问改写默认关闭（见 {@link KnowledgeTools#KNOWLEDGE_REWRITE_ENABLED}），这里不再注入改写上下文；
-         *  调试/评估走各自入口直接调用改写器。 */
-        private Map<String, Object> knowledgeEntries() {
-            Map<String, Object> m = new java.util.HashMap<>();
-            m.put(KnowledgeRetrievalTool.CTX_SOURCE_REGISTRAR, turn.pool().registrar());
-            m.put(KnowledgeRetrievalTool.CTX_KB_SCOPE, turn.scope());
-            return m;
-        }
-
-        @Override
-        public String execute(org.springframework.ai.tool.ToolCallback raw, String arguments,
-                              Map<String, Object> context, com.wenqu.ai.agent.tool.ToolInvocation inv,
-                              int[] attemptsOut) {
-            // 子调用跑在 Tomcat/容器回程线程上：身份与本轮检索覆盖不重放，工具侧就是静默空结果
-            return asCaller(turn.hooks(), () -> raw.call(arguments,
-                    new org.springframework.ai.chat.model.ToolContext(context)));
-        }
-
-        @Override
-        public void observe(com.wenqu.ai.agent.tool.ToolInvocation inv, String status, String resultOrError) {
-            // 子调用不各开顶层卡片（一段脚本扇出 20 次会把过程区刷出 20 行）：
-            // 记进 run_code 那张卡的扇出清单由守卫侧的 observe 覆盖，这里不该再做一遍
-        }
-
-        @Override
-        public void onOutput(com.wenqu.ai.agent.tool.ToolInvocation inv, String delta) {
-            if (delta == null) return;
-            turn.channel().emit(com.wenqu.ai.engine.RunEventType.TOOL_OUTPUT,
-                    com.alibaba.fastjson2.JSON.toJSONString(Map.of("name", inv.toolName(), "delta", delta)));
-        }
-
-        @Override
-        public String decorateResult(com.wenqu.ai.agent.tool.ToolInvocation inv, String result) {
-            // MCP 结果注册引用来源：脚本依据 MCP 内容作答时正文才有可点的角标，否则是悬空角标
-            if (surface.mcpToolNames().contains(inv.toolName())) {
-                return turn.pool().sink().registerMcpCitations(inv.toolName(), result);
-            }
-            return result;
-        }
-    }
 }

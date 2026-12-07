@@ -84,7 +84,7 @@
     <suppress files="[\\/]agentx[\\/]MeteredModel\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]ReadImageTool\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]ToolDiscipline\.java\z" checks="NPathComplexity"/>
-    <suppress files="[\\/]agentx[\\/]WenquAgentxTools\.java\z" checks="FileLength|ClassFanOutComplexity|NPathComplexity"/>
+    <suppress files="[\\/]agentx[\\/]WenquAgentxTools\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
 
     <!-- agentx/output -->
     <suppress files="[\\/]agentx[\\/]output[\\/]ModelOutputParser\.java\z" checks="CyclomaticComplexity"/>

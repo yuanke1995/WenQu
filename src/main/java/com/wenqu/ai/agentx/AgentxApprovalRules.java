@@ -56,4 +56,36 @@ final class AgentxApprovalRules {
         }
     }
 
+    /**
+     * 纯函数：成员策略 ∩ 根策略（沙盒取更严、审批取更严、deny 并集、writableRoot 取成员自身）。
+     * 抽成静态便于单测覆盖，不依赖会话/DB。
+     */
+    static com.wenqu.ai.agent.permission.ExecutionPolicy capPolicy(
+            com.wenqu.ai.agent.permission.ExecutionPolicy memberPolicy,
+            com.wenqu.ai.agent.permission.ExecutionPolicy rootPolicy) {
+        var mSm = memberPolicy.sandboxMode();
+        var rSm = rootPolicy.sandboxMode();
+        var sm = mSm.rank() <= rSm.rank() ? mSm : rSm;
+        var preset = rSm.rank() < mSm.rank() ? rootPolicy.preset() : memberPolicy.preset();
+        String approval = AgentxApprovalRules.stricterApproval(memberPolicy.approvalMode(), rootPolicy.approvalMode());
+        java.util.Set<String> deny = new java.util.LinkedHashSet<>(memberPolicy.deny());
+        deny.addAll(rootPolicy.deny());
+        var enforcement = (sm == com.wenqu.ai.agent.permission.SandboxMode.WORKSPACE_WRITE && sm.executable())
+                ? com.wenqu.ai.agent.permission.SandboxEnforcement.PARTIAL
+                : com.wenqu.ai.agent.permission.SandboxEnforcement.FULL;
+        return new com.wenqu.ai.agent.permission.ExecutionPolicy(
+                preset, sm, approval, enforcement, memberPolicy.writableRoot(),
+                java.util.Set.copyOf(deny));
+    }
+
+    /**
+     * 根会话是否「根本没有自己的策略」——没有作答方，也没选过会话档位。
+     * <p>与「根配的是 ask」必须分开：前者该原样返回成员策略，后者才该封顶。
+     * 判错的后果不对称——把「没配置」当成 ask，成员显式配的 auto 就被一个不存在的策略压死
+     * （线上实测：新建会话首轮派遣必弹审批卡）；反过来把「配了 ask」当成没配置，则委派会放大权限。
+     * 所以这里只认「两样都空」这一种情形，且必须由单测钉住。
+     */
+    static boolean rootHasNoPolicy(com.wenqu.ai.model.Agent rootAgent, String rootPreset) {
+        return rootAgent == null && (rootPreset == null || rootPreset.isBlank());
+    }
 }
