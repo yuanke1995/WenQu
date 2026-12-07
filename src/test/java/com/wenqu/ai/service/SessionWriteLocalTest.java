@@ -2,13 +2,9 @@ package com.wenqu.ai.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.executor.ExecutorRegistry;
-import com.wenqu.ai.mapper.ArtifactMapper;
 import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.mapper.SessionShareMapper;
+import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
@@ -64,12 +60,18 @@ class SessionWriteLocalTest {
             TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
 
             SessionService service = new SessionService(
-                    mock(StringRedisTemplate.class), mock(AppProperties.class), new ObjectMapper(),
+                    mock(StringRedisTemplate.class),
                     template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
-                    mock(SessionShareMapper.class), mock(ArtifactMapper.class), tx,
                     mock(ModelRegistryService.class), mock(ProjectService.class),
-                    mock(ExecutorRegistry.class),
-                    new SessionHistoryReader(template.getMapper(MessageMapper.class)));
+                    new SessionHistoryReader(template.getMapper(MessageMapper.class)),
+                    mock(SessionListQuery.class),
+                    new SessionMessageWriter(template.getMapper(SessionMapper.class),
+                            template.getMapper(MessageMapper.class), tx),
+                    mock(SessionTeamService.class), mock(SessionBranchService.class),
+                    new SessionMaintenanceService(template.getMapper(SessionMapper.class),
+                            template.getMapper(MessageMapper.class), mock(SessionShareMapper.class),
+                            mock(StringRedisTemplate.class), tx),
+                    mock(SessionWorkspaceView.class));
 
             Session seed = new Session();
             seed.setId("s1");
@@ -157,12 +159,18 @@ class SessionWriteLocalTest {
             SqlSessionTemplate template = new SqlSessionTemplate(sqlSessionFactory(ds));
             TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
             SessionService service = new SessionService(
-                    mock(StringRedisTemplate.class), mock(AppProperties.class), new ObjectMapper(),
+                    mock(StringRedisTemplate.class),
                     template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
-                    mock(SessionShareMapper.class), mock(ArtifactMapper.class), tx,
                     mock(ModelRegistryService.class), mock(ProjectService.class),
-                    mock(ExecutorRegistry.class),
-                    new SessionHistoryReader(template.getMapper(MessageMapper.class)));
+                    new SessionHistoryReader(template.getMapper(MessageMapper.class)),
+                    mock(SessionListQuery.class),
+                    new SessionMessageWriter(template.getMapper(SessionMapper.class),
+                            template.getMapper(MessageMapper.class), tx),
+                    mock(SessionTeamService.class), mock(SessionBranchService.class),
+                    new SessionMaintenanceService(template.getMapper(SessionMapper.class),
+                            template.getMapper(MessageMapper.class), mock(SessionShareMapper.class),
+                            mock(StringRedisTemplate.class), tx),
+                    mock(SessionWorkspaceView.class));
 
             Session seed = new Session();
             seed.setId("s-rb");

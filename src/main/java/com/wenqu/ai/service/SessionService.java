@@ -3,25 +3,19 @@ package com.wenqu.ai.service;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.dto.SessionInfo;
 import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.mapper.SessionShareMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.model.SessionShare;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.util.PreviewTypes;
 import com.wenqu.ai.util.RequestUser;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -45,14 +39,9 @@ import java.time.ZoneId;
 @RequiredArgsConstructor
 public class SessionService {
 
-    private static final String KEY_PREFIX = "wenqu:session:";
-
-    /** 消息最终落库失败计数：只用于告警/排查；补偿靠对账任务报告，不写第二事实源 */
-    private final java.util.concurrent.atomic.AtomicLong messagePersistFailures =
-            new java.util.concurrent.atomic.AtomicLong();
 
     public long messagePersistFailures() {
-        return messagePersistFailures.get();
+        return messageWriter.messagePersistFailures();
     }
 
     /** 会话种类：用户发起的对话（默认值，进会话列表） */
@@ -96,22 +85,26 @@ public class SessionService {
     public static final String NO_PROJECT = "__none__";
 
     private final StringRedisTemplate redisTemplate;
-    private final AppProperties properties;
-    private final ObjectMapper objectMapper;
     private final SessionMapper sessionMapper;
     private final MessageMapper messageMapper;
-    private final SessionShareMapper sessionShareMapper;
-    /** 移动会话归属时，其产物要跟着一起走（产物归属本由会话反推）——与 ProjectService 删工作区时同口径，直连 Mapper */
-    private final com.wenqu.ai.mapper.ArtifactMapper artifactMapper;
-    private final TransactionTemplate transactionTemplate;
     /** 会话级模型覆盖的可用的判定（这一列存的是一个模型引用，存进去之后供应商可能被停用、模型可能被移除） */
     private final ModelRegistryService modelRegistryService;
     /** 工作区容器：新建会话时挂到该用户的 implicit 兜底容器（不建工作区也能问，只是产物无归属） */
     private final ProjectService projectService;
-    /** 本机执行器在线状态：聊天页要如实说「那台电脑现在连没连上」，不能等一轮跑失败才知道 */
-    private final com.wenqu.ai.executor.ExecutorRegistry executorRegistry;
     /** 会话历史只读出口（消息实体 → 前端展示 Map、三种历史查询） */
     private final SessionHistoryReader historyReader;
+    /** 会话列表查询与列表项组装（只读协作者） */
+    private final SessionListQuery listQuery;
+    /** 消息写入（事务内锁行串行化，fail-loud） */
+    private final SessionMessageWriter messageWriter;
+    /** 团队/委派分支的会话行维护（团队列与成员快照） */
+    private final SessionTeamService teamService;
+    /** 消息分支/版本与单条消息维护（快照—软删—恢复顺序敏感逻辑） */
+    private final SessionBranchService branchService;
+    /** 批量清理与游客回收（周期任务驱动的 best-effort 批处理） */
+    private final SessionMaintenanceService maintenanceService;
+    /** 会话的工作区归属视图与迁移 */
+    private final SessionWorkspaceView workspaceView;
 
     /**
      * 最近有会话的用户（沙盒热池预热用）：按最后会话时间倒序，去重。
@@ -152,129 +145,53 @@ public class SessionService {
         return createSession(userId, KIND_TEMP);
     }
 
-    /**
-     * 建一条智能体团队成员会话：持久（不随一轮结束删）、不进普通会话列表，归属仍是真实用户
-     * （权限与检索按调用者身份），但显式标成 {@link #KIND_TEAM}，只在团队面板里呈现。
-     *
-     * @param rootSessionId  团队根会话 id
-     * @param parentSessionId 直接创建者会话 id（根派出的成员即根会话 id）
-     * @param memberName     模型可见名（短名或 slash 全路径）
-     */
+    // ==================== 团队 / 委派分支（委托 SessionTeamService） ====================
+
     public String createTeamSession(String userId, String rootSessionId, String parentSessionId,
                                     String memberName, String agentId) {
-        String id = createSession(userId, KIND_TEAM);
-        Session row = new Session();
-        row.setId(id);
-        row.setRootSessionId(rootSessionId);
-        row.setParentSessionId(parentSessionId);
-        row.setMemberName(memberName);
-        row.setMemberState("RUNNING");
-        if (agentId != null && !agentId.isBlank()) row.setAgentId(agentId);
-        sessionMapper.updateById(row);
-        return id;
+        return teamService.createTeamSession(rootSessionId, parentSessionId, memberName, agentId,
+                () -> createSession(userId, KIND_TEAM));
     }
 
-    /** 会话级团队开关：写进会话行（不是系统配置）；仅根会话有意义。 */
     public void setTeamEnabled(String userId, String sessionId, boolean enabled) {
-        Session owned = assertOwned(sessionId, userId);
-        Session patch = new Session();
-        patch.setId(owned.getId());
-        patch.setTeamEnabled(enabled ? 1 : 0);
-        sessionMapper.updateById(patch);
+        assertOwned(sessionId, userId);
+        teamService.setTeamEnabled(sessionId, enabled);
     }
 
-    /** 会话是否开启团队模式（读会话行，无缓存——开关改动立即生效）。 */
     public boolean isTeamEnabled(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return false;
-        Session s = sessionMapper.selectById(sessionId);
-        return s != null && Integer.valueOf(1).equals(s.getTeamEnabled());
+        return teamService.isTeamEnabled(sessionId);
     }
 
-    /**
-     * 团队/委派分支的父轮上下文摘要（fork 语义，仅直接子代注入）：
-     * 父会话最近若干条已完成消息，按预算裁剪。只取 user/assistant 文本，不把工具过程带下去。
-     * 返回空串表示不带（无历史）。
-     */
     public String parentBriefOf(String parentSessionId, int maxChars) {
-        if (parentSessionId == null || parentSessionId.isBlank()) return "";
-        List<com.wenqu.ai.model.Message> rows = messageMapper.selectList(
-                new LambdaQueryWrapper<com.wenqu.ai.model.Message>()
-                        .eq(com.wenqu.ai.model.Message::getSessionId, parentSessionId)
-                        .eq(com.wenqu.ai.model.Message::getDeleted, 0)
-                        .in(com.wenqu.ai.model.Message::getRole, java.util.List.of("user", "assistant"))
-                        .orderByDesc(com.wenqu.ai.model.Message::getSequence));
-        StringBuilder sb = new StringBuilder();
-        int budget = Math.max(200, maxChars);
-        for (com.wenqu.ai.model.Message m : rows) {
-            String text = m.getContent();
-            if (text == null || text.isBlank()) continue;
-            if (text.length() > 600) text = text.substring(0, 600) + "…";
-            String line = ("user".equals(m.getRole()) ? "用户：" : "助手：") + text + "\n";
-            if (sb.length() + line.length() > budget) break;
-            sb.append(line);
-        }
-        return sb.toString().stripTrailing();
+        return teamService.parentBriefOf(parentSessionId, maxChars);
     }
 
-    /** 一棵团队树的所有成员会话（按创建顺序），不含根会话本身；归属校验由调用方做。 */
     public List<Session> listTeamMembers(String rootSessionId) {
-        if (rootSessionId == null || rootSessionId.isBlank()) return List.of();
-        return sessionMapper.selectList(new LambdaQueryWrapper<Session>()
-                .eq(Session::getRootSessionId, rootSessionId)
-                .eq(Session::getKind, KIND_TEAM)
-                .eq(Session::getDeleted, 0)
-                .orderByAsc(Session::getCreateTime));
+        return teamService.listTeamMembers(rootSessionId);
     }
 
-    /** 按名字或 id 找团队成员（限定同一棵树）；找不到返回 null。 */
     public Session findTeamMember(String rootSessionId, String nameOrId) {
-        if (nameOrId == null || nameOrId.isBlank()) return null;
-        List<Session> all = listTeamMembers(rootSessionId);
-        for (Session s : all) {
-            if (nameOrId.equals(s.getId()) || nameOrId.equals(s.getMemberName())) return s;
-        }
-        return null;
+        return teamService.findTeamMember(rootSessionId, nameOrId);
     }
 
-    /** 更新成员在线状态快照。 */
     public void updateMemberState(String memberSessionId, String state) {
-        Session patch = new Session();
-        patch.setId(memberSessionId);
-        patch.setMemberState(state);
-        sessionMapper.updateById(patch);
+        teamService.updateMemberState(memberSessionId, state);
     }
 
-    /** 记下临时子会话的父链（审批放行按根会话归集、嵌套派遣按链回溯都读它）。 */
     public void bindBranchLineage(String childSessionId, String parentSessionId, String rootSessionId) {
-        if (childSessionId == null || childSessionId.isBlank()) return;
-        Session patch = new Session();
-        patch.setId(childSessionId);
-        if (parentSessionId != null && !parentSessionId.isBlank()) patch.setParentSessionId(parentSessionId);
-        if (rootSessionId != null && !rootSessionId.isBlank()) patch.setRootSessionId(rootSessionId);
-        sessionMapper.updateById(patch);
+        teamService.bindBranchLineage(childSessionId, parentSessionId, rootSessionId);
     }
 
-    /** 修正成员绑定的智能体（历史上有成员因身份缺失落成 agent=null，重派时按显式 agent_ref 补上）。 */
     public void updateMemberAgent(String memberSessionId, String agentId) {
-        if (memberSessionId == null || agentId == null || agentId.isBlank()) return;
-        Session patch = new Session();
-        patch.setId(memberSessionId);
-        patch.setAgentId(agentId);
-        sessionMapper.updateById(patch);
+        teamService.updateMemberAgent(memberSessionId, agentId);
     }
 
-    /** 团队成员已读消息的事件游标：只读 >= 该 id 之后的事件（游标本身不重复注入）。 */
     public long lastReadEventId(String memberSessionId) {
-        Session s = sessionById(memberSessionId);
-        return s == null || s.getLastReadEventId() == null ? 0L : s.getLastReadEventId();
+        return teamService.lastReadEventId(memberSessionId);
     }
 
-    /** 推进已读游标（只在成功把消息注入成员上下文后调用）。 */
     public void advanceReadCursor(String memberSessionId, long eventId) {
-        Session patch = new Session();
-        patch.setId(memberSessionId);
-        patch.setLastReadEventId(eventId);
-        sessionMapper.updateById(patch);
+        teamService.advanceReadCursor(memberSessionId, eventId);
     }
 
     private String createSession(String userId, String kind) {
@@ -340,116 +257,6 @@ public class SessionService {
         return implicit == null ? null : implicit.getId();
     }
 
-    /**
-     * 当前会话所属工作区的摘要（聊天页头部标识用）：名字 + 是否已归档。
-     *
-     * <p>用户有权在聊天的当场看见「我现在处于哪个工作区」，否则工作区归属就是一串看不见的后台字段。
-     * <p><b>没挂工作区的会话也返回</b>（{@code projectId} 留空）：它仍有会话级工作区后端
-     * （本机执行器目录，离线时云端沙盒）与权限档位，聊天页的档位选择器要读这两个字段。
-     * 头部标识按 {@code projectId} 是否为空决定显示，不编工作区名。
-     * <p>工作区已不存在 / 非本人会话仍返回 {@code null}（标识不显示）：
-     * 不编名字——界面上不存在的名词会被复述出来（与 {@code ProjectService} 同一口径）。
-     * 解析失败按无工作区处理，不抛：一个标识不该让聊天页开不了场。
-     */
-    public Map<String, Object> workspaceOfSession(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
-        try {
-            Session s = sessionMapper.selectById(sessionId);
-            if (s == null) return null;
-            String uid = RequestUser.uid();
-            // 归属校验：只给自己会话的标识
-            boolean mine = Objects.equals(s.getUserId(), uid);
-            if (!mine) return null;
-            String pid = s.getProjectId();
-            // 没挂工作区的会话不再整条返回 null：projectId 留空表示「没有工作区标识」，
-            // 其余会话级字段（后端 / 档位）照常带出，聊天页的档位选择器据此可用。
-            Project p = (pid == null || pid.isBlank()) ? null : projectService.byId(pid);
-            if (p == null && pid != null && !pid.isBlank()) return null;   // 工作区已不存在：标识不显示
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("projectId", p == null ? "" : p.getId());
-            // implicit 兜底容器没有名字：显示「会话」（与侧栏那一栏同名，不另造名词）
-            m.put("name", p == null || p.getName() == null || p.getName().isBlank() ? "会话" : p.getName());
-            m.put("implicit", p == null || Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()));
-            m.put("archived", p != null && Project.STATUS_ARCHIVED.equals(p.getStatus()));
-            m.put("isLocal", p != null && projectService.isLocal(p));
-            m.put("isSshAlias", p != null && projectService.isSshAlias(p));
-            m.put("sshAlias", p == null || p.getSshAlias() == null ? "" : p.getSshAlias());
-            String execId = p == null ? null : projectService.executorIdOf(p);
-            m.put("executorId", execId == null ? "" : execId);
-            // 目录清单：聊天页标题的悬浮提示与「本机文件」入口要用；不把绝对路径塞进页面正文
-            java.util.List<Map<String, Object>> roots = new java.util.ArrayList<>();
-            if (p != null) {
-                for (com.wenqu.ai.model.ProjectRoot r : projectService.rootsOf(p)) {
-                    Map<String, Object> one = new LinkedHashMap<>();
-                    one.put("alias", r.getAlias());
-                    one.put("path", r.getPath());
-                    one.put("primary", r.getPrimaryRoot() != null
-                            && r.getPrimaryRoot() == com.wenqu.ai.model.ProjectRoot.PRIMARY);
-                    roots.add(one);
-                }
-            }
-            m.put("roots", roots);
-            m.put("executorOnline", execId != null && !execId.isBlank() && executorRegistry.online(execId));
-            // 隐式会话的工作区后端（本机执行器目录 / 离线时云端沙盒）：界面按它决定
-            // 「权限档位选择器要不要摆」「文件栏是不是本机目录」。
-            m.put("wsBackend", s.getWsBackend() == null ? "" : s.getWsBackend());
-            m.put("wsRoot", s.getWsRoot() == null ? "" : s.getWsRoot());
-            m.put("wsExecutorId", s.getWsExecutorId() == null ? "" : s.getWsExecutorId());
-            m.put("wsExecutorOnline", s.getWsExecutorId() != null && !s.getWsExecutorId().isBlank()
-                    && executorRegistry.online(s.getWsExecutorId()));
-            boolean pinnedLocal = SessionWorkspaceService.BACKEND_LOCAL.equals(s.getWsBackend());
-            boolean pinnedOnline = pinnedLocal && s.getWsExecutorId() != null
-                    && executorRegistry.online(s.getWsExecutorId());
-            m.put("sessionLocal", pinnedLocal);
-            // 本轮实际后端：钉住本机但执行器离线时文件在云端沙盒，文件栏文案要跟着变
-            m.put("wsEffective", pinnedLocal ? (pinnedOnline ? "local" : "cloud")
-                    : (SessionWorkspaceService.BACKEND_CLOUD.equals(s.getWsBackend()) ? "cloud" : ""));
-            // 权限档位：显式工作区与隐式会话都认（隐式会话现在也有本机目录/云端沙盒）
-            m.put("permissionPreset", s.getPermissionPreset() == null ? "" : s.getPermissionPreset());
-            return m;
-        } catch (Exception e) {
-            log.warn("[PROJECT] 会话工作区标识解析失败（按无工作区处理）session={}: {}", sessionId, e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * 把会话移动到另一个工作区，或摘掉归属（{@code projectId} 空/{@code __none__}）。
-     *
-     * <p><b>为什么必须有</b>：会话的工作区此前只在创建时定一次。用户在「会话」里聊开了才想起
-     * 该归到某个工作区时，只能重开对话——历史带不走，工作区退化成"建会话前的选择题"。
-     * <p><b>产物跟着一起走</b>：产物归属由会话反推而来，不跟着走会出现「上下文在新家、
-     * 成果在旧家」的撕裂。
-     * <p><b>如实边界（前端必须说）</b>：此前在旧工作区目录里产生的文件仍留在原处
-     * （沙盒 workdir 按工作区分片，已落盘的文件不搬家），移动后新写的文件才进新工作区。
-     * <p>归档区可以作为目标（整理动作不产生新执行）；来源是不是归档区无所谓。
-     */
-    public void moveSessionProject(String uid, String sessionId, String projectId) {
-        if (sessionId == null || sessionId.isBlank()) {
-            throw new com.wenqu.ai.common.BizException("缺少会话标识");
-        }
-        Session s = sessionMapper.selectById(sessionId);
-        if (s == null || !Objects.equals(s.getUserId(), uid)) {
-            throw new com.wenqu.ai.common.BizException("会话不存在或不属于你");
-        }
-        String target = projectService.resolveMoveTarget(uid, projectId);
-        if (Objects.equals(target, s.getProjectId())) return;   // 幂等：原地移动直接成功
-        // 目标不是真工作区（摘归属 / implicit 兜底容器）时，权限档位一起清掉：
-        // 档位只对工作区有意义，留着会在一个没有工作区目录的会话上悄悄生效，而界面上已经没有改它的入口
-        Project targetProject = target == null ? null : projectService.byId(target);
-        boolean dropPreset = targetProject == null
-                || Project.SELECTION_IMPLICIT.equals(targetProject.getSelectionStatus());
-        var sessionUpdate = new LambdaUpdateWrapper<Session>()
-                .eq(Session::getId, sessionId)
-                .set(Session::getProjectId, target);
-        if (dropPreset) sessionUpdate.set(Session::getPermissionPreset, null);
-        // 置空必须走 wrapper 显式 set：updateById 的 NOT_NULL 策略会跳过 null 列（摘归属会静默失效）
-        sessionMapper.update(null, sessionUpdate);
-        artifactMapper.update(null, new LambdaUpdateWrapper<com.wenqu.ai.model.Artifact>()
-                .eq(com.wenqu.ai.model.Artifact::getSessionId, sessionId)
-                .set(com.wenqu.ai.model.Artifact::getProjectId, target));
-        log.info("[PROJECT] 会话移动工作区 uid={} sid={} {} → {}（产物随行）", uid, sessionId, s.getProjectId(), target);
-    }
 
     /**
      * 「新建对话」入口：先复用当前用户已存在的空会话（无消息、未绑定智能体、未置顶），没有才真正新建。
@@ -480,7 +287,7 @@ public class SessionService {
         final String uid = requireUser(userId);
         // 目标工作区在加锁之前解析：解析失败要尽早暴露，不要让用户等一个锁
         final String targetProject = resolveTargetProject(uid, projectId);
-        final String lockKey = KEY_PREFIX + "empty-lock:" + uid;
+        final String lockKey = SessionCacheKeys.PREFIX + "empty-lock:" + uid;
         Boolean locked = null;
         try {
             locked = redisTemplate.opsForValue().setIfAbsent(lockKey, "1", 5, TimeUnit.SECONDS);
@@ -574,10 +381,7 @@ public class SessionService {
 
     /** 会话归属必须是真实登录用户；空值或 SYSTEM 一律按未登录拒绝（fail-loud）。 */
     private String requireUser(String userId) {
-        if (userId == null || userId.isBlank() || RequestUser.SYSTEM.equals(userId)) {
-            throw new com.wenqu.ai.common.BizException(401, "请先登录");
-        }
-        return userId;
+        return SessionUsers.require(userId);
     }
 
     /**
@@ -642,278 +446,18 @@ public class SessionService {
         return listSessions(userId, keyword, cursor, size, null);
     }
 
-    /**
-     * 会话列表（带工作区过滤）。
-     *
-     * @param projectId 可选：只看某个工作区的会话；{@code "__unassigned__"} 只看真正没挂工作区的存量会话；
-     *                  {@code "__nospace__"} 看「不属于任何真实工作区」（没挂工作区 + implicit 兜底容器，
-     *                  侧栏顶部「会话」用）；{@code null}=不限（现状行为）。工作区不是权限边界，只是归属与过滤维度。
-     */
-    public SessionPage listSessions(String userId, String keyword, String cursor, int size, String projectId) {
-        final String uid = requireUser(userId);
-        final int pageSize = Math.max(1, Math.min(size, 100));
-        final String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        // 「不属于任何真实工作区」：在真没挂工作区之外，并入该用户的 implicit 兜底容器。
-        // 只查一次 id，三路查询共用；不懒创建（implicit 行不存在时本工作区下也不可能有会话）。
-        final String noSpaceImplicitId = NO_SPACE_PROJECT.equals(projectId)
-                ? projectService.implicitIdOf(uid) : null;
 
-        // ---------- 分组计数：窄列查询（is_pinned/update_time/message_count）+ Java 分桶，一次查询覆盖全部桶 ----------
-        LambdaQueryWrapper<Session> countQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
-        countQ.select(Session::getIsPinned, Session::getUpdateTime, Session::getMessageCount);
-        LocalDateTime startOfToday = LocalDateTime.now().toLocalDate().atStartOfDay();
-        LocalDateTime weekStart = startOfToday.minusDays(6);
-        long pinned = 0, today = 0, week = 0, earlier = 0;
-        for (Session s : sessionMapper.selectList(countQ)) {
-            if (s.getMessageCount() == null || s.getMessageCount() <= 0) continue;
-            if (s.getIsPinned() != null && s.getIsPinned() == 1) { pinned++; continue; }
-            LocalDateTime t = s.getUpdateTime();
-            if (t != null && !t.isBefore(startOfToday)) today++;
-            else if (t != null && !t.isBefore(weekStart)) week++;
-            else earlier++;
-        }
-        Map<String, Long> groupCounts = new LinkedHashMap<>();
-        groupCounts.put("pinned", pinned);
-        groupCounts.put("today", today);
-        groupCounts.put("week", week);
-        groupCounts.put("earlier", earlier);
 
-        // ---------- 本页条目：置顶（仅首页） + 非置顶游标页 ----------
-        List<SessionInfo> items = new ArrayList<>();
-        if (cursor == null || cursor.isBlank()) {
-            LambdaQueryWrapper<Session> pinnedQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
-            pinnedQ.eq(Session::getIsPinned, 1)
-                    .orderByDesc(Session::getUpdateTime);
-            sessionMapper.selectList(pinnedQ).forEach(s -> items.add(toInfo(s)));
-        }
-        LambdaQueryWrapper<Session> pageQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
-        pageQ.eq(Session::getIsPinned, 0);
-        boolean hasCursor = cursor != null && !cursor.isBlank();
-        if (hasCursor) {
-            PageCursor c = decodeCursor(cursor);
-            // (update_time, id) 复合键续页：严格小于上一页末条，保证同刻会话不重不漏
-            pageQ.and(w -> w.lt(Session::getUpdateTime, c.time())
-                    .or(w2 -> w2.eq(Session::getUpdateTime, c.time()).lt(Session::getId, c.id())));
-        }
-        pageQ.orderByDesc(Session::getUpdateTime)
-                .orderByDesc(Session::getId)
-                .last("LIMIT " + (pageSize + 1)); // 多取一条探测 hasMore；pageSize 已收敛 1~100，无注入面
-        List<Session> rows = sessionMapper.selectList(pageQ);
-        boolean hasMore = rows.size() > pageSize;
-        if (hasMore) rows = rows.subList(0, pageSize);
-        rows.forEach(s -> items.add(toInfo(s)));
-        markShared(items);
-        fillLastMessage(items);
 
-        SessionPage page = new SessionPage();
-        page.setItems(items);
-        if (hasMore && !rows.isEmpty()) {
-            page.setNextCursor(encodeCursor(rows.get(rows.size() - 1)));
-            // 极端防御：末条 update_time 为 null 时无法生成游标，按无更多收尾（DATETIME 非空默认，理论不可达）
-            hasMore = page.getNextCursor() != null;
-        }
-        page.setHasMore(hasMore);
-        page.setGroupCounts(groupCounts);
-        page.setTotal(pinned + today + week + earlier);
-        return page;
-    }
 
-    /** 会话列表公共过滤条件：归属（严格本人）、种类（排除内部临时会话）、仅含消息的会话，
-     *  供计数/置顶/分页三路查询复用（避免 OR 分组被重复拼装）。
-     *  <p>「仅含消息」必须下推到 SQL：侧栏展示层隐藏空会话，若只靠前端过滤，空会话仍占游标分页的
-     *  页容量——一旦积攒了 20+ 条空会话（如验证脚本直插、异常流程残留），最新的真实对话会被挤到
-     *  第二页之后，侧栏整页"暂无会话"而组头计数正常。空会话的复用由
-     *  {@code createOrReuseEmptySession} 在服务端管理，不依赖列表返回空会话。 */
-    private LambdaQueryWrapper<Session> baseWrapper(String uid, String kw,
-                                                    String projectId, String noSpaceImplicitId) {
-        LambdaQueryWrapper<Session> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Session::getUserId, uid);
-        wrapper.ne(Session::getKind, KIND_TEMP);
-        wrapper.ne(Session::getKind, KIND_TEAM);
-        wrapper.gt(Session::getMessageCount, 0);
-        // 工作区过滤（可选）：
-        //   __nospace__      = 不属于任何真实工作区（没挂工作区 + implicit 兜底容器）
-        //   __unassigned__   = 真正没挂工作区的存量会话（产物页共用这个口径）
-        //   其余非空值        = 按工作区 id 精确匹配
-        if (NO_SPACE_PROJECT.equals(projectId)) {
-            final String implicitId = noSpaceImplicitId;
-            wrapper.and(w -> {
-                w.isNull(Session::getProjectId);
-                if (implicitId != null && !implicitId.isBlank()) {
-                    w.or().eq(Session::getProjectId, implicitId);
-                }
-            });
-        } else if (ArtifactService.UNASSIGNED_PROJECT.equals(projectId)) {
-            wrapper.isNull(Session::getProjectId);
-        } else if (projectId != null && !projectId.isBlank()) {
-            wrapper.eq(Session::getProjectId, projectId);
-        }
-        if (kw != null) {
-            String esc = escapeLike(kw);
-            wrapper.and(w -> w.like(Session::getTitle, escapeLikeWildcard(kw))
-                    .or().inSql(Session::getId,
-                            "SELECT DISTINCT session_id FROM c_ai_message WHERE deleted=0 AND content LIKE '%"
-                                    + esc + "%'"));
-        }
-        return wrapper;
-    }
 
-    /**
-     * 给列表项打「正在对外分享」标记（侧栏行内小图标用）。
-     *
-     * <p>一次 {@code in} 查询覆盖整页，不逐行查——列表是首屏必走的路径，逐行打会变成 N+1。
-     * 直连 {@link SessionShareMapper} 而非注入 {@code SessionShareService}：后者依赖本类，
-     * 反向注入会构成循环依赖。查询失败按"无标记"处理：标记是辅助信息，不该让整个列表打不开。
-     */
-    private void markShared(List<SessionInfo> items) {
-        if (items == null || items.isEmpty()) return;
-        try {
-            Set<String> active = sessionShareMapper.selectList(
-                            new LambdaQueryWrapper<SessionShare>()
-                                    .in(SessionShare::getSessionId,
-                                            items.stream().map(SessionInfo::getId).toList())
-                                    .eq(SessionShare::getEnabled, 1))
-                    .stream().map(SessionShare::getSessionId).collect(Collectors.toSet());
-            for (SessionInfo info : items) {
-                info.setShared(active.contains(info.getId()));
-            }
-        } catch (Exception e) {
-            log.warn("会话列表分享标记查询失败（降级为无标记）: {}", e.getMessage());
-        }
-    }
 
-    /**
-     * 给本页会话补「最后一句」预览（工作区页的会话行与动态时间线用它说清「这条聊到了哪」）。
-     *
-     * <p>两步批量：先按 session_id 分组取每会话最大 sequence，再按 (session_id, sequence) 精确取
-     * 那几条正文——整页固定两条 SQL，不逐行查（列表是首屏必走的路径，逐行就是 N+1）。
-     * 只认**用户**最后一句：回答可能又长又是排版过的，一句提问才是「这条在做什么」的最短概括。
-     * 失败按无预览处理：辅助信息，不该让整个列表打不开。
-     */
-    private void fillLastMessage(List<SessionInfo> items) {
-        if (items == null || items.isEmpty()) return;
-        try {
-            List<String> ids = items.stream().map(SessionInfo::getId).filter(Objects::nonNull).toList();
-            if (ids.isEmpty()) return;
-            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Message> seqQ =
-                    new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
-            seqQ.select("session_id", "MAX(sequence) AS seq")
-                    .eq("deleted", 0).eq("role", "user")
-                    .in("session_id", ids).groupBy("session_id");
-            Map<String, Object> lastSeq = new LinkedHashMap<>();
-            for (Map<String, Object> row : messageMapper.selectMaps(seqQ)) {
-                Object sid = row.get("session_id");
-                Object seq = row.get("seq");
-                if (sid != null && seq != null) lastSeq.put(String.valueOf(sid), seq);
-            }
-            if (lastSeq.isEmpty()) return;
-            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Message> contentQ =
-                    new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
-            contentQ.select("session_id", "content").eq("deleted", 0).eq("role", "user");
-            contentQ.and(w -> {
-                for (Map.Entry<String, Object> e : lastSeq.entrySet()) {
-                    w.or(w2 -> w2.eq("session_id", e.getKey()).eq("sequence", e.getValue()));
-                }
-            });
-            Map<String, String> preview = new HashMap<>();
-            for (Message m : messageMapper.selectList(contentQ)) {
-                if (m.getContent() == null || m.getContent().isBlank()) continue;
-                preview.put(m.getSessionId(), excerptOf(m.getContent()));
-            }
-            for (SessionInfo info : items) info.setLastMessage(preview.get(info.getId()));
-        } catch (Exception e) {
-            log.warn("会话列表「最后一句」预览填充失败（按无预览处理）: {}", e.getMessage());
-        }
-    }
-
-    /** 预览摘句：压成一行（换行与连续空白折成单空格）、上限 80 字 */
-    private static String excerptOf(String raw) {
-        String one = raw.replaceAll("\\s+", " ").trim();
-        return one.length() <= 80 ? one : one.substring(0, 80) + "…";
-    }
-
-    /** 实体 → 列表项 DTO（含会话级智能体绑定：NULL=未绑定不发字段） */
-    private SessionInfo toInfo(Session s) {
-        SessionInfo info = new SessionInfo();
-        info.setId(s.getId());
-        info.setTitle(s.getTitle());
-        info.setMessageCount(s.getMessageCount());
-        info.setUpdateTime(s.getUpdateTime());
-        info.setIsPinned(s.getIsPinned());
-        info.setIsFavorite(s.getIsFavorite());
-        if (s.getAgentId() != null) {
-            info.setAgentId(s.getAgentId());
-            info.setAgentName(s.getAgentName() == null ? "" : s.getAgentName());
-        }
-        info.setProjectId(s.getProjectId());
-        info.setModel(s.getModel() == null ? "" : s.getModel());
-        info.setPermissionPreset(s.getPermissionPreset());
-        // 这一列存的是某次点选留下的引用，而它随时可能变成不能用（供应商停用、模型被移除）：
-        // 判不出来就只能等回答时撞上游报错，用户读到的是「网关坏了」而不是「你选的这个模型没了」。
-        // 反过来，还没有消息的行（「新建对话」会复用空行）上的失效值是历史脏值，不是这个对话的选择——
-        // 报出来会让用户以为自己对一个新对话做过什么决定
-        if (s.getModel() != null && !s.getModel().isBlank()) {
-            var u = modelRegistryService.referenceUsability(s.getModel(), null, null, false);
-            if (u.usable()) {
-                info.setModelIssue("");
-            } else if (s.getMessageCount() == null || s.getMessageCount() <= 0) {
-                info.setModel("");
-                info.setModelIssue("");
-            } else {
-                info.setModelIssue(modelRegistryService.issueText(u.issue()));
-            }
-        }
-        return info;
-    }
-
-    /**
-     * 游客分享页的历史会话：按访客 uid + 智能体取最近若干条（只含有消息的）。
-     * <p>
-     * 不按 uid 一把列出：访客 uid 是浏览器级的（同一浏览器打开多个分享链接共用一个 uid），
-     * 不带 agentId 过滤会把别个智能体的会话标题也暴露出来。
-     * 单页取满即止、不做游标——一个访客在某个智能体下的会话数量由手动点击天然有界。
-     * 内部临时会话同样排除：访客那一侧也会咨询其他助手，那条分支的提问不该出现在他的历史里。
-     */
-    public List<SessionInfo> listSessionsForAgent(String userId, String agentId, int limit) {
-        if (agentId == null || agentId.isBlank()) return List.of();
-        LambdaQueryWrapper<Session> q = new LambdaQueryWrapper<>();
-        q.eq(Session::getUserId, requireUser(userId))
-                .eq(Session::getAgentId, agentId)
-                .ne(Session::getKind, KIND_TEMP)
-                .ne(Session::getKind, KIND_TEAM)
-                .gt(Session::getMessageCount, 0)
-                .orderByDesc(Session::getUpdateTime)
-                .orderByDesc(Session::getId)
-                // limit 已收敛进 1~100 的整数，无注入面
-                .last("LIMIT " + Math.max(1, Math.min(limit, 100)));
-        return sessionMapper.selectList(q).stream().map(this::toInfo).toList();
-    }
 
     // ---------- 游标编解码：Base64url("epochMillis|会话ID")，解码失败一律 400（fail-loud，不给静默重启翻页） ----------
 
-    private static final Base64.Encoder CURSOR_ENC = Base64.getUrlEncoder().withoutPadding();
-    private static final Base64.Decoder CURSOR_DEC = Base64.getUrlDecoder();
 
-    private record PageCursor(LocalDateTime time, String id) {}
 
-    private PageCursor decodeCursor(String cursor) {
-        try {
-            String raw = new String(CURSOR_DEC.decode(cursor), StandardCharsets.UTF_8);
-            int sep = raw.indexOf('|');
-            if (sep <= 0) throw new IllegalArgumentException("cursor 缺少分隔符");
-            long millis = Long.parseLong(raw.substring(0, sep));
-            LocalDateTime time = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault());
-            return new PageCursor(time, raw.substring(sep + 1));
-        } catch (Exception e) {
-            throw new com.wenqu.ai.common.BizException(400, "会话列表游标无效，请刷新后重新加载");
-        }
-    }
 
-    private String encodeCursor(Session s) {
-        if (s == null || s.getUpdateTime() == null) return null;
-        long millis = s.getUpdateTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        return CURSOR_ENC.encodeToString((millis + "|" + s.getId()).getBytes(StandardCharsets.UTF_8));
-    }
 
     /**
      * 置顶/取消置顶会话（校验归属）
@@ -1032,96 +576,20 @@ public class SessionService {
         sessionMapper.updateById(update);
     }
 
-    /**
-     * 转义 LIKE 特殊字符（% _ \）+ SQL 单引号（''），防止搜索词干扰匹配或注入 inSql 拼接
-     */
-    private String escapeLike(String keyword) {
-        return keyword.replace("\\", "\\\\")
-                .replace("'", "''")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-    }
 
-    /**
-     * MP 参数化 {@code like()} 的通配符转义：只转 LIKE 元字符（% _ \），单引号由参数化处理——
-     * 复用 {@link #escapeLike} 的引号加大会改变语义（搜「'」变成搜「''」）。与 inSql 内容搜索
-     * 路径保持同一通配符口径。
-     */
-    private String escapeLikeWildcard(String keyword) {
-        return keyword.replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-    }
 
-    /**
-     * 清除某访客在某个智能体下的全部会话（分享页「清除我的对话记录」），含还没说过话的空会话。
-     * <p>
-     * 待删范围只在 SQL 里按 (user_id, agent_id) 圈定，<b>不接受调用方传入会话 ID 列表</b>：
-     * 游客身份是客户端自报的（visitorId 存 localStorage），能圈定的范围必须严格等于
-     * "这个访客在这个智能体名下的"，否则一次请求就能捎带上别人的会话。
-     * 逐条走 {@link #deleteSession} 是为了复用它已经做的两件事：停用该会话对外的分享、清 Redis 里的消息缓存。
-     *
-     * @return 删除的会话数
-     */
+    /** 清除某访客在某个智能体下的全部会话（分享页「清除我的对话记录」），含还没说过话的空会话。 */
     public int deleteSessionsOfVisitor(String userId, String agentId) {
-        if (agentId == null || agentId.isBlank()) return 0;
-        final String uid = requireUser(userId);
-        LambdaQueryWrapper<Session> q = new LambdaQueryWrapper<>();
-        q.select(Session::getId)
-                .eq(Session::getUserId, uid)
-                .eq(Session::getAgentId, agentId);
-        List<String> ids = sessionMapper.selectList(q).stream().map(Session::getId).toList();
-        int ok = 0;
-        for (String id : ids) {
-            try {
-                deleteSession(uid, id);
-                ok++;
-            } catch (Exception e) {
-                log.warn("[SHARE] 游客清除会话失败 session={}: {}", id, e.getMessage());
-            }
-        }
-        return ok;
+        return maintenanceService.deleteSessionsOfVisitor(userId, agentId);
     }
 
-    /**
-     * 软删除会话（校验归属；MySQL 逻辑删除会话+消息 + Redis 清理）
-     */
+    /** 软删除会话（校验归属；MySQL 逻辑删除会话+消息 + Redis 清理） */
     public void deleteSession(String userId, String sessionId) {
         assertOwned(sessionId, userId);
-        // 停用对外分享：分享表与会话表之间没有外键级联，不主动停就会留下一条 enabled=1 的
-        // 悬空记录——token 仍有效、列表标"生效中"，访客打开却是空页（消息已随会话软删）。
-        // best-effort：清理失败只记日志，不能让"删除会话"这个用户主意图失败。
-        try {
-            sessionShareMapper.update(null, new LambdaUpdateWrapper<SessionShare>()
-                    .eq(SessionShare::getSessionId, sessionId)
-                    .eq(SessionShare::getEnabled, 1)
-                    .set(SessionShare::getEnabled, 0));
-        } catch (Exception e) {
-            log.warn("删除会话时停用分享失败 session={}: {}", sessionId, e.getMessage());
-        }
-        try {
-            transactionTemplate.executeWithoutResult(status -> {
-                sessionMapper.deleteById(sessionId);
-                // 同步软删除该会话下的所有消息
-                LambdaUpdateWrapper<Message> wrapper = new LambdaUpdateWrapper<>();
-                wrapper.set(Message::getDeleted, 1)
-                        .eq(Message::getSessionId, sessionId);
-                messageMapper.update(null, wrapper);
-            });
-        } catch (Exception e) {
-            log.error("[ALERT][SESSION] 删除会话 MySQL 操作失败 session={}", sessionId, e);
-            throw new BizException(503, "删除会话失败，请稍后重试");
-        }
-        try {
-            redisTemplate.delete(KEY_PREFIX + sessionId);
-        } catch (Exception e) {
-            log.warn("删除会话 Redis 清理失败: {}", e.getMessage());
-        }
+        maintenanceService.deleteSession(sessionId);
     }
 
-    /**
-     * 批量软删除会话（逐个校验归属，单条失败不中断；返回成功数）
-     */
+    /** 批量软删除会话（逐个校验归属，单条失败不中断；返回成功数） */
     public int batchDelete(String userId, List<String> ids) {
         if (ids == null || ids.isEmpty()) return 0;
         int ok = 0;
@@ -1180,191 +648,22 @@ public class SessionService {
         }
     }
 
-    /**
-     * 直读最近 N 轮对话：ORDER BY sequence DESC LIMIT rounds*2 后反转，
-     * 避免全量读取该会话所有消息（每次问答该路径被调 2~3 次，会话越长差异越大）
-     */
 
-    /**
-     * 追加消息：只写 MySQL，失败重试一次后 fail-loud。
-     * <p>不再有 Redis 降级副本：降级写会让同一事实出现两个来源，补写/合并/过期任何一处
-     * 出问题都表现为「消息丢了或重复」。消息保不住就让请求明确失败，由调用方提示重试。
-     */
-    public String appendMessage(MessageWrite write) {
-        if (write == null) return null;
-        String sessionId = write.getSessionId();
-        try {
-            return appendToMysql(write);
-        } catch (Exception first) {
-            log.warn("[MSG] MySQL 追加消息失败，300ms 后重试 session={}: {}", sessionId, first.getMessage());
-        }
-        try {
-            Thread.sleep(300);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-        }
-        try {
-            return appendToMysql(write);
-        } catch (Exception e) {
-            long failures = messagePersistFailures.incrementAndGet();
-            log.error("[ALERT][MSG] 消息最终落库失败（累计 {} 次）session={} turn={}",
-                    failures, sessionId, write.getTurnId(), e);
-            throw new BizException(503, "消息保存失败，请稍后重试");
-        }
-    }
 
-    private static boolean notBlank(String s) {
-        return s != null && !s.isBlank();
-    }
 
-    private static void putJson(Map<String, Object> target, String key, String json) {
-        if (!notBlank(json)) return;
-        try {
-            target.put(key, JSON.parse(json));
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static void putJsonArray(Map<String, Object> target, String key, String json, Class<?> itemType) {
-        if (!notBlank(json)) return;
-        try {
-            target.put(key, JSON.parseArray(json, itemType));
-        } catch (Exception ignored) {
-        }
-    }
-
-    /**
-     * 事务内写 MySQL 一条消息：锁会话行（不存在则补建占位后重取锁）串行化同会话并发写 →
-     * 序号取物理 max+1（含软删行，删除轮次后不复用，撤销按 seq-1 配对可靠）→ 插入 → 同步会话计数/首问标题。
-     * 任一失败抛异常回滚，由调用方决定降级。
-     */
-    private String appendToMysql(MessageWrite w) {
-        final String sessionId = w.getSessionId();
-        final String role = w.getRole();
-        final String content = w.getContent();
-        // 列宽护栏：c_ai_message 的 TEXT 列容量 64KB（utf8mb4 按字节算，中文约 2.1 万字）。
-        // 超长的直接后果不是「存一半」——是 MysqlDataTruncation 让**整条消息**（正文/工具卡/时间线/用量）
-        // 一起落库失败。
-        // 落库侧截断兜底而不是只靠源头自律：思考与过程独白是回放性内容，截掉尾部只少看一点过程；
-        // 消息本体丢了才是不可逆的。content 已升 MEDIUMTEXT，
-        // 走自己的护栏（CONTENT_COLUMN_MAX_CHARS）——TEXT 列的 2 万字护栏会把长回答（表单助手
-        // 一轮 2 万字以上的 schema）拦腰截断，截断副本落库后，回放/读库侧拿到的都是残缺 JSON。
-        final String contentCapped = capForColumn(content, CONTENT_COLUMN_MAX_CHARS);
-        final String thinkingCapped = capForTextColumn(w.getThinking());
-        final String processTextCapped = capForTextColumn(w.getProcessText());
-        // blocks 自带全文，超长回答可能比 content 还大；超过两倍正文上限就放弃这一列，
-        // 让消息本体与旧列照常落库（前端退回 timeline），而不是整行插入失败。
-        String blocksValue = w.getBlocks();
-        if (blocksValue != null && blocksValue.length() > CONTENT_COLUMN_MAX_CHARS * 2L) {
-            log.warn("[BLOCKS] 显示块过大，跳过落库（正文与旧列照常）: session={} chars={}",
-                    sessionId, blocksValue.length());
-            blocksValue = null;
-        }
-        final String blocks = blocksValue;
-        return transactionTemplate.execute(status -> {
-            Session locked = sessionMapper.selectForUpdate(sessionId);
-            if (locked == null) {
-                Session placeholder = new Session();
-                placeholder.setId(sessionId);
-                placeholder.setMessageCount(0);
-                try {
-                    sessionMapper.insert(placeholder);
-                } catch (Exception ignored) {
-                    // 并发补建冲突：忽略，重取锁即可
-                }
-                locked = sessionMapper.selectForUpdate(sessionId);
-            }
-            if (locked == null) {
-                throw new IllegalStateException("会话行不可用: " + sessionId);
-            }
-            // 同一轮的助手消息只落一条：目标轮与用户轮曾并行跟随同一个会话，两个跟随者各收尾一次，
-            // 历史里就会出现同一个 turnId 的两条 assistant（用户看到「同一句话答了两遍」）。
-            // 在会话行锁内查重，并发写在这里被串行化，判据才可靠。
-            if ("assistant".equals(role) && notBlank(w.getTurnId())) {
-                Message existing = messageMapper.selectOne(new LambdaQueryWrapper<Message>()
-                        .eq(Message::getSessionId, sessionId)
-                        .eq(Message::getTurnId, w.getTurnId())
-                        .eq(Message::getRole, "assistant")
-                        .last("LIMIT 1"));
-                if (existing != null) {
-                    log.info("[MSG] 同一轮已有助手消息，跳过重复落库: session={} turn={} msg={}",
-                            sessionId, w.getTurnId(), existing.getId());
-                    return existing.getId();
-                }
-            }
-
-            int seq = messageMapper.maxSequencePhysical(sessionId) + 1;
-            Message msg = new Message();
-            msg.setSessionId(sessionId);
-            msg.setRole(role);
-            msg.setContent(contentCapped);
-            msg.setThinking(thinkingCapped);
-            msg.setImages(w.getImages() != null && !w.getImages().isEmpty() ? JSON.toJSONString(w.getImages()) : null);
-            msg.setSources(w.getSources());
-            msg.setRetrieved(w.getRetrieved());
-            msg.setRelated(w.getRelated());
-            msg.setArtifacts(w.getArtifacts());
-            msg.setToolCalls(w.getToolCalls());
-            msg.setAttachments(w.getAttachments());
-            msg.setTokens(w.getTokens());
-            msg.setModel(w.getModel());
-            msg.setTimeline(w.getTimeline());
-            msg.setProcessText(processTextCapped);
-            msg.setBlocks(blocks);
-            msg.setAgentId(w.getAgentId());
-            msg.setAgentName(w.getAgentName());
-            msg.setMentions(w.getMentions());         // @ 引用（轮级注入 → 消息级常驻标注，刷新/历史回显保留）
-            msg.setHistoryRefs(w.getHistoryRefs());   // # 历史引用（同上）
-            msg.setPlan(w.getPlan());                 // 计划批准卡（刷新/历史按轮重建执行计划卡）
-            // 警示条/降级条/文件改动/版本组随正文同一次 INSERT 落库：
-            // 此前它们是 append 之后的四条独立 UPDATE，「落库行=done 帧」靠调用顺序兜着——
-            // 补写漏一条或读在写前，刷新读到的就是与当场不同的另一份账
-            msg.setWarnMsg(notBlank(w.getWarn()) ? w.getWarn() : null);
-            msg.setDegradations(notBlank(w.getDegradationsJson())
-                    && !"[]".equals(w.getDegradationsJson()) ? w.getDegradationsJson() : null);
-            msg.setChanges(notBlank(w.getChangesJson()) ? w.getChangesJson() : null);
-            msg.setVariantGroup(notBlank(w.getVariantGroup()) ? w.getVariantGroup() : null);
-            // 本轮身份：与 c_ai_session_event.turn_id 同源，逐气泡「过程」按它取本行那一轮的账本。
-            // 空串归一成 NULL——列语义是「没有关联键」，不留一个既查不到东西又占位的空串
-            msg.setTurnId(notBlank(w.getTurnId()) ? w.getTurnId() : null);
-            msg.setSequence(seq);
-            messageMapper.insert(msg);
-
-            // 更新会话：message_count=seq、title（首条用户消息前 50 字）；软删行由 updateById 自动过滤不更新
-            Session update = new Session();
-            update.setId(sessionId);
-            update.setMessageCount(seq);
-            if ("user".equals(role) && content != null && !content.isBlank()
-                    && (locked.getTitle() == null || locked.getTitle().isBlank())) {
-                String title = content.length() > 50 ? content.substring(0, 50) : content;
-                update.setTitle(title.trim());
-            }
-            sessionMapper.updateById(update);
-            return msg.getId();
-        });
-    }
 
     /**
      * TEXT 列的字符数护栏（64KB 字节容量；utf8mb4 中文最多 3 字节/字，取 2 万字留足余量）。
      * 超长截尾并带省略标注——只丢回放性内容，不让整条消息因 MysqlDataTruncation 落库失败。
      */
-    private static final int TEXT_COLUMN_MAX_CHARS = 20_000;
 
     /**
      * content 列的字符数护栏。content 已升 MEDIUMTEXT（16MB 字节），TEXT 时代的 2 万字护栏
      * 会让长回答（表单设计助手一轮 2 万字以上的整份 schema）落库即残缺；这里只留一道
      * 兜底（100 万字 ≈ 最坏 4MB 字节，远在列容量内，也是现实回答上限的数倍），挡失控输出。
      */
-    private static final int CONTENT_COLUMN_MAX_CHARS = 1_000_000;
 
-    private static String capForTextColumn(String s) {
-        return capForColumn(s, TEXT_COLUMN_MAX_CHARS);
-    }
 
-    private static String capForColumn(String s, int limit) {
-        if (s == null || s.length() <= limit) return s;
-        return s.substring(0, limit) + "\n…（超过单列容量，已截断）";
-    }
 
     /**
      * 写入会话当前任务清单（整表覆盖，只留最新一份）。
@@ -1545,524 +844,102 @@ public class SessionService {
         }
     }
 
-    /**
-     * 清除 Redis 缓存（保留 MySQL 数据）
-     */
+    /** 清除会话运行态缓存（保留 MySQL 数据）。 */
     public void clearSession(String sessionId) {
-        redisTemplate.delete(KEY_PREFIX + sessionId);
+        redisTemplate.delete(SessionCacheKeys.of(sessionId));
     }
 
-    /**
-     * 清空当前用户的会话（MySQL 软删 + Redis 清理）
-     */
-    public void clearAll(String userId) {
-        String uid = requireUser(userId);
-        try {
-            // 先取该用户名下的会话 ID（Redis 按 sessionId 清理需要）
-            List<Session> own = sessionMapper.selectList(new LambdaQueryWrapper<Session>()
-                    .eq(Session::getUserId, uid));
-            List<String> ownIds = own.stream().map(Session::getId).toList();
-            // 逻辑删除该用户的会话与其下所有消息
-            if (!ownIds.isEmpty()) {
-                messageMapper.delete(new LambdaQueryWrapper<Message>()
-                        .in(Message::getSessionId, ownIds));
-            }
-            sessionMapper.delete(new LambdaQueryWrapper<Session>()
-                    .eq(Session::getUserId, uid));
-            // 清理该用户的 Redis 会话 key
-            if (!ownIds.isEmpty()) {
-                Set<String> keys = ownIds.stream().map(KEY_PREFIX::concat).collect(java.util.stream.Collectors.toSet());
-                redisTemplate.delete(keys);
-            }
-        } catch (Exception e) {
-            log.warn("清空会话 MySQL 操作失败: {}", e.getMessage());
-        }
-    }
+    // ==================== 分支 / 版本 / 单条消息（委托 SessionBranchService） ====================
 
-    /**
-     * 删除一轮对话（对话组）：指定回答（assistant）消息 ID，连同其前面的用户问题一起软删除。
-     * 序号约定：同轮用户问题 seq=k、回答 seq=k+1 连续；按 seq-1+role=user 精确配对防误删。
-     * 同步：会话消息计数递减（best-effort）+ Redis 兜底缓存失效（下次读回退 MySQL）。
-     *
-     * @return 实际删除条数
-     */
-    /**
-     * 软删单条消息（重新生成本轮回答时替换旧回答用）。
-     * <p>不删的后果：历史里同一问题会留下两条答案（新的那条是重新生成的结果），刷新后用户看到重复回答。
-     * 软删保留在撤销窗口内可恢复（与按组删除同一口径）。
-     */
     public void deleteMessage(String messageId) {
-        if (messageId == null || messageId.isBlank()) return;
-        try {
-            messageMapper.deleteById(messageId);
-        } catch (Exception e) {
-            // 删不掉只影响"历史去重"，不该拖垮本次落库；但必须留痕（历史会出现两条答案）
-            log.warn("[FAIL-LOUD] 旧回答消息软删失败（历史将保留两条答案）: id={} - {}", messageId, e.getMessage());
-        }
+        branchService.deleteMessage(messageId);
     }
 
-    /**
-     * 按 ID 查单条消息，且必须属于指定会话（# 历史引用的取数入口）。
-     * 不存在 / 跨会话 / 已软删 一律返回 null——调用方（控制器同步段）据此 fail-loud，
-     * 不静默忽略：用户显式引用了一条消息却没生效，比报错更糟。
-     * 内容一律以库为准，客户端传的任何文本不采信。
-     */
     public Message findMessageInSession(String sessionId, String messageId) {
-        if (sessionId == null || sessionId.isBlank()
-                || messageId == null || messageId.isBlank()) return null;
-        return messageMapper.selectOne(new LambdaQueryWrapper<Message>()
-                .eq(Message::getId, messageId)
-                .eq(Message::getSessionId, sessionId)
-                .last("LIMIT 1"));
+        return branchService.findMessageInSession(sessionId, messageId);
     }
 
-    // ==================== 消息编辑重发 / 分支（复用软删机制同源路由） ====================
-    // 模型：线性存储 + 版本组。每个版本的代表消息（编辑分支=新用户消息；重新生成分支=新回答）
-    // 挂 variantGroup 组键，同组代表按 sequence 排序即版本序列，deleted=0 的是当前激活版本。
-    // 被替换时把当时的可见尾部消息 ID 快照进 variant_tail——切回时按快照精确恢复整条分支
-    // （嵌套子分支一并还原）。软删行在撤销窗口内可恢复，sessionRetentionDays 到期物理清理，
-    // 清理后切换恢复 0 条=「已过保留期」，与按组删除/撤销同一兜底。
-
-    /** 设置消息的分支版本组标记（appendMessage 不为此扩参：新代表落库返回 ID 后补挂组） */
     public void setMessageVariant(String messageId, String group) {
-        if (messageId == null || messageId.isBlank() || group == null || group.isBlank()) return;
-        try {
-            messageMapper.update(null, new LambdaUpdateWrapper<Message>()
-                    .eq(Message::getId, messageId)
-                    .set(Message::getVariantGroup, group));
-        } catch (Exception e) {
-            // 标记写不进去只影响「刷新后还能不能看到这版切换器」，不阻断本轮落库，留痕即可
-            log.warn("[BRANCH] 版本组标记写入失败 (messageId={}): {}", messageId, e.getMessage());
-        }
+        branchService.setMessageVariant(messageId, group);
     }
 
-    /**
-     * 本轮降级事件补写到回答消息行（没降级就不写）。
-     * <p>主链路的降级已随 {@code MessageWrite.degradationsJson} 在同一次 INSERT 落库，
-     * 这里只剩工作流那条路还在用——补的是「只在流里活一次」那半只钥匙：降级条此前只随 done
-     * 事件下发，刷新/切会话后整块消失，用户当时看见「本轮没咨询成其他助手」，
-     * 回头看不见就成了没发生过，与设置页不许有假开关是同一条底线。
-     */
-    public void persistDegradations(String messageId, java.util.List<java.util.Map<String, String>> degradations) {
-        if (messageId == null || messageId.isBlank() || degradations == null || degradations.isEmpty()) return;
-        saveMessageDegradations(messageId, com.alibaba.fastjson2.JSON.toJSONString(degradations));
+    public void persistDegradations(String messageId, List<Map<String, String>> degradations) {
+        branchService.persistDegradations(messageId, degradations);
     }
 
     public void saveMessageDegradations(String messageId, String degradationsJson) {
-        if (messageId == null || messageId.isBlank()
-                || degradationsJson == null || degradationsJson.isBlank()
-                || "[]".equals(degradationsJson)) {
-            return;
-        }
-        try {
-            messageMapper.update(null, new LambdaUpdateWrapper<Message>()
-                    .eq(Message::getId, messageId)
-                    .set(Message::getDegradations, degradationsJson));
-        } catch (Exception e) {
-            // 写不进去只影响「刷新后还能不能看到这轮的降级条」，不阻断问答收尾，留痕即可
-            log.warn("[DEGRADATION] 降级事件落库失败 (messageId={}): {}", messageId, e.getMessage());
-        }
+        branchService.saveMessageDegradations(messageId, degradationsJson);
     }
 
-    /** 失败原因落库的原文上限：这一句是给用户看的，不是异常栈（工作流那条会带 run.error 全文） */
-    private static final int FAIL_MSG_MAX = 2000;
-
-    /**
-     * 本轮失败原因补写：挂在<b>本轮最后一行</b>上——跑出了半截回答就挂回答，什么都没产出就挂在那一问上。
-     * <p>补的是「只随流下发一次」那半只钥匙：error 帧当场看得见，刷新一次连「这一轮断过」这件事
-     * 都读不出来，用户面对的是一轮凭空消失的回答（与 {@code warn_msg}、{@code degradations} 同一个错法）。
-     * <p>时机由调用方保证：必须在收尾时调，那时本轮的 assistant 行该落的已经落了——早一步判会把
-     * 失败挂到提问上，界面上就成了「错误卡在问下面、半截回答在它上面」的错位。
-     * <p>写不进去只影响「刷新后还能不能看到这轮为什么失败」，不阻断问答收尾，留痕即可。
-     */
     public void saveTurnFailure(String sessionId, String turnId, String message) {
-        if (sessionId == null || sessionId.isBlank() || message == null || message.isBlank()) return;
-        String text = message.length() > FAIL_MSG_MAX ? message.substring(0, FAIL_MSG_MAX) + "…" : message;
-        try {
-            Message row = turnId == null || turnId.isBlank()
-                    ? null : messageMapper.selectLastOfTurn(sessionId, turnId);
-            // 本轮一行都没有（提问在更早的提交里没落库）：退回最后一问，别把失败原因丢掉
-            if (row == null) row = messageMapper.selectLastUserMessage(sessionId);
-            if (row == null) {
-                log.warn("[FAIL] 本轮没有可挂失败原因的消息行: session={} turn={}", sessionId, turnId);
-                return;
-            }
-            messageMapper.updateFailMsg(row.getId(), text);
-        } catch (Exception e) {
-            log.warn("[FAIL] 失败原因落库失败 (session={} turn={}): {}", sessionId, turnId, e.getMessage());
-        }
+        branchService.saveTurnFailure(sessionId, turnId, message);
     }
 
-    /**
-     * 把一条刚落库的用户提问标记为「目标指令回声」（值＝目标 id）。
-     * <p>先按常规写口把正文落进去、再补这一列的形状：这一列挂在<b>用户消息</b>上，
-     * 而提问落库在控制器同步段、与目标登记并发，等不到 MessageWrite 的扩展窗口。
-     * <p>失败只告警：目标本身已经成立，回声只是对话里的一行留痕。
-     */
     public void markGoalCommand(String messageId, String goalId) {
-        if (messageId == null || messageId.isBlank() || goalId == null || goalId.isBlank()) return;
-        try {
-            messageMapper.update(null, new LambdaUpdateWrapper<Message>()
-                    .eq(Message::getId, messageId)
-                    .set(Message::getGoalCommand, goalId));
-        } catch (Exception e) {
-            log.warn("[GOAL] 目标指令回声标记失败 (messageId={}): {}", messageId, e.getMessage());
-        }
+        branchService.markGoalCommand(messageId, goalId);
     }
 
-    /**
-     * 编辑重发的分支手术（控制器同步段调用，先于本轮问答执行，fail-loud）：
-     * 被编辑的用户消息及其后的整段可见分支软删让位（旧分支整体留档），并留下版本组键与尾部快照；
-     * 返回的组键贯穿本轮挂到新用户消息上，与旧消息构成可切换的版本序列。
-     *
-     * @return 版本组键（新用户消息落库后 setMessageVariant 用）
-     */
     public String prepareEditBranch(String sessionId, String editMessageId) {
-        Message target = messageMapper.selectById(editMessageId);
-        if (target == null || !sessionId.equals(target.getSessionId())) {
-            throw new com.wenqu.ai.common.BizException(404, "被编辑的消息不存在或不属于当前会话");
-        }
-        if (!"user".equals(target.getRole())) {
-            throw new com.wenqu.ai.common.BizException(400, "只能编辑用户消息");
-        }
-        String group = target.getVariantGroup() == null || target.getVariantGroup().isBlank()
-                ? UUID.randomUUID().toString().replace("-", "") : target.getVariantGroup();
-        List<String> tailIds = visibleTailIds(sessionId, target.getSequence());
-        // 快照写在软删前：软删行的更新走自定义 SQL（@TableLogic 会把逻辑删 update 的 WHERE 过滤掉已删行）
-        messageMapper.updateVariantById(editMessageId, group, JSON.toJSONString(tailIds));
-        softDeleteIds(tailIds);
-        syncCountBestEffort(sessionId);
-        clearSession(sessionId);
-        return group;
+        return branchService.prepareEditBranch(sessionId, editMessageId);
     }
 
-    /**
-     * 重新生成的分支手术（回答落库闸内调用）：
-     * 旧回答软删让位并登记组键/尾部快照；新回答落库后 setMessageVariant 挂同一组，
-     * 重新生成的多版本由此跨刷新留存。旧消息缺失/已删只记日志不阻断新回答落库。
-     *
-     * @return 版本组键（null=旧消息不可定位，仅跳过分组，此时软删失败会留下两条答案）
-     */
     public String beginAnswerReplace(String oldMessageId) {
-        Message old = messageMapper.selectById(oldMessageId);
-        if (old == null) {
-            log.warn("[FAIL-LOUD] 旧回答消息软删失败（历史将保留两条答案）: id={} - 消息不存在", oldMessageId);
-            return null;
-        }
-        String group = old.getVariantGroup() == null || old.getVariantGroup().isBlank()
-                ? UUID.randomUUID().toString().replace("-", "") : old.getVariantGroup();
-        List<String> tailIds = visibleTailIds(old.getSessionId(), old.getSequence());
-        messageMapper.updateVariantById(oldMessageId, group, JSON.toJSONString(tailIds));
-        softDeleteIds(tailIds);
-        clearSession(old.getSessionId());
-        return group;
+        return branchService.beginAnswerReplace(oldMessageId);
     }
 
-    /**
-     * 分支切换：当前激活版本整体软删（留尾部快照），按目标版本的快照恢复旧分支。
-     *
-     * @param messageId 当前可见的版本代表消息 ID（编辑分支=用户消息；重新生成分支=回答消息）
-     * @param delta     版本序列偏移（±1；越界=0 条，前端按 variantIndex/variantCount 禁用箭头）
-     * @return 恢复的消息条数（0=已是边界版本）
-     */
     public int switchVariant(String sessionId, String messageId, int delta) {
-        if (delta == 0) return 0;
-        Message active = messageMapper.selectById(messageId);
-        if (active == null || !sessionId.equals(active.getSessionId())) {
-            throw new com.wenqu.ai.common.BizException(404, "消息不存在或不属于当前会话");
-        }
-        String group = active.getVariantGroup();
-        if (group == null || group.isBlank()) {
-            throw new com.wenqu.ai.common.BizException(400, "该消息没有可切换的历史版本");
-        }
-        // 组内代表按序号升序即版本序列（含已软删的历史版本）
-        List<Message> reps = messageMapper.selectVariantMessages(sessionId).stream()
-                .filter(m -> group.equals(m.getVariantGroup()))
-                .toList();
-        int idx = -1;
-        for (int i = 0; i < reps.size(); i++) {
-            if (messageId.equals(reps.get(i).getId())) { idx = i; break; }
-        }
-        if (idx < 0) {
-            throw new com.wenqu.ai.common.BizException(404, "版本定位失败，请刷新后重试");
-        }
-        int ti = idx + delta;
-        if (ti < 0 || ti >= reps.size()) return 0;
-        Message target = reps.get(ti);
-        List<String> restoreIds = parseTailIds(target.getVariantTail());
-        // 恢复成员必须完整在库（未被 retention 物理清理）：缺任何一个都按「已过保留期」拒绝，
-        // 不做部分恢复——半新半旧的拼接分支比切换失败更糟
-        if (restoreIds.isEmpty()
-                || !messageMapper.selectExistingIdsIncludingDeleted(restoreIds).containsAll(restoreIds)) {
-            throw new com.wenqu.ai.common.BizException(410, "旧版本已过保留期，无法切换");
-        }
-        // 顺序敏感：先快照当前激活分支（此刻可见集合还干净），再恢复目标分支，最后按快照软删当前分支。
-        // 软删按 ID 精确操作与序号无关，恢复进来的旧分支行不会被误删
-        List<String> activeTailIds = visibleTailIds(sessionId, active.getSequence());
-        messageMapper.updateVariantById(active.getId(), group, JSON.toJSONString(activeTailIds));
-        int restored = 0;
-        for (String id : restoreIds) {
-            restored += messageMapper.restoreById(id);
-        }
-        if (restored == 0) {
-            throw new com.wenqu.ai.common.BizException(410, "旧版本已过保留期，无法切换");
-        }
-        softDeleteIds(activeTailIds);
-        syncCountBestEffort(sessionId);
-        clearSession(sessionId);
-        return restored;
+        return branchService.switchVariant(sessionId, messageId, delta);
     }
 
-    /**
-     * 历史回填分支版本信息：对带版本组的可见消息补 variantCount（组内版本总数）与
-     * variantIndex（按序号排位的当前版本序号，1 起）——前端 ‹ n/N › 切换器的数据源。
-     * 一次轻量查询（仅带组标记的行），无分组消息的存量会话零开销。
-     */
     public void attachVariantInfo(String sessionId, List<Map<String, Object>> history) {
-        if (history == null || history.isEmpty()
-                || sessionId == null || sessionId.isBlank()) return;
-        try {
-            List<Message> variants = messageMapper.selectVariantMessages(sessionId);
-            if (variants.isEmpty()) return;
-            Map<String, List<Message>> byGroup = new LinkedHashMap<>();
-            for (Message m : variants) {
-                if (m.getVariantGroup() != null && !m.getVariantGroup().isBlank()) {
-                    byGroup.computeIfAbsent(m.getVariantGroup(), k -> new ArrayList<>()).add(m);
-                }
-            }
-            for (Map<String, Object> msg : history) {
-                Object mid = msg.get("messageId");
-                if (mid == null) continue;
-                for (Map.Entry<String, List<Message>> e : byGroup.entrySet()) {
-                    List<Message> reps = e.getValue();
-                    for (int i = 0; i < reps.size(); i++) {
-                        if (String.valueOf(mid).equals(reps.get(i).getId())) {
-                            msg.put("variantGroup", e.getKey());
-                            msg.put("variantCount", reps.size());
-                            msg.put("variantIndex", i + 1);
-                            break;
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[BRANCH] 历史版本信息回填失败 (session={}): {}", sessionId, e.getMessage());
-        }
+        branchService.attachVariantInfo(sessionId, history);
     }
 
-    /** 会话内 seq &gt;= fromSeq 的可见消息 ID（升序）——分支尾部快照的取数口径 */
-    private List<String> visibleTailIds(String sessionId, int fromSeq) {
-        return messageMapper.selectList(new LambdaQueryWrapper<Message>()
-                        .eq(Message::getSessionId, sessionId)
-                        .ge(Message::getSequence, fromSeq)
-                        .orderByAsc(Message::getSequence))
-                .stream().map(Message::getId).toList();
+    public int deleteRound(String sessionId, String assistantMessageId) {
+        return branchService.deleteRound(sessionId, assistantMessageId);
     }
 
-    /** 按 ID 精确软删一批消息；删不齐留痕（历史可能出现两条并存的回答，与旧口径一致不阻断） */
-    private void softDeleteIds(List<String> ids) {
-        if (ids == null || ids.isEmpty()) return;
-        int n = messageMapper.update(null, new LambdaUpdateWrapper<Message>()
-                .in(Message::getId, ids)
-                .set(Message::getDeleted, 1));
-        if (n < ids.size()) {
-            log.warn("[FAIL-LOUD] 分支软删不完整 ({}/{}): 历史可能出现并存分支", n, ids.size());
-        }
-    }
-
-    /** 会话消息计数同步（best-effort，仅侧栏展示口径）：取物理最大序号，分支恢复/让位后不缩水 */
-    private void syncCountBestEffort(String sessionId) {
-        try {
-            Session upd = new Session();
-            upd.setId(sessionId);
-            upd.setMessageCount(messageMapper.maxSequencePhysical(sessionId));
-            sessionMapper.updateById(upd);
-        } catch (Exception ignored) {
-        }
-    }
-
-    /** 尾部快照 JSON → 消息 ID 列表（脏数据按空处理，切换接口据此报「已过保留期」） */
-    private List<String> parseTailIds(String tailJson) {
-        if (tailJson == null || tailJson.isBlank()) return List.of();
-        try {
-            List<String> ids = JSON.parseArray(tailJson, String.class);
-            return ids == null ? List.of()
-                    : ids.stream().filter(s -> s != null && !s.isBlank()).toList();
-        } catch (Exception e) {
-            return List.of();
-        }
-    }
-
-    public int deleteRound(String sessionId, String assistantMessageId) {        Message assistant = messageMapper.selectById(assistantMessageId);
-        if (assistant == null || !sessionId.equals(assistant.getSessionId())) return 0;
-        List<String> ids = new ArrayList<>();
-        ids.add(assistant.getId());
-        Message userMsg = messageMapper.selectOne(new LambdaQueryWrapper<Message>()
-                .eq(Message::getSessionId, sessionId)
-                .eq(Message::getSequence, assistant.getSequence() - 1)
-                .eq(Message::getRole, "user")
-                .last("LIMIT 1"));
-        if (userMsg != null) ids.add(userMsg.getId());
-        int deleted = 0;
-        for (String id : ids) {
-            deleted += messageMapper.deleteById(id); // @TableLogic 软删除
-        }
-        // 会话消息计数递减（best-effort，仅影响侧边栏展示）
-        try {
-            Session session = sessionMapper.selectById(sessionId);
-            if (session != null && session.getMessageCount() != null) {
-                Session upd = new Session();
-                upd.setId(sessionId);
-                upd.setMessageCount(Math.max(0, session.getMessageCount() - ids.size()));
-                sessionMapper.updateById(upd);
-            }
-        } catch (Exception ignored) {
-        }
-        clearSession(sessionId);
-        return deleted;
-    }
-
-    /**
-     * 撤销删除一轮对话：按回答消息 ID 恢复该轮（回答 + 同组用户问题）。
-     * 自定义 SQL 绕过 @TableLogic 定位/恢复已软删消息；同步计数加回 + Redis 失效。
-     *
-     * @return 实际恢复条数（消息可能已被物理清理，恢复 0 条时前端提示已过撤销期）
-     */
     public int undoDeleteRound(String sessionId, String assistantMessageId) {
-        Message assistant = messageMapper.selectByIdIgnoreDeleted(assistantMessageId);
-        if (assistant == null || !sessionId.equals(assistant.getSessionId())) return 0;
-        // 已处于未删除状态 = 撤销已被执行过（重复撤销防御，防计数重复加回）
-        if (assistant.getDeleted() == null || assistant.getDeleted() == 0) return 0;
-        int restored = messageMapper.restoreById(assistant.getId());
-        Message userMsg = messageMapper.selectBySeqIgnoreDeleted(sessionId,
-                assistant.getSequence() - 1, "user");
-        if (userMsg != null) {
-            restored += messageMapper.restoreById(userMsg.getId());
-        }
-        // 计数加回（best-effort）
-        try {
-            Session session = sessionMapper.selectById(sessionId);
-            if (session != null) {
-                Session upd = new Session();
-                upd.setId(sessionId);
-                int base = session.getMessageCount() == null ? 0 : session.getMessageCount();
-                upd.setMessageCount(base + (userMsg != null ? 2 : 1));
-                sessionMapper.updateById(upd);
-            }
-        } catch (Exception ignored) {
-        }
-        clearSession(sessionId);
-        return restored;
+        return branchService.undoDeleteRound(sessionId, assistantMessageId);
     }
 
-    // ==================== 私有方法 ====================
+    // ==================== 清理 / 回收（委托 SessionMaintenanceService） ====================
 
-    /**
-     * 从 MySQL 读取会话历史
-     */
+    public void clearAll(String userId) {
+        maintenanceService.clearAll(userId);
+    }
 
-    /**
-     * 消息实体 → 前端展示 Map（含思考/图片/引用来源；字段名与 SSE done 事件一致）
-     */
-
-
-
-
-    /**
-     * 过期数据清理（ScheduleCenter 周期触发）：物理清除逻辑删除标记且超过保留期的会话与消息，
-     * 以及**已停用**且超期的分享记录。保留期即"撤销删除"窗口——物理清除后撤销必然返回 0
-     * （前端提示已过撤销期）。幂等可并发（多副本各自触发互不冲突）；单类失败仅告警，另一类继续。
-     *
-     * @param retentionDays 保留天数（<=0 表示停用）
-     * @return 清理统计 {sessions, messages, shares}，供日志与观测
-     */
     public Map<String, Object> purgeExpired(int retentionDays) {
-        Map<String, Object> stat = new HashMap<>();
-        if (retentionDays <= 0) return stat;
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
-        try {
-            stat.put("sessions", sessionMapper.purgeDeletedOlderThan(cutoff));
-        } catch (Exception e) {
-            log.warn("[CLEANUP] 过期会话物理清理失败: {}", e.getMessage());
-        }
-        try {
-            stat.put("messages", messageMapper.purgeDeletedOlderThan(cutoff));
-        } catch (Exception e) {
-            log.warn("[CLEANUP] 过期消息物理清理失败: {}", e.getMessage());
-        }
-        // 已停用的分享记录：与消息同保留期清掉。停用 = 用户关闭了这件事，
-        // 不清就会永久留存（链接凭据虽然失效了，但"谁在何时分享过什么"的档案会一直留着），
-        // 分享管理面板也会被早已失效的记录越撑越长。生效中的（enabled=1）绝不在此列。
-        try {
-            stat.put("shares", sessionShareMapper.purgeDisabledOlderThan(cutoff));
-        } catch (Exception e) {
-            log.warn("[CLEANUP] 过期分享记录清理失败: {}", e.getMessage());
-        }
-        int sessions = ((Number) stat.getOrDefault("sessions", 0)).intValue();
-        int messages = ((Number) stat.getOrDefault("messages", 0)).intValue();
-        int shares = ((Number) stat.getOrDefault("shares", 0)).intValue();
-        if (sessions > 0 || messages > 0 || shares > 0) {
-            log.info("[CLEANUP] 过期数据清理完成：会话 {} 条、消息 {} 条、已停用分享 {} 条"
-                    + "（保留 {} 天，截止 {}）", sessions, messages, shares, retentionDays, cutoff);
-        }
-        return stat;
+        return maintenanceService.purgeExpired(retentionDays);
     }
 
-    /** 游客会话回收的单批量与轮次上限（一轮最多 2000 条，跑不完下次接着跑） */
-    private static final int VISITOR_SWEEP_BATCH = 200;
-    private static final int VISITOR_SWEEP_ROUNDS = 10;
-
-    /**
-     * 游客会话闲置回收（与 {@link #purgeExpired} 挂在同一个周期任务上）：
-     * 把闲置超过 idleDays 的分享页/MCP 访客会话连同消息一起软删。
-     * <p>
-     * 为什么单独一条口径：这类会话<b>没有人能去删它</b>——访客侧刚有"清除我的对话记录"，
-     * 但访客不会每次都去点（尤其公用电脑上的临时一问），发布者侧也不看这些会话。
-     * 不回收就是只增不减；而它们存的是"以发布者身份检索到的内容"，留得越久，
-     * 一条被转发出去的链接能被翻出的历史信息越多。
-     * <p>
-     * 与 {@link #purgeExpired} 的区别必须分清：那边硬删的是**已软删**的行（撤销窗口到期），
-     * 这里软删的是**仍活跃**的行，判据是会话的最后活跃时间（update_time）。
-     * uid 前缀严格限定访客池，真实用户的会话一条都不碰；软删后仍走 purgeExpired 的保留期，
-     * 也就是说访客会话被回收后还有 {@code cleanup.recordRetentionDays} 天可以被捞回来。
-     *
-     * @param idleDays 闲置天数（<=0 表示停用该回收）
-     * @return 回收的会话数
-     */
     public int purgeStaleVisitorSessions(int idleDays) {
-        if (idleDays <= 0) return 0;
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(idleDays);
-        int total = 0;
-        for (int round = 0; round < VISITOR_SWEEP_ROUNDS; round++) {
-            LambdaQueryWrapper<Session> q = new LambdaQueryWrapper<>();
-            q.select(Session::getId)
-                    .lt(Session::getUpdateTime, cutoff)
-                    .and(w -> w.likeRight(Session::getUserId, AgentShareService.VISITOR_UID_PREFIX)
-                            .or().likeRight(Session::getUserId, McpServerService.MCP_VISITOR_UID_PREFIX))
-                    .orderByAsc(Session::getUpdateTime)
-                    // batch 是本类的常量，无注入面
-                    .last("LIMIT " + VISITOR_SWEEP_BATCH);
-            List<String> ids = sessionMapper.selectList(q).stream().map(Session::getId).toList();
-            if (ids.isEmpty()) break;
-            try {
-                // @TableLogic 下 delete(wrapper) 即软删；先消息后会话，中途失败最多留下"列表看不到的孤儿消息"
-                messageMapper.delete(new LambdaQueryWrapper<Message>().in(Message::getSessionId, ids));
-                sessionMapper.delete(new LambdaQueryWrapper<Session>().in(Session::getId, ids));
-            } catch (Exception e) {
-                log.warn("[CLEANUP] 游客会话回收失败（本批 {} 条）: {}", ids.size(), e.getMessage());
-                break;
-            }
-            try {
-                redisTemplate.delete(ids.stream().map(id -> KEY_PREFIX + id).toList());
-            } catch (Exception e) {
-                log.warn("[CLEANUP] 游客会话 Redis 缓存清理失败: {}", e.getMessage());
-            }
-            total += ids.size();
-            if (ids.size() < VISITOR_SWEEP_BATCH) break;
-        }
-        if (total > 0) {
-            log.info("[CLEANUP] 游客会话闲置回收 {} 段（闲置超过 {} 天，截止 {}）", total, idleDays, cutoff);
-        }
-        return total;
+        return maintenanceService.purgeStaleVisitorSessions(idleDays);
+    }
+
+    // ==================== 工作区视图（委托 SessionWorkspaceView） ====================
+
+    public Map<String, Object> workspaceOfSession(String sessionId) {
+        return workspaceView.workspaceOfSession(sessionId);
+    }
+
+    public void moveSessionProject(String uid, String sessionId, String projectId) {
+        workspaceView.moveSessionProject(uid, sessionId, projectId);
+    }
+
+    // ==================== 会话列表（委托 SessionListQuery） ====================
+
+    public SessionPage listSessions(String userId, String keyword, String cursor, int size, String projectId) {
+        return listQuery.listSessions(userId, keyword, cursor, size, projectId);
+    }
+
+    public List<SessionInfo> listSessionsForAgent(String userId, String agentId, int limit) {
+        return listQuery.listSessionsForAgent(userId, agentId, limit);
+    }
+
+    // ==================== 消息写入（委托 SessionMessageWriter） ====================
+
+    public String appendMessage(MessageWrite write) {
+        return messageWriter.appendMessage(write);
     }
 }

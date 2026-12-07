@@ -236,7 +236,7 @@
     <suppress files="[\\/]service[\\/]SessionEventSearchService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]SessionEventService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]SessionProcService\.java\z" checks="NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]SessionService\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
+    <suppress files="[\\/]service[\\/]SessionService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]SessionShareService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]SessionWorkspaceService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]SourceTypeResolver\.java\z" checks="NPathComplexity"/>
