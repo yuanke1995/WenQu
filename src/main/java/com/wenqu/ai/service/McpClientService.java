@@ -107,6 +107,10 @@ public class McpClientService {
     private final ConfigService configService;
     /** 浏览器执行位置统一解析：本机在线时云端平台浏览器让位，避免两套给模型两种结论 */
     private final BrowserModeResolver browserMode;
+    /** MCP 资源面读取（resources/resource templates 的归一化与截断口径） */
+    private final McpResourceBrowser resourceBrowser;
+    /** 「先测再存」的临时探测（不落配置、不进连接池） */
+    private final McpProbeService probeService;
 
     /** 连接池按用户隔离：uid → 该用户的连接与状态 */
     private final Map<String, UserPool> pools = new ConcurrentHashMap<>();
@@ -133,13 +137,16 @@ public class McpClientService {
                             ConfigCryptoService cryptoService, McpCallLogMapper mcpCallLogMapper,
                             ConfigService configService,
                             /** 浏览器执行位置：本机在线走本机、云端让位；选内置走云端 */
-                            BrowserModeResolver browserMode) {
+                            BrowserModeResolver browserMode, McpResourceBrowser resourceBrowser,
+                            McpProbeService probeService) {
         this.userMcpMapper = userMcpMapper;
         this.labelService = labelService;
         this.cryptoService = cryptoService;
         this.mcpCallLogMapper = mcpCallLogMapper;
         this.configService = configService;
         this.browserMode = browserMode;
+        this.resourceBrowser = resourceBrowser;
+        this.probeService = probeService;
     }
 
     @PreDestroy
@@ -149,7 +156,7 @@ public class McpClientService {
         List<McpSyncClient> stale = new ArrayList<>();
         pools.values().forEach(p -> {
             synchronized (p) {
-                stale.addAll(detachPool(p));
+                stale.addAll(p.detachAll());
             }
         });
         McpCodecs.closeQuietly(stale);
@@ -353,16 +360,8 @@ public class McpClientService {
                 List<McpSchema.Tool> fresh = c.listTools().tools();
                 // 管理页/画布这一档本来就是实时远程，顺手回填缓存（下一次问答不用再等）
                 putCacheIfCurrent(pool, row.getName(), c, fresh);
-                List<Map<String, String>> tools = new ArrayList<>();
-                for (McpSchema.Tool t : fresh) {
-                    Map<String, String> m = new LinkedHashMap<>();
-                    m.put("name", t.name());
-                    // 手工中文名（管理页工具清单里改的）；没起名就写裸名，前端按裸名展示
-                    m.put("label", java.util.Objects.requireNonNullElse(labelService.label(uid, t.name()), t.name()));
-                    m.put("description", McpCodecs.brief(t.description()));
-                    tools.add(m);
-                }
-                toolsOk.put(row.getName(), tools);
+                toolsOk.put(row.getName(), McpServerViews.toolRows(fresh,
+                        (ignored, toolName) -> labelService.label(uid, toolName)));
             } catch (Exception e) {
                 String msg = e.getMessage() == null ? "连接已断开" : e.getMessage();
                 if (online) {
@@ -389,32 +388,10 @@ public class McpClientService {
 
         List<Map<String, Object>> out = new ArrayList<>();
         for (UserMcp row : rowsSnap) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", row.getId());
-            m.put("name", row.getName());
-            // 智能体引用串：个人资产一律带归属 {uid}/{name}（不带就会张冠李戴到别人的同名服务）；
-            // 平台行反而是**裸名**——它的归属人不是任何使用者，带上前缀会让 ResourceRefs 判成
-            // 「别人的资产不可用」，而按名字人人可用才是平台能力的语义（与内置技能同一条口径）。
-            boolean platform = UserMcp.SCOPE_PLATFORM.equals(row.getScope());
-            m.put("scope", platform ? UserMcp.SCOPE_PLATFORM : UserMcp.SCOPE_PERSONAL);
-            m.put("ref", platform ? row.getName() : row.getUid() + "/" + row.getName());
-            m.put("url", row.getUrl());
-            m.put("type", row.getType());
-            // 脱敏回显：只给「有没有凭据」与键名，值永不出服务端
-            m.put("hasHeaders", row.getHeaders() != null && !row.getHeaders().isBlank());
-            m.put("headerKeys", McpHeaders.keys(cryptoService.decrypt(row.getHeaders())));
-            m.put("enabled", Integer.valueOf(1).equals(row.getEnabled()));
-            String st = statesSnap.get(row.getName());
-            // 停用不建立连接，也不该报"失败"——给出明确语义
-            String disp = Integer.valueOf(1).equals(row.getEnabled()) ? (st == null ? "unknown" : st) : "disabled";
-            String flipped = flip.get(row.getName());
-            if (flipped != null) disp = flipped;
             List<Map<String, String>> tools = toolsOk.getOrDefault(row.getName(), List.of());
-            m.put("state", disp);
-            m.put("connected", "connected".equals(disp));
-            m.put("tools", tools);
-            m.put("toolCount", tools.size());
-            out.add(m);
+            out.add(McpServerViews.row(row,
+                    McpServerViews.displayState(row, statesSnap.get(row.getName()), flip.get(row.getName())),
+                    tools, cryptoService.decrypt(row.getHeaders())));
         }
         return out;
     }
@@ -428,15 +405,11 @@ public class McpClientService {
     public java.util.Set<String> serverNames(String uid) {
         if (uid == null || uid.isBlank()) return java.util.Set.of();
         UserPool pool = ensureConnections(uid);
-        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        List<UserMcp> rows;
         synchronized (pool) {
-            for (UserMcp row : pool.rows) {
-                if (Integer.valueOf(1).equals(row.getEnabled()) && row.getName() != null) {
-                    out.add(row.getName());
-                }
-            }
+            rows = new ArrayList<>(pool.rows);
         }
-        return out;
+        return McpServerViews.enabledNames(rows);
     }
 
     /**
@@ -608,7 +581,7 @@ public class McpClientService {
         UserPool pool = pools.computeIfAbsent(uid, k -> new UserPool());
         List<McpSyncClient> stale;
         synchronized (pool) {
-            stale = detachPool(pool); // 摘掉全部连接并作废在途任务
+            stale = pool.detachAll(); // 摘掉全部连接并作废在途任务
             pool.fingerprint = "";    // 清指纹 → ensureConnections 按当前配置整池重连
         }
         McpCodecs.closeQuietly(stale);
@@ -660,39 +633,8 @@ public class McpClientService {
      */
     public Map<String, Object> probe(String url, String type, String headersJson, boolean headersExplicit,
                                      String uid, String serverId) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        if (url == null || url.isBlank()) {
-            out.put("available", false);
-            out.put("error", "地址为空");
-            return out;
-        }
-        String t = (type == null || type.isBlank()) ? "streamable" : type;
-        McpSyncClient client = null;
-        try {
-            client = connect("probe", url.trim(), t,
-                    resolveProbeHeaders(headersJson, headersExplicit, uid, serverId));
-            client.initialize();
-            List<Map<String, String>> tools = new ArrayList<>();
-            for (McpSchema.Tool tool : client.listTools().tools()) {
-                tools.add(Map.of("name", tool.name(), "description", McpCodecs.brief(tool.description())));
-            }
-            out.put("available", true);
-            out.put("tools", tools);
-            out.put("toolCount", tools.size());
-            return out;
-        } catch (Exception e) {
-            out.put("available", false);
-            out.put("error", e.getMessage() == null ? "连接失败" : e.getMessage());
-            return out;
-        } finally {
-            if (client != null) {
-                try {
-                    client.closeGracefully();
-                } catch (Exception ignore) {
-                    // 探测用连接，关闭失败无需处理
-                }
-            }
-        }
+        return probeService.probe(url, type, headersJson, headersExplicit, uid, serverId,
+                (targetUrl, headers) -> connect("probe", targetUrl, type, headers));
     }
 
     /**
@@ -802,33 +744,15 @@ public class McpClientService {
     /** 回调的裸工具名（MCP server 报的名字）：{@code SyncMcpToolCallback.getOriginalToolName()}。 */
 
     /**
-     * 探测用的请求头：显式传了 headers 就以它为准（空对象=明确不带凭据），
-     * 没传才回落到本人已保存的服务凭据。
-     */
-    private Map<String, String> resolveProbeHeaders(String headersJson, boolean headersExplicit,
-                                                    String uid, String serverId) {
-        if (headersExplicit) return headersJson == null ? Map.of() : McpHeaders.parse(headersJson);
-        if (serverId == null || serverId.isBlank() || uid == null || uid.isBlank()) return Map.of();
-        try {
-            UserMcp row = userMcpMapper.selectById(serverId);
-            return row == null || !uid.equals(row.getUid()) ? Map.of() : headersOf(row);
-        } catch (Exception e) {
-            return Map.of();
-        }
-    }
-
-    /**
      * 服务已保存的请求头（解密 → 宽松解析）。解密/解析失败按「无凭据」处理并告警：
      * 连接会因 401 变红，这比抛异常打断建连更符合「MCP 故障不影响主链路」。
      */
     private Map<String, String> headersOf(UserMcp row) {
         String stored = row.getHeaders();
-        if (stored == null || stored.isBlank()) return Map.of();
-        Map<String, String> headers = McpHeaders.parse(cryptoService.decrypt(stored));
-        if (headers.isEmpty()) {
-            log.warn("[MCP] uid={} server {} 的请求头无法解密或格式非法，本次按无凭据连接",
-                    row.getUid(), row.getName());
-        }
+        Map<String, String> headers = McpTransports.headersOf(stored, cryptoService);
+        if (!headers.isEmpty() || stored == null || stored.isBlank()) return headers;
+        log.warn("[MCP] uid={} server {} 的请求头无法解密或格式非法，本次按无凭据连接",
+                row.getUid(), row.getName());
         return headers;
     }
 
@@ -1113,26 +1037,6 @@ public class McpClientService {
     }
 
     /**
-     * 摘除池内全部连接并清空状态/清单，返回摘下的连接。调用方拿去在<b>锁外</b>关
-     * （{@link #closeQuietly}）：closeGracefully 对 streamable 会发 DELETE 关会话，是远程 IO，
-     * 不进临界区——否则持有池锁等网络，/status 等读者全被堵住。
-     */
-    private List<McpSyncClient> detachPool(UserPool pool) {
-        List<McpSyncClient> stale = new ArrayList<>(pool.clients.values());
-        pool.clients.clear();
-        pool.states.clear();
-        pool.specs.clear();
-        pool.toolsCache.clear();
-        pool.toolsRefreshing.clear();
-        pool.rows = List.of();
-        // 作废全部在途任务：整池重建后旧任务的连接不能再回写
-        pool.tokens.replaceAll((name, token) -> token + 1);
-        return stale;
-    }
-
-    /** 关闭一批已摘出池的连接（必须锁外调用）；单个关闭失败不影响其余 */
-
-    /**
      * 回收长时间未使用的用户连接池：SSE/streamable 都是有状态长连接，用户下线不再问答后
      * 不能一直挂着（尤其 SSE 会占用服务端连接槽）。仅回收空闲的，正在用的不受影响。
      * <p>
@@ -1142,15 +1046,13 @@ public class McpClientService {
      * 池壳仅几个空字段，常驻开销可忽略；双重检查保证刚被使用的池不会被误关。
      */
     private void evictIdlePools() {
-        long now = System.currentTimeMillis();
         List<McpSyncClient> stale = new ArrayList<>();
         for (Map.Entry<String, UserPool> e : pools.entrySet()) {
             UserPool pool = e.getValue();
-            if (now - pool.lastAccess < IDLE_EVICT_MILLIS) continue;
+            if (System.currentTimeMillis() - pool.lastAccess < IDLE_EVICT_MILLIS) continue;
             synchronized (pool) {
                 if (System.currentTimeMillis() - pool.lastAccess < IDLE_EVICT_MILLIS) continue;
-                stale.addAll(detachPool(pool));
-                pool.fingerprint = "";
+                stale.addAll(pool.detachAll());
                 log.info("[MCP] 用户 {} 的 MCP 连接池空闲超时已回收", e.getKey());
             }
         }
@@ -1181,44 +1083,7 @@ public class McpClientService {
     /** streamable（默认）与 sse 两种传输；其余值按 streamable 处理。请求头由 customizer 逐请求注入 */
     private io.modelcontextprotocol.spec.McpClientTransport buildTransport(String url, String type,
                                                                            Map<String, String> headers) {
-        // 0.18.3 的签名是 (builder, method, uri, body, ctx)——第 4 参是请求体，不是 userAgent
-        McpSyncHttpClientRequestCustomizer customizer = headers == null || headers.isEmpty() ? null
-                : (reqBuilder, method, uri, body, ctx) -> headers.forEach(reqBuilder::header);
-        if ("sse".equalsIgnoreCase(type)) {
-            // SSE：url 拆 base + sse 端点（默认 /sse）
-            String base = url, ssePath = "/sse";
-            int idx = url.indexOf("://");
-            int pathStart = idx > 0 ? url.indexOf('/', idx + 3) : -1;
-            if (pathStart > 0) {
-                base = url.substring(0, pathStart);
-                String path = url.substring(pathStart);
-                ssePath = path.endsWith("/sse") ? path : path + "/sse";
-                if (path.endsWith("/sse")) {
-                    ssePath = path;
-                }
-            }
-            String finalBase = base;
-            HttpClientSseClientTransport.Builder builder =
-                    HttpClientSseClientTransport.builder(finalBase).sseEndpoint(ssePath);
-            if (customizer != null) builder.httpRequestCustomizer(customizer);
-            return builder.build();
-        }
-        // streamable（默认）：builder 拆 baseUri + endpoint(path)，二者拼接为完整请求地址；
-        // url 可能带路径（http://host:port/mcp）也可能不带（http://host:port，默认端点 /mcp）
-        String baseUri = url;
-        String endpoint = "/mcp";
-        int schemeIdx = url.indexOf("://");
-        int pathStart = schemeIdx > 0 ? url.indexOf('/', schemeIdx + 3) : -1;
-        if (pathStart > 0) {
-            baseUri = url.substring(0, pathStart);
-            endpoint = url.substring(pathStart);
-        }
-        HttpClientStreamableHttpTransport.Builder builder = HttpClientStreamableHttpTransport.builder(baseUri)
-                .endpoint(endpoint)
-                .resumableStreams(false)
-                .openConnectionOnStartup(false);
-        if (customizer != null) builder.httpRequestCustomizer(customizer);
-        return builder.build();
+        return McpTransports.build(url, type, headers);
     }
 
     /**
@@ -1232,37 +1097,7 @@ public class McpClientService {
      */
     // ==================== MCP Resources（资源面，与工具面并列） ====================
 
-    /** 一条资源的归一化展示（server 归属 + 协议字段）。 */
-    private Map<String, Object> resourceRow(String server, McpSchema.Resource r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("server", server);
-        m.put("uri", r.uri());
-        m.put("name", r.name());
-        m.put("title", r.title());
-        m.put("description", r.description());
-        m.put("mimeType", r.mimeType());
-        m.put("size", r.size());
-        return m;
-    }
-
-    private Map<String, Object> templateRow(String server, McpSchema.ResourceTemplate t) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("server", server);
-        m.put("uriTemplate", t.uriTemplate());
-        m.put("name", t.name());
-        m.put("title", t.title());
-        m.put("description", t.description());
-        m.put("mimeType", t.mimeType());
-        return m;
-    }
-
-    /**
-     * 列出某用户已连接 server 的资源（resources）或资源模板（resource templates）。
-     * <p>连接失败/未实现 resources 能力的 server 只跳过并记一行失败，不影响其他 server——
-     * 与工具面同一容错口径。返回项都带 {@code server} 字段，调用方据此回读。
-     *
-     * @param templates true=listResourceTemplates，false=listResources
-     */
+    /** 列出某用户已连接 server 的资源或资源模板（实现见 {@link McpResourceBrowser#list}）。 */
     public List<Map<String, Object>> listResources(String uid, Set<String> onlyServers, boolean templates) {
         if (uid == null || uid.isBlank()) return List.of();
         UserPool pool = ensureConnections(uid);
@@ -1271,67 +1106,43 @@ public class McpClientService {
         synchronized (pool) {
             snap = new LinkedHashMap<>(pool.clients);
         }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map.Entry<String, McpSyncClient> e : snap.entrySet()) {
-            String server = e.getKey();
-            if (onlyServers != null && !onlyServers.contains(server)) continue;
-            if (BrowserTools.PLATFORM_BROWSER_SERVER.equals(server)) continue;
-            try {
-                if (templates) {
-                    McpSchema.ListResourceTemplatesResult r = e.getValue().listResourceTemplates();
-                    if (r != null && r.resourceTemplates() != null) {
-                        for (McpSchema.ResourceTemplate t : r.resourceTemplates()) out.add(templateRow(server, t));
-                    }
-                } else {
-                    McpSchema.ListResourcesResult r = e.getValue().listResources();
-                    if (r != null && r.resources() != null) {
-                        for (McpSchema.Resource r2 : r.resources()) out.add(resourceRow(server, r2));
-                    }
-                }
-            } catch (Exception ex) {
-                log.info("[MCP] server {} 不支持或读取 {} 失败（跳过）: {}", server,
-                        templates ? "resourceTemplates" : "resources", ex.getMessage());
-            }
-        }
-        return out;
+        return resourceBrowser.list(uid, onlyServers, templates, snap);
     }
 
-    /**
-     * 读取一个具体资源（by server + uri）。返回 {@code {server,uri,mimeType,text,blobBase64}} 列表项；
-     * blob 只回编码后的前 64KB，避免把大二进制塞进模型上下文。
-     */
+    /** 读取一个具体资源（实现见 {@link McpResourceBrowser#read}；blob 只回前 64KB）。 */
     public List<Map<String, Object>> readResource(String uid, String server, String uri) {
         if (uid == null || uid.isBlank()) throw new BizException("需要用户上下文");
         if (server == null || server.isBlank()) throw new BizException("缺少 server 名");
         if (uri == null || uri.isBlank()) throw new BizException("缺少资源 uri");
         UserPool pool = ensureConnections(uid);
         awaitConnect(pool, Math.max(0, configService.getInt("mcp.turnWaitMs", 1500)));
-        McpSyncClient client;
-        synchronized (pool) {
-            client = pool.clients.get(server);
-        }
-        if (client == null) throw new BizException("MCP 服务未连接或不存在：" + server);
-        McpSchema.ReadResourceResult res = client.readResource(new McpSchema.ReadResourceRequest(uri));
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (res == null || res.contents() == null) return out;
-        for (McpSchema.ResourceContents c : res.contents()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("server", server);
-            m.put("uri", c.uri());
-            m.put("mimeType", c.mimeType());
-            if (c instanceof McpSchema.TextResourceContents t) {
-                m.put("text", t.text());
-            } else if (c instanceof McpSchema.BlobResourceContents b) {
-                String blob = b.blob() == null ? "" : b.blob();
-                m.put("blobBase64", blob.length() > 65536 ? blob.substring(0, 65536) : blob);
-                m.put("truncated", blob.length() > 65536);
+        return resourceBrowser.read(uid, server, uri, () -> {
+            synchronized (pool) {
+                return pool.clients.get(server);
             }
-            out.add(m);
-        }
-        return out;
+        });
     }
 
     private static final class UserPool {
+        /**
+         * 摘除池内全部连接并清空状态/清单，返回摘下的连接。调用方拿去在<b>锁外</b>关：
+         * closeGracefully 对 streamable 会发 DELETE 关会话，是远程 IO，不进临界区——
+         * 否则持有池锁等网络，/status 等读者全被堵住。
+         */
+        List<McpSyncClient> detachAll() {
+            List<McpSyncClient> stale = new ArrayList<>(clients.values());
+            clients.clear();
+            states.clear();
+            specs.clear();
+            toolsCache.clear();
+            toolsRefreshing.clear();
+            rows = List.of();
+            fingerprint = "";
+            // 作废全部在途任务：整池重建后旧任务的连接不能再回写
+            tokens.replaceAll((name, token) -> token + 1);
+            return stale;
+        }
+
         /** 本次对齐的配置指纹（变化才做增量对齐） */
         String fingerprint = "";
         /** name → 建连代次：该服务每次被重新调度（启停/改配置/删除/整池重建）时 +1，旧任务回写前比对 */

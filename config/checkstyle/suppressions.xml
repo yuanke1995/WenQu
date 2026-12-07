@@ -202,7 +202,7 @@
     <suppress files="[\\/]service[\\/]KnowledgeRetrievalTool\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]MailDispatchService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]MarketService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]McpClientService\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
+    <suppress files="[\\/]service[\\/]McpClientService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]McpServerService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]MenuService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]ModelReferenceScanner\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
