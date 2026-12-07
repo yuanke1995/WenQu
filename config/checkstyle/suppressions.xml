@@ -107,7 +107,6 @@
     <suppress files="[\\/]controller[\\/]AgentController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ApiKeyController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ArtifactController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]ChatController\.java\z" checks="FileLength|MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ConfigController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]DocumentController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]EvaluationController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
