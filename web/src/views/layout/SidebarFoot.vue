@@ -103,3 +103,8 @@ const {
 } = ctx
 const emit = defineEmits(['profile', 'logout', 'notif-center', 'notif-settings'])
 </script>
+
+<!-- 样式必须由本组件自己 scoped 引入：scoped CSS 只把父级 scope id 继承到子组件**根节点**，
+     规则留在 AppLayout.css 时 .foot-user / .user-name / .foot-meta 这些内部节点一条都匹配不到
+     （2026-12 拆分后实测：按钮退回浏览器默认外观、名字失去 nowrap 折成两行）。 -->
+<style scoped src="./SidebarFoot.css"></style>
