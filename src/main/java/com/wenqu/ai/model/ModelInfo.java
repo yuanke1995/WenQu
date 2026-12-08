@@ -89,10 +89,6 @@ public class ModelInfo {
     /** 启用: 1=启用 0=停用 */
     private Integer enabled;
 
-    /** 备注（如上下文窗口说明） */
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
-    private String remark;
-
     /** 创建时间 */
     private LocalDateTime createTime;
 

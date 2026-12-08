@@ -159,3 +159,39 @@ test('未登录（无 remote）：只落本机，不抛错', () => {
   t.setThinkLevel('low')
   assert.deepEqual(JSON.parse(storage.dump().ai_think_level), { 'a/x': 'low' })
 })
+
+test('默认（不发送）：与关闭思考并列，选中后思考关、档位参数上行 auto', () => {
+  const { t } = setup({ models: { 'a/x': { thinking: 'switchable', reasoningLevels: ['low', 'high'] } } })
+  assert.deepEqual(t.levelOptionsOf('a/x').map(o => o.value), ['auto', 'off', 'low', 'high'])
+  t.setThinkLevel('auto')
+  assert.equal(t.deepOnOf('a/x'), false)
+  assert.equal(t.currentLevelOf('a/x'), 'auto')
+  // 关键：关闭发空串（后端按方言 disabled），默认发 'auto'（后端整段不发思考字段）
+  assert.equal(t.reasoningLevelParam.value, 'auto')
+})
+
+test('未登记档位的模型不给默认档：开启思考本身即不发送', () => {
+  const { t } = setup({ models: { 'a/x': { thinking: 'switchable' } } })
+  assert.deepEqual(t.levelOptionsOf('a/x').map(o => o.value), ['__on__', 'off'])
+})
+
+test('服务端回灌 auto：按「默认」恢复，不落成关闭', () => {
+  const { t } = setup({ models: { 'a/x': { thinking: 'switchable', reasoningLevels: ['low', 'high'] } } })
+  t.hydrateThinkLevels({ 'a/x': 'auto' })
+  assert.equal(t.deepOnOf('a/x'), false)
+  assert.equal(t.currentLevelOf('a/x'), 'auto')
+  assert.equal(t.reasoningLevelParam.value, 'auto')
+})
+
+test('默认档写穿透服务端：存 auto', async () => {
+  const saved = []
+  const remote = { save: (ref, level) => { saved.push([ref, level]); return Promise.resolve() } }
+  const { t } = setup({
+    models: { 'a/x': { thinking: 'switchable', reasoningLevels: ['low'] } },
+    effective: 'a/x',
+    remote
+  })
+  t.setThinkLevel('auto')
+  await Promise.resolve()
+  assert.deepEqual(saved, [['a/x', 'auto']])
+})

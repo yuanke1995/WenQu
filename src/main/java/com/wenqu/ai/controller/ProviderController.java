@@ -295,7 +295,7 @@ public class ProviderController {
         return ResultJson.ok(modelRegistryService.reasoningDialectCatalog());
     }
 
-    @Operation(summary = "按模型名判定思考方言", description = "编辑弹窗里模型名一改就要重算「不点名时按谁下发」，判定规则只在后端有一份，这里给个查询口；返回 {value, label}")
+    @Operation(summary = "按模型名判定思考方言与登记建议", description = "编辑弹窗里模型名一改就要重算「不点名时按谁下发」，判定与建议规则只在后端有一份；返回 {value, label, reasoningLevels, contextWindow, maxOutput, thinking, visionCapable}。窗口/输出/档位只是预填建议，保存前仍以登记值为准")
     @Permission("provider:read")
     @GetMapping("/reasoning-dialect")
     public ResultJson reasoningDialect(@RequestParam("modelId") String modelId) {
@@ -306,10 +306,16 @@ public class ProviderController {
                 .filter(x -> d.name().equals(x.get("value")))
                 .map(x -> String.valueOf(x.get("label")))
                 .findFirst().orElse(d.name()));
+        // 登记建议（仅表单预填）：按族给窗口/输出/档位/能力，未命中保持空白
+        out.put("reasoningLevels", com.wenqu.ai.service.ModelProfileResolver.suggestedReasoningLevels(modelId));
+        out.put("contextWindow", com.wenqu.ai.service.ModelProfileResolver.suggestedContextWindow(modelId));
+        out.put("maxOutput", com.wenqu.ai.service.ModelProfileResolver.suggestedMaxOutput(modelId));
+        out.put("thinking", com.wenqu.ai.service.ModelReasoningCatalog.guessThinking(modelId));
+        out.put("visionCapable", ModelRegistryService.guessVisionCapable(modelId));
         return ResultJson.ok(out);
     }
 
-    @Operation(summary = "批量保存供应商模型", description = "全量同步语义：[{modelId, modelType(chat/vision/embedding/rerank/audio/omni/other), visionCapable(图片理解三态 1/0/auto), toolCapable(工具调用三态 1/0/auto), thinking(auto/none/switchable/always), reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), displayName?, enabled?, remark?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
+    @Operation(summary = "批量保存供应商模型", description = "全量同步语义：[{modelId, modelType(chat/vision/embedding/rerank/audio/omni/other), visionCapable(图片理解三态 1/0/auto), toolCapable(工具调用三态 1/0/auto), thinking(auto/none/switchable/always), reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), displayName?, enabled?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
     @Permission("provider:write")
     @PutMapping("/{id}/models")
     public ResultJson saveModels(
@@ -321,7 +327,7 @@ public class ProviderController {
         return ResultJson.ok("已保存");
     }
 
-    @Operation(summary = "远程拉取模型列表", description = "GET {baseUrl}/v1/models（Bearer 鉴权）获取网关模型候选，不入库；返回 [{modelId, guessedType(自动分类), guessVisionCapable(图片理解自动预填), exists(已登记)}]。providerId 传入时 apiKey 可用 **** 掩码（用库中真实 Key），但须对该供应商有管理权")
+    @Operation(summary = "远程拉取模型列表", description = "GET {baseUrl}/v1/models（Bearer 鉴权）获取网关模型候选，不入库；返回 [{modelId, guessedType(自动分类), guessVisionCapable(图片理解自动预填), contextWindow/maxOutput(按族预填建议), exists(已登记)}]。providerId 传入时 apiKey 可用 **** 掩码（用库中真实 Key），但须对该供应商有管理权")
     @Permission("provider:write")
     @PostMapping("/models/fetch")
     public ResultJson fetchModels(@RequestBody Map<String, Object> body) {

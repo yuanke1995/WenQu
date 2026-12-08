@@ -109,6 +109,10 @@ test('供应商页能开：卡片渲染 + 新建弹窗 + 管理模型弹窗 + �
   // 4) 模型配置弹窗：编辑行带出已登记值（dialect 目录与能力门控都要通）
   await page.getByRole('button', { name: '编辑', exact: true }).first().click()
   await expect(page.getByText('编辑模型配置')).toBeVisible()
+  // 能力摘要默认可见；高级区默认折叠，点开才露出方言/档位等异常覆盖项
+  await expect(page.locator('.pm-ability').first()).toBeVisible()
+  await expect(page.getByText('参数方言')).toBeHidden()
+  await page.getByText('高级配置（默认自动，异常时再改）').click()
   await expect(page.getByText('参数方言')).toBeVisible()
 
   // 5) 「确定」写回待保存列表：编辑域与登记域必须共享同一份列表。

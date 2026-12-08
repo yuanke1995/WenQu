@@ -33,7 +33,7 @@ public class ThinkLevelController {
     private final ThinkPreferenceService thinkPreferenceService;
 
     @Operation(summary = "读取本人按模型的思考档位",
-            description = "返回 {levels:{\"providerId/modelId\":\"off|on|low|medium|high|xhigh|max\"}}；"
+            description = "返回 {levels:{\"providerId/modelId\":\"off|on|auto|low|medium|high|xhigh|max\"}}；"
                     + "不在表里的模型=没单独选过，前端按模型登记默认档位显示")
     @Permission("self:preference")
     @GetMapping
@@ -44,7 +44,7 @@ public class ThinkLevelController {
     }
 
     @Operation(summary = "保存某模型的思考档位",
-            description = "{\"model\":\"providerId/modelId\",\"level\":\"off|on|low|medium|high|xhigh|max\"}；"
+            description = "{\"model\":\"providerId/modelId\",\"level\":\"off|on|auto|low|medium|high|xhigh|max\"}；"
                     + "level 为空串=清除该模型的记忆（回到模型默认）。只写本人，不影响他人")
     @Permission("self:preference")
     @PutMapping

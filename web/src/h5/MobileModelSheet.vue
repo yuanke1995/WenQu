@@ -57,10 +57,10 @@
             <span class="ms-sub">{{ thinkOn ? '回答前先推理，耗时更长' : '直接作答' }}</span>
             <span class="ms-switch" :class="{ on: thinkOn }" />
           </button>
-          <div v-if="thinkOn" class="ms-chips">
+          <div v-if="thinkOn || currentLevel === 'auto'" class="ms-chips">
             <button v-for="o in levelChips" :key="o.value" class="ms-chip" :class="{ on: currentLevel === o.value }"
                     type="button" :disabled="loading" @click="setLevel(o.value)">
-              {{ o.label }}
+              {{ chipLabelOf(o.value) }}
             </button>
           </div>
         </template>
@@ -86,6 +86,7 @@ import ProviderIcon from '../components/ProviderIcon.vue'
 import AgentAvatar from '../components/AgentAvatar.vue'
 import { listAvailableModels } from '../api'
 import { THINK_LEVEL_ON } from '../chat/projections'
+import { chipLabelOf } from '../chat/thinking.js'
 
 const props = defineProps({ open: { type: Boolean, default: false } })
 const emit = defineEmits(['close'])
@@ -154,7 +155,8 @@ const pick = ref_ => {
 
 const caps = computed(() => thinkCapsOf(effectiveModel.value))
 const levelOptions = computed(() => levelOptionsOf(effectiveModel.value))
-// 档位 chips 只列「思考强度」（恒思考锁定与开启/关闭由开关行承担，'off' 不进 chips）
+// 档位 chips 只列可选的思考态（恒思考锁定与开启/关闭由开关行承担，'off'/'__on__' 不进 chips）；
+// 「默认（不发送）」作为一颗 chip 保留，它与「关闭思考」的 wire 语义不同
 const levelChips = computed(() => levelOptions.value.filter(o => o.value !== 'off' && o.value !== THINK_LEVEL_ON))
 const currentLevel = computed(() => currentLevelOf(effectiveModel.value))
 const thinkOn = computed(() => deepOnOf(effectiveModel.value))
@@ -162,7 +164,8 @@ const thinkOn = computed(() => deepOnOf(effectiveModel.value))
 const toggleThink = () => {
   if (loading.value) return
   if (thinkOn.value) { setThinkLevel('off'); return }
-  const first = levelChips.value[0]
+  // 从「默认/关闭」打开思考时，选第一个真实档位（跳过 auto，否则又会回到不发送）
+  const first = levelChips.value.find(o => o.value !== 'auto')
   setThinkLevel(first ? first.value : THINK_LEVEL_ON)
 }
 const setLevel = v => setThinkLevel(v)

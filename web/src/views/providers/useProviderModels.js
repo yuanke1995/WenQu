@@ -30,16 +30,17 @@ function createCandidateOps({ api, message, models, candidates, candidateKeyword
     }
   }
 
-  /** 候选加入待保存列表（类型用后端自动分类结果，加入后可在下方表格修改） */
+  /** 候选加入待保存列表（类型/窗口/能力都用后端预填结果，加入后可在下方表格修改） */
   const addCandidate = c => {
     if (inModels(c.modelId)) return
     const row = {
       rowKey: nextRowKey(), modelId: c.modelId, displayName: '', thinking: 'auto',
       modelType: c.guessedType, visionCapable: c.guessVisionCapable ? '1' : 'auto',
       toolCapable: 'auto', reasoningLevels: [], defaultReasoningLevel: null,
-      contextWindow: null, maxOutput: null, enabled: true, isNew: true
+      // 窗口/输出由后端按模型族给预填建议（前端不再维护模型族表）
+      contextWindow: c.contextWindow ?? null, maxOutput: c.maxOutput ?? null,
+      enabled: true, isNew: true
     }
-    applyCtxPreset(row)
     models.value.push(row)
   }
 
@@ -78,35 +79,8 @@ const mapDbModels = list => list.map((m) => ({
   contextWindow: m.contextWindow ?? null,
   maxOutput: m.maxOutput ?? null,
   inputPrice: m.inputPrice ?? null, outputPrice: m.outputPrice ?? null,
-  remark: m.remark || '',
   enabled: m.enabled !== false, isNew: false
 }))
-
-/** 常见模型家族的窗口/输出预填建议：纯表单便利（官方数值随版本会变，保存前请核对），运行时不读它。
- *  窗口一律填十进制 1000000 而不是 2 的 20 次方：厂商写「1M」时两种口径都有，填小了只是提前折一次上下文，
- *  填大了会在长中途撞上上游的超窗报错。output 留空=不下发 max_tokens，按厂商默认。 */
-const MODEL_PRESET_HINTS = [
-  { kw: 'deepseek', window: 1000000, output: 384000 },
-  { kw: 'qwen', window: 1000000 },
-  { kw: 'glm', window: 1000000, output: 131072 },
-  { kw: 'gpt', window: 1000000 },
-  { kw: 'claude', window: 1000000 },
-  { kw: 'gemini', window: 1000000 },
-  { kw: 'kimi', window: 1000000 },
-  { kw: 'moonshot', window: 1000000 }
-]
-export const guessCtx = modelId => {
-  const id = (modelId || '').toLowerCase()
-  const hit = MODEL_PRESET_HINTS.find((p) => id.includes(p.kw))
-  return hit ? { contextWindow: hit.window, maxOutput: hit.output ?? null } : null
-}
-
-/** 新增行填写模型名后按家族预填窗口/输出（两项任一已填/手改过就不覆盖） */
-export const applyCtxPreset = record => {
-  if (!record.isNew || record.contextWindow != null || record.maxOutput != null) return
-  const g = guessCtx(record.modelId)
-  if (g) Object.assign(record, g)
-}
 
 /** 表格只做速览：模型名（含展示名副行）/ 类型 / 能力 / 窗口输出，配置进「编辑模型配置」弹窗 */
 export const modelCols = [
@@ -152,6 +126,8 @@ export const ctxTitle = r =>
  * @param {any} deps.editFormApi useModelEditForm 的返回值（打开编辑弹窗、算 payload）
  * @param {(silent?: boolean) => void} deps.refreshSetupGuide 引导清单对账
  * @param {any} deps.testApi useModelTestStates 的返回值（单模型测试状态）
+ * @param {(saved: {providerId: string, chatModelIds: string[]}) => Promise<void>} [deps.onModelsSaved]
+ *        保存成功后的便利钩子（首次登记聊天模型自动设默认）；抛错不影响保存结果
  */
 export function useProviderModels(deps) {
   const { api, message, Modal, router, setupMode, reload, editFormApi, refreshSetupGuide, testApi } = deps
@@ -209,7 +185,7 @@ export function useProviderModels(deps) {
     contextWindow: m.contextWindow || null,
     maxOutput: m.maxOutput || null,
     inputPrice: m.inputPrice ?? null, outputPrice: m.outputPrice ?? null,
-    remark: m.remark || '', enabled: m.enabled !== false
+    enabled: m.enabled !== false
   })
   /** 打开弹窗时从库里拉到的行基线（rowKey → 快照） */
   const modelsBaseline = ref(/** @type {any} */ ({}))
@@ -292,19 +268,26 @@ export function useProviderModels(deps) {
       reasoningParams: applies(m) ? paramsPayload(m) : null,
       contextWindow: m.contextWindow || null,
       maxOutput: m.maxOutput || null,
-      // 单价/备注必须随全量同步带上：缺了会被后端归一为未配置，每次保存把单价清空
+      // 单价必须随全量同步带上：缺了会被后端归一为未配置，每次保存把单价清空
       inputPrice: m.inputPrice ?? null,
       outputPrice: m.outputPrice ?? null,
-      remark: m.remark ?? null,
       enabled: m.enabled !== false
     }))
 
   const saveModels = async () => {
     savingModels.value = true
     try {
-      await api.saveProviderModels(modelProvider.value.id, buildModelsPayload())
+      const payload = buildModelsPayload()
+      await api.saveProviderModels(modelProvider.value.id, payload)
       message.success(setupMode.value ? '模型已保存，返回配置引导' : '模型已保存')
       showModels.value = false
+      // 便利项：首次登记聊天模型时自动设默认（失败不影响保存本身）
+      try {
+        await deps.onModelsSaved?.({
+          providerId: modelProvider.value.id,
+          chatModelIds: payload.filter((m) => m.modelType === 'chat' && m.enabled !== false).map((m) => m.modelId)
+        })
+      } catch (e) { /* 默认模型写入失败就维持现状，用户仍可在个人设置里设 */ }
       await reload()
       refreshSetupGuide(true)  // 登记模型后立即对账引导状态（返回对话页 tag/清单即时正确）
       // 从配置引导进来的：保存即完成一步，直接回去，不用用户再自己找路

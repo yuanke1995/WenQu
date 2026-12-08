@@ -75,8 +75,8 @@ public final class ChatCommand {
      */
     final String attachmentOwnerUid;
     /**
-     * 思考强度档位（用户显式选的才传；落在模型支持档位内才生效，否则回落该模型默认档位）。
-     * null = 本轮不指定强度，只有深度思考开关。
+     * 思考档位（用户显式选的才传；落在模型支持档位内才生效，否则回落该模型默认档位）。
+     * null = 本轮不指定强度，只有深度思考开关；{@code "auto"} = 默认（不发送，思考字段整段缺席）。
      */
     final String reasoningLevel;
     /** 免登录分享会话（公开链接）：能力白名单收窄、另有恢复语义 */

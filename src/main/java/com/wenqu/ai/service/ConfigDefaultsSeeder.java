@@ -40,9 +40,6 @@ public class ConfigDefaultsSeeder {
     }
 
     private void seedPart1(Map<String, String> d) {
-        // 回答温度为隐藏参数（知识库问答固定低温度更稳，暴露给最终用户徒增困惑）：
-        // 仅 DB 可调（与 tool.mcpCiteMaxRefs 同一口径），无设置页字段、无个人层
-        d.put("chat.temperature", env("spring.ai.openai.chat.options.temperature", "0.3"));
         // 角色提示词归智能体管
         // （c_ai_agent.system_prompt，问渠内置智能体已自带），未绑定智能体的会话回落内置默认
         // （AppProperties.systemPrompt，yml/env 可覆盖）；附加指令不提供平台/个人层

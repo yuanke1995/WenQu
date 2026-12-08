@@ -506,8 +506,11 @@ function selectNode(id) {
   const node = findNode(id)
   if (!node) return
   selectedId.value = id
-  // editConfig 同步跟随选中节点——否则程序化聚焦后切到属性页点「应用」会把旧配置写进新节点
-  editConfig.value = JSON.parse(JSON.stringify(node.data.config || blankConfig(node.data.nodeType)))
+  // editConfig 同步跟随选中节点——否则程序化聚焦后切到属性页点「应用」会把旧配置写进新节点。
+  // temperature 已退役（采样参数默认不下发）：存量 DSL 里的旧键读取时丢掉，不再回写。
+  const cfg = JSON.parse(JSON.stringify(node.data.config || blankConfig(node.data.nodeType)))
+  delete cfg.temperature
+  editConfig.value = cfg
 }
 
 function onNodeClick({ node }) {
@@ -687,12 +690,11 @@ async function loadWorkflowDefaults() {
     if (r && r.success && r.data) wfDefaults.value = r.data
   } catch (e) { /* 拿不到就退回不点名，画布其余功能照常 */ }
 }
-/** 拼成「跟随全局（0.3）」；拿不到值就只留前半句 */
+/** 拼成「跟随全局（X）」；拿不到值就只留前半句 */
 const withGlobal = (prefix, key, suffix) => {
   const v = String(wfDefaults.value?.[key] ?? '').trim()
   return v ? `${prefix}（${v}${suffix || ''}）` : prefix
 }
-const temperaturePh = computed(() => withGlobal('留空跟随全局', 'chat.temperature'))
 const minScorePh = computed(() => withGlobal('留空跟随全局', 'retrieval.minContextScore', '；0 = 不过滤'))
 
 loadAgents()
@@ -830,7 +832,7 @@ const pageCtx = {
   drawer, drawerTab, selected, editConfig, busy, colorOf, tint, TYPE_META,
   briefOut, refGroups, insertRef, INPUT_TYPES, kbOptions, agentOptions,
   skillOptions, mcpServerOptions, mcpToolOptions, onMcpServerChange,
-  minScorePh, temperaturePh, removeBranch, applyConfig, closeDrawer,
+  minScorePh, removeBranch, applyConfig, closeDrawer,
   nodeTrace, runResult, approvalInfo, doApprove, doCancelQueued,
   fmtTime, fmtMs, traceTagColor, traceTagText,
   insertCredential, openCredentials,

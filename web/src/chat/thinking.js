@@ -42,6 +42,7 @@ export const thinkPanelFootOf = caps => {
 export const pillLevelBadgeOf = ({ ref, modelInfo, capsVisible, level }) => {
   if (!ref || !modelInfo || !capsVisible) return ''
   if (!level || level === 'off') return ''
+  if (level === 'auto') return '默'
   return level === THINK_LEVEL_ON ? '思' : levelLabel(level)
 }
 
@@ -50,10 +51,12 @@ export const pillLevelTitleOf = ({ ref, badge, locked, level, coarse }) => {
   if (!ref || !badge) return ''
   const how = coarse ? '点旁边的「思考」可调整' : '点开模型胶囊，在运行设置里调整'
   if (locked) return `该模型始终深度思考，强度${levelLabel(level)}由管理员在模型库登记，不可调`
+  if (level === 'auto') return `思考默认（不发送，交网关决定），${how}`
   return level === THINK_LEVEL_ON
     ? `已开启思考（该模型未登记强度档位），${how}`
     : `思考强度 ${levelLabel(level)}，${how}`
 }
 
 /** 档位豆的短标签：一行放不下「思考 · 超高」这种长句，完整说法留在悬浮提示里 */
-export const chipLabelOf = v => (v === 'off' ? '关闭' : v === THINK_LEVEL_ON ? '开启' : levelLabel(v))
+export const chipLabelOf = v =>
+  (v === 'off' ? '关闭' : v === 'auto' ? '默认' : v === THINK_LEVEL_ON ? '开启' : levelLabel(v))

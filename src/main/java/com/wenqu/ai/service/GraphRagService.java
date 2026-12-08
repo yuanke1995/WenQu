@@ -635,7 +635,6 @@ public class GraphRagService {
                     .user(prompt.toString())
                     .options(OpenAiChatOptions.builder()
                             .model(modelRef)
-                            .temperature(0.0)
                             .internalToolExecutionEnabled(false)
                             .build())
                     .call()

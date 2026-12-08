@@ -264,7 +264,7 @@ public class CitationIntegrityService {
         }
         if (forJudge.isEmpty()) return rebuild(answer, sources, dropped, dropped.size());
 
-        // 2b. 剩余歧义案例打包给 LLM 批量判定（单次调用，temperature=0 保证稳定；只要求输出编号）
+        // 2b. 剩余歧义案例打包给 LLM 批量判定（单次调用；只要求输出编号）
         StringBuilder prompt = new StringBuilder();
         prompt.append("判断回答中的每条引用编号标注的句子，其内容是否被给出的\"证据片段\"直接支撑。\n");
         prompt.append("规则：证据片段必须能支撑句子的核心结论（操作步骤/定义/规则/数值）。\n");
@@ -323,7 +323,7 @@ public class CitationIntegrityService {
      * 无限期扣住；超时后工作线程上的调用自行了断，用量归属随 attr 带过去。
      */
     private String askJudge(String prompt, String model, UsageAttr.Attr attr) throws Exception {
-        OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder().model(model).temperature(0.0);
+        OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder().model(model);
         Map<String, Object> off = modelRegistry.reasoningOffBody(model);
         if (!off.isEmpty()) {
             opts.extraBody(off).maxTokens(256);

@@ -20,7 +20,7 @@
             </a-tooltip>
           </div>
           <a-input v-model:value="editForm.modelId" :disabled="editIdLocked"
-                   placeholder="调用 API 原样透传，如 deepseek-chat" @change="emit('model-id-change')" />
+                   placeholder="调用 API 原样透传，如 deepseek-chat" />
         </div>
         <div class="pm-grid">
           <div class="pm-field">
@@ -63,26 +63,6 @@
             <a-input-number v-model:value="editForm.maxOutput" :min="1" :step="1024"
                             placeholder="留空=不限制（按厂商默认）" style="width:100%" @press-enter="emit('apply')" />
           </div>
-          <div class="pm-field">
-            <div class="pm-label">
-              输入单价
-              <a-tooltip title="费用报表的计价输入：该模型每百万输入 token 的价格（元）。留空=未配置，费用报表对该模型显示「未计价」；0=免费模型。">
-                <question-circle-outlined class="pm-q" />
-              </a-tooltip>
-            </div>
-            <a-input-number v-model:value="editForm.inputPrice" :min="0" :step="0.5" :precision="2"
-                            placeholder="元 / 百万 tokens" style="width:100%" />
-          </div>
-          <div class="pm-field">
-            <div class="pm-label">
-              输出单价
-              <a-tooltip title="费用报表的计价输入：该模型每百万输出 token 的价格（元），通常高于输入价。留空=未配置；0=免费。">
-                <question-circle-outlined class="pm-q" />
-              </a-tooltip>
-            </div>
-            <a-input-number v-model:value="editForm.outputPrice" :min="0" :step="0.5" :precision="2"
-                            placeholder="元 / 百万 tokens" style="width:100%" />
-          </div>
         </div>
         <div class="pm-hint">
           <span v-if="budgetConflict" class="pm-hint-bad">
@@ -91,9 +71,19 @@
           </span>
         </div>
 
-        <!-- 高级配置：能力位 + 思考（仅对话类模型；向量/重排/OCR/语音是能力型类型，无对话能力可配）。默认展开：能力项是登记模型最常核对的信息 -->
-        <a-collapse ghost class="pm-advanced" :default-active-key="['adv']">
-          <a-collapse-panel key="adv" header="高级配置">
+        <!-- 能力摘要（只读）：按类型/模型名/登记值解析，异常时点「纠正」再进高级改 -->
+        <div v-if="ability" class="pm-ability">
+          <span class="pm-ability-label">能力</span>
+          <span class="pm-ability-badge" :class="{ off: ability.vision === '不支持' }">图片 {{ ability.vision }}</span>
+          <span class="pm-ability-badge" :class="{ off: ability.tool === '不支持' }">工具 {{ ability.tool }}</span>
+          <span class="pm-ability-badge" :class="{ off: ability.thinking === '不支持' }">思考 {{ ability.thinking }}</span>
+          <span class="pm-ability-meta">{{ ability.levels }} · 方言 {{ ability.dialect }}</span>
+          <button type="button" class="app-link-btn pm-ability-edit" @click="openAdvanced">纠正</button>
+        </div>
+
+        <!-- 高级配置：默认折叠（默认全部自动）；能力位 + 思考 + 计费 -->
+        <a-collapse v-model:activeKey="advKeys" ghost class="pm-advanced">
+          <a-collapse-panel key="adv" header="高级配置（默认自动，异常时再改）">
             <template v-if="editCapApplies">
               <div class="pm-field">
                 <div class="pm-label">
@@ -227,6 +217,31 @@
               </div>
             </template>
             <div v-else class="pm-hint">该类型无需配置对话能力</div>
+
+            <!-- 计费：所有类型都适用，留空=未计价；0=免费 -->
+            <div class="pm-subhead">计费（费用报表用，可留空）</div>
+            <div class="pm-grid">
+              <div class="pm-field">
+                <div class="pm-label">
+                  输入单价
+                  <a-tooltip title="费用报表的计价输入：该模型每百万输入 token 的价格（元）。留空=未配置，费用报表对该模型显示「未计价」；0=免费模型。">
+                    <question-circle-outlined class="pm-q" />
+                  </a-tooltip>
+                </div>
+                <a-input-number v-model:value="editForm.inputPrice" :min="0" :step="0.5" :precision="2"
+                                placeholder="元 / 百万 tokens" style="width:100%" />
+              </div>
+              <div class="pm-field">
+                <div class="pm-label">
+                  输出单价
+                  <a-tooltip title="费用报表的计价输入：该模型每百万输出 token 的价格（元），通常高于输入价。留空=未配置；0=免费。">
+                    <question-circle-outlined class="pm-q" />
+                  </a-tooltip>
+                </div>
+                <a-input-number v-model:value="editForm.outputPrice" :min="0" :step="0.5" :precision="2"
+                                placeholder="元 / 百万 tokens" style="width:100%" />
+              </div>
+            </div>
           </a-collapse-panel>
         </a-collapse>
       </div>
@@ -235,7 +250,7 @@
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { inject, ref, computed } from 'vue'
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
 import { fmtWindow } from '../../chat/projections'
 import { TYPE_OPTIONS } from './providerTypes'
@@ -245,9 +260,37 @@ const ctx = inject('modelEditCtx')
 const {
   editOpen, editIsNew, editIdLocked, editForm, editLevels, defaultLevelOptions, budgetConflict,
   editCapApplies, editToolApplies, editChatOnly, dialectOptions, resolvedLabel, dialectWarn,
-  dialectHasEffort, dialectHasBudget, builtinEffort, builtinBudget, overridden
+  dialectHasEffort, dialectHasBudget, builtinEffort, builtinBudget, overridden, autoProfile
 } = ctx
-const emit = defineEmits(['cancel', 'reset', 'apply', 'model-id-change', 'toggle-level', 'clear-override'])
+const emit = defineEmits(['cancel', 'reset', 'apply', 'toggle-level', 'clear-override'])
+
+/** 高级区默认折叠：能力与档位都有自动判定，只有异常时才需要展开纠正 */
+const advKeys = ref(/** @type {string[]} */ ([]))
+const openAdvanced = () => { advKeys.value = ['adv'] }
+
+/**
+ * 能力摘要（只读）：显式值优先，否则用后端按模型族/类型给的解析结果。
+ * 这里只做展示，真正的判定仍在服务端（ModelRegistryService/ModelProfileResolver）。
+ */
+const ability = computed(() => {
+  const f = editForm.value || {}
+  if (!editCapApplies.value) return null
+  const auto = autoProfile.value || {}
+  const tri = v => (v === '1' ? '支持' : v === '0' ? '不支持' : null)
+  const vision = ['vision', 'omni'].includes(f.modelType)
+    ? '支持'
+    : (tri(f.visionCapable) || (auto.visionCapable ? '支持' : '不支持'))
+  const tool = editToolApplies.value ? (tri(f.toolCapable) || '支持') : '不支持'
+  const thinkingKey = f.thinking === 'auto' ? (auto.thinking || 'auto') : f.thinking
+  const thinking = { none: '不支持', switchable: '可开关', always: '恒思考', auto: '按模型判定' }[thinkingKey] || '按模型判定'
+  return {
+    vision,
+    tool,
+    thinking,
+    levels: editLevels.value.length ? `${editLevels.value.length} 档` : '无强度',
+    dialect: resolvedLabel.value
+  }
+})
 </script>
 
 <style scoped src="./ProvidersPage.css"></style>

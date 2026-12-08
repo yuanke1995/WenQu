@@ -87,7 +87,7 @@
                       :dialect-has-effort="dialectHasEffort" :dialect-has-budget="dialectHasBudget"
                       :builtin-effort="builtinEffort" :builtin-budget="builtinBudget" :overridden="overridden"
                       @cancel="onEditCancel" @reset="resetEditForm" @apply="applyModelEdit"
-                      @model-id-change="onEditModelIdChange" @toggle-level="toggleEditLevel"
+                      @toggle-level="toggleEditLevel"
                       @clear-override="clearOverride" />
 
     <!-- 被引用清单：见 ./providers/ProviderRefsModal.vue -->
@@ -109,7 +109,7 @@
 // 模型供应商页（装配层）：列表 / 新建编辑 / 管理模型 / 模型配置 / 引用清单 / 模型矩阵 六个子组件，
 // 逻辑在 ./providers/ 下的域模块里。本文件只负责：持有一份供应商列表、把域模块接起来、
 // 处理深链（配置引导 / ?action=new-provider|add-model）。
-import { ref, computed, onMounted, watch, provide } from 'vue'
+import { ref, computed, onMounted, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { PlusOutlined, SearchOutlined, ReloadOutlined, AppstoreOutlined, TableOutlined,
@@ -120,6 +120,7 @@ import {
   listProviders, createProvider, updateProvider, setProviderEnabled, deleteProvider,
   listProviderModels, saveProviderModels, fetchProviderModels, testProvider,
   listReasoningDialects, guessReasoningDialect,
+  getUserPreference, setUserPreference,
   batchDeleteProviders, batchSetProvidersEnabled, listProviderReferences,
   clearProviderSessionModels,
   verifyProvider, verifyProvidersBatch, verifyStaleProviders,
@@ -203,14 +204,22 @@ const {
   editOpen, editIsNew, editIdLocked, editForm, editLevels, defaultLevelOptions, budgetConflict,
   editCapApplies, editToolApplies, editChatOnly, onEditCancel,
   dialectOptions, resolvedLabel, dialectWarn, dialectHasEffort, dialectHasBudget,
-  builtinEffort, builtinBudget, overridden, clearOverride,
-  openModelAdd, openModelEdit, resetEditForm, onEditModelIdChange, toggleEditLevel, applyModelEdit
+  builtinEffort, builtinBudget, overridden, clearOverride, autoProfile,
+  openModelAdd, openModelEdit, resetEditForm, toggleEditLevel, applyModelEdit
 } = editFormApi
 
 const modelsApi = useProviderModels({
   api: { listProviderModels, saveProviderModels, fetchProviderModels, testProvider },
   message, Modal, router, setupMode, reload, models: stagingModels,
-  editFormApi, testApi, refreshSetupGuide
+  editFormApi, testApi, refreshSetupGuide,
+  // 首次登记聊天模型时自动设默认：省掉「再去个人设置选一次」那一步；已有默认就不动
+  onModelsSaved: async ({ providerId, chatModelIds }) => {
+    if (!chatModelIds.length) return
+    const pref = await getUserPreference()
+    if (pref && pref.success && !(pref.data && pref.data.defaultModel)) {
+      await setUserPreference({ defaultModel: `${providerId}/${chatModelIds[0]}` })
+    }
+  }
 })
 const {
   showModels, modelProvider, models, candidates, candidateKeyword, fetching, savingModels,
@@ -412,15 +421,12 @@ const handleSetupAction = async () => {
 provide('modelEditCtx', {
   editOpen, editIsNew, editIdLocked, editForm, editLevels, defaultLevelOptions, budgetConflict,
   editCapApplies, editToolApplies, editChatOnly, dialectOptions, resolvedLabel, dialectWarn,
-  dialectHasEffort, dialectHasBudget, builtinEffort, builtinBudget, overridden
+  dialectHasEffort, dialectHasBudget, builtinEffort, builtinBudget, overridden, autoProfile
 })
 provide('providerFormCtx', {
   showEdit, editing, form, saving, testing, testResult, apiKeyVisible, apiKeyType,
   pickedBrand, iconExpanded, iconKeys, iconRowText, iconUrl, nameError, urlError
 })
-
-// 模型名一改就重算「不点名时按谁下发」：判定规则只在后端有一份，界面不能猜
-watch(() => editForm.value && editForm.value.modelId, v => editFormApi.refreshAutoDialect((v || '').trim()))
 
 onMounted(async () => {
   editFormApi.loadDialectCatalog()

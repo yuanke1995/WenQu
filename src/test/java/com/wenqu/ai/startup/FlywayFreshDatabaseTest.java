@@ -94,6 +94,8 @@ class FlywayFreshDatabaseTest {
         assertThat(columns("c_ai_scheduled_run"))
                 .as("V6 已加尝试次数与耗时")
                 .contains("attempt", "duration_ms");
+        // V45：采样参数治理——单模型备注是没有编辑入口的死配置，迁移删除；SchemaMigrator 已登记 RETIRED_COLUMNS
+        assertThat(columns("c_ai_model")).as("V45 已删除模型备注列").doesNotContain("remark");
 
         MigrateResult second = flyway.migrate();
         assertThat(second.migrationsExecuted).as("二次启动不应重复执行基线").isZero();

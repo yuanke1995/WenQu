@@ -115,9 +115,10 @@ public class ChatRequest {
             + "不存在/不属于本会话/未批准时忽略，不影响本轮正常出计划")
     private String planBaseId;
 
-    @Schema(description = "本轮思考强度档位：low/medium/high/xhigh/max；须为生效模型在模型库登记的「支持档位」之一"
-            + "（前端只在模型支持的档位里给出可选项）。空=用模型登记的默认档位。非法值一律忽略并回退默认档位，"
-            + "不静默改写用户选择。")
+    @Schema(description = "本轮思考档位：low/medium/high/xhigh/max；须为生效模型在模型库登记的「支持档位」之一"
+            + "（前端只在模型支持的档位里给出可选项）。空=用模型登记的默认档位。"
+            + "auto=默认（不发送）：思考字段整段不下发，交网关默认；与关闭思考（deepThink=false 且档位为空，"
+            + "按方言发 disabled）区分。非法值一律忽略并回退默认档位，不静默改写用户选择。")
     private String reasoningLevel;
 
     @Schema(description = "智能体 ID；空=默认智能体（isDefault），未设默认则走全局配置（P5：会话不再锁定，每轮按本参数解析）；"

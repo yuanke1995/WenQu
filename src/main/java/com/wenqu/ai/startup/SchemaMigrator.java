@@ -69,7 +69,9 @@ public class SchemaMigrator implements ApplicationRunner {
             "c_ai_goal.budget_tokens",
             "c_ai_goal.budget_ms",
             "c_ai_goal.budget_tool_calls",
-            "c_ai_goal.budget_rounds");
+            "c_ai_goal.budget_rounds",
+            // V45：单模型备注没有编辑入口，属死配置，随采样参数治理一并删除。
+            "c_ai_model.remark");
 
     /**
      * 已由 V2+ 迁移主动 DROP 的表：SchemaMigrator 读 V1 时不得把它们建回来（整表或逐列）。

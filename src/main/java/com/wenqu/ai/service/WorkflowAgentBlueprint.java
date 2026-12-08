@@ -119,7 +119,6 @@ final class WorkflowAgentBlueprint {
         n.setPosition(WorkflowDslCodecs.pos(3));
         n.configPut("prompt", "以下是多个智能体对同一问题的各自回答：\n\n{{template_1.text}}"
                 + "\n\n请综合各视角（去重、消解冲突）给出一条最终回答，不要逐条罗列原文。");
-        n.configPut("temperature", 0.5);
         return n;
     }
 

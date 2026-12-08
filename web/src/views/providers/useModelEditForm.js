@@ -5,9 +5,8 @@
 // 抽出理由：这是页面里最密的一块（约 240 行）：一份编辑副本 + 三组派生（类型门控/方言/预算）
 // + 一张档位映射表。它只依赖「待保存列表」与方言目录接口，与供应商卡片、引用清单无关。
 
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { visionApplies } from './providerTypes'
-import { guessCtx } from './useProviderModels'
 
 /** 思考参数映射（方言点名 + 档位值覆盖）：后端方言目录 + 自动判定 + 档位覆盖读写 */
 function createDialectState({ api }) {
@@ -23,19 +22,27 @@ function createDialectState({ api }) {
   }
   /** 不点名时后端按模型名判定的结果（编辑中改模型名即重算） */
   const autoDialect = ref('')
+  /** 后端给的登记建议（窗口/输出/档位/能力）：只用于表单预填，运行时以登记值为准 */
+  const autoProfile = ref(/** @type {any} */ ({}))
   let dialectGuessSeq = 0
   const refreshAutoDialect = async modelId => {
     const seq = ++dialectGuessSeq
     autoDialect.value = ''
-    if (!modelId) return
+    autoProfile.value = {}
+    if (!modelId) return null
     try {
       const r = await api.guessReasoningDialect(modelId)
-      if (seq === dialectGuessSeq) autoDialect.value = (r && r.data && r.data.value) || ''
+      if (seq !== dialectGuessSeq) return null
+      const data = (r && r.data) || {}
+      autoDialect.value = data.value || ''
+      autoProfile.value = data
+      return data
     } catch (e) {
       // 取不到就退回「未判定」显示，不打断编辑
+      return null
     }
   }
-  return { dialectCatalog, loadDialectCatalog, autoDialect, refreshAutoDialect }
+  return { dialectCatalog, loadDialectCatalog, autoDialect, autoProfile, refreshAutoDialect }
 }
 
 /** 能力三态选项（图片输入/工具调用共用）：auto=按类型与模型名自动判定 */
@@ -200,6 +207,8 @@ export function useModelEditForm({ api, message, Modal, models, clearRowTestStat
   const editSourceKey = ref('')
   /** 编辑副本的档位集合（勾选项，与 record.reasoningLevels 数组同步） */
   const editLevels = ref(/** @type {any[]} */ ([]))
+  /** 档位是否被手工改过：改过就不再拿模型族建议覆盖（清空=用户明确不要强度） */
+  const levelsTouched = ref(false)
   /** 打开弹窗时的表单快照：关闭（X/Esc/取消）时对比，有改动先确认再丢弃——
    *  修改过的值静默丢失会表现为「配置老是不生效」 */
   const editBaseline = ref('')
@@ -251,6 +260,7 @@ export function useModelEditForm({ api, message, Modal, models, clearRowTestStat
     editSourceKey.value = ''
     editForm.value = { ...blankEditForm(), modelType: type }
     editLevels.value = []
+    levelsTouched.value = false
     editBaseline.value = editSnapshot()
     editOpen.value = true
   }
@@ -274,6 +284,7 @@ export function useModelEditForm({ api, message, Modal, models, clearRowTestStat
       reasoningParams: paramsShape(record.reasoningParams)
     }
     editLevels.value = Array.isArray(record.reasoningLevels) ? [...record.reasoningLevels] : []
+    levelsTouched.value = false
     // 已存行后端已带回自动判定结果，先显示着，等模型名一改再重算
     dialect.autoDialect.value = record.reasoningDialectAuto || ''
     editBaseline.value = editSnapshot()
@@ -290,16 +301,26 @@ export function useModelEditForm({ api, message, Modal, models, clearRowTestStat
     editLevels.value = []
   }
 
-  /** 新增时按模型家族预填窗口/输出（两项都已填就不覆盖） */
-  const onEditModelIdChange = () => {
+  /** 新增/未锁定行按模型族预填窗口/输出/档位（用户手改过的项不覆盖） */
+  const applyProfileHints = data => {
     const f = editForm.value
-    if (editIsNew.value && f && f.contextWindow == null && f.maxOutput == null) {
-      const g = guessCtx(f.modelId)
-      if (g) Object.assign(f, g)
+    if (!f || editIdLocked.value || !data) return
+    if (f.contextWindow == null && data.contextWindow != null) f.contextWindow = data.contextWindow
+    if (f.maxOutput == null && data.maxOutput != null) f.maxOutput = data.maxOutput
+    if (!levelsTouched.value && editLevels.value.length === 0
+        && Array.isArray(data.reasoningLevels) && data.reasoningLevels.length) {
+      editLevels.value = [...data.reasoningLevels]
     }
   }
 
+  // 模型名一改就重算方言与登记建议：判定规则只在后端有一份，前端不另抄模型族表
+  watch(() => editForm.value && editForm.value.modelId, async v => {
+    const data = await dialect.refreshAutoDialect((v || '').trim())
+    applyProfileHints(data)
+  })
+
   const toggleEditLevel = (lv, checked) => {
+    levelsTouched.value = true
     const on = typeof checked === 'boolean' ? checked : !editLevels.value.includes(lv)
     const next = on
       ? [...editLevels.value, lv].sort(
@@ -342,7 +363,7 @@ export function useModelEditForm({ api, message, Modal, models, clearRowTestStat
     onEditCancel, defaultLevelOptions,
     ...dialect, ...dialectDerived,
     editCapApplies, editToolApplies, editChatOnly, budgetConflict,
-    openModelAdd, openModelEdit, resetEditForm, onEditModelIdChange, toggleEditLevel, applyModelEdit,
+    openModelAdd, openModelEdit, resetEditForm, toggleEditLevel, applyModelEdit,
     paramsPayload, visionApplies
   }
 }

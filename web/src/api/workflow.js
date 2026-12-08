@@ -10,7 +10,7 @@ import { makeSeqGuard } from './sse.js'
 /** 列表：谁建归谁，恒为本人创建的 {mine:[...]}; 每条带 myPermission 与 mine */
 export const listWorkflows = () => request('/workflow/list')
 
-/** 节点表单「留空跟随全局」的当前全局值：{chat.temperature, retrieval.minContextScore} */
+/** 节点表单「留空跟随全局」的当前全局值：{retrieval.minContextScore} */
 export const getWorkflowConfigDefaults = () => request('/workflow/config-defaults')
 
 export const getWorkflow = id => request(`/workflow/${id}`)

@@ -45,6 +45,14 @@ public class AgentxModelConfig {
     /** 单次模型调用的静默上限默认值（毫秒），见 modelExecutionConfig。 */
     private static final int MODEL_STALL_TIMEOUT_MS_DEFAULT = 0;
 
+    /**
+     * 用户显式选择的「默认（不发送）」：思考字段一个都不发，交网关默认。
+     * <p>与「关闭思考」区分：关闭会按方言发 {@code thinking.type=disabled}（网关得真关掉）；
+     * 默认是「不表态」——默认开思考的网关仍会思考。两者都经 {@code reasoningLevel} 携带：
+     * 关闭 = 空串 + {@code deepThink=false}，默认 = {@code "auto"} + {@code deepThink=false}。
+     */
+    private static final String REASONING_DEFAULT = "auto";
+
     io.agentscope.core.model.GenerateOptions generateOptions(ChatCommand cmd, String ref, int maxOutput) {
         io.agentscope.core.model.GenerateOptions.Builder b =
                 io.agentscope.core.model.GenerateOptions.builder()
@@ -52,12 +60,15 @@ public class AgentxModelConfig {
         // 登记了最大输出才下发 max_tokens（0=未登记，交厂商默认）：不设的话单次补全上限就是
         // 厂商默认（token-plan 族为 8192），模型内联大产物必被截断成残缺参数。
         if (maxOutput > 0) b.maxTokens(maxOutput);
+        // 「默认（不发送）」：连关闭方言也不发，思考参数整段缺席（与关闭思考的显式 disabled 区分）
+        if (REASONING_DEFAULT.equals(cmd.getReasoningLevel())) {
+            return b.build();
+        }
         String thinkLevel = cmd.getReasoningLevel() != null ? cmd.getReasoningLevel()
                 : modelRegistry.defaultReasoningLevelOf(ref);
         boolean thinkingOn = cmd.isDeepThink()
                 || ModelRegistryService.THINK_ALWAYS.equals(modelRegistry.referenceThinking(ref));
         if (!thinkingOn) {
-            b.temperature(configService.getDouble("chat.temperature"));
             // 未勾深度思考 ≠ 一言不发：DeepSeek V4／豆包这类网关<b>默认开思考</b>的模型，
             // 不显式下发关闭字段就吃网关默认——界面上「思考强度：未开启」、实际单轮照烧
             // 几万 reasoning token。与辅助链路（auxGenerateOptions）同一条口径：
@@ -99,7 +110,8 @@ public class AgentxModelConfig {
      * （R1／deepseek-flash 等）压根没有关的开关</b>，返回空 Map 时这里就只发最小集（不猜方言字段，
      * 发了会被网关 400 拒掉）。这一族确实省不掉，至少不再
      * 把主链的「思考强度档位」也叠上去。
-     * <p>温度沿用设置页那一个值：这两类调用本来就跟着问答走，不为它们另开一档。
+     * <p>采样参数一律不下发（温度等）：模型收不收是模型的事实，问渠没有也不维护那份目录；
+     * 这条链只发思考开关/强度与必要字段，避免被网关 400 拒收。
      * <p><b>刻意不下发登记的 max_tokens</b>（与主链 {@code generateOptions} 唯一的参数差）：
      * 摘要/压缩的输出天然短，厂商默认上限（8192 级）在这里是 runaway 护栏而非瓶颈——
      * 放大到登记值只会在恒思考族上给失控推理更大的燃烧空间，换不来任何收益。
@@ -107,7 +119,6 @@ public class AgentxModelConfig {
     io.agentscope.core.model.GenerateOptions auxGenerateOptions(ChatCommand cmd, String ref) {
         io.agentscope.core.model.GenerateOptions.Builder b =
                 io.agentscope.core.model.GenerateOptions.builder()
-                        .temperature(configService.getDouble("chat.temperature"))
                         // 辅助调用少一次重试就少挂一整段静默：主链撞 429 值得等，摘要晚一帧没人等
                         .executionConfig(modelExecutionConfig(AUX_MODEL_MAX_ATTEMPTS));
         int offApplied = 0;

@@ -66,10 +66,6 @@
                         :options="refGroups" show-search option-filter-prop="label"
                         placeholder="+ 插入上游引用（选节点 · 输出键）" @change="v => insertRef('prompt', v, '\n')" />
             </div>
-            <div class="wf-form-item"><label>温度</label>
-              <a-input-number v-model:value="editConfig.temperature" :min="0" :max="2" :step="0.1" style="width: 180px"
-                              :placeholder="temperaturePh" />
-            </div>
             <div class="wf-form-item"><label>超时（秒，留空默认 600；到时按节点失败终止）</label>
               <a-input-number v-model:value="editConfig.timeoutSeconds" :min="1" :max="3600" style="width: 140px" />
             </div>
@@ -404,7 +400,7 @@ const {
   drawer, drawerTab, selected, editConfig, busy, colorOf, tint, TYPE_META,
   briefOut, refGroups, insertRef, INPUT_TYPES, kbOptions, agentOptions,
   skillOptions, mcpServerOptions, mcpToolOptions, onMcpServerChange,
-  minScorePh, temperaturePh, removeBranch, applyConfig, closeDrawer,
+  minScorePh, removeBranch, applyConfig, closeDrawer,
   nodeTrace, runResult, approvalInfo, doApprove, doCancelQueued,
   fmtTime, fmtMs, traceTagColor, traceTagText,
   insertCredential, openCredentials,

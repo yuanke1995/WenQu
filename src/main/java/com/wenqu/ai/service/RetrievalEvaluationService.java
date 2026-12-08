@@ -734,7 +734,7 @@ public class RetrievalEvaluationService {
      * 汇总为 judgeScore（0~1）。这是对 recall@k 的补充：recall 度量"期望块是否在结果里"，judge 度量"用户能否从结果得到答案"。
      * 证据窗口与产品上下文一致（context.maxContextHits 条，默认 8）：只给 top3 会把真实可答的 case 判成"不足"，系统性低估。
      * 评判模型由 eval.judgeModel 独立配置（无全局兜底）；未配置时无法计算，返回 null（体检结果标注跳过）。
-     * 单 case 单次调用（temperature=0）；检索无命中按"不足以回答"计（退化检索正是该指标要暴露的）；失败的单 case 跳过不计。
+     * 单 case 单次调用；检索无命中按"不足以回答"计（退化检索正是该指标要暴露的）；失败的单 case 跳过不计。
      * 返回 null 表示无法计算（空集/未配置评判模型/全部失败）。
      */
     public Double judgeCoverage(List<EvalCase> cases) {
@@ -767,7 +767,6 @@ public class RetrievalEvaluationService {
                         .user(prompt.toString())
                         .options(OpenAiChatOptions.builder()
                                 .model(model)
-                                .temperature(0.0)
                                 .maxTokens(8)
                                 .build())
                         .call()
@@ -947,12 +946,12 @@ public class RetrievalEvaluationService {
         return sb.toString();
     }
 
-    /** 生成回答（temperature 低、maxTokens 收口）：只依据资料作答，与生产 RAG 直答同口径 */
+    /** 生成回答（maxTokens 收口）：只依据资料作答，与生产 RAG 直答同口径 */
     private String generateAnswer(String question, String evidence, String model) {
         return chatClient.prompt()
                 .system("你根据提供的资料回答用户问题：只依据资料中的事实作答，资料没有覆盖的就如实说明未找到，不要编造。")
                 .user("用户问题：" + question + "\n\n资料：\n" + evidence)
-                .options(OpenAiChatOptions.builder().model(model).temperature(0.1).maxTokens(600).build())
+                .options(OpenAiChatOptions.builder().model(model).maxTokens(600).build())
                 .call().content();
     }
 
@@ -977,7 +976,7 @@ public class RetrievalEvaluationService {
 
                         回答：
                         %s""".formatted(question, evidence, answer))
-                .options(OpenAiChatOptions.builder().model(model).temperature(0.0).maxTokens(200).build())
+                .options(OpenAiChatOptions.builder().model(model).maxTokens(200).build())
                 .call().content();
         int l = judge == null ? -1 : judge.indexOf('{');
         int r = judge == null ? -1 : judge.lastIndexOf('}');

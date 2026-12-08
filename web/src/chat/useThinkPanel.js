@@ -46,7 +46,9 @@ export const useThinkPanel = ({ isCoarse, effectiveModel, currentOverrideModel, 
   const thinkPanelCurrentLevel = computed(() => currentLevelOf(thinkHoverModel.value))
   const thinkPanelStrengthText = computed(() =>
     thinkStrengthTextOf(deepOnOf(thinkHoverModel.value), thinkPanelCurrentLevel.value))
-  const thinkPanelFoot = computed(() => thinkPanelFootOf(thinkPanelCaps.value))
+  const thinkPanelFoot = computed(() => thinkPanelCurrentLevel.value === 'auto'
+    ? '默认：不向网关发送思考参数，是否思考由它决定。'
+    : thinkPanelFootOf(thinkPanelCaps.value))
   const pillLevelRef = computed(() => currentOverrideModel.value || effectiveModel.value)
   const pillLevelBadge = computed(() => pillLevelBadgeOf({
     ref: pillLevelRef.value,

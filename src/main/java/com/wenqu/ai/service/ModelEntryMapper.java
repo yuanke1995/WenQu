@@ -63,7 +63,6 @@ final class ModelEntryMapper {
         assertWindowBudget(mi, modelId);
         Object en = item.get("enabled");
         mi.setEnabled(en == null || Boolean.parseBoolean(String.valueOf(en)) ? 1 : 0);
-        mi.setRemark(str(item.get("remark")));
         return mi;
     }
 

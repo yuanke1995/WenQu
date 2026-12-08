@@ -709,7 +709,6 @@ public class WorkflowService {
                                   Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
         return new WorkflowRunCtx(runId, p.uid(), p.departmentId(), p.role(),
                 configService.currentOverrides(), userConfigService.overrides(p.uid()), inputs,
-                configService.getDouble("chat.temperature"),
                 configService.getInt("workflow.maxSteps", ConfigDefaults.WORKFLOW_MAX_STEPS),
                 tokenSink, imageSink,
                 ConfigDefaults.WORKFLOW_TRACE_INPUT_MAX,
@@ -719,14 +718,13 @@ public class WorkflowService {
     }
 
     /**
-     * 节点表单「留空跟随全局」背后的当前全局值（登录用户可读）。
+     * 节点表单「留空」时的展示值（登录用户可读）：只剩检索节点低分门的内置默认。
      * <p>不复用 {@code GET /config}：那是管理端点，普通用户 403，于是画布上只有「留空跟随全局」六个字、
      * 不知道跟随的是多少——用户要么猜，要么随手填一个把它固化成节点覆盖。
-     * 只回这两个数值键（LLM 节点温度兜底、检索节点低分门），与 {@code WorkflowRunCtx} 实际取的是同一份。
+     * 与 {@code WorkflowRunCtx} 实际取的是同一份。
      */
     public Map<String, Object> configDefaults() {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("chat.temperature", configService.get("chat.temperature"));
         // 检索分门已归知识库级参数（全局默认值层退役）：节点「留空跟随」的是内置默认常量
         out.put("retrieval.minContextScore", ConfigDefaults.RETRIEVAL_MIN_CONTEXT_SCORE);
         return out;
@@ -907,7 +905,6 @@ public class WorkflowService {
             return new WorkflowRunCtx(run.getId(), RequestUser.uid(), RequestUser.departmentId(), RequestUser.role(),
                     configService.currentOverrides(), userConfigService.overrides(RequestUser.uid()),
                     WorkflowDslCodecs.parseJsonObject(run.getInputs()),
-                    configService.getDouble("chat.temperature"),
                     configService.getInt("workflow.maxSteps", ConfigDefaults.WORKFLOW_MAX_STEPS),
                     null, null,
                     ConfigDefaults.WORKFLOW_TRACE_INPUT_MAX,

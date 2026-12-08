@@ -21,7 +21,9 @@ export function useRunSettings ({
   const runSettingsLevel = computed(() => currentLevelOf(runSettingsModel.value))
   const runSettingsHint = computed(() => runSettingsCaps.value.locked
     ? '该模型始终思考，强度由管理员在模型库登记'
-    : '强度越高，思考越深入，回答耗时相应增加')
+    : runSettingsLevel.value === 'auto'
+      ? '默认：不向网关发送思考参数，是否思考由它决定'
+      : '强度越高，思考越深入，回答耗时相应增加')
   const runSettingsWindow = computed(() => {
     const info = modelIndex.value[runSettingsModel.value]
     return info && info.contextWindow ? fmtWindow(info.contextWindow) : ''

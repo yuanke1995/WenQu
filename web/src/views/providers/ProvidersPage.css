@@ -184,6 +184,21 @@
 .pm-q { color: var(--app-text3); font-size: 13px; cursor: help; }
 .pm-hint { font-size: 12px; color: var(--app-text3); line-height: 1.6; margin: -4px 0 12px; }
 .pm-hint-bad { color: var(--app-danger); }
+/* 能力摘要（只读）：默认全部自动，异常时点「纠正」展开高级 */
+.pm-ability {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 8px 10px; margin: 0 0 12px;
+  background: var(--app-accent-faint); border: 1px solid var(--app-border); border-radius: 6px;
+}
+.pm-ability-label { font-size: 12px; color: var(--app-text2); }
+.pm-ability-badge {
+  font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px;
+  background: var(--app-ok-weak); color: var(--app-ok);
+}
+.pm-ability-badge.off { background: var(--app-panel-2); color: var(--app-text3); }
+.pm-ability-meta { font-size: 11px; color: var(--app-text3); }
+.pm-ability-edit { margin-left: auto; font-size: 12px; }
+.pm-subhead { font-size: 12px; color: var(--app-text2); margin: 14px 0 8px; }
 .pm-advanced { margin: 2px 0 0; }
 .pm-advanced :deep(.ant-collapse-header) { padding: 8px 0; font-size: 13px; color: var(--app-text2); }
 .pm-advanced :deep(.ant-collapse-content-box) { padding: 4px 0 0 !important; }

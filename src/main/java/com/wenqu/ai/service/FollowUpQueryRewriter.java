@@ -130,7 +130,7 @@ public class FollowUpQueryRewriter {
             return Result.keep(orig, "no-model", System.currentTimeMillis() - t0);
         }
         String prompt = buildPrompt(question, orig, history);
-        OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder().model(modelRef).temperature(0.0);
+        OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder().model(modelRef);
         Map<String, Object> off = modelRegistry.reasoningOffBody(modelRef);
         if (!off.isEmpty()) {
             // 能关思考就关：辅助调用默认开思考会把预算花在推理上，正文本空（压缩/评分同款坑）

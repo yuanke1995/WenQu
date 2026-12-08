@@ -8,7 +8,7 @@ const KEY_THINK = 'ai_deep_think'
 const KEY_LEVEL = 'ai_think_level'
 
 // 服务端口径（c_ai_user_model_think.think_level）↔ 前端内部值：
-// off=关闭；on=开思考但不下发强度（模型未登记档位时前端用 __on__ 表示）；其余=具体档位
+// off=关闭；on=开思考但不下发强度（模型未登记档位时前端用 __on__ 表示）；auto=默认（不发送）；其余=具体档位
 const fromServerLevel = v => (v === 'on' ? THINK_LEVEL_ON : v)
 const toServerLevel = v => (v === THINK_LEVEL_ON ? 'on' : v)
 
@@ -65,7 +65,7 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
       const raw = srv[ref]
       if (!ref || ref === '__default' || typeof raw !== 'string' || !raw) continue
       const v = fromServerLevel(raw)
-      nextOn[ref] = v === 'off' ? 0 : 1
+      nextOn[ref] = (v === 'off' || v === 'auto') ? 0 : 1
       nextLevel[ref] = v
     }
     deepThinkMap.value = nextOn
@@ -83,7 +83,8 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
     }
   }
 
-  /** 某模型本轮是否思考：恒思考强制开；否则按模型记忆（等级下拉的「关闭思考」写 0，选档位/开启写 1） */
+  /** 某模型本轮是否思考：恒思考强制开；否则按模型记忆（「关闭」「默认」写 0，选档位/开启写 1）
+   *  注意「默认」是关思考 + 档位 auto：本轮不发思考字段，但不代表网关不会思考。 */
   const deepOnOf = ref => {
     if (thinkCapsOf(ref).locked) return true
     const explicit = deepThinkMap.value[ref]
@@ -93,51 +94,57 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
   /** 生效模型本轮是否思考（状态栏展示 + 发送链路取值） */
   const deepThinkOn = computed(() => deepOnOf(effectiveModelOf()))
 
-  /** 等级下拉可选项：恒思考锁定为开；可开关模型给「关闭思考」+ 其支持档位；
-   *  未登记档位时给「开启思考 / 关闭思考」两项（强度不可选但思考可开，不留死角）。 */
+  /** 等级下拉可选项：恒思考锁定为开；可开关模型给「默认（不发送）」+「关闭思考」+ 其支持档位；
+   *  未登记档位时给「开启思考 / 关闭思考」两项（强度不可选但思考可开，不留死角）。
+   *  默认与关闭的区别：默认=思考字段整段不发（交网关）；关闭=按方言发 disabled（网关得真关掉）。 */
   const levelOptionsOf = ref => {
     const caps = thinkCapsOf(ref)
     const levels = reasoningLevelsOf(ref)
     if (caps.locked) return [{ value: levels[0] || THINK_LEVEL_ON, label: '恒思考 · ' + levelLabel(levels[0]) }]
-    const opts = [{ value: 'off', label: '关闭思考' }]
-    if (levels.length) {
-      for (const lv of REASONING_LEVELS) {
-        if (levels.includes(lv.value)) opts.push({ value: lv.value, label: '思考 · ' + lv.label })
-      }
-    } else {
-      // 模型未登记强度档位：只给开关，强度交网关默认
-      opts.unshift({ value: THINK_LEVEL_ON, label: '开启思考' })
+    if (!levels.length) {
+      // 模型未登记强度档位：只给开关，强度交网关默认（此时「开启」本身就是不发思考字段）
+      return [{ value: THINK_LEVEL_ON, label: '开启思考' }, { value: 'off', label: '关闭思考' }]
+    }
+    const opts = [
+      { value: 'auto', label: '默认（不发送，交网关决定）' },
+      { value: 'off', label: '关闭思考' }
+    ]
+    for (const lv of REASONING_LEVELS) {
+      if (levels.includes(lv.value)) opts.push({ value: lv.value, label: '思考 · ' + lv.label })
     }
     return opts
   }
-  /** 某模型当前选中：off=不思考；档位/ON=思考；恒思考模型恒为开（其首个支持档位） */
+  /** 某模型当前选中：auto=不发送；off=不思考；档位/ON=思考；恒思考模型恒为开（其首个支持档位） */
   const currentLevelOf = ref => {
     const levels = reasoningLevelsOf(ref)
     if (thinkCapsOf(ref).locked) return levels[0] || THINK_LEVEL_ON
-    if (!deepOnOf(ref)) return 'off'
     const explicit = levelMap.value[ref]
+    if (explicit === 'auto') return 'auto'
+    if (!deepOnOf(ref)) return 'off'
     if (explicit && levelOptionsOf(ref).some(o => o.value === explicit)) return explicit
     const modelDefault = modelIndexOf()[ref]?.defaultReasoningLevel
     if (modelDefault && levels.includes(modelDefault)) return modelDefault
     return levels[0] || THINK_LEVEL_ON
   }
-  /** 写入某模型的思考强度（面板点档位按悬浮模型写；不传=生效模型）：
-   *  等级与开关联动记忆，选档位/开启=开思考、选关闭=关思考；本机立即生效并尽力同步到本人名下（按模型一行） */
+  /** 写入某模型的思考档位（面板点档位按悬浮模型写；不传=生效模型）：
+   *  档位与开关联动记忆，选档位/开启=开思考、选关闭/默认=关思考（默认另外把档位记成 auto）；本机立即生效并尽力同步到本人名下 */
   const setThinkLevel = (v, modelRef) => {
     const target = modelRef || effectiveModelOf()
     if (isBusy() || thinkCapsOf(target).locked) return
-    const on = v !== 'off'
+    const on = v !== 'off' && v !== 'auto'
     deepThinkMap.value = { ...deepThinkMap.value, [target]: on ? 1 : 0 }
     levelMap.value = { ...levelMap.value, [target]: v }
     writeLocal()
     saveRemote(target, v)
   }
-  /** 生效模型的当前档位 / 本轮下发给后端的思考强度（空串=不指定，后端回落模型登记默认档位） */
+  /** 生效模型的当前档位 / 本轮下发给后端的思考档位：
+   *  auto 原样上行（后端据此整段不发思考字段）；关闭发空串 + deepThink=false（后端按方言 disabled）；其余=档位 */
   const currentThinkLevel = computed(() => currentLevelOf(effectiveModelOf()))
   const reasoningLevelParam = computed(() => {
+    const level = currentThinkLevel.value
+    if (level === 'auto') return 'auto'
     if (!deepThinkOn.value) return ''
-    const v = currentThinkLevel.value
-    return (v && v !== 'off' && v !== THINK_LEVEL_ON) ? v : ''
+    return (level && level !== 'off' && level !== THINK_LEVEL_ON) ? level : ''
   })
 
   return { thinkCapsOf, reasoningLevelsOf, deepThinkMap, levelMap, deepOnOf, deepThinkOn,

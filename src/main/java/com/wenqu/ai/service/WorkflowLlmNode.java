@@ -74,7 +74,6 @@ final class WorkflowLlmNode {
     /** 非流式：带硬超时（丢进等待池带时限取结果），网关挂起不拖死整个 run。 */
     private static WorkflowEngine.NodeOut blocking(Host host, WorkflowDsl.Node n, WorkflowRunCtx ctx, String prompt) {
         String model = ctx.resolvedModels.get(n.getId());
-        double temperature = temperatureOf(n, ctx);
         int timeoutSeconds = timeoutSeconds(n);
         String answer;
         Integer pTok = null, cTok = null;
@@ -84,7 +83,6 @@ final class WorkflowLlmNode {
                             .user(prompt)
                             .options(OpenAiChatOptions.builder()
                                     .model(model)
-                                    .temperature(temperature)
                                     .internalToolExecutionEnabled(false)
                                     .build())
                             .call()
@@ -135,7 +133,6 @@ final class WorkflowLlmNode {
                 .user(prompt)
                 .options(OpenAiChatOptions.builder()
                         .model(model)
-                        .temperature(temperatureOf(n, ctx))
                         .internalToolExecutionEnabled(false)
                         .build())
                 .stream()
@@ -217,9 +214,4 @@ final class WorkflowLlmNode {
         }
     }
 
-    /** 温度：节点覆盖优先，缺省跟运行上下文里的全局值。 */
-    private static double temperatureOf(WorkflowDsl.Node n, WorkflowRunCtx ctx) {
-        Object t = n.getConfig() == null ? null : n.getConfig().get("temperature");
-        return t instanceof Number num ? num.doubleValue() : ctx.defaultTemperature;
-    }
 }

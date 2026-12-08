@@ -33,7 +33,7 @@ class ConfigContractTest {
     private static final Set<String> HIDDEN_DEFAULTS = Set.of(
             // 隐藏调参：只给排障/回滚用，不暴露给最终用户
             "cache.docMetaTtlSeconds", "chat.detachGraceMs", "chat.pipelineThreads",
-            "chat.resumeEnabled", "chat.temperature", "tool.mcpCiteMaxRefs", "tool.spillLocalWorkspace",
+            "chat.resumeEnabled", "tool.mcpCiteMaxRefs", "tool.spillLocalWorkspace",
             "trace.turnIdBackfill",
             // OCR / 解析引擎连接项：随部署环境走，不在设置页
             "parse.embedBatchSize", "parse.embedRetryCount", "parse.ocrMineruBackend",

@@ -69,7 +69,7 @@ export const OUTPUT_KEYS = {
 export const BLANK_CONFIGS = {
   start: { inputs: [{ key: 'question', required: true }] },
   end: { outputs: [{ key: 'answer', value: '' }] },
-  llm: { modelRef: '', prompt: '', temperature: null, timeoutSeconds: null },
+  llm: { modelRef: '', prompt: '', timeoutSeconds: null },
   retrieval: { query: '', kbIds: [], topK: 5, minScore: null },
   condition: { branches: [{ key: 'ok', expr: '' }] },
   http: { method: 'GET', url: '', headers: [], body: '', timeoutMs: 15000 },

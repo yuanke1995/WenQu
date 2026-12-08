@@ -1007,13 +1007,12 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     static final String NO_PLAN_BODY = AgentxTextUtil.NO_PLAN_BODY;
 
     /**
-     * 本轮下发给模型网关的参数——与手写主链路的生成段同一条口径（{@code ChatService} 里那段
-     * 「思考强度按厂商方言映射、思考开着就不发 temperature」）。
-     * <p>为什么框架侧要自己接：框架把思考当成模型自己会给的东西（{@code model/chunk} 里
+     * 本轮下发给模型网关的参数——只发思考开关/强度与必要字段，<b>采样参数一律不下发</b>。
+     * <p>为什么框架侧要自己接思考：框架把思考当成模型自己会给的东西（{@code model/chunk} 里
      * {@code type=thinking} 的块），可 qwen／GLM 这一族<b>不显式打开就根本没有思考块</b>。不接的后果
      * 是用户在界面上勾了「深度思考」而框架引擎什么都没做——那个开关成了假的。
-     * <p>温度那条同理：主流网关在思考开启时忽略 temperature（不报错也不生效），与其设了静默失效，
-     * 不如不下发，免得被读成「温度已按配置生效」。
+     * <p>为什么连温度也不发：模型收不收采样参数是模型的事实，问渠没有也不维护那份目录；
+     * 硬发会被网关 400 拒掉（kimi-k3 族即典型），与其猜，不如只发用户显式选择的东西。
      */
     // ===== 模型与记忆配置：实现已抽出到 AgentxModelConfig，这里只留薄委托（调用点不动） =====
 

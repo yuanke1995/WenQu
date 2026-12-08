@@ -669,7 +669,6 @@ public class ModelRegistryService {
             m.put("inputPrice", mi.getInputPrice());
             m.put("outputPrice", mi.getOutputPrice());
             m.put("enabled", !Integer.valueOf(0).equals(mi.getEnabled()));
-            m.put("remark", mi.getRemark());
             result.add(m);
         }
         result.sort(Comparator.comparing(m -> String.valueOf(m.get("modelId"))));
@@ -1015,6 +1014,9 @@ public class ModelRegistryService {
                 m.put("guessedType", guessedType);
                 m.put("guessVisionCapable", TYPE_VISION.equals(guessedType) || TYPE_OMNI.equals(guessedType)
                         || guessVisionCapable(modelId));
+                // 窗口/输出建议：候选导入时直接预填，前端不再维护一份模型族表
+                m.put("contextWindow", ModelProfileResolver.suggestedContextWindow(modelId));
+                m.put("maxOutput", ModelProfileResolver.suggestedMaxOutput(modelId));
                 m.put("exists", registered.contains(modelId));
                 result.add(m);
             }

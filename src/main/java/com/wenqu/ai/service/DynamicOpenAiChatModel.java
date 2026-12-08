@@ -177,7 +177,7 @@ public class DynamicOpenAiChatModel implements ChatModel {
 
     @Override
     public ChatOptions getDefaultOptions() {
-        // 空 default options：模型名/温度等均由 per-request options 提供（无请求上下文，不做路由解析）
+        // 空 default options：模型名等均由 per-request options 提供（无请求上下文，不做路由解析）
         return OpenAiChatOptions.builder().build();
     }
 
@@ -363,7 +363,7 @@ public class DynamicOpenAiChatModel implements ChatModel {
                 .restClientBuilder(com.wenqu.ai.config.GatewayHttpClients.restClientBuilder());
         OpenAiChatModel.Builder builder = OpenAiChatModel.builder()
                 .openAiApi(apiBuilder.build())
-                // 空 default options：模型名/温度等均由 per-request options 提供（ChatService 三处调用均已显式传入）
+                // 空 default options：模型名等均由 per-request options 提供（ChatService 三处调用均已显式传入）
                 .defaultOptions(OpenAiChatOptions.builder().build());
         if (retryTemplate != null) {
             builder.retryTemplate(retryTemplate);

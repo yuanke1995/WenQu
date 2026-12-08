@@ -42,8 +42,6 @@ public final class WorkflowRunCtx {
     final Map<String, Object> inputs;
     /** 各 llm 节点预解析的生效模型引用（nodeId → 引用；run 前统一 fail-fast，不让模型问题拖到节点执行时才炸） */
     final Map<String, String> resolvedModels = new LinkedHashMap<>();
-    /** 全局温度兜底（chat.temperature 在触发线程读好，节点内不再读 ThreadLocal 配置） */
-    final double defaultTemperature;
     /** 运行期最大步数（图迭代上限，对齐平台工具步数预算语义；兜底防 loop 节点回跳失控） */
     final int maxSteps;
     /**
@@ -132,8 +130,8 @@ public final class WorkflowRunCtx {
     final long t0 = System.currentTimeMillis();
 
     /**
-     * trace 摘要截断长度（运行开始时从配置读好显式携带，节点线程不再读配置——
-     * 与 {@code defaultTemperature} 同款口径）。默认值见 {@code ConfigDefaults} 三常量。
+     * trace 摘要截断长度（运行开始时从配置读好显式携带，节点线程不再读配置）。
+     * 默认值见 {@code ConfigDefaults} 三常量。
      */
     final int traceInputMax;
     final int traceOutputMax;
@@ -141,17 +139,17 @@ public final class WorkflowRunCtx {
 
     WorkflowRunCtx(String runId, String uid, String departmentId, String role,
                    Map<String, String> baseOverrides, Map<String, String> baseUserOverrides,
-                   Map<String, Object> inputs, double defaultTemperature, int maxSteps, Consumer<String> tokenSink,
+                   Map<String, Object> inputs, int maxSteps, Consumer<String> tokenSink,
                    Consumer<List<String>> imageSink,
                    int traceInputMax, int traceOutputMax, int traceErrorMax) {
-        this(runId, uid, departmentId, role, baseOverrides, baseUserOverrides, inputs, defaultTemperature,
+        this(runId, uid, departmentId, role, baseOverrides, baseUserOverrides, inputs,
                 maxSteps, tokenSink, imageSink, traceInputMax, traceOutputMax, traceErrorMax, 0);
     }
 
     /** 全量重载：wfDepth 为本次运行所处的嵌套层（0=顶层；防环链深，见 WorkflowService.runForAgent） */
     WorkflowRunCtx(String runId, String uid, String departmentId, String role,
                    Map<String, String> baseOverrides, Map<String, String> baseUserOverrides,
-                   Map<String, Object> inputs, double defaultTemperature, int maxSteps, Consumer<String> tokenSink,
+                   Map<String, Object> inputs, int maxSteps, Consumer<String> tokenSink,
                    Consumer<List<String>> imageSink,
                    int traceInputMax, int traceOutputMax, int traceErrorMax, int wfDepth) {
         this.runId = runId;
@@ -161,7 +159,6 @@ public final class WorkflowRunCtx {
         this.baseOverrides = baseOverrides == null ? Map.of() : baseOverrides;
         this.baseUserOverrides = baseUserOverrides == null ? Map.of() : baseUserOverrides;
         this.inputs = inputs == null ? Map.of() : inputs;
-        this.defaultTemperature = defaultTemperature;
         this.maxSteps = maxSteps;
         this.tokenSink = tokenSink;
         this.imageSink = imageSink;

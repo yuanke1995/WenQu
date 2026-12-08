@@ -18,8 +18,9 @@ import java.util.Map;
  *
  * <p>为什么不是一列全局开关：运行设置里档位是<b>按模型</b>记的——qwen 选「中」不该把 kimi 也带成「中」，
  * 模型能支持哪几档也各不一样。所以归属键必须是 {@code (uid, model_ref)}，每模型一行。
- * <p>存的是前端那三种状态之一：{@code off}（关闭思考）、{@code on}（开启但该模型未登记强度）、
- * 或 {@code low/medium/high/xhigh/max}。没有行 = 没单独选过，运行时回落模型登记默认档位。
+ * <p>存的是前端那四种状态之一：{@code off}（关闭思考，按方言发 disabled）、{@code on}（开启但该模型未登记强度）、
+ * {@code auto}（默认：思考字段整段不发，交网关默认）或 {@code low/medium/high/xhigh/max}。
+ * 没有行 = 没单独选过，运行时回落模型登记默认档位。
  * <p>写入时复用模型库的判据（能不能用 / 支不支持思考 / 支持哪几档），避免存进一个永远不会生效的值；
  * 这里的拒绝只影响「记忆」，不影响已发出的问答。
  *
@@ -36,6 +37,9 @@ public class ThinkPreferenceService {
     /** 开启思考但不下发强度：模型未登记档位时前端只能给「开启」这一项 */
     public static final String ON = "on";
 
+    /** 默认（不发送）：思考字段整段缺席，交网关默认；与「关闭思考」的显式 disabled 区分 */
+    public static final String AUTO = "auto";
+
     /** 与 c_ai_message.model 列同宽 */
     private static final int MAX_REF_LEN = 190;
 
@@ -43,7 +47,7 @@ public class ThinkPreferenceService {
     private final ModelRegistryService modelRegistry;
 
     /**
-     * 本人按模型的思考档位：{模型引用 → off|on|档位}。未设置的模型不在表里（调用方按默认档位回落）。
+     * 本人按模型的思考档位：{模型引用 → off|on|auto|档位}。未设置的模型不在表里（调用方按默认档位回落）。
      */
     public Map<String, String> levelsOf(String uid) {
         if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) return Map.of();
@@ -64,7 +68,7 @@ public class ThinkPreferenceService {
      * @param uid      本人 uid（取登录态）
      * @param role     本人主角色（模型可用性判据需要）
      * @param modelRef 模型引用 providerId/modelId
-     * @param level    off / on / low|medium|high|xhigh|max；空 = 清除
+     * @param level    off / on / auto / low|medium|high|xhigh|max；空 = 清除
      */
     public void save(String uid, String role, String modelRef, String level) {
         if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) {
@@ -109,7 +113,7 @@ public class ThinkPreferenceService {
         if (ModelRegistryService.THINK_ALWAYS.equals(caps)) {
             throw new BizException("该模型恒思考，强度由管理员在模型库登记，不能按人调整");
         }
-        if (OFF.equals(value) || ON.equals(value)) return;
+        if (OFF.equals(value) || ON.equals(value) || AUTO.equals(value)) return;
         List<String> levels = modelRegistry.reasoningLevelsOf(ref);
         if (!levels.contains(value)) {
             throw new BizException("该模型不支持「" + value + "」思考档位"
