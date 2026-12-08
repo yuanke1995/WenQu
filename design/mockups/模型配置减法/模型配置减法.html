@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 · 模型配置减法——方案原型</title>
+<style>
+/* ============================================================
+   与问渠工作台同一套设计令牌（web/src/views/app.css :root）
+   仅用于原型展示；不引入任何新视觉语言。
+   ============================================================ */
+:root {
+  --app-bg: #f7f8fa;
+  --app-panel: #ffffff;
+  --app-panel-2: #fafbfc;
+  --app-border: #e6e9ed;
+  --app-border-strong: #d8dde3;
+  --app-text: #1f2329;
+  --app-text2: #5f6570;
+  --app-text3: #98a0aa;
+  --app-accent: #2e6be6;
+  --app-accent-hover: #1f5bd8;
+  --app-accent-weak: #eef2f7;
+  --app-accent-faint: #fbfdff;
+  --app-ok: #3b8f4e;
+  --app-ok-weak: #eaf5ec;
+  --app-warn: #c77c14;
+  --app-warn-weak: #faf3e6;
+  --app-warn-border: #f0dfb6;
+  --app-danger: #d4552e;
+  --app-danger-weak: #fff2f0;
+  --app-info-weak: #f0f6ff;
+  --app-radius: 8px;
+  --app-shadow: 0 8px 24px rgba(23, 32, 51, .10);
+  --font: -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font); background: var(--app-bg); color: var(--app-text);
+  font-size: 13px; line-height: 1.65; padding: 24px 20px 60px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; }
+/* ---------- 文档头 ---------- */
+.doc-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.doc-head h1 { font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+.doc-head .tag { font-size: 12px; color: var(--app-accent); background: var(--app-accent-weak); padding: 2px 8px; border-radius: 10px; }
+.doc-sub { color: var(--app-text2); font-size: 12.5px; margin-bottom: 18px; }
+/* ---------- 结论条 ---------- */
+.summary {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px;
+}
+.summary .cell {
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: var(--app-radius);
+  padding: 12px 14px;
+}
+.summary .cell b { display: block; font-size: 13px; margin-bottom: 2px; }
+.summary .cell span { font-size: 12px; color: var(--app-text2); }
+.summary .cell em { font-style: normal; color: var(--app-accent); font-weight: 600; }
+/* ---------- Tab ---------- */
+.tabs { display: flex; gap: 4px; background: var(--app-panel); border: 1px solid var(--app-border); border-radius: var(--app-radius); padding: 4px; width: fit-content; margin-bottom: 16px; }
+.tabs button {
+  border: 0; background: transparent; color: var(--app-text2); font-family: var(--font);
+  font-size: 12.5px; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+}
+.tabs button.active { background: var(--app-accent-weak); color: var(--app-accent); font-weight: 600; }
+.pane { display: none; }
+.pane.active { display: block; }
+/* ---------- 通用卡片/区块 ---------- */
+.panel {
+  background: var(--app-panel); border: 1px solid var(--app-border);
+  border-radius: var(--app-radius); padding: 16px 18px;
+}
+.panel + .panel { margin-top: 14px; }
+.panel h2 { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.panel .hint { color: var(--app-text3); font-size: 12px; margin-bottom: 12px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.badge { display: inline-block; font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px; background: var(--app-panel-2); border: 1px solid var(--app-border); color: var(--app-text2); }
+.badge.ok { background: var(--app-ok-weak); border-color: transparent; color: var(--app-ok); }
+.badge.warn { background: var(--app-warn-weak); border-color: var(--app-warn-border); color: var(--app-warn); }
+.badge.accent { background: var(--app-accent-weak); border-color: transparent; color: var(--app-accent); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+/* ---------- 模型弹窗原型 ---------- */
+.dialog {
+  background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px;
+  box-shadow: var(--app-shadow); width: 100%; max-width: 520px; overflow: hidden;
+}
+.dialog.old { box-shadow: none; border-style: dashed; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--app-border); }
+.dialog-head .t { font-size: 13.5px; font-weight: 600; }
+.dialog-head .x { color: var(--app-text3); font-size: 16px; line-height: 1; }
+.dialog-body { padding: 14px 16px; max-height: 560px; overflow: auto; }
+.dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 11px 16px; border-top: 1px solid var(--app-border); background: var(--app-panel-2); }
+.btn { font-family: var(--font); font-size: 12.5px; padding: 5px 14px; border-radius: 6px; border: 1px solid var(--app-border-strong); background: var(--app-panel); color: var(--app-text); cursor: pointer; }
+.btn.primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+.btn.primary:hover { background: var(--app-accent-hover); }
+.field { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+.field > label { font-size: 12.5px; color: var(--app-text2); text-align: right; }
+.field .req::after { content: " *"; color: var(--app-danger); }
+.inp { border: 1px solid var(--app-border-strong); border-radius: 6px; padding: 5px 9px; font-size: 12.5px; color: var(--app-text); background: var(--app-panel); font-family: var(--font); width: 100%; }
+.inp::placeholder { color: var(--app-text3); }
+.inp[readonly] { background: var(--app-panel-2); color: var(--app-text2); }
+.field .sub { grid-column: 2; font-size: 11.5px; color: var(--app-text3); margin-top: -4px; }
+.ability {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--app-accent-faint); border: 1px solid var(--app-accent-border, #bcd0f7);
+  border-radius: 6px; padding: 8px 10px; margin: 4px 0 12px;
+}
+.ability .lbl { font-size: 12px; color: var(--app-text2); }
+.ability .edit { margin-left: auto; font-size: 12px; color: var(--app-accent); cursor: pointer; }
+.adv-head {
+  display: flex; align-items: center; gap: 8px; padding: 8px 0;
+  border-top: 1px dashed var(--app-border-strong); cursor: pointer; user-select: none;
+}
+.adv-head .arrow { color: var(--app-text3); font-size: 11px; transition: transform .15s; }
+.adv-head.open .arrow { transform: rotate(90deg); }
+.adv-head .t { font-size: 12.5px; font-weight: 600; color: var(--app-text); }
+.adv-head .hint { font-size: 11.5px; color: var(--app-text3); }
+.adv-body { display: none; padding-top: 4px; }
+.adv-body.open { display: block; }
+.adv-note { font-size: 11.5px; color: var(--app-text3); background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 6px; padding: 7px 9px; margin-top: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--app-border-strong); border-radius: 6px; overflow: hidden; }
+.seg span { font-size: 12px; padding: 4px 12px; color: var(--app-text2); border-right: 1px solid var(--app-border); }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: var(--app-accent-weak); color: var(--app-accent); font-weight: 600; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; border: 1px solid var(--app-border-strong); color: var(--app-text2); padding: 2px 10px; border-radius: 10px; }
+.chip.on { border-color: var(--app-accent); color: var(--app-accent); background: var(--app-accent-weak); }
+.old-field { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 12px; color: var(--app-text3); }
+.old-field .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--app-border-strong); flex: none; }
+.old-group { border-left: 2px solid var(--app-border); padding-left: 10px; margin: 8px 0 10px; }
+.old-group .g { font-size: 12px; color: var(--app-text2); font-weight: 600; margin-bottom: 4px; }
+.count { font-size: 12px; color: var(--app-text2); }
+.count b { color: var(--app-text); font-size: 15px; }
+.count em { font-style: normal; color: var(--app-accent); font-weight: 600; }
+/* ---------- 聊天面板原型 ---------- */
+.chatbox { background: var(--app-bg); border: 1px solid var(--app-border); border-radius: 10px; padding: 22px; }
+.composer {
+  background: var(--app-panel); border: 1px solid var(--app-border-strong); border-radius: 10px;
+  padding: 10px 12px; max-width: 560px;
+}
+.composer .input { color: var(--app-text3); font-size: 13px; padding: 6px 2px 14px; }
+.composer-bar { display: flex; align-items: center; gap: 8px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+  border: 1px solid var(--app-border-strong); border-radius: 14px; padding: 3px 10px; color: var(--app-text2);
+  background: var(--app-panel);
+}
+.pill.strong { color: var(--app-accent); border-color: var(--app-accent-border, #bcd0f7); background: var(--app-accent-faint); }
+.pill .caret { color: var(--app-text3); font-size: 10px; }
+.send { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; background: var(--app-accent); color: #fff; display: grid; place-items: center; font-size: 13px; }
+.popover {
+  width: 100%; max-width: 360px; background: var(--app-panel); border: 1px solid var(--app-border);
+  border-radius: 10px; box-shadow: var(--app-shadow); padding: 10px; margin-top: 10px;
+}
+.popover .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 6px; border-radius: 6px; }
+.popover .row:hover { background: var(--app-panel-2); }
+.popover .row .k { color: var(--app-text2); font-size: 12px; }
+.popover .row .v { color: var(--app-text); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.popover .row .v .caret { color: var(--app-text3); font-size: 10px; }
+.popover .sep { border-top: 1px solid var(--app-border); margin: 6px 4px; }
+.popover .subhead { font-size: 11px; color: var(--app-text3); padding: 6px 6px 2px; }
+.opt { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; }
+.opt:hover { background: var(--app-panel-2); }
+.opt.sel { background: var(--app-accent-weak); color: var(--app-accent); }
+.opt.sel .tick { color: var(--app-accent); }
+.opt .tick { color: transparent; }
+.opt .desc { color: var(--app-text3); font-size: 11px; }
+/* ---------- 步骤 ---------- */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.step { border: 1px solid var(--app-border); border-radius: var(--app-radius); padding: 12px 14px; background: var(--app-panel); }
+.step .n { width: 20px; height: 20px; border-radius: 50%; background: var(--app-accent-weak); color: var(--app-accent); font-size: 11px; font-weight: 600; display: grid; place-items: center; margin-bottom: 8px; }
+.step b { font-size: 12.5px; display: block; margin-bottom: 3px; }
+.step span { font-size: 12px; color: var(--app-text2); }
+.step .fields { margin-top: 8px; display: flex; gap: 5px; flex-wrap: wrap; }
+/* ---------- 表格 ---------- */
+table { width: 100%; border-collapse: collapse; background: var(--app-panel); }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--app-border); font-size: 12.5px; vertical-align: top; }
+th { background: var(--app-panel-2); color: var(--app-text2); font-weight: 600; }
+td .tag { font-size: 11px; }
+td code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: var(--app-code-inline-bg, #f0f0f0); padding: 0 4px; border-radius: 3px; }
+/* ---------- 阶段 ---------- */
+.phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.phase { border: 1px solid var(--app-border); border-radius: var(--app-radius); padding: 12px 14px; background: var(--app-panel); }
+.phase .p { font-size: 11px; color: var(--app-accent); font-weight: 600; }
+.phase b { display: block; font-size: 12.5px; margin: 2px 0 6px; }
+.phase ul { padding-left: 16px; color: var(--app-text2); font-size: 12px; }
+.phase li { margin-bottom: 3px; }
+.note { font-size: 12px; color: var(--app-text2); background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); border-radius: 6px; padding: 9px 11px; margin-top: 12px; }
+@media (max-width: 900px) {
+  .two, .three, .summary, .steps, .phases { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="doc-head">
+    <h1>模型配置减法</h1>
+    <span class="tag">原型 · 2026-12-08</span>
+  </div>
+  <div class="doc-sub">
+    用户只管「模型 + 思考」，参数与能力由系统解析。触发：kimi-k3.1-pro 关思考被网关 400 拒收 temperature=0.3。
+  </div>
+
+  <div class="summary">
+    <div class="cell"><b>不发明参数</b><span>默认不下发温度；<em>只有显式请求才发</em>。退休隐藏的 <code class="mono">chat.temperature=0.3</code>。</span></div>
+    <div class="cell"><b>能力是解析结果</b><span>服务端画像统一推导；<em>新增字段 0 个</em>，高级区默认折叠。</span></div>
+    <div class="cell"><b>入口只有两样</b><span>模型 + 思考档位，<em>档位来自解析</em>，不再靠登记页手勾。</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="active" data-pane="p-modal">① 模型登记（新旧对照）</button>
+    <button data-pane="p-chat">② 聊天模型面板</button>
+    <button data-pane="p-onboard">③ 供应商接入</button>
+    <button data-pane="p-fields">④ 字段去留</button>
+    <button data-pane="p-plan">⑤ 分期</button>
+  </div>
+
+  <!-- ============ ① 模型登记 ============ -->
+  <div class="pane active" id="p-modal">
+    <div class="two">
+      <!-- 现在 -->
+      <div class="panel">
+        <div class="count">现在：首屏 <b>20+</b> 个可交互控件，高级区默认展开</div>
+        <div class="hint">能力位、5 个档位、默认档、方言、逐档 effort/budget 全部露出</div>
+        <div class="dialog old">
+          <div class="dialog-head"><span class="t">编辑模型配置 · kimi-k3.1-pro</span><span class="x">×</span></div>
+          <div class="dialog-body">
+            <div class="old-field"><span class="dot"></span>模型 ID（锁定）</div>
+            <div class="old-field"><span class="dot"></span>展示名</div>
+            <div class="old-field"><span class="dot"></span>模型类型</div>
+            <div class="old-field"><span class="dot"></span>上下文窗口 *</div>
+            <div class="old-field"><span class="dot"></span>最大输出 Token</div>
+            <div class="old-field"><span class="dot"></span>输入单价 / 输出单价</div>
+            <div class="old-group">
+              <div class="g">高级配置（默认展开）</div>
+              <div class="old-field"><span class="dot"></span>图片输入：自动 / 支持 / 不支持</div>
+              <div class="old-field"><span class="dot"></span>工具调用：自动 / 支持 / 不支持</div>
+              <div class="old-field"><span class="dot"></span>思考模式：自动 / 不支持 / 可开关 / 恒思考</div>
+              <div class="old-field"><span class="dot"></span>思考强度档位：□低 □中 □高 □超高 □极致</div>
+              <div class="old-field"><span class="dot"></span>默认思考强度</div>
+              <div class="old-field"><span class="dot"></span>参数方言（自动 / OpenAI / Kimi / Qwen …）</div>
+              <div class="old-field"><span class="dot"></span>逐档 effort 映射 ×5</div>
+              <div class="old-field"><span class="dot"></span>逐档 budget 映射 ×5</div>
+            </div>
+          </div>
+          <div class="dialog-foot"><button class="btn">取消</button><button class="btn primary">确定</button></div>
+        </div>
+        <div class="note">结果：普通用户不知道勾什么，往往直接跳过 → 聊天页只剩「开/关思考」，强度不可用；猜错还会导致请求参数被网关拒收。</div>
+      </div>
+
+      <!-- 改后 -->
+      <div class="panel">
+        <div class="count">改后：首屏 <b>5</b> 项；必填 <b>3</b> 项（展示名可空）</div>
+        <div class="hint">能力以只读摘要展示，点「纠正」才展开高级；默认全部自动</div>
+        <div class="dialog">
+          <div class="dialog-head"><span class="t">编辑模型 · kimi-k3.1-pro</span><span class="x">×</span></div>
+          <div class="dialog-body">
+            <div class="field"><label class="req">模型 ID</label><input class="inp" value="kimi-k3.1-pro" readonly></div>
+            <div class="field"><label>展示名</label><input class="inp" placeholder="留空显示模型 ID"></div>
+            <div class="field">
+              <label class="req">模型类型</label>
+              <div class="seg"><span class="on">对话</span><span>图片</span><span>向量</span><span>重排</span><span>其他</span></div>
+            </div>
+            <div class="field">
+              <label class="req">上下文窗口</label>
+              <input class="inp" value="1,000,000">
+              <div class="sub">已按模型族预填，请核对；窗口决定这一轮的输入容量与折上下文时机</div>
+            </div>
+            <div class="field"><label>最大输出</label><input class="inp" placeholder="留空 = 不下发 max_tokens"></div>
+
+            <div class="ability">
+              <span class="lbl">能力</span>
+              <span class="badge ok">图片 支持</span>
+              <span class="badge ok">工具 支持</span>
+              <span class="badge accent">思考 可开关 · 4 档</span>
+              <span class="badge">方言 Kimi</span>
+              <span class="edit">纠正 ›</span>
+            </div>
+
+            <div class="adv-head" id="advToggle">
+              <span class="arrow">▶</span>
+              <span class="t">高级配置</span>
+              <span class="hint">默认自动，异常时再改</span>
+            </div>
+            <div class="adv-body" id="advBody">
+              <div class="field"><label>图片输入</label><div class="seg"><span class="on">自动</span><span>支持</span><span>不支持</span></div></div>
+              <div class="field"><label>工具调用</label><div class="seg"><span class="on">自动</span><span>支持</span><span>不支持</span></div></div>
+              <div class="field"><label>思考模式</label><div class="seg"><span class="on">自动</span><span>不支持</span><span>可开关</span><span>恒思考</span></div></div>
+              <div class="field">
+                <label>思考档位</label>
+                <div class="tags">
+                  <span class="chip on">低</span><span class="chip on">中</span><span class="chip on">高</span><span class="chip on">极致</span>
+                </div>
+                <div class="sub">按方言给出建议集合；取消勾选即不支持</div>
+              </div>
+              <div class="field"><label>默认档位</label><div class="seg"><span class="on">默认（不发送）</span><span>低</span><span>中</span><span>高</span><span>极致</span></div></div>
+              <div class="field"><label>参数方言</label><input class="inp" value="自动（按模型名 → Kimi）" readonly></div>
+              <div class="field"><label>单价</label><input class="inp" placeholder="输入 / 输出（元/百万 token），费用报表用"></div>
+              <div class="adv-note">档位映射、effort/budget 覆盖只在排障时需要；默认跟随内置方言表，不填即可。</div>
+            </div>
+          </div>
+          <div class="dialog-foot"><button class="btn">取消</button><button class="btn primary">确定</button></div>
+        </div>
+        <div class="note">新增字段 0 个：`ModelInfo` 不变，只是默认值改为服务端解析；「自动」始终可被高级覆盖。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ② 聊天模型面板 ============ -->
+  <div class="pane" id="p-chat">
+    <div class="two">
+      <div class="panel">
+        <h2>输入区：一个模型胶囊，两个选择</h2>
+        <div class="hint">触发器显示「模型 · 思考档位」；不再出现任何参数</div>
+        <div class="chatbox">
+          <div class="composer">
+            <div class="input">问点什么…</div>
+            <div class="composer-bar">
+              <span class="pill strong">kimi-k3.1-pro · 中 <span class="caret">▾</span></span>
+              <span class="pill">＋</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+          <div class="popover">
+            <div class="row"><span class="k">模型</span><span class="v">kimi-k3.1-pro <span class="caret">›</span></span></div>
+            <div class="row"><span class="k">思考档位</span><span class="v">中 <span class="caret">›</span></span></div>
+            <div class="sep"></div>
+            <div class="subhead">思考档位</div>
+            <div class="opt sel"><span>默认（不发送）</span><span class="desc">交给网关</span><span class="tick">✓</span></div>
+            <div class="opt"><span>关闭思考</span><span class="desc">发 disabled</span><span class="tick">✓</span></div>
+            <div class="opt"><span>低</span><span></span><span class="tick">✓</span></div>
+            <div class="opt"><span>中</span><span></span><span class="tick">✓</span></div>
+            <div class="opt"><span>高</span><span></span><span class="tick">✓</span></div>
+            <div class="opt"><span>极致</span><span></span><span class="tick">✓</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>关键语义：两种「关」不是一回事</h2>
+        <div class="hint">照 DSH 的 off 空值 / off 有值区分，避免「关了还在想」</div>
+        <table>
+          <thead><tr><th>选择</th><th>请求</th><th>含义</th></tr></thead>
+          <tbody>
+            <tr><td>默认（不发送）</td><td>不带思考字段</td><td>由网关默认决定；默认开思考的模型仍会思考</td></tr>
+            <tr><td>关闭思考</td><td><code>thinking:{type:disabled}</code></td><td>显式要求关；网关不认会在响应里暴露</td></tr>
+            <tr><td>低 / 中 / 高 / 极致</td><td>开关 + effort 映射</td><td>档位只列该模型支持的项</td></tr>
+            <tr><td>恒思考模型</td><td>不发 disabled</td><td>只给档位，不显示「关闭思考」</td></tr>
+          </tbody>
+        </table>
+        <div class="note">现状已经接近这个形态（`thinkingLevels.js` 按模型解析）；差的是「档位不自动」→ 登记页勾完才有档位可选。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ③ 供应商接入 ============ -->
+  <div class="pane" id="p-onboard">
+    <div class="panel">
+      <h2>接入一个供应商并用它聊天：3 步</h2>
+      <div class="hint">品牌预设已有 13 家；候选拉取只做建议，确认才落库</div>
+      <div class="steps">
+        <div class="step">
+          <div class="n">1</div>
+          <b>接网关</b>
+          <span>点品牌预设，自动填地址/路径/图标</span>
+          <div class="fields"><span class="badge">名称</span><span class="badge">网关地址</span><span class="badge">API Key</span><span class="badge ok">预设自动</span></div>
+        </div>
+        <div class="step">
+          <div class="n">2</div>
+          <b>选模型</b>
+          <span>拉取候选，只勾模型名；类型/窗口/能力由系统预填</span>
+          <div class="fields"><span class="badge">模型 ID</span><span class="badge">窗口（预填核对）</span><span class="badge ok">类型自动</span><span class="badge ok">能力自动</span></div>
+        </div>
+        <div class="step">
+          <div class="n">3</div>
+          <b>开始聊</b>
+          <span>首个聊天模型自动设为个人默认；直接回对话页提问</span>
+          <div class="fields"><span class="badge ok">默认模型自动</span><span class="badge">模型 + 思考</span></div>
+        </div>
+      </div>
+      <div class="note">现在第 3 步要用户再去「个人设置」手动设默认；第 2 步要核对方言/档位。改造后两步都自动。</div>
+    </div>
+  </div>
+
+  <!-- ============ ④ 字段去留 ============ -->
+  <div class="pane" id="p-fields">
+    <div class="panel">
+      <h2>字段去留</h2>
+      <div class="hint">新增字段 0 个；能推导的自动，排障用的折叠</div>
+      <table>
+        <thead><tr><th>字段</th><th>能否推导</th><th>结论</th></tr></thead>
+        <tbody>
+          <tr><td>供应商名称 / 图标 / 补全路径 / 向量路径</td><td>品牌预设 / 名称 / 尾缀</td><td><span class="badge ok">保留必填，其余自动</span></td></tr>
+          <tr><td>网关地址 / API Key</td><td>否</td><td><span class="badge">保留必填</span></td></tr>
+          <tr><td>模型 ID / 展示名</td><td>展示名可回落</td><td><span class="badge">必填 / 选填</span></td></tr>
+          <tr><td>模型类型</td><td>候选导入自动分类</td><td><span class="badge ok">自动，可改</span></td></tr>
+          <tr><td>上下文窗口</td><td>族建议（不可靠）</td><td><span class="badge warn">必填 + 后端预填核对</span></td></tr>
+          <tr><td>最大输出</td><td>否</td><td><span class="badge">选填，空 = 不下发</span></td></tr>
+          <tr><td>图片 / 工具能力</td><td>是</td><td><span class="badge accent">自动，收进高级</span></td></tr>
+          <tr><td>思考模式</td><td>是</td><td><span class="badge accent">自动，收进高级</span></td></tr>
+          <tr><td>思考档位 / 默认档</td><td>按方言建议</td><td><span class="badge accent">自动，收进高级</span></td></tr>
+          <tr><td>参数方言 / effort / budget</td><td>内置方言表</td><td><span class="badge accent">自动，排障时才展开</span></td></tr>
+          <tr><td>单价</td><td>否</td><td><span class="badge">选填（费用报表）</span></td></tr>
+          <tr><td>模型备注</td><td>否</td><td><span class="badge warn">无入口 → 删除（或补入口）</span></td></tr>
+          <tr><td>个人默认聊天模型</td><td>首个聊天模型可自动</td><td><span class="badge ok">自动设默认</span></td></tr>
+          <tr><td><code>chat.temperature</code></td><td>——</td><td><span class="badge warn">退休：默认不下发</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ ⑤ 分期 ============ -->
+  <div class="pane" id="p-plan">
+    <div class="panel">
+      <h2>分期落地</h2>
+      <div class="hint">每期独立可回滚；P0 不改 UI</div>
+      <div class="phases">
+        <div class="phase">
+          <div class="p">P0 · 止血</div>
+          <b>不再隐式下发采样参数</b>
+          <ul>
+            <li>聊天主/辅链、改写/自检/评测/图谱不再固定发温度</li>
+            <li><code>chat.temperature</code> 退役（种子/契约/迁移/前端文案）</li>
+            <li>工作流节点温度按拍板结果退役或仅显式</li>
+            <li>真机：kimi 关/开思考、普通模型回归</li>
+          </ul>
+        </div>
+        <div class="phase">
+          <div class="p">P1 · 登记页减法</div>
+          <b>解析层 + 弹窗重排</b>
+          <ul>
+            <li><code>ModelProfileResolver</code> 收编族判定，新增档位建议/窗口提示</li>
+            <li>删前端 <code>guessCtx</code>（第二真相源）</li>
+            <li>主表单 5 项 + 只读能力摘要 + 高级折叠</li>
+            <li>首个聊天模型自动设默认</li>
+          </ul>
+        </div>
+        <div class="phase">
+          <div class="p">P2 · 选择器与重复配置</div>
+          <b>两行结构 + 继承</b>
+          <ul>
+            <li>聊天选择器「模型 / 思考档位」两行，含「默认」档</li>
+            <li>移动端同口径</li>
+            <li>KB 模型继承关系收口；<code>remark</code> 删除/补入口</li>
+            <li>真机验证 off / 默认两种语义</li>
+          </ul>
+        </div>
+      </div>
+      <div class="note">验证：`mvn verify`、`ConfigContractTest` 计数、前端 lint/typecheck/test/e2e、8091 真机矩阵（kimi / glm / 改写 / 工作流）。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Tab 切换
+  const tabs = document.querySelectorAll('.tabs button');
+  tabs.forEach(btn => btn.addEventListener('click', () => {
+    tabs.forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === btn.dataset.pane));
+  }));
+  // 高级配置展开
+  const toggle = document.getElementById('advToggle');
+  const body = document.getElementById('advBody');
+  toggle.addEventListener('click', () => {
+    const open = body.classList.toggle('open');
+    toggle.classList.toggle('open', open);
+  });
+</script>
+</body>
+</html>
