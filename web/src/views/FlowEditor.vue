@@ -834,6 +834,8 @@ const pageCtx = {
   nodeTrace, runResult, approvalInfo, doApprove, doCancelQueued,
   fmtTime, fmtMs, traceTagColor, traceTagText,
   insertCredential, openCredentials,
+  // 抽屉模板要把「字面量大括号」拼进提示文字，并按只读开关隐藏「应用到画布」
+  LBB, RBB, readonly: computed(() => props.readonly),
   // 弹窗与右键菜单
   credModal, credLoading, credSaving, credentials, credForm, credentialNames,
   editCredential, removeCredential, resetCredForm, saveCredential,
@@ -842,7 +844,7 @@ const pageCtx = {
   runModal, runInputs, startInputs, doRun, closeRunModal,
   historyModal, historyLoading, history, openRunDetail, closeHistory,
   runColor, runLabel,
-  ctxMenu, ctxMenuEl, hasStart,
+  ctxMenu, ctxMenuEl, hasStart, nodeClipboard,
   ctxOpenProps, ctxCopyNode, ctxPaste, ctxDeleteNode, ctxNodeIsStart,
   ctxDeleteEdge, ctxAddNode, ctxFitView, ctxZoomIn, ctxZoomOut, ctxResetZoom, ctxSelectAll
 }

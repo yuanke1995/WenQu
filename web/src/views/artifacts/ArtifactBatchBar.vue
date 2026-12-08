@@ -32,7 +32,7 @@ import { CloseOutlined, DownloadOutlined, FolderOpenOutlined, DeleteOutlined } f
 import { fmtSize } from './artifactFormat'
 const ctx = inject('artPageCtx')
 const {
-  selectionMode, selectedIds, selectedSize, batchBusy, downloadSelected, askBatchMove,
+  selectionMode, selectedIds, selectedSize, allChecked, someChecked, toggleAll, batchBusy, downloadSelected, askBatchMove,
   askBatchDelete, exitSelection
 } = ctx
 </script>

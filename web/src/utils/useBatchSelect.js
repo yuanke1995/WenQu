@@ -7,10 +7,11 @@
 import { computed, ref } from 'vue'
 
 /**
- * @param selectableIds computed<Array<string|number>> 可勾选集合
- * @param keyOf (item) => string|number 选择器键（默认取 .id；技能这类以 来源+名称 为键的页面自己给）
+ * @param selectableIds computed<Array<string|number>> 可勾选集合（也接受整对象数组，见 keyOf）
+ * @param keyOf (item) => string|number 选择器键：入参是对象取 .id，是键本身就直接用
+ *        （技能这类以 来源+名称 为键的页面自己给）
  */
-export const useBatchSelect = (selectableIds, { keyOf = item => item?.id } = {}) => {
+export const useBatchSelect = (selectableIds, { keyOf = item => (item !== null && typeof item === 'object' ? item.id : item) } = {}) => {
   // 批量模式默认关闭：卡片不显示勾选框，点「批量管理」才进入（退出即清空勾选）
   const batchMode = ref(false)
   const selected = ref([])

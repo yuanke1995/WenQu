@@ -191,11 +191,13 @@ const {
 const testApi = useModelTestStates()
 const { testState, clearTestState } = testApi
 
-// 编辑表单要拿到「待保存模型列表」，模型登记要拿到「编辑表单的动作」——两域互指，先建占位再回填。
-const modelsHolder = { models: ref([]) }
+// 编辑表单要拿到「待保存模型列表」，模型登记要拿到「编辑表单的动作」——两域互指。
+// 待保存列表的 ref 由页面先建，两个域拿的就是同一个 ref（编辑「确定」写回的行必须就是保存时读到的行）。
+// 注意别用「占位 ref 再回填另一个 ref」：ref 套 ref 后 models.value 是 Ref 代理而非数组，确定即崩。
+const stagingModels = ref(/** @type {any[]} */ ([]))
 const editFormApi = useModelEditForm({
   api: { listReasoningDialects, guessReasoningDialect },
-  message, Modal, models: modelsHolder.models, clearRowTestState: clearTestState
+  message, Modal, models: stagingModels, clearRowTestState: clearTestState
 })
 const {
   editOpen, editIsNew, editIdLocked, editForm, editLevels, defaultLevelOptions, budgetConflict,
@@ -207,10 +209,9 @@ const {
 
 const modelsApi = useProviderModels({
   api: { listProviderModels, saveProviderModels, fetchProviderModels, testProvider },
-  message, Modal, router, setupMode, reload,
+  message, Modal, router, setupMode, reload, models: stagingModels,
   editFormApi, testApi, refreshSetupGuide
 })
-modelsHolder.models.value = modelsApi.models
 const {
   showModels, modelProvider, models, candidates, candidateKeyword, fetching, savingModels,
   filteredCandidates, inModels, openModels, onModelsCancel, onFetch, addCandidate,

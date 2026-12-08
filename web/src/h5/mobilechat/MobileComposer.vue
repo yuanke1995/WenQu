@@ -275,15 +275,15 @@ const {
   askPagePrev, askSubmitAll, awaiting, canSend, cancel, commitCustomM,
   continuePlanConversation, curPlanCard, deepThinkOn, deferred, doing, done,
   dropSteer, editSteer, effectiveModelLabel, failed, focusSpawn, goalBarError,
-  goalBarMeta, goalDelivery, goalProgressPercent, goalRoundLine, goalStateClass, goalStateLabel,
+  goalBarMeta, goalCanPause, goalCanResume, goalDelivery, goalProgressPercent, goalRoundLine, goalStateClass, goalStateLabel,
   goalTurnStreaming, goalVersionLabel, ignoreAsk, interject, loading,
   m, mAskCountdownText, mAskExpired, mAskHint, mAskPage, mAskQueueCount,
   mCurAsk, mGoalElapsedText, on, onComposerInput, onComposerPaste, onPickM,
   open, openAttach, openDelivery, openGoalActions, openModel, openPasteView,
   openPreview, panelAi, pasteSub, pasteTitle, pause, pendingAsk,
-  pendingImages, pendingPlan, planCountdownText, planExpired, queued, removeHistoryRef,
+  pendingFiles, pendingHistoryRefs, pendingImages, pendingMentions, pendingPlan, pickedSkills, planCountdownText, planExpired, planModeOn, queued, removeHistoryRef,
   removeMention, removePendingFile, removePendingImage, resume, revisePlanInPlace, run,
-  runGoalAction, sel, send, sendSteer, sending, sessionGoal,
+  runGoalAction, sel, send, sendSteer, sending, sessionGoal, sessionTodos,
   setPlanMode, st, stop, submitPlanApproval, todoOpen, todoSummary,
   toggleSkill, toggleTodo, warn
 } = ctx

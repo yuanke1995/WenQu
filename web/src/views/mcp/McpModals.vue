@@ -165,7 +165,7 @@ const {
   formOpen, form, formSub, nameError, autoTypeHint,
   onUrlBlur, pickType, authOpen, savedHeaderKeys, clearHeaders,
   removedKeys, toggleRemovedKey, headerRows, addHeaderRow, probe,
-  testForm, saving, submitForm, importOpen, importText,
+  testForm, saving, submitForm, importOpen, importText, openImport,
   parseImportText, importBusy, importPreview, importable, doImport,
   exportOpen, servers, exportWithHeaders, isPlatform, confirmExport,
   invokeOpen, invokeServer, invokeTool, onInvoked, statsOpen,

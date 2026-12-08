@@ -232,7 +232,7 @@ provide('artPageCtx', pageCtx)
 // 页头 / 筛选 / 空态仍在本文件模板里，所以这些名字也要在本地可见
 // （provide 只对后代生效，不会注入到提供者自己）
 const {
-  filters, loading, error, rows, stats, viewMode, selectionMode, selectedIds, hasFilters,
+  filters, loading, error, rows, projects, stats, viewMode, selectionMode, selectedIds, hasFilters,
   resultCount, resultSize, realProjects, visibleRows, emptyTitle, emptyHint, emptyIcon,
   load, retry, resetAll, clearFilters, applyFilters, onKeywordInput, onSortChange,
   setView, selectKind, selectMonth, selectProject, toggleExpiring, enterSelection, exitSelection,

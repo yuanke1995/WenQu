@@ -125,6 +125,7 @@
 // 抽出理由：约 120 行模板，全是「叠在画布上的层」；状态与动作由页面 provide 的 wfPageCtx 下发。
 
 import { inject } from 'vue'
+import { PALETTE } from './flowMeta'
 
 const ctx = inject('wfPageCtx')
 const {
@@ -135,7 +136,7 @@ const {
   runModal, runInputs, startInputs, busy, doRun, closeRunModal,
   historyModal, historyLoading, history, openRunDetail, closeHistory,
   runColor, runLabel, fmtTime, fmtMs,
-  ctxMenu, ctxMenuEl, hasStart,
+  ctxMenu, ctxMenuEl, hasStart, nodeClipboard,
   ctxOpenProps, ctxCopyNode, ctxPaste, ctxDeleteNode, ctxNodeIsStart,
   ctxDeleteEdge, ctxAddNode, ctxFitView, ctxZoomIn, ctxZoomOut, ctxResetZoom, ctxSelectAll
 } = ctx

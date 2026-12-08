@@ -121,7 +121,7 @@ import BatchActionModal from '../../components/members/BatchActionModal.vue'
 // 四个弹窗 + 360 抽屉 + 批量操作（从 MembersPage.vue 抽出）。
 // 只做渲染；保存/删除/到期调整在 useMembersEdit。
 const {
-  batchAction, batchOpen, currentMember, delUser, departments,
+  batchAction, batchOpen, currentMember, delUser, departments, adjustExpiry,
   deptForm, deptModal, deptOptions, deptParentTreeData, drawerOpen,
   enterprise, expiringAll, expiryKnown, expiryOpen, expirySummary,
   gotoUsersByDept, isSuper, loadExpiring, manualRoleList, openResetPwd,

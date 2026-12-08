@@ -75,6 +75,26 @@ test('keyOf 支持复合键（技能以 来源+名称 为身份）', () => {
   assert.equal(c.allChecked.value, true)
 })
 
+test('入参是键数组时全选拿到的就是键（供应商/智能体/MCP/定时任务四个页面走这条）', () => {
+  // 2026-12-08 实机发现：这些页面传的是 id 数组，默认 keyOf 却按对象取 .id → 拿到 undefined，
+  // 全选后 selected 里是几个 undefined：卡片一个都不打勾、批量请求发出去的是空 id。
+  const ids = ref(['p1', 'p2', 'p3'])
+  const c = useBatchSelect(ids)
+  c.toggleAll()
+  assert.deepEqual(c.selected.value, ['p1', 'p2', 'p3'])
+  assert.equal(c.allChecked.value, true)
+  c.toggleSelect('p2')
+  assert.deepEqual(c.selected.value, ['p1', 'p3'])
+  assert.equal(c.someChecked.value, true, '去掉一个 → indeterminate')
+})
+
+test('入参是对象数组时默认取 .id（工作流页传整对象）', () => {
+  const { c } = setup([7, 8])
+  c.toggleAll()
+  assert.deepEqual(c.selected.value, [7, 8])
+  assert.equal(c.allChecked.value, true)
+})
+
 test('reportBatchResult：全成功一条 message', () => {
   const calls = []
   const ui = { message: { success: t => calls.push(['success', t]) }, Modal: { warning: t => calls.push(['warning', t]) } }

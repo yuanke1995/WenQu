@@ -314,6 +314,7 @@ const doExport = () => {
   if (s) exportSessionMarkdown(s.id, s.title || 'AI对话')
   menuFor.value = null
 }
+const startRename = () => { renaming.value = true }
 const confirmRename = async () => {
   const t = renameText.value.trim()
   if (!t) { message.warning('名称不能为空'); return }

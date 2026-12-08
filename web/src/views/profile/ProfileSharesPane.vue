@@ -71,7 +71,7 @@ import { inject } from 'vue'
 const ctx = inject('pfPageCtx')
 const {
   shares, shareLoading, shareBusy, focusSid, shareOnCount,
-  copyShare, goSharedSession, stopShare, regenShare, purgeRecord, fmtTime
+  copyShare, goSharedSession, stopShare, regenShare, restartShare, purgeRecord, fmtTime, shareUrlOf
 } = ctx
 
 </script>

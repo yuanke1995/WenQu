@@ -407,7 +407,8 @@ const {
   minScorePh, temperaturePh, removeBranch, applyConfig, closeDrawer,
   nodeTrace, runResult, approvalInfo, doApprove, doCancelQueued,
   fmtTime, fmtMs, traceTagColor, traceTagText,
-  insertCredential, openCredentials
+  insertCredential, openCredentials,
+  credentialNames, LBB, RBB, readonly
 } = ctx
 
 /** code 节点默认提示（多行文案写在脚本里，模板只挂一个名字，免去引号转义） */

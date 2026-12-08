@@ -134,7 +134,7 @@ const {
   toolsEnabled, loading, servers, filtered, keyword,
   batchMode, isPlatform, selected, toggleSelect, stateCls,
   stateText, expandable, expanded, toggleTools, canEdit,
-  togglingId, toggleEnabled, reconnectingId, reconnectServer, openEdit,
+  togglingId, toggleEnabled, reconnectingId, reconnectServer, openEdit, openAdd,
   removeServer, isFailed, failInfo, rawOpenId, toggleRaw,
   copyText, testingId, testFailed, usageOf, usageTitle,
   toolEditing, toolDraft, toolSaving, saveToolLabel, cancelToolEdit,

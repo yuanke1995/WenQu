@@ -249,3 +249,5 @@ const {
 } = ctx
 const emit = defineEmits(['cancel', 'reset', 'apply', 'model-id-change', 'toggle-level', 'clear-override'])
 </script>
+
+<style scoped src="./ProvidersPage.css"></style>

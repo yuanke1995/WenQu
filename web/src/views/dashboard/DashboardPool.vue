@@ -65,3 +65,4 @@ import { inject } from 'vue'
 const dashCtx = inject('dashCtx')
 const { sampling, doSample, funnel, poolStats, fmtTime, poolStatus, loadPool, poolRows, srcClass, srcText, fmtAgo, openLabel, doDismiss, poolPage, poolTotal, POOL_SIZE } = dashCtx
 </script>
+<style scoped src="./DashboardPage.css"></style>

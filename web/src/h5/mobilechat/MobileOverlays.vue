@@ -199,7 +199,10 @@
 // 开关一律走 closeXxx()/toggleXxx() 方法，避免子组件直接给注入的 ref 赋值。
 
 import { inject } from 'vue'
-import { CloseOutlined } from '@ant-design/icons-vue'
+import {
+  CloseOutlined, CopyOutlined, DeleteOutlined, EditOutlined, FolderOpenOutlined,
+  FundProjectionScreenOutlined, GlobalOutlined, StopOutlined
+} from '@ant-design/icons-vue'
 import BottomSheet from '../BottomSheet.vue'
 import MobileSessionSheet from '../MobileSessionSheet.vue'
 import MobileModelSheet from '../MobileModelSheet.vue'
@@ -219,9 +222,10 @@ const {
   currentSessionId, skillDoc, skillDocEntry, deliveryPackages, focusHitlM,
   sessionsOpen, modelOpen, attachOpen, refOpen, notifOpen, roundOpen, roundIdx, eventsOpen,
   eventsTurnId, eventsMsg, eventsQuestion, src, compactSummaryOpen, compactSummary,
-  compactSummaryLoading, csumInstr, csumInstrOpen, pasteView, fb, edit, goalEditing,
+  compactSummaryLoading, compacting, csumInstr, csumInstrOpen, pasteView, fb, edit, goalEditing,
   goalEdit, goalEditBusy, goalEditSaveable, goalActionsOpen, goalCancelAsk, goalViewerOpen,
-  deliveryOpen, deliveryTarget, sessionGoal, goalVersionLabel, goalDelivery, preview,
+  deliveryOpen, deliveryTarget, downloadDeliveryZip, sessionGoal, goalVersionLabel, goalDelivery,
+  goalCanEdit, goalCanCancel, goalCanClearRecord, preview,
   mGoalRounds, mGoalNextVersion,
   closeSheet, closeSource, closeCompactSummary, toggleCsumInstr, closeCsumInstr,
   closePasteView, closeFeedback, closeGoalEdit, closeGoalActions, askGoalCancel, unaskGoalCancel,

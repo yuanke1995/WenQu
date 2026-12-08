@@ -114,3 +114,5 @@ const emit = defineEmits([
   'touch-name', 'touch-url', 'test', 'save'
 ])
 </script>
+
+<style scoped src="./ProvidersPage.css"></style>

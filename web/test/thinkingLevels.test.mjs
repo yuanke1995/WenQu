@@ -119,6 +119,23 @@ test('服务端回灌：服务端为准，本机独有的模型补写上行（�
   assert.deepEqual(JSON.parse(storage.dump().ai_think_level), { 'a/x': 'low', 'b/y': 'max' })
 })
 
+test('服务端回灌：本机残留的失效引用不上行（模型已不在可用清单）', () => {
+  const saved = []
+  const remote = { save: (ref, level) => { saved.push([ref, level]) } }
+  const { t, storage } = setup({
+    models: { 'a/x': { thinking: 'switchable', reasoningLevels: ['low', 'high'] } },
+    storage: storageOf({
+      ai_deep_think: JSON.stringify({ 'a/x': 1, 'deepseek/deepseek-flash': 1 }),
+      ai_think_level: JSON.stringify({ 'a/x': 'high', 'deepseek/deepseek-flash': 'max' })
+    }),
+    remote
+  })
+  t.hydrateThinkLevels({})
+  assert.deepEqual(saved, [['a/x', 'high']])
+  // 本机记忆留着不清：模型回来时仍是用户的旧选择，只是不再拿它撞服务端
+  assert.equal(JSON.parse(storage.dump().ai_think_level)['deepseek/deepseek-flash'], 'max')
+})
+
 test('改档位写穿透服务端：档位 / 关闭 / 开启未指定强度三种口径', async () => {
   const saved = []
   const remote = { save: (ref, level) => { saved.push([ref, level]); return Promise.resolve() } }

@@ -309,7 +309,7 @@ import { PlusOutlined, MessageOutlined, RobotOutlined, FolderOutlined, BarChartO
          FileTextOutlined, SearchOutlined, CloseOutlined, PushpinOutlined, MoreOutlined, EditOutlined, StarFilled, StarOutlined,
          CheckOutlined, CheckSquareOutlined, QuestionCircleOutlined, PieChartOutlined, ShareAltOutlined,
          RightOutlined, DownOutlined, BellOutlined, UnorderedListOutlined,
-         ClockCircleOutlined, FolderOpenOutlined, InboxOutlined, ReloadOutlined,
+         ClockCircleOutlined, DeleteOutlined, DownloadOutlined, FolderOpenOutlined, InboxOutlined, ReloadOutlined,
          ArrowsAltOutlined, ShrinkOutlined, SafetyCertificateOutlined, ApartmentOutlined,
          ExportOutlined } from '@ant-design/icons-vue'
 import { logoutApi, setNewSessionProject, listProjects, getTenantPendingCount } from '../api'
@@ -653,7 +653,7 @@ const { batchMode, batchSel, allSelected, toggleSelectAll, confirmBatchDelete, e
 const { moveOpen, moveTarget, moveProjects, moveSaving, doMoveSession } = actions
 const {
   localDeviceOpen, localDevicePicked, localDevices, localDeviceSaving, needPick,
-  currentDeviceName, currentDeviceOnline, localDeviceOptions, saveLocalDevice,
+  currentDeviceName, currentDeviceOnline, localDeviceOptions, openLocalDevice, saveLocalDevice,
   newWsOpen, delOpen, delTarget, delSaving, doDeleteProject
 } = projects
 const {

@@ -83,3 +83,4 @@ import { inject } from 'vue'
 const dashCtx = inject('dashCtx')
 const { traceCards, traceKind, traceDays, traceDaysLabel, traceHasCitation, traceRating, traceKeyword, drillKeyword, clearDrill, traceRows, traceCols, traceLoading, tracePagination, onTraceTableChange, onTraceDaysChange, loadTraces, durWidth, openTraceDetail, wfStatusLabel, wfStatusColor, traceEl } = dashCtx
 </script>
+<style scoped src="./DashboardPage.css"></style>

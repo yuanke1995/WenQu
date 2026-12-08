@@ -50,6 +50,7 @@ import { useProfileChat } from './profile/useProfileChat'
 import { useProfileNotify } from './profile/useProfileNotify'
 import { useProfileMemory } from './profile/useProfileMemory'
 import { useProfileShares } from './profile/useProfileShares'
+import { shareUrlOf } from './shareSession'
 import { pushBusy, pushSubscribedHere } from '../utils/webpush'
 import { isNarrow } from '../h5/mobile'
 
@@ -131,7 +132,7 @@ const pageCtx = {
   // 分享管理
   ...shares,
   // 模板要用的纯函数 / 常量
-  fmtSize, fmtTime, isNarrow
+  fmtSize, fmtTime, shareUrlOf, isNarrow
 }
 provide('pfPageCtx', pageCtx)
 </script>

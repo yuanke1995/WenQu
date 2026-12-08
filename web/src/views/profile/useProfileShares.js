@@ -105,6 +105,6 @@ export function useProfileShares({ router }) {
 
   return {
     shares, shareLoading, shareBusy, focusSid, shareOnCount,
-    loadShares, copyShare, goSharedSession, stopShare, regenShare, purgeRecord
+    loadShares, copyShare, goSharedSession, stopShare, regenShare, restartShare, purgeRecord
   }
 }

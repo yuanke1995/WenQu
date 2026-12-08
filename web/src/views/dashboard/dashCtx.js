@@ -10,9 +10,12 @@ export const OVERVIEW_KEYS = [
   'alerts', 'alertsClosed', 'layoutEdit', 'blockOrder', 'orderOf', 'moveBlock', 'resetLayout',
   'rangeLabel', 'compare', 'summary', 'health', 'healthColor', 'healthPill', 'healthText', 'healthDelta',
   'checkupLabel', 'metrics', 'fb', 'citedCount', 'noHitCount', 'citationPct', 'topMax', 'noHitMax', 'barWidth',
+  'fmtInt', 'fmtTime', 'fmtAgo',
   'counts', 'aqChips', 'aqFilter', 'filteredActions', 'closedPct', 'srcLabel', 'checkup', 'checkupOpen',
   'checkLoading', 'checkupDot', 'checkMetrics', 'checkCols', 'paramsDriftText', 'doAutoCheck',
-  'overviewLoading', 'goAlert', 'drill', 'showBadTraces', 'openAdd', 'openLabel', 'doDismiss', 'addToEval'
+  'overviewLoading', 'goAlert', 'drill', 'showBadTraces', 'openAdd', 'openLabel', 'doDismiss', 'addToEval',
+  // 图表容器：子组件模板 ref 要落到父页这条 ref 上，父页 renderCharts 才拿得到元素
+  'trendEl', 'donutEl'
 ]
 
 /** 执行记录页签需要的键 */

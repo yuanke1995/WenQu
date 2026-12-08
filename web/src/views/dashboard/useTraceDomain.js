@@ -21,11 +21,12 @@ function fmtTime(t) {
  * @param {object} deps
  * @param {any} deps.api 后端接口集合
  * @param {any} deps.router vue-router 实例
+ * @param {any} deps.route 当前路由（改写 query 时要保留 ?view=dashboard）
  * @param {any} deps.message antd message
  * @param {() => void} deps.renderCharts 重绘图表（本域数据变化后触发）
  * @param {(kind: string, days: number) => void} deps.onDrill 下钻时的页签/范围同步
  */
-export function useTraceDomain({ api, router, message, renderCharts }) {
+export function useTraceDomain({ api, router, route, message, renderCharts }) {
   const traceKind = ref('chat')
   const traceDays = ref(7)
   const traceHasCitation = ref(null)
@@ -122,14 +123,14 @@ export function useTraceDomain({ api, router, message, renderCharts }) {
     traceRating.value = null
     traceDays.value = rangeDays || 0
     setTab('trace')
-    router.replace({ query: { tab: 'trace', q } })
+    router.replace({ query: { ...route.query, tab: 'trace', q } })
     loadTraceOverview()
     loadTraces()
   }
   const clearDrill = () => {
     drillKeyword.value = ''
     traceKeyword.value = ''
-    router.replace({ query: { tab: 'trace' } })
+    router.replace({ query: { ...route.query, tab: 'trace' } })
     loadTraces()
   }
   const showBadTraces = (rangeDays, setTab) => {

@@ -65,6 +65,7 @@
  * 读回失败要出声并给重试按钮——留个空窗会被读成「我这条没留住」。
  */
 import { computed, ref } from 'vue'
+import { DownloadOutlined } from '@ant-design/icons-vue'
 import { getToolOutput, getToolOutputLines, searchToolOutput } from '../api'
 
 const props = defineProps({

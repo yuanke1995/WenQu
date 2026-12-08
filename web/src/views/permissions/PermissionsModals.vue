@@ -55,11 +55,11 @@
          :confirm-loading="saving" ok-text="保存" cancel-text="取消" @ok="saveApi">
   <a-form layout="vertical" style="margin-top:4px">
     <a-form-item label="HTTP 方法">
-      <a-select v-model:value="apiForm.method" style="width:100%" :disabled="apiForm.builtin"
+      <a-select v-model:value="apiForm.method" style="width:100%" :disabled="!!apiForm.builtin"
                 :options="['GET','POST','PUT','DELETE','PATCH','ALL'].map(m => ({ label: m, value: m }))" />
     </a-form-item>
     <a-form-item label="接口路径">
-      <a-input v-model:value="apiForm.path" :disabled="apiForm.builtin"
+      <a-input v-model:value="apiForm.path" :disabled="!!apiForm.builtin"
                placeholder="以 /api/ 开头；占位符用 {id}，如 /api/ai/agent/{id}" />
       <div v-if="apiForm.builtin" class="form-tip">扫描登记的接口以代码为准</div>
     </a-form-item>
@@ -147,7 +147,7 @@ const {
   apiModal,
   apiForm, apiMenuSelectValue, menuSelectTree, saveApi, batchModal,
   batchSaving, selectedApiIds, batchMenuIds, saveBatchMenu, roleModal,
-  roleForm, roleAdmin, scopeDeptOptions, effectiveOpen, effectiveUid,
+  roleForm, roleAdmin, scopeDeptOptions, saveRole, effectiveOpen, effectiveUid,
   catalog
 } = inject('permPageCtx')
 </script>

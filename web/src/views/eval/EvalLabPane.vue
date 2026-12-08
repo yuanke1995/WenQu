@@ -204,6 +204,7 @@
 // 状态经 provide('evalPageCtx') 交进来——页面持有数据与动作，本组件只负责这一屏的渲染。
 import { inject } from 'vue'
 import { computed } from 'vue'
+import { ThunderboltOutlined } from '@ant-design/icons-vue'
 import { fmtMetric, fmtPct, num, scoreTone } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {

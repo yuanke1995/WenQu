@@ -477,7 +477,7 @@ const {
   detailDrawer, detailLoading, detail, detailTitle, wfTraces, openTraceDetail,
   wfStatusLabel, wfStatusColor, prettyJson,
   toolStatusLabel, toolStatusColor, toolArgFields, toolArgOpen, toggleArg, toolArgText
-} = useTraceDomain({ api: { listTraces, getTraceOverview, getChatTrace, getWorkflowTrace }, router, message, renderCharts })
+} = useTraceDomain({ api: { listTraces, getTraceOverview, getChatTrace, getWorkflowTrace }, router, route, message, renderCharts })
 
 const drill = q => drillTrace(q, range.value, k => { tab.value = k })
 const showBadTraces = () => showBadTracesRaw(range.value, k => { tab.value = k })
@@ -628,6 +628,8 @@ function removeView(id) {
 // ==================================================================================================
 const copyLink = async () => {
   const q = new URLSearchParams()
+  // 同 onTabChange：分享出去的链接必须自带 view=dashboard，否则打开落在「质量」首 Tab
+  q.set('view', 'dashboard')
   q.set('tab', tab.value)
   q.set('range', String(range.value))
   if (drillKeyword.value) q.set('q', drillKeyword.value)
@@ -731,7 +733,9 @@ watch(themeState, () => { nextTick(renderCharts) })
 // 页签 / 自动刷新 / 生命周期
 // ==================================================================================================
 const onTabChange = key => {
-  router.replace({ query: { tab: key } })
+  // 合并进「质量」页后本页由 ?view=dashboard 定位：只写 ?tab= 会把 view 冲掉，
+  // QualityPage 的 syncFromRoute 立刻回落到第一个可见 Tab（检索评估），看板整页消失
+  router.replace({ query: { ...route.query, tab: key } })
   if (key === 'trace') { loadTraceOverview(); loadTraces() }
   if (key === 'pool') { loadPoolStats(); loadPool() }
   if (key === 'cost') { loadCost(); loadQuotas() }
@@ -803,6 +807,14 @@ onBeforeUnmount(() => {
 })
 
 // ==================================================================================================
+// 格式化（共享实现见 ./dashboard/dashboardFormat.js）
+// ==================================================================================================
+// 看板时间口径：当天只显示时分（表头「数据截至 14:32」更紧凑），跨天给完整日期。
+// 两者都基于 utils 的 fmtClock（原始串截断，不做时区换算），今天分支另走 slice。
+const fmtClockLocal = t => clockLocal(t, fmtClock)
+const fmtTime = t => fmtClockLocal(t)
+
+// ==================================================================================================
 // 页签子组件上下文（装配表见 ./dashboard/dashCtx.js）
 // ==================================================================================================
 provide('dashCtx', buildDashCtx({
@@ -810,9 +822,12 @@ provide('dashCtx', buildDashCtx({
   alerts, alertsClosed, layoutEdit, blockOrder, orderOf, moveBlock, resetLayout,
   rangeLabel, compare, summary, health, healthColor, healthPill, healthText, healthDelta,
   checkupLabel, metrics, fb, citedCount, noHitCount, citationPct, topMax, noHitMax, barWidth,
+  fmtInt, // fmtTime / fmtAgo 在采样标注段统一交付（两页签共用，对象字面量键不可重复）
   counts, aqChips, aqFilter, filteredActions, closedPct, srcLabel, checkup, checkupOpen,
   checkLoading, checkupDot, checkMetrics, checkCols, paramsDriftText, doAutoCheck,
   overviewLoading, goAlert, drill, showBadTraces, openAdd, openLabel, doDismiss, addToEval,
+  // 总览的两个图表容器：模板 ref 在 Overview 子组件里，只有把 ref 本身交下去才落得到这里
+  trendEl, donutEl,
   // 执行记录
   traceCards, traceKind, traceDays, traceDaysLabel, traceHasCitation, traceRating,
   traceKeyword, drillKeyword, clearDrill, traceRows, traceCols, traceLoading,
@@ -827,14 +842,6 @@ provide('dashCtx', buildDashCtx({
   quotaCols, quotaLoading, removeQuota, unpricedList, UNPRICED_SHOWN, shownUnpriced,
   unpricedAll, costTenantCols, costUserCols, costModelCols, costDeptCols, costPager
 }))
-
-// ==================================================================================================
-// 格式化（共享实现见 ./dashboard/dashboardFormat.js）
-// ==================================================================================================
-// 看板时间口径：当天只显示时分（表头「数据截至 14:32」更紧凑），跨天给完整日期。
-// 两者都基于 utils 的 fmtClock（原始串截断，不做时区换算），今天分支另走 slice。
-const fmtClockLocal = t => clockLocal(t, fmtClock)
-const fmtTime = t => fmtClockLocal(t)
 
 </script>
 

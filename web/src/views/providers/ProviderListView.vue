@@ -196,3 +196,5 @@ const emit = defineEmits([
 const toggleSelect = id => emit('toggle-select', id)
 const chipTitle = b => buildChipTitle(b, TYPE_META, fmtWindow)
 </script>
+
+<style scoped src="./ProvidersPage.css"></style>

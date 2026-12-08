@@ -242,5 +242,9 @@
 import { inject } from 'vue'
 
 const dashCtx = inject('dashCtx')
-const { alerts, alertsClosed, layoutEdit, blockOrder, orderOf, moveBlock, resetLayout, rangeLabel, compare, summary, health, healthColor, healthPill, healthText, healthDelta, checkupLabel, metrics, fb, citedCount, noHitCount, citationPct, topMax, noHitMax, barWidth, counts, aqChips, aqFilter, filteredActions, closedPct, srcLabel, checkup, checkupOpen, checkLoading, checkupDot, checkMetrics, checkCols, paramsDriftText, doAutoCheck, overviewLoading, goAlert, drill, showBadTraces, openAdd, openLabel, doDismiss, addToEval } = dashCtx
+const { alerts, alertsClosed, layoutEdit, blockOrder, orderOf, moveBlock, resetLayout, rangeLabel, compare, summary, health, healthColor, healthPill, healthText, healthDelta, checkupLabel, metrics, fb, citedCount, noHitCount, citationPct, topMax, noHitMax, barWidth, fmtInt, fmtTime, fmtAgo, counts, aqChips, aqFilter, filteredActions, closedPct, srcLabel, checkup, checkupOpen, checkLoading, checkupDot, checkMetrics, checkCols, paramsDriftText, doAutoCheck, overviewLoading, goAlert, drill, showBadTraces, openAdd, openLabel, doDismiss, addToEval,
+  // 图表容器：模板 ref 必须落到父页传下来的同一条 ref 上，否则父页 renderTrend 拿到 null，
+  // 趋势图与命中构成永远空白（与执行记录/费用两页签同一写法）
+  trendEl, donutEl } = dashCtx
 </script>
+<style scoped src="./DashboardPage.css"></style>

@@ -148,6 +148,7 @@ export const ctxTitle = r =>
  * @param {any} deps.router vue-router（配置引导回跳）
  * @param {any} deps.setupMode 是否来自配置引导 computed
  * @param {() => Promise<void>} deps.reload 重拉列表
+ * @param {any} deps.models 待保存模型列表 ref（页面持有，与单行编辑域共用同一份；省略则本域自建）
  * @param {any} deps.editFormApi useModelEditForm 的返回值（打开编辑弹窗、算 payload）
  * @param {(silent?: boolean) => void} deps.refreshSetupGuide 引导清单对账
  * @param {any} deps.testApi useModelTestStates 的返回值（单模型测试状态）
@@ -158,7 +159,9 @@ export function useProviderModels(deps) {
 
   const showModels = ref(false)
   const modelProvider = ref(/** @type {any} */ (null))
-  const models = ref(/** @type {any[]} */ ([]))
+  // 待保存列表的 ref 由页面注入：单行编辑域「确定」写回的行，必须就是这里「保存」时读到的行。
+  // 别在页面用「占位 ref 再回填本 ref」的方式交接——ref 套 ref 后 find/push 都不存在。
+  const models = deps.models || ref(/** @type {any[]} */ ([]))
   const candidates = ref(/** @type {any[]} */ ([]))
   const candidateKeyword = ref('')
   const fetching = ref(false)

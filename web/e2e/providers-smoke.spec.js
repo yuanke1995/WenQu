@@ -89,6 +89,12 @@ test('供应商页能开：卡片渲染 + 新建弹窗 + 管理模型弹窗 + �
   await expect(page.getByText('冒烟网关')).toBeVisible()
   await expect(page.getByText('冒烟模型')).toBeVisible()
 
+  // 1b) 样式确实落到子组件：scoped CSS 不穿透子组件内部，样式块漏了这里必红
+  //     （2026-12 拆分回归：卡片墙退化成整宽单列、状态圆点消失）
+  await expect(page.locator('.pv-grid').first()).toHaveCSS('display', 'grid')
+  await expect(page.locator('.pv-card').first()).toHaveCSS('display', 'flex')
+  await expect(page.locator('.pv-dot').first()).toHaveCSS('width', '7px')
+
   // 2) 新建供应商弹窗（provide/inject 的表单状态：品牌区在新建态才出现）
   await page.getByRole('button', { name: '新建供应商' }).click()
   await expect(page.getByText('常用品牌')).toBeVisible()
@@ -104,6 +110,13 @@ test('供应商页能开：卡片渲染 + 新建弹窗 + 管理模型弹窗 + �
   await page.getByRole('button', { name: '编辑', exact: true }).first().click()
   await expect(page.getByText('编辑模型配置')).toBeVisible()
   await expect(page.getByText('参数方言')).toBeVisible()
+
+  // 5) 「确定」写回待保存列表：编辑域与登记域必须共享同一份列表。
+  //    2026-12-08 回归：页面用「占位 ref 再回填另一个 ref」交接，ref 套 ref 后
+  //    models.find 不是函数——弹窗开着、只点确定才炸，前面几步都拦不住。
+  await page.locator('.ant-modal').last().getByRole('button', { name: '确定' }).click()
+  await expect(page.getByText('编辑模型配置')).toBeHidden()
+  await expect(page.getByText('smoke-chat')).toBeVisible()
 
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

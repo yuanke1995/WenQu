@@ -5,7 +5,11 @@
   <div class="app-page">
     <h1 class="app-page-title sr-only">MCP 外部工具</h1>
     <McpHead />
-    <McpList />
+    <!-- 内容区是滚动容器（app-page-body 自带 16px/20px 内边距）：拆页面时漏了这层，
+         卡片会直接贴页头、整页跟着滚，和供应商/技能等 Tab 的留白对不上 -->
+    <div class="app-page-body">
+      <McpList />
+    </div>
     <McpModals />
   </div>
 </template>

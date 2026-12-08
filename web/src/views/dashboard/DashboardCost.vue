@@ -162,3 +162,4 @@ import { inject } from 'vue'
 const dashCtx = inject('dashCtx')
 const { costRange, loadCost, costRangeLabel, cost, budgetRows, openQuota, fmtTokensCompact, costEl, modelEl, modelRows, modelColor, modelPct, fmtCost, userBarWidth, quotas, quotaCols, quotaLoading, removeQuota, unpricedList, UNPRICED_SHOWN, shownUnpriced, unpricedAll, costTenantCols, costUserCols, costModelCols, costDeptCols, costPager } = dashCtx
 </script>
+<style scoped src="./DashboardPage.css"></style>

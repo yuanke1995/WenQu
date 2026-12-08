@@ -93,6 +93,7 @@ const overview = ov.overview
 const caseCount = ov.caseCount
 const setInfo = ov.setInfo
 const doHealth = ov.doHealth
+const exportLatest = hist.exportLatest
 
 async function reloadAll() {
   await ov.loadOverview()

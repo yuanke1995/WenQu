@@ -24,7 +24,7 @@
 
     <div v-if="needOpinion" class="sp-opinion">
       <textarea v-model="opinion" class="sp-textarea" :maxlength="4000" :disabled="locked"
-                :placeholder="opinionPlaceholder" rows="3" />
+                placeholder="不满意？写下要改什么…" rows="3" />
     </div>
 
     <div class="sp-foot">

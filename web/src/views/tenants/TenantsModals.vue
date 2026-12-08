@@ -247,17 +247,18 @@ import { planOptions, planLabel, statusText, fmtTokens, fmtDate, fmtBytes } from
 // 六个弹窗 + 两个抽屉（从 TenantsPage.vue 抽出）：直开租户 / 品牌 / 套餐 / 归档 / 批准 / 交付 / 驳回
 // 以及租户详情与落点清单两个抽屉。只做渲染；保存逻辑在 useTenantsList / useTenantRequests。
 const {
+  approveForm, approveIdHint, approveIdState, approveOpen, approving,
   archiveConfirm, archiveOpen, archiveTarget, brandColorSafe, brandForm,
-  brandLogoBroken, brandOpen, checkCreateId, copyText, createForm,
+  brandLogoBroken, brandOpen, checkApproveId, checkCreateId, copyText, createForm,
   createIdHint, createIdState, createOpen, currentPlanLimit, delivery,
   deliveryBusy, deliveryOpen, deliveryText, detail, detailLoading,
   detailOpen, doArchive, doRestore, downloadDelivery,
   fmtTime, invLoading, inventory,
-  inventoryOpen, inventoryTenant, loading, loginUrl, onCreateIdInput,
-  onToggleTenant, openBrand, openInventory, openPlan, planForm,
+  inventoryOpen, inventoryTenant, loading, loginUrl, onApproveIdInput, onCreateIdInput,
+  onToggleTenant, openArchive, openBrand, openInventory, openPlan, planForm,
   planOpen, rejectForm, rejectOpen,
-  resendDelivery, resetDelivery, saveBrand, saving,
-  submitCreate, submitReject, superadmin
+  resendDelivery, resetDelivery, saveBrand, savePlan, saving,
+  submitApprove, submitCreate, submitReject, superadmin
 } = inject('txPageCtx')
 </script>
 

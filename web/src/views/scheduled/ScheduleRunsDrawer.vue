@@ -143,7 +143,7 @@ const ctx = inject('schedPageCtx')
 const {
   showRuns, runsJob, runs, runsLoading, runsFilter, drawerTab, expandedRuns,
   failedCount, manualCount, filteredRuns, runGroups, avgDurationText, avgDurationUnit,
-  toggleRun, openSession, doRun, doSkip, onToggle, openEdit, copyText, nowTick, dotClass
+  toggleRun, openSession, doRun, doSkip, onToggle, openEdit, copyText, nowTick, dotClass, busyId
 } = ctx
 </script>
 

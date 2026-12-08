@@ -155,7 +155,7 @@ const {
   moduleSelectOptions, loadApis, openApiCreate, apisLoading, pagedApis,
   selectedApiIds, onSelectApis, permTitle, permRolesFailed, loadPermRoles,
   permRolesReady, rolesOfPerm, governanceOf, menuNameOf, filteredApis,
-  apiPage, apiPageCount, openBatchMenu
+  apiPage, apiPageCount, openBatchMenu, openApiEdit, delApi
 } = inject('permPageCtx')
 </script>
 

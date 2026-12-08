@@ -51,3 +51,5 @@ defineProps({
 })
 const emit = defineEmits(['update:showMatrix'])
 </script>
+
+<style scoped src="./ProvidersPage.css"></style>

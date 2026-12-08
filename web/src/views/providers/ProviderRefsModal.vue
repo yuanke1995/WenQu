@@ -87,3 +87,5 @@ defineProps({
 })
 const emit = defineEmits(['update:showRefs', 'update:replaceTarget', 'replace-all', 'jump', 'clear-sessions', 're-enable'])
 </script>
+
+<style scoped src="./ProvidersPage.css"></style>

@@ -132,6 +132,7 @@
 // 展示与转发；状态与动作来自页面 provide 的 pfPageCtx。
 
 import { inject } from 'vue'
+import { EyeInvisibleOutlined, EyeOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import ModelSelect from '../../components/ModelSelect.vue'
 import { isNarrow } from '../../h5/mobile'
 
@@ -142,7 +143,7 @@ const {
   hasGlobalLayer, hasPersonalValue, personalPlaceholder, secretInputType, toggleSecretVisible,
   commitPersonal, commitPersonalSwitch, fieldNote,
   WS_PRESETS, wsPreset, wsStatusLabel, wsKeyState, wsCountLabel, wsCanProbe,
-  wsAdvOpen, wsAdvSummary, wsAdvHint, wsKeyHint, selectWsPreset, wsProbing, wsProbeOk, wsProbeHint,
+  wsAdvOpen, wsAdvSummary, wsAdvHint, wsAdvCustomized, wsKeyHint, selectWsPreset, wsProbing, wsProbeOk, wsProbeHint,
   probeWebSearch
 } = ctx
 

@@ -125,7 +125,7 @@ const schema = useSettingsSchema({
 const { form, initialPayload, buildPayload } = schema
 
 const sched = useSettingsSchedule({ form, initialPayload, buildPayload, current })
-const { maintTab, scheduleTasks } = sched
+const { maintTab, scheduleTasks, isFillPanel } = sched
 
 /** 已被「运行状态」页签收走的配置键（间隔键 + 各任务 relatedKeys），参数配置页签一律不再渲染 */
 const taskOwnedKeys = computed(() => {
@@ -137,9 +137,12 @@ const taskOwnedKeys = computed(() => {
   return s
 })
 
+/** 「定时任务 → 参数配置」页签：只有这一页出表单 */
+const isMaintConfig = computed(() => current.value === 'maintenance' && maintTab.value === 'config')
+
 const fold = useSettingsFold({
   route, router, current, activeFormPanel, toolTab, form,
-  isMaintConfig: computed(() => current.value === 'maintenance' && maintTab.value === 'config'),
+  isMaintConfig,
   taskOwnedKeys, scheduleTasks
 })
 onSchemaReadyNow = () => {
@@ -175,9 +178,9 @@ const {
 const pageCtx = {
   // 面板与页签
   route, router, current, currentPanel, toolTab, ragTab, activeFormPanel, maintTab,
-  isMaintConfig: computed(() => current.value === 'maintenance' && maintTab.value === 'config'),
+  isMaintConfig,
   // 「定时任务」只有「参数配置」页签出表单，其余页签各走自己的分支
-  showsConfigForm: computed(() => current.value !== 'maintenance' || (current.value === 'maintenance' && maintTab.value === 'config')),
+  showsConfigForm: computed(() => current.value !== 'maintenance' || isMaintConfig.value),
   // 表单
   form, sources, secretHints, loading, save, schemaLoaded, dirtyCount, NO_RESET, resettingKey, onResetGroup,
   deployRows,

@@ -93,7 +93,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
-  CheckCircleOutlined, CloseCircleOutlined, FileOutlined, InboxOutlined, MinusCircleOutlined
+  CheckCircleOutlined, CloseCircleOutlined, CloseOutlined, FileOutlined, InboxOutlined, MinusCircleOutlined
 } from '@ant-design/icons-vue'
 import { getRuntimeConfig, importKnowledgeBase, previewKnowledgeBaseImport } from '../api'
 

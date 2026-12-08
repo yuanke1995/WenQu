@@ -115,3 +115,5 @@ const emit = defineEmits([
   'collapse-candidates', 'update:candidateKeyword'
 ])
 </script>
+
+<style scoped src="./ProvidersPage.css"></style>

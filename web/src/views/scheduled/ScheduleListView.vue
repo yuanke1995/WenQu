@@ -213,7 +213,7 @@ const {
   batchMode, selected, toggleSelect, batchBusy, toggleBatchMode,
   doBatchEnabled, doBatchDelete, undo, undoDelete,
   openCreate, openRuns, openEdit, openSession, doRun, onToggle, doSkip, menuAction,
-  nowTick, load
+  nowTick, load, busyId
 } = ctx
 </script>
 

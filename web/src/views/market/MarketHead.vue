@@ -22,7 +22,7 @@ import { inject } from 'vue'
 import { SearchOutlined, ReloadOutlined, CloudUploadOutlined, PlusOutlined } from '@ant-design/icons-vue'
 // 页头（从 MarketplacePage.vue 抽出）：搜索 + 刷新 + 上架/新增 MCP。
 const {
-  keyword, loading, refresh, tab, publishOpen,
+  keyword, loading, refresh, applySearch, onKeywordChange, tab, publishOpen,
   isAdmin, openMcpModal
 } = inject('mkCtx')
 </script>

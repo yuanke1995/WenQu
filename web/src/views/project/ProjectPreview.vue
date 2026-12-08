@@ -64,6 +64,7 @@ import { fmtSize, fmtAgo } from './projectFormat'
 
 const ctx = inject('pjPageCtx')
 const {
+  inlinePreview,
   previewEntry, previewLoading, previewError, previewKind, previewUrl, previewHtml,
   previewCodeHtml, previewEditable, previewDirty, previewEditing, previewSaving, previewDraft,
   previewDraftHtml, previewTruncated, previewEditEl, previewEditHlEl,

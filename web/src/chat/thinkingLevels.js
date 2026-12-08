@@ -72,9 +72,14 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
     levelMap.value = nextLevel
     writeLocal()
     if (!remote || !remote.save) return
+    const known = modelIndexOf() || {}
     for (const ref of Object.keys(nextLevel)) {
       if (ref === '__default' || ref in srv) continue
-      if (nextLevel[ref]) saveRemote(ref, nextLevel[ref])
+      // 只搬仍然存在的模型：本机记忆里可能留着已失效的引用（换过后端、模型库重建后的旧 key），
+      // 服务端按设计不给不可用模型写记忆，搬过去每次进页面都会撞一次 400 且永远不会成功。
+      // 这类 key 留在本机不清（模型回来时它仍是用户的旧选择），只是不再上行。
+      if (!nextLevel[ref] || !known[ref]) continue
+      saveRemote(ref, nextLevel[ref])
     }
   }
 

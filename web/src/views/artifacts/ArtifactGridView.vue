@@ -96,7 +96,9 @@
 // 产物网格视图（真实缩略：图片直出 / 网页 iframe / 文本前几行）（从 ArtifactsPage.vue 抽出）。
 // 状态经 provide('artPageCtx') 交进来——页面持有数据与动作，本组件只负责这一块的渲染。
 import { inject } from 'vue'
-import { EyeOutlined, MoreOutlined } from '@ant-design/icons-vue'
+import {
+  DeleteOutlined, EditOutlined, EyeOutlined, FolderOpenOutlined, LinkOutlined, MoreOutlined
+} from '@ant-design/icons-vue'
 import { resolveImg, onImgError } from '../../utils/markdown'
 import { canPreview, previewKindOf } from '../../utils/artifactView'
 import {

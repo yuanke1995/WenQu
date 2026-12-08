@@ -53,13 +53,16 @@ export const useEngineBootstrap = ({
       userDefaultModel.value = (r && r.data && r.data.defaultModel) || ''
       userDefaultModelIssue.value = (r && r.data && r.data.defaultModelIssue) || ''
     }).catch(() => {})
+    // 模型清单先落位：思考档位回灌拿它校验「本机独有的引用」是否仍在可用清单里（失效引用不上行），
+    // 清单还没到就回灌会把旧引用当有效值补写，每次都撞服务端的「模型已不存在」拒绝。
+    const indexReady = loadModelIndex().then(idx => { modelIndex.value = idx || {} }).catch(() => {})
     // 个人按模型的思考档位：登录后回灌本人记忆（服务端为准，跨设备）；未登录/分享页保持纯本机记忆
     if (isLoggedIn()) {
       getThinkLevels().then(r => {
-        if (r && r.success) hydrateThinkLevels((r.data && r.data.levels) || {})
+        if (!r || !r.success) return
+        indexReady.then(() => hydrateThinkLevels((r.data && r.data.levels) || {}))
       }).catch(() => {})
     }
-    loadModelIndex().then(idx => { modelIndex.value = idx || {} }).catch(() => {})
   }
 
   // 产物签名定时续签：签名有效期 1 小时，切会话/历史恢复时换过一次只覆盖「刚进来」的那批；
