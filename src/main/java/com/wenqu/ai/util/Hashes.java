@@ -29,12 +29,12 @@ public final class Hashes {
 
     /** SHA-256 全量小写十六进制（64 字符），输入按 UTF-8 编码；{@code null} 视作空串。 */
     public static String sha256Hex(String value) {
-        return HexFormat.of().formatHex(digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8)));
+        return toHex(newDigest().digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8)));
     }
 
     /** SHA-256 全量小写十六进制（64 字符），输入按 UTF-8 编码。 */
     public static String sha256Hex(byte[] bytes) {
-        return HexFormat.of().formatHex(digest(bytes == null ? new byte[0] : bytes));
+        return toHex(newDigest().digest(bytes == null ? new byte[0] : bytes));
     }
 
     /**
@@ -74,11 +74,17 @@ public final class Hashes {
         return HexFormat.of().parseHex(hex.toLowerCase(Locale.ROOT));
     }
 
-    private static byte[] digest(byte[] bytes) {
-        return newDigest().digest(bytes);
+    /** 摘要字节转小写十六进制（64 字符）。 */
+    public static String toHex(byte[] bytes) {
+        return HexFormat.of().formatHex(bytes == null ? new byte[0] : bytes);
     }
 
-    private static MessageDigest newDigest() {
+    /**
+     * 摘要器本身：给「边读边摘要」（大文件/流式传输）用——那种场景没法先把全部字节读进内存
+     * 再调 {@link #sha256Hex(byte[])}，但构造摘要器同样必须走这里，才能继承
+     * 「算法缺失就硬失败、绝不降级」的同一条纪律。
+     */
+    public static MessageDigest newDigest() {
         try {
             return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException exc) {

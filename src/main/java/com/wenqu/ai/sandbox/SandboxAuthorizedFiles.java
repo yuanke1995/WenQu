@@ -1,5 +1,6 @@
 package com.wenqu.ai.sandbox;
 
+import com.wenqu.ai.util.Hashes;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.FileOutputStream;
@@ -7,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -123,7 +123,7 @@ final class SandboxAuthorizedFiles {
     private int transfer(String normalized, String exportPath, String targetPath, int maxBytes,
                          int expectedSize, String expectedDigest) {
         SandboxRuntimeClient client = backend.getClient();
-        MessageDigest digest = sha256();
+        MessageDigest digest = Hashes.newDigest();
         int actualSize = 0;
         try (FileOutputStream out = new FileOutputStream(targetPath)) {
             for (byte[] chunk : client.downloadFile(exportPath, Duration.ofSeconds(backend.commandTimeoutSecondsForAuthorized()))) {
@@ -135,18 +135,10 @@ final class SandboxAuthorizedFiles {
         } catch (java.io.IOException exc) {
             throw new RuntimeException(exc);
         }
-        if (actualSize != expectedSize || !HexFormat.of().formatHex(digest.digest()).equals(expectedDigest)) {
+        if (actualSize != expectedSize || !Hashes.toHex(digest.digest()).equals(expectedDigest)) {
             throw new IllegalArgumentException("file changed during transfer: " + normalized);
         }
         return actualSize;
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (java.security.NoSuchAlgorithmException exc) {
-            throw new RuntimeException(exc);
-        }
     }
 
     /** 清理快照文件；清理失败且本轮本无错误时，删掉产物并报错（否则只告警）。 */

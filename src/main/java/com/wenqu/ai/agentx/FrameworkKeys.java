@@ -1,8 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.wenqu.ai.util.Hashes;
 
 /**
  * 会话绑定键的展示口径（从 {@link FrameworkSessions} 抽出）。
@@ -18,16 +16,9 @@ final class FrameworkKeys {
     /** bindingKey → 短指纹（SHA-256 前 12 位十六进制）；空值返回 {@code "-"}。 */
     static String bindingFingerprint(String bindingKey) {
         if (bindingKey == null || bindingKey.isEmpty()) return "-";
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(bindingKey.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < digest.length && sb.length() < 12; i++) {
-                sb.append(String.format("%02x", digest[i]));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            return Integer.toHexString(bindingKey.hashCode());
-        }
+        // 摘要口径统一走 Hashes（输出与原先的「前 12 位十六进制」逐字一致）：
+        // 内联版在 NoSuchAlgorithmException 时降级成 Integer.toHexString(hashCode())，
+        // 那会让「到底换没换绑」的排障结论静默失效（碰撞概率 2^-128 → 2^-32）。
+        return Hashes.sha256HexPrefix(bindingKey, 12);
     }
 }

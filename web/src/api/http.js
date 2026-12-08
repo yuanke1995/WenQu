@@ -5,23 +5,14 @@
 
 import { announce } from '../utils/tabSync'
 import { clearUnreachable, ensureNetworkWatch, markRequestOutcome } from '../utils/netState'
-import { sanitizeFileName } from '../utils/fileName'
+import { downloadBlob } from '../utils/download.js'
 
 /**
- * 二进制下载的唯一落地点：blob → <a download> → click → revoke。
- * 撤销统一延迟 2000ms（立即 revoke 会让 Firefox / Safari 的异步取流中断）。
- * 与 utils/download.js 的 downloadBlob 同一口径；api.js 不便引入 DOM 工具时用它。
+ * 二进制下载的唯一落地点。实现收口在 utils/download.js 的 downloadBlob（撤销时机取 2000ms 的
+ * 理由写在那里），这里只是给 API 层留一个语义更贴切的名字——拆 api.js 时曾把这段内联复制进来，
+ * 两处各写一份就是撤销时机再次分叉的起点（复用守卫 scripts/check-duplication.mjs 会拦）。
  */
-export const saveBlob = (blob, filename) => {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = sanitizeFileName(filename || 'download')
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
-}
+export const saveBlob = downloadBlob
 
 export const BASE = import.meta.env.VITE_API_BASE || '/proxy/api/ai'
 
