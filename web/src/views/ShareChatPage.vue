@@ -117,7 +117,7 @@ import { useRoute, useRouter } from 'vue-router'
 // 都已随对应叶子进各自组件（这里留着就成了「看着像在用」的死导入）
 import { HistoryOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { getShareInfo, getShareHistory, listShareSessions, clearShareSessions, sendShareMessage, getShareRunStatus,
-         resumeShareTurn, stopShareTurn, uploadShareAttachment, submitShareFeedback,
+         resumeShareTurn, stopShareTurn, submitShareFeedback,
          answerShareAsk, listSharePendingAsks, answerSharePlan, listSharePendingPlans } from '../api'
 import AgentAvatar from '../components/AgentAvatar.vue'
 import BrandMark from '../components/BrandMark.vue'

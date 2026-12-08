@@ -6,6 +6,8 @@ target/
 
 # ===== IDE / 编辑器 =====
 .idea/
+# OpenIDE 插件生成的工程元数据（changelists 等），与 .idea 同类，可再生
+.openidea/
 *.iml
 .vscode/
 .DS_Store

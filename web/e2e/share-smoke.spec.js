@@ -104,9 +104,14 @@ test('分享页能开：页头 + 历史回显 + 发问跑完 + 历史面板', as
   await expect(page.locator('.sc-hist-item')).toContainText('上一段对话')
   await expect(page.locator('.sc-hist-clear')).toBeVisible()
 
-  // 5) 能力位：图片开了、附件没开 ⇒ 占位文案与 + 入口都在，但不会出现文件按钮
+  // 5) 能力位：图片开了、附件没开 ⇒ + 入口与占位文案都在，但文件选择器只收图片。
+  //    accept 由 cap.guestImages/guestFiles 直接推出，这条接线错了这里立刻红；
+  //    只断言 .ci-box 可见（能力位判错它照样在）是守不住装配的。
   await page.keyboard.press('Escape')
   await expect(page.locator('.ci-box')).toBeVisible()
+  await expect(page.locator('.ci-attach')).toBeVisible()
+  await expect(page.locator('.composer-edit')).toHaveAttribute('data-ph', /输入你的问题/)
+  await expect(page.locator('.ci-file')).toHaveAttribute('accept', 'image/*')
 
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })
