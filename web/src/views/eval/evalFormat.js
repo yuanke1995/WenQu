@@ -74,6 +74,8 @@ export const isFailureResult = r => {
 }
 export const failureKindText = r => {
   if (!r) return '—'
+  const serverKind = { miss: '完全落空', low: '部分命中', false_answer: '无答案误答' }[r.failureKind]
+  if (serverKind) return serverKind
   const type = r.answerability || 'answerable_in_scope'
   if (type !== 'answerable_in_scope') return '无答案误答'
   const v = num(r.recallAtK?.['recall@5'])

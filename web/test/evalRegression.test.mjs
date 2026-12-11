@@ -23,6 +23,8 @@ test('失败类型与回归状态文案可读', () => {
   assert.equal(failureKindText({ answerability: 'answerable_in_scope', recallAtK: { 'recall@5': 0 } }), '完全落空')
   assert.equal(failureKindText({ answerability: 'answerable_in_scope', recallAtK: { 'recall@5': 0.25 } }), '部分命中')
   assert.equal(failureKindText({ answerability: 'unanswerable_in_scope', recallAtK: { 'recall@5': 0 } }), '无答案误答')
+  assert.equal(failureKindText({ failureKind: 'miss', answerability: 'answerable_in_scope' }), '完全落空')
+  assert.equal(failureKindText({ failureKind: 'false_answer', answerability: 'out_of_scope' }), '无答案误答')
   assert.equal(regressionStatusText('create'), '将新建')
   assert.equal(regressionStatusText('tag'), '将纳入回归')
   assert.equal(regressionStatusText('blocked'), '需先修复标签')
