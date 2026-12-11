@@ -778,6 +778,20 @@ public class RetrievalEvaluationService {
         return parseReport(configService.get("eval.lastReport"));
     }
 
+    /**
+     * 运行历史落库后，把 runId 补写进最近一次自动体检报告。
+     *
+     * <p>报告在 {@link #runAutoCheck(String)} 内先落库，而运行行要到之后才创建，
+     * 因此报告里的 runId 需要回填；看板靠它把「变更前那次体检」当作前后对比基线。</p>
+     */
+    public void stampLastReportRunId(String runId) {
+        if (runId == null || runId.isBlank()) return;
+        Map<String, Object> report = lastAutoReport();
+        if (report == null) return;
+        report.put("runId", runId);
+        configService.putInternal("eval.lastReport", JSON.toJSONString(report));
+    }
+
     private Map<String, Object> parseReport(String json) {
         if (json == null || json.isBlank()) return null;
         try {

@@ -166,6 +166,7 @@ public class RetrievalEvalRunService {
                     setMapper.updateById(set);
                 }
                 report.put("runId", run.getId());
+                evaluationService.stampLastReportRunId(run.getId());
                 if ("decline".equals(report.get("status"))) {
                     runner.notifyDecline(set, run, report);
                     notified = true;
