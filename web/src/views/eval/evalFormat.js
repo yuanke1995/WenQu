@@ -37,6 +37,8 @@ export const sourceText = s => ({ session: '历史引用', feedback: '差评回�
 export const sourceTone = s => ({ session: 'grey', feedback: 'err', manual: 'blue', import: 'grey' }[s] || 'grey')
 export const qualityText = q => ({ verified: '已确认', unverified: '待确认', stale: '失效' }[q] || q || '—')
 export const qualityTagTone = q => ({ verified: 'ok', unverified: 'warn', stale: 'err' }[q] || 'grey')
+export const isEvalCaseRunnable = c =>
+  !!c && c.enabled !== 0 && c.needsReview === 0 && c.answerability === 'answerable_in_scope'
 
 /** 参数组空白值（第一组=跟随线上配置的基线） */
 export const defaultGroup = (preset = {}) => ({

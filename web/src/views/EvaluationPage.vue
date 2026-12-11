@@ -124,7 +124,7 @@ const exportCurrentRun = () => hist.exportRun({ id: lab.experiment.runId })
 // 用例域的「加进实验」要切到实验页签：两域之间唯一的跨域动作，放在装配层接线
 const addToExperiment = caseId => { lab.addToExperiment(caseId); switchTab('lab') }
 const runSelectedCases = () => { if (lab.runSelectedCases()) switchTab('lab') }
-const runOneCase = record => { lab.runOneCase(record); switchTab('lab') }
+const runOneCase = record => { if (lab.runOneCase(record)) switchTab('lab') }
 
 // ==================== 页头动作 ====================
 async function copyRunLink() {

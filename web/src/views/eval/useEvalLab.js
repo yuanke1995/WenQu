@@ -8,7 +8,7 @@
 import { computed, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { startEvalRun, getEvalRun, getEvalRunResults, cancelEvalRun } from '../../api'
-import { defaultGroup, groupDiff, num, PRESETS } from './evalFormat'
+import { defaultGroup, groupDiff, isEvalCaseRunnable, num, PRESETS } from './evalFormat'
 
 /**
  * 运行与轮询：启动实验、轮询进度、拉逐组结果、取消。
@@ -50,6 +50,9 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
         includeJudge: experiment.includeJudge
       })
       if (r.success) {
+        if (r.data.skippedCount > 0) {
+          message.info(`已跳过 ${r.data.skippedCount} 条待确认或非「有答案」用例`)
+        }
         experiment.runId = r.data.runId
         experiment.detail = null
         experiment.results = []
@@ -162,11 +165,18 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
   const diffOf = (g, gi) => groupDiff(g, gi, cur)
 
   const experimentEstimate = computed(() => {
-    const count = experiment.scope === 'selected' ? selectedCaseIds.value.length
+    const total = experiment.scope === 'selected' ? selectedCaseIds.value.length
       : experiment.scope === 'miss' ? (overview.value?.issues?.miss?.length || 0) : caseCount.value
+    const runnable = experiment.scope === 'full'
+      ? Math.min(total, num(overview.value?.runnableCount) ?? total)
+      : total
+    const skipped = experiment.scope === 'full' ? Math.max(0, total - runnable) : 0
     const gs = groups.value.filter(g => g.enabled !== false).length
-    return `${gs} 组 × ${count} 条 · 参数覆盖仅本次实验`
+    return `${gs} 组 × ${runnable} 条可执行`
+      + (skipped ? `（${skipped} 条待确认/非有答案将跳过）` : '')
+      + ' · 参数覆盖仅本次实验'
   })
+  const runnableCount = computed(() => Math.max(0, num(overview.value?.runnableCount) ?? caseCount.value))
 
   const runner = createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, loadOverview, loadHistory })
 
@@ -250,12 +260,17 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
     return true
   }
   function runOneCase(record) {
+    if (!isEvalCaseRunnable(record)) {
+      message.warning('该用例尚不可运行：请先人工确认标签，且类型必须为「有答案」')
+      return false
+    }
     if (!selectedCaseIds.value.includes(record.id)) selectedCaseIds.value.push(record.id)
     experiment.scope = 'selected'
+    return true
   }
 
   return {
-    groups, experiment, addGroup, groupMenu, toggleK, diffOf, cur, experimentEstimate,
+    groups, experiment, addGroup, groupMenu, toggleK, diffOf, cur, experimentEstimate, runnableCount,
     ...runner,
     progressPct, firstGroup, bestGroup, bestIndex, resultColumns, deltaOf, conclusion,
     experimentResults, activeSegments, activeSegmentsByTag, activeSegmentsByKb, activeSegmentsByDocType,

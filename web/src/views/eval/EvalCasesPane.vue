@@ -28,7 +28,7 @@
           <a-input v-model:value="caseState.keyword" size="small" allow-clear placeholder="搜索问题 / 期望知识块…"
                    class="ev-search" @press-enter="loadCases(1)" @change="onCaseSearchChange" />
           <span class="ev-sp"></span>
-          <div class="ev-case-tags">仅已确认且“有答案”的题进入官方 recall / MRR 主指标</div>
+          <div class="ev-case-tags">只有“已确认 + 有答案 + 启用”的题可运行并进入官方 recall / MRR</div>
           <button v-if="canWrite" class="app-btn ghost" :disabled="generating" @click="doGenerate(false)">
             {{ generating ? '生成中…' : '重新生成评估集' }}
           </button>
@@ -78,7 +78,12 @@
             <template v-else-if="column.key === 'ops'">
               <button v-if="canWrite" class="app-link-btn" @click="openCase(record)">编辑</button>
               <button v-if="canWrite" class="app-link-btn danger" @click="removeCase(record)">删除</button>
-              <button class="app-link-btn" @click="runOneCase(record)">运行</button>
+              <a-tooltip :title="caseRunHint(record)">
+                <span>
+                  <button class="app-link-btn" :disabled="!isEvalCaseRunnable(record)"
+                          @click="runOneCase(record)">运行</button>
+                </span>
+              </a-tooltip>
             </template>
           </template>
         </a-table>
@@ -98,7 +103,7 @@
 import { inject } from 'vue'
 import {
   answerabilityText, answerabilityTone, expectedActionText,
-  fmtMetric, fmtPct, fmtTime, sourceText, sourceTone, qualityText, qualityTagTone
+  fmtMetric, fmtPct, fmtTime, isEvalCaseRunnable, sourceText, sourceTone, qualityText, qualityTagTone
 } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
@@ -107,6 +112,12 @@ const {
   runSelectedCases, runOneCase, addToExperiment, setSourceText,
   canWrite, generating, doGenerate, overview, selectedCaseIds, onSelectCases
 } = ctx
+const caseRunHint = record => {
+  if (record?.enabled === 0) return '用例已停用，请编辑启用后再运行'
+  if (record?.needsReview !== 0) return '待人工确认：编辑勾选“人工确认标签”并取消“待人工复核”后可运行'
+  if (record?.answerability !== 'answerable_in_scope') return '只有“有答案”用例进入 recall / MRR 运行'
+  return '运行这条用例'
+}
 
 </script>
 

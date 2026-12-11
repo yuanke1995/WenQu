@@ -171,7 +171,7 @@ public class RetrievalEvalRunner {
         for (RetrievalEvalCase c : caseEntities) caseById.put(c.getId(), c);
 
         List<RetrievalEvaluationService.EvalCase> cases = caseEntities.stream()
-                .filter(c -> isOfficialCase(c))
+                .filter(RetrievalEvalCasePolicy::isRunnable)
                 .map(c -> new RetrievalEvaluationService.EvalCase(
                         c.getId(), c.getQuestion(),
                         officialExpected(c), c.getNote()))
@@ -453,12 +453,6 @@ public class RetrievalEvalRunner {
         m.put("lowConfidencePolicy", p.lowConfidencePolicy());
         m.put("top1Floor", p.top1Floor());
         return m;
-    }
-
-    private boolean isOfficialCase(RetrievalEvalCase c) {
-        String type = c.getAnswerability() == null ? "answerable_in_scope" : c.getAnswerability();
-        boolean pending = c.getNeedsReview() == null || c.getNeedsReview() == 1;
-        return !pending && "answerable_in_scope".equals(type);
     }
 
     private List<String> officialExpected(RetrievalEvalCase c) {

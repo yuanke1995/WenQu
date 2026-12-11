@@ -81,6 +81,11 @@ public class RetrievalEvalRunService {
                 : all.stream().filter(c -> caseIds.contains(c.getId())).toList();
         if (cases.isEmpty()) throw new BizException("所选用例不存在或已停用");
         if (cases.size() > 500) throw new BizException("单次运行用例上限 500 条，请缩小范围");
+        long runnableCount = cases.stream().filter(RetrievalEvalCasePolicy::isRunnable).count();
+        if (runnableCount == 0) {
+            throw new BizException("所选 " + cases.size()
+                    + " 条用例中没有可执行项：需先人工确认标签，且类型必须为「有答案」");
+        }
 
         List<RetrievalEvaluationService.EvalParams> groups = parseGroups(body);
         if (groups.isEmpty()) {
@@ -97,7 +102,7 @@ public class RetrievalEvalRunService {
         run.setScopeKbId(scopeFromSet);
         run.setTriggerKind("manual");
         run.setStatus("running");
-        run.setTotal(cases.size() * groups.size());
+        run.setTotal(Math.toIntExact(runnableCount) * groups.size());
         run.setDone(0);
         run.setKList(JSON.toJSONString(ks));
         run.setParamsId(fingerprint(groups));
@@ -109,10 +114,12 @@ public class RetrievalEvalRunService {
         run.setCreatedBy(RequestUser.uid());
         runMapper.insert(run);
         runner.submit(run, cases, groups, ks, includeJudge);
-        log.info("[Eval] 异步运行启动 {}：{} 组 × {} 条", run.getId(), groups.size(), cases.size());
+        log.info("[Eval] 异步运行启动 {}：{} 组 × {} 条（跳过 {} 条不可运行用例）",
+                run.getId(), groups.size(), runnableCount, cases.size() - runnableCount);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("runId", run.getId());
-        out.put("caseCount", cases.size());
+        out.put("caseCount", runnableCount);
+        out.put("skippedCount", cases.size() - runnableCount);
         out.put("groupCount", groups.size());
         out.put("total", run.getTotal());
         out.put("includeJudge", includeJudge);
@@ -187,6 +194,9 @@ public class RetrievalEvalRunService {
         Map<String, Integer> counts = new LinkedHashMap<>();
         counts.put("all", rows.size());
         counts.put("pending", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("needsReview"))).count());
+        counts.put("runnable", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("enabled"))
+                && Integer.valueOf(0).equals(r.get("needsReview"))
+                && "answerable_in_scope".equals(r.get("answerability"))).count());
         counts.put("answerable_in_scope", (int) rows.stream().filter(r -> "answerable_in_scope".equals(r.get("answerability"))).count());
         counts.put("unanswerable_in_scope", (int) rows.stream().filter(r -> "unanswerable_in_scope".equals(r.get("answerability"))).count());
         counts.put("out_of_scope", (int) rows.stream().filter(r -> "out_of_scope".equals(r.get("answerability"))).count());
@@ -207,6 +217,9 @@ public class RetrievalEvalRunService {
         List<Map<String, Object>> filtered = rows.stream().filter(r -> {
             boolean match = switch (f) {
                 case "pending" -> Integer.valueOf(1).equals(r.get("needsReview"));
+                case "runnable" -> Integer.valueOf(1).equals(r.get("enabled"))
+                        && Integer.valueOf(0).equals(r.get("needsReview"))
+                        && "answerable_in_scope".equals(r.get("answerability"));
                 case "answerable_in_scope", "unanswerable_in_scope", "out_of_scope", "permission_denied", "false_premise" ->
                         f.equals(r.get("answerability"));
                 case "miss" -> num(r.get("lastRecall5")) != null && num(r.get("lastRecall5")) == 0;
@@ -418,6 +431,7 @@ public class RetrievalEvalRunService {
         out.put("set", set);
         out.put("caseCount", detail.get("caseCount"));
         out.put("verifiedCount", detail.get("verifiedCount"));
+        out.put("runnableCount", detail.get("runnableCount"));
         out.put("weakCount", detail.get("weakCount"));
         out.put("withExpectedCount", detail.get("withExpectedCount"));
         out.put("staleExpected", detail.get("staleExpected"));

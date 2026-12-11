@@ -154,6 +154,7 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
     return [
       { key: 'all', label: '全部', count: c.all || 0 },
       { key: 'pending', label: '待确认', count: c.pending || 0 },
+      { key: 'runnable', label: '可运行', count: c.runnable || 0 },
       { key: 'answerable_in_scope', label: '有答案', count: c.answerable_in_scope || 0 },
       { key: 'unanswerable_in_scope', label: '同域无答案', count: c.unanswerable_in_scope || 0 },
       { key: 'out_of_scope', label: '越界', count: c.out_of_scope || 0 },

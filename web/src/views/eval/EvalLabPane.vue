@@ -6,7 +6,9 @@
         <div class="ev-exp-bar">
           <span class="ev-label">用例范围</span>
           <span class="ev-seg">
-            <button :class="{ on: experiment.scope === 'full' }" @click="experiment.scope = 'full'">全量 {{ caseCount }}</button>
+            <button :class="{ on: experiment.scope === 'full' }" @click="experiment.scope = 'full'">
+              全量 {{ caseCount }}<template v-if="runnableCount < caseCount">（可执行 {{ runnableCount }}）</template>
+            </button>
             <button :class="{ on: experiment.scope === 'miss' }" @click="experiment.scope = 'miss'">仅落空 {{ overview?.issues?.miss?.length || 0 }}</button>
             <button :class="{ on: experiment.scope === 'selected' }" @click="experiment.scope = 'selected'">选中 {{ selectedCaseIds.length }}</button>
           </span>
@@ -208,7 +210,7 @@ import { ThunderboltOutlined } from '@ant-design/icons-vue'
 import { fmtMetric, fmtPct, num, scoreTone } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
-  activeTab, experiment, groups, experimentEstimate, addGroup, groupMenu, diffOf, toggleK,
+  activeTab, experiment, groups, experimentEstimate, runnableCount, addGroup, groupMenu, diffOf, toggleK,
   runExperiment, stopExperiment, progressPct, firstGroup, bestGroup, bestIndex, resultColumns,
   deltaOf, conclusion, experimentResults, loadExperimentResults, activeSegmentsByTag,
   activeSegmentsByKb, activeSegmentsByDocType, openCaseByQuestion,
