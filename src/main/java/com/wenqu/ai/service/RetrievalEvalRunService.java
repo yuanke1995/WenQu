@@ -132,7 +132,7 @@ public class RetrievalEvalRunService {
         Map<String, Object> report = evaluationService.runAutoCheck(fingerprint);
         boolean notified = false;
         try {
-            RetrievalEvalSet set = catalog.activeSet(null);
+            RetrievalEvalSet set = active;
             if (set != null && report != null && report.get("metrics") instanceof Map<?, ?> metrics && !metrics.isEmpty()) {
                 RetrievalEvalRun run = new RetrievalEvalRun();
                 run.setSetId(set.getId());
@@ -459,7 +459,9 @@ public class RetrievalEvalRunService {
         out.put("qualityScore", detail.get("qualityScore"));
         out.put("judgeModel", configService.get("eval.judgeModel"));
         Map<String, Object> auto = evaluationService.lastAutoReport();
-        String currentFingerprint = runner.configFingerprint(scopeKbId);
+        // 自动体检始终覆盖全部知识库（runScheduledCheck 用 activeSet(null)），
+        // 因此对比基准必须是全局指纹；否则切到单库会把「作用域不同」误报成「配置已变更」。
+        String currentFingerprint = runner.configFingerprint(null);
         Object storedFingerprint = auto == null ? null : auto.get("configFingerprint");
         out.put("lastAutoReport", auto);
         out.put("configFingerprint", currentFingerprint);
