@@ -461,6 +461,7 @@ public class RetrievalEvalRunService {
         out.put("set", set);
         out.put("caseCount", detail.get("caseCount"));
         out.put("verifiedCount", detail.get("verifiedCount"));
+        out.put("confirmedCount", detail.get("confirmedCount"));
         out.put("runnableCount", detail.get("runnableCount"));
         out.put("evaluableCount", detail.get("evaluableCount"));
         out.put("weakCount", detail.get("weakCount"));
