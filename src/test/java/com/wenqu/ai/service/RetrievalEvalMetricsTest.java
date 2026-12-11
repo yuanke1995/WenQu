@@ -41,7 +41,8 @@ class RetrievalEvalMetricsTest {
             }
             recall.put("recall@" + k, expected.isEmpty() ? 1.0 : (double) hit / expected.size());
         }
-        return new RetrievalEvaluationService.CaseResult(id, "q" + id, expected, hits, recall, mrr, first, ranks);
+        return new RetrievalEvaluationService.CaseResult(id, "q" + id, expected, hits, recall, mrr, first, ranks,
+                hits.size(), false);
     }
 
     @Test
@@ -86,6 +87,19 @@ class RetrievalEvalMetricsTest {
         assertEquals(1, rows.size());
         assertEquals("Java", rows.get(0).get("segment"));
         assertEquals(2, rows.get(0).get("caseCount"));
+    }
+
+    @Test
+    void ndcgRewardsHigherGradedRelevantChunk() {
+        RetrievalEvaluationService.CaseResult caseResult = caseResult("c1", List.of("a"), List.of("x", "a"));
+        Map<String, Integer> relevance = Map.of("a", 2, "x", 1);
+        double score = RetrievalEvalMetrics.ndcgAtK(caseResult, relevance, 10);
+        assertTrue(score > 0 && score < 1);
+
+        RetrievalEvaluationService.CaseResult perfect =
+                caseResult("c2", List.of("a"), List.of("a"));
+        assertEquals(1.0, RetrievalEvalMetrics.ndcgAtK(perfect, Map.of("a", 2), 10), 1e-9);
+        assertEquals(0.0, RetrievalEvalMetrics.ndcgAtK(perfect, Map.of("x", 0), 10), 1e-9);
     }
 
     @Test

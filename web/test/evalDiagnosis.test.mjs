@@ -40,3 +40,19 @@ test('diagnosisSummary 不把命中块说成答案正确', () => {
   assert.equal(diagnosisSummary({ hitCount: 1, recallAtK: { 'recall@5': 0.3 } }).label, '部分命中')
   assert.equal(diagnosisSummary({ hitCount: 1, recallAtK: { 'recall@5': 1 } }).label, '命中正常')
 })
+
+test('diagnosisSummary 对无答案/越界题不按 recall 判失败', () => {
+  const unanswerable = diagnosisSummary({ hits: [{ knowledgeId: 'x' }] }, { answerability: 'unanswerable_in_scope' })
+  assert.equal(unanswerable.label, '同域无答案')
+  assert.equal(unanswerable.tone, 'warn')
+  assert.match(unanswerable.text, /不按 recall 判失败/)
+  assert.equal(diagnosisSummary({ hits: [] }, { answerability: 'out_of_scope' }).tone, 'ok')
+})
+
+test('hitRows 标记 forbidden 块', () => {
+  const rows = hitRows({ hits: [{ knowledgeId: 'secret', title: '机密' }] }, {
+    ...record,
+    qrels: [{ knowledgeId: 'secret', role: 'forbidden', relevance: -1 }]
+  })
+  assert.equal(rows[0].forbidden, true)
+})

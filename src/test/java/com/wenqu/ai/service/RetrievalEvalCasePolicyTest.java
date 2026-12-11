@@ -26,5 +26,9 @@ class RetrievalEvalCasePolicyTest {
 
         c.setAnswerability("unanswerable_in_scope");
         assertFalse(RetrievalEvalCasePolicy.isRunnable(c));
+        assertTrue(RetrievalEvalCasePolicy.isEvaluable(c));
+
+        c.setNeedsReview(1);
+        assertFalse(RetrievalEvalCasePolicy.isEvaluable(c));
     }
 }

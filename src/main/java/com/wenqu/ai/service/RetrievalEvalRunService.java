@@ -81,10 +81,10 @@ public class RetrievalEvalRunService {
                 : all.stream().filter(c -> caseIds.contains(c.getId())).toList();
         if (cases.isEmpty()) throw new BizException("所选用例不存在或已停用");
         if (cases.size() > 500) throw new BizException("单次运行用例上限 500 条，请缩小范围");
-        long runnableCount = cases.stream().filter(RetrievalEvalCasePolicy::isRunnable).count();
-        if (runnableCount == 0) {
+        long evaluableCount = cases.stream().filter(RetrievalEvalCasePolicy::isEvaluable).count();
+        if (evaluableCount == 0) {
             throw new BizException("所选 " + cases.size()
-                    + " 条用例中没有可执行项：需先人工确认标签，且类型必须为「有答案」");
+                    + " 条用例中没有可执行项：需先人工确认标签（待复核/停用不参与运行）");
         }
 
         List<RetrievalEvaluationService.EvalParams> groups = parseGroups(body);
@@ -102,7 +102,7 @@ public class RetrievalEvalRunService {
         run.setScopeKbId(scopeFromSet);
         run.setTriggerKind("manual");
         run.setStatus("running");
-        run.setTotal(Math.toIntExact(runnableCount) * groups.size());
+        run.setTotal(Math.toIntExact(evaluableCount) * groups.size());
         run.setDone(0);
         run.setKList(JSON.toJSONString(ks));
         run.setParamsId(fingerprint(groups));
@@ -114,12 +114,12 @@ public class RetrievalEvalRunService {
         run.setCreatedBy(RequestUser.uid());
         runMapper.insert(run);
         runner.submit(run, cases, groups, ks, includeJudge);
-        log.info("[Eval] 异步运行启动 {}：{} 组 × {} 条（跳过 {} 条不可运行用例）",
-                run.getId(), groups.size(), runnableCount, cases.size() - runnableCount);
+        log.info("[Eval] 异步运行启动 {}：{} 组 × {} 条（跳过 {} 条待确认/停用用例）",
+                run.getId(), groups.size(), evaluableCount, cases.size() - evaluableCount);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("runId", run.getId());
-        out.put("caseCount", runnableCount);
-        out.put("skippedCount", cases.size() - runnableCount);
+        out.put("caseCount", evaluableCount);
+        out.put("skippedCount", cases.size() - evaluableCount);
         out.put("groupCount", groups.size());
         out.put("total", run.getTotal());
         out.put("includeJudge", includeJudge);
@@ -148,6 +148,7 @@ public class RetrievalEvalRunService {
                 groupSummary.put("mode", "normal");
                 groupSummary.put("metrics", metrics);
                 groupSummary.put("caseCount", caseCount);
+                groupSummary.put("layers", report.get("layers"));
                 groupSummary.put("judgeScore", report.get("judgeScore"));
                 run.setGroupsJson(JSON.toJSONString(List.of(groupSummary)));
                 run.setMetricsJson(JSON.toJSONString(metrics));
@@ -197,6 +198,8 @@ public class RetrievalEvalRunService {
         counts.put("runnable", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("enabled"))
                 && Integer.valueOf(0).equals(r.get("needsReview"))
                 && "answerable_in_scope".equals(r.get("answerability"))).count());
+        counts.put("evaluable", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("enabled"))
+                && Integer.valueOf(0).equals(r.get("needsReview"))).count());
         counts.put("answerable_in_scope", (int) rows.stream().filter(r -> "answerable_in_scope".equals(r.get("answerability"))).count());
         counts.put("unanswerable_in_scope", (int) rows.stream().filter(r -> "unanswerable_in_scope".equals(r.get("answerability"))).count());
         counts.put("out_of_scope", (int) rows.stream().filter(r -> "out_of_scope".equals(r.get("answerability"))).count());
@@ -220,6 +223,8 @@ public class RetrievalEvalRunService {
                 case "runnable" -> Integer.valueOf(1).equals(r.get("enabled"))
                         && Integer.valueOf(0).equals(r.get("needsReview"))
                         && "answerable_in_scope".equals(r.get("answerability"));
+                case "evaluable" -> Integer.valueOf(1).equals(r.get("enabled"))
+                        && Integer.valueOf(0).equals(r.get("needsReview"));
                 case "answerable_in_scope", "unanswerable_in_scope", "out_of_scope", "permission_denied", "false_premise" ->
                         f.equals(r.get("answerability"));
                 case "miss" -> num(r.get("lastRecall5")) != null && num(r.get("lastRecall5")) == 0;
@@ -432,6 +437,7 @@ public class RetrievalEvalRunService {
         out.put("caseCount", detail.get("caseCount"));
         out.put("verifiedCount", detail.get("verifiedCount"));
         out.put("runnableCount", detail.get("runnableCount"));
+        out.put("evaluableCount", detail.get("evaluableCount"));
         out.put("weakCount", detail.get("weakCount"));
         out.put("withExpectedCount", detail.get("withExpectedCount"));
         out.put("staleExpected", detail.get("staleExpected"));
@@ -471,6 +477,7 @@ public class RetrievalEvalRunService {
             t.put("recall5", m.get("recall@5"));
             t.put("mrr", m.get("MRR"));
             t.put("hitRate", m.get("hitRate"));
+            t.put("ndcg10", m.get("nDCG@10"));
             trend.add(t);
         }
         out.put("trend", trend);
@@ -485,6 +492,8 @@ public class RetrievalEvalRunService {
                     .eq(g != null, RetrievalEvalResult::getGroupName, g)
                     .orderByAsc(RetrievalEvalResult::getCreateTime));
             for (RetrievalEvalResult r : rows) {
+                String type = r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability();
+                if (!"answerable_in_scope".equals(type)) continue;
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("recall5", recall5(r));
                 m.put("firstRank", r.getFirstRank());
@@ -531,27 +540,33 @@ public class RetrievalEvalRunService {
             sb.append("- 时间：").append(run.getCreateTime()).append("\n");
             sb.append("- 状态：").append(run.getStatus()).append("\n");
             sb.append("- 指标：").append(run.getMetricsJson()).append("\n\n");
-            sb.append("| 参数组 | 问题 | 命中 | recall@5 | MRR | 首个命中排名 |\n|---|---|---|---|---|---|\n");
+            sb.append("| 参数组 | 类型 | 问题 | 命中 | recall@5 | MRR | 首个命中排名 |\n|---|---|---|---|---|---|---|\n");
             for (RetrievalEvalResult r : rows) {
+                boolean answerable = r.getAnswerability() == null
+                        || "answerable_in_scope".equals(r.getAnswerability());
                 sb.append("| ").append(safe(r.getGroupName()))
+                        .append(" | ").append(safe(r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability()))
                         .append(" | ").append(safe(r.getQuestion()))
                         .append(" | ").append(r.getHitCount()).append("/").append(r.getExpectedCount())
-                        .append(" | ").append(recall5(r))
-                        .append(" | ").append(r.getMrr())
-                        .append(" | ").append(r.getFirstRank()).append(" |\n");
+                        .append(" | ").append(answerable ? recall5(r) : "—")
+                        .append(" | ").append(answerable ? r.getMrr() : "—")
+                        .append(" | ").append(answerable ? r.getFirstRank() : "—").append(" |\n");
             }
             content = sb.toString();
             filename = "retrieval-eval-" + runId + ".md";
         } else {
-            StringBuilder sb = new StringBuilder("\ufeff参数组,问题,期望块数,命中数,recall@5,MRR,首个命中排名,充分性,备注\n");
+            StringBuilder sb = new StringBuilder("\ufeff参数组,类型,问题,期望块数,命中数,recall@5,MRR,首个命中排名,充分性,备注\n");
             for (RetrievalEvalResult r : rows) {
+                boolean answerable = r.getAnswerability() == null
+                        || "answerable_in_scope".equals(r.getAnswerability());
                 sb.append(csv(r.getGroupName())).append(',')
+                        .append(csv(r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability())).append(',')
                         .append(csv(r.getQuestion())).append(',')
                         .append(r.getExpectedCount()).append(',')
                         .append(r.getHitCount()).append(',')
-                        .append(recall5(r)).append(',')
-                        .append(r.getMrr()).append(',')
-                        .append(r.getFirstRank()).append(',')
+                        .append(answerable ? recall5(r) : "").append(',')
+                        .append(answerable ? r.getMrr() : "").append(',')
+                        .append(answerable ? r.getFirstRank() : "").append(',')
                         .append(r.getJudgeCovered() == null ? "" : (r.getJudgeCovered() == 1 ? "足以" : "不足")).append(',')
                         .append(csv(r.getError())).append('\n');
             }
@@ -654,6 +669,8 @@ public class RetrievalEvalRunService {
         row.put("groupMode", r.getGroupMode());
         row.put("caseId", r.getCaseId());
         row.put("question", r.getQuestion());
+        row.put("answerability", r.getAnswerability());
+        row.put("expectedAction", r.getExpectedAction());
         row.put("expectedIds", parseArray(r.getExpectedIds()));
         row.put("hits", parseArray(r.getHitsJson()));
         row.put("recallAtK", parseObject(r.getRecallJson()));

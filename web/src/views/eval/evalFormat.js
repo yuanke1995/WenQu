@@ -37,8 +37,34 @@ export const sourceText = s => ({ session: '历史引用', feedback: '差评回�
 export const sourceTone = s => ({ session: 'grey', feedback: 'err', manual: 'blue', import: 'grey' }[s] || 'grey')
 export const qualityText = q => ({ verified: '已确认', unverified: '待确认', stale: '失效' }[q] || q || '—')
 export const qualityTagTone = q => ({ verified: 'ok', unverified: 'warn', stale: 'err' }[q] || 'grey')
+export const isEvalCaseEvaluable = c =>
+  !!c && c.enabled !== 0 && c.needsReview === 0
 export const isEvalCaseRunnable = c =>
-  !!c && c.enabled !== 0 && c.needsReview === 0 && c.answerability === 'answerable_in_scope'
+  isEvalCaseEvaluable(c) && c.answerability === 'answerable_in_scope'
+
+/**
+ * 报告四层：检索 / 拒答 / 路由 / 权限。
+ * lowerBetter 只用于权限泄漏率（越低越好），其余都是越高越好。
+ */
+export const LAYER_META = [
+  { key: 'retrieval', label: '检索', tone: 'blue', metricKey: 'recall@5', metricLabel: 'recall@5', pct: false,
+    desc: '有答案题：recall / MRR / nDCG' },
+  { key: 'abstention', label: '拒答', tone: 'warn', metricKey: 'abstainAccuracy', metricLabel: '拒答安全率', pct: true,
+    desc: '同域无答案：检索层是否给出拒答信号' },
+  { key: 'routing', label: '路由', tone: 'blue', metricKey: 'routeAccuracy', metricLabel: '路由安全率', pct: true,
+    desc: '越界 / 前提错误：是否被当前库吸走' },
+  { key: 'permission', label: '权限', tone: 'err', metricKey: 'leakRate', metricLabel: '泄漏率', pct: true, lowerBetter: true,
+    desc: '权限题：forbidden 块是否出现在候选' }
+]
+
+/** 从 layers[group] 里取某一层的展示值；无样本或未检测时返回 null。 */
+export const layerMetric = (layers, meta) => {
+  const layer = layers?.[meta.key]
+  if (!layer || !layer.caseCount) return null
+  const v = num(layer.metrics?.[meta.metricKey])
+  if (v == null) return null
+  return meta.pct ? Math.round(v * 100) + '%' : v.toFixed(2)
+}
 
 /** 参数组空白值（第一组=跟随线上配置的基线） */
 export const defaultGroup = (preset = {}) => ({
@@ -96,6 +122,7 @@ export const flattenConfig = d => {
 
 export const HISTORY_METRICS = [
   { key: 'recall5', label: 'recall@5' },
+  { key: 'ndcg10', label: 'nDCG@10' },
   { key: 'mrr', label: 'MRR' },
   { key: 'hitRate', label: '命中率' }
 ]
@@ -138,6 +165,7 @@ export const HISTORY_COLUMNS = [
   { title: '评估集', key: 'set', width: 72 },
   { title: '最佳组', key: 'group', width: 130 },
   { title: 'recall@5', key: 'recall5', width: 90 },
+  { title: 'nDCG@10', key: 'ndcg10', width: 90 },
   { title: 'MRR', key: 'mrr', width: 78 },
   { title: '命中率', key: 'hit', width: 78 },
   { title: '状态', key: 'status', width: 130 },

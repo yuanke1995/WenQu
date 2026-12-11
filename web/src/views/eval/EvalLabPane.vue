@@ -149,14 +149,18 @@
 
           <div class="ev-case-results">
             <div v-for="r in experimentResults" :key="r.id" class="ev-case-result">
-              <span class="tag" :class="r.firstRank ? (r.recallAtK?.['recall@5'] < 0.5 ? 'warn' : 'ok') : 'err'">
-                {{ r.firstRank ? '#' + r.firstRank : '落空' }}
+              <span class="tag" :class="caseTone(r)">
+                {{ caseTag(r) }}
               </span>
               <div class="ev-case-result-main">
                 <div class="ev-case-q">{{ r.question }}</div>
-                <div class="ev-muted">
+                <div v-if="isAnswerableResult(r)" class="ev-muted">
                   期望 {{ r.expectedCount }} 块 · 命中 {{ r.hitCount }} · recall@5 {{ fmtMetric(r.recallAtK?.['recall@5'], 2) }} · MRR {{ fmtMetric(r.mrr, 2) }}
                   <template v-if="r.judgeCovered != null"> · 充分性 {{ r.judgeCovered ? '足以回答' : '不足' }}</template>
+                </div>
+                <div v-else class="ev-muted">
+                  {{ answerabilityText(r.answerability) }} · 检索候选 {{ (r.hits || []).length }} 个
+                  · 期望行为 {{ expectedActionText(r.expectedAction) }}
                 </div>
               </div>
               <div class="ev-case-hits">
@@ -167,6 +171,20 @@
               </div>
             </div>
             <a-empty v-if="!experimentResults.length" :image="false" description="该组还没有逐题结果" />
+          </div>
+
+          <div v-if="activeLayers" class="app-card ev-segments">
+            <div class="ev-card-h">分层指标 <span class="card-sub">检索侧代理口径，无答案/越界不拉低 recall</span></div>
+            <div class="ev-layer-grid">
+              <div v-for="m in layerMeta" :key="m.key" class="ev-layer">
+                <div class="ev-layer-h">
+                  <span class="tag" :class="m.tone">{{ m.label }}</span>
+                  <span class="ev-muted">{{ activeLayers[m.key]?.caseCount || 0 }} 条</span>
+                </div>
+                <div class="ev-layer-num">{{ layerMetric(activeLayers, m) || '—' }}</div>
+                <div class="ev-muted">{{ m.metricLabel }} · {{ m.desc }}</div>
+              </div>
+            </div>
           </div>
 
           <div v-if="activeSegments?.length" class="app-card ev-segments">
@@ -204,19 +222,31 @@
 <script setup>
 // 调参实验：参数组编辑 + 运行进度 + 逐组结果 + 分段统计（从 EvaluationPage.vue 抽出）。
 // 状态经 provide('evalPageCtx') 交进来——页面持有数据与动作，本组件只负责这一屏的渲染。
-import { inject } from 'vue'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { ThunderboltOutlined } from '@ant-design/icons-vue'
-import { fmtMetric, fmtPct, num, scoreTone } from './evalFormat'
+import {
+  answerabilityText, answerabilityTone, expectedActionText,
+  fmtMetric, fmtPct, LAYER_META, layerMetric, num, scoreTone
+} from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
   activeTab, experiment, groups, experimentEstimate, runnableCount, addGroup, groupMenu, diffOf, toggleK,
   runExperiment, stopExperiment, progressPct, firstGroup, bestGroup, bestIndex, resultColumns,
   deltaOf, conclusion, experimentResults, loadExperimentResults, activeSegmentsByTag,
   activeSegmentsByKb, activeSegmentsByDocType, openCaseByQuestion,
+  activeLayers,
   caseCount, selectedCaseIds, lastRunText, cur,
   activeSegments, exportCurrentRun, openCases, overview, canWrite
 } = ctx
+
+const layerMeta = LAYER_META
+const isAnswerableResult = r => r?.answerability == null || r.answerability === 'answerable_in_scope'
+const caseTag = r => isAnswerableResult(r)
+  ? (r.firstRank ? '#' + r.firstRank : '落空')
+  : answerabilityText(r.answerability)
+const caseTone = r => isAnswerableResult(r)
+  ? (r.firstRank ? (r.recallAtK?.['recall@5'] < 0.5 ? 'warn' : 'ok') : 'err')
+  : answerabilityTone(r.answerability)
 
 </script>
 

@@ -114,6 +114,30 @@ public final class RetrievalEvalGoldenValidator {
         return false;
     }
 
+    /**
+     * qrels → 知识块相关度（gold=2 / supporting=1 / distractor=0 / forbidden=-1）。
+     * <p>无 qrels 时按期望块兜底为 gold，保证旧评估集也能算 nDCG。</p>
+     */
+    public static Map<String, Integer> relevanceOf(String qrelsJson, List<String> expected) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        JSONArray arr = JSON.parseArray(qrelsJson);
+        if (arr != null) {
+            for (int i = 0; i < arr.size(); i++) {
+                JSONObject obj = arr.getJSONObject(i);
+                if (obj == null || obj.getString("knowledgeId") == null) continue;
+                String role = obj.getString("role") == null ? "distractor" : obj.getString("role");
+                out.putIfAbsent(obj.getString("knowledgeId"),
+                        obj.getIntValue("relevance", RELEVANCE.getOrDefault(role, 0)));
+            }
+        }
+        if (out.isEmpty() && expected != null) {
+            for (String id : expected) {
+                if (id != null && !id.isBlank()) out.put(id, 2);
+            }
+        }
+        return out;
+    }
+
     public static void apply(RetrievalEvalCase target, JSONObject body, List<String> validExpected) {
         if (body == null) return;
         applyType(target, body);

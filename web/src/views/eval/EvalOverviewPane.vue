@@ -56,6 +56,20 @@
           </div>
         </div>
 
+        <div v-if="layers" class="app-card ev-segments">
+          <div class="ev-card-h">分层指标 <span class="card-sub">检索 / 拒答 / 路由 / 权限，各有独立分母</span></div>
+          <div class="ev-layer-grid">
+            <div v-for="m in layerMeta" :key="m.key" class="ev-layer">
+              <div class="ev-layer-h">
+                <span class="tag" :class="m.tone">{{ m.label }}</span>
+                <span class="ev-muted">{{ layers[m.key]?.caseCount || 0 }} 条</span>
+              </div>
+              <div class="ev-layer-num">{{ layerMetric(layers, m) || '—' }}</div>
+              <div class="ev-muted">{{ m.metricLabel }} · {{ m.desc }}</div>
+            </div>
+          </div>
+        </div>
+
         <div class="ev-grid-2">
           <div class="app-card">
             <div class="ev-card-h">质量趋势
@@ -131,14 +145,16 @@
 import { inject } from 'vue'
 import EvalTrendChart from '../eval/EvalTrendChart.vue'
 import { computed } from 'vue'
-import { fmtMetric, fmtPct, fmtTime, scoreTone, runStatusText, runPillTone } from './evalFormat'
+import { fmtMetric, fmtPct, fmtTime, LAYER_META, layerMetric, scoreTone, runStatusText, runPillTone } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
   activeTab, loading, overview, caseCount, generating, checking, generateCount, canWrite,
   health, healthDash, healthColor, healthPillTone, kpiCards, metrics, lastRunText, autoTone, autoText,
   overviewSeries, recentRuns, issueRows, switchTab, doGenerate, doHealth, openCaseByQuestion, openCases,
-  addToExperiment, openRunRow, qualityTone
+  addToExperiment, openRunRow, qualityTone, layers
 } = ctx
+
+const layerMeta = LAYER_META
 
 </script>
 

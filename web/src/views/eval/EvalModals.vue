@@ -66,6 +66,16 @@
         </div>
         <div v-if="runModal.detail.run.warning" class="ev-banner warn"><span class="tag warn">提示</span><span>{{ runModal.detail.run.warning }}</span></div>
         <div v-if="runModal.detail.run.error" class="ev-banner danger"><span class="tag err">失败</span><span>{{ runModal.detail.run.error }}</span></div>
+        <div v-if="runLayers" class="ev-layer-grid" style="margin-bottom:10px">
+          <div v-for="m in layerMeta" :key="m.key" class="ev-layer">
+            <div class="ev-layer-h">
+              <span class="tag" :class="m.tone">{{ m.label }}</span>
+              <span class="ev-muted">{{ runLayers[m.key]?.caseCount || 0 }} 条</span>
+            </div>
+            <div class="ev-layer-num">{{ layerMetric(runLayers, m) || '—' }}</div>
+            <div class="ev-muted">{{ m.metricLabel }}</div>
+          </div>
+        </div>
         <a-table size="small" row-key="name" :data-source="runModal.detail.groups || []" :columns="resultColumns"
                  :pagination="false">
           <template #bodyCell="{ column, record }">
@@ -116,8 +126,11 @@
 
 <script setup>
 // 评估页弹窗组（从 EvaluationPage.vue 抽出）：四个低频弹窗共用页面上下文，收在一处便于对齐版式。
-import { inject } from 'vue'
-import { ANSWERABILITY_OPTIONS, expectedActionText, fmtMetric, fmtPct, fmtTime, runPillTone, runStatusText } from './evalFormat'
+import { computed, inject } from 'vue'
+import {
+  ANSWERABILITY_OPTIONS, expectedActionText, fmtMetric, fmtPct, fmtTime,
+  LAYER_META, layerMetric, runPillTone, runStatusText
+} from './evalFormat'
 
 const ctx = inject('evalPageCtx')
 const {
@@ -132,6 +145,8 @@ const scopeLabel = scopeKbId => {
 }
 
 const answerabilityOptions = ANSWERABILITY_OPTIONS.map(item => ({ value: item.value, label: item.label }))
+const layerMeta = LAYER_META
+const runLayers = computed(() => runModal.detail?.groups?.[0]?.layers || null)
 const expectedActionOptions = [...new Set(ANSWERABILITY_OPTIONS.map(item => item.action))]
   .map(value => ({ value, label: expectedActionText(value) }))
 const onAnswerabilityChange = value => {

@@ -68,11 +68,13 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
   const qualityTone = computed(() => (overview.value?.qualityScore ?? 0) >= 80 ? 'ok' : (overview.value?.qualityScore ?? 0) >= 60 ? 'warn' : 'err')
   const kpiCards = computed(() => {
     const r5 = num(metrics.value['recall@5'])
+    const ndcg = num(metrics.value['nDCG@10'])
     const mrr = num(metrics.value.MRR)
     const hit = num(metrics.value.hitRate)
     const judge = overview.value?.lastRun?.groups?.[0]?.judgeScore ?? overview.value?.lastAutoReport?.judgeScore
     return [
       { key: 'r5', label: 'recall@5', value: r5 == null ? '—' : r5.toFixed(2), hint: '期望块排进前 5 的比例', delta: deltaOfMetric('recall@5') },
+      { key: 'ndcg', label: 'nDCG@10', value: ndcg == null ? '—' : ndcg.toFixed(2), hint: '按 qrels 相关度加权的排序质量', delta: deltaOfMetric('nDCG@10') },
       { key: 'mrr', label: 'MRR', value: mrr == null ? '—' : mrr.toFixed(2), hint: '首个期望块排名倒数', delta: deltaOfMetric('MRR') },
       { key: 'hit', label: '命中率', value: fmtPct(hit), hint: '没有完全落空的题占比', delta: deltaOfMetric('hitRate') },
       { key: 'judge', label: '答案充分率', value: judge == null ? '—' : fmtPct(judge), hint: '资料足以直接回答', delta: null }
@@ -90,9 +92,12 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
   }
   const overviewSeries = [
     { key: 'recall5', label: 'recall@5', color: '#2e6be6' },
+    { key: 'ndcg10', label: 'nDCG@10', color: '#5aa9a3' },
     { key: 'mrr', label: 'MRR', color: '#8fb3ef' },
     { key: 'hitRate', label: '命中率', color: '#c9a25a' }
   ]
+  const layers = computed(() =>
+    overview.value?.lastRun?.groups?.[0]?.layers || overview.value?.lastAutoReport?.layers || null)
   const recentRuns = computed(() => (overview.value?.trend || []).slice(-5).reverse())
   const issueRows = computed(() => {
     const issues = overview.value?.issues || {}
@@ -134,7 +139,7 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
   return {
     setInfo, caseCount, metrics, baselineMetrics, latestRunId, lastRunText,
     autoTone, autoText, health, healthDash, healthColor, healthPillTone, qualityTone,
-    kpiCards, overviewSeries, recentRuns, issueRows, setSourceText, modelLabel,
+    kpiCards, overviewSeries, layers, recentRuns, issueRows, setSourceText, modelLabel,
     tabs, scopeOptions
   }
 }
@@ -157,7 +162,8 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
     return [
       { key: 'all', label: '全部', count: c.all || 0 },
       { key: 'pending', label: '待确认', count: c.pending || 0 },
-      { key: 'runnable', label: '可运行', count: c.runnable || 0 },
+      { key: 'evaluable', label: '可评估', count: c.evaluable || 0 },
+      { key: 'runnable', label: '有答案可跑', count: c.runnable || 0 },
       { key: 'answerable_in_scope', label: '有答案', count: c.answerable_in_scope || 0 },
       { key: 'unanswerable_in_scope', label: '同域无答案', count: c.unanswerable_in_scope || 0 },
       { key: 'out_of_scope', label: '越界', count: c.out_of_scope || 0 },

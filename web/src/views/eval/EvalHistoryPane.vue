@@ -25,6 +25,7 @@
             <template v-else-if="column.key === 'set'">v{{ record.setVersion ?? '—' }}</template>
             <template v-else-if="column.key === 'group'">{{ record.bestGroupName || '当前配置' }}</template>
             <template v-else-if="column.key === 'recall5'">{{ fmtMetric(record.metrics?.['recall@5'], 3) }}</template>
+            <template v-else-if="column.key === 'ndcg10'">{{ fmtMetric(record.metrics?.['nDCG@10'], 3) }}</template>
             <template v-else-if="column.key === 'mrr'">{{ fmtMetric(record.metrics?.MRR, 3) }}</template>
             <template v-else-if="column.key === 'hit'">{{ fmtPct(record.metrics?.hitRate) }}</template>
             <template v-else-if="column.key === 'status'">

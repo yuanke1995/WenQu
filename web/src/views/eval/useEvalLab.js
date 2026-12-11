@@ -8,7 +8,7 @@
 import { computed, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { startEvalRun, getEvalRun, getEvalRunResults, cancelEvalRun } from '../../api'
-import { defaultGroup, groupDiff, isEvalCaseRunnable, num, PRESETS } from './evalFormat'
+import { defaultGroup, groupDiff, isEvalCaseEvaluable, num, PRESETS } from './evalFormat'
 
 /**
  * 运行与轮询：启动实验、轮询进度、拉逐组结果、取消。
@@ -51,7 +51,7 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
       })
       if (r.success) {
         if (r.data.skippedCount > 0) {
-          message.info(`已跳过 ${r.data.skippedCount} 条待确认或非「有答案」用例`)
+          message.info(`已跳过 ${r.data.skippedCount} 条待确认或已停用用例`)
         }
         experiment.runId = r.data.runId
         experiment.detail = null
@@ -168,15 +168,16 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
     const total = experiment.scope === 'selected' ? selectedCaseIds.value.length
       : experiment.scope === 'miss' ? (overview.value?.issues?.miss?.length || 0) : caseCount.value
     const runnable = experiment.scope === 'full'
-      ? Math.min(total, num(overview.value?.runnableCount) ?? total)
+      ? Math.min(total, num(overview.value?.evaluableCount) ?? num(overview.value?.runnableCount) ?? total)
       : total
     const skipped = experiment.scope === 'full' ? Math.max(0, total - runnable) : 0
     const gs = groups.value.filter(g => g.enabled !== false).length
     return `${gs} 组 × ${runnable} 条可执行`
-      + (skipped ? `（${skipped} 条待确认/非有答案将跳过）` : '')
+      + (skipped ? `（${skipped} 条待确认/停用将跳过）` : '')
       + ' · 参数覆盖仅本次实验'
   })
-  const runnableCount = computed(() => Math.max(0, num(overview.value?.runnableCount) ?? caseCount.value))
+  const runnableCount = computed(() => Math.max(0,
+    num(overview.value?.evaluableCount) ?? num(overview.value?.runnableCount) ?? caseCount.value))
 
   const runner = createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, loadOverview, loadHistory })
 
@@ -199,6 +200,7 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
     ]
     ks.forEach(k => cols.push({ title: `recall@${k}`, key: `recall@${k}`, metric: `recall@${k}`, ci: true, width: 92 }))
     cols.push(
+      { title: 'nDCG@10', key: 'nDCG@10', metric: 'nDCG@10', ci: false, width: 88 },
       { title: 'MRR', key: 'MRR', metric: 'MRR', ci: true, width: 84 },
       { title: '命中率', key: 'hitRate', metric: 'hitRate', ci: false, width: 84 },
       { title: '充分率', key: 'judgeScore', width: 80 },
@@ -236,6 +238,9 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
   const experimentResults = computed(() => {
     const rows = (experiment.results || []).slice()
     rows.sort((a, b) => {
+      const aa = a.answerability == null || a.answerability === 'answerable_in_scope'
+      const ba = b.answerability == null || b.answerability === 'answerable_in_scope'
+      if (aa !== ba) return aa ? -1 : 1
       const ra = a.firstRank || 0
       const rb = b.firstRank || 0
       if (ra === 0 && rb !== 0) return -1
@@ -248,6 +253,11 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
   const activeSegmentsByTag = computed(() => activeSegments.value?.byTag || [])
   const activeSegmentsByKb = computed(() => activeSegments.value?.byKb || [])
   const activeSegmentsByDocType = computed(() => activeSegments.value?.byDocType || [])
+  const activeLayers = computed(() => {
+    const gs = experiment.detail?.groups || []
+    const g = gs.find(x => x.name === experiment.group) || gs[0]
+    return g?.layers || null
+  })
 
   /** 把某条用例加进「选中范围」并切到实验页签 */
   function addToExperiment(caseId) {
@@ -260,8 +270,8 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
     return true
   }
   function runOneCase(record) {
-    if (!isEvalCaseRunnable(record)) {
-      message.warning('该用例尚不可运行：请先人工确认标签，且类型必须为「有答案」')
+    if (!isEvalCaseEvaluable(record)) {
+      message.warning('该用例尚不可运行：请先人工确认标签（待复核/停用不参与运行）')
       return false
     }
     if (!selectedCaseIds.value.includes(record.id)) selectedCaseIds.value.push(record.id)
@@ -274,6 +284,7 @@ export function useEvalLab({ curCfg, setInfo, caseCount, overview, selectedCaseI
     ...runner,
     progressPct, firstGroup, bestGroup, bestIndex, resultColumns, deltaOf, conclusion,
     experimentResults, activeSegments, activeSegmentsByTag, activeSegmentsByKb, activeSegmentsByDocType,
+    activeLayers,
     addToExperiment, runSelectedCases, runOneCase
   }
 }

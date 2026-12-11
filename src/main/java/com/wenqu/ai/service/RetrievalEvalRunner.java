@@ -171,10 +171,13 @@ public class RetrievalEvalRunner {
         for (RetrievalEvalCase c : caseEntities) caseById.put(c.getId(), c);
 
         List<RetrievalEvaluationService.EvalCase> cases = caseEntities.stream()
-                .filter(RetrievalEvalCasePolicy::isRunnable)
+                .filter(RetrievalEvalCasePolicy::isEvaluable)
                 .map(c -> new RetrievalEvaluationService.EvalCase(
                         c.getId(), c.getQuestion(),
-                        officialExpected(c), c.getNote()))
+                        officialExpected(c), c.getNote(),
+                        c.getAnswerability(), c.getExpectedAction(),
+                        RetrievalEvalGoldenValidator.relevanceOf(c.getQrelsJson(),
+                                officialExpected(c))))
                 .toList();
         RetrievalEvaluationService.Revalidated revalidated = evaluationService.revalidateExpected(cases);
         List<RetrievalEvaluationService.EvalCase> liveCases = revalidated.cases();
@@ -256,9 +259,18 @@ public class RetrievalEvalRunner {
             summary.put("timedOut", exec.timedOut());
             summary.put("error", exec.error());
             if (exec.result() != null) {
+                List<RetrievalEvaluationService.CaseResult> ciCases = exec.result().cases().stream()
+                        .filter(c -> {
+                            RetrievalEvalCase source = caseById.get(c.id());
+                            return source == null || "answerable_in_scope".equals(
+                                    source.getAnswerability() == null ? "answerable_in_scope" : source.getAnswerability());
+                        })
+                        .toList();
                 summary.put("metrics", exec.result().metrics());
                 summary.put("caseCount", exec.result().cases().size());
-                summary.put("ci", RetrievalEvalMetrics.bootstrapCi(exec.result().cases(), ks, 400));
+                summary.put("retrievalCaseCount", ciCases.size());
+                summary.put("layers", exec.result().layers());
+                summary.put("ci", RetrievalEvalMetrics.bootstrapCi(ciCases, ks, 400));
                 summary.put("judgeScore", exec.judgeScore());
                 Map<String, Object> seg = new LinkedHashMap<>();
                 seg.put("byTag", RetrievalEvalMetrics.segments(exec.result().cases(), caseToTag, ks));
@@ -336,6 +348,8 @@ public class RetrievalEvalRunner {
                 m.put("docId", h.docId());
                 m.put("title", h.title());
                 m.put("score", h.score());
+                m.put("rerankScore", h.rerankScore());
+                m.put("kbId", h.kbId());
                 return m;
             }).toList()));
             r.setRecallJson(JSON.toJSONString(c.recallAtK()));

@@ -39,6 +39,7 @@ export function useEvalHistory({ setInfo, overview, selectedCaseIds, experimentR
   const historySeries = computed(() => {
     const map = {
       recall5: { key: 'recall5', label: 'recall@5', color: '#2e6be6' },
+      ndcg10: { key: 'ndcg10', label: 'nDCG@10', color: '#5aa9a3' },
       mrr: { key: 'mrr', label: 'MRR', color: '#8fb3ef' },
       hitRate: { key: 'hitRate', label: '命中率', color: '#c9a25a' }
     }
@@ -47,6 +48,7 @@ export function useEvalHistory({ setInfo, overview, selectedCaseIds, experimentR
   const historyChartRows = computed(() => (history.rows || []).slice().reverse().map(r => ({
     time: r.createTime,
     recall5: r.metrics?.['recall@5'],
+    ndcg10: r.metrics?.['nDCG@10'],
     mrr: r.metrics?.MRR,
     hitRate: r.metrics?.hitRate
   })))

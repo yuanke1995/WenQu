@@ -7,6 +7,7 @@
  * @property {string} [id]
  * @property {string} [question]
  * @property {string[]} [expectedKnowledgeIds]
+ * @property {string} [answerability]
  * @property {{ id?: string, title?: string, missing?: boolean }[]} [expectedTitles]
  * @property {{ knowledgeId?: string, relevance?: number, role?: string }[]} [qrels]
  */
@@ -51,6 +52,9 @@ export function pickCaseResult (rows, record) {
  */
 export function hitRows (result, record) {
   const expected = new Set((record?.expectedKnowledgeIds || []).filter(Boolean))
+  const forbidden = new Set((record?.qrels || [])
+    .filter(q => q && q.role === 'forbidden' && q.knowledgeId)
+    .map(q => q.knowledgeId))
   const expectedTitles = new Set((record?.expectedTitles || []).map(t => t.title).filter(Boolean))
   return (result?.hits || []).map((hit, index) => {
     const id = hit.knowledgeId || hit.id || ''
@@ -63,6 +67,7 @@ export function hitRows (result, record) {
       title,
       score: typeof hit.score === 'number' ? hit.score : null,
       expected: isExpected,
+      forbidden: forbidden.has(id),
       sameTitle: !isExpected && expectedTitles.has(title)
     }
   })
@@ -103,10 +108,26 @@ function titleOf (record, id) {
 /**
  * 诊断结论：只描述检索层事实，不把「检索到块」误说成「答案正确」。
  * @param {EvalResultLike|null|undefined} result
+ * @param {EvalCaseLike|null|undefined} [record]
  */
-export function diagnosisSummary (result) {
+export function diagnosisSummary (result, record) {
   if (!result) return { tone: 'grey', label: '无运行结果', text: '最近一次运行没有这条题的结果' }
   if (result.error) return { tone: 'err', label: '执行失败', text: result.error }
+  const type = record?.answerability || 'answerable_in_scope'
+  if (type !== 'answerable_in_scope') {
+    const hits = (result.hits || []).length || Number(result.hitCount || 0)
+    const label = {
+      unanswerable_in_scope: '同域无答案',
+      out_of_scope: '越界题',
+      permission_denied: '权限题',
+      false_premise: '前提错误题'
+    }[type] || '非检索题'
+    return {
+      tone: hits ? 'warn' : 'ok',
+      label,
+      text: `检索候选 ${hits} 个；拒答 / 路由 / 泄漏结论需结合答案链路，不按 recall 判失败`
+    }
+  }
   const hitCount = Number(result.hitCount || 0)
   if (!hitCount) return { tone: 'err', label: '检索落空', text: '前 K 条没有命中任何期望块' }
   const recall5 = Number(result.recallAtK?.['recall@5'] || 0)

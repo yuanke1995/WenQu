@@ -46,7 +46,17 @@ public class RetrievalEvaluationService {
 
     // ==================== 数据模型 ====================
 
-    public record EvalCase(String id, String question, List<String> expectedKnowledgeIds, String note) {}
+    public record EvalCase(String id, String question, List<String> expectedKnowledgeIds, String note,
+                           String answerability, String expectedAction,
+                           Map<String, Integer> relevance) {
+        public EvalCase(String id, String question, List<String> expectedKnowledgeIds, String note) {
+            this(id, question, expectedKnowledgeIds, note, "answerable_in_scope", "answer", Map.of());
+        }
+
+        public boolean answerable() {
+            return answerability == null || "answerable_in_scope".equals(answerability);
+        }
+    }
 
     /** 评估集（staleExpected=生成时剔除的已失效期望知识块数，供判断标签质量） */
     public record EvalSet(int version, String generatedAt, List<EvalCase> cases, int staleExpected) {}
@@ -72,14 +82,24 @@ public class RetrievalEvaluationService {
         }
     }
 
-    public record HitInfo(String knowledgeId, String docId, String title, double score) {}
+    public record HitInfo(String knowledgeId, String docId, String title, double score,
+                          Double rerankScore, String kbId) {
+        public HitInfo(String knowledgeId, String docId, String title, double score) {
+            this(knowledgeId, docId, title, score, null, null);
+        }
+    }
 
     public record CaseResult(String id, String question, List<String> expected,
                              List<HitInfo> hits, Map<String, Double> recallAtK, double mrr,
-                             int firstRank, Map<String, Integer> hitRanks) {}
+                             int firstRank, Map<String, Integer> hitRanks,
+                             int gateKept, boolean lowConfidence) {}
 
     public record GroupResult(String name, String mode, EvalParams params,
-                              Map<String, Double> metrics, List<CaseResult> cases) {}
+                              Map<String, Double> metrics, List<CaseResult> cases,
+                              Map<String, Object> layers) {}
+
+    /** 单题检索结果 + 生产检索门判定（gateKept=过门候选数，lowConfidence=仅 top1 保底）。 */
+    public record SearchOutcome(List<HitInfo> hits, int gateKept, boolean lowConfidence) {}
 
     public record EvalResult(List<GroupResult> groups, List<Integer> kList,
                              Map<String, Object> deprecatedCheck, List<String> timedOutGroups, long elapsedMs,
@@ -203,8 +223,12 @@ public class RetrievalEvaluationService {
             com.wenqu.ai.model.RetrievalEvalSet set = catalogService.activeSet(null);
             if (set == null) return new EvalSet(1, "", List.of(), 0);
             List<EvalCase> cases = catalogService.casesOf(set.getId(), 1).stream()
+                    .filter(c -> c.getNeedsReview() != null && Integer.valueOf(0).equals(c.getNeedsReview()))
                     .map(c -> new EvalCase(c.getId(), c.getQuestion(),
-                            catalogService.parseIds(c.getExpectedKnowledgeIds()), c.getNote()))
+                            catalogService.parseIds(c.getExpectedKnowledgeIds()), c.getNote(),
+                            c.getAnswerability(), c.getExpectedAction(),
+                            RetrievalEvalGoldenValidator.relevanceOf(c.getQrelsJson(),
+                                    catalogService.parseIds(c.getExpectedKnowledgeIds()))))
                     .toList();
             String generatedAt = set.getGeneratedAt() == null ? ""
                     : set.getGeneratedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -343,7 +367,8 @@ public class RetrievalEvaluationService {
                     skipped++;
                     continue;
                 }
-                validCases.add(new EvalCase(c.id(), c.question(), valid, c.note()));
+                validCases.add(new EvalCase(c.id(), c.question(), valid, c.note(),
+                        c.answerability(), c.expectedAction(), c.relevance()));
             }
             return new Revalidated(validCases, stale, skipped);
         } catch (Exception e) {
@@ -364,33 +389,60 @@ public class RetrievalEvaluationService {
         List<CaseResult> caseResults = new ArrayList<>();
         for (EvalCase c : cases) {
             if ((cancelled != null && cancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()) break;
-            List<HitInfo> hits = searchHits(c.question(), params.mode(), scopeKbIds);
+            SearchOutcome outcome = searchHitsWithGate(c.question(), params.mode(), scopeKbIds);
+            List<HitInfo> hits = outcome.hits();
             // 弃用断言：命中里出现已弃用文档的知识块 → violation
             for (HitInfo h : hits) {
                 if (deprecatedIds.contains(h.knowledgeId())) {
                     violations.add(c.id() + "(" + truncate(c.question(), 30) + ") 命中已弃用知识块 " + h.knowledgeId());
                 }
             }
-            CaseResult result = computeCase(c, hits, ks);
+            CaseResult result = computeCase(c, hits, outcome.gateKept(), outcome.lowConfidence(), ks);
             caseResults.add(result);
             if (onCase != null) onCase.accept(result);
         }
-        return new GroupResult(params.name(), params.mode(), params, computeMetrics(caseResults, ks), caseResults);
+        return new GroupResult(params.name(), params.mode(), params,
+                computeMetrics(cases, caseResults, ks), caseResults,
+                RetrievalEvalLayerMetrics.build(cases, caseResults, ks));
     }
 
     /** 执行检索（normal 单路 / multi 多路合并），可选重排 */
     private List<HitInfo> searchHits(String question, String mode, java.util.Collection<String> scopeKbIds) {
+        return toHitInfos(rerankRaw(question, mode, scopeKbIds));
+    }
+
+    /** 评估运行口径：检索 + 重排 + 生产检索门判定（门只用于分层代理指标，不改 recall 的命中面）。 */
+    private SearchOutcome searchHitsWithGate(String question, String mode, java.util.Collection<String> scopeKbIds) {
+        List<HybridRetrievalService.Hit> merged = rerankRaw(question, mode, scopeKbIds);
+        boolean rerankActive = merged.stream().anyMatch(h -> h.rerankScore() != null);
+        RetrievalGate.Result gate = RetrievalGate.applyPerKb(merged, rerankActive, kbRetrievalParams::forKb);
+        return new SearchOutcome(toHitInfos(merged), gate.kept().size(), gate.lowConfidence());
+    }
+
+    private List<HybridRetrievalService.Hit> rerankRaw(String question, String mode,
+                                                      java.util.Collection<String> scopeKbIds) {
         List<HybridRetrievalService.Hit> merged;
         if ("multi".equalsIgnoreCase(mode)) {
             merged = multiSearch(question, scopeKbIds);
         } else {
             merged = retrievalService.search(question, null, scopeKbIds);
         }
-        return rerankForEval(merged, question);
+        return rerankHits(merged, question);
+    }
+
+    private List<HitInfo> toHitInfos(List<HybridRetrievalService.Hit> merged) {
+        return merged.stream()
+                .map(h -> new HitInfo(h.knowledgeId(), h.docId(), h.title(), h.score(),
+                        h.rerankScore(), h.kbId()))
+                .toList();
     }
 
     /** 评估口径的重排 + HitInfo 投影（与生产同源：库绑了模型才重排，失败回退融合分） */
     private List<HitInfo> rerankForEval(List<HybridRetrievalService.Hit> merged, String query) {
+        return toHitInfos(rerankHits(merged, query));
+    }
+
+    private List<HybridRetrievalService.Hit> rerankHits(List<HybridRetrievalService.Hit> merged, String query) {
         try {
             final List<HybridRetrievalService.Hit> candidates = merged;
             List<String> hitKbIds = candidates.stream().map(HybridRetrievalService.Hit::kbId).toList();
@@ -400,9 +452,7 @@ public class RetrievalEvaluationService {
         } catch (Exception e) {
             log.debug("[Eval] 重排失败回退: {}", e.getMessage());
         }
-        return merged.stream()
-                .map(h -> new HitInfo(h.knowledgeId(), h.docId(), h.title(), h.score()))
-                .toList();
+        return merged;
     }
 
     /** 深度思考多路近似：确定性拆子问题后委托生产入口 searchMulti（并行 + 超时降级 + 多路共识加分）。
@@ -496,8 +546,8 @@ public class RetrievalEvaluationService {
             d.put("rewriteRecall5", rr.recallAtK().get("recall@5"));
             detail.add(d);
         }
-        Map<String, Double> bm = computeMetrics(baseline, ks);
-        Map<String, Double> rm = computeMetrics(rewritten, ks);
+        Map<String, Double> bm = computeMetrics(cases, baseline, ks);
+        Map<String, Double> rm = computeMetrics(cases, rewritten, ks);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("sessionId", sessionId);
         out.put("caseCount", cases.size());
@@ -530,6 +580,11 @@ public class RetrievalEvaluationService {
     }
 
     private CaseResult computeCase(EvalCase c, List<HitInfo> hits, List<Integer> ks) {
+        return computeCase(c, hits, hits.size(), false, ks);
+    }
+
+    private CaseResult computeCase(EvalCase c, List<HitInfo> hits, int gateKept,
+                                   boolean lowConfidence, List<Integer> ks) {
         Set<String> expected = new HashSet<>(c.expectedKnowledgeIds());
         Map<String, Double> recallAtK = new LinkedHashMap<>();
         for (int k : ks) {
@@ -553,20 +608,36 @@ public class RetrievalEvaluationService {
             }
         }
         return new CaseResult(c.id(), c.question(), c.expectedKnowledgeIds(), hits, recallAtK, mrr,
-                firstRank, hitRanks);
+                firstRank, hitRanks, gateKept, lowConfidence);
     }
 
-    private Map<String, Double> computeMetrics(List<CaseResult> caseResults, List<Integer> ks) {
+    private Map<String, Double> computeMetrics(List<EvalCase> cases, List<CaseResult> caseResults,
+                                               List<Integer> ks) {
         Map<String, Double> metrics = new LinkedHashMap<>();
-        if (caseResults.isEmpty()) return metrics;
+        Map<String, EvalCase> caseById = new HashMap<>();
+        for (EvalCase c : cases) caseById.put(c.id(), c);
+        List<CaseResult> answerable = caseResults.stream()
+                .filter(r -> {
+                    EvalCase c = caseById.get(r.id());
+                    return c == null || c.answerable();
+                })
+                .toList();
+        if (answerable.isEmpty()) return metrics;
         for (int k : ks) {
-            double avg = caseResults.stream().mapToDouble(c -> c.recallAtK().getOrDefault("recall@" + k, 0.0)).average().orElse(0);
+            double avg = answerable.stream().mapToDouble(c -> c.recallAtK().getOrDefault("recall@" + k, 0.0)).average().orElse(0);
             metrics.put("recall@" + k, round3(avg));
         }
-        double avgMrr = caseResults.stream().mapToDouble(CaseResult::mrr).average().orElse(0);
+        double avgMrr = answerable.stream().mapToDouble(CaseResult::mrr).average().orElse(0);
         metrics.put("MRR", round3(avgMrr));
-        long hitCases = caseResults.stream().filter(c -> c.mrr() > 0).count();
-        metrics.put("hitRate", round3((double) hitCases / caseResults.size()));
+        long hitCases = answerable.stream().filter(c -> c.mrr() > 0).count();
+        metrics.put("hitRate", round3((double) hitCases / answerable.size()));
+        double ndcg = answerable.stream()
+                .mapToDouble(r -> {
+                    EvalCase c = caseById.get(r.id());
+                    return c == null ? 0 : RetrievalEvalMetrics.ndcgAtK(r, c.relevance(), 10);
+                })
+                .average().orElse(0);
+        metrics.put("nDCG@10", round3(ndcg));
         return metrics;
     }
 
@@ -615,7 +686,7 @@ public class RetrievalEvaluationService {
             if (set.cases().isEmpty()) {
                 report.put("status", "empty");
                 report.put("caseCount", 0);
-                report.put("message", "评估集为空：先在「检索评估」页生成评估集，自动体检才会生效");
+                report.put("message", "评估集没有已确认用例：先在诊断台完成人工确认（待复核题不参与体检）");
             } else {
                 // 单组"当前配置"（null 覆盖 = 完全跟随线上参数），固定 k=5/10 控制耗时
                 EvalResult result = run(set.cases(), null, List.of(5, 10));
@@ -628,10 +699,12 @@ public class RetrievalEvaluationService {
                     report.put("status", "ok");
                     report.put("caseCount", group.cases().size());
                     report.put("metrics", metrics);
+                    report.put("layers", group.layers());
                     // LLM 评判检索充分性（可选增强，eval.judgeEnabled；对每个 case 判 top 命中是否足以回答）
                     if (configService.getBoolean("eval.judgeEnabled")) {
                         try {
-                            Double coverage = judgeCoverage(set.cases());
+                            Double coverage = judgeCoverage(set.cases().stream()
+                                    .filter(EvalCase::answerable).toList());
                             if (coverage != null) report.put("judgeScore", coverage);
                         } catch (Exception e) {
                             log.warn("[Eval] 检索充分性评判失败: {}", e.getMessage());
@@ -839,15 +912,19 @@ public class RetrievalEvaluationService {
     public synchronized boolean startAnswerEval(int caseCount, List<String> caseIds) {
         if (answerRun.get() != null && !answerRun.get().finished) return false;
         EvalSet set = load();
-        if (set.cases().isEmpty()) throw new com.wenqu.ai.common.BizException("评估集为空，请先生成评估集");
+        if (set.cases().isEmpty()) {
+            throw new com.wenqu.ai.common.BizException("评估集没有已确认用例，请先在诊断台完成人工确认");
+        }
         String judgeModel = configService.get("eval.judgeModel");
         if (judgeModel == null || judgeModel.isBlank()) {
             throw new com.wenqu.ai.common.BizException("未配置评判模型 eval.judgeModel（设置页 · 定时任务 · 评估），答案级评测无法运行");
         }
         String answerModelCfg = configService.get("eval.judgeModel");
         final String answerModel = answerModelCfg == null || answerModelCfg.isBlank() ? judgeModel : answerModelCfg;
-        List<EvalCase> selected = caseIds == null || caseIds.isEmpty() ? set.cases()
-                : set.cases().stream().filter(c -> caseIds.contains(c.id())).toList();
+        // 答案级评测只对「有答案」题有意义：无答案/越界题的期望行为不是生成答案
+        List<EvalCase> answerable = set.cases().stream().filter(EvalCase::answerable).toList();
+        List<EvalCase> selected = caseIds == null || caseIds.isEmpty() ? answerable
+                : answerable.stream().filter(c -> caseIds.contains(c.id())).toList();
         if (selected.isEmpty()) throw new com.wenqu.ai.common.BizException("所选用例不存在或已停用");
         List<EvalCase> cases = selected.subList(0,
                 Math.min(Math.min(Math.max(1, caseCount), ANSWER_EVAL_MAX_CASES), selected.size()));

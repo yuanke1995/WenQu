@@ -21,10 +21,18 @@
         <a-alert v-if="diagnosis.result?.error" type="error" show-icon :message="diagnosis.result.error" style="margin:10px 0" />
 
         <div class="ev-diag-metrics">
-          <div><span>recall@5</span><b>{{ fmtMetric(diagnosis.result?.recallAtK?.['recall@5'], 2) }}</b></div>
-          <div><span>MRR</span><b>{{ fmtMetric(diagnosis.result?.mrr, 2) }}</b></div>
-          <div><span>首个命中</span><b>{{ diagnosis.result?.firstRank ? '#' + diagnosis.result.firstRank : '未命中' }}</b></div>
-          <div><span>期望 / 命中</span><b>{{ diagnosis.result?.expectedCount ?? recordExpectedCount }} / {{ diagnosis.result?.hitCount ?? 0 }}</b></div>
+          <template v-if="isAnswerable">
+            <div><span>recall@5</span><b>{{ fmtMetric(diagnosis.result?.recallAtK?.['recall@5'], 2) }}</b></div>
+            <div><span>MRR</span><b>{{ fmtMetric(diagnosis.result?.mrr, 2) }}</b></div>
+            <div><span>首个命中</span><b>{{ diagnosis.result?.firstRank ? '#' + diagnosis.result.firstRank : '未命中' }}</b></div>
+            <div><span>期望 / 命中</span><b>{{ diagnosis.result?.expectedCount ?? recordExpectedCount }} / {{ diagnosis.result?.hitCount ?? 0 }}</b></div>
+          </template>
+          <template v-else>
+            <div><span>题目类型</span><b>{{ answerabilityText(diagnosis.record.answerability) }}</b></div>
+            <div><span>期望行为</span><b>{{ expectedActionText(diagnosis.record.expectedAction) }}</b></div>
+            <div><span>检索候选</span><b>{{ (diagnosis.result?.hits || []).length }}</b></div>
+            <div><span>禁止块命中</span><b>{{ forbiddenHitCount }}</b></div>
+          </template>
         </div>
 
         <div class="ev-diag-block">
@@ -47,6 +55,7 @@
               <span class="ev-diag-main">{{ h.title }}<i class="ev-diag-id">{{ shortId(h.id) }}</i></span>
               <span class="ev-muted">{{ h.score == null ? '—' : h.score.toFixed(3) }}</span>
               <span v-if="h.expected" class="tag ok">期望</span>
+              <span v-else-if="h.forbidden" class="tag err">禁止</span>
               <span v-else-if="h.sameTitle" class="tag warn">同名不同块</span>
             </div>
           </div>
@@ -84,8 +93,11 @@ const { diagnosis, canWrite, openCase, addToExperiment } = ctx
 
 const hits = computed(() => hitRows(diagnosis.result, diagnosis.record))
 const qrels = computed(() => qrelRows(diagnosis.record))
-const summary = computed(() => diagnosisSummary(diagnosis.result))
+const summary = computed(() => diagnosisSummary(diagnosis.result, diagnosis.record))
 const recordExpectedCount = computed(() => (diagnosis.record?.expectedKnowledgeIds || []).length)
+const isAnswerable = computed(() => !diagnosis.record?.answerability
+  || diagnosis.record.answerability === 'answerable_in_scope')
+const forbiddenHitCount = computed(() => hits.value.filter(h => h.forbidden).length)
 
 function qrelTone (role) {
   if (role === 'gold') return 'ok'

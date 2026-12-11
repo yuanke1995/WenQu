@@ -35,6 +35,33 @@ public final class RetrievalEvalMetrics {
     }
 
     /**
+     * nDCG@k：按 qrels 相关度（gold=2 / supporting=1 / distractor=0）计算折扣累计收益。
+     * <p>IDCG 只取该题 qrels 中的正相关块；负相关（forbidden）按 0 处理，不进入增益。
+     * 没有正相关标签的题不参与该指标（返回 0，由调用方决定是否计入分母）。</p>
+     */
+    public static double ndcgAtK(RetrievalEvaluationService.CaseResult c,
+                                 Map<String, Integer> relevanceById, int k) {
+        if (c == null || k <= 0 || relevanceById == null || relevanceById.isEmpty()) return 0;
+        double dcg = 0;
+        List<Integer> ideal = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : relevanceById.entrySet()) {
+            if (e.getValue() != null && e.getValue() > 0) ideal.add(e.getValue());
+        }
+        if (ideal.isEmpty()) return 0;
+        for (int i = 0; i < Math.min(k, c.hits().size()); i++) {
+            int rel = Math.max(0, relevanceById.getOrDefault(
+                    c.hits().get(i).knowledgeId(), 0));
+            dcg += (Math.pow(2, rel) - 1) / (Math.log(i + 2) / Math.log(2));
+        }
+        ideal.sort(Comparator.reverseOrder());
+        double idcg = 0;
+        for (int i = 0; i < Math.min(k, ideal.size()); i++) {
+            idcg += (Math.pow(2, ideal.get(i)) - 1) / (Math.log(i + 2) / Math.log(2));
+        }
+        return idcg <= 0 ? 0 : round3(dcg / idcg);
+    }
+
+    /**
      * 每个指标 95% bootstrap 置信区间（下界/上界）。
      * iterations 取 400：25 条样本下足够稳定，又不至于拖慢一次 8 组实验。
      */

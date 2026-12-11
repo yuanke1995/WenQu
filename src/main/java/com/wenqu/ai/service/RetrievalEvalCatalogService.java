@@ -105,11 +105,13 @@ public class RetrievalEvalCatalogService {
         int verified = 0;
         int confirmed = 0;
         int runnable = 0;
+        int evaluable = 0;
         int withExpected = 0;
         for (RetrievalEvalCase c : cases) {
             if (c.getHumanVerified() != null && c.getHumanVerified() == 1) verified++;
             if (isConfirmed(c)) confirmed++;
             if (RetrievalEvalCasePolicy.isRunnable(c)) runnable++;
+            if (RetrievalEvalCasePolicy.isEvaluable(c)) evaluable++;
             List<String> ids = parseIds(c.getExpectedKnowledgeIds());
             if (!ids.isEmpty()) withExpected++;
             stale += (int) ids.stream().filter(id -> !existing.contains(id)).count();
@@ -120,6 +122,7 @@ public class RetrievalEvalCatalogService {
         out.put("verifiedCount", verified);
         out.put("confirmedCount", confirmed);
         out.put("runnableCount", runnable);
+        out.put("evaluableCount", evaluable);
         out.put("reviewCount", Math.max(0, cases.size() - confirmed));
         out.put("weakCount", Math.max(0, cases.size() - verified));
         out.put("withExpectedCount", withExpected);

@@ -28,7 +28,7 @@
           <a-input v-model:value="caseState.keyword" size="small" allow-clear placeholder="搜索问题 / 期望知识块…"
                    class="ev-search" @press-enter="loadCases(1)" @change="onCaseSearchChange" />
           <span class="ev-sp"></span>
-          <div class="ev-case-tags">只有“已确认 + 有答案 + 启用”的题可运行并进入官方 recall / MRR</div>
+          <div class="ev-case-tags">已确认 + 启用的题可运行；有答案题进 recall / MRR，无答案/越界/权限题进各自分层</div>
           <button v-if="canWrite" class="app-btn ghost" :disabled="generating" @click="doGenerate(false)">
             {{ generating ? '生成中…' : '重新生成评估集' }}
           </button>
@@ -81,7 +81,7 @@
               <button class="app-link-btn" @click="openDiagnosis(record)">诊断</button>
               <a-tooltip :title="caseRunHint(record)">
                 <span>
-                  <button class="app-link-btn" :disabled="!isEvalCaseRunnable(record)"
+                  <button class="app-link-btn" :disabled="!isEvalCaseEvaluable(record)"
                           @click="runOneCase(record)">运行</button>
                 </span>
               </a-tooltip>
@@ -104,7 +104,7 @@
 import { inject } from 'vue'
 import {
   answerabilityText, answerabilityTone, expectedActionText,
-  fmtMetric, fmtPct, fmtTime, isEvalCaseRunnable, sourceText, sourceTone, qualityText, qualityTagTone
+  fmtMetric, fmtPct, fmtTime, isEvalCaseEvaluable, sourceText, sourceTone, qualityText, qualityTagTone
 } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
@@ -116,7 +116,7 @@ const {
 const caseRunHint = record => {
   if (record?.enabled === 0) return '用例已停用，请编辑启用后再运行'
   if (record?.needsReview !== 0) return '待人工确认：编辑勾选“人工确认标签”并取消“待人工复核”后可运行'
-  if (record?.answerability !== 'answerable_in_scope') return '只有“有答案”用例进入 recall / MRR 运行'
+  if (record?.answerability !== 'answerable_in_scope') return '进入拒答/路由/权限分层，不进入 recall 分母'
   return '运行这条用例'
 }
 
