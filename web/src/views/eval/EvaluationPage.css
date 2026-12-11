@@ -105,6 +105,8 @@
 .ev-chip { font-family: var(--font); font-size: 11px; color: var(--app-text2); background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 999px; padding: 2px 9px; cursor: pointer; white-space: nowrap; }
 .ev-chip b { font-weight: 600; color: var(--app-text); margin-left: 2px; }
 .ev-chip.on { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); font-weight: 600; }
+.ev-more-menu { min-width: 168px; }
+.ev-more-count { float: right; margin-left: 18px; color: var(--app-text3); font-size: 11px; }
 .ev-search { width: 230px; }
 .ev-case-q { font-size: 12px; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-case-tags { margin-top: 3px; }

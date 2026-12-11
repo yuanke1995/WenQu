@@ -180,7 +180,6 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
       { key: 'miss', label: '完全落空', count: c.miss || 0 },
       { key: 'low', label: '低相关', count: c.low || 0 },
       { key: 'stale', label: '期望失效', count: c.stale || 0 },
-      { key: 'unverified', label: '待确认', count: c.unverified || 0 },
       { key: 'verified', label: '已确认', count: c.verified || 0 },
       { key: 'regression', label: '回归', count: c.regression || 0 },
       { key: 'disabled', label: '已停用', count: c.disabled || 0 }
@@ -394,7 +393,8 @@ export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups, g
     })
   }
   function openCases(filter) {
-    caseState.filter = filter
+    // pending 与旧的 unverified 是同一批题；统一落到 pending，避免出现两个「待确认」入口。
+    caseState.filter = filter === 'unverified' ? 'pending' : filter
     caseState.page = 1
     activeTab.value = 'cases'
     loadCases(1)

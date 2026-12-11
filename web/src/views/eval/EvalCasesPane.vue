@@ -21,14 +21,26 @@
         </div>
 
         <div class="ev-toolbar">
-          <button v-for="f in caseFilters" :key="f.key" class="ev-chip" :class="{ on: caseState.filter === f.key }"
+          <button v-for="f in primaryFilters" :key="f.key" class="ev-chip" :class="{ on: caseState.filter === f.key }"
                   @click="setCaseFilter(f.key)">
             {{ f.label }} <b>{{ f.count ?? 0 }}</b>
           </button>
+          <a-dropdown :trigger="['click']" placement="bottomLeft">
+            <button class="ev-chip" :class="{ on: activeMore }">
+              {{ moreLabel }} <b v-if="activeMore">{{ activeMore.count ?? 0 }}</b>
+            </button>
+            <template #overlay>
+              <a-menu class="ev-more-menu" @click="onMoreFilter">
+                <a-menu-item v-for="f in moreFilters" :key="f.key">
+                  <span>{{ f.label }}</span><span class="ev-more-count">{{ f.count ?? 0 }}</span>
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
           <a-input v-model:value="caseState.keyword" size="small" allow-clear placeholder="搜索问题 / 期望知识块…"
                    class="ev-search" @press-enter="loadCases(1)" @change="onCaseSearchChange" />
           <span class="ev-sp"></span>
-          <div class="ev-case-tags">已确认 + 启用的题可运行；有答案题进 recall / MRR，无答案/越界/权限题进各自分层</div>
+          <div class="ev-case-tags">已确认 + 启用的题可运行</div>
           <button v-if="canWrite" class="app-btn ghost" :disabled="generating" @click="doGenerate(false)">
             {{ generating ? '生成中…' : '重新生成评估集' }}
           </button>
@@ -101,7 +113,7 @@
 <script setup>
 // 评估集：用例表 + 筛选 + 增删改 + 导入导出（从 EvaluationPage.vue 抽出）。
 // 状态经 provide('evalPageCtx') 交进来——页面持有数据与动作，本组件只负责这一屏的渲染。
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import {
   answerabilityText, answerabilityTone, expectedActionText,
   fmtMetric, fmtPct, fmtTime, isEvalCaseEvaluable, sourceText, sourceTone, qualityText, qualityTagTone
@@ -119,6 +131,16 @@ const caseRunHint = record => {
   if (record?.answerability !== 'answerable_in_scope') return '进入拒答/路由/权限分层，不进入 recall 分母'
   return '运行这条用例'
 }
+
+const MORE_FILTER_KEYS = new Set([
+  'runnable', 'answerable_in_scope', 'unanswerable_in_scope', 'out_of_scope',
+  'permission_denied', 'false_premise', 'stale', 'verified', 'disabled'
+])
+const primaryFilters = computed(() => caseFilters.value.filter(f => !MORE_FILTER_KEYS.has(f.key)))
+const moreFilters = computed(() => caseFilters.value.filter(f => MORE_FILTER_KEYS.has(f.key)))
+const activeMore = computed(() => moreFilters.value.find(f => f.key === caseState.filter))
+const moreLabel = computed(() => activeMore.value ? `更多筛选 · ${activeMore.value.label}` : '更多筛选')
+const onMoreFilter = ({ key }) => setCaseFilter(key)
 
 </script>
 

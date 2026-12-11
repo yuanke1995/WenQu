@@ -122,7 +122,7 @@
               <div><span>质量门禁</span><b :class="gateTone(gate?.status)">{{ gateText(gate?.status) }}</b></div>
             </div>
             <div class="ev-card-foot">
-              <button class="app-link-btn" @click="openCases('unverified')">去校验用例</button>
+              <button class="app-link-btn" @click="openCases('pending')">去校验用例</button>
               <button class="app-link-btn" @click="openCases('stale')">修复失效标签</button>
               <button class="app-link-btn" @click="switchTab('governance')">标签治理</button>
             </div>
