@@ -24,6 +24,9 @@ public class RetrievalEvalRun {
 
     private Integer setVersion;
 
+    /** 本次运行检索的知识库范围（NULL=全库探索） */
+    private String scopeKbId;
+
     /** manual / scheduled */
     private String triggerKind;
 

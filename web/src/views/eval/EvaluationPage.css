@@ -3,6 +3,8 @@
 .ev-page .set-time { font-size: 11px; color: var(--app-text3); }
 .ev-page .head-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ev-page .scope-sel { min-width: 132px; }
+.ev-scope-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--app-text3); font-size: 11px; }
+.ev-scope-chip b { color: var(--app-text2); font-weight: 600; }
 .auto-pill { font-size: 11px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
 .auto-pill.ok { color: var(--app-ok); background: var(--app-ok-weak); }
 .auto-pill.warn { color: var(--app-warn-text); background: var(--app-warn-weak); }

@@ -4,6 +4,7 @@
       <h3 class="app-page-title">检索评估</h3>
       <span class="head-stat">评估集 · 调参实验 · 答案质量 · 自动体检</span>
       <span class="head-set">
+        <span class="ev-scope-chip">范围 <b>{{ scopeLabel }}</b></span>
         <span class="app-pill" :class="caseCount ? 'ok' : 'warn'">{{ caseCount }} 条用例</span>
         <span v-if="setInfo?.generatedAt" class="set-time">v{{ setInfo.version }} · {{ fmtTime(setInfo.generatedAt) }}</span>
       </span>
@@ -43,7 +44,7 @@
 <script setup>
 // 检索评估页装配层：状态与动作按域拆到 ./eval/*（总览与用例 / 调参实验 / 历史与答案质量 / 纯函数），
 // 模板拆成五个页签子视图 + 一个弹窗组。本文件只做三件事：组合各域、接深链、provide 给子视图。
-import { onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ThunderboltOutlined } from '@ant-design/icons-vue'
@@ -84,6 +85,7 @@ ov.tabs // 触发依赖收集说明（保持可读性，实际取值在模板）
 const tabs = ov.tabs
 
 const scopeOptions = ov.scopeOptions
+const scopeLabel = computed(() => scopeOptions.value.find(o => o.value === scopeKbId.value)?.label || '全部知识库')
 const latestRunId = ov.latestRunId
 const autoTone = ov.autoTone
 const autoText = ov.autoText

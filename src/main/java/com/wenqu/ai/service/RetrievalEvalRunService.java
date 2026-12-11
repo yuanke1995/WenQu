@@ -65,6 +65,14 @@ public class RetrievalEvalRunService {
 
     public Map<String, Object> startRun(JSONObject body) {
         RetrievalEvalSet set = catalog.requireSet(body == null ? null : body.getString("setId"));
+        String scopeFromBody = body == null || body.getString("scopeKbId") == null
+                ? null : body.getString("scopeKbId").trim();
+        String scopeFromSet = set.getScopeKbId() == null || set.getScopeKbId().isBlank()
+                ? null : set.getScopeKbId().trim();
+        if (scopeFromBody != null && !scopeFromBody.equals(scopeFromSet)) {
+            throw new BizException("运行范围与评估集范围不一致：评估集为 "
+                    + (scopeFromSet == null ? "全库" : scopeFromSet) + "，运行指定为 " + scopeFromBody);
+        }
         List<RetrievalEvalCase> all = catalog.casesOf(set.getId(), 1);
         if (all.isEmpty()) throw new BizException("评估集为空或没有启用用例，请先生成/启用评估集");
         List<String> caseIds = body == null || body.getJSONArray("caseIds") == null ? null
@@ -86,6 +94,7 @@ public class RetrievalEvalRunService {
         RetrievalEvalRun run = new RetrievalEvalRun();
         run.setSetId(set.getId());
         run.setSetVersion(set.getVersion());
+        run.setScopeKbId(scopeFromSet);
         run.setTriggerKind("manual");
         run.setStatus("running");
         run.setTotal(cases.size() * groups.size());
@@ -107,6 +116,7 @@ public class RetrievalEvalRunService {
         out.put("groupCount", groups.size());
         out.put("total", run.getTotal());
         out.put("includeJudge", includeJudge);
+        out.put("scopeKbId", scopeFromSet);
         return out;
     }
 
@@ -119,6 +129,7 @@ public class RetrievalEvalRunService {
                 RetrievalEvalRun run = new RetrievalEvalRun();
                 run.setSetId(set.getId());
                 run.setSetVersion(set.getVersion());
+                run.setScopeKbId(set.getScopeKbId());
                 run.setTriggerKind("scheduled");
                 run.setStatus("decline".equals(report.get("status")) ? "partial" : "succeeded");
                 int caseCount = report.get("caseCount") instanceof Number n ? n.intValue() : 0;
@@ -558,6 +569,7 @@ public class RetrievalEvalRunService {
         row.put("id", r.getId());
         row.put("setId", r.getSetId());
         row.put("setVersion", r.getSetVersion());
+        row.put("scopeKbId", r.getScopeKbId());
         row.put("triggerKind", r.getTriggerKind());
         row.put("status", r.getStatus());
         row.put("total", r.getTotal());

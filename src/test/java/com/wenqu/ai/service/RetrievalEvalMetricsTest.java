@@ -1,13 +1,17 @@
 package com.wenqu.ai.service;
 
+import com.wenqu.ai.model.RetrievalEvalRun;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RetrievalEvalMetricsTest {
@@ -98,5 +102,19 @@ class RetrievalEvalMetricsTest {
         assertEquals(2, bounds.size());
         assertTrue(bounds.get(0) <= bounds.get(1));
         assertTrue(bounds.get(0) >= 0 && bounds.get(1) <= 1);
+    }
+
+    @Test
+    void scopeHelperTreatsBlankAsAllKb() {
+        RetrievalEvalRun allKb = new RetrievalEvalRun();
+        allKb.setScopeKbId("  ");
+        assertNull(RetrievalEvalRunner.scopeKbIds(null));
+        assertNull(RetrievalEvalRunner.scopeKbIds(allKb));
+
+        RetrievalEvalRun oneKb = new RetrievalEvalRun();
+        oneKb.setScopeKbId(" kb_hr ");
+        Collection<String> scope = RetrievalEvalRunner.scopeKbIds(oneKb);
+        assertNotNull(scope);
+        assertEquals(List.of("kb_hr"), List.copyOf(scope));
     }
 }

@@ -1,0 +1,99 @@
+package com.wenqu.ai.service;
+
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.mapper.MessageMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class RetrievalEvaluationScopeTest {
+
+    @Test
+    void runGroupPassesSingleKbScopeToBothSearchModes() {
+        ScopeRecorder recorder = new ScopeRecorder();
+        HybridRetrievalService retrievalService = recorder.retrievalService();
+        ConfigService configService = new ConfigService(null, null, null, null, null, null, null, null, null);
+        QuerySplitter querySplitter = new QuerySplitter(null) {
+            @Override
+            public List<String> split(String question) {
+                return List.of("子问题");
+            }
+        };
+        RerankService rerankService = new RerankService(configService, null);
+        KbRetrievalParamService kbRetrievalParams = new KbRetrievalParamService(null, configService);
+        RetrievalEvaluationService service = new RetrievalEvaluationService(
+                retrievalService, configService, querySplitter, rerankService, kbRetrievalParams,
+                proxy(MessageMapper.class), proxy(KnowledgeMapper.class), proxy(AiDocumentMapper.class),
+                proxy(UserMapper.class), new AppProperties(), proxy(ChatClient.class),
+                new NotificationService(null, null, configService, null, null, null, null,
+                        null, null, null, null),
+                new UserRoleService(null, null, null, null, null),
+                new RetrievalEvalCatalogService(null, null, null, null, null),
+                new FollowUpQueryRewriter(proxy(ChatClient.class), null));
+
+        RetrievalEvaluationService.EvalParams normal = new RetrievalEvaluationService.EvalParams(
+                "normal", "normal", null, null, null, null, 5, null, null, null);
+        RetrievalEvaluationService.EvalParams multi = new RetrievalEvaluationService.EvalParams(
+                "multi", "multi", null, null, null, null, 5, null, null, null);
+        List<RetrievalEvaluationService.EvalCase> cases = List.of(
+                new RetrievalEvaluationService.EvalCase("c1", "普通问题", List.of("k1"), ""),
+                new RetrievalEvaluationService.EvalCase("c2", "复杂问题", List.of("k2"), ""));
+
+        service.runGroup(normal, cases, List.of(5), Set.of(), List.of(), null, null, List.of("kb_hr"));
+        service.runGroup(multi, cases, List.of(5), Set.of(), List.of(), null, null, List.of("kb_hr"));
+
+        assertEquals(List.of("普通问题", "复杂问题", "子问题", "子问题"), recorder.queries);
+        recorder.scopedCalls.forEach(scope -> assertEquals(List.of("kb_hr"), List.copyOf(scope)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T proxy(Class<T> type) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (target, method, args) -> defaultValue(method.getReturnType()));
+    }
+
+    private static Object defaultValue(Class<?> type) {
+        if (type == boolean.class) return false;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == double.class) return 0D;
+        if (type == List.class) return List.of();
+        if (type == Set.class) return Set.of();
+        return null;
+    }
+
+    private static class ScopeRecorder {
+        private final List<String> queries = new ArrayList<>();
+        private final List<java.util.Collection<String>> scopedCalls = new ArrayList<>();
+
+        private HybridRetrievalService retrievalService() {
+            return new HybridRetrievalService(null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null) {
+                @Override
+                public List<HybridRetrievalService.Hit> search(String query,
+                        HybridRetrievalService.RetrievalDiag diag, java.util.Collection<String> kbIds) {
+                    queries.add(query);
+                    scopedCalls.add(kbIds);
+                    return List.of();
+                }
+
+                @Override
+                public List<HybridRetrievalService.Hit> searchMulti(List<String> queries,
+                        HybridRetrievalService.RetrievalDiag diag, java.util.Collection<String> kbIds) {
+                    ScopeRecorder.this.queries.add(queries.get(0));
+                    scopedCalls.add(kbIds);
+                    return List.of();
+                }
+            };
+        }
+    }
+}

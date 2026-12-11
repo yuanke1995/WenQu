@@ -237,6 +237,15 @@ public class RetrievalEvaluationService {
      * 评测线程池不继承请求线程的 ThreadLocal，必须显式装载到每个执行线程（finally 清理）。
      */
     public EvalResult run(List<EvalCase> cases, List<EvalParams> groups, List<Integer> kList, String asUid) {
+        return run(cases, groups, kList, asUid, null);
+    }
+
+    /**
+     * scopeKbIds 与生产检索同语义：null=全库探索，空集合=无可见库，非空集合=限定知识库。
+     * 只透传给检索层，不改变评估集期望块集合；期望块越界由评估集生成阶段负责。
+     */
+    public EvalResult run(List<EvalCase> cases, List<EvalParams> groups, List<Integer> kList, String asUid,
+                          java.util.Collection<String> scopeKbIds) {
         long start = System.currentTimeMillis();
         final String evalUid = (asUid == null || asUid.isBlank()) ? RequestUser.SYSTEM : asUid;
         final String evalDept;
@@ -275,7 +284,7 @@ public class RetrievalEvaluationService {
                 try {
                     RequestUser.set(evalUid, evalDept, evalRole); // 评测身份落执行线程（ThreadLocal 不跨线程传递）
                     configService.putOverrides(g.toOverrides());
-                    return runGroup(g, liveCases, ks, deprecatedIds, violations, () -> false, null);
+                    return runGroup(g, liveCases, ks, deprecatedIds, violations, () -> false, null, scopeKbIds);
                 } finally {
                     configService.clearOverride();
                     RequestUser.clear();
@@ -350,11 +359,12 @@ public class RetrievalEvaluationService {
     public GroupResult runGroup(EvalParams params, List<EvalCase> cases, List<Integer> ks,
                                 Set<String> deprecatedIds, List<String> violations,
                                 java.util.function.BooleanSupplier cancelled,
-                                java.util.function.Consumer<CaseResult> onCase) {
+                                java.util.function.Consumer<CaseResult> onCase,
+                                java.util.Collection<String> scopeKbIds) {
         List<CaseResult> caseResults = new ArrayList<>();
         for (EvalCase c : cases) {
             if ((cancelled != null && cancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()) break;
-            List<HitInfo> hits = searchHits(c.question(), params.mode());
+            List<HitInfo> hits = searchHits(c.question(), params.mode(), scopeKbIds);
             // 弃用断言：命中里出现已弃用文档的知识块 → violation
             for (HitInfo h : hits) {
                 if (deprecatedIds.contains(h.knowledgeId())) {
@@ -369,12 +379,12 @@ public class RetrievalEvaluationService {
     }
 
     /** 执行检索（normal 单路 / multi 多路合并），可选重排 */
-    private List<HitInfo> searchHits(String question, String mode) {
+    private List<HitInfo> searchHits(String question, String mode, java.util.Collection<String> scopeKbIds) {
         List<HybridRetrievalService.Hit> merged;
         if ("multi".equalsIgnoreCase(mode)) {
-            merged = multiSearch(question);
+            merged = multiSearch(question, scopeKbIds);
         } else {
-            merged = retrievalService.search(question);
+            merged = retrievalService.search(question, null, scopeKbIds);
         }
         return rerankForEval(merged, question);
     }
@@ -397,8 +407,8 @@ public class RetrievalEvaluationService {
 
     /** 深度思考多路近似：确定性拆子问题后委托生产入口 searchMulti（并行 + 超时降级 + 多路共识加分）。
      * 多路合并直接复用生产实现，评测口径与生产同源，避免两处实现漂移。 */
-    private List<HybridRetrievalService.Hit> multiSearch(String question) {
-        return retrievalService.searchMulti(querySplitter.split(question));
+    private List<HybridRetrievalService.Hit> multiSearch(String question, java.util.Collection<String> scopeKbIds) {
+        return retrievalService.searchMulti(querySplitter.split(question), null, scopeKbIds);
     }
 
     /**
@@ -462,7 +472,7 @@ public class RetrievalEvaluationService {
         int appliedCount = 0;
         long rewriteMsTotal = 0;
         for (EvalCase c : cases) {
-            List<HitInfo> baseHits = searchHits(c.question(), "normal");
+            List<HitInfo> baseHits = searchHits(c.question(), "normal", null);
             CaseResult br = computeCase(c, baseHits, ks);
             baseline.add(br);
             FollowUpQueryRewriter.Result r = queryRewriter.rewrite(
@@ -472,7 +482,7 @@ public class RetrievalEvaluationService {
                 appliedCount++;
                 rewriteMsTotal += r.elapsedMs();
                 rwHits = rerankForEval(
-                        retrievalService.searchMulti(List.of(r.query(), c.question())), c.question());
+                        retrievalService.searchMulti(List.of(r.query(), c.question()), null, null), c.question());
             }
             CaseResult rr = computeCase(c, rwHits, ks);
             rewritten.add(rr);

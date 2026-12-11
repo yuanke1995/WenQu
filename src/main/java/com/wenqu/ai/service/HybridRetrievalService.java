@@ -273,6 +273,9 @@ public class HybridRetrievalService {
         // 取值链见 KbRetrievalParamService：显式覆盖(评估扫参) > 库级 JSON > 全局设置。
         Map<String, KbRetrievalParamService.Params> params = kbRetrievalParams.forScope(scopeKbIds);
         KbRetrievalParamService.Params defaults = kbRetrievalParams.defaults();
+        if (scopeKbIds != null && !scopeKbIds.isEmpty()) {
+            params.keySet().retainAll(new LinkedHashSet<>(scopeKbIds));
+        }
 
         // 可见范围过滤（资源共享范围）：当前用户不可见的文档在向量/关键词两路统一剔除
         // 1. 向量召回（放大召回率；按目标知识库的向量模型分组逐库检索后合并）

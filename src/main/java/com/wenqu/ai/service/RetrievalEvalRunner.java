@@ -77,6 +77,13 @@ public class RetrievalEvalRunner {
         }
     }
 
+    static java.util.Collection<String> scopeKbIds(RetrievalEvalRun run) {
+        String scope = run == null ? null : run.getScopeKbId();
+        if (scope == null || scope.isBlank()) return null;
+        String trimmed = scope.trim();
+        return trimmed.isEmpty() ? null : List.of(trimmed);
+    }
+
     private record GroupExec(String name, String mode,
                              RetrievalEvaluationService.EvalParams params,
                              RetrievalEvaluationService.GroupResult result,
@@ -186,7 +193,7 @@ public class RetrievalEvalRunner {
                     configService.putOverrides(g.toOverrides());
                     RetrievalEvaluationService.GroupResult result = evaluationService.runGroup(
                             g, liveCases, ks, deprecated, violations, ctx.cancelled::get,
-                            c -> persistCase(run, g, c, ctx));
+                            c -> persistCase(run, g, c, ctx), scopeKbIds(run));
                     Double judgeScore = null;
                     if (judgeThis) {
                         try {

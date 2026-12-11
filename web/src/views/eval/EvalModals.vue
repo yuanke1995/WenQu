@@ -39,6 +39,8 @@
         <div class="ev-run-head">
           <span class="app-pill" :class="runPillTone(runModal.detail.run.status)">{{ runStatusText(runModal.detail.run.status) }}</span>
           <span class="ev-muted">{{ fmtTime(runModal.detail.run.createTime) }} · {{ runModal.detail.run.triggerKind === 'scheduled' ? '自动体检' : '手动实验' }}</span>
+          <span class="ev-scope-chip">范围 <b>{{ scopeLabel(runModal.detail.run.scopeKbId || runModal.detail.set?.scopeKbId) }}</b></span>
+          <span class="ev-scope-chip">评估集 <b>v{{ runModal.detail.run.setVersion || runModal.detail.set?.version || '—' }}</b></span>
           <span class="ev-sp"></span>
           <button class="app-btn ghost" @click="exportRun(runModal.detail.run)">导出</button>
           <button v-if="canWrite && (runModal.detail.run.status === 'succeeded' || runModal.detail.run.status === 'partial')"
@@ -103,8 +105,13 @@ const ctx = inject('evalPageCtx')
 const {
   caseModal, saveCase, searchChunks, importModal, importText, doImport,
   runModal, compareModal, compareColumns, overview,
-  canWrite, exportRun, markBaseline, resultColumns
+  canWrite, exportRun, markBaseline, resultColumns, kbs
 } = ctx
+
+const scopeLabel = scopeKbId => {
+  if (!scopeKbId) return '全部知识库'
+  return (kbs.value || []).find(k => k.id === scopeKbId)?.name || scopeKbId
+}
 </script>
 
 <style scoped src="./EvaluationPage.css"></style>

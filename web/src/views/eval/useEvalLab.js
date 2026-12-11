@@ -37,6 +37,7 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
     try {
       const r = await startEvalRun({
         setId: setInfo.value?.id,
+        scopeKbId: setInfo.value?.scopeKbId || undefined,
         caseIds,
         groups: active.map(g => ({
           name: g.name, mode: g.mode,
