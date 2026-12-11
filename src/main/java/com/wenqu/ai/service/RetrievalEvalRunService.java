@@ -16,8 +16,6 @@ import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -129,7 +127,8 @@ public class RetrievalEvalRunService {
     public Map<String, Object> runScheduledCheck() {
         RetrievalEvalSet active = catalog.activeSet(null);
         String fingerprint = runner.configFingerprint(active == null ? null : active.getScopeKbId());
-        Map<String, Object> report = evaluationService.runAutoCheck(fingerprint);
+        RetrievalEvaluationService.AutoCheckOutcome checked = evaluationService.runAutoCheck(fingerprint);
+        Map<String, Object> report = checked.report();
         boolean notified = false;
         try {
             RetrievalEvalSet set = active;
@@ -161,6 +160,7 @@ public class RetrievalEvalRunService {
                 run.setFinishedAt(LocalDateTime.now());
                 run.setCreatedBy(RequestUser.SYSTEM);
                 runMapper.insert(run);
+                runner.persistAutoResults(run, catalog.casesOf(set.getId(), null), checked.group());
                 if (set.getBaselineRunId() == null) {
                     set.setBaselineRunId(run.getId());
                     setMapper.updateById(set);
@@ -746,16 +746,8 @@ public class RetrievalEvalRunService {
     }
 
     private String fingerprint(List<RetrievalEvaluationService.EvalParams> groups) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(JSON.toJSONString(groups.stream().map(this::paramMap).toList())
-                    .getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : hash) sb.append(String.format("%02x", b));
-            return sb.substring(0, 16);
-        } catch (Exception e) {
-            return Integer.toHexString(groups.hashCode());
-        }
+        return RetrievalEvalConfigFingerprint.hash(
+                JSON.toJSONString(groups.stream().map(this::paramMap).toList()));
     }
 
     private static double recall5(RetrievalEvalResult r) {

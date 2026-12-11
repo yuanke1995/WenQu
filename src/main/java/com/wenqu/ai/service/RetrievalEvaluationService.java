@@ -672,11 +672,15 @@ public class RetrievalEvaluationService {
      * 任一指标相对跌幅超阈值（eval.autoThresholdPct，默认 10%）→ status=decline（看板红黄灯依据）。
      * 评估集为空/无上期基线时不判退化，只记录现状。结果写回 eval.lastReport 供看板展示。
      */
-    public synchronized Map<String, Object> runAutoCheck(String configFingerprint) {
+    public record AutoCheckOutcome(Map<String, Object> report, GroupResult group) {
+    }
+
+    public synchronized AutoCheckOutcome runAutoCheck(String configFingerprint) {
         long start = System.currentTimeMillis();
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("runTime", now());
         report.put("configFingerprint", configFingerprint);
+        GroupResult group = null;
         try {
             EvalSet set = load();
             if (set.cases().isEmpty()) {
@@ -686,7 +690,7 @@ public class RetrievalEvaluationService {
             } else {
                 // 单组"当前配置"（null 覆盖 = 完全跟随线上参数），固定 k=5/10 控制耗时
                 EvalResult result = run(set.cases(), null, List.of(5, 10));
-                GroupResult group = result.groups().isEmpty() ? null : result.groups().get(0);
+                group = result.groups().isEmpty() ? null : result.groups().get(0);
                 if (group == null) {
                     report.put("status", "error");
                     report.put("message", "体检执行失败：参数组无结果（检索服务异常？）");
@@ -766,7 +770,7 @@ public class RetrievalEvaluationService {
         configService.putInternal("eval.lastReport", JSON.toJSONString(report));
         log.info("[Eval] 自动体检完成: status={}, caseCount={}, elapsed={}ms",
                 report.get("status"), report.get("caseCount"), report.get("elapsedMs"));
-        return report;
+        return new AutoCheckOutcome(report, group);
     }
 
     /**

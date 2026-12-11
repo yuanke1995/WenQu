@@ -141,6 +141,18 @@ public class RetrievalEvalRunner {
         return true;
     }
 
+    /** 自动体检补落逐题结果：体检只产报告，没走异步运行管线，运行行落库后补写才能参与前后对比。 */
+    public void persistAutoResults(RetrievalEvalRun run, List<RetrievalEvalCase> cases,
+                                   RetrievalEvaluationService.GroupResult group) {
+        if (run == null || group == null || cases == null || cases.isEmpty()) return;
+        Map<String, RetrievalEvalCase> caseById = new HashMap<>();
+        for (RetrievalEvalCase c : cases) caseById.put(c.getId(), c);
+        Ctx ctx = new Ctx(run.getCreatedBy() == null ? RequestUser.SYSTEM : run.getCreatedBy());
+        for (RetrievalEvaluationService.CaseResult c : group.cases()) {
+            persistCase(run, group.params(), c, ctx, caseById);
+        }
+    }
+
     /** 进度（活动运行读内存；已结束读 done 字段）。 */
     public Map<String, Object> progress(String runId) {
         Map<String, Object> out = new LinkedHashMap<>();
