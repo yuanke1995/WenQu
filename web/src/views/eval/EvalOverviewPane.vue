@@ -60,10 +60,10 @@
           <span class="tag warn">配置已变更</span>
           <div class="ev-stale-main">
             <div class="ev-stale-title">检索参数自上次体检后已修改</div>
-            <div class="ev-muted">当前指标来自旧配置；先预跑一轮，才能判断这次改动是变好还是变坏。</div>
+            <div class="ev-muted">当前指标来自旧配置；预跑完成后会自动对比变更前后逐题变化。</div>
           </div>
-          <button class="app-btn" :disabled="checking || !canWrite" @click="doHealth">
-            {{ checking ? '体检中…' : '立即预跑' }}
+          <button class="app-btn" :disabled="checking || !canWrite" @click="rerunDrift">
+            {{ checking ? '体检中…' : '预跑并对比' }}
           </button>
         </div>
 
@@ -161,7 +161,7 @@ const ctx = inject('evalPageCtx')
 const {
   activeTab, loading, overview, caseCount, generating, checking, generateCount, canWrite,
   health, healthDash, healthColor, healthPillTone, kpiCards, metrics, lastRunText, autoTone, autoText,
-  overviewSeries, recentRuns, issueRows, switchTab, doGenerate, doHealth, openCaseByQuestion, openCases,
+  overviewSeries, recentRuns, issueRows, switchTab, doGenerate, doHealth, rerunDrift, openCaseByQuestion, openCases,
   addToExperiment, openRunRow, qualityTone, layers
 } = ctx
 

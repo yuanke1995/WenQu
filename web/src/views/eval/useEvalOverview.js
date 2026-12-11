@@ -350,6 +350,8 @@ export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups })
         message.success('体检完成')
         await loadOverview()
         await loadCases(1)
+        // 返回报告（含 runId），供装配层做「变更前后」对比
+        return r.data
       } else message.error(r.msg || '体检失败')
     } catch (e) { message.error(e.message || '体检失败') }
     finally { checking.value = false }

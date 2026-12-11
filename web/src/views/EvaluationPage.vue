@@ -99,6 +99,13 @@ const overview = ov.overview
 const caseCount = ov.caseCount
 const setInfo = ov.setInfo
 const doHealth = ov.doHealth
+/** 配置变更后的「预跑并对比」：以变更前那次体检为基线，跑完直接弹出逐题前后差异。 */
+async function rerunDrift() {
+  const baseId = ov.overview.value?.lastAutoReport?.runId
+  const report = await doHealth()
+  const newId = report?.runId
+  if (baseId && newId && baseId !== newId) await hist.compareRun({ id: newId }, baseId)
+}
 const exportLatest = hist.exportLatest
 
 async function reloadAll() {
@@ -166,6 +173,7 @@ provide('evalPageCtx', {
   activeTab, canWrite, scopeKbId, kbs, curCfg, tabs, scopeOptions, latestRunId,
   autoTone, autoText, checking, loading, overview, caseCount, setInfo,
   switchTab, reloadAll, copyRunLink, doHealth,
+  rerunDrift,
   addToExperiment, runSelectedCases, runOneCase, exportCurrentRun,
   fmtTime
 })

@@ -52,9 +52,7 @@ export function useEvalHistory({ setInfo, overview, selectedCaseIds, experimentR
     mrr: r.metrics?.MRR,
     hitRate: r.metrics?.hitRate
   })))
-  const historyColumns = HISTORY_COLUMNS
-  const compareColumns = COMPARE_COLUMNS
-
+  const historyColumns = HISTORY_COLUMNS, compareColumns = COMPARE_COLUMNS
   async function loadHistory(page = 1) {
     loading.history = true
     try {
@@ -91,9 +89,10 @@ export function useEvalHistory({ setInfo, overview, selectedCaseIds, experimentR
       else message.error(r.msg || '设置失败')
     } catch (e) { message.error(e.message || '设置失败') }
   }
-  async function compareRun(row) {
-    const baseId = rowBaseline(row)
+  async function compareRun(row, baseOverride) {
+    const baseId = baseOverride || rowBaseline(row)
     if (!baseId) { message.info('先对一次运行点「设基线」，再对比'); return }
+    if (!row.id || row.id === baseId) return null
     compareModal.open = true
     compareModal.loading = true
     compareModal.data = null
