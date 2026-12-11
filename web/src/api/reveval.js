@@ -75,3 +75,16 @@ export const exemptEvalGate = (id, reason) =>
 
 export const exportEvalRun = (id, format = 'csv') =>
   request(`/eval/runs/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`)
+
+// ==================== 标签治理（P3-5） ====================
+/** 最近一次月度治理扫描；无记录时 status=none */
+export const getEvalGovernanceLatest = scopeKbId =>
+  request('/eval/governance/latest' + (scopeKbId ? `?scopeKbId=${encodeURIComponent(scopeKbId)}` : ''))
+
+/** 立即扫描失效 gold / 弱监督未确认 / 无答案误答；scopeKbId 为空表示全部评估集 */
+export const scanEvalGovernance = scopeKbId =>
+  request('/eval/governance/scan', {
+    method: 'POST',
+    body: JSON.stringify({ scopeKbId: scopeKbId || null }),
+    timeout: 120000
+  })

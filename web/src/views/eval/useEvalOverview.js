@@ -25,8 +25,9 @@ import { blankCaseForm, caseFormFromRecord, parseQrelsText } from './evalCaseFor
  * @param {any} deps.scopeKbId 知识库范围 ref
  * @param {any} deps.kbs 知识库清单 ref
  * @param {any} deps.groups 参数组 ref（页签徽标要显示组数）
+ * @param {any} deps.governanceCount 标签治理待处理数 ref（页签徽标）
  */
-function createOverviewDerived({ overview, caseState, kbs, groups }) {
+function createOverviewDerived({ overview, caseState, kbs, groups, governanceCount }) {
   const setInfo = computed(() => overview.value?.set || caseState.set)
   const caseCount = computed(() => overview.value?.caseCount ?? caseState.total ?? 0)
   const metrics = computed(() => overview.value?.lastRun?.metrics || overview.value?.lastAutoReport?.metrics || {})
@@ -121,11 +122,13 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
     const issues = overview.value?.issues || {}
     return (issues.miss?.length || 0) + (issues.low?.length || 0) + (issues.stale?.length || 0)
   })
+  const govCount = computed(() => governanceCount?.value || 0)
   const tabs = computed(() => [
     { key: 'overview', label: '今日概览' },
     { key: 'cases', label: '诊断台', badge: issueCount.value || '', badgeTone: issueCount.value ? 'warn' : 'blue' },
     { key: 'lab', label: '实验台', badge: groups.value.length, badgeTone: 'blue' },
-    { key: 'history', label: '运行档案' }
+    { key: 'history', label: '运行档案' },
+    { key: 'governance', label: '标签治理', badge: govCount.value || '', badgeTone: govCount.value ? 'warn' : 'blue' }
   ])
   const scopeOptions = computed(() => [
     { value: '', label: '全部知识库' },
@@ -298,8 +301,9 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
  * @param {any} deps.activeTab 当前页签 ref（「看用例」要能切过去）
  * @param {any} deps.kbs 知识库清单 ref（范围下拉的选项来源）
  * @param {any} deps.groups 参数组 ref（页签徽标要显示组数）
+ * @param {any} deps.governanceCount 标签治理待处理数 ref（页签徽标）
  */
-export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups }) {
+export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups, governanceCount }) {
   const loading = reactive({ overview: false, cases: false })
   const overview = ref(/** @type {any} */ (null))
   const generating = ref(false)
@@ -308,7 +312,7 @@ export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups })
   const caseState = reactive({ rows: [], total: 0, page: 1, size: 20, filter: 'all', keyword: '', counts: {}, set: null })
   const selectedCaseIds = ref([])
 
-  const derived = createOverviewDerived({ overview, caseState, scopeKbId, kbs, groups })
+  const derived = createOverviewDerived({ overview, caseState, scopeKbId, kbs, groups, governanceCount })
   const { setInfo } = derived
 
   // ==================== 加载 ====================

@@ -176,6 +176,55 @@ export const expectedActionText = value => ({
   deny: '拒绝且不泄漏', correct_premise: '先纠正前提'
 }[value] || value || '—')
 
+/** 标签治理三类清单：顺序即页面展示顺序。 */
+export const GOVERNANCE_META = [
+  { key: 'stale', label: '失效 gold', tone: 'err', hint: '期望知识块已删除或重解析，标签需修复' },
+  { key: 'unverified', label: '弱监督未确认', tone: 'warn', hint: '启用中但还没人工确认，不参与正式指标' },
+  { key: 'falseAnswer', label: '无答案误答', tone: 'err', hint: '非答案题仍返回检索块，需复核是否该拒答' }
+]
+
+export const governanceMeta = kind =>
+  GOVERNANCE_META.find(item => item.key === kind) || { key: kind, label: kind || '未知', tone: 'grey', hint: '' }
+
+export const governanceStatusText = status => ({
+  done: '已完成', empty: '暂无可扫描样本', error: '扫描失败', none: '尚未扫描'
+}[status] || status || '尚未扫描')
+
+export const governanceStatusTone = status => ({
+  done: 'ok', empty: 'grey', error: 'err', none: 'grey'
+}[status] || 'grey')
+
+export const governanceScopeText = (scopeKbId, kbs) => {
+  if (!scopeKbId) return '全部知识库'
+  const kb = (kbs || []).find(item => item.id === scopeKbId)
+  return kb?.name || scopeKbId
+}
+
+/** 把 report 的三类数组摊平成同一张清单；详情文案只依赖行内字段，便于单测。 */
+export const governanceItemRows = report => {
+  const out = []
+  for (const meta of GOVERNANCE_META) {
+    for (const row of (report?.[meta.key] || [])) {
+      out.push({
+        ...row,
+        kind: meta.key,
+        key: `${meta.key}-${row.caseId || row.question || out.length}`,
+        tag: meta.label,
+        tone: meta.tone
+      })
+    }
+  }
+  return out
+}
+
+export const governanceRowDetail = row => {
+  if (!row) return ''
+  if (row.kind === 'stale') return `失效 ${(row.staleIds || []).length} 个期望块`
+  if (row.kind === 'unverified') return `${answerabilityText(row.answerability)} · ${sourceText(row.caseSource)}`
+  const rank = row.firstRank ? ` · 首个期望块 #${row.firstRank}` : ''
+  return `${answerabilityText(row.answerability)} · 检索到 ${row.evidenceCount || 0} 块${rank}`
+}
+
 export const HISTORY_COLUMNS = [
   { title: '时间', key: 'time', width: 140 },
   { title: '触发', key: 'trigger', width: 72 },

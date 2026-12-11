@@ -60,6 +60,17 @@ const ROUTES = [
     })
   },
   { match: (m, p) => p === '/eval/last-report', reply: () => json(null) },
+  {
+    match: (m, p) => p === '/eval/governance/latest',
+    reply: () => json({
+      status: 'done', itemCount: 1, staleCount: 1, unverifiedCount: 0, falseAnswerCount: 0,
+      report: {
+        scannedAt: '2026-12-11 10:00:00', setCount: 1, caseCount: 1,
+        stale: [{ caseId: 'c1', question: '冒烟问题：报销流程怎么走？', setId: 's1', setVersion: 3, scopeKbId: null, staleIds: ['k9'] }],
+        unverified: [], falseAnswer: []
+      }
+    })
+  },
   { match: (m, p) => p === '/eval/answer-report', reply: () => json({ report: null, history: [], running: false }) },
   { match: (m, p) => p === '/config', reply: () => json({}) },
   { match: (m, p) => p === '/kb/list', reply: () => json([{ id: 'k1', name: '冒烟知识库' }]) },
@@ -94,7 +105,7 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('检索评估页能开：页头统计 + 总览卡 + 四屏能切', async ({ page }) => {
+test('检索评估页能开：页头统计 + 总览卡 + 五屏能切', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))
 
@@ -108,14 +119,14 @@ test('检索评估页能开：页头统计 + 总览卡 + 四屏能切', async ({
   await expect(page.locator('.ev-health')).toBeVisible()
   await expect(page.getByText('检索健康度')).toBeVisible()
 
-  // 2) 四屏都在，且能切换（各屏是独立子组件，键名对不上就白屏）
-  for (const label of ['今日概览', '诊断台', '实验台', '运行档案']) {
+  // 2) 五屏都在，且能切换（各屏是独立子组件，键名对不上就白屏）
+  for (const label of ['今日概览', '诊断台', '实验台', '运行档案', '标签治理']) {
     await expect(page.locator('.ev-tab').filter({ hasText: label })).toBeVisible()
   }
   const casesLoaded = page.waitForResponse(r => r.url().includes('/eval/cases?'))
   await page.locator('.ev-tab').filter({ hasText: '诊断台' }).click()
   await casesLoaded
-  await expect(page.getByText('冒烟问题：报销流程怎么走？')).toBeVisible()
+  await expect(page.locator('.ev-case-q').getByText('冒烟问题：报销流程怎么走？')).toBeVisible()
   await page.getByRole('button', { name: '诊断', exact: true }).click()
   await expect(page.getByText('用例诊断')).toBeVisible()
   await expect(page.locator('.ev-diag-summary')).toContainText('命中正常')
@@ -127,6 +138,10 @@ test('检索评估页能开：页头统计 + 总览卡 + 四屏能切', async ({
 
   await page.locator('.ev-tab').filter({ hasText: '运行档案' }).click()
   await expect(page.getByText('运行历史')).toBeVisible()
+
+  await page.locator('.ev-tab').filter({ hasText: '标签治理' }).click()
+  await expect(page.getByText('待处理清单')).toBeVisible()
+  await expect(page.locator('.ev-gov-list').getByText('冒烟问题：报销流程怎么走？')).toBeVisible()
 
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

@@ -627,6 +627,36 @@
       "tier": 3
     },
     {
+      "backendKey": "eval.governanceIntervalMs",
+      "panel": "maintenance",
+      "section": 1,
+      "group": "eval",
+      "key": "governanceIntervalMs",
+      "path": "eval.governanceIntervalMs",
+      "label": "标签治理周期(ms)",
+      "type": "number",
+      "def": 2592000000,
+      "min": 0,
+      "step": 86400000,
+      "width": 220,
+      "note": "月度扫描失效 gold、弱监督未确认与无答案误答；≤0=暂停（默认 30 天）",
+      "tier": 3,
+      "presets": [
+        [
+          604800000,
+          "7 天"
+        ],
+        [
+          2592000000,
+          "30 天"
+        ],
+        [
+          7776000000,
+          "90 天"
+        ]
+      ]
+    },
+    {
       "backendKey": "eval.judgeModel",
       "panel": "maintenance",
       "section": 1,

@@ -34,6 +34,7 @@
         <EvalLabPane />
         <EvalAnswerPane />
         <EvalHistoryPane />
+        <EvalGovernancePane />
       </a-spin>
     </div>
 
@@ -56,11 +57,13 @@ import { useEvalOverview } from './eval/useEvalOverview'
 import { useEvalLab } from './eval/useEvalLab'
 import { useEvalHistory } from './eval/useEvalHistory'
 import { useEvalDiagnosis } from './eval/useEvalDiagnosis'
+import { useEvalGovernance } from './eval/useEvalGovernance'
 import EvalOverviewPane from './eval/EvalOverviewPane.vue'
 import EvalCasesPane from './eval/EvalCasesPane.vue'
 import EvalLabPane from './eval/EvalLabPane.vue'
 import EvalAnswerPane from './eval/EvalAnswerPane.vue'
 import EvalHistoryPane from './eval/EvalHistoryPane.vue'
+import EvalGovernancePane from './eval/EvalGovernancePane.vue'
 import EvalModals from './eval/EvalModals.vue'
 import EvalDiagnosisDrawer from './eval/EvalDiagnosisDrawer.vue'
 
@@ -73,7 +76,9 @@ const curCfg = ref({})
 
 // ==================== 各域组合 ====================
 // 顺序有依赖：实验域要读总览的落空题，历史域要读实验的运行 id，所以先总览、再实验、最后历史。
-const ov = useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups: ref([]) })
+// 治理域只依赖范围与写权限，先建出来，把待处理数交给总览页签做徽标。
+const gov = useEvalGovernance({ scopeKbId, canWrite })
+const ov = useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups: ref([]), governanceCount: gov.itemCount })
 const lab = useEvalLab({
   curCfg, setInfo: ov.setInfo, caseCount: ov.caseCount, overview: ov.overview,
   selectedCaseIds: ov.selectedCaseIds, loadOverview: ov.loadOverview, loadHistory: p => hist.loadHistory(p)
@@ -117,9 +122,11 @@ async function reloadAll() {
   ov.selectedCaseIds.value = []
   hist.history.rows = []
   hist.history.total = 0
+  gov.governance.value = null
   await ov.loadOverview()
   await ov.loadCases(1)
   await hist.loadHistory(1)
+  await gov.loadGovernance()
 }
 
 async function switchTab(key) {
@@ -127,6 +134,7 @@ async function switchTab(key) {
   if (key === 'cases') await ov.loadCases(ov.caseState.page)
   if (key === 'history') await hist.loadHistory(hist.history.page)
   if (key === 'answer') await hist.loadAnswerStatus()
+  if (key === 'governance') await gov.loadGovernance()
 }
 
 /** 实验页的「导出报告」：把当前实验运行交给历史域的导出（两域共用一个 CSV 出口） */
@@ -136,6 +144,19 @@ const exportCurrentRun = () => hist.exportRun({ id: lab.experiment.runId })
 const addToExperiment = caseId => { lab.addToExperiment(caseId); switchTab('lab') }
 const runSelectedCases = () => { if (lab.runSelectedCases()) switchTab('lab') }
 const runOneCase = record => { if (lab.runOneCase(record)) switchTab('lab') }
+
+/** 治理条目 → 诊断台：失效/未确认走现成筛选，误答按问题定位。 */
+async function openGovRow(row) {
+  const targetScope = row.scopeKbId || ''
+  if (targetScope !== scopeKbId.value) {
+    scopeKbId.value = targetScope
+    await reloadAll()
+  }
+  ov.caseState.keyword = row.question || ''
+  if (row.kind === 'stale') ov.openCases('stale')
+  else if (row.kind === 'unverified') ov.openCases('unverified')
+  else ov.openCases('all')
+}
 
 // ==================== 页头动作 ====================
 async function copyRunLink() {
@@ -168,11 +189,11 @@ async function loadKbs() {
 
 // ==================== 交给子视图 ====================
 provide('evalPageCtx', {
-  ...ov, ...lab, ...hist,
+  ...ov, ...lab, ...hist, ...gov,
   ...diag,
   activeTab, canWrite, scopeKbId, kbs, curCfg, tabs, scopeOptions, latestRunId,
   autoTone, autoText, checking, loading, overview, caseCount, setInfo,
-  switchTab, reloadAll, copyRunLink, doHealth,
+  switchTab, reloadAll, copyRunLink, doHealth, openGovRow,
   rerunDrift,
   addToExperiment, runSelectedCases, runOneCase, exportCurrentRun,
   fmtTime
@@ -184,6 +205,7 @@ onMounted(async () => {
   await ov.loadOverview()
   await ov.loadCases(1)
   await hist.loadHistory(1)
+  gov.loadGovernance()
   hist.loadAnswerStatus()
   // ?run= 深链（通知落点 / 分享链）：直接打开该次运行的逐题明细
   const sharedRun = route.query.run

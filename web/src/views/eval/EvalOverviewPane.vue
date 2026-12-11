@@ -118,11 +118,13 @@
               <div><span>有期望标签</span><b>{{ overview?.withExpectedCount || 0 }} / {{ caseCount }}</b></div>
               <div><span>待人工确认</span><b>{{ overview?.reviewCount || overview?.weakCount || 0 }}</b></div>
               <div><span>期望块失效</span><b :class="{ danger: (overview?.staleExpected || 0) > 0 }">{{ overview?.staleExpected || 0 }}</b></div>
+              <div><span>治理待处理</span><b :class="{ danger: (governance?.itemCount || 0) > 0 }">{{ governance?.itemCount || 0 }} 项</b></div>
               <div><span>质量门禁</span><b :class="gateTone(gate?.status)">{{ gateText(gate?.status) }}</b></div>
             </div>
             <div class="ev-card-foot">
               <button class="app-link-btn" @click="openCases('unverified')">去校验用例</button>
               <button class="app-link-btn" @click="openCases('stale')">修复失效标签</button>
+              <button class="app-link-btn" @click="switchTab('governance')">标签治理</button>
             </div>
           </div>
         </div>
@@ -179,7 +181,8 @@ const {
   activeTab, loading, overview, caseCount, generating, checking, generateCount, canWrite,
   health, healthDash, healthColor, healthPillTone, kpiCards, metrics, lastRunText, autoTone, autoText,
   overviewSeries, recentRuns, issueRows, switchTab, doGenerate, doHealth, rerunDrift, openCaseByQuestion, openCases,
-  addToExperiment, openRunRow, qualityTone, layers, gate, gateVisible, gateConfig, openGateExempt
+  addToExperiment, openRunRow, qualityTone, layers, gate, gateVisible, gateConfig, openGateExempt,
+  governance
 } = ctx
 
 const layerMeta = LAYER_META

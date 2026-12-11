@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.ScheduleRunLogMapper;
 import com.wenqu.ai.service.ArtifactService;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.RetrievalEvaluationService;
+import com.wenqu.ai.service.RetrievalEvalGovernanceService;
 import com.wenqu.ai.service.SandboxService;
 import com.wenqu.ai.service.WorkflowService;
 import com.wenqu.ai.service.ScheduledJobService;
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -102,6 +104,7 @@ public class ScheduleCenter {
     private final ConfigSchemaService configSchemaService;
     private final UserImageService userImageService;
     private final com.wenqu.ai.service.RetrievalEvalRunService retrievalEvalRunService;
+    private final RetrievalEvalGovernanceService retrievalEvalGovernanceService;
     private final SessionService sessionService;
     private final ArtifactService artifactService;
     /** 会话事件账本的超期清理（挂在「过期会话/消息清理」同一周期上） */
@@ -142,6 +145,7 @@ public class ScheduleCenter {
                           com.wenqu.ai.service.AuditService auditService,
                           UserImageService userImageService,
                           com.wenqu.ai.service.RetrievalEvalRunService retrievalEvalRunService,
+                          RetrievalEvalGovernanceService retrievalEvalGovernanceService,
                           SessionService sessionService, ArtifactService artifactService,
                           com.wenqu.ai.service.SessionEventService sessionEventService,
                           ScheduledJobService scheduledJobService,
@@ -165,6 +169,7 @@ public class ScheduleCenter {
         this.configSchemaService = configSchemaService;
         this.userImageService = userImageService;
         this.retrievalEvalRunService = retrievalEvalRunService;
+        this.retrievalEvalGovernanceService = retrievalEvalGovernanceService;
         this.sessionService = sessionService;
         this.artifactService = artifactService;
         this.sessionEventService = sessionEventService;
@@ -339,6 +344,14 @@ public class ScheduleCenter {
                 () -> false,
                 () -> retrievalEvalRunService.runScheduledCheck());
 
+        // 检索评估标签治理：月度扫描失效 gold / 弱监督未确认 / 无答案误答（间隔 eval.governanceIntervalMs，≤0=暂停）。
+        // 只发现不自动改标签——自动改标签会把评估尺子本身改坏；结果落 c_ai_retrieval_eval_governance 供质量页处理。
+        register("检索评估标签治理", "月度扫描失效 gold、弱监督未确认、无答案误答，结果落标签治理清单（间隔 eval.governanceIntervalMs，≤0=暂停）",
+                "eval.governanceIntervalMs",
+                () -> configService.getLong("eval.governanceIntervalMs", 2_592_000_000L),
+                () -> false,
+                () -> retrievalEvalGovernanceService.scan(null, "scheduler"));
+
         // 数据看板阈值告警：无命中率 / 满意率越过阈值时给管理员发站内通知（同类未读合并，不刷屏）。
         // 间隔可配（dashboard.alertIntervalMs，默认 6 小时；≤0=暂停），阈值见 dashboard.noHitAlertRate / likeAlertRate
         register("数据看板阈值告警", "近 7 天无命中率或满意率越过阈值时给管理员发站内通知（间隔 dashboard.alertIntervalMs，≤0=暂停）",
@@ -500,7 +513,7 @@ public class ScheduleCenter {
     }
 
     private void register(String name, String desc, String configKey,
-                          IntSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body) {
+                          LongSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body) {
         register(name, desc, configKey, intervalMs, runOnStartup, body, null);
     }
 
@@ -511,7 +524,7 @@ public class ScheduleCenter {
      * <p>任务体返回 0 = 本轮空跑（免记）；返回 &gt;0 = 处理量；返回负数同样恒落行（见 {@link #ALWAYS_LOG}）。
      */
     private void registerWork(String name, String desc, String configKey,
-                              IntSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body) {
+                              LongSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body) {
         registerWork(name, desc, configKey, intervalMs, runOnStartup, body, null);
     }
 
@@ -526,7 +539,7 @@ public class ScheduleCenter {
      * 集中在一张表里，且 {@link #start()} 启动时校验表与注册任务名一一对应。
      */
     private void register(String name, String desc, String configKey,
-                          IntSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body,
+                          LongSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body,
                           String pauseRisk) {
         IntSupplier alwaysLog = () -> {
             body.run();
@@ -538,7 +551,7 @@ public class ScheduleCenter {
 
     /** {@link #registerWork} 的带暂停代价版本（pauseRisk 语义见同名参数处） */
     private void registerWork(String name, String desc, String configKey,
-                              IntSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body,
+                              LongSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body,
                               String pauseRisk) {
         tasks.add(new PeriodicTask(name, desc, configKey, intervalMs, runOnStartup, body, pauseRisk,
                 TASK_PARAMS.getOrDefault(name, List.of())));
@@ -564,7 +577,8 @@ public class ScheduleCenter {
             Map.entry("过程记录清理", List.of("cleanup.recordRetentionDays", "ops.checkupRetentionDays",
                     "notification.dedupWindow")),
             Map.entry("用户资产清理", List.of("cleanup.assetRetentionDays")),
-            Map.entry("检索评估自动体检", List.of("eval.judgeEnabled", "eval.judgeModel", "eval.autoThresholdPct")),
+            Map.entry("检索评估自动体检", List.of("eval.judgeEnabled", "eval.judgeModel", "eval.autoThresholdPct",
+                    "eval.gateMinCases", "eval.gateMinVerifiedPct", "eval.gateThreshold")),
             Map.entry("定时智能体任务", List.of("scheduled.maxPerUser", "scheduled.timeoutMs", "scheduled.runRetentionDays")),
             Map.entry("文档解析队列扫描", List.of("parse.queue.capacity", "parse.concurrency",
                     "parse.taskLeaseSeconds", "parse.taskTimeoutMs", "parse.embedConcurrency", "parse.ocrGateConcurrency")),
@@ -613,7 +627,7 @@ public class ScheduleCenter {
         try {
             long now = System.currentTimeMillis();
             for (PeriodicTask task : tasks) {
-                long interval = task.intervalMs.getAsInt();
+                long interval = task.intervalMs.getAsLong();
                 if (interval <= 0) continue; // ≤0=暂停（改回正值下个节拍自动恢复）
                 if (now - task.lastRunAt >= Math.max(interval, MIN_INTERVAL_MS)) fire(task, "auto");
             }
@@ -723,7 +737,7 @@ public class ScheduleCenter {
         long now = System.currentTimeMillis();
         List<Map<String, Object>> out = new ArrayList<>(tasks.size());
         for (PeriodicTask t : tasks) {
-            long interval = t.intervalMs.getAsInt();
+            long interval = t.intervalMs.getAsLong();
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", t.name);
             m.put("desc", t.desc);
@@ -764,7 +778,7 @@ public class ScheduleCenter {
         final String pauseRisk;
         /** 该任务专属可调参数（见 {@link #REGISTER_TASK_PARAMS}）；设置页按任务归组展示 */
         final List<String> relatedKeys;
-        final IntSupplier intervalMs;
+        final LongSupplier intervalMs;
         final BooleanSupplier runOnStartup;
         /** 任务体：返回值=本轮处理量——0=空跑（成功且非手动的自动轮不落日志）；&lt;0=恒落（{@link #ALWAYS_LOG}），&gt;0=有产出 */
         final IntSupplier body;
@@ -779,7 +793,7 @@ public class ScheduleCenter {
         volatile String lastError;
 
         PeriodicTask(String name, String desc, String configKey,
-                     IntSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body,
+                     LongSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body,
                      String pauseRisk, List<String> relatedKeys) {
             this.name = name;
             this.desc = desc;
