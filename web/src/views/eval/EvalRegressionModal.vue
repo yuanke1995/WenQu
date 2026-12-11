@@ -22,12 +22,13 @@
           纳入后可在评估集「回归」筛选里集中复核。
         </p>
 
-        <a-table size="small" row-key="caseId" :data-source="regression.preview.items || []"
+        <a-table class="ev-reg-table" size="small" row-key="caseId" :data-source="regression.preview.items || []"
                  :columns="columns" :pagination="{ pageSize: 8, size: 'small', hideOnSinglePage: true }"
+                 :scroll="{ x: 760 }"
                  :row-selection="{ selectedRowKeys: regression.selected, onChange: onRegressionSelect, getCheckboxProps: rowCheckbox }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'question'">
-              <div class="ev-case-q">{{ record.question }}</div>
+              <div class="ev-reg-q">{{ record.question }}</div>
               <div class="ev-case-tags">
                 <span class="tag" :class="answerabilityTone(record.answerability)">{{ answerabilityText(record.answerability) }}</span>
                 <span v-if="record.warning" class="ev-muted">{{ record.warning }}</span>
@@ -86,10 +87,10 @@ const ctx = inject('evalPageCtx')
 const { regression, closeRegression, onRegressionSelect, submitRegression, openRegressionCases, kbs } = ctx
 
 const columns = [
-  { title: '问题', key: 'question' },
+  { title: '问题', key: 'question', width: 380 },
   { title: '失败类型', key: 'failure', width: 110 },
-  { title: '期望 / 命中', key: 'expected', width: 96 },
-  { title: '处理', key: 'status', width: 120 }
+  { title: '期望 / 命中', key: 'expected', width: 110 },
+  { title: '处理', key: 'status', width: 130 }
 ]
 
 const scopeText = computed(() => {
