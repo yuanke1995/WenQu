@@ -291,23 +291,27 @@ export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups })
   // ==================== 加载 ====================
   async function loadOverview() {
     loading.overview = true
+    const requestedScope = scopeKbId.value
     try {
       const [r] = await Promise.all([getEvalOverview(scopeKbId.value), loadModelIndex()])
-      if (r.success) overview.value = r.data
+      if (!r.success) throw new Error(r.msg || '加载总览失败')
+      if (requestedScope === scopeKbId.value) overview.value = r.data
     } catch (e) { message.error(e.message || '加载总览失败') }
     finally { loading.overview = false }
   }
   async function loadCases(page = caseState.page) {
+    const requestedScope = scopeKbId.value
     loading.cases = true
     try {
       const r = await getEvalCases(/** @type {any} */ ({
         setId: setInfo.value?.id,
+        scopeKbId: requestedScope,
         filter: caseState.filter,
         keyword: caseState.keyword,
         page,
         size: caseState.size
       }))
-      if (r.success) {
+      if (r.success && requestedScope === scopeKbId.value) {
         caseState.rows = r.data.rows || []
         caseState.total = r.data.total || 0
         caseState.page = r.data.page || page
@@ -339,7 +343,12 @@ export function useEvalOverview({ scopeKbId, canWrite, activeTab, kbs, groups })
       try {
         const r = await evalGenerate(generateCount.value, scopeKbId.value)
         if (r.success) {
-          message.success(`评估集已生成：${r.data?.caseCount ?? r.data?.generated ?? 0} 条`)
+          const count = r.data?.caseCount ?? r.data?.generated ?? 0
+          if (count === 0) {
+            message.warning('已生成空评估集：当前范围内没有可用的历史问答引用，请用「新建用例」或导入补充')
+          } else {
+            message.success(`评估集已生成：${count} 条`)
+          }
           await loadOverview()
           await loadCases(1)
         } else message.error(r.msg || '生成失败')

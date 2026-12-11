@@ -186,12 +186,33 @@ public class RetrievalEvalCatalogService {
     public synchronized Map<String, Object> generate(int maxCases, String scopeKbId) {
         int limit = Math.min(Math.max(1, maxCases), 500);
         int version = nextVersion(scopeKbId);
-        List<Message> assistants = messageMapper.selectList(new LambdaQueryWrapper<Message>()
+        LambdaQueryWrapper<Message> assistantQuery = new LambdaQueryWrapper<Message>()
                 .eq(Message::getRole, "assistant")
                 .isNotNull(Message::getSources)
                 .ne(Message::getSources, "")
                 .orderByDesc(Message::getCreateTime)
-                .last("LIMIT " + limit));
+                .last("LIMIT " + limit);
+        List<Message> assistants = messageMapper.selectList(assistantQuery);
+        if (scopeKbId != null && !scopeKbId.isBlank()) {
+            // 单库回放先按目标库筛引用消息，再放开候选窗口；否则最近 N 条消息里可能一条目标库引用都没有
+            Set<String> candidateScopedIds = messageIdsOfKb(assistants, scopeKbId);
+            if (candidateScopedIds.size() < Math.min(limit, 5)) {
+                List<Message> more = messageMapper.selectList(new LambdaQueryWrapper<Message>()
+                        .eq(Message::getRole, "assistant")
+                        .isNotNull(Message::getSources)
+                        .ne(Message::getSources, "")
+                        .orderByDesc(Message::getCreateTime)
+                        .last("LIMIT 2000"));
+                assistants = more;
+                candidateScopedIds = messageIdsOfKb(assistants, scopeKbId);
+            }
+            Set<String> scopedMessageIds = candidateScopedIds;
+            List<Message> scopedAssistants = assistants.stream()
+                    .filter(a -> scopedMessageIds.contains(a.getId()))
+                    .limit(limit)
+                    .toList();
+            assistants = scopedAssistants;
+        }
         Set<String> sessionIds = assistants.stream().map(Message::getSessionId).collect(Collectors.toSet());
         Map<String, List<Message>> bySession = sessionIds.isEmpty() ? Map.of()
                 : messageMapper.selectList(new LambdaQueryWrapper<Message>()
@@ -410,7 +431,7 @@ public class RetrievalEvalCatalogService {
     }
 
     /** 把知识块 ID 映射回知识库范围（生成按库评估集时过滤）。 */
-    private Set<String> knowledgeIdsOfKb(Set<String> knowledgeIds, String kbId) {
+    protected Set<String> knowledgeIdsOfKb(Set<String> knowledgeIds, String kbId) {
         if (knowledgeIds == null || knowledgeIds.isEmpty()) return Set.of();
         try {
             List<Knowledge> ks = knowledgeMapper.selectBatchIds(knowledgeIds);
@@ -427,6 +448,19 @@ public class RetrievalEvalCatalogService {
             log.warn("[Eval] 知识库范围过滤失败，按全库处理: {}", e.getMessage());
             return knowledgeIds;
         }
+    }
+
+    /** 找出引用了目标知识库的 assistant 消息 ID（用于单库生成时先筛消息再选 Top N）。 */
+    protected Set<String> messageIdsOfKb(List<Message> assistants, String kbId) {
+        Set<String> allKnowledgeIds = new HashSet<>();
+        for (Message m : assistants) allKnowledgeIds.addAll(extractKnowledgeIds(m.getSources()));
+        Set<String> inScope = knowledgeIdsOfKb(allKnowledgeIds, kbId);
+        if (inScope.isEmpty()) return Set.of();
+        Set<String> out = new HashSet<>();
+        for (Message m : assistants) {
+            if (extractKnowledgeIds(m.getSources()).stream().anyMatch(inScope::contains)) out.add(m.getId());
+        }
+        return out;
     }
 
     public Map<String, Object> resolveTitles(Collection<String> knowledgeIds, Collection<String> docIds) {

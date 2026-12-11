@@ -167,7 +167,7 @@
             <a-empty v-if="!experimentResults.length" :image="false" description="该组还没有逐题结果" />
           </div>
 
-          <div v-if="activeSegments.length" class="app-card ev-segments">
+          <div v-if="activeSegments?.length" class="app-card ev-segments">
             <div class="ev-card-h">分群指标 <span class="card-sub">看哪个库/哪类问题在退化</span></div>
             <a-collapse ghost :bordered="false">
               <a-collapse-panel key="tag" header="按标签">

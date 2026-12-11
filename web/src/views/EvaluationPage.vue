@@ -98,6 +98,14 @@ const doHealth = ov.doHealth
 const exportLatest = hist.exportLatest
 
 async function reloadAll() {
+  // 知识库范围切换后，旧范围的用例/历史/运行明细必须先退场，否则列表会短暂显示上一库的数据
+  ov.overview.value = null
+  ov.caseState.rows = []
+  ov.caseState.total = 0
+  ov.caseState.set = null
+  ov.selectedCaseIds.value = []
+  hist.history.rows = []
+  hist.history.total = 0
   await ov.loadOverview()
   await ov.loadCases(1)
   await hist.loadHistory(1)

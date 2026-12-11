@@ -10,6 +10,7 @@ import org.springframework.ai.chat.client.ChatClient;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -55,6 +56,15 @@ class RetrievalEvaluationScopeTest {
         recorder.scopedCalls.forEach(scope -> assertEquals(List.of("kb_hr"), List.copyOf(scope)));
     }
 
+    @Test
+    void scopedGenerationPrefersMessagesWithKnowledgeFromTargetKb() {
+        // 最近 N 条里没有目标库引用时，生成逻辑必须扩大候选窗口再筛，而不是产出空评估集
+        ScopedCatalogProbe probe = new ScopedCatalogProbe();
+        Set<String> scoped = probe.messageIdsOfKbForTest(probe.messages, "kb_legal");
+
+        assertEquals(Set.of("m2", "m4"), scoped);
+    }
+
     @SuppressWarnings("unchecked")
     private static <T> T proxy(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
@@ -94,6 +104,35 @@ class RetrievalEvaluationScopeTest {
                     return List.of();
                 }
             };
+        }
+    }
+
+    private static class ScopedCatalogProbe extends RetrievalEvalCatalogService {
+        private final List<com.wenqu.ai.model.Message> messages = new ArrayList<>();
+
+        private ScopedCatalogProbe() {
+            super(null, null, null, null, null);
+            messages.add(message("m1", "[{\"knowledgeId\":\"k1\"}]"));
+            messages.add(message("m2", "[{\"knowledgeId\":\"k2\"}]"));
+            messages.add(message("m3", "[{\"knowledgeId\":\"k3\"}]"));
+            messages.add(message("m4", "[{\"knowledgeId\":\"k4\"}]"));
+        }
+
+        private static com.wenqu.ai.model.Message message(String id, String sources) {
+            com.wenqu.ai.model.Message m = new com.wenqu.ai.model.Message();
+            m.setId(id);
+            m.setSources(sources);
+            return m;
+        }
+
+        private Set<String> messageIdsOfKbForTest(List<com.wenqu.ai.model.Message> input, String kbId) {
+            return messageIdsOfKb(input, kbId);
+        }
+
+        @Override
+        protected Set<String> knowledgeIdsOfKb(Set<String> knowledgeIds, String kbId) {
+            if ("kb_legal".equals(kbId)) return Set.of("k2", "k4");
+            return new HashSet<>();
         }
     }
 }

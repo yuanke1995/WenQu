@@ -62,6 +62,17 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
   }
   function startRunPoll() {
     stopRunPoll()
+    const finishRun = async () => {
+      stopRunPoll()
+      try {
+        if (experiment.group) await loadExperimentResults(experiment.group)
+        await loadOverview()
+        await loadHistory(1)
+        message.success('实验完成')
+      } catch (e) {
+        message.warning('实验已完成，刷新结果时出错：' + (e?.message || '未知错误'))
+      }
+    }
     const tick = async () => {
       if (!experiment.runId) return
       try {
@@ -72,14 +83,13 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
           experiment.running = !!r.data.progress?.running || r.data.run?.status === 'running'
           if (!experiment.group && r.data.groups?.length) experiment.group = r.data.groups[0].name
           if (!experiment.running) {
-            stopRunPoll()
-            if (experiment.group) await loadExperimentResults(experiment.group)
-            await loadOverview()
-            await loadHistory(1)
-            message.success('实验完成')
+            await finishRun()
           }
         }
-      } catch (e) { /* 下次轮询再试 */ }
+      } catch (e) {
+        // 完成回调里 await 链抛出的异常不能冒泡到 Vue errorHandler：运行已落库，只提示刷新失败
+        message.warning('实验状态刷新失败，下次轮询重试：' + (e?.message || '未知错误'))
+      }
     }
     tick()
     runTimer = setInterval(tick, 1500)

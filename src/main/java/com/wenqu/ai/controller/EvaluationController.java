@@ -117,12 +117,13 @@ public class EvaluationController {
     @Permission("eval:read")
     @GetMapping("/cases")
     public ResultJson cases(@RequestParam(value = "setId", required = false) String setId,
+                            @RequestParam(value = "scopeKbId", required = false) String scopeKbId,
                             @RequestParam(value = "filter", required = false) String filter,
                             @RequestParam(value = "keyword", required = false) String keyword,
                             @RequestParam(value = "page", defaultValue = "1") int page,
                             @RequestParam(value = "size", defaultValue = "20") int size) {
         try {
-            return ResultJson.ok(runService.listCases(setId, filter, keyword, page, size));
+            return ResultJson.ok(runService.listCases(setId, scopeKbId, filter, keyword, page, size));
         } catch (BizException e) {
             return ResultJson.error(e.getCode(), e.getMessage());
         }

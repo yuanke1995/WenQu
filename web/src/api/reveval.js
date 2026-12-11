@@ -14,9 +14,10 @@ export const getEvalOverview = scopeKbId =>
 export const listEvalSets = () => request('/eval/sets')
 
 /** 用例列表：filter=all|miss|low|stale|unverified|verified|disabled，keyword 搜索问题/期望块标题 */
-export const getEvalCases = ({ setId, filter = 'all', keyword = '', page = 1, size = 20 } = {}) => {
+export const getEvalCases = ({ setId, scopeKbId, filter = 'all', keyword = '', page = 1, size = 20 } = {}) => {
   const qs = new URLSearchParams({ filter, keyword, page: String(page), size: String(size) })
   if (setId) qs.set('setId', setId)
+  if (scopeKbId) qs.set('scopeKbId', scopeKbId)
   return request('/eval/cases?' + qs.toString())
 }
 
