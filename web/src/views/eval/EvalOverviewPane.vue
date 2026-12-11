@@ -56,6 +56,17 @@
           </div>
         </div>
 
+        <div v-if="overview?.paramsStale" class="app-card ev-stale">
+          <span class="tag warn">配置已变更</span>
+          <div class="ev-stale-main">
+            <div class="ev-stale-title">检索参数自上次体检后已修改</div>
+            <div class="ev-muted">当前指标来自旧配置；先预跑一轮，才能判断这次改动是变好还是变坏。</div>
+          </div>
+          <button class="app-btn" :disabled="checking || !canWrite" @click="doHealth">
+            {{ checking ? '体检中…' : '立即预跑' }}
+          </button>
+        </div>
+
         <div v-if="layers" class="app-card ev-segments">
           <div class="ev-card-h">分层指标 <span class="card-sub">检索 / 拒答 / 路由 / 权限，各有独立分母</span></div>
           <div class="ev-layer-grid">

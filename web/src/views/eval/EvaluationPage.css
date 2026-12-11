@@ -149,6 +149,10 @@
 .ev-case-result:last-child { border-bottom: none; }
 .ev-case-result-main { flex: 1; min-width: 0; }
 .ev-case-hits { display: flex; gap: 4px; flex-wrap: wrap; max-width: 360px; justify-content: flex-end; }
+.ev-stale { margin-top: 10px; display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-left: 3px solid var(--app-warn); }
+.ev-stale-main { flex: 1; min-width: 0; }
+.ev-stale-title { font-size: 12.5px; font-weight: 600; margin-bottom: 1px; }
+.ev-stale .ev-muted { font-size: 11px; }
 .ev-segments { margin-top: 10px; }
 .ev-layer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .ev-layer { border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px; background: var(--app-panel); }

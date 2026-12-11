@@ -309,4 +309,5 @@
 - P2 第一刀 `1b2aeb78`：四屏改为「今日概览 / 诊断台 / 实验台 / 运行档案」，答案质量并入运行档案；诊断台新增抽屉（期望 qrels、实际命中排名/分数、同名不同块标记、充分性），页头范围常驻。前端 710 单测 / typecheck / lint 0 error / 24 e2e / build 全绿；线上实机通过、console 零 error。
 - 发布说明：本次前端基于 `9b57868c` 构建，未夹带尚未部署的配额退役 `45005df2`。
 - P2-1/P2-2（2026-12-11 本轮）：运行器从「仅有答案题」放开为「启用 + 已确认」全部可评估，有答案题才进 recall / MRR / nDCG 分母；新增 `RetrievalEvalLayerMetrics` 四层（检索 / 拒答 / 路由 / 权限）与 `nDCG@10`，拒答/路由/权限层用生产同源 `RetrievalGate` 做检索侧代理（过门为空或仅 top1 保底=会拒答/路由；forbidden qrel 命中=泄漏）。前端总览/实验台新增四层指标卡、nDCG@10 列与趋势，诊断抽屉对非有答案题不再显示「检索落空」，改为候选/禁止块命中。验证：目标后端单测 13 条、`mvn -DskipTests verify`、前端 typecheck / 714 单测 / lint 0 error / build / 24 e2e 全绿；完整后端 `mvn test` 受本机 JDK 25 Mockito 自附加与沙箱端口限制，未作为本轮门禁。
-- 下一步：P2-3~P2-6 已有四屏基础，剩余重点是把分层指标下钻到具体题/块、实验结论补样本数与 CI、答案质量按命中分组；之后进入 P3 自动化与回归门禁。
+- P3 第一刀（2026-12-11）：新增 `RetrievalEvalConfigFingerprint`，把影响召回的库级配置（queryParams / parseParams / embeddingRef / GraphRAG）压成短哈希写入自动体检报告；总览读取时对比当前配置，变更后显示「配置已变更 · 立即预跑」。下滑通知改由 `RetrievalEvalRunner` 发出，带知识库名、评估集版本、退化指标与 runId（前端已有 `?run=` 深链）。验证：新增指纹单测 3 条、`mvn -DskipTests verify`、前端 typecheck / 714 单测 / lint 0 error / build 全绿。
+- 下一步：P3-2 把预跑入口接到库参数保存前的提示、P3-3 硬门禁与人工豁免、P3-5 标签治理（失效 gold / 未确认弱监督 / 无答案误答高频）、P3-6 失败样本回流；权限层还缺一条带 `forbidden` qrel 的私有文档样本。

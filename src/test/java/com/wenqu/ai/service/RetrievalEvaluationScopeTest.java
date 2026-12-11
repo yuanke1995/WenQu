@@ -35,8 +35,6 @@ class RetrievalEvaluationScopeTest {
                 retrievalService, configService, querySplitter, rerankService, kbRetrievalParams,
                 proxy(MessageMapper.class), proxy(KnowledgeMapper.class), proxy(AiDocumentMapper.class),
                 proxy(UserMapper.class), new AppProperties(), proxy(ChatClient.class),
-                new NotificationService(null, null, configService, null, null, null, null,
-                        null, null, null, null),
                 new UserRoleService(null, null, null, null, null),
                 new RetrievalEvalCatalogService(null, null, null, null, null),
                 new FollowUpQueryRewriter(proxy(ChatClient.class), null));

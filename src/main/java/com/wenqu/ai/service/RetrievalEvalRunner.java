@@ -16,6 +16,7 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
+import com.wenqu.ai.model.RetrievalEvalSet;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
@@ -406,6 +407,31 @@ public class RetrievalEvalRunner {
                     title, content, "eval", run.getId());
         } catch (Exception e) {
             log.debug("[Eval] 站内通知发送失败（不影响收口）: {}", e.getMessage());
+        }
+    }
+
+    /** P3：当前库级检索配置指纹（自动体检报告与看板对比共用）。 */
+    public String configFingerprint(String scopeKbId) {
+        return RetrievalEvalConfigFingerprint.of(scopeKbId, knowledgeBaseMapper);
+    }
+
+    /** P3：下滑通知带库名、评估集版本与 runId，点击通知直达运行详情。 */
+    public void notifyDecline(RetrievalEvalSet set, RetrievalEvalRun run, Map<String, Object> report) {
+        try {
+            String scope = "全部知识库";
+            if (set != null && set.getScopeKbId() != null && !set.getScopeKbId().isBlank()) {
+                KnowledgeBase kb = knowledgeBaseMapper.selectById(set.getScopeKbId());
+                scope = kb == null ? set.getScopeKbId() : kb.getName();
+            }
+            String version = set == null || set.getVersion() == null ? "—" : "v" + set.getVersion();
+            String content = "知识库：" + scope + " · 评估集 " + version + " · "
+                    + report.get("message") + "。点击查看本次运行。";
+            notificationService.createForAdmins(Notification.TYPE_EVAL_DECLINE,
+                    "检索质量下滑预警", content,
+                    run == null ? null : "eval", run == null ? null : run.getId(),
+                    set == null ? null : "eval:decline:" + set.getId());
+        } catch (Exception e) {
+            log.debug("[Eval] 下滑通知发送失败（不影响体检收口）: {}", e.getMessage());
         }
     }
 

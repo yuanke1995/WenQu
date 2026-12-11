@@ -14,7 +14,6 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.Message;
-import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
@@ -121,8 +120,6 @@ public class RetrievalEvaluationService {
     private final UserMapper userMapper;
     private final AppProperties properties;
     private final ChatClient chatClient;
-    /** 站内通知：自动体检下滑预警（eval.decline）广播给管理员级账号。旁路语义 */
-    private final NotificationService notificationService;
     private final UserRoleService userRoleService;
     private final RetrievalEvalCatalogService catalogService;
     /** 追问改写评估：同一批追问用例对比「改写开/关」的 recall@5 / MRR */
@@ -141,7 +138,6 @@ public class RetrievalEvaluationService {
                                       MessageMapper messageMapper, KnowledgeMapper knowledgeMapper,
                                       AiDocumentMapper documentMapper, UserMapper userMapper,
                                       AppProperties properties, ChatClient chatClient,
-                                      NotificationService notificationService,
                                       UserRoleService userRoleService,
                                       RetrievalEvalCatalogService catalogService,
                                       FollowUpQueryRewriter queryRewriter) {
@@ -156,7 +152,6 @@ public class RetrievalEvaluationService {
         this.userMapper = userMapper;
         this.properties = properties;
         this.chatClient = chatClient;
-        this.notificationService = notificationService;
         this.userRoleService = userRoleService;
         this.catalogService = catalogService;
         this.queryRewriter = queryRewriter;
@@ -677,10 +672,11 @@ public class RetrievalEvaluationService {
      * 任一指标相对跌幅超阈值（eval.autoThresholdPct，默认 10%）→ status=decline（看板红黄灯依据）。
      * 评估集为空/无上期基线时不判退化，只记录现状。结果写回 eval.lastReport 供看板展示。
      */
-    public synchronized Map<String, Object> runAutoCheck() {
+    public synchronized Map<String, Object> runAutoCheck(String configFingerprint) {
         long start = System.currentTimeMillis();
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("runTime", now());
+        report.put("configFingerprint", configFingerprint);
         try {
             EvalSet set = load();
             if (set.cases().isEmpty()) {
@@ -768,14 +764,6 @@ public class RetrievalEvaluationService {
         }
         report.put("elapsedMs", System.currentTimeMillis() - start);
         configService.putInternal("eval.lastReport", JSON.toJSONString(report));
-        // 下滑预警：广播给管理员级账号（体检无人值守跑，红黄灯不在眼前——通知是可感知面；
-        // 旁路调用，create/createForAdmins 内部已全捕获，失败不影响体检收口）
-        if ("decline".equals(report.get("status"))) {
-            notificationService.createForAdmins(Notification.TYPE_EVAL_DECLINE,
-                    "检索质量下滑预警",
-                    String.valueOf(report.get("message")) + "。请前往「检索评估」页查看报告详情。",
-                    null, null);
-        }
         log.info("[Eval] 自动体检完成: status={}, caseCount={}, elapsed={}ms",
                 report.get("status"), report.get("caseCount"), report.get("elapsedMs"));
         return report;

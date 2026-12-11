@@ -20,13 +20,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -129,7 +127,10 @@ public class RetrievalEvalRunService {
 
     /** 定时体检：复用既有护栏与报告，落一条运行历史供趋势查看。 */
     public Map<String, Object> runScheduledCheck() {
-        Map<String, Object> report = evaluationService.runAutoCheck();
+        RetrievalEvalSet active = catalog.activeSet(null);
+        String fingerprint = runner.configFingerprint(active == null ? null : active.getScopeKbId());
+        Map<String, Object> report = evaluationService.runAutoCheck(fingerprint);
+        boolean notified = false;
         try {
             RetrievalEvalSet set = catalog.activeSet(null);
             if (set != null && report != null && report.get("metrics") instanceof Map<?, ?> metrics && !metrics.isEmpty()) {
@@ -165,9 +166,16 @@ public class RetrievalEvalRunService {
                     setMapper.updateById(set);
                 }
                 report.put("runId", run.getId());
+                if ("decline".equals(report.get("status"))) {
+                    runner.notifyDecline(set, run, report);
+                    notified = true;
+                }
             }
         } catch (Exception e) {
             log.warn("[Eval] 定时体检历史落库失败（不影响报告）: {}", e.getMessage());
+        }
+        if (!notified && "decline".equals(report.get("status"))) {
+            runner.notifyDecline(active, null, report);
         }
         return report;
     }
@@ -410,14 +418,13 @@ public class RetrievalEvalRunService {
             row.put("note", y != null && y.getError() != null ? y.getError() : (x == null ? null : x.getError()));
             rows.add(row);
         }
-        rows.sort(Comparator.comparingInt((Map<String, Object> r) -> "better".equals(r.get("verdict")) ? 1
-                : "worse".equals(r.get("verdict")) ? 0 : 2));
+        rows.sort((x, y) -> Integer.compare(verdictOrder(x), verdictOrder(y)));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("runA", runSummary(a));
         out.put("runB", runSummary(b));
         out.put("rows", rows);
         out.put("counts", Map.of("better", better, "worse", worse, "flat", flat));
-        out.put("setChanged", !Objects.equals(a.getSetId(), b.getSetId()));
+        out.put("setChanged", !same(a.getSetId(), b.getSetId()));
         String conclusion;
         if (better == 0 && worse == 0) conclusion = "两次运行逐题排名持平";
         else if (worse == 0) conclusion = "B 有 " + better + " 题变好，没有题目变差";
@@ -428,6 +435,14 @@ public class RetrievalEvalRunService {
     }
 
     // ==================== 总览 ====================
+
+    private static int verdictOrder(Map<String, Object> row) {
+        return "better".equals(row.get("verdict")) ? 1 : "worse".equals(row.get("verdict")) ? 0 : 2;
+    }
+
+    private static boolean same(String a, String b) {
+        return a == null ? b == null : a.equals(b);
+    }
 
     public Map<String, Object> overview(String scopeKbId) {
         RetrievalEvalSet set = catalog.activeSet(scopeKbId);
@@ -444,8 +459,12 @@ public class RetrievalEvalRunService {
         out.put("qualityScore", detail.get("qualityScore"));
         out.put("judgeModel", configService.get("eval.judgeModel"));
         Map<String, Object> auto = evaluationService.lastAutoReport();
+        String currentFingerprint = runner.configFingerprint(scopeKbId);
+        Object storedFingerprint = auto == null ? null : auto.get("configFingerprint");
         out.put("lastAutoReport", auto);
-        out.put("paramsStale", auto != null && Boolean.TRUE.equals(auto.get("paramsStale")));
+        out.put("configFingerprint", currentFingerprint);
+        out.put("paramsStale", storedFingerprint != null
+                && !String.valueOf(storedFingerprint).equals(currentFingerprint));
         out.put("schedule", Map.of(
                 "intervalMs", configService.getInt("eval.autoIntervalMs", 86_400_000),
                 "thresholdPct", configService.getDouble("eval.autoThresholdPct", 10.0)));
