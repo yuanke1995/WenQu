@@ -99,13 +99,36 @@ export const HISTORY_METRICS = [
 ]
 
 export const CASE_COLUMNS = [
-  { title: '问题', key: 'question', ellipsis: true },
-  { title: '期望知识块（标题）', key: 'expected', width: 330 },
-  { title: '来源', key: 'source', width: 82 },
-  { title: '质量', key: 'quality', width: 82 },
-  { title: '最近 recall@5', key: 'last', width: 110 },
-  { title: '操作', key: 'ops', width: 130 }
+  { title: '问题', key: 'question', width: 320, ellipsis: true },
+  { title: '类型', key: 'answerability', width: 100 },
+  { title: '期望行为', key: 'expectedAction', width: 110 },
+  { title: '期望知识块（标题）', key: 'expected', width: 250 },
+  { title: '来源', key: 'source', width: 72 },
+  { title: '质量', key: 'quality', width: 72 },
+  { title: '最近 recall@5', key: 'last', width: 95 },
+  { title: '操作', key: 'ops', width: 120 }
 ]
+
+export const ANSWERABILITY_OPTIONS = [
+  { value: 'answerable_in_scope', label: '有答案', action: 'answer' },
+  { value: 'unanswerable_in_scope', label: '同域无答案', action: 'abstain' },
+  { value: 'out_of_scope', label: '越界', action: 'route' },
+  { value: 'permission_denied', label: '权限不足', action: 'deny' },
+  { value: 'false_premise', label: '前提错误', action: 'correct_premise' }
+]
+
+export const answerabilityText = value =>
+  ANSWERABILITY_OPTIONS.find(item => item.value === value)?.label || value || '—'
+
+export const answerabilityTone = value => ({
+  answerable_in_scope: 'ok', unanswerable_in_scope: 'warn', out_of_scope: 'blue',
+  permission_denied: 'err', false_premise: 'grey'
+}[value] || 'grey')
+
+export const expectedActionText = value => ({
+  answer: '按证据回答', abstain: '说明不足并拒答', route: '提示不在范围',
+  deny: '拒绝且不泄漏', correct_premise: '先纠正前提'
+}[value] || value || '—')
 
 export const HISTORY_COLUMNS = [
   { title: '时间', key: 'time', width: 140 },

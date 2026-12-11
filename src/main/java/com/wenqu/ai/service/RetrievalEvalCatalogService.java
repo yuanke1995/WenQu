@@ -103,9 +103,11 @@ public class RetrievalEvalCatalogService {
         Set<String> existing = loadExistingKnowledgeIds(allExpected);
         int stale = 0;
         int verified = 0;
+        int confirmed = 0;
         int withExpected = 0;
         for (RetrievalEvalCase c : cases) {
             if (c.getHumanVerified() != null && c.getHumanVerified() == 1) verified++;
+            if (isConfirmed(c)) confirmed++;
             List<String> ids = parseIds(c.getExpectedKnowledgeIds());
             if (!ids.isEmpty()) withExpected++;
             stale += (int) ids.stream().filter(id -> !existing.contains(id)).count();
@@ -114,6 +116,8 @@ public class RetrievalEvalCatalogService {
         if (withCases) out.put("cases", caseRows(cases, null));
         out.put("caseCount", cases.size());
         out.put("verifiedCount", verified);
+        out.put("confirmedCount", confirmed);
+        out.put("reviewCount", Math.max(0, cases.size() - confirmed));
         out.put("weakCount", Math.max(0, cases.size() - verified));
         out.put("withExpectedCount", withExpected);
         out.put("staleExpected", stale);
@@ -167,8 +171,14 @@ public class RetrievalEvalCatalogService {
             row.put("tags", parseIds(c.getTags()));
             row.put("source", c.getSource());
             row.put("humanVerified", c.getHumanVerified());
+            row.put("answerability", c.getAnswerability() == null ? "answerable_in_scope" : c.getAnswerability());
+            row.put("expectedAction", c.getExpectedAction() == null ? "answer" : c.getExpectedAction());
+            row.put("qrels", parseObjects(c.getQrelsJson()));
+            row.put("goldFacts", parseIds(c.getGoldFacts()));
+            row.put("viewerPolicy", c.getViewerPolicy());
+            row.put("needsReview", needsReviewOf(c));
             row.put("enabled", c.getEnabled());
-            row.put("quality", !stale.isEmpty() ? "stale" : (c.getHumanVerified() != null && c.getHumanVerified() == 1 ? "verified" : "unverified"));
+            row.put("quality", !stale.isEmpty() ? "stale" : (isConfirmed(c) ? "verified" : "unverified"));
             row.put("createTime", c.getCreateTime());
             Map<String, Object> lm = lastMetrics == null ? null : lastMetrics.get(c.getId());
             if (lm != null) {
@@ -280,6 +290,8 @@ public class RetrievalEvalCatalogService {
         List<String> valid = ids.stream().filter(existing::contains).distinct().toList();
         RetrievalEvalCase c = newCase(set.getId(), q, valid, List.of(), "差评回流", List.of(),
                 "feedback", 1);
+        c.setNeedsReview(1);
+        c.setQrelsJson(RetrievalEvalGoldenValidator.normalizeQrels(null, valid));
         caseMapper.insert(c);
         return Map.of("added", true, "caseId", c.getId(), "expected", valid.size());
     }
@@ -301,6 +313,8 @@ public class RetrievalEvalCatalogService {
                         : body.getJSONArray("tags").toJavaList(String.class),
                 body.getString("source") == null ? "manual" : body.getString("source"),
                 body.getIntValue("humanVerified", 0));
+        RetrievalEvalGoldenValidator.apply(c, body, expected);
+        RetrievalEvalGoldenValidator.validate(c);
         caseMapper.insert(c);
         return Map.of("id", c.getId());
     }
@@ -327,8 +341,16 @@ public class RetrievalEvalCatalogService {
                         : body.getJSONArray("tags").toJavaList(String.class)));
             }
             if (body.containsKey("humanVerified")) c.setHumanVerified(body.getIntValue("humanVerified", 0));
+            if (hasGoldenFields(body)) {
+                RetrievalEvalGoldenValidator.apply(c, body, parseIds(c.getExpectedKnowledgeIds()));
+            }
             if (body.containsKey("enabled")) c.setEnabled(body.getIntValue("enabled", 1));
             if (body.containsKey("source")) c.setSource(body.getString("source"));
+        }
+        RetrievalEvalGoldenValidator.validate(c);
+        if (isConfirmed(c)) {
+            c.setReviewedBy(RequestUser.uid());
+            c.setReviewedAt(LocalDateTime.now());
         }
         caseMapper.updateById(c);
         return Map.of("updated", true);
@@ -364,6 +386,8 @@ public class RetrievalEvalCatalogService {
                             : c.getJSONArray("tags").toJavaList(String.class),
                     c.getString("source") == null ? "import" : c.getString("source"),
                     c.getIntValue("humanVerified", 0));
+            RetrievalEvalGoldenValidator.apply(entity, c, expected);
+            RetrievalEvalGoldenValidator.validate(entity);
             caseMapper.insert(entity);
             added++;
         }
@@ -384,6 +408,12 @@ public class RetrievalEvalCatalogService {
             row.put("tags", parseIds(c.getTags()));
             row.put("source", c.getSource());
             row.put("humanVerified", c.getHumanVerified());
+            row.put("answerability", c.getAnswerability());
+            row.put("expectedAction", c.getExpectedAction());
+            row.put("goldFacts", parseIds(c.getGoldFacts()));
+            row.put("qrels", parseObjects(c.getQrelsJson()));
+            row.put("viewerPolicy", c.getViewerPolicy());
+            row.put("needsReview", needsReviewOf(c));
             rows.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -526,8 +556,45 @@ public class RetrievalEvalCatalogService {
         c.setTags(JSON.toJSONString(tags == null ? List.of() : tags));
         c.setSource(source == null ? "manual" : source);
         c.setHumanVerified(humanVerified);
+        c.setAnswerability("answerable_in_scope");
+        c.setExpectedAction("answer");
+        c.setGoldFacts(JSON.toJSONString(List.of()));
+        c.setViewerPolicy("normal_user_non_admin");
+        c.setNeedsReview(humanVerified == 1 ? 0 : 1);
+        c.setQrelsJson(RetrievalEvalGoldenValidator.normalizeQrels(null, expected));
         c.setEnabled(1);
         return c;
+    }
+
+    private boolean isConfirmed(RetrievalEvalCase c) {
+        return needsReviewOf(c) == 0;
+    }
+
+    private boolean hasGoldenFields(JSONObject body) {
+        return body.containsKey("answerability") || body.containsKey("expectedAction")
+                || body.containsKey("qrels") || body.containsKey("qrelsJson")
+                || body.containsKey("goldFacts") || body.containsKey("viewerPolicy")
+                || body.containsKey("needsReview");
+    }
+
+    private int needsReviewOf(RetrievalEvalCase c) {
+        return c.getNeedsReview() == null ? 1 : c.getNeedsReview();
+    }
+
+    private List<Map<String, Object>> parseObjects(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            JSONArray arr = JSON.parseArray(json);
+            if (arr == null) return List.of();
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (int i = 0; i < arr.size(); i++) {
+                JSONObject obj = arr.getJSONObject(i);
+                if (obj != null) out.add(obj);
+            }
+            return out;
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     public List<String> parseIds(String json) {

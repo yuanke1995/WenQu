@@ -1,6 +1,8 @@
 package com.wenqu.ai.service;
 
 import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
@@ -165,11 +167,14 @@ public class RetrievalEvalRunner {
         User u = userMapper.selectById(uid);
         String dept = u == null ? null : u.getDepartmentId();
         String role = u == null ? "user" : userRoleService.primaryRole(uid);
+        Map<String, RetrievalEvalCase> caseById = new HashMap<>();
+        for (RetrievalEvalCase c : caseEntities) caseById.put(c.getId(), c);
 
         List<RetrievalEvaluationService.EvalCase> cases = caseEntities.stream()
+                .filter(c -> isOfficialCase(c))
                 .map(c -> new RetrievalEvaluationService.EvalCase(
                         c.getId(), c.getQuestion(),
-                        parseIds(c.getExpectedKnowledgeIds()), c.getNote()))
+                        officialExpected(c), c.getNote()))
                 .toList();
         RetrievalEvaluationService.Revalidated revalidated = evaluationService.revalidateExpected(cases);
         List<RetrievalEvaluationService.EvalCase> liveCases = revalidated.cases();
@@ -193,7 +198,7 @@ public class RetrievalEvalRunner {
                     configService.putOverrides(g.toOverrides());
                     RetrievalEvaluationService.GroupResult result = evaluationService.runGroup(
                             g, liveCases, ks, deprecated, violations, ctx.cancelled::get,
-                            c -> persistCase(run, g, c, ctx), scopeKbIds(run));
+                            c -> persistCase(run, g, c, ctx, caseById), scopeKbIds(run));
                     Double judgeScore = null;
                     if (judgeThis) {
                         try {
@@ -309,7 +314,8 @@ public class RetrievalEvalRunner {
     }
 
     private void persistCase(RetrievalEvalRun run, RetrievalEvaluationService.EvalParams group,
-                             RetrievalEvaluationService.CaseResult c, Ctx ctx) {
+                             RetrievalEvaluationService.CaseResult c, Ctx ctx,
+                             Map<String, RetrievalEvalCase> caseById) {
         try {
             RetrievalEvalResult r = new RetrievalEvalResult();
             r.setRunId(run.getId());
@@ -317,6 +323,12 @@ public class RetrievalEvalRunner {
             r.setGroupMode(group.mode());
             r.setCaseId(c.id());
             r.setQuestion(trim(c.question(), 2000));
+            RetrievalEvalCase source = caseById.get(c.id());
+            if (source != null) {
+                r.setAnswerability(source.getAnswerability());
+                r.setExpectedAction(source.getExpectedAction());
+                r.setQrelsJson(source.getQrelsJson());
+            }
             r.setExpectedIds(JSON.toJSONString(c.expected()));
             r.setHitsJson(JSON.toJSONString(c.hits().stream().limit(20).map(h -> {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -441,6 +453,26 @@ public class RetrievalEvalRunner {
         m.put("lowConfidencePolicy", p.lowConfidencePolicy());
         m.put("top1Floor", p.top1Floor());
         return m;
+    }
+
+    private boolean isOfficialCase(RetrievalEvalCase c) {
+        String type = c.getAnswerability() == null ? "answerable_in_scope" : c.getAnswerability();
+        boolean pending = c.getNeedsReview() == null || c.getNeedsReview() == 1;
+        return !pending && "answerable_in_scope".equals(type);
+    }
+
+    private List<String> officialExpected(RetrievalEvalCase c) {
+        JSONArray qrels = JSON.parseArray(c.getQrelsJson());
+        if (qrels == null || qrels.isEmpty()) return parseIds(c.getExpectedKnowledgeIds());
+        List<String> gold = new ArrayList<>();
+        for (int i = 0; i < qrels.size(); i++) {
+            JSONObject qrel = qrels.getJSONObject(i);
+            if (qrel != null && "gold".equals(qrel.getString("role"))
+                    && qrel.getString("knowledgeId") != null) {
+                gold.add(qrel.getString("knowledgeId"));
+            }
+        }
+        return gold.isEmpty() ? parseIds(c.getExpectedKnowledgeIds()) : gold;
     }
 
     public static List<String> parseIds(String json) {

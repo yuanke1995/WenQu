@@ -71,12 +71,12 @@
               <div class="ev-quality-score" :class="qualityTone">{{ overview?.qualityScore ?? 0 }}</div>
               <div class="ev-quality-main">
                 <div class="ev-quality-bar"><i :style="{ width: (overview?.qualityScore || 0) + '%' }" :class="qualityTone"></i></div>
-                <div class="ev-muted">人工确认 {{ overview?.verifiedCount || 0 }} · 弱监督 {{ overview?.weakCount || 0 }} · 失效块 {{ overview?.staleExpected || 0 }}</div>
+                <div class="ev-muted">正式黄金题 {{ overview?.confirmedCount || 0 }} · 待复核 {{ overview?.reviewCount || 0 }} · 弱监督 {{ overview?.weakCount || 0 }} · 失效块 {{ overview?.staleExpected || 0 }}</div>
               </div>
             </div>
             <div class="ev-quality-rows">
               <div><span>有期望标签</span><b>{{ overview?.withExpectedCount || 0 }} / {{ caseCount }}</b></div>
-              <div><span>待人工确认</span><b>{{ overview?.weakCount || 0 }}</b></div>
+              <div><span>待人工确认</span><b>{{ overview?.reviewCount || overview?.weakCount || 0 }}</b></div>
               <div><span>期望块失效</span><b :class="{ danger: (overview?.staleExpected || 0) > 0 }">{{ overview?.staleExpected || 0 }}</b></div>
             </div>
             <div class="ev-card-foot">

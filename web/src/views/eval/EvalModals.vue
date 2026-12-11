@@ -7,6 +7,15 @@
       <div class="ev-form-row"><label>问题</label>
         <a-textarea v-model:value="caseModal.form.question" :rows="3" placeholder="用户会怎么问？" />
       </div>
+      <div class="ev-form-row"><label>题目类型</label>
+        <a-select v-model:value="caseModal.form.answerability" style="width:100%"
+                  :options="answerabilityOptions" @change="onAnswerabilityChange" />
+        <div class="ev-muted">弱监督生成默认待确认；有答案题必须有 gold，无答案/越界题不能有 gold。</div>
+      </div>
+      <div class="ev-form-row"><label>期望行为</label>
+        <a-select v-model:value="caseModal.form.expectedAction" style="width:100%"
+                  :options="expectedActionOptions" />
+      </div>
       <div class="ev-form-row"><label>期望知识块</label>
         <a-select v-model:value="caseModal.form.expectedKnowledgeIds" mode="multiple" style="width:100%"
                   show-search :filter-option="false" :options="caseModal.options"
@@ -16,11 +25,20 @@
       <div class="ev-form-row"><label>标签</label>
         <a-select v-model:value="caseModal.form.tags" mode="tags" style="width:100%" placeholder="如：Java / 权限 / 报销（分群指标用）" />
       </div>
+      <div class="ev-form-row"><label>qrels</label>
+        <a-textarea v-model:value="caseModal.form.qrelsText" :rows="4"
+                    placeholder='[{"knowledgeId":"...","role":"gold","relevance":2}]' />
+        <div class="ev-muted">role：gold / supporting / distractor / forbidden；留空时按期望知识块生成 gold。</div>
+      </div>
+      <div class="ev-form-row"><label>事实点</label>
+        <a-select v-model:value="caseModal.form.goldFacts" mode="tags" style="width:100%" placeholder="必须出现的事实点" />
+      </div>
       <div class="ev-form-row"><label>备注</label>
         <a-input v-model:value="caseModal.form.note" placeholder="考察点 / 人工修正说明" />
       </div>
       <div class="ev-form-row inline">
         <a-checkbox v-model:checked="caseModal.form.humanVerified">人工确认标签</a-checkbox>
+        <a-checkbox v-model:checked="caseModal.form.needsReview">待人工复核</a-checkbox>
         <a-checkbox v-model:checked="caseModal.form.enabled">启用该用例</a-checkbox>
       </div>
     </div>
@@ -99,7 +117,7 @@
 <script setup>
 // 评估页弹窗组（从 EvaluationPage.vue 抽出）：四个低频弹窗共用页面上下文，收在一处便于对齐版式。
 import { inject } from 'vue'
-import { fmtMetric, fmtPct, fmtTime, runPillTone, runStatusText } from './evalFormat'
+import { ANSWERABILITY_OPTIONS, expectedActionText, fmtMetric, fmtPct, fmtTime, runPillTone, runStatusText } from './evalFormat'
 
 const ctx = inject('evalPageCtx')
 const {
@@ -111,6 +129,14 @@ const {
 const scopeLabel = scopeKbId => {
   if (!scopeKbId) return '全部知识库'
   return (kbs.value || []).find(k => k.id === scopeKbId)?.name || scopeKbId
+}
+
+const answerabilityOptions = ANSWERABILITY_OPTIONS.map(item => ({ value: item.value, label: item.label }))
+const expectedActionOptions = [...new Set(ANSWERABILITY_OPTIONS.map(item => item.action))]
+  .map(value => ({ value, label: expectedActionText(value) }))
+const onAnswerabilityChange = value => {
+  const option = ANSWERABILITY_OPTIONS.find(item => item.value === value)
+  if (option) caseModal.form.expectedAction = option.action
 }
 </script>
 

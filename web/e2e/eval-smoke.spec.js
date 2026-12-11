@@ -93,7 +93,9 @@ test('检索评估页能开：页头统计 + 总览卡 + 五个页签能切', as
   for (const label of ['总览', '评估集', '调参实验', '答案质量', '历史趋势']) {
     await expect(page.locator('.ev-tab').filter({ hasText: label })).toBeVisible()
   }
+  const casesLoaded = page.waitForResponse(r => r.url().includes('/eval/cases?'))
   await page.locator('.ev-tab').filter({ hasText: '评估集' }).click()
+  await casesLoaded
   await expect(page.getByText('冒烟问题：报销流程怎么走？')).toBeVisible()
 
   await page.locator('.ev-tab').filter({ hasText: '调参实验' }).click()

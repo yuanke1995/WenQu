@@ -28,6 +28,15 @@ public class RetrievalEvalResult {
 
     private String question;
 
+    /** 题目标签快照 */
+    private String answerability;
+
+    /** 期望行为快照 */
+    private String expectedAction;
+
+    /** qrels 快照（JSON 数组字符串） */
+    private String qrelsJson;
+
     /** JSON 数组字符串 */
     private String expectedIds;
 

@@ -186,6 +186,12 @@ public class RetrievalEvalRunService {
         List<Map<String, Object>> rows = catalog.caseRows(cases, lastMetrics);
         Map<String, Integer> counts = new LinkedHashMap<>();
         counts.put("all", rows.size());
+        counts.put("pending", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("needsReview"))).count());
+        counts.put("answerable_in_scope", (int) rows.stream().filter(r -> "answerable_in_scope".equals(r.get("answerability"))).count());
+        counts.put("unanswerable_in_scope", (int) rows.stream().filter(r -> "unanswerable_in_scope".equals(r.get("answerability"))).count());
+        counts.put("out_of_scope", (int) rows.stream().filter(r -> "out_of_scope".equals(r.get("answerability"))).count());
+        counts.put("permission_denied", (int) rows.stream().filter(r -> "permission_denied".equals(r.get("answerability"))).count());
+        counts.put("false_premise", (int) rows.stream().filter(r -> "false_premise".equals(r.get("answerability"))).count());
         counts.put("miss", (int) rows.stream().filter(r -> num(r.get("lastRecall5")) != null && num(r.get("lastRecall5")) == 0).count());
         counts.put("low", (int) rows.stream().filter(r -> {
             Double v = num(r.get("lastRecall5"));
@@ -200,6 +206,9 @@ public class RetrievalEvalRunService {
         String kw = keyword == null ? "" : keyword.trim();
         List<Map<String, Object>> filtered = rows.stream().filter(r -> {
             boolean match = switch (f) {
+                case "pending" -> Integer.valueOf(1).equals(r.get("needsReview"));
+                case "answerable_in_scope", "unanswerable_in_scope", "out_of_scope", "permission_denied", "false_premise" ->
+                        f.equals(r.get("answerability"));
                 case "miss" -> num(r.get("lastRecall5")) != null && num(r.get("lastRecall5")) == 0;
                 case "low" -> {
                     Double v = num(r.get("lastRecall5"));

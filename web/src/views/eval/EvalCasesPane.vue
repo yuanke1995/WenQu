@@ -28,6 +28,7 @@
           <a-input v-model:value="caseState.keyword" size="small" allow-clear placeholder="搜索问题 / 期望知识块…"
                    class="ev-search" @press-enter="loadCases(1)" @change="onCaseSearchChange" />
           <span class="ev-sp"></span>
+          <div class="ev-case-tags">仅已确认且“有答案”的题进入官方 recall / MRR 主指标</div>
           <button v-if="canWrite" class="app-btn ghost" :disabled="generating" @click="doGenerate(false)">
             {{ generating ? '生成中…' : '重新生成评估集' }}
           </button>
@@ -43,6 +44,15 @@
               <div v-if="record.tags?.length" class="ev-case-tags">
                 <a-tag v-for="t in record.tags" :key="t" style="margin-right:4px">{{ t }}</a-tag>
               </div>
+            </template>
+            <template v-else-if="column.key === 'answerability'">
+              <span class="tag" :class="answerabilityTone(record.answerability)">
+                {{ answerabilityText(record.answerability) }}
+              </span>
+              <div v-if="record.needsReview === 1" class="ev-case-tags"><span class="tag warn">待复核</span></div>
+            </template>
+            <template v-else-if="column.key === 'expectedAction'">
+              {{ expectedActionText(record.expectedAction) }}
             </template>
             <template v-else-if="column.key === 'expected'">
               <div class="ev-expect-tags">
@@ -86,7 +96,10 @@
 // 评估集：用例表 + 筛选 + 增删改 + 导入导出（从 EvaluationPage.vue 抽出）。
 // 状态经 provide('evalPageCtx') 交进来——页面持有数据与动作，本组件只负责这一屏的渲染。
 import { inject } from 'vue'
-import { fmtMetric, fmtPct, fmtTime, sourceText, sourceTone, qualityText, qualityTagTone } from './evalFormat'
+import {
+  answerabilityText, answerabilityTone, expectedActionText,
+  fmtMetric, fmtPct, fmtTime, sourceText, sourceTone, qualityText, qualityTagTone
+} from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
   activeTab, loading, caseState, caseCount, setInfo, caseFilters, caseColumns, setCaseFilter,

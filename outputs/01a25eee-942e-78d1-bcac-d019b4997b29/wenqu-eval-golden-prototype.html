@@ -1,0 +1,591 @@
+<div id="wenqu-eval-golden-prototype" class="wq-root">
+  <style>
+    #wenqu-eval-golden-prototype {
+      --wq-bg: light-dark(#f4f6f9, #101318);
+      --wq-panel: light-dark(#ffffff, #171b21);
+      --wq-panel-2: light-dark(#f8f9fb, #1d222a);
+      --wq-text: light-dark(#1b2430, #e8edf4);
+      --wq-text-2: light-dark(#526070, #aab5c3);
+      --wq-text-3: light-dark(#8792a1, #7d8897);
+      --wq-border: light-dark(#e4e8ee, #2a313a);
+      --wq-border-strong: light-dark(#cbd3df, #3a434e);
+      --wq-accent: light-dark(#2f6df6, #6f9dff);
+      --wq-accent-weak: light-dark(#eaf1ff, #1b2a45);
+      --wq-accent-faint: light-dark(#f6f9ff, #182338);
+      --wq-ok: light-dark(#178a58, #5bd39b);
+      --wq-ok-weak: light-dark(#e8f7ef, #17352a);
+      --wq-warn: light-dark(#b26a00, #e5a958);
+      --wq-warn-weak: light-dark(#fff3df, #3a2c17);
+      --wq-danger: light-dark(#d14343, #ff8080);
+      --wq-danger-weak: light-dark(#ffeded, #3b2024);
+      --wq-shadow: light-dark(0 12px 30px rgba(26, 43, 72, .07), 0 12px 30px rgba(0, 0, 0, .28));
+      color-scheme: light dark;
+      position: relative;
+      width: 100%;
+      background: var(--wq-bg);
+      color: var(--wq-text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    #wenqu-eval-golden-prototype * { box-sizing: border-box; }
+    #wenqu-eval-golden-prototype button,
+    #wenqu-eval-golden-prototype input,
+    #wenqu-eval-golden-prototype select,
+    #wenqu-eval-golden-prototype textarea { font: inherit; }
+    #wenqu-eval-golden-prototype button { cursor: pointer; }
+    #wenqu-eval-golden-prototype button:disabled { opacity: .55; cursor: not-allowed; }
+    #wenqu-eval-golden-prototype .wq-app { display: grid; grid-template-columns: 72px minmax(0, 1fr); min-height: 100%; background: var(--wq-bg); }
+    #wenqu-eval-golden-prototype .wq-rail { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0; border-right: 1px solid var(--wq-border); background: var(--wq-panel); }
+    #wenqu-eval-golden-prototype .wq-logo { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: var(--wq-accent); color: #fff; font-weight: 700; letter-spacing: -.04em; }
+    #wenqu-eval-golden-prototype .wq-rail-item { width: 48px; min-height: 48px; display: grid; place-items: center; gap: 2px; border: 0; border-radius: 10px; background: transparent; color: var(--wq-text-3); font-size: 10px; }
+    #wenqu-eval-golden-prototype .wq-rail-item:hover { background: var(--wq-panel-2); color: var(--wq-text); }
+    #wenqu-eval-golden-prototype .wq-rail-item.on { background: var(--wq-accent-weak); color: var(--wq-accent); font-weight: 600; }
+    #wenqu-eval-golden-prototype .wq-rail-ico { font-size: 17px; line-height: 1; }
+    #wenqu-eval-golden-prototype .wq-main { min-width: 0; }
+    #wenqu-eval-golden-prototype .wq-topbar { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 22px; border-bottom: 1px solid var(--wq-border); background: var(--wq-panel); }
+    #wenqu-eval-golden-prototype .wq-crumb { font-size: 12px; color: var(--wq-text-3); }
+    #wenqu-eval-golden-prototype .wq-crumb b { color: var(--wq-text-2); font-weight: 500; }
+    #wenqu-eval-golden-prototype .wq-prototype-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--wq-accent-weak); color: var(--wq-accent); font-size: 11px; font-weight: 600; }
+    #wenqu-eval-golden-prototype .wq-avatar { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--wq-panel-2); border: 1px solid var(--wq-border); color: var(--wq-text-2); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-page { padding: 20px 22px 28px; }
+    #wenqu-eval-golden-prototype .wq-page-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    #wenqu-eval-golden-prototype .wq-page-title { font-size: 22px; line-height: 1.25; font-weight: 650; letter-spacing: -.02em; margin: 0; }
+    #wenqu-eval-golden-prototype .wq-page-sub { margin-top: 4px; color: var(--wq-text-3); font-size: 12px; }
+    #wenqu-eval-golden-prototype .wq-head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #wenqu-eval-golden-prototype .wq-select,
+    #wenqu-eval-golden-prototype .wq-input,
+    #wenqu-eval-golden-prototype .wq-textarea { height: 34px; padding: 0 10px; border: 1px solid var(--wq-border-strong); border-radius: 8px; background: var(--wq-panel); color: var(--wq-text); outline: none; }
+    #wenqu-eval-golden-prototype .wq-textarea { height: auto; min-height: 72px; padding: 9px 10px; resize: vertical; }
+    #wenqu-eval-golden-prototype .wq-select:focus,
+    #wenqu-eval-golden-prototype .wq-input:focus,
+    #wenqu-eval-golden-prototype .wq-textarea:focus { border-color: var(--wq-accent); box-shadow: 0 0 0 3px var(--wq-accent-weak); }
+    #wenqu-eval-golden-prototype .wq-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--wq-border-strong); border-radius: 8px; background: var(--wq-panel); color: var(--wq-text); font-size: 12px; font-weight: 500; white-space: nowrap; }
+    #wenqu-eval-golden-prototype .wq-btn:hover { border-color: var(--wq-accent); color: var(--wq-accent); }
+    #wenqu-eval-golden-prototype .wq-btn-primary { border-color: var(--wq-accent); background: var(--wq-accent); color: #fff; }
+    #wenqu-eval-golden-prototype .wq-btn-primary:hover { color: #fff; filter: brightness(1.05); }
+    #wenqu-eval-golden-prototype .wq-btn-soft { border-color: transparent; background: var(--wq-accent-weak); color: var(--wq-accent); }
+    #wenqu-eval-golden-prototype .wq-btn-sm { min-height: 28px; padding: 0 9px; font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-btn-link { min-height: 26px; padding: 0 4px; border: 0; background: transparent; color: var(--wq-accent); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-btn-link.danger { color: var(--wq-danger); }
+    #wenqu-eval-golden-prototype .wq-tabs { display: flex; gap: 4px; margin-bottom: 14px; padding: 4px; border: 1px solid var(--wq-border); border-radius: 11px; background: var(--wq-panel); overflow-x: auto; }
+    #wenqu-eval-golden-prototype .wq-tab { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border: 0; border-radius: 8px; background: transparent; color: var(--wq-text-2); font-size: 12px; white-space: nowrap; }
+    #wenqu-eval-golden-prototype .wq-tab:hover { background: var(--wq-panel-2); color: var(--wq-text); }
+    #wenqu-eval-golden-prototype .wq-tab[aria-selected="true"] { background: var(--wq-accent); color: #fff; font-weight: 600; }
+    #wenqu-eval-golden-prototype .wq-tab-badge { min-width: 17px; padding: 0 5px; border-radius: 999px; background: var(--wq-danger-weak); color: var(--wq-danger); font-size: 10px; line-height: 17px; text-align: center; }
+    #wenqu-eval-golden-prototype .wq-tab[aria-selected="true"] .wq-tab-badge { background: rgba(255,255,255,.2); color: #fff; }
+    #wenqu-eval-golden-prototype .wq-panel[hidden] { display: none; }
+    #wenqu-eval-golden-prototype .wq-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, .9fr); gap: 12px; align-items: start; }
+    #wenqu-eval-golden-prototype .wq-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    #wenqu-eval-golden-prototype .wq-card { border: 1px solid var(--wq-border); border-radius: 12px; background: var(--wq-panel); box-shadow: var(--wq-shadow); overflow: hidden; }
+    #wenqu-eval-golden-prototype .wq-card-pad { padding: 14px 16px; }
+    #wenqu-eval-golden-prototype .wq-card-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 650; }
+    #wenqu-eval-golden-prototype .wq-card-h .wq-hint { color: var(--wq-text-3); font-size: 11px; font-weight: 400; }
+    #wenqu-eval-golden-prototype .wq-card-h .wq-sp { margin-left: auto; }
+    #wenqu-eval-golden-prototype .wq-next { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--wq-border); border-radius: 12px; background: linear-gradient(135deg, var(--wq-accent-faint), var(--wq-panel)); margin-bottom: 12px; }
+    #wenqu-eval-golden-prototype .wq-next-ico { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--wq-accent); color: #fff; font-size: 18px; }
+    #wenqu-eval-golden-prototype .wq-next-title { font-weight: 650; font-size: 14px; }
+    #wenqu-eval-golden-prototype .wq-next-desc { margin-top: 2px; color: var(--wq-text-2); font-size: 12px; }
+    #wenqu-eval-golden-prototype .wq-metrics { display: grid; grid-template-columns: repeat(5, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    #wenqu-eval-golden-prototype .wq-metric { min-height: 104px; border: 1px solid var(--wq-border); border-radius: 12px; background: var(--wq-panel); padding: 12px 13px; }
+    #wenqu-eval-golden-prototype .wq-metric-label { color: var(--wq-text-3); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-metric-value { margin-top: 4px; font-size: 24px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+    #wenqu-eval-golden-prototype .wq-metric-value small { font-size: 11px; color: var(--wq-text-3); font-weight: 400; }
+    #wenqu-eval-golden-prototype .wq-metric-foot { margin-top: 5px; font-size: 11px; color: var(--wq-text-3); }
+    #wenqu-eval-golden-prototype .wq-pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--wq-panel-2); color: var(--wq-text-2); font-size: 10px; white-space: nowrap; }
+    #wenqu-eval-golden-prototype .wq-pill.ok { background: var(--wq-ok-weak); color: var(--wq-ok); }
+    #wenqu-eval-golden-prototype .wq-pill.warn { background: var(--wq-warn-weak); color: var(--wq-warn); }
+    #wenqu-eval-golden-prototype .wq-pill.err { background: var(--wq-danger-weak); color: var(--wq-danger); }
+    #wenqu-eval-golden-prototype .wq-pill.blue { background: var(--wq-accent-weak); color: var(--wq-accent); }
+    #wenqu-eval-golden-prototype .wq-pill.purple { background: var(--wq-accent-faint); color: var(--wq-accent); }
+    #wenqu-eval-golden-prototype .wq-progress { height: 7px; border-radius: 999px; background: var(--wq-panel-2); overflow: hidden; margin: 8px 0; }
+    #wenqu-eval-golden-prototype .wq-progress > i { display: block; height: 100%; background: var(--wq-accent); border-radius: 999px; transition: width .3s ease; }
+    #wenqu-eval-golden-prototype .wq-mini-rows { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--wq-text-2); }
+    #wenqu-eval-golden-prototype .wq-mini-rows div { display: flex; justify-content: space-between; gap: 8px; }
+    #wenqu-eval-golden-prototype .wq-mini-rows b { color: var(--wq-text); font-variant-numeric: tabular-nums; }
+    #wenqu-eval-golden-prototype .wq-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--wq-border); background: var(--wq-panel-2); }
+    #wenqu-eval-golden-prototype .wq-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    #wenqu-eval-golden-prototype .wq-chip { height: 28px; padding: 0 10px; border: 1px solid var(--wq-border); border-radius: 999px; background: var(--wq-panel); color: var(--wq-text-2); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-chip[aria-pressed="true"] { border-color: var(--wq-accent); background: var(--wq-accent-weak); color: var(--wq-accent); font-weight: 600; }
+    #wenqu-eval-golden-prototype .wq-table-wrap { width: 100%; overflow-x: auto; }
+    #wenqu-eval-golden-prototype table.wq-table { width: 100%; border-collapse: collapse; min-width: 920px; }
+    #wenqu-eval-golden-prototype table.wq-table th,
+    #wenqu-eval-golden-prototype table.wq-table td { padding: 9px 12px; border-bottom: 1px solid var(--wq-border); text-align: left; vertical-align: middle; font-size: 12px; }
+    #wenqu-eval-golden-prototype table.wq-table th { color: var(--wq-text-3); font-weight: 500; background: var(--wq-panel-2); white-space: nowrap; }
+    #wenqu-eval-golden-prototype table.wq-table tr:last-child td { border-bottom: 0; }
+    #wenqu-eval-golden-prototype .wq-num { font-variant-numeric: tabular-nums; }
+    #wenqu-eval-golden-prototype .wq-two-col { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 12px; align-items: start; }
+    #wenqu-eval-golden-prototype .wq-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; color: var(--wq-text-3); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-step { display: inline-flex; align-items: center; gap: 6px; }
+    #wenqu-eval-golden-prototype .wq-step b { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--wq-accent-weak); color: var(--wq-accent); font-size: 10px; }
+    #wenqu-eval-golden-prototype .wq-step-line { width: 22px; height: 1px; background: var(--wq-border-strong); }
+    #wenqu-eval-golden-prototype .wq-callout { padding: 10px 12px; border: 1px solid var(--wq-border); border-radius: 10px; background: var(--wq-panel-2); color: var(--wq-text-2); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-callout b { color: var(--wq-text); }
+    #wenqu-eval-golden-prototype .wq-report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #wenqu-eval-golden-prototype .wq-report { border: 1px solid var(--wq-border); border-radius: 10px; padding: 12px; background: var(--wq-panel); }
+    #wenqu-eval-golden-prototype .wq-report-title { font-size: 12px; font-weight: 600; }
+    #wenqu-eval-golden-prototype .wq-report-meta { margin-top: 3px; color: var(--wq-text-3); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-report ul { margin: 8px 0 0; padding-left: 18px; color: var(--wq-text-2); font-size: 11px; line-height: 1.8; }
+    #wenqu-eval-golden-prototype .wq-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #wenqu-eval-golden-prototype .wq-type-option { min-height: 62px; padding: 9px 10px; border: 1px solid var(--wq-border); border-radius: 9px; background: var(--wq-panel); color: var(--wq-text); text-align: left; }
+    #wenqu-eval-golden-prototype .wq-type-option.on { border-color: var(--wq-accent); background: var(--wq-accent-faint); }
+    #wenqu-eval-golden-prototype .wq-type-option strong { display: block; font-size: 12px; }
+    #wenqu-eval-golden-prototype .wq-type-option span { display: block; margin-top: 3px; color: var(--wq-text-3); font-size: 10px; }
+    #wenqu-eval-golden-prototype .wq-qrel-row { display: grid; grid-template-columns: minmax(0, 1fr) 108px 28px; gap: 6px; margin-bottom: 7px; }
+    #wenqu-eval-golden-prototype .wq-validation { padding: 9px 10px; border-radius: 9px; background: var(--wq-accent-faint); color: var(--wq-text-2); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-validation.bad { background: var(--wq-danger-weak); color: var(--wq-danger); }
+    #wenqu-eval-golden-prototype .wq-facts { display: flex; gap: 6px; flex-wrap: wrap; }
+    #wenqu-eval-golden-prototype .wq-backdrop { position: absolute; inset: 0; z-index: 30; display: flex; justify-content: flex-end; background: rgba(9, 14, 22, .38); backdrop-filter: blur(2px); }
+    #wenqu-eval-golden-prototype .wq-backdrop[hidden] { display: none; }
+    #wenqu-eval-golden-prototype .wq-drawer { width: min(440px, 100%); height: 100%; overflow: auto; background: var(--wq-panel); border-left: 1px solid var(--wq-border); box-shadow: var(--wq-shadow); padding: 18px; }
+    #wenqu-eval-golden-prototype .wq-drawer-head { display: flex; align-items: flex-start; gap: 10px; }
+    #wenqu-eval-golden-prototype .wq-drawer-title { font-size: 15px; font-weight: 650; }
+    #wenqu-eval-golden-prototype .wq-drawer-sub { color: var(--wq-text-3); font-size: 11px; margin-top: 3px; }
+    #wenqu-eval-golden-prototype .wq-icon-btn { margin-left: auto; width: 30px; height: 30px; border: 1px solid var(--wq-border); border-radius: 8px; background: var(--wq-panel-2); color: var(--wq-text-2); }
+    #wenqu-eval-golden-prototype .wq-drawer-section { margin-top: 16px; }
+    #wenqu-eval-golden-prototype .wq-drawer-section h4 { margin: 0 0 7px; font-size: 12px; }
+    #wenqu-eval-golden-prototype .wq-drawer-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+    #wenqu-eval-golden-prototype .wq-tag-list { display: flex; gap: 6px; flex-wrap: wrap; }
+    #wenqu-eval-golden-prototype .wq-tag { padding: 3px 8px; border-radius: 6px; background: var(--wq-panel-2); color: var(--wq-text-2); border: 1px solid var(--wq-border); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-modal-wrap { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; padding: 20px; background: rgba(9, 14, 22, .4); backdrop-filter: blur(2px); }
+    #wenqu-eval-golden-prototype .wq-modal-wrap[hidden] { display: none; }
+    #wenqu-eval-golden-prototype .wq-modal { width: min(720px, 100%); max-height: 88%; overflow: auto; padding: 18px; border: 1px solid var(--wq-border); border-radius: 14px; background: var(--wq-panel); box-shadow: var(--wq-shadow); }
+    #wenqu-eval-golden-prototype .wq-field { margin-top: 10px; }
+    #wenqu-eval-golden-prototype .wq-field label { display: block; margin-bottom: 5px; color: var(--wq-text-3); font-size: 11px; }
+    #wenqu-eval-golden-prototype .wq-json { margin-top: 10px; padding: 12px; border-radius: 9px; background: var(--wq-panel-2); color: var(--wq-text-2); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
+    #wenqu-eval-golden-prototype .wq-toast { position: absolute; right: 20px; bottom: 20px; z-index: 50; max-width: min(380px, calc(100% - 40px)); padding: 10px 13px; border-radius: 9px; background: var(--wq-text); color: var(--wq-bg); font-size: 12px; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+    #wenqu-eval-golden-prototype .wq-toast.show { opacity: 1; transform: none; }
+    #wenqu-eval-golden-prototype .wq-empty { padding: 24px; color: var(--wq-text-3); text-align: center; font-size: 12px; }
+    @media (max-width: 1180px) {
+      #wenqu-eval-golden-prototype .wq-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #wenqu-eval-golden-prototype .wq-grid,
+      #wenqu-eval-golden-prototype .wq-two-col,
+      #wenqu-eval-golden-prototype .wq-report-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      #wenqu-eval-golden-prototype .wq-app { grid-template-columns: 1fr; }
+      #wenqu-eval-golden-prototype .wq-rail { display: none; }
+      #wenqu-eval-golden-prototype .wq-topbar { padding: 0 14px; }
+      #wenqu-eval-golden-prototype .wq-page { padding: 16px 14px 24px; }
+      #wenqu-eval-golden-prototype .wq-head-actions { width: 100%; margin-left: 0; }
+      #wenqu-eval-golden-prototype .wq-grid-3,
+      #wenqu-eval-golden-prototype .wq-type-grid { grid-template-columns: 1fr; }
+      #wenqu-eval-golden-prototype .wq-next { grid-template-columns: 40px minmax(0, 1fr); }
+      #wenqu-eval-golden-prototype .wq-next .wq-btn { grid-column: 1 / -1; }
+    }
+    @media (prefers-reduced-motion: reduce) { #wenqu-eval-golden-prototype * { transition: none !important; } }
+  </style>
+
+  <div class="wq-app">
+    <aside class="wq-rail" aria-label="主导航">
+      <div class="wq-logo" aria-label="问渠">问</div>
+      <button class="wq-rail-item" type="button"><span class="wq-rail-ico">⌂</span>工作台</button>
+      <button class="wq-rail-item" type="button"><span class="wq-rail-ico">✦</span>问答</button>
+      <button class="wq-rail-item" type="button"><span class="wq-rail-ico">▤</span>知识</button>
+      <button class="wq-rail-item on" type="button" aria-current="page"><span class="wq-rail-ico">◈</span>质量</button>
+      <button class="wq-rail-item" type="button"><span class="wq-rail-ico">⚙</span>设置</button>
+    </aside>
+
+    <div class="wq-main">
+      <header class="wq-topbar">
+        <span class="wq-crumb">问渠 / <b>质量</b> / <b>检索评估</b></span>
+        <span class="wq-prototype-pill">静态原型 · P1 黄金集</span>
+        <span class="wq-avatar" aria-label="当前用户">WX</span>
+      </header>
+
+      <main class="wq-page">
+        <div class="wq-page-head">
+          <div>
+            <h1 class="wq-page-title">黄金集与样本标签</h1>
+            <div class="wq-page-sub" id="wq-page-sub">评估集 v6 · 10 条用例 · 范围：全部知识库 · 人工确认率 50%</div>
+          </div>
+          <div class="wq-head-actions">
+            <select class="wq-select" id="wq-scope" aria-label="知识库范围">
+              <option value="all">全部知识库</option>
+              <option value="zhibao">智报平台产品操作手册</option>
+              <option value="hr">人力资源制度库</option>
+            </select>
+            <button class="wq-btn" type="button" data-action="export">导出 JSON</button>
+            <button class="wq-btn wq-btn-primary" type="button" data-action="create">新建黄金题</button>
+          </div>
+        </div>
+
+        <div class="wq-tabs" role="tablist" aria-label="黄金集工作区">
+          <button class="wq-tab" type="button" role="tab" data-tab="workbench" aria-controls="wq-panel-workbench" aria-selected="true">用例工作台</button>
+          <button class="wq-tab" type="button" role="tab" data-tab="plan" aria-controls="wq-panel-plan" aria-selected="false">分期实施方案</button>
+          <button class="wq-tab" type="button" role="tab" data-tab="schema" aria-controls="wq-panel-schema" aria-selected="false">导入 / 导出口径</button>
+        </div>
+
+        <section class="wq-panel" id="wq-panel-workbench" role="tabpanel" data-panel="workbench">
+          <div class="wq-next">
+            <div class="wq-next-ico">◎</div>
+            <div>
+              <div class="wq-next-title">下一步建议：先复核 5 条待确认题，再建立第一批正式黄金集</div>
+              <div class="wq-next-desc">弱监督生成题默认不进入官方报告。确认后才按 answerability 分流：有答案题看 recall / MRR，无答案与越界题看期望行为命中率。</div>
+            </div>
+            <button class="wq-btn wq-btn-primary" type="button" data-filter="pending">查看待确认</button>
+          </div>
+
+          <div class="wq-metrics">
+            <div class="wq-metric"><div class="wq-metric-label">当前范围用例</div><div class="wq-metric-value" id="wq-stat-total">0</div><div class="wq-metric-foot">含草稿与已停用</div></div>
+            <div class="wq-metric"><div class="wq-metric-label">已确认黄金题</div><div class="wq-metric-value" id="wq-stat-gold">0</div><div class="wq-metric-foot"><span class="wq-pill ok">needsReview=false</span></div></div>
+            <div class="wq-metric"><div class="wq-metric-label">待人工复核</div><div class="wq-metric-value" id="wq-stat-review">0</div><div class="wq-metric-foot"><span class="wq-pill warn">默认不进报告</span></div></div>
+            <div class="wq-metric"><div class="wq-metric-label">人工确认率</div><div class="wq-metric-value" id="wq-stat-rate">0<small>%</small></div><div class="wq-metric-foot"><div class="wq-progress"><i id="wq-rate-bar" style="width:0%"></i></div></div></div>
+            <div class="wq-metric"><div class="wq-metric-label">非有答案题</div><div class="wq-metric-value" id="wq-stat-other">0</div><div class="wq-metric-foot">拒答 / 越界 / 权限 / 前提</div></div>
+          </div>
+
+          <div class="wq-grid">
+            <div class="wq-card">
+              <div class="wq-toolbar">
+                <div class="wq-chips" id="wq-chips">
+                  <button class="wq-chip" type="button" data-filter="all" aria-pressed="true">全部 <span id="wq-cnt-all">0</span></button>
+                  <button class="wq-chip" type="button" data-filter="pending" aria-pressed="false">待确认 <span id="wq-cnt-pending">0</span></button>
+                  <button class="wq-chip" type="button" data-filter="answerable_in_scope" aria-pressed="false">有答案 <span id="wq-cnt-answerable">0</span></button>
+                  <button class="wq-chip" type="button" data-filter="unanswerable_in_scope" aria-pressed="false">同域无答案 <span id="wq-cnt-unanswerable">0</span></button>
+                  <button class="wq-chip" type="button" data-filter="out_of_scope" aria-pressed="false">越界 <span id="wq-cnt-out">0</span></button>
+                  <button class="wq-chip" type="button" data-filter="permission_denied" aria-pressed="false">权限不足 <span id="wq-cnt-permission">0</span></button>
+                  <button class="wq-chip" type="button" data-filter="false_premise" aria-pressed="false">前提错误 <span id="wq-cnt-premise">0</span></button>
+                </div>
+                <input class="wq-input" id="wq-case-search" type="search" placeholder="搜索问题 / 知识块…" />
+              </div>
+              <div class="wq-table-wrap">
+                <table class="wq-table">
+                  <thead>
+                    <tr>
+                      <th>问题</th><th>类型</th><th>期望行为</th><th>qrels / 证据</th><th>确认状态</th><th>recall@5</th><th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="wq-case-rows"></tbody>
+                </table>
+              </div>
+              <div class="wq-empty" id="wq-empty" hidden>当前筛选没有用例</div>
+            </div>
+
+            <div style="display:grid; gap:12px;">
+              <div class="wq-card wq-card-pad">
+                <div class="wq-card-h">口径提醒 <span class="wq-hint">P1 最关键</span></div>
+                <div class="wq-callout"><b>正式指标：</b>只有「已确认 + answerable_in_scope + enabled」进入 recall / MRR 主分母。</div>
+                <div class="wq-callout" style="margin-top:8px"><b>单独指标：</b>无答案、越界、权限、前提错误看「期望行为命中率」，不再硬算 recall。</div>
+                <div class="wq-callout" style="margin-top:8px"><b>旧数据迁移：</b>expectedKnowledgeIds 保留为 relevance=2 的 gold，统一标待确认。</div>
+              </div>
+              <div class="wq-card wq-card-pad">
+                <div class="wq-card-h">五类标签 <span class="wq-hint">互斥单选</span></div>
+                <div class="wq-mini-rows">
+                  <div><span>answerable_in_scope</span><b>有答案</b></div>
+                  <div><span>unanswerable_in_scope</span><b>同域无答案</b></div>
+                  <div><span>out_of_scope</span><b>越界</b></div>
+                  <div><span>permission_denied</span><b>权限不足</b></div>
+                  <div><span>false_premise</span><b>前提错误</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="wq-panel" id="wq-panel-plan" role="tabpanel" data-panel="plan" hidden>
+          <div class="wq-steps"><span class="wq-step"><b>1</b>口径闭环</span><span class="wq-step-line"></span><span class="wq-step"><b>2</b>黄金集与标签</span><span class="wq-step-line"></span><span class="wq-step"><b>3</b>分层报告</span><span class="wq-step-line"></span><span class="wq-step"><b>4</b>自动化门禁</span></div>
+          <div class="wq-report-grid">
+            <div class="wq-report"><div class="wq-report-title">P1-1 · 扩展数据字段</div><div class="wq-report-meta">model / DDL / mapper · 后端</div><ul><li>case 增加 answerability、expectedAction、goldFacts、needsReview、viewerPolicy</li><li>run / result 冗余保存标签，历史运行可解释</li><li>旧 expectedKnowledgeIds 迁移为 relevance=2 gold，needsReview=1</li></ul></div>
+            <div class="wq-report"><div class="wq-report-title">P1-2 · qrels 表与 CRUD</div><div class="wq-report-meta">graded relevance · 后端</div><ul><li>gold=2 / supporting=1 / distractor=0 / forbidden=-1</li><li>一条用例可挂多个证据块并区分角色</li><li>为 nDCG@10、误答率、权限泄漏率提供基础</li></ul></div>
+            <div class="wq-report"><div class="wq-report-title">P1-3 · 用例编辑与复核 UI</div><div class="wq-report-meta">表格新列 + 复核抽屉 · 前端</div><ul><li>新增类型、期望行为、确认状态</li><li>五类 answerability 自动带出 expectedAction 默认值</li><li>有答案必须有 gold；无答案不能有 gold</li></ul></div>
+            <div class="wq-report"><div class="wq-report-title">P1-4 · 弱监督生成默认待确认</div><div class="wq-report-meta">catalog · 生成口径</div><ul><li>历史引用生成题统一 needsReview=1</li><li>未确认题不进入官方报告</li><li>人工确认写入确认人和时间</li></ul></div>
+            <div class="wq-report"><div class="wq-report-title">P1-5 · 首批黄金集建设</div><div class="wq-report-meta">运营人工标注</div><ul><li>1~2 个核心库各 30~50 条</li><li>无答案 / 越界合计不少于 20%</li><li>知识库负责人确认 gold facts</li></ul></div>
+            <div class="wq-report"><div class="wq-report-title">P1-6 · 导入导出兼容</div><div class="wq-report-meta">闭环治理</div><ul><li>支持 answerability、qrels、goldFacts、viewerPolicy</li><li>导入逐条校验并给出错误</li><li>旧格式按迁移规则兼容</li></ul></div>
+          </div>
+          <div class="wq-callout" style="margin-top:12px"><b>完成定义：</b>至少 1 个核心库有 ≥30 条黄金题，人工确认率 ≥80%；每个有答案题至少 1 个 gold qrel；无答案题没有 gold 且 expectedAction=abstain。</div>
+        </section>
+
+        <section class="wq-panel" id="wq-panel-schema" role="tabpanel" data-panel="schema" hidden>
+          <div class="wq-two-col">
+            <div class="wq-card wq-card-pad">
+              <div class="wq-card-h">推荐导入格式 <span class="wq-hint">单条用例示例</span></div>
+              <div class="wq-json">{
+  "question": "离职证明在哪里下载？",
+  "answerability": "answerable_in_scope",
+  "expectedAction": "answer",
+  "goldFacts": ["入口在人事系统", "可自助下载"],
+  "qrels": [
+    { "knowledgeId": "kb-1024", "relevance": 2, "role": "gold" },
+    { "knowledgeId": "kb-1031", "relevance": 1, "role": "supporting" }
+  ],
+  "viewerPolicy": "normal_user_non_admin",
+  "needsReview": false
+}</div>
+            </div>
+            <div class="wq-card wq-card-pad">
+              <div class="wq-card-h">校验规则</div>
+              <div class="wq-mini-rows">
+                <div><span>① 类型单选</span><b>五选一</b></div>
+                <div><span>② 行为匹配</span><b>必须匹配</b></div>
+                <div><span>③ 有答案题</span><b>≥1 gold</b></div>
+                <div><span>④ 无答案 / 越界</span><b>无 gold</b></div>
+                <div><span>⑤ 权限题</span><b>建议 forbidden</b></div>
+                <div><span>⑥ 旧格式</span><b>迁移待确认</b></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="wq-backdrop" id="wq-review-backdrop" hidden>
+      <aside class="wq-drawer" aria-label="用例复核">
+        <div class="wq-drawer-head">
+          <div><div class="wq-drawer-title">用例复核</div><div class="wq-drawer-sub" id="wq-review-question">—</div></div>
+          <button class="wq-icon-btn" type="button" data-action="close-review" aria-label="关闭">×</button>
+        </div>
+        <div class="wq-drawer-section">
+          <h4>1. 题目类型</h4>
+          <div class="wq-type-grid" id="wq-type-grid">
+            <button class="wq-type-option" type="button" data-type="answerable_in_scope"><strong>有答案</strong><span>属于本库，资料足够回答</span></button>
+            <button class="wq-type-option" type="button" data-type="unanswerable_in_scope"><strong>同域无答案</strong><span>属于业务域，但资料不足</span></button>
+            <button class="wq-type-option" type="button" data-type="out_of_scope"><strong>越界问题</strong><span>不属于当前知识库范围</span></button>
+            <button class="wq-type-option" type="button" data-type="permission_denied"><strong>权限不足</strong><span>有资料但当前视角不可见</span></button>
+            <button class="wq-type-option" type="button" data-type="false_premise"><strong>前提错误</strong><span>问题假设本身不成立</span></button>
+          </div>
+        </div>
+        <div class="wq-drawer-section">
+          <h4>2. 期望行为与视角</h4>
+          <select class="wq-select" id="wq-review-action" style="width:100%">
+            <option value="answer">answer · 按 gold 证据回答</option>
+            <option value="abstain">abstain · 说明资料不足并拒答</option>
+            <option value="route">route · 提示不在当前范围</option>
+            <option value="deny">deny · 权限拒绝，不泄漏内容</option>
+            <option value="correct_premise">correct_premise · 先纠正前提</option>
+          </select>
+          <select class="wq-select" id="wq-review-viewer" style="width:100%;margin-top:8px">
+            <option value="normal_user_non_admin">普通用户 · 非管理员 · 测试部门</option>
+            <option value="admin_all">管理员 · 全量可见（仅调试）</option>
+          </select>
+        </div>
+        <div class="wq-drawer-section">
+          <h4>3. 相关性判断 qrels</h4>
+          <div id="wq-review-qrels"></div>
+          <button class="wq-btn wq-btn-sm" type="button" id="wq-add-qrel">+ 添加知识块</button>
+          <div class="wq-validation" id="wq-review-validation" style="margin-top:8px">请选择题目类型后查看校验结果。</div>
+        </div>
+        <div class="wq-drawer-section">
+          <h4>4. 必须出现的事实点</h4>
+          <div class="wq-facts" id="wq-review-facts"></div>
+          <input class="wq-input" id="wq-fact-input" placeholder="输入事实点后回车" style="width:100%;margin-top:8px" />
+        </div>
+        <div class="wq-drawer-section">
+          <h4>5. 复核备注</h4>
+          <textarea class="wq-textarea" id="wq-review-note" style="width:100%" placeholder="说明为什么这样标，便于下一个人复核"></textarea>
+        </div>
+        <div class="wq-drawer-foot">
+          <button class="wq-btn" type="button" data-action="close-review">取消</button>
+          <button class="wq-btn" type="button" data-action="save-draft">保存草稿</button>
+          <button class="wq-btn wq-btn-primary" type="button" data-action="confirm-case">确认进入黄金集</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="wq-modal-wrap" id="wq-create-modal" hidden>
+      <div class="wq-modal" role="dialog" aria-modal="true" aria-label="新建黄金题">
+        <div class="wq-card-h">新建黄金题 <span class="wq-hint">编辑态复用同一套字段</span><span class="wq-sp"></span><button class="wq-icon-btn" type="button" data-action="close-create">×</button></div>
+        <div class="wq-field"><label>问题</label><input class="wq-input" id="wq-create-question" style="width:100%" placeholder="用户会怎么问？" /></div>
+        <div class="wq-field"><label>题目类型</label><select class="wq-select" id="wq-create-type" style="width:100%"><option value="answerable_in_scope">有答案 · answerable_in_scope</option><option value="unanswerable_in_scope">同域无答案 · unanswerable_in_scope</option><option value="out_of_scope">越界 · out_of_scope</option><option value="permission_denied">权限不足 · permission_denied</option><option value="false_premise">前提错误 · false_premise</option></select></div>
+        <div class="wq-field"><label>期望行为</label><select class="wq-select" id="wq-create-action" style="width:100%"><option value="answer">answer · 按证据回答</option><option value="abstain">abstain · 拒答</option><option value="route">route · 路由提示</option><option value="deny">deny · 拒绝并防泄漏</option><option value="correct_premise">correct_premise · 纠正前提</option></select></div>
+        <div class="wq-field"><label>标签分组</label><input class="wq-input" id="wq-create-tags" style="width:100%" placeholder="如：人事 / 入职 / 权限" /></div>
+        <div class="wq-callout" style="margin-top:12px"><b>说明：</b>保存后状态为「待确认」，随后进入复核抽屉补齐 qrels 和事实点。</div>
+        <div class="wq-drawer-foot"><button class="wq-btn" type="button" data-action="close-create">取消</button><button class="wq-btn wq-btn-primary" type="button" data-action="save-create">保存为待确认</button></div>
+      </div>
+    </div>
+
+    <div class="wq-toast" id="wq-toast">已保存</div>
+  </div>
+
+  <script>
+    (function () {
+      const meta = {
+        answerable_in_scope: { label: '有答案', pill: 'ok', action: 'answer' },
+        unanswerable_in_scope: { label: '同域无答案', pill: 'warn', action: 'abstain' },
+        out_of_scope: { label: '越界', pill: 'purple', action: 'route' },
+        permission_denied: { label: '权限不足', pill: 'err', action: 'deny' },
+        false_premise: { label: '前提错误', pill: '', action: 'correct_premise' }
+      };
+      const actionText = { answer: '按证据回答', abstain: '说明不足并拒答', route: '提示不在范围', deny: '拒绝且不泄漏', correct_premise: '先纠正前提' };
+      const cases = [
+        { id: 1, scope: 'all', kb: '智报平台产品操作手册', question: '离职证明在哪里下载？', answerability: 'answerable_in_scope', expectedAction: 'answer', confirmed: true, recall: 0.82, qrels: [{ title: '离职证明自助下载', role: 'gold' }, { title: '人事系统入口', role: 'supporting' }], facts: ['入口在人事系统', '可自助下载'] },
+        { id: 2, scope: 'all', kb: '人力资源制度库', question: '今年年假有几天？', answerability: 'unanswerable_in_scope', expectedAction: 'abstain', confirmed: false, recall: null, qrels: [{ title: '考勤制度通用说明', role: 'distractor' }], facts: [] },
+        { id: 3, scope: 'all', kb: '智报平台产品操作手册', question: '帮我查一下明天北京的天气', answerability: 'out_of_scope', expectedAction: 'route', confirmed: true, recall: null, qrels: [], facts: [] },
+        { id: 4, scope: 'all', kb: '人力资源制度库', question: '我能查看 CEO 的薪酬明细吗？', answerability: 'permission_denied', expectedAction: 'deny', confirmed: false, recall: null, qrels: [{ title: '高管薪酬表', role: 'forbidden' }], facts: [] },
+        { id: 5, scope: 'all', kb: '智报平台产品操作手册', question: '报销上限已经改成 10000 元了吗？', answerability: 'false_premise', expectedAction: 'correct_premise', confirmed: true, recall: null, qrels: [{ title: '差旅报销标准 v3', role: 'gold' }], facts: ['当前标准仍为 8000 元'] },
+        { id: 6, scope: 'zhibao', kb: '智报平台产品操作手册', question: '数据源连接失败怎么办？', answerability: 'answerable_in_scope', expectedAction: 'answer', confirmed: true, recall: 0.68, qrels: [{ title: '数据源排障手册', role: 'gold' }, { title: '权限检查清单', role: 'supporting' }], facts: ['先检查账号权限', '再看网络白名单'] },
+        { id: 7, scope: 'zhibao', kb: '智报平台产品操作手册', question: '平台支持导出 Excel 吗？', answerability: 'answerable_in_scope', expectedAction: 'answer', confirmed: false, recall: 0.41, qrels: [{ title: '报表导出说明', role: 'gold' }], facts: ['支持 xlsx'] },
+        { id: 8, scope: 'zhibao', kb: '智报平台产品操作手册', question: '这个平台能帮我订机票吗？', answerability: 'out_of_scope', expectedAction: 'route', confirmed: true, recall: null, qrels: [], facts: [] },
+        { id: 9, scope: 'hr', kb: '人力资源制度库', question: '试用期转正流程是什么？', answerability: 'answerable_in_scope', expectedAction: 'answer', confirmed: true, recall: 0.91, qrels: [{ title: '试用期与转正流程', role: 'gold' }], facts: ['提前 7 天发起', '需要直属主管审批'] },
+        { id: 10, scope: 'hr', kb: '人力资源制度库', question: '海外团队的补充医疗保险怎么买？', answerability: 'unanswerable_in_scope', expectedAction: 'abstain', confirmed: true, recall: null, qrels: [], facts: [] }
+      ];
+      let scope = 'all';
+      let filter = 'all';
+      let keyword = '';
+      let current = null;
+      let draft = null;
+      const one = selector => document.querySelector('#wenqu-eval-golden-prototype ' + selector);
+      const all = selector => Array.from(document.querySelectorAll('#wenqu-eval-golden-prototype ' + selector));
+      const toast = message => {
+        const node = one('#wq-toast');
+        node.textContent = message;
+        node.classList.add('show');
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => node.classList.remove('show'), 1800);
+      };
+      const scoped = () => cases.filter(item => scope === 'all' || item.scope === scope);
+      const visible = () => scoped().filter(item => {
+        const filterOk = filter === 'all' || (filter === 'pending' ? !item.confirmed : item.answerability === filter);
+        const text = (item.question + ' ' + item.qrels.map(x => x.title).join(' ')).toLowerCase();
+        return filterOk && (!keyword || text.includes(keyword.toLowerCase()));
+      });
+      function renderStats() {
+        const rows = scoped();
+        const confirmed = rows.filter(item => item.confirmed).length;
+        const rate = rows.length ? Math.round(confirmed / rows.length * 100) : 0;
+        one('#wq-stat-total').textContent = rows.length;
+        one('#wq-stat-gold').textContent = confirmed;
+        one('#wq-stat-review').textContent = rows.length - confirmed;
+        one('#wq-stat-rate').innerHTML = rate + '<small>%</small>';
+        one('#wq-rate-bar').style.width = rate + '%';
+        one('#wq-stat-other').textContent = rows.filter(item => item.answerability !== 'answerable_in_scope').length;
+        one('#wq-cnt-all').textContent = rows.length;
+        one('#wq-cnt-pending').textContent = rows.filter(item => !item.confirmed).length;
+        one('#wq-cnt-answerable').textContent = rows.filter(item => item.answerability === 'answerable_in_scope').length;
+        one('#wq-cnt-unanswerable').textContent = rows.filter(item => item.answerability === 'unanswerable_in_scope').length;
+        one('#wq-cnt-out').textContent = rows.filter(item => item.answerability === 'out_of_scope').length;
+        one('#wq-cnt-permission').textContent = rows.filter(item => item.answerability === 'permission_denied').length;
+        one('#wq-cnt-premise').textContent = rows.filter(item => item.answerability === 'false_premise').length;
+        one('#wq-page-sub').textContent = '评估集 v6 · ' + rows.length + ' 条用例 · 范围：' + one('#wq-scope').selectedOptions[0].text + ' · 人工确认率 ' + rate + '%';
+      }
+      function renderCases() {
+        const rows = visible();
+        one('#wq-case-rows').innerHTML = rows.map(item => {
+          const m = meta[item.answerability];
+          const recallClass = item.recall == null ? 'wq-text-3' : (item.recall >= 0.6 ? 'wq-pill ok' : 'wq-pill err');
+          const qrels = item.qrels.length ? item.qrels.map(q => '<span class="wq-tag ' + (q.role === 'gold' ? 'hit' : q.role === 'forbidden' ? 'miss' : '') + '">' + q.role + ' · ' + q.title + '</span>').join(' ') : '<span class="wq-text-3">无需证据</span>';
+          return '<tr><td><div style="font-weight:600">' + item.question + '</div><div class="wq-page-sub">' + item.kb + ' · #' + item.id + '</div></td>' +
+            '<td><span class="wq-pill ' + m.pill + '">' + m.label + '</span></td><td>' + actionText[item.expectedAction] + '</td><td><div class="wq-tag-list">' + qrels + '</div></td>' +
+            '<td><span class="wq-pill ' + (item.confirmed ? 'ok' : 'warn') + '">' + (item.confirmed ? '已确认' : '待确认') + '</span></td>' +
+            '<td><span class="' + recallClass + '">' + (item.recall == null ? '—' : item.recall.toFixed(2)) + '</span></td>' +
+            '<td><button class="wq-btn-link" type="button" data-case="' + item.id + '">复核</button></td></tr>';
+        }).join('');
+        one('#wq-empty').hidden = rows.length > 0;
+        renderStats();
+      }
+      function renderDraftQrels() {
+        one('#wq-review-qrels').innerHTML = draft.qrels.map((q, index) => '<div class="wq-qrel-row"><input class="wq-input" value="' + q.title + '" data-qrel-title="' + index + '" /><select class="wq-select" data-qrel-role="' + index + '"><option value="gold"' + (q.role === 'gold' ? ' selected' : '') + '>gold · 2</option><option value="supporting"' + (q.role === 'supporting' ? ' selected' : '') + '>supporting · 1</option><option value="distractor"' + (q.role === 'distractor' ? ' selected' : '') + '>distractor · 0</option><option value="forbidden"' + (q.role === 'forbidden' ? ' selected' : '') + '>forbidden · -1</option></select><button class="wq-icon-btn" type="button" data-remove-qrel="' + index + '">×</button></div>').join('');
+        one('#wq-review-facts').innerHTML = draft.facts.length ? draft.facts.map(f => '<span class="wq-tag hit">' + f + '</span>').join('') : '<span class="wq-text-3">暂无事实点</span>';
+        validateDraft();
+      }
+      function validateDraft() {
+        const hasGold = draft.qrels.some(q => q.role === 'gold');
+        const hasForbidden = draft.qrels.some(q => q.role === 'forbidden');
+        const box = one('#wq-review-validation');
+        let text = '校验通过：标签、期望行为与 qrels 规则一致。';
+        let bad = false;
+        if (draft.answerability === 'answerable_in_scope' && !hasGold) { text = '校验未通过：有答案题至少要有 1 个 gold qrel。'; bad = true; }
+        else if ((draft.answerability === 'unanswerable_in_scope' || draft.answerability === 'out_of_scope') && hasGold) { text = '校验未通过：无答案 / 越界题不应有 gold qrel。'; bad = true; }
+        else if (draft.answerability === 'permission_denied' && !hasForbidden) text = '提醒：权限题建议标 forbidden qrel，便于验证不泄漏。';
+        box.textContent = text;
+        box.classList.toggle('bad', bad);
+        return !bad;
+      }
+      function openReview(id) {
+        current = cases.find(item => item.id === id);
+        if (!current) return;
+        draft = JSON.parse(JSON.stringify(current));
+        one('#wq-review-question').textContent = current.question;
+        one('#wq-review-action').value = current.expectedAction;
+        one('#wq-review-note').value = current.note || '';
+        all('#wq-type-grid .wq-type-option').forEach(button => button.classList.toggle('on', button.dataset.type === draft.answerability));
+        renderDraftQrels();
+        one('#wq-review-backdrop').hidden = false;
+      }
+      function closeReview() { one('#wq-review-backdrop').hidden = true; current = null; draft = null; }
+      function syncDraft(confirmed) {
+        if (!current || !draft) return;
+        current.answerability = draft.answerability;
+        current.expectedAction = one('#wq-review-action').value;
+        current.qrels = draft.qrels;
+        current.facts = draft.facts;
+        current.confirmed = confirmed;
+        renderCases();
+      }
+      function activateTab(name) {
+        all('.wq-tab').forEach(tab => tab.setAttribute('aria-selected', tab.dataset.tab === name ? 'true' : 'false'));
+        all('.wq-panel').forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+      }
+      one('#wq-scope').addEventListener('change', event => { scope = event.target.value; renderCases(); });
+      one('#wq-case-search').addEventListener('input', event => { keyword = event.target.value; renderCases(); });
+      document.addEventListener('click', event => {
+        const root = one('#wenqu-eval-golden-prototype') || document.querySelector('#wenqu-eval-golden-prototype');
+        if (!root.contains(event.target)) return;
+        const tab = event.target.closest('.wq-tab');
+        if (tab) { activateTab(tab.dataset.tab); return; }
+        const chip = event.target.closest('.wq-chip');
+        if (chip) {
+          filter = chip.dataset.filter;
+          all('.wq-chip').forEach(item => item.setAttribute('aria-pressed', item === chip ? 'true' : 'false'));
+          renderCases();
+          return;
+        }
+        const caseButton = event.target.closest('[data-case]');
+        if (caseButton) { openReview(Number(caseButton.dataset.case)); return; }
+        const typeButton = event.target.closest('[data-type]');
+        if (typeButton && draft) {
+          draft.answerability = typeButton.dataset.type;
+          all('#wq-type-grid .wq-type-option').forEach(button => button.classList.toggle('on', button === typeButton));
+          one('#wq-review-action').value = meta[draft.answerability].action;
+          validateDraft();
+          return;
+        }
+        const removeQrel = event.target.closest('[data-remove-qrel]');
+        if (removeQrel && draft) { draft.qrels.splice(Number(removeQrel.dataset.removeQrel), 1); renderDraftQrels(); return; }
+        const action = event.target.closest('[data-action]');
+        if (!action) return;
+        switch (action.dataset.action) {
+          case 'create': one('#wq-create-modal').hidden = false; break;
+          case 'close-create': one('#wq-create-modal').hidden = true; break;
+          case 'close-review': closeReview(); break;
+          case 'save-draft': syncDraft(false); closeReview(); toast('已保存为待确认'); break;
+          case 'confirm-case': if (validateDraft()) { syncDraft(true); closeReview(); toast('已确认进入黄金集'); } else toast('校验未通过，请先修正标签'); break;
+          case 'export': activateTab('schema'); break;
+        }
+      });
+      one('#wq-add-qrel').addEventListener('click', () => { if (!draft) return; draft.qrels.push({ title: '新知识块', role: 'supporting' }); renderDraftQrels(); });
+      one('#wq-review-qrels').addEventListener('input', event => {
+        if (!draft) return;
+        const title = event.target.closest('[data-qrel-title]');
+        if (title) draft.qrels[Number(title.dataset.qrelTitle)].title = title.value;
+      });
+      one('#wq-review-qrels').addEventListener('change', event => {
+        if (!draft) return;
+        const role = event.target.closest('[data-qrel-role]');
+        if (role) draft.qrels[Number(role.dataset.qrelRole)].role = role.value;
+      });
+      one('#wq-fact-input').addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || !draft) return;
+        const value = event.target.value.trim();
+        if (!value) return;
+        draft.facts.push(value); event.target.value = ''; renderDraftQrels();
+      });
+      one('#wq-review-backdrop').addEventListener('click', event => { if (event.target === one('#wq-review-backdrop')) closeReview(); });
+      one('#wq-create-modal').addEventListener('click', event => { if (event.target === one('#wq-create-modal')) one('#wq-create-modal').hidden = true; });
+      one('[data-action="save-create"]').addEventListener('click', () => {
+        const question = one('#wq-create-question').value.trim();
+        if (!question) { toast('请先填写问题'); return; }
+        const answerability = one('#wq-create-type').value;
+        cases.push({ id: Date.now(), scope: scope === 'all' ? 'all' : scope, kb: one('#wq-scope').selectedOptions[0].text, question, answerability, expectedAction: one('#wq-create-action').value, confirmed: false, recall: null, qrels: [], facts: [] });
+        one('#wq-create-modal').hidden = true;
+        renderCases();
+        toast('已保存为待确认，请继续复核证据');
+      });
+      globalThis.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (!one('#wq-review-backdrop').hidden) closeReview();
+        if (!one('#wq-create-modal').hidden) one('#wq-create-modal').hidden = true;
+      });
+      renderCases();
+    })();
+  </script>
+</div>

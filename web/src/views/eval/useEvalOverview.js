@@ -14,6 +14,7 @@ import {
 import { downloadBlob } from '../../utils/download'
 import { loadModelIndex, modelRefInfo } from '../../utils/modelRef'
 import { CASE_COLUMNS, fmtMetric, fmtPct, fmtTime, num, sourceText, sourceTone, qualityText, qualityTagTone } from './evalFormat'
+import { blankCaseForm, caseFormFromRecord, parseQrelsText } from './evalCaseForm'
 
 /**
  * 总览派生量：健康度、KPI 卡、问题行、页签与范围选项、评估集来源文案。
@@ -152,6 +153,12 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
     const c = caseState.counts || {}
     return [
       { key: 'all', label: '全部', count: c.all || 0 },
+      { key: 'pending', label: '待确认', count: c.pending || 0 },
+      { key: 'answerable_in_scope', label: '有答案', count: c.answerable_in_scope || 0 },
+      { key: 'unanswerable_in_scope', label: '同域无答案', count: c.unanswerable_in_scope || 0 },
+      { key: 'out_of_scope', label: '越界', count: c.out_of_scope || 0 },
+      { key: 'permission_denied', label: '权限不足', count: c.permission_denied || 0 },
+      { key: 'false_premise', label: '前提错误', count: c.false_premise || 0 },
       { key: 'miss', label: '完全落空', count: c.miss || 0 },
       { key: 'low', label: '低相关', count: c.low || 0 },
       { key: 'stale', label: '期望失效', count: c.stale || 0 },
@@ -168,7 +175,7 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
   }
   const caseModal = reactive({
     open: false, editing: /** @type {any} */ (null), saving: false, options: /** @type {any[]} */ ([]),
-    form: { question: '', expectedKnowledgeIds: [], tags: [], note: '', humanVerified: false, enabled: true }
+    form: blankCaseForm()
   })
   const importModal = ref(false)
   const importText = ref('')
@@ -176,16 +183,7 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
   function openCase(record) {
     caseModal.editing = record
     caseModal.options = (record?.expectedTitles || []).map(t => ({ value: t.id, label: t.title }))
-    caseModal.form = record
-      ? {
-          question: record.question || '',
-          expectedKnowledgeIds: record.expectedKnowledgeIds || [],
-          tags: record.tags || [],
-          note: record.note || '',
-          humanVerified: record.humanVerified === 1,
-          enabled: record.enabled !== 0
-        }
-      : { question: '', expectedKnowledgeIds: [], tags: [], note: '', humanVerified: false, enabled: true }
+    caseModal.form = caseFormFromRecord(record)
     caseModal.open = true
   }
   async function searchChunks(kw) {
@@ -202,14 +200,24 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
   }
   async function saveCase() {
     if (!caseModal.form.question?.trim()) { message.warning('问题不能为空'); return }
+    const parsed = parseQrelsText(caseModal.form.qrelsText)
+    if (parsed.error) {
+      message.warning(parsed.error)
+      return
+    }
     caseModal.saving = true
     try {
       const body = {
         question: caseModal.form.question.trim(),
         expectedKnowledgeIds: caseModal.form.expectedKnowledgeIds,
+        answerability: caseModal.form.answerability,
+        expectedAction: caseModal.form.expectedAction,
+        qrels: parsed.qrels,
+        goldFacts: caseModal.form.goldFacts || [],
         tags: caseModal.form.tags,
         note: caseModal.form.note,
         humanVerified: caseModal.form.humanVerified ? 1 : 0,
+        needsReview: caseModal.form.needsReview ? 1 : 0,
         enabled: caseModal.form.enabled ? 1 : 0
       }
       const r = caseModal.editing
