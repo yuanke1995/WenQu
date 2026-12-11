@@ -62,7 +62,7 @@ class ConfigContractTest {
 
     /** schema 有 def、但 defaults() 用 env/properties/常量表达式求值的键：不参与字面量比对。 */
     private static final Set<String> DYNAMIC_DEFAULTS = Set.of(
-            "agentWebhook.retryMax", "chat.agentscopeStateDir",
+            "chat.agentscopeStateDir",
             "cleanup.assetRetentionDays", "cleanup.intervalMs",
             "cleanup.recordRetentionDays", "cleanup.tempFileRetentionDays",
             "dashboard.alertIntervalMs", "dashboard.likeAlertRate", "dashboard.noHitAlertRate",
@@ -215,20 +215,6 @@ class ConfigContractTest {
         assertThat(dynamic)
                 .as("schema 有 def 但 defaults 不是字面量：登记到 DYNAMIC_DEFAULTS")
                 .containsExactlyInAnyOrderElementsOf(DYNAMIC_DEFAULTS);
-    }
-
-    @Test
-    void webhookRetryDefaultHasSingleValue() throws Exception {
-        JsonNode field = null;
-        for (JsonNode f : new ObjectMapper().readTree(Files.readString(SCHEMA)).path("fields")) {
-            if ("agentWebhook.retryMax".equals(f.path("backendKey").asText())) {
-                field = f;
-                break;
-            }
-        }
-        assertThat(field).as("schema 缺少 agentWebhook.retryMax").isNotNull();
-        assertThat(field.path("def").asInt()).isEqualTo(ConfigDefaults.AGENT_WEBHOOK_RETRY_MAX);
-        assertThat(defaultsKeys()).contains("agentWebhook.retryMax");
     }
 
     private static Set<String> schemaKeys() throws Exception {

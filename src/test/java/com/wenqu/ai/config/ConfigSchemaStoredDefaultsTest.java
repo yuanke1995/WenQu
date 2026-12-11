@@ -18,8 +18,7 @@ class ConfigSchemaStoredDefaultsTest {
         Map<String, String> defaults = schema.storedDefaults();
 
         assertThat(defaults).isNotEmpty();
-        assertThat(defaults).containsKeys("agentWebhook.retryMax", "keyword.engine");
-        assertThat(defaults.get("agentWebhook.retryMax")).isEqualTo("4");
+        assertThat(defaults).containsKeys("keyword.engine");
         assertThat(defaults.get("keyword.engine")).isEqualTo("mysql");
         assertThat(defaults.entrySet()).allSatisfy(e -> {
             assertThat(e.getKey()).isNotBlank();

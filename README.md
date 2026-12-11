@@ -635,9 +635,9 @@ spring:
 
 > **模型配置无兜底**：`spring.ai.openai.*` 不配置；聊天 / 视觉 / 向量 / 重排 / OCR 模型引用解析不出时显式报错并引导到可修改的位置，不静默回落任何全局默认。记忆提炼复用本轮会话模型，不单独配置引用。
 
-### 系统设置（80 项行为参数 + 15 项个人专属）
+### 系统设置（79 项行为参数 + 15 项个人专属）
 
-设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`：后端据此校验并下发前端渲染设置页，缺失即启动失败。共 99 个字段，按**层级**标注（必需 1 项 / 调优 33 项 / 工程参数 65 项）；其中 15 项 `personalOnly`（知识块填充上限 + 浏览器执行位置 + 后台运行 + 联网搜索整套 + 「接下来可以」推荐追问开关）不下发管理端设置页、只在**个人设置**维护，管理端可见 84 项。设置页默认全部铺开（工程参数可在面板头整体收起）；另有 50 项内部键只从 `ConfigService.defaults()` 读取、不进设置页（如 `chat.resumeEnabled`、`ratelimit.chatPerMinute`、`sandbox.provisionerUrl`、`share.guestDailyTurns`、`webpush.enabled` 等）。
+设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`：后端据此校验并下发前端渲染设置页，缺失即启动失败。共 98 个字段，按**层级**标注（必需 1 项 / 调优 32 项 / 工程参数 65 项）；其中 15 项 `personalOnly`（知识块填充上限 + 浏览器执行位置 + 后台运行 + 联网搜索整套 + 「接下来可以」推荐追问开关）不下发管理端设置页、只在**个人设置**维护，管理端可见 83 项。设置页默认全部铺开（工程参数可在面板头整体收起）；另有 50 项内部键只从 `ConfigService.defaults()` 读取、不进设置页（如 `chat.resumeEnabled`、`ratelimit.chatPerMinute`、`sandbox.provisionerUrl`、`share.guestDailyTurns`、`webpush.enabled` 等）。
 
 **归属分层**：
 
@@ -665,7 +665,6 @@ spring:
 | `tool.*` | `enabled`(true)、`knowledgeRetrieval.maxHits`(5)、`sandbox.enabled`(false)、`runcode.enabled`(false)、`runcode.maxSubCalls`(50)、`maxParallel`(8)、`timeoutSeconds`(120)、`subCallTimeoutMs`(60000)、`spillCleanupIntervalMs`(1h)、`spillMaxMbPerUser`(200) | 保存即生效。知识检索 / 产物交付 / 内置 / 联网搜索 / 任务清单随总闸启用，由智能体三态限定；工具大输出超上限时整份留存供读回，按人配额 |
 | `agent.*` | `maxToolSteps`(15，0=不限制)、`consultMaxPerTurn`(3)、`consultTimeoutMs`(300000)、`versionKeep`(20) | 保存即生效；权限档位取值 research / standard / autonomous（未选档按 standard） |
 | `httpTool.*` | `timeoutMs`(10000) | 无总闸（`httpTool.enabled` 已退役，工具族只受 `tool.enabled` 制约、内网地址恒允许调用）；超时为工具集未单独配置时的默认值 |
-| `agentWebhook.*` | `retryMax`(4) | 智能体轮终回调首发失败后的最大重试次数（退避 60s/5min/30min/2h；0=不重试） |
 | `apiOpen.*` | `allowedOrigins`("") | OpenAI 兼容端点与开放 API 的 CORS 白名单（逗号分隔；空=不放开跨域） |
 | `notify.mail.*` | `enabled`(false)、`host`、`port`(587)、`security`(starttls)、`username`、`smtpPassword`(敏感)、`from`、`fromName`(问渠)、`types`(审批 / 提问 / 计划 / 工作流 / 租户申请 / 额度)、`minIntervalMs`(5min 聚合窗口)、`retryDelaysSeconds`(60,300,900)、`webBaseUrl` | 保存即生效；口令 RSA 加密；总闸关闭时全站零外发，站内通知与 Web Push 不受影响 |
 | `ops.*` | `checkupIntervalMs`、`checkupRetentionDays`、`checkupAlertEnabled` | 系统巡检节拍、报告保留期与失败告警；手动巡检不受间隔限制 |
@@ -686,9 +685,9 @@ spring:
 | `mcp.*` | `server.enabled`(**false**)、`server.timeoutMs`(50000)、`server.allowedOrigins`("")、`patrolIntervalMs`(5min) | `server.allowedOrigins` 为空时仅允许本机回环（Origin 校验防 DNS rebinding）；`server.timeoutMs` 压在多数 MCP 客户端自身的 60 秒请求超时之下；`patrolIntervalMs` 为连接健康巡检间隔（0=关闭） |
 | `chat.agentscope*` / `chat.sessionLogArchive.*`（调试设置） | `agentscopeMaxIters`(12，0=不限制)、`agentscopeStateDir`(`user-data/agentscope`)、`agentscopeRedisPrefix`(`agentscope:session:`)、`sessionLogArchive.enabled`(true)、`.keepDays`(90)、`agentscopeJournalRotateEvents`(12000)、`agentscopeJournalRotateKeepDays`(30) | 框架引擎推理步数上限、状态目录与 Redis 前缀、会话事件日志归档与换代；多副本必须把状态与归档目录指向共享卷 |
 
-### 设置页导航（11 个配置面板，79 项参数）
+### 设置页导航（10 个配置面板，78 项参数）
 
-**对话模型**（6）· **检索设置**（3，关键词引擎连接；双路权重 / 召回量 / 阈值 / 保底已下沉知识库检索设置）· **工具调用**（2 页签：总开关 1 / 联网搜索 3（服务商配置已下放个人设置），底部附只读工具名册；沙盒相关设置归「沙盒」面板）· **智能体轮终回调**（1）· **接口限流**（1）· **定时任务**（36，4 页签：参数配置 / 运行状态 / 执行日志 / 索引与健康）· **通知外发（邮件）**（10）· **沙盒**（10，首节「能力开关」）· **MCP 服务（双向）**（3）· **调试设置**（5）。（深度执行面板已整体退役：四项预算旋钮下线，自动推进轮数上限恒为代码常量 20；内容安全面板已随功能整体退役）
+**对话模型**（6）· **检索设置**（3，关键词引擎连接；双路权重 / 召回量 / 阈值 / 保底已下沉知识库检索设置）· **工具调用**（2 页签：总开关 1 / 联网搜索 3（服务商配置已下放个人设置），底部附只读工具名册；沙盒相关设置归「沙盒」面板）· **接口限流**（1）· **定时任务**（36，4 页签：参数配置 / 运行状态 / 执行日志 / 索引与健康）· **通知外发（邮件）**（10）· **沙盒**（10，首节「能力开关」）· **MCP 服务（双向）**（3）· **调试设置**（5）。（深度执行面板已整体退役：四项预算旋钮下线，自动推进轮数上限恒为代码常量 20；内容安全面板已随功能整体退役；轮终回调重试次数已退役，固定 4 次 / 每次 60s）
 
 `webSearch` 并入「工具调用」页签，导航不单列；页头「保存配置」一次性提交全部改动，支持参数搜索与「恢复本组默认」（定时任务、调试设置两组不提供整组恢复）。模型不在设置页登记——统一走「智能体 → 模型供应商」；深度思考也不设全局面板，思考强度在对话页按模型选择。企业认证源与服务账号在「权限管理」各页签维护；智能体评测在「智能体 → 评测」；审计事件与系统巡检在「安全与运维」。
 
@@ -756,7 +755,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   └── application-local.yml        # 本地开发私有配置（含密钥与数据目录，.gitignore 忽略，不打进构建产物）
 ├── src/main/resources/
 │   ├── application.yml              # 配置（关键密钥无默认值：DB_PASSWORD 缺失 fail-fast）
-│   ├── config-schema.json           # 设置项 schema 唯一定义源（11 面板 / 99 字段，缺失即启动失败）
+│   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 98 字段，缺失即启动失败）
 │   ├── db/migration/V1__baseline.sql # Flyway V1 基线（空库首次启动执行一次，之后只追加 V2+）
 │   ├── manual/*.md                  # 《问渠使用手册》16 篇（随包分发，同步后成为官方内置知识库）
 │   └── skills/*/SKILL.md            # 内置技能

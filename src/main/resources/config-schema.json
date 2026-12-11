@@ -34,13 +34,6 @@
       ]
     },
     {
-      "key": "agentWebhook",
-      "title": "智能体轮终回调（出站）",
-      "sections": [
-        "重试"
-      ]
-    },
-    {
       "key": "ratelimit",
       "title": "接口限流（防滥用）",
       "sections": [
@@ -1021,20 +1014,6 @@
       "tier": 2,
       "note": "开启后模型可联网搜索，或按确切网址抓取网页正文；需先开「工具调用」",
       "tips": "webSearchEnabled"
-    },
-    {
-      "backendKey": "agentWebhook.retryMax",
-      "panel": "agentWebhook",
-      "section": 0,
-      "group": "agentWebhook",
-      "key": "retryMax",
-      "path": "agentWebhook.retryMax",
-      "label": "重试次数上限",
-      "type": "number",
-      "def": 4,
-      "min": 0,
-      "max": 10,
-      "note": "首发失败重试次数（退避 60s/5min/30min/2h）；0=不重试"
     },
     {
       "backendKey": "webSearch.provider",

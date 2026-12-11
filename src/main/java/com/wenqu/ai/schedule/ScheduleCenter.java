@@ -453,11 +453,11 @@ public class ScheduleCenter {
                 () -> false,
                 () -> workflowService.tickSchedules());
 
-        // 智能体轮终 webhook 重试：扫描到期的 pending 投递行补发（60s/5min/30min/2h 退避，
+        // 智能体轮终 webhook 重试：扫描到期的 pending 投递行补发（固定 60s 间隔、共 4 次，
         // 耗尽置 exhausted 并通知智能体主人）。每次出站先落行再发，进程死在投递中途也由这里补发
         // ——至少一次语义的兜底半边（首发半边在 AgentWebhookService.deliver）。
-        registerWork("智能体回调重试", "扫描到期的轮终 webhook 投递行并按退避补发，耗尽后通知归属人",
-                null,   // 内置节拍：不做成参数（退避间隔在 AgentWebhookService.RETRY_BACKOFF_MS）
+        registerWork("智能体回调重试", "扫描到期的轮终 webhook 投递行并按固定间隔补发，耗尽后通知归属人",
+                null,   // 内置节拍：不做成参数（重试次数与间隔在 AgentWebhookService.RETRY_MAX / RETRY_INTERVAL_MS）
                 () -> 60_000,
                 () -> false,
                 () -> agentWebhookService.sweepRetry());

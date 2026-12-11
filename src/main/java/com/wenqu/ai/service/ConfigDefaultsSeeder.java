@@ -212,7 +212,8 @@ public class ConfigDefaultsSeeder {
         // ---------- 工作流工具（已发布工作流挂载为对话工具；配置存智能体行 workflow_tools）----------
         // 与 HTTP 工具同一理由没有独立全局开关：没有配置工作流的智能体该族天然不挂。
         // 工作流工具总开关（需 tool.enabled 总闸开启）
-        d.put("agentWebhook.retryMax", String.valueOf(com.wenqu.ai.config.ConfigDefaults.AGENT_WEBHOOK_RETRY_MAX));
+        // agentWebhook.retryMax 已退役（2026-12-11）：重试固定为 4 次、每次间隔 60s，
+        // 固化在 AgentWebhookService.RETRY_MAX / RETRY_INTERVAL_MS，改行为需改代码发版。
         // 开放 API 跨域白名单：设置页已退役，保留为运行时键（OpenApiCorsConfig 每请求现读）。
         // 空=不回 CORS 头；逗号分隔，如 "https://hr.example.com,https://crm.example.com"。只作用于 /api/ai/v1/**。
         d.put("apiOpen.allowedOrigins", "");

@@ -218,8 +218,8 @@ public final class ConfigDefaults {
      */
     public static final int AGENT_SUBAGENT_MAX_TOOL_STEPS = 0;
     public static final int AGENT_VERSION_KEEP = 20;
-    /** 轮终 webhook 首发失败后的重试次数上限（与 c_ai_config 的 agentWebhook.retryMax 同源） */
-    public static final int AGENT_WEBHOOK_RETRY_MAX = 4;
+    // 轮终 webhook 重试次数（原 agentWebhook.retryMax 设置项，2026-12-11 退役）：
+    // 固定为 AgentWebhookService.RETRY_MAX 次、间隔 RETRY_INTERVAL_MS，不再作为配置默认值。
 
     // ---- 评估与评测 ----
     public static final int AGENT_EVAL_THRESHOLD_RATE = 0;

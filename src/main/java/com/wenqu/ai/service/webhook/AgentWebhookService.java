@@ -4,7 +4,6 @@ import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.TurnSource;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.WebhookDeliveryMapper;
@@ -13,7 +12,6 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.WebhookDelivery;
 import com.wenqu.ai.service.AgentShareService;
 import com.wenqu.ai.service.ConfigCryptoService;
-import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.NotificationService;
 import com.wenqu.ai.util.OutboundWebhook;
 import com.wenqu.ai.util.RequestUser;
@@ -32,9 +30,9 @@ import java.util.UUID;
  * 每轮结束把签名结果 POST 给宿主系统——「跑完了主动送出去」，支撑无人值守嵌入。
  * <p>
  * <b>与工作流第 1 期的终态回调是两条线</b>：那边是运行级 fire-and-forget（失败仅告警），
- * 这边是<b>至少一次</b>——每次出站先落 {@code c_ai_webhook_delivery} 再发，失败进退避重试
- * （60s/5min/30min/2h 共 4 次重试），耗尽置 exhausted 并给智能体主人发站内通知。接收方
- * 按 payload 里的 turnId/messageId 幂等去重。
+ * 这边是<b>至少一次</b>——每次出站先落 {@code c_ai_webhook_delivery} 再发，失败按固定 60s
+ * 间隔重试共 4 次（参数已退役，固化为代码常量），耗尽置 exhausted 并给智能体主人发站内通知。
+ * 接收方按 payload 里的 turnId/messageId 幂等去重。
  * <p>
  * <b>挂点与过滤</b>：引擎 finish 的 done 发射之后 + failLoud（开局即败的最小载荷）两处调用。
  * 过滤与 {@code TurnNotifyService} 同一口径但独立实现（取数面不同，不能借它的签名）：
@@ -59,15 +57,16 @@ public class AgentWebhookService {
     /** v1 run 终态（A 期第二批）：与轮终回调二选一，幂等键是 runId 而不是 turnId/messageId */
     public static final String EVENT_RUN_FINISHED = "run.finished";
 
-    /** 重试退避（毫秒）：首发失败后按序取用，用尽即 exhausted */
-    static final long[] RETRY_BACKOFF_MS = {60_000L, 300_000L, 1_800_000L, 7_200_000L};
+    /** 首发失败后的重试次数上限（含首发共 5 次投递），用尽即 exhausted */
+    static final int RETRY_MAX = 4;
+    /** 相邻两次投递的固定间隔（毫秒）：2026-12-11 参数退役，间隔不再走设置项 */
+    static final long RETRY_INTERVAL_MS = 60_000L;
     /** 给模型的正文进 payload 的截断（64KB——完整正文落库在 c_ai_message，宿主要长文自己拉） */
     private static final int CONTENT_MAX_CHARS = 64_000;
 
     private final AgentMapper agentMapper;
     private final WebhookDeliveryMapper deliveryMapper;
     private final ConfigCryptoService cryptoService;
-    private final ConfigService configService;
     private final NotificationService notifications;
 
     // ==================== 轮终一拍（引擎 finish / failLoud 调用） ====================
@@ -270,17 +269,16 @@ public class AgentWebhookService {
             uw.set(WebhookDelivery::getStatus, WebhookDelivery.STATUS_SUCCESS)
                     .set(WebhookDelivery::getFinishTime, LocalDateTime.now());
             log.info("[WEBHOOK] 送达: {} url={} 第 {} 次", bizId, row.getUrl(), attempts);
-        } else if (attempts > retryMax()) {
+        } else if (attempts > RETRY_MAX) {
             uw.set(WebhookDelivery::getStatus, WebhookDelivery.STATUS_EXHAUSTED)
                     .set(WebhookDelivery::getFinishTime, LocalDateTime.now());
             notifyExhausted(row, attempts, r);
             log.warn("[WEBHOOK] 重试耗尽: {} url={} 共 {} 次", bizId, row.getUrl(), attempts);
         } else {
-            long backoff = RETRY_BACKOFF_MS[Math.min(attempts - 1, RETRY_BACKOFF_MS.length - 1)];
             uw.set(WebhookDelivery::getStatus, WebhookDelivery.STATUS_PENDING)
-                    .set(WebhookDelivery::getNextRetryAt, LocalDateTime.now().plusNanos(backoff * 1_000_000));
+                    .set(WebhookDelivery::getNextRetryAt, LocalDateTime.now().plusNanos(RETRY_INTERVAL_MS * 1_000_000));
             log.warn("[WEBHOOK] 投递失败，{}s 后重试（第 {}/{} 次）: turn={} : {}",
-                    backoff / 1000, attempts, RETRY_BACKOFF_MS.length + 1, bizId,
+                    RETRY_INTERVAL_MS / 1000, attempts, RETRY_MAX + 1, bizId,
                     r.error() != null ? r.error() : "HTTP " + r.status());
         }
         deliveryMapper.update(null, uw);
@@ -398,11 +396,6 @@ public class AgentWebhookService {
             log.warn("[WEBHOOK] 回调密钥解密失败，按无签名出站: {}", e.getMessage());
             return null;
         }
-    }
-
-    /** 首发失败后的重试次数上限（agentWebhook.retryMax，0=失败即耗尽；负数按 0） */
-    private int retryMax() {
-        return Math.max(0, configService.getInt("agentWebhook.retryMax", ConfigDefaults.AGENT_WEBHOOK_RETRY_MAX));
     }
 
     private static int nz(Integer v) {
