@@ -224,6 +224,7 @@ public class RetrievalEvalRunService {
         counts.put("unverified", (int) rows.stream().filter(r -> "unverified".equals(r.get("quality"))).count());
         counts.put("verified", (int) rows.stream().filter(r -> "verified".equals(r.get("quality"))).count());
         counts.put("disabled", (int) rows.stream().filter(r -> Integer.valueOf(0).equals(r.get("enabled"))).count());
+        counts.put("regression", (int) rows.stream().filter(RetrievalEvalRunService::hasRegressionTag).count());
 
         String f = filter == null || filter.isBlank() ? "all" : filter;
         String kw = keyword == null ? "" : keyword.trim();
@@ -246,6 +247,7 @@ public class RetrievalEvalRunService {
                 case "unverified" -> "unverified".equals(r.get("quality"));
                 case "verified" -> "verified".equals(r.get("quality"));
                 case "disabled" -> Integer.valueOf(0).equals(r.get("enabled"));
+                case "regression" -> hasRegressionTag(r);
                 default -> true;
             };
             if (!match || kw.isEmpty()) return match;
@@ -265,6 +267,11 @@ public class RetrievalEvalRunService {
         out.put("set", set);
         out.put("counts", counts);
         return out;
+    }
+
+    private static boolean hasRegressionTag(Map<String, Object> row) {
+        Object tags = row == null ? null : row.get("tags");
+        return tags instanceof List<?> list && list.contains(RetrievalEvalCatalogService.REGRESSION_TAG);
     }
 
     private Map<String, Map<String, Object>> lastMetricsMap(RetrievalEvalSet set) {

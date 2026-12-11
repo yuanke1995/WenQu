@@ -8,6 +8,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.RetrievalEvalCatalogService;
 import com.wenqu.ai.service.RetrievalEvalGateService;
+import com.wenqu.ai.service.RetrievalEvalRegressionService;
 import com.wenqu.ai.service.RetrievalEvalRunService;
 import com.wenqu.ai.service.RetrievalEvaluationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +38,7 @@ public class EvaluationController {
     private final RetrievalEvalCatalogService catalogService;
     private final RetrievalEvalRunService runService;
     private final RetrievalEvalGateService gateService;
+    private final RetrievalEvalRegressionService regressionService;
 
     // ==================== 总览 ====================
 
@@ -182,6 +184,32 @@ public class EvaluationController {
     public ResultJson exportCases(@RequestParam(value = "setId", required = false) String setId) {
         try {
             return ResultJson.ok(catalogService.exportCases(setId));
+        } catch (BizException e) {
+            return ResultJson.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    // ==================== 失败样本回归 ====================
+
+    @Operation(summary = "失败样本回归预览",
+            description = "body: {runId, group?, caseIds?}；返回将新建/打回归标/已在回归集/需修复的条目，不落库")
+    @Permission("eval:read")
+    @PostMapping("/regression/preview")
+    public ResultJson regressionPreview(@RequestBody(required = false) JSONObject body) {
+        try {
+            return ResultJson.ok(regressionService.preview(body));
+        } catch (BizException e) {
+            return ResultJson.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    @Operation(summary = "失败样本纳入回归集",
+            description = "body: {runId, group?, caseIds?}；同问题已存在只补「回归」标签，缺失时按快照新建")
+    @Permission("eval:write")
+    @PostMapping("/regression/cases")
+    public ResultJson regressionCases(@RequestBody(required = false) JSONObject body) {
+        try {
+            return ResultJson.ok(regressionService.create(body));
         } catch (BizException e) {
             return ResultJson.error(e.getCode(), e.getMessage());
         }

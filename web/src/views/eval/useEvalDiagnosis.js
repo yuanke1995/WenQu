@@ -16,7 +16,8 @@ export function useEvalDiagnosis ({ overview }) {
     loading: false,
     record: /** @type {any} */ (null),
     result: /** @type {any} */ (null),
-    run: /** @type {any} */ (null)
+    run: /** @type {any} */ (null),
+    group: /** @type {any} */ (null)
   })
 
   /**
@@ -27,6 +28,7 @@ export function useEvalDiagnosis ({ overview }) {
     diagnosis.record = record
     diagnosis.result = null
     diagnosis.run = null
+    diagnosis.group = null
     const run = overview.value?.lastRun
     if (!run?.id) {
       message.info('还没有运行记录，先跑一次体检或实验')
@@ -36,6 +38,7 @@ export function useEvalDiagnosis ({ overview }) {
     try {
       const detail = await getEvalRun(run.id)
       const group = detail.data?.groups?.[0]?.name
+      diagnosis.group = group
       const rowsRes = await getEvalRunResults(run.id, group, 1, 500)
       diagnosis.run = detail.data?.run || run
       diagnosis.result = pickCaseResult(rowsRes.data?.rows, record)

@@ -50,14 +50,44 @@ export const gateCheckText = c => {
     `（${delta == null ? '—' : (delta > 0 ? '+' : '') + delta.toFixed(3)}，阈值 ${fmtMetric(c.threshold, 3)}）`
 }
 
-export const sourceText = s => ({ session: '历史引用', feedback: '差评回流', manual: '手工', import: '导入' }[s] || (s || '—'))
-export const sourceTone = s => ({ session: 'grey', feedback: 'err', manual: 'blue', import: 'grey' }[s] || 'grey')
+export const sourceText = s => ({ session: '历史引用', feedback: '差评回流', regression: '失败回流', manual: '手工', import: '导入' }[s] || (s || '—'))
+export const sourceTone = s => ({ session: 'grey', feedback: 'err', regression: 'warn', manual: 'blue', import: 'grey' }[s] || 'grey')
 export const qualityText = q => ({ verified: '已确认', unverified: '待确认', stale: '失效' }[q] || q || '—')
 export const qualityTagTone = q => ({ verified: 'ok', unverified: 'warn', stale: 'err' }[q] || 'grey')
 export const isEvalCaseEvaluable = c =>
   !!c && c.enabled !== 0 && c.needsReview === 0
 export const isEvalCaseRunnable = c =>
   isEvalCaseEvaluable(c) && c.answerability === 'answerable_in_scope'
+
+/**
+ * 失败样本口径（与后端 P3-6 一致）：有答案题 recall@5 < 0.5；
+ * 无答案/越界/权限/前提错误题仍有检索证据即误答。执行失败的题不按标签失败回流。
+ */
+export const isFailureResult = r => {
+  if (!r || r.error) return false
+  const type = r.answerability || 'answerable_in_scope'
+  if (type === 'answerable_in_scope') {
+    const v = num(r.recallAtK?.['recall@5'])
+    return v != null && v < 0.5
+  }
+  return (r.hits?.length || 0) > 0 || (r.firstRank || 0) > 0
+}
+export const failureKindText = r => {
+  if (!r) return '—'
+  const type = r.answerability || 'answerable_in_scope'
+  if (type !== 'answerable_in_scope') return '无答案误答'
+  const v = num(r.recallAtK?.['recall@5'])
+  if (v == null) return '指标缺失'
+  return v <= 0 ? '完全落空' : '部分命中'
+}
+export const regressionStatusText = s => ({
+  create: '将新建', tag: '将纳入回归', tagged: '已在回归集', blocked: '需先修复标签',
+  created: '已新建', taggedNow: '已纳入回归', alreadyTagged: '已在回归集'
+}[s] || s || '—')
+export const regressionStatusTone = s => ({
+  create: 'ok', tag: 'blue', tagged: 'grey', blocked: 'warn',
+  created: 'ok', taggedNow: 'blue', alreadyTagged: 'grey'
+}[s] || 'grey')
 
 /**
  * 报告四层：检索 / 拒答 / 路由 / 权限。

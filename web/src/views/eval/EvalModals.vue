@@ -62,6 +62,9 @@
           <span class="ev-sp"></span>
           <button class="app-btn ghost" @click="exportRun(runModal.detail.run)">导出</button>
           <button v-if="canWrite && (runModal.detail.run.status === 'succeeded' || runModal.detail.run.status === 'partial')"
+                  class="app-btn ghost" :disabled="regression.saving"
+                  @click="regressRun(runModal.detail.run)">失败样本纳入回归</button>
+          <button v-if="canWrite && (runModal.detail.run.status === 'succeeded' || runModal.detail.run.status === 'partial')"
                   class="app-btn ghost" @click="markBaseline(runModal.detail.run)">设为基线</button>
         </div>
         <div v-if="runModal.detail.run.warning" class="ev-banner warn"><span class="tag warn">提示</span><span>{{ runModal.detail.run.warning }}</span></div>
@@ -157,7 +160,8 @@ const {
   caseModal, saveCase, searchChunks, importModal, importText, doImport,
   runModal, compareModal, compareColumns, overview,
   canWrite, exportRun, markBaseline, resultColumns, kbs,
-  gateModal, submitGateExempt, openGateExempt
+  gateModal, submitGateExempt, openGateExempt,
+  regression, openRegression
 } = ctx
 
 const scopeLabel = scopeKbId => {
@@ -175,6 +179,10 @@ const onAnswerabilityChange = value => {
   const option = ANSWERABILITY_OPTIONS.find(item => item.value === value)
   if (option) caseModal.form.expectedAction = option.action
 }
+const regressRun = run => openRegression({
+  runId: run?.id || run?.runId,
+  group: runModal.detail?.groups?.[0]?.name
+})
 </script>
 
 <style scoped src="./EvaluationPage.css"></style>

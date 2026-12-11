@@ -41,6 +41,9 @@ import java.util.stream.Collectors;
 @Service
 public class RetrievalEvalCatalogService {
 
+    /** 回归集标记：作为保留标签写入 tags，用例筛选与分群都复用这一口径。 */
+    public static final String REGRESSION_TAG = "回归";
+
     private final RetrievalEvalSetMapper setMapper;
     private final RetrievalEvalCaseMapper caseMapper;
     private final MessageMapper messageMapper;
@@ -300,6 +303,73 @@ public class RetrievalEvalCatalogService {
         c.setQrelsJson(RetrievalEvalGoldenValidator.normalizeQrels(null, valid));
         caseMapper.insert(c);
         return Map.of("added", true, "caseId", c.getId(), "expected", valid.size());
+    }
+
+    /**
+     * 失败样本纳入回归集：目标作用域已有同问题用例时只补「回归」标签，不复制用例；
+     * 缺失时按运行结果里的标签快照新建，避免从旧版本/旧范围回填时丢标签。
+     */
+    public synchronized Map<String, Object> appendRegressionCase(String scopeKbId, RegressionCaseDraft draft) {
+        String scope = scopeKbId == null || scopeKbId.isBlank() ? null : scopeKbId.trim();
+        String question = draft == null || draft.question() == null ? "" : draft.question().trim();
+        if (question.isEmpty()) throw new BizException("问题不能为空");
+        question = truncate(question, 200);
+
+        RetrievalEvalSet set = activeSet(scope);
+        if (set == null) set = createSet(nextVersion(scope), scope, "regression", 0);
+
+        for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
+            if (!question.equals(c.getQuestion())) continue;
+            Set<String> tags = new LinkedHashSet<>(parseIds(c.getTags()));
+            boolean tagged = tags.add(REGRESSION_TAG);
+            if (tagged) {
+                c.setTags(JSON.toJSONString(tags));
+                caseMapper.updateById(c);
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("added", false);
+            out.put("tagged", tagged);
+            out.put("caseId", c.getId());
+            out.put("setId", set.getId());
+            return out;
+        }
+
+        Set<String> ids = new LinkedHashSet<>(draft.expectedKnowledgeIds() == null ? List.of() : draft.expectedKnowledgeIds());
+        JSONArray rawQrels = parseArray(draft.qrelsJson());
+        if (rawQrels != null) {
+            for (int i = 0; i < rawQrels.size(); i++) {
+                JSONObject qrel = rawQrels.getJSONObject(i);
+                if (qrel != null && qrel.getString("knowledgeId") != null) ids.add(qrel.getString("knowledgeId"));
+            }
+        }
+        Set<String> existing = loadExistingKnowledgeIds(ids);
+        List<String> valid = draft.expectedKnowledgeIds() == null ? List.of()
+                : draft.expectedKnowledgeIds().stream().filter(existing::contains).distinct().toList();
+        String type = RetrievalEvalGoldenValidator.normalizeAnswerability(draft.answerability());
+        String action = RetrievalEvalGoldenValidator.normalizeAction(type, draft.expectedAction());
+        String qrels = filterQrels(RetrievalEvalGoldenValidator.normalizeQrels(draft.qrelsJson(), valid), existing);
+        String note = draft.note() == null || draft.note().isBlank() ? "失败样本回流" : draft.note().trim();
+        RetrievalEvalCase c = newCase(set.getId(), question, valid, List.of(), note,
+                List.of(REGRESSION_TAG), "regression", 1);
+        c.setAnswerability(type);
+        c.setExpectedAction(action);
+        c.setQrelsJson(qrels);
+        RetrievalEvalGoldenValidator.validate(c);
+        caseMapper.insert(c);
+
+        log.info("[Eval] 失败样本纳入回归集 set={} scope={} question={}", set.getId(), scope, question);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("added", true);
+        out.put("tagged", true);
+        out.put("caseId", c.getId());
+        out.put("setId", set.getId());
+        return out;
+    }
+
+    /** 失败样本回流的持久化参数；用记录对象而不是长参数列表，避免新增端点时继续加参数。 */
+    public record RegressionCaseDraft(String question, List<String> expectedKnowledgeIds,
+                                      String answerability, String expectedAction,
+                                      String qrelsJson, String note) {
     }
 
     // ==================== 用例维护 ====================
@@ -637,5 +707,26 @@ public class RetrievalEvalCatalogService {
     private static String truncate(String s, int max) {
         if (s == null) return "";
         return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static JSONArray parseArray(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return JSON.parseArray(json);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 只保留仍存在的知识块 qrel；失效块不进入新用例，避免一出生就是 stale。 */
+    private static String filterQrels(String qrelsJson, Set<String> existing) {
+        JSONArray arr = parseArray(qrelsJson);
+        if (arr == null) return "[]";
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < arr.size(); i++) {
+            JSONObject qrel = arr.getJSONObject(i);
+            if (qrel != null && existing.contains(qrel.getString("knowledgeId"))) out.add(qrel);
+        }
+        return out.toJSONString();
     }
 }

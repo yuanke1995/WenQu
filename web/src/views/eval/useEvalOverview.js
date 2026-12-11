@@ -182,6 +182,7 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
       { key: 'stale', label: '期望失效', count: c.stale || 0 },
       { key: 'unverified', label: '待确认', count: c.unverified || 0 },
       { key: 'verified', label: '已确认', count: c.verified || 0 },
+      { key: 'regression', label: '回归', count: c.regression || 0 },
       { key: 'disabled', label: '已停用', count: c.disabled || 0 }
     ]
   })

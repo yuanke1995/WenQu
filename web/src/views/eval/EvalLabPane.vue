@@ -144,6 +144,8 @@
                       @change="loadExperimentResults" />
             <span class="ev-muted">按失败优先排序，展示前 {{ experimentResults.length }} 条</span>
             <span class="ev-sp"></span>
+            <button v-if="experiment.runId && !experiment.running" class="app-link-btn"
+                    :disabled="regression.saving" @click="regressRun">失败样本纳入回归</button>
             <button class="app-link-btn" @click="exportCurrentRun">导出报告</button>
           </div>
 
@@ -169,6 +171,8 @@
                   {{ h.title || h.knowledgeId }}
                 </a-tag>
               </div>
+              <button v-if="canWrite && isFailureResult(r)" class="app-link-btn"
+                      :disabled="regression.saving" @click="regressOne(r)">纳入回归</button>
             </div>
             <a-empty v-if="!experimentResults.length" :image="false" description="该组还没有逐题结果" />
           </div>
@@ -226,7 +230,7 @@ import { computed, inject } from 'vue'
 import { ThunderboltOutlined } from '@ant-design/icons-vue'
 import {
   answerabilityText, answerabilityTone, expectedActionText,
-  fmtMetric, fmtPct, LAYER_META, layerMetric, num, scoreTone
+  fmtMetric, fmtPct, isFailureResult, LAYER_META, layerMetric, num, scoreTone
 } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
@@ -236,7 +240,8 @@ const {
   activeSegmentsByKb, activeSegmentsByDocType, openCaseByQuestion,
   activeLayers,
   caseCount, selectedCaseIds, lastRunText, cur,
-  activeSegments, exportCurrentRun, openCases, overview, canWrite
+  activeSegments, exportCurrentRun, openCases, overview, canWrite,
+  regression, openRegression
 } = ctx
 
 const layerMeta = LAYER_META
@@ -247,6 +252,12 @@ const caseTag = r => isAnswerableResult(r)
 const caseTone = r => isAnswerableResult(r)
   ? (r.firstRank ? (r.recallAtK?.['recall@5'] < 0.5 ? 'warn' : 'ok') : 'err')
   : answerabilityTone(r.answerability)
+const regressRun = () => openRegression({ runId: experiment.runId, group: experiment.group })
+const regressOne = r => openRegression({
+  runId: experiment.runId,
+  group: experiment.group,
+  caseIds: [r.caseId]
+})
 
 </script>
 

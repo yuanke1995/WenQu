@@ -72,6 +72,8 @@
 
         <div class="ev-diag-acts">
           <button v-if="canWrite" class="app-btn ghost" @click="editCase">编辑标签</button>
+          <button v-if="canWrite && diagnosis.run?.id && isFailureResult(diagnosis.result)"
+                  class="app-btn ghost" :disabled="regression.saving" @click="regressDiagnosis">纳入回归集</button>
           <button class="app-btn" @click="addToExperiment(diagnosis.record.id)">加入实验台</button>
           <span class="ev-sp"></span>
           <button class="app-link-btn" @click="diagnosis.open = false">关闭</button>
@@ -85,11 +87,14 @@
 <script setup>
 // 诊断抽屉：期望证据 → 实际命中 → 充分性，只呈现检索层事实。
 import { computed, inject } from 'vue'
-import { answerabilityText, answerabilityTone, expectedActionText, fmtMetric, fmtTime } from './evalFormat'
+import {
+  answerabilityText, answerabilityTone, expectedActionText,
+  fmtMetric, fmtTime, isFailureResult
+} from './evalFormat'
 import { diagnosisSummary, hitRows, qrelRows } from './evalDiagnosis'
 
 const ctx = inject('evalPageCtx')
-const { diagnosis, canWrite, openCase, addToExperiment } = ctx
+const { diagnosis, canWrite, openCase, addToExperiment, regression, openRegression } = ctx
 
 const hits = computed(() => hitRows(diagnosis.result, diagnosis.record))
 const qrels = computed(() => qrelRows(diagnosis.record))
@@ -112,6 +117,13 @@ function shortId (id) {
 function editCase () {
   diagnosis.open = false
   openCase(diagnosis.record)
+}
+function regressDiagnosis () {
+  openRegression({
+    runId: diagnosis.run?.id,
+    group: diagnosis.group,
+    caseIds: [diagnosis.result?.caseId || diagnosis.record.id]
+  })
 }
 </script>
 

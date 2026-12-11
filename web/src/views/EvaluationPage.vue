@@ -40,6 +40,7 @@
 
     <EvalModals />
     <EvalDiagnosisDrawer />
+    <EvalRegressionModal />
   </div>
 </template>
 
@@ -58,6 +59,7 @@ import { useEvalLab } from './eval/useEvalLab'
 import { useEvalHistory } from './eval/useEvalHistory'
 import { useEvalDiagnosis } from './eval/useEvalDiagnosis'
 import { useEvalGovernance } from './eval/useEvalGovernance'
+import { useEvalRegression } from './eval/useEvalRegression'
 import EvalOverviewPane from './eval/EvalOverviewPane.vue'
 import EvalCasesPane from './eval/EvalCasesPane.vue'
 import EvalLabPane from './eval/EvalLabPane.vue'
@@ -66,6 +68,7 @@ import EvalHistoryPane from './eval/EvalHistoryPane.vue'
 import EvalGovernancePane from './eval/EvalGovernancePane.vue'
 import EvalModals from './eval/EvalModals.vue'
 import EvalDiagnosisDrawer from './eval/EvalDiagnosisDrawer.vue'
+import EvalRegressionModal from './eval/EvalRegressionModal.vue'
 
 const route = useRoute()
 const activeTab = ref('overview')
@@ -88,6 +91,11 @@ const hist = useEvalHistory({
   experimentRunId: () => lab.experiment.runId, loadOverview: ov.loadOverview
 })
 const diag = useEvalDiagnosis({ overview: ov.overview })
+const reg = useEvalRegression({
+  loadOverview: ov.loadOverview,
+  loadCases: ov.loadCases,
+  openCases: ov.openCases
+})
 
 // 页签徽标要显示参数组数：总览域的 tabs 依赖它，用一次性同步补上（域内部只在 computed 里读）
 ov.tabs // 触发依赖收集说明（保持可读性，实际取值在模板）
@@ -191,6 +199,7 @@ async function loadKbs() {
 provide('evalPageCtx', {
   ...ov, ...lab, ...hist, ...gov,
   ...diag,
+  ...reg,
   activeTab, canWrite, scopeKbId, kbs, curCfg, tabs, scopeOptions, latestRunId,
   autoTone, autoText, checking, loading, overview, caseCount, setInfo,
   switchTab, reloadAll, copyRunLink, doHealth, openGovRow,

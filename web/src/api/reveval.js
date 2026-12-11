@@ -88,3 +88,12 @@ export const scanEvalGovernance = scopeKbId =>
     body: JSON.stringify({ scopeKbId: scopeKbId || null }),
     timeout: 120000
   })
+
+// ==================== 失败样本回归（P3-6） ====================
+/** 预览一次运行里的失败样本：将新建 / 补回归标 / 已在回归集 / 需修复 */
+export const previewEvalRegression = body =>
+  request('/eval/regression/preview', { method: 'POST', body: JSON.stringify(body) })
+
+/** 把失败样本纳入回归集：同问题只补「回归」标签，缺失时按快照新建 */
+export const createEvalRegression = body =>
+  request('/eval/regression/cases', { method: 'POST', body: JSON.stringify(body), timeout: 60000 })
