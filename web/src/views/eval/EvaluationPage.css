@@ -1,7 +1,8 @@
-.ev-page .head-stat { font-size: 12px; color: var(--app-text3); }
-.ev-page .head-set { display: inline-flex; align-items: center; gap: 8px; }
+.ev-page .app-page-title { flex: none; white-space: nowrap; }
+.ev-page .head-stat { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--app-text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-page .head-set { display: inline-flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; }
 .ev-page .set-time { font-size: 11px; color: var(--app-text3); }
-.ev-page .head-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ev-page .head-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 .ev-page .scope-sel { min-width: 132px; }
 .ev-scope-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--app-text3); font-size: 11px; }
 .ev-scope-chip b { color: var(--app-text2); font-weight: 600; }
@@ -16,6 +17,7 @@
 .ev-tab.on { color: var(--app-accent); font-weight: 600; border-bottom-color: var(--app-accent); }
 .ev-tab-badge { font-size: 10px; line-height: 15px; padding: 0 5px; border-radius: 999px; background: var(--app-accent-weak); color: var(--app-accent); }
 .ev-tab-badge { background: var(--app-accent-weak); color: var(--app-accent); }
+.ev-tab-badge.warn { background: var(--app-warn-weak); color: var(--app-warn-text); }
 
 .ev-pane { animation: ev-fade .18s ease; }
 @keyframes ev-fade { from { opacity: .4; transform: translateY(2px); } to { opacity: 1; transform: none; } }
@@ -171,7 +173,31 @@
 .ev-run-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 10px; }
 .ev-compare-counts { display: flex; gap: 6px; margin: 8px 0; }
 
+.ev-diag-head { padding-bottom: 10px; border-bottom: 1px solid var(--app-border); }
+.ev-diag-q { font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--app-text); }
+.ev-diag-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.ev-diag-summary { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: var(--app-panel-2); font-size: 12px; color: var(--app-text2); }
+.ev-diag-summary.err { background: var(--app-danger-weak, #fef2f2); }
+.ev-diag-summary.warn { background: var(--app-warn-weak); }
+.ev-diag-summary.ok { background: var(--app-ok-weak, #f0fdf4); }
+.ev-diag-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.ev-diag-metrics > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel); }
+.ev-diag-metrics span { font-size: 10.5px; color: var(--app-text3); }
+.ev-diag-metrics b { font-size: 15px; color: var(--app-text); }
+.ev-diag-block { margin-top: 16px; }
+.ev-diag-title { font-size: 12px; font-weight: 600; color: var(--app-text); margin-bottom: 6px; }
+.ev-diag-title .ev-muted { font-weight: 400; margin-left: 4px; }
+.ev-diag-list { border: 1px solid var(--app-border); border-radius: 8px; overflow: hidden; }
+.ev-diag-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px dashed var(--app-border); font-size: 12px; }
+.ev-diag-row:last-child { border-bottom: none; }
+.ev-diag-row.expected { background: var(--app-ok-weak, #f0fdf4); }
+.ev-diag-rank { width: 32px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
+.ev-diag-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-diag-id { margin-left: 6px; font-size: 9.5px; font-style: normal; color: var(--app-text3); }
+.ev-diag-acts { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--app-border); }
+
 @media (max-width: 1180px) {
+  .ev-page .head-stat { display: none; }
   .ev-kpi { grid-template-columns: 1fr 1fr 1fr; }
   .ev-kpi .ev-health { grid-column: span 3; }
   .ev-group-grid { grid-template-columns: 1fr 1fr; }
@@ -182,5 +208,6 @@
   .ev-kpi .ev-health { grid-column: span 2; }
   .ev-group-grid { grid-template-columns: 1fr; }
   .ev-score-grid { grid-template-columns: 1fr 1fr; }
+  .ev-diag-metrics { grid-template-columns: 1fr 1fr; }
   .ev-toolbar .ev-search { width: 100%; }
 }

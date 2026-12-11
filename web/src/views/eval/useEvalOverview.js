@@ -108,12 +108,15 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
     }
     return rows.slice(0, 6)
   })
+  const issueCount = computed(() => {
+    const issues = overview.value?.issues || {}
+    return (issues.miss?.length || 0) + (issues.low?.length || 0) + (issues.stale?.length || 0)
+  })
   const tabs = computed(() => [
-    { key: 'overview', label: '总览' },
-    { key: 'cases', label: '评估集', badge: caseCount.value || '', badgeTone: 'blue' },
-    { key: 'lab', label: '调参实验', badge: groups.value.length, badgeTone: 'blue' },
-    { key: 'answer', label: '答案质量' },
-    { key: 'history', label: '历史趋势' }
+    { key: 'overview', label: '今日概览' },
+    { key: 'cases', label: '诊断台', badge: issueCount.value || '', badgeTone: issueCount.value ? 'warn' : 'blue' },
+    { key: 'lab', label: '实验台', badge: groups.value.length, badgeTone: 'blue' },
+    { key: 'history', label: '运行档案' }
   ])
   const scopeOptions = computed(() => [
     { value: '', label: '全部知识库' },

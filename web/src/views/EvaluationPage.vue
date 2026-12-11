@@ -2,7 +2,7 @@
   <div class="app-page ev-page">
     <div class="app-page-head">
       <h3 class="app-page-title">检索评估</h3>
-      <span class="head-stat">评估集 · 调参实验 · 答案质量 · 自动体检</span>
+      <span class="head-stat">诊断台 · 实验台 · 运行档案 · 自动体检</span>
       <span class="head-set">
         <span class="ev-scope-chip">范围 <b>{{ scopeLabel }}</b></span>
         <span class="app-pill" :class="caseCount ? 'ok' : 'warn'">{{ caseCount }} 条用例</span>
@@ -38,6 +38,7 @@
     </div>
 
     <EvalModals />
+    <EvalDiagnosisDrawer />
   </div>
 </template>
 
@@ -54,12 +55,14 @@ import { flattenConfig, fmtTime } from './eval/evalFormat'
 import { useEvalOverview } from './eval/useEvalOverview'
 import { useEvalLab } from './eval/useEvalLab'
 import { useEvalHistory } from './eval/useEvalHistory'
+import { useEvalDiagnosis } from './eval/useEvalDiagnosis'
 import EvalOverviewPane from './eval/EvalOverviewPane.vue'
 import EvalCasesPane from './eval/EvalCasesPane.vue'
 import EvalLabPane from './eval/EvalLabPane.vue'
 import EvalAnswerPane from './eval/EvalAnswerPane.vue'
 import EvalHistoryPane from './eval/EvalHistoryPane.vue'
 import EvalModals from './eval/EvalModals.vue'
+import EvalDiagnosisDrawer from './eval/EvalDiagnosisDrawer.vue'
 
 const route = useRoute()
 const activeTab = ref('overview')
@@ -79,6 +82,7 @@ const hist = useEvalHistory({
   setInfo: ov.setInfo, overview: ov.overview, selectedCaseIds: ov.selectedCaseIds,
   experimentRunId: () => lab.experiment.runId, loadOverview: ov.loadOverview
 })
+const diag = useEvalDiagnosis({ overview: ov.overview })
 
 // 页签徽标要显示参数组数：总览域的 tabs 依赖它，用一次性同步补上（域内部只在 computed 里读）
 ov.tabs // 触发依赖收集说明（保持可读性，实际取值在模板）
@@ -158,6 +162,7 @@ async function loadKbs() {
 // ==================== 交给子视图 ====================
 provide('evalPageCtx', {
   ...ov, ...lab, ...hist,
+  ...diag,
   activeTab, canWrite, scopeKbId, kbs, curCfg, tabs, scopeOptions, latestRunId,
   autoTone, autoText, checking, loading, overview, caseCount, setInfo,
   switchTab, reloadAll, copyRunLink, doHealth,

@@ -40,6 +40,25 @@ const ROUTES = [
   { match: (m, p) => p === '/eval/overview', reply: () => json(OVERVIEW) },
   { match: (m, p) => p === '/eval/cases', reply: () => json(CASES) },
   { match: (m, p) => p === '/eval/runs', reply: () => json({ rows: [], total: 0, page: 1 }) },
+  {
+    match: (m, p) => p === '/eval/runs/run1',
+    reply: () => json({
+      run: { id: 'run1', createTime: '2026-12-07 10:00:00', status: 'succeeded', setVersion: 3 },
+      groups: [{ name: '当前配置' }], refTitles: {}
+    })
+  },
+  {
+    match: (m, p) => p === '/eval/runs/run1/results',
+    reply: () => json({
+      total: 1,
+      rows: [{
+        caseId: 'c1', question: '冒烟问题：报销流程怎么走？', expectedIds: ['k1'],
+        hits: [{ knowledgeId: 'k1', title: '报销制度', score: 0.91 }],
+        recallAtK: { 'recall@5': 1 }, mrr: 1, firstRank: 1,
+        expectedCount: 1, hitCount: 1, judgeCovered: 1
+      }]
+    })
+  },
   { match: (m, p) => p === '/eval/last-report', reply: () => json(null) },
   { match: (m, p) => p === '/eval/answer-report', reply: () => json({ report: null, history: [], running: false }) },
   { match: (m, p) => p === '/config', reply: () => json({}) },
@@ -75,7 +94,7 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('检索评估页能开：页头统计 + 总览卡 + 五个页签能切', async ({ page }) => {
+test('检索评估页能开：页头统计 + 总览卡 + 四屏能切', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))
 
@@ -89,19 +108,24 @@ test('检索评估页能开：页头统计 + 总览卡 + 五个页签能切', as
   await expect(page.locator('.ev-health')).toBeVisible()
   await expect(page.getByText('检索健康度')).toBeVisible()
 
-  // 2) 五个页签都在，且能切换（各页签是独立子组件，键名对不上就白屏）
-  for (const label of ['总览', '评估集', '调参实验', '答案质量', '历史趋势']) {
+  // 2) 四屏都在，且能切换（各屏是独立子组件，键名对不上就白屏）
+  for (const label of ['今日概览', '诊断台', '实验台', '运行档案']) {
     await expect(page.locator('.ev-tab').filter({ hasText: label })).toBeVisible()
   }
   const casesLoaded = page.waitForResponse(r => r.url().includes('/eval/cases?'))
-  await page.locator('.ev-tab').filter({ hasText: '评估集' }).click()
+  await page.locator('.ev-tab').filter({ hasText: '诊断台' }).click()
   await casesLoaded
   await expect(page.getByText('冒烟问题：报销流程怎么走？')).toBeVisible()
+  await page.getByRole('button', { name: '诊断', exact: true }).click()
+  await expect(page.getByText('用例诊断')).toBeVisible()
+  await expect(page.locator('.ev-diag-summary')).toContainText('命中正常')
+  await expect(page.locator('.ev-diag-row.expected')).toContainText('报销制度')
+  await page.getByRole('button', { name: '关闭', exact: true }).click()
 
-  await page.locator('.ev-tab').filter({ hasText: '调参实验' }).click()
+  await page.locator('.ev-tab').filter({ hasText: '实验台' }).click()
   await expect(page.getByText('用例范围')).toBeVisible()
 
-  await page.locator('.ev-tab').filter({ hasText: '历史趋势' }).click()
+  await page.locator('.ev-tab').filter({ hasText: '运行档案' }).click()
   await expect(page.getByText('运行历史')).toBeVisible()
 
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])

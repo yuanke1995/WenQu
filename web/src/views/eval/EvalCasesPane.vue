@@ -78,6 +78,7 @@
             <template v-else-if="column.key === 'ops'">
               <button v-if="canWrite" class="app-link-btn" @click="openCase(record)">编辑</button>
               <button v-if="canWrite" class="app-link-btn danger" @click="removeCase(record)">删除</button>
+              <button class="app-link-btn" @click="openDiagnosis(record)">诊断</button>
               <a-tooltip :title="caseRunHint(record)">
                 <span>
                   <button class="app-link-btn" :disabled="!isEvalCaseRunnable(record)"
@@ -109,7 +110,7 @@ const ctx = inject('evalPageCtx')
 const {
   activeTab, loading, caseState, caseCount, setInfo, caseFilters, caseColumns, setCaseFilter,
   onCaseSearchChange, loadCases, openCase, removeCase, openImport, doExportCases,
-  runSelectedCases, runOneCase, addToExperiment, setSourceText,
+  runSelectedCases, runOneCase, addToExperiment, setSourceText, openDiagnosis,
   canWrite, generating, doGenerate, overview, selectedCaseIds, onSelectCases
 } = ctx
 const caseRunHint = record => {

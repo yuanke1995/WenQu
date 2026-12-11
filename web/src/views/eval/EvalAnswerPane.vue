@@ -1,7 +1,7 @@
 <template>
   <!-- 答案质量：来源与条数 + 进度 + 报告 + 历史 -->
     <!-- ==================== 答案质量 ==================== -->
-    <div v-show="activeTab === 'answer'" class="ev-pane">
+    <div v-show="activeTab === 'history'" class="ev-pane">
       <div class="app-card">
         <div class="ev-card-h">答案质量评测
           <span class="card-sub">逐条检索 → 生成回答 → 评判忠实度 / 相关性；每条 2 次模型调用</span>
