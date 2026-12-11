@@ -7,6 +7,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.RetrievalEvalCatalogService;
+import com.wenqu.ai.service.RetrievalEvalGateService;
 import com.wenqu.ai.service.RetrievalEvalRunService;
 import com.wenqu.ai.service.RetrievalEvaluationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +36,7 @@ public class EvaluationController {
     private final RetrievalEvaluationService evalService;
     private final RetrievalEvalCatalogService catalogService;
     private final RetrievalEvalRunService runService;
+    private final RetrievalEvalGateService gateService;
 
     // ==================== 总览 ====================
 
@@ -266,6 +268,19 @@ public class EvaluationController {
                               @RequestParam(value = "group", required = false) String group) {
         try {
             return ResultJson.ok(runService.compare(base, id, group));
+        } catch (BizException e) {
+            return ResultJson.error(e.getCode(), e.getMessage());
+        }
+    }
+
+    @Operation(summary = "人工豁免门禁", description = "body: {reason}；仅对被门禁阻断的运行生效，原因会留痕")
+    @Permission("eval:write")
+    @PostMapping("/runs/{id}/gate/exempt")
+    public ResultJson exemptGate(@PathVariable("id") String id,
+                                 @RequestBody(required = false) Map<String, Object> body) {
+        try {
+            String reason = body == null || body.get("reason") == null ? "" : String.valueOf(body.get("reason"));
+            return ResultJson.ok(gateService.exempt(id, reason));
         } catch (BizException e) {
             return ResultJson.error(e.getCode(), e.getMessage());
         }

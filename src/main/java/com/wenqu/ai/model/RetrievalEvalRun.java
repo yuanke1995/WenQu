@@ -58,6 +58,18 @@ public class RetrievalEvalRun {
 
     private String error;
 
+    /** 质量门禁状态：pass / warn / blocked / insufficient / exempted */
+    private String gateStatus;
+
+    /** 门禁判定快照（JSON：阈值、指标差、原因、基线运行） */
+    private String gateJson;
+
+    private String gateExemptBy;
+
+    private String gateExemptReason;
+
+    private LocalDateTime gateExemptAt;
+
     private String baselineRunId;
 
     private String judgeModel;

@@ -33,6 +33,23 @@ export const runStatusText = s => ({
 }[s] || s || '—')
 export const runPillTone = s => ({ succeeded: 'ok', partial: 'warn', running: 'blue', failed: 'err', cancelled: 'grey' }[s] || 'grey')
 
+/** 门禁五态：pass / warn / blocked / insufficient / exempted */
+export const gateText = s => ({
+  pass: '门禁通过', warn: '门禁告警', blocked: '门禁阻断', insufficient: '样本不足', exempted: '已人工豁免'
+}[s] || '未判定')
+export const gateTone = s => ({
+  pass: 'ok', warn: 'warn', blocked: 'err', insufficient: 'grey', exempted: 'blue'
+}[s] || 'grey')
+/** 只渲染越过阈值的检查项；没有越线时返回空数组 */
+export const gateBreaches = gate => (gate?.checks || []).filter(c => c.breach)
+/** 单项检查的中文说明：基线 0.80 → 本次 0.70（-0.10，阈值 0.05） */
+export const gateCheckText = c => {
+  if (!c) return ''
+  const delta = num(c.delta)
+  return `${c.label} ${fmtMetric(c.baseline, 3)} → ${fmtMetric(c.current, 3)}` +
+    `（${delta == null ? '—' : (delta > 0 ? '+' : '') + delta.toFixed(3)}，阈值 ${fmtMetric(c.threshold, 3)}）`
+}
+
 export const sourceText = s => ({ session: '历史引用', feedback: '差评回流', manual: '手工', import: '导入' }[s] || (s || '—'))
 export const sourceTone = s => ({ session: 'grey', feedback: 'err', manual: 'blue', import: 'grey' }[s] || 'grey')
 export const qualityText = q => ({ verified: '已确认', unverified: '待确认', stale: '失效' }[q] || q || '—')
@@ -169,6 +186,7 @@ export const HISTORY_COLUMNS = [
   { title: 'MRR', key: 'mrr', width: 78 },
   { title: '命中率', key: 'hit', width: 78 },
   { title: '状态', key: 'status', width: 130 },
+  { title: '门禁', key: 'gate', width: 100 },
   { title: '操作', key: 'ops', width: 190 }
 ]
 

@@ -67,6 +67,21 @@
           </button>
         </div>
 
+        <div v-if="gateVisible" class="app-card ev-gate" :class="gate.status">
+          <span class="tag" :class="gateTone(gate.status)">{{ gateText(gate.status) }}</span>
+          <div class="ev-stale-main">
+            <div class="ev-stale-title">{{ gate.summary }}</div>
+            <div v-for="c in gateBreaches(gate)" :key="c.key" class="ev-muted">{{ gateCheckText(c) }}</div>
+            <div v-if="gate.status === 'warn'" class="ev-muted">
+              硬门禁需单库黄金集 ≥{{ gateConfig.minCases || 30 }} 条且确认率 ≥{{ gateConfig.minVerifiedPct || 80 }}%，
+              当前 {{ gate.caseCount || 0 }} 条 / 确认率 {{ Math.round((gate.verifiedRate || 0) * 100) }}%，因此只告警不阻断。
+            </div>
+          </div>
+          <button v-if="gate.status === 'blocked' && canWrite" class="app-btn" @click="openGateExempt(overview?.lastRun)">
+            人工豁免
+          </button>
+        </div>
+
         <div v-if="layers" class="app-card ev-segments">
           <div class="ev-card-h">分层指标 <span class="card-sub">检索 / 拒答 / 路由 / 权限，各有独立分母</span></div>
           <div class="ev-layer-grid">
@@ -103,6 +118,7 @@
               <div><span>有期望标签</span><b>{{ overview?.withExpectedCount || 0 }} / {{ caseCount }}</b></div>
               <div><span>待人工确认</span><b>{{ overview?.reviewCount || overview?.weakCount || 0 }}</b></div>
               <div><span>期望块失效</span><b :class="{ danger: (overview?.staleExpected || 0) > 0 }">{{ overview?.staleExpected || 0 }}</b></div>
+              <div><span>质量门禁</span><b :class="gateTone(gate?.status)">{{ gateText(gate?.status) }}</b></div>
             </div>
             <div class="ev-card-foot">
               <button class="app-link-btn" @click="openCases('unverified')">去校验用例</button>
@@ -156,13 +172,14 @@
 import { inject } from 'vue'
 import EvalTrendChart from '../eval/EvalTrendChart.vue'
 import { computed } from 'vue'
-import { fmtMetric, fmtPct, fmtTime, LAYER_META, layerMetric, scoreTone, runStatusText, runPillTone } from './evalFormat'
+import { fmtMetric, fmtPct, fmtTime, LAYER_META, layerMetric, scoreTone, runStatusText, runPillTone,
+  gateText, gateTone, gateBreaches, gateCheckText } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
   activeTab, loading, overview, caseCount, generating, checking, generateCount, canWrite,
   health, healthDash, healthColor, healthPillTone, kpiCards, metrics, lastRunText, autoTone, autoText,
   overviewSeries, recentRuns, issueRows, switchTab, doGenerate, doHealth, rerunDrift, openCaseByQuestion, openCases,
-  addToExperiment, openRunRow, qualityTone, layers
+  addToExperiment, openRunRow, qualityTone, layers, gate, gateVisible, gateConfig, openGateExempt
 } = ctx
 
 const layerMeta = LAYER_META

@@ -8,11 +8,12 @@
 import { computed, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import {
-  listEvalRuns, getEvalRun, setEvalBaseline, compareEvalRuns, exportEvalRun,
-  runAnswerEval, answerEvalReport
+  listEvalRuns, getEvalRun, setEvalBaseline, compareEvalRuns, exportEvalRun
 } from '../../api'
 import { downloadBlob } from '../../utils/download'
-import { HISTORY_COLUMNS, HISTORY_METRICS, ANSWER_COLUMNS, COMPARE_COLUMNS } from './evalFormat'
+import { HISTORY_COLUMNS, HISTORY_METRICS, COMPARE_COLUMNS } from './evalFormat'
+import { useEvalGate } from './useEvalGate'
+import { useEvalAnswer } from './useEvalAnswer'
 
 /**
  * @param {object} deps
@@ -28,11 +29,6 @@ export function useEvalHistory({ setInfo, overview, selectedCaseIds, experimentR
   const historyMetric = ref('recall5')
   const runModal = reactive({ open: false, loading: false, detail: /** @type {any} */ (null) })
   const compareModal = reactive({ open: false, loading: false, data: /** @type {any} */ (null) })
-  const answer = reactive({
-    source: 'miss', count: 10, running: false,
-    progress: { done: 0, total: 0 }, report: /** @type {any} */ (null), history: /** @type {any[]} */ ([])
-  })
-  let answerTimer = null
 
   // ==================== 历史 ====================
   const historyMetrics = HISTORY_METRICS
@@ -120,61 +116,20 @@ export function useEvalHistory({ setInfo, overview, selectedCaseIds, experimentR
     await exportRun(latest)
   }
 
-  // ==================== 答案质量 ====================
-  const answerColumns = ANSWER_COLUMNS
-  const answerPct = computed(() => answer.progress.total ? Math.round(answer.progress.done / answer.progress.total * 100) : 0)
+  // 门禁豁免弹窗（独立 composable，避免历史域本体超长）
+  const { gateModal, openGateExempt, submitGateExempt } = useEvalGate({
+    runModal,
+    reload: async () => { await loadHistory(history.page); await loadOverview() }
+  })
 
-  async function loadAnswerStatus() {
-    try {
-      const r = await answerEvalReport()
-      if (r.success) {
-        answer.report = r.data?.report || null
-        answer.history = r.data?.history || []
-        answer.running = !!r.data?.running
-        if (r.data?.progress) answer.progress = r.data.progress
-        if (answer.running) startAnswerPoll()
-      }
-    } catch (e) { /* 接口未部署时静默 */ }
-  }
-  async function startAnswer() {
-    let caseIds = null
-    if (answer.source === 'miss') caseIds = (overview.value?.issues?.miss || []).map(x => x.caseId).filter(Boolean)
-    else if (answer.source === 'low') caseIds = (overview.value?.issues?.low || []).map(x => x.caseId).filter(Boolean)
-    else if (answer.source === 'selected') caseIds = selectedCaseIds.value
-    if (answer.source !== 'all' && !caseIds?.length) { message.warning('当前来源没有可用题目'); return }
-    try {
-      const r = await runAnswerEval(answer.count, caseIds)
-      if (r.success) {
-        answer.running = true
-        answer.progress = { done: 0, total: Math.min(answer.count, caseIds?.length || answer.count) }
-        startAnswerPoll()
-      } else message.error(r.msg || '启动失败')
-    } catch (e) { message.error(e.message || '启动失败') }
-  }
-  function startAnswerPoll() {
-    stopAnswerPoll()
-    answerTimer = setInterval(async () => {
-      try {
-        const r = await answerEvalReport()
-        if (!r.success) return
-        if (r.data?.progress) answer.progress = r.data.progress
-        answer.report = r.data?.report || answer.report
-        answer.history = r.data?.history || answer.history
-        answer.running = !!r.data?.running
-        if (!answer.running) {
-          stopAnswerPoll()
-          message.success('答案评测完成')
-          await loadOverview()
-        }
-      } catch (e) { /* 下次再试 */ }
-    }, 3000)
-  }
-  function stopAnswerPoll() { if (answerTimer) { clearInterval(answerTimer); answerTimer = null } }
+  // ==================== 答案质量 ====================
+  const answerApi = useEvalAnswer({ overview, selectedCaseIds, loadOverview })
 
   return {
     loading, history, historyMetric, historyMetrics, historySeries, historyChartRows, historyColumns,
     runModal, compareModal, compareColumns,
     loadHistory, rowBaseline, openRunRow, markBaseline, compareRun, exportRun, exportLatest,
-    answer, answerColumns, answerPct, loadAnswerStatus, startAnswer, stopAnswerPoll
+    gateModal, openGateExempt, submitGateExempt,
+    ...answerApi
   }
 }

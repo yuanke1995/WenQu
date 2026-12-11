@@ -165,6 +165,7 @@ public class RetrievalEvalRunService {
                     set.setBaselineRunId(run.getId());
                     setMapper.updateById(set);
                 }
+                runner.evaluateGate(run);
                 report.put("runId", run.getId());
                 evaluationService.stampLastReportRunId(run.getId());
                 if ("decline".equals(report.get("status"))) {
@@ -325,6 +326,7 @@ public class RetrievalEvalRunService {
         out.put("segments", parseObject(run.getSegmentsJson()));
         out.put("timedOutGroups", parseArray(run.getTimedOutGroups()));
         out.put("progress", runner.progress(runId));
+        out.put("gate", gateOf(run));
         out.put("refTitles", refTitlesOfSet(set));
         out.put("done", run.getDone());
         out.put("total", run.getTotal());
@@ -538,6 +540,7 @@ public class RetrievalEvalRunService {
         issues.put("unverifiedCount", unverified);
         out.put("issues", issues);
         out.put("lastRunMetrics", last == null ? Map.of() : parseObject(last.getMetricsJson()));
+        out.put("gate", last == null ? null : gateOf(last));
         out.put("runningRun", last != null && "running".equals(last.getStatus()) ? runner.progress(last.getId()) : null);
         return out;
     }
@@ -647,7 +650,17 @@ public class RetrievalEvalRunService {
         JSONArray gs = parseArray(r.getGroupsJson());
         row.put("groups", gs == null ? List.of() : gs);
         row.put("bestGroupName", bestGroupName(gs));
+        row.put("gate", gateOf(r));
         return row;
+    }
+
+    private Map<String, Object> gateOf(RetrievalEvalRun run) {
+        if (run == null || run.getGateJson() == null || run.getGateJson().isBlank()) return null;
+        try {
+            return JSON.parseObject(run.getGateJson());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private String bestGroupName(JSONArray groups) {

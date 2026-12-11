@@ -66,5 +66,12 @@ export const compareEvalRuns = (id, base, group) => {
   return request(`/eval/runs/${encodeURIComponent(id)}/compare?` + qs.toString())
 }
 
+/** 人工豁免门禁：仅对 blocked 运行生效，reason 会留痕 */
+export const exemptEvalGate = (id, reason) =>
+  request(`/eval/runs/${encodeURIComponent(id)}/gate/exempt`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  })
+
 export const exportEvalRun = (id, format = 'csv') =>
   request(`/eval/runs/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`)

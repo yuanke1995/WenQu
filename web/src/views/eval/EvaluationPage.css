@@ -153,6 +153,10 @@
 .ev-stale-main { flex: 1; min-width: 0; }
 .ev-stale-title { font-size: 12.5px; font-weight: 600; margin-bottom: 1px; }
 .ev-stale .ev-muted { font-size: 11px; }
+.ev-gate { margin-top: 10px; display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; border-left: 3px solid var(--app-warn); }
+.ev-gate.blocked { border-left-color: var(--app-danger); }
+.ev-gate .ev-stale-main { flex: 1; min-width: 0; }
+.app-link-btn.danger { color: var(--app-danger); }
 .ev-segments { margin-top: 10px; }
 .ev-layer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .ev-layer { border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px; background: var(--app-panel); }

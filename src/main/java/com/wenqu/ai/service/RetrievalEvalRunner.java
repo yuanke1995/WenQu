@@ -60,6 +60,7 @@ public class RetrievalEvalRunner {
     private final KnowledgeMapper knowledgeMapper;
     private final AiDocumentMapper documentMapper;
     private final KnowledgeBaseMapper knowledgeBaseMapper;
+    private final RetrievalEvalGateService gateService;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "retrieval-eval-run");
@@ -102,7 +103,8 @@ public class RetrievalEvalRunner {
                                UserRoleService userRoleService,
                                KnowledgeMapper knowledgeMapper,
                                AiDocumentMapper documentMapper,
-                               KnowledgeBaseMapper knowledgeBaseMapper) {
+                                 KnowledgeBaseMapper knowledgeBaseMapper,
+                                 RetrievalEvalGateService gateService) {
         this.runMapper = runMapper;
         this.resultMapper = resultMapper;
         this.evaluationService = evaluationService;
@@ -113,6 +115,7 @@ public class RetrievalEvalRunner {
         this.knowledgeMapper = knowledgeMapper;
         this.documentMapper = documentMapper;
         this.knowledgeBaseMapper = knowledgeBaseMapper;
+        this.gateService = gateService;
     }
 
     /** 提交运行（RunService 已完成参数校验与 run 落库）。 */
@@ -333,6 +336,7 @@ public class RetrievalEvalRunner {
         }
         runMapper.updateById(update);
 
+        gateService.evaluateAndStore(update);
         notifyOutcome(update, bestMetrics);
         log.info("[Eval] 运行 {} 结束：status={} {}/{} elapsed={}ms",
                 run.getId(), update.getStatus(), ctx.done.get(), ctx.total, update.getElapsedMs());
@@ -425,6 +429,11 @@ public class RetrievalEvalRunner {
     /** P3：当前库级检索配置指纹（自动体检报告与看板对比共用）。 */
     public String configFingerprint(String scopeKbId) {
         return RetrievalEvalConfigFingerprint.of(scopeKbId, knowledgeBaseMapper);
+    }
+
+    /** P3-3：把门禁判定委托给独立服务（RunService 不再增加依赖，避免 FanOut 触顶）。 */
+    public Map<String, Object> evaluateGate(RetrievalEvalRun run) {
+        return gateService.evaluateAndStore(run);
     }
 
     /** P3：下滑通知带库名、评估集版本与 runId，点击通知直达运行详情。 */

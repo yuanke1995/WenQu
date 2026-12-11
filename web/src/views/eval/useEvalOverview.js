@@ -50,6 +50,10 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
     if (!s || s === 'empty') return '自动体检：待运行'
     return '自动体检：正常'
   })
+  /** 最近一次运行的质量门禁（服务端已按单库黄金集可信度判定） */
+  const gate = computed(() => overview.value?.lastRun?.gate || overview.value?.gate || null)
+  const gateVisible = computed(() => ['blocked', 'warn'].includes(gate.value?.status))
+  const gateConfig = computed(() => gate.value?.config || {})
   const health = computed(() => {
     const r5 = num(metrics.value['recall@5'])
     const mrr = num(metrics.value.MRR)
@@ -138,7 +142,8 @@ function createOverviewDerived({ overview, caseState, kbs, groups }) {
   }
   return {
     setInfo, caseCount, metrics, baselineMetrics, latestRunId, lastRunText,
-    autoTone, autoText, health, healthDash, healthColor, healthPillTone, qualityTone,
+    autoTone, autoText, gate, gateVisible, gateConfig,
+    health, healthDash, healthColor, healthPillTone, qualityTone,
     kpiCards, overviewSeries, layers, recentRuns, issueRows, setSourceText, modelLabel,
     tabs, scopeOptions
   }

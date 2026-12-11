@@ -66,6 +66,14 @@
         </div>
         <div v-if="runModal.detail.run.warning" class="ev-banner warn"><span class="tag warn">提示</span><span>{{ runModal.detail.run.warning }}</span></div>
         <div v-if="runModal.detail.run.error" class="ev-banner danger"><span class="tag err">失败</span><span>{{ runModal.detail.run.error }}</span></div>
+        <div v-if="runGate" class="ev-banner" :class="runGate.status === 'blocked' ? 'danger' : runGate.status === 'warn' ? 'warn' : ''">
+          <span class="tag" :class="gateTone(runGate.status)">{{ gateText(runGate.status) }}</span>
+          <span>{{ runGate.summary }}</span>
+          <button v-if="canWrite && runGate.status === 'blocked'" class="app-btn ghost" @click="openGateExempt(runModal.detail.run)">人工豁免</button>
+        </div>
+        <div v-if="runGate?.exemption" class="ev-muted" style="margin-bottom:8px">
+          豁免人 {{ runGate.exemption.by }} · {{ runGate.exemption.at }} · {{ runGate.exemption.reason }}
+        </div>
         <div v-if="runLayers" class="ev-layer-grid" style="margin-bottom:10px">
           <div v-for="m in layerMeta" :key="m.key" class="ev-layer">
             <div class="ev-layer-h">
@@ -122,6 +130,18 @@
       </template>
     </a-spin>
   </a-modal>
+
+  <!-- ==================== 门禁人工豁免 ==================== -->
+  <a-modal v-model:open="gateModal.open" title="人工豁免门禁" width="540px"
+           ok-text="确认豁免" :confirm-loading="gateModal.saving" @ok="submitGateExempt">
+    <div v-if="gateModal.gate" class="ev-banner danger">
+      <span class="tag err">门禁阻断</span>
+      <span>{{ gateModal.gate.summary }}</span>
+    </div>
+    <p class="ev-muted">豁免只改变门禁结论并留痕，不会自动修复检索质量；请写明业务原因与后续处理。</p>
+    <a-textarea v-model:value="gateModal.reason" :rows="4" :maxlength="500" show-count
+                placeholder="例如：本次仅调整解析参数，检索召回待重解析后复核（至少 4 个字）" />
+  </a-modal>
 </template>
 
 <script setup>
@@ -129,14 +149,15 @@
 import { computed, inject } from 'vue'
 import {
   ANSWERABILITY_OPTIONS, expectedActionText, fmtMetric, fmtPct, fmtTime,
-  LAYER_META, layerMetric, runPillTone, runStatusText
+  LAYER_META, layerMetric, runPillTone, runStatusText, gateText, gateTone
 } from './evalFormat'
 
 const ctx = inject('evalPageCtx')
 const {
   caseModal, saveCase, searchChunks, importModal, importText, doImport,
   runModal, compareModal, compareColumns, overview,
-  canWrite, exportRun, markBaseline, resultColumns, kbs
+  canWrite, exportRun, markBaseline, resultColumns, kbs,
+  gateModal, submitGateExempt, openGateExempt
 } = ctx
 
 const scopeLabel = scopeKbId => {
@@ -147,6 +168,7 @@ const scopeLabel = scopeKbId => {
 const answerabilityOptions = ANSWERABILITY_OPTIONS.map(item => ({ value: item.value, label: item.label }))
 const layerMeta = LAYER_META
 const runLayers = computed(() => runModal.detail?.groups?.[0]?.layers || null)
+const runGate = computed(() => runModal.detail?.gate || runModal.detail?.run?.gate || null)
 const expectedActionOptions = [...new Set(ANSWERABILITY_OPTIONS.map(item => item.action))]
   .map(value => ({ value, label: expectedActionText(value) }))
 const onAnswerabilityChange = value => {

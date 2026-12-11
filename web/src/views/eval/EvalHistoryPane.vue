@@ -32,10 +32,15 @@
               <span class="app-pill" :class="runPillTone(record.status)">{{ runStatusText(record.status) }}</span>
               <span v-if="record.baseline" class="tag blue" style="margin-left:4px">基线</span>
             </template>
+            <template v-else-if="column.key === 'gate'">
+              <span v-if="record.gate" class="tag" :class="gateTone(record.gate.status)">{{ gateText(record.gate.status) }}</span>
+              <span v-else class="ev-muted">—</span>
+            </template>
             <template v-else-if="column.key === 'ops'">
               <button class="app-link-btn" @click="openRunRow(record)">查看</button>
               <button v-if="canWrite && (record.status === 'succeeded' || record.status === 'partial')" class="app-link-btn" @click="markBaseline(record)">设基线</button>
               <button class="app-link-btn" @click="compareRun(record)">对比</button>
+              <button v-if="canWrite && record.gate?.status === 'blocked'" class="app-link-btn danger" @click="openGateExempt(record)">豁免</button>
               <button class="app-link-btn" @click="exportRun(record)">导出</button>
             </template>
           </template>
@@ -55,12 +60,12 @@
 import { inject } from 'vue'
 import EvalTrendChart from '../eval/EvalTrendChart.vue'
 import { computed } from 'vue'
-import { fmtMetric, fmtPct, fmtTime, runPillTone, runStatusText } from './evalFormat'
+import { fmtMetric, fmtPct, fmtTime, runPillTone, runStatusText, gateText, gateTone } from './evalFormat'
 const ctx = inject('evalPageCtx')
 const {
   activeTab, loading, history, historyMetric, historyMetrics, historySeries, historyChartRows,
   historyColumns, loadHistory, rowBaseline, openRunRow, markBaseline, compareRun, exportRun,
-  setInfo, overview, canWrite
+  setInfo, overview, canWrite, openGateExempt
 } = ctx
 
 </script>
