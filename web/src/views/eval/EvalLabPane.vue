@@ -91,8 +91,8 @@
           <div v-if="experiment.detail.run?.error" class="ev-banner danger">
             <span class="tag err">运行失败</span><span>{{ experiment.detail.run.error }}</span>
           </div>
-          <div v-if="experiment.detail.run?.timedOutGroups?.length" class="ev-banner warn">
-            <span class="tag warn">超时组</span><span>{{ experiment.detail.run.timedOutGroups.join('、') }}</span>
+          <div v-if="Array.isArray(experiment.detail.timedOutGroups) && experiment.detail.timedOutGroups.length" class="ev-banner warn">
+            <span class="tag warn">超时组</span><span>{{ experiment.detail.timedOutGroups.join('、') }}</span>
           </div>
           <div v-if="experiment.detail.run?.staleExpected" class="ev-banner">
             <span class="tag grey">失效标签</span>
