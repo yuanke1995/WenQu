@@ -72,11 +72,11 @@ public class ShareController {
     private final com.wenqu.ai.service.UserRoleService userRoleService;
     /**
      * 游客请求落行的租户归属：分享页是匿名入口，请求线程没有身份（RequestUser=SYSTEM），
-     * 不显式绑发布者租户，会话/消息/台账会按 DB 默认值落 default——按租户结算与配额聚合会失真。
+     * 不显式绑发布者租户，会话/消息/台账会按 DB 默认值落 default——按租户的用量聚合会失真。
      * 归属口径只在这里定一次，读写都包在 {@code TenantContext.as(发布者租户)} 里。
      */
     private final com.wenqu.ai.service.TenantService tenantService;
-    /** 游客日额度闸（费用面第一层）：分享级 + 访客级轮次上限，跨副本 Redis 计数 */
+    /** 游客日额度闸（第一层）：分享级 + 访客级轮次上限，跨副本 Redis 计数 */
     private final com.wenqu.ai.service.ShareBudgetService shareBudgetService;
 
     /**
@@ -307,7 +307,7 @@ public class ShareController {
             throw new BizException("单条内容过长（最多 " + maxChars + " 字）");
         }
         String visitorUid = AgentShareService.visitorUid(body.getVisitorId());
-        // 费用面第一层：分享级与访客级日轮次上限，先于图片/附件解析（最便宜的一关）
+        // 额度第一层：分享级与访客级日轮次上限，先于图片/附件解析（最便宜的一关）
         shareBudgetService.checkGuestTurn(ctx.share().getId(), visitorUid);
         // 多模态：先过发布者的能力开关，再过形状/数量/体积。顺序不能反——开关关着的时候
         // 用户最需要看到的是"这个分享没开放图片"，而不是"单张图片不能超过 10MB"
@@ -322,7 +322,7 @@ public class ShareController {
         // 游客对话同样不设容器级 SSE 超时：整轮截断由 ChatRunRuntime 的存活看门狗按机器耗时判定
         SseEmitter emitter = new SseEmitter(0L);
         // 会话/消息/台账都按发布者租户落行：匿名请求线程未绑租户时，插入会落 DB 默认 default，
-        // 按租户结算与配额聚合随即失真（见 plan-tenancy-real §2.2）
+        // 按租户的用量聚合随即失真（见 plan-tenancy-real §2.2）
         inOwnerTenant(owner.getUid(), () -> {
             String sessionId = body.getSessionId();
             if (sessionId == null || sessionId.isBlank()) {

@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 /**
  * 平台公告：发布 / 下线 / 删除 / 成员侧读取 / 已读回执。
  * <p>
- * 跨租户口径与配额、成员名单一致（{@code TenantContext.asPlatformIfSuper}）：平台级管理员管全部租户的
+ * 跨租户口径与成员名单一致（{@code TenantContext.asPlatformIfSuper}）：平台级管理员管全部租户的
  * 公告，租户管理员只管本租户的。成员侧读取（登录后横幅）走普通租户过滤——每人只看到本租户发布中、
  * 且在时间窗口内、命中自己部门/角色的公告。
  * <p>
@@ -57,7 +57,7 @@ public class AnnouncementService {
     }
 
     /**
-     * 新建或更新（同 id 覆盖）。归属租户口径与配额 save 一致：superadmin 可指定（跨租户发布），
+     * 新建或更新（同 id 覆盖）。归属租户口径与其它跨租户资源一致：superadmin 可指定（跨租户发布），
      * 平台视图不指定兜当前租户；普通路径由行级拦截器按线程补。
      */
     public Announcement save(Announcement in, String tenantId) {

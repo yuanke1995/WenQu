@@ -466,7 +466,7 @@ public class RbacSeedRunner implements ApplicationRunner {
         // 运维管理员：运维域整包（数据清单；运行期可在权限页增删）
         List<String> opsPerms = List.of("ops:read", "ops:manage", "trace:read", "trace:manage", "audit:read",
                 "audit:verify", "stats:read", "search-index:manage", "desc-cache:manage", "config:read",
-                "content-safety:manage", "quota:read", "manual:sync", "retrieval-debug:run",
+                "content-safety:manage", "manual:sync", "retrieval-debug:run",
                 // 会话治理与公告定向要读成员/部门/角色；只读权限，不含任何成员写操作
                 "user:read", "department:read", "role:read");
         seedPresetRole("readonly-admin", "只读管理员", "内置：全部页面可见，全部动作只读（写类端点 403）",

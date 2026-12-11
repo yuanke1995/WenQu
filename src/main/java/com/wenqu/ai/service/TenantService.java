@@ -152,7 +152,6 @@ public class TenantService {
             log.warn("[TENANT] 租户 {} 的角色种子失败（可在权限页手工补建）: {}", t.getId(), e.getMessage());
         }
         audit.record("[AUDIT] 租户开通 租户={} 名称={} 联系人={}", tid, t.getName(), nullToEmpty(contact));
-        applyPlanQuota(t.getId(), t.getPlan());
         return t;
     }
 
@@ -452,7 +451,7 @@ public class TenantService {
         tenantMapper.updateById(t);
     }
 
-    /** 套餐与企业域名（P2）：套餐同时落到租户级月配额，保证「显示的上限」和「真正拦的上限」是同一个数 */
+    /** 套餐与企业域名（P2） */
     public void updatePlan(String id, String plan, String domain) {
         Tenant t = tenantMapper.selectById(id);
         if (t == null) throw new BizException("租户不存在：" + id);
@@ -461,53 +460,25 @@ public class TenantService {
                 .eq(Tenant::getId, id)
                 .set(Tenant::getPlan, p)
                 .set(Tenant::getDomain, blankToNull(domain)));
-        applyPlanQuota(id, p);
         audit.record("[AUDIT] 租户套餐更新 租户={} 套餐={} 域名={}", id, p,
                 domain == null || domain.isBlank() ? "（空）" : domain.trim());
     }
 
-    /** 套餐 → 租户级月 token 配额（upsert；已有人工规则时保留其金额/用途，只对齐 token 上限） */
-    private void applyPlanQuota(String tenantId, String plan) {
-        long limit = ((Number) planLimits(plan).getOrDefault("monthlyTokens", 5_000_000L)).longValue();
-        try {
-            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "select id from c_ai_quota where tenant_id = ? and scope = 'tenant' and period = 'month' "
-                            + "order by (scope_id is null or scope_id = '') desc limit 1", tenantId);
-            if (rows.isEmpty()) {
-                // scope_id 用租户标识：既不影响 matchesScope（tenant 档不看 scope_id），
-                // 又能避开存量唯一键 (scope, scope_id, period) 不包含 tenant_id 带来的跨租户冲突
-                jdbcTemplate.update("insert into c_ai_quota (tenant_id, id, scope, scope_id, period, token_limit, "
-                                + "enforce, remark, create_time, update_time) values (?,?, 'tenant', ?, 'month', ?, 1, ?, now(), now())",
-                        tenantId, java.util.UUID.randomUUID().toString().replace("-", ""), tenantId, limit,
-                        "套餐自动配额（" + plan + "）");
-            } else {
-                jdbcTemplate.update("update c_ai_quota set token_limit = ?, remark = ?, update_time = now() where id = ?",
-                        limit, "套餐自动配额（" + plan + "）", String.valueOf(rows.get(0).get("id")));
-            }
-        } catch (Exception e) {
-            log.warn("[TENANT] 套餐配额落库失败（展示不受影响，拦截仍按原配额）tenant={} plan={}: {}",
-                    tenantId, plan, e.toString());
-        }
-    }
-
-    /** 套餐档位：token/成员上限。trial 用于试用，dedicated 用于专属部署口径 */
+    /** 套餐档位：成员上限。trial 用于试用，dedicated 用于专属部署口径 */
     public Map<String, Object> planLimits(String plan) {
         String p = normalizePlan(plan);
         Map<String, Object> m = new LinkedHashMap<>();
         switch (p) {
             case "trial" -> {
                 m.put("label", "试用");
-                m.put("monthlyTokens", 500_000L);
                 m.put("members", 10);
             }
             case "dedicated" -> {
                 m.put("label", "专属");
-                m.put("monthlyTokens", 50_000_000L);
                 m.put("members", 1000);
             }
             default -> {
                 m.put("label", "标准");
-                m.put("monthlyTokens", 5_000_000L);
                 m.put("members", 100);
             }
         }

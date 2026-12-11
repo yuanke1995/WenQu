@@ -22,7 +22,7 @@ export const fmtWindow = n => {
   return String(n)
 }
 
-/** 本轮结束时的上下文占用：与容量圆环、右栏用量同一个分子（缺占用才回落计费输入）。 */
+/** 本轮结束时的上下文占用：与容量圆环、右栏用量同一个分子（缺占用才回落到用量里的输入数）。 */
 export const usageCtxTokens = t => (!t || typeof t !== 'object') ? 0 : (Number(t.context) || Number(t.prompt) || 0)
 
 /** 用量悬停明细：只报名字和数，不写解释——消费方按换行渲染成多行 tooltip。 */

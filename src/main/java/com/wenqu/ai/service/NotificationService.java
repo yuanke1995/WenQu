@@ -244,7 +244,7 @@ public class NotificationService {
                             .in(com.wenqu.ai.model.User::getUid, adminUids));
             for (com.wenqu.ai.model.User u : admins) {
                 if (u.getStatus() == null || u.getStatus() != 1) continue;
-                // 收件人限定在本租户：A 家的配额触顶不该去敲 B 家管理员的铃铛。
+                // 收件人限定在本租户：A 家的事件不该去敲 B 家管理员的铃铛。
                 // 未绑定线程（系统任务）保持原语义——它本来就在跨租户做事，此时过滤会把所有通知都吞掉
                 String bound = com.wenqu.ai.util.TenantContext.current();
                 if (bound != null && !bound.equals(u.getTenantId() == null || u.getTenantId().isBlank()
@@ -359,9 +359,8 @@ public class NotificationService {
                 boolean act = "pending".equals(requestStatus.get(n.getRefId()));
                 n.setActionable(act);
                 resolvedAction = !act;
-            } else if (Notification.TYPE_MODEL_QUOTA.equals(type)
-                    || Notification.TYPE_USAGE_QUOTA.equals(type)) {
-                // 配额类没有可查的「已处理」表：保留到用户手动清理
+            } else if (Notification.TYPE_MODEL_QUOTA.equals(type)) {
+                // 额度类没有可查的「已处理」表：保留到用户手动清理
                 n.setActionable(true);
             }
             // 已经处理完的待办不再需要「未读」提醒：顺手置已读，未读角标与待处理桶一起收敛

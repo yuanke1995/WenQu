@@ -1,4 +1,4 @@
-// 看板与使用统计（执行概览 / 差评 / 用量与配额）
+// 看板与使用统计（执行概览 / 差评 / 个人用量）
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
 // 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
@@ -29,16 +29,3 @@ export const getBadCases = () => request('/analytics/badcases')
 
 // ---------- 使用统计（个人用量；统计卡全时段，range 只影响趋势/模型占比） ----------
 export const getUsageStats = range => request(`/stats/usage?range=${range === 7 ? 7 : 30}`)
-
-// 费用报表（管理）：全员台账×模型单价，按用户/按模型两维度；range=7|30
-export const getUsageCost = range => request(`/stats/cost?range=${range === 7 ? 7 : 30}`)
-
-/** 我的配额（成员可见）：约束到本人的平台档/部门档/本人档与本周期已用量 */
-export const getMyQuota = () => request('/stats/quota')
-
-/** 配额清单（管理）：每条规则连同此刻按台账现算的用量与进度 */
-export const listQuotas = () => request('/quota')
-
-export const saveQuota = body => request('/quota', { method: 'POST', body: JSON.stringify(body) })
-
-export const deleteQuota = id => request(`/quota/${id}`, { method: 'DELETE' })

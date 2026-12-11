@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  *
  * <p>只有注册信息，没有配置项：租户的隔离是<b>行级归属</b>（全表 {@code tenant_id}），
  * 不是独立实例、不是独立库。平台参数（供应商、模型、菜单与角色定义）仍是平台级共享，
- * 而内容安全词表、配额、审计与用量按租户各算各的；边界与理由见 {@code WenquTenantLineHandler}
+ * 而审计与用量按租户各算各的；边界与理由见 {@code WenquTenantLineHandler}
  * 与手册「多租户」。
  *
  * <p>{@code id} 直接就是各行 {@code tenant_id} 的取值（不再另设一个 code 列），

@@ -99,7 +99,6 @@ export const blankEditForm = () => ({
   modelId: '', displayName: '', modelType: 'chat',
   visionCapable: 'auto', toolCapable: 'auto', thinking: 'auto',
   defaultReasoningLevel: undefined, contextWindow: null, maxOutput: null,
-  inputPrice: null, outputPrice: null,
   reasoningParams: { dialect: '', effort: {}, budget: {} }
 })
 
@@ -141,9 +140,7 @@ function normalizeRow(f, modelId, levels) {
     defaultReasoningLevel: cap ? (f.defaultReasoningLevel || null) : null,
     reasoningParams: cap ? paramsPayload({ reasoningParams: f.reasoningParams, reasoningLevels: levels }) : null,
     contextWindow: f.contextWindow ?? null,
-    maxOutput: f.maxOutput ?? null,
-    inputPrice: f.inputPrice ?? null,
-    outputPrice: f.outputPrice ?? null
+    maxOutput: f.maxOutput ?? null
   }
 }
 
@@ -279,8 +276,6 @@ export function useModelEditForm({ api, message, Modal, models, clearRowTestStat
       defaultReasoningLevel: record.defaultReasoningLevel || undefined,
       contextWindow: record.contextWindow ?? null,
       maxOutput: record.maxOutput ?? null,
-      inputPrice: record.inputPrice ?? null,
-      outputPrice: record.outputPrice ?? null,
       reasoningParams: paramsShape(record.reasoningParams)
     }
     editLevels.value = Array.isArray(record.reasoningLevels) ? [...record.reasoningLevels] : []

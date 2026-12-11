@@ -62,48 +62,7 @@
           </template>
           <DashboardPool />
         </a-tab-pane>
-
-        <!-- ============================================================ 费用与配额 ============================================================ -->
-        <a-tab-pane key="cost" tab="费用与配额">
-          <DashboardCost />
-        </a-tab-pane>
       </a-tabs>
-
-      <!-- ==================== 配额编辑 ==================== -->
-      <a-modal v-model:open="quotaModal" :title="quotaForm.id ? '编辑配额' : '新建配额'" @ok="submitQuota">
-        <a-form layout="vertical">
-          <a-form-item v-if="superadmin && enterprise" label="归属租户" extra="平台级管理员可给任一租户设限；租户管理员固定为本租户">
-            <a-select v-model:value="quotaForm.tenantId" :options="tenantOptions" style="width:100%" :disabled="!!quotaForm.id" />
-          </a-form-item>
-          <a-form-item label="作用域">
-            <a-segmented v-model:value="quotaForm.scope" :options="quotaScopeOptions" @change="onQuotaScopeChange" />
-          </a-form-item>
-          <a-form-item v-if="quotaForm.scope === 'department'" label="部门">
-            <a-select v-model:value="quotaForm.scopeId" :options="deptOptions" placeholder="选部门" style="width:100%" />
-          </a-form-item>
-          <a-form-item v-if="quotaForm.scope === 'user'" label="成员">
-            <a-select v-model:value="quotaForm.scopeId" :options="memberOptions" placeholder="选成员" style="width:100%"
-                      show-search option-filter-prop="label" />
-          </a-form-item>
-          <a-form-item label="周期">
-            <a-segmented v-model:value="quotaForm.period" :options="[{ value: 'day', label: '按日' }, { value: 'month', label: '按月' }]" />
-          </a-form-item>
-          <a-form-item label="token 上限（0＝不按 token 限）">
-            <a-input-number v-model:value="quotaForm.tokenLimit" :min="0" :step="100000" style="width:100%"
-                            :formatter="v => (v || 0).toLocaleString('zh-CN')" :parser="v => v.replace(/[^0-9]/g, '')" />
-          </a-form-item>
-          <a-form-item label="费用上限（元，留空＝不按金额限）">
-            <a-input-number v-model:value="quotaForm.costLimit" :min="0" :step="1" style="width:100%" />
-            <div class="metric-sub">未配单价的模型不计金额（token 照算）。</div>
-          </a-form-item>
-          <a-form-item label="到额处理">
-            <a-switch v-model:checked="quotaForm.enforce" checked-children="熔断" un-checked-children="只告警" />
-          </a-form-item>
-          <a-form-item label="备注（为什么设这条）">
-            <a-input v-model:value="quotaForm.remark" :maxlength="200" placeholder="如：外部合作账号只给 200 万/月" />
-          </a-form-item>
-        </a-form>
-      </a-modal>
 
       <!-- ==================== Trace 详情 ==================== -->
       <a-drawer v-model:open="detailDrawer" :title="detailTitle" width="560" destroy-on-close>
@@ -252,29 +211,26 @@ import {
   getAnalytics, getDashboardActions, getDashboardAlerts, getTraceOverview,
   createKnowledge, addEvalCase, getEvalLastReport, runEvalAutoCheck,
   listTraces, getChatTrace, getWorkflowTrace, listTracePool, labelTraceSample, dismissTraceSample,
-  runTraceSampling, getTraceStats,
-  getUsageCost, listQuotas, saveQuota, deleteQuota, listDepartments, listUsers, listTenants
+  runTraceSampling, getTraceStats
 } from '../api'
 import { fmtClock } from '../utils/format'
 import { downloadBlob } from '../utils/download'
 import {
-  accentColor, fmtInt, deltaText, deltaClass, sparkOf, fmtAgo, fmtCost, fmtTokensCompact, clockLocal
+  accentColor, fmtInt, deltaText, deltaClass, sparkOf, fmtAgo, clockLocal
 } from './dashboard/dashboardFormat'
 import { createChartRenderer } from './dashboard/dashboardCharts'
 import { useTraceDomain } from './dashboard/useTraceDomain'
 import { usePoolDomain } from './dashboard/usePoolDomain'
-import { useCostDomain } from './dashboard/useCostDomain'
 import { buildDashCtx } from './dashboard/dashCtx'
 import { useOverviewDomain } from './dashboard/useOverviewDomain'
 import DashboardOverview from './dashboard/DashboardOverview.vue'
 import DashboardTrace from './dashboard/DashboardTrace.vue'
 import DashboardPool from './dashboard/DashboardPool.vue'
-import DashboardCost from './dashboard/DashboardCost.vue'
 
 // ==================================================================================================
 // 全局：时间范围 / 页签 / 自动刷新 / 视图
 // ==================================================================================================
-const DASH_TABS = ['overview', 'trace', 'pool', 'cost']
+const DASH_TABS = ['overview', 'trace', 'pool']
 const route = useRoute()
 const router = useRouter()
 const tab = ref(DASH_TABS.includes(route.query.tab) ? route.query.tab : 'overview')
@@ -496,31 +452,6 @@ const {
 })
 
 // ==================================================================================================
-// 费用与配额（域实现见 ./dashboard/useCostDomain.js）
-// ==================================================================================================
-const {
-  costRange, costLoading, cost, quotas, quotaLoading, quotaModal, quotaForm, quotaScopeOptions,
-  deptOptions, memberOptions, tenantOptions, superadmin, enterprise, costRangeLabel, costPager,
-  costUserCols, costDeptCols, costTenantCols, costModelCols,
-  modelRows, modelTotalCost, modelTotalTokens, modelUsesCost, modelPct, userBarWidth,
-  budgetRows, unpricedAll, UNPRICED_SHOWN, unpricedList, shownUnpriced, quotaCols,
-  loadCost, loadQuotas, openQuota, onQuotaScopeChange, submitQuota, removeQuota
-} = useCostDomain({
-  api: { getUsageCost, listQuotas, saveQuota, deleteQuota, listDepartments, listUsers, listTenants },
-  message,
-  renderCharts
-})
-
-/** 按模型的调色板（深色主题各一档，序号取模） */
-const modelColor = i => {
-  const dark = themeState.value === 'dark'
-  const pal = dark
-    ? ['#6b9df0', '#67b978', '#e09a5f', '#a98ef0', '#5fc4bb']
-    : ['#2e6be6', '#3b8f4e', '#e0a44a', '#8e6fe0', '#2aa198']
-  return pal[i % pal.length]
-}
-
-// ==================================================================================================
 // 待办动作：加入评估集 / 补知识块 / 入库
 // ==================================================================================================
 const evalAdding = ref('')
@@ -615,7 +546,6 @@ function applyView(v) {
   loadOverview()
   if (tab.value === 'trace') { loadTraceOverview(); loadTraces() }
   if (tab.value === 'pool') { loadPoolStats(); loadPool() }
-  if (tab.value === 'cost') { loadCost(); loadQuotas() }
   message.success('已切换到视图「' + v.name + '」')
 }
 function removeView(id) {
@@ -641,7 +571,6 @@ const copyLink = async () => {
     if (traceKeyword.value) q.set('traceKeyword', traceKeyword.value)
   }
   if (tab.value === 'pool') q.set('poolStatus', poolStatus.value)
-  if (tab.value === 'cost') q.set('costRange', String(costRange.value))
   const url = `${location.origin}${location.pathname}?${q.toString()}`
   if (await writeClipboard(url)) message.success('链接已复制（含当前筛选）')
   else message.info(url)
@@ -658,8 +587,6 @@ function applyQueryState() {
   if (q.traceRating !== undefined && q.traceRating !== '') traceRating.value = Number(q.traceRating)
   if (q.traceKeyword) traceKeyword.value = String(q.traceKeyword)
   if (q.poolStatus) poolStatus.value = String(q.poolStatus)
-  const cr = Number(q.costRange)
-  if (cr === 7 || cr === 30) costRange.value = cr
   if (q.q) drillKeyword.value = String(q.q)
 }
 
@@ -688,11 +615,6 @@ const exportCsv = () => {
       入池时间: fmtTime(r.createdAt), 来源: srcText(r.source), 状态: r.status,
       问题: r.question || '', 回答摘要: r.answerSummary || '', 备注: r.note || ''
     }))
-  } else {
-    filename = '费用与配额'
-    rows = (cost.value.byUser || []).map(r => ({
-      用户: r.name, 输入tokens: r.promptTokens, 输出tokens: r.completionTokens, 费用: r.cost ?? '未计价'
-    }))
   }
   if (!rows.length) { message.info('当前没有可导出的数据'); return }
   const headers = Object.keys(rows[0])
@@ -708,8 +630,6 @@ const exportCsv = () => {
 const trendEl = ref(null)
 const donutEl = ref(null)
 const traceEl = ref(null)
-const costEl = ref(null)
-const modelEl = ref(null)
 const charts = new Map()
 const chartRenderer = createChartRenderer({ charts, isDark: () => themeState.value === 'dark' })
 
@@ -719,12 +639,6 @@ function renderCharts() {
     total: summary.value.total, noHit: noHitCount.value, rangeLabel: rangeLabel.value, fmtInt
   })
   chartRenderer.renderTrace(traceEl.value, traceOverview.value.trend || [])
-  chartRenderer.renderCost(costEl.value, cost.value.trend || [])
-  chartRenderer.renderModelDonut(modelEl.value, {
-    rows: modelRows.value, usesCost: modelUsesCost.value, totalCost: cost.value.total,
-    totalTokens: modelTotalTokens.value, rangeLabel: costRangeLabel.value, fmtCost, fmtTokensCompact,
-    colorOf: modelColor
-  })
 }
 const onResize = () => chartRenderer.resizeAll()
 watch(themeState, () => { nextTick(renderCharts) })
@@ -738,7 +652,6 @@ const onTabChange = key => {
   router.replace({ query: { ...route.query, tab: key } })
   if (key === 'trace') { loadTraceOverview(); loadTraces() }
   if (key === 'pool') { loadPoolStats(); loadPool() }
-  if (key === 'cost') { loadCost(); loadQuotas() }
   nextTick(renderCharts)
 }
 
@@ -751,7 +664,6 @@ function applyAutoRefresh() {
     loadOverview(true)
     if (tab.value === 'trace') { loadTraceOverview(); loadTraces() }
     if (tab.value === 'pool') { loadPoolStats(); loadPool() }
-    if (tab.value === 'cost') { loadCost(); loadQuotas() }
   }, 5 * 60 * 1000)
 }
 watch(autoRefresh, applyAutoRefresh)
@@ -769,8 +681,6 @@ const reloadAll = () => {
   loadTraces()
   loadPoolStats()
   loadPool()
-  loadCost()
-  loadQuotas()
   getEvalLastReport().then(r => { if (r && r.success) checkup.value = r.data || null }).catch(() => {})
 }
 
@@ -783,8 +693,6 @@ onMounted(async () => {
   loadTraces()
   loadPoolStats()
   loadPool()
-  loadCost()
-  loadQuotas()
   applyAutoRefresh()
   if (route.query.q) {
     drill(String(route.query.q))
@@ -794,9 +702,6 @@ onMounted(async () => {
   } else if (tab.value === 'pool') {
     loadPoolStats()
     loadPool()
-  } else if (tab.value === 'cost') {
-    loadCost()
-    loadQuotas()
   }
 })
 
@@ -835,12 +740,7 @@ provide('dashCtx', buildDashCtx({
   openTraceDetail, wfStatusLabel, wfStatusColor, traceEl,
   // 采样标注
   sampling, doSample, funnel, poolStats, fmtTime, poolStatus, loadPool,
-  poolRows, srcClass, srcText, fmtAgo, poolPage, poolTotal, POOL_SIZE,
-  // 费用与配额
-  costRange, loadCost, costRangeLabel, cost, budgetRows, openQuota, fmtTokensCompact,
-  costEl, modelEl, modelRows, modelColor, modelPct, fmtCost, userBarWidth, quotas,
-  quotaCols, quotaLoading, removeQuota, unpricedList, UNPRICED_SHOWN, shownUnpriced,
-  unpricedAll, costTenantCols, costUserCols, costModelCols, costDeptCols, costPager
+  poolRows, srcClass, srcText, fmtAgo, poolPage, poolTotal, POOL_SIZE
 }))
 
 </script>

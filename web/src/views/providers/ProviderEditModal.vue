@@ -76,7 +76,7 @@
         </a-collapse-panel>
       </a-collapse>
       <a-form-item label="备注">
-        <a-input v-model:value="form.remark" :maxlength="255" placeholder="用途/计费说明等" />
+        <a-input v-model:value="form.remark" :maxlength="255" placeholder="用途说明等" />
       </a-form-item>
     </a-form>
     <template #footer>

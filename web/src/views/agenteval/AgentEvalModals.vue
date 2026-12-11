@@ -7,7 +7,7 @@
       <div class="rc-line">预计模型调用：<b>{{ runTarget.caseCount * 2 }}</b> 次（每条 = 1 次作答 + {{ hasJudge ? 1 : 0 }} 次评判{{ hasJudge ? '' : '，未配置评判模型' }}）+ 每条 1 次检索</div>
       <div class="rc-line">预计耗时：约 {{ runMinutes }} 分钟；评测默认<b>只读</b>，不会执行需要人工确认的工具。</div>
       <div v-if="prefixCaseCount" class="rc-line muted">{{ prefixCaseCount }} 条用例带前文回放，前文计入作答上下文，token 消耗高于普通用例。</div>
-      <div class="rc-line muted">费用按模型单价计入「使用统计 · 智能体评测 / 对话问答」，可在那里核对。</div>
+      <div class="rc-line muted">评测调用的 token 按「智能体评测 / 对话问答」记入个人使用统计，可在那里核对。</div>
     </div>
   </a-modal>
 

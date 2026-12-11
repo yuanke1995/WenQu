@@ -66,7 +66,7 @@ export const verifyProvidersBatch = ids =>
 export const verifyStaleProviders = () =>
   request('/provider/verify-stale', { method: 'POST', timeout: 60000 })
 
-/** 模型矩阵：同一模型跨供应商同源对比。返回 [{modelId, entries:[{providerId,providerName,ref,modelType,displayName,inputPrice,outputPrice,contextWindow,modelEnabled,providerEnabled,quotaBlocked,verifyStatus,lastVerifyMs,calls7d,cost7d}]}] */
+/** 模型矩阵：同一模型跨供应商同源对比。返回 [{modelId, entries:[{providerId,providerName,ref,modelType,displayName,contextWindow,modelEnabled,providerEnabled,quotaBlocked,verifyStatus,lastVerifyMs,calls7d}]}] */
 export const providerMatrix = () => request('/provider/matrix')
 
 /** 引用批量替换：把仍引用该供应商的位置一次换成目标供应商下的同名模型。返回 {replaced,failed,remaining} */

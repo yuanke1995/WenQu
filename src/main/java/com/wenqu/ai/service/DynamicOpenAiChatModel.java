@@ -54,8 +54,6 @@ public class DynamicOpenAiChatModel implements ChatModel {
     private final UsageLedgerService usageLedger;
     /** 额度状态登记（识别在 ModelQuotaGuard，本类只负责在路由出口触发登记与恢复） */
     private final ModelQuotaService quotaService;
-    /** 平台侧配额闸：与框架出口 {@code MeteredModel} 共用一份判据 */
-    private final UsageQuotaService usageQuota;
     /** 容器存在则复用（与自动配置构建的 ChatModel 行为一致），缺失时用 builder 内部默认值 */
     private final RetryTemplate retryTemplate;
     private final ObservationRegistry observationRegistry;
@@ -66,24 +64,18 @@ public class DynamicOpenAiChatModel implements ChatModel {
     public DynamicOpenAiChatModel(ModelRegistryService registry, Environment environment,
                                   UsageLedgerService usageLedger,
                                   ModelQuotaService quotaService,
-                                  UsageQuotaService usageQuota,
                                   ObjectProvider<RetryTemplate> retryTemplate,
                                   ObjectProvider<ObservationRegistry> observationRegistry) {
         this.registry = registry;
         this.environment = environment;
         this.usageLedger = usageLedger;
         this.quotaService = quotaService;
-        this.usageQuota = usageQuota;
         this.retryTemplate = retryTemplate.getIfAvailable();
         this.observationRegistry = observationRegistry.getIfAvailable();
     }
 
     @Override
     public ChatResponse call(Prompt prompt) {
-        // 配额闸在计费请求发起前判：辅助用途与不在受限清单里的用途由服务内部放行
-        UsageAttr.Attr selfAttr = UsageAttr.current();
-        usageQuota.assertWithinBudget(selfAttr == null ? null : selfAttr.uid(),
-                selfAttr == null ? null : selfAttr.kind());
         ModelRegistryService.ModelRoute route = requireRoute(prompt);
         String modelRef = modelOf(prompt);
         ChatResponse resp;
@@ -118,10 +110,6 @@ public class DynamicOpenAiChatModel implements ChatModel {
         Prompt rewritten = rewriteModel(withRegisteredMaxTokens(prompt, modelRef), route);
         OpenAiChatModel delegate = current(route);
         return Flux.defer(() -> {
-            // 配额闸按订阅判：工具循环里每一轮都是一次真实计费请求，触顶后最多再花当前这一轮
-            UsageAttr.Attr preAttr = UsageAttr.current();
-            usageQuota.assertWithinBudget(preAttr == null ? null : preAttr.uid(),
-                    preAttr == null ? null : preAttr.kind());
             // 每订阅一个累加器：多次订阅互不串账
             UsageAccumulator acc = new UsageAccumulator();
             UsageAttr.Attr[] holder = new UsageAttr.Attr[1];

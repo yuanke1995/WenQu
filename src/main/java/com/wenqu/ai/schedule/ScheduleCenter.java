@@ -346,9 +346,9 @@ public class ScheduleCenter {
                 () -> configService.getInt("dashboard.alertIntervalMs", ConfigDefaults.DASHBOARD_ALERT_INTERVAL_MS),
                 () -> false,
                 () -> dashboardService.checkAlertsAndNotify());
-        // 数据看板周报：每周一一份「健康度 + 待办 + 费用」摘要。任务按日检查、只在周一且当天未发时发送，
+        // 数据看板周报：每周一一份「健康度 + 待办」摘要。任务按日检查、只在周一且当天未发时发送，
         // 避免「重启后周期漂移」把周报发到周三；间隔 dashboard.weeklyReportIntervalMs（≤0=暂停）
-        register("数据看板周报", "每周一给管理员发一份健康度、待办闭环与费用摘要（每天检查一次；dashboard.weeklyReportIntervalMs≤0=暂停）",
+        register("数据看板周报", "每周一给管理员发一份健康度与待办闭环摘要（每天检查一次；dashboard.weeklyReportIntervalMs≤0=暂停）",
                 "dashboard.weeklyReportIntervalMs",
                 () -> configService.getInt("dashboard.weeklyReportIntervalMs", ConfigDefaults.DASHBOARD_WEEKLY_INTERVAL_MS),
                 () -> true,   // 启动即检查一次：周一重启也能补上当天周报

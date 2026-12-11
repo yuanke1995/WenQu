@@ -5,7 +5,7 @@
       <button class="app-btn ghost" style="margin-left:auto" :disabled="loading" @click="load">刷新</button>
     </div>
 
-    <!-- 一屏布局：统计卡 / 配额卡 / Token 活动 / 图表行 / 用途占比，图表行吃掉剩余高度（页面本身不滚动） -->
+    <!-- 一屏布局：统计卡 / Token 活动 / 图表行 / 用途占比，图表行吃掉剩余高度（页面本身不滚动） -->
     <div class="app-page-body stats-body">
       <!-- ==================== 统计卡（全时段口径） ==================== -->
       <div class="app-card stat-cards">
@@ -14,34 +14,6 @@
             <div class="stat-num">{{ c.value }}</div>
             <div class="stat-label">{{ c.label }}</div>
           </div>
-          <!-- 费用卡：模型登记单价 × 台账 tokens 换算；有未计价模型的用量时提示数字不完整 -->
-          <div class="stat-cell">
-            <div class="stat-num">{{ fmtCost(cards.totalCost) }}<i v-if="unpricedTokens" class="stat-approx">*</i></div>
-            <div class="stat-label">累计费用<template v-if="unpricedTokens">（*{{ fmtTokens(unpricedTokens) }} tokens 未计价）</template></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 配额进度：管理员给本人/本部门/本租户设的上限，与问答被拦时那句提示同源 -->
-      <div v-if="quotaRows.length" class="app-card">
-        <div class="app-card-title">
-          我的配额
-          <span class="card-sub">按周期算；到额只拦新问答</span>
-        </div>
-        <div v-for="q in quotaRows" :key="q.scope + q.period" class="quota-row">
-          <span class="quota-scope">{{ q.scopeName }}</span>
-          <span class="quota-period">{{ q.period === 'day' ? '今日' : '本月' }}</span>
-          <span class="quota-used">{{ fmtTokens(q.usedTokens) }} token<template v-if="q.costLimit != null"> · {{ fmtCost(q.usedCost) }}</template></span>
-          <span class="quota-limit">
-            上限
-            <template v-if="Number(q.tokenLimit) > 0">{{ fmtTokens(q.tokenLimit) }} token</template>
-            <template v-if="Number(q.tokenLimit) > 0 && q.costLimit != null"> · </template>
-            <template v-if="q.costLimit != null">{{ fmtCost(q.costLimit) }}</template>
-          </span>
-          <a-tag v-if="quotaBreached(q)" :color="Number(q.enforce) === 1 ? 'red' : 'orange'">
-            {{ Number(q.enforce) === 1 ? '已到额，问答被拦下' : '已到额（管理员设为只告警）' }}
-          </a-tag>
-          <a-tag v-else-if="quotaNearLimit(q)" color="gold">接近上限</a-tag>
         </div>
       </div>
 
@@ -110,7 +82,7 @@
                 <i class="tl-dot" :style="{ background: seriesColor(m.model) }"></i>
                 <div class="legend-main">
                   <div class="legend-name">{{ m.label || m.model }}</div>
-                  <div class="legend-sub">{{ fmtTokens(m.tokens) }} tokens<template v-if="m.cost != null"> · {{ fmtCost(m.cost) }}</template><template v-else-if="m.cost === null && hasAnyPrice"> · 未计价</template></div>
+                  <div class="legend-sub">{{ fmtTokens(m.tokens) }} tokens</div>
                 </div>
                 <div class="legend-pct">{{ pct(m.tokens) }}%</div>
               </div>
@@ -158,7 +130,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { message } from 'ant-design-vue'
 // ECharts 统一走完整包（与聊天正文同一个模块实例，避免 dev 下多份内部模块重复注册）
 import * as echarts from 'echarts'
-import { getUsageStats, getMyQuota } from '../api'
+import { getUsageStats } from '../api'
 import { themeState } from '../utils/theme'
 
 // ==================== 状态与数据 ====================
@@ -169,7 +141,7 @@ const cards = ref({})          // { totalTokens, peakDayTokens, longestChatSecon
 const heatmap = ref([])        // [{ date, tokens }] 稀疏日清单（近 365 天）
 const trendDays = ref([])      // ['yyyy-MM-dd', ...]
 const trendSeries = ref([])    // [{ model, values[] }]
-const modelRows = ref([])      // [{ model, tokens, cost }]（近 N 日；cost=null=该模型未登记单价）
+const modelRows = ref([])      // [{ model, tokens }]（近 N 日按模型聚合）
 const kindRows = ref([])       // [{ kind, label, tokens, count }]：回答本身 vs 为回答做的辅助调用
 // 用途占比的分母是"用途合计"，与模型占比各算各的：两个维度的总量本来就应相等，但历史数据里
 // 存在只有其中一个维度记了 kind 的行，混用分母会让某一栏的百分比看着不对账。
@@ -207,25 +179,6 @@ const kindColor = (kind, i) => {
   return pal[i % pal.length]
 }
 const hasUnrecorded = computed(() => modelRows.value.some(m => m.model === '未记录'))
-// 有任一模型配置了价格才在列表里显示「未计价」标注——全员都没配价时整列都是噪声
-const hasAnyPrice = computed(() => modelRows.value.some(m => m.cost != null))
-const quotaRows = ref([])
-const loadQuota = async () => {
-  try {
-    const r = await getMyQuota()
-    if (r.success) quotaRows.value = r.data || []
-  } catch (e) { /* 配额是附加信息，取不到不打扰用户（个人统计仍完整） */ }
-}
-const quotaBreached = q => (Number(q.tokenLimit) > 0 && Number(q.usedTokens) >= Number(q.tokenLimit))
-  || (q.costLimit != null && Number(q.costLimit) > 0 && Number(q.usedCost) >= Number(q.costLimit))
-const quotaNearLimit = q => {
-  const tp = Number(q.tokenLimit) > 0 ? Number(q.usedTokens) / Number(q.tokenLimit) : 0
-  const cp = q.costLimit != null && Number(q.costLimit) > 0 ? Number(q.usedCost) / Number(q.costLimit) : 0
-  return Math.max(tp, cp) >= 0.8
-}
-
-// 未计价模型的 token 总量（费用数字不含它）
-const unpricedTokens = computed(() => Number(cards.value.unpricedTokens) || 0)
 
 const load = async () => {
   loading.value = true
@@ -286,15 +239,6 @@ function fmtDuration(sec) {
   if (d > 0) return `${d} 天 ${h} 小时`
   if (h > 0) return `${h} 小时 ${m} 分钟`
   return `${m} 分钟`
-}
-
-/** 费用（元）：null=没有任何已计价用量（显示 —）；小额保留分位，大额千分位 */
-function fmtCost(v) {
-  const n = Number(v)
-  if (!Number.isFinite(n)) return '—'
-  if (n === 0) return '¥0'
-  if (n < 0.01) return '<¥0.01'
-  return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 // ==================== Token 活动热力图 ====================
@@ -534,7 +478,6 @@ watch(themeState, () => { renderCharts() })
 let ro = null
 onMounted(() => {
   load()
-  loadQuota()
   window.addEventListener('resize', onResize)
   if (typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => onResize())
@@ -554,9 +497,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* ==================== 一屏布局 ====================
-   统计卡 / 配额卡（有数据才出现）/ Token 活动 / 图表行 / 用途占比。
-   块数随数据变化，所以剩余高度必须落在「图表行」这个元素上，不能用第 N 行固定 1fr：
-   否则配额卡一出现，行序错位，1fr 会落到 Token 活动卡上，热力图下方空出一大块。
+   统计卡 / Token 活动 / 图表行 / 用途占比。
+   剩余高度必须落在「图表行」这个元素上，不能用第 N 行固定 1fr，否则行序错位，
+   1fr 会落到 Token 活动卡上，热力图下方空出一大块。
    各卡片内部用 min-height:0 + flex 让图表填满而不撑破容器——
    常规屏幕下页面不出现滚动条；窗口过矮时（图表行触底 240px）才回落到滚动。 */
 .stats-body {
@@ -702,12 +645,4 @@ onBeforeUnmount(() => {
 .kind-name { font-size: 13px; color: var(--app-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kind-sub { font-size: 11px; color: var(--app-text3); margin-top: 2px; }
 .kind-pct { font-size: 13px; color: var(--app-text2); font-variant-numeric: tabular-nums; width: 52px; text-align: right; }
-
-/* 我的配额：一行一档，标签靠左、数字靠右，触顶用 tag 说明后果 */
-.quota-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--app-border, rgba(0,0,0,.06)); }
-.quota-row:first-of-type { border-top: none; }
-.quota-scope { font-weight: 600; }
-.quota-period { color: var(--app-text-muted, #888); font-size: 12px; }
-.quota-used { font-variant-numeric: tabular-nums; }
-.quota-limit { color: var(--app-text-muted, #888); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: auto; }
 </style>

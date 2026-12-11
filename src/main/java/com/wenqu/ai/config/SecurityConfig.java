@@ -246,9 +246,8 @@ public class SecurityConfig implements WebMvcConfigurer {
         if ("POST".equals(method) && path.equals("/api/ai/user/avatar")) return true;
         if ("PUT".equals(method) && path.equals("/api/ai/user/email")) return true;
         if ("GET".equals(method) && path.equals("/api/ai/tenant/onboarding")) return true;
-        // 个人用量与配额（stats:self）：只读本人台账与约束到本人的配额规则（uid 取登录态）。
-        // 费用报表 /stats/cost 与 /analytics/* 仍在 stats:read（管理面）。
-        if ("GET".equals(method) && (path.equals("/api/ai/stats/usage") || path.equals("/api/ai/stats/quota"))) {
+        // 个人用量（stats:self）：只读本人台账（uid 取登录态）。/analytics/* 仍在 stats:read（管理面）。
+        if ("GET".equals(method) && path.equals("/api/ai/stats/usage")) {
             return true;
         }
         // 平台公告的**用户侧**（announcement:self）：生效公告横幅 + 标记本人已读。

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { OVERVIEW_KEYS, TRACE_KEYS, POOL_KEYS, COST_KEYS } from '../src/views/dashboard/dashCtx.js'
+import { OVERVIEW_KEYS, TRACE_KEYS, POOL_KEYS } from '../src/views/dashboard/dashCtx.js'
 
 // 看板页签子组件的模板 ref 必须能在本组件里解析：
 //   - 要么是子组件自己声明的变量（图表以外的本地 DOM），
@@ -12,7 +12,7 @@ import { OVERVIEW_KEYS, TRACE_KEYS, POOL_KEYS, COST_KEYS } from '../src/views/da
 // buildDashCtx 把它们滤掉，子组件拿不到、父页也就永远收不到元素。
 
 const DIR = join(import.meta.dirname, '..', 'src', 'views', 'dashboard')
-const PROVIDED = new Set([...OVERVIEW_KEYS, ...TRACE_KEYS, ...POOL_KEYS, ...COST_KEYS])
+const PROVIDED = new Set([...OVERVIEW_KEYS, ...TRACE_KEYS, ...POOL_KEYS])
 
 const files = readdirSync(DIR).filter(f => f.endsWith('.vue'))
 
@@ -58,7 +58,7 @@ test('图表容器 ref 必须在 dashCtx 键清单里（父页要拿同一个 re
       if (/echart/.test(tag)) chartRefs.add(`${f}:${m[1]}`)
     }
   }
-  assert.ok(chartRefs.size >= 5, `至少应有 5 个图表容器，实际 ${[...chartRefs].join(',')}`)
+  assert.ok(chartRefs.size >= 3, `至少应有 3 个图表容器，实际 ${[...chartRefs].join(',')}`)
   for (const entry of chartRefs) {
     const ref = entry.split(':')[1]
     assert.ok(PROVIDED.has(ref), `${entry} 不在 dashCtx 键清单里，父页 renderCharts 收不到元素`)

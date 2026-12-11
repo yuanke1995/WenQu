@@ -63,7 +63,7 @@ function createTenantList({ superadmin }) {
     if (!v) {
       Modal.confirm({
         title: '停用「' + t.name + '」？',
-        content: '该租户成员将无法登录，数据与配额全部保留，可随时重新启用。',
+        content: '该租户成员将无法登录，数据全部保留，可随时重新启用。',
         okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
         onOk: async () => {
           const r = await setTenantStatus(t.id, false)

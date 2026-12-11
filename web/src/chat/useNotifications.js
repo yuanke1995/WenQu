@@ -47,7 +47,6 @@ export const NOTIF_ICONS = {
   // 租户开通：申请要处理、已开通是回执
   'tenant.request': ExclamationCircleFilled,
   'tenant.approved': CheckCircleFilled,
-  'quota': ExclamationCircleFilled,
   // 数据看板：阈值告警要人看，周报是定期回执
   'dashboard.alert': ExclamationCircleFilled,
   'dashboard.weekly': CheckCircleFilled
@@ -81,7 +80,6 @@ const NOTIF_TONES = {
   'model.quota': 'warn',
   'tenant.request': 'warn',
   'tenant.approved': 'ok',
-  'quota': 'warn',
   'dashboard.alert': 'warn',
   'dashboard.weekly': 'ok'
 }
@@ -123,7 +121,6 @@ export const NOTIF_LABELS = {
   // 租户两类拆开：申请要处理，已开通只是回执
   'tenant.request': '租户开通申请',
   'tenant.approved': '租户已开通',
-  'quota': '用量配额触顶',
   'dashboard.alert': '看板预警',
   'dashboard.weekly': '看板周报'
 }
@@ -152,7 +149,6 @@ const NOTIF_HINTS = {
   'model.quota': '模型供应商余额或额度不足',
   'tenant.request': '有人申请开通新租户',
   'tenant.approved': '申请通过，租户已开通',
-  'quota': '用量达到配额上限',
   'dashboard.alert': '数据看板触发阈值告警',
   'dashboard.weekly': '每周数据看板摘要'
 }
@@ -169,7 +165,7 @@ export const NOTIF_BUCKETS = {
     label: '待处理',
     tone: 'warn',
     types: ['tool.approval', 'tool.ask', 'plan.approval', 'workflow.approval',
-            'model.quota', 'quota', 'tenant.request']
+            'model.quota', 'tenant.request']
   },
   alert: {
     label: '异常',
@@ -203,7 +199,6 @@ const NOTIF_AUDIENCE = {
   'tenant.approved': { admin: true, enterprise: true },
   'ops.alert': { admin: true, enterprise: true },
   'eval.decline': { admin: true },
-  'quota': { admin: true },
   'dashboard.alert': { admin: true },
   'dashboard.weekly': { admin: true }
 }
@@ -295,9 +290,6 @@ export function notifTarget (n, { mobile = false } = {}) {
   }
   if (n.refType === 'tenant' || n.type === 'tenant.approved') {
     return { path: '/tenants', query: { tab: 'tenants' } }
-  }
-  if (n.refType === 'quota' || n.type === 'quota') {
-    return { path: '/quality', query: { view: 'dashboard', tab: 'cost' } }
   }
   return null
 }

@@ -13,8 +13,8 @@
  *   node scripts/loadtest/loadtest.mjs              # 跑三阶段并输出报告，收尾自动清数据
  *   KEEP=1 node scripts/loadtest/loadtest.mjs       # 保留压测数据（要留现场排查时用）
  *
- * 收尾必须清台账：压测用户/供应商删掉后，c_ai_usage_log 里 `providerId/mock-chat` 的行会变成
- * 单价无处可登记的孤儿引用，把管理端「数据看板 → 费用」的未计价模型清单撑成几百个标签。
+ * 收尾必须清台账：压测用户/供应商删掉后，c_ai_usage_log 里会留下无法归属的孤儿引用，
+ * 把个人使用统计与供应商 7 天用量撑出假数据。
  * 清台账要连会话与消息一起删，走 mysql 客户端本机直连；连不上时打印待执行 SQL 而不是让压测失败。
  *
  * 管理员令牌按 AuthCrypto 的 JWT 格式（HS256, iss=wenqu, aud=wenqu-api）本地自签，
@@ -255,7 +255,7 @@ async function cleanup(tokens) {
   console.log(`[cleanup] 已删 ${tokens.length} 个用户的网关与 ${users.length} 个压测用户`);
 
   // 接口层删不掉的三张表：用量台账 + 会话 + 消息。按本轮 uid 精确删（这 100 个 uid 只属于压测），
-  // 不能只删网关不管台账——网关一没，台账里的 model 引用就再也登记不到单价。
+  // 不能只删网关不管台账——网关一没，台账里的 model 引用就再也对不上任何供应商。
   purgeRows(Array.from({ length: USERS }, (_, i) => `loadtest_${String(i + 1).padStart(3, '0')}`));
 }
 

@@ -3,8 +3,6 @@ package com.wenqu.ai.service;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.model.ModelInfo;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -57,9 +55,6 @@ final class ModelEntryMapper {
         applyThinking(mi, item, deps, modelId);
         mi.setContextWindow(intOrNull(item.get("contextWindow")));
         mi.setMaxOutput(intOrNull(item.get("maxOutput")));
-        // 单价（元/百万 tokens，输入/输出分开）：费用报表的价格源；留空=未配置（该模型费用显示未计价）
-        mi.setInputPrice(decOrNull(item.get("inputPrice")));
-        mi.setOutputPrice(decOrNull(item.get("outputPrice")));
         assertWindowBudget(mi, modelId);
         Object en = item.get("enabled");
         mi.setEnabled(en == null || Boolean.parseBoolean(String.valueOf(en)) ? 1 : 0);
@@ -245,17 +240,4 @@ final class ModelEntryMapper {
         }
     }
 
-    /** 前端表单值 → 价格（元/百万 tokens）。空=未配置（NULL）；**0 是合法值**（免费模型）；
-     *  负数/非数字视为未配置（登记噪声不落库，费用报表宁缺勿错）。 */
-    private static BigDecimal decOrNull(Object o) {
-        if (o == null) return null;
-        String s = String.valueOf(o).trim();
-        if (s.isEmpty()) return null;
-        try {
-            BigDecimal v = new BigDecimal(s);
-            return v.signum() >= 0 ? v.setScale(2, RoundingMode.HALF_UP) : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
-}

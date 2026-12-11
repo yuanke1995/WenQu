@@ -101,7 +101,7 @@
 
     <!-- 模型矩阵：见 ./providers/ProviderMatrixModal.vue -->
     <ProviderMatrixModal v-model:show-matrix="showMatrix" :matrix-loading="matrixLoading"
-                         :matrix-data="matrixData" :entry-health="entryHealth" :entry-price-text="entryPriceText" />
+                         :matrix-data="matrixData" :entry-health="entryHealth" />
   </div>
 </template>
 
@@ -186,7 +186,7 @@ const {
   healthFilter, sortKey, searchKw, view, setView, firstLoad, sortOptions,
   filterOptions, filteredList, resetFilters,
   verifyingIds, verifyAllBusy, doVerify, doVerifyVisible, doBatchVerify,
-  showMatrix, matrixLoading, matrixData, openMatrix, entryHealth, entryPriceText
+  showMatrix, matrixLoading, matrixData, openMatrix, entryHealth
 } = useProviderList({ api: { verifyProvider, verifyProvidersBatch, providerMatrix }, message, Modal, list, selected, batchBusy, reload })
 
 const testApi = useModelTestStates()
@@ -377,7 +377,6 @@ const tableCols = [
   { title: '模型', key: 'models', width: 170 },
   { title: '最近核验', key: 'verify', width: 168 },
   { title: '近7天调用', key: 'calls', width: 96 },
-  { title: '预估费用', key: 'cost', width: 96 },
   { title: '引用', key: 'refs', width: 88 },
   { title: '操作', key: 'action', width: 150 }
 ]

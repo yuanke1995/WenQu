@@ -65,13 +65,11 @@
             <span v-if="!p.modelCount" class="pv-none">未登记模型</span>
           </div>
           <div class="pv-remark" v-if="p.remark">{{ p.remark }}</div>
-          <!-- meta 行：核验新鲜度 + 近 7 天用量/费用，回答「这家现在能不能用、花得多不多」 -->
+          <!-- meta 行：核验新鲜度 + 近 7 天用量，回答「这家现在能不能用、用得多不多」 -->
           <div class="pv-meta">
             <span>上次核验 {{ p.lastVerifiedAt ? relTime(p.lastVerifiedAt) : '从未' }}<template v-if="p.lastVerifiedAt && p.lastVerifyMs != null"> · {{ p.lastVerifyMs }}ms</template></span>
             <span class="pv-meta-sep">｜</span>
             <span>近 7 天 {{ (p.usage7d && p.usage7d.calls) || 0 }} 次</span>
-            <span class="pv-meta-sep">｜</span>
-            <span>费用 {{ costText(p) }}</span>
           </div>
           <div class="pv-actions">
             <template v-if="p.manageable">
@@ -123,7 +121,6 @@
             </span>
           </template>
           <template v-else-if="column.key === 'calls'">{{ (p.usage7d && p.usage7d.calls) || 0 }}</template>
-          <template v-else-if="column.key === 'cost'">{{ costText(p) }}</template>
           <template v-else-if="column.key === 'refs'">
             <button v-if="!p.enabled && p.refCount" class="app-link-btn" @click="emit('open-refs', p)">{{ p.refCount }} 处</button>
             <span v-else class="pv-hint">—</span>
@@ -172,7 +169,7 @@
 import { PlusOutlined, DatabaseOutlined, MoreOutlined } from '@ant-design/icons-vue'
 import ProviderIcon from '../../components/ProviderIcon.vue'
 import { TYPE_META } from './providerTypes'
-import { health, relTime, costText, chipTitle as buildChipTitle } from './useProviderList'
+import { health, relTime, chipTitle as buildChipTitle } from './useProviderList'
 import { fmtWindow } from '../../chat/projections'
 
 const props = defineProps({

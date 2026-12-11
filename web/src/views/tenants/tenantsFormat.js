@@ -13,11 +13,11 @@ export const planOptions = [
 
 export const planLabel = p => ({ trial: '试用', standard: '标准', dedicated: '专属' }[p] || '标准')
 
-/** 套餐 → 月 token 与成员上限（与后端租户配额同一口径） */
+/** 套餐 → 成员上限（与后端同一口径） */
 export function planLimitsOf(plan) {
-  if (plan === 'trial') return { monthlyTokens: 500000, members: 10 }
-  if (plan === 'dedicated') return { monthlyTokens: 50000000, members: 1000 }
-  return { monthlyTokens: 5000000, members: 100 }
+  if (plan === 'trial') return { members: 10 }
+  if (plan === 'dedicated') return { members: 1000 }
+  return { members: 100 }
 }
 
 export const statusText = s => (s === 1 ? '启用' : (s === 2 ? '已归档' : '已停用'))

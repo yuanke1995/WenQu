@@ -88,7 +88,7 @@
 | `GET /api/ai/provider/*` | 模型供应商登记、模型管理与引用清单 |
 | `GET+PUT /api/ai/memory`、`GET /memory/content`、`POST /memory/compact`、`DELETE /memory`、`/daily` | 个人长期记忆面板：`MEMORY.md` 与日账 |
 | `GET /api/ai/notification/list`、`/unread-count`、`/counts`、`/preferences`；`POST /read`、`/read-all`、`/delete`、`/clear`；`PUT /preferences` | 站内通知：列表与计数 / 静音偏好 / 已读与清理 |
-| `GET /api/ai/stats/usage`、`GET /api/ai/stats/cost` | 个人使用统计与费用口径 |
+| `GET /api/ai/stats/usage` | 个人使用统计 |
 | `GET /api/ai/trace/list`、`/chat/{id}`、`/workflow/{runId}`、`/pool`、`/stats`；`POST /trace/pool/{id}/label`、`/pool/{id}/dismiss`、`/sample/run` | 执行 Trace 与采样池标注回流 |
 | `GET /api/ai/schedule/tasks`、`/runs`；`POST /schedule/tasks/trigger`；`DELETE /schedule/runs` | 调度中心运行状态快照、执行日志、手动触发与清理 |
 | `GET /api/ai/manual/documents`、`/documents/{id}/content`；`POST /manual/sync` | 帮助中心数据源：篇目列表 / Markdown 原文 / 管理员手动同步官方手册 |

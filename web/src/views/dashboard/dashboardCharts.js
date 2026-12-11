@@ -1,5 +1,5 @@
 // @ts-check
-// 数据看板的图表渲染（从 DashboardPage.vue 抽出）：趋势 / 命中构成 / 执行量 / 费用 / 按模型。
+// 数据看板的图表渲染（从 DashboardPage.vue 抽出）：趋势 / 命中构成 / 执行量。
 //
 // 抽出理由：这一族只依赖「数据 + 容器元素」，与页签状态、加载逻辑无关；
 // 摊在 2000 行 SFC 里时，改一个系列的配色要在模板与状态之间翻找。
@@ -21,8 +21,6 @@ export function createChartRenderer({ charts, isDark }) {
     renderTrend: (el, rows) => renderTrend(ctx, el, rows),
     renderDonut: (el, opts) => renderDonut(ctx, el, opts),
     renderTrace: (el, rows) => renderTrace(ctx, el, rows),
-    renderCost: (el, rows) => renderCost(ctx, el, rows),
-    renderModelDonut: (el, opts) => renderModelDonut(ctx, el, opts),
     resizeAll: () => resizeAll(ctx),
     disposeAll: () => disposeAll(ctx)
   }
@@ -136,65 +134,6 @@ function renderTrace(ctx, el, rows) {
         data: rows.map(r => r.successRate), lineStyle: { width: 1.8, color: cssVar('--app-ok') || '#3b8f4e' },
         itemStyle: { color: cssVar('--app-ok') || '#3b8f4e' } }
     ]
-  }, true)
-  chart.resize()
-}
-
-/** 每日费用折线 */
-function renderCost(ctx, el, rows) {
-  if (!el || !rows || !rows.length) return
-  const chart = chartOf(ctx, 'cost', el)
-  if (!chart) return
-  const c = axisColors()
-  const labels = rows.map(r => dayLabel(r.date))
-  chart.setOption({
-    animation: false,
-    grid: { left: 10, right: 14, top: 16, bottom: 6, containLabel: true },
-    tooltip: { trigger: 'axis', ...style(ctx, c), valueFormatter: v => '¥' + (Math.round(Number(v) * 100) / 100) },
-    xAxis: {
-      type: 'category', boundaryGap: false, data: labels,
-      axisLine: { lineStyle: { color: c.border } }, axisTick: { show: false },
-      axisLabel: { color: c.text3, fontSize: 10, interval: axisInterval(labels.length, 7) }
-    },
-    yAxis: {
-      type: 'value', splitLine: { lineStyle: { color: c.border, type: 'dashed' } },
-      axisLabel: { color: c.text3, fontSize: 10, formatter: v => '¥' + v }
-    },
-    series: [{
-      name: '费用', type: 'line', smooth: true, showSymbol: false, data: rows.map(r => r.cost),
-      lineStyle: { width: 2, color: accentColor() }, itemStyle: { color: accentColor() },
-      areaStyle: { color: 'rgba(46,107,230,.10)' }
-    }]
-  }, true)
-  chart.resize()
-}
-
-/** 按模型环形图（全部未登记单价时退化为 token 占比并标注） */
-function renderModelDonut(ctx, el, { rows, usesCost, totalCost, totalTokens, rangeLabel, fmtCost, fmtTokensCompact, colorOf }) {
-  if (!el || !rows || !rows.length) return
-  const chart = chartOf(ctx, 'model', el)
-  if (!chart) return
-  const c = axisColors()
-  chart.setOption({
-    animation: false,
-    tooltip: { ...style(ctx, c), formatter: p => `${p.name}：${p.percent}%` },
-    title: {
-      text: usesCost ? fmtCost(totalCost) : fmtTokensCompact(totalTokens),
-      subtext: usesCost ? rangeLabel : 'tokens',
-      left: 'center', top: '35%',
-      textStyle: { color: c.text2, fontSize: 17, fontWeight: 500 },
-      subtextStyle: { color: c.text3, fontSize: 10 }, itemGap: 2
-    },
-    series: [{
-      type: 'pie', radius: ['60%', '82%'], center: ['50%', '50%'],
-      label: { show: false }, labelLine: { show: false },
-      itemStyle: { borderColor: c.panel, borderWidth: 2 },
-      data: rows.map((m, i) => ({
-        name: m.label || m.model,
-        value: usesCost ? (Number(m.cost) || 0) : (Number(m.tokens) || 0),
-        itemStyle: { color: colorOf(i) }
-      }))
-    }]
   }, true)
   chart.resize()
 }

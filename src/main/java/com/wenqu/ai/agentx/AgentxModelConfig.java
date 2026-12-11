@@ -5,7 +5,6 @@ import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.UsageLedgerService;
 import com.wenqu.ai.service.OrgService;
-import com.wenqu.ai.service.UsageQuotaService;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.util.UsageAttr;
 
@@ -35,7 +34,6 @@ public class AgentxModelConfig {
     private final ConfigService configService;
     private final FrameworkSessions sessions;
     private final UsageLedgerService usageLedger;
-    private final UsageQuotaService quotaService;
     private final OrgService orgService;
 
     /** 主链一次调用的尝试次数（含首次）：与框架 MODEL_DEFAULTS 同数，只是把静默上限收下来。 */
@@ -177,7 +175,7 @@ public class AgentxModelConfig {
      */
     io.agentscope.harness.agent.memory.MemoryConfig memoryConfig(
             ChatCommand cmd, io.agentscope.core.model.Model auxModel, String modelRef) {
-        io.agentscope.core.model.Model memoryModel = new MeteredModel(auxModel, usageLedger, quotaService,
+        io.agentscope.core.model.Model memoryModel = new MeteredModel(auxModel, usageLedger,
                 com.wenqu.ai.util.UsageAttr.of(cmd.getUserId(), cmd.getSessionId(), null, "memory",
                         null, cmd.getShareId()), modelRef);
         int maxMdTokens = Math.max(500, ConfigDefaults.MEMORY_MAX_MD_TOKENS);
@@ -223,7 +221,7 @@ public class AgentxModelConfig {
      */
     io.agentscope.harness.agent.memory.compaction.CompactionConfig compactionConfig(
             ChatCommand cmd, io.agentscope.core.model.Model auxModel, String modelRef) {
-        io.agentscope.core.model.Model compressModel = new MeteredModel(auxModel, usageLedger, quotaService,
+        io.agentscope.core.model.Model compressModel = new MeteredModel(auxModel, usageLedger,
                 com.wenqu.ai.util.UsageAttr.of(cmd.getUserId(), cmd.getSessionId(), null, "compress",
                         null, cmd.getShareId()),
                 modelRef);

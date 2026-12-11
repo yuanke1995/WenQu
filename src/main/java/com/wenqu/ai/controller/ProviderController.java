@@ -51,7 +51,7 @@ public class ProviderController {
             + "每行带 ownerUid/manageable。<b>已停用的行额外带 refCount</b>（仍有几处在用它的模型，含本人的会话级覆盖）"
             + "——停用不是终点，卡片要能持续提醒还剩几处没改干净；启用中的行不扫，省掉每页五张表的全量查询。"
             + "每行另带 modelBriefs（模型速览 chips）、核验字段（lastVerifiedAt/lastVerifyMs/verifyStatus/verifyMessage）"
-            + "与 usage7d（近 7 天调用数与预估费用，cost=null 表示全部未计价）")
+            + "与 usage7d（近 7 天调用数）")
     @Permission("provider:read")
     @GetMapping
     public ResultJson list() {
@@ -66,9 +66,9 @@ public class ProviderController {
     }
 
     @Operation(summary = "模型矩阵", description = "同一裸模型名跨供应商的同源登记分组（按请求者可见范围）："
-            + "[{modelId, entries:[{providerId,providerName,ref,modelType,displayName,inputPrice,outputPrice,contextWindow,"
-            + "modelEnabled,providerEnabled,quotaBlocked,verifyStatus,lastVerifyMs,calls7d,cost7d}]}]，"
-            + "同源家数多的在前。用于比价、备份缺口识别与（三期）主备路由设置")
+            + "[{modelId, entries:[{providerId,providerName,ref,modelType,displayName,contextWindow,"
+            + "modelEnabled,providerEnabled,quotaBlocked,verifyStatus,lastVerifyMs,calls7d}]}]，"
+            + "同源家数多的在前。用于备份缺口识别与（三期）主备路由设置")
     @Permission("provider:read")
     @GetMapping("/matrix")
     public ResultJson matrix() {

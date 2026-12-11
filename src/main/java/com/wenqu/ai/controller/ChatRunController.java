@@ -33,10 +33,7 @@ import com.wenqu.ai.security.Permission;
 @Tag(name = "问答流", description = "SSE 流式问答、停止/插话、断线重连、每轮文件改动")
 public class ChatRunController {
 private final com.wenqu.ai.agent.chat.ChatRunRuntime runtime;
-    /** 入参校验：图片/附件/引用/历史引用/API-Key 工作区限制（与被拆出的其余入口共用同一实现） */
-    /** 开轮准入：限流/配额/字数、会话解析、模型与智能体可用性（与本控制器其余端点无关） */
-    /** 插话/接流这些端点自己的入参校验（开轮那一路的校验已随编排移入 ChatTurnLauncher） */
-    /** 开轮编排（准入/校验/装配命令）都在它那里，本类只做 HTTP 适配 */
+    /** 开轮编排（限流/字数准入、会话解析、模型与智能体可用性、装配命令）都在它那里，本类只做 HTTP 适配 */
     private final com.wenqu.ai.service.ChatTurnLauncher launcher;
 
     @Operation(summary = "SSE 流式问答",

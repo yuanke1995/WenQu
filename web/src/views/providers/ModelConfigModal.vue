@@ -81,7 +81,7 @@
           <button type="button" class="app-link-btn pm-ability-edit" @click="openAdvanced">纠正</button>
         </div>
 
-        <!-- 高级配置：默认折叠（默认全部自动）；能力位 + 思考 + 计费 -->
+        <!-- 高级配置：默认折叠（默认全部自动）；能力位 + 思考 -->
         <a-collapse v-model:activeKey="advKeys" ghost class="pm-advanced">
           <a-collapse-panel key="adv" header="高级配置（默认自动，异常时再改）">
             <template v-if="editCapApplies">
@@ -217,31 +217,6 @@
               </div>
             </template>
             <div v-else class="pm-hint">该类型无需配置对话能力</div>
-
-            <!-- 计费：所有类型都适用，留空=未计价；0=免费 -->
-            <div class="pm-subhead">计费（费用报表用，可留空）</div>
-            <div class="pm-grid">
-              <div class="pm-field">
-                <div class="pm-label">
-                  输入单价
-                  <a-tooltip title="费用报表的计价输入：该模型每百万输入 token 的价格（元）。留空=未配置，费用报表对该模型显示「未计价」；0=免费模型。">
-                    <question-circle-outlined class="pm-q" />
-                  </a-tooltip>
-                </div>
-                <a-input-number v-model:value="editForm.inputPrice" :min="0" :step="0.5" :precision="2"
-                                placeholder="元 / 百万 tokens" style="width:100%" />
-              </div>
-              <div class="pm-field">
-                <div class="pm-label">
-                  输出单价
-                  <a-tooltip title="费用报表的计价输入：该模型每百万输出 token 的价格（元），通常高于输入价。留空=未配置；0=免费。">
-                    <question-circle-outlined class="pm-q" />
-                  </a-tooltip>
-                </div>
-                <a-input-number v-model:value="editForm.outputPrice" :min="0" :step="0.5" :precision="2"
-                                placeholder="元 / 百万 tokens" style="width:100%" />
-              </div>
-            </div>
           </a-collapse-panel>
         </a-collapse>
       </div>

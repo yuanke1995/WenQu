@@ -61,8 +61,6 @@ public class DashboardService {
     private final RetrievalEvaluationService evalService;
     private final ConfigService configService;
     private final NotificationService notificationService;
-    /** 周报里的费用摘要：与费用页同源（台账 × 登记单价） */
-    private final UsageStatsService usageStatsService;
 
     // ==================================================================================================
     // 总览：指标 + 上期 + 趋势 + 健康度
@@ -456,7 +454,7 @@ public class DashboardService {
 
     /**
      * 周报：跑在定时任务线程（无登录态），收件人按管理员角色圈定；没有问答数据时不发，避免空响。
-     * 内容固定为「健康度 + 待办 + 费用」三块（与方案验收项一致）。
+     * 内容固定为「健康度 + 待办」两块。
      *
      * @return 1=已发 / 0=跳过
      */
@@ -473,25 +471,13 @@ public class DashboardService {
             @SuppressWarnings("unchecked")
             Map<String, Object> fb = (Map<String, Object>) s.get("feedback");
 
-            // 费用摘要单独兜底：费用读取失败不能让整份周报发不出去
-            String costText = "费用暂无数据";
-            try {
-                Map<String, Object> cost = usageStatsService.adminCost(7);
-                long unpriced = num(cost.get("unpricedTokens"));
-                costText = "近 7 天费用 ¥" + String.format("%.2f", asDouble(cost.get("total")))
-                        + (unpriced > 0 ? "（另有 " + unpriced + " tokens 未计价）" : "");
-            } catch (Exception e) {
-                log.warn("[DASH] 周报费用摘要读取失败: {}", e.getMessage());
-            }
-
             String content = "近 7 天问答 " + total + " 次，无命中率 " + s.get("noHitRate") + "%，引用率 "
                     + s.get("citationRate") + "%，满意率 "
                     + (fb == null || fb.get("likeRate") == null ? "暂无反馈" : fb.get("likeRate") + "%")
                     + "；健康度 " + (health == null ? "—" : health.get("score")) + " 分。"
                     + "待办：" + (counts == null ? "—" : "差评 " + counts.get("bad") + " / 知识缺口 "
                     + counts.get("gap") + " / 待标注 " + counts.get("pool"))
-                    + "，本周已闭环 " + (counts == null ? 0 : counts.get("closedThisWeek")) + "。"
-                    + costText + "。";
+                    + "，本周已闭环 " + (counts == null ? 0 : counts.get("closedThisWeek")) + "。";
             notificationService.createForAdmins(Notification.TYPE_DASHBOARD_WEEKLY,
                     "数据看板周报", content, "dashboard", "overview", "dashboard:weekly:" + LocalDate.now().format(DAY));
             return 1;

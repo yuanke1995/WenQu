@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -34,7 +33,7 @@ public class ModelInfo {
 
     /**
      * 可空配置列统一 updateStrategy=ALWAYS：saveModels 是全量同步语义，「清空」必须能落库。
-     * 默认 NOT_NULL 策略会跳过 null 字段——用户清空窗口/单价/档位后保存，DB 保留旧值，
+     * 默认 NOT_NULL 策略会跳过 null 字段——用户清空窗口/输出/档位后保存，DB 保留旧值，
      * 表现为「配置改了老是不生效」。
      */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
@@ -77,14 +76,6 @@ public class ModelInfo {
     /** 最大输出 token（NULL=未声明，不下发 max_tokens 交由厂商默认；作为 max_tokens 随请求下发，同时从窗口预算中预留） */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer maxOutput;
-
-    /** 输入单价（元/百万 tokens；NULL=未配置，费用报表对该模型显示「未计价」；0=免费模型，合法值） */
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal inputPrice;
-
-    /** 输出单价（元/百万 tokens；NULL=未配置；输出通常比输入贵，两价独立登记） */
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal outputPrice;
 
     /** 启用: 1=启用 0=停用 */
     private Integer enabled;

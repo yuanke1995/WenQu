@@ -25,7 +25,7 @@ public class DeploymentGuard {
         this.profile = (profile == null || profile.isBlank()) ? "standard" : profile.trim().toLowerCase();
     }
 
-    /** 当前部署档位：standard=个人/小团队（企业面隐藏），enterprise=多租户/SSO/审计/配额/成本全开。 */
+    /** 当前部署档位：standard=个人/小团队（企业面隐藏），enterprise=多租户/SSO/审计全开。 */
     public String profile() {
         return profile;
     }

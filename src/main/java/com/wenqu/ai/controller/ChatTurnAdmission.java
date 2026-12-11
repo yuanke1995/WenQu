@@ -7,7 +7,6 @@ import com.wenqu.ai.service.AgentService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.RateLimitService;
 import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.UsageQuotaService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +17,7 @@ import org.springframework.stereotype.Component;
  * 问答开轮之前「能不能问、问进哪个会话、用哪个智能体」这一段准入逻辑。
  *
  * <p><b>为什么单独一个类</b>：这些事原本都挤在 {@code ChatRunController#chat} 一个方法里，
- * 导致该控制器为了一个端点就依赖限流、配额、模型登记、智能体、会话五个服务；
+ * 导致该控制器为了一个端点就依赖限流、模型登记、智能体、会话四个服务；
  * 而同一个控制器的其余九个端点（停止、插话、重连、文件改动）一个都不用。
  * 抽出来以后控制器只依赖「本轮的通道与生死」，准入规则也只有一处可改。
  *
@@ -33,12 +32,11 @@ public class ChatTurnAdmission {
 
     private final SessionService sessionService;
     private final RateLimitService rateLimitService;
-    private final UsageQuotaService usageQuota;
     private final ModelRegistryService modelRegistryService;
     private final AgentService agentService;
 
     /**
-     * 入口准入：按用户限频（SYSTEM 落到 IP 维度）→ 配额预检 → 单条字数上限。
+     * 入口准入：按用户限频（SYSTEM 落到 IP 维度）→ 单条字数上限。
      *
      * @return trim 之后的提问正文
      */
@@ -46,10 +44,6 @@ public class ChatTurnAdmission {
         String userId = RequestUser.uid();
         rateLimitService.checkRateLimit("chat", RequestUser.SYSTEM.equals(userId)
                 ? "ip:" + ClientIp.of(httpRequest) : "user:" + userId);
-        // 配额闸在入口先判一次：模型出口那道闸是硬保证，这一道是为了让用户当场看到
-        // 「哪条规则、用了多少、何时恢复」，而不是看一条转了很久才失败的流
-        // （真正的强制仍在出口，两处共用 UsageQuotaService 一份判据）
-        usageQuota.assertWithinBudget(RequestUser.SYSTEM.equals(userId) ? null : userId, "chat");
 
         String text = question.trim();
         // 单条字数上限固定 20 万字：集成方每轮要把当前画布 schema 带上，一张大表就到数万至十万字量级，

@@ -71,14 +71,19 @@ public class SchemaMigrator implements ApplicationRunner {
             "c_ai_goal.budget_tool_calls",
             "c_ai_goal.budget_rounds",
             // V45：单模型备注没有编辑入口，属死配置，随采样参数治理一并删除。
-            "c_ai_model.remark");
+            "c_ai_model.remark",
+            // V48：费用报表退役，模型单价两列删除。不登记会在下次启动被 V1 基线补回空列。
+            "c_ai_model.input_price",
+            "c_ai_model.output_price");
 
     /**
      * 已由 V2+ 迁移主动 DROP 的表：SchemaMigrator 读 V1 时不得把它们建回来（整表或逐列）。
      * 退役口径与列一致——V1 基线保持原样（新库 V1 建表、迁移删除），本清单负责拦住增量比对复活已删结构。
      */
     private static final java.util.Set<String> RETIRED_TABLES = java.util.Set.of(
-            "c_ai_content_rule");
+            "c_ai_content_rule",
+            // V48：站内用量配额整体退役，规则表删除；不登记会被 V1 基线在存量库重新建回来。
+            "c_ai_quota");
 
     private static final Pattern CREATE_TABLE = Pattern.compile(            "CREATE TABLE IF NOT EXISTS\\s+`([^`]+)`\\s*\\(([\\s\\S]*?)\\)\\s*ENGINE", Pattern.CASE_INSENSITIVE);
     private static final Pattern COLUMN_LINE = Pattern.compile(

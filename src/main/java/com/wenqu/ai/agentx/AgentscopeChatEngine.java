@@ -237,8 +237,6 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 框架调用一笔都没进 {@code c_ai_usage_log}；不补这一层，记忆与压缩的成本完全不可见。
      */
     private final com.wenqu.ai.service.UsageLedgerService usageLedger;
-    /** 配额闸：框架模型出口前判一次，与 Spring AI 那一路共用同一个服务与同一份判据 */
-    private final com.wenqu.ai.service.UsageQuotaService quotaService;
     /**
      * @ 文档提及的正文来源（文档表不存全文，解析产物就是知识块，按 chunkIndex 拼回）。
      * 注入是「@ 了就必须真的给」，取不到要如实说明而不是让模型对着空话硬编（见 docMentionText）。
@@ -407,7 +405,6 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                                com.wenqu.ai.service.OrgService orgService,
                                com.wenqu.ai.service.UserConfigService userConfigService,
                                com.wenqu.ai.service.UsageLedgerService usageLedger,
-                               com.wenqu.ai.service.UsageQuotaService quotaService,
                                com.wenqu.ai.service.GoalService goalService,
                                com.wenqu.ai.service.TurnNotifyService turnNotify,
                           com.wenqu.ai.service.webhook.AgentWebhookService agentWebhookService,
@@ -454,7 +451,6 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.orgService = orgService;
         this.userConfigService = userConfigService;
         this.usageLedger = usageLedger;
-        this.quotaService = quotaService;
         this.goalService = goalService;
         this.turnNotify = turnNotify;
         this.agentWebhookService = agentWebhookService;
@@ -464,7 +460,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.documentMapper = documentMapper;
         this.modelResolver = modelResolver;
         this.promptAssembler = new TurnPromptAssembler(attachments, skillRepository, knowledgeMapper, documentMapper);
-        this.modelConfig = new AgentxModelConfig(modelRegistry, configService, sessions, usageLedger, quotaService, orgService);
+        this.modelConfig = new AgentxModelConfig(modelRegistry, configService, sessions, usageLedger, orgService);
         this.turnUsage = new AgentxTurnUsage(keywordExtractor);
         this.planCardSnapshot = new AgentxPlanCardSnapshot(sessions, configService);
         this.turnSnapshotBuilder = new AgentxTurnSnapshot(agentBinding, artifactService, planCardSnapshot);
@@ -510,7 +506,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.failLoudHandler = new AgentxFailLoud(tools, turnSupport, userImages, turnNotify,
                 agentWebhookService, this::turnIdOf);
         this.agentScaffold = new AgentxAgentScaffold(configService, tools, sessions, goalService, sessionService);
-        this.modelFactory = new AgentxModelFactory(modelConfig, modelRegistry, usageLedger, quotaService, sessions);
+        this.modelFactory = new AgentxModelFactory(modelConfig, modelRegistry, usageLedger, sessions);
         this.buildPrep = new AgentxBuildPrep(sessions, tools, modelFactory, promptCtx, infra);
         this.agentBuilderFactory = new AgentxAgentBuilder(modelConfig, infra, tools, agentBinding, turnSupport,
                 skillRepository, artifactService, promptCtx, this::turnSeconds, this::maxItersForTurn, new AgentxMiddlewareSet(), new AgentxModelWiring(modelConfig, this::turnSeconds, this::maxItersForTurn));

@@ -292,7 +292,7 @@
 /* 模型矩阵：粘性表头 + 按 modelId 分组，同源 ≥2 家整组弱底高亮 */
 .pmx-list { max-height: 60vh; overflow-y: auto; }
 .pmx-row {
-  display: grid; grid-template-columns: 1.4fr .7fr 1.3fr .7fr .7fr .7fr .8fr;
+  display: grid; grid-template-columns: 1.6fr .8fr .8fr .8fr .9fr;
   align-items: center; gap: 8px; padding: 5px 10px; font-size: 12px;
 }
 .pmx-head-row { position: sticky; top: 0; z-index: 1; background: var(--app-panel); color: var(--app-text2); font-size: 11px; border-bottom: 1px solid var(--app-border); }

@@ -1,5 +1,5 @@
 // @ts-check
-// 数据看板页签子组件共享的上下文键清单（DashboardOverview/Trace/Pool/Cost.vue）。
+// 数据看板页签子组件共享的上下文键清单（DashboardOverview/Trace/Pool.vue）。
 //
 // 为什么用 provide 而不是 props：每个页签要读的变量与动作有 20~45 个，逐个声明既冗长又容易漏。
 // 为什么传「ref 字典」而不是 reactive：reactive 会自动解包 ref，子组件解构后拿到的是值、失去响应性；
@@ -32,14 +32,6 @@ export const POOL_KEYS = [
   'poolRows', 'srcClass', 'srcText', 'fmtAgo', 'openLabel', 'doDismiss', 'poolPage', 'poolTotal', 'POOL_SIZE'
 ]
 
-/** 费用与配额页签需要的键 */
-export const COST_KEYS = [
-  'costRange', 'loadCost', 'costRangeLabel', 'cost', 'budgetRows', 'openQuota', 'fmtTokensCompact',
-  'costEl', 'modelEl', 'modelRows', 'modelColor', 'modelPct', 'fmtCost', 'userBarWidth', 'quotas',
-  'quotaCols', 'quotaLoading', 'removeQuota', 'unpricedList', 'UNPRICED_SHOWN', 'shownUnpriced',
-  'unpricedAll', 'costTenantCols', 'costUserCols', 'costModelCols', 'costDeptCols', 'costPager'
-]
-
 /** 按 key 清单从父页作用域取数（缺键即报错，避免静默 undefined） */
 export function pickDashCtx(scope, keys) {
   const out = {}
@@ -50,8 +42,8 @@ export function pickDashCtx(scope, keys) {
   return out
 }
 
-/** 全部键（四个页签并集；缺键由 pickDashCtx 报错，避免静默 undefined） */
-const ALL_KEYS = [...new Set([...OVERVIEW_KEYS, ...TRACE_KEYS, ...POOL_KEYS, ...COST_KEYS])]
+/** 全部键（三个页签并集；缺键由 pickDashCtx 报错，避免静默 undefined） */
+const ALL_KEYS = [...new Set([...OVERVIEW_KEYS, ...TRACE_KEYS, ...POOL_KEYS])]
 
 /**
  * 组装 provide 出去的上下文：只挑子组件真正用到的键。

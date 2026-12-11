@@ -74,54 +74,8 @@ public interface UsageLogMapper extends BaseMapper<UsageLog> {
                                              @Param("since") LocalDateTime since);
 
     /**
-     * 用户×模型×日 token 明细（费用报表唯一数据源）：输入/输出分开聚合，
-     * 费用 = Σ(输入×输入单价 + 输出×输出单价)，价格按模型登记在 Java 侧换算——
-     * 不在 SQL 里 join c_ai_model：单价随登记随时可改，SQL 端固化快照会让历史费用跟着漂移。
-     * uid=null 跨全部用户（管理侧），since=null 全量（个人费用卡全时段口径）。
-     */
-    @Select("<script>SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS d, uid AS uid, model AS model, "
-            + "tenant_id AS tenant, "
-            + "SUM(prompt_tokens) AS p, SUM(completion_tokens) AS c, SUM(total_tokens) AS t "
-            + "FROM c_ai_usage_log "
-            + "<where>"
-            + "<if test='uid != null'>uid = #{uid}</if>"
-            + "<if test='since != null'>AND create_time &gt;= #{since}</if>"
-            + "</where> "
-            + "GROUP BY d, uid, model, tenant ORDER BY d</script>")
-    List<Map<String, Object>> statCostDetail(@Param("uid") String uid, @Param("since") LocalDateTime since);
-
-    /**
-     * 配额用量的<b>对账口径</b>（按模型聚合输入/输出，费用在 Java 侧按现行单价现算）：
-     * 周期计数器走 Redis 图快，但 Redis 会被清、会换实例，账必须能从台账重算出来——
-     * 重算不出来的配额等于「谁也不知道现在到底用了多少」。
-     *
-     * @param uid    成员档：非空按单人
-     * @param deptId 部门档：非空按该部门全体成员（join c_ai_user.department_id）
-     * @param tenantId 租户档：<b>非空按该租户自己的用量</b>。必须显式传——租户过滤那条路只在「线程
-     *                 绑着租户」时生效，而模型出口的配额闸跑在框架的弹性线程上（没有绑定），
-     *                 不传就等于拿<b>全平台用量</b>去比单租户的上限。
-     * @param kinds  受限用途清单（空=全部）
-     */
-    @Select("<script>SELECT u.model AS model, SUM(u.prompt_tokens) AS p, SUM(u.completion_tokens) AS c "
-            + "FROM c_ai_usage_log u "
-            + "<if test='deptId != null'>JOIN c_ai_user m ON m.uid = u.uid AND m.department_id = #{deptId} </if>"
-            + "WHERE u.create_time &gt;= #{since} "
-            + "<if test='uid != null'>AND u.uid = #{uid}</if> "
-            + "<if test='tenantId != null'>AND u.tenant_id = #{tenantId}</if> "
-            + "<if test='kinds != null and kinds.size() > 0'>AND u.kind "
-            + "IN <foreach item='k' collection='kinds' open='(' separator=',' close=')'>#{k}</foreach></if> "
-            + "GROUP BY u.model</script>")
-    List<Map<String, Object>> sumForQuota(@Param("uid") String uid,
-                                          @Param("deptId") String deptId,
-                                          @Param("tenantId") String tenantId,
-                                          @Param("since") LocalDateTime since,
-                                          @Param("kinds") List<String> kinds);
-
-    /**
-     * 近 N 天按模型引用聚合（供应商列表的 7 天用量/费用与模型矩阵同源复用）：
-     * 一次查询覆盖全部供应商，Java 侧按 {@code providerId/} 前缀归组、乘登记单价现算——
-     * 与费用报表同口径（单价随改随算不落快照），跨全部用户：供应商账户的花费
-     * 归属人关心的是「钱从我的 Key 走了多少」，不分调用方。
+     * 近 N 天按模型引用聚合（供应商列表的 7 天用量与模型矩阵同源复用）：
+     * 一次查询覆盖全部供应商，Java 侧按 {@code providerId/} 前缀归组，跨全部用户。
      */
     @Select("SELECT model AS model, COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS p, "
             + "COALESCE(SUM(completion_tokens),0) AS c, COALESCE(SUM(total_tokens),0) AS t "

@@ -189,7 +189,7 @@ public class ModelRegistryService {
         return snap.modelsOf(providerId);
     }
 
-    /** 全量供应商行（费用/矩阵等旁路服务构建单价映射用；旁路服务自己按归属过滤展示） */
+    /** 全量供应商行（模型矩阵等旁路服务构建引用映射用；旁路服务自己按归属过滤展示） */
     public List<Provider> allProvidersForUsage() {
         return snap.providers();
     }
@@ -665,9 +665,6 @@ public class ModelRegistryService {
             m.put("reasoningDialectAuto", reasoningDialectOf(mi.getModelId()).name());
             m.put("contextWindow", mi.getContextWindow());
             m.put("maxOutput", mi.getMaxOutput());
-            // 单价（元/百万 tokens）：编辑弹窗回显用；费用报表按 登记单价×台账 tokens 换算
-            m.put("inputPrice", mi.getInputPrice());
-            m.put("outputPrice", mi.getOutputPrice());
             m.put("enabled", !Integer.valueOf(0).equals(mi.getEnabled()));
             result.add(m);
         }

@@ -38,21 +38,10 @@ export const relTime = v => {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 }
 
-/** 近 7 天费用文案：cost=null 表示该家模型全部未计价——显示「未计价」而不是 ¥0（0 会被读成「没花钱」） */
-export const costText = p => {
-  const u = p.usage7d
-  if (!u || u.cost == null) return '未计价'
-  return '¥' + Number(u.cost).toFixed(2)
-}
-
-/** 模型 chip 悬浮：单价（元/百万 token）+ 窗口，不开「管理模型」也能比价 */
-export const chipTitle = (b, TYPE_META, fmtWindow) => {
-  const price = (b.inputPrice == null && b.outputPrice == null)
-    ? '未计价'
-    : `¥${b.inputPrice ?? 0}/¥${b.outputPrice ?? 0} 每百万 token`
-  return `${b.modelId} · ${TYPE_META[b.modelType]?.label || b.modelType} · ${price}`
-    + (b.contextWindow ? ` · 窗口 ${fmtWindow(b.contextWindow)}` : '')
-}
+/** 模型 chip 悬浮：模型名 + 类型 + 窗口，不开「管理模型」也能速览 */
+export const chipTitle = (b, TYPE_META, fmtWindow) =>
+  `${b.modelId} · ${TYPE_META[b.modelType]?.label || b.modelType}`
+  + (b.contextWindow ? ` · 窗口 ${fmtWindow(b.contextWindow)}` : '')
 
 const HEALTH_RANK = { bad: 0, ok: 1, idle: 2 }
 const sortOptions = [
@@ -228,13 +217,10 @@ export function useProviderList({ api, message, Modal, list, selected, batchBusy
     lastVerifyMs: e.lastVerifyMs,
     verifyMessage: null
   })
-  const entryPriceText = (e) => (e.inputPrice == null && e.outputPrice == null)
-    ? '未计价' : `¥${e.inputPrice ?? 0}/¥${e.outputPrice ?? 0}`
-
   return {
     healthFilter, sortKey, searchKw, view, setView, firstLoad, sortOptions,
     filterCounts, filterOptions, filteredList, resetFilters,
     verifyingIds, verifyAllBusy, doVerify, doVerifyVisible, doBatchVerify,
-    showMatrix, matrixLoading, matrixData, openMatrix, entryHealth, entryPriceText
+    showMatrix, matrixLoading, matrixData, openMatrix, entryHealth
   }
 }

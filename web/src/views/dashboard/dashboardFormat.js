@@ -80,23 +80,6 @@ export function fmtAgo(t) {
   return String(t).slice(0, 10)
 }
 
-/** 费用文案（0 元显示 ¥0，极小额显示 <¥0.01，非法值显示 —） */
-export function fmtCost(v) {
-  const n = Number(v)
-  if (!Number.isFinite(n)) return '—'
-  if (n === 0) return '¥0'
-  if (n < 0.01) return '<¥0.01'
-  return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-/** token 数压缩（亿 / 万） */
-export function fmtTokensCompact(n) {
-  const v = Number(n) || 0
-  if (v >= 1e8) return (Math.round(v / 1e7) / 10) + '亿'
-  if (v >= 1e4) return (Math.round(v / 1e3) / 10) + '万'
-  return String(v)
-}
-
 /** 环比文案：pt=显示百分点差 */
 export function deltaText(prev, cur, pt, enabled) {
   if (prev == null || cur == null || !enabled) return ''

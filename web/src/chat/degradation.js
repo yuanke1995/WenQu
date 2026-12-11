@@ -3,7 +3,7 @@
 import { turnMarker } from './turnStatus.js'
 
 /** 「这一轮没答成」那几条降级 code（后端 emitRunFailure 同时走 degrade 与 error 帧两条通道）。 */
-const FAIL_SPOKEN_CODES = new Set(['streamError', 'modelQuotaExhausted', 'tenantQuotaExhausted',
+const FAIL_SPOKEN_CODES = new Set(['streamError', 'modelQuotaExhausted',
   'modelUnresponsive', 'upstreamStreamCut', 'frameworkNotLaunched'])
 
 /** 降级条该画哪几条：这一行自己已挂错误卡时，失败原因由卡说，不在条上再画一遍。

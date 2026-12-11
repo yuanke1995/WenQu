@@ -22,7 +22,7 @@ import java.util.Set;
  *   <li>RBAC 资源定义（{@code c_ai_menu}/{@code c_ai_api}/{@code c_ai_role} 及三张绑定表）：
  *       菜单与接口清单是平台内置的，角色目前是平台级预置（租户自定义角色是后续能力，见 plan §4.5 边界）；</li>
  *   <li>{@code c_ai_provider}/{@code c_ai_model}/{@code c_ai_config}：供应商、模型与平台参数由平台运营统一登记，
- *       各租户共用同一份网关与价格表——按租户各配一份是运维负担，也是「同一平台不同租户其实连的是同一个网关」
+ *       各租户共用同一套网关——按租户各配一份是运维负担，也是「同一平台不同租户其实连的是同一个网关」
  *       这种事实的掩盖；</li>
  *   <li>{@code c_ai_image_desc}：内容寻址的图片描述缓存，跨租户命中是省一次视觉调用，不泄露归属信息；</li>
  *   <li>{@code c_ai_market_item}/{@code c_ai_market_install}：市场当前是平台级共享（官方模板 + 同事上架）。

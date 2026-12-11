@@ -1,5 +1,5 @@
 <template>
-  <!-- 模型矩阵：同名模型在多家供应商的登记对比（比价、备份缺口一眼可见）。
+  <!-- 模型矩阵：同名模型在多家供应商的登记对比（同源备份缺口一眼可见）。
        懒加载：聚合全量供应商×模型，只在点开时拉一次，列表刷新即作废缓存 -->
   <a-modal :open="showMatrix" title="模型矩阵 · 同名模型跨供应商" :width="880" :footer="null"
            @cancel="emit('update:showMatrix', false)">
@@ -10,7 +10,7 @@
       </div>
       <div v-else class="pmx-list">
         <div class="pmx-row pmx-head-row">
-          <span>供应商</span><span>类型</span><span>单价 入/出（元/百万 token）</span><span>窗口</span><span>近7天调用</span><span>近7天费用</span><span>状态</span>
+          <span>供应商</span><span>类型</span><span>窗口</span><span>近7天调用</span><span>状态</span>
         </div>
         <!-- 后端已按「同源家数由多到少」排序：≥2 家的分组天然置顶，这里只做高亮 -->
         <div v-for="g in matrixData" :key="g.modelId" class="pmx-group" :class="{ 'pmx-same': g.entries.length >= 2 }">
@@ -23,10 +23,8 @@
               {{ e.providerName }}<i v-if="!e.modelEnabled" class="pmx-off">模型停用</i>
             </span>
             <a-tag :color="TYPE_META[e.modelType]?.color" class="pv-type-tag">{{ TYPE_META[e.modelType]?.label || '其他' }}</a-tag>
-            <span class="pmx-num">{{ entryPriceText(e) }}</span>
             <span class="pmx-num">{{ e.contextWindow ? fmtWindow(e.contextWindow) : '—' }}</span>
             <span class="pmx-num">{{ e.calls7d }}</span>
-            <span class="pmx-num">{{ e.cost7d == null ? '未计价' : '¥' + Number(e.cost7d).toFixed(2) }}</span>
             <span class="pv-health" :class="'pv-h-' + entryHealth(e).cls" :title="entryHealth(e).tip">
               <i class="pv-dot"></i>{{ entryHealth(e).label }}
             </span>
@@ -38,7 +36,7 @@
 </template>
 
 <script setup>
-// 模型矩阵弹窗：从 ProvidersPage.vue 抽出（同名模型跨供应商比价与备份缺口）。
+// 模型矩阵弹窗：从 ProvidersPage.vue 抽出（同名模型跨供应商的登记对比与备份缺口）。
 import { fmtWindow } from '../../chat/projections'
 import { TYPE_META } from './providerTypes'
 
@@ -46,8 +44,7 @@ defineProps({
   showMatrix: { type: Boolean, default: false },
   matrixLoading: { type: Boolean, default: false },
   matrixData: { type: Array, default: null },
-  entryHealth: { type: Function, required: true },
-  entryPriceText: { type: Function, required: true }
+  entryHealth: { type: Function, required: true }
 })
 const emit = defineEmits(['update:showMatrix'])
 </script>

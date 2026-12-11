@@ -21,20 +21,20 @@ const PROVIDER = {
   modelCount: 2,
   typeCounts: { chat: 2 },
   modelBriefs: [
-    { modelId: 'smoke-chat', displayName: '冒烟模型', modelType: 'chat', inputPrice: 1, outputPrice: 2, contextWindow: 1000000 },
+    { modelId: 'smoke-chat', displayName: '冒烟模型', modelType: 'chat', contextWindow: 1000000 },
     { modelId: 'smoke-embed', displayName: '', modelType: 'embedding' }
   ],
   verifyStatus: 'ok',
   lastVerifyMs: 120,
   lastVerifiedAt: '2026-12-07T10:00:00Z',
-  usage7d: { calls: 3, cost: 0.42 },
+  usage7d: { calls: 3 },
   remark: ''
 }
 const MODELS = [
   {
     id: 'm1', modelId: 'smoke-chat', displayName: '冒烟模型', modelType: 'chat', thinkingRaw: 'auto', thinking: 'none',
     visionCapable: null, visionResolved: false, toolCapable: null, toolCapableResolved: true,
-    reasoningLevels: [], contextWindow: 1000000, maxOutput: 8192, inputPrice: 1, outputPrice: 2, enabled: true
+    reasoningLevels: [], contextWindow: 1000000, maxOutput: 8192, enabled: true
   }
 ]
 

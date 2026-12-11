@@ -1,7 +1,6 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.service.UsageLedgerService;
-import com.wenqu.ai.service.UsageQuotaService;
 import com.wenqu.ai.util.UsageAttr;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.ChatResponse;
@@ -32,8 +31,6 @@ public final class MeteredModel implements Model {
     private final UsageLedgerService ledger;
     private final UsageAttr.Attr attr;
     private final String modelRef;
-    /** 配额闸：与 Spring AI 那一路同一个判据，两处共用 {@link UsageQuotaService} 一份实现 */
-    private final com.wenqu.ai.service.UsageQuotaService quota;
     /**
      * 以「流出过内容、但整条流没有末块」收场的调用次数（断流计数）。
      * <p>实例按会话常驻、跨轮复用，所以问答侧读的是<b>本轮前后的差值</b>，不是这个数本身。
@@ -96,11 +93,9 @@ public final class MeteredModel implements Model {
     }
 
     public MeteredModel(Model delegate, UsageLedgerService ledger,
-                        com.wenqu.ai.service.UsageQuotaService quota,
                         UsageAttr.Attr attr, String modelRef) {
         this.delegate = delegate;
         this.ledger = ledger;
-        this.quota = quota;
         this.attr = attr;
         this.modelRef = modelRef;
     }
@@ -109,9 +104,7 @@ public final class MeteredModel implements Model {
     public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools,
                                      GenerateOptions options) {
         return Flux.defer(() -> {
-            // 配额闸在订阅时判：一次订阅＝一次真实计费请求。工具循环里每一轮都会再过这道闸，
-            // 所以触顶后最多再花「当前这一轮」的钱，不会把整轮的预算烧完。
-            quota.assertWithinBudget(attr == null ? null : attr.uid(), attr == null ? null : attr.kind());
+            // 记账点：一次订阅＝一次真实模型调用，工具循环里每一轮都单独记。
             ChatUsage[] last = {null};
             StringBuilder received = new StringBuilder();
             boolean[] gotOutput = {false};

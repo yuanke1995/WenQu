@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,14 +19,8 @@ import java.util.Map;
  * 供应商维度的用量与跨供应商矩阵（模型供应商页二期）。
  *
  * <h3>为什么单独一个服务</h3>
- * 「近 7 天调用/预估费用」与「模型矩阵」都要拿台账 × 登记单价现算，与费用报表
- * （{@link UsageStatsService}）同一口径：单价随改随算、不落快照，历史费用不跟着
- * 现在的价格漂移。两处共用这一份聚合，避免列表与矩阵两个界面各算各的、
- * 出现「卡片说 ¥3.4、矩阵说 ¥3.5」这种对不上账的尴尬。
- *
- * <h3>费用只算有价部分</h3>
- * 未登记单价的模型照常计入调用数与 token，但费用记 null（前端显示「未计价」）——
- * 与费用报表的 unpricedTokens 同一语义：宁可缺一块，不把「没配价」读成「免费」。
+ * 「近 7 天调用」与「模型矩阵」都要拿台账聚合，与个人用量统计（{@link UsageStatsService}）
+ * 同一数据源：直接读 c_ai_usage_log，不另记一份。
  *
  * @author yuanke
  */
@@ -65,30 +58,18 @@ public class ProviderUsageService {
         return out;
     }
 
-    /**
-     * 给供应商列表行追加 {@code usage7d:{calls, cost}}（cost=null=全部未计价）。
-     * 按行的 providerId 归组其下模型引用，单价取登记表现值。
-     */
+    /** 给供应商列表行追加 {@code usage7d:{calls}}。按行的 providerId 归组其下模型引用。 */
     public void enrich(List<Map<String, Object>> rows) {
         Map<String, RefUsage> usage = usageByRef();
-        Map<String, ModelInfo> priceByRef = priceByRef();
         for (Map<String, Object> row : rows) {
             String pid = String.valueOf(row.get("id"));
             long calls = 0;
-            double cost = 0;
-            boolean anyPriced = false;
-            for (Map.Entry<String, ModelInfo> e : priceByRef.entrySet()) {
+            for (Map.Entry<String, RefUsage> e : usage.entrySet()) {
                 if (!e.getKey().startsWith(pid + "/")) continue;
-                RefUsage u = usage.get(e.getKey());
-                if (u == null) continue;
-                calls += u.calls();
-                cost += costOf(u, e.getValue());
-                anyPriced = true;
+                calls += e.getValue().calls();
             }
-            // 有调用但一家价都没配：cost=null（未计价），而不是 0——0 会被读成「没花钱」
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("calls", calls);
-            m.put("cost", anyPriced ? round2(cost) : null);
             row.put("usage7d", m);
         }
     }
@@ -99,7 +80,6 @@ public class ProviderUsageService {
      */
     public List<Map<String, Object>> matrix(String uid, String role) {
         Map<String, RefUsage> usage = usageByRef();
-        Map<String, ModelInfo> priceByRef = priceByRef();
         Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
         for (Provider p : registry.visibleProviders(uid, role)) {
             for (ModelInfo mi : registry.modelsOf(p.getId())) {
@@ -111,8 +91,6 @@ public class ProviderUsageService {
                 entry.put("ref", ref);
                 entry.put("modelType", mi.getModelType());
                 entry.put("displayName", mi.getDisplayName());
-                entry.put("inputPrice", mi.getInputPrice());
-                entry.put("outputPrice", mi.getOutputPrice());
                 entry.put("contextWindow", mi.getContextWindow());
                 entry.put("modelEnabled", !Integer.valueOf(0).equals(mi.getEnabled()));
                 entry.put("providerEnabled", !Integer.valueOf(0).equals(p.getEnabled()));
@@ -120,7 +98,6 @@ public class ProviderUsageService {
                 entry.put("verifyStatus", p.getVerifyStatus());
                 entry.put("lastVerifyMs", p.getLastVerifyMs());
                 entry.put("calls7d", u == null ? 0 : u.calls());
-                entry.put("cost7d", u == null ? null : round2(costOf(u, mi)));
                 groups.computeIfAbsent(mi.getModelId(), k -> new ArrayList<>()).add(entry);
             }
         }
@@ -131,38 +108,14 @@ public class ProviderUsageService {
             g.put("entries", e.getValue());
             out.add(g);
         }
-        // 同源家数多的在前（矩阵的主价值是比价与备份缺口），同数按模型名
+        // 同源家数多的在前（矩阵的主价值是备份缺口），同数按模型名
         out.sort(Comparator
                 .comparingInt((Map<String, Object> g) -> ((List<?>) g.get("entries")).size()).reversed()
                 .thenComparing(g -> String.valueOf(g.get("modelId"))));
         return out;
     }
 
-    // ==================== 内部 ====================
-
-    /** ref → 登记行（单价现值的读取源） */
-    private Map<String, ModelInfo> priceByRef() {
-        Map<String, ModelInfo> out = new HashMap<>();
-        for (Provider p : registry.allProvidersForUsage()) {
-            for (ModelInfo mi : registry.modelsOf(p.getId())) {
-                out.put(p.getId() + "/" + mi.getModelId(), mi);
-            }
-        }
-        return out;
-    }
-
-    /** 单笔费用（元）：输入×输入价 + 输出×输出价，除以百万；两价都未配置返回 0（调用方按 anyPriced 区分） */
-    private static double costOf(RefUsage u, ModelInfo mi) {
-        double in = mi.getInputPrice() == null ? 0 : mi.getInputPrice().doubleValue();
-        double outp = mi.getOutputPrice() == null ? 0 : mi.getOutputPrice().doubleValue();
-        return u.prompt() / 1_000_000.0 * in + u.completion() / 1_000_000.0 * outp;
-    }
-
     private static long num(Object o) {
         return o instanceof Number n ? n.longValue() : 0L;
-    }
-
-    private static double round2(double v) {
-        return new BigDecimal(String.valueOf(v)).setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
     }
 }

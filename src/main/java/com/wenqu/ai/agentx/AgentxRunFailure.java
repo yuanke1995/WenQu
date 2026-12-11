@@ -3,14 +3,13 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.ModelQuotaGuard;
-import com.wenqu.ai.service.UsageQuotaService;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Locale;
 
 /**
  * 把框架留下的失败痕迹说成用户能行动的一句话（从 AgentscopeChatEngine 抽出）。
- * 零字段依赖的纯映射：断流 / 配额 / 限流 / 超时判死 / 连不上 / 通用，各说各的可执行动作。
+ * 零字段依赖的纯映射：断流 / 额度 / 限流 / 超时判死 / 连不上 / 通用，各说各的可执行动作。
  * 判据与手写引擎那一组同源（402 在两条运行时里必须长成同一句话）。
  *
  * @author yuanke
@@ -34,15 +33,6 @@ public final class AgentxRunFailure {
             channel.emit(RunEventType.ERROR, msg);
             log.info("[agentx] 本轮断流收束: session 侧已提示不完整");
             return msg;
-        }
-        // 自家配额闸那句已经点名的规则、用了多少、什么时候恢复——比通用那句「额度不足去充值」准，比通用那句「额度不足去充值」准，
-        // 原样交给用户（它本来就是写给人看的中文）。落到下面的通用分类会把「找管理员放宽月度预算」
-        // 说成「去模型供应商充值」，指错方向。
-        if (raw.startsWith(com.wenqu.ai.service.UsageQuotaService.REFUSAL_PREFIX)) {
-            pool.registrar().degrade("tenantQuotaExhausted", raw);
-            channel.emit(RunEventType.ERROR, raw);
-            log.info("[agentx] 本轮被配额闸拦下: {}", raw);
-            return raw;
         }
         boolean quota = com.wenqu.ai.service.ModelQuotaGuard.isQuotaText(raw);
         boolean limited = !quota && com.wenqu.ai.service.ModelQuotaGuard.isRateLimitedText(raw);

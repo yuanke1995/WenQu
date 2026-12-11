@@ -45,12 +45,7 @@ const ROUTES = [
   { match: (m, p) => p.startsWith('/trace/list'), reply: () => json({ total: 0, items: [], rows: [] }) },
   { match: (m, p) => p === '/trace/stats', reply: () => json({ pending: 0, labeled: 0, dismissed: 0, lastSampledAt: '' }) },
   { match: (m, p) => p.startsWith('/trace/pool'), reply: () => json({ total: 0, items: [] }) },
-  { match: (m, p) => p === '/eval/last-report', reply: () => json(null) },
-  { match: (m, p) => p.startsWith('/stats/cost'), reply: () => json({ totalCost: 0, totalTokens: 0, users: [], models: [], departments: [], tenants: [] }) },
-  { match: (m, p) => p === '/quota', reply: () => json([]) },
-  { match: (m, p) => p === '/department/list', reply: () => json([]) },
-  { match: (m, p) => p === '/user/list', reply: () => json([]) },
-  { match: (m, p) => p === '/tenant', reply: () => json([]) }
+  { match: (m, p) => p === '/eval/last-report', reply: () => json(null) }
 ]
 
 const apiReply = (method, path) => {
@@ -67,7 +62,7 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('数据看板能开：四个页签都能挂载（装配层不漏键）', async ({ page }) => {
+test('数据看板能开：三个页签都能挂载（装配层不漏键）', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))
 
@@ -90,16 +85,11 @@ test('数据看板能开：四个页签都能挂载（装配层不漏键）', as
   await expect(page.getByText('采样闭环漏斗')).toBeVisible()
   expect(page.url()).toContain('view=dashboard')
 
-  // 5) 费用与配额：预算水位渲染
-  await page.getByRole('tab', { name: '费用与配额' }).click()
-  await expect(page.getByText('预算水位')).toBeVisible()
-  expect(page.url()).toContain('view=dashboard')
-
-  // 6) 切回总览仍在本页（路由改写不能把 view 冲掉）
+  // 5) 切回总览仍在本页（路由改写不能把 view 冲掉）
   await page.getByRole('tab', { name: '总览' }).click()
   await expect(page.getByText('问答健康度')).toBeVisible()
 
-  // 7) 复制链接：生成的地址必须自带 view=dashboard（新开页能直达看板）
+  // 6) 复制链接：生成的地址必须自带 view=dashboard（新开页能直达看板）
   await page.getByRole('button', { name: '复制链接' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('view=dashboard')
 

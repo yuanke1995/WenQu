@@ -42,7 +42,7 @@
 
       <div class="tx-detail-facts">
         <div><span>套餐</span><b>{{ planLabel(detail.plan) }}</b></div>
-        <div><span>套餐上限</span>{{ detail.limits ? detail.limits.monthlyTokens.toLocaleString() + ' tokens / 月 · ' + detail.limits.members + ' 人' : '—' }}</div>
+        <div><span>套餐上限</span>{{ detail.limits ? detail.limits.members + ' 人' : '—' }}</div>
         <div><span>企业域名</span>{{ detail.domain || '未配置' }}</div>
         <div><span>单点登录</span>
           <router-link v-if="detail.ssoRequested" to="/permissions?tab=identity">已申请 · 去配置</router-link>
@@ -119,14 +119,13 @@
 <!-- ==================== 套餐与域名 ==================== -->
 <a-modal v-model:open="planOpen" title="套餐与域名" :confirm-loading="saving" @ok="savePlan">
   <a-form layout="vertical">
-    <a-form-item label="套餐" extra="套餐会同步到租户级月 token 配额，展示与拦截使用同一个上限">
+    <a-form-item label="套餐" extra="套餐决定成员上限">
       <a-select v-model:value="planForm.plan" :options="planOptions" />
     </a-form-item>
     <a-form-item label="企业域名" extra="用于 SSO 与自动开通白名单；留空=不限定">
       <a-input v-model:value="planForm.domain" :maxlength="190" placeholder="company.com" />
     </a-form-item>
     <div class="tx-plan-preview">
-      <div><span>月 Tokens</span><b>{{ currentPlanLimit.monthlyTokens.toLocaleString() }}</b></div>
       <div><span>成员上限</span><b>{{ currentPlanLimit.members }} 人</b></div>
     </div>
   </a-form>

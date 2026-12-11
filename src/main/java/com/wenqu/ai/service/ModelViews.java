@@ -70,8 +70,6 @@ final class ModelViews {
             b.put("modelId", mi.getModelId());
             b.put("displayName", mi.getDisplayName());
             b.put("modelType", mi.getModelType());
-            b.put("inputPrice", mi.getInputPrice());
-            b.put("outputPrice", mi.getOutputPrice());
             b.put("contextWindow", mi.getContextWindow());
             briefs.add(b);
         }

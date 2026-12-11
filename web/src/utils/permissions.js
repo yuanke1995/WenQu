@@ -30,7 +30,6 @@ export const DOMAIN_LABELS = {
   ops: '运维',
   project: '工作区',
   provider: '模型供应商',
-  quota: '配额',
   'retrieval-debug': '检索调试',
   role: '角色与权限',
   sandbox: '沙箱',

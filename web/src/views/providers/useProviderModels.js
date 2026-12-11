@@ -78,7 +78,6 @@ const mapDbModels = list => list.map((m) => ({
   reasoningDialectAuto: m.reasoningDialectAuto || '',
   contextWindow: m.contextWindow ?? null,
   maxOutput: m.maxOutput ?? null,
-  inputPrice: m.inputPrice ?? null, outputPrice: m.outputPrice ?? null,
   enabled: m.enabled !== false, isNew: false
 }))
 
@@ -184,7 +183,6 @@ export function useProviderModels(deps) {
     reasoningParams: applies(m) ? paramsPayload(m) : null,
     contextWindow: m.contextWindow || null,
     maxOutput: m.maxOutput || null,
-    inputPrice: m.inputPrice ?? null, outputPrice: m.outputPrice ?? null,
     enabled: m.enabled !== false
   })
   /** 打开弹窗时从库里拉到的行基线（rowKey → 快照） */
@@ -268,9 +266,6 @@ export function useProviderModels(deps) {
       reasoningParams: applies(m) ? paramsPayload(m) : null,
       contextWindow: m.contextWindow || null,
       maxOutput: m.maxOutput || null,
-      // 单价必须随全量同步带上：缺了会被后端归一为未配置，每次保存把单价清空
-      inputPrice: m.inputPrice ?? null,
-      outputPrice: m.outputPrice ?? null,
       enabled: m.enabled !== false
     }))
 

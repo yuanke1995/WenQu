@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-// 数据看板页签子组件（dashboard/DashboardOverview|Trace|Pool|Cost.vue）靠父页
+// 数据看板页签子组件（dashboard/DashboardOverview|Trace|Pool.vue）靠父页
 // `buildDashCtx({ ...裸标识符... })` 装配（见 src/views/dashboard/dashCtx.js 的四个键清单）。
 // 这个对象字面量在 setup 里**立即求值**，所以它引用的每个变量都必须在那一行之前已用
 // const/let 声明；否则触发 JS 的 TDZ（Cannot access 'x' before initialization），
@@ -58,7 +58,7 @@ const ctxKeys = () => {
   for (const m of src.matchAll(/export const \w+_KEYS\s*=\s*\[([\s\S]*?)\]/g)) {
     for (const k of m[1].matchAll(/'([A-Za-z_$][\w$]*)'/g)) keys.add(k[1])
   }
-  assert.ok(keys.size > 100, `上下文键数异常：${keys.size}`)
+  assert.ok(keys.size > 60, `上下文键数异常：${keys.size}`)
   return [...keys]
 }
 
@@ -92,7 +92,7 @@ test('provide(dashCtx) 在 setup 内且与装配同处', () => {
 // 的 fmtInt/fmtTime/fmtAgo 就漏在装配之外，总览整块空白。
 // ---------------------------------------------------------------------------------------------
 
-const CHILDREN = ['DashboardOverview', 'DashboardTrace', 'DashboardPool', 'DashboardCost']
+const CHILDREN = ['DashboardOverview', 'DashboardTrace', 'DashboardPool']
 const JS_GLOBALS = new Set([
   'Number', 'String', 'Boolean', 'Array', 'Object', 'Math', 'JSON', 'Date', 'RegExp', 'Map', 'Set',
   'Promise', 'Symbol', 'Intl', 'parseInt', 'parseFloat', 'isNaN', 'isFinite',
