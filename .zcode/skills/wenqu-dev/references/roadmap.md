@@ -316,3 +316,10 @@
 - P3 第五刀（P3-6，2026-12-11）：失败样本纳入回归集。回归集复用用例 `tags` 保留标签「回归」，同题只补标、缺失才按运行快照新建（按运行 `scopeKbId` 写入对应评估集，不再一律写全库）；失败口径沿用治理（有答案 recall@5<0.5 / 非有答案仍有检索证据）。实验台逐题、诊断抽屉、实验台整轮与运行详情四个入口统一走预览弹窗（将新建/将纳入/已在/需修复），用例页新增「回归」筛选。验证：回归服务单测 6 条、ConfigContractTest、`mvn -DskipTests verify`、前端 typecheck / 单测 / lint 0 error / build。线上实机：全库体检 4 条失败题（2 落空 + 2 误答）全部补「回归」标，「回归 4」筛选与诊断单条入口通过；弹窗长问题挤列问题已修复，console 0 error。
 - P3 收尾（2026-12-11）：权限样本补入全库集 v6（「危险化学品重大危险源登记建档后，应当向哪些部门备案？」`permission_denied / deny`，qrels 指向 yuanke 不可见的私有法库块），实机分层指标「权限 1 条 · 泄漏率 0%」。内置手册库「问渠使用手册」单库评估集 v1 导入 30 条人工核对黄金题，全部已确认、有答案；单库实验两轮 `recall@5 0.97 / nDCG@10 0.92 / MRR 0.90`，第二轮门禁由「首次无基线」转为「门禁通过」。同轮修复：单库范围新建/导入用例误落全库集（`7839f419`）、诊断抽屉遮挡回归弹窗导致右侧列被压成竖排（`4a2f537e`）、总览「正式黄金题」读取未返回字段恒为 0（`c56dee56`）。线上 jar 已更新并 healthy，console 0 error。
 - 下一步：给手册库补拒答/越界/权限分层样本（当前 30 条只覆盖检索层）；处理全库集剩余 1 条待确认题；连续观察两轮门禁趋势后再决定是否收紧退化阈值。
+
+## 生产部署收敛（2026-12-11）
+
+- 线上库 Flyway 历史缺 V48（配额/单价退役），而 master 已包含 V48/V51，直接 `git pull → docker compose build app && up -d` 会因 `Detected resolved migration not applied to database: 48` 启动失败。
+- 处理：master 镜像临时以 `SPRING_FLYWAY_OUT_OF_ORDER=true` 启动一次，补跑 V48 并应用 V51；随后移除 override，按常规 `docker compose up -d --no-build` 重建，容器内已无 out-of-order 环境变量。
+- 结果：`flyway_schema_history` 中 V48/V51 均成功；`c_ai_quota`、`c_ai_model.input_price/output_price`、quota 权限点、`agentWebhook.retryMax` 配置均已清理。后端 `healthy`，前端已重建到 `/var/www/wenqu`，质量页 / 系统设置 / 权限页冒烟通过，console 0 error。
+- 现在 master 可直接按常规流程发布；V48 已入库，不再需要临时 out-of-order。
