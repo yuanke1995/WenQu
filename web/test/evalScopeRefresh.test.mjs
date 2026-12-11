@@ -41,3 +41,11 @@ test('单库生成空集时给出可操作提示，不再报告成功', () => {
   assert.match(src, /count === 0/)
   assert.match(src, /已生成空评估集/)
 })
+
+test('单库范围下新建/导入用例带上目标评估集，避免写回全库集', () => {
+  const api = read('src/api/reveval.js')
+  assert.match(api, /importEvalCases = \(\{ setId, scopeKbId, cases \}\)/)
+  const src = read('src/views/eval/useEvalOverview.js')
+  assert.match(src, /const body = \{\s*setId: setInfo\.value\?\.id,/)
+  assert.match(src, /importEvalCases\(\{ setId: setInfo\.value\?\.id, cases \}\)/)
+})

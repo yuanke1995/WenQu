@@ -30,8 +30,9 @@ export const updateEvalCase = (id, body) =>
 export const deleteEvalCase = id =>
   request(`/eval/cases/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
-export const importEvalCases = cases =>
-  request('/eval/cases/import', { method: 'POST', body: JSON.stringify({ cases }) })
+/** @param {{setId?: string, scopeKbId?: string, cases: any[]}} body */
+export const importEvalCases = ({ setId, scopeKbId, cases }) =>
+  request('/eval/cases/import', { method: 'POST', body: JSON.stringify({ setId, scopeKbId, cases }) })
 
 export const exportEvalCases = setId =>
   request('/eval/cases/export' + (setId ? `?setId=${encodeURIComponent(setId)}` : ''))

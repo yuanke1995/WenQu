@@ -227,6 +227,7 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
     caseModal.saving = true
     try {
       const body = {
+        setId: setInfo.value?.id,
         question: caseModal.form.question.trim(),
         expectedKnowledgeIds: caseModal.form.expectedKnowledgeIds,
         answerability: caseModal.form.answerability,
@@ -271,7 +272,7 @@ function createCaseOps({ caseState, setInfo, loadOverview, loadCases }) {
       const parsed = JSON.parse(importText.value)
       const cases = Array.isArray(parsed) ? parsed : (parsed.cases || [])
       if (!cases.length) { message.warning('没有可导入的用例'); return }
-      const r = await importEvalCases(cases)
+      const r = await importEvalCases({ setId: setInfo.value?.id, cases })
       if (r.success) {
         message.success(`导入完成：新增 ${r.data.added}，跳过 ${r.data.skipped}`)
         importModal.value = false

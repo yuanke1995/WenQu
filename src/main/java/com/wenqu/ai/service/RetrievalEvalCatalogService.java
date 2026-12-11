@@ -375,7 +375,7 @@ public class RetrievalEvalCatalogService {
     // ==================== 用例维护 ====================
 
     public Map<String, Object> createCase(JSONObject body) {
-        RetrievalEvalSet set = requireActiveSet();
+        RetrievalEvalSet set = resolveMutationSet(body);
         String q = body == null ? null : body.getString("question");
         if (q == null || q.isBlank()) throw new BizException("问题不能为空");
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
@@ -440,7 +440,7 @@ public class RetrievalEvalCatalogService {
     }
 
     public Map<String, Object> importCases(JSONObject body) {
-        RetrievalEvalSet set = requireActiveSet();
+        RetrievalEvalSet set = resolveMutationSet(body);
         JSONArray arr = body == null ? null : body.getJSONArray("cases");
         if (arr == null || arr.isEmpty()) throw new BizException("导入内容为空");
         Set<String> existingQuestions = casesOf(set.getId(), null).stream()
@@ -506,6 +506,36 @@ public class RetrievalEvalCatalogService {
         RetrievalEvalSet set = activeSet(null);
         if (set == null) throw new BizException("评估集为空，请先生成评估集");
         return set;
+    }
+
+    /**
+     * 用例写入目标集：显式 setId 优先；否则按 scopeKbId 找该库当前集；
+     * 都不传时保持旧行为写全库集。单库集不存在时明确提示先生成，
+     * 避免在「已切到某库」的界面上把新题悄悄写进全库集。
+     */
+    private RetrievalEvalSet resolveMutationSet(JSONObject body) {
+        MutationScope scope = mutationScope(body);
+        if (scope.setId() != null) return requireSet(scope.setId());
+        if (scope.scopeKbId() != null) {
+            RetrievalEvalSet set = activeSet(scope.scopeKbId());
+            if (set == null) throw new BizException("该知识库还没有评估集，请先在当前范围点「重新生成评估集」");
+            return set;
+        }
+        return requireActiveSet();
+    }
+
+    /** 用例写入范围；setId 优先于 scopeKbId，便于导入时直接指定历史版本。 */
+    record MutationScope(String setId, String scopeKbId) {
+    }
+
+    static MutationScope mutationScope(JSONObject body) {
+        if (body == null) return new MutationScope(null, null);
+        return new MutationScope(blankToNull(body.getString("setId")),
+                blankToNull(body.getString("scopeKbId")));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     public RetrievalEvalSet requireSet(String setId) {
