@@ -119,6 +119,9 @@ function editCase () {
   openCase(diagnosis.record)
 }
 function regressDiagnosis () {
+  // 抽屉与回归弹窗同为 z-index:1000，后开的抽屉会盖住弹窗右半列；
+  // 回流是一步到位的动作，先把抽屉收起再弹预览。
+  diagnosis.open = false
   openRegression({
     runId: diagnosis.run?.id,
     group: diagnosis.group,
