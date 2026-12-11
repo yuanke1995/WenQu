@@ -259,12 +259,13 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { message } from 'ant-design-vue'
+import { message, Modal } from 'ant-design-vue'
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
-import { createKnowledgeBase, updateKnowledgeBase, getKbParamDefaults, getKbParamTips, getKbParseEngines } from '../api'
+import { createKnowledgeBase, updateKnowledgeBase, getKbParamDefaults, getKbParamTips, getKbParseEngines, runEvalAutoCheck } from '../api'
 import ModelSelect from './ModelSelect.vue'
 import KbIcon from './KbIcon.vue'
 import { locateField } from '../utils/fieldLocate'
+import { retrievalChanged } from './kbRetrievalChange'
 
 // 定位键 → 所属高级参数折叠组（'q'=检索参数，'p'=解析参数）；
 // 向量模型与图谱抽取模型在折叠区之外，不需要展开
@@ -613,32 +614,40 @@ const save = async () => {
     message.warning('请选择向量模型（必选：向量空间与库一一对应）')
     return
   }
+  const { queryParams, parseParams } = serialize(form.value)
+  const payload = isBuiltin.value
+    ? { queryParams, parseParams, embeddingRef: form.value.embeddingRef }
+    : {
+        name: form.value.name.trim(),
+        description: form.value.description || null,
+        // 图标：空串 → 后端归一为 null（默认展示）；'wenqu'=问渠品牌标；emoji 原样存（默认库后端强制 wenqu）
+        icon: form.value.icon || '',
+        embeddingRef: form.value.embeddingRef,
+        queryParams,
+        parseParams,
+        graphEnabled: form.value.graphEnabled ? 1 : 0,
+        graphModelRef: form.value.graphModelRef || ''
+      }
+  if (!props.kb || !retrievalChanged(props.kb, payload)) return persist(payload)
+  Modal.confirm({
+    title: '检索参数有变更',
+    content: '建议先用当前配置跑一轮基线（约 10–30 秒），保存后到「检索评估 · 今日概览」点「预跑并对比」。直接保存则只能和更早的历史运行比较。',
+    okText: '先跑基线再保存',
+    cancelText: '直接保存',
+    closable: false,
+    maskClosable: false,
+    keyboard: false,
+    onOk: async () => {
+      await runBaseline()
+      await persist(payload)
+    },
+    onCancel: () => persist(payload)
+  })
+}
+
+const persist = async body => {
   saving.value = true
   try {
-    const { queryParams, parseParams } = serialize(form.value)
-    if (isBuiltin.value) {
-      const savedBuiltin = await updateKnowledgeBase(props.kb.id,
-        { queryParams, parseParams, embeddingRef: form.value.embeddingRef })
-      if (savedBuiltin && savedBuiltin.success === false) {
-        message.error(savedBuiltin.msg || '保存失败')
-        return
-      }
-      message.success('已保存')
-      emit('update:open', false)
-      emit('saved', props.kb.id)
-      return
-    }
-    const body = {
-      name: form.value.name.trim(),
-      description: form.value.description || null,
-      // 图标：空串 → 后端归一为 null（默认展示）；'wenqu'=问渠品牌标；emoji 原样存（默认库后端强制 wenqu）
-      icon: form.value.icon || '',
-      embeddingRef: form.value.embeddingRef,
-      queryParams,
-      parseParams,
-      graphEnabled: form.value.graphEnabled ? 1 : 0,
-      graphModelRef: form.value.graphModelRef || ''
-    }
     const saved = props.kb
       ? await updateKnowledgeBase(props.kb.id, body)
       : await createKnowledgeBase(body)
@@ -653,6 +662,21 @@ const save = async () => {
     message.error(e.message || '保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+/** 保存前基线：用当前（未保存）配置跑一轮，随后 persist 写入新配置，形成可比的前后两轮。 */
+async function runBaseline() {
+  try {
+    const r = await runEvalAutoCheck()
+    if (!r.success) {
+      message.warning(r.msg || '基线运行失败，仍继续保存')
+      return
+    }
+    if (r.data?.status === 'empty') message.warning('评估集为空，未生成基线；保存后可先补用例')
+    else message.success('基线已生成，保存后到「检索评估 · 今日概览」点「预跑并对比」')
+  } catch (e) {
+    message.warning('基线运行失败，仍继续保存：' + (e.message || '未知错误'))
   }
 }
 </script>
