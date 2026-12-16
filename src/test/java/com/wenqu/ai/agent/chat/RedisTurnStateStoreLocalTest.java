@@ -42,16 +42,23 @@ class RedisTurnStateStoreLocalTest {
         flushDb(redis);
 
         ReplicaCoordination coordination = new ReplicaCoordination(redis);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis, "single");
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
 
         assertThat(store.tryAcquire("local-s1")).isTrue();
         assertThat(store.tryAcquire("local-s1")).as("同一会话第二轮必须被拒").isFalse();
         store.release("local-s1");
         assertThat(store.tryAcquire("local-s1")).as("释放后可再次占用").isTrue();
 
-        redis.opsForValue().set("wenqu:turn:in-flight:local-stale", "stale");
-        new RedisTurnStateStore(coordination, redis, "single").clearStaleOnStartup();
+        // 持有者副本已消失（无 wenqu:replica: 存活键）→ 判为残留并清掉
+        redis.opsForValue().set("wenqu:turn:in-flight:local-stale", "gone-node#dead");
+        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
         assertThat(redis.hasKey("wenqu:turn:in-flight:local-stale")).as("启动清理遗留锁").isFalse();
+
+        // 持有者副本仍存活 → 那是别的副本正在跑的轮，不能动
+        redis.opsForValue().set("wenqu:turn:in-flight:local-live", "live-node#alive");
+        redis.opsForValue().set("wenqu:replica:live-node#alive", "live-node#alive");
+        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
+        assertThat(redis.hasKey("wenqu:turn:in-flight:local-live")).as("存活副本的轮锁必须保留").isTrue();
 
         flushDb(redis);
     }

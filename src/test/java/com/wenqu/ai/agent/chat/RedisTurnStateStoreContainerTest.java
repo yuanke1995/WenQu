@@ -41,7 +41,7 @@ class RedisTurnStateStoreContainerTest {
         StringRedisTemplate redis = new StringRedisTemplate(factory);
         redis.afterPropertiesSet();
         ReplicaCoordination coordination = new ReplicaCoordination(redis);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis, "single");
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
 
         assertThat(store.tryAcquire("s1")).isTrue();
         assertThat(store.tryAcquire("s1")).as("同一会话第二轮必须被拒").isFalse();
@@ -49,8 +49,13 @@ class RedisTurnStateStoreContainerTest {
         store.release("s1");
         assertThat(store.tryAcquire("s1")).as("释放后可再次占用").isTrue();
 
-        redis.opsForValue().set("wenqu:turn:in-flight:stale", "stale");
-        new RedisTurnStateStore(coordination, redis, "single").clearStaleOnStartup();
+        redis.opsForValue().set("wenqu:turn:in-flight:stale", "gone-node#dead");
+        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
         assertThat(redis.hasKey("wenqu:turn:in-flight:stale")).as("启动清理遗留锁").isFalse();
+
+        redis.opsForValue().set("wenqu:turn:in-flight:live", "live-node#alive");
+        redis.opsForValue().set("wenqu:replica:live-node#alive", "live-node#alive");
+        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
+        assertThat(redis.hasKey("wenqu:turn:in-flight:live")).as("存活副本的轮锁必须保留").isTrue();
     }
 }

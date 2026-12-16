@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
@@ -60,6 +62,13 @@ public class ReplicaCoordination {
     /** 等待中的应答：requestId → 闩 + 结果 */
     private final Map<String, Wait> pending = new ConcurrentHashMap<>();
 
+    /** 副本存活键前缀：值为 replicaId，由本副本定期续租；启动清理据此区分「死宿主」与「活副本」。 */
+    public static final String REPLICA_KEY = "wenqu:replica:";
+    /** 存活租约 30 秒、15 秒续一次：单次 GC 停顿或短暂网络抖动不会让活副本被误判为已死。 */
+    private static final Duration REPLICA_TTL = Duration.ofSeconds(30);
+    private static final long REPLICA_HEARTBEAT_MS = 15_000L;
+    private ScheduledExecutorService replicaHeartbeat;
+
     private static final class Wait {
         final CountDownLatch latch = new CountDownLatch(1);
         volatile JSONObject reply;
@@ -90,16 +99,54 @@ public class ReplicaCoordination {
     void start() {
         container.afterPropertiesSet();
         container.start();
+        startReplicaHeartbeat();
         log.info("[CLUSTER] 副本协调层已启动 replica={}", replicaId);
     }
 
     @PreDestroy
     void stop() {
+        if (replicaHeartbeat != null) replicaHeartbeat.shutdownNow();
         try {
+            releaseReplicaAlive();
             container.stop();
             container.destroy();
         } catch (Exception e) {
             log.warn("[CLUSTER] 协调层停止异常: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 副本存活心跳：把自己的存活键续上。
+     *
+     * <p>为什么需要它：启动清理要判断「某条轮登记背后的宿主进程还在不在」，否则多副本下要么不敢清
+     * （死副本的轮永远挂在 Redis 里，前端接流一直向空气要快照），要么乱清（摘掉活副本正在跑的轮）。
+     * 存活键是这两者之间唯一可靠的判据。
+     */
+    private void startReplicaHeartbeat() {
+        replicaHeartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "wenqu-replica-heartbeat");
+            t.setDaemon(true);
+            return t;
+        });
+        replicaHeartbeat.scheduleWithFixedDelay(this::beatReplicaAlive,
+                0, REPLICA_HEARTBEAT_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void beatReplicaAlive() {
+        try {
+            redis.opsForValue().set(REPLICA_KEY + replicaId, replicaId, REPLICA_TTL);
+        } catch (Exception e) {
+            // 心跳失败不致命：下一次再来；真的长期失败说明 Redis 已不可用，上层各自降级
+            log.debug("[CLUSTER] 副本存活心跳失败: {}", e.getMessage());
+        }
+    }
+
+    /** 正常停机时立刻摘掉存活键，别让别的副本等 30 秒 TTL 才敢清理本副本的轮登记 */
+    private void releaseReplicaAlive() {
+        try {
+            redis.delete(REPLICA_KEY + replicaId);
+        } catch (Exception e) {
+            log.debug("[CLUSTER] 摘除副本存活键失败（交给 TTL）: {}", e.getMessage());
         }
     }
 

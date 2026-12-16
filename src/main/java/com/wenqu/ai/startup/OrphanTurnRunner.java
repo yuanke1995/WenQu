@@ -124,9 +124,11 @@ public class OrphanTurnRunner {
             // 这一轮在本副本上还活着（轮次把手或总线 run 还在）：它只是「慢」，不是孤儿。典型形态是
             // 沙盒装配卡住几分钟——消息表里当然还没有回答、也还没有 end_reason，但原线程马上会接着跑；
             // 这里再接一次就是同一问两条流水线。
-            // 只看本副本：进程真的死过时这两处都是空的，重启后的首轮扫描照旧立刻接。
+            // 必须连别的副本一起看：轮跑在 A、扫描在 B 时，B 的本进程登记表是空的，
+            // 只查本进程会把 A 上正在跑的一轮当孤儿重新接续，同一问跑出两条流水线。
+            // 进程真的死过时本进程把手为空、注册表也已随宿主消失（或 30 分钟 TTL 到期），照旧立刻接。
             boolean alive = com.wenqu.ai.agent.chat.TurnRegistry.handle(ask.getSessionId()) != null
-                    || chatRunBus.running(ask.getSessionId()) != null;
+                    || chatRunBus.aliveAnywhere(ask.getSessionId());
             if (alive) {
                 log.info("[RECOVER] 这一轮还在跑（可能卡在装配期），不按孤儿接: session={} turn={}",
                         ask.getSessionId(), ask.getTurnId());

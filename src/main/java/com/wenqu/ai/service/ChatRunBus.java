@@ -317,6 +317,17 @@ public class ChatRunBus {
     }
 
     /**
+     * 这一轮是否还活着——<b>含别的副本</b>。
+     *
+     * <p>{@link #running} 只看本进程的登记表，多副本下会漏判：轮跑在 A 副本、孤儿扫描在 B 副本时，
+     * B 看到的是一张空表，于是把正在跑的一轮当孤儿重新接续，同一问跑出两条流水线。
+     * 跨副本存活以注册表为准（宿主每 5 秒续期，收尾即摘除）。
+     */
+    public boolean aliveAnywhere(String sessionId) {
+        return running(sessionId) != null || cluster.runAliveAnywhere(sessionId);
+    }
+
+    /**
      * 换上一份权威快照供给（由跑出这一轮的引擎在状态袋建好时调用）。
      * <p>本轮不在总线上（接流关闭、收集型通道、开关关掉）就什么都不做——那种情况下没有迟到观众要接。
      */

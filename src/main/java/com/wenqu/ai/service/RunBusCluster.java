@@ -105,24 +105,38 @@ public class RunBusCluster {
     }
 
     /**
-     * 单副本启动清理上一次进程留下的轮登记（注册表与观众格）。
-     * <p>不清的后果正是用户看到的那一幕：上一进程登记的宿主还挂在 Redis 里，前端接流一直向那个
-     * 不存在的副本要快照（每 5 秒超时一次，直到 {@link #RUN_TTL} 30 分钟过期），停止请求也被
-     * 转给空气——用户按了没反应，记录下来却什么都做不了。
-     * <p>多副本不做这事：别的副本可能正在跑，删登记等于把它们的轮从总线上摘掉。
-     * 失败只记 WARN：总线本就可降级，不能因为一次清理失败把服务启动拖住。
+     * 启动清理「宿主已经不在了」的轮登记。
+     *
+     * <p>不清的后果：上一进程登记的宿主还挂在 Redis 里，前端接流一直向那个不存在的副本要快照
+     * （每 5 秒超时一次，直到 {@link #RUN_TTL} 30 分钟过期），停止请求也被转给空气。
+     *
+     * <p>但<b>不能</b>像单副本时代那样按前缀全删：多副本下别人的轮正在跑，删登记等于把它们的轮
+     * 从总线上摘掉。判据是「宿主副本还活着吗」——每个副本在 {@code wenqu:replica:{id}} 下续租，
+     * 只有宿主租约已消失（进程已死且过了 TTL）才清它的登记。单副本下这条判据同样成立：
+     * 新进程的 replicaId 是新的，上一进程的租约必然已过期。
+     *
+     * <p>失败只记 WARN：总线本就可降级，不能因为一次清理失败把服务启动拖住。
      */
     private void clearStaleRunsOnStartup() {
-        if (!singleReplica()) return;
         try {
-            // RUN_KEY 前缀同时覆盖 wenqu:run:views:*（观众格也只可能是上一进程写的）
             Set<String> keys = redis.keys(RUN_KEY + "*");
-            if (keys != null && !keys.isEmpty()) {
-                redis.delete(keys);
-                log.warn("[BUS] 单副本启动清理上次进程遗留轮登记 {} 个", keys.size());
+            if (keys == null || keys.isEmpty()) return;
+            int removed = 0;
+            for (String key : keys) {
+                // 观众格 wenqu:run:views:{会话} 也是 RUN_KEY 前缀；它按副本分格、20 秒 TTL 自愈，
+                // 不需要在这里动，只清宿主登记（Hash 形态）。
+                if (key.startsWith(VIEWS_KEY)) continue;
+                Map<Object, Object> entry = redis.opsForHash().entries(key);
+                Object host = entry == null ? null : entry.get("replica");
+                if (host != null && coord.held(ReplicaCoordination.REPLICA_KEY + host)) continue;   // 宿主还活着
+                redis.delete(key);
+                removed++;
+            }
+            if (removed > 0) {
+                log.warn("[BUS] 启动清理已死宿主的轮登记 {} 个（存活宿主的不动）", removed);
             }
         } catch (Exception e) {
-            log.warn("[BUS] 单副本启动清理遗留轮登记失败（不影响启动）: {}", e.toString());
+            log.warn("[BUS] 启动清理遗留轮登记失败（不影响启动）: {}", e.toString());
         }
     }
 
@@ -196,6 +210,20 @@ public class RunBusCluster {
     public boolean hostedElsewhere(String sessionId) {
         Map<String, String> run = lookupRun(sessionId);
         return run != null && !replicaId().equals(run.get("replica"));
+    }
+
+    /**
+     * 这一轮此刻是否在<b>任意</b>副本上还活着。
+     *
+     * <p>用途是孤儿轮判定：宿主每 5 秒巡检会 {@code refreshRun} 续期 {@link #RUN_TTL}，
+     * 因此注册表还在就说明宿主进程还活着、这一轮还没收尾；注册表消失（正常收尾或被 TTL 回收）
+     * 才算真的没人管了。
+     *
+     * <p>只查注册表、不看本副本的 {@code runs}：那是调用方自己的判据，本方法回答的是「别的副本呢」。
+     * Redis 不可用时返回 {@code false}（退回调用方原有的本副本判据，不因此把轮当成活的而漏接）。
+     */
+    public boolean runAliveAnywhere(String sessionId) {
+        return lookupRun(sessionId) != null;
     }
 
     // ==================== 观众存在性 ====================
