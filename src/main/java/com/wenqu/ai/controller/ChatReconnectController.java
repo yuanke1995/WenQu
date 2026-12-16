@@ -13,7 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.controller.ChatRequestValidator;
+import com.wenqu.ai.agent.chat.ChatRequestValidator;
 
 /**
 断线重连：探测某个会话是否还有一轮在跑，以及把新通道挂回那一轮。

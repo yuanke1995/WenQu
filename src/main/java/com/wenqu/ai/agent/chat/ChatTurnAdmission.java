@@ -1,4 +1,4 @@
-package com.wenqu.ai.controller;
+package com.wenqu.ai.agent.chat;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
