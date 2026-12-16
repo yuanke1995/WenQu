@@ -5,10 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.GraphEntityMapper;
-import com.wenqu.ai.mapper.GraphExtractMapper;
 import com.wenqu.ai.mapper.GraphTripleMapper;
-import com.wenqu.ai.mapper.KnowledgeBaseMapper;
-import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.GraphEntity;
 import com.wenqu.ai.model.GraphTriple;
@@ -31,8 +28,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 文档跨库移动时图谱随迁（{@link GraphRagService#migrateDocGraph}）与存量修复
- * （{@link GraphRagService#repairMovedDocsGraph}）的单测。
+ * 文档跨库移动时图谱随迁（{@link GraphDocMigration#migrateDocGraph}）与存量修复
+ * （{@link GraphDocMigration#repairMovedDocsGraph}）的单测。
  * <p>
  * 不起 Spring 上下文：三个 Mapper 用 Mockito 假件，按 migrateDocGraph 的固定调用顺序喂数据
  * （selectList 依次是：本文档三元组 → 其它引用 → 目标库现存边键）。覆盖：
@@ -46,7 +43,7 @@ class GraphRagMoveTest {
     private GraphEntityMapper entityMapper;
     private GraphTripleMapper tripleMapper;
     private AiDocumentMapper docMapper;
-    private GraphRagService svc;
+    private GraphDocMigration svc;
 
     @BeforeEach
     void setUp() {
@@ -58,9 +55,7 @@ class GraphRagMoveTest {
         entityMapper = mock(GraphEntityMapper.class);
         tripleMapper = mock(GraphTripleMapper.class);
         docMapper = mock(AiDocumentMapper.class);
-        svc = new GraphRagService(entityMapper, tripleMapper, mock(GraphExtractMapper.class),
-                mock(KnowledgeMapper.class), mock(KnowledgeBaseMapper.class), docMapper,
-                null, null, null, null, null);
+        svc = new GraphDocMigration(entityMapper, tripleMapper, docMapper);
     }
 
     private static GraphTriple triple(String id, String kb, String s, String p, String o, String docId) {

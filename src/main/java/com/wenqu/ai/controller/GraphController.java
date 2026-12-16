@@ -3,6 +3,7 @@ package com.wenqu.ai.controller;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.service.GraphDocMigration;
 import com.wenqu.ai.service.GraphRagService;
 import com.wenqu.ai.service.KnowledgeBaseService;
 import com.wenqu.ai.service.ResourceVisibilityService;
@@ -43,6 +44,7 @@ import com.wenqu.ai.security.Permission;
 public class GraphController {
 
     private final GraphRagService graphRagService;
+    private final GraphDocMigration graphDocMigration;
     private final KnowledgeBaseService kbService;
     private final ResourceVisibilityService visibility;
     private final RoleService roleService;
@@ -173,6 +175,6 @@ public class GraphController {
             + "幂等可重复执行，纯行级搬运不调 LLM。全库扫描无 kbId 可校验归属，仅管理员级可达（不标授权点）")
     @PostMapping("/repair-moved")
     public ResultJson repairMoved() {
-        return ResultJson.ok(graphRagService.repairMovedDocsGraph());
+        return ResultJson.ok(graphDocMigration.repairMovedDocsGraph());
     }
 }

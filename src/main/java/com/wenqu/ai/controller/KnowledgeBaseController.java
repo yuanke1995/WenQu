@@ -65,7 +65,7 @@ public class KnowledgeBaseController {
     /** 参数问号文案（/param-tips；与系统设置页同一份定义源，防两处解释漂移） */
     private final com.wenqu.ai.config.ConfigSchemaService configSchemaService;
     /** 文档跨库移动时图谱数据（三元组/实体）同步随迁——见 moveDoc */
-    private final com.wenqu.ai.service.GraphRagService graphRagService;
+    private final com.wenqu.ai.service.GraphDocMigration graphDocMigration;
     /** 版面解析引擎目录（库级解析参数的二级选择与可用性提示） */
     private final OcrEngineCatalogService ocrEngineCatalog;
 
@@ -405,7 +405,7 @@ public class KnowledgeBaseController {
         if (ok) {
             // 图谱随迁（同步、纯行级搬运）：三元组/实体归属改到目标库并清理旧库；
             // toKbId 传空=移回默认库，migrateDocGraph 按文档现 kbId 解析目标，无需在此重复解析
-            graphRagService.migrateDocGraph(docId, fromKbId);
+            graphDocMigration.migrateDocGraph(docId, fromKbId);
             documentService.migrateDocAsync(docId, fromKbId, toKbId);
         }
         Map<String, Object> r = new LinkedHashMap<>();

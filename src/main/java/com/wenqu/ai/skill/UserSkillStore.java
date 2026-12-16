@@ -9,9 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -29,8 +26,6 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -89,7 +84,6 @@ public class UserSkillStore {
 
     /** 技能名白名单：汉字、字母、数字、下划线、连字符（排除路径字符）。 */
     private static final Pattern NAME_OK = Pattern.compile("[\\p{IsHan}A-Za-z0-9_-]{1,64}");
-    private static final Pattern YAML_PLAIN = Pattern.compile("[\\p{IsHan}A-Za-z0-9 _.,/()\\-]+");
     private static final String SKILL_FILE = "SKILL.md";
     private static final String DISABLED_FILE = ".disabled";
     private static final String TMP_DIR = ".tmp";
@@ -167,7 +161,7 @@ public class UserSkillStore {
                 Path md = p.resolve(SKILL_FILE);
                 if (!Files.isRegularFile(md, LinkOption.NOFOLLOW_LINKS)) continue;
                 try {
-                    Doc doc = readDoc(md, dirName, false);
+                    SkillMarkdown.Doc doc = readDoc(md, dirName, false);
                     long size = Files.size(md);
                     long updated = Files.getLastModifiedTime(md).toMillis();
                     int files = countFiles(p);
@@ -193,7 +187,7 @@ public class UserSkillStore {
         Path dir = findDir(uid, key);
         if (dir == null) return null;
         String dirName = dir.getFileName().toString();
-        Doc doc = readDoc(dir.resolve(SKILL_FILE), dirName, false);
+        SkillMarkdown.Doc doc = readDoc(dir.resolve(SKILL_FILE), dirName, false);
         boolean disabled = disabledNames(uid).contains(dirName.toLowerCase(Locale.ROOT));
         try {
             return new InstalledSkill(doc.name() == null || doc.name().isBlank() ? dirName : doc.name(),
@@ -227,7 +221,7 @@ public class UserSkillStore {
         Path dir = findDir(uid, key);
         if (dir == null) return "";
         try {
-            Doc doc = readDoc(dir.resolve(SKILL_FILE), "", false);
+            SkillMarkdown.Doc doc = readDoc(dir.resolve(SKILL_FILE), "", false);
             return doc.version() == null ? "" : doc.version().trim();
         } catch (RuntimeException e) {
             return "";
@@ -279,7 +273,7 @@ public class UserSkillStore {
                                  String content, boolean overwrite, Set<String> reserved, String category) {
         String n = normalizeName(name);
         ensureNotReserved(n, reserved);
-        Doc doc = parseContent(content, n, description, category);
+        SkillMarkdown.Doc doc = parseContent(content, n, description, category);
         writeSkill(uid, n, doc, overwrite);
         audit.record("[AUDIT] 新建技能 uid={} skill={} overwrite={}", uid, n, overwrite);
         return find(uid, n);
@@ -299,13 +293,13 @@ public class UserSkillStore {
         Path dir = findDir(uid, key);
         if (dir == null) throw new BizException("技能不存在，或不是你安装的技能：" + key);
         String dirName = dir.getFileName().toString();
-        Doc doc = parseContent(content, dirName, description, category);
+        SkillMarkdown.Doc doc = parseContent(content, dirName, description, category);
         // 调用方与内容都没给分类时沿用磁盘上现存的：编辑正文不该把已设的分类洗掉
         if (doc.category() == null || doc.category().isBlank()) {
             try {
-                Doc cur = readDoc(dir.resolve(SKILL_FILE), dirName, false);
+                SkillMarkdown.Doc cur = readDoc(dir.resolve(SKILL_FILE), dirName, false);
                 if (cur.category() != null && !cur.category().isBlank()) {
-                    doc = new Doc(doc.name(), doc.description(), doc.body(), doc.version(),
+                    doc = new SkillMarkdown.Doc(doc.name(), doc.description(), doc.body(), doc.version(),
                             cur.category().trim(), doc.tags());
                 }
             } catch (RuntimeException ignored) {
@@ -379,7 +373,7 @@ public class UserSkillStore {
                     m.put("size", 0L);
                 }
                 try {
-                    Doc doc = readDoc(p, "", false);
+                    SkillMarkdown.Doc doc = readDoc(p, "", false);
                     m.put("description", doc.description() == null ? "" : doc.description());
                     m.put("category", doc.category() == null ? "" : doc.category());
                 } catch (RuntimeException e) {
@@ -409,7 +403,7 @@ public class UserSkillStore {
             throw new BizException("没有这个版本：" + ts);
         }
         String content = readText(target, MAX_SKILL_BYTES);
-        Doc doc = parseContent(content, dirName, null, null);
+        SkillMarkdown.Doc doc = parseContent(content, dirName, null, null);
         snapshotVersion(uid, dirName);
         try {
             writeSkillMd(dir, doc);
@@ -518,7 +512,7 @@ public class UserSkillStore {
             Files.createDirectories(tmp);
             extractZip(in, tmp);
             Path skillRoot = locateSkillRoot(tmp);
-            Doc doc = readDoc(skillRoot.resolve(SKILL_FILE), "", true);
+            SkillMarkdown.Doc doc = readDoc(skillRoot.resolve(SKILL_FILE), "", true);
             if ((nameOverride == null || nameOverride.isBlank()) && (doc.name() == null || doc.name().isBlank())) {
                 throw new BizException("技能包的 SKILL.md 缺少 name，请在安装时显式填写技能名");
             }
@@ -566,7 +560,7 @@ public class UserSkillStore {
             throw new BizException("技能文件地址不合法：" + e.getMessage());
         }
         String content = download(uri);
-        Doc doc = readDocFromString(content, "", true);
+        SkillMarkdown.Doc doc = SkillMarkdown.readDocFromString(content, "", true);
         if ((nameOverride == null || nameOverride.isBlank()) && (doc.name() == null || doc.name().isBlank())) {
             throw new BizException("技能文件缺少 name，请在安装时显式填写技能名");
         }
@@ -703,7 +697,7 @@ public class UserSkillStore {
     }
 
     /** 新建/覆盖：先落到 .tmp，再整目录原子移动，失败不会留下半个技能。 */
-    private void writeSkill(String uid, String name, Doc doc, boolean overwrite) {
+    private void writeSkill(String uid, String name, SkillMarkdown.Doc doc, boolean overwrite) {
         Path tmp = userDir(uid).resolve(TMP_DIR).resolve(UUID.randomUUID().toString());
         try {
             Files.createDirectories(tmp);
@@ -758,9 +752,18 @@ public class UserSkillStore {
         }
     }
 
-    private static void writeSkillMd(Path dir, Doc doc) throws IOException {
+    private SkillMarkdown.Doc readDoc(Path md, String fallbackName, boolean strict) {
+        try {
+            String raw = Files.readString(md, StandardCharsets.UTF_8);
+            return SkillMarkdown.readDocFromString(raw, fallbackName, strict);
+        } catch (IOException e) {
+            throw new BizException("读取 SKILL.md 失败：" + e.getMessage());
+        }
+    }
+
+    private static void writeSkillMd(Path dir, SkillMarkdown.Doc doc) throws IOException {
         Files.createDirectories(dir);
-        String text = render(doc);
+        String text = SkillMarkdown.render(doc);
         Path tmp = Files.createTempFile(dir, "SKILL", ".tmp");
         Files.writeString(tmp, text, StandardCharsets.UTF_8);
         try {
@@ -771,17 +774,17 @@ public class UserSkillStore {
         }
     }
 
-    private Doc parseContent(String content, String expectedName, String description) {
+    private SkillMarkdown.Doc parseContent(String content, String expectedName, String description) {
         if (content == null || content.isBlank()) {
             throw new BizException("技能正文不能为空");
         }
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_SKILL_BYTES) {
             throw new BizException("SKILL.md 过大（上限 " + (MAX_SKILL_BYTES / 1024) + "KB）");
         }
-        Doc parsed = readDocFromString(content, expectedName, true);
+        SkillMarkdown.Doc parsed = SkillMarkdown.readDocFromString(content, expectedName, true);
         String desc = description == null ? "" : description.trim();
         if (desc.isEmpty()) desc = parsed.description();
-        if (desc.isEmpty()) desc = firstLine(parsed.body());
+        if (desc.isEmpty()) desc = SkillMarkdown.firstLine(parsed.body());
         if (desc.isEmpty()) {
             throw new BizException("请填写技能描述——模型靠这一句判断什么时候该用这条技能");
         }
@@ -791,148 +794,18 @@ public class UserSkillStore {
         if (parsed.name() != null && !parsed.name().isBlank() && !parsed.name().equals(expectedName)) {
             throw new BizException("内容里的 name（" + parsed.name() + "）与技能名（" + expectedName + "）不一致");
         }
-        return new Doc(expectedName, desc, parsed.body(), parsed.version(),
+        return new SkillMarkdown.Doc(expectedName, desc, parsed.body(), parsed.version(),
                 parsed.category(), parsed.tags());
     }
 
     /** 同 {@link #parseContent(String, String, String)}，但允许调用方覆盖 category（空串=沿用内容里的）。 */
-    private Doc parseContent(String content, String expectedName, String description, String categoryOverride) {
-        Doc doc = parseContent(content, expectedName, description);
+    private SkillMarkdown.Doc parseContent(String content, String expectedName, String description, String categoryOverride) {
+        SkillMarkdown.Doc doc = parseContent(content, expectedName, description);
         if (categoryOverride == null || categoryOverride.isBlank()) return doc;
-        return new Doc(doc.name(), doc.description(), doc.body(), doc.version(),
+        return new SkillMarkdown.Doc(doc.name(), doc.description(), doc.body(), doc.version(),
                 categoryOverride.trim(), doc.tags());
     }
 
-    private static String render(Doc doc) {
-        StringBuilder sb = new StringBuilder(64 + doc.body().length());
-        sb.append("---\n");
-        sb.append("name: ").append(scalar(doc.name())).append('\n');
-        sb.append("description: ").append(scalar(doc.description())).append('\n');
-        if (doc.version() != null && !doc.version().isBlank()) {
-            sb.append("version: ").append(scalar(doc.version())).append('\n');
-        }
-        if (doc.category() != null && !doc.category().isBlank()) {
-            sb.append("category: ").append(scalar(doc.category())).append('\n');
-        }
-        if (doc.tags() != null && !doc.tags().isEmpty()) {
-            sb.append("tags: [");
-            for (int i = 0; i < doc.tags().size(); i++) {
-                if (i > 0) sb.append(", ");
-                sb.append(scalar(doc.tags().get(i)));
-            }
-            sb.append("]\n");
-        }
-        sb.append("updated: ").append(LocalDate.now().format(DateTimeFormatter.ISO_DATE)).append('\n');
-        sb.append("---\n\n");
-        sb.append(doc.body() == null ? "" : doc.body().strip()).append('\n');
-        return sb.toString();
-    }
-
-    /** YAML 标量：安全字符直接裸写，其余双引号转义（description 里常有冒号/引号）。 */
-    private static String scalar(String s) {
-        String v = s == null ? "" : s;
-        String lower = v.toLowerCase(Locale.ROOT);
-        boolean reserved = Set.of("true", "false", "null", "~", "yes", "no", "on", "off").contains(lower);
-        if (!v.isEmpty() && !reserved && YAML_PLAIN.matcher(v).matches()) return v;
-        return '"' + v.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\r", "").replace("\n", "\\n") + '"';
-    }
-
-    /** 文档模型：frontmatter 里的 name/description/version/category/tags + markdown 正文。 */
-    private record Doc(String name, String description, String body, String version,
-                       String category, List<String> tags) {
-    }
-
-    private Doc readDoc(Path md, String fallbackName, boolean strict) {
-        try {
-            String raw = Files.readString(md, StandardCharsets.UTF_8);
-            return readDocFromString(raw, fallbackName, strict);
-        } catch (IOException e) {
-            throw new BizException("读取 SKILL.md 失败：" + e.getMessage());
-        }
-    }
-
-    private Doc readDocFromString(String raw, String fallbackName, boolean strict) {
-        String text = raw == null ? "" : raw;
-        if (text.startsWith("\uFEFF")) text = text.substring(1);
-        String body = text;
-        Map<String, Object> fm = new LinkedHashMap<>();
-        boolean hasFrontmatter = false;
-        if (text.startsWith("---")) {
-            int firstNl = text.indexOf('\n');
-            if (firstNl > 0) {
-                int end = text.indexOf("\n---", firstNl);
-                if (end > 0) {
-                    String yamlText = text.substring(firstNl + 1, end);
-                    int bodyStart = end + 4;
-                    while (bodyStart < text.length()
-                            && (text.charAt(bodyStart) == '\n' || text.charAt(bodyStart) == '\r')) {
-                        bodyStart++;
-                    }
-                    body = text.substring(bodyStart);
-                    hasFrontmatter = true;
-                    try {
-                        fm = parseYaml(yamlText);
-                    } catch (Exception e) {
-                        if (strict) throw new BizException("frontmatter 不是合法 YAML：" + e.getMessage());
-                        log.warn("[SKILL] frontmatter 解析失败（按无 frontmatter 处理）: {}", e.getMessage());
-                    }
-                } else if (strict) {
-                    throw new BizException("frontmatter 未闭合（开头 --- 缺少结束 ---）");
-                }
-            }
-        }
-        String name = str(fm.get("name"));
-        String desc = str(fm.get("description"));
-        String version = str(fm.get("version"));
-        String category = str(fm.get("category"));
-        List<String> tags = new ArrayList<>();
-        Object rawTags = fm.get("tags");
-        if (rawTags instanceof List<?> tl) {
-            for (Object t : tl) {
-                String v = str(t);
-                if (!v.isEmpty() && tags.size() < 8) tags.add(v);
-            }
-        } else if (rawTags != null && !String.valueOf(rawTags).isBlank()) {
-            for (String t : String.valueOf(rawTags).split("[,，]")) {
-                String v = t.trim();
-                if (!v.isEmpty() && tags.size() < 8) tags.add(v);
-            }
-        }
-        if (hasFrontmatter && strict && desc.isBlank()) {
-            throw new BizException("技能缺少 description（frontmatter 里补上：模型靠它判断何时读取）");
-        }
-        if (name.isBlank()) name = fallbackName == null ? "" : fallbackName;
-        return new Doc(name, desc, body == null ? "" : body, version, category, tags);
-    }
-
-    private static Map<String, Object> parseYaml(String text) {
-        Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
-        Object loaded = yaml.load(text);
-        Map<String, Object> out = new LinkedHashMap<>();
-        if (loaded instanceof Map<?, ?> m) {
-            for (Map.Entry<?, ?> e : m.entrySet()) {
-                if (e.getKey() != null) out.put(String.valueOf(e.getKey()), e.getValue());
-            }
-        }
-        return out;
-    }
-
-    private static String str(Object o) {
-        return o == null ? "" : String.valueOf(o).trim();
-    }
-
-    private static String firstLine(String body) {
-        if (body == null) return "";
-        for (String line : body.split("\\R")) {
-            String v = line == null ? "" : line.trim();
-            if (v.isEmpty()) continue;
-            v = v.replaceFirst("^#{1,6}\\s*", "").replaceFirst("^[-*+]\\s+", "").trim();
-            if (v.isEmpty()) continue;
-            return v.length() > 120 ? v.substring(0, 120) : v;
-        }
-        return "";
-    }
 
     // ==================== 内部：zip ====================
 

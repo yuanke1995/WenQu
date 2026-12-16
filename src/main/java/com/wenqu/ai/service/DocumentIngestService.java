@@ -54,7 +54,7 @@ public class DocumentIngestService {
     private final ParseQueueService parseQueue;
     private final ModelRegistryService modelRegistryService;
     private final List<DocumentParser> parsers;
-    private final GraphRagService graphRagService;
+    private final GraphDocMigration graphDocMigration;
     private final DocumentVectorOps vectorOps;
     private final NotificationService notificationService;
     private final DocumentParseState parseState;
@@ -186,7 +186,7 @@ public class DocumentIngestService {
                         .set(AiDocument::getUpdateTime, java.time.LocalDateTime.now()));
                 doc.setKbId(targetKbId);
                 // 图谱随迁：同名复用换库与 moveDoc 同一口径，三元组/实体归属跟着文档走（旧库连带清理）
-                graphRagService.migrateDocGraph(doc.getId(), fromKbId);
+                graphDocMigration.migrateDocGraph(doc.getId(), fromKbId);
                 vectorOps.migrateDocAsync(doc.getId(), fromKbId, targetKbId);
             }
             return doc;
