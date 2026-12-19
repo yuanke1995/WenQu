@@ -575,15 +575,13 @@
           :search="false"
           :compact="store.isNarrow"
           :width="190"
-          :run-settings="!store.isCoarse"
-          panel-title="运行设置"
-          :panel-sub="store.runSettingsModelLabel">
+          :run-settings="!store.isCoarse">
             <!-- 运行设置尾栏：与模型列表同一张下拉。设计稿要的就是「模型 + 思考 + 上下文 + 检索」一次改完，
                  不再另开一层悬浮面板 -->
             <template #runSettings>
               <div class="rs-panel" @mousedown.stop @click.stop>
                 <div class="rs-sec">
-                  <div class="rs-label">思考强度</div>
+                  <div class="rs-label">思考强度<span class="rs-hint">{{ store.runSettingsHint }}</span></div>
                   <div class="rs-seg">
                     <button v-for="opt in store.runSettingsLevels" :key="opt.value" type="button" class="rs-chip"
                             :class="{ on: opt.value === store.runSettingsLevel }"
@@ -592,22 +590,12 @@
                       {{ store.chipLabelOf(opt.value) }}
                     </button>
                   </div>
-                  <div class="rs-hint">{{ store.runSettingsHint }}</div>
                 </div>
                 <div v-if="store.runSettingsWindow" class="rs-row">
                   <span class="rs-k">上下文窗口</span><span class="rs-v">{{ store.runSettingsWindow }}</span>
                 </div>
                 <div v-if="store.runSettingsUsage" class="rs-row">
                   <span class="rs-k">本轮占用</span><span class="rs-v">{{ store.runSettingsUsage }}</span>
-                </div>
-                <div class="rs-row">
-                  <span class="rs-k">本轮检索</span><span class="rs-v" :title="store.kbScopeText">{{ store.kbScopeText }}</span>
-                </div>
-                <div class="rs-foot">
-                  <span class="rs-foot-note">思考档按模型记住</span>
-                  <button type="button" class="rs-default" :disabled="store.isRunModelDefault" @click.stop="store.setRunModelDefault">
-                    {{ store.isRunModelDefault ? '已是默认' : '设为默认' }}
-                  </button>
                 </div>
               </div>
             </template>

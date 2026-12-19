@@ -9,13 +9,11 @@ import { computed } from 'vue'
  * 所有外部值用 getter 注入（引擎值可能是惰性 getter），避免在 setup 期间取值触发 TDZ。
  */
 export function useRunSettings ({
-  currentOverrideModel, effectiveModel, effectiveModelLabel, userDefaultModel,
+  currentOverrideModel, effectiveModel,
   modelIndex, pendingMentions, ctxCapData,
-  modelLabelOf, thinkCapsOf, levelOptionsOf, currentLevelOf, fmtWindow, fmtTokens,
-  setUserPreference, message
+  thinkCapsOf, levelOptionsOf, currentLevelOf, fmtWindow, fmtTokens
 }) {
   const runSettingsModel = computed(() => currentOverrideModel.value || effectiveModel.value)
-  const runSettingsModelLabel = computed(() => modelLabelOf(runSettingsModel.value) || effectiveModelLabel.value || '当前模型')
   const runSettingsCaps = computed(() => thinkCapsOf(runSettingsModel.value))
   const runSettingsLevels = computed(() => levelOptionsOf(runSettingsModel.value))
   const runSettingsLevel = computed(() => currentLevelOf(runSettingsModel.value))
@@ -28,18 +26,6 @@ export function useRunSettings ({
     const info = modelIndex.value[runSettingsModel.value]
     return info && info.contextWindow ? fmtWindow(info.contextWindow) : ''
   })
-  const isRunModelDefault = computed(() => !!runSettingsModel.value && runSettingsModel.value === userDefaultModel.value)
-  const setRunModelDefault = async () => {
-    const ref = runSettingsModel.value
-    if (!ref) return
-    try {
-      await setUserPreference({ defaultModel: ref })
-      userDefaultModel.value = ref
-      message.success('已设为默认模型')
-    } catch (e) {
-      message.error((e && e.message) || '设置默认模型失败')
-    }
-  }
   // 输入区容量圆环旁的那颗百分比：与圆环同源（ctxCapData 的实测 used/window），没有真数就不显示
   const ctxPctText = computed(() => {
     const used = Number(ctxCapData.value && ctxCapData.value.used) || 0
@@ -61,8 +47,8 @@ export function useRunSettings ({
   })
 
   return {
-    runSettingsModel, runSettingsModelLabel, runSettingsCaps, runSettingsLevels,
-    runSettingsLevel, runSettingsHint, runSettingsWindow, isRunModelDefault,
-    setRunModelDefault, ctxPctText, runSettingsUsage, kbScopeText
+    runSettingsModel, runSettingsCaps, runSettingsLevels,
+    runSettingsLevel, runSettingsHint, runSettingsWindow,
+    ctxPctText, runSettingsUsage, kbScopeText
   }
 }

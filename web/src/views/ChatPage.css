@@ -497,7 +497,7 @@
 }
 .rs-chip.on { background: var(--app-panel); color: var(--app-accent); font-weight: 600; box-shadow: var(--app-shadow-sm); }
 .rs-chip:disabled { opacity: .55; cursor: default; }
-.rs-hint { margin-top: 6px; font-size: 10px; line-height: 1.5; color: var(--app-text3); }
+.rs-hint { font-size: 10px; line-height: 1.5; color: var(--app-text3); }
 .rs-row {
   display: flex; align-items: center; gap: 8px; padding: 6px 0;
   border-top: 1px solid var(--app-border); font-size: 11px;
@@ -507,19 +507,6 @@
   margin-left: auto; min-width: 0; max-width: 230px; color: var(--app-text3);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rs-foot {
-  display: flex; align-items: center; gap: 8px; padding: 8px 0 2px;
-  border-top: 1px solid var(--app-border);
-}
-.rs-foot-note { font-size: 10px; color: var(--app-text3); }
-.rs-default {
-  margin-left: auto; height: 24px; padding: 0 8px; border: 1px solid var(--app-border);
-  border-radius: 6px; background: var(--app-panel); color: var(--app-text2);
-  font: inherit; font-size: 10.5px; cursor: pointer;
-}
-.rs-default:hover:not(:disabled) { color: var(--app-accent); border-color: var(--app-accent-border); }
-.rs-default:disabled { opacity: .5; cursor: default; }
-
 /* 输入卡下方的快捷键提示：由 ChatInput 的 #below 槽渲染，与卡片同宽同基准 */
 .chat-hints {
   width: 100%; max-width: var(--chat-col);

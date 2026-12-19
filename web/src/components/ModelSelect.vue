@@ -73,11 +73,7 @@
          只有 runSettings=true 的消费方（聊天页）才显示尾栏；其它页仍是纯模型列表。 -->
     <template #dropdownRender="{ menuNode }">
       <div class="ms-run-panel" :class="{ 'has-settings': runSettings }">
-        <div v-if="panelTitle" class="ms-run-head">
-          <b>{{ panelTitle }}</b>
-          <span v-if="panelSub">{{ panelSub }}</span>
-        </div>
-        <div v-if="runSettings" class="ms-run-label">模型</div>
+        <!-- 运行设置面板不显示标题头：下拉胶囊上已写明当前模型，卡头是重复信息 -->
         <!-- 运行设置模式：面板内自定义单选列表。用原生 option 会一点就收起下拉，
              用户就没法接着调下面的思考强度；这里点模型只更新值，不关面板。 -->
         <div v-if="runSettings" class="ms-run-models ms-run-models-custom">
@@ -164,9 +160,6 @@ const props = defineProps({
   badgeTitle: { type: String, default: '' },
   /** 把「运行设置」尾栏挂进下拉（聊天页）：模型列表 + 思考/上下文/检索同一张卡 */
   runSettings: { type: Boolean, default: false },
-  /** 运行设置卡头标题与右侧说明（如当前模型名） */
-  panelTitle: { type: String, default: '' },
-  panelSub: { type: String, default: '' },
   /** 是否可在下拉里打字筛选（对话工具栏的胶囊关掉：模型就那十几个，搜索框反而让胶囊像输入框） */
   search: { type: Boolean, default: true },
   placeholder: { type: String, default: '' },
@@ -596,19 +589,10 @@ watch([() => props.modelValue, () => groups.value, inheritText,
   padding: 6px !important;
   border-radius: 12px !important;
 }
-/* 运行设置：同一张下拉里的卡头 + 模型列表 + 设置尾栏 */
+/* 运行设置：同一张下拉里的模型列表 + 设置尾栏 */
 .ms-dropdown .ms-run-panel.has-settings {
   min-width: 380px; max-height: min(72vh, 620px); overflow-y: auto;
 }
-.ms-dropdown .ms-run-head {
-  display: flex; align-items: baseline; gap: 8px; padding: 3px 10px 7px;
-}
-.ms-dropdown .ms-run-head b { font-size: 12.5px; font-weight: 600; color: var(--app-text); }
-.ms-dropdown .ms-run-head span {
-  margin-left: auto; max-width: 190px; font-size: 10.5px; color: var(--app-text3);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.ms-dropdown .ms-run-label { padding: 3px 10px 3px; font-size: 10.5px; color: var(--app-text3); }
 .ms-dropdown .ms-run-settings {
   margin: 3px 4px 2px; padding: 2px 6px 0;
   border-top: 1px solid var(--app-border);
