@@ -189,6 +189,8 @@
   padding: 1px 6px; font-size: 11px; font-family: ui-monospace, Menlo, monospace;
 }
 .wf-rows { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+/* 同一条目的两行（名称行 + 类型/说明行）之间贴紧，只与下一组隔开 */
+.wf-rows-tight { margin-bottom: 4px; }
 .wf-row-type { width: 88px; flex: none; }
 .wf-row-desc { flex: 1 1 160px; min-width: 0; }
 .wf-row-key { width: 110px; flex: none; }

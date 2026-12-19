@@ -25,17 +25,22 @@
           <!-- start：入参列表 -->
           <template v-if="selected.data.nodeType === 'start'">
             <div class="wf-form-item"><label>入参定义</label></div>
-            <div v-for="(p, i) in editConfig.inputs" :key="i" class="wf-rows">
-              <a-input v-model:value="p.key" placeholder="参数名，如 question" class="wf-row-grow" />
-              <!-- 必填：checkbox 文字禁换行（行内空间紧张时"必填"会被压成竖排） -->
-              <a-checkbox v-model:checked="p.required" class="wf-req-cb" title="运行时此入参必填">必填</a-checkbox>
-              <button class="app-btn ghost small wf-row-del" @click="editConfig.inputs.splice(i, 1)">删</button>
+            <!-- 名称/必填/删一行，类型/说明一行：460 抽屉一行塞五控件时说明框只剩几十像素，内容看不见 -->
+            <template v-for="(p, i) in editConfig.inputs" :key="i">
+              <div class="wf-rows wf-rows-tight">
+                <a-input v-model:value="p.key" placeholder="参数名，如 question" class="wf-row-grow" />
+                <!-- 必填：checkbox 文字禁换行（行内空间紧张时"必填"会被压成竖排） -->
+                <a-checkbox v-model:checked="p.required" class="wf-req-cb" title="运行时此入参必填">必填</a-checkbox>
+                <button class="app-btn ghost small wf-row-del" @click="editConfig.inputs.splice(i, 1)">删</button>
+              </div>
               <!-- 类型与说明（可选）：工作流挂为智能体工具时，入参 schema 由这两项生成；
                    缺省 string、说明缺省用参数名——存量工作流不填这两项，行为零变化 -->
-              <a-select v-model:value="p.type" class="wf-row-type" :options="INPUT_TYPES"
-                        placeholder="类型" size="small" allow-clear title="挂为智能体工具时的入参类型" />
-              <a-input v-model:value="p.desc" placeholder="给模型看的参数说明（可选）" class="wf-row-desc" />
-            </div>
+              <div class="wf-rows">
+                <a-select v-model:value="p.type" class="wf-row-type" :options="INPUT_TYPES"
+                          placeholder="类型" size="small" allow-clear title="挂为智能体工具时的入参类型" />
+                <a-input v-model:value="p.desc" placeholder="给模型看的参数说明（可选）" class="wf-row-desc" />
+              </div>
+            </template>
             <button class="app-btn ghost small" @click="editConfig.inputs.push({ key: '', required: true })">+ 添加入参</button>
             <div class="wf-hint">运行时填写；下游用 <code v-pre>{{start.参数名}}</code> 引用</div>
           </template>
