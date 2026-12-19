@@ -1,5 +1,11 @@
 # 项目记忆（WenQu）
 
+## 工作流入口（每次开发任务必走）
+
+**任何开发任务（新功能、修 bug、重构、调样式、文档、提交）开始前，必须先加载 `engineering-workflow` 技能**
+（`/Users/yuki/.zcode/skills/engineering-workflow/SKILL.md`），按它的「先做判断 → 按需读取 → 总流程」走；
+涉及重构必须完整读它的 `references/workflows/refactor.md`，不能只凭摘要动手。
+
 ## 环境约定
 - **本地 5801 端口 = 线上（生产）环境**：`web/package.json` 的 `npm run dev:prod` 以 `--proxy-target http://49.232.129.201/ai --web-base http://localhost:5801 --port 5801` 启动，Vite 跑在 5801，`/proxy` 指向线上后端 `http://49.232.129.201/ai`。因此浏览器打开 `localhost:5801` 的问答/会话/操作实际都打在线上，而非本地 8090/8091。涉及该端口的问答、改动、推送、数据操作一律按线上环境谨慎对待。
 - 线上服务器 SSH 别名 `wenqu`（ubuntu@49.232.129.201）；应用容器 `wen-qu`，实时日志 `/app/data/logs/wenqu.log`，会话归档 `/app/data/agentscope/session-archive`。
