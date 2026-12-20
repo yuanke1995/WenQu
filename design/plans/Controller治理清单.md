@@ -92,10 +92,10 @@
 - 实机验证：8091 隔离库：列表懒创建 implicit、详情、记忆读取、事项新增/更新/删除成功；记忆保存/更新/归档/文件/打开/删除/新建（无执行器、SSH 缺执行器）/绑定空参数错误文案与 200 包络保持。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A08 TenantController
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`5b593a51`）
 - 现状：512 行 / 33 端点；租户隔离/超管判断、品牌更新、autoApprove 配置归一化并直写、大量 Map 字段解析在 Controller；依赖字段 10 个。
-- 改造：租户权限与配置写入下沉 `TenantService`/管理服务；解析 helper 与 DTO 化一起收敛（错误返回形态逐端点核对）。
-- 实机验证点：租户列表/详情/用量、租户申请/审批/拒绝、成员与邀请、自动审批配置开关/域名归一化、品牌设置、跨租户权限拒绝。
+- 改造：拆 `service.tenant` 四类（AdminService / ApplyFacade / OpenInviteFacade / InviteFacade）+ `TenantAccessGuard`；Controller 288 行、依赖 10→4；请求体 Map 改 DTO（管理端合并 `TenantManageRequest` 控分散度，申请/送达/审批/驳回/邀请各 DTO）；移除 ArchitectureTest 超 8 依赖与 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库 + enterprise：清单/概览/详情/用量/落点清单、开通→套餐→品牌→启停→归档→恢复全链；自动开通保存归一化；公开申请→清单→进度→驳回→重提预填；开通邀请生成/列表/预览/撤销、租户邀请生成/列表/撤销、首登引导。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A09 KbApiController
 - [ ] 状态：待办
@@ -235,6 +235,7 @@
 | A05 | 2026-12-20 | 20212df1 | +807 / -395（Controller 625→441 含注解，新增 6 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：上传/列表/队列/统计、状态/标签/版本/重解析、删除→回收站→恢复→彻底删除、批量空操作与错误文案 | 移除 Checkstyle 冻结条目 |
 | A06 | 2026-12-20 | 7e7b381d | +786 / -442（Controller 582→240，新增 5 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库临时技能目录：查询、新建→更新→版本→启停→批量→下载→删除全链、内置只读、错误文案 | 拆复杂方法过 Checkstyle 复杂度闸；缺 query 参数 500 记遗留 |
 | A07 | 2026-12-20 | 258230de | +689 / -375（Controller 535→269，新增 4 服务 + 10 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：列表/详情/事项增改删全链、记忆读取；绑定/新建/归档/文件/删除/打开错误文案与包络 | 更新 ProjectItemControllerTest 装配；拆复杂方法过复杂度闸 |
+| A08 | 2026-12-20 | 5b593a51 | +619 / -243（Controller 512→288，新增 5 服务 + 8 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库 enterprise：租户全链、自动开通、申请→驳回、开通邀请、租户邀请、首登引导 | 合并 TenantManageRequest 控分散度；清理 ArchUnit/Checkstyle 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
