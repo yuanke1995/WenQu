@@ -8,6 +8,8 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.UserConfigMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Notification;
+import com.wenqu.ai.vo.notify.NotificationListVo;
+import com.wenqu.ai.vo.notify.NotificationRowVo;
 import com.wenqu.ai.model.TenantRequest;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.UserConfig;
@@ -395,8 +397,8 @@ public class NotificationService {
      * @param cursor     游标（已加载条数 offset；首屏传 0）
      * @return {items, nextCursor, hasMore, total, unreadCount}；unreadCount 为该用户总未读（不受筛选影响）
      */
-    public Map<String, Object> list(String uid, int limit, String type, List<String> types,
-                                    Boolean unreadOnly, String q, long cursor) {
+    public NotificationListVo list(String uid, int limit, String type, List<String> types,
+                                   Boolean unreadOnly, String q, long cursor) {
         int n = Math.max(1, Math.min(limit <= 0 ? 50 : limit, LIST_MAX_LIMIT));
         // 多取 1 条判断是否还有下一页
         LambdaQueryWrapper<Notification> w = baseWrap(uid, type, types, unreadOnly, q);
@@ -407,13 +409,20 @@ public class NotificationService {
         if (hasMore) rows = rows.subList(0, n);
         enrichActionable(rows);
         long total = notificationMapper.selectCount(baseWrap(uid, type, types, unreadOnly, q));
-        Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("items", rows);
-        out.put("nextCursor", hasMore ? (Math.max(0L, cursor) + n) : null);
-        out.put("hasMore", hasMore);
-        out.put("total", total);
-        out.put("unreadCount", unreadCount(uid));
-        return out;
+        return new NotificationListVo(
+                rows.stream().map(NotificationService::rowVo).toList(),
+                hasMore ? (Math.max(0L, cursor) + n) : null,
+                hasMore,
+                total,
+                unreadCount(uid));
+    }
+
+    /** 通知实体 → 视图（actionable 为空时不出现该键，与改造前一致）。 */
+    private static NotificationRowVo rowVo(Notification n) {
+        return new NotificationRowVo(
+                n.getId(), n.getUid(), n.getType(), n.getTitle(), n.getContent(),
+                n.getRefType(), n.getRefId(), n.getRefSub(), n.getHitCount(), n.getDedupKey(),
+                n.getReadFlag(), n.getReadTime(), n.getCreateTime(), n.getActionable());
     }
 
     /** 各类型未读计数（铃铛/通知中心的筛选角标用）；返回 {类型: 未读数} */

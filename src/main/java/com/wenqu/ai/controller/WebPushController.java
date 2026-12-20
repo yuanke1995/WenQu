@@ -5,6 +5,11 @@ import com.wenqu.ai.dto.WebPushSubscribeRequest;
 import com.wenqu.ai.dto.WebPushUnsubscribeRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.webpushapi.WebPushWebService;
+import com.wenqu.ai.vo.notify.WebPushConfigVo;
+import com.wenqu.ai.vo.notify.WebPushKeysVo;
+import com.wenqu.ai.vo.notify.WebPushSubscribeVo;
+import com.wenqu.ai.vo.notify.WebPushTestVo;
+import com.wenqu.ai.vo.notify.WebPushUnsubscribeVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,7 +33,7 @@ public class WebPushController {
             + "给浏览器的 applicationServerKey（base64url）。未配置时 publicKey 为 null，前端不该尝试订阅")
     @Permission("webpush:manage")
     @GetMapping("/config")
-    public ResultJson config() {
+    public ResultJson<WebPushConfigVo> config() {
         return webService.config();
     }
 
@@ -36,7 +41,7 @@ public class WebPushController {
             + "归属跟着当前登录用户走（同一浏览器换账号登录不会收到上一个人的通知）")
     @Permission("webpush:manage")
     @PostMapping("/subscribe")
-    public ResultJson subscribe(@RequestBody WebPushSubscribeRequest body, HttpServletRequest request) {
+    public ResultJson<WebPushSubscribeVo> subscribe(@RequestBody WebPushSubscribeRequest body, HttpServletRequest request) {
         return webService.subscribe(body, request);
     }
 
@@ -44,7 +49,7 @@ public class WebPushController {
             + "只删本人名下那一行，别人的地址删不动")
     @Permission("webpush:manage")
     @PostMapping("/unsubscribe")
-    public ResultJson unsubscribe(@RequestBody WebPushUnsubscribeRequest body) {
+    public ResultJson<WebPushUnsubscribeVo> unsubscribe(@RequestBody WebPushUnsubscribeRequest body) {
         return webService.unsubscribe(body);
     }
 
@@ -52,7 +57,7 @@ public class WebPushController {
             + "（同步发送，点一下就知道成不成）")
     @Permission("webpush:manage")
     @PostMapping("/test")
-    public ResultJson test() {
+    public ResultJson<WebPushTestVo> test() {
         return webService.test();
     }
 
@@ -60,7 +65,7 @@ public class WebPushController {
             + "贴进 .env 的 AI_VAPID_PUBLIC_KEY / AI_VAPID_PRIVATE_KEY 并重启；多副本必须同一对")
     @Permission("webpush:manage")
     @PostMapping("/keys")
-    public ResultJson keys(HttpServletRequest request) {
+    public ResultJson<WebPushKeysVo> keys(HttpServletRequest request) {
         return webService.keys(request);
     }
 }

@@ -3,6 +3,8 @@ package com.wenqu.ai.controller;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.mailapi.MailWebService;
+import com.wenqu.ai.vo.notify.MailDeliveryRowVo;
+import com.wenqu.ai.vo.notify.MailTestVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -33,14 +35,14 @@ public class MailController {
             description = "发到当前管理员自己的邮箱（个人资料里配置的 email）；失败原因直接返回，便于当场排 SMTP")
     @Permission("config:manage")
     @PostMapping("/test")
-    public ResultJson test() {
+    public ResultJson<MailTestVo> test() {
         return webService.test();
     }
 
     @Operation(summary = "邮件投递台账", description = "status 可选 pending/success/exhausted/skipped；按时间倒序，默认 50 条")
     @Permission("config:read")
     @GetMapping("/deliveries")
-    public ResultJson<List<Map<String, Object>>> deliveries(
+    public ResultJson<List<MailDeliveryRowVo>> deliveries(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "limit", required = false, defaultValue = "50") int limit) {
         return webService.deliveries(status, limit);

@@ -9,6 +9,13 @@ import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.MailDispatchService;
 import com.wenqu.ai.service.NotificationService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.notify.NotificationCountsVo;
+import com.wenqu.ai.vo.notify.NotificationDeletedVo;
+import com.wenqu.ai.vo.notify.NotificationListVo;
+import com.wenqu.ai.vo.notify.NotificationPreferencesSavedVo;
+import com.wenqu.ai.vo.notify.NotificationPreferencesVo;
+import com.wenqu.ai.vo.notify.NotificationUnreadVo;
+import com.wenqu.ai.vo.notify.NotificationUpdatedVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,62 +32,63 @@ public class NotificationWebService {
     private final MailDispatchService mailDispatch;
     private final UserMapper userMapper;
 
-    public ResultJson list(int limit, String type, String types, String q,
-                           Boolean unreadOnly, long cursor) {
+    public ResultJson<NotificationListVo> list(int limit, String type, String types, String q,
+                                               Boolean unreadOnly, long cursor) {
         return ResultJson.ok(notificationService.list(RequestUser.uid(), limit, type,
                 parseTypes(types), unreadOnly, parseKeyword(q), cursor));
     }
 
-    public ResultJson unreadCount() {
-        return ResultJson.ok(Map.of("count", notificationService.unreadCount(RequestUser.uid())));
+    public ResultJson<NotificationUnreadVo> unreadCount() {
+        return ResultJson.ok(new NotificationUnreadVo(notificationService.unreadCount(RequestUser.uid())));
     }
 
-    public ResultJson counts() {
-        Map<String, Long> counts = notificationService.countsByType(RequestUser.uid());
-        return ResultJson.ok(Map.of("counts", counts, "unread", notificationService.unreadCount(RequestUser.uid())));
+    public ResultJson<NotificationCountsVo> counts() {
+        return ResultJson.ok(new NotificationCountsVo(
+                notificationService.countsByType(RequestUser.uid()),
+                notificationService.unreadCount(RequestUser.uid())));
     }
 
-    public ResultJson markRead(NotificationIdsRequest body) {
+    public ResultJson<NotificationUpdatedVo> markRead(NotificationIdsRequest body) {
         List<String> ids = idsOf(body == null ? null : body.getIds());
-        return ResultJson.ok(Map.of("updated", notificationService.markRead(RequestUser.uid(), ids)));
+        return ResultJson.ok(new NotificationUpdatedVo(notificationService.markRead(RequestUser.uid(), ids)));
     }
 
-    public ResultJson markAllRead() {
-        return ResultJson.ok(Map.of("updated", notificationService.markAllRead(RequestUser.uid())));
+    public ResultJson<NotificationUpdatedVo> markAllRead() {
+        return ResultJson.ok(new NotificationUpdatedVo(notificationService.markAllRead(RequestUser.uid())));
     }
 
-    public ResultJson markUnread(NotificationIdsRequest body) {
+    public ResultJson<NotificationUpdatedVo> markUnread(NotificationIdsRequest body) {
         List<String> ids = idsOf(body == null ? null : body.getIds());
-        return ResultJson.ok(Map.of("updated", notificationService.markUnread(RequestUser.uid(), ids)));
+        return ResultJson.ok(new NotificationUpdatedVo(notificationService.markUnread(RequestUser.uid(), ids)));
     }
 
-    public ResultJson delete(NotificationIdsRequest body) {
+    public ResultJson<NotificationDeletedVo> delete(NotificationIdsRequest body) {
         List<String> ids = idsOf(body == null ? null : body.getIds());
-        return ResultJson.ok(Map.of("deleted", notificationService.delete(RequestUser.uid(), ids)));
+        return ResultJson.ok(new NotificationDeletedVo(notificationService.delete(RequestUser.uid(), ids)));
     }
 
-    public ResultJson clear(NotificationClearRequest body) {
+    public ResultJson<NotificationDeletedVo> clear(NotificationClearRequest body) {
         String scope = body == null ? "all" : body.effectiveScope();
-        return ResultJson.ok(Map.of("deleted", notificationService.clear(RequestUser.uid(), scope)));
+        return ResultJson.ok(new NotificationDeletedVo(notificationService.clear(RequestUser.uid(), scope)));
     }
 
-    public ResultJson getPreferences() {
+    public ResultJson<NotificationPreferencesVo> getPreferences() {
         User u = userMapper.selectById(RequestUser.uid());
-        return ResultJson.ok(Map.of(
-                "mutedTypes", notificationService.getMutedTypes(RequestUser.uid()),
-                "mailTypes", mailDispatch.getSelfMailTypes(RequestUser.uid()),
-                "mailEnabled", mailDispatch.enabled(),
-                "email", u == null || u.getEmail() == null ? "" : u.getEmail()));
+        return ResultJson.ok(new NotificationPreferencesVo(
+                notificationService.getMutedTypes(RequestUser.uid()),
+                mailDispatch.getSelfMailTypes(RequestUser.uid()),
+                mailDispatch.enabled(),
+                u == null || u.getEmail() == null ? "" : u.getEmail()));
     }
 
-    public ResultJson savePreferences(NotificationPreferencesRequest body) {
+    public ResultJson<NotificationPreferencesSavedVo> savePreferences(NotificationPreferencesRequest body) {
         List<String> muted = idsOf(body == null ? null : body.getMutedTypes());
         notificationService.setMutedTypes(RequestUser.uid(), muted);
         List<String> mail = idsOf(body == null ? null : body.getMailTypes());
         mailDispatch.setSelfMailTypes(RequestUser.uid(), mail);
-        return ResultJson.ok(Map.of(
-                "mutedTypes", notificationService.getMutedTypes(RequestUser.uid()),
-                "mailTypes", mailDispatch.getSelfMailTypes(RequestUser.uid())));
+        return ResultJson.ok(new NotificationPreferencesSavedVo(
+                notificationService.getMutedTypes(RequestUser.uid()),
+                mailDispatch.getSelfMailTypes(RequestUser.uid())));
     }
 
     private static List<String> idsOf(Object raw) {

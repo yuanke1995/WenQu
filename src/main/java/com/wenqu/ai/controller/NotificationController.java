@@ -6,6 +6,13 @@ import com.wenqu.ai.dto.NotificationPreferencesRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.notificationapi.NotificationWebService;
+import com.wenqu.ai.vo.notify.NotificationCountsVo;
+import com.wenqu.ai.vo.notify.NotificationDeletedVo;
+import com.wenqu.ai.vo.notify.NotificationListVo;
+import com.wenqu.ai.vo.notify.NotificationPreferencesSavedVo;
+import com.wenqu.ai.vo.notify.NotificationPreferencesVo;
+import com.wenqu.ai.vo.notify.NotificationUnreadVo;
+import com.wenqu.ai.vo.notify.NotificationUpdatedVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +42,7 @@ public class NotificationController {
             "返回 {items:[通知], nextCursor, hasMore, total, unreadCount}")
     @Permission("self:notification")
     @GetMapping("/list")
-    public ResultJson list(@RequestParam(value = "limit", defaultValue = "50") int limit,
+    public ResultJson<NotificationListVo> list(@RequestParam(value = "limit", defaultValue = "50") int limit,
                            @RequestParam(value = "type", required = false) String type,
                            @RequestParam(value = "types", required = false) String types,
                            @RequestParam(value = "q", required = false) String q,
@@ -47,49 +54,49 @@ public class NotificationController {
     @Operation(summary = "未读数", description = "当前用户未读通知条数（铃铛 Badge 轮询用）")
     @Permission("self:notification")
     @GetMapping("/unread-count")
-    public ResultJson unreadCount() {
+    public ResultJson<NotificationUnreadVo> unreadCount() {
         return webService.unreadCount();
     }
 
     @Operation(summary = "各类型未读计数", description = "返回 {counts:{类型:未读数}, unread:总未读}；通知中心筛选角标用")
     @Permission("self:notification")
     @GetMapping("/counts")
-    public ResultJson counts() {
+    public ResultJson<NotificationCountsVo> counts() {
         return webService.counts();
     }
 
     @Operation(summary = "标记已读", description = "body: {ids:[通知ID]}；只影响属于自己的未读通知")
     @Permission("self:notification")
     @PostMapping("/read")
-    public ResultJson markRead(@RequestBody NotificationIdsRequest body) {
+    public ResultJson<NotificationUpdatedVo> markRead(@RequestBody NotificationIdsRequest body) {
         return webService.markRead(body);
     }
 
     @Operation(summary = "全部已读", description = "当前用户全部未读通知标记已读")
     @Permission("self:notification")
     @PostMapping("/read-all")
-    public ResultJson markAllRead() {
+    public ResultJson<NotificationUpdatedVo> markAllRead() {
         return webService.markAllRead();
     }
 
     @Operation(summary = "标记未读", description = "body: {ids:[通知ID]}；只把属于自己的已读通知改回未读")
     @Permission("self:notification")
     @PostMapping("/unread")
-    public ResultJson markUnread(@RequestBody NotificationIdsRequest body) {
+    public ResultJson<NotificationUpdatedVo> markUnread(@RequestBody NotificationIdsRequest body) {
         return webService.markUnread(body);
     }
 
     @Operation(summary = "删除通知", description = "body: {ids:[通知ID]}；只删除属于自己的通知")
     @Permission("self:notification")
     @PostMapping("/delete")
-    public ResultJson delete(@RequestBody NotificationIdsRequest body) {
+    public ResultJson<NotificationDeletedVo> delete(@RequestBody NotificationIdsRequest body) {
         return webService.delete(body);
     }
 
     @Operation(summary = "清空通知", description = "body: {scope:'all'|'read'}；all=清空全部，read=仅清已读；都只清自己的")
     @Permission("self:notification")
     @PostMapping("/clear")
-    public ResultJson clear(@RequestBody NotificationClearRequest body) {
+    public ResultJson<NotificationDeletedVo> clear(@RequestBody NotificationClearRequest body) {
         return webService.clear(body);
     }
 
@@ -97,7 +104,7 @@ public class NotificationController {
             description = "返回本用户已静音的通知类型、已开启邮件提醒的类型，以及平台邮件通道是否开启")
     @Permission("self:notification")
     @GetMapping("/preferences")
-    public ResultJson getPreferences() {
+    public ResultJson<NotificationPreferencesVo> getPreferences() {
         return webService.getPreferences();
     }
 
@@ -105,7 +112,7 @@ public class NotificationController {
             description = "body: {mutedTypes:[类型常量...], mailTypes:[类型常量...]}；空数组=不静音/不收邮件")
     @Permission("self:notification")
     @PutMapping("/preferences")
-    public ResultJson savePreferences(@RequestBody NotificationPreferencesRequest body) {
+    public ResultJson<NotificationPreferencesSavedVo> savePreferences(@RequestBody NotificationPreferencesRequest body) {
         return webService.savePreferences(body);
     }
 }

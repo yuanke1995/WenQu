@@ -272,9 +272,12 @@
 - [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 110 份快照（认证 4 + 用户 24 + 角色 28 + 部门 4 + 认证源 18 + API Key 15 + 服务账号 8 + 凭据 5 + 加入 2 + OIDC/SAML 3 端点）改造前后**逐字段 0 差异**（`module` 列与随机令牌哈希除外）；真实数据回归：登录/品牌/me、用户建改批删+有效授权、角色建删+权限+概览、API Key 建列洞察删、凭据建删、服务账号建角色删全链通过。
 
 ### R13 [P2] 通知 / 邮件 / WebPush 域
-- [ ] 范围：`NotificationController` 10、`MailController` 2（1 Map + 1 RJ）、`WebPushController` 5（3 处 Map.of）；`NotificationWebService`(10)、`NotificationService`、`MailWebService`、`WebPushNotifier`(3)。
-- [ ] VO：`NotificationRowVo`、`NotificationListVo`、`NotificationCountsVo`、`NotificationPreferencesVo`、`MailDeliveryRowVo`、`WebPushSubscribeVo`、`WebPushDeviceVo`、`WebPushTestVo`、`WebPushKeysVo`。
-- [ ] 验收：通知列表/未读/计数/已读/清空/偏好、邮件投递记录、WebPush 订阅/退订/测试/公钥、设备列表。
+- [x] 范围：`NotificationController` 10、`MailController` 2（1 Map + 1 RJ）、`WebPushController` 5（3 处 Map.of）；`NotificationWebService`(10)、`NotificationService`、`MailWebService`、`WebPushNotifier`(3)。
+- [x] 落地：新增 `vo.notify` 17 个 VO——通知行/列表（游标）/未读数/类型计数/标记结果/删除结果/偏好与保存回显；邮件测试结果与投递台账行；WebPush 配置/设备/订阅/退订/逐设备测试结果/测试汇总/VAPID 密钥。
+- [x] 落点：`NotificationService.list`（新增行视图映射）、`NotificationWebService` 10 端点、`MailWebService` 2 端点、`WebPushWebService` 5 端点、`WebPushNotifier`（`listDevices`/`sendTest`/`generateKeys`）；3 个 Controller 全部补齐泛型。
+- [x] 形状要点（快照抓出后修正）：`NotificationListVo.nextCursor` 没有更多时为 null 但**键必须出现** → 去掉该类级 `NON_NULL`；`NotificationRowVo.actionable` 仍按非空（非待处理类通知原本就没有该键）。
+- [x] 保留动态结构：无（本域返回体全部为固定形状）。
+- [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 20 份快照（通知 12 + 邮件 3 + WebPush 5 端点）改造前后**键集合与形状 0 差异**（`mutedTypes` 因基线脚本重复跑过一次偏好保存而有状态残留，键集合一致）；真实数据回归：通知列表/未读/计数/偏好读写/已读/删除/清空、邮件台账、WebPush 配置/订阅（设备落地）/测试（未配密钥走 failed 分支）/退订/密钥生成全链通过。
 
 ### R14 [P2] 配置 / 定时任务 / 索引运维 / 小工具面
 - [ ] 范围：`ConfigController` 8、`ScheduledJobController` 14、`ScheduleController` 4、`SearchIndexController` 3、`UsageStatsController` 1、`DescCacheController` 3、`ThinkLevelController` 2、`ToolInventoryController` 1、`SandboxToolCallbackController` 1；`ConfigAdminFacade`、`ConfigService`(6)/`ConfigSchemaService`、`ScheduledJobWebService`(14)/`ScheduledJobService`(11)、`ScheduleCenter`(2)/`ScheduleAdminService`、`searchindexapi`、`UsageStatsService`(2)、`ImageDescCache`、`ThinkPreferenceService`、`ToolInventoryService`(2)、`Sandboxtoolapi`(1)。

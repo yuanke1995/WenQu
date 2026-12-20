@@ -9,6 +9,9 @@ import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.WebPushSubscriptionMapper;
 import com.wenqu.ai.model.WebPushSubscription;
+import com.wenqu.ai.vo.notify.WebPushDeviceVo;
+import com.wenqu.ai.vo.notify.WebPushKeysVo;
+import com.wenqu.ai.vo.notify.WebPushTestResultVo;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -133,15 +136,14 @@ public class WebPushNotifier {
     }
 
     /** 生成一对 VAPID 密钥（只回显，不落库不落盘）：管理员贴进 .env 用 */
-    public Map<String, Object> generateKeys() {
+    public WebPushKeysVo generateKeys() {
         VapidKeys k = VapidKeys.generate();
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("publicKey", k.getX509PublicKey());
-        out.put("privateKey", k.getPkcs8PrivateKey());
-        out.put("subject", subject());
-        out.put("envHint", "AI_VAPID_PUBLIC_KEY / AI_VAPID_PRIVATE_KEY 各贴一行，多副本必须同一对；"
-                + "注意这是 X509/PKCS8 的 base64url，与 npx web-push 给的裸公钥编码不同，不能混用");
-        return out;
+        return new WebPushKeysVo(
+                k.getX509PublicKey(),
+                k.getPkcs8PrivateKey(),
+                subject(),
+                "AI_VAPID_PUBLIC_KEY / AI_VAPID_PRIVATE_KEY 各贴一行，多副本必须同一对；"
+                        + "注意这是 X509/PKCS8 的 base64url，与 npx web-push 给的裸公钥编码不同，不能混用");
     }
 
     /**
@@ -234,17 +236,13 @@ public class WebPushNotifier {
     }
 
     /** 本人已订阅的设备列表（不回 endpoint——那串地址本身就是能发消息的凭证） */
-    public List<Map<String, Object>> listDevices(String uid) {
+    public List<WebPushDeviceVo> listDevices(String uid) {
         List<WebPushSubscription> rows = mapper.selectList(new LambdaQueryWrapper<WebPushSubscription>()
                 .eq(WebPushSubscription::getUid, uid).orderByDesc(WebPushSubscription::getUpdateTime));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<WebPushDeviceVo> out = new ArrayList<>();
         for (WebPushSubscription r : rows) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("userAgent", r.getUserAgent());
-            m.put("failCount", r.getFailCount());
-            m.put("createTime", r.getCreateTime());
-            m.put("updateTime", r.getUpdateTime());
-            out.add(m);
+            out.add(new WebPushDeviceVo(r.getUserAgent(), r.getFailCount(),
+                    r.getCreateTime(), r.getUpdateTime()));
         }
         return out;
     }
@@ -286,23 +284,19 @@ public class WebPushNotifier {
      * 给本人所有设备发一条测试推送，逐台回报结果（设置页那颗「发一条测试」用）。
      * 同步发送：调用方要点一下就知道成不成，异步的话界面只能显示「已提交」而看不出所以然。
      */
-    public List<Map<String, Object>> sendTest(String uid) {
+    public List<WebPushTestResultVo> sendTest(String uid) {
         List<WebPushSubscription> rows = mapper.selectList(new LambdaQueryWrapper<WebPushSubscription>()
                 .eq(WebPushSubscription::getUid, uid));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<WebPushTestResultVo> out = new ArrayList<>();
         String payload = payload("test", "问渠的测试推送",
                 enabled() ? "看到这条，说明这台设备能收到通知了" : "平台开关未开启，这条来自手动测试",
                 null, null, null, "test-" + System.currentTimeMillis());
         for (WebPushSubscription row : rows) {
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("userAgent", row.getUserAgent());
             try {
-                r.put("result", sendOne(row, payload, "test"));
+                out.add(new WebPushTestResultVo(row.getUserAgent(), sendOne(row, payload, "test"), null));
             } catch (Exception e) {
-                r.put("result", "failed");
-                r.put("error", e.getMessage());
+                out.add(new WebPushTestResultVo(row.getUserAgent(), "failed", e.getMessage()));
             }
-            out.add(r);
         }
         return out;
     }
