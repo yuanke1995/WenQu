@@ -54,10 +54,11 @@
 - 遗留发现：`/v1/responses` 的 `input` 数组分支用 `rawInput instanceof JSONArray`，但 Jackson 反序列化下为 `ArrayList`，数组输入实际恒报「必须有一条 user 消息」（Doc 同源写法在 OpenAiEmbeddingsController 也待核）；重构保持原行为，另立项修。
 
 ### A02 OpenAiEmbeddingsController
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`746fa781`）
 - 现状：258 行 / 2 端点；单端点约 130 行：解析、限频、token 上限、维度/编码、float32→Base64、usage 计量全在 Controller。
-- 改造：抽 `OpenAiEmbeddingService`（保留 OpenAI 错误体与计量口径）；Controller 只做请求映射。
-- 实机验证点：`POST /api/ai/v1/embeddings`（单条/批量、base64/float、dimensions、中文文本）、`GET /api/ai/v1/models/embeddings`、429/400/401 错误形状；API Key 用量。
+- 改造：已拆为 `OpenAiEmbeddingService`（262 行，编排/校验/调用/计量）、`OpenAiEmbeddingCodec`（25 行，base64 编码）；`requestApiKeyId` 与错误体收进 `OpenAiCompatProtocol` 供 A01/A02 共用；Controller 54 行只做路由；移除 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：`GET /v1/models/embeddings` 返回可用清单；`POST /v1/embeddings` 单条 float（dimension=4）与 base64+dimensions=8（解码 8 个 float 正确）通过 mock OpenAI 网关；真实供应商失败（硅基流动 Token invalid、百炼额度不足）返回 502 api_error 文案不变；缺 model/非法引用/缺 input/坏类型/空数组 400、缺 embedding scope 403、坏 Key 401；usage 台账按 api_key_id 落 2 行。`mvn verify` 653 测全绿、Checkstyle 0 违规。
+- 遗留发现：input 数组分支同样用 `raw instanceof JSONArray`，在本栈 Jackson 反序列化下实际为 `ArrayList`，数组输入仍报「input 必填」（与 A01 responses 同源，重构保持原行为，另立项修）。
 
 ### A03 RetrievalDebugController
 - [ ] 状态：待办
@@ -226,9 +227,10 @@
 | 项 | 完成日期 | Commit | 代码净变化（+/-） | mvn verify | 实机验证摘要 | 备注 |
 |---|---|---|---|---|---|---|
 | A01 | 2026-12-20 | eda2be11 | +990 / -741（生产 +249，拆 3 个职责类） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库+glm-5.4：chat 非流式/流式、responses 非流式/流式、历史+tools、6 类错误体、401/403、usage 台账、临时会话软删 | 存量 bug：responses input 数组分支不可用、sync responses 未 forgetSseChannel |
+| A02 | 2026-12-20 | 746fa781 | +313 / -231（Controller 258→54，新增 service+codec） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：模型清单、单条/base64+dimensions（mock 网关）、真实供应商 502 文案、400/401/403、usage 台账 | 存量 bug：embeddings input 数组分支同源不可用 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
 
-- **A01 实机发现（存量，未改）**：`/v1/responses` 的 `input` 数组分支用 `rawInput instanceof JSONArray`，Jackson 反序列化下实际为 `ArrayList`，数组输入恒报「input 里必须有一条 user 消息作为本轮提问」；同源 `OpenAiEmbeddingsController` 的 `raw instanceof JSONArray` 分支在 A02 核实。修法应兼容 `List`/`JSONArray` 并补契约测试。
+- **A01/A02 实机发现（存量，未改）**：`/v1/responses` 的 `input` 数组分支与 `/v1/embeddings` 的 `input` 数组分支都用 `raw instanceof JSONArray`，Jackson 反序列化下实际为 `ArrayList`，数组输入分别恒报「input 里必须有一条 user 消息」/「input 必填：字符串或字符串数组」；修法应兼容 `List`/`JSONArray` 并补契约测试。
 - **A01 静态发现（存量，未改）**：`/v1/responses` 非流式路径使用 `CollectingSseEmitter` 后未调用 `ChatRunRuntime.forgetSseChannel`（chat sync 路径有），存在 ACTIVE_SSE/看门狗句柄残留；重构按「行为不变」保留，需另行修复。
