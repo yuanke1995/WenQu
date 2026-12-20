@@ -75,7 +75,6 @@ class ArchitectureTest {
                         "NotificationController",
                         "OpenApiMeController",
                         "QaController",
-                        "RetrievalDebugController",
                         "ShareController"));
     }
 
@@ -87,7 +86,6 @@ class ArchitectureTest {
                 Set.of(
                         "KnowledgeBaseController",
                         "KnowledgeController",
-                        "RetrievalDebugController",
                         "ShareController",
                         "TenantController"));
     }
