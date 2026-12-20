@@ -110,7 +110,6 @@
     <suppress files="[\\/]controller[\\/]ConfigController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]EvaluationController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]IdentityAdminController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]KbApiController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]KnowledgeBaseController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ManualController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]MarketController\.java\z" checks="ClassFanOutComplexity"/>
