@@ -1,6 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.service.SessionProcService;
+import com.wenqu.ai.service.sessionprocapi.SessionProcWebService;
 import com.wenqu.ai.util.RequestUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,7 @@ class SessionProcControllerTest {
     @BeforeEach
     void setUp() {
         procService = mock(SessionProcService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new SessionProcController(procService)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new SessionProcController(new SessionProcWebService(procService))).build();
         RequestUser.set("u1", null, "user");
     }
 
