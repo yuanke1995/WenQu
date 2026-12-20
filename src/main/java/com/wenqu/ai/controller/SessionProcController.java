@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.wenqu.ai.vo.session.SessionProcKillVo;
+import com.wenqu.ai.vo.session.SessionProcListVo;
+import com.wenqu.ai.vo.session.SessionProcLiveVo;
 /** 会话后台进程：本类只做 HTTP 路由与 DTO 绑定；逻辑在 service.sessionprocapi.SessionProcWebService。 */
 @RestController
 @RequestMapping("/api/ai/session/procs")
@@ -28,14 +31,14 @@ public class SessionProcController {
             + "sides 里分别给 available/reason，读不到不会退成「没有进程」")
     @Permission("sandbox:read")
     @GetMapping
-    public ResultJson list(@RequestParam("sessionId") String sessionId) {
+    public ResultJson<SessionProcListVo> list(@RequestParam("sessionId") String sessionId) {
         return webService.list(sessionId);
     }
 
     @Operation(summary = "各会话后台进程数", description = "两路汇总；partial=true 表示本轮没扫全，结果只多不少")
     @Permission("sandbox:read")
     @GetMapping("/live")
-    public ResultJson live() {
+    public ResultJson<SessionProcLiveVo> live() {
         return webService.live();
     }
 
@@ -43,7 +46,7 @@ public class SessionProcController {
             + "按标记里编的会话再验一次归属，跨会话停不动")
     @Permission("sandbox:run")
     @PostMapping("/kill")
-    public ResultJson kill(@RequestBody SessionProcKillRequest body) {
+    public ResultJson<SessionProcKillVo> kill(@RequestBody SessionProcKillRequest body) {
         return webService.kill(body);
     }
 
@@ -51,7 +54,7 @@ public class SessionProcController {
             + "沙盒侧只停本会话自己起的（同容器里别的会话不动）")
     @Permission("sandbox:run")
     @PostMapping("/killAll")
-    public ResultJson killAll(@RequestBody SessionProcKillAllRequest body) {
+    public ResultJson<SessionProcKillVo> killAll(@RequestBody SessionProcKillAllRequest body) {
         return webService.killAll(body);
     }
 }

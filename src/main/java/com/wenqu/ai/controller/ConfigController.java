@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+import com.wenqu.ai.vo.config.ConfigKeywordVo;
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
 /**
  * 模型配置接口（配置界面）。
  * <p>
@@ -43,14 +45,14 @@ public class ConfigController {
     @Operation(summary = "获取全量配置", description = "获取所有模型配置项（分组展示 + editable 标记；apiKey 脱敏显示）")
     @Permission("config:read")
     @GetMapping
-    public ResultJson getConfig() {
+    public ResultJson<Map<String, Object>> getConfig() {
         return adminFacade.getConfig();
     }
 
     @Operation(summary = "获取配置字段定义", description = "面板、字段（类型/范围/默认值/条件显隐/文案）")
     @Permission("config:read")
     @GetMapping("/schema")
-    public ResultJson schema() {
+    public ResultJson<Map<String, Object>> schema() {
         return adminFacade.schema();
     }
 
@@ -72,14 +74,14 @@ public class ConfigController {
     @Operation(summary = "获取前端运行时配置",
             description = "文档上传大小上限/支持格式、排障显示开关（chat.retrievalDebugEnabled）等（前端用，与后端业务配置一致）")
     @GetMapping("/public")
-    public ResultJson publicConfig() {
+    public ResultJson<Map<String, Object>> publicConfig() {
         return publicService.publicConfig();
     }
 
     @Operation(summary = "探测 Meilisearch", description = "强制探测 Meilisearch /health，返回 available 供前端切换引擎前校验")
     @Permission("config:read")
     @GetMapping("/keyword/check")
-    public ResultJson checkKeyword() {
+    public ResultJson<ConfigKeywordVo> checkKeyword() {
         return adminFacade.checkKeyword();
     }
 
@@ -87,7 +89,7 @@ public class ConfigController {
             + "group=chat|vision|embedding|rerank|keyword|sandbox|webSearch；返回 {available, latencyMs, detail}")
     @Permission("config:manage")
     @PostMapping("/probe")
-    public ResultJson probe(
+    public ResultJson<ProviderProbeVo> probe(
             @Parameter(description = "{\"group\":\"chat\",\"baseUrl\":\"..\",\"apiKey\":\"..\",\"model\":\"..\",\"path\":\"..\"}")
             @RequestBody ConfigProbeRequest body) {
         return adminFacade.probe(body);
@@ -97,7 +99,7 @@ public class ConfigController {
             + "提交里出现字段定义外的键时整笔拒绝（400 并点名该键），不会保存一半再返回成功")
     @Permission("config:manage")
     @PutMapping
-    public ResultJson updateConfig(
+    public ResultJson<Map<String, String>> updateConfig(
             @Parameter(description = "{\"chat\": {\"turnResumeWindowMinutes\": \"30\"}, \"session\": {\"maxHistory\": \"20\"}}")
             @RequestBody ConfigUpdateRequest body) {
         return adminFacade.updateConfig(body);
@@ -106,7 +108,7 @@ public class ConfigController {
     @Operation(summary = "恢复分组默认值", description = "将指定配置分组（chat/vision/chunk/parse/upload/retrieval/rerank/keyword/context/ratelimit）恢复为出厂默认。不触碰 embedding 组与各模型 API Key，防止误触发全量重嵌入/误清密钥")
     @Permission("config:manage")
     @PostMapping("/reset")
-    public ResultJson resetGroup(@Parameter(description = "{\"groups\": [\"chat\"]}")
+    public ResultJson<Map<String, String>> resetGroup(@Parameter(description = "{\"groups\": [\"chat\"]}")
                                  @RequestBody ConfigResetRequest body) {
         return adminFacade.resetGroup(body);
     }

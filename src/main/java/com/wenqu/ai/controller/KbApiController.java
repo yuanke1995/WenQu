@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Map;
 /**
  * 知识库对外 API（v1 命名空间）：检索（只读）+ 库管理（读/写按 scope 分层）。
  * <p>
@@ -40,7 +41,7 @@ public class KbApiController {
                     + "API Key 需开通 kb.read scope")
     @OpenApi(scope = OpenApiScopes.KB_READ, summary = "知识检索（混合检索直通）")
     @PostMapping("/api/ai/v1/retrieval")
-    public ResultJson retrieval(@RequestBody KbRetrievalRequest body) {
+    public ResultJson<Map<String, Object>> retrieval(@RequestBody KbRetrievalRequest body) {
         return queryService.retrieval(body);
     }
 
@@ -49,7 +50,7 @@ public class KbApiController {
                     + "含每库文档数。API Key 需 kb.read")
     @OpenApi(scope = OpenApiScopes.KB_READ, summary = "知识库列表")
     @GetMapping("/api/ai/v1/kbs")
-    public ResultJson listKbs() {
+    public ResultJson<Map<String, Object>> listKbs() {
         return queryService.listKbs();
     }
 
@@ -57,7 +58,7 @@ public class KbApiController {
             description = "仅可见库可查（不可见按不存在处理，不泄露存在性）。返回字段为对外精简视图。API Key 需 kb.read")
     @OpenApi(scope = OpenApiScopes.KB_READ, summary = "知识库详情")
     @GetMapping("/api/ai/v1/kbs/{id}")
-    public ResultJson getKb(@PathVariable("id") String id) {
+    public ResultJson<Map<String, Object>> getKb(@PathVariable("id") String id) {
         return queryService.getKb(id);
     }
 
@@ -66,7 +67,7 @@ public class KbApiController {
                     + "API Key 需 kb.read")
     @OpenApi(scope = OpenApiScopes.KB_READ, summary = "知识库文档列表与解析进度")
     @GetMapping("/api/ai/v1/kbs/{id}/documents")
-    public ResultJson listDocs(@PathVariable("id") String id) {
+    public ResultJson<Map<String, Object>> listDocs(@PathVariable("id") String id) {
         return queryService.listDocs(id);
     }
 
@@ -76,7 +77,7 @@ public class KbApiController {
                     + "创建人=Key 签发人。API Key 需 kb.write")
     @OpenApi(scope = OpenApiScopes.KB_WRITE, summary = "创建知识库")
     @PostMapping("/api/ai/v1/kbs")
-    public ResultJson createKb(@RequestBody KbCreateRequest body) {
+    public ResultJson<Map<String, Object>> createKb(@RequestBody KbCreateRequest body) {
         return writeService.createKb(body);
     }
 
@@ -86,7 +87,7 @@ public class KbApiController {
                     + "进度轮询 GET /api/ai/v1/kbs/{id}/documents。仅可向本人可管的库上传。API Key 需 kb.write")
     @OpenApi(scope = OpenApiScopes.KB_WRITE, summary = "上传文档")
     @PostMapping("/api/ai/v1/kbs/{id}/documents")
-    public ResultJson uploadDoc(@PathVariable("id") String id,
+    public ResultJson<Map<String, Object>> uploadDoc(@PathVariable("id") String id,
                                 @RequestParam("file") MultipartFile file,
                                 @RequestParam(value = "description", required = false) String description)
             throws Exception {

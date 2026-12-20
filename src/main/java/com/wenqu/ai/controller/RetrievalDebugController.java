@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
 /**
  * 检索调试：分步展示"关键词命中 → 向量命中 → 合并 → 重排 → 最终上下文 → 被排除"，
  * 用于排查"为什么答非所问"。
@@ -40,7 +41,7 @@ public class RetrievalDebugController {
             description = "分步展示检索全链路：关键词命中、向量命中（含相似度分）、合并结果、重排结果、最终上下文（Top 8）、被排除的候选。用于排查召回质量问题。可选 kbIds 限定库范围（对照实验/单库排查）；可选 agentId 按该智能体的资料范围与文档条件检索；可选 filter 直接指定过滤条件（优先于 agentId）；可选 sessionId + modelRef 真实跑一次追问改写，并按「改写词 + 原词」两路合并")
     @Permission("retrieval-debug:run")
     @PostMapping("/retrieval")
-    public ResultJson debug(
+    public ResultJson<Map<String, Object>> debug(
             @Parameter(description = "{\"question\": \"检索问题\", \"kbIds\": [\"可选，限定库范围\"]}")
             @Valid @RequestBody RetrievalDebugRequestBody body) {
         // 个人覆盖按测试者身份装载：不装载的话面板判定与

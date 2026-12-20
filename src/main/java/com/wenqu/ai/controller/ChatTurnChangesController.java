@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 /**
  * 一轮里产生了哪些文件改动、每个文件改了什么。
  * <p>从 ChatRunController 拆出：它读的是「这一轮跑完留下了什么」（按需现算差异），
@@ -30,7 +31,7 @@ public class ChatTurnChangesController {
             description = "按消息与文件下标取该文件的 unified diff；内容由本机执行器现算，服务端不留缓存。"
                     + "仅归属人可读。")
     @GetMapping("/message/{messageId}/changes/{index}/diff")
-    public ResultJson turnChangesDiff(
+    public ResultJson<Map<String, Object>> turnChangesDiff(
             @Parameter(description = "消息 ID") @PathVariable("messageId") String messageId,
             @Parameter(description = "该轮文件改动的下标") @PathVariable("index") int index) {
         return ResultJson.ok(turnChanges.fileDiff(RequestUser.uid(), messageId, index));

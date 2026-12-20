@@ -30,6 +30,16 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.wenqu.ai.vo.chat.ChatRunStatusVo;
+import com.wenqu.ai.vo.chat.ChatUploadedVo;
+import com.wenqu.ai.vo.hitl.HitlAskCardsVo;
+import com.wenqu.ai.vo.hitl.HitlPlanCardsVo;
+import com.wenqu.ai.vo.share.AgentShareInfoVo;
+import com.wenqu.ai.vo.share.ShareSessionPageVo;
+import com.wenqu.ai.vo.share.ShareVisitorClearedVo;
+import com.wenqu.ai.vo.share.ShareVisitorSessionsVo;
+import java.util.List;
+import java.util.Map;
 /**
  * 智能体公开分享（游客通道，免登录）：/s/{token} 前端页面的后端 API。
  * <p>
@@ -51,7 +61,7 @@ public class ShareController {
 
     @Operation(summary = "会话只读分享", description = "按分享 token 取回会话标题与消息（只读，免登录）")
     @GetMapping("/session/{token}")
-    public ResultJson sharedSession(
+    public ResultJson<ShareSessionPageVo> sharedSession(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             HttpServletRequest httpRequest) {
         return portalService.sharedSession(token, httpRequest);
@@ -59,7 +69,7 @@ public class ShareController {
 
     @Operation(summary = "分享信息", description = "token 换取智能体公开信息（名称/描述/图标 + 游客能力位与限额；不含提示词与知识库配置）")
     @GetMapping("/{token}/info")
-    public ResultJson info(@Parameter(description = "分享令牌") @PathVariable("token") String token,
+    public ResultJson<AgentShareInfoVo> info(@Parameter(description = "分享令牌") @PathVariable("token") String token,
                            HttpServletRequest httpRequest) {
         return portalService.info(token, httpRequest);
     }
@@ -75,7 +85,7 @@ public class ShareController {
 
     @Operation(summary = "游客对话历史", description = "取游客自己会话的最近若干轮（刷新页面恢复用；只能取自己的会话）")
     @GetMapping("/{token}/history")
-    public ResultJson history(
+    public ResultJson<List<Map<String, Object>>> history(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "游客会话 ID") @RequestParam("sessionId") String sessionId,
             @RequestParam("visitorId") String visitorId,
@@ -85,7 +95,7 @@ public class ShareController {
 
     @Operation(summary = "游客历史会话", description = "列出该访客在此分享链接下的会话（按访客 uid + 智能体过滤，只返回自己的）")
     @GetMapping("/{token}/sessions")
-    public ResultJson sessions(
+    public ResultJson<ShareVisitorSessionsVo> sessions(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "访客 ID") @RequestParam("visitorId") String visitorId,
             HttpServletRequest httpRequest) {
@@ -94,7 +104,7 @@ public class ShareController {
 
     @Operation(summary = "清除游客会话", description = "删除该访客在此分享链接下的全部会话（公用电脑上的收尾动作；只作用于自己 uid 名下的数据）")
     @DeleteMapping("/{token}/sessions")
-    public ResultJson clearSessions(
+    public ResultJson<ShareVisitorClearedVo> clearSessions(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "访客 ID") @RequestParam("visitorId") String visitorId,
             HttpServletRequest httpRequest) {
@@ -115,7 +125,7 @@ public class ShareController {
             + "需发布者开启「允许游客上传附件」，按 IP 限频")
     @ApiResponse(responseCode = "200", description = "返回 {fileId,name,mime,size}")
     @PostMapping("/{token}/attachment")
-    public ResultJson uploadAttachment(
+    public ResultJson<ChatUploadedVo> uploadAttachment(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "访客 ID（客户端随机）") @RequestParam("visitorId") String visitorId,
             @Parameter(description = "附件文件") @RequestParam("file") MultipartFile file,
@@ -125,7 +135,7 @@ public class ShareController {
 
     @Operation(summary = "游客提交回答反馈", description = "对某条回答 👍/👎（可选文字）；只能评价本访客会话内的消息，按 IP 限频")
     @PostMapping("/{token}/feedback")
-    public ResultJson feedback(
+    public ResultJson<String> feedback(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "{\"messageId\":\"消息ID\",\"visitorId\":\"访客ID\",\"rating\":1|0,\"feedbackText\":\"可选\"}")
             @RequestBody ShareFeedbackRequest body,
@@ -135,7 +145,7 @@ public class ShareController {
 
     @Operation(summary = "游客接流·探测", description = "问这个访客的会话是否还有一轮在跑（分享页刷新/换设备前问一句）。")
     @GetMapping("/{token}/chat/run")
-    public ResultJson guestRunStatus(
+    public ResultJson<ChatRunStatusVo> guestRunStatus(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId,
             @Parameter(description = "访客 ID（客户端随机）") @RequestParam("visitorId") String visitorId,
@@ -157,7 +167,7 @@ public class ShareController {
 
     @Operation(summary = "游客停止本轮", description = "叫停该访客这一会话正在跑的这一轮。")
     @PostMapping("/{token}/chat/stop")
-    public ResultJson guestStopChatTurn(
+    public ResultJson<String> guestStopChatTurn(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId,
             @Parameter(description = "访客 ID（客户端随机）") @RequestParam("visitorId") String visitorId,
@@ -167,7 +177,7 @@ public class ShareController {
 
     @Operation(summary = "游客回答提问卡", description = "回答 ask_user 下发的结构化提问：按「提问行 → 会话 → 访客」两跳认归属，答案送回正在阻塞的那一轮。")
     @PostMapping("/{token}/ask-user/{askId}")
-    public ResultJson guestAnswerAsk(
+    public ResultJson<String> guestAnswerAsk(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "提问 ID（ask_user 事件下发）") @PathVariable("askId") String askId,
             @Parameter(description = "访客 ID（客户端随机）") @RequestParam("visitorId") String visitorId,
@@ -178,7 +188,7 @@ public class ShareController {
 
     @Operation(summary = "游客待答提问（恢复）", description = "刷新页面或换设备后按会话取回仍挂在 PENDING 的提问卡。")
     @GetMapping("/{token}/ask-user/pending")
-    public ResultJson guestPendingAsks(
+    public ResultJson<HitlAskCardsVo> guestPendingAsks(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId,
             @Parameter(description = "访客 ID（客户端随机）") @RequestParam("visitorId") String visitorId,
@@ -188,7 +198,7 @@ public class ShareController {
 
     @Operation(summary = "游客裁决计划卡", description = "批准/退回重出/继续对话/拒绝计划卡；归属按「卡片行 → 会话 → 访客」两跳认。")
     @PostMapping("/{token}/deep/plan-approval/{planApprovalId}")
-    public ResultJson guestResolvePlan(
+    public ResultJson<String> guestResolvePlan(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "计划批准 ID（deep_plan_approval 事件下发）")
             @PathVariable("planApprovalId") String planApprovalId,
@@ -200,7 +210,7 @@ public class ShareController {
 
     @Operation(summary = "游客待批计划（恢复）", description = "刷新或换设备后按会话取回仍挂在 PENDING 的计划卡（含版本链）。")
     @GetMapping("/{token}/deep/plan-approval/pending")
-    public ResultJson guestPendingPlans(
+    public ResultJson<HitlPlanCardsVo> guestPendingPlans(
             @Parameter(description = "分享令牌") @PathVariable("token") String token,
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId,
             @Parameter(description = "访客 ID（客户端随机）") @RequestParam("visitorId") String visitorId,

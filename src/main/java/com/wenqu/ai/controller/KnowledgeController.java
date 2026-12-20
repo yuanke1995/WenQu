@@ -23,7 +23,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
+import java.util.Map;
+
+import java.util.List;/**
  * 知识块管理（预览/搜索/编辑/删除）以及无命中问题查询。
  * <p>
  * 归属口径（谁建归谁）：知识块随文档——文档<b>可读</b>（未配置共享跟随所属库）才能列块与
@@ -48,7 +50,7 @@ public class KnowledgeController {
     @Operation(summary = "无命中问题列表", description = "获取最近 30 天内无检索命中的问题列表（按频次降序，最多 50 条），供一键入库补齐知识缺口")
     @Permission("knowledge:admin")
     @GetMapping("/knowledge/unmatched")
-    public ResultJson listUnmatched() {
+    public ResultJson<List<Map<String, Object>>> listUnmatched() {
         return ResultJson.ok(queryService.listUnmatched());
     }
 
@@ -56,7 +58,7 @@ public class KnowledgeController {
             + "仅文档可读者可用（未配置共享跟随所属库，谁建归谁）")
     @Permission("knowledge:read")
     @GetMapping("/knowledge/list")
-    public ResultJson listByDoc(
+    public ResultJson<List<Map<String, Object>>> listByDoc(
             @Parameter(description = "文档 ID") @RequestParam("docId") String docId) {
         return ResultJson.ok(queryService.listByDoc(docId));
     }
@@ -65,7 +67,7 @@ public class KnowledgeController {
             + "块随文档可读即可查看")
     @Permission("knowledge:read")
     @GetMapping("/knowledge/{id}/qa")
-    public ResultJson listQa(
+    public ResultJson<List<Map<String, Object>>> listQa(
             @Parameter(description = "知识块 ID") @PathVariable("id") String id) {
         return ResultJson.ok(queryService.listQa(id));
     }
@@ -73,7 +75,7 @@ public class KnowledgeController {
     @Operation(summary = "启停用知识块", description = "块级启停用：停用后不参与召回（关键词/向量/引用扩散同步剔除），用于诊断屏蔽坏块。停用移除关键词索引、恢复回写；答案缓存同步失效")
     @Permission("knowledge:write")
     @PutMapping("/knowledge/{id}/status")
-    public ResultJson updateKnowledgeStatus(
+    public ResultJson<String> updateKnowledgeStatus(
             @Parameter(description = "知识块 ID") @PathVariable("id") String id,
             @Parameter(description = "{\"status\": 0|1}") @Valid @RequestBody KnowledgeStatusRequest body) {
         commandService.updateStatus(id, body);
@@ -84,7 +86,7 @@ public class KnowledgeController {
             + "管理员级全局（含已停用，带状态标记）排查坏块；返回最多 50 条")
     @Permission("knowledge:read")
     @GetMapping("/knowledge/search")
-    public ResultJson searchKnowledge(
+    public ResultJson<List<Map<String, Object>>> searchKnowledge(
             @Parameter(description = "搜索关键词") @RequestParam("keyword") String keyword,
             @Parameter(description = "返回上限（默认 50，最大 50）") @RequestParam(value = "limit", required = false, defaultValue = "50") Integer limit) {
         return ResultJson.ok(searchService.search(keyword, limit));
@@ -93,7 +95,7 @@ public class KnowledgeController {
     @Operation(summary = "新增知识块", description = "手动创建知识块（自动生成向量），用于补充知识库缺口。可关联已有文档或独立创建")
     @Permission("knowledge:admin")
     @PostMapping("/knowledge")
-    public ResultJson createKnowledge(
+    public ResultJson<Object> createKnowledge(
             @Parameter(description = "{\"title\": \"问题/标题\", \"content\": \"回答内容\", \"docId\": \"可选关联文档ID\"}")
             @Valid @RequestBody KnowledgeCreateRequest body) {
         return commandService.create(body);
@@ -102,7 +104,7 @@ public class KnowledgeController {
     @Operation(summary = "编辑知识块", description = "修改知识块标题/正文（图片保留），并重新向量化；仅文档可管理者可用")
     @Permission("knowledge:write")
     @PutMapping("/knowledge/{id}")
-    public ResultJson updateKnowledge(
+    public ResultJson<String> updateKnowledge(
             @Parameter(description = "知识块 ID") @PathVariable("id") String id,
             @Parameter(description = "{\"title\": \"新标题\", \"content\": \"新内容\"}")
             @Valid @RequestBody KnowledgeUpdateRequest body) {
@@ -113,7 +115,7 @@ public class KnowledgeController {
     @Operation(summary = "删除知识块", description = "删除知识块（同步移除向量并扣减文档知识块数）；仅文档可管理者可用")
     @Permission("knowledge:delete")
     @DeleteMapping("/knowledge/{id}")
-    public ResultJson deleteKnowledge(
+    public ResultJson<String> deleteKnowledge(
             @Parameter(description = "知识块 ID") @PathVariable("id") String id) {
         commandService.delete(id);
         return ResultJson.ok("知识块已删除");

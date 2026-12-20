@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
 /**
  * 菜单管理接口（权限管理页）：侧边栏菜单数据源的增删改查。
  * <p>本类只做 HTTP 路由与请求 DTO 绑定；逻辑在 service.menuapi.MenuWebService。
@@ -35,7 +37,7 @@ public class MenuController {
     @Operation(summary = "菜单列表", description = "全量平铺（含隐藏），按 sortOrder 升序；前端组树")
     @Permission("menu:read")
     @GetMapping("/list")
-    public ResultJson list() {
+    public ResultJson<List<Map<String, Object>>> list() {
         return webService.list();
     }
 
@@ -44,21 +46,21 @@ public class MenuController {
                     + "tab 型必须指定父菜单；group 型不可配路径")
     @Permission("menu:manage")
     @PostMapping
-    public ResultJson create(@RequestBody MenuSaveRequest body) {
+    public ResultJson<Map<String, Object>> create(@RequestBody MenuSaveRequest body) {
         return webService.create(body);
     }
 
     @Operation(summary = "编辑菜单", description = "仅更新 body 中出现的字段；父级变更做环检测；renderAs 组合校验在合并后的最终态上做")
     @Permission("menu:manage")
     @PutMapping("/{id}")
-    public ResultJson update(@PathVariable("id") String id, @RequestBody MenuSaveRequest body) {
+    public ResultJson<Map<String, Object>> update(@PathVariable("id") String id, @RequestBody MenuSaveRequest body) {
         return webService.update(id, body);
     }
 
     @Operation(summary = "删除菜单", description = "内置菜单与含子菜单的不可删；级联清理角色绑定")
     @Permission("menu:manage")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@Parameter(description = "菜单 ID") @PathVariable("id") String id) {
+    public ResultJson<Void> delete(@Parameter(description = "菜单 ID") @PathVariable("id") String id) {
         return webService.delete(id);
     }
 
@@ -68,7 +70,7 @@ public class MenuController {
                     + "（含已被自己隐藏的），抽屉据此渲染开关行——侧栏实际渲染的 /auth/me menus 里没有隐藏项")
     @Permission("self:preference")
     @GetMapping("/my-layout")
-    public ResultJson myLayout() {
+    public ResultJson<Map<String, Object>> myLayout() {
         return webService.myLayout();
     }
 
@@ -78,7 +80,7 @@ public class MenuController {
                     + "reset=true 恢复默认顺序与全部显示。纯个人偏好，不改变其他人侧栏")
     @Permission("self:preference")
     @PutMapping("/my-layout")
-    public ResultJson saveMyLayout(@RequestBody MenuLayoutRequest body) {
+    public ResultJson<Map<String, Object>> saveMyLayout(@RequestBody MenuLayoutRequest body) {
         return webService.saveMyLayout(body);
     }
 }

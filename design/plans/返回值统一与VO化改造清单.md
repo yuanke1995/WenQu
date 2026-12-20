@@ -325,15 +325,18 @@
 - [ ] 结论待用户拍板：是否本轮只收白名单、不动协议层。
 
 ### R19 [横切] 泛型与守卫收口
-- [ ] Controller 500 个裸 `ResultJson` 在对应域改造时同步补泛型（不留到最后一轮；每项只补该项 Controller）。
-- [ ] 清除 11 处 Controller inline `Map.of`（随 R03/R12/R13 一并做）。
-- [ ] 替换 6 个实体/内部类直出端点（`Announcement`→R02、`EvalSet/EvalResult`→R06、`AgentTeamService.Member`→R10）。
-- [ ] 新增 ArchUnit/单测守卫：
-  - Controller 端点返回类型白名单（`ResultJson<非Map>` / 7 类例外），违规失败；
-  - 禁止新增 `ResultJson<Map`/`Map<String,Object>`/`List<Map<String,Object>>`/`JSONObject` 响应对应方法（存量冻结清单 ratchet，只减不增）；
-  - 现有 `ResultJson` 裸泛型数量按域下降（可选棘轮）。
-- [ ] 未知项记录：76 处 `ResultJson.ok("已保存"/"已删除"...)` 把提示文案放 `data`（非 `msg`）——改它等于改前端契约，**本轮不改**，如需统一另立项。
-- [ ] 未纳入项：请求体 Map/JSONObject、错误包络混用（`ResultJson.error` vs `BizException`）、Controller 逻辑下沉——继续走 `Controller治理清单.md`。
+- [x] Controller 500 个裸 `ResultJson` 在对应域改造时同步补泛型（不留到最后一轮；每项只补该项 Controller）。**收口：全仓裸 `ResultJson` 已清零（50 → 0）**——R01~R17 各域补完后，本轮把剩余 9 个 Controller 的 50 处一并补齐（Config/Menu/ApiEndpoint/KbApi/Knowledge/RetrievalDebug/SessionProc/Share/ChatTurnChanges）。
+- [x] 清除 11 处 Controller inline `Map.of`（随 R03/R12/R13 一并做）。
+- [x] 替换 6 个实体/内部类直出端点（`Announcement`→R02、`EvalSet/EvalResult`→R06、`AgentTeamService.Member`→R10）。
+- [x] 新增 ArchUnit/单测守卫：`src/test/java/com/wenqu/ai/architecture/ControllerReturnTypeTest.java` 三条断言——
+  - **端点返回类型白名单**：只能是 `ResultJson` / `SseEmitter` / `ResponseEntity` / `void` / `Object`；协议端点（SCIM / OpenAI 兼容 / 开放运行 API / 执行器）整类豁免（`PROTOCOL_CONTROLLERS`）；
+  - **禁止裸泛型**：`ResultJson` 必须带具体泛型（ArchUnit 判 `JavaParameterizedType`）；
+  - **Map 响应棘轮**：仍以 Map 承载 payload 的 41 个端点登记在 `FROZEN_MAP_RESPONSES`，只减不增，修好不删条目会报「僵尸条目」。
+  - 三条断言都做了负向验证：临时注入裸 `ResultJson` / 删掉冻结条目，测试均按预期失败。
+- [ ] 现有 `ResultJson` 裸泛型数量按域下降（可选棘轮）——已由上面的「禁止裸泛型」硬断言覆盖（数量恒为 0），不再单列。
+- [x] 未知项记录：76 处 `ResultJson.ok("已保存"/"已删除"...)` 把提示文案放 `data`（非 `msg`）——改它等于改前端契约，**本轮不改**，如需统一另立项。本轮统一按 `ResultJson<String>` 标注（形状不变）。
+- [x] 未纳入项：请求体 Map/JSONObject、错误包络混用（`ResultJson.error` vs `BizException`）、Controller 逻辑下沉——继续走 `Controller治理清单.md`。
+- [x] 验收：`mvn -o verify` **669 测试全过**（新增 3 条守卫）/ Checkstyle 0；隔离栈 25 份快照覆盖补泛型的 9 个 Controller，改造前后**逐字段 0 差异**（补泛型只动编译期类型，不动响应体）。
 
 ---
 
