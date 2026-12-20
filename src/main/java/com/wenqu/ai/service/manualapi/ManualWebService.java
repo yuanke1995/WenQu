@@ -10,6 +10,9 @@ import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.service.KnowledgeBaseService;
 import com.wenqu.ai.startup.ManualSeedService;
+import com.wenqu.ai.vo.document.ManualContentVo;
+import com.wenqu.ai.vo.document.ManualDocVo;
+import com.wenqu.ai.vo.document.ManualSyncVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -33,7 +36,7 @@ public class ManualWebService {
     private final KnowledgeMapper knowledgeMapper;
     private final ManualSeedService manualSeedService;
 
-    public ResultJson documents() {
+    public ResultJson<List<ManualDocVo>> documents() {
         List<String> bundled = manualSeedService.bundledFileNames();
         if (bundled.isEmpty()) return ResultJson.ok(List.of());
         Map<String, AiDocument> synced = new LinkedHashMap<>();
@@ -45,31 +48,32 @@ public class ManualWebService {
                 synced.put(d.getFileName(), d);
             }
         }
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<ManualDocVo> out = new ArrayList<>();
         for (String fileName : bundled) {
             AiDocument d = synced.get(fileName);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", d == null ? SRC_ID_PREFIX + fileName : d.getId());
-            m.put("fileName", fileName);
-            m.put("title", displayTitle(fileName));
-            m.put("status", d == null ? 0 : d.getStatus());
-            m.put("chunkCount", d == null ? 0 : d.getChunkCount());
-            m.put("failReason", d == null ? null : d.getFailReason());
-            m.put("updateTime", d == null ? null : d.getUpdateTime());
-            out.add(m);
+            out.add(new ManualDocVo(
+                    d == null ? SRC_ID_PREFIX + fileName : d.getId(),
+                    fileName,
+                    displayTitle(fileName),
+                    d == null ? 0 : d.getStatus(),
+                    d == null ? 0 : d.getChunkCount(),
+                    d == null ? null : d.getFailReason(),
+                    d == null ? null : d.getUpdateTime()));
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson sync() {
+    public ResultJson<ManualSyncVo> sync() {
         Map<String, Object> r = manualSeedService.syncNow();
         if (Boolean.FALSE.equals(r.get("accepted"))) {
             return ResultJson.error(String.valueOf(r.get("reason")));
         }
-        return ResultJson.ok(r, "同步完成");
+        return ResultJson.ok(new ManualSyncVo(true, null,
+                intOf(r.get("added")), intOf(r.get("rebuilt")), intOf(r.get("kept")),
+                intOf(r.get("failed")), intOf(r.get("removed")), longOf(r.get("costMs"))), "同步完成");
     }
 
-    public ResultJson content(String id) {
+    public ResultJson<ManualContentVo> content(String id) {
         if (id != null && id.startsWith(SRC_ID_PREFIX)) {
             return ResultJson.ok(contentOf(null, id.substring(SRC_ID_PREFIX.length())));
         }
@@ -83,22 +87,29 @@ public class ManualWebService {
         return ResultJson.ok(contentOf(doc, doc.getFileName()));
     }
 
-    private Map<String, Object> contentOf(AiDocument doc, String fileName) {
+    private ManualContentVo contentOf(AiDocument doc, String fileName) {
         if (fileName == null || !manualSeedService.bundledFileNames().contains(fileName)) {
             throw new BizException("手册篇目不存在");
         }
         String content = rawClasspathContent(fileName);
         boolean fromSource = content != null;
         if (content == null && doc != null) content = joinChunks(doc.getId());
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", doc != null ? doc.getId() : SRC_ID_PREFIX + fileName);
-        m.put("fileName", fileName);
-        m.put("title", displayTitle(fileName));
-        m.put("status", doc == null ? 0 : doc.getStatus());
-        m.put("failReason", doc == null ? null : doc.getFailReason());
-        m.put("fromSource", fromSource);
-        m.put("content", content == null ? "" : content);
-        return m;
+        return new ManualContentVo(
+                doc != null ? doc.getId() : SRC_ID_PREFIX + fileName,
+                fileName,
+                displayTitle(fileName),
+                doc == null ? 0 : doc.getStatus(),
+                doc == null ? null : doc.getFailReason(),
+                fromSource,
+                content == null ? "" : content);
+    }
+
+    private static Integer intOf(Object v) {
+        return v instanceof Number n ? n.intValue() : null;
+    }
+
+    private static Long longOf(Object v) {
+        return v instanceof Number n ? n.longValue() : null;
     }
 
     static String displayTitle(String fileName) {

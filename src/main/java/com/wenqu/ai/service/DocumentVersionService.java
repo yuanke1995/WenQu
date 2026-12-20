@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.AiDocumentVersionMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.vo.document.DocumentVersionVo;
 import com.wenqu.ai.model.Knowledge;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -78,18 +79,13 @@ public class DocumentVersionService {
     /**
      * 文档版本列表（倒序）
      */
-    public List<Map<String, Object>> listVersions(String docId) {
+    public List<DocumentVersionVo> listVersions(String docId) {
         return versionMapper.selectList(
                         new LambdaQueryWrapper<com.wenqu.ai.model.AiDocumentVersion>()
                                 .eq(com.wenqu.ai.model.AiDocumentVersion::getDocId, docId)
                                 .orderByDesc(com.wenqu.ai.model.AiDocumentVersion::getVersion))
-                .stream().map(v -> {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("version", v.getVersion());
-                    m.put("chunkCount", v.getChunkCount());
-                    m.put("createTime", v.getCreateTime());
-                    return m;
-                }).toList();
+                .stream().map(v -> new DocumentVersionVo(v.getVersion(), v.getChunkCount(), v.getCreateTime()))
+                .toList();
     }
 
     /**

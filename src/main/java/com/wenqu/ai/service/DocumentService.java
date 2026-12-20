@@ -8,6 +8,10 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.vo.document.DocumentHealthVo;
+import com.wenqu.ai.vo.document.DocumentVersionVo;
+import com.wenqu.ai.vo.document.ParseDeadTaskVo;
+import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
 import jakarta.annotation.PostConstruct;
@@ -140,7 +144,7 @@ public class DocumentService {
     // ==================== 版本公开入口（门面委托，实现见 DocumentVersionService） ====================
 
     /** 文档版本列表（倒序） */
-    public List<Map<String, Object>> listVersions(String docId) {
+    public List<DocumentVersionVo> listVersions(String docId) {
         return versionService.listVersions(docId);
     }
 
@@ -380,7 +384,7 @@ public class DocumentService {
 
     // ==================== 只读统计（实现见 DocumentStatsService） ====================
 
-    public Map<String, Object> healthReport() {
+    public DocumentHealthVo healthReport() {
         return statsService.healthReport();
     }
 
@@ -463,7 +467,7 @@ public class DocumentService {
 
 
     /** 解析队列统计（全平台口径） */
-    public Map<String, Object> queueStats() {
+    public ParseQueueStatsVo queueStats() {
         return parseQueue.queueStats();
     }
 
@@ -472,7 +476,7 @@ public class DocumentService {
      * 全局口径下别的库在跑也会显示在本库页头，用户读成「我上传的卡住了」。
      * 默认库口径与 {@link #list(String)} 一致：并上 kb_id 为空的历史文档任务。
      */
-    public Map<String, Object> queueStats(String kbId) {
+    public ParseQueueStatsVo queueStats(String kbId) {
         if (kbId == null || kbId.isBlank()) return parseQueue.queueStats();
         com.wenqu.ai.model.KnowledgeBase kb = kbMapper.selectById(kbId);
         boolean includeNullKb = kb != null && Integer.valueOf(1).equals(kb.getIsDefault());
@@ -483,7 +487,7 @@ public class DocumentService {
      * 终态失败（作废）解析任务清单：文档管理页「作废」胶囊下钻用。
      * 默认库口径与 {@link #list(String)} 一致：并上 kb_id 为空的历史任务。
      */
-    public List<Map<String, Object>> deadTasks(String kbId) {
+    public List<ParseDeadTaskVo> deadTasks(String kbId) {
         if (kbId == null || kbId.isBlank()) return parseQueue.deadTasks(null, false);
         com.wenqu.ai.model.KnowledgeBase kb = kbMapper.selectById(kbId);
         boolean includeNullKb = kb != null && Integer.valueOf(1).equals(kb.getIsDefault());

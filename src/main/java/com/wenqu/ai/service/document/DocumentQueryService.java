@@ -4,6 +4,10 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.service.DocumentFileStore;
 import com.wenqu.ai.service.DocumentService;
+import com.wenqu.ai.vo.document.DocumentHealthVo;
+import com.wenqu.ai.vo.document.ParseDeadTaskVo;
+import com.wenqu.ai.vo.document.DocumentVersionVo;
+import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -64,17 +68,17 @@ public class DocumentQueryService {
     }
 
     /** 解析队列状态（排队/执行/终态）。 */
-    public ResultJson queueStats(String kbId) {
+    public ResultJson<ParseQueueStatsVo> queueStats(String kbId) {
         return ResultJson.ok(documentService.queueStats(kbId), "解析队列状态");
     }
 
     /** 作废（终态失败）解析任务清单。 */
-    public ResultJson deadTasks(String kbId) {
+    public ResultJson<List<ParseDeadTaskVo>> deadTasks(String kbId) {
         return ResultJson.ok(documentService.deadTasks(kbId), "作废任务清单");
     }
 
     /** 文档版本列表（共享范围内可见）。 */
-    public ResultJson versions(String id) {
+    public ResultJson<List<DocumentVersionVo>> versions(String id) {
         guard.requireDocRead(documentService.getDoc(id));
         return ResultJson.ok(documentService.listVersions(id));
     }

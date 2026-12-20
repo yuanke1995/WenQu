@@ -3,6 +3,7 @@ package com.wenqu.ai.controller;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.ocrapi.OcrWebService;
+import com.wenqu.ai.vo.document.OcrHealthVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,7 @@ public class OcrController {
     @Operation(summary = "逐引擎探活", description = "返回当前生效引擎与各版面引擎的健康状态（vision 恒可用，其绑定校验在解析调用点）")
     @Permission("ocr:read")
     @GetMapping("/health")
-    public ResultJson health() {
+    public ResultJson<OcrHealthVo> health() {
         return webService.health();
     }
 }

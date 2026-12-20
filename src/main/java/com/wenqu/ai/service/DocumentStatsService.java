@@ -7,6 +7,9 @@ import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.mapper.QaLogMapper;
 import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.vo.document.DocumentHealthIndexVo;
+import com.wenqu.ai.vo.document.DocumentHealthRowVo;
+import com.wenqu.ai.vo.document.DocumentHealthVo;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.model.QaLog;
@@ -46,9 +49,7 @@ public class DocumentStatsService {
      * 附全局关键词索引漂移信号（索引数 vs 有效块数）。kb_id 为空的历史行按默认库归并
      * （与上传/检索/回收站统一口径）；真无归属的孤儿块才以「未归属知识库」行透出；只做聚合查询，不触发任何对账/修复。
      */
-    public Map<String, Object> healthReport() {
-        Map<String, Object> out = new LinkedHashMap<>();
-
+    public DocumentHealthVo healthReport() {
         // 文档态分布（kbId 可能为 null：历史空值按默认库归属，与上传链路同口径）
         record DocStat(long total, long active, long deprecated, long parsing, long failed) {}
         String defaultKbId = kbResolver.defaultKbId();
@@ -102,56 +103,36 @@ public class DocumentStatsService {
         for (KnowledgeBase kb : kbMapper.selectList(new LambdaQueryWrapper<>())) {
             kbMap.put(kb.getId(), kb);
         }
-        List<Map<String, Object>> kbs = new ArrayList<>();
+        List<DocumentHealthRowVo> kbs = new ArrayList<>();
         for (String kbId : kbIds) {
             KnowledgeBase kb = kbMap.get(kbId);
             DocStat ds = byKb.getOrDefault(kbId, new DocStat(0, 0, 0, 0, 0));
             long[] cs = chunkByKb.getOrDefault(kbId, new long[3]);
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("kbId", kbId);
-            r.put("kbName", kb != null ? kb.getName()
-                    : (kbId == null || kbId.isBlank() ? "未归属知识库" : "（未知库 " + kbId + "）"));
-            r.put("builtin", kb != null && Integer.valueOf(1).equals(kb.getBuiltin()));
-            r.put("docTotal", ds.total());
-            r.put("docActive", ds.active());
-            r.put("docDeprecated", ds.deprecated());
-            r.put("docParsing", ds.parsing());
-            r.put("docFailed", ds.failed());
-            r.put("chunkTotal", cs[0]);
-            r.put("chunkNoVector", cs[1]);
-            r.put("chunkRecycled", cs[2]);
-            kbs.add(r);
+            kbs.add(new DocumentHealthRowVo(
+                    kbId,
+                    kb != null ? kb.getName()
+                            : (kbId == null || kbId.isBlank() ? "未归属知识库" : "（未知库 " + kbId + "）"),
+                    kb != null && Integer.valueOf(1).equals(kb.getBuiltin()),
+                    ds.total(), ds.active(), ds.deprecated(), ds.parsing(), ds.failed(),
+                    cs[0], cs[1], cs[2]));
         }
         // 真孤儿块单独一行：名字如实说明「没有文档可归属」，不再借用「未知库」的说法
         if (orphanChunks[0] > 0) {
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("kbId", "__orphan__");
-            r.put("kbName", "无文档归属的块");
-            r.put("builtin", false);
-            r.put("docTotal", 0L);
-            r.put("docActive", 0L);
-            r.put("docDeprecated", 0L);
-            r.put("docParsing", 0L);
-            r.put("docFailed", 0L);
-            r.put("chunkTotal", orphanChunks[0]);
-            r.put("chunkNoVector", orphanChunks[1]);
-            r.put("chunkRecycled", 0L);
-            kbs.add(r);
+            kbs.add(new DocumentHealthRowVo("__orphan__", "无文档归属的块", false,
+                    0L, 0L, 0L, 0L, 0L, orphanChunks[0], orphanChunks[1], 0L));
         }
-        kbs.sort((a, b) -> Long.compare((long) b.get("chunkTotal"), (long) a.get("chunkTotal")));
-        out.put("kbs", kbs);
+        kbs.sort((a, b) -> Long.compare(b.chunkTotal(), a.chunkTotal()));
 
         // 全局关键词索引漂移信号（与 /search-index/stats 同口径：只数有效块；-1=拉取失败不判漂移）
         long effective = keywordIndexService.countEffectiveChunks();
         long indexed = keywordIndexService.indexedCount();
-        Map<String, Object> index = new LinkedHashMap<>();
-        index.put("engine", keywordIndexService.engine());
-        index.put("available", keywordIndexService.isAvailable());
-        index.put("indexedCount", indexed);
-        index.put("mysqlCount", effective);
-        index.put("drift", indexed >= 0 && indexed != effective);
-        out.put("index", index);
-        return out;
+        DocumentHealthIndexVo index = new DocumentHealthIndexVo(
+                keywordIndexService.engine(),
+                keywordIndexService.isAvailable(),
+                indexed,
+                effective,
+                indexed >= 0 && indexed != effective);
+        return new DocumentHealthVo(kbs, index);
     }
 
     /** selectMaps 数值取整（SUM/COUNT 在 MySQL 驱动下可能是 Long/BigDecimal/BigInteger） */

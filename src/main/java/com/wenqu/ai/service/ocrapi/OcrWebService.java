@@ -3,6 +3,8 @@ package com.wenqu.ai.service.ocrapi;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.parser.ocr.OcrEngine;
 import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.vo.document.OcrEngineHealthVo;
+import com.wenqu.ai.vo.document.OcrHealthVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -19,26 +21,21 @@ public class OcrWebService {
     private final List<OcrEngine> engines;
     private final ConfigService configService;
 
-    public ResultJson health() {
+    public ResultJson<OcrHealthVo> health() {
         String current = configService.get("parse.ocrEngine");
         if (current == null || current.isBlank()) current = "none";
 
-        List<Map<String, Object>> list = new ArrayList<>();
+        List<OcrEngineHealthVo> list = new ArrayList<>();
         for (OcrEngine engine : engines) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", engine.id());
-            m.put("current", engine.id().equals(current));
             long t0 = System.currentTimeMillis();
             String err = engine.checkHealth();
-            m.put("costMs", System.currentTimeMillis() - t0);
-            m.put("healthy", err == null);
-            m.put("message", err == null ? "可用" : err);
-            list.add(m);
+            list.add(new OcrEngineHealthVo(
+                    engine.id(),
+                    engine.id().equals(current),
+                    System.currentTimeMillis() - t0,
+                    err == null,
+                    err == null ? "可用" : err));
         }
-
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("current", current);
-        out.put("engines", list);
-        return ResultJson.ok(out);
+        return ResultJson.ok(new OcrHealthVo(current, list));
     }
 }

@@ -14,6 +14,7 @@ import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KbFeedback;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.vo.document.DocumentHealthRowVo;
 import com.wenqu.ai.vo.graph.GraphStatusVo;
 import com.wenqu.ai.vo.kb.KbAgentRefVo;
 import com.wenqu.ai.vo.kb.KbArchiveVo;
@@ -570,16 +571,22 @@ public class KbInsightsService {
 
     private Map<String, Map<String, Object>> healthByKb() {
         Map<String, Map<String, Object>> out = new HashMap<>();
-        Object kbs = documentService.healthReport().get("kbs");
-        if (kbs instanceof List<?> list) {
-            for (Object o : list) {
-                if (!(o instanceof Map<?, ?> m)) continue;
-                String id = m.get("kbId") == null ? null : String.valueOf(m.get("kbId"));
-                if (id == null) continue;
-                Map<String, Object> row = new LinkedHashMap<>();
-                m.forEach((k, v) -> row.put(String.valueOf(k), v));
-                out.put(id, row);
-            }
+        for (DocumentHealthRowVo row : documentService.healthReport().kbs()) {
+            if (row.kbId() == null) continue;
+            // 下游按 Map 键取数（docActive/docParsing/...）：这里保留 Map 形态，只把 VO 摊平回来
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("kbId", row.kbId());
+            m.put("kbName", row.kbName());
+            m.put("builtin", row.builtin());
+            m.put("docTotal", row.docTotal());
+            m.put("docActive", row.docActive());
+            m.put("docDeprecated", row.docDeprecated());
+            m.put("docParsing", row.docParsing());
+            m.put("docFailed", row.docFailed());
+            m.put("chunkTotal", row.chunkTotal());
+            m.put("chunkNoVector", row.chunkNoVector());
+            m.put("chunkRecycled", row.chunkRecycled());
+            out.put(row.kbId(), m);
         }
         return out;
     }

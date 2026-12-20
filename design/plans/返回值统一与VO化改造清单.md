@@ -227,11 +227,15 @@
 - [x] 形状要点：概览行除列表行字段外还带 `docCount`（原实现透传列表行）→ VO 补该字段，快照抓出后修正；实体详情的两种聚合分组保持动态结构（`Object`）；试检索命中与参数保留动态块。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 27 个响应快照（参数默认值/引擎/提示、库列表/详情/概览、洞察/未命中/智能体、试检索、图谱状态/视图/三元组/搜索/实体/邻域/源块/清空/修复、检索调试、各类错误分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规（含更新 `GraphRagMoveTest` 到 VO 断言）。
 
-### R09 [P1] 文档 / 手册 / OCR 域
-- [ ] 范围：`DocumentController` 29 端点（28 ResultJson + 1 下载例外）、`ManualController` 3、`OcrController` 1；`DocumentService`(13)、`DocumentCommandService`、`DocumentBatchService`、`DocumentAdminService`、`DocumentUploadService`、`DocumentQueryService`、`DocumentStatsService`(5)、`ParseQueueService`、`ManualWebService`、`OcrWebService`。
-- [ ] VO：`DocumentRowVo`、`DocumentDetailVo`、`DocumentVersionVo`、`DocumentUploadResultVo`、`DocumentStatsVo`、`DocumentHealthReportVo`、`DocumentQueueStatsVo`、`DocumentRecycleRowVo`、`DocumentParseResultVo`、`DocumentBatchResultVo`、`ManualRowVo`、`OcrResultVo`。
-- [ ] 保留内部 Map：`docKbMap`、`statsHitCounts`、`hitStatsByDoc` 等查询索引结构（只改 Controller 边界）。
-- [ ] 验收：上传/列表/队列/统计/健康度/版本/重解析/停用/标签/回收站/恢复/彻底删除/批量操作全链。
+### R09 [P1] 文档 / 手册 / OCR 域 ✅ 已完成 2026-12-20（`PENDING`）
+- [x] 范围：`DocumentController` 29 端点（28 ResultJson + 1 下载例外）、`ManualController` 3、`OcrController` 1；`DocumentService`(13)、`DocumentCommandService`、`DocumentBatchService`、`DocumentAdminService`、`DocumentUploadService`、`DocumentQueryService`、`DocumentStatsService`(5)、`ParseQueueService`、`ManualWebService`、`OcrWebService`。
+- [x] VO：`DocumentRowVo`、`DocumentDetailVo`、`DocumentVersionVo`、`DocumentUploadResultVo`、`DocumentStatsVo`、`DocumentHealthReportVo`、`DocumentQueueStatsVo`、`DocumentRecycleRowVo`、`DocumentParseResultVo`、`DocumentBatchResultVo`、`ManualRowVo`、`OcrResultVo`。
+- [x] 保留内部 Map：`docKbMap`、`statsHitCounts`、`hitStatsByDoc` 等查询索引结构（只改 Controller 边界）。
+- [x] 验收：上传/列表/队列/统计/健康度/版本/重解析/停用/标签/回收站/恢复/彻底删除/批量操作全链。
+
+- [x] 落地：新增 `vo.document` 13 个 VO（**全部带 `@Schema` 字段说明**）；`DocumentService`/`DocumentStatsService`/`DocumentVersionService`/`ParseQueueService` 与 `document` 包五服务、`ManualWebService`、`OcrWebService` 全部改 VO；`DocumentController` 28 端点 + `ManualController` 3 + `OcrController` 1 补齐泛型。
+- [x] 形状要点：批量操作明细统一 `RecycleBatchItemVo`（fileName/msg 有值才出）；解析队列统计 `capacity` 恒出而 `executorActive/executorQueue` 仅统计行非空时出；`DocumentHealthRowVo` 保留 `docCount` 之外的完整健康字段；`deleteTask` 原返回整数（曾误写 String，编译期拦下）。
+- [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 23 个响应快照（队列统计/作废清单/文档列表/回收站/命中统计/健康度/向量诊断/版本/批量四类/手册三端点/OCR 健康/各类错误分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
 ### R10 [P1] 会话 / 聊天 / 分享 / 团队 / 深度执行域
 - [ ] 范围：聊天系 `ChatSessionController`(11)、`ChatSessionOverrideController`(3)、`ChatSessionStateController`(2)、`ChatShareController`(6)、`ChatHitlController`(10)、`ChatSteerController`(5)、`ChatMessageGroupController`(4)、`ChatAttachmentController`(2)、`ChatHistorySummaryController`(1)、`ChatTurnChangesController`(1)、`ChatIdentityController`(1)、`ChatReconnectController`(1 RJ + SSE)、`ChatRunController`(1 RJ + SSE)；`ShareController`(13 RJ + 3 例外)；`DeepController`(5 Map)、`TeamController`(5 Map + 4 Object + 1 实体列表 + SSE)；`SessionProcController`(4)；`sessionapi/*`、`shareapi/*`、`hitlapi/*`、`chatsteerapi/*`、`chatmsgapi/*`、`attachmentapi/*`、`chatidentityapi/*`、`teamapi/TeamWebService`、`GoalService`(5)、`SessionHistoryReader`(4)。

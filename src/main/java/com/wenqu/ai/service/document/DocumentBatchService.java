@@ -3,6 +3,7 @@ package com.wenqu.ai.service.document;
 import com.wenqu.ai.dto.DocumentBatchReparseRequest;
 import com.wenqu.ai.dto.DocumentBatchStatusRequest;
 import com.wenqu.ai.dto.DocumentIdsRequest;
+import com.wenqu.ai.vo.document.RecycleBatchItemVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.service.DocumentService;
@@ -31,7 +32,7 @@ public class DocumentBatchService {
     private final DocumentService documentService;
     private final AuditService audit;
 
-    public ResultJson purgeRecycle(String kbId) {
+    public ResultJson<String> purgeRecycle(String kbId) {
         int ok = 0;
         int skipped = 0;
         for (var d : documentService.recycleList(kbId)) {
@@ -46,15 +47,15 @@ public class DocumentBatchService {
         return ResultJson.ok("已彻底删除 " + ok + " 个" + (skipped > 0 ? "，跳过 " + skipped + " 个无权限文档" : ""));
     }
 
-    public ResultJson batchRestore(DocumentIdsRequest body) {
-        List<Map<String, Object>> results = new ArrayList<>();
+    public ResultJson<List<RecycleBatchItemVo>> batchRestore(DocumentIdsRequest body) {
+        List<RecycleBatchItemVo> results = new ArrayList<>();
         long ok = 0;
         for (String id : idsOf(body)) {
-            Map<String, Object> item = recycleBatchItem(id, () -> {
+            RecycleBatchItemVo item = recycleBatchItem(id, () -> {
                 guard.requireRecycledManage(id);
                 documentService.restore(id);
             });
-            if (Boolean.TRUE.equals(item.get("success"))) {
+            if (item.success()) {
                 ok++;
             }
             results.add(item);
@@ -64,15 +65,15 @@ public class DocumentBatchService {
         return ResultJson.ok(results, recycleBatchMsg("恢复", results.size(), ok));
     }
 
-    public ResultJson batchPurge(DocumentIdsRequest body) {
-        List<Map<String, Object>> results = new ArrayList<>();
+    public ResultJson<List<RecycleBatchItemVo>> batchPurge(DocumentIdsRequest body) {
+        List<RecycleBatchItemVo> results = new ArrayList<>();
         long ok = 0;
         for (String id : idsOf(body)) {
-            Map<String, Object> item = recycleBatchItem(id, () -> {
+            RecycleBatchItemVo item = recycleBatchItem(id, () -> {
                 guard.requireRecycledManage(id);
                 documentService.purge(id);
             });
-            if (Boolean.TRUE.equals(item.get("success"))) {
+            if (item.success()) {
                 ok++;
             }
             results.add(item);
@@ -82,7 +83,7 @@ public class DocumentBatchService {
         return ResultJson.ok(results, recycleBatchMsg("彻底删除", results.size(), ok));
     }
 
-    public ResultJson batchDelete(DocumentIdsRequest body) {
+    public ResultJson<String> batchDelete(DocumentIdsRequest body) {
         List<String> ids = idsOf(body);
         List<String> allowed = new ArrayList<>();
         for (String docId : ids) {
@@ -98,7 +99,7 @@ public class DocumentBatchService {
         return ResultJson.ok("删除成功（" + allowed.size() + "/" + ids.size() + "，无权限的已跳过）");
     }
 
-    public ResultJson batchReparse(DocumentBatchReparseRequest body) {
+    public ResultJson<List<RecycleBatchItemVo>> batchReparse(DocumentBatchReparseRequest body) {
         List<String> ids = body.getIds() == null ? List.of() : body.getIds().stream()
                 .map(String::valueOf).toList();
         String kbId = body.getKbId();
@@ -114,16 +115,16 @@ public class DocumentBatchService {
             ids = ids.isEmpty() ? List.copyOf(tableIds)
                     : ids.stream().filter(tableIds::contains).toList();
         }
-        List<Map<String, Object>> results = new ArrayList<>();
+        List<RecycleBatchItemVo> results = new ArrayList<>();
         for (String id : ids) {
             results.add(reparseItem(id));
         }
-        long ok = results.stream().filter(r -> Boolean.TRUE.equals(r.get("success"))).count();
+        long ok = results.stream().filter(RecycleBatchItemVo::success).count();
         audit.record("[AUDIT] 批量重解析 operator={} total={} ok={}", RequestUser.uid(), ids.size(), ok);
         return ResultJson.ok(results, "已提交 " + ok + "/" + ids.size() + " 个重解析");
     }
 
-    public ResultJson batchStatus(DocumentBatchStatusRequest body) {
+    public ResultJson<String> batchStatus(DocumentBatchStatusRequest body) {
         List<String> ids = body.getIds() == null ? List.of() : body.getIds().stream()
                 .map(String::valueOf).toList();
         int status = body.getStatus() == null ? 0 : body.getStatus();
@@ -138,38 +139,28 @@ public class DocumentBatchService {
         return ResultJson.ok("操作成功（" + allowed.size() + "/" + ids.size() + "，无权限的已跳过）");
     }
 
-    private Map<String, Object> reparseItem(String id) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("id", id);
+    private RecycleBatchItemVo reparseItem(String id) {
         try {
             var doc = documentService.getDoc(id);
-            item.put("fileName", doc == null ? null : doc.getFileName());
             guard.requireDocManage(doc);
             documentService.reparse(id);
-            item.put("success", true);
-            item.put("msg", "已提交解析");
+            return new RecycleBatchItemVo(id, doc == null ? null : doc.getFileName(), true, "已提交解析");
         } catch (Exception e) {
-            item.put("success", false);
-            item.put("msg", e.getMessage());
+            return new RecycleBatchItemVo(id, null, false, e.getMessage());
         }
-        return item;
     }
 
     private List<String> idsOf(DocumentIdsRequest body) {
         return body == null || body.getIds() == null ? List.of() : body.getIds();
     }
 
-    private Map<String, Object> recycleBatchItem(String id, Runnable action) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("id", id);
+    private RecycleBatchItemVo recycleBatchItem(String id, Runnable action) {
         try {
             action.run();
-            item.put("success", true);
+            return new RecycleBatchItemVo(id, null, true, null);
         } catch (Exception e) {
-            item.put("success", false);
-            item.put("msg", e.getMessage());
+            return new RecycleBatchItemVo(id, null, false, e.getMessage());
         }
-        return item;
     }
 
     private String recycleBatchMsg(String verb, int total, long ok) {

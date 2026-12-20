@@ -5,8 +5,11 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.DocumentService;
 import com.wenqu.ai.service.KbVectorStoreRegistry;
 import com.wenqu.ai.service.KnowledgeBaseService;
+import com.wenqu.ai.vo.document.DocumentHealthVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.Map;
 
 /**
  * 文档运维端点编排（仅管理员）：命中统计、知识库健康度、向量索引诊断、同模型重建库向量。
@@ -22,28 +25,28 @@ public class DocumentAdminService {
     private final KnowledgeBaseService kbService;
     private final KbVectorStoreRegistry kbVectorStores;
 
-    public ResultJson stats() {
+    public ResultJson<Map<String, Long>> stats() {
         if (!guard.isAdmin()) {
             throw new BizException("仅管理员可查看文档命中统计");
         }
         return ResultJson.ok(documentService.statsHitCounts());
     }
 
-    public ResultJson health() {
+    public ResultJson<DocumentHealthVo> health() {
         if (!guard.isAdmin()) {
             throw new BizException("仅管理员可查看知识库健康度");
         }
         return ResultJson.ok(documentService.healthReport());
     }
 
-    public ResultJson vectorDiagnose(String kbId) {
+    public ResultJson<Map<String, Object>> vectorDiagnose(String kbId) {
         if (!guard.isAdmin()) {
             throw new BizException("仅管理员可查看向量索引诊断");
         }
         return ResultJson.ok(kbVectorStores.diagnose(kbId));
     }
 
-    public ResultJson rebuildKb(String kbId) {
+    public ResultJson<String> rebuildKb(String kbId) {
         if (!guard.isAdmin()) {
             throw new BizException("仅管理员可重建库向量");
         }

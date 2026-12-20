@@ -7,6 +7,8 @@ import com.wenqu.ai.mapper.ParseTaskMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.ParseTask;
+import com.wenqu.ai.vo.document.ParseDeadTaskVo;
+import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -159,9 +161,19 @@ public class ParseQueueService {
     }
 
     /** 终态失败任务清单（文档管理页「作废」抽屉下钻用）：LEFT JOIN 文档拿文件名，文档已删的行 file_name 为 null */
-    public List<Map<String, Object>> deadTasks(String kbId, boolean includeNullKb) {
+    public List<ParseDeadTaskVo> deadTasks(String kbId, boolean includeNullKb) {
         try {
-            return parseTaskMapper.listDead(kbId, includeNullKb);
+            return parseTaskMapper.listDead(kbId, includeNullKb).stream()
+                    .map(r -> new ParseDeadTaskVo(
+                            str(r.get("task_id")),
+                            str(r.get("doc_id")),
+                            str(r.get("kb_id")),
+                            intOf(r.get("attempt")),
+                            intOf(r.get("max_attempt")),
+                            str(r.get("error")),
+                            timeOf(r.get("finish_time")),
+                            r.get("file_name") == null ? null : String.valueOf(r.get("file_name"))))
+                    .toList();
         } catch (Exception e) {
             log.warn("[PARSE-QUEUE] 查作废任务失败: {}", e.getMessage());
             return List.of();
@@ -491,7 +503,7 @@ public class ParseQueueService {
     }
 
     /** 队列统计（全平台口径：入队日志/背压等内部用） */
-    public Map<String, Object> queueStats() {
+    public ParseQueueStatsVo queueStats() {
         try {
             return statsOf(parseTaskMapper.queueStats());
         } catch (Exception e) {
@@ -501,7 +513,7 @@ public class ParseQueueService {
     }
 
     /** 单库队列统计（文档管理页页头展示用）：只看当前库的任务，别的库在跑不串台 */
-    public Map<String, Object> queueStats(String kbId, boolean includeNullKb) {
+    public ParseQueueStatsVo queueStats(String kbId, boolean includeNullKb) {
         try {
             return statsOf(parseTaskMapper.queueStatsByKb(kbId, includeNullKb));
         } catch (Exception e) {
@@ -511,17 +523,28 @@ public class ParseQueueService {
     }
 
     /** 统计行 → 响应体；row 为 null 按全零降级（统计失败不阻断页面） */
-    private Map<String, Object> statsOf(Map<String, Object> row) {
-        Map<String, Object> stats = new LinkedHashMap<>();
-        stats.put("queued", row == null ? 0L : num(row.get("queued")));
-        stats.put("running", row == null ? 0L : num(row.get("running")));
-        stats.put("dead", row == null ? 0L : num(row.get("dead")));
-        stats.put("capacity", capacity());
-        if (row != null) {
-            stats.put("executorActive", parseExecutor.getActiveCount());
-            stats.put("executorQueue", parseExecutor.getQueue().size());
-        }
-        return stats;
+    private ParseQueueStatsVo statsOf(Map<String, Object> row) {
+        return new ParseQueueStatsVo(
+                row == null ? 0L : num(row.get("queued")),
+                row == null ? 0L : num(row.get("running")),
+                row == null ? 0L : num(row.get("dead")),
+                capacity(),
+                row == null ? null : parseExecutor.getActiveCount(),
+                row == null ? null : parseExecutor.getQueue().size());
+    }
+
+    private static String str(Object v) {
+        return v == null ? "" : String.valueOf(v);
+    }
+
+    private static Integer intOf(Object v) {
+        return v instanceof Number n ? n.intValue() : null;
+    }
+
+    private static java.time.LocalDateTime timeOf(Object v) {
+        if (v instanceof java.time.LocalDateTime t) return t;
+        if (v instanceof java.sql.Timestamp ts) return ts.toLocalDateTime();
+        return null;
     }
 
     /** 当前排队数（入队日志与背压判断用） */
