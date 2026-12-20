@@ -2,6 +2,7 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.vo.ops.OpsPresenceVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -9,7 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -127,19 +127,16 @@ public class OnlinePresenceService {
      * @param uids 当页成员；为空只算人数
      * @return {@code {windowHours, count, users:{uid: ISO 时间}}}；读取失败时 count=null、users 为空并带 warning
      */
-    public Map<String, Object> snapshot(boolean platform, String tenantId, List<String> uids) {
+    public OpsPresenceVo snapshot(boolean platform, String tenantId, List<String> uids) {
         String index = (platform || tenantId == null || tenantId.isBlank())
                 ? INDEX_ALL : INDEX_TENANT_PREFIX + tenantId;
         long now = System.currentTimeMillis();
         double cutoff = now - WINDOW.toMillis();
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("windowHours", WINDOW.toHours());
         try {
             // 顺手淘汰窗口外的成员：在线列表不靠定时任务，读的时候收一次就够
             redisUtil.zRemoveRangeByScore(index, 0, cutoff);
             Long count = redisUtil.zCount(index, cutoff, now + 60_000);
-            out.put("count", count == null ? 0L : count);
-            Map<String, String> users = new LinkedHashMap<>();
+            Map<String, String> users = new java.util.LinkedHashMap<>();
             if (uids != null) {
                 for (String uid : uids) {
                     if (uid == null || uid.isBlank()) continue;
@@ -147,14 +144,11 @@ public class OnlinePresenceService {
                     if (score != null && score >= cutoff) users.put(uid, isoTime(score.longValue()));
                 }
             }
-            out.put("users", users);
+            return new OpsPresenceVo(WINDOW.toHours(), count == null ? 0L : count, users, null);
         } catch (Exception e) {
             warnOnce(e);
-            out.put("count", null);
-            out.put("users", Map.of());
-            out.put("warning", "在线数据暂不可用（Redis 读取失败）");
+            return new OpsPresenceVo(WINDOW.toHours(), null, Map.of(), "在线数据暂不可用（Redis 读取失败）");
         }
-        return out;
     }
 
     /**

@@ -8,14 +8,17 @@ import com.wenqu.ai.service.OnlinePresenceService;
 import com.wenqu.ai.service.OpsCheckupService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.ops.OpsBatchForceLogoutVo;
+import com.wenqu.ai.vo.ops.OpsCheckupHistoryRowVo;
+import com.wenqu.ai.vo.ops.OpsCheckupReportVo;
+import com.wenqu.ai.vo.ops.OpsCheckupTrendPointVo;
+import com.wenqu.ai.vo.ops.OpsPresenceVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** 运维监控：巡检、强制下线与在线快照。 */
 @Service
@@ -26,42 +29,42 @@ public class OpsMonitorWebService {
     private final AdminGuard adminGuard;
     private final OnlinePresenceService presenceService;
 
-    public ResultJson<Map<String, Object>> runCheckup(HttpServletRequest request) {
+    public ResultJson<OpsCheckupReportVo> runCheckup(HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:manage")) {
             return ResultJson.error("系统巡检仅管理员可执行");
         }
         return ResultJson.ok(checkupService.run("manual"));
     }
 
-    public ResultJson<Map<String, Object>> lastCheckup(HttpServletRequest request) {
+    public ResultJson<OpsCheckupReportVo> lastCheckup(HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:read")) {
             return ResultJson.error("系统巡检仅管理员可查看");
         }
         return ResultJson.ok(checkupService.last());
     }
 
-    public ResultJson<List<Map<String, Object>>> checkupHistory(int days, int limit, HttpServletRequest request) {
+    public ResultJson<List<OpsCheckupHistoryRowVo>> checkupHistory(int days, int limit, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:read")) {
             return ResultJson.error("系统巡检仅管理员可查看");
         }
         return ResultJson.ok(checkupService.history(days, limit));
     }
 
-    public ResultJson<List<Map<String, Object>>> checkupTrend(int days, HttpServletRequest request) {
+    public ResultJson<List<OpsCheckupTrendPointVo>> checkupTrend(int days, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:read")) {
             return ResultJson.error("系统巡检仅管理员可查看");
         }
         return ResultJson.ok(checkupService.trend(days));
     }
 
-    public ResultJson<Map<String, Object>> checkupDetail(String id, HttpServletRequest request) {
+    public ResultJson<OpsCheckupReportVo> checkupDetail(String id, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:read")) {
             return ResultJson.error("系统巡检仅管理员可查看");
         }
         return ResultJson.ok(checkupService.detail(id));
     }
 
-    public ResultJson forceLogout(String uid, HttpServletRequest request) {
+    public ResultJson<String> forceLogout(String uid, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:manage")) {
             return ResultJson.error("强制下线仅管理员可操作");
         }
@@ -69,7 +72,7 @@ public class OpsMonitorWebService {
         return ResultJson.ok("已强制下线");
     }
 
-    public ResultJson<Map<String, Object>> batchForceLogout(OpsBatchLogoutRequest body, HttpServletRequest request) {
+    public ResultJson<OpsBatchForceLogoutVo> batchForceLogout(OpsBatchLogoutRequest body, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:manage")) {
             return ResultJson.error("批量强制下线仅管理员可操作");
         }
@@ -83,11 +86,7 @@ public class OpsMonitorWebService {
         }
         List<String> errors = new ArrayList<>();
         int ok = logoutEach(uids, errors);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("successCount", ok);
-        out.put("failCount", errors.size());
-        out.put("errors", errors);
-        return ResultJson.ok(out, "已强制下线 " + ok + " 个账号"
+        return ResultJson.ok(new OpsBatchForceLogoutVo(ok, errors.size(), errors), "已强制下线 " + ok + " 个账号"
                 + (errors.isEmpty() ? "" : "，失败 " + errors.size() + " 个"));
     }
 
@@ -115,7 +114,7 @@ public class OpsMonitorWebService {
         return ok;
     }
 
-    public ResultJson<Map<String, Object>> presence(String uids, HttpServletRequest request) {
+    public ResultJson<OpsPresenceVo> presence(String uids, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:read")) {
             return ResultJson.error("在线数据仅管理员可查看");
         }

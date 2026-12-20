@@ -11,6 +11,10 @@ import com.wenqu.ai.model.OpsCheckupReport;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.ops.OpsCheckupCheckVo;
+import com.wenqu.ai.vo.ops.OpsCheckupHistoryRowVo;
+import com.wenqu.ai.vo.ops.OpsCheckupReportVo;
+import com.wenqu.ai.vo.ops.OpsCheckupTrendPointVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -67,21 +71,18 @@ public class OpsCheckupService {
     private final NotificationService notificationService;
     private final ConfigService configService;
 
-    private final AtomicReference<Map<String, Object>> lastReport = new AtomicReference<>();
+    private final AtomicReference<OpsCheckupReportVo> lastReport = new AtomicReference<>();
 
-    /** 巡检项：group 供前端分组，hint 是给管理员的处置建议（不是工程师日志） */
-    public record Check(String key, String group, String name, String level, String detail, long ms, String hint) {
-    }
 
     /** 默认按手动触发 */
-    public Map<String, Object> run() {
+    public OpsCheckupReportVo run() {
         return run("manual");
     }
 
     /** 执行一次巡检并落库；返回与历史详情同口径的报告 */
-    public Map<String, Object> run(String trigger) {
+    public OpsCheckupReportVo run(String trigger) {
         long start = System.currentTimeMillis();
-        List<Check> checks = new ArrayList<>();
+        List<OpsCheckupCheckVo> checks = new ArrayList<>();
         checks.add(checkMysql());
         checks.add(checkRedis());
         checks.add(checkKeywordEngine());
@@ -94,7 +95,7 @@ public class OpsCheckupService {
 
         String overall = "ok";
         long fail = 0, warn = 0;
-        for (Check c : checks) {
+        for (OpsCheckupCheckVo c : checks) {
             if ("fail".equals(c.level())) { overall = "fail"; fail++; }
             else if ("warn".equals(c.level()) && !"fail".equals(overall)) overall = "warn";
             if ("warn".equals(c.level())) warn++;
@@ -124,8 +125,7 @@ public class OpsCheckupService {
             log.warn("[OPS] 巡检报告落库失败（本次报告仅在进程内保留）：{}", e.getMessage());
         }
 
-        Map<String, Object> out = toMap(row, checks);
-        out.put("checks", checks);
+        OpsCheckupReportVo out = toReport(row, checks);
         lastReport.set(out);
         audit.record("[AUDIT] 系统巡检 id={} trigger={} overall={} fail={} warn={} tookMs={}",
                 id, row.getTriggerType(), overall, fail, warn, took);
@@ -152,12 +152,12 @@ public class OpsCheckupService {
     }
 
     /** 最近一次报告（优先读库；库不可用时回落进程内缓存） */
-    public Map<String, Object> last() {
+    public OpsCheckupReportVo last() {
         try {
             return TenantContext.asPlatformIfSuper(() -> {
                 OpsCheckupReport row = reportMapper.selectOne(new LambdaQueryWrapper<OpsCheckupReport>()
                         .orderByDesc(OpsCheckupReport::getAt).last("limit 1"));
-                return row == null ? lastReport.get() : toMap(row, parseChecks(row.getChecksJson()));
+                return row == null ? lastReport.get() : toReport(row, parseChecks(row.getChecksJson()));
             });
         } catch (Exception e) {
             log.warn("[OPS] 读取最近一次巡检报告失败，回落进程内缓存：{}", e.getMessage());
@@ -166,7 +166,7 @@ public class OpsCheckupService {
     }
 
     /** 历史报告摘要（不含逐项 checks，避免列表把整份 JSON 拖下来） */
-    public List<Map<String, Object>> history(int days, int limit) {
+    public List<OpsCheckupHistoryRowVo> history(int days, int limit) {
         int d = Math.max(1, Math.min(90, days));
         int n = Math.max(1, Math.min(100, limit));
         LocalDateTime from = LocalDateTime.now().minusDays(d);
@@ -179,7 +179,7 @@ public class OpsCheckupService {
     }
 
     /** 按天聚合趋势：每天跑了几次、失败/留意几次、平均耗时与最差结论 */
-    public List<Map<String, Object>> trend(int days) {
+    public List<OpsCheckupTrendPointVo> trend(int days) {
         int d = Math.max(1, Math.min(30, days));
         LocalDateTime from = LocalDate.now().minusDays(d - 1L).atStartOfDay();
         List<OpsCheckupReport> rows = TenantContext.asPlatformIfSuper(() -> reportMapper.selectList(
@@ -188,7 +188,7 @@ public class OpsCheckupService {
                         .orderByAsc(OpsCheckupReport::getAt)));
         Map<String, List<OpsCheckupReport>> byDay = rows.stream().collect(Collectors.groupingBy(
                 r -> r.getAt().toLocalDate().toString(), LinkedHashMap::new, Collectors.toList()));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<OpsCheckupTrendPointVo> out = new ArrayList<>();
         for (Map.Entry<String, List<OpsCheckupReport>> e : byDay.entrySet()) {
             List<OpsCheckupReport> list = e.getValue();
             String overall = "ok";
@@ -199,24 +199,19 @@ public class OpsCheckupService {
                 if ("warn".equals(r.getOverall())) warnRuns++;
                 took += r.getTookMs() == null ? 0 : r.getTookMs();
             }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("date", e.getKey());
-            m.put("runs", list.size());
-            m.put("fail", failRuns);
-            m.put("warn", warnRuns);
-            m.put("overall", overall);
-            m.put("avgTookMs", list.isEmpty() ? 0 : took / list.size());
-            out.add(m);
+            out.add(new OpsCheckupTrendPointVo(
+                    e.getKey(), list.size(), failRuns, warnRuns, overall,
+                    list.isEmpty() ? 0 : took / list.size()));
         }
-        out.sort(Comparator.comparing(m -> String.valueOf(m.get("date"))));
+        out.sort(Comparator.comparing(OpsCheckupTrendPointVo::date));
         return out;
     }
 
     /** 单次报告详情（含 checks_json） */
-    public Map<String, Object> detail(String id) {
+    public OpsCheckupReportVo detail(String id) {
         return TenantContext.asPlatformIfSuper(() -> {
             OpsCheckupReport row = reportMapper.selectById(id);
-            return row == null ? null : toMap(row, parseChecks(row.getChecksJson()));
+            return row == null ? null : toReport(row, parseChecks(row.getChecksJson()));
         });
     }
 
@@ -230,90 +225,90 @@ public class OpsCheckupService {
 
     // ==================== 各巡检项 ====================
 
-    private Check checkMysql() {
+    private OpsCheckupCheckVo checkMysql() {
         long t = System.currentTimeMillis();
         try {
             String version = jdbc.queryForObject("select version()", String.class);
-            return new Check("mysql", GROUP_DEPS, "MySQL 数据库", "ok",
+            return new OpsCheckupCheckVo("mysql", GROUP_DEPS, "MySQL 数据库", "ok",
                     "连接正常，版本 " + version, System.currentTimeMillis() - t,
                     "无需处理；版本升级请走维护窗口，避免在业务高峰做 DDL。");
         } catch (Exception e) {
-            return new Check("mysql", GROUP_DEPS, "MySQL 数据库", "fail",
+            return new OpsCheckupCheckVo("mysql", GROUP_DEPS, "MySQL 数据库", "fail",
                     "连不上：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先确认数据库进程与连接串；数据库不可用时成员/会话/配置/审计全部不可用。");
         }
     }
 
-    private Check checkRedis() {
+    private OpsCheckupCheckVo checkRedis() {
         long t = System.currentTimeMillis();
         try {
             String pong = redisUtil.ping();
             if (!"PONG".equals(pong)) throw new IllegalStateException("ping 返回 " + pong);
             Properties mem = redisUtil.info("memory");
             String used = mem == null ? "?" : String.valueOf(mem.getProperty("used_memory_human", "?")).trim();
-            return new Check("redis", GROUP_DEPS, "Redis（运行态与协调态）", "ok",
+            return new OpsCheckupCheckVo("redis", GROUP_DEPS, "Redis（运行态与协调态）", "ok",
                     "在线，内存占用 " + used + "；启动期硬依赖：Redis 不在线后端起不来",
                     System.currentTimeMillis() - t,
                     "内存接近上限时先查会话缓存与检索缓存；扩容前确认淘汰策略不会误删锁键。");
         } catch (Exception e) {
-            return new Check("redis", GROUP_DEPS, "Redis（运行态与协调态）", "fail",
+            return new OpsCheckupCheckVo("redis", GROUP_DEPS, "Redis（运行态与协调态）", "fail",
                     "不可用：" + e.getMessage(), System.currentTimeMillis() - t,
                     "Redis 是启动期硬依赖：先恢复实例再重启后端，否则后端会起不来。");
         }
     }
 
-    private Check checkKeywordEngine() {
+    private OpsCheckupCheckVo checkKeywordEngine() {
         long t = System.currentTimeMillis();
         try {
             if (!keywordIndex.enabled()) {
-                return new Check("keyword", GROUP_DEPS, "关键词召回引擎", "ok",
+                return new OpsCheckupCheckVo("keyword", GROUP_DEPS, "关键词召回引擎", "ok",
                         "当前用 mysql LIKE（零依赖），meilisearch 未启用", System.currentTimeMillis() - t,
                         "无需处理；启用 meilisearch 后这里会开始探测可达性。");
             }
             boolean ok = keywordIndex.checkAvailable();
             String reason = ok ? "" : ("，不可用原因：" + keywordIndex.debugUnavailableReason());
-            return new Check("keyword", GROUP_DEPS, "关键词召回引擎", ok ? "ok" : "warn",
+            return new OpsCheckupCheckVo("keyword", GROUP_DEPS, "关键词召回引擎", ok ? "ok" : "warn",
                     "meilisearch " + (ok ? "可达" : "不可达（检索已自动降级回 mysql LIKE，不影响问答，只影响召回质量）") + reason,
                     System.currentTimeMillis() - t,
                     "不可达先查 meili 容器与防火墙；检索已自动降级，问答仍可用，不必停服。");
         } catch (Exception e) {
-            return new Check("keyword", GROUP_DEPS, "关键词召回引擎", "warn",
+            return new OpsCheckupCheckVo("keyword", GROUP_DEPS, "关键词召回引擎", "warn",
                     "检查失败：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先看 meili 连通性；该项失败不影响问答，只影响召回质量。");
         }
     }
 
-    private Check checkDisk() {
+    private OpsCheckupCheckVo checkDisk() {
         long t = System.currentTimeMillis();
         try {
             File root = new File(properties.getImages().getDir());
             if (!root.exists()) {
-                return new Check("disk", GROUP_DEPS, "落盘数据目录", "fail",
+                return new OpsCheckupCheckVo("disk", GROUP_DEPS, "落盘数据目录", "fail",
                         "目录不存在：" + root.getAbsolutePath(), System.currentTimeMillis() - t,
                         "先确认数据卷挂载与目录权限；目录不存在时源文件/图片/产物写入都会失败。");
             }
             long free = root.getFreeSpace(), total = root.getTotalSpace();
             if (total <= 0) {
-                return new Check("disk", GROUP_DEPS, "落盘数据目录", "warn",
+                return new OpsCheckupCheckVo("disk", GROUP_DEPS, "落盘数据目录", "warn",
                         "无法读取磁盘容量（" + root.getAbsolutePath() + "）", System.currentTimeMillis() - t,
                         "确认容器内的文件系统是否暴露容量信息；容量不可读时按未检查成功处理。");
             }
             int pctUsed = (int) Math.round(100.0 * (total - free) / total);
             String detail = root.getAbsolutePath() + " 所在盘已用 " + pctUsed + "%（剩余 " + gb(free) + " / 共 " + gb(total) + "）";
             String level = pctUsed >= 90 ? "fail" : pctUsed >= 80 ? "warn" : "ok";
-            return new Check("disk", GROUP_DEPS, "落盘数据目录", level,
+            return new OpsCheckupCheckVo("disk", GROUP_DEPS, "落盘数据目录", level,
                     detail + (pctUsed >= 90 ? "：剩余不足 10%，源文件/图片/产物写入随时会失败" : ""),
                     System.currentTimeMillis() - t,
                     "优先清理超过保留期的聊天附件、工具外溢原文与临时目录；再看产物与归档。不要直接删目录。");
         } catch (Exception e) {
-            return new Check("disk", GROUP_DEPS, "落盘数据目录", "warn",
+            return new OpsCheckupCheckVo("disk", GROUP_DEPS, "落盘数据目录", "warn",
                     "检查失败：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先确认数据目录存在且当前进程有读权限；容量不可读时按未检查成功处理。");
         }
     }
 
     /** 审计链：哈希不符必须为 0（有人动过账）；序号洞如实报——那是历史遗留的序号洞，按设计不算坏 */
-    private Check checkAuditChain() {
+    private OpsCheckupCheckVo checkAuditChain() {
         long t = System.currentTimeMillis();
         try {
             List<Map<String, Object>> problems = audit.verify(2000);
@@ -323,17 +318,17 @@ public class OpsCheckupService {
             String detail = tampered > 0
                     ? "哈希链被改写 " + tampered + " 处——审计记录被人为改动，必须立即追责排查"
                     : "抽验 2000 行无内容改写" + (others > 0 ? "；另有 " + others + " 处历史序号洞（修复前遗留，按设计如实报，非新问题）" : "");
-            return new Check("audit", GROUP_SECURITY, "审计链完整性", level, detail, System.currentTimeMillis() - t,
+            return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", level, detail, System.currentTimeMillis() - t,
                     "发现内容被改写先冻结写入、导出 CSV 留证，再按审计事件定位操作人；序号洞先确认是否修复前遗留。");
         } catch (Exception e) {
-            return new Check("audit", GROUP_SECURITY, "审计链完整性", "fail",
+            return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", "fail",
                     "校验跑不起来：" + e.getMessage(), System.currentTimeMillis() - t,
                     "审计链校验失败本身就要处理：先确认审计表可读、副本配置正确，再重跑校验。");
         }
     }
 
     /** 问答链路底线：一个启用的供应商都没有，平台就答不了问题 */
-    private Check checkProviders() {
+    private OpsCheckupCheckVo checkProviders() {
         long t = System.currentTimeMillis();
         try {
             Map<String, Object> row = jdbc.queryForMap(
@@ -343,24 +338,24 @@ public class OpsCheckupService {
             long enabled = ((Number) row.get("enabled_count")).longValue();
             long noKey = row.get("no_key") == null ? 0 : ((Number) row.get("no_key")).longValue();
             if (enabled == 0) {
-                return new Check("providers", GROUP_CHAIN, "模型供应商", "fail",
+                return new OpsCheckupCheckVo("providers", GROUP_CHAIN, "模型供应商", "fail",
                         "没有启用的供应商——问答链路整体不可用", System.currentTimeMillis() - t,
                         "至少启用一家有 Key 的供应商，否则问答整体不可用。");
             }
             String level = noKey > 0 ? "warn" : "ok";
-            return new Check("providers", GROUP_CHAIN, "模型供应商", level,
+            return new OpsCheckupCheckVo("providers", GROUP_CHAIN, "模型供应商", level,
                     "启用 " + enabled + " 家" + (noKey > 0 ? "，其中 " + noKey + " 家未配 API Key（调用会失败）" : "，均配了凭据"),
                     System.currentTimeMillis() - t,
                     noKey > 0 ? "缺 Key 的供应商一调用就失败：补凭据或先停用，别让默认模型指向它。" : "无需处理。");
         } catch (Exception e) {
-            return new Check("providers", GROUP_CHAIN, "模型供应商", "warn",
+            return new OpsCheckupCheckVo("providers", GROUP_CHAIN, "模型供应商", "warn",
                     "检查失败：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先确认 c_ai_provider 可读；检查失败不等于供应商不可用，但不要当成正常。");
         }
     }
 
     /** 登录安全态势：当前处于锁定态的账号（有人连撞密码，或真有人忘了密码） */
-    private Check checkLockedAccounts() {
+    private OpsCheckupCheckVo checkLockedAccounts() {
         long t = System.currentTimeMillis();
         try {
             String tenant = TenantContext.current();
@@ -369,12 +364,12 @@ public class OpsCheckupService {
                     ? jdbc.queryForObject(sql, Integer.class)
                     : jdbc.queryForObject(sql + " and tenant_id = ?", Integer.class, tenant);
             int n = locked == null ? 0 : locked;
-            return new Check("login", GROUP_SECURITY, "登录安全态势", n > 0 ? "warn" : "ok",
+            return new OpsCheckupCheckVo("login", GROUP_SECURITY, "登录安全态势", n > 0 ? "warn" : "ok",
                     n > 0 ? n + " 个账号处于登录锁定态（连续失败触发；管理员重置密码即解锁）" : "无锁定中的账号",
                     System.currentTimeMillis() - t,
                     "锁定数突然升高先看是不是同一 IP 在撞库；确认是本人忘记密码就走「重置密码」。");
         } catch (Exception e) {
-            return new Check("login", GROUP_SECURITY, "登录安全态势", "warn",
+            return new OpsCheckupCheckVo("login", GROUP_SECURITY, "登录安全态势", "warn",
                     "检查失败：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先确认成员表可读；检查失败不能当成「没有锁定账号」。");
         }
@@ -387,12 +382,12 @@ public class OpsCheckupService {
      * 这两道本各有启动期 ERROR 日志与每轮双跑比对兜着，这里给的是<b>不用翻日志</b>的那个出口。
      * <p>没有常驻实例时只核登记面并如实说出来：巡检不该为了看一眼就建一条会话实例。
      */
-    private Check checkToolAssembly() {
+    private OpsCheckupCheckVo checkToolAssembly() {
         long t = System.currentTimeMillis();
         try {
             Map<String, String> gaps = toolRegistry.declarationGaps();
             if (!gaps.isEmpty()) {
-                return new Check("tools", GROUP_CHAIN, "工具装配对账", "fail",
+                return new OpsCheckupCheckVo("tools", GROUP_CHAIN, "工具装配对账", "fail",
                         "登记名与实现不一致：" + String.join("；", gaps.values()), System.currentTimeMillis() - t,
                         "按清单修 ToolRegistry 的登记名或实现名，两者必须逐字对上。");
             }
@@ -406,19 +401,19 @@ public class OpsCheckupService {
                 }
             }
             if (!ungrouped.isEmpty()) {
-                return new Check("tools", GROUP_CHAIN, "工具装配对账", "warn",
+                return new OpsCheckupCheckVo("tools", GROUP_CHAIN, "工具装配对账", "warn",
                         "这几把沙盒/记忆工具没在档位名单的组管理里（模型一直看得到，档位拦不住）："
                                 + String.join("、", ungrouped), System.currentTimeMillis() - t,
                         "把这些工具补进档位名单的组管理；否则模型看得见、档位拦不住。");
             }
-            return new Check("tools", GROUP_CHAIN, "工具装配对账", "ok",
+            return new OpsCheckupCheckVo("tools", GROUP_CHAIN, "工具装配对账", "ok",
                     instances > 0 ? "登记与实现逐字对上；本进程 " + instances
                             + " 条常驻会话的沙盒与记忆工具都已进档位名单"
                             : "登记与实现逐字对上（本进程暂无常驻会话实例，未核对运行中的工具表）",
                     System.currentTimeMillis() - t,
                     "无需处理；出现不一致时按详情里的清单修登记或档位名单。");
         } catch (Exception e) {
-            return new Check("tools", GROUP_CHAIN, "工具装配对账", "warn",
+            return new OpsCheckupCheckVo("tools", GROUP_CHAIN, "工具装配对账", "warn",
                     "检查失败：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先确认工具注册表可读；检查失败不等于装配正确。");
         }
@@ -430,31 +425,31 @@ public class OpsCheckupService {
      * 没接回，那条问题旁边就永远空着，而用户不知道平台有没有试过。让管理员一眼看到「试了几条、接了几条」
      * 是这一项的全部意义。
      */
-    private Check checkTurnResume() {
+    private OpsCheckupCheckVo checkTurnResume() {
         long t = System.currentTimeMillis();
         try {
             var sweep = orphanTurns.lastSweep();
             if (sweep.at().isBlank()) {
-                return new Check("resume", GROUP_CHAIN, "长任务接续", "ok",
+                return new OpsCheckupCheckVo("resume", GROUP_CHAIN, "长任务接续", "ok",
                         "这一轮还没扫过（服务起来后立即跑首轮，之后按「长任务接续间隔」）", System.currentTimeMillis() - t,
                         "无需处理；等首轮扫描跑完后这里会给出「发现几条、收口几条」。");
             }
             if (sweep.found() == 0) {
-                return new Check("resume", GROUP_CHAIN, "长任务接续", "ok",
+                return new OpsCheckupCheckVo("resume", GROUP_CHAIN, "长任务接续", "ok",
                         "没有没答完的轮（最近一次扫描 " + sweep.at() + "）", System.currentTimeMillis() - t,
                         "无需处理。");
             }
             String line = "最近一次扫描发现 " + sweep.found() + " 条没人答完的轮，已按中断收口 "
                     + sweep.taken() + " 条";
             if (sweep.taken() < sweep.found() || !sweep.error().isBlank()) {
-                return new Check("resume", GROUP_CHAIN, "长任务接续", "warn",
+                return new OpsCheckupCheckVo("resume", GROUP_CHAIN, "长任务接续", "warn",
                         line + "；接不上的原因：" + sweep.error(), System.currentTimeMillis() - t,
                         "看 error 原因；接续只收口不重跑，不会替用户多算一遍。");
             }
-            return new Check("resume", GROUP_CHAIN, "长任务接续", "ok", line, System.currentTimeMillis() - t,
+            return new OpsCheckupCheckVo("resume", GROUP_CHAIN, "长任务接续", "ok", line, System.currentTimeMillis() - t,
                     "无需处理。");
         } catch (Exception e) {
-            return new Check("resume", GROUP_CHAIN, "长任务接续", "warn",
+            return new OpsCheckupCheckVo("resume", GROUP_CHAIN, "长任务接续", "warn",
                     "检查失败：" + e.getMessage(), System.currentTimeMillis() - t,
                     "先确认接续扫描状态可读；检查失败不等于没有孤儿轮。");
         }
@@ -462,13 +457,13 @@ public class OpsCheckupService {
 
     // ==================== 落库/读数辅助 ====================
 
-    private void alertIfNeeded(String reportId, List<Check> checks) {
+    private void alertIfNeeded(String reportId, List<OpsCheckupCheckVo> checks) {
         try {
             if (!configService.getBoolean("ops.checkupAlertEnabled", ConfigDefaults.OPS_CHECKUP_ALERT_ENABLED)) return;
-            List<Check> failed = checks.stream().filter(c -> "fail".equals(c.level())).toList();
+            List<OpsCheckupCheckVo> failed = checks.stream().filter(c -> "fail".equals(c.level())).toList();
             if (failed.isEmpty()) return;
-            String names = failed.stream().map(Check::name).collect(Collectors.joining("、"));
-            String keys = failed.stream().map(Check::key).sorted().collect(Collectors.joining(","));
+            String names = failed.stream().map(OpsCheckupCheckVo::name).collect(Collectors.joining("、"));
+            String keys = failed.stream().map(OpsCheckupCheckVo::key).sorted().collect(Collectors.joining(","));
             notificationService.createForAdmins(Notification.TYPE_OPS_ALERT,
                     "系统巡检发现必须处理的问题",
                     "巡检项：" + names + "。打开「安全与运维 → 系统巡检」查看详情与处置建议。",
@@ -478,7 +473,7 @@ public class OpsCheckupService {
         }
     }
 
-    private String serializeChecks(List<Check> checks) {
+    private String serializeChecks(List<OpsCheckupCheckVo> checks) {
         try {
             return objectMapper.writeValueAsString(checks);
         } catch (Exception e) {
@@ -487,39 +482,37 @@ public class OpsCheckupService {
         }
     }
 
-    private List<Map<String, Object>> parseChecks(String json) {
+    private List<OpsCheckupCheckVo> parseChecks(String json) {
         if (json == null || json.isBlank()) return List.of();
         try {
-            return objectMapper.readValue(json, new TypeReference<List<Map<String, Object>>>() { });
+            return objectMapper.readValue(json, new TypeReference<List<OpsCheckupCheckVo>>() { });
         } catch (Exception e) {
             log.warn("[OPS] 巡检项 JSON 解析失败：{}", e.getMessage());
             return List.of();
         }
     }
 
-    private Map<String, Object> toMap(OpsCheckupReport row, List<?> checks) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", row.getId());
-        out.put("overall", row.getOverall());
-        out.put("at", row.getAt() == null ? null : row.getAt().toString());
-        out.put("trigger", row.getTriggerType());
-        out.put("tookMs", row.getTookMs());
-        out.put("checks", checks);
-        out.put("failCount", row.getFailCount());
-        out.put("warnCount", row.getWarnCount());
-        return out;
+    private OpsCheckupReportVo toReport(OpsCheckupReport row, List<OpsCheckupCheckVo> checks) {
+        return new OpsCheckupReportVo(
+                row.getId(),
+                row.getOverall(),
+                row.getAt() == null ? null : row.getAt().toString(),
+                row.getTriggerType(),
+                row.getTookMs(),
+                checks,
+                row.getFailCount(),
+                row.getWarnCount());
     }
 
-    private Map<String, Object> summary(OpsCheckupReport row) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", row.getId());
-        m.put("overall", row.getOverall());
-        m.put("at", row.getAt() == null ? null : row.getAt().toString());
-        m.put("trigger", row.getTriggerType());
-        m.put("tookMs", row.getTookMs());
-        m.put("failCount", row.getFailCount());
-        m.put("warnCount", row.getWarnCount());
-        return m;
+    private OpsCheckupHistoryRowVo summary(OpsCheckupReport row) {
+        return new OpsCheckupHistoryRowVo(
+                row.getId(),
+                row.getOverall(),
+                row.getAt() == null ? null : row.getAt().toString(),
+                row.getTriggerType(),
+                row.getTookMs(),
+                row.getFailCount(),
+                row.getWarnCount());
     }
 
     /** 巡检逐租户跑：系统线程没有租户上下文，默认租户之外的历史/告警会丢 */

@@ -7,6 +7,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Announcement;
 import com.wenqu.ai.service.AnnouncementService;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.ops.AnnouncementVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,21 +24,22 @@ public class OpsAnnouncementWebService {
     private final AdminGuard adminGuard;
     private final AnnouncementService announcementService;
 
-    public ResultJson<List<Announcement>> listAnnouncements(HttpServletRequest request) {
+    public ResultJson<List<AnnouncementVo>> listAnnouncements(HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:read")) {
             return ResultJson.error("公告管理仅管理员可查看");
         }
-        return ResultJson.ok(TenantContext.asPlatformIfSuper(announcementService::adminList));
+        return ResultJson.ok(TenantContext.asPlatformIfSuper(announcementService::adminList)
+                .stream().map(AnnouncementVo::from).toList());
     }
 
-    public ResultJson<Announcement> saveAnnouncement(OpsAnnouncementRequest body, HttpServletRequest request) {
+    public ResultJson<AnnouncementVo> saveAnnouncement(OpsAnnouncementRequest body, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:manage")) {
             return ResultJson.error("公告管理仅管理员可操作");
         }
         OpsAnnouncementRequest req = body == null ? new OpsAnnouncementRequest() : body;
         Announcement a = buildAnnouncement(req);
-        return ResultJson.ok(TenantContext.asPlatformIfSuper(() ->
-                announcementService.save(a, str(req.getTenantId()))));
+        return ResultJson.ok(AnnouncementVo.from(TenantContext.asPlatformIfSuper(() ->
+                announcementService.save(a, str(req.getTenantId())))));
     }
 
     private static Announcement buildAnnouncement(OpsAnnouncementRequest body) {
@@ -69,7 +71,7 @@ public class OpsAnnouncementWebService {
         return parts.isEmpty() ? null : String.join(",", parts);
     }
 
-    public ResultJson deleteAnnouncement(String id, HttpServletRequest request) {
+    public ResultJson<String> deleteAnnouncement(String id, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:manage")) {
             return ResultJson.error("公告管理仅管理员可操作");
         }
@@ -77,7 +79,7 @@ public class OpsAnnouncementWebService {
         return ResultJson.ok("已下线");
     }
 
-    public ResultJson purgeAnnouncement(String id, HttpServletRequest request) {
+    public ResultJson<String> purgeAnnouncement(String id, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "ops:manage")) {
             return ResultJson.error("公告管理仅管理员可操作");
         }
@@ -85,11 +87,11 @@ public class OpsAnnouncementWebService {
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson<List<Announcement>> activeAnnouncements() {
-        return ResultJson.ok(announcementService.active());
+    public ResultJson<List<AnnouncementVo>> activeAnnouncements() {
+        return ResultJson.ok(announcementService.active().stream().map(AnnouncementVo::from).toList());
     }
 
-    public ResultJson markAnnouncementRead(String id) {
+    public ResultJson<String> markAnnouncementRead(String id) {
         announcementService.markRead(id);
         return ResultJson.ok("已读");
     }
