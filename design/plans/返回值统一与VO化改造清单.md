@@ -171,7 +171,7 @@
 - [x] 落地：新增 `com.wenqu.ai.vo.ops` 7 个 VO（巡检项/报告/历史摘要/趋势点/批量强退/在线快照/公告）；`OpsCheckupService` 全方法返回 VO 并去掉嵌套 `Check` record，`OpsMonitorWebService`/`OpsAnnouncementWebService`/`OpsController` 14 端点全部补齐泛型；`OnlinePresenceService.snapshot` 返回 `OpsPresenceVo`；公告响应由实体 `Announcement` 改为 `AnnouncementVo`（字段逐一保留，含 null 键）。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑巡检全链/历史/趋势/详情/在线快照/单个与批量强制下线/公告发布更新已读下线删除（23 份响应快照），除随机 ID/时间/耗时外逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R03 [P0] 工作流域 ✅ 已完成 2026-12-20（`PENDING`）
+### R03 [P0] 工作流域 ✅ 已完成 2026-12-20（`746375fb`）
 - [x] 范围：`WorkflowController` 29 端点（28 裸 ResultJson；6 处 inline `Map.of`）+ `WorkflowApiController` 3 端点；`WorkflowService`（14 Map 方法）、`workflowapi/WorkflowApiWebService`、`WorkflowEngine` 响应面。
 - [x] VO：`WorkflowRowVo`、`WorkflowDetailVo`、`WorkflowExportVo`、`WorkflowBriefVo`（id/name，合并 4 处 Map.of）、`WorkflowValidateVo`、`WorkflowBatchResultVo`（含失败条目 `WorkflowBatchFailureVo`）、`WorkflowTemplateVo`、`WorkflowVersionVo`、`WorkflowConfigDefaultsVo`、`WorkflowAutomationVo`。
 - [x] 验收：CRUD/导出/导入/批量/发布/版本回滚/校验/运行/DSL 解读全链；`Map.of` 字段（name/description/dsl/id）逐字一致。
