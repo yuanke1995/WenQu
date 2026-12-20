@@ -122,10 +122,10 @@
 - 实机验证：8091 隔离库：列表/可用/可咨询/子智能体/默认值/工具名册/权限档位、HTTP 预览、新建→编辑→版本→回滚错误、发布全链（MCP 未开拒/开/查/关/查/撤销）、删除、批量空、平台预置拒、设默认不存在。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A13 EvaluationController
-- [ ] 状态：待办
-- 现状：416 行 / 28 端点；`run` 内加载全量 case、过滤 caseIds、groups 二次 JSON 转 `EvalParams`、上限校验在 Controller；`generate`/`followup`/`addCase` 手写解析。
-- 改造：评测参数装配/校验下沉评测 Service 或专用 assembler；保留参数默认值与上限行为。
-- 实机验证点：生成用例、开始运行（有/无 caseIds、groups 参数、上限拒绝）、追评、添加用例、门禁豁免、运行列表与详情。
+- [x] 状态：已完成 2026-12-20（`0964a14f`）
+- 现状：416 行 / 28 端点；同步 run 的参数组装、generate/followup/addCase 解析与大量 try/catch 在 Controller。
+- 改造：拆 `service.evalapi` 三类（CatalogFacade / RunFacade / SyncRunFacade），try/catch 收成 safe 包装；Controller 293 行、依赖 5→3；Map 请求体改 6 个 DTO（复杂 JSONObject 透传服务仍保留协议对象）；清理 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：overview/sets/set/cases/runs/report 全通；generate 生成评估集、followup 缺会话 400、add/import/export 用例、regression 缺 runId、start-run 无可执行用例、运行类不存在 404、同步 run 空/无体、run-auto empty 全通。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A14 SandboxController
 - [ ] 状态：待办
@@ -240,6 +240,7 @@
 | A10 | 2026-12-20 | c7920525 | +542 / -240（Controller 416→261，新增 4 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：参数/提示/引擎、列表详情、建库与编辑、概览/洞察/试检索/反馈/归档/移动文档及错误 | 清理 ArchUnit 与 Checkstyle 白名单 |
 | A11 | 2026-12-20 | b0e3c75c | +635 / -238（Controller 411→239，新增 5 服务 + 7 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/矩阵/可用/引用/模型/方言、更新启停批量、新建/保存模型/测试/删除 | 清理 Checkstyle 冻结条目 |
 | A12 | 2026-12-20 | 5c8f0935 | +503 / -244（Controller 405→233，新增 3 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/可用/咨询/子/默认值/名册/预览、建改版本回滚、发布全链、删除/批量/设默认 | 清理 Checkstyle 冻结条目 |
+| A13 | 2026-12-20 | 0964a14f | +398 / -219（Controller 416→293，新增 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：总览/集/用例/运行/报告、generate、add/import/export、运行不存在 404、同步 run、run-auto | 清理 Checkstyle 冻结条目 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
