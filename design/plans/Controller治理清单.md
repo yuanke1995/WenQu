@@ -47,10 +47,11 @@
 > 顺序按「重型 / 外部契约 / 直接 Mapper」优先；同域小控制器可合并为一项，但必须一次实机覆盖全部端点。
 
 ### A01 OpenAiCompatController
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`eda2be11`）
 - 现状：763 行 / 2 端点；协议翻译、tools schema 过滤、SSE 状态机、临时会话生命周期、usage 映射、手写 JSON 校验全在 Controller。
-- 改造：拆协议适配/流式编排到独立 Service（如 `OpenAiCompatChatService` / `OpenAiResponsesCompatService`），Controller 只留 HTTP 适配与鉴权入口；保留 OpenAI 错误体形状。
-- 实机验证点：`POST /api/ai/v1/chat/completions` 非流式/流式、`POST /api/ai/v1/responses`、tools/工具调用、图片/附件参数、错误请求（缺 model/messages 过长）形状与状态码、API Key 用量落库。
+- 改造：已拆为 `OpenAiCompatProtocol`（462 行，协议编解码/形状/工具与 usage 映射）、`OpenAiCompatService`（424 行，编排/临时会话/流式状态机）、`OpenAiCompatStreamWriter`（84 行，SSE 帧写出）；Controller 50 行只做 HTTP 路由。移除 Checkstyle 冻结条目（MethodLength/ClassFanOutComplexity/CyclomaticComplexity/NPathComplexity/ExecutableStatementCount 与 FullyQualifiedFieldType）。
+- 实机验证：8091 隔离库（真实模型 glm-5.4）：`/v1/chat/completions` 非流式（`1+1`→`2`）/流式（`2+3`→`5`，role→content→usage→[DONE]）、带 system+历史+tools 声明（`6+6`→`12`）；`/v1/responses` 非流式（`3+4`→`7`）/流式（`8-3`→`5`，created→delta→completed）；缺 model、空 messages、未知 agent 404、tools 超上限、缺 input、坏 input 均返回 OpenAI 形状且状态码正确；坏 Key 401、缺 chat scope 403；usage 台账按 key 落库，5 个临时会话全部软删。`mvn verify` 653 测全绿、Checkstyle 0 违规。
+- 遗留发现：`/v1/responses` 的 `input` 数组分支用 `rawInput instanceof JSONArray`，但 Jackson 反序列化下为 `ArrayList`，数组输入实际恒报「必须有一条 user 消息」（Doc 同源写法在 OpenAiEmbeddingsController 也待核）；重构保持原行为，另立项修。
 
 ### A02 OpenAiEmbeddingsController
 - [ ] 状态：待办
@@ -224,9 +225,10 @@
 
 | 项 | 完成日期 | Commit | 代码净变化（+/-） | mvn verify | 实机验证摘要 | 备注 |
 |---|---|---|---|---|---|---|
-| A01 | | | | | | |
+| A01 | 2026-12-20 | eda2be11 | +990 / -741（生产 +249，拆 3 个职责类） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库+glm-5.4：chat 非流式/流式、responses 非流式/流式、历史+tools、6 类错误体、401/403、usage 台账、临时会话软删 | 存量 bug：responses input 数组分支不可用、sync responses 未 forgetSseChannel |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
 
-- （扫描时未发现必须立即修的 P0；后续逐项中发现的数据/文案/契约问题记到此处）
+- **A01 实机发现（存量，未改）**：`/v1/responses` 的 `input` 数组分支用 `rawInput instanceof JSONArray`，Jackson 反序列化下实际为 `ArrayList`，数组输入恒报「input 里必须有一条 user 消息作为本轮提问」；同源 `OpenAiEmbeddingsController` 的 `raw instanceof JSONArray` 分支在 A02 核实。修法应兼容 `List`/`JSONArray` 并补契约测试。
+- **A01 静态发现（存量，未改）**：`/v1/responses` 非流式路径使用 `CollectingSseEmitter` 后未调用 `ChatRunRuntime.forgetSseChannel`（chat sync 路径有），存在 ACTIVE_SSE/看门狗句柄残留；重构按「行为不变」保留，需另行修复。
