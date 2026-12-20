@@ -154,7 +154,7 @@
 > 执行建议：与 `Controller治理清单.md` 同节奏——一次一项 → 本地验证 → 实机验证 → 勾选 → 提交 → 下一项。
 > 优先级：P0 = Map 最密集/核心对外面；P1 = 常规域；P2 = 边缘/小面；P3 = 协议层可选。
 
-### R01 [P0] 租户域（Map 最密集） ✅ 已完成 2026-12-20
+### R01 [P0] 租户域（Map 最密集） ✅ 已完成 2026-12-20（`fe08e7d3`）
 - [x] 范围：`TenantController` 33 端点（24 个 Map 泛型 + 9 个裸 ResultJson）；`TenantAdminService`、`TenantApplyFacade`、`TenantOpenInviteFacade`、`TenantInviteFacade`；底层 `TenantService`、`TenantRequestService`、`TenantOpenInviteService`、`TenantInviteService`。
 - [x] VO：`TenantRowVo`、`TenantCreateResultVo`、`TenantOverviewVo`、`TenantDetailVo`、`TenantUsageVo`、`TenantInventoryVo`、`TenantAutoApproveVo`、`TenantApplyResultVo`、`TenantAvailabilityVo`、`TenantRequestStatusVo`、`TenantRequestPreviewVo`、`TenantRequestRowVo`、`TenantOpenInviteVo`、`TenantOpenInvitePreviewVo`、`TenantInviteVo`、`TenantInviteOnboardingVo` 等。
 - [x] 其余 9 个裸 ResultJson 一并补泛型（按现有 data 实际形状，如 `ResultJson<String>` / `ResultJson<Void>`）。
