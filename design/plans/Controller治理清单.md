@@ -80,10 +80,10 @@
 - 实机验证：8091 隔离库：上传 txt、列表、队列统计、健康度/命中统计、批量空操作、描述超长 400、URL 空 400、缺 status/version 400；状态启停、标签、版本列表、重解析、删除→回收站→恢复→删除→彻底删除→重复删 404 全链；解析中文档启停/重解析原错误与批量管理权过滤文案保持。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A06 SkillController
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`7e7b381d`）
 - 现状：582 行 / 16 端点；列表汇总/统计聚合、frontmatter 解析、分类规则、详情视图拼装、batch 循环状态机在 Controller。
-- 改造：抽 `SkillViewService`/`SkillBatchService`（或归并进已有技能服务）；Controller 只留参数接收与 HTTP 下载适配。
-- 实机验证点：技能列表（我的/市场）、详情、content 预览、启停/删除、batch 批量操作、创建/安装/URL 安装、资源下载。
+- 改造：拆 `service.skill` 四类（`SkillViewAssembler`、`SkillAccessGuard`、`SkillQueryService`、`SkillCommandService`、`SkillDownloadService`）——共 5 个类；Controller 240 行只留路由；新建/安装/编辑/回滚/批量/启停 6 个请求 Map 改 DTO；清理 Checkstyle 复杂度/冻结条目。
+- 实机验证：8091 隔离库 + 临时 skills-users 目录：available/list/detail/content/stats 正常；缺/未知技能名、批量非法 action/空 names 错误保持；新建→详情→更新→版本→启停→批量启停→下载 zip→删除→重复删 404 全链路；内置技能只读拒绝、停用/启用成功。`mvn verify` 653 测全绿、Checkstyle 0 违规。存量发现：缺 query 参数 name 返回 500（全局未处理 MissingServletRequestParameterException），记遗留。
 
 ### A07 ProjectController
 - [ ] 状态：待办
@@ -233,9 +233,11 @@
 | A03 DTO | 2026-12-20 | f09ec718 | +85 / -48（新增 DTO） | 653 测全绿，Checkstyle 0 违规 | 实机复验正常查询/空与空白 question/docIds>500/空 docIds/未知 agent/rewrite | DTO 并入项口径 |
 | A04 | 2026-12-20 | c7d36abb | +385 / -180（Controller 262→173，新增 4 服务 + 3 DTO） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：list/search/qa/unmatched、权限与参数错误、状态切换落库、新增/删除/编辑分支 | 移除 Mapper 与超 8 依赖白名单 |
 | A05 | 2026-12-20 | 20212df1 | +807 / -395（Controller 625→441 含注解，新增 6 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：上传/列表/队列/统计、状态/标签/版本/重解析、删除→回收站→恢复→彻底删除、批量空操作与错误文案 | 移除 Checkstyle 冻结条目 |
+| A06 | 2026-12-20 | 7e7b381d | +786 / -442（Controller 582→240，新增 5 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库临时技能目录：查询、新建→更新→版本→启停→批量→下载→删除全链、内置只读、错误文案 | 拆复杂方法过 Checkstyle 复杂度闸；缺 query 参数 500 记遗留 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
 
 - **A01/A02 实机发现（存量，未改）**：`/v1/responses` 的 `input` 数组分支与 `/v1/embeddings` 的 `input` 数组分支都用 `raw instanceof JSONArray`，Jackson 反序列化下实际为 `ArrayList`，数组输入分别恒报「input 里必须有一条 user 消息」/「input 必填：字符串或字符串数组」；修法应兼容 `List`/`JSONArray` 并补契约测试。
+- **A06 复现（存量，未改）**：`/skill/detail` 等缺必填 query 参数时返回 500（`MissingServletRequestParameterException` 未在全局异常处理器映射），与重构前一致；建议全局补 400 处理。
 - **A01 静态发现（存量，未改）**：`/v1/responses` 非流式路径使用 `CollectingSseEmitter` 后未调用 `ChatRunRuntime.forgetSseChannel`（chat sync 路径有），存在 ACTIVE_SSE/看门狗句柄残留；重构按「行为不变」保留，需另行修复。
