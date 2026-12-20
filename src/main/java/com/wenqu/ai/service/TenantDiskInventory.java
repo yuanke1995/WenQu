@@ -3,6 +3,10 @@ package com.wenqu.ai.service;
 import com.wenqu.ai.memory.MemoryPaths;
 import com.wenqu.ai.sandbox.SandboxPaths;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.tenant.TenantInventoryDirVo;
+import com.wenqu.ai.vo.tenant.TenantInventoryMemberVo;
+import com.wenqu.ai.vo.tenant.TenantInventoryTableVo;
+import com.wenqu.ai.vo.tenant.TenantInventoryVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
@@ -13,7 +17,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,15 +50,12 @@ public class TenantDiskInventory {
     private final Environment environment;
 
     /** 单个目录的盘上事实 */
-    private static Map<String, Object> entry(String kind, Path p) {
-        Map<String, Object> m = new LinkedHashMap<>();
+    private static TenantInventoryDirVo entry(String kind, Path p, String uid) {
         String abs = p.toAbsolutePath().normalize().toString();
-        m.put("kind", kind);
-        m.put("path", abs);
         boolean exists = Files.exists(p);
-        m.put("exists", exists);
         long files = 0;
         long bytes = 0;
+        String error = null;
         if (exists && Files.isDirectory(p)) {
             try (var stream = Files.walk(p)) {
                 List<Path> regular = new ArrayList<>();
@@ -69,7 +69,7 @@ public class TenantDiskInventory {
                     }
                 }
             } catch (Exception e) {
-                m.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
+                error = e.getClass().getSimpleName() + ": " + e.getMessage();
             }
         } else if (exists) {
             files = 1;
@@ -78,9 +78,7 @@ public class TenantDiskInventory {
             } catch (IOException ignored) {
             }
         }
-        m.put("files", files);
-        m.put("bytes", bytes);
-        return m;
+        return new TenantInventoryDirVo(kind, abs, exists, files, bytes, uid, error);
     }
 
     /**
@@ -88,46 +86,75 @@ public class TenantDiskInventory {
      * <p>整段在平台视图里跑——它本来就是「按 tenant_id 显式过滤」的跨租户取数，
      * 再套一层本租户条件会把别家租户的清单读成空。
      */
-    public Map<String, Object> of(String tenantId) {
+    public TenantInventoryVo of(String tenantId) {
         String t = tenantId == null || tenantId.isBlank() ? TenantContext.DEFAULT_TENANT : tenantId.trim();
         return TenantContext.asPlatform(() -> ofScoped(t));
     }
 
-    private Map<String, Object> ofScoped(String tenantId) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("tenantId", tenantId);
+    private TenantInventoryVo ofScoped(String tenantId) {
+        MemberScan scan = loadMembers(tenantId);
+        List<TenantInventoryDirVo> dirs = collectDirs(scan.uids());
+        long filesBytes = dirs.stream().mapToLong(TenantInventoryDirVo::bytes).sum();
+        long filesMissing = dirs.stream().filter(d -> !d.exists()).count();
+        TableScan tableScan = collectTables(tenantId);
+        RedisScan redis = collectRedis(tenantId);
+        List<String> notInTenantScope = List.of(
+                "模型供应商与模型库（平台级共享，恢复本租户不需要）",
+                "菜单与角色定义（平台级共享）",
+                "平台参数 c_ai_config（平台级共享）",
+                "默认租户之外没有归属的全局行：见 restore 时的 --keep-global 说明");
+        return new TenantInventoryVo(
+                tenantId, scan.members(), dirs, filesBytes, filesMissing, tableScan.tables(),
+                tableScan.rows(), redis.keyPatterns(), redis.kbCount(), redis.error(), notInTenantScope);
+    }
 
+    private record MemberScan(List<TenantInventoryMemberVo> members, List<String> uids) {
+    }
+
+    private MemberScan loadMembers(String tenantId) {
         List<Map<String, Object>> memberRows = jdbc.queryForList(
                 "select uid, username, department_id, status from c_ai_user where tenant_id = ? order by uid",
                 tenantId);
+        List<TenantInventoryMemberVo> members = new ArrayList<>();
         List<String> uids = new ArrayList<>();
         for (Map<String, Object> r : memberRows) {
-            uids.add(String.valueOf(r.get("uid")));
+            String uid = String.valueOf(r.get("uid"));
+            uids.add(uid);
+            members.add(new TenantInventoryMemberVo(
+                    uid,
+                    r.get("username") == null ? null : String.valueOf(r.get("username")),
+                    r.get("department_id") == null ? null : String.valueOf(r.get("department_id")),
+                    r.get("status") instanceof Number n ? n.intValue() : null));
         }
-        out.put("members", memberRows);
+        return new MemberScan(members, uids);
+    }
 
-        // 盘上目录：每个成员五处 + 该租户的知识库/会话目录（会话与工作区都在本人 workspace 之下）
-        List<Map<String, Object>> dirs = new ArrayList<>();
+    /** 盘上目录：每个成员五处 + 该租户的知识库/会话目录（会话与工作区都在本人 workspace 之下） */
+    private List<TenantInventoryDirVo> collectDirs(List<String> uids) {
+        List<TenantInventoryDirVo> dirs = new ArrayList<>();
         for (String uid : uids) {
-            dirs.add(dirEntry("记忆（MEMORY.md 与日账）", uid, MemoryPaths.root(configService, uid)));
-            dirs.add(dirEntry("沙盒工作区（工作区与会话目录）", uid, projectFileService.workspaceRootOf(uid)));
-            dirs.add(dirEntry("产物", uid, artifactService.userArtifactDir(uid)));
-            dirs.add(dirEntry("聊天附件", uid, chatUploadService.dirOf(uid)));
-            dirs.add(dirEntry("工具外溢原文", uid, toolSpillService.dirOf(uid)));
-            dirs.add(dirEntry("自装技能", uid, Path.of(
+            dirs.add(entry("记忆（MEMORY.md 与日账）", MemoryPaths.root(configService, uid), uid));
+            dirs.add(entry("沙盒工作区（工作区与会话目录）", projectFileService.workspaceRootOf(uid), uid));
+            dirs.add(entry("产物", artifactService.userArtifactDir(uid), uid));
+            dirs.add(entry("聊天附件", chatUploadService.dirOf(uid), uid));
+            dirs.add(entry("工具外溢原文", toolSpillService.dirOf(uid), uid));
+            dirs.add(entry("自装技能", Path.of(
                     environment.getProperty("wenqu.skills.users-dir", "user-data/skills-users"),
-                    SandboxPaths.uidDirname(uid))));
+                    SandboxPaths.uidDirname(uid)), uid));
         }
-        out.put("files", dirs);
-        out.put("filesBytes", dirs.stream().mapToLong(m -> ((Number) m.get("bytes")).longValue()).sum());
-        out.put("filesMissing", dirs.stream().filter(m -> !Boolean.TRUE.equals(m.get("exists"))).count());
+        return dirs;
+    }
 
-        // 表与行数：凡带 tenant_id 列的表都列出来（新表自动进清单，不在这份代码里点名）
+    private record TableScan(List<TenantInventoryTableVo> tables, long rows) {
+    }
+
+    /** 表与行数：凡带 tenant_id 列的表都列出来（新表自动进清单，不在这份代码里点名） */
+    private TableScan collectTables(String tenantId) {
         List<String> tables = jdbc.queryForList(
                 "select table_name from information_schema.columns "
                         + "where table_schema = database() and column_name = 'tenant_id' "
                         + "group by table_name order by table_name", String.class);
-        List<Map<String, Object>> perTable = new ArrayList<>();
+        List<TenantInventoryTableVo> perTable = new ArrayList<>();
         long totalRows = 0;
         for (String table : tables) {
             if ("c_ai_tenant".equals(table)) continue;
@@ -137,22 +164,20 @@ public class TenantDiskInventory {
                 long rows = n == null ? 0 : n;
                 totalRows += rows;
                 if (rows > 0) {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("table", table);
-                    m.put("rows", rows);
-                    perTable.add(m);
+                    perTable.add(new TenantInventoryTableVo(table, rows, null));
                 }
             } catch (Exception e) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("table", table);
-                m.put("error", e.getMessage());
-                perTable.add(m);
+                perTable.add(new TenantInventoryTableVo(table, null, e.getMessage()));
             }
         }
-        out.put("tables", perTable);
-        out.put("rows", totalRows);
+        return new TableScan(perTable, totalRows);
+    }
 
-        // Redis 侧形态（值本身可由库重算，向量索引除外——它要按库重建）
+    private record RedisScan(List<String> keyPatterns, Integer kbCount, String error) {
+    }
+
+    /** Redis 侧形态（值本身可由库重算，向量索引除外——它要按库重建） */
+    private RedisScan collectRedis(String tenantId) {
         try {
             List<String> kbIds = jdbc.queryForList("select kb_id from c_ai_knowledge_base where tenant_id = ?",
                     String.class, tenantId);
@@ -161,26 +186,11 @@ public class TenantDiskInventory {
                 keyPatterns.add(KbVectorStoreRegistry.KB_KEY_PREFIX + kb + "*");
             }
             keyPatterns.add("wenqu:ratelimit:*:t:" + tenantId + ":*");
-            out.put("redisKeyPatterns", keyPatterns);
-            out.put("kbCount", kbIds.size());
+            return new RedisScan(keyPatterns, kbIds.size(), null);
         } catch (Exception e) {
             // 这一段读不动不影响清单其余部分可用，但必须留痕：空列表会被当成「这个租户没有库」
-            out.put("redisKeyPatterns", List.of());
-            out.put("redisKeyPatternsError", e.getMessage());
             log.warn("[TENANT] 租户 {} 的向量索引键枚举失败: {}", tenantId, e.getMessage());
+            return new RedisScan(List.of(), null, e.getMessage());
         }
-
-        out.put("notInTenantScope", List.of(
-                "模型供应商与模型库（平台级共享，恢复本租户不需要）",
-                "菜单与角色定义（平台级共享）",
-                "平台参数 c_ai_config（平台级共享）",
-                "默认租户之外没有归属的全局行：见 restore 时的 --keep-global 说明"));
-        return out;
-    }
-
-    private Map<String, Object> dirEntry(String kind, String uid, Path p) {
-        Map<String, Object> m = entry(kind, p);
-        m.put("uid", uid);
-        return m;
     }
 }

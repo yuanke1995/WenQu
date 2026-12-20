@@ -1,6 +1,7 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.Hashes;
+import com.wenqu.ai.util.SecureTokens;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -11,15 +12,15 @@ import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantInvite;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
+import com.wenqu.ai.vo.tenant.TenantInviteRowVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,7 +46,6 @@ public class TenantInviteService {
 
     /** 登录账号：与成员管理同口径的宽松集合（不含空白与路径字符） */
     private static final Pattern UID = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final TenantInviteMapper inviteMapper;
     private final TenantMapper tenantMapper;
@@ -75,8 +75,8 @@ public class TenantInviteService {
      * 生成邀请（租户管理员）。
      * <p>返回 {@code url} 明文 token 仅此一次；列表接口只回 prefix。
      */
-    public Map<String, Object> create(String roleIds, String deptId, String email,
-                                      Integer maxUses, Integer expireDays) {
+    public TenantInviteLinkVo create(String roleIds, String deptId, String email,
+                                     Integer maxUses, Integer expireDays) {
         String tenant = TenantContext.current();
         if (tenant == null || tenant.isBlank()) throw new BizException("未绑定租户，无法生成邀请");
         Tenant t = tenantMapper.selectById(tenant);
@@ -92,7 +92,7 @@ public class TenantInviteService {
         String normalizedEmail = email == null || email.isBlank() ? null : email.trim().toLowerCase();
         if (normalizedEmail != null && !normalizedEmail.contains("@")) throw new BizException("限定邮箱格式不正确");
 
-        String token = newToken();
+        String token = SecureTokens.urlSafe(32);
         TenantInvite inv = new TenantInvite();
         inv.setTenantId(tenant);
         inv.setId(UUID.randomUUID().toString().replace("-", ""));
@@ -110,34 +110,28 @@ public class TenantInviteService {
 
         audit.record("[AUDIT] 生成租户邀请 租户={} 角色={} 次数={} 有效期={}天", tenant,
                 inv.getRoleIds() == null ? "user" : inv.getRoleIds(), uses == 0 ? "不限" : uses, days);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", inv.getId());
-        out.put("path", "/join/" + token);
-        out.put("tokenPrefix", inv.getTokenPrefix());
-        out.put("expiresAt", inv.getExpiresAt().toString());
-        out.put("maxUses", uses);
-        return out;
+        return new TenantInviteLinkVo(inv.getId(), "/join/" + token, inv.getTokenPrefix(),
+                inv.getExpiresAt().toString(), uses);
     }
 
     /** 本租户的在途邀请（不返回 token 明文） */
-    public List<Map<String, Object>> list() {
+    public List<TenantInviteRowVo> list() {
         List<TenantInvite> rows = inviteMapper.selectList(new LambdaQueryWrapper<TenantInvite>()
                 .orderByDesc(TenantInvite::getCreateTime));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<TenantInviteRowVo> out = new ArrayList<>();
         for (TenantInvite r : rows) {
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("id", r.getId());
-            one.put("tokenPrefix", r.getTokenPrefix());
-            one.put("roleIds", r.getRoleIds() == null ? "" : r.getRoleIds());
-            one.put("deptId", r.getDeptId() == null ? "" : r.getDeptId());
-            one.put("email", r.getEmail() == null ? "" : r.getEmail());
-            one.put("maxUses", r.getMaxUses() == null ? 1 : r.getMaxUses());
-            one.put("usedCount", r.getUsedCount() == null ? 0 : r.getUsedCount());
-            one.put("expiresAt", r.getExpiresAt() == null ? "" : r.getExpiresAt().toString());
-            one.put("status", effectiveStatus(r));
-            one.put("createdBy", r.getCreatedBy() == null ? "" : r.getCreatedBy());
-            one.put("createTime", r.getCreateTime() == null ? "" : r.getCreateTime().toString());
-            out.add(one);
+            out.add(new TenantInviteRowVo(
+                    r.getId(),
+                    r.getTokenPrefix(),
+                    r.getRoleIds() == null ? "" : r.getRoleIds(),
+                    r.getDeptId() == null ? "" : r.getDeptId(),
+                    r.getEmail() == null ? "" : r.getEmail(),
+                    r.getMaxUses() == null ? 1 : r.getMaxUses(),
+                    r.getUsedCount() == null ? 0 : r.getUsedCount(),
+                    r.getExpiresAt() == null ? "" : r.getExpiresAt().toString(),
+                    effectiveStatus(r),
+                    r.getCreatedBy() == null ? "" : r.getCreatedBy(),
+                    r.getCreateTime() == null ? "" : r.getCreateTime().toString()));
         }
         return out;
     }
@@ -301,12 +295,6 @@ public class TenantInviteService {
             if (!v.isEmpty() && v.length() <= 40 && set.size() < 5) set.add(v);
         }
         return new ArrayList<>(set);
-    }
-
-    private static String newToken() {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static String sha256(String raw) {

@@ -10,12 +10,12 @@ import com.wenqu.ai.model.AuditEvent;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.tenant.TenantOnboardingItemsVo;
+import com.wenqu.ai.vo.tenant.TenantOnboardingVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 新租户首登引导。
@@ -36,15 +36,12 @@ public class TenantOnboardingService {
     private final ModelInfoMapper modelInfoMapper;
     private final AuditEventMapper auditEventMapper;
 
-    public Map<String, Object> status(String uid) {
+    public TenantOnboardingVo status(String uid) {
         String tenant = TenantContext.current();
         boolean required = tenant != null && !tenant.isBlank()
                 && !TenantContext.DEFAULT_TENANT.equals(tenant);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("required", required);
         if (!required) {
-            out.put("done", true);
-            return out;
+            return new TenantOnboardingVo(false, true, null, null, null);
         }
         boolean passwordChanged = false;
         try {
@@ -59,18 +56,11 @@ public class TenantOnboardingService {
         boolean kb = countSafely(() -> knowledgeBaseMapper.selectCount(null), 0) > 0;
         boolean model = countSafely(() -> modelInfoMapper.selectCount(new LambdaQueryWrapper<ModelInfo>()
                 .eq(ModelInfo::getModelType, "chat")), 0) > 0;
-        Map<String, Object> items = new LinkedHashMap<>();
-        items.put("password", passwordChanged);
-        items.put("department", dept);
-        items.put("member", members > 1);
-        items.put("model", model);
-        items.put("kb", kb);
-        int done = (int) items.values().stream().filter(Boolean.TRUE::equals).count();
-        out.put("items", items);
-        out.put("done", done >= 5);
-        out.put("completed", done);
-        out.put("total", 5);
-        return out;
+        TenantOnboardingItemsVo items = new TenantOnboardingItemsVo(
+                passwordChanged, dept, members > 1, model, kb);
+        int done = (passwordChanged ? 1 : 0) + (dept ? 1 : 0) + (members > 1 ? 1 : 0)
+                + (model ? 1 : 0) + (kb ? 1 : 0);
+        return new TenantOnboardingVo(true, done >= 5, items, done, 5);
     }
 
     private static long countSafely(java.util.function.Supplier<Long> q, long fallback) {

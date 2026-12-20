@@ -4,12 +4,15 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TenantOpenInviteAcceptRequest;
 import com.wenqu.ai.dto.TenantOpenInviteCreateRequest;
 import com.wenqu.ai.service.TenantOpenInviteService;
+import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInviteAcceptVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInvitePreviewVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInviteRowVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 开通邀请链路：平台生成/列出/撤销（仅超管），公开预览与接受。
@@ -23,7 +26,7 @@ public class TenantOpenInviteFacade {
     private final TenantAccessGuard guard;
     private final TenantOpenInviteService openInviteService;
 
-    public ResultJson<Map<String, Object>> create(TenantOpenInviteCreateRequest body,
+    public ResultJson<TenantInviteLinkVo> create(TenantOpenInviteCreateRequest body,
                                                    HttpServletRequest request) {
         guard.requireSuper(request);
         return ResultJson.ok(openInviteService.create(
@@ -36,22 +39,22 @@ public class TenantOpenInviteFacade {
                 body == null ? null : body.getExpireDays()), "已生成开通邀请");
     }
 
-    public ResultJson<List<Map<String, Object>>> list(HttpServletRequest request) {
+    public ResultJson<List<TenantOpenInviteRowVo>> list(HttpServletRequest request) {
         guard.requireSuper(request);
         return ResultJson.ok(openInviteService.list());
     }
 
-    public ResultJson revoke(String id, HttpServletRequest request) {
+    public ResultJson<String> revoke(String id, HttpServletRequest request) {
         guard.requireSuper(request);
         openInviteService.revoke(id);
         return ResultJson.ok("已撤销");
     }
 
-    public ResultJson<Map<String, Object>> preview(String token, HttpServletRequest request) {
+    public ResultJson<TenantOpenInvitePreviewVo> preview(String token, HttpServletRequest request) {
         return ResultJson.ok(openInviteService.preview(token, guard.clientIp(request)));
     }
 
-    public ResultJson<Map<String, Object>> accept(TenantOpenInviteAcceptRequest body, HttpServletRequest request) {
+    public ResultJson<TenantOpenInviteAcceptVo> accept(TenantOpenInviteAcceptRequest body, HttpServletRequest request) {
         return ResultJson.ok(openInviteService.accept(
                 body == null ? null : body.getToken(),
                 body == null ? null : body.getOrgName(),

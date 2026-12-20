@@ -1,11 +1,9 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.common.TenantResolutionException;
 import com.wenqu.ai.mapper.TenantMapper;
-import com.wenqu.ai.mapper.TenantStatsMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.User;
@@ -14,9 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -46,7 +42,6 @@ public class TenantService {
     private final TenantMapper tenantMapper;
     private final UserMapper userMapper;
     private final AuditService audit;
-    private final TenantStatsMapper statsMapper;
     private final com.wenqu.ai.startup.RbacSeedRunner rbacSeedRunner;
 
     private record Cached(String tenantId, long expireAt) {
@@ -64,60 +59,6 @@ public class TenantService {
         t.setNote("单租户部署的全部数据都归这里；存量行加列时按默认值回填，无需搬迁");
         tenantMapper.insert(t);
         log.info("[TENANT] 已登记默认租户（{}）：单租户部署不需要做任何迁移", TenantContext.DEFAULT_TENANT);
-    }
-
-    /**
-     * 租户清单（含成员数），管理页用。
-     * <p>整段跑在平台视图里：成员数要跨租户统计 {@code c_ai_user}，不切视图就只数得见自己一家。
-     */
-    public List<Map<String, Object>> listWithCounts() {
-        return TenantContext.asPlatform(this::listWithCountsPlatformView);
-    }
-
-    private List<Map<String, Object>> listWithCountsPlatformView() {
-        List<Tenant> tenants = tenantMapper.selectList(new QueryWrapper<Tenant>().orderByAsc("create_time"));
-        Map<String, Long> counts = new LinkedHashMap<>();
-        Map<String, Long> tokens = new LinkedHashMap<>();
-        try {
-            for (Map<String, Object> row : tenantMapper.memberCounts()) {
-                Object k = row.get("tenantId");
-                Object c = row.get("members");
-                if (k != null) counts.put(String.valueOf(k), c instanceof Number n ? n.longValue() : 0L);
-            }
-        } catch (Exception e) {
-            log.warn("[TENANT] 成员数统计失败（清单照出，计数留空）: {}", e.toString());
-        }
-        try {
-            for (Map<String, Object> row : statsMapper.tokensByTenantThisMonth()) {
-                Object k = row.get("tenantId");
-                Object v = row.get("tokens");
-                if (k != null) tokens.put(String.valueOf(k), v instanceof Number n ? n.longValue() : 0L);
-            }
-        } catch (Exception e) {
-            log.warn("[TENANT] 本月用量统计失败（清单照出，用量留空）: {}", e.toString());
-        }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Tenant t : tenants) {
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("id", t.getId());
-            one.put("name", t.getName());
-            one.put("status", t.getStatus() == null ? 1 : t.getStatus());
-            one.put("contact", t.getContact() == null ? "" : t.getContact());
-            one.put("note", t.getNote() == null ? "" : t.getNote());
-            one.put("brandName", t.getBrandName() == null ? "" : t.getBrandName());
-            one.put("brandLogo", t.getBrandLogo() == null ? "" : t.getBrandLogo());
-            one.put("brandColor", t.getBrandColor() == null ? "" : t.getBrandColor());
-            one.put("loginHint", t.getLoginHint() == null ? "" : t.getLoginHint());
-            one.put("plan", t.getPlan() == null ? "standard" : t.getPlan());
-            one.put("domain", t.getDomain() == null ? "" : t.getDomain());
-            one.put("archiveTime", t.getArchiveTime() == null ? "" : t.getArchiveTime().toString());
-            one.put("archiveBy", t.getArchiveBy() == null ? "" : t.getArchiveBy());
-            one.put("members", counts.getOrDefault(t.getId(), 0L));
-            one.put("tokensThisMonth", tokens.getOrDefault(t.getId(), 0L));
-            one.put("createTime", t.getCreateTime() == null ? "" : t.getCreateTime().toString());
-            out.add(one);
-        }
-        return out;
     }
 
     /** 开通租户（id 由管理员起，直接就是行内 tenant_id 的取值） */
@@ -373,72 +314,6 @@ public class TenantService {
         if (uid != null) userTenantCache.remove(uid);
     }
 
-    // ==================== 平台概览 / 租户详情 / 用量 / 套餐 ====================
-
-    /** 平台首页指标：租户总量、启停归档、待审申请、本月新增 */
-    public Map<String, Object> overview() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", statsMapper.countAllTenants());
-        out.put("active", statsMapper.countActiveTenants());
-        out.put("suspended", statsMapper.countSuspendedTenants());
-        out.put("archived", statsMapper.countArchivedTenants());
-        out.put("pendingRequests", statsMapper.countPendingRequests());
-        out.put("newThisMonth", statsMapper.countNewTenantsThisMonth());
-        out.put("oldestPendingHours", statsMapper.oldestPendingHours());
-        return out;
-    }
-
-    /** 租户详情：注册信息 + 品牌 + 套餐 + 计数（平台视图，跨租户统计是显式平台动作） */
-    public Map<String, Object> detail(String id) {
-        Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", t.getId());
-        out.put("name", t.getName());
-        out.put("status", t.getStatus() == null ? 1 : t.getStatus());
-        out.put("contact", t.getContact() == null ? "" : t.getContact());
-        out.put("note", t.getNote() == null ? "" : t.getNote());
-        out.put("plan", normalizePlan(t.getPlan()));
-        out.put("domain", t.getDomain() == null ? "" : t.getDomain());
-        out.put("ssoRequested", t.getSsoRequested() != null && t.getSsoRequested() == 1);
-        out.put("brandName", t.getBrandName() == null ? "" : t.getBrandName());
-        out.put("brandLogo", t.getBrandLogo() == null ? "" : t.getBrandLogo());
-        out.put("brandColor", t.getBrandColor() == null ? "" : t.getBrandColor());
-        out.put("loginHint", t.getLoginHint() == null ? "" : t.getLoginHint());
-        out.put("archiveTime", t.getArchiveTime() == null ? "" : t.getArchiveTime().toString());
-        out.put("archiveBy", t.getArchiveBy() == null ? "" : t.getArchiveBy());
-        out.put("createTime", t.getCreateTime() == null ? "" : t.getCreateTime().toString());
-        out.putAll(usageOf(id));
-        out.put("plan", normalizePlan(t.getPlan()));
-        out.put("limits", planLimits(t.getPlan()));
-        return out;
-    }
-
-    /** 租户维度用量（成员 / 知识库 / 文档 / 会话 / 本月 tokens / 最近活跃） */
-    public Map<String, Object> usage(String id) {
-        Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
-        Map<String, Object> out = usageOf(id);
-        out.put("plan", normalizePlan(t.getPlan()));
-        out.put("limits", planLimits(t.getPlan()));
-        return out;
-    }
-
-    private Map<String, Object> usageOf(String id) {
-        // 跨租户经营数据：显式平台视图，避免租户拦截器给 c_ai_user/usage_log 叠加当前租户谓词而数错
-        return TenantContext.asPlatform(() -> {
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("members", statsMapper.countByTenant("c_ai_user", id));
-            out.put("knowledgeBases", statsMapper.countByTenant("c_ai_knowledge_base", id));
-            out.put("documents", statsMapper.countByTenant("c_ai_document", id));
-            out.put("sessions", statsMapper.countByTenant("c_ai_session", id));
-            out.put("tokensThisMonth", statsMapper.tokensThisMonth(id));
-            Object last = statsMapper.lastActiveAt(id);
-            out.put("lastActive", last == null ? "" : String.valueOf(last));
-            return out;
-        });
-    }
-
     /** 开通时标记「需要单点登录」，详情页据此提示去认证源配置 */
     public void markSsoRequested(String tenantId) {
         Tenant t = tenantMapper.selectById(tenantId);
@@ -460,28 +335,7 @@ public class TenantService {
                 domain == null || domain.isBlank() ? "（空）" : domain.trim());
     }
 
-    /** 套餐档位：成员上限。trial 用于试用，dedicated 用于专属部署口径 */
-    public Map<String, Object> planLimits(String plan) {
-        String p = normalizePlan(plan);
-        Map<String, Object> m = new LinkedHashMap<>();
-        switch (p) {
-            case "trial" -> {
-                m.put("label", "试用");
-                m.put("members", 10);
-            }
-            case "dedicated" -> {
-                m.put("label", "专属");
-                m.put("members", 1000);
-            }
-            default -> {
-                m.put("label", "标准");
-                m.put("members", 100);
-            }
-        }
-        return m;
-    }
-
-    private static String normalizePlan(String plan) {
+    static String normalizePlan(String plan) {
         String p = plan == null ? "" : plan.trim().toLowerCase();
         return switch (p) {
             case "trial", "dedicated" -> p;

@@ -15,10 +15,34 @@ import com.wenqu.ai.service.tenant.TenantAdminService;
 import com.wenqu.ai.service.tenant.TenantApplyFacade;
 import com.wenqu.ai.service.tenant.TenantInviteFacade;
 import com.wenqu.ai.service.tenant.TenantOpenInviteFacade;
+import com.wenqu.ai.vo.tenant.TenantApplyResultVo;
+import com.wenqu.ai.vo.tenant.TenantApproveResultVo;
+import com.wenqu.ai.vo.tenant.TenantAutoApproveVo;
+import com.wenqu.ai.vo.tenant.TenantAvailabilityVo;
+import com.wenqu.ai.vo.tenant.TenantCreateVo;
+import com.wenqu.ai.vo.tenant.TenantDeliverResultVo;
+import com.wenqu.ai.vo.tenant.TenantDetailVo;
+import com.wenqu.ai.vo.tenant.TenantInventoryVo;
+import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
+import com.wenqu.ai.vo.tenant.TenantInviteRowVo;
+import com.wenqu.ai.vo.tenant.TenantMaterialVo;
+import com.wenqu.ai.vo.tenant.TenantOnboardingVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInviteAcceptVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInvitePreviewVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInviteRowVo;
+import com.wenqu.ai.vo.tenant.TenantOverviewVo;
+import com.wenqu.ai.vo.tenant.TenantPendingCountVo;
+import com.wenqu.ai.vo.tenant.TenantRequestRowVo;
+import com.wenqu.ai.vo.tenant.TenantRequestStatusVo;
+import com.wenqu.ai.vo.tenant.TenantResubmitPreviewVo;
+import com.wenqu.ai.vo.tenant.TenantRowVo;
+import com.wenqu.ai.vo.tenant.TenantUsageVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+
+import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,8 +53,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-import java.util.Map;
 
 /**
  * 租户注册与成员归属：平台级开通/启停/归档/成员归属、租户级邀请与首登引导。
@@ -56,7 +78,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping
     @EnterpriseOnly
-    public ResultJson<List<Map<String, Object>>> list(HttpServletRequest request) {
+    public ResultJson<List<TenantRowVo>> list(HttpServletRequest request) {
         return adminService.list(request);
     }
 
@@ -67,7 +89,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> create(@RequestBody TenantManageRequest body,
+    public ResultJson<TenantCreateVo> create(@RequestBody TenantManageRequest body,
                                                   HttpServletRequest request) {
         return adminService.create(body, request);
     }
@@ -77,7 +99,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/{id}/status")
     @EnterpriseOnly
-    public ResultJson status(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
+    public ResultJson<String> status(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
                              HttpServletRequest request) {
         return adminService.status(id, body, request);
     }
@@ -88,7 +110,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/member")
     @EnterpriseOnly
-    public ResultJson moveMember(@RequestBody TenantManageRequest body, HttpServletRequest request) {
+    public ResultJson<String> moveMember(@RequestBody TenantManageRequest body, HttpServletRequest request) {
         return adminService.moveMember(body, request);
     }
 
@@ -97,21 +119,21 @@ public class TenantController {
                     + "开通由平台级管理员批准——自动放行等于把「谁能在这个平台上开客户」交给互联网。"
                     + "按 IP 限流，同机构/同邮箱有 pending 单时拒绝重复提交。")
     @PostMapping("/apply")
-    public ResultJson<Map<String, Object>> apply(@RequestBody TenantApplyRequest body,
+    public ResultJson<TenantApplyResultVo> apply(@RequestBody TenantApplyRequest body,
                                                  HttpServletRequest request) {
         return applyFacade.apply(body, request);
     }
 
     @Operation(summary = "工作区标识可用性（免登录）", description = "公开、按 IP 限流；只返回 available/reason/suggestions")
     @GetMapping("/availability")
-    public ResultJson<Map<String, Object>> availability(@RequestParam("desiredId") String desiredId,
+    public ResultJson<TenantAvailabilityVo> availability(@RequestParam("desiredId") String desiredId,
                                                         HttpServletRequest request) {
         return applyFacade.availability(desiredId, request);
     }
 
     @Operation(summary = "申请进度查询（免登录）", description = "申请编号 + 提交邮箱双因子；不匹配时统一文案，避免枚举")
     @GetMapping("/requests/status")
-    public ResultJson<Map<String, Object>> requestStatus(@RequestParam("id") String id,
+    public ResultJson<TenantRequestStatusVo> requestStatus(@RequestParam("id") String id,
                                                          @RequestParam("email") String email,
                                                          HttpServletRequest request) {
         return applyFacade.requestStatus(id, email, request);
@@ -119,7 +141,7 @@ public class TenantController {
 
     @Operation(summary = "驳回后重新申请预填（免登录）", description = "仅已驳回的申请；仍要重新提交，不自动复活")
     @GetMapping("/requests/resubmit")
-    public ResultJson<Map<String, Object>> resubmitPreview(@RequestParam("id") String id,
+    public ResultJson<TenantResubmitPreviewVo> resubmitPreview(@RequestParam("id") String id,
                                                            @RequestParam("email") String email,
                                                            HttpServletRequest request) {
         return applyFacade.resubmitPreview(id, email, request);
@@ -129,7 +151,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/requests/pending-count")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> pendingCount(HttpServletRequest request) {
+    public ResultJson<TenantPendingCountVo> pendingCount(HttpServletRequest request) {
         return applyFacade.pendingCount(request);
     }
 
@@ -139,7 +161,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/requests/{id}/deliver")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> deliver(@PathVariable("id") String id,
+    public ResultJson<TenantDeliverResultVo> deliver(@PathVariable("id") String id,
                                                    @RequestBody(required = false) TenantDeliverRequest body,
                                                    HttpServletRequest request) {
         return applyFacade.deliver(id, body, request);
@@ -147,7 +169,7 @@ public class TenantController {
 
     @Operation(summary = "租户申请材料上传（免登录）", description = "PDF/PNG/JPG/WEBP，单份 ≤ 8MB；返回 {name,path,url,size}")
     @PostMapping(value = "/materials", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResultJson<Map<String, Object>> uploadMaterial(@RequestParam("file") MultipartFile file,
+    public ResultJson<TenantMaterialVo> uploadMaterial(@RequestParam("file") MultipartFile file,
                                                           HttpServletRequest request) {
         return applyFacade.uploadMaterial(file, request);
     }
@@ -156,7 +178,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/overview")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> overview(HttpServletRequest request) {
+    public ResultJson<TenantOverviewVo> overview(HttpServletRequest request) {
         return adminService.overview(request);
     }
 
@@ -164,7 +186,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/{id}")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> detail(@PathVariable("id") String id, HttpServletRequest request) {
+    public ResultJson<TenantDetailVo> detail(@PathVariable("id") String id, HttpServletRequest request) {
         return adminService.detail(id, request);
     }
 
@@ -172,7 +194,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/{id}/usage")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> usage(@PathVariable("id") String id, HttpServletRequest request) {
+    public ResultJson<TenantUsageVo> usage(@PathVariable("id") String id, HttpServletRequest request) {
         return adminService.usage(id, request);
     }
 
@@ -180,7 +202,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/{id}/plan")
     @EnterpriseOnly
-    public ResultJson updatePlan(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
+    public ResultJson<String> updatePlan(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
                                  HttpServletRequest request) {
         return adminService.updatePlan(id, body, request);
     }
@@ -189,7 +211,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @GetMapping("/auto-approve")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> autoApprove(HttpServletRequest request) {
+    public ResultJson<TenantAutoApproveVo> autoApprove(HttpServletRequest request) {
         return adminService.autoApprove(request);
     }
 
@@ -197,7 +219,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/auto-approve")
     @EnterpriseOnly
-    public ResultJson saveAutoApprove(@RequestBody TenantManageRequest body, HttpServletRequest request) {
+    public ResultJson<TenantAutoApproveVo> saveAutoApprove(@RequestBody TenantManageRequest body, HttpServletRequest request) {
         return adminService.saveAutoApprove(body, request);
     }
 
@@ -205,7 +227,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/requests")
     @EnterpriseOnly
-    public ResultJson<List<Map<String, Object>>> requests(@RequestParam(value = "status", required = false) String status,
+    public ResultJson<List<TenantRequestRowVo>> requests(@RequestParam(value = "status", required = false) String status,
                                                           HttpServletRequest request) {
         return applyFacade.requests(status, request);
     }
@@ -216,7 +238,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/requests/{id}/approve")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> approveRequest(@PathVariable("id") String id,
+    public ResultJson<TenantApproveResultVo> approveRequest(@PathVariable("id") String id,
                                                           @RequestBody(required = false) TenantApproveRequest body,
                                                           HttpServletRequest request) {
         return applyFacade.approveRequest(id, body, request);
@@ -226,7 +248,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/requests/{id}/reject")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> rejectRequest(@PathVariable("id") String id,
+    public ResultJson<TenantRequestRowVo> rejectRequest(@PathVariable("id") String id,
                                                          @RequestBody(required = false) TenantRejectRequest body,
                                                          HttpServletRequest request) {
         return applyFacade.rejectRequest(id, body, request);
@@ -238,7 +260,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/{id}/inventory")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> inventory(@PathVariable("id") String id, HttpServletRequest request) {
+    public ResultJson<TenantInventoryVo> inventory(@PathVariable("id") String id, HttpServletRequest request) {
         return adminService.inventory(id, request);
     }
 
@@ -246,7 +268,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/{id}/archive")
     @EnterpriseOnly
-    public ResultJson archive(@PathVariable("id") String id, HttpServletRequest request) {
+    public ResultJson<String> archive(@PathVariable("id") String id, HttpServletRequest request) {
         return adminService.archive(id, request);
     }
 
@@ -254,7 +276,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/{id}/restore")
     @EnterpriseOnly
-    public ResultJson restore(@PathVariable("id") String id, HttpServletRequest request) {
+    public ResultJson<String> restore(@PathVariable("id") String id, HttpServletRequest request) {
         return adminService.restore(id, request);
     }
 
@@ -264,7 +286,7 @@ public class TenantController {
     @Permission("tenant:read")
     @PostMapping("/{id}/brand")
     @EnterpriseOnly
-    public ResultJson updateBrand(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
+    public ResultJson<String> updateBrand(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
                                   HttpServletRequest request) {
         return adminService.updateBrand(id, body, request);
     }
@@ -273,7 +295,7 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/open-invites")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> createOpenInvite(
+    public ResultJson<TenantInviteLinkVo> createOpenInvite(
             @RequestBody(required = false) TenantOpenInviteCreateRequest body,
             HttpServletRequest request) {
         return openInviteFacade.create(body, request);
@@ -283,7 +305,7 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/open-invites")
     @EnterpriseOnly
-    public ResultJson<List<Map<String, Object>>> openInvites(HttpServletRequest request) {
+    public ResultJson<List<TenantOpenInviteRowVo>> openInvites(HttpServletRequest request) {
         return openInviteFacade.list(request);
     }
 
@@ -291,20 +313,20 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/open-invites/{id}/revoke")
     @EnterpriseOnly
-    public ResultJson revokeOpenInvite(@PathVariable("id") String id, HttpServletRequest request) {
+    public ResultJson<String> revokeOpenInvite(@PathVariable("id") String id, HttpServletRequest request) {
         return openInviteFacade.revoke(id, request);
     }
 
     @Operation(summary = "开通邀请预览（免登录）", description = "只回预填信息，不回 token 或其它邀请")
     @GetMapping("/open-invites/preview")
-    public ResultJson<Map<String, Object>> previewOpenInvite(@RequestParam("token") String token,
+    public ResultJson<TenantOpenInvitePreviewVo> previewOpenInvite(@RequestParam("token") String token,
                                                              HttpServletRequest request) {
         return openInviteFacade.preview(token, request);
     }
 
     @Operation(summary = "接受开通邀请（免登录）", description = "建租户 + 首位管理员（密码由客户自设）并发送凭据")
     @PostMapping("/open-invites/accept")
-    public ResultJson<Map<String, Object>> acceptOpenInvite(@RequestBody TenantOpenInviteAcceptRequest body,
+    public ResultJson<TenantOpenInviteAcceptVo> acceptOpenInvite(@RequestBody TenantOpenInviteAcceptRequest body,
                                                             HttpServletRequest request) {
         return openInviteFacade.accept(body, request);
     }
@@ -314,7 +336,7 @@ public class TenantController {
                     + "返回 path=/join/{token}，明文 token 仅此一次")
     @Permission("tenant:manage")
     @PostMapping("/invites")
-    public ResultJson<Map<String, Object>> createInvite(
+    public ResultJson<TenantInviteLinkVo> createInvite(
             @RequestBody(required = false) TenantInviteCreateRequest body) {
         return inviteFacade.createInvite(body);
     }
@@ -322,14 +344,14 @@ public class TenantController {
     @Operation(summary = "本租户在途邀请", description = "不返回 token 明文；过期/用尽在 status 里如实呈现")
     @Permission("tenant:read")
     @GetMapping("/invites")
-    public ResultJson<List<Map<String, Object>>> invites() {
+    public ResultJson<List<TenantInviteRowVo>> invites() {
         return inviteFacade.invites();
     }
 
     @Operation(summary = "撤销邀请", description = "已用尽的链接也能撤销（仅挡未来的使用）")
     @Permission("tenant:manage")
     @PostMapping("/invites/{id}/revoke")
-    public ResultJson revokeInvite(@PathVariable("id") String id) {
+    public ResultJson<String> revokeInvite(@PathVariable("id") String id) {
         inviteFacade.revokeInvite(id);
         return ResultJson.ok("已撤销");
     }
@@ -338,7 +360,7 @@ public class TenantController {
             description = "五项状态按真实数据计算：改密（审计）/ 建部门 / 邀请成员 / 绑定模型 / 建知识库。单租户部署 required=false")
     @Permission("self:preference")
     @GetMapping("/onboarding")
-    public ResultJson<Map<String, Object>> onboarding() {
+    public ResultJson<TenantOnboardingVo> onboarding() {
         return inviteFacade.onboarding();
     }
 }

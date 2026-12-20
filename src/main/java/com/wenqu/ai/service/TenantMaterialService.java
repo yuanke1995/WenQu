@@ -2,6 +2,7 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.vo.tenant.TenantMaterialVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -12,9 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,7 +38,7 @@ public class TenantMaterialService {
     private final ImageUrlSigner signer;
 
     /** 保存一份材料，返回 {name, path, url, size}；path 入库，url 是当前可访问地址 */
-    public Map<String, Object> save(MultipartFile file) {
+    public TenantMaterialVo save(MultipartFile file) {
         if (file == null || file.isEmpty()) throw new BizException("材料文件为空");
         String name = file.getOriginalFilename();
         if (name == null || name.isBlank()) name = "材料";
@@ -56,11 +55,7 @@ public class TenantMaterialService {
             Files.createDirectories(dir);
             file.transferTo(dir.resolve(stored).toFile());
             String path = "/ai/images/tenant-materials/" + month + "/" + stored;
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("name", name);
-            out.put("path", path);
-            out.put("url", signer.signUrl(path));
-            out.put("size", file.getSize());
+            TenantMaterialVo out = new TenantMaterialVo(name, path, file.getSize(), signer.signUrl(path));
             log.info("[TENANT] 申请材料已保存 name={} size={} path={}", name, file.getSize(), path);
             return out;
         } catch (BizException e) {

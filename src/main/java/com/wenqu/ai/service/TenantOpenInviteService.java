@@ -1,6 +1,7 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.Hashes;
+import com.wenqu.ai.util.SecureTokens;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -8,15 +9,16 @@ import com.wenqu.ai.mapper.TenantOpenInviteMapper;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantOpenInvite;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInviteAcceptVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInvitePreviewVo;
+import com.wenqu.ai.vo.tenant.TenantOpenInviteRowVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,7 +39,6 @@ public class TenantOpenInviteService {
 
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]{1,64}@[^@\\s]{1,190}$");
     private static final Pattern ID = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,31}$");
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final TenantOpenInviteMapper mapper;
     private final TenantService tenantService;
@@ -48,8 +49,8 @@ public class TenantOpenInviteService {
     private final com.wenqu.ai.service.NotificationService notificationService;
 
     /** 平台发邀请：返回明文 token 只在这一次 */
-    public Map<String, Object> create(String orgName, String desiredId, String contactName,
-                                      String contactEmail, String note, Integer maxUses, Integer expireDays) {
+    public TenantInviteLinkVo create(String orgName, String desiredId, String contactName,
+                                     String contactEmail, String note, Integer maxUses, Integer expireDays) {
         String email = contactEmail == null ? "" : contactEmail.trim();
         if (email.isBlank() || !EMAIL.matcher(email).matches()) {
             throw new BizException("要填一个有效的联系邮箱（客户凭它接受邀请）");
@@ -67,7 +68,7 @@ public class TenantOpenInviteService {
             throw new BizException("这个标识已被占用，换一个或留空由客户填");
         }
 
-        String token = newToken();
+        String token = SecureTokens.urlSafe(24);
         TenantOpenInvite inv = new TenantOpenInvite();
         inv.setId(UUID.randomUUID().toString().replace("-", ""));
         inv.setTokenHash(sha256(token));
@@ -87,34 +88,28 @@ public class TenantOpenInviteService {
         audit.record("[AUDIT] 生成开通邀请 机构={} 邮箱={} 次数={} 有效期={}天",
                 inv.getOrgName(), email, uses == 0 ? "不限" : uses, days);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", inv.getId());
-        out.put("path", "/open/" + token);
-        out.put("tokenPrefix", inv.getTokenPrefix());
-        out.put("expiresAt", inv.getExpiresAt().toString());
-        out.put("maxUses", uses);
-        return out;
+        return new TenantInviteLinkVo(inv.getId(), "/open/" + token, inv.getTokenPrefix(),
+                inv.getExpiresAt().toString(), uses);
     }
 
-    public List<Map<String, Object>> list() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<TenantOpenInviteRowVo> list() {
+        List<TenantOpenInviteRowVo> out = new ArrayList<>();
         for (TenantOpenInvite i : mapper.selectList(new LambdaQueryWrapper<TenantOpenInvite>()
                 .orderByDesc(TenantOpenInvite::getCreateTime))) {
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("id", i.getId());
-            one.put("tokenPrefix", i.getTokenPrefix());
-            one.put("orgName", i.getOrgName() == null ? "" : i.getOrgName());
-            one.put("desiredId", i.getDesiredId() == null ? "" : i.getDesiredId());
-            one.put("contactName", i.getContactName() == null ? "" : i.getContactName());
-            one.put("contactEmail", i.getContactEmail());
-            one.put("note", i.getNote() == null ? "" : i.getNote());
-            one.put("maxUses", i.getMaxUses() == null ? 1 : i.getMaxUses());
-            one.put("usedCount", i.getUsedCount() == null ? 0 : i.getUsedCount());
-            one.put("expiresAt", i.getExpiresAt() == null ? "" : i.getExpiresAt().toString());
-            one.put("status", statusOf(i));
-            one.put("openedTenant", i.getOpenedTenant() == null ? "" : i.getOpenedTenant());
-            one.put("createTime", i.getCreateTime() == null ? "" : i.getCreateTime().toString());
-            out.add(one);
+            out.add(new TenantOpenInviteRowVo(
+                    i.getId(),
+                    i.getTokenPrefix(),
+                    i.getOrgName() == null ? "" : i.getOrgName(),
+                    i.getDesiredId() == null ? "" : i.getDesiredId(),
+                    i.getContactName() == null ? "" : i.getContactName(),
+                    i.getContactEmail(),
+                    i.getNote() == null ? "" : i.getNote(),
+                    i.getMaxUses() == null ? 1 : i.getMaxUses(),
+                    i.getUsedCount() == null ? 0 : i.getUsedCount(),
+                    i.getExpiresAt() == null ? "" : i.getExpiresAt().toString(),
+                    statusOf(i),
+                    i.getOpenedTenant() == null ? "" : i.getOpenedTenant(),
+                    i.getCreateTime() == null ? "" : i.getCreateTime().toString()));
         }
         return out;
     }
@@ -129,22 +124,21 @@ public class TenantOpenInviteService {
     }
 
     /** 公开预览：只回预填信息，不回 token 或其它邀请 */
-    public Map<String, Object> preview(String token, String clientIp) {
+    public TenantOpenInvitePreviewVo preview(String token, String clientIp) {
         rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
         TenantOpenInvite i = valid(token);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("orgName", i.getOrgName() == null ? "" : i.getOrgName());
-        out.put("desiredId", i.getDesiredId() == null ? "" : i.getDesiredId());
-        out.put("contactName", i.getContactName() == null ? "" : i.getContactName());
-        out.put("contactEmail", i.getContactEmail());
-        out.put("note", i.getNote() == null ? "" : i.getNote());
-        out.put("expiresAt", i.getExpiresAt() == null ? "" : i.getExpiresAt().toString());
-        return out;
+        return new TenantOpenInvitePreviewVo(
+                i.getOrgName() == null ? "" : i.getOrgName(),
+                i.getDesiredId() == null ? "" : i.getDesiredId(),
+                i.getContactName() == null ? "" : i.getContactName(),
+                i.getContactEmail(),
+                i.getNote() == null ? "" : i.getNote(),
+                i.getExpiresAt() == null ? "" : i.getExpiresAt().toString());
     }
 
     /** 客户接受邀请：建租户 + 建首位管理员（密码由客户自设），并发送工作区凭据 */
-    public Map<String, Object> accept(String token, String orgName, String desiredId, String contactName,
-                                      String email, String password, String clientIp) {
+    public TenantOpenInviteAcceptVo accept(String token, String orgName, String desiredId, String contactName,
+                                           String email, String password, String clientIp) {
         rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
         TenantOpenInvite i = valid(token);
         String mail = email == null ? "" : email.trim().toLowerCase();
@@ -204,12 +198,8 @@ public class TenantOpenInviteService {
                 "tenant", t.getId());
 
         boolean sent = requestService.sendWorkspaceReady(mail, org, t.getId(), adminUid, null);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("tenantId", t.getId());
-        out.put("adminUid", adminUid);
-        out.put("emailSent", sent);
-        out.put("note", sent ? "工作区已开通，凭据已发送到邮箱" : "工作区已开通，凭据邮件未发出，请记录账号");
-        return out;
+        return new TenantOpenInviteAcceptVo(t.getId(), adminUid, sent,
+                sent ? "工作区已开通，凭据已发送到邮箱" : "工作区已开通，凭据邮件未发出，请记录账号");
     }
 
     private TenantOpenInvite valid(String token) {
@@ -236,12 +226,6 @@ public class TenantOpenInviteService {
         if (i.getMaxUses() != null && i.getMaxUses() > 0
                 && i.getUsedCount() != null && i.getUsedCount() >= i.getMaxUses()) return "exhausted";
         return "active";
-    }
-
-    private static String newToken() {
-        byte[] bytes = new byte[24];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static String sha256(String s) {

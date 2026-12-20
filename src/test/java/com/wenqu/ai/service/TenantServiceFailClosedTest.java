@@ -2,7 +2,6 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.common.TenantResolutionException;
 import com.wenqu.ai.mapper.TenantMapper;
-import com.wenqu.ai.mapper.TenantStatsMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.startup.RbacSeedRunner;
@@ -24,7 +23,6 @@ class TenantServiceFailClosedTest {
             tenantMapper,
             userMapper,
             mock(AuditService.class),
-            mock(TenantStatsMapper.class),
             mock(RbacSeedRunner.class));
 
     @Test

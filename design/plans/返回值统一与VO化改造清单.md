@@ -1,0 +1,296 @@
+# 返回值统一封装与 VO 化改造清单
+
+> 状态：待确认（2026-12-20 基线扫描；本清单只读扫描，不改代码）
+> 范围：后端 77 个 Controller / 628 个 HTTP 端点 + `service/**` 返回面
+> 关联账本：`.zcode/skills/wenqu-dev/references/roadmap.md`；`design/plans/Controller治理清单.md`
+> 边界：本清单只管**返回体**（包装类与响应类型）。请求体 Map/DTO、Controller 逻辑下沉、错误契约（`ResultJson.error` 200 包络 vs `BizException` 4xx）属 `Controller治理清单.md`，不在此重复立项。
+
+---
+
+## 一、扫描结论速览
+
+| 检查项 | 结论 |
+|---|---|
+| 是否统一用 `ResultJson` 封装 | **内部业务接口已 100% 统一**：628 个端点中 565 个返回 `ResultJson`（90%）；其余 63 个全部是 SSE / 文件流 / 重定向 / 外部协议 / 执行器协议端点，**没有漏包的业务 JSON 端点**。 |
+| 是否有响应 VO | **基本没有**：全仓没有 `vo` 包，也没有 `*Vo` / `*VO` 类；只有 `dto/SessionInfo`、`dto/SessionPage` 两个零散响应 DTO，以及少量 service 内部 `record` 视图。响应体普遍由 `Map<String,Object>`、`LinkedHashMap`、`List<Map<...>>`、fastjson `JSONObject`/`JSONArray` 拼出。 |
+| `ResultJson` 泛型化程度 | **很弱**：565 个 `ResultJson` 端点中 500 个是裸 `ResultJson`（无泛型）；带泛型 65 个里仍有 51 个是 `Map` / `List<Map>`。Service 层 468 个 `ResultJson` public 方法中 409 个裸 `ResultJson`，59 个带泛型里 55 个还是 `Map`/`Object`/`String`。 |
+| Map/JSON 直接返回规模 | **静态可证 152 个端点**的响应体由 `Map`/`JSONObject` 承载（含 12 个协议端点）；Controller 签名显式 `ResultJson<Map...>` 的 51 个；service 包按签名扫出 566 个 `Map`/`List<Map>`/`JSONObject`/`JSONArray` 返回方法（177 个文件，含内部中间结构，需逐项甄别）。`new LinkedHashMap` 在 controller+service 中 773 处。 |
+| 判断 | **需要改造**：先定 VO 规范与守卫，再按域分批 VO 化 + 泛型化；协议端点不套 `ResultJson`，是否 VO 化单列可选项。 |
+
+---
+
+## 二、ResultJson 封装现状
+
+### 2.1 端点返回类型分布（628 个端点）
+
+| 返回形态 | 数量 | 占比 | 说明 |
+|---|---:|---:|---|
+| `ResultJson`（裸，无泛型） | 500 | 79.6% | 形状无编译期约束 |
+| `ResultJson<Map<String,Object>>` | 43 | 6.8% | 有泛型但仍是 Map |
+| `ResultJson<List<Map<String,Object>>>` | 8 | 1.3% | 同上 |
+| `ResultJson<String>` | 4 | 0.6% | data 为提示文案（DescCache/SearchIndex） |
+| `ResultJson<Object>` | 4 | 0.6% | TeamController 框架透传 |
+| `ResultJson<实体/内部类>` | 3 | 0.5% | EvalSet / EvalResult / Announcement |
+| `ResultJson<List<实体/内部类>>` | 3 | 0.5% | Announcement ×2 / Team.Member |
+| **ResultJson 小计** | **565** | **90.0%** | |
+| `SseEmitter` | 7 | 1.1% | 流式响应 |
+| `ResponseEntity`（文件/协议/重定向） | 29 | 4.6% | 见 2.2 分类 |
+| 裸 `Map<String,Object>` | 19 | 3.0% | 全部是开放 API / 执行器 / 契约端点 |
+| `void`（自带 HttpServletResponse 写出） | 6 | 1.0% | 导出/下载 |
+| `Object`（二进制流） | 2 | 0.3% | Sandbox 下载 |
+
+**结论**：`ResultJson` 包装本身是统一的；缺口在**泛型与 payload 类型**，不在包装壳。
+
+### 2.2 63 个非 ResultJson 端点（全部属有意例外，无遗漏）
+
+| 类别 | 数量 | 端点 | 处置 |
+|---|---:|---|---|
+| SSE 流式 | 7 | `ChatRunController.chat`、`ChatReconnectController.resumeChatTurn`、`ShareController.chat`、`ShareController.guestResumeChatTurn`、`TeamController.memberLive`、`WorkflowController.runStream`、`OpenRunController.events` | 保持非 ResultJson；不纳入包装统一 |
+| 文件/二进制/导出 | 12 | `void`×6：`AuditController.export`、`KnowledgeBaseController.export`、`MarketController.download`、`ProjectController.download`、`SkillController.download`、`UserController.export`；`ResponseEntity`：`ArtifactController.batchDownload`、`DocumentController.downloadSource`、`ProjectFileViewController.view`、`ShareController.downloadArtifact`；`Object`：`SandboxController.download/downloadFile` | 保持非 ResultJson |
+| 302 登录回调 | 2 | `OidcController.callback`、`SamlController.login` | 保持 `ResponseEntity<Void>` |
+| OpenAI 兼容协议 | 4 | `OpenAiCompatController.chatCompletions/responses`、`OpenAiEmbeddingsController.embeddings/availableEmbeddingModels` | 必须保持 OpenAI 原生 JSON 形状与状态码 |
+| SCIM 2.0 协议 | 15 | `ScimController` 全 15 端点（ServiceProviderConfig/Schemas/ResourceTypes/Users CRUD+list/Groups CRUD+list） | 必须保持 RFC 7644 形状；类注释已明确「不是 ResultJson 包装」 |
+| 开放 API 原样 JSON | 8 | `OpenRunController.create/detail/approve/artifacts/steer/stop`（6）、`OpenApiMeController.me`、`OpenApiSpecController.spec` | 外部集成契约，保持 raw JSON；不要套 ResultJson |
+| 执行器设备协议 | 15 | `ExecutorController` 11 个 `Map` 端点（device-code 四件套/devices/browse/pick-dir/revoke/sshAliases/sshAliasBrowse/sshAliasTest）+ 4 个 `ResponseEntity<String>`（ack/heartbeat/poll/result） | 设备通道协议，保持 raw；改包装需同步执行器客户端 |
+| **合计** | **63** | | |
+
+> 建议：加一条守卫测试把「Controller 方法返回类型只能是 ResultJson / SSE / 文件流 / 协议白名单」冻结，防止以后新增漏包端点。
+
+### 2.3 已使用泛型但仍是 Map/Object/实体 的端点（65 个）
+
+**`ResultJson<Map...>` / `ResultJson<List<Map...>>`（51 个，12 个 Controller）**
+
+| Controller | 数量 | 端点 |
+|---|---:|---|
+| `TenantController` | 24 | list/create/apply/availability/requestStatus/resubmitPreview/pendingCount/deliver/uploadMaterial/overview/detail/usage/autoApprove/requests/approveRequest/rejectRequest/inventory/createOpenInvite/openInvites/previewOpenInvite/acceptOpenInvite/createInvite/invites/onboarding |
+| `OpsController` | 7 | runCheckup/lastCheckup/checkupHistory/checkupTrend/checkupDetail/batchForceLogout/presence |
+| `DeepController` | 5 | start/act/pending/sessionGoal/goalEvents |
+| `TeamController` | 5 | isEnabled/setEnabled/send/interrupt/drain |
+| `AuditController` | 2 | list/verify |
+| `JoinController` | 2 | preview/accept |
+| `ConfigController` | 1 | trace |
+| `DescCacheController` | 1 | stats |
+| `MailController` | 1 | deliveries |
+| `SandboxToolCallbackController` | 1 | toolCall |
+| `SearchIndexController` | 1 | stats |
+| `UsageStatsController` | 1 | usage |
+
+**其他弱类型（14 个端点）**
+
+- `ResultJson<Object>` ×4：`TeamController.messages/memberHistory/tasks/taskEvents`（框架返回直接透传）
+- `ResultJson<String>` ×4：`DescCacheController.prune/clear`、`SearchIndexController.reindex/clear`（data 是提示文案）
+- 实体/内部类直出 ×6：`EvaluationController.getSet`（`RetrievalEvaluationService.EvalSet`）、`EvaluationController.run`（`.EvalResult`）、`OpsController.saveAnnouncement`（`Announcement`）、`OpsController.listAnnouncements/activeAnnouncements`（`List<Announcement>`）、`TeamController.members`（`List<AgentTeamService.Member>`）
+
+**Controller 内直接 `Map.of` 拼响应（11 处）**
+
+- `WorkflowController` 6 处：create/export/importDsl/update/delete/get
+- `WebPushController` 3 处：subscribe/unsubscribe/sendTest
+- `OidcController` 1 处：login
+- `CredentialController` 1 处：create/update 返回 `{id}`
+
+### 2.4 Service 层返回面（VO 化的主战场）
+
+- service 包内 `ResultJson` public 方法 **468 个**：裸 `ResultJson` **409**、带泛型 **59**（其中 `Map`/`Object`/`String` 泛型 **55**）。
+- 签名扫描返回 `Map` / `List<Map>` / `JSONObject` / `JSONArray` 的 public 方法 **566 个**，分布在 **177 个文件**（包含内部中间 Map，如索引聚合、缓存映射；真正面向响应的需逐项甄别）。
+- 按 Controller → Service 调用追踪，**152 个端点**直接委托给返回 `Map`/`JSONObject` 的 service 方法（含 12 个协议端点）：`TenantController`(24)、`WorkflowController`(14)、`AgentEvalController`(11)、`ExecutorController`(11)、`ScimController`(10)、`TeamController`(9)、`TraceController`(8)、`OpsController`(7)、`OpenRunController`(6)、`MemoryController`(6)、`WebPushController`(5)、`DeepController`(5)、`SessionProcController`(4)、`KnowledgeController`(4) 等。
+
+**Map 返回方法最多的 Service 文件（前 25，签名含内部结构）**
+
+| 文件 | Map/JSON 返回方法数 |
+|---|---:|
+| `service/HybridRetrievalService.java` | 18（内部检索结构，非响应体） |
+| `service/ModelRegistryService.java` | 16 |
+| `service/ArtifactService.java` | 14 |
+| `service/WorkflowService.java` | 14 |
+| `service/DocumentService.java` | 13 |
+| `service/GraphRagService.java` | 13 |
+| `service/RoleService.java` | 13 |
+| `service/AgentEvalService.java` | 12 |
+| `service/MarketService.java` | 12 |
+| `service/openai/OpenAiCompatProtocol.java` | 12（协议层，保留） |
+| `service/RetrievalEvalCatalogService.java` | 11 |
+| `service/RetrievalEvalRunService.java` | 11 |
+| `service/ScheduledJobService.java` | 11 |
+| `service/McpClientService.java` | 10 |
+| `service/AgentService.java` | 9 |
+| `service/KbInsightsService.java` | 9 |
+| `service/TenantRequestService.java` | 9 |
+| `service/SessionService.java` | 8 |
+| `service/TraceService.java` | 7 |
+| `service/executor/ExecutorSelfService.java` | 7 |
+| `service/ConfigService.java` | 6 |
+| `service/KnowledgeBaseService.java` | 6 |
+| `service/OpsCheckupService.java` | 6 |
+| `service/TenantService.java` | 6 |
+| `service/openrunapi/OpenRunWebService.java` | 6 |
+
+**其他重点（WebService/Facade 层直接返回 `ResultJson<Map>` 的）**
+
+- 租户：`TenantApplyFacade`(10)、`TenantOpenInviteFacade`(4)、`TenantInviteFacade`(3)、`TenantAdminService`(7)
+- 运维/深度/团队：`OpsMonitorWebService`(7)、`DeepWebService`(5)、`TeamWebService`(5)
+- 执行器/开放 API：`ExecutorPairingFacade`(4)、`ExecutorSelfService`(7)、`OpenRunWebService`(6)
+- 其他：`RetrievalEvalGovernanceService`(2)、`CredentialService`/`WebPushNotifier`/`TenantInviteService` 等
+
+---
+
+## 三、VO 改造规范（建议先拍板，再按项动手）
+
+1. **包与命名**：新建 `com.wenqu.ai.vo`（按域分子包可选：`vo.tenant`、`vo.eval`…），响应类统一 `XxxVo`；只读响应优先用 `record`（可减少样板，Jackson 原生支持），需要可选字段/Lombok 风格则用 `@Data`。请求 DTO 仍留 `dto/*Request`。
+2. **JSON 形状 1:1 不变**：字段名、嵌套层级、数字类型、空值语义必须与旧 `Map` 输出一致。**重点坑**：旧 `LinkedHashMap` 通常「有值才 put」，改成 VO 后 null 字段会默认序列化出来 → 需要 `@JsonInclude(JsonInclude.Include.NON_NULL)`（或按域确认前端可接受缺失字段）；分页/批量结果字段（`succeeded/failed/items/total/nextCursor/hasMore`）逐字保留。
+3. **泛型化 `ResultJson`**：业务端点统一 `ResultJson<XxxVo>` / `ResultJson<List<XxxVo>>`；无 data 的操作返回 `ResultJson<Void>`（若原 data 是提示字符串则保留 `ResultJson<String>`，不改 JSON 形状）。Service 方法签名同步改为返回具体类型（或 `ResultJson<XxxVo>`，与现有 `serviceapi` 风格一致）。
+4. **允许保留 Map 的地方（不进 VO）**：
+   - 真动态键结构：如 `typeCounts: Map<String,Integer>`、`presence.users`（uid→时间）、标签/参数键值表、工具 inputSchema（JSON Schema）、任意透传 JSON；
+   - 外部协议原生结构：OpenAI 兼容、SCIM、OpenAPI 契约、执行器协议（可另立 P3 用 VO 收口，但不套 `ResultJson`）；
+   - 内部中间聚合（如 `HybridRetrievalService`、`DocumentStatsService` 映射查询结果），不要求改成 VO，只要求在 Controller 边界转成 VO。
+5. **不夹带行为改动**：不顺手改字段名、不改排序/分页口径、不改错误文案、不改权限/租户/事务语义；发现 bug 记入本清单「遗留发现」另立项。
+6. **守卫**：
+   - ArchUnit 棘轮：新增 Controller 端点必须返回 `ResultJson<具体VO>`（协议/流式/文件白名单除外）；Controller/Service 不得新增 `ResultJson<Map...>`、`Map<String,Object>` 响应方法（存量白名单只减不增）。
+   - 验证口径：每域改造前用 8091 隔离栈记录受影响端点的响应 JSON 快照（字段路径→类型/样例值），改后逐接口 diff；`mvn verify` 全绿；实机按域走一遍（遵循既有「隔离库 + 不碰 8090」约定）。
+
+---
+
+## 四、改造清单（按域分批，逐项确认后执行）
+
+> 执行建议：与 `Controller治理清单.md` 同节奏——一次一项 → 本地验证 → 实机验证 → 勾选 → 提交 → 下一项。
+> 优先级：P0 = Map 最密集/核心对外面；P1 = 常规域；P2 = 边缘/小面；P3 = 协议层可选。
+
+### R01 [P0] 租户域（Map 最密集） ✅ 已完成 2026-12-20
+- [x] 范围：`TenantController` 33 端点（24 个 Map 泛型 + 9 个裸 ResultJson）；`TenantAdminService`、`TenantApplyFacade`、`TenantOpenInviteFacade`、`TenantInviteFacade`；底层 `TenantService`、`TenantRequestService`、`TenantOpenInviteService`、`TenantInviteService`。
+- [x] VO：`TenantRowVo`、`TenantCreateResultVo`、`TenantOverviewVo`、`TenantDetailVo`、`TenantUsageVo`、`TenantInventoryVo`、`TenantAutoApproveVo`、`TenantApplyResultVo`、`TenantAvailabilityVo`、`TenantRequestStatusVo`、`TenantRequestPreviewVo`、`TenantRequestRowVo`、`TenantOpenInviteVo`、`TenantOpenInvitePreviewVo`、`TenantInviteVo`、`TenantInviteOnboardingVo` 等。
+- [x] 其余 9 个裸 ResultJson 一并补泛型（按现有 data 实际形状，如 `ResultJson<String>` / `ResultJson<Void>`）。
+- [x] 验收：租户全链（列表/开通/启停/成员归属/概览/详情/用量/自动开通/申请/驳回重提/邀请/首登引导/落点清单）JSON 快照 diff 无变化。
+
+- [x] 落地：新增 `com.wenqu.ai.vo.tenant` 27 个 VO（record），租户 4 个 Facade/Service 与 `TenantService`/`TenantRequestService`/`TenantOpenInviteService`/`TenantInviteService`（create/list）/`TenantOnboardingService`/`TenantMaterialService`/`TenantDiskInventory` 全部改 VO 返回；`TenantController` 33 端点补齐泛型。顺带拆分 `TenantQueryService`（只读视图，原 TenantService 减负）、`SecureTokens`（邀请令牌生成，替换重复 SecureRandom/Base64）、`TenantDiskInventory` 拆子方法降复杂度；更新 `TenantServiceFailClosedTest` 构造装配。
+- [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑同一套 33 端点租户全链（69 份响应快照）逐字段对比，除申请单随机编号不同外 **0 差异**；补测带材料申请/驳回重提/材料签名 URL/域名白名单自动开通分支通过；`mvn -o verify` 663 测全绿（0 失败/2 跳过）、Checkstyle 0 违规。
+- [x] 本项残留（不扩面）：`TenantService.brandOf` 仍返回 Map（AuthController 登录页品牌，归 R12）；`TenantInviteService.preview/accept` 仍返回 Map（JoinController 加入链路，归 R10/R12）。
+### R02 [P0] 运维域
+- [ ] 范围：`OpsController` 14 端点（7 Map 泛型、3 个 `Announcement` 实体直出、其余裸 ResultJson）；`OpsMonitorWebService`、`OpsAnnouncementWebService`、`OpsCheckupService`。
+- [ ] VO：`OpsCheckupReportVo`、`OpsCheckupCheckVo`、`OpsCheckupHistoryRowVo`、`OpsCheckupTrendPointVo`、`OpsBatchForceLogoutVo`、`OpsPresenceVo`、`AnnouncementVo`（替换实体直出；2 个列表端点复用）。
+- [ ] 验收：巡检/最近报告/历史/趋势/详情/批量强制下线/在线快照/公告全链。
+
+### R03 [P0] 工作流域
+- [ ] 范围：`WorkflowController` 29 端点（28 裸 ResultJson；6 处 inline `Map.of`）+ `WorkflowApiController` 3 端点；`WorkflowService`（14 Map 方法）、`workflowapi/WorkflowApiWebService`、`WorkflowEngine` 响应面。
+- [ ] VO：`WorkflowRowVo`、`WorkflowDetailVo`、`WorkflowExportVo`、`WorkflowBriefVo`（id/name，合并 4 处 Map.of）、`WorkflowValidateVo`、`WorkflowBatchResultVo`（含失败条目 `WorkflowBatchFailureVo`）、`WorkflowTemplateVo`、`WorkflowVersionVo`、`WorkflowConfigDefaultsVo`、`WorkflowAutomationVo`。
+- [ ] 验收：CRUD/导出/导入/批量/发布/版本回滚/校验/运行/DSL 解读全链；`Map.of` 字段（name/description/dsl/id）逐字一致。
+
+### R04 [P0] 智能体域
+- [ ] 范围：`AgentController` 18 端点（全裸 ResultJson）；`AgentQueryService`(7)、`AgentCommandService`(8)、`AgentPublishService`(3)、`AgentService`(9)、`AgentVersionService`(2)。
+- [ ] VO：`AgentRowVo`、`AgentDetailVo`、`AgentSubVo`、`AgentConfigDefaultsVo`、`AgentToolCatalogVo`、`AgentPermissionPresetVo`、`AgentPreviewHttpToolsVo`（含 ops/warnings 嵌套）、`AgentVersionVo`、`AgentPublishStateVo`、`AgentBatchResultVo`。
+- [ ] 验收：列表/可用/可咨询/子智能体/默认值/工具名册/档位名册/创建/编辑/发布/回滚/版本/批量删。
+
+### R05 [P0] 供应商与模型域
+- [ ] 范围：`ProviderController` 21 端点（全裸 ResultJson）；`ProviderQueryService`(7)、`ProviderCommandService`(10)、`ProviderCheckService`(3)、`ProviderConnectionService`、`ProviderVerifyService`(3)、`ModelViews`、`ModelRegistryService`(16)、`ModelReasoningCatalog`(3)。
+- [ ] VO：`ProviderRowVo`、`ProviderModelVo`、`ProviderTypeCountsVo`/`ModelBriefVo`、`ProviderMatrixVo`、`ProviderAvailableVo`、`ProviderReferenceVo`、`ProviderTestResultVo`、`ProviderVerifyVo`、`ProviderSaveResultVo`、`ModelReasoningCatalogVo`。
+- [ ] 保留 Map：`typeCounts`（类型→计数）、模型任意 extra/reasoning body（动态协议字段）、额度字段并入 ProviderRowVo 且保持脱敏口径。
+- [ ] 验收：列表/矩阵/类型/可用/引用/模型/更新/启停/批量/清模型/保存模型/连通性测试全链；凭据永不出服务端。
+
+### R06 [P1] 检索评估域
+- [ ] 范围：`EvaluationController` 28 端点（26 裸 ResultJson + `EvalSet`/`EvalResult` 实体直出）；`RetrievalEvalGovernanceController` 2 端点；`evalapi` 三 Facade、`RetrievalEvalCatalogService`(11)、`RetrievalEvalRunService`(11)、`RetrievalEvaluationService`(5)、`RetrievalEvalGateService`(3)、`RetrievalEvalGovernanceService`(2)、`RetrievalEvalRegressionService`(2)。
+- [ ] VO：`EvalSetVo`、`EvalCaseVo`、`EvalRunRowVo`、`EvalRunDetailVo`、`EvalRunResultVo`、`EvalMetricsVo`、`EvalGateVo`、`EvalOverviewVo`、`EvalCompareVo`、`EvalFollowupVo`、`EvalAutoReportVo`、`EvalAnswerStatusVo`、`EvalGovernanceScanVo`。
+- [ ] 注：本域 Controller 还有 `@RequestBody JSONObject` 存量（`EvaluationController.createCase/updateCase/importCases/regressionPreview/regressionCases/followup` 等），属 `Controller治理清单` 的 DTO 化项；本项只动返回。
+- [ ] 验收：评估集/用例/参数组/运行历史/结果/取消/基线/对比/豁免/体检/灰度治理全链；实体字段多余字段若前端依赖需确认（建议保留原字段）。
+
+### R07 [P1] 智能体评测域
+- [ ] 范围：`AgentEvalController` 13 端点（全裸 ResultJson）；`AgentEvalService`(12 Map 方法) 及 `AgentEvalScorer` 响应面。
+- [ ] VO：`AgentEvalSuiteVo`、`AgentEvalCaseVo`、`AgentEvalRunVo`、`AgentEvalRunDetailVo`、`AgentEvalResultVo`、`AgentEvalGateVo`、`AgentEvalCompareVo`、`AgentEvalSummaryVo`、`AgentEvalGenerateVo`。
+- [ ] 验收：suite/读写用例/生成/运行/取消/基线/对比/门禁全链。
+
+### R08 [P1] 知识库 / 检索 / 图谱域
+- [ ] 范围：`KnowledgeBaseController` 22 端点（21 ResultJson + 1 导出例外）、`KnowledgeController` 8、`KbApiController` 6、`GraphController` 11、`RetrievalDebugController` 1；`kbadmin/*`（Query 10 / Param 3 / Command 7）、`kbapi/*`（Query 4 / Views 3）、`knowledge/*`（Query 3 / Search）、`KbInsightsService`(9)、`GraphRagService`(13)、`graphapi/GraphWebService`(11)、`RetrievalDebugHitViews`(3)。
+- [ ] VO：`KbRowVo`、`KbDetailVo`、`KbParamDefaultsVo`、`KbProbeVo`、`KbInsightsOverviewVo`、`KbInsightsVo`、`KbUnmatchedVo`、`KbFeedbackVo`、`KnowledgeChunkVo`、`KnowledgeQaVo`、`KbApiKbBriefVo`、`KbApiDocBriefVo`、`GraphStatusVo`、`GraphViewVo`、`GraphTripleVo`、`GraphEntityDetailVo`、`GraphSearchHitVo`、`RetrievalDebugResultVo`、`RetrievalDebugHitVo`。
+- [ ] 验收：知识库列表/建改/试检索/洞察/未匹配/反馈/回收站/移动文档/图谱状态与视图/检索调试全链；调试命中结构字段多，逐键快照。
+
+### R09 [P1] 文档 / 手册 / OCR 域
+- [ ] 范围：`DocumentController` 29 端点（28 ResultJson + 1 下载例外）、`ManualController` 3、`OcrController` 1；`DocumentService`(13)、`DocumentCommandService`、`DocumentBatchService`、`DocumentAdminService`、`DocumentUploadService`、`DocumentQueryService`、`DocumentStatsService`(5)、`ParseQueueService`、`ManualWebService`、`OcrWebService`。
+- [ ] VO：`DocumentRowVo`、`DocumentDetailVo`、`DocumentVersionVo`、`DocumentUploadResultVo`、`DocumentStatsVo`、`DocumentHealthReportVo`、`DocumentQueueStatsVo`、`DocumentRecycleRowVo`、`DocumentParseResultVo`、`DocumentBatchResultVo`、`ManualRowVo`、`OcrResultVo`。
+- [ ] 保留内部 Map：`docKbMap`、`statsHitCounts`、`hitStatsByDoc` 等查询索引结构（只改 Controller 边界）。
+- [ ] 验收：上传/列表/队列/统计/健康度/版本/重解析/停用/标签/回收站/恢复/彻底删除/批量操作全链。
+
+### R10 [P1] 会话 / 聊天 / 分享 / 团队 / 深度执行域
+- [ ] 范围：聊天系 `ChatSessionController`(11)、`ChatSessionOverrideController`(3)、`ChatSessionStateController`(2)、`ChatShareController`(6)、`ChatHitlController`(10)、`ChatSteerController`(5)、`ChatMessageGroupController`(4)、`ChatAttachmentController`(2)、`ChatHistorySummaryController`(1)、`ChatTurnChangesController`(1)、`ChatIdentityController`(1)、`ChatReconnectController`(1 RJ + SSE)、`ChatRunController`(1 RJ + SSE)；`ShareController`(13 RJ + 3 例外)；`DeepController`(5 Map)、`TeamController`(5 Map + 4 Object + 1 实体列表 + SSE)；`SessionProcController`(4)；`sessionapi/*`、`shareapi/*`、`hitlapi/*`、`chatsteerapi/*`、`chatmsgapi/*`、`attachmentapi/*`、`chatidentityapi/*`、`teamapi/TeamWebService`、`GoalService`(5)、`SessionHistoryReader`(4)。
+- [ ] VO：`SessionRowVo`/复用 `SessionInfo`、`SessionHistoryItemVo`、`ChatShareInfoVo`、`HitlPendingVo`、`HitlAskVo`、`HitlApprovalVo`、`SteerItemVo`、`MessageGroupVo`、`ChatAttachmentVo`、`SessionWorkspaceVo`、`TurnChangesVo`、`FileDiffVo`、`TeamMemberVo`（替换 `AgentTeamService.Member` 直出）、`TeamMessageVo`、`TeamTaskVo`、`TeamTaskEventVo`、`TeamEnabledVo`/`TeamSendVo`/`TeamInterruptVo`/`TeamDrainVo`、`DeepStartVo`、`GoalVo`、`GoalEventVo`、`SessionProcVo`。
+- [ ] `TeamController.messages/memberHistory/tasks/taskEvents` 的 `ResultJson<Object>` 改具体 VO/列表类型（框架对象做一层映射，不裸透传）。
+- [ ] 验收：会话 CRUD/置顶/收藏/工作区/历史、分享生成/撤销/访客链路、HITL 审批/提问、插话队列、消息分组、团队开关/成员/消息/任务/事件/直播、深度执行目标全链。
+
+### R11 [P1] 市场 / 技能 / 产物域
+- [ ] 范围：`MarketController` 11 RJ（1 下载例外）、`SkillController` 15 RJ（1 下载例外）、`ArtifactController` 9 RJ（1 批量下载例外）；`marketapi/MarketWebService`(11)、`MarketService`(12)、`SkillQueryService`(7)、`SkillCommandService`(8)、`SkillViewAssembler`(3)、`ArtifactService`(14)、`ArtifactWebService`(9)。
+- [ ] VO：`MarketItemRowVo`、`MarketDetailVo`、`MarketVersionVo`、`MarketCountsVo`、`MarketUpdateItemVo`、`MarketMyStatsVo`、`MarketInstallResultVo`、`SkillRowVo`、`SkillDetailVo`、`SkillContentVo`、`SkillStatsVo`、`SkillVersionVo`、`SkillBatchResultVo`、`ArtifactRowVo`、`ArtifactStatsVo`、`ArtifactContentVo`、`ArtifactMoveResultVo`。
+- [ ] 验收：市场列表/详情/安装/更新/版本/我的统计/上架/下架、技能列表/详情/内容/文件/新建/安装/更新/版本/批量/启停/删除、产物列表/统计/移动/重命名/内容/删除/批量下载前置校验。
+
+### R12 [P1] 用户 / 权限 / 认证 / 组织 / API 接入管理域
+- [ ] 范围：`AuthController` 6、`UserController` 18 RJ、`RoleController` 19、`DepartmentController` 4、`IdentityAdminController` 11、`ApiKeyController` 11、`ServiceAccountController` 6、`CredentialController` 4（含 1 处 Map.of）、`JoinController` 2 Map、`OidcController` 3 RJ（callback 重定向例外）、`SamlController` 1 RJ（login 重定向例外）；`AuthService`/`AuthWebService`、`UserCommandService`(11)/`UserQueryService`/`UserSettingsService`、`RoleService`(13)/`RoleWebService`、`OrgService`(7)、`IdentityAdminWebService`(11)/`IdentityProviderService`、`ApiKeyService`(3)/`ApiKeyWebService`(11)、`ServiceAccountWebService`、`CredentialService`(4)、`JoinWebService`、`OidcService`。
+- [ ] VO：`LoginResultVo`、`CurrentUserVo`、`UserRowVo`、`UserProfileVo`、`RoleRowVo`、`RolePermissionVo`、`PermissionCatalogVo`、`RoleDataScopeVo`、`DenyRuleVo`、`DepartmentVo`、`IdentityProviderVo`、`IdentityMappingVo`、`ApiKeyRowVo`、`ApiKeyCreatedVo`、`ServiceAccountVo`、`CredentialVo`、`JoinPreviewVo`、`JoinAcceptVo`、`OidcLoginUrlVo`。
+- [ ] 注意：`AuthService.claimsFromToken`、`ModelRegistryService.reasoningExtraBody` 等属内部结构，不要误改；只改 Controller 响应链路上的返回。
+- [ ] 验收：登录/初始化/当前用户/改密、用户 CRUD/导出（二进制例外）、角色/权限/数据范围/deny、部门、认证源/映射、API Key、服务账号、凭据、邀请加入、OIDC 登录 URL。
+
+### R13 [P2] 通知 / 邮件 / WebPush 域
+- [ ] 范围：`NotificationController` 10、`MailController` 2（1 Map + 1 RJ）、`WebPushController` 5（3 处 Map.of）；`NotificationWebService`(10)、`NotificationService`、`MailWebService`、`WebPushNotifier`(3)。
+- [ ] VO：`NotificationRowVo`、`NotificationListVo`、`NotificationCountsVo`、`NotificationPreferencesVo`、`MailDeliveryRowVo`、`WebPushSubscribeVo`、`WebPushDeviceVo`、`WebPushTestVo`、`WebPushKeysVo`。
+- [ ] 验收：通知列表/未读/计数/已读/清空/偏好、邮件投递记录、WebPush 订阅/退订/测试/公钥、设备列表。
+
+### R14 [P2] 配置 / 定时任务 / 索引运维 / 小工具面
+- [ ] 范围：`ConfigController` 8、`ScheduledJobController` 14、`ScheduleController` 4、`SearchIndexController` 3、`UsageStatsController` 1、`DescCacheController` 3、`ThinkLevelController` 2、`ToolInventoryController` 1、`SandboxToolCallbackController` 1；`ConfigAdminFacade`、`ConfigService`(6)/`ConfigSchemaService`、`ScheduledJobWebService`(14)/`ScheduledJobService`(11)、`ScheduleCenter`(2)/`ScheduleAdminService`、`searchindexapi`、`UsageStatsService`(2)、`ImageDescCache`、`ThinkPreferenceService`、`ToolInventoryService`(2)、`Sandboxtoolapi`(1)。
+- [ ] VO：`ConfigTraceVo`、`ConfigItemVo`、`ConfigDriftVo`、`ScheduledJobRowVo`、`ScheduledJobDetailVo`、`ScheduledJobRunRowVo`、`ScheduledJobPreviewVo`、`ScheduleSnapshotVo`、`ScheduleTriggerVo`、`SearchIndexStatsVo`、`UsageStatsVo`、`DescCacheStatsVo`、`ThinkLevelVo`、`ToolInventoryRowVo`、`SandboxToolCallResultVo`。
+- [ ] 注：`DescCache/SearchIndex` 的 `ResultJson<String>` 4 个端点若保留 de facto 形状则标 `ResultJson<String>` 即可，不改字符串文案。
+- [ ] 验收：配置读写/重置/漂移/追踪、定时任务 CRUD/批量/恢复/运行/日志/预览、调度快照/立即触发、索引统计/重建/清空、用量统计、描述缓存、思考档位、工具清单、沙盒工具回调。
+
+### R15 [P2] 可观测 / 审计 / 记忆 / 问答 / 变更追踪域
+- [ ] 范围：`TraceController` 9、`AuditController` 3（2 Map + 1 导出）、`MemoryController` 6、`QaController` 5、`ChatHistorySummaryController` 1、`ChatTurnChangesController` 1；`TraceService`(7)、`DashboardService`(4)、`AuditService`(4)/`AuditWebService`、`MemoryService`(12)、`QaWebService`(5)/`QaLogService`(4)、`HistoryCompactionService`、`ProjectTurnChangesService`(2)。
+- [ ] VO：`TraceRowVo`、`TraceChatDetailVo`、`TraceWorkflowDetailVo`、`TracePoolVo`、`TraceStatsVo`、`DashboardSummaryVo`、`AuditRowVo`、`AuditVerifyVo`、`MemoryRowVo`、`MemoryOverviewVo`、`QaRowVo`、`QaUnmatchedVo`、`ChatSummaryVo`、`ProjectTurnChangesVo`、`ProjectFileDiffVo`。
+- [ ] 验收：trace 列表/对话详情/工作流详情/池/标注/忽略/统计、审计查询/校验/导出（导出例外）、记忆 CRUD/概览、问答记录/未命中、历史摘要、每轮改动/diff。
+
+### R16 [P2] MCP 域
+- [ ] 范围：`McpController` 17 端点（全裸 ResultJson）；`McpWebService`(14)、`McpServerAdminService`(3)、`McpClientService`(10)、`McpResourceBrowser`(2)、`McpCallLogWebService`(3)、`McpToolLabelService`、`McpProbeService`。
+- [ ] VO：`McpServerRowVo`、`McpStatusVo`、`McpToolVo`、`McpToolSchemaVo`、`McpResourceVo`、`McpCallLogRowVo`、`McpProbeResultVo`、`McpImportResultVo`、`McpEnabledResultVo`、`McpInvokeResultVo`。
+- [ ] 保留合法 Map：`toolSchema`（任意 JSON Schema）、`invokeTool` 任意结果结构（用 JSON 对象/JsonNode 承载）。
+- [ ] 验收：MCP 状态/增改删/批量/启停/重载/重连/探测/导入/工具 schema/调用/日志全链。
+
+### R17 [P2] 项目 / 项目文件 / 沙盒域
+- [ ] 范围：`ProjectController` 18 RJ（1 下载例外）、`ProjectFileViewController` 1（文件流例外）、`SandboxController` 5 RJ + 2 二进制例外；`ProjectCommandService`(12)、`ProjectQueryService`(6)、`ProjectViewAssembler`、`ProjectFileService`(3)、`ProjectTurnChangesService`、sandbox 服务（`SandboxQueryService`/`SandboxRunService`/`SandboxDeliverService`/`SandboxTransferService`/`SandboxProcService`(3)）。
+- [ ] VO：`ProjectRowVo`、`ProjectDetailVo`、`ProjectItemVo`、`ProjectWorkspaceMemoryVo`、`ProjectRootVo`、`ProjectFileVo`、`ProjectFileContentVo`、`ProjectFileListVo`、`SandboxStateVo`、`SandboxTreeVo`、`SandboxFileVo`、`SandboxRunResultVo`、`SandboxDeliverResultVo`、`SandboxProcRowVo`。
+- [ ] 验收：项目列表/详情/创建/复制/更新/状态/记忆/事项/上传文件/读写内容/绑定执行器/SSH、沙盒状态/目录树/运行/取回文件、项目文件预览（二进制流例外）。
+
+### R18 [P3 可选] 协议层 Map→VO（不套 ResultJson，保留协议 JSON 形状）
+- [ ] 默认策略：**SCIM / OpenAI / OpenRun / OpenApiMe / OpenApiSpec / Executor / OpenAI Embeddings 保持 raw 协议 JSON，不进 ResultJson**；仅登记为白名单例外。
+- [ ] 可选内部 VO（若做，必须保证 JSON 形状字节级一致）：
+  - `ScimController` 15 端点 + `ScimService`(2 Map)
+  - `ExecutorController` 11 Map + 4 ResponseEntity<String>；`ExecutorSelfService`(7)、`ExecutorPairingFacade`(4)、`ExecutorFiles`(7，内部 FS 协议)、`ExecutorResponses`
+  - `OpenRunController` 6 Map + `OpenRunWebService`(6) / `RunControlService`(4)
+  - `OpenApiMeController.me` + `OpenApiMeWebService`(1)；`OpenApiSpecController.spec` + `OpenApiRegistry`(2)
+  - `OpenAiCompatProtocol`(12) 等 OpenAI 兼容构造器（动态 schema/工具字段多，建议保留 Map/JsonNode）
+- [ ] 结论待用户拍板：是否本轮只收白名单、不动协议层。
+
+### R19 [横切] 泛型与守卫收口
+- [ ] Controller 500 个裸 `ResultJson` 在对应域改造时同步补泛型（不留到最后一轮；每项只补该项 Controller）。
+- [ ] 清除 11 处 Controller inline `Map.of`（随 R03/R12/R13 一并做）。
+- [ ] 替换 6 个实体/内部类直出端点（`Announcement`→R02、`EvalSet/EvalResult`→R06、`AgentTeamService.Member`→R10）。
+- [ ] 新增 ArchUnit/单测守卫：
+  - Controller 端点返回类型白名单（`ResultJson<非Map>` / 7 类例外），违规失败；
+  - 禁止新增 `ResultJson<Map`/`Map<String,Object>`/`List<Map<String,Object>>`/`JSONObject` 响应对应方法（存量冻结清单 ratchet，只减不增）；
+  - 现有 `ResultJson` 裸泛型数量按域下降（可选棘轮）。
+- [ ] 未知项记录：76 处 `ResultJson.ok("已保存"/"已删除"...)` 把提示文案放 `data`（非 `msg`）——改它等于改前端契约，**本轮不改**，如需统一另立项。
+- [ ] 未纳入项：请求体 Map/JSONObject、错误包络混用（`ResultJson.error` vs `BizException`）、Controller 逻辑下沉——继续走 `Controller治理清单.md`。
+
+---
+
+## 五、建议执行顺序与验证节奏
+
+1. **先做规范 + 守卫（R19 前半）**：定 VO 包名/record 风格/`@JsonInclude` 规则 + response shape 快照脚本 + 白名单；避免后面边改边漂移。
+2. **P0 批次**：R01 租户 → R02 运维 → R03 工作流 → R04 智能体 → R05 供应商/模型（Map 最密集、用户可见面大）。
+3. **P1 批次**：R06 → R07 → R08 → R09 → R10 → R11 → R12（核心业务域）。
+4. **P2 批次**：R13 → R14 → R15 → R16 → R17（边缘/小面）。
+5. **最后**：R19 守门棘轮收口；R18 协议层按用户拍板决定是否做。
+
+每项固定验收：
+- 静态：`mvn verify`（至少相关单测 + Checkstyle + ArchUnit）通过；
+- 契约：8091 隔离栈记录本项受影响端点**改造前/后 JSON 字段路径与类型快照 diff 为空**（允许的动态键结构单列说明）；
+- 实机：按该项「验收」清单走接口/页面（遵循既有隔离库验证约定，不碰 8090）；
+- 留痕：勾选本清单 + 写 commit hash + 回写 roadmap 账本。
+
+---
+
+## 六、遗留发现（扫描时顺带可见，未改）
+
+- `WorkflowController.runStream` 返回类型写全限定名 `org.springframework.web.servlet.mvc.method.annotation.SseEmitter`（同文件其他位置可 import，属小清理）。
+- `EvaluationController`、`AgentEvalController` 仍有 `@RequestBody JSONObject` / `Map`（属 Controller治理清单 DTO 化未完成项，不在本清单扩面）。
+- `ScimController` / `ExecutorController` / `OpenRunController` 大量 map 拼装属协议层固有形态，建议只登记例外，不强行套业务 VO，避免破坏外部协议。

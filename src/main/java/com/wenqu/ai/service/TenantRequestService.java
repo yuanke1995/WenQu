@@ -12,6 +12,14 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantRequest;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.tenant.TenantApplyResultVo;
+import com.wenqu.ai.vo.tenant.TenantApproveResultVo;
+import com.wenqu.ai.vo.tenant.TenantAvailabilityVo;
+import com.wenqu.ai.vo.tenant.TenantDeliverResultVo;
+import com.wenqu.ai.vo.tenant.TenantMaterialVo;
+import com.wenqu.ai.vo.tenant.TenantRequestRowVo;
+import com.wenqu.ai.vo.tenant.TenantRequestStatusVo;
+import com.wenqu.ai.vo.tenant.TenantResubmitPreviewVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,9 +29,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
@@ -66,14 +72,14 @@ public class TenantRequestService {
     private final ImageUrlSigner imageUrlSigner;
 
     /** 兼容旧调用：不带规模/域名/材料 */
-    public Map<String, Object> apply(String orgName, String desiredId, String contactName,
+    public TenantApplyResultVo apply(String orgName, String desiredId, String contactName,
                                      String contactEmail, String purpose, String clientIp) {
         return apply(orgName, desiredId, contactName, contactEmail, purpose, null, null,
                 0, null, null, clientIp);
     }
 
     /** 公开入口：提交一份开通申请 */
-    public Map<String, Object> apply(String orgName, String desiredId, String contactName,
+    public TenantApplyResultVo apply(String orgName, String desiredId, String contactName,
                                      String contactEmail, String purpose, String scale, String domain,
                                      Integer ssoRequested, String materials, String resubmitOf,
                                      String clientIp) {
@@ -139,33 +145,23 @@ public class TenantRequestService {
         // 域名白名单自动开通：默认关闭，命中才走；开通失败退回待审，不把错误抛给申请人
         if (autoHit) {
             try {
-                Map<String, Object> delivery = provision(r, "自动开通（域名白名单）", null, "trial");
-                boolean sent = deliverMail(r, delivery, true);
+                ProvisionVo delivery = provision(r, "自动开通（域名白名单）", null, "trial");
+                boolean sent = deliverMail(r, delivery.tenantId(), delivery.adminUid(), delivery.password());
                 if (sent) {
                     r.setDeliveredAt(LocalDateTime.now());
                     mapper.updateById(r);
                 }
-                Map<String, Object> out = new LinkedHashMap<>();
-                out.put("id", r.getId());
-                out.put("status", "approved");
-                out.put("autoApproved", true);
-                out.put("tenantId", delivery.get("tenantId"));
-                out.put("emailSent", sent);
-                out.put("message", sent
-                        ? "已自动开通，工作区地址与管理员凭据已发送到 " + email
-                        : "已自动开通，但凭据邮件未发出，请联系平台管理员");
-                return out;
+                return new TenantApplyResultVo(r.getId(), "approved", true, delivery.tenantId(), sent,
+                        sent
+                                ? "已自动开通，工作区地址与管理员凭据已发送到 " + email
+                                : "已自动开通，但凭据邮件未发出，请联系平台管理员");
             } catch (Exception e) {
                 log.warn("[TENANT] 自动开通失败，申请退回待审 id={}: {}", r.getId(), e.toString());
                 audit.record("[AUDIT] 自动开通失败转待审 申请={} 原因={}", r.getId(), e.getMessage());
             }
         }
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", r.getId());
-        out.put("status", r.getStatus());
-        out.put("autoApproved", false);
-        return out;
+        return new TenantApplyResultVo(r.getId(), r.getStatus(), false, null, null, null);
     }
 
     private boolean pendingOn(String org, String email) {
@@ -175,13 +171,13 @@ public class TenantRequestService {
         return n != null && n > 0;
     }
 
-    public List<Map<String, Object>> list(String status) {
+    public List<TenantRequestRowVo> list(String status) {
         LambdaQueryWrapper<TenantRequest> q = new LambdaQueryWrapper<TenantRequest>()
                 .orderByDesc(TenantRequest::getCreateTime);
         if (status != null && !status.isBlank()) {
             q.eq(TenantRequest::getStatus, status.trim().toLowerCase());
         }
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<TenantRequestRowVo> out = new ArrayList<>();
         for (TenantRequest r : mapper.selectList(q)) {
             out.add(toView(r));
         }
@@ -201,65 +197,52 @@ public class TenantRequestService {
     // ==================== 公开查询：标识可用性 / 申请进度 / 重提预填 ====================
 
     /** 标识可用性（公开、限流）：只返回「能不能用」与原因，不暴露任何租户数据 */
-    public Map<String, Object> availability(String desiredId, String clientIp) {
+    public TenantAvailabilityVo availability(String desiredId, String clientIp) {
         rateLimitService.checkRateLimit("apply-check", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
         String id = trimTo(desiredId, 32);
-        Map<String, Object> out = new LinkedHashMap<>();
         if (id == null) {
-            out.put("available", false);
-            out.put("reason", "请先填写工作区标识");
-            return out;
+            return new TenantAvailabilityVo(false, "请先填写工作区标识", null);
         }
         id = id.toLowerCase();
         if (!ID.matcher(id).matches()) {
-            out.put("available", false);
-            out.put("reason", "只能用 2–32 位小写字母、数字、- 或 _，且以字母或数字开头");
-            return out;
+            return new TenantAvailabilityVo(false, "只能用 2–32 位小写字母、数字、- 或 _，且以字母或数字开头", null);
         }
         if (com.wenqu.ai.util.TenantContext.DEFAULT_TENANT.equals(id)) {
-            out.put("available", false);
-            out.put("reason", "default 是平台保留标识，请换一个");
-            return out;
+            return new TenantAvailabilityVo(false, "default 是平台保留标识，请换一个", null);
         }
         if (tenantService.exists(id)) {
-            out.put("available", false);
-            out.put("reason", "这个标识已被占用");
-            out.put("suggestions", suggestions(id));
-            return out;
+            return new TenantAvailabilityVo(false, "这个标识已被占用", suggestions(id));
         }
-        out.put("available", true);
-        out.put("reason", id + " 可用");
-        return out;
+        return new TenantAvailabilityVo(true, id + " 可用", null);
     }
 
     /** 申请人凭「编号 + 邮箱」查询进度；不匹配时统一文案，避免枚举 */
-    public Map<String, Object> publicStatus(String id, String email, String clientIp) {
+    public TenantRequestStatusVo publicStatus(String id, String email, String clientIp) {
         rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
         TenantRequest r = match(id, email);
         return toPublicView(r);
     }
 
     /** 驳回后重新申请：带回原单已填信息（仍需重新提交，不自动复活） */
-    public Map<String, Object> resubmitPreview(String id, String email, String clientIp) {
+    public TenantResubmitPreviewVo resubmitPreview(String id, String email, String clientIp) {
         rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
         TenantRequest r = match(id, email);
         if (!"rejected".equals(r.getStatus())) {
             throw new BizException("只有已驳回的申请可以重新提交");
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", r.getId());
-        out.put("orgName", r.getOrgName());
-        out.put("desiredId", r.getDesiredId());
-        out.put("status", r.getStatus());
-        out.put("contactName", r.getContactName());
-        out.put("contactEmail", r.getContactEmail());
-        out.put("purpose", r.getPurpose());
-        out.put("scale", r.getScale());
-        out.put("domain", r.getDomain());
-        out.put("ssoRequested", r.getSsoRequested());
-        out.put("materials", signedMaterials(r.getMaterials()));
-        out.put("reviewNote", r.getReviewNote());
-        return out;
+        return new TenantResubmitPreviewVo(
+                r.getId(),
+                r.getOrgName(),
+                r.getDesiredId(),
+                r.getStatus(),
+                r.getContactName(),
+                r.getContactEmail(),
+                r.getPurpose(),
+                r.getScale(),
+                r.getDomain(),
+                r.getSsoRequested(),
+                signedMaterials(r.getMaterials()),
+                r.getReviewNote());
     }
 
     private TenantRequest match(String id, String email) {
@@ -280,24 +263,34 @@ public class TenantRequestService {
      *
      * @param tenantId 批准人最终定的标识（申请里填了就先按它来，空着必须在这里给）
      */
-    public Map<String, Object> approve(String id, String reviewer, String tenantId) {
+    public TenantApproveResultVo approve(String id, String reviewer, String tenantId) {
         TenantRequest r = requirePending(id);
-        Map<String, Object> delivery = provision(r, reviewer, tenantId, "standard");
-        boolean sent = deliverMail(r, delivery, true);
+        ProvisionVo delivery = provision(r, reviewer, tenantId, "standard");
+        boolean sent = deliverMail(r, delivery.tenantId(), delivery.adminUid(), delivery.password());
         if (sent) {
             r.setDeliveredAt(LocalDateTime.now());
             mapper.updateById(r);
         }
-        delivery.put("emailSent", sent);
-        delivery.put("email", r.getContactEmail());
-        delivery.put("note", sent
-                ? "已发送到申请人邮箱；口令只显示这一次，请要求对方首次登录后立刻改密。"
-                : "邮件未发出（SMTP 未配置或发送失败），请复制凭据交给申请人；口令只显示这一次。");
-        return delivery;
+        return new TenantApproveResultVo(
+                delivery.tenantId(),
+                delivery.adminUid(),
+                delivery.password(),
+                delivery.tenantName(),
+                delivery.adminName(),
+                sent,
+                r.getContactEmail(),
+                sent
+                        ? "已发送到申请人邮箱；口令只显示这一次，请要求对方首次登录后立刻改密。"
+                        : "邮件未发出（SMTP 未配置或发送失败），请复制凭据交给申请人；口令只显示这一次。");
+    }
+
+    /** 开通编排内部结果（不直接出参）。 */
+    private record ProvisionVo(String tenantId, String adminUid, String password,
+                               String tenantName, String adminName) {
     }
 
     /** 开租户 + 建管理员 + 落审批结果（自动开通与人工批准共用） */
-    private Map<String, Object> provision(TenantRequest r, String reviewer, String tenantId, String plan) {
+    private ProvisionVo provision(TenantRequest r, String reviewer, String tenantId, String plan) {
         String tid = tenantId == null || tenantId.isBlank() ? r.getDesiredId() : tenantId.trim().toLowerCase();
         if (tid == null || tid.isBlank()) {
             tid = resolveTenantId(r);
@@ -353,16 +346,10 @@ public class TenantRequestService {
                         + "。交付凭据请到「租户与开通」查看或重发，本平台不保存明文口令。",
                 "tenant", t.getId());
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("tenantId", t.getId());
-        out.put("adminUid", admin.getUid());
-        out.put("password", password);
-        out.put("tenantName", t.getName());
-        out.put("adminName", admin.getUsername());
-        return out;
+        return new ProvisionVo(t.getId(), admin.getUid(), password, t.getName(), admin.getUsername());
     }
 
-    public Map<String, Object> reject(String id, String reviewer, String note) {
+    public TenantRequestRowVo reject(String id, String reviewer, String note) {
         TenantRequest r = requirePending(id);
         r.setStatus("rejected");
         r.setReviewer(reviewer);
@@ -379,7 +366,7 @@ public class TenantRequestService {
      * 交付：重发凭据邮件（reset=false 只提醒，不含口令）或重置首位管理员口令后重发（reset=true）。
      * 明文口令不落库，所以「重发原件」在密码学上做不到——遗失只能重置。
      */
-    public Map<String, Object> deliver(String id, boolean resetPassword) {
+    public TenantDeliverResultVo deliver(String id, boolean resetPassword) {
         TenantRequest r = mapper.selectById(id);
         if (r == null) throw new BizException("申请单不存在");
         if (!"approved".equals(r.getStatus()) || r.getOpenedTenant() == null) {
@@ -387,31 +374,31 @@ public class TenantRequestService {
         }
         String adminUid = r.getAdminUid() == null || r.getAdminUid().isBlank()
                 ? r.getOpenedTenant() + "-admin" : r.getAdminUid();
-        Map<String, Object> delivery = new LinkedHashMap<>();
-        delivery.put("tenantId", r.getOpenedTenant());
-        delivery.put("adminUid", adminUid);
-        delivery.put("tenantName", tenantService.nameOf(r.getOpenedTenant()));
+        String tenantName = tenantService.nameOf(r.getOpenedTenant());
         String password = null;
         if (resetPassword) {
             password = randomPassword();
             authService.resetPassword(adminUid, password);
-            delivery.put("password", password);
             audit.record("[AUDIT] 重置首位管理员口令 申请={} 租户={} 管理员={}",
                     r.getId(), r.getOpenedTenant(), adminUid);
         }
-        boolean sent = deliverMail(r, delivery, false);
+        boolean sent = deliverMail(r, r.getOpenedTenant(), adminUid, null);
         if (sent) {
             r.setDeliveredAt(LocalDateTime.now());
             r.setUpdateTime(LocalDateTime.now());
             mapper.updateById(r);
         }
-        delivery.put("emailSent", sent);
-        delivery.put("email", r.getContactEmail());
-        delivery.put("passwordReset", resetPassword);
-        delivery.put("note", resetPassword
-                ? "已重置口令并发送到申请人邮箱；旧口令立即失效。"
-                : "已重发凭据提醒；未重置口令（明文不落库，遗失请选择重置）。");
-        return delivery;
+        return new TenantDeliverResultVo(
+                r.getOpenedTenant(),
+                adminUid,
+                tenantName,
+                password,
+                sent,
+                r.getContactEmail(),
+                resetPassword,
+                resetPassword
+                        ? "已重置口令并发送到申请人邮箱；旧口令立即失效。"
+                        : "已重发凭据提醒；未重置口令（明文不落库，遗失请选择重置）。");
     }
 
     private TenantRequest requirePending(String id) {
@@ -425,11 +412,9 @@ public class TenantRequestService {
 
     // ==================== 邮件 ====================
 
-    private boolean deliverMail(TenantRequest r, Map<String, Object> delivery, boolean includePassword) {
+    private boolean deliverMail(TenantRequest r, String tenantId, String adminUid, String password) {
         if (r.getContactEmail() == null || r.getContactEmail().isBlank()) return false;
-        String password = includePassword ? String.valueOf(delivery.getOrDefault("password", "")) : null;
-        return sendWorkspaceReady(r.getContactEmail(), r.getOrgName(),
-                String.valueOf(delivery.get("tenantId")), String.valueOf(delivery.get("adminUid")), password);
+        return sendWorkspaceReady(r.getContactEmail(), r.getOrgName(), tenantId, adminUid, password);
     }
 
     /** 邀请式开通/自动开通共用：把工作区地址、管理员账号与初始口令发给客户 */
@@ -571,46 +556,44 @@ public class TenantRequestService {
 
     // ==================== 视图 ====================
 
-    private Map<String, Object> toView(TenantRequest r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", r.getId());
-        m.put("orgName", r.getOrgName());
-        m.put("desiredId", r.getDesiredId());
-        m.put("contactName", r.getContactName());
-        m.put("contactEmail", r.getContactEmail());
-        m.put("purpose", r.getPurpose());
-        m.put("scale", r.getScale());
-        m.put("domain", r.getDomain());
-        m.put("ssoRequested", r.getSsoRequested() != null && r.getSsoRequested() == 1);
-        m.put("materials", signedMaterials(r.getMaterials()));
-        m.put("resubmitOf", r.getResubmitOf());
-        m.put("status", r.getStatus());
-        m.put("statusLabel", statusLabel(r.getStatus()));
-        m.put("openedTenant", r.getOpenedTenant());
-        m.put("adminUid", r.getAdminUid());
-        m.put("reviewer", r.getReviewer());
-        m.put("reviewNote", r.getReviewNote());
-        m.put("createTime", r.getCreateTime());
-        m.put("reviewedAt", r.getReviewedAt());
-        m.put("deliveredAt", r.getDeliveredAt());
-        m.put("waitingHours", r.getCreateTime() == null ? 0
-                : Math.max(0, Duration.between(r.getCreateTime(), LocalDateTime.now()).toHours()));
-        return m;
+    private TenantRequestRowVo toView(TenantRequest r) {
+        return new TenantRequestRowVo(
+                r.getId(),
+                r.getOrgName(),
+                r.getDesiredId(),
+                r.getContactName(),
+                r.getContactEmail(),
+                r.getPurpose(),
+                r.getScale(),
+                r.getDomain(),
+                r.getSsoRequested() != null && r.getSsoRequested() == 1,
+                signedMaterials(r.getMaterials()),
+                r.getResubmitOf(),
+                r.getStatus(),
+                statusLabel(r.getStatus()),
+                r.getOpenedTenant(),
+                r.getAdminUid(),
+                r.getReviewer(),
+                r.getReviewNote(),
+                r.getCreateTime(),
+                r.getReviewedAt(),
+                r.getDeliveredAt(),
+                r.getCreateTime() == null ? 0
+                        : Math.max(0, Duration.between(r.getCreateTime(), LocalDateTime.now()).toHours()));
     }
 
-    private Map<String, Object> toPublicView(TenantRequest r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", r.getId());
-        m.put("orgName", r.getOrgName());
-        m.put("desiredId", r.getDesiredId());
-        m.put("status", r.getStatus());
-        m.put("statusLabel", statusLabel(r.getStatus()));
-        m.put("reviewNote", r.getReviewNote());
-        m.put("openedTenant", r.getOpenedTenant());
-        m.put("createTime", r.getCreateTime());
-        m.put("reviewedAt", r.getReviewedAt());
-        m.put("deliveredAt", r.getDeliveredAt());
-        return m;
+    private TenantRequestStatusVo toPublicView(TenantRequest r) {
+        return new TenantRequestStatusVo(
+                r.getId(),
+                r.getOrgName(),
+                r.getDesiredId(),
+                r.getStatus(),
+                statusLabel(r.getStatus()),
+                r.getReviewNote(),
+                r.getOpenedTenant(),
+                r.getCreateTime(),
+                r.getReviewedAt(),
+                r.getDeliveredAt());
     }
 
     private static String statusLabel(String s) {
@@ -678,19 +661,22 @@ public class TenantRequestService {
     }
 
     /** 出参时按当前鉴权开关重新签名（入库的是纯路径，签名会过期） */
-    private JSONArray signedMaterials(String json) {
-        if (json == null || json.isBlank()) return new JSONArray();
+    private List<TenantMaterialVo> signedMaterials(String json) {
+        List<TenantMaterialVo> out = new ArrayList<>();
+        if (json == null || json.isBlank()) return out;
         try {
             JSONArray arr = JSON.parseArray(json);
             for (Object o : arr) {
                 if (o instanceof JSONObject m) {
                     String path = m.getString("path");
-                    if (path != null && !path.isBlank()) m.put("url", imageUrlSigner.signUrl(path));
+                    String url = path != null && !path.isBlank() ? imageUrlSigner.signUrl(path) : null;
+                    Long size = m.containsKey("size") ? m.getLong("size") : null;
+                    out.add(new TenantMaterialVo(m.getString("name"), path, size, url));
                 }
             }
-            return arr;
+            return out;
         } catch (Exception e) {
-            return new JSONArray();
+            return new ArrayList<>();
         }
     }
 
