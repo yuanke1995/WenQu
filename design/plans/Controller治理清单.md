@@ -163,10 +163,9 @@
 - 实机验证：8091 隔离库（超级管理员 + 普通用户）：配置 get/schema/trace（敏感打码与 uid 个人覆盖）/public/keyword 探测/probe（缺 group 与 keyword）/update（非法键整笔拒绝与合法键）/reset（正常与非数组）；运维巡检 last/history/trend/run/detail、presence、公告创建→active→已读→下线→删除、批量强退（空/非数组/去重/不存在失败）、单个强退；定时任务 list/overview/preview（正常/坏 cron）/创建（落库字段核对）/detail/update/toggle/skip/runs/batch-enabled/batch-delete 空/delete/restore/批量删除、缺名称错误；普通用户权限 403 分支正确。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
 
 ### A19 ArtifactController + MarketController
-- [ ] 状态：待办
-- 现状：`ArtifactController` ZIP 下载响应/文件名、`deleteBatch` 循环汇总；`MarketController` 下载文件流、list/installed 多次 Service 调用后拼装、publish 类型分派。
-- 改造：批量删除/下载打包/市场列表聚合沉淀 Service；Controller 只保留 HTTP 文件流适配。
-- 实机验证点：产物列表/下载/移动/重命名/刷新签名/批量删除、批量下载 zip；市场列表/已安装/安装/发布（含 MCP 类型）/统计/下载（技能 zip）。
+- [x] 状态：已完成 2026-12-20（`9fb31e90`）
+- 改造：新增 `service.artifactapi.ArtifactWebService` 与 `service.marketapi.MarketWebService`；Controller 只保留路由、DTO 绑定与文件流适配（依赖各降到 1）；新增 7 个请求 DTO（`ArtifactBatchRequest`/`ArtifactProjectRequest`/`ArtifactRenameRequest`、`MarketMetaRequest`/`MarketPublishRequest`/`MarketInstallRequest`/`MarketStatusRequest`，`MarketPublishRequest` 保留 MCP 扩展字段原值）；清理 2 个 Controller 的 Checkstyle ClassFanOut 白名单条目。
+- 实机验证：8091 隔离库（临时 images/skills 目录）：产物 list/filter/stats、content（文本/二进制/越权）、rename、moveProject（非法/清空）、batch-move（空/混合归属）、refresh-sign（混合/空）、batch-download（空/全失效 400）、单删越权 403、batch-delete（空/混合）；市场 list/mine/filter、detail/缺失、installed/updates/versions/myStats、workflow JSON 下载、技能上架→详情→改展示→上下架→zip 下载→他人安装→installed→删除、MCP 上架（DTO 分派）→详情→JSON 下载、坏 ref 报错全部符合预期。**存量发现**：`POST /artifact/batch-download` 成功分支返回 500 `HttpMessageNotWritableException`（`ResponseEntity<?>` 通配导致 Spring 未走 `StreamingResponseBody` 处理器），重构前同签名即存在，已记遗留；重构保持行为不变。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
 
 ### A20 直连 Mapper 清零（剩余 9 个）
 - [ ] 状态：待办
@@ -251,6 +250,8 @@
 | A16 | 2026-12-20 | 57227587 | +472 / -175（Controller 330→255，新增 3 服务 + 9 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/概览/分页/偏好/设置、改资料/邮箱、探测、建→批量→改→改密→删、CSV 导出 | 清理 Checkstyle 冻结条目 |
 | A17a | 2026-12-20 | 7ae3bd99 | +990 / -730（7 个控制器 + 7 服务 + 12 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：会话全链/分享/深度执行/团队/HITL 多分支 | 清理 6 个 FQN 白名单 |
 | A17b | 2026-12-20 | 31afc7cb | +634 / -528（ShareController 687→241，新增 6 服务 + 1 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：分享发布信息/游客历史/附件/反馈/轮次/提问计划/只读会话分享/撤销失效 | 移除 ArchUnit 两条白名单 |
+| A18 | 2026-12-20 | ae45eb3b | +777 / -405（3 Controller 下沉 5 服务 + 6 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：配置读写/trace/探测/重置、巡检/在线/公告/强退、定时任务 CRUD/启停/批量/预览与权限 403 | 清理 Checkstyle FanOut/NPath/FQN 白名单 |
+| A19 | 2026-12-20 | 9fb31e90 | +385 / -192（2 Controller 下沉 2 服务 + 7 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：产物列表/内容/改移/签名/删除、市场列表/详情/已装/发布技能与 MCP/下载 zip/安装 | `batch-download` 500 为存量 ResponseEntity<?> bug，记遗留 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
@@ -258,3 +259,4 @@
 - **A01/A02 实机发现（存量，未改）**：`/v1/responses` 的 `input` 数组分支与 `/v1/embeddings` 的 `input` 数组分支都用 `raw instanceof JSONArray`，Jackson 反序列化下实际为 `ArrayList`，数组输入分别恒报「input 里必须有一条 user 消息」/「input 必填：字符串或字符串数组」；修法应兼容 `List`/`JSONArray` 并补契约测试。
 - **A06 复现（存量，未改）**：`/skill/detail` 等缺必填 query 参数时返回 500（`MissingServletRequestParameterException` 未在全局异常处理器映射），与重构前一致；建议全局补 400 处理。
 - **A01 静态发现（存量，未改）**：`/v1/responses` 非流式路径使用 `CollectingSseEmitter` 后未调用 `ChatRunRuntime.forgetSseChannel`（chat sync 路径有），存在 ACTIVE_SSE/看门狗句柄残留；重构按「行为不变」保留，需另行修复。
+- **A19 实机复现（存量，未改）**：`POST /api/ai/artifact/batch-download` 正常入参返回 HTTP 500（`HttpMessageNotWritableException: No converter for ...$$Lambda ... with preset Content-Type 'application/zip'`）；重构前后该方法签名都是 `ResponseEntity<?>`，Spring 无法据通配泛型识别 `StreamingResponseBody`，改返回 `ResponseEntity<StreamingResponseBody>`（或去掉 `?`）即可，需另行修复并补实机 zip 用例。
