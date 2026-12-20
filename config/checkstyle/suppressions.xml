@@ -310,7 +310,7 @@
     <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ChatHistorySummaryController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ChatRunRuntime|ChatService|ChatTurnChangesController|ChatTurnLauncher)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationService|OidcController|OpsCheckupService)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationService|OpsCheckupService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderReferenceReplaceService|RbacSeedRunner)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionService|SessionWorkspaceService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:SubAgentBranchRuntime|TenantOpenInviteService|TenantService|UsageStatsController|UsageStatsService|UserContextInterceptor)\.java"/>
