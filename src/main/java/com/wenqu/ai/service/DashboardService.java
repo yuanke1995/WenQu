@@ -7,6 +7,13 @@ import com.wenqu.ai.mapper.TraceSampleMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.QaLog;
+import com.wenqu.ai.vo.qa.QaActionRowVo;
+import com.wenqu.ai.vo.qa.QaActionsVo;
+import com.wenqu.ai.vo.qa.QaAlertItemVo;
+import com.wenqu.ai.vo.qa.QaAlertsVo;
+import com.wenqu.ai.vo.qa.QaBadCaseRowVo;
+import com.wenqu.ai.vo.qa.QaSummaryVo;
+import com.wenqu.ai.vo.trace.TraceOverviewVo;
 import com.wenqu.ai.model.TraceSample;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -66,7 +73,7 @@ public class DashboardService {
     // 总览：指标 + 上期 + 趋势 + 健康度
     // ==================================================================================================
 
-    public Map<String, Object> summary(int range) {
+    public QaSummaryVo summary(int range) {
         int r = normalizeRange(range);
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime from = r == 0 ? null : now.minusDays(r);
@@ -83,20 +90,16 @@ public class DashboardService {
         long likes = num(fb.get("likes"));
         Double likeRate = fbTotal == 0 ? null : pct(likes, fbTotal);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("range", r);
-        out.put("total", total);
-        out.put("noHitRate", round1(noHitRate));
-        out.put("citationRate", round1(citationRate));
-        out.put("feedback", feedback(likes, fbTotal, likeRate));
-        out.put("topQuestions", questions(qaLogMapper.topQuestionsBetween(from, null, TOP_LIMIT)));
-        out.put("noHitQuestions", questions(qaLogMapper.noHitQuestionsBetween(from, null, TOP_LIMIT)));
-        out.put("trend", trend(r, now));
-        out.put("health", health(total, noHitRate, citationRate, likeRate));
-        out.put("prev", r == 0 ? null : prevSummary(now, r));
         LocalDateTime last = qaLogMapper.lastCreatedAt();
-        out.put("dataThrough", last == null ? now : last);
-        return out;
+        return new QaSummaryVo(
+                r, total, round1(noHitRate), round1(citationRate),
+                feedback(likes, fbTotal, likeRate),
+                questions(qaLogMapper.topQuestionsBetween(from, null, TOP_LIMIT)),
+                questions(qaLogMapper.noHitQuestionsBetween(from, null, TOP_LIMIT)),
+                trend(r, now),
+                health(total, noHitRate, citationRate, likeRate),
+                r == 0 ? null : prevSummary(now, r),
+                last == null ? now : last);
     }
 
     private Map<String, Object> prevSummary(LocalDateTime now, int r) {
@@ -218,7 +221,7 @@ public class DashboardService {
     // 待办闭环：差评 / 知识缺口 / 待标注 三源合一
     // ==================================================================================================
 
-    public Map<String, Object> actions(int range) {
+    public QaActionsVo actions(int range) {
         int r = normalizeRange(range);
         LocalDateTime now = LocalDateTime.now();
         // 0=全部：待办也按全时段统计（TOP 明细仍只取最近 10 条，计数是真实的）
@@ -227,17 +230,17 @@ public class DashboardService {
         List<Map<String, Object>> rows = new ArrayList<>();
 
         // ① 差评样本（复用现有回流口径：含 messageId / knowledgeIds / 反馈说明）
-        List<Map<String, Object>> badCases = qaLogService.listBadCases(100);
-        for (Map<String, Object> bc : badCases) {
-            LocalDateTime at = timeOf(bc.get("time"));
+        List<QaBadCaseRowVo> badCases = qaLogService.listBadCases(100);
+        for (QaBadCaseRowVo bc : badCases) {
+            LocalDateTime at = bc.time() == null ? null : LocalDateTime.parse(bc.time());
             if (from != null && at != null && at.isBefore(from)) continue;
-            Map<String, Object> row = actionRow("bad", bc.get("question"), at);
-            row.put("meta", (bc.get("feedbackText") == null || String.valueOf(bc.get("feedbackText")).isBlank()
-                    ? "差评未填原因" : String.valueOf(bc.get("feedbackText"))) + " · 命中 "
-                    + sizeOf(bc.get("knowledgeIds")) + " 个知识块");
-            row.put("messageId", bc.get("messageId"));
-            row.put("knowledgeIds", bc.get("knowledgeIds"));
-            row.put("answer", bc.get("answer"));
+            Map<String, Object> row = actionRow("bad", bc.question(), at);
+            row.put("meta", (bc.feedbackText() == null || bc.feedbackText().isBlank()
+                    ? "差评未填原因" : bc.feedbackText()) + " · 命中 "
+                    + sizeOf(bc.knowledgeIds()) + " 个知识块");
+            row.put("messageId", bc.messageId());
+            row.put("knowledgeIds", bc.knowledgeIds());
+            row.put("answer", bc.answer());
             rows.add(row);
         }
 
@@ -275,7 +278,7 @@ public class DashboardService {
         rows.sort(Comparator.comparing((Map<String, Object> m) -> (LocalDateTime) m.get("at"),
                 Comparator.nullsLast(Comparator.reverseOrder())));
 
-        Map<String, Object> counts = new LinkedHashMap<>();
+        Map<String, Long> counts = new LinkedHashMap<>();
         // 差评总数由 total - likes 得到（反馈表只有两种评分；聚合一次即可，不拉明细）
         Map<String, Object> fb = feedbackMapper.feedbackStatsBetween(from, null);
         long bad = num(fb.get("total")) - num(fb.get("likes"));
@@ -291,12 +294,33 @@ public class DashboardService {
         counts.put("total", Math.max(0, bad) + gap + pool);
         counts.put("closedThisWeek", closed);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("range", r);
-        out.put("counts", counts);
-        out.put("rows", rows.subList(0, Math.min(ACTION_LIMIT, rows.size())));
-        out.put("dataThrough", now);
+        return new QaActionsVo(r, counts, actionVos(rows.subList(0, Math.min(ACTION_LIMIT, rows.size()))), now);
+    }
+
+    /** 待办动态行 → 视图（按类型挑出各自专属字段）。 */
+    private static List<QaActionRowVo> actionVos(List<Map<String, Object>> rows) {
+        List<QaActionRowVo> out = new ArrayList<>();
+        for (Map<String, Object> m : rows) {
+            out.add(new QaActionRowVo(
+                    (String) m.get("type"),
+                    (String) m.get("question"),
+                    (LocalDateTime) m.get("at"),
+                    (String) m.get("meta"),
+                    m.get("count") instanceof Number n ? n.longValue() : null,
+                    (String) m.get("messageId"),
+                    castStringList(m.get("knowledgeIds")),
+                    (String) m.get("answer"),
+                    (String) m.get("sampleId"),
+                    (String) m.get("qaLogId"),
+                    (String) m.get("answerSummary"),
+                    (String) m.get("source")));
+        }
         return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> castStringList(Object raw) {
+        return raw instanceof List<?> l ? (List<String>) l : null;
     }
 
     private Map<String, Object> actionRow(String type, Object question, LocalDateTime at) {
@@ -311,7 +335,7 @@ public class DashboardService {
     // 执行记录页签：指标条 + 每日趋势
     // ==================================================================================================
 
-    public Map<String, Object> traceOverview(int days) {
+    public TraceOverviewVo traceOverview(int days) {
         int d = days == 1 || days == 7 || days == 30 || days == 90 ? days : 7;
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime from = now.minusDays(d);
@@ -330,17 +354,8 @@ public class DashboardService {
         List<Integer> elapsed = qaLogMapper.elapsedBetween(from, null, 5000);
         long p95 = p95(elapsed);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("days", d);
-        out.put("chat", chat);
-        out.put("workflow", wf);
-        out.put("total", chat + wf);
-        out.put("successRate", round1(successRate));
-        out.put("p95Ms", p95);
-        out.put("noCitationRate", round1(100 - citationRate));
-        out.put("noHitRate", round1(pct(noHit, chat)));
-        out.put("trend", traceTrend(d, now));
-        return out;
+        return new TraceOverviewVo(d, chat, wf, chat + wf, round1(successRate), p95,
+                round1(100 - citationRate), round1(pct(noHit, chat)), traceTrend(d, now));
     }
 
     private List<Map<String, Object>> traceTrend(int days, LocalDateTime now) {
@@ -385,18 +400,17 @@ public class DashboardService {
     // P2：阈值告警与周报
     // ==================================================================================================
 
-    public Map<String, Object> alerts() {
-        Map<String, Object> s = summary(7);
-        long total = num(s.get("total"));
-        double noHitRate = asDouble(s.get("noHitRate"));
-        @SuppressWarnings("unchecked")
-        Map<String, Object> fb = (Map<String, Object>) s.get("feedback");
+    public QaAlertsVo alerts() {
+        QaSummaryVo s = summary(7);
+        long total = s.total();
+        double noHitRate = s.noHitRate();
+        Map<String, Object> fb = s.feedback();
         long fbTotal = num(fb == null ? null : fb.get("total"));
         Double likeRate = fb == null || fb.get("likeRate") == null ? null : asDouble(fb.get("likeRate"));
 
         int noHitLimit = Math.max(1, configService.getInt("dashboard.noHitAlertRate", 15));
         int likeLimit = Math.max(1, configService.getInt("dashboard.likeAlertRate", 80));
-        List<Map<String, Object>> items = new ArrayList<>();
+        List<QaAlertItemVo> items = new ArrayList<>();
 
         if (total >= ALERT_MIN_QA && noHitRate > noHitLimit) {
             items.add(alertItem("nohit", "warn", "无命中率偏高",
@@ -417,13 +431,7 @@ public class DashboardService {
         thresholds.put("minQaSamples", ALERT_MIN_QA);
         thresholds.put("minFeedbackSamples", ALERT_MIN_FEEDBACK);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("triggered", !items.isEmpty());
-        out.put("items", items);
-        out.put("thresholds", thresholds);
-        out.put("windowDays", 7);
-        out.put("checkedAt", LocalDateTime.now());
-        return out;
+        return new QaAlertsVo(!items.isEmpty(), items, thresholds, 7, LocalDateTime.now());
     }
 
     /**
@@ -433,19 +441,17 @@ public class DashboardService {
      */
     public int checkAlertsAndNotify() {
         try {
-            Map<String, Object> a = alerts();
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> items = (List<Map<String, Object>>) a.get("items");
-            for (Map<String, Object> item : items) {
-                String key = String.valueOf(item.get("key"));
+            QaAlertsVo a = alerts();
+            for (QaAlertItemVo item : a.items()) {
+                String key = item.key();
                 // 体检下滑已由 RetrievalEvaluationService 在体检收口时通知管理员，这里不再重复推一条；
                 // 页面横幅仍会展示（alerts() 的 items 不过滤）
                 if ("checkup".equals(key)) continue;
                 notificationService.createForAdmins(Notification.TYPE_DASHBOARD_ALERT,
-                        "看板预警 · " + item.get("title"), String.valueOf(item.get("detail")),
+                        "看板预警 · " + item.title(), item.detail(),
                         "dashboard", key, "dashboard:alert:" + key);
             }
-            return items.size();
+            return a.items().size();
         } catch (Exception e) {
             log.warn("[DASH] 阈值告警执行失败: {}", e.getMessage());
             return 0;
@@ -460,19 +466,15 @@ public class DashboardService {
      */
     public int sendWeeklyReport() {
         try {
-            Map<String, Object> s = summary(7);
-            long total = num(s.get("total"));
+            QaSummaryVo s = summary(7);
+            long total = s.total();
             if (total <= 0) return 0;
-            Map<String, Object> a = actions(7);
-            @SuppressWarnings("unchecked")
-            Map<String, Object> counts = (Map<String, Object>) a.get("counts");
-            @SuppressWarnings("unchecked")
-            Map<String, Object> health = (Map<String, Object>) s.get("health");
-            @SuppressWarnings("unchecked")
-            Map<String, Object> fb = (Map<String, Object>) s.get("feedback");
+            Map<String, Long> counts = actions(7).counts();
+            Map<String, Object> health = s.health();
+            Map<String, Object> fb = s.feedback();
 
-            String content = "近 7 天问答 " + total + " 次，无命中率 " + s.get("noHitRate") + "%，引用率 "
-                    + s.get("citationRate") + "%，满意率 "
+            String content = "近 7 天问答 " + total + " 次，无命中率 " + s.noHitRate() + "%，引用率 "
+                    + s.citationRate() + "%，满意率 "
                     + (fb == null || fb.get("likeRate") == null ? "暂无反馈" : fb.get("likeRate") + "%")
                     + "；健康度 " + (health == null ? "—" : health.get("score")) + " 分。"
                     + "待办：" + (counts == null ? "—" : "差评 " + counts.get("bad") + " / 知识缺口 "
@@ -509,13 +511,8 @@ public class DashboardService {
         return sent;
     }
 
-    private Map<String, Object> alertItem(String key, String level, String title, String detail) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("key", key);
-        item.put("level", level);
-        item.put("title", title);
-        item.put("detail", detail);
-        return item;
+    private static QaAlertItemVo alertItem(String key, String level, String title, String detail) {
+        return new QaAlertItemVo(key, level, title, detail);
     }
 
     // ==================================================================================================

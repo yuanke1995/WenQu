@@ -7,6 +7,8 @@ import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.service.AuditService.TimeRange;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.audit.AuditPageVo;
+import com.wenqu.ai.vo.audit.AuditVerifyVo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +20,6 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,9 +31,9 @@ public class AuditWebService {
     private final AuditService auditService;
     private final AdminGuard adminGuard;
 
-    public ResultJson<Map<String, Object>> list(int days, String actor, String target, String action,
-                                                String keyword, int page, int size, String tenant,
-                                                HttpServletRequest request) {
+    public ResultJson<AuditPageVo> list(int days, String actor, String target, String action,
+                                        String keyword, int page, int size, String tenant,
+                                        HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "audit:read")) return ResultJson.error("审计事件仅管理员可查");
         TimeRange range = rangeOf(days);
         String t = crossTenant(tenant);
@@ -73,14 +74,10 @@ public class AuditWebService {
         w.flush();
     }
 
-    public ResultJson<Map<String, Object>> verify(int maxRows, HttpServletRequest request) {
+    public ResultJson<AuditVerifyVo> verify(int maxRows, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "audit:verify")) return ResultJson.error("仅管理员可校验审计链");
         List<Map<String, Object>> problems = auditService.verify(maxRows);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("ok", problems.isEmpty());
-        out.put("problems", problems);
-        out.put("droppedSinceStart", auditService.droppedCount());
-        return ResultJson.ok(out);
+        return ResultJson.ok(new AuditVerifyVo(problems.isEmpty(), problems, auditService.droppedCount()));
     }
 
     private static TimeRange rangeOf(int days) {

@@ -15,6 +15,18 @@ import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.QaFeedback;
 import com.wenqu.ai.model.QaLog;
+import com.wenqu.ai.vo.trace.TraceChatDetailVo;
+import com.wenqu.ai.vo.trace.TraceChatMessageVo;
+import com.wenqu.ai.vo.trace.TraceDismissVo;
+import com.wenqu.ai.vo.trace.TraceFeedbackVo;
+import com.wenqu.ai.vo.trace.TraceLabelVo;
+import com.wenqu.ai.vo.trace.TracePageVo;
+import com.wenqu.ai.vo.trace.TracePoolPageVo;
+import com.wenqu.ai.vo.trace.TracePoolRowVo;
+import com.wenqu.ai.vo.trace.TraceRowVo;
+import com.wenqu.ai.vo.trace.TraceSampleResultVo;
+import com.wenqu.ai.vo.trace.TraceStatsVo;
+import com.wenqu.ai.vo.trace.TraceWorkflowDetailVo;
 import com.wenqu.ai.model.TraceSample;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
@@ -80,8 +92,8 @@ public class TraceService {
      * @param rating      对话型：评分（1 赞 / 0 差评，按反馈表 message_id 关联）；工作流忽略
      * @param days        只看最近 N 天（0=不限）
      */
-    public Map<String, Object> list(String kind, int page, int size, String keyword,
-                                    Integer hasCitation, Integer rating, Integer days, String agentId) {
+    public TracePageVo list(String kind, int page, int size, String keyword,
+                            Integer hasCitation, Integer rating, Integer days, String agentId) {
         int p = Math.max(1, page);
         int s = Math.min(Math.max(10, size), 100);
         if ("workflow".equals(kind)) {
@@ -90,7 +102,7 @@ public class TraceService {
         return listChat(p, s, keyword, hasCitation, rating, days, agentId);
     }
 
-    private Map<String, Object> listChat(int page, int size, String keyword,
+    private TracePageVo listChat(int page, int size, String keyword,
                                          Integer hasCitation, Integer rating, Integer days, String agentId) {
         LambdaQueryWrapper<QaLog> qw = new LambdaQueryWrapper<QaLog>();
         if (keyword != null && !keyword.isBlank()) qw.like(QaLog::getQuestion, keyword.trim());
@@ -104,104 +116,87 @@ public class TraceService {
             List<String> mids = fbs.stream().map(QaFeedback::getMessageId).filter(Objects::nonNull).toList();
             qw.in(!mids.isEmpty(), QaLog::getMessageId, mids);
             if (mids.isEmpty()) {
-                return pageOf(List.of(), 0, page, size);
+                return new TracePageVo(List.of(), 0, page, size);
             }
         }
         qw.orderByDesc(QaLog::getCreatedAt);
         Page<QaLog> pg = qaLogMapper.selectPage(new Page<>(page, size), qw);
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (QaLog l : pg.getRecords()) {
-            Map<String, Object> r = baseRow(l.getId(), "chat", l.getCreatedAt(), l.getQuestion(),
-                    l.getAnswerSummary(), l.getElapsedMs() == null ? null : l.getElapsedMs().longValue());
-            r.put("agentId", l.getAgentId());
-            r.put("hasCitation", l.getHasCitation());
-            r.put("deepThink", l.getDeepThink());
-            r.put("hitDocCount", l.getHitDocIds() == null || l.getHitDocIds().isBlank()
-                    ? 0 : l.getHitDocIds().split(",").length);
-            r.put("detailLinked", l.getMessageId() != null);
-            rows.add(r);
-        }
-        // 批量补评分（分页行数少，直接 in 查）
-        Map<String, Integer> ratings = feedbackRatings(rows.stream()
-                .map(r -> (String) r.get("messageId")).filter(Objects::nonNull).toList());
-        for (Map<String, Object> r : rows) {
-            String mid = (String) r.get("messageId");
-            r.put("rating", mid == null ? null : ratings.get(mid));
-        }
-        // 批量补智能体名（一页一次 in 查询，非逐行查表；未绑定留空由前端显示「全局」，已删除的回退显示 id）
-        Map<String, String> agentNames = agentNames(rows.stream()
-                .map(r -> (String) r.get("agentId"))
+        // 批量补评分与智能体名（一页一次 in 查询，非逐行查表）
+        List<String> mids = pg.getRecords().stream().map(QaLog::getMessageId)
+                .filter(Objects::nonNull).toList();
+        Map<String, Integer> ratings = feedbackRatings(mids);
+        Map<String, String> agentNames = agentNames(pg.getRecords().stream().map(QaLog::getAgentId)
                 .filter(a -> a != null && !a.isBlank()).distinct().toList());
-        for (Map<String, Object> r : rows) {
-            String aid = (String) r.get("agentId");
-            if (aid != null && !aid.isBlank()) r.put("agentName", agentNames.getOrDefault(aid, aid));
+        List<TraceRowVo> rows = new ArrayList<>();
+        for (QaLog l : pg.getRecords()) {
+            boolean linked = l.getMessageId() != null;
+            String aid = l.getAgentId();
+            rows.add(new TraceRowVo(
+                    l.getId(), "chat", l.getCreatedAt(), l.getQuestion(), l.getAnswerSummary(),
+                    l.getElapsedMs() == null ? null : l.getElapsedMs().longValue(),
+                    aid,
+                    // 未绑定留空由前端显示「全局」，已删除的回退显示 id
+                    aid == null || aid.isBlank() ? null : agentNames.getOrDefault(aid, aid),
+                    l.getHasCitation(), l.getDeepThink(),
+                    l.getHitDocIds() == null || l.getHitDocIds().isBlank()
+                            ? 0 : l.getHitDocIds().split(",").length,
+                    linked,
+                    linked ? ratings.get(l.getMessageId()) : null,
+                    null, null, null, null));
         }
-        return pageOf(rows, pg.getTotal(), page, size);
+        return new TracePageVo(rows, pg.getTotal(), page, size);
     }
 
-    private Map<String, Object> listWorkflowRuns(int page, int size, String keyword, Integer days) {
+    private TracePageVo listWorkflowRuns(int page, int size, String keyword, Integer days) {
         LambdaQueryWrapper<WorkflowRun> qw = new LambdaQueryWrapper<WorkflowRun>();
         if (keyword != null && !keyword.isBlank()) qw.like(WorkflowRun::getInputs, keyword.trim());
         if (days != null && days > 0) qw.ge(WorkflowRun::getStartedAt, LocalDateTime.now().minusDays(days));
         qw.orderByDesc(WorkflowRun::getStartedAt);
         Page<WorkflowRun> pg = runMapper.selectPage(new Page<>(page, size), qw);
         Map<String, String> wfNames = new HashMap<>();
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<TraceRowVo> rows = new ArrayList<>();
         for (WorkflowRun r : pg.getRecords()) {
             String wfName = wfNames.computeIfAbsent(r.getWorkflowId(), this::workflowName);
-            Map<String, Object> row = baseRow(r.getId(), "workflow", r.getStartedAt(),
-                    wfName, firstInput(r.getInputs()), r.getDurationMs());
-            row.put("status", r.getStatus());
-            row.put("triggerType", r.getTriggerType());
-            row.put("version", r.getVersion());
-            row.put("workflowId", r.getWorkflowId());
-            rows.add(row);
+            rows.add(new TraceRowVo(
+                    r.getId(), "workflow", r.getStartedAt(), wfName, firstInput(r.getInputs()),
+                    r.getDurationMs(), null, null, null, null, null, null, null,
+                    r.getStatus(), r.getTriggerType(), r.getVersion(), r.getWorkflowId()));
         }
-        return pageOf(rows, pg.getTotal(), page, size);
+        return new TracePageVo(rows, pg.getTotal(), page, size);
     }
 
     /** 对话型详情：日志 + 回答消息全过程（sources/toolCalls/tokens/timeline）+ 反馈 + 采样状态 */
-    public Map<String, Object> chatDetail(String logId) {
+    public TraceChatDetailVo chatDetail(String logId) {
         QaLog l = qaLogMapper.selectById(logId);
         if (l == null) throw new BizException(404, "执行记录不存在");
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("kind", "chat");
-        out.put("log", l);
+        TraceChatMessageVo msg = null;
+        TraceFeedbackVo feedback = null;
         if (l.getMessageId() != null && !l.getMessageId().isBlank()) {
             Message m = messageMapper.selectById(l.getMessageId());
             if (m != null) {
-                Map<String, Object> msg = new LinkedHashMap<>();
-                msg.put("id", m.getId());
-                msg.put("content", m.getContent());
-                msg.put("sources", parseList(m.getSources()));
-                msg.put("toolCalls", parseList(m.getToolCalls()));
-                msg.put("tokens", parseMap(m.getTokens()));
-                msg.put("timeline", parseList(m.getTimeline()));
-                msg.put("agentName", m.getAgentName());
-                out.put("message", msg);
+                msg = new TraceChatMessageVo(m.getId(), m.getContent(), parseList(m.getSources()),
+                        parseList(m.getToolCalls()), parseMap(m.getTokens()), parseList(m.getTimeline()),
+                        m.getAgentName());
                 QaFeedback fb = feedbackMapper.selectOne(new LambdaQueryWrapper<QaFeedback>()
                         .eq(QaFeedback::getMessageId, m.getId()).last("LIMIT 1"));
                 if (fb != null) {
-                    out.put("feedback", Map.of("rating", fb.getRating(), "text", fb.getFeedbackText() == null ? "" : fb.getFeedbackText()));
+                    feedback = new TraceFeedbackVo(fb.getRating(),
+                            fb.getFeedbackText() == null ? "" : fb.getFeedbackText());
                 }
             }
         }
         TraceSample sample = sampleMapper.selectOne(new LambdaQueryWrapper<TraceSample>()
                 .eq(TraceSample::getQaLogId, l.getId()).last("LIMIT 1"));
-        out.put("sample", sample);
-        return out;
+        return new TraceChatDetailVo("chat", l, msg, feedback, sample);
     }
 
     /** 工作流型详情：run 全量（含 node_traces）+ 工作流名（运营视角不做归属校验，见类注释） */
-    public Map<String, Object> workflowDetail(String runId) {
+    public TraceWorkflowDetailVo workflowDetail(String runId) {
         WorkflowRun r = runMapper.selectById(runId);
         if (r == null) throw new BizException(404, "运行记录不存在");
         Workflow wf = workflowMapper.selectById(r.getWorkflowId());
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("kind", "workflow");
-        out.put("run", r);
-        out.put("workflowName", wf == null ? r.getWorkflowId() : wf.getName());
-        return out;
+        return new TraceWorkflowDetailVo("workflow", r,
+                wf == null ? r.getWorkflowId() : wf.getName());
     }
 
     // --------------------------------------------------------------------------------------------------
@@ -213,22 +208,17 @@ public class TraceService {
      * ① 差评必采（近 24h 的 rating=0 反馈，能关联到日志的）；② 无引用采 N 条；③ 随机常规采 N 条。
      * 只收 <b>有 message_id 关联</b>的日志——存量行无关联键，标注时还原不了全过程，进池只有摘要没有价值。
      */
-    public synchronized Map<String, Object> sampleDaily() {
+    public synchronized TraceSampleResultVo sampleDaily() {
         int randomN = Math.max(0, configService.getInt("trace.sampleRandomDaily", 20));
         int nohitN = Math.max(0, configService.getInt("trace.sampleNoHitDaily", 10));
         LocalDateTime since = LocalDateTime.now().minusHours(24);
         int bad = sampleBad(since);
         int nohit = sampleByCitation(since, nohitN);
         int random = sampleRandom(since, randomN);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("bad", bad);
-        out.put("nohit", nohit);
-        out.put("random", random);
-        out.put("total", bad + nohit + random);
         if ((bad + nohit + random) > 0) {
             log.info("[TRACE] 线上采样完成：差评 {} / 无引用 {} / 随机 {}", bad, nohit, random);
         }
-        return out;
+        return new TraceSampleResultVo(bad, nohit, random, bad + nohit + random);
     }
 
     private int sampleBad(LocalDateTime since) {
@@ -295,40 +285,31 @@ public class TraceService {
     }
 
     /** 采样池列表（status 空=全部） */
-    public Map<String, Object> pool(String status, int page, int size) {
+    public TracePoolPageVo pool(String status, int page, int size) {
         int p = Math.max(1, page);
         int s = Math.min(Math.max(10, size), 100);
         LambdaQueryWrapper<TraceSample> qw = new LambdaQueryWrapper<>();
         if (status != null && !status.isBlank() && !"all".equals(status)) qw.eq(TraceSample::getStatus, status);
         qw.orderByDesc(TraceSample::getCreatedAt);
         Page<TraceSample> pg = sampleMapper.selectPage(new Page<>(p, s), qw);
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<TracePoolRowVo> rows = new ArrayList<>();
         for (TraceSample t : pg.getRecords()) {
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("id", t.getId());
-            r.put("qaLogId", t.getQaLogId());
-            r.put("source", t.getSource());
-            r.put("status", t.getStatus());
-            r.put("note", t.getNote());
-            r.put("createdAt", t.getCreatedAt());
-            r.put("labeledAt", t.getLabeledAt());
-            r.put("labeledBy", t.getLabeledBy());
             QaLog l = qaLogMapper.selectById(t.getQaLogId());
-            if (l != null) {
-                r.put("question", l.getQuestion());
-                r.put("answerSummary", l.getAnswerSummary());
-                r.put("elapsedMs", l.getElapsedMs());
-            }
-            rows.add(r);
+            rows.add(new TracePoolRowVo(
+                    t.getId(), t.getQaLogId(), t.getSource(), t.getStatus(), t.getNote(),
+                    t.getCreatedAt(), t.getLabeledAt(), t.getLabeledBy(),
+                    l == null ? null : l.getQuestion(),
+                    l == null ? null : l.getAnswerSummary(),
+                    l == null ? null : l.getElapsedMs()));
         }
-        return pageOf(rows, pg.getTotal(), p, s);
+        return new TracePoolPageVo(rows, pg.getTotal(), p, s);
     }
 
     /**
      * 标注并回流评测集：期望命中的知识块至少 1 个（与差评样本「加入评估集」同门槛——
      * 评测的语义是"这些块应当被检索到"，空集没有可判定的期望）；回流成功才置 labeled。
      */
-    public Map<String, Object> label(String id, List<String> knowledgeIds, String note) {
+    public TraceLabelVo label(String id, List<String> knowledgeIds, String note) {
         TraceSample t = sampleMapper.selectById(id);
         if (t == null) throw new BizException(404, "采样记录不存在");
         if (!"pending".equals(t.getStatus())) throw new BizException("该样本已处理（" + t.getStatus() + "）");
@@ -344,11 +325,11 @@ public class TraceService {
         t.setLabeledAt(LocalDateTime.now());
         sampleMapper.updateById(t);
         log.info("[TRACE] 样本回流评测集：sample={} question={} 知识块 {} 个", id, l.getQuestion(), kbs.size());
-        return Map.of("labeled", true, "eval", res);
+        return new TraceLabelVo(true, res);
     }
 
     /** 忽略（不回流） */
-    public Map<String, Object> dismiss(String id) {
+    public TraceDismissVo dismiss(String id) {
         TraceSample t = sampleMapper.selectById(id);
         if (t == null) throw new BizException(404, "采样记录不存在");
         if (!"pending".equals(t.getStatus())) throw new BizException("该样本已处理（" + t.getStatus() + "）");
@@ -356,21 +337,21 @@ public class TraceService {
         t.setLabeledBy(RequestUser.uid());
         t.setLabeledAt(LocalDateTime.now());
         sampleMapper.updateById(t);
-        return Map.of("dismissed", true);
+        return new TraceDismissVo(true);
     }
 
     /** 池子概览（看板小卡）：各状态计数 + 最近入池时间 + 已进入体检的样本数 */
-    public Map<String, Object> stats() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (String st : List.of("pending", "labeled", "dismissed")) {
-            out.put(st, sampleMapper.selectCount(new LambdaQueryWrapper<TraceSample>()
-                    .eq(TraceSample::getStatus, st)));
-        }
+    public TraceStatsVo stats() {
         TraceSample latest = sampleMapper.selectOne(new LambdaQueryWrapper<TraceSample>()
                 .orderByDesc(TraceSample::getCreatedAt).last("LIMIT 1"));
-        out.put("lastSampledAt", latest == null ? null : latest.getCreatedAt());
-        out.put("inCheckup", inCheckupCount());
-        return out;
+        return new TraceStatsVo(
+                countStatus("pending"), countStatus("labeled"), countStatus("dismissed"),
+                latest == null ? null : latest.getCreatedAt(), inCheckupCount());
+    }
+
+    private long countStatus(String status) {
+        return sampleMapper.selectCount(new LambdaQueryWrapper<TraceSample>()
+                .eq(TraceSample::getStatus, status));
     }
 
     /**
@@ -396,18 +377,6 @@ public class TraceService {
     // --------------------------------------------------------------------------------------------------
     // 内部
     // --------------------------------------------------------------------------------------------------
-
-    private Map<String, Object> baseRow(String id, String kind, LocalDateTime time,
-                                        String title, String sub, Long elapsedMs) {
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("id", id);
-        r.put("kind", kind);
-        r.put("time", time);
-        r.put("title", title);
-        r.put("sub", sub);
-        r.put("elapsedMs", elapsedMs);
-        return r;
-    }
 
     private Map<String, Integer> feedbackRatings(List<String> messageIds) {
         Map<String, Integer> out = new HashMap<>();
@@ -466,12 +435,4 @@ public class TraceService {
         }
     }
 
-    private static Map<String, Object> pageOf(List<?> rows, long total, int page, int size) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("rows", rows);
-        out.put("total", total);
-        out.put("page", page);
-        out.put("size", size);
-        return out;
-    }
 }

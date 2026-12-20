@@ -6,6 +6,7 @@ import com.wenqu.ai.mapper.QaFeedbackMapper;
 import com.wenqu.ai.mapper.QaLogMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.QaFeedback;
+import com.wenqu.ai.vo.qa.QaBadCaseRowVo;
 import com.wenqu.ai.model.QaLog;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import lombok.RequiredArgsConstructor;
@@ -124,7 +125,7 @@ public class QaLogService {
      * 👎 样本按时间倒序，联气回答消息还原「问题 + 回答摘要 + 引用块」，供看板一键加评估集 / 补知识块。
      * 消息已被对话组删除的样本跳过（feedback 行保留，不阻塞其余）。
      */
-    public List<Map<String, Object>> listBadCases(int limit) {
+    public List<QaBadCaseRowVo> listBadCases(int limit) {
         int n = Math.min(Math.max(1, limit), 100);
         List<QaFeedback> dislikes = feedbackMapper.selectList(new LambdaQueryWrapper<QaFeedback>()
                 .eq(QaFeedback::getRating, 0)
@@ -146,23 +147,21 @@ public class QaLogService {
                     .forEach(u -> userMsgsBySession.computeIfAbsent(u.getSessionId(), k -> new ArrayList<>()).add(u));
         }
 
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<QaBadCaseRowVo> rows = new ArrayList<>();
         for (QaFeedback f : dislikes) {
             Message answer = msgById.get(f.getMessageId());
             if (answer == null) continue; // 消息已随对话组删除
             Message user = userMsgsBySession.getOrDefault(answer.getSessionId(), List.of()).stream()
                     .filter(u -> u.getSequence() < answer.getSequence())
                     .max(Comparator.comparingInt(Message::getSequence)).orElse(null);
-
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("messageId", f.getMessageId());
-            row.put("sessionId", answer.getSessionId());
-            row.put("question", trim(user == null ? "" : user.getContent(), 100));
-            row.put("answer", trim(answer.getContent(), 150));
-            row.put("feedbackText", f.getFeedbackText());
-            row.put("time", f.getCreatedAt());
-            row.put("knowledgeIds", extractKnowledgeIds(answer.getSources()));
-            rows.add(row);
+            rows.add(new QaBadCaseRowVo(
+                    f.getMessageId(),
+                    answer.getSessionId(),
+                    trim(user == null ? "" : user.getContent(), 100),
+                    trim(answer.getContent(), 150),
+                    f.getFeedbackText(),
+                    extractKnowledgeIds(answer.getSources()),
+                    f.getCreatedAt() == null ? null : f.getCreatedAt().toString()));
         }
         return rows;
     }

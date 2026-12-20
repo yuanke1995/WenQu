@@ -4,6 +4,8 @@ import com.wenqu.ai.config.EnterpriseOnly;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.auditapi.AuditWebService;
+import com.wenqu.ai.vo.audit.AuditPageVo;
+import com.wenqu.ai.vo.audit.AuditVerifyVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +40,7 @@ public class AuditController {
                     + "droppedSinceStart=本进程因队列满未入库的条数（非 0 说明审计有缺口，日志里仍有全文）")
     @Permission("audit:read")
     @GetMapping
-    public ResultJson<Map<String, Object>> list(@RequestParam(value = "days", defaultValue = "7") int days,
+    public ResultJson<AuditPageVo> list(@RequestParam(value = "days", defaultValue = "7") int days,
                                                 @RequestParam(value = "actor", required = false) String actor,
                                                 @RequestParam(value = "target", required = false) String target,
                                                 @RequestParam(value = "action", required = false) String action,
@@ -70,7 +72,7 @@ public class AuditController {
                     + "problems 为空＝这份审计自校验通过（留存清理删掉的最老一批不算断点）")
     @Permission("audit:verify")
     @GetMapping("/verify")
-    public ResultJson<Map<String, Object>> verify(@RequestParam(value = "maxRows", defaultValue = "50000") int maxRows,
+    public ResultJson<AuditVerifyVo> verify(@RequestParam(value = "maxRows", defaultValue = "50000") int maxRows,
                                                   HttpServletRequest request) {
         return webService.verify(maxRows, request);
     }

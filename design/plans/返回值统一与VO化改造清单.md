@@ -289,9 +289,13 @@
 - [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 49 份快照（配置 12 + 定时任务 17 + 调度 4 + 索引 3 + 缓存 3 + 用量 2 + 思考 2 + 工具 1 + 沙盒回调 1 端点）改造前后**逐字段 0 差异**；真实数据回归：配置追踪/关键词/公开配置、任务创建/启停/跳过/执行日志/删除、调度快照与执行日志、索引与缓存统计、用量统计、思考档位、工具清单全链通过。
 
 ### R15 [P2] 可观测 / 审计 / 记忆 / 问答 / 变更追踪域
-- [ ] 范围：`TraceController` 9、`AuditController` 3（2 Map + 1 导出）、`MemoryController` 6、`QaController` 5、`ChatHistorySummaryController` 1、`ChatTurnChangesController` 1；`TraceService`(7)、`DashboardService`(4)、`AuditService`(4)/`AuditWebService`、`MemoryService`(12)、`QaWebService`(5)/`QaLogService`(4)、`HistoryCompactionService`、`ProjectTurnChangesService`(2)。
-- [ ] VO：`TraceRowVo`、`TraceChatDetailVo`、`TraceWorkflowDetailVo`、`TracePoolVo`、`TraceStatsVo`、`DashboardSummaryVo`、`AuditRowVo`、`AuditVerifyVo`、`MemoryRowVo`、`MemoryOverviewVo`、`QaRowVo`、`QaUnmatchedVo`、`ChatSummaryVo`、`ProjectTurnChangesVo`、`ProjectFileDiffVo`。
-- [ ] 验收：trace 列表/对话详情/工作流详情/池/标注/忽略/统计、审计查询/校验/导出（导出例外）、记忆 CRUD/概览、问答记录/未命中、历史摘要、每轮改动/diff。
+- [x] 范围：`TraceController` 9、`AuditController` 3（2 Map + 1 导出）、`MemoryController` 6、`QaController` 5、`ChatHistorySummaryController` 1、`ChatTurnChangesController` 1；`TraceService`(7)、`DashboardService`(4)、`AuditService`(4)/`AuditWebService`、`MemoryService`(12)、`QaWebService`(5)/`QaLogService`(4)、`HistoryCompactionService`、`ProjectTurnChangesService`(2)。
+- [x] 落地：新增 4 个 VO 包共 23 个 VO——`vo.trace`(13：列表行与分页/对话详情与消息与反馈/工作流详情/采样池行与分页/标注结果/忽略结果/池概览/采样结果/运营概览)、`vo.audit`(2：分页/链校验)、`vo.memory`(3：概览/日账行/文件)、`vo.qa`(5：看板总览/待办行与队列/告警条目与告警)。
+- [x] 落点：`TraceService`（list/chatDetail/workflowDetail/pool/label/dismiss/sampleDaily/stats）、`DashboardService`（summary/actions/alerts/traceOverview，含周报与告警推送改吃 VO）、`AuditService.query`、`AuditWebService`、`MemoryService`（overview/content/save/compact/clear/deleteDaily）、`QaLogService.listBadCases`；4 个 Controller 全部补齐泛型。
+- [x] 形状要点（快照抓出后修正）：trace 分页与采样池分页的键是 **`rows`** 而非 `items`（`TracePageVo`/`TracePoolPageVo`）；`TraceRowVo` 的对话型/工作流型专属字段按非空下发；`TracePoolRowVo` 的 `question/answerSummary/elapsedMs` 在关联问答已删时不出现。
+- [x] 保留动态结构：审计分页 `items`（列由 SQL 决定）、看板总览的 `feedback/topQuestions/noHitQuestions/trend/health/prev`、运营概览的 `trend`、`TraceChatDetailVo.log`/`TraceWorkflowDetailVo.run`/`sample`（实体全字段）。
+- [x] 注：`ChatHistorySummaryController`/`ChatTurnChangesController` 已在 R10 完成（历史摘要与逐轮 diff），本项不重复。
+- [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 31 份快照（trace 12 + 审计 3 + 记忆 9 + 问答看板 6 + 反馈 1 端点）改造前后**逐字段 0 差异**；真实数据回归：trace 列表/池/概览/采样、审计查询与链校验、记忆保存/读取/裁剪/清空、看板总览/待办/告警/差评全链通过。
 
 ### R16 [P2] MCP 域
 - [ ] 范围：`McpController` 17 端点（全裸 ResultJson）；`McpWebService`(14)、`McpServerAdminService`(3)、`McpClientService`(10)、`McpResourceBrowser`(2)、`McpCallLogWebService`(3)、`McpToolLabelService`、`McpProbeService`。

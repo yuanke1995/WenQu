@@ -9,6 +9,12 @@ import com.wenqu.ai.service.DashboardService;
 import com.wenqu.ai.service.QaLogService;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.qa.QaActionsVo;
+import com.wenqu.ai.vo.qa.QaAlertsVo;
+import com.wenqu.ai.vo.qa.QaBadCaseRowVo;
+import com.wenqu.ai.vo.qa.QaSummaryVo;
+
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -22,7 +28,7 @@ public class QaWebService {
     private final MessageMapper messageMapper;
     private final SessionService sessionService;
 
-    public ResultJson feedback(QaFeedbackRequest body) {
+    public ResultJson<String> feedback(QaFeedbackRequest body) {
         String messageId = body == null || body.getMessageId() == null
                 ? null : String.valueOf(body.getMessageId());
         if (messageId == null || messageId.isBlank()) {
@@ -39,19 +45,19 @@ public class QaWebService {
         return ResultJson.ok("感谢反馈");
     }
 
-    public ResultJson badCases(Integer limit) {
+    public ResultJson<List<QaBadCaseRowVo>> badCases(Integer limit) {
         return ResultJson.ok(qaLogService.listBadCases(limit));
     }
 
-    public ResultJson analytics(Integer range) {
+    public ResultJson<QaSummaryVo> analytics(Integer range) {
         return ResultJson.ok(dashboardService.summary(range));
     }
 
-    public ResultJson actions(Integer range) {
+    public ResultJson<QaActionsVo> actions(Integer range) {
         return ResultJson.ok(dashboardService.actions(range));
     }
 
-    public ResultJson alerts() {
+    public ResultJson<QaAlertsVo> alerts() {
         return ResultJson.ok(dashboardService.alerts());
     }
 }

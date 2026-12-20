@@ -23,7 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-
+import com.wenqu.ai.vo.memory.MemoryDailyRowVo;
+import com.wenqu.ai.vo.memory.MemoryFileVo;
+import com.wenqu.ai.vo.memory.MemoryOverviewVo;
 /**
  * 个人长期记忆的读写与治理（面板 + 账号删除 + 硬上限）。
  *
@@ -50,12 +52,12 @@ public class MemoryService {
 
     // ==================== 读 ====================
 
-    public Map<String, Object> overview(String uid) {
+    public MemoryOverviewVo overview(String uid) {
         return overview(uid, null);
     }
 
     /** 智能体专属记忆的概览（agentId 空 = 用户级，行为不变；对外能力第二批） */
-    public Map<String, Object> overview(String uid, String agentId) {
+    public MemoryOverviewVo overview(String uid, String agentId) {
         String u = MemoryPaths.requireUid(uid);
         Path root = MemoryPaths.agentRoot(configService, u, agentId);
         String content = readOrEmpty(root.resolve(MemoryPaths.MEMORY_MD));
@@ -63,36 +65,24 @@ public class MemoryService {
         int maxChars = maxChars(maxTokens);
         int tokens = MemoryBudget.estimateTokens(content);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("content", content);
-        out.put("size", content.length());
-        out.put("tokens", tokens);
-        out.put("maxTokens", maxTokens);
-        out.put("maxChars", maxChars);
-        out.put("over", content.length() > maxChars);
-        out.put("exists", !content.isEmpty());
-        out.put("daily", listDaily(root));
-        out.put("lastConsolidatedAt", lastConsolidatedAt(root));
-        return out;
+        return new MemoryOverviewVo(content, content.length(), tokens, maxTokens, maxChars,
+                content.length() > maxChars, !content.isEmpty(), listDaily(root),
+                lastConsolidatedAt(root));
     }
 
-    public Map<String, Object> content(String uid, String relativePath) {
+    public MemoryFileVo content(String uid, String relativePath) {
         return content(uid, null, relativePath);
     }
 
     /** 智能体专属记忆的文件读取（agentId 空 = 用户级） */
-    public Map<String, Object> content(String uid, String agentId, String relativePath) {
+    public MemoryFileVo content(String uid, String agentId, String relativePath) {
         Path file = MemoryPaths.resolveContent(configService, uid, agentId, relativePath);
         if (!Files.isRegularFile(file)) {
             throw new BizException(404, "记忆文件不存在");
         }
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("path", relativePath);
-            out.put("content", text);
-            out.put("size", text.length());
-            return out;
+            return new MemoryFileVo(relativePath, text, text.length());
         } catch (IOException e) {
             log.warn("[MEMORY] 读取记忆文件失败 uid={} path={}: {}", uid, relativePath, e.getMessage());
             throw new BizException(500, "读取记忆文件失败");
@@ -101,12 +91,12 @@ public class MemoryService {
 
     // ==================== 写 ====================
 
-    public Map<String, Object> saveMemoryMd(String uid, String content) {
+    public MemoryOverviewVo saveMemoryMd(String uid, String content) {
         return saveMemoryMd(uid, null, content);
     }
 
     /** 智能体专属记忆的保存（agentId 空 = 用户级；审计与限额同一套） */
-    public Map<String, Object> saveMemoryMd(String uid, String agentId, String content) {
+    public MemoryOverviewVo saveMemoryMd(String uid, String agentId, String content) {
         String u = MemoryPaths.requireUid(uid);
         Path root = MemoryPaths.agentRoot(configService, u, agentId);
         String text = content == null ? "" : content;
@@ -123,12 +113,12 @@ public class MemoryService {
     }
 
     /** 清空全部记忆（MEMORY.md + 日账 + 归档 + consolidation 游标）。 */
-    public Map<String, Object> clearAll(String uid) {
+    public MemoryOverviewVo clearAll(String uid) {
         return clearAll(uid, null);
     }
 
     /** 智能体专属记忆的清空（agentId 空 = 用户级；关实例仍是 evictUser 整档，flush 写不到已删文件） */
-    public Map<String, Object> clearAll(String uid, String agentId) {
+    public MemoryOverviewVo clearAll(String uid, String agentId) {
         String u = MemoryPaths.requireUid(uid);
         Path root = MemoryPaths.agentRoot(configService, u, agentId);
         // 先关实例再删文件：否则正在跑的会话收尾时还会 flush，清空后又被写回一条。
@@ -150,12 +140,12 @@ public class MemoryService {
         return overview(u, agentId);
     }
 
-    public Map<String, Object> deleteDaily(String uid, String date) {
+    public MemoryOverviewVo deleteDaily(String uid, String date) {
         return deleteDaily(uid, null, date);
     }
 
     /** 智能体专属记忆的日账删除（agentId 空 = 用户级） */
-    public Map<String, Object> deleteDaily(String uid, String agentId, String date) {
+    public MemoryOverviewVo deleteDaily(String uid, String agentId, String date) {
         String u = MemoryPaths.requireUid(uid);
         LocalDate day;
         try {
@@ -177,12 +167,12 @@ public class MemoryService {
     }
 
     /** 按当前 token 上限裁剪 MEMORY.md（面板「按上限裁剪」按钮；写入路径另有自动裁剪）。 */
-    public Map<String, Object> compact(String uid) {
+    public MemoryOverviewVo compact(String uid) {
         return compact(uid, null);
     }
 
     /** 智能体专属记忆的裁剪（agentId 空 = 用户级） */
-    public Map<String, Object> compact(String uid, String agentId) {
+    public MemoryOverviewVo compact(String uid, String agentId) {
         String u = MemoryPaths.requireUid(uid);
         Path file = MemoryPaths.agentRoot(configService, u, agentId).resolve(MemoryPaths.MEMORY_MD);
         String text = readOrEmpty(file);
@@ -215,10 +205,10 @@ public class MemoryService {
         }
     }
 
-    private List<Map<String, Object>> listDaily(Path root) {
+    private List<MemoryDailyRowVo> listDaily(Path root) {
         Path dir = root.resolve(MemoryPaths.MEMORY_DIR);
         if (!Files.isDirectory(dir)) return List.of();
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<MemoryDailyRowVo> out = new ArrayList<>();
         try (Stream<Path> files = Files.list(dir)) {
             files.filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().matches("\\d{4}-\\d{2}-\\d{2}\\.md"))
@@ -226,16 +216,13 @@ public class MemoryService {
                     .limit(400)
                     .forEach(p -> {
                         String name = p.getFileName().toString();
-                        Map<String, Object> row = new LinkedHashMap<>();
-                        row.put("date", name.substring(0, name.length() - 3));
+                        String date = name.substring(0, name.length() - 3);
                         try {
-                            row.put("size", Files.size(p));
-                            row.put("updatedAt", Files.getLastModifiedTime(p).toInstant().toString());
+                            out.add(new MemoryDailyRowVo(date, Files.size(p),
+                                    Files.getLastModifiedTime(p).toInstant().toString()));
                         } catch (IOException e) {
-                            row.put("size", 0);
-                            row.put("updatedAt", "");
+                            out.add(new MemoryDailyRowVo(date, 0L, ""));
                         }
-                        out.add(row);
                     });
         } catch (IOException e) {
             log.warn("[MEMORY] 读取日账列表失败: {}", e.getMessage());

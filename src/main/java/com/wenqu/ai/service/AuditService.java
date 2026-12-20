@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AuditEventMapper;
 import com.wenqu.ai.model.AuditEvent;
+import com.wenqu.ai.vo.audit.AuditPageVo;
 import com.wenqu.ai.service.ReplicaCoordination;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.annotation.PostConstruct;
@@ -367,8 +368,8 @@ public class AuditService {
     // ==================== 查询 / 导出 / 校验 / 留存 ====================
 
     /** 分页查询（审计页与导出共用同一条件解析，两处不会漂成两套口径） */
-    public Map<String, Object> query(LocalDateTime from, LocalDateTime to, String actor, String action,
-                                     String keyword, int page, int size) {
+    public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String action,
+                             String keyword, int page, int size) {
         return query(from, to, actor, action, keyword, null, page, size);
     }
 
@@ -381,26 +382,22 @@ public class AuditService {
      * @param tenant 跨租户审阅时点名的租户（仅平台级调用方经 {@code asPlatform} 传进来）；
      *               留空＝按当前登录者的租户看（拦截器自动加条件），不是「看全部」
      */
-    public Map<String, Object> query(LocalDateTime from, LocalDateTime to, String actor, String action,
-                                     String keyword, String tenant, int page, int size) {
+    public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String action,
+                             String keyword, String tenant, int page, int size) {
         return query(from, to, actor, null, action, keyword, tenant, page, size);
     }
 
     /** 分页查询（带「被操作对象」维度；target 传空即不过滤） */
-    public Map<String, Object> query(LocalDateTime from, LocalDateTime to, String actor, String target,
-                                     String action, String keyword, String tenant, int page, int size) {
+    public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String target,
+                             String action, String keyword, String tenant, int page, int size) {
         int p = Math.max(1, page);
         int s = Math.min(500, Math.max(1, size));
         String t = blankToNull(tenant);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", safeCount(from, to, actor, target, action, keyword, t));
-        out.put("items", mapper.query(from, to, actor, blankToNull(target), action, blankToNull(keyword), t,
-                (p - 1) * s, s));
-        out.put("page", p);
-        out.put("size", s);
-        out.put("actions", mapper.distinctActions());
-        out.put("droppedSinceStart", dropped.get());
-        return out;
+        return new AuditPageVo(
+                safeCount(from, to, actor, target, action, keyword, t),
+                mapper.query(from, to, actor, blankToNull(target), action, blankToNull(keyword), t,
+                        (p - 1) * s, s),
+                p, s, mapper.distinctActions(), dropped.get());
     }
 
     private long safeCount(LocalDateTime from, LocalDateTime to, String actor, String target, String action,

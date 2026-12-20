@@ -4,6 +4,15 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TraceLabelRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.traceapi.TraceWebService;
+import com.wenqu.ai.vo.trace.TraceChatDetailVo;
+import com.wenqu.ai.vo.trace.TraceDismissVo;
+import com.wenqu.ai.vo.trace.TraceLabelVo;
+import com.wenqu.ai.vo.trace.TraceOverviewVo;
+import com.wenqu.ai.vo.trace.TracePageVo;
+import com.wenqu.ai.vo.trace.TracePoolPageVo;
+import com.wenqu.ai.vo.trace.TraceSampleResultVo;
+import com.wenqu.ai.vo.trace.TraceStatsVo;
+import com.wenqu.ai.vo.trace.TraceWorkflowDetailVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +37,7 @@ public class TraceController {
             + "筛选：keyword 关键词、hasCitation 有无引用（对话）、rating 评分 1/0（对话）、days 最近 N 天（0=不限）、agentId 智能体")
     @Permission("trace:read")
     @GetMapping("/list")
-    public ResultJson list(@RequestParam(value = "kind", defaultValue = "chat") String kind,
+    public ResultJson<TracePageVo> list(@RequestParam(value = "kind", defaultValue = "chat") String kind,
                            @RequestParam(value = "page", defaultValue = "1") int page,
                            @RequestParam(value = "size", defaultValue = "20") int size,
                            @RequestParam(value = "keyword", required = false) String keyword,
@@ -43,21 +52,21 @@ public class TraceController {
             + "存量行（无 message_id 关联）为摘要视图")
     @Permission("trace:read")
     @GetMapping("/chat/{id}")
-    public ResultJson chatDetail(@PathVariable("id") String id) {
+    public ResultJson<TraceChatDetailVo> chatDetail(@PathVariable("id") String id) {
         return webService.chatDetail(id);
     }
 
     @Operation(summary = "工作流型详情", description = "run 全量（含节点级 node_traces）+ 工作流名")
     @Permission("trace:read")
     @GetMapping("/workflow/{runId}")
-    public ResultJson workflowDetail(@PathVariable("runId") String runId) {
+    public ResultJson<TraceWorkflowDetailVo> workflowDetail(@PathVariable("runId") String runId) {
         return webService.workflowDetail(runId);
     }
 
     @Operation(summary = "采样池列表", description = "status=pending/labeled/dismissed/all")
     @Permission("trace:read")
     @GetMapping("/pool")
-    public ResultJson pool(@RequestParam(value = "status", defaultValue = "pending") String status,
+    public ResultJson<TracePoolPageVo> pool(@RequestParam(value = "status", defaultValue = "pending") String status,
                            @RequestParam(value = "page", defaultValue = "1") int page,
                            @RequestParam(value = "size", defaultValue = "20") int size) {
         return webService.pool(status, page, size);
@@ -67,28 +76,28 @@ public class TraceController {
             + "回流走评测集 addCase（版本化机制不变），成功才置 labeled")
     @Permission("trace:manage")
     @PostMapping("/pool/{id}/label")
-    public ResultJson label(@PathVariable("id") String id, @RequestBody TraceLabelRequest body) {
+    public ResultJson<TraceLabelVo> label(@PathVariable("id") String id, @RequestBody TraceLabelRequest body) {
         return webService.label(id, body);
     }
 
     @Operation(summary = "忽略样本", description = "不回流，置 dismissed")
     @Permission("trace:manage")
     @PostMapping("/pool/{id}/dismiss")
-    public ResultJson dismiss(@PathVariable("id") String id) {
+    public ResultJson<TraceDismissVo> dismiss(@PathVariable("id") String id) {
         return webService.dismiss(id);
     }
 
     @Operation(summary = "手动触发一次采样", description = "与定时任务同一逻辑（差评必采 + 无引用/随机按配置数量），幂等可重复点")
     @Permission("trace:manage")
     @PostMapping("/sample/run")
-    public ResultJson sampleNow() {
+    public ResultJson<TraceSampleResultVo> sampleNow() {
         return webService.sampleNow();
     }
 
     @Operation(summary = "采样池概览", description = "各状态计数 + 最近入池时间（看板小卡与漏斗数据源）")
     @Permission("trace:read")
     @GetMapping("/stats")
-    public ResultJson stats() {
+    public ResultJson<TraceStatsVo> stats() {
         return webService.stats();
     }
 
@@ -96,7 +105,7 @@ public class TraceController {
             description = "按最近 N 天聚合：总执行 / 成功率 / P95 耗时 / 无引用占比，以及每日趋势（对话量、工作流量、成功率）")
     @Permission("trace:read")
     @GetMapping("/overview")
-    public ResultJson overview(@RequestParam(value = "days", defaultValue = "7") Integer days) {
+    public ResultJson<TraceOverviewVo> overview(@RequestParam(value = "days", defaultValue = "7") Integer days) {
         return webService.overview(days);
     }
 }
