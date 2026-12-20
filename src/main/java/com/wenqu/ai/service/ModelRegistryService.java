@@ -9,12 +9,12 @@ import com.wenqu.ai.mapper.ModelInfoMapper;
 import com.wenqu.ai.mapper.ProviderMapper;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -86,7 +86,7 @@ public class ModelRegistryService {
     private final com.wenqu.ai.mapper.AgentMapper agentMapper;
     private final ConfigService configService;
     private final ConfigCryptoService crypto;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final RedisProperties redisProperties;
     /** 思考档位与推理参数的映射表（纯查表，无状态） */
     private final ModelReasoningCatalog reasoningCatalog = new ModelReasoningCatalog();
@@ -125,13 +125,13 @@ public class ModelRegistryService {
     public ModelRegistryService(ProviderMapper providerMapper, ModelInfoMapper modelMapper,
                                 com.wenqu.ai.mapper.AgentMapper agentMapper,
                                 ConfigService configService, ConfigCryptoService crypto,
-                                StringRedisTemplate redisTemplate, RedisProperties redisProperties) {
+                                RedisUtil redisUtil, RedisProperties redisProperties) {
         this.providerMapper = providerMapper;
         this.modelMapper = modelMapper;
         this.agentMapper = agentMapper;
         this.configService = configService;
         this.crypto = crypto;
-        this.redisTemplate = redisTemplate;
+        this.redisUtil = redisUtil;
         this.redisProperties = redisProperties;
     }
 
@@ -242,7 +242,7 @@ public class ModelRegistryService {
     private void reloadAndBroadcast() {
         reload();
         try {
-            redisTemplate.convertAndSend(PROVIDER_CHANNEL, "changed");
+            redisUtil.publish(PROVIDER_CHANNEL, "changed");
         } catch (Exception e) {
             log.debug("[Provider] 变更广播失败: {}", e.getMessage());
         }

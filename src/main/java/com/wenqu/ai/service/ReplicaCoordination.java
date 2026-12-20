@@ -2,11 +2,12 @@ package com.wenqu.ai.service;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.util.RedisUtil;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
@@ -55,7 +56,7 @@ public class ReplicaCoordination {
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
     private final RedisMessageListenerContainer container = new RedisMessageListenerContainer();
     private final String replicaId;
     private final Map<String, BiConsumer<JSONObject, String>> listeners = new ConcurrentHashMap<>();
@@ -74,9 +75,9 @@ public class ReplicaCoordination {
         volatile JSONObject reply;
     }
 
-    public ReplicaCoordination(StringRedisTemplate redis) {
-        this.redis = redis;
-        this.container.setConnectionFactory(redis.getConnectionFactory());
+    public ReplicaCoordination(RedisUtil redisUtil, RedisConnectionFactory connectionFactory) {
+        this.redisUtil = redisUtil;
+        this.container.setConnectionFactory(connectionFactory);
         this.replicaId = resolveReplicaId();
     }
 
@@ -134,7 +135,7 @@ public class ReplicaCoordination {
 
     private void beatReplicaAlive() {
         try {
-            redis.opsForValue().set(REPLICA_KEY + replicaId, replicaId, REPLICA_TTL);
+            redisUtil.setString(REPLICA_KEY + replicaId, replicaId, REPLICA_TTL);
         } catch (Exception e) {
             // 心跳失败不致命：下一次再来；真的长期失败说明 Redis 已不可用，上层各自降级
             log.debug("[CLUSTER] 副本存活心跳失败: {}", e.getMessage());
@@ -144,7 +145,7 @@ public class ReplicaCoordination {
     /** 正常停机时立刻摘掉存活键，别让别的副本等 30 秒 TTL 才敢清理本副本的轮登记 */
     private void releaseReplicaAlive() {
         try {
-            redis.delete(REPLICA_KEY + replicaId);
+            redisUtil.deleteObject(REPLICA_KEY + replicaId);
         } catch (Exception e) {
             log.debug("[CLUSTER] 摘除副本存活键失败（交给 TTL）: {}", e.getMessage());
         }
@@ -159,7 +160,7 @@ public class ReplicaCoordination {
      */
     public boolean acquire(String key, Duration ttl) {
         try {
-            return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, replicaId, ttl));
+            return redisUtil.setStringIfAbsent(key, replicaId, ttl);
         } catch (Exception e) {
             log.warn("[CLUSTER] 抢占租约失败（按没抢到处理）: key={} {}", key, e.getMessage());
             return false;
@@ -172,13 +173,13 @@ public class ReplicaCoordination {
      * {@link #acquire} 的按未抢到处理。
      */
     public boolean acquireOrThrow(String key, Duration ttl) {
-        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, replicaId, ttl));
+        return redisUtil.setStringIfAbsent(key, replicaId, ttl);
     }
 
     /** 强制占住（权威那一路用：新一轮的提问者就是比续跑跟随者优先，覆盖不报错） */
     public void claim(String key, Duration ttl) {
         try {
-            redis.opsForValue().set(key, replicaId, ttl);
+            redisUtil.setString(key, replicaId, ttl);
         } catch (Exception e) {
             log.warn("[CLUSTER] 占位失败: key={} {}", key, e.getMessage());
         }
@@ -187,7 +188,7 @@ public class ReplicaCoordination {
     /** 释放（只释放自己那一份）；Redis 不可用时什么都不做，交给 TTL 过期 */
     public void release(String key) {
         try {
-            redis.execute(RELEASE, List.of(key), replicaId);
+            redisUtil.execute(RELEASE, List.of(key), replicaId);
         } catch (Exception e) {
             log.warn("[CLUSTER] 释放租约失败（交给 TTL）: key={} {}", key, e.getMessage());
         }
@@ -196,7 +197,7 @@ public class ReplicaCoordination {
     /** 续期（只续自己那一份）；没续上说明已被别人接管，调用方该停下来 */
     public boolean renew(String key, Duration ttl) {
         try {
-            Long ok = redis.execute(RENEW, List.of(key), replicaId, String.valueOf(ttl.toMillis()));
+            Long ok = redisUtil.execute(RENEW, List.of(key), replicaId, String.valueOf(ttl.toMillis()));
             return ok != null && ok == 1L;
         } catch (Exception e) {
             return false;
@@ -206,8 +207,7 @@ public class ReplicaCoordination {
     /** 当前持有者标识；null=没人持有或 Redis 不可用（这两者在上层都按「没人持有」处理） */
     public String holder(String key) {
         try {
-            Object v = redis.opsForValue().get(key);
-            return v == null ? null : String.valueOf(v);
+            return redisUtil.getString(key);
         } catch (Exception e) {
             return null;
         }
@@ -253,7 +253,7 @@ public class ReplicaCoordination {
         Map<String, Object> envelope = new LinkedHashMap<>(payload);
         envelope.put("_from", replicaId);
         try {
-            redis.convertAndSend(channel, JSON.toJSONString(envelope));
+            redisUtil.publish(channel, JSON.toJSONString(envelope));
         } catch (Exception e) {
             log.debug("[CLUSTER] 广播失败（频道 {}）: {}", channel, e.getMessage());
         }
@@ -324,7 +324,7 @@ public class ReplicaCoordination {
     /** 运维可见性：Redis 此刻通不通（协调层不报错给业务，只在这里露一次） */
     public boolean available() {
         try {
-            return Boolean.TRUE.equals(redis.hasKey("wenqu:cluster:probe"));
+            return Boolean.TRUE.equals(redisUtil.hasKey("wenqu:cluster:probe"));
         } catch (Exception e) {
             return false;
         }

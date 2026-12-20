@@ -1,8 +1,8 @@
 package com.wenqu.ai.service.openrun;
 
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -33,7 +33,7 @@ public class RunEventReplay {
     /** 「调用方主动停止过」标记：原生 stopTurn 不发 SSE 帧，终态仍是引擎的 done，见 markStopped */
     private static final String STOP_PREFIX = "wenqu:run:stop:";
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
 
     private static String key(String runId) {
         return KEY_PREFIX + runId;
@@ -47,12 +47,12 @@ public class RunEventReplay {
      * 和 run.done 帧保持一致。TTL 与回放缓冲同长，不会留垃圾键。</p>
      */
     public void markStopped(String runId) {
-        redis.opsForValue().set(STOP_PREFIX + runId, "1", RETENTION);
+        redisUtil.setString(STOP_PREFIX + runId, "1", RETENTION);
     }
 
     /** 消费一次停止标记；返回 true 表示这轮被用户主动停过 */
     public boolean consumeStopped(String runId) {
-        return Boolean.TRUE.equals(redis.delete(STOP_PREFIX + runId));
+        return redisUtil.deleteObject(STOP_PREFIX + runId);
     }
 
     /** 追加一帧；每次 append 续期，长跑的 run 不会在跑到一半被清掉 */
@@ -62,8 +62,8 @@ public class RunEventReplay {
         frame.put("event", event);
         frame.put("data", dataJson);
         String k = key(runId);
-        redis.opsForList().rightPush(k, JSON.toJSONString(frame));
-        redis.expire(k, RETENTION);
+        redisUtil.listRightPush(k, JSON.toJSONString(frame));
+        redisUtil.expire(k, RETENTION);
     }
 
     /**
@@ -73,7 +73,7 @@ public class RunEventReplay {
      *         空列表 = 缓冲在但暂无新帧
      */
     public List<Map<String, Object>> since(String runId, long afterId) {
-        List<String> raw = redis.opsForList().range(key(runId), 0, -1);
+        List<String> raw = redisUtil.listRange(key(runId));
         if (raw == null) return null;
         List<Map<String, Object>> out = new ArrayList<>();
         for (String s : raw) {
@@ -86,7 +86,7 @@ public class RunEventReplay {
     }
 
     public boolean available(String runId) {
-        return Boolean.TRUE.equals(redis.hasKey(key(runId)));
+        return Boolean.TRUE.equals(redisUtil.hasKey(key(runId)));
     }
 
     /** 缓冲里最后一个 id（降级时告诉客户端从哪重拉） */

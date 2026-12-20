@@ -2,14 +2,15 @@ package com.wenqu.ai.service;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.util.RedisUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +58,7 @@ public class RunBusCluster {
     /** 远端接流等宿主回快照的上限：超时就如实回 running:false，不编一个空快照糊弄前端 */
     private static final Duration SNAPSHOT_TIMEOUT = Duration.ofSeconds(3);
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
     private final ReplicaCoordination coord;
     /** 部署形态：{@code single} 时注册表里不可能有「别的副本」，启动清理才是安全的 */
     private final String mode;
@@ -76,9 +77,9 @@ public class RunBusCluster {
     private record RemoteSub(SseEmitter emitter, String userId, long fromSeq) {
     }
 
-    public RunBusCluster(StringRedisTemplate redis, ReplicaCoordination coord,
+    public RunBusCluster(RedisUtil redisUtil, ReplicaCoordination coord,
                          @Value("${wenqu.deployment.mode:single}") String mode) {
-        this.redis = redis;
+        this.redisUtil = redisUtil;
         this.coord = coord;
         this.mode = mode;
     }
@@ -119,17 +120,17 @@ public class RunBusCluster {
      */
     private void clearStaleRunsOnStartup() {
         try {
-            Set<String> keys = redis.keys(RUN_KEY + "*");
+            Collection<String> keys = redisUtil.keys(RUN_KEY + "*");
             if (keys == null || keys.isEmpty()) return;
             int removed = 0;
             for (String key : keys) {
                 // 观众格 wenqu:run:views:{会话} 也是 RUN_KEY 前缀；它按副本分格、20 秒 TTL 自愈，
                 // 不需要在这里动，只清宿主登记（Hash 形态）。
                 if (key.startsWith(VIEWS_KEY)) continue;
-                Map<Object, Object> entry = redis.opsForHash().entries(key);
-                Object host = entry == null ? null : entry.get("replica");
+                Map<String, String> entry = redisUtil.hashEntries(key);
+                String host = entry == null ? null : entry.get("replica");
                 if (host != null && coord.held(ReplicaCoordination.REPLICA_KEY + host)) continue;   // 宿主还活着
-                redis.delete(key);
+                redisUtil.deleteObject(key);
                 removed++;
             }
             if (removed > 0) {
@@ -161,8 +162,8 @@ public class RunBusCluster {
             fields.put("userId", userId == null ? "" : userId);
             fields.put("began", String.valueOf(System.currentTimeMillis()));
             fields.put("seq", "0");
-            redis.opsForHash().putAll(key, fields);
-            redis.expire(key, RUN_TTL);
+            redisUtil.hashPutAll(key, fields);
+            redisUtil.expire(key, RUN_TTL);
         } catch (Exception e) {
             log.warn("[BUS] 登记轮次失败（降级为本副本可见）: session={} {}", sessionId, e.getMessage());
         }
@@ -175,8 +176,8 @@ public class RunBusCluster {
             Map<String, String> fields = new LinkedHashMap<>();
             fields.put("seq", String.valueOf(seq));
             fields.put("replica", replicaId());
-            redis.opsForHash().putAll(key, fields);
-            redis.expire(key, RUN_TTL);
+            redisUtil.hashPutAll(key, fields);
+            redisUtil.expire(key, RUN_TTL);
         } catch (Exception ignored) {
             // 续期失败下一拍再来；本副本仍在跑这一轮
         }
@@ -186,7 +187,7 @@ public class RunBusCluster {
     public void unregisterRun(String sessionId) {
         publishing.remove(sessionId);
         try {
-            redis.delete(RUN_KEY + sessionId);
+            redisUtil.deleteObject(RUN_KEY + sessionId);
         } catch (Exception e) {
             log.warn("[BUS] 摘除轮次登记失败: session={} {}", sessionId, e.getMessage());
         }
@@ -196,11 +197,9 @@ public class RunBusCluster {
     public Map<String, String> lookupRun(String sessionId) {
         if (sessionId == null) return null;
         try {
-            Map<Object, Object> raw = redis.opsForHash().entries(RUN_KEY + sessionId);
+            Map<String, String> raw = redisUtil.hashEntries(RUN_KEY + sessionId);
             if (raw == null || raw.isEmpty()) return null;
-            Map<String, String> out = new LinkedHashMap<>();
-            raw.forEach((k, v) -> out.put(String.valueOf(k), String.valueOf(v)));
-            return out;
+            return new LinkedHashMap<>(raw);
         } catch (Exception e) {
             return null;
         }
@@ -233,11 +232,11 @@ public class RunBusCluster {
         try {
             String key = VIEWS_KEY + sessionId;
             if (count <= 0) {
-                redis.opsForHash().delete(key, replicaId());
+                redisUtil.hashDelete(key, replicaId());
             } else {
-                redis.opsForHash().put(key, replicaId(), String.valueOf(count));
+                redisUtil.hashPut(key, replicaId(), String.valueOf(count));
             }
-            redis.expire(key, VIEWS_TTL);
+            redisUtil.expire(key, VIEWS_TTL);
         } catch (Exception ignored) {
             // 写失败最多让宿主早一拍判定「没人看」，宽限本身有「等人工裁决就顺延」兜着
         }
@@ -245,7 +244,7 @@ public class RunBusCluster {
 
     private void clearViewersHere(String sessionId) {
         try {
-            redis.opsForHash().delete(VIEWS_KEY + sessionId, replicaId());
+            redisUtil.hashDelete(VIEWS_KEY + sessionId, replicaId());
         } catch (Exception ignored) {
             // 进程都要走了，交给 TTL
         }
@@ -254,10 +253,11 @@ public class RunBusCluster {
     /** 其它副本上还有多少观众（宽限判定的输入） */
     public int remoteViewerCount(String sessionId) {
         try {
-            Map<Object, Object> raw = redis.opsForHash().entries(VIEWS_KEY + sessionId);
+            Map<String, String> raw = redisUtil.hashEntries(VIEWS_KEY + sessionId);
+            if (raw == null) return 0;
             int total = 0;
-            for (Map.Entry<Object, Object> e : raw.entrySet()) {
-                if (replicaId().equals(String.valueOf(e.getKey()))) continue;
+            for (Map.Entry<String, String> e : raw.entrySet()) {
+                if (replicaId().equals(e.getKey())) continue;
                 try {
                     total += Integer.parseInt(String.valueOf(e.getValue()));
                 } catch (NumberFormatException ignored) {

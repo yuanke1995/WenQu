@@ -1,6 +1,7 @@
 package com.wenqu.ai.agent.chat;
 
 import com.wenqu.ai.service.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -40,8 +41,9 @@ class RedisTurnStateStoreContainerTest {
         factory.afterPropertiesSet();
         StringRedisTemplate redis = new StringRedisTemplate(factory);
         redis.afterPropertiesSet();
-        ReplicaCoordination coordination = new ReplicaCoordination(redis);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        RedisUtil redisUtil = new RedisUtil(null, redis);
+        ReplicaCoordination coordination = new ReplicaCoordination(redisUtil, factory);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         assertThat(store.tryAcquire("s1")).isTrue();
         assertThat(store.tryAcquire("s1")).as("同一会话第二轮必须被拒").isFalse();
@@ -50,12 +52,12 @@ class RedisTurnStateStoreContainerTest {
         assertThat(store.tryAcquire("s1")).as("释放后可再次占用").isTrue();
 
         redis.opsForValue().set("wenqu:turn:in-flight:stale", "gone-node#dead");
-        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
+        new RedisTurnStateStore(coordination, redisUtil).clearStaleOnStartup();
         assertThat(redis.hasKey("wenqu:turn:in-flight:stale")).as("启动清理遗留锁").isFalse();
 
         redis.opsForValue().set("wenqu:turn:in-flight:live", "live-node#alive");
         redis.opsForValue().set("wenqu:replica:live-node#alive", "live-node#alive");
-        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
+        new RedisTurnStateStore(coordination, redisUtil).clearStaleOnStartup();
         assertThat(redis.hasKey("wenqu:turn:in-flight:live")).as("存活副本的轮锁必须保留").isTrue();
     }
 }

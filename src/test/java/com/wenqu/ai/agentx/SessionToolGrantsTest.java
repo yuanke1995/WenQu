@@ -5,19 +5,24 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.util.RedisUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.time.Duration;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SessionToolGrantsTest {
 
     private final SessionService sessions = mock(SessionService.class);
-    private final SessionToolGrants grants = new SessionToolGrants(
-            mock(StringRedisTemplate.class), sessions, mock(ConfigService.class));
+    private final RedisUtil redisUtil = mock(RedisUtil.class);
+    private final ConfigService config = mock(ConfigService.class);
+    private final SessionToolGrants grants = new SessionToolGrants(redisUtil, sessions, config);
 
     @Test
     @DisplayName("临时子会话没有 root 字段：按 parentSessionId 归到根，而不是把自己当根")
@@ -78,5 +83,23 @@ class SessionToolGrantsTest {
         ChatCommand cmd = ChatCommand.builder().sessionId("root").userId("u1").build();
         assertThat(grants.scopeKeyOf(cmd)).isEqualTo("u1|root");
         assertThat(grants.scopeKeyOf(null)).isNull();
+    }
+
+    @Test
+    @DisplayName("放行/判定/清单/撤销/清理走裸字符串 Set 方法")
+    void grantLifecycleDelegatesToRedisUtil() {
+        when(config.getInt("chat.toolGrantTtlHours", 168)).thenReturn(24);
+        when(redisUtil.setIsMember("wenqu:toolgrant:u1|root", "shell")).thenReturn(true);
+        when(redisUtil.setMembers("wenqu:toolgrant:u1|root")).thenReturn(Set.of("shell"));
+
+        grants.grant("u1|root", "shell");
+        verify(redisUtil).setAdd("wenqu:toolgrant:u1|root", "shell");
+        verify(redisUtil).expire("wenqu:toolgrant:u1|root", Duration.ofHours(24));
+        assertThat(grants.allowed("u1|root", "shell")).isTrue();
+        assertThat(grants.list("u1|root")).containsExactly("shell");
+        grants.revoke("u1|root", "shell");
+        verify(redisUtil).setRemove("wenqu:toolgrant:u1|root", "shell");
+        grants.clear("u1|root");
+        verify(redisUtil).deleteObject("wenqu:toolgrant:u1|root");
     }
 }

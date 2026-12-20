@@ -1,6 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.wenqu.ai.util.RedisUtil;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -26,10 +26,10 @@ public class TransientSessionState {
     private static final String COMPACT_REQUEST = "wenqu:compact:request:";
     private static final String COMPACT_REBUILD = "wenqu:compact:rebuild:";
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
 
-    public TransientSessionState(StringRedisTemplate redis) {
-        this.redis = redis;
+    public TransientSessionState(RedisUtil redisUtil) {
+        this.redisUtil = redisUtil;
     }
 
     public void putPlanOutcome(String sessionKey, String outcome) {
@@ -53,7 +53,7 @@ public class TransientSessionState {
             set(PLAN_REVISING + sessionKey, "1");
             if (feedback != null && !feedback.isBlank()) set(PLAN_FEEDBACK + sessionKey, feedback);
         } else {
-            redis.delete(PLAN_REVISING + sessionKey);
+            redisUtil.deleteObject(PLAN_REVISING + sessionKey);
         }
     }
 
@@ -66,7 +66,9 @@ public class TransientSessionState {
     }
 
     public void clearPlanRevision(String sessionKey) {
-        if (sessionKey != null) redis.delete(List.of(PLAN_REVISING + sessionKey, PLAN_FEEDBACK + sessionKey));
+        if (sessionKey != null) {
+            redisUtil.deleteObject(List.of(PLAN_REVISING + sessionKey, PLAN_FEEDBACK + sessionKey));
+        }
     }
 
     public void putCompactRequest(String sessionKey, String instruction) {
@@ -88,20 +90,20 @@ public class TransientSessionState {
     /** 会话销毁/清理：这一簇键一起删。 */
     public void clear(String sessionKey) {
         if (sessionKey == null) return;
-        redis.delete(List.of(
+        redisUtil.deleteObject(List.of(
                 PLAN_OUTCOME + sessionKey, PLAN_REVISING + sessionKey, PLAN_FEEDBACK + sessionKey,
                 COMPACT_REQUEST + sessionKey, COMPACT_REBUILD + sessionKey));
     }
 
     private void set(String key, String value) {
-        redis.opsForValue().set(key, value, TTL);
+        redisUtil.setString(key, value, TTL);
     }
 
     private String get(String key) {
-        return redis.opsForValue().get(key);
+        return redisUtil.getString(key);
     }
 
     private String getAndDelete(String key) {
-        return redis.opsForValue().getAndDelete(key);
+        return redisUtil.getAndDeleteString(key);
     }
 }

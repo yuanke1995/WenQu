@@ -5,11 +5,11 @@ import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.ConfigMapper;
 import com.wenqu.ai.model.Config;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.core.env.Environment;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPubSub;
@@ -51,7 +51,7 @@ public class ConfigService {
     private final ConfigMapper configMapper;
     private final AppProperties properties;
     private final Environment environment;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final RedisProperties redisProperties;
     /** @Lazy 打破循环依赖：KeywordIndexService 构造依赖本类，仅引擎切换校验/重建时使用 */
     private final KeywordIndexService keywordIndexService;
@@ -77,7 +77,7 @@ public class ConfigService {
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public ConfigService(ConfigMapper configMapper, AppProperties properties, Environment environment,
-                         StringRedisTemplate redisTemplate, RedisProperties redisProperties,
+                         RedisUtil redisUtil, RedisProperties redisProperties,
                          @org.springframework.context.annotation.Lazy KeywordIndexService keywordIndexService,
                          ConfigCryptoService crypto,
                          com.wenqu.ai.config.ConfigSchemaService schema,
@@ -85,7 +85,7 @@ public class ConfigService {
         this.configMapper = configMapper;
         this.properties = properties;
         this.environment = environment;
-        this.redisTemplate = redisTemplate;
+        this.redisUtil = redisUtil;
         this.redisProperties = redisProperties;
         this.keywordIndexService = keywordIndexService;
         this.crypto = crypto;
@@ -527,7 +527,7 @@ public class ConfigService {
     /** 本地保存后广播（其他实例订阅刷新；Redis 异常不影响保存结果） */
     private void publishConfigChanged() {
         try {
-            redisTemplate.convertAndSend(CONFIG_CHANNEL, "changed");
+            redisUtil.publish(CONFIG_CHANNEL, "changed");
         } catch (Exception e) {
             log.debug("[Config] 配置变更广播失败: {}", e.getMessage());
         }

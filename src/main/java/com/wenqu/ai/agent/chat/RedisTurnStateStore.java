@@ -1,13 +1,13 @@
 package com.wenqu.ai.agent.chat;
 
 import com.wenqu.ai.service.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.Set;
+import java.util.Collection;
 
 /**
  * 轮级互斥的存储实现：Redis 租约 + 启动清理遗留锁。
@@ -32,28 +32,28 @@ public class RedisTurnStateStore implements TurnStateStore {
     private static final Duration TTL = Duration.ofMinutes(130);
 
     private final ReplicaCoordination coordination;
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
 
     public RedisTurnStateStore(ReplicaCoordination coordination,
-                               StringRedisTemplate redis) {
+                               RedisUtil redisUtil) {
         this.coordination = coordination;
-        this.redis = redis;
+        this.redisUtil = redisUtil;
     }
 
     @PostConstruct
     void clearStaleOnStartup() {
         try {
-            Set<String> keys = redis.keys(PREFIX + "*");
+            Collection<String> keys = redisUtil.keys(PREFIX + "*");
             if (keys == null || keys.isEmpty()) return;
             int removed = 0;
             for (String key : keys) {
-                String holder = redis.opsForValue().get(key);
+                String holder = redisUtil.getString(key);
                 if (holder != null && !holder.isBlank()
                         && coordination.held(ReplicaCoordination.REPLICA_KEY + holder)) {
                     continue;   // 持有者副本仍存活：这是正在跑的轮，不能动
                 }
                 // 值为空（刚过期）或持有者已消失（进程死过）：残留，清掉
-                redis.delete(key);
+                redisUtil.deleteObject(key);
                 removed++;
             }
             log.warn("[TURN] 启动清理遗留轮锁 {} 个（{} 个持有者仍存活，保留）",

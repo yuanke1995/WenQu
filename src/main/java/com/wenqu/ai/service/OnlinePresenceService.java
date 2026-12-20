@@ -1,8 +1,8 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.Hashes;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -61,7 +61,7 @@ public class OnlinePresenceService {
     private static final String INDEX_ALL = "wenqu:presence:index";
     private static final String INDEX_TENANT_PREFIX = "wenqu:presence:index:";
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
 
     /** uid|sid → 上次做存活检查的时刻 */
     private final Map<String, Long> checkedAt = new ConcurrentHashMap<>();
@@ -69,8 +69,8 @@ public class OnlinePresenceService {
     private final Map<String, Long> indexedAt = new ConcurrentHashMap<>();
     private final AtomicBoolean redisWarned = new AtomicBoolean();
 
-    public OnlinePresenceService(StringRedisTemplate redis) {
-        this.redis = redis;
+    public OnlinePresenceService(RedisUtil redisUtil) {
+        this.redisUtil = redisUtil;
     }
 
     /**
@@ -98,7 +98,7 @@ public class OnlinePresenceService {
     public void offline(String uid, String sid, String tenantId) {
         if (uid == null || uid.isBlank()) return;
         try {
-            if (sid != null && !sid.isBlank()) redis.delete(sessionKey(uid, sid));
+            if (sid != null && !sid.isBlank()) redisUtil.deleteObject(sessionKey(uid, sid));
             removeFromIndex(uid, tenantId);
         } catch (Exception e) {
             warnOnce(e);
@@ -136,14 +136,14 @@ public class OnlinePresenceService {
         out.put("windowHours", WINDOW.toHours());
         try {
             // 顺手淘汰窗口外的成员：在线列表不靠定时任务，读的时候收一次就够
-            redis.opsForZSet().removeRangeByScore(index, 0, cutoff);
-            Long count = redis.opsForZSet().count(index, cutoff, now + 60_000);
+            redisUtil.zRemoveRangeByScore(index, 0, cutoff);
+            Long count = redisUtil.zCount(index, cutoff, now + 60_000);
             out.put("count", count == null ? 0L : count);
             Map<String, String> users = new LinkedHashMap<>();
             if (uids != null) {
                 for (String uid : uids) {
                     if (uid == null || uid.isBlank()) continue;
-                    Double score = redis.opsForZSet().score(index, uid);
+                    Double score = redisUtil.zScore(index, uid);
                     if (score != null && score >= cutoff) users.put(uid, isoTime(score.longValue()));
                 }
             }
@@ -173,11 +173,11 @@ public class OnlinePresenceService {
         String key = sessionKey(uid, sid);
         try {
             // EXPIRE 返回 0 说明键已不在：要么闲置满 24 小时，要么是还没登记过的新令牌
-            if (Boolean.TRUE.equals(redis.expire(key, WINDOW))) return true;
+            if (redisUtil.expire(key, WINDOW)) return true;
             // 新令牌 / 部署前签发的老令牌：iat 在窗口内就自愈重建，超过窗口一律按过期处理
             long ageMs = issuedAtSeconds <= 0 ? Long.MAX_VALUE : now - issuedAtSeconds * 1000L;
             if (ageMs > WINDOW.toMillis()) return false;
-            redis.opsForValue().set(key, String.valueOf(now), WINDOW);
+            redisUtil.setString(key, String.valueOf(now), WINDOW);
             return true;
         } catch (Exception e) {
             warnOnce(e);
@@ -191,12 +191,12 @@ public class OnlinePresenceService {
         indexedAt.put(uid, now);
         pruneIndexed(now);
         try {
-            redis.opsForZSet().add(INDEX_ALL, uid, now);
-            redis.expire(INDEX_ALL, INDEX_TTL);
+            redisUtil.zAdd(INDEX_ALL, uid, now);
+            redisUtil.expire(INDEX_ALL, INDEX_TTL);
             if (tenantId != null && !tenantId.isBlank()) {
                 String key = INDEX_TENANT_PREFIX + tenantId;
-                redis.opsForZSet().add(key, uid, now);
-                redis.expire(key, INDEX_TTL);
+                redisUtil.zAdd(key, uid, now);
+                redisUtil.expire(key, INDEX_TTL);
             }
         } catch (Exception e) {
             warnOnce(e);
@@ -204,9 +204,9 @@ public class OnlinePresenceService {
     }
 
     private void removeFromIndex(String uid, String tenantId) {
-        redis.opsForZSet().remove(INDEX_ALL, uid);
+        redisUtil.zRemove(INDEX_ALL, uid);
         if (tenantId != null && !tenantId.isBlank()) {
-            redis.opsForZSet().remove(INDEX_TENANT_PREFIX + tenantId, uid);
+            redisUtil.zRemove(INDEX_TENANT_PREFIX + tenantId, uid);
         }
     }
 

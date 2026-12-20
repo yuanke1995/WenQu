@@ -3,11 +3,11 @@ package com.wenqu.ai.service;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.util.RedisUtil;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -47,7 +47,7 @@ public class RateLimitService {
         return Math.max(1, configService.getInt("ratelimit.windowSeconds", WINDOW_SECONDS_DEFAULT));
     }
 
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final ConfigService configService;
 
     private final Cache<String, Bucket> degradedBuckets = CacheBuilder.newBuilder()
@@ -79,18 +79,18 @@ public class RateLimitService {
         String key = PREFIX + pool;
         long count;
         try {
-            Long c = redisTemplate.opsForValue().increment(key);
+            Long c = redisUtil.increment(key);
             if (c == null) {
                 throw new IllegalStateException("Redis 返回空计数");
             }
             count = c;
             if (count == 1) {
-                redisTemplate.expire(key, Duration.ofSeconds(window));
+                redisUtil.expire(key, Duration.ofSeconds(window));
             } else {
                 // 孤儿键自愈：INCR 成功但 EXPIRE 失败的键无 TTL，补设防永久累积
-                Long ttl = redisTemplate.getExpire(key);
-                if (ttl != null && ttl < 0) {
-                    redisTemplate.expire(key, Duration.ofSeconds(window));
+                long ttl = redisUtil.getExpire(key);
+                if (ttl < 0) {
+                    redisUtil.expire(key, Duration.ofSeconds(window));
                 }
             }
             markRedisUp();
@@ -108,8 +108,8 @@ public class RateLimitService {
         if (count > limit) {
             long ttl;
             try {
-                Long t = redisTemplate.getExpire(key);
-                ttl = (t != null && t > 0) ? t : window;
+                long t = redisUtil.getExpire(key);
+                ttl = t > 0 ? t : window;
             } catch (Exception e) {
                 ttl = window;
             }

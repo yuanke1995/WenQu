@@ -8,12 +8,11 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.OpsCheckupReportMapper;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.OpsCheckupReport;
+import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.RedisCallback;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -56,7 +55,7 @@ public class OpsCheckupService {
     private static final String GROUP_CHAIN = "问答链路";
 
     private final JdbcTemplate jdbc;
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
     private final AuditService audit;
     private final KeywordIndexService keywordIndex;
     private final AppProperties properties;
@@ -248,9 +247,9 @@ public class OpsCheckupService {
     private Check checkRedis() {
         long t = System.currentTimeMillis();
         try {
-            String pong = redis.execute((RedisCallback<String>) c -> c.ping());
+            String pong = redisUtil.ping();
             if (!"PONG".equals(pong)) throw new IllegalStateException("ping 返回 " + pong);
-            Properties mem = redis.execute((RedisCallback<Properties>) c -> c.info("memory"));
+            Properties mem = redisUtil.info("memory");
             String used = mem == null ? "?" : String.valueOf(mem.getProperty("used_memory_human", "?")).trim();
             return new Check("redis", GROUP_DEPS, "Redis（运行态与协调态）", "ok",
                     "在线，内存占用 " + used + "；启动期硬依赖：Redis 不在线后端起不来",

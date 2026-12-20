@@ -1,6 +1,7 @@
 package com.wenqu.ai.agent.chat;
 
 import com.wenqu.ai.service.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
@@ -41,8 +42,9 @@ class RedisTurnStateStoreLocalTest {
         redis.afterPropertiesSet();
         flushDb(redis);
 
-        ReplicaCoordination coordination = new ReplicaCoordination(redis);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        RedisUtil redisUtil = new RedisUtil(null, redis);
+        ReplicaCoordination coordination = new ReplicaCoordination(redisUtil, factory);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         assertThat(store.tryAcquire("local-s1")).isTrue();
         assertThat(store.tryAcquire("local-s1")).as("同一会话第二轮必须被拒").isFalse();
@@ -51,13 +53,13 @@ class RedisTurnStateStoreLocalTest {
 
         // 持有者副本已消失（无 wenqu:replica: 存活键）→ 判为残留并清掉
         redis.opsForValue().set("wenqu:turn:in-flight:local-stale", "gone-node#dead");
-        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
+        new RedisTurnStateStore(coordination, redisUtil).clearStaleOnStartup();
         assertThat(redis.hasKey("wenqu:turn:in-flight:local-stale")).as("启动清理遗留锁").isFalse();
 
         // 持有者副本仍存活 → 那是别的副本正在跑的轮，不能动
         redis.opsForValue().set("wenqu:turn:in-flight:local-live", "live-node#alive");
         redis.opsForValue().set("wenqu:replica:live-node#alive", "live-node#alive");
-        new RedisTurnStateStore(coordination, redis).clearStaleOnStartup();
+        new RedisTurnStateStore(coordination, redisUtil).clearStaleOnStartup();
         assertThat(redis.hasKey("wenqu:turn:in-flight:local-live")).as("存活副本的轮锁必须保留").isTrue();
 
         flushDb(redis);

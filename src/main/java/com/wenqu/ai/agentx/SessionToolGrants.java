@@ -5,8 +5,8 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -34,12 +34,12 @@ public class SessionToolGrants {
 
     private static final String PREFIX = "wenqu:toolgrant:";
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
     private final SessionService sessionService;
     private final ConfigService configService;
 
-    public SessionToolGrants(StringRedisTemplate redis, SessionService sessionService, ConfigService configService) {
-        this.redis = redis;
+    public SessionToolGrants(RedisUtil redisUtil, SessionService sessionService, ConfigService configService) {
+        this.redisUtil = redisUtil;
         this.sessionService = sessionService;
         this.configService = configService;
     }
@@ -80,8 +80,8 @@ public class SessionToolGrants {
         if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()) return;
         String key = key(scopeKey);
         try {
-            redis.opsForSet().add(key, toolName);
-            redis.expire(key, ttl());
+            redisUtil.setAdd(key, toolName);
+            redisUtil.expire(key, ttl());
             log.info("[GRANT] 本会话放行: scope={} tool={}", scopeKey, toolName);
         } catch (RuntimeException e) {
             log.warn("[FAIL-LOUD] 会话级放行写入 Redis 失败（下一次调用会重新询问） scope={} tool={}: {}",
@@ -92,7 +92,7 @@ public class SessionToolGrants {
     public boolean allowed(String scopeKey, String toolName) {
         if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()) return false;
         try {
-            return Boolean.TRUE.equals(redis.opsForSet().isMember(key(scopeKey), toolName));
+            return Boolean.TRUE.equals(redisUtil.setIsMember(key(scopeKey), toolName));
         } catch (RuntimeException e) {
             // 读失败按未放行处理：多问一次，不会多放一次
             log.warn("[FAIL-LOUD] 会话级放行读取失败（按未放行处理） scope={} tool={}: {}",
@@ -105,7 +105,7 @@ public class SessionToolGrants {
     public Set<String> list(String scopeKey) {
         if (scopeKey == null || scopeKey.isBlank()) return Set.of();
         try {
-            Set<String> members = redis.opsForSet().members(key(scopeKey));
+            Set<String> members = redisUtil.setMembers(key(scopeKey));
             return members == null ? Set.of() : new LinkedHashSet<>(members);
         } catch (RuntimeException e) {
             log.warn("[FAIL-LOUD] 会话级放行清单读取失败 scope={}: {}", scopeKey, e.toString());
@@ -116,7 +116,7 @@ public class SessionToolGrants {
     public void revoke(String scopeKey, String toolName) {
         if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()) return;
         try {
-            redis.opsForSet().remove(key(scopeKey), toolName);
+            redisUtil.setRemove(key(scopeKey), toolName);
             log.info("[GRANT] 撤销本会话放行: scope={} tool={}", scopeKey, toolName);
         } catch (RuntimeException e) {
             log.warn("[FAIL-LOUD] 会话级放行撤销失败 scope={} tool={}: {}", scopeKey, toolName, e.toString());
@@ -133,7 +133,7 @@ public class SessionToolGrants {
     public void clear(String scopeKey) {
         if (scopeKey == null || scopeKey.isBlank()) return;
         try {
-            redis.delete(key(scopeKey));
+            redisUtil.deleteObject(key(scopeKey));
         } catch (RuntimeException e) {
             log.warn("[FAIL-LOUD] 会话级放行清理失败 scope={}: {}", scopeKey, e.toString());
         }

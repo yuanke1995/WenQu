@@ -2,11 +2,11 @@ package com.wenqu.ai.executor;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.util.RedisUtil;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
@@ -153,7 +153,7 @@ public class ExecutorRegistry {
     public record Paired(Device device, String token) {
     }
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
     private final String replicaId;
     private final Map<String, Device> devices = new ConcurrentHashMap<>();
     /** 本副本发起、正在等待结果的调用；future 只存在于这个进程里。 */
@@ -202,8 +202,8 @@ public class ExecutorRegistry {
         }
     }
 
-    public ExecutorRegistry(StringRedisTemplate redis) {
-        this.redis = redis;
+    public ExecutorRegistry(RedisUtil redisUtil) {
+        this.redisUtil = redisUtil;
         this.replicaId = resolveReplicaId();
     }
 
@@ -238,7 +238,7 @@ public class ExecutorRegistry {
     @PreDestroy
     void stop() {
         try {
-            redis.delete(REPLICA_KEY + replicaId);
+            redisUtil.deleteObject(REPLICA_KEY + replicaId);
         } catch (Exception e) {
             log.warn("[EXECUTOR] 注销副本租约失败（交给 TTL）: {}", e.getMessage());
         }
@@ -248,7 +248,7 @@ public class ExecutorRegistry {
 
     private void refreshReplicaLease() {
         try {
-            redis.opsForValue().set(REPLICA_KEY + replicaId, "1", Duration.ofMillis(REPLICA_TTL_MS));
+            redisUtil.setString(REPLICA_KEY + replicaId, "1", Duration.ofMillis(REPLICA_TTL_MS));
         } catch (Exception e) {
             log.warn("[EXECUTOR] 副本租约续期失败: {}", e.getMessage());
         }
@@ -265,7 +265,7 @@ public class ExecutorRegistry {
         devices.put(id, device);
         // 登记不等于在线：只有执行器发起轮询/心跳才更新在线键
         try {
-            redis.delete(ONLINE_KEY + id);
+            redisUtil.deleteObject(ONLINE_KEY + id);
         } catch (Exception e) {
             log.warn("[EXECUTOR] 清理在线键失败: {}", e.getMessage());
         }
@@ -294,7 +294,7 @@ public class ExecutorRegistry {
             }
         }
         try {
-            return Boolean.TRUE.equals(redis.hasKey(ONLINE_KEY + executorId));
+            return Boolean.TRUE.equals(redisUtil.hasKey(ONLINE_KEY + executorId));
         } catch (Exception e) {
             log.warn("[EXECUTOR] 在线状态查询失败（按离线处理）: {}", e.getMessage());
             return false;
@@ -305,7 +305,7 @@ public class ExecutorRegistry {
     public void heartbeat(String executorId) {
         if (executorId == null) return;
         try {
-            redis.opsForValue().set(ONLINE_KEY + executorId, replicaId, Duration.ofMillis(ONLINE_WINDOW_MS));
+            redisUtil.setString(ONLINE_KEY + executorId, replicaId, Duration.ofMillis(ONLINE_WINDOW_MS));
         } catch (Exception e) {
             log.warn("[EXECUTOR] 在线键刷新失败: {}", e.getMessage());
         }
@@ -314,8 +314,8 @@ public class ExecutorRegistry {
     public void unregister(String executorId) {
         devices.remove(executorId);
         try {
-            redis.delete(ONLINE_KEY + executorId);
-            redis.delete(QUEUE_KEY + executorId);
+            redisUtil.deleteObject(ONLINE_KEY + executorId);
+            redisUtil.deleteObject(QUEUE_KEY + executorId);
         } catch (Exception e) {
             log.warn("[EXECUTOR] 清理设备 Redis 键失败: {}", e.getMessage());
         }
@@ -382,11 +382,11 @@ public class ExecutorRegistry {
             meta.put("acked", "0");
             meta.put("attempts", "0");
             meta.put("dispatchedAt", "0");
-            redis.opsForHash().putAll(CALL_KEY + call.id, meta);
-            redis.expire(CALL_KEY + call.id, CALL_TTL);
+            redisUtil.hashPutAll(CALL_KEY + call.id, meta);
+            redisUtil.expire(CALL_KEY + call.id, CALL_TTL);
             // 等待方租约：owner 活着才续期；重启后过期，执行器 ack 会被拒，调用不会执行
-            redis.opsForValue().set(WAITING_KEY + call.id, replicaId, Duration.ofMillis(WAITING_TTL_MS));
-            Long queued = redis.execute(ENQUEUE, List.of(QUEUE_KEY + executorId),
+            redisUtil.setString(WAITING_KEY + call.id, replicaId, Duration.ofMillis(WAITING_TTL_MS));
+            Long queued = redisUtil.execute(ENQUEUE, List.of(QUEUE_KEY + executorId),
                     call.payload().toJSONString(), String.valueOf(QUEUE_CAPACITY));
             if (queued == null || queued == 0L) {
                 pending.remove(call.id, call);
@@ -429,7 +429,7 @@ public class ExecutorRegistry {
         while (System.currentTimeMillis() < until) {
             String raw;
             try {
-                raw = redis.opsForList().rightPop(queue);
+                raw = redisUtil.listRightPop(queue);
             } catch (Exception e) {
                 log.warn("[EXECUTOR] 轮询 Redis 队列失败: {}", e.getMessage());
                 throw new IllegalStateException("执行器队列不可用", e);
@@ -464,11 +464,11 @@ public class ExecutorRegistry {
                 continue;
             }
             long attempts = asLong(meta.get("attempts")) + 1;
-            redis.opsForHash().put(CALL_KEY + id, "dispatchedAt", String.valueOf(System.currentTimeMillis()));
-            redis.opsForHash().put(CALL_KEY + id, "attempts", String.valueOf(attempts));
-            redis.opsForHash().put(CALL_KEY + id, "acked", "0");
-            redis.opsForHash().put(CALL_KEY + id, "ackCapable", ackCapable ? "1" : "0");
-            redis.expire(CALL_KEY + id, CALL_TTL);
+            redisUtil.hashPut(CALL_KEY + id, "dispatchedAt", String.valueOf(System.currentTimeMillis()));
+            redisUtil.hashPut(CALL_KEY + id, "attempts", String.valueOf(attempts));
+            redisUtil.hashPut(CALL_KEY + id, "acked", "0");
+            redisUtil.hashPut(CALL_KEY + id, "ackCapable", ackCapable ? "1" : "0");
+            redisUtil.expire(CALL_KEY + id, CALL_TTL);
             Map<String, Object> args = o.getJSONObject("args") == null
                     ? Map.of() : o.getJSONObject("args");
             return new Call(id, o.getString("executorId"), owner, o.getString("op"), args,
@@ -490,9 +490,9 @@ public class ExecutorRegistry {
         if (!ownerAlive(meta.get("owner"))) return false;
         long deadline = asLong(meta.get("deadline"));
         if (deadline > 0 && System.currentTimeMillis() >= deadline) return false;
-        if (!Boolean.TRUE.equals(redis.hasKey(WAITING_KEY + callId))) return false;
-        redis.opsForHash().put(CALL_KEY + callId, "acked", "1");
-        redis.expire(CALL_KEY + callId, CALL_TTL);
+        if (!Boolean.TRUE.equals(redisUtil.hasKey(WAITING_KEY + callId))) return false;
+        redisUtil.hashPut(CALL_KEY + callId, "acked", "1");
+        redisUtil.expire(CALL_KEY + callId, CALL_TTL);
         return true;
     }
 
@@ -507,10 +507,10 @@ public class ExecutorRegistry {
         if (executorId != null && !executorId.equals(meta.get("executorId"))) return false;
         if ("completed".equals(meta.get("status"))) return false;
         String owner = meta.get("owner");
-        redis.opsForHash().put(CALL_KEY + callId, "status", "completed");
-        redis.opsForHash().put(CALL_KEY + callId, "completedAt", String.valueOf(System.currentTimeMillis()));
-        redis.expire(CALL_KEY + callId, CALL_TTL);
-        redis.delete(WAITING_KEY + callId);
+        redisUtil.hashPut(CALL_KEY + callId, "status", "completed");
+        redisUtil.hashPut(CALL_KEY + callId, "completedAt", String.valueOf(System.currentTimeMillis()));
+        redisUtil.expire(CALL_KEY + callId, CALL_TTL);
+        redisUtil.deleteObject(WAITING_KEY + callId);
 
         Call local = pending.remove(callId);
         if (local != null) {
@@ -523,8 +523,8 @@ public class ExecutorRegistry {
         msg.put("data", result.data());
         msg.put("code", result.code());
         msg.put("message", result.message());
-        redis.opsForList().leftPush(RESULTS_KEY + owner, msg.toJSONString());
-        redis.expire(RESULTS_KEY + owner, RESULT_TTL);
+        redisUtil.listLeftPush(RESULTS_KEY + owner, msg.toJSONString());
+        redisUtil.expire(RESULTS_KEY + owner, RESULT_TTL);
         return true;
     }
 
@@ -543,8 +543,8 @@ public class ExecutorRegistry {
             msg.put("ok", false);
             msg.put("code", "E_TIMEOUT");
             msg.put("message", reason);
-            redis.opsForList().leftPush(RESULTS_KEY + owner, msg.toJSONString());
-            redis.expire(RESULTS_KEY + owner, RESULT_TTL);
+            redisUtil.listLeftPush(RESULTS_KEY + owner, msg.toJSONString());
+            redisUtil.expire(RESULTS_KEY + owner, RESULT_TTL);
         }
         return true;
     }
@@ -554,7 +554,7 @@ public class ExecutorRegistry {
     private void resultPump() {
         try {
             for (;;) {
-                String raw = redis.opsForList().rightPop(RESULTS_KEY + replicaId);
+                String raw = redisUtil.listRightPop(RESULTS_KEY + replicaId);
                 if (raw == null) return;
                 JSONObject msg = JSON.parseObject(raw);
                 String callId = msg.getString("callId");
@@ -602,20 +602,20 @@ public class ExecutorRegistry {
                     continue;
                 }
                 // owner 活着：续等待方租约；这是执行器 ack 放行的依据
-                redis.expire(WAITING_KEY + call.id, Duration.ofMillis(WAITING_TTL_MS));
+                redisUtil.expire(WAITING_KEY + call.id, Duration.ofMillis(WAITING_TTL_MS));
                 if ("1".equals(meta.get("acked"))) continue;
                 // 旧 agent 不会 ack：不按 ack 超时重投，否则会重复执行；等它自己回结果或到 deadline
                 if (!"1".equals(meta.getOrDefault("ackCapable", "0"))) continue;
                 long dispatchedAt = asLong(meta.get("dispatchedAt"));
                 if (dispatchedAt > 0 && now - dispatchedAt >= ACK_TIMEOUT_MS) {
-                    Long queued = redis.execute(ENQUEUE, List.of(QUEUE_KEY + call.executorId),
+                    Long queued = redisUtil.execute(ENQUEUE, List.of(QUEUE_KEY + call.executorId),
                             call.payload().toJSONString(), String.valueOf(QUEUE_CAPACITY));
                     if (queued == null || queued == 0L) {
                         pending.remove(call.id, call);
                         cancelMeta(call.id, "执行器繁忙");
                         call.future.complete(Result.fail("E_BUSY", "本机执行器繁忙，请稍后重试"));
                     } else {
-                        redis.opsForHash().put(CALL_KEY + call.id, "dispatchedAt", "0");
+                        redisUtil.hashPut(CALL_KEY + call.id, "dispatchedAt", "0");
                         log.warn("[EXECUTOR] 调用 {} 未收到 ack，已重新入队", call.id);
                     }
                 }
@@ -629,10 +629,10 @@ public class ExecutorRegistry {
 
     private Map<String, String> callMeta(String callId) {
         try {
-            Map<Object, Object> raw = redis.opsForHash().entries(CALL_KEY + callId);
+            Map<String, String> raw = redisUtil.hashEntries(CALL_KEY + callId);
             if (raw == null || raw.isEmpty()) return null;
             Map<String, String> out = new LinkedHashMap<>();
-            raw.forEach((k, v) -> out.put(String.valueOf(k), v == null ? "" : String.valueOf(v)));
+            raw.forEach((k, v) -> out.put(k, v == null ? "" : v));
             return out;
         } catch (Exception e) {
             log.warn("[EXECUTOR] 读取调用元数据失败 call={}: {}", callId, e.getMessage());
@@ -643,7 +643,7 @@ public class ExecutorRegistry {
     private boolean ownerAlive(String owner) {
         if (owner == null || owner.isBlank()) return false;
         try {
-            return Boolean.TRUE.equals(redis.hasKey(REPLICA_KEY + owner));
+            return Boolean.TRUE.equals(redisUtil.hasKey(REPLICA_KEY + owner));
         } catch (Exception e) {
             return false;
         }
@@ -651,10 +651,10 @@ public class ExecutorRegistry {
 
     private void cancelMeta(String callId, String reason) {
         try {
-            redis.opsForHash().put(CALL_KEY + callId, "status", "cancelled");
-            redis.opsForHash().put(CALL_KEY + callId, "cancelReason", reason == null ? "" : reason);
-            redis.expire(CALL_KEY + callId, CALL_TTL);
-            redis.delete(WAITING_KEY + callId);
+            redisUtil.hashPut(CALL_KEY + callId, "status", "cancelled");
+            redisUtil.hashPut(CALL_KEY + callId, "cancelReason", reason == null ? "" : reason);
+            redisUtil.expire(CALL_KEY + callId, CALL_TTL);
+            redisUtil.deleteObject(WAITING_KEY + callId);
         } catch (Exception e) {
             log.warn("[EXECUTOR] 取消调用元数据失败 call={}: {}", callId, e.getMessage());
         }

@@ -1,9 +1,9 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -33,7 +33,7 @@ public class ShareBudgetService {
     private static final int DEFAULT_DAILY_TURNS_PER_VISITOR = 0;
     private static final long DEFAULT_DAILY_TOKENS = 0L;
 
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final ConfigService configService;
 
     /**
@@ -73,8 +73,8 @@ public class ShareBudgetService {
         if (tokenLimit <= 0) return;
         String key = tokenKey(shareId, LocalDate.now().toString());
         try {
-            Long v = redisTemplate.opsForValue().increment(key, tokens);
-            if (v != null && v == tokens) redisTemplate.expire(key, Duration.ofHours(26));
+            Long v = redisUtil.increment(key, tokens);
+            if (v != null && v == tokens) redisUtil.expire(key, Duration.ofHours(26));
         } catch (Exception e) {
             log.warn("[SHARE-BUDGET] token 累加失败（不影响本轮） share={}: {}", shareId, e.toString());
         }
@@ -82,7 +82,7 @@ public class ShareBudgetService {
 
     private Long readTokenUsed(String shareId, String day) {
         try {
-            String v = redisTemplate.opsForValue().get(tokenKey(shareId, day));
+            String v = redisUtil.getString(tokenKey(shareId, day));
             return v == null || v.isBlank() ? 0L : Long.parseLong(v);
         } catch (Exception e) {
             log.warn("[SHARE-BUDGET] token 额度读取失败（按 fail-closed 拒绝） share={}: {}", shareId, e.toString());
@@ -97,9 +97,9 @@ public class ShareBudgetService {
     private void incr(String key, int limit, String refusal) {
         String k = PREFIX + key;
         try {
-            Long count = redisTemplate.opsForValue().increment(k);
+            Long count = redisUtil.increment(k);
             if (count == null) throw new IllegalStateException("Redis 返回空计数");
-            if (count == 1) redisTemplate.expire(k, Duration.ofHours(26));
+            if (count == 1) redisUtil.expire(k, Duration.ofHours(26));
             if (count > limit) {
                 log.info("[SHARE-BUDGET] 触发游客日额度 key={} count={}/{}", key, count, limit);
                 throw new BizException(429, refusal);

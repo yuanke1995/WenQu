@@ -1,9 +1,9 @@
 package com.wenqu.ai.agentx.team;
 
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.util.RedisUtil;
 import io.agentscope.harness.agent.bus.BusEntry;
 import io.agentscope.harness.agent.bus.MessageBus;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -38,11 +38,11 @@ public class WenquRedisMessageBus implements MessageBus {
         void wake(String userId, String sessionId, String agentId);
     }
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redisUtil;
     private final AtomicReference<WakeupHandler> wakeupHandler = new AtomicReference<>();
 
-    public WenquRedisMessageBus(StringRedisTemplate redis) {
-        this.redis = redis;
+    public WenquRedisMessageBus(RedisUtil redisUtil) {
+        this.redisUtil = redisUtil;
     }
 
     /** 注册唤醒承接器（问答侧在启动时绑定；未绑定时唤醒只入队、等下一轮被 InboxMiddleware 读到）。 */
@@ -55,8 +55,8 @@ public class WenquRedisMessageBus implements MessageBus {
     @Override
     public Mono<String> queuePush(String key, Map<String, Object> payload) {
         return Mono.fromCallable(() -> {
-            redis.opsForList().rightPush(key, JSON.toJSONString(payload));
-            Long seq = redis.opsForValue().increment(key + ":seq");
+            redisUtil.listRightPush(key, JSON.toJSONString(payload));
+            Long seq = redisUtil.increment(key + ":seq");
             return seq == null ? UUID.randomUUID().toString() : String.valueOf(seq);
         });
     }
@@ -67,7 +67,7 @@ public class WenquRedisMessageBus implements MessageBus {
             List<BusEntry> out = new ArrayList<>();
             int cap = maxCount <= 0 ? 100 : maxCount;
             for (int i = 0; i < cap; i++) {
-                String raw = redis.opsForList().leftPop(key);
+                String raw = redisUtil.listLeftPop(key);
                 if (raw == null) break;
                 out.add(new BusEntry(UUID.randomUUID().toString(), parse(raw)));
             }
@@ -78,15 +78,15 @@ public class WenquRedisMessageBus implements MessageBus {
     @Override
     public Mono<Void> queueDelete(String key) {
         return Mono.fromRunnable(() -> {
-            redis.delete(key);
-            redis.delete(key + ":seq");
+            redisUtil.deleteObject(key);
+            redisUtil.deleteObject(key + ":seq");
         });
     }
 
     @Override
     public Mono<Boolean> queuePeek(String key) {
         return Mono.fromCallable(() -> {
-            Long size = redis.opsForList().size(key);
+            Long size = redisUtil.listSize(key);
             return size != null && size > 0;
         });
     }
@@ -96,12 +96,12 @@ public class WenquRedisMessageBus implements MessageBus {
     @Override
     public Mono<String> logAppend(String key, Map<String, Object> payload, int maxLen) {
         return Mono.fromCallable(() -> {
-            Long seq = redis.opsForValue().increment(key + ":seq");
+            Long seq = redisUtil.increment(key + ":seq");
             String id = seq == null ? UUID.randomUUID().toString() : String.valueOf(seq);
             String envelope = JSON.toJSONString(Map.of("id", id, "p", payload));
-            redis.opsForList().rightPush(key, envelope);
+            redisUtil.listRightPush(key, envelope);
             if (maxLen > 0) {
-                redis.opsForList().trim(key, -maxLen, -1);
+                redisUtil.listTrim(key, -maxLen, -1);
             }
             return id;
         });
@@ -110,7 +110,7 @@ public class WenquRedisMessageBus implements MessageBus {
     @Override
     public Mono<List<BusEntry>> logRead(String key, String since, int maxCount) {
         return Mono.fromCallable(() -> {
-            List<String> raw = redis.opsForList().range(key, 0, -1);
+            List<String> raw = redisUtil.listRange(key);
             if (raw == null) return List.of();
             long cursor = parseLong(since, 0L);
             int cap = maxCount <= 0 ? 100 : maxCount;
@@ -130,8 +130,8 @@ public class WenquRedisMessageBus implements MessageBus {
     @Override
     public Mono<Void> logTrim(String key) {
         return Mono.fromRunnable(() -> {
-            redis.delete(key);
-            redis.delete(key + ":seq");
+            redisUtil.deleteObject(key);
+            redisUtil.deleteObject(key + ":seq");
         });
     }
 
@@ -139,7 +139,7 @@ public class WenquRedisMessageBus implements MessageBus {
 
     @Override
     public Mono<Void> publish(String key, Map<String, Object> payload) {
-        return Mono.fromRunnable(() -> redis.convertAndSend(key, JSON.toJSONString(payload)));
+        return Mono.fromRunnable(() -> redisUtil.publish(key, JSON.toJSONString(payload)));
     }
 
     @Override

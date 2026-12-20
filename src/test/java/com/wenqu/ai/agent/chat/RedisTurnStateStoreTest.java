@@ -1,9 +1,8 @@
 package com.wenqu.ai.agent.chat;
 
 import com.wenqu.ai.service.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 
 import java.time.Duration;
 import java.util.LinkedHashSet;
@@ -22,13 +21,12 @@ import static org.mockito.Mockito.when;
 class RedisTurnStateStoreTest {
 
     private final ReplicaCoordination coordination = mock(ReplicaCoordination.class);
-    private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
-    private final ValueOperations<String, String> values = mock(ValueOperations.class);
+    private final RedisUtil redisUtil = mock(RedisUtil.class);
 
     @Test
     void tryAcquireDelegatesToLease() {
         when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(true);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         assertTrue(store.tryAcquire("s1"));
     }
@@ -36,43 +34,41 @@ class RedisTurnStateStoreTest {
     @Test
     void acquireFailureIsReturnedAsHeld() {
         when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(false);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         assertFalse(store.tryAcquire("s1"));
     }
 
     @Test
     void startupClearsLocksWhoseHolderIsGone() {
-        when(redis.opsForValue()).thenReturn(values);
-        when(redis.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("k1", "k2"));
-        when(values.get("k1")).thenReturn("dead-node#aaa");
-        when(values.get("k2")).thenReturn(null);
+        when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("k1", "k2"));
+        when(redisUtil.getString("k1")).thenReturn("dead-node#aaa");
+        when(redisUtil.getString("k2")).thenReturn(null);
         when(coordination.held("wenqu:replica:dead-node#aaa")).thenReturn(false);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         store.clearStaleOnStartup();
 
-        verify(redis).delete("k1");
-        verify(redis).delete("k2");
+        verify(redisUtil).deleteObject("k1");
+        verify(redisUtil).deleteObject("k2");
     }
 
     @Test
     void startupKeepsLocksHeldByLiveReplica() {
-        when(redis.opsForValue()).thenReturn(values);
-        when(redis.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("live"));
-        when(values.get("live")).thenReturn("node-b#bbb");
+        when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("live"));
+        when(redisUtil.getString("live")).thenReturn("node-b#bbb");
         when(coordination.held("wenqu:replica:node-b#bbb")).thenReturn(true);
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         store.clearStaleOnStartup();
 
-        verify(redis, never()).delete("live");
+        verify(redisUtil, never()).deleteObject("live");
     }
 
     @Test
     void emptyRegistryDoesNothing() {
-        when(redis.keys("wenqu:turn:in-flight:*")).thenReturn(ordered());
-        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redis);
+        when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered());
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         store.clearStaleOnStartup();
 
