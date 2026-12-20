@@ -1,26 +1,23 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.dto.QaFeedbackRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.model.Message;
-import com.wenqu.ai.service.QaLogService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.security.Permission;
+import com.wenqu.ai.service.qaapi.QaWebService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
-import com.wenqu.ai.security.Permission;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 问答反馈与数据看板
- * <p>
- * 权限：feedback（普通用户问答链路的一部分，需归属校验）公开；analytics/** 为管理端点（拦截器管理员判定）。
+ * 问答反馈与数据看板。
+ * <p>本类只做 HTTP 路由与请求 DTO 绑定；逻辑在 service.qaapi.QaWebService。
  *
  * @author yuanke
  */
@@ -30,32 +27,15 @@ import com.wenqu.ai.security.Permission;
 @Tag(name = "反馈与看板", description = "回答反馈、数据统计看板")
 public class QaController {
 
-    private final QaLogService qaLogService;
-    private final com.wenqu.ai.service.DashboardService dashboardService;
-    private final MessageMapper messageMapper;
-    private final SessionService sessionService;
+    private final QaWebService webService;
 
     @Operation(summary = "提交回答反馈", description = "对 AI 回答进行 👍👎 评价，可选填写反馈文本（仅能评价本人会话内的消息）")
     @Permission("chat:use")
     @PostMapping("/feedback")
     public ResultJson feedback(
             @Parameter(description = "{\"messageId\": \"消息ID\", \"rating\": 1|0, \"feedbackText\": \"可选反馈文本\"}")
-            @RequestBody Map<String, Object> body,
-            HttpServletRequest httpRequest) {
-        String messageId = body.get("messageId") == null ? null : String.valueOf(body.get("messageId"));
-        if (messageId == null || messageId.isBlank()) {
-            throw new BizException("缺少 messageId");
-        }
-        int rating = body.get("rating") == null ? 0 : Integer.parseInt(String.valueOf(body.get("rating")));
-        String text = body.get("feedbackText") == null ? null : String.valueOf(body.get("feedbackText"));
-        // 归属校验：只能评价本人会话内的消息（防用他人 messageId 灌反馈/探测）
-        Message msg = messageMapper.selectByIdIgnoreDeleted(messageId);
-        if (msg == null) {
-            throw new BizException(404, "消息不存在或已过撤销期");
-        }
-        sessionService.assertOwned(msg.getSessionId(), RequestUser.uid());
-        qaLogService.feedback(messageId, rating, text);
-        return ResultJson.ok("感谢反馈");
+            @RequestBody QaFeedbackRequest body) {
+        return webService.feedback(body);
     }
 
     @Operation(summary = "差评样本列表", description = "👎 样本按时间倒序（含问题/回答摘要/反馈说明/引用块），供看板反馈回流：加入评估集或补知识块")
@@ -64,7 +44,7 @@ public class QaController {
     public ResultJson badCases(
             @Parameter(description = "返回上限（默认 50，最大 100）")
             @RequestParam(value = "limit", required = false, defaultValue = "50") Integer limit) {
-        return ResultJson.ok(qaLogService.listBadCases(limit));
+        return webService.badCases(limit);
     }
 
     @Operation(summary = "看板统计",
@@ -75,7 +55,7 @@ public class QaController {
     public ResultJson analytics(
             @Parameter(description = "统计范围（天）：7 / 30 / 90；0=全部")
             @RequestParam(value = "range", required = false, defaultValue = "30") Integer range) {
-        return ResultJson.ok(dashboardService.summary(range));
+        return webService.analytics(range);
     }
 
     @Operation(summary = "待办闭环队列",
@@ -85,7 +65,7 @@ public class QaController {
     public ResultJson actions(
             @Parameter(description = "统计范围（天）：7 / 30 / 90；0=全部")
             @RequestParam(value = "range", required = false, defaultValue = "30") Integer range) {
-        return ResultJson.ok(dashboardService.actions(range));
+        return webService.actions(range);
     }
 
     @Operation(summary = "看板阈值告警",
@@ -93,6 +73,6 @@ public class QaController {
     @Permission("stats:read")
     @GetMapping("/analytics/alerts")
     public ResultJson alerts() {
-        return ResultJson.ok(dashboardService.alerts());
+        return webService.alerts();
     }
 }

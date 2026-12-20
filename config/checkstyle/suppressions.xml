@@ -104,11 +104,7 @@
     <suppress files="[\\/]config[\\/]UserContextInterceptor\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
 
     <!-- controller -->
-    <suppress files="[\\/]controller[\\/]ApiKeyController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]IdentityAdminController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]ManualController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]McpController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
-    <suppress files="[\\/]controller[\\/]MenuController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]RoleController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]SandboxToolCallbackController\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ScimController\.java\z" checks="ClassFanOutComplexity"/>
@@ -314,11 +310,11 @@
 
     <!-- 字段声明处写全限定类名：以下 89 个存量文件按「类名」豁免（清单实测生成）。
          不按规则 id 全局豁免，否则这条规则对新代码也失效；新文件写全限定名会被拦下。 -->
-    <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ApiKeyController|AuthController|ChatAttachmentController|ChatHistorySummaryController|ChatIdentityController)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:ChatMessageGroupController|ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|AuthController|ChatAttachmentController|ChatHistorySummaryController|ChatIdentityController)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpsCheckupService)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderReferenceReplaceService|QaController|RbacSeedRunner)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationService|OidcController|OpsCheckupService)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderReferenceReplaceService|RbacSeedRunner)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:RoleController|RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionService|SessionWorkspaceService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:SubAgentBranchRuntime|TenantOpenInviteService|TenantService|TraceController|UsageStatsController|UsageStatsService|UserContextInterceptor|WebPushController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:WebSearchTools|WenquAgentxTools|WenquSkillRepository|WenquTeamGateway|WorkflowEngine)\.java"/>

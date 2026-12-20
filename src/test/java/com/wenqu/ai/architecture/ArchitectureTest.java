@@ -64,16 +64,7 @@ class ArchitectureTest {
         assertRatchet(
                 dependentsOn("..controller..", "..mapper..", c -> c.getSimpleName().endsWith("Controller")),
                 Set.of(
-                        "ApiKeyController",
-                        "ChatMessageGroupController",
-                        "IdentityAdminController",
-                        "MailController",
-                        "ManualController",
-                        "McpController",
-                        "MenuController",
-                        "NotificationController",
-                        "OpenApiMeController",
-                        "QaController"));
+                        "McpController"));
     }
 
     @Test
