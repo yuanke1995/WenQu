@@ -11,9 +11,10 @@ import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantInvite;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.TenantContext;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -32,14 +33,14 @@ import java.util.regex.Pattern;
  * <p>一次性短链：管理员生成链接 → 对方匿名打开 → 填账号密码即落本租户。
  * token 只存 SHA-256，明文只在生成时返回一次（与对外 API Key 同一口径）。
  *
- * <p>并发名额用「先 CAS 占名额、创建失败再归还」：两笔同时点同一条一次性链接，
- * 只有一笔能占到 {@code used_count}，另一笔当场收到「已用尽」，不会出现两个账号都建成。
+ * <p>接受邀请的顺序「占名额 → 建账号 → 授角色 → 置用尽」收进一个事务：任一步失败整体回滚，
+ * 名额不会白耗（替代旧的 releaseSlot 补偿）。占名额的 CAS 仍在事务内先做，两笔同时点同一条
+ * 一次性链接只有一笔占到 {@code used_count}，另一笔当场「已用尽」，不会建成两个账号。
  *
  * @author yuanke
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class TenantInviteService {
 
     /** 登录账号：与成员管理同口径的宽松集合（不含空白与路径字符） */
@@ -53,6 +54,22 @@ public class TenantInviteService {
     private final UserRoleService userRoleService;
     private final AuthService authService;
     private final AuditService audit;
+    /** 只包住「占名额 + 建号授角色 + 置用尽」的多表写；login 与 audit 在事务外。 */
+    private final TransactionTemplate tx;
+
+    public TenantInviteService(TenantInviteMapper inviteMapper, TenantMapper tenantMapper,
+                               UserMapper userMapper, TenantService tenantService,
+                               UserRoleService userRoleService, AuthService authService,
+                               AuditService audit, PlatformTransactionManager txManager) {
+        this.inviteMapper = inviteMapper;
+        this.tenantMapper = tenantMapper;
+        this.userMapper = userMapper;
+        this.tenantService = tenantService;
+        this.userRoleService = userRoleService;
+        this.authService = authService;
+        this.audit = audit;
+        this.tx = new TransactionTemplate(txManager);
+    }
 
     /**
      * 生成邀请（租户管理员）。
@@ -176,7 +193,9 @@ public class TenantInviteService {
 
     /**
      * 接受邀请：建账号落本租户，直接签发登录令牌。
-     * <p>顺序：占名额 → 建账号 → 登录；建账号失败时归还名额，不会白耗一次一次性链接。
+     * <p>「占名额 → 建号授角色 → 置用尽」同一事务：任一步失败整体回滚，名额自动归还
+     * （不再需要补偿），也不会留下「账号建了但没角色」或「名额耗了却没账号」的中间态。
+     * 登录令牌签发与审计在事务外。
      */
     public Map<String, Object> accept(String token, String uid, String username, String password, String email) {
         TenantInvite inv = requireInvite(token);
@@ -190,29 +209,25 @@ public class TenantInviteService {
         }
         authService.hashNewPassword(password);   // 先按平台密码策略校验，避免占完名额才发现密码不合规
 
-        int claimed = inviteMapper.update(null, new LambdaUpdateWrapper<TenantInvite>()
-                .eq(TenantInvite::getId, inv.getId())
-                .eq(TenantInvite::getStatus, "active")
-                .apply("(max_uses = 0 or used_count < max_uses)")
-                .setSql("used_count = used_count + 1"));
-        if (claimed == 0) throw new BizException("该邀请已被使用完毕或已失效");
-
-        try {
-            createUserInTenant(u, username, password, inv, mail);
-        } catch (RuntimeException e) {
-            releaseSlot(inv.getId());
-            throw e;
-        }
-        // 用满即置 exhausted（不限次数的邀请不置）
-        if (inv.getMaxUses() != null && inv.getMaxUses() > 0) {
-            TenantInvite patch = new TenantInvite();
-            patch.setId(inv.getId());
-            patch.setStatus("exhausted");
-            inviteMapper.update(patch, new LambdaUpdateWrapper<TenantInvite>()
+        tx.executeWithoutResult(status -> {
+            int claimed = inviteMapper.update(null, new LambdaUpdateWrapper<TenantInvite>()
                     .eq(TenantInvite::getId, inv.getId())
                     .eq(TenantInvite::getStatus, "active")
-                    .apply("used_count >= max_uses"));
-        }
+                    .apply("(max_uses = 0 or used_count < max_uses)")
+                    .setSql("used_count = used_count + 1"));
+            if (claimed == 0) throw new BizException("该邀请已被使用完毕或已失效");
+            createUserInTenant(u, username, password, inv, mail);
+            // 用满即置 exhausted（不限次数的邀请不置）
+            if (inv.getMaxUses() != null && inv.getMaxUses() > 0) {
+                TenantInvite patch = new TenantInvite();
+                patch.setId(inv.getId());
+                patch.setStatus("exhausted");
+                inviteMapper.update(patch, new LambdaUpdateWrapper<TenantInvite>()
+                        .eq(TenantInvite::getId, inv.getId())
+                        .eq(TenantInvite::getStatus, "active")
+                        .apply("used_count >= max_uses"));
+            }
+        });
         audit.record("[AUDIT] 接受租户邀请 租户={} 成员={} 邀请={}", inv.getTenantId(), u, inv.getId());
         Map<String, Object> out = authService.login(u, password);
         out.put("tenant", inv.getTenantId());
@@ -254,21 +269,6 @@ public class TenantInviteService {
         });
         tenantService.invalidate(uid);
         com.wenqu.ai.config.UserContextInterceptor.evict(uid);
-    }
-
-    private void releaseSlot(String inviteId) {
-        try {
-            inviteMapper.update(null, new LambdaUpdateWrapper<TenantInvite>()
-                    .eq(TenantInvite::getId, inviteId)
-                    .setSql("used_count = case when used_count > 0 then used_count - 1 else 0 end"));
-            inviteMapper.update(null, new LambdaUpdateWrapper<TenantInvite>()
-                    .eq(TenantInvite::getId, inviteId)
-                    .eq(TenantInvite::getStatus, "exhausted")
-                    .apply("used_count < max_uses")
-                    .set(TenantInvite::getStatus, "active"));
-        } catch (Exception e) {
-            log.warn("[TENANT-INVITE] 归还邀请名额失败 id={}: {}", inviteId, e.toString());
-        }
     }
 
     /** 按 token 取有效邀请；过期当场落库标记（列表与再次打开都显示 expired） */
