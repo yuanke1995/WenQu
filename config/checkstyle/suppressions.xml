@@ -118,7 +118,6 @@
     <suppress files="[\\/]controller[\\/]MarketController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]McpController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]MenuController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]OpenAiEmbeddingsController\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]controller[\\/]OpsController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ProjectController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ProviderController\.java\z" checks="ClassFanOutComplexity"/>

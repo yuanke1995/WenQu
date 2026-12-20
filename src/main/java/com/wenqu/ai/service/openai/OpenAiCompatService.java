@@ -5,7 +5,6 @@ import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.config.SecurityConfig;
 import com.wenqu.ai.service.AgentService;
 import com.wenqu.ai.service.ApiKeyService;
 import com.wenqu.ai.service.ChatService;
@@ -18,8 +17,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.LinkedHashMap;
@@ -72,7 +69,7 @@ public class OpenAiCompatService {
             return bad(e.getMessage());
         }
         String uid = RequestUser.uid();
-        String apiKeyId = apiKeyIdOf();
+        String apiKeyId = OpenAiCompatProtocol.requestApiKeyId();
         // scope 闸（Key 通道）：问答能力需 chat scope；登录态不受 scope 约束
         apiKeyService.requireScope(apiKeyId, ApiKeyService.SCOPE_CHAT);
         rateLimitService.checkRateLimit("chat", uid);
@@ -126,7 +123,7 @@ public class OpenAiCompatService {
             return bad(e.getMessage());
         }
         String uid = RequestUser.uid();
-        String apiKeyId = apiKeyIdOf();
+        String apiKeyId = OpenAiCompatProtocol.requestApiKeyId();
         // scope 闸（Key 通道）：Responses 与 chat/completions 同属问答能力
         apiKeyService.requireScope(apiKeyId, ApiKeyService.SCOPE_CHAT);
         rateLimitService.checkRateLimit("chat", uid);
@@ -398,16 +395,6 @@ public class OpenAiCompatService {
             sessionService.deleteSession(uid, sessionId);
         } catch (Exception ignored) {
         }
-    }
-
-    /** 当前请求经 API Key 通道时取 Key id；JWT 通道为 null。 */
-    private String apiKeyIdOf() {
-        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
-        if (attrs == null) {
-            return null;
-        }
-        Object v = attrs.getAttribute(SecurityConfig.ATTR_API_KEY_ID, RequestAttributes.SCOPE_REQUEST);
-        return v == null ? null : String.valueOf(v);
     }
 
     private ResponseEntity<?> bad(String message) {

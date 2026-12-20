@@ -3,8 +3,11 @@ package com.wenqu.ai.service.openai;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.config.SecurityConfig;
 import com.wenqu.ai.openapi.RequestIdFilter;
 import com.wenqu.ai.util.UntrustedContent;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -354,6 +357,16 @@ public final class OpenAiCompatProtocol {
         u.put("total_tokens", usage == null ? 0 : usage.getOrDefault("total_tokens", 0));
         out.put("usage", u);
         return out;
+    }
+
+    /** 当前请求经 API Key 通道时取 Key id；JWT 通道或无请求上下文时为 null。 */
+    public static String requestApiKeyId() {
+        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs == null) {
+            return null;
+        }
+        Object v = attrs.getAttribute(SecurityConfig.ATTR_API_KEY_ID, RequestAttributes.SCOPE_REQUEST);
+        return v == null ? null : String.valueOf(v);
     }
 
     /** 生成 chat completion 的随机 id（前缀 chatcmpl-，24 位十六进制）。 */
