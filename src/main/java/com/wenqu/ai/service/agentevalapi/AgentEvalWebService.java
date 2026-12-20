@@ -8,7 +8,20 @@ import com.wenqu.ai.dto.AgentEvalGenerateRequest;
 import com.wenqu.ai.dto.AgentEvalRunRequest;
 import com.wenqu.ai.dto.AgentEvalSuiteRequest;
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.model.AgentEvalRun;
 import com.wenqu.ai.service.AgentEvalService;
+import com.wenqu.ai.vo.agenteval.AgentEvalBaselineVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCancelVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCaseMutationVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCompareVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalGateVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalGenerateVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunDetailVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunPageVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSuiteDetailVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSuiteVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSummaryVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -22,27 +35,28 @@ public class AgentEvalWebService {
 
     private final AgentEvalService agentEvalService;
 
-    public ResultJson summary() {
+    public ResultJson<AgentEvalSummaryVo> summary() {
         return ResultJson.ok(agentEvalService.summary());
     }
 
-    public ResultJson suite(String agentId) {
+    public ResultJson<AgentEvalSuiteDetailVo> suite(String agentId) {
         return safe(() -> agentEvalService.suiteDetail(agentId));
     }
 
-    public ResultJson saveSuite(String agentId, AgentEvalSuiteRequest body) {
-        return safe(() -> agentEvalService.saveSuite(agentId, body == null ? null : body.toMap()));
+    public ResultJson<AgentEvalSuiteVo> saveSuite(String agentId, AgentEvalSuiteRequest body) {
+        return safe(() -> AgentEvalSuiteVo.from(
+                agentEvalService.saveSuite(agentId, body == null ? null : body.toMap())));
     }
 
-    public ResultJson mutateCases(String agentId, AgentEvalCasesRequest body) {
+    public ResultJson<AgentEvalCaseMutationVo> mutateCases(String agentId, AgentEvalCasesRequest body) {
         return safe(() -> agentEvalService.mutateCases(agentId, body == null ? null : body.toJson()));
     }
 
-    public ResultJson generateCases(String agentId, AgentEvalGenerateRequest body) {
+    public ResultJson<AgentEvalGenerateVo> generateCases(String agentId, AgentEvalGenerateRequest body) {
         return safe(() -> agentEvalService.generateFromSessions(agentId, body == null ? null : body.toJson()));
     }
 
-    public ResultJson startRun(String agentId, AgentEvalRunRequest body) {
+    public ResultJson<AgentEvalRunVo> startRun(String agentId, AgentEvalRunRequest body) {
         return safe(() -> {
             List<String> caseIds = null;
             if (body != null && body.getCaseIds() instanceof List<?> list) {
@@ -53,23 +67,24 @@ public class AgentEvalWebService {
                     && (Boolean.TRUE.equals(body.getAllowSideEffects())
                     || "true".equalsIgnoreCase(String.valueOf(body.getAllowSideEffects())));
             Integer revision = parseInteger(body == null ? null : body.getRevision());
-            return agentEvalService.startRun(agentId, trigger, caseIds, allowSideEffects, revision);
+            AgentEvalRun run = agentEvalService.startRun(agentId, trigger, caseIds, allowSideEffects, revision);
+            return AgentEvalRunVo.from(run);
         });
     }
 
-    public ResultJson runs(String agentId, int page, int size) {
+    public ResultJson<AgentEvalRunPageVo> runs(String agentId, int page, int size) {
         return safe(() -> agentEvalService.runsOf(agentId, page, size));
     }
 
-    public ResultJson run(String runId) {
+    public ResultJson<AgentEvalRunDetailVo> run(String runId) {
         return safe(() -> agentEvalService.runDetail(runId));
     }
 
-    public ResultJson cancelRun(String runId) {
+    public ResultJson<AgentEvalCancelVo> cancelRun(String runId) {
         return safe(() -> agentEvalService.cancelRun(runId));
     }
 
-    public ResultJson setBaseline(String agentId, AgentEvalBaselineRequest body) {
+    public ResultJson<AgentEvalBaselineVo> setBaseline(String agentId, AgentEvalBaselineRequest body) {
         return safe(() -> {
             String runId = body == null || body.getRunId() == null ? null : String.valueOf(body.getRunId());
             if (runId == null || runId.isBlank()) throw new BizException("缺少 runId");
@@ -77,19 +92,19 @@ public class AgentEvalWebService {
         });
     }
 
-    public ResultJson compare(String agentId, String runA, String runB) {
+    public ResultJson<AgentEvalCompareVo> compare(String agentId, String runA, String runB) {
         return safe(() -> agentEvalService.compare(agentId, runA, runB));
     }
 
-    public ResultJson gate(String agentId) {
+    public ResultJson<AgentEvalGateVo> gate(String agentId) {
         return safe(() -> agentEvalService.gateStatus(agentId));
     }
 
-    public ResultJson gateCheck(String agentId, AgentEvalGateRequest payload) {
+    public ResultJson<AgentEvalGateVo> gateCheck(String agentId, AgentEvalGateRequest payload) {
         return safe(() -> agentEvalService.gateCheck(agentId, payload == null ? null : payload.toMap()));
     }
 
-    private static ResultJson safe(Supplier<Object> action) {
+    private static <T> ResultJson<T> safe(Supplier<T> action) {
         try {
             return ResultJson.ok(action.get());
         } catch (BizException e) {

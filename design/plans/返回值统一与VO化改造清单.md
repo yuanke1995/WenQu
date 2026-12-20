@@ -209,10 +209,14 @@
 - [x] Checkstyle 校准：响应 VO 包（`com.wenqu.ai.vo.*`）加入 `ClassFanOutComplexity.excludedPackages`。理由：该指标量的是「协作者数量」，record 数据载体无行为；若计入，任何做响应 VO 化的服务都会被迫加文件级白名单，等于用闸门惩罚正确做法。同时记录 Checkstyle 9.3 的 `excludedPackages` **不递归**、必须逐个子包列出的坑。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 43 个响应快照（空库总览/集合/用例/运行/报告/治理、生成评估集、用例增删改导入导出、差评回流、异步运行启动、run-auto、答案评测、同步运行、各类错误分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R07 [P1] 智能体评测域
-- [ ] 范围：`AgentEvalController` 13 端点（全裸 ResultJson）；`AgentEvalService`(12 Map 方法) 及 `AgentEvalScorer` 响应面。
-- [ ] VO：`AgentEvalSuiteVo`、`AgentEvalCaseVo`、`AgentEvalRunVo`、`AgentEvalRunDetailVo`、`AgentEvalResultVo`、`AgentEvalGateVo`、`AgentEvalCompareVo`、`AgentEvalSummaryVo`、`AgentEvalGenerateVo`。
-- [ ] 验收：suite/读写用例/生成/运行/取消/基线/对比/门禁全链。
+### R07 [P1] 智能体评测域 ✅ 已完成 2026-12-20（`PENDING`）
+- [x] 范围：`AgentEvalController` 13 端点（全裸 ResultJson）；`AgentEvalService`(12 Map 方法) 及 `AgentEvalScorer` 响应面。
+- [x] VO：`AgentEvalSuiteVo`、`AgentEvalCaseVo`、`AgentEvalRunVo`、`AgentEvalRunDetailVo`、`AgentEvalResultVo`、`AgentEvalGateVo`、`AgentEvalCompareVo`、`AgentEvalSummaryVo`、`AgentEvalGenerateVo`。
+- [x] 验收：suite/读写用例/生成/运行/取消/基线/对比/门禁全链。
+
+- [x] 落地：新增 `vo.agenteval` 24 个 VO；`AgentEvalService` 的套件详情/用例维护/采样生成/运行历史/运行详情/取消/基线/对比/门禁/总览全改 VO，套件/用例/运行/结果三个实体直出改为 VO（字段逐一保留）；`AgentEvalWebService` 与 `AgentEvalController` 13 端点补齐泛型。
+- [x] 形状要点（快照抓出两轮）：① 门禁 `thresholdRate` 为 null 时也必须出现 → 该字段单独标 `ALWAYS`，其余字段 `NON_NULL`；② 总览行 `agentIcon/suite/caseCount` 恒出、`lastRun/deltaRate/runningRun` 有值才出 → 前三个无注解、后三个单独 `NON_NULL`；③ 总览「最近回归」带 `agentName` 而门禁 lastRun 不带 → 拆 `AgentEvalRecentRunVo`；④ 对比 `avgTokens` 原为 double（曾误写 Long，编译期即拦下）。
+- [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 20 个响应快照（总览空/有数据、套件无/有、门禁五态分支、用例批量维护、采样生成、启动运行、运行历史、门禁保存前检查、各类 404 分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
 ### R08 [P1] 知识库 / 检索 / 图谱域
 - [ ] 范围：`KnowledgeBaseController` 22 端点（21 ResultJson + 1 导出例外）、`KnowledgeController` 8、`KbApiController` 6、`GraphController` 11、`RetrievalDebugController` 1；`kbadmin/*`（Query 10 / Param 3 / Command 7）、`kbapi/*`（Query 4 / Views 3）、`knowledge/*`（Query 3 / Search）、`KbInsightsService`(9)、`GraphRagService`(13)、`graphapi/GraphWebService`(11)、`RetrievalDebugHitViews`(3)。

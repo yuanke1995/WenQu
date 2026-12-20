@@ -16,6 +16,30 @@ import com.wenqu.ai.mapper.QaFeedbackMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentEvalCase;
 import com.wenqu.ai.model.AgentEvalResult;
+import com.wenqu.ai.vo.agenteval.AgentEvalBaselineVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCancelVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCaseMutationVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCaseVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCompareCountsVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCompareMetricsVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCompareRowVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalCompareVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalGateVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalGenerateVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRecentRunVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalResultVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunBriefVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunDetailVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunPageVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalRunningVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSuiteBriefVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSuiteDetailVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSuiteVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSummaryRowVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalSummaryVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalTodoVo;
+import com.wenqu.ai.vo.agenteval.AgentEvalTrendPointVo;
 import com.wenqu.ai.model.AgentEvalRun;
 import com.wenqu.ai.model.AgentEvalSuite;
 import com.wenqu.ai.model.Message;
@@ -90,16 +114,15 @@ public class AgentEvalService {
     }
 
     /** 套件与用例清单（评测集 Tab）；可读校验与其他读端点同源——不可见的智能体一律 404，不回落空套件 */
-    public Map<String, Object> suiteDetail(String agentId) {
+    public AgentEvalSuiteDetailVo suiteDetail(String agentId) {
         mustReadable(agentId);
         AgentEvalSuite suite = suiteOf(agentId);
         List<AgentEvalCase> cases = suite == null ? List.of() : casesOf(suite.getId(), null);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("suite", suite);
-        out.put("cases", cases);
-        out.put("caseCount", cases.size());
-        out.put("refTitles", refTitlesOf(cases));
-        return out;
+        return new AgentEvalSuiteDetailVo(
+                AgentEvalSuiteVo.from(suite),
+                cases.stream().map(AgentEvalCaseVo::from).toList(),
+                cases.size(),
+                refTitlesOf(cases));
     }
 
     /** 创建/更新套件设置（门槛/通过分/启停/名称）；首个用例建议走 cases 接口 */
@@ -140,7 +163,7 @@ public class AgentEvalService {
     }
 
     /** 批量用例维护：{add:[...], update:[...], delete:[ids]}，一端点收口（前端评测集 Tab 增删改） */
-    public Map<String, Object> mutateCases(String agentId, JSONObject body) {
+    public AgentEvalCaseMutationVo mutateCases(String agentId, JSONObject body) {
         AgentEvalSuite suite = mustSuite(agentId);
         Map<String, Object> out = new LinkedHashMap<>();
         int added = 0;
@@ -188,11 +211,7 @@ public class AgentEvalService {
                 }
             }
         }
-        out.put("added", added);
-        out.put("updated", updated);
-        out.put("deleted", deleted);
-        out.put("caseCount", casesOf(suite.getId(), null).size());
-        return out;
+        return new AgentEvalCaseMutationVo(added, updated, deleted, casesOf(suite.getId(), null).size());
     }
 
     /**
@@ -201,7 +220,7 @@ public class AgentEvalService {
      * 采样落 pending 待复核（不自动参与运行/门禁），并存原轮回答快照供复核对照——
      * 依赖上文的半截话题与长任务题由人工在复核时丢弃，不做词表启发式。
      */
-    public Map<String, Object> generateFromSessions(String agentId, JSONObject body) {
+    public AgentEvalGenerateVo generateFromSessions(String agentId, JSONObject body) {
         AgentEvalSuite suite = mustSuite(agentId);
         int maxCases = Math.max(1, ConfigDefaults.AGENT_EVAL_MAX_CASES);
         int count = Math.min(Math.max(1, body == null ? 10 : body.getIntValue("count", 10)), maxCases);
@@ -268,11 +287,7 @@ public class AgentEvalService {
             existingQuestions.add(norm);
             added++;
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("added", added);
-        out.put("requested", count);
-        out.put("caseCount", casesOf(suite.getId(), null).size());
-        return out;
+        return new AgentEvalGenerateVo(added, count, casesOf(suite.getId(), null).size());
     }
 
     // ==================== 运行 ====================
@@ -357,7 +372,7 @@ public class AgentEvalService {
     }
 
     /** 运行历史（分页，McpController 同款手工 offset 口径） */
-    public Map<String, Object> runsOf(String agentId, int page, int size) {
+    public AgentEvalRunPageVo runsOf(String agentId, int page, int size) {
         mustReadable(agentId);
         long total = runMapper.selectCount(new LambdaQueryWrapper<AgentEvalRun>()
                 .eq(AgentEvalRun::getAgentId, agentId));
@@ -367,30 +382,24 @@ public class AgentEvalService {
                 .eq(AgentEvalRun::getAgentId, agentId)
                 .orderByDesc(AgentEvalRun::getCreateTime)
                 .last("LIMIT " + ((p - 1) * s) + "," + s));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", total);
-        out.put("page", p);
-        out.put("size", s);
-        out.put("rows", rows);
-        return out;
+        return new AgentEvalRunPageVo(total, p, s, rows.stream().map(AgentEvalRunVo::from).toList());
     }
 
     /** 单次运行详情（逐条结果 + 期望引用标题对照，供失败展开直接看「为什么」） */
-    public Map<String, Object> runDetail(String runId) {
+    public AgentEvalRunDetailVo runDetail(String runId) {
         AgentEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         mustReadable(run.getAgentId());
         List<AgentEvalResult> results = resultMapper.selectList(new LambdaQueryWrapper<AgentEvalResult>()
                 .eq(AgentEvalResult::getRunId, runId).orderByAsc(AgentEvalResult::getCreateTime));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("run", run);
-        out.put("results", results);
-        out.put("done", results.size());
-        out.put("running", "running".equals(run.getStatus()));
         // 期望引用标题对照（失败展开卡显示「未命中」的书名而不是裸 ID）：知识块与文档分开查
-        out.put("refTitles", refTitlesOf(caseMapper.selectList(new LambdaQueryWrapper<AgentEvalCase>()
-                .eq(AgentEvalCase::getAgentId, run.getAgentId()))));
-        return out;
+        return new AgentEvalRunDetailVo(
+                AgentEvalRunVo.from(run),
+                results.stream().map(AgentEvalResultVo::from).toList(),
+                results.size(),
+                "running".equals(run.getStatus()),
+                refTitlesOf(caseMapper.selectList(new LambdaQueryWrapper<AgentEvalCase>()
+                        .eq(AgentEvalCase::getAgentId, run.getAgentId()))));
     }
 
     /** 期望引用 ID→标题对照（运行详情与评测集复核视图共用）；拿不到标题回落裸 ID */
@@ -418,7 +427,7 @@ public class AgentEvalService {
     }
 
     /** 取消运行：置标记 + 叫停在跑题；运行不在本实例时把残留 running 行就地收口 */
-    public Map<String, Object> cancelRun(String runId) {
+    public AgentEvalCancelVo cancelRun(String runId) {
         AgentEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         if (!RequestUser.uid().equals(run.getCreatedBy())) mustManageable(run.getAgentId());
@@ -432,16 +441,13 @@ public class AgentEvalService {
             run.setFinishedAt(LocalDateTime.now());
             runMapper.updateById(run);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("cancelled", true);
-        out.put("runId", runId);
-        return out;
+        return new AgentEvalCancelVo(true, runId);
     }
 
     // ==================== 对比 ====================
 
     /** 两次运行对比（plan §6.4 口径：两次运行逐用例对比，不比较绝对版本配置） */
-    public Map<String, Object> compare(String agentId, String runAId, String runBId) {
+    public AgentEvalCompareVo compare(String agentId, String runAId, String runBId) {
         mustReadable(agentId);
         AgentEvalRun a = runMapper.selectById(runAId);
         AgentEvalRun b = runMapper.selectById(runBId);
@@ -455,7 +461,7 @@ public class AgentEvalService {
         caseIds.addAll(ra.keySet());
         caseIds.addAll(rb.keySet());
 
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<AgentEvalCompareRowVo> rows = new ArrayList<>();
         int worse = 0;
         int better = 0;
         int onlyBFailed = 0;
@@ -486,24 +492,21 @@ public class AgentEvalService {
                 verdict = "flat";
             }
             if (!"flat".equals(verdict) && !"removed".equals(verdict)) changed++;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("caseId", cid);
-            row.put("question", (y != null ? y : x).getQuestion());
-            row.put("aScore", sa);
-            row.put("bScore", sb);
-            row.put("delta", delta);
-            row.put("aPassed", aPassed);
-            row.put("bPassed", bPassed);
-            row.put("verdict", verdict);
-            row.put("note", y != null && y.getFailureReason() != null ? y.getFailureReason()
-                    : (x != null && x.getFailureReason() != null ? x.getFailureReason() : null));
-            rows.add(row);
+            rows.add(new AgentEvalCompareRowVo(
+                    cid,
+                    (y != null ? y : x).getQuestion(),
+                    sa,
+                    sb,
+                    delta,
+                    aPassed,
+                    bPassed,
+                    verdict,
+                    y != null && y.getFailureReason() != null ? y.getFailureReason()
+                            : (x != null && x.getFailureReason() != null ? x.getFailureReason() : null)));
         }
         rows.sort((r1, r2) -> {
-            Double d1 = (Double) r1.get("delta");
-            Double d2 = (Double) r2.get("delta");
-            double v1 = d1 == null ? -999 : d1;
-            double v2 = d2 == null ? -999 : d2;
+            double v1 = r1.delta() == null ? -999 : r1.delta();
+            double v2 = r2.delta() == null ? -999 : r2.delta();
             return Double.compare(v1, v2);   // 掉分最多的排最前（最该看的在前）
         });
 
@@ -515,29 +518,21 @@ public class AgentEvalService {
         else if (rbRate > raRate + 0.01) conclusion = "本版整体变好";
         else conclusion = "整体持平";
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runA", a);
-        out.put("runB", b);
-        // 指标可空（评判不可用的运行没有综合分、失败运行没有耗时）——Map.of 不吃 null，
-        // 这里必须用允许 null 的 LinkedHashMap。
-        Map<String, Object> metrics = new LinkedHashMap<>();
-        metrics.put("passRateA", raRate);
-        metrics.put("passRateB", rbRate);
-        metrics.put("avgScoreA", a.getAvgScore());
-        metrics.put("avgScoreB", b.getAvgScore());
-        metrics.put("avgLatencyA", a.getAvgLatencyMs());
-        metrics.put("avgLatencyB", b.getAvgLatencyMs());
-        metrics.put("avgTokensA", perCaseTokens(a));
-        metrics.put("avgTokensB", perCaseTokens(b));
-        out.put("metrics", metrics);
-        out.put("rows", rows);
-        out.put("counts", Map.of("changed", changed, "worse", worse, "better", better, "onlyBFailed", onlyBFailed));
-        out.put("conclusion", conclusion);
-        return out;
+        // 指标可空（评判不可用的运行没有综合分、失败运行没有耗时）
+        AgentEvalCompareMetricsVo metrics = new AgentEvalCompareMetricsVo(
+                raRate, rbRate, a.getAvgScore(), b.getAvgScore(),
+                a.getAvgLatencyMs(), b.getAvgLatencyMs(), perCaseTokens(a), perCaseTokens(b));
+        return new AgentEvalCompareVo(
+                AgentEvalRunVo.from(a),
+                AgentEvalRunVo.from(b),
+                metrics,
+                rows,
+                new AgentEvalCompareCountsVo(changed, worse, better, onlyBFailed),
+                conclusion);
     }
 
     /** 设为基线：把指定成功运行标记为该智能体「较上版」的比较锚点（落在最近一次成功运行上） */
-    public Map<String, Object> setBaseline(String agentId, String runId) {
+    public AgentEvalBaselineVo setBaseline(String agentId, String runId) {
         // 基线是评测数据，不动智能体；与「运行回归」同口径按可读判，否则内置「问渠」跑完也设不了基线
         mustReadable(agentId);
         AgentEvalRun target = runMapper.selectById(runId);
@@ -549,59 +544,51 @@ public class AgentEvalService {
         if (latest == null) throw new BizException("该智能体还没有成功运行，无法设基线");
         latest.setBaselineRunId(runId);
         runMapper.updateById(latest);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("baselineRunId", runId);
-        out.put("appliedToRunId", latest.getId());
-        return out;
+        return new AgentEvalBaselineVo(runId, latest.getId());
     }
 
     // ==================== 门禁 ====================
 
     /** 门禁状态（列表与详情共用判据，编辑器保存前查询同源） */
-    public Map<String, Object> gateStatus(String agentId) {
+    public AgentEvalGateVo gateStatus(String agentId) {
         mustReadable(agentId);
         return gateOf(agentId);
     }
 
     /** 保存前检查：门禁状态 + 本次保存的字段级 diff（不落任何数据）。门禁恒为提示档：只弹检查不拦保存。 */
-    public Map<String, Object> gateCheck(String agentId, Map<String, Object> payload) {
+    public AgentEvalGateVo gateCheck(String agentId, Map<String, Object> payload) {
         mustManageable(agentId);
-        Map<String, Object> out = gateOf(agentId);
-        out.put("changes", agentService.diffForGate(agentId, payload));
-        return out;
+        AgentEvalGateVo g = gateOf(agentId);
+        return new AgentEvalGateVo(g.hasSuite(), g.thresholdRate(), g.agentVersion(), g.gate(),
+                g.caseCount(), g.lastRun(), g.runningRun(), g.severe(),
+                agentService.diffForGate(agentId, payload));
     }
 
     /** 门禁推导核心：五态判据（plan §3.2 表） */
-    private Map<String, Object> gateOf(String agentId) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    private AgentEvalGateVo gateOf(String agentId) {
         AgentEvalSuite suite = suiteOf(agentId);
-        out.put("hasSuite", suite != null);
-        out.put("thresholdRate", suite == null ? null : suite.getThresholdRate());
+        boolean hasSuite = suite != null;
+        Double thresholdRate = suite == null ? null : suite.getThresholdRate();
         int version = agentService.currentVersionNumber(agentId);
-        out.put("agentVersion", version);
 
         AgentEvalRun running = latestRun(agentId, "running");
         if (running != null) {
             long done = resultMapper.selectCount(new LambdaQueryWrapper<AgentEvalResult>()
                     .eq(AgentEvalResult::getRunId, running.getId()));
-            out.put("gate", "running");
-            out.put("runningRun", Map.of("id", running.getId(), "done", done, "total", running.getTotal()));
-            return out;
+            return new AgentEvalGateVo(hasSuite, thresholdRate, version, "running", null, null,
+                    new AgentEvalRunningVo(running.getId(), done, running.getTotal()), null, null);
         }
         if (suite == null) {
-            out.put("gate", "none");
-            return out;
+            return new AgentEvalGateVo(false, null, version, "none", null, null, null, null, null);
         }
         AgentEvalRun last = latestRun(agentId, "succeeded");
-        out.put("caseCount", casesOf(suite.getId(), 1).size());
+        int caseCount = casesOf(suite.getId(), 1).size();
         if (last == null) {
-            out.put("gate", "unevaluated");
-            return out;
+            return new AgentEvalGateVo(true, thresholdRate, version, "unevaluated", caseCount, null, null, null, null);
         }
-        out.put("lastRun", runBrief(last));
+        AgentEvalRunBriefVo lastRun = runBrief(last);
         if (last.getAgentVersion() != null && version > last.getAgentVersion()) {
-            out.put("gate", "changed");
-            return out;
+            return new AgentEvalGateVo(true, thresholdRate, version, "changed", caseCount, lastRun, null, null, null);
         }
         boolean severe = resultMapper.selectCount(new LambdaQueryWrapper<AgentEvalResult>()
                 .eq(AgentEvalResult::getRunId, last.getId())
@@ -610,20 +597,19 @@ public class AgentEvalService {
         double threshold = suite.getThresholdRate() == null ? 80 : suite.getThresholdRate();
         Double rate = last.getPassRate();
         boolean ok = rate != null && rate >= threshold && !severe;
-        out.put("gate", ok ? "pass" : "below");
-        out.put("severe", severe);
-        return out;
+        return new AgentEvalGateVo(true, thresholdRate, version, ok ? "pass" : "below", caseCount, lastRun,
+                null, severe, null);
     }
 
     // ==================== 总览 ====================
 
     /** 评测总览：可见智能体逐行门禁状态 + 汇总统计 + 近 6 周趋势 + 最近回归 */
-    public Map<String, Object> summary() {
+    public AgentEvalSummaryVo summary() {
         List<Agent> agents = agentService.list().stream().filter(agentService::readable).toList();
         LocalDateTime weekStart = LocalDateTime.now().minus(Duration.ofDays(7));
         LocalDateTime sixWeeksAgo = LocalDateTime.now().minus(Duration.ofDays(42));
 
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<AgentEvalSummaryRowVo> rows = new ArrayList<>();
         Map<String, Integer> dist = new LinkedHashMap<>();
         for (String k : new String[]{"pass", "changed", "below", "none", "unevaluated", "running"}) dist.put(k, 0);
         int belowCount = 0;
@@ -631,73 +617,66 @@ public class AgentEvalService {
         int rateCount = 0;
         double prevRateSum = 0;
         int prevRateCount = 0;
-        List<Map<String, Object>> todos = new ArrayList<>();
+        List<AgentEvalTodoVo> todos = new ArrayList<>();
 
         for (Agent a : agents) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("agentId", a.getId());
-            row.put("agentName", a.getName());
-            row.put("agentIcon", a.getIcon());
-            row.put("isBuiltin", a.getIsBuiltin());
-            row.put("agentVersion", agentService.currentVersionNumber(a.getId()));
-            Map<String, Object> gate = gateOf(a.getId());
-            String status = String.valueOf(gate.get("gate"));
-            row.put("gate", gate);
+            int agentVersion = agentService.currentVersionNumber(a.getId());
+            AgentEvalGateVo gate = gateOf(a.getId());
+            String status = gate.gate();
             dist.merge(status, 1, Integer::sum);
             AgentEvalSuite suite = suiteOf(a.getId());
-            row.put("suite", suite == null ? null : Map.of(
-                    "id", suite.getId(),
-                    // Map.of 不吃 null：套件三设置字段做兜底（saveSuite 会填默认，防手工改库/老行）
-                    "thresholdRate", suite.getThresholdRate() == null ? 80.0 : suite.getThresholdRate(),
-                    "passScore", suite.getPassScore() == null ? 60.0 : suite.getPassScore(),
-                    "enabled", suite.getEnabled() == null ? 1 : suite.getEnabled()));
-            row.put("caseCount", gate.get("caseCount"));
+            // 套件三设置字段做兜底（saveSuite 会填默认，防手工改库/老行）
+            AgentEvalSuiteBriefVo suiteBrief = suite == null ? null : new AgentEvalSuiteBriefVo(
+                    suite.getId(),
+                    suite.getThresholdRate() == null ? 80.0 : suite.getThresholdRate(),
+                    suite.getPassScore() == null ? 60.0 : suite.getPassScore(),
+                    suite.getEnabled() == null ? 1 : suite.getEnabled());
+            AgentEvalRunBriefVo lastRun = null;
+            Double deltaRate = null;
             AgentEvalRun last = latestRun(a.getId(), "succeeded");
             if (last != null) {
-                row.put("lastRun", runBrief(last));
+                lastRun = runBrief(last);
                 if (last.getPassRate() != null) {
                     rateSum += last.getPassRate();
                     rateCount++;
                 }
                 AgentEvalRun prev = previousSucceeded(a.getId(), last);
                 if (prev != null && prev.getPassRate() != null && last.getPassRate() != null) {
-                    row.put("deltaRate", round2(last.getPassRate() - prev.getPassRate()));
+                    deltaRate = round2(last.getPassRate() - prev.getPassRate());
                     prevRateSum += prev.getPassRate();
                     prevRateCount++;
                 }
                 if ("below".equals(status)) {
                     belowCount++;
-                    Map<String, Object> todo = new LinkedHashMap<>();
-                    todo.put("agentId", a.getId());
-                    todo.put("agentName", a.getName());
-                    todo.put("kind", "below");
-                    todo.put("text", "低于门槛 · " + AgentEvalScorer.trimNum(last.getPassRate() == null ? 0 : last.getPassRate())
-                            + "% / " + AgentEvalScorer.trimNum(suite.getThresholdRate() == null ? 80 : suite.getThresholdRate()) + "%");
-                    todos.add(todo);
+                    todos.add(new AgentEvalTodoVo(a.getId(), a.getName(), "below",
+                            "低于门槛 · " + AgentEvalScorer.trimNum(last.getPassRate() == null ? 0 : last.getPassRate())
+                                    + "% / " + AgentEvalScorer.trimNum(suite.getThresholdRate() == null ? 80 : suite.getThresholdRate()) + "%"));
                 }
             }
+            AgentEvalRunningVo runningRun = null;
             AgentEvalRun running = latestRun(a.getId(), "running");
             if (running != null) {
                 long done = resultMapper.selectCount(new LambdaQueryWrapper<AgentEvalResult>()
                         .eq(AgentEvalResult::getRunId, running.getId()));
-                row.put("runningRun", Map.of("id", running.getId(), "done", done, "total", running.getTotal()));
+                runningRun = new AgentEvalRunningVo(running.getId(), done, running.getTotal());
             }
             if ("none".equals(status)) {
-                Map<String, Object> todo = new LinkedHashMap<>();
-                todo.put("agentId", a.getId());
-                todo.put("agentName", a.getName());
-                todo.put("kind", "none");
-                todo.put("text", "尚未建立评测集");
-                todos.add(todo);
+                todos.add(new AgentEvalTodoVo(a.getId(), a.getName(), "none", "尚未建立评测集"));
             } else if ("changed".equals(status)) {
-                Map<String, Object> todo = new LinkedHashMap<>();
-                todo.put("agentId", a.getId());
-                todo.put("agentName", a.getName());
-                todo.put("kind", "changed");
-                todo.put("text", "有变更未评测 · v" + row.get("agentVersion"));
-                todos.add(todo);
+                todos.add(new AgentEvalTodoVo(a.getId(), a.getName(), "changed", "有变更未评测 · v" + agentVersion));
             }
-            rows.add(row);
+            rows.add(new AgentEvalSummaryRowVo(
+                    a.getId(),
+                    a.getName(),
+                    a.getIcon(),
+                    a.getIsBuiltin(),
+                    agentVersion,
+                    gate,
+                    suiteBrief,
+                    gate.caseCount(),
+                    lastRun,
+                    deltaRate,
+                    runningRun));
         }
 
         // 本周回归 + 近 6 周趋势（周桶内成功运行的通过率均值）
@@ -711,29 +690,26 @@ public class AgentEvalService {
         }
         long weekRuns = recentAll.stream().filter(r -> r.getCreateTime() != null
                 && r.getCreateTime().isAfter(weekStart)).count();
-        List<Map<String, Object>> trend = weeklyTrend(recentAll, 6);
-        List<Map<String, Object>> recent = new ArrayList<>();
+        List<AgentEvalTrendPointVo> trend = weeklyTrend(recentAll, 6);
+        List<AgentEvalRecentRunVo> recent = new ArrayList<>();
         for (AgentEvalRun r : recentAll) {
             if (recent.size() >= 3) break;
-            Map<String, Object> m = runBrief(r);
-            m.put("agentName", agentNameOf(agents, r.getAgentId()));
-            recent.add(m);
+            recent.add(recentRunBrief(r, agentNameOf(agents, r.getAgentId())));
         }
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("agents", rows);
-        out.put("distribution", dist);
-        out.put("suiteCount", rows.size() - (int) dist.get("none"));
-        out.put("agentCount", rows.size());
-        out.put("belowCount", belowCount);
-        out.put("avgPassRate", rateCount == 0 ? null : round2(rateSum / rateCount));
-        out.put("avgPassRateDelta", rateCount == 0 || prevRateCount == 0 ? null
-                : round2(rateSum / rateCount - prevRateSum / prevRateCount));
-        out.put("weekRuns", weekRuns);
-        out.put("trend", trend);
-        out.put("recentRuns", recent);
-        out.put("todos", todos.size() > 5 ? todos.subList(0, 5) : todos);
-        return out;
+        return new AgentEvalSummaryVo(
+                rows,
+                dist,
+                rows.size() - dist.get("none"),
+                rows.size(),
+                belowCount,
+                rateCount == 0 ? null : round2(rateSum / rateCount),
+                rateCount == 0 || prevRateCount == 0 ? null
+                        : round2(rateSum / rateCount - prevRateSum / prevRateCount),
+                weekRuns,
+                trend,
+                recent,
+                todos.size() > 5 ? todos.subList(0, 5) : todos);
     }
 
     // ==================== 启动清理 ====================
@@ -807,26 +783,43 @@ public class AgentEvalService {
                 .last("LIMIT 1"));
     }
 
-    private Map<String, Object> runBrief(AgentEvalRun r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", r.getId());
-        m.put("status", r.getStatus());
-        m.put("passRate", r.getPassRate());
-        m.put("passed", r.getPassed());
-        m.put("total", r.getTotal());
-        m.put("avgScore", r.getAvgScore());
-        m.put("avgLatencyMs", r.getAvgLatencyMs());
-        m.put("agentVersion", r.getAgentVersion());
-        m.put("agentRevision", r.getAgentRevision());
-        m.put("overrideFingerprint", r.getOverrideFingerprint());
-        m.put("trigger", r.getTriggerKind());
-        m.put("startedAt", r.getStartedAt());
-        m.put("finishedAt", r.getFinishedAt());
-        return m;
+    private AgentEvalRunBriefVo runBrief(AgentEvalRun r) {
+        return new AgentEvalRunBriefVo(
+                r.getId(),
+                r.getStatus(),
+                r.getPassRate(),
+                r.getPassed(),
+                r.getTotal(),
+                r.getAvgScore(),
+                r.getAvgLatencyMs(),
+                r.getAgentVersion(),
+                r.getAgentRevision(),
+                r.getOverrideFingerprint(),
+                r.getTriggerKind(),
+                r.getStartedAt(),
+                r.getFinishedAt());
     }
 
-    private List<Map<String, Object>> weeklyTrend(List<AgentEvalRun> runs, int weeks) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private AgentEvalRecentRunVo recentRunBrief(AgentEvalRun r, String agentName) {
+        return new AgentEvalRecentRunVo(
+                r.getId(),
+                r.getStatus(),
+                r.getPassRate(),
+                r.getPassed(),
+                r.getTotal(),
+                r.getAvgScore(),
+                r.getAvgLatencyMs(),
+                r.getAgentVersion(),
+                r.getAgentRevision(),
+                r.getOverrideFingerprint(),
+                r.getTriggerKind(),
+                r.getStartedAt(),
+                r.getFinishedAt(),
+                agentName);
+    }
+
+    private List<AgentEvalTrendPointVo> weeklyTrend(List<AgentEvalRun> runs, int weeks) {
+        List<AgentEvalTrendPointVo> out = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
         for (int i = weeks - 1; i >= 0; i--) {
             LocalDateTime end = now.minus(Duration.ofDays(7L * i));
@@ -840,10 +833,9 @@ public class AgentEvalService {
                     n++;
                 }
             }
-            Map<String, Object> p = new LinkedHashMap<>();
-            p.put("label", (i == 0) ? "本周" : (i == 1 ? "上周" : i + " 周前"));
-            p.put("value", n == 0 ? null : round2(sum / n));
-            out.add(p);
+            out.add(new AgentEvalTrendPointVo(
+                    (i == 0) ? "本周" : (i == 1 ? "上周" : i + " 周前"),
+                    n == 0 ? null : round2(sum / n)));
         }
         return out;
     }
