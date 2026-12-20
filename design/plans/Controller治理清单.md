@@ -2,6 +2,7 @@
 
 > 状态：待确认（2026-12-20 基线扫描）
 > 执行口径：**一次只做一项 → 本地验证 → 实机验证 → 勾选本清单 → 提交 → 下一项**。
+> 2026-12-20 用户口径更新：**DTO 化与 Bean Validation 并入每个 Controller 项一起改**（不再单列 B 类分阶段）；外部协议端点（OpenAI/SCIM 等）保留 JSON 协议解析为例外。
 > 关联账本：`.zcode/skills/wenqu-dev/references/roadmap.md`「Controller 治理」线。
 
 ## 一、基线（2026-12-20 扫描，HEAD 含 97c0273a / f0f66eef 附近状态）
@@ -61,10 +62,10 @@
 - 遗留发现：input 数组分支同样用 `raw instanceof JSONArray`，在本栈 Jackson 反序列化下实际为 `ArrayList`，数组输入仍报「input 必填」（与 A01 responses 同源，重构保持原行为，另立项修）。
 
 ### A03 RetrievalDebugController
-- [x] 状态：已完成 2026-12-20（`cfae081b`）
+- [x] 状态：已完成 2026-12-20（`cfae081b`；DTO 化 `f09ec718`）
 - 现状：351 行 / 1 端点；整条检索调试链 + `KnowledgeMapper` 直查 + rerank/score/gate 计算全在 Controller；依赖字段 14 个（超限白名单）。
 - 改造：下沉 `service/retrieval` 6 个职责类（`RetrievalDebugService` 编排、`RequestParser` 入参、`ScopeResolver` 范围/改写、`Retrieval` 检索、`HitViews` 视图、`RerankGate` 重排门限）；Controller 55 行、依赖 14→3（仅保留请求级个人配置覆盖的装载/清理）；`KnowledgeMapper` 直连移出 Controller；同步从 ArchitectureTest（Mapper/超 8 依赖清单）与 Checkstyle 白名单删除条目。
-- 实机验证：8091 隔离库（手册库真实 15 块）：`question=工具族` 命中关键词 8 条、merged/reranked 8 条、kbParams（含重排模型/权重/阈值）、retrievalDiag（keywordEngine=mysql(filter)）、rerank 冷却跳过、gate 结果 8 条 excluded 正确；rewrite 分支（无历史 skipReason=no-history）；全库范围；缺 question（400 请输入问题）、filter.docIds>500（400 上限）、未知 agent（400 不存在或不可见）全部正确。`mvn verify` 653 测全绿（含 ArchUnit）、Checkstyle 0 违规。
+- 实机验证：8091 隔离库（手册库真实 15 块）：`question=工具族` 命中关键词 8 条、merged/reranked 8 条、kbParams（含重排模型/权重/阈值）、retrievalDiag（keywordEngine=mysql(filter)）、rerank 冷却跳过、gate 结果 8 条 excluded 正确；rewrite 分支（无历史 skipReason=no-history）；全库范围；缺 question（400 请输入问题）、filter.docIds>500（400 上限）、未知 agent（400 不存在或不可见）全部正确。**DTO 化 `f09ec718`**：入参改 `RetrievalDebugRequestBody`（@NotBlank + 嵌套 Filter DTO），实机复验正常查询、空/空白 question、docIds>500、空 docIds、未知 agent、rewrite 全部通过。`mvn verify` 653 测全绿（含 ArchUnit）、Checkstyle 0 违规。
 
 ### A04 KnowledgeController（剩余读/搜索路径）
 - [ ] 状态：待办
@@ -178,7 +179,7 @@
 
 ## 三、B 类：非 DTO 入参 + 手写校验改造
 
-> 前置：B01 先定 DTO 规范与错误契约，避免 49 个 Controller 各写一套。
+> 口径更新（2026-12-20）：B 类已并入各 A 项一起做；本节保留作为清单索引，不再按域单独排期。
 > 说明：OpenAI 兼容/Embedding、SCIM 等**外部协议端点**允许保留 `JSONObject`/`JsonNode` 的协议解析（动态字段/严格协议），但必填/上限校验应有唯一入口与测试；内部业务端点统一请求 DTO + Bean Validation。
 
 ### B01 请求 DTO 规范与试点
