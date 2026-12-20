@@ -167,11 +167,18 @@
 - 改造：新增 `service.artifactapi.ArtifactWebService` 与 `service.marketapi.MarketWebService`；Controller 只保留路由、DTO 绑定与文件流适配（依赖各降到 1）；新增 7 个请求 DTO（`ArtifactBatchRequest`/`ArtifactProjectRequest`/`ArtifactRenameRequest`、`MarketMetaRequest`/`MarketPublishRequest`/`MarketInstallRequest`/`MarketStatusRequest`，`MarketPublishRequest` 保留 MCP 扩展字段原值）；清理 2 个 Controller 的 Checkstyle ClassFanOut 白名单条目。
 - 实机验证：8091 隔离库（临时 images/skills 目录）：产物 list/filter/stats、content（文本/二进制/越权）、rename、moveProject（非法/清空）、batch-move（空/混合归属）、refresh-sign（混合/空）、batch-download（空/全失效 400）、单删越权 403、batch-delete（空/混合）；市场 list/mine/filter、detail/缺失、installed/updates/versions/myStats、workflow JSON 下载、技能上架→详情→改展示→上下架→zip 下载→他人安装→installed→删除、MCP 上架（DTO 分派）→详情→JSON 下载、坏 ref 报错全部符合预期。**存量发现**：`POST /artifact/batch-download` 成功分支返回 500 `HttpMessageNotWritableException`（`ResponseEntity<?>` 通配导致 Spring 未走 `StreamingResponseBody` 处理器），重构前同签名即存在，已记遗留；重构保持行为不变。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
 
-### A20 直连 Mapper 清零（剩余 9 个）
-- [ ] 状态：待办
+### A20 直连 Mapper 清零（清单 9 个）
+- [x] 状态：已完成 2026-12-20（`1302fbf3`）
 - 清单：`ApiKeyController`、`ChatMessageGroupController`、`IdentityAdminController`、`MailController`、`ManualController`、`MenuController`、`NotificationController`、`OpenApiMeController`、`QaController`。
-- 改造：逐个把 Controller 内 Mapper/QueryWrapper 查询与组装下沉到既有或新建领域 Service；完成后从 `ArchitectureTest` 的 Mapper 冻结清单删除对应项（`Mcp`/`Knowledge`/`RetrievalDebug`/`Share` 随 A01-A17 完成后一并删）。
-- 实机验证点：按各 Controller 全部端点逐项走查（API Key 列表/创建/启停/删除/用量；消息组删除/切换版本/撤销；身份源同步日志；邮件测试/投递记录；手册文档/内容；菜单布局；通知列表/已读/删除/偏好；OpenAPI me 信息/限额/用量；问答反馈）。
+- 改造：9 个 Controller 全部 Mapper 查询/组装下沉到 `service.{apikeyapi,chatmsgapi,identityapi,mailapi,manualapi,menuapi,notificationapi,openapime,qaapi}`；新增 14 个请求 DTO；从 `ArchitectureTest` Mapper 白名单删除这 9 项（仅暂留 McpController），清理对应 Checkstyle ClassFanOut/FQN 条目。
+- 实机验证：8091 隔离库全端点走查：API Key 列表/创建/回显/scopes/改信息/启停/MCP/轮换/漏斗/删除 + `/v1/me`（API Key 成功、JWT 与坏 Key 401 OpenAI 错误体）；消息知识块详情/缺失、分支切换缺参/坏 delta/无版本与撤销已过期/未删除/删除本轮；认证源 CRUD/映射 CRUD/测试与同步类型拒绝/同步日志；邮件测试（无 SMTP）与投递台账筛选；手册 16 篇列表/首篇原文/不存在/sync；菜单列表/侧栏布局保存读取重置/菜单建改删/坏整数；通知列表/未读计数/已读/未读/全读/删除/清空/偏好读写；问答反馈缺参/不存在/成功及看板四端点。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
+- 遗留发现：`McpController` 仍直接依赖 `McpCallLogMapper`（原清单备注误以为它已随前序项处理，实际未动），已补录为 A20b 单独治理；`ArchitectureTest` 白名单暂留 McpController。
+
+### A20b McpController（A20 漏列补录）
+- [ ] 状态：待办
+- 现状：`McpController` 443 行，直接注入 `McpCallLogMapper` 做调用统计/日志查询，另有多处 Map 请求体与辅助方法。
+- 改造：Mapper 查询与视图组装下沉 `service.mcpapi`；请求体改 DTO；清理 Checkstyle 冻结条目并从 `ArchitectureTest` Mapper 白名单删除；保持 MCP 连接管理与平台只读/管理员写权限语义不变。
+- 实机验证点：MCP 状态/增改启停/测试/调用统计与日志端点走查。
 
 ### A21 其余中型 A 类清理
 - [ ] 状态：待办
@@ -252,6 +259,7 @@
 | A17b | 2026-12-20 | 31afc7cb | +634 / -528（ShareController 687→241，新增 6 服务 + 1 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：分享发布信息/游客历史/附件/反馈/轮次/提问计划/只读会话分享/撤销失效 | 移除 ArchUnit 两条白名单 |
 | A18 | 2026-12-20 | ae45eb3b | +777 / -405（3 Controller 下沉 5 服务 + 6 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：配置读写/trace/探测/重置、巡检/在线/公告/强退、定时任务 CRUD/启停/批量/预览与权限 403 | 清理 Checkstyle FanOut/NPath/FQN 白名单 |
 | A19 | 2026-12-20 | 9fb31e90 | +385 / -192（2 Controller 下沉 2 服务 + 7 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：产物列表/内容/改移/签名/删除、市场列表/详情/已装/发布技能与 MCP/下载 zip/安装 | `batch-download` 500 为存量 ResponseEntity<?> bug，记遗留 |
+| A20 | 2026-12-20 | 1302fbf3 | +1186 / -739（9 Controller 下沉 9 服务 + 14 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：API Key/消息组/认证源/邮件/手册/菜单/通知/OpenAPI me/问答反馈全端点走查 | 发现 McpController 仍连 Mapper，补录 A20b |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
