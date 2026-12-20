@@ -67,11 +67,11 @@
 - 改造：下沉 `service/retrieval` 6 个职责类（`RetrievalDebugService` 编排、`RequestParser` 入参、`ScopeResolver` 范围/改写、`Retrieval` 检索、`HitViews` 视图、`RerankGate` 重排门限）；Controller 55 行、依赖 14→3（仅保留请求级个人配置覆盖的装载/清理）；`KnowledgeMapper` 直连移出 Controller；同步从 ArchitectureTest（Mapper/超 8 依赖清单）与 Checkstyle 白名单删除条目。
 - 实机验证：8091 隔离库（手册库真实 15 块）：`question=工具族` 命中关键词 8 条、merged/reranked 8 条、kbParams（含重排模型/权重/阈值）、retrievalDiag（keywordEngine=mysql(filter)）、rerank 冷却跳过、gate 结果 8 条 excluded 正确；rewrite 分支（无历史 skipReason=no-history）；全库范围；缺 question（400 请输入问题）、filter.docIds>500（400 上限）、未知 agent（400 不存在或不可见）全部正确。**DTO 化 `f09ec718`**：入参改 `RetrievalDebugRequestBody`（@NotBlank + 嵌套 Filter DTO），实机复验正常查询、空/空白 question、docIds>500、空 docIds、未知 agent、rewrite 全部通过。`mvn verify` 653 测全绿（含 ArchUnit）、Checkstyle 0 违规。
 
-### A04 KnowledgeController（剩余读/搜索路径）
-- [ ] 状态：待办
-- 现状：263 行；写路径已下沉 `KnowledgeChunkWriteService`，但 `searchKnowledge` 整段搜索、Mapper 直查、权限 helper 仍在 Controller；依赖字段 12 个。
-- 改造：搜索与知识块查询下沉 Service；权限判据收进可复用服务方法；清掉 `KnowledgeMapper`/`AiDocumentMapper` 直连。
-- 实机验证点：知识块搜索（空关键词/正常/limit 上限/文档可见性过滤）、列表、状态切换、文档读取权限、创建知识块（回归）。
+### A04 KnowledgeController（剩余读/搜索路径 + DTO）
+- [x] 状态：已完成 2026-12-20（`c7d36abb`）
+- 现状：263 行、依赖 12 个；写路径部分已下沉，剩余搜索/Mapper 直查/权限 helper 在 Controller。
+- 改造：查询/搜索/写编排下沉 `service.knowledge` 四类（`KnowledgeAccessGuard` 管权限与块/文档门槛、`KnowledgeQueryService`、`KnowledgeSearchService`、`KnowledgeCommandService`），Controller 262→173 行、依赖 12→3；状态/新增/编辑 body Map 改 `KnowledgeStatusRequest`/`KnowledgeCreateRequest`/`KnowledgeUpdateRequest` + `@Valid`；同步删 ArchitectureTest 两处白名单与 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：list 15 块/搜索 limit 5/问答对/unmatched 正常；无权限文档 400、未知块 404、空关键词 400、空标题 400、状态 2/缺失 400 文案保持；启停 1→0 落库；新增返回向量化失败提示；删除成功且重复删 404；编辑空白标题拒，编辑成功路径隔离库无向量服务按原行为 fail-loud。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A05 DocumentController
 - [ ] 状态：待办
@@ -230,6 +230,8 @@
 | A01 | 2026-12-20 | eda2be11 | +990 / -741（生产 +249，拆 3 个职责类） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库+glm-5.4：chat 非流式/流式、responses 非流式/流式、历史+tools、6 类错误体、401/403、usage 台账、临时会话软删 | 存量 bug：responses input 数组分支不可用、sync responses 未 forgetSseChannel |
 | A02 | 2026-12-20 | 746fa781 | +313 / -231（Controller 258→54，新增 service+codec） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：模型清单、单条/base64+dimensions（mock 网关）、真实供应商 502 文案、400/401/403、usage 台账 | 存量 bug：embeddings input 数组分支同源不可用 |
 | A03 | 2026-12-20 | cfae081b | +587 / -321（Controller 352→55，新增 8 文件/6 职责类） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：关键词命中 8 条、merged/kbParams/diag/gate、rewrite skip、全库范围、3 类参数错误 | 移除 Mapper 与超 8 依赖两条 ArchUnit 白名单 |
+| A03 DTO | 2026-12-20 | f09ec718 | +85 / -48（新增 DTO） | 653 测全绿，Checkstyle 0 违规 | 实机复验正常查询/空与空白 question/docIds>500/空 docIds/未知 agent/rewrite | DTO 并入项口径 |
+| A04 | 2026-12-20 | c7d36abb | +385 / -180（Controller 262→173，新增 4 服务 + 3 DTO） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：list/search/qa/unmatched、权限与参数错误、状态切换落库、新增/删除/编辑分支 | 移除 Mapper 与超 8 依赖白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
