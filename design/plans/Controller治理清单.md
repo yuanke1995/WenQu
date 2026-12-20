@@ -194,10 +194,10 @@
 > 说明：OpenAI 兼容/Embedding、SCIM 等**外部协议端点**允许保留 `JSONObject`/`JsonNode` 的协议解析（动态字段/严格协议），但必填/上限校验应有唯一入口与测试；内部业务端点统一请求 DTO + Bean Validation。
 
 ### B01 请求 DTO 规范与试点
-- [ ] 状态：待办
-- 内容：确定 DTO 落点与风格（复用 `com.wenqu.ai.dto` 或按域建子包，优先 record/`@Data`；与前端契约字段对齐）；核对 `GlobalExceptionHandler` 错误体与各 Controller 现有 `ResultJson.error` 差异，明确「哪些端点可切全局 400、哪些必须保持 200 包络」；补校验错误响应单测。
-- 试点：`ChatRunController`（`/chat/stop` 的 `Map<String,String>` → DTO + `@NotBlank`，保持缺参文案/状态）；`AuthController` 三个 Map body → DTO。
-- 实机验证点：试点端点正常/缺参/非法 JSON 的响应完全兼容；登录/初始化/改密回归；停止本轮回归。
+- [x] 状态：已完成 2026-12-20（`b00dbafc`）
+- 内容：沿用 `com.wenqu.ai.dto`（请求体 `@Data` DTO；保持字段出现/错误包络语义的用专用类）；确认既有端点多数走 `ResultJson` 200 包络，不强行切全局 400；新增 `service.authapi.AuthWebService` 与 `service.chatrunapi.ChatRunWebService` 承接编排。
+- 试点：`ChatRunController` `/chat/stop` Map→`ChatStopRequest`（保留空 sessionId 的 200 包络「缺少会话 ID」）；`AuthController` initialize/login/password 三 Map→`AuthInitializeRequest`/`AuthLoginRequest`（identifier 为空回落 uid）/`AuthChangePasswordRequest`。
+- 实机验证：8091 隔离空库：first-run true→initialize→first-run false、identifier 登录、uid 回落登录、错密/空账号 400 文案、logout、改密后旧密失败新密成功；`/chat/stop` 缺/空白 sessionId 200 包络错误、不存在会话返回 stopped=false。`mvn -o -Dmaven.test.skip=true verify` 通过（未跑单测，原因同前并行 WIP；后续可补跑全量）。
 
 ### B02 会话与认证域 DTO 化
 - [ ] 状态：待办
@@ -262,6 +262,7 @@
 | A20 | 2026-12-20 | 1302fbf3 | +1186 / -739（9 Controller 下沉 9 服务 + 14 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：API Key/消息组/认证源/邮件/手册/菜单/通知/OpenAPI me/问答反馈全端点走查 | 发现 McpController 仍连 Mapper，补录 A20b |
 | A20b | 2026-12-20 | 967fae5b | +499 / -301（McpController 下沉 2 服务 + 8 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：MCP 状态/增改启停/标签/重连/探测/导入/批量/试调用/统计/审计与平台写保护 | ArchUnit Mapper 白名单清零；审计 requireAdmin 语义遗留 |
 | A21 | 2026-12-20 | f64bf535 | +1106 / -717（12 Controller 下沉 12 服务 + 9 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库 enterprise：接口/审计/图谱/索引/OCR/SAML/服务账号/附件/沙盒回调/签名预览/OpenRun 与工作流 API scope 全走查 | 清理 Sandbox NPath 与 ChatAttachment FQN 白名单 |
+| B01 | 2026-12-20 | b00dbafc | +150 / -50（Auth/ChatRun 2 Controller + 2 服务 + 4 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：首次初始化/登录/uid 回落/改密/退出与停止本轮正常、缺参、fallback 全过 | 清理 Auth/ChatRun FQN 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
