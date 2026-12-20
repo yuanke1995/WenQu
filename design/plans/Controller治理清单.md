@@ -145,11 +145,17 @@
 - 改造：拆 `service.useradmin` 三类（Query / Command / Settings）；Controller 255 行、依赖 7→3；分页/导出参数改 `@ModelAttribute UserPageQuery`，8 个请求体改 DTO（偏好/资料保留出现语义，设置项任意键）；清理 Checkstyle 冻结条目。
 - 实机验证：8091 隔离库：列表/概览/分页/偏好/设置、改邮箱/资料/偏好（含非法布尔）、websearch 探测、空设置保存、新建→批量停用→更新含角色有效期→改密→删除→重复删、CSV 导出头与内容全过。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
-### A17 ChatHitlController + 会话辅助（ChatSession/Override/State/Share、ChatShare、Deep、Team）
-- [ ] 状态：待办
-- 现状：`ChatHitlController` 双通道分发、审批/提问/计划状态机与 `PlanVerdict` 业务规则；`ChatSessionController` 历史组装与反馈回填；`ChatSessionOverrideController` 模型可用性/权限联动；`ChatSessionStateController` 压缩互斥与状态落库；`ChatShareController` 归属/生效状态规则；`DeepController` 默认智能体/action 分发；`TeamController` 成员归属/SSE 规则。
-- 改造：状态机/编排归并进各自 Service（`HitlDecisionService`、Session 域 Service 等）；控制器只留协议入口。
-- 实机验证点：审批/作答/计划裁决各状态（批准/拒绝/继续/超时/重复提交）、会话列表/历史/重命名/置顶/收藏/删除、模型覆盖设置与不可用提示、手动压缩、分享开关/清除、深度执行入口、团队消息与在线态。
+### A17a ChatHitl + 会话/分享/深度执行/团队
+- [x] 状态：已完成 2026-12-20（`7ae3bd99`）
+- 范围：`ChatHitlController`、`ChatSessionController`、`ChatSessionOverrideController`、`ChatSessionStateController`、`ChatShareController`、`DeepController`、`TeamController`。
+- 改造：拆 `service.hitlapi`/`service.sessionapi`/`service.teamapi` 七类（HITL 裁决+PlanVerdict、会话组织、模型覆盖、运行态、分享、深度执行、团队）；12 个 Map 请求体改 DTO；清理 6 个 Controller 的 Checkstyle FQN 白名单；拆 HITL 复杂度方法过闸。
+- 实机验证：8091 隔离库：会话新建/改名/置顶收藏/历史/模型覆盖/权限/待办/压缩/事件、分享启停查清除、深度执行启动与坏动作、团队开关/成员/消息/任务、HITL 三类 pending/外溢读回/失效审批、批量空与删除会话全过。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规。
+
+### A17b ShareController
+- [x] 状态：已完成 2026-12-20（`31afc7cb`）
+- 现状：ShareController 687 行 / 19 依赖；门户信息/历史/对话/附件反馈/轮次控制/人在回路全在 Controller。
+- 改造：拆 `service.shareapi` 五服务 + `ShareTenantGuard`；Controller 241 行、依赖 19→5；feedback Map 改 DTO，提问/计划复用 Hitl DTO；清理 Checkstyle 两条白名单并从 ArchitectureTest 移除 Mapper 与超 8 依赖条目。
+- 实机验证：8091 隔离库：发布智能体→info/无效 token、游客历史/会话、空问题、反馈缺/坏消息、运行/停止/提问/计划无效会话、附件未开放、会话只读分享+产物缺失 404、撤销后 info 失效全过。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规。
 
 ### A18 OpsController + ConfigController + ScheduledJobController
 - [ ] 状态：待办
@@ -244,6 +250,8 @@
 | A14 | 2026-12-20 | b50fc487 | +415 / -306（Controller 373→120，新增 5 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库开关关/开两态：所有端点提示、state/tree、无会话 404、取回空参、run 四类校验 | 清理 Checkstyle 冻结条目 |
 | A15 | 2026-12-20 | 47bc8f4c | +414 / -254（Controller 356→173，新增 4 服务 + 1 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：授权码全链、设备清单、无权 403、设备协议 401 | 保留 Executor FanOut 白名单 |
 | A16 | 2026-12-20 | 57227587 | +472 / -175（Controller 330→255，新增 3 服务 + 9 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/概览/分页/偏好/设置、改资料/邮箱、探测、建→批量→改→改密→删、CSV 导出 | 清理 Checkstyle 冻结条目 |
+| A17a | 2026-12-20 | 7ae3bd99 | +990 / -730（7 个控制器 + 7 服务 + 12 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：会话全链/分享/深度执行/团队/HITL 多分支 | 清理 6 个 FQN 白名单 |
+| A17b | 2026-12-20 | 31afc7cb | +634 / -528（ShareController 687→241，新增 6 服务 + 1 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：分享发布信息/游客历史/附件/反馈/轮次/提问计划/只读会话分享/撤销失效 | 移除 ArchUnit 两条白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
