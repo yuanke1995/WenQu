@@ -7,9 +7,17 @@ import com.wenqu.ai.service.ModelReferenceScanner;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.ProviderUsageService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
+import com.wenqu.ai.vo.provider.ProviderReasoningSuggestionVo;
+import com.wenqu.ai.vo.provider.ProviderReferencesVo;
+import com.wenqu.ai.vo.provider.ProviderMatrixGroupVo;
+import com.wenqu.ai.vo.provider.ProviderGroupVo;
+import com.wenqu.ai.vo.provider.ProviderRowVo;
+import com.wenqu.ai.vo.provider.ProviderModelRowVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,26 +36,28 @@ public class ProviderQueryService {
     private final ProviderUsageService usageService;
     private final ModelReferenceScanner referenceScanner;
 
-    public ResultJson list() {
+    public ResultJson<List<ProviderRowVo>> list() {
         String uid = RequestUser.uid();
-        List<Map<String, Object>> rows = modelRegistryService.listProviders(uid, RequestUser.role());
-        usageService.enrich(rows);
-        for (Map<String, Object> row : rows) {
-            boolean off = Boolean.FALSE.equals(row.get("enabled"));
-            row.put("refCount", off ? referenceScanner.countOf(String.valueOf(row.get("id")), uid) : 0);
+        List<ProviderRowVo> rows = modelRegistryService.listProviders(uid, RequestUser.role());
+        Map<String, Long> calls = usageService.callsByProvider();
+        List<ProviderRowVo> out = new ArrayList<>(rows.size());
+        for (ProviderRowVo row : rows) {
+            // 停用不是终点：卡片要能持续提醒还剩几处没改干净；启用中的行不扫，省掉每页五张表的全量查询
+            int refCount = row.enabled() ? 0 : referenceScanner.countOf(row.id(), uid);
+            out.add(row.withUsageAndRef(calls.getOrDefault(row.id(), 0L), refCount));
         }
-        return ResultJson.ok(rows);
+        return ResultJson.ok(out);
     }
 
-    public ResultJson matrix() {
+    public ResultJson<List<ProviderMatrixGroupVo>> matrix() {
         return ResultJson.ok(usageService.matrix(RequestUser.uid(), RequestUser.role()));
     }
 
-    public ResultJson available(String type) {
+    public ResultJson<List<ProviderGroupVo>> available(String type) {
         return ResultJson.ok(modelRegistryService.available(type, RequestUser.uid(), RequestUser.role()));
     }
 
-    public ResultJson references(String id) {
+    public ResultJson<ProviderReferencesVo> references(String id) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -55,7 +65,7 @@ public class ProviderQueryService {
         return ResultJson.ok(referenceScanner.overviewOf(id, RequestUser.uid()));
     }
 
-    public ResultJson models(String id) {
+    public ResultJson<List<ProviderModelRowVo>> models(String id) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -63,23 +73,22 @@ public class ProviderQueryService {
         return ResultJson.ok(modelRegistryService.listModels(id));
     }
 
-    public ResultJson reasoningDialects() {
+    public ResultJson<List<ProviderReasoningDialectVo>> reasoningDialects() {
         return ResultJson.ok(modelRegistryService.reasoningDialectCatalog());
     }
 
-    public ResultJson reasoningDialect(String modelId) {
+    public ResultJson<ProviderReasoningSuggestionVo> reasoningDialect(String modelId) {
         ModelRegistryService.ReasoningDialect d = ModelRegistryService.reasoningDialectOf(modelId);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("value", d.name());
-        out.put("label", modelRegistryService.reasoningDialectCatalog().stream()
-                .filter(x -> d.name().equals(x.get("value")))
-                .map(x -> String.valueOf(x.get("label")))
-                .findFirst().orElse(d.name()));
-        out.put("reasoningLevels", ModelProfileResolver.suggestedReasoningLevels(modelId));
-        out.put("contextWindow", ModelProfileResolver.suggestedContextWindow(modelId));
-        out.put("maxOutput", ModelProfileResolver.suggestedMaxOutput(modelId));
-        out.put("thinking", ModelReasoningCatalog.guessThinking(modelId));
-        out.put("visionCapable", ModelRegistryService.guessVisionCapable(modelId));
-        return ResultJson.ok(out);
+        return ResultJson.ok(new ProviderReasoningSuggestionVo(
+                d.name(),
+                modelRegistryService.reasoningDialectCatalog().stream()
+                        .filter(x -> d.name().equals(x.value()))
+                        .map(ProviderReasoningDialectVo::label)
+                        .findFirst().orElse(d.name()),
+                ModelProfileResolver.suggestedReasoningLevels(modelId),
+                ModelProfileResolver.suggestedContextWindow(modelId),
+                ModelProfileResolver.suggestedMaxOutput(modelId),
+                ModelReasoningCatalog.guessThinking(modelId),
+                ModelRegistryService.guessVisionCapable(modelId)));
     }
 }

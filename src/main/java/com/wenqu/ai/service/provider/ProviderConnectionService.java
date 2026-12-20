@@ -6,6 +6,7 @@ import com.wenqu.ai.service.ConnectivityProbeService;
 import com.wenqu.ai.service.ModelQuotaGuard;
 import com.wenqu.ai.service.ModelQuotaService;
 import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +27,7 @@ public class ProviderConnectionService {
     private final ConnectivityProbeService connectivityProbeService;
     private final ModelQuotaService quotaService;
 
-    public ResultJson test(ProviderTestRequest body) {
+    public ResultJson<ProviderProbeVo> test(ProviderTestRequest body) {
         String providerId = body == null ? null : body.getProviderId();
         String modelType = body == null ? null : body.getModelType();
         String baseUrl = body == null ? null : body.getBaseUrl();
@@ -40,7 +41,7 @@ public class ProviderConnectionService {
             apiKey = modelRegistryService.decryptedApiKey(providerId);
         }
         String path = body == null ? null : body.getCompletionsPath();
-        Map<String, Object> probe = connectivityProbeService.probe(probeGroup(modelType), baseUrl, apiKey, model, path);
+        ProviderProbeVo probe = connectivityProbeService.probe(probeGroup(modelType), baseUrl, apiKey, model, path);
         if (providerId != null && !providerId.isBlank()) {
             applyQuotaState(providerId, model, probe);
         }
@@ -54,9 +55,9 @@ public class ProviderConnectionService {
         return apiKey == null || apiKey.isBlank() || apiKey.startsWith("****");
     }
 
-    private void applyQuotaState(String providerId, String model, Map<String, Object> probe) {
-        boolean available = Boolean.TRUE.equals(probe.get("available"));
-        String detail = probe.get("detail") == null ? null : String.valueOf(probe.get("detail"));
+    private void applyQuotaState(String providerId, String model, ProviderProbeVo probe) {
+        boolean available = probe.available();
+        String detail = probe.detail();
         if (available) {
             quotaService.markRecovered(providerId);
         } else if (ModelQuotaGuard.isQuotaExhausted(

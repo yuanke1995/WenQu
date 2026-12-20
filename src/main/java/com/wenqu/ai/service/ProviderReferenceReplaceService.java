@@ -9,6 +9,8 @@ import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderReplaceItemVo;
+import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.Workflow;
@@ -58,7 +60,7 @@ public class ProviderReferenceReplaceService {
     private final ModelReferenceScanner scanner;
 
     /** 一处替换结果 */
-    private record Outcome(List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+    private record Outcome(List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
     }
 
     /**
@@ -69,14 +71,14 @@ public class ProviderReferenceReplaceService {
      * @param uid              请求者（只动本人资源）
      * @return {replaced:[{kind,name,newRef}], failed:[{kind,name,error}], remaining}
      */
-    public Map<String, Object> replace(String providerId, String targetProviderId, String uid) {
+    public ProviderReplaceResultVo replace(String providerId, String targetProviderId, String uid) {
         Provider target = registry.providerById(targetProviderId);
         if (target == null) return error("目标供应商不存在（可能已被删除）");
         if (targetProviderId.equals(providerId)) return error("目标与来源是同一供应商，无需替换");
         String prefix = providerId + "/";
 
-        List<Map<String, Object>> replaced = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<ProviderReplaceItemVo> replaced = new ArrayList<>();
+        List<ProviderReplaceItemVo> failed = new ArrayList<>();
 
         replaceKbs(prefix, target, uid, replaced, failed);
         replaceDocs(prefix, target, uid, replaced, failed);
@@ -86,20 +88,16 @@ public class ProviderReferenceReplaceService {
         replaceAgentShares(prefix, target, uid, replaced, failed);
 
         registry.refreshProviderCache();
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("replaced", replaced);
-        out.put("failed", failed);
-        out.put("remaining", scanner.countOf(providerId, uid));
         log.info("[RefReplace] 供应商 {} → {} 批量替换：成功 {} 处，失败 {} 处",
                 providerId, targetProviderId, replaced.size(), failed.size());
-        return out;
+        return new ProviderReplaceResultVo(null, replaced, failed, scanner.countOf(providerId, uid));
     }
 
     // ==================== 各引用源 ====================
 
     /** 知识库：向量/图谱独立列 + 检索/解析 JSON 槽（一槽一处） */
     private void replaceKbs(String prefix, Provider target, String uid,
-                            List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+                            List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
         List<KnowledgeBase> kbs = kbMapper.selectList(new LambdaQueryWrapper<KnowledgeBase>()
                 .eq(KnowledgeBase::getDeleted, 0)
                 .eq(KnowledgeBase::getCreatedBy, uid)
@@ -155,7 +153,7 @@ public class ProviderReferenceReplaceService {
 
     /** 文档级图片理解覆盖（上传时单独指定的那批） */
     private void replaceDocs(String prefix, Provider target, String uid,
-                             List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+                             List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
         for (AiDocument d : documentMapper.selectList(new LambdaQueryWrapper<AiDocument>()
                 .eq(AiDocument::getDeleted, 0)
                 .eq(AiDocument::getCreatedBy, uid)
@@ -170,7 +168,7 @@ public class ProviderReferenceReplaceService {
 
     /** 定时任务模型覆盖 */
     private void replaceScheduledJobs(String prefix, Provider target, String uid,
-                                      List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+                                      List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
         for (ScheduledJob j : scheduledJobMapper.selectList(new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getDeleted, 0)
                 .eq(ScheduledJob::getUid, uid)
@@ -189,7 +187,7 @@ public class ProviderReferenceReplaceService {
      * 每个不同模型名各算一处。
      */
     private void replaceWorkflows(String prefix, Provider target, String uid,
-                                  List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+                                  List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
         Pattern pat = Pattern.compile("\"" + Pattern.quote(prefix) + "([^\"\\\\]+)\"");
         for (Workflow w : workflowMapper.selectList(new LambdaQueryWrapper<Workflow>().eq(Workflow::getUid, uid))) {
             String dsl = w.getDsl();
@@ -219,7 +217,7 @@ public class ProviderReferenceReplaceService {
 
     /** 个人默认模型：只有请求者本人的行可写，他人行只报原因 */
     private void replaceUserDefault(String prefix, Provider target, String uid,
-                                    List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+                                    List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
         for (User u : userMapper.selectList(new LambdaQueryWrapper<User>().likeRight(User::getDefaultModel, prefix))) {
             if (!uid.equals(u.getUid())) {
                 failed.add(item("userDefault", u.getUsername() == null ? u.getUid() : u.getUsername(),
@@ -236,7 +234,7 @@ public class ProviderReferenceReplaceService {
 
     /** 游客对话模型（公开分享链接） */
     private void replaceAgentShares(String prefix, Provider target, String uid,
-                                    List<Map<String, Object>> replaced, List<Map<String, Object>> failed) {
+                                    List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
         for (AgentShare s : agentShareMapper.selectList(new LambdaQueryWrapper<AgentShare>()
                 .eq(AgentShare::getCreatedBy, uid)
                 .likeRight(AgentShare::getModelRef, prefix))) {
@@ -296,32 +294,20 @@ public class ProviderReferenceReplaceService {
         }
     }
 
-    private static void ok(List<Map<String, Object>> list, String kind, String name, String newRef) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("kind", kind);
-        m.put("name", name);
-        m.put("newRef", newRef);
-        list.add(m);
+    private static void ok(List<ProviderReplaceItemVo> list, String kind, String name, String newRef) {
+        list.add(new ProviderReplaceItemVo(kind, name, newRef, null));
     }
 
-    private static void fail(List<Map<String, Object>> list, String kind, String name, Provider target) {
+    private static void fail(List<ProviderReplaceItemVo> list, String kind, String name, Provider target) {
         list.add(item(kind, name, "目标供应商「" + target.getName() + "」未登记同名启用模型，该处保持不变；"
                 + "可在「查看引用」里逐处改选"));
     }
 
-    private static Map<String, Object> item(String kind, String name, String error) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("kind", kind);
-        m.put("name", name);
-        m.put("error", error);
-        return m;
+    private static ProviderReplaceItemVo item(String kind, String name, String error) {
+        return new ProviderReplaceItemVo(kind, name, null, error);
     }
 
-    private static Map<String, Object> error(String msg) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("error", msg);
-        out.put("replaced", List.of());
-        out.put("failed", List.of());
-        return out;
+    private static ProviderReplaceResultVo error(String msg) {
+        return ProviderReplaceResultVo.error(msg);
     }
 }

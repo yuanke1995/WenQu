@@ -5,6 +5,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ProviderVerifyService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.provider.ProviderVerifyVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,7 +25,7 @@ public class ProviderCheckService {
     private final ModelRegistryService modelRegistryService;
     private final ProviderVerifyService verifyService;
 
-    public ResultJson verify(String id) {
+    public ResultJson<ProviderVerifyVo> verify(String id) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -33,7 +34,7 @@ public class ProviderCheckService {
         return r == null ? ResultJson.error("供应商不存在（可能已被删除）") : ResultJson.ok(r);
     }
 
-    public ResultJson verifyBatch(ProviderBatchRequest body) {
+    public ResultJson<List<ProviderVerifyVo>> verifyBatch(ProviderBatchRequest body) {
         List<String> ids = body == null || body.getIds() == null ? List.of()
                 : body.getIds().stream().map(String::valueOf).toList();
         if (ids.isEmpty()) {
@@ -49,7 +50,7 @@ public class ProviderCheckService {
         return ResultJson.ok(verifyService.verifyBatch(allowed));
     }
 
-    public ResultJson verifyStale() {
+    public ResultJson<List<ProviderVerifyVo>> verifyStale() {
         return ResultJson.ok(verifyService.verifyStaleFor(RequestUser.uid(), RequestUser.role()));
     }
 }

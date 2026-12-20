@@ -1,5 +1,6 @@
 package com.wenqu.ai.service;
 
+import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.model.ModelInfo;
@@ -248,16 +249,15 @@ public final class ModelReasoningCatalog {
      * 思考参数方言目录：登记界面的下拉、占位值与「此刻按谁下发」的唯一数据源。
      * <p>前端不抄内置收敛表——那些值是按各家文档调研来的，会随版本修正，抄一份就对不上账了。
      */
-    public List<Map<String, Object>> reasoningDialectCatalog() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<ProviderReasoningDialectVo> reasoningDialectCatalog() {
+        List<ProviderReasoningDialectVo> out = new ArrayList<>();
         for (ModelRegistryService.ReasoningDialect d : ModelRegistryService.ReasoningDialect.values()) {
-            Map<String, Object> m = new java.util.LinkedHashMap<>();
-            m.put("value", d.name());
-            m.put("label", dialectLabel(d));
-            m.put("effort", effortTable(d));
-            m.put("budget", d == ModelRegistryService.ReasoningDialect.QWEN ? LEVEL_TOKEN_BUDGET
-                    : d == ModelRegistryService.ReasoningDialect.ANTHROPIC ? LEVEL_CLAUDE_BUDGET : null);
-            out.add(m);
+            out.add(new ProviderReasoningDialectVo(
+                    d.name(),
+                    dialectLabel(d),
+                    effortTable(d),
+                    d == ModelRegistryService.ReasoningDialect.QWEN ? LEVEL_TOKEN_BUDGET
+                            : d == ModelRegistryService.ReasoningDialect.ANTHROPIC ? LEVEL_CLAUDE_BUDGET : null));
         }
         return out;
     }

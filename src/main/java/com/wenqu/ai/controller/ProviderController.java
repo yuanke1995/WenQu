@@ -13,6 +13,20 @@ import com.wenqu.ai.service.provider.ProviderCheckService;
 import com.wenqu.ai.service.provider.ProviderCommandService;
 import com.wenqu.ai.service.provider.ProviderConnectionService;
 import com.wenqu.ai.service.provider.ProviderQueryService;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.provider.ProviderClearedSessionsVo;
+import com.wenqu.ai.vo.provider.ProviderGroupVo;
+import com.wenqu.ai.vo.provider.ProviderMatrixGroupVo;
+import com.wenqu.ai.vo.provider.ProviderModelRowVo;
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
+import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
+import com.wenqu.ai.vo.provider.ProviderReasoningSuggestionVo;
+import com.wenqu.ai.vo.provider.ProviderReferencesVo;
+import com.wenqu.ai.vo.provider.ProviderRemoteModelVo;
+import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
+import com.wenqu.ai.vo.provider.ProviderRowVo;
+import com.wenqu.ai.vo.provider.ProviderSavedVo;
+import com.wenqu.ai.vo.provider.ProviderVerifyVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,7 +68,7 @@ public class ProviderController {
             + "与 usage7d（近 7 天调用数）")
     @Permission("provider:read")
     @GetMapping
-    public ResultJson list() {
+    public ResultJson<List<ProviderRowVo>> list() {
         return queryService.list();
     }
 
@@ -64,7 +78,7 @@ public class ProviderController {
             + "同源家数多的在前。用于备份缺口识别与（三期）主备路由设置")
     @Permission("provider:read")
     @GetMapping("/matrix")
-    public ResultJson matrix() {
+    public ResultJson<List<ProviderMatrixGroupVo>> matrix() {
         return queryService.matrix();
     }
 
@@ -73,7 +87,7 @@ public class ProviderController {
             + "核验成功不清额度标记（/models 不花 token，不能当作已充值的证据）。返回 {verifyStatus,lastVerifyMs,verifyMessage}")
     @Permission("provider:write")
     @PostMapping("/{id}/verify")
-    public ResultJson verify(
+    public ResultJson<ProviderVerifyVo> verify(
             @Parameter(description = "供应商ID") @PathVariable("id") String id) {
         return checkService.verify(id);
     }
@@ -82,7 +96,7 @@ public class ProviderController {
             + "用于批量管理模式的「批量核验」；返回逐家结果列表")
     @Permission("provider:write")
     @PostMapping("/verify-batch")
-    public ResultJson verifyBatch(@RequestBody ProviderBatchRequest body) {
+    public ResultJson<List<ProviderVerifyVo>> verifyBatch(@RequestBody ProviderBatchRequest body) {
         return checkService.verifyBatch(body);
     }
 
@@ -91,7 +105,7 @@ public class ProviderController {
             + "返回本次实际核验的逐家结果（可能为空列表）")
     @Permission("provider:read")
     @PostMapping("/verify-stale")
-    public ResultJson verifyStale() {
+    public ResultJson<List<ProviderVerifyVo>> verifyStale() {
         return checkService.verifyStale();
     }
 
@@ -100,7 +114,7 @@ public class ProviderController {
             + "只写请求者本人的资源；系统配置槽位与他人个人默认只列不写。返回 {replaced,failed,remaining}")
     @Permission("provider:write")
     @PostMapping("/{id}/replace-references")
-    public ResultJson replaceReferences(
+    public ResultJson<ProviderReplaceResultVo> replaceReferences(
             @Parameter(description = "供应商ID") @PathVariable("id") String id,
             @RequestBody ProviderReplaceRequest body) {
         return commandService.replaceReferences(id, body);
@@ -109,7 +123,7 @@ public class ProviderController {
     @Operation(summary = "可用模型清单", description = "登录即可用（无需管理员）：按归属过滤后，enabled 供应商下 enabled 模型按供应商分组，预先拼好引用串 ref=providerId/modelId；type 过滤（chat/vision/embedding/rerank），期望 chat 时全模态 omni 一并入选（全模态本质是对话模型），不含 baseUrl/apiKey")
     @Permission("provider:read")
     @GetMapping("/available")
-    public ResultJson available(
+    public ResultJson<List<ProviderGroupVo>> available(
             @Parameter(description = "模型类型过滤（空=全部；支持逗号分隔多类型，如 vision,ocr；期望 chat 时 omni 一并入选）") @RequestParam(value = "type", required = false) String type) {
         return queryService.available(type);
     }
@@ -117,14 +131,14 @@ public class ProviderController {
     @Operation(summary = "新建供应商", description = "{\"name\":\"DeepSeek\",\"icon\":\"deepseek\",\"baseUrl\":\"https://api.deepseek.com\",\"apiKey\":\"明文（保存时 RSA 加密）\",\"completionsPath\":\"可选\",\"embeddingsPath\":\"可选\",\"enabled\":true}。谁建归谁：仅创建人可见可用")
     @Permission("provider:write")
     @PostMapping
-    public ResultJson create(@RequestBody ProviderSaveRequest body) {
+    public ResultJson<ProviderSavedVo> create(@RequestBody ProviderSaveRequest body) {
         return commandService.create(body);
     }
 
     @Operation(summary = "更新供应商", description = "字段同新建；apiKey 留空或 **** 掩码表示不修改已存密钥。仅可改自己登记的")
     @Permission("provider:write")
     @PutMapping("/{id}")
-    public ResultJson update(
+    public ResultJson<ProviderSavedVo> update(
             @Parameter(description = "供应商ID") @PathVariable("id") String id,
             @RequestBody ProviderSaveRequest body) {
         return commandService.update(id, body);
@@ -135,7 +149,7 @@ public class ProviderController {
             + "{id}/references，把仍在用它的地方逐处引导去改")
     @Permission("provider:write")
     @PutMapping("/{id}/enabled")
-    public ResultJson setEnabled(
+    public ResultJson<String> setEnabled(
             @Parameter(description = "供应商ID") @PathVariable("id") String id,
             @RequestBody ProviderEnabledRequest body) {
         return commandService.setEnabled(id, body);
@@ -144,7 +158,7 @@ public class ProviderController {
     @Operation(summary = "删除供应商", description = "连同其模型登记一并删除；仍被智能体/用户偏好/系统配置引用时拒绝。普通用户仅可删自己登记的")
     @Permission("provider:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(
+    public ResultJson<String> delete(
             @Parameter(description = "供应商ID") @PathVariable("id") String id) {
         return commandService.delete(id);
     }
@@ -155,7 +169,7 @@ public class ProviderController {
             + "{total, editableCount, hasBlocking, sessionOverrideCount, byKind, items:[{kind,label,name,id,hint,editable}]}")
     @Permission("provider:read")
     @GetMapping("/{id}/references")
-    public ResultJson references(
+    public ResultJson<ProviderReferencesVo> references(
             @Parameter(description = "供应商ID") @PathVariable("id") String id) {
         return queryService.references(id);
     }
@@ -165,7 +179,7 @@ public class ProviderController {
             + "只动本人自己的会话，返回 {cleared} 条数")
     @Permission("provider:write")
     @PostMapping("/{id}/clear-session-models")
-    public ResultJson clearSessionModels(
+    public ResultJson<ProviderClearedSessionsVo> clearSessionModels(
             @Parameter(description = "供应商ID") @PathVariable("id") String id) {
         return commandService.clearSessionModels(id);
     }
@@ -174,7 +188,7 @@ public class ProviderController {
             + "仍被引用的条目失败并带原因；返回 {succeeded:[id], failed:[{id,name,error}]}")
     @Permission("provider:write")
     @PostMapping("/batch-delete")
-    public ResultJson batchDelete(@RequestBody ProviderBatchRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(@RequestBody ProviderBatchRequest body) {
         return commandService.batchDelete(body);
     }
 
@@ -182,14 +196,14 @@ public class ProviderController {
             + "停用后其模型不出现在可用清单；返回 {succeeded:[id], failed:[{id,name,error}]}")
     @Permission("provider:write")
     @PostMapping("/batch-enabled")
-    public ResultJson batchEnabled(@RequestBody ProviderBatchRequest body) {
+    public ResultJson<BatchResultVo> batchEnabled(@RequestBody ProviderBatchRequest body) {
         return commandService.batchEnabled(body);
     }
 
     @Operation(summary = "供应商模型列表", description = "某供应商下已登记的模型（含类型/启停）；属管理动作，普通用户仅可查自己登记的")
     @Permission("provider:read")
     @GetMapping("/{id}/models")
-    public ResultJson models(
+    public ResultJson<List<ProviderModelRowVo>> models(
             @Parameter(description = "供应商ID") @PathVariable("id") String id) {
         return queryService.models(id);
     }
@@ -197,21 +211,21 @@ public class ProviderController {
     @Operation(summary = "思考参数方言目录", description = "登记页下拉与占位值的唯一数据源：[{value, label, effort(档位→内置 reasoning_effort 值), budget(档位→内置思考预算 token)}]。内置表随各家文档修正，前端不另抄一份")
     @Permission("provider:read")
     @GetMapping("/reasoning-dialects")
-    public ResultJson reasoningDialects() {
+    public ResultJson<List<ProviderReasoningDialectVo>> reasoningDialects() {
         return queryService.reasoningDialects();
     }
 
     @Operation(summary = "按模型名判定思考方言与登记建议", description = "编辑弹窗里模型名一改就要重算「不点名时按谁下发」，判定与建议规则只在后端有一份；返回 {value, label, reasoningLevels, contextWindow, maxOutput, thinking, visionCapable}。窗口/输出/档位只是预填建议，保存前仍以登记值为准")
     @Permission("provider:read")
     @GetMapping("/reasoning-dialect")
-    public ResultJson reasoningDialect(@RequestParam("modelId") String modelId) {
+    public ResultJson<ProviderReasoningSuggestionVo> reasoningDialect(@RequestParam("modelId") String modelId) {
         return queryService.reasoningDialect(modelId);
     }
 
     @Operation(summary = "批量保存供应商模型", description = "全量同步语义：[{modelId, modelType(chat/vision/embedding/rerank/audio/omni/other), visionCapable(图片理解三态 1/0/auto), toolCapable(工具调用三态 1/0/auto), thinking(auto/none/switchable/always), reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), displayName?, enabled?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
     @Permission("provider:write")
     @PutMapping("/{id}/models")
-    public ResultJson saveModels(
+    public ResultJson<String> saveModels(
             @Parameter(description = "供应商ID") @PathVariable("id") String id,
             @RequestBody List<ProviderModelRequest> models) {
         return commandService.saveModels(id, models);
@@ -220,14 +234,14 @@ public class ProviderController {
     @Operation(summary = "远程拉取模型列表", description = "GET {baseUrl}/v1/models（Bearer 鉴权）获取网关模型候选，不入库；返回 [{modelId, guessedType(自动分类), guessVisionCapable(图片理解自动预填), contextWindow/maxOutput(按族预填建议), exists(已登记)}]。providerId 传入时 apiKey 可用 **** 掩码（用库中真实 Key），但须对该供应商有管理权")
     @Permission("provider:write")
     @PostMapping("/models/fetch")
-    public ResultJson fetchModels(@RequestBody ProviderFetchRequest body) {
+    public ResultJson<List<ProviderRemoteModelVo>> fetchModels(@RequestBody ProviderFetchRequest body) {
         return commandService.fetchModels(body);
     }
 
     @Operation(summary = "供应商连通性测试", description = "先测后存：用表单未保存值探测（modelType 决定探测方式：chat/vision/omni 发最小补全、embedding 发真实向量、rerank 探测服务、audio 探网关可达）；providerId 传入时 apiKey 可用掩码（用库中真实密钥），但须对该供应商有管理权")
     @Permission("provider:write")
     @PostMapping("/test")
-    public ResultJson test(@RequestBody ProviderTestRequest body) {
+    public ResultJson<ProviderProbeVo> test(@RequestBody ProviderTestRequest body) {
         return connectionService.test(body);
     }
 }

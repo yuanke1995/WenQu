@@ -3,6 +3,8 @@ package com.wenqu.ai.service;
 import com.wenqu.ai.mapper.UsageLogMapper;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderMatrixEntryVo;
+import com.wenqu.ai.vo.provider.ProviderMatrixGroupVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -58,6 +60,18 @@ public class ProviderUsageService {
         return out;
     }
 
+    /** 各供应商近 7 天调用数（providerId → calls），供列表 VO 拼装。 */
+    public Map<String, Long> callsByProvider() {
+        Map<String, RefUsage> usage = usageByRef();
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (Map.Entry<String, RefUsage> e : usage.entrySet()) {
+            int slash = e.getKey().indexOf('/');
+            if (slash <= 0) continue;
+            out.merge(e.getKey().substring(0, slash), e.getValue().calls(), Long::sum);
+        }
+        return out;
+    }
+
     /** 给供应商列表行追加 {@code usage7d:{calls}}。按行的 providerId 归组其下模型引用。 */
     public void enrich(List<Map<String, Object>> rows) {
         Map<String, RefUsage> usage = usageByRef();
@@ -78,40 +92,36 @@ public class ProviderUsageService {
      * 模型矩阵：同一裸模型名跨供应商的同源登记分组（请求者可见范围内）。
      * 返回按「同源家数由多到少」排序的分组清单，每组带逐家对比行。
      */
-    public List<Map<String, Object>> matrix(String uid, String role) {
+    public List<ProviderMatrixGroupVo> matrix(String uid, String role) {
         Map<String, RefUsage> usage = usageByRef();
-        Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
+        Map<String, List<ProviderMatrixEntryVo>> groups = new LinkedHashMap<>();
         for (Provider p : registry.visibleProviders(uid, role)) {
             for (ModelInfo mi : registry.modelsOf(p.getId())) {
                 String ref = p.getId() + "/" + mi.getModelId();
                 RefUsage u = usage.get(ref);
-                Map<String, Object> entry = new LinkedHashMap<>();
-                entry.put("providerId", p.getId());
-                entry.put("providerName", p.getName());
-                entry.put("ref", ref);
-                entry.put("modelType", mi.getModelType());
-                entry.put("displayName", mi.getDisplayName());
-                entry.put("contextWindow", mi.getContextWindow());
-                entry.put("modelEnabled", !Integer.valueOf(0).equals(mi.getEnabled()));
-                entry.put("providerEnabled", !Integer.valueOf(0).equals(p.getEnabled()));
-                entry.put("quotaBlocked", ModelQuotaService.isBlocked(p));
-                entry.put("verifyStatus", p.getVerifyStatus());
-                entry.put("lastVerifyMs", p.getLastVerifyMs());
-                entry.put("calls7d", u == null ? 0 : u.calls());
-                groups.computeIfAbsent(mi.getModelId(), k -> new ArrayList<>()).add(entry);
+                groups.computeIfAbsent(mi.getModelId(), k -> new ArrayList<>()).add(new ProviderMatrixEntryVo(
+                        p.getId(),
+                        p.getName(),
+                        ref,
+                        mi.getModelType(),
+                        mi.getDisplayName(),
+                        mi.getContextWindow(),
+                        !Integer.valueOf(0).equals(mi.getEnabled()),
+                        !Integer.valueOf(0).equals(p.getEnabled()),
+                        ModelQuotaService.isBlocked(p),
+                        p.getVerifyStatus(),
+                        p.getLastVerifyMs(),
+                        u == null ? 0 : u.calls()));
             }
         }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map.Entry<String, List<Map<String, Object>>> e : groups.entrySet()) {
-            Map<String, Object> g = new LinkedHashMap<>();
-            g.put("modelId", e.getKey());
-            g.put("entries", e.getValue());
-            out.add(g);
+        List<ProviderMatrixGroupVo> out = new ArrayList<>();
+        for (Map.Entry<String, List<ProviderMatrixEntryVo>> e : groups.entrySet()) {
+            out.add(new ProviderMatrixGroupVo(e.getKey(), e.getValue()));
         }
         // 同源家数多的在前（矩阵的主价值是备份缺口），同数按模型名
         out.sort(Comparator
-                .comparingInt((Map<String, Object> g) -> ((List<?>) g.get("entries")).size()).reversed()
-                .thenComparing(g -> String.valueOf(g.get("modelId"))));
+                .comparingInt((ProviderMatrixGroupVo g) -> g.entries().size()).reversed()
+                .thenComparing(ProviderMatrixGroupVo::modelId));
         return out;
     }
 

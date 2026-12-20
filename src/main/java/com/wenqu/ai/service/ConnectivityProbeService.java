@@ -1,5 +1,6 @@
 package com.wenqu.ai.service;
 
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.service.websearch.CustomSearchProvider;
@@ -84,7 +85,7 @@ public class ConnectivityProbeService {
      * @param path    表单当前值（补全/向量路径；仅 chat / embedding 使用）
      * @return {available, latencyMs, detail}
      */
-    public Map<String, Object> probe(String group, String baseUrl, String apiKey, String model, String path) {
+    public ProviderProbeVo probe(String group, String baseUrl, String apiKey, String model, String path) {
         long start = System.currentTimeMillis();
         String g = group == null ? "" : group.trim().toLowerCase();
         try {
@@ -112,7 +113,7 @@ public class ConnectivityProbeService {
      * <p>比 GET /models 更可靠——部分网关不实现 /models；且能顺带验证模型名与 Key 是否被接受。
      * <p>仅按表单显式值探测（供应商档案是唯一的网关来源）。
      */
-    private Map<String, Object> chatProbe(String group, String baseUrl, String apiKey, String model,
+    private ProviderProbeVo chatProbe(String group, String baseUrl, String apiKey, String model,
                                           String path, long start) {
         String base = nvl(baseUrl);
         String key = nvl(apiKey);
@@ -135,7 +136,7 @@ public class ConnectivityProbeService {
 
     /** 向量模型探测：复用保存流程的 probe（真实 embedding 一次），额外返回向量维度。
      *  仅按显式传入的表单值探测（供应商档案是唯一的网关来源）。 */
-    private Map<String, Object> embeddingProbe(String baseUrl, String apiKey, String model,
+    private ProviderProbeVo embeddingProbe(String baseUrl, String apiKey, String model,
                                                String path, long start) {
         String base = nvl(baseUrl);
         String key = nvl(apiKey);
@@ -152,7 +153,7 @@ public class ConnectivityProbeService {
      * 重排模型探测：真实 POST {base}/rerank 一次（与 {@link RerankService} 运行时同款载荷），
      * 同时验证地址、路径、Key、模型名。rerank 服务无 Key 时不带 Authorization.
      */
-    private Map<String, Object> rerankProbe(String baseUrl, String apiKey, String model, long start) {
+    private ProviderProbeVo rerankProbe(String baseUrl, String apiKey, String model, long start) {
         // rerank.baseUrl 全局键已退役：重排探测只认表单显式传入的地址（供应商登记页「先测后存」）
         String base = baseUrl == null ? "" : baseUrl.trim();
         if (base.isBlank()) return fail(start, "服务地址为空");
@@ -173,17 +174,17 @@ public class ConnectivityProbeService {
      * Meilisearch 探测：先 /health 探活，再带 master key 请求 /indexes 验证密钥。
      * 密钥不对时 /health 仍 200，所以必须第二步才能区分"服务没起"与"Key 不对"。
      */
-    private Map<String, Object> keywordProbe(String baseUrl, String apiKey, long start) {
+    private ProviderProbeVo keywordProbe(String baseUrl, String apiKey, long start) {
         String base = value(baseUrl, "keyword.baseUrl");
         if (base.isBlank()) return fail(start, "服务地址为空");
         String root = stripTrailingSlash(base);
-        Map<String, Object> health = get(root + "/health", null, start, "Meilisearch " + root);
-        if (!Boolean.TRUE.equals(health.get("available"))) return health;
+        ProviderProbeVo health = get(root + "/health", null, start, "Meilisearch " + root);
+        if (!health.available()) return health;
         String key = secret(apiKey, "keyword.apiKey");
-        Map<String, Object> indexed = get(root + "/indexes", key, start, "Meilisearch 密钥校验");
-        if (!Boolean.TRUE.equals(indexed.get("available"))) {
+        ProviderProbeVo indexed = get(root + "/indexes", key, start, "Meilisearch 密钥校验");
+        if (!indexed.available()) {
             return fail(start, "服务在线，但 master key 校验失败（请确认与服务端 MEILI_MASTER_KEY 一致）："
-                    + indexed.get("detail"));
+                    + indexed.detail());
         }
         return ok(start, "可用（服务在线，密钥有效）");
     }
@@ -192,7 +193,7 @@ public class ConnectivityProbeService {
      * MinerU http-server 探测：GET {baseUrl}/openapi.json 并校验 paths 含 /file_parse。
      * 仅 /openapi.json 返回 200 还不够——要区分「MinerU 就绪」与「同端口跑了别的 OpenAPI 服务」。
      */
-    private Map<String, Object> ocrMineruProbe(String baseUrl, long start) {
+    private ProviderProbeVo ocrMineruProbe(String baseUrl, long start) {
         String base = value(baseUrl, "parse.ocrMineruUri");
         if (base.isBlank()) return fail(start, "服务地址为空");
         String root = stripTrailingSlash(base);
@@ -212,7 +213,7 @@ public class ConnectivityProbeService {
     }
 
     /** PP-StructureV3 serving（PaddleX）探测：GET {baseUrl}/health 返回 2xx 即就绪 */
-    private Map<String, Object> ocrPpProbe(String baseUrl, long start) {
+    private ProviderProbeVo ocrPpProbe(String baseUrl, long start) {
         String base = value(baseUrl, "parse.ocrPpUri");
         if (base.isBlank()) return fail(start, "服务地址为空");
         String root = stripTrailingSlash(base);
@@ -226,7 +227,7 @@ public class ConnectivityProbeService {
      * {@code require_provisioner_auth}，401/403 才是令牌问题。
      * <p>只读端点：list 不创建/不删除任何沙盒，与设置页其他探测一样无副作用。
      */
-    private Map<String, Object> sandboxProbe(String baseUrl, String apiKey, long start) {
+    private ProviderProbeVo sandboxProbe(String baseUrl, String apiKey, long start) {
         String base = value(baseUrl, "sandbox.provisionerUrl");
         if (base.isBlank()) return fail(start, "服务地址为空");
         String root = stripTrailingSlash(base);
@@ -252,9 +253,9 @@ public class ConnectivityProbeService {
         if (token.isBlank()) {
             return fail(start, "服务在线" + flavor + "，但未配置访问令牌（沙盒要求 ≥32 字符，与 provisioner 侧一致）");
         }
-        Map<String, Object> authed = get(root + "/api/sandboxes", token, start, "provisioner 令牌校验");
-        if (!Boolean.TRUE.equals(authed.get("available"))) {
-            return fail(start, "服务在线" + flavor + "，但令牌校验失败（确认与 provisioner 侧一致）：" + authed.get("detail"));
+        ProviderProbeVo authed = get(root + "/api/sandboxes", token, start, "provisioner 令牌校验");
+        if (!authed.available()) {
+            return fail(start, "服务在线" + flavor + "，但令牌校验失败（确认与 provisioner 侧一致）：" + authed.detail());
         }
         return ok(start, "可用（服务在线" + flavor + "，令牌有效）");
     }
@@ -297,7 +298,7 @@ public class ConnectivityProbeService {
      * 探测词用固定的 innocuous 词（"wenqu probe"），limit=1，把真实成本压到最低；
      * provider 抛出的 401/403/余额不足等原样透出，便于与服务商对账。
      */
-    private Map<String, Object> webSearchProbe(String baseUrl, String apiKey, long start) {
+    private ProviderProbeVo webSearchProbe(String baseUrl, String apiKey, long start) {
         String provider = nvl(configService.get("webSearch.provider"));
         // 未设置与运行时同口径回落 generic（WebSearchService：个人专属键没有全局层，
         // 空值走平台内置 SearXNG）；这里若按 schema 的 def 猜 tavily，默认用户一测就报缺 Key
@@ -327,7 +328,7 @@ public class ConnectivityProbeService {
      * custom（自定义 HTTP 搜索 API）探测：直接委托 {@link CustomSearchProvider#search} 打一次最小搜索
      * （limit=1），成功判据是解析出结果数组——模板/路径配置错了会在响应解析处 fail-loud 报出可读原因。
      */
-    private Map<String, Object> customSearchProbe(String base, String key, long start) {
+    private ProviderProbeVo customSearchProbe(String base, String key, long start) {
         if (base.isBlank()) {
             return fail(start, "服务地址为空（webSearch.baseUrl 必填）");
         }
@@ -350,7 +351,7 @@ public class ConnectivityProbeService {
      * <p>成功判据是「解析出 results 数组」，而不是 HTTP 200——SearXNG 在 formats 未开 json 时
      * 会以 200 返回 HTML 错误页（另一侧还有 403 的情形），只看状态码仍会误判。
      */
-    private Map<String, Object> genericSearchProbe(String base, String key, long start) {
+    private ProviderProbeVo genericSearchProbe(String base, String key, long start) {
         if (base.isBlank()) {
             return fail(start, "服务地址为空（自建 SearXNG 无公共默认地址，webSearch.baseUrl 必填）");
         }
@@ -397,7 +398,7 @@ public class ConnectivityProbeService {
      * Tavily 是 {@code results}，Bocha 嵌套在 {@code data.webPages.value}——两者不同，
      * 统一按 results 判会把「Bocha 完全正常」误报成失败。
      */
-    private Map<String, Object> postSearchProbe(String url, String key, Object body,
+    private ProviderProbeVo postSearchProbe(String url, String key, Object body,
                                                 long start, String label, boolean bochaShape) {
         if (!isHttpUrl(url)) return fail(start, "地址不合法（仅支持 http/https）：" + url);
         if (key.isBlank()) {
@@ -443,30 +444,31 @@ public class ConnectivityProbeService {
      * 无统一的最小探测载荷——退而验证网关可达性与 Key 是否被接受（GET {base}/v1/models），
      * 并明确标注未实际调用语音端点；网关不实现 /models 时如实按失败返回。
      */
-    private Map<String, Object> audioProbe(String baseUrl, String apiKey, long start) {
+    private ProviderProbeVo audioProbe(String baseUrl, String apiKey, long start) {
         String base = nvl(baseUrl);
         if (base.isBlank()) return fail(start, "网关地址为空");
         // 与运行时同款路径归一：版本段尾缀（…/v1、…/v4）自动移入模型列表路径
         String[] np = DynamicOpenAiChatModel.normalize(base, "", "/v1/models", "/models");
         String url = np[0] + np[1];
-        Map<String, Object> r = get(url, apiKey, start, "语音网关 " + url);
-        if (Boolean.TRUE.equals(r.get("available"))) {
-            r.put("detail", "网关可达（未实际调用语音端点——ASR/TTS 协议各家不一，模型本身请通过业务功能验证）");
+        ProviderProbeVo r = get(url, apiKey, start, "语音网关 " + url);
+        if (r.available()) {
+            return new ProviderProbeVo(true, r.latencyMs(),
+                    "网关可达（未实际调用语音端点——ASR/TTS 协议各家不一，模型本身请通过业务功能验证）");
         }
         return r;
     }
 
     // ==================== HTTP 基础 ====================
 
-    private Map<String, Object> post(String url, String apiKey, Object body, long start, String what) {
+    private ProviderProbeVo post(String url, String apiKey, Object body, long start, String what) {
         return request(url, apiKey, what, start, true, body);
     }
 
-    private Map<String, Object> get(String url, String apiKey, long start, String what) {
+    private ProviderProbeVo get(String url, String apiKey, long start, String what) {
         return request(url, apiKey, what, start, false, null);
     }
 
-    private Map<String, Object> request(String url, String apiKey, String what, long start,
+    private ProviderProbeVo request(String url, String apiKey, String what, long start,
                                         boolean post, Object body) {
         if (!isHttpUrl(url)) return fail(start, "地址不合法（仅支持 http/https）：" + url);
         boolean hasKey = apiKey != null && !apiKey.isBlank();
@@ -556,19 +558,11 @@ public class ConnectivityProbeService {
         return m == null || m.isBlank() ? t.getClass().getSimpleName() : m;
     }
 
-    private static Map<String, Object> ok(long start, String detail) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("available", true);
-        m.put("latencyMs", System.currentTimeMillis() - start);
-        m.put("detail", detail);
-        return m;
+    private static ProviderProbeVo ok(long start, String detail) {
+        return new ProviderProbeVo(true, System.currentTimeMillis() - start, detail);
     }
 
-    private static Map<String, Object> fail(long start, String detail) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("available", false);
-        m.put("latencyMs", System.currentTimeMillis() - start);
-        m.put("detail", detail);
-        return m;
+    private static ProviderProbeVo fail(long start, String detail) {
+        return new ProviderProbeVo(false, System.currentTimeMillis() - start, detail);
     }
 }

@@ -1,5 +1,7 @@
 package com.wenqu.ai.service;
 
+import com.wenqu.ai.vo.provider.ProviderReferenceVo;
+import com.wenqu.ai.vo.provider.ProviderReferencesVo;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.model.AgentShare;
@@ -354,7 +356,7 @@ public class ModelReferenceScanner {
      * @param providerId 供应商 ID
      * @return {total, editableCount, items:[Reference], byKind:{kind:count}, hasBlocking}
      */
-    public Map<String, Object> overviewOf(String providerId) {
+    public ProviderReferencesVo overviewOf(String providerId) {
         return overviewOf(providerId, null);
     }
 
@@ -363,7 +365,7 @@ public class ModelReferenceScanner {
      *            不给（额度通知这类非请求线程）保持原来的泛化提示项——扫会话表既超出该场景的边界，
      *            也没有「谁的会话」这个概念可依。
      */
-    public Map<String, Object> overviewOf(String providerId, String uid) {
+    public ProviderReferencesVo overviewOf(String providerId, String uid) {
         List<Reference> refs = new ArrayList<>(referencesOf(providerId));
         // 会话级覆盖必须显式列出来，不能静默略过：漏掉它会让用户改完所有可见引用仍偶发失败、且无从排查
         int sessionCount = uid == null || uid.isBlank() || providerId == null || providerId.isBlank()
@@ -380,16 +382,16 @@ public class ModelReferenceScanner {
             byKind.merge(r.kind(), 1, Integer::sum);
             if (r.editable()) editable++;
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", refs.size());
-        out.put("editableCount", editable);
-        out.put("items", refs);
-        out.put("byKind", byKind);
-        // 存在不可就地修改的引用（如会话覆盖）时提示用户还需额外处理，避免改完仍失败
-        out.put("hasBlocking", refs.stream().anyMatch(r -> !r.editable()));
-        // 前端「清除这些会话的选择」按钮要的就是这个数：零就整个按钮不出现
-        out.put("sessionOverrideCount", Math.max(sessionCount, 0));
-        return out;
+        return new ProviderReferencesVo(
+                refs.size(),
+                editable,
+                refs.stream().map(r -> new ProviderReferenceVo(
+                        r.kind(), r.label(), r.name(), r.id(), r.hint(), r.editable())).toList(),
+                byKind,
+                // 存在不可就地修改的引用（如会话覆盖）时提示用户还需额外处理，避免改完仍失败
+                refs.stream().anyMatch(r -> !r.editable()),
+                // 前端「清除这些会话的选择」按钮要的就是这个数：零就整个按钮不出现
+                Math.max(sessionCount, 0));
     }
 
     // ==================== 工具 ====================

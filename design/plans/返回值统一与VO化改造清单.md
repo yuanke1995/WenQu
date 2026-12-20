@@ -188,11 +188,15 @@
 - [x] 分享配置形状：原实现「未发布 / 发布结果 / 已发布查询」三份 Map 键集合不同（`lastVisitAt` 仅查询已发布时出现且可为 null），用密封接口 `AgentPublishVo.Summary`（NON_NULL）+ `State`（含 lastVisitAt）逐键复刻。
 - [x] 实机验证（2026-12-20，8091 隔离库）：改造前/后各跑列表/可用/可咨询/子智能体/默认值/工具名册/档位名册/HTTP 预览/新建/编辑/版本/回滚/设默认/发布查询-开启-撤销-平台预置拒绝/批量删除/删除（25 份响应快照），除随机智能体 id 外逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R05 [P0] 供应商与模型域
-- [ ] 范围：`ProviderController` 21 端点（全裸 ResultJson）；`ProviderQueryService`(7)、`ProviderCommandService`(10)、`ProviderCheckService`(3)、`ProviderConnectionService`、`ProviderVerifyService`(3)、`ModelViews`、`ModelRegistryService`(16)、`ModelReasoningCatalog`(3)。
-- [ ] VO：`ProviderRowVo`、`ProviderModelVo`、`ProviderTypeCountsVo`/`ModelBriefVo`、`ProviderMatrixVo`、`ProviderAvailableVo`、`ProviderReferenceVo`、`ProviderTestResultVo`、`ProviderVerifyVo`、`ProviderSaveResultVo`、`ModelReasoningCatalogVo`。
-- [ ] 保留 Map：`typeCounts`（类型→计数）、模型任意 extra/reasoning body（动态协议字段）、额度字段并入 ProviderRowVo 且保持脱敏口径。
-- [ ] 验收：列表/矩阵/类型/可用/引用/模型/更新/启停/批量/清模型/保存模型/连通性测试全链；凭据永不出服务端。
+### R05 [P0] 供应商与模型域 ✅ 已完成 2026-12-20（`PENDING`）
+- [x] 范围：`ProviderController` 21 端点（全裸 ResultJson）；`ProviderQueryService`(7)、`ProviderCommandService`(10)、`ProviderCheckService`(3)、`ProviderConnectionService`、`ProviderVerifyService`(3)、`ModelViews`、`ModelRegistryService`(16)、`ModelReasoningCatalog`(3)。
+- [x] VO：`ProviderRowVo`、`ProviderModelVo`、`ProviderTypeCountsVo`/`ModelBriefVo`、`ProviderMatrixVo`、`ProviderAvailableVo`、`ProviderReferenceVo`、`ProviderTestResultVo`、`ProviderVerifyVo`、`ProviderSaveResultVo`、`ModelReasoningCatalogVo`。
+- [x] 保留 Map：`typeCounts`（类型→计数）、模型任意 extra/reasoning body（动态协议字段）、额度字段并入 ProviderRowVo 且保持脱敏口径。
+- [x] 验收：列表/矩阵/类型/可用/引用/模型/更新/启停/批量/清模型/保存模型/连通性测试全链；凭据永不出服务端。
+
+- [x] 落地：新增 `vo.provider` 19 个 VO；`ModelViews` 的供应商行/模型行/分组头改 VO，`ModelRegistryService` 的 listProviders/listModels/available/fetchRemoteModels、`ProviderUsageService.matrix`、`ModelReferenceScanner.overviewOf`、`ProviderVerifyService`（含每日兜底）、`ConnectivityProbeService` 全链探测、`ModelReasoningCatalog` 方言目录、`ProviderReferenceReplaceService.replace` 全部改 VO；`ProviderQueryService`/`ProviderCommandService`/`ProviderCheckService`/`ProviderConnectionService` 与 `ProviderController` 21 端点补齐泛型；`ProviderUsageService` 新增 `callsByProvider()` 供 VO 拼装。
+- [x] 形状要点：核验在途跳过分支只有 4 个键 → `ProviderVerifyVo` 标 `NON_NULL` 复刻；替换失败分支只有 `error` → `ProviderReplaceResultVo.error()` 静态工厂；新建/更新供应商返回实体全量（含 `apiKey` 密文键位）→ `ProviderSavedVo` 逐键复刻不额外脱敏。
+- [x] 实机验证（2026-12-20，8091 隔离库）：改造前/后各跑列表/矩阵/可用/方言目录与判定/新建/更新/保存模型/模型列表/引用清单/连通性测试/单个与批量核验/陈旧核验/清会话模型/远程拉取（失败分支）/引用替换（空目标与成功）/启停/批量启停与删除/删除（31 份响应快照），除随机供应商 id、脱敏 Key 后 4 位、耗时/时间戳外逐字段 0 差异；模型速览顺序原实现即随 HashMap 迭代非确定，按集合比对一致。`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
 ### R06 [P1] 检索评估域
 - [ ] 范围：`EvaluationController` 28 端点（26 裸 ResultJson + `EvalSet`/`EvalResult` 实体直出）；`RetrievalEvalGovernanceController` 2 端点；`evalapi` 三 Facade、`RetrievalEvalCatalogService`(11)、`RetrievalEvalRunService`(11)、`RetrievalEvaluationService`(5)、`RetrievalEvalGateService`(3)、`RetrievalEvalGovernanceService`(2)、`RetrievalEvalRegressionService`(2)。

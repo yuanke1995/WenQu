@@ -9,6 +9,12 @@ import com.wenqu.ai.mapper.ModelInfoMapper;
 import com.wenqu.ai.mapper.ProviderMapper;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderGroupVo;
+import com.wenqu.ai.vo.provider.ProviderModelOptionVo;
+import com.wenqu.ai.vo.provider.ProviderModelRowVo;
+import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
+import com.wenqu.ai.vo.provider.ProviderRemoteModelVo;
+import com.wenqu.ai.vo.provider.ProviderRowVo;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
@@ -573,13 +579,13 @@ public class ModelRegistryService {
      * 按归属过滤：仅见自己登记的（数据按 userId 隔离）。每行附 manageable，
      * 供前端决定是否给出编辑、删除、启停、模型登记入口。
      */
-    public List<Map<String, Object>> listProviders(String uid, String role) {
+    public List<ProviderRowVo> listProviders(String uid, String role) {
         List<Provider> ps = new ArrayList<>();
         for (Provider p : snap.providers()) {
             if (canUse(p, uid, role)) ps.add(p);
         }
         ps.sort(ModelViews.providerOrder());
-        List<Map<String, Object>> result = new ArrayList<>(ps.size());
+        List<ProviderRowVo> result = new ArrayList<>(ps.size());
         for (Provider p : ps) result.add(ModelViews.providerRow(p, role, providerViewDeps));
         return result;
     }
@@ -636,39 +642,31 @@ public class ModelRegistryService {
     };
 
     /** 某供应商的模型列表（管理界面） */
-    public List<Map<String, Object>> listModels(String providerId) {
-        List<Map<String, Object>> result = new ArrayList<>();
+    public List<ProviderModelRowVo> listModels(String providerId) {
+        List<ProviderModelRowVo> result = new ArrayList<>();
         for (ModelInfo mi : snap.modelsOf(providerId)) {
-            Map<String, Object> m = new java.util.LinkedHashMap<>();
-            m.put("id", mi.getId());
-            m.put("modelId", mi.getModelId());
-            m.put("displayName", mi.getDisplayName());
-            m.put("modelType", mi.getModelType());
-            // 图片理解能力三态原值（null=自动判定）：编辑弹窗需要显式值回显，否则全量同步保存会把 1/0 冲成 NULL
-            m.put("visionCapable", mi.getVisionCapable());
-            // 工具调用能力三态原值（同上，编辑弹窗回显用）
-            m.put("toolCapable", mi.getToolCapable());
-            m.put("thinking", resolveThinking(mi));
-            // 管理列表速览：图片能力解析结果（auto 已按类型/模型名判定）；思考登记原值（编辑回填须用原值，避免 auto 被解析结果写死）
-            m.put("visionResolved", visionCapable(mi));
-            // 工具能力也回显解析结果：登记值默认是"未填=chat/omni 一律放行"，
-            // 管理员看不见"这个模型实际会不会被下发 tools"，私有化网关不认 function calling 时
-            // 只能从整轮失败反推
-            m.put("toolCapableResolved", toolCapable(mi));
-            m.put("thinkingRaw", mi.getThinking());
-            // 思考强度：支持档位数组 + 默认档位（编辑弹窗回显；无档位=只支持思考开关）
-            m.put("reasoningLevels", reasoningLevelsOf(mi));
-            m.put("defaultReasoningLevel", mi.getDefaultReasoningLevel());
-            // 思考参数映射：编辑弹窗回显覆盖项；dialectAuto 是「不点名时按模型名判定」的结果，
-            // 判定规则只在后端有一份，界面要显示「此刻按谁下发」就得从这里取
-            m.put("reasoningParams", ModelReasoningCatalog.reasoningParamsOf(mi));
-            m.put("reasoningDialectAuto", reasoningDialectOf(mi.getModelId()).name());
-            m.put("contextWindow", mi.getContextWindow());
-            m.put("maxOutput", mi.getMaxOutput());
-            m.put("enabled", !Integer.valueOf(0).equals(mi.getEnabled()));
-            result.add(m);
+            // visionCapable/toolCapable 给三态原值（null=自动判定）：编辑弹窗需要显式值回显，
+            // 否则全量同步保存会把 1/0 冲成 NULL；*Resolved 是解析结果，供管理列表速览。
+            result.add(new ProviderModelRowVo(
+                    mi.getId(),
+                    mi.getModelId(),
+                    mi.getDisplayName(),
+                    mi.getModelType(),
+                    mi.getVisionCapable(),
+                    mi.getToolCapable(),
+                    resolveThinking(mi),
+                    visionCapable(mi),
+                    toolCapable(mi),
+                    mi.getThinking(),
+                    reasoningLevelsOf(mi),
+                    mi.getDefaultReasoningLevel(),
+                    ModelReasoningCatalog.reasoningParamsOf(mi),
+                    reasoningDialectOf(mi.getModelId()).name(),
+                    mi.getContextWindow(),
+                    mi.getMaxOutput(),
+                    !Integer.valueOf(0).equals(mi.getEnabled())));
         }
-        result.sort(Comparator.comparing(m -> String.valueOf(m.get("modelId"))));
+        result.sort(Comparator.comparing(m -> String.valueOf(m.modelId())));
         return result;
     }
 
@@ -713,7 +711,7 @@ public class ModelRegistryService {
         return ModelReasoningCatalog.dialectOf(mi);
     }
 
-    public List<Map<String, Object>> reasoningDialectCatalog() {
+    public List<ProviderReasoningDialectVo> reasoningDialectCatalog() {
         return reasoningCatalog.reasoningDialectCatalog();
     }
 
@@ -769,38 +767,26 @@ public class ModelRegistryService {
      * 引用串预先拼好（ref = providerId/modelId）。不暴露 baseUrl/apiKey。
      * 按请求者归属过滤——个人级供应商的模型只出现在归属人自己的选择器里。
      */
-    public List<Map<String, Object>> available(String type, String uid, String role) {
+    public List<ProviderGroupVo> available(String type, String uid, String role) {
         List<Provider> ps = new ArrayList<>(snap.providers());
         ps.sort(ModelViews.providerOrder());
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<ProviderGroupVo> result = new ArrayList<>();
         for (Provider p : ps) {
             if (Integer.valueOf(0).equals(p.getEnabled()) || !canUse(p, uid, role)) continue;
             // 额度不足判定整供应商一次（同一 Key 下所有模型同时不可用，无需逐模型算）
             boolean quotaBlocked = ModelQuotaService.isBlocked(p);
-            List<Map<String, Object>> ms = new ArrayList<>();
+            List<ProviderModelOptionVo> ms = new ArrayList<>();
             for (ModelInfo mi : snap.modelsOf(p.getId())) {
                 if (Integer.valueOf(0).equals(mi.getEnabled())) continue;
                 if (!ModelViews.typeMatches(mi, type, modelViewDeps)) continue;
                 ms.add(ModelViews.modelRow(p, mi, quotaBlocked, modelViewDeps));
             }
             if (ms.isEmpty()) continue;
-            result.add(providerGroup(p, quotaBlocked, ms));
+            result.add(ModelViews.providerGroup(p, quotaBlocked, ms));
         }
         return result;
     }
 
-    /** 选择器的供应商分组头（供应商级额度标记供前端只读分组头，不必逐行判断）。 */
-    private static Map<String, Object> providerGroup(Provider p, boolean quotaBlocked,
-                                                     List<Map<String, Object>> models) {
-        Map<String, Object> g = new java.util.LinkedHashMap<>();
-        g.put("providerId", p.getId());
-        g.put("name", p.getName());
-        g.put("icon", p.getIcon());
-        g.put("quotaBlocked", quotaBlocked);
-        g.put("quotaMessage", quotaBlocked ? p.getQuotaMessage() : null);
-        g.put("models", models);
-        return g;
-    }
 
     /**
      * 第一个可用的向量模型引用（系统身份用，如官方内置库种子同步）：绕过「个人供应商归属」判权，
@@ -964,7 +950,7 @@ public class ModelRegistryService {
      * {modelId, guessedType(名称启发式自动分类), exists(是否已登记)}。
      * 网关未实现 /v1/models 时抛出带原因的异常（前端提示改用手动添加）。
      */
-    public List<Map<String, Object>> fetchRemoteModels(String providerId, String baseUrl, String rawApiKey) {
+    public List<ProviderRemoteModelVo> fetchRemoteModels(String providerId, String baseUrl, String rawApiKey) {
         // 编辑已存供应商且 Key 为掩码/空 → 用库中真实 Key
         String key = rawApiKey;
         if (providerId != null && !providerId.isBlank() && (key == null || key.isBlank() || key.startsWith("****"))) {
@@ -1001,23 +987,22 @@ public class ModelRegistryService {
             if (providerId != null && !providerId.isBlank()) {
                 for (ModelInfo mi : snap.modelsOf(providerId)) registered.add(mi.getModelId());
             }
-            List<Map<String, Object>> result = new ArrayList<>();
+            List<ProviderRemoteModelVo> result = new ArrayList<>();
             for (int i = 0; i < data.size(); i++) {
                 String modelId = data.getJSONObject(i).getString("id");
                 if (modelId == null || modelId.isBlank()) continue;
-                Map<String, Object> m = new java.util.LinkedHashMap<>();
                 String guessedType = guessType(modelId);
-                m.put("modelId", modelId);
-                m.put("guessedType", guessedType);
-                m.put("guessVisionCapable", TYPE_VISION.equals(guessedType) || TYPE_OMNI.equals(guessedType)
-                        || guessVisionCapable(modelId));
                 // 窗口/输出建议：候选导入时直接预填，前端不再维护一份模型族表
-                m.put("contextWindow", ModelProfileResolver.suggestedContextWindow(modelId));
-                m.put("maxOutput", ModelProfileResolver.suggestedMaxOutput(modelId));
-                m.put("exists", registered.contains(modelId));
-                result.add(m);
+                result.add(new ProviderRemoteModelVo(
+                        modelId,
+                        guessedType,
+                        TYPE_VISION.equals(guessedType) || TYPE_OMNI.equals(guessedType)
+                                || guessVisionCapable(modelId),
+                        ModelProfileResolver.suggestedContextWindow(modelId),
+                        ModelProfileResolver.suggestedMaxOutput(modelId),
+                        registered.contains(modelId)));
             }
-            result.sort(Comparator.comparing(m -> String.valueOf(m.get("modelId"))));
+            result.sort(Comparator.comparing(ProviderRemoteModelVo::modelId));
             log.info("[Provider] 远程拉取模型列表成功: {} → {} 个模型", url, result.size());
             return result;
         } catch (IllegalArgumentException e) {

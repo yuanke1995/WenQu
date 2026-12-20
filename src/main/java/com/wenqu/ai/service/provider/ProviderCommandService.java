@@ -12,6 +12,12 @@ import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.ProviderReferenceReplaceService;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.BatchResults;
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.provider.ProviderClearedSessionsVo;
+import com.wenqu.ai.vo.provider.ProviderRemoteModelVo;
+import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
+import com.wenqu.ai.vo.provider.ProviderSavedVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,7 +42,7 @@ public class ProviderCommandService {
     private final ProviderReferenceReplaceService replaceService;
     private final SessionService sessionService;
 
-    public ResultJson replaceReferences(String id, ProviderReplaceRequest body) {
+    public ResultJson<ProviderReplaceResultVo> replaceReferences(String id, ProviderReplaceRequest body) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -48,8 +54,8 @@ public class ProviderCommandService {
         return ResultJson.ok(replaceService.replace(id, target, RequestUser.uid()));
     }
 
-    public ResultJson create(ProviderSaveRequest body) {
-        return ResultJson.ok(modelRegistryService.saveProvider(
+    public ResultJson<ProviderSavedVo> create(ProviderSaveRequest body) {
+        return ResultJson.ok(ProviderSavedVo.from(modelRegistryService.saveProvider(
                 null, body == null ? null : body.getName(),
                 body == null ? null : body.getIcon(),
                 body == null ? null : body.getBaseUrl(),
@@ -60,15 +66,15 @@ public class ProviderCommandService {
                 bool(body == null ? null : body.getEnabled()),
                 body == null ? null : body.getRemark(),
                 intOrNull(body == null ? null : body.getSortOrder()),
-                RequestUser.uid()), "已创建");
+                RequestUser.uid())), "已创建");
     }
 
-    public ResultJson update(String id, ProviderSaveRequest body) {
+    public ResultJson<ProviderSavedVo> update(String id, ProviderSaveRequest body) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
         }
-        return ResultJson.ok(modelRegistryService.saveProvider(
+        return ResultJson.ok(ProviderSavedVo.from(modelRegistryService.saveProvider(
                 id, body == null ? null : body.getName(),
                 body == null ? null : body.getIcon(),
                 body == null ? null : body.getBaseUrl(),
@@ -79,10 +85,10 @@ public class ProviderCommandService {
                 bool(body == null ? null : body.getEnabled()),
                 body == null ? null : body.getRemark(),
                 intOrNull(body == null ? null : body.getSortOrder()),
-                RequestUser.uid()), "已保存");
+                RequestUser.uid())), "已保存");
     }
 
-    public ResultJson setEnabled(String id, ProviderEnabledRequest body) {
+    public ResultJson<String> setEnabled(String id, ProviderEnabledRequest body) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -91,7 +97,7 @@ public class ProviderCommandService {
         return ResultJson.ok("已更新");
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<String> delete(String id) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -100,72 +106,72 @@ public class ProviderCommandService {
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson clearSessionModels(String id) {
+    public ResultJson<ProviderClearedSessionsVo> clearSessionModels(String id) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
         }
         int cleared = sessionService.clearModelOverridesOf(RequestUser.uid(), id);
-        return ResultJson.ok(Map.of("cleared", cleared),
+        return ResultJson.ok(new ProviderClearedSessionsVo(cleared),
                 cleared == 0 ? "没有会话还在用这个供应商的模型" : "已清除 " + cleared + " 条会话的模型选择");
     }
 
-    public ResultJson batchDelete(ProviderBatchRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(ProviderBatchRequest body) {
         List<String> ids = idsOf(body);
         if (ids.isEmpty()) {
             return ResultJson.error("请先选择要删除的供应商");
         }
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             var p = modelRegistryService.providerById(id);
             if (p == null) {
-                failed.add(BatchResults.failItem(id, null, "供应商不存在（可能已被删除）"));
+                failed.add(BatchResults.failItemVo(id, null, "供应商不存在（可能已被删除）"));
                 continue;
             }
             if (!guard.canManage(p)) {
-                failed.add(BatchResults.failItem(id, p.getName(), "仅可管理自己登记的供应商"));
+                failed.add(BatchResults.failItemVo(id, p.getName(), "仅可管理自己登记的供应商"));
                 continue;
             }
             try {
                 modelRegistryService.deleteProvider(id, referenceScanner);
                 succeeded.add(id);
             } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, p.getName(), BatchResults.errMsg(e)));
+                failed.add(BatchResults.failItemVo(id, p.getName(), BatchResults.errMsg(e)));
             }
         }
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(BatchResults.resultVo(ids, succeeded, failed));
     }
 
-    public ResultJson batchEnabled(ProviderBatchRequest body) {
+    public ResultJson<BatchResultVo> batchEnabled(ProviderBatchRequest body) {
         List<String> ids = idsOf(body);
         boolean enabled = body != null && Boolean.parseBoolean(String.valueOf(body.getEnabled()));
         if (ids.isEmpty()) {
             return ResultJson.error("请先选择要操作的供应商");
         }
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             var p = modelRegistryService.providerById(id);
             if (p == null) {
-                failed.add(BatchResults.failItem(id, null, "供应商不存在（可能已被删除）"));
+                failed.add(BatchResults.failItemVo(id, null, "供应商不存在（可能已被删除）"));
                 continue;
             }
             if (!guard.canManage(p)) {
-                failed.add(BatchResults.failItem(id, p.getName(), "仅可管理自己登记的供应商"));
+                failed.add(BatchResults.failItemVo(id, p.getName(), "仅可管理自己登记的供应商"));
                 continue;
             }
             try {
                 modelRegistryService.setProviderEnabled(id, enabled);
                 succeeded.add(id);
             } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, p.getName(), BatchResults.errMsg(e)));
+                failed.add(BatchResults.failItemVo(id, p.getName(), BatchResults.errMsg(e)));
             }
         }
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(BatchResults.resultVo(ids, succeeded, failed));
     }
 
-    public ResultJson saveModels(String id, List<ProviderModelRequest> models) {
+    public ResultJson<String> saveModels(String id, List<ProviderModelRequest> models) {
         ResultJson denied = guard.denyUnlessManageable(id);
         if (denied != null) {
             return denied;
@@ -176,7 +182,7 @@ public class ProviderCommandService {
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson fetchModels(ProviderFetchRequest body) {
+    public ResultJson<List<ProviderRemoteModelVo>> fetchModels(ProviderFetchRequest body) {
         String providerId = body == null ? null : body.getProviderId();
         if (providerId != null && !providerId.isBlank()) {
             ResultJson denied = guard.denyUnlessManageable(providerId);

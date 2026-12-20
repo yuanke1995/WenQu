@@ -2,6 +2,11 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderGroupVo;
+import com.wenqu.ai.vo.provider.ProviderModelBriefVo;
+import com.wenqu.ai.vo.provider.ProviderModelOptionVo;
+import com.wenqu.ai.vo.provider.ProviderRowVo;
+import com.wenqu.ai.vo.provider.ProviderUsageVo;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,78 +33,93 @@ final class ModelViews {
     private ModelViews() {}
 
     /** 供应商列表行（管理界面；每行带 manageable 与额度/核验状态）。 */
-    static Map<String, Object> providerRow(Provider p, String role, ProviderViewDeps deps) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", p.getId());
-        m.put("name", p.getName());
-        m.put("icon", p.getIcon());
-        m.put("baseUrl", p.getBaseUrl());
-        m.put("apiKeyMasked", deps.mask(p.getApiKey()));
-        m.put("completionsPath", p.getCompletionsPath());
-        m.put("embeddingsPath", p.getEmbeddingsPath());
-        m.put("apiType", p.getApiType());
-        m.put("enabled", !Integer.valueOf(0).equals(p.getEnabled()));
-        m.put("remark", p.getRemark());
-        m.put("sortOrder", p.getSortOrder());
-        m.put("ownerUid", p.getOwnerUid());
-        m.put("manageable", deps.canManage(p));
-        // 额度状态：让供应商列表直接呈现「额度不足」标记与原因，不必另开接口
-        m.putAll(ModelQuotaService.quotaFields(p));
-        // 主动核验结果（ProviderVerifyService 写回）：列表页状态点与「上次核验」的唯一数据源。
-        // 与 quotaBlocked 一起决定健康档位——被动撞错的结论不因一次可达核验被抹掉
-        m.put("lastVerifiedAt", p.getLastVerifiedAt());
-        m.put("lastVerifyMs", p.getLastVerifyMs());
-        m.put("verifyStatus", p.getVerifyStatus());
-        m.put("verifyMessage", p.getVerifyMessage());
-        putModelSummary(m, p, deps);
-        return m;
+    static ProviderRowVo providerRow(Provider p, String role, ProviderViewDeps deps) {
+        ModelSummary summary = modelSummary(p, deps);
+        boolean quotaBlocked = ModelQuotaService.isBlocked(p);
+        return new ProviderRowVo(
+                p.getId(),
+                p.getName(),
+                p.getIcon(),
+                p.getBaseUrl(),
+                deps.mask(p.getApiKey()),
+                p.getCompletionsPath(),
+                p.getEmbeddingsPath(),
+                p.getApiType(),
+                !Integer.valueOf(0).equals(p.getEnabled()),
+                p.getRemark(),
+                p.getSortOrder(),
+                p.getOwnerUid(),
+                deps.canManage(p),
+                // 额度状态：让供应商列表直接呈现「额度不足」标记与原因，不必另开接口
+                quotaBlocked ? ModelQuotaService.QUOTA_EXHAUSTED : null,
+                quotaBlocked,
+                quotaBlocked ? p.getQuotaMessage() : null,
+                quotaBlocked ? p.getQuotaCheckedAt() : null,
+                // 主动核验结果（ProviderVerifyService 写回）：列表页状态点与「上次核验」的唯一数据源
+                p.getLastVerifiedAt(),
+                p.getLastVerifyMs(),
+                p.getVerifyStatus(),
+                p.getVerifyMessage(),
+                summary.briefs(),
+                summary.total(),
+                summary.typeCounts(),
+                new ProviderUsageVo(0),
+                0);
     }
 
-    /** 模型速览 chips 与类型计数（卡片不打开「管理模型」也看得见登记了什么）。 */
-    private static void putModelSummary(Map<String, Object> m, Provider p, ProviderViewDeps deps) {
+    /** 模型速览与类型计数（卡片不打开「管理模型」也看得见登记了什么）。 */
+    private record ModelSummary(List<ProviderModelBriefVo> briefs, int total, Map<String, Integer> typeCounts) {
+    }
+
+    private static ModelSummary modelSummary(Provider p, ProviderViewDeps deps) {
         Map<String, Integer> typeCounts = new LinkedHashMap<>();
         for (String t : deps.types()) typeCounts.put(t, 0);
         int total = 0;
         // 上限 12 防单家几百模型撑爆列表载荷，超出部分前端折叠为「+N」进矩阵看全量
-        List<Map<String, Object>> briefs = new ArrayList<>();
+        List<ProviderModelBriefVo> briefs = new ArrayList<>();
         for (ModelInfo mi : deps.modelsOf(p.getId())) {
             total++;
             typeCounts.merge(mi.getModelType() == null ? deps.otherType() : mi.getModelType(), 1, Integer::sum);
             if (Integer.valueOf(0).equals(mi.getEnabled()) || briefs.size() >= 12) continue;
-            Map<String, Object> b = new LinkedHashMap<>();
-            b.put("modelId", mi.getModelId());
-            b.put("displayName", mi.getDisplayName());
-            b.put("modelType", mi.getModelType());
-            b.put("contextWindow", mi.getContextWindow());
-            briefs.add(b);
+            briefs.add(new ProviderModelBriefVo(
+                    mi.getModelId(),
+                    mi.getDisplayName(),
+                    mi.getModelType(),
+                    mi.getContextWindow()));
         }
-        m.put("modelBriefs", briefs);
-        m.put("modelCount", total);
-        m.put("typeCounts", typeCounts);
+        return new ModelSummary(briefs, total, typeCounts);
     }
 
     /** 选择器用的模型行（ref = providerId/modelId，不暴露 baseUrl/apiKey）。 */
-    static Map<String, Object> modelRow(Provider p, ModelInfo mi, boolean quotaBlocked, ModelViewDeps deps) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("ref", p.getId() + "/" + mi.getModelId());
-        m.put("modelId", mi.getModelId());
-        m.put("displayName", mi.getDisplayName() == null || mi.getDisplayName().isBlank()
-                ? mi.getModelId() : mi.getDisplayName());
-        m.put("type", mi.getModelType());
-        m.put("visionCapable", deps.visionCapable(mi));
-        m.put("toolCapable", deps.toolCapable(mi));
-        m.put("reasoningLevels", deps.reasoningLevelsOf(mi));
-        m.put("defaultReasoningLevel", mi.getDefaultReasoningLevel());
-        m.put("thinking", deps.resolveThinking(mi));
-        // 上下文窗口（null=未登记用全局默认）：聊天页模型悬浮面板只展示这个登记上限
-        m.put("contextWindow", mi.getContextWindow());
+    static ProviderModelOptionVo modelRow(Provider p, ModelInfo mi, boolean quotaBlocked, ModelViewDeps deps) {
         // 额度不足标记（供应商级）：选择器据此把该供应商下所有模型标灰禁选并说明原因。
-        // 整供应商而非单模型——余额/配额是网关账户级的事，一个模型欠费意味着同一 Key
-        // 下全部模型都调不通；个别模型单独不可用（如套餐不含某模型）由网关文案区分，
-        // 但同样表现为额度类失败，标在供应商级才不会漏。
-        m.put("quotaBlocked", quotaBlocked);
-        m.put("quotaMessage", quotaBlocked ? p.getQuotaMessage() : null);
-        return m;
+        // 整供应商而非单模型——余额/配额是网关账户级的事，一个模型欠费意味着同一 Key 下全部模型都调不通。
+        return new ProviderModelOptionVo(
+                p.getId() + "/" + mi.getModelId(),
+                mi.getModelId(),
+                mi.getDisplayName() == null || mi.getDisplayName().isBlank()
+                        ? mi.getModelId() : mi.getDisplayName(),
+                mi.getModelType(),
+                deps.visionCapable(mi),
+                deps.toolCapable(mi),
+                deps.reasoningLevelsOf(mi),
+                mi.getDefaultReasoningLevel(),
+                deps.resolveThinking(mi),
+                // 上下文窗口（null=未登记用全局默认）：聊天页模型悬浮面板只展示这个登记上限
+                mi.getContextWindow(),
+                quotaBlocked,
+                quotaBlocked ? p.getQuotaMessage() : null);
+    }
+
+    /** 选择器的供应商分组头（供应商级额度标记供前端只读分组头，不必逐行判断）。 */
+    static ProviderGroupVo providerGroup(Provider p, boolean quotaBlocked, List<ProviderModelOptionVo> models) {
+        return new ProviderGroupVo(
+                p.getId(),
+                p.getName(),
+                p.getIcon(),
+                quotaBlocked,
+                quotaBlocked ? p.getQuotaMessage() : null,
+                models);
     }
 
     /**

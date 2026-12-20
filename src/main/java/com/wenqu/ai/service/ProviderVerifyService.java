@@ -3,6 +3,7 @@ package com.wenqu.ai.service;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.ProviderMapper;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderVerifyVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -93,7 +94,7 @@ public class ProviderVerifyService {
      * @param providerId 供应商 ID
      * @return {providerId, name, verifyStatus, lastVerifyMs, verifyMessage}；供应商不存在返回 null
      */
-    public Map<String, Object> verify(String providerId) {
+    public ProviderVerifyVo verify(String providerId) {
         Provider p = providerMapper.selectById(providerId);
         if (p == null) return null;
         return verifyOne(p);
@@ -103,15 +104,15 @@ public class ProviderVerifyService {
      * 批量核验（页面打开的「陈旧项」与批量管理模式共用）。
      * 并行执行、单家失败不影响其余；返回逐家结果列表。
      */
-    public List<Map<String, Object>> verifyBatch(List<String> providerIds) {
-        List<Future<Map<String, Object>>> futures = new ArrayList<>();
+    public List<ProviderVerifyVo> verifyBatch(List<String> providerIds) {
+        List<Future<ProviderVerifyVo>> futures = new ArrayList<>();
         for (String id : providerIds) {
             futures.add(pool.submit(() -> verify(id)));
         }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Future<Map<String, Object>> f : futures) {
+        List<ProviderVerifyVo> out = new ArrayList<>();
+        for (Future<ProviderVerifyVo> f : futures) {
             try {
-                Map<String, Object> r = f.get();
+                ProviderVerifyVo r = f.get();
                 if (r != null) out.add(r);
             } catch (Exception e) {
                 log.warn("[Verify] 批量核验单家失败: {}", e.getMessage());
@@ -126,7 +127,7 @@ public class ProviderVerifyService {
      * 从未核验、或上次核验早于 {@value #FRESH_MINUTES} 分钟前的才算陈旧——
      * 刚核过的不重复打网关，开页代价与供应商数量无关。
      */
-    public List<Map<String, Object>> verifyStaleFor(String uid, String role) {
+    public List<ProviderVerifyVo> verifyStaleFor(String uid, String role) {
         List<String> stale = new ArrayList<>();
         for (Provider p : registry.visibleProviders(uid, role)) {
             if (Integer.valueOf(0).equals(p.getEnabled())) continue;
@@ -156,8 +157,8 @@ public class ProviderVerifyService {
         int ok = 0, bad = 0;
         for (Provider p : enabled) {
             try {
-                Map<String, Object> r = verifyOne(p);
-                if (r != null && OK.equals(r.get("verifyStatus"))) ok++; else bad++;
+                ProviderVerifyVo r = verifyOne(p);
+                if (r != null && OK.equals(r.verifyStatus())) ok++; else bad++;
             } catch (Exception e) {
                 bad++;
                 log.warn("[Verify] 每日核验「{}」异常: {}", p.getName(), e.getMessage());
@@ -170,16 +171,12 @@ public class ProviderVerifyService {
 
     // ==================== 探测与写回 ====================
 
-    private Map<String, Object> verifyOne(Provider p) {
+    private ProviderVerifyVo verifyOne(Provider p) {
         if (!inFlight.add(p.getId())) {
             // 在途：回读当前库里已写的结果（可能刚被另一线程更新），不再重复打网关
             Provider fresh = providerMapper.selectById(p.getId());
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("providerId", p.getId());
-            m.put("name", p.getName());
-            m.put("verifyStatus", fresh == null ? null : fresh.getVerifyStatus());
-            m.put("skipped", true);
-            return m;
+            return new ProviderVerifyVo(p.getId(), p.getName(),
+                    fresh == null ? null : fresh.getVerifyStatus(), null, null, true);
         }
         try {
             long start = System.currentTimeMillis();
@@ -233,13 +230,7 @@ public class ProviderVerifyService {
             if (!OK.equals(status)) {
                 log.info("[Verify] 「{}」核验={} 耗时={}ms 原因={}", p.getName(), status, ms, message);
             }
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("providerId", p.getId());
-            out.put("name", p.getName());
-            out.put("verifyStatus", status);
-            out.put("lastVerifyMs", ms);
-            out.put("verifyMessage", message);
-            return out;
+            return new ProviderVerifyVo(p.getId(), p.getName(), status, ms, message, null);
         } finally {
             inFlight.remove(p.getId());
         }
