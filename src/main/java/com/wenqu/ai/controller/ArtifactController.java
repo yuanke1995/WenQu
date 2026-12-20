@@ -1,8 +1,11 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.dto.ArtifactBatchRequest;
+import com.wenqu.ai.dto.ArtifactProjectRequest;
+import com.wenqu.ai.dto.ArtifactRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ArtifactService;
-import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.security.Permission;
+import com.wenqu.ai.service.artifactapi.ArtifactWebService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -19,20 +22,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import com.wenqu.ai.security.Permission;
-
 /**
  * 产物接口（我的产物）：模型在回答中生成的可下载文件。
  * <p>
- * 归属口径：**按用户**（不是按会话）——会话可以清理，成果仍归人。普通用户只能看/删自己的，
- * 管理员可越权（与知识库/文档同一套资源可见性口径）。下载本身走签名 URL（
- * {@code /ai/artifacts/**} 静态映射 + 签名拦截器），所以列表返回的就是可直接下载的地址。
+ * 本类只做 HTTP 路由、DTO 绑定与 ZIP 文件流适配；业务编排在 service.artifactapi 下服务。
  *
  * @author yuanke
  */
@@ -42,7 +35,7 @@ import com.wenqu.ai.security.Permission;
 @Tag(name = "产物", description = "模型生成的产物文件（我的产物）")
 public class ArtifactController {
 
-    private final ArtifactService artifactService;
+    private final ArtifactWebService webService;
 
     @Operation(summary = "我的产物列表",
             description = "当前用户生成的产物；keyword 匹配文件名/显示名/说明，url 为可直接下载的签名地址。"
@@ -57,15 +50,14 @@ public class ArtifactController {
                            @RequestParam(value = "timeRange", required = false) String timeRange,
                            @RequestParam(value = "expiring", required = false) Boolean expiring,
                            @RequestParam(value = "sort", required = false) String sort) {
-        return ResultJson.ok(artifactService.list(RequestUser.uid(), keyword, projectId,
-                kind, timeRange, expiring, sort));
+        return webService.list(keyword, projectId, kind, timeRange, expiring, sort);
     }
 
     @Operation(summary = "我的产物概览", description = "全局口径：数量、占用空间、7/30 天内清理、本月新增、各类型数量")
     @Permission("artifact:read")
     @GetMapping("/stats")
     public ResultJson stats() {
-        return ResultJson.ok(artifactService.stats(RequestUser.uid()));
+        return webService.stats();
     }
 
     @Operation(summary = "移动产物到其他工作区",
@@ -74,14 +66,8 @@ public class ArtifactController {
     @Permission("artifact:write")
     @PutMapping("/{id}/project")
     public ResultJson moveProject(@PathVariable("id") String id,
-                                  @RequestBody(required = false) Map<String, String> body) {
-        try {
-            String pid = body == null ? null : body.get("projectId");
-            artifactService.moveProject(RequestUser.uid(), id, pid);
-            return ResultJson.ok(null, "已移动");
-        } catch (IllegalArgumentException e) {
-            return ResultJson.error(400, e.getMessage());
-        }
+                                  @RequestBody(required = false) ArtifactProjectRequest body) {
+        return webService.moveProject(id, body);
     }
 
     @Operation(summary = "重命名产物显示名",
@@ -90,17 +76,8 @@ public class ArtifactController {
     @Permission("artifact:write")
     @PutMapping("/{id}/name")
     public ResultJson rename(@PathVariable("id") String id,
-                             @RequestBody(required = false) Map<String, String> body) {
-        try {
-            String displayName = body == null ? null : body.get("displayName");
-            return ResultJson.ok(artifactService.rename(RequestUser.uid(), id, displayName), "已保存");
-        } catch (IllegalArgumentException e) {
-            return ResultJson.error(400, e.getMessage());
-        }
-    }
-
-    /** 批量移动请求体 */
-    public record BatchMoveReq(List<String> ids, String projectId) {
+                             @RequestBody(required = false) ArtifactRenameRequest body) {
+        return webService.rename(id, body);
     }
 
     @Operation(summary = "批量移动产物到工作区",
@@ -108,16 +85,8 @@ public class ArtifactController {
                     + "返回 {moved, skipped}，skipped 为不存在/已删除/无权的 id")
     @Permission("artifact:write")
     @PutMapping("/project-batch")
-    public ResultJson moveProjectBatch(@RequestBody(required = false) BatchMoveReq req) {
-        if (req == null || req.ids() == null || req.ids().isEmpty()) {
-            return ResultJson.error("未选择要移动的产物");
-        }
-        try {
-            return ResultJson.ok(artifactService.moveProjectBatch(
-                    RequestUser.uid(), req.ids(), req.projectId()), "已移动");
-        } catch (IllegalArgumentException e) {
-            return ResultJson.error(400, e.getMessage());
-        }
+    public ResultJson moveProjectBatch(@RequestBody(required = false) ArtifactBatchRequest req) {
+        return webService.moveProjectBatch(req);
     }
 
     /**
@@ -128,22 +97,17 @@ public class ArtifactController {
             + "成功回 application/zip，同名条目自动加序号；取不回的单条静默跳过")
     @Permission("artifact:read")
     @PostMapping("/batch-download")
-    public ResponseEntity<?> batchDownload(@RequestBody(required = false) BatchDeleteReq req) {
-        if (req == null || req.ids() == null || req.ids().isEmpty()) {
-            return ResponseEntity.badRequest().body(ResultJson.error("未选择要下载的产物"));
-        }
-        ArtifactService.ZipPlan plan;
+    public ResponseEntity<?> batchDownload(@RequestBody(required = false) ArtifactBatchRequest req) {
+        ArtifactWebService.ZipDownload download;
         try {
-            plan = artifactService.prepareZip(RequestUser.uid(), req.ids());
+            download = webService.prepareZipDownload(req);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ResultJson.error(e.getMessage()));
         }
-        String filename = "artifacts-" + LocalDateTime.now()
-                .format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".zip";
-        StreamingResponseBody body = out -> artifactService.writeZip(plan, out);
+        StreamingResponseBody body = out -> webService.writeZip(download.plan(), out);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, "application/zip")
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + download.filename() + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(body);
     }
@@ -152,23 +116,11 @@ public class ArtifactController {
     @Permission("artifact:delete")
     @DeleteMapping("/{id}")
     public ResultJson delete(@PathVariable("id") String id) {
-        try {
-            boolean ok = artifactService.softDelete(id, RequestUser.uid());
-            return ok ? ResultJson.ok(null, "已删除") : ResultJson.error("产物不存在或已删除");
-        } catch (IllegalArgumentException e) {
-            return ResultJson.error(403, e.getMessage());
-        }
-    }
-
-    /** 批量换发签名请求体 */
-    public record RefreshSignReq(List<String> ids) {
+        return webService.delete(id);
     }
 
     /**
      * 按产物 id 批量换发新鲜签名地址（对话页下载用）。
-     * <p>产物签名有效期固定 1 小时（{@code IMAGES_AUTH_EXPIRE_SECONDS=3600}），对话页的卡片 URL
-     * 是SSE 下发 / 历史接口里那一份签好就不变的，页面开久后点下载必然 401；
-     * 「我的产物」页因每次进页面都重新签而始终正常。渲染卡片前调本方法换一批新签名即可根治。
      * <p>入参是id 而非 url：避免开放「给任意路径签名」的能力（那会把产物鉴权降级成万能签名器，
      * 可签出他人产物与文档截图）。归属逐条校验，取不回的静默跳过，前端无需处理部分失败。
      */
@@ -176,58 +128,27 @@ public class ArtifactController {
             + "对话页长时间停留后需换发）；取不回的（不存在/已删/无权/文件已清理）直接跳过")
     @Permission("artifact:write")
     @PostMapping("/refresh-sign")
-    public ResultJson refreshSign(@RequestBody RefreshSignReq req) {
-        if (req == null || req.ids() == null || req.ids().isEmpty()) {
-            return ResultJson.error("缺少产物 id");
-        }
-        return ResultJson.ok(artifactService.refreshSignatures(RequestUser.uid(), req.ids()));
+    public ResultJson refreshSign(@RequestBody ArtifactBatchRequest req) {
+        return webService.refreshSign(req);
     }
 
     /**
      * 读一份产物的文本原文（预览台里「读字」那一档：Markdown / 代码 / 分隔符表）。
      * <p>入参是 id 而不是路径，与 {@link #refreshSign} 同一口径：给路径等于开放「读任意文件」。
-     * 类型闸与体积帽都在 {@code PreviewTypes}（服务端一份），前端不另列清单。
      */
     @Operation(summary = "读产物文本原文", description = "按产物 id 取文本内容，只回前一段并带 truncated 标记；"
             + "非文本类型/无权/文件已清理回可读错误")
     @Permission("artifact:read")
     @GetMapping("/{id}/content")
     public ResultJson content(@PathVariable("id") String id) {
-        try {
-            return ResultJson.ok(artifactService.readContent(RequestUser.uid(), id));
-        } catch (IllegalArgumentException e) {
-            return ResultJson.error(400, e.getMessage());
-        }
-    }
-
-    /** 批量删除请求体 */
-    public record BatchDeleteReq(List<String> ids) {
+        return webService.content(id);
     }
 
     @Operation(summary = "批量删除产物", description = "逐条删除（逐条校验归属，复用单条口径）；"
             + "返回 {deleted, skipped}，skipped 为不存在/已删除/无权的 id")
     @Permission("artifact:delete")
     @PostMapping("/batch-delete")
-    public ResultJson deleteBatch(@RequestBody BatchDeleteReq req) {
-        if (req == null || req.ids() == null || req.ids().isEmpty()) {
-            return ResultJson.error("未选择要删除的产物");
-        }
-        int deleted = 0;
-        List<String> skipped = new ArrayList<>();
-        for (String id : req.ids()) {
-            try {
-                if (artifactService.softDelete(id, RequestUser.uid())) {
-                    deleted++;
-                } else {
-                    skipped.add(id);
-                }
-            } catch (IllegalArgumentException e) {
-                skipped.add(id);
-            }
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("deleted", deleted);
-        data.put("skipped", skipped);
-        return ResultJson.ok(data, "已删除 " + deleted + " 项");
+    public ResultJson deleteBatch(@RequestBody ArtifactBatchRequest req) {
+        return webService.deleteBatch(req);
     }
 }
