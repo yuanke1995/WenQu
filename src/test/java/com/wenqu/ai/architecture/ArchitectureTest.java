@@ -73,8 +73,7 @@ class ArchitectureTest {
                         "MenuController",
                         "NotificationController",
                         "OpenApiMeController",
-                        "QaController",
-                        "ShareController"));
+                        "QaController"));
     }
 
     @Test
@@ -82,8 +81,7 @@ class ArchitectureTest {
     void controller_依赖字段不超过8个() {
         assertRatchet(
                 classesWithMoreThan(8, c -> c.getSimpleName().endsWith("Controller")),
-                Set.of(
-                        "ShareController"));
+                Set.of());
     }
 
     @Test
