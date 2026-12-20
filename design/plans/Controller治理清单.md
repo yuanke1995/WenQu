@@ -218,9 +218,10 @@
 - 实机验证：8091 隔离库 superadmin：Schedule 快照 19 任务、触发缺参/未知任务/正常触发 accepted、执行日志分页/筛选/清空；WebPush config、生成 VAPID 密钥、订阅/再次 config/测试推送/退订命中与未命中全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B05 智能体/技能/工作流/评测域 DTO 化
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`83c21e4f`）
 - 范围：`AgentController`、`AgentEvalController`、`SkillController`、`MarketController`、`WorkflowController`、`WorkflowApiController`、`EvaluationController`。
-- 实机验证点：智能体创建/发布/版本、评测运行/豁免、技能列表/安装/批量、市场发布/安装/下载、工作流 CRUD/导入/运行/审批、评测生成/运行/追评 + 缺参/超限分支。
+- 改造：Agent/Skill/Market/WorkflowApi 已在 A12/A06/A19/A21 完成；本轮补 `AgentEvalWebService`（6 DTO，保留套件字段出现/动态用例 payload 转 JSON 语义，BizException 包络收敛）与 `WorkflowWebService`（7 DTO，含 map-backed 自动化配置保留字段出现语义）；EvaluationController 留在 A13 的 6 个显式 DTO，动态 JSONObject 用例/回归/运行 payload 继续按 A13 记录的「复杂 JSONObject 透传服务」例外保留。
+- 实机验证：8091 隔离库：AgentEval summary/suite 读写/用例批量增改/generate 采样/启动回归/运行历史/运行详情与取消 404/门禁与保存前检查/对比/基线缺参与无效全过；Workflow 模板/dry-run 校验/创建/详情/更新/导出/发布/版本/回滚/自动化读写/运行与审批缺失/批量发布下线/删除/空导入/导入成功全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B06 知识库/文档/沙盒/项目域 DTO 化
 - [ ] 状态：待办
@@ -267,6 +268,7 @@
 | B02 | 2026-12-20 | 5f7aa7b9 | +198 / -114（3 Controller + 3 服务 + 1 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：身份/插话直送/队列入队投影发送丢弃/重连探测与 resume 全过 | 清理三方 FQN 白名单 |
 | B03 | 2026-12-20 | d3964643 | +354 / -147（3 Controller + 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库 enterprise：部门 CRUD、角色全套权限/数据范围/deny、租户邀请生成与 Join 预览/接受全过 | 删除 Role helper 并清白名单 |
 | B04 | 2026-12-20 | 137ec516 | +142 / -70（Schedule/WebPush 2 Controller + 2 服务 + 3 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：调度快照/触发/日志/清空、WebPush 配置/密钥/订阅/测试/退订全过 | 清理 WebPush FQN 白名单 |
+| B05 | 2026-12-20 | 83c21e4f | +547 / -198（AgentEval/Workflow 2 Controller + 2 服务 + 13 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：智能体评测套件/用例/回归/门禁全链，工作流 CRUD/校验/发布/回滚/自动化/导入全链 | Evaluation 动态 JSONObject 按 A13 例外保留 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
