@@ -1,0 +1,12 @@
+package com.wenqu.ai.dto;
+
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+/** 单文档启停请求：0=生效，1=弃用。 */
+@Data
+public class DocumentStatusRequest {
+
+    @NotNull(message = "缺少 status 参数")
+    private Integer status;
+}

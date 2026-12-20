@@ -108,7 +108,6 @@
     <suppress files="[\\/]controller[\\/]ApiKeyController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ArtifactController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ConfigController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]DocumentController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]EvaluationController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]IdentityAdminController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]KbApiController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
@@ -332,7 +331,7 @@
          不按规则 id 全局豁免，否则这条规则对新代码也失效；新文件写全限定名会被拦下。 -->
     <suppress id="FullyQualifiedFieldType" files="(?:AgentController|AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ApiKeyController|AuthController|ChatAttachmentController|ChatHistorySummaryController|ChatHitlController|ChatIdentityController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ChatMessageGroupController|ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSessionOverrideController|ChatSessionStateController|ChatShareController|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher|ConfigController)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DeepController|DocumentController|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DeepController|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseController|KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpsCheckupService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:OpsController|OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectController|ProjectService|ProviderController|ProviderReferenceReplaceService|QaController|RbacSeedRunner)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:RoleController|RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionService|SessionWorkspaceService|ShareController)\.java"/>
