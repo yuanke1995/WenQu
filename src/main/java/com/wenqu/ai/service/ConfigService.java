@@ -23,7 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
+import com.wenqu.ai.vo.config.ConfigDriftVo;
 /**
  * 模型配置服务：DB（c_ai_config）存储 + 内存缓存
  * <p>
@@ -129,17 +129,13 @@ public class ConfigService {
      */
     private void auditConfigDrift() {
         try {
-            Map<String, Object> r = driftReport();
-            @SuppressWarnings("unchecked")
-            List<String> onlyDefined = (List<String>) r.get("definedNotInDefaults");
-            @SuppressWarnings("unchecked")
-            List<String> noRow = (List<String>) r.get("defaultsWithoutRow");
-            @SuppressWarnings("unchecked")
-            List<String> badRows = (List<String>) r.get("invalidStoredValues");
-            @SuppressWarnings("unchecked")
-            List<String> defDrift = (List<String>) r.get("relaxedDefMismatch");
+            ConfigDriftVo r = driftReport();
+            List<String> onlyDefined = r.definedNotInDefaults();
+            List<String> noRow = r.defaultsWithoutRow();
+            List<String> badRows = r.invalidStoredValues();
+            List<String> defDrift = r.relaxedDefMismatch();
             if (onlyDefined.isEmpty() && noRow.isEmpty() && badRows.isEmpty() && defDrift.isEmpty()) {
-                log.info("[Config][对账] 字段定义、默认值清单与库里三处一致（活跃键 {} 个）", r.get("liveKeys"));
+                log.info("[Config][对账] 字段定义、默认值清单与库里三处一致（活跃键 {} 个）", r.liveKeys());
                 return;
             }
             log.warn("[Config][对账] 配置三处清单有错位（定义有而默认无 {} 个 / 默认有而库里无行 {} 个 / 存量值不合定义 {} 个 / 放宽键 schema 与默认表不同值 {} 个）"
@@ -157,7 +153,7 @@ public class ConfigService {
      * 三处清单的对账结果（启动日志与 {@code GET /api/ai/config/trace} 共用同一份判据）。
      * <p>明细给全量而不截断：截断的清单正好是「查不到自己那一行」的那种难受。
      */
-    public Map<String, Object> driftReport() {
+    public ConfigDriftVo driftReport() {
         Map<String, String> seeds = defaults();
         List<String> onlyDefined = new ArrayList<>();
         for (String key : schema.fieldKeys()) {
@@ -203,13 +199,7 @@ public class ConfigService {
             }
             if (!same) defDrift.add(key + "(schema=" + defV + ", defaults=" + seed + ")");
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("liveKeys", seeds.size());
-        out.put("definedNotInDefaults", onlyDefined);
-        out.put("defaultsWithoutRow", noRow);
-        out.put("invalidStoredValues", badRows);
-        out.put("relaxedDefMismatch", defDrift);
-        return out;
+        return new ConfigDriftVo(seeds.size(), onlyDefined, noRow, badRows, defDrift);
     }
 
     /** 一个层的用户可读说法（诊断界面与日志共用，别在两端各写一遍措辞） */    public static String layerText(Layer layer) {

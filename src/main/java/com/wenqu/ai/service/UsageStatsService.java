@@ -2,6 +2,7 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.UsageLogMapper;
+import com.wenqu.ai.vo.ops.UsageStatsVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -51,20 +52,15 @@ public class UsageStatsService {
     private final UsageLogMapper usageLogMapper;
 
     /** 空结果（无真实用户身份时没有可归属的个人用量） */
-    public static Map<String, Object> empty() {
+    public static UsageStatsVo empty() {
         Map<String, Object> cards = new LinkedHashMap<>();
         cards.put("totalTokens", 0L);
         cards.put("peakDayTokens", 0L);
         cards.put("longestChatSeconds", 0L);
         cards.put("currentStreakDays", 0);
         cards.put("longestStreakDays", 0);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("cards", cards);
-        out.put("heatmap", List.of());
-        out.put("trend", Map.of("days", List.of(), "series", List.of()));
-        out.put("models", List.of());
-        out.put("kinds", List.of());
-        return out;
+        return new UsageStatsVo(cards, List.of(),
+                Map.of("days", List.of(), "series", List.of()), List.of(), List.of());
     }
 
     /**
@@ -92,7 +88,7 @@ public class UsageStatsService {
      * @param userId 登录用户 uid
      * @param range  时间范围（天）：7 或 30，其他值归一为 30
      */
-    public Map<String, Object> usage(String userId, int range) {
+    public UsageStatsVo usage(String userId, int range) {
         int r = range == 7 ? 7 : 30;
         LocalDate today = LocalDate.now();
 
@@ -212,13 +208,7 @@ public class UsageStatsService {
         cards.put("currentStreakDays", currentStreak);
         cards.put("longestStreakDays", longestStreak);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("cards", cards);
-        out.put("heatmap", heatmap);
-        out.put("trend", trend);
-        out.put("models", models);
-        out.put("kinds", kinds);
-        return out;
+        return new UsageStatsVo(cards, heatmap, trend, models, kinds);
     }
 
     /** 最长连续天数：排序后相邻日期差 1 天即延续 */

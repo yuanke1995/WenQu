@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.ops.ThinkLevelsVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ThinkLevelRequest;
 import com.wenqu.ai.security.Permission;
@@ -28,7 +29,7 @@ public class ThinkLevelController {
                     + "不在表里的模型=没单独选过，前端按模型登记默认档位显示")
     @Permission("self:preference")
     @GetMapping
-    public ResultJson levels() {
+    public ResultJson<ThinkLevelsVo> levels() {
         return webService.levels();
     }
 
@@ -37,7 +38,7 @@ public class ThinkLevelController {
                     + "level 为空串=清除该模型的记忆（回到模型默认）。只写本人，不影响他人")
     @Permission("self:preference")
     @PutMapping
-    public ResultJson save(
+    public ResultJson<String> save(
             @Parameter(description = "{\"model\":\"providerId/modelId\",\"level\":\"high\"}")
             @RequestBody ThinkLevelRequest body) {
         return webService.save(body);

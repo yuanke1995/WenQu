@@ -5,6 +5,12 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduledJobRequest;
 import com.wenqu.ai.service.ScheduledJobService;
 import com.wenqu.ai.util.BatchResults;
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobBriefVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobOverviewVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobVo;
+import com.wenqu.ai.vo.schedule.ScheduledRunVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,15 +26,15 @@ public class ScheduledJobWebService {
 
     private final ScheduledJobService scheduledJobService;
 
-    public ResultJson list(String projectId) {
+    public ResultJson<List<ScheduledJobVo>> list(String projectId) {
         return ResultJson.ok(scheduledJobService.list(RequestUser.uid(), projectId));
     }
 
-    public ResultJson overview() {
+    public ResultJson<ScheduledJobOverviewVo> overview() {
         return ResultJson.ok(scheduledJobService.overview(RequestUser.uid()));
     }
 
-    public ResultJson preview(String cron, String timezone, int count) {
+    public ResultJson<List<String>> preview(String cron, String timezone, int count) {
         try {
             return ResultJson.ok(scheduledJobService.preview(cron, timezone, count));
         } catch (BizException e) {
@@ -36,7 +42,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson detail(String id) {
+    public ResultJson<ScheduledJobVo> detail(String id) {
         try {
             return ResultJson.ok(scheduledJobService.detail(RequestUser.uid(), id));
         } catch (BizException e) {
@@ -44,7 +50,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson create(ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> create(ScheduledJobRequest body) {
         try {
             return ResultJson.ok(scheduledJobService.create(RequestUser.uid(),
                     body == null ? Map.of() : body.toMap()), "已创建");
@@ -53,7 +59,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson update(String id, ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> update(String id, ScheduledJobRequest body) {
         try {
             return ResultJson.ok(scheduledJobService.update(RequestUser.uid(), id,
                     body == null ? Map.of() : body.toMap()), "已保存");
@@ -62,7 +68,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<Void> delete(String id) {
         try {
             scheduledJobService.delete(RequestUser.uid(), id);
             return ResultJson.ok(null, "已删除");
@@ -71,26 +77,26 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson batchDelete(ScheduledJobRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(ScheduledJobRequest body) {
         Map<String, Object> values = body == null ? Map.of() : body.toMap();
         List<String> ids = BatchResults.parseIds(values);
         if (ids.isEmpty()) return ResultJson.error("请先选择要删除的任务");
         String uid = RequestUser.uid();
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             String name = jobName(uid, id);
             try {
                 scheduledJobService.delete(uid, id);
                 succeeded.add(id);
             } catch (BizException e) {
-                failed.add(BatchResults.failItem(id, name, e.getMessage()));
+                failed.add(BatchResults.failItemVo(id, name, e.getMessage()));
             }
         }
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(BatchResults.resultVo(ids, succeeded, failed));
     }
 
-    public ResultJson batchEnabled(ScheduledJobRequest body) {
+    public ResultJson<BatchResultVo> batchEnabled(ScheduledJobRequest body) {
         Map<String, Object> values = body == null ? Map.of() : body.toMap();
         List<String> ids = BatchResults.parseIds(values);
         boolean enabled = body != null
@@ -98,20 +104,20 @@ public class ScheduledJobWebService {
         if (ids.isEmpty()) return ResultJson.error("请先选择要操作的任务");
         String uid = RequestUser.uid();
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             String name = jobName(uid, id);
             try {
                 scheduledJobService.toggle(uid, id, enabled);
                 succeeded.add(id);
             } catch (BizException e) {
-                failed.add(BatchResults.failItem(id, name, e.getMessage()));
+                failed.add(BatchResults.failItemVo(id, name, e.getMessage()));
             }
         }
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(BatchResults.resultVo(ids, succeeded, failed));
     }
 
-    public ResultJson restore(String id) {
+    public ResultJson<Void> restore(String id) {
         try {
             scheduledJobService.restore(RequestUser.uid(), id);
             return ResultJson.ok(null, "已撤销删除");
@@ -120,7 +126,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson skipNext(String id) {
+    public ResultJson<ScheduledJobVo> skipNext(String id) {
         try {
             return ResultJson.ok(scheduledJobService.skipNext(RequestUser.uid(), id), "已跳过下一次");
         } catch (BizException e) {
@@ -128,7 +134,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson toggle(String id, ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> toggle(String id, ScheduledJobRequest body) {
         try {
             boolean enabled = body != null
                     && Boolean.parseBoolean(String.valueOf(body.toMap().get("enabled")));
@@ -139,7 +145,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson runNow(String id) {
+    public ResultJson<ScheduledJobVo> runNow(String id) {
         try {
             scheduledJobService.runNow(RequestUser.uid(), id);
             return ResultJson.ok(null, "已触发执行，稍后可在执行历史里查看结果");
@@ -148,7 +154,7 @@ public class ScheduledJobWebService {
         }
     }
 
-    public ResultJson runs(String id, int limit) {
+    public ResultJson<List<ScheduledRunVo>> runs(String id, int limit) {
         try {
             return ResultJson.ok(scheduledJobService.runs(RequestUser.uid(), id, limit));
         } catch (BizException e) {
@@ -158,9 +164,7 @@ public class ScheduledJobWebService {
 
     private String jobName(String uid, String id) {
         try {
-            Object d = scheduledJobService.detail(uid, id);
-            Object name = d instanceof Map<?, ?> m ? m.get("name") : null;
-            return name == null ? null : String.valueOf(name);
+            return scheduledJobService.detail(uid, id).name();
         } catch (Exception e) {
             return null;
         }

@@ -10,12 +10,16 @@ import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.ConnectivityProbeService;
 import com.wenqu.ai.service.KeywordIndexService;
 import com.wenqu.ai.service.UserConfigService;
+import com.wenqu.ai.vo.config.ConfigDriftVo;
+import com.wenqu.ai.vo.config.ConfigItemVo;
+import com.wenqu.ai.vo.config.ConfigKeywordVo;
+import com.wenqu.ai.vo.config.ConfigTraceVo;
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,38 +43,37 @@ public class ConfigAdminFacade {
         return ResultJson.ok(configSchemaService.describe());
     }
 
-    public ResultJson<Map<String, Object>> trace(String keys, String uid, HttpServletRequest request) {
+    public ResultJson<ConfigTraceVo> trace(String keys, String uid, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "config:read")) {
             return ResultJson.error("配置来源追踪仅管理员可查看");
         }
-        Map<String, Object> out = new LinkedHashMap<>(configService.driftReport());
-        List<Map<String, Object>> items = new ArrayList<>();
+        ConfigDriftVo drift = configService.driftReport();
+        List<ConfigItemVo> items = new ArrayList<>();
         for (String key : splitKeys(keys)) {
             ConfigService.Resolution r = configService.resolve(key);
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("key", key);
-            one.put("value", mask(key, r.value()));
-            one.put("layer", r.layer().name());
-            one.put("layerText", ConfigService.layerText(r.layer()));
-            one.put("type", r.type());
-            one.put("seed", mask(key, r.seed()));
-            one.put("hasRow", configService.hasStoredRow(key));
-            one.put("defined", configSchemaService.isEditable(key));
-            one.put("invalid", r.invalid());
-            if (uid != null && !uid.isBlank()) {
-                one.put("userOverride", mask(key, userConfigService.personalValue(uid, key)));
-            }
-            items.add(one);
+            items.add(new ConfigItemVo(
+                    key,
+                    mask(key, r.value()),
+                    r.layer().name(),
+                    ConfigService.layerText(r.layer()),
+                    r.type(),
+                    mask(key, r.seed()),
+                    configService.hasStoredRow(key),
+                    configSchemaService.isEditable(key),
+                    r.invalid(),
+                    uid != null && !uid.isBlank()
+                            ? mask(key, userConfigService.personalValue(uid, key)) : null));
         }
-        out.put("items", items);
-        return ResultJson.ok(out);
+        return ResultJson.ok(new ConfigTraceVo(
+                drift.liveKeys(), drift.definedNotInDefaults(), drift.defaultsWithoutRow(),
+                drift.invalidStoredValues(), drift.relaxedDefMismatch(), items));
     }
 
-    public ResultJson checkKeyword() {
-        return ResultJson.ok(Map.of("available", keywordIndexService.checkAvailable()));
+    public ResultJson<ConfigKeywordVo> checkKeyword() {
+        return ResultJson.ok(new ConfigKeywordVo(keywordIndexService.checkAvailable()));
     }
 
-    public ResultJson probe(ConfigProbeRequest body) {
+    public ResultJson<ProviderProbeVo> probe(ConfigProbeRequest body) {
         String group = body == null ? null : body.getGroup();
         if (group == null || group.isBlank()) {
             return ResultJson.error(400, "缺少 group（chat/vision/embedding/rerank/keyword/sandbox/webSearch）");
@@ -79,7 +82,7 @@ public class ConfigAdminFacade {
                 body.getApiKey(), body.getModel(), body.getPath()));
     }
 
-    public ResultJson updateConfig(ConfigUpdateRequest body) {
+    public ResultJson<Map<String, String>> updateConfig(ConfigUpdateRequest body) {
         try {
             Map<String, String> updated = configService.update(body == null ? Map.of() : body.toMap());
             return ResultJson.ok(updated, "配置已保存并生效");
@@ -90,7 +93,7 @@ public class ConfigAdminFacade {
         }
     }
 
-    public ResultJson resetGroup(ConfigResetRequest body) {
+    public ResultJson<Map<String, String>> resetGroup(ConfigResetRequest body) {
         Object raw = body == null ? null : body.getGroups();
         List<String> groups = raw instanceof List<?> list
                 ? list.stream().map(String::valueOf).toList() : List.of();

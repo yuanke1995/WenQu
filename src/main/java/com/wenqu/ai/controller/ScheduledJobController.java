@@ -1,5 +1,10 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobBriefVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobOverviewVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobVo;
+import com.wenqu.ai.vo.schedule.ScheduledRunVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduledJobRequest;
 import com.wenqu.ai.security.Permission;
@@ -17,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 /**
  * 定时执行智能体接口（个人资产）：每人管自己的任务，归属校验在 Service（{@code mustOwn}）里做。
  * <p>
@@ -35,21 +41,21 @@ public class ScheduledJobController {
     @Operation(summary = "我的定时任务", description = "按创建时间倒序，附最近一次执行状态、运行中标记与近 7 天健康度")
     @Permission("scheduled:read")
     @GetMapping("/list")
-    public ResultJson list(@RequestParam(value = "projectId", required = false) String projectId) {
+    public ResultJson<List<ScheduledJobVo>> list(@RequestParam(value = "projectId", required = false) String projectId) {
         return webService.list(projectId);
     }
 
     @Operation(summary = "页头总览", description = "任务数/启用数/运行中/今日已跑与待跑/近 7 天成功率/需关注数")
     @Permission("scheduled:read")
     @GetMapping("/overview")
-    public ResultJson overview() {
+    public ResultJson<ScheduledJobOverviewVo> overview() {
         return webService.overview();
     }
 
     @Operation(summary = "周期预览", description = "按 cron + timezone 计算接下来 N 次执行时刻；与调度器共用同一套解析")
     @Permission("scheduled:read")
     @GetMapping("/preview")
-    public ResultJson preview(@RequestParam("cron") String cron,
+    public ResultJson<List<String>> preview(@RequestParam("cron") String cron,
                               @RequestParam(value = "timezone", required = false) String timezone,
                               @RequestParam(value = "count", required = false, defaultValue = "3") int count) {
         return webService.preview(cron, timezone, count);
@@ -58,28 +64,28 @@ public class ScheduledJobController {
     @Operation(summary = "任务详情")
     @Permission("scheduled:read")
     @GetMapping("/{id}")
-    public ResultJson detail(@PathVariable("id") String id) {
+    public ResultJson<ScheduledJobVo> detail(@PathVariable("id") String id) {
         return webService.detail(id);
     }
 
     @Operation(summary = "新建定时任务", description = "cron 为 5 段（分 时 日 月 周），按 timezone 解释")
     @Permission("scheduled:write")
     @PostMapping
-    public ResultJson create(@RequestBody ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> create(@RequestBody ScheduledJobRequest body) {
         return webService.create(body);
     }
 
     @Operation(summary = "修改定时任务", description = "改 cron / 时区 / 启停后会自动重算下次执行时刻")
     @Permission("scheduled:write")
     @PutMapping("/{id}")
-    public ResultJson update(@PathVariable("id") String id, @RequestBody ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> update(@PathVariable("id") String id, @RequestBody ScheduledJobRequest body) {
         return webService.update(id, body);
     }
 
     @Operation(summary = "删除定时任务", description = "软删；已产生的执行记录与结果会话保留")
     @Permission("scheduled:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<Void> delete(@PathVariable("id") String id) {
         return webService.delete(id);
     }
 
@@ -87,7 +93,7 @@ public class ScheduledJobController {
             + "返回 {succeeded:[id], failed:[{id,name,error}]}；已产生的执行记录与结果会话保留")
     @Permission("scheduled:delete")
     @PostMapping("/batch-delete")
-    public ResultJson batchDelete(@RequestBody ScheduledJobRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(@RequestBody ScheduledJobRequest body) {
         return webService.batchDelete(body);
     }
 
@@ -95,42 +101,42 @@ public class ScheduledJobController {
             + "启用时从当前时刻往后重算下次执行；返回 {succeeded:[id], failed:[{id,name,error}]}")
     @Permission("scheduled:write")
     @PostMapping("/batch-enabled")
-    public ResultJson batchEnabled(@RequestBody ScheduledJobRequest body) {
+    public ResultJson<BatchResultVo> batchEnabled(@RequestBody ScheduledJobRequest body) {
         return webService.batchEnabled(body);
     }
 
     @Operation(summary = "撤销删除", description = "软删恢复为停用态（不自动重新启用，避免误删后自动开跑）")
     @Permission("scheduled:delete")
     @PostMapping("/{id}/restore")
-    public ResultJson restore(@PathVariable("id") String id) {
+    public ResultJson<Void> restore(@PathVariable("id") String id) {
         return webService.restore(id);
     }
 
     @Operation(summary = "跳过下一次", description = "把 next_run_at 推进到再下一次；已到期时不先补跑")
     @Permission("scheduled:write")
     @PostMapping("/{id}/skip-next")
-    public ResultJson skipNext(@PathVariable("id") String id) {
+    public ResultJson<ScheduledJobVo> skipNext(@PathVariable("id") String id) {
         return webService.skipNext(id);
     }
 
     @Operation(summary = "启用/停用", description = "body: {enabled: true|false}；启用时从当前时刻往后重算下次执行")
     @Permission("scheduled:write")
     @PutMapping("/{id}/enabled")
-    public ResultJson toggle(@PathVariable("id") String id, @RequestBody ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> toggle(@PathVariable("id") String id, @RequestBody ScheduledJobRequest body) {
         return webService.toggle(id, body);
     }
 
     @Operation(summary = "立即执行一次", description = "异步执行（不等结果）；状态与回答看执行历史与该任务的结果会话")
     @Permission("scheduled:run")
     @PostMapping("/{id}/run")
-    public ResultJson runNow(@PathVariable("id") String id) {
+    public ResultJson<ScheduledJobVo> runNow(@PathVariable("id") String id) {
         return webService.runNow(id);
     }
 
     @Operation(summary = "执行历史", description = "最近 N 次执行的触发方式/状态/回答摘录（正文在结果会话里）")
     @Permission("scheduled:read")
     @GetMapping("/{id}/runs")
-    public ResultJson runs(@PathVariable("id") String id,
+    public ResultJson<List<ScheduledRunVo>> runs(@PathVariable("id") String id,
                            @RequestParam(value = "limit", required = false, defaultValue = "20") int limit) {
         return webService.runs(id, limit);
     }

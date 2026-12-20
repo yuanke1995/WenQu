@@ -12,6 +12,11 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ScheduledJob;
+import com.wenqu.ai.vo.schedule.ScheduledJobBriefVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobHealthVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobOverviewVo;
+import com.wenqu.ai.vo.schedule.ScheduledJobVo;
+import com.wenqu.ai.vo.schedule.ScheduledRunVo;
 import com.wenqu.ai.model.ScheduledRun;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import jakarta.annotation.PreDestroy;
@@ -147,12 +152,12 @@ public class ScheduledJobService {
     // ==================== CRUD ====================
 
     /** 我的任务列表（时间倒序），附最近一次执行状态、健康度与运行中标记 */
-    public List<Map<String, Object>> list(String uid) {
+    public List<ScheduledJobVo> list(String uid) {
         return list(uid, null);
     }
 
     /** 按工作区过滤（projectId 为空 = 全部）；工作区页据此显示「这个工作区会自己跑的任务」 */
-    public List<Map<String, Object>> list(String uid, String projectId) {
+    public List<ScheduledJobVo> list(String uid, String projectId) {
         LambdaQueryWrapper<ScheduledJob> q = new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getUid, uid)
                 .eq(ScheduledJob::getDeleted, 0)
@@ -163,28 +168,25 @@ public class ScheduledJobService {
         List<ScheduledJob> jobs = jobMapper.selectList(q);
         Map<String, List<ScheduledRun>> runsByJob = recentRuns(uid, jobs);
         Map<String, String> projectNames = projectNames(jobs);
-        List<Map<String, Object>> out = new ArrayList<>(jobs.size());
+        List<ScheduledJobVo> out = new ArrayList<>(jobs.size());
         for (ScheduledJob job : jobs) {
             List<ScheduledRun> runs = runsByJob.getOrDefault(job.getId(), List.of());
-            Map<String, Object> m = toDto(job, projectNames);
-            attachRunState(m, job, runs);
-            out.add(m);
+            out.add(toVo(job, projectNames, runs));
         }
         return out;
     }
 
-    public Map<String, Object> detail(String uid, String id) {
+    public ScheduledJobVo detail(String uid, String id) {
         ScheduledJob job = mustOwn(uid, id);
-        Map<String, Object> m = toDto(job, projectNames(List.of(job)));
-        attachRunState(m, job, recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()));
-        return m;
+        return toVo(job, projectNames(List.of(job)),
+                recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()));
     }
 
     /**
      * 页头总览：今天还要跑什么、最近稳不稳、哪几个需要处理。
      * <p>统计口径与列表卡面同源（都基于同一次执行记录扫描），避免页头说 90%、卡片点阵却是 5/7。
      */
-    public Map<String, Object> overview(String uid) {
+    public ScheduledJobOverviewVo overview(String uid) {
         List<ScheduledJob> jobs = jobMapper.selectList(new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getUid, uid)
                 .eq(ScheduledJob::getDeleted, 0));
@@ -243,18 +245,8 @@ public class ScheduledJobService {
         int finished = succeeded7d + failed7d;
         if (finished > 0) rate = Math.round(succeeded7d * 100f / finished);
 
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("total", jobs.size());
-        m.put("enabled", enabled);
-        m.put("running", running);
-        m.put("todayRuns", todayRuns);
-        m.put("todayDue", todayDue);
-        m.put("runs7d", runs7d);
-        m.put("failed7d", failed7d);
-        m.put("successRate7d", finished == 0 ? null : rate);
-        m.put("attention", attention);
-        m.put("nextRunAt", ts(next));
-        return m;
+        return new ScheduledJobOverviewVo(jobs.size(), enabled, running, todayRuns, todayDue,
+                runs7d, failed7d, finished == 0 ? null : rate, attention, ts(next));
     }
 
     /** 周期预览：与调度器共用同一套 cron 解析，避免「预览 09:00、实际 09:01」 */
@@ -273,7 +265,7 @@ public class ScheduledJobService {
     }
 
     /** 跳过下一次：以 max(now, next_run_at) 为基准推进，不会因为「正好到期」而先补跑一轮 */
-    public Map<String, Object> skipNext(String uid, String id) {
+    public ScheduledJobVo skipNext(String uid, String id) {
         ScheduledJob job = mustOwn(uid, id);
         if (!Integer.valueOf(1).equals(job.getEnabled())) {
             throw new BizException("任务已停用，没有下一次可跳过");
@@ -290,9 +282,8 @@ public class ScheduledJobService {
                 .eq(ScheduledJob::getId, id)
                 .set(ScheduledJob::getNextRunAt, next));
         log.info("[SCHEDULED] uid={} 跳过下一次：{}（下次 {}）", uid, job.getName(), next);
-        Map<String, Object> m = toDto(job, projectNames(List.of(job)));
-        attachRunState(m, job, recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()));
-        return m;
+        return toVo(job, projectNames(List.of(job)),
+                recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()));
     }
 
     /** 撤销删除：恢复为停用态，由用户决定要不要重新启用（避免误删后又自动开跑） */
@@ -328,7 +319,7 @@ public class ScheduledJobService {
         return total;
     }
 
-    public Map<String, Object> create(String uid, Map<String, Object> body) {
+    public ScheduledJobBriefVo create(String uid, Map<String, Object> body) {
         int max = configService.getInt("scheduled.maxPerUser", 0);
         long mine = jobMapper.selectCount(new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getUid, uid).eq(ScheduledJob::getDeleted, 0));
@@ -343,10 +334,10 @@ public class ScheduledJobService {
                 ? nextRunAt(job.getCron(), job.getTimezone(), LocalDateTime.now()) : null);
         jobMapper.insert(job);
         log.info("[SCHEDULED] uid={} 新建定时任务 {}（{}，下次 {}）", uid, job.getName(), job.getCron(), job.getNextRunAt());
-        return toDto(job);
+        return toVo(job, projectNames(List.of(job)), List.of()).brief();
     }
 
-    public Map<String, Object> update(String uid, String id, Map<String, Object> body) {
+    public ScheduledJobBriefVo update(String uid, String id, Map<String, Object> body) {
         ScheduledJob job = mustOwn(uid, id);
         applyBody(job, body, false);
         // 改了 cron/时区/启停都要重算下次执行时刻（否则会按旧节奏跑，用户改完看不到变化）
@@ -357,7 +348,7 @@ public class ScheduledJobService {
         jobMapper.update(job, new LambdaUpdateWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getId, id)
                 .set(ScheduledJob::getNextRunAt, job.getNextRunAt()));
-        return toDto(job);
+        return toVo(job, projectNames(List.of(job)), List.of()).brief();
     }
 
     public boolean delete(String uid, String id) {
@@ -375,7 +366,7 @@ public class ScheduledJobService {
     }
 
     /** 启停：启用时重算下次执行时刻（从"现在"往后找，不会因为停机期间错过而立刻补跑） */
-    public Map<String, Object> toggle(String uid, String id, boolean enabled) {
+    public ScheduledJobBriefVo toggle(String uid, String id, boolean enabled) {
         ScheduledJob job = mustOwn(uid, id);
         if (enabled) {
             // 归档区里不让启用：否则「归档=收工」又被戳个洞
@@ -390,7 +381,7 @@ public class ScheduledJobService {
                 .set(ScheduledJob::getEnabled, job.getEnabled())
                 .set(ScheduledJob::getPausedByArchive, 0)
                 .set(ScheduledJob::getNextRunAt, job.getNextRunAt()));
-        return toDto(job);
+        return toVo(job, projectNames(List.of(job)), List.of()).brief();
     }
 
     // ==================== 归档联动（ProjectService.setStatus 调用，勿在请求线程外改语义） ====================
@@ -459,14 +450,14 @@ public class ScheduledJobService {
     }
 
     /** 某任务的执行历史（最近 limit 条） */
-    public List<Map<String, Object>> runs(String uid, String jobId, int limit) {
+    public List<ScheduledRunVo> runs(String uid, String jobId, int limit) {
         mustOwn(uid, jobId);
         int n = Math.max(1, Math.min(limit <= 0 ? 20 : limit, 100));
         return runMapper.selectList(new LambdaQueryWrapper<ScheduledRun>()
                         .eq(ScheduledRun::getJobId, jobId)
                         .orderByDesc(ScheduledRun::getCreateTime)
                         .last("limit " + n))
-                .stream().map(this::runDto).toList();
+                .stream().map(ScheduledJobService::runVo).toList();
     }
 
     // ==================== 调度与执行 ====================
@@ -531,7 +522,7 @@ public class ScheduledJobService {
     }
 
     /** 手动立即执行（异步：执行可能持续几十秒，接口立即返回，状态看执行历史） */
-    public Map<String, Object> runNow(String uid, String jobId) {
+    public ScheduledJobVo runNow(String uid, String jobId) {
         ScheduledJob job = mustOwn(uid, jobId);
         assertProjectActive(job.getUid(), job.getProjectId());
         if (job.getEndAt() != null && !job.getEndAt().isAfter(LocalDateTime.now())) {
@@ -542,9 +533,8 @@ public class ScheduledJobService {
             throw new BizException(runningJobs.contains(job.getId())
                     ? "该任务正在执行中，请稍候再试" : "线程池繁忙，本轮未派发，请稍候再试");
         }
-        Map<String, Object> m = toDto(job, projectNames(List.of(job)));
-        attachRunState(m, job, recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()));
-        return m;
+        return toVo(job, projectNames(List.of(job)),
+                recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()));
     }
 
     /** 提交执行（同一任务串行：上轮没跑完就跳过，并留一条 skipped 记录，便于解释"这轮为什么没输出"） */
@@ -933,21 +923,6 @@ public class ScheduledJobService {
         return out;
     }
 
-    /** 卡片需要的「最近一次 + 运行中 + 健康度」统一在这里拼，列表与详情同源 */
-    private void attachRunState(Map<String, Object> m, ScheduledJob job, List<ScheduledRun> runs) {
-        boolean live = runningJobs.contains(job.getId());
-        ScheduledRun last = runs.isEmpty() ? null : runs.get(0);
-        Map<String, Object> lastDto = last == null ? null : runDto(last);
-        if (!live && lastDto != null && "running".equals(lastDto.get("status"))) {
-            // 重启残留的 running 行只影响展示、不改库：否则页面永远转圈，用户以为还在跑
-            lastDto.put("status", "failed");
-            lastDto.put("error", "执行中断或应用重启，本轮未收口");
-        }
-        m.put("lastRun", lastDto);
-        m.put("running", live);
-        m.put("health", healthDto(healthOf(runs, live)));
-    }
-
     private Health healthOf(List<ScheduledRun> runs, boolean live) {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(7);
         int runs7d = 0;
@@ -1021,52 +996,68 @@ public class ScheduledJobService {
         return a != null ? a : platformAgentLookup.find(agentId);
     }
 
-    private Map<String, Object> toDto(ScheduledJob job) {
-        return toDto(job, projectNames(List.of(job)));
-    }
-
-    private Map<String, Object> toDto(ScheduledJob job, Map<String, String> projectNames) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("projectId", job.getProjectId() == null ? "" : job.getProjectId());
-        m.put("projectName", job.getProjectId() == null ? null : projectNames.get(job.getProjectId()));
-        m.put("id", job.getId());
-        m.put("name", job.getName());
-        m.put("prompt", job.getPrompt());
-        m.put("agentId", job.getAgentId());
+    /**
+     * 任务视图：实体字段 + 上次执行明细 + 近 7 天健康度。
+     * <p>{@code runs == null} 表示这条路径不带执行态（新建/更新/启停的回包），此时两字段不出现。
+     */
+    private ScheduledJobVo toVo(ScheduledJob job, Map<String, String> projectNames, List<ScheduledRun> runs) {
         Agent agent = job.getAgentId() == null ? null : resolveAgent(job.getAgentId());
-        m.put("agentName", agent == null ? null : agent.getName());
-        m.put("cron", job.getCron());
-        m.put("timezone", job.getTimezone());
-        m.put("deepThink", Integer.valueOf(1).equals(job.getDeepThink()));
-        m.put("modelRef", job.getModelRef());
-        m.put("notifyOn", job.getNotifyOn() == null ? NOTIFY_ALL : job.getNotifyOn());
-        m.put("maxRetries", job.getMaxRetries() == null ? 0 : job.getMaxRetries());
-        m.put("retryIntervalSec", job.getRetryIntervalSec() == null ? 60 : job.getRetryIntervalSec());
-        m.put("timeoutSec", job.getTimeoutSec());
-        m.put("endAt", ts(job.getEndAt()));
-        m.put("enabled", Integer.valueOf(1).equals(job.getEnabled()));
-        m.put("running", runningJobs.contains(job.getId()));
-        m.put("nextRunAt", ts(job.getNextRunAt()));
-        m.put("lastRunAt", ts(job.getLastRunAt()));
-        m.put("sessionId", job.getSessionId());
-        m.put("createTime", ts(job.getCreateTime()));
-        return m;
+        return new ScheduledJobVo(
+                job.getProjectId() == null ? "" : job.getProjectId(),
+                job.getProjectId() == null ? null : projectNames.get(job.getProjectId()),
+                job.getId(),
+                job.getName(),
+                job.getPrompt(),
+                job.getAgentId(),
+                agent == null ? null : agent.getName(),
+                job.getCron(),
+                job.getTimezone(),
+                Integer.valueOf(1).equals(job.getDeepThink()),
+                job.getModelRef(),
+                job.getNotifyOn() == null ? NOTIFY_ALL : job.getNotifyOn(),
+                job.getMaxRetries() == null ? 0 : job.getMaxRetries(),
+                job.getRetryIntervalSec() == null ? 60 : job.getRetryIntervalSec(),
+                job.getTimeoutSec(),
+                ts(job.getEndAt()),
+                Integer.valueOf(1).equals(job.getEnabled()),
+                runningJobs.contains(job.getId()),
+                ts(job.getNextRunAt()),
+                ts(job.getLastRunAt()),
+                job.getSessionId(),
+                ts(job.getCreateTime()),
+                lastRunVo(job, runs),
+                healthVo(healthOf(runs, runningJobs.contains(job.getId()))));
     }
 
-    private Map<String, Object> runDto(ScheduledRun run) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", run.getId());
-        m.put("jobId", run.getJobId());
-        m.put("sessionId", run.getSessionId());
-        m.put("trigger", run.getTriggerType());
-        m.put("attempt", run.getAttempt() == null ? 1 : run.getAttempt());
-        m.put("status", run.getStatus());
-        m.put("answer", run.getAnswer());
-        m.put("error", run.getError());
-        m.put("startedAt", ts(run.getStartedAt()));
-        m.put("finishedAt", ts(run.getFinishedAt()));
-        m.put("durationMs", run.getDurationMs());
-        return m;
+    /** 上次执行明细（重启残留的 running 行按失败呈现，不改库）。 */
+    private ScheduledRunVo lastRunVo(ScheduledJob job, List<ScheduledRun> runs) {
+        ScheduledRun last = runs.isEmpty() ? null : runs.get(0);
+        if (last == null) return null;
+        boolean live = runningJobs.contains(job.getId());
+        boolean stale = !live && "running".equals(last.getStatus());
+        return new ScheduledRunVo(
+                last.getId(), last.getJobId(), last.getSessionId(), last.getTriggerType(),
+                last.getAttempt() == null ? 1 : last.getAttempt(),
+                // 重启残留的 running 行只影响展示、不改库：否则页面永远转圈，用户以为还在跑
+                stale ? "failed" : last.getStatus(),
+                last.getAnswer(),
+                stale ? "执行中断或应用重启，本轮未收口" : last.getError(),
+                ts(last.getStartedAt()), ts(last.getFinishedAt()),
+                last.getDurationMs() == null ? null : last.getDurationMs().longValue());
+    }
+
+    /** 执行记录实体 → 视图（列表接口用）。 */
+    private static ScheduledRunVo runVo(ScheduledRun run) {
+        return new ScheduledRunVo(
+                run.getId(), run.getJobId(), run.getSessionId(), run.getTriggerType(),
+                run.getAttempt() == null ? 1 : run.getAttempt(), run.getStatus(),
+                run.getAnswer(), run.getError(), ts(run.getStartedAt()), ts(run.getFinishedAt()),
+                run.getDurationMs() == null ? null : run.getDurationMs().longValue());
+    }
+
+    private static ScheduledJobHealthVo healthVo(Health h) {
+        return new ScheduledJobHealthVo(h.runs7d(), h.failed7d(), h.successRate7d(),
+                h.consecutiveFailures(), h.recentRuns());
     }
 
     private static int intOr(Object o, int def) {

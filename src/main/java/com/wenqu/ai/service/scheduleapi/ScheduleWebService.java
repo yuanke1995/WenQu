@@ -4,6 +4,12 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduleTriggerRequest;
 import com.wenqu.ai.schedule.ScheduleCenter;
 import com.wenqu.ai.service.ScheduleAdminService;
+import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
+import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
+import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
+import com.wenqu.ai.vo.schedule.ScheduleTriggerVo;
+
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,11 +21,11 @@ public class ScheduleWebService {
     private final ScheduleCenter scheduleCenter;
     private final ScheduleAdminService scheduleAdminService;
 
-    public ResultJson tasks() {
+    public ResultJson<List<ScheduleTaskVo>> tasks() {
         return ResultJson.ok(scheduleCenter.snapshot());
     }
 
-    public ResultJson trigger(ScheduleTriggerRequest body) {
+    public ResultJson<ScheduleTriggerVo> trigger(ScheduleTriggerRequest body) {
         String name = body == null ? null : body.getName();
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("缺少任务名 name");
@@ -27,11 +33,11 @@ public class ScheduleWebService {
         return ResultJson.ok(scheduleCenter.triggerNow(name.trim()));
     }
 
-    public ResultJson runs(String taskName, Integer success, int page, int size) {
+    public ResultJson<ScheduleRunsPageVo> runs(String taskName, Integer success, int page, int size) {
         return ResultJson.ok(scheduleAdminService.listRuns(taskName, success, page, size));
     }
 
-    public ResultJson clearRuns() {
+    public ResultJson<ScheduleRunsClearedVo> clearRuns() {
         return ResultJson.ok(scheduleAdminService.clearRuns());
     }
 }

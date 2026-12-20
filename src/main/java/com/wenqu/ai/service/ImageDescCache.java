@@ -5,6 +5,7 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.ImageDescMapper;
 import com.wenqu.ai.model.ImageDesc;
 import lombok.extern.slf4j.Slf4j;
+import com.wenqu.ai.vo.ops.DescCacheStatsVo;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -114,13 +115,19 @@ public class ImageDescCache {
     }
 
     /** 缓存统计（总条数/模型数/最新/最旧命中时间） */
-    public Map<String, Object> stats() {
+    public DescCacheStatsVo stats() {
+        Map<String, Object> raw;
         try {
-            return descMapper.stats();
+            raw = descMapper.stats();
         } catch (Exception e) {
             log.warn("[ImageDescCache] 统计失败: {}", e.getMessage());
-            return Map.of("total", 0, "models", 0, "newest", null, "oldest", null);
+            raw = Map.of();
         }
+        return new DescCacheStatsVo(
+                raw.get("total") instanceof Number n1 ? n1.intValue() : 0,
+                raw.get("models") instanceof Number n2 ? n2.intValue() : 0,
+                raw.get("newest"),
+                raw.get("oldest"));
     }
 
     private boolean ttlExpired(LocalDateTime updateTime) {

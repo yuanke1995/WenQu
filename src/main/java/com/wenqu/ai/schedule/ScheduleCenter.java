@@ -7,6 +7,8 @@ import com.wenqu.ai.model.ScheduleRunLog;
 import com.wenqu.ai.mapper.ScheduleRunLogMapper;
 import com.wenqu.ai.service.ArtifactService;
 import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
+import com.wenqu.ai.vo.schedule.ScheduleTriggerVo;
 import com.wenqu.ai.service.RetrievalEvaluationService;
 import com.wenqu.ai.service.RetrievalEvalGovernanceService;
 import com.wenqu.ai.service.SandboxService;
@@ -653,11 +655,11 @@ public class ScheduleCenter {
      *
      * @return accepted=false 表示上一轮还在跑，本轮拒绝（不排队）
      */
-    public Map<String, Object> triggerNow(String name) {
+    public ScheduleTriggerVo triggerNow(String name) {
         PeriodicTask task = tasks.stream().filter(t -> t.name.equals(name)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("未知定时任务: " + name));
         if (!task.running.compareAndSet(false, true)) {
-            return Map.of("accepted", false, "reason", "该任务上一轮还在执行中，已拒绝重复触发");
+            return new ScheduleTriggerVo(false, "该任务上一轮还在执行中，已拒绝重复触发");
         }
         task.lastRunAt = System.currentTimeMillis();
         task.lastTrigger = "manual";
@@ -665,9 +667,9 @@ public class ScheduleCenter {
         // running 永久 true：之后自动触发每轮 CAS 失败白跑、手动触发永远「上一轮还在执行中」，直到重启
         if (!ThreadPoolManager.execute(() -> runBody(task))) {
             task.running.set(false);
-            return Map.of("accepted", false, "reason", "线程池繁忙，本轮未执行，请稍后再试");
+            return new ScheduleTriggerVo(false, "线程池繁忙，本轮未执行，请稍后再试");
         }
-        return Map.of("accepted", true);
+        return new ScheduleTriggerVo(true, null);
     }
 
     /** 任务体执行 + 运行统计 + 按策略落执行日志（空跑不记；调用方已持有 running=true） */
@@ -733,37 +735,35 @@ public class ScheduleCenter {
      * 全量任务快照（设置页「定时任务」面板数据源）：注册元数据 + 实时间隔 + 内存运行统计。
      * 时间均为 epoch 毫秒（前端格式化）；从未跑完的任务 lastFinishedAt=null。
      */
-    public List<Map<String, Object>> snapshot() {
+    public List<ScheduleTaskVo> snapshot() {
         long now = System.currentTimeMillis();
-        List<Map<String, Object>> out = new ArrayList<>(tasks.size());
+        List<ScheduleTaskVo> out = new ArrayList<>(tasks.size());
         for (PeriodicTask t : tasks) {
             long interval = t.intervalMs.getAsLong();
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("name", t.name);
-            m.put("desc", t.desc);
-            m.put("configKey", t.configKey);
-            // 键必须在 config-schema.json 才可经设置页写值（暂停/恢复=改间隔配置，非编辑键只展示）
-            m.put("editable", t.configKey != null && configSchemaService.isEditable(t.configKey));
-            // 暂停代价说明（仅少数任务非空）；设置页暂停确认弹窗展示，避免误关自愈机制
-            m.put("pauseRisk", t.pauseRisk);
-            m.put("intervalMs", interval);
-            // 该任务专属可调参数（仅保留 schema 里可编辑的键）：设置页按任务归组，避免管理员
-            // 在一张平铺长表单里猜「这个旋钮管谁」。不可编辑的键在此滤掉，不外泄到界面。
-            m.put("relatedKeys", t.relatedKeys.stream()
-                    .filter(configSchemaService::isEditable).toList());
-            m.put("paused", interval <= 0);
-            m.put("running", t.running.get());
-            m.put("lastTrigger", t.lastTrigger);
-            m.put("lastRunAt", t.lastRunAt);
-            m.put("lastFinishedAt", t.lastFinishedAt);
-            m.put("lastSuccess", t.lastSuccess);
-            m.put("lastDurationMs", t.lastDurationMs);
-            m.put("lastError", t.lastError);
-            m.put("successCount", t.successCount.get());
-            m.put("failCount", t.failCount.get());
-            m.put("nextDueAt", interval <= 0 ? null : t.lastRunAt + Math.max(interval, MIN_INTERVAL_MS));
-            m.put("now", now);
-            out.add(m);
+            out.add(new ScheduleTaskVo(
+                    t.name,
+                    t.desc,
+                    t.configKey,
+                    // 键必须在 config-schema.json 才可经设置页写值（暂停/恢复=改间隔配置，非编辑键只展示）
+                    t.configKey != null && configSchemaService.isEditable(t.configKey),
+                    // 暂停代价说明（仅少数任务非空）；设置页暂停确认弹窗展示，避免误关自愈机制
+                    t.pauseRisk,
+                    interval,
+                    // 该任务专属可调参数（仅保留 schema 里可编辑的键）：设置页按任务归组，避免管理员
+                    // 在一张平铺长表单里猜「这个旋钮管谁」。不可编辑的键在此滤掉，不外泄到界面。
+                    t.relatedKeys.stream().filter(configSchemaService::isEditable).toList(),
+                    interval <= 0,
+                    t.running.get(),
+                    t.lastTrigger,
+                    t.lastRunAt,
+                    t.lastFinishedAt,
+                    t.lastSuccess,
+                    t.lastDurationMs,
+                    t.lastError,
+                    t.successCount.get(),
+                    t.failCount.get(),
+                    interval <= 0 ? null : t.lastRunAt + Math.max(interval, MIN_INTERVAL_MS),
+                    now));
         }
         return out;
     }

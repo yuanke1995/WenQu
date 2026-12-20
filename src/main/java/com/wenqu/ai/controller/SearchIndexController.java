@@ -3,6 +3,7 @@ package com.wenqu.ai.controller;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.searchindexapi.SearchIndexWebService;
+import com.wenqu.ai.vo.ops.SearchIndexStatsVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,7 @@ public class SearchIndexController {
     @Operation(summary = "引擎状态与索引统计（indexedCount 与 mysqlCount 对比可发现索引漂移）")
     @Permission("search-index:manage")
     @GetMapping("/stats")
-    public ResultJson<Map<String, Object>> stats() {
+    public ResultJson<SearchIndexStatsVo> stats() {
         return webService.stats();
     }
 

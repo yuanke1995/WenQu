@@ -3,6 +3,7 @@ package com.wenqu.ai.controller;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SandboxToolCallRequest;
 import com.wenqu.ai.service.sandboxtoolapi.SandboxToolCallbackWebService;
+import com.wenqu.ai.vo.ops.SandboxToolCallVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,7 @@ public class SandboxToolCallbackController {
     @Operation(summary = "子调用一次本轮已挂载的工具",
             description = "凭据无效/过期 401；工具不在本轮名册、或被守卫挡下都返回 ok=false（不是 5xx）")
     @PostMapping("/tool-call")
-    public ResultJson<Map<String, Object>> toolCall(
+    public ResultJson<SandboxToolCallVo> toolCall(
             @RequestHeader(name = "X-Run-Token", required = false) String runToken,
             @RequestBody SandboxToolCallRequest body) {
         return webService.toolCall(runToken, body);

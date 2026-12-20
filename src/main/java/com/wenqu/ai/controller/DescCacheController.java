@@ -2,6 +2,7 @@ package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ImageDescCache;
+import com.wenqu.ai.vo.ops.DescCacheStatsVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,7 @@ public class DescCacheController {
     @Operation(summary = "缓存统计（总条数/模型数/最新与最旧命中时间）")
     @Permission("desc-cache:manage")
     @GetMapping("/stats")
-    public ResultJson<Map<String, Object>> stats() {
+    public ResultJson<DescCacheStatsVo> stats() {
         return ResultJson.ok(imageDescCache.stats());
     }
 

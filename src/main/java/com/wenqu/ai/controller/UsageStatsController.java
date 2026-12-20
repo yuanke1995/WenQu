@@ -2,6 +2,7 @@ package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.UsageStatsService;
+import com.wenqu.ai.vo.ops.UsageStatsVo;
 import com.wenqu.ai.util.RequestUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -37,7 +38,7 @@ public class UsageStatsController {
                     + "引用自检 / 记忆提取 / 智能体咨询）——辅助调用的开销没有对应消息，只有这里看得见")
     @Permission("stats:self")
     @GetMapping("/stats/usage")
-    public ResultJson<Map<String, Object>> usage(
+    public ResultJson<UsageStatsVo> usage(
             @Parameter(description = "趋势与模型占比的时间范围（天）：7 或 30")
             @RequestParam(value = "range", defaultValue = "30") Integer range) {
         String uid = RequestUser.uid();

@@ -1,6 +1,8 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.agent.tool.ToolDescriptor;
+import com.wenqu.ai.vo.ops.ToolInventoryGroupVo;
+import com.wenqu.ai.vo.ops.ToolInventoryToolVo;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.vo.agent.AgentToolCatalogVo;
@@ -41,8 +43,8 @@ public class ToolInventoryService {
      *
      * @return family 分组的清单：{family, familyLabel, globalKey, enabled, tools:[{name,label,description,sensitive}]}
      */
-    public List<Map<String, Object>> inventory() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<ToolInventoryGroupVo> inventory() {
+        List<ToolInventoryGroupVo> out = new ArrayList<>();
         boolean master = configService.getBoolean("tool.enabled");
         // 枚举顺序即展示顺序：高频无害在前，敏感在后
         for (ToolFamily family : ToolFamily.values()) {
@@ -53,43 +55,40 @@ public class ToolInventoryService {
             }
             String globalKey = ds.stream().map(ToolDescriptor::gateKey)
                     .filter(java.util.Objects::nonNull).findFirst().orElse(null);
-            List<Map<String, Object>> tools = new ArrayList<>();
+            List<ToolInventoryToolVo> tools = new ArrayList<>();
             for (ToolDescriptor d : ds) {
-                Map<String, Object> t = new LinkedHashMap<>();
-                t.put("name", d.name());
-                t.put("label", d.label());
-                t.put("description", orEmpty(registry.modelDescription(d.name())));
-                t.put("sensitive", d.requiresApproval());
-                // 副作用等级：按档位收紧时要用它区分「只读」与「变更」，先在清单里可见
-                t.put("sideEffect", d.sideEffect().name().toLowerCase());
-                tools.add(t);
+                tools.add(new ToolInventoryToolVo(
+                        d.name(),
+                        d.label(),
+                        orEmpty(registry.modelDescription(d.name())),
+                        d.requiresApproval(),
+                        // 副作用等级：按档位收紧时要用它区分「只读」与「变更」，先在清单里可见
+                        d.sideEffect().name().toLowerCase()));
             }
-            Map<String, Object> g = new LinkedHashMap<>();
-            g.put("family", family.code());
-            g.put("familyLabel", family.familyLabel());
-            g.put("globalKey", globalKey);
-            // 工具总闸关着时所有族都不可用；族开关再决定本族是否挂上
-            g.put("enabled", master && (globalKey == null || configService.getBoolean(globalKey)));
-            g.put("tools", tools);
-            out.add(g);
+            out.add(new ToolInventoryGroupVo(
+                    family.code(),
+                    family.familyLabel(),
+                    globalKey,
+                    // 工具总闸关着时所有族都不可用；族开关再决定本族是否挂上
+                    master && (globalKey == null || configService.getBoolean(globalKey)),
+                    tools));
         }
         return out;
     }
 
     /** MCP 没有静态清单（按用户登记动态接入），给一条说明行 */
-    private Map<String, Object> mcpNoticeRow(boolean master) {
-        Map<String, Object> mcp = new LinkedHashMap<>();
-        mcp.put("family", ToolFamily.MCP.code());
-        mcp.put("familyLabel", ToolFamily.MCP.familyLabel());
-        mcp.put("globalKey", null);
-        mcp.put("enabled", master);
-        mcp.put("tools", List.of(Map.of(
-                "name", "(按用户动态接入)",
-                "label", "用户登记的 MCP Server 工具",
-                "description", "每个用户在「MCP 服务」面板登记自己的 server，工具以 wen_qu 前缀动态合入，无静态清单",
-                "sensitive", true,
-                "sideEffect", "external")));
-        return mcp;
+    private ToolInventoryGroupVo mcpNoticeRow(boolean master) {
+        return new ToolInventoryGroupVo(
+                ToolFamily.MCP.code(),
+                ToolFamily.MCP.familyLabel(),
+                null,
+                master,
+                List.of(new ToolInventoryToolVo(
+                        "(按用户动态接入)",
+                        "用户登记的 MCP Server 工具",
+                        "每个用户在「MCP 服务」面板登记自己的 server，工具以 wen_qu 前缀动态合入，无静态清单",
+                        true,
+                        "external")));
     }
 
     /**

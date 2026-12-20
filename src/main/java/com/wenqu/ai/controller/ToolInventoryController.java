@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.ops.ToolInventoryGroupVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ToolInventoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 /**
  * 工具清单（管理员视角：本平台注册了哪些 @Tool、各自开关状态）。
  * <p>
@@ -30,7 +32,7 @@ public class ToolInventoryController {
             + "分组返回全部已注册工具：name 与 @Tool 方法名一致、label 为中文展示名、description 为模型可见的"
             + "工具说明、sensitive 标记「有副作用工具」、enabled 为该族当前是否可用（总闸 × 族开关）")
     @GetMapping
-    public ResultJson inventory() {
+    public ResultJson<List<ToolInventoryGroupVo>> inventory() {
         return ResultJson.ok(toolInventoryService.inventory());
     }
 }

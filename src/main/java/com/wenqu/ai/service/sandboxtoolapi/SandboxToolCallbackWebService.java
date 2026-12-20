@@ -5,12 +5,11 @@ import com.wenqu.ai.agent.runcode.RunLimitException;
 import com.wenqu.ai.agent.runcode.RunTokenRegistry;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SandboxToolCallRequest;
+import com.wenqu.ai.vo.ops.SandboxToolCallVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -24,7 +23,7 @@ public class SandboxToolCallbackWebService {
 
     private final RunTokenRegistry tokens;
 
-    public ResultJson<Map<String, Object>> toolCall(String runToken, SandboxToolCallRequest body) {
+    public ResultJson<SandboxToolCallVo> toolCall(String runToken, SandboxToolCallRequest body) {
         RunTokenRegistry.Handle h = tokens.resolve(runToken == null ? null : runToken.trim());
         if (h == null) {
             log.warn("[P3B] 子调用被拒：运行凭据无效或已过期");
@@ -33,7 +32,7 @@ public class SandboxToolCallbackWebService {
         return dispatch(h, body);
     }
 
-    private ResultJson<Map<String, Object>> dispatch(RunTokenRegistry.Handle h, SandboxToolCallRequest body) {
+    private ResultJson<SandboxToolCallVo> dispatch(RunTokenRegistry.Handle h, SandboxToolCallRequest body) {
         String tool = toolOf(body);
         if (tool.isEmpty()) return ok(false, "", "缺少 tool 字段");
         String argsJson = argsJsonOf(body == null ? null : body.getArgs());
@@ -47,7 +46,7 @@ public class SandboxToolCallbackWebService {
         return invoke(h, tool, argsJson);
     }
 
-    private ResultJson<Map<String, Object>> invoke(RunTokenRegistry.Handle h, String tool, String argsJson) {
+    private ResultJson<SandboxToolCallVo> invoke(RunTokenRegistry.Handle h, String tool, String argsJson) {
         try {
             String out = h.bridge().invoke(tool, argsJson);
             return ok(true, out, "");
@@ -71,12 +70,9 @@ public class SandboxToolCallbackWebService {
                 .map(RunCodeBridge.Spec::name).collect(Collectors.toSet());
     }
 
-    private static ResultJson<Map<String, Object>> ok(boolean ok, String output, String error) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("ok", ok);
-        m.put("output", output == null ? "" : output);
-        m.put("error", error == null ? "" : error);
-        return ResultJson.ok(m);
+    private static ResultJson<SandboxToolCallVo> ok(boolean ok, String output, String error) {
+        return ResultJson.ok(new SandboxToolCallVo(ok, output == null ? "" : output,
+                error == null ? "" : error));
     }
 
     private static String argsJsonOf(Object args) {

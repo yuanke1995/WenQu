@@ -6,6 +6,7 @@ import com.wenqu.ai.dto.ConfigUpdateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.configapi.ConfigAdminFacade;
+import com.wenqu.ai.vo.config.ConfigTraceVo;
 import com.wenqu.ai.service.configapi.ConfigPublicService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -59,7 +60,7 @@ public class ConfigController {
                     + "传 uid 时另给该成员的个人覆盖值。敏感项只回掩码。")
     @Permission("config:read")
     @GetMapping("/trace")
-    public ResultJson<Map<String, Object>> trace(
+    public ResultJson<ConfigTraceVo> trace(
             @Parameter(description = "逗号分隔的配置键；留空=只回对账汇总")
             @RequestParam(value = "keys", required = false) String keys,
             @Parameter(description = "查这位成员的个人覆盖（可选）")

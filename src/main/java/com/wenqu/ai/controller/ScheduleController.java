@@ -1,5 +1,9 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
+import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
+import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
+import com.wenqu.ai.vo.schedule.ScheduleTriggerVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduleTriggerRequest;
 import com.wenqu.ai.security.Permission;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 /** 定时任务管理（ScheduleCenter 运行快照 / 执行日志 / 手动触发）：本类只做 HTTP 路由，逻辑在 service.scheduleapi。 */
 @RestController
 @RequestMapping("/api/ai/schedule")
@@ -28,7 +33,7 @@ public class ScheduleController {
             + "下次预期触发时间（now 为服务端当前时间，前端算倒计时用）")
     @Permission("schedule:admin")
     @GetMapping("/tasks")
-    public ResultJson tasks() {
+    public ResultJson<List<ScheduleTaskVo>> tasks() {
         return webService.tasks();
     }
 
@@ -36,7 +41,7 @@ public class ScheduleController {
             + "暂停中的任务也允许手动触发；上一轮还在跑时返回 accepted=false")
     @Permission("schedule:admin")
     @PostMapping("/tasks/trigger")
-    public ResultJson trigger(@RequestBody ScheduleTriggerRequest body) {
+    public ResultJson<ScheduleTriggerVo> trigger(@RequestBody ScheduleTriggerRequest body) {
         return webService.trigger(body);
     }
 
@@ -44,7 +49,7 @@ public class ScheduleController {
             + "解析队列扫描等高频任务空跑不落行）。筛选：taskName 任务名、success 1/0")
     @Permission("schedule:admin")
     @GetMapping("/runs")
-    public ResultJson runs(@RequestParam(value = "taskName", required = false) String taskName,
+    public ResultJson<ScheduleRunsPageVo> runs(@RequestParam(value = "taskName", required = false) String taskName,
                            @RequestParam(value = "success", required = false) Integer success,
                            @RequestParam(value = "page", defaultValue = "1") int page,
                            @RequestParam(value = "size", defaultValue = "20") int size) {
@@ -54,7 +59,7 @@ public class ScheduleController {
     @Operation(summary = "清空执行日志", description = "物理删除全部执行日志（不等保留期清理任务），返回删除行数")
     @Permission("schedule:admin")
     @DeleteMapping("/runs")
-    public ResultJson clearRuns() {
+    public ResultJson<ScheduleRunsClearedVo> clearRuns() {
         return webService.clearRuns();
     }
 }

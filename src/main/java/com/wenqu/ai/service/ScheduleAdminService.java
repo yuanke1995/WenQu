@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wenqu.ai.mapper.ScheduleRunLogMapper;
 import com.wenqu.ai.model.ScheduleRunLog;
+import com.wenqu.ai.vo.schedule.ScheduleRunLogVo;
+import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
+import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -34,7 +37,7 @@ public class ScheduleAdminService {
      * @param taskName 任务名精确筛选（null/all = 全部）
      * @param success  1=成功 0=失败（null = 全部）
      */
-    public Map<String, Object> listRuns(String taskName, Integer success, int page, int size) {
+    public ScheduleRunsPageVo listRuns(String taskName, Integer success, int page, int size) {
         int p = Math.max(1, page);
         int s = Math.min(Math.max(10, size), 100);
         LambdaQueryWrapper<ScheduleRunLog> qw = new LambdaQueryWrapper<>();
@@ -46,32 +49,19 @@ public class ScheduleAdminService {
         }
         qw.orderByDesc(ScheduleRunLog::getStartedAt);
         Page<ScheduleRunLog> pg = scheduleRunLogMapper.selectPage(new Page<>(p, s), qw);
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<ScheduleRunLogVo> rows = new ArrayList<>();
         for (ScheduleRunLog r : pg.getRecords()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", r.getId());
-            m.put("taskName", r.getTaskName());
-            m.put("triggerType", r.getTriggerType());
-            m.put("success", r.getSuccess());
-            m.put("errorMsg", r.getErrorMsg());
-            m.put("durationMs", r.getDurationMs());
-            m.put("startedAt", r.getStartedAt());
-            m.put("finishedAt", r.getFinishedAt());
-            rows.add(m);
+            rows.add(new ScheduleRunLogVo(r.getId(), r.getTaskName(), r.getTriggerType(), r.getSuccess(),
+                    r.getErrorMsg(), r.getDurationMs(), r.getStartedAt(), r.getFinishedAt()));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("rows", rows);
-        out.put("total", pg.getTotal());
-        out.put("page", p);
-        out.put("size", s);
-        return out;
+        return new ScheduleRunsPageVo(rows, pg.getTotal(), p, s);
     }
 
     /**
      * 清空全部执行日志（立即生效，不等保留期清理任务）。空跑不记后写入量已收敛，
      * 但失败与有效执行仍会长期累积，界面提供一键清空；返回删除行数供提示。
      */
-    public long clearRuns() {
-        return scheduleRunLogMapper.delete(null);
+    public ScheduleRunsClearedVo clearRuns() {
+        return new ScheduleRunsClearedVo(scheduleRunLogMapper.delete(null));
     }
 }

@@ -5,11 +5,11 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.KeywordIndexService;
 import com.wenqu.ai.service.RoleService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.ops.SearchIndexStatsVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 关键词索引运维：管理员守卫、状态聚合、重建与清空。 */
@@ -21,22 +21,21 @@ public class SearchIndexWebService {
     private final KeywordIndexService keywordIndexService;
     private final RoleService roleService;
 
-    public ResultJson<Map<String, Object>> stats() {
+    public ResultJson<SearchIndexStatsVo> stats() {
         if (!admin()) throw new BizException("仅管理员可查看关键词索引状态");
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("engine", keywordIndexService.engine());
-        m.put("available", keywordIndexService.isAvailable());
-        m.put("unavailableReason", keywordIndexService.debugUnavailableReason());
-        m.put("indexedCount", keywordIndexService.indexedCount());
-        m.put("writeFailCount", keywordIndexService.writeFailCount());
         long effectiveChunks;
         try {
             effectiveChunks = keywordIndexService.countEffectiveChunks();
         } catch (Exception e) {
             effectiveChunks = -1;
         }
-        m.put("mysqlCount", effectiveChunks);
-        return ResultJson.ok(m);
+        return ResultJson.ok(new SearchIndexStatsVo(
+                keywordIndexService.engine(),
+                keywordIndexService.isAvailable(),
+                keywordIndexService.debugUnavailableReason(),
+                keywordIndexService.indexedCount(),
+                keywordIndexService.writeFailCount(),
+                effectiveChunks));
     }
 
     public ResultJson<String> reindex() {
