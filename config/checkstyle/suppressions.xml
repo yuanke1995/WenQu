@@ -117,10 +117,9 @@
     <suppress files="[\\/]controller[\\/]SandboxToolCallbackController\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ScimController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ShareController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
-    <suppress files="[\\/]controller[\\/]UserController\.java\z" checks="ClassFanOutComplexity"/>
+    <suppress files="[\\/]executor[\\/]ExecutorController\.java\z" checks="ClassFanOutComplexity"/>
 
     <!-- executor -->
-    <suppress files="[\\/]executor[\\/]ExecutorController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]executor[\\/]ExecutorRegistry\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
 
     <!-- memory -->
@@ -326,7 +325,7 @@
     <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpsCheckupService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:OpsController|OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderReferenceReplaceService|QaController|RbacSeedRunner)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:RoleController|RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionService|SessionWorkspaceService|ShareController)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:SubAgentBranchRuntime|TeamController|TenantOpenInviteService|TenantService|TraceController|UsageStatsController|UsageStatsService|UserContextInterceptor|UserController|WebPushController)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:SubAgentBranchRuntime|TeamController|TenantOpenInviteService|TenantService|TraceController|UsageStatsController|UsageStatsService|UserContextInterceptor|WebPushController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:WebSearchTools|WenquAgentxTools|WenquSkillRepository|WenquTeamGateway|WorkflowEngine)\.java"/>
 
 </suppressions>
