@@ -74,10 +74,10 @@
 - 实机验证：8091 隔离库：list 15 块/搜索 limit 5/问答对/unmatched 正常；无权限文档 400、未知块 404、空关键词 400、空标题 400、状态 2/缺失 400 文案保持；启停 1→0 落库；新增返回向量化失败提示；删除成功且重复删 404；编辑空白标题拒，编辑成功路径隔离库无向量服务按原行为 fail-loud。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A05 DocumentController
-- [ ] 状态：待办
-- 现状：626 行 / 29 端点；批量上传/详见/恢复/彻底删除/重解析循环、权限 helper、可见性过滤、下载响应构造在 Controller。
-- 改造：批量操作与权限判断下沉 Document 域 Service；Controller 保留路由与响应适配。
-- 实机验证点：单文件与批量上传、列表（可见库过滤）、下载源文件、删除/回收站/恢复/彻底删除、批量重解析、状态列表、嵌入模型校验。
+- [x] 状态：已完成 2026-12-20（`20212df1`）
+- 现状：625 行 / 29 端点；批量上传/恢复/彻底删除/重解析循环、权限 helper、可见性过滤、下载响应构造在 Controller。
+- 改造：拆 `service.document` 五服务 + `DocumentAccessGuard`（权限/上传辅助）；Controller 只留路由；请求体 Map 改 6 个 DTO（`DocumentIdsRequest`/`DocumentBatchReparseRequest`/`DocumentBatchStatusRequest`/`DocumentStatusRequest`/`DocumentRollbackRequest`/`DocumentUploadRequest`）+ `@Valid`；移除 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：上传 txt、列表、队列统计、健康度/命中统计、批量空操作、描述超长 400、URL 空 400、缺 status/version 400；状态启停、标签、版本列表、重解析、删除→回收站→恢复→删除→彻底删除→重复删 404 全链；解析中文档启停/重解析原错误与批量管理权过滤文案保持。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A06 SkillController
 - [ ] 状态：待办
@@ -232,6 +232,7 @@
 | A03 | 2026-12-20 | cfae081b | +587 / -321（Controller 352→55，新增 8 文件/6 职责类） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：关键词命中 8 条、merged/kbParams/diag/gate、rewrite skip、全库范围、3 类参数错误 | 移除 Mapper 与超 8 依赖两条 ArchUnit 白名单 |
 | A03 DTO | 2026-12-20 | f09ec718 | +85 / -48（新增 DTO） | 653 测全绿，Checkstyle 0 违规 | 实机复验正常查询/空与空白 question/docIds>500/空 docIds/未知 agent/rewrite | DTO 并入项口径 |
 | A04 | 2026-12-20 | c7d36abb | +385 / -180（Controller 262→173，新增 4 服务 + 3 DTO） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：list/search/qa/unmatched、权限与参数错误、状态切换落库、新增/删除/编辑分支 | 移除 Mapper 与超 8 依赖白名单 |
+| A05 | 2026-12-20 | 20212df1 | +807 / -395（Controller 625→441 含注解，新增 6 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：上传/列表/队列/统计、状态/标签/版本/重解析、删除→回收站→恢复→彻底删除、批量空操作与错误文案 | 移除 Checkstyle 冻结条目 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
