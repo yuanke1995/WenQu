@@ -7,10 +7,13 @@ import com.wenqu.ai.mapper.WorkflowVersionMapper;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowVersion;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.workflow.WorkflowPublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowRollbackVo;
+import com.wenqu.ai.vo.workflow.WorkflowUnpublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -60,7 +63,7 @@ final class WorkflowVersionService {
      * <p>发布后草稿继续可改，改动画布<b>不影响</b>已发布版本的行为——API 触发与智能体绑定跑的
      * 都是 {@code published_dsl}（对齐 Dify/Coze 的「发布版本」语义）。
      */
-    Map<String, Object> publish(Host host, String id, String note) {
+    WorkflowPublishVo publish(Host host, String id, String note) {
         Workflow row = host.requireManage(id);
         WorkflowDsl dsl = host.parseDsl(row.getDsl());
         List<String> errors = host.validator().validate(dsl);
@@ -71,12 +74,11 @@ final class WorkflowVersionService {
                 note == null || note.isBlank() ? null : note.trim());
         versionMapper.insert(v);
         applyPublished(host, row, v);
-        return Map.of("id", row.getId(), "version", version, "publishedAt", v.getPublishedAt().toString(),
-                "status", row.getStatus());
+        return new WorkflowPublishVo(row.getId(), version, v.getPublishedAt().toString(), row.getStatus());
     }
 
     /** 下线（回到草稿态）：已发布版本记录保留（历史可查，再发布即新版本） */
-    Map<String, Object> unpublish(Host host, String id) {
+    WorkflowUnpublishVo unpublish(Host host, String id) {
         Workflow row = host.requireManage(id);
         if (!"published".equals(row.getStatus())) {
             throw new BizException("该工作流当前不是已发布状态（" + row.getStatus() + "）");
@@ -84,24 +86,23 @@ final class WorkflowVersionService {
         row.setStatus("draft");
         row.setUpdateTime(LocalDateTime.now());
         host.workflowMapper().updateById(row);
-        return Map.of("id", row.getId(), "status", row.getStatus());
+        return new WorkflowUnpublishVo(row.getId(), row.getStatus());
     }
 
     /** 版本历史（新→旧）：版本号/说明/发布者/时间；DSL 大体量，只在详情接口给。共享只读者可见 */
-    List<Map<String, Object>> listVersions(Host host, String id) {
+    List<WorkflowVersionVo> listVersions(Host host, String id) {
         Workflow row = host.requireRead(id);
         List<WorkflowVersion> rows = versionMapper.selectList(new LambdaQueryWrapper<WorkflowVersion>()
                 .eq(WorkflowVersion::getWorkflowId, row.getId())
                 .orderByDesc(WorkflowVersion::getVersion));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<WorkflowVersionVo> out = new ArrayList<>();
         for (WorkflowVersion v : rows) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("version", v.getVersion());
-            m.put("note", v.getNote());
-            m.put("publishedBy", v.getPublishedBy());
-            m.put("publishedAt", v.getPublishedAt());
-            m.put("current", v.getVersion() != null && v.getVersion().equals(row.getPublishedVersion()));
-            out.add(m);
+            out.add(new WorkflowVersionVo(
+                    v.getVersion(),
+                    v.getNote(),
+                    v.getPublishedBy(),
+                    v.getPublishedAt(),
+                    v.getVersion() != null && v.getVersion().equals(row.getPublishedVersion())));
         }
         return out;
     }
@@ -110,7 +111,7 @@ final class WorkflowVersionService {
      * 回滚到指定版本：取该版本的 DSL <b>再发一版</b>（版本号继续递增）。
      * 不改写历史——回滚动作本身也是一次发布，可再次回滚（写指针式回滚会让历史不可追溯）。
      */
-    Map<String, Object> rollback(Host host, String id, int targetVersion) {
+    WorkflowRollbackVo rollback(Host host, String id, int targetVersion) {
         Workflow row = host.requireManage(id);
         WorkflowVersion target = versionMapper.selectOne(new LambdaQueryWrapper<WorkflowVersion>()
                 .eq(WorkflowVersion::getWorkflowId, row.getId())
@@ -125,7 +126,7 @@ final class WorkflowVersionService {
         WorkflowVersion v = newVersionRow(row.getId(), version, target.getDsl(), "回滚至 v" + targetVersion);
         versionMapper.insert(v);
         applyPublished(host, row, v);
-        return Map.of("id", row.getId(), "version", version, "rolledBackTo", targetVersion);
+        return new WorkflowRollbackVo(row.getId(), version, targetVersion);
     }
 
     /** 下一个版本号（当前最大 + 1；无历史从 1 起） */

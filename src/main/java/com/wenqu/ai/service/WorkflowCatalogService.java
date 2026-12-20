@@ -7,6 +7,9 @@ import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.util.BatchResults;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.workflow.WorkflowValidateVo;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
@@ -112,46 +115,47 @@ final class WorkflowCatalogService {
     }
 
     /** 批量删除（仅本人创建的可删）：返回 {succeeded:[id], failed:[{id,name,error}]} */
-    Map<String, Object> batchDelete(Host host, List<String> ids) {
+    BatchResultVo batchDelete(Host host, List<String> ids) {
         List<Workflow> rows = loadOwnRows(host, ids);
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (Workflow row : rows) {
             try {
                 host.workflowMapper().deleteById(row.getId());
                 log.info("[WORKFLOW] 批量删除工作流 {}（{}）uid={}", row.getName(), row.getId(), row.getUid());
                 succeeded.add(row.getId());
             } catch (Exception e) {
-                failed.add(BatchResults.failItem(row.getId(), row.getName(), BatchResults.errMsg(e)));
+                failed.add(BatchResults.failItemVo(row.getId(), row.getName(), BatchResults.errMsg(e)));
             }
         }
-        return BatchResults.result(ids, succeeded, failed);
+        return BatchResults.resultVo(ids, succeeded, failed);
     }
 
     /** 批量发布：逐条复用单条发布语义（草稿校验 → 版本冻结）；校验不过的条目进 failed 带原因 */
-    Map<String, Object> batchPublish(Host host, List<String> ids, String note) {
+    BatchResultVo batchPublish(Host host, List<String> ids, String note) {
         return batch(host, ids, row -> host.publish(row.getId(), note));
     }
 
     /** 批量下线：逐条已发布 → 草稿；非已发布条目进 failed 带原因（不静默跳过） */
-    Map<String, Object> batchUnpublish(Host host, List<String> ids) {
+    BatchResultVo batchUnpublish(Host host, List<String> ids) {
         return batch(host, ids, row -> host.unpublish(row.getId()));
     }
 
     /** 批量骨架：逐条执行，BizException 带原因进 failed，其余异常同样收进 failed。 */
-    private static Map<String, Object> batch(Host host, List<String> ids, java.util.function.Consumer<Workflow> action) {
+    private static BatchResultVo batch(Host host, List<String> ids,
+                                       java.util.function.Consumer<Workflow> action) {
         List<Workflow> rows = loadOwnRows(host, ids);
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (Workflow row : rows) {
             try {
                 action.accept(row);
                 succeeded.add(row.getId());
             } catch (BizException e) {
-                failed.add(BatchResults.failItem(row.getId(), row.getName(), e.getMessage()));
+                failed.add(BatchResults.failItemVo(row.getId(), row.getName(), e.getMessage()));
             }
         }
-        return BatchResults.result(ids, succeeded, failed);
+        return BatchResults.resultVo(ids, succeeded, failed);
     }
 
     /** 批量口径只碰本人创建的工作流；空选 = 参数错误 */
@@ -168,32 +172,25 @@ final class WorkflowCatalogService {
      * 校验 + 编译 dry-run（保存前/画布实时校验共用）：
      * 返回 errors（结构问题，逐条可定位）、compiled（翻译层是否吃下）、compileError（未开放类型/库层拒绝原文）。
      */
-    Map<String, Object> validate(Host host, String dslText) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    WorkflowValidateVo validate(Host host, String dslText) {
         WorkflowDsl dsl;
         try {
             dsl = host.parseDsl(dslText);
         } catch (BizException e) {
-            out.put("errors", List.of(e.getMessage()));
-            out.put("compiled", false);
-            return out;
+            return new WorkflowValidateVo(List.of(e.getMessage()), false, null, null, null);
         }
         List<String> errors = host.validator().validate(dsl);
-        out.put("errors", errors);
-        out.put("nodeCount", dsl.getNodes() == null ? 0 : dsl.getNodes().size());
-        out.put("edgeCount", dsl.getEdges() == null ? 0 : dsl.getEdges().size());
+        int nodeCount = dsl.getNodes() == null ? 0 : dsl.getNodes().size();
+        int edgeCount = dsl.getEdges() == null ? 0 : dsl.getEdges().size();
         if (!errors.isEmpty()) {
-            out.put("compiled", false);
-            return out;
+            return new WorkflowValidateVo(errors, false, nodeCount, edgeCount, null);
         }
         try {
             host.assertCompilable(dsl);
-            out.put("compiled", true);
+            return new WorkflowValidateVo(errors, true, nodeCount, edgeCount, null);
         } catch (BizException e) {
-            out.put("compiled", false);
-            out.put("compileError", e.getMessage());
+            return new WorkflowValidateVo(errors, false, nodeCount, edgeCount, e.getMessage());
         }
-        return out;
     }
 
     /** 结构校验 + 编译 dry-run，两步都过才允许落库。 */

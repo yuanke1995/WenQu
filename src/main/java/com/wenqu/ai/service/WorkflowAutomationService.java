@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.model.Workflow;
+import com.wenqu.ai.vo.workflow.WorkflowAutomationVo;
+import com.wenqu.ai.vo.workflow.WorkflowEventTriggerVo;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -47,7 +49,7 @@ final class WorkflowAutomationService {
      * @param body {scheduleEnabled?, cron?, timezone?, callbackUrl?, callbackSecret?, webhookEnabled?,
      *             webhookResetToken?, eventTriggers?}
      */
-    Map<String, Object> save(Workflow row, Map<String, Object> body) {
+    WorkflowAutomationVo save(Workflow row, Map<String, Object> body) {
         Map<String, Object> in = body == null ? Map.of() : body;
         LambdaUpdateWrapper<Workflow> up = new LambdaUpdateWrapper<Workflow>()
                 .eq(Workflow::getId, row.getId())
@@ -136,38 +138,36 @@ final class WorkflowAutomationService {
      * 自动化配置（密钥脱敏）：定时开关/cron/时区/下次执行 + 回调地址/是否已设密钥 + webhook/事件订阅。
      * 含回调地址，读取同样要管理权（调用方先校验）。
      */
-    Map<String, Object> config(String id) {
+    WorkflowAutomationVo config(String id) {
         Workflow row = workflowMapper.selectById(id);
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", row.getId());
-        m.put("scheduleEnabled", Integer.valueOf(1).equals(row.getScheduleEnabled()));
-        m.put("cron", row.getScheduleCron());
-        m.put("timezone", row.getScheduleTimezone());
-        m.put("nextRunAt", row.getScheduleNextRunAt());
-        m.put("callbackUrl", row.getCallbackUrl());
-        m.put("callbackSecretSet", row.getCallbackSecret() != null && !row.getCallbackSecret().isBlank());
-        // webhook（令牌明文回显——管理权已把关，外部系统配置时要从这里复制）+ 事件订阅
-        m.put("webhookEnabled", Integer.valueOf(1).equals(row.getWebhookEnabled()));
-        m.put("webhookToken", row.getWebhookToken());
-        m.put("webhookPath", row.getWebhookToken() == null || row.getWebhookToken().isBlank()
-                ? null : "/api/ai/v1/workflows/webhook/" + row.getWebhookToken());
-        m.put("webhookPublished", "published".equals(row.getStatus()));
-        m.put("eventTriggers", parseEventTriggers(row.getEventTriggers()));
-        m.put("published", "published".equals(row.getStatus()));
-        return m;
+        return new WorkflowAutomationVo(
+                row.getId(),
+                Integer.valueOf(1).equals(row.getScheduleEnabled()),
+                row.getScheduleCron(),
+                row.getScheduleTimezone(),
+                row.getScheduleNextRunAt(),
+                row.getCallbackUrl(),
+                row.getCallbackSecret() != null && !row.getCallbackSecret().isBlank(),
+                Integer.valueOf(1).equals(row.getWebhookEnabled()),
+                // webhook 令牌明文回显——管理权已把关，外部系统配置时要从这里复制
+                row.getWebhookToken(),
+                row.getWebhookToken() == null || row.getWebhookToken().isBlank()
+                        ? null : "/api/ai/v1/workflows/webhook/" + row.getWebhookToken(),
+                "published".equals(row.getStatus()),
+                parseEventTriggers(row.getEventTriggers()),
+                "published".equals(row.getStatus()));
     }
 
     /** 解析 event_triggers JSON 列（坏数据按未订阅处理，不炸读取路径） */
-    static List<Map<String, Object>> parseEventTriggers(String json) {
+    static List<WorkflowEventTriggerVo> parseEventTriggers(String json) {
         if (json == null || json.isBlank()) return List.of();
         try {
-            List<Map<String, Object>> out = new ArrayList<>();
+            List<WorkflowEventTriggerVo> out = new ArrayList<>();
             for (Object o : com.alibaba.fastjson2.JSON.parseArray(json)) {
                 if (o instanceof Map<?, ?> m) {
-                    Map<String, Object> sub = new LinkedHashMap<>();
-                    sub.put("type", String.valueOf(m.get("type")));
-                    sub.put("kbId", m.get("kbId") == null ? "" : String.valueOf(m.get("kbId")));
-                    out.add(sub);
+                    out.add(new WorkflowEventTriggerVo(
+                            String.valueOf(m.get("type")),
+                            m.get("kbId") == null ? "" : String.valueOf(m.get("kbId"))));
                 }
             }
             return out;

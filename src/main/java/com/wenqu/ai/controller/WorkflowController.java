@@ -10,6 +10,21 @@ import com.wenqu.ai.dto.WorkflowSaveRequest;
 import com.wenqu.ai.dto.WorkflowValidateRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.workflowapi.WorkflowWebService;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.workflow.WorkflowApprovalVo;
+import com.wenqu.ai.vo.workflow.WorkflowAutomationVo;
+import com.wenqu.ai.vo.workflow.WorkflowBriefVo;
+import com.wenqu.ai.vo.workflow.WorkflowConfigDefaultsVo;
+import com.wenqu.ai.vo.workflow.WorkflowExportVo;
+import com.wenqu.ai.vo.workflow.WorkflowListVo;
+import com.wenqu.ai.vo.workflow.WorkflowPublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowRollbackVo;
+import com.wenqu.ai.vo.workflow.WorkflowRunVo;
+import com.wenqu.ai.vo.workflow.WorkflowTemplateVo;
+import com.wenqu.ai.vo.workflow.WorkflowUnpublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowValidateVo;
+import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
+import com.wenqu.ai.vo.workflow.WorkflowVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +38,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.util.List;
+
 /** 工作流管理接口：本类只做 HTTP 路由与请求 DTO 绑定；逻辑在 service.workflowapi.WorkflowWebService。 */
 @RestController
 @RequestMapping("/api/ai/workflow")
@@ -35,7 +52,7 @@ public class WorkflowController {
     @Operation(summary = "工作流列表", description = "返回本人创建的工作流（个人资产，谁建归谁），按更新时间倒序")
     @Permission("workflow:read")
     @GetMapping("/list")
-    public ResultJson list() {
+    public ResultJson<WorkflowListVo> list() {
         return webService.list();
     }
 
@@ -43,28 +60,28 @@ public class WorkflowController {
             + "检索门留空时实际按命中块所属知识库的库级参数生效，画布仅展示未配置时的内置默认")
     @Permission("workflow:read")
     @GetMapping("/config-defaults")
-    public ResultJson configDefaults() {
+    public ResultJson<WorkflowConfigDefaultsVo> configDefaults() {
         return webService.configDefaults();
     }
 
     @Operation(summary = "工作流详情", description = "含完整 DSL（画布加载即还原图形）；共享只读者也可加载（只读）。带 myPermission/mine")
     @Permission("workflow:read")
     @GetMapping("/{id}")
-    public ResultJson get(@PathVariable("id") String id) {
+    public ResultJson<WorkflowVo> get(@PathVariable("id") String id) {
         return webService.get(id);
     }
 
     @Operation(summary = "新建工作流", description = "body: {name, description?, dsl}；DSL 必须通过结构校验（不收坏图）")
     @Permission("workflow:write")
     @PostMapping
-    public ResultJson create(@RequestBody WorkflowSaveRequest body) {
+    public ResultJson<WorkflowBriefVo> create(@RequestBody WorkflowSaveRequest body) {
         return webService.create(body);
     }
 
     @Operation(summary = "导出工作流", description = "{name, description, dsl}——备份 / 跨环境迁移 / 市场上架共用一份格式；需管理权")
     @Permission("workflow:export")
     @GetMapping("/{id}/export")
-    public ResultJson export(@PathVariable("id") String id) {
+    public ResultJson<WorkflowExportVo> export(@PathVariable("id") String id) {
         return webService.export(id);
     }
 
@@ -72,21 +89,21 @@ public class WorkflowController {
             + "创建为自己的草稿，名称留空时取「导入的工作流」")
     @Permission("workflow:write")
     @PostMapping("/import")
-    public ResultJson importDsl(@RequestBody WorkflowSaveRequest body) {
+    public ResultJson<WorkflowBriefVo> importDsl(@RequestBody WorkflowSaveRequest body) {
         return webService.importDsl(body);
     }
 
     @Operation(summary = "更新工作流", description = "body: {name?, description?, dsl?}；只传要改的字段，dsl 变更会重新校验")
     @Permission("workflow:write")
     @PutMapping("/{id}")
-    public ResultJson update(@PathVariable("id") String id, @RequestBody WorkflowSaveRequest body) {
+    public ResultJson<WorkflowBriefVo> update(@PathVariable("id") String id, @RequestBody WorkflowSaveRequest body) {
         return webService.update(id, body);
     }
 
     @Operation(summary = "删除工作流", description = "只删本人的；运行记录保留（回放/审计价值独立于定义）")
     @Permission("workflow:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<WorkflowBriefVo> delete(@PathVariable("id") String id) {
         return webService.delete(id);
     }
 
@@ -94,7 +111,7 @@ public class WorkflowController {
             + "返回 {succeeded:[id], failed:[{id,name,error}]}（部分成功是批量固有语义，失败条目逐条带原因）")
     @Permission("workflow:delete")
     @PostMapping("/batch-delete")
-    public ResultJson batchDelete(@RequestBody WorkflowBatchRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(@RequestBody WorkflowBatchRequest body) {
         return webService.batchDelete(body);
     }
 
@@ -102,7 +119,7 @@ public class WorkflowController {
             + "（草稿校验 → 版本号递增 → 冻结）；校验不过的条目进 failed 带原因")
     @Permission("workflow:publish")
     @PostMapping("/batch-publish")
-    public ResultJson batchPublish(@RequestBody WorkflowBatchRequest body) {
+    public ResultJson<BatchResultVo> batchPublish(@RequestBody WorkflowBatchRequest body) {
         return webService.batchPublish(body);
     }
 
@@ -110,7 +127,7 @@ public class WorkflowController {
             + "非已发布条目进 failed 带原因（不静默跳过）")
     @Permission("workflow:publish")
     @PostMapping("/batch-unpublish")
-    public ResultJson batchUnpublish(@RequestBody WorkflowBatchRequest body) {
+    public ResultJson<BatchResultVo> batchUnpublish(@RequestBody WorkflowBatchRequest body) {
         return webService.batchUnpublish(body);
     }
 
@@ -118,7 +135,7 @@ public class WorkflowController {
             + "已发布版本的行为被冻结——API 触发与智能体绑定跑的都是已发布版本。body: {note?}（发布说明）")
     @Permission("workflow:publish")
     @PostMapping("/{id}/publish")
-    public ResultJson publish(@PathVariable("id") String id,
+    public ResultJson<WorkflowPublishVo> publish(@PathVariable("id") String id,
                               @RequestBody(required = false) WorkflowPublishRequest body) {
         return webService.publish(id, body);
     }
@@ -126,28 +143,28 @@ public class WorkflowController {
     @Operation(summary = "下线工作流", description = "已发布 → 草稿：外部 API 触发与智能体绑定随即不可用；版本历史保留")
     @Permission("workflow:publish")
     @PostMapping("/{id}/unpublish")
-    public ResultJson unpublish(@PathVariable("id") String id) {
+    public ResultJson<WorkflowUnpublishVo> unpublish(@PathVariable("id") String id) {
         return webService.unpublish(id);
     }
 
     @Operation(summary = "版本历史", description = "新→旧：版本号/说明/发布者/时间/current（是否为当前发布版本）")
     @Permission("workflow:read")
     @GetMapping("/{id}/versions")
-    public ResultJson versions(@PathVariable("id") String id) {
+    public ResultJson<List<WorkflowVersionVo>> versions(@PathVariable("id") String id) {
         return webService.versions(id);
     }
 
     @Operation(summary = "回滚到指定版本", description = "以该版本 DSL 再发一版（版本号递增，历史不被改写）")
     @Permission("workflow:write")
     @PostMapping("/{id}/rollback/{version}")
-    public ResultJson rollback(@PathVariable("id") String id, @PathVariable("version") int version) {
+    public ResultJson<WorkflowRollbackVo> rollback(@PathVariable("id") String id, @PathVariable("version") int version) {
         return webService.rollback(id, version);
     }
 
     @Operation(summary = "DSL 校验 + 编译 dry-run", description = "body: {dsl}；返回 errors（结构问题逐条）/ compiled（翻译层是否吃下）/ nodeCount / edgeCount。画布实时校验与保存前校验共用")
     @Permission("workflow:write")
     @PostMapping("/validate")
-    public ResultJson validate(@RequestBody WorkflowValidateRequest body) {
+    public ResultJson<WorkflowValidateVo> validate(@RequestBody WorkflowValidateRequest body) {
         return webService.validate(body);
     }
 
@@ -158,7 +175,7 @@ public class WorkflowController {
             + "每次运行锁定当时 DSL 快照，改画布不影响历史回放")
     @Permission("workflow:run")
     @PostMapping("/{id}/run")
-    public ResultJson run(@PathVariable("id") String id, @RequestBody(required = false) WorkflowRunRequest body) {
+    public ResultJson<WorkflowRunVo> run(@PathVariable("id") String id, @RequestBody(required = false) WorkflowRunRequest body) {
         return webService.run(id, body);
     }
 
@@ -175,28 +192,28 @@ public class WorkflowController {
             + "与任务启动的 queued→running 互斥）；已在运行 / 已结束报错——运行中的 LLM/HTTP 节点无法安全打断")
     @Permission("workflow:run")
     @PostMapping("/{id}/run/{runId}/cancel")
-    public ResultJson cancelRun(@PathVariable("id") String id, @PathVariable("runId") String runId) {
+    public ResultJson<WorkflowRunVo> cancelRun(@PathVariable("id") String id, @PathVariable("runId") String runId) {
         return webService.cancelRun(id, runId);
     }
 
     @Operation(summary = "运行记录列表", description = "最近 50 条（新→旧）：状态/触发方式/耗时/错误摘要；trace 详情见单条接口")
     @Permission("workflow:read")
     @GetMapping("/{id}/run/list")
-    public ResultJson runList(@PathVariable("id") String id) {
+    public ResultJson<List<WorkflowRunVo>> runList(@PathVariable("id") String id) {
         return webService.runList(id);
     }
 
     @Operation(summary = "运行记录详情", description = "含完整 node_traces（每节点 status/输入输出摘要/耗时/token）与 inputs/outputs")
     @Permission("workflow:read")
     @GetMapping("/{id}/run/{runId}")
-    public ResultJson runDetail(@PathVariable("id") String id, @PathVariable("runId") String runId) {
+    public ResultJson<WorkflowRunVo> runDetail(@PathVariable("id") String id, @PathVariable("runId") String runId) {
         return webService.runDetail(id, runId);
     }
 
     @Operation(summary = "人工审核：待审批信息", description = "run 处于 waiting_approval 时返回审批卡内容（prompt/超时/挂起时刻）；无待审批返回 null")
     @Permission("workflow:approve")
     @GetMapping("/{id}/run/{runId}/approval")
-    public ResultJson pendingApproval(@PathVariable("id") String id, @PathVariable("runId") String runId) {
+    public ResultJson<WorkflowApprovalVo> pendingApproval(@PathVariable("id") String id, @PathVariable("runId") String runId) {
         return webService.pendingApproval(id, runId);
     }
 
@@ -205,7 +222,7 @@ public class WorkflowController {
             + "批准走 approve 分支、拒绝走 reject 分支")
     @Permission("workflow:approve")
     @PostMapping("/{id}/run/{runId}/approval")
-    public ResultJson resolveApproval(@PathVariable("id") String id, @PathVariable("runId") String runId,
+    public ResultJson<WorkflowRunVo> resolveApproval(@PathVariable("id") String id, @PathVariable("runId") String runId,
                                       @RequestBody WorkflowApprovalRequest body) {
         return webService.resolveApproval(id, runId, body);
     }
@@ -214,7 +231,7 @@ public class WorkflowController {
             + "dsl 字段可直接作为新建接口的 dsl 入参（选用即创建并进画布），llm 节点 modelRef 留空走个人默认模型")
     @Permission("workflow:read")
     @GetMapping("/templates")
-    public ResultJson templates() {
+    public ResultJson<List<WorkflowTemplateVo>> templates() {
         return webService.templates();
     }
 
@@ -223,7 +240,7 @@ public class WorkflowController {
             + "未配置委派的智能体报错。返回新建的工作流")
     @Permission("workflow:write")
     @PostMapping("/from-agent/{agentId}")
-    public ResultJson fromAgent(@PathVariable("agentId") String agentId) {
+    public ResultJson<WorkflowBriefVo> fromAgent(@PathVariable("agentId") String agentId) {
         return webService.fromAgent(agentId);
     }
 
@@ -232,7 +249,7 @@ public class WorkflowController {
             + "仅运行发起人可续跑；本次请求内同步跑完并返回终态 run。无快照（失败在首个节点前）时报错引导直接重跑")
     @Permission("workflow:run")
     @PostMapping("/{id}/run/{runId}/resume")
-    public ResultJson resume(@PathVariable("id") String id, @PathVariable("runId") String runId) {
+    public ResultJson<WorkflowRunVo> resume(@PathVariable("id") String id, @PathVariable("runId") String runId) {
         return webService.resume(id, runId);
     }
 
@@ -240,7 +257,7 @@ public class WorkflowController {
             + "定时只跑已发布版本，未发布时触发会被跳过。回调密钥只回是否已设置（不回明文）")
     @Permission("workflow:read")
     @GetMapping("/{id}/automation")
-    public ResultJson automation(@PathVariable("id") String id) {
+    public ResultJson<WorkflowAutomationVo> automation(@PathVariable("id") String id) {
         return webService.automation(id);
     }
 
@@ -248,7 +265,7 @@ public class WorkflowController {
             + "仅管理权可改；启用定时需已填 cron；回调地址限 http/https 且不得指向内网")
     @Permission("workflow:write")
     @PutMapping("/{id}/automation")
-    public ResultJson saveAutomation(@PathVariable("id") String id,
+    public ResultJson<WorkflowAutomationVo> saveAutomation(@PathVariable("id") String id,
                                      @RequestBody(required = false) WorkflowAutomationRequest body) {
         return webService.saveAutomation(id, body);
     }
@@ -257,7 +274,7 @@ public class WorkflowController {
             + "同步返回终态 run 便于直接看 trace；未发布时报错")
     @Permission("workflow:run")
     @PostMapping("/{id}/schedule/run-now")
-    public ResultJson runScheduleNow(@PathVariable("id") String id) {
+    public ResultJson<WorkflowRunVo> runScheduleNow(@PathVariable("id") String id) {
         return webService.runScheduleNow(id);
     }
 }

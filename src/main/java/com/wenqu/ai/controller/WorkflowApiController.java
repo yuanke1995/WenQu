@@ -7,6 +7,8 @@ import com.wenqu.ai.openapi.OpenApi;
 import com.wenqu.ai.openapi.OpenApiScopes;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.workflowapi.WorkflowApiWebService;
+import com.wenqu.ai.vo.workflow.WorkflowApiRunVo;
+import com.wenqu.ai.vo.workflow.WorkflowWebhookVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,7 +41,8 @@ public class WorkflowApiController {
     @Permission("workflow:api")
     @OpenApi(scope = OpenApiScopes.WORKFLOW_RUN, summary = "触发已发布工作流")
     @PostMapping("/{id}/run")
-    public ResultJson run(@PathVariable("id") String id, @RequestBody(required = false) WorkflowRunApiRequest body,
+    public ResultJson<WorkflowApiRunVo> run(@PathVariable("id") String id,
+                                            @RequestBody(required = false) WorkflowRunApiRequest body,
                           HttpServletRequest request) {
         return webService.run(id, body, request);
     }
@@ -49,7 +52,7 @@ public class WorkflowApiController {
     @Permission("workflow:api")
     @OpenApi(scope = OpenApiScopes.WORKFLOW_RUN, summary = "查询工作流运行结果")
     @GetMapping("/{id}/run/{runId}")
-    public ResultJson runDetail(@PathVariable("id") String id, @PathVariable("runId") String runId,
+    public ResultJson<WorkflowApiRunVo> runDetail(@PathVariable("id") String id, @PathVariable("runId") String runId,
                                 HttpServletRequest request) {
         return webService.runDetail(id, runId, request);
     }
@@ -59,7 +62,7 @@ public class WorkflowApiController {
             + "队列满报「运行队列已满」可稍后重试")
     @OpenApi(summary = "Webhook 入站触发（令牌即凭据）", keyAccessible = false)
     @PostMapping("/webhook/{token}")
-    public ResultJson webhook(@PathVariable("token") String token,
+    public ResultJson<WorkflowWebhookVo> webhook(@PathVariable("token") String token,
                               @RequestBody(required = false) WorkflowWebhookRequest body) {
         return webService.webhook(token, body);
     }

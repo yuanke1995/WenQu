@@ -171,10 +171,13 @@
 - [x] 落地：新增 `com.wenqu.ai.vo.ops` 7 个 VO（巡检项/报告/历史摘要/趋势点/批量强退/在线快照/公告）；`OpsCheckupService` 全方法返回 VO 并去掉嵌套 `Check` record，`OpsMonitorWebService`/`OpsAnnouncementWebService`/`OpsController` 14 端点全部补齐泛型；`OnlinePresenceService.snapshot` 返回 `OpsPresenceVo`；公告响应由实体 `Announcement` 改为 `AnnouncementVo`（字段逐一保留，含 null 键）。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑巡检全链/历史/趋势/详情/在线快照/单个与批量强制下线/公告发布更新已读下线删除（23 份响应快照），除随机 ID/时间/耗时外逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R03 [P0] 工作流域
-- [ ] 范围：`WorkflowController` 29 端点（28 裸 ResultJson；6 处 inline `Map.of`）+ `WorkflowApiController` 3 端点；`WorkflowService`（14 Map 方法）、`workflowapi/WorkflowApiWebService`、`WorkflowEngine` 响应面。
-- [ ] VO：`WorkflowRowVo`、`WorkflowDetailVo`、`WorkflowExportVo`、`WorkflowBriefVo`（id/name，合并 4 处 Map.of）、`WorkflowValidateVo`、`WorkflowBatchResultVo`（含失败条目 `WorkflowBatchFailureVo`）、`WorkflowTemplateVo`、`WorkflowVersionVo`、`WorkflowConfigDefaultsVo`、`WorkflowAutomationVo`。
-- [ ] 验收：CRUD/导出/导入/批量/发布/版本回滚/校验/运行/DSL 解读全链；`Map.of` 字段（name/description/dsl/id）逐字一致。
+### R03 [P0] 工作流域 ✅ 已完成 2026-12-20（`PENDING`）
+- [x] 范围：`WorkflowController` 29 端点（28 裸 ResultJson；6 处 inline `Map.of`）+ `WorkflowApiController` 3 端点；`WorkflowService`（14 Map 方法）、`workflowapi/WorkflowApiWebService`、`WorkflowEngine` 响应面。
+- [x] VO：`WorkflowRowVo`、`WorkflowDetailVo`、`WorkflowExportVo`、`WorkflowBriefVo`（id/name，合并 4 处 Map.of）、`WorkflowValidateVo`、`WorkflowBatchResultVo`（含失败条目 `WorkflowBatchFailureVo`）、`WorkflowTemplateVo`、`WorkflowVersionVo`、`WorkflowConfigDefaultsVo`、`WorkflowAutomationVo`。
+- [x] 验收：CRUD/导出/导入/批量/发布/版本回滚/校验/运行/DSL 解读全链；`Map.of` 字段（name/description/dsl/id）逐字一致。
+
+- [x] 落地：新增 `vo.workflow` 17 个 VO + `vo.common` 批量结果 2 个 VO；`WorkflowQueryService.listVisible`→`WorkflowListVo`、`WorkflowCatalogService` 批量/校验→`BatchResultVo`/`WorkflowValidateVo`、`WorkflowVersionService` 发布/下线/版本/回滚→VO、`WorkflowAutomationService` 自动化配置与事件订阅→VO、`WorkflowService` 对应出口同步；`WorkflowWebService` 30 个方法全部改强类型，`WorkflowApiWebService` 对外 run 视图与 webhook 改 VO；Controller 两处 29 端点补齐泛型；`BatchResults` 增 `failItemVo`/`resultVo`（原 Map 版本保留给其他域）。
+- [x] 实机验证（2026-12-20，8091 隔离库）：改造前/后各跑列表/详情/导出/导入/更新/校验（好 DSL 与坏 DSL）/发布/版本/回滚/自动化读写/同步运行/运行历史/运行详情/待审批/立即定时触发/批量发布下线删除/删除/从智能体转换（失败分支）（31 份响应快照），除随机 workflow id 外逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
 ### R04 [P0] 智能体域
 - [ ] 范围：`AgentController` 18 端点（全裸 ResultJson）；`AgentQueryService`(7)、`AgentCommandService`(8)、`AgentPublishService`(3)、`AgentService`(9)、`AgentVersionService`(2)。

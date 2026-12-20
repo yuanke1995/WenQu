@@ -8,11 +8,12 @@ import com.wenqu.ai.model.WorkflowRun;
 import com.wenqu.ai.openapi.OpenApiScopes;
 import com.wenqu.ai.service.ApiKeyService;
 import com.wenqu.ai.service.WorkflowService;
+import com.wenqu.ai.vo.workflow.WorkflowApiRunVo;
+import com.wenqu.ai.vo.workflow.WorkflowWebhookVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 对外工作流 API：Key scope 校验、inputs 解包与 run 公共视图拼装。 */
@@ -23,7 +24,7 @@ public class WorkflowApiWebService {
     private final WorkflowService workflowService;
     private final ApiKeyService apiKeyService;
 
-    public ResultJson run(String id, WorkflowRunApiRequest body, HttpServletRequest request) {
+    public ResultJson<WorkflowApiRunVo> run(String id, WorkflowRunApiRequest body, HttpServletRequest request) {
         Map<String, Object> inputs = inputsOf(body == null ? null : body.getInputs());
         Object keyId = request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         String apiKeyId = keyId == null ? null : String.valueOf(keyId);
@@ -32,16 +33,16 @@ public class WorkflowApiWebService {
         return ResultJson.ok(publicView(run));
     }
 
-    public ResultJson runDetail(String id, String runId, HttpServletRequest request) {
+    public ResultJson<WorkflowApiRunVo> runDetail(String id, String runId, HttpServletRequest request) {
         Object keyId = request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         String apiKeyId = keyId == null ? null : String.valueOf(keyId);
         apiKeyService.requireScope(apiKeyId, ApiKeyService.SCOPE_WORKFLOW_RUN);
         return ResultJson.ok(publicView(workflowService.getRunForApi(id, runId, apiKeyId)));
     }
 
-    public ResultJson webhook(String token, WorkflowWebhookRequest body) {
+    public ResultJson<WorkflowWebhookVo> webhook(String token, WorkflowWebhookRequest body) {
         WorkflowRun run = workflowService.runByWebhook(token, body == null ? Map.of() : body.toMap());
-        return ResultJson.ok(Map.of("runId", run.getId(), "status", run.getStatus()));
+        return ResultJson.ok(new WorkflowWebhookVo(run.getId(), run.getStatus()));
     }
 
     @SuppressWarnings("unchecked")
@@ -49,22 +50,21 @@ public class WorkflowApiWebService {
         return raw instanceof Map ? (Map<String, Object>) raw : Map.of();
     }
 
-    private Map<String, Object> publicView(WorkflowRun run) {
-        if (run == null) return Map.of();
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", run.getId());
-        m.put("workflowId", run.getWorkflowId());
-        m.put("status", run.getStatus());
-        m.put("triggerType", run.getTriggerType());
-        m.put("version", run.getVersion());
-        m.put("inputs", asJson(run.getInputs(), false));
-        m.put("outputs", asJson(run.getOutputs(), false));
-        m.put("nodeTraces", asJson(run.getNodeTraces(), true));
-        m.put("error", run.getError());
-        m.put("startedAt", run.getStartedAt());
-        m.put("finishedAt", run.getFinishedAt());
-        m.put("durationMs", run.getDurationMs());
-        return m;
+    private WorkflowApiRunVo publicView(WorkflowRun run) {
+        if (run == null) return null;
+        return new WorkflowApiRunVo(
+                run.getId(),
+                run.getWorkflowId(),
+                run.getStatus(),
+                run.getTriggerType(),
+                run.getVersion(),
+                asJson(run.getInputs(), false),
+                asJson(run.getOutputs(), false),
+                asJson(run.getNodeTraces(), true),
+                run.getError(),
+                run.getStartedAt(),
+                run.getFinishedAt(),
+                run.getDurationMs());
     }
 
     private Object asJson(String raw, boolean array) {

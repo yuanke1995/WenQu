@@ -59,9 +59,9 @@ public class WorkflowEventTriggerService {
                             .isNotNull(com.wenqu.ai.model.Workflow::getEventTriggers));
             for (com.wenqu.ai.model.Workflow w : candidates) {
                 boolean hit = WorkflowService.parseEventTriggers(w.getEventTriggers()).stream().anyMatch(sub ->
-                        "kb.docIndexed".equals(sub.get("type"))
-                                && (sub.get("kbId") == null || String.valueOf(sub.get("kbId")).isBlank()
-                                || event.kbId() != null && event.kbId().equals(sub.get("kbId"))));
+                        "kb.docIndexed".equals(sub.type())
+                                && (sub.kbId() == null || sub.kbId().isBlank()
+                                || event.kbId() != null && event.kbId().equals(sub.kbId())));
                 if (!hit) continue;
                 dispatch(w, event, depth);
             }

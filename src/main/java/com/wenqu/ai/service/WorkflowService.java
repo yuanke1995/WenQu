@@ -22,8 +22,18 @@ import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.thread.ThreadPoolManager;
-import com.wenqu.ai.util.BatchResults;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.workflow.WorkflowAutomationVo;
+import com.wenqu.ai.vo.workflow.WorkflowConfigDefaultsVo;
+import com.wenqu.ai.vo.workflow.WorkflowEventTriggerVo;
+import com.wenqu.ai.vo.workflow.WorkflowListVo;
+import com.wenqu.ai.vo.workflow.WorkflowPublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowRollbackVo;
+import com.wenqu.ai.vo.workflow.WorkflowTemplateVo;
+import com.wenqu.ai.vo.workflow.WorkflowUnpublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowValidateVo;
+import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
 import com.wenqu.ai.util.SsrfGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -159,7 +169,7 @@ public class WorkflowService {
     }
 
     /** 可见的工作流列表（语义见 {@link WorkflowQueryService#listVisible}）。 */
-    public Map<String, Object> listVisible() {
+    public WorkflowListVo listVisible() {
         return queryService().listVisible(queryHost, Principal.current());
     }
 
@@ -242,22 +252,22 @@ public class WorkflowService {
     }
 
     /** 批量删除（仅本人创建的可删）：返回 {succeeded:[id], failed:[{id,name,error}]} */
-    public Map<String, Object> batchDelete(List<String> ids) {
+    public BatchResultVo batchDelete(List<String> ids) {
         return catalogService().batchDelete(catalogHost, ids);
     }
 
     /** 批量发布：逐条复用单条发布语义；校验不过的条目进 failed 带原因 */
-    public Map<String, Object> batchPublish(List<String> ids, String note) {
+    public BatchResultVo batchPublish(List<String> ids, String note) {
         return catalogService().batchPublish(catalogHost, ids, note);
     }
 
     /** 批量下线：逐条已发布 → 草稿；非已发布条目进 failed 带原因（不静默跳过） */
-    public Map<String, Object> batchUnpublish(List<String> ids) {
+    public BatchResultVo batchUnpublish(List<String> ids) {
         return catalogService().batchUnpublish(catalogHost, ids);
     }
 
     /** 校验 + 编译 dry-run（保存前/画布实时校验共用，语义见 {@link WorkflowCatalogService#validate}）。 */
-    public Map<String, Object> validate(String dslText) {
+    public WorkflowValidateVo validate(String dslText) {
         return catalogService().validate(catalogHost, dslText);
     }
 
@@ -345,16 +355,10 @@ public class WorkflowService {
     // --------------------------------------------------------------------------------------------------
 
     /** 内置模板清单（见 {@link WorkflowTemplates}）：dsl 字段画布/创建接口直接可用 */
-    public List<Map<String, Object>> templates() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<WorkflowTemplateVo> templates() {
+        List<WorkflowTemplateVo> out = new ArrayList<>();
         for (WorkflowTemplates.Template t : WorkflowTemplates.list()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("key", t.key());
-            m.put("name", t.name());
-            m.put("description", t.description());
-            m.put("nodeCount", t.nodeCount());
-            m.put("dsl", t.dsl());
-            out.add(m);
+            out.add(new WorkflowTemplateVo(t.key(), t.name(), t.description(), t.nodeCount(), t.dsl()));
         }
         return out;
     }
@@ -379,22 +383,22 @@ public class WorkflowService {
     // --------------------------------------------------------------------------------------------------
 
     /** 发布当前草稿为新版本（语义与校验顺序见 {@link WorkflowVersionService#publish}）。 */
-    public Map<String, Object> publish(String id, String note) {
+    public WorkflowPublishVo publish(String id, String note) {
         return versionService().publish(versionHost, id, note);
     }
 
     /** 下线（回到草稿态）：已发布版本记录保留。 */
-    public Map<String, Object> unpublish(String id) {
+    public WorkflowUnpublishVo unpublish(String id) {
         return versionService().unpublish(versionHost, id);
     }
 
     /** 版本历史（新→旧；共享只读者可见）。 */
-    public List<Map<String, Object>> listVersions(String id) {
+    public List<WorkflowVersionVo> listVersions(String id) {
         return versionService().listVersions(versionHost, id);
     }
 
     /** 回滚 = 以历史版本 DSL 再发一版（不改写历史）。 */
-    public Map<String, Object> rollback(String id, int targetVersion) {
+    public WorkflowRollbackVo rollback(String id, int targetVersion) {
         return versionService().rollback(versionHost, id, targetVersion);
     }
 
@@ -721,11 +725,9 @@ public class WorkflowService {
      * 不知道跟随的是多少——用户要么猜，要么随手填一个把它固化成节点覆盖。
      * 与 {@code WorkflowRunCtx} 实际取的是同一份。
      */
-    public Map<String, Object> configDefaults() {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public WorkflowConfigDefaultsVo configDefaults() {
         // 检索分门已归知识库级参数（全局默认值层退役）：节点「留空跟随」的是内置默认常量
-        out.put("retrieval.minContextScore", ConfigDefaults.RETRIEVAL_MIN_CONTEXT_SCORE);
-        return out;
+        return new WorkflowConfigDefaultsVo(ConfigDefaults.RETRIEVAL_MIN_CONTEXT_SCORE);
     }
 
     /** 图执行内核（同步/异步共用）：入参校验 → 模型预解析（fail-fast）→ 编译 → 执行 → 出参提取 → 收口 */
@@ -1031,12 +1033,12 @@ public class WorkflowService {
      * @param body {scheduleEnabled?, cron?, timezone?, callbackUrl?, callbackSecret?}
      */
     /** 保存自动化配置（定时 + 回调 + webhook + 事件），仅管理权可改。 */
-    public Map<String, Object> saveAutomation(String id, Map<String, Object> body) {
+    public WorkflowAutomationVo saveAutomation(String id, Map<String, Object> body) {
         return automationService().save(requireManage(id), body);
     }
 
     /** 自动化配置（含回调地址，读取同样要管理权）。 */
-    public Map<String, Object> automationConfig(String id) {
+    public WorkflowAutomationVo automationConfig(String id) {
         requireManage(id);
         return automationService().config(id);
     }
@@ -1045,7 +1047,7 @@ public class WorkflowService {
     public static final Set<String> EVENT_TYPES = WorkflowAutomationService.EVENT_TYPES;
 
     /** 解析 event_triggers JSON 列（坏数据按未订阅处理）。 */
-    static List<Map<String, Object>> parseEventTriggers(String json) {
+    static List<WorkflowEventTriggerVo> parseEventTriggers(String json) {
         return WorkflowAutomationService.parseEventTriggers(json);
     }
 

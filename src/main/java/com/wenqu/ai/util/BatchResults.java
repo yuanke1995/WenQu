@@ -1,5 +1,8 @@
 package com.wenqu.ai.util;
 
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
+
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,10 +34,19 @@ public final class BatchResults {
     public static Map<String, Object> failItem(String id, String name, String error) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
-        m.put("name", name == null || name.isBlank()
-                ? "id " + id.substring(0, Math.min(8, id.length())) + "…" : name);
+        m.put("name", displayName(id, name));
         m.put("error", error);
         return m;
+    }
+
+    /** 单条失败记录（VO 版）：展示名口径与 {@link #failItem} 一致。 */
+    public static BatchFailureVo failItemVo(String id, String name, String error) {
+        return new BatchFailureVo(id, displayName(id, name), error);
+    }
+
+    private static String displayName(String id, String name) {
+        return name == null || name.isBlank()
+                ? "id " + id.substring(0, Math.min(8, id.length())) + "…" : name;
     }
 
     /** 组装结果：ids 里没进 succeeded 的（不存在/无权）逐条补进 failed，与全选对账 */
@@ -48,6 +60,16 @@ public final class BatchResults {
         out.put("succeeded", succeeded);
         out.put("failed", failed);
         return out;
+    }
+
+    /** 组装结果（VO 版）：ids 里没进 succeeded 的（不存在/无权）逐条补进 failed，与全选对账 */
+    public static BatchResultVo resultVo(List<String> ids, List<String> succeeded,
+                                         List<BatchFailureVo> failed) {
+        Set<String> ok = new HashSet<>(succeeded);
+        for (String id : ids) {
+            if (!ok.contains(id)) failed.add(failItemVo(id, null, "不存在或无权操作"));
+        }
+        return new BatchResultVo(succeeded, failed);
     }
 
     /** 异常 → 可读错误串（null 安全） */

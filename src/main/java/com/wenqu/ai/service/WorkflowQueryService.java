@@ -7,6 +7,8 @@ import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.workflow.WorkflowListVo;
+import com.wenqu.ai.vo.workflow.WorkflowVo;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,15 +40,13 @@ final class WorkflowQueryService {
     }
 
     /** 可见的工作流列表：谁建归谁，恒为本人创建的（mine） */
-    Map<String, Object> listVisible(Host host, WorkflowService.Principal p) {
+    WorkflowListVo listVisible(Host host, WorkflowService.Principal p) {
         List<Workflow> mine = host.workflowMapper().selectList(new LambdaQueryWrapper<Workflow>()
                 .eq(Workflow::getUid, p.uid())
                 .orderByDesc(Workflow::getUpdateTime));
         fillLastRun(host, mine);
         for (Workflow w : mine) decorate(host, w, p, true);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("mine", mine);
-        return out;
+        return new WorkflowListVo(mine.stream().map(WorkflowVo::from).toList());
     }
 
     /** 批量回填最近一次运行状态与时刻（列表页展示；派生信息不落库） */

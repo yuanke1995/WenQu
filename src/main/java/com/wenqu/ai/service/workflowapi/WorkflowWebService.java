@@ -9,6 +9,22 @@ import com.wenqu.ai.dto.WorkflowRunRequest;
 import com.wenqu.ai.dto.WorkflowSaveRequest;
 import com.wenqu.ai.dto.WorkflowValidateRequest;
 import com.wenqu.ai.model.Workflow;
+import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.workflow.WorkflowApprovalVo;
+import com.wenqu.ai.vo.workflow.WorkflowAutomationVo;
+import com.wenqu.ai.vo.workflow.WorkflowBriefVo;
+import com.wenqu.ai.vo.workflow.WorkflowConfigDefaultsVo;
+import com.wenqu.ai.vo.workflow.WorkflowExportVo;
+import com.wenqu.ai.vo.workflow.WorkflowListVo;
+import com.wenqu.ai.vo.workflow.WorkflowPublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowRollbackVo;
+import com.wenqu.ai.vo.workflow.WorkflowRunVo;
+import com.wenqu.ai.vo.workflow.WorkflowTemplateVo;
+import com.wenqu.ai.vo.workflow.WorkflowUnpublishVo;
+import com.wenqu.ai.vo.workflow.WorkflowValidateVo;
+import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
+import com.wenqu.ai.vo.workflow.WorkflowVo;
 import com.wenqu.ai.service.WorkflowService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,142 +40,143 @@ public class WorkflowWebService {
 
     private final WorkflowService workflowService;
 
-    public ResultJson list() {
+    public ResultJson<WorkflowListVo> list() {
         return ResultJson.ok(workflowService.listVisible());
     }
 
-    public ResultJson configDefaults() {
+    public ResultJson<WorkflowConfigDefaultsVo> configDefaults() {
         return ResultJson.ok(workflowService.configDefaults());
     }
 
-    public ResultJson get(String id) {
-        return ResultJson.ok(workflowService.getVisible(id));
+    public ResultJson<WorkflowVo> get(String id) {
+        return ResultJson.ok(WorkflowVo.from(workflowService.getVisible(id)));
     }
 
-    public ResultJson create(WorkflowSaveRequest body) {
+    public ResultJson<WorkflowBriefVo> create(WorkflowSaveRequest body) {
         Workflow row = workflowService.create(str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
                 str(body == null ? null : body.getDsl()),
                 str(body == null ? null : body.getProjectId()));
-        return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
+        return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()));
     }
 
-    public ResultJson export(String id) {
+    public ResultJson<WorkflowExportVo> export(String id) {
         Workflow row = workflowService.requireManage(id);
-        return ResultJson.ok(Map.of(
-                "name", row.getName(),
-                "description", row.getDescription() == null ? "" : row.getDescription(),
-                "dsl", row.getDsl() == null ? "" : row.getDsl()));
+        return ResultJson.ok(new WorkflowExportVo(
+                row.getName(),
+                row.getDescription() == null ? "" : row.getDescription(),
+                row.getDsl() == null ? "" : row.getDsl()));
     }
 
-    public ResultJson importDsl(WorkflowSaveRequest body) {
+    public ResultJson<WorkflowBriefVo> importDsl(WorkflowSaveRequest body) {
         String dsl = str(body == null ? null : body.getDsl());
         String name = str(body == null ? null : body.getName());
         if (name == null || name.isBlank()) name = "导入的工作流";
         Workflow row = workflowService.create(name, str(body == null ? null : body.getDescription()), dsl);
-        return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()), "已导入");
+        return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()), "已导入");
     }
 
-    public ResultJson update(String id, WorkflowSaveRequest body) {
+    public ResultJson<WorkflowBriefVo> update(String id, WorkflowSaveRequest body) {
         Workflow row = workflowService.update(id, str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
                 str(body == null ? null : body.getDsl()),
                 str(body == null ? null : body.getProjectId()));
-        return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
+        return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()));
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<WorkflowBriefVo> delete(String id) {
         workflowService.delete(id);
-        return ResultJson.ok(Map.of("id", id));
+        return ResultJson.ok(new WorkflowBriefVo(id, null));
     }
 
-    public ResultJson batchDelete(WorkflowBatchRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(WorkflowBatchRequest body) {
         return ResultJson.ok(workflowService.batchDelete(ids(body == null ? null : body.getIds())));
     }
 
-    public ResultJson batchPublish(WorkflowBatchRequest body) {
+    public ResultJson<BatchResultVo> batchPublish(WorkflowBatchRequest body) {
         return ResultJson.ok(workflowService.batchPublish(ids(body == null ? null : body.getIds()),
                 str(body == null ? null : body.getNote())));
     }
 
-    public ResultJson batchUnpublish(WorkflowBatchRequest body) {
+    public ResultJson<BatchResultVo> batchUnpublish(WorkflowBatchRequest body) {
         return ResultJson.ok(workflowService.batchUnpublish(ids(body == null ? null : body.getIds())));
     }
 
-    public ResultJson publish(String id, WorkflowPublishRequest body) {
+    public ResultJson<WorkflowPublishVo> publish(String id, WorkflowPublishRequest body) {
         return ResultJson.ok(workflowService.publish(id, str(body == null ? null : body.getNote())));
     }
 
-    public ResultJson unpublish(String id) {
+    public ResultJson<WorkflowUnpublishVo> unpublish(String id) {
         return ResultJson.ok(workflowService.unpublish(id));
     }
 
-    public ResultJson versions(String id) {
+    public ResultJson<List<WorkflowVersionVo>> versions(String id) {
         return ResultJson.ok(workflowService.listVersions(id));
     }
 
-    public ResultJson rollback(String id, int version) {
+    public ResultJson<WorkflowRollbackVo> rollback(String id, int version) {
         return ResultJson.ok(workflowService.rollback(id, version));
     }
 
-    public ResultJson validate(WorkflowValidateRequest body) {
+    public ResultJson<WorkflowValidateVo> validate(WorkflowValidateRequest body) {
         return ResultJson.ok(workflowService.validate(str(body == null ? null : body.getDsl())));
     }
 
-    public ResultJson run(String id, WorkflowRunRequest body) {
+    public ResultJson<WorkflowRunVo> run(String id, WorkflowRunRequest body) {
         Map<String, Object> inputs = inputsOf(body == null ? null : body.getInputs());
         boolean async = body != null && Boolean.TRUE.equals(body.getAsync());
-        return ResultJson.ok(async ? workflowService.runAsync(id, inputs) : workflowService.run(id, inputs));
+        WorkflowRun run = async ? workflowService.runAsync(id, inputs) : workflowService.run(id, inputs);
+        return ResultJson.ok(WorkflowRunVo.from(run));
     }
 
     public SseEmitter runStream(String id, String runId) {
         return workflowService.subscribeRunStream(id, runId);
     }
 
-    public ResultJson cancelRun(String id, String runId) {
-        return ResultJson.ok(workflowService.cancelQueuedRun(id, runId));
+    public ResultJson<WorkflowRunVo> cancelRun(String id, String runId) {
+        return ResultJson.ok(WorkflowRunVo.from(workflowService.cancelQueuedRun(id, runId)));
     }
 
-    public ResultJson runList(String id) {
-        return ResultJson.ok(workflowService.listRuns(id));
+    public ResultJson<List<WorkflowRunVo>> runList(String id) {
+        return ResultJson.ok(workflowService.listRuns(id).stream().map(WorkflowRunVo::from).toList());
     }
 
-    public ResultJson runDetail(String id, String runId) {
-        return ResultJson.ok(workflowService.getRun(id, runId));
+    public ResultJson<WorkflowRunVo> runDetail(String id, String runId) {
+        return ResultJson.ok(WorkflowRunVo.from(workflowService.getRun(id, runId)));
     }
 
-    public ResultJson pendingApproval(String id, String runId) {
-        return ResultJson.ok(workflowService.pendingApproval(id, runId));
+    public ResultJson<WorkflowApprovalVo> pendingApproval(String id, String runId) {
+        return ResultJson.ok(WorkflowApprovalVo.from(workflowService.pendingApproval(id, runId)));
     }
 
-    public ResultJson resolveApproval(String id, String runId, WorkflowApprovalRequest body) {
+    public ResultJson<WorkflowRunVo> resolveApproval(String id, String runId, WorkflowApprovalRequest body) {
         boolean approved = body != null && Boolean.TRUE.equals(body.getApproved());
-        return ResultJson.ok(workflowService.approveRun(id, runId, approved));
+        return ResultJson.ok(WorkflowRunVo.from(workflowService.approveRun(id, runId, approved)));
     }
 
-    public ResultJson templates() {
+    public ResultJson<List<WorkflowTemplateVo>> templates() {
         return ResultJson.ok(workflowService.templates());
     }
 
-    public ResultJson fromAgent(String agentId) {
+    public ResultJson<WorkflowBriefVo> fromAgent(String agentId) {
         Workflow row = workflowService.createFromAgent(agentId);
-        return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
+        return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()));
     }
 
-    public ResultJson resume(String id, String runId) {
-        return ResultJson.ok(workflowService.resumeRun(id, runId));
+    public ResultJson<WorkflowRunVo> resume(String id, String runId) {
+        return ResultJson.ok(WorkflowRunVo.from(workflowService.resumeRun(id, runId)));
     }
 
-    public ResultJson automation(String id) {
+    public ResultJson<WorkflowAutomationVo> automation(String id) {
         return ResultJson.ok(workflowService.automationConfig(id));
     }
 
-    public ResultJson saveAutomation(String id, WorkflowAutomationRequest body) {
+    public ResultJson<WorkflowAutomationVo> saveAutomation(String id, WorkflowAutomationRequest body) {
         return ResultJson.ok(workflowService.saveAutomation(id, body == null ? null : body.toMap()));
     }
 
-    public ResultJson runScheduleNow(String id) {
-        return ResultJson.ok(workflowService.runScheduleNow(id));
+    public ResultJson<WorkflowRunVo> runScheduleNow(String id) {
+        return ResultJson.ok(WorkflowRunVo.from(workflowService.runScheduleNow(id)));
     }
 
     private static String str(Object v) {
