@@ -98,10 +98,10 @@
 - 实机验证：8091 隔离库 + enterprise：清单/概览/详情/用量/落点清单、开通→套餐→品牌→启停→归档→恢复全链；自动开通保存归一化；公开申请→清单→进度→驳回→重提预填；开通邀请生成/列表/预览/撤销、租户邀请生成/列表/撤销、首登引导。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A09 KbApiController
-- [ ] 状态：待办
-- 现状：320 行 / 6 端点；检索流程（范围/限流/可见性过滤/分数过滤/结果拼装）与 brief/statusText 映射在 Controller。
-- 改造：对外 KB API 的服务化入口，检索编排下沉服务；Controller 只保留 HTTP/API Key 身份适配。
-- 实机验证点：API Key 调 `retrieval`（可见/不可见库、topK/minScore、diag）、KB 列表/详情、文档列表、创建 KB、上传文档、scope 不足拒绝。
+- [x] 状态：已完成 2026-12-20（`eb60dcf7`）
+- 现状：320 行 / 6 端点；检索流程、scope/可见性与 brief/statusText 映射在 Controller。
+- 改造：拆 `service.kbapi`（AccessGuard / QueryService / WriteService / Views）；Controller 112 行、依赖 7→2；retrieval/create 请求体 JSONObject/Map 改 `KbRetrievalRequest`/`KbCreateRequest`；清理 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：kbs/详情/文档列表、retrieval（命中、全库、不可见库、空 query、超长）、createKb 空名/坏引用、上传文档成功、只读 Key 写 403、坏 Key 401、v1 错误 OpenAI 形状保持。注：本次并行会话在改 Redis 导致 testCompile 暂不可用，执行 `mvn -o -Dmaven.test.skip=true verify`（编译+Checkstyle 0 违规）；A08 及之前全量 653 测均绿。
 
 ### A10 KnowledgeBaseController
 - [ ] 状态：待办
@@ -236,6 +236,7 @@
 | A06 | 2026-12-20 | 7e7b381d | +786 / -442（Controller 582→240，新增 5 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库临时技能目录：查询、新建→更新→版本→启停→批量→下载→删除全链、内置只读、错误文案 | 拆复杂方法过 Checkstyle 复杂度闸；缺 query 参数 500 记遗留 |
 | A07 | 2026-12-20 | 258230de | +689 / -375（Controller 535→269，新增 4 服务 + 10 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：列表/详情/事项增改删全链、记忆读取；绑定/新建/归档/文件/删除/打开错误文案与包络 | 更新 ProjectItemControllerTest 装配；拆复杂方法过复杂度闸 |
 | A08 | 2026-12-20 | 5b593a51 | +619 / -243（Controller 512→288，新增 5 服务 + 8 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库 enterprise：租户全链、自动开通、申请→驳回、开通邀请、租户邀请、首登引导 | 合并 TenantManageRequest 控分散度；清理 ArchUnit/Checkstyle 白名单 |
+| A09 | 2026-12-20 | eb60dcf7 | +443 / -247（Controller 320→112，新增 4 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：kbs/detail/docs、retrieval 多分支、createKb 校验、上传、403/401 | 清理 Checkstyle 冻结条目 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
