@@ -1,5 +1,11 @@
 package com.wenqu.ai.vo.eval;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 /** 取消运行结果。 */
-public record EvalCancelVo(boolean cancelled, String runId) {
+@Schema(description = "取消运行结果")
+public record EvalCancelVo(
+        @Schema(description = "是否已取消")
+        boolean cancelled,
+        @Schema(description = "被取消的运行 ID")
+        String runId) {
 }
