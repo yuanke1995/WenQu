@@ -83,7 +83,6 @@ class ArchitectureTest {
         assertRatchet(
                 classesWithMoreThan(8, c -> c.getSimpleName().endsWith("Controller")),
                 Set.of(
-                        "KnowledgeBaseController",
                         "ShareController"));
     }
 
