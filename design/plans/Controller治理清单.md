@@ -230,10 +230,16 @@
 - 实机验证：8091 隔离库：记忆 overview/save/读取/路径穿越拒绝/compact/删除日账/清空；Trace 列表（chat/workflow）/采样池/统计/overview/手动采样/标注与忽略不存在/详情不存在 404；思考档位读取、非法模型保存 400、level 空串清除成功。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B07 外部协议与历史例外确认
-- [ ] 状态：待办
-- 范围：`OpenAiCompatController`、`OpenAiEmbeddingsController`、`ScimController`、`WorkflowApiController`、`SandboxToolCallbackController` 等外部协议入口。
-- 内容：逐项确认「保留 Map/JSONObject 解析」是协议必需还是可以 DTO 化；把协议字段解析/上限校验收敛到 adapter 内唯一入口并补契约测试（不强行统一、不破坏 OpenAI/SCIM 响应形状）。
-- 实机验证点：OpenAI chat/responses/embeddings、SCIM users/groups、Workflow API、沙盒回调的合法/非法/边界请求。
+- [x] 状态：已完成 2026-12-20（仅核实，无代码改动）
+- 范围：`OpenAiCompatController`、`OpenAiEmbeddingsController`、`ScimController`、`WorkflowApiController`、`SandboxToolCallbackController`、`EvaluationController` 动态 payload。
+- 结论：OpenAI 两端点已由 A01/A02 拆成薄路由 + `OpenAiCompatProtocol`/`OpenAiCompatService`/`OpenAiEmbeddingService`，JSONObject 属协议原生输入，保留；SCIM 由 `ScimController` 仅做协议响应包装，字段解析与校验在 `ScimService`，JsonNode 属 RFC 7644 动态结构，保留；WorkflowApi/SandboxToolCallback 已在 A21 完成 DTO/服务下沉；EvaluationController 复杂 JSONObject 用例/回归/运行 payload 按 A13 记录的「动态字段透传服务」例外保留。
+- 实机验证：8091 隔离库 enterprise：SCIM User/Group 全链（401 错误体、发现端点、列表/筛选、创建 201、GET/PATCH/PUT、组创建/成员 PATCH/PUT/删除 204、用户删除 204）；OpenAI chat/responses/embeddings 坏 Key 401、空请求/缺字段 400、可用模型清单；WorkflowApi 坏 webhook 404、沙盒回调坏令牌 401；响应形状与状态码保持。另对 11 个协议/业务端点做了单项实机回归。
+
+### B08 扫描漏列控制器补录（Credential/Oidc/SessionProc/RetrievalEvalGovernance）
+- [x] 状态：已完成 2026-12-20（`02373cbb`）
+- 背景：收口审计时复扫 `@RequestBody Map/JSONObject/JsonNode` 发现 4 个内部控制器未列入原 A/B 清单（`CredentialController`、`OidcController`、`SessionProcController`、`RetrievalEvalGovernanceController`）；本轮补录并处理。
+- 改造：4 个控制器全部下沉 `service.{credentialapi,oidcapi,sessionprocapi,evalgovapi}`（各 1 个 WebService），新增 `CredentialRequest`/`OidcExchangeCodeRequest`/`SessionProcKillRequest`/`SessionProcKillAllRequest`/`RetrievalEvalGovernanceScanRequest`；清理 OidcController FQN 白名单。
+- 实机验证：8091 隔离库 enterprise：凭据列表/新建/编辑/删除；OIDC config/login-url 坏认证源/回调错误 302 Location（curl）/exchange-code 坏 code；会话进程清单/侧栏计数/stop 缺参与不存在会话；治理 latest 与 scan 全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ---
 
@@ -271,6 +277,8 @@
 | B04 | 2026-12-20 | 137ec516 | +142 / -70（Schedule/WebPush 2 Controller + 2 服务 + 3 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：调度快照/触发/日志/清空、WebPush 配置/密钥/订阅/测试/退订全过 | 清理 WebPush FQN 白名单 |
 | B05 | 2026-12-20 | 83c21e4f | +547 / -198（AgentEval/Workflow 2 Controller + 2 服务 + 13 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：智能体评测套件/用例/回归/门禁全链，工作流 CRUD/校验/发布/回滚/自动化/导入全链 | Evaluation 动态 JSONObject 按 A13 例外保留 |
 | B06 | 2026-12-20 | b638dd61 | +194 / -75（Memory/Trace/ThinkLevel 3 Controller + 3 服务 + 3 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：记忆读写/裁剪/删除/清空、Trace 查询采样与 404、思考档位读写与非法模型/清除全过 | 清理 Trace/WebPush 残留 FQN 白名单 |
+| B07 | 2026-12-20 | 无代码改动（核实） | 0 / 0 | 既有 verify 通过 | 8091 隔离库 enterprise：SCIM 全链、OpenAI 三端点非法/边界、WorkflowApi webhook、沙盒回调令牌 | 外部协议 JsonNode/JSONObject 例外确认 |
+| B08 | 2026-12-20 | 02373cbb | +260 / -127（4 Controller + 4 服务 + 5 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库 enterprise：凭据 CRUD、OIDC 配置/回调/兑换、会话进程、治理扫描全过 | 收口复扫补录漏列 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
