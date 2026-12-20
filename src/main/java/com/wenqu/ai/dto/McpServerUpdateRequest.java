@@ -1,11 +1,14 @@
 package com.wenqu.ai.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 编辑 MCP 服务请求（保留字段出现语义，供原有 Map 更新链路使用）。 */
+@Schema(description = "更新 MCP 服务请求")
 public class McpServerUpdateRequest {
     private final Map<String, Object> values = new LinkedHashMap<>();
 

@@ -1,11 +1,14 @@
 package com.wenqu.ai.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** MCP 连通性探测请求（保留 headers 是否显式传入的语义）。 */
+@Schema(description = "探测 MCP 服务请求")
 public class McpProbeRequest {
     private final Map<String, Object> values = new LinkedHashMap<>();
 

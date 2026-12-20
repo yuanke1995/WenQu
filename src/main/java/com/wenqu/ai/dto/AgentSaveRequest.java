@@ -1,9 +1,12 @@
 package com.wenqu.ai.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 智能体新建/编辑请求：按字段名收集出现过的键，保留「传才改 / 显式 null 恢复继承」语义。 */
+@Schema(description = "智能体新建/编辑请求（按字段名收集出现过的键，保留「传才改 / 显式 null 恢复继承」语义）")
 public class AgentSaveRequest {
 
     private final Map<String, Object> values = new LinkedHashMap<>();

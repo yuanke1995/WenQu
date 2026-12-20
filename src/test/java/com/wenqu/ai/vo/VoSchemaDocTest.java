@@ -32,6 +32,7 @@ class VoSchemaDocTest {
     private static final List<String> GRANDFATHERED = List.of();
 
     private static final Path VO_ROOT = Path.of("src/main/java/com/wenqu/ai/vo");
+    private static final Path DTO_ROOT = Path.of("src/main/java/com/wenqu/ai/dto");
 
     @Test
     @DisplayName("响应 VO 的类与每个字段都要有 @Schema 说明（棘轮）")
@@ -67,13 +68,46 @@ class VoSchemaDocTest {
                 + String.join("\n", zombies));
     }
 
+    @Test
+    @DisplayName("请求 DTO 的类与字段也要有 @Schema 说明（棘轮）")
+    void dtoFieldsDocumented() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Class<?> type : dtoClasses()) {
+            if (type.getName().equals("com.wenqu.ai.dto.ResultJson")) continue;   // 统一响应壳，已在别处说明
+            if (DTO_GRANDFATHERED.contains(type.getName())) continue;
+            if (type.getAnnotation(Schema.class) == null) {
+                violations.add(type.getName() + "：类上缺 @Schema 说明");
+            }
+            for (Field f : type.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                // values/groups 是「按出现字段收集」的内部容器（非请求字段本身），不要求说明
+                if (f.getName().equals("values") || f.getName().equals("groups")) continue;
+                if (f.getAnnotation(Schema.class) == null) {
+                    violations.add(type.getName() + "." + f.getName() + "：字段缺 @Schema 说明");
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(), "以下请求 DTO 缺 Swagger 说明：\n" + String.join("\n", violations));
+    }
+
+    /** 存量未补注释的请求 DTO（棘轮：只减不增）。 */
+    private static final List<String> DTO_GRANDFATHERED = List.of();
+
+    private static List<Class<?>> dtoClasses() throws IOException {
+        return classesUnder(DTO_ROOT, "com.wenqu.ai.dto");
+    }
+
     private static List<Class<?>> voClasses() throws IOException {
+        return classesUnder(VO_ROOT, "com.wenqu.ai.vo");
+    }
+
+    private static List<Class<?>> classesUnder(Path root, String pkgPrefix) throws IOException {
         List<Class<?>> out = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(VO_ROOT)) {
+        try (Stream<Path> files = Files.walk(root)) {
             for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                String rel = VO_ROOT.relativize(p).toString().replace('/', '.').replace(".java", "");
+                String rel = root.relativize(p).toString().replace('/', '.').replace(".java", "");
                 try {
-                    out.add(Class.forName("com.wenqu.ai.vo." + rel));
+                    out.add(Class.forName(pkgPrefix + "." + rel));
                 } catch (ClassNotFoundException e) {
                     // 非响应类（如包级工具）忽略
                 }

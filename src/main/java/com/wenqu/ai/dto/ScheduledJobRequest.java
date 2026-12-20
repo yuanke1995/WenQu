@@ -1,11 +1,14 @@
 package com.wenqu.ai.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 定时任务创建/修改/批量操作请求（保留字段是否出现，兼容原有 Map 语义）。 */
+@Schema(description = "定时任务新建/更新请求")
 public class ScheduledJobRequest {
     private final Map<String, Object> values = new LinkedHashMap<>();
 

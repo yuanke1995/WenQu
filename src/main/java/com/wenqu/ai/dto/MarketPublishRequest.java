@@ -1,11 +1,14 @@
 package com.wenqu.ai.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 市场上架请求（保留任意字段原值，兼容 MCP 目录的扩展字段）。 */
+@Schema(description = "市场上架请求")
 public class MarketPublishRequest {
     private final Map<String, Object> values = new LinkedHashMap<>();
 

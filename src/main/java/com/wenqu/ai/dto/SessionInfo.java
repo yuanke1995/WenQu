@@ -36,6 +36,7 @@ public class SessionInfo {
     /** 所属工作区（null=没挂工作区的存量会话）。列表据此显示工作区标签与按工作区筛选 */
     private String projectId;
 
+    @Schema(description = "会话级模型覆盖（引用 providerId/modelId；空=跟随个人默认）")
     private String model;
     @Schema(description = "会话级权限档位：research=仅可查看 / standard=工作区内修改 / autonomous=完全权限；null=跟随智能体")
     private String permissionPreset;
