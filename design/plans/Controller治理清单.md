@@ -104,10 +104,10 @@
 - 实机验证：8091 隔离库：kbs/详情/文档列表、retrieval（命中、全库、不可见库、空 query、超长）、createKb 空名/坏引用、上传文档成功、只读 Key 写 403、坏 Key 401、v1 错误 OpenAI 形状保持。注：本次并行会话在改 Redis 导致 testCompile 暂不可用，执行 `mvn -o -Dmaven.test.skip=true verify`（编译+Checkstyle 0 违规）；A08 及之前全量 653 测均绿。
 
 ### A10 KnowledgeBaseController
-- [ ] 状态：待办
-- 现状：416 行 / 22 端点；`moveDoc` 整段编排、删除默认库/内置库规则、默认参数与 tips 拼装、更新后比对 embeddingRef 触发重向量化在 Controller；依赖字段 10 个。
-- 改造：迁移/删除/默认参数与提示拼装下沉 KB Service；保留移动后的异步迁移触发语义。
-- 实机验证点：KB 列表/详情/创建/更新/删除（默认库、内置库拒删）、文档移动（含内置目标拦截与迁移触发）、导入/导出、检索参数默认值与提示、反馈/未命中记录。
+- [x] 状态：已完成 2026-12-20（`c7920525`）
+- 现状：416 行 / 22 端点；moveDoc 编排、删除规则、参数默认/tips 拼装、换 embeddingRef 触发重嵌在 Controller；依赖 10 个。
+- 改造：拆 `service.kbadmin` 四类（AccessGuard / ParamService / QueryService / CommandService）；Controller 261 行、依赖 10→3；建库/编辑（保留字段出现语义 `KbUpdateRequest`）/试检索/反馈/未命中/移动文档改 DTO；清理 ArchUnit 超 8 依赖与 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：参数默认/tips/解析引擎、列表/详情、建库空名/坏引用、编辑描述、概览/洞察/未匹配/智能体、试检索、两类反馈、未命中记录、归档/恢复、移动文档（同库成功/坏文档 500）、删不存在。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A11 ProviderController
 - [ ] 状态：待办
@@ -237,6 +237,7 @@
 | A07 | 2026-12-20 | 258230de | +689 / -375（Controller 535→269，新增 4 服务 + 10 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：列表/详情/事项增改删全链、记忆读取；绑定/新建/归档/文件/删除/打开错误文案与包络 | 更新 ProjectItemControllerTest 装配；拆复杂方法过复杂度闸 |
 | A08 | 2026-12-20 | 5b593a51 | +619 / -243（Controller 512→288，新增 5 服务 + 8 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库 enterprise：租户全链、自动开通、申请→驳回、开通邀请、租户邀请、首登引导 | 合并 TenantManageRequest 控分散度；清理 ArchUnit/Checkstyle 白名单 |
 | A09 | 2026-12-20 | eb60dcf7 | +443 / -247（Controller 320→112，新增 4 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：kbs/detail/docs、retrieval 多分支、createKb 校验、上传、403/401 | 清理 Checkstyle 冻结条目 |
+| A10 | 2026-12-20 | c7920525 | +542 / -240（Controller 416→261，新增 4 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：参数/提示/引擎、列表详情、建库与编辑、概览/洞察/试检索/反馈/归档/移动文档及错误 | 清理 ArchUnit 与 Checkstyle 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
