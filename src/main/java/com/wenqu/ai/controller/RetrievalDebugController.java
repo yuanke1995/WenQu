@@ -1,6 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.RetrievalDebugRequestBody;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.UserConfigService;
@@ -9,13 +10,12 @@ import com.wenqu.ai.util.RequestUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 /**
  * 检索调试：分步展示"关键词命中 → 向量命中 → 合并 → 重排 → 最终上下文 → 被排除"，
@@ -42,7 +42,7 @@ public class RetrievalDebugController {
     @PostMapping("/retrieval")
     public ResultJson debug(
             @Parameter(description = "{\"question\": \"检索问题\", \"kbIds\": [\"可选，限定库范围\"]}")
-            @RequestBody Map<String, Object> body) {
+            @Valid @RequestBody RetrievalDebugRequestBody body) {
         // 个人覆盖按测试者身份装载：不装载的话面板判定与
         // "我自己聊天时实际会走什么"不符（重排模型归知识库、开关归智能体，按其覆盖判定）
         configService.putUserOverrides(userConfigService.overrides(RequestUser.uid()));

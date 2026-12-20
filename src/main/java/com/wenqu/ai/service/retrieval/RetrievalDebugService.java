@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.retrieval;
 
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.RetrievalDebugRequestBody;
 import com.wenqu.ai.service.HybridRetrievalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,7 @@ public class RetrievalDebugService {
     private final RetrievalDebugRerankGate rerankGate;
 
     /** 执行完整检索调试链路并返回 ResultJson。 */
-    public ResultJson debug(Map<String, Object> body) {
+    public ResultJson debug(RetrievalDebugRequestBody body) {
         RetrievalDebugRequest req = requestParser.parse(body);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", req.question());
