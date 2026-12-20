@@ -179,7 +179,7 @@
 - [x] 落地：新增 `vo.workflow` 17 个 VO + `vo.common` 批量结果 2 个 VO；`WorkflowQueryService.listVisible`→`WorkflowListVo`、`WorkflowCatalogService` 批量/校验→`BatchResultVo`/`WorkflowValidateVo`、`WorkflowVersionService` 发布/下线/版本/回滚→VO、`WorkflowAutomationService` 自动化配置与事件订阅→VO、`WorkflowService` 对应出口同步；`WorkflowWebService` 30 个方法全部改强类型，`WorkflowApiWebService` 对外 run 视图与 webhook 改 VO；Controller 两处 29 端点补齐泛型；`BatchResults` 增 `failItemVo`/`resultVo`（原 Map 版本保留给其他域）。
 - [x] 实机验证（2026-12-20，8091 隔离库）：改造前/后各跑列表/详情/导出/导入/更新/校验（好 DSL 与坏 DSL）/发布/版本/回滚/自动化读写/同步运行/运行历史/运行详情/待审批/立即定时触发/批量发布下线删除/删除/从智能体转换（失败分支）（31 份响应快照），除随机 workflow id 外逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R04 [P0] 智能体域 ✅ 已完成 2026-12-20（`PENDING`）
+### R04 [P0] 智能体域 ✅ 已完成 2026-12-20（`e8625b13`）
 - [x] 范围：`AgentController` 18 端点（全裸 ResultJson）；`AgentQueryService`(7)、`AgentCommandService`(8)、`AgentPublishService`(3)、`AgentService`(9)、`AgentVersionService`(2)。
 - [x] VO：`AgentRowVo`、`AgentDetailVo`、`AgentSubVo`、`AgentConfigDefaultsVo`、`AgentToolCatalogVo`、`AgentPermissionPresetVo`、`AgentPreviewHttpToolsVo`（含 ops/warnings 嵌套）、`AgentVersionVo`、`AgentPublishStateVo`、`AgentBatchResultVo`。
 - [x] 验收：列表/可用/可咨询/子智能体/默认值/工具名册/档位名册/创建/编辑/发布/回滚/版本/批量删。
