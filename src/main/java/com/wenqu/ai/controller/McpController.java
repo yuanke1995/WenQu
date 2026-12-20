@@ -2,21 +2,19 @@ package com.wenqu.ai.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.McpCallLogMapper;
-import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.McpCallLog;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.service.ConfigCryptoService;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.McpClientService;
+import com.wenqu.ai.service.McpServerAdminService;
 import com.wenqu.ai.service.McpToolLabelService;
 import com.wenqu.ai.util.BatchResults;
 import com.wenqu.ai.util.McpHeaders;
-import com.wenqu.ai.util.McpServerRules;
 import com.wenqu.ai.util.RequestUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,7 +35,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import com.wenqu.ai.security.Permission;
 
@@ -60,16 +57,13 @@ import com.wenqu.ai.security.Permission;
 @Tag(name = "MCP 外部工具", description = "个人 MCP Server：增删改 / 连接状态 / 重连 / 测试")
 public class McpController {
 
-    /** 每个用户最多登记的 server 数（与连接池上限一致；口径单一事实源在 {@link McpServerRules}） */
-    private static final int MAX_SERVERS = McpServerRules.MAX_SERVERS_PER_USER;
-
     private final McpClientService mcpClientService;
     private final McpToolLabelService labelService;
     private final ConfigService configService;
-    private final UserMcpMapper userMcpMapper;
     private final McpCallLogMapper mcpCallLogMapper;
     private final AdminGuard adminGuard;
     private final ConfigCryptoService cryptoService;
+    private final McpServerAdminService adminService;
     /** 试调用互斥：每 uid 同时只允许一个在跑（工具可能很慢，连点会把远端打爆） */
     private final Map<String, Boolean> invoking = new ConcurrentHashMap<>();
 
@@ -98,31 +92,8 @@ public class McpController {
     @Permission("mcp:write")
     @PostMapping("/servers")
     public ResultJson add(@RequestBody Map<String, Object> body) {
-        String uid = RequestUser.uid();
-        long count = userMcpMapper.selectCount(new LambdaQueryWrapper<UserMcp>().eq(UserMcp::getUid, uid));
-        if (count >= MAX_SERVERS) {
-            throw new BizException("最多接入 " + MAX_SERVERS + " 个 MCP 服务");
-        }
-        String name = trim(text(body, "name"));
-        String url = trim(text(body, "url"));
-        String type = normalizeType(text(body, "type"));
-        validate(name, url);
-        if (userMcpMapper.selectCount(new LambdaQueryWrapper<UserMcp>()
-                .eq(UserMcp::getUid, uid).eq(UserMcp::getName, name)) > 0) {
-            throw new BizException("已存在同名 MCP 服务（" + name + "）");
-        }
-        String headers = McpHeaders.normalize(body.get("headers"));
-        UserMcp row = new UserMcp();
-        row.setId(UUID.randomUUID().toString());
-        row.setUid(uid);
-        row.setScope(UserMcp.SCOPE_PERSONAL);
-        row.setName(name);
-        row.setUrl(url);
-        row.setType(type);
-        row.setHeaders(headers == null ? null : cryptoService.encrypt(headers));
-        row.setEnabled(body.get("enabled") == null ? 1 : (Boolean.TRUE.equals(body.get("enabled")) ? 1 : 0));
-        userMcpMapper.insert(row);
-        mcpClientService.refresh(uid); // 增量对齐：只连这一个新服务，其余连接不动
+        UserMcp row = adminService.add(text(body, "name"), text(body, "url"), text(body, "type"),
+                body.get("enabled") == null ? null : Boolean.TRUE.equals(body.get("enabled")), body.get("headers"));
         return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
     }
 
@@ -133,41 +104,7 @@ public class McpController {
     @PutMapping("/servers/{id}")
     public ResultJson update(@PathVariable("id") String id, @RequestBody Map<String, Object> body,
                             HttpServletRequest request) {
-        UserMcp row = writable(id, request);
-        if (body.containsKey("name")) {
-            String name = trim(text(body, "name"));
-            if (!name.equals(row.getName())) {
-                boolean dup = userMcpMapper.selectCount(new LambdaQueryWrapper<UserMcp>()
-                        .eq(UserMcp::getUid, row.getUid()).eq(UserMcp::getName, name)) > 0;
-                if (dup) throw new BizException("已存在同名 MCP 服务（" + name + "）");
-            }
-            row.setName(name);
-        }
-        if (body.containsKey("url")) row.setUrl(trim(text(body, "url")));
-        if (body.containsKey("type")) row.setType(normalizeType(text(body, "type")));
-        if (body.containsKey("enabled")) row.setEnabled(Boolean.TRUE.equals(body.get("enabled")) ? 1 : 0);
-        boolean clearHeaders = Boolean.TRUE.equals(body.get("clearHeaders"));
-        if (!clearHeaders && Boolean.TRUE.equals(body.get("mergeHeaders"))) {
-            // 逐键合并：明文只在这一瞬间存在，合并结果重新整块加密；合并后为空 = 清除
-            String merged = McpHeaders.merge(cryptoService.decrypt(row.getHeaders()),
-                    body.get("headers"), body.get("removedHeaderKeys"));
-            if (merged == null) clearHeaders = true;
-            else row.setHeaders(cryptoService.encrypt(merged));
-        } else if (!clearHeaders && body.containsKey("headers")) {
-            String headers = McpHeaders.normalize(body.get("headers"));
-            // 「替换为空」与「清除」同义：都要求把可空列显式置 null（updateById 会跳过 null）
-            if (headers == null) clearHeaders = true;
-            else row.setHeaders(cryptoService.encrypt(headers));
-        }
-        validate(row.getName(), row.getUrl());
-        userMcpMapper.updateById(row);
-        if (clearHeaders) {
-            // updateById 默认跳过 null（可空列清空不落库）：清除凭据必须显式 set null
-            userMcpMapper.update(null, new LambdaUpdateWrapper<UserMcp>()
-                    .eq(UserMcp::getId, row.getId())
-                    .set(UserMcp::getHeaders, null));
-        }
-        refreshAfterWrite(row); // 增量对齐：只有改动的这个服务会重连
+        UserMcp row = adminService.update(writable(id, request), body);
         return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
     }
 
@@ -176,10 +113,7 @@ public class McpController {
     @PostMapping("/servers/{id}/enabled")
     public ResultJson setEnabled(@PathVariable("id") String id, @RequestBody Map<String, Object> body,
                                  HttpServletRequest request) {
-        UserMcp row = writable(id, request);
-        row.setEnabled(Boolean.TRUE.equals(body.get("enabled")) ? 1 : 0);
-        userMcpMapper.updateById(row);
-        refreshAfterWrite(row); // 增量对齐：开关只动它自己，不牵连其他服务
+        UserMcp row = adminService.setEnabled(writable(id, request), Boolean.TRUE.equals(body.get("enabled")));
         return ResultJson.ok(Map.of("id", row.getId(), "enabled", Integer.valueOf(1).equals(row.getEnabled())));
     }
 
@@ -201,9 +135,7 @@ public class McpController {
     @Permission("mcp:delete")
     @DeleteMapping("/servers/{id}")
     public ResultJson delete(@PathVariable("id") String id, HttpServletRequest request) {
-        UserMcp row = writableDeletable(id, request);
-        userMcpMapper.deleteById(row.getId());
-        refreshAfterWrite(row); // 增量对齐：只断开被删的这一个
+        adminService.delete(writableDeletable(id, request));
         return ResultJson.ok(Map.of("id", id));
     }
 
@@ -219,20 +151,7 @@ public class McpController {
     public ResultJson batchDelete(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         List<String> ids = BatchResults.parseIds(body);
         if (ids.isEmpty()) return ResultJson.error("请先选择要删除的服务");
-        String uid = RequestUser.uid();
-        List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
-        for (String id : ids) {
-            try {
-                UserMcp row = writableDeletable(id, request);
-                userMcpMapper.deleteById(row.getId());
-                succeeded.add(id);
-            } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, null, BatchResults.errMsg(e)));
-            }
-        }
-        if (!succeeded.isEmpty()) mcpClientService.refresh(uid); // 增量对齐：批量里每条只动自己
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(adminService.batchDelete(ids, id -> writableDeletable(id, request)));
     }
 
     @Operation(summary = "批量启用/停用 MCP 服务", description = "body: {ids:[...], enabled:true|false}；逐条按单条口径"
@@ -243,21 +162,7 @@ public class McpController {
         List<String> ids = BatchResults.parseIds(body);
         boolean on = Boolean.TRUE.equals(body.get("enabled"));
         if (ids.isEmpty()) return ResultJson.error("请先选择要操作的服务");
-        String uid = RequestUser.uid();
-        List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
-        for (String id : ids) {
-            try {
-                UserMcp row = writable(id, request);
-                row.setEnabled(on ? 1 : 0);
-                userMcpMapper.updateById(row);
-                succeeded.add(id);
-            } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, null, BatchResults.errMsg(e)));
-            }
-        }
-        if (!succeeded.isEmpty()) mcpClientService.refresh(uid); // 增量对齐：批量里每条只动自己
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(adminService.batchEnabled(ids, on, id -> writable(id, request)));
     }
 
     @Operation(summary = "重连", description = "按当前配置重建本人的全部连接（改完通常已自动生效；此接口用于失败重试），立即返回、重建在后台进行，最终状态由 /status 轮询得到")
@@ -308,52 +213,7 @@ public class McpController {
         if (!(raw instanceof List<?> list) || list.isEmpty()) {
             throw new BizException("没有可导入的服务");
         }
-        if (list.size() > 50) {
-            throw new BizException("一次最多导入 50 个服务");
-        }
-        String uid = RequestUser.uid();
-        List<UserMcp> existing = userMcpMapper.selectList(
-                new LambdaQueryWrapper<UserMcp>().eq(UserMcp::getUid, uid));
-        java.util.Set<String> names = new java.util.HashSet<>();
-        for (UserMcp r : existing) names.add(r.getName());
-        int remaining = MAX_SERVERS - existing.size();
-
-        List<Map<String, Object>> added = new ArrayList<>();
-        List<Map<String, Object>> skipped = new ArrayList<>();
-        for (Object o : list) {
-            if (!(o instanceof Map<?, ?> item)) continue;
-            String name = trim(text(item, "name"));
-            String url = trim(text(item, "url"));
-            try {
-                if (remaining <= 0) throw new BizException("已达上限（每人最多 " + MAX_SERVERS + " 个服务）");
-                if ((url == null || url.isBlank()) && item.get("command") != null) {
-                    throw new BizException("平台暂不支持本地进程（stdio）型服务");
-                }
-                validate(name, url);
-                if (names.contains(name)) throw new BizException("已存在同名服务");
-                String headers = McpHeaders.normalize(item.get("headers"));
-                UserMcp row = new UserMcp();
-                row.setId(UUID.randomUUID().toString());
-                row.setUid(uid);
-                row.setScope(UserMcp.SCOPE_PERSONAL);
-                row.setName(name);
-                row.setUrl(url);
-                row.setType(normalizeType(text(item, "type")));
-                row.setHeaders(headers == null ? null : cryptoService.encrypt(headers));
-                row.setEnabled(1);
-                userMcpMapper.insert(row);
-                names.add(name);
-                remaining--;
-                added.add(Map.of("id", row.getId(), "name", row.getName()));
-            } catch (Exception e) {
-                skipped.add(Map.of("name", name == null ? "" : name, "reason", BatchResults.errMsg(e)));
-            }
-        }
-        if (!added.isEmpty()) mcpClientService.refresh(uid); // 增量对齐：只连新增的这几个，其余连接不动
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("added", added);
-        data.put("skipped", skipped);
-        return ResultJson.ok(data);
+        return ResultJson.ok(adminService.importServers(list));
     }
 
     // ==================== 工具试调用 / 个人调用统计 ====================
@@ -547,7 +407,7 @@ public class McpController {
      * 平台行对全员可见——它的工具要出现在每个人的 MCP 面板和智能体选择里。
      */
     private UserMcp visible(String id) {
-        UserMcp row = userMcpMapper.selectById(id);
+        UserMcp row = adminService.findById(id);
         if (row == null) throw new BizException("MCP 服务不存在");
         if (UserMcp.SCOPE_PLATFORM.equals(row.getScope())) return row;
         if (!RequestUser.uid().equals(row.getUid())) throw new BizException("MCP 服务不存在");
@@ -570,24 +430,6 @@ public class McpController {
             throw new BizException("「" + row.getName() + "」是平台级 MCP 服务，不可删除；需要下线请停用");
         }
         return row;
-    }
-
-    /**
-     * 写完让连接对齐：个人行刷本人。
-     * <p>平台行不刷——它的使用者是全员，逐人刷既做不到也不该做；每个使用者下一次取清单或问答时，
-     * {@code ensureConnections} 按自己池子的指纹发现平台行配置变了，自行增量重连那一个服务。
-     */
-    private void refreshAfterWrite(UserMcp row) {
-        if (UserMcp.SCOPE_PLATFORM.equals(row.getScope())) return;
-        mcpClientService.refresh(row.getUid());
-    }
-
-    private static void validate(String name, String url) {
-        McpServerRules.validate(name, url);
-    }
-
-    private static String normalizeType(String type) {
-        return McpServerRules.normalizeType(type);
     }
 
     private static String text(Map<?, ?> body, String key) {
