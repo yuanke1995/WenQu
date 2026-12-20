@@ -140,10 +140,10 @@
 - 实机验证：8091 隔离库：申请授权码→查看→确认→兑换令牌→设备清单、目录/SSH/弹框无权 403 信封、ack/心跳/轮询/回传无令牌 401。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A16 UserController
-- [ ] 状态：待办
-- 现状：330 行 / 19 端点；batch/update 手写解析、默认角色、CSV 导出 IO、`probeWebSearch` 覆盖层保存/恢复编排、resetPassword 权限规则在 Controller。
-- 改造：成员批量/更新/导出/覆盖层探测下沉 Org/User 域 Service；控制器仅保留请求映射。
-- 实机验证点：用户列表分页、创建/更新（角色/有效期/状态）、批量操作、重置密码权限（本人/管理员/他人）、CSV 导出、个人设置与偏好、头像上传、webSearch 探测后配置恢复。
+- [x] 状态：已完成 2026-12-20（`57227587`）
+- 现状：330 行 / 19 端点；batch/update/roleExpires 解析、默认角色、CSV 导出 IO、probeWebSearch 覆盖层、resetPassword 权限在 Controller；依赖 7 个。
+- 改造：拆 `service.useradmin` 三类（Query / Command / Settings）；Controller 255 行、依赖 7→3；分页/导出参数改 `@ModelAttribute UserPageQuery`，8 个请求体改 DTO（偏好/资料保留出现语义，设置项任意键）；清理 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：列表/概览/分页/偏好/设置、改邮箱/资料/偏好（含非法布尔）、websearch 探测、空设置保存、新建→批量停用→更新含角色有效期→改密→删除→重复删、CSV 导出头与内容全过。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A17 ChatHitlController + 会话辅助（ChatSession/Override/State/Share、ChatShare、Deep、Team）
 - [ ] 状态：待办
@@ -243,6 +243,7 @@
 | A13 | 2026-12-20 | 0964a14f | +398 / -219（Controller 416→293，新增 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：总览/集/用例/运行/报告、generate、add/import/export、运行不存在 404、同步 run、run-auto | 清理 Checkstyle 冻结条目 |
 | A14 | 2026-12-20 | b50fc487 | +415 / -306（Controller 373→120，新增 5 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库开关关/开两态：所有端点提示、state/tree、无会话 404、取回空参、run 四类校验 | 清理 Checkstyle 冻结条目 |
 | A15 | 2026-12-20 | 47bc8f4c | +414 / -254（Controller 356→173，新增 4 服务 + 1 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：授权码全链、设备清单、无权 403、设备协议 401 | 保留 Executor FanOut 白名单 |
+| A16 | 2026-12-20 | 57227587 | +472 / -175（Controller 330→255，新增 3 服务 + 9 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/概览/分页/偏好/设置、改资料/邮箱、探测、建→批量→改→改密→删、CSV 导出 | 清理 Checkstyle 冻结条目 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
