@@ -349,6 +349,7 @@
 
 - **批次1 SchemaMigrator 建表死码**（`0a19df7f`）：盘点确认本地/线上都只缺已登记退役表（c_ai_content_rule/c_ai_quota），无环境真缺 V1 表——「检测到新表先建表」分支对不存在表永不触发（queryColumns 返回空 List 非 null）。改为 `tableExists` 显式判存在、缺表告警交运维，删除 createTable 与 TableDef.ddl。新增 SchemaMigratorMissingTableTest 2 测。
 - **批次4 McpController 下沉**（`20b05ebf`）：601→445 行、依赖字段 9→8（ArchUnit≤8 复绿）。8 处直接 mapper 写（新增/编辑/启停/删除/批量删/批量启停/导入 + visible 读）收进 `McpServerAdminService`；importServers 拆 importOne 过 NPath。实机 8 项全过（含 headers JWE 加密入库、重名拒、平台行不可删）。
+- **批次4b KnowledgeController 写路径下沉**（`97c0273a`）：手动建块（含向量化）与启停（含索引同步）下沉 `KnowledgeChunkWriteService`，Controller 只留权限判据（requireDocManageable/docOfChunk 共享，未动）。实机：建块返回 id+向量化 fail-loud、空标题拒、关联文档块启停「操作成功」+库中 status=1。
 - **批次5 TenantInviteService 事务化**（`fcbc6465`）：accept 的「占名额→建号授角色→置用尽」收进 TransactionTemplate，失败整体回滚、取消 releaseSlot 补偿；login/audit 留事务外。实机四场景：重名失败名额回滚(used_count 仍 0)、正常注册(1/exhausted+账号+角色)、用尽再注册拒、弱密码占名额前即拒。
 - **批次3 ShareController 拆分**（`8b892ba0`）：764→687 行，字数/图片/附件/重新生成目标校验下沉 `GuestChatGuard`(117 行)。实机：正常游客问答(glm-5.4 17 tokens/done)、空消息拒、图片未开拒。
 
