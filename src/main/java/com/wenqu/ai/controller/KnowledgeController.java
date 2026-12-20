@@ -1,7 +1,6 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
@@ -9,8 +8,8 @@ import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.DocumentService;
 import com.wenqu.ai.service.DocumentMetaCache;
+import com.wenqu.ai.service.KnowledgeChunkWriteService;
 import com.wenqu.ai.service.KeywordExtractor;
-import com.wenqu.ai.service.KeywordIndexService;
 import com.wenqu.ai.service.QaLogService;
 import com.wenqu.ai.service.QaIndexService;
 import com.wenqu.ai.service.KnowledgeBaseService;
@@ -24,7 +23,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -43,14 +41,11 @@ import com.wenqu.ai.security.Permission;
  *
  * @author yuanke
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/ai")
 @RequiredArgsConstructor
 @Tag(name = "知识库", description = "无命中问题查询、知识块预览、跨文档搜索、手动创建知识块")
 public class KnowledgeController {
-    /** 统一审计事件：同一份格式串派生日志与结构化事件，不再两处抄 */
-    private final AuditService audit;
     private final KnowledgeMapper knowledgeMapper;
     private final AiDocumentMapper documentMapper;
     private final DocumentService documentService;
@@ -58,13 +53,13 @@ public class KnowledgeController {
     private final QaIndexService qaIndexService;
     private final DocumentMetaCache documentMetaCache;
     private final KeywordExtractor keywordExtractor;
-    private final KeywordIndexService keywordIndexService;
     private final ResourceVisibilityService visibility;
     private final KnowledgeBaseService kbService;
     /** 官方内置库的知识块在管理侧仅管理员可读（判定用） */
     private final RoleService roleService;
     /** 知识块出参装配：图片在这里现场签名（库里存原始 URL，直接下发必然 401） */
     private final KnowledgeChunkAssembler knowledgeChunkAssembler;
+    private final KnowledgeChunkWriteService knowledgeChunkWriteService;
 
     private ResourceVisibilityService.Principal principal() {
         return new ResourceVisibilityService.Principal(
@@ -158,25 +153,7 @@ public class KnowledgeController {
         Knowledge k = knowledgeMapper.selectById(id);
         if (k == null) throw new BizException(404, "知识块不存在");
         requireDocManageable(docOfChunk(k));
-        if (k.getDocId() != null && !k.getDocId().isBlank()) {
-            AiDocument doc = documentMapper.selectById(k.getDocId());
-            if (doc != null && doc.getStatus() != null && doc.getStatus() == 2) {
-                throw new BizException("文档解析中，暂不可操作");
-            }
-        }
-        Knowledge upd = new Knowledge();
-        upd.setId(id);
-        upd.setStatus(status);
-        knowledgeMapper.updateById(upd);
-        // 关键词索引同步：停用移除、恢复回写（best-effort；MySQL LIKE 路由 SQL 过滤兜底）
-        try {
-            if (status == 1) keywordIndexService.deleteChunks(List.of(id));
-            else keywordIndexService.indexChunks(List.of(k));
-        } catch (Exception e) {
-            log.warn("[FAIL-LOUD] 知识块 {} 状态切换索引同步失败: {}", id, e.getMessage());
-        }
-        audit.record("[AUDIT] 知识块{} operator={} id={} title={}", status == 1 ? "停用" : "启用",
-                RequestUser.uid(), id, k.getTitle());
+        knowledgeChunkWriteService.updateStatus(k, status);
         return ResultJson.ok("操作成功");
     }
 
@@ -252,40 +229,10 @@ public class KnowledgeController {
         String title = body.get("title") == null ? null : String.valueOf(body.get("title")).trim();
         String content = body.get("content") == null ? null : String.valueOf(body.get("content")).trim();
         String docId = body.get("docId") == null ? null : String.valueOf(body.get("docId")).trim();
-
-        if (title == null || title.isBlank()) {
-            throw new BizException("标题不能为空");
-        }
-        if (title.length() > 200) {
-            throw new BizException("标题过长（最多200字）");
-        }
-        if (content == null || content.isBlank()) {
-            throw new BizException("内容不能为空");
-        }
-
-        // docId 存在性校验（填了无效 docId 会导致检索 inSql 排除、知识块入死区）
-        if (docId != null && !docId.isBlank()) {
-            Long cnt = documentMapper.selectCount(new LambdaQueryWrapper<AiDocument>()
-                    .eq(AiDocument::getId, docId).eq(AiDocument::getStatus, 0));
-            if (cnt == null || cnt == 0) {
-                throw new BizException("关联文档不存在或已停用");
-            }
-        }
-
-        Knowledge k = new Knowledge();
-        k.setTitle(title);
-        k.setContent(content);
-        k.setStatus(0);
-        k.setDocId(docId != null && !docId.isBlank() ? docId : null);
-        k.setContentHash(documentService.contentHash(title, content));
-        // 先入库，再生成向量（fail-loud：向量化失败要在响应中显式告知，不再静默"已创建"）
-        knowledgeMapper.insert(k);
-        boolean embedded = documentService.embedAndStore(k, k.getContent());
-        if (!embedded) {
-            return ResultJson.ok(Map.of("id", k.getId(), "warn", "知识块已创建但向量化失败，仅可关键词检索（可重新编辑触发向量化）"),
-                    "知识块已创建（向量化失败，仅关键词可召回）");
-        }
-        return ResultJson.ok(Map.of("id", k.getId()), "知识块已创建");
+        KnowledgeChunkWriteService.CreateResult r = knowledgeChunkWriteService.create(title, content, docId);
+        return r.embedded()
+                ? ResultJson.ok(r.okBody(), "知识块已创建")
+                : ResultJson.ok(r.okBody(), "知识块已创建（向量化失败，仅关键词可召回）");
     }
 
     @Operation(summary = "编辑知识块", description = "修改知识块标题/正文（图片保留），并重新向量化；仅文档可管理者可用")
