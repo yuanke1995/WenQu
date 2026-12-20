@@ -86,10 +86,10 @@
 - 实机验证：8091 隔离库 + 临时 skills-users 目录：available/list/detail/content/stats 正常；缺/未知技能名、批量非法 action/空 names 错误保持；新建→详情→更新→版本→启停→批量启停→下载 zip→删除→重复删 404 全链路；内置技能只读拒绝、停用/启用成功。`mvn verify` 653 测全绿、Checkstyle 0 违规。存量发现：缺 query 参数 name 返回 500（全局未处理 MissingServletRequestParameterException），记遗留。
 
 ### A07 ProjectController
-- [ ] 状态：待办
-- 现状：535 行 / 19 端点；创建/复制模板、执行器归属、roots 组装、绑定执行器/SSH、项目/条目 DTO 拼装、文件流响应在 Controller。
-- 改造：项目创建/绑定/条目编排下沉 `ProjectService` 域；响应映射抽 assembler。
-- 实机验证点：项目列表/创建/更新（含从模板复制）、绑定执行器/SSH、项目条目增删改、工作区记忆、文件内容读取/写入/下载。
+- [x] 状态：已完成 2026-12-20（`258230de`）
+- 现状：535 行 / 19 端点；创建/复制模板、执行器归属、roots 组装、绑定执行器/SSH、项目/条目视图拼装、文件流响应在 Controller。
+- 改造：拆 `service.project` 四类（ViewAssembler / QueryService / CommandService / DownloadService）；Controller 269 行只留路由；视图/事务/下载 HTTP 适配下沉；所有请求体（更新/状态/记忆/文件/事项/新建/绑定）改 10 个 `Project*Request` DTO；清理 Checkstyle 冻结条目；更新 `ProjectItemControllerTest` 装配（断言不变）。
+- 实机验证：8091 隔离库：列表懒创建 implicit、详情、记忆读取、事项新增/更新/删除成功；记忆保存/更新/归档/文件/打开/删除/新建（无执行器、SSH 缺执行器）/绑定空参数错误文案与 200 包络保持。`mvn verify` 653 测全绿、Checkstyle 0 违规。
 
 ### A08 TenantController
 - [ ] 状态：待办
@@ -234,6 +234,7 @@
 | A04 | 2026-12-20 | c7d36abb | +385 / -180（Controller 262→173，新增 4 服务 + 3 DTO） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：list/search/qa/unmatched、权限与参数错误、状态切换落库、新增/删除/编辑分支 | 移除 Mapper 与超 8 依赖白名单 |
 | A05 | 2026-12-20 | 20212df1 | +807 / -395（Controller 625→441 含注解，新增 6 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：上传/列表/队列/统计、状态/标签/版本/重解析、删除→回收站→恢复→彻底删除、批量空操作与错误文案 | 移除 Checkstyle 冻结条目 |
 | A06 | 2026-12-20 | 7e7b381d | +786 / -442（Controller 582→240，新增 5 服务 + 6 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库临时技能目录：查询、新建→更新→版本→启停→批量→下载→删除全链、内置只读、错误文案 | 拆复杂方法过 Checkstyle 复杂度闸；缺 query 参数 500 记遗留 |
+| A07 | 2026-12-20 | 258230de | +689 / -375（Controller 535→269，新增 4 服务 + 10 DTO） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：列表/详情/事项增改删全链、记忆读取；绑定/新建/归档/文件/删除/打开错误文案与包络 | 更新 ProjectItemControllerTest 装配；拆复杂方法过复杂度闸 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
