@@ -14,6 +14,11 @@ import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.project.ProjectCommandService;
 import com.wenqu.ai.service.project.ProjectDownloadService;
 import com.wenqu.ai.service.project.ProjectQueryService;
+import com.wenqu.ai.vo.project.ProjectFileContentVo;
+import com.wenqu.ai.vo.project.ProjectFileListVo;
+import com.wenqu.ai.vo.project.ProjectItemVo;
+import com.wenqu.ai.vo.project.ProjectMemoryVo;
+import com.wenqu.ai.vo.project.ProjectRowVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 
+import java.util.List;
 /**
  * 工作区容器接口：把「一个工作目录 + 若干次会话 + 若干份产物」收在一个可持续的根下。
  * <p>
@@ -52,28 +58,28 @@ public class ProjectController {
                     + "首次调用若还没有兜底容器会自动创建——用户不建工作区也能正常问答，只是产物开始有归属")
     @Permission("project:read")
     @GetMapping("/list")
-    public ResultJson list() {
+    public ResultJson<List<ProjectRowVo>> list() {
         return queryService.list();
     }
 
     @Operation(summary = "工作区详情", description = "名称 / 外观 / 记忆隔离状态；不存在或不属于你返回可读错误")
     @Permission("project:read")
     @GetMapping("/{id}")
-    public ResultJson detail(@PathVariable("id") String id) {
+    public ResultJson<ProjectRowVo> detail(@PathVariable("id") String id) {
         return queryService.detail(id);
     }
 
     @Operation(summary = "读取工作区记忆", description = "工作区根目录 .wenqu/MEMORY.md 的内容；不存在返回空串")
     @Permission("project:read")
     @GetMapping("/{id}/workspace-memory")
-    public ResultJson workspaceMemory(@PathVariable("id") String id) {
+    public ResultJson<ProjectMemoryVo> workspaceMemory(@PathVariable("id") String id) {
         return queryService.workspaceMemory(id);
     }
 
     @Operation(summary = "保存工作区记忆", description = "写回工作区根目录 .wenqu/MEMORY.md（经执行器原子写）")
     @Permission("project:write")
     @PutMapping("/{id}/workspace-memory")
-    public ResultJson saveWorkspaceMemory(@PathVariable("id") String id,
+    public ResultJson<Boolean> saveWorkspaceMemory(@PathVariable("id") String id,
                                           @RequestBody ProjectWorkspaceMemoryRequest body) {
         return commandService.saveWorkspaceMemory(id, body);
     }
@@ -82,14 +88,14 @@ public class ProjectController {
             description = "name / memoryIsolated（记忆隔离：本区会话不注入也不写入个人记忆）/ icon / color。传才改")
     @Permission("project:write")
     @PutMapping("/{id}")
-    public ResultJson update(@PathVariable("id") String id, @RequestBody ProjectUpdateRequest req) {
+    public ResultJson<ProjectRowVo> update(@PathVariable("id") String id, @RequestBody ProjectUpdateRequest req) {
         return commandService.update(id, req);
     }
 
     @Operation(summary = "归档 / 恢复工作区", description = "body: {status: active|archived}。归档不动会话与产物，implicit 兜底容器不可归档")
     @Permission("project:write")
     @PutMapping("/{id}/status")
-    public ResultJson status(@PathVariable("id") String id, @RequestBody ProjectStatusRequest body) {
+    public ResultJson<ProjectRowVo> status(@PathVariable("id") String id, @RequestBody ProjectStatusRequest body) {
         return commandService.status(id, body);
     }
 
@@ -99,7 +105,7 @@ public class ProjectController {
                     + "目录不存在=正常空态；宿主目录读不到（如沙盒在另一台机器）如实返回不可用")
     @Permission("project:read")
     @GetMapping("/{id}/files")
-    public ResultJson files(@PathVariable("id") String id,
+    public ResultJson<ProjectFileListVo> files(@PathVariable("id") String id,
                             @RequestParam(value = "dir", required = false) String dir) {
         return queryService.files(id, dir);
     }
@@ -119,7 +125,7 @@ public class ProjectController {
                     + "非文本类型与越界路径回可读错误；超过上限只回前一段并带 truncated 标记，不假装是全文")
     @Permission("project:read")
     @GetMapping("/{id}/file/content")
-    public ResultJson fileContent(@PathVariable("id") String id,
+    public ResultJson<ProjectFileContentVo> fileContent(@PathVariable("id") String id,
                                   @RequestParam("path") String path) {
         return queryService.fileContent(id, path);
     }
@@ -129,7 +135,7 @@ public class ProjectController {
                     + "只允许可读文本类型（Markdown / 代码 / 分隔符表），归档区不可写")
     @Permission("project:write")
     @PutMapping("/{id}/file/content")
-    public ResultJson saveFileContent(@PathVariable("id") String id,
+    public ResultJson<Boolean> saveFileContent(@PathVariable("id") String id,
                                       @RequestBody ProjectFileContentRequest body) {
         return commandService.saveFileContent(id, body);
     }
@@ -137,21 +143,21 @@ public class ProjectController {
     @Operation(summary = "工作区事项清单", description = "记下→去聊→勾掉的最短闭环；按 sort_no 与创建时间排序")
     @Permission("project:read")
     @GetMapping("/{id}/items")
-    public ResultJson items(@PathVariable("id") String id) {
+    public ResultJson<List<ProjectItemVo>> items(@PathVariable("id") String id) {
         return queryService.items(id);
     }
 
     @Operation(summary = "新增工作区事项", description = "body: {title, note?, sessionId?}；标题必填，状态默认 open")
     @Permission("project:write")
     @PostMapping("/{id}/items")
-    public ResultJson createItem(@PathVariable("id") String id, @RequestBody ProjectItemCreateRequest body) {
+    public ResultJson<ProjectItemVo> createItem(@PathVariable("id") String id, @RequestBody ProjectItemCreateRequest body) {
         return commandService.createItem(id, body);
     }
 
     @Operation(summary = "更新工作区事项", description = "传才改：title / note / status(open|doing|done) / sessionId")
     @Permission("project:write")
     @PutMapping("/{id}/items/{itemId}")
-    public ResultJson updateItem(@PathVariable("id") String id, @PathVariable("itemId") String itemId,
+    public ResultJson<ProjectItemVo> updateItem(@PathVariable("id") String id, @PathVariable("itemId") String itemId,
                                  @RequestBody ProjectItemUpdateRequest body) {
         return commandService.updateItem(id, itemId, body);
     }
@@ -159,7 +165,7 @@ public class ProjectController {
     @Operation(summary = "删除工作区事项", description = "只删这一条事项，不动会话/产物/文件")
     @Permission("project:write")
     @DeleteMapping("/{id}/items/{itemId}")
-    public ResultJson deleteItem(@PathVariable("id") String id, @PathVariable("itemId") String itemId) {
+    public ResultJson<Boolean> deleteItem(@PathVariable("id") String id, @PathVariable("itemId") String itemId) {
         return commandService.deleteItem(id, itemId);
     }
 
@@ -170,7 +176,7 @@ public class ProjectController {
                     + "fromProjectId 是模板复制：后端与 roots 缺省时沿用源工作区，事项清单复制为 open（不复制文件/会话）")
     @Permission("project:write")
     @PostMapping
-    public ResultJson create(@RequestBody ProjectCreateRequest req) {
+    public ResultJson<ProjectRowVo> create(@RequestBody ProjectCreateRequest req) {
         return commandService.create(req);
     }
 
@@ -180,7 +186,7 @@ public class ProjectController {
                     + "缺省＝主目录。执行器离线 503；没有绑定目录/路径越界 400")
     @Permission("project:read")
     @PostMapping("/{id}/open")
-    public ResultJson openFolder(@PathVariable("id") String id,
+    public ResultJson<Void> openFolder(@PathVariable("id") String id,
                                  @RequestParam(value = "path", required = false) String path) {
         return commandService.openFolder(id, path);
     }
@@ -191,7 +197,7 @@ public class ProjectController {
                     + "executorId 必须属于当前用户。想解绑目录请直接删除工作区（文件会留在电脑上）。")
     @Permission("project:write")
     @PutMapping("/{id}/executor")
-    public ResultJson bindExecutor(@PathVariable("id") String id,
+    public ResultJson<ProjectRowVo> bindExecutor(@PathVariable("id") String id,
                                    @RequestBody(required = false) ProjectBindExecutorRequest body) {
         return commandService.bindExecutor(id, body);
     }
@@ -202,7 +208,7 @@ public class ProjectController {
                     + "问渠只存别名，不保存私钥/密码。")
     @Permission("project:write")
     @PutMapping("/{id}/ssh-alias")
-    public ResultJson bindSshAlias(@PathVariable("id") String id,
+    public ResultJson<ProjectRowVo> bindSshAlias(@PathVariable("id") String id,
                                    @RequestBody(required = false) ProjectBindSshAliasRequest body) {
         return commandService.bindSshAlias(id, body);
     }
@@ -212,7 +218,7 @@ public class ProjectController {
                     + "implicit 兜底容器不可删。")
     @Permission("project:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<Void> delete(@PathVariable("id") String id) {
         return commandService.delete(id);
     }
 }

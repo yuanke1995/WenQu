@@ -6,6 +6,11 @@ import com.wenqu.ai.dto.SandboxRunRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.sandbox.SandboxDeliverService;
 import com.wenqu.ai.service.sandbox.SandboxQueryService;
+import com.wenqu.ai.vo.project.ProjectSessionFilesVo;
+import com.wenqu.ai.vo.sandbox.SandboxDeliverResultVo;
+import com.wenqu.ai.vo.sandbox.SandboxRunResultVo;
+import com.wenqu.ai.vo.sandbox.SandboxStateVo;
+import com.wenqu.ai.vo.sandbox.SandboxTreeVo;
 import com.wenqu.ai.service.sandbox.SandboxRunService;
 import com.wenqu.ai.service.sandbox.SandboxTransferService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,14 +45,14 @@ public class SandboxController {
     @Operation(summary = "沙盒状态", description = "当前会话沙盒是否在运行（只探测不创建）+ 用户数据虚拟根路径")
     @Permission("sandbox:read")
     @GetMapping("/state")
-    public ResultJson state(@RequestParam("sessionId") String sessionId) {
+    public ResultJson<SandboxStateVo> state(@RequestParam("sessionId") String sessionId) {
         return queryService.state(sessionId);
     }
 
     @Operation(summary = "列目录", description = "列出沙盒内某目录条目（path/isDir/size）；path 缺省为用户数据根")
     @Permission("sandbox:read")
     @GetMapping("/tree")
-    public ResultJson tree(@RequestParam("sessionId") String sessionId,
+    public ResultJson<SandboxTreeVo> tree(@RequestParam("sessionId") String sessionId,
                            @RequestParam(value = "path", required = false) String path) {
         return queryService.tree(sessionId, path);
     }
@@ -64,7 +69,7 @@ public class SandboxController {
             + "隐藏项与依赖目录不列）；读宿主目录，容器回收后照样取得到。可预览的条目另带签名 viewUrl")
     @Permission("sandbox:read")
     @GetMapping("/files")
-    public ResultJson files(@RequestParam("sessionId") String sessionId) {
+    public ResultJson<ProjectSessionFilesVo> files(@RequestParam("sessionId") String sessionId) {
         return queryService.files(sessionId);
     }
 
@@ -82,14 +87,14 @@ public class SandboxController {
             + "受产物侧既有约束：扩展名白名单、单文件 1MB 上限")
     @Permission("sandbox:run")
     @PostMapping("/files/artifact")
-    public ResultJson deliverFile(@RequestBody SandboxDeliverFileRequest body) {
+    public ResultJson<SandboxDeliverResultVo> deliverFile(@RequestBody SandboxDeliverFileRequest body) {
         return deliverService.deliverFile(body);
     }
 
     @Operation(summary = "运行代码", description = "在当前会话沙盒里执行一段代码（python/node/bash），返回输出与退出码")
     @Permission("sandbox:run")
     @PostMapping("/run")
-    public ResultJson run(@RequestBody(required = false) SandboxRunRequest body) {
+    public ResultJson<SandboxRunResultVo> run(@RequestBody(required = false) SandboxRunRequest body) {
         return runService.run(body);
     }
 }

@@ -5,11 +5,11 @@ import com.wenqu.ai.dto.SandboxRunRequest;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.service.SandboxService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.sandbox.SandboxRunResultVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -34,7 +34,7 @@ public class SandboxRunService {
     private final SandboxAccessGuard guard;
     private final SandboxService sandboxService;
 
-    public ResultJson run(SandboxRunRequest body) {
+    public ResultJson<SandboxRunResultVo> run(SandboxRunRequest body) {
         if (!guard.enabled()) {
             return ResultJson.error("沙盒 API 未开启，请先在设置页开启「沙盒 API 与工作流节点」");
         }
@@ -66,7 +66,8 @@ public class SandboxRunService {
         return null;
     }
 
-    private ResultJson execute(String sessionId, String language, String code, String[] lang, int timeout) {
+    private ResultJson<SandboxRunResultVo> execute(String sessionId, String language, String code,
+                                                   String[] lang, int timeout) {
         String uid = RequestUser.uid();
         String file = "/tmp/wq_run_" + System.currentTimeMillis() + lang[1];
         long began = System.currentTimeMillis();
@@ -74,12 +75,9 @@ public class SandboxRunService {
             ProvisionerSandboxBackend backend = sandboxService.backend(sessionId, uid);
             backend.putFile(file, code);
             ProvisionerSandboxBackend.ExecuteResponse resp = backend.execute(lang[0] + " " + file, timeout);
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("exitCode", resp.exitCode());
-            data.put("output", resp.output() == null ? "" : resp.output());
-            data.put("truncated", resp.truncated());
-            data.put("elapsedMs", System.currentTimeMillis() - began);
-            return ResultJson.ok(data);
+            return ResultJson.ok(new SandboxRunResultVo(resp.exitCode(),
+                    resp.output() == null ? "" : resp.output(), resp.truncated(),
+                    System.currentTimeMillis() - began));
         } catch (Exception e) {
             log.warn("[SANDBOX] 运行失败 (session={}, lang={}): {}", sessionId, language, e.getMessage());
             return ResultJson.error("沙盒运行失败："

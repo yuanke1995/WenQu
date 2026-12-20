@@ -306,9 +306,13 @@
 - [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 24 份快照（状态 4 + 增改删启停 6 + 探测 3 + 导入 2 + 工具 schema/调用 2 + 统计 1 + 审计 2 端点）改造前后**逐字段 0 差异**；真实数据回归：状态/新增/编辑/启停/工具中文名/探测（连不通走 error 分支）/导入/重载/批量/删除/统计/审计全链通过。
 
 ### R17 [P2] 项目 / 项目文件 / 沙盒域
-- [ ] 范围：`ProjectController` 18 RJ（1 下载例外）、`ProjectFileViewController` 1（文件流例外）、`SandboxController` 5 RJ + 2 二进制例外；`ProjectCommandService`(12)、`ProjectQueryService`(6)、`ProjectViewAssembler`、`ProjectFileService`(3)、`ProjectTurnChangesService`、sandbox 服务（`SandboxQueryService`/`SandboxRunService`/`SandboxDeliverService`/`SandboxTransferService`/`SandboxProcService`(3)）。
-- [ ] VO：`ProjectRowVo`、`ProjectDetailVo`、`ProjectItemVo`、`ProjectWorkspaceMemoryVo`、`ProjectRootVo`、`ProjectFileVo`、`ProjectFileContentVo`、`ProjectFileListVo`、`SandboxStateVo`、`SandboxTreeVo`、`SandboxFileVo`、`SandboxRunResultVo`、`SandboxDeliverResultVo`、`SandboxProcRowVo`。
-- [ ] 验收：项目列表/详情/创建/复制/更新/状态/记忆/事项/上传文件/读写内容/绑定执行器/SSH、沙盒状态/目录树/运行/取回文件、项目文件预览（二进制流例外）。
+- [x] 范围：`ProjectController` 18 RJ（1 下载例外）、`ProjectFileViewController` 1（文件流例外）、`SandboxController` 5 RJ + 2 二进制例外；`ProjectCommandService`(12)、`ProjectQueryService`(6)、`ProjectViewAssembler`、`ProjectFileService`(3)、`ProjectTurnChangesService`、sandbox 服务（`SandboxQueryService`/`SandboxRunService`/`SandboxDeliverService`/`SandboxTransferService`/`SandboxProcService`(3)）。
+- [x] 落地：新增 2 个 VO 包共 13 个 VO——`vo.project`(7：工作区行/根目录/事项/工作区记忆/目录清单/文件文本预览/会话文件清单)、`vo.sandbox`(6：状态/目录清单与条目/运行结果/取回结果)。
+- [x] 落点：`ProjectViewAssembler.toDto/toItemDto`、`ProjectQueryService`（list/detail/workspaceMemory/files/fileContent/items）、`ProjectCommandService`（12 个写端点）、`ProjectFileService`（listWithMeta/readText/listSessionFiles/localSessionFiles/listServerSessionFiles）、`SandboxQueryService`（state/tree/files）、`SandboxRunService.run`、`SandboxDeliverService.deliverFile`；`ProjectController` 18 端点、`SandboxController` 5 个 ResultJson 端点全部补齐泛型。
+- [x] 形状要点（快照抓出后修正）：`ProjectSessionFilesVo` 的 `local`/`localOffline` 按路径互斥（按非空下发）；`SandboxTreeVo` 不可用时只回 `available=false`（`path/entries` 不出现）；沙盒端点需在隔离库把 `tool.sandbox.enabled` 打开才能验到成功形状（否则全是「沙盒未开启」错误分支）。
+- [x] 保留动态结构：工作区目录清单与会话文件清单的**条目行**（`viewUrl/preview/ext/isRoot/absPath` 按文件类型与层级增减）、`SandboxProcService`（R10 已 VO 化）。
+- [x] 拆方法：`SandboxDeliverService.deliverVo`（产物 Map → 交付视图，压 NPath 复杂度）。
+- [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈双份干净库共 23 份快照（项目 20 + 沙盒 5 端点，沙盒开关打开）改造前后**逐字段 0 差异**；真实数据回归：项目列表/详情/改名/归档/事项增改删/记忆读取与拒绝分支、沙盒状态与目录树（未就绪分支）、运行参数校验全链通过。
 
 ### R18 [P3 可选] 协议层 Map→VO（不套 ResultJson，保留协议 JSON 形状）
 - [ ] 默认策略：**SCIM / OpenAI / OpenRun / OpenApiMe / OpenApiSpec / Executor / OpenAI Embeddings 保持 raw 协议 JSON，不进 ResultJson**；仅登记为白名单例外。

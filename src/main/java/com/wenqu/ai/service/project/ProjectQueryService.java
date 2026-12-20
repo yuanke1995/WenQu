@@ -6,6 +6,11 @@ import com.wenqu.ai.service.ProjectFileService;
 import com.wenqu.ai.service.ProjectItemService;
 import com.wenqu.ai.service.ProjectService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.project.ProjectFileContentVo;
+import com.wenqu.ai.vo.project.ProjectFileListVo;
+import com.wenqu.ai.vo.project.ProjectItemVo;
+import com.wenqu.ai.vo.project.ProjectMemoryVo;
+import com.wenqu.ai.vo.project.ProjectRowVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -28,19 +33,19 @@ public class ProjectQueryService {
     private final ProjectItemService projectItemService;
     private final ProjectViewAssembler view;
 
-    public ResultJson list() {
+    public ResultJson<List<ProjectRowVo>> list() {
         String uid = RequestUser.uid();
         // 懒创建仍保留：老客户端 / ensureSession / 内部派发还会用到 implicit 兜底容器；
         // 但它不再是工作区列表里的一个「兜底容器」，前端按 isImplicit 过滤掉
         projectService.ensureImplicit(uid);
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<ProjectRowVo> out = new ArrayList<>();
         for (Project p : projectService.listOf(uid)) {
             out.add(view.toDto(p));
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson detail(String id) {
+    public ResultJson<ProjectRowVo> detail(String id) {
         try {
             return ResultJson.ok(view.toDto(projectService.detail(RequestUser.uid(), id)));
         } catch (IllegalArgumentException e) {
@@ -48,13 +53,12 @@ public class ProjectQueryService {
         }
     }
 
-    public ResultJson workspaceMemory(String id) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("content", projectFileService.readWorkspaceMemory(RequestUser.uid(), id));
-        return ResultJson.ok(m);
+    public ResultJson<ProjectMemoryVo> workspaceMemory(String id) {
+        return ResultJson.ok(new ProjectMemoryVo(
+                projectFileService.readWorkspaceMemory(RequestUser.uid(), id)));
     }
 
-    public ResultJson files(String id, String dir) {
+    public ResultJson<ProjectFileListVo> files(String id, String dir) {
         try {
             return ResultJson.ok(projectFileService.listWithMeta(RequestUser.uid(), id, dir));
         } catch (IllegalArgumentException e) {
@@ -64,7 +68,7 @@ public class ProjectQueryService {
         }
     }
 
-    public ResultJson fileContent(String id, String path) {
+    public ResultJson<ProjectFileContentVo> fileContent(String id, String path) {
         try {
             return ResultJson.ok(projectFileService.readText(RequestUser.uid(), id, path));
         } catch (IllegalArgumentException e) {
@@ -72,9 +76,9 @@ public class ProjectQueryService {
         }
     }
 
-    public ResultJson items(String id) {
+    public ResultJson<List<ProjectItemVo>> items(String id) {
         try {
-            List<Map<String, Object>> out = new ArrayList<>();
+            List<ProjectItemVo> out = new ArrayList<>();
             for (var it : projectItemService.list(RequestUser.uid(), id)) {
                 out.add(view.toItemDto(it));
             }

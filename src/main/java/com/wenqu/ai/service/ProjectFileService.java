@@ -21,7 +21,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
-
+import com.wenqu.ai.vo.project.ProjectFileContentVo;
+import com.wenqu.ai.vo.project.ProjectFileListVo;
+import com.wenqu.ai.vo.project.ProjectSessionFilesVo;
 /**
  * 工作区文件：<b>用户本机目录</b>上的浏览、预览、下载，以及工作区记忆的读写。
  *
@@ -77,7 +79,7 @@ public class ProjectFileService {
      *
      * @param dir 虚拟路径：空=所有源文件夹；{@code alias}=某个源的根；{@code alias/a/b}=源内子目录
      */
-    public Map<String, Object> listWithMeta(String uid, String projectId, String dir) {
+    public ProjectFileListVo listWithMeta(String uid, String projectId, String dir) {
         Project p = projectService.detail(uid, projectId);
         List<ProjectRoot> roots = requireRoots(p);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -131,11 +133,9 @@ public class ProjectFileService {
             totalHere = entries.size();
         }
 
-        m.put("dir", echoDir);
-        m.put("entries", entries.size() > MAX_ENTRIES ? new ArrayList<>(entries.subList(0, MAX_ENTRIES)) : entries);
-        m.put("total", totalHere);
-        m.put("truncated", totalHere > MAX_ENTRIES);
-        return m;
+        return new ProjectFileListVo(echoDir,
+                entries.size() > MAX_ENTRIES ? new ArrayList<>(entries.subList(0, MAX_ENTRIES)) : entries,
+                totalHere, totalHere > MAX_ENTRIES);
     }
 
     /** 会话所属工作区的文件简报：随工作背景段注入 system prompt。任何失败返回 null。 */
@@ -304,7 +304,7 @@ public class ProjectFileService {
     }
 
     /** 读一个文件的文本原文（预览台「读字」档）。 */
-    public Map<String, Object> readText(String uid, String projectId, String relPath) {
+    public ProjectFileContentVo readText(String uid, String projectId, String relPath) {
         Project p = projectService.detail(uid, projectId);
         List<ProjectRoot> roots = requireRoots(p);
         Target t = target(p, roots, relPath, false);
@@ -324,15 +324,8 @@ public class ProjectFileService {
         if (truncated && !content.isEmpty() && content.charAt(content.length() - 1) == '\uFFFD') {
             content = content.substring(0, content.length() - 1);
         }
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("filename", name);
-        m.put("ext", ext);
-        m.put("preview", PreviewTypes.kindOf(ext));
-        m.put("size", size);
-        m.put("cap", (long) PreviewTypes.TEXT_BODY_CAP);
-        m.put("truncated", truncated);
-        m.put("content", content);
-        return m;
+        return new ProjectFileContentVo(name, ext, PreviewTypes.kindOf(ext), size,
+                PreviewTypes.TEXT_BODY_CAP, truncated, content);
     }
 
     /** 预览「编辑」保存：把文本写回工作区文件（只允许文本类，经执行器原子写）。 */
@@ -479,7 +472,7 @@ public class ProjectFileService {
 
     // ==================== 会话沙盒文件（没挂工作区的「会话」栏） ====================
 
-    public Map<String, Object> listSessionFiles(String uid, String sessionId) {
+    public ProjectSessionFilesVo listSessionFiles(String uid, String sessionId) {
         Project p = projectService.projectOfSession(sessionId);
         if (p != null && projectService.isDirect(p)) {
             return localSessionFiles(sessionId, executorId(p), requireRoots(p), p.getId());
@@ -489,11 +482,12 @@ public class ProjectFileService {
         if (sw != null) {
             return localSessionFiles(sessionId, sw.executorId(), List.of(sessionRoot(sw)), null);
         }
-        Map<String, Object> server = listServerSessionFiles(uid, sessionId);
+        ProjectSessionFilesVo server = listServerSessionFiles(uid, sessionId);
         // 钉住了本机目录但执行器离线：这一轮的文件在云端沙盒，列表给的是那一份；
         // 本机旧文件看不到，界面必须说出来（不能让人以为本机文件没了）。
         if (sessionWorkspace != null && sessionWorkspace.existingLocal(sessionId) != null) {
-            server.put("localOffline", true);
+            return new ProjectSessionFilesVo(server.files(), server.total(), server.truncated(),
+                    server.local(), true);
         }
         return server;
     }
@@ -502,8 +496,8 @@ public class ProjectFileService {
      * 本机目录上的会话文件清单。{@code projectId} 非空 = 显式工作区（预览 token 走工作区口径），
      * 为空 = 会话级本机目录（预览 token 走会话口径）。
      */
-    private Map<String, Object> localSessionFiles(String sessionId, String executorId,
-                                                  List<ProjectRoot> roots, String projectId) {
+    private ProjectSessionFilesVo localSessionFiles(String sessionId, String executorId,
+                                                    List<ProjectRoot> roots, String projectId) {
         List<Map<String, Object>> files = new ArrayList<>();
         for (ProjectRoot r : roots) {
             for (Map<String, Object> row : executorFiles.tree(executorId, roots, r.getPath(),
@@ -528,12 +522,9 @@ public class ProjectFileService {
             }
         }
         files.sort(Comparator.comparingLong((Map<String, Object> x) -> asLong(x.get("mtime"))).reversed());
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("files", files.size() > MAX_ENTRIES ? new ArrayList<>(files.subList(0, MAX_ENTRIES)) : files);
-        out.put("total", files.size());
-        out.put("truncated", files.size() > MAX_ENTRIES);
-        out.put("local", true);
-        return out;
+        return new ProjectSessionFilesVo(
+                files.size() > MAX_ENTRIES ? new ArrayList<>(files.subList(0, MAX_ENTRIES)) : files,
+                files.size(), files.size() > MAX_ENTRIES, true, null);
     }
 
     public Download downloadSessionFile(String uid, String sessionId, String relPath) {
@@ -680,7 +671,7 @@ public class ProjectFileService {
         return Path.of(root, "shared", SandboxPaths.uidDirname(uid), "workspace").toAbsolutePath().normalize();
     }
 
-    private Map<String, Object> listServerSessionFiles(String uid, String sessionId) {
+    private ProjectSessionFilesVo listServerSessionFiles(String uid, String sessionId) {
         Path base = sessionBase(uid, sessionId);
         Path workspaceRoot = base.getParent().getParent();
         Map<String, Object> m = new LinkedHashMap<>();
@@ -698,10 +689,9 @@ public class ProjectFileService {
                 throw new IllegalStateException("沙盒目录暂时读不到（沙盒可能部署在另一台机器上）");
             }
         }
-        m.put("files", files.size() > MAX_ENTRIES ? new ArrayList<>(files.subList(0, MAX_ENTRIES)) : files);
-        m.put("total", files.size());
-        m.put("truncated", files.size() > MAX_ENTRIES);
-        return m;
+        return new ProjectSessionFilesVo(
+                files.size() > MAX_ENTRIES ? new ArrayList<>(files.subList(0, MAX_ENTRIES)) : files,
+                files.size(), files.size() > MAX_ENTRIES, null, null);
     }
 
     private Map<String, Object> toSessionEntry(Path base, Path file, String sessionId) {

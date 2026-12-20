@@ -18,6 +18,8 @@ import com.wenqu.ai.service.ProjectFileService;
 import com.wenqu.ai.service.ProjectItemService;
 import com.wenqu.ai.service.ProjectService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.project.ProjectItemVo;
+import com.wenqu.ai.vo.project.ProjectRowVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -41,7 +43,7 @@ public class ProjectCommandService {
     private final ExecutorService executorService;
     private final ProjectViewAssembler view;
 
-    public ResultJson saveWorkspaceMemory(String id, ProjectWorkspaceMemoryRequest body) {
+    public ResultJson<Boolean> saveWorkspaceMemory(String id, ProjectWorkspaceMemoryRequest body) {
         String content = body == null ? "" : (body.getContent() == null ? "" : body.getContent());
         try {
             projectFileService.saveWorkspaceMemory(RequestUser.uid(), id, content);
@@ -51,7 +53,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson update(String id, ProjectUpdateRequest req) {
+    public ResultJson<ProjectRowVo> update(String id, ProjectUpdateRequest req) {
         try {
             Project updated = projectService.update(RequestUser.uid(), id,
                     req == null ? null : req.getName(),
@@ -64,7 +66,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson status(String id, ProjectStatusRequest body) {
+    public ResultJson<ProjectRowVo> status(String id, ProjectStatusRequest body) {
         try {
             String st = body == null || body.getStatus() == null ? "" : body.getStatus();
             return ResultJson.ok(view.toDto(projectService.setStatus(RequestUser.uid(), id, st)));
@@ -73,7 +75,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson saveFileContent(String id, ProjectFileContentRequest body) {
+    public ResultJson<Boolean> saveFileContent(String id, ProjectFileContentRequest body) {
         String path = body == null ? "" : body.getPath();
         String content = body == null ? "" : body.getContent();
         try {
@@ -84,7 +86,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson createItem(String id, ProjectItemCreateRequest body) {
+    public ResultJson<ProjectItemVo> createItem(String id, ProjectItemCreateRequest body) {
         try {
             String title = body == null ? null : body.getTitle();
             String note = body == null ? null : body.getNote();
@@ -96,7 +98,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson updateItem(String id, String itemId, ProjectItemUpdateRequest body) {
+    public ResultJson<ProjectItemVo> updateItem(String id, String itemId, ProjectItemUpdateRequest body) {
         try {
             var updated = projectItemService.update(RequestUser.uid(), id, itemId,
                     body == null ? null : body.getTitle(),
@@ -109,7 +111,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson deleteItem(String id, String itemId) {
+    public ResultJson<Boolean> deleteItem(String id, String itemId) {
         try {
             projectItemService.delete(RequestUser.uid(), id, itemId);
             return ResultJson.ok(true, "已删除");
@@ -118,7 +120,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson create(ProjectCreateRequest req) {
+    public ResultJson<ProjectRowVo> create(ProjectCreateRequest req) {
         try {
             String uid = RequestUser.uid();
             String fromProjectId = trimOrEmpty(req == null ? null : req.getFromProjectId());
@@ -140,7 +142,7 @@ public class ProjectCommandService {
         }
     }
 
-    private ResultJson createSshAlias(String uid, ProjectCreateRequest req, Project source,
+    private ResultJson<ProjectRowVo> createSshAlias(String uid, ProjectCreateRequest req, Project source,
                                       String sshAlias, List<ProjectService.RootSpec> roots) {
         String aliasExecutor = req == null || req.getExecutorId() == null ? "" : req.getExecutorId().trim();
         if (aliasExecutor.isEmpty() && source != null && projectService.isSshAlias(source)) {
@@ -164,7 +166,7 @@ public class ProjectCommandService {
         return ResultJson.ok(view.toDto(p), "已创建");
     }
 
-    private ResultJson createLocal(String uid, ProjectCreateRequest req, Project source,
+    private ResultJson<ProjectRowVo> createLocal(String uid, ProjectCreateRequest req, Project source,
                                    List<ProjectService.RootSpec> roots) {
         String executorId = req == null || req.getExecutorId() == null ? "" : req.getExecutorId().trim();
         if (executorId.isEmpty() && source != null && projectService.isLocal(source)
@@ -189,7 +191,7 @@ public class ProjectCommandService {
         return ResultJson.ok(view.toDto(p), "已创建");
     }
 
-    public ResultJson openFolder(String id, String path) {
+    public ResultJson<Void> openFolder(String id, String path) {
         try {
             projectFileService.openInOS(RequestUser.uid(), id, path);
             return ResultJson.ok(null, "已在电脑上打开文件夹");
@@ -200,7 +202,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson bindExecutor(String id, ProjectBindExecutorRequest body) {
+    public ResultJson<ProjectRowVo> bindExecutor(String id, ProjectBindExecutorRequest body) {
         try {
             String uid = RequestUser.uid();
             String executorId = body == null || body.getExecutorId() == null ? "" : body.getExecutorId().trim();
@@ -217,7 +219,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson bindSshAlias(String id, ProjectBindSshAliasRequest body) {
+    public ResultJson<ProjectRowVo> bindSshAlias(String id, ProjectBindSshAliasRequest body) {
         try {
             String uid = RequestUser.uid();
             String executorId = body == null || body.getExecutorId() == null ? "" : body.getExecutorId().trim();
@@ -236,7 +238,7 @@ public class ProjectCommandService {
         }
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<Void> delete(String id) {
         try {
             projectService.delete(RequestUser.uid(), id);
             return ResultJson.ok(null, "已删除（其下会话与产物已保留；本机文件留在你的电脑上）");
