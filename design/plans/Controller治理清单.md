@@ -181,10 +181,10 @@
 - 遗留发现：MCP 审计端点方法内 `requireAdmin` 复用 `adminGuard.requirePermission("mcp:read")`，普通角色若被授予该授权点也能查看审计（实测普通用户 200）；重构保持原行为，需按管理员身份另行收紧。
 
 ### A21 其余中型 A 类清理
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`f64bf535`）
 - 清单：`ApiEndpointController`、`AuditController`、`GraphController`、`OpenRunController`、`WorkflowApiController`、`SandboxToolCallbackController`、`ProjectFileViewController`、`SearchIndexController`、`OcrController`、`SamlController`、`ServiceAccountController`、`ChatAttachmentController`。
-- 改造：权限 helper/CSV/文件响应/外部视图拼装/签名校验/健康探活等下沉对应 Service；保持外部协议字段与状态码。
-- 实机验证点：审计查询/导出、图谱读/管理权限、OpenRun 与 WorkflowApi 的 API Key scope、沙盒工具回调令牌/白名单、签名文件访问、索引统计/重建、OCR 健康、SAML 登录跳转、服务账号 CRUD、附件上传/存活校验。
+- 改造：12 个 Controller 逻辑分别下沉到 `service.{apiendpointapi,auditapi,graphapi,openrunapi,workflowapi,sandboxtoolapi,projectfileapi,searchindexapi,ocrapi,samlapi,serviceaccountapi,attachmentapi}`，Controller 只留路由/绑定/流适配；新增 9 个 DTO（含 OpenRun 审批与 Webhook 的 map-backed DTO 保留协议动态字段，ServiceAccountUpdateRequest 保留 expireAt 出现语义）；`SandboxToolCallbackWebService` 拆方法过 NPath 闸；清理 Checkstyle Sandbox NPath 与 ChatAttachment FQN 白名单。
+- 实机验证：8091 隔离库（enterprise）：接口清单查询/登记/编辑/删除；审计查询/跨租户参数/CSV 导出头与字节/链校验；图谱 KB 状态/三元组/视图/搜索/实体缺失/块缺失/构建与清空守卫/other 403/repair；关键词索引 stats/reindex（mysql 拒）/clear；OCR health；SAML config 与登录错误 302 Location；服务账号列表/创建/角色/多次编辑（不带到期/设置到期/空串清到期/坏时间）/轮换/删除；附件 multipart 上传与 live（命中/空/超 50）；沙盒回调坏令牌 401；项目文件预览无签名/坏签名 401、有效签名坏 token 400；OpenRun 与 Workflow API 用受限/全量 API Key 实测 scope 403 与业务 404/400/错误形状。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
 
 ---
 
@@ -261,6 +261,7 @@
 | A19 | 2026-12-20 | 9fb31e90 | +385 / -192（2 Controller 下沉 2 服务 + 7 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：产物列表/内容/改移/签名/删除、市场列表/详情/已装/发布技能与 MCP/下载 zip/安装 | `batch-download` 500 为存量 ResponseEntity<?> bug，记遗留 |
 | A20 | 2026-12-20 | 1302fbf3 | +1186 / -739（9 Controller 下沉 9 服务 + 14 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：API Key/消息组/认证源/邮件/手册/菜单/通知/OpenAPI me/问答反馈全端点走查 | 发现 McpController 仍连 Mapper，补录 A20b |
 | A20b | 2026-12-20 | 967fae5b | +499 / -301（McpController 下沉 2 服务 + 8 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：MCP 状态/增改启停/标签/重连/探测/导入/批量/试调用/统计/审计与平台写保护 | ArchUnit Mapper 白名单清零；审计 requireAdmin 语义遗留 |
+| A21 | 2026-12-20 | f64bf535 | +1106 / -717（12 Controller 下沉 12 服务 + 9 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库 enterprise：接口/审计/图谱/索引/OCR/SAML/服务账号/附件/沙盒回调/签名预览/OpenRun 与工作流 API scope 全走查 | 清理 Sandbox NPath 与 ChatAttachment FQN 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
