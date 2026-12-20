@@ -413,20 +413,19 @@ public class SubAgentBranchRuntime {
                 // url 剥掉签名参数再存——落库的必须是稳定地址，带时效签名过期就是死链（与 images 同一口径）
                 List<Map<String, Object>> artifactDetail = new ArrayList<>();
                 try {
-                    for (Map<String, Object> a : artifactService.adoptFromSession(childSession, parentSessionId)) {
-                        Object f = a.get("filename");
-                        if (f != null) artifactFiles.add(String.valueOf(f));
+                    for (com.wenqu.ai.vo.artifact.ArtifactRowVo a
+                            : artifactService.adoptFromSession(childSession, parentSessionId)) {
+                        if (a.filename() != null) artifactFiles.add(a.filename());
                         Map<String, Object> d = new LinkedHashMap<>();
-                        d.put("f", String.valueOf(f));
-                        Object u = a.get("url");
-                        if (u != null) {
-                            String us = String.valueOf(u);
+                        d.put("f", a.filename());
+                        // url 剥掉签名参数再存——落库的必须是稳定地址，带时效签名过期就是死链
+                        if (a.url() != null) {
+                            String us = a.url();
                             int q = us.indexOf('?');
                             d.put("u", q > 0 ? us.substring(0, q) : us);
                         }
-                        if (a.get("size") instanceof Number n) d.put("s", n.longValue());
-                        Object ex = a.get("ext");
-                        if (ex != null && !String.valueOf(ex).isBlank()) d.put("e", String.valueOf(ex));
+                        if (a.size() != null) d.put("s", a.size().longValue());
+                        if (a.ext() != null && !a.ext().isBlank()) d.put("e", a.ext());
                         artifactDetail.add(d);
                     }
                 } catch (Exception e) {

@@ -7,6 +7,15 @@ import com.wenqu.ai.dto.MarketStatusRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.marketapi.MarketWebService;
+import com.wenqu.ai.vo.market.MarketDeleteVo;
+import com.wenqu.ai.vo.market.MarketDetailVo;
+import com.wenqu.ai.vo.market.MarketInstallVo;
+import com.wenqu.ai.vo.market.MarketInstalledPageVo;
+import com.wenqu.ai.vo.market.MarketItemVo;
+import com.wenqu.ai.vo.market.MarketPageVo;
+import com.wenqu.ai.vo.market.MarketStatsVo;
+import com.wenqu.ai.vo.market.MarketUpdatesVo;
+import com.wenqu.ai.vo.market.MarketVersionsVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,7 +56,7 @@ public class MarketController {
                     + "sort=update_time|install_count；page 从 1 起，pageSize 默认 24、上限 100")
     @Permission("market:read")
     @GetMapping("/list")
-    public ResultJson list(@RequestParam(value = "type", required = false) String type,
+    public ResultJson<MarketPageVo> list(@RequestParam(value = "type", required = false) String type,
                            @RequestParam(value = "keyword", required = false) String keyword,
                            @RequestParam(value = "tag", required = false) String tag,
                            @Parameter(description = "true=只看我上架的（管理视图）")
@@ -62,14 +71,14 @@ public class MarketController {
     @Operation(summary = "物品详情", description = "元信息 + 详细介绍 + SKILL.md 正文预览（装前可审阅模型将读到的原文）")
     @Permission("market:read")
     @GetMapping("/{id}")
-    public ResultJson detail(@PathVariable("id") String id) {
+    public ResultJson<MarketDetailVo> detail(@PathVariable("id") String id) {
         return webService.detail(id);
     }
 
     @Operation(summary = "我安装的", description = "安装记录 join 现存条目；按最近安装时间倒序；MCP 只展示「已在 MCP」，不参与更新")
     @Permission("market:read")
     @GetMapping("/installed")
-    public ResultJson installed(@RequestParam(value = "type", required = false) String type,
+    public ResultJson<MarketInstalledPageVo> installed(@RequestParam(value = "type", required = false) String type,
                                 @RequestParam(value = "keyword", required = false) String keyword,
                                 @RequestParam(value = "page", required = false, defaultValue = "1") int page,
                                 @RequestParam(value = "pageSize", required = false, defaultValue = "24") int pageSize) {
@@ -79,28 +88,28 @@ public class MarketController {
     @Operation(summary = "可更新清单", description = "已装且内容指纹变化、条目仍上架中；MCP 与已下架条目不参与。侧栏红点与批量更新共用")
     @Permission("market:read")
     @GetMapping("/updates")
-    public ResultJson updates() {
+    public ResultJson<MarketUpdatesVo> updates() {
         return webService.updates();
     }
 
     @Operation(summary = "版本历史", description = "返回全部历史（最多 20 条）+ 已装版本之后的新说明（newItems）；按内容指纹切区间，不看版本号")
     @Permission("market:read")
     @GetMapping("/{id}/versions")
-    public ResultJson versions(@PathVariable("id") String id) {
+    public ResultJson<MarketVersionsVo> versions(@PathVariable("id") String id) {
         return webService.versions(id);
     }
 
     @Operation(summary = "编辑展示信息", description = "body: {summary, description?, tags?}；只改卡片文案，不动内容、版本与指纹，不产生新版本")
     @Permission("market:publish")
     @PutMapping("/{id}/meta")
-    public ResultJson updateMeta(@PathVariable("id") String id, @RequestBody MarketMetaRequest body) {
+    public ResultJson<MarketItemVo> updateMeta(@PathVariable("id") String id, @RequestBody MarketMetaRequest body) {
         return webService.updateMeta(id, body);
     }
 
     @Operation(summary = "我的市场数据", description = "近 N 天安装趋势 + 最近安装人（仅本人上架内容；days 默认 30，范围 7-90）")
     @Permission("market:read")
     @GetMapping("/mine/stats")
-    public ResultJson myStats(@RequestParam(value = "days", required = false, defaultValue = "30") int days) {
+    public ResultJson<MarketStatsVo> myStats(@RequestParam(value = "days", required = false, defaultValue = "30") int days) {
         return webService.myStats(days);
     }
 
@@ -123,7 +132,7 @@ public class MarketController {
                     + "同一物品重复上架=更新同一条（快照覆盖）；「有更新」按内容指纹判定，与版本号无关")
     @Permission("market:publish")
     @PostMapping("/publish")
-    public ResultJson publish(@RequestBody MarketPublishRequest body) {
+    public ResultJson<MarketItemVo> publish(@RequestBody MarketPublishRequest body) {
         return webService.publish(body);
     }
 
@@ -132,7 +141,7 @@ public class MarketController {
                     + "agent/workflow=每次安装都新建一份副本（fork），引用按安装人权限裁剪，warnings 逐项说明")
     @Permission("market:install")
     @PostMapping("/{id}/install")
-    public ResultJson install(@PathVariable("id") String id,
+    public ResultJson<MarketInstallVo> install(@PathVariable("id") String id,
                               @RequestBody(required = false) MarketInstallRequest body) {
         return webService.install(id, body);
     }
@@ -140,14 +149,14 @@ public class MarketController {
     @Operation(summary = "上架/下架我的物品", description = "body: {online: true|false}；下架后列表不可见、安装被拒，已装副本不受影响")
     @Permission("market:publish")
     @PutMapping("/{id}/status")
-    public ResultJson status(@PathVariable("id") String id, @RequestBody MarketStatusRequest body) {
+    public ResultJson<MarketItemVo> status(@PathVariable("id") String id, @RequestBody MarketStatusRequest body) {
         return webService.status(id, body);
     }
 
     @Operation(summary = "删除我的物品", description = "连快照与安装记录一起删；已装进别人目录的技能副本动不了，也不该动")
     @Permission("market:publish")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<MarketDeleteVo> delete(@PathVariable("id") String id) {
         return webService.delete(id);
     }
 }

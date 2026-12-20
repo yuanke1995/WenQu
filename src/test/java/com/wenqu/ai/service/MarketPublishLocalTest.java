@@ -11,6 +11,7 @@ import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.market.MarketItemVo;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -76,8 +77,8 @@ class MarketPublishLocalTest {
             MarketService service = newMarketService(payloadDir, itemMapper, versionMapper, template,
                     roleService, new DataSourceTransactionManager(ds));
 
-            Map<String, Object> ok = tx.execute(s -> service.publishMcp("admin", body("原子测试目录")));
-            assertThat(ok.get("name")).isEqualTo("原子测试目录");
+            MarketItemVo ok = tx.execute(s -> service.publishMcp("admin", body("原子测试目录")));
+            assertThat(ok.name()).isEqualTo("原子测试目录");
             assertThat(count(dbUrl, "select count(*) from c_ai_market_item where item_type='mcp' and item_key='原子测试目录'"))
                     .isEqualTo(1);
             assertThat(count(dbUrl, "select count(*) from c_ai_market_version")).isEqualTo(1);

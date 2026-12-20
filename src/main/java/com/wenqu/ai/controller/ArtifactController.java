@@ -6,6 +6,12 @@ import com.wenqu.ai.dto.ArtifactRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.artifactapi.ArtifactWebService;
+import com.wenqu.ai.vo.artifact.ArtifactContentVo;
+import com.wenqu.ai.vo.artifact.ArtifactDeleteBatchVo;
+import com.wenqu.ai.vo.artifact.ArtifactMoveBatchVo;
+import com.wenqu.ai.vo.artifact.ArtifactRowVo;
+import com.wenqu.ai.vo.artifact.ArtifactSignVo;
+import com.wenqu.ai.vo.artifact.ArtifactStatsVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+
+import java.util.List;
 
 /**
  * 产物接口（我的产物）：模型在回答中生成的可下载文件。
@@ -44,7 +52,7 @@ public class ArtifactController {
                     + "sort（time_desc/time_asc/size_desc/size_asc/name_asc）")
     @Permission("artifact:read")
     @GetMapping("/list")
-    public ResultJson list(@RequestParam(value = "keyword", required = false) String keyword,
+    public ResultJson<List<ArtifactRowVo>> list(@RequestParam(value = "keyword", required = false) String keyword,
                            @RequestParam(value = "projectId", required = false) String projectId,
                            @RequestParam(value = "kind", required = false) String kind,
                            @RequestParam(value = "timeRange", required = false) String timeRange,
@@ -56,7 +64,7 @@ public class ArtifactController {
     @Operation(summary = "我的产物概览", description = "全局口径：数量、占用空间、7/30 天内清理、本月新增、各类型数量")
     @Permission("artifact:read")
     @GetMapping("/stats")
-    public ResultJson stats() {
+    public ResultJson<ArtifactStatsVo> stats() {
         return webService.stats();
     }
 
@@ -65,7 +73,7 @@ public class ArtifactController {
                     + "归档区可作为目标；移动不碰文件本身")
     @Permission("artifact:write")
     @PutMapping("/{id}/project")
-    public ResultJson moveProject(@PathVariable("id") String id,
+    public ResultJson<Void> moveProject(@PathVariable("id") String id,
                                   @RequestBody(required = false) ArtifactProjectRequest body) {
         return webService.moveProject(id, body);
     }
@@ -75,7 +83,7 @@ public class ArtifactController {
                     + "body: {displayName}，空白 = 恢复原文件名")
     @Permission("artifact:write")
     @PutMapping("/{id}/name")
-    public ResultJson rename(@PathVariable("id") String id,
+    public ResultJson<ArtifactRowVo> rename(@PathVariable("id") String id,
                              @RequestBody(required = false) ArtifactRenameRequest body) {
         return webService.rename(id, body);
     }
@@ -85,7 +93,7 @@ public class ArtifactController {
                     + "返回 {moved, skipped}，skipped 为不存在/已删除/无权的 id")
     @Permission("artifact:write")
     @PutMapping("/project-batch")
-    public ResultJson moveProjectBatch(@RequestBody(required = false) ArtifactBatchRequest req) {
+    public ResultJson<ArtifactMoveBatchVo> moveProjectBatch(@RequestBody(required = false) ArtifactBatchRequest req) {
         return webService.moveProjectBatch(req);
     }
 
@@ -115,7 +123,7 @@ public class ArtifactController {
     @Operation(summary = "删除产物", description = "删除自己的产物（同时删除文件）；删他人的返回 403")
     @Permission("artifact:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<Void> delete(@PathVariable("id") String id) {
         return webService.delete(id);
     }
 
@@ -128,7 +136,7 @@ public class ArtifactController {
             + "对话页长时间停留后需换发）；取不回的（不存在/已删/无权/文件已清理）直接跳过")
     @Permission("artifact:write")
     @PostMapping("/refresh-sign")
-    public ResultJson refreshSign(@RequestBody ArtifactBatchRequest req) {
+    public ResultJson<List<ArtifactSignVo>> refreshSign(@RequestBody ArtifactBatchRequest req) {
         return webService.refreshSign(req);
     }
 
@@ -140,7 +148,7 @@ public class ArtifactController {
             + "非文本类型/无权/文件已清理回可读错误")
     @Permission("artifact:read")
     @GetMapping("/{id}/content")
-    public ResultJson content(@PathVariable("id") String id) {
+    public ResultJson<ArtifactContentVo> content(@PathVariable("id") String id) {
         return webService.content(id);
     }
 
@@ -148,7 +156,7 @@ public class ArtifactController {
             + "返回 {deleted, skipped}，skipped 为不存在/已删除/无权的 id")
     @Permission("artifact:delete")
     @PostMapping("/batch-delete")
-    public ResultJson deleteBatch(@RequestBody ArtifactBatchRequest req) {
+    public ResultJson<ArtifactDeleteBatchVo> deleteBatch(@RequestBody ArtifactBatchRequest req) {
         return webService.deleteBatch(req);
     }
 }

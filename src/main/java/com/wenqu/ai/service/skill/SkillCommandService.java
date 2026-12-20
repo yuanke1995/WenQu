@@ -10,6 +10,11 @@ import com.wenqu.ai.dto.SkillRollbackRequest;
 import com.wenqu.ai.dto.SkillUpdateRequest;
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
+import com.wenqu.ai.vo.skill.SkillBatchItemVo;
+import com.wenqu.ai.vo.skill.SkillBatchResultVo;
+import com.wenqu.ai.vo.skill.SkillDeleteVo;
+import com.wenqu.ai.vo.skill.SkillDisabledVo;
+import com.wenqu.ai.vo.skill.SkillRowVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,7 +39,7 @@ public class SkillCommandService {
     private final WenquSkillRepository skills;
     private final UserSkillStore store;
 
-    public ResultJson create(SkillCreateRequest body) {
+    public ResultJson<SkillRowVo> create(SkillCreateRequest body) {
         String uid = guard.uid();
         boolean overwrite = Boolean.TRUE.equals(body.getOverwrite());
         UserSkillStore.InstalledSkill s = store.create(uid, body.getName(), body.getDescription(),
@@ -43,7 +48,7 @@ public class SkillCommandService {
         return viewResult(uid, s.name(), "已创建");
     }
 
-    public ResultJson install(SkillInstallRequest body) {
+    public ResultJson<SkillRowVo> install(SkillInstallRequest body) {
         String uid = guard.uid();
         UserSkillStore.InstalledSkill s = store.installUrl(uid, body.getUrl(), body.getName(),
                 Boolean.TRUE.equals(body.getOverwrite()), guard.reserved());
@@ -51,14 +56,14 @@ public class SkillCommandService {
         return viewResult(uid, s.name(), "已安装");
     }
 
-    public ResultJson installZip(MultipartFile file, String name, boolean overwrite) {
+    public ResultJson<SkillRowVo> installZip(MultipartFile file, String name, boolean overwrite) {
         String uid = guard.uid();
         UserSkillStore.InstalledSkill s = store.installZip(uid, file, name, overwrite, guard.reserved());
         skills.invalidate(null);
         return viewResult(uid, s.name(), "已安装");
     }
 
-    public ResultJson update(String name, SkillUpdateRequest body) {
+    public ResultJson<SkillRowVo> update(String name, SkillUpdateRequest body) {
         String uid = guard.uid();
         guard.requireMine(uid, name);
         UserSkillStore.InstalledSkill s = store.update(uid, name,
@@ -67,7 +72,7 @@ public class SkillCommandService {
         return viewResult(uid, s.name(), "已保存");
     }
 
-    public ResultJson rollback(String name, SkillRollbackRequest body) {
+    public ResultJson<SkillRowVo> rollback(String name, SkillRollbackRequest body) {
         String uid = guard.uid();
         guard.requireMine(uid, name);
         Object rawTs = body.getTs();
@@ -82,7 +87,7 @@ public class SkillCommandService {
         return viewResult(uid, s.name(), "已回滚");
     }
 
-    public ResultJson batch(SkillBatchRequest body) {
+    public ResultJson<SkillBatchResultVo> batch(SkillBatchRequest body) {
         String uid = guard.uid();
         String action = body.getAction();
         if (action == null || !Set.of("disable", "enable", "delete").contains(action)) {
@@ -95,41 +100,34 @@ public class SkillCommandService {
         if (names.size() > 100) {
             throw new BizException("单次批量上限 100 条");
         }
-        List<Map<String, Object>> results = new ArrayList<>();
+        List<SkillBatchItemVo> results = new ArrayList<>();
         int ok = 0;
         for (String raw : names) {
             String name = raw == null ? "" : raw.trim();
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("name", name);
             try {
                 applyBatchItem(uid, action, name);
-                r.put("ok", true);
+                results.add(new SkillBatchItemVo(name, true, null));
                 ok++;
             } catch (BizException e) {
-                r.put("ok", false);
-                r.put("msg", e.getMessage());
+                results.add(new SkillBatchItemVo(name, false, e.getMessage()));
             }
-            results.add(r);
         }
         if (ok > 0) {
             skills.invalidate(null);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("results", results);
-        out.put("ok", ok);
-        out.put("failed", results.size() - ok);
-        return ResultJson.ok(out, "批量完成：成功 " + ok + " 条");
+        return ResultJson.ok(new SkillBatchResultVo(results, ok, results.size() - ok),
+                "批量完成：成功 " + ok + " 条");
     }
 
-    public ResultJson delete(String name) {
+    public ResultJson<SkillDeleteVo> delete(String name) {
         String uid = guard.uid();
         guard.requireMine(uid, name);
         store.delete(uid, name);
         skills.invalidate(null);
-        return ResultJson.ok(Map.of("name", name), "已删除");
+        return ResultJson.ok(new SkillDeleteVo(name), "已删除");
     }
 
-    public ResultJson disabled(String name, SkillDisabledRequest body) {
+    public ResultJson<SkillDisabledVo> disabled(String name, SkillDisabledRequest body) {
         String uid = guard.uid();
         WenquSkillRepository.SkillEntry e = guard.requireEntry(uid, null, name);
         if (WenquSkillRepository.SOURCE_WORKSPACE.equals(e.source())) {
@@ -138,10 +136,8 @@ public class SkillCommandService {
         boolean disabled = Boolean.TRUE.equals(body.getDisabled());
         store.setDisabled(uid, e.skill().getName(), disabled);
         skills.invalidate(null);
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", e.skill().getName());
-        m.put("disabled", disabled);
-        return ResultJson.ok(m, disabled ? "已停用" : "已启用");
+        return ResultJson.ok(new SkillDisabledVo(e.skill().getName(), disabled),
+                disabled ? "已停用" : "已启用");
     }
 
     private void applyBatchItem(String uid, String action, String name) {
@@ -160,7 +156,7 @@ public class SkillCommandService {
         store.setDisabled(uid, e.skill().getName(), "disable".equals(action));
     }
 
-    private ResultJson viewResult(String uid, String name, String msg) {
+    private ResultJson<SkillRowVo> viewResult(String uid, String name, String msg) {
         return ResultJson.ok(SkillViewAssembler.view(uid, guard.requireEntry(uid, null, name),
                 SkillAccessGuard.metaOf(guard.mine(uid), name), false, null), msg);
     }

@@ -2,11 +2,12 @@ package com.wenqu.ai.service.skill;
 
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
+import com.wenqu.ai.vo.skill.SkillFileVo;
+import com.wenqu.ai.vo.skill.SkillRowVo;
+import com.wenqu.ai.vo.skill.SkillSummaryVo;
 import io.agentscope.core.skill.AgentSkill;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,37 +23,59 @@ public final class SkillViewAssembler {
     }
 
     /** 技能列表/详情统一视图（withContent 决定是否带全文；statsMap 为空时统计字段归零）。 */
-    public static Map<String, Object> view(String uid, WenquSkillRepository.SkillEntry e,
-                                           UserSkillStore.InstalledSkill meta, boolean withContent,
-                                           Map<String, Map<String, Object>> statsMap) {
-        AgentSkill s = e.skill();
-        Map<String, Object> m = new LinkedHashMap<>();
-        putIdentity(m, uid, e, meta);
-        putMetrics(m, s, meta, e.source());
-        putStats(m, s.getName(), statsMap);
-        m.put("bodyExcerpt", bodyExcerpt(s.getSkillContent()));
-        if (withContent) {
-            m.put("content", s.getSkillContent());
-        }
-        return m;
-    }
-
-    private static void putIdentity(Map<String, Object> m, String uid, WenquSkillRepository.SkillEntry e,
-                                    UserSkillStore.InstalledSkill meta) {
+    public static SkillRowVo view(String uid, WenquSkillRepository.SkillEntry e,
+                                  UserSkillStore.InstalledSkill meta, boolean withContent,
+                                  Map<String, Map<String, Object>> statsMap) {
         AgentSkill s = e.skill();
         String name = s.getName();
         String source = e.source();
         boolean mine = WenquSkillRepository.SOURCE_USER.equals(source);
-        m.put("name", name);
-        m.put("dirName", meta == null ? name : meta.dirName());
-        m.put("ref", refOf(uid, name, source));
-        m.put("description", s.getDescription());
-        m.put("source", source);
-        m.put("disabled", e.disabled());
-        m.put("selectable", !WenquSkillRepository.SOURCE_WORKSPACE.equals(source));
-        m.put("editable", mine);
-        m.put("deletable", mine);
-        m.put("disableable", !WenquSkillRepository.SOURCE_WORKSPACE.equals(source));
+        boolean workspace = WenquSkillRepository.SOURCE_WORKSPACE.equals(source);
+        Map<String, Object> st = statOf(name, statsMap);
+        return new SkillRowVo(
+                name,
+                meta == null ? name : meta.dirName(),
+                refOf(uid, name, source),
+                s.getDescription(),
+                source,
+                e.disabled(),
+                !workspace,
+                mine,
+                mine,
+                !workspace,
+                meta == null ? bytes(s.getSkillContent()) : meta.size(),
+                meta == null ? 0L : meta.updatedAt(),
+                meta == null ? resourceCount(s) : meta.fileCount(),
+                categoryOf(source, name, meta),
+                intOf(st, "reads7d"),
+                intOf(st, "reads30d"),
+                longOf(st, "lastUsedAt"),
+                seriesOf(st),
+                bodyExcerpt(s.getSkillContent()),
+                withContent ? s.getSkillContent() : null);
+    }
+
+    private static Map<String, Object> statOf(String name, Map<String, Map<String, Object>> statsMap) {
+        if (statsMap == null) return Map.of();
+        Map<String, Object> st = statsMap.get(name);
+        if (st == null) st = statsMap.get(name.toLowerCase(Locale.ROOT));
+        return st == null ? Map.of() : st;
+    }
+
+    private static int intOf(Map<String, Object> st, String key) {
+        Object v = st.get(key);
+        return v instanceof Number n ? n.intValue() : 0;
+    }
+
+    private static long longOf(Map<String, Object> st, String key) {
+        Object v = st.get(key);
+        return v instanceof Number n ? n.longValue() : 0L;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> seriesOf(Map<String, Object> st) {
+        Object v = st.get("series7d");
+        return v instanceof List<?> list ? (List<Object>) list : List.of();
     }
 
     private static String refOf(String uid, String name, String source) {
@@ -65,73 +88,31 @@ public final class SkillViewAssembler {
         return "builtin:" + name;
     }
 
-    private static void putMetrics(Map<String, Object> m, AgentSkill s, UserSkillStore.InstalledSkill meta,
-                                   String source) {
-        m.put("size", meta == null ? bytes(s.getSkillContent()) : meta.size());
-        m.put("updatedAt", meta == null ? 0L : meta.updatedAt());
-        m.put("fileCount", meta == null ? resourceCount(s) : meta.fileCount());
-        m.put("category", categoryOf(source, s.getName(), meta));
-    }
-
-    private static void putStats(Map<String, Object> m, String name, Map<String, Map<String, Object>> statsMap) {
-        Map<String, Object> st = null;
-        if (statsMap != null) {
-            st = statsMap.get(name);
-            if (st == null) {
-                st = statsMap.get(name.toLowerCase(Locale.ROOT));
-            }
-        }
-        m.put("reads7d", st == null ? 0 : st.getOrDefault("reads7d", 0));
-        m.put("reads30d", st == null ? 0 : st.getOrDefault("reads30d", 0));
-        m.put("lastUsedAt", st == null ? 0L : st.getOrDefault("lastUsedAt", 0L));
-        m.put("series7d", st == null ? List.of() : st.getOrDefault("series7d", List.of()));
-    }
-
     /** 页头统计条：总数/生效中/30 天总读取/零调用/缺描述。 */
-    public static Map<String, Object> summarizeRows(List<Map<String, Object>> rows) {
+    public static SkillSummaryVo summarizeRows(List<SkillRowVo> rows) {
         int active = 0;
         int reads30dTotal = 0;
         int zeroCall = 0;
         int missingDesc = 0;
-        for (Map<String, Object> r : rows) {
-            if (!Boolean.TRUE.equals(r.get("disabled"))) {
+        for (SkillRowVo r : rows) {
+            if (!r.disabled()) {
                 active++;
-                int n = reads30dOf(r);
+                int n = r.reads30d();
                 reads30dTotal += n;
                 if (n == 0) {
                     zeroCall++;
                 }
             }
-            if (missingDescOf(r)) {
+            if (r.description() == null || r.description().isBlank()) {
                 missingDesc++;
             }
         }
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("total", rows.size());
-        m.put("active", active);
-        m.put("reads30dTotal", reads30dTotal);
-        m.put("zeroCall", zeroCall);
-        m.put("missingDesc", missingDesc);
-        return m;
-    }
-
-    private static int reads30dOf(Map<String, Object> row) {
-        Object rd = row.get("reads30d");
-        return rd instanceof Number nb ? nb.intValue() : 0;
-    }
-
-    private static boolean missingDescOf(Map<String, Object> row) {
-        Object desc = row.get("description");
-        return desc == null || String.valueOf(desc).isBlank();
+        return new SkillSummaryVo(rows.size(), active, reads30dTotal, zeroCall, missingDesc);
     }
 
     /** 用户技能文件行视图。 */
-    public static Map<String, Object> fileView(UserSkillStore.SkillFile f) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("path", f.path());
-        m.put("size", f.size());
-        m.put("binary", f.binary());
-        return m;
+    public static SkillFileVo fileView(UserSkillStore.SkillFile f) {
+        return new SkillFileVo(f.path(), f.size(), f.binary());
     }
 
     /**

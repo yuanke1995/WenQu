@@ -254,9 +254,13 @@
 - [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈双组快照（36 + 36 端点）改造前后**逐字段 0 差异**；真实模型回归（`b0d17070/glm-5.4`）会话问答入库、分享页 2 条消息、工作区/摘要/待办/进程/团队/插话队列/事件回放形状全对，游客智能体分享链路（info/chat/run/history/asks/plans/stop/clear）全通。
 
 ### R11 [P1] 市场 / 技能 / 产物域
-- [ ] 范围：`MarketController` 11 RJ（1 下载例外）、`SkillController` 15 RJ（1 下载例外）、`ArtifactController` 9 RJ（1 批量下载例外）；`marketapi/MarketWebService`(11)、`MarketService`(12)、`SkillQueryService`(7)、`SkillCommandService`(8)、`SkillViewAssembler`(3)、`ArtifactService`(14)、`ArtifactWebService`(9)。
-- [ ] VO：`MarketItemRowVo`、`MarketDetailVo`、`MarketVersionVo`、`MarketCountsVo`、`MarketUpdateItemVo`、`MarketMyStatsVo`、`MarketInstallResultVo`、`SkillRowVo`、`SkillDetailVo`、`SkillContentVo`、`SkillStatsVo`、`SkillVersionVo`、`SkillBatchResultVo`、`ArtifactRowVo`、`ArtifactStatsVo`、`ArtifactContentVo`、`ArtifactMoveResultVo`。
-- [ ] 验收：市场列表/详情/安装/更新/版本/我的统计/上架/下架、技能列表/详情/内容/文件/新建/安装/更新/版本/批量/启停/删除、产物列表/统计/移动/重命名/内容/删除/批量下载前置校验。
+- [x] 范围：`MarketController` 11 RJ（1 下载例外）、`SkillController` 15 RJ（1 下载例外）、`ArtifactController` 9 RJ（1 批量下载例外）；`marketapi/MarketWebService`(11)、`MarketService`(12)、`SkillQueryService`(7)、`SkillCommandService`(8)、`SkillViewAssembler`(3)、`ArtifactService`(14)、`ArtifactWebService`(9)。
+- [x] 落地：新增 3 个 VO 包共 27 个 VO——`vo.market`(15：条目行/分页/页签计数/MCP 配额/已装分页/可更新/版本与版本列表/详情/安装结果/作者统计与逐日点与最近安装人/删除结果)、`vo.skill`(16：行视图/清单/页头统计/文件/详情/正文/文件正文/版本历史/使用统计（sealed Empty/Full）/最近使用/批量条目与汇总/删除/启停)、`vo.artifact`(6：行/统计/正文/批量移动/签名/批量删除)。
+- [x] 落点：`MarketService` 全部读出口与写回包、`MarketWebService` 11 端点；`SkillViewAssembler`（行视图与页头统计）、`SkillQueryService`、`SkillCommandService`；`ArtifactService.list/stats/rename/moveProjectBatch/refreshSignatures/readContent/adoptFromSession/toDto`、`ArtifactWebService` 9 端点；`SubAgentBranchRuntime` 分支产物收编同步改吃 VO。
+- [x] 形状要点（快照抓出后修正）：`MarketItemVo.installedVersion` 未安装时值为 null 但**键必须出现** → 该类整体不挂 NON_NULL，只在 MCP 四个专属字段上逐字段 `@JsonInclude(NON_NULL)`；`SkillStatsVo` 无调用记录时原实现回 `{}` → 拆 sealed `Empty`/`Full`；`SkillDetailVo.filesError`、`SkillContentVo.raw`、`MarketDetailVo` 的技能/配置预览互斥分支均按非空。
+- [x] 拆类：`SkillStatsAssembler`（统计 Map → 视图的逐键兜底，从 `SkillQueryService` 抽出，避免 NPathComplexity 破 800）。
+- [x] 保留动态结构：市场条目载荷预览 `configJson`、技能 `limits`、技能版本历史（存储决定字段）、`SkillStatsVo.Full.lastUsedAt`（存储原值）。
+- [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 55 份快照（市场 13 + 技能 25 + 产物 12 端点）改造前后**逐字段 0 差异**（市场官方模板 id 随机导致 update_time 并列，比较时按 itemKey 归一排序）；真实数据回归：市场列表/详情/安装官方工作流（`workflowId` 落地）/已装/计数/版本/我的统计、技能新建→列表→详情→正文→文件→编辑→版本→批量→启停→删除、产物列表/统计/重命名/移动/批量/签名/正文预览/删除全链通过。
 
 ### R12 [P1] 用户 / 权限 / 认证 / 组织 / API 接入管理域
 - [ ] 范围：`AuthController` 6、`UserController` 18 RJ、`RoleController` 19、`DepartmentController` 4、`IdentityAdminController` 11、`ApiKeyController` 11、`ServiceAccountController` 6、`CredentialController` 4（含 1 处 Map.of）、`JoinController` 2 Map、`OidcController` 3 RJ（callback 重定向例外）、`SamlController` 1 RJ（login 重定向例外）；`AuthService`/`AuthWebService`、`UserCommandService`(11)/`UserQueryService`/`UserSettingsService`、`RoleService`(13)/`RoleWebService`、`OrgService`(7)、`IdentityAdminWebService`(11)/`IdentityProviderService`、`ApiKeyService`(3)/`ApiKeyWebService`(11)、`ServiceAccountWebService`、`CredentialService`(4)、`JoinWebService`、`OidcService`。

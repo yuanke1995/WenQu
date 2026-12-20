@@ -4,7 +4,14 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.skill.SkillStatsStore;
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.vo.skill.SkillContentVo;
+import com.wenqu.ai.vo.skill.SkillDetailVo;
+import com.wenqu.ai.vo.skill.SkillFileContentVo;
+import com.wenqu.ai.vo.skill.SkillFileVo;
+import com.wenqu.ai.vo.skill.SkillListVo;
+import com.wenqu.ai.vo.skill.SkillRowVo;
+import com.wenqu.ai.vo.skill.SkillStatsVo;
+import com.wenqu.ai.vo.skill.SkillVersionsVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -27,121 +34,90 @@ public class SkillQueryService {
     private final WenquSkillRepository skills;
     private final UserSkillStore store;
     private final SkillStatsStore stats;
-    private final SessionService sessionService;
+    private final SkillStatsAssembler statsAssembler;
 
-    public ResultJson available(String sessionId) {
+    public ResultJson<List<SkillRowVo>> available(String sessionId) {
         String uid = guard.uid();
         var ctx = guard.ctx(uid);
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<SkillRowVo> out = new ArrayList<>();
         for (WenquSkillRepository.SkillEntry e : skills.catalog(ctx, sessionId)) {
             out.add(SkillViewAssembler.view(uid, e, null, false, null));
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson list(String sessionId) {
+    public ResultJson<SkillListVo> list(String sessionId) {
         String uid = guard.uid();
         var ctx = guard.ctx(uid);
         Map<String, UserSkillStore.InstalledSkill> mine = guard.mine(uid);
         Map<String, Map<String, Object>> statsMap = stats.summary(uid);
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<SkillRowVo> rows = new ArrayList<>();
         for (WenquSkillRepository.SkillEntry e : skills.catalog(ctx, sessionId)) {
             rows.add(SkillViewAssembler.view(uid, e, SkillAccessGuard.metaOf(mine, e), false, statsMap));
         }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("skills", rows);
-        data.put("limits", store.limits());
-        data.put("summary", SkillViewAssembler.summarizeRows(rows));
-        return ResultJson.ok(data);
+        return ResultJson.ok(new SkillListVo(rows, store.limits(), SkillViewAssembler.summarizeRows(rows)));
     }
 
-    public ResultJson statsEndpoint(String name) {
+    public ResultJson<SkillStatsVo> statsEndpoint(String name) {
         String uid = guard.uid();
         WenquSkillRepository.SkillEntry e = guard.requireEntry(uid, null, name);
-        Map<String, Object> d = new LinkedHashMap<>(stats.detail(uid, e.skill().getName()));
-        Object recent = d.get("recent");
-        if (recent instanceof List<?> rl) {
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (Object o : rl) {
-                if (!(o instanceof Map<?, ?> r)) {
-                    continue;
-                }
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("sessionId", r.get("sessionId"));
-                item.put("at", r.get("at"));
-                String sid = r.get("sessionId") == null ? "" : String.valueOf(r.get("sessionId"));
-                String title = "";
-                if (!sid.isBlank()) {
-                    try {
-                        title = sessionService.titleOf(sid);
-                    } catch (RuntimeException ignored) {
-                    }
-                }
-                item.put("title", title == null ? "" : title);
-                out.add(item);
-            }
-            d.put("recent", out);
-        }
-        return ResultJson.ok(d);
+        return ResultJson.ok(statsAssembler.assemble(stats.detail(uid, e.skill().getName())));
     }
 
-    public ResultJson detail(String name, String sessionId) {
+    public ResultJson<SkillDetailVo> detail(String name, String sessionId) {
         String uid = guard.uid();
         WenquSkillRepository.SkillEntry e = guard.requireEntry(uid, sessionId, name);
         UserSkillStore.InstalledSkill meta = SkillAccessGuard.metaOf(guard.mine(uid), e);
-        Map<String, Object> m = SkillViewAssembler.view(uid, e, meta, true, null);
-        m.put("raw", e.skill().getSkillContent());
-        List<Map<String, Object>> files = new ArrayList<>();
+        SkillRowVo row = SkillViewAssembler.view(uid, e, meta, true, null);
+        String raw = e.skill().getSkillContent();
+        List<SkillFileVo> files = new ArrayList<>();
+        String filesError = null;
         if (WenquSkillRepository.SOURCE_USER.equals(e.source())) {
             try {
                 UserSkillStore.SkillDetail d = store.detail(uid, e.skill().getName());
                 if (d != null) {
-                    m.put("raw", store.readContent(uid, e.skill().getName()));
+                    raw = store.readContent(uid, e.skill().getName());
                     for (UserSkillStore.SkillFile f : d.files()) {
                         files.add(SkillViewAssembler.fileView(f));
                     }
                 }
             } catch (RuntimeException ex) {
                 // 文件清单读失败不影响正文审阅：正文已经在上面了
-                m.put("filesError", ex.getMessage());
+                filesError = ex.getMessage();
             }
         } else if (e.skill().getResources() != null) {
             for (Map.Entry<String, String> r : e.skill().getResources().entrySet()) {
-                Map<String, Object> f = new LinkedHashMap<>();
-                f.put("path", r.getKey());
-                f.put("size", r.getValue() == null ? 0 : r.getValue().getBytes(StandardCharsets.UTF_8).length);
-                f.put("binary", false);
-                files.add(f);
+                files.add(new SkillFileVo(r.getKey(),
+                        r.getValue() == null ? 0 : r.getValue().getBytes(StandardCharsets.UTF_8).length,
+                        false));
             }
         }
-        m.put("files", files);
-        return ResultJson.ok(m);
+        return ResultJson.ok(new SkillDetailVo(
+                row.name(), row.dirName(), row.ref(), row.description(), row.source(), row.disabled(),
+                row.selectable(), row.editable(), row.deletable(), row.disableable(), row.size(),
+                row.updatedAt(), row.fileCount(), row.category(), row.reads7d(), row.reads30d(),
+                row.lastUsedAt(), row.series7d(), row.bodyExcerpt(), row.content(), raw, files, filesError));
     }
 
-    public ResultJson content(String name, String sessionId) {
+    public ResultJson<SkillContentVo> content(String name, String sessionId) {
         String uid = guard.uid();
         WenquSkillRepository.SkillEntry e = guard.requireEntry(uid, sessionId, name);
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", e.skill().getName());
-        m.put("description", e.skill().getDescription());
-        m.put("source", e.source());
-        m.put("disabled", e.disabled());
-        m.put("content", e.skill().getSkillContent());
-        if (WenquSkillRepository.SOURCE_USER.equals(e.source())) {
-            m.put("raw", store.readContent(uid, e.skill().getName()));
-        }
-        return ResultJson.ok(m);
+        String raw = WenquSkillRepository.SOURCE_USER.equals(e.source())
+                ? store.readContent(uid, e.skill().getName()) : null;
+        return ResultJson.ok(new SkillContentVo(
+                e.skill().getName(), e.skill().getDescription(), e.source(), e.disabled(),
+                e.skill().getSkillContent(), raw));
     }
 
-    public ResultJson file(String name, String path) {
+    public ResultJson<SkillFileContentVo> file(String name, String path) {
         String uid = guard.uid();
         guard.requireMine(uid, name);
-        return ResultJson.ok(Map.of("path", path, "content", store.readFile(uid, name, path)));
+        return ResultJson.ok(new SkillFileContentVo(path, store.readFile(uid, name, path)));
     }
 
-    public ResultJson versions(String name) {
+    public ResultJson<SkillVersionsVo> versions(String name) {
         String uid = guard.uid();
         guard.requireMine(uid, name);
-        return ResultJson.ok(Map.of("versions", store.listVersions(uid, name)));
+        return ResultJson.ok(new SkillVersionsVo(store.listVersions(uid, name)));
     }
 }

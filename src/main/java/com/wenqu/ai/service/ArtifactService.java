@@ -8,6 +8,11 @@ import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.mapper.ArtifactMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Artifact;
+import com.wenqu.ai.vo.artifact.ArtifactContentVo;
+import com.wenqu.ai.vo.artifact.ArtifactMoveBatchVo;
+import com.wenqu.ai.vo.artifact.ArtifactRowVo;
+import com.wenqu.ai.vo.artifact.ArtifactSignVo;
+import com.wenqu.ai.vo.artifact.ArtifactStatsVo;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.util.FileNameSanitizer;
 import com.wenqu.ai.util.PreviewTypes;
@@ -195,7 +200,7 @@ public class ArtifactService {
      *
      * @return 收编的产物清单（含文件名与已签名 URL，供回报段展示"这一支交付了什么"）
      */
-    public List<Map<String, Object>> adoptFromSession(String fromSessionId, String toSessionId) {
+    public List<ArtifactRowVo> adoptFromSession(String fromSessionId, String toSessionId) {
         if (fromSessionId == null || fromSessionId.isBlank()
                 || toSessionId == null || toSessionId.isBlank()
                 || fromSessionId.equals(toSessionId)) {
@@ -210,7 +215,7 @@ public class ArtifactService {
         List<Map<String, Object>> fromList = SESSION_ARTIFACTS.remove(fromSessionId);
         List<Map<String, Object>> toList = SESSION_ARTIFACTS.computeIfAbsent(toSessionId,
                 k -> Collections.synchronizedList(new ArrayList<>()));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<ArtifactRowVo> out = new ArrayList<>();
         for (Artifact row : rows) {
             artifactMapper.update(null, new LambdaUpdateWrapper<Artifact>()
                     .eq(Artifact::getId, row.getId())
@@ -241,7 +246,7 @@ public class ArtifactService {
                 entry.put("description", row.getDescription() == null ? "" : row.getDescription());
             }
             toList.add(entry);
-            Map<String, Object> info = toDto(row, retentionDays);
+            ArtifactRowVo info = toDto(row, retentionDays);
             out.add(info);
             publish(toSessionId, "artifact", JSON.toJSONString(info));
         }
@@ -355,12 +360,12 @@ public class ArtifactService {
      * @param projectId 可选：只看某个工作区的产物。{@code null}=不限工作区（现状行为）；
      *                  传 {@code "__unassigned__"} 只看没挂工作区的（存量产物）。
      */
-    public List<Map<String, Object>> list(String uid, String keyword, String projectId) {
+    public List<ArtifactRowVo> list(String uid, String keyword, String projectId) {
         return list(uid, keyword, projectId, null, null, null, null);
     }
 
     /** 保持原签名（工作区过滤是新增可选维度，不该逼所有调用方改） */
-    public List<Map<String, Object>> list(String uid, String keyword) {
+    public List<ArtifactRowVo> list(String uid, String keyword) {
         return list(uid, keyword, null);
     }
 
@@ -375,8 +380,8 @@ public class ArtifactService {
      * @param expiring    只看 7 天内将被清理的产物（保留天数 ≤0 时天然为空）
      * @param sort        time_desc（默认）/ time_asc / size_desc / size_asc / name_asc
      */
-    public List<Map<String, Object>> list(String uid, String keyword, String projectId,
-                                          String kind, String timeRange, Boolean expiring, String sort) {
+    public List<ArtifactRowVo> list(String uid, String keyword, String projectId,
+                                    String kind, String timeRange, Boolean expiring, String sort) {
         if (uid == null || uid.isBlank()) return List.of();
         int retentionDays = assetRetentionDays();
         if (Boolean.TRUE.equals(expiring) && retentionDays <= 0) return List.of();
@@ -433,7 +438,7 @@ public class ArtifactService {
             rows.sort(Comparator.comparing(ArtifactService::displayNameOf, String.CASE_INSENSITIVE_ORDER));
         }
         Map<String, String> sessionTitles = sessionTitles(rows);
-        List<Map<String, Object>> out = new ArrayList<>(rows.size());
+        List<ArtifactRowVo> out = new ArrayList<>(rows.size());
         for (Artifact row : rows) {
             out.add(toDto(row, retentionDays, sessionTitles));
         }
@@ -532,7 +537,7 @@ public class ArtifactService {
      * 批量移动产物到同一个工作区。逐条复用归属校验，返回 moved/skipped；
      * 目标工作区先解析一次——目标本身不合法时整批 400，不产生「部分移动」的半成品。
      */
-    public Map<String, Object> moveProjectBatch(String uid, List<String> ids, String projectId) {
+    public ArtifactMoveBatchVo moveProjectBatch(String uid, List<String> ids, String projectId) {
         if (ids == null || ids.isEmpty()) {
             throw new IllegalArgumentException("未选择要移动的产物");
         }
@@ -547,17 +552,14 @@ public class ArtifactService {
                 skipped.add(id);
             }
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("moved", moved);
-        out.put("skipped", skipped);
-        return out;
+        return new ArtifactMoveBatchVo(moved, skipped);
     }
 
     /**
      * 重命名产物：只改 {@code display_name}，不动 filename / objectKey / 签名地址。
      * <p>空白（null / 空串 / 纯空格）= 清空显示名，回退到原文件名去后缀。
      */
-    public Map<String, Object> rename(String uid, String artifactId, String displayName) {
+    public ArtifactRowVo rename(String uid, String artifactId, String displayName) {
         Artifact row = getOwned(artifactId, uid);
         if (row == null) throw new IllegalArgumentException("产物不存在或已删除");
         String name = normalizeDisplayName(displayName, row.getExt());
@@ -575,16 +577,9 @@ public class ArtifactService {
      * <p>一次查出该用户的未删除产物后在内存聚合：数量小、口径与列表完全同源，
      * 也避免为每个指标各写一条 SQL 后出现「概览说 23、列表共 22」。
      */
-    public Map<String, Object> stats(String uid) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public ArtifactStatsVo stats(String uid) {
         if (uid == null || uid.isBlank()) {
-            out.put("count", 0);
-            out.put("totalSize", 0L);
-            out.put("expiring7", 0);
-            out.put("expiring30", 0);
-            out.put("monthAdded", 0);
-            out.put("byKind", Map.of());
-            return out;
+            return new ArtifactStatsVo(0, 0L, 0, 0, 0, Map.of());
         }
         int retentionDays = assetRetentionDays();
         List<Artifact> rows = artifactMapper.selectList(new LambdaQueryWrapper<Artifact>()
@@ -613,13 +608,7 @@ public class ArtifactService {
                 if (!expire.isBefore(now) && !expire.isAfter(now.plusDays(30))) expiring30++;
             }
         }
-        out.put("count", rows.size());
-        out.put("totalSize", totalSize);
-        out.put("expiring7", expiring7);
-        out.put("expiring30", expiring30);
-        out.put("monthAdded", monthAdded);
-        out.put("byKind", byKind);
-        return out;
+        return new ArtifactStatsVo(rows.size(), totalSize, expiring7, expiring30, monthAdded, byKind);
     }
 
     /** 打包下载的一条条目（file 已确认存在） */
@@ -710,9 +699,9 @@ public class ArtifactService {
      * @param ids 产物 id 列表（去重、去空）
      * @return 能取回的产物视图：{id, filename, url（已签名）}；顺序与入参一致
      */
-    public List<Map<String, Object>> refreshSignatures(String uid, List<String> ids) {
+    public List<ArtifactSignVo> refreshSignatures(String uid, List<String> ids) {
         if (uid == null || uid.isBlank() || ids == null || ids.isEmpty()) return List.of();
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<ArtifactSignVo> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (String id : ids) {
             if (id == null || id.isBlank() || !seen.add(id)) continue;
@@ -724,11 +713,8 @@ public class ArtifactService {
             }
             // 文件已不在磁盘（超期清理只删了文件、或部署换机丢了卷）：给链接也是必然 404，跳过
             if (row == null || !Files.isRegularFile(baseDir().resolve(row.getObjectKey()).normalize())) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", row.getId());
-            m.put("filename", row.getFilename());
-            m.put("url", imageUrlSigner.signUrl("/ai/" + row.getObjectKey()));
-            out.add(m);
+            out.add(new ArtifactSignVo(row.getId(), row.getFilename(),
+                    imageUrlSigner.signUrl("/ai/" + row.getObjectKey())));
         }
         return out;
     }
@@ -748,7 +734,7 @@ public class ArtifactService {
      * @return { filename, ext, size, cap, truncated, content }
      * @throws IllegalArgumentException 产物不存在/已删/无权/类型不支持文本预览/文件已被清理
      */
-    public Map<String, Object> readContent(String uid, String artifactId) {
+    public ArtifactContentVo readContent(String uid, String artifactId) {
         Artifact row = getOwned(artifactId, uid);
         if (row == null) {
             throw new IllegalArgumentException("产物不存在或已删除");
@@ -775,15 +761,8 @@ public class ArtifactService {
                     && content.charAt(content.length() - 1) == '\uFFFD') {
                 content = content.substring(0, content.length() - 1);
             }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("filename", row.getFilename());
-            m.put("ext", ext);
-            m.put("preview", PreviewTypes.kindOf(ext));
-            m.put("size", size);
-            m.put("cap", (long) PreviewTypes.TEXT_BODY_CAP);
-            m.put("truncated", truncated);
-            m.put("content", content);
-            return m;
+            return new ArtifactContentVo(row.getFilename(), ext, PreviewTypes.kindOf(ext), size,
+                    PreviewTypes.TEXT_BODY_CAP, truncated, content);
         } catch (IOException e) {
             throw new IllegalArgumentException("读取产物失败：" + e.getMessage());
         }
@@ -959,7 +938,7 @@ public class ArtifactService {
         return uid;
     }
 
-    private Map<String, Object> toDto(Artifact row, int retentionDays) {
+    private ArtifactRowVo toDto(Artifact row, int retentionDays) {
         return toDto(row, retentionDays, null);
     }
 
@@ -968,35 +947,31 @@ public class ArtifactService {
      * displayName（重命名的显示名，没重命名就回退文件名去后缀）、kind（类型分组）、
      * sessionTitle/sessionExists（来源会话标题与是否还在）。
      */
-    private Map<String, Object> toDto(Artifact row, int retentionDays, Map<String, String> sessionTitles) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", row.getId());
-        m.put("filename", row.getFilename());
-        m.put("originalFilename", row.getFilename());
-        m.put("displayName", displayNameOf(row));
-        m.put("ext", row.getExt());
-        m.put("kind", PreviewTypes.artifactKindOf(row.getExt()));
-        m.put("preview", PreviewTypes.kindOf(row.getExt()));
-        m.put("size", row.getSize());
-        m.put("description", row.getDescription() == null ? "" : row.getDescription());
-        m.put("sessionId", row.getSessionId());
+    private ArtifactRowVo toDto(Artifact row, int retentionDays, Map<String, String> sessionTitles) {
         String sid = row.getSessionId();
-        if (sid == null || sid.isBlank() || sessionTitles == null) {
-            m.put("sessionTitle", null);
-            m.put("sessionExists", false);
-        } else {
-            m.put("sessionTitle", sessionTitles.get(sid));
-            m.put("sessionExists", sessionTitles.containsKey(sid));
-        }
-        // 工作区归属：null=没挂工作区（存量产物）。前端据此分组；**不**把 null 归进任何工作区，
-        // 因为"错误归属"比"没挂工作区"更难纠正（用户没法知道系统把哪份文件分错了）
-        m.put("projectId", row.getProjectId());
-        m.put("createTime", row.getCreateTime() == null ? null : row.getCreateTime().toString());
-        // 预计清理时间：不落库、按当前全局保留天数即时算，保证与 cleanupExpired 口径同源
-        // （落库会在管理员改 retentionDays 后变成陈旧数据）；retentionDays ≤ 0 = 永不清理 → null
-        m.put("expireTime", expireTimeOf(row, retentionDays));
-        m.put("url", imageUrlSigner.signUrl("/ai/" + row.getObjectKey()));
-        return m;
+        boolean hasSession = sid != null && !sid.isBlank() && sessionTitles != null;
+        return new ArtifactRowVo(
+                row.getId(),
+                row.getFilename(),
+                // 原始文件名与 filename 同值（兼容旧字段名）
+                row.getFilename(),
+                displayNameOf(row),
+                row.getExt(),
+                PreviewTypes.artifactKindOf(row.getExt()),
+                PreviewTypes.kindOf(row.getExt()),
+                row.getSize(),
+                row.getDescription() == null ? "" : row.getDescription(),
+                row.getSessionId(),
+                hasSession ? sessionTitles.get(sid) : null,
+                hasSession && sessionTitles.containsKey(sid),
+                // 工作区归属：null=没挂工作区（存量产物）。前端据此分组；**不**把 null 归进任何工作区，
+                // 因为"错误归属"比"没挂工作区"更难纠正（用户没法知道系统把哪份文件分错了）
+                row.getProjectId(),
+                row.getCreateTime() == null ? null : row.getCreateTime().toString(),
+                // 预计清理时间：不落库、按当前全局保留天数即时算，保证与 cleanupExpired 口径同源
+                // （落库会在管理员改 retentionDays 后变成陈旧数据）；retentionDays ≤ 0 = 永不清理 → null
+                expireTimeOf(row, retentionDays),
+                imageUrlSigner.signUrl("/ai/" + row.getObjectKey()));
     }
 
     /** 列表展示名：用户重命名优先；否则文件名去掉扩展名（扩展名由类型 chip 单独展示） */

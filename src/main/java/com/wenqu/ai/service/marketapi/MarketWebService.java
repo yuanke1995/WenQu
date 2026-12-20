@@ -9,14 +9,21 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.service.MarketService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.market.MarketDeleteVo;
+import com.wenqu.ai.vo.market.MarketDetailVo;
+import com.wenqu.ai.vo.market.MarketInstallVo;
+import com.wenqu.ai.vo.market.MarketInstalledPageVo;
+import com.wenqu.ai.vo.market.MarketItemVo;
+import com.wenqu.ai.vo.market.MarketPageVo;
+import com.wenqu.ai.vo.market.MarketStatsVo;
+import com.wenqu.ai.vo.market.MarketUpdatesVo;
+import com.wenqu.ai.vo.market.MarketVersionsVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** 市场接口编排：登录身份守卫、列表/已装聚合、发布分派与下载元信息准备。 */
@@ -26,45 +33,44 @@ public class MarketWebService {
 
     private final MarketService market;
 
-    public ResultJson list(String type, String keyword, String tag, boolean mine,
-                           String sort, int page, int pageSize) {
+    public ResultJson<MarketPageVo> list(String type, String keyword, String tag, boolean mine,
+                                         String sort, int page, int pageSize) {
         String uid = uid();
-        List<Map<String, Object>> items = market.list(uid, type, keyword, tag, mine, sort, page, pageSize);
-        return ResultJson.ok(Map.of(
-                "items", items,
-                "total", market.total(uid, type, keyword, tag, mine),
-                "page", Math.max(1, page),
-                "pageSize", pageSize <= 0 ? 24 : Math.min(pageSize, 100),
-                "counts", market.counts(uid, keyword, tag)));
+        return ResultJson.ok(new MarketPageVo(
+                market.list(uid, type, keyword, tag, mine, sort, page, pageSize),
+                market.total(uid, type, keyword, tag, mine),
+                Math.max(1, page),
+                pageSize <= 0 ? 24 : Math.min(pageSize, 100),
+                market.counts(uid, keyword, tag)));
     }
 
-    public ResultJson detail(String id) {
+    public ResultJson<MarketDetailVo> detail(String id) {
         return ResultJson.ok(market.detail(uid(), id));
     }
 
-    public ResultJson installed(String type, String keyword, int page, int pageSize) {
+    public ResultJson<MarketInstalledPageVo> installed(String type, String keyword, int page, int pageSize) {
         String uid = uid();
-        Map<String, Object> out = new LinkedHashMap<>(market.installed(uid, type, keyword, page, pageSize));
-        out.put("counts", market.counts(uid, null, null));
-        return ResultJson.ok(out);
+        MarketInstalledPageVo pageVo = market.installed(uid, type, keyword, page, pageSize);
+        return ResultJson.ok(new MarketInstalledPageVo(pageVo.items(), pageVo.total(), pageVo.page(),
+                pageVo.pageSize(), market.counts(uid, null, null)));
     }
 
-    public ResultJson updates() {
+    public ResultJson<MarketUpdatesVo> updates() {
         return ResultJson.ok(market.updates(uid()));
     }
 
-    public ResultJson versions(String id) {
+    public ResultJson<MarketVersionsVo> versions(String id) {
         return ResultJson.ok(market.versions(uid(), id));
     }
 
-    public ResultJson updateMeta(String id, MarketMetaRequest body) {
+    public ResultJson<MarketItemVo> updateMeta(String id, MarketMetaRequest body) {
         return ResultJson.ok(market.updateMeta(uid(), id,
                 text(body == null ? null : body.getSummary()),
                 text(body == null ? null : body.getDescription()),
                 text(body == null ? null : body.getTags())), "已保存");
     }
 
-    public ResultJson myStats(int days) {
+    public ResultJson<MarketStatsVo> myStats(int days) {
         return ResultJson.ok(market.myStats(uid(), days));
     }
 
@@ -77,33 +83,33 @@ public class MarketWebService {
         return new MarketDownload(file, isSkill ? "application/zip" : "application/json", filename);
     }
 
-    public ResultJson publish(MarketPublishRequest body) {
+    public ResultJson<MarketItemVo> publish(MarketPublishRequest body) {
         Map<String, Object> values = body == null ? Map.of() : body.toMap();
         Object typeValue = values.get("type");
         String type = typeValue == null ? null : String.valueOf(typeValue);
         if ("mcp".equalsIgnoreCase(type == null ? "" : type.trim())) {
             return ResultJson.ok(market.publishMcp(uid(), values), "已上架");
         }
-        Map<String, Object> item = market.publish(uid(),
+        MarketItemVo item = market.publish(uid(),
                 type, text(values.get("ref")),
                 text(values.get("summary")), text(values.get("description")),
                 text(values.get("tags")), text(values.get("version")), text(values.get("releaseNote")));
         return ResultJson.ok(item, "已上架");
     }
 
-    public ResultJson install(String id, MarketInstallRequest body) {
+    public ResultJson<MarketInstallVo> install(String id, MarketInstallRequest body) {
         boolean overwrite = body != null && flag(body.getOverwrite());
         return ResultJson.ok(market.install(uid(), id, overwrite), "已安装");
     }
 
-    public ResultJson status(String id, MarketStatusRequest body) {
+    public ResultJson<MarketItemVo> status(String id, MarketStatusRequest body) {
         boolean online = flag(body == null ? null : body.getOnline());
         return ResultJson.ok(market.setStatus(uid(), id, online), online ? "已上架" : "已下架");
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<MarketDeleteVo> delete(String id) {
         market.delete(uid(), id);
-        return ResultJson.ok(Map.of("id", id), "已删除");
+        return ResultJson.ok(new MarketDeleteVo(id), "已删除");
     }
 
     private static String uid() {

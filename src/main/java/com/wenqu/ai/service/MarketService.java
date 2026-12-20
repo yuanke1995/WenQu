@@ -18,6 +18,19 @@ import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.model.MarketInstall;
 import com.wenqu.ai.model.MarketInstallLog;
 import com.wenqu.ai.model.MarketItem;
+import com.wenqu.ai.vo.market.MarketCountsVo;
+import com.wenqu.ai.vo.market.MarketDetailVo;
+import com.wenqu.ai.vo.market.MarketInstallVo;
+import com.wenqu.ai.vo.market.MarketInstalledPageVo;
+import com.wenqu.ai.vo.market.MarketItemStatsVo;
+import com.wenqu.ai.vo.market.MarketItemVo;
+import com.wenqu.ai.vo.market.MarketMcpQuotaVo;
+import com.wenqu.ai.vo.market.MarketRecentInstallerVo;
+import com.wenqu.ai.vo.market.MarketStatPointVo;
+import com.wenqu.ai.vo.market.MarketStatsVo;
+import com.wenqu.ai.vo.market.MarketUpdatesVo;
+import com.wenqu.ai.vo.market.MarketVersionsVo;
+import com.wenqu.ai.vo.market.MarketVersionVo;
 import com.wenqu.ai.model.MarketVersion;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.UserMcp;
@@ -161,9 +174,9 @@ public class MarketService {
      * <p>排序只接受白名单（update_time / install_count），分页在 SQL 层完成；
      * 越界参数按默认值收口，避免把前端传来的任意值拼进 LIMIT。</p>
      */
-    public List<Map<String, Object>> list(String uid, String type, String keyword,
-                                          String tag, boolean mineOnly,
-                                          String sort, int page, int pageSize) {
+    public List<MarketItemVo> list(String uid, String type, String keyword,
+                                   String tag, boolean mineOnly,
+                                   String sort, int page, int pageSize) {
         QueryWrapper<MarketItem> w = listWrapper(uid, type, keyword, tag, mineOnly);
         String sortCol = MarketCodecs.sortColumn(sort);
         w.orderByDesc(sortCol);
@@ -177,11 +190,10 @@ public class MarketService {
                 items.stream().map(MarketItem::getId).collect(Collectors.toSet()));
         Map<String, String> authorNames = authorNames(items.stream()
                 .map(MarketItem::getAuthorUid).collect(Collectors.toSet()));
-        List<Map<String, Object>> views = items.stream()
+        List<MarketItemVo> views = items.stream()
                 .map(i -> view(i, installed.get(i.getId()), authorNames, uid))
                 .collect(Collectors.toList());
-        enrichMcpViews(uid, views, items);
-        return views;
+        return enrichMcpViews(uid, views, items);
     }
 
     /** 列表总数（与列表同筛选条件；排序与分页不参与）。 */
@@ -195,7 +207,7 @@ public class MarketService {
      * 我安装的：安装记录 join 现存条目，按最近一次安装时间倒序。
      * <p>个人安装量小，筛选与分页在内存完成；条目被删除时安装记录已随删除清理，不会出现幽灵行。</p>
      */
-    public Map<String, Object> installed(String uid, String type, String keyword, int page, int pageSize) {
+    public MarketInstalledPageVo installed(String uid, String type, String keyword, int page, int pageSize) {
         String t = type == null ? "" : type.trim();
         String k = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         List<InstalledEntry> matched = installedEntries(uid).stream()
@@ -212,18 +224,17 @@ public class MarketService {
         for (InstalledEntry e : slice) recs.put(e.item.getId(), e.rec);
         Map<String, String> names = authorNames(rows.stream()
                 .map(MarketItem::getAuthorUid).collect(Collectors.toSet()));
-        List<Map<String, Object>> views = rows.stream()
+        List<MarketItemVo> views = rows.stream()
                 .map(i -> view(i, recs.get(i.getId()), names, uid))
                 .collect(Collectors.toList());
-        enrichMcpViews(uid, views, rows);
-        return Map.of("items", views, "total", matched.size(), "page", current, "pageSize", size);
+        return new MarketInstalledPageVo(enrichMcpViews(uid, views, rows), matched.size(), current, size, null);
     }
 
     /**
      * 可更新清单：已装、条目仍上架中且内容指纹变化。
      * MCP 没有覆盖更新动作（目录只负责首次接入），不参与更新与批量更新。
      */
-    public Map<String, Object> updates(String uid) {
+    public MarketUpdatesVo updates(String uid) {
         List<InstalledEntry> entries = installedEntries(uid).stream()
                 .filter(e -> MarketCodecs.isUpdatable(e.item, e.rec))
                 .collect(Collectors.toList());
@@ -232,17 +243,17 @@ public class MarketService {
         for (InstalledEntry e : entries) recs.put(e.item.getId(), e.rec);
         Map<String, String> names = authorNames(rows.stream()
                 .map(MarketItem::getAuthorUid).collect(Collectors.toSet()));
-        List<Map<String, Object>> views = rows.stream()
+        List<MarketItemVo> views = rows.stream()
                 .map(i -> view(i, recs.get(i.getId()), names, uid))
                 .collect(Collectors.toList());
-        return Map.of("items", views, "count", views.size());
+        return new MarketUpdatesVo(views, views.size());
     }
 
     /**
      * 版本历史 + 已装版本之后的新说明（更新弹窗用）。
      * <p>匹配用内容指纹而不是版本号：作者忘升版本号时仍能正确切出「装后新增的说明」。</p>
      */
-    public Map<String, Object> versions(String uid, String id) {
+    public MarketVersionsVo versions(String uid, String id) {
         requireViewable(uid, id);
         List<MarketVersion> rows = versionMapper.selectList(new QueryWrapper<MarketVersion>()
                 .eq("item_id", id).orderByDesc("released_at_ms").orderByDesc("create_time"));
@@ -259,14 +270,18 @@ public class MarketService {
         }
         boolean matched = installedIndex >= 0;
         List<MarketVersion> fresh = matched ? rows.subList(0, installedIndex) : rows;
-        return Map.of(
-                "items", MarketCodecs.versionMaps(rows),
-                "newItems", MarketCodecs.versionMaps(fresh),
-                "matched", matched);
+        return new MarketVersionsVo(versionVos(rows), versionVos(fresh), matched);
+    }
+
+    private static List<MarketVersionVo> versionVos(List<MarketVersion> rows) {
+        return rows.stream()
+                .map(v -> new MarketVersionVo(v.getVersion(), v.getReleaseNote(),
+                        v.getCreateTime() == null ? null : v.getCreateTime().toString()))
+                .toList();
     }
 
     /** 编辑展示信息：只动卡片文案，不动快照、版本与指纹，因此不会产生新版本、不会触发「有更新」。 */
-    public Map<String, Object> updateMeta(String uid, String id, String summary, String description, String tags) {
+    public MarketItemVo updateMeta(String uid, String id, String summary, String description, String tags) {
         MarketItem item = requireManageable(uid, id);
         String s = MarketCodecs.clean(summary, MAX_SUMMARY, "简介");
         itemMapper.update(null, new UpdateWrapper<MarketItem>()
@@ -281,72 +296,81 @@ public class MarketService {
     }
 
     /** 作者数据：近 N 天安装趋势 + 最近安装人（流水聚合，仅作者/管理员可看）。 */
-    public Map<String, Object> myStats(String uid, int days) {
+    public MarketStatsVo myStats(String uid, int days) {
         int d = days <= 0 ? 30 : Math.min(Math.max(days, 7), 90);
         LocalDate start = LocalDate.now().minusDays(d - 1L);
         List<MarketItem> mine = itemMapper.selectList(new QueryWrapper<MarketItem>()
                 .eq("author_uid", uid));
-        Map<String, MarketItem> byId = new LinkedHashMap<>();
-        for (MarketItem it : mine) byId.put(it.getId(), it);
-
-        Map<String, Map<String, Object>> byItem = new LinkedHashMap<>();
-        Map<String, Map<String, Integer>> dayCounts = new LinkedHashMap<>();
-        Map<String, List<Map<String, Object>>> recents = new LinkedHashMap<>();
-        Set<String> recentUids = new LinkedHashSet<>();
+        Map<String, Integer> count30 = new LinkedHashMap<>();
+        Map<String, List<MarketStatPointVo>> series = new LinkedHashMap<>();
+        Map<String, List<MarketRecentInstallerVo>> recents = new LinkedHashMap<>();
         for (MarketItem it : mine) {
-            List<Map<String, Object>> series = new ArrayList<>();
-            for (int i = 0; i < d; i++) {
-                Map<String, Object> point = new LinkedHashMap<>();
-                point.put("date", start.plusDays(i).toString());
-                point.put("count", 0);
-                series.add(point);
-            }
-            Map<String, Object> node = new LinkedHashMap<>();
-            List<Map<String, Object>> recent = new ArrayList<>();
-            node.put("count30", 0);
-            node.put("series", series);
-            node.put("recent", recent);
-            byItem.put(it.getId(), node);
-            dayCounts.put(it.getId(), new LinkedHashMap<>());
-            recents.put(it.getId(), recent);
+            count30.put(it.getId(), 0);
+            series.put(it.getId(), emptySeries(start, d));
+            recents.put(it.getId(), new ArrayList<>());
         }
-        if (!mine.isEmpty()) {
-            List<MarketInstallLog> logs = installLogMapper.selectList(
-                    new QueryWrapper<MarketInstallLog>()
-                            .in("item_id", byId.keySet())
-                            .ge("create_time", start.atStartOfDay())
-                            .orderByDesc("create_time"));
-            for (MarketInstallLog row : logs) {
-                Map<String, Integer> counts = dayCounts.get(row.getItemId());
-                if (counts == null || row.getCreateTime() == null) continue;
-                String day = row.getCreateTime().toLocalDate().toString();
-                counts.put(day, counts.getOrDefault(day, 0) + 1);
-                Map<String, Object> node = byItem.get(row.getItemId());
-                node.put("count30", ((Integer) node.get("count30")) + 1);
-                List<Map<String, Object>> recent = recents.get(row.getItemId());
-                boolean seen = recent.stream().anyMatch(r -> row.getUid().equals(r.get("uid")));
-                if (!seen && recent.size() < 5) {
-                    Map<String, Object> person = new LinkedHashMap<>();
-                    person.put("uid", row.getUid());
-                    person.put("time", row.getCreateTime().toString());
-                    recent.add(person);
-                    recentUids.add(row.getUid());
-                }
+        Map<String, String> names = mine.isEmpty() ? Map.of()
+                : accumulateInstallLogs(mine, start, count30, series, recents);
+        Map<String, MarketItemStatsVo> byItem = new LinkedHashMap<>();
+        for (MarketItem it : mine) {
+            List<MarketRecentInstallerVo> recent = new ArrayList<>();
+            for (MarketRecentInstallerVo r : recents.get(it.getId())) {
+                recent.add(new MarketRecentInstallerVo(r.uid(), r.time(),
+                        names.getOrDefault(r.uid(), r.uid())));
             }
-            Map<String, String> names = authorNames(recentUids);
-            for (Map.Entry<String, Map<String, Object>> e : byItem.entrySet()) {
-                List<Map<String, Object>> series = (List<Map<String, Object>>) e.getValue().get("series");
-                Map<String, Integer> counts = dayCounts.get(e.getKey());
-                for (Map<String, Object> point : series) {
-                    point.put("count", counts.getOrDefault((String) point.get("date"), 0));
-                }
-                for (Map<String, Object> person : recents.get(e.getKey())) {
-                    person.put("name", names.getOrDefault((String) person.get("uid"),
-                            String.valueOf(person.get("uid"))));
-                }
+            byItem.put(it.getId(), new MarketItemStatsVo(
+                    count30.get(it.getId()), series.get(it.getId()), recent));
+        }
+        return new MarketStatsVo(d, byItem);
+    }
+
+    /** 统计窗口内逐日的零值点。 */
+    private static List<MarketStatPointVo> emptySeries(LocalDate start, int days) {
+        List<MarketStatPointVo> out = new ArrayList<>(days);
+        for (int i = 0; i < days; i++) {
+            out.add(new MarketStatPointVo(start.plusDays(i).toString(), 0));
+        }
+        return out;
+    }
+
+    /**
+     * 把安装流水折进趋势与最近安装人（去重、每人最多 5 条）。
+     *
+     * @return 最近安装人的显示名（uid → 名字）
+     */
+    private Map<String, String> accumulateInstallLogs(List<MarketItem> mine, LocalDate start,
+                                                      Map<String, Integer> count30,
+                                                      Map<String, List<MarketStatPointVo>> series,
+                                                      Map<String, List<MarketRecentInstallerVo>> recents) {
+        List<MarketInstallLog> logs = installLogMapper.selectList(
+                new QueryWrapper<MarketInstallLog>()
+                        .in("item_id", mine.stream().map(MarketItem::getId).toList())
+                        .ge("create_time", start.atStartOfDay())
+                        .orderByDesc("create_time"));
+        Map<String, Map<String, Integer>> dayCounts = new LinkedHashMap<>();
+        Set<String> recentUids = new LinkedHashSet<>();
+        for (MarketInstallLog row : logs) {
+            List<MarketStatPointVo> points = series.get(row.getItemId());
+            if (points == null || row.getCreateTime() == null) continue;
+            count30.merge(row.getItemId(), 1, Integer::sum);
+            dayCounts.computeIfAbsent(row.getItemId(), k -> new LinkedHashMap<>())
+                    .merge(row.getCreateTime().toLocalDate().toString(), 1, Integer::sum);
+            List<MarketRecentInstallerVo> recent = recents.get(row.getItemId());
+            boolean seen = recent.stream().anyMatch(r -> row.getUid().equals(r.uid()));
+            if (!seen && recent.size() < 5) {
+                recent.add(new MarketRecentInstallerVo(row.getUid(), row.getCreateTime().toString(), null));
+                recentUids.add(row.getUid());
             }
         }
-        return Map.of("days", d, "byItem", byItem);
+        for (Map.Entry<String, List<MarketStatPointVo>> e : series.entrySet()) {
+            Map<String, Integer> counts = dayCounts.getOrDefault(e.getKey(), Map.of());
+            List<MarketStatPointVo> filled = new ArrayList<>(e.getValue().size());
+            for (MarketStatPointVo p : e.getValue()) {
+                filled.add(new MarketStatPointVo(p.date(), counts.getOrDefault(p.date(), 0)));
+            }
+            e.setValue(filled);
+        }
+        return authorNames(recentUids);
     }
 
     /** 安装流水清理：保留期外的行直接删（固定 180 天，由调度中心按清理节拍调用）。 */
@@ -416,27 +440,21 @@ public class MarketService {
      * 计数不能跟着当前页签的类型过滤，否则切页签时三个角标会全变成同一类物品的数量。
      * 与列表共用关键词/标签条件；不套列表的条数上限，因此列表被截断时计数仍是全量。
      */
-    public Map<String, Object> counts(String uid, String keyword, String tag) {
+    public MarketCountsVo counts(String uid, String keyword, String tag) {
         Map<String, Long> byType = new LinkedHashMap<>();
         for (String type : List.of(MarketItem.TYPE_SKILL, MarketItem.TYPE_AGENT,
                 MarketItem.TYPE_WORKFLOW, MarketItem.TYPE_MCP)) {
             byType.put(type, count(uid, type, keyword, tag, false));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("byType", byType);
-        out.put("mine", count(uid, null, keyword, tag, true));
         // 「我安装的」角标与汇总条：已装总数 + 可更新数（MCP 与已下架不参与更新）
         List<InstalledEntry> installed = installedEntries(uid);
-        out.put("installed", (long) installed.size());
-        out.put("updates", installed.stream()
-                .filter(e -> MarketCodecs.isUpdatable(e.item, e.rec)).count());
+        long updates = installed.stream().filter(e -> MarketCodecs.isUpdatable(e.item, e.rec)).count();
         // MCP 配额（「已达上限（N/10）」文案与四态判定的同源数据）：一张卡都不用猜
         Long used = userMcpMapper.selectCount(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
                         .eq(UserMcp::getUid, uid));
-        out.put("mcpQuota", Map.of("used", used == null ? 0 : used.intValue(),
-                "max", McpServerRules.MAX_SERVERS_PER_USER));
-        return out;
+        return new MarketCountsVo(byType, count(uid, null, keyword, tag, true), installed.size(), updates,
+                new MarketMcpQuotaVo(used == null ? 0 : used.intValue(), McpServerRules.MAX_SERVERS_PER_USER));
     }
 
     private long count(String uid, String type, String keyword, String tag, boolean mineOnly) {
@@ -462,21 +480,22 @@ public class MarketService {
     }
 
     /** 详情：元信息 + 详细介绍 + 内容预览（skill=SKILL.md 原文；agent/workflow/mcp=载荷 JSON，装前可审阅）。 */
-    public Map<String, Object> detail(String uid, String id) {
+    public MarketDetailVo detail(String uid, String id) {
         MarketItem item = requireViewable(uid, id);
         Map<String, String> names = authorNames(Set.of(item.getAuthorUid()));
-        Map<String, Object> m = view(item, installsOf(uid, Set.of(id)).get(id), names, uid);
-        m.put("description", item.getDescription());
-        if (MarketItem.TYPE_SKILL.equals(item.getItemType())) {
-            m.put("skillMd", readSkillMdFromPayload(item));
-            m.put("files", skillFiles(item));
-        } else {
-            m.put("configJson", prettyPayload(item));
-        }
-        if (MarketItem.TYPE_MCP.equals(item.getItemType())) {
-            enrichMcpViews(uid, List.of(m), List.of(item));
-        }
-        return m;
+        MarketItemVo base = view(item, installsOf(uid, Set.of(id)).get(id), names, uid);
+        MarketItemVo enriched = enrichMcpViews(uid, List.of(base), List.of(item)).get(0);
+        boolean skill = MarketItem.TYPE_SKILL.equals(item.getItemType());
+        return new MarketDetailVo(
+                enriched.id(), enriched.itemType(), enriched.itemKey(), enriched.name(), enriched.summary(),
+                enriched.tags(), enriched.version(), enriched.status(), enriched.online(),
+                enriched.installCount(), enriched.updateTime(), enriched.authorUid(), enriched.authorName(),
+                enriched.mine(), enriched.installed(), enriched.installedVersion(), enriched.hasUpdate(),
+                item.getDescription(),
+                skill ? readSkillMdFromPayload(item) : null,
+                skill ? skillFiles(item) : null,
+                skill ? null : prettyPayload(item),
+                enriched.url(), enriched.mcpType(), enriched.requiresAuth(), enriched.mcpState());
     }
 
     // ==================== 上架 ====================
@@ -488,7 +507,7 @@ public class MarketService {
      * 更新要求内容指纹真的变化，并且必须填写「这次改了什么」——装过的人会看到这段说明；
      * 只改卡片文案请走 {@link #updateMeta}，不会产生新版本。</p>
      */
-    public Map<String, Object> publish(String uid, String type, String ref,
+    public MarketItemVo publish(String uid, String type, String ref,
                                        String summary, String description, String tags, String version,
                                        String releaseNote) {
         String t = MarketCodecs.normalizeType(type);
@@ -604,7 +623,7 @@ public class MarketService {
      * 在 MCP 页自行补充）；条目统一 {@code author_uid=system}（平台官方），重复保存同名 = 更新同一条。
      */
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> publishMcp(String uid, Map<String, Object> body) {
+    public MarketItemVo publishMcp(String uid, Map<String, Object> body) {
         if (!isAdmin()) throw new BizException(403, "MCP 目录仅平台管理员可维护");
         String name = MarketCodecs.str(body, "name");
         String url = MarketCodecs.str(body, "url");
@@ -704,32 +723,47 @@ public class MarketService {
      * （installed 同名同址已装 &gt; name_conflict 同名不同址 &gt; quota_full 配额满 &gt; 可安装）。
      * 状态由后端随列表返回，前端不做本地猜测，避免多端口径不一致。
      */
-    private void enrichMcpViews(String uid, List<Map<String, Object>> views, List<MarketItem> items) {
+    private List<MarketItemVo> enrichMcpViews(String uid, List<MarketItemVo> views, List<MarketItem> items) {
         boolean hasMcp = items.stream().anyMatch(i -> MarketItem.TYPE_MCP.equals(i.getItemType()));
-        if (!hasMcp) return;
+        if (!hasMcp) return views;
         List<UserMcp> mine = userMcpMapper.selectList(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
                         .eq(UserMcp::getUid, uid));
         Map<String, String> mineUrlByName = new LinkedHashMap<>();
         for (UserMcp row : mine) mineUrlByName.put(row.getName(), row.getUrl());
+        List<MarketItemVo> out = new ArrayList<>(views.size());
         for (int i = 0; i < items.size(); i++) {
             MarketItem item = items.get(i);
-            if (!MarketItem.TYPE_MCP.equals(item.getItemType())) continue;
-            Map<String, Object> m = views.get(i);
+            MarketItemVo base = views.get(i);
+            if (!MarketItem.TYPE_MCP.equals(item.getItemType())) {
+                out.add(base);
+                continue;
+            }
             JSONObject payload;
             try {
                 payload = payloadJson(item);
             } catch (Exception e) {
                 // 载荷损坏不让整页炸：缺 url 的条目前端按「目录条目异常」展示，安装时 fail-loud
-                m.put("mcpState", "broken");
+                out.add(withMcp(base, null, null, null, "broken"));
                 continue;
             }
-            m.put("url", MarketCodecs.str(payload, "url"));
-            m.put("mcpType", McpServerRules.normalizeType(MarketCodecs.str(payload, "type")));
-            m.put("requiresAuth", Boolean.TRUE.equals(payload.get("requiresAuth")));
-            m.put("mcpState", MarketCodecs.mcpState(MarketCodecs.str(payload, "name"), MarketCodecs.str(payload, "url"),
-                    mineUrlByName, mine.size()));
+            out.add(withMcp(base,
+                    MarketCodecs.str(payload, "url"),
+                    McpServerRules.normalizeType(MarketCodecs.str(payload, "type")),
+                    Boolean.TRUE.equals(payload.get("requiresAuth")),
+                    MarketCodecs.mcpState(MarketCodecs.str(payload, "name"), MarketCodecs.str(payload, "url"),
+                            mineUrlByName, mine.size())));
         }
+        return out;
+    }
+
+    /** 把 MCP 专属四键补到行视图上（其余字段原样）。 */
+    private static MarketItemVo withMcp(MarketItemVo base, String url, String mcpType,
+                                        Boolean requiresAuth, String mcpState) {
+        return new MarketItemVo(base.id(), base.itemType(), base.itemKey(), base.name(), base.summary(),
+                base.tags(), base.version(), base.status(), base.online(), base.installCount(),
+                base.updateTime(), base.authorUid(), base.authorName(), base.mine(), base.installed(),
+                base.installedVersion(), base.hasUpdate(), url, mcpType, requiresAuth, mcpState);
     }
 
 
@@ -745,47 +779,52 @@ public class MarketService {
      *       同名同址拒绝重复安装、同名不同址拒绝静默覆盖，超限走每人 10 个的既有配额。</li>
      * </ul>
      */
-    public Map<String, Object> install(String uid, String id, boolean overwrite) {
+    public MarketInstallVo install(String uid, String id, boolean overwrite) {
         MarketItem item = requireVisible(uid, id);
         List<String> warnings = new ArrayList<>();
-        Map<String, Object> m;
+        MarketItemVo base;
+        String skillName = null;
+        String workflowId = null;
+        String workflowName = null;
+        String agentId = null;
+        String agentName = null;
+        String mcpName = null;
         switch (Objects.requireNonNullElse(item.getItemType(), MarketItem.TYPE_SKILL)) {
             case MarketItem.TYPE_SKILL -> {
                 Path zip = payloadOf(item);
                 UserSkillStore.InstalledSkill skill = skillStore.installZipFile(uid, zip,
                         null, overwrite, new LinkedHashSet<>(skillRepository.builtinNames()));
-                m = finishInstall(uid, item, overwrite
+                base = finishInstall(uid, item, overwrite
                         ? MarketInstallLog.ACTION_UPDATE : MarketInstallLog.ACTION_INSTALL);
-                m.put("skillName", skill.name());
+                skillName = skill.name();
             }
             case MarketItem.TYPE_WORKFLOW -> {
                 JSONObject payload = payloadJson(item);
                 Workflow wf = workflowService.create(
                         MarketCodecs.str(payload, "name"), MarketCodecs.str(payload, "description"), MarketCodecs.str(payload, "dsl"));
-                m = finishInstall(uid, item, MarketInstallLog.ACTION_COPY);
-                m.put("workflowId", wf.getId());
-                m.put("workflowName", wf.getName());
+                base = finishInstall(uid, item, MarketInstallLog.ACTION_COPY);
+                workflowId = wf.getId();
+                workflowName = wf.getName();
             }
             case MarketItem.TYPE_AGENT -> {
                 JSONObject payload = payloadJson(item);
                 Agent created = forkAgent(uid, payload, warnings);
-                m = finishInstall(uid, item, MarketInstallLog.ACTION_COPY);
-                m.put("agentId", created.getId());
-                m.put("agentName", created.getName());
+                base = finishInstall(uid, item, MarketInstallLog.ACTION_COPY);
+                agentId = created.getId();
+                agentName = created.getName();
             }
             case MarketItem.TYPE_MCP -> {
                 UserMcp row = installMcp(uid, item);
-                m = finishInstall(uid, item, MarketInstallLog.ACTION_INSTALL);
-                m.put("mcpName", row.getName());
+                base = finishInstall(uid, item, MarketInstallLog.ACTION_INSTALL);
+                mcpName = row.getName();
             }
             default -> throw new BizException("暂不支持该物品类型：" + item.getItemType());
         }
-        m.put("warnings", warnings);
-        return m;
+        return MarketInstallVo.of(base, skillName, workflowId, workflowName, agentId, agentName, mcpName, warnings);
     }
 
     /** 安装收尾：落安装记录（记当前指纹）+ 安装流水 + 计数 + 视图；失败路径不会走到这里（不留「装过」痕迹）。 */
-    private Map<String, Object> finishInstall(String uid, MarketItem item, String action) {
+    private MarketItemVo finishInstall(String uid, MarketItem item, String action) {
         installMapper.delete(new QueryWrapper<MarketInstall>()
                 .eq("uid", uid).eq("item_id", item.getId()));
         MarketInstall rec = new MarketInstall();
@@ -879,7 +918,7 @@ public class MarketService {
     // ==================== 管理：状态 / 删除 ====================
 
     /** 上架人/管理员：上下架。下架后列表不可见、安装被拒；已装副本不受影响。 */
-    public Map<String, Object> setStatus(String uid, String id, boolean online) {
+    public MarketItemVo setStatus(String uid, String id, boolean online) {
         MarketItem item = requireManageable(uid, id);
         itemMapper.update(null, new UpdateWrapper<MarketItem>()
                 .eq("id", id).set("status", online ? MarketItem.STATUS_ONLINE : MarketItem.STATUS_OFFLINE));
@@ -1123,29 +1162,29 @@ public class MarketService {
     }
 
     /** 列表/详情共用的视图：元信息 + mine/installed/hasUpdate 徽标。 */
-    private Map<String, Object> view(MarketItem item, MarketInstall install,
-                                     Map<String, String> authorNames, String uid) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", item.getId());
-        m.put("itemType", item.getItemType());
-        m.put("itemKey", item.getItemKey());
-        m.put("name", item.getName());
-        m.put("summary", item.getSummary());
-        m.put("tags", item.getTags() == null || item.getTags().isBlank()
-                ? List.of() : List.of(item.getTags().split(",")));
-        m.put("version", item.getVersion());
-        m.put("status", item.getStatus());
-        m.put("online", MarketItem.STATUS_ONLINE.equals(item.getStatus()));
-        m.put("installCount", item.getInstallCount() == null ? 0 : item.getInstallCount());
-        m.put("updateTime", item.getUpdateTime() == null ? null : item.getUpdateTime().toString());
-        m.put("authorUid", item.getAuthorUid());
-        m.put("authorName", authorNames.getOrDefault(item.getAuthorUid(), item.getAuthorUid()));
-        m.put("mine", uid != null && uid.equals(item.getAuthorUid()));
-        m.put("installed", install != null);
-        m.put("installedVersion", install == null ? null : install.getVersion());
-        // 「有更新」按内容指纹判定；指纹缺失（历史行/异常路径）退回版本号比对
-        m.put("hasUpdate", MarketCodecs.hasUpdate(item, install));
-        return m;
+    private MarketItemVo view(MarketItem item, MarketInstall install,
+                              Map<String, String> authorNames, String uid) {
+        return new MarketItemVo(
+                item.getId(),
+                item.getItemType(),
+                item.getItemKey(),
+                item.getName(),
+                item.getSummary(),
+                item.getTags() == null || item.getTags().isBlank()
+                        ? List.of() : List.of(item.getTags().split(",")),
+                item.getVersion(),
+                item.getStatus(),
+                MarketItem.STATUS_ONLINE.equals(item.getStatus()),
+                item.getInstallCount() == null ? 0 : item.getInstallCount(),
+                item.getUpdateTime() == null ? null : item.getUpdateTime().toString(),
+                item.getAuthorUid(),
+                authorNames.getOrDefault(item.getAuthorUid(), item.getAuthorUid()),
+                uid != null && uid.equals(item.getAuthorUid()),
+                install != null,
+                install == null ? null : install.getVersion(),
+                // 「有更新」按内容指纹判定；指纹缺失（历史行/异常路径）退回版本号比对
+                MarketCodecs.hasUpdate(item, install),
+                null, null, null, null);
     }
 
     /** 空串归一成 null（指纹缺失的统一表达）。 */

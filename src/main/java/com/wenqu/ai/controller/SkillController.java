@@ -11,6 +11,16 @@ import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.skill.SkillCommandService;
 import com.wenqu.ai.service.skill.SkillDownloadService;
 import com.wenqu.ai.service.skill.SkillQueryService;
+import com.wenqu.ai.vo.skill.SkillBatchResultVo;
+import com.wenqu.ai.vo.skill.SkillContentVo;
+import com.wenqu.ai.vo.skill.SkillDeleteVo;
+import com.wenqu.ai.vo.skill.SkillDetailVo;
+import com.wenqu.ai.vo.skill.SkillDisabledVo;
+import com.wenqu.ai.vo.skill.SkillFileContentVo;
+import com.wenqu.ai.vo.skill.SkillListVo;
+import com.wenqu.ai.vo.skill.SkillRowVo;
+import com.wenqu.ai.vo.skill.SkillStatsVo;
+import com.wenqu.ai.vo.skill.SkillVersionsVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * 技能（Skills）：清单 / 正文审阅 / 用户自助安装与管理。
@@ -51,7 +62,7 @@ public class SkillController {
             description = "内置 + 用户自装（+ 指定会话的沙盒工作区技能）；不含正文，同名只给生效那条")
     @Permission("skill:read")
     @GetMapping("/available")
-    public ResultJson available(@RequestParam(value = "sessionId", required = false) String sessionId) {
+    public ResultJson<List<SkillRowVo>> available(@RequestParam(value = "sessionId", required = false) String sessionId) {
         return queryService.available(sessionId);
     }
 
@@ -60,7 +71,7 @@ public class SkillController {
                     + "附带安装限制与页头统计条汇总")
     @Permission("skill:read")
     @GetMapping("/list")
-    public ResultJson list(@RequestParam(value = "sessionId", required = false) String sessionId) {
+    public ResultJson<SkillListVo> list(@RequestParam(value = "sessionId", required = false) String sessionId) {
         return queryService.list(sessionId);
     }
 
@@ -68,7 +79,7 @@ public class SkillController {
             description = "单条技能 30 天序列 + 最近触发会话（带标题反查）；抽屉「使用数据」Tab 数据源")
     @Permission("skill:read")
     @GetMapping("/stats")
-    public ResultJson statsEndpoint(@RequestParam("name") String name) {
+    public ResultJson<SkillStatsVo> statsEndpoint(@RequestParam("name") String name) {
         return queryService.statsEndpoint(name);
     }
 
@@ -76,7 +87,7 @@ public class SkillController {
             description = "元信息 + 正文（模型看到的同源正文）+ raw（用户自装技能的 SKILL.md 原文，编辑用）+ 文件清单")
     @Permission("skill:read")
     @GetMapping("/detail")
-    public ResultJson detail(@RequestParam("name") String name,
+    public ResultJson<SkillDetailVo> detail(@RequestParam("name") String name,
                              @RequestParam(value = "sessionId", required = false) String sessionId) {
         return queryService.detail(name, sessionId);
     }
@@ -85,7 +96,7 @@ public class SkillController {
             description = "按名取 SKILL.md 正文（含已停用的那条）；与模型本轮吃到的那份同源")
     @Permission("skill:read")
     @GetMapping("/content")
-    public ResultJson content(@RequestParam("name") String name,
+    public ResultJson<SkillContentVo> content(@RequestParam("name") String name,
                               @RequestParam(value = "sessionId", required = false) String sessionId) {
         return queryService.content(name, sessionId);
     }
@@ -93,7 +104,7 @@ public class SkillController {
     @Operation(summary = "技能文件正文", description = "用户自装技能目录下的文本文件（references/scripts 等），供详情页预览")
     @Permission("skill:read")
     @GetMapping("/file")
-    public ResultJson file(@RequestParam("name") String name,
+    public ResultJson<SkillFileContentVo> file(@RequestParam("name") String name,
                            @RequestParam("path") String path) {
         return queryService.file(name, path);
     }
@@ -103,7 +114,7 @@ public class SkillController {
     @Operation(summary = "新建技能", description = "body: {name, description, content, overwrite?, category?}；落到当前账号的 uid 级技能目录")
     @Permission("skill:write")
     @PostMapping
-    public ResultJson create(@RequestBody SkillCreateRequest body) {
+    public ResultJson<SkillRowVo> create(@RequestBody SkillCreateRequest body) {
         return commandService.create(body);
     }
 
@@ -111,7 +122,7 @@ public class SkillController {
             description = "body: {url, name?, overwrite?}；仅 http/https 的 SKILL.md 原文（须含 frontmatter），来源域名白名单见系统设置")
     @Permission("skill:write")
     @PostMapping("/install")
-    public ResultJson install(@RequestBody SkillInstallRequest body) {
+    public ResultJson<SkillRowVo> install(@RequestBody SkillInstallRequest body) {
         return commandService.install(body);
     }
 
@@ -119,7 +130,7 @@ public class SkillController {
             description = "multipart: file（含 SKILL.md，可带 references/scripts）+ name? + overwrite?；逐条目做路径与体积校验")
     @Permission("skill:write")
     @PostMapping("/install/zip")
-    public ResultJson installZip(@RequestParam("file") MultipartFile file,
+    public ResultJson<SkillRowVo> installZip(@RequestParam("file") MultipartFile file,
                                  @RequestParam(value = "name", required = false) String name,
                                  @RequestParam(value = "overwrite", required = false, defaultValue = "false") boolean overwrite) {
         return commandService.installZip(file, name, overwrite);
@@ -130,21 +141,21 @@ public class SkillController {
     @Operation(summary = "编辑技能", description = "body: {description?, content, category?}；只能改自己安装的技能，技能名不可改；旧版自动留快照")
     @Permission("skill:write")
     @PutMapping("/{name}")
-    public ResultJson update(@PathVariable("name") String name, @RequestBody SkillUpdateRequest body) {
+    public ResultJson<SkillRowVo> update(@PathVariable("name") String name, @RequestBody SkillUpdateRequest body) {
         return commandService.update(name, body);
     }
 
     @Operation(summary = "版本历史", description = "编辑/覆盖前自动留存的 SKILL.md 快照列表（新→旧，最多 20 份）")
     @Permission("skill:read")
     @GetMapping("/{name}/versions")
-    public ResultJson versions(@PathVariable("name") String name) {
+    public ResultJson<SkillVersionsVo> versions(@PathVariable("name") String name) {
         return queryService.versions(name);
     }
 
     @Operation(summary = "回滚版本", description = "body: {ts}；把 SKILL.md 写回指定快照（当前内容先留新快照，附属文件不动）")
     @Permission("skill:write")
     @PostMapping("/{name}/rollback")
-    public ResultJson rollback(@PathVariable("name") String name, @RequestBody SkillRollbackRequest body) {
+    public ResultJson<SkillRowVo> rollback(@PathVariable("name") String name, @RequestBody SkillRollbackRequest body) {
         return commandService.rollback(name, body);
     }
 
@@ -152,21 +163,21 @@ public class SkillController {
             description = "body: {names: [技能名], action: disable|enable|delete}；逐项校验归属与可操作性，返回逐项结果")
     @Permission("skill:write")
     @PostMapping("/batch")
-    public ResultJson batch(@RequestBody SkillBatchRequest body) {
+    public ResultJson<SkillBatchResultVo> batch(@RequestBody SkillBatchRequest body) {
         return commandService.batch(body);
     }
 
     @Operation(summary = "删除技能", description = "只能删自己安装的技能；内置技能只读，工作区技能随会话走")
     @Permission("skill:delete")
     @DeleteMapping("/{name}")
-    public ResultJson delete(@PathVariable("name") String name) {
+    public ResultJson<SkillDeleteVo> delete(@PathVariable("name") String name) {
         return commandService.delete(name);
     }
 
     @Operation(summary = "启用/停用技能", description = "body: {\"disabled\": true}；个人级停用，只影响自己；内置技能只能停用不能覆盖")
     @Permission("skill:write")
     @PutMapping("/{name}/disabled")
-    public ResultJson disabled(@PathVariable("name") String name, @RequestBody SkillDisabledRequest body) {
+    public ResultJson<SkillDisabledVo> disabled(@PathVariable("name") String name, @RequestBody SkillDisabledRequest body) {
         return commandService.disabled(name, body);
     }
 
