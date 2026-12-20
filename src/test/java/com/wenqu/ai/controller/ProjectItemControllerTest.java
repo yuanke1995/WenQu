@@ -2,6 +2,10 @@ package com.wenqu.ai.controller;
 
 import com.wenqu.ai.model.ProjectItem;
 import com.wenqu.ai.service.ProjectFileService;
+import com.wenqu.ai.service.project.ProjectCommandService;
+import com.wenqu.ai.service.project.ProjectDownloadService;
+import com.wenqu.ai.service.project.ProjectQueryService;
+import com.wenqu.ai.service.project.ProjectViewAssembler;
 import com.wenqu.ai.service.ProjectItemService;
 import com.wenqu.ai.service.ProjectService;
 import com.wenqu.ai.util.RequestUser;
@@ -42,10 +46,13 @@ class ProjectItemControllerTest {
         ProjectService projectService = mock(ProjectService.class);
         ProjectFileService fileService = mock(ProjectFileService.class);
         itemService = mock(ProjectItemService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new ProjectController(
-                projectService, fileService, itemService,
-                mock(com.wenqu.ai.executor.ExecutorService.class),
-                mock(com.wenqu.ai.executor.ExecutorRegistry.class))).build();
+        ProjectViewAssembler view = new ProjectViewAssembler(
+                projectService, mock(com.wenqu.ai.executor.ExecutorRegistry.class));
+        ProjectQueryService query = new ProjectQueryService(projectService, fileService, itemService, view);
+        ProjectCommandService command = new ProjectCommandService(projectService, fileService, itemService,
+                mock(com.wenqu.ai.executor.ExecutorService.class), view);
+        ProjectDownloadService download = new ProjectDownloadService(fileService);
+        mvc = MockMvcBuilders.standaloneSetup(new ProjectController(query, command, download)).build();
     }
 
     @AfterEach

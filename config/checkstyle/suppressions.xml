@@ -117,7 +117,6 @@
     <suppress files="[\\/]controller[\\/]McpController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]MenuController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]OpsController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
-    <suppress files="[\\/]controller[\\/]ProjectController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ProviderController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]RoleController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]SandboxController\.java\z" checks="ClassFanOutComplexity"/>
@@ -332,7 +331,7 @@
     <suppress id="FullyQualifiedFieldType" files="(?:ChatMessageGroupController|ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSessionOverrideController|ChatSessionStateController|ChatShareController|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher|ConfigController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DeepController|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseController|KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpsCheckupService)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:OpsController|OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectController|ProjectService|ProviderController|ProviderReferenceReplaceService|QaController|RbacSeedRunner)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:OpsController|OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderController|ProviderReferenceReplaceService|QaController|RbacSeedRunner)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:RoleController|RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionService|SessionWorkspaceService|ShareController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:SubAgentBranchRuntime|TeamController|TenantController|TenantOpenInviteService|TenantService|TraceController|UsageStatsController|UsageStatsService|UserContextInterceptor|UserController|WebPushController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:WebSearchTools|WenquAgentxTools|WenquSkillRepository|WenquTeamGateway|WorkflowEngine)\.java"/>
