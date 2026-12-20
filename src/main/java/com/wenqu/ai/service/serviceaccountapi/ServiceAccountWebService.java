@@ -7,6 +7,9 @@ import com.wenqu.ai.dto.ServiceAccountUpdateRequest;
 import com.wenqu.ai.model.ServiceAccount;
 import com.wenqu.ai.service.ServiceAccountService;
 import com.wenqu.ai.service.UserRoleService;
+import com.wenqu.ai.vo.serviceaccount.ServiceAccountCreatedVo;
+import com.wenqu.ai.vo.serviceaccount.ServiceAccountTokenVo;
+import com.wenqu.ai.vo.serviceaccount.ServiceAccountVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,25 +26,21 @@ public class ServiceAccountWebService {
     private final ServiceAccountService serviceAccountService;
     private final UserRoleService userRoleService;
 
-    public ResultJson list() {
+    public ResultJson<List<ServiceAccountVo>> list() {
         return ResultJson.ok(serviceAccountService.list());
     }
 
-    public ResultJson create(ServiceAccountCreateRequest body) {
+    public ResultJson<ServiceAccountCreatedVo> create(ServiceAccountCreateRequest body) {
         List<String> roles = strList(body == null ? null : body.getRoles());
         LocalDateTime expireAt = parseTime(body == null ? null : body.getExpireAt());
         Object[] r = serviceAccountService.create(str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()), roles, expireAt);
         ServiceAccount acc = (ServiceAccount) r[0];
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", acc.getId());
-        out.put("name", acc.getName());
-        out.put("token", String.valueOf(r[1]));
-        out.put("tokenHint", "明文只此一次：立即保存，关闭后只能轮换重发");
-        return ResultJson.ok(out, "已创建");
+        return ResultJson.ok(new ServiceAccountCreatedVo(acc.getId(), acc.getName(), String.valueOf(r[1]),
+                "明文只此一次：立即保存，关闭后只能轮换重发"), "已创建");
     }
 
-    public ResultJson update(String id, ServiceAccountUpdateRequest body) {
+    public ResultJson<String> update(String id, ServiceAccountUpdateRequest body) {
         boolean touchExpire = body != null && body.isExpireAtPresent();
         Object status = body == null ? null : body.getStatus();
         serviceAccountService.update(id, str(body == null ? null : body.getName()),
@@ -51,16 +50,16 @@ public class ServiceAccountWebService {
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson rotate(String id) {
-        return ResultJson.ok(Map.of("token", serviceAccountService.rotateToken(id)), "已轮换");
+    public ResultJson<ServiceAccountTokenVo> rotate(String id) {
+        return ResultJson.ok(new ServiceAccountTokenVo(serviceAccountService.rotateToken(id)), "已轮换");
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<String> delete(String id) {
         serviceAccountService.delete(id);
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson roles(String id) {
+    public ResultJson<List<String>> roles(String id) {
         return ResultJson.ok(userRoleService.rolesOf(ServiceAccountService.UID_PREFIX + id));
     }
 

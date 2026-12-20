@@ -1,8 +1,5 @@
 package com.wenqu.ai.service.apikeyapi;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ApiKeyCreateRequest;
 import com.wenqu.ai.dto.ApiKeyScopesRequest;
@@ -14,12 +11,23 @@ import com.wenqu.ai.openapi.OpenApiRegistry;
 import com.wenqu.ai.service.ApiKeyService;
 import com.wenqu.ai.service.openapi.OpenApiFunnelService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;
+import com.wenqu.ai.vo.apikey.ApiKeyIdVo;
+import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRevealVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRotatedVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRowVo;
+import com.wenqu.ai.vo.apikey.ApiKeyScopesSetVo;
+import com.wenqu.ai.vo.apikey.ApiKeyScopesVo;
+import com.wenqu.ai.vo.apikey.ApiKeyToggleVo;
+import com.wenqu.ai.vo.apikey.ApiKeyUpdateVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +43,7 @@ public class ApiKeyWebService {
     private final OpenApiRegistry openApiRegistry;
     private final OpenApiFunnelService funnelService;
 
-    public ResultJson list() {
-        List<?> rows = apiKeyService.list();
+    public ResultJson<List<ApiKeyRowVo>> list() {
         Map<String, Map<String, Object>> usage = new LinkedHashMap<>();
         try {
             for (Map<String, Object> r : usageLogMapper.statApiKeyUsage(
@@ -47,72 +54,70 @@ public class ApiKeyWebService {
         } catch (Exception e) {
             log.warn("[API-KEY] 用量小计聚合失败（列表照常返回）: {}", e.getMessage());
         }
-        JSONArray out = new JSONArray();
-        for (Object row : rows) {
-            JSONObject o = (JSONObject) JSON.toJSON(row);
-            Object id = o.get("id");
-            Map<String, Object> u = id == null ? null : usage.get(String.valueOf(id));
-            o.put("usage30dCalls", u == null ? 0 : ((Number) u.getOrDefault("c", 0)).intValue());
-            o.put("usage30dTokens", u == null ? 0L : ((Number) u.getOrDefault("t", 0L)).longValue());
-            out.add(o);
+        List<ApiKeyRowVo> out = new ArrayList<>();
+        for (ApiKeyRowVo row : apiKeyService.list()) {
+            Map<String, Object> u = row.id() == null ? null : usage.get(row.id());
+            out.add(new ApiKeyRowVo(row.id(), row.name(), row.keyPrefix(), row.disabled(), row.scopes(),
+                    row.mcpEnabled(), row.expired(), row.expireAt(), row.lastUsedAt(), row.actAsUid(),
+                    row.createdBy(), row.createTime(),
+                    u == null ? 0 : ((Number) u.getOrDefault("c", 0)).intValue(),
+                    u == null ? 0L : ((Number) u.getOrDefault("t", 0L)).longValue()));
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson create(ApiKeyCreateRequest body) {
+    public ResultJson<ApiKeyCreatedVo> create(ApiKeyCreateRequest body) {
         String name = str(body == null ? null : body.getName());
         LocalDateTime expireAt = parseExpire(str(body == null ? null : body.getExpireAt()));
         List<String> scopes = ApiKeyService.normalizeScopes(body == null ? null : body.getScopes());
         return ResultJson.ok(apiKeyService.create(name, expireAt, RequestUser.uid(), scopes));
     }
 
-    public ResultJson setScopes(String id, ApiKeyScopesRequest body) {
+    public ResultJson<ApiKeyScopesSetVo> setScopes(String id, ApiKeyScopesRequest body) {
         List<String> scopes = ApiKeyService.normalizeScopes(body == null ? null : body.getScopes());
         apiKeyService.updateScopes(id, scopes);
-        return ResultJson.ok(Map.of("id", id, "scopes",
+        return ResultJson.ok(new ApiKeyScopesSetVo(id,
                 scopes == null || scopes.isEmpty() ? ApiKeyService.DEFAULT_SCOPES : scopes));
     }
 
-    public ResultJson scopes() {
-        return ResultJson.ok(Map.of(
-                "all", ApiKeyService.ALL_SCOPES,
-                "default", ApiKeyService.DEFAULT_SCOPES,
-                "endpoints", openApiRegistry.scopeEndpoints()));
+    public ResultJson<ApiKeyScopesVo> scopes() {
+        return ResultJson.ok(new ApiKeyScopesVo(ApiKeyService.ALL_SCOPES, ApiKeyService.DEFAULT_SCOPES,
+                openApiRegistry.scopeEndpoints()));
     }
 
-    public ResultJson reveal(String id) {
-        return ResultJson.ok(Map.of("apiKey", apiKeyService.reveal(id)));
+    public ResultJson<ApiKeyRevealVo> reveal(String id) {
+        return ResultJson.ok(new ApiKeyRevealVo(apiKeyService.reveal(id)));
     }
 
-    public ResultJson update(String id, ApiKeyUpdateRequest body) {
+    public ResultJson<ApiKeyUpdateVo> update(String id, ApiKeyUpdateRequest body) {
         String name = body == null ? null : body.getName();
         if (name == null || name.isBlank()) throw new BizException("名称不能为空");
         apiKeyService.updateInfo(id, name.trim(), parseExpire(body.getExpireAt()));
-        return ResultJson.ok(Map.of("id", id, "name", name.trim()));
+        return ResultJson.ok(new ApiKeyUpdateVo(id, name.trim()));
     }
 
-    public ResultJson setDisabled(String id, ApiKeyToggleRequest body) {
+    public ResultJson<ApiKeyToggleVo> setDisabled(String id, ApiKeyToggleRequest body) {
         boolean disabled = body != null && Boolean.TRUE.equals(body.getDisabled());
         apiKeyService.setDisabled(id, disabled);
-        return ResultJson.ok(Map.of("id", id, "disabled", disabled));
+        return ResultJson.ok(new ApiKeyToggleVo(id, disabled, null));
     }
 
-    public ResultJson setMcpEnabled(String id, ApiKeyToggleRequest body) {
+    public ResultJson<ApiKeyToggleVo> setMcpEnabled(String id, ApiKeyToggleRequest body) {
         boolean enabled = body != null && Boolean.TRUE.equals(body.getMcpEnabled());
         apiKeyService.setMcpEnabled(id, enabled);
-        return ResultJson.ok(Map.of("id", id, "mcpEnabled", enabled));
+        return ResultJson.ok(new ApiKeyToggleVo(id, null, enabled));
     }
 
-    public ResultJson rotate(String id) {
+    public ResultJson<ApiKeyRotatedVo> rotate(String id) {
         return ResultJson.ok(apiKeyService.rotate(id));
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<ApiKeyIdVo> delete(String id) {
         apiKeyService.delete(id);
-        return ResultJson.ok(Map.of("id", id));
+        return ResultJson.ok(new ApiKeyIdVo(id));
     }
 
-    public ResultJson insights(int days) {
+    public ResultJson<ApiKeyInsightsVo> insights(int days) {
         return ResultJson.ok(funnelService.insights(days));
     }
 

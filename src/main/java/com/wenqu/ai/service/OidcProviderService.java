@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.mapper.IdentityProviderMapper;
 import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.vo.auth.PublicProviderVo;
 import com.wenqu.ai.model.OidcProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -78,19 +79,16 @@ public class OidcProviderService {
     // ==================== 查询 ====================
 
     /** 登录页公开清单：仅 enabled 且配置完整的认证源，只回 {id, name}（不含任何敏感字段） */
-    public List<Map<String, Object>> listPublic() {
+    public List<PublicProviderVo> listPublic() {
         List<IdentityProvider> all = mapper.selectList(new LambdaQueryWrapper<IdentityProvider>()
                 .eq(IdentityProvider::getType, "oidc")
                 .eq(IdentityProvider::getEnabled, 1)
                 .orderByAsc(IdentityProvider::getSortOrder));
-        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        List<PublicProviderVo> out = new java.util.ArrayList<>();
         for (IdentityProvider row : all) {
             OidcProvider p = toView(row);
             if (!configured(p)) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", p.getId());
-            m.put("name", p.getName());
-            out.add(m);
+            out.add(new PublicProviderVo(p.getId(), p.getName()));
         }
         return out;
     }

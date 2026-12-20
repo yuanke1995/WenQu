@@ -9,6 +9,15 @@ import com.wenqu.ai.mapper.DepartmentMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Department;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.org.DepartmentVo;
+import com.wenqu.ai.vo.user.IdentityBindingVo;
+import com.wenqu.ai.vo.user.MemberOverviewVo;
+import com.wenqu.ai.vo.user.UserBatchFailureVo;
+import com.wenqu.ai.vo.user.UserBatchVo;
+import com.wenqu.ai.vo.user.UserCreatedVo;
+import com.wenqu.ai.vo.user.UserPageVo;
+import com.wenqu.ai.vo.user.UserPreferenceVo;
+import com.wenqu.ai.vo.user.UserRowVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -80,13 +89,20 @@ public class OrgService {
         com.wenqu.ai.util.TenantContext.asPlatformIfSuper(body);
     }
 
-    public List<Department> listDepartments() {
+    public List<DepartmentVo> listDepartments() {
         return departmentMapper.selectList(
-                new LambdaQueryWrapper<Department>().orderByAsc(Department::getName));
+                        new LambdaQueryWrapper<Department>().orderByAsc(Department::getName))
+                .stream().map(OrgService::deptVo).toList();
+    }
+
+    /** 部门实体 → 视图。 */
+    private static DepartmentVo deptVo(Department d) {
+        return new DepartmentVo(d.getId(), d.getName(), d.getDescription(), d.getParentId(),
+                d.getDeleted(), d.getCreateTime(), d.getUpdateTime());
     }
 
     /** 新建部门（树形：parentId 空=根；父须存在） */
-    public Department createDepartment(String name, String description, String parentId) {
+    public DepartmentVo createDepartment(String name, String description, String parentId) {
         String n = normalizeName(name, "部门名称");
         ensureDeptNameUnique(n, null);
         Department d = new Department();
@@ -95,7 +111,7 @@ public class OrgService {
         d.setDescription(trimOrNull(description));
         departmentMapper.insert(d);
         audit.record("[AUDIT] 新建部门 id={} name={} parent={}", d.getId(), n, d.getParentId());
-        return d;
+        return deptVo(d);
     }
 
     /** 修改部门：父级变更做环检测（父不能是自己或自己的后代） */
@@ -142,7 +158,7 @@ public class OrgService {
      * 用户列表（含多角色）：User 全字段 + {@code roles}（角色集，多角色数据源）+
      * {@code role}（主角色，管理员优先——前端单角色展示的兼容口径）。
      */
-    public List<java.util.Map<String, Object>> listUsersWithRoles() {
+    public List<UserRowVo> listUsersWithRoles() {
         // 平台级（superadmin）看得到全部租户的成员：把成员挪进别的租户之后，
         // 若名单也按本租户过滤，就再也没有入口把他改回来——管理动作不能留这种死路。
         // 只放开这份名单，其它数据列表仍按本人租户过滤（跨租户读别人的知识库/会话不是管理成员所需）。
@@ -152,14 +168,10 @@ public class OrgService {
         return listUsersWithRolesScoped();
     }
 
-    private List<java.util.Map<String, Object>> listUsersWithRolesScoped() {
-        List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+    private List<UserRowVo> listUsersWithRolesScoped() {
+        List<UserRowVo> out = new java.util.ArrayList<>();
         for (User u : listUsers()) {
-            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>(
-                    objectMapper.convertValue(u, java.util.Map.class));
             List<String> roles = userRoleService.rolesOf(u.getUid());
-            m.put("roles", roles);
-            m.put("role", roles.isEmpty() ? "user" : roles.get(0));
             // D-5：IdP 授予的明细（role_code → granted_by）——成员页据此把组映射角色置灰
             //（界面一直写着「组映射授予的角色在成员管理中不可改」，此前没实现：勾了也勾不动 IdP 行，
             // 表现为静默无效）。enabledRoles 取启用角色全集，与 roles 对齐口径。
@@ -169,17 +181,25 @@ public class OrgService {
                             .eq(com.wenqu.ai.model.UserRole::getUid, u.getUid()))) {
                 roleSources.put(ur.getRoleCode(), ur.getGrantedBy());
             }
-            m.put("roleSources", roleSources);
             // 身份来源（统一身份表）：成员管理「单点登录」列与解绑判定的数据源
-            List<java.util.Map<String, Object>> ids = new java.util.ArrayList<>();
+            List<IdentityBindingVo> ids = new java.util.ArrayList<>();
             for (var i : identityService.listOf(u.getUid())) {
-                ids.add(java.util.Map.of("providerId", (Object) i.getProviderId(),
-                        "externalId", (Object) i.getExternalId()));
+                ids.add(new IdentityBindingVo(i.getProviderId(), i.getExternalId()));
             }
-            m.put("identities", ids);
-            out.add(m);
+            out.add(userRow(u, roles, roleSources, null, ids));
         }
         return out;
+    }
+
+    /** 成员行装配（实体全字段 + 角色/来源/临期/身份）。 */
+    private static UserRowVo userRow(User u, List<String> roles, java.util.Map<String, String> roleSources,
+                                     java.util.Map<String, String> roleExpires, List<IdentityBindingVo> identities) {
+        return new UserRowVo(
+                u.getUid(), u.getUsername(), u.getEmail(), u.getDepartmentId(), u.getTenantId(),
+                u.getStatus(), u.getLoginFailCount(), u.getLockedUntil(), u.getTokenEpoch(),
+                u.getLastLoginTime(), u.getDefaultModel(), u.getMemoryEnabled(), u.getAvatar(),
+                u.getMenuPref(), u.getCreateTime(), u.getUpdateTime(),
+                roles, roles.isEmpty() ? "user" : roles.get(0), roleSources, roleExpires, identities);
     }
 
     /** 分页单页上限（前端可选 20/50/100；截住是防有人拿 size 参数把全表再捞一遍） */
@@ -194,9 +214,9 @@ public class OrgService {
      *
      * @return {@code {total, items, page, size}}，items 字段口径与 {@code /user/list} 一致
      */
-    public java.util.Map<String, Object> pageUsers(String keyword, String departmentId, Integer status,
-                                                   Boolean locked, Integer minFail, Integer inactiveDays,
-                                                   Boolean loggedInToday, int page, int size) {
+    public UserPageVo pageUsers(String keyword, String departmentId, Integer status,
+                                Boolean locked, Integer minFail, Integer inactiveDays,
+                                Boolean loggedInToday, int page, int size) {
         return pageUsers(keyword, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
                 null, null, page, size);
     }
@@ -208,10 +228,10 @@ public class OrgService {
      * <p>这两个维度落在关联表上（c_ai_user_identity / c_ai_user_role），走子查询而非把 uid 全量拉回内存
      * 再 IN 过滤——成员到万级时 IN 列表会撑爆 SQL 长度。
      */
-    public java.util.Map<String, Object> pageUsers(String keyword, String departmentId, Integer status,
-                                                   Boolean locked, Integer minFail, Integer inactiveDays,
-                                                   Boolean loggedInToday, String authSource, String roleSource,
-                                                   int page, int size) {
+    public UserPageVo pageUsers(String keyword, String departmentId, Integer status,
+                                Boolean locked, Integer minFail, Integer inactiveDays,
+                                Boolean loggedInToday, String authSource, String roleSource,
+                                int page, int size) {
         return pageUsers(keyword, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
                 authSource, roleSource, false, page, size);
     }
@@ -223,10 +243,10 @@ public class OrgService {
      * <p>这两个维度落在关联表上（c_ai_user_identity / c_ai_user_role），走子查询而非把 uid 全量拉回内存
      * 再 IN 过滤——成员到万级时 IN 列表会撑爆 SQL 长度。
      */
-    public java.util.Map<String, Object> pageUsers(String keyword, String departmentId, Integer status,
-                                                   Boolean locked, Integer minFail, Integer inactiveDays,
-                                                   Boolean loggedInToday, String authSource, String roleSource,
-                                                   boolean unassigned, int page, int size) {
+    public UserPageVo pageUsers(String keyword, String departmentId, Integer status,
+                                Boolean locked, Integer minFail, Integer inactiveDays,
+                                Boolean loggedInToday, String authSource, String roleSource,
+                                boolean unassigned, int page, int size) {
         // 平台级看全部租户的成员，与 listUsersWithRoles 同一口径（跨租户挪人后不能没有找回入口）
         if (com.wenqu.ai.util.RequestUser.superadmin()) {
             return com.wenqu.ai.util.TenantContext.asPlatform(
@@ -284,10 +304,10 @@ public class OrgService {
         return w;
     }
 
-    private java.util.Map<String, Object> pageUsersScoped(String keyword, String departmentId, Integer status,
-                                                          Boolean locked, Integer minFail, Integer inactiveDays,
-                                                          Boolean loggedInToday, String authSource, String roleSource,
-                                                          boolean unassigned, int page, int size) {
+    private UserPageVo pageUsersScoped(String keyword, String departmentId, Integer status,
+                                       Boolean locked, Integer minFail, Integer inactiveDays,
+                                       Boolean loggedInToday, String authSource, String roleSource,
+                                       boolean unassigned, int page, int size) {
         int p = Math.max(1, page);
         int s = Math.min(PAGE_MAX_SIZE, Math.max(1, size));
         LambdaQueryWrapper<User> w = buildMemberQuery(keyword, departmentId, status, locked, minFail,
@@ -302,13 +322,9 @@ public class OrgService {
         // 角色行一次取回（逐人查就是 20 次查询/页）
         var roleRows = userRoleService.roleRowsOfUids(uids);
 
-        List<java.util.Map<String, Object>> items = new java.util.ArrayList<>();
+        List<UserRowVo> items = new java.util.ArrayList<>();
         for (User u : pg.getRecords()) {
-            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>(
-                    objectMapper.convertValue(u, java.util.Map.class));
             List<String> roles = userRoleService.rolesOf(u.getUid());
-            m.put("roles", roles);
-            m.put("role", roles.isEmpty() ? "user" : roles.get(0));
             // D-5：IdP 授予的明细（role_code → granted_by）——成员页据此把组映射角色置灰
             //（界面一直写着「组映射授予的角色在成员管理中不可改」，此前没实现：勾了也勾不动 IdP 行，
             // 表现为静默无效）。enabledRoles 取启用角色全集，与 roles 对齐口径。
@@ -322,24 +338,13 @@ public class OrgService {
                     roleExpires.put(ur.getRoleCode(), ur.getExpireAt().toString());
                 }
             }
-            m.put("roleSources", roleSources);
-            m.put("roleExpires", roleExpires);
-            List<java.util.Map<String, Object>> ids = new java.util.ArrayList<>();
+            List<IdentityBindingVo> ids = new java.util.ArrayList<>();
             for (var i : identities.getOrDefault(u.getUid(), List.of())) {
-                java.util.Map<String, Object> one = new java.util.LinkedHashMap<>();
-                one.put("providerId", i.getProviderId());
-                one.put("externalId", i.getExternalId());
-                ids.add(one);
+                ids.add(new IdentityBindingVo(i.getProviderId(), i.getExternalId()));
             }
-            m.put("identities", ids);
-            items.add(m);
+            items.add(userRow(u, roles, roleSources, roleExpires, ids));
         }
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("total", pg.getTotal());
-        out.put("items", items);
-        out.put("page", p);
-        out.put("size", s);
-        return out;
+        return new UserPageVo(pg.getTotal(), items, p, s);
     }
 
     /**
@@ -352,16 +357,13 @@ public class OrgService {
      * @param action {@code setDepartment} / {@code addRoles} / {@code setStatus}
      * @return {@code {succeeded:[uid...], failed:[{uid, reason}]}}
      */
-    public java.util.Map<String, Object> batchUsers(String action, List<String> uids,
-                                                    String departmentId, List<String> addRoles, Integer status,
-                                                    boolean onlyIfBlank) {
+    public UserBatchVo batchUsers(String action, List<String> uids,
+                                  String departmentId, List<String> addRoles, Integer status,
+                                  boolean onlyIfBlank) {
         List<String> succeeded = new ArrayList<>();
-        List<java.util.Map<String, Object>> failed = new ArrayList<>();
+        List<UserBatchFailureVo> failed = new ArrayList<>();
         if (uids == null || uids.isEmpty()) {
-            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-            out.put("succeeded", succeeded);
-            out.put("failed", failed);
-            return out;
+            return new UserBatchVo(succeeded, failed);
         }
         // 动作名统一小写比对（前端可能传驼峰）
         String act = action == null ? "" : action.trim().toLowerCase();
@@ -371,16 +373,11 @@ public class OrgService {
                 applyBatchOne(act, uid.trim(), departmentId, addRoles, status, onlyIfBlank);
                 succeeded.add(uid.trim());
             } catch (Exception e) {
-                java.util.Map<String, Object> one = new java.util.LinkedHashMap<>();
-                one.put("uid", uid.trim());
-                one.put("reason", e.getMessage() == null ? "操作失败" : e.getMessage());
-                failed.add(one);
+                failed.add(new UserBatchFailureVo(uid.trim(),
+                        e.getMessage() == null ? "操作失败" : e.getMessage()));
             }
         }
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("succeeded", succeeded);
-        out.put("failed", failed);
-        return out;
+        return new UserBatchVo(succeeded, failed);
     }
 
     /**
@@ -499,7 +496,7 @@ public class OrgService {
         var roleRows = userRoleService.roleRowsOfUids(uids);
         // 部门名映射（导出里给名字而不是 id）
         java.util.Map<String, String> deptNames = new java.util.LinkedHashMap<>();
-        for (Department d : listDepartments()) deptNames.put(d.getId(), d.getName());
+        for (DepartmentVo d : listDepartments()) deptNames.put(d.id(), d.name());
 
         w.write("登录账号,昵称,部门,角色,角色来源,认证方式,状态,最近登录\n");
         long n = 0;
@@ -555,7 +552,7 @@ public class OrgService {
      *   <li>认证方式分布中「本地账号」= 没有任何外部身份绑定（不能靠总数减，重复绑定会算错）。</li>
      * </ul>
      */
-    public java.util.Map<String, Object> memberOverview() {
+    public MemberOverviewVo memberOverview() {
         // 平台级看全部租户的成员，与 listUsersWithRoles / pageUsers 同一口径
         if (com.wenqu.ai.util.RequestUser.superadmin()) {
             return com.wenqu.ai.util.TenantContext.asPlatform(this::memberOverviewScoped);
@@ -563,12 +560,11 @@ public class OrgService {
         return memberOverviewScoped();
     }
 
-    private java.util.Map<String, Object> memberOverviewScoped() {
+    private MemberOverviewVo memberOverviewScoped() {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         java.time.LocalDateTime todayStart = java.time.LocalDate.now().atStartOfDay();
         java.time.LocalDateTime inactiveCutoff = now.minusDays(30);
 
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
         // 规模与风险：一次聚合算完，不为凑几个数字发六七个请求
         java.util.Map<String, Object> stats = null;
         try {
@@ -576,34 +572,42 @@ public class OrgService {
         } catch (Exception e) {
             log.warn("[MEMBER] 成员概览统计失败（前端降级显示「—」）: {}", e.getMessage());
         }
-        long total = num(stats, "total");
-        out.put("total", total);
-        out.put("active", num(stats, "active"));
-        out.put("disabled", num(stats, "disabled"));
-        out.put("unassignedDept", num(stats, "unassigned"));
-        out.put("loggedInToday", num(stats, "loggedInToday"));
-        out.put("inactive30d", num(stats, "inactive30d"));
-        out.put("locked", num(stats, "locked"));
 
         // 在途邀请：只算还能用的（有效且未过期未用尽）
+        long pendingInvites;
         try {
-            out.put("pendingInvites", tenantInviteService.countPending());
+            pendingInvites = tenantInviteService.countPending();
         } catch (Exception e) {
             log.warn("[MEMBER] 在途邀请数统计失败: {}", e.getMessage());
-            out.put("pendingInvites", 0L);
+            pendingInvites = 0L;
         }
         // 临期授权：7 天内到期的角色行
+        long expiringGrants;
         try {
-            out.put("expiringGrants", userRoleService.expiringWithinDays(7).size());
+            expiringGrants = userRoleService.expiringWithinDays(7).size();
         } catch (Exception e) {
             log.warn("[MEMBER] 临期授权数统计失败: {}", e.getMessage());
-            out.put("expiringGrants", 0L);
+            expiringGrants = 0L;
         }
-        // 认证方式分布：local + 各认证源
+        return new MemberOverviewVo(
+                num(stats, "total"),
+                num(stats, "active"),
+                num(stats, "disabled"),
+                num(stats, "unassigned"),
+                num(stats, "loggedInToday"),
+                num(stats, "inactive30d"),
+                num(stats, "locked"),
+                pendingInvites,
+                expiringGrants,
+                authSourceCounts(),
+                departmentCounts());
+    }
+
+    /** 认证方式分布：local + 各认证源。 */
+    private java.util.Map<String, Long> authSourceCounts() {
         java.util.Map<String, Long> byAuthSource = new java.util.LinkedHashMap<>();
         try {
-            long local = userMapper.localAccountCount();
-            byAuthSource.put("local", local);
+            byAuthSource.put("local", userMapper.localAccountCount());
             for (java.util.Map<String, Object> row : userMapper.authSourceCounts()) {
                 Object pid = row.get("providerId");
                 if (pid == null) continue;
@@ -612,9 +616,11 @@ public class OrgService {
         } catch (Exception e) {
             log.warn("[MEMBER] 认证方式分布统计失败: {}", e.getMessage());
         }
-        out.put("byAuthSource", byAuthSource);
+        return byAuthSource;
+    }
 
-        // 部门人数分布：部门树的人数徽标（部门页签用）
+    /** 部门人数分布：部门树的人数徽标（部门页签用）。 */
+    private java.util.Map<String, Long> departmentCounts() {
         java.util.Map<String, Long> deptCounts = new java.util.LinkedHashMap<>();
         try {
             for (java.util.Map<String, Object> row : userMapper.departmentMemberCounts()) {
@@ -625,8 +631,7 @@ public class OrgService {
         } catch (Exception e) {
             log.warn("[MEMBER] 部门人数分布统计失败: {}", e.getMessage());
         }
-        out.put("departmentCounts", deptCounts);
-        return out;
+        return deptCounts;
     }
 
     /** 统计值取值（DB 返回的 SUM 可能为 null——空表时 SUM(CASE...) 是 null 不是 0） */
@@ -643,9 +648,14 @@ public class OrgService {
     }
 
     /** 新建用户（必须设置初始密码，否则无法登录；角色须为角色表中启用的角色；落多角色表） */
-    public User createUser(String uid, String username, String departmentId, List<String> roles, String password) {
+    public UserCreatedVo createUser(String uid, String username, String departmentId, List<String> roles,
+                                    String password) {
         // 成员管理是平台动作：判据与理由见 asPlatformIfSuper 的注释
-        return asPlatformIfSuper(() -> createUserScoped(uid, username, departmentId, roles, password));
+        User u = asPlatformIfSuper(() -> createUserScoped(uid, username, departmentId, roles, password));
+        return new UserCreatedVo(u.getUid(), u.getUsername(), u.getEmail(), u.getDepartmentId(),
+                u.getTenantId(), u.getStatus(), u.getLoginFailCount(), u.getLockedUntil(), u.getTokenEpoch(),
+                u.getLastLoginTime(), u.getDefaultModel(), u.getMemoryEnabled(), u.getAvatar(),
+                u.getMenuPref(), u.getCreateTime(), u.getUpdateTime());
     }
 
     private User createUserScoped(String uid, String username, String departmentId, List<String> roles, String password) {
@@ -800,20 +810,20 @@ public class OrgService {
      * 个人偏好读取：个人默认聊天模型（引用，空=未设默认）+ 可用聊天模型清单。
      * 个人偏好不含重排/视觉模型（重排归知识库检索设置；聊天图片理解只看模型能力位）。
      */
-    public java.util.Map<String, Object> getPreference(String uid, String role) {
+    public UserPreferenceVo getPreference(String uid, String role) {
         User u = userMapper.selectById(uid);
-        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
         String defaultModel = u == null ? null : u.getDefaultModel();
-        m.put("defaultModel", defaultModel);
         // 个人默认模型是否还能用（停用供应商 / 从模型列表移除之后，这一列不会自己变）：
         // 界面上「进入系统就知道」，而不是每轮撞一次上游报错
-        m.put("defaultModelIssue", defaultModel == null || defaultModel.isBlank() ? ""
+        String issue = defaultModel == null || defaultModel.isBlank() ? ""
                 : modelRegistryService.issueText(modelRegistryService
-                        .referenceUsability(defaultModel, uid, role).issue()));
-        // 用户级长期记忆开关（null=历史行缺省，视为开）：个人设置「长期记忆」页开关数据源
-        m.put("memoryEnabled", u == null || !Integer.valueOf(0).equals(u.getMemoryEnabled()));
-        m.put("models", modelRegistryService.available(ModelRegistryService.TYPE_CHAT, uid, role));
-        return m;
+                        .referenceUsability(defaultModel, uid, role).issue());
+        return new UserPreferenceVo(
+                defaultModel,
+                issue,
+                // 用户级长期记忆开关（null=历史行缺省，视为开）：个人设置「长期记忆」页开关数据源
+                u == null || !Integer.valueOf(0).equals(u.getMemoryEnabled()),
+                modelRegistryService.available(ModelRegistryService.TYPE_CHAT, uid, role));
     }
 
     /**

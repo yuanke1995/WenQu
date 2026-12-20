@@ -1,6 +1,7 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.vo.auth.SsoExchangeVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +33,7 @@ public class SsoLoginCodeService {
     private final Map<String, CodeEntry> codes = new ConcurrentHashMap<>();
 
     /** 暂存一次登录结果，返回一次性 code */
-    public String issue(Map<String, Object> payload) {
+    public String issue(SsoExchangeVo payload) {
         String code = newToken();
         codes.put(code, new CodeEntry(payload, System.currentTimeMillis() + LOGIN_CODE_TTL_MS));
         // 顺带清过期项：登录频度低，全表扫描代价可忽略
@@ -42,7 +43,7 @@ public class SsoLoginCodeService {
     }
 
     /** 用一次性 code 兑换登录结果（兑换即失效，避免令牌留在浏览器历史/日志里） */
-    public Map<String, Object> exchange(String code) {
+    public SsoExchangeVo exchange(String code) {
         CodeEntry ce = code == null || code.isBlank() ? null : codes.remove(code);
         if (ce == null || ce.expiresAt() < System.currentTimeMillis()) {
             throw new BizException("登录 code 无效或已过期，请重新登录");
@@ -57,6 +58,6 @@ public class SsoLoginCodeService {
     }
 
     /** 一次性登录结果 */
-    private record CodeEntry(Map<String, Object> payload, long expiresAt) {
+    private record CodeEntry(SsoExchangeVo payload, long expiresAt) {
     }
 }

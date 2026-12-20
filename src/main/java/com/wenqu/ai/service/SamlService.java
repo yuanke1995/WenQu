@@ -7,6 +7,8 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.IdentityProviderMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.vo.auth.PublicProviderVo;
+import com.wenqu.ai.vo.auth.SsoExchangeVo;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.AuthCrypto;
 import lombok.RequiredArgsConstructor;
@@ -75,14 +77,11 @@ public class SamlService {
     // ==================== 对外 ====================
 
     /** 前端登录页用的公开配置：只回 enabled 且配置完整的 SAML 认证源 {id, name} */
-    public List<Map<String, Object>> listPublic() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<PublicProviderVo> listPublic() {
+        List<PublicProviderVo> out = new ArrayList<>();
         for (IdentityProvider p : listEnabled()) {
             if (!configured(p)) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", p.getId());
-            m.put("name", p.getName());
-            out.add(m);
+            out.add(new PublicProviderVo(p.getId(), p.getName()));
         }
         return out;
     }
@@ -153,14 +152,12 @@ public class SamlService {
             user.setLastLoginTime(LocalDateTime.now());
             userMapper.updateById(user);
 
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("token", AuthCrypto.issueToken(authService.secret(), authService.issuer(),
-                    authService.audience(), user.getUid(), userRoleService.primaryRole(user.getUid()),
-                    authService.ttlSeconds(), authService.tokenEpoch(user)));
-            payload.put("user", authService.userInfo(user));
-            payload.put("redirectPath", redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath);
-
-            String oneTime = loginCodeService.issue(payload);
+            String oneTime = loginCodeService.issue(new SsoExchangeVo(
+                    AuthCrypto.issueToken(authService.secret(), authService.issuer(),
+                            authService.audience(), user.getUid(), userRoleService.primaryRole(user.getUid()),
+                            authService.ttlSeconds(), authService.tokenEpoch(user)),
+                    authService.userInfo(user),
+                    redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath));
             audit.record("[AUDIT] SAML 登录成功 provider={} uid={} nameId={} roles={}",
                     p.getId(), user.getUid(), nameId, userRoleService.rolesOf(user.getUid()));
             return frontBaseUrl(p) + FRONTEND_CALLBACK_PATH + "?code=" + urlEnc(oneTime);

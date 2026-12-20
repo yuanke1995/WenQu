@@ -6,6 +6,7 @@ import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.ConnectivityProbeService;
 import com.wenqu.ai.service.UserConfigService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,11 +25,11 @@ public class UserSettingsService {
     private final ConfigService configService;
     private final ConnectivityProbeService connectivityProbeService;
 
-    public ResultJson getSettings() {
+    public ResultJson<Map<String, Object>> getSettings() {
         return ResultJson.ok(userConfigService.describe(RequestUser.uid()));
     }
 
-    public ResultJson probeWebSearch() {
+    public ResultJson<ProviderProbeVo> probeWebSearch() {
         String uid = RequestUser.uid();
         Map<String, String> ov = userConfigService.overrides(uid);
         Map<String, String> prevUser = configService.currentUserOverrides();
@@ -48,7 +49,7 @@ public class UserSettingsService {
         }
     }
 
-    public ResultJson saveSettings(UserSettingsRequest body) {
+    public ResultJson<Map<String, String>> saveSettings(UserSettingsRequest body) {
         return ResultJson.ok(userConfigService.save(RequestUser.uid(), RequestUser.role(),
                 body == null ? Map.of() : body.toMap()), "已保存");
     }

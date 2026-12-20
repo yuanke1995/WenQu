@@ -6,6 +6,8 @@ import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.UserContextInterceptor;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.auth.LoginUserVo;
+import com.wenqu.ai.vo.auth.LoginVo;
 import com.wenqu.ai.vo.identity.MeVo;
 import com.wenqu.ai.util.AuthCrypto;
 import jakarta.annotation.PostConstruct;
@@ -92,7 +94,7 @@ public class AuthService {
 
     /** 初始化管理员：仅在「无任何已设密码用户」时允许；创建或升级指定用户为 superadmin 并设置密码，随后直接登录 */
     @Transactional
-    public Map<String, Object> initializeAdmin(String uid, String username, String password) {
+    public LoginVo initializeAdmin(String uid, String username, String password) {
         String u = required(uid, "登录账号");
         if (com.wenqu.ai.util.RequestUser.SYSTEM.equalsIgnoreCase(u)) {
             throw new BizException("system 是平台保留标识，不能作为登录账号");
@@ -127,7 +129,7 @@ public class AuthService {
 
     /** 登录：identifier 仅认 uid（登录账号）；昵称仅作展示，不再参与登录 */
     @Transactional
-    public Map<String, Object> login(String identifier, String password) {
+    public LoginVo login(String identifier, String password) {
         String id = required(identifier, "账号");
         required(password, "密码");
         User user = userMapper.selectById(id);
@@ -157,11 +159,8 @@ public class AuthService {
         userMapper.updateById(user);
         String token = AuthCrypto.issueToken(secret(), issuer(), audience(),
                 user.getUid(), userRoleService.primaryRole(user.getUid()), ttlSeconds(), tokenEpoch(user));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("token", token);
-        out.put("user", userInfo(user));
         audit.record("[AUDIT] 登录成功 uid={} roles={}", user.getUid(), userRoleService.rolesOf(user.getUid()));
-        return out;
+        return new LoginVo(token, userInfo(user), null, null);
     }
 
     /**
@@ -244,21 +243,20 @@ public class AuthService {
     }
 
     /** 用户公开信息（不含敏感字段）：多角色并集判定管理员；外部身份绑定取自统一身份表 */
-    public Map<String, Object> userInfo(User u) {
-        Map<String, Object> m = new LinkedHashMap<>();
+    public LoginUserVo userInfo(User u) {
         List<String> roles = userRoleService.rolesOf(u.getUid());
-        m.put("uid", u.getUid());
-        m.put("username", u.getUsername());
-        m.put("role", userRoleService.primaryRole(u.getUid()));
-        m.put("roles", roles);
-        m.put("departmentId", u.getDepartmentId());
-        m.put("admin", roleService.isAdminAny(roles));
         // 外部身份绑定（成员管理展示用）：首个绑定的认证源 id 与外部标识；未绑定则均为 null
         com.wenqu.ai.model.UserIdentity ident = identityService.listOf(u.getUid())
                 .stream().findFirst().orElse(null);
-        m.put("oidcProvider", ident == null ? null : ident.getProviderId());
-        m.put("oidcSub", ident == null ? null : ident.getExternalId());
-        return m;
+        return new LoginUserVo(
+                u.getUid(),
+                u.getUsername(),
+                userRoleService.primaryRole(u.getUid()),
+                roles,
+                u.getDepartmentId(),
+                roleService.isAdminAny(roles),
+                ident == null ? null : ident.getProviderId(),
+                ident == null ? null : ident.getExternalId());
     }
 
     /**

@@ -272,7 +272,7 @@ public class ExternalUserService {
                 .eq(Department::getName, name).last("LIMIT 1"));
         if (exist != null) return exist.getId();
         try {
-            return orgService.createDepartment(name, name + "部门", null).getId();
+            return orgService.createDepartment(name, name + "部门", null).id();
         } catch (BizException e) {
             // 并发创建或同名部门已存在（含软删）：退回按名称再查一次，仍无则不带部门（登录不受影响）
             Department again = departmentMapper.selectOne(new LambdaQueryWrapper<Department>()

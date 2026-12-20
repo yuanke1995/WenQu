@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.IdentityProviderMapper;
 import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.vo.org.IdentityProviderVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -56,9 +57,9 @@ public class IdentityProviderService {
                 ? com.wenqu.ai.util.TenantContext.asPlatform(body) : body.get();
     }
 
-    public List<Map<String, Object>> list() {
+    public List<IdentityProviderVo> list() {
         return asPlatformIfSuper(() -> {
-            List<Map<String, Object>> out = new ArrayList<>();
+            List<IdentityProviderVo> out = new ArrayList<>();
             for (IdentityProvider p : mapper.selectList(new LambdaQueryWrapper<IdentityProvider>()
                     .orderByAsc(IdentityProvider::getType).orderByAsc(IdentityProvider::getSortOrder))) {
                 out.add(toView(p));
@@ -67,27 +68,20 @@ public class IdentityProviderService {
         });
     }
 
-    public Map<String, Object> toView(IdentityProvider p) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", p.getId());
-        m.put("type", p.getType());
-        m.put("name", p.getName());
-        m.put("enabled", p.getEnabled());
-        m.put("defaultRole", p.getDefaultRole());
-        m.put("defaultDepartment", p.getDefaultDepartment());
-        m.put("autoCreateUser", p.getAutoCreateUser());
-        m.put("sortOrder", p.getSortOrder());
-        m.put("config", maskedConfig(p));
-        m.put("boundUsers", identityService.boundCount(p.getId()));
+    public IdentityProviderVo toView(IdentityProvider p) {
         // 租户维度只在真有多家时出现：单租户部署里加一列「默认租户」是噪声，
         // 而本表的列由数据键自动派生，多一个键就多一列表头
+        String tenantId = null;
+        String tenantName = null;
         if (tenantService.multiTenant()) {
-            String t = p.getTenantId() == null || p.getTenantId().isBlank()
+            tenantId = p.getTenantId() == null || p.getTenantId().isBlank()
                     ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : p.getTenantId();
-            m.put("tenantId", t);
-            m.put("tenantName", tenantService.nameOf(t));
+            tenantName = tenantService.nameOf(tenantId);
         }
-        return m;
+        return new IdentityProviderVo(
+                p.getId(), p.getType(), p.getName(), p.getEnabled(), p.getDefaultRole(),
+                p.getDefaultDepartment(), p.getAutoCreateUser(), p.getSortOrder(),
+                maskedConfig(p), identityService.boundCount(p.getId()), tenantId, tenantName);
     }
 
     /** config 解密 → 敏感字段掩码（编辑页回显） */

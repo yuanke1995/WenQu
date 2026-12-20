@@ -1,5 +1,15 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;
+import com.wenqu.ai.vo.apikey.ApiKeyIdVo;
+import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRevealVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRotatedVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRowVo;
+import com.wenqu.ai.vo.apikey.ApiKeyScopesSetVo;
+import com.wenqu.ai.vo.apikey.ApiKeyScopesVo;
+import com.wenqu.ai.vo.apikey.ApiKeyToggleVo;
+import com.wenqu.ai.vo.apikey.ApiKeyUpdateVo;
 import com.wenqu.ai.dto.ApiKeyCreateRequest;
 import com.wenqu.ai.dto.ApiKeyScopesRequest;
 import com.wenqu.ai.dto.ApiKeyToggleRequest;
@@ -20,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 /**
  * API Key 管理接口（个人资产）：签发 / 列表 / 编辑 / 启停 / 删除 / 明文回显。
  * <p>本类只做 HTTP 路由与请求 DTO 绑定；编排在 service.apikeyapi.ApiKeyWebService。
@@ -37,7 +48,7 @@ public class ApiKeyController {
     @Operation(summary = "Key 列表", description = "不含明文与哈希，仅前缀与使用/过期状态；谁建归谁（只看得到自己签发的 Key）")
     @Permission("apikey:read")
     @GetMapping("/list")
-    public ResultJson list() {
+    public ResultJson<List<ApiKeyRowVo>> list() {
         return webService.list();
     }
 
@@ -47,7 +58,7 @@ public class ApiKeyController {
             + "改密/资料/技能/MCP 配置等账号自服务面一律不从 Key 走")
     @Permission("apikey:write")
     @PostMapping
-    public ResultJson create(@RequestBody ApiKeyCreateRequest body) {
+    public ResultJson<ApiKeyCreatedVo> create(@RequestBody ApiKeyCreateRequest body) {
         return webService.create(body);
     }
 
@@ -56,14 +67,14 @@ public class ApiKeyController {
             + "可选值见 GET /api/ai/api-key/scopes")
     @Permission("apikey:write")
     @PutMapping("/{id}/scopes")
-    public ResultJson setScopes(@PathVariable("id") String id, @RequestBody ApiKeyScopesRequest body) {
+    public ResultJson<ApiKeyScopesSetVo> setScopes(@PathVariable("id") String id, @RequestBody ApiKeyScopesRequest body) {
         return webService.setScopes(id, body);
     }
 
     @Operation(summary = "scope 名册", description = "全部合法 scope 与默认集（签发/编辑弹窗的选项数据源，前端不硬编码名单）")
     @Permission("apikey:read")
     @GetMapping("/scopes")
-    public ResultJson scopes() {
+    public ResultJson<ApiKeyScopesVo> scopes() {
         return webService.scopes();
     }
 
@@ -71,7 +82,7 @@ public class ApiKeyController {
             + "仅创建者可回显，每次都落审计日志")
     @Permission("apikey:read")
     @GetMapping("/{id}/reveal")
-    public ResultJson reveal(@PathVariable("id") String id) {
+    public ResultJson<ApiKeyRevealVo> reveal(@PathVariable("id") String id) {
         return webService.reveal(id);
     }
 
@@ -79,14 +90,14 @@ public class ApiKeyController {
             + "绑定恒为签发人、不可改。body: {\"name\": \"…\", \"expireAt\": \"…\"}")
     @Permission("apikey:write")
     @PutMapping("/{id}")
-    public ResultJson update(@PathVariable("id") String id, @RequestBody ApiKeyUpdateRequest body) {
+    public ResultJson<ApiKeyUpdateVo> update(@PathVariable("id") String id, @RequestBody ApiKeyUpdateRequest body) {
         return webService.update(id, body);
     }
 
     @Operation(summary = "启用/停用", description = "停用即吊销（保留记录便于审计）；body: {\"disabled\": true}")
     @Permission("apikey:write")
     @PutMapping("/{id}/disabled")
-    public ResultJson setDisabled(@PathVariable("id") String id, @RequestBody ApiKeyToggleRequest body) {
+    public ResultJson<ApiKeyToggleVo> setDisabled(@PathVariable("id") String id, @RequestBody ApiKeyToggleRequest body) {
         return webService.setDisabled(id, body);
     }
 
@@ -94,7 +105,7 @@ public class ApiKeyController {
             + "（元工具集：知识检索 / 问答 / 列知识库 / 列智能体）。默认不授权；停用该 Key 时入口一并不可用")
     @Permission("apikey:write")
     @PutMapping("/{id}/mcp")
-    public ResultJson setMcpEnabled(@PathVariable("id") String id, @RequestBody ApiKeyToggleRequest body) {
+    public ResultJson<ApiKeyToggleVo> setMcpEnabled(@PathVariable("id") String id, @RequestBody ApiKeyToggleRequest body) {
         return webService.setMcpEnabled(id, body);
     }
 
@@ -102,14 +113,14 @@ public class ApiKeyController {
             + "Key 的归属、能力范围、有效期与用量台账保持不变，接入方只需换掉明文即可")
     @Permission("apikey:write")
     @PostMapping("/{id}/rotate")
-    public ResultJson rotate(@PathVariable("id") String id) {
+    public ResultJson<ApiKeyRotatedVo> rotate(@PathVariable("id") String id) {
         return webService.rotate(id);
     }
 
     @Operation(summary = "删除 Key", description = "物理删除记录（不再需要时清理；日常吊销建议用停用）")
     @Permission("apikey:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<ApiKeyIdVo> delete(@PathVariable("id") String id) {
         return webService.delete(id);
     }
 
@@ -117,7 +128,7 @@ public class ApiKeyController {
             + "只统计当前用户可见的 Key（Key 是个人资产），窗口 1–90 天")
     @Permission("apikey:read")
     @GetMapping("/insights")
-    public ResultJson insights(@RequestParam(value = "days", defaultValue = "30") int days) {
+    public ResultJson<ApiKeyInsightsVo> insights(@RequestParam(value = "days", defaultValue = "30") int days) {
         return webService.insights(days);
     }
 }

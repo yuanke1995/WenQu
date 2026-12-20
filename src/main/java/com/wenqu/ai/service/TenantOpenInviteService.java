@@ -175,7 +175,7 @@ public class TenantOpenInviteService {
         }
 
         String adminUid = tid + "-admin";
-        User admin;
+        com.wenqu.ai.vo.user.UserCreatedVo admin;
         try {
             admin = orgService.createUser(adminUid,
                     (org) + " 管理员", null, java.util.List.of("admin"), password);
@@ -183,7 +183,7 @@ public class TenantOpenInviteService {
             throw new BizException("工作区「" + t.getId() + "」已创建，但管理员账号没建成（" + e.getMessage()
                     + "）。请联系平台管理员处理，不要重复接受邀请。");
         }
-        tenantService.moveMember(admin.getUid(), t.getId());
+        tenantService.moveMember(admin.uid(), t.getId());
 
         i.setOpenedTenant(t.getId());
         int used = (i.getUsedCount() == null ? 0 : i.getUsedCount()) + 1;

@@ -3,6 +3,9 @@ package com.wenqu.ai.service.orgapi;
 import com.wenqu.ai.dto.DepartmentRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.OrgService;
+import com.wenqu.ai.vo.org.DepartmentVo;
+
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -13,24 +16,24 @@ public class DepartmentWebService {
 
     private final OrgService orgService;
 
-    public ResultJson list() {
+    public ResultJson<List<DepartmentVo>> list() {
         return ResultJson.ok(orgService.listDepartments());
     }
 
-    public ResultJson create(DepartmentRequest body) {
+    public ResultJson<DepartmentVo> create(DepartmentRequest body) {
         return ResultJson.ok(orgService.createDepartment(body == null ? null : body.getName(),
                 body == null ? null : body.getDescription(),
                 body == null ? null : body.getParentId()), "已创建");
     }
 
-    public ResultJson update(String id, DepartmentRequest body) {
+    public ResultJson<String> update(String id, DepartmentRequest body) {
         orgService.updateDepartment(id, body == null ? null : body.getName(),
                 body == null ? null : body.getDescription(),
                 body == null ? null : body.getParentId());
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<String> delete(String id) {
         orgService.deleteDepartment(id);
         return ResultJson.ok("已删除");
     }

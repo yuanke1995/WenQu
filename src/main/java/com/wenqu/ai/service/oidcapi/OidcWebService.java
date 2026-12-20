@@ -4,6 +4,9 @@ import com.wenqu.ai.dto.OidcExchangeCodeRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.OidcService;
 import com.wenqu.ai.service.SsoLoginCodeService;
+import com.wenqu.ai.vo.auth.SsoExchangeVo;
+import com.wenqu.ai.vo.auth.OidcLoginUrlVo;
+import com.wenqu.ai.vo.auth.PublicProvidersVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -11,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
-import java.util.Map;
 
 /** OIDC 授权/回调/code 兑换编排。 */
 @Service
@@ -21,12 +23,14 @@ public class OidcWebService {
     private final OidcService oidcService;
     private final SsoLoginCodeService loginCodeService;
 
-    public ResultJson config() {
+    public ResultJson<PublicProvidersVo> config() {
         return ResultJson.ok(oidcService.publicConfig());
     }
 
-    public ResultJson loginUrl(String providerId, String redirectPath, HttpServletRequest request) {
-        return ResultJson.ok(Map.of("loginUrl", oidcService.loginUrl(providerId, redirectPath, request)));
+    public ResultJson<OidcLoginUrlVo> loginUrl(String providerId, String redirectPath,
+                                               HttpServletRequest request) {
+        return ResultJson.ok(new OidcLoginUrlVo(
+                oidcService.loginUrl(providerId, redirectPath, request)));
     }
 
     public ResponseEntity<Void> callback(String code, String state, String error,
@@ -41,7 +45,7 @@ public class OidcWebService {
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(target)).build();
     }
 
-    public ResultJson exchangeCode(OidcExchangeCodeRequest body) {
+    public ResultJson<SsoExchangeVo> exchangeCode(OidcExchangeCodeRequest body) {
         return ResultJson.ok(loginCodeService.exchange(body == null ? null : body.getCode()), "登录成功");
     }
 }

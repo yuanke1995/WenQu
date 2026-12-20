@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.auth.BrandVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -272,7 +273,7 @@ public class TenantService {
      * <p>不存在 / 停用 / 归档的租户回落 {@code default} 的品牌——登录页不能因为一个错子域就打不开；
      * 是否可用仍由登录口令校验后的 {@link #requireActive} 咬住。
      */
-    public Map<String, Object> brandOf(String tenantId) {
+    public BrandVo brandOf(String tenantId) {
         String id = tenantId == null || tenantId.isBlank() ? TenantContext.DEFAULT_TENANT : tenantId.trim().toLowerCase();
         Tenant t = tenantMapper.selectById(id);
         boolean fallback = t == null || (t.getStatus() != null && t.getStatus() != 1);
@@ -280,15 +281,14 @@ public class TenantService {
             id = TenantContext.DEFAULT_TENANT;
             t = tenantMapper.selectById(id);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("tenantId", id);
-        out.put("name", t == null || t.getName() == null ? "" : t.getName());
-        out.put("brandName", t == null || t.getBrandName() == null ? "" : t.getBrandName());
-        out.put("brandLogo", t == null || t.getBrandLogo() == null ? "" : t.getBrandLogo());
-        out.put("brandColor", t == null || t.getBrandColor() == null ? "" : t.getBrandColor());
-        out.put("loginHint", t == null || t.getLoginHint() == null ? "" : t.getLoginHint());
-        out.put("available", !fallback);
-        return out;
+        return new BrandVo(
+                id,
+                t == null || t.getName() == null ? "" : t.getName(),
+                t == null || t.getBrandName() == null ? "" : t.getBrandName(),
+                t == null || t.getBrandLogo() == null ? "" : t.getBrandLogo(),
+                t == null || t.getBrandColor() == null ? "" : t.getBrandColor(),
+                t == null || t.getLoginHint() == null ? "" : t.getLoginHint(),
+                !fallback);
     }
 
     /** 更新租户品牌（平台级管理员；空串=恢复默认） */

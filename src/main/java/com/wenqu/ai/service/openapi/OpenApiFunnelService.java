@@ -3,6 +3,7 @@ package com.wenqu.ai.service.openapi;
 import com.wenqu.ai.mapper.OpenApiCallStatMapper;
 import com.wenqu.ai.openapi.OpenApiCallAttr;
 import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,17 +51,15 @@ public class OpenApiFunnelService {
     private final ApiKeyService apiKeyService;
 
     /** 漏斗看板数据（days 天窗口，1–90 天） */
-    public Map<String, Object> insights(int days) {
+    public ApiKeyInsightsVo insights(int days) {
         int d = Math.max(1, Math.min(days <= 0 ? 30 : days, MAX_DAYS));
         LocalDate today = LocalDate.now();
         LocalDate since = today.minusDays(d - 1L);
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("days", d);
-        out.put("since", since.toString());
-        out.put("until", today.toString());
+        String sinceText = since.toString();
+        String untilText = today.toString();
 
-        List<Map<String, Object>> keys = apiKeyService.list();
+        List<Map<String, Object>> keys = apiKeyService.listForInsights();
         List<String> keyIds = new ArrayList<>();
         List<String> scopeIds = new ArrayList<>();
         for (Map<String, Object> k : keys) {
@@ -75,14 +74,8 @@ public class OpenApiFunnelService {
         if (keyIds.isEmpty()) {
             // 一把 Key 都没有：不查库，直接给空结构（前端渲染空态引导）。
             // 未认证调用也不展示——没有 Key 的人看不到「别人拿错 Key」的计数
-            out.put("keySummary", keySummary(keys, since, today));
-            out.put("calls", emptyCalls());
-            out.put("daily", List.of());
-            out.put("reasons", List.of());
-            out.put("statuses", List.of());
-            out.put("endpoints", List.of());
-            out.put("perKey", Map.of());
-            return out;
+            return new ApiKeyInsightsVo(d, sinceText, untilText, keySummary(keys, since, today),
+                    emptyCalls(), List.of(), List.of(), List.of(), List.of(), Map.of());
         }
 
         List<Map<String, Object>> daily = mapper.daily(scopeIds, since);
@@ -90,7 +83,7 @@ public class OpenApiFunnelService {
         // 首调 / 留存的判定信号先挂到 Key 行上，再算汇总：两个比率的分母是「窗口内签发的 Key」，
         // 分子来自按日明细，顺序反了就会永远算出 0
         attachKeySignals(keys, keyDaily);
-        out.put("keySummary", keySummary(keys, since, today));
+        Map<String, Object> keySummaryOut = keySummary(keys, since, today);
 
         long calls = 0;
         long ok = 0;
@@ -118,7 +111,6 @@ public class OpenApiFunnelService {
         callsOut.put("forbidden", forbidden);
         callsOut.put("rateLimited", rateLimited);
         callsOut.put("serverError", serverError);
-        out.put("calls", callsOut);
 
         List<Map<String, Object>> dailyOut = new ArrayList<>();
         // 逐日补零：调用台账只写「有调用的那一天」，但趋势图要的是完整时间轴——
@@ -138,7 +130,6 @@ public class OpenApiFunnelService {
             m.put("failed", v[0] - v[1]);
             dailyOut.add(m);
         }
-        out.put("daily", dailyOut);
 
         List<Map<String, Object>> reasonsOut = new ArrayList<>();
         for (Map<String, Object> row : mapper.reasons(scopeIds, since, true)) {
@@ -150,7 +141,6 @@ public class OpenApiFunnelService {
             m.put("share", calls == 0 ? null : round4(c / (double) calls));
             reasonsOut.add(m);
         }
-        out.put("reasons", reasonsOut);
 
         List<Map<String, Object>> statusOut = new ArrayList<>();
         for (Map<String, Object> row : mapper.statuses(scopeIds, since)) {
@@ -159,7 +149,6 @@ public class OpenApiFunnelService {
             m.put("calls", num(row.get("calls")));
             statusOut.add(m);
         }
-        out.put("statuses", statusOut);
 
         List<Map<String, Object>> endpointsOut = new ArrayList<>();
         for (Map<String, Object> row : mapper.endpoints(scopeIds, since)) {
@@ -169,10 +158,9 @@ public class OpenApiFunnelService {
             m.put("ok", num(row.get("ok")));
             endpointsOut.add(m);
         }
-        out.put("endpoints", endpointsOut);
-
-        out.put("perKey", perKey(keyDaily));
-        return out;
+        Map<String, Object> perKeyOut = perKey(keyDaily);
+        return new ApiKeyInsightsVo(d, sinceText, untilText, keySummaryOut, callsOut, dailyOut,
+                reasonsOut, statusOut, endpointsOut, perKeyOut);
     }
 
     // ==================== 分块计算 ====================

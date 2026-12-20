@@ -12,6 +12,8 @@ import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantInvite;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.auth.LoginVo;
+import com.wenqu.ai.vo.join.JoinPreviewVo;
 import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
 import com.wenqu.ai.vo.tenant.TenantInviteRowVo;
 import lombok.extern.slf4j.Slf4j;
@@ -160,7 +162,7 @@ public class TenantInviteService {
     }
 
     /** 匿名预览：只回品牌、邀请人、预选角色与有效期，不回任何 token 之外的敏感信息 */
-    public Map<String, Object> preview(String token) {
+    public JoinPreviewVo preview(String token) {
         TenantInvite inv = requireInvite(token);
         Tenant t = TenantContext.asPlatform(() -> tenantMapper.selectById(inv.getTenantId()));
         if (t == null) throw new BizException("邀请所属租户不存在");
@@ -170,19 +172,18 @@ public class TenantInviteService {
             if (u != null) inviter = u.getUsername() == null || u.getUsername().isBlank() ? u.getUid() : u.getUsername();
         } catch (Exception ignored) {
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("tenantId", t.getId());
-        out.put("tenantName", t.getName());
-        out.put("brandName", t.getBrandName() == null || t.getBrandName().isBlank() ? t.getName() : t.getBrandName());
-        out.put("brandLogo", t.getBrandLogo() == null ? "" : t.getBrandLogo());
-        out.put("brandColor", t.getBrandColor() == null ? "" : t.getBrandColor());
-        out.put("inviterName", inviter == null ? "" : inviter);
-        out.put("roles", splitRoles(inv.getRoleIds()));
-        out.put("expiresAt", inv.getExpiresAt() == null ? "" : inv.getExpiresAt().toString());
-        out.put("emailBound", inv.getEmail() != null && !inv.getEmail().isBlank());
-        out.put("maxUses", inv.getMaxUses() == null ? 1 : inv.getMaxUses());
-        out.put("usedCount", inv.getUsedCount() == null ? 0 : inv.getUsedCount());
-        return out;
+        return new JoinPreviewVo(
+                t.getId(),
+                t.getName(),
+                t.getBrandName() == null || t.getBrandName().isBlank() ? t.getName() : t.getBrandName(),
+                t.getBrandLogo() == null ? "" : t.getBrandLogo(),
+                t.getBrandColor() == null ? "" : t.getBrandColor(),
+                inviter == null ? "" : inviter,
+                splitRoles(inv.getRoleIds()),
+                inv.getExpiresAt() == null ? "" : inv.getExpiresAt().toString(),
+                inv.getEmail() != null && !inv.getEmail().isBlank(),
+                inv.getMaxUses() == null ? 1 : inv.getMaxUses(),
+                inv.getUsedCount() == null ? 0 : inv.getUsedCount());
     }
 
     /**
@@ -191,7 +192,7 @@ public class TenantInviteService {
      * （不再需要补偿），也不会留下「账号建了但没角色」或「名额耗了却没账号」的中间态。
      * 登录令牌签发与审计在事务外。
      */
-    public Map<String, Object> accept(String token, String uid, String username, String password, String email) {
+    public LoginVo accept(String token, String uid, String username, String password, String email) {
         TenantInvite inv = requireInvite(token);
         String u = uid == null ? "" : uid.trim();
         if (!UID.matcher(u).matches()) {
@@ -223,10 +224,9 @@ public class TenantInviteService {
             }
         });
         audit.record("[AUDIT] 接受租户邀请 租户={} 成员={} 邀请={}", inv.getTenantId(), u, inv.getId());
-        Map<String, Object> out = authService.login(u, password);
-        out.put("tenant", inv.getTenantId());
-        out.put("tenantName", tenantService.nameOf(inv.getTenantId()));
-        return out;
+        LoginVo login = authService.login(u, password);
+        return new LoginVo(login.token(), login.user(), inv.getTenantId(),
+                tenantService.nameOf(inv.getTenantId()));
     }
 
     // ==================== 内部 ====================

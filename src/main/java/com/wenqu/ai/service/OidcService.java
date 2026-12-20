@@ -11,6 +11,8 @@ import com.wenqu.ai.model.Department;
 import com.wenqu.ai.model.OidcProvider;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.AuthCrypto;
+import com.wenqu.ai.vo.auth.PublicProvidersVo;
+import com.wenqu.ai.vo.auth.SsoExchangeVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -97,10 +99,8 @@ public class OidcService {
      * 前端登录页用的公开配置：**只回「可登录的认证源清单」**。
      * <p>只回 enabled 且配置完整的认证源 {id, name}；配置未填完的认证源不出现，避免按钮点下去撞错误页。</p>
      */
-    public Map<String, Object> publicConfig() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("providers", providerService.listPublic());
-        return m;
+    public PublicProvidersVo publicConfig() {
+        return new PublicProvidersVo(providerService.listPublic());
     }
 
     /**
@@ -184,12 +184,8 @@ public class OidcService {
         user.setLastLoginTime(LocalDateTime.now());
         userMapper.updateById(user);
 
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("token", issue(user));
-        payload.put("user", authService.userInfo(user));
-        payload.put("redirectPath", se.redirectPath());
-
-        String oneTime = loginCodeService.issue(payload);
+        String oneTime = loginCodeService.issue(new SsoExchangeVo(
+                issue(user), authService.userInfo(user), se.redirectPath()));
         audit.record("[AUDIT] OIDC 登录成功 provider={} uid={} sub={} roles={}",
                 providerId, user.getUid(), ex.sub(), userRoleService.rolesOf(user.getUid()));
         return frontBase(p) + FRONTEND_CALLBACK_PATH + "?code=" + enc(oneTime);

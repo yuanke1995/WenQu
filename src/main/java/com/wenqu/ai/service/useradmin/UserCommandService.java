@@ -13,6 +13,9 @@ import com.wenqu.ai.service.AuthService;
 import com.wenqu.ai.service.OrgService;
 import com.wenqu.ai.service.RoleService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.user.AvatarUploadVo;
+import com.wenqu.ai.vo.user.UserBatchVo;
+import com.wenqu.ai.vo.user.UserCreatedVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,7 +40,7 @@ public class UserCommandService {
     private final RoleService roleService;
     private final FrameworkSessions frameworkSessions;
 
-    public ResultJson batch(UserBatchRequest body) {
+    public ResultJson<UserBatchVo> batch(UserBatchRequest body) {
         String action = str(body == null ? null : body.getAction());
         List<String> uids = strings(body == null ? null : body.getUids());
         List<String> roles = body == null || body.getRoles() == null ? null : strings(body.getRoles());
@@ -48,7 +51,7 @@ public class UserCommandService {
                 roles, status, onlyIfBlank));
     }
 
-    public ResultJson create(UserCreateRequest body) {
+    public ResultJson<UserCreatedVo> create(UserCreateRequest body) {
         List<String> roles = strings(body == null ? null : body.getRoles());
         if (roles == null) {
             roles = new ArrayList<>();
@@ -62,7 +65,7 @@ public class UserCommandService {
                 roles, str(body == null ? null : body.getPassword())), "已创建");
     }
 
-    public ResultJson resetPassword(String uid, UserPasswordRequest body) {
+    public ResultJson<String> resetPassword(String uid, UserPasswordRequest body) {
         if (!roleService.isAdminAny(RequestUser.roles()) && !RequestUser.uid().equals(uid)) {
             return ResultJson.error(403, "仅可修改自己的密码");
         }
@@ -70,12 +73,12 @@ public class UserCommandService {
         return ResultJson.ok("密码已重置");
     }
 
-    public ResultJson updateEmail(UserEmailRequest body) {
+    public ResultJson<String> updateEmail(UserEmailRequest body) {
         orgService.updateEmail(RequestUser.uid(), str(body == null ? null : body.getEmail()));
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson update(String uid, UserUpdateRequest body) {
+    public ResultJson<String> update(String uid, UserUpdateRequest body) {
         Integer status = body == null || body.getStatus() == null ? null
                 : Integer.parseInt(String.valueOf(body.getStatus()));
         List<String> roles = body == null || body.getRoles() == null ? null
@@ -106,22 +109,22 @@ public class UserCommandService {
         }
     }
 
-    public ResultJson delete(String uid) {
+    public ResultJson<String> delete(String uid) {
         orgService.deleteUser(uid);
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson unbindOidc(String uid) {
+    public ResultJson<String> unbindOidc(String uid) {
         orgService.unbindOidc(uid);
         return ResultJson.ok("已解绑单点登录");
     }
 
-    public ResultJson unbindIdentity(String uid, String providerId) {
+    public ResultJson<String> unbindIdentity(String uid, String providerId) {
         orgService.unbindIdentity(uid, providerId);
         return ResultJson.ok("已解绑");
     }
 
-    public ResultJson setPreference(UserPreferenceRequest body) {
+    public ResultJson<String> setPreference(UserPreferenceRequest body) {
         String uid = RequestUser.uid();
         Boolean memoryEnabled = body != null && body.isMemoryEnabledPresent()
                 ? bool(body.getMemoryEnabled()) : null;
@@ -134,16 +137,15 @@ public class UserCommandService {
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson updateOwnProfile(UserProfileRequest body) {
+    public ResultJson<String> updateOwnProfile(UserProfileRequest body) {
         orgService.updateOwnProfile(RequestUser.uid(),
                 body != null && body.isUsernamePresent() ? str(body.getUsername()) : null,
                 body != null && body.isAvatarPresent() ? str(body.getAvatar()) : null);
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson uploadAvatar(MultipartFile file) {
-        String url = orgService.uploadAvatar(RequestUser.uid(), file);
-        return ResultJson.ok(Map.of("url", url));
+    public ResultJson<AvatarUploadVo> uploadAvatar(MultipartFile file) {
+        return ResultJson.ok(new AvatarUploadVo(orgService.uploadAvatar(RequestUser.uid(), file)));
     }
 
     private static List<String> strings(List<Object> raw) {

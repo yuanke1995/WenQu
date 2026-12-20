@@ -10,6 +10,15 @@ import com.wenqu.ai.mapper.RoleMenuMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.ApiEndpoint;
 import com.wenqu.ai.model.Role;
+import com.wenqu.ai.vo.rbac.DenyRuleVo;
+import com.wenqu.ai.vo.rbac.PermissionCatalogVo;
+import com.wenqu.ai.vo.rbac.RoleDataScopeVo;
+import com.wenqu.ai.vo.rbac.RoleMemberVo;
+import com.wenqu.ai.vo.rbac.RoleOptionVo;
+import com.wenqu.ai.vo.rbac.RoleOverviewSummaryVo;
+import com.wenqu.ai.vo.rbac.RoleOverviewVo;
+import com.wenqu.ai.vo.rbac.RoleStatsVo;
+import com.wenqu.ai.vo.rbac.RoleVo;
 import com.wenqu.ai.model.User;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -367,12 +376,9 @@ public class RoleService {
      * 用户的「有效授权点」视图（D-3）：各角色 allow 并集 − 全局 deny；
      * 管理员级返回 admin 标记 + 全局 deny 清单（B1 降级后管理员不再万能，deny 要显形）。
      */
-    public Map<String, Object> effectivePermissionsOfUser(Collection<String> roles) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public EffectivePermissions effectivePermissionsOfUser(Collection<String> roles) {
         if (roles == null || roles.isEmpty()) {
-            out.put("permissions", List.of());
-            out.put("globalDenies", List.of());
-            return out;
+            return new EffectivePermissions(List.of(), List.of());
         }
         Set<String> globalDenies = new java.util.HashSet<>();
         Set<String> allows = new java.util.LinkedHashSet<>();
@@ -388,14 +394,14 @@ public class RoleService {
         }
         if (admin) {
             // B1 降级口径：管理员级 = 全量 allow − 全局 deny；deny 清单显形供排查
-            out.put("permissions", List.of("(admin:all-allow)"));
-            out.put("globalDenies", List.copyOf(globalDenies));
-            return out;
+            return new EffectivePermissions(List.of("(admin:all-allow)"), List.copyOf(globalDenies));
         }
         allows.removeAll(globalDenies);
-        out.put("permissions", List.copyOf(allows));
-        out.put("globalDenies", List.copyOf(globalDenies));
-        return out;
+        return new EffectivePermissions(List.copyOf(allows), List.copyOf(globalDenies));
+    }
+
+    /** 有效授权点的中间结果（角色页组装视图用）。 */
+    public record EffectivePermissions(List<String> permissions, List<String> globalDenies) {
     }
 
     // ==================== 判定（每请求热路径） ====================
@@ -463,20 +469,31 @@ public class RoleService {
     // ==================== 角色 CRUD ====================
 
     /** 角色列表（内置在前，其余按编码排序；平台视图混排多租户时带 tenantId 供前端标注） */
-    public List<Role> list() {
+    public List<RoleVo> list() {
         List<Role> out = roleMapper.selectList(new LambdaQueryWrapper<Role>()
                 .orderByDesc(Role::getBuiltin)
                 .orderByAsc(Role::getCode));
+        Map<String, String> codeTenant = tenantByCode();
+        return out.stream().map(r -> roleVo(r, codeTenant.get(r.getCode()))).toList();
+    }
+
+    /** code → tenant_id（平台视图跨租户标注用；读取失败按空映射处理，不影响主表）。 */
+    private Map<String, String> tenantByCode() {
+        Map<String, String> codeTenant = new LinkedHashMap<>();
         try {
-            Map<String, String> codeTenant = new LinkedHashMap<>();
             for (Map<String, Object> row : roleTenantRows()) {
                 codeTenant.put(String.valueOf(row.get("code")), String.valueOf(row.get("tenant_id")));
             }
-            for (Role r : out) r.setTenantId(codeTenant.get(r.getCode()));
         } catch (Exception ignored) {
             // 展示字段填充失败不影响主表
         }
-        return out;
+        return codeTenant;
+    }
+
+    /** 角色实体 → 视图（tenantId 只在平台视图跨租户时有值）。 */
+    private static RoleVo roleVo(Role r, String tenantId) {
+        return new RoleVo(r.getCode(), r.getName(), r.getDescription(), r.getAdminFlag(), r.getBuiltin(),
+                r.getStatus(), r.getCreateTime(), tenantId, r.getUpdateTime());
     }
 
     /** code → tenant_id 全量映射（平台视图跨租户标注，范围由主查询圈定） */
@@ -485,16 +502,11 @@ public class RoleService {
     }
 
     /** 角色下拉选项（用户建档用：仅启用角色，含内置） */
-    public List<Map<String, Object>> options() {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Role r : list()) {
-            if (r.getStatus() != null && r.getStatus() == 0) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("code", r.getCode());
-            m.put("name", r.getName());
-            m.put("adminFlag", r.getAdminFlag());
-            m.put("builtin", r.getBuiltin());
-            out.add(m);
+    public List<RoleOptionVo> options() {
+        List<RoleOptionVo> out = new ArrayList<>();
+        for (RoleVo r : list()) {
+            if (r.status() != null && r.status() == 0) continue;
+            out.add(new RoleOptionVo(r.code(), r.name(), r.adminFlag(), r.builtin()));
         }
         return out;
     }
@@ -650,8 +662,15 @@ public class RoleService {
     }
 
     /** 某角色的 deny 行（权限页回显） */
-    public List<Map<String, Object>> denyRulesOfRole(String code) {
-        return rolePermissionMapper.denyRowsOfRole(code);
+    public List<DenyRuleVo> denyRulesOfRole(String code) {
+        List<DenyRuleVo> out = new ArrayList<>();
+        for (Map<String, Object> row : rolePermissionMapper.denyRowsOfRole(code)) {
+            Object pc = row.get("permissionCode");
+            Object ex = row.get("exempt");
+            out.add(new DenyRuleVo(pc == null ? null : String.valueOf(pc),
+                    ex instanceof Number n ? n.intValue() : null));
+        }
+        return out;
     }
 
     // ==================== 反查 ====================
@@ -678,22 +697,14 @@ public class RoleService {
     }
 
     /** 角色成员清单（谁挂着这个角色；granted_by 区分手动/IdP 授予） */
-    public List<Map<String, Object>> membersOfRole(String code) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<RoleMemberVo> membersOfRole(String code) {
+        List<RoleMemberVo> out = new ArrayList<>();
         for (com.wenqu.ai.model.UserRole ur : userRoleMapper.selectList(
                 activeRoleRows().eq(com.wenqu.ai.model.UserRole::getRoleCode, code))) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("uid", ur.getUid());
-            m.put("grantedBy", ur.getGrantedBy());
             User u = userMapper.selectById(ur.getUid());
-            if (u != null) {
-                m.put("username", u.getUsername());
-                m.put("status", u.getStatus());
-            } else {
-                m.put("username", null);   // 用户已删但角色行残留（脏数据显形）
-                m.put("status", null);
-            }
-            out.add(m);
+            // 用户已删但角色行残留：username/status 为 null（脏数据显形）
+            out.add(new RoleMemberVo(ur.getUid(), ur.getGrantedBy(),
+                    u == null ? null : u.getUsername(), u == null ? null : u.getStatus()));
         }
         return out;
     }
@@ -701,11 +712,11 @@ public class RoleService {
     /** 授权点 → 绑定角色清单全量映射（接口页「已授权角色」列用，D-1） */
     public Map<String, List<String>> rolesByPermission() {
         Map<String, List<String>> out = new LinkedHashMap<>();
-        for (Role role : list()) {
-            RolePermBinding b = permBindingOf(role.getCode());
+        for (RoleVo role : list()) {
+            RolePermBinding b = permBindingOf(role.code());
             if (b == null) continue;
             for (String perm : b.allows()) {
-                out.computeIfAbsent(perm, k -> new ArrayList<>()).add(role.getCode());
+                out.computeIfAbsent(perm, k -> new ArrayList<>()).add(role.code());
             }
         }
         return out;
@@ -727,19 +738,19 @@ public class RoleService {
      * 权限域概览（权限页首屏与角色统计）：一次聚合角色、菜单、接口、授权点与临期授权。
      * <p>只读展示口径，不写任何表、不影响鉴权缓存。</p>
      */
-    public Map<String, Object> overview() {
-        List<Role> roles = list();
+    public RoleOverviewVo overview() {
+        List<RoleVo> roles = list();
         Map<String, Long> memberCounts = memberCountsByRole();
         List<com.wenqu.ai.model.Menu> menus = menuMapper.selectList(null);
         List<com.wenqu.ai.model.ApiEndpoint> apis = apiEndpointMapper.selectList(null);
         Set<String> boundApiIds = new HashSet<>(menuApiMapper.boundApiIds());
         long permissionTotal = permissionCatalogMapper.allCodes().size();
 
-        long activeRoles = roles.stream().filter(r -> r.getStatus() == null || r.getStatus() != 0).count();
-        long adminRoles = roles.stream().filter(r -> r.getAdminFlag() != null && r.getAdminFlag() == 1).count();
+        long activeRoles = roles.stream().filter(r -> r.status() == null || r.status() != 0).count();
+        long adminRoles = roles.stream().filter(r -> r.adminFlag() != null && r.adminFlag() == 1).count();
         long emptyRoles = roles.stream()
-                .filter(r -> (r.getBuiltin() == null || r.getBuiltin() != 1)
-                        && memberCounts.getOrDefault(r.getCode(), 0L) == 0)
+                .filter(r -> (r.builtin() == null || r.builtin() != 1)
+                        && memberCounts.getOrDefault(r.code(), 0L) == 0)
                 .count();
         long hiddenMenus = menus.stream().filter(m -> m.getVisible() != null && m.getVisible() == 0).count();
         Set<String> visibleMenuIds = menus.stream()
@@ -758,50 +769,34 @@ public class RoleService {
             expiring = 0;
         }
 
-        Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("roles", (long) roles.size());
-        summary.put("activeRoles", activeRoles);
-        summary.put("adminRoles", adminRoles);
-        summary.put("rolesWithoutMembers", emptyRoles);
-        summary.put("menus", (long) menus.size());
-        summary.put("hiddenMenus", hiddenMenus);
-        summary.put("apis", (long) apis.size());
-        summary.put("apisWithoutPermission", apisWithoutPermission);
-        summary.put("apisWithoutMenu", apisWithoutMenu);
-        summary.put("permissions", permissionTotal);
-        summary.put("expiringGrants", expiring);
+        RoleOverviewSummaryVo summary = new RoleOverviewSummaryVo(
+                roles.size(), activeRoles, adminRoles, emptyRoles, menus.size(), hiddenMenus,
+                apis.size(), apisWithoutPermission, apisWithoutMenu, permissionTotal, expiring);
 
-        List<Map<String, Object>> roleStats = new ArrayList<>();
-        for (Role role : roles) {
-            List<Map<String, Object>> rows = rolePermissionMapper.rowsOfRole(role.getCode());
+        List<RoleStatsVo> roleStats = new ArrayList<>();
+        for (RoleVo role : roles) {
+            List<Map<String, Object>> rows = rolePermissionMapper.rowsOfRole(role.code());
             long allowCount = rows.stream().filter(r -> !"deny".equalsIgnoreCase(String.valueOf(r.get("effect")))).count();
             long denyCount = rows.stream().filter(r -> "deny".equalsIgnoreCase(String.valueOf(r.get("effect")))).count();
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("code", role.getCode());
-            m.put("memberCount", memberCounts.getOrDefault(role.getCode(), 0L));
-            m.put("menuCount", roleMenuMapper.menuIdsOfRole(role.getCode()).stream().filter(visibleMenuIds::contains).count());
-            m.put("permissionCount", allowCount);
-            m.put("denyCount", denyCount);
-            m.put("lastUpdated", role.getUpdateTime());
-            roleStats.add(m);
+            roleStats.add(new RoleStatsVo(
+                    role.code(),
+                    memberCounts.getOrDefault(role.code(), 0L),
+                    roleMenuMapper.menuIdsOfRole(role.code()).stream().filter(visibleMenuIds::contains).count(),
+                    allowCount,
+                    denyCount,
+                    role.updateTime()));
         }
-
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("summary", summary);
-        out.put("roles", roleStats);
-        return out;
+        return new RoleOverviewVo(summary, roleStats);
     }
 
     // ==================== 数据范围 ====================
 
     /** 某角色的数据范围（无行=own，谁建归谁） */
-    public com.wenqu.ai.model.RoleDataScope dataScopeOf(String code) {
+    public RoleDataScopeVo dataScopeOf(String code) {
         com.wenqu.ai.model.RoleDataScope ds = roleDataScopeMapper.selectById(code);
-        if (ds != null) return ds;
-        com.wenqu.ai.model.RoleDataScope d = new com.wenqu.ai.model.RoleDataScope();
-        d.setRoleCode(code);
-        d.setScopeType("own");
-        return d;
+        if (ds == null) return new RoleDataScopeVo(code, "own", null, null, null);
+        return new RoleDataScopeVo(ds.getRoleCode(), ds.getScopeType(), ds.getDepartmentId(),
+                ds.getCreateTime(), ds.getUpdateTime());
     }
 
     /** 保存角色数据范围（C2：角色自带数据范围，资源侧无共享入口） */
@@ -828,8 +823,17 @@ public class RoleService {
     }
 
     /** 授权点目录（权限页分组展示；事实源在代码注解，此处只读） */
-    public List<Map<String, Object>> permissionCatalog() {
-        return permissionCatalogMapper.listAll();
+    public List<PermissionCatalogVo> permissionCatalog() {
+        List<PermissionCatalogVo> out = new ArrayList<>();
+        for (Map<String, Object> row : permissionCatalogMapper.listAll()) {
+            out.add(new PermissionCatalogVo(
+                    row.get("code") == null ? null : String.valueOf(row.get("code")),
+                    row.get("name") == null ? null : String.valueOf(row.get("name")),
+                    row.get("module") == null ? null : String.valueOf(row.get("module")),
+                    row.get("readonly") instanceof Number n ? n.intValue() : null,
+                    row.get("createTime") instanceof java.time.LocalDateTime t ? t : null));
+        }
+        return out;
     }
 
     private void requireRole(String code) {

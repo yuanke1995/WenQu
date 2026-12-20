@@ -4,6 +4,10 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.UserPageQuery;
 import com.wenqu.ai.service.OrgService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.user.MemberOverviewVo;
+import com.wenqu.ai.vo.user.UserPageVo;
+import com.wenqu.ai.vo.user.UserPreferenceVo;
+import com.wenqu.ai.vo.user.UserRowVo;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,15 +30,15 @@ public class UserQueryService {
 
     private final OrgService orgService;
 
-    public ResultJson list() {
+    public ResultJson<List<UserRowVo>> list() {
         return ResultJson.ok(orgService.listUsersWithRoles());
     }
 
-    public ResultJson overview() {
+    public ResultJson<MemberOverviewVo> overview() {
         return ResultJson.ok(orgService.memberOverview());
     }
 
-    public ResultJson page(UserPageQuery q) {
+    public ResultJson<UserPageVo> page(UserPageQuery q) {
         UserPageQuery query = q == null ? new UserPageQuery() : q;
         return ResultJson.ok(orgService.pageUsers(query.getKw(), query.getDepartmentId(), query.getStatus(),
                 query.getLocked(), query.getMinFail(), query.getInactiveDays(), query.getLoggedInToday(),
@@ -54,7 +58,7 @@ public class UserQueryService {
         w.flush();
     }
 
-    public ResultJson preference() {
+    public ResultJson<UserPreferenceVo> preference() {
         return ResultJson.ok(orgService.getPreference(RequestUser.uid(), RequestUser.role()));
     }
 }

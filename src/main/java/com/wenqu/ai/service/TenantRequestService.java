@@ -309,7 +309,7 @@ public class TenantRequestService {
 
         String adminUid = tid + "-admin";
         String password = randomPassword();
-        User admin;
+        com.wenqu.ai.vo.user.UserCreatedVo admin;
         try {
             admin = orgService.createUser(adminUid,
                     (r.getContactName() == null || r.getContactName().isBlank() ? r.getOrgName() : r.getContactName()) + " 管理员",
@@ -329,24 +329,24 @@ public class TenantRequestService {
         }
         // 建号时落在批准人自己的租户（superadmin 走平台视图，插入按默认值落 default），
         // 这里显式把它挪进新租户——与界面上「先建成员再改归属」同一条路，不另开第二套写法
-        tenantService.moveMember(admin.getUid(), t.getId());
+        tenantService.moveMember(admin.uid(), t.getId());
 
         r.setStatus("approved");
         r.setOpenedTenant(t.getId());
-        r.setAdminUid(admin.getUid());
+        r.setAdminUid(admin.uid());
         r.setReviewer(reviewer);
         r.setReviewedAt(LocalDateTime.now());
         r.setUpdateTime(LocalDateTime.now());
         mapper.updateById(r);
         audit.record("[AUDIT] 租户开通申请批准 申请={} 租户={} 首位管理员={} 审批人={}",
-                r.getId(), t.getId(), admin.getUid(), reviewer);
+                r.getId(), t.getId(), admin.uid(), reviewer);
         notificationService.createForAdmins(Notification.TYPE_TENANT_APPROVED,
                 "租户已开通：" + r.getOrgName(),
-                "标识 " + t.getId() + "，首位管理员 " + admin.getUid()
+                "标识 " + t.getId() + "，首位管理员 " + admin.uid()
                         + "。交付凭据请到「租户与开通」查看或重发，本平台不保存明文口令。",
                 "tenant", t.getId());
 
-        return new ProvisionVo(t.getId(), admin.getUid(), password, t.getName(), admin.getUsername());
+        return new ProvisionVo(t.getId(), admin.uid(), password, t.getName(), admin.username());
     }
 
     public TenantRequestRowVo reject(String id, String reviewer, String note) {

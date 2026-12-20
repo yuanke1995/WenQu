@@ -1,5 +1,13 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
+import com.wenqu.ai.vo.user.AvatarUploadVo;
+import com.wenqu.ai.vo.user.MemberOverviewVo;
+import com.wenqu.ai.vo.user.UserBatchVo;
+import com.wenqu.ai.vo.user.UserCreatedVo;
+import com.wenqu.ai.vo.user.UserPageVo;
+import com.wenqu.ai.vo.user.UserPreferenceVo;
+import com.wenqu.ai.vo.user.UserRowVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.UserBatchRequest;
 import com.wenqu.ai.dto.UserCreateRequest;
@@ -33,6 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 用户管理：列表供「共享范围」选择器使用，增删改供「成员管理」页使用。
@@ -54,7 +64,7 @@ public class UserController {
     @Operation(summary = "用户列表", description = "返回全部用户（按昵称升序）：User 全字段 + roles（角色集）+ role（主角色）")
     @Permission("user:read")
     @GetMapping("/list")
-    public ResultJson list() {
+    public ResultJson<List<UserRowVo>> list() {
         return queryService.list();
     }
 
@@ -62,7 +72,7 @@ public class UserController {
             + "在途邀请数、7 天内临期授权数、认证方式分布、部门人数分布。只读聚合，不参与鉴权判定")
     @Permission("user:read")
     @GetMapping("/overview")
-    public ResultJson overview() {
+    public ResultJson<MemberOverviewVo> overview() {
         return queryService.overview();
     }
 
@@ -72,7 +82,7 @@ public class UserController {
             + "返回 {total, items, page, size}，items 字段口径同 /user/list")
     @Permission("user:read")
     @GetMapping("/page")
-    public ResultJson page(@ModelAttribute UserPageQuery query) {
+    public ResultJson<UserPageVo> page(@ModelAttribute UserPageQuery query) {
         return queryService.page(query);
     }
 
@@ -82,7 +92,7 @@ public class UserController {
             + "批量追加命中时该条失败并给出原因")
     @Permission("user:write")
     @PostMapping("/batch")
-    public ResultJson batch(@RequestBody UserBatchRequest body) {
+    public ResultJson<UserBatchVo> batch(@RequestBody UserBatchRequest body) {
         return commandService.batch(body);
     }
 
@@ -97,7 +107,7 @@ public class UserController {
     @Operation(summary = "新建用户", description = "{\"uid\":\"alice\",\"username\":\"Alice\",\"password\":\"必填\",\"departmentId\":\"可选\",\"roles\":[\"user\"]}")
     @Permission("user:write")
     @PostMapping
-    public ResultJson create(@RequestBody UserCreateRequest body) {
+    public ResultJson<UserCreatedVo> create(@RequestBody UserCreateRequest body) {
         return commandService.create(body);
     }
 
@@ -105,7 +115,7 @@ public class UserController {
             + "普通用户仅可改自己的密码（本端点对普通用户开放，改别人由管理员端点拦截）")
     @Permission("self:password")
     @PutMapping("/{uid}/password")
-    public ResultJson resetPassword(
+    public ResultJson<String> resetPassword(
             @Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
             @RequestBody UserPasswordRequest body) {
         return commandService.resetPassword(uid, body);
@@ -114,14 +124,14 @@ public class UserController {
     @Operation(summary = "设置本人通知邮箱", description = "{\"email\":\"name@company.com\"}；空串=清除（不再接收邮件外发）")
     @Permission("self:preference")
     @PutMapping("/email")
-    public ResultJson updateEmail(@RequestBody UserEmailRequest body) {
+    public ResultJson<String> updateEmail(@RequestBody UserEmailRequest body) {
         return commandService.updateEmail(body);
     }
 
     @Operation(summary = "修改用户", description = "{\"username\":\"\",\"departmentId\":\"\",\"roles\":[\"user\",\"admin\"],\"status\":1|0}；roles 为角色集（manual 全量替换）")
     @Permission("user:write")
     @PutMapping("/{uid}")
-    public ResultJson update(
+    public ResultJson<String> update(
             @Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
             @RequestBody UserUpdateRequest body) {
         return commandService.update(uid, body);
@@ -130,21 +140,21 @@ public class UserController {
     @Operation(summary = "删除用户", description = "最后一名超级管理员不可删除")
     @Permission("user:delete")
     @DeleteMapping("/{uid}")
-    public ResultJson delete(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid) {
+    public ResultJson<String> delete(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid) {
         return commandService.delete(uid);
     }
 
     @Operation(summary = "解绑 OIDC 单点登录", description = "清除该账号在统一身份表的全部外部身份绑定；解绑后须重新走对应 IdP 登录才能再次绑定。仅管理员可操作他人")
     @Permission("user:delete")
     @DeleteMapping("/{uid}/oidc-binding")
-    public ResultJson unbindOidc(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid) {
+    public ResultJson<String> unbindOidc(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid) {
         return commandService.unbindOidc(uid);
     }
 
     @Operation(summary = "逐源解绑身份", description = "只清除该账号在指定认证源下的外部身份绑定，其他认证源不动；解绑后须重新走对应认证源登录才能再次绑定。仅管理员可操作他人")
     @Permission("user:delete")
     @DeleteMapping("/{uid}/identity-binding/{providerId}")
-    public ResultJson unbindIdentity(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
+    public ResultJson<String> unbindIdentity(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
                                      @Parameter(description = "认证源 id") @PathVariable("providerId") String providerId) {
         return commandService.unbindIdentity(uid, providerId);
     }
@@ -152,7 +162,7 @@ public class UserController {
     @Operation(summary = "个人偏好读取", description = "本人个人设置：defaultModel（个人默认聊天模型引用，空=跟随系统全局）+ models（可用聊天模型清单，选择器数据源）")
     @Permission("self:preference")
     @GetMapping("/preference")
-    public ResultJson preference() {
+    public ResultJson<UserPreferenceVo> preference() {
         return queryService.preference();
     }
 
@@ -163,7 +173,7 @@ public class UserController {
             + "已回落个人默认聊天模型（本端点的 defaultModel），无需单独配置")
     @Permission("self:preference")
     @PutMapping("/preference")
-    public ResultJson setPreference(@RequestBody UserPreferenceRequest body) {
+    public ResultJson<String> setPreference(@RequestBody UserPreferenceRequest body) {
         return commandService.setPreference(body);
     }
 
@@ -172,7 +182,7 @@ public class UserController {
             + "头像图片地址须为本人上传返回的 /ai/images/avatar/ 路径（防止存入任意 URL）")
     @Permission("self:preference")
     @PutMapping("/profile")
-    public ResultJson updateOwnProfile(@RequestBody UserProfileRequest body) {
+    public ResultJson<String> updateOwnProfile(@RequestBody UserProfileRequest body) {
         return commandService.updateOwnProfile(body);
     }
 
@@ -181,7 +191,7 @@ public class UserController {
             + "该 URL 是公开可访问的头像图（不可猜 UUID），可直接在 <img> 中加载，无需携带令牌")
     @Permission("self:preference")
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResultJson uploadAvatar(
+    public ResultJson<AvatarUploadVo> uploadAvatar(
             @Parameter(description = "头像图片") @RequestParam("file") MultipartFile file) {
         return commandService.uploadAvatar(file);
     }
@@ -192,7 +202,7 @@ public class UserController {
             + "（服务商/Key/地址/请求模板——Key 密文存库不下发，敏感项以 ******** 掩码标记已设置）")
     @Permission("self:preference")
     @GetMapping("/settings")
-    public ResultJson getSettings() {
+    public ResultJson<Map<String, Object>> getSettings() {
         return settingsService.getSettings();
     }
 
@@ -201,7 +211,7 @@ public class UserController {
             + "个人页失焦即存，探测读到的就是刚保存的值。未配置任何个人搜索时探测的是平台内置 SearXNG")
     @Permission("self:preference")
     @PostMapping("/settings/websearch-probe")
-    public ResultJson probeWebSearch() {
+    public ResultJson<ProviderProbeVo> probeWebSearch() {
         return settingsService.probeWebSearch();
     }
 
@@ -210,7 +220,7 @@ public class UserController {
             + "模型引用须归属本人登记（他人供应商拒用）且类型与字段一致；保存即生效（仅对本人问答/本人资源生效）")
     @Permission("self:preference")
     @PutMapping("/settings")
-    public ResultJson saveSettings(@RequestBody UserSettingsRequest body) {
+    public ResultJson<Map<String, String>> saveSettings(@RequestBody UserSettingsRequest body) {
         return settingsService.saveSettings(body);
     }
 }

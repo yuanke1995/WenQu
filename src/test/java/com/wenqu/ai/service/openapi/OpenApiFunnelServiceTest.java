@@ -2,6 +2,7 @@ package com.wenqu.ai.service.openapi;
 
 import com.wenqu.ai.mapper.OpenApiCallStatMapper;
 import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +53,7 @@ class OpenApiFunnelServiceTest {
     @DisplayName("首调率只算窗口内签发的 Key；留存只把「活过 7 天」的 Key 计入分母")
     @SuppressWarnings("unchecked")
     void funnelRatios() {
-        when(apiKeyService.list()).thenReturn(new ArrayList<>(List.of(
+        when(apiKeyService.listForInsights()).thenReturn(new ArrayList<>(List.of(
                 key("k-old8", 8),      // 8 天前签发，昨天（=签发后第 7 天）成功调用过 → 首调 + 留存
                 key("k-old20", 20),    // 20 天前签发，从未成功调用 → 进留存分母、不进首调分子
                 key("k-new0", 0))));   // 今天签发，还没调用 → 只进签发量
@@ -72,9 +73,9 @@ class OpenApiFunnelServiceTest {
                 row("k", "k-old8", "d", LocalDate.now(), "calls", 1L, "ok", 1L),
                 row("k", "k-old8", "d", LocalDate.now().minusDays(1), "calls", 3L, "ok", 3L)));
 
-        Map<String, Object> out = service.insights(30);
+        ApiKeyInsightsVo out = service.insights(30);
 
-        Map<String, Object> keys = (Map<String, Object>) out.get("keySummary");
+        Map<String, Object> keys = out.keySummary();
         assertEquals(3, keys.get("total"));
         assertEquals(3, keys.get("issued"), "三把都是窗口内签发");
         assertEquals(1, keys.get("firstCall"), "只有 k-old8 成功调用过");
@@ -83,7 +84,7 @@ class OpenApiFunnelServiceTest {
         assertEquals(1, keys.get("retention"));
         assertEquals(0.5, keys.get("retentionRate"));
 
-        Map<String, Object> calls = (Map<String, Object>) out.get("calls");
+        Map<String, Object> calls = out.calls();
         assertEquals(20L, calls.get("total"));
         assertEquals(10L, calls.get("ok"));
         assertEquals(10L, calls.get("failed"));
@@ -94,7 +95,7 @@ class OpenApiFunnelServiceTest {
         assertEquals(1L, calls.get("serverError"));
 
         // 归因要能说清「缺哪一个 scope」，并给出下一步
-        List<Map<String, Object>> reasons = (List<Map<String, Object>>) out.get("reasons");
+        List<Map<String, Object>> reasons = out.reasons();
         assertEquals("scope_denied:runs.read", reasons.get(0).get("reason"));
         assertEquals("scope", reasons.get(0).get("kind"));
         assertTrue(String.valueOf(reasons.get(0).get("label")).contains("runs.read"));
@@ -104,28 +105,28 @@ class OpenApiFunnelServiceTest {
     @Test
     @DisplayName("一把 Key 都没有：不查台账，直接给空结构（未认证尝试也不展示）")
     void emptyWhenNoKeys() {
-        when(apiKeyService.list()).thenReturn(new ArrayList<>());
+        when(apiKeyService.listForInsights()).thenReturn(new ArrayList<>());
 
-        Map<String, Object> out = service.insights(30);
+        ApiKeyInsightsVo out = service.insights(30);
 
         verify(mapper, never()).daily(anyList(), any());
-        assertEquals(List.of(), out.get("daily"));
-        assertEquals(0L, ((Map<String, Object>) out.get("calls")).get("total"));
-        assertNull(((Map<String, Object>) out.get("calls")).get("successRate"), "没有调用时比率是「无数据」而不是 0");
+        assertEquals(List.of(), out.daily());
+        assertEquals(0L, out.calls().get("total"));
+        assertNull(out.calls().get("successRate"), "没有调用时比率是「无数据」而不是 0");
     }
 
     @Test
     @DisplayName("逐日补零：窗口内每一天都有一根柱子，没调用的日子计 0")
     @SuppressWarnings("unchecked")
     void zeroFillsDailySeries() {
-        when(apiKeyService.list()).thenReturn(new ArrayList<>(List.of(key("k1", 40))));
+        when(apiKeyService.listForInsights()).thenReturn(new ArrayList<>(List.of(key("k1", 40))));
         when(mapper.daily(anyList(), any())).thenReturn(List.of(row("d", LocalDate.now(), "calls", 2L, "ok", 1L)));
         when(mapper.statuses(anyList(), any())).thenReturn(List.of(row("s", 200, "calls", 1L), row("s", 403, "calls", 1L)));
         when(mapper.reasons(anyList(), any(), anyBoolean())).thenReturn(List.of());
         when(mapper.endpoints(anyList(), any())).thenReturn(List.of());
         when(mapper.keyDaily(anyList(), any())).thenReturn(List.of());
 
-        List<Map<String, Object>> daily = (List<Map<String, Object>>) service.insights(7).get("daily");
+        List<Map<String, Object>> daily = service.insights(7).daily();
 
         assertEquals(7, daily.size(), "7 天窗口就是 7 个点，不因为只有一天有数据就缩成 1 个");
         assertEquals(0L, daily.get(0).get("calls"));
@@ -136,9 +137,9 @@ class OpenApiFunnelServiceTest {
     @Test
     @DisplayName("窗口夹在 1–90 天之间，非法参数退回 30 天")
     void clampsWindow() {
-        when(apiKeyService.list()).thenReturn(new ArrayList<>());
-        assertEquals(90, service.insights(365).get("days"));
-        assertEquals(30, service.insights(-5).get("days"), "负数按「没传」处理，退回默认 30 天");
-        assertEquals(30, service.insights(0).get("days"));
+        when(apiKeyService.listForInsights()).thenReturn(new ArrayList<>());
+        assertEquals(90, service.insights(365).days());
+        assertEquals(30, service.insights(-5).days(), "负数按「没传」处理，退回默认 30 天");
+        assertEquals(30, service.insights(0).days());
     }
 }

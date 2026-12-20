@@ -5,6 +5,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.GroupMemberMapper;
 import com.wenqu.ai.mapper.GroupRoleMappingMapper;
 import com.wenqu.ai.model.GroupRoleMapping;
+import com.wenqu.ai.vo.org.IdentityMappingVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,16 +43,24 @@ public class IdentityMappingService {
     // 若按管理员本人的租户落行或取数，规则会存进他自己的租户而本租户的同步永远读不到它——
     // 界面上「已保存」、裁决照旧不生效，正是要防的静默失配。判据与 ExternalUserService.inProviderTenant 同源。
 
-    public List<GroupRoleMapping> listByProvider(String providerId) {
+    public List<IdentityMappingVo> listByProvider(String providerId) {
         return externalUserService.inProviderTenant(providerId, () -> mapper.selectList(
-                new LambdaQueryWrapper<GroupRoleMapping>()
-                        .eq(GroupRoleMapping::getProviderId, providerId)
-                        .orderByAsc(GroupRoleMapping::getExternalGroup)));
+                        new LambdaQueryWrapper<GroupRoleMapping>()
+                                .eq(GroupRoleMapping::getProviderId, providerId)
+                                .orderByAsc(GroupRoleMapping::getExternalGroup)))
+                .stream().map(IdentityMappingService::mappingVo).toList();
     }
 
-    public GroupRoleMapping create(String providerId, String externalGroup, String roleCode, String departmentId, Integer priority) {
-        return externalUserService.inProviderTenant(providerId,
-                () -> createScoped(providerId, externalGroup, roleCode, departmentId, priority));
+    /** 映射实体 → 视图。 */
+    static IdentityMappingVo mappingVo(GroupRoleMapping g) {
+        return new IdentityMappingVo(g.getId(), g.getTenantId(), g.getProviderId(), g.getExternalGroup(),
+                g.getRoleCode(), g.getDepartmentId(), g.getPriority(), g.getCreateTime());
+    }
+
+    public IdentityMappingVo create(String providerId, String externalGroup, String roleCode,
+                                    String departmentId, Integer priority) {
+        return mappingVo(externalUserService.inProviderTenant(providerId,
+                () -> createScoped(providerId, externalGroup, roleCode, departmentId, priority)));
     }
 
     private GroupRoleMapping createScoped(String providerId, String externalGroup, String roleCode,
@@ -70,9 +79,9 @@ public class IdentityMappingService {
         return g;
     }
 
-    public GroupRoleMapping update(String id, String roleCode, String departmentId, Integer priority) {
-        return externalUserService.inProviderTenant(providerOf(id),
-                () -> updateScoped(id, roleCode, departmentId, priority));
+    public IdentityMappingVo update(String id, String roleCode, String departmentId, Integer priority) {
+        return mappingVo(externalUserService.inProviderTenant(providerOf(id),
+                () -> updateScoped(id, roleCode, departmentId, priority)));
     }
 
     private GroupRoleMapping updateScoped(String id, String roleCode, String departmentId, Integer priority) {

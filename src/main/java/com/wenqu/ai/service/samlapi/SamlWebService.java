@@ -4,6 +4,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.service.SamlService;
+import com.wenqu.ai.vo.auth.PublicProvidersVo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -13,8 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /** SAML 登录入口与公开配置编排。 */
 @Slf4j
@@ -24,10 +23,8 @@ public class SamlWebService {
 
     private final SamlService samlService;
 
-    public ResultJson config() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("providers", samlService.listPublic());
-        return ResultJson.ok(m);
+    public ResultJson<PublicProvidersVo> config() {
+        return ResultJson.ok(new PublicProvidersVo(samlService.listPublic()));
     }
 
     public ResponseEntity<Void> login(String providerId, String redirectPath, HttpServletRequest request) {

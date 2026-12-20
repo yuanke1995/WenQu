@@ -202,7 +202,7 @@ public class DirectorySyncService {
             }
         }
         for (var rule : mappingService.listByProvider(providerId)) {
-            String rc = rule.getRoleCode();
+            String rc = rule.roleCode();
             if (rc == null || rc.isBlank() || keep.contains(rc.toLowerCase())) continue;
             userRoleService.revokeIdpRole(uid, rc);
         }

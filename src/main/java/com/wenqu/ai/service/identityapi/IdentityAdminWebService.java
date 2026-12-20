@@ -13,6 +13,10 @@ import com.wenqu.ai.service.IdentityMappingService;
 import com.wenqu.ai.service.IdentityProviderService;
 import com.wenqu.ai.service.LdapDirectoryService;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.org.IdentityMappingVo;
+import com.wenqu.ai.vo.org.IdentityProviderVo;
+import com.wenqu.ai.vo.org.IdentityTestVo;
+import com.wenqu.ai.vo.org.SyncLogVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,11 +34,11 @@ public class IdentityAdminWebService {
     private final LdapDirectoryService ldapDirectoryService;
     private final SyncJobLogMapper syncLogMapper;
 
-    public ResultJson list() {
+    public ResultJson<List<IdentityProviderVo>> list() {
         return ResultJson.ok(providerService.list());
     }
 
-    public ResultJson create(IdentityProviderRequest body) {
+    public ResultJson<IdentityProviderVo> create(IdentityProviderRequest body) {
         return ResultJson.ok(providerService.toView(providerService.create(
                 str(body == null ? null : body.getType()),
                 str(body == null ? null : body.getName()),
@@ -47,7 +51,7 @@ public class IdentityAdminWebService {
                 str(body == null ? null : body.getTenantId()))), "已创建");
     }
 
-    public ResultJson update(String id, IdentityProviderRequest body) {
+    public ResultJson<IdentityProviderVo> update(String id, IdentityProviderRequest body) {
         return ResultJson.ok(providerService.toView(providerService.update(
                 id, str(body == null ? null : body.getName()),
                 intOrNull(body == null ? null : body.getEnabled()),
@@ -59,28 +63,28 @@ public class IdentityAdminWebService {
                 str(body == null ? null : body.getTenantId()))), "已保存");
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<String> delete(String id) {
         providerService.delete(id);
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson test(String id) {
+    public ResultJson<IdentityTestVo> test(String id) {
         IdentityProvider p = providerService.getByIdForAdmin(id);
         if (p == null) throw new BizException("认证源不存在");
         if (!"ldap".equals(p.getType())) throw new BizException("连接测试当前仅支持 LDAP 认证源");
         try {
             ldapDirectoryService.testConnection(p);
-            return ResultJson.ok(Map.of("ok", true), "连接成功");
+            return ResultJson.ok(new IdentityTestVo(true, null), "连接成功");
         } catch (IllegalArgumentException e) {
-            return ResultJson.ok(Map.of("ok", false, "error", e.getMessage()), "连接失败");
+            return ResultJson.ok(new IdentityTestVo(false, e.getMessage()), "连接失败");
         }
     }
 
-    public ResultJson mappings(String providerId) {
+    public ResultJson<List<IdentityMappingVo>> mappings(String providerId) {
         return ResultJson.ok(mappingService.listByProvider(providerId));
     }
 
-    public ResultJson createMapping(IdentityMappingRequest body) {
+    public ResultJson<IdentityMappingVo> createMapping(IdentityMappingRequest body) {
         return ResultJson.ok(mappingService.create(
                 str(body == null ? null : body.getProviderId()),
                 str(body == null ? null : body.getExternalGroup()),
@@ -89,27 +93,26 @@ public class IdentityAdminWebService {
                 intOrNull(body == null ? null : body.getPriority())), "已创建");
     }
 
-    public ResultJson updateMapping(String id, IdentityMappingRequest body) {
+    public ResultJson<IdentityMappingVo> updateMapping(String id, IdentityMappingRequest body) {
         return ResultJson.ok(mappingService.update(id,
                 str(body == null ? null : body.getRoleCode()),
                 str(body == null ? null : body.getDepartmentId()),
                 intOrNull(body == null ? null : body.getPriority())), "已保存");
     }
 
-    public ResultJson deleteMapping(String id) {
+    public ResultJson<String> deleteMapping(String id) {
         mappingService.delete(id);
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson syncNow(String providerId) {
+    public ResultJson<SyncLogVo> syncNow(String providerId) {
         IdentityProvider p = providerService.getByIdForAdmin(providerId);
         if (p == null) throw new BizException("认证源不存在");
         if (!"ldap".equals(p.getType())) throw new BizException("手动同步当前仅支持 LDAP 认证源（SCIM 由 IdP 推送）");
-        SyncJobLog l = directorySyncService.syncNow(p);
-        return ResultJson.ok(l, "同步完成");
+        return ResultJson.ok(syncLogVo(directorySyncService.syncNow(p)), "同步完成");
     }
 
-    public ResultJson syncLogs(String providerId, int limit) {
+    public ResultJson<List<SyncLogVo>> syncLogs(String providerId, int limit) {
         IdentityProvider p = providerService.getByIdForAdmin(providerId);
         String tenant = p == null || p.getTenantId() == null || p.getTenantId().isBlank()
                 ? TenantContext.DEFAULT_TENANT : p.getTenantId();
@@ -118,7 +121,14 @@ public class IdentityAdminWebService {
                         .eq(SyncJobLog::getSourceId, providerId)
                         .orderByDesc(SyncJobLog::getCreateTime)
                         .last("LIMIT " + Math.min(Math.max(limit, 1), 100))));
-        return ResultJson.ok(logs);
+        return ResultJson.ok(logs.stream().map(IdentityAdminWebService::syncLogVo).toList());
+    }
+
+    /** 同步日志实体 → 视图。 */
+    private static SyncLogVo syncLogVo(SyncJobLog l) {
+        return new SyncLogVo(l.getId(), l.getTenantId(), l.getSourceType(), l.getSourceId(),
+                l.getUsersCreated(), l.getUsersUpdated(), l.getUsersDisabled(), l.getStatus(),
+                l.getDetail(), l.getCreateTime());
     }
 
     private static String str(Object v) {

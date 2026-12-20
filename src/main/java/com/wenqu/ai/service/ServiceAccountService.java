@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.ServiceAccountMapper;
 import com.wenqu.ai.model.ServiceAccount;
+import com.wenqu.ai.vo.serviceaccount.ServiceAccountVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -112,13 +113,20 @@ public class ServiceAccountService {
      * <p>本表刻意不参与行级过滤（令牌校验时租户还没装载），所以归属只能在这一层显式写——
      * 少写一句，B 租户的管理员就能在界面里看到并管理 A 租户的服务账号。
      */
-    public List<ServiceAccount> list() {
+    public List<ServiceAccountVo> list() {
         LambdaQueryWrapper<ServiceAccount> q = new LambdaQueryWrapper<ServiceAccount>()
                 .orderByDesc(ServiceAccount::getCreateTime);
         if (!com.wenqu.ai.util.TenantContext.inPlatformView()) {
             q.eq(ServiceAccount::getTenantId, currentTenant());
         }
-        return mapper.selectList(q);
+        return mapper.selectList(q).stream().map(ServiceAccountService::vo).toList();
+    }
+
+    /** 实体 → 视图（不含令牌哈希）。 */
+    private static ServiceAccountVo vo(ServiceAccount acc) {
+        return new ServiceAccountVo(acc.getId(), acc.getTenantId(), acc.getName(), acc.getDescription(),
+                acc.getTokenHash(), acc.getStatus(), acc.getExpireAt(), acc.getCreatedBy(),
+                acc.getCreateTime(), acc.getUpdateTime());
     }
 
     /** 当前请求线程的租户（未绑定按默认租户，与拦截器口径一致） */

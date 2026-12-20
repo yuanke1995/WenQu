@@ -9,6 +9,16 @@ import com.wenqu.ai.model.Role;
 import com.wenqu.ai.model.UserRole;
 import com.wenqu.ai.service.RoleService;
 import com.wenqu.ai.service.UserRoleService;
+import com.wenqu.ai.vo.rbac.DenyRuleVo;
+import com.wenqu.ai.vo.rbac.ExpiringGrantVo;
+import com.wenqu.ai.vo.rbac.PermissionCatalogVo;
+import com.wenqu.ai.vo.rbac.RoleDataScopeVo;
+import com.wenqu.ai.vo.rbac.RoleEffectiveVo;
+import com.wenqu.ai.vo.rbac.RoleMemberVo;
+import com.wenqu.ai.vo.rbac.RoleOptionVo;
+import com.wenqu.ai.vo.rbac.RoleOverviewVo;
+import com.wenqu.ai.vo.rbac.RolePermissionVo;
+import com.wenqu.ai.vo.rbac.RoleVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,22 +35,25 @@ public class RoleWebService {
     private final RoleService roleService;
     private final UserRoleService userRoleService;
 
-    public ResultJson list() {
+    public ResultJson<List<RoleVo>> list() {
         return ResultJson.ok(roleService.list());
     }
 
-    public ResultJson options() {
+    public ResultJson<List<RoleOptionVo>> options() {
         return ResultJson.ok(roleService.options());
     }
 
-    public ResultJson create(RoleSaveRequest body) {
-        return ResultJson.ok(roleService.create(str(body == null ? null : body.getCode()),
+    public ResultJson<RoleVo> create(RoleSaveRequest body) {
+        Role created = roleService.create(str(body == null ? null : body.getCode()),
                 str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
-                intOrNull(body == null ? null : body.getAdminFlag())), "已创建");
+                intOrNull(body == null ? null : body.getAdminFlag()));
+        return ResultJson.ok(new RoleVo(created.getCode(), created.getName(), created.getDescription(),
+                created.getAdminFlag(), created.getBuiltin(), created.getStatus(), created.getCreateTime(),
+                created.getTenantId(), created.getUpdateTime()), "已创建");
     }
 
-    public ResultJson update(String code, RoleSaveRequest body) {
+    public ResultJson<String> update(String code, RoleSaveRequest body) {
         roleService.update(code, str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
                 intOrNull(body == null ? null : body.getAdminFlag()),
@@ -48,26 +61,37 @@ public class RoleWebService {
         return ResultJson.ok("已保存");
     }
 
-    public ResultJson delete(String code) {
+    public ResultJson<String> delete(String code) {
         roleService.delete(code);
         return ResultJson.ok("已删除");
     }
 
-    public ResultJson permissions(String code) {
+    public ResultJson<RolePermissionVo> permissions(String code) {
         Role r = roleService.get(code);
         if (r == null) return ResultJson.error("角色不存在");
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("menuIds", roleService.menuIdsOf(code));
-        out.put("permissions", roleService.allowPermissionsOfRole(code));
-        out.put("denies", roleService.denyRulesOfRole(code));
-        return ResultJson.ok(out);
+        return ResultJson.ok(new RolePermissionVo(
+                roleService.menuIdsOf(code),
+                roleService.allowPermissionsOfRole(code),
+                denyMaps(roleService.denyRulesOfRole(code))));
     }
 
-    public ResultJson permissionCatalog() {
+    /** deny 规则视图 → 原始结构（与改造前 {permissionCode,exempt} 逐键一致）。 */
+    private static List<Map<String, Object>> denyMaps(List<DenyRuleVo> rows) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (DenyRuleVo d : rows) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("permissionCode", d.permissionCode());
+            m.put("exempt", d.exempt());
+            out.add(m);
+        }
+        return out;
+    }
+
+    public ResultJson<List<PermissionCatalogVo>> permissionCatalog() {
         return ResultJson.ok(roleService.permissionCatalog());
     }
 
-    public ResultJson savePermissions(String code, RolePermissionsRequest body) {
+    public ResultJson<String> savePermissions(String code, RolePermissionsRequest body) {
         roleService.savePermissionPoints(code,
                 idList(body == null ? null : body.getMenuIds()),
                 idList(body == null ? null : body.getPermissions()),
@@ -75,70 +99,61 @@ public class RoleWebService {
         return ResultJson.ok("权限已保存");
     }
 
-    public ResultJson expiring(Integer days) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public ResultJson<List<ExpiringGrantVo>> expiring(Integer days) {
+        List<ExpiringGrantVo> out = new ArrayList<>();
         for (UserRole r : userRoleService.expiringWithinDays(days == null ? 7 : days)) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("uid", r.getUid());
-            m.put("roleCode", r.getRoleCode());
-            m.put("expireAt", r.getExpireAt());
-            m.put("grantedBy", r.getGrantedBy());
-            out.add(m);
+            out.add(new ExpiringGrantVo(r.getUid(), r.getRoleCode(), r.getExpireAt(), r.getGrantedBy()));
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson dataScope(String code) {
+    public ResultJson<RoleDataScopeVo> dataScope(String code) {
         Role r = roleService.get(code);
         if (r == null) return ResultJson.error("角色不存在");
         return ResultJson.ok(roleService.dataScopeOf(code));
     }
 
-    public ResultJson saveDataScope(String code, RoleDataScopeRequest body) {
+    public ResultJson<String> saveDataScope(String code, RoleDataScopeRequest body) {
         roleService.saveDataScope(code, str(body == null ? null : body.getScopeType()),
                 str(body == null ? null : body.getDepartmentId()));
         return ResultJson.ok("数据范围已保存");
     }
 
-    public ResultJson overview() {
+    public ResultJson<RoleOverviewVo> overview() {
         return ResultJson.ok(roleService.overview());
     }
 
-    public ResultJson menuRoles() {
+    public ResultJson<Map<String, List<String>>> menuRoles() {
         return ResultJson.ok(roleService.rolesByMenu());
     }
 
-    public ResultJson memberCounts() {
+    public ResultJson<Map<String, Long>> memberCounts() {
         return ResultJson.ok(roleService.memberCountsByRole());
     }
 
-    public ResultJson members(String code) {
+    public ResultJson<List<RoleMemberVo>> members(String code) {
         Role r = roleService.get(code);
         if (r == null) return ResultJson.error("角色不存在");
         return ResultJson.ok(roleService.membersOfRole(code));
     }
 
-    public ResultJson permissionRoles() {
+    public ResultJson<Map<String, List<String>>> permissionRoles() {
         return ResultJson.ok(roleService.rolesByPermission());
     }
 
-    public ResultJson effective(String uid) {
+    public ResultJson<RoleEffectiveVo> effective(String uid) {
         List<String> roles = userRoleService.rolesOf(uid);
-        Map<String, Object> eff = roleService.effectivePermissionsOfUser(roles);
-        return ResultJson.ok(Map.of(
-                "uid", uid,
-                "roles", roles,
-                "permissions", eff.get("permissions"),
-                "globalDenies", eff.get("globalDenies")));
+        RoleService.EffectivePermissions eff = roleService.effectivePermissionsOfUser(roles);
+        return ResultJson.ok(new RoleEffectiveVo(uid, roles, eff.permissions(), eff.globalDenies()));
     }
 
-    public ResultJson denies(String code) {
+    public ResultJson<List<DenyRuleVo>> denies(String code) {
         Role r = roleService.get(code);
         if (r == null) return ResultJson.error("角色不存在");
         return ResultJson.ok(roleService.denyRulesOfRole(code));
     }
 
-    public ResultJson saveDenies(String code, RoleDeniesRequest body) {
+    public ResultJson<String> saveDenies(String code, RoleDeniesRequest body) {
         roleService.saveDenyRules(code, idMapList(body == null ? null : body.getDenies()));
         return ResultJson.ok("deny 规则已保存");
     }

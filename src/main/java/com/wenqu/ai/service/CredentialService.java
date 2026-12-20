@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.CredentialMapper;
 import com.wenqu.ai.model.Credential;
+import com.wenqu.ai.vo.credential.CredentialVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -42,17 +43,17 @@ public class CredentialService {
     private final ConfigCryptoService crypto;
 
     /** 我的凭据列表（值脱敏；按更新时间倒序） */
-    public List<Map<String, Object>> list(String uid) {
+    public List<CredentialVo> list(String uid) {
         List<Credential> rows = credentialMapper.selectList(new LambdaQueryWrapper<Credential>()
                 .eq(Credential::getUid, uid)
                 .orderByDesc(Credential::getUpdateTime));
-        List<Map<String, Object>> out = new ArrayList<>(rows.size());
+        List<CredentialVo> out = new ArrayList<>(rows.size());
         for (Credential c : rows) out.add(toDto(c));
         return out;
     }
 
     /** 新建凭据：名称必填且同用户内唯一（唯一键兜底并发） */
-    public Map<String, Object> create(String uid, String name, String value, String remark) {
+    public CredentialVo create(String uid, String name, String value, String remark) {
         String n = requireName(name);
         String v = requireValue(value);
         Credential c = new Credential();
@@ -73,7 +74,7 @@ public class CredentialService {
     }
 
     /** 编辑：值以 **** 开头（或留空）= 保持不变 */
-    public Map<String, Object> update(String uid, String id, String name, String value, String remark) {
+    public CredentialVo update(String uid, String id, String name, String value, String remark) {
         Credential c = ownRow(uid, id);
         LambdaUpdateWrapper<Credential> up = new LambdaUpdateWrapper<Credential>()
                 .eq(Credential::getId, id)
@@ -122,15 +123,14 @@ public class CredentialService {
     }
 
     /** 出参：值脱敏为 ****后4位（与供应商 apiKey / 配置快照同约定），绝不回明文 */
-    private Map<String, Object> toDto(Credential c) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", c.getId());
-        m.put("name", c.getName());
-        m.put("remark", c.getRemark());
-        m.put("valueMasked", mask(crypto.decrypt(c.getValue())));
-        m.put("createTime", c.getCreateTime() == null ? null : c.getCreateTime().toString());
-        m.put("updateTime", c.getUpdateTime() == null ? null : c.getUpdateTime().toString());
-        return m;
+    private CredentialVo toDto(Credential c) {
+        return new CredentialVo(
+                c.getId(),
+                c.getName(),
+                c.getRemark(),
+                mask(crypto.decrypt(c.getValue())),
+                c.getCreateTime() == null ? null : c.getCreateTime().toString(),
+                c.getUpdateTime() == null ? null : c.getUpdateTime().toString());
     }
 
     private static String mask(String plain) {

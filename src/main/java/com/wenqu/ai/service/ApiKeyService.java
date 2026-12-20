@@ -9,6 +9,9 @@ import com.wenqu.ai.openapi.OpenApiCallAttr;
 import com.wenqu.ai.openapi.OpenApiScopes;
 import com.wenqu.ai.mapper.ApiKeyMapper;
 import com.wenqu.ai.model.ApiKey;
+import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRotatedVo;
+import com.wenqu.ai.vo.apikey.ApiKeyRowVo;
 import com.wenqu.ai.service.ResourceVisibilityService.Principal;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
@@ -133,7 +136,7 @@ public class ApiKeyService {
      * @param scopes    能力范围（null/空=默认集：除 kb.write 外全部；非法名由调用方先经 normalizeScopes 拒绝）
      * @return {id, name, keyPrefix, actAsUid, scopes, apiKey}——apiKey 为明文，此后可在列表「眼睛」回显
      */
-    public Map<String, Object> create(String name, LocalDateTime expireAt, String createdBy, List<String> scopes) {
+    public ApiKeyCreatedVo create(String name, LocalDateTime expireAt, String createdBy, List<String> scopes) {
         byte[] buf = new byte[RANDOM_BYTES];
         RANDOM.nextBytes(buf);
         String plain = PREFIX + HexFormat.of().formatHex(buf);
@@ -158,14 +161,8 @@ public class ApiKeyService {
         mapper.insert(k);
         log.info("[API-KEY] 签发 {}（{}），以签发人 {} 身份发问，过期 {}，scope {}", k.getName(), k.getKeyPrefix() + "…",
                 createdBy, expireAt == null ? "长期" : expireAt, parseScopes(k.getScopes()));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", k.getId());
-        out.put("name", k.getName());
-        out.put("keyPrefix", k.getKeyPrefix());
-        out.put("actAsUid", k.getActAsUid());
-        out.put("scopes", parseScopes(k.getScopes()));
-        out.put("apiKey", plain);
-        return out;
+        return new ApiKeyCreatedVo(k.getId(), k.getName(), k.getKeyPrefix(), k.getActAsUid(),
+                parseScopes(k.getScopes()), plain);
     }
 
     /**
@@ -185,7 +182,36 @@ public class ApiKeyService {
     }
 
     /** 列表（不含哈希与密文，仅前缀等元信息），按创建时间倒序 */
-    public List<Map<String, Object>> list() {
+    public List<ApiKeyRowVo> list() {
+        return listForInsights().stream()
+                .map(m -> new ApiKeyRowVo(
+                        (String) m.get("id"),
+                        (String) m.get("name"),
+                        (String) m.get("keyPrefix"),
+                        Boolean.TRUE.equals(m.get("disabled")),
+                        castScopes(m.get("scopes")),
+                        Boolean.TRUE.equals(m.get("mcpEnabled")),
+                        Boolean.TRUE.equals(m.get("expired")),
+                        (LocalDateTime) m.get("expireAt"),
+                        (LocalDateTime) m.get("lastUsedAt"),
+                        (String) m.get("actAsUid"),
+                        (String) m.get("createdBy"),
+                        (LocalDateTime) m.get("createTime"),
+                        m.get("usage30dCalls") instanceof Number n1 ? n1.intValue() : 0,
+                        m.get("usage30dTokens") instanceof Number n2 ? n2.longValue() : 0L))
+                .toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> castScopes(Object raw) {
+        return raw instanceof List<?> l ? (List<String>) l : List.of();
+    }
+
+    /**
+     * Key 元信息行（Map 形态，漏斗洞察内部用）。
+     * <p>洞察侧要在行上追加「首调/留存」信号（可变），因此内部保留动态行；对外端点一律走 {@link #list()}。
+     */
+    public List<Map<String, Object>> listForInsights() {
         Principal p = principal();
         List<ApiKey> keys = mapper.selectList(new LambdaQueryWrapper<ApiKey>()
                 .orderByDesc(ApiKey::getCreateTime));
@@ -303,7 +329,7 @@ public class ApiKeyService {
      * <p>泄露处置不必再「删除重签 + 接入方改配置里的 id」，同一把 Key 的记录继续可审计，
      * 只有明文本体换了。新明文同 create 一样加密保管，列表「眼睛」可回显。</p>
      */
-    public Map<String, Object> rotate(String id) {
+    public ApiKeyRotatedVo rotate(String id) {
         ApiKey existing = mapper.selectById(id);
         ensureManageable(existing);
         byte[] buf = new byte[RANDOM_BYTES];
@@ -318,11 +344,7 @@ public class ApiKeyService {
                 .set(ApiKey::getUpdateTime, LocalDateTime.now());
         mapper.update(null, upd);
         log.info("[API-KEY] 轮换 {}（{}…），归属与 scope 不变", id, prefix);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", id);
-        out.put("keyPrefix", prefix);
-        out.put("apiKey", plain);
-        return out;
+        return new ApiKeyRotatedVo(id, prefix, plain);
     }
 
     /** 物理删除（清理不再需要的 Key） */

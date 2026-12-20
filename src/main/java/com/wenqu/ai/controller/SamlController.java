@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.auth.PublicProvidersVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.samlapi.SamlWebService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,7 +30,7 @@ public class SamlController {
 
     @Operation(summary = "SAML 可用认证源清单", description = "回 {providers:[{id,name}…]}：仅 enabled 且配置完整的认证源；清单为空时前端不显示 SAML 登录入口")
     @GetMapping("/config")
-    public ResultJson config() {
+    public ResultJson<PublicProvidersVo> config() {
         return webService.config();
     }
 
