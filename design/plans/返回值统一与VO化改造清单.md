@@ -163,7 +163,7 @@
 - [x] 落地：新增 `com.wenqu.ai.vo.tenant` 27 个 VO（record），租户 4 个 Facade/Service 与 `TenantService`/`TenantRequestService`/`TenantOpenInviteService`/`TenantInviteService`（create/list）/`TenantOnboardingService`/`TenantMaterialService`/`TenantDiskInventory` 全部改 VO 返回；`TenantController` 33 端点补齐泛型。顺带拆分 `TenantQueryService`（只读视图，原 TenantService 减负）、`SecureTokens`（邀请令牌生成，替换重复 SecureRandom/Base64）、`TenantDiskInventory` 拆子方法降复杂度；更新 `TenantServiceFailClosedTest` 构造装配。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑同一套 33 端点租户全链（69 份响应快照）逐字段对比，除申请单随机编号不同外 **0 差异**；补测带材料申请/驳回重提/材料签名 URL/域名白名单自动开通分支通过；`mvn -o verify` 663 测全绿（0 失败/2 跳过）、Checkstyle 0 违规。
 - [x] 本项残留（不扩面）：`TenantService.brandOf` 仍返回 Map（AuthController 登录页品牌，归 R12）；`TenantInviteService.preview/accept` 仍返回 Map（JoinController 加入链路，归 R10/R12）。
-### R02 [P0] 运维域 ✅ 已完成 2026-12-20
+### R02 [P0] 运维域 ✅ 已完成 2026-12-20（`a3ad02fd`）
 - [x] 范围：`OpsController` 14 端点（7 Map 泛型、3 个 `Announcement` 实体直出、其余裸 ResultJson）；`OpsMonitorWebService`、`OpsAnnouncementWebService`、`OpsCheckupService`。
 - [x] VO：`OpsCheckupReportVo`、`OpsCheckupCheckVo`、`OpsCheckupHistoryRowVo`、`OpsCheckupTrendPointVo`、`OpsBatchForceLogoutVo`、`OpsPresenceVo`、`AnnouncementVo`（替换实体直出；2 个列表端点复用）。
 - [x] 验收：巡检/最近报告/历史/趋势/详情/批量强制下线/在线快照/公告全链。
