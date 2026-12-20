@@ -61,10 +61,10 @@
 - 遗留发现：input 数组分支同样用 `raw instanceof JSONArray`，在本栈 Jackson 反序列化下实际为 `ArrayList`，数组输入仍报「input 必填」（与 A01 responses 同源，重构保持原行为，另立项修）。
 
 ### A03 RetrievalDebugController
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`cfae081b`）
 - 现状：351 行 / 1 端点；整条检索调试链 + `KnowledgeMapper` 直查 + rerank/score/gate 计算全在 Controller；依赖字段 14 个（超限白名单）。
-- 改造：下沉 `RetrievalDebugService`（编排/组装/过滤/门限计算），消除 `KnowledgeMapper` 注入。
-- 实机验证点：`POST /api/ai/debug/retrieval` 普通检索、带 kbIds、带 agentId 范围、带 rewrite、rerank 命中/跳过、低分门过滤、文档不存在兜底分支。
+- 改造：下沉 `service/retrieval` 6 个职责类（`RetrievalDebugService` 编排、`RequestParser` 入参、`ScopeResolver` 范围/改写、`Retrieval` 检索、`HitViews` 视图、`RerankGate` 重排门限）；Controller 55 行、依赖 14→3（仅保留请求级个人配置覆盖的装载/清理）；`KnowledgeMapper` 直连移出 Controller；同步从 ArchitectureTest（Mapper/超 8 依赖清单）与 Checkstyle 白名单删除条目。
+- 实机验证：8091 隔离库（手册库真实 15 块）：`question=工具族` 命中关键词 8 条、merged/reranked 8 条、kbParams（含重排模型/权重/阈值）、retrievalDiag（keywordEngine=mysql(filter)）、rerank 冷却跳过、gate 结果 8 条 excluded 正确；rewrite 分支（无历史 skipReason=no-history）；全库范围；缺 question（400 请输入问题）、filter.docIds>500（400 上限）、未知 agent（400 不存在或不可见）全部正确。`mvn verify` 653 测全绿（含 ArchUnit）、Checkstyle 0 违规。
 
 ### A04 KnowledgeController（剩余读/搜索路径）
 - [ ] 状态：待办
@@ -228,6 +228,7 @@
 |---|---|---|---|---|---|---|
 | A01 | 2026-12-20 | eda2be11 | +990 / -741（生产 +249，拆 3 个职责类） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库+glm-5.4：chat 非流式/流式、responses 非流式/流式、历史+tools、6 类错误体、401/403、usage 台账、临时会话软删 | 存量 bug：responses input 数组分支不可用、sync responses 未 forgetSseChannel |
 | A02 | 2026-12-20 | 746fa781 | +313 / -231（Controller 258→54，新增 service+codec） | 653 测全绿，Checkstyle 0 违规 | 8091 隔离库：模型清单、单条/base64+dimensions（mock 网关）、真实供应商 502 文案、400/401/403、usage 台账 | 存量 bug：embeddings input 数组分支同源不可用 |
+| A03 | 2026-12-20 | cfae081b | +587 / -321（Controller 352→55，新增 8 文件/6 职责类） | 653 测全绿（含 ArchUnit），Checkstyle 0 违规 | 8091 隔离库：关键词命中 8 条、merged/kbParams/diag/gate、rewrite skip、全库范围、3 类参数错误 | 移除 Mapper 与超 8 依赖两条 ArchUnit 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
