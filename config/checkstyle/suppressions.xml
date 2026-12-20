@@ -118,7 +118,6 @@
     <suppress files="[\\/]controller[\\/]MarketController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]McpController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]MenuController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]OpenAiCompatController\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]controller[\\/]OpenAiEmbeddingsController\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]controller[\\/]OpsController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ProjectController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
@@ -337,7 +336,7 @@
     <suppress id="FullyQualifiedFieldType" files="(?:AgentController|AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ApiKeyController|AuthController|ChatAttachmentController|ChatHistorySummaryController|ChatHitlController|ChatIdentityController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ChatMessageGroupController|ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSessionOverrideController|ChatSessionStateController|ChatShareController|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher|ConfigController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DeepController|DocumentController|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseController|KnowledgeBaseService|KnowledgeController|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpenAiCompatController|OpsCheckupService)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseController|KnowledgeBaseService|KnowledgeController|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpsCheckupService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:OpsController|OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectController|ProjectService|ProviderController|ProviderReferenceReplaceService|QaController|RbacSeedRunner|RetrievalDebugController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:RoleController|RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionService|SessionWorkspaceService|ShareController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:SkillController|SubAgentBranchRuntime|TeamController|TenantController|TenantOpenInviteService|TenantService|TraceController|UsageStatsController|UsageStatsService|UserContextInterceptor|UserController|WebPushController)\.java"/>

@@ -3,9 +3,9 @@ package com.wenqu.ai.controller;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.service.openai.OpenAiCompatProtocol;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,19 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class OpenAiCompatToolCallsTest {
 
-    private static List<Map<String, Object>> declared(JSONObject done, Set<String> names) throws Exception {
-        OpenAiCompatController c = new OpenAiCompatController(null, null, null, null, null);
-        Method m = OpenAiCompatController.class.getDeclaredMethod("declaredToolCalls", JSONObject.class, Set.class);
-        m.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> out = (List<Map<String, Object>>) m.invoke(c, done, names);
-        return out;
+    private static List<Map<String, Object>> declared(JSONObject done, Set<String> names) {
+        return OpenAiCompatProtocol.declaredToolCalls(done, names);
     }
 
-    private static boolean sideEffect(String name) throws Exception {
-        Method m = OpenAiCompatController.class.getDeclaredMethod("sideEffectTool", String.class);
-        m.setAccessible(true);
-        return (Boolean) m.invoke(null, name);
+    private static boolean sideEffect(String name) {
+        return OpenAiCompatProtocol.sideEffectTool(name);
     }
 
     @Test
