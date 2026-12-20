@@ -224,9 +224,10 @@
 - 实机验证：8091 隔离库：AgentEval summary/suite 读写/用例批量增改/generate 采样/启动回归/运行历史/运行详情与取消 404/门禁与保存前检查/对比/基线缺参与无效全过；Workflow 模板/dry-run 校验/创建/详情/更新/导出/发布/版本/回滚/自动化读写/运行与审批缺失/批量发布下线/删除/空导入/导入成功全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B06 知识库/文档/沙盒/项目域 DTO 化
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`b638dd61`）
 - 范围：`DocumentController`、`KnowledgeController`、`KnowledgeBaseController`、`KbApiController`、`RetrievalDebugController`、`SandboxController`、`ExecutorController`、`ArtifactController`、`ProjectController`、`ProjectFileViewController`、`ChatAttachmentController`、`MemoryController`、`TraceController`、`ThinkLevelController`。
-- 实机验证点：文档上传/批量/回收站、知识块搜索/创建/启停、KB CRUD/移动/导入导出、v1 KB 检索、检索调试、沙盒执行/文件、执行器配对/轮询、产物批量/下载、项目工作区、附件/记忆/trace/思考档位 + 缺参/非法参数回归。
+- 改造：前 11 个已在 A04/A05/A03/A09/A10/A14/A15/A19/A07/A21 完成；本轮补 `MemoryWebService`/`TraceWebService`/`ThinkLevelWebService`，新增 `MemorySaveRequest`/`TraceLabelRequest`/`ThinkLevelRequest`；ChatAttachment live 入参保持类型化 `List<String>`（原始 JSON 数组契约，前端不改形状）；清理 Trace/WebPush 等 FQN 白名单（并修正前序条目残留）。
+- 实机验证：8091 隔离库：记忆 overview/save/读取/路径穿越拒绝/compact/删除日账/清空；Trace 列表（chat/workflow）/采样池/统计/overview/手动采样/标注与忽略不存在/详情不存在 404；思考档位读取、非法模型保存 400、level 空串清除成功。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B07 外部协议与历史例外确认
 - [ ] 状态：待办
@@ -269,6 +270,7 @@
 | B03 | 2026-12-20 | d3964643 | +354 / -147（3 Controller + 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库 enterprise：部门 CRUD、角色全套权限/数据范围/deny、租户邀请生成与 Join 预览/接受全过 | 删除 Role helper 并清白名单 |
 | B04 | 2026-12-20 | 137ec516 | +142 / -70（Schedule/WebPush 2 Controller + 2 服务 + 3 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：调度快照/触发/日志/清空、WebPush 配置/密钥/订阅/测试/退订全过 | 清理 WebPush FQN 白名单 |
 | B05 | 2026-12-20 | 83c21e4f | +547 / -198（AgentEval/Workflow 2 Controller + 2 服务 + 13 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：智能体评测套件/用例/回归/门禁全链，工作流 CRUD/校验/发布/回滚/自动化/导入全链 | Evaluation 动态 JSONObject 按 A13 例外保留 |
+| B06 | 2026-12-20 | b638dd61 | +194 / -75（Memory/Trace/ThinkLevel 3 Controller + 3 服务 + 3 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：记忆读写/裁剪/删除/清空、Trace 查询采样与 404、思考档位读写与非法模型/清除全过 | 清理 Trace/WebPush 残留 FQN 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
