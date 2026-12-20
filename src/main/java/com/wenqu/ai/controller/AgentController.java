@@ -10,6 +10,20 @@ import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.agents.AgentCommandService;
 import com.wenqu.ai.service.agents.AgentPublishService;
 import com.wenqu.ai.service.agents.AgentQueryService;
+import com.wenqu.ai.vo.agent.AgentAvailableVo;
+import com.wenqu.ai.vo.agent.AgentBriefVo;
+import com.wenqu.ai.vo.agent.AgentConfigDefaultsVo;
+import com.wenqu.ai.vo.agent.AgentIdVo;
+import com.wenqu.ai.vo.agent.AgentPermissionPresetVo;
+import com.wenqu.ai.vo.agent.AgentPreviewHttpToolsVo;
+import com.wenqu.ai.vo.agent.AgentPublishVo;
+import com.wenqu.ai.vo.agent.AgentRollbackVo;
+import com.wenqu.ai.vo.agent.AgentSetDefaultVo;
+import com.wenqu.ai.vo.agent.AgentSubAgentVo;
+import com.wenqu.ai.vo.agent.AgentToolCatalogVo;
+import com.wenqu.ai.vo.agent.AgentVersionVo;
+import com.wenqu.ai.vo.agent.AgentVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +35,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 智能体配置接口：**用户可自建自管**。
@@ -44,14 +60,14 @@ public class AgentController {
             + "与 published（公开发布中 1/0，供卡片标「已发布」）")
     @Permission("agent:read")
     @GetMapping("/list")
-    public ResultJson list() {
+    public ResultJson<List<AgentVo>> list() {
         return queryService.list();
     }
 
     @Operation(summary = "对话页可用的智能体", description = "问答用户可读的精简列表（仅 id/name/description/model/isDefault），供对话页下拉选择；"
             + "不含提示词/知识库范围/工具开关等管理配置。该路径在问答用户白名单内")
     @GetMapping("/available")
-    public ResultJson available() {
+    public ResultJson<List<AgentAvailableVo>> available() {
         return queryService.available();
     }
 
@@ -60,14 +76,14 @@ public class AgentController {
             + "前端还原「本轮咨询了谁」的徽标需要这一份，否则子智能体只能显示裸 id")
     @Permission("agent:read")
     @GetMapping("/consultable")
-    public ResultJson consultable() {
+    public ResultJson<List<AgentBriefVo>> consultable() {
         return queryService.consultable();
     }
 
     @Operation(summary = "可委派的子智能体", description = "只返回 is_subagent=1 的智能体（id/name/description），供主智能体配置页勾选允许委派的对象")
     @Permission("agent:read")
     @GetMapping("/sub")
-    public ResultJson subAgents() {
+    public ResultJson<List<AgentSubAgentVo>> subAgents() {
         return queryService.subAgents();
     }
 
@@ -75,7 +91,7 @@ public class AgentController {
             + "单轮工具步数/工具总闸/联网搜索/重排开关），均为枚举码、布尔与整数，不含地址与密钥")
     @Permission("agent:read")
     @GetMapping("/config-defaults")
-    public ResultJson configDefaults() {
+    public ResultJson<AgentConfigDefaultsVo> configDefaults() {
         return queryService.configDefaults();
     }
 
@@ -83,7 +99,7 @@ public class AgentController {
             + "供智能体配置页生成「指定内置工具」的可选项（中文名以工具注册中心为唯一来源）")
     @Permission("agent:read")
     @GetMapping("/tool-catalog")
-    public ResultJson toolCatalog() {
+    public ResultJson<List<AgentToolCatalogVo>> toolCatalog() {
         return queryService.toolCatalog();
     }
 
@@ -91,7 +107,7 @@ public class AgentController {
             + "以及 platformDefault（未选档时实际生效的那一档）")
     @Permission("agent:read")
     @GetMapping("/permission-presets")
-    public ResultJson permissionPresets() {
+    public ResultJson<List<AgentPermissionPresetVo>> permissionPresets() {
         return queryService.permissionPresets();
     }
 
@@ -99,7 +115,7 @@ public class AgentController {
             + " {suggestedName, suggestedBaseUrl, ops:[{operationId,method,path,summary,hasBody,params,inputSchema}], warnings}")
     @Permission("agent:write")
     @PostMapping("/http-tools/preview")
-    public ResultJson previewHttpTools(@RequestBody AgentPreviewHttpToolsRequest body) {
+    public ResultJson<AgentPreviewHttpToolsVo> previewHttpTools(@RequestBody AgentPreviewHttpToolsRequest body) {
         return commandService.previewHttpTools(body);
     }
 
@@ -116,7 +132,7 @@ public class AgentController {
             + "disabled(1=停用，新建一律为启用，忽略该字段)")
     @Permission("agent:write")
     @PostMapping
-    public ResultJson create(@RequestBody AgentSaveRequest body) {
+    public ResultJson<AgentVo> create(@RequestBody AgentSaveRequest body) {
         return commandService.create(body);
     }
 
@@ -127,14 +143,14 @@ public class AgentController {
             + "仅创建者/被授权人/管理员可改")
     @Permission("agent:write")
     @PutMapping("/{id}")
-    public ResultJson update(@PathVariable("id") String id, @RequestBody AgentSaveRequest body) {
+    public ResultJson<AgentVo> update(@PathVariable("id") String id, @RequestBody AgentSaveRequest body) {
         return commandService.update(id, body);
     }
 
     @Operation(summary = "删除智能体", description = "物理删除；仅创建者/被授权人/管理员可删")
     @Permission("agent:delete")
     @DeleteMapping("/{id}")
-    public ResultJson delete(@PathVariable("id") String id) {
+    public ResultJson<AgentIdVo> delete(@PathVariable("id") String id) {
         return commandService.delete(id);
     }
 
@@ -143,7 +159,7 @@ public class AgentController {
             + "current（是否最新版记录）、identical（内容是否与当前配置一致）；仅可管理者可见")
     @Permission("agent:read")
     @GetMapping("/{id}/versions")
-    public ResultJson versions(@PathVariable("id") String id) {
+    public ResultJson<List<AgentVersionVo>> versions(@PathVariable("id") String id) {
         return commandService.versions(id);
     }
 
@@ -151,7 +167,7 @@ public class AgentController {
             + "历史版本本身不被改写，回滚动作可再次回滚；仅可管理者可操作")
     @Permission("agent:write")
     @PostMapping("/{id}/rollback")
-    public ResultJson rollback(@PathVariable("id") String id, @RequestBody AgentRollbackRequest body) {
+    public ResultJson<AgentRollbackVo> rollback(@PathVariable("id") String id, @RequestBody AgentRollbackRequest body) {
         return commandService.rollback(id, body);
     }
 
@@ -159,14 +175,14 @@ public class AgentController {
             + "（创建者/被授权人/管理员，内置智能体不可删）；返回 {succeeded:[id], failed:[{id,name,error}]}")
     @Permission("agent:delete")
     @PostMapping("/batch-delete")
-    public ResultJson batchDelete(@RequestBody AgentBatchDeleteRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(@RequestBody AgentBatchDeleteRequest body) {
         return commandService.batchDelete(body);
     }
 
     @Operation(summary = "设为默认", description = "设为默认智能体（其余清零）；仅影响前端下拉预选，不自动强制应用。全局动作，仅管理员")
     @Permission("agent:admin")
     @PostMapping("/{id}/default")
-    public ResultJson setDefault(@PathVariable("id") String id) {
+    public ResultJson<AgentSetDefaultVo> setDefault(@PathVariable("id") String id) {
         return commandService.setDefault(id);
     }
 
@@ -174,7 +190,7 @@ public class AgentController {
             + "未发布返回 enabled=false（仅可管理者可见）")
     @Permission("agent:publish")
     @GetMapping("/{id}/publish")
-    public ResultJson getPublish(@PathVariable("id") String id) {
+    public ResultJson<AgentPublishVo> getPublish(@PathVariable("id") String id) {
         return publishService.getPublish(id);
     }
 
@@ -187,14 +203,14 @@ public class AgentController {
             + "游客能力收窄：沙盒/产物/MCP(未授权名单)/技能执行不暴露，检索可见性与默认模型按发布者执行")
     @Permission("agent:publish")
     @PostMapping("/{id}/publish")
-    public ResultJson publish(@PathVariable("id") String id, @RequestBody AgentPublishRequest body) {
+    public ResultJson<AgentPublishVo> publish(@PathVariable("id") String id, @RequestBody AgentPublishRequest body) {
         return publishService.publish(id, body);
     }
 
     @Operation(summary = "撤销公开分享", description = "删除分享配置（链接立即失效）；重新发布会生成新 token")
     @Permission("agent:publish")
     @DeleteMapping("/{id}/publish")
-    public ResultJson revokePublish(@PathVariable("id") String id) {
+    public ResultJson<String> revokePublish(@PathVariable("id") String id) {
         return publishService.revokePublish(id);
     }
 }

@@ -9,6 +9,14 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.AgentService;
 import com.wenqu.ai.service.httptool.HttpToolService;
 import com.wenqu.ai.util.BatchResults;
+import com.wenqu.ai.vo.agent.AgentIdVo;
+import com.wenqu.ai.vo.agent.AgentPreviewHttpToolsVo;
+import com.wenqu.ai.vo.agent.AgentRollbackVo;
+import com.wenqu.ai.vo.agent.AgentSetDefaultVo;
+import com.wenqu.ai.vo.agent.AgentVersionVo;
+import com.wenqu.ai.vo.agent.AgentVo;
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -28,38 +36,38 @@ public class AgentCommandService {
     private final AgentService agentService;
     private final HttpToolService httpToolService;
 
-    public ResultJson previewHttpTools(AgentPreviewHttpToolsRequest body) {
+    public ResultJson<AgentPreviewHttpToolsVo> previewHttpTools(AgentPreviewHttpToolsRequest body) {
         Object spec = body == null ? null : body.getSpec();
         return ResultJson.ok(httpToolService.preview(spec == null ? "" : String.valueOf(spec)));
     }
 
-    public ResultJson create(AgentSaveRequest body) {
-        return ResultJson.ok(agentService.create(body == null ? Map.of() : body.toMap()));
+    public ResultJson<AgentVo> create(AgentSaveRequest body) {
+        return ResultJson.ok(AgentVo.from(agentService.create(body == null ? Map.of() : body.toMap())));
     }
 
-    public ResultJson update(String id, AgentSaveRequest body) {
+    public ResultJson<AgentVo> update(String id, AgentSaveRequest body) {
         if (!canManage(id)) {
             return ResultJson.error("仅可管理自己创建或被授权管理的智能体");
         }
-        return ResultJson.ok(agentService.update(id, body == null ? Map.of() : body.toMap()));
+        return ResultJson.ok(AgentVo.from(agentService.update(id, body == null ? Map.of() : body.toMap())));
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<AgentIdVo> delete(String id) {
         if (!canManage(id)) {
             return ResultJson.error("仅可管理自己创建或被授权管理的智能体");
         }
         agentService.delete(id);
-        return ResultJson.ok(Map.of("id", id));
+        return ResultJson.ok(new AgentIdVo(id));
     }
 
-    public ResultJson versions(String id) {
+    public ResultJson<List<AgentVersionVo>> versions(String id) {
         if (!canManage(id)) {
             return ResultJson.error("仅可管理自己创建或被授权管理的智能体");
         }
         return ResultJson.ok(agentService.listVersions(id));
     }
 
-    public ResultJson rollback(String id, AgentRollbackRequest body) {
+    public ResultJson<AgentRollbackVo> rollback(String id, AgentRollbackRequest body) {
         if (!canManage(id)) {
             return ResultJson.error("仅可管理自己创建或被授权管理的智能体");
         }
@@ -76,37 +84,37 @@ public class AgentCommandService {
         return ResultJson.ok(agentService.rollback(id, target));
     }
 
-    public ResultJson batchDelete(AgentBatchDeleteRequest body) {
+    public ResultJson<BatchResultVo> batchDelete(AgentBatchDeleteRequest body) {
         List<String> ids = body == null || body.getIds() == null ? List.of()
                 : body.getIds().stream().map(String::valueOf).toList();
         if (ids.isEmpty()) {
             return ResultJson.error("请先选择要删除的智能体");
         }
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             Agent a = agentService.findReadable(id);
             if (a == null) {
-                failed.add(BatchResults.failItem(id, null, "不存在或无权操作"));
+                failed.add(BatchResults.failItemVo(id, null, "不存在或无权操作"));
                 continue;
             }
             if (!agentService.manageable(a)) {
-                failed.add(BatchResults.failItem(id, a.getName(), "仅可管理自己创建或被授权管理的智能体"));
+                failed.add(BatchResults.failItemVo(id, a.getName(), "仅可管理自己创建或被授权管理的智能体"));
                 continue;
             }
             try {
                 agentService.delete(id);
                 succeeded.add(id);
             } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, a.getName(), BatchResults.errMsg(e)));
+                failed.add(BatchResults.failItemVo(id, a.getName(), BatchResults.errMsg(e)));
             }
         }
-        return ResultJson.ok(BatchResults.result(ids, succeeded, failed));
+        return ResultJson.ok(BatchResults.resultVo(ids, succeeded, failed));
     }
 
-    public ResultJson setDefault(String id) {
+    public ResultJson<AgentSetDefaultVo> setDefault(String id) {
         agentService.setDefault(id);
-        return ResultJson.ok(Map.of("id", id, "isDefault", 1));
+        return ResultJson.ok(new AgentSetDefaultVo(id, 1));
     }
 
     private boolean canManage(String id) {

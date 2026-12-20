@@ -2,6 +2,7 @@ package com.wenqu.ai.agent.permission;
 
 // [保留] 问渠权限与沙箱模型 —— 框架引擎(AgentxPermissions/WenquAgentxTools)与共享服务仍依赖，勿删。
 
+import com.wenqu.ai.vo.agent.AgentPermissionPresetVo;
 import com.wenqu.ai.service.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -105,19 +106,18 @@ public class PermissionPolicyResolver {
      * <p>{@code platformDefault=true} 标出智能体未选档时实际生效的那一档（固定 standard）：
      * 配置页的「跟随平台默认」要点名它是什么档。
      */
-    public List<Map<String, Object>> catalog() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<AgentPermissionPresetVo> catalog() {
+        List<AgentPermissionPresetVo> out = new ArrayList<>();
         for (PermissionPreset p : PermissionPreset.values()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("code", p.code());
-            m.put("label", p.label());
-            m.put("summary", p.summary());
-            m.put("sandboxMode", p.sandboxMode().code());
-            m.put("sandboxLabel", p.sandboxMode().label());
-            m.put("approvalDefault", p.approvalDefault());
-            m.put("approvalFollowsAgent", p.approvalDefault() == null);
-            m.put("platformDefault", p == PermissionPreset.STANDARD);
-            out.add(m);
+            out.add(new AgentPermissionPresetVo(
+                    p.code(),
+                    p.label(),
+                    p.summary(),
+                    p.sandboxMode().code(),
+                    p.sandboxMode().label(),
+                    p.approvalDefault(),
+                    p.approvalDefault() == null,
+                    p == PermissionPreset.STANDARD));
         }
         return out;
     }

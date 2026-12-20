@@ -20,6 +20,7 @@ import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.User;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.agent.AgentAvailableVo;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures;
@@ -399,17 +400,22 @@ public class McpServerService {
     /** agentService.available() 的可读清单 + 已开放的 MCP 端点（没有端点就不加这个字段） */
     private List<Map<String, Object>> agentsWithEndpoints() {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> a : agentService.available()) {
-            Map<String, Object> m = new LinkedHashMap<>(a);
-            Object id = a.get("id");
-            if (id != null) {
-                AgentShare share = agentShareService.getByAgent(String.valueOf(id));
-                boolean live = share != null
-                        && Integer.valueOf(1).equals(share.getEnabled())
-                        && Integer.valueOf(1).equals(share.getMcpEnabled());
-                if (live) {
-                    m.put("mcpEndpoint", ENDPOINT_PREFIX + share.getToken());
-                }
+        for (AgentAvailableVo a : agentService.available()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", a.id());
+            m.put("name", a.name());
+            m.put("description", a.description());
+            m.put("isDefault", a.isDefault());
+            m.put("icon", a.icon());
+            m.put("isBuiltin", a.isBuiltin());
+            m.put("goalEnabled", a.goalEnabled());
+            m.put("permissionPreset", a.permissionPreset());
+            AgentShare share = agentShareService.getByAgent(a.id());
+            boolean live = share != null
+                    && Integer.valueOf(1).equals(share.getEnabled())
+                    && Integer.valueOf(1).equals(share.getMcpEnabled());
+            if (live) {
+                m.put("mcpEndpoint", ENDPOINT_PREFIX + share.getToken());
             }
             out.add(m);
         }
@@ -735,9 +741,8 @@ public class McpServerService {
     /** 当前身份可用的智能体 id（与对话页下拉同口径，子智能体不在其中） */
     private java.util.Set<String> visibleAgentIds() {
         java.util.Set<String> ids = new java.util.HashSet<>();
-        for (Map<String, Object> m : agentService.available()) {
-            Object id = m.get("id");
-            if (id != null) ids.add(String.valueOf(id));
+        for (AgentAvailableVo a : agentService.available()) {
+            if (a.id() != null) ids.add(a.id());
         }
         return ids;
     }

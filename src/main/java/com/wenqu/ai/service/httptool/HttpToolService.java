@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.httptool;
 
+import com.wenqu.ai.vo.agent.AgentPreviewHttpToolsVo;
+import com.wenqu.ai.vo.agent.AgentPreviewOpVo;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.config.ConfigDefaults;
@@ -92,26 +94,24 @@ public class HttpToolService {
     }
 
     /** 导入预览：解析规格但不落库，前端据此勾选操作（与保存同一解析器，预览即所见） */
-    public Map<String, Object> preview(String spec) {
+    public AgentPreviewHttpToolsVo preview(String spec) {
         OpenApiSpecParser.ParseResult r = OpenApiSpecParser.parse(spec);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("suggestedName", r.suggestedName());
-        out.put("suggestedBaseUrl", r.suggestedBaseUrl() == null ? "" : r.suggestedBaseUrl());
-        out.put("warnings", r.warnings());
-        List<Map<String, Object>> ops = new ArrayList<>();
+        List<AgentPreviewOpVo> ops = new ArrayList<>();
         for (OpenApiSpecParser.ParsedOp op : r.ops()) {
-            Map<String, Object> o = new LinkedHashMap<>();
-            o.put("operationId", op.operationId());
-            o.put("method", op.method());
-            o.put("path", op.path());
-            o.put("summary", op.summary());
-            o.put("hasBody", op.hasBody());
-            o.put("params", op.params());
-            o.put("inputSchema", op.inputSchema());
-            ops.add(o);
+            ops.add(new AgentPreviewOpVo(
+                    op.operationId(),
+                    op.method(),
+                    op.path(),
+                    op.summary(),
+                    op.hasBody(),
+                    op.params(),
+                    op.inputSchema()));
         }
-        out.put("ops", ops);
-        return out;
+        return new AgentPreviewHttpToolsVo(
+                r.suggestedName(),
+                r.suggestedBaseUrl() == null ? "" : r.suggestedBaseUrl(),
+                r.warnings(),
+                ops);
     }
 
     /** 保存期归一化（校验+上限+凭据加密），见 {@link HttpToolModels#normalizeFromSave} */

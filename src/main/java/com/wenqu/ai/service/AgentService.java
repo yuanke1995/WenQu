@@ -1,6 +1,12 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.agent.AgentAvailableVo;
+import com.wenqu.ai.vo.agent.AgentBriefVo;
+import com.wenqu.ai.vo.agent.AgentConfigDefaultsVo;
+import com.wenqu.ai.vo.agent.AgentRollbackVo;
+import com.wenqu.ai.vo.agent.AgentSubAgentVo;
+import com.wenqu.ai.vo.agent.AgentVersionVo;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
@@ -320,8 +326,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * <p>不返回 systemPrompt / knowledgeScope / 工具开关——那些是管理配置，
      * 不应经由只读接口外泄；对话页只需要 id 与展示名。</p>
      */
-    public List<Map<String, Object>> available() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<AgentAvailableVo> available() {
+        List<AgentAvailableVo> out = new ArrayList<>();
         for (Agent a : list()) {
             // 已停用的智能体不进入对话页下拉：停用的语义就是「现在不能用」
             if (isDisabled(a)) continue;
@@ -329,22 +335,18 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
             if (Integer.valueOf(1).equals(a.getIsSubagent())) continue;
             // 共享范围之外的人不应在对话页看到该智能体（未配置共享＝私有，谁建归谁；内置「问渠」人人可读）
             if (!readable(a)) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", a.getId());
-            m.put("name", a.getName());
-            m.put("description", a.getDescription());
-            m.put("isDefault", a.getIsDefault() == null ? 0 : a.getIsDefault());
-            // 头像展示字段：icon（wenqu=品牌标 / emoji）与内置标记（内置「问渠」未配图标时前端也按品牌标兜底）
-            m.put("icon", a.getIcon());
-            m.put("isBuiltin", Integer.valueOf(1).equals(a.getIsBuiltin()) ? 1 : 0);
-            // 目标模式开关（资源级三态）：1/NULL=开，0=关。平台级总闸已去掉，「这个助手能不能被交出去」
-            // 只由这一格决定；前端入口判据与引擎注入目标上下文的判据（GoalService.enabledFor）同源。
-            // 关掉不会杀掉已经在跑的目标（用户可能只是不想再起新的），但不会再往模型输入里带目标上下文。
-            m.put("goalEnabled", a.getGoalEnabled() == null ? 1 : a.getGoalEnabled());
-            // 权限档位码：聊天页的权限胶囊要直接点名「这一档是什么」，而不是只说「跟随智能体」。
-            // 只给原始档位码，默认档/上限的判定仍归 PermissionPolicyResolver，前端不抄第二套回落规则。
-            m.put("permissionPreset", a.getPermissionPreset());
-            out.add(m);
+            // 头像展示字段：icon（wenqu=品牌标 / emoji）与内置标记（内置「问渠」未配图标时前端也按品牌标兜底）；
+            // goalEnabled：目标模式资源级三态（1/NULL=开，0=关）；permissionPreset：只给原始档位码，
+            // 默认档/上限判定仍归 PermissionPolicyResolver，前端不抄第二套回落规则。
+            out.add(new AgentAvailableVo(
+                    a.getId(),
+                    a.getName(),
+                    a.getDescription(),
+                    a.getIsDefault() == null ? 0 : a.getIsDefault(),
+                    a.getIcon(),
+                    Integer.valueOf(1).equals(a.getIsBuiltin()) ? 1 : 0,
+                    a.getGoalEnabled() == null ? 1 : a.getGoalEnabled(),
+                    a.getPermissionPreset()));
         }
         return out;
     }
@@ -354,14 +356,11 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * <p>为什么不复用 {@link #available()}：那份刻意剔除子智能体（它们不能当问答角色），
      * 而咨询清单恰恰包含它们——少一份名称就会出现"徽标上挂着一串裸 id"。
      */
-    public List<Map<String, Object>> consultable() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<AgentBriefVo> consultable() {
+        List<AgentBriefVo> out = new ArrayList<>();
         for (Agent a : list()) {
             if (!readable(a)) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", a.getId());
-            m.put("name", a.getName());
-            out.add(m);
+            out.add(new AgentBriefVo(a.getId(), a.getName()));
         }
         return out;
     }
@@ -411,8 +410,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * 可委派的子智能体（供主智能体配置页勾选）。
      * 只返回子智能体（is_subagent=1），且是最小字段——配置页只需要 id 与展示名。
      */
-    public List<Map<String, Object>> subAgents() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<AgentSubAgentVo> subAgents() {
+        List<AgentSubAgentVo> out = new ArrayList<>();
         List<Agent> subs = new ArrayList<>(mapper.selectList(new LambdaQueryWrapper<Agent>()
                 .eq(Agent::getIsSubagent, 1)
                 .orderByDesc(Agent::getCreateTime)));
@@ -426,11 +425,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
             if (!readable(a)) continue;
             // 停用的子智能体不再出现在「可委派」候选中：配置页勾选了也不会生效（运行期 get 会拒绝）
             if (isDisabled(a)) continue;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", a.getId());
-            m.put("name", a.getName());
-            m.put("description", a.getDescription());
-            out.add(m);
+            out.add(new AgentSubAgentVo(a.getId(), a.getName(), a.getDescription()));
         }
         return out;
     }
@@ -443,12 +438,11 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * 与 {@code /kb/param-defaults} 同一条口径：只回库级/智能体级能覆盖的那几个键，
      * 且都是枚举码、布尔与整数——不含任何网关地址与密钥。
      */
-    public Map<String, Object> configDefaults() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("agent.maxToolSteps", String.valueOf(ConfigDefaults.AGENT_MAX_TOOL_STEPS));
-        out.put("tool.enabled", configService.get("tool.enabled"));
-        out.put("webSearch.enabled", configService.get("webSearch.enabled"));
-        return out;
+    public AgentConfigDefaultsVo configDefaults() {
+        return new AgentConfigDefaultsVo(
+                String.valueOf(ConfigDefaults.AGENT_MAX_TOOL_STEPS),
+                configService.get("tool.enabled"),
+                configService.get("webSearch.enabled"));
     }
 
     /**
@@ -766,7 +760,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     // ==================================================================================================
 
     /** 版本列表（新→旧）：每版带 config、changes、current、identical。 */
-    public List<Map<String, Object>> listVersions(String id) {
+    public List<AgentVersionVo> listVersions(String id) {
         if (isPlatformSharedAgent(id)) {
             return TenantContext.as(PLATFORM_TENANT, () -> versionService.listVersions(versionHost, id));
         }
@@ -774,7 +768,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     }
 
     /** 回滚到指定历史版本：把该版配置重新应用并落一版新快照。 */
-    public Map<String, Object> rollback(String id, int targetVersion) {
+    public AgentRollbackVo rollback(String id, int targetVersion) {
         // 平台共享行的名称/用途/提示词随产品固定，历史快照里的身份字段不应被整行写回；
         // 版本列表仍可查看（排查配置漂移），但不提供回滚
         if (isPlatformSharedAgent(id)) {

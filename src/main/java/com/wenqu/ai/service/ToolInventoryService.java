@@ -3,6 +3,7 @@ package com.wenqu.ai.service;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolRegistry;
+import com.wenqu.ai.vo.agent.AgentToolCatalogVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -102,16 +103,15 @@ public class ToolInventoryService {
      * {@code /api/ai/tools} 开普通用户洞**（后者按既定口径刻意不开）。
      * <p>前端配置页从这里取名册：内置工具中文名只在 {@link ToolRegistry} 维护一份，新增工具后配置页自动可见。
      */
-    public List<Map<String, Object>> agentCatalog() {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<AgentToolCatalogVo> agentCatalog() {
+        List<AgentToolCatalogVo> out = new ArrayList<>();
         for (ToolDescriptor d : registry.all()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("family", d.family().code());
-            m.put("familyLabel", d.family().familyLabel());
-            m.put("name", d.name());
-            m.put("label", d.label());
-            m.put("cardLabel", d.cardLabel());
-            out.add(m);
+            out.add(new AgentToolCatalogVo(
+                    d.family().code(),
+                    d.family().familyLabel(),
+                    d.name(),
+                    d.label(),
+                    d.cardLabel()));
         }
         return out;
     }

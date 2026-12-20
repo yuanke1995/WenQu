@@ -8,6 +8,7 @@ import com.wenqu.ai.model.AgentShare;
 import com.wenqu.ai.service.McpClientService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.agent.AgentPublishVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -31,32 +32,30 @@ public class AgentPublishService {
     private final ModelRegistryService modelRegistryService;
     private final McpClientService mcpClientService;
 
-    public ResultJson getPublish(String id) {
+    public ResultJson<AgentPublishVo> getPublish(String id) {
         ResultJson denied = denyPublishable(id);
         if (denied != null) {
             return denied;
         }
         var share = agentShareService.getByAgent(id);
         if (share == null) {
-            return ResultJson.ok(Map.of("enabled", false, "mcpEnabled", false,
-                    "guestImages", false, "guestFiles", false, "guestMcpServers", List.of(),
-                    "variables", false));
+            return ResultJson.ok(new AgentPublishVo.Summary(false, false, false, false, false,
+                    List.of(), null, null));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("enabled", share.getEnabled() != null && share.getEnabled() == 1);
-        out.put("mcpEnabled", share.getMcpEnabled() != null && share.getMcpEnabled() == 1);
-        out.put("guestImages", AgentShareService.guestImagesOn(share));
-        out.put("guestFiles", AgentShareService.guestFilesOn(share));
-        out.put("variables", AgentShareService.variablesEnabled(share));
-        out.put("guestMcpServers", List.copyOf(AgentShareService.guestMcpServersOf(share)));
-        out.put("token", share.getToken() == null ? "" : share.getToken());
-        out.put("modelRef", share.getModelRef() == null ? "" : share.getModelRef());
-        out.put("visitCount", share.getVisitCount() == null ? 0 : share.getVisitCount());
-        out.put("lastVisitAt", share.getLastVisitAt());
-        return ResultJson.ok(out);
+        return ResultJson.ok(new AgentPublishVo.State(
+                share.getEnabled() != null && share.getEnabled() == 1,
+                share.getMcpEnabled() != null && share.getMcpEnabled() == 1,
+                AgentShareService.guestImagesOn(share),
+                AgentShareService.guestFilesOn(share),
+                AgentShareService.variablesEnabled(share),
+                List.copyOf(AgentShareService.guestMcpServersOf(share)),
+                share.getToken() == null ? "" : share.getToken(),
+                share.getModelRef() == null ? "" : share.getModelRef(),
+                share.getVisitCount() == null ? 0 : share.getVisitCount(),
+                share.getLastVisitAt()));
     }
 
-    public ResultJson publish(String id, AgentPublishRequest body) {
+    public ResultJson<AgentPublishVo> publish(String id, AgentPublishRequest body) {
         ResultJson denied = denyPublishable(id);
         if (denied != null) {
             return denied;
@@ -82,7 +81,7 @@ public class AgentPublishService {
         return ResultJson.ok(okView(share, in));
     }
 
-    public ResultJson revokePublish(String id) {
+    public ResultJson<String> revokePublish(String id) {
         ResultJson denied = denyPublishable(id);
         if (denied != null) {
             return denied;
@@ -91,7 +90,7 @@ public class AgentPublishService {
         return ResultJson.ok("已撤销分享");
     }
 
-    private ResultJson denyPublishable(String id) {
+    private ResultJson<AgentPublishVo> denyPublishable(String id) {
         if (AgentService.isPlatformSharedAgent(id)) {
             return ResultJson.error("平台预置智能体不支持公开发布");
         }
@@ -144,17 +143,16 @@ public class AgentPublishService {
         return new McpCheck(in.guestMcpServers(), null);
     }
 
-    private static Map<String, Object> okView(AgentShare share, PublishInput in) {
-        Map<String, Object> ok = new LinkedHashMap<>();
-        ok.put("enabled", in.enabled());
-        ok.put("mcpEnabled", in.mcpEnabled());
-        ok.put("guestImages", AgentShareService.guestImagesOn(share));
-        ok.put("guestFiles", AgentShareService.guestFilesOn(share));
-        ok.put("variables", AgentShareService.variablesEnabled(share));
-        ok.put("guestMcpServers", List.copyOf(AgentShareService.guestMcpServersOf(share)));
-        ok.put("token", share.getToken() == null ? "" : share.getToken());
-        ok.put("modelRef", share.getModelRef() == null ? "" : share.getModelRef());
-        return ok;
+    private static AgentPublishVo okView(AgentShare share, PublishInput in) {
+        return new AgentPublishVo.Summary(
+                in.enabled(),
+                in.mcpEnabled(),
+                AgentShareService.guestImagesOn(share),
+                AgentShareService.guestFilesOn(share),
+                AgentShareService.variablesEnabled(share),
+                List.copyOf(AgentShareService.guestMcpServersOf(share)),
+                share.getToken() == null ? "" : share.getToken(),
+                share.getModelRef() == null ? "" : share.getModelRef());
     }
 
     private static Set<String> guestMcpServersOf(List<Object> raw) {

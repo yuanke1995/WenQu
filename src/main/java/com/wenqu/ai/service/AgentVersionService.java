@@ -11,6 +11,9 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentVersion;
 import com.wenqu.ai.service.httptool.HttpToolService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.agent.AgentRollbackVo;
+import com.wenqu.ai.vo.agent.AgentVersionVo;
+import com.wenqu.ai.vo.agent.AgentVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -103,7 +106,7 @@ public class AgentVersionService {
      * 版本列表（新→旧）：每版带 config、changes（与上一版的字段级差异）、
      * current（是否最新版记录）、identical（内容是否与当前配置一致，回滚过去等于没变）。
      */
-    public List<Map<String, Object>> listVersions(Host host, String id) {
+    public List<AgentVersionVo> listVersions(Host host, String id) {
         Agent agent = host.agentById(id);
         if (agent == null) throw new BizException(404, "智能体不存在");
         List<AgentVersion> rows = versionMapper.selectList(new LambdaQueryWrapper<AgentVersion>()
@@ -112,7 +115,7 @@ public class AgentVersionService {
         Map<String, Object> currentCfg = configOf(agent);
         maskCfgHttpTools(currentCfg);   // 与下方展示快照同一脱敏，否则 identical 比较恒不等
         int latest = rows.isEmpty() ? 0 : rows.get(0).getVersion();
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<AgentVersionVo> out = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             AgentVersion v = rows.get(i);
             Map<String, Object> cfg = parseConfig(v.getConfig());
@@ -124,26 +127,25 @@ public class AgentVersionService {
         return out;
     }
 
-    private Map<String, Object> versionRow(AgentVersion v, Map<String, Object> cfg, Map<String, Object> prev,
-                                           int latest, Map<String, Object> currentCfg) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("version", v.getVersion());
-        m.put("reason", v.getReason());
-        m.put("operator", v.getOperator());
-        m.put("createTime", v.getCreateTime() == null ? null : v.getCreateTime().toString());
-        m.put("config", cfg);
-        m.put("changes", diffConfig(prev, cfg));
+    private AgentVersionVo versionRow(AgentVersion v, Map<String, Object> cfg, Map<String, Object> prev,
+                                      int latest, Map<String, Object> currentCfg) {
         // 「当前版本」= 最新一条版本记录（配置只经 create/update/rollback 写入，每次写入都落版，
         // 故最新版即当前配置）。**不能按"内容与现状一致"判**：回滚到 v1 后 v1 与新版内容相同，
         // 会把两版同时标成「当前」。
-        m.put("current", v.getVersion() == latest);
-        // 内容与现状一致（回滚过去等于没变）——前端据此收敛"回滚到此版本"按钮，避免点了没反应
-        m.put("identical", diffConfig(cfg, currentCfg).isEmpty());
-        return m;
+        // identical=内容与现状一致（回滚过去等于没变）——前端据此收敛"回滚到此版本"按钮，避免点了没反应
+        return new AgentVersionVo(
+                v.getVersion(),
+                v.getReason(),
+                v.getOperator(),
+                v.getCreateTime() == null ? null : v.getCreateTime().toString(),
+                cfg,
+                diffConfig(prev, cfg),
+                v.getVersion() == latest,
+                diffConfig(cfg, currentCfg).isEmpty());
     }
 
     /** 回滚到指定历史版本：把该版配置重新应用并落一版新快照，返回新版本号。 */
-    public Map<String, Object> rollback(Host host, String id, int targetVersion) {
+    public AgentRollbackVo rollback(Host host, String id, int targetVersion) {
         Agent agent = host.agentById(id);
         if (agent == null) throw new BizException(404, "智能体不存在");
         host.ensureManageable(agent);
@@ -159,11 +161,7 @@ public class AgentVersionService {
         host.maskHttpTools(updated);
         log.info("[AGENT] 回滚智能体 {}（{}）至 v{} → 新版本 uid={}",
                 id, updated == null ? "" : updated.getName(), targetVersion, RequestUser.uid());
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("id", id);
-        r.put("appliedVersion", targetVersion);
-        r.put("agent", updated);
-        return r;
+        return new AgentRollbackVo(id, targetVersion, AgentVo.from(updated));
     }
 
     /** 落一版快照（best-effort：版本记录失败不影响本次保存本身）。 */

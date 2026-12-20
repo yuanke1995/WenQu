@@ -7,6 +7,13 @@ import com.wenqu.ai.service.AgentService;
 import com.wenqu.ai.service.AgentShareService;
 import com.wenqu.ai.service.ToolInventoryService;
 import com.wenqu.ai.agent.permission.PermissionPolicyResolver;
+import com.wenqu.ai.vo.agent.AgentAvailableVo;
+import com.wenqu.ai.vo.agent.AgentBriefVo;
+import com.wenqu.ai.vo.agent.AgentConfigDefaultsVo;
+import com.wenqu.ai.vo.agent.AgentPermissionPresetVo;
+import com.wenqu.ai.vo.agent.AgentSubAgentVo;
+import com.wenqu.ai.vo.agent.AgentToolCatalogVo;
+import com.wenqu.ai.vo.agent.AgentVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -29,7 +36,7 @@ public class AgentQueryService {
     private final ToolInventoryService toolInventoryService;
     private final PermissionPolicyResolver permissionPolicyResolver;
 
-    public ResultJson list() {
+    public ResultJson<List<AgentVo>> list() {
         List<Agent> agents = agentService.list();
         for (Agent a : agents) {
             a.setManageable(agentService.manageable(a) ? 1 : 0);
@@ -48,30 +55,30 @@ public class AgentQueryService {
         agents = agents.stream().filter(agentService::readable)
                 .filter(a -> !AgentService.isDisabled(a) || Integer.valueOf(1).equals(a.getManageable()))
                 .toList();
-        return ResultJson.ok(agents);
+        return ResultJson.ok(agents.stream().map(AgentVo::from).toList());
     }
 
-    public ResultJson available() {
+    public ResultJson<List<AgentAvailableVo>> available() {
         return ResultJson.ok(agentService.available());
     }
 
-    public ResultJson consultable() {
+    public ResultJson<List<AgentBriefVo>> consultable() {
         return ResultJson.ok(agentService.consultable());
     }
 
-    public ResultJson subAgents() {
+    public ResultJson<List<AgentSubAgentVo>> subAgents() {
         return ResultJson.ok(agentService.subAgents());
     }
 
-    public ResultJson configDefaults() {
+    public ResultJson<AgentConfigDefaultsVo> configDefaults() {
         return ResultJson.ok(agentService.configDefaults());
     }
 
-    public ResultJson toolCatalog() {
+    public ResultJson<List<AgentToolCatalogVo>> toolCatalog() {
         return ResultJson.ok(toolInventoryService.agentCatalog());
     }
 
-    public ResultJson permissionPresets() {
+    public ResultJson<List<AgentPermissionPresetVo>> permissionPresets() {
         return ResultJson.ok(permissionPolicyResolver.catalog());
     }
 }
