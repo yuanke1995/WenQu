@@ -206,10 +206,10 @@
 - 实机验证：8091 隔离空库初始化管理员：`/auth/me` 返回身份/菜单/租户/admin/superadmin；插话缺参 200 包络错误与无活轮 accepted=false；插话队列空参/会话不存在错误、合法会话入队→投影→立即发送→丢弃全链；重连探测缺参 500（存量全局缺 query 处理）/无会话 running=false、resume 无会话回 `snapshot{running:false}`。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B03 组织与权限域 DTO 化
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`d3964643`）
 - 范围：`TenantController`、`UserController`、`RoleController`、`DepartmentController`、`JoinController`、`ServiceAccountController`。
-- 校验：角色/状态/有效期/分页等字段解析与必填校验收编；`RoleController` 的 `str/intOrNull/idList/idMapList` 与 `TenantController` 的 `str/intOf` 删除或统一。
-- 实机验证点：租户/成员/角色/部门/邀请注册/服务账号相关页面与 API 正常 + 非法参数错误契约不变。
+- 改造：Tenant/User/ServiceAccount 已在 A08/A16/A21 完成；本轮补 `DepartmentWebService`/`JoinWebService`/`RoleWebService`，新增 `DepartmentRequest`/`JoinAcceptRequest`/`RoleSaveRequest`/`RolePermissionsRequest`/`RoleDataScopeRequest`/`RoleDeniesRequest`；删除 `RoleController` 全部 str/intOrNull/idList/idMapList 手写 helper；清理 RoleController ClassFanOut/FQN 白名单。
+- 实机验证：8091 隔离库 enterprise：部门列表/新建/编辑/删除；角色列表/下拉/新建/编辑/权限绑定（冲突校验拒绝、正常保存回显）/授权点目录/到期清单/数据范围读写/概览/菜单反查/成员计数/成员清单/授权点反查/有效授权/deny 读写/不存在角色文案/删除；租户邀请生成→Join 预览→接受注册出 token，以及坏 token 预览/接受 400 文案全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B04 供应商与运维域 DTO 化
 - [ ] 状态：待办
@@ -264,6 +264,7 @@
 | A21 | 2026-12-20 | f64bf535 | +1106 / -717（12 Controller 下沉 12 服务 + 9 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库 enterprise：接口/审计/图谱/索引/OCR/SAML/服务账号/附件/沙盒回调/签名预览/OpenRun 与工作流 API scope 全走查 | 清理 Sandbox NPath 与 ChatAttachment FQN 白名单 |
 | B01 | 2026-12-20 | b00dbafc | +150 / -50（Auth/ChatRun 2 Controller + 2 服务 + 4 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：首次初始化/登录/uid 回落/改密/退出与停止本轮正常、缺参、fallback 全过 | 清理 Auth/ChatRun FQN 白名单 |
 | B02 | 2026-12-20 | 5f7aa7b9 | +198 / -114（3 Controller + 3 服务 + 1 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：身份/插话直送/队列入队投影发送丢弃/重连探测与 resume 全过 | 清理三方 FQN 白名单 |
+| B03 | 2026-12-20 | d3964643 | +354 / -147（3 Controller + 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库 enterprise：部门 CRUD、角色全套权限/数据范围/deny、租户邀请生成与 Join 预览/接受全过 | 删除 Role helper 并清白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
