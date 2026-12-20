@@ -20,6 +20,14 @@ import com.wenqu.ai.service.McpToolLabelService;
 import com.wenqu.ai.util.BatchResults;
 import com.wenqu.ai.util.McpHeaders;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.mcp.McpImportVo;
+import com.wenqu.ai.vo.mcp.McpInvokeVo;
+import com.wenqu.ai.vo.mcp.McpProbeVo;
+import com.wenqu.ai.vo.mcp.McpServerSavedVo;
+import com.wenqu.ai.vo.mcp.McpStatusVo;
+import com.wenqu.ai.vo.mcp.McpToolLabelVo;
+import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,57 +50,56 @@ public class McpWebService {
     private final McpServerAdminService adminService;
     private final Map<String, Boolean> invoking = new ConcurrentHashMap<>();
 
-    public ResultJson status(Boolean retryBroken, Boolean verifyOnline, Boolean withTools) {
+    public ResultJson<McpStatusVo> status(Boolean retryBroken, Boolean verifyOnline, Boolean withTools) {
         String uid = RequestUser.uid();
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("toolsEnabled", configService.getBoolean("tool.enabled"));
+        boolean toolsEnabled = configService.getBoolean("tool.enabled");
         if (Boolean.TRUE.equals(retryBroken)) mcpClientService.retryBroken(uid);
-        data.put("servers", mcpClientService.serverStatuses(uid, Boolean.TRUE.equals(verifyOnline),
-                Boolean.TRUE.equals(withTools)));
-        return ResultJson.ok(data);
+        return ResultJson.ok(new McpStatusVo(toolsEnabled,
+                mcpClientService.serverStatuses(uid, Boolean.TRUE.equals(verifyOnline),
+                        Boolean.TRUE.equals(withTools))));
     }
 
-    public ResultJson add(McpServerAddRequest req) {
+    public ResultJson<McpServerSavedVo> add(McpServerAddRequest req) {
         Map<String, Object> body = addMap(req);
         UserMcp row = adminService.add(text(body, "name"), text(body, "url"), text(body, "type"),
                 body.get("enabled") == null ? null : Boolean.TRUE.equals(body.get("enabled")),
                 body.get("headers"));
-        return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
+        return ResultJson.ok(new McpServerSavedVo(row.getId(), row.getName(), null));
     }
 
-    public ResultJson update(String id, McpServerUpdateRequest req, HttpServletRequest request) {
+    public ResultJson<McpServerSavedVo> update(String id, McpServerUpdateRequest req, HttpServletRequest request) {
         UserMcp row = adminService.update(writable(id, request), req == null ? Map.of() : req.toMap());
-        return ResultJson.ok(Map.of("id", row.getId(), "name", row.getName()));
+        return ResultJson.ok(new McpServerSavedVo(row.getId(), row.getName(), null));
     }
 
-    public ResultJson setEnabled(String id, McpEnabledRequest req, HttpServletRequest request) {
+    public ResultJson<McpServerSavedVo> setEnabled(String id, McpEnabledRequest req, HttpServletRequest request) {
         boolean enabled = req != null && Boolean.TRUE.equals(req.getEnabled());
         UserMcp row = adminService.setEnabled(writable(id, request), enabled);
-        return ResultJson.ok(Map.of("id", row.getId(), "enabled", Integer.valueOf(1).equals(row.getEnabled())));
+        return ResultJson.ok(new McpServerSavedVo(row.getId(), null,
+                Integer.valueOf(1).equals(row.getEnabled())));
     }
 
-    public ResultJson setToolLabel(String id, McpToolLabelRequest req, HttpServletRequest request) {
+    public ResultJson<McpToolLabelVo> setToolLabel(String id, McpToolLabelRequest req, HttpServletRequest request) {
         UserMcp row = writable(id, request);
         String tool = req == null || req.getTool() == null ? null : String.valueOf(req.getTool());
         String label = req == null || req.getLabel() == null ? null : String.valueOf(req.getLabel());
         String stored = labelService.save(row, tool, label);
         String bare = tool.strip();
-        return ResultJson.ok(Map.of("id", row.getId(), "tool", bare,
-                "label", stored == null ? bare : stored));
+        return ResultJson.ok(new McpToolLabelVo(row.getId(), bare, stored == null ? bare : stored));
     }
 
-    public ResultJson delete(String id, HttpServletRequest request) {
+    public ResultJson<McpServerSavedVo> delete(String id, HttpServletRequest request) {
         adminService.delete(writableDeletable(id, request));
-        return ResultJson.ok(Map.of("id", id));
+        return ResultJson.ok(new McpServerSavedVo(id, null, null));
     }
 
-    public ResultJson batchDelete(McpBatchRequest req, HttpServletRequest request) {
+    public ResultJson<BatchResultVo> batchDelete(McpBatchRequest req, HttpServletRequest request) {
         List<String> ids = BatchResults.parseIds(req == null ? Map.of() : batchMap(req));
         if (ids.isEmpty()) return ResultJson.error("请先选择要删除的服务");
         return ResultJson.ok(adminService.batchDelete(ids, id -> writableDeletable(id, request)));
     }
 
-    public ResultJson batchEnabled(McpBatchRequest req, HttpServletRequest request) {
+    public ResultJson<BatchResultVo> batchEnabled(McpBatchRequest req, HttpServletRequest request) {
         Map<String, Object> body = req == null ? Map.of() : batchMap(req);
         List<String> ids = BatchResults.parseIds(body);
         boolean on = Boolean.TRUE.equals(body.get("enabled"));
@@ -100,18 +107,18 @@ public class McpWebService {
         return ResultJson.ok(adminService.batchEnabled(ids, on, id -> writable(id, request)));
     }
 
-    public ResultJson reload() {
+    public ResultJson<McpStatusVo> reload() {
         mcpClientService.reload(RequestUser.uid());
         return status(null, null, null);
     }
 
-    public ResultJson reconnect(String id) {
+    public ResultJson<McpStatusVo> reconnect(String id) {
         UserMcp row = visible(id);
         mcpClientService.reconnect(RequestUser.uid(), row);
         return status(null, null, null);
     }
 
-    public ResultJson probe(McpProbeRequest req) {
+    public ResultJson<McpProbeVo> probe(McpProbeRequest req) {
         Map<String, Object> body = req == null ? Map.of() : req.toMap();
         boolean headersExplicit = body.containsKey("headers");
         String headersJson = headersExplicit ? McpHeaders.normalize(body.get("headers")) : null;
@@ -126,7 +133,7 @@ public class McpWebService {
                 headersExplicit, RequestUser.uid(), serverId));
     }
 
-    public ResultJson importServers(McpImportRequest req) {
+    public ResultJson<McpImportVo> importServers(McpImportRequest req) {
         Object raw = req == null ? null : req.getServers();
         if (!(raw instanceof List<?> list) || list.isEmpty()) {
             throw new BizException("没有可导入的服务");
@@ -134,12 +141,12 @@ public class McpWebService {
         return ResultJson.ok(adminService.importServers(list));
     }
 
-    public ResultJson toolSchema(String id, String tool) {
+    public ResultJson<McpToolSchemaVo> toolSchema(String id, String tool) {
         UserMcp row = visible(id);
         return ResultJson.ok(mcpClientService.toolSchema(RequestUser.uid(), row.getName(), tool));
     }
 
-    public ResultJson invokeTool(String id, String tool, McpInvokeRequest req) {
+    public ResultJson<McpInvokeVo> invokeTool(String id, String tool, McpInvokeRequest req) {
         UserMcp row = visible(id);
         String uid = RequestUser.uid();
         Object raw = req == null ? null : req.getArgs();

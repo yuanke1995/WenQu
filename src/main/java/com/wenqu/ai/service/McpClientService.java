@@ -35,7 +35,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-
+import com.wenqu.ai.vo.mcp.McpInvokeVo;
+import com.wenqu.ai.vo.mcp.McpProbeVo;
+import com.wenqu.ai.vo.mcp.McpServerRowVo;
+import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
+import com.wenqu.ai.vo.mcp.McpToolVo;
 /**
  * MCP（Model Context Protocol）客户端管理：把用户登记的 MCP Server 的工具动态接入 Function Calling
  * 链路（"工具生态层"——用户可自行添加外部工具，无需改代码）。
@@ -318,11 +322,11 @@ public class McpClientService {
      * @param verifyOnline true=对已连接服务做在线校验（可把"假绿"翻成失败）；false=只报最近已知状态
      * @param withTools    true=额外对已连接服务取一次工具清单（只补 tools，不改状态）
      */
-    public List<Map<String, Object>> serverStatuses(String uid, boolean verifyOnline) {
+    public List<McpServerRowVo> serverStatuses(String uid, boolean verifyOnline) {
         return serverStatuses(uid, verifyOnline, false);
     }
 
-    public List<Map<String, Object>> serverStatuses(String uid, boolean verifyOnline, boolean withTools) {
+    public List<McpServerRowVo> serverStatuses(String uid, boolean verifyOnline, boolean withTools) {
         if (uid == null || uid.isBlank()) return List.of();
         UserPool pool = ensureConnections(uid);
 
@@ -343,7 +347,7 @@ public class McpClientService {
         // 一次 listTools 当作在线校验：失败就把状态翻成 failed（而不是被 catch 吞掉继续显示
         // 绿色），成功则保持 connected（若上轮因瞬时错误被误标 failed，这一刻也会自动恢复）。
         // 改配置/空闲回收重建连接时另走 ensureConnections 重连。
-        Map<String, List<Map<String, String>>> toolsOk = new LinkedHashMap<>();
+        Map<String, List<McpToolVo>> toolsOk = new LinkedHashMap<>();
         Map<String, String> flip = new LinkedHashMap<>();
         for (UserMcp row : rowsSnap) {
             if (!Integer.valueOf(1).equals(row.getEnabled())) continue;
@@ -386,9 +390,9 @@ public class McpClientService {
             }
         }
 
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<McpServerRowVo> out = new ArrayList<>();
         for (UserMcp row : rowsSnap) {
-            List<Map<String, String>> tools = toolsOk.getOrDefault(row.getName(), List.of());
+            List<McpToolVo> tools = toolsOk.getOrDefault(row.getName(), List.of());
             out.add(McpServerViews.row(row,
                     McpServerViews.displayState(row, statesSnap.get(row.getName()), flip.get(row.getName())),
                     tools, cryptoService.decrypt(row.getHeaders())));
@@ -631,8 +635,8 @@ public class McpClientService {
      *                    {@code serverId} 则取该服务已保存的凭据——编辑态回显只有键名、拿不到明文，
      *                    不这样「测试连接」会对已存凭据的服务必然失败
      */
-    public Map<String, Object> probe(String url, String type, String headersJson, boolean headersExplicit,
-                                     String uid, String serverId) {
+    public McpProbeVo probe(String url, String type, String headersJson, boolean headersExplicit,
+                            String uid, String serverId) {
         return probeService.probe(url, type, headersJson, headersExplicit, uid, serverId,
                 (targetUrl, headers) -> connect("probe", targetUrl, type, headers));
     }
@@ -643,7 +647,7 @@ public class McpClientService {
      * 服务未连接/工具不存在都走 {@link BizException}：管理页已经拿到工具清单，这里失败说明
      * 连接在打开弹窗的间隙掉了，直接告诉用户比返回一份空 schema 更可预期。
      */
-    public Map<String, Object> toolSchema(String uid, String serverName, String toolName) {
+    public McpToolSchemaVo toolSchema(String uid, String serverName, String toolName) {
         UserPool pool = ensureConnections(uid);
         awaitConnect(pool, Math.max(0, configService.getInt("mcp.turnWaitMs", 1500)));
         McpSyncClient client;
@@ -670,10 +674,6 @@ public class McpClientService {
                 .findFirst().orElse(null);
         if (target == null) throw new BizException("找不到工具「" + toolName + "」");
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("name", target.name());
-        out.put("label", Objects.requireNonNullElse(labelService.label(uid, target.name()), target.name()));
-        out.put("description", target.description() == null ? "" : target.description());
         McpSchema.JsonSchema js = target.inputSchema();
         Map<String, Object> schema = new LinkedHashMap<>();
         if (js == null) {
@@ -687,8 +687,11 @@ public class McpClientService {
             if (js.defs() != null) schema.put("$defs", js.defs());
             if (js.definitions() != null) schema.put("definitions", js.definitions());
         }
-        out.put("inputSchema", schema);
-        return out;
+        return new McpToolSchemaVo(
+                target.name(),
+                Objects.requireNonNullElse(labelService.label(uid, target.name()), target.name()),
+                target.description() == null ? "" : target.description(),
+                schema);
     }
 
     /**
@@ -698,8 +701,8 @@ public class McpClientService {
      * <p>业务失败（工具报错/超时/找不到工具）返回 {@code ok=false} 而不是抛 5xx：试调用本来就是
      * 「看看它会怎么坏」的入口，前端要把错误原文展示出来。返回正文截 50KB，避免一次大结果撑爆响应。
      */
-    public Map<String, Object> invokeTool(String uid, String serverName, String toolName,
-                                          Map<String, Object> args) {
+    public McpInvokeVo invokeTool(String uid, String serverName, String toolName,
+                                  Map<String, Object> args) {
         return invokeTool(uid, serverName, toolName, args, false);
     }
 
@@ -708,16 +711,16 @@ public class McpClientService {
      * 仅供 {@link com.wenqu.ai.service.BrowserTools} 使用（云执行位置）。
      */
     public String callBrowserTool(String uid, String toolName, Map<String, Object> args) {
-        Map<String, Object> r = invokeTool(uid, BrowserTools.PLATFORM_BROWSER_SERVER, toolName, args, true);
+        McpInvokeVo r = invokeTool(uid, BrowserTools.PLATFORM_BROWSER_SERVER, toolName, args, true);
         if (r == null) return "云端浏览器调用失败：无返回结果";
-        if (Boolean.TRUE.equals(r.get("ok"))) {
-            return r.get("resultText") == null ? "" : String.valueOf(r.get("resultText"));
+        if (r.ok()) {
+            return r.resultText() == null ? "" : r.resultText();
         }
-        return "云端浏览器调用失败：" + (r.get("error") == null ? "" : r.get("error"));
+        return "云端浏览器调用失败：" + (r.error() == null ? "" : r.error());
     }
 
-    private Map<String, Object> invokeTool(String uid, String serverName, String toolName,
-                                           Map<String, Object> args, boolean internalBrowser) {
+    private McpInvokeVo invokeTool(String uid, String serverName, String toolName,
+                                   Map<String, Object> args, boolean internalBrowser) {
         long start = System.currentTimeMillis();
         List<ToolCallback> callbacks = toolCallbacks(uid, Set.of(serverName), null, internalBrowser);
         ToolCallback target = callbacks.stream()
@@ -728,12 +731,10 @@ public class McpClientService {
         }
         try {
             String text = target.call(JSON.toJSONString(args == null ? Map.of() : args));
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("ok", true);
-            out.put("durationMs", System.currentTimeMillis() - start);
             String body = text == null ? "" : text;
-            out.put("resultText", body.length() > 50_000 ? body.substring(0, 50_000) + "…" : body);
-            return out;
+            return new McpInvokeVo(true,
+                    body.length() > 50_000 ? body.substring(0, 50_000) + "…" : body,
+                    null, System.currentTimeMillis() - start);
         } catch (Exception e) {
             return McpCodecs.invokeFail(e.getMessage() == null || e.getMessage().isBlank()
                     ? e.getClass().getSimpleName() : e.getMessage(), start);

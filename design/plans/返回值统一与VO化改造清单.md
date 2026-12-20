@@ -298,10 +298,12 @@
 - [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 31 份快照（trace 12 + 审计 3 + 记忆 9 + 问答看板 6 + 反馈 1 端点）改造前后**逐字段 0 差异**；真实数据回归：trace 列表/池/概览/采样、审计查询与链校验、记忆保存/读取/裁剪/清空、看板总览/待办/告警/差评全链通过。
 
 ### R16 [P2] MCP 域
-- [ ] 范围：`McpController` 17 端点（全裸 ResultJson）；`McpWebService`(14)、`McpServerAdminService`(3)、`McpClientService`(10)、`McpResourceBrowser`(2)、`McpCallLogWebService`(3)、`McpToolLabelService`、`McpProbeService`。
-- [ ] VO：`McpServerRowVo`、`McpStatusVo`、`McpToolVo`、`McpToolSchemaVo`、`McpResourceVo`、`McpCallLogRowVo`、`McpProbeResultVo`、`McpImportResultVo`、`McpEnabledResultVo`、`McpInvokeResultVo`。
-- [ ] 保留合法 Map：`toolSchema`（任意 JSON Schema）、`invokeTool` 任意结果结构（用 JSON 对象/JsonNode 承载）。
-- [ ] 验收：MCP 状态/增改删/批量/启停/重载/重连/探测/导入/工具 schema/调用/日志全链。
+- [x] 范围：`McpController` 17 端点（全裸 ResultJson）；`McpWebService`(14)、`McpServerAdminService`(3)、`McpClientService`(10)、`McpResourceBrowser`(2)、`McpCallLogWebService`(3)、`McpToolLabelService`、`McpProbeService`。
+- [x] 落地：新增 `vo.mcp` 16 个 VO——服务行与状态/工具行（列表三键）/探测工具行（两键）/写操作回包/工具中文名结果/探测结果/导入结果与成功项与跳过项/工具 schema/试调用结果/个人统计与服务与工具聚合/审计分页与汇总。
+- [x] 落点：`McpServerViews.row/toolRows`、`McpClientService.serverStatuses/toolSchema/invokeTool/probe`、`McpCodecs.invokeFail`、`McpProbeService.probe`、`McpServerAdminService.batchEnabled/batchDelete/importServers`、`McpWebService` 14 端点、`McpCallLogWebService` 3 端点；`McpController` 17 端点全部补齐泛型。
+- [x] 形状要点（快照抓出后修正）：探测结果的工具行只有 `name/description` 两键（与列表行的 `name/label/description` 三键不同）→ 单独 `McpProbeToolVo`；`McpServerSavedVo` 的 `name/enabled` 按路径互斥（按非空下发）。
+- [x] 保留合法 Map：`McpToolSchemaVo.inputSchema`（任意 JSON Schema 原样透出）、`McpAuditSummaryVo.byTool`（分组列由 SQL 决定）。
+- [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈 24 份快照（状态 4 + 增改删启停 6 + 探测 3 + 导入 2 + 工具 schema/调用 2 + 统计 1 + 审计 2 端点）改造前后**逐字段 0 差异**；真实数据回归：状态/新增/编辑/启停/工具中文名/探测（连不通走 error 分支）/导入/重载/批量/删除/统计/审计全链通过。
 
 ### R17 [P2] 项目 / 项目文件 / 沙盒域
 - [ ] 范围：`ProjectController` 18 RJ（1 下载例外）、`ProjectFileViewController` 1（文件流例外）、`SandboxController` 5 RJ + 2 二进制例外；`ProjectCommandService`(12)、`ProjectQueryService`(6)、`ProjectViewAssembler`、`ProjectFileService`(3)、`ProjectTurnChangesService`、sandbox 服务（`SandboxQueryService`/`SandboxRunService`/`SandboxDeliverService`/`SandboxTransferService`/`SandboxProcService`(3)）。

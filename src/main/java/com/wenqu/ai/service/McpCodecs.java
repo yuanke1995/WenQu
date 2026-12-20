@@ -1,6 +1,7 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.McpHeaders;
+import com.wenqu.ai.vo.mcp.McpInvokeVo;
 import io.modelcontextprotocol.client.McpSyncClient;
 
 import com.wenqu.ai.model.UserMcp;
@@ -22,12 +23,8 @@ public final class McpCodecs {
 
     private McpCodecs() {}
 
-    public static Map<String, Object> invokeFail(String error, long start) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("ok", false);
-        out.put("error", error);
-        out.put("durationMs", System.currentTimeMillis() - start);
-        return out;
+    public static McpInvokeVo invokeFail(String error, long start) {
+        return new McpInvokeVo(false, null, error, System.currentTimeMillis() - start);
     }
 
     /** 回调的裸工具名（MCP server 报的名字）：{@code SyncMcpToolCallback.getOriginalToolName()}。 */

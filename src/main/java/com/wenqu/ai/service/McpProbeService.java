@@ -2,6 +2,8 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.UserMcp;
+import com.wenqu.ai.vo.mcp.McpProbeVo;
+import com.wenqu.ai.vo.mcp.McpProbeToolVo;
 import com.wenqu.ai.util.McpHeaders;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -38,32 +40,24 @@ public class McpProbeService {
      *                    {@code serverId} 则取该服务已保存的凭据——编辑态回显只有键名、拿不到明文，
      *                    不这样「测试连接」会对已存凭据的服务必然失败
      */
-    public Map<String, Object> probe(String url, String type, String headersJson, boolean headersExplicit,
-                                     String uid, String serverId,
-                                     java.util.function.BiFunction<String, Map<String, String>, McpSyncClient> connector) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public McpProbeVo probe(String url, String type, String headersJson, boolean headersExplicit,
+                            String uid, String serverId,
+                            java.util.function.BiFunction<String, Map<String, String>, McpSyncClient> connector) {
         if (url == null || url.isBlank()) {
-            out.put("available", false);
-            out.put("error", "地址为空");
-            return out;
+            return new McpProbeVo(false, null, null, "地址为空");
         }
         String t = (type == null || type.isBlank()) ? "streamable" : type;
         McpSyncClient client = null;
         try {
             client = connector.apply(url.trim(), resolveHeaders(headersJson, headersExplicit, uid, serverId));
             client.initialize();
-            List<Map<String, String>> tools = new ArrayList<>();
+            List<McpProbeToolVo> tools = new ArrayList<>();
             for (McpSchema.Tool tool : client.listTools().tools()) {
-                tools.add(Map.of("name", tool.name(), "description", McpCodecs.brief(tool.description())));
+                tools.add(new McpProbeToolVo(tool.name(), McpCodecs.brief(tool.description())));
             }
-            out.put("available", true);
-            out.put("tools", tools);
-            out.put("toolCount", tools.size());
-            return out;
+            return new McpProbeVo(true, tools, tools.size(), null);
         } catch (Exception e) {
-            out.put("available", false);
-            out.put("error", e.getMessage() == null ? "连接失败" : e.getMessage());
-            return out;
+            return new McpProbeVo(false, null, null, e.getMessage() == null ? "连接失败" : e.getMessage());
         } finally {
             if (client != null) {
                 try {

@@ -8,6 +8,11 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.McpCallLogMapper;
 import com.wenqu.ai.model.McpCallLog;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.mcp.McpAuditPageVo;
+import com.wenqu.ai.vo.mcp.McpAuditSummaryVo;
+import com.wenqu.ai.vo.mcp.McpSelfStatsVo;
+import com.wenqu.ai.vo.mcp.McpServerStatVo;
+import com.wenqu.ai.vo.mcp.McpToolStatVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,7 +31,7 @@ public class McpCallLogWebService {
     private final McpCallLogMapper mcpCallLogMapper;
     private final AdminGuard adminGuard;
 
-    public ResultJson selfStats(Integer days) {
+    public ResultJson<McpSelfStatsVo> selfStats(Integer days) {
         int d = Math.max(1, Math.min(30, days == null ? 7 : days));
         String uid = RequestUser.uid();
         LocalDateTime since = LocalDateTime.now().minusDays(d);
@@ -46,14 +51,10 @@ public class McpCallLogWebService {
                         "ROUND(AVG(duration_ms)) AS avgMs")
                 .eq("channel", "outbound").eq("owner_uid", uid).ge("created_at", since)
                 .groupBy("credential_ref").orderByDesc("calls"));
-        List<Map<String, Object>> byServer = new ArrayList<>();
+        List<McpServerStatVo> byServer = new ArrayList<>();
         for (Map<String, Object> r : byServerRaw) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("server", serverOfCredentialRef(str(r.get("credRef"))));
-            m.put("calls", num(r.get("calls")));
-            m.put("failed", num(r.get("failedCnt")));
-            m.put("avgMs", num(r.get("avgMs")));
-            byServer.add(m);
+            byServer.add(new McpServerStatVo(serverOfCredentialRef(str(r.get("credRef"))),
+                    num(r.get("calls")), num(r.get("failedCnt")), num(r.get("avgMs"))));
         }
 
         List<Map<String, Object>> byToolRaw = mcpCallLogMapper.selectMaps(new QueryWrapper<McpCallLog>()
@@ -62,28 +63,16 @@ public class McpCallLogWebService {
                         "ROUND(AVG(duration_ms)) AS avgMs")
                 .eq("channel", "outbound").eq("owner_uid", uid).ge("created_at", since)
                 .groupBy("tool_name").orderByDesc("calls").last("LIMIT 20"));
-        List<Map<String, Object>> byTool = new ArrayList<>();
+        List<McpToolStatVo> byTool = new ArrayList<>();
         for (Map<String, Object> r : byToolRaw) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("tool", bareToolName(str(r.get("toolName"))));
-            m.put("calls", num(r.get("calls")));
-            m.put("failed", num(r.get("failedCnt")));
-            m.put("avgMs", num(r.get("avgMs")));
-            byTool.add(m);
+            byTool.add(new McpToolStatVo(bareToolName(str(r.get("toolName"))),
+                    num(r.get("calls")), num(r.get("failedCnt")), num(r.get("avgMs"))));
         }
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("total", total);
-        data.put("success", total - failed);
-        data.put("failed", failed);
-        data.put("avgMs", avgMs);
-        data.put("byServer", byServer);
-        data.put("byTool", byTool);
-        return ResultJson.ok(data);
+        return ResultJson.ok(new McpSelfStatsVo(total, total - failed, failed, avgMs, byServer, byTool));
     }
 
-    public ResultJson auditLogs(String channel, String tool, Integer success,
-                                Integer page, Integer size, HttpServletRequest httpRequest) {
+    public ResultJson<McpAuditPageVo> auditLogs(String channel, String tool, Integer success,
+                                               Integer page, Integer size, HttpServletRequest httpRequest) {
         requireAdmin(httpRequest);
         int p = Math.max(1, page == null ? 1 : page);
         int n = Math.min(100, Math.max(1, size == null ? 20 : size));
@@ -95,20 +84,14 @@ public class McpCallLogWebService {
         long total = mcpCallLogMapper.selectCount(qw);
         qw.last("LIMIT " + (long) (p - 1) * n + ", " + n);
         List<McpCallLog> rows = mcpCallLogMapper.selectList(qw);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("total", total);
-        data.put("page", p);
-        data.put("size", n);
-        data.put("rows", rows);
-        return ResultJson.ok(data);
+        return ResultJson.ok(new McpAuditPageVo(total, p, n, List.copyOf(rows)));
     }
 
-    public ResultJson auditSummary(HttpServletRequest httpRequest) {
+    public ResultJson<McpAuditSummaryVo> auditSummary(HttpServletRequest httpRequest) {
         requireAdmin(httpRequest);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("total", mcpCallLogMapper.selectCount(null));
-        data.put("success", mcpCallLogMapper.selectCount(new LambdaQueryWrapper<McpCallLog>().eq(McpCallLog::getSuccess, 1)));
-        data.put("failed", mcpCallLogMapper.selectCount(new LambdaQueryWrapper<McpCallLog>().eq(McpCallLog::getSuccess, 0)));
+        long total = mcpCallLogMapper.selectCount(null);
+        long ok = mcpCallLogMapper.selectCount(new LambdaQueryWrapper<McpCallLog>().eq(McpCallLog::getSuccess, 1));
+        long failed = mcpCallLogMapper.selectCount(new LambdaQueryWrapper<McpCallLog>().eq(McpCallLog::getSuccess, 0));
         QueryWrapper<McpCallLog> gw = new QueryWrapper<McpCallLog>()
                 .select("tool_name AS toolName", "channel", "COUNT(*) AS cnt",
                         "SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) AS failCnt",
@@ -116,8 +99,7 @@ public class McpCallLogWebService {
                 .groupBy("tool_name", "channel")
                 .orderByDesc("cnt")
                 .last("LIMIT 20");
-        data.put("byTool", mcpCallLogMapper.selectMaps(gw));
-        return ResultJson.ok(data);
+        return ResultJson.ok(new McpAuditSummaryVo(total, ok, failed, mcpCallLogMapper.selectMaps(gw)));
     }
 
     /** 出站凭据指代 mcp:{uid}/{服务名} → 服务名（服务名本身不允许含 /） */

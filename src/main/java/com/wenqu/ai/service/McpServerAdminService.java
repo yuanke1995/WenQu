@@ -6,6 +6,11 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.util.BatchResults;
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
+import com.wenqu.ai.vo.mcp.McpImportVo;
+import com.wenqu.ai.vo.mcp.McpImportedItemVo;
+import com.wenqu.ai.vo.mcp.McpSkippedItemVo;
 import com.wenqu.ai.util.McpHeaders;
 import com.wenqu.ai.util.McpServerRules;
 import com.wenqu.ai.util.RequestUser;
@@ -136,41 +141,41 @@ public class McpServerAdminService {
     }
 
     /** 批量启停：逐条按单条口径，部分成功是批量固有语义；改完统一重建本人连接池一次。 */
-    public Map<String, Object> batchEnabled(List<String> ids, boolean on, WritableResolver resolver) {
+    public BatchResultVo batchEnabled(List<String> ids, boolean on, WritableResolver resolver) {
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             try {
                 UserMcp row = resolver.writable(id);
                 setEnabled(row, on);
                 succeeded.add(id);
             } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, null, BatchResults.errMsg(e)));
+                failed.add(BatchResults.failItemVo(id, null, BatchResults.errMsg(e)));
             }
         }
         if (!succeeded.isEmpty()) mcpClientService.refresh(RequestUser.uid());
-        return BatchResults.result(ids, succeeded, failed);
+        return BatchResults.resultVo(ids, succeeded, failed);
     }
 
     /** 批量删除：同批量启停口径。 */
-    public Map<String, Object> batchDelete(List<String> ids, DeletableResolver resolver) {
+    public BatchResultVo batchDelete(List<String> ids, DeletableResolver resolver) {
         List<String> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
+        List<BatchFailureVo> failed = new ArrayList<>();
         for (String id : ids) {
             try {
                 UserMcp row = resolver.deletable(id);
                 userMcpMapper.deleteById(row.getId());
                 succeeded.add(id);
             } catch (Exception e) {
-                failed.add(BatchResults.failItem(id, null, BatchResults.errMsg(e)));
+                failed.add(BatchResults.failItemVo(id, null, BatchResults.errMsg(e)));
             }
         }
         if (!succeeded.isEmpty()) mcpClientService.refresh(RequestUser.uid());
-        return BatchResults.result(ids, succeeded, failed);
+        return BatchResults.resultVo(ids, succeeded, failed);
     }
 
     /** 批量导入：逐条按单条口径校验（名称/地址/重名/配额），只重连一次。 */
-    public Map<String, Object> importServers(List<?> list) {
+    public McpImportVo importServers(List<?> list) {
         if (list == null || list.isEmpty()) throw new BizException("没有可导入的服务");
         if (list.size() > MAX_IMPORT) throw new BizException("一次最多导入 " + MAX_IMPORT + " 个服务");
         String uid = RequestUser.uid();
@@ -180,8 +185,8 @@ public class McpServerAdminService {
         for (UserMcp r : existing) names.add(r.getName());
         int remaining = MAX_SERVERS - existing.size();
 
-        List<Map<String, Object>> added = new ArrayList<>();
-        List<Map<String, Object>> skipped = new ArrayList<>();
+        List<McpImportedItemVo> added = new ArrayList<>();
+        List<McpSkippedItemVo> skipped = new ArrayList<>();
         for (Object o : list) {
             if (!(o instanceof Map<?, ?> item)) continue;
             String name = trim(text(item, "name"));
@@ -189,16 +194,13 @@ public class McpServerAdminService {
                 if (remaining <= 0) throw new BizException("已达上限（每人最多 " + MAX_SERVERS + " 个服务）");
                 UserMcp row = importOne(uid, item, names);
                 remaining--;
-                added.add(Map.of("id", row.getId(), "name", row.getName()));
+                added.add(new McpImportedItemVo(row.getId(), row.getName()));
             } catch (Exception e) {
-                skipped.add(Map.of("name", name == null ? "" : name, "reason", BatchResults.errMsg(e)));
+                skipped.add(new McpSkippedItemVo(name == null ? "" : name, BatchResults.errMsg(e)));
             }
         }
         if (!added.isEmpty()) mcpClientService.refresh(uid);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("added", added);
-        data.put("skipped", skipped);
-        return data;
+        return new McpImportVo(added, skipped);
     }
 
     /** 导入单条：校验 + 建行落库（成功即登记进 names 防后续重名）。 */

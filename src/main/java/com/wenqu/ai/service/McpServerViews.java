@@ -3,10 +3,11 @@ package com.wenqu.ai.service;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.util.McpHeaders;
 
+import com.wenqu.ai.vo.mcp.McpServerRowVo;
+import com.wenqu.ai.vo.mcp.McpToolVo;
+
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -27,28 +28,26 @@ final class McpServerViews {
      * @param tools      本轮取到的工具清单（没取到就是空表）
      * @param headerKeys 凭据键名（值永不出服务端）
      */
-    static Map<String, Object> row(UserMcp row, String state, List<Map<String, String>> tools,
-                                   String headerKeys) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", row.getId());
-        m.put("name", row.getName());
+    static McpServerRowVo row(UserMcp row, String state, List<McpToolVo> tools, String headerKeys) {
         // 智能体引用串：个人资产一律带归属 {uid}/{name}（不带就会张冠李戴到别人的同名服务）；
         // 平台行反而是**裸名**——它的归属人不是任何使用者，带上前缀会让 ResourceRefs 判成
         // 「别人的资产不可用」，而按名字人人可用才是平台能力的语义（与内置技能同一条口径）。
         boolean platform = UserMcp.SCOPE_PLATFORM.equals(row.getScope());
-        m.put("scope", platform ? UserMcp.SCOPE_PLATFORM : UserMcp.SCOPE_PERSONAL);
-        m.put("ref", platform ? row.getName() : row.getUid() + "/" + row.getName());
-        m.put("url", row.getUrl());
-        m.put("type", row.getType());
-        // 脱敏回显：只给「有没有凭据」与键名，值永不出服务端
-        m.put("hasHeaders", row.getHeaders() != null && !row.getHeaders().isBlank());
-        m.put("headerKeys", headerKeys == null ? List.of() : McpHeaders.keys(headerKeys));
-        m.put("enabled", Integer.valueOf(1).equals(row.getEnabled()));
-        m.put("state", state);
-        m.put("connected", "connected".equals(state));
-        m.put("tools", tools);
-        m.put("toolCount", tools.size());
-        return m;
+        return new McpServerRowVo(
+                row.getId(),
+                row.getName(),
+                platform ? UserMcp.SCOPE_PLATFORM : UserMcp.SCOPE_PERSONAL,
+                platform ? row.getName() : row.getUid() + "/" + row.getName(),
+                row.getUrl(),
+                row.getType(),
+                // 脱敏回显：只给「有没有凭据」与键名，值永不出服务端
+                row.getHeaders() != null && !row.getHeaders().isBlank(),
+                headerKeys == null ? List.of() : McpHeaders.keys(headerKeys),
+                Integer.valueOf(1).equals(row.getEnabled()),
+                state,
+                "connected".equals(state),
+                tools,
+                tools.size());
     }
 
     /**
@@ -70,16 +69,15 @@ final class McpServerViews {
     }
 
     /** 把工具清单归一化成前端展示行（名字 + 手工中文名 + 简短描述）。 */
-    static List<Map<String, String>> toolRows(List<io.modelcontextprotocol.spec.McpSchema.Tool> tools,
-                                              java.util.function.BiFunction<String, String, String> labelOf) {
-        List<Map<String, String>> out = new ArrayList<>();
+    static List<McpToolVo> toolRows(List<io.modelcontextprotocol.spec.McpSchema.Tool> tools,
+                                    java.util.function.BiFunction<String, String, String> labelOf) {
+        List<McpToolVo> out = new ArrayList<>();
         for (io.modelcontextprotocol.spec.McpSchema.Tool t : tools) {
-            Map<String, String> m = new LinkedHashMap<>();
-            m.put("name", t.name());
-            // 手工中文名（管理页工具清单里改的）；没起名就写裸名，前端按裸名展示
-            m.put("label", java.util.Objects.requireNonNullElse(labelOf.apply(null, t.name()), t.name()));
-            m.put("description", McpCodecs.brief(t.description()));
-            out.add(m);
+            out.add(new McpToolVo(
+                    t.name(),
+                    // 手工中文名（管理页工具清单里改的）；没起名就写裸名，前端按裸名展示
+                    java.util.Objects.requireNonNullElse(labelOf.apply(null, t.name()), t.name()),
+                    McpCodecs.brief(t.description())));
         }
         return out;
     }
