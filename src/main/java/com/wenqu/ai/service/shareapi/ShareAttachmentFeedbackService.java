@@ -11,6 +11,7 @@ import com.wenqu.ai.service.ChatUploadService;
 import com.wenqu.ai.service.QaLogService;
 import com.wenqu.ai.service.RateLimitService;
 import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.vo.chat.ChatUploadedVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,7 @@ public class ShareAttachmentFeedbackService {
     private final SessionService sessionService;
     private final QaLogService qaLogService;
 
-    public ResultJson uploadAttachment(String token, String visitorId, MultipartFile file,
+    public ResultJson<ChatUploadedVo> uploadAttachment(String token, String visitorId, MultipartFile file,
                                        HttpServletRequest request) {
         rateLimitService.checkRateLimit("upload", "ip:" + guard.clientIp(request));
         var ctx = agentShareService.resolveGuest(token);
@@ -40,10 +41,11 @@ public class ShareAttachmentFeedbackService {
         var saved = chatUploadService.save(file, visitorUid);
         audit.record("[AUDIT] 游客上传附件 ip={} agent={} file={} size={}",
                 guard.clientIp(request), ctx.agent().getId(), saved.name(), saved.size());
-        return ResultJson.ok(saved, "上传完成");
+        return ResultJson.ok(new ChatUploadedVo(saved.fileId(), saved.name(), saved.mime(), saved.size()),
+                "上传完成");
     }
 
-    public ResultJson feedback(String token, ShareFeedbackRequest body, HttpServletRequest request) {
+    public ResultJson<String> feedback(String token, ShareFeedbackRequest body, HttpServletRequest request) {
         rateLimitService.checkRateLimit("chat", "ip:" + guard.clientIp(request));
         agentShareService.resolveGuest(token);
         String visitorUid = AgentShareService.visitorUid(body == null ? null : body.getVisitorId());

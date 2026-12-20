@@ -2,9 +2,9 @@ package com.wenqu.ai.agent.context;
 
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.TokenCounter;
+import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,16 +39,11 @@ public class HistoryCompactionService {
      * <p>会话只有<b>一份</b>摘要：每次压缩都把更早的对话并入同一份、覆盖点往后推。所以从任何一条
      * 分隔线点进来看到的都是这一份——它不是"当时那一版快照"，而是"现在生效的这份"，界面上按这个口径说。
      */
-    public Map<String, Object> currentSummary(String sessionId) {
+    public SessionHistorySummaryVo currentSummary(String sessionId) {
         com.wenqu.ai.model.Session session = sessionService.sessionById(sessionId);
         String summary = (session == null || session.getHistorySummary() == null) ? "" : session.getHistorySummary();
         long untilSeq = (session == null || session.getSummaryUntilSeq() == null) ? 0L : session.getSummaryUntilSeq();
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("summary", summary);
-        out.put("summaryTokens", TokenCounter.estimate(summary));
-        out.put("untilSeq", untilSeq);
-        out.put("keepTurns", HISTORY_MIN_KEEP / 2);
-        return out;
+        return new SessionHistorySummaryVo(summary, TokenCounter.estimate(summary), untilSeq, HISTORY_MIN_KEEP / 2);
     }
 
     /**

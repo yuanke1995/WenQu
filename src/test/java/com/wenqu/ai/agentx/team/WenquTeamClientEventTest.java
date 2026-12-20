@@ -65,17 +65,18 @@ class WenquTeamClientEventTest {
             client.claimTask(ns, team, t1.taskId(), "reviewer", 0).block();
             client.completeTask(ns, team, t1.taskId(), "done").block();
 
-            List<Map<String, Object>> tl = events.list(team, t1.taskId());
-            assertThat(tl).extracting(m -> m.get("kind"))
+            List<com.wenqu.ai.vo.team.TeamTaskEventVo> tl = events.list(team, t1.taskId());
+            assertThat(tl).extracting(com.wenqu.ai.vo.team.TeamTaskEventVo::kind)
                     .containsExactly("created", "claimed", "completed");
-            assertThat(tl.get(2).get("detail")).isEqualTo("done");
-            assertThat(tl.get(0).get("at")).asString().isNotBlank();
+            assertThat(tl.get(2).detail()).isEqualTo("done");
+            assertThat(tl.get(0).at()).asString().isNotBlank();
 
             // 依赖 shim 也留痕
             TeamTask t3 = client.createTask(ns, team, "汇总", "", List.of(), "").block();
             WenquTeamGateway gateway = new WenquTeamGateway(store, null, events, null, null, null, null);
             assertThat(gateway.addDependency(team, t1.taskId(), t3.taskId())).isNull();
-            assertThat(events.list(team, t3.taskId())).extracting(m -> m.get("kind"))
+            assertThat(events.list(team, t3.taskId()))
+                    .extracting(com.wenqu.ai.vo.team.TeamTaskEventVo::kind)
                     .contains("created", "depended");
         } finally {
             try (Connection root = DriverManager.getConnection(BASE_URL, USER, PASSWORD);

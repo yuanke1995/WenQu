@@ -11,6 +11,7 @@ import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -919,7 +920,7 @@ public class SessionService {
 
     // ==================== 工作区视图（委托 SessionWorkspaceView） ====================
 
-    public Map<String, Object> workspaceOfSession(String sessionId) {
+    public SessionWorkspaceVo workspaceOfSession(String sessionId) {
         return workspaceView.workspaceOfSession(sessionId);
     }
 

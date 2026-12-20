@@ -10,6 +10,7 @@ import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.MessageWrite;
 import com.wenqu.ai.service.SessionEventService;
 import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -786,20 +787,18 @@ public class ChatRunRuntime {
      * <p>判据与快照同源：框架引擎同步跑完整轮，run 存在即真在跑（落库收尾到总线关闭之间那一拍
      * 由总线的 finish 时序兜底，见 {@code ChatService} 分派点注释）。
      */
-    public Map<String, Object> runStatus(String sessionId, String userId) {
+    public ChatRunStatusVo runStatus(String sessionId, String userId) {
         ChatRunBus.Run run = chatRunBus.running(sessionId);
         if (run == null) {
             // 本副本没登记，问注册表：轮在别的副本上跑也是「在跑」，否则换副本刷新就查无此轮
             Map<String, String> remote = chatRunBus.remoteRunInfo(sessionId);
             boolean remoteMine = remote != null && userId != null && userId.equals(remote.get("userId"));
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("running", remoteMine);
-            if (remoteMine) {
-                out.put("turnId", remote.get("turnId"));
-                out.put("beganAt", Long.parseLong(remote.getOrDefault("began", "0")));
-                out.put("host", remote.get("replica"));
-            }
-            return out;
+            if (!remoteMine) return new ChatRunStatusVo(false, null, null, null, null);
+            return new ChatRunStatusVo(true,
+                    remote.get("turnId"),
+                    Long.parseLong(remote.getOrDefault("began", "0")),
+                    null,
+                    remote.get("replica"));
         }
         boolean mine = run != null && userId != null && userId.equals(run.userId());
         if (mine) {
@@ -808,14 +807,8 @@ public class ChatRunRuntime {
             TurnHandle h = TurnRegistry.handle(sessionId);
             mine = h == null || !run.turnId().equals(h.turnId()) || !h.stopped().get();
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("running", mine);
-        if (mine) {
-            out.put("turnId", run.turnId());
-            out.put("beganAt", run.beganAt());
-            out.put("viewers", run.viewers());
-        }
-        return out;
+        if (!mine) return new ChatRunStatusVo(false, null, null, null, null);
+        return new ChatRunStatusVo(true, run.turnId(), run.beganAt(), run.viewers(), null);
     }
 
     /**

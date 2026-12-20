@@ -3,6 +3,7 @@ package com.wenqu.ai.controller;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,7 +29,7 @@ public class ChatHistorySummaryController {
     private final SessionService sessionService;
 
     @GetMapping("/session/{sessionId}/history-summary")
-    public ResultJson historySummary(
+    public ResultJson<SessionHistorySummaryVo> historySummary(
             @Parameter(description = "会话 ID") @PathVariable("sessionId") String sessionId) {
         String userId = RequestUser.uid();
         sessionService.assertOwned(sessionId, userId);

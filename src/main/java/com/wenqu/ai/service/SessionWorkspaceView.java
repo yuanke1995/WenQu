@@ -10,6 +10,8 @@ import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionWorkspaceRootVo;
+import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -51,7 +53,7 @@ public class SessionWorkspaceView {
      * 不编名字——界面上不存在的名词会被复述出来（与 {@code ProjectService} 同一口径）。
      * 解析失败按无工作区处理，不抛：一个标识不该让聊天页开不了场。
      */
-    public Map<String, Object> workspaceOfSession(String sessionId) {
+    public SessionWorkspaceVo workspaceOfSession(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return null;
         try {
             Session s = sessionMapper.selectById(sessionId);
@@ -61,63 +63,68 @@ public class SessionWorkspaceView {
             // 其余会话级字段（后端 / 档位）照常带出，聊天页的档位选择器据此可用。
             Project p = (pid == null || pid.isBlank()) ? null : projectService.byId(pid);
             if (p == null && pid != null && !pid.isBlank()) return null;   // 工作区已不存在：标识不显示
-            Map<String, Object> m = new LinkedHashMap<>();
-            putProject(m, p);
-            putRoots(m, p);
-            putSessionBackend(m, s);
-            // 权限档位：显式工作区与隐式会话都认（隐式会话现在也有本机目录/云端沙盒）
-            m.put("permissionPreset", s.getPermissionPreset() == null ? "" : s.getPermissionPreset());
-            return m;
+            return toVo(s, p);
         } catch (Exception e) {
             log.warn("[PROJECT] 会话工作区标识解析失败（按无工作区处理）session={}: {}", sessionId, e.getMessage());
             return null;
         }
     }
 
-    /** 工作区身份与后端能力（名字/归档/本机或 SSH/执行器在线）。 */
-    private void putProject(Map<String, Object> m, Project p) {
-        m.put("projectId", p == null ? "" : p.getId());
-        // implicit 兜底容器没有名字：显示「会话」（与侧栏那一栏同名，不另造名词）
-        m.put("name", p == null || p.getName() == null || p.getName().isBlank() ? "会话" : p.getName());
-        m.put("implicit", p == null || Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()));
-        m.put("archived", p != null && Project.STATUS_ARCHIVED.equals(p.getStatus()));
-        m.put("isLocal", p != null && projectService.isLocal(p));
-        m.put("isSshAlias", p != null && projectService.isSshAlias(p));
-        m.put("sshAlias", p == null || p.getSshAlias() == null ? "" : p.getSshAlias());
+    /** 会话行 + 工作区 → 视图（字段兜底口径集中在这里，避免主流程被三元表达式撑爆复杂度）。 */
+    private SessionWorkspaceVo toVo(Session s, Project p) {
         String execId = p == null ? null : projectService.executorIdOf(p);
-        m.put("executorId", execId == null ? "" : execId);
-        m.put("executorOnline", execId != null && !execId.isBlank() && executorRegistry.online(execId));
+        boolean execOnline = online(execId);
+        boolean wsOnline = online(s.getWsExecutorId());
+        boolean pinnedLocal = SessionWorkspaceService.BACKEND_LOCAL.equals(s.getWsBackend());
+        return new SessionWorkspaceVo(
+                text(p == null ? null : p.getId()),
+                projectName(p),
+                p == null || Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()),
+                p != null && Project.STATUS_ARCHIVED.equals(p.getStatus()),
+                p != null && projectService.isLocal(p),
+                p != null && projectService.isSshAlias(p),
+                text(p == null ? null : p.getSshAlias()),
+                text(execId),
+                execOnline,
+                rootsOf(p),
+                text(s.getWsBackend()),
+                text(s.getWsRoot()),
+                text(s.getWsExecutorId()),
+                wsOnline,
+                pinnedLocal,
+                // 本轮实际后端：钉住本机但执行器离线时文件在云端沙盒，文件栏文案要跟着变
+                effectiveBackend(s.getWsBackend(), pinnedLocal, wsOnline),
+                text(s.getPermissionPreset()));
+    }
+
+    /** 工作区显示名：implicit 兜底容器没有名字，显示「会话」（与侧栏那一栏同名，不另造名词）。 */
+    private static String projectName(Project p) {
+        if (p == null || p.getName() == null || p.getName().isBlank()) return "会话";
+        return p.getName();
+    }
+
+    private static String effectiveBackend(String backend, boolean pinnedLocal, boolean wsOnline) {
+        if (pinnedLocal) return wsOnline ? "local" : "cloud";
+        return SessionWorkspaceService.BACKEND_CLOUD.equals(backend) ? "cloud" : "";
+    }
+
+    private boolean online(String executorId) {
+        return executorId != null && !executorId.isBlank() && executorRegistry.online(executorId);
+    }
+
+    private static String text(String v) {
+        return v == null ? "" : v;
     }
 
     /** 目录清单：聊天页标题的悬浮提示与「本机文件」入口要用；不把绝对路径塞进页面正文 */
-    private void putRoots(Map<String, Object> m, Project p) {
-        List<Map<String, Object>> roots = new ArrayList<>();
-        if (p != null) {
-            for (ProjectRoot r : projectService.rootsOf(p)) {
-                Map<String, Object> one = new LinkedHashMap<>();
-                one.put("alias", r.getAlias());
-                one.put("path", r.getPath());
-                one.put("primary", r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY);
-                roots.add(one);
-            }
+    private List<SessionWorkspaceRootVo> rootsOf(Project p) {
+        List<SessionWorkspaceRootVo> roots = new ArrayList<>();
+        if (p == null) return roots;
+        for (ProjectRoot r : projectService.rootsOf(p)) {
+            roots.add(new SessionWorkspaceRootVo(r.getAlias(), r.getPath(),
+                    r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY));
         }
-        m.put("roots", roots);
-    }
-
-    /** 会话级工作区后端（本机执行器目录 / 离线时云端沙盒）：界面按它决定档位选择器与文件栏文案。 */
-    private void putSessionBackend(Map<String, Object> m, Session s) {
-        m.put("wsBackend", s.getWsBackend() == null ? "" : s.getWsBackend());
-        m.put("wsRoot", s.getWsRoot() == null ? "" : s.getWsRoot());
-        m.put("wsExecutorId", s.getWsExecutorId() == null ? "" : s.getWsExecutorId());
-        boolean executorOnline = s.getWsExecutorId() != null && !s.getWsExecutorId().isBlank()
-                && executorRegistry.online(s.getWsExecutorId());
-        m.put("wsExecutorOnline", executorOnline);
-        boolean pinnedLocal = SessionWorkspaceService.BACKEND_LOCAL.equals(s.getWsBackend());
-        m.put("sessionLocal", pinnedLocal);
-        // 本轮实际后端：钉住本机但执行器离线时文件在云端沙盒，文件栏文案要跟着变
-        boolean pinnedOnline = pinnedLocal && executorOnline;
-        m.put("wsEffective", pinnedLocal ? (pinnedOnline ? "local" : "cloud")
-                : (SessionWorkspaceService.BACKEND_CLOUD.equals(s.getWsBackend()) ? "cloud" : ""));
+        return roots;
     }
 
     /**

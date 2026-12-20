@@ -10,6 +10,19 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ChatService;
 import com.wenqu.ai.service.ToolSpillService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.hitl.HitlAskCardVo;
+import com.wenqu.ai.vo.hitl.HitlAskCardsVo;
+import com.wenqu.ai.vo.hitl.HitlPlanCardVo;
+import com.wenqu.ai.vo.hitl.HitlPlanCardsVo;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
+import com.wenqu.ai.vo.hitl.HitlApprovalRecordVo;
+import com.wenqu.ai.vo.hitl.HitlApprovalResultVo;
+import com.wenqu.ai.vo.hitl.HitlAskAnswerResultVo;
+import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalsVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputLinesVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputSearchVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,7 +38,7 @@ public class HitlWebService {
     private final FrameworkSessions frameworkSessions;
     private final ToolSpillService toolSpillService;
 
-    public ResultJson resolveToolApproval(String approvalId, HitlApprovalRequest body) {
+    public ResultJson<HitlApprovalResultVo> resolveToolApproval(String approvalId, HitlApprovalRequest body) {
         boolean approved = body != null && Boolean.TRUE.equals(body.getApproved());
         String scope = body == null || body.getScope() == null ? null : String.valueOf(body.getScope());
         String reason = body == null || body.getReason() == null ? null : String.valueOf(body.getReason());
@@ -34,10 +47,11 @@ public class HitlWebService {
             return approvalFailure(approvalId);
         }
         List<String> autoResolved = autoResolved(approvalId, approved, scope);
+        String msg = approved ? "已批准" : "已拒绝";
         if (!autoResolved.isEmpty()) {
-            return ResultJson.ok(Map.of("msg", approved ? "已批准" : "已拒绝", "autoResolved", autoResolved));
+            return ResultJson.ok(new HitlApprovalResultVo(msg, autoResolved));
         }
-        return ResultJson.ok(approved ? "已批准" : "已拒绝");
+        return ResultJson.ok(new HitlApprovalResultVo(msg, null));
     }
 
     private boolean respondApproval(String approvalId, boolean approved, String scope, String reason) {
@@ -52,7 +66,7 @@ public class HitlWebService {
         return frameworkSessions.resolveSiblingsAfterSessionGrant(approvalId);
     }
 
-    private ResultJson approvalFailure(String approvalId) {
+    private ResultJson<HitlApprovalResultVo> approvalFailure(String approvalId) {
         var rec = hitl.getApproval(approvalId, RequestUser.uid());
         if (rec != null && "PENDING".equals(rec.getStatus())) {
             return ResultJson.error("这一步还在执行上一步，请稍后再点一次（卡片仍有效）");
@@ -60,77 +74,108 @@ public class HitlWebService {
         return ResultJson.error("审批请求不存在或已失效（可能已超时）");
     }
 
-    public ResultJson listPendingToolApprovals(String sessionId) {
-        return ResultJson.ok(Map.of("items", markFrameworkLive(
+    public ResultJson<HitlToolApprovalsVo> listPendingToolApprovals(String sessionId) {
+        return ResultJson.ok(new HitlToolApprovalsVo(withFrameworkLiveApprovals(
                 hitl.listPendingApprovals(sessionId, RequestUser.uid()), frameworkSessions)));
     }
 
-    public static List<Map<String, Object>> markFrameworkLive(List<Map<String, Object>> items,
-                                                              FrameworkSessions frameworkSessions) {
-        if (items == null) {
-            return List.of();
-        }
-        for (Map<String, Object> item : items) {
-            Object id = item.get("approvalId") != null ? item.get("approvalId")
-                    : (item.get("askId") != null ? item.get("askId") : item.get("planApprovalId"));
-            if (id != null && frameworkSessions.isLive(String.valueOf(id))) {
-                item.put("live", true);
-            }
-        }
-        return items;
+    /** 把「框架侧唤醒句柄还在」的卡片升级成 live=true（与本地内存句柄判定取并集）。 */
+    public static List<HitlToolApprovalVo> withFrameworkLiveApprovals(List<HitlToolApprovalVo> items,
+                                                             FrameworkSessions frameworkSessions) {
+        if (items == null) return List.of();
+        return items.stream()
+                .map(v -> !v.live() && frameworkSessions.isLive(v.approvalId())
+                        ? new HitlToolApprovalVo(v.approvalId(), v.turnId(), v.parentSessionId(), v.tool(),
+                                v.label(), v.hint(), v.args(), v.reason(), v.timeoutMs(), v.remainingMs(),
+                                v.createdAt(), true)
+                        : v)
+                .toList();
     }
 
-    public ResultJson getToolApproval(String approvalId) {
-        return ResultJson.ok(hitl.getApproval(approvalId, RequestUser.uid()));
+    /** 提问卡的同上口径。 */
+    public static List<HitlAskCardVo> withFrameworkLiveAsks(List<HitlAskCardVo> items,
+                                                        FrameworkSessions frameworkSessions) {
+        if (items == null) return List.of();
+        return items.stream()
+                .map(v -> !v.live() && frameworkSessions.isLive(v.askId())
+                        ? new HitlAskCardVo(v.askId(), v.turnId(), v.questions(), v.timeoutMs(),
+                                v.remainingMs(), v.createdAt(), v.expired(), v.continued(), true)
+                        : v)
+                .toList();
     }
 
-    public ResultJson answerAgentAsk(String askId, HitlAskRequest body) {
+    /** 计划卡的同上口径。 */
+    public static List<HitlPlanCardVo> withFrameworkLivePlans(List<HitlPlanCardVo> items,
+                                                         FrameworkSessions frameworkSessions) {
+        if (items == null) return List.of();
+        return items.stream()
+                .map(v -> !v.live() && frameworkSessions.isLive(v.planApprovalId())
+                        ? new HitlPlanCardVo(v.planApprovalId(), v.turnId(), v.plan(), v.versions(),
+                                v.planBaseId(), v.planBaseVersion(), v.planBaseDone(), v.planBaseTotal(),
+                                v.planBaseFailed(), v.timeoutMs(), v.remainingMs(), v.createdAt(),
+                                v.expired(), true)
+                        : v)
+                .toList();
+    }
+
+    public ResultJson<HitlApprovalRecordVo> getToolApproval(String approvalId) {
+        return ResultJson.ok(hitl.getApprovalView(approvalId, RequestUser.uid()));
+    }
+
+    public ResultJson<HitlAskAnswerResultVo> answerAgentAsk(String askId, HitlAskRequest body) {
         boolean ignore = body != null && Boolean.TRUE.equals(body.getIgnore());
         String uid = RequestUser.uid();
         List<String> answers = answers(body);
         if (!ignore && frameworkSessions.respondAsk(askId, frameworkAskText(answers))) {
-            return ResultJson.ok("已提交");
+            return ResultJson.ok(new HitlAskAnswerResultVo(null, "已提交"));
         }
         boolean ok = ignore ? hitl.resolveAskIgnore(askId, uid) : hitl.resolveAsk(askId, answers, uid);
         if (ok) {
-            return ResultJson.ok(ignore ? "已忽略，智能体将自行判断" : "已提交");
+            return ResultJson.ok(new HitlAskAnswerResultVo(null,
+                    ignore ? "已忽略，智能体将自行判断" : "已提交"));
         }
         if (!ignore && hitl.closeContinuedAsk(askId, uid, answers)) {
-            return ResultJson.ok(Map.of("continued", true, "msg", "已提交，答案将作为用户消息送达"));
+            return ResultJson.ok(new HitlAskAnswerResultVo(true, "已提交，答案将作为用户消息送达"));
         }
         return ResultJson.error("提问已结束，这次作答没能送达智能体");
     }
 
-    public ResultJson listPendingAsks(String sessionId) {
-        return ResultJson.ok(Map.of("items", markFrameworkLive(
+    public ResultJson<HitlAskCardsVo> listPendingAsks(String sessionId) {
+        return ResultJson.ok(new HitlAskCardsVo(withFrameworkLiveAsks(
                 hitl.listPendingAsks(sessionId, RequestUser.uid()), frameworkSessions)));
     }
 
-    public ResultJson getToolOutput(String spillId, Integer offset, Integer limit, Integer line, Integer lines) {
+    public ResultJson<?> getToolOutput(String spillId, Integer offset, Integer limit,
+                                       Integer line, Integer lines) {
         String uid = RequestUser.uid();
-        Map<String, Object> out = line != null && line > 0
-                ? toolSpillService.readLines(spillId, uid, line, lines == null ? 0 : lines)
-                : toolSpillService.read(spillId, uid, offset == null || offset < 0 ? 0 : offset,
-                        limit == null ? 0 : limit);
+        if (line != null && line > 0) {
+            HitlToolOutputLinesVo out = toolSpillService.readLines(spillId, uid, line, lines == null ? 0 : lines);
+            if (out == null) {
+                return ResultJson.error("这份原文不存在、已被清理（超保留期或超每人配额），或不属于你");
+            }
+            return ResultJson.ok(out);
+        }
+        HitlToolOutputVo out = toolSpillService.read(spillId, uid,
+                offset == null || offset < 0 ? 0 : offset, limit == null ? 0 : limit);
         if (out == null) {
             return ResultJson.error("这份原文不存在、已被清理（超保留期或超每人配额），或不属于你");
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson searchToolOutput(String spillId, String q) {
-        Map<String, Object> out = toolSpillService.search(spillId, RequestUser.uid(), q);
+    public ResultJson<HitlToolOutputSearchVo> searchToolOutput(String spillId, String q) {
+        HitlToolOutputSearchVo out = toolSpillService.search(spillId, RequestUser.uid(), q);
         if (out == null) {
             return ResultJson.error("这份原文不存在、已被清理，或不属于你（关键字不能为空）");
         }
         return ResultJson.ok(out);
     }
 
-    public ResultJson listSessionEvents(String sessionId, Integer turns, String turn) {
+    public ResultJson<HitlSessionEventsVo> listSessionEvents(String sessionId, Integer turns, String turn) {
         return ResultJson.ok(chatService.listSessionEvents(sessionId, RequestUser.uid(), turns, turn));
     }
 
-    public ResultJson resolvePlanApproval(String planApprovalId, HitlPlanApprovalRequest body) {
+    public ResultJson<String> resolvePlanApproval(String planApprovalId, HitlPlanApprovalRequest body) {
         PlanVerdict verdict = PlanVerdict.of(body);
         if (frameworkSessions.respondPlanApproval(planApprovalId, verdict.approved(),
                 verdict.frameworkReason(), verdict.frameworkOutcome())) {
@@ -144,8 +189,8 @@ public class HitlWebService {
         return ResultJson.ok(verdict.userMessage());
     }
 
-    public ResultJson listPendingPlans(String sessionId) {
-        return ResultJson.ok(Map.of("items", markFrameworkLive(
+    public ResultJson<HitlPlanCardsVo> listPendingPlans(String sessionId) {
+        return ResultJson.ok(new HitlPlanCardsVo(withFrameworkLivePlans(
                 hitl.listPendingPlans(sessionId, RequestUser.uid()), frameworkSessions)));
     }
 

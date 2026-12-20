@@ -5,6 +5,9 @@ import com.wenqu.ai.dto.SessionProcKillAllRequest;
 import com.wenqu.ai.dto.SessionProcKillRequest;
 import com.wenqu.ai.service.SessionProcService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionProcKillVo;
+import com.wenqu.ai.vo.session.SessionProcListVo;
+import com.wenqu.ai.vo.session.SessionProcLiveVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,15 +18,15 @@ public class SessionProcWebService {
 
     private final SessionProcService procService;
 
-    public ResultJson list(String sessionId) {
+    public ResultJson<SessionProcListVo> list(String sessionId) {
         return ResultJson.ok(procService.list(sessionId, RequestUser.uid()));
     }
 
-    public ResultJson live() {
+    public ResultJson<SessionProcLiveVo> live() {
         return ResultJson.ok(procService.live(RequestUser.uid()));
     }
 
-    public ResultJson kill(SessionProcKillRequest body) {
+    public ResultJson<SessionProcKillVo> kill(SessionProcKillRequest body) {
         String sessionId = str(body == null ? null : body.getSessionId());
         String side = str(body == null ? null : body.getSide());
         String tag = str(body == null ? null : body.getTag());
@@ -39,7 +42,7 @@ public class SessionProcWebService {
         }
     }
 
-    public ResultJson killAll(SessionProcKillAllRequest body) {
+    public ResultJson<SessionProcKillVo> killAll(SessionProcKillAllRequest body) {
         String sessionId = str(body == null ? null : body.getSessionId());
         String side = str(body == null ? null : body.getSide());
         if (sessionId.isBlank() || side.isBlank()) {

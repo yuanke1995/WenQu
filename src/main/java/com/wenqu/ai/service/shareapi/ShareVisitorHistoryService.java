@@ -8,6 +8,8 @@ import com.wenqu.ai.service.ImageUrlSigner;
 import com.wenqu.ai.service.QaLogService;
 import com.wenqu.ai.service.RateLimitService;
 import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.vo.share.ShareVisitorClearedVo;
+import com.wenqu.ai.vo.share.ShareVisitorSessionsVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,7 +29,8 @@ public class ShareVisitorHistoryService {
     private final QaLogService qaLogService;
     private final AuditService audit;
 
-    public ResultJson history(String token, String sessionId, String visitorId, HttpServletRequest request) {
+    public ResultJson<List<Map<String, Object>>> history(String token, String sessionId, String visitorId,
+                                                         HttpServletRequest request) {
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         var ctx = agentShareService.resolveGuest(token);
         String visitorUid = AgentShareService.visitorUid(visitorId);
@@ -60,21 +63,22 @@ public class ShareVisitorHistoryService {
         });
     }
 
-    public ResultJson sessions(String token, String visitorId, HttpServletRequest request) {
+    public ResultJson<ShareVisitorSessionsVo> sessions(String token, String visitorId, HttpServletRequest request) {
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         var ctx = agentShareService.resolveGuest(token);
-        return guard.inOwnerTenant(ctx.owner().getUid(), () -> ResultJson.ok(Map.of("items",
+        return guard.inOwnerTenant(ctx.owner().getUid(), () -> ResultJson.ok(new ShareVisitorSessionsVo(
                 sessionService.listSessionsForAgent(
                         AgentShareService.visitorUid(visitorId), ctx.agent().getId(), 50))));
     }
 
-    public ResultJson clearSessions(String token, String visitorId, HttpServletRequest request) {
+    public ResultJson<ShareVisitorClearedVo> clearSessions(String token, String visitorId,
+                                                          HttpServletRequest request) {
         var ctx = agentShareService.resolveGuest(token);
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         int deleted = guard.inOwnerTenant(ctx.owner().getUid(), () -> sessionService.deleteSessionsOfVisitor(
                 AgentShareService.visitorUid(visitorId), ctx.agent().getId()));
         audit.record("[AUDIT] 游客清除会话 ip={} agent={} 会话数={}",
                 guard.clientIp(request), ctx.agent().getId(), deleted);
-        return ResultJson.ok(Map.of("deleted", deleted));
+        return ResultJson.ok(new ShareVisitorClearedVo(deleted));
     }
 }

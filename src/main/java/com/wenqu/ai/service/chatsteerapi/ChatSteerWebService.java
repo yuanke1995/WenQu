@@ -9,12 +9,15 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SteerRequest;
 import com.wenqu.ai.service.SteerQueueService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.chat.SteerAcceptedVo;
+import com.wenqu.ai.vo.chat.SteerDropVo;
+import com.wenqu.ai.vo.chat.SteerItemVo;
+import com.wenqu.ai.vo.chat.SteerNowVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 
 /** 运行中插话直送与插话队列编排。 */
 @Service
@@ -25,7 +28,7 @@ public class ChatSteerWebService {
     private final ChatRunRuntime runtime;
     private final ChatRequestValidator validator;
 
-    public ResultJson steerChatTurn(SteerRequest body, HttpServletRequest httpRequest) {
+    public ResultJson<SteerAcceptedVo> steerChatTurn(SteerRequest body, HttpServletRequest httpRequest) {
         String sessionId = body == null ? null : body.getSessionId();
         String text = body == null ? null : body.getText();
         if (sessionId == null || sessionId.isBlank() || text == null || text.isBlank()) {
@@ -42,11 +45,11 @@ public class ChatSteerWebService {
             return ResultJson.error(e.getMessage());
         }
         String messageId = runtime.steerTurn(sessionId.trim(), uid, text, images, attachments);
-        return ResultJson.ok(Map.of("accepted", messageId != null,
-                "messageId", messageId == null ? "" : messageId));
+        return ResultJson.ok(new SteerAcceptedVo(messageId != null,
+                messageId == null ? "" : messageId));
     }
 
-    public ResultJson enqueueSteer(SteerRequest body, HttpServletRequest httpRequest) {
+    public ResultJson<SteerItemVo> enqueueSteer(SteerRequest body, HttpServletRequest httpRequest) {
         String sessionId = body == null ? null : body.getSessionId();
         String text = body == null ? null : body.getText();
         if (sessionId == null || sessionId.isBlank() || text == null || text.isBlank()) {
@@ -63,20 +66,20 @@ public class ChatSteerWebService {
         }
     }
 
-    public ResultJson steerQueue(String sessionId) {
+    public ResultJson<List<SteerItemVo>> steerQueue(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
         return ResultJson.ok(steerQueue.list(sessionId.trim(), RequestUser.uid()));
     }
 
-    public ResultJson steerQueued(String itemId, ChatSteerQueuedRequest body) {
+    public ResultJson<SteerNowVo> steerQueued(String itemId, ChatSteerQueuedRequest body) {
         String sessionId = body == null ? null : body.getSessionId();
         if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
         return ResultJson.ok(steerQueue.steerNow(sessionId.trim(), RequestUser.uid(), itemId));
     }
 
-    public ResultJson dropQueued(String itemId, String sessionId) {
+    public ResultJson<SteerDropVo> dropQueued(String itemId, String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
-        return ResultJson.ok(Map.of("ok",
+        return ResultJson.ok(new SteerDropVo(
                 steerQueue.drop(sessionId.trim(), RequestUser.uid(), itemId)));
     }
 }

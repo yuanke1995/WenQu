@@ -2,6 +2,7 @@ package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.chatidentityapi.ChatIdentityWebService;
+import com.wenqu.ai.vo.identity.MeVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,7 +28,7 @@ public class ChatIdentityController {
     @Operation(summary = "当前身份与权限", description = "返回当前登录用户（uid/username/role/departmentId）、是否管理员（admin）"
             + "与可见菜单树（menus，按角色绑定下发，前端侧边栏数据源）")
     @GetMapping("/auth/me")
-    public ResultJson authMe(HttpServletRequest httpRequest) {
+    public ResultJson<MeVo> authMe(HttpServletRequest httpRequest) {
         return webService.authMe(httpRequest);
     }
 }

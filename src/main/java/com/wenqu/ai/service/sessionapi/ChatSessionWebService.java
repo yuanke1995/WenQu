@@ -6,10 +6,14 @@ import com.wenqu.ai.dto.ChatSessionFlagRequest;
 import com.wenqu.ai.dto.ChatSessionProjectRequest;
 import com.wenqu.ai.dto.ChatSessionRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.service.ImageUrlSigner;
 import com.wenqu.ai.service.QaLogService;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionBatchDeleteVo;
+import com.wenqu.ai.vo.session.SessionNewVo;
+import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,22 +28,22 @@ public class ChatSessionWebService {
     private final ImageUrlSigner imageUrlSigner;
     private final QaLogService qaLogService;
 
-    public ResultJson listSessions(String keyword, String cursor, int size, String projectId) {
+    public ResultJson<SessionPage> listSessions(String keyword, String cursor, int size, String projectId) {
         return ResultJson.ok(sessionService.listSessions(RequestUser.uid(), keyword, cursor, size, projectId));
     }
 
-    public ResultJson updatePin(String sessionId, ChatSessionFlagRequest body) {
+    public ResultJson<String> updatePin(String sessionId, ChatSessionFlagRequest body) {
         sessionService.updatePin(RequestUser.uid(), sessionId, body != null && Boolean.TRUE.equals(body.getPinned()));
         return ResultJson.ok("操作成功");
     }
 
-    public ResultJson updateFavorite(String sessionId, ChatSessionFlagRequest body) {
+    public ResultJson<String> updateFavorite(String sessionId, ChatSessionFlagRequest body) {
         sessionService.updateFavorite(RequestUser.uid(), sessionId,
                 body != null && Boolean.TRUE.equals(body.getFavorite()));
         return ResultJson.ok("操作成功");
     }
 
-    public ResultJson renameSession(String sessionId, ChatSessionRenameRequest body) {
+    public ResultJson<String> renameSession(String sessionId, ChatSessionRenameRequest body) {
         String title = body == null ? null : body.getTitle();
         if (title == null || title.isBlank()) {
             throw new BizException("标题不能为空");
@@ -51,17 +55,17 @@ public class ChatSessionWebService {
         return ResultJson.ok("操作成功");
     }
 
-    public ResultJson sessionWorkspace(String sessionId) {
+    public ResultJson<SessionWorkspaceVo> sessionWorkspace(String sessionId) {
         return ResultJson.ok(sessionService.workspaceOfSession(sessionId));
     }
 
-    public ResultJson moveSessionProject(String sessionId, ChatSessionProjectRequest body) {
+    public ResultJson<Void> moveSessionProject(String sessionId, ChatSessionProjectRequest body) {
         String pid = body == null ? null : body.getProjectId();
         sessionService.moveSessionProject(RequestUser.uid(), sessionId, pid);
         return ResultJson.ok(null, "已移动");
     }
 
-    public ResultJson getHistory(String sessionId) {
+    public ResultJson<List<Map<String, Object>>> getHistory(String sessionId) {
         sessionService.assertOwned(sessionId, RequestUser.uid());
         List<Map<String, Object>> history = sessionService.getHistory(sessionId);
         sessionService.attachVariantInfo(sessionId, history);
@@ -83,28 +87,28 @@ public class ChatSessionWebService {
         return ResultJson.ok(history);
     }
 
-    public ResultJson deleteSession(String sessionId) {
+    public ResultJson<String> deleteSession(String sessionId) {
         sessionService.deleteSession(RequestUser.uid(), sessionId);
         return ResultJson.ok("会话已删除");
     }
 
-    public ResultJson clearAllSessions() {
+    public ResultJson<String> clearAllSessions() {
         sessionService.clearAll(RequestUser.uid());
         return ResultJson.ok("会话已清空");
     }
 
-    public ResultJson batchDeleteSessions(ChatSessionBatchDeleteRequest body) {
+    public ResultJson<SessionBatchDeleteVo> batchDeleteSessions(ChatSessionBatchDeleteRequest body) {
         List<String> ids = body == null || body.getIds() == null ? List.of()
                 : body.getIds().stream().map(String::valueOf).toList();
         if (ids.isEmpty()) {
             throw new BizException("ids 不能为空");
         }
         int deleted = sessionService.batchDelete(RequestUser.uid(), ids);
-        return ResultJson.ok(Map.of("deleted", deleted));
+        return ResultJson.ok(new SessionBatchDeleteVo(deleted));
     }
 
-    public ResultJson newSession(String projectId) {
-        return ResultJson.ok(Map.of("sessionId",
+    public ResultJson<SessionNewVo> newSession(String projectId) {
+        return ResultJson.ok(new SessionNewVo(
                 sessionService.createOrReuseEmptySession(RequestUser.uid(), projectId)));
     }
 }

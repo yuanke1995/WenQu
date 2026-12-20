@@ -5,7 +5,11 @@ import com.wenqu.ai.dto.ChatSessionFlagRequest;
 import com.wenqu.ai.dto.ChatSessionProjectRequest;
 import com.wenqu.ai.dto.ChatSessionRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.service.sessionapi.ChatSessionWebService;
+import com.wenqu.ai.vo.session.SessionBatchDeleteVo;
+import com.wenqu.ai.vo.session.SessionNewVo;
+import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
+import java.util.Map;
 
 /** 会话的组织：列表、增删改、置顶/收藏/重命名、项目与工作区绑定、批量删除。 */
 @RestController
@@ -29,7 +35,7 @@ public class ChatSessionController {
     private final ChatSessionWebService sessionWebService;
 
     @GetMapping("/sessions")
-    public ResultJson listSessions(
+    public ResultJson<SessionPage> listSessions(
             @Parameter(description = "搜索关键词（可选，按标题/消息内容模糊匹配）")
             @RequestParam(value = "keyword", required = false) String keyword,
             @Parameter(description = "分页游标（首页不传；后续页传上一页返回的 nextCursor）")
@@ -43,57 +49,57 @@ public class ChatSessionController {
     }
 
     @PutMapping("/session/{sessionId}/pin")
-    public ResultJson updatePin(@PathVariable("sessionId") String sessionId,
+    public ResultJson<String> updatePin(@PathVariable("sessionId") String sessionId,
                                 @RequestBody ChatSessionFlagRequest body, HttpServletRequest httpRequest) {
         return sessionWebService.updatePin(sessionId, body);
     }
 
     @PutMapping("/session/{sessionId}/favorite")
-    public ResultJson updateFavorite(@PathVariable("sessionId") String sessionId,
+    public ResultJson<String> updateFavorite(@PathVariable("sessionId") String sessionId,
                                      @RequestBody ChatSessionFlagRequest body, HttpServletRequest httpRequest) {
         return sessionWebService.updateFavorite(sessionId, body);
     }
 
     @PutMapping("/session/{sessionId}/rename")
-    public ResultJson renameSession(@PathVariable("sessionId") String sessionId,
+    public ResultJson<String> renameSession(@PathVariable("sessionId") String sessionId,
                                     @RequestBody ChatSessionRenameRequest body, HttpServletRequest httpRequest) {
         return sessionWebService.renameSession(sessionId, body);
     }
 
     @GetMapping("/session/{sessionId}/workspace")
-    public ResultJson sessionWorkspace(@PathVariable("sessionId") String sessionId) {
+    public ResultJson<SessionWorkspaceVo> sessionWorkspace(@PathVariable("sessionId") String sessionId) {
         return sessionWebService.sessionWorkspace(sessionId);
     }
 
     @PutMapping("/session/{sessionId}/project")
-    public ResultJson moveSessionProject(@PathVariable("sessionId") String sessionId,
+    public ResultJson<Void> moveSessionProject(@PathVariable("sessionId") String sessionId,
                                          @RequestBody ChatSessionProjectRequest body) {
         return sessionWebService.moveSessionProject(sessionId, body);
     }
 
     @GetMapping("/session/{sessionId}")
-    public ResultJson getHistory(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
+    public ResultJson<List<Map<String, Object>>> getHistory(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
         return sessionWebService.getHistory(sessionId);
     }
 
     @DeleteMapping("/session/{sessionId}")
-    public ResultJson deleteSession(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
+    public ResultJson<String> deleteSession(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
         return sessionWebService.deleteSession(sessionId);
     }
 
     @DeleteMapping("/sessions")
-    public ResultJson clearAllSessions(HttpServletRequest httpRequest) {
+    public ResultJson<String> clearAllSessions(HttpServletRequest httpRequest) {
         return sessionWebService.clearAllSessions();
     }
 
     @PostMapping("/sessions/batch-delete")
-    public ResultJson batchDeleteSessions(@RequestBody ChatSessionBatchDeleteRequest body,
+    public ResultJson<SessionBatchDeleteVo> batchDeleteSessions(@RequestBody ChatSessionBatchDeleteRequest body,
                                           HttpServletRequest httpRequest) {
         return sessionWebService.batchDeleteSessions(body);
     }
 
     @PostMapping("/session/new")
-    public ResultJson newSession(@RequestParam(value = "projectId", required = false) String projectId,
+    public ResultJson<SessionNewVo> newSession(@RequestParam(value = "projectId", required = false) String projectId,
                                  HttpServletRequest httpRequest) {
         return sessionWebService.newSession(projectId);
     }

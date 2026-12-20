@@ -1,5 +1,7 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.session.SessionModelVo;
+import com.wenqu.ai.vo.session.SessionPermissionVo;
 import com.wenqu.ai.dto.ChatSessionModelRequest;
 import com.wenqu.ai.dto.ChatSessionPermissionRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -23,18 +25,18 @@ public class ChatSessionOverrideController {
     private final ChatSessionOverrideWebService overrideWebService;
 
     @GetMapping("/session/{sessionId}/model")
-    public ResultJson getSessionModel(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
+    public ResultJson<SessionModelVo> getSessionModel(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
         return overrideWebService.getSessionModel(sessionId);
     }
 
     @PutMapping("/session/{sessionId}/model")
-    public ResultJson setSessionModel(@PathVariable("sessionId") String sessionId,
+    public ResultJson<String> setSessionModel(@PathVariable("sessionId") String sessionId,
                                       @RequestBody ChatSessionModelRequest body, HttpServletRequest httpRequest) {
         return overrideWebService.setSessionModel(sessionId, body);
     }
 
     @PutMapping("/session/{sessionId}/permission")
-    public ResultJson setSessionPermission(@PathVariable("sessionId") String sessionId,
+    public ResultJson<SessionPermissionVo> setSessionPermission(@PathVariable("sessionId") String sessionId,
                                            @RequestBody(required = false) ChatSessionPermissionRequest body) {
         return overrideWebService.setSessionPermission(sessionId, body);
     }

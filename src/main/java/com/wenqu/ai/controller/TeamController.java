@@ -1,8 +1,16 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.teamapi.TeamWebService;
+import com.wenqu.ai.vo.team.TeamDrainVo;
+import com.wenqu.ai.vo.team.TeamEnabledVo;
+import com.wenqu.ai.vo.team.TeamInterruptVo;
+import com.wenqu.ai.vo.team.TeamMemberVo;
+import com.wenqu.ai.vo.team.TeamMessageVo;
+import com.wenqu.ai.vo.team.TeamSendVo;
+import com.wenqu.ai.vo.team.TeamTaskEventVo;
+import com.wenqu.ai.vo.team.TeamTasksVo;
+import com.wenqu.ai.vo.team.TeamToggleVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,54 +36,55 @@ public class TeamController {
 
     @Operation(summary = "读取会话团队开关", description = "从会话行读取（不是系统设置）")
     @GetMapping("/{sessionId}/enabled")
-    public ResultJson<Map<String, Object>> isEnabled(@PathVariable String sessionId) {
+    public ResultJson<TeamEnabledVo> isEnabled(@PathVariable String sessionId) {
         return teamWebService.isEnabled(sessionId);
     }
 
     @Operation(summary = "会话团队开关", description = "开启/关闭当前会话的智能体团队模式（写会话行，不是系统设置）")
     @PostMapping("/{sessionId}/enabled")
-    public ResultJson<Map<String, Object>> setEnabled(@PathVariable String sessionId,
-                                                      @RequestParam boolean enabled) {
+    public ResultJson<TeamToggleVo> setEnabled(@PathVariable String sessionId,
+                                               @RequestParam boolean enabled) {
         return teamWebService.setEnabled(sessionId, enabled);
     }
 
     @Operation(summary = "团队成员列表", description = "一棵树的成员名字、会话 id、状态（在线由进程内活实例判定）")
     @GetMapping("/{rootId}/members")
-    public ResultJson<List<AgentTeamService.Member>> members(@PathVariable String rootId) {
+    public ResultJson<List<TeamMemberVo>> members(@PathVariable String rootId) {
         return teamWebService.members(rootId);
     }
 
     @Operation(summary = "最近团队消息", description = "跨成员聚合的最近消息（成员消息卡，读框架 TeamClient 邮箱）")
     @GetMapping("/{rootId}/messages")
-    public ResultJson<Object> messages(@PathVariable String rootId,
-                                       @RequestParam(defaultValue = "20") int limit) {
+    public ResultJson<List<TeamMessageVo>> messages(@PathVariable String rootId,
+                                                    @RequestParam(defaultValue = "20") int limit) {
         return teamWebService.messages(rootId, limit);
     }
 
     @Operation(summary = "向成员发消息", description = "用户从面板向成员发消息（走框架 TeamClient 邮箱 + 唤醒）")
     @PostMapping("/{rootId}/send")
-    public ResultJson<Map<String, Object>> send(@PathVariable String rootId,
-                                                @RequestParam String member,
-                                                @RequestParam String message) {
+    public ResultJson<TeamSendVo> send(@PathVariable String rootId,
+                                       @RequestParam String member,
+                                       @RequestParam String message) {
         return teamWebService.send(rootId, member, message);
     }
 
     @Operation(summary = "叫停成员当前轮", description = "只停目标成员当前轮，排队消息保留；祖先/根可用")
     @PostMapping("/{rootId}/interrupt")
-    public ResultJson<Map<String, Object>> interrupt(@PathVariable String rootId,
-                                                     @RequestParam String memberSessionId) {
+    public ResultJson<TeamInterruptVo> interrupt(@PathVariable String rootId,
+                                                 @RequestParam String memberSessionId) {
         return teamWebService.interrupt(rootId, memberSessionId);
     }
 
     @Operation(summary = "收起整棵团队树", description = "根会话结束时叫停全部在线成员；显式操作，不随普通轮结束触发")
     @PostMapping("/{rootId}/drain")
-    public ResultJson<Map<String, Object>> drain(@PathVariable String rootId) {
+    public ResultJson<TeamDrainVo> drain(@PathVariable String rootId) {
         return teamWebService.drain(rootId);
     }
 
     @Operation(summary = "成员会话回放", description = "查看某位团队成员自己的问答历史；归属按根会话校验，成员必须属于这棵树")
     @GetMapping("/{rootId}/member/{memberId}/history")
-    public ResultJson<Object> memberHistory(@PathVariable String rootId, @PathVariable String memberId) {
+    public ResultJson<List<Map<String, Object>>> memberHistory(@PathVariable String rootId,
+                                                               @PathVariable String memberId) {
         return teamWebService.memberHistory(rootId, memberId);
     }
 
@@ -87,13 +96,14 @@ public class TeamController {
 
     @Operation(summary = "团队任务图", description = "任务板节点与依赖边（读框架 TeamClient，写入由 team 工具承担）")
     @GetMapping("/{rootId}/tasks")
-    public ResultJson<Object> tasks(@PathVariable String rootId) {
+    public ResultJson<TeamTasksVo> tasks(@PathVariable String rootId) {
         return teamWebService.tasks(rootId);
     }
 
     @Operation(summary = "任务事件时间线", description = "任务变更账本：创建/依赖/指派/认领/完成/失败，供面板与 DAG 画布展示")
     @GetMapping("/{rootId}/tasks/{taskId}/events")
-    public ResultJson<Object> taskEvents(@PathVariable String rootId, @PathVariable String taskId) {
+    public ResultJson<List<TeamTaskEventVo>> taskEvents(@PathVariable String rootId,
+                                                        @PathVariable String taskId) {
         return teamWebService.taskEvents(rootId, taskId);
     }
 }

@@ -8,11 +8,13 @@ import com.wenqu.ai.service.MenuService;
 import com.wenqu.ai.service.TenantService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.identity.MeVo;
+import com.wenqu.ai.vo.identity.MenuNodeVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
+import java.util.List;
 
 /** 当前身份、权限、租户与可见菜单树聚合。 */
 @Service
@@ -25,15 +27,20 @@ public class ChatIdentityWebService {
     private final AuthService authService;
     private final MenuService menuService;
 
-    public ResultJson authMe(HttpServletRequest httpRequest) {
-        Map<String, Object> me = authService.currentUser(RequestUser.uid(), adminGuard.isAdmin(httpRequest));
-        me.put("menus", menuService.menusForUser(RequestUser.uid()));
+    public ResultJson<MeVo> authMe(HttpServletRequest httpRequest) {
+        AuthService.MeIdentity id = authService.identityOf(RequestUser.uid(), adminGuard.isAdmin(httpRequest));
         String tenant = TenantContext.current();
         if (tenant == null || tenant.isBlank()) tenant = TenantContext.DEFAULT_TENANT;
-        me.put("tenant", tenant);
-        me.put("tenantName", tenantService.nameOf(tenant));
-        me.put("profile", deploymentGuard.profile());
-        me.put("superadmin", RequestUser.superadmin());
-        return ResultJson.ok(me);
+        List<MenuNodeVo> menus = menuService.menusForUser(RequestUser.uid());
+        String tenantName = tenantService.nameOf(tenant);
+        String profile = deploymentGuard.profile();
+        boolean superadmin = RequestUser.superadmin();
+        if (id.uid() == null) {
+            return ResultJson.ok(new MeVo.Minimal(
+                    id.user(), id.admin(), menus, tenant, tenantName, profile, superadmin));
+        }
+        return ResultJson.ok(new MeVo.Present(
+                id.user(), id.uid(), id.username(), id.avatar(), id.email(), id.role(), id.roles(),
+                id.departmentId(), id.admin(), menus, tenant, tenantName, profile, superadmin));
     }
 }

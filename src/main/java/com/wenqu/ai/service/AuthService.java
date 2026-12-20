@@ -6,6 +6,7 @@ import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.UserContextInterceptor;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.identity.MeVo;
 import com.wenqu.ai.util.AuthCrypto;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -276,21 +277,18 @@ public class AuthService {
     }
 
     /** 当前身份（供 /auth/me）：返回 uid/username/roles/departmentId 与是否管理员 */
-    public Map<String, Object> currentUser(String uid, boolean adminFromGuard) {
+    public MeIdentity identityOf(String uid, boolean adminFromGuard) {
         User u = (uid == null || uid.isBlank()) ? null : userMapper.selectById(uid);
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("user", uid);
-        if (u != null) {
-            m.put("uid", u.getUid());
-            m.put("username", u.getUsername());
-            m.put("avatar", u.getAvatar());
-            m.put("email", u.getEmail());
-            m.put("role", userRoleService.primaryRole(u.getUid()));
-            m.put("roles", userRoleService.rolesOf(u.getUid()));
-            m.put("departmentId", u.getDepartmentId());
-        }
-        m.put("admin", adminFromGuard || (u != null && userRoleService.isAdmin(u.getUid())));
-        return m;
+        boolean admin = adminFromGuard || (u != null && userRoleService.isAdmin(u.getUid()));
+        if (u == null) return new MeIdentity(uid, admin, null, null, null, null, null, null, null);
+        return new MeIdentity(uid, admin, u.getUid(), u.getUsername(), u.getAvatar(), u.getEmail(),
+                userRoleService.primaryRole(u.getUid()), userRoleService.rolesOf(u.getUid()),
+                u.getDepartmentId());
+    }
+
+    /** 身份行的原始字段（用户行可能不存在；{@code /auth/me} 据此在两种形状间选择）。 */
+    public record MeIdentity(String user, boolean admin, String uid, String username, String avatar,
+                             String email, String role, java.util.List<String> roles, String departmentId) {
     }
 
     // ==================== 内部 ====================

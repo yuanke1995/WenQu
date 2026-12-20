@@ -10,13 +10,17 @@ import com.wenqu.ai.mapper.GoalEvidenceMapper;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalEvidence;
+import com.wenqu.ai.vo.goal.GoalBudgetVo;
+import com.wenqu.ai.vo.goal.GoalEventVo;
+import com.wenqu.ai.vo.goal.GoalEvidenceItemVo;
+import com.wenqu.ai.vo.goal.GoalOutcomeVo;
+import com.wenqu.ai.vo.goal.GoalPendingVo;
+import com.wenqu.ai.vo.goal.GoalVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -41,37 +45,36 @@ public class GoalViewAssembler {
      * <p>phase/stale/budget/outcome/evidenceCount/lastEventId：前端据此区分「在跑」「等审批」
      * 「进程挂了待恢复」「证据核验通过」——不再靠 status 一档猜。
      */
-    public Map<String, Object> view(Goal goal) {
-        Map<String, Object> m = new LinkedHashMap<>();
+    public GoalVo view(Goal goal) {
         GoalContinuation c = GoalTexts.continuationOf(goal);
-        m.put("goalId", goal.getId());
-        m.put("status", goal.getStatus());
-        m.put("phase", goal.getPhase());
-        m.put("stage", c == null ? null : c.getStage());
-        m.put("objective", goal.getObjective());
-        m.put("objectiveVersion", goal.getObjectiveVersion());
-        m.put("round", GoalTexts.nz(goal.getTurnCounter()));
-        m.put("maxRounds", GoalSettings.MAX_ROUNDS);
-        m.put("hint", hintOf(goal));
-        m.put("endReason", goal.getEndReason());
-        m.put("blockedReason", goal.getBlockedReason());
-        m.put("waitingReason", goal.getWaitingReason());
-        m.put("errorClass", goal.getErrorClass());
-        m.put("attempt", GoalTexts.nz(goal.getAttempt()));
-        m.put("noProgressRounds", GoalTexts.nz(goal.getNoProgressRounds()));
-        m.put("live", isLive(goal));
-        m.put("stale", isStale(goal));
-        m.put("firstTurnId", goal.getFirstTurnId() == null ? "" : goal.getFirstTurnId());
-        m.put("lastTurnId", goal.getLastTurnId() == null ? "" : goal.getLastTurnId());
-        m.put("lastEventId", goal.getLastEventId());
-        m.put("nextRunAt", GoalTexts.iso(goal.getNextRunAt()));
-        m.put("budget", budgetView(goal));
-        m.put("outcome", outcomeOf(goal));
-        m.put("evidenceCount", evidenceCount(goal.getId()));
-        m.put("createdAt", GoalTexts.iso(goal.getCreatedAt()));
-        m.put("startedAt", GoalTexts.iso(goal.getStartedAt()));
-        m.put("endedAt", GoalTexts.iso(goal.getEndedAt()));
-        return m;
+        return new GoalVo(
+                goal.getId(),
+                goal.getStatus(),
+                goal.getPhase(),
+                c == null ? null : c.getStage(),
+                goal.getObjective(),
+                goal.getObjectiveVersion(),
+                GoalTexts.nz(goal.getTurnCounter()),
+                GoalSettings.MAX_ROUNDS,
+                hintOf(goal),
+                goal.getEndReason(),
+                goal.getBlockedReason(),
+                goal.getWaitingReason(),
+                goal.getErrorClass(),
+                GoalTexts.nz(goal.getAttempt()),
+                GoalTexts.nz(goal.getNoProgressRounds()),
+                isLive(goal),
+                isStale(goal),
+                goal.getFirstTurnId() == null ? "" : goal.getFirstTurnId(),
+                goal.getLastTurnId() == null ? "" : goal.getLastTurnId(),
+                goal.getLastEventId(),
+                GoalTexts.iso(goal.getNextRunAt()),
+                budgetView(goal),
+                outcomeOf(goal),
+                evidenceCount(goal.getId()),
+                GoalTexts.iso(goal.getCreatedAt()),
+                GoalTexts.iso(goal.getStartedAt()),
+                GoalTexts.iso(goal.getEndedAt()));
     }
 
     private String hintOf(Goal goal) {
@@ -117,30 +120,29 @@ public class GoalViewAssembler {
     }
 
     /** 预算视图：轮次是唯一硬预算（恒 20），token/时长/工具调用只剩用量展示。 */
-    private Map<String, Object> budgetView(Goal goal) {
-        Map<String, Object> b = new LinkedHashMap<>();
-        b.put("tokens", GoalTexts.nz(goal.getUsedTokens()));
-        b.put("ms", GoalTexts.nz(goal.getUsedMs()));
-        b.put("toolCalls", (int) GoalTexts.nz(goal.getUsedToolCalls()));
-        b.put("rounds", GoalTexts.ni(goal.getTurnCounter()));
-        b.put("maxRounds", GoalSettings.MAX_ROUNDS);
-        b.put("percent", Math.min(1.0,
-                (double) GoalTexts.nz(goal.getTurnCounter()) / GoalSettings.MAX_ROUNDS));
-        return b;
+    private GoalBudgetVo budgetView(Goal goal) {
+        return new GoalBudgetVo(
+                GoalTexts.nz(goal.getUsedTokens()),
+                GoalTexts.nz(goal.getUsedMs()),
+                (int) GoalTexts.nz(goal.getUsedToolCalls()),
+                GoalTexts.ni(goal.getTurnCounter()),
+                GoalSettings.MAX_ROUNDS,
+                Math.min(1.0, (double) GoalTexts.nz(goal.getTurnCounter()) / GoalSettings.MAX_ROUNDS));
     }
 
-    private Map<String, Object> outcomeOf(Goal goal) {
+    private GoalOutcomeVo outcomeOf(Goal goal) {
         GoalOutcome o = GoalOutcome.fromJson(goal.getOutcomeJson());
         if (o == null) return null;
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("state", o.getState());
-        m.put("code", o.getCode());
-        m.put("summary", o.getSummary());
-        m.put("remaining", o.getRemaining());
-        m.put("verifier", o.getVerifier());
-        m.put("at", GoalTexts.iso(o.getAt()));
-        m.put("evidence", o.getEvidence());
-        return m;
+        return new GoalOutcomeVo(
+                o.getState(),
+                o.getCode(),
+                o.getSummary(),
+                o.getRemaining(),
+                o.getVerifier(),
+                GoalTexts.iso(o.getAt()),
+                o.getEvidence() == null ? null : o.getEvidence().stream()
+                        .map(e -> new GoalEvidenceItemVo(e.getKind(), e.getRef(), e.getNote(), e.getExitCode()))
+                        .toList());
     }
 
     private int evidenceCount(String goalId) {
@@ -155,11 +157,9 @@ public class GoalViewAssembler {
         }
     }
 
-    /** 当前目标（恢复端点用）：形状 {@code {goal: 视图|null}}。 */
-    public Map<String, Object> pending(String sessionId, Goal goal) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("goal", goal == null ? null : view(goal));
-        return out;
+    /** 当前目标（恢复端点用）。 */
+    public GoalPendingVo pending(String sessionId, Goal goal) {
+        return new GoalPendingVo(goal == null ? null : view(goal));
     }
 
     /** 当前/最近一条目标（右栏与目标条回显，读 DB 不读框架）。 */

@@ -11,6 +11,7 @@ import com.wenqu.ai.mapper.RoleMenuMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Menu;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.identity.MenuNodeVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -71,7 +72,7 @@ public class MenuService {
      * 输出为 LinkedHashMap 列表（Jackson 直接序列化）。
      * <p>多角色口径：任一角色为管理员级 → 全部可见；否则各角色授权菜单取<b>并集</b>。
      */
-    public List<Map<String, Object>> visibleMenusFor(java.util.Collection<String> roles) {
+    public List<MenuNodeVo> visibleMenusFor(java.util.Collection<String> roles) {
         return visibleMenusFor(roles, null);
     }
 
@@ -85,7 +86,7 @@ public class MenuService {
      * <b>容错</b>：偏好脏数据（JSON 坏、id 已删除、角色变更后授权收回）一律静默忽略：
      * order 里失效的 id 跳过、剩余按菜单表原序补后，绝不丢菜单或清空侧栏。
      */
-    public List<Map<String, Object>> visibleMenusFor(java.util.Collection<String> roles, String prefJson) {
+    public List<MenuNodeVo> visibleMenusFor(java.util.Collection<String> roles, String prefJson) {
         List<Menu> all = scoped(menuMapper.selectList(new LambdaQueryWrapper<Menu>()
                 .eq(Menu::getVisible, 1)
                 .orderByAsc(Menu::getSortOrder)
@@ -105,27 +106,27 @@ public class MenuService {
         }
 
         // 组树：id → 节点；授权判定沿父链（父未授权但子授权 → 父随子下放）
-        Map<String, Map<String, Object>> nodes = new LinkedHashMap<>();
+        Map<String, Menu> byId = new LinkedHashMap<>();
         Map<String, List<String>> childrenOf = new LinkedHashMap<>();
         Map<String, String> parentOf = new LinkedHashMap<>();
         List<String> roots = new ArrayList<>();
         for (Menu m : all) {
-            nodes.put(m.getId(), toNode(m));
+            byId.put(m.getId(), m);
             parentOf.put(m.getId(), m.getParentId());
             childrenOf.computeIfAbsent(m.getParentId() == null ? "" : m.getParentId(),
                     k -> new ArrayList<>()).add(m.getId());
         }
-        for (String id : nodes.keySet()) {
+        for (String id : byId.keySet()) {
             String pid = parentOf.get(id);
-            boolean root = pid == null || !nodes.containsKey(pid);
+            boolean root = pid == null || !byId.containsKey(pid);
             if (root) roots.add(id);
         }
         // 个人偏好：重排 + 隐藏（只作用于上面算出的授权可见集合）
-        applyPref(roots, nodes, childrenOf, prefJson);
+        applyPref(roots, byId, childrenOf, prefJson);
 
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<MenuNodeVo> out = new ArrayList<>();
         for (String rootId : roots) {
-            Map<String, Object> node = buildBranch(rootId, nodes, childrenOf, allowed);
+            MenuNodeVo node = buildBranch(rootId, byId, childrenOf, allowed);
             if (node != null) out.add(node);
         }
         return out;
@@ -139,7 +140,7 @@ public class MenuService {
      *   <li>解析失败 → 不施加，走菜单表默认。</li>
      * </ul>
      */
-    private void applyPref(List<String> roots, Map<String, Map<String, Object>> nodes,
+    private void applyPref(List<String> roots, Map<String, Menu> byId,
                            Map<String, List<String>> childrenOf, String prefJson) {
         if (prefJson == null || prefJson.isBlank()) return;
         MenuPref pref;
@@ -157,9 +158,9 @@ public class MenuService {
                 // 子级上提：仅 sidebar/group 型（tab 的宿主被隐藏时 Tab 跟着消失——
                 // 用户隐藏「智能体」入口绝不是想让 6 个 Tab 爬上侧栏；hidden 容器同理）
                 for (String kid : childrenOf.getOrDefault(id, List.of())) {
-                    Map<String, Object> node = nodes.get(kid);
-                    String kidRa = node == null || node.get("renderAs") == null
-                            ? "sidebar" : String.valueOf(node.get("renderAs"));
+                    Menu node = byId.get(kid);
+                    String kidRa = node == null || node.getRenderAs() == null
+                            ? "sidebar" : node.getRenderAs();
                     if (("sidebar".equals(kidRa) || "group".equals(kidRa)) && !roots.contains(kid)) {
                         roots.add(kid);
                     }
@@ -208,7 +209,7 @@ public class MenuService {
      * 供 /auth/me 用的便捷入口：按当前用户（uid）下发菜单（角色集从多角色表解析，并集口径），
      * 自动叠加其个人偏好。偏好列不存在/为空/坏JSON 时静默退化为菜单表默认。
      */
-    public List<Map<String, Object>> menusForUser(String uid) {
+    public List<MenuNodeVo> menusForUser(String uid) {
         String pref = null;
         if (uid != null && !uid.isBlank()) {
             User u = userMapper.selectById(uid);
@@ -233,14 +234,14 @@ public class MenuService {
      */
     public List<Map<String, Object>> adjustableSidebarMenus(String uid) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> m : visibleMenusFor(userRoleService.rolesOf(uid), null)) {
-            String ra = m.get("renderAs") == null ? "sidebar" : String.valueOf(m.get("renderAs"));
+        for (MenuNodeVo m : visibleMenusFor(userRoleService.rolesOf(uid), null)) {
+            String ra = m.renderAs() == null ? "sidebar" : m.renderAs();
             if (!"sidebar".equals(ra) && !"group".equals(ra)) continue;
             Map<String, Object> flat = new LinkedHashMap<>();
-            flat.put("id", m.get("id"));
-            flat.put("name", m.get("name"));
-            flat.put("icon", m.get("icon"));
-            flat.put("path", m.get("path"));
+            flat.put("id", m.id());
+            flat.put("name", m.name());
+            flat.put("icon", m.icon());
+            flat.put("path", m.path());
             flat.put("renderAs", ra);
             out.add(flat);
         }
@@ -309,32 +310,32 @@ public class MenuService {
     }
 
     /** 递归构建分支：无授权（allowed 判定）且无可见子 → 剪掉返回 null */
-    private Map<String, Object> buildBranch(String id, Map<String, Map<String, Object>> nodes,
-                                            Map<String, List<String>> childrenOf, Set<String> allowed) {
-        Map<String, Object> node = nodes.get(id);
+    private MenuNodeVo buildBranch(String id, Map<String, Menu> byId,
+                                   Map<String, List<String>> childrenOf, Set<String> allowed) {
+        Menu menu = byId.get(id);
+        if (menu == null) return null;
         boolean selfAllowed = allowed == null || allowed.contains(id);
-        List<Map<String, Object>> kids = new ArrayList<>();
+        List<MenuNodeVo> kids = new ArrayList<>();
         for (String childId : childrenOf.getOrDefault(id, List.of())) {
-            Map<String, Object> child = buildBranch(childId, nodes, childrenOf, allowed);
+            MenuNodeVo child = buildBranch(childId, byId, childrenOf, allowed);
             if (child != null) kids.add(child);
         }
         if (!selfAllowed && kids.isEmpty()) return null;
-        if (!kids.isEmpty()) node.put("children", kids);
-        return node;
+        return toNode(menu, kids.isEmpty() ? null : kids);
     }
 
-    private static Map<String, Object> toNode(Menu m) {
-        Map<String, Object> n = new LinkedHashMap<>();
-        n.put("id", m.getId());
-        n.put("parentId", m.getParentId());
-        n.put("name", m.getName());
-        n.put("icon", m.getIcon());
-        n.put("path", m.getPath());
-        n.put("sortOrder", m.getSortOrder());
-        n.put("visible", m.getVisible());
-        n.put("renderAs", m.getRenderAs() == null ? "sidebar" : m.getRenderAs());
-        n.put("builtin", m.getBuiltin());
-        return n;
+    private static MenuNodeVo toNode(Menu m, List<MenuNodeVo> children) {
+        return new MenuNodeVo(
+                m.getId(),
+                m.getParentId(),
+                m.getName(),
+                m.getIcon(),
+                m.getPath(),
+                m.getSortOrder(),
+                m.getVisible(),
+                m.getRenderAs() == null ? "sidebar" : m.getRenderAs(),
+                m.getBuiltin(),
+                children);
     }
 
     // ==================== CRUD（权限管理页） ====================

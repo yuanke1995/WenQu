@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -72,11 +73,11 @@ class ApprovalRecoveryLocalTest {
             assertThat(service.getApproval("ap-1", "u1")).isNotNull();
             assertThat(service.getApproval("ap-1", "other")).as("非本人不可见").isNull();
 
-            List<Map<String, Object>> pending = service.listPendingApprovals("s1", "u1");
+            List<HitlToolApprovalVo> pending = service.listPendingApprovals("s1", "u1");
             assertThat(pending).hasSize(1);
-            assertThat(pending.get(0).get("approvalId")).isEqualTo("ap-1");
-            assertThat(pending.get(0).get("live")).as("重启后句柄不在").isEqualTo(false);
-            assertThat((Long) pending.get(0).get("remainingMs")).isPositive();
+            assertThat(pending.get(0).approvalId()).isEqualTo("ap-1");
+            assertThat(pending.get(0).live()).as("重启后句柄不在").isFalse();
+            assertThat(pending.get(0).remainingMs()).isPositive();
 
             assertThat(service.resolveApproval("ap-1", false, "other")).as("越权拒绝").isFalse();
             assertThat(service.resolveApproval("ap-1", true, "u1")).isTrue();

@@ -13,6 +13,9 @@ import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.service.RateLimitService;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.service.hitlapi.HitlWebService;
+import com.wenqu.ai.vo.chat.ChatRunStatusVo;
+import com.wenqu.ai.vo.hitl.HitlAskCardsVo;
+import com.wenqu.ai.vo.hitl.HitlPlanCardsVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,7 +37,8 @@ public class ShareTurnControlService {
     private final HitlDecisionService hitl;
     private final FrameworkSessions frameworkSessions;
 
-    public ResultJson guestRunStatus(String token, String sessionId, String visitorId, HttpServletRequest request) {
+    public ResultJson<ChatRunStatusVo> guestRunStatus(String token, String sessionId, String visitorId,
+                                                      HttpServletRequest request) {
         if (sessionId == null || sessionId.isBlank() || visitorId == null || visitorId.isBlank()) {
             return ResultJson.error("缺少会话 ID 或访客 ID");
         }
@@ -64,7 +68,7 @@ public class ShareTurnControlService {
         return emitter;
     }
 
-    public ResultJson guestStopChatTurn(String token, String sessionId, String visitorId,
+    public ResultJson<String> guestStopChatTurn(String token, String sessionId, String visitorId,
                                         HttpServletRequest request) {
         if (sessionId == null || sessionId.isBlank() || visitorId == null || visitorId.isBlank()) {
             return ResultJson.error("缺少会话 ID 或访客 ID");
@@ -79,7 +83,7 @@ public class ShareTurnControlService {
         return ResultJson.ok(stopped ? "已停止本轮" : "这一会话没有在跑的回答（可能刚结束）");
     }
 
-    public ResultJson guestAnswerAsk(String token, String askId, String visitorId, HitlAskRequest body,
+    public ResultJson<String> guestAnswerAsk(String token, String askId, String visitorId, HitlAskRequest body,
                                      HttpServletRequest request) {
         if (visitorId == null || visitorId.isBlank()) {
             return ResultJson.error("缺少访客 ID");
@@ -104,21 +108,22 @@ public class ShareTurnControlService {
         return ResultJson.ok(ignore ? "已忽略，智能体将自行判断" : "已提交");
     }
 
-    public ResultJson guestPendingAsks(String token, String sessionId, String visitorId,
+    public ResultJson<HitlAskCardsVo> guestPendingAsks(String token, String sessionId, String visitorId,
                                        HttpServletRequest request) {
         if (sessionId == null || sessionId.isBlank() || visitorId == null || visitorId.isBlank()) {
-            return ResultJson.ok(Map.of("items", List.of()));
+            return ResultJson.ok(new HitlAskCardsVo(List.of()));
         }
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         agentShareService.resolveGuest(token);
         String visitorUid = AgentShareService.visitorUid(visitorId);
         sessionService.assertOwned(sessionId.trim(), visitorUid);
         var items = hitl.listPendingAsksForSession(sessionId.trim()).stream()
-                .filter(x -> !Boolean.TRUE.equals(x.get("continued"))).toList();
-        return ResultJson.ok(Map.of("items", HitlWebService.markFrameworkLive(items, frameworkSessions)));
+                .filter(x -> !x.continued()).toList();
+        return ResultJson.ok(new HitlAskCardsVo(
+                HitlWebService.withFrameworkLiveAsks(items, frameworkSessions)));
     }
 
-    public ResultJson guestResolvePlan(String token, String planApprovalId, String visitorId,
+    public ResultJson<String> guestResolvePlan(String token, String planApprovalId, String visitorId,
                                        HitlPlanApprovalRequest body, HttpServletRequest request) {
         if (visitorId == null || visitorId.isBlank()) {
             return ResultJson.error("缺少访客 ID");
@@ -143,16 +148,16 @@ public class ShareTurnControlService {
         return ResultJson.ok(verdict.approved() ? "已批准" : "已退回");
     }
 
-    public ResultJson guestPendingPlans(String token, String sessionId, String visitorId,
+    public ResultJson<HitlPlanCardsVo> guestPendingPlans(String token, String sessionId, String visitorId,
                                         HttpServletRequest request) {
         if (sessionId == null || sessionId.isBlank() || visitorId == null || visitorId.isBlank()) {
-            return ResultJson.ok(Map.of("items", List.of()));
+            return ResultJson.ok(new HitlPlanCardsVo(List.of()));
         }
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         agentShareService.resolveGuest(token);
         String visitorUid = AgentShareService.visitorUid(visitorId);
         sessionService.assertOwned(sessionId.trim(), visitorUid);
-        return ResultJson.ok(Map.of("items", HitlWebService.markFrameworkLive(
+        return ResultJson.ok(new HitlPlanCardsVo(HitlWebService.withFrameworkLivePlans(
                 hitl.listPendingPlansForSession(sessionId.trim()), frameworkSessions)));
     }
 

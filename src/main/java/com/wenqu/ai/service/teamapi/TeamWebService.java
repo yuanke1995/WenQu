@@ -9,6 +9,15 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.team.TeamDrainVo;
+import com.wenqu.ai.vo.team.TeamEnabledVo;
+import com.wenqu.ai.vo.team.TeamInterruptVo;
+import com.wenqu.ai.vo.team.TeamMemberVo;
+import com.wenqu.ai.vo.team.TeamMessageVo;
+import com.wenqu.ai.vo.team.TeamSendVo;
+import com.wenqu.ai.vo.team.TeamTaskEventVo;
+import com.wenqu.ai.vo.team.TeamTasksVo;
+import com.wenqu.ai.vo.team.TeamToggleVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -26,52 +35,57 @@ public class TeamWebService {
     private final TeamTaskEventService taskEventService;
     private final TeamMemberLiveFeed liveFeed;
 
-    public ResultJson<Map<String, Object>> isEnabled(String sessionId) {
+    public ResultJson<TeamEnabledVo> isEnabled(String sessionId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(sessionId, uid);
-        return ResultJson.ok(Map.of("enabled", sessionService.isTeamEnabled(sessionId)));
+        return ResultJson.ok(new TeamEnabledVo(sessionService.isTeamEnabled(sessionId)));
     }
 
-    public ResultJson<Map<String, Object>> setEnabled(String sessionId, boolean enabled) {
+    public ResultJson<TeamToggleVo> setEnabled(String sessionId, boolean enabled) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(sessionId, uid);
         teamService.setEnabled(uid, sessionId, enabled);
-        return ResultJson.ok(Map.of("sessionId", sessionId, "enabled", enabled));
+        return ResultJson.ok(new TeamToggleVo(sessionId, enabled));
     }
 
-    public ResultJson<List<AgentTeamService.Member>> members(String rootId) {
+    public ResultJson<List<TeamMemberVo>> members(String rootId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
-        return ResultJson.ok(teamService.listMembers(rootId, uid));
+        return ResultJson.ok(teamService.listMembers(rootId, uid).stream().map(TeamWebService::memberVo).toList());
     }
 
-    public ResultJson<Object> messages(String rootId, int limit) {
+    private static TeamMemberVo memberVo(AgentTeamService.Member m) {
+        return new TeamMemberVo(m.sessionId(), m.name(), m.parentId(), m.rootId(), m.state(),
+                m.agentId(), m.memberName(), m.agentName(), m.role());
+    }
+
+    public ResultJson<List<TeamMessageVo>> messages(String rootId, int limit) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         return ResultJson.ok(teamGateway.messages(rootId, Math.min(Math.max(1, limit), 100)));
     }
 
-    public ResultJson<Map<String, Object>> send(String rootId, String member, String message) {
+    public ResultJson<TeamSendVo> send(String rootId, String member, String message) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         boolean ok = teamGateway.send(rootId, "lead", member, message);
-        return ResultJson.ok(Map.of("delivered", ok));
+        return ResultJson.ok(new TeamSendVo(ok));
     }
 
-    public ResultJson<Map<String, Object>> interrupt(String rootId, String memberSessionId) {
+    public ResultJson<TeamInterruptVo> interrupt(String rootId, String memberSessionId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         boolean ok = teamService.interruptMember(uid, memberSessionId);
-        return ResultJson.ok(Map.of("interrupted", ok));
+        return ResultJson.ok(new TeamInterruptVo(ok));
     }
 
-    public ResultJson<Map<String, Object>> drain(String rootId) {
+    public ResultJson<TeamDrainVo> drain(String rootId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
-        return ResultJson.ok(Map.of("stopped", teamService.drain(uid, rootId)));
+        return ResultJson.ok(new TeamDrainVo(teamService.drain(uid, rootId)));
     }
 
-    public ResultJson<Object> memberHistory(String rootId, String memberId) {
+    public ResultJson<List<Map<String, Object>>> memberHistory(String rootId, String memberId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         Session member = sessionService.sessionById(memberId);
@@ -98,13 +112,13 @@ public class TeamWebService {
         return emitter;
     }
 
-    public ResultJson<Object> tasks(String rootId) {
+    public ResultJson<TeamTasksVo> tasks(String rootId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         return ResultJson.ok(teamGateway.tasks(rootId));
     }
 
-    public ResultJson<Object> taskEvents(String rootId, String taskId) {
+    public ResultJson<List<TeamTaskEventVo>> taskEvents(String rootId, String taskId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         return ResultJson.ok(taskEventService.list(rootId, taskId));

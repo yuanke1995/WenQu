@@ -4,6 +4,11 @@ import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
+import com.wenqu.ai.vo.session.SessionProcKillVo;
+import com.wenqu.ai.vo.session.SessionProcListVo;
+import com.wenqu.ai.vo.session.SessionProcLiveVo;
+import com.wenqu.ai.vo.session.SessionProcSideVo;
+import com.wenqu.ai.vo.session.SessionProcSidesVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -49,36 +54,39 @@ public class SessionProcService {
     /**
      * 本会话两个来源的后台进程清单。
      *
-     * @return {@code {available, procs:[{side,tag,sessionId,command,roots,pids,ports,elapsedSec,startedAt,own,killable}],
-     *         sides:{local:{applicable,available,reason,message}, sandbox:{...}}}}
+     * @return 两侧能力状态 + 进程行（行内字段见执行器/沙盒进程协议，本侧不重写形状）
      */
-    public Map<String, Object> list(String sessionId, String uid) {
+    public SessionProcListVo list(String sessionId, String uid) {
         Session session = sessionService.assertOwned(sessionId, uid);
-        Map<String, Object> out = new LinkedHashMap<>();
         List<Map<String, Object>> procs = new ArrayList<>();
-        Map<String, Object> sides = new LinkedHashMap<>();
 
         Map<String, Object> local = new LinkedHashMap<>();
         collectLocal(sessionId, uid, session, local, procs);
-        sides.put("local", local);
 
         Map<String, Object> sandbox = new LinkedHashMap<>();
         collectSandbox(sessionId, uid, sandbox, procs);
-        sides.put("sandbox", sandbox);
 
         procs.sort(Comparator.comparingLong(p -> -num(p.get("elapsedSec"))));
-        out.put("available", Boolean.TRUE.equals(local.get("available")) || Boolean.TRUE.equals(sandbox.get("available")));
-        out.put("procs", procs);
-        out.put("sides", sides);
-        return out;
+        return new SessionProcListVo(
+                Boolean.TRUE.equals(local.get("available")) || Boolean.TRUE.equals(sandbox.get("available")),
+                procs,
+                new SessionProcSidesVo(sideVo(local), sideVo(sandbox)));
+    }
+
+    private static SessionProcSideVo sideVo(Map<String, Object> side) {
+        return new SessionProcSideVo(
+                Boolean.TRUE.equals(side.get("applicable")),
+                Boolean.TRUE.equals(side.get("available")),
+                side.get("reason") == null ? null : String.valueOf(side.get("reason")),
+                side.get("message") == null ? null : String.valueOf(side.get("message")));
     }
 
     /**
      * 侧栏会话行标记用的批量实况：沙盒 + 本机执行器两路汇总。
      *
-     * @return {@code {sessions:{会话id:进程树数}, partial}}；partial=true 时结果只多不少
+     * @return 会话 ID → 进程树数；partial=true 时结果只多不少
      */
-    public Map<String, Object> live(String uid) {
+    public SessionProcLiveVo live(String uid) {
         Map<String, Integer> sessions = new LinkedHashMap<>();
         boolean partial = false;
         try {
@@ -104,24 +112,21 @@ public class SessionProcService {
             }
             mergeCounts(sessions, r.data().get("sessions"));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("sessions", sessions);
-        out.put("partial", partial);
-        return out;
+        return new SessionProcLiveVo(sessions, partial);
     }
 
     /**
      * 停掉一棵后台进程树。越权判定与沙盒同口径：按<b>标记里编的会话</b>再验一次归属——
      * 同机/同容器可以有多条会话，光验请求里的会话证明不了这棵进程是谁起的。
      */
-    public Map<String, Object> kill(String sessionId, String uid, String side, String tag) {
+    public SessionProcKillVo kill(String sessionId, String uid, String side, String tag) {
         Session session = sessionService.assertOwned(sessionId, uid);
         String owner = ProvisionerSandboxBackend.sessionOfProcTag(tag);
         if (owner == null) throw new IllegalArgumentException("进程标识不合法");
         // 同一会话的标记已经验过；只有标记编的是「同容器里别的会话」时才需要再验一次归属
         if (!owner.equals(sessionId)) sessionService.assertOwned(owner, uid);
         if ("sandbox".equals(side)) {
-            return sandboxProcService.kill(sessionId, uid, tag);
+            return killVo(sandboxProcService.kill(sessionId, uid, tag));
         }
         if (!"local".equals(side)) throw new IllegalArgumentException("未知的进程来源");
 
@@ -132,7 +137,7 @@ public class SessionProcService {
                     Map.of("tag", tag), LOCAL_CALL_TIMEOUT_MS);
             if (r.ok()) {
                 responded = true;
-                if (Boolean.TRUE.equals(r.data().get("found"))) return r.data();
+                if (Boolean.TRUE.equals(r.data().get("found"))) return killVo(r.data());
                 continue;   // 这台设备上没登记过这棵：换下一台（设备迁移后仍能停）
             }
             if ("E_UNSUPPORTED".equals(r.code())) {
@@ -143,11 +148,15 @@ public class SessionProcService {
         }
         // 一台能问的设备都没有：这不是「它自己退了」，而是命令没发出去
         if (!responded) throw new IllegalStateException("本机执行器不在线，停止命令没有发出去");
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("found", false);
-        out.put("killed", 0);
-        out.put("remaining", 0);
-        return out;
+        return new SessionProcKillVo(false, 0, 0);
+    }
+
+    /** 执行器/沙盒回包 → 停止结果视图（{@code found} 缺省按 false）。 */
+    private static SessionProcKillVo killVo(Map<String, Object> raw) {
+        return new SessionProcKillVo(
+                Boolean.TRUE.equals(raw.get("found")),
+                num(raw.get("killed")),
+                num(raw.get("remaining")));
     }
 
     /**
@@ -155,7 +164,7 @@ public class SessionProcService {
      * <p>沙盒侧只停 {@code own=true} 的：同工作区的容器里可能还有别的会话起的进程，
      * 「全部停止」是停这条会话的，不是把同容器里别人的也带走。
      */
-    public Map<String, Object> killAll(String sessionId, String uid, String side) {
+    public SessionProcKillVo killAll(String sessionId, String uid, String side) {
         Session session = sessionService.assertOwned(sessionId, uid);
         int killed = 0;
         int remaining = 0;
@@ -196,11 +205,7 @@ public class SessionProcService {
         } else {
             throw new IllegalArgumentException("未知的进程来源");
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("found", found);
-        out.put("killed", killed);
-        out.put("remaining", remaining);
-        return out;
+        return new SessionProcKillVo(found, killed, remaining);
     }
 
     // ==================== 两路取数 ====================

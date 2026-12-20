@@ -1,5 +1,9 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.chat.SteerAcceptedVo;
+import com.wenqu.ai.vo.chat.SteerDropVo;
+import com.wenqu.ai.vo.chat.SteerItemVo;
+import com.wenqu.ai.vo.chat.SteerNowVo;
 import com.wenqu.ai.dto.ChatSteerQueuedRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SteerRequest;
@@ -18,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 /**
  * 运行中插话（steer）：本轮还在跑时补一句方向，以及「生成中先入队、刷新可恢复」的服务端队列。
@@ -42,7 +47,7 @@ public class ChatSteerController {
             + "没有在跑的轮 / 不是本人的轮 / 框架拒收（这一轮已经不在执行中）时返回 accepted=false，前端把内容放回输入框即可。")
     @Permission("chat:use")
     @PostMapping("/chat/steer")
-    public ResultJson steerChatTurn(@RequestBody SteerRequest body, HttpServletRequest httpRequest) {
+    public ResultJson<SteerAcceptedVo> steerChatTurn(@RequestBody SteerRequest body, HttpServletRequest httpRequest) {
         return webService.steerChatTurn(body, httpRequest);
     }
 
@@ -51,14 +56,14 @@ public class ChatSteerController {
             + "入队时同步校验传图（排队期间不会有人再替它过一遍）。")
     @Permission("chat:use")
     @PostMapping("/chat/steer/queue")
-    public ResultJson enqueueSteer(@RequestBody SteerRequest body, HttpServletRequest httpRequest) {
+    public ResultJson<SteerItemVo> enqueueSteer(@RequestBody SteerRequest body, HttpServletRequest httpRequest) {
         return webService.enqueueSteer(body, httpRequest);
     }
 
     @Operation(summary = "插话队列投影", description = "还在排队（PENDING）与已送出等模型听到（STEERED）的条目；刷新/换设备据此恢复。")
     @Permission("chat:use")
     @GetMapping("/chat/steer/queue")
-    public ResultJson steerQueue(@Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+    public ResultJson<List<SteerItemVo>> steerQueue(@Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return webService.steerQueue(sessionId);
     }
 
@@ -66,7 +71,7 @@ public class ChatSteerController {
             + "条目留在队列里等下一次轮开跑（不退回输入框、也不静默丢）。")
     @Permission("chat:use")
     @PostMapping("/chat/steer/queue/{itemId}/steer")
-    public ResultJson steerQueued(@PathVariable("itemId") String itemId,
+    public ResultJson<SteerNowVo> steerQueued(@PathVariable("itemId") String itemId,
                                   @RequestBody(required = false) ChatSteerQueuedRequest body) {
         return webService.steerQueued(itemId, body);
     }
@@ -74,7 +79,7 @@ public class ChatSteerController {
     @Operation(summary = "插话队列·丢弃", description = "只对还在排队（PENDING）的条目生效；已送出的等模型听到，不能假装撤回。")
     @Permission("chat:use")
     @DeleteMapping("/chat/steer/queue/{itemId}")
-    public ResultJson dropQueued(@PathVariable("itemId") String itemId,
+    public ResultJson<SteerDropVo> dropQueued(@PathVariable("itemId") String itemId,
                                  @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return webService.dropQueued(itemId, sessionId);
     }

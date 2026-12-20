@@ -1,5 +1,7 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.chat.ChatLiveAttachmentsVo;
+import com.wenqu.ai.vo.chat.ChatUploadedVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.attachmentapi.ChatAttachmentWebService;
@@ -37,7 +39,7 @@ public class ChatAttachmentController {
     @ApiResponse(responseCode = "200", description = "返回 {fileId,name,mime,size}")
     @Permission("chat:use")
     @PostMapping("/chat/attachment")
-    public ResultJson uploadAttachment(
+    public ResultJson<ChatUploadedVo> uploadAttachment(
             @Parameter(description = "附件文件") @RequestParam("file") MultipartFile file,
             HttpServletRequest httpRequest) {
         return webService.uploadAttachment(file, httpRequest);
@@ -49,7 +51,7 @@ public class ChatAttachmentController {
     @ApiResponse(responseCode = "200", description = "返回 {live:[fileId]}")
     @Permission("chat:use")
     @PostMapping("/chat/attachment/live")
-    public ResultJson liveAttachments(
+    public ResultJson<ChatLiveAttachmentsVo> liveAttachments(
             @Parameter(description = "待校验的 fileId 数组") @RequestBody List<String> fileIds) {
         return webService.liveAttachments(fileIds);
     }

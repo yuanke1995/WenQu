@@ -10,6 +10,9 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.vo.hitl.HitlEventItemVo;
+import com.wenqu.ai.vo.hitl.HitlEventTurnVo;
+import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -826,72 +829,78 @@ public class ChatService {
      * 完整工具输出走 {@link ToolSpillService} 那套按需读回。
      * <p>账本不参与模型输入（刻意边界，见 {@link SessionEventService}），读口也不改变这一点。
      */
-    public Map<String, Object> listSessionEvents(String sessionId, String uid, Integer turns, String turn) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public HitlSessionEventsVo listSessionEvents(String sessionId, String uid, Integer turns, String turn) {
         // 按轮回放（逐气泡「过程」）：消息行带着 turnId，直接取那一轮、按发生顺序返回，
         // 不必先扫会话最近 200 条再分组——用户点的是这一条回答，不是整个会话
         if (turn != null && !turn.isBlank()) {
-            java.util.List<Map<String, Object>> events = new java.util.ArrayList<>();
+            java.util.List<HitlEventItemVo> events = new java.util.ArrayList<>();
             for (com.wenqu.ai.model.SessionEvent ev : sessionEventService.listByTurn(sessionId, uid, turn, 200)) {
                 events.add(eventItem(ev));
             }
-            out.put("turn", turn);
-            out.put("turns", events.isEmpty() ? List.of()
-                    : List.of(turnGroup(turn, events)));
-            out.put("scanned", events.size());
-            return out;
+            return new HitlSessionEventsVo(turn,
+                    events.isEmpty() ? List.of() : List.of(turnGroup(turn, events)),
+                    events.size());
         }
         int wantTurns = turns == null || turns <= 0 ? 5 : Math.min(turns, 20);
         java.util.List<com.wenqu.ai.model.SessionEvent> rows = sessionEventService.listRecent(sessionId, uid, 200);
-        java.util.LinkedHashMap<String, java.util.List<Map<String, Object>>> groups = new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<String, java.util.List<HitlEventItemVo>> groups = new java.util.LinkedHashMap<>();
         for (com.wenqu.ai.model.SessionEvent ev : rows) {
             String tid = ev.getTurnId() == null ? "" : ev.getTurnId();
             groups.computeIfAbsent(tid, k -> new java.util.ArrayList<>()).add(eventItem(ev));
         }
-        java.util.List<Map<String, Object>> turnsOut = new java.util.ArrayList<>();
+        java.util.List<HitlEventTurnVo> turnsOut = new java.util.ArrayList<>();
         for (var g : groups.entrySet()) {
             java.util.Collections.reverse(g.getValue());   // 组内回到发生顺序
             turnsOut.add(turnGroup(g.getKey(), g.getValue()));
             if (turnsOut.size() >= wantTurns) break;
         }
-        out.put("turns", turnsOut);
-        out.put("scanned", rows.size());
-        return out;
+        return new HitlSessionEventsVo(null, turnsOut, rows.size());
     }
 
     /** 账本行 → 回放条目（id/类型/时间 + ≤240 字摘要） */
-    private Map<String, Object> eventItem(com.wenqu.ai.model.SessionEvent ev) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("id", ev.getId());
-        item.put("type", ev.getType());
-        item.put("at", ev.getCreatedAt() == null ? 0L
-                : ev.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+    private HitlEventItemVo eventItem(com.wenqu.ai.model.SessionEvent ev) {
         String p = ev.getPayload() == null ? "" : ev.getPayload();
-        item.put("summary", p.length() > 240 ? p.substring(0, 240) + "…" : p);
+        String summary = p.length() > 240 ? p.substring(0, 240) + "…" : p;
+        String name = null;
+        String label = null;
+        String hint = null;
+        String status = null;
+        Object elapsedMs = null;
+        Object stepId = null;
+        Object startedAtMs = null;
+        Object waitedMs = null;
+        String argsBrief = null;
+        String resultBrief = null;
+        Object usage = null;
+        Object retrieval = null;
+        Object data = null;
+        String agentName = null;
+        Integer frameCount = null;
+        String payload = null;
         // 工具行单独把「第几步、成没成、多久」拆出来：对照视图要靠它与回答里的工具卡对上号，
         // 而摘要可能被 240 字正好切在 status 之前——那种情况下前端数不出第几步
         if ("tool".equals(ev.getType())) {
             try {
                 com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(p);
                 if (o != null) {
-                    item.put("name", o.getString("name"));
-                    item.put("label", o.getString("label"));
-                    item.put("hint", o.getString("hint"));
-                    item.put("status", o.getString("status"));
-                    if (o.get("elapsedMs") != null) item.put("elapsedMs", o.get("elapsedMs"));
-                    if (o.get("stepId") != null) item.put("stepId", o.get("stepId"));
-                    if (o.get("startedAtMs") != null) item.put("startedAtMs", o.get("startedAtMs"));
-                    if (o.get("waitedMs") != null) item.put("waitedMs", o.get("waitedMs"));
+                    name = o.getString("name");
+                    label = o.getString("label");
+                    hint = o.getString("hint");
+                    status = o.getString("status");
+                    elapsedMs = o.get("elapsedMs");
+                    stepId = o.get("stepId");
+                    startedAtMs = o.get("startedAtMs");
+                    waitedMs = o.get("waitedMs");
                     // 入参与输出只给摘要：完整那份在消息表的工具卡里，回放不需要再存一遍。
                     // 结构化返回（而不是让前端从 240 字 summary 里反解），字段才不会被截断切掉。
                     // 只带完整且够短的入参：半截 JSON 前端解不出摘要，反而会把原文当「参数」铺出来
                     String args = o.getString("args");
                     if (args != null && !args.isBlank() && args.length() <= 200) {
-                        item.put("argsBrief", args);
+                        argsBrief = args;
                     }
                     String result = o.getString("result");
                     if (result != null && !result.isBlank()) {
-                        item.put("resultBrief", result.length() > 240 ? result.substring(0, 240) + "…" : result);
+                        resultBrief = result.length() > 240 ? result.substring(0, 240) + "…" : result;
                     }
                 }
             } catch (Exception ignore) {
@@ -904,7 +913,11 @@ public class ChatService {
             try {
                 com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(p);
                 if (o != null) {
-                    item.put("usage".equals(ev.getType()) ? "usage" : "retrieval", o);
+                    if ("usage".equals(ev.getType())) {
+                        usage = o;
+                    } else {
+                        retrieval = o;
+                    }
                 }
             } catch (Exception ignore) {
                 // 历史行截断/非 JSON：退回 summary，界面仍能显示一行原始文本
@@ -914,8 +927,7 @@ public class ChatService {
         // 上限内才解析，避免把一份大计划整段塞进回放响应。
         if (p.length() <= 1500 && LEDGER_OBJECT_EVENT_TYPES.contains(ev.getType())) {
             try {
-                Object o = com.alibaba.fastjson2.JSON.parse(p);
-                if (o != null) item.put("data", o);
+                data = com.alibaba.fastjson2.JSON.parse(p);
             } catch (Exception ignore) {
                 // 非 JSON：保留 summary 原文
             }
@@ -926,37 +938,55 @@ public class ChatService {
             try {
                 com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(p);
                 if (o != null) {
-                    String name = o.getString("agentName");
-                    String st = o.getString("status");
+                    agentName = o.getString("agentName");
+                    status = o.getString("status");
                     long ms = o.getLongValue("elapsedMs");
                     int n = o.getJSONArray("frames") == null ? 0 : o.getJSONArray("frames").size();
-                    item.put("summary", "子智能体运行 · " + (name == null ? "未知助手" : name)
-                            + " · " + ("done".equals(st) ? "完成" : ("timeout".equals(st) ? "超时" : "失败"))
+                    elapsedMs = ms;
+                    frameCount = n;
+                    payload = p;
+                    summary = "子智能体运行 · " + (agentName == null ? "未知助手" : agentName)
+                            + " · " + ("done".equals(status) ? "完成" : ("timeout".equals(status) ? "超时" : "失败"))
                             + " · " + (ms < 1000 ? ms + "ms" : String.format("%.1fs", ms / 1000.0))
                             + " · " + n + " 帧"
-                            + (o.getString("error") == null || o.getString("error").isBlank() ? "" : " · " + o.getString("error")));
-                    item.put("agentName", name);
-                    item.put("status", st);
-                    item.put("elapsedMs", ms);
-                    item.put("frameCount", n);
-                    item.put("payload", p);
+                            + (o.getString("error") == null || o.getString("error").isBlank() ? "" : " · " + o.getString("error"));
                 }
             } catch (Exception ignore) {
                 // 载荷解析不出（被截断的历史行）：照旧只给原始摘要
             }
         }
-        return item;
+        return new HitlEventItemVo(
+                ev.getId(),
+                ev.getType(),
+                ev.getCreatedAt() == null ? 0L
+                        : ev.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                summary,
+                name,
+                label,
+                hint,
+                status,
+                elapsedMs,
+                stepId,
+                startedAtMs,
+                waitedMs,
+                argsBrief,
+                resultBrief,
+                usage,
+                retrieval,
+                data,
+                agentName,
+                frameCount,
+                payload);
     }
 
     /** 一组事件 → 一轮（起止时间取首末事件） */
-    private Map<String, Object> turnGroup(String turnId, java.util.List<Map<String, Object>> events) {
-        Map<String, Object> t = new LinkedHashMap<>();
-        t.put("turnId", turnId);
-        t.put("startedAt", events.isEmpty() ? 0L : events.get(0).get("at"));
-        t.put("endedAt", events.isEmpty() ? 0L : events.get(events.size() - 1).get("at"));
-        t.put("count", events.size());
-        t.put("events", events);
-        return t;
+    private HitlEventTurnVo turnGroup(String turnId, java.util.List<HitlEventItemVo> events) {
+        return new HitlEventTurnVo(
+                turnId,
+                events.isEmpty() ? 0L : events.get(0).at(),
+                events.isEmpty() ? 0L : events.get(events.size() - 1).at(),
+                events.size(),
+                events);
     }
 
 

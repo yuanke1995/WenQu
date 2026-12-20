@@ -1,6 +1,11 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.service.SessionProcService;
+import com.wenqu.ai.vo.session.SessionProcKillVo;
+import com.wenqu.ai.vo.session.SessionProcListVo;
+import com.wenqu.ai.vo.session.SessionProcLiveVo;
+import com.wenqu.ai.vo.session.SessionProcSideVo;
+import com.wenqu.ai.vo.session.SessionProcSidesVo;
 import com.wenqu.ai.service.sessionprocapi.SessionProcWebService;
 import com.wenqu.ai.util.RequestUser;
 import org.junit.jupiter.api.AfterEach;
@@ -46,10 +51,12 @@ class SessionProcControllerTest {
     @Test
     @DisplayName("GET 清单：sessionId 透传，两路 sides 原样返回")
     void listRoutes() throws Exception {
-        when(procService.list("s1", "u1")).thenReturn(Map.of(
-                "available", true,
-                "procs", List.of(Map.of("side", "local", "tag", "wq1.s1.aaaaaaaa")),
-                "sides", Map.of("local", Map.of("available", true))));
+        when(procService.list("s1", "u1")).thenReturn(new SessionProcListVo(
+                true,
+                List.of(Map.of("side", "local", "tag", "wq1.s1.aaaaaaaa")),
+                new SessionProcSidesVo(
+                        new SessionProcSideVo(false, true, null, null),
+                        new SessionProcSideVo(false, false, null, null))));
         mvc.perform(get("/api/ai/session/procs").param("sessionId", "s1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.procs[0].side").value("local"))
@@ -60,7 +67,7 @@ class SessionProcControllerTest {
     @DisplayName("kill：side 与 tag 原样转交服务层")
     void killRoutes() throws Exception {
         when(procService.kill("s1", "u1", "local", "wq1.s1.aaaaaaaa"))
-                .thenReturn(Map.of("found", true, "killed", 1, "remaining", 0));
+                .thenReturn(new SessionProcKillVo(true, 1, 0));
         mvc.perform(post("/api/ai/session/procs/kill")
                         .contentType("application/json")
                         .content("{\"sessionId\":\"s1\",\"side\":\"local\",\"tag\":\"wq1.s1.aaaaaaaa\"}"))
@@ -85,7 +92,7 @@ class SessionProcControllerTest {
     @DisplayName("killAll：只带会话与来源")
     void killAllRoutes() throws Exception {
         when(procService.killAll("s1", "u1", "sandbox"))
-                .thenReturn(Map.of("found", true, "killed", 2, "remaining", 0));
+                .thenReturn(new SessionProcKillVo(true, 2, 0));
         mvc.perform(post("/api/ai/session/procs/killAll")
                         .contentType("application/json")
                         .content("{\"sessionId\":\"s1\",\"side\":\"sandbox\"}"))
@@ -96,7 +103,7 @@ class SessionProcControllerTest {
     @Test
     @DisplayName("GET 侧栏计数：直接回 sessions/partial")
     void liveRoutes() throws Exception {
-        when(procService.live("u1")).thenReturn(Map.of("sessions", Map.of("s1", 3), "partial", false));
+        when(procService.live("u1")).thenReturn(new SessionProcLiveVo(Map.of("s1", 3), false));
         mvc.perform(get("/api/ai/session/procs/live"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessions.s1").value(3))

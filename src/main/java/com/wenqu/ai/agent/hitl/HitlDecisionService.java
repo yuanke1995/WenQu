@@ -8,6 +8,12 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.vo.hitl.HitlApprovalRecordVo;
+import com.wenqu.ai.vo.hitl.HitlAskCardVo;
+import com.wenqu.ai.vo.hitl.HitlAskQuestionVo;
+import com.wenqu.ai.vo.hitl.HitlPlanCardVo;
+import com.wenqu.ai.vo.hitl.HitlPlanVersionVo;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 import com.wenqu.ai.service.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -490,6 +496,15 @@ public class HitlDecisionService {
         }
     }
 
+    /** 同 {@link #getApproval} 的对外视图（深链恢复端点用，不把实体交给 Controller）。 */
+    public HitlApprovalRecordVo getApprovalView(String approvalId, String uid) {
+        ToolApproval rec = getApproval(approvalId, uid);
+        if (rec == null) return null;
+        return new HitlApprovalRecordVo(rec.getId(), rec.getSessionId(), rec.getUserId(), rec.getTurnId(),
+                rec.getParentSessionId(), rec.getParentTurnId(), rec.getToolName(), rec.getStatus(),
+                rec.getRequestArgs(), rec.getAnswer(), rec.getCreatedAt(), rec.getResolvedAt());
+    }
+
     /**
      * 用户裁决工具审批：仅发起该轮问答的用户本人可批（uid 比对，内存态与 DB 双重校验）；
      * 内存态丢失（进程重启/已超时）时仍可更新 DB 审计记录（幂等），但无法唤醒已死的工具线程。
@@ -540,8 +555,8 @@ public class HitlDecisionService {
      * <p>{@code live=false} 同提问卡语义：记录还在但唤醒句柄已不在（进程重启/多副本挂在别的实例），
      * 批准送不回模型，前端按已失效处理而不是给一个静默失败的按钮。
      */
-    public List<Map<String, Object>> listPendingApprovals(String sessionId, String uid) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<HitlToolApprovalVo> listPendingApprovals(String sessionId, String uid) {
+        List<HitlToolApprovalVo> out = new ArrayList<>();
         if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) return out;
         long window = approvalTimeoutMs();
         try {
@@ -560,28 +575,30 @@ public class HitlDecisionService {
                 // 审批窗口只有 120s（比提问/计划短得多）：过期就别再重建一张点了没反应的卡
                 long remaining = createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window;
                 if (remaining <= 0) continue;
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("approvalId", rec.getId());
-                // 归属轮次：分支卡挂回**父轮**气泡（本表 turn_id 记的是子轮）。
-                // 与提问卡同一口径，恢复时挂回自己那一轮而不是最后一条助手气泡
-                item.put("turnId", rec.getParentTurnId() != null && !rec.getParentTurnId().isBlank()
-                        ? rec.getParentTurnId()
-                        : (rec.getTurnId() == null ? "" : rec.getTurnId()));
-                if (rec.getParentSessionId() != null) item.put("parentSessionId", rec.getParentSessionId());
-                item.put("tool", rec.getToolName());
-                // 展示名与实时审批卡同源（注册中心）：恢复出来的卡片若只给英文名，用户在同一张卡上
-                // 会先看到「运行命令」、刷新后看到「execute」
-                toolRegistry.putDisplayFields(item, rec.getToolName());
                 // request_args 可能是「args + 为什么问」的包装（见 recordFrameworkPending），
                 // 两种形状都认：旧记录是裸 args，恢复出来的卡与实时卡同文案
                 String[] parts = splitApprovalRequestArgs(rec.getRequestArgs());
-                item.put("args", parts[0]);
-                if (!parts[1].isBlank()) item.put("reason", parts[1]);
-                item.put("timeoutMs", window);
-                item.put("remainingMs", remaining);
-                item.put("createdAt", createdMs);
-                item.put("live", pendingApprovals.containsKey(rec.getId()));
-                out.add(item);
+                // 展示名与实时审批卡同源（注册中心）：恢复出来的卡片若只给英文名，用户在同一张卡上
+                // 会先看到「运行命令」、刷新后看到「execute」
+                Map<String, Object> display = new LinkedHashMap<>();
+                toolRegistry.putDisplayFields(display, rec.getToolName());
+                out.add(new HitlToolApprovalVo(
+                        rec.getId(),
+                        // 归属轮次：分支卡挂回**父轮**气泡（本表 turn_id 记的是子轮）。
+                        // 与提问卡同一口径，恢复时挂回自己那一轮而不是最后一条助手气泡
+                        rec.getParentTurnId() != null && !rec.getParentTurnId().isBlank()
+                                ? rec.getParentTurnId()
+                                : (rec.getTurnId() == null ? "" : rec.getTurnId()),
+                        rec.getParentSessionId(),
+                        rec.getToolName(),
+                        display.get("label") == null ? null : String.valueOf(display.get("label")),
+                        display.get("hint") == null ? null : String.valueOf(display.get("hint")),
+                        parts[0],
+                        parts[1].isBlank() ? null : parts[1],
+                        window,
+                        remaining,
+                        createdMs,
+                        pendingApprovals.containsKey(rec.getId())));
                 if (out.size() >= 5) break;   // 一步只挂一张卡，5 条纯属防御
             }
         } catch (Exception e) {
@@ -736,7 +753,7 @@ public class HitlDecisionService {
      * 此时作答送不到模型，前端按「本轮已结束」提示而不是给一个静默失败的输入框。
      * 倒计时以 DB 的 {@code createdAt} + 当前窗口换算，与后端阻塞超时同源。
      */
-    public List<Map<String, Object>> listPendingAsks(String sessionId, String uid) {
+    public List<HitlAskCardVo> listPendingAsks(String sessionId, String uid) {
         if (uid == null || uid.isBlank()) return new ArrayList<>();
         return queryPendingAsks(sessionId, uid);
     }
@@ -749,13 +766,13 @@ public class HitlDecisionService {
      * <p>调用方<b>必须</b>先自行确认「这个会话属于这个访客」（{@code sessionService.assertOwned}），
      * 与游客侧 stop / feedback / chat-run 三个端点同一套两跳判据。
      */
-    public List<Map<String, Object>> listPendingAsksForSession(String sessionId) {
+    public List<HitlAskCardVo> listPendingAsksForSession(String sessionId) {
         return queryPendingAsks(sessionId, null);
     }
 
     /** uid 传 null = 只按会话查（游客侧用），非 null = 叠加归属比对（登录侧用） */
-    private List<Map<String, Object>> queryPendingAsks(String sessionId, String uid) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<HitlAskCardVo> queryPendingAsks(String sessionId, String uid) {
+        List<HitlAskCardVo> out = new ArrayList<>();
         if (sessionId == null || sessionId.isBlank()) return out;
         long window = askTimeoutMs();
         try {
@@ -777,20 +794,19 @@ public class HitlDecisionService {
                         : rec.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
                 long remaining = continued ? 0L
                         : (createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window);
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("askId", rec.getId());
-                // 归属轮次：恢复出来的卡片要挂回它自己那一轮的气泡（NULL=补列前的存量，前端按原口径处理）
-                item.put("turnId", rec.getTurnId() == null ? "" : rec.getTurnId());
-                item.put("questions", questionsPayload(qs));
-                item.put("timeoutMs", window);
-                item.put("remainingMs", remaining);
-                item.put("createdAt", createdMs);
-                // 已过期但还没被超时路径收尾（超时分支落终态需要工具线程醒一次）：不再当作可答卡片重建
-                item.put("expired", !continued && remaining <= 0);
-                item.put("continued", continued);
-                // CONTINUED 卡答了照样有人接：答案作为一条用户消息 steer 进会话，不依赖那次工具调用的句柄
-                item.put("live", continued || pendingAsks.containsKey(rec.getId()));
-                out.add(item);
+                out.add(new HitlAskCardVo(
+                        rec.getId(),
+                        // 归属轮次：恢复出来的卡片要挂回它自己那一轮的气泡（NULL=补列前的存量，前端按原口径处理）
+                        rec.getTurnId() == null ? "" : rec.getTurnId(),
+                        questionsPayload(qs),
+                        window,
+                        remaining,
+                        createdMs,
+                        // 已过期但还没被超时路径收尾（超时分支落终态需要工具线程醒一次）：不再当作可答卡片重建
+                        !continued && remaining <= 0,
+                        continued,
+                        // CONTINUED 卡答了照样有人接：答案作为一条用户消息 steer 进会话，不依赖那次工具调用的句柄
+                        continued || pendingAsks.containsKey(rec.getId())));
                 if (out.size() >= 10) break; // 一卡最多 6 问、一轮最多 3 卡，10 条封顶纯属防御
             }
         } catch (Exception e) {
@@ -936,8 +952,11 @@ public class HitlDecisionService {
     }
 
     /** questions → SSE/待答列表用的 Map 数组（与落库同源） */
-    public List<Map<String, Object>> questionsPayload(List<QItem> qs) {
-        return qs.stream().map(this::askQuestionToMap).toList();
+    public List<HitlAskQuestionVo> questionsPayload(List<QItem> qs) {
+        return qs.stream()
+                .map(x -> new HitlAskQuestionVo(x.topic().isEmpty() ? null : x.topic(),
+                        x.question(), x.options(), x.multi() ? Boolean.TRUE : null))
+                .toList();
     }
 
     /** 单题 → Map（topic 可空省略；multi 只在为真时写，与引擎 {@code askCard} 那份同形） */
@@ -1040,7 +1059,7 @@ public class HitlDecisionService {
      * 加 {@code versions:[{plan,feedback}]} 版本链；{@code live=false} 表示唤醒句柄已不在
      * （进程重启/多副本），批准送不到模型，前端按「本轮已结束」提示。
      */
-    public List<Map<String, Object>> listPendingPlans(String sessionId, String uid) {
+    public List<HitlPlanCardVo> listPendingPlans(String sessionId, String uid) {
         if (uid == null || uid.isBlank()) return new ArrayList<>();
         return queryPendingPlans(sessionId, uid);
     }
@@ -1050,12 +1069,12 @@ public class HitlDecisionService {
      * 免登录分享链路的卡片行记的是发布者 uid，游客侧按 uid 过滤永远取不回卡片。
      * 调用方必须先自行确认会话归属（ShareController 走 assertOwned(sessionId, visitorUid)）。
      */
-    public List<Map<String, Object>> listPendingPlansForSession(String sessionId) {
+    public List<HitlPlanCardVo> listPendingPlansForSession(String sessionId) {
         return queryPendingPlans(sessionId, null);
     }
 
-    private List<Map<String, Object>> queryPendingPlans(String sessionId, String uid) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<HitlPlanCardVo> queryPendingPlans(String sessionId, String uid) {
+        List<HitlPlanCardVo> out = new ArrayList<>();
         if (sessionId == null || sessionId.isBlank()) return out;
         long window = planTimeoutMs();
         try {
@@ -1089,43 +1108,49 @@ public class HitlDecisionService {
             // 已过期但还没被超时路径收尾（收尾需要流水线线程醒一次）：不再当作可批卡片重建
             if (remaining <= 0) return out;
             // 各版 = 该版计划文本 + 产出该版的用户意见（前一版被 REVISED 时记在它的 answer 列；v1 无意见）
-            List<Map<String, Object>> versions = new ArrayList<>();
+            List<HitlPlanVersionVo> versions = new ArrayList<>();
             String producedBy = "";
             for (ToolApproval rec : chain) {
                 String plan = parsePlanDraft(rec.getRequestArgs());
                 if (plan.isBlank()) continue;
-                Map<String, Object> v = new LinkedHashMap<>();
-                v.put("plan", plan);
-                v.put("feedback", producedBy);
-                versions.add(v);
+                versions.add(new HitlPlanVersionVo(plan, producedBy));
                 producedBy = "REVISED".equals(rec.getStatus()) && rec.getAnswer() != null ? rec.getAnswer() : "";
             }
             if (versions.isEmpty()) return out;
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("planApprovalId", last.getId());
-            // 归属轮次：与提问卡、审批卡同一口径
-            item.put("turnId", last.getTurnId() == null ? "" : last.getTurnId());
-            item.put("plan", versions.get(versions.size() - 1).get("plan"));
-            item.put("versions", versions);
             // 重新计划血缘：待批准的新计划也带来源，刷新后卡头的「调整自 vN」不必等批准落库才出现
+            String baseId = null;
+            Integer baseVersion = null;
+            Integer baseDone = null;
+            Integer baseTotal = null;
+            Integer baseFailed = null;
             try {
                 JSONObject args = JSON.parseObject(last.getRequestArgs());
                 if (args != null && args.getString("planBaseId") != null) {
-                    item.put("planBaseId", args.getString("planBaseId"));
-                    item.put("planBaseVersion", args.getIntValue("planBaseVersion"));
-                    item.put("planBaseDone", args.getIntValue("planBaseDone"));
-                    item.put("planBaseTotal", args.getIntValue("planBaseTotal"));
-                    item.put("planBaseFailed", args.getIntValue("planBaseFailed"));
+                    baseId = args.getString("planBaseId");
+                    baseVersion = args.getIntValue("planBaseVersion");
+                    baseDone = args.getIntValue("planBaseDone");
+                    baseTotal = args.getIntValue("planBaseTotal");
+                    baseFailed = args.getIntValue("planBaseFailed");
                 }
             } catch (Exception ignore) {
                 // 老记录没有血缘字段/JSON 异常：按无血缘处理，不影响待批卡重建
             }
-            item.put("timeoutMs", window);
-            item.put("remainingMs", remaining);
-            item.put("createdAt", createdMs);
-            item.put("expired", false);
-            item.put("live", pendingPlans.containsKey(last.getId()));
-            out.add(item);
+            out.add(new HitlPlanCardVo(
+                    last.getId(),
+                    // 归属轮次：与提问卡、审批卡同一口径
+                    last.getTurnId() == null ? "" : last.getTurnId(),
+                    versions.get(versions.size() - 1).plan(),
+                    versions,
+                    baseId,
+                    baseVersion,
+                    baseDone,
+                    baseTotal,
+                    baseFailed,
+                    window,
+                    remaining,
+                    createdMs,
+                    false,
+                    pendingPlans.containsKey(last.getId())));
         } catch (Exception e) {
             log.warn("[PLAN] 待批准计划查询失败 session={}: {}", sessionId, e.getMessage());
         }

@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.chatsteerapi.ChatReconnectWebService;
@@ -30,7 +31,7 @@ public class ChatReconnectController {
             + "别人的会话既查不到有没有在跑，也接不走。")
     @Permission("chat:use")
     @GetMapping("/chat/run")
-    public ResultJson chatRunStatus(
+    public ResultJson<ChatRunStatusVo> chatRunStatus(
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return webService.chatRunStatus(sessionId);
     }

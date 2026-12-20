@@ -61,15 +61,17 @@ class MenuEnterpriseScopeTest {
         when(roleService.isAdminAny(any())).thenReturn(true);
     }
 
-    private static Set<String> idsOf(List<Map<String, Object>> tree) {
-        return tree.stream().map(n -> String.valueOf(n.get("id"))).collect(java.util.stream.Collectors.toSet());
+    private static Set<String> idsOf(List<com.wenqu.ai.vo.identity.MenuNodeVo> tree) {
+        return tree.stream().map(com.wenqu.ai.vo.identity.MenuNodeVo::id)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     @Test
     @DisplayName("standard 档：侧栏下发不含企业面菜单")
     void standardHidesEnterpriseMenusFromSidebar() {
         givenMenus();
-        List<Map<String, Object>> tree = service("standard").visibleMenusFor(List.of("admin"));
+        List<com.wenqu.ai.vo.identity.MenuNodeVo> tree =
+                service("standard").visibleMenusFor(List.of("admin"));
         assertThat(idsOf(tree)).containsExactly("menu-agents");
     }
 
@@ -77,7 +79,8 @@ class MenuEnterpriseScopeTest {
     @DisplayName("enterprise 档：侧栏下发包含企业面菜单")
     void enterpriseKeepsEnterpriseMenus() {
         givenMenus();
-        List<Map<String, Object>> tree = service("enterprise").visibleMenusFor(List.of("admin"));
+        List<com.wenqu.ai.vo.identity.MenuNodeVo> tree =
+                service("enterprise").visibleMenusFor(List.of("admin"));
         assertThat(idsOf(tree)).containsExactlyInAnyOrder("menu-agents", "menu-tenants", "menu-security");
     }
 

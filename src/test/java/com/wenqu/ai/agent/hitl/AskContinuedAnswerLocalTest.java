@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
@@ -59,19 +60,19 @@ class AskContinuedAnswerLocalTest {
             insertAsk(mapper, "ask-1");
             insertAsk(mapper, "ask-2");
 
-            Map<String, Object> before = service.listPendingAsks("s1", "u1").get(0);
-            assertThat(before.get("continued")).isEqualTo(false);
-            assertThat((Long) before.get("remainingMs")).isPositive();
+            HitlAskCardVo before = service.listPendingAsks("s1", "u1").get(0);
+            assertThat(before.continued()).isFalse();
+            assertThat(before.remainingMs()).isPositive();
 
             assertThat(service.markAskContinued("ask-1", "（前台等待已结束…）")).isTrue();
             assertThat(service.markAskContinued("ask-1", "再来一次")).as("已转 CONTINUED，幂等").isFalse();
 
-            List<Map<String, Object>> after = service.listPendingAsks("s1", "u1");
-            Map<String, Object> continued = after.stream().filter(x -> "ask-1".equals(x.get("askId"))).findFirst().orElseThrow();
-            assertThat(continued.get("continued")).isEqualTo(true);
-            assertThat(continued.get("expired")).as("仍可答，不是过期卡").isEqualTo(false);
-            assertThat(continued.get("live")).as("答了有人接：作为新发言送达").isEqualTo(true);
-            assertThat(continued.get("remainingMs")).isEqualTo(0L);
+            List<HitlAskCardVo> after = service.listPendingAsks("s1", "u1");
+            HitlAskCardVo continued = after.stream().filter(x -> "ask-1".equals(x.askId())).findFirst().orElseThrow();
+            assertThat(continued.continued()).isTrue();
+            assertThat(continued.expired()).as("仍可答，不是过期卡").isFalse();
+            assertThat(continued.live()).as("答了有人接：作为新发言送达").isTrue();
+            assertThat(continued.remainingMs()).isEqualTo(0L);
             assertThat(statusOf(dbUrl, "ask-1")).isEqualTo("CONTINUED");
             assertThat(resolvedAtOf(dbUrl, "ask-1")).as("还没裁决").isNull();
 
@@ -79,7 +80,7 @@ class AskContinuedAnswerLocalTest {
             assertThat(service.closeContinuedAsk("ask-1", "u1", List.of("弹窗子表"))).isTrue();
             assertThat(statusOf(dbUrl, "ask-1")).isEqualTo("ANSWERED");
             assertThat(service.listPendingAsks("s1", "u1"))
-                    .extracting(x -> x.get("askId")).containsExactly("ask-2");
+                    .extracting(HitlAskCardVo::askId).containsExactly("ask-2");
 
             service.markAskContinued("ask-2", "（前台等待已结束…）");
             // DSH 没有「忽略」这一档：跳过就是空答案的那一题，仍是一批作答

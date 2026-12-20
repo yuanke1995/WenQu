@@ -7,6 +7,7 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.SessionShare;
 import com.wenqu.ai.util.PreviewTypes;
 import com.wenqu.ai.util.TurnBlocks;
+import com.wenqu.ai.vo.session.SessionShareRecordVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -64,13 +65,13 @@ public class SessionShareService {
      * {@link #disable} 收敛成 0——列表页据此强制显示"已停止"，避免用户看到一个
      * 实际已打不开（getHistory 过滤 deleted 后为空页）的链接还标着生效中。
      */
-    public List<Map<String, Object>> listMine(String uid) {
+    public List<SessionShareRecordVo> listMine(String uid) {
         if (uid == null || uid.isBlank()) return List.of();
         List<SessionShare> rows = sessionShareMapper.selectList(new LambdaQueryWrapper<SessionShare>()
                 .eq(SessionShare::getCreatedBy, uid)
                 .orderByDesc(SessionShare::getUpdateTime)
                 .orderByDesc(SessionShare::getCreateTime));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<SessionShareRecordVo> out = new ArrayList<>();
         for (SessionShare s : rows) {
             Session live = null;
             try {
@@ -79,21 +80,20 @@ public class SessionShareService {
                 log.warn("[SHARE] 列表取会话失败 session={} - {}", s.getSessionId(), e.getMessage());
             }
             boolean orphaned = live == null;
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("sessionId", s.getSessionId());
             String title = live != null && live.getTitle() != null ? live.getTitle() : null;
             if (title == null || title.isBlank()) title = s.getTitleSnapshot();
-            one.put("title", (title == null || title.isBlank()) ? "（无标题会话）" : title);
-            one.put("token", s.getToken());
             // 悬空记录一律按已停用呈现：链接实际已打不开，报"生效中"是误导
             boolean on = !orphaned && s.getEnabled() != null && s.getEnabled() == 1;
-            one.put("enabled", on);
-            one.put("orphaned", orphaned);
-            one.put("visitCount", s.getVisitCount() == null ? 0 : s.getVisitCount());
-            one.put("lastVisitAt", s.getLastVisitAt());
-            one.put("createTime", s.getCreateTime());
-            one.put("updateTime", s.getUpdateTime());
-            out.add(one);
+            out.add(new SessionShareRecordVo(
+                    s.getSessionId(),
+                    (title == null || title.isBlank()) ? "（无标题会话）" : title,
+                    s.getToken(),
+                    on,
+                    orphaned,
+                    s.getVisitCount() == null ? 0 : s.getVisitCount(),
+                    s.getLastVisitAt(),
+                    s.getCreateTime(),
+                    s.getUpdateTime()));
         }
         return out;
     }

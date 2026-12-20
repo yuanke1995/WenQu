@@ -6,6 +6,10 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Project;
+import com.wenqu.ai.vo.hitl.HitlToolOutputHitVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputLinesVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputSearchVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -132,7 +136,7 @@ public class ToolSpillService {
      *
      * @return {@code {tool,size,chars,content,truncated,outOfBand}}；不存在或非本人返回 null
      */
-    public Map<String, Object> read(String id, String uid) {
+    public HitlToolOutputVo read(String id, String uid) {
         return read(id, uid, 0, MAX_READ_CHARS);
     }
 
@@ -142,7 +146,7 @@ public class ToolSpillService {
      * 「查看完整输出」自己变成一个新的截断点，用户看得见「后面未包含」却没有第二个入口。
      * 磁盘上那份是全的，这里只是把读口的分段能力接上。
      */
-    public Map<String, Object> read(String id, String uid, int offset, int limit) {
+    public HitlToolOutputVo read(String id, String uid, int offset, int limit) {
         if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()) return null;
         try {
             Path file = dirOf(uid).resolve(id + ".txt");
@@ -154,20 +158,22 @@ public class ToolSpillService {
             int from = Math.max(0, Math.min(offset, content.length()));
             int size = Math.max(1, Math.min(limit <= 0 ? MAX_READ_CHARS : limit, MAX_READ_CHARS));
             int to = Math.min(content.length(), from + size);
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("id", id);
-            out.put("tool", meta.getString("tool") == null ? "" : meta.getString("tool"));
-            out.put("chars", meta.getIntValue("chars", content.length()));      // 工具当时产出的整份字数（留存可能更短）
-            out.put("size", content.length());                                   // 盘上这份的字数
-            out.put("from", from);
-            out.put("to", to);
-            out.put("content", content.substring(from, to));
-            out.put("more", to < content.length());
-            out.put("next", to < content.length() ? to : -1);
-            // 兼容基础版的字段名：老前端按 truncated 理解「这一次没读全」
-            out.put("truncated", to < content.length());
-            out.put("outOfBand", meta.getBooleanValue("outOfBand", false));
-            return out;
+            boolean more = to < content.length();
+            return new HitlToolOutputVo(
+                    id,
+                    meta.getString("tool") == null ? "" : meta.getString("tool"),
+                    // 工具当时产出的整份字数（留存可能更短）
+                    meta.getIntValue("chars", content.length()),
+                    // 盘上这份的字数
+                    content.length(),
+                    from,
+                    to,
+                    content.substring(from, to),
+                    more,
+                    more ? to : -1,
+                    // 兼容基础版的字段名：老前端按 truncated 理解「这一次没读全」
+                    more,
+                    meta.getBooleanValue("outOfBand", false));
         } catch (Exception e) {
             log.warn("[SPILL] 读取外溢原文失败 id={}: {}", id, e.getMessage());
             return null;
@@ -187,7 +193,7 @@ public class ToolSpillService {
      *
      * @return {@code {tool,size,q,total,matches:[{line,offset,text}],scanned,limited}}；不存在/非本人返回 null
      */
-    public Map<String, Object> search(String id, String uid, String q) {
+    public HitlToolOutputSearchVo search(String id, String uid, String q) {
         if (q == null || q.isBlank() || id == null || !ID.matcher(id).matches()
                 || uid == null || uid.isBlank()) return null;
         Path file = dirOf(uid).resolve(id + ".txt");
@@ -202,7 +208,7 @@ public class ToolSpillService {
         }
         if (meta == null || !uid.equals(meta.getString("uid"))) return null;   // 与 read() 同一条归属判据
         String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
-        List<Map<String, Object>> hits = new ArrayList<>();
+        List<HitlToolOutputHitVo> hits = new ArrayList<>();
         int total = 0;
         long line = 0;
         int offset = 0;
@@ -214,28 +220,24 @@ public class ToolSpillService {
                 if (row.toLowerCase(java.util.Locale.ROOT).contains(needle)) {
                     total++;
                     if (hits.size() < MAX_SEARCH_HITS) {
-                        Map<String, Object> hit = new LinkedHashMap<>();
-                        hit.put("line", line);
-                        hit.put("offset", offset);
-                        hit.put("text", row.length() > MAX_HIT_CHARS ? row.substring(0, MAX_HIT_CHARS) + "…" : row);
-                        hits.add(hit);
+                        hits.add(new HitlToolOutputHitVo(line, offset,
+                                row.length() > MAX_HIT_CHARS ? row.substring(0, MAX_HIT_CHARS) + "…" : row));
                     } else {
                         limited = true;
                     }
                 }
                 offset += row.length() + 1;   // +1 = 刚读掉的那个换行
             }
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("tool", meta.getString("tool") == null ? "" : meta.getString("tool"));
-            out.put("chars", meta.getIntValue("chars", 0));
-            out.put("size", meta.getIntValue("stored", 0));
-            out.put("q", q.trim());
-            out.put("total", total);
-            out.put("lines", line);
-            out.put("matches", hits);
-            out.put("limited", limited);
-            out.put("outOfBand", meta.getBooleanValue("outOfBand", false));
-            return out;
+            return new HitlToolOutputSearchVo(
+                    meta.getString("tool") == null ? "" : meta.getString("tool"),
+                    meta.getIntValue("chars", 0),
+                    meta.getIntValue("stored", 0),
+                    q.trim(),
+                    total,
+                    line,
+                    hits,
+                    limited,
+                    meta.getBooleanValue("outOfBand", false));
         } catch (Exception e) {
             log.warn("[SPILL] 检索外溢原文失败 id={}: {}", id, e.getMessage());
             return null;
@@ -255,7 +257,7 @@ public class ToolSpillService {
      * @param count     最多给几行（上限 {@value #MAX_WINDOW_LINES}）
      * @return {@code {tool,fromLine,toLine,lines,total,totalLines,content,before}}；不存在/非本人返回 null
      */
-    public Map<String, Object> readLines(String id, String uid, int startLine, int count) {
+    public HitlToolOutputLinesVo readLines(String id, String uid, int startLine, int count) {
         if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()) return null;
         Path file = dirOf(uid).resolve(id + ".txt");
         Path metaFile = dirOf(uid).resolve(id + ".json");
@@ -279,19 +281,19 @@ public class ToolSpillService {
             totalLines = line;
             JSONObject meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
             if (meta == null || !uid.equals(meta.getString("uid"))) return null;   // 与 read()/search() 同一条归属判据
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("tool", meta.getString("tool") == null ? "" : meta.getString("tool"));
-            out.put("chars", meta.getIntValue("chars", 0));
-            out.put("size", meta.getIntValue("stored", 0));
-            out.put("fromLine", window.isEmpty() ? 0 : from);
-            out.put("toLine", window.isEmpty() ? 0 : from + window.size() - 1);
-            out.put("lines", window.size());
-            out.put("total", totalLines);
-            out.put("totalLines", totalLines);
-            out.put("content", String.join("\n", window));
-            out.put("before", want - from);   // 命中行前面垫了几行上文（前端据此高亮与「贴顶但看得见上下文」）
-            out.put("outOfBand", meta.getBooleanValue("outOfBand", false));
-            return out;
+            return new HitlToolOutputLinesVo(
+                    meta.getString("tool") == null ? "" : meta.getString("tool"),
+                    meta.getIntValue("chars", 0),
+                    meta.getIntValue("stored", 0),
+                    window.isEmpty() ? 0 : from,
+                    window.isEmpty() ? 0 : from + window.size() - 1,
+                    window.size(),
+                    totalLines,
+                    totalLines,
+                    String.join("\n", window),
+                    // 命中行前面垫了几行上文（前端据此高亮与「贴顶但看得见上下文」）
+                    want - from,
+                    meta.getBooleanValue("outOfBand", false));
         } catch (Exception e) {
             log.warn("[SPILL] 按行读回外溢原文失败 id={}: {}", id, e.getMessage());
             return null;

@@ -1,5 +1,7 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.session.SessionCompactVo;
+import com.wenqu.ai.vo.session.SessionTodosVo;
 import com.wenqu.ai.dto.ChatSessionCompactRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.sessionapi.ChatSessionStateWebService;
@@ -23,13 +25,13 @@ public class ChatSessionStateController {
     private final ChatSessionStateWebService stateWebService;
 
     @GetMapping("/session/{sessionId}/todos")
-    public ResultJson getSessionTodos(@PathVariable("sessionId") String sessionId,
+    public ResultJson<SessionTodosVo> getSessionTodos(@PathVariable("sessionId") String sessionId,
                                       @RequestParam(value = "turnId", required = false) String turnId) {
         return stateWebService.getSessionTodos(sessionId, turnId);
     }
 
     @PostMapping("/session/{sessionId}/compact")
-    public ResultJson compactSession(@PathVariable("sessionId") String sessionId,
+    public ResultJson<SessionCompactVo> compactSession(@PathVariable("sessionId") String sessionId,
                                      @RequestBody(required = false) ChatSessionCompactRequest body,
                                      HttpServletRequest httpRequest) {
         return stateWebService.compactSession(sessionId, body, httpRequest);

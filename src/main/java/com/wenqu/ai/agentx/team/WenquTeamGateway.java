@@ -2,6 +2,10 @@ package com.wenqu.ai.agentx.team;
 
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
+import com.wenqu.ai.vo.team.TeamMessageVo;
+import com.wenqu.ai.vo.team.TeamTaskEdgeVo;
+import com.wenqu.ai.vo.team.TeamTaskVo;
+import com.wenqu.ai.vo.team.TeamTasksVo;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.ChatRunBus;
 import com.wenqu.ai.service.SessionService;
@@ -266,7 +270,7 @@ public class WenquTeamGateway {
     }
 
     /** 任务图 DTO（{nodes,edges}，形状对齐原 TeamTaskService.graph，前端 TeamPanel 无需改）。 */
-    public Map<String, Object> tasks(String rootSessionId) {
+    public TeamTasksVo tasks(String rootSessionId) {
         List<TeamTask> tasks;
         try {
             tasks = client.listTasks(namespace(), teamName(rootSessionId)).block();
@@ -280,12 +284,12 @@ public class WenquTeamGateway {
             byId.put(t.taskId(), t);
             if (TeamTask.COMPLETED.equals(t.state())) completed.add(t.taskId());
         }
-        List<Map<String, Object>> nodes = new ArrayList<>();
-        List<Map<String, String>> edges = new ArrayList<>();
+        List<TeamTaskVo> nodes = new ArrayList<>();
+        List<TeamTaskEdgeVo> edges = new ArrayList<>();
         for (TeamTask t : tasks) {
             int blocked = 0;
             for (String b : t.blockedBy() == null ? List.<String>of() : t.blockedBy()) {
-                edges.add(Map.of("from", b, "to", t.taskId()));
+                edges.add(new TeamTaskEdgeVo(b, t.taskId()));
                 if (!completed.contains(b)) blocked++;
             }
             String state;
@@ -296,40 +300,24 @@ public class WenquTeamGateway {
             } else {
                 state = t.state() == null ? "PENDING" : t.state().toUpperCase();
             }
-            Map<String, Object> n = new LinkedHashMap<>();
-            n.put("id", t.taskId());
-            n.put("subject", t.subject());
-            n.put("description", t.description());
-            n.put("state", state);
-            n.put("ownerName", t.owner());
-            n.put("blockedCount", blocked);
-            n.put("result", t.result());
-            nodes.add(n);
+            nodes.add(new TeamTaskVo(t.taskId(), t.subject(), t.description(), state,
+                    t.owner(), blocked, t.result()));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("nodes", nodes);
-        out.put("edges", edges);
-        return out;
+        return new TeamTasksVo(nodes, edges);
     }
 
     /** 最近邮箱消息（跨成员聚合，给面板消息卡）。 */
-    public List<Map<String, Object>> messages(String rootSessionId, int limit) {
+    public List<TeamMessageVo> messages(String rootSessionId, int limit) {
         List<TeamMessage> msgs;
         try {
             msgs = client.listMessages(namespace(), teamName(rootSessionId), Math.max(1, limit)).block();
         } catch (RuntimeException e) {
             msgs = List.of();
         }
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<TeamMessageVo> out = new ArrayList<>();
         if (msgs == null) return out;
         for (TeamMessage m : msgs) {
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("id", m.id());
-            one.put("from", m.from());
-            one.put("to", m.to());
-            one.put("text", m.content());
-            one.put("at", "");
-            out.add(one);
+            out.add(new TeamMessageVo(m.id(), m.from(), m.to(), m.content(), ""));
         }
         return out;
     }

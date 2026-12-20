@@ -1,13 +1,13 @@
 package com.wenqu.ai.agent.team;
 
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.team.TeamTaskEventVo;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,8 +51,8 @@ public class TeamTaskEventService {
     }
 
     /** 某任务的事件序列（旧→新），形状对齐前端 {kind,detail,at}。 */
-    public List<Map<String, Object>> list(String rootSessionId, String taskId) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    public List<TeamTaskEventVo> list(String rootSessionId, String taskId) {
+        List<TeamTaskEventVo> out = new ArrayList<>();
         if (rootSessionId == null || rootSessionId.isBlank() || taskId == null || taskId.isBlank()) return out;
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(
@@ -60,13 +60,12 @@ public class TeamTaskEventService {
                             + "WHERE tenant_id=? AND root_session_id=? AND task_id=? ORDER BY id ASC",
                     tenant(), rootSessionId, taskId);
             for (Map<String, Object> r : rows) {
-                Map<String, Object> one = new LinkedHashMap<>();
-                one.put("kind", r.get("kind"));
-                one.put("detail", r.get("detail"));
                 Object at = r.get("created_at");
-                one.put("at", at instanceof LocalDateTime ldt ? ldt.format(AT)
-                        : (at == null ? "" : String.valueOf(at)));
-                out.add(one);
+                out.add(new TeamTaskEventVo(
+                        r.get("kind") == null ? null : String.valueOf(r.get("kind")),
+                        r.get("detail") == null ? null : String.valueOf(r.get("detail")),
+                        at instanceof LocalDateTime ldt ? ldt.format(AT)
+                                : (at == null ? "" : String.valueOf(at))));
             }
         } catch (Exception ignored) {
             // 读失败按空时间线处理

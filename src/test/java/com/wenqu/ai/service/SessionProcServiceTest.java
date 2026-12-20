@@ -2,6 +2,10 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.vo.session.SessionProcKillVo;
+import com.wenqu.ai.vo.session.SessionProcListVo;
+import com.wenqu.ai.vo.session.SessionProcLiveVo;
+import com.wenqu.ai.vo.session.SessionProcSideVo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -81,29 +85,22 @@ class SessionProcServiceTest {
         when(registry.call(eq("ex1"), eq("procs"), anyMap(), anyLong()))
                 .thenReturn(new ExecutorRegistry.Result(true, Map.of("procs", List.of(proc("wq1.sessA.abcdef12", SID, 42))), null, null));
 
-        Map<String, Object> out = service.list(SID, UID);
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> procs = (List<Map<String, Object>>) out.get("procs");
-        assertThat(procs).hasSize(1);
-        assertThat(procs.get(0).get("side")).isEqualTo("local");
-        assertThat(procs.get(0).get("own")).isEqualTo(true);
-        assertThat(out.get("available")).isEqualTo(true);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> sides = (Map<String, Object>) out.get("sides");
-        assertThat(((Map<?, ?>) sides.get("local")).get("available")).isEqualTo(true);
+        SessionProcListVo out = service.list(SID, UID);
+        assertThat(out.procs()).hasSize(1);
+        assertThat(out.procs().get(0).get("side")).isEqualTo("local");
+        assertThat(out.procs().get(0).get("own")).isEqualTo(true);
+        assertThat(out.available()).isTrue();
+        assertThat(out.sides().local().available()).isTrue();
     }
 
     @Test
     @DisplayName("执行器离线：local.available=false + 原因，不伪装成「没有进程」")
     void offlineIsNotSilent() {
         when(registry.online("ex1")).thenReturn(false);
-        Map<String, Object> out = service.list(SID, UID);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> sides = (Map<String, Object>) out.get("sides");
-        Map<?, ?> local = (Map<?, ?>) sides.get("local");
-        assertThat(local.get("available")).isEqualTo(false);
-        assertThat(local.get("reason")).isEqualTo("executor-offline");
-        assertThat((String) local.get("message")).contains("不在线");
+        SessionProcSideVo local = service.list(SID, UID).sides().local();
+        assertThat(local.available()).isFalse();
+        assertThat(local.reason()).isEqualTo("executor-offline");
+        assertThat(local.message()).contains("不在线");
         verify(registry, never()).call(anyString(), eq("procs"), anyMap(), anyLong());
     }
 
@@ -114,11 +111,10 @@ class SessionProcServiceTest {
         when(registry.call(eq("ex1"), eq("procs"), anyMap(), anyLong()))
                 .thenReturn(ExecutorRegistry.Result.fail("E_UNSUPPORTED", "不支持的调用：procs"));
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> local = (Map<String, Object>) ((Map<String, Object>) service.list(SID, UID).get("sides")).get("local");
-        assertThat(local.get("available")).isEqualTo(false);
-        assertThat(local.get("reason")).isEqualTo("executor-too-old");
-        assertThat((String) local.get("message")).contains("升级");
+        SessionProcSideVo local = service.list(SID, UID).sides().local();
+        assertThat(local.available()).isFalse();
+        assertThat(local.reason()).isEqualTo("executor-too-old");
+        assertThat(local.message()).contains("升级");
     }
 
     @Test
@@ -128,10 +124,9 @@ class SessionProcServiceTest {
         when(registry.online("ex1")).thenReturn(false);
         when(sandboxProcService.list(SID, UID)).thenThrow(new IllegalStateException("沙盒此刻读不到进程表"));
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> sb = (Map<String, Object>) ((Map<String, Object>) service.list(SID, UID).get("sides")).get("sandbox");
-        assertThat(sb.get("reason")).isEqualTo("error");
-        assertThat((String) sb.get("message")).contains("读不到进程表");
+        SessionProcSideVo sb = service.list(SID, UID).sides().sandbox();
+        assertThat(sb.reason()).isEqualTo("error");
+        assertThat(sb.message()).contains("读不到进程表");
     }
 
     @Test
@@ -141,8 +136,8 @@ class SessionProcServiceTest {
         when(registry.call(eq("ex1"), eq("killProc"), anyMap(), anyLong()))
                 .thenReturn(new ExecutorRegistry.Result(true, Map.of("found", true, "killed", 2, "remaining", 0), null, null));
 
-        Map<String, Object> out = service.kill(SID, UID, "local", "wq1.sessA.abcdef12");
-        assertThat(out.get("killed")).isEqualTo(2);
+        SessionProcKillVo out = service.kill(SID, UID, "local", "wq1.sessA.abcdef12");
+        assertThat(out.killed()).isEqualTo(2);
         verify(sessionService).assertOwned("sessA", UID);
     }
 
@@ -159,8 +154,8 @@ class SessionProcServiceTest {
     @DisplayName("停止沙盒进程：转交沙盒服务，不碰本机执行器")
     void killSandboxRoutes() {
         when(sandboxProcService.kill(SID, UID, "wq1.sessA.abcdef12")).thenReturn(Map.of("killed", 1, "remaining", 0));
-        Map<String, Object> out = service.kill(SID, UID, "sandbox", "wq1.sessA.abcdef12");
-        assertThat(out.get("killed")).isEqualTo(1);
+        SessionProcKillVo out = service.kill(SID, UID, "sandbox", "wq1.sessA.abcdef12");
+        assertThat(out.killed()).isEqualTo(1);
         verify(registry, never()).call(anyString(), eq("killProc"), anyMap(), anyLong());
     }
 
@@ -176,8 +171,8 @@ class SessionProcServiceTest {
         when(sandboxProcService.kill(eq(SID), eq(UID), eq("wq1.sessA.aaaaaaaa")))
                 .thenReturn(Map.of("killed", 1, "remaining", 0));
 
-        Map<String, Object> out = service.killAll(SID, UID, "sandbox");
-        assertThat(out.get("killed")).isEqualTo(1);
+        SessionProcKillVo out = service.killAll(SID, UID, "sandbox");
+        assertThat(out.killed()).isEqualTo(1);
         verify(sandboxProcService, never()).kill(eq(SID), eq(UID), eq("wq1.sessB.bbbbbbbb"));
     }
 
@@ -190,10 +185,8 @@ class SessionProcServiceTest {
         when(registry.call(eq("ex1"), eq("liveProcs"), anyMap(), anyLong()))
                 .thenReturn(new ExecutorRegistry.Result(true, Map.of("sessions", Map.of(SID, 2), "partial", false), null, null));
 
-        Map<String, Object> out = service.live(UID);
-        @SuppressWarnings("unchecked")
-        Map<String, Integer> sessions = (Map<String, Integer>) out.get("sessions");
-        assertThat(sessions.get(SID)).isEqualTo(3);
-        assertThat(out.get("partial")).isEqualTo(false);
+        SessionProcLiveVo out = service.live(UID);
+        assertThat(out.sessions().get(SID)).isEqualTo(3);
+        assertThat(out.partial()).isFalse();
     }
 }

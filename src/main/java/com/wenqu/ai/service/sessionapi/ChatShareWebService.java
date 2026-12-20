@@ -5,11 +5,13 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.service.SessionShareService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionShareEnabledVo;
+import com.wenqu.ai.vo.session.SessionShareRecordVo;
+import com.wenqu.ai.vo.session.SessionShareVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
 
 /** 会话分享：列表、按会话停用/清除记录、查询/开启/停止。 */
 @Service
@@ -18,11 +20,11 @@ public class ChatShareWebService {
     private final SessionShareService sessionShareService;
     private final SessionService sessionService;
 
-    public ResultJson listMySessionShares() {
+    public ResultJson<List<SessionShareRecordVo>> listMySessionShares() {
         return ResultJson.ok(sessionShareService.listMine(RequestUser.uid()));
     }
 
-    public ResultJson stopShareBySession(String sessionId) {
+    public ResultJson<String> stopShareBySession(String sessionId) {
         String uid = RequestUser.uid();
         var share = sessionShareService.get(sessionId);
         if (share == null || !uid.equals(share.getCreatedBy())) {
@@ -32,7 +34,7 @@ public class ChatShareWebService {
         return ResultJson.ok("已停止分享");
     }
 
-    public ResultJson purgeShareRecord(String sessionId) {
+    public ResultJson<String> purgeShareRecord(String sessionId) {
         var share = sessionShareService.get(sessionId);
         if (share == null || !RequestUser.uid().equals(share.getCreatedBy())) {
             throw new BizException(404, "分享记录不存在");
@@ -44,28 +46,24 @@ public class ChatShareWebService {
         return ResultJson.ok("记录已清除");
     }
 
-    public ResultJson getSessionShare(String sessionId) {
+    public ResultJson<SessionShareVo> getSessionShare(String sessionId) {
         sessionService.assertOwned(sessionId, RequestUser.uid());
         var s = sessionShareService.get(sessionId);
         boolean on = s != null && s.getEnabled() != null && s.getEnabled() == 1;
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("enabled", on);
-        out.put("token", on ? s.getToken() : "");
-        out.put("visitCount", s == null || s.getVisitCount() == null ? 0 : s.getVisitCount());
-        out.put("lastVisitAt", s == null ? null : s.getLastVisitAt());
-        return ResultJson.ok(out);
+        return ResultJson.ok(new SessionShareVo(
+                on,
+                on ? s.getToken() : "",
+                s == null || s.getVisitCount() == null ? 0 : s.getVisitCount(),
+                s == null ? null : s.getLastVisitAt()));
     }
 
-    public ResultJson enableSessionShare(String sessionId) {
+    public ResultJson<SessionShareEnabledVo> enableSessionShare(String sessionId) {
         sessionService.assertOwned(sessionId, RequestUser.uid());
         var s = sessionShareService.enable(sessionId, RequestUser.uid());
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("enabled", true);
-        out.put("token", s.getToken());
-        return ResultJson.ok(out, "分享链接已生成");
+        return ResultJson.ok(new SessionShareEnabledVo(true, s.getToken()), "分享链接已生成");
     }
 
-    public ResultJson disableSessionShare(String sessionId) {
+    public ResultJson<String> disableSessionShare(String sessionId) {
         sessionService.assertOwned(sessionId, RequestUser.uid());
         sessionShareService.disable(sessionId);
         return ResultJson.ok("已停止分享");

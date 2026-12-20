@@ -20,8 +20,8 @@ import org.springframework.stereotype.Service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.wenqu.ai.vo.share.AgentShareInfoVo;
+import com.wenqu.ai.vo.share.ShareSessionPageVo;
 
 /** 分享页公开信息、会话只读分享与分享产物下载。 */
 @Service
@@ -34,38 +34,33 @@ public class SharePortalService {
     private final ConfigService configService;
     private final AuditService audit;
 
-    public ResultJson sharedSession(String token, HttpServletRequest request) {
+    public ResultJson<ShareSessionPageVo> sharedSession(String token, HttpServletRequest request) {
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         var share = sessionShareService.resolvePublic(token);
         if (share == null) {
             throw new BizException(404, "分享链接无效或已停止访问");
         }
-        return guard.inOwnerTenant(share.getCreatedBy(), () -> {
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("title", sessionShareService.sessionTitle(share.getSessionId()));
-            out.put("sharedAt", share.getCreateTime());
-            out.put("messages", sessionShareService.publicHistory(share.getSessionId()));
-            return ResultJson.ok(out);
-        });
+        return guard.inOwnerTenant(share.getCreatedBy(), () -> ResultJson.ok(new ShareSessionPageVo(
+                sessionShareService.sessionTitle(share.getSessionId()),
+                share.getCreateTime(),
+                sessionShareService.publicHistory(share.getSessionId()))));
     }
 
-    public ResultJson info(String token, HttpServletRequest request) {
+    public ResultJson<AgentShareInfoVo> info(String token, HttpServletRequest request) {
         rateLimitService.checkRateLimit("share-read", "ip:" + guard.clientIp(request));
         var ctx = agentShareService.resolveGuest(token);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("name", ctx.agent().getName() == null ? "" : ctx.agent().getName());
-        out.put("description", ctx.agent().getDescription() == null ? "" : ctx.agent().getDescription());
-        out.put("icon", ctx.agent().getIcon() == null ? "" : ctx.agent().getIcon());
-        out.put("isBuiltin", ctx.agent().getIsBuiltin() != null && ctx.agent().getIsBuiltin() == 1);
-        out.put("guestImages", AgentShareService.guestImagesOn(ctx.share()));
-        out.put("guestFiles", AgentShareService.guestFilesOn(ctx.share()));
-        out.put("maxImages", Math.max(1, ConfigDefaults.CHAT_MAX_IMAGES_PER_MESSAGE));
-        out.put("maxImageMb", Math.max(1, ConfigDefaults.CHAT_MAX_IMAGE_MB));
-        out.put("maxAttachments", Math.max(1,
-                configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENTS_PER_MESSAGE, 5)));
-        out.put("maxAttachmentMb", Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENT_MB, 15)));
-        out.put("maxQuestionChars", Math.max(200, ConfigDefaults.CHAT_MAX_QUESTION_CHARS));
-        return ResultJson.ok(out);
+        return ResultJson.ok(new AgentShareInfoVo(
+                ctx.agent().getName() == null ? "" : ctx.agent().getName(),
+                ctx.agent().getDescription() == null ? "" : ctx.agent().getDescription(),
+                ctx.agent().getIcon() == null ? "" : ctx.agent().getIcon(),
+                ctx.agent().getIsBuiltin() != null && ctx.agent().getIsBuiltin() == 1,
+                AgentShareService.guestImagesOn(ctx.share()),
+                AgentShareService.guestFilesOn(ctx.share()),
+                Math.max(1, ConfigDefaults.CHAT_MAX_IMAGES_PER_MESSAGE),
+                Math.max(1, ConfigDefaults.CHAT_MAX_IMAGE_MB),
+                Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENTS_PER_MESSAGE, 5)),
+                Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENT_MB, 15)),
+                Math.max(200, ConfigDefaults.CHAT_MAX_QUESTION_CHARS)));
     }
 
     public ResponseEntity<Resource> downloadArtifact(String token, int seq, HttpServletRequest request) {

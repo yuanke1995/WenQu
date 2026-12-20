@@ -4,6 +4,7 @@ import com.wenqu.ai.agent.chat.ChatRequestValidator;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,7 @@ public class ChatReconnectWebService {
     private final ChatRunRuntime runtime;
     private final ChatRequestValidator validator;
 
-    public ResultJson chatRunStatus(String sessionId) {
+    public ResultJson<ChatRunStatusVo> chatRunStatus(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
         return ResultJson.ok(runtime.runStatus(sessionId.trim(), RequestUser.uid()));
     }

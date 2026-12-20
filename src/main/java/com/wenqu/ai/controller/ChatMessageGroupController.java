@@ -1,5 +1,7 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.chat.KnowledgeDetailVo;
+import com.wenqu.ai.vo.chat.MessageGroupMutationVo;
 import com.wenqu.ai.dto.MessageGroupSwitchRequest;
 import com.wenqu.ai.dto.MessageGroupUndoRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -30,26 +32,26 @@ public class ChatMessageGroupController {
     private final ChatMessageGroupWebService webService;
 
     @GetMapping("/knowledge/{knowledgeId}")
-    public ResultJson knowledgeDetail(
+    public ResultJson<KnowledgeDetailVo> knowledgeDetail(
             @Parameter(description = "知识块 ID") @PathVariable("knowledgeId") String knowledgeId) {
         return webService.knowledgeDetail(knowledgeId);
     }
 
     @DeleteMapping("/message-group/{assistantMessageId}")
-    public ResultJson deleteMessageGroup(
+    public ResultJson<String> deleteMessageGroup(
             @Parameter(description = "该轮回答（assistant 消息）ID") @PathVariable("assistantMessageId") String assistantMessageId) {
         return webService.deleteMessageGroup(assistantMessageId);
     }
 
     @PostMapping("/message-group/switch")
-    public ResultJson switchMessageVariant(
+    public ResultJson<MessageGroupMutationVo> switchMessageVariant(
             @Parameter(description = "{\"messageId\": \"当前版本的消息 ID\", \"delta\": -1 或 1}")
             @RequestBody MessageGroupSwitchRequest body) {
         return webService.switchMessageVariant(body);
     }
 
     @PostMapping("/message-group/undo")
-    public ResultJson undoDeleteMessageGroup(
+    public ResultJson<MessageGroupMutationVo> undoDeleteMessageGroup(
             @Parameter(description = "{\"messageId\": \"该轮回答（assistant 消息）ID\"}")
             @RequestBody MessageGroupUndoRequest body) {
         return webService.undoDeleteMessageGroup(body);

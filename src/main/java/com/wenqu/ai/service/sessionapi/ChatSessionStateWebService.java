@@ -12,11 +12,12 @@ import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.service.TodoBridge;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionCompactVo;
+import com.wenqu.ai.vo.session.SessionTodosVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /** 会话运行态：待办清单与上下文压缩。 */
@@ -30,10 +31,9 @@ public class ChatSessionStateWebService {
     private final SessionService sessionService;
     private final RateLimitService rateLimitService;
 
-    public ResultJson getSessionTodos(String sessionId, String turnId) {
+    public ResultJson<SessionTodosVo> getSessionTodos(String sessionId, String turnId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(sessionId, uid);
-        Map<String, Object> out = new HashMap<>();
         String doc;
         if (turnId != null && !turnId.isBlank()) {
             doc = sessionEvents.latestTodoOfTurn(sessionId, uid, turnId.trim());
@@ -43,11 +43,21 @@ public class ChatSessionStateWebService {
                 doc = sessionService.todosOf(sessionId);
             }
         }
-        out.put("todos", doc == null || doc.isBlank() ? null : JSON.parse(doc));
-        return ResultJson.ok(out);
+        return ResultJson.ok(new SessionTodosVo(doc == null || doc.isBlank() ? null : JSON.parse(doc)));
     }
 
-    public ResultJson compactSession(String sessionId, ChatSessionCompactRequest body, HttpServletRequest httpRequest) {
+    /** 框架压缩回包 → 视图（scheduled=true 时只有前两键有值，其余按不出现处理）。 */
+    private static SessionCompactVo compactVo(Map<String, Object> r) {
+        return new SessionCompactVo(
+                Boolean.TRUE.equals(r.get("scheduled")),
+                r.get("compressedTurns") instanceof Number n1 ? n1.intValue() : 0,
+                r.get("freedTokens") instanceof Number n2 ? n2.intValue() : null,
+                r.get("summary") instanceof String sm ? sm : null,
+                r.get("summaryTokens") instanceof Number n3 ? n3.intValue() : null);
+    }
+
+    public ResultJson<SessionCompactVo> compactSession(String sessionId, ChatSessionCompactRequest body,
+                                                       HttpServletRequest httpRequest) {
         String userId = RequestUser.uid();
         sessionService.assertOwned(sessionId, userId);
         rateLimitService.checkRateLimit("chat", RequestUser.SYSTEM.equals(userId)
@@ -61,12 +71,11 @@ public class ChatSessionStateWebService {
         }
         try {
             Map<String, Object> r = frameworkSessions.compactNow(userId, sessionId, instruction);
-            boolean scheduled = Boolean.TRUE.equals(r.get("scheduled"));
-            if (r.get("summary") instanceof String summary && !summary.isBlank()) {
-                sessionService.updateHistorySummary(sessionId, summary,
-                        r.get("compressedTurns") instanceof Number n ? n.longValue() : 0L);
+            SessionCompactVo vo = compactVo(r);
+            if (vo.summary() != null && !vo.summary().isBlank()) {
+                sessionService.updateHistorySummary(sessionId, vo.summary(), vo.compressedTurns());
             }
-            return ResultJson.ok(r, scheduled ? "已排到下一次提问前压缩" : "压缩完成");
+            return ResultJson.ok(vo, vo.scheduled() ? "已排到下一次提问前压缩" : "压缩完成");
         } finally {
             runtime.endTurnMutex(sessionId);
         }

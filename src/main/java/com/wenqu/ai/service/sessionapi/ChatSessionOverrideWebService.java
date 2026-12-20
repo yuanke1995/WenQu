@@ -8,12 +8,10 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionModelVo;
+import com.wenqu.ai.vo.session.SessionPermissionVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /** 会话级覆盖项：模型选择与权限档。 */
 @Service
@@ -23,19 +21,16 @@ public class ChatSessionOverrideWebService {
     private final SessionService sessionService;
     private final ModelRegistryService modelRegistryService;
 
-    public ResultJson getSessionModel(String sessionId) {
+    public ResultJson<SessionModelVo> getSessionModel(String sessionId) {
         sessionService.assertOwned(sessionId, RequestUser.uid());
         String model = sessionService.sessionModelOf(sessionId);
         String issue = model.isBlank() ? ""
                 : modelRegistryService.issueText(modelRegistryService
                         .referenceUsability(model, null, null, false).issue());
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("model", model);
-        data.put("modelIssue", issue);
-        return ResultJson.ok(data);
+        return ResultJson.ok(new SessionModelVo(model, issue));
     }
 
-    public ResultJson setSessionModel(String sessionId, ChatSessionModelRequest body) {
+    public ResultJson<String> setSessionModel(String sessionId, ChatSessionModelRequest body) {
         String userId = RequestUser.uid();
         if (body != null && body.isModelPresent()) {
             String model = body.getModel() == null ? "" : String.valueOf(body.getModel()).trim();
@@ -50,13 +45,11 @@ public class ChatSessionOverrideWebService {
         return ResultJson.ok("操作成功");
     }
 
-    public ResultJson setSessionPermission(String sessionId, ChatSessionPermissionRequest body) {
+    public ResultJson<SessionPermissionVo> setSessionPermission(String sessionId, ChatSessionPermissionRequest body) {
         Object raw = body == null ? null : body.getPreset();
         String applied = sessionService.setPermissionPreset(RequestUser.uid(), sessionId,
                 raw == null ? "" : String.valueOf(raw));
         sessionToolGrants.clearForSession(RequestUser.uid(), sessionId);
-        Map<String, Object> out = new HashMap<>();
-        out.put("permissionPreset", applied == null ? "" : applied);
-        return ResultJson.ok(out);
+        return ResultJson.ok(new SessionPermissionVo(applied == null ? "" : applied));
     }
 }

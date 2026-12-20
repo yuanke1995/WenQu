@@ -4,6 +4,8 @@ import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.chat.SteerQueueHooks;
 import com.wenqu.ai.model.SteerItem;
+import com.wenqu.ai.vo.chat.SteerItemVo;
+import com.wenqu.ai.vo.chat.SteerNowVo;
 import com.wenqu.ai.mapper.SteerItemMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,7 +52,7 @@ public class SteerQueueService implements SteerQueueHooks {
     }
 
     /** 入队：只落库，不发请求。图片按原始 data URL 存、附件按元信息存，排队期间刷新也能恢复并在送达时进模型。 */
-    public Map<String, Object> enqueue(String sessionId, String userId, String text, List<String> images,
+    public SteerItemVo enqueue(String sessionId, String userId, String text, List<String> images,
                                        List<com.wenqu.ai.dto.ChatRequest.Attachment> attachments) {
         sessions.assertOwned(sessionId, userId);
         String clean = text == null ? "" : text.strip();
@@ -77,9 +79,9 @@ public class SteerQueueService implements SteerQueueHooks {
     }
 
     /** 队列投影（刷新/换设备恢复）：还在排队与已送出等听到的都回。 */
-    public List<Map<String, Object>> list(String sessionId, String userId) {
+    public List<SteerItemVo> list(String sessionId, String userId) {
         sessions.assertOwned(sessionId, userId);
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<SteerItemVo> out = new ArrayList<>();
         for (SteerItem it : mapper.pendingOf(sessionId)) {
             if (userId.equals(it.getUserId())) out.add(view(it));
         }
@@ -87,20 +89,17 @@ public class SteerQueueService implements SteerQueueHooks {
     }
 
     /** 立即发送：抢这一行再送；送不进去退回排队并把原因写在行上（界面看得见，不静默吞）。 */
-    public Map<String, Object> steerNow(String sessionId, String userId, String itemId) {
+    public SteerNowVo steerNow(String sessionId, String userId, String itemId) {
         sessions.assertOwned(sessionId, userId);
         SteerItem item = itemId == null ? null : mapper.byId(itemId);
         if (item == null || !sessionId.equals(item.getSessionId()) || !userId.equals(item.getUserId())) {
-            return Map.of("accepted", false, "reason", "notFound");
+            return new SteerNowVo(false, "notFound", null);
         }
         if (!"PENDING".equals(item.getStatus())) {
-            return Map.of("accepted", false, "reason", "notPending", "status", item.getStatus());
+            return new SteerNowVo(false, "notPending", item.getStatus());
         }
         boolean sent = deliver(item, userId);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("accepted", sent);
-        out.put("reason", sent ? "" : "noLiveRun");
-        return out;
+        return new SteerNowVo(sent, sent ? "" : "noLiveRun", null);
     }
 
     /** 丢弃：只允许丢还在排队的项（已送出的等模型听到，不能假装撤回）。 */
@@ -219,17 +218,16 @@ public class SteerQueueService implements SteerQueueHooks {
         return s.length() > 190 ? s.substring(0, 190) : s;
     }
 
-    private static Map<String, Object> view(SteerItem it) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", it.getId());
-        m.put("text", it.getText());
-        m.put("images", imagesOf(it));
-        m.put("attachments", attachmentsMetaOf(it));
-        m.put("status", it.getStatus());
-        m.put("attempts", it.getAttempts() == null ? 0 : it.getAttempts());
-        m.put("lastError", it.getLastError() == null ? "" : it.getLastError());
-        m.put("createdAt", it.getCreatedAt() == null ? 0L : it.getCreatedAt().toInstant(java.time.ZoneOffset.UTC).toEpochMilli());
-        return m;
+    private static SteerItemVo view(SteerItem it) {
+        return new SteerItemVo(
+                it.getId(),
+                it.getText(),
+                imagesOf(it),
+                attachmentsMetaOf(it),
+                it.getStatus(),
+                it.getAttempts() == null ? 0 : it.getAttempts(),
+                it.getLastError() == null ? "" : it.getLastError(),
+                it.getCreatedAt() == null ? 0L : it.getCreatedAt().toInstant(java.time.ZoneOffset.UTC).toEpochMilli());
     }
 
     /** 投影里的附件元信息（原样回）：前端队列条目要按它显示「+N 个附件」并在取回后能重发。 */

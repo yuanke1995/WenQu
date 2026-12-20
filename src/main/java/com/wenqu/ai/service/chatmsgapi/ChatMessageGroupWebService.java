@@ -12,6 +12,8 @@ import com.wenqu.ai.model.Message;
 import com.wenqu.ai.service.ImageUrlSigner;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.chat.KnowledgeDetailVo;
+import com.wenqu.ai.vo.chat.MessageGroupMutationVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -29,25 +31,24 @@ public class ChatMessageGroupWebService {
     private final KnowledgeMapper knowledgeMapper;
     private final MessageMapper messageMapper;
 
-    public ResultJson knowledgeDetail(String knowledgeId) {
+    public ResultJson<KnowledgeDetailVo> knowledgeDetail(String knowledgeId) {
         Knowledge k = knowledgeMapper.selectById(knowledgeId);
         if (k == null) {
             return ResultJson.error(404, "知识块不存在");
         }
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", k.getId());
-        m.put("docId", k.getDocId());
-        m.put("title", k.getTitle());
-        m.put("titlePath", k.getTitlePath());
-        m.put("content", k.getContent());
-        m.put("chunkIndex", k.getChunkIndex());
         List<String> kImgs = (k.getImages() == null || k.getImages().isBlank())
                 ? List.of() : JSON.parseArray(k.getImages(), String.class);
-        m.put("images", imageUrlSigner.signUrls(kImgs));
-        return ResultJson.ok(m);
+        return ResultJson.ok(new KnowledgeDetailVo(
+                k.getId(),
+                k.getDocId(),
+                k.getTitle(),
+                k.getTitlePath(),
+                k.getContent(),
+                k.getChunkIndex(),
+                imageUrlSigner.signUrls(kImgs)));
     }
 
-    public ResultJson deleteMessageGroup(String assistantMessageId) {
+    public ResultJson<String> deleteMessageGroup(String assistantMessageId) {
         Message assistant = messageMapper.selectById(assistantMessageId);
         if (assistant == null) throw new BizException(404, "消息不存在");
         sessionService.assertOwned(assistant.getSessionId(), RequestUser.uid());
@@ -56,7 +57,7 @@ public class ChatMessageGroupWebService {
         return ResultJson.ok("已删除该轮对话");
     }
 
-    public ResultJson switchMessageVariant(MessageGroupSwitchRequest body) {
+    public ResultJson<MessageGroupMutationVo> switchMessageVariant(MessageGroupSwitchRequest body) {
         String messageId = body == null || body.getMessageId() == null
                 ? "" : String.valueOf(body.getMessageId()).trim();
         if (messageId.isEmpty()) throw new BizException("缺少 messageId");
@@ -66,10 +67,10 @@ public class ChatMessageGroupWebService {
         if (m == null) throw new BizException(404, "消息不存在");
         sessionService.assertOwned(m.getSessionId(), RequestUser.uid());
         int restored = sessionService.switchVariant(m.getSessionId(), messageId, delta);
-        return ResultJson.ok(Map.of("restored", restored), restored > 0 ? "已切换版本" : "已是该版本");
+        return ResultJson.ok(new MessageGroupMutationVo(restored), restored > 0 ? "已切换版本" : "已是该版本");
     }
 
-    public ResultJson undoDeleteMessageGroup(MessageGroupUndoRequest body) {
+    public ResultJson<MessageGroupMutationVo> undoDeleteMessageGroup(MessageGroupUndoRequest body) {
         String messageId = body == null || body.getMessageId() == null
                 ? null : String.valueOf(body.getMessageId());
         if (messageId == null || messageId.isBlank()) throw new BizException("缺少 messageId");
@@ -78,7 +79,7 @@ public class ChatMessageGroupWebService {
         sessionService.assertOwned(assistant.getSessionId(), RequestUser.uid());
         int restored = sessionService.undoDeleteRound(assistant.getSessionId(), messageId);
         if (restored == 0) throw new BizException(410, "已过撤销期，无法恢复");
-        return ResultJson.ok(Map.of("restored", restored), "已恢复该轮对话");
+        return ResultJson.ok(new MessageGroupMutationVo(restored), "已恢复该轮对话");
     }
 
     private static int parseDelta(Object d) {

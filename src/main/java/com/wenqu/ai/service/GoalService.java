@@ -36,6 +36,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
+import com.wenqu.ai.vo.goal.GoalEventVo;
+import com.wenqu.ai.vo.goal.GoalPendingVo;
+import com.wenqu.ai.vo.goal.GoalVo;
+
 /**
  * 目标模式的任务运行时（问渠这一侧的全部「目标」控制面）。
  *
@@ -964,33 +968,32 @@ public class GoalService {
         return GoalTexts.normalize(goalId == null ? null : goalMapper.selectById(goalId));
     }
 
-    /** 当前目标（恢复端点用）：形状 {@code {goal: 视图|null}}。 */
-    public Map<String, Object> pending(String sessionId, String uid) {
+    /** 当前目标（恢复端点用）。 */
+    public GoalPendingVo pending(String sessionId, String uid) {
         return viewAssembler.pending(sessionId, currentGoal(sessionId));
     }
 
     /** 目标过程账本（按 goal_id 聚合；过程面板深链/断线增量用）。 */
-    public List<Map<String, Object>> goalEvents(String sessionId, String userId, String goalId) {
+    public List<GoalEventVo> goalEvents(String sessionId, String userId, String goalId) {
         return goalEvents(sessionId, userId, goalId, 0);
     }
 
-    public List<Map<String, Object>> goalEvents(String sessionId, String userId, String goalId, long afterId) {
+    public List<GoalEventVo> goalEvents(String sessionId, String userId, String goalId, long afterId) {
         List<SessionEvent> rows = sessionEventService.listByGoalAfter(sessionId, userId, goalId, afterId, 0);
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<GoalEventVo> out = new ArrayList<>();
         for (SessionEvent e : rows) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", e.getId());
-            m.put("type", e.getType());
-            m.put("turnId", e.getTurnId());
-            m.put("payload", e.getPayload());
-            m.put("at", e.getCreatedAt() == null ? null : e.getCreatedAt().toString());
-            out.add(m);
+            out.add(new GoalEventVo(
+                    e.getId(),
+                    e.getType(),
+                    e.getTurnId(),
+                    e.getPayload(),
+                    e.getCreatedAt() == null ? null : e.getCreatedAt().toString()));
         }
         return out;
     }
 
     /** 前端视图模型（右栏、目标条、deep_state 帧共用同一份，实现见 {@link GoalViewAssembler}）。 */
-    public Map<String, Object> view(Goal goal) {
+    public GoalVo view(Goal goal) {
         return viewAssembler.view(goal);
     }
 

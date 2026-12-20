@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.chat.ChatStopTurnVo;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.dto.ChatStopRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -52,7 +53,7 @@ public class ChatRunController {
             + "返回 stopped=false。")
     @Permission("chat:use")
     @PostMapping("/chat/stop")
-    public ResultJson stopChatTurn(@RequestBody ChatStopRequest body) {
+    public ResultJson<ChatStopTurnVo> stopChatTurn(@RequestBody ChatStopRequest body) {
         return runWebService.stopChatTurn(body);
     }
 }

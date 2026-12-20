@@ -1,5 +1,13 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.vo.hitl.HitlApprovalRecordVo;
+import com.wenqu.ai.vo.hitl.HitlApprovalResultVo;
+import com.wenqu.ai.vo.hitl.HitlAskAnswerResultVo;
+import com.wenqu.ai.vo.hitl.HitlAskCardsVo;
+import com.wenqu.ai.vo.hitl.HitlPlanCardsVo;
+import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalsVo;
+import com.wenqu.ai.vo.hitl.HitlToolOutputSearchVo;
 import com.wenqu.ai.dto.HitlApprovalRequest;
 import com.wenqu.ai.dto.HitlAskRequest;
 import com.wenqu.ai.dto.HitlPlanApprovalRequest;
@@ -39,7 +47,7 @@ public class ChatHitlController {
             + "（按工具名放行，不过期到别的工具/别的会话）")
     @Permission("chat:approve")
     @PostMapping("/tool-approval/{approvalId}")
-    public ResultJson resolveToolApproval(
+    public ResultJson<HitlApprovalResultVo> resolveToolApproval(
             @Parameter(description = "审批请求 ID（approval_required 事件下发）") @PathVariable("approvalId") String approvalId,
             @RequestBody HitlApprovalRequest body) {
         return hitlWebService.resolveToolApproval(approvalId, body);
@@ -49,14 +57,14 @@ public class ChatHitlController {
             "不存在/非本人返回 null。内存态可能已失效（进程重启/超时），此时记录状态为终态，卡片提示已处理。")
     @Permission("chat:approve")
     @GetMapping("/tool-approval/pending")
-    public ResultJson listPendingToolApprovals(
+    public ResultJson<HitlToolApprovalsVo> listPendingToolApprovals(
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return hitlWebService.listPendingToolApprovals(sessionId);
     }
 
     @Permission("chat:approve")
     @GetMapping("/tool-approval/{approvalId}")
-    public ResultJson getToolApproval(
+    public ResultJson<HitlApprovalRecordVo> getToolApproval(
             @Parameter(description = "审批请求 ID") @PathVariable("approvalId") String approvalId) {
         return hitlWebService.getToolApproval(approvalId);
     }
@@ -70,7 +78,7 @@ public class ChatHitlController {
             + "由客户端把整批答案作为一条用户消息送进会话。")
     @Permission("chat:approve")
     @PostMapping("/ask-user/{askId}")
-    public ResultJson answerAgentAsk(
+    public ResultJson<HitlAskAnswerResultVo> answerAgentAsk(
             @Parameter(description = "提问 ID（ask_user 事件下发）") @PathVariable("askId") String askId,
             @RequestBody HitlAskRequest body) {
         return hitlWebService.answerAgentAsk(askId, body);
@@ -81,7 +89,7 @@ public class ChatHitlController {
             + "remainingMs,createdAt,expired,live}；live=false 表示唤醒句柄已不在（进程重启），作答送不到模型。")
     @Permission("chat:approve")
     @GetMapping("/ask-user/pending")
-    public ResultJson listPendingAsks(
+    public ResultJson<HitlAskCardsVo> listPendingAsks(
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return hitlWebService.listPendingAsks(sessionId);
     }
@@ -94,7 +102,7 @@ public class ChatHitlController {
             + "归属只认发起人本人（目录按 uid 哈希 + meta 二次校验），非本人/已过期清理/未开启外溢一律报错而不是回空壳。")
     @Permission("chat:tool-output")
     @GetMapping("/tool-output/{spillId}")
-    public ResultJson getToolOutput(
+    public ResultJson<?> getToolOutput(
             @Parameter(description = "外溢标识（工具卡片 spillId / argsSpillId）") @PathVariable("spillId") String spillId,
             @Parameter(description = "从第几个字符开始读（默认 0）") @RequestParam(value = "offset", defaultValue = "0") Integer offset,
             @Parameter(description = "本次最多读多少字符（默认与上限同为 512K）") @RequestParam(value = "limit", required = false) Integer limit,
@@ -108,7 +116,7 @@ public class ChatHitlController {
             + "「那句报错在 300 万字的日志里」永远筛不到——这条补齐「搜到 → 跳到那一段」。归属判据与读回同一条。")
     @Permission("chat:tool-output")
     @GetMapping("/tool-output/{spillId}/search")
-    public ResultJson searchToolOutput(
+    public ResultJson<HitlToolOutputSearchVo> searchToolOutput(
             @Parameter(description = "外溢标识") @PathVariable("spillId") String spillId,
             @Parameter(description = "关键字（整行包含匹配，忽略大小写）") @RequestParam("q") String q) {
         return hitlWebService.searchToolOutput(spillId, q);
@@ -120,7 +128,7 @@ public class ChatHitlController {
             + "账本只服务事后回看与审计，不参与模型输入；正文与逐字增量不在这里（那些随消息落库）。")
     @Permission("session:read")
     @GetMapping("/session/{sessionId}/events")
-    public ResultJson listSessionEvents(
+    public ResultJson<HitlSessionEventsVo> listSessionEvents(
             @Parameter(description = "会话 ID") @PathVariable("sessionId") String sessionId,
             @Parameter(description = "最多返回几轮（默认 5，上限 20；带 turn 时无效）") @RequestParam(value = "turns", required = false) Integer turns,
             @Parameter(description = "只看这一轮（消息行的 turnId；留空=按会话分轮列出）") @RequestParam(value = "turn", required = false) String turn) {
@@ -137,7 +145,7 @@ public class ChatHitlController {
             + "刷新/换设备后仍可经 /deep/plan-approval/pending 取回卡片（含版本链）继续裁决。")
     @Permission("chat:approve")
     @PostMapping("/deep/plan-approval/{planApprovalId}")
-    public ResultJson resolvePlanApproval(
+    public ResultJson<String> resolvePlanApproval(
             @Parameter(description = "计划批准 ID（deep_plan_approval 事件下发）") @PathVariable("planApprovalId") String planApprovalId,
             @RequestBody HitlPlanApprovalRequest body) {
         return hitlWebService.resolvePlanApproval(planApprovalId, body);
@@ -149,7 +157,7 @@ public class ChatHitlController {
             + "（进程重启），批准送不到模型。")
     @Permission("chat:approve")
     @GetMapping("/deep/plan-approval/pending")
-    public ResultJson listPendingPlans(
+    public ResultJson<HitlPlanCardsVo> listPendingPlans(
             @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return hitlWebService.listPendingPlans(sessionId);
     }
