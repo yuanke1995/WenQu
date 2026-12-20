@@ -209,7 +209,7 @@
 - [x] Checkstyle 校准：响应 VO 包（`com.wenqu.ai.vo.*`）加入 `ClassFanOutComplexity.excludedPackages`。理由：该指标量的是「协作者数量」，record 数据载体无行为；若计入，任何做响应 VO 化的服务都会被迫加文件级白名单，等于用闸门惩罚正确做法。同时记录 Checkstyle 9.3 的 `excludedPackages` **不递归**、必须逐个子包列出的坑。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 43 个响应快照（空库总览/集合/用例/运行/报告/治理、生成评估集、用例增删改导入导出、差评回流、异步运行启动、run-auto、答案评测、同步运行、各类错误分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R07 [P1] 智能体评测域 ✅ 已完成 2026-12-20（`PENDING`）
+### R07 [P1] 智能体评测域 ✅ 已完成 2026-12-20（`51c35dd6`）
 - [x] 范围：`AgentEvalController` 13 端点（全裸 ResultJson）；`AgentEvalService`(12 Map 方法) 及 `AgentEvalScorer` 响应面。
 - [x] VO：`AgentEvalSuiteVo`、`AgentEvalCaseVo`、`AgentEvalRunVo`、`AgentEvalRunDetailVo`、`AgentEvalResultVo`、`AgentEvalGateVo`、`AgentEvalCompareVo`、`AgentEvalSummaryVo`、`AgentEvalGenerateVo`。
 - [x] 验收：suite/读写用例/生成/运行/取消/基线/对比/门禁全链。
