@@ -15,6 +15,15 @@ import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalCaseMutationVo;
+import com.wenqu.ai.vo.eval.EvalCaseRowVo;
+import com.wenqu.ai.vo.eval.EvalExpectedTitleVo;
+import com.wenqu.ai.vo.eval.EvalExportCaseVo;
+import com.wenqu.ai.vo.eval.EvalExportCasesVo;
+import com.wenqu.ai.vo.eval.EvalGenerateResultVo;
+import com.wenqu.ai.vo.eval.EvalRegressionItemVo;
+import com.wenqu.ai.vo.eval.EvalSetDetailVo;
+import com.wenqu.ai.vo.eval.EvalSetVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -91,14 +100,9 @@ public class RetrievalEvalCatalogService {
     }
 
     /** 评估集详情：用例 + 期望块标题 + 失效标签 + 质量分。 */
-    public Map<String, Object> detail(RetrievalEvalSet set, boolean withCases) {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public EvalSetDetailVo detail(RetrievalEvalSet set, boolean withCases) {
         if (set == null) {
-            out.put("set", null);
-            out.put("cases", List.of());
-            out.put("caseCount", 0);
-            out.put("qualityScore", 0);
-            return out;
+            return new EvalSetDetailVo(null, List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
         List<RetrievalEvalCase> cases = casesOf(set.getId(), null);
         Set<String> allExpected = new HashSet<>();
@@ -119,23 +123,23 @@ public class RetrievalEvalCatalogService {
             if (!ids.isEmpty()) withExpected++;
             stale += (int) ids.stream().filter(id -> !existing.contains(id)).count();
         }
-        out.put("set", set);
-        if (withCases) out.put("cases", caseRows(cases, null));
-        out.put("caseCount", cases.size());
-        out.put("verifiedCount", verified);
-        out.put("confirmedCount", confirmed);
-        out.put("runnableCount", runnable);
-        out.put("evaluableCount", evaluable);
-        out.put("reviewCount", Math.max(0, cases.size() - confirmed));
-        out.put("weakCount", Math.max(0, cases.size() - verified));
-        out.put("withExpectedCount", withExpected);
-        out.put("staleExpected", stale);
-        out.put("qualityScore", RetrievalEvalMetrics.qualityScore(cases.size(), verified, withExpected, stale));
-        return out;
+        return new EvalSetDetailVo(
+                EvalSetVo.from(set),
+                withCases ? caseRows(cases, null) : null,
+                cases.size(),
+                verified,
+                confirmed,
+                runnable,
+                evaluable,
+                Math.max(0, cases.size() - confirmed),
+                Math.max(0, cases.size() - verified),
+                withExpected,
+                stale,
+                RetrievalEvalMetrics.qualityScore(cases.size(), verified, withExpected, stale));
     }
 
     /** 用例行（联表标题、失效标记、质量标记）。 */
-    public List<Map<String, Object>> caseRows(List<RetrievalEvalCase> cases, Map<String, Map<String, Object>> lastMetrics) {
+    public List<EvalCaseRowVo> caseRows(List<RetrievalEvalCase> cases, Map<String, Map<String, Object>> lastMetrics) {
         Map<String, String> titles = new HashMap<>();
         Map<String, String> docNames = new HashMap<>();
         Set<String> kbIds = new LinkedHashSet<>();
@@ -147,54 +151,52 @@ public class RetrievalEvalCatalogService {
         fillTitles(kbIds, docIds, titles, docNames);
         Set<String> existing = loadExistingKnowledgeIds(kbIds);
 
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<EvalCaseRowVo> out = new ArrayList<>();
         for (RetrievalEvalCase c : cases) {
             List<String> expected = parseIds(c.getExpectedKnowledgeIds());
             List<String> expectedDocs = parseIds(c.getExpectedDocIds());
             List<String> stale = expected.stream().filter(id -> !existing.contains(id)).toList();
-            List<Map<String, Object>> expectedTitles = new ArrayList<>();
+            List<EvalExpectedTitleVo> expectedTitles = new ArrayList<>();
             for (String id : expected) {
-                Map<String, Object> t = new LinkedHashMap<>();
-                t.put("id", id);
-                t.put("title", titles.getOrDefault(id, "（已失效）"));
-                t.put("missing", !titles.containsKey(id));
-                expectedTitles.add(t);
+                expectedTitles.add(new EvalExpectedTitleVo(id,
+                        titles.getOrDefault(id, "（已失效）"), null, !titles.containsKey(id)));
             }
             for (String id : expectedDocs) {
-                Map<String, Object> t = new LinkedHashMap<>();
-                t.put("id", id);
-                t.put("title", docNames.getOrDefault(id, "（已失效）"));
-                t.put("doc", true);
-                t.put("missing", !docNames.containsKey(id));
-                expectedTitles.add(t);
+                expectedTitles.add(new EvalExpectedTitleVo(id,
+                        docNames.getOrDefault(id, "（已失效）"), true, !docNames.containsKey(id)));
             }
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", c.getId());
-            row.put("setId", c.getSetId());
-            row.put("question", c.getQuestion());
-            row.put("expectedKnowledgeIds", expected);
-            row.put("expectedDocIds", expectedDocs);
-            row.put("expectedTitles", expectedTitles);
-            row.put("staleIds", stale);
-            row.put("note", c.getNote());
-            row.put("tags", parseIds(c.getTags()));
-            row.put("source", c.getSource());
-            row.put("humanVerified", c.getHumanVerified());
-            row.put("answerability", c.getAnswerability() == null ? "answerable_in_scope" : c.getAnswerability());
-            row.put("expectedAction", c.getExpectedAction() == null ? "answer" : c.getExpectedAction());
-            row.put("qrels", parseObjects(c.getQrelsJson()));
-            row.put("goldFacts", parseIds(c.getGoldFacts()));
-            row.put("viewerPolicy", c.getViewerPolicy());
-            row.put("needsReview", needsReviewOf(c));
-            row.put("enabled", c.getEnabled());
-            row.put("quality", !stale.isEmpty() ? "stale" : (isConfirmed(c) ? "verified" : "unverified"));
-            row.put("createTime", c.getCreateTime());
             Map<String, Object> lm = lastMetrics == null ? null : lastMetrics.get(c.getId());
+            Double lastRecall5 = null;
+            Integer lastFirstRank = null;
             if (lm != null) {
-                row.put("lastRecall5", lm.get("recall5"));
-                row.put("lastFirstRank", lm.get("firstRank"));
+                Object r5 = lm.get("recall5");
+                lastRecall5 = r5 instanceof Number n ? n.doubleValue() : null;
+                Object fr = lm.get("firstRank");
+                lastFirstRank = fr instanceof Number n ? n.intValue() : null;
             }
-            out.add(row);
+            out.add(new EvalCaseRowVo(
+                    c.getId(),
+                    c.getSetId(),
+                    c.getQuestion(),
+                    expected,
+                    expectedDocs,
+                    expectedTitles,
+                    stale,
+                    c.getNote(),
+                    parseIds(c.getTags()),
+                    c.getSource(),
+                    c.getHumanVerified(),
+                    c.getAnswerability() == null ? "answerable_in_scope" : c.getAnswerability(),
+                    c.getExpectedAction() == null ? "answer" : c.getExpectedAction(),
+                    parseObjects(c.getQrelsJson()),
+                    parseIds(c.getGoldFacts()),
+                    c.getViewerPolicy(),
+                    needsReviewOf(c),
+                    c.getEnabled(),
+                    !stale.isEmpty() ? "stale" : (isConfirmed(c) ? "verified" : "unverified"),
+                    c.getCreateTime(),
+                    lastRecall5,
+                    lastFirstRank));
         }
         return out;
     }
@@ -202,7 +204,7 @@ public class RetrievalEvalCatalogService {
     // ==================== 生成 / 导入 ====================
 
     /** 从历史问答回放生成新版本评估集；scopeKbId 非空时只保留该库的期望块。 */
-    public synchronized Map<String, Object> generate(int maxCases, String scopeKbId) {
+    public synchronized EvalGenerateResultVo generate(int maxCases, String scopeKbId) {
         int limit = Math.min(Math.max(1, maxCases), 500);
         int version = nextVersion(scopeKbId);
         LambdaQueryWrapper<Message> assistantQuery = new LambdaQueryWrapper<Message>()
@@ -275,15 +277,15 @@ public class RetrievalEvalCatalogService {
         }
         log.info("[Eval] 评估集生成 v{}（{} 条，取自 {} 条引用消息，剔除失效/越界 {} 个）",
                 version, cases.size(), assistants.size(), stale);
-        Map<String, Object> out = detail(set, true);
-        out.put("generated", cases.size());
-        out.put("staleExpected", stale);
-        out.put("sourceMessages", assistants.size());
-        return out;
+        EvalSetDetailVo d = detail(set, true);
+        return new EvalGenerateResultVo(d.set(), d.cases(), d.caseCount(), d.verifiedCount(), d.confirmedCount(),
+                d.runnableCount(), d.evaluableCount(), d.reviewCount(), d.weakCount(), d.withExpectedCount(),
+                stale, d.qualityScore(), cases.size(), assistants.size(),
+                set.getVersion(), set.getGeneratedAt(), set.getSource());
     }
 
     /** 差评回流：追加单条用例（按问题去重）。 */
-    public synchronized Map<String, Object> addCase(String question, List<String> knowledgeIds) {
+    public synchronized EvalCaseMutationVo addCase(String question, List<String> knowledgeIds) {
         String q = question == null ? "" : question.trim();
         if (q.isEmpty()) throw new BizException("问题不能为空");
         if (q.length() > 200) q = q.substring(0, 200);
@@ -291,7 +293,7 @@ public class RetrievalEvalCatalogService {
         if (set == null) set = createSet(1, null, "manual", 0);
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
             if (q.equals(c.getQuestion())) {
-                return Map.of("added", false, "reason", "评估集已存在相同问题");
+                return new EvalCaseMutationVo(null, null, false, "评估集已存在相同问题", null, null, null);
             }
         }
         Set<String> ids = new HashSet<>(knowledgeIds == null ? List.of() : knowledgeIds);
@@ -302,14 +304,14 @@ public class RetrievalEvalCatalogService {
         c.setNeedsReview(1);
         c.setQrelsJson(RetrievalEvalGoldenValidator.normalizeQrels(null, valid));
         caseMapper.insert(c);
-        return Map.of("added", true, "caseId", c.getId(), "expected", valid.size());
+        return new EvalCaseMutationVo(null, null, true, null, c.getId(), valid.size(), null);
     }
 
     /**
      * 失败样本纳入回归集：目标作用域已有同问题用例时只补「回归」标签，不复制用例；
      * 缺失时按运行结果里的标签快照新建，避免从旧版本/旧范围回填时丢标签。
      */
-    public synchronized Map<String, Object> appendRegressionCase(String scopeKbId, RegressionCaseDraft draft) {
+    public synchronized EvalRegressionItemVo appendRegressionCase(String scopeKbId, RegressionCaseDraft draft) {
         String scope = scopeKbId == null || scopeKbId.isBlank() ? null : scopeKbId.trim();
         String question = draft == null || draft.question() == null ? "" : draft.question().trim();
         if (question.isEmpty()) throw new BizException("问题不能为空");
@@ -326,12 +328,8 @@ public class RetrievalEvalCatalogService {
                 c.setTags(JSON.toJSONString(tags));
                 caseMapper.updateById(c);
             }
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("added", false);
-            out.put("tagged", tagged);
-            out.put("caseId", c.getId());
-            out.put("setId", set.getId());
-            return out;
+            return new EvalRegressionItemVo(c.getId(), question, null, null, null, null, 0, 0,
+                    tagged ? "taggedNow" : "alreadyTagged", null, c.getId(), false);
         }
 
         Set<String> ids = new LinkedHashSet<>(draft.expectedKnowledgeIds() == null ? List.of() : draft.expectedKnowledgeIds());
@@ -358,12 +356,8 @@ public class RetrievalEvalCatalogService {
         caseMapper.insert(c);
 
         log.info("[Eval] 失败样本纳入回归集 set={} scope={} question={}", set.getId(), scope, question);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("added", true);
-        out.put("tagged", true);
-        out.put("caseId", c.getId());
-        out.put("setId", set.getId());
-        return out;
+        return new EvalRegressionItemVo(c.getId(), question, null, null, null, null, 0, 0,
+                "created", null, null, false);
     }
 
     /** 失败样本回流的持久化参数；用记录对象而不是长参数列表，避免新增端点时继续加参数。 */
@@ -374,7 +368,7 @@ public class RetrievalEvalCatalogService {
 
     // ==================== 用例维护 ====================
 
-    public Map<String, Object> createCase(JSONObject body) {
+    public EvalCaseMutationVo createCase(JSONObject body) {
         RetrievalEvalSet set = resolveMutationSet(body);
         String q = body == null ? null : body.getString("question");
         if (q == null || q.isBlank()) throw new BizException("问题不能为空");
@@ -392,10 +386,10 @@ public class RetrievalEvalCatalogService {
         RetrievalEvalGoldenValidator.apply(c, body, expected);
         RetrievalEvalGoldenValidator.validate(c);
         caseMapper.insert(c);
-        return Map.of("id", c.getId());
+        return new EvalCaseMutationVo(null, null, true, null, c.getId(), null, null);
     }
 
-    public Map<String, Object> updateCase(String id, JSONObject body) {
+    public EvalCaseMutationVo updateCase(String id, JSONObject body) {
         RetrievalEvalCase c = caseMapper.selectById(id);
         if (c == null) throw new BizException(404, "用例不存在");
         if (body != null) {
@@ -429,17 +423,17 @@ public class RetrievalEvalCatalogService {
             c.setReviewedAt(LocalDateTime.now());
         }
         caseMapper.updateById(c);
-        return Map.of("updated", true);
+        return new EvalCaseMutationVo(true, null, null, null, null, null, null);
     }
 
-    public Map<String, Object> deleteCase(String id) {
+    public EvalCaseMutationVo deleteCase(String id) {
         RetrievalEvalCase c = caseMapper.selectById(id);
         if (c == null) throw new BizException(404, "用例不存在");
         caseMapper.deleteById(id);
-        return Map.of("deleted", true);
+        return new EvalCaseMutationVo(null, true, null, null, null, null, null);
     }
 
-    public Map<String, Object> importCases(JSONObject body) {
+    public EvalCaseMutationVo importCases(JSONObject body) {
         RetrievalEvalSet set = resolveMutationSet(body);
         JSONArray arr = body == null ? null : body.getJSONArray("cases");
         if (arr == null || arr.isEmpty()) throw new BizException("导入内容为空");
@@ -467,37 +461,31 @@ public class RetrievalEvalCatalogService {
             caseMapper.insert(entity);
             added++;
         }
-        return Map.of("added", added, "skipped", skipped);
+        return new EvalCaseMutationVo(null, null, true, null, null, added, skipped);
     }
 
     /** 导出为可再导入的 JSON。 */
-    public Map<String, Object> exportCases(String setId) {
+    public EvalExportCasesVo exportCases(String setId) {
         RetrievalEvalSet set = setId == null || setId.isBlank() ? requireActiveSet() : setMapper.selectById(setId);
         if (set == null) throw new BizException(404, "评估集不存在");
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<EvalExportCaseVo> rows = new ArrayList<>();
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("question", c.getQuestion());
-            row.put("expectedKnowledgeIds", parseIds(c.getExpectedKnowledgeIds()));
-            row.put("expectedDocIds", parseIds(c.getExpectedDocIds()));
-            row.put("note", c.getNote());
-            row.put("tags", parseIds(c.getTags()));
-            row.put("source", c.getSource());
-            row.put("humanVerified", c.getHumanVerified());
-            row.put("answerability", c.getAnswerability());
-            row.put("expectedAction", c.getExpectedAction());
-            row.put("goldFacts", parseIds(c.getGoldFacts()));
-            row.put("qrels", parseObjects(c.getQrelsJson()));
-            row.put("viewerPolicy", c.getViewerPolicy());
-            row.put("needsReview", needsReviewOf(c));
-            rows.add(row);
+            rows.add(new EvalExportCaseVo(
+                    c.getQuestion(),
+                    parseIds(c.getExpectedKnowledgeIds()),
+                    parseIds(c.getExpectedDocIds()),
+                    c.getNote(),
+                    parseIds(c.getTags()),
+                    c.getSource(),
+                    c.getHumanVerified(),
+                    c.getAnswerability(),
+                    c.getExpectedAction(),
+                    parseIds(c.getGoldFacts()),
+                    parseObjects(c.getQrelsJson()),
+                    c.getViewerPolicy(),
+                    needsReviewOf(c)));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("version", set.getVersion());
-        out.put("generatedAt", set.getGeneratedAt());
-        out.put("scopeKbId", set.getScopeKbId());
-        out.put("cases", rows);
-        return out;
+        return new EvalExportCasesVo(set.getVersion(), set.getGeneratedAt(), set.getScopeKbId(), rows);
     }
 
     // ==================== 工具 ====================
@@ -696,6 +684,36 @@ public class RetrievalEvalCatalogService {
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject obj = arr.getJSONObject(i);
                 if (obj != null) out.add(obj);
+            }
+            return out;
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    /** 逗号串/JSON 数组 → id 列表（供视图组装复用，避免第二份解析）。 */
+    static List<String> parseIdsStatic(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            if (json.trim().startsWith("[")) {
+                return JSON.parseArray(json).toJavaList(String.class);
+            }
+        } catch (Exception ignored) {
+            // 非 JSON 按逗号串处理
+        }
+        return java.util.Arrays.stream(json.split(","))
+                .map(String::trim).filter(v -> !v.isEmpty()).toList();
+    }
+
+    /** JSON 数组 → Map 列表（坏数据返回空列表）。 */
+    static List<Map<String, Object>> parseObjectsStatic(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            JSONArray arr = JSON.parseArray(json);
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (int i = 0; i < arr.size(); i++) {
+                var o = arr.getJSONObject(i);
+                if (o != null) out.add(o);
             }
             return out;
         } catch (Exception e) {

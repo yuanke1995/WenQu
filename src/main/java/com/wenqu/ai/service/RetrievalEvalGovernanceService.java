@@ -12,6 +12,7 @@ import com.wenqu.ai.model.RetrievalEvalGovernance;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalGovernanceVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -49,7 +50,7 @@ public class RetrievalEvalGovernanceService {
     }
 
     /** 执行一次治理扫描并落库；scopeKbId 为空表示扫描全部评估集。 */
-    public Map<String, Object> scan(String scopeKbId, String createdBy) {
+    public EvalGovernanceVo scan(String scopeKbId, String createdBy) {
         long start = System.currentTimeMillis();
         String scope = normalize(scopeKbId);
         RetrievalEvalGovernance row = new RetrievalEvalGovernance();
@@ -72,7 +73,7 @@ public class RetrievalEvalGovernanceService {
             row.setStaleCount(0);
             row.setUnverifiedCount(0);
             row.setFalseAnswerCount(0);
-            row.setReportJson(errorReport(scope, e).toJSONString());
+            row.setReportJson(JSON.toJSONString(errorReport(scope, e)));
         }
         governanceMapper.insert(row);
         log.info("[Eval] 标签治理扫描完成 scope={} status={} items={}", scope, row.getStatus(), row.getItemCount());
@@ -80,7 +81,7 @@ public class RetrievalEvalGovernanceService {
     }
 
     /** 最近一次治理扫描；没有记录时返回 none 占位，前端不必区分 null。 */
-    public Map<String, Object> latest(String scopeKbId) {
+    public EvalGovernanceVo latest(String scopeKbId) {
         String scope = normalize(scopeKbId);
         LambdaQueryWrapper<RetrievalEvalGovernance> qw = new LambdaQueryWrapper<>();
         if (scope == null) {
@@ -271,51 +272,52 @@ public class RetrievalEvalGovernanceService {
         return ref;
     }
 
-    private Map<String, Object> view(RetrievalEvalGovernance row) {
+    private EvalGovernanceVo view(RetrievalEvalGovernance row) {
+        return new EvalGovernanceVo(
+                row.getId(),
+                row.getScopeKbId(),
+                row.getStatus(),
+                nvl(row.getItemCount()),
+                nvl(row.getStaleCount()),
+                nvl(row.getUnverifiedCount()),
+                nvl(row.getFalseAnswerCount()),
+                row.getCreatedBy(),
+                row.getCreateTime(),
+                toReportMap(row.getReportJson()));
+    }
+
+    private Map<String, Object> toReportMap(String json) {
+        Object o = parseReport(json);
+        return o instanceof Map<?, ?> m ? castMap(m) : Map.of();
+    }
+
+    private static Map<String, Object> castMap(Map<?, ?> m) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", row.getId());
-        out.put("scopeKbId", row.getScopeKbId());
-        out.put("status", row.getStatus());
-        out.put("itemCount", nvl(row.getItemCount()));
-        out.put("staleCount", nvl(row.getStaleCount()));
-        out.put("unverifiedCount", nvl(row.getUnverifiedCount()));
-        out.put("falseAnswerCount", nvl(row.getFalseAnswerCount()));
-        out.put("createdBy", row.getCreatedBy());
-        out.put("createTime", row.getCreateTime());
-        out.put("report", parseReport(row.getReportJson()));
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            out.put(String.valueOf(e.getKey()), e.getValue());
+        }
         return out;
     }
 
-    private Map<String, Object> noneView(String scope) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", null);
-        out.put("scopeKbId", scope);
-        out.put("status", "none");
-        out.put("itemCount", 0);
-        out.put("staleCount", 0);
-        out.put("unverifiedCount", 0);
-        out.put("falseAnswerCount", 0);
-        out.put("createdBy", null);
-        out.put("createTime", null);
-        out.put("report", emptyReport(scope));
-        return out;
+    private EvalGovernanceVo noneView(String scope) {
+        return new EvalGovernanceVo(null, scope, "none", 0, 0, 0, 0, null, null, emptyReport(scope));
     }
 
-    private JSONObject emptyReport(String scope) {
+    private Map<String, Object> emptyReport(String scope) {
         JSONObject report = new JSONObject();
         report.put("scopeKbId", scope);
         report.put("setCount", 0);
         report.put("caseCount", 0);
         report.put("itemCount", 0);
-        report.put("stale", new JSONArray());
-        report.put("unverified", new JSONArray());
-        report.put("falseAnswer", new JSONArray());
-        report.put("sets", new JSONArray());
+        report.put("stale", List.of());
+        report.put("unverified", List.of());
+        report.put("falseAnswer", List.of());
+        report.put("sets", List.of());
         return report;
     }
 
-    private JSONObject errorReport(String scope, Exception e) {
-        JSONObject report = emptyReport(scope);
+    private Map<String, Object> errorReport(String scope, Exception e) {
+        Map<String, Object> report = emptyReport(scope);
         report.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         report.put("scannedAt", LocalDateTime.now().toString());
         return report;

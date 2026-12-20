@@ -16,6 +16,10 @@ import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.eval.EvalAnswerStatusVo;
+import com.wenqu.ai.vo.eval.EvalCaseMutationVo;
+import com.wenqu.ai.vo.eval.EvalFollowupCaseVo;
+import com.wenqu.ai.vo.eval.EvalFollowupVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatOptions;
@@ -236,7 +240,7 @@ public class RetrievalEvaluationService {
     }
 
     /** 差评回流：追加单条用例（DB，按问题去重）。 */
-    public Map<String, Object> addCase(String question, List<String> knowledgeIds) {
+    public EvalCaseMutationVo addCase(String question, List<String> knowledgeIds) {
         return catalogService.addCase(question, knowledgeIds);
     }
 
@@ -464,7 +468,7 @@ public class RetrievalEvaluationService {
      * <p>改写路由：`rewrite(question)` 成功 → `searchMulti([改写词, 原词])` + 用改写词重排；
      * 未改写（含超时/失败）→ 与基线同一份结果，保证对比只反映「改写是否带来增量」。
      */
-    public Map<String, Object> runFollowUpEval(String sessionId, int maxCases, String modelRef, String uid) {
+    public EvalFollowupVo runFollowUpEval(String sessionId, int maxCases, String modelRef, String uid) {
         if (sessionId == null || sessionId.isBlank()) {
             throw new com.wenqu.ai.common.BizException("请指定要评估的会话");
         }
@@ -513,7 +517,7 @@ public class RetrievalEvaluationService {
         List<Integer> ks = List.of(5);
         List<CaseResult> baseline = new ArrayList<>();
         List<CaseResult> rewritten = new ArrayList<>();
-        List<Map<String, Object>> detail = new ArrayList<>();
+        List<EvalFollowupCaseVo> detail = new ArrayList<>();
         int appliedCount = 0;
         long rewriteMsTotal = 0;
         for (EvalCase c : cases) {
@@ -531,31 +535,23 @@ public class RetrievalEvaluationService {
             }
             CaseResult rr = computeCase(c, rwHits, ks);
             rewritten.add(rr);
-            Map<String, Object> d = new LinkedHashMap<>();
-            d.put("question", c.question());
-            d.put("expected", c.expectedKnowledgeIds().size());
-            d.put("applied", r.applied());
-            d.put("rewritten", r.applied() ? r.query() : null);
-            d.put("skipReason", r.skipReason());
-            d.put("baselineRecall5", br.recallAtK().get("recall@5"));
-            d.put("rewriteRecall5", rr.recallAtK().get("recall@5"));
-            detail.add(d);
+            detail.add(new EvalFollowupCaseVo(
+                    c.question(),
+                    c.expectedKnowledgeIds().size(),
+                    r.applied(),
+                    r.applied() ? r.query() : null,
+                    r.skipReason(),
+                    br.recallAtK().get("recall@5"),
+                    rr.recallAtK().get("recall@5")));
         }
         Map<String, Double> bm = computeMetrics(cases, baseline, ks);
         Map<String, Double> rm = computeMetrics(cases, rewritten, ks);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("sessionId", sessionId);
-        out.put("caseCount", cases.size());
-        out.put("appliedCount", appliedCount);
-        out.put("avgRewriteMs", appliedCount == 0 ? 0 : rewriteMsTotal / appliedCount);
-        out.put("baseline", bm);
-        out.put("rewrite", rm);
-        out.put("deltaRecall5", rm.getOrDefault("recall@5", 0.0) - bm.getOrDefault("recall@5", 0.0));
-        out.put("cases", detail);
+        long avgRewriteMs = appliedCount == 0 ? 0 : rewriteMsTotal / appliedCount;
         log.info("[Eval] 追问改写评估: session={} 用例 {} 改写 {} 基线 recall@5={} 改写 recall@5={}",
                 sessionId, cases.size(), appliedCount,
                 bm.get("recall@5"), rm.get("recall@5"));
-        return out;
+        return new EvalFollowupVo(sessionId, cases.size(), appliedCount, avgRewriteMs, bm, rm,
+                rm.getOrDefault("recall@5", 0.0) - bm.getOrDefault("recall@5", 0.0), detail);
     }
 
     /** 引用来源 JSON → 知识块 id（与评估集生成同一口径） */
@@ -796,6 +792,13 @@ public class RetrievalEvaluationService {
         configService.putInternal("eval.lastReport", JSON.toJSONString(report));
     }
 
+    private static Map<String, Object> castToMap(Object o) {
+        if (!(o instanceof Map<?, ?> m)) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> e : m.entrySet()) out.put(String.valueOf(e.getKey()), e.getValue());
+        return out;
+    }
+
     private Map<String, Object> parseReport(String json) {
         if (json == null || json.isBlank()) return null;
         try {
@@ -959,26 +962,30 @@ public class RetrievalEvaluationService {
     }
 
     /** 答案评测进度与最近报告（轮询入口；running=true 时前端按 progress 展示进度条） */
-    public Map<String, Object> answerEvalStatus() {
-        Map<String, Object> out = new LinkedHashMap<>();
+    public EvalAnswerStatusVo answerEvalStatus() {
         AnswerRun run = answerRun.get();
-        out.put("running", run != null && !run.finished);
+        boolean running = run != null && !run.finished;
+        Map<String, Object> progress = null;
+        Map<String, Object> report = null;
+        List<Object> history = null;
         if (run != null) {
-            out.put("progress", Map.of("done", run.done.get(), "total", run.total));
-            if (run.finished && run.report != null) out.put("report", run.report);
+            progress = Map.of("done", run.done.get(), "total", run.total);
+            if (run.finished && run.report != null) report = castToMap(run.report);
         }
         if (run == null || run.finished) {
             Map<String, Object> last = parseReport(configService.get("eval.lastAnswerReport"));
-            if (last != null) out.put("report", last);
+            if (last != null) report = last;
         }
         String historyJson = configService.get("eval.answerHistory");
         if (historyJson != null && !historyJson.isBlank()) {
             try {
-                out.put("history", JSON.parseArray(historyJson));
+                JSONArray arr = JSON.parseArray(historyJson);
+                history = new ArrayList<>();
+                for (Object o : arr) history.add(o);
             } catch (Exception ignored) {
             }
         }
-        return out;
+        return new EvalAnswerStatusVo(running, progress, report, history);
     }
 
     /** 执行答案评测（评测池线程内）：逐条 检索→生成→评判，聚合均分并落报告/历史。 */

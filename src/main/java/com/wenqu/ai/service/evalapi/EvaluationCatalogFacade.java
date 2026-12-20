@@ -8,6 +8,15 @@ import com.wenqu.ai.dto.EvalFollowupRequest;
 import com.wenqu.ai.dto.EvalGenerateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalAnswerStatusVo;
+import com.wenqu.ai.vo.eval.EvalCaseMutationVo;
+import com.wenqu.ai.vo.eval.EvalExportCasesVo;
+import com.wenqu.ai.vo.eval.EvalFollowupVo;
+import com.wenqu.ai.vo.eval.EvalGenerateResultVo;
+import com.wenqu.ai.vo.eval.EvalRegressionVo;
+import com.wenqu.ai.vo.eval.EvalSetDetailVo;
+import com.wenqu.ai.vo.eval.EvalSetVo;
+import com.wenqu.ai.vo.eval.EvalStartedVo;
 import com.wenqu.ai.service.RetrievalEvalCatalogService;
 import com.wenqu.ai.service.RetrievalEvalRegressionService;
 import com.wenqu.ai.service.RetrievalEvaluationService;
@@ -33,31 +42,22 @@ public class EvaluationCatalogFacade {
     private final RetrievalEvalCatalogService catalogService;
     private final RetrievalEvalRegressionService regressionService;
 
-    public ResultJson sets() {
-        return ResultJson.ok(catalogService.listSets());
+    public ResultJson<List<EvalSetVo>> sets() {
+        return ResultJson.ok(catalogService.listSets().stream().map(EvalSetVo::from).toList());
     }
 
-    public ResultJson getSet() {
+    public ResultJson<RetrievalEvaluationService.EvalSet> getSet() {
         return ResultJson.ok(evalService.load());
     }
 
-    public ResultJson generate(EvalGenerateRequest body) {
+    public ResultJson<EvalGenerateResultVo> generate(EvalGenerateRequest body) {
         int maxCases = body != null && body.getMaxCases() != null
                 ? Integer.parseInt(String.valueOf(body.getMaxCases())) : 100;
         String scopeKbId = body == null ? null : body.getScopeKbId();
-        return safe(() -> {
-            Map<String, Object> out = catalogService.generate(maxCases, scopeKbId);
-            Object set = out.get("set");
-            if (set instanceof RetrievalEvalSet s) {
-                out.put("version", s.getVersion());
-                out.put("generatedAt", s.getGeneratedAt());
-                out.put("source", s.getSource());
-            }
-            return out;
-        });
+        return safe(() -> catalogService.generate(maxCases, scopeKbId));
     }
 
-    public ResultJson followup(EvalFollowupRequest body) {
+    public ResultJson<EvalFollowupVo> followup(EvalFollowupRequest body) {
         String sessionId = body == null ? null : body.getSessionId();
         int maxCases = body == null || body.getMaxCases() == null ? 8
                 : Integer.parseInt(String.valueOf(body.getMaxCases()));
@@ -65,46 +65,46 @@ public class EvaluationCatalogFacade {
         return safe(() -> evalService.runFollowUpEval(sessionId, maxCases, modelRef, RequestUser.uid()));
     }
 
-    public ResultJson addCase(EvalAddCaseRequest body) {
+    public ResultJson<EvalCaseMutationVo> addCase(EvalAddCaseRequest body) {
         String question = body == null || body.getQuestion() == null ? "" : body.getQuestion();
         List<String> knowledgeIds = body == null || body.getKnowledgeIds() == null ? List.of()
                 : body.getKnowledgeIds().stream().map(String::valueOf).toList();
         return ResultJson.ok(evalService.addCase(question, knowledgeIds));
     }
 
-    public ResultJson createCase(JSONObject body) {
+    public ResultJson<EvalCaseMutationVo> createCase(JSONObject body) {
         return safe(() -> catalogService.createCase(body));
     }
 
-    public ResultJson updateCase(String id, JSONObject body) {
+    public ResultJson<EvalCaseMutationVo> updateCase(String id, JSONObject body) {
         return safe(() -> catalogService.updateCase(id, body));
     }
 
-    public ResultJson deleteCase(String id) {
+    public ResultJson<EvalCaseMutationVo> deleteCase(String id) {
         return safe(() -> catalogService.deleteCase(id));
     }
 
-    public ResultJson importCases(JSONObject body) {
+    public ResultJson<EvalCaseMutationVo> importCases(JSONObject body) {
         return safe(() -> catalogService.importCases(body));
     }
 
-    public ResultJson exportCases(String setId) {
+    public ResultJson<EvalExportCasesVo> exportCases(String setId) {
         return safe(() -> catalogService.exportCases(setId));
     }
 
-    public ResultJson regressionPreview(JSONObject body) {
+    public ResultJson<EvalRegressionVo> regressionPreview(JSONObject body) {
         return safe(() -> regressionService.preview(body));
     }
 
-    public ResultJson regressionCases(JSONObject body) {
+    public ResultJson<EvalRegressionVo> regressionCases(JSONObject body) {
         return safe(() -> regressionService.create(body));
     }
 
-    public ResultJson lastAutoReport() {
+    public ResultJson<Map<String, Object>> lastAutoReport() {
         return ResultJson.ok(evalService.lastAutoReport());
     }
 
-    public ResultJson startAnswerEval(EvalAnswerRunRequest body) {
+    public ResultJson<EvalStartedVo> startAnswerEval(EvalAnswerRunRequest body) {
         int caseCount = body == null || body.getCaseCount() == null ? 10
                 : Integer.parseInt(String.valueOf(body.getCaseCount()));
         List<String> caseIds = body == null || body.getCaseIds() == null ? null
@@ -113,14 +113,14 @@ public class EvaluationCatalogFacade {
         if (!started) {
             return ResultJson.error("已有答案评测在运行中，请等它跑完再启动");
         }
-        return ResultJson.ok(Map.of("started", true));
+        return ResultJson.ok(new EvalStartedVo(true));
     }
 
-    public ResultJson answerEvalStatus() {
+    public ResultJson<EvalAnswerStatusVo> answerEvalStatus() {
         return ResultJson.ok(evalService.answerEvalStatus());
     }
 
-    private static ResultJson safe(Supplier<Object> action) {
+    private static <T> ResultJson<T> safe(Supplier<T> action) {
         try {
             return ResultJson.ok(action.get());
         } catch (BizException e) {

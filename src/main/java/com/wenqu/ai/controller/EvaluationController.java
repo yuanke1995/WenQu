@@ -13,6 +13,24 @@ import com.wenqu.ai.service.RetrievalEvaluationService;
 import com.wenqu.ai.service.evalapi.EvaluationCatalogFacade;
 import com.wenqu.ai.service.evalapi.EvaluationRunFacade;
 import com.wenqu.ai.service.evalapi.EvaluationSyncRunFacade;
+import com.wenqu.ai.vo.eval.EvalAnswerStatusVo;
+import com.wenqu.ai.vo.eval.EvalBaselineVo;
+import com.wenqu.ai.vo.eval.EvalCancelVo;
+import com.wenqu.ai.vo.eval.EvalCaseMutationVo;
+import com.wenqu.ai.vo.eval.EvalCasePageVo;
+import com.wenqu.ai.vo.eval.EvalCompareVo;
+import com.wenqu.ai.vo.eval.EvalExportCasesVo;
+import com.wenqu.ai.vo.eval.EvalExportRunVo;
+import com.wenqu.ai.vo.eval.EvalFollowupVo;
+import com.wenqu.ai.vo.eval.EvalGenerateResultVo;
+import com.wenqu.ai.vo.eval.EvalOverviewVo;
+import com.wenqu.ai.vo.eval.EvalRegressionVo;
+import com.wenqu.ai.vo.eval.EvalResultsPageVo;
+import com.wenqu.ai.vo.eval.EvalRunDetailVo;
+import com.wenqu.ai.vo.eval.EvalRunPageVo;
+import com.wenqu.ai.vo.eval.EvalRunStartVo;
+import com.wenqu.ai.vo.eval.EvalSetVo;
+import com.wenqu.ai.vo.eval.EvalStartedVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +43,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * 检索评估：评估集 / 用例 / 参数组实验 / 答案质量 / 历史与灰度应用。
@@ -46,14 +67,14 @@ public class EvaluationController {
     @Operation(summary = "检索评估总览", description = "健康度、最近运行、趋势、待处理题、评估集质量、自动体检与灰度应用状态")
     @Permission("eval:read")
     @GetMapping("/overview")
-    public ResultJson overview(@RequestParam(value = "scopeKbId", required = false) String scopeKbId) {
+    public ResultJson<EvalOverviewVo> overview(@RequestParam(value = "scopeKbId", required = false) String scopeKbId) {
         return runFacade.overview(scopeKbId);
     }
 
     @Operation(summary = "评估集列表", description = "按创建时间倒序，包含历史版本；同一 scope 的最新版为当前评估集")
     @Permission("eval:read")
     @GetMapping("/sets")
-    public ResultJson sets() {
+    public ResultJson<List<EvalSetVo>> sets() {
         return catalogFacade.sets();
     }
 
@@ -67,28 +88,28 @@ public class EvaluationController {
     @Operation(summary = "生成评估集", description = "从历史问答回放生成新版本；scopeKbId 非空时只保留该知识库的期望块")
     @Permission("eval:write")
     @PostMapping("/generate")
-    public ResultJson generate(@RequestBody(required = false) EvalGenerateRequest body) {
+    public ResultJson<EvalGenerateResultVo> generate(@RequestBody(required = false) EvalGenerateRequest body) {
         return catalogFacade.generate(body);
     }
 
     @Operation(summary = "追问改写评估", description = "从指定会话回放「前文 + 追问」，对比改写开/关的 recall@5 与 MRR；maxCases 1~20，modelRef 缺省=不发起改写")
     @Permission("eval:write")
     @PostMapping("/followup")
-    public ResultJson followup(@RequestBody EvalFollowupRequest body) {
+    public ResultJson<EvalFollowupVo> followup(@RequestBody EvalFollowupRequest body) {
         return catalogFacade.followup(body);
     }
 
     @Operation(summary = "追加单条评估用例（差评回流）", description = "按问题去重，失效期望块自动剔除")
     @Permission("eval:write")
     @PostMapping("/case")
-    public ResultJson addCase(@RequestBody EvalAddCaseRequest body) {
+    public ResultJson<EvalCaseMutationVo> addCase(@RequestBody EvalAddCaseRequest body) {
         return catalogFacade.addCase(body);
     }
 
     @Operation(summary = "用例列表", description = "支持 all/miss/low/stale/unverified/verified/disabled 筛选与关键词搜索")
     @Permission("eval:read")
     @GetMapping("/cases")
-    public ResultJson cases(@RequestParam(value = "setId", required = false) String setId,
+    public ResultJson<EvalCasePageVo> cases(@RequestParam(value = "setId", required = false) String setId,
                             @RequestParam(value = "scopeKbId", required = false) String scopeKbId,
                             @RequestParam(value = "filter", required = false) String filter,
                             @RequestParam(value = "keyword", required = false) String keyword,
@@ -100,14 +121,14 @@ public class EvaluationController {
     @Operation(summary = "新增用例")
     @Permission("eval:write")
     @PostMapping("/cases")
-    public ResultJson createCase(@RequestBody(required = false) JSONObject body) {
+    public ResultJson<EvalCaseMutationVo> createCase(@RequestBody(required = false) JSONObject body) {
         return catalogFacade.createCase(body);
     }
 
     @Operation(summary = "编辑用例", description = "问题、期望块/文档、备注、标签、人工确认、启停用")
     @Permission("eval:write")
     @PatchMapping("/cases/{id}")
-    public ResultJson updateCase(@PathVariable("id") String id,
+    public ResultJson<EvalCaseMutationVo> updateCase(@PathVariable("id") String id,
                                  @RequestBody(required = false) JSONObject body) {
         return catalogFacade.updateCase(id, body);
     }
@@ -115,21 +136,21 @@ public class EvaluationController {
     @Operation(summary = "删除用例")
     @Permission("eval:write")
     @DeleteMapping("/cases/{id}")
-    public ResultJson deleteCase(@PathVariable("id") String id) {
+    public ResultJson<EvalCaseMutationVo> deleteCase(@PathVariable("id") String id) {
         return catalogFacade.deleteCase(id);
     }
 
     @Operation(summary = "导入用例", description = "body: {cases:[{question,expectedKnowledgeIds,expectedDocIds,note,tags}]}，同问题跳过")
     @Permission("eval:write")
     @PostMapping("/cases/import")
-    public ResultJson importCases(@RequestBody(required = false) JSONObject body) {
+    public ResultJson<EvalCaseMutationVo> importCases(@RequestBody(required = false) JSONObject body) {
         return catalogFacade.importCases(body);
     }
 
     @Operation(summary = "导出用例", description = "返回可再导入的 JSON 内容")
     @Permission("eval:read")
     @GetMapping("/cases/export")
-    public ResultJson exportCases(@RequestParam(value = "setId", required = false) String setId) {
+    public ResultJson<EvalExportCasesVo> exportCases(@RequestParam(value = "setId", required = false) String setId) {
         return catalogFacade.exportCases(setId);
     }
 
@@ -137,7 +158,7 @@ public class EvaluationController {
             description = "body: {runId, group?, caseIds?}；返回将新建/打回归标/已在回归集/需修复的条目，不落库")
     @Permission("eval:read")
     @PostMapping("/regression/preview")
-    public ResultJson regressionPreview(@RequestBody(required = false) JSONObject body) {
+    public ResultJson<EvalRegressionVo> regressionPreview(@RequestBody(required = false) JSONObject body) {
         return catalogFacade.regressionPreview(body);
     }
 
@@ -145,21 +166,21 @@ public class EvaluationController {
             description = "body: {runId, group?, caseIds?}；同问题已存在只补「回归」标签，缺失时按快照新建")
     @Permission("eval:write")
     @PostMapping("/regression/cases")
-    public ResultJson regressionCases(@RequestBody(required = false) JSONObject body) {
+    public ResultJson<EvalRegressionVo> regressionCases(@RequestBody(required = false) JSONObject body) {
         return catalogFacade.regressionCases(body);
     }
 
     @Operation(summary = "启动异步运行", description = "body: {setId?, caseIds?, groups:[...], kList?, includeJudge?}；返回 runId 后轮询 /runs/{id}")
     @Permission("eval:write")
     @PostMapping("/runs")
-    public ResultJson startRun(@RequestBody(required = false) JSONObject body) {
+    public ResultJson<EvalRunStartVo> startRun(@RequestBody(required = false) JSONObject body) {
         return runFacade.startRun(body);
     }
 
     @Operation(summary = "运行历史", description = "分页；含指标、组摘要、状态与基线标记")
     @Permission("eval:read")
     @GetMapping("/runs")
-    public ResultJson runs(@RequestParam(value = "page", defaultValue = "1") int page,
+    public ResultJson<EvalRunPageVo> runs(@RequestParam(value = "page", defaultValue = "1") int page,
                            @RequestParam(value = "size", defaultValue = "20") int size,
                            @RequestParam(value = "setId", required = false) String setId) {
         return runFacade.runs(page, size, setId);
@@ -168,14 +189,14 @@ public class EvaluationController {
     @Operation(summary = "运行详情", description = "运行行 + 组摘要 + 分群 + 进度 + 期望块标题对照")
     @Permission("eval:read")
     @GetMapping("/runs/{id}")
-    public ResultJson runDetail(@PathVariable("id") String id) {
+    public ResultJson<EvalRunDetailVo> runDetail(@PathVariable("id") String id) {
         return runFacade.runDetail(id);
     }
 
     @Operation(summary = "运行逐题结果", description = "按参数组分页；对比与明细共用")
     @Permission("eval:read")
     @GetMapping("/runs/{id}/results")
-    public ResultJson runResults(@PathVariable("id") String id,
+    public ResultJson<EvalResultsPageVo> runResults(@PathVariable("id") String id,
                                  @RequestParam(value = "group", required = false) String group,
                                  @RequestParam(value = "page", defaultValue = "1") int page,
                                  @RequestParam(value = "size", defaultValue = "100") int size) {
@@ -185,21 +206,21 @@ public class EvaluationController {
     @Operation(summary = "取消运行")
     @Permission("eval:write")
     @PostMapping("/runs/{id}/cancel")
-    public ResultJson cancelRun(@PathVariable("id") String id) {
+    public ResultJson<EvalCancelVo> cancelRun(@PathVariable("id") String id) {
         return runFacade.cancelRun(id);
     }
 
     @Operation(summary = "设为基线", description = "把指定成功运行设为该评估集的历史对比锚点")
     @Permission("eval:write")
     @PostMapping("/runs/{id}/baseline")
-    public ResultJson setBaseline(@PathVariable("id") String id) {
+    public ResultJson<EvalBaselineVo> setBaseline(@PathVariable("id") String id) {
         return runFacade.setBaseline(id);
     }
 
     @Operation(summary = "两次运行对比", description = "逐题首个命中排名变化 + 改善/退化计数")
     @Permission("eval:read")
     @GetMapping("/runs/{id}/compare")
-    public ResultJson compare(@PathVariable("id") String id,
+    public ResultJson<EvalCompareVo> compare(@PathVariable("id") String id,
                               @RequestParam("base") String base,
                               @RequestParam(value = "group", required = false) String group) {
         return runFacade.compare(id, base, group);
@@ -208,7 +229,7 @@ public class EvaluationController {
     @Operation(summary = "人工豁免门禁", description = "body: {reason}；仅对被门禁阻断的运行生效，原因会留痕")
     @Permission("eval:write")
     @PostMapping("/runs/{id}/gate/exempt")
-    public ResultJson exemptGate(@PathVariable("id") String id,
+    public ResultJson<Map<String, Object>> exemptGate(@PathVariable("id") String id,
                                  @RequestBody(required = false) EvalExemptGateRequest body) {
         return runFacade.exemptGate(id, body);
     }
@@ -216,7 +237,7 @@ public class EvaluationController {
     @Operation(summary = "导出运行报告", description = "format=csv|md；返回 filename/content，由前端下载")
     @Permission("eval:read")
     @GetMapping("/runs/{id}/export")
-    public ResultJson exportRun(@PathVariable("id") String id,
+    public ResultJson<EvalExportRunVo> exportRun(@PathVariable("id") String id,
                                 @RequestParam(value = "format", defaultValue = "csv") String format) {
         return runFacade.exportRun(id, format);
     }
@@ -224,28 +245,28 @@ public class EvaluationController {
     @Operation(summary = "最近自动体检报告", description = "定时体检与手动触发共用；含指标、相对上期变化与红黄绿状态")
     @Permission("eval:read")
     @GetMapping("/last-report")
-    public ResultJson getLastReport() {
+    public ResultJson<Map<String, Object>> getLastReport() {
         return catalogFacade.lastAutoReport();
     }
 
     @Operation(summary = "立即自动体检", description = "按当前线上参数跑全量评估集并落运行历史")
     @Permission("eval:write")
     @PostMapping("/run-auto")
-    public ResultJson runAuto() {
+    public ResultJson<Map<String, Object>> runAuto() {
         return runFacade.runAuto();
     }
 
     @Operation(summary = "启动答案级评测（异步）", description = "body: {caseCount, caseIds?}；每条两次模型调用，上限 50")
     @Permission("eval:write")
     @PostMapping("/answer/run")
-    public ResultJson startAnswerEval(@RequestBody(required = false) EvalAnswerRunRequest body) {
+    public ResultJson<EvalStartedVo> startAnswerEval(@RequestBody(required = false) EvalAnswerRunRequest body) {
         return catalogFacade.startAnswerEval(body);
     }
 
     @Operation(summary = "答案级评测进度与最近报告")
     @Permission("eval:read")
     @GetMapping("/answer/report")
-    public ResultJson answerEvalStatus() {
+    public ResultJson<EvalAnswerStatusVo> answerEvalStatus() {
         return catalogFacade.answerEvalStatus();
     }
 

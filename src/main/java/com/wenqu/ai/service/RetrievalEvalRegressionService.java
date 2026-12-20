@@ -11,6 +11,8 @@ import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalRegressionItemVo;
+import com.wenqu.ai.vo.eval.EvalRegressionVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -46,16 +48,16 @@ public class RetrievalEvalRegressionService {
     }
 
     /** 预览：只算会新建/打标/已存在/需修复的数量，不落库。 */
-    public Map<String, Object> preview(JSONObject body) {
+    public EvalRegressionVo preview(JSONObject body) {
         return build(body, false);
     }
 
     /** 执行：把可处理的失败样本纳入回归集。 */
-    public Map<String, Object> create(JSONObject body) {
+    public EvalRegressionVo create(JSONObject body) {
         return build(body, true);
     }
 
-    private Map<String, Object> build(JSONObject body, boolean apply) {
+    private EvalRegressionVo build(JSONObject body, boolean apply) {
         Context ctx = loadContext(body);
         Scan scan = scan(ctx, caseIds(body));
         Applied applied = apply ? persistAll(ctx, scan.items()) : countOnly(scan.items());
@@ -183,21 +185,15 @@ public class RetrievalEvalRegressionService {
 
     private String persist(String scope, Candidate c) {
         if (!processable(c.status())) return c.status();
-        Map<String, Object> saved = catalog.appendRegressionCase(scope,
+        EvalRegressionItemVo saved = catalog.appendRegressionCase(scope,
                 new RetrievalEvalCatalogService.RegressionCaseDraft(
                         c.question(), c.expectedIds(), c.answerability(), c.expectedAction(),
                         c.qrelsJson(), c.note()));
-        return savedStatus(saved);
+        return saved.status();
     }
 
     private static boolean processable(String status) {
         return "create".equals(status) || "tag".equals(status);
-    }
-
-    private static String savedStatus(Map<String, Object> saved) {
-        if (Boolean.TRUE.equals(saved.get("added"))) return "created";
-        if (Boolean.TRUE.equals(saved.get("tagged"))) return "taggedNow";
-        return "alreadyTagged";
     }
 
     private static Applied countOnly(List<Candidate> candidates) {
@@ -206,21 +202,21 @@ public class RetrievalEvalRegressionService {
         return new Applied(counts, Map.of());
     }
 
-    private Map<String, Object> summary(Context ctx, Scan scan, Applied applied, boolean apply) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", ctx.runId());
-        out.put("group", ctx.group());
-        out.put("scopeKbId", ctx.scope());
-        out.put("setId", ctx.target() == null ? null : ctx.target().getId());
-        out.put("setVersion", ctx.target() == null ? null : ctx.target().getVersion());
-        out.put("failureCount", scan.items().size());
-        out.put("created", applied.counts().created);
-        out.put("tagged", applied.counts().tagged);
-        out.put("alreadyTagged", applied.counts().alreadyTagged);
-        out.put("blocked", applied.counts().blocked);
-        out.put("truncated", scan.truncated());
-        out.put("items", scan.items().stream()
-                .map(c -> view(c, applied.statuses().get(c.row().getCaseId()))).toList());
+    private EvalRegressionVo summary(Context ctx, Scan scan, Applied applied, boolean apply) {
+        EvalRegressionVo out = new EvalRegressionVo(
+                ctx.runId(),
+                ctx.group(),
+                ctx.scope(),
+                ctx.target() == null ? null : ctx.target().getId(),
+                ctx.target() == null ? null : ctx.target().getVersion(),
+                scan.items().size(),
+                applied.counts().created,
+                applied.counts().tagged,
+                applied.counts().alreadyTagged,
+                applied.counts().blocked,
+                scan.truncated(),
+                scan.items().stream()
+                        .map(c -> view(c, applied.statuses().get(c.row().getCaseId()))).toList());
         if (apply) {
             log.info("[Eval] 失败样本回流 run={} group={} scope={} created={} tagged={} already={} blocked={}",
                     ctx.runId(), ctx.group(), ctx.scope(), applied.counts().created,
@@ -229,22 +225,21 @@ public class RetrievalEvalRegressionService {
         return out;
     }
 
-    private static Map<String, Object> view(Candidate c, String appliedStatus) {
+    private static EvalRegressionItemVo view(Candidate c, String appliedStatus) {
         String status = appliedStatus == null ? c.status() : appliedStatus;
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("caseId", c.row().getCaseId());
-        m.put("question", c.question());
-        m.put("answerability", c.answerability());
-        m.put("expectedAction", c.expectedAction());
-        m.put("failureKind", c.kind());
-        m.put("recall5", c.recall5());
-        m.put("hitCount", c.hitCount());
-        m.put("expectedCount", c.expectedCount());
-        m.put("status", status);
-        m.put("warning", c.warning());
-        m.put("existingCaseId", c.existingCaseId());
-        m.put("selectable", processable(status));
-        return m;
+        return new EvalRegressionItemVo(
+                c.row().getCaseId(),
+                c.question(),
+                c.answerability(),
+                c.expectedAction(),
+                c.kind(),
+                c.recall5(),
+                c.hitCount(),
+                c.expectedCount(),
+                status,
+                c.warning(),
+                c.existingCaseId(),
+                processable(status));
     }
 
     /**

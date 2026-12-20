@@ -68,9 +68,9 @@ public class RetrievalEvalGateService {
             if (set == null) return null;
             RetrievalEvalRun baseline = baselineOf(run);
             GateConfig cfg = config();
-            Map<String, Object> detail = catalog.detail(set, false);
-            int caseCount = intValue(detail.get("caseCount"));
-            int verifiedCount = intValue(detail.get("verifiedCount"));
+            var detail = catalog.detail(set, false);
+            int caseCount = detail.caseCount();
+            int verifiedCount = detail.verifiedCount();
             Map<String, Object> gate = evaluate(
                     parseMetrics(run.getMetricsJson()),
                     baseline == null ? Map.of() : parseMetrics(baseline.getMetricsJson()),

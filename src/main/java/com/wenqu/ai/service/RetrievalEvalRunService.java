@@ -12,6 +12,29 @@ import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalBaselineVo;
+import com.wenqu.ai.vo.eval.EvalCancelVo;
+import com.wenqu.ai.vo.eval.EvalCaseCountsVo;
+import com.wenqu.ai.vo.eval.EvalCasePageVo;
+import com.wenqu.ai.vo.eval.EvalCaseRowVo;
+import com.wenqu.ai.vo.eval.EvalCompareCountsVo;
+import com.wenqu.ai.vo.eval.EvalCompareRowVo;
+import com.wenqu.ai.vo.eval.EvalCompareVo;
+import com.wenqu.ai.vo.eval.EvalExportRunVo;
+import com.wenqu.ai.vo.eval.EvalIssueRowVo;
+import com.wenqu.ai.vo.eval.EvalOverviewIssuesVo;
+import com.wenqu.ai.vo.eval.EvalOverviewVo;
+import com.wenqu.ai.vo.eval.EvalResultRowVo;
+import com.wenqu.ai.vo.eval.EvalResultsPageVo;
+import com.wenqu.ai.vo.eval.EvalRunDetailVo;
+import com.wenqu.ai.vo.eval.EvalRunEntityVo;
+import com.wenqu.ai.vo.eval.EvalRunPageVo;
+import com.wenqu.ai.vo.eval.EvalRunStartVo;
+import com.wenqu.ai.vo.eval.EvalRunSummaryVo;
+import com.wenqu.ai.vo.eval.EvalScheduleVo;
+import com.wenqu.ai.vo.eval.EvalSetDetailVo;
+import com.wenqu.ai.vo.eval.EvalSetVo;
+import com.wenqu.ai.vo.eval.EvalTrendPointVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -59,7 +82,7 @@ public class RetrievalEvalRunService {
 
     // ==================== 启动运行 ====================
 
-    public Map<String, Object> startRun(JSONObject body) {
+    public EvalRunStartVo startRun(JSONObject body) {
         RetrievalEvalSet set = catalog.requireSet(body == null ? null : body.getString("setId"));
         String scopeFromBody = body == null || body.getString("scopeKbId") == null
                 ? null : body.getString("scopeKbId").trim();
@@ -112,15 +135,8 @@ public class RetrievalEvalRunService {
         runner.submit(run, cases, groups, ks, includeJudge);
         log.info("[Eval] 异步运行启动 {}：{} 组 × {} 条（跳过 {} 条待确认/停用用例）",
                 run.getId(), groups.size(), evaluableCount, cases.size() - evaluableCount);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", run.getId());
-        out.put("caseCount", evaluableCount);
-        out.put("skippedCount", cases.size() - evaluableCount);
-        out.put("groupCount", groups.size());
-        out.put("total", run.getTotal());
-        out.put("includeJudge", includeJudge);
-        out.put("scopeKbId", scopeFromSet);
-        return out;
+        return new EvalRunStartVo(run.getId(), evaluableCount, cases.size() - (int) evaluableCount,
+                groups.size(), run.getTotal(), includeJudge, scopeFromSet);
     }
 
     /** 定时体检：复用既有护栏与报告，落一条运行历史供趋势查看。 */
@@ -185,93 +201,54 @@ public class RetrievalEvalRunService {
     // ==================== 用例列表 ====================
 
     /** 用例表格：搜索/筛选（落空/低相关/失效/待确认/停用）+ 最近一次运行的 recall@5。 */
-    public Map<String, Object> listCases(String setId, String scopeKbId, String filter, String keyword, int page, int size) {
+    public EvalCasePageVo listCases(String setId, String scopeKbId, String filter, String keyword, int page, int size) {
         String scope = scopeKbId == null || scopeKbId.isBlank() ? null : scopeKbId.trim();
         RetrievalEvalSet set = setId == null || setId.isBlank() ? catalog.activeSet(scope) : setMapper.selectById(setId);
         if (set == null) {
             // 无评估集时 set 必须回 null：Map.of 不收 null 值（线上空库走进这里会直接 NPE 500）
-            Map<String, Object> empty = new LinkedHashMap<>();
-            empty.put("total", 0);
-            empty.put("page", 1);
-            empty.put("size", size);
-            empty.put("rows", List.of());
-            empty.put("set", null);
-            empty.put("counts", Map.of());
-            return empty;
+            // 无评估集时 set=null、counts 为空对象（与改造前逐键一致）
+            return new EvalCasePageVo(0, 1, size, List.of(), null, Map.of());
         }
         List<RetrievalEvalCase> cases = catalog.casesOf(set.getId(), null);
         Map<String, Map<String, Object>> lastMetrics = lastMetricsMap(set);
-        List<Map<String, Object>> rows = catalog.caseRows(cases, lastMetrics);
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        counts.put("all", rows.size());
-        counts.put("pending", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("needsReview"))).count());
-        counts.put("runnable", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("enabled"))
-                && Integer.valueOf(0).equals(r.get("needsReview"))
-                && "answerable_in_scope".equals(r.get("answerability"))).count());
-        counts.put("evaluable", (int) rows.stream().filter(r -> Integer.valueOf(1).equals(r.get("enabled"))
-                && Integer.valueOf(0).equals(r.get("needsReview"))).count());
-        counts.put("answerable_in_scope", (int) rows.stream().filter(r -> "answerable_in_scope".equals(r.get("answerability"))).count());
-        counts.put("unanswerable_in_scope", (int) rows.stream().filter(r -> "unanswerable_in_scope".equals(r.get("answerability"))).count());
-        counts.put("out_of_scope", (int) rows.stream().filter(r -> "out_of_scope".equals(r.get("answerability"))).count());
-        counts.put("permission_denied", (int) rows.stream().filter(r -> "permission_denied".equals(r.get("answerability"))).count());
-        counts.put("false_premise", (int) rows.stream().filter(r -> "false_premise".equals(r.get("answerability"))).count());
-        counts.put("miss", (int) rows.stream().filter(r -> num(r.get("lastRecall5")) != null && num(r.get("lastRecall5")) == 0).count());
-        counts.put("low", (int) rows.stream().filter(r -> {
-            Double v = num(r.get("lastRecall5"));
-            return v != null && v > 0 && v < 0.5;
-        }).count());
-        counts.put("stale", (int) rows.stream().filter(r -> "stale".equals(r.get("quality"))).count());
-        counts.put("unverified", (int) rows.stream().filter(r -> "unverified".equals(r.get("quality"))).count());
-        counts.put("verified", (int) rows.stream().filter(r -> "verified".equals(r.get("quality"))).count());
-        counts.put("disabled", (int) rows.stream().filter(r -> Integer.valueOf(0).equals(r.get("enabled"))).count());
-        counts.put("regression", (int) rows.stream().filter(RetrievalEvalRunService::hasRegressionTag).count());
-
+        List<EvalCaseRowVo> rows = catalog.caseRows(cases, lastMetrics);
+        EvalCaseCountsVo counts = EvalRunViews.counts(rows);
         String f = filter == null || filter.isBlank() ? "all" : filter;
         String kw = keyword == null ? "" : keyword.trim();
-        List<Map<String, Object>> filtered = rows.stream().filter(r -> {
+        List<EvalCaseRowVo> filtered = rows.stream().filter(r -> {
             boolean match = switch (f) {
-                case "pending" -> Integer.valueOf(1).equals(r.get("needsReview"));
-                case "runnable" -> Integer.valueOf(1).equals(r.get("enabled"))
-                        && Integer.valueOf(0).equals(r.get("needsReview"))
-                        && "answerable_in_scope".equals(r.get("answerability"));
-                case "evaluable" -> Integer.valueOf(1).equals(r.get("enabled"))
-                        && Integer.valueOf(0).equals(r.get("needsReview"));
+                case "pending" -> Integer.valueOf(1).equals(r.needsReview());
+                case "runnable" -> Integer.valueOf(1).equals(r.enabled())
+                        && Integer.valueOf(0).equals(r.needsReview())
+                        && "answerable_in_scope".equals(r.answerability());
+                case "evaluable" -> Integer.valueOf(1).equals(r.enabled())
+                        && Integer.valueOf(0).equals(r.needsReview());
                 case "answerable_in_scope", "unanswerable_in_scope", "out_of_scope", "permission_denied", "false_premise" ->
-                        f.equals(r.get("answerability"));
-                case "miss" -> num(r.get("lastRecall5")) != null && num(r.get("lastRecall5")) == 0;
-                case "low" -> {
-                    Double v = num(r.get("lastRecall5"));
-                    yield v != null && v > 0 && v < 0.5;
-                }
-                case "stale" -> "stale".equals(r.get("quality"));
-                case "unverified" -> "unverified".equals(r.get("quality"));
-                case "verified" -> "verified".equals(r.get("quality"));
-                case "disabled" -> Integer.valueOf(0).equals(r.get("enabled"));
+                        f.equals(r.answerability());
+                case "miss" -> r.lastRecall5() != null && r.lastRecall5() == 0;
+                case "low" -> r.lastRecall5() != null && r.lastRecall5() > 0 && r.lastRecall5() < 0.5;
+                case "stale" -> "stale".equals(r.quality());
+                case "unverified" -> "unverified".equals(r.quality());
+                case "verified" -> "verified".equals(r.quality());
+                case "disabled" -> Integer.valueOf(0).equals(r.enabled());
                 case "regression" -> hasRegressionTag(r);
                 default -> true;
             };
             if (!match || kw.isEmpty()) return match;
-            if (String.valueOf(r.get("question")).contains(kw)) return true;
-            Object titles = r.get("expectedTitles");
-            return titles instanceof List<?> list && list.stream().anyMatch(t -> String.valueOf(t).contains(kw));
+            if (String.valueOf(r.question()).contains(kw)) return true;
+            return r.expectedTitles() != null && r.expectedTitles().stream()
+                    .anyMatch(t -> String.valueOf(t).contains(kw));
         }).toList();
         int p = Math.max(1, page);
         int s = Math.min(Math.max(1, size), 200);
         int from = Math.min(filtered.size(), (p - 1) * s);
         int to = Math.min(filtered.size(), from + s);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", filtered.size());
-        out.put("page", p);
-        out.put("size", s);
-        out.put("rows", filtered.subList(from, to));
-        out.put("set", set);
-        out.put("counts", counts);
-        return out;
+        return new EvalCasePageVo(filtered.size(), p, s, filtered.subList(from, to),
+                EvalRunViews.set(set), counts);
     }
 
-    private static boolean hasRegressionTag(Map<String, Object> row) {
-        Object tags = row == null ? null : row.get("tags");
-        return tags instanceof List<?> list && list.contains(RetrievalEvalCatalogService.REGRESSION_TAG);
+    private static boolean hasRegressionTag(EvalCaseRowVo row) {
+        return row != null && row.tags() != null && row.tags().contains(RetrievalEvalCatalogService.REGRESSION_TAG);
     }
 
     private Map<String, Map<String, Object>> lastMetricsMap(RetrievalEvalSet set) {
@@ -283,12 +260,12 @@ public class RetrievalEvalRunService {
                 .last("LIMIT 1"));
         if (runs.isEmpty()) return out;
         RetrievalEvalRun run = runs.get(0);
-        String g = firstGroupName(run);
+        String g = EvalRunViews.firstGroupName(run);
         for (RetrievalEvalResult r : resultMapper.selectList(new LambdaQueryWrapper<RetrievalEvalResult>()
                 .eq(RetrievalEvalResult::getRunId, run.getId())
                 .eq(g != null, RetrievalEvalResult::getGroupName, g))) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("recall5", recall5(r));
+            m.put("recall5", EvalRunViews.recall5(r));
             m.put("firstRank", r.getFirstRank());
             out.put(r.getCaseId(), m);
         }
@@ -297,7 +274,7 @@ public class RetrievalEvalRunService {
 
     // ==================== 历史 / 详情 ====================
 
-    public Map<String, Object> listRuns(int page, int size, String setId) {
+    public EvalRunPageVo listRuns(int page, int size, String setId) {
         int p = Math.max(1, page);
         int s = Math.min(Math.max(1, size), 100);
         RetrievalEvalSet set = setId == null || setId.isBlank() ? catalog.activeSet(null) : setMapper.selectById(setId);
@@ -307,45 +284,36 @@ public class RetrievalEvalRunService {
         List<RetrievalEvalRun> rows = runMapper.selectList(qw
                 .orderByDesc(RetrievalEvalRun::getCreateTime)
                 .last("LIMIT " + ((p - 1) * s) + "," + s));
-        List<Map<String, Object>> outRows = rows.stream().map(r -> {
-            Map<String, Object> row = runSummary(r);
-            row.put("baseline", set != null && r.getId().equals(set.getBaselineRunId()));
-            return row;
-        }).toList();
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", total);
-        out.put("page", p);
-        out.put("size", s);
-        out.put("rows", outRows);
-        out.put("set", set);
-        return out;
+        List<EvalRunSummaryVo> outRows = rows.stream()
+                .map(r -> EvalRunViews.runSummary(r, set != null && r.getId().equals(set.getBaselineRunId())))
+                .toList();
+        return new EvalRunPageVo(total, p, s, outRows, EvalRunViews.set(set));
     }
 
-    public Map<String, Object> runDetail(String runId) {
+    public EvalRunDetailVo runDetail(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         RetrievalEvalSet set = setMapper.selectById(run.getSetId());
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("run", run);
-        out.put("set", set);
-        out.put("groups", parseArray(run.getGroupsJson()));
-        out.put("metrics", parseObject(run.getMetricsJson()));
-        out.put("segments", parseObject(run.getSegmentsJson()));
-        out.put("timedOutGroups", parseArray(run.getTimedOutGroups()));
-        out.put("progress", runner.progress(runId));
-        out.put("gate", gateOf(run));
-        out.put("refTitles", refTitlesOfSet(set));
-        out.put("done", run.getDone());
-        out.put("total", run.getTotal());
-        return out;
+        return new EvalRunDetailVo(
+                EvalRunEntityVo.from(run),
+                EvalRunViews.set(set),
+                EvalRunViews.toGroupList(run.getGroupsJson()),
+                EvalRunViews.parseObject(run.getMetricsJson()),
+                EvalRunViews.parseObject(run.getSegmentsJson()),
+                EvalRunViews.parseArray(run.getTimedOutGroups()),
+                runner.progress(runId),
+                EvalRunViews.gateOf(run),
+                refTitlesOfSet(set),
+                run.getDone(),
+                run.getTotal());
     }
 
     /** 某组逐题结果（分页），供实验明细与跨次对比使用。 */
-    public Map<String, Object> resultsOf(String runId, String group, int page, int size) {
+    public EvalResultsPageVo resultsOf(String runId, String group, int page, int size) {
         RetrievalEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         String g = group;
-        if (g == null || g.isBlank()) g = firstGroupName(run);
+        if (g == null || g.isBlank()) g = EvalRunViews.firstGroupName(run);
         LambdaQueryWrapper<RetrievalEvalResult> qw = new LambdaQueryWrapper<RetrievalEvalResult>()
                 .eq(RetrievalEvalResult::getRunId, runId)
                 .eq(g != null, RetrievalEvalResult::getGroupName, g);
@@ -355,17 +323,12 @@ public class RetrievalEvalRunService {
         List<RetrievalEvalResult> rows = resultMapper.selectList(qw
                 .orderByAsc(RetrievalEvalResult::getCreateTime)
                 .last("LIMIT " + ((p - 1) * s) + "," + s));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", total);
-        out.put("page", p);
-        out.put("size", s);
-        out.put("group", g);
-        out.put("rows", rows.stream().map(this::resultRow).toList());
-        out.put("refTitles", refTitlesOfSet(setMapper.selectById(run.getSetId())));
-        return out;
+        return new EvalResultsPageVo(total, p, s, g,
+                rows.stream().map(EvalRunViews::resultRow).toList(),
+                refTitlesOfSet(setMapper.selectById(run.getSetId())));
     }
 
-    public Map<String, Object> cancelRun(String runId) {
+    public EvalCancelVo cancelRun(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         if (!"running".equals(run.getStatus())) throw new BizException("该运行已结束（" + run.getStatus() + "）");
@@ -376,10 +339,10 @@ public class RetrievalEvalRunService {
             run.setFinishedAt(LocalDateTime.now());
             runMapper.updateById(run);
         }
-        return Map.of("cancelled", true, "runId", runId);
+        return new EvalCancelVo(true, runId);
     }
 
-    public Map<String, Object> setBaseline(String runId) {
+    public EvalBaselineVo setBaseline(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         if (!"succeeded".equals(run.getStatus()) && !"partial".equals(run.getStatus())) {
@@ -389,23 +352,23 @@ public class RetrievalEvalRunService {
         if (set == null) throw new BizException(404, "评估集不存在");
         set.setBaselineRunId(runId);
         setMapper.updateById(set);
-        return Map.of("baselineRunId", runId);
+        return new EvalBaselineVo(runId);
     }
 
     // ==================== 对比 ====================
 
-    public Map<String, Object> compare(String runAId, String runBId, String groupName) {
+    public EvalCompareVo compare(String runAId, String runBId, String groupName) {
         RetrievalEvalRun a = runMapper.selectById(runAId);
         RetrievalEvalRun b = runMapper.selectById(runBId);
         if (a == null || b == null) throw new BizException(404, "要对比的运行不存在");
-        String ga = groupName == null || groupName.isBlank() ? firstGroupName(a) : groupName;
-        String gb = groupName == null || groupName.isBlank() ? firstGroupName(b) : groupName;
+        String ga = groupName == null || groupName.isBlank() ? EvalRunViews.firstGroupName(a) : groupName;
+        String gb = groupName == null || groupName.isBlank() ? EvalRunViews.firstGroupName(b) : groupName;
         Map<String, RetrievalEvalResult> ra = resultsByQuestion(a.getId(), ga);
         Map<String, RetrievalEvalResult> rb = resultsByQuestion(b.getId(), gb);
         Set<String> keys = new LinkedHashSet<>();
         keys.addAll(ra.keySet());
         keys.addAll(rb.keySet());
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<EvalCompareRowVo> rows = new ArrayList<>();
         int better = 0;
         int worse = 0;
         int flat = 0;
@@ -418,76 +381,53 @@ public class RetrievalEvalRunService {
             if ("better".equals(verdict)) better++;
             else if ("worse".equals(verdict)) worse++;
             else flat++;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("question", (y != null ? y.getQuestion() : x.getQuestion()));
-            row.put("aRank", ar);
-            row.put("bRank", br);
-            row.put("aRecall5", recall5(x));
-            row.put("bRecall5", recall5(y));
-            row.put("verdict", verdict);
-            row.put("note", y != null && y.getError() != null ? y.getError() : (x == null ? null : x.getError()));
-            rows.add(row);
+            rows.add(new EvalCompareRowVo(
+                    y != null ? y.getQuestion() : x.getQuestion(),
+                    ar,
+                    br,
+                    EvalRunViews.recall5(x),
+                    EvalRunViews.recall5(y),
+                    verdict,
+                    y != null && y.getError() != null ? y.getError() : (x == null ? null : x.getError())));
         }
         rows.sort((x, y) -> Integer.compare(verdictOrder(x), verdictOrder(y)));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runA", runSummary(a));
-        out.put("runB", runSummary(b));
-        out.put("rows", rows);
-        out.put("counts", Map.of("better", better, "worse", worse, "flat", flat));
-        out.put("setChanged", !same(a.getSetId(), b.getSetId()));
+        boolean setChanged = !same(a.getSetId(), b.getSetId());
         String conclusion;
         if (better == 0 && worse == 0) conclusion = "两次运行逐题排名持平";
         else if (worse == 0) conclusion = "B 有 " + better + " 题变好，没有题目变差";
         else if (better == 0) conclusion = "B 有 " + worse + " 题变差，建议先定位退化题";
         else conclusion = "B 改善 " + better + " 题、退化 " + worse + " 题，需结合题重要性判断";
-        out.put("conclusion", conclusion);
-        return out;
+        return new EvalCompareVo(EvalRunViews.runSummary(a, null), EvalRunViews.runSummary(b, null), rows,
+                new EvalCompareCountsVo(better, worse, flat), setChanged, conclusion);
     }
 
     // ==================== 总览 ====================
 
-    private static int verdictOrder(Map<String, Object> row) {
-        return "better".equals(row.get("verdict")) ? 1 : "worse".equals(row.get("verdict")) ? 0 : 2;
+    private static int verdictOrder(EvalCompareRowVo row) {
+        return "better".equals(row.verdict()) ? 1 : "worse".equals(row.verdict()) ? 0 : 2;
     }
 
     private static boolean same(String a, String b) {
         return a == null ? b == null : a.equals(b);
     }
 
-    public Map<String, Object> overview(String scopeKbId) {
+    public EvalOverviewVo overview(String scopeKbId) {
         RetrievalEvalSet set = catalog.activeSet(scopeKbId);
-        Map<String, Object> detail = catalog.detail(set, false);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("set", set);
-        out.put("caseCount", detail.get("caseCount"));
-        out.put("verifiedCount", detail.get("verifiedCount"));
-        out.put("confirmedCount", detail.get("confirmedCount"));
-        out.put("runnableCount", detail.get("runnableCount"));
-        out.put("evaluableCount", detail.get("evaluableCount"));
-        out.put("weakCount", detail.get("weakCount"));
-        out.put("withExpectedCount", detail.get("withExpectedCount"));
-        out.put("staleExpected", detail.get("staleExpected"));
-        out.put("qualityScore", detail.get("qualityScore"));
-        out.put("judgeModel", configService.get("eval.judgeModel"));
+        EvalSetDetailVo detail = catalog.detail(set, false);
+        String judgeModel = configService.get("eval.judgeModel");
         Map<String, Object> auto = evaluationService.lastAutoReport();
         // 自动体检始终覆盖全部知识库（runScheduledCheck 用 activeSet(null)），
         // 因此对比基准必须是全局指纹；否则切到单库会把「作用域不同」误报成「配置已变更」。
         String currentFingerprint = runner.configFingerprint(null);
         Object storedFingerprint = auto == null ? null : auto.get("configFingerprint");
-        out.put("lastAutoReport", auto);
-        out.put("configFingerprint", currentFingerprint);
-        out.put("paramsStale", storedFingerprint != null
-                && !String.valueOf(storedFingerprint).equals(currentFingerprint));
-        out.put("schedule", Map.of(
-                "intervalMs", configService.getInt("eval.autoIntervalMs", 86_400_000),
-                "thresholdPct", configService.getDouble("eval.autoThresholdPct", 10.0)));
+        boolean paramsStale = storedFingerprint != null
+                && !String.valueOf(storedFingerprint).equals(currentFingerprint);
+        EvalScheduleVo schedule = new EvalScheduleVo(
+                configService.getInt("eval.autoIntervalMs", 86_400_000),
+                configService.getDouble("eval.autoThresholdPct", 10.0));
 
         if (set == null) {
-            out.put("lastRun", null);
-            out.put("baselineRun", null);
-            out.put("trend", List.of());
-            out.put("issues", Map.of("miss", List.of(), "low", List.of(), "stale", List.of(), "unverifiedCount", 0));
-            return out;
+            return EvalRunViews.emptyOverview(detail, judgeModel, auto, currentFingerprint, paramsStale, schedule);
         }
         List<RetrievalEvalRun> runs = runMapper.selectList(new LambdaQueryWrapper<RetrievalEvalRun>()
                 .eq(RetrievalEvalRun::getSetId, set.getId())
@@ -495,30 +435,19 @@ public class RetrievalEvalRunService {
                 .last("LIMIT 20"));
         RetrievalEvalRun last = runs.isEmpty() ? null : runs.get(0);
         RetrievalEvalRun baseline = set.getBaselineRunId() == null ? null : runMapper.selectById(set.getBaselineRunId());
-        out.put("lastRun", last == null ? null : runSummary(last));
-        out.put("baselineRun", baseline == null ? null : runSummary(baseline));
-        List<Map<String, Object>> trend = new ArrayList<>();
+        List<EvalTrendPointVo> trend = new ArrayList<>();
         for (int i = runs.size() - 1; i >= 0; i--) {
             RetrievalEvalRun r = runs.get(i);
-            Map<String, Object> t = new LinkedHashMap<>();
-            t.put("runId", r.getId());
-            t.put("time", r.getCreateTime());
-            t.put("status", r.getStatus());
-            t.put("trigger", r.getTriggerKind());
-            Map<String, Object> m = parseObject(r.getMetricsJson());
-            t.put("recall5", m.get("recall@5"));
-            t.put("mrr", m.get("MRR"));
-            t.put("hitRate", m.get("hitRate"));
-            t.put("ndcg10", m.get("nDCG@10"));
-            trend.add(t);
+            Map<String, Object> m = EvalRunViews.parseObject(r.getMetricsJson());
+            trend.add(new EvalTrendPointVo(r.getId(), r.getCreateTime(), r.getStatus(), r.getTriggerKind(),
+                    m.get("recall@5"), m.get("MRR"), m.get("hitRate"), m.get("nDCG@10")));
         }
-        out.put("trend", trend);
 
         Map<String, Map<String, Object>> lastMetrics = new HashMap<>();
-        List<Map<String, Object>> miss = new ArrayList<>();
-        List<Map<String, Object>> low = new ArrayList<>();
+        List<EvalIssueRowVo> miss = new ArrayList<>();
+        List<EvalIssueRowVo> low = new ArrayList<>();
         if (last != null && !"running".equals(last.getStatus())) {
-            String g = firstGroupName(last);
+            String g = EvalRunViews.firstGroupName(last);
             List<RetrievalEvalResult> rows = resultMapper.selectList(new LambdaQueryWrapper<RetrievalEvalResult>()
                     .eq(RetrievalEvalResult::getRunId, last.getId())
                     .eq(g != null, RetrievalEvalResult::getGroupName, g)
@@ -527,37 +456,42 @@ public class RetrievalEvalRunService {
                 String type = r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability();
                 if (!"answerable_in_scope".equals(type)) continue;
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("recall5", recall5(r));
+                m.put("recall5", EvalRunViews.recall5(r));
                 m.put("firstRank", r.getFirstRank());
                 lastMetrics.put(r.getCaseId(), m);
                 if (r.getFirstRank() == null || r.getFirstRank() == 0) {
-                    miss.add(issueRow(r));
-                } else if (recall5(r) < 0.5) {
-                    low.add(issueRow(r));
+                    miss.add(EvalRunViews.issueRow(r));
+                } else if (EvalRunViews.recall5(r) < 0.5) {
+                    low.add(EvalRunViews.issueRow(r));
                 }
             }
         }
         List<RetrievalEvalCase> caseEntities = catalog.casesOf(set.getId(), null);
-        List<Map<String, Object>> rows = catalog.caseRows(caseEntities, lastMetrics);
-        List<Map<String, Object>> stale = rows.stream().filter(r -> "stale".equals(r.get("quality"))).toList();
-        int unverified = (int) rows.stream().filter(r -> "unverified".equals(r.get("quality"))).count();
-        Map<String, Object> issues = new LinkedHashMap<>();
-        issues.put("miss", miss.stream().limit(10).toList());
-        issues.put("low", low.stream().limit(10).toList());
-        issues.put("stale", stale.stream().limit(10).toList());
-        issues.put("unverifiedCount", unverified);
-        out.put("issues", issues);
-        out.put("lastRunMetrics", last == null ? Map.of() : parseObject(last.getMetricsJson()));
-        out.put("gate", last == null ? null : gateOf(last));
-        out.put("runningRun", last != null && "running".equals(last.getStatus()) ? runner.progress(last.getId()) : null);
-        return out;
+        List<EvalCaseRowVo> rows = catalog.caseRows(caseEntities, lastMetrics);
+        List<EvalCaseRowVo> stale = rows.stream().filter(r -> "stale".equals(r.quality())).toList();
+        int unverified = (int) rows.stream().filter(r -> "unverified".equals(r.quality())).count();
+        return EvalRunViews.overview(
+                EvalRunViews.set(set),
+                detail,
+                judgeModel,
+                auto,
+                currentFingerprint,
+                paramsStale,
+                schedule,
+                last == null ? null : EvalRunViews.runSummary(last, null),
+                baseline == null ? null : EvalRunViews.runSummary(baseline, null),
+                trend,
+                EvalRunViews.issues(miss, low, stale, unverified),
+                last == null ? Map.of() : EvalRunViews.parseObject(last.getMetricsJson()),
+                last == null ? null : EvalRunViews.gateOf(last),
+                last != null && "running".equals(last.getStatus()) ? runner.progress(last.getId()) : null);
     }
 
     // ==================== 导出 ====================
     // （参数组「灰度应用」已随检索全局默认值层退役（2026-11-14）：全局槽位没了，apply 无处可写。
     //   评估扫参本身保留——扫参走线程覆盖，对库级参数仍然有效。）
 
-    public Map<String, Object> exportRun(String runId, String format) {
+    public EvalExportRunVo exportRun(String runId, String format) {
         RetrievalEvalRun run = runMapper.selectById(runId);
         if (run == null) throw new BizException(404, "运行不存在");
         List<RetrievalEvalResult> rows = resultMapper.selectList(new LambdaQueryWrapper<RetrievalEvalResult>()
@@ -581,7 +515,7 @@ public class RetrievalEvalRunService {
                         .append(" | ").append(safe(r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability()))
                         .append(" | ").append(safe(r.getQuestion()))
                         .append(" | ").append(r.getHitCount()).append("/").append(r.getExpectedCount())
-                        .append(" | ").append(answerable ? recall5(r) : "—")
+                        .append(" | ").append(answerable ? EvalRunViews.recall5(r) : "—")
                         .append(" | ").append(answerable ? r.getMrr() : "—")
                         .append(" | ").append(answerable ? r.getFirstRank() : "—").append(" |\n");
             }
@@ -597,7 +531,7 @@ public class RetrievalEvalRunService {
                         .append(csv(r.getQuestion())).append(',')
                         .append(r.getExpectedCount()).append(',')
                         .append(r.getHitCount()).append(',')
-                        .append(answerable ? recall5(r) : "").append(',')
+                        .append(answerable ? EvalRunViews.recall5(r) : "").append(',')
                         .append(answerable ? r.getMrr() : "").append(',')
                         .append(answerable ? r.getFirstRank() : "").append(',')
                         .append(r.getJudgeCovered() == null ? "" : (r.getJudgeCovered() == 1 ? "足以" : "不足")).append(',')
@@ -606,7 +540,7 @@ public class RetrievalEvalRunService {
             content = sb.toString();
             filename = "retrieval-eval-" + runId + ".csv";
         }
-        return Map.of("filename", filename, "content", content);
+        return new EvalExportRunVo(filename, content);
     }
 
     // ==================== 工具 ====================
@@ -636,64 +570,6 @@ public class RetrievalEvalRunService {
         return ks.stream().distinct().sorted().toList();
     }
 
-    private Map<String, Object> runSummary(RetrievalEvalRun r) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", r.getId());
-        row.put("setId", r.getSetId());
-        row.put("setVersion", r.getSetVersion());
-        row.put("scopeKbId", r.getScopeKbId());
-        row.put("triggerKind", r.getTriggerKind());
-        row.put("status", r.getStatus());
-        row.put("total", r.getTotal());
-        row.put("done", r.getDone());
-        row.put("elapsedMs", r.getElapsedMs());
-        row.put("warning", r.getWarning());
-        row.put("error", r.getError());
-        row.put("staleExpected", r.getStaleExpected());
-        row.put("timedOutGroups", parseArray(r.getTimedOutGroups()));
-        row.put("judgeModel", r.getJudgeModel());
-        row.put("createTime", r.getCreateTime());
-        row.put("finishedAt", r.getFinishedAt());
-        row.put("metrics", parseObject(r.getMetricsJson()));
-        JSONArray gs = parseArray(r.getGroupsJson());
-        row.put("groups", gs == null ? List.of() : gs);
-        row.put("bestGroupName", bestGroupName(gs));
-        row.put("gate", gateOf(r));
-        return row;
-    }
-
-    private Map<String, Object> gateOf(RetrievalEvalRun run) {
-        if (run == null || run.getGateJson() == null || run.getGateJson().isBlank()) return null;
-        try {
-            return JSON.parseObject(run.getGateJson());
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private String bestGroupName(JSONArray groups) {
-        if (groups == null || groups.isEmpty()) return null;
-        String best = null;
-        double bestScore = -1;
-        for (int i = 0; i < groups.size(); i++) {
-            JSONObject g = groups.getJSONObject(i);
-            JSONObject m = g.getJSONObject("metrics");
-            if (m == null) continue;
-            double score = m.getDoubleValue("recall@5");
-            if (score > bestScore) {
-                bestScore = score;
-                best = g.getString("name");
-            }
-        }
-        return best;
-    }
-
-    private String firstGroupName(RetrievalEvalRun run) {
-        JSONArray groups = parseArray(run.getGroupsJson());
-        if (groups == null || groups.isEmpty()) return null;
-        return groups.getJSONObject(0).getString("name");
-    }
-
     private Map<String, RetrievalEvalResult> resultsByQuestion(String runId, String group) {
         Map<String, RetrievalEvalResult> out = new LinkedHashMap<>();
         for (RetrievalEvalResult r : resultMapper.selectList(new LambdaQueryWrapper<RetrievalEvalResult>()
@@ -703,39 +579,6 @@ public class RetrievalEvalRunService {
             out.putIfAbsent(r.getQuestion(), r);
         }
         return out;
-    }
-
-    private Map<String, Object> resultRow(RetrievalEvalResult r) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", r.getId());
-        row.put("groupName", r.getGroupName());
-        row.put("groupMode", r.getGroupMode());
-        row.put("caseId", r.getCaseId());
-        row.put("question", r.getQuestion());
-        row.put("answerability", r.getAnswerability());
-        row.put("expectedAction", r.getExpectedAction());
-        row.put("expectedIds", parseArray(r.getExpectedIds()));
-        row.put("hits", parseArray(r.getHitsJson()));
-        row.put("recallAtK", parseObject(r.getRecallJson()));
-        row.put("mrr", r.getMrr());
-        row.put("firstRank", r.getFirstRank());
-        row.put("expectedCount", r.getExpectedCount());
-        row.put("hitCount", r.getHitCount());
-        row.put("judgeCovered", r.getJudgeCovered());
-        row.put("judgeNote", r.getJudgeNote());
-        row.put("error", r.getError());
-        row.put("latencyMs", r.getLatencyMs());
-        return row;
-    }
-
-    private Map<String, Object> issueRow(RetrievalEvalResult r) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("caseId", r.getCaseId());
-        row.put("question", r.getQuestion());
-        row.put("recall5", recall5(r));
-        row.put("firstRank", r.getFirstRank());
-        row.put("expectedCount", r.getExpectedCount());
-        return row;
     }
 
     private Map<String, Object> refTitlesOfSet(RetrievalEvalSet set) {
@@ -769,35 +612,6 @@ public class RetrievalEvalRunService {
     private String fingerprint(List<RetrievalEvaluationService.EvalParams> groups) {
         return RetrievalEvalConfigFingerprint.hash(
                 JSON.toJSONString(groups.stream().map(this::paramMap).toList()));
-    }
-
-    private static double recall5(RetrievalEvalResult r) {
-        if (r == null) return 0;
-        JSONObject o = parseObjectStatic(r.getRecallJson());
-        return o == null ? 0 : o.getDoubleValue("recall@5");
-    }
-
-    private static JSONArray parseArray(String json) {
-        if (json == null || json.isBlank()) return null;
-        try {
-            return JSON.parseArray(json);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static JSONObject parseObject(String json) {
-        JSONObject o = parseObjectStatic(json);
-        return o == null ? new JSONObject() : o;
-    }
-
-    private static JSONObject parseObjectStatic(String json) {
-        if (json == null || json.isBlank()) return null;
-        try {
-            return JSON.parseObject(json);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     private static String safe(String s) {

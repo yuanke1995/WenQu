@@ -6,9 +6,20 @@ import com.wenqu.ai.dto.EvalExemptGateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.RetrievalEvalGateService;
 import com.wenqu.ai.service.RetrievalEvalRunService;
+import com.wenqu.ai.vo.eval.EvalBaselineVo;
+import com.wenqu.ai.vo.eval.EvalCancelVo;
+import com.wenqu.ai.vo.eval.EvalCasePageVo;
+import com.wenqu.ai.vo.eval.EvalCompareVo;
+import com.wenqu.ai.vo.eval.EvalExportRunVo;
+import com.wenqu.ai.vo.eval.EvalOverviewVo;
+import com.wenqu.ai.vo.eval.EvalResultsPageVo;
+import com.wenqu.ai.vo.eval.EvalRunDetailVo;
+import com.wenqu.ai.vo.eval.EvalRunPageVo;
+import com.wenqu.ai.vo.eval.EvalRunStartVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -24,58 +35,58 @@ public class EvaluationRunFacade {
     private final RetrievalEvalRunService runService;
     private final RetrievalEvalGateService gateService;
 
-    public ResultJson overview(String scopeKbId) {
+    public ResultJson<EvalOverviewVo> overview(String scopeKbId) {
         return safe(() -> runService.overview(scopeKbId));
     }
 
-    public ResultJson cases(String setId, String scopeKbId, String filter, String keyword, int page, int size) {
+    public ResultJson<EvalCasePageVo> cases(String setId, String scopeKbId, String filter, String keyword, int page, int size) {
         return safe(() -> runService.listCases(setId, scopeKbId, filter, keyword, page, size));
     }
 
-    public ResultJson startRun(JSONObject body) {
+    public ResultJson<EvalRunStartVo> startRun(JSONObject body) {
         return safe(() -> runService.startRun(body));
     }
 
-    public ResultJson runs(int page, int size, String setId) {
+    public ResultJson<EvalRunPageVo> runs(int page, int size, String setId) {
         return safe(() -> runService.listRuns(page, size, setId));
     }
 
-    public ResultJson runDetail(String id) {
+    public ResultJson<EvalRunDetailVo> runDetail(String id) {
         return safe(() -> runService.runDetail(id));
     }
 
-    public ResultJson runResults(String id, String group, int page, int size) {
+    public ResultJson<EvalResultsPageVo> runResults(String id, String group, int page, int size) {
         return safe(() -> runService.resultsOf(id, group, page, size));
     }
 
-    public ResultJson cancelRun(String id) {
+    public ResultJson<EvalCancelVo> cancelRun(String id) {
         return safe(() -> runService.cancelRun(id));
     }
 
-    public ResultJson setBaseline(String id) {
+    public ResultJson<EvalBaselineVo> setBaseline(String id) {
         return safe(() -> runService.setBaseline(id));
     }
 
-    public ResultJson compare(String id, String base, String group) {
+    public ResultJson<EvalCompareVo> compare(String id, String base, String group) {
         return safe(() -> runService.compare(base, id, group));
     }
 
-    public ResultJson exemptGate(String id, EvalExemptGateRequest body) {
+    public ResultJson<Map<String, Object>> exemptGate(String id, EvalExemptGateRequest body) {
         return safe(() -> {
             String reason = body == null || body.getReason() == null ? "" : body.getReason();
             return gateService.exempt(id, reason);
         });
     }
 
-    public ResultJson exportRun(String id, String format) {
+    public ResultJson<EvalExportRunVo> exportRun(String id, String format) {
         return safe(() -> runService.exportRun(id, format));
     }
 
-    public ResultJson runAuto() {
+    public ResultJson<Map<String, Object>> runAuto() {
         return ResultJson.ok(runService.runScheduledCheck());
     }
 
-    private static ResultJson safe(Supplier<Object> action) {
+    private static <T> ResultJson<T> safe(Supplier<T> action) {
         try {
             return ResultJson.ok(action.get());
         } catch (BizException e) {

@@ -337,7 +337,7 @@ public class TraceService {
         if (kbs.isEmpty()) throw new BizException("请至少选择 1 个期望命中的知识块（评测语义是「这些块应当被检索到」）");
         QaLog l = qaLogMapper.selectById(t.getQaLogId());
         if (l == null) throw new BizException("关联的问答日志已不存在，无法标注");
-        Map<String, Object> res = evalService.addCase(l.getQuestion(), kbs);
+        var res = evalService.addCase(l.getQuestion(), kbs);
         t.setStatus("labeled");
         t.setNote(note == null || note.isBlank() ? t.getNote() : note.trim());
         t.setLabeledBy(RequestUser.uid());

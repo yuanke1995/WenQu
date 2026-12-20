@@ -4,6 +4,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.RetrievalEvalGovernanceScanRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.evalgovapi.RetrievalEvalGovernanceWebService;
+import com.wenqu.ai.vo.eval.EvalGovernanceVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -26,14 +27,14 @@ public class RetrievalEvalGovernanceController {
     @Operation(summary = "最近一次治理扫描", description = "无记录时 status=none；scopeKbId 为空表示全部评估集")
     @Permission("eval:read")
     @GetMapping("/latest")
-    public ResultJson latest(@RequestParam(value = "scopeKbId", required = false) String scopeKbId) {
+    public ResultJson<EvalGovernanceVo> latest(@RequestParam(value = "scopeKbId", required = false) String scopeKbId) {
         return webService.latest(scopeKbId);
     }
 
     @Operation(summary = "立即扫描标签治理", description = "body: {scopeKbId?}；扫描结果落库并返回三类清单")
     @Permission("eval:write")
     @PostMapping("/scan")
-    public ResultJson scan(@RequestBody(required = false) RetrievalEvalGovernanceScanRequest body) {
+    public ResultJson<EvalGovernanceVo> scan(@RequestBody(required = false) RetrievalEvalGovernanceScanRequest body) {
         return webService.scan(body);
     }
 }
