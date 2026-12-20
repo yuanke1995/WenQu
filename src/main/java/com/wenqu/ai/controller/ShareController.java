@@ -65,7 +65,6 @@ public class ShareController {
     /** 统一审计事件：同一份格式串派生日志与结构化事件，不再两处抄 */
     private final AuditService audit;
 
-
     private final AgentShareService agentShareService;
     private final SessionService sessionService;
     private final ChatService chatService;
@@ -92,6 +91,7 @@ public class ShareController {
     private final ChatUploadService chatUploadService;
     private final MessageMapper messageMapper;
     private final QaLogService qaLogService;
+    private final com.wenqu.ai.service.GuestChatGuard guestChatGuard;
 
     /**
      * 人在回路提问卡：免登录链路要有自己的作答端点，否则智能体一发 ask_user，
@@ -301,19 +301,15 @@ public class ShareController {
         }
 
         String message = body.getMessage();
-        if (message == null || message.isBlank()) throw new BizException("请输入内容");
-        int maxChars = maxQuestionChars();
-        if (message.length() > maxChars) {
-            throw new BizException("单条内容过长（最多 " + maxChars + " 字）");
-        }
+        guestChatGuard.assertQuestionLength(message);
         String visitorUid = AgentShareService.visitorUid(body.getVisitorId());
         // 额度第一层：分享级与访客级日轮次上限，先于图片/附件解析（最便宜的一关）
         shareBudgetService.checkGuestTurn(ctx.share().getId(), visitorUid);
         // 多模态：先过发布者的能力开关，再过形状/数量/体积。顺序不能反——开关关着的时候
         // 用户最需要看到的是"这个分享没开放图片"，而不是"单张图片不能超过 10MB"
-        List<String> images = parseGuestImages(ctx.share(), body.getImages());
+        List<String> images = guestChatGuard.parseImages(ctx.share(), body.getImages());
         List<ChatRequest.Attachment> attachments =
-                parseGuestAttachments(ctx.share(), body.getAttachments(), visitorUid);
+                guestChatGuard.parseAttachments(ctx.share(), body.getAttachments(), visitorUid);
         // 调用变量：发布者显式开启才收（fail-closed）。关闭时静默丢弃——变量与图片不同，
         // 它不产生上游成本，宿主页多传几个键不该把整个提问打回；开着但超限才拒绝（fail-loud）。
         java.util.Map<String, String> variables = AgentShareService.variablesEnabled(ctx.share())
@@ -339,7 +335,7 @@ public class ShareController {
                 }
             }
             // 重新生成：必须在会话归属确认之后解析（校验要拿 sessionId 比对消息归属）
-            String replaceMessageId = resolveReplaceTarget(body.getReplaceMessageId(), sessionId);
+            String replaceMessageId = guestChatGuard.resolveReplaceTarget(body.getReplaceMessageId(), sessionId);
             // 会话行记下作答方：免登录链路的作答方恒等于被发布的那个智能体，分享页「我的历史会话」按它列、
             // 闲置访客会话按它回收，两处都读这一列。登录对话页刻意不写（会话不钉住智能体）。
             sessionService.recordTurnAgent(sessionId, ctx.agent().getId(), ctx.agent().getName());
@@ -459,79 +455,6 @@ public class ShareController {
     /** 单个附件体积上限（MB） */
     private int maxAttachmentMb() {
         return Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENT_MB, 15));
-    }
-
-    /**
-     * 游客发图校验：发布者开关 → 数量 → 形状（须 data:image/* 的 data URL）→ 单张体积。
-     * 与 {@code ChatHitlController.chat} 的图片校验同一套口径（那里也校验 data URL 前缀与 base64 字符量）。
-     * <p>开关关着却带图 = fail-loud，不静默丢弃：静默丢弃会让发布者收到一条"游客说发了图但答非所问"
-     * 的投诉，而双方都看不出真正原因。
-     */
-    private List<String> parseGuestImages(AgentShare share, List<String> raw) {
-        if (raw == null || raw.isEmpty()) return List.of();
-        if (!AgentShareService.guestImagesOn(share)) {
-            throw new BizException("该分享未开放图片输入，请改用文字提问");
-        }
-        int maxImages = maxImagesPerMessage();
-        if (raw.size() > maxImages) throw new BizException("一次最多发送 " + maxImages + " 张图片");
-        long maxBase64Chars = maxImageMb() * 4L * 1024 * 1024 / 3; // base64 膨胀 4/3 后的字符量上限
-        for (String img : raw) {
-            int comma = img == null ? -1 : img.indexOf(',');
-            if (comma <= 0 || !img.startsWith("data:image/")) {
-                throw new BizException("图片格式不正确（需 data:image/* 的 data URL）");
-            }
-            if (img.length() - comma - 1 > maxBase64Chars) {
-                throw new BizException("单张图片不能超过 " + maxImageMb() + "MB");
-            }
-        }
-        return raw;
-    }
-
-    /**
-     * 游客附件校验：发布者开关 → 数量 → 逐个按 {@code (fileId, 访客 uid)} 查存在性与归属。
-     * <p>名称与 MIME 一律以服务端落盘时的元信息为准（客户端可随意伪造展示名与类型）。
-     * <p><b>归属隔离就落在 {@code stat(fileId, visitorUid)} 这一句</b>：文件不在该访客的目录下即返回 null，
-     * 于是拿别人的 fileId 过来只会得到"附件不存在或已过期"，读不到内容。
-     */
-    private List<ChatRequest.Attachment> parseGuestAttachments(AgentShare share,
-                                                              List<ChatRequest.Attachment> raw,
-                                                              String visitorUid) {
-        if (raw == null || raw.isEmpty()) return List.of();
-        if (!AgentShareService.guestFilesOn(share)) {
-            throw new BizException("该分享未开放附件上传");
-        }
-        int maxAtt = maxAttachmentsPerMessage();
-        if (raw.size() > maxAtt) throw new BizException("一次最多上传 " + maxAtt + " 个附件");
-        for (ChatRequest.Attachment att : raw) {
-            if (att == null || att.getFileId() == null || att.getFileId().isBlank()) {
-                throw new BizException("附件信息不完整（缺少上传标识，请重新上传）");
-            }
-            var meta = chatUploadService.stat(att.getFileId(), visitorUid);
-            if (meta == null) throw new BizException("附件不存在或已过期，请重新上传");
-            att.setName(meta.name());
-            att.setMime(meta.mime());
-        }
-        return raw;
-    }
-
-    /**
-     * 「重新生成」时被替换的旧回答：归一成可安全传给 {@code beginAnswerReplace} 的值。
-     * <p>{@code SessionService.beginAnswerReplace} 只认消息 ID，自身不校验归属；游客链路若直接把
-     * 请求里的 ID 透下去，任何拿到分享链接的人都能软删别人会话里的回答。所以这里两道都查：
-     * 消息必须是<b>本会话</b>的，且必须是<b>assistant</b>（替换一条用户提问没有语义）。
-     * 会话本身的归属已在调用点确认过，这里只补"消息属不属于这个会话"。
-     */
-    private String resolveReplaceTarget(String replaceMessageId, String sessionId) {
-        if (replaceMessageId == null || replaceMessageId.isBlank()) return null;
-        Message msg = messageMapper.selectByIdIgnoreDeleted(replaceMessageId);
-        if (msg == null) throw new BizException(404, "被替换的回答不存在或已过撤销期");
-        if (!sessionId.equals(msg.getSessionId())) {
-            throw new BizException(403, "被替换的回答不属于本会话");
-        }
-        if (!"assistant".equals(msg.getRole())) {
-            throw new BizException("只能重新生成回答，不能替换提问");
-        }
-        return replaceMessageId;
     }
 
     /** 取字符串入参（Map body 的安全读取；null 原样返回，由调用方决定必填与否） */
