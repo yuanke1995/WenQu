@@ -324,3 +324,11 @@
 - 处理：master 镜像临时以 `SPRING_FLYWAY_OUT_OF_ORDER=true` 启动一次，补跑 V48 并应用 V51；随后移除 override，按常规 `docker compose up -d --no-build` 重建，容器内已无 out-of-order 环境变量。
 - 结果：`flyway_schema_history` 中 V48/V51 均成功；`c_ai_quota`、`c_ai_model.input_price/output_price`、quota 权限点、`agentWebhook.retryMax` 配置均已清理。后端 `healthy`，前端已重建到 `/var/www/wenqu`，质量页 / 系统设置 / 权限页冒烟通过，console 0 error。
 - 现在 master 可直接按常规流程发布；V48 已入库，不再需要临时 out-of-order。
+
+## 架构优化与守卫（2026-12-20，未提交）
+
+- 用户「今天着重优化架构」，四组全做：①事务补齐（AgentService.delete / MarketService.delete / GraphRagService.clear 加 `@Transactional`）；②数据访问收编（TenantService 裸 jdbc 全收进新增 `TenantStatsMapper`，RoleService 跨租户查询收进 `RoleMapper`）；③后端守卫（GLOBAL_TABLES↔V1 schema 一致性、公开端点单向蕴含、启动钩子总账——**该守卫当场抓到 5 个未登记 ApplicationRunner，已补进 package-info 总账**）；④前端守卫（大 provide 装配解构键覆盖 agentPageCtx/aePageCtx/wfPageCtx、图标白名单单向蕴含）。
+- 探查结论中三条经核实剔除：配置漂移（现有 ConfigContractTest 已守，探查把无关 600_000 常量误读）、`c_ai_service_account` 租户错配（DDL 注释写明是有意全局）、低层内部表 jdbc（team store/executor/ssh audit 合法豁免）。
+- evalPageCtx/setPageCtx 用 `...spread` 混入 composable 域对象，静态无法展开键，暂不纳入装配守卫（脚本注释登记）。
+- 验证：`mvn verify` EXIT=0（含 Checkstyle 0 违规）；前端 `npm test`/`lint`(0 error)/`typecheck` 全绿。
+- **实机（8091 隔离库克隆 + 企业档 + redis）**：启动零 ERROR、V46~V51 全部 success=1；租户 overview（2 租户/2 active）、detail/usage（members=1/kb=7/doc=150/session=301/tokens=12768/lastActive 有值）正确——superadmin 登录线程在 default 租户，跨租户统计按目标租户走、未被谓词叠加；角色列表跨租户标注取到 `wenqu-ai` 租户映射（asPlatform 生效）；智能体删除事务——删前 agent=1/version=3/binding=1，删后三表全 0 无孤儿。市场删除/图谱清理仅加注解未逐条造数据实机；事务回滚路径（中途失败）未实机注入，靠 `@Transactional(rollbackFor=Exception.class)` 机制保证。隔离库与临时栈已清理。
