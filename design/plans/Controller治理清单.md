@@ -239,7 +239,7 @@
 - [x] 状态：已完成 2026-12-20（`02373cbb`）
 - 背景：收口审计时复扫 `@RequestBody Map/JSONObject/JsonNode` 发现 4 个内部控制器未列入原 A/B 清单（`CredentialController`、`OidcController`、`SessionProcController`、`RetrievalEvalGovernanceController`）；本轮补录并处理。
 - 改造：4 个控制器全部下沉 `service.{credentialapi,oidcapi,sessionprocapi,evalgovapi}`（各 1 个 WebService），新增 `CredentialRequest`/`OidcExchangeCodeRequest`/`SessionProcKillRequest`/`SessionProcKillAllRequest`/`RetrievalEvalGovernanceScanRequest`；清理 OidcController FQN 白名单。
-- 实机验证：8091 隔离库 enterprise：凭据列表/新建/编辑/删除；OIDC config/login-url 坏认证源/回调错误 302 Location（curl）/exchange-code 坏 code；会话进程清单/侧栏计数/stop 缺参与不存在会话；治理 latest 与 scan 全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
+- 实机验证：8091 隔离库 enterprise：凭据列表/新建/编辑/删除；OIDC config/login-url 坏认证源/回调错误 302 Location（curl）/exchange-code 坏 code；会话进程清单/侧栏计数/stop 缺参与不存在会话；治理 latest 与 scan 全过。`mvn -o -Dmaven.test.skip=true verify` 通过；补全量验证时更新 `SessionProcControllerTest` 装配（`b1f9b741`）。
 
 ---
 
@@ -288,3 +288,12 @@
 - **A01 静态发现（存量，未改）**：`/v1/responses` 非流式路径使用 `CollectingSseEmitter` 后未调用 `ChatRunRuntime.forgetSseChannel`（chat sync 路径有），存在 ACTIVE_SSE/看门狗句柄残留；重构按「行为不变」保留，需另行修复。
 - **A19 实机复现（存量，未改）**：`POST /api/ai/artifact/batch-download` 正常入参返回 HTTP 500（`HttpMessageNotWritableException: No converter for ...$$Lambda ... with preset Content-Type 'application/zip'`）；重构前后该方法签名都是 `ResponseEntity<?>`，Spring 无法据通配泛型识别 `StreamingResponseBody`，改返回 `ResponseEntity<StreamingResponseBody>`（或去掉 `?`）即可，需另行修复并补实机 zip 用例。
 - **A20b 实机发现（存量，未改）**：`/api/ai/mcp/audit/logs` 与 `/audit/summary` 的 `requireAdmin` 用 `adminGuard.requirePermission(request, "mcp:read")` 判权，而普通用户角色被授予了 `mcp:read`，导致非管理员也能读取 MCP 调用审计（实测普通账号 200）。应改用明确的 `adminGuard.isAdmin(request)` 或专属管理员授权点，另行修复。
+
+---
+
+## 六、收口审计（2026-12-20）
+
+- 清单 A01–A21 + A20b + B01–B08 全部 `[x]`，无未勾选必需项；B07 为外部协议例外核实（无代码提交），B08 补录 4 个扫描漏列控制器（`02373cbb` + 测试装配 `b1f9b741`）。
+- 最终全量 `mvn -o verify`：**663 测试通过（0 失败 / 0 错误 / 2 跳过）**，Checkstyle **0 违规**（含 ArchUnit；`ArchitectureTest` Controller→Mapper 白名单已为空）。
+- 收口复扫：`@RequestBody` 仅剩已登记的例外——`OpenAiCompatController`/`OpenAiEmbeddingsController`（OpenAI 协议 `JSONObject`）、`ScimController`（SCIM 协议 `JsonNode`）、`EvaluationController`（A13 记录的动态 JSONObject 透传）、`ChatAttachmentController` 类型化 `List<String>`、`ProviderController` 类型化 `List<ProviderModelRequest>`；其余 Controller 均为 DTO/查询对象，Controller 直连 Mapper 已清零。
+- 遗留发现（A01/A02/A06/A19/A20b）保留在第五节，另行立项；所有完成项均保留独立提交与实机验证记录。
