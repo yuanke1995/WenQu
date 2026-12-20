@@ -158,10 +158,9 @@
 - 实机验证：8091 隔离库：发布智能体→info/无效 token、游客历史/会话、空问题、反馈缺/坏消息、运行/停止/提问/计划无效会话、附件未开放、会话只读分享+产物缺失 404、撤销后 info 失效全过。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规。
 
 ### A18 OpsController + ConfigController + ScheduledJobController
-- [ ] 状态：待办
-- 现状：`OpsController` 批量强退循环、在线 uid 解析、公告 Map→实体/受众拼接、租户上下文切换、重复权限判断；`ConfigController` trace 诊断聚合、敏感值打码、公开配置拼装；`ScheduledJobController` 批量删除/启停循环与 `jobName` 聚合。
-- 改造：批处理/映射/诊断聚合下沉各自 Service；权限判断统一到守卫/服务。
-- 实机验证点：运维批量强退（空/过滤/上限）、在线状态查询、公告保存/回显、配置 public/update/reset/trace（含敏感打码）、定时任务创建/编辑/启停/批量/预览/立即执行。
+- [x] 状态：已完成 2026-12-20（`ae45eb3b`）
+- 改造：拆 `service.opsapi`（`OpsMonitorWebService`/`OpsAnnouncementWebService`）、`service.configapi`（`ConfigAdminFacade`/`ConfigPublicService`）、`service.scheduleapi`（`ScheduledJobWebService`）；新增 6 个请求 DTO（`OpsBatchLogoutRequest`/`OpsAnnouncementRequest`/`ConfigProbeRequest`/`ConfigUpdateRequest`/`ConfigResetRequest`/`ScheduledJobRequest`，保留字段出现语义）；三个 Controller 依赖字段数降到 2 / 2 / 1；清理 Config/Ops 的 Checkstyle ClassFanOut/NPath 与两处 FQN 白名单条目。
+- 实机验证：8091 隔离库（超级管理员 + 普通用户）：配置 get/schema/trace（敏感打码与 uid 个人覆盖）/public/keyword 探测/probe（缺 group 与 keyword）/update（非法键整笔拒绝与合法键）/reset（正常与非数组）；运维巡检 last/history/trend/run/detail、presence、公告创建→active→已读→下线→删除、批量强退（空/非数组/去重/不存在失败）、单个强退；定时任务 list/overview/preview（正常/坏 cron）/创建（落库字段核对）/detail/update/toggle/skip/runs/batch-enabled/batch-delete 空/delete/restore/批量删除、缺名称错误；普通用户权限 403 分支正确。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
 
 ### A19 ArtifactController + MarketController
 - [ ] 状态：待办
