@@ -337,8 +337,8 @@
 
 - 环境：8091 隔离库克隆（wenqu_real_*）+ redis + 真实模型；yuanke 默认=百炼/kimi-k3.1-pro（verify ok，非 deepseek 原生，按约定不烧 deepseek key）；SSE 真实流式。
 - 路径1 登录问答：`1+1` → 「1+1等于2。」ttfb 40ms / 23 thinking 帧 / 2 token 帧 / done / 3.76s；显式 medium 思考档同链正常。**主流水线（含今日改动 RetrievalScopeService fail-closed 路径）通过**。
-- 路径2 知识库检索：聊天档父轮 @ 知识库时模型未调检索工具（工具面日志无 search_knowledge，sources=0）——系产品口径（聊天档跳过 MCP）+ 模型行为，非今日改动引入；改走 `/debug/retrieval` 验同一份检索链：keywordHits=20、诊断字段完整、无异常。merged=0 因该库未绑重排模型且融合门未过（账本已记的低分门问题）。
+- 路径2 知识库检索：@ 知识库走 ToolFamily.KNOWLEDGE 的 `search_knowledge` 工具（注册中心名 searchKnowledge、框架名 search_knowledge，见 `AgentxToolSurface#GROUPED_NAME_ALIASES`）；mentions 的 type=kb 作用是把检索范围收窄到点名库（`WenquAgentxTools` 的 KbScope.mentionedKbIds），不是触发挂载。首测误报「模型未调检索工具」——探测脚本只统计 `ev.type==='tool'`，真实事件名是 `tool_status`/`retrieved`。落原始 SSE 帧重测：tool_status 14 帧、retrieved 1 帧，模型对「问渠是什么」自主改写 4 个 query 连续调 search_knowledge（217/206/242ms，其中一轮返回「未在知识库中检索到相关」），检索链路正常。**遗留问题（非本次引入）**：部分 query 落空、`/debug/retrieval` 显示 keywordHits=20 但 merged=0——该库未绑重排模型且融合分门未过，属账本已记的检索低分门问题。
 - 路径3 工作流：把内置「检索问答」draft 发布为 v2，同步 run 传 question → status=success，真实模型节点跑通（工作流列表 API 原本空是因只有 draft）。
 - 路径4 游客问答：发布「表单设计助手」智能体分享（modelRef=kimi），游客免登录 SSE → 「你好，我是你的表单设计助手…」10 tokens / done / 2.26s；按发布者身份装载、游客工具集收窄链路正常。
 - 路径5 智能体评测：现成套件 1 用例起 run → status=succeeded、逐题结果落库、agentEval.done 通知发出（今日改的 `AgentEvalScorer.judgeModel` 实际执行）。通过率 0% 是环境：judgeModel=token-plan 的 deepseek-v4.1-flash 返回 403 `AccessDenied.Unpurchased`，按设计降级「引用召回单独计分」并 fail-loud 记日志，非代码 bug。
-- 结论：**5 条主链路 4 条完全通过、1 条（检索带引用）按既定口径走调试端点验证通过**；未发现今日架构优化引入的回归。隔离栈/库/临时数据已清理，redis 本机常驻保留。
+- 结论：**5 条主链路全部通过**（含 @ 知识库确实调 search_knowledge、多轮改写重查）；未发现今日架构优化引入的回归。教训：SSE 探测脚本必须按 `RunEventType` 词表全量统计事件类型（`tool_status`/`retrieved`/`tool_output`），只认 `tool` 会误判「工具没被调用」。隔离栈/库/临时数据已清理，redis 本机常驻保留。
