@@ -26,13 +26,15 @@ import java.util.regex.Pattern;
  * 解决"存量表加列/加索引需手动 ALTER"的运维痛点——V1 基线变更后老库启动即自动升级，
  * 避免新装库与存量库结构漂移。补列/补索引失败仅告警不阻塞启动（保证只读/降级场景可用）。
  * <p>
- * 边界：只补列、补索引与创建缺失表；不改列类型、不删除列、不重建同名索引。
+ * 边界：只补列、补索引；**不建表、不改列类型、不删除列、不重建同名索引**。建表由 Flyway 独管——
+ * 整表缺失说明该库没走过 V1 基线，属部署问题，启动时告警交运维，不在此重放 V1 建表语句
+ * （V1 是历史基线，重放会把 V2+ 已 DROP 的列/表一并带回）。
  * 同名索引若定义与 V1 基线不一致只告警，需运维手工处理。
  * 大表补索引可能耗时较久，可用 ai-app.schema-auto-index=false 关闭索引自动补齐。
  */
 @Slf4j
 @Component
-// @Order(0) —— 必须**最早**跑，不是"较早"：本类存在的唯一目的就是让后续启动任务能操作新列/新表。
+// @Order(0) —— 必须**最早**跑，不是"较早"：本类存在的唯一目的就是让后续启动任务能操作新列/新索引。
 // 任何给已有表加列的改动都要求本类先跑，故取 0：ApplicationRunner 之间不存在需要更早的先决条件。
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
@@ -121,19 +123,22 @@ public class SchemaMigrator implements ApplicationRunner {
             log.warn("[SchemaMigrator] 未解析到任何建表定义（classpath V1 基线不可读？）");
             return;
         }
-        int addedCols = 0, addedIdx = 0;
+        int addedCols = 0, addedIdx = 0, missing = 0;
         for (Map.Entry<String, TableDef> e : tables.entrySet()) {
             String table = e.getKey();
             if (RETIRED_TABLES.contains(table)) continue;
+            // 表结构由 Flyway 独管（见 application.yml 迁移治理说明）：本类只补列/补索引，不建表。
+            // 整表缺失意味着该库没走过 Flyway 基线，属部署问题，告警交运维，不在此重放 V1 建表语句
+            // ——V1 是历史基线，重放会把 V2+ 已 DROP 的结构一并带回。
+            if (!tableExists(table)) {
+                missing++;
+                log.warn("[SchemaMigrator] 表 {} 不存在，跳过补列/补索引：新表应由 Flyway V2+ 迁移创建，"
+                        + "请核对该库的 flyway_schema_history 是否完整", table);
+                continue;
+            }
             List<String> existingCols = queryColumns(table);
             if (existingCols == null) {
-                // 整表缺失（V1 基线新增表的存量库）：先按原始语句建表（CREATE TABLE IF NOT EXISTS 幂等），
-                // 再走常规补列/补索引流程。建表失败才告警跳过——否则新增表在存量库永远不生效。
-                log.info("[SchemaMigrator] 检测到新表 {}，执行建表", table);
-                existingCols = createTable(table, e.getValue().ddl()) ? queryColumns(table) : null;
-            }
-            if (existingCols == null) {
-                log.warn("[SchemaMigrator] 跳过表 {} 的列补齐：查询现列失败（表创建失败或 information_schema 不可读）", table);
+                log.warn("[SchemaMigrator] 跳过表 {} 的列补齐：查询现列失败（information_schema 不可读）", table);
                 continue;
             }
             for (Map.Entry<String, String> col : e.getValue().columns().entrySet()) {
@@ -155,12 +160,29 @@ public class SchemaMigrator implements ApplicationRunner {
                 }
             }
         }
-        log.info("[SchemaMigrator] schema 演进检查完成：{} 张表，补列 {} 个，补索引 {} 个{}",
+        log.info("[SchemaMigrator] schema 演进检查完成：{} 张表，补列 {} 个，补索引 {} 个{}{}",
                 tables.size(), addedCols, addedIdx,
+                missing > 0 ? "，缺表 " + missing + " 张（应由 Flyway 建，请核对迁移史）" : "",
                 autoIndex ? "" : "（索引自动补齐已关闭）");
     }
 
-    /** 查表现有列；表不存在返回 null */
+    /**
+     * 表是否存在。<b>必须单独查</b>：{@code information_schema.COLUMNS} 对不存在的表返回
+     * <b>空结果集而非 null</b>，靠 queryColumns 的返回值无法区分「表不存在」与「表存在但零列」。
+     */
+    private boolean tableExists(String table) {
+        try {
+            Integer n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                    Integer.class, table);
+            return n != null && n > 0;
+        } catch (Exception ex) {
+            log.warn("[SchemaMigrator] 查询表 {} 是否存在失败: {}", table, ex.getMessage());
+            return false;
+        }
+    }
+
+    /** 查表现有列（表存在时调用）；查询失败返回 null */
     private List<String> queryColumns(String table) {
         try {
             return jdbcTemplate.queryForList(
@@ -182,22 +204,6 @@ public class SchemaMigrator implements ApplicationRunner {
         } catch (Exception ex) {
             log.warn("[SchemaMigrator] 查询表 {} 索引失败: {}", table, ex.getMessage());
             return null;
-        }
-    }
-
-    /** 整表缺失时建表（V1 基线原始语句，幂等）；成功返回 true */
-    private boolean createTable(String table, String ddl) {
-        if (ddl == null || ddl.isBlank()) {
-            log.warn("[SchemaMigrator] 表 {} 缺少建表语句，无法自动创建", table);
-            return false;
-        }
-        try {
-            jdbcTemplate.execute(ddl);
-            log.info("[SchemaMigrator] 自动建表完成: {}", table);
-            return true;
-        } catch (Exception ex) {
-            log.warn("[SchemaMigrator] 建表失败 {}: {}", table, ex.getMessage());
-            return false;
         }
     }
 
@@ -229,7 +235,9 @@ public class SchemaMigrator implements ApplicationRunner {
 
     /**
      * 解析 V1 基线的 CREATE TABLE 块（classpath 读取，兼容 jar 部署）。
-     * 同时保留原始建表语句：新增表（存量库整表缺失）需先建表，之后才能继续补列/补索引。
+    /**
+     * 解析 V1 基线的 CREATE TABLE 块（classpath 读取，兼容 jar 部署）。
+     * 只取列定义与索引定义——建表不归本类（见 {@link #migrate} 的缺表处理）。
      */
     Map<String, TableDef> parseSchema() {
         Map<String, TableDef> tables = new LinkedHashMap<>();
@@ -255,7 +263,7 @@ public class SchemaMigrator implements ApplicationRunner {
                     cols.put(cm.group(1), cm.group(2).trim());
                 }
             }
-            tables.put(table, new TableDef(cols, indexes, mt.group()));
+            tables.put(table, new TableDef(cols, indexes));
         }
         return tables;
     }
@@ -274,8 +282,8 @@ public class SchemaMigrator implements ApplicationRunner {
         }
     }
 
-    /** 建表定义：列（列名→定义）+ 索引（PRIMARY KEY 不参与自动补齐）+ 原始建表语句（整表缺失时执行） */
-    record TableDef(Map<String, String> columns, List<IndexDef> indexes, String ddl) {
+    /** 建表定义：列（列名→定义）+ 索引（PRIMARY KEY 不参与自动补齐） */
+    record TableDef(Map<String, String> columns, List<IndexDef> indexes) {
     }
 
     /** 索引定义：名称 + 列表达式（原样透传，含 DESC 等修饰）+ 是否唯一 */
