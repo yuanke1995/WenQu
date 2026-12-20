@@ -353,5 +353,5 @@
 - **批次5 TenantInviteService 事务化**（`fcbc6465`）：accept 的「占名额→建号授角色→置用尽」收进 TransactionTemplate，失败整体回滚、取消 releaseSlot 补偿；login/audit 留事务外。实机四场景：重名失败名额回滚(used_count 仍 0)、正常注册(1/exhausted+账号+角色)、用尽再注册拒、弱密码占名额前即拒。
 - **批次3 ShareController 拆分**（`8b892ba0`）：764→687 行，字数/图片/附件/重新生成目标校验下沉 `GuestChatGuard`(117 行)。实机：正常游客问答(glm-5.4 17 tokens/done)、空消息拒、图片未开拒。
 
-- **批次2 WorkflowService 判定不动**：323 行 Host 匿名实现是防循环依赖的接口隔离（子服务回调 execute/parseDsl 等宿主私有方法），收编只搬行数不减复杂度且要重构依赖方向，高风险低收益，按「不新建纯转发层」不动。
+- **批次2 WorkflowService 抽 WorkflowGraphRunner**（`f0f66eef`）：1184→1151 行。图执行 + run 级硬超时机制（RUN_POOL/invokeGraph/RunTimeoutException/超时判定）抽成独立组件，与编排解耦；不改依赖方向、不引入循环依赖。实机：纯结构流 status=success(3ms)、设 runTimeoutSeconds=30 走线程池+时限等待仍 success。**Host 匿名实现（约 323 行）保留**：那是防循环依赖的接口隔离（子服务回调 execute/parseDsl 等宿主私有方法），收编只搬行数不减复杂度且要重构依赖方向，按「不新建纯转发层」不动。
 - 环境注记：本次实机 kimi/百炼部分模型报「额度不足」，属供应商侧额度限制非代码问题；glm-5.4 与 token-plan deepseek 可正常出 token。
