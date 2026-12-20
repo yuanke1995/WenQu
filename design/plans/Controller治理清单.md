@@ -128,10 +128,10 @@
 - 实机验证：8091 隔离库：overview/sets/set/cases/runs/report 全通；generate 生成评估集、followup 缺会话 400、add/import/export 用例、regression 缺 runId、start-run 无可执行用例、运行类不存在 404、同步 run 空/无体、run-auto empty 全通。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A14 SandboxController
-- [ ] 状态：待办
-- 现状：373 行 / 8 端点；`run` 参数/语言/长度/超时校验与执行、三处文件下载流与 `deliverFile`（2MB 阈值、artifact 写入/发布）、异常状态码映射在 Controller。
-- 改造：沙盒执行/文件访问/交付下沉 Sandbox 域 Service；Controller 只做 HTTP 流适配。
-- 实机验证点：状态、tree、文件下载、`files`、`files/download`、`run`（成功/语言不支持/超长/超时夹取）、`deliverFile`（小文件/超 2MB 分支、产物发布）。
+- [x] 状态：已完成 2026-12-20（`b50fc487`）
+- 现状：373 行 / 8 端点；run 校验/执行、三处下载流、deliverFile 与异常映射在 Controller；依赖 6 个。
+- 改造：拆 `service.sandbox` 五类（AccessGuard / Query / Transfer / Deliver / Run）；Controller 120 行、依赖 6→4；deliverFile/run 请求体 Map 改 DTO；拆 run 校验/执行过 Checkstyle 复杂度闸；清理冻结条目。
+- 实机验证：8091 隔离库（开关关→开两态）：全部端点关闭提示、state/tree 不可用数据、不存在会话 404、取回空参、运行缺会话/空代码/超长/非法语言文案保持。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A15 ExecutorController
 - [ ] 状态：待办
@@ -241,6 +241,7 @@
 | A11 | 2026-12-20 | b0e3c75c | +635 / -238（Controller 411→239，新增 5 服务 + 7 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/矩阵/可用/引用/模型/方言、更新启停批量、新建/保存模型/测试/删除 | 清理 Checkstyle 冻结条目 |
 | A12 | 2026-12-20 | 5c8f0935 | +503 / -244（Controller 405→233，新增 3 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/可用/咨询/子/默认值/名册/预览、建改版本回滚、发布全链、删除/批量/设默认 | 清理 Checkstyle 冻结条目 |
 | A13 | 2026-12-20 | 0964a14f | +398 / -219（Controller 416→293，新增 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：总览/集/用例/运行/报告、generate、add/import/export、运行不存在 404、同步 run、run-auto | 清理 Checkstyle 冻结条目 |
+| A14 | 2026-12-20 | b50fc487 | +415 / -306（Controller 373→120，新增 5 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库开关关/开两态：所有端点提示、state/tree、无会话 404、取回空参、run 四类校验 | 清理 Checkstyle 冻结条目 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
