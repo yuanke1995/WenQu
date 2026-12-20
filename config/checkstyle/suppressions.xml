@@ -308,8 +308,8 @@
 
     <!-- 字段声明处写全限定类名：以下 89 个存量文件按「类名」豁免（清单实测生成）。
          不按规则 id 全局豁免，否则这条规则对新代码也失效；新文件写全限定名会被拦下。 -->
-    <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|AuthController|ChatHistorySummaryController|ChatIdentityController)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ChatHistorySummaryController|ChatIdentityController)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:ChatReconnectController|ChatRunRuntime|ChatService|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationService|OidcController|OpsCheckupService)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderReferenceReplaceService|RbacSeedRunner)\.java"/>
