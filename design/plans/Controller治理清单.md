@@ -116,10 +116,10 @@
 - 实机验证：8091 隔离库：列表/矩阵/可用/引用/模型/方言、更新、启停、批量启停、空批量/空目标替换错误、清会话模型、新建/空名校验、保存模型、连通性测试（本地拒连返回明细）、删除全链。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A12 AgentController
-- [ ] 状态：待办
-- 现状：405 行 / 18 端点；`publish` 极重规则校验（游客 MCP 名单、能力位归一、模型可用性）、list 可见性/发布态回填、批量删除、版本回滚在 Controller。
-- 改造：发布/撤回/版本/列表视图下沉 `AgentPublishService`/`AgentService`；权限 helper 统一。
-- 实机验证点：智能体列表（管理者/只读/停用行）、创建/更新、发布/撤回发布（平台预置拒、游客 MCP 归属校验）、版本列表/回滚、批量删除、HTTP 工具预览。
+- [x] 状态：已完成 2026-12-20（`5c8f0935`）
+- 现状：405 行 / 18 端点；publish 重规则、list 发布态回填、批量删除、回滚解析在 Controller；依赖 8 个。
+- 改造：拆 `service.agents` 三类（Query / Command / Publish）；Controller 233 行、依赖 8→3；新建/编辑用 `AgentSaveRequest`（出现键语义），其余 Map 改 4 个 DTO；清理 Checkstyle 冻结条目。
+- 实机验证：8091 隔离库：列表/可用/可咨询/子智能体/默认值/工具名册/权限档位、HTTP 预览、新建→编辑→版本→回滚错误、发布全链（MCP 未开拒/开/查/关/查/撤销）、删除、批量空、平台预置拒、设默认不存在。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A13 EvaluationController
 - [ ] 状态：待办
@@ -239,6 +239,7 @@
 | A09 | 2026-12-20 | eb60dcf7 | +443 / -247（Controller 320→112，新增 4 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：kbs/detail/docs、retrieval 多分支、createKb 校验、上传、403/401 | 清理 Checkstyle 冻结条目 |
 | A10 | 2026-12-20 | c7920525 | +542 / -240（Controller 416→261，新增 4 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：参数/提示/引擎、列表详情、建库与编辑、概览/洞察/试检索/反馈/归档/移动文档及错误 | 清理 ArchUnit 与 Checkstyle 白名单 |
 | A11 | 2026-12-20 | b0e3c75c | +635 / -238（Controller 411→239，新增 5 服务 + 7 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/矩阵/可用/引用/模型/方言、更新启停批量、新建/保存模型/测试/删除 | 清理 Checkstyle 冻结条目 |
+| A12 | 2026-12-20 | 5c8f0935 | +503 / -244（Controller 405→233，新增 3 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/可用/咨询/子/默认值/名册/预览、建改版本回滚、发布全链、删除/批量/设默认 | 清理 Checkstyle 冻结条目 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
