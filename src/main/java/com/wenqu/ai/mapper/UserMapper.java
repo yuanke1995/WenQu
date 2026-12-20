@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -53,4 +54,27 @@ public interface UserMapper extends BaseMapper<User> {
     @Select("SELECT COALESCE(NULLIF(department_id, ''), '__unassigned__') AS departmentId, COUNT(*) AS cnt " +
             "FROM c_ai_user GROUP BY COALESCE(NULLIF(department_id, ''), '__unassigned__')")
     List<Map<String, Object>> departmentMemberCounts();
+
+    // ===== 公告受众统计（按公告归属租户，不走当前线程租户）=====
+    // 调用侧必须在 TenantContext.asPlatform 里跑：SQL 显式带公告归属租户的 tenant_id，
+    // 平台视图让 WenquTenantLineHandler 跳过谓词注入，避免与显式条件叠加成空集。
+
+    /** 部门定向公告受众：指定部门内的启用账号数 */
+    @Select("<script>SELECT COUNT(*) FROM c_ai_user WHERE tenant_id = #{tenant} AND status = 1 " +
+            "AND department_id IN <foreach collection='deptIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            "</script>")
+    long countActiveByDepts(@Param("tenant") String tenant, @Param("deptIds") Collection<String> deptIds);
+
+    /** 角色定向公告受众：持有任一目标角色且未过期的启用账号数（去重） */
+    @Select("<script>SELECT COUNT(DISTINCT u.uid) FROM c_ai_user u " +
+            "JOIN c_ai_user_role r ON r.uid = u.uid " +
+            "WHERE u.tenant_id = #{tenant} AND u.status = 1 " +
+            "AND r.role_code IN <foreach collection='roleCodes' item='code' open='(' separator=',' close=')'>#{code}</foreach> " +
+            "AND (r.expire_at IS NULL OR r.expire_at &gt; NOW())" +
+            "</script>")
+    long countActiveByRoles(@Param("tenant") String tenant, @Param("roleCodes") Collection<String> roleCodes);
+
+    /** 全员公告受众：本租户启用账号数 */
+    @Select("SELECT COUNT(*) FROM c_ai_user WHERE tenant_id = #{tenant} AND status = 1")
+    long countActiveAll(@Param("tenant") String tenant);
 }

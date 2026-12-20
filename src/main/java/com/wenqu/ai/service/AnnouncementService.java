@@ -3,13 +3,15 @@ package com.wenqu.ai.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AnnouncementMapper;
+import com.wenqu.ai.mapper.AnnouncementReadMapper;
+import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Announcement;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -41,7 +43,8 @@ import java.util.stream.Collectors;
 public class AnnouncementService {
 
     private final AnnouncementMapper mapper;
-    private final JdbcTemplate jdbc;
+    private final AnnouncementReadMapper readMapper;
+    private final UserMapper userMapper;
     private final AuditService audit;
 
     /** 管理清单：平台级跨租户看全量，租户管理员看本租户（下线的也在，历史可查） */
@@ -130,16 +133,14 @@ public class AnnouncementService {
      * 删掉后行没了，痕迹全靠审计链——所以审计里带齐 id/租户/标题/级别。
      * 已读回执随公告一起清掉：公告都没了，回执只是孤儿行。
      */
+    @Transactional(rollbackFor = Exception.class)
     public void purge(String id) {
         Announcement a = mapper.selectById(id);
         if (a == null) throw new BizException("公告不存在");
         if (a.getEnabled() != null && a.getEnabled() == 1) throw new BizException("发布中的公告请先下线再删除");
         mapper.deleteById(id);
-        try {
-            jdbc.update("delete from c_ai_announcement_read where ann_id = ?", id);
-        } catch (Exception e) {
-            log.warn("[ANNOUNCEMENT] 删除公告已读回执失败 id={}：{}", id, e.getMessage());
-        }
+        // 回执随公告一起删：两步必须同事务，清理失败就回滚删除，不留「公告没了回执还在」的孤儿行
+        readMapper.deleteByAnnId(id);
         audit.record("[AUDIT] 删除公告 id={} tenant={} title={} level={}",
                 a.getId(), a.getTenantId(), a.getTitle(), a.getLevel());
     }
@@ -174,12 +175,8 @@ public class AnnouncementService {
         if (RequestUser.SYSTEM.equals(uid)) return;
         String tenant = a.getTenantId();
         if (tenant == null || tenant.isBlank()) tenant = TenantContext.DEFAULT_TENANT;
-        try {
-            jdbc.update("insert ignore into c_ai_announcement_read (tenant_id, ann_id, uid, read_time) "
-                    + "values (?, ?, ?, now())", tenant, id, uid);
-        } catch (Exception e) {
-            log.warn("[ANNOUNCEMENT] 写已读回执失败 ann={} uid={}：{}", id, uid, e.getMessage());
-        }
+        // 幂等由 insert ignore 保证；写失败直接抛，不吞成「看着已读、统计里没回执」
+        readMapper.insertIgnore(tenant, id, uid);
     }
 
     // ==================== 辅助 ====================
@@ -223,13 +220,13 @@ public class AnnouncementService {
         List<String> ids = list.stream().map(Announcement::getId).collect(Collectors.toList());
         Map<String, Long> out = new LinkedHashMap<>();
         try {
-            for (Map<String, Object> row : jdbc.queryForList(
-                    "select ann_id, count(*) cnt from c_ai_announcement_read group by ann_id")) {
+            for (Map<String, Object> row : readMapper.countGroupByAnnId()) {
                 String annId = String.valueOf(row.get("ann_id"));
                 if (!ids.contains(annId)) continue;
                 out.put(annId, ((Number) row.get("cnt")).longValue());
             }
         } catch (Exception e) {
+            // 已读计数是锦上添花的展示字段：读失败按 0 渲染，不让公告列表整体打不开
             log.warn("[ANNOUNCEMENT] 读取公告已读计数失败：{}", e.getMessage());
         }
         return out;
@@ -242,11 +239,11 @@ public class AnnouncementService {
         List<String> ids = list.stream().map(Announcement::getId).collect(Collectors.toList());
         Map<String, Boolean> out = new LinkedHashMap<>();
         try {
-            for (String annId : jdbc.queryForList(
-                    "select ann_id from c_ai_announcement_read where uid = ?", String.class, uid)) {
+            for (String annId : readMapper.annIdsOfUid(uid)) {
                 if (ids.contains(annId)) out.put(annId, true);
             }
         } catch (Exception e) {
+            // 已读标记读失败按未读渲染（横幅最多多出现一次），不让公告列表整体打不开
             log.warn("[ANNOUNCEMENT] 读取公告已读标记失败 uid={}：{}", uid, e.getMessage());
         }
         return out;
@@ -254,40 +251,26 @@ public class AnnouncementService {
 
     /**
      * 公告受众总数（已读进度条的分母）。
-     * <p>按行归属租户统计启用账号：全员=本租户启用账号；部门=命中部门的启用账号；
-     * 角色=持有任一目标角色且未过期的账号。统计失败返回 null，前端不渲染进度条而不是显示 0。
+     * <p>按<b>公告归属租户</b>统计启用账号：全员=本租户启用账号；部门=命中部门的启用账号；
+     * 角色=持有任一目标角色且未过期的账号。superadmin 可跨租户发公告，分母必须跟公告走、
+     * 不跟当前线程租户——故 SQL 显式带公告租户且用平台视图跑，避免租户拦截器再叠加一层谓词。
+     * 统计失败返回 null，前端不渲染进度条而不是显示 0。
      */
     private Long audienceCountOf(Announcement a) {
-        String tenant = a.getTenantId();
-        if (tenant == null || tenant.isBlank()) tenant = TenantContext.DEFAULT_TENANT;
+        String rawTenant = a.getTenantId();
+        final String tenant = (rawTenant == null || rawTenant.isBlank()) ? TenantContext.DEFAULT_TENANT : rawTenant;
         String type = a.getAudienceType();
         Set<String> ids = splitIds(a.getAudienceIds());
         try {
-            if ("department".equals(type) && !ids.isEmpty()) {
-                String placeholders = String.join(",", ids.stream().map(x -> "?").toList());
-                Object[] args = new Object[ids.size() + 1];
-                args[0] = tenant;
-                int i = 1;
-                for (String id : ids) args[i++] = id;
-                Long n = jdbc.queryForObject("select count(*) from c_ai_user where tenant_id = ? "
-                        + "and status = 1 and department_id in (" + placeholders + ")", Long.class, args);
-                return n == null ? 0L : n;
-            }
-            if ("role".equals(type) && !ids.isEmpty()) {
-                String placeholders = String.join(",", ids.stream().map(x -> "?").toList());
-                Object[] args = new Object[ids.size() + 1];
-                args[0] = tenant;
-                int i = 1;
-                for (String id : ids) args[i++] = id;
-                Long n = jdbc.queryForObject("select count(distinct u.uid) from c_ai_user u "
-                        + "join c_ai_user_role r on r.uid = u.uid "
-                        + "where u.tenant_id = ? and u.status = 1 and r.role_code in (" + placeholders + ") "
-                        + "and (r.expire_at is null or r.expire_at > now())", Long.class, args);
-                return n == null ? 0L : n;
-            }
-            Long n = jdbc.queryForObject(
-                    "select count(*) from c_ai_user where tenant_id = ? and status = 1", Long.class, tenant);
-            return n == null ? 0L : n;
+            return TenantContext.asPlatform(() -> {
+                if ("department".equals(type) && !ids.isEmpty()) {
+                    return userMapper.countActiveByDepts(tenant, ids);
+                }
+                if ("role".equals(type) && !ids.isEmpty()) {
+                    return userMapper.countActiveByRoles(tenant, ids);
+                }
+                return userMapper.countActiveAll(tenant);
+            });
         } catch (Exception e) {
             log.warn("[ANNOUNCEMENT] 统计公告受众失败 id={}：{}", a.getId(), e.getMessage());
             return null;
