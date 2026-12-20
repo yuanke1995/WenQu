@@ -134,10 +134,10 @@
 - 实机验证：8091 隔离库（开关关→开两态）：全部端点关闭提示、state/tree 不可用数据、不存在会话 404、取回空参、运行缺会话/空代码/超长/非法语言文案保持。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A15 ExecutorController
-- [ ] 状态：待办
-- 现状：356 行 / 15 端点；设备配对/令牌鉴权、browse 目录筛选、poll 版本能力协商、result payload 解析、SSH 别名测试与自建响应信封在 Controller。
-- 改造：设备配对/鉴权/结果协议下沉 Executor 域 Service；统一响应适配，保持现有字段（注意该 Controller 自建 `{success,code,msg,data}` 不是 `ResultJson`）。
-- 实机验证点：设备码创建/兑换/批准、browse、pickDir、ack/heartbeat/poll/result、SSH 别名列表/浏览/测试、无效令牌 401。
+- [x] 状态：已完成 2026-12-20（`47bc8f4c`）
+- 现状：356 行 / 15 端点；配对/自助/设备协议与自建信封在 Controller。
+- 改造：拆 `service.executor` 三服务（PairingFacade/SelfService/DeviceProtocolService）+ `ExecutorResponses`；Controller 173 行；6 个 Map 请求体合并 `ExecutorRequest`；保留既有 ClassFanOutComplexity 白名单（拆分后仍超 20）。
+- 实机验证：8091 隔离库：申请授权码→查看→确认→兑换令牌→设备清单、目录/SSH/弹框无权 403 信封、ack/心跳/轮询/回传无令牌 401。`mvn -Dmaven.test.skip=true verify` 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile）。
 
 ### A16 UserController
 - [ ] 状态：待办
@@ -242,6 +242,7 @@
 | A12 | 2026-12-20 | 5c8f0935 | +503 / -244（Controller 405→233，新增 3 服务 + 5 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：列表/可用/咨询/子/默认值/名册/预览、建改版本回滚、发布全链、删除/批量/设默认 | 清理 Checkstyle 冻结条目 |
 | A13 | 2026-12-20 | 0964a14f | +398 / -219（Controller 416→293，新增 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：总览/集/用例/运行/报告、generate、add/import/export、运行不存在 404、同步 run、run-auto | 清理 Checkstyle 冻结条目 |
 | A14 | 2026-12-20 | b50fc487 | +415 / -306（Controller 373→120，新增 5 服务 + 2 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库开关关/开两态：所有端点提示、state/tree、无会话 404、取回空参、run 四类校验 | 清理 Checkstyle 冻结条目 |
+| A15 | 2026-12-20 | 47bc8f4c | +414 / -254（Controller 356→173，新增 4 服务 + 1 DTO） | 编译+Checkstyle 0 违规（并行 WIP 阻断 testCompile） | 8091 隔离库：授权码全链、设备清单、无权 403、设备协议 401 | 保留 Executor FanOut 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
