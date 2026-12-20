@@ -198,7 +198,7 @@
 - [x] 形状要点：核验在途跳过分支只有 4 个键 → `ProviderVerifyVo` 标 `NON_NULL` 复刻；替换失败分支只有 `error` → `ProviderReplaceResultVo.error()` 静态工厂；新建/更新供应商返回实体全量（含 `apiKey` 密文键位）→ `ProviderSavedVo` 逐键复刻不额外脱敏。
 - [x] 实机验证（2026-12-20，8091 隔离库）：改造前/后各跑列表/矩阵/可用/方言目录与判定/新建/更新/保存模型/模型列表/引用清单/连通性测试/单个与批量核验/陈旧核验/清会话模型/远程拉取（失败分支）/引用替换（空目标与成功）/启停/批量启停与删除/删除（31 份响应快照），除随机供应商 id、脱敏 Key 后 4 位、耗时/时间戳外逐字段 0 差异；模型速览顺序原实现即随 HashMap 迭代非确定，按集合比对一致。`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R06 [P1] 检索评估域 ✅ 已完成 2026-12-20（`PENDING`）
+### R06 [P1] 检索评估域 ✅ 已完成 2026-12-20（`dc833252`）
 - [x] 范围：`EvaluationController` 28 端点（26 裸 ResultJson + `EvalSet`/`EvalResult` 实体直出）；`RetrievalEvalGovernanceController` 2 端点；`evalapi` 三 Facade、`RetrievalEvalCatalogService`(11)、`RetrievalEvalRunService`(11)、`RetrievalEvaluationService`(5)、`RetrievalEvalGateService`(3)、`RetrievalEvalGovernanceService`(2)、`RetrievalEvalRegressionService`(2)。
 - [x] VO：`EvalSetVo`、`EvalCaseVo`、`EvalRunRowVo`、`EvalRunDetailVo`、`EvalRunResultVo`、`EvalMetricsVo`、`EvalGateVo`、`EvalOverviewVo`、`EvalCompareVo`、`EvalFollowupVo`、`EvalAutoReportVo`、`EvalAnswerStatusVo`、`EvalGovernanceScanVo`。
 - [x] 注：本域 Controller 还有 `@RequestBody JSONObject` 存量（`EvaluationController.createCase/updateCase/importCases/regressionPreview/regressionCases/followup` 等），属 `Controller治理清单` 的 DTO 化项；本项只动返回。
