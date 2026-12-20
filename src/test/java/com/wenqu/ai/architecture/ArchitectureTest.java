@@ -84,8 +84,7 @@ class ArchitectureTest {
                 classesWithMoreThan(8, c -> c.getSimpleName().endsWith("Controller")),
                 Set.of(
                         "KnowledgeBaseController",
-                        "ShareController",
-                        "TenantController"));
+                        "ShareController"));
     }
 
     @Test

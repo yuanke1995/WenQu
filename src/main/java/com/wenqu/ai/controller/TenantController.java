@@ -1,60 +1,54 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.config.ConfigKeys;
-
-import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.config.EnterpriseOnly;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.TenantDiskInventory;
-import com.wenqu.ai.service.TenantService;
+import com.wenqu.ai.dto.TenantManageRequest;
+import com.wenqu.ai.dto.TenantApplyRequest;
+import com.wenqu.ai.dto.TenantApproveRequest;
+import com.wenqu.ai.dto.TenantDeliverRequest;
+import com.wenqu.ai.dto.TenantInviteCreateRequest;
+import com.wenqu.ai.dto.TenantOpenInviteAcceptRequest;
+import com.wenqu.ai.dto.TenantOpenInviteCreateRequest;
+import com.wenqu.ai.dto.TenantRejectRequest;
+import com.wenqu.ai.security.Permission;
+import com.wenqu.ai.service.tenant.TenantAdminService;
+import com.wenqu.ai.service.tenant.TenantApplyFacade;
+import com.wenqu.ai.service.tenant.TenantInviteFacade;
+import com.wenqu.ai.service.tenant.TenantOpenInviteFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.wenqu.ai.security.Permission;
 
 /**
- * 租户注册与成员归属。
- *
- * <p>只有管理员可用，且都是<b>平台级</b>动作：开通/停用租户、把成员挪到某个租户。
- * 成员列表本身仍是「成员管理」那一个入口（按登录者的租户过滤），这里不另开一份人名单。
- *
- * <p>刻意没有的端点：删除租户。行级隔离下删租户等于按归属批量删光它的全部数据，
- * 那不是一个应该出现在管理页上的按钮——要下线一个租户就停用它（挡登录、留数据）。
+ * 租户注册与成员归属：平台级开通/启停/归档/成员归属、租户级邀请与首登引导。
+ * <p>
+ * 本类只做 HTTP 路由与请求 DTO 绑定；管理/申请/邀请/自助逻辑在 service.tenant 下四个服务。
  *
  * @author yuanke
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/ai/tenant")
 @RequiredArgsConstructor
 @Tag(name = "租户管理", description = "多租户：开通/启停租户、成员归属变更、租户落点清单（备份与恢复）")
 public class TenantController {
 
-    private final TenantService tenantService;
-    private final TenantDiskInventory tenantInventory;
-    private final com.wenqu.ai.service.TenantRequestService requestService;
-    private final com.wenqu.ai.service.TenantInviteService inviteService;
-    private final com.wenqu.ai.service.TenantOnboardingService onboardingService;
-    private final com.wenqu.ai.service.TenantMaterialService materialService;
-    private final com.wenqu.ai.service.TenantOpenInviteService openInviteService;
-    private final com.wenqu.ai.service.ConfigService configService;
-    private final com.wenqu.ai.service.RateLimitService rateLimitService;
-    private final AdminGuard adminGuard;
+    private final TenantAdminService adminService;
+    private final TenantApplyFacade applyFacade;
+    private final TenantOpenInviteFacade openInviteFacade;
+    private final TenantInviteFacade inviteFacade;
 
     @Operation(summary = "租户清单（管理）",
             description = "每个租户的名称、启停状态与成员数（成员数跨租户统计，是平台视角）。"
@@ -63,13 +57,7 @@ public class TenantController {
     @GetMapping
     @EnterpriseOnly
     public ResultJson<List<Map<String, Object>>> list(HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:read")) return ResultJson.error("租户管理仅管理员可查看");
-        List<Map<String, Object>> rows = tenantService.listWithCounts();
-        if (!com.wenqu.ai.util.RequestUser.superadmin()) {
-            String mine = com.wenqu.ai.util.TenantContext.current();
-            rows = rows.stream().filter(t -> mine != null && mine.equals(String.valueOf(t.get("id")))).toList();
-        }
-        return ResultJson.ok(rows);
+        return adminService.list(request);
     }
 
     @Operation(summary = "开通租户",
@@ -79,18 +67,9 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> create(@RequestBody Map<String, String> body,
+    public ResultJson<Map<String, Object>> create(@RequestBody TenantManageRequest body,
                                                   HttpServletRequest request) {
-        requirePlatform(request);
-        var t = tenantService.create(body == null ? null : body.get("id"),
-                body == null ? null : body.get("name"),
-                body == null ? null : body.get("contact"),
-                body == null ? null : body.get("note"),
-                body == null ? null : body.get("plan"),
-                body == null ? null : body.get("domain"));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", t.getId());
-        return ResultJson.ok(out, "已开通租户");
+        return adminService.create(body, request);
     }
 
     @Operation(summary = "启停租户",
@@ -98,12 +77,9 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/{id}/status")
     @EnterpriseOnly
-    public ResultJson status(@PathVariable("id") String id, @RequestBody Map<String, Object> body,
+    public ResultJson status(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
                              HttpServletRequest request) {
-        requirePlatform(request);
-        Object enabled = body == null ? null : body.get("enabled");
-        tenantService.setStatus(id, enabled == null || Boolean.parseBoolean(String.valueOf(enabled)));
-        return ResultJson.ok("已更新");
+        return adminService.status(id, body, request);
     }
 
     @Operation(summary = "变更成员归属",
@@ -112,41 +88,25 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/member")
     @EnterpriseOnly
-    public ResultJson moveMember(@RequestBody Map<String, String> body, HttpServletRequest request) {
-        requirePlatform(request);
-        tenantService.moveMember(body == null ? null : body.get("uid"),
-                body == null ? null : body.get("tenantId"));
-        return ResultJson.ok("已变更归属");
+    public ResultJson moveMember(@RequestBody TenantManageRequest body, HttpServletRequest request) {
+        return adminService.moveMember(body, request);
     }
-
-    // ==================== 自助开通：公开申请 + 平台级批准 ====================
 
     @Operation(summary = "提交租户开通申请（免登录）",
             description = "公开入口：填机构名称、联系人、邮箱、用途、规模与可选材料。只落一条待审记录，"
                     + "开通由平台级管理员批准——自动放行等于把「谁能在这个平台上开客户」交给互联网。"
                     + "按 IP 限流，同机构/同邮箱有 pending 单时拒绝重复提交。")
     @PostMapping("/apply")
-    public ResultJson<Map<String, Object>> apply(@RequestBody Map<String, Object> body,
+    public ResultJson<Map<String, Object>> apply(@RequestBody TenantApplyRequest body,
                                                  HttpServletRequest request) {
-        return ResultJson.ok(requestService.apply(
-                str(body, "orgName"),
-                str(body, "desiredId"),
-                str(body, "contactName"),
-                str(body, "contactEmail"),
-                str(body, "purpose"),
-                str(body, "scale"),
-                str(body, "domain"),
-                intOf(body.get("ssoRequested")),
-                str(body, "materials"),
-                str(body, "resubmitOf"),
-                clientIp(request)), "申请已提交，请等平台处理");
+        return applyFacade.apply(body, request);
     }
 
     @Operation(summary = "工作区标识可用性（免登录）", description = "公开、按 IP 限流；只返回 available/reason/suggestions")
     @GetMapping("/availability")
     public ResultJson<Map<String, Object>> availability(@RequestParam("desiredId") String desiredId,
                                                         HttpServletRequest request) {
-        return ResultJson.ok(requestService.availability(desiredId, clientIp(request)));
+        return applyFacade.availability(desiredId, request);
     }
 
     @Operation(summary = "申请进度查询（免登录）", description = "申请编号 + 提交邮箱双因子；不匹配时统一文案，避免枚举")
@@ -154,7 +114,7 @@ public class TenantController {
     public ResultJson<Map<String, Object>> requestStatus(@RequestParam("id") String id,
                                                          @RequestParam("email") String email,
                                                          HttpServletRequest request) {
-        return ResultJson.ok(requestService.publicStatus(id, email, clientIp(request)));
+        return applyFacade.requestStatus(id, email, request);
     }
 
     @Operation(summary = "驳回后重新申请预填（免登录）", description = "仅已驳回的申请；仍要重新提交，不自动复活")
@@ -162,7 +122,7 @@ public class TenantController {
     public ResultJson<Map<String, Object>> resubmitPreview(@RequestParam("id") String id,
                                                            @RequestParam("email") String email,
                                                            HttpServletRequest request) {
-        return ResultJson.ok(requestService.resubmitPreview(id, email, clientIp(request)));
+        return applyFacade.resubmitPreview(id, email, request);
     }
 
     @Operation(summary = "待审申请数量", description = "侧栏角标用；管理员可读，非平台级返回 0")
@@ -170,9 +130,7 @@ public class TenantController {
     @GetMapping("/requests/pending-count")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> pendingCount(HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:read")) return ResultJson.error("无权限");
-        long n = com.wenqu.ai.util.RequestUser.superadmin() ? requestService.pendingCount() : 0;
-        return ResultJson.ok(Map.of("count", n));
+        return applyFacade.pendingCount(request);
     }
 
     @Operation(summary = "重发凭据 / 重置首位管理员口令",
@@ -182,19 +140,16 @@ public class TenantController {
     @PostMapping("/requests/{id}/deliver")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> deliver(@PathVariable("id") String id,
-                                                   @RequestBody(required = false) Map<String, Object> body,
+                                                   @RequestBody(required = false) TenantDeliverRequest body,
                                                    HttpServletRequest request) {
-        requireSuper(request);
-        boolean reset = body != null && Boolean.parseBoolean(String.valueOf(body.getOrDefault("resetPassword", false)));
-        return ResultJson.ok(requestService.deliver(id, reset), "已处理");
+        return applyFacade.deliver(id, body, request);
     }
 
     @Operation(summary = "租户申请材料上传（免登录）", description = "PDF/PNG/JPG/WEBP，单份 ≤ 8MB；返回 {name,path,url,size}")
     @PostMapping(value = "/materials", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResultJson<Map<String, Object>> uploadMaterial(@RequestParam("file") MultipartFile file,
                                                           HttpServletRequest request) {
-        rateLimitService.checkRateLimit("apply-material", "ip:" + clientIp(request));
-        return ResultJson.ok(materialService.save(file));
+        return applyFacade.uploadMaterial(file, request);
     }
 
     @Operation(summary = "平台租户概览", description = "租户总量 / 启停归档 / 待审 / 本月新增 / 最久等待")
@@ -202,8 +157,7 @@ public class TenantController {
     @GetMapping("/overview")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> overview(HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(tenantService.overview());
+        return adminService.overview(request);
     }
 
     @Operation(summary = "租户详情", description = "注册信息 + 品牌 + 套餐 + 计数；平台级或本租户管理员")
@@ -211,8 +165,7 @@ public class TenantController {
     @GetMapping("/{id}")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> detail(@PathVariable("id") String id, HttpServletRequest request) {
-        requireTenantReadable(id, request);
-        return ResultJson.ok(tenantService.detail(id));
+        return adminService.detail(id, request);
     }
 
     @Operation(summary = "租户用量", description = "成员/知识库/文档/会话/本月 tokens/套餐上限；平台级或本租户管理员")
@@ -220,20 +173,16 @@ public class TenantController {
     @GetMapping("/{id}/usage")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> usage(@PathVariable("id") String id, HttpServletRequest request) {
-        requireTenantReadable(id, request);
-        return ResultJson.ok(tenantService.usage(id));
+        return adminService.usage(id, request);
     }
 
     @Operation(summary = "更新租户套餐与企业域名", description = "{\"plan\":\"trial|standard|dedicated\",\"domain\":\"company.com\"}；仅平台级")
     @Permission("tenant:manage")
     @PostMapping("/{id}/plan")
     @EnterpriseOnly
-    public ResultJson updatePlan(@PathVariable("id") String id, @RequestBody Map<String, String> body,
+    public ResultJson updatePlan(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
                                  HttpServletRequest request) {
-        requirePlatform(request);
-        tenantService.updatePlan(id, body == null ? null : body.get("plan"),
-                body == null ? null : body.get("domain"));
-        return ResultJson.ok("已更新");
+        return adminService.updatePlan(id, body, request);
     }
 
     @Operation(summary = "自动开通设置", description = "{\"enabled\":true,\"domains\":\"a.com,b.com\"}；仅平台级")
@@ -241,22 +190,15 @@ public class TenantController {
     @GetMapping("/auto-approve")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> autoApprove(HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(autoApproveView());
+        return adminService.autoApprove(request);
     }
 
     @Operation(summary = "保存自动开通设置", description = "默认关闭；开启后命中域名白名单的申请会自动开通（口令邮件送达）")
     @Permission("tenant:manage")
     @PostMapping("/auto-approve")
     @EnterpriseOnly
-    public ResultJson saveAutoApprove(@RequestBody Map<String, Object> body, HttpServletRequest request) {
-        requireSuper(request);
-        boolean enabled = body != null && Boolean.parseBoolean(String.valueOf(body.getOrDefault("enabled", false)));
-        String domains = body == null ? "" : String.valueOf(body.getOrDefault("domains", ""));
-        domains = domains.trim().toLowerCase().replaceAll("\\s+", "");
-        configService.putInternal("tenant.autoApprove.enabled", String.valueOf(enabled));
-        configService.putInternal("tenant.autoApprove.domains", domains);
-        return ResultJson.ok(autoApproveView(), "已保存");
+    public ResultJson saveAutoApprove(@RequestBody TenantManageRequest body, HttpServletRequest request) {
+        return adminService.saveAutoApprove(body, request);
     }
 
     @Operation(summary = "开通申请清单", description = "status 留空=全部（待审优先由前端排）；仅平台级管理员可看")
@@ -265,8 +207,7 @@ public class TenantController {
     @EnterpriseOnly
     public ResultJson<List<Map<String, Object>>> requests(@RequestParam(value = "status", required = false) String status,
                                                           HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(requestService.list(status));
+        return applyFacade.requests(status, request);
     }
 
     @Operation(summary = "批准开通申请",
@@ -276,11 +217,9 @@ public class TenantController {
     @PostMapping("/requests/{id}/approve")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> approveRequest(@PathVariable("id") String id,
-                                                          @RequestBody(required = false) Map<String, String> body,
+                                                          @RequestBody(required = false) TenantApproveRequest body,
                                                           HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(requestService.approve(id, com.wenqu.ai.util.RequestUser.uid(),
-                body == null ? null : body.get("tenantId")), "已开通");
+        return applyFacade.approveRequest(id, body, request);
     }
 
     @Operation(summary = "驳回开通申请", description = "驳回不动任何数据，只把这一单结掉并留说明")
@@ -288,36 +227,9 @@ public class TenantController {
     @PostMapping("/requests/{id}/reject")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> rejectRequest(@PathVariable("id") String id,
-                                                         @RequestBody(required = false) Map<String, String> body,
+                                                         @RequestBody(required = false) TenantRejectRequest body,
                                                          HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(requestService.reject(id, com.wenqu.ai.util.RequestUser.uid(),
-                body == null ? null : body.get("note")), "已驳回");
-    }
-
-    /** 批准＝开一家新客户，只有平台级能做（租户管理员批准等于自己给自己开租户） */
-    private void requireSuper(HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:manage")) throw new com.wenqu.ai.common.BizException("开通申请仅管理员可处理");
-        if (!com.wenqu.ai.util.RequestUser.superadmin()) {
-            throw new com.wenqu.ai.common.BizException("批准租户开通申请仅平台级管理员可执行");
-        }
-    }
-
-    /**
-     * 平台级租户动作（直开/启停/划人）的判据：只挡 isAdmin 等于把别家客户交给别家管理员摆布——
-     * 租户甲管理员能停掉租户乙、能把租户乙的成员划归自己，
-     * 故与「批准开通申请」同款判据：必须是平台级管理员。
-     */
-    private void requirePlatform(HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:manage")) throw new com.wenqu.ai.common.BizException("租户管理仅管理员可操作");
-        if (!com.wenqu.ai.util.RequestUser.superadmin()) {
-            throw new com.wenqu.ai.common.BizException("该动作是平台级租户管理，仅平台级管理员可执行");
-        }
-    }
-
-    /** 客户端 IP：统一收口到 {@link com.wenqu.ai.util.ClientIp}（XFF 首段可伪造，不再盲信） */
-    private static String clientIp(HttpServletRequest request) {
-        return com.wenqu.ai.util.ClientIp.of(request);
+        return applyFacade.rejectRequest(id, body, request);
     }
 
     @Operation(summary = "租户落点清单（备份与恢复用）",
@@ -327,23 +239,15 @@ public class TenantController {
     @GetMapping("/{id}/inventory")
     @EnterpriseOnly
     public ResultJson<Map<String, Object>> inventory(@PathVariable("id") String id, HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:read")) return ResultJson.error("租户落点清单仅平台级管理员可查");
-        if (!com.wenqu.ai.util.RequestUser.superadmin()) {
-            throw new com.wenqu.ai.common.BizException("租户落点清单会摊出磁盘路径与库内行数，仅平台级管理员可查");
-        }
-        return ResultJson.ok(tenantInventory.of(id));
+        return adminService.inventory(id, request);
     }
-
-    // ==================== 多租户生命周期：归档 / 品牌 / 邀请 / 首登引导 ====================
 
     @Operation(summary = "归档租户", description = "归档=只读：成员不可登录、数据保留、可导出、可恢复；默认租户不能归档")
     @Permission("tenant:manage")
     @PostMapping("/{id}/archive")
     @EnterpriseOnly
     public ResultJson archive(@PathVariable("id") String id, HttpServletRequest request) {
-        requirePlatform(request);
-        tenantService.setArchived(id, true);
-        return ResultJson.ok("已归档");
+        return adminService.archive(id, request);
     }
 
     @Operation(summary = "恢复归档租户", description = "恢复为启用状态；成员即可重新登录")
@@ -351,9 +255,7 @@ public class TenantController {
     @PostMapping("/{id}/restore")
     @EnterpriseOnly
     public ResultJson restore(@PathVariable("id") String id, HttpServletRequest request) {
-        requirePlatform(request);
-        tenantService.setArchived(id, false);
-        return ResultJson.ok("已恢复");
+        return adminService.restore(id, request);
     }
 
     @Operation(summary = "更新租户品牌",
@@ -362,39 +264,19 @@ public class TenantController {
     @Permission("tenant:read")
     @PostMapping("/{id}/brand")
     @EnterpriseOnly
-    public ResultJson updateBrand(@PathVariable("id") String id, @RequestBody Map<String, String> body,
+    public ResultJson updateBrand(@PathVariable("id") String id, @RequestBody TenantManageRequest body,
                                   HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:read")) {
-            throw new com.wenqu.ai.common.BizException("租户管理仅管理员可操作");
-        }
-        String mine = com.wenqu.ai.util.TenantContext.current();
-        if (com.wenqu.ai.util.RequestUser.superadmin()) {
-            requirePlatform(request);
-        } else if (mine == null || !mine.equals(id)) {
-            throw new com.wenqu.ai.common.BizException("只能修改本租户的品牌");
-        }
-        tenantService.updateBrand(id,
-                body == null ? null : body.get("brandName"),
-                body == null ? null : body.get("brandLogo"),
-                body == null ? null : body.get("brandColor"),
-                body == null ? null : body.get("loginHint"));
-        return ResultJson.ok("已更新");
+        return adminService.updateBrand(id, body, request);
     }
-
-    // ==================== 邀请式开通（P2） ====================
 
     @Operation(summary = "生成开通邀请", description = "平台预批准；返回 path=/open/{token}，明文 token 仅此一次")
     @Permission("tenant:manage")
     @PostMapping("/open-invites")
     @EnterpriseOnly
-    public ResultJson<Map<String, Object>> createOpenInvite(@RequestBody(required = false) Map<String, Object> body,
-                                                            HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(openInviteService.create(
-                str(body, "orgName"), str(body, "desiredId"), str(body, "contactName"),
-                str(body, "contactEmail"), str(body, "note"),
-                intOf(body == null ? null : body.get("maxUses")),
-                intOf(body == null ? null : body.get("expireDays"))), "已生成开通邀请");
+    public ResultJson<Map<String, Object>> createOpenInvite(
+            @RequestBody(required = false) TenantOpenInviteCreateRequest body,
+            HttpServletRequest request) {
+        return openInviteFacade.create(body, request);
     }
 
     @Operation(summary = "开通邀请清单", description = "不返回 token 明文；状态按有效期/次数实时折算")
@@ -402,8 +284,7 @@ public class TenantController {
     @GetMapping("/open-invites")
     @EnterpriseOnly
     public ResultJson<List<Map<String, Object>>> openInvites(HttpServletRequest request) {
-        requireSuper(request);
-        return ResultJson.ok(openInviteService.list());
+        return openInviteFacade.list(request);
     }
 
     @Operation(summary = "撤销开通邀请")
@@ -411,56 +292,21 @@ public class TenantController {
     @PostMapping("/open-invites/{id}/revoke")
     @EnterpriseOnly
     public ResultJson revokeOpenInvite(@PathVariable("id") String id, HttpServletRequest request) {
-        requireSuper(request);
-        openInviteService.revoke(id);
-        return ResultJson.ok("已撤销");
+        return openInviteFacade.revoke(id, request);
     }
 
     @Operation(summary = "开通邀请预览（免登录）", description = "只回预填信息，不回 token 或其它邀请")
     @GetMapping("/open-invites/preview")
     public ResultJson<Map<String, Object>> previewOpenInvite(@RequestParam("token") String token,
                                                              HttpServletRequest request) {
-        return ResultJson.ok(openInviteService.preview(token, clientIp(request)));
+        return openInviteFacade.preview(token, request);
     }
 
     @Operation(summary = "接受开通邀请（免登录）", description = "建租户 + 首位管理员（密码由客户自设）并发送凭据")
     @PostMapping("/open-invites/accept")
-    public ResultJson<Map<String, Object>> acceptOpenInvite(@RequestBody Map<String, String> body,
+    public ResultJson<Map<String, Object>> acceptOpenInvite(@RequestBody TenantOpenInviteAcceptRequest body,
                                                             HttpServletRequest request) {
-        return ResultJson.ok(openInviteService.accept(
-                body == null ? null : body.get("token"),
-                body == null ? null : body.get("orgName"),
-                body == null ? null : body.get("desiredId"),
-                body == null ? null : body.get("contactName"),
-                body == null ? null : body.get("email"),
-                body == null ? null : body.get("password"),
-                clientIp(request)), "已开通");
-    }
-
-    /** 自动开通设置视图（配置缺失按关闭/空清单展示） */
-    private Map<String, Object> autoApproveView() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("enabled", configService.getBoolean(ConfigKeys.TENANT_AUTO_APPROVE_ENABLED, false));
-        String domains = configService.get("tenant.autoApprove.domains");
-        out.put("domains", domains == null ? "" : domains);
-        return out;
-    }
-
-    /** 平台级可读任意租户；租户管理员只能读自己这一家 */
-    private void requireTenantReadable(String id, HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "tenant:read")) {
-            throw new com.wenqu.ai.common.BizException("租户管理仅管理员可查看");
-        }
-        String mine = com.wenqu.ai.util.TenantContext.current();
-        if (!com.wenqu.ai.util.RequestUser.superadmin() && (mine == null || !mine.equals(id))) {
-            throw new com.wenqu.ai.common.BizException("只能查看本租户");
-        }
-    }
-
-    private static String str(Map<String, ?> body, String key) {
-        if (body == null) return null;
-        Object v = body.get(key);
-        return v == null ? null : String.valueOf(v);
+        return openInviteFacade.accept(body, request);
     }
 
     @Operation(summary = "生成租户邀请",
@@ -468,27 +314,23 @@ public class TenantController {
                     + "返回 path=/join/{token}，明文 token 仅此一次")
     @Permission("tenant:manage")
     @PostMapping("/invites")
-    public ResultJson<Map<String, Object>> createInvite(@RequestBody(required = false) Map<String, Object> body) {
-        return ResultJson.ok(inviteService.create(
-                body == null ? null : String.valueOf(body.getOrDefault("roleIds", "")),
-                body == null ? null : String.valueOf(body.getOrDefault("deptId", "")),
-                body == null ? null : String.valueOf(body.getOrDefault("email", "")),
-                body == null ? null : intOf(body.get("maxUses")),
-                body == null ? null : intOf(body.get("expireDays"))), "已生成邀请链接");
+    public ResultJson<Map<String, Object>> createInvite(
+            @RequestBody(required = false) TenantInviteCreateRequest body) {
+        return inviteFacade.createInvite(body);
     }
 
     @Operation(summary = "本租户在途邀请", description = "不返回 token 明文；过期/用尽在 status 里如实呈现")
     @Permission("tenant:read")
     @GetMapping("/invites")
     public ResultJson<List<Map<String, Object>>> invites() {
-        return ResultJson.ok(inviteService.list());
+        return inviteFacade.invites();
     }
 
     @Operation(summary = "撤销邀请", description = "已用尽的链接也能撤销（仅挡未来的使用）")
     @Permission("tenant:manage")
     @PostMapping("/invites/{id}/revoke")
     public ResultJson revokeInvite(@PathVariable("id") String id) {
-        inviteService.revoke(id);
+        inviteFacade.revokeInvite(id);
         return ResultJson.ok("已撤销");
     }
 
@@ -497,16 +339,6 @@ public class TenantController {
     @Permission("self:preference")
     @GetMapping("/onboarding")
     public ResultJson<Map<String, Object>> onboarding() {
-        return ResultJson.ok(onboardingService.status(com.wenqu.ai.util.RequestUser.uid()));
+        return inviteFacade.onboarding();
     }
-
-    private static Integer intOf(Object v) {
-        if (v == null) return null;
-        try {
-            return Integer.parseInt(String.valueOf(v).trim());
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
 }
