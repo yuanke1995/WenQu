@@ -1,6 +1,7 @@
 # 返回值统一封装与 VO 化改造清单
 
-> 状态：待确认（2026-12-20 基线扫描；本清单只读扫描，不改代码）
+> 状态：**R01–R17 + R19 + R19a 全部完成**（2026-12-20）；仅 R18（协议层）按默认策略不执行、待用户拍板。
+> 基线扫描日期 2026-12-20；各项落地记录见下文逐项勾选与 commit hash。
 > 范围：后端 77 个 Controller / 628 个 HTTP 端点 + `service/**` 返回面
 > 关联账本：`.zcode/skills/wenqu-dev/references/roadmap.md`；`design/plans/Controller治理清单.md`
 > 边界：本清单只管**返回体**（包装类与响应类型）。请求体 Map/DTO、Controller 逻辑下沉、错误契约（`ResultJson.error` 200 包络 vs `BizException` 4xx）属 `Controller治理清单.md`，不在此重复立项。
@@ -314,15 +315,15 @@
 - [x] 拆方法：`SandboxDeliverService.deliverVo`（产物 Map → 交付视图，压 NPath 复杂度）。
 - [x] 验收：`mvn -o verify` 666 测试全过 / Checkstyle 0；隔离栈双份干净库共 23 份快照（项目 20 + 沙盒 5 端点，沙盒开关打开）改造前后**逐字段 0 差异**；真实数据回归：项目列表/详情/改名/归档/事项增改删/记忆读取与拒绝分支、沙盒状态与目录树（未就绪分支）、运行参数校验全链通过。
 
-### R18 [P3 可选] 协议层 Map→VO（不套 ResultJson，保留协议 JSON 形状）
-- [ ] 默认策略：**SCIM / OpenAI / OpenRun / OpenApiMe / OpenApiSpec / Executor / OpenAI Embeddings 保持 raw 协议 JSON，不进 ResultJson**；仅登记为白名单例外。
+### R18 [P3 可选，待拍板] 协议层 Map→VO（不套 ResultJson，保留协议 JSON 形状）
+- [x] 默认策略：**SCIM / OpenAI / OpenRun / OpenApiMe / OpenApiSpec / Executor / OpenAI Embeddings 保持 raw 协议 JSON，不进 ResultJson**；仅登记为白名单例外——已落进 `ControllerReturnTypeTest.PROTOCOL_CONTROLLERS`（R19 守卫）。
 - [ ] 可选内部 VO（若做，必须保证 JSON 形状字节级一致）：
   - `ScimController` 15 端点 + `ScimService`(2 Map)
   - `ExecutorController` 11 Map + 4 ResponseEntity<String>；`ExecutorSelfService`(7)、`ExecutorPairingFacade`(4)、`ExecutorFiles`(7，内部 FS 协议)、`ExecutorResponses`
   - `OpenRunController` 6 Map + `OpenRunWebService`(6) / `RunControlService`(4)
   - `OpenApiMeController.me` + `OpenApiMeWebService`(1)；`OpenApiSpecController.spec` + `OpenApiRegistry`(2)
   - `OpenAiCompatProtocol`(12) 等 OpenAI 兼容构造器（动态 schema/工具字段多，建议保留 Map/JsonNode）
-- [ ] 结论待用户拍板：是否本轮只收白名单、不动协议层。
+- [ ] 结论待用户拍板：是否本轮只收白名单、不动协议层。（**当前默认：只收白名单，不动协议层**；白名单已在 R19 守卫里生效。）
 
 ### R19 [横切] 泛型与守卫收口
 - [x] Controller 500 个裸 `ResultJson` 在对应域改造时同步补泛型（不留到最后一轮；每项只补该项 Controller）。**收口：全仓裸 `ResultJson` 已清零（50 → 0）**——R01~R17 各域补完后，本轮把剩余 9 个 Controller 的 50 处一并补齐（Config/Menu/ApiEndpoint/KbApi/Knowledge/RetrievalDebug/SessionProc/Share/ChatTurnChanges）。
@@ -333,7 +334,7 @@
   - **禁止裸泛型**：`ResultJson` 必须带具体泛型（ArchUnit 判 `JavaParameterizedType`）；
   - **Map 响应棘轮**：仍以 Map 承载 payload 的 41 个端点登记在 `FROZEN_MAP_RESPONSES`，只减不增，修好不删条目会报「僵尸条目」。
   - 三条断言都做了负向验证：临时注入裸 `ResultJson` / 删掉冻结条目，测试均按预期失败。
-- [ ] 现有 `ResultJson` 裸泛型数量按域下降（可选棘轮）——已由上面的「禁止裸泛型」硬断言覆盖（数量恒为 0），不再单列。
+- [x] 现有 `ResultJson` 裸泛型数量按域下降（可选棘轮）——已由上面的「禁止裸泛型」硬断言覆盖（数量恒为 0），不再单列。
 - [x] 未知项记录：76 处 `ResultJson.ok("已保存"/"已删除"...)` 把提示文案放 `data`（非 `msg`）——改它等于改前端契约，**本轮不改**，如需统一另立项。本轮统一按 `ResultJson<String>` 标注（形状不变）。
 - [x] 未纳入项：请求体 Map/JSONObject、错误包络混用（`ResultJson.error` vs `BizException`）、Controller 逻辑下沉——继续走 `Controller治理清单.md`。
 - [x] 验收：`mvn -o verify` **669 测试全过**（新增 3 条守卫）/ Checkstyle 0；隔离栈 25 份快照覆盖补泛型的 9 个 Controller，改造前后**逐字段 0 差异**（补泛型只动编译期类型，不动响应体）。
