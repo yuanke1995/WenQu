@@ -188,7 +188,7 @@
 - [x] 分享配置形状：原实现「未发布 / 发布结果 / 已发布查询」三份 Map 键集合不同（`lastVisitAt` 仅查询已发布时出现且可为 null），用密封接口 `AgentPublishVo.Summary`（NON_NULL）+ `State`（含 lastVisitAt）逐键复刻。
 - [x] 实机验证（2026-12-20，8091 隔离库）：改造前/后各跑列表/可用/可咨询/子智能体/默认值/工具名册/档位名册/HTTP 预览/新建/编辑/版本/回滚/设默认/发布查询-开启-撤销-平台预置拒绝/批量删除/删除（25 份响应快照），除随机智能体 id 外逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R05 [P0] 供应商与模型域 ✅ 已完成 2026-12-20（`PENDING`）
+### R05 [P0] 供应商与模型域 ✅ 已完成 2026-12-20（`d5d94861`）
 - [x] 范围：`ProviderController` 21 端点（全裸 ResultJson）；`ProviderQueryService`(7)、`ProviderCommandService`(10)、`ProviderCheckService`(3)、`ProviderConnectionService`、`ProviderVerifyService`(3)、`ModelViews`、`ModelRegistryService`(16)、`ModelReasoningCatalog`(3)。
 - [x] VO：`ProviderRowVo`、`ProviderModelVo`、`ProviderTypeCountsVo`/`ModelBriefVo`、`ProviderMatrixVo`、`ProviderAvailableVo`、`ProviderReferenceVo`、`ProviderTestResultVo`、`ProviderVerifyVo`、`ProviderSaveResultVo`、`ModelReasoningCatalogVo`。
 - [x] 保留 Map：`typeCounts`（类型→计数）、模型任意 extra/reasoning body（动态协议字段）、额度字段并入 ProviderRowVo 且保持脱敏口径。
