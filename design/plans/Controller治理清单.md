@@ -175,10 +175,10 @@
 - 遗留发现：`McpController` 仍直接依赖 `McpCallLogMapper`（原清单备注误以为它已随前序项处理，实际未动），已补录为 A20b 单独治理；`ArchitectureTest` 白名单暂留 McpController。
 
 ### A20b McpController（A20 漏列补录）
-- [ ] 状态：待办
-- 现状：`McpController` 443 行，直接注入 `McpCallLogMapper` 做调用统计/日志查询，另有多处 Map 请求体与辅助方法。
-- 改造：Mapper 查询与视图组装下沉 `service.mcpapi`；请求体改 DTO；清理 Checkstyle 冻结条目并从 `ArchitectureTest` Mapper 白名单删除；保持 MCP 连接管理与平台只读/管理员写权限语义不变。
-- 实机验证点：MCP 状态/增改启停/测试/调用统计与日志端点走查。
+- [x] 状态：已完成 2026-12-20（`967fae5b`）
+- 改造：新增 `service.mcpapi.McpWebService`（连接管理/可见可写判据/试调用）与 `McpCallLogWebService`（个人调用统计、管理员审计查询，拆出以满足 Checkstyle ClassFanOut）；8 个请求 DTO（含 `McpServerUpdateRequest`/`McpProbeRequest` 保留 Map 字段出现语义）；Controller 依赖 8→2；清理 Checkstyle Mcp 冻结条目并把 `ArchitectureTest` Mapper 白名单清空（Controller 直连 Mapper 清零）。
+- 实机验证：8091 隔离库：状态（管理员/普通用户、平台行只读）、新增/编辑/启停/重连/重连全池/工具中文名/删除、工具 schema 未连接错误与试调用（坏 args/实调返回 ok:false）、探测与 mergeHeaders、批量导入/空导入、批量启停/批量删除/空批量、个人统计与审计日志/汇总全过；普通用户改删平台行 403 文案正确。`mvn -o -Dmaven.test.skip=true verify` 与 `ArchitectureTest` 通过。
+- 遗留发现：MCP 审计端点方法内 `requireAdmin` 复用 `adminGuard.requirePermission("mcp:read")`，普通角色若被授予该授权点也能查看审计（实测普通用户 200）；重构保持原行为，需按管理员身份另行收紧。
 
 ### A21 其余中型 A 类清理
 - [ ] 状态：待办
@@ -260,6 +260,7 @@
 | A18 | 2026-12-20 | ae45eb3b | +777 / -405（3 Controller 下沉 5 服务 + 6 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：配置读写/trace/探测/重置、巡检/在线/公告/强退、定时任务 CRUD/启停/批量/预览与权限 403 | 清理 Checkstyle FanOut/NPath/FQN 白名单 |
 | A19 | 2026-12-20 | 9fb31e90 | +385 / -192（2 Controller 下沉 2 服务 + 7 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：产物列表/内容/改移/签名/删除、市场列表/详情/已装/发布技能与 MCP/下载 zip/安装 | `batch-download` 500 为存量 ResponseEntity<?> bug，记遗留 |
 | A20 | 2026-12-20 | 1302fbf3 | +1186 / -739（9 Controller 下沉 9 服务 + 14 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：API Key/消息组/认证源/邮件/手册/菜单/通知/OpenAPI me/问答反馈全端点走查 | 发现 McpController 仍连 Mapper，补录 A20b |
+| A20b | 2026-12-20 | 967fae5b | +499 / -301（McpController 下沉 2 服务 + 8 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：MCP 状态/增改启停/标签/重连/探测/导入/批量/试调用/统计/审计与平台写保护 | ArchUnit Mapper 白名单清零；审计 requireAdmin 语义遗留 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
@@ -268,3 +269,4 @@
 - **A06 复现（存量，未改）**：`/skill/detail` 等缺必填 query 参数时返回 500（`MissingServletRequestParameterException` 未在全局异常处理器映射），与重构前一致；建议全局补 400 处理。
 - **A01 静态发现（存量，未改）**：`/v1/responses` 非流式路径使用 `CollectingSseEmitter` 后未调用 `ChatRunRuntime.forgetSseChannel`（chat sync 路径有），存在 ACTIVE_SSE/看门狗句柄残留；重构按「行为不变」保留，需另行修复。
 - **A19 实机复现（存量，未改）**：`POST /api/ai/artifact/batch-download` 正常入参返回 HTTP 500（`HttpMessageNotWritableException: No converter for ...$$Lambda ... with preset Content-Type 'application/zip'`）；重构前后该方法签名都是 `ResponseEntity<?>`，Spring 无法据通配泛型识别 `StreamingResponseBody`，改返回 `ResponseEntity<StreamingResponseBody>`（或去掉 `?`）即可，需另行修复并补实机 zip 用例。
+- **A20b 实机发现（存量，未改）**：`/api/ai/mcp/audit/logs` 与 `/audit/summary` 的 `requireAdmin` 用 `adminGuard.requirePermission(request, "mcp:read")` 判权，而普通用户角色被授予了 `mcp:read`，导致非管理员也能读取 MCP 调用审计（实测普通账号 200）。应改用明确的 `adminGuard.isAdmin(request)` 或专属管理员授权点，另行修复。
