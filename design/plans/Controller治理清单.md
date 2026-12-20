@@ -212,9 +212,10 @@
 - 实机验证：8091 隔离库 enterprise：部门列表/新建/编辑/删除；角色列表/下拉/新建/编辑/权限绑定（冲突校验拒绝、正常保存回显）/授权点目录/到期清单/数据范围读写/概览/菜单反查/成员计数/成员清单/授权点反查/有效授权/deny 读写/不存在角色文案/删除；租户邀请生成→Join 预览→接受注册出 token，以及坏 token 预览/接受 400 文案全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B04 供应商与运维域 DTO 化
-- [ ] 状态：待办
+- [x] 状态：已完成 2026-12-20（`137ec516`）
 - 范围：`ProviderController`、`ConfigController`、`ApiKeyController`、`IdentityAdminController`、`OpsController`、`AuditController`、`SearchIndexController`、`ScheduleController`、`ScheduledJobController`、`OcrController`、`ManualController`、`MailController`、`NotificationController`、`WebPushController`。
-- 实机验证点：供应商 CRUD/探测、配置读写/trace、API Key、身份源、运维批处理/公告、审计导出、索引、定时任务、推送订阅等操作 + 缺参/非法值分支。
+- 改造：前 12 个已在 A11/A18/A20/A21 完成 DTO 化/下沉；本轮补 `ScheduleWebService`/`WebPushWebService`，新增 `ScheduleTriggerRequest`/`WebPushSubscribeRequest`/`WebPushUnsubscribeRequest`，清理 WebPushController FQN 白名单。
+- 实机验证：8091 隔离库 superadmin：Schedule 快照 19 任务、触发缺参/未知任务/正常触发 accepted、执行日志分页/筛选/清空；WebPush config、生成 VAPID 密钥、订阅/再次 config/测试推送/退订命中与未命中全过。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B05 智能体/技能/工作流/评测域 DTO 化
 - [ ] 状态：待办
@@ -265,6 +266,7 @@
 | B01 | 2026-12-20 | b00dbafc | +150 / -50（Auth/ChatRun 2 Controller + 2 服务 + 4 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：首次初始化/登录/uid 回落/改密/退出与停止本轮正常、缺参、fallback 全过 | 清理 Auth/ChatRun FQN 白名单 |
 | B02 | 2026-12-20 | 5f7aa7b9 | +198 / -114（3 Controller + 3 服务 + 1 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：身份/插话直送/队列入队投影发送丢弃/重连探测与 resume 全过 | 清理三方 FQN 白名单 |
 | B03 | 2026-12-20 | d3964643 | +354 / -147（3 Controller + 3 服务 + 6 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库 enterprise：部门 CRUD、角色全套权限/数据范围/deny、租户邀请生成与 Join 预览/接受全过 | 删除 Role helper 并清白名单 |
+| B04 | 2026-12-20 | 137ec516 | +142 / -70（Schedule/WebPush 2 Controller + 2 服务 + 3 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离库：调度快照/触发/日志/清空、WebPush 配置/密钥/订阅/测试/退订全过 | 清理 WebPush FQN 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
