@@ -200,10 +200,10 @@
 - 实机验证：8091 隔离空库：first-run true→initialize→first-run false、identifier 登录、uid 回落登录、错密/空账号 400 文案、logout、改密后旧密失败新密成功；`/chat/stop` 缺/空白 sessionId 200 包络错误、不存在会话返回 stopped=false。`mvn -o -Dmaven.test.skip=true verify` 通过（未跑单测，原因同前并行 WIP；后续可补跑全量）。
 
 ### B02 会话与认证域 DTO 化
-- [ ] 状态：待办
-- 范围：`ChatSteerController`（2 个 SteerRequest 之外的 Map/散参）、`ChatReconnectController`、`ChatAttachmentController`、`ChatSessionController`、`ChatSessionOverrideController`、`ChatSessionStateController`、`ChatMessageGroupController`、`QaController`、`ChatIdentityController`、`ChatShareController`。
-- 校验：标题长度、ids 非空、permission/model 字段解析、delta 取值、messageId 必填、访客/站点标识等手写分支改为 DTO 字段约束或服务校验；保留原错误文案与 HTTP 形态。
-- 实机验证点：对应页面操作 + 缺参/边界请求逐项回归（会话列表/重命名/置顶/收藏/删除、插话、重连、附件、模型覆盖、压缩、反馈、消息组撤销）。
+- [x] 状态：已完成 2026-12-20（`5f7aa7b9`）
+- 范围：`ChatSteerController`、`ChatReconnectController`、`ChatAttachmentController`、`ChatSessionController`、`ChatSessionOverrideController`、`ChatSessionStateController`、`ChatMessageGroupController`、`QaController`、`ChatIdentityController`、`ChatShareController`。
+- 改造：B02 剩余三个控制器下沉 `service.chatsteerapi`（`ChatSteerWebService`/`ChatReconnectWebService`）与 `service.chatidentityapi.ChatIdentityWebService`；插话队列立即发送 Map→`ChatSteerQueuedRequest`；其余会话/消息组/分享/问答/附件均已在 A17a/A20/A21 完成 DTO 化或下沉；清理 ChatSteer/ChatReconnect/ChatIdentity 的 Checkstyle FQN 白名单。
+- 实机验证：8091 隔离空库初始化管理员：`/auth/me` 返回身份/菜单/租户/admin/superadmin；插话缺参 200 包络错误与无活轮 accepted=false；插话队列空参/会话不存在错误、合法会话入队→投影→立即发送→丢弃全链；重连探测缺参 500（存量全局缺 query 处理）/无会话 running=false、resume 无会话回 `snapshot{running:false}`。`mvn -o -Dmaven.test.skip=true verify` 通过。
 
 ### B03 组织与权限域 DTO 化
 - [ ] 状态：待办
@@ -263,6 +263,7 @@
 | A20b | 2026-12-20 | 967fae5b | +499 / -301（McpController 下沉 2 服务 + 8 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库：MCP 状态/增改启停/标签/重连/探测/导入/批量/试调用/统计/审计与平台写保护 | ArchUnit Mapper 白名单清零；审计 requireAdmin 语义遗留 |
 | A21 | 2026-12-20 | f64bf535 | +1106 / -717（12 Controller 下沉 12 服务 + 9 DTO） | 编译+Checkstyle 0 违规，ArchitectureTest 通过 | 8091 隔离库 enterprise：接口/审计/图谱/索引/OCR/SAML/服务账号/附件/沙盒回调/签名预览/OpenRun 与工作流 API scope 全走查 | 清理 Sandbox NPath 与 ChatAttachment FQN 白名单 |
 | B01 | 2026-12-20 | b00dbafc | +150 / -50（Auth/ChatRun 2 Controller + 2 服务 + 4 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：首次初始化/登录/uid 回落/改密/退出与停止本轮正常、缺参、fallback 全过 | 清理 Auth/ChatRun FQN 白名单 |
+| B02 | 2026-12-20 | 5f7aa7b9 | +198 / -114（3 Controller + 3 服务 + 1 DTO） | 编译+Checkstyle 0 违规 | 8091 隔离空库：身份/插话直送/队列入队投影发送丢弃/重连探测与 resume 全过 | 清理三方 FQN 白名单 |
 | ... | | | | | | |
 
 ## 五、遗留发现（不混入当前项，另行立项）
