@@ -104,7 +104,6 @@
     <suppress files="[\\/]config[\\/]UserContextInterceptor\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
 
     <!-- controller -->
-    <suppress files="[\\/]controller[\\/]AgentController\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ApiKeyController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ArtifactController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ConfigController\.java\z" checks="ClassFanOutComplexity"/>
@@ -323,7 +322,7 @@
 
     <!-- 字段声明处写全限定类名：以下 89 个存量文件按「类名」豁免（清单实测生成）。
          不按规则 id 全局豁免，否则这条规则对新代码也失效；新文件写全限定名会被拦下。 -->
-    <suppress id="FullyQualifiedFieldType" files="(?:AgentController|AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ApiKeyController|AuthController|ChatAttachmentController|ChatHistorySummaryController|ChatHitlController|ChatIdentityController)\.java"/>
+    <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ApiKeyController|AuthController|ChatAttachmentController|ChatHistorySummaryController|ChatHitlController|ChatIdentityController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ChatMessageGroupController|ChatReconnectController|ChatRunController|ChatRunRuntime|ChatService|ChatSessionOverrideController|ChatSessionStateController|ChatShareController|ChatSteerController|ChatTurnChangesController|ChatTurnLauncher|ConfigController)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DeepController|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|GoalService|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
     <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|MeteredModel|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationController|NotificationService|OidcController|OpsCheckupService)\.java"/>
