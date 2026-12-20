@@ -63,8 +63,7 @@ class ArchitectureTest {
     void controller_不得依赖_mapper() {
         assertRatchet(
                 dependentsOn("..controller..", "..mapper..", c -> c.getSimpleName().endsWith("Controller")),
-                Set.of(
-                        "McpController"));
+                Set.of());
     }
 
     @Test

@@ -104,7 +104,6 @@
     <suppress files="[\\/]config[\\/]UserContextInterceptor\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
 
     <!-- controller -->
-    <suppress files="[\\/]controller[\\/]McpController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]RoleController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]SandboxToolCallbackController\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ScimController\.java\z" checks="ClassFanOutComplexity"/>
