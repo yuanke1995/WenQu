@@ -609,7 +609,7 @@ public class ShareController {
         var items = hitl.listPendingAsksForSession(sessionId.trim()).stream()
                 .filter(x -> !Boolean.TRUE.equals(x.get("continued")))
                 .toList();
-        return ResultJson.ok(Map.of("items", ChatHitlController.markFrameworkLive(items, frameworkSessions)));
+        return ResultJson.ok(Map.of("items", com.wenqu.ai.service.hitlapi.HitlWebService.markFrameworkLive(items, frameworkSessions)));
     }
 
     /**
@@ -673,7 +673,7 @@ public class ShareController {
         agentShareService.resolveGuest(token);
         String visitorUid = AgentShareService.visitorUid(visitorId);
         sessionService.assertOwned(sessionId.trim(), visitorUid);
-        return ResultJson.ok(Map.of("items", ChatHitlController.markFrameworkLive(
+        return ResultJson.ok(Map.of("items", com.wenqu.ai.service.hitlapi.HitlWebService.markFrameworkLive(
                 hitl.listPendingPlansForSession(sessionId.trim()), frameworkSessions)));
     }
 
