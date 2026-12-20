@@ -83,12 +83,9 @@ public class WorkflowService {
      * run 级执行线程池（硬超时用）：把图调用从请求线程挪到独立线程，主线程带时限等待。
      * cached + daemon：并发量 = 同时在跑的工作流数，线程随用随建、空闲即回收。
      */
-    private static final java.util.concurrent.ExecutorService RUN_POOL =
-            java.util.concurrent.Executors.newCachedThreadPool(r -> {
-                Thread t = new Thread(r, "wf-run");
-                t.setDaemon(true);
-                return t;
-            });
+    /**
+     * run 级执行线程池已抽到 {@link WorkflowGraphRunner}（图执行 + 硬超时机制独立成组件）。
+     */
 
     private final WorkflowMapper workflowMapper;
     private final WorkflowRunMapper runMapper;
@@ -99,6 +96,7 @@ public class WorkflowService {
     private final AgentService agentService;
     private final WorkflowValidator validator;
     private final WorkflowEngine engine;
+    private final WorkflowGraphRunner graphRunner;
     private final ConfigService configService;
     private final UserConfigService userConfigService;
     private final ResourceVisibilityService visibility;
@@ -133,7 +131,7 @@ public class WorkflowService {
     /**
      * 异步运行派发池（run 异步化 + 排队可见）：core=max=workflow.maxConcurrentRuns，
      * 有界队列 workflow.runQueueCapacity——队列满即拒绝（fail-loud，不无限堆积）。
-     * 与 run 级超时用的 {@link #RUN_POOL} 分开：异步任务若与超时包装同池，池满时会自我等待死锁。
+     * 与 run 级超时用的 {@link WorkflowGraphRunner} 的线程池分开：异步任务若与超时包装同池，池满时会自我等待死锁。
      * 池与热调逻辑见 {@link WorkflowDispatchPool}。
      */
 
@@ -769,7 +767,7 @@ public class WorkflowService {
             WorkflowEngine.checkStartInputs(dsl, ctx.inputs);
             engine.resolveModels(dsl, ctx);
             CompiledGraph compiled = engine.compile(dsl, ctx);
-            Optional<com.alibaba.cloud.ai.graph.OverAllState> result = invokeGraph(compiled);
+            Optional<com.alibaba.cloud.ai.graph.OverAllState> result = graphRunner.invoke(compiled);
             if (result.isEmpty()) {
                 throw new BizException("图执行未返回终态（可能被步数上限截断，workflow.maxSteps=" + ctx.maxSteps + "）");
             }
@@ -779,7 +777,7 @@ public class WorkflowService {
             log.info("[WORKFLOW] 运行成功：{}（{}）run={} 耗时 {}ms", row.getName(), row.getId(), run.getId(),
                     System.currentTimeMillis() - ctx.t0);
             return finish(run, ctx, null);
-        } catch (RunTimeoutException e) {
+        } catch (WorkflowGraphRunner.RunTimeoutException e) {
             // run 硬超时——落 timeout 终态（error 带原因与调参指引），执行线程已中断回收
             log.warn("[WORKFLOW] 运行超时：{}（{}）run={}：{} 秒", row.getName(), row.getId(), run.getId(), e.seconds);
             run.setStatus("timeout");
@@ -819,37 +817,6 @@ public class WorkflowService {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("outputs", ctx.fullOutputs);
         run.setStateSnapshot(JSON.toJSONString(snapshot));
-    }
-
-    /** run 级超时信号（内部用）：带超时秒数，收口处转 timeout 终态 */
-    private static final class RunTimeoutException extends RuntimeException {
-        final int seconds;
-        RunTimeoutException(int seconds) { super("run timeout: " + seconds + "s"); this.seconds = seconds; }
-    }
-
-    /**
-     * 执行图（run 硬超时）：{@code workflow.runTimeoutSeconds} &gt; 0 时把图调用丢进独立线程池、
-     * 主线程带时限等待——超时 cancel(true) 中断执行线程并抛 {@link RunTimeoutException}。
-     * 图内部跑在框架的 reactor 调度上，中断能解开"主线程阻塞等待"这一层；真正的长任务
-     * （LLM/HTTP/子智能体）各有节点级超时兜底，不会无限占用公共池。
-     * 0 = 不限制（直接同步调用，不多付一次线程切换）。
-     */
-    private Optional<com.alibaba.cloud.ai.graph.OverAllState> invokeGraph(CompiledGraph compiled) throws Exception {
-        int timeoutSeconds = configService.getInt("workflow.runTimeoutSeconds", 0);
-        if (timeoutSeconds <= 0) {
-            return compiled.invoke(Map.of());
-        }
-        java.util.concurrent.Future<Optional<com.alibaba.cloud.ai.graph.OverAllState>> future =
-                RUN_POOL.submit(() -> compiled.invoke(Map.of()));
-        try {
-            return future.get(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (java.util.concurrent.TimeoutException te) {
-            future.cancel(true);
-            throw new RunTimeoutException(timeoutSeconds);
-        } catch (java.util.concurrent.ExecutionException ee) {
-            Throwable c = ee.getCause() != null ? ee.getCause() : ee;
-            throw c instanceof Exception ex ? ex : ee;
-        }
     }
 
     /** 异常链里找挂起信号（框架会把节点异常包进 ExecutionException/CompletionException） */
@@ -926,7 +893,7 @@ public class WorkflowService {
         @Override
         public Optional<com.alibaba.cloud.ai.graph.OverAllState> invokeGraph(
                 CompiledGraph compiled) throws Exception {
-            return WorkflowService.this.invokeGraph(compiled);
+            return graphRunner.invoke(compiled);
         }
 
         @Override
@@ -946,12 +913,12 @@ public class WorkflowService {
 
         @Override
         public int timeoutSecondsOf(RuntimeException e) {
-            return e instanceof RunTimeoutException rt ? rt.seconds : 0;
+            return WorkflowGraphRunner.RunTimeoutException.secondsOf(e);
         }
 
         @Override
         public boolean isTimeout(RuntimeException e) {
-            return e instanceof RunTimeoutException;
+            return WorkflowGraphRunner.RunTimeoutException.is(e);
         }
     };
 
