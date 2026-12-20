@@ -5,6 +5,7 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.config.ConfigKeys;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -54,7 +54,7 @@ public class HybridRetrievalService {
     private final KeywordIndexService keywordIndexService;
     /** 关键词召回（Meili + MySQL 降级，独立协作者） */
     private final KeywordRecallService keywordRecall;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final ResourceVisibilityService resourceVisibilityService;
     /** 知识库共享范围：检索过滤要按"文档 + 所属库"两级判定（与管理接口同口径） */
     private final KnowledgeBaseService knowledgeBaseService;
@@ -70,7 +70,7 @@ public class HybridRetrievalService {
     /** 全量重嵌入进行中（持有分布式锁的实例正在 DROP/重建向量索引）→ 各实例向量路跳过降级关键词 */
     private boolean reembedInProgress() {
         try {
-            return Boolean.TRUE.equals(redisTemplate.hasKey(DocumentService.REEMBED_LOCK_KEY));
+            return Boolean.TRUE.equals(redisUtil.hasKey(DocumentService.REEMBED_LOCK_KEY));
         } catch (Exception e) {
             return false; // Redis 异常按未锁定处理（向量检索自身仍有 try-catch 兜底）
         }

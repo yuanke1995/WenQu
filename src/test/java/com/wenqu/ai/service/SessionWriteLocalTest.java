@@ -8,11 +8,11 @@ import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.util.RedisUtil;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -60,7 +60,7 @@ class SessionWriteLocalTest {
             TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
 
             SessionService service = new SessionService(
-                    mock(StringRedisTemplate.class),
+                    mock(RedisUtil.class),
                     template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
                     mock(ModelRegistryService.class), mock(ProjectService.class),
                     new SessionHistoryReader(template.getMapper(MessageMapper.class)),
@@ -70,7 +70,7 @@ class SessionWriteLocalTest {
                     mock(SessionTeamService.class), mock(SessionBranchService.class),
                     new SessionMaintenanceService(template.getMapper(SessionMapper.class),
                             template.getMapper(MessageMapper.class), mock(SessionShareMapper.class),
-                            mock(StringRedisTemplate.class), tx),
+                            mock(RedisUtil.class), tx),
                     mock(SessionWorkspaceView.class));
 
             Session seed = new Session();
@@ -159,7 +159,7 @@ class SessionWriteLocalTest {
             SqlSessionTemplate template = new SqlSessionTemplate(sqlSessionFactory(ds));
             TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
             SessionService service = new SessionService(
-                    mock(StringRedisTemplate.class),
+                    mock(RedisUtil.class),
                     template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
                     mock(ModelRegistryService.class), mock(ProjectService.class),
                     new SessionHistoryReader(template.getMapper(MessageMapper.class)),
@@ -169,7 +169,7 @@ class SessionWriteLocalTest {
                     mock(SessionTeamService.class), mock(SessionBranchService.class),
                     new SessionMaintenanceService(template.getMapper(SessionMapper.class),
                             template.getMapper(MessageMapper.class), mock(SessionShareMapper.class),
-                            mock(StringRedisTemplate.class), tx),
+                            mock(RedisUtil.class), tx),
                     mock(SessionWorkspaceView.class));
 
             Session seed = new Session();

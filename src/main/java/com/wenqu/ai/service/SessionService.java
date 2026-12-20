@@ -13,14 +13,14 @@ import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Session;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -84,7 +84,7 @@ public class SessionService {
      */
     public static final String NO_PROJECT = "__none__";
 
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final SessionMapper sessionMapper;
     private final MessageMapper messageMapper;
     /** 会话级模型覆盖的可用的判定（这一列存的是一个模型引用，存进去之后供应商可能被停用、模型可能被移除） */
@@ -290,7 +290,7 @@ public class SessionService {
         final String lockKey = SessionCacheKeys.PREFIX + "empty-lock:" + uid;
         Boolean locked = null;
         try {
-            locked = redisTemplate.opsForValue().setIfAbsent(lockKey, "1", 5, TimeUnit.SECONDS);
+            locked = redisUtil.setCacheObjectIfAbsent(lockKey, "1", Duration.ofSeconds(5));
             if (!Boolean.TRUE.equals(locked)) {
                 // 并发点击：等持锁方写完再查，避免两边都扑空各建一个
                 Thread.sleep(150);
@@ -328,7 +328,7 @@ public class SessionService {
         } finally {
             if (Boolean.TRUE.equals(locked)) {
                 try {
-                    redisTemplate.delete(lockKey);
+                    redisUtil.deleteObject(lockKey);
                 } catch (Exception e) {
                     log.warn("空会话复用锁释放失败: {}", e.getMessage());
                 }
@@ -846,7 +846,7 @@ public class SessionService {
 
     /** 清除会话运行态缓存（保留 MySQL 数据）。 */
     public void clearSession(String sessionId) {
-        redisTemplate.delete(SessionCacheKeys.of(sessionId));
+        redisUtil.deleteObject(SessionCacheKeys.of(sessionId));
     }
 
     // ==================== 分支 / 版本 / 单条消息（委托 SessionBranchService） ====================

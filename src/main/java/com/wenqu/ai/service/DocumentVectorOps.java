@@ -7,13 +7,14 @@ import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,7 +45,7 @@ public class DocumentVectorOps {
     private final KeywordIndexService keywordIndexService;
     private final ConfigService configService;
     private final DynamicEmbeddingModel embeddingModel;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final ParseQueueService parseQueue;
 
     /** 按来源块清理附加索引：向量 + 行（QA 与子块两套都处理；best-effort，失败告警不阻断主流程） */
@@ -185,9 +186,8 @@ public class DocumentVectorOps {
     /** 抢占全量重嵌入分布式锁（setIfAbsent + TTL）；false=其它实例正在执行 */
     private boolean acquireReembedLock() {
         try {
-            Boolean ok = redisTemplate.opsForValue().setIfAbsent(
-                    DocumentService.REEMBED_LOCK_KEY, "1", java.time.Duration.ofSeconds(REEMBED_LOCK_TTL_SECONDS));
-            return Boolean.TRUE.equals(ok);
+            return redisUtil.setCacheObjectIfAbsent(
+                    DocumentService.REEMBED_LOCK_KEY, "1", Duration.ofSeconds(REEMBED_LOCK_TTL_SECONDS));
         } catch (Exception e) {
             log.warn("[Reembed] 分布式锁不可用（Redis 异常），按单实例语义继续: {}", e.getMessage());
             return true;
@@ -197,7 +197,7 @@ public class DocumentVectorOps {
     /** 批处理循环中续期锁（防长任务执行中被 TTL 误释放，崩溃后自然过期自愈） */
     private void refreshReembedLock() {
         try {
-            redisTemplate.expire(DocumentService.REEMBED_LOCK_KEY, java.time.Duration.ofSeconds(REEMBED_LOCK_TTL_SECONDS));
+            redisUtil.expire(DocumentService.REEMBED_LOCK_KEY, Duration.ofSeconds(REEMBED_LOCK_TTL_SECONDS));
         } catch (Exception ignored) {
             // 续期失败不阻断任务本体
         }
@@ -206,7 +206,7 @@ public class DocumentVectorOps {
     /** 释放分布式锁（仅持有者调用） */
     private void releaseReembedLock() {
         try {
-            redisTemplate.delete(DocumentService.REEMBED_LOCK_KEY);
+            redisUtil.deleteObject(DocumentService.REEMBED_LOCK_KEY);
         } catch (Exception ignored) {
         }
     }

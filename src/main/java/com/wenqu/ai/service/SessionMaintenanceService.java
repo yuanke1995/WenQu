@@ -9,9 +9,9 @@ import com.wenqu.ai.mapper.SessionShareMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.SessionShare;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -43,7 +43,7 @@ public class SessionMaintenanceService {
     private final SessionMapper sessionMapper;
     private final MessageMapper messageMapper;
     private final SessionShareMapper sessionShareMapper;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final TransactionTemplate transactionTemplate;
 
     /** 游客会话回收的单批量与轮次上限（一轮最多 2000 条，跑不完下次接着跑） */
@@ -109,7 +109,7 @@ public class SessionMaintenanceService {
             throw new BizException(503, "删除会话失败，请稍后重试");
         }
         try {
-            redisTemplate.delete(SessionCacheKeys.of(sessionId));
+            redisUtil.deleteObject(SessionCacheKeys.of(sessionId));
         } catch (Exception e) {
             log.warn("删除会话 Redis 清理失败: {}", e.getMessage());
         }
@@ -135,7 +135,7 @@ public class SessionMaintenanceService {
             // 清理该用户的 Redis 会话 key
             if (!ownIds.isEmpty()) {
                 Set<String> keys = ownIds.stream().map(SessionCacheKeys::of).collect(Collectors.toSet());
-                redisTemplate.delete(keys);
+                redisUtil.deleteObject(keys);
             }
         } catch (Exception e) {
             log.warn("清空会话 MySQL 操作失败: {}", e.getMessage());
@@ -250,7 +250,7 @@ public class SessionMaintenanceService {
 
     private void clearCache(List<String> ids) {
         try {
-            redisTemplate.delete(ids.stream().map(SessionCacheKeys::of).toList());
+            redisUtil.deleteObject(ids.stream().map(SessionCacheKeys::of).toList());
         } catch (Exception e) {
             log.warn("[CLEANUP] 游客会话 Redis 缓存清理失败: {}", e.getMessage());
         }

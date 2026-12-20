@@ -8,9 +8,9 @@ import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public class SessionBranchService {
 
     private final SessionMapper sessionMapper;
     private final MessageMapper messageMapper;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
 
     /** 失败原因落库的原文上限：这一句是给用户看的，不是异常栈（工作流那条会带 run.error 全文） */
     private static final int FAIL_MSG_MAX = 2000;
@@ -449,6 +449,6 @@ public class SessionBranchService {
 
     /** 分支手术改了可见集合：会话运行态缓存失效，下次读回退 MySQL */
     private void clearCache(String sessionId) {
-        redisTemplate.delete(SessionCacheKeys.of(sessionId));
+        redisUtil.deleteObject(SessionCacheKeys.of(sessionId));
     }
 }
