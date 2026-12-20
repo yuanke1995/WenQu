@@ -67,7 +67,6 @@ class ArchitectureTest {
                         "ApiKeyController",
                         "ChatMessageGroupController",
                         "IdentityAdminController",
-                        "KnowledgeController",
                         "MailController",
                         "ManualController",
                         "McpController",
@@ -85,7 +84,6 @@ class ArchitectureTest {
                 classesWithMoreThan(8, c -> c.getSimpleName().endsWith("Controller")),
                 Set.of(
                         "KnowledgeBaseController",
-                        "KnowledgeController",
                         "ShareController",
                         "TenantController"));
     }
