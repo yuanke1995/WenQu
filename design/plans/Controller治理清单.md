@@ -1,0 +1,232 @@
+# Controller 治理清单（逻辑下沉 + 入参 DTO 化）
+
+> 状态：待确认（2026-12-20 基线扫描）
+> 执行口径：**一次只做一项 → 本地验证 → 实机验证 → 勾选本清单 → 提交 → 下一项**。
+> 关联账本：`.zcode/skills/wenqu-dev/references/roadmap.md`「Controller 治理」线。
+
+## 一、基线（2026-12-20 扫描，HEAD 含 97c0273a / f0f66eef 附近状态）
+
+范围：`src/main/java/com/wenqu/ai/controller/*.java` + `executor/ExecutorController.java`，共 77 个 Controller、约 700 个端点、1.54 万行。
+
+| 指标 | 现状 |
+|---|---|
+| Controller 内存在业务逻辑（A 类） | 约 51 个（重逻辑约 24 个） |
+| 使用非 DTO 请求体的 Controller | 49 个；`@RequestBody` 223 处中 `Map` 154 处，另有 `JSONObject`/`JsonNode`/裸 `List` 约 12 处 |
+| 唯一 `@Valid` + 校验注解 DTO | `ChatRunController.chat`（`ChatRequest.@NotBlank`） |
+| 直接注入 Mapper 的 Controller | 13 个（`ArchitectureTest` 冻结清单）：ApiKey、ChatMessageGroup、IdentityAdmin、Knowledge、Mail、Manual、Mcp、Menu、Notification、OpenApiMe、Qa、RetrievalDebug、Share |
+| Controller 依赖字段 > 8 | 5 个：Share(19)、RetrievalDebug(14)、Knowledge(12)、Tenant(10)、KnowledgeBase(10) |
+| 手写必填/空值校验 | 显式 70+ 处，分布于 26+ Controller；隐式 `str()/body.get()` 解析更多 |
+| 已有基础 | `GlobalExceptionHandler` 已有 `MethodArgumentNotValidException` / `BizException` / `IllegalArgumentException` 处理；`ChatRequest` 已示范 DTO + `@Valid` |
+
+### 改造原则（每项都适用）
+
+1. **行为不变**：公开路径、HTTP 方法、响应 JSON 形状、状态码、错误文案、权限/租户/事务/锁语义、排序与分页口径不动。
+2. **不把逻辑从 Controller 搬到新的「纯转发层」**：下沉到已有 Service 或新建有明确业务归属的组件；代码净增必须有复杂度下降理由。
+3. **不顺手改功能/修 bug/改文案**：发现的问题记入本清单「遗留发现」，另行立项。
+4. **错误契约先核对**：部分 Controller 用手写 `ResultJson.error(...)`（HTTP 200 包络），部分抛 `BizException`（全局 400/404/403 JSON）；DTO 化或校验下沉必须保持该端点原有返回形态，不能一律改成全局 400。
+5. **并行会话避让**：动手前先 `git status --short` + `git log --oneline -5`；目标文件有他人未提交改动或新提交涉及同文件时先停下核对。
+6. **每个完成项必须留痕**：`mvn verify` 通过 + 实机验证记录写进本清单该项；代码提交后回写本清单与账本。
+
+### 每项固定流程
+
+```
+1. 读目标 Controller 与相关 Service/测试，列影响面（调用方、前端/API 消费方、权限点）
+2. 改代码（只做本项范围；必要时先补/改单测）
+3. 本地验证：mvn verify（至少相关单测 + Checkstyle + ArchUnit）
+4. 实机验证：8091 隔离栈（隔离库克隆 + 照旧不碰 8090）；按该项「实机验证点」逐条走接口/页面，记录结果
+5. 勾选清单：把 [ ] 改为 [x]，补 commit hash、日期、实机证据、代码净变化
+6. 回写 roadmap 账本
+7. 提交（中文 conventional commit，如 refactor(xxx): ...）；push 由用户确认后执行
+8. 才开始下一项
+```
+
+---
+
+## 二、A 类：Controller 逻辑下沉
+
+> 顺序按「重型 / 外部契约 / 直接 Mapper」优先；同域小控制器可合并为一项，但必须一次实机覆盖全部端点。
+
+### A01 OpenAiCompatController
+- [ ] 状态：待办
+- 现状：763 行 / 2 端点；协议翻译、tools schema 过滤、SSE 状态机、临时会话生命周期、usage 映射、手写 JSON 校验全在 Controller。
+- 改造：拆协议适配/流式编排到独立 Service（如 `OpenAiCompatChatService` / `OpenAiResponsesCompatService`），Controller 只留 HTTP 适配与鉴权入口；保留 OpenAI 错误体形状。
+- 实机验证点：`POST /api/ai/v1/chat/completions` 非流式/流式、`POST /api/ai/v1/responses`、tools/工具调用、图片/附件参数、错误请求（缺 model/messages 过长）形状与状态码、API Key 用量落库。
+
+### A02 OpenAiEmbeddingsController
+- [ ] 状态：待办
+- 现状：258 行 / 2 端点；单端点约 130 行：解析、限频、token 上限、维度/编码、float32→Base64、usage 计量全在 Controller。
+- 改造：抽 `OpenAiEmbeddingService`（保留 OpenAI 错误体与计量口径）；Controller 只做请求映射。
+- 实机验证点：`POST /api/ai/v1/embeddings`（单条/批量、base64/float、dimensions、中文文本）、`GET /api/ai/v1/models/embeddings`、429/400/401 错误形状；API Key 用量。
+
+### A03 RetrievalDebugController
+- [ ] 状态：待办
+- 现状：351 行 / 1 端点；整条检索调试链 + `KnowledgeMapper` 直查 + rerank/score/gate 计算全在 Controller；依赖字段 14 个（超限白名单）。
+- 改造：下沉 `RetrievalDebugService`（编排/组装/过滤/门限计算），消除 `KnowledgeMapper` 注入。
+- 实机验证点：`POST /api/ai/debug/retrieval` 普通检索、带 kbIds、带 agentId 范围、带 rewrite、rerank 命中/跳过、低分门过滤、文档不存在兜底分支。
+
+### A04 KnowledgeController（剩余读/搜索路径）
+- [ ] 状态：待办
+- 现状：263 行；写路径已下沉 `KnowledgeChunkWriteService`，但 `searchKnowledge` 整段搜索、Mapper 直查、权限 helper 仍在 Controller；依赖字段 12 个。
+- 改造：搜索与知识块查询下沉 Service；权限判据收进可复用服务方法；清掉 `KnowledgeMapper`/`AiDocumentMapper` 直连。
+- 实机验证点：知识块搜索（空关键词/正常/limit 上限/文档可见性过滤）、列表、状态切换、文档读取权限、创建知识块（回归）。
+
+### A05 DocumentController
+- [ ] 状态：待办
+- 现状：626 行 / 29 端点；批量上传/详见/恢复/彻底删除/重解析循环、权限 helper、可见性过滤、下载响应构造在 Controller。
+- 改造：批量操作与权限判断下沉 Document 域 Service；Controller 保留路由与响应适配。
+- 实机验证点：单文件与批量上传、列表（可见库过滤）、下载源文件、删除/回收站/恢复/彻底删除、批量重解析、状态列表、嵌入模型校验。
+
+### A06 SkillController
+- [ ] 状态：待办
+- 现状：582 行 / 16 端点；列表汇总/统计聚合、frontmatter 解析、分类规则、详情视图拼装、batch 循环状态机在 Controller。
+- 改造：抽 `SkillViewService`/`SkillBatchService`（或归并进已有技能服务）；Controller 只留参数接收与 HTTP 下载适配。
+- 实机验证点：技能列表（我的/市场）、详情、content 预览、启停/删除、batch 批量操作、创建/安装/URL 安装、资源下载。
+
+### A07 ProjectController
+- [ ] 状态：待办
+- 现状：535 行 / 19 端点；创建/复制模板、执行器归属、roots 组装、绑定执行器/SSH、项目/条目 DTO 拼装、文件流响应在 Controller。
+- 改造：项目创建/绑定/条目编排下沉 `ProjectService` 域；响应映射抽 assembler。
+- 实机验证点：项目列表/创建/更新（含从模板复制）、绑定执行器/SSH、项目条目增删改、工作区记忆、文件内容读取/写入/下载。
+
+### A08 TenantController
+- [ ] 状态：待办
+- 现状：512 行 / 33 端点；租户隔离/超管判断、品牌更新、autoApprove 配置归一化并直写、大量 Map 字段解析在 Controller；依赖字段 10 个。
+- 改造：租户权限与配置写入下沉 `TenantService`/管理服务；解析 helper 与 DTO 化一起收敛（错误返回形态逐端点核对）。
+- 实机验证点：租户列表/详情/用量、租户申请/审批/拒绝、成员与邀请、自动审批配置开关/域名归一化、品牌设置、跨租户权限拒绝。
+
+### A09 KbApiController
+- [ ] 状态：待办
+- 现状：320 行 / 6 端点；检索流程（范围/限流/可见性过滤/分数过滤/结果拼装）与 brief/statusText 映射在 Controller。
+- 改造：对外 KB API 的服务化入口，检索编排下沉服务；Controller 只保留 HTTP/API Key 身份适配。
+- 实机验证点：API Key 调 `retrieval`（可见/不可见库、topK/minScore、diag）、KB 列表/详情、文档列表、创建 KB、上传文档、scope 不足拒绝。
+
+### A10 KnowledgeBaseController
+- [ ] 状态：待办
+- 现状：416 行 / 22 端点；`moveDoc` 整段编排、删除默认库/内置库规则、默认参数与 tips 拼装、更新后比对 embeddingRef 触发重向量化在 Controller；依赖字段 10 个。
+- 改造：迁移/删除/默认参数与提示拼装下沉 KB Service；保留移动后的异步迁移触发语义。
+- 实机验证点：KB 列表/详情/创建/更新/删除（默认库、内置库拒删）、文档移动（含内置目标拦截与迁移触发）、导入/导出、检索参数默认值与提示、反馈/未命中记录。
+
+### A11 ProviderController
+- [ ] 状态：待办
+- 现状：411 行 / 21 端点；`test` 的密钥回退/模型类型分组/额度状态机、批量删除/启停循环、字段解析在 Controller；依赖字段 8 个。
+- 改造：探测/额度状态/批量操作下沉 Provider 域 Service；保留返回文案与状态。
+- 实机验证点：供应商列表/创建/更新、批量删除/启停、测试连通性（成功/额度耗尽分支）、模型拉取/保存、引用替换。
+
+### A12 AgentController
+- [ ] 状态：待办
+- 现状：405 行 / 18 端点；`publish` 极重规则校验（游客 MCP 名单、能力位归一、模型可用性）、list 可见性/发布态回填、批量删除、版本回滚在 Controller。
+- 改造：发布/撤回/版本/列表视图下沉 `AgentPublishService`/`AgentService`；权限 helper 统一。
+- 实机验证点：智能体列表（管理者/只读/停用行）、创建/更新、发布/撤回发布（平台预置拒、游客 MCP 归属校验）、版本列表/回滚、批量删除、HTTP 工具预览。
+
+### A13 EvaluationController
+- [ ] 状态：待办
+- 现状：416 行 / 28 端点；`run` 内加载全量 case、过滤 caseIds、groups 二次 JSON 转 `EvalParams`、上限校验在 Controller；`generate`/`followup`/`addCase` 手写解析。
+- 改造：评测参数装配/校验下沉评测 Service 或专用 assembler；保留参数默认值与上限行为。
+- 实机验证点：生成用例、开始运行（有/无 caseIds、groups 参数、上限拒绝）、追评、添加用例、门禁豁免、运行列表与详情。
+
+### A14 SandboxController
+- [ ] 状态：待办
+- 现状：373 行 / 8 端点；`run` 参数/语言/长度/超时校验与执行、三处文件下载流与 `deliverFile`（2MB 阈值、artifact 写入/发布）、异常状态码映射在 Controller。
+- 改造：沙盒执行/文件访问/交付下沉 Sandbox 域 Service；Controller 只做 HTTP 流适配。
+- 实机验证点：状态、tree、文件下载、`files`、`files/download`、`run`（成功/语言不支持/超长/超时夹取）、`deliverFile`（小文件/超 2MB 分支、产物发布）。
+
+### A15 ExecutorController
+- [ ] 状态：待办
+- 现状：356 行 / 15 端点；设备配对/令牌鉴权、browse 目录筛选、poll 版本能力协商、result payload 解析、SSH 别名测试与自建响应信封在 Controller。
+- 改造：设备配对/鉴权/结果协议下沉 Executor 域 Service；统一响应适配，保持现有字段（注意该 Controller 自建 `{success,code,msg,data}` 不是 `ResultJson`）。
+- 实机验证点：设备码创建/兑换/批准、browse、pickDir、ack/heartbeat/poll/result、SSH 别名列表/浏览/测试、无效令牌 401。
+
+### A16 UserController
+- [ ] 状态：待办
+- 现状：330 行 / 19 端点；batch/update 手写解析、默认角色、CSV 导出 IO、`probeWebSearch` 覆盖层保存/恢复编排、resetPassword 权限规则在 Controller。
+- 改造：成员批量/更新/导出/覆盖层探测下沉 Org/User 域 Service；控制器仅保留请求映射。
+- 实机验证点：用户列表分页、创建/更新（角色/有效期/状态）、批量操作、重置密码权限（本人/管理员/他人）、CSV 导出、个人设置与偏好、头像上传、webSearch 探测后配置恢复。
+
+### A17 ChatHitlController + 会话辅助（ChatSession/Override/State/Share、ChatShare、Deep、Team）
+- [ ] 状态：待办
+- 现状：`ChatHitlController` 双通道分发、审批/提问/计划状态机与 `PlanVerdict` 业务规则；`ChatSessionController` 历史组装与反馈回填；`ChatSessionOverrideController` 模型可用性/权限联动；`ChatSessionStateController` 压缩互斥与状态落库；`ChatShareController` 归属/生效状态规则；`DeepController` 默认智能体/action 分发；`TeamController` 成员归属/SSE 规则。
+- 改造：状态机/编排归并进各自 Service（`HitlDecisionService`、Session 域 Service 等）；控制器只留协议入口。
+- 实机验证点：审批/作答/计划裁决各状态（批准/拒绝/继续/超时/重复提交）、会话列表/历史/重命名/置顶/收藏/删除、模型覆盖设置与不可用提示、手动压缩、分享开关/清除、深度执行入口、团队消息与在线态。
+
+### A18 OpsController + ConfigController + ScheduledJobController
+- [ ] 状态：待办
+- 现状：`OpsController` 批量强退循环、在线 uid 解析、公告 Map→实体/受众拼接、租户上下文切换、重复权限判断；`ConfigController` trace 诊断聚合、敏感值打码、公开配置拼装；`ScheduledJobController` 批量删除/启停循环与 `jobName` 聚合。
+- 改造：批处理/映射/诊断聚合下沉各自 Service；权限判断统一到守卫/服务。
+- 实机验证点：运维批量强退（空/过滤/上限）、在线状态查询、公告保存/回显、配置 public/update/reset/trace（含敏感打码）、定时任务创建/编辑/启停/批量/预览/立即执行。
+
+### A19 ArtifactController + MarketController
+- [ ] 状态：待办
+- 现状：`ArtifactController` ZIP 下载响应/文件名、`deleteBatch` 循环汇总；`MarketController` 下载文件流、list/installed 多次 Service 调用后拼装、publish 类型分派。
+- 改造：批量删除/下载打包/市场列表聚合沉淀 Service；Controller 只保留 HTTP 文件流适配。
+- 实机验证点：产物列表/下载/移动/重命名/刷新签名/批量删除、批量下载 zip；市场列表/已安装/安装/发布（含 MCP 类型）/统计/下载（技能 zip）。
+
+### A20 直连 Mapper 清零（剩余 9 个）
+- [ ] 状态：待办
+- 清单：`ApiKeyController`、`ChatMessageGroupController`、`IdentityAdminController`、`MailController`、`ManualController`、`MenuController`、`NotificationController`、`OpenApiMeController`、`QaController`。
+- 改造：逐个把 Controller 内 Mapper/QueryWrapper 查询与组装下沉到既有或新建领域 Service；完成后从 `ArchitectureTest` 的 Mapper 冻结清单删除对应项（`Mcp`/`Knowledge`/`RetrievalDebug`/`Share` 随 A01-A17 完成后一并删）。
+- 实机验证点：按各 Controller 全部端点逐项走查（API Key 列表/创建/启停/删除/用量；消息组删除/切换版本/撤销；身份源同步日志；邮件测试/投递记录；手册文档/内容；菜单布局；通知列表/已读/删除/偏好；OpenAPI me 信息/限额/用量；问答反馈）。
+
+### A21 其余中型 A 类清理
+- [ ] 状态：待办
+- 清单：`ApiEndpointController`、`AuditController`、`GraphController`、`OpenRunController`、`WorkflowApiController`、`SandboxToolCallbackController`、`ProjectFileViewController`、`SearchIndexController`、`OcrController`、`SamlController`、`ServiceAccountController`、`ChatAttachmentController`。
+- 改造：权限 helper/CSV/文件响应/外部视图拼装/签名校验/健康探活等下沉对应 Service；保持外部协议字段与状态码。
+- 实机验证点：审计查询/导出、图谱读/管理权限、OpenRun 与 WorkflowApi 的 API Key scope、沙盒工具回调令牌/白名单、签名文件访问、索引统计/重建、OCR 健康、SAML 登录跳转、服务账号 CRUD、附件上传/存活校验。
+
+---
+
+## 三、B 类：非 DTO 入参 + 手写校验改造
+
+> 前置：B01 先定 DTO 规范与错误契约，避免 49 个 Controller 各写一套。
+> 说明：OpenAI 兼容/Embedding、SCIM 等**外部协议端点**允许保留 `JSONObject`/`JsonNode` 的协议解析（动态字段/严格协议），但必填/上限校验应有唯一入口与测试；内部业务端点统一请求 DTO + Bean Validation。
+
+### B01 请求 DTO 规范与试点
+- [ ] 状态：待办
+- 内容：确定 DTO 落点与风格（复用 `com.wenqu.ai.dto` 或按域建子包，优先 record/`@Data`；与前端契约字段对齐）；核对 `GlobalExceptionHandler` 错误体与各 Controller 现有 `ResultJson.error` 差异，明确「哪些端点可切全局 400、哪些必须保持 200 包络」；补校验错误响应单测。
+- 试点：`ChatRunController`（`/chat/stop` 的 `Map<String,String>` → DTO + `@NotBlank`，保持缺参文案/状态）；`AuthController` 三个 Map body → DTO。
+- 实机验证点：试点端点正常/缺参/非法 JSON 的响应完全兼容；登录/初始化/改密回归；停止本轮回归。
+
+### B02 会话与认证域 DTO 化
+- [ ] 状态：待办
+- 范围：`ChatSteerController`（2 个 SteerRequest 之外的 Map/散参）、`ChatReconnectController`、`ChatAttachmentController`、`ChatSessionController`、`ChatSessionOverrideController`、`ChatSessionStateController`、`ChatMessageGroupController`、`QaController`、`ChatIdentityController`、`ChatShareController`。
+- 校验：标题长度、ids 非空、permission/model 字段解析、delta 取值、messageId 必填、访客/站点标识等手写分支改为 DTO 字段约束或服务校验；保留原错误文案与 HTTP 形态。
+- 实机验证点：对应页面操作 + 缺参/边界请求逐项回归（会话列表/重命名/置顶/收藏/删除、插话、重连、附件、模型覆盖、压缩、反馈、消息组撤销）。
+
+### B03 组织与权限域 DTO 化
+- [ ] 状态：待办
+- 范围：`TenantController`、`UserController`、`RoleController`、`DepartmentController`、`JoinController`、`ServiceAccountController`。
+- 校验：角色/状态/有效期/分页等字段解析与必填校验收编；`RoleController` 的 `str/intOrNull/idList/idMapList` 与 `TenantController` 的 `str/intOf` 删除或统一。
+- 实机验证点：租户/成员/角色/部门/邀请注册/服务账号相关页面与 API 正常 + 非法参数错误契约不变。
+
+### B04 供应商与运维域 DTO 化
+- [ ] 状态：待办
+- 范围：`ProviderController`、`ConfigController`、`ApiKeyController`、`IdentityAdminController`、`OpsController`、`AuditController`、`SearchIndexController`、`ScheduleController`、`ScheduledJobController`、`OcrController`、`ManualController`、`MailController`、`NotificationController`、`WebPushController`。
+- 实机验证点：供应商 CRUD/探测、配置读写/trace、API Key、身份源、运维批处理/公告、审计导出、索引、定时任务、推送订阅等操作 + 缺参/非法值分支。
+
+### B05 智能体/技能/工作流/评测域 DTO 化
+- [ ] 状态：待办
+- 范围：`AgentController`、`AgentEvalController`、`SkillController`、`MarketController`、`WorkflowController`、`WorkflowApiController`、`EvaluationController`。
+- 实机验证点：智能体创建/发布/版本、评测运行/豁免、技能列表/安装/批量、市场发布/安装/下载、工作流 CRUD/导入/运行/审批、评测生成/运行/追评 + 缺参/超限分支。
+
+### B06 知识库/文档/沙盒/项目域 DTO 化
+- [ ] 状态：待办
+- 范围：`DocumentController`、`KnowledgeController`、`KnowledgeBaseController`、`KbApiController`、`RetrievalDebugController`、`SandboxController`、`ExecutorController`、`ArtifactController`、`ProjectController`、`ProjectFileViewController`、`ChatAttachmentController`、`MemoryController`、`TraceController`、`ThinkLevelController`。
+- 实机验证点：文档上传/批量/回收站、知识块搜索/创建/启停、KB CRUD/移动/导入导出、v1 KB 检索、检索调试、沙盒执行/文件、执行器配对/轮询、产物批量/下载、项目工作区、附件/记忆/trace/思考档位 + 缺参/非法参数回归。
+
+### B07 外部协议与历史例外确认
+- [ ] 状态：待办
+- 范围：`OpenAiCompatController`、`OpenAiEmbeddingsController`、`ScimController`、`WorkflowApiController`、`SandboxToolCallbackController` 等外部协议入口。
+- 内容：逐项确认「保留 Map/JSONObject 解析」是协议必需还是可以 DTO 化；把协议字段解析/上限校验收敛到 adapter 内唯一入口并补契约测试（不强行统一、不破坏 OpenAI/SCIM 响应形状）。
+- 实机验证点：OpenAI chat/responses/embeddings、SCIM users/groups、Workflow API、沙盒回调的合法/非法/边界请求。
+
+---
+
+## 四、执行记录（每完成一项填写）
+
+| 项 | 完成日期 | Commit | 代码净变化（+/-） | mvn verify | 实机验证摘要 | 备注 |
+|---|---|---|---|---|---|---|
+| A01 | | | | | | |
+| ... | | | | | | |
+
+## 五、遗留发现（不混入当前项，另行立项）
+
+- （扫描时未发现必须立即修的 P0；后续逐项中发现的数据/文案/契约问题记到此处）
