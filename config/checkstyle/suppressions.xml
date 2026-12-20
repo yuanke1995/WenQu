@@ -114,7 +114,6 @@
     <suppress files="[\\/]controller[\\/]MenuController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]OpsController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]RoleController\.java\z" checks="ClassFanOutComplexity"/>
-    <suppress files="[\\/]controller[\\/]SandboxController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]SandboxToolCallbackController\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]controller[\\/]ScimController\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]controller[\\/]ShareController\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
