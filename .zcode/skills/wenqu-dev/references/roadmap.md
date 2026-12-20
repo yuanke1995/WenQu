@@ -342,3 +342,15 @@
 - 路径4 游客问答：发布「表单设计助手」智能体分享（modelRef=kimi），游客免登录 SSE → 「你好，我是你的表单设计助手…」10 tokens / done / 2.26s；按发布者身份装载、游客工具集收窄链路正常。
 - 路径5 智能体评测：现成套件 1 用例起 run → status=succeeded、逐题结果落库、agentEval.done 通知发出（今日改的 `AgentEvalScorer.judgeModel` 实际执行）。通过率 0% 是环境：judgeModel=token-plan 的 deepseek-v4.1-flash 返回 403 `AccessDenied.Unpurchased`，按设计降级「引用召回单独计分」并 fail-loud 记日志，非代码 bug。
 - 结论：**5 条主链路全部通过**（含 @ 知识库确实调 search_knowledge、多轮改写重查）；未发现今日架构优化引入的回归。教训：SSE 探测脚本必须按 `RunEventType` 词表全量统计事件类型（`tool_status`/`retrieved`/`tool_output`），只认 `tool` 会误判「工具没被调用」。隔离栈/库/临时数据已清理，redis 本机常驻保留。
+
+## 高风险大重构第五组（2026-12-20，全部实机后推送）
+
+用户拍板「全部做完、实机通过后才 push」。四批全部落地，每批 `mvn verify` 653 测全绿 + Checkstyle 0 违规 + ArchUnit 过，且**每批实机验证后**才提交推送（三处 HEAD 一致 `8b892ba0`）：
+
+- **批次1 SchemaMigrator 建表死码**（`0a19df7f`）：盘点确认本地/线上都只缺已登记退役表（c_ai_content_rule/c_ai_quota），无环境真缺 V1 表——「检测到新表先建表」分支对不存在表永不触发（queryColumns 返回空 List 非 null）。改为 `tableExists` 显式判存在、缺表告警交运维，删除 createTable 与 TableDef.ddl。新增 SchemaMigratorMissingTableTest 2 测。
+- **批次4 McpController 下沉**（`20b05ebf`）：601→445 行、依赖字段 9→8（ArchUnit≤8 复绿）。8 处直接 mapper 写（新增/编辑/启停/删除/批量删/批量启停/导入 + visible 读）收进 `McpServerAdminService`；importServers 拆 importOne 过 NPath。实机 8 项全过（含 headers JWE 加密入库、重名拒、平台行不可删）。
+- **批次5 TenantInviteService 事务化**（`fcbc6465`）：accept 的「占名额→建号授角色→置用尽」收进 TransactionTemplate，失败整体回滚、取消 releaseSlot 补偿；login/audit 留事务外。实机四场景：重名失败名额回滚(used_count 仍 0)、正常注册(1/exhausted+账号+角色)、用尽再注册拒、弱密码占名额前即拒。
+- **批次3 ShareController 拆分**（`8b892ba0`）：764→687 行，字数/图片/附件/重新生成目标校验下沉 `GuestChatGuard`(117 行)。实机：正常游客问答(glm-5.4 17 tokens/done)、空消息拒、图片未开拒。
+
+- **批次2 WorkflowService 判定不动**：323 行 Host 匿名实现是防循环依赖的接口隔离（子服务回调 execute/parseDsl 等宿主私有方法），收编只搬行数不减复杂度且要重构依赖方向，高风险低收益，按「不新建纯转发层」不动。
+- 环境注记：本次实机 kimi/百炼部分模型报「额度不足」，属供应商侧额度限制非代码问题；glm-5.4 与 token-plan deepseek 可正常出 token。
