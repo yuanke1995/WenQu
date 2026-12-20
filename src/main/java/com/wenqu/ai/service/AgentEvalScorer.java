@@ -57,9 +57,7 @@ public class AgentEvalScorer {
     /** 评测评判模型取检索评估的 eval.judgeModel（空 = 跳过评判） */
     public String judgeModel() {
         String m = configService.get("eval.judgeModel");
-        if (m != null && !m.isBlank()) return m.trim();
-        String fallback = configService.get("eval.judgeModel");
-        return fallback == null || fallback.isBlank() ? null : fallback.trim();
+        return m == null || m.isBlank() ? null : m.trim();
     }
 
     // ==================== 引用召回 ====================

@@ -43,8 +43,8 @@ public class DocumentStatsService {
 
     /**
      * 知识库健康度聚合（§8 面板数据源，只读）：按库汇总文档态分布、块规模与未向量化数，
-     * 附全局关键词索引漂移信号（索引数 vs 有效块数）。无库归属的脏数据文档以 kbId=null 行透出
-     * （面板标注，不做静默归并）；只做聚合查询，不触发任何对账/修复。
+     * 附全局关键词索引漂移信号（索引数 vs 有效块数）。kb_id 为空的历史行按默认库归并
+     * （与上传/检索/回收站统一口径）；真无归属的孤儿块才以「未归属知识库」行透出；只做聚合查询，不触发任何对账/修复。
      */
     public Map<String, Object> healthReport() {
         Map<String, Object> out = new LinkedHashMap<>();

@@ -126,7 +126,7 @@ public class RetrievalScopeService {
      * 默认库每人一个、没有可静态绑定的库 ID，按使用者动态解析；手册库全局一只、全员只读，
      * 并轨后「问渠怎么用」类问题才检索得到官方手册。
      *
-     * @return 库 ID 集合（默认库在前）；非内置智能体或无法解析身份时返回 null（回落不限库）
+     * @return 库 ID 集合（默认库在前）；非内置智能体或系统轮身份返回 null（回落不限库），真实用户的默认库解析失败抛 503（不放宽边界）
      */
     private Set<String> builtinScopeKbIds(Agent agent, String userId) {
         String defaultKb = builtinDefaultKbId(agent, userId);
@@ -140,15 +140,26 @@ public class RetrievalScopeService {
         return out;
     }
 
-    /** 内置「问渠」的默认库解析 = 本轮使用者自己的默认库（非内置/SYSTEM/解析失败返回 null）。 */
+    /**
+     * 内置「问渠」的默认库解析 = 本轮使用者自己的默认库。
+     * <p>真实用户的默认库解析失败若回 null，等于把「恒为默认库＋手册库」的产品墙
+     * 悄悄换成「不限库」，主智能体可能搜到专业域助手的库，派遣路由随之失效——故 fail-closed 抛 503。
+     * 系统轮（SYSTEM/无身份）没有「个人默认库」概念，维持返回 null = 无墙，不误伤内部任务。
+     */
     private String builtinDefaultKbId(Agent agent, String userId) {
         if (agent == null || !Integer.valueOf(1).equals(agent.getIsBuiltin())) return null;
         if (userId == null || userId.isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(userId)) return null;
         try {
-            return knowledgeBaseService.defaultId(userId);
+            String id = knowledgeBaseService.defaultId(userId);
+            if (id == null || id.isBlank()) {
+                throw new com.wenqu.ai.common.BizException(503, "默认知识库解析失败，请稍后重试");
+            }
+            return id;
+        } catch (com.wenqu.ai.common.BizException e) {
+            throw e;
         } catch (Exception e) {
-            log.warn("[KB] 内置「问渠」默认库解析失败（本轮按不限库检索）uid={}: {}", userId, e.getMessage());
-            return null;
+            log.warn("[KB] 内置「问渠」默认库解析失败 uid={}: {}", userId, e.getMessage());
+            throw new com.wenqu.ai.common.BizException(503, "默认知识库解析失败，请稍后重试");
         }
     }
 
