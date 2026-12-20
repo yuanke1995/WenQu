@@ -140,7 +140,7 @@ public class KbApiQueryService {
     public ResultJson listKbs() {
         guard.requireScope(ApiKeyService.SCOPE_KB_READ);
         List<Map<String, Object>> all = kbService.listWithCounts().stream()
-                .filter(m -> guard.canReadKb((Integer) m.get("builtin"), (String) m.get("createdBy")))
+                .filter(m -> guard.canReadKb(m.builtin(), m.createdBy()))
                 .map(KbApiViews::kbBrief)
                 .toList();
         return ResultJson.ok(Map.of("knowledgeBases", all, "total", all.size()));

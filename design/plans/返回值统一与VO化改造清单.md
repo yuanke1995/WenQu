@@ -218,10 +218,14 @@
 - [x] 形状要点（快照抓出两轮）：① 门禁 `thresholdRate` 为 null 时也必须出现 → 该字段单独标 `ALWAYS`，其余字段 `NON_NULL`；② 总览行 `agentIcon/suite/caseCount` 恒出、`lastRun/deltaRate/runningRun` 有值才出 → 前三个无注解、后三个单独 `NON_NULL`；③ 总览「最近回归」带 `agentName` 而门禁 lastRun 不带 → 拆 `AgentEvalRecentRunVo`；④ 对比 `avgTokens` 原为 double（曾误写 Long，编译期即拦下）。
 - [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 20 个响应快照（总览空/有数据、套件无/有、门禁五态分支、用例批量维护、采样生成、启动运行、运行历史、门禁保存前检查、各类 404 分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规。
 
-### R08 [P1] 知识库 / 检索 / 图谱域
-- [ ] 范围：`KnowledgeBaseController` 22 端点（21 ResultJson + 1 导出例外）、`KnowledgeController` 8、`KbApiController` 6、`GraphController` 11、`RetrievalDebugController` 1；`kbadmin/*`（Query 10 / Param 3 / Command 7）、`kbapi/*`（Query 4 / Views 3）、`knowledge/*`（Query 3 / Search）、`KbInsightsService`(9)、`GraphRagService`(13)、`graphapi/GraphWebService`(11)、`RetrievalDebugHitViews`(3)。
-- [ ] VO：`KbRowVo`、`KbDetailVo`、`KbParamDefaultsVo`、`KbProbeVo`、`KbInsightsOverviewVo`、`KbInsightsVo`、`KbUnmatchedVo`、`KbFeedbackVo`、`KnowledgeChunkVo`、`KnowledgeQaVo`、`KbApiKbBriefVo`、`KbApiDocBriefVo`、`GraphStatusVo`、`GraphViewVo`、`GraphTripleVo`、`GraphEntityDetailVo`、`GraphSearchHitVo`、`RetrievalDebugResultVo`、`RetrievalDebugHitVo`。
-- [ ] 验收：知识库列表/建改/试检索/洞察/未匹配/反馈/回收站/移动文档/图谱状态与视图/检索调试全链；调试命中结构字段多，逐键快照。
+### R08 [P1] 知识库 / 检索 / 图谱域 ✅ 已完成 2026-12-20（`PENDING`）
+- [x] 范围：`KnowledgeBaseController` 22 端点（21 ResultJson + 1 导出例外）、`KnowledgeController` 8、`KbApiController` 6、`GraphController` 11、`RetrievalDebugController` 1；`kbadmin/*`（Query 10 / Param 3 / Command 7）、`kbapi/*`（Query 4 / Views 3）、`knowledge/*`（Query 3 / Search）、`KbInsightsService`(9)、`GraphRagService`(13)、`graphapi/GraphWebService`(11)、`RetrievalDebugHitViews`(3)。
+- [x] VO：`KbRowVo`、`KbDetailVo`、`KbParamDefaultsVo`、`KbProbeVo`、`KbInsightsOverviewVo`、`KbInsightsVo`、`KbUnmatchedVo`、`KbFeedbackVo`、`KnowledgeChunkVo`、`KnowledgeQaVo`、`KbApiKbBriefVo`、`KbApiDocBriefVo`、`GraphStatusVo`、`GraphViewVo`、`GraphTripleVo`、`GraphEntityDetailVo`、`GraphSearchHitVo`、`RetrievalDebugResultVo`、`RetrievalDebugHitVo`。
+- [x] 验收：知识库列表/建改/试检索/洞察/未匹配/反馈/回收站/移动文档/图谱状态与视图/检索调试全链；调试命中结构字段多，逐键快照。
+
+- [x] 落地：新增 `vo.kb` 21 个 + `vo.graph` 17 个 VO；`KnowledgeBaseService.listWithCounts`→`KbRowVo`、`KbInsightsService`（概览/洞察/未命中/绑定智能体/试检索/归档/反馈/未命中记录）、`GraphRagService`（构建/状态/三元组/视图/实体详情/邻域/搜索/源块/清空）、`GraphDocMigration.repairMovedDocsGraph` 全部改 VO；`kbadmin` 三服务与 `GraphWebService`、`KnowledgeBaseController` 22 端点 + `GraphController` 11 端点补齐泛型。
+- [x] 形状要点：概览行除列表行字段外还带 `docCount`（原实现透传列表行）→ VO 补该字段，快照抓出后修正；实体详情的两种聚合分组保持动态结构（`Object`）；试检索命中与参数保留动态块。
+- [x] 实机验证（2026-12-20，8091 隔离库 + enterprise）：改造前/后各跑 27 个响应快照（参数默认值/引擎/提示、库列表/详情/概览、洞察/未命中/智能体、试检索、图谱状态/视图/三元组/搜索/实体/邻域/源块/清空/修复、检索调试、各类错误分支），逐字段 0 差异；`mvn -o verify` 663 测全绿、Checkstyle 0 违规（含更新 `GraphRagMoveTest` 到 VO 断言）。
 
 ### R09 [P1] 文档 / 手册 / OCR 域
 - [ ] 范围：`DocumentController` 29 端点（28 ResultJson + 1 下载例外）、`ManualController` 3、`OcrController` 1；`DocumentService`(13)、`DocumentCommandService`、`DocumentBatchService`、`DocumentAdminService`、`DocumentUploadService`、`DocumentQueryService`、`DocumentStatsService`(5)、`ParseQueueService`、`ManualWebService`、`OcrWebService`。

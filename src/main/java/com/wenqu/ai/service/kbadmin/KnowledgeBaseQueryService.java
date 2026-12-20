@@ -7,6 +7,14 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.service.KbInsightsService;
 import com.wenqu.ai.service.KnowledgeBaseService;
+import com.wenqu.ai.vo.kb.KbAgentRefVo;
+import com.wenqu.ai.vo.kb.KbFeedbackVo;
+import com.wenqu.ai.vo.kb.KbInsightsVo;
+import com.wenqu.ai.vo.kb.KbMissVo;
+import com.wenqu.ai.vo.kb.KbOverviewVo;
+import com.wenqu.ai.vo.kb.KbProbeVo;
+import com.wenqu.ai.vo.kb.KbRowVo;
+import com.wenqu.ai.vo.kb.KbUnmatchedVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,18 +35,17 @@ public class KnowledgeBaseQueryService {
     private final KnowledgeBaseService kbService;
     private final KbInsightsService kbInsightsService;
 
-    public ResultJson list() {
+    public ResultJson<List<KbRowVo>> list() {
         String uid = RequestUser.uid();
         if (uid != null && !uid.isBlank()) {
             kbService.defaultId(uid);
         }
-        List<Map<String, Object>> all = kbService.listWithCounts();
-        all = all.stream().filter(m -> guard.canReadKbManagement(
-                (Integer) m.get("builtin"), (String) m.get("createdBy"))).toList();
+        List<KbRowVo> all = kbService.listWithCounts();
+        all = all.stream().filter(m -> guard.canReadKbManagement(m.builtin(), m.createdBy())).toList();
         return ResultJson.ok(all);
     }
 
-    public ResultJson get(String id) {
+    public ResultJson<KbRowVo> get(String id) {
         KnowledgeBase kb = kbService.get(id);
         if (kb == null) {
             return ResultJson.error("知识库不存在");
@@ -46,38 +53,38 @@ public class KnowledgeBaseQueryService {
         if (!guard.canReadKbManagement(kb)) {
             return ResultJson.error("知识库不存在");
         }
-        return ResultJson.ok(kb);
+        return ResultJson.ok(KbRowVo.of(kb, 0));
     }
 
-    public ResultJson overview() {
+    public ResultJson<KbOverviewVo> overview() {
         return ResultJson.ok(kbInsightsService.overview());
     }
 
-    public ResultJson insights(String id, int days) {
+    public ResultJson<KbInsightsVo> insights(String id, int days) {
         return ResultJson.ok(kbInsightsService.insights(id, days));
     }
 
-    public ResultJson unmatched(String id, int days) {
+    public ResultJson<List<KbUnmatchedVo>> unmatched(String id, int days) {
         return ResultJson.ok(kbInsightsService.unmatched(id, days));
     }
 
-    public ResultJson agents(String id) {
+    public ResultJson<List<KbAgentRefVo>> agents(String id) {
         return ResultJson.ok(kbInsightsService.agents(id));
     }
 
-    public ResultJson probe(String id, KbProbeRequest body) {
+    public ResultJson<KbProbeVo> probe(String id, KbProbeRequest body) {
         return ResultJson.ok(kbInsightsService.probe(id, body == null ? Map.of() : body.toMap()));
     }
 
-    public ResultJson feedback(String id, KbFeedbackRequest body) {
+    public ResultJson<KbFeedbackVo> feedback(String id, KbFeedbackRequest body) {
         return ResultJson.ok(kbInsightsService.feedback(id, body == null ? Map.of() : body.toMap()));
     }
 
-    public ResultJson feedbackByChunk(KbFeedbackRequest body) {
+    public ResultJson<KbFeedbackVo> feedbackByChunk(KbFeedbackRequest body) {
         return ResultJson.ok(kbInsightsService.feedbackByChunk(body == null ? Map.of() : body.toMap()));
     }
 
-    public ResultJson recordMiss(String id, KbRecordMissRequest body) {
+    public ResultJson<KbMissVo> recordMiss(String id, KbRecordMissRequest body) {
         return ResultJson.ok(kbInsightsService.recordMiss(id, body == null ? Map.of() : body.toMap()));
     }
 }

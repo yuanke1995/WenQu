@@ -10,6 +10,9 @@ import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.service.DocumentService;
 import com.wenqu.ai.service.GraphDocMigration;
 import com.wenqu.ai.service.KbInsightsService;
+import com.wenqu.ai.vo.kb.KbArchiveVo;
+import com.wenqu.ai.vo.kb.KbIdVo;
+import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.service.KbTransferService;
 import com.wenqu.ai.service.KnowledgeBaseService;
 import com.wenqu.ai.util.FileNameSanitizer;
@@ -44,7 +47,7 @@ public class KnowledgeBaseCommandService {
     private final KbInsightsService kbInsightsService;
     private final GraphDocMigration graphDocMigration;
 
-    public ResultJson create(KbCreateRequest body) {
+    public ResultJson<KbRowVo> create(KbCreateRequest body) {
         if (body == null || body.getName() == null || body.getName().isBlank()) {
             return ResultJson.error("知识库名称不能为空");
         }
@@ -57,10 +60,10 @@ public class KnowledgeBaseCommandService {
         raw.put("parseParams", body.getParseParams());
         raw.put("graphEnabled", body.getGraphEnabled());
         raw.put("graphModelRef", body.getGraphModelRef());
-        return ResultJson.ok(kbService.create(raw, RequestUser.uid()));
+        return ResultJson.ok(KbRowVo.of(kbService.create(raw, RequestUser.uid()), 0));
     }
 
-    public ResultJson update(String id, KbUpdateRequest body) {
+    public ResultJson<KbRowVo> update(String id, KbUpdateRequest body) {
         KnowledgeBase before = guard.mustGet(id);
         guard.requireManage(before);
         KnowledgeBase after = kbService.update(id, body == null ? Map.of() : body.toMap());
@@ -72,10 +75,10 @@ public class KnowledgeBaseCommandService {
                 documentService.reembedKbAsync(id, docIds, oldRef, newRef);
             }
         }
-        return ResultJson.ok(after);
+        return ResultJson.ok(KbRowVo.of(after, 0));
     }
 
-    public ResultJson delete(String id) {
+    public ResultJson<KbIdVo> delete(String id) {
         guard.requireManage(guard.mustGet(id));
         KnowledgeBase kb = guard.mustGet(id);
         if (kb.getIsDefault() != null && kb.getIsDefault() == 1) {
@@ -89,7 +92,7 @@ public class KnowledgeBaseCommandService {
         if (reason != null) {
             return ResultJson.error(reason);
         }
-        return ResultJson.ok(Map.of("id", id));
+        return ResultJson.ok(new KbIdVo(id));
     }
 
     public void export(String id, HttpServletResponse response) throws IOException {
@@ -113,7 +116,7 @@ public class KnowledgeBaseCommandService {
         return ResultJson.ok(kbTransferService.previewFiles(files, id));
     }
 
-    public ResultJson archive(String id, boolean archived) {
+    public ResultJson<KbArchiveVo> archive(String id, boolean archived) {
         guard.requireManage(guard.mustGet(id));
         return ResultJson.ok(kbInsightsService.archive(id, archived));
     }

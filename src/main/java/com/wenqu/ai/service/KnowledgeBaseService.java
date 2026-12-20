@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -627,39 +628,17 @@ public class KnowledgeBaseService {
     }
 
     /** 列表页用：库 + 文档数 + 是否默认（默认不含已归档） */
-    public List<Map<String, Object>> listWithCounts() {
+    public List<KbRowVo> listWithCounts() {
         return listWithCounts(false);
     }
 
     /** @param includeArchived true=包含已归档库（知识库页筛选/恢复用） */
-    public List<Map<String, Object>> listWithCounts(boolean includeArchived) {
+    public List<KbRowVo> listWithCounts(boolean includeArchived) {
         Map<String, Integer> counts = docCounts();
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<KbRowVo> out = new ArrayList<>();
         for (KnowledgeBase kb : list(includeArchived)) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", kb.getId());
-            m.put("name", kb.getName());
-            m.put("description", kb.getDescription());
-            // 图标随列表下发：卡片按 KbIcon 口径渲染（'wenqu'=品牌标 / emoji / 空=默认库图标）
-            m.put("icon", kb.getIcon());
-            m.put("queryParams", kb.getQueryParams());
-            m.put("parseParams", kb.getParseParams());
-            // 向量模型引用要随列表下发：卡片展示绑定模型名 + 编辑弹窗回显（缺失会被当成"未绑定"）
-            m.put("embeddingRef", kb.getEmbeddingRef());
-            m.put("embeddingDimensions", kb.getEmbeddingDimensions());
-            // GraphRAG 开关与库级抽取模型同样要随列表下发：编辑弹窗回显（缺失会让开关显示为关，
-            // 保存时把已开启的图谱开关静默关掉）
-            m.put("graphEnabled", kb.getGraphEnabled());
-            m.put("graphModelRef", kb.getGraphModelRef());
-            m.put("isDefault", kb.getIsDefault());
-            // 官方内置库标记随列表下发：前端挂「官方」徽标并隐藏编辑/删除入口
-            m.put("builtin", kb.getBuiltin());
-            m.put("archived", kb.getArchived() == null ? 0 : kb.getArchived());
-            m.put("createdBy", kb.getCreatedBy());
-            m.put("createTime", kb.getCreateTime());
-            m.put("updateTime", kb.getUpdateTime());
-            m.put("docCount", counts.getOrDefault(kb.getId(), 0));
-            out.add(m);
+            // 图标/向量引用/图谱开关/内置标记都随列表下发：卡片渲染与编辑弹窗回显的唯一来源
+            out.add(KbRowVo.of(kb, counts.getOrDefault(kb.getId(), 0)));
         }
         return out;
     }

@@ -18,6 +18,22 @@ import com.wenqu.ai.model.GraphExtract;
 import com.wenqu.ai.model.GraphTriple;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.vo.graph.GraphBuildVo;
+import com.wenqu.ai.vo.graph.GraphChunkVo;
+import com.wenqu.ai.vo.graph.GraphClearVo;
+import com.wenqu.ai.vo.graph.GraphEntityDetailVo;
+import com.wenqu.ai.vo.graph.GraphEntityTripleVo;
+import com.wenqu.ai.vo.graph.GraphEntityVo;
+import com.wenqu.ai.vo.graph.GraphNeighborVo;
+import com.wenqu.ai.vo.graph.GraphRebuildTypesVo;
+import com.wenqu.ai.vo.graph.GraphSearchHitVo;
+import com.wenqu.ai.vo.graph.GraphStatusVo;
+import com.wenqu.ai.vo.graph.GraphTripleRowVo;
+import com.wenqu.ai.vo.graph.GraphTriplesVo;
+import com.wenqu.ai.vo.graph.GraphViewEdgeVo;
+import com.wenqu.ai.vo.graph.GraphViewNodeVo;
+import com.wenqu.ai.vo.graph.GraphViewTotalsVo;
+import com.wenqu.ai.vo.graph.GraphViewVo;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import lombok.extern.slf4j.Slf4j;
@@ -157,7 +173,7 @@ public class GraphRagService {
     }
 
     /** 手动构建（存量回溯）：整库逐文档串行抽取，进度内存可查；重复触发 fail-loud */
-    public Map<String, Object> build(String kbId) {
+    public GraphBuildVo build(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
         if (kb == null) throw new BizException(404, "知识库不存在");
         if (!isGraphOn(kb)) throw new BizException("请先开启该知识库的 GraphRAG 开关");
@@ -199,14 +215,14 @@ public class GraphRagService {
             buildProgress.remove(kbId);
             throw new BizException("线程池繁忙，图谱构建未能启动，请稍后再试");
         }
-        return Map.of("started", true, "total", docs.size());
+        return new GraphBuildVo(true, docs.size());
     }
 
     /**
      * 补全实体类型（数据层迁移）：清空本库抽取账本后强制重建，让旧实体重新走带 st/ot 的抽取 prompt。
      * 只在用户显式触发时执行——会重新消耗抽取模型额度，不能混进普通构建的增量逻辑。
      */
-    public Map<String, Object> rebuildTypes(String kbId) {
+    public GraphRebuildTypesVo rebuildTypes(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
         if (kb == null) throw new BizException(404, "知识库不存在");
         if (!isGraphOn(kb)) throw new BizException("请先开启该知识库的 GraphRAG 开关");
@@ -217,32 +233,28 @@ public class GraphRagService {
         String safeKb = kbId.replace("'", "''");
         int cleared = extractMapper.delete(new LambdaQueryWrapper<GraphExtract>()
                 .inSql(GraphExtract::getDocId, "SELECT id FROM c_ai_document WHERE kb_id = '" + safeKb + "'"));
-        Map<String, Object> out = new LinkedHashMap<>(build(kbId));
-        out.put("clearedLedger", cleared);
+        GraphBuildVo started = build(kbId);
         log.info("[GRAPH] 补全实体类型：kb={} 清空抽取账本 {} 条，开始强制重建", kbId, cleared);
-        return out;
+        return new GraphRebuildTypesVo(started.started(), started.total(), cleared);
     }
 
-    public Map<String, Object> status(String kbId) {
+    public GraphStatusVo status(String kbId) {
         BuildProgress p = buildProgress.get(kbId);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("building", p != null && p.running);
-        if (p != null) {
-            out.put("total", p.total);
-            out.put("done", p.done.get());
-            out.put("failed", p.failed.get());
-            out.put("extracted", p.extracted);
-            out.put("startedAt", p.startedAt);
-        }
         Long entities = entityMapper.selectCount(new LambdaQueryWrapper<GraphEntity>().eq(GraphEntity::getKbId, kbId));
         Long triples = tripleMapper.selectCount(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getKbId, kbId));
-        out.put("entities", entities);
-        out.put("triples", triples);
-        return out;
+        return new GraphStatusVo(
+                p != null && p.running,
+                p == null ? null : p.total,
+                p == null ? null : p.done.get(),
+                p == null ? null : p.failed.get(),
+                p == null ? null : p.extracted,
+                p == null ? null : p.startedAt,
+                entities,
+                triples);
     }
 
     /** 三元组浏览（带实体名与溯源文档名，分页；图视图一次拉大批——size 上限放宽到 500） */
-    public Map<String, Object> triples(String kbId, int page, int size) {
+    public GraphTriplesVo triples(String kbId, int page, int size) {
         int p = Math.max(1, page);
         int s = Math.min(Math.max(10, size), 500);
         var pg = tripleMapper.selectPage(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(p, s),
@@ -264,18 +276,17 @@ public class GraphRagService {
         if (!docIds.isEmpty()) {
             docMapper.selectBatchIds(docIds).forEach(d -> docNames.put(d.getId(), d.getFileName()));
         }
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<GraphTripleRowVo> rows = new ArrayList<>();
         for (GraphTriple t : pg.getRecords()) {
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("id", t.getId());
-            r.put("subject", names.getOrDefault(t.getSubjectId(), t.getSubjectId()));
-            r.put("predicate", t.getPredicate());
-            r.put("object", names.getOrDefault(t.getObjectId(), t.getObjectId()));
-            r.put("doc", docNames.getOrDefault(t.getDocId(), t.getDocId()));
-            r.put("chunkId", t.getChunkId());
-            rows.add(r);
+            rows.add(new GraphTripleRowVo(
+                    t.getId(),
+                    names.getOrDefault(t.getSubjectId(), t.getSubjectId()),
+                    t.getPredicate(),
+                    names.getOrDefault(t.getObjectId(), t.getObjectId()),
+                    docNames.getOrDefault(t.getDocId(), t.getDocId()),
+                    t.getChunkId()));
         }
-        return Map.of("rows", rows, "total", pg.getTotal(), "page", p, "size", s);
+        return new GraphTriplesVo(rows, pg.getTotal(), p, s);
     }
 
     // ==================== §5 图谱可视化：聚合查询（只读，RBAC 沿 /graph/** 门控） ====================
@@ -289,7 +300,7 @@ public class GraphRagService {
      * 零三元组的孤立实体不进视图（画出来只是孤点，徒增噪音）；实体数超 limit 时 truncated=true，
      * 前端提示「展示关联度最高的前 N 个」，完整定位交给 {@link #search}（超出视图的实体聚焦其邻域）。
      */
-    public Map<String, Object> view(String kbId, int limit) {
+    public GraphViewVo view(String kbId, int limit) {
         requireKb(kbId);
         int n = Math.min(Math.max(20, limit), 500);
         // 度数 = 实体在三元组中出现的次数（主语/客体两侧各记一次）
@@ -302,49 +313,43 @@ public class GraphRagService {
                 .limit(n)
                 .map(Map.Entry::getKey)
                 .toList();
-        List<Map<String, Object>> nodes = new ArrayList<>();
+        List<GraphViewNodeVo> nodes = new ArrayList<>();
         if (!topIds.isEmpty()) {
             Map<String, GraphEntity> ents = entityMapper.selectBatchIds(topIds).stream()
                     .collect(Collectors.toMap(GraphEntity::getId, e -> e));
             for (String id : topIds) {
                 GraphEntity e = ents.get(id);
                 if (e == null) continue;   // 三元组残留但实体行已被清（清图非事务边界）：跳过
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", e.getId());
-                m.put("name", e.getName());
-                m.put("degree", degree.get(id));
-                m.put("mentionCount", e.getMentionCount());
-                m.put("type", e.getType() == null || e.getType().isBlank() ? "其他" : e.getType());
-                nodes.add(m);
+                nodes.add(new GraphViewNodeVo(
+                        e.getId(),
+                        e.getName(),
+                        degree.get(id),
+                        e.getMentionCount(),
+                        e.getType() == null || e.getType().isBlank() ? "其他" : e.getType()));
             }
         }
-        List<Map<String, Object>> edges = new ArrayList<>();
+        List<GraphViewEdgeVo> edges = new ArrayList<>();
         if (!nodes.isEmpty()) {
-            List<String> nodeIds = nodes.stream().map(m -> String.valueOf(m.get("id"))).toList();
+            List<String> nodeIds = nodes.stream().map(GraphViewNodeVo::id).toList();
             for (Map<String, Object> r : tripleMapper.aggregateEdges(kbId, nodeIds)) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("source", str(r.get("sourceId")));
-                m.put("target", str(r.get("targetId")));
-                m.put("predicate", str(r.get("predicate")));
-                m.put("count", ((Number) r.get("cnt")).intValue());
-                edges.add(m);
+                edges.add(new GraphViewEdgeVo(
+                        str(r.get("sourceId")),
+                        str(r.get("targetId")),
+                        str(r.get("predicate")),
+                        ((Number) r.get("cnt")).intValue()));
             }
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("totals", Map.of("entities", entityMapper.selectCount(new LambdaQueryWrapper<GraphEntity>().eq(GraphEntity::getKbId, kbId)),
-                "triples", tripleMapper.selectCount(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getKbId, kbId))));
-        out.put("limit", n);
-        out.put("truncated", degree.size() > nodes.size());
-        out.put("nodes", nodes);
-        out.put("edges", edges);
-        return out;
+        GraphViewTotalsVo totals = new GraphViewTotalsVo(
+                entityMapper.selectCount(new LambdaQueryWrapper<GraphEntity>().eq(GraphEntity::getKbId, kbId)),
+                tripleMapper.selectCount(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getKbId, kbId)));
+        return new GraphViewVo(totals, n, degree.size() > nodes.size(), nodes, edges);
     }
 
     /**
      * 实体详情（§5 点实体看三元组）：实体的全部三元组（主/客两侧），带来源文档名与知识块定位
      * （chunkId/chunkIndex，前端「查看源块」用）。度数即三元组条数（与 view 的度数同口径）。
      */
-    public Map<String, Object> entityDetail(String kbId, String entityId) {
+    public GraphEntityDetailVo entityDetail(String kbId, String entityId) {
         requireKb(kbId);
         GraphEntity e = requireEntity(kbId, entityId);
         List<GraphTriple> ts = tripleMapper.selectList(new LambdaQueryWrapper<GraphTriple>()
@@ -391,17 +396,28 @@ public class GraphRagService {
             r.put("chunkIndex", k == null ? null : k.getChunkIndex());
             rows.add(r);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
         String entityType = e.getType() == null || e.getType().isBlank() ? "其他" : e.getType();
-        out.put("entity", Map.of("id", e.getId(), "name", e.getName(), "type", entityType,
-                "aliases", parseAliases(e), "mentionCount", e.getMentionCount() == null ? 0 : e.getMentionCount()));
-        out.put("degree", ts.size());
-        out.put("triples", rows);
         // 两种聚合视图（右栏「按关系类型」「按来源文档」）：前端只做展示，分组口径由服务端定，
         // 免得两处各写一套「空谓词归其他」「空来源归未标注」的规则而慢慢漂移。
-        out.put("groupedByPredicate", GraphTripleGrouper.byPredicate(rows));
-        out.put("groupedByDoc", GraphTripleGrouper.byDoc(rows));
-        return out;
+        return new GraphEntityDetailVo(
+                new GraphEntityVo(e.getId(), e.getName(), entityType, parseAliases(e),
+                        e.getMentionCount() == null ? 0 : e.getMentionCount()),
+                ts.size(),
+                rows.stream().map(r -> new GraphEntityTripleVo(
+                        str(r.get("id")),
+                        str(r.get("subjectId")),
+                        str(r.get("subject")),
+                        str(r.get("predicate")),
+                        str(r.get("objectId")),
+                        str(r.get("object")),
+                        str(r.get("otherId")),
+                        str(r.get("other")),
+                        r.get("doc") == null ? null : String.valueOf(r.get("doc")),
+                        r.get("docId") == null ? null : String.valueOf(r.get("docId")),
+                        r.get("chunkId") == null ? null : String.valueOf(r.get("chunkId")),
+                        r.get("chunkIndex") instanceof Number n ? n.intValue() : null)).toList(),
+                GraphTripleGrouper.byPredicate(rows),
+                GraphTripleGrouper.byDoc(rows));
     }
 
     /**
@@ -409,34 +425,33 @@ public class GraphRagService {
      * 一跳邻域子图（该实体的全部三元组聚合），前端整体重渲染为聚焦视图——
      * 与 view() 的 nodes/edges 同构，渲染层零分叉。
      */
-    public Map<String, Object> neighbor(String kbId, String entityId) {
-        Map<String, Object> detail = entityDetail(kbId, entityId);
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> ts = (List<Map<String, Object>>) detail.get("triples");
+    public GraphNeighborVo neighbor(String kbId, String entityId) {
+        GraphEntityDetailVo detail = entityDetail(kbId, entityId);
+        List<GraphEntityTripleVo> ts = detail.triples();
         String centerId = entityId;
         Map<String, Integer> degree = new LinkedHashMap<>();
         // 聚合键 (subject,predicate,object) → 边；display 名映射已由 detail 做好（键用实体 id，显示时再换名）
         Map<String, Map<String, Object>> edgeByKey = new LinkedHashMap<>();
-        for (Map<String, Object> t : ts) {
-            String s = String.valueOf(t.get("subjectId"));
-            String o = String.valueOf(t.get("objectId"));
+        for (GraphEntityTripleVo t : ts) {
+            String s = t.subjectId();
+            String o = t.objectId();
             degree.merge(s, 1, Integer::sum);
             degree.merge(o, 1, Integer::sum);
-            String key = s + "|" + t.get("predicate") + "|" + o;
+            String key = s + "|" + t.predicate() + "|" + o;
             edgeByKey.computeIfAbsent(key, k -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("source", s);
                 m.put("target", o);
-                m.put("predicate", t.get("predicate"));
+                m.put("predicate", t.predicate());
                 m.put("count", 0);
                 return m;
             }).merge("count", 1, (a, b) -> ((Number) a).intValue() + ((Number) b).intValue());
         }
         Map<String, String> names = new HashMap<>();
-        names.put(centerId, String.valueOf(((Map<?, ?>) detail.get("entity")).get("name")));
-        for (Map<String, Object> t : ts) {
-            names.put(String.valueOf(t.get("subjectId")), String.valueOf(t.get("subject")));
-            names.put(String.valueOf(t.get("objectId")), String.valueOf(t.get("object")));
+        names.put(centerId, detail.entity().name());
+        for (GraphEntityTripleVo t : ts) {
+            names.put(t.subjectId(), t.subject());
+            names.put(t.objectId(), t.object());
         }
         Map<String, String> types = new HashMap<>();
         if (!degree.isEmpty()) {
@@ -444,30 +459,29 @@ public class GraphRagService {
                 types.put(e.getId(), e.getType() == null || e.getType().isBlank() ? "其他" : e.getType());
             }
         }
-        List<Map<String, Object>> nodes = new ArrayList<>();
+        List<GraphViewNodeVo> nodes = new ArrayList<>();
         for (Map.Entry<String, Integer> en : degree.entrySet()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", en.getKey());
-            m.put("name", names.getOrDefault(en.getKey(), en.getKey()));
-            m.put("degree", en.getValue());
-            m.put("type", types.getOrDefault(en.getKey(), "其他"));
-            nodes.add(m);
+            nodes.add(new GraphViewNodeVo(en.getKey(), names.getOrDefault(en.getKey(), en.getKey()),
+                    en.getValue(), null, types.getOrDefault(en.getKey(), "其他")));
         }
         // 中心节点排最前（渲染层可据此给中心实体做视觉强调）
-        nodes.sort((a, b) -> centerId.equals(a.get("id")) ? -1 : centerId.equals(b.get("id")) ? 1 : 0);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("center", Map.of("id", centerId, "name", names.getOrDefault(centerId, centerId),
-                "type", types.getOrDefault(centerId, "其他")));
-        out.put("nodes", nodes);
-        out.put("edges", new ArrayList<>(edgeByKey.values()));
-        return out;
+        nodes.sort((a, b) -> centerId.equals(a.id()) ? -1 : centerId.equals(b.id()) ? 1 : 0);
+        List<GraphViewEdgeVo> edges = edgeByKey.values().stream()
+                .map(m -> new GraphViewEdgeVo(str(m.get("source")), str(m.get("target")),
+                        str(m.get("predicate")), ((Number) m.get("count")).intValue()))
+                .toList();
+        return new GraphNeighborVo(
+                new GraphViewNodeVo(centerId, names.getOrDefault(centerId, centerId), null, null,
+                        types.getOrDefault(centerId, "其他")),
+                nodes,
+                edges);
     }
 
     /**
      * 实体搜索（§5 按实体搜索定位）：按显示名/归一名模糊匹配（别名不参与——归一名已覆盖
      * 大小写/全半角差异，别名只影响抽取去重）。命中前 20 个，按提及次数降序。
      */
-    public List<Map<String, Object>> search(String kbId, String q) {
+    public List<GraphSearchHitVo> search(String kbId, String q) {
         requireKb(kbId);
         String query = q == null ? "" : q.trim();
         if (query.isEmpty()) return List.of();
@@ -476,13 +490,10 @@ public class GraphRagService {
                 .and(w -> w.like(GraphEntity::getName, query).or().like(GraphEntity::getNameNorm, query))
                 .orderByDesc(GraphEntity::getMentionCount)
                 .last("LIMIT 20"));
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<GraphSearchHitVo> out = new ArrayList<>();
         for (GraphEntity e : hits) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", e.getId());
-            m.put("name", e.getName());
-            m.put("mentionCount", e.getMentionCount() == null ? 0 : e.getMentionCount());
-            out.add(m);
+            out.add(new GraphSearchHitVo(e.getId(), e.getName(),
+                    e.getMentionCount() == null ? 0 : e.getMentionCount()));
         }
         return out;
     }
@@ -491,7 +502,7 @@ public class GraphRagService {
      * 知识块内容（§5 跳转源知识块）：按 chunkId 取块原文 + 所属文档，供实体三元组面板
      * 「查看源块」弹层展示——溯源闭环的最后一跳。跨库 chunkId 一律拒绝（不泄露他库内容）。
      */
-    public Map<String, Object> chunk(String kbId, String chunkId) {
+    public GraphChunkVo chunk(String kbId, String chunkId) {
         requireKb(kbId);
         if (chunkId == null || chunkId.isBlank()) throw new BizException(404, "知识块不存在");
         Knowledge k = knowledgeMapper.selectById(chunkId);
@@ -501,16 +512,15 @@ public class GraphRagService {
         String content = k.getContent() == null ? "" : k.getContent();
         int max = Math.max(500, configService.getInt(ConfigKeys.GRAPHRAG_CHUNK_VIEW_MAX_CHARS, 4000));
         boolean truncated = content.length() > max;
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", k.getId());
-        out.put("docId", doc.getId());
-        out.put("doc", doc.getFileName());
-        out.put("chunkIndex", k.getChunkIndex());
-        out.put("title", k.getTitle());
-        out.put("titlePath", k.getTitlePath());
-        out.put("content", truncated ? content.substring(0, max) : content);
-        out.put("truncated", truncated);
-        return out;
+        return new GraphChunkVo(
+                k.getId(),
+                doc.getId(),
+                doc.getFileName(),
+                k.getChunkIndex(),
+                k.getTitle(),
+                k.getTitlePath(),
+                truncated ? content.substring(0, max) : content,
+                truncated);
     }
 
     private void requireKb(String kbId) {
@@ -536,7 +546,7 @@ public class GraphRagService {
 
     /** 清空该库图谱（显式动作；开关关闭不删数据）；三元组/实体/抽取记录同事务，不留悬空边 */
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> clear(String kbId) {
+    public GraphClearVo clear(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
         if (kb == null) throw new BizException(404, "知识库不存在");
         BuildProgress p = buildProgress.get(kbId);
@@ -546,7 +556,7 @@ public class GraphRagService {
         int x = extractMapper.delete(new LambdaQueryWrapper<GraphExtract>()
                 .inSql(GraphExtract::getDocId, "SELECT id FROM c_ai_document WHERE kb_id = '" + kbId.replace("'", "''") + "'"));
         log.info("[GRAPH] 清空图谱（{}）：三元组 {} / 实体 {} / 抽取记录 {}", kbId, t, e, x);
-        return Map.of("triples", t, "entities", e);
+        return new GraphClearVo(t, e);
     }
 
     /**

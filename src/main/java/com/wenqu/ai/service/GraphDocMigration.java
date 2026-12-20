@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.GraphTripleMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.GraphEntity;
 import com.wenqu.ai.model.GraphTriple;
+import com.wenqu.ai.vo.graph.GraphRepairVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -214,7 +215,7 @@ public Map<String, Object> migrateDocGraph(String docId, String fromKbId) {
  * 幂等：修复后再跑查不出不一致行，计数全 0。
  */
 @Transactional(rollbackFor = Exception.class)
-public Map<String, Object> repairMovedDocsGraph() {
+public GraphRepairVo repairMovedDocsGraph() {
     List<Map<String, Object>> mismatches = tripleMapper.mismatchedDocKbPairs();
     List<Map<String, Object>> details = new ArrayList<>();
     Map<String, String> firstFromKbByDoc = new LinkedHashMap<>();
@@ -228,7 +229,7 @@ public Map<String, Object> repairMovedDocsGraph() {
         details.add(m);
     }
     log.info("[GRAPH] 存量图谱归属修复：不一致文档 {} 个", firstFromKbByDoc.size());
-    return Map.of("docs", firstFromKbByDoc.size(), "details", details);
+    return new GraphRepairVo(firstFromKbByDoc.size(), details);
 }
 
     private static String str(Object v) {

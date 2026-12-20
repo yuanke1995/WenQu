@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.GraphEntityMapper;
 import com.wenqu.ai.mapper.GraphTripleMapper;
+import com.wenqu.ai.vo.graph.GraphRepairVo;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.GraphEntity;
 import com.wenqu.ai.model.GraphTriple;
@@ -196,11 +197,10 @@ class GraphRagMoveTest {
                 List.of(entity("E1", "A", "智报", "智报", 1), entity("E2", "A", "云端", "云端", 1)));
         when(entityMapper.selectOne(any())).thenReturn(null, null);
 
-        Map<String, Object> r = svc.repairMovedDocsGraph();
+        GraphRepairVo r = svc.repairMovedDocsGraph();
 
-        assertThat(r.get("docs")).isEqualTo(1);
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> details = (List<Map<String, Object>>) r.get("details");
+        assertThat(r.docs()).isEqualTo(1);
+        List<Map<String, Object>> details = r.details();
         assertThat(details.get(0).get("docId")).isEqualTo("D1");
         assertThat(details.get(0).get("moved")).isEqualTo(1);
         verify(tripleMapper).update(isNull(), any());

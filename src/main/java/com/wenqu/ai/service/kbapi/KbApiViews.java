@@ -2,6 +2,7 @@ package com.wenqu.ai.service.kbapi;
 
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.vo.kb.KbRowVo;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,30 +17,22 @@ public final class KbApiViews {
     private KbApiViews() {
     }
 
-    public static Map<String, Object> kbBrief(Map<String, Object> raw) {
+    public static Map<String, Object> kbBrief(KbRowVo raw) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", raw.get("id"));
-        m.put("name", raw.get("name"));
-        m.put("description", raw.get("description"));
-        m.put("embeddingRef", raw.get("embeddingRef"));
-        m.put("docCount", raw.get("docCount"));
-        m.put("isDefault", raw.get("isDefault"));
-        m.put("createTime", raw.get("createTime"));
-        m.put("updateTime", raw.get("updateTime"));
+        m.put("id", raw.id());
+        m.put("name", raw.name());
+        m.put("description", raw.description());
+        m.put("embeddingRef", raw.embeddingRef());
+        m.put("docCount", raw.docCount());
+        m.put("isDefault", raw.isDefault());
+        m.put("createTime", raw.createTime());
+        m.put("updateTime", raw.updateTime());
         return m;
     }
 
-    public static Map<String, Object> toMap(KnowledgeBase kb) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", kb.getId());
-        m.put("name", kb.getName());
-        m.put("description", kb.getDescription());
-        m.put("embeddingRef", kb.getEmbeddingRef());
-        m.put("isDefault", kb.getIsDefault());
-        m.put("builtin", kb.getBuiltin());
-        m.put("createTime", kb.getCreateTime());
-        m.put("updateTime", kb.getUpdateTime());
-        return m;
+    /** 实体 → 列表行视图（对外 API 的 brief 输入，文档数按 0 计）。 */
+    public static KbRowVo toMap(KnowledgeBase kb) {
+        return KbRowVo.of(kb, 0);
     }
 
     public static Map<String, Object> docBrief(AiDocument d) {

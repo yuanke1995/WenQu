@@ -9,8 +9,21 @@ import com.wenqu.ai.service.KnowledgeBaseService;
 import com.wenqu.ai.service.ResourceVisibilityService;
 import com.wenqu.ai.service.RoleService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.graph.GraphBuildVo;
+import com.wenqu.ai.vo.graph.GraphChunkVo;
+import com.wenqu.ai.vo.graph.GraphClearVo;
+import com.wenqu.ai.vo.graph.GraphEntityDetailVo;
+import com.wenqu.ai.vo.graph.GraphNeighborVo;
+import com.wenqu.ai.vo.graph.GraphRebuildTypesVo;
+import com.wenqu.ai.vo.graph.GraphRepairVo;
+import com.wenqu.ai.vo.graph.GraphSearchHitVo;
+import com.wenqu.ai.vo.graph.GraphStatusVo;
+import com.wenqu.ai.vo.graph.GraphTriplesVo;
+import com.wenqu.ai.vo.graph.GraphViewVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /** GraphRAG 管理端点权限守卫与操作编排。 */
 @Service
@@ -23,57 +36,57 @@ public class GraphWebService {
     private final ResourceVisibilityService visibility;
     private final RoleService roleService;
 
-    public ResultJson build(String kbId) {
+    public ResultJson<GraphBuildVo> build(String kbId) {
         requireManage(kbId);
         return ResultJson.ok(graphRagService.build(kbId));
     }
 
-    public ResultJson rebuildTypes(String kbId) {
+    public ResultJson<GraphRebuildTypesVo> rebuildTypes(String kbId) {
         requireManage(kbId);
         return ResultJson.ok(graphRagService.rebuildTypes(kbId));
     }
 
-    public ResultJson status(String kbId) {
+    public ResultJson<GraphStatusVo> status(String kbId) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.status(kbId));
     }
 
-    public ResultJson triples(String kbId, int page, int size) {
+    public ResultJson<GraphTriplesVo> triples(String kbId, int page, int size) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.triples(kbId, page, size));
     }
 
-    public ResultJson view(String kbId, int limit) {
+    public ResultJson<GraphViewVo> view(String kbId, int limit) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.view(kbId, limit));
     }
 
-    public ResultJson entity(String kbId, String entityId) {
+    public ResultJson<GraphEntityDetailVo> entity(String kbId, String entityId) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.entityDetail(kbId, entityId));
     }
 
-    public ResultJson neighbor(String kbId, String entityId) {
+    public ResultJson<GraphNeighborVo> neighbor(String kbId, String entityId) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.neighbor(kbId, entityId));
     }
 
-    public ResultJson search(String kbId, String q) {
+    public ResultJson<List<GraphSearchHitVo>> search(String kbId, String q) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.search(kbId, q));
     }
 
-    public ResultJson chunk(String kbId, String chunkId) {
+    public ResultJson<GraphChunkVo> chunk(String kbId, String chunkId) {
         requireRead(kbId);
         return ResultJson.ok(graphRagService.chunk(kbId, chunkId));
     }
 
-    public ResultJson clear(String kbId) {
+    public ResultJson<GraphClearVo> clear(String kbId) {
         requireManage(kbId);
         return ResultJson.ok(graphRagService.clear(kbId));
     }
 
-    public ResultJson repairMoved() {
+    public ResultJson<GraphRepairVo> repairMoved() {
         return ResultJson.ok(graphDocMigration.repairMovedDocsGraph());
     }
 

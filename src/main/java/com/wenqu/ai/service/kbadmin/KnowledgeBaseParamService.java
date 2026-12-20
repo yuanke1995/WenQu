@@ -7,6 +7,8 @@ import com.wenqu.ai.service.DocumentService;
 import com.wenqu.ai.service.KbParamCodec;
 import com.wenqu.ai.service.KbRetrievalParamService;
 import com.wenqu.ai.service.OcrEngineCatalogService;
+import com.wenqu.ai.vo.kb.KbParseEngineVo;
+import com.wenqu.ai.vo.kb.KbParseEnginesVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -50,8 +52,10 @@ public class KnowledgeBaseParamService {
         return ResultJson.ok(out);
     }
 
-    public ResultJson parseEngines(boolean refresh) {
-        return ResultJson.ok(Map.of("engines", ocrEngineCatalog.layoutEngines(refresh)));
+    public ResultJson<KbParseEnginesVo> parseEngines(boolean refresh) {
+        return ResultJson.ok(new KbParseEnginesVo(ocrEngineCatalog.layoutEngines(refresh).stream()
+                .map(e -> new KbParseEngineVo(e.id(), e.label(), e.status(), e.reason()))
+                .toList()));
     }
 
     public ResultJson paramTips() {
