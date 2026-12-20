@@ -71,7 +71,6 @@ class RoleServicePermissionTest {
                         mock(com.wenqu.ai.mapper.RoleDataScopeMapper.class),
                         mock(UserMapper.class),
                         mock(DepartmentMapper.class)),
-                mock(org.springframework.jdbc.core.JdbcTemplate.class),
                 mock(ReplicaCoordination.class));
         roleService = svc;
     }

@@ -888,6 +888,7 @@ public class MarketService {
     }
 
     /** 上架人/管理员：删除条目（连快照与安装记录；已装进别人目录的技能副本动不了，也不该动）。 */
+    @Transactional(rollbackFor = Exception.class)
     public void delete(String uid, String id) {
         MarketItem item = requireManageable(uid, id);
         if (MarketItem.AUTHOR_SYSTEM.equals(item.getAuthorUid())) {

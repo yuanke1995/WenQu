@@ -5,13 +5,13 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.common.TenantResolutionException;
 import com.wenqu.ai.mapper.TenantMapper;
+import com.wenqu.ai.mapper.TenantStatsMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -46,7 +46,7 @@ public class TenantService {
     private final TenantMapper tenantMapper;
     private final UserMapper userMapper;
     private final AuditService audit;
-    private final JdbcTemplate jdbcTemplate;
+    private final TenantStatsMapper statsMapper;
     private final com.wenqu.ai.startup.RbacSeedRunner rbacSeedRunner;
 
     private record Cached(String tenantId, long expireAt) {
@@ -88,9 +88,7 @@ public class TenantService {
             log.warn("[TENANT] 成员数统计失败（清单照出，计数留空）: {}", e.toString());
         }
         try {
-            for (Map<String, Object> row : jdbcTemplate.queryForList(
-                    "select tenant_id as tenantId, coalesce(sum(total_tokens), 0) as tokens from c_ai_usage_log "
-                            + "where create_time >= DATE_FORMAT(CURDATE(), '%Y-%m-01') group by tenant_id")) {
+            for (Map<String, Object> row : statsMapper.tokensByTenantThisMonth()) {
                 Object k = row.get("tenantId");
                 Object v = row.get("tokens");
                 if (k != null) tokens.put(String.valueOf(k), v instanceof Number n ? n.longValue() : 0L);
@@ -380,16 +378,13 @@ public class TenantService {
     /** 平台首页指标：租户总量、启停归档、待审申请、本月新增 */
     public Map<String, Object> overview() {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", countOf("select count(*) from c_ai_tenant"));
-        out.put("active", countOf("select count(*) from c_ai_tenant where status = 1"));
-        out.put("suspended", countOf("select count(*) from c_ai_tenant where status = 0"));
-        out.put("archived", countOf("select count(*) from c_ai_tenant where status = 2"));
-        out.put("pendingRequests", countOf("select count(*) from c_ai_tenant_request where status = 'pending'"));
-        out.put("newThisMonth", countOf(
-                "select count(*) from c_ai_tenant where create_time >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"));
-        out.put("oldestPendingHours", countOf(
-                "select coalesce(timestampdiff(hour, min(create_time), now()), 0) "
-                        + "from c_ai_tenant_request where status = 'pending'"));
+        out.put("total", statsMapper.countAllTenants());
+        out.put("active", statsMapper.countActiveTenants());
+        out.put("suspended", statsMapper.countSuspendedTenants());
+        out.put("archived", statsMapper.countArchivedTenants());
+        out.put("pendingRequests", statsMapper.countPendingRequests());
+        out.put("newThisMonth", statsMapper.countNewTenantsThisMonth());
+        out.put("oldestPendingHours", statsMapper.oldestPendingHours());
         return out;
     }
 
@@ -430,17 +425,18 @@ public class TenantService {
     }
 
     private Map<String, Object> usageOf(String id) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("members", tenantCount("c_ai_user", id));
-        out.put("knowledgeBases", tenantCount("c_ai_knowledge_base", id));
-        out.put("documents", tenantCount("c_ai_document", id));
-        out.put("sessions", tenantCount("c_ai_session", id));
-        out.put("tokensThisMonth", countOf(
-                "select coalesce(sum(total_tokens), 0) from c_ai_usage_log "
-                        + "where tenant_id = ? and create_time >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", id));
-        Object last = oneOf("select max(create_time) from c_ai_usage_log where tenant_id = ?", id);
-        out.put("lastActive", last == null ? "" : String.valueOf(last));
-        return out;
+        // 跨租户经营数据：显式平台视图，避免租户拦截器给 c_ai_user/usage_log 叠加当前租户谓词而数错
+        return TenantContext.asPlatform(() -> {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("members", statsMapper.countByTenant("c_ai_user", id));
+            out.put("knowledgeBases", statsMapper.countByTenant("c_ai_knowledge_base", id));
+            out.put("documents", statsMapper.countByTenant("c_ai_document", id));
+            out.put("sessions", statsMapper.countByTenant("c_ai_session", id));
+            out.put("tokensThisMonth", statsMapper.tokensThisMonth(id));
+            Object last = statsMapper.lastActiveAt(id);
+            out.put("lastActive", last == null ? "" : String.valueOf(last));
+            return out;
+        });
     }
 
     /** 开通时标记「需要单点登录」，详情页据此提示去认证源配置 */
@@ -493,27 +489,6 @@ public class TenantService {
         };
     }
 
-    private long tenantCount(String table, String tenantId) {
-        return countOf("select count(*) from `" + table + "` where tenant_id = ?", tenantId);
-    }
-
-    private long countOf(String sql, Object... args) {
-        try {
-            Number n = jdbcTemplate.queryForObject(sql, Number.class, args);
-            return n == null ? 0L : n.longValue();
-        } catch (Exception e) {
-            log.warn("[TENANT] 统计失败（按 0 处理）: {} - {}", sql, e.getMessage());
-            return 0L;
-        }
-    }
-
-    private Object oneOf(String sql, Object... args) {
-        try {
-            return jdbcTemplate.queryForObject(sql, Object.class, args);
-        } catch (Exception e) {
-            return null;
-        }
-    }
 
     private static String nullToEmpty(String s) {
         return s == null ? "" : s;

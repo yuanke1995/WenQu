@@ -78,7 +78,6 @@ public class RoleService {
     private final com.wenqu.ai.mapper.PermissionCatalogMapper permissionCatalogMapper;
     private final com.wenqu.ai.mapper.RoleDataScopeMapper roleDataScopeMapper;
     private final com.wenqu.ai.service.ResourceVisibilityService resourceVisibilityService;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final ReplicaCoordination replicaCoordination;
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
@@ -480,9 +479,9 @@ public class RoleService {
         return out;
     }
 
-    /** code → tenant_id 全量映射（原生 SQL 绕过租户谓词——展示字段要跨租户标注，范围由主查询圈定） */
+    /** code → tenant_id 全量映射（平台视图跨租户标注，范围由主查询圈定） */
     private List<Map<String, Object>> roleTenantRows() {
-        return jdbc.queryForList("SELECT tenant_id, code FROM c_ai_role");
+        return com.wenqu.ai.util.TenantContext.asPlatform(roleMapper::codeTenantRows);
     }
 
     /** 角色下拉选项（用户建档用：仅启用角色，含内置） */

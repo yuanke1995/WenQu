@@ -534,7 +534,8 @@ public class GraphRagService {
         }
     }
 
-    /** 清空该库图谱（显式动作；开关关闭不删数据） */
+    /** 清空该库图谱（显式动作；开关关闭不删数据）；三元组/实体/抽取记录同事务，不留悬空边 */
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> clear(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
         if (kb == null) throw new BizException(404, "知识库不存在");

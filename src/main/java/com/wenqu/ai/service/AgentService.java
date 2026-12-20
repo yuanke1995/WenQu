@@ -20,6 +20,7 @@ import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -695,7 +696,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         fieldMapper.updateColumns(id, body, a);
     }
 
-    /** 删除智能体（内置标记与平台预置的禁止删除） */
+    /** 删除智能体（内置标记与平台预置的禁止删除）；主行/版本/绑定三步同事务，不留孤儿 */
+    @Transactional(rollbackFor = Exception.class)
     public void delete(String id) {
         // 平台共享行不在本租户里，selectById 查不到——先按固定 id 挡掉，避免落入「删 0 行却报成功」
         if (isPlatformSharedAgent(id)) {
