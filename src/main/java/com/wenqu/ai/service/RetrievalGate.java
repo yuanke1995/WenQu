@@ -41,8 +41,18 @@ public final class RetrievalGate {
      * @param policy       低分策略：top1=全灭时保底 1 条；off/空=不保底
      * @param top1Floor    保底最低分（低于它视为没有相关内容）
      */
-    public static Result apply(List<HybridRetrievalService.Hit> hits, double rerankGate, double fusionGate,
-                               boolean rerankActive, String policy, double top1Floor) {
+    /** 检索门禁判定参数：命中集 + 重排/融合双门 + 是否重排 + 低分策略与保底阈值。 */
+    public record GateSpec(List<HybridRetrievalService.Hit> hits, double rerankGate, double fusionGate,
+                           boolean rerankActive, String policy, double top1Floor) {
+    }
+
+    public static Result apply(GateSpec spec) {
+        List<HybridRetrievalService.Hit> hits = spec.hits();
+        double rerankGate = spec.rerankGate();
+        double fusionGate = spec.fusionGate();
+        boolean rerankActive = spec.rerankActive();
+        String policy = spec.policy();
+        double top1Floor = spec.top1Floor();
         if (hits == null || hits.isEmpty()){ return new Result(List.of(), 0, false); }
 
         List<HybridRetrievalService.Hit> passed = new ArrayList<>(hits.size());
@@ -104,7 +114,8 @@ public final class RetrievalGate {
         for (Map.Entry<String, List<HybridRetrievalService.Hit>> g : groups.entrySet()) {
             KbRetrievalParamService.Params p = paramsOf.apply(g.getKey().isEmpty() ? null : g.getKey());
             double rerankGate = rerankGateOverride != null ? rerankGateOverride : p.minContextScore();
-            kept.addAll(apply(g.getValue(), rerankGate, p.minFusionScore(), rerankActive, "off", 0).kept());
+            kept.addAll(apply(new GateSpec(g.getValue(), rerankGate, p.minFusionScore(),
+                    rerankActive, "off", 0)).kept());
         }
         if (!kept.isEmpty()){ return new Result(kept, hits.size() - kept.size(), false); }
 

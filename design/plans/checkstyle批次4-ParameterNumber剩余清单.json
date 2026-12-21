@@ -1,10 +1,5 @@
 [
  {
-  "file": "src/main/java/com/wenqu/ai/vo/market/MarketInstallVo.java",
-  "line": 43,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
   "line": 530,
   "msg": "参数共： 7个，最多：5个。"
