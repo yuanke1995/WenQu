@@ -81,7 +81,6 @@ class ArchitectureTest {
                 classesWithMoreThan(12, c -> c.getPackageName().contains(".service")
                         && c.getSimpleName().endsWith("Service")),
                 Set.of(
-                        "ChatService",
                         "DocumentRecycleService",
                         "DocumentService",
                         "McpServerService",

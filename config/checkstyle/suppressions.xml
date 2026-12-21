@@ -40,7 +40,6 @@
     <!-- agent/plan -->
 
     <!-- agent/runcode -->
-    <suppress files="[\\/]agent[\\/]runcode[\\/]RunCodeSubCallRuntime\.java\z" checks="MethodLength|ClassFanOutComplexity|NPathComplexity"/>
 
     <!-- agent/subagent -->
 
@@ -59,13 +58,10 @@
       彻底解法是引入「装配配置类」并把 AgentxConfiguration 的调用面改掉，
       属独立工程且动主链路，需配实机验证。拆完即可删除本条。
     -->
-    <suppress files="[\\/]agentx[\\/]FrameworkSessions\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]agentx[\\/]WenquAgentxTools\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
 
     <!-- agentx/team -->
 
     <!-- agentx/turn -->
-    <suppress files="[\\/]agentx[\\/]turn[\\/]TurnFollowLoop\.java\z" checks="MethodLength|CyclomaticComplexity|NPathComplexity"/>
 
     <!-- config -->
 
@@ -84,12 +80,6 @@
     <!-- schedule -->
 
     <!-- service -->
-    <suppress files="[\\/]service[\\/]AgentEvalRunner\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]DocumentParsePipeline\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]McpClientService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]SandboxService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]ScheduledJobService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]ScimService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
 
     <!-- service/httptool -->
 
@@ -108,7 +98,6 @@
     <!-- ssh -->
 
     <!-- startup -->
-    <suppress files="[\\/]startup[\\/]ManualSeedService\.java\z" checks="MethodLength|ClassFanOutComplexity|ExecutableStatementCount"/>
 
     <!-- util -->
 
@@ -129,9 +118,6 @@
     <suppress checks="ParameterNumber"/>
     <suppress checks="ClassDataAbstractionCoupling"/>
 
-    <!-- 字段声明处写全限定类名：仅剩 FrameworkSessions / WenquAgentxTools 两个超大文件，
-         待其规模拆分（同时把字段改 import 短名）后删除本条。 -->
-    <suppress id="FullyQualifiedFieldType" files="(?:FrameworkSessions|WenquAgentxTools)\.java"/>
 
 
     <!-- method 名：@Tool 工具方法的蛇形命名是刻意约定（方法名即模型调用面，与 wenqu_tools 脚本模块
