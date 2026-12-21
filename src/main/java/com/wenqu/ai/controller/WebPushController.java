@@ -41,7 +41,8 @@ public class WebPushController {
             + "归属跟着当前登录用户走（同一浏览器换账号登录不会收到上一个人的通知）")
     @Permission("webpush:manage")
     @PostMapping("/subscribe")
-    public ResultJson<WebPushSubscribeVo> subscribe(@RequestBody WebPushSubscribeRequest body, HttpServletRequest request) {
+    public ResultJson<WebPushSubscribeVo> subscribe(@RequestBody WebPushSubscribeRequest body,
+        HttpServletRequest request) {
         return webService.subscribe(body, request);
     }
 

@@ -255,9 +255,11 @@ public class DashboardService {
 
         // ③ 待标注样本（采样池 backlog，不受 range 限制——待办本来就是跨期积压）
         List<TraceSample> samples = sampleMapper.selectList(new LambdaQueryWrapper<TraceSample>()
-                .eq(TraceSample::getStatus, "pending").orderByDesc(TraceSample::getCreatedAt).last("LIMIT " + TOP_LIMIT));
+                .eq(TraceSample::getStatus, "pending").orderByDesc(TraceSample::getCreatedAt)
+                    .last("LIMIT " + TOP_LIMIT));
         Map<String, QaLog> logs = new HashMap<>();
-        List<String> logIds = samples.stream().map(TraceSample::getQaLogId).filter(Objects::nonNull).distinct().toList();
+        List<String> logIds = samples.stream().map(TraceSample::getQaLogId).filter(Objects::nonNull)
+            .distinct().toList();
         if (!logIds.isEmpty()) {
             for (QaLog l : qaLogMapper.selectBatchIds(logIds)){ logs.put(l.getId(), l); }
         }

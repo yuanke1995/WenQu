@@ -94,7 +94,8 @@ final class WorkflowHttpNode {
             Secrets secrets = new Secrets(host, ctx);   // 本次执行的凭据解析器（明文只活在这里）
             String method = methodOf(n);
             // URL/请求头/请求体三处都支持 {{credential:名称}}：解析成明文出站，模板本身留在 DSL 里
-            String url = secrets.resolve(render(host, WorkflowNodeConfig.cfgStr(n, "url", true), ctx, state), n.getId());
+            String url = secrets.resolve(render(host, WorkflowNodeConfig.cfgStr(n, "url", true), ctx, state),
+                    n.getId());
             URI uri;
             try {
                 uri = URI.create(url.trim());

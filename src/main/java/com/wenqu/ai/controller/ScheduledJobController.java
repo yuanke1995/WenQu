@@ -42,7 +42,8 @@ public class ScheduledJobController {
     @Operation(summary = "我的定时任务", description = "按创建时间倒序，附最近一次执行状态、运行中标记与近 7 天健康度")
     @Permission("scheduled:read")
     @GetMapping("/list")
-    public ResultJson<List<ScheduledJobVo>> list(@RequestParam(value = "projectId", required = false) String projectId) {
+    public ResultJson<List<ScheduledJobVo>> list(@RequestParam(value = "projectId",
+            required = false) String projectId) {
         return webService.list(projectId);
     }
 
@@ -79,7 +80,8 @@ public class ScheduledJobController {
     @Operation(summary = "修改定时任务", description = "改 cron / 时区 / 启停后会自动重算下次执行时刻")
     @Permission("scheduled:write")
     @PutMapping("/{id}")
-    public ResultJson<ScheduledJobBriefVo> update(@PathVariable("id") String id, @RequestBody ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> update(@PathVariable("id") String id,
+        @RequestBody ScheduledJobRequest body) {
         return webService.update(id, body);
     }
 
@@ -123,7 +125,8 @@ public class ScheduledJobController {
     @Operation(summary = "启用/停用", description = "body: {enabled: true|false}；启用时从当前时刻往后重算下次执行")
     @Permission("scheduled:write")
     @PutMapping("/{id}/enabled")
-    public ResultJson<ScheduledJobBriefVo> toggle(@PathVariable("id") String id, @RequestBody ScheduledJobRequest body) {
+    public ResultJson<ScheduledJobBriefVo> toggle(@PathVariable("id") String id,
+        @RequestBody ScheduledJobRequest body) {
         return webService.toggle(id, body);
     }
 

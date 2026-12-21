@@ -97,7 +97,8 @@ public class WebParser implements DocumentParser {
     }
 
     @Override
-    public List<Chunk> parse(java.nio.file.Path file, String fileName, String docId, ParseProgress progress) throws Exception {
+    public List<Chunk> parse(java.nio.file.Path file, String fileName, String docId,
+        ParseProgress progress) throws Exception {
         byte[] bytes = java.nio.file.Files.readAllBytes(file);
         // charsetName=null：jsoup 自动探测（BOM / meta charset），失败回退 UTF-8
         Document js = Jsoup.parse(new ByteArrayInputStream(bytes), null, "");
@@ -130,7 +131,8 @@ public class WebParser implements DocumentParser {
                 if (!annotation) {
                     flush(chunks, buf, currentTitle(headings, pageTitle), titlePath(headings));
                     int level = tag.charAt(1) - '0';
-                    while (!headings.isEmpty() && Integer.parseInt(headings.peekLast()[0]) >= level){ headings.removeLast(); }
+                    while (!headings.isEmpty()
+                        && Integer.parseInt(headings.peekLast()[0]) >= level){ headings.removeLast(); }
                     headings.addLast(new String[]{String.valueOf(level), text});
                 }
                 continue;

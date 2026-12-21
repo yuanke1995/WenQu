@@ -42,7 +42,8 @@ public interface TenantStatsMapper {
     @Select("select count(*) from c_ai_tenant where create_time >= DATE_FORMAT(CURDATE(), '%Y-%m-01')")
     long countNewTenantsThisMonth();
 
-    @Select("select coalesce(timestampdiff(hour, min(create_time), now()), 0) from c_ai_tenant_request where status = 'pending'")
+    @Select("select coalesce(timestampdiff(hour, min(create_time), now()), 0) from"
+            + "c_ai_tenant_request where status = 'pending'")
     long oldestPendingHours();
 
     /** 单租户下某张表的行数（表名由调用方传内部常量，不接用户输入） */

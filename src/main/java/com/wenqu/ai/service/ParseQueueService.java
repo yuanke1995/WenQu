@@ -115,7 +115,8 @@ public class ParseQueueService {
         this.aiDocumentMapper = aiDocumentMapper;
         this.knowledgeBaseMapper = knowledgeBaseMapper;
         this.notificationService = notificationService;
-        int permits = Math.max(1, configService.getInt("parse.embedConcurrency", ConfigDefaults.PARSE_EMBED_CONCURRENCY));
+        int permits = Math.max(1,
+                configService.getInt("parse.embedConcurrency", ConfigDefaults.PARSE_EMBED_CONCURRENCY));
         this.embedGate = new Gate(permits);
         this.embedPermits = permits;
     }
@@ -293,7 +294,8 @@ public class ParseQueueService {
             documentService.runParseTask(taskId, docId);
             parseTaskMapper.markSucceeded(taskId);
             notifyParseOutcome(docId, null);
-            log.info("[PARSE-QUEUE] 任务成功 task={} doc={} 耗时 {}s", taskId, docId, (System.currentTimeMillis() - start) / 1000);
+            log.info("[PARSE-QUEUE] 任务成功 task={} doc={} 耗时 {}s", taskId, docId,
+                    (System.currentTimeMillis() - start) / 1000);
         } catch (Exception e) {
             handleFailure(taskId, docId, e);
         } finally {
@@ -439,7 +441,8 @@ public class ParseQueueService {
                 for (Map.Entry<String, TaskHandle> en : handles.entrySet()) {
                     TaskHandle h = en.getValue();
                     if (System.currentTimeMillis() - h.startedAt > limit) {
-                        log.warn("[PARSE-QUEUE] 任务超时（>{}ms）中断: task={} doc={}", limit, en.getKey(), h.thread.getName());
+                        log.warn("[PARSE-QUEUE] 任务超时（>{}ms）中断: task={} doc={}",
+                                limit, en.getKey(), h.thread.getName());
                         h.thread.interrupt();
                     }
                 }

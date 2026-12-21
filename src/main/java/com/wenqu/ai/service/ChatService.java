@@ -949,7 +949,8 @@ public class ChatService {
                             + " · " + ("done".equals(status) ? "完成" : ("timeout".equals(status) ? "超时" : "失败"))
                             + " · " + (ms < 1000 ? ms + "ms" : String.format("%.1fs", ms / 1000.0))
                             + " · " + n + " 帧"
-                            + (o.getString("error") == null || o.getString("error").isBlank() ? "" : " · " + o.getString("error"));
+                            + (o.getString("error") == null || o.getString("error")
+                                .isBlank() ? "" : " · " + o.getString("error"));
                 }
             } catch (Exception ignore) {
                 // 载荷解析不出（被截断的历史行）：照旧只给原始摘要

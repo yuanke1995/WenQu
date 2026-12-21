@@ -28,7 +28,8 @@ public class SamlController {
 
     private final SamlWebService webService;
 
-    @Operation(summary = "SAML 可用认证源清单", description = "回 {providers:[{id,name}…]}：仅 enabled 且配置完整的认证源；清单为空时前端不显示 SAML 登录入口")
+    @Operation(summary = "SAML 可用认证源清单", description = "回 {providers:[{id,name}…]}：仅 enabled"
+            + "且配置完整的认证源；清单为空时前端不显示 SAML 登录入口")
     @GetMapping("/config")
     public ResultJson<PublicProvidersVo> config() {
         return webService.config();

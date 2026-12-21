@@ -61,7 +61,8 @@ final class WorkflowExpr {
         try {
             // withInstanceMethods：Builder 默认不带任何方法解析器（.length()/.contains() 会 EL1004E）；
             // 显式启用的是 DataBindingMethodResolver——仅放行实例方法、禁静态方法，T() 依旧无路可走
-            SimpleEvaluationContext ctx = SimpleEvaluationContext.forReadOnlyDataBinding().withInstanceMethods().build();
+            SimpleEvaluationContext ctx = SimpleEvaluationContext.forReadOnlyDataBinding()
+                .withInstanceMethods().build();
             ctx.setVariable("refs", refs);
             Object v = compiled.getValue(ctx);
             return truthy(v);
@@ -76,7 +77,8 @@ final class WorkflowExpr {
         java.util.regex.Matcher m = WorkflowEngine.VAR_REF.matcher(expr);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement("#refs['" + m.group(1) + "." + m.group(2) + "']"));
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement("#refs['" + m.group(1)
+                + "." + m.group(2) + "']"));
         }
         m.appendTail(sb);
         return sb.toString();

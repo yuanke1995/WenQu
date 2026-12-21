@@ -164,7 +164,8 @@ public class DocumentChunkService {
         String oldContent = k.getContent();
         k.setTitle(newTitle);
         k.setContent(content);
-        k.setContentHash(DocumentTextUtils.contentHash(k.getTitle(), k.getTitlePath(), k.getContent(), DocumentTextUtils.parseImages(k.getImages())));
+        k.setContentHash(DocumentTextUtils.contentHash(k.getTitle(), k.getTitlePath(), k.getContent(),
+                DocumentTextUtils.parseImages(k.getImages())));
         k.setVectorId(k.getId());
         knowledgeMapper.updateById(k);
         keywordIndexService.indexChunks(List.of(k)); // 关键词索引同步：按 id upsert（best-effort）
@@ -182,7 +183,8 @@ public class DocumentChunkService {
             vectorOps.deleteExtrasByKnowledge(List.of(id), k.getDocId());
             VectorStore store = vectorOps.storeOf(k.getDocId());
             if (configService.getBoolean("parse.qaEnabled", true)) {
-                qaIndexService.generateForBlocks(k.getDocId(), List.of(k), store, null, vectorOps.kbOwnerOfDoc(k.getDocId()));
+                qaIndexService.generateForBlocks(k.getDocId(), List.of(k), store, null,
+                        vectorOps.kbOwnerOfDoc(k.getDocId()));
             }
             if (configService.getBoolean("parse.childEnabled", true)) {
                 childChunkService.generateForBlocks(k.getDocId(), List.of(k), store, null);

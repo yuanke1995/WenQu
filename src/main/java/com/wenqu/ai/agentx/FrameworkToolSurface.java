@@ -77,7 +77,8 @@ public class FrameworkToolSurface {
                 ? WenquAgentxTools.tierAllows(policy, surfaceToolkit.getTool(name))
                 : (allowed != null && allowed.contains(name));
         java.util.List<String> problems = new java.util.ArrayList<>();
-        java.util.Set<String> activated = writeActivatedGroups(h, key, uid, cmd.getSessionId(), managed, want, problems);
+        java.util.Set<String> activated = writeActivatedGroups(h, key, uid, cmd.getSessionId(), managed, want,
+                problems);
         if (activated == null){ return problems; }
         verifySurface(h, key, managed, allowed, want, activated, problems);
         verifySurface(h, key, managed, allowed, want, activated, problems);

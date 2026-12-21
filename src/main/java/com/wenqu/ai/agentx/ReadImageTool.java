@@ -47,7 +47,6 @@ public final class ReadImageTool extends ToolBase {
             "读取工作区/沙盒里的一个图片文件，并把图片本身返回给你看（PNG/JPEG/GIF/WebP/BMP）。"
                     + "需要看截图、图表、设计稿、扫描件等图片时用它；path 用相对工作区根的路径。"
                     + "读不了的文件类型或过大的图片会明确告诉你原因。";
-
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
             "properties", Map.of(
@@ -122,7 +121,8 @@ public final class ReadImageTool extends ToolBase {
     /** 按扩展名 + 魔数判图片类型；不是图片返回 null。 */
     static String mimeOf(String path, byte[] b) {
         if (b != null) {
-            if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'){ return "image/png"; }
+            if (b.length >= 8
+                && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'){ return "image/png"; }
             if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8){ return "image/jpeg"; }
             if (b.length >= 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F'){ return "image/gif"; }
             if (b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'

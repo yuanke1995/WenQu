@@ -109,10 +109,12 @@ public class OidcService {
         OidcProvider p = loadUsable(providerId);
         Metadata m = metadata(p);
         if (m == null || blank(m.authorizationEndpoint())) {
-            throw new BizException("生成登录链接失败：" + (lastMetadataError(p.getId()) == null ? "授权端点不可用" : lastMetadataError(p.getId())));
+            throw new BizException("生成登录链接失败：" + (lastMetadataError(p.getId()) == null
+                    ? "授权端点不可用" : lastMetadataError(p.getId())));
         }
         String state = newToken();
-        states.put(state, new StateEntry(providerId, redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath,
+        states.put(state, new StateEntry(providerId, redirectPath == null
+            || redirectPath.isBlank() ? "/" : redirectPath,
                 System.currentTimeMillis() + STATE_TTL_MS));
         sweep();
 
@@ -149,7 +151,8 @@ public class OidcService {
         if (blank(code)){ return loginWithError("IdP 未返回授权码（可能被拒绝授权），请返回登录页重试"); }
         Metadata m = metadata(p);
         if (m == null || blank(m.tokenEndpoint())) {
-            return loginWithError("令牌端点不可用：" + (lastMetadataError(providerId) == null ? "请检查 Issuer 配置" : lastMetadataError(providerId)));
+            return loginWithError("令牌端点不可用：" + (lastMetadataError(providerId) == null
+                    ? "请检查 Issuer 配置" : lastMetadataError(providerId)));
         }
 
         Map<String, String> form = new LinkedHashMap<>();
@@ -252,14 +255,17 @@ public class OidcService {
         String url = issuer.replaceAll("/+$", "") + "/.well-known/openid-configuration";
         JsonNode doc = getJson(url, Map.of());
         if (doc == null) {
-            metadataCache.put(pid, new MetadataCache(null, key, System.currentTimeMillis(), "OIDC discovery 加载失败（" + url + "）"));
+            metadataCache.put(pid, new MetadataCache(null, key, System.currentTimeMillis(), "OIDC discovery 加载失败（" + url
+                + "）"));
             return null;
         }
         auth = text(doc, "authorization_endpoint");
         token = text(doc, "token_endpoint");
         ui = text(doc, "userinfo_endpoint");
         if (blank(auth)) {
-            metadataCache.put(pid, new MetadataCache(null, key, System.currentTimeMillis(), "discovery 响应缺少 authorization_endpoint"));
+            metadataCache.put(pid,
+                    new MetadataCache(null, key, System.currentTimeMillis(),
+                            "discovery 响应缺少 authorization_endpoint"));
             return null;
         }
         loaded = new Metadata(auth, token, ui);

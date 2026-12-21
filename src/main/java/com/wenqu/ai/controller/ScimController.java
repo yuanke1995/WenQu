@@ -97,7 +97,8 @@ public class ScimController {
 
     // ==================== Users ====================
 
-    @Operation(summary = "查询用户列表", description = "支持 filter=userName eq \"x\" / externalId eq \"x\"，startIndex/count 分页")
+    @Operation(summary = "查询用户列表", description = "支持 filter=userName eq \"x\" / externalId eq"
+            + "\"x\"，startIndex/count 分页")
     @GetMapping("/Users")
     public ResponseEntity<Map<String, Object>> listUsers(
             @RequestParam(value = "filter", required = false) String filter,
@@ -120,7 +121,8 @@ public class ScimController {
 
     @Operation(summary = "按 id 查用户")
     @GetMapping("/Users/{id}")
-    public ResponseEntity<Map<String, Object>> getUser(@PathVariable String id, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> getUser(@PathVariable String id,
+        jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             User u = require(scimService, p, id);
             return scimService.toScimUser(u);
@@ -129,7 +131,8 @@ public class ScimController {
 
     @Operation(summary = "建号（POST /Users）", description = "userName 必填；不设密码；默认角色取认证源配置；active=false 直接建成禁用")
     @PostMapping("/Users")
-    public ResponseEntity<Map<String, Object>> createUser(@RequestBody JsonNode body, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> createUser(@RequestBody JsonNode body,
+        jakarta.servlet.http.HttpServletRequest request) {
         return handleStatus(request, HttpStatus.CREATED, p ->
                 scimService.toScimUser(scimService.createScimUser(p, body)));
     }
@@ -144,7 +147,8 @@ public class ScimController {
         });
     }
 
-    @Operation(summary = "增量更新用户（PATCH /Users/{id}）", description = "支持 replace active（Entra/Okta 禁用/启用走这里）与 displayName")
+    @Operation(summary = "增量更新用户（PATCH /Users/{id}）",
+            description = "支持 replace active（Entra/Okta 禁用/启用走这里）与 displayName")
     @PatchMapping("/Users/{id}")
     public ResponseEntity<Map<String, Object>> patchUser(@PathVariable String id, @RequestBody JsonNode body,
                                                          jakarta.servlet.http.HttpServletRequest request) {
@@ -156,7 +160,8 @@ public class ScimController {
 
     @Operation(summary = "销户（DELETE /Users/{id}）", description = "D4 决策：禁用（可恢复）而非物理删除；身份绑定保留")
     @DeleteMapping("/Users/{id}")
-    public ResponseEntity<Map<String, Object>> deleteUser(@PathVariable String id, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> deleteUser(@PathVariable String id,
+        jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             require(scimService, p, id);
             scimService.deleteScimUser(p, id);
@@ -187,13 +192,15 @@ public class ScimController {
 
     @Operation(summary = "按 id 查组", description = "组 id = IdP 侧组名（displayName）")
     @GetMapping("/Groups/{id}")
-    public ResponseEntity<Map<String, Object>> getGroup(@PathVariable String id, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> getGroup(@PathVariable String id,
+        jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> scimService.toScimGroup(scimService.requireGroup(p, id)));
     }
 
     @Operation(summary = "建组（幂等）：登记组名 + 成员落事实源；已配置映射则即时授角色")
     @PostMapping("/Groups")
-    public ResponseEntity<Map<String, Object>> createGroup(@RequestBody JsonNode body, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> createGroup(@RequestBody JsonNode body,
+        jakarta.servlet.http.HttpServletRequest request) {
         return handleStatus(request, HttpStatus.CREATED, p ->
                 scimService.toScimGroup(scimService.createGroup(p, body)));
     }
@@ -220,7 +227,8 @@ public class ScimController {
 
     @Operation(summary = "删组：清映射与成员，回收该组授予的 idp 角色")
     @DeleteMapping("/Groups/{id}")
-    public ResponseEntity<Map<String, Object>> deleteGroup(@PathVariable String id, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> deleteGroup(@PathVariable String id,
+        jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             requireGroup(scimService, p, id);
             scimService.deleteGroup(p, id);

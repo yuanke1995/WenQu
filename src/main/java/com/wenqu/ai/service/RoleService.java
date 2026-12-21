@@ -557,7 +557,8 @@ public class RoleService {
         }
         roleMapper.updateById(r);
         invalidateCaches();
-        audit.record("[AUDIT] 编辑角色 code={} name={} admin={} status={}", code, r.getName(), r.getAdminFlag(), r.getStatus());
+        audit.record("[AUDIT] 编辑角色 code={} name={} admin={} status={}", code, r.getName(), r.getAdminFlag(),
+                r.getStatus());
     }
 
     /** 删除角色：内置不可删；仍有用户挂靠不可删；级联清绑定 */
@@ -777,8 +778,10 @@ public class RoleService {
         List<RoleStatsVo> roleStats = new ArrayList<>();
         for (RoleVo role : roles) {
             List<Map<String, Object>> rows = rolePermissionMapper.rowsOfRole(role.code());
-            long allowCount = rows.stream().filter(r -> !"deny".equalsIgnoreCase(String.valueOf(r.get("effect")))).count();
-            long denyCount = rows.stream().filter(r -> "deny".equalsIgnoreCase(String.valueOf(r.get("effect")))).count();
+            long allowCount = rows.stream().filter(r -> !"deny"
+                .equalsIgnoreCase(String.valueOf(r.get("effect")))).count();
+            long denyCount = rows.stream().filter(r -> "deny"
+                .equalsIgnoreCase(String.valueOf(r.get("effect")))).count();
             roleStats.add(new RoleStatsVo(
                     role.code(),
                     memberCounts.getOrDefault(role.code(), 0L),

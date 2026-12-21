@@ -92,7 +92,8 @@ public class EvaluationController {
         return catalogFacade.generate(body);
     }
 
-    @Operation(summary = "追问改写评估", description = "从指定会话回放「前文 + 追问」，对比改写开/关的 recall@5 与 MRR；maxCases 1~20，modelRef 缺省=不发起改写")
+    @Operation(summary = "追问改写评估", description = "从指定会话回放「前文 + 追问」，对比改写开/关的 recall@5 与"
+            + "MRR；maxCases 1~20，modelRef 缺省=不发起改写")
     @Permission("eval:write")
     @PostMapping("/followup")
     public ResultJson<EvalFollowupVo> followup(@RequestBody EvalFollowupRequest body) {
@@ -140,7 +141,8 @@ public class EvaluationController {
         return catalogFacade.deleteCase(id);
     }
 
-    @Operation(summary = "导入用例", description = "body: {cases:[{question,expectedKnowledgeIds,expectedDocIds,note,tags}]}，同问题跳过")
+    @Operation(summary = "导入用例", description = "body: {cases:[{question,expectedKnowledgeIds,"
+            + "expectedDocIds,note,tags}]}，同问题跳过")
     @Permission("eval:write")
     @PostMapping("/cases/import")
     public ResultJson<EvalCaseMutationVo> importCases(@RequestBody(required = false) JSONObject body) {
@@ -170,7 +172,8 @@ public class EvaluationController {
         return catalogFacade.regressionCases(body);
     }
 
-    @Operation(summary = "启动异步运行", description = "body: {setId?, caseIds?, groups:[...], kList?, includeJudge?}；返回 runId 后轮询 /runs/{id}")
+    @Operation(summary = "启动异步运行", description = "body: {setId?, caseIds?, groups:[...],"
+            + "kList?, includeJudge?}；返回 runId 后轮询 /runs/{id}")
     @Permission("eval:write")
     @PostMapping("/runs")
     public ResultJson<EvalRunStartVo> startRun(@RequestBody(required = false) JSONObject body) {

@@ -72,7 +72,8 @@ public class PresentArtifactTool {
     public String presentArtifact(
             @ToolParam(description = "产物完整内容（纯文本；Markdown 表格用 .md，逗号分隔数据用 .csv，结构化数据用 .json/.yaml，网页用 .html）。"
                     + "不是文件名/路径，也不要写「见 index.html」之类的引用句") String content,
-            @ToolParam(description = "产物文件名（含扩展名，如 操作清单.md / 数据汇总.csv；支持常见文本扩展名——md/txt/csv/json/yaml/xml/代码等——与 html/htm）") String filename,
+            @ToolParam(description = "产物文件名（含扩展名，如 操作清单.md /"
+                    + "数据汇总.csv；支持常见文本扩展名——md/txt/csv/json/yaml/xml/代码等——与 html/htm）") String filename,
             @ToolParam(description = "给用户的产物说明（简短，说明这是什么，如“已生成动态子表配置对照表”）") String description,
             ToolContext toolContext) {
 

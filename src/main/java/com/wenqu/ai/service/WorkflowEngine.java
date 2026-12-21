@@ -207,7 +207,8 @@ public class WorkflowEngine {
                         en.getValue());
             }
             CompiledGraph compiled = graph.compile(CompileConfig.builder().recursionLimit(maxSteps).build());
-            log.info("[WORKFLOW] DSL 编译通过：{} 节点 / {} 边（maxSteps={}）", dsl.getNodes().size(), dsl.getEdges().size(), maxSteps);
+            log.info("[WORKFLOW] DSL 编译通过：{} 节点 / {} 边（maxSteps={}）", dsl.getNodes()
+                .size(), dsl.getEdges().size(), maxSteps);
             return compiled;
         } catch (BizException e) {
             throw e;
@@ -276,7 +277,8 @@ public class WorkflowEngine {
                             ctx.trace(n.getId(), n.getType(), "retrying", inputSnapshot, null,
                                     System.currentTimeMillis() - t0, startMs, null, null,
                                     "第 " + attempt + " 次失败，重试中（共 " + (attempts - 1) + " 次重试）："
-                                            + WorkflowRunCtx.abbreviate(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), 300));
+                                            + WorkflowRunCtx.abbreviate(e.getMessage() == null
+                                                    ? e.getClass().getSimpleName() : e.getMessage(), 300));
                         }
                         continue;
                     }
@@ -287,7 +289,8 @@ public class WorkflowEngine {
                 ctx.trace(n.getId(), n.getType(), "failed", inputSnapshot, null, ms, startMs, null, null,
                         attempts > 1 && last != null
                                 ? "重试 " + (attempts - 1) + " 次后仍失败：" + WorkflowRunCtx.abbreviate(
-                                        last.getMessage() == null ? last.getClass().getSimpleName() : last.getMessage(), 300)
+                                        last.getMessage() == null
+                                                ? last.getClass().getSimpleName() : last.getMessage(), 300)
                                 : (last == null ? null : last.getMessage()));
             }
             throw last instanceof RuntimeException re ? re : new IllegalStateException(last);
@@ -397,7 +400,8 @@ public class WorkflowEngine {
      * 一个绝对门不可能同时对两者成立；重排已实际执行时，未重排候选（超出重排区间的尾部）不得借融合门入场。
      * 两侧阈值都 ≤0 且重排未执行时原样返回（公开纯函数，供用例直接验证）。
      */
-    public static List<Hit> filterByMinScore(List<Hit> hits, double rerankGate, double fusionGate, boolean rerankActive) {
+    public static List<Hit> filterByMinScore(List<Hit> hits, double rerankGate, double fusionGate,
+        boolean rerankActive) {
         if (hits == null || hits.isEmpty()){ return hits; }
         if (rerankGate <= 0 && fusionGate <= 0 && !rerankActive){ return hits; }
         List<Hit> out = new ArrayList<>(hits.size());
@@ -454,7 +458,8 @@ public class WorkflowEngine {
                 try {
                     hit = WorkflowExpr.eval(expr, refs);
                 } catch (BizException e) {
-                    throw new BizException((isLoop ? "循环节点" : "条件节点") + "「" + n.getId() + "」分支「" + key + "」：" + e.getMessage());
+                    throw new BizException((isLoop ? "循环节点" : "条件节点")
+                        + "「" + n.getId() + "」分支「" + key + "」：" + e.getMessage());
                 }
                 if (hit) {
                     output.put("route", key);
@@ -546,7 +551,8 @@ public class WorkflowEngine {
             }
             String code = WorkflowNodeConfig.cfgStr(n, "code", true);
             int timeoutSeconds = WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", 60, 1, 300);
-            String file = "/tmp/wf_" + n.getId() + "_" + System.currentTimeMillis() + ("python".equals(lang) ? ".py" : ".js");
+            String file = "/tmp/wf_" + n.getId() + "_" + System.currentTimeMillis() + ("python"
+                .equals(lang) ? ".py" : ".js");
             String cmd = ("python".equals(lang) ? "python3 " : "node ") + file;
             // 上游数据注入：开始节点入参（裸键，如 question）+ 各节点输出（wf:<id>.<key>）序列化成 JSON，
             // 代码读 CODE_INPUTS_PATH；键口径与 {{}} 解析一致（start 取 ctx.inputs，其余取 state）。
@@ -600,7 +606,8 @@ public class WorkflowEngine {
             if (agent == null) {
                 throw new BizException("节点「" + n.getId() + "」智能体不存在或对当前用户不可见");
             }
-            int timeoutMs = withReplay(ctx, () -> Math.max(30_000, configService.getInt("workflow.subagentTimeoutMs", 3_600_000)));
+            int timeoutMs = withReplay(ctx,
+                    () -> Math.max(30_000, configService.getInt("workflow.subagentTimeoutMs", 3_600_000)));
             String sessionId = sessionService.createTempSession(ctx.uid);
             // 工作流挂工作区：运行期临时会话也归到该工作区（产物由 session 反推 project，跑完删会话不影响产物归属）
             if (ctx.projectId != null && !ctx.projectId.isBlank()) {
@@ -778,7 +785,8 @@ public class WorkflowEngine {
                 String name = parsed.filterName();
                 String content = withReplay(ctx, () -> {
                     var entry = skillRepository.resolveRef(
-                            io.agentscope.core.agent.RuntimeContext.builder().userId(ctx.uid).sessionId("workflow").build(),
+                            io.agentscope.core.agent.RuntimeContext.builder()
+                                .userId(ctx.uid).sessionId("workflow").build(),
                             "workflow", refText);
                     io.agentscope.core.skill.AgentSkill sk = entry == null ? null : entry.skill();
                     return sk == null ? null : sk.getSkillContent();

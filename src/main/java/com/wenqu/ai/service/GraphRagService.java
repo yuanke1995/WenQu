@@ -305,8 +305,10 @@ public class GraphRagService {
         int n = Math.min(Math.max(20, limit), 500);
         // 度数 = 实体在三元组中出现的次数（主语/客体两侧各记一次）
         Map<String, Integer> degree = new HashMap<>();
-        tripleMapper.subjectDegree(kbId).forEach(r -> degree.merge(str(r.get("entityId")), ((Number) r.get("cnt")).intValue(), Integer::sum));
-        tripleMapper.objectDegree(kbId).forEach(r -> degree.merge(str(r.get("entityId")), ((Number) r.get("cnt")).intValue(), Integer::sum));
+        tripleMapper.subjectDegree(kbId)
+            .forEach(r -> degree.merge(str(r.get("entityId")), ((Number) r.get("cnt")).intValue(), Integer::sum));
+        tripleMapper.objectDegree(kbId)
+            .forEach(r -> degree.merge(str(r.get("entityId")), ((Number) r.get("cnt")).intValue(), Integer::sum));
         // 前 N 实体（按度数降序；同名次保持稳定序，避免刷新后布局无谓抖动）
         List<String> topIds = degree.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
@@ -554,7 +556,9 @@ public class GraphRagService {
         int t = tripleMapper.delete(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getKbId, kbId));
         int e = entityMapper.delete(new LambdaQueryWrapper<GraphEntity>().eq(GraphEntity::getKbId, kbId));
         int x = extractMapper.delete(new LambdaQueryWrapper<GraphExtract>()
-                .inSql(GraphExtract::getDocId, "SELECT id FROM c_ai_document WHERE kb_id = '" + kbId.replace("'", "''") + "'"));
+                .inSql(GraphExtract::getDocId, "SELECT id FROM c_ai_document WHERE kb_id ="
+                        + "'"
+                    + "'"));
         log.info("[GRAPH] 清空图谱（{}）：三元组 {} / 实体 {} / 抽取记录 {}", kbId, t, e, x);
         return new GraphClearVo(t, e);
     }
@@ -604,7 +608,8 @@ public class GraphRagService {
         List<Knowledge> batch = new ArrayList<>();
         for (Knowledge chunk : chunks) {
             GraphExtract prev = account.get(chunk.getId());
-            if (prev != null && chunk.getContentHash() != null && chunk.getContentHash().equals(prev.getContentHash())) {
+            if (prev != null && chunk.getContentHash() != null && chunk.getContentHash()
+                .equals(prev.getContentHash())) {
                 continue;   // 哈希一致：已抽过，跳过（增量核心）
             }
             batch.add(chunk);
@@ -721,7 +726,8 @@ public class GraphRagService {
         int end = text.lastIndexOf(']');
         if (start < 0 || end <= start){ return out; }
         try {
-            List<Map<String, Object>> arr = JSON.parseArray(text.substring(start, end + 1), (Class<Map<String, Object>>) (Class) Map.class);
+            List<Map<String, Object>> arr = JSON.parseArray(text.substring(start, end + 1),
+                    (Class<Map<String, Object>>) (Class) Map.class);
             if (arr == null){ return out; }
             Map<Integer, Integer> perChunk = new HashMap<>();
             for (Map<String, Object> m : arr) {
@@ -731,7 +737,8 @@ public class GraphRagService {
                 String p = str(m.get("p"));
                 String o = str(m.get("o"));
                 if (s.isEmpty() || p.isEmpty() || o.isEmpty()){ continue; }
-                if (s.length() > MAX_ENTITY_CHARS || o.length() > MAX_ENTITY_CHARS || p.length() > MAX_PREDICATE_CHARS){ continue; }
+                if (s.length() > MAX_ENTITY_CHARS
+                    || o.length() > MAX_ENTITY_CHARS || p.length() > MAX_PREDICATE_CHARS){ continue; }
                 int used = perChunk.merge(chunkIndex, 1, Integer::sum);
                 if (used > maxPerChunk){ continue; }// 每块配额：超出的直接丢（成本闸）// 每块配额：超出的直接丢（成本闸）
                 out.add(new RawTriple(chunkIndex, s, canonicalType(str(m.get("st"))),
@@ -924,8 +931,10 @@ public class GraphRagService {
         // 三元组 → 源块（真实块），按「两端实体触发分最高值 × 0.9」衰减，去重、封顶
         List<GraphTriple> picked = triples.stream()
                 .sorted((a, b) -> Double.compare(
-                        Math.max(triggerEntityScore.getOrDefault(b.getSubjectId(), 0.0), triggerEntityScore.getOrDefault(b.getObjectId(), 0.0)),
-                        Math.max(triggerEntityScore.getOrDefault(a.getSubjectId(), 0.0), triggerEntityScore.getOrDefault(a.getObjectId(), 0.0))))
+                        Math.max(triggerEntityScore.getOrDefault(b.getSubjectId(), 0.0),
+                                triggerEntityScore.getOrDefault(b.getObjectId(), 0.0)),
+                        Math.max(triggerEntityScore.getOrDefault(a.getSubjectId(), 0.0),
+                                triggerEntityScore.getOrDefault(a.getObjectId(), 0.0))))
                 .limit(expandTopK * 2L)
                 .toList();
         Map<String, HybridRetrievalService.Hit> added = new LinkedHashMap<>();
@@ -944,7 +953,8 @@ public class GraphRagService {
         Map<String, String> allowedDocKb = allowedDocKbOf(chunkById.values(), f);
         for (GraphTriple t : picked) {
             if (added.size() >= expandTopK){ break; }
-            if (t.getChunkId() == null || existingKIds.contains(t.getChunkId()) || added.containsKey(t.getChunkId())){ continue; }
+            if (t.getChunkId() == null
+                || existingKIds.contains(t.getChunkId()) || added.containsKey(t.getChunkId())){ continue; }
             Knowledge chunk = chunkById.get(t.getChunkId());
             if (chunk == null || (chunk.getStatus() != null && chunk.getStatus() == 1)){ continue; }
             if (t.getKbId() != null && !scope.contains(t.getKbId())){ continue; }
@@ -956,7 +966,8 @@ public class GraphRagService {
             double score = origin * 0.9;
             List<String> images = List.of();
             try {
-                if (chunk.getImages() != null && !chunk.getImages().isBlank()){ images = JSON.parseArray(chunk.getImages(), String.class); }
+                if (chunk.getImages() != null && !chunk.getImages()
+                    .isBlank()){ images = JSON.parseArray(chunk.getImages(), String.class); }
             } catch (Exception ignored) {
             }
             // 归属库回填：分域门/重排收敛/引用展示都按命中块 kbId 取参数，缺失会被当成“无库归属”回落内置默认。

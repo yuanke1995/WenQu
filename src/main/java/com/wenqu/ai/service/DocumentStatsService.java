@@ -49,7 +49,8 @@ public class DocumentStatsService {
         record DocStat(long total, long active, long deprecated, long parsing, long failed) {}
         String defaultKbId = kbResolver.defaultKbId();
         Map<String, DocStat> byKb = new LinkedHashMap<>();
-        for (Map<String, Object> row : documentMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<AiDocument>()
+        for (Map<String,
+                Object> row : documentMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<AiDocument>()
                 .select("kb_id", "COUNT(*) AS total", "SUM(status=0) AS active", "SUM(status=1) AS deprecated",
                         "SUM(status=2) AS parsing", "SUM(status=3) AS failed")
                 .eq("deleted", 0)
@@ -70,7 +71,8 @@ public class DocumentStatsService {
         }
         Map<String, long[]> chunkByKb = new LinkedHashMap<>();
         long[] orphanChunks = new long[2]; // 真无归属：文档行已物理删除 / 手动块的 docId 为空
-        for (Map<String, Object> row : knowledgeMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Knowledge>()
+        for (Map<String,
+                Object> row : knowledgeMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Knowledge>()
                 .select("doc_id", "COUNT(*) AS total", "SUM(vector_id IS NULL OR vector_id='') AS no_vector")
                 .eq("deleted", 0)
                 .groupBy("doc_id"))) {

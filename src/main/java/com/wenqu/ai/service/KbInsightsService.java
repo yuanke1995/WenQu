@@ -212,7 +212,8 @@ public class KbInsightsService {
                     init.put("question", k);
                     init.put("count", 0L);
                     init.put("lastAt", log.getCreatedAt());
-                    init.put("reason", log.getHitDocIds() == null || log.getHitDocIds().isBlank() ? "no_result" : "low");
+                    init.put("reason", log.getHitDocIds() == null || log.getHitDocIds()
+                        .isBlank() ? "no_result" : "low");
                     return init;
                 });
                 u.put("count", lng(u.get("count")) + 1);
@@ -234,7 +235,8 @@ public class KbInsightsService {
                 init.put("question", k);
                 init.put("count", 0L);
                 init.put("lastAt", f.getCreateTime());
-                init.put("reason", f.getKnowledgeId() == null || f.getKnowledgeId().isBlank() ? "no_result" : "feedback");
+                init.put("reason", f.getKnowledgeId() == null || f.getKnowledgeId()
+                    .isBlank() ? "no_result" : "feedback");
                 return init;
             });
             u.put("count", lng(u.get("count")) + 1);

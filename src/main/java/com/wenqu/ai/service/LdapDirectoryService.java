@@ -98,7 +98,8 @@ public class LdapDirectoryService {
     // ==================== 组归属 ====================
 
     /** 用户 dn → 组名清单（memberOf 用户属性 与 组反查 两种形态取并集） */
-    private List<String> resolveGroups(LdapConfig c, LdapContext ctx, String userDn, Attributes attrs) throws NamingException {
+    private List<String> resolveGroups(LdapConfig c, LdapContext ctx, String userDn,
+        Attributes attrs) throws NamingException {
         List<String> out = new ArrayList<>();
         if (c.memberOfAttr() != null) {
             NamingEnumeration<?> vals = attrs.get(c.memberOfAttr()) == null

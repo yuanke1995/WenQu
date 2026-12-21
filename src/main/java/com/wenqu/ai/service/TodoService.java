@@ -48,7 +48,8 @@ public class TodoService {
     public record TodoItem(
             @ToolParam(description = "这一项要做的事：一句话、可验收的动作（如「核对共享范围的三种取值」），不要写成段落")
             String content,
-            @ToolParam(description = "状态：pending=还没开始，doing=正在做（同时只允许一项），done=已完成，failed=试过但放弃（还要重试就保持 doing，别急着标 failed）")
+            @ToolParam(description = "状态：pending=还没开始，doing=正在做（同时只允许一项），done=已完成，"
+                    + "failed=试过但放弃（还要重试就保持 doing，别急着标 failed）")
             String status) {
     }
 

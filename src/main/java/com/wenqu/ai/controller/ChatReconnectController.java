@@ -32,7 +32,8 @@ public class ChatReconnectController {
     @Permission("chat:use")
     @GetMapping("/chat/run")
     public ResultJson<ChatRunStatusVo> chatRunStatus(
-            @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+            @Parameter(description = "会话 ID")
+            @RequestParam("sessionId") String sessionId) {
         return webService.chatRunStatus(sessionId);
     }
 
@@ -46,7 +47,8 @@ public class ChatReconnectController {
     @Permission("chat:use")
     @GetMapping("/chat/resume")
     public SseEmitter resumeChatTurn(
-            @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId,
+            @Parameter(description = "会话 ID")
+            @RequestParam("sessionId") String sessionId,
             HttpServletRequest httpRequest) {
         return webService.resumeChatTurn(sessionId, httpRequest);
     }

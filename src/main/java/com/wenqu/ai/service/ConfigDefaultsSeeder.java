@@ -90,7 +90,8 @@ public class ConfigDefaultsSeeder {
         // 分块/解析/检索权重参数的全局槽位已整体退役（2026-11-14）：默认值只归知识库弹窗展示的
         // 内置常量（解析读点回落 AppProperties、检索走 KbRetrievalParamService 常量），
         // 库级覆盖照旧经线程局部覆盖层生效（它先于 DB/defaults，删种子不影响）
-        d.put("parse.embedRetryCount", String.valueOf(ConfigDefaults.PARSE_EMBED_RETRY_COUNT));                 // 向量化批次失败自动重试次数
+        d.put("parse.embedRetryCount", // 向量化批次失败自动重试次数
+                String.valueOf(ConfigDefaults.PARSE_EMBED_RETRY_COUNT));
         // 重排平台层已整体退役（2026-11-14）：rerank.enabled（总开关）/rerank.model（个人默认）/
         // rerank.platformRef（平台默认）/rerank.baseUrl（直连回落）/rerank.minHits/maxHits（窗口）
         // 都不再有全局槽位——重排模型与窗口归知识库检索设置（KbParamCodec），选了才重排；
@@ -115,7 +116,8 @@ public class ConfigDefaultsSeeder {
         // 关键词召回引擎（mysql=LIKE；meilisearch=外部索引，中文分词+相关度；index 只走 yml 不入库）
         d.put("keyword.engine", properties.getKeyword().getEngine());
         d.put("keyword.baseUrl", properties.getKeyword().getBaseUrl());
-        d.put("keyword.apiKey", properties.getKeyword().getApiKey());   // master key RSA 加密入库（设置页可改，改后客户端自动重建）；未配置时回退 env AI_MEILI_KEY
+        d.put("keyword.apiKey", properties.getKeyword() // master key RSA 加密入库（设置页可改，改后客户端自动重建）；未配置时回退 env AI_MEILI_KEY
+            .getApiKey());
         // 启动首轮对账：默认关闭。启动首轮没有不可替代的价值——
         // 虽然不烧额度，但多副本各跑一遍纯属无谓扫描（对账已由上面的周期任务覆盖）。
         // 解析行为参数
@@ -123,7 +125,8 @@ public class ConfigDefaultsSeeder {
         // 解析队列容量：排队满则上传直接拒（不再是"收下再丢解析任务"）
         // 单个解析任务总超时（超时中断线程；租约随后回收，崩溃也能自愈）
         // 任务租约时长(秒)；0=按 taskTimeoutMs+300 自动算
-        d.put("parse.embedConcurrency", String.valueOf(ConfigDefaults.PARSE_EMBED_CONCURRENCY));              // 向量化并发闸（多文档并行解析时防打爆 embedding 服务）
+        d.put("parse.embedConcurrency", // 向量化并发闸（多文档并行解析时防打爆 embedding 服务）
+                String.valueOf(ConfigDefaults.PARSE_EMBED_CONCURRENCY));
         // 版面引擎并发闸：自托管单实例服务一次只吃一份，默认守住 1
         d.put("parse.recoverStuckOnStartup", "true");      // 启动对账：复位崩溃残留的"解析中"文档（多副本部署应置 false）
         // QA 增强：解析时按块生成问答对并按问法向量化（消耗对话模型 token；需重解析生效）
@@ -165,9 +168,12 @@ public class ConfigDefaultsSeeder {
         // 清理/回收类任务的**共用节拍**：一个键统一控制所有清理任务的扫描间隔。
         d.put("cleanup.intervalMs", String.valueOf(ConfigDefaults.CLEANUP_INTERVAL_MS)); // 清理/回收共用节拍(ms，≤0=暂停全部清理任务)
         // 保留期三档：单位统一为「天」，≤0 = 不清理。
-        d.put("cleanup.tempFileRetentionDays", String.valueOf(ConfigDefaults.CLEANUP_TEMP_FILE_RETENTION_DAYS)); // 临时件保留天数（附件/临时目录/外溢原文/执行日志/聊天图片）
-        d.put("cleanup.recordRetentionDays", String.valueOf(ConfigDefaults.CLEANUP_RECORD_RETENTION_DAYS));       // 过程记录保留天数（会话/事件账本/访客/通知/工作流运行/旧日志）
-        d.put("cleanup.assetRetentionDays", String.valueOf(ConfigDefaults.CLEANUP_ASSET_RETENTION_DAYS));         // 用户资产保留天数（产物/会话日志归档）
+        d.put("cleanup.tempFileRetentionDays", // 临时件保留天数（附件/临时目录/外溢原文/执行日志/聊天图片）
+                String.valueOf(ConfigDefaults.CLEANUP_TEMP_FILE_RETENTION_DAYS));
+        d.put("cleanup.recordRetentionDays", // 过程记录保留天数（会话/事件账本/访客/通知/工作流运行/旧日志）
+                String.valueOf(ConfigDefaults.CLEANUP_RECORD_RETENTION_DAYS));
+        d.put("cleanup.assetRetentionDays", // 用户资产保留天数（产物/会话日志归档）
+                String.valueOf(ConfigDefaults.CLEANUP_ASSET_RETENTION_DAYS));
         // 安全与运维：系统巡检（报告落库后自动巡检、趋势与告警的旋钮都在这里）
         d.put("ops.checkupIntervalMs", String.valueOf(ConfigDefaults.OPS_CHECKUP_INTERVAL_MS)); // 自动巡检间隔(ms，≤0=暂停)
         d.put("ops.checkupRetentionDays", String.valueOf(ConfigDefaults.OPS_CHECKUP_RETENTION_DAYS)); // 巡检报告保留天数
@@ -189,8 +195,10 @@ public class ConfigDefaultsSeeder {
         // PDF 深度解析引擎：none=文本抽取+扫描件视觉兜底（默认）/ vision=整份逐页视觉OCR / pp_structure_v3 / mineru=外部版面解析服务（失败 fail-loud 不回落）
         d.put("parse.ocrPpUri", env("OCR_PP_STRUCTURE_URI", ""));       // PP-StructureV3 服务地址（环境变量；未配置则引擎 fail-loud）
         d.put("parse.ocrMineruUri", env("OCR_MINERU_URI", ""));         // MinerU 服务地址（环境变量；未配置则引擎 fail-loud）
-        d.put("parse.ocrMineruBackend", env("OCR_MINERU_BACKEND", "pipeline")); // pipeline=CPU 稳 / hybrid-auto-engine=本地 VLM 高精度
-        d.put("parse.ocrTimeoutMs", env("OCR_TIMEOUT_MS", String.valueOf(ConfigDefaults.PARSE_OCR_TIMEOUT_MS))); // 版面引擎单次调用超时(ms)
+        d.put("parse.ocrMineruBackend", // pipeline=CPU 稳 / hybrid-auto-engine=本地 VLM 高精度
+                env("OCR_MINERU_BACKEND", "pipeline"));
+        d.put("parse.ocrTimeoutMs", // 版面引擎单次调用超时(ms)
+                env("OCR_TIMEOUT_MS", String.valueOf(ConfigDefaults.PARSE_OCR_TIMEOUT_MS)));
         d.put("ratelimit.windowSeconds", "60");
         d.put("cache.docMetaTtlSeconds", "600");
         // 问渠工具总开关（只管理问渠注册的工具；AgentScope 原生文件/命令/记忆/技能由权限档位与各自配置控制）
@@ -242,7 +250,8 @@ public class ConfigDefaultsSeeder {
         // 会话目录根（执行器工作根下的相对路径）
         // 无工作区会话按用户级共享沙盒（热池/热复用）；默认关，保持会话级作用域
         // 启动时预热最近 N 个用户的沙盒（需 userScope=true；0=不预热）
-        d.put("sandbox.cleanupIntervalMs", String.valueOf(ConfigDefaults.SANDBOX_CLEANUP_INTERVAL_MS));             // 空闲回收扫描间隔（ms，≤0=暂停）
+        d.put("sandbox.cleanupIntervalMs", // 空闲回收扫描间隔（ms，≤0=暂停）
+                String.valueOf(ConfigDefaults.SANDBOX_CLEANUP_INTERVAL_MS));
         // 沙盒里的脚本要回调平台工具时的回程地址。容器各自挂在自己的 bridge 网络上，
         // 开发环境 host.docker.internal 可解析且能打到应用端口；生产拓扑不同，所以这项必须显式配置。
         // 留空 = 不提供子调用（run_code 会明确说"回调地址没配"，而不是让脚本每次都超时）。
@@ -270,7 +279,8 @@ public class ConfigDefaultsSeeder {
         // 默认 digest = 引入本档之前的行为逐字相同（只并行检索 + 一次短调用提炼要点，不跑工具循环）。
         // full 那一档才是"分支里真有一个完整智能体在跑"，按子智能体逐个开，代价是每支都等于一轮问答。
         // 平台默认档（子智能体没自己选时用它）
-        d.put("workflow.maxSteps", String.valueOf(ConfigDefaults.WORKFLOW_MAX_STEPS));                  // 工作流单次运行的最大图步数（StateGraph recursionLimit；循环回跳也受此闸）
+        d.put("workflow.maxSteps", // 工作流单次运行的最大图步数（StateGraph recursionLimit；循环回跳也受此闸）
+                String.valueOf(ConfigDefaults.WORKFLOW_MAX_STEPS));
         // 工作流子智能体节点等待回答的超时（ms，下限 30s）
         // 工作流单次运行硬超时（秒，0=不限制；超时按 timeout 终态收口，防长管线占死执行线程）
         // 工作流事件触发总闸（kb.docIndexed 源；异常时一键停用，不用改代码/重启）
@@ -288,7 +298,8 @@ public class ConfigDefaultsSeeder {
         // 邮件深链基址（空=邮件不带「去处理」按钮）
         // Web Push 总闸：站内通知同时推到浏览器系统级通知（还需 env 里有 VAPID 密钥对，缺钥时这条开了也不动）
         // 异步运行并发上限（派发池 core=max；保存即生效，池已建时直接调大小）
-        d.put("workflow.runQueueCapacity", String.valueOf(ConfigDefaults.WORKFLOW_RUN_QUEUE_CAPACITY));          // 异步运行排队容量（队列满即拒绝，fail-loud 不无限堆积；入队前现读，保存即生效）
+        d.put("workflow.runQueueCapacity", // 异步运行排队容量（队列满即拒绝，fail-loud 不无限堆积；入队前现读，保存即生效）
+                String.valueOf(ConfigDefaults.WORKFLOW_RUN_QUEUE_CAPACITY));
         // Trace 线上采样间隔（ms，默认每日；≤0 暂停）
         // 会话事件账本：每轮结构过程按写入顺序留痕（默认开；关掉后一行不写，问答行为不变）
         d.put("trace.turnIdBackfill", "false");             // 一次性补账开关：默认关（开着等于每次重启都扫一遍历史消息）

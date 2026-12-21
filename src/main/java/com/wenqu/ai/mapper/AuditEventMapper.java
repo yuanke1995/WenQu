@@ -23,7 +23,6 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
             + "where replica = #{replica} and seq > #{afterSeq} order by seq asc limit #{limit}")
     List<AuditEvent> chainAfter(@Param("replica") String replica, @Param("afterSeq") long afterSeq,
                                 @Param("limit") int limit);
-
     /** 链尾哈希（重启后续链用；null=该副本还没有事件） */
     @Select("select row_hash from c_ai_audit_event where replica = #{replica} order by seq desc limit 1")
     String tailHash(@Param("replica") String replica);
@@ -45,7 +44,9 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
             + "<if test='actor != null'>AND actor_uid = #{actor}</if>"
             + "<if test='target != null'>AND target_id = #{target}</if>"
             + "<if test='action != null'>AND action = #{action}</if>"
-            + "<if test='keyword != null'>AND (action like concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
+
+                            + "<if test='keyword != null'>AND (action like"
+                                    + "concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
             + "<if test='tenantId != null'>AND tenant_id = #{tenantId}</if>"
             + "</where> order by ts desc, id desc limit #{offset}, #{limit}</script>")
     List<Map<String, Object>> query(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
@@ -53,7 +54,6 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
                                     @Param("action") String action,
                                     @Param("keyword") String keyword, @Param("tenantId") String tenantId,
                                     @Param("offset") int offset, @Param("limit") int limit);
-
     /** 同上条件的总数（分页与导出前确认量级） */
     @Select("<script>select count(*) from c_ai_audit_event "
             + "<where>"
@@ -62,14 +62,15 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
             + "<if test='actor != null'>AND actor_uid = #{actor}</if>"
             + "<if test='target != null'>AND target_id = #{target}</if>"
             + "<if test='action != null'>AND action = #{action}</if>"
-            + "<if test='keyword != null'>AND (action like concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
+
+                            + "<if test='keyword != null'>AND (action like"
+                                    + "concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
             + "<if test='tenantId != null'>AND tenant_id = #{tenantId}</if>"
             + "</where></script>")
     long countQuery(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
                     @Param("actor") String actor, @Param("target") String target,
                     @Param("action") String action,
                     @Param("keyword") String keyword, @Param("tenantId") String tenantId);
-
     /** 出现过的动作名（导出/查询页的下拉选项，量级=动作数） */
     @Select("select distinct action from c_ai_audit_event order by action")
     List<String> distinctActions();

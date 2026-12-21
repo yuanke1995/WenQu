@@ -73,9 +73,12 @@ public class AgentxToolCardBuilder {
     /** 入参/输出/子问答：按字符串下发（与落库同形），超长折预览。 */
     private void payload(StringBuilder sb, String args, String result, java.util.Map<String, Object> subChat) {
         if (args != null && !args.isBlank()) {
-            sb.append(",\"args\":").append(com.alibaba.fastjson2.JSON.toJSONString(AgentxTurnRecording.toolArgsForDisplay(args)));
+            sb.append(",\"args\":")
+                .append(com.alibaba.fastjson2.JSON.toJSONString(AgentxTurnRecording.toolArgsForDisplay(args)));
         }
-        if (result != null && !result.isBlank()){ sb.append(",\"result\":").append(com.alibaba.fastjson2.JSON.toJSONString(result)); }
-        if (subChat != null && !subChat.isEmpty()){ sb.append(",\"subChat\":").append(com.alibaba.fastjson2.JSON.toJSONString(subChat)); }
+        if (result != null && !result.isBlank()){ sb.append(",\"result\":")
+            .append(com.alibaba.fastjson2.JSON.toJSONString(result)); }
+        if (subChat != null && !subChat.isEmpty()){ sb.append(",\"subChat\":")
+            .append(com.alibaba.fastjson2.JSON.toJSONString(subChat)); }
     }
 }

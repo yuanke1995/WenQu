@@ -922,7 +922,8 @@ public class ModelRegistryService {
             desired.add(ModelEntryMapper.of(providerId, item, this::reasoningLevelsOf));
         }
         // 全量同步：模型登记是纯配置数据且量小，顺序写即可；整体包在事务里，中途失败全量回滚
-        for (ModelInfo mi : modelMapper.selectList(new LambdaQueryWrapper<ModelInfo>().eq(ModelInfo::getProviderId, providerId))) {
+        for (ModelInfo mi : modelMapper.selectList(new LambdaQueryWrapper<ModelInfo>()
+            .eq(ModelInfo::getProviderId, providerId))) {
             boolean keep = desired.stream().anyMatch(d -> d.getModelId().equals(mi.getModelId()));
             if (!keep){ modelMapper.deleteById(mi.getId()); }
         }
@@ -1019,7 +1020,8 @@ public class ModelRegistryService {
     public static String guessType(String modelId) {
         String m = (modelId == null ? "" : modelId).toLowerCase();
         if (m.contains("rerank") || m.contains("ranker")){ return TYPE_RERANK; }
-        if (m.contains("embed") || m.startsWith("bge-") || m.startsWith("gte-") || m.contains("/embedding")){ return TYPE_EMBEDDING; }
+        if (m.contains("embed")
+            || m.startsWith("bge-") || m.startsWith("gte-") || m.contains("/embedding")){ return TYPE_EMBEDDING; }
         if (m.contains("ocr")){ return TYPE_OCR; }
         if (m.contains("vision") || m.contains("llava") || m.contains("internvl") || m.contains("qvq")
                 || VL_TOKEN.matcher(m).find()) { return TYPE_VISION; }

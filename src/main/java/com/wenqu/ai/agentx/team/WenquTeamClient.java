@@ -171,7 +171,8 @@ public class WenquTeamClient implements TeamClient {
                     if (list != null) {
                         for (TeamMessage m : list) {
                             publishMessage(teamName, m);
-                            if (members != null && m.to() != null && !m.to().isBlank()){ members.wake(teamName, m.to(), m.content()); }
+                            if (members != null && m.to() != null && !m.to()
+                                .isBlank()){ members.wake(teamName, m.to(), m.content()); }
                         }
                     }
                 });

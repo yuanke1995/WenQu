@@ -300,7 +300,8 @@ public class McpServerService {
                 () -> askPlatformBody(key, ctx, call));
     }
 
-    private McpSchema.CallToolResult askPlatformBody(ApiKey key, McpTransportContext ctx, McpSchema.CallToolRequest call) {
+    private McpSchema.CallToolResult askPlatformBody(ApiKey key, McpTransportContext ctx,
+        McpSchema.CallToolRequest call) {
         Map<String, Object> args = argsOf(call);
         String question = text(args.get("question"));
         if (question.isEmpty()){ return toolError("参数 question 不能为空"); }
@@ -710,7 +711,8 @@ public class McpServerService {
      * 以 Key 所属用户的身份执行：装载 RequestUser（检索可见性、智能体可读性都读它）
      * 并在结束时清理——MCP 请求跑在池化线程上，不清会污染下一次请求。
      */
-    private McpSchema.CallToolResult withIdentity(ApiKey key, java.util.function.Supplier<McpSchema.CallToolResult> body) {
+    private McpSchema.CallToolResult withIdentity(ApiKey key,
+        java.util.function.Supplier<McpSchema.CallToolResult> body) {
         if (key == null || key.getCreatedBy() == null || key.getCreatedBy().isBlank()) {
             return toolError("凭据缺失或 Key 无归属用户");
         }

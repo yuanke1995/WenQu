@@ -34,7 +34,8 @@ public class MailWebService {
         if (email == null || email.isBlank()) {
             return ResultJson.error("当前账号还没有配置邮箱地址，请先在成员管理里补上你的邮箱");
         }
-        String html = "<div style=\"font-family:-apple-system,'PingFang SC',sans-serif;font-size:13px;line-height:1.8\">"
+        String html = "<div style=\"font-family:-apple-system,'PingFang"
+                + "SC',sans-serif;font-size:13px;line-height:1.8\">"
                 + "<p>这是一封来自问渠的测试邮件。</p>"
                 + "<p>收到它说明 SMTP 配置可用。此后平台产生的待处理与失败类通知，会按个人设置 → 通知偏好里的勾选投递到该邮箱。</p>"
                 + "</div>";

@@ -147,7 +147,8 @@ public class AuthService {
         // 所属租户被平台停用 → 拒（判据与 SSO/SCIM/目录同步共用 TenantService.isActive，见手册「停用只挡登录」）。
         // 放在口令校验<b>之后</b>：口令不对的人只该听到「账号或密码不正确」，不该被告知「这家租户还在平台上」。
         tenantService.requireActive(user.getTenantId());
-        boolean lockDirty = (user.getLoginFailCount() != null && user.getLoginFailCount() > 0) || user.getLockedUntil() != null;
+        boolean lockDirty = (user.getLoginFailCount() != null
+            && user.getLoginFailCount() > 0) || user.getLockedUntil() != null;
         if (lockDirty) {
             user.setLoginFailCount(0);
             user.setLockedUntil(null);
@@ -296,7 +297,8 @@ public class AuthService {
         if (count >= max) {
             user.setLoginFailCount(0);
             user.setLockedUntil(LocalDateTime.now().plusMinutes(properties.getAuth().getLockMinutes()));
-            log.warn("[AUTH] 账号 {} 连续登录失败达 {} 次，已锁定 {} 分钟", user.getUid(), max, properties.getAuth().getLockMinutes());
+            log.warn("[AUTH] 账号 {} 连续登录失败达 {} 次，已锁定 {} 分钟",
+                    user.getUid(), max, properties.getAuth().getLockMinutes());
         } else {
             user.setLoginFailCount(count);
         }

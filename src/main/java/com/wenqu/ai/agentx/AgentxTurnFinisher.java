@@ -54,7 +54,8 @@ public class AgentxTurnFinisher {
                        long startedAtMs, long humanWaitMs, long prepMs,
                        AgentSession session, int historyBefore, String turnId,
                        Map<String, Object> planRecord, String recoveredNote) {
-        AgentxTurnDraft c = new AgentxTurnDraft(cmd, channel, pool, route, modelRef, contextWindow, answer, recording, userMessageId,
+        AgentxTurnDraft c = new AgentxTurnDraft(cmd, channel, pool, route, modelRef, contextWindow, answer,
+                recording, userMessageId,
                 stopped, timedOut, budget, stalled, awaiting, startedAtMs, humanWaitMs, prepMs, session,
                 historyBefore, turnId, planRecord, recoveredNote);
         settleBody(c);

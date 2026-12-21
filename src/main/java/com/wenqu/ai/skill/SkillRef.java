@@ -56,7 +56,8 @@ public final class SkillRef {
         if (raw == null || raw.isBlank()){ throw new BizException("技能引用不能为空"); }
         String ref = raw.trim();
         if (ref.startsWith(WenquSkillRepository.SOURCE_BUILTIN + ":")) {
-            return new SkillRef(WenquSkillRepository.SOURCE_BUILTIN, null, name(ref.substring("builtin:".length())), true);
+            return new SkillRef(WenquSkillRepository.SOURCE_BUILTIN, null, name(ref.substring("builtin:"
+                .length())), true);
         }
         if (ref.startsWith(WenquSkillRepository.SOURCE_USER + ":")) {
             return colonScoped(WenquSkillRepository.SOURCE_USER, ref.substring("user:".length()), true);

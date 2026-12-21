@@ -337,7 +337,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     private static byte[] normalizeReadContent(SandboxRuntimeClient.SandboxReadFileResult result) {
         if (result.content() == null){ return new byte[0]; }
-        if ("base64".equalsIgnoreCase(result.encoding())){ return java.util.Base64.getDecoder().decode(result.content()); }
+        if ("base64".equalsIgnoreCase(result.encoding())){ return java.util.Base64.getDecoder()
+            .decode(result.content()); }
         return result.content();
     }
 
@@ -764,7 +765,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         try {
             normalized = normalizePath(path == null ? "/" : path);
         } catch (RuntimeException exc) {
-            return new GrepResult(null, "Invalid path '" + (path == null ? "/" : path) + "': " + exc.getMessage(), false);
+            return new GrepResult(null, "Invalid path '" + (path == null ? "/" : path)
+                + "': " + exc.getMessage(), false);
         }
         List<String> searchPaths = readableSearchPaths(normalized);
         if (searchPaths.isEmpty()) {

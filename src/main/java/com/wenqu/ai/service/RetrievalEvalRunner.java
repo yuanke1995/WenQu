@@ -279,7 +279,8 @@ public class RetrievalEvalRunner {
                         .filter(c -> {
                             RetrievalEvalCase source = caseById.get(c.id());
                             return source == null || "answerable_in_scope".equals(
-                                    source.getAnswerability() == null ? "answerable_in_scope" : source.getAnswerability());
+                                    source.getAnswerability() == null
+                                            ? "answerable_in_scope" : source.getAnswerability());
                         })
                         .toList();
                 summary.put("metrics", exec.result().metrics());
@@ -313,7 +314,8 @@ public class RetrievalEvalRunner {
 
         RetrievalEvalRun update = runMapper.selectById(run.getId());
         if (update == null){ return; }
-        update.setStatus(cancelled ? "cancelled" : (anySuccess ? (timedOut.isEmpty() ? "succeeded" : "partial") : "failed"));
+        update.setStatus(cancelled ? "cancelled"
+                : (anySuccess ? (timedOut.isEmpty() ? "succeeded" : "partial") : "failed"));
         update.setDone(ctx.done.get());
         update.setTotal(ctx.total);
         update.setElapsedMs(System.currentTimeMillis() - start);

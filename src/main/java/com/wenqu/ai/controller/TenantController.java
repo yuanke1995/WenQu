@@ -84,7 +84,10 @@ public class TenantController {
 
     @Operation(summary = "开通租户",
             description = "{\"id\":\"标识（小写字母数字-_，2-32 位，直接作为数据归属标识）\",\"name\":\"显示名\","
-                    + "\"contact\":\"联系人\",\"note\":\"备注\",\"plan\":\"trial|standard|dedicated\",\"domain\":\"company.com\"}。"
+
+
+
+                                            + "\"contact\":\"联系人\",\"note\":\"备注\",\"plan\":\"trial|standard|dedicated\",\"domain\":\"company.com\"}。"
                     + "新租户初始为空：成员要从「成员管理」里把账号归属改过来")
     @Permission("tenant:manage")
     @PostMapping
@@ -198,7 +201,8 @@ public class TenantController {
         return adminService.usage(id, request);
     }
 
-    @Operation(summary = "更新租户套餐与企业域名", description = "{\"plan\":\"trial|standard|dedicated\",\"domain\":\"company.com\"}；仅平台级")
+    @Operation(summary = "更新租户套餐与企业域名",
+            description = "{\"plan\":\"trial|standard|dedicated\",\"domain\":\"company.com\"}；仅平台级")
     @Permission("tenant:manage")
     @PostMapping("/{id}/plan")
     @EnterpriseOnly
@@ -219,7 +223,8 @@ public class TenantController {
     @Permission("tenant:manage")
     @PostMapping("/auto-approve")
     @EnterpriseOnly
-    public ResultJson<TenantAutoApproveVo> saveAutoApprove(@RequestBody TenantManageRequest body, HttpServletRequest request) {
+    public ResultJson<TenantAutoApproveVo> saveAutoApprove(@RequestBody TenantManageRequest body,
+        HttpServletRequest request) {
         return adminService.saveAutoApprove(body, request);
     }
 

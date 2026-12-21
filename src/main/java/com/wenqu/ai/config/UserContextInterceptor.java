@@ -73,7 +73,8 @@ public class UserContextInterceptor implements HandlerInterceptor {
     }
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response,
+        Object handler) throws Exception {
         // 先清上一请求可能遗留的身份（preHandle 返回 false 时 afterCompletion 不一定执行，线程池会复用线程）
         RequestUser.clear();
         com.wenqu.ai.util.TenantContext.clear();
@@ -124,16 +125,16 @@ public class UserContextInterceptor implements HandlerInterceptor {
             RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
             // 租户绑定：与身份同处装载，行级过滤由 WenquTenantLineHandler 拼在 SQL 上。
             // 空归属按 default 处理（存量行加列时由数据库默认值回填，不该出现空，出现也不能变成「看全部」）
-            com.wenqu.ai.util.TenantContext.bind(
-                    u.getTenantId() == null || u.getTenantId().isBlank()
-                            ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId());
+            com.wenqu.ai.util.TenantContext.bind(u.getTenantId() == null || u.getTenantId().isBlank()
+                    ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId());
             return true;
         }
         // 无令牌：先看是不是服务账号通道（非人类身份），再看 API Key，都不是才落 SYSTEM。
         // 服务账号的判定口径与人类用户完全一致（角色绑在 c_ai_user_role，uid=svc:{id}）——
         // 差异只在「凭据是长期机器令牌、不在 c_ai_user 表、不能登录网页」。
         String svcToken = request.getHeader("X-Service-Token");
-        if (svcToken != null && !svcToken.isBlank() && com.wenqu.ai.service.ServiceAccountService.isServiceToken(svcToken)) {
+        if (svcToken != null
+            && !svcToken.isBlank() && com.wenqu.ai.service.ServiceAccountService.isServiceToken(svcToken)) {
             com.wenqu.ai.model.ServiceAccount acc = serviceAccountService.verify(svcToken);
             if (acc == null){ return reject(response, "服务账号令牌无效、已停用或已过期"); }
             String svcUid = com.wenqu.ai.service.ServiceAccountService.uidOf(acc);
@@ -171,9 +172,8 @@ public class UserContextInterceptor implements HandlerInterceptor {
                 request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                 request.setAttribute(ATTR_API_KEY_UID, u.getUid());
                 RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
-                com.wenqu.ai.util.TenantContext.bind(
-                        u.getTenantId() == null || u.getTenantId().isBlank()
-                                ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId());
+                com.wenqu.ai.util.TenantContext.bind(u.getTenantId() == null || u.getTenantId().isBlank()
+                        ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId());
                 return true;
             }
             // Bearer 形态的 Key 无效就是明确的 401，不落到 SYSTEM 再让登录门禁给一句「请先登录」
@@ -189,7 +189,8 @@ public class UserContextInterceptor implements HandlerInterceptor {
     }
 
     @Override
-    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
+        Exception ex) {
         RequestUser.clear();
         com.wenqu.ai.util.TenantContext.clear();
     }

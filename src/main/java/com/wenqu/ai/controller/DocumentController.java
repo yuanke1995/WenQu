@@ -60,15 +60,22 @@ public class DocumentController {
     private final DocumentBatchService batchService;
     private final DocumentAdminService adminService;
 
-    @Operation(summary = "上传文档", description = "上传单个文档（docx/pdf/xlsx/ppt/pptx/txt/md/csv），异步解析，返回文档 ID 和解析状态；按用户限频（ratelimit.uploadPerMinute）。visionRef 可选：文档级视觉模型覆盖（引用 {providerId}/{modelId}），对该文档所有图片理解生效；空=跟随知识库")
+    @Operation(summary = "上传文档", description = "上传单个文档（docx/pdf/xlsx/ppt/pptx/txt/md/csv），"
+                    + "异步解析，返回文档 ID 和解析状态；按用户限频（ratelimit.uploadPerMinute）。visionRef"
+                            + " 可选：文档级视觉模型覆盖（引用 {providerId}/{modelId}），对该文档所有图片理解生效；空=跟随知识库")
     @Permission("document:write")
     @PostMapping("/upload")
     public ResultJson<DocumentRowVo> upload(
-            @Parameter(description = "文档文件") @RequestParam("file") MultipartFile file,
-            @Parameter(description = "文档描述（可选）") @RequestParam(value = "description", required = false) String description,
-            @Parameter(description = "目标知识库（可选；空=默认知识库）") @RequestParam(value = "kbId", required = false) String kbId,
-            @Parameter(description = "文档级视觉模型覆盖（可选；空=跟随知识库）") @RequestParam(value = "visionRef", required = false) String visionRef,
-            @Parameter(description = "同名新版本确认覆盖") @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
+            @Parameter(description = "文档文件")
+            @RequestParam("file") MultipartFile file,
+            @Parameter(description = "文档描述（可选）")
+            @RequestParam(value = "description", required = false) String description,
+            @Parameter(description = "目标知识库（可选；空=默认知识库）")
+            @RequestParam(value = "kbId", required = false) String kbId,
+            @Parameter(description = "文档级视觉模型覆盖（可选；空=跟随知识库）")
+            @RequestParam(value = "visionRef", required = false) String visionRef,
+            @Parameter(description = "同名新版本确认覆盖")
+            @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
             HttpServletRequest httpRequest) throws Exception {
         return uploadService.upload(file, new DocumentUploadRequest(description, kbId, visionRef, force), httpRequest);
     }
@@ -78,22 +85,31 @@ public class DocumentController {
     @Permission("document:write")
     @PostMapping("/import-url")
     public ResultJson<DocumentRowVo> importUrl(
-            @Parameter(description = "网页 URL") @RequestParam("url") String url,
-            @Parameter(description = "文档描述（可选）") @RequestParam(value = "description", required = false) String description,
-            @Parameter(description = "目标知识库（可选；空=默认知识库）") @RequestParam(value = "kbId", required = false) String kbId,
+            @Parameter(description = "网页 URL")
+            @RequestParam("url") String url,
+            @Parameter(description = "文档描述（可选）")
+            @RequestParam(value = "description", required = false) String description,
+            @Parameter(description = "目标知识库（可选；空=默认知识库）")
+            @RequestParam(value = "kbId", required = false) String kbId,
             HttpServletRequest httpRequest) throws Exception {
         return uploadService.importUrl(url, new DocumentUploadRequest(description, kbId, null, false), httpRequest);
     }
 
-    @Operation(summary = "批量上传文档", description = "批量上传多个文档，逐个提交异步解析，返回每个文件的上传结果；按用户限频（ratelimit.uploadPerMinute）。visionRef 可选：文档级视觉模型覆盖（应用到所有文件；空=跟随知识库）")
+    @Operation(summary = "批量上传文档", description = "批量上传多个文档，逐个提交异步解析，返回每个文件的上传结果；"
+            + "按用户限频（ratelimit.uploadPerMinute）。visionRef 可选：文档级视觉模型覆盖（应用到所有文件；空=跟随知识库）")
     @Permission("document:write")
     @PostMapping("/upload/batch")
     public ResultJson<List<RecycleBatchItemVo>> uploadBatch(
-            @Parameter(description = "文档文件列表") @RequestParam("file") MultipartFile[] files,
-            @Parameter(description = "批量描述（可选，应用到所有文件）") @RequestParam(value = "description", required = false) String description,
-            @Parameter(description = "目标知识库（可选；空=默认知识库）") @RequestParam(value = "kbId", required = false) String kbId,
-            @Parameter(description = "文档级视觉模型覆盖（可选，应用到所有文件；空=跟随知识库）") @RequestParam(value = "visionRef", required = false) String visionRef,
-            @Parameter(description = "同名新版本确认覆盖") @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
+            @Parameter(description = "文档文件列表")
+            @RequestParam("file") MultipartFile[] files,
+            @Parameter(description = "批量描述（可选，应用到所有文件）")
+            @RequestParam(value = "description", required = false) String description,
+            @Parameter(description = "目标知识库（可选；空=默认知识库）")
+            @RequestParam(value = "kbId", required = false) String kbId,
+            @Parameter(description = "文档级视觉模型覆盖（可选，应用到所有文件；"
+                    + "空=跟随知识库）") @RequestParam(value = "visionRef", required = false) String visionRef,
+            @Parameter(description = "同名新版本确认覆盖")
+            @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
             HttpServletRequest httpRequest) {
         return uploadService.uploadBatch(files, new DocumentUploadRequest(description, kbId, visionRef, force),
                 httpRequest);
@@ -120,7 +136,8 @@ public class DocumentController {
     @Permission("document:write")
     @DeleteMapping("/queue/task/{taskId}")
     public ResultJson<Integer> deleteTask(
-            @Parameter(description = "解析任务 ID") @PathVariable("taskId") String taskId) {
+            @Parameter(description = "解析任务 ID")
+            @PathVariable("taskId") String taskId) {
         return commandService.deleteTask(taskId);
     }
 
@@ -137,7 +154,8 @@ public class DocumentController {
     @Permission("document:read")
     @GetMapping("/{id}/source")
     public ResponseEntity<Resource> downloadSource(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id) {
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id) {
         return queryService.downloadSource(id);
     }
 
@@ -145,7 +163,8 @@ public class DocumentController {
     @Permission("document:delete")
     @DeleteMapping("/{id}")
     public ResultJson<String> delete(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id,
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id,
             HttpServletRequest httpRequest) {
         return commandService.delete(id);
     }
@@ -183,16 +202,16 @@ public class DocumentController {
     @Operation(summary = "批量恢复", description = "从回收站批量恢复（{ids:[...]}）；逐个校验管理权与同名/所属库冲突，失败项跳过并回传原因")
     @Permission("document:restore")
     @PostMapping("/recycle/batch/restore")
-    public ResultJson<List<RecycleBatchItemVo>> batchRestore(@Parameter(description = "{\"ids\": [\"docId1\", \"docId2\"]}")
-                                   @RequestBody DocumentIdsRequest body) {
+    public ResultJson<List<RecycleBatchItemVo>> batchRestore(
+            @Parameter(description = "{\"ids\": [\"docId1\", \"docId2\"]}") @RequestBody DocumentIdsRequest body) {
         return batchService.batchRestore(body);
     }
 
     @Operation(summary = "批量彻底删除", description = "批量物理清除回收站文档（{ids:[...]}）；仅接受回收站行，生效文档不会被本接口删除")
     @Permission("document:delete")
     @PostMapping("/recycle/batch/purge")
-    public ResultJson<List<RecycleBatchItemVo>> batchPurge(@Parameter(description = "{\"ids\": [\"docId1\", \"docId2\"]}")
-                                 @RequestBody DocumentIdsRequest body) {
+    public ResultJson<List<RecycleBatchItemVo>> batchPurge(
+            @Parameter(description = "{\"ids\": [\"docId1\", \"docId2\"]}") @RequestBody DocumentIdsRequest body) {
         return batchService.batchPurge(body);
     }
 
@@ -200,7 +219,8 @@ public class DocumentController {
     @Permission("document:write")
     @PutMapping("/{id}/status")
     public ResultJson<String> updateStatus(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id,
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id,
             @Valid @RequestBody DocumentStatusRequest body) {
         return commandService.updateStatus(id, body);
     }
@@ -209,7 +229,8 @@ public class DocumentController {
     @Permission("document:write")
     @PostMapping("/{id}/reparse")
     public ResultJson<String> reparse(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id) {
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id) {
         return commandService.reparse(id);
     }
 
@@ -218,9 +239,12 @@ public class DocumentController {
     @Permission("document:write")
     @PutMapping("/{id}/refresh-config")
     public ResultJson<String> refreshConfig(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id,
-            @Parameter(description = "autoRefresh: 0/1") @RequestParam("autoRefresh") int autoRefresh,
-            @Parameter(description = "refreshCron（5段，开启时必填）") @RequestParam(value = "refreshCron", required = false) String refreshCron) {
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id,
+            @Parameter(description = "autoRefresh: 0/1")
+            @RequestParam("autoRefresh") int autoRefresh,
+            @Parameter(description = "refreshCron（5段，开启时必填）")
+            @RequestParam(value = "refreshCron", required = false) String refreshCron) {
         return commandService.refreshConfig(id, autoRefresh, refreshCron);
     }
 
@@ -228,7 +252,8 @@ public class DocumentController {
     @Permission("document:write")
     @PostMapping("/{id}/backfill-descriptions")
     public ResultJson<String> backfillDescriptions(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id) {
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id) {
         return commandService.backfillDescriptions(id);
     }
 
@@ -237,8 +262,10 @@ public class DocumentController {
     @Permission("document:write")
     @PutMapping("/{id}/tags")
     public ResultJson<String> setTags(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id,
-            @Parameter(description = "逗号分隔标签，空串=清空") @RequestParam("tags") String tags) {
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id,
+            @Parameter(description = "逗号分隔标签，空串=清空")
+            @RequestParam("tags") String tags) {
         return commandService.setTags(id, tags);
     }
 
@@ -291,7 +318,8 @@ public class DocumentController {
     @Permission("document:admin")
     @GetMapping("/vector-diagnose")
     public ResultJson<Map<String, Object>> vectorDiagnose(
-            @Parameter(description = "知识库 ID") @RequestParam("kbId") String kbId) {
+            @Parameter(description = "知识库 ID")
+            @RequestParam("kbId") String kbId) {
         return adminService.vectorDiagnose(kbId);
     }
 
@@ -300,7 +328,8 @@ public class DocumentController {
     @Permission("document:admin")
     @PostMapping("/rebuild-kb")
     public ResultJson<String> rebuildKb(
-            @Parameter(description = "知识库 ID") @RequestParam("kbId") String kbId) {
+            @Parameter(description = "知识库 ID")
+            @RequestParam("kbId") String kbId) {
         return adminService.rebuildKb(kbId);
     }
 
@@ -308,7 +337,8 @@ public class DocumentController {
     @Permission("document:read")
     @GetMapping("/{id}/versions")
     public ResultJson<List<DocumentVersionVo>> versions(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id) {
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id) {
         return queryService.versions(id);
     }
 
@@ -316,8 +346,10 @@ public class DocumentController {
     @Permission("document:admin")
     @PostMapping("/{id}/rollback")
     public ResultJson<String> rollback(
-            @Parameter(description = "文档 ID") @PathVariable("id") String id,
-            @Parameter(description = "{\"version\": 2}") @Valid @RequestBody DocumentRollbackRequest body,
+            @Parameter(description = "文档 ID")
+            @PathVariable("id") String id,
+            @Parameter(description = "{\"version\": 2}")
+            @Valid @RequestBody DocumentRollbackRequest body,
             HttpServletRequest httpRequest) {
         return commandService.rollback(id, body);
     }

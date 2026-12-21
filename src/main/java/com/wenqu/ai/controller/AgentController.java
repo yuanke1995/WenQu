@@ -112,18 +112,23 @@ public class AgentController {
     }
 
     @Operation(summary = "HTTP 工具集导入预览", description = "body: {spec}（OpenAPI 3.x 的 JSON/YAML 文本）→"
-            + " {suggestedName, suggestedBaseUrl, ops:[{operationId,method,path,summary,hasBody,params,inputSchema}], warnings}")
+                            + " {suggestedName, suggestedBaseUrl,"
+                            + " ops:[{operationId,method,path,summary,hasBody,params,inputSchema}], warnings}")
     @Permission("agent:write")
     @PostMapping("/http-tools/preview")
     public ResultJson<AgentPreviewHttpToolsVo> previewHttpTools(@RequestBody AgentPreviewHttpToolsRequest body) {
         return commandService.previewHttpTools(body);
     }
 
-    @Operation(summary = "新建智能体", description = "body 字段：name(必填)/icon(图标：wenqu=问渠品牌标（内置「问渠」专属，其它智能体不可用）/ emoji 字符，省略=默认展示)/"
+    @Operation(summary = "新建智能体", description = "body 字段：name(必填)/icon(图标：wenqu=问渠品牌标（内置「问渠」专属，其它智能体不可用）/"
+            + "emoji 字符，省略=默认展示)/"
             + "description/model/systemPrompt/knowledgeScope/knowledgeBaseIds/knowledgeTags/"
             + "knowledgeFilter(检索文档条件 JSON：{\"fileTypes\":[\"pdf\"],\"updatedWithinDays\":90}，空=不限)/"
             + "toolKnowledge/toolBuiltin/toolSkill/toolArtifact/toolMcp/toolWebsearch/toolHttp(1开0关，省略=继承)/"
-            + "httpTools(HTTP 工具集数组：[{name,baseUrl,timeoutMs,enabled,auth:{type,header,value},ops:[{operationId,method,path,summary,params,hasBody,inputSchema}]}]；"
+
+                            + "httpTools(HTTP"
+
+                                            + "工具集数组：[{name,baseUrl,timeoutMs,enabled,auth:{type,header,value},ops:[{operationId,method,path,summary,params,hasBody,inputSchema}]}]；"
             + "ops 由 /http-tools/preview 解析得出，auth.value 明文提交、服务端 JWE 加密落库)/"
             + "permissionPreset(权限档位 research/standard/autonomous，省略=跟随平台默认档)/"
             + "toolDeny(按名禁用的工具，逗号分隔；省略或空=不禁用)/"
@@ -186,7 +191,8 @@ public class AgentController {
         return commandService.setDefault(id);
     }
 
-    @Operation(summary = "查询公开分享配置", description = "返回 {enabled, mcpEnabled, guestImages, guestFiles, token, modelRef, visitCount, lastVisitAt}；"
+    @Operation(summary = "查询公开分享配置", description = "返回 {enabled, mcpEnabled, guestImages,"
+            + "guestFiles, token, modelRef, visitCount, lastVisitAt}；"
             + "未发布返回 enabled=false（仅可管理者可见）")
     @Permission("agent:publish")
     @GetMapping("/{id}/publish")
@@ -194,7 +200,8 @@ public class AgentController {
         return publishService.getPublish(id);
     }
 
-    @Operation(summary = "发布/更新公开分享", description = "body: {enabled, mcpEnabled, guestImages, guestFiles, modelRef, guestMcpServers}——开启后 /s/{token} 免登录可对话；"
+    @Operation(summary = "发布/更新公开分享", description = "body: {enabled, mcpEnabled, guestImages,"
+            + "guestFiles, modelRef, guestMcpServers}——开启后 /s/{token} 免登录可对话；"
             + "mcpEnabled=true 时同一个 token 兼作 MCP 端点 /ai/mcp/{token}（Streamable HTTP，供 Claude/Cursor 等接入）；"
             + "guestImages/guestFiles 分别控制访客能否发图、能否上传文档附件（默认都关）；"
             + "guestMcpServers 为游客可用的 MCP server 名单（须为发布者自己登记且启用的 server，空=关闭；"

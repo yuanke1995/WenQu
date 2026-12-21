@@ -49,7 +49,8 @@ public class HybridRetrievalService {
     /** 全局默认（超时）：召回量两键已归库级（见 {@link KbParamCodec}），关键词路按轮取参与库最大值 */
     private long keywordTimeoutMs() { return configService.getInt(ConfigKeys.RETRIEVAL_KEYWORD_TIMEOUT_MS, 800); }
 
-    private int keywordLimit() { return configService.getInt(KbParamCodec.KEYWORD_LIMIT, ConfigDefaults.RETRIEVAL_KEYWORD_LIMIT); }
+    private int keywordLimit() { return configService.getInt(KbParamCodec.KEYWORD_LIMIT,
+        ConfigDefaults.RETRIEVAL_KEYWORD_LIMIT); }
 
     private final KbVectorStoreRegistry kbVectorStores;
     private final KnowledgeMapper knowledgeMapper;
@@ -346,7 +347,8 @@ public class HybridRetrievalService {
         //    可见性收敛到 ResourceVisibilityService，元数据条件收敛到 RetrievalFilter，同一批文档行上判完。
         //    docKb 顺手带回 docId→kbId：关键词路只拿到 docId，没有它就无法按库取权重。
         Map<String, String> docKb = new HashMap<>();
-        RetrievalEligibilityService.Eligibility eligible = eligibility.loadEligibleDocIdsOfHits(vectorDocs, kwDocs, kidMap, docKb, ef);
+        RetrievalEligibilityService.Eligibility eligible = eligibility.loadEligibleDocIdsOfHits(vectorDocs, kwDocs,
+                kidMap, docKb, ef);
         Set<String> eligibleDocIds = eligible.docIds();
         boolean requiresDoc = ef.requiresDocument();
         if (diag != null){ diag.addMetaFiltered(eligible.metaRejected()); }
@@ -360,7 +362,8 @@ public class HybridRetrievalService {
             Knowledge k = kidMap.get(String.valueOf(doc.getId()));
             boolean augHit = k != null && !String.valueOf(doc.getId()).equals(String.valueOf(k.getId()));
             String kid = augHit ? String.valueOf(k.getId()) : String.valueOf(doc.getId());
-            String docId = k != null && k.getDocId() != null ? String.valueOf(k.getDocId()) : RetrievalEligibilityService.metadataDocId(doc);
+            String docId = k != null
+                && k.getDocId() != null ? String.valueOf(k.getDocId()) : RetrievalEligibilityService.metadataDocId(doc);
             if (docId != null && blockedDocIds.contains(docId)) {
                 log.debug("[RAG] 跳过非生效文档命中: docId={} kid={}", docId, kid);
                 continue;
@@ -385,7 +388,8 @@ public class HybridRetrievalService {
             if (kbId == null || kbId.isBlank()){ kbId = docId == null || docId.isBlank() ? null : docKb.get(docId); }
             double vt = params.getOrDefault(kbId, defaults).vecThreshold();
             double vecNorm = RetrievalHitFactory.normalizeScore(parseScore(doc.getScore()), vt);
-            Hit hit = augHit ? RetrievalHitFactory.buildAugHit(doc, k, kid, 0, kbId) : RetrievalHitFactory.buildHit(doc, k, kid, 0, kbId);
+            Hit hit = augHit ? RetrievalHitFactory.buildAugHit(doc, k, kid, 0,
+                    kbId) : RetrievalHitFactory.buildHit(doc, k, kid, 0, kbId);
             FusedHit f = fused.get(kid);
             if (f == null) {
                 fused.put(kid, new FusedHit(hit, kbId, vecNorm, 0));
@@ -413,7 +417,8 @@ public class HybridRetrievalService {
             double hitRate = k.getKwScore(); // 词频加权归一化分（0~1，替代原词元占比）
             FusedHit f = fused.get(String.valueOf(k.getId()));
             if (f == null) {
-                fused.put(String.valueOf(k.getId()), new FusedHit(RetrievalHitFactory.buildHit(k, 0, kbId), kbId, 0, hitRate));
+                fused.put(String.valueOf(k.getId()),
+                        new FusedHit(RetrievalHitFactory.buildHit(k, 0, kbId), kbId, 0, hitRate));
             } else {
                 // A1：双命中叠加——保留向量侧正文/标题，补 docId 与章节路径
                 f.hit = RetrievalHitFactory.mergeHit(f.hit, RetrievalHitFactory.buildHit(k, 0, kbId));
@@ -952,11 +957,8 @@ public class HybridRetrievalService {
 
 
             @Override public void keywordEngine(String engine) { diag.keywordEngine(engine); }
-
             @Override public void keywordFailed() { diag.keywordFailed(); }
-
             @Override public void keywordBusy() { diag.keywordBusy(); }
-
             @Override public void keywordFallback() { diag.keywordFallback(); }
         };
     }

@@ -188,7 +188,8 @@ public class ScimService {
             }
         }
         syncLog(p, 1, 0, active ? 0 : 1, "createUser " + userName + (active ? "" : " (inactive)"));
-        audit.record("[AUDIT] SCIM 建号 provider={} uid={} externalId={} active={}", p.getId(), uid, externalId, active);
+        audit.record("[AUDIT] SCIM 建号 provider={} uid={} externalId={} active={}",
+                p.getId(), uid, externalId, active);
         return u;
     }
 

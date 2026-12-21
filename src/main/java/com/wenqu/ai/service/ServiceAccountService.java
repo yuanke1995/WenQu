@@ -199,7 +199,8 @@ public class ServiceAccountService {
         if (touchExpire){ acc.setExpireAt(expireAt); }
         if (touchExpire && expireAt == null) {
             // updateById 按「非空字段」拼 SET，把到期改成 NULL 落不进去
-            mapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ServiceAccount>()
+            mapper.update(null,
+                    new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ServiceAccount>()
                     .eq(ServiceAccount::getId, id).set(ServiceAccount::getExpireAt, null));
         } else {
             mapper.updateById(acc);

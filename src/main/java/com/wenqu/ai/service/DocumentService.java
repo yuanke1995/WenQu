@@ -249,7 +249,8 @@ public class DocumentService {
     }
 
 
-    public AiDocument ingestText(String title, String content, String kbId, String mode, String docId) throws Exception {
+    public AiDocument ingestText(String title, String content, String kbId, String mode,
+        String docId) throws Exception {
         return ingestService.ingestText(title, content, kbId, mode, docId);
     }
 

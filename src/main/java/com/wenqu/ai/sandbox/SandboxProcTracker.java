@@ -57,7 +57,8 @@ final class SandboxProcTracker {
               __cmd=$(tr '\\0' ' ' < "$d/cmdline" 2>/dev/null | head -c 240 | tr '|' '/')
               echo "WQPROC|${__p}|${__pp}|${__et}|${__t}|${__cmd}"
             done
-            ss -ltnp 2>/dev/null | awk 'NR>1 && match($0,/pid=[0-9]+/){p=substr($0,RSTART+4,RLENGTH-4);n=split($4,a,":");print "WQPORT|"p"|"a[n]}'
+            ss -ltnp 2>/dev/null | awk 'NR>1
+                && match($0,/pid=[0-9]+/){p=substr($0,RSTART+4,RLENGTH-4);n=split($4,a,":");print "WQPORT|"p"|"a[n]}'
             echo WQSCAN_DONE""";
 
     private final ProvisionerSandboxBackend backend;

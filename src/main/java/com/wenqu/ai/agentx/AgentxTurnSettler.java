@@ -112,7 +112,8 @@ public class AgentxTurnSettler {
         // 文件也没机会交付出去。只在<b>流里确有正文</b>时补：空正文那一支上面已经把这条收尾消息
         // 回退取走了（同一个 ModelOutputParser 喂两遍还会把推荐芯片数成两份）。
         String wrapUp = AgentxHistoryText.maxIterationsWrapUp(c.session, c.historyBefore);
-        c.cutByMaxIters = wrapUp != null && !c.loop.stopped() && !c.loop.timedOut() && !c.loop.neverLaunched() && c.failure == null;
+        c.cutByMaxIters = wrapUp != null
+            && !c.loop.stopped() && !c.loop.timedOut() && !c.loop.neverLaunched() && c.failure == null;
         if (c.cutByMaxIters && c.streamedBody) {
             // 过同一个剥离器：这条收尾正文同样可能被模型塞进 <related>／<process>，
             // 而推荐芯片只在 related 那一份状态上算，绕过它等于这一轮最后那颗芯片凭空少一源
@@ -139,7 +140,8 @@ public class AgentxTurnSettler {
         // 三分钟，读成「它答了三分多钟」就是把人自己的时间记到了机器账上。同一句里把两个数都留下，
         // 截断与卡死排障要看的是墙钟，成本与性能看的是机器时间——少一个数就必然有人拿错一个数对账。
         log.info("[TURN] 本轮收口: c.session={} 机器耗时={}ms 墙钟={}ms 开轮前准备={}ms 整轮墙钟={}ms 人工等待={}ms",
-                c.cmd.getSessionId(), c.machineMs, c.wallMs, c.prepMs, c.wallMs + c.prepMs, c.interactions.humanWaitMs());
+                c.cmd.getSessionId(), c.machineMs, c.wallMs, c.prepMs, c.wallMs
+                        + c.prepMs, c.interactions.humanWaitMs());
     }
 
     private void settleGoalRound(AgentxFollowCtx c) {
@@ -208,7 +210,8 @@ public class AgentxTurnSettler {
         // 会对不上，把正常答完的那一轮也报成超时。
         c.ranOutBudget = false;
         if (!c.loop.stopped() && !c.loop.neverLaunched() && !c.superseded
-                && TurnFollowLoop.budgetExhausted(AgentxTextUtil.machineMs(c.startedAt, c.interactions.humanWaitMs(), c.interactions.waitingOnHuman(), c.interactions.waitBeganAt()), c.machineBudgetMs)) {
+                && TurnFollowLoop.budgetExhausted(AgentxTextUtil.machineMs(c.startedAt,
+                        c.interactions.humanWaitMs(), c.interactions.waitingOnHuman(), c.interactions.waitBeganAt()), c.machineBudgetMs)) {
             c.session.interrupt();
             c.ranOutBudget = true;
             c.channel.emit(RunEventType.WARN, com.wenqu.ai.agent.chat.TurnRecorder.TURN_BUDGET_NOTE);
@@ -263,7 +266,8 @@ public class AgentxTurnSettler {
         // 四份白付。abandon 结算掉的卡在快照里仍挂着——那几支已经把 timedOut 置真，c.awaiting
         // 的 !timedOut 正好把这笔陈旧性挡掉；真还在等人的卡快照如实保留，语义不变。
         c.pendingAtClose = c.session.pending();
-        if (!c.loop.stopped() && !c.loop.timedOut() && !c.superseded && !c.loop.neverLaunched() && !c.pendingAtClose.isEmpty()) {
+        if (!c.loop.stopped()
+            && !c.loop.timedOut() && !c.superseded && !c.loop.neverLaunched() && !c.pendingAtClose.isEmpty()) {
             c.channel.emit(RunEventType.WARN, "本轮已超时结束，等你确认的那一步已作废");
             c.loop.timeout();
         }
@@ -275,7 +279,10 @@ public class AgentxTurnSettler {
         }
         // 这一轮到此不再有人跟随：还挂在人身上的待办当场收口（框架结算 + 卡片终态 + 待办行落库）。
         // neverLaunched 那一支不碰——那些待办属于**上一轮**，卡片可能正等用户答，本轮没启动不是它的错。
-        if (!c.loop.neverLaunched()){ pendingAbandoner.abandon(c.session, c.cmd, c.channel, c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose); }
+        if (!c.loop.neverLaunched()) {
+            pendingAbandoner.abandon(c.session, c.cmd, c.channel, c.recording,
+                    c.loop.stopped() || c.loop.stalled(), c.pendingAtClose);
+        }
         sessions.setPlanMode(c.cmd, false);
     }
 }

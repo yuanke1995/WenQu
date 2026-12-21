@@ -105,7 +105,8 @@ public class ExternalUserService {
         String base = spec.useRawUsername() ? rawUid(profile.username()) : null;
         String uid = ensureUniqueUid(base == null ? sanitizeUid(uidPrefix, profile.externalId()) : base,
                 profile.externalId());
-        String username = ensureUniqueUsername(notBlank(profile.displayName()) ? profile.displayName() : profile.username(),
+        String username = ensureUniqueUsername(notBlank(profile.displayName())
+                        ? profile.displayName() : profile.username(),
                 profile.externalId());
         String role = normalizeRole(protocol, spec.defaultRole());
         String deptId = resolveDepartmentId(protocol, spec, profile);

@@ -637,7 +637,8 @@ public class SessionService {
     public void updateHistorySummary(String sessionId, String summary, long untilSeq) {
         if (sessionId == null || sessionId.isBlank()){ return; }
         try {
-            sessionMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Session>()
+            sessionMapper.update(null,
+                    new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Session>()
                     .eq(Session::getId, sessionId)
                     .set(Session::getHistorySummary, summary)
                     .set(Session::getSummaryUntilSeq, untilSeq));

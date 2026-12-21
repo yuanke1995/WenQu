@@ -91,22 +91,26 @@ public class ConfigController {
     @Permission("config:manage")
     @PostMapping("/probe")
     public ResultJson<ProviderProbeVo> probe(
-            @Parameter(description = "{\"group\":\"chat\",\"baseUrl\":\"..\",\"apiKey\":\"..\",\"model\":\"..\",\"path\":\"..\"}")
+            @Parameter(description = "{\"group\":\"chat\",\"baseUrl\":\"..\","
+                    + "\"apiKey\":\"..\",\"model\":\"..\",\"path\":\"..\"}")
             @RequestBody ConfigProbeRequest body) {
         return adminFacade.probe(body);
     }
 
-    @Operation(summary = "保存配置", description = "保存可编辑的模型配置项（检索/解析参数等），保存即生效无需重启；*.apiKey 以 RSA 加密入库。业务模型已归属使用者：知识库绑定向量/解析视觉/检索重排模型，聊天模型走会话覆盖>个人默认。"
+    @Operation(summary = "保存配置", description = "保存可编辑的模型配置项（检索/解析参数等），保存即生效无需重启；*.apiKey 以"
+            + "RSA 加密入库。业务模型已归属使用者：知识库绑定向量/解析视觉/检索重排模型，聊天模型走会话覆盖>个人默认。"
             + "提交里出现字段定义外的键时整笔拒绝（400 并点名该键），不会保存一半再返回成功")
     @Permission("config:manage")
     @PutMapping
     public ResultJson<Map<String, String>> updateConfig(
-            @Parameter(description = "{\"chat\": {\"turnResumeWindowMinutes\": \"30\"}, \"session\": {\"maxHistory\": \"20\"}}")
+            @Parameter(description = "{\"chat\": {\"turnResumeWindowMinutes\":"
+                    + "\"30\"}, \"session\": {\"maxHistory\": \"20\"}}")
             @RequestBody ConfigUpdateRequest body) {
         return adminFacade.updateConfig(body);
     }
 
-    @Operation(summary = "恢复分组默认值", description = "将指定配置分组（chat/vision/chunk/parse/upload/retrieval/rerank/keyword/context/ratelimit）恢复为出厂默认。不触碰 embedding 组与各模型 API Key，防止误触发全量重嵌入/误清密钥")
+    @Operation(summary = "恢复分组默认值",
+            description = "将指定配置分组（chat/vision/chunk/parse/upload/retrieval/rerank/keyword/context/ratelimit）恢复为出厂默认。不触碰 embedding 组与各模型 API Key，防止误触发全量重嵌入/误清密钥")
     @Permission("config:manage")
     @PostMapping("/reset")
     public ResultJson<Map<String, String>> resetGroup(@Parameter(description = "{\"groups\": [\"chat\"]}")

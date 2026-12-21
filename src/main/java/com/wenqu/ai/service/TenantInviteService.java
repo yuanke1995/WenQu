@@ -167,7 +167,8 @@ public class TenantInviteService {
         String inviter = null;
         try {
             User u = TenantContext.asPlatform(() -> userMapper.selectById(inv.getCreatedBy()));
-            if (u != null){ inviter = u.getUsername() == null || u.getUsername().isBlank() ? u.getUid() : u.getUsername(); }
+            if (u != null){ inviter = u.getUsername() == null || u.getUsername()
+                .isBlank() ? u.getUid() : u.getUsername(); }
         } catch (Exception ignored) {
         }
         return new JoinPreviewVo(

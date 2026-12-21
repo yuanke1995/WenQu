@@ -29,14 +29,16 @@ import java.util.List;
 public class DeepController {
     private final DeepWebService deepWebService;
 
-    @Operation(summary = "开始深度执行", description = "把一件事交给目标模式：{sessionId,objective}。建行即入队，由调度器起轮；助手提交的证据通过核验后才自动停下。同会话已有未结束目标时拒绝（先改它、继续它或删除它）。")
+    @Operation(summary = "开始深度执行", description = "把一件事交给目标模式：{sessionId,objective}。建行即入队，"
+            + "由调度器起轮；助手提交的证据通过核验后才自动停下。同会话已有未结束目标时拒绝（先改它、继续它或删除它）。")
     @Permission("chat:goal")
     @PostMapping("/deep")
     public ResultJson<GoalVo> start(@RequestBody DeepStartRequest body) {
         return deepWebService.start(body);
     }
 
-    @Operation(summary = "深度执行动作", description = "pause=停止（可再继续）；resume=继续；edit=改目标原文（{objective}）；cancel=取消；delete=删除记录。")
+    @Operation(summary = "深度执行动作", description = "pause=停止（可再继续）；resume=继续；"
+            + "edit=改目标原文（{objective}）；cancel=取消；delete=删除记录。")
     @Permission("chat:goal")
     @PostMapping("/deep/{goalId}")
     public ResultJson<GoalVo> act(@PathVariable("goalId") String goalId,

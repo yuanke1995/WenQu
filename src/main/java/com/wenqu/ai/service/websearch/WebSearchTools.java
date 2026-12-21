@@ -371,7 +371,8 @@ public class WebSearchTools {
             } else {
                 sb.append("【片段").append(seq).append("】");
             }
-            sb.append("标题：").append(com.wenqu.ai.util.UntrustedContent.sanitize(r.title() == null ? "" : r.title())).append("\n");
+            sb.append("标题：")
+                .append(com.wenqu.ai.util.UntrustedContent.sanitize(r.title() == null ? "" : r.title())).append("\n");
             if (r.siteName() != null && !r.siteName().isBlank()) {
                 sb.append("站点：").append(com.wenqu.ai.util.UntrustedContent.sanitize(r.siteName())).append("\n");
             }

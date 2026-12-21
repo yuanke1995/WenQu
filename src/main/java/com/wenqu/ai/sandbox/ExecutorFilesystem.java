@@ -214,7 +214,8 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         args.put("content", content == null ? "" : content);
         if (expectedHash != null){ args.put("expectedHash", expectedHash); }
         ExecutorRegistry.Result r = call("write", args, DEFAULT_TIMEOUT_MS);
-        return r.ok() ? WriteResult.ok(filePath) : WriteResult.fail("Failed to write file '" + filePath + "': " + errorText(r));
+        return r.ok() ? WriteResult.ok(filePath) : WriteResult.fail("Failed to write file '" + filePath
+            + "': " + errorText(r));
     }
 
     private static String sha256(String text) {
@@ -230,7 +231,8 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
             args.put("path", resolve(f.getKey()));
             args.put("contentBase64", Base64.getEncoder().encodeToString(f.getValue()));
             ExecutorRegistry.Result r = call("writeBytes", args, DEFAULT_TIMEOUT_MS);
-            out.add(r.ok() ? FileUploadResponse.success(f.getKey()) : FileUploadResponse.fail(f.getKey(), errorText(r)));
+            out.add(r.ok() ? FileUploadResponse.success(f.getKey())
+                    : FileUploadResponse.fail(f.getKey(), errorText(r)));
         }
         return out;
     }

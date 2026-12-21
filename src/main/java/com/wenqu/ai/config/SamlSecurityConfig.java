@@ -110,7 +110,8 @@ public class SamlSecurityConfig {
                 String idpSso = text(c, "idpSsoUrl");
                 String idpCert = text(c, "idpCertificate");
                 if (idpEntity == null || idpSso == null || idpCert == null) {
-                    throw new IllegalArgumentException("未配置 metadataUrl 时必须手填 idpEntityId / idpSsoUrl / idpCertificate");
+                    throw new IllegalArgumentException(
+                            "未配置 metadataUrl 时必须手填 idpEntityId / idpSsoUrl / idpCertificate");
                 }
                 X509Certificate cert = SamlService.parseCertificate(idpCert);
                 var verification = new Saml2X509Credential(cert,
@@ -138,9 +139,11 @@ public class SamlSecurityConfig {
                 X509Certificate cert = SamlService.parseCertificate(spCert);
                 RSAPrivateKey key = SamlService.parsePrivateKey(spKey);
                 b.signingX509Credentials(creds -> creds.add(
-                                new Saml2X509Credential(key, cert, Saml2X509Credential.Saml2X509CredentialType.SIGNING)))
+                                new Saml2X509Credential(key, cert,
+                                        Saml2X509Credential.Saml2X509CredentialType.SIGNING)))
                         .decryptionX509Credentials(creds -> creds.add(
-                                new Saml2X509Credential(key, cert, Saml2X509Credential.Saml2X509CredentialType.DECRYPTION)));
+                                new Saml2X509Credential(key, cert,
+                                        Saml2X509Credential.Saml2X509CredentialType.DECRYPTION)));
             } else if (spCert != null || spKey != null) {
                 log.warn("[SAML] spCertificate 与 spPrivateKey 必须成对配置，当前只配了一个（忽略 SP 签名/解密）provider={}", id);
             }

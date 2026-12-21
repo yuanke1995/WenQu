@@ -84,7 +84,8 @@ public class GraphController {
     @Operation(summary = "实体详情", description = "实体的全部三元组（主/客两侧），带来源文档与知识块定位（溯源跳块用）")
     @Permission("graph:read")
     @GetMapping("/{kbId}/entity/{entityId}")
-    public ResultJson<GraphEntityDetailVo> entity(@PathVariable("kbId") String kbId, @PathVariable("entityId") String entityId) {
+    public ResultJson<GraphEntityDetailVo> entity(@PathVariable("kbId") String kbId,
+        @PathVariable("entityId") String entityId) {
         return webService.entity(kbId, entityId);
     }
 
@@ -92,7 +93,8 @@ public class GraphController {
             + "搜索命中的实体不在默认视图内时，前端据此重渲染聚焦视图")
     @Permission("graph:read")
     @GetMapping("/{kbId}/neighbor/{entityId}")
-    public ResultJson<GraphNeighborVo> neighbor(@PathVariable("kbId") String kbId, @PathVariable("entityId") String entityId) {
+    public ResultJson<GraphNeighborVo> neighbor(@PathVariable("kbId") String kbId,
+        @PathVariable("entityId") String entityId) {
         return webService.neighbor(kbId, entityId);
     }
 

@@ -183,7 +183,8 @@ public class SubAgentBranchRuntime {
                 // 载荷原样保留（approvalId/tool/args/timeoutMs），只补来源与提示；前端卡片读这些字段。
                 if ("approval_required".equals(type)) {
                     String enriched = enrichApprovalCard(content, req.childAgentName());
-                    boolean sentToParent = runtime.sendSseEvent(parentEmitter, "approval_required", enriched, parentSessionId);
+                    boolean sentToParent = runtime.sendSseEvent(parentEmitter, "approval_required", enriched,
+                            parentSessionId);
                     log.info("[SUBAGENT] 分支审批卡已上翻：branch={} agent={} 父轮接收={} session={}",
                             branchIndex, req.childAgentName(), sentToParent, parentSessionId);
                     return;
@@ -193,7 +194,8 @@ public class SubAgentBranchRuntime {
                 step.put("agent", req.childAgentName());
                 step.put("type", type);
                 step.put("content", content == null ? "" : content);
-                boolean sent = runtime.sendSseEvent(parentEmitter, "subagent_step", JSON.toJSONString(step), parentSessionId);
+                boolean sent = runtime.sendSseEvent(parentEmitter, "subagent_step", JSON.toJSONString(step),
+                        parentSessionId);
                 if (!first[0]) {
                     // 只在首帧留一行：接通与否是"这一支有没有实时过程"的分水岭，而静默失败最难查
                     first[0] = true;
@@ -273,7 +275,8 @@ public class SubAgentBranchRuntime {
                             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(
                                     raw.substring(at + 5).trim());
                             if (o == null){ return; }
-                            live.relay(liveSession, com.wenqu.ai.engine.RunEvent.of(kind, o.getString("content"), false));
+                            live.relay(liveSession,
+                                    com.wenqu.ai.engine.RunEvent.of(kind, o.getString("content"), false));
                         } catch (RuntimeException ignored) {
                             // 单帧抄送失败不影响这一轮：观众少一帧，落库与收尾一切照旧
                         }
@@ -374,9 +377,11 @@ public class SubAgentBranchRuntime {
                 try {
                     // done 的 content 在 runtime.sendSseEvent 里是被当**字符串**再序列化一次的（外层 {"content":"{...}"}），
                     // 所以这里要解两层：直接 parseObject 会在内层引号处报 illegal input。
-                    Object parsed = sink.donePayload() == null ? null : com.alibaba.fastjson2.JSON.parse(sink.donePayload());
+                    Object parsed = sink.donePayload() == null ? null
+                            : com.alibaba.fastjson2.JSON.parse(sink.donePayload());
                     if (parsed instanceof String s){ parsed = com.alibaba.fastjson2.JSON.parse(s); }
-                    com.alibaba.fastjson2.JSONObject done = parsed instanceof com.alibaba.fastjson2.JSONObject o ? o : null;
+                    com.alibaba.fastjson2.JSONObject done = parsed instanceof com.alibaba.fastjson2.JSONObject o
+                            ? o : null;
                     if (done != null) {
                         com.alibaba.fastjson2.JSONArray ss = done.getJSONArray("sources");
                         if (ss != null) {

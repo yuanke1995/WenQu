@@ -128,7 +128,8 @@ public class KeywordRecallService {
         } else {
             // fail-loud：Meili 不可用（探测失败/401/冷却期）→ 降级 MySQL 要标记
             if (diag != null){ diag.keywordFailed(); }
-            log.warn("[FAIL-LOUD] Meilisearch 不可用，关键词降级 MySQL LIKE（{}）", keywordIndexService.debugUnavailableReason());
+            log.warn("[FAIL-LOUD] Meilisearch 不可用，"
+                            + "关键词降级 MySQL LIKE（{}）", keywordIndexService.debugUnavailableReason());
         }
         if (diag != null){ diag.keywordEngine("mysql"); }
         return keywordSearchMysql(terms, lim, diag, f);
@@ -276,7 +277,8 @@ public class KeywordRecallService {
     private SqlFragment buildDocumentPredicate(RetrievalFilter f) {
         if (f.docIds() != null && f.docIds().isEmpty()){ return null; }
         if (f.kbIds() != null && f.kbIds().isEmpty()){ return null; }
-        StringBuilder sb = new StringBuilder("doc_id IN (SELECT d.id FROM c_ai_document d WHERE d.deleted = 0 AND d.status = 0");
+        StringBuilder sb = new StringBuilder("doc_id IN (SELECT d.id FROM c_ai_document d WHERE"
+                + " d.deleted = 0 AND d.status = 0");
         List<Object> values = new ArrayList<>();
         appendInFilters(sb, values, f);
         appendTagFilter(sb, values, f);

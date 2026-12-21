@@ -88,7 +88,8 @@ public class ProviderController {
     @Permission("provider:write")
     @PostMapping("/{id}/verify")
     public ResultJson<ProviderVerifyVo> verify(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id) {
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id) {
         return checkService.verify(id);
     }
 
@@ -115,20 +116,27 @@ public class ProviderController {
     @Permission("provider:write")
     @PostMapping("/{id}/replace-references")
     public ResultJson<ProviderReplaceResultVo> replaceReferences(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id,
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id,
             @RequestBody ProviderReplaceRequest body) {
         return commandService.replaceReferences(id, body);
     }
 
-    @Operation(summary = "可用模型清单", description = "登录即可用（无需管理员）：按归属过滤后，enabled 供应商下 enabled 模型按供应商分组，预先拼好引用串 ref=providerId/modelId；type 过滤（chat/vision/embedding/rerank），期望 chat 时全模态 omni 一并入选（全模态本质是对话模型），不含 baseUrl/apiKey")
+    @Operation(summary = "可用模型清单", description = "登录即可用（无需管理员）：按归属过滤后，enabled 供应商下 enabled"
+                    + "模型按供应商分组，预先拼好引用串 ref=providerId/modelId；type"
+                            + "过滤（chat/vision/embedding/rerank），期望 chat 时全模态 omni 一并入选（全模态本质是对话模型），不含 baseUrl/apiKey")
     @Permission("provider:read")
     @GetMapping("/available")
     public ResultJson<List<ProviderGroupVo>> available(
-            @Parameter(description = "模型类型过滤（空=全部；支持逗号分隔多类型，如 vision,ocr；期望 chat 时 omni 一并入选）") @RequestParam(value = "type", required = false) String type) {
+            @Parameter(description = "模型类型过滤（空=全部；支持逗号分隔多类型，如 vision,ocr；期望 chat 时"
+                    + "omni 一并入选）") @RequestParam(value = "type", required = false) String type) {
         return queryService.available(type);
     }
 
-    @Operation(summary = "新建供应商", description = "{\"name\":\"DeepSeek\",\"icon\":\"deepseek\",\"baseUrl\":\"https://api.deepseek.com\",\"apiKey\":\"明文（保存时 RSA 加密）\",\"completionsPath\":\"可选\",\"embeddingsPath\":\"可选\",\"enabled\":true}。谁建归谁：仅创建人可见可用")
+    @Operation(summary = "新建供应商", description = "{\"name\":\"DeepSeek\","
+
+
+                            + "\"icon\":\"deepseek\",\"baseUrl\":\"https://api.deepseek.com\",\"apiKey\":\"明文（保存时 RSA 加密）\",\"completionsPath\":\"可选\",\"embeddingsPath\":\"可选\",\"enabled\":true}。谁建归谁：仅创建人可见可用")
     @Permission("provider:write")
     @PostMapping
     public ResultJson<ProviderSavedVo> create(@RequestBody ProviderSaveRequest body) {
@@ -139,7 +147,8 @@ public class ProviderController {
     @Permission("provider:write")
     @PutMapping("/{id}")
     public ResultJson<ProviderSavedVo> update(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id,
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id,
             @RequestBody ProviderSaveRequest body) {
         return commandService.update(id, body);
     }
@@ -150,7 +159,8 @@ public class ProviderController {
     @Permission("provider:write")
     @PutMapping("/{id}/enabled")
     public ResultJson<String> setEnabled(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id,
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id,
             @RequestBody ProviderEnabledRequest body) {
         return commandService.setEnabled(id, body);
     }
@@ -159,18 +169,21 @@ public class ProviderController {
     @Permission("provider:delete")
     @DeleteMapping("/{id}")
     public ResultJson<String> delete(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id) {
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id) {
         return commandService.delete(id);
     }
 
     @Operation(summary = "供应商被引用清单", description = "列出该供应商下模型当前被哪些位置引用（知识库向量/图谱/重排/解析模型、"
             + "文档图片理解模型、定时任务、工作流节点、个人默认模型、历史个人配置、系统配置槽位、游客对话模型、本人的历史会话覆盖），"
             + "每条带类型标签、可读名称、后果与跳转参数。用于额度不足/停用/删除前定位「该去改哪几处」；三处同一口径。返回 "
-            + "{total, editableCount, hasBlocking, sessionOverrideCount, byKind, items:[{kind,label,name,id,hint,editable}]}")
+                            + "{total, editableCount, hasBlocking,"
+                                    + "sessionOverrideCount, byKind, items:[{kind,label,name,id,hint,editable}]}")
     @Permission("provider:read")
     @GetMapping("/{id}/references")
     public ResultJson<ProviderReferencesVo> references(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id) {
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id) {
         return queryService.references(id);
     }
 
@@ -180,7 +193,8 @@ public class ProviderController {
     @Permission("provider:write")
     @PostMapping("/{id}/clear-session-models")
     public ResultJson<ProviderClearedSessionsVo> clearSessionModels(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id) {
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id) {
         return commandService.clearSessionModels(id);
     }
 
@@ -204,41 +218,57 @@ public class ProviderController {
     @Permission("provider:read")
     @GetMapping("/{id}/models")
     public ResultJson<List<ProviderModelRowVo>> models(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id) {
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id) {
         return queryService.models(id);
     }
 
-    @Operation(summary = "思考参数方言目录", description = "登记页下拉与占位值的唯一数据源：[{value, label, effort(档位→内置 reasoning_effort 值), budget(档位→内置思考预算 token)}]。内置表随各家文档修正，前端不另抄一份")
+    @Operation(summary = "思考参数方言目录", description = "登记页下拉与占位值的唯一数据源：[{value, label,"
+            + "effort(档位→内置 reasoning_effort 值), budget(档位→内置思考预算 token)}]。内置表随各家文档修正，前端不另抄一份")
     @Permission("provider:read")
     @GetMapping("/reasoning-dialects")
     public ResultJson<List<ProviderReasoningDialectVo>> reasoningDialects() {
         return queryService.reasoningDialects();
     }
 
-    @Operation(summary = "按模型名判定思考方言与登记建议", description = "编辑弹窗里模型名一改就要重算「不点名时按谁下发」，判定与建议规则只在后端有一份；返回 {value, label, reasoningLevels, contextWindow, maxOutput, thinking, visionCapable}。窗口/输出/档位只是预填建议，保存前仍以登记值为准")
+    @Operation(summary = "按模型名判定思考方言与登记建议", description = "编辑弹窗里模型名一改就要重算「不点名时按谁下发」，"
+                    + "判定与建议规则只在后端有一份；返回 {value, label, reasoningLevels, contextWindow,"
+                            + "maxOutput, thinking, visionCapable}。窗口/输出/档位只是预填建议，保存前仍以登记值为准")
     @Permission("provider:read")
     @GetMapping("/reasoning-dialect")
     public ResultJson<ProviderReasoningSuggestionVo> reasoningDialect(@RequestParam("modelId") String modelId) {
         return queryService.reasoningDialect(modelId);
     }
 
-    @Operation(summary = "批量保存供应商模型", description = "全量同步语义：[{modelId, modelType(chat/vision/embedding/rerank/audio/omni/other), visionCapable(图片理解三态 1/0/auto), toolCapable(工具调用三态 1/0/auto), thinking(auto/none/switchable/always), reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), displayName?, enabled?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
+    @Operation(summary = "批量保存供应商模型", description = "全量同步语义：[{modelId,"
+                    + "modelType(chat/vision/embedding/rerank/audio/omni/other),"
+
+                                    + "visionCapable(图片理解三态 1/0/auto),"
+                                            + "toolCapable(工具调用三态 1/0/auto), thinking(auto/none/switchable/always), "
+
+                                            + "reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), displayName?, enabled?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
     @Permission("provider:write")
     @PutMapping("/{id}/models")
     public ResultJson<String> saveModels(
-            @Parameter(description = "供应商ID") @PathVariable("id") String id,
+            @Parameter(description = "供应商ID")
+            @PathVariable("id") String id,
             @RequestBody List<ProviderModelRequest> models) {
         return commandService.saveModels(id, models);
     }
 
-    @Operation(summary = "远程拉取模型列表", description = "GET {baseUrl}/v1/models（Bearer 鉴权）获取网关模型候选，不入库；返回 [{modelId, guessedType(自动分类), guessVisionCapable(图片理解自动预填), contextWindow/maxOutput(按族预填建议), exists(已登记)}]。providerId 传入时 apiKey 可用 **** 掩码（用库中真实 Key），但须对该供应商有管理权")
+    @Operation(summary = "远程拉取模型列表", description = "GET {baseUrl}/v1/models（Bearer"
+                    + "鉴权）获取网关模型候选，不入库；返回 [{modelId, guessedType(自动分类),"
+                            + "guessVisionCapable(图片理解自动预填), contextWindow/maxOutput(按族预填建议), exists(已登记)}]。"
+                                    + "providerId 传入时 apiKey 可用 **** 掩码（用库中真实 Key），但须对该供应商有管理权")
     @Permission("provider:write")
     @PostMapping("/models/fetch")
     public ResultJson<List<ProviderRemoteModelVo>> fetchModels(@RequestBody ProviderFetchRequest body) {
         return commandService.fetchModels(body);
     }
 
-    @Operation(summary = "供应商连通性测试", description = "先测后存：用表单未保存值探测（modelType 决定探测方式：chat/vision/omni 发最小补全、embedding 发真实向量、rerank 探测服务、audio 探网关可达）；providerId 传入时 apiKey 可用掩码（用库中真实密钥），但须对该供应商有管理权")
+    @Operation(summary = "供应商连通性测试", description = "先测后存：用表单未保存值探测（modelType"
+                    + "决定探测方式：chat/vision/omni 发最小补全、embedding 发真实向量、rerank 探测服务、audio"
+                            + "探网关可达）；providerId 传入时 apiKey 可用掩码（用库中真实密钥），但须对该供应商有管理权")
     @Permission("provider:write")
     @PostMapping("/test")
     public ResultJson<ProviderProbeVo> test(@RequestBody ProviderTestRequest body) {

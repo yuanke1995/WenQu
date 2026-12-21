@@ -672,7 +672,8 @@ public final class AgentxTurnRecording {
          */
         // 返回这一把（若是咨询类工具）的 subChat，供实时 tool_status 终态帧一并下发——
         // 只落库不实时发的话，咨询卡的结果（问/答/资料/子对话）直播看不见、刷新才冒出来。
-        java.util.Map<String, Object> toolCall(String name, String status, String args, long elapsedMs, long beganAtMs, long waitedMs,
+        java.util.Map<String, Object> toolCall(String name, String status, String args, long elapsedMs,
+                long beganAtMs, long waitedMs,
                       String result) {
             if (name == null || name.isBlank()){ return null; }
             boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);

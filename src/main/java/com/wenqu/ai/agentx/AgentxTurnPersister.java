@@ -110,7 +110,8 @@ public class AgentxTurnPersister {
                 .agentId(c.cmd.getAgentId())
                 .agentName(c.snapAgentName)
                 .model(c.route.modelId())
-                .relatedJson(c.relatedChips.isEmpty() || !agentBinding.relatedSuggestionsEnabled(c.cmd.getUserId()) ? null
+                .relatedJson(c.relatedChips.isEmpty()
+                    || !agentBinding.relatedSuggestionsEnabled(c.cmd.getUserId()) ? null
                         : JSON.toJSONString(c.relatedChips))
                 .planJson(c.planRecord == null ? null : JSON.toJSONString(c.planRecord))
                 .turnId(c.framedTurnId)
@@ -147,7 +148,8 @@ public class AgentxTurnPersister {
     }
 
     private String buildDonePayload(AgentxTurnDraft c, String assistantMessageId) {
-        List<Map<String, Object>> pendingSteers = c.awaiting ? null : AgentxPlanSteerUtil.unsentSteers(c.turnId, c.recording);
+        List<Map<String, Object>> pendingSteers = c.awaiting ? null : AgentxPlanSteerUtil.unsentSteers(c.turnId,
+                c.recording);
         if (pendingSteers != null && pendingSteers.isEmpty()){ pendingSteers = null; }
         return TurnDonePayload.toJson(TurnDonePayload.Input.builder()
                 .finalContent(c.body)

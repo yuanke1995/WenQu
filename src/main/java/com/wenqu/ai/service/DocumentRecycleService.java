@@ -103,7 +103,8 @@ public class DocumentRecycleService {
     public void restore(String docId) {
         AiDocument doc = documentMapper.selectRecycledById(docId);
         if (doc == null){ throw new BizException("回收站中没有该文档（可能已被彻底删除）"); }
-        String effectiveKb = doc.getKbId() == null || doc.getKbId().isBlank() ? kbResolver.defaultKbId() : doc.getKbId();
+        String effectiveKb = doc.getKbId() == null || doc.getKbId()
+            .isBlank() ? kbResolver.defaultKbId() : doc.getKbId();
         com.wenqu.ai.model.KnowledgeBase kb = effectiveKb == null ? null : kbMapper.selectById(effectiveKb);
         if (kb == null || (kb.getDeleted() != null && kb.getDeleted() == 1)) {
             throw new BizException("该文档所属知识库已删除，无法恢复；可先确认知识库，或直接彻底删除该文档");

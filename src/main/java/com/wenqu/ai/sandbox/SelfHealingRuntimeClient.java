@@ -90,7 +90,8 @@ final class SelfHealingRuntimeClient implements SandboxRuntimeClient {
     }
 
     @Override
-    public SandboxWriteResult strReplaceEditor(String command, String path, String oldStr, String newStr, String replaceMode) {
+    public SandboxWriteResult strReplaceEditor(String command, String path, String oldStr, String newStr,
+        String replaceMode) {
         return call("strReplaceEditor", c -> c.strReplaceEditor(command, path, oldStr, newStr, replaceMode));
     }
 

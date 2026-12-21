@@ -57,7 +57,8 @@ public class AgentxTurnSupport {
         return messageId;
     }
 
-    public boolean answerTimedOutAsk(Map<String, SessionEvent> pending, ChatCommand cmd, AgentxTurnRecording recording) {
+    public boolean answerTimedOutAsk(Map<String, SessionEvent> pending, ChatCommand cmd,
+        AgentxTurnRecording recording) {
         String sessionKey = sessions.key(cmd);
         for (Map.Entry<String, SessionEvent> e : pending.entrySet()) {
             Map<String, Object> data = e.getValue().data() == null ? Map.of() : e.getValue().data();

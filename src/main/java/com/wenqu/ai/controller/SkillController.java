@@ -62,7 +62,8 @@ public class SkillController {
             description = "内置 + 用户自装（+ 指定会话的沙盒工作区技能）；不含正文，同名只给生效那条")
     @Permission("skill:read")
     @GetMapping("/available")
-    public ResultJson<List<SkillRowVo>> available(@RequestParam(value = "sessionId", required = false) String sessionId) {
+    public ResultJson<List<SkillRowVo>> available(@RequestParam(value = "sessionId",
+            required = false) String sessionId) {
         return queryService.available(sessionId);
     }
 
@@ -111,7 +112,8 @@ public class SkillController {
 
     // ==================== 写：新建 / 安装 ====================
 
-    @Operation(summary = "新建技能", description = "body: {name, description, content, overwrite?, category?}；落到当前账号的 uid 级技能目录")
+    @Operation(summary = "新建技能", description = "body: {name, description, content,"
+            + "overwrite?, category?}；落到当前账号的 uid 级技能目录")
     @Permission("skill:write")
     @PostMapping
     public ResultJson<SkillRowVo> create(@RequestBody SkillCreateRequest body) {
@@ -132,7 +134,8 @@ public class SkillController {
     @PostMapping("/install/zip")
     public ResultJson<SkillRowVo> installZip(@RequestParam("file") MultipartFile file,
                                  @RequestParam(value = "name", required = false) String name,
-                                 @RequestParam(value = "overwrite", required = false, defaultValue = "false") boolean overwrite) {
+                                 @RequestParam(value = "overwrite", required = false,
+                                         defaultValue = "false") boolean overwrite) {
         return commandService.installZip(file, name, overwrite);
     }
 
@@ -177,7 +180,8 @@ public class SkillController {
     @Operation(summary = "启用/停用技能", description = "body: {\"disabled\": true}；个人级停用，只影响自己；内置技能只能停用不能覆盖")
     @Permission("skill:write")
     @PutMapping("/{name}/disabled")
-    public ResultJson<SkillDisabledVo> disabled(@PathVariable("name") String name, @RequestBody SkillDisabledRequest body) {
+    public ResultJson<SkillDisabledVo> disabled(@PathVariable("name") String name,
+        @RequestBody SkillDisabledRequest body) {
         return commandService.disabled(name, body);
     }
 

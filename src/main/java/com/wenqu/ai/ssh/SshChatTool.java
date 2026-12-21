@@ -90,7 +90,8 @@ public class SshChatTool {
             if (online.isEmpty()) {
                 return fail("E_EXECUTOR_OFFLINE", "本机执行器不在线：先在这台电脑上启动 wenqu-agent 再试");
             }
-            return fail("E_ALIAS_NOT_FOUND", "本机 ~/.ssh/config（Windows: %USERPROFILE%\\.ssh\\config）里没有 Host 别名「" + a + "」。"
+            return fail("E_ALIAS_NOT_FOUND", "本机 ~/.ssh/config（Windows: %USERPROFILE%\\.ssh\\config）里没有 Host 别名「" + a
+                + "」。"
                     + "读到的别名：" + (aliases.isEmpty() ? "(空)" : String.join("、", aliases)));
         }
 

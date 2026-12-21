@@ -289,7 +289,8 @@ public class RetrievalEvaluationService {
             evalDept = u == null ? null : u.getDepartmentId();
             evalRole = u == null ? "user" : userRoleService.primaryRole(evalUid);
         }
-        List<Integer> ks = kList == null || kList.isEmpty() ? List.of(5, 10, 20) : kList.stream().distinct().sorted().toList();
+        List<Integer> ks = kList == null || kList.isEmpty() ? List.of(5, 10, 20) : kList.stream().distinct()
+            .sorted().toList();
         List<EvalParams> gs = groups == null || groups.isEmpty()
                 ? List.of(new EvalParams("当前配置", "normal", null, null, null, null, null, null, null, null))
                 : groups;
@@ -621,7 +622,8 @@ public class RetrievalEvaluationService {
                 .toList();
         if (answerable.isEmpty()){ return metrics; }
         for (int k : ks) {
-            double avg = answerable.stream().mapToDouble(c -> c.recallAtK().getOrDefault("recall@" + k, 0.0)).average().orElse(0);
+            double avg = answerable.stream().mapToDouble(c -> c.recallAtK()
+                .getOrDefault("recall@" + k, 0.0)).average().orElse(0);
             metrics.put("recall@" + k, round3(avg));
         }
         double avgMrr = answerable.stream().mapToDouble(CaseResult::mrr).average().orElse(0);
@@ -997,7 +999,8 @@ public class RetrievalEvaluationService {
     }
 
     /** 执行答案评测（评测池线程内）：逐条 检索→生成→评判，聚合均分并落报告/历史。 */
-    private AnswerEvalResult executeAnswerEval(List<EvalCase> cases, String answerModel, String judgeModel, AnswerRun progress) {
+    private AnswerEvalResult executeAnswerEval(List<EvalCase> cases, String answerModel, String judgeModel,
+        AnswerRun progress) {
         long start = System.currentTimeMillis();
         int evidenceWindow = Math.max(1, configService.getInt("context.maxContextHits", 8));
         List<AnswerCaseResult> results = new ArrayList<>();

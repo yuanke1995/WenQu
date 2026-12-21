@@ -25,7 +25,8 @@ public class ChatSessionOverrideController {
     private final ChatSessionOverrideWebService overrideWebService;
 
     @GetMapping("/session/{sessionId}/model")
-    public ResultJson<SessionModelVo> getSessionModel(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
+    public ResultJson<SessionModelVo> getSessionModel(@PathVariable("sessionId") String sessionId,
+        HttpServletRequest httpRequest) {
         return overrideWebService.getSessionModel(sessionId);
     }
 

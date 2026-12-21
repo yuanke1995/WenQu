@@ -228,18 +228,21 @@ public class McpClientService {
             McpSyncClient client = entry.getValue();
             CachedTools cached = cacheSnap.get(entry.getKey());
             if (cached != null && cached.fresh(now)) {
-                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId)); }
+                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool,
+                        uid, entry.getKey(), agentId)); }
                 continue;
             }
             if (cached != null) {
                 // 过期：旧清单先照常返回（问答不被远程列表拖住），后台单飞刷新，下一轮拿新的
-                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId)); }
+                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool,
+                        uid, entry.getKey(), agentId)); }
                 refreshToolsAsync(pool, uid, entry.getKey(), client);
                 continue;
             }
             try {
                 List<McpSchema.Tool> tools = client.listTools().tools();
-                for (McpSchema.Tool tool : tools){ callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId)); }
+                for (McpSchema.Tool tool : tools){ callbacks.add(auditCallback(client, tool, uid,
+                        entry.getKey(), agentId)); }
                 putCacheIfCurrent(pool, entry.getKey(), client, tools);
             } catch (Exception e) {
                 log.warn("[MCP] uid={} 拉取 server {} 工具列表失败（跳过该 server）: {}",
@@ -508,7 +511,8 @@ public class McpClientService {
                 String name = row.getName();
                 if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()){ continue; }
                 if ("connected".equals(pool.states.get(name)) && pool.clients.get(name) != null){ continue; }
-                if ("connecting".equals(pool.states.get(name))){ continue; }// 后台任务正在连，别重复建连（会互踩+泄漏连接）// 后台任务正在连，别重复建连（会互踩+泄漏连接）
+                if ("connecting" // 后台任务正在连，别重复建连（会互踩+泄漏连接）// 后台任务正在连，别重复建连（会互踩+泄漏连接）
+                    .equals(pool.states.get(name))){ continue; }
                 stale.addAll(detachServer(pool, name));
                 pool.states.put(name, "connecting");
                 pool.specs.put(name, McpCodecs.specOf(row));

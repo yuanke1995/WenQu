@@ -357,7 +357,8 @@ public class AuditService {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder(64);
-            for (byte b : d){ hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16)); }
+            for (byte b : d){ hex.append(Character.forDigit((b >> 4) & 0xF, 16))
+                .append(Character.forDigit(b & 0xF, 16)); }
             return hex.toString();
         } catch (Exception e) {
             return "HASH_ERROR";

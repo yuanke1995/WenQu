@@ -64,7 +64,8 @@ public interface ParseTaskMapper extends BaseMapper<ParseTask> {
             "update c_ai_parse_task set ",
             "status = case when attempt >= max_attempt then 4 else 0 end, ",
             "finish_time = now(), lease_until = null, worker = null, ",
-            "next_run_at = case when attempt >= max_attempt then next_run_at else date_add(now(), interval #{backoffSec} second) end, ",
+            "next_run_at = case when attempt >= max_attempt then next_run_at else date_add(now(),"
+                    + " interval #{backoffSec} second) end, ",
             "error = #{error} ",
             "where id = #{id}",
             "</script>"})
@@ -96,7 +97,8 @@ public interface ParseTaskMapper extends BaseMapper<ParseTask> {
             "</if>",
             "order by t.finish_time desc",
             "</script>"})
-    java.util.List<java.util.Map<String, Object>> listDead(@Param("kbId") String kbId, @Param("includeNullKb") boolean includeNullKb);
+    java.util.List<java.util.Map<String, Object>> listDead(@Param("kbId") String kbId,
+            @Param("includeNullKb") boolean includeNullKb);
 
     /**
      * 队列统计（前端展示「排队 N / 执行 M」）。
@@ -123,5 +125,6 @@ public interface ParseTaskMapper extends BaseMapper<ParseTask> {
             "<otherwise> kb_id = #{kbId} </otherwise>",
             "</choose>",
             "</script>"})
-    java.util.Map<String, Object> queueStatsByKb(@Param("kbId") String kbId, @Param("includeNullKb") boolean includeNullKb);
+    java.util.Map<String, Object> queueStatsByKb(@Param("kbId") String kbId,
+            @Param("includeNullKb") boolean includeNullKb);
 }

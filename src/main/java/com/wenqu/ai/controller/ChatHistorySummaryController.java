@@ -32,7 +32,8 @@ public class ChatHistorySummaryController {
 
     @GetMapping("/session/{sessionId}/history-summary")
     public ResultJson<SessionHistorySummaryVo> historySummary(
-            @Parameter(description = "会话 ID") @PathVariable("sessionId") String sessionId) {
+            @Parameter(description = "会话 ID")
+            @PathVariable("sessionId") String sessionId) {
         String userId = RequestUser.uid();
         sessionService.assertOwned(sessionId, userId);
         return ResultJson.ok(historyCompaction.currentSummary(sessionId));

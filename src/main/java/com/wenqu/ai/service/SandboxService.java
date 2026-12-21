@@ -412,7 +412,8 @@ public class SandboxService {
                 java.util.List<ExecutorFilesystem.Root> roots = new java.util.ArrayList<>();
                 for (com.wenqu.ai.model.ProjectRoot r : projectService.rootsOf(boundProject)) {
                     roots.add(new ExecutorFilesystem.Root(r.getAlias(), r.getPath(),
-                            r.getPrimaryRoot() != null && r.getPrimaryRoot() == com.wenqu.ai.model.ProjectRoot.PRIMARY));
+                            r.getPrimaryRoot() != null
+                                && r.getPrimaryRoot() == com.wenqu.ai.model.ProjectRoot.PRIMARY));
                 }
                 if (roots.isEmpty()) {
                     log.warn("[SANDBOX] 工作区没有源文件夹，文件工具不可用 project={}", boundProject.getId());

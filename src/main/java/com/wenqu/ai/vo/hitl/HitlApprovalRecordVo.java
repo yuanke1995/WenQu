@@ -18,7 +18,8 @@ public record HitlApprovalRecordVo(
         @Schema(description = "分支卡所属的父会话 ID（非分支卡为 null）") String parentSessionId,
         @Schema(description = "分支卡挂回的父轮 ID（非分支卡为 null）") String parentTurnId,
         @Schema(description = "卡种：工具名 / askUser=提问卡 / planApproval=计划卡") String toolName,
-        @Schema(description = "状态：PENDING=待处理 / CONTINUED=提问卡前台已继续 / APPROVED / REJECTED / REVISED / TIMEOUT / ANSWERED")
+        @Schema(description = "状态：PENDING=待处理 / CONTINUED=提问卡前台已继续 / APPROVED / REJECTED"
+                + "/ REVISED / TIMEOUT / ANSWERED")
         String status,
         @Schema(description = "调用参数或卡片载荷（原始 JSON 文本，已截断）") String requestArgs,
         @Schema(description = "用户裁决时的答案/改稿/意见（未裁决为 null）") String answer,

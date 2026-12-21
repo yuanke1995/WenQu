@@ -60,6 +60,7 @@ public class AgentxResumeHandler {
                     sessionId, turnId, userId);
             return;
         }
-        resumeStarter.start(f, com.wenqu.ai.agentx.turn.TurnSessionGateway.taskForTurn(f.session(), turnId), () -> {}, false);
+        resumeStarter.start(f, com.wenqu.ai.agentx.turn.TurnSessionGateway.taskForTurn(f.session(), turnId), () -> {},
+                false);
     }
 }

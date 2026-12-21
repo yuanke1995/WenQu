@@ -404,7 +404,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.sandboxIntent = new AgentxSandboxIntent(sessions, sandboxService, projectService);
         this.agentBinding = new AgentxAgentBinding(tools, orgService, userConfigService, modelRegistry);
         this.pendingAbandoner = new AgentxPendingAbandoner(sessions, toolCardBuilder);
-        this.pendingAnnouncer = new AgentxPendingAnnouncer(sessions, askCardBuilder, configService, displayNames, turnNotify, this::workspaceRootsOf);
+        this.pendingAnnouncer = new AgentxPendingAnnouncer(sessions, askCardBuilder, configService, displayNames,
+                turnNotify, this::workspaceRootsOf);
         this.infra = new AgentxFrameworkInfra(configService, redisProperties);
         this.promptCtx = new AgentxPromptContext(properties, projectFileService, projectService, tools,
                 configService, sessionService, cmd -> teamActive(cmd));
@@ -426,7 +427,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.turnUsage = new AgentxTurnUsage(keywordExtractor);
         this.planCardSnapshot = new AgentxPlanCardSnapshot(sessions, configService);
         this.turnSnapshotBuilder = new AgentxTurnSnapshot(agentBinding, artifactService, planCardSnapshot);
-        this.turnSupport = new AgentxTurnSupport(attachments, sessionService, sessions, tools, skillStatsStore, configService);
+        this.turnSupport = new AgentxTurnSupport(attachments, sessionService, sessions, tools, skillStatsStore,
+                configService);
         this.turnPersister = new AgentxTurnPersister(turnChangeService, turnUsage, persister, artifactService,
                 goalService, agentBinding, agentWebhookService, sessions, sessionService, tools, () -> memberLiveFeed);
         this.finisher = new AgentxTurnFinisher(turnChangeService, citations, turnUsage, goalService, agentBinding,
@@ -440,7 +442,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                 new AgentxContinuationSession(sessions, tools, goalService, sessionGateway),
                 recordingFactory, tools,
                 (c2, pol, rt, hk, bd, sl, sb, ews) -> buildAgent(c2, pol, rt, hk, bd, sl, sb, ews));
-        this.turnSettler = new AgentxTurnSettler(finisher, sessions, goalService, turnNotify, this::maxItersForTurn, pendingAbandoner);
+        this.turnSettler = new AgentxTurnSettler(finisher, sessions, goalService, turnNotify, this::maxItersForTurn,
+                pendingAbandoner);
         this.loopRunner = new AgentxLoopRunner(sessions, tools, goalService, turnUsage, pendingAnnouncer, turnSupport,
                 turnSnapshotBuilder, logDrain, () -> pendingBudgetMs(PendingKind.ASK), this::turnSeconds);
         this.followRunner = new AgentxFollowRunner(sessions, tools, goalService, turnNotify, turnUsage,
@@ -458,8 +461,10 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.sessionOpener = new AgentxSessionOpener(sessions, tools, sandboxService, sandboxIntent, agentBinding);
         this.sessionWarmup = new AgentxSessionWarmup(journalRotation, sessionGateway);
         this.gateReset = new AgentxTurnGateReset(sessions);
-        this.turnInput = new AgentxTurnInput(goalService, promptAssembler, c -> tools.agentMentionDirective(c, tools.policyFor(c)));
-        this.turnContext = new AgentxTurnContext(recordingFactory, turnInput, sessions, tools, gateReset, sessionWarmup);
+        this.turnInput = new AgentxTurnInput(goalService, promptAssembler,
+                c -> tools.agentMentionDirective(c, tools.policyFor(c)));
+        this.turnContext = new AgentxTurnContext(recordingFactory, turnInput, sessions, tools, gateReset,
+                sessionWarmup);
         this.turnSubmit = new AgentxTurnSubmit(sessions, tools);
         this.fsResolver = new AgentxFilesystemResolver(sessions, sandboxService, projectService, promptCtx);
         this.toolGuard = new AgentxToolGuard(tools, modelRegistry);
@@ -472,7 +477,9 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.buildPrep = new AgentxBuildPrep(sessions, tools, modelFactory, promptCtx, infra);
         this.agentBuilderFactory = new AgentxAgentBuilder(modelConfig, infra, tools, agentBinding, turnSupport,
                 skillRepository, artifactService, promptCtx, this::turnSeconds, this::maxItersForTurn, new AgentxMiddlewareSet(), new AgentxModelWiring(modelConfig, this::turnSeconds, this::maxItersForTurn));
-        this.agentFinalize = new AgentxAgentFinalize(new AgentxMemoryGate(modelConfig, projectService), new AgentxTeamMode(), infra, tools, agentBinding, new AgentxToolFinisher(toolGuard, this::workspaceRootsOf));
+        this.agentFinalize = new AgentxAgentFinalize(new AgentxMemoryGate(modelConfig, projectService),
+                new AgentxTeamMode(), infra, tools, agentBinding, new AgentxToolFinisher(toolGuard,
+                        this::workspaceRootsOf));
         this.turnLauncher = new AgentxTurnLauncher(sessions, goalService, turnSupport,
                 (sess, c2, ch, pl, rt, hk, tid, hb, sc, um, cur, rec, sa, pm, cw, rc) ->
                         followTurn(sess, c2, ch, pl, rt, hk, tid, hb, sc, um, cur, rec, sa, pm, cw, rc));
@@ -568,7 +575,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         String modelInput = assembled.modelInput();
         io.agentscope.core.message.Msg multimodal = assembled.multimodal();
         slot.noteGoalActive(assembled.goalActive());
-        AgentSession.Task current = turnSubmit.submit(cmd, session, turnChannel, policy, turnId, modelInput, multimodal);
+        AgentSession.Task current = turnSubmit.submit(cmd, session, turnChannel, policy, turnId, modelInput,
+                multimodal);
         turnLauncher.launch(session, cmd, turnChannel, pool, route, hooks, turnId, historyBefore, startCursor,
                 userMessageId, current, recording, slot, binding.contextWindow());
     }
@@ -945,7 +953,6 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * <p>不在这里再判一次「像不像写操作」：工具性质在登记处，强制确认在 {@link AgentxNativeToolGuard}。
      */
     @SuppressWarnings("unchecked")
-
     /**
      * 计划批准卡的正文：<b>必须是一段 Markdown 文本</b>，不能是工具入参对象。
      * <p>框架 {@code plan_exit} 的入参只有一个可选 {@code summary}（{@code PlanExitTool} 的 inputSchema

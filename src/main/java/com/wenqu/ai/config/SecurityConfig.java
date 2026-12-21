@@ -643,7 +643,8 @@ public class SecurityConfig implements WebMvcConfigurer {
      */
     class AccessControlInterceptor implements HandlerInterceptor {
         @Override
-        public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        public boolean preHandle(HttpServletRequest request, HttpServletResponse response,
+            Object handler) throws Exception {
             String method = request.getMethod();
             String path = request.getRequestURI().substring(request.getContextPath().length());
             // 0. SCIM 机器凭据通道：不走 API Key/登录态/RBAC 任何一层，鉴权在 ScimController 入口强校验

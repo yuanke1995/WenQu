@@ -317,8 +317,10 @@ public class DocumentVectorOps {
 
         // 3. 按新模型全量重嵌本库
         VectorStore target = kbVectorStores.storeForKb(kbId);
-        int batchSize = Math.max(1, configService.getInt("parse.embedBatchSize", ConfigDefaults.PARSE_EMBED_BATCH_SIZE));
-        int embedRetry = Math.max(0, configService.getInt("parse.embedRetryCount", ConfigDefaults.PARSE_EMBED_RETRY_COUNT));
+        int batchSize = Math.max(1,
+                configService.getInt("parse.embedBatchSize", ConfigDefaults.PARSE_EMBED_BATCH_SIZE));
+        int embedRetry = Math.max(0,
+                configService.getInt("parse.embedRetryCount", ConfigDefaults.PARSE_EMBED_RETRY_COUNT));
         int done = 0;
         int failed = 0;
         // 库门字段：整库重嵌时所有文档同属本库，直接写 kbId，无需逐块查文档行
@@ -332,11 +334,13 @@ public class DocumentVectorOps {
                     if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
                     metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
                     metadata.put("knowledgeId", k.getId());
-                    if (k.getTitlePath() != null && !k.getTitlePath().isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
+                    if (k.getTitlePath() != null && !k.getTitlePath()
+                        .isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
                     if (k.getImages() != null){ metadata.put("images", k.getImages()); }
                     metadata.put(DocumentAclTags.FIELD_KB_ID, kbId);
                     docs.add(new org.springframework.ai.document.Document(k.getId(),
-                            DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(), null), metadata));
+                            DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(),
+                                    null), metadata));
                 }
                 try {
                     vectorAddWithRetryInto(target, "kb-" + kbId, docs, embedRetry);
@@ -391,10 +395,12 @@ public class DocumentVectorOps {
                     if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
                     metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
                     metadata.put("knowledgeId", k.getId());
-                    if (k.getTitlePath() != null && !k.getTitlePath().isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
+                    if (k.getTitlePath() != null && !k.getTitlePath()
+                        .isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
                     if (k.getImages() != null){ metadata.put("images", k.getImages()); }
                     to.add(List.of(new org.springframework.ai.document.Document(k.getId(),
-                            DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(), null), metadata)));
+                            DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(),
+                                    null), metadata)));
                 }
                 // 主块向量「先拷后删」，删不分模型同不同：同模型分支若只搬不删，旧库索引会永久残留
                 // 这份已搬走的文档，A 库检索照样命中它（可见性按文档当前 kbId 判定，跨库泄漏/白占
@@ -420,7 +426,8 @@ public class DocumentVectorOps {
     }
 
     /** 向量化单批写入（指定目标库的重载，供按库重嵌使用） */
-    private void vectorAddWithRetryInto(VectorStore store, String tag, List<org.springframework.ai.document.Document> batch,
+    private void vectorAddWithRetryInto(VectorStore store, String tag,
+            List<org.springframework.ai.document.Document> batch,
                                         int retryCount) {
         Exception lastErr = null;
         for (int attempt = 0; attempt <= retryCount; attempt++) {
@@ -441,7 +448,8 @@ public class DocumentVectorOps {
                 }
             }
         }
-        throw lastErr == null ? new IllegalStateException("向量化失败") : new IllegalStateException("向量化批次失败: " + errText(lastErr), lastErr);
+        throw lastErr == null ? new IllegalStateException("向量化失败")
+                : new IllegalStateException("向量化批次失败: " + errText(lastErr), lastErr);
     }
 
     /** 异常可读描述：message 为空时退回异常类名（HTTP/Redis 客户端常见无 message 的异常） */

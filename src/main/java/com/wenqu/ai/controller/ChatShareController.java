@@ -46,7 +46,8 @@ public class ChatShareController {
         return shareWebService.purgeShareRecord(sessionId);
     }
 
-    @Operation(summary = "查询会话分享状态", description = "返回 {enabled, token, visitCount, lastVisitAt}；未分享返回 enabled=false。仅会话所有者可查")
+    @Operation(summary = "查询会话分享状态", description = "返回 {enabled, token, visitCount,"
+            + "lastVisitAt}；未分享返回 enabled=false。仅会话所有者可查")
     @Permission("session:share")
     @GetMapping("/session/{sessionId}/share")
     public ResultJson<SessionShareVo> getSessionShare(@PathVariable("sessionId") String sessionId) {

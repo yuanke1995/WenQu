@@ -86,7 +86,8 @@ public class UserController {
         return queryService.page(query);
     }
 
-    @Operation(summary = "批量操作成员", description = "{\"action\":\"setDepartment|addRoles|setStatus\", \"uids\":[\"a\",\"b\"], "
+    @Operation(summary = "批量操作成员", description = "{\"action\":\"setDepartment|addRoles|setStatus\","
+            + "\"uids\":[\"a\",\"b\"], "
             + "\"departmentId\":\"d1\", \"roles\":[\"admin\"], \"status\":1, \"onlyIfBlank\":false}；"
             + "逐条独立成败，返回 {succeeded:[uid...], failed:[{uid, reason}]}。IdP 授予的角色不可改，"
             + "批量追加命中时该条失败并给出原因")
@@ -104,7 +105,8 @@ public class UserController {
         queryService.export(query, response);
     }
 
-    @Operation(summary = "新建用户", description = "{\"uid\":\"alice\",\"username\":\"Alice\",\"password\":\"必填\",\"departmentId\":\"可选\",\"roles\":[\"user\"]}")
+    @Operation(summary = "新建用户", description = "{\"uid\":\"alice\",\"username\":\"Alice\","
+            + "\"password\":\"必填\",\"departmentId\":\"可选\",\"roles\":[\"user\"]}")
     @Permission("user:write")
     @PostMapping
     public ResultJson<UserCreatedVo> create(@RequestBody UserCreateRequest body) {
@@ -116,7 +118,8 @@ public class UserController {
     @Permission("self:password")
     @PutMapping("/{uid}/password")
     public ResultJson<String> resetPassword(
-            @Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
+            @Parameter(description = "登录账号（uid）")
+            @PathVariable("uid") String uid,
             @RequestBody UserPasswordRequest body) {
         return commandService.resetPassword(uid, body);
     }
@@ -128,11 +131,13 @@ public class UserController {
         return commandService.updateEmail(body);
     }
 
-    @Operation(summary = "修改用户", description = "{\"username\":\"\",\"departmentId\":\"\",\"roles\":[\"user\",\"admin\"],\"status\":1|0}；roles 为角色集（manual 全量替换）")
+    @Operation(summary = "修改用户", description = "{\"username\":\"\",\"departmentId\":\"\","
+            + "\"roles\":[\"user\",\"admin\"],\"status\":1|0}；roles 为角色集（manual 全量替换）")
     @Permission("user:write")
     @PutMapping("/{uid}")
     public ResultJson<String> update(
-            @Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
+            @Parameter(description = "登录账号（uid）")
+            @PathVariable("uid") String uid,
             @RequestBody UserUpdateRequest body) {
         return commandService.update(uid, body);
     }
@@ -155,7 +160,8 @@ public class UserController {
     @Permission("user:delete")
     @DeleteMapping("/{uid}/identity-binding/{providerId}")
     public ResultJson<String> unbindIdentity(@Parameter(description = "登录账号（uid）") @PathVariable("uid") String uid,
-                                     @Parameter(description = "认证源 id") @PathVariable("providerId") String providerId) {
+                                     @Parameter(description = "认证源 id")
+                                     @PathVariable("providerId") String providerId) {
         return commandService.unbindIdentity(uid, providerId);
     }
 
@@ -192,7 +198,8 @@ public class UserController {
     @Permission("self:preference")
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResultJson<AvatarUploadVo> uploadAvatar(
-            @Parameter(description = "头像图片") @RequestParam("file") MultipartFile file) {
+            @Parameter(description = "头像图片")
+            @RequestParam("file") MultipartFile file) {
         return commandService.uploadAvatar(file);
     }
 

@@ -285,7 +285,8 @@ public class DocumentIngestService {
      *
      * @param mode create=新建（同名 upsert）；update=按 docId 覆盖内容重解析（文档身份/归属不变，标题不参与）
      */
-    public AiDocument ingestText(String title, String content, String kbId, String mode, String docId) throws Exception {
+    public AiDocument ingestText(String title, String content, String kbId, String mode,
+        String docId) throws Exception {
         boolean update = "update".equalsIgnoreCase(mode == null ? "" : mode.trim());
         if (content == null || content.isBlank()) {
             throw new BizException("文档内容为空：kb_write 节点需要非空正文");

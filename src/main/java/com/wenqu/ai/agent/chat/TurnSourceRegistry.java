@@ -211,7 +211,8 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
                 }
                 for (Map<String, Object> s : sources) {
                     Object d = s.get("docId");
-                    if (d != null && !String.valueOf(d).isBlank()){ docCount.merge(String.valueOf(d), 1, Integer::sum); }
+                    if (d != null && !String.valueOf(d)
+                        .isBlank()){ docCount.merge(String.valueOf(d), 1, Integer::sum); }
                 }
             }
         }
@@ -262,7 +263,8 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      * 有新增图片时重发全量 image 事件（前端 onImage 是整体替换，必须发全量已签名清单），
      * 模型后续正文才能引用真实存在的 [图片N]，前端 images[N-1] 才映射得到。
      */
-    public KnowledgeRetrievalTool.SourceRegistrar.Registration registerToolSource(HybridRetrievalService.Hit h, String snippet) {
+    public KnowledgeRetrievalTool.SourceRegistrar.Registration registerToolSource(HybridRetrievalService.Hit h,
+        String snippet) {
         String sourceType = sourceTypeResolver == null ? SourceTypeResolver.INTERNAL
                 : sourceTypeResolver.resolve(h.kbId(), h.docId());
         return registerToolSource(h, snippet, sourceType);

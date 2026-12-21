@@ -197,7 +197,8 @@ final class WorkflowRunEntryService {
             throw new BizException(404, "运行记录不存在");
         }
         String reason = "已取消排队（用户取消）";
-        int updated = host.runMapper().update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WorkflowRun>()
+        int updated = host.runMapper()
+            .update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WorkflowRun>()
                 .eq(WorkflowRun::getId, runId)
                 .eq(WorkflowRun::getStatus, "queued")
                 .set(WorkflowRun::getStatus, "failed")

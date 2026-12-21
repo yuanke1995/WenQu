@@ -130,7 +130,8 @@ public class SamlService {
      * @param attributes SAML attribute 原始值（首个取值生效）
      * @param redirectPath 登录后前端要去的路径（登录入口暂存，原样带回）
      */
-    public String onSuccess(IdentityProvider p, String nameId, Map<String, List<Object>> attributes, String redirectPath) {
+    public String onSuccess(IdentityProvider p, String nameId, Map<String, List<Object>> attributes,
+        String redirectPath) {
         try {
             JsonNode c = config(p);
             ExternalUserService.ExternalProfile profile = extract(c, nameId, attributes);
@@ -188,7 +189,8 @@ public class SamlService {
         }
     }
 
-    private ExternalUserService.ExternalProfile extract(JsonNode c, String nameId, Map<String, List<Object>> attributes) {
+    private ExternalUserService.ExternalProfile extract(JsonNode c, String nameId, Map<String,
+        List<Object>> attributes) {
         String usernameAttr = c == null ? null : text(c, "usernameAttribute");
         String nameAttr = c == null ? null : text(c, "nameAttribute");
         String deptAttr = c == null ? null : text(c, "departmentAttribute");

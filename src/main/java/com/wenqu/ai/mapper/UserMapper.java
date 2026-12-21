@@ -31,7 +31,8 @@ public interface UserMapper extends BaseMapper<User> {
             " SUM(CASE WHEN status = 0 THEN 1 ELSE 0 END) AS disabled," +
             " SUM(CASE WHEN department_id IS NULL OR department_id = '' THEN 1 ELSE 0 END) AS unassigned," +
             " SUM(CASE WHEN last_login_time &gt;= #{todayStart} THEN 1 ELSE 0 END) AS loggedInToday," +
-            " SUM(CASE WHEN last_login_time IS NULL OR last_login_time &lt; #{inactiveCutoff} THEN 1 ELSE 0 END) AS inactive30d," +
+            " SUM(CASE WHEN last_login_time IS NULL OR last_login_time &lt; #{inactiveCutoff} THEN"
+                    + " 1 ELSE 0 END) AS inactive30d," +
             " SUM(CASE WHEN locked_until &gt; #{now} THEN 1 ELSE 0 END) AS locked" +
             " FROM c_ai_user</script>")
     Map<String, Object> memberStats(@Param("todayStart") LocalDateTime todayStart,
@@ -42,7 +43,8 @@ public interface UserMapper extends BaseMapper<User> {
      * 认证方式分布：providerId → 绑定该认证源的账号数（认证方式筛选与概览用）。
      * <p>「本地账号」= 没有任何外部身份绑定，单独算（不能靠总数减，否则重复绑定会算错）。
      */
-    @Select("SELECT provider_id AS providerId, COUNT(DISTINCT uid) AS cnt FROM c_ai_user_identity GROUP BY provider_id")
+    @Select("SELECT provider_id AS providerId, COUNT(DISTINCT uid) AS cnt FROM c_ai_user_identity"
+            + " GROUP BY provider_id")
     List<Map<String, Object>> authSourceCounts();
 
     /** 没有任何外部身份绑定的账号数（= 本地账号口径） */
@@ -61,7 +63,8 @@ public interface UserMapper extends BaseMapper<User> {
 
     /** 部门定向公告受众：指定部门内的启用账号数 */
     @Select("<script>SELECT COUNT(*) FROM c_ai_user WHERE tenant_id = #{tenant} AND status = 1 " +
-            "AND department_id IN <foreach collection='deptIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            "AND department_id IN <foreach collection='deptIds' item='id' open='(' separator=','"
+                    + " close=')'>#{id}</foreach>" +
             "</script>")
     long countActiveByDepts(@Param("tenant") String tenant, @Param("deptIds") Collection<String> deptIds);
 
@@ -69,7 +72,8 @@ public interface UserMapper extends BaseMapper<User> {
     @Select("<script>SELECT COUNT(DISTINCT u.uid) FROM c_ai_user u " +
             "JOIN c_ai_user_role r ON r.uid = u.uid " +
             "WHERE u.tenant_id = #{tenant} AND u.status = 1 " +
-            "AND r.role_code IN <foreach collection='roleCodes' item='code' open='(' separator=',' close=')'>#{code}</foreach> " +
+            "AND r.role_code IN <foreach collection='roleCodes' item='code' open='(' separator=','"
+                    + " close=')'>#{code}</foreach> " +
             "AND (r.expire_at IS NULL OR r.expire_at &gt; NOW())" +
             "</script>")
     long countActiveByRoles(@Param("tenant") String tenant, @Param("roleCodes") Collection<String> roleCodes);

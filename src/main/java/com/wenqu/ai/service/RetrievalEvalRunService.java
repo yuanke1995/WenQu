@@ -145,7 +145,8 @@ public class RetrievalEvalRunService {
         boolean notified = false;
         try {
             RetrievalEvalSet set = active;
-            if (set != null && report != null && report.get("metrics") instanceof Map<?, ?> metrics && !metrics.isEmpty()) {
+            if (set != null
+                && report != null && report.get("metrics") instanceof Map<?, ?> metrics && !metrics.isEmpty()) {
                 RetrievalEvalRun run = new RetrievalEvalRun();
                 run.setSetId(set.getId());
                 run.setSetVersion(set.getVersion());
@@ -200,7 +201,8 @@ public class RetrievalEvalRunService {
     /** 用例表格：搜索/筛选（落空/低相关/失效/待确认/停用）+ 最近一次运行的 recall@5。 */
     public EvalCasePageVo listCases(String setId, String scopeKbId, String filter, String keyword, int page, int size) {
         String scope = scopeKbId == null || scopeKbId.isBlank() ? null : scopeKbId.trim();
-        RetrievalEvalSet set = setId == null || setId.isBlank() ? catalog.activeSet(scope) : setMapper.selectById(setId);
+        RetrievalEvalSet set = setId == null
+            || setId.isBlank() ? catalog.activeSet(scope) : setMapper.selectById(setId);
         if (set == null) {
             // 无评估集时 set 必须回 null：Map.of 不收 null 值（线上空库走进这里会直接 NPE 500）
             // 无评估集时 set=null、counts 为空对象（与改造前逐键一致）
@@ -431,7 +433,8 @@ public class RetrievalEvalRunService {
                 .orderByDesc(RetrievalEvalRun::getCreateTime)
                 .last("LIMIT 20"));
         RetrievalEvalRun last = runs.isEmpty() ? null : runs.get(0);
-        RetrievalEvalRun baseline = set.getBaselineRunId() == null ? null : runMapper.selectById(set.getBaselineRunId());
+        RetrievalEvalRun baseline = set.getBaselineRunId() == null
+                ? null : runMapper.selectById(set.getBaselineRunId());
         List<EvalTrendPointVo> trend = new ArrayList<>();
         for (int i = runs.size() - 1; i >= 0; i--) {
             RetrievalEvalRun r = runs.get(i);
@@ -509,7 +512,8 @@ public class RetrievalEvalRunService {
                 boolean answerable = r.getAnswerability() == null
                         || "answerable_in_scope".equals(r.getAnswerability());
                 sb.append("| ").append(safe(r.getGroupName()))
-                        .append(" | ").append(safe(r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability()))
+                        .append(" | ")
+                            .append(safe(r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability()))
                         .append(" | ").append(safe(r.getQuestion()))
                         .append(" | ").append(r.getHitCount()).append("/").append(r.getExpectedCount())
                         .append(" | ").append(answerable ? EvalRunViews.recall5(r) : "—")
@@ -524,7 +528,8 @@ public class RetrievalEvalRunService {
                 boolean answerable = r.getAnswerability() == null
                         || "answerable_in_scope".equals(r.getAnswerability());
                 sb.append(csv(r.getGroupName())).append(',')
-                        .append(csv(r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability())).append(',')
+                        .append(csv(r.getAnswerability() == null
+                                ? "answerable_in_scope" : r.getAnswerability())).append(',')
                         .append(csv(r.getQuestion())).append(',')
                         .append(r.getExpectedCount()).append(',')
                         .append(r.getHitCount()).append(',')

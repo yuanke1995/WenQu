@@ -528,7 +528,8 @@ public class UserSkillStore {
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
-            throw new BizException("技能包解析失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            throw new BizException("技能包解析失败：" + (e.getMessage() == null ? e.getClass()
+                .getSimpleName() : e.getMessage()));
         } finally {
             deleteQuietly(tmp);
         }
@@ -795,7 +796,8 @@ public class UserSkillStore {
     }
 
     /** 同 {@link #parseContent(String, String, String)}，但允许调用方覆盖 category（空串=沿用内容里的）。 */
-    private SkillMarkdown.Doc parseContent(String content, String expectedName, String description, String categoryOverride) {
+    private SkillMarkdown.Doc parseContent(String content, String expectedName, String description,
+        String categoryOverride) {
         SkillMarkdown.Doc doc = parseContent(content, expectedName, description);
         if (categoryOverride == null || categoryOverride.isBlank()){ return doc; }
         return new SkillMarkdown.Doc(doc.name(), doc.description(), doc.body(), doc.version(),
@@ -823,7 +825,8 @@ public class UserSkillStore {
                 Files.createDirectories(out.getParent());
                 long written = copyLimited(zis, out, MAX_RESOURCE_BYTES);
                 total += written;
-                if (total > MAX_TOTAL_BYTES){ throw new BizException("技能包解压后过大（上限 " + (MAX_TOTAL_BYTES / 1024 / 1024) + "MB）"); }
+                if (total > MAX_TOTAL_BYTES){ throw new BizException("技能包解压后过大（上限 " + (MAX_TOTAL_BYTES / 1024 / 1024)
+                    + "MB）"); }
                 restoreExecBit(out);
             }
         }
@@ -914,7 +917,8 @@ public class UserSkillStore {
             try {
                 resp = HTTP.send(req, HttpResponse.BodyHandlers.ofInputStream());
             } catch (Exception e) {
-                throw new BizException("下载技能文件失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                throw new BizException("下载技能文件失败：" + (e.getMessage() == null ? e.getClass()
+                    .getSimpleName() : e.getMessage()));
             }
             int code = resp.statusCode();
             try (InputStream body = resp.body()) {

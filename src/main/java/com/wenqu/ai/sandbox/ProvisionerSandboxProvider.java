@@ -329,7 +329,8 @@ public class ProvisionerSandboxProvider {
                             "sandbox scope " + cacheKey + " belongs to uid " + current.getUid() + ", not " + uid);
                 }
                 if (!java.util.Objects.equals(current.getWorkdirPath(), normalizedWorkdir)) {
-                    throw new SandboxIdentityMismatchError("sandbox Workdir does not match the existing runtime scope");
+                    throw new SandboxIdentityMismatchError("sandbox Workdir does not match"
+                            + " the existing runtime scope");
                 }
                 try {
                     if (touchIfNeeded(current)) {
@@ -409,7 +410,8 @@ public class ProvisionerSandboxProvider {
                     return;
                 }
                 if (!java.util.Objects.equals(record.getWorkdirPath(), normalizedWorkdir)) {
-                    throw new SandboxIdentityMismatchError("sandbox Workdir does not match the requested release scope");
+                    throw new SandboxIdentityMismatchError("sandbox Workdir does not match"
+                            + " the requested release scope");
                 }
                 generation = record.getGeneration();
             } else {

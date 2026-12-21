@@ -109,7 +109,8 @@ public class MarketController {
     @Operation(summary = "我的市场数据", description = "近 N 天安装趋势 + 最近安装人（仅本人上架内容；days 默认 30，范围 7-90）")
     @Permission("market:read")
     @GetMapping("/mine/stats")
-    public ResultJson<MarketStatsVo> myStats(@RequestParam(value = "days", required = false, defaultValue = "30") int days) {
+    public ResultJson<MarketStatsVo> myStats(@RequestParam(value = "days", required = false,
+            defaultValue = "30") int days) {
         return webService.myStats(days);
     }
 

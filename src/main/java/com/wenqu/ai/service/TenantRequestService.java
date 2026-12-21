@@ -82,7 +82,8 @@ public class TenantRequestService {
                                      String contactEmail, String purpose, String scale, String domain,
                                      Integer ssoRequested, String materials, String resubmitOf,
                                      String clientIp) {
-        rateLimitService.checkRateLimit("apply", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
+        rateLimitService.checkRateLimit("apply", "ip:" + (clientIp == null
+            || clientIp.isBlank() ? "unknown" : clientIp));
         String org = require(orgName, "要填机构名称", 80);
         String name = trimTo(contactName, 60);
         String email = trimTo(contactEmail, 160);
@@ -185,7 +186,8 @@ public class TenantRequestService {
 
     public long pendingCount() {
         try {
-            Long n = mapper.selectCount(new LambdaQueryWrapper<TenantRequest>().eq(TenantRequest::getStatus, "pending"));
+            Long n = mapper.selectCount(new LambdaQueryWrapper<TenantRequest>()
+                .eq(TenantRequest::getStatus, "pending"));
             return n == null ? 0 : n;
         } catch (Exception e) {
             log.warn("[TENANT] 待审申请计数失败（角标按 0 显示，不影响申请本身）: {}", e.getMessage());
@@ -197,7 +199,8 @@ public class TenantRequestService {
 
     /** 标识可用性（公开、限流）：只返回「能不能用」与原因，不暴露任何租户数据 */
     public TenantAvailabilityVo availability(String desiredId, String clientIp) {
-        rateLimitService.checkRateLimit("apply-check", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
+        rateLimitService.checkRateLimit("apply-check", "ip:" + (clientIp == null
+            || clientIp.isBlank() ? "unknown" : clientIp));
         String id = trimTo(desiredId, 32);
         if (id == null) {
             return new TenantAvailabilityVo(false, "请先填写工作区标识", null);
@@ -217,14 +220,16 @@ public class TenantRequestService {
 
     /** 申请人凭「编号 + 邮箱」查询进度；不匹配时统一文案，避免枚举 */
     public TenantRequestStatusVo publicStatus(String id, String email, String clientIp) {
-        rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
+        rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null
+            || clientIp.isBlank() ? "unknown" : clientIp));
         TenantRequest r = match(id, email);
         return toPublicView(r);
     }
 
     /** 驳回后重新申请：带回原单已填信息（仍需重新提交，不自动复活） */
     public TenantResubmitPreviewVo resubmitPreview(String id, String email, String clientIp) {
-        rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
+        rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null
+            || clientIp.isBlank() ? "unknown" : clientIp));
         TenantRequest r = match(id, email);
         if (!"rejected".equals(r.getStatus())) {
             throw new BizException("只有已驳回的申请可以重新提交");
@@ -311,7 +316,8 @@ public class TenantRequestService {
         com.wenqu.ai.vo.user.UserCreatedVo admin;
         try {
             admin = orgService.createUser(adminUid,
-                    (r.getContactName() == null || r.getContactName().isBlank() ? r.getOrgName() : r.getContactName()) + " 管理员",
+                    (r.getContactName() == null || r.getContactName()
+                        .isBlank() ? r.getOrgName() : r.getContactName()) + " 管理员",
                     null, java.util.List.of("admin"), password);
         } catch (Exception e) {
             // 租户已开出来，账号没建成：把两件事分开说清楚，别让人以为整单失败了去重复批准
@@ -447,7 +453,10 @@ public class TenantRequestService {
     private String receiptMail(TenantRequest r) {
         String subject = "已收到你的开通申请：" + r.getOrgName();
         String body = "<p>我们已收到「" + escape(r.getOrgName()) + "」的开通申请，申请编号：</p>"
-                + "<p style=\"font-family:monospace;font-size:15px;background:#f6f8fa;border:1px solid #e6e9ed;border-radius:6px;padding:10px 12px\">"
+
+
+
+                                        + "<p style=\"font-family:monospace;font-size:15px;background:#f6f8fa;border:1px solid #e6e9ed;border-radius:6px;padding:10px 12px\">"
                 + escape(r.getId()) + "</p>"
                 + "<p>平台审核后会通过本邮箱把工作区地址与首个管理员凭据发给你。审核期间可以凭「申请编号 + 本邮箱」查询进度。</p>"
                 + "<p>当前状态：<b>待审核</b></p>";
@@ -465,12 +474,27 @@ public class TenantRequestService {
 
     private String mailWrap(String title, String body) {
         return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head>"
-                + "<body style=\"margin:0;padding:24px;background:#f7f8fa;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">"
-                + "<div style=\"max-width:600px;margin:0 auto;background:#fff;border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">"
+
+
+
+                                        + "<body style=\"margin:0;padding:24px;background:#f7f8fa;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">"
+
+
+                                + "<div style=\"max-width:600px;margin:0"
+
+                                                + "auto;background:#fff;border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">"
                 + "<div style=\"padding:20px 28px 0;color:#98a0aa;font-size:12px\">问渠 · 工作区开通</div>"
-                + "<div style=\"padding:10px 28px 0;font-size:18px;font-weight:600;color:#1f2329\">" + escape(title) + "</div>"
-                + "<div style=\"padding:12px 28px 24px;font-size:13px;line-height:1.8;color:#5f6570\">" + body + "</div>"
-                + "<div style=\"padding:14px 28px 20px;border-top:1px solid #e6e9ed;color:#98a0aa;font-size:11.5px;line-height:1.8\">"
+                + "<div style=\"padding:10px 28px 0;font-size:18px;font-weight:600;color:#1f2329\">"
+                        + escape(title) + "</div>"
+
+
+                                + "<div style=\"padding:12px 28px"
+                                        + "24px;font-size:13px;line-height:1.8;color:#5f6570\">"
+
+
+                                + "<div style=\"padding:14px 28px"
+
+                                                + "20px;border-top:1px solid #e6e9ed;color:#98a0aa;font-size:11.5px;line-height:1.8\">"
                 + "这封邮件由问渠租户开通流程自动发送，请勿直接回复。</div></div></body></html>";
     }
 

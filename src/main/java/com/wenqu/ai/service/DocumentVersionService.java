@@ -58,7 +58,8 @@ public class DocumentVersionService {
             m.put("title", k.getTitle());
             m.put("content", k.getContent());
             m.put("titlePath", k.getTitlePath());
-            m.put("images", k.getImages() == null ? null : com.alibaba.fastjson2.JSON.parseArray(k.getImages(), String.class));
+            m.put("images",
+                    k.getImages() == null ? null : com.alibaba.fastjson2.JSON.parseArray(k.getImages(), String.class));
             return m;
         }).toList();
 
@@ -178,7 +179,8 @@ public class DocumentVersionService {
         // 3. 行级切换（全为本地幂等操作）：删不在快照中的旧向量与旧行 → 按快照原 id 重建行 → 关键词索引
         List<Knowledge> currentRows = knowledgeMapper.selectList(
                 new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
-        java.util.Set<String> keepIds = rebuilt.stream().map(Knowledge::getId).collect(java.util.stream.Collectors.toSet());
+        java.util.Set<String> keepIds = rebuilt.stream().map(Knowledge::getId)
+            .collect(java.util.stream.Collectors.toSet());
         List<String> staleVectorIds = currentRows.stream().map(Knowledge::getVectorId)
                 .filter(id -> id != null && !id.isBlank() && !keepIds.contains(id))
                 .toList();
@@ -233,7 +235,8 @@ public class DocumentVersionService {
      * 再按当前 MySQL 行内容重新向量化——embedding 为瞬时故障时可自愈；仍失败时该文档仅关键词可召回
      * （行与状态均保持原样，重试回滚或重新解析即可恢复向量），不再出现"回滚失败连带当前内容丢失"。
      */
-    private void restoreVectorsAfterRollbackFail(String docId, List<Knowledge> currentRows, java.util.Set<String> writtenIds) {
+    private void restoreVectorsAfterRollbackFail(String docId, List<Knowledge> currentRows,
+        java.util.Set<String> writtenIds) {
         try {
             List<String> rowVectorIds = currentRows.stream().map(Knowledge::getVectorId)
                     .filter(id -> id != null && !id.isBlank()).toList();

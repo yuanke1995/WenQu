@@ -54,7 +54,9 @@ public class ApiKeyController {
     }
 
     @Operation(summary = "签发 Key", description = "返回明文 apiKey（此后可在列表点「眼睛」回显/复制——明文以部署密钥加密保管）。"
-            + "body: {\"name\":\"…\",\"expireAt\":\"yyyy-MM-dd\",\"scopes\":[\"chat\",\"embedding\",…]}——Key 恒以签发人本人身份发问。"
+
+
+                                    + "body: {\"name\":\"…\",\"expireAt\":\"yyyy-MM-dd\",\"scopes\":[\"chat\",\"embedding\",…]}——Key 恒以签发人本人身份发问。"
             + "scopes 省略=默认集（chat/embedding/kb.read/workflow.run，不含 kb.write）；非法名直接拒绝。"
             + "改密/资料/技能/MCP 配置等账号自服务面一律不从 Key 走")
     @Permission("apikey:write")
@@ -63,12 +65,14 @@ public class ApiKeyController {
         return webService.create(body);
     }
 
-    @Operation(summary = "设置能力范围", description = "body: {\"scopes\": [\"chat\",\"embedding\",\"kb.read\",\"kb.write\",\"workflow.run\"]}——"
+    @Operation(summary = "设置能力范围", description = "body: {\"scopes\":"
+            + "[\"chat\",\"embedding\",\"kb.read\",\"kb.write\",\"workflow.run\"]}——"
             + "整组替换；空数组=恢复默认集（除 kb.write 外全部）。收紧立即生效：v1 端点每次请求现读本字段。"
             + "可选值见 GET /api/ai/api-key/scopes")
     @Permission("apikey:write")
     @PutMapping("/{id}/scopes")
-    public ResultJson<ApiKeyScopesSetVo> setScopes(@PathVariable("id") String id, @RequestBody ApiKeyScopesRequest body) {
+    public ResultJson<ApiKeyScopesSetVo> setScopes(@PathVariable("id") String id,
+        @RequestBody ApiKeyScopesRequest body) {
         return webService.setScopes(id, body);
     }
 
@@ -98,7 +102,8 @@ public class ApiKeyController {
     @Operation(summary = "启用/停用", description = "停用即吊销（保留记录便于审计）；body: {\"disabled\": true}")
     @Permission("apikey:write")
     @PutMapping("/{id}/disabled")
-    public ResultJson<ApiKeyToggleVo> setDisabled(@PathVariable("id") String id, @RequestBody ApiKeyToggleRequest body) {
+    public ResultJson<ApiKeyToggleVo> setDisabled(@PathVariable("id") String id,
+        @RequestBody ApiKeyToggleRequest body) {
         return webService.setDisabled(id, body);
     }
 
@@ -106,7 +111,8 @@ public class ApiKeyController {
             + "（元工具集：知识检索 / 问答 / 列知识库 / 列智能体）。默认不授权；停用该 Key 时入口一并不可用")
     @Permission("apikey:write")
     @PutMapping("/{id}/mcp")
-    public ResultJson<ApiKeyToggleVo> setMcpEnabled(@PathVariable("id") String id, @RequestBody ApiKeyToggleRequest body) {
+    public ResultJson<ApiKeyToggleVo> setMcpEnabled(@PathVariable("id") String id,
+        @RequestBody ApiKeyToggleRequest body) {
         return webService.setMcpEnabled(id, body);
     }
 

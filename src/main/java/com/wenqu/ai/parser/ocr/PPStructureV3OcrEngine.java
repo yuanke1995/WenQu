@@ -75,7 +75,8 @@ public class PPStructureV3OcrEngine implements OcrEngine {
             HttpResponse<String> resp = HTTP.send(HttpRequest.newBuilder(URI.create(base + "/health"))
                     .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() == 200){ return EngineHealth.ok(); }
-            return EngineHealth.unreachable("PP-StructureV3 服务响应异常: HTTP " + resp.statusCode() + "（" + base + "），请确认 PaddleX serving 已启动");
+            return EngineHealth.unreachable("PP-StructureV3 服务响应异常: HTTP " + resp.statusCode()
+                + "（" + base + "），请确认 PaddleX serving 已启动");
         } catch (ConnectException e) {
             return EngineHealth.unreachable("PP-StructureV3 服务无法连接（" + base + "），请确认服务已启动、地址与 parse.ocrPpUri 一致");
         } catch (java.net.http.HttpTimeoutException e) {
@@ -108,7 +109,8 @@ public class PPStructureV3OcrEngine implements OcrEngine {
         }
         log.info("[PP-StructureV3] {} 提交版面解析（{}，{}KB，{} 页）", fileName, base, Files.size(pdf) / 1024, pages);
         List<PageMarkdown> out;
-        try (EstimatedProgress est = EstimatedProgress.start(progress, "PP-StructureV3", pages, EstimatedProgress.PER_PAGE_MS)) {
+        try (EstimatedProgress est = EstimatedProgress.start(progress, "PP-StructureV3", pages,
+                EstimatedProgress.PER_PAGE_MS)) {
             HttpResponse<String> resp = HTTP.send(HttpRequest.newBuilder(URI.create(base + "/layout-parsing"))
                             .timeout(timeout())
                             .header("Content-Type", "application/json")

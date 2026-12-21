@@ -277,7 +277,9 @@ public class ProjectService {
         }
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()){ throw new IllegalArgumentException("工作区名不能为空"); }
-        if (trimmed.length() > MAX_NAME_LEN){ throw new IllegalArgumentException("工作区名过长（最多 " + MAX_NAME_LEN + " 字）"); }
+        if (trimmed.length() > MAX_NAME_LEN) {
+            throw new IllegalArgumentException("工作区名过长（最多 " + MAX_NAME_LEN + " 字）");
+        }
         if (executorId == null || executorId.isBlank()) {
             throw new IllegalArgumentException("本机 OpenSSH 别名工作区必须绑定一台本机执行器");
         }
@@ -608,7 +610,8 @@ public class ProjectService {
         }
         if (changed) {
             p.setUpdateTime(java.time.LocalDateTime.now());
-            projectMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Project>()
+            projectMapper.update(null,
+                    new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Project>()
                     .eq(Project::getId, p.getId())
                     .set(Project::getName, p.getName())
                     .set(Project::getMemoryIsolated, p.getMemoryIsolated())

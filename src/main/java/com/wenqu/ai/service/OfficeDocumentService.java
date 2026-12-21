@@ -377,7 +377,8 @@ public class OfficeDocumentService {
         String src = srcExt == null ? "" : srcExt.toLowerCase(Locale.ROOT);
         byte[] pdf;
         if ("pdf".equals(src)){ pdf = input; }
-        else if ("txt".equals(src) || "md".equals(src) || "csv".equals(src) || "html".equals(src) || "htm".equals(src)) {
+        else if ("txt".equals(src) || "md".equals(src) || "csv".equals(src) || "html".equals(src) || "htm"
+            .equals(src)) {
             throw new IllegalArgumentException("文本类文件没有版面可渲染（可直接读取内容）");
         } else {
             pdf = toPdf(input, src);

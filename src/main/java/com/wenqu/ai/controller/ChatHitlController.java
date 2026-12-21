@@ -48,7 +48,8 @@ public class ChatHitlController {
     @Permission("chat:approve")
     @PostMapping("/tool-approval/{approvalId}")
     public ResultJson<HitlApprovalResultVo> resolveToolApproval(
-            @Parameter(description = "审批请求 ID（approval_required 事件下发）") @PathVariable("approvalId") String approvalId,
+            @Parameter(description = "审批请求 ID（approval_required 事件下发）")
+            @PathVariable("approvalId") String approvalId,
             @RequestBody HitlApprovalRequest body) {
         return hitlWebService.resolveToolApproval(approvalId, body);
     }
@@ -58,14 +59,16 @@ public class ChatHitlController {
     @Permission("chat:approve")
     @GetMapping("/tool-approval/pending")
     public ResultJson<HitlToolApprovalsVo> listPendingToolApprovals(
-            @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+            @Parameter(description = "会话 ID")
+            @RequestParam("sessionId") String sessionId) {
         return hitlWebService.listPendingToolApprovals(sessionId);
     }
 
     @Permission("chat:approve")
     @GetMapping("/tool-approval/{approvalId}")
     public ResultJson<HitlApprovalRecordVo> getToolApproval(
-            @Parameter(description = "审批请求 ID") @PathVariable("approvalId") String approvalId) {
+            @Parameter(description = "审批请求 ID")
+            @PathVariable("approvalId") String approvalId) {
         return hitlWebService.getToolApproval(approvalId);
     }
 
@@ -79,7 +82,8 @@ public class ChatHitlController {
     @Permission("chat:approve")
     @PostMapping("/ask-user/{askId}")
     public ResultJson<HitlAskAnswerResultVo> answerAgentAsk(
-            @Parameter(description = "提问 ID（ask_user 事件下发）") @PathVariable("askId") String askId,
+            @Parameter(description = "提问 ID（ask_user 事件下发）")
+            @PathVariable("askId") String askId,
             @RequestBody HitlAskRequest body) {
         return hitlWebService.answerAgentAsk(askId, body);
     }
@@ -90,7 +94,8 @@ public class ChatHitlController {
     @Permission("chat:approve")
     @GetMapping("/ask-user/pending")
     public ResultJson<HitlAskCardsVo> listPendingAsks(
-            @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+            @Parameter(description = "会话 ID")
+            @RequestParam("sessionId") String sessionId) {
         return hitlWebService.listPendingAsks(sessionId);
     }
 
@@ -103,11 +108,16 @@ public class ChatHitlController {
     @Permission("chat:tool-output")
     @GetMapping("/tool-output/{spillId}")
     public ResultJson<?> getToolOutput(
-            @Parameter(description = "外溢标识（工具卡片 spillId / argsSpillId）") @PathVariable("spillId") String spillId,
-            @Parameter(description = "从第几个字符开始读（默认 0）") @RequestParam(value = "offset", defaultValue = "0") Integer offset,
-            @Parameter(description = "本次最多读多少字符（默认与上限同为 512K）") @RequestParam(value = "limit", required = false) Integer limit,
-            @Parameter(description = "按行读：从第几行开始（1-based，给定时走行窗口）") @RequestParam(value = "line", required = false) Integer line,
-            @Parameter(description = "按行读：最多给几行（默认 200，上限 500）") @RequestParam(value = "lines", required = false) Integer lines) {
+            @Parameter(description = "外溢标识（工具卡片 spillId / argsSpillId）")
+            @PathVariable("spillId") String spillId,
+            @Parameter(description = "从第几个字符开始读（默认 0）")
+            @RequestParam(value = "offset", defaultValue = "0") Integer offset,
+            @Parameter(description = "本次最多读多少字符（默认与上限同为 512K）")
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @Parameter(description = "按行读：从第几行开始（1-based，给定时走行窗口）")
+            @RequestParam(value = "line", required = false) Integer line,
+            @Parameter(description = "按行读：最多给几行（默认 200，上限 500）")
+            @RequestParam(value = "lines", required = false) Integer lines) {
         return hitlWebService.getToolOutput(spillId, offset, limit, line, lines);
     }
 
@@ -117,8 +127,10 @@ public class ChatHitlController {
     @Permission("chat:tool-output")
     @GetMapping("/tool-output/{spillId}/search")
     public ResultJson<HitlToolOutputSearchVo> searchToolOutput(
-            @Parameter(description = "外溢标识") @PathVariable("spillId") String spillId,
-            @Parameter(description = "关键字（整行包含匹配，忽略大小写）") @RequestParam("q") String q) {
+            @Parameter(description = "外溢标识")
+            @PathVariable("spillId") String spillId,
+            @Parameter(description = "关键字（整行包含匹配，忽略大小写）")
+            @RequestParam("q") String q) {
         return hitlWebService.searchToolOutput(spillId, q);
     }
 
@@ -129,9 +141,12 @@ public class ChatHitlController {
     @Permission("session:read")
     @GetMapping("/session/{sessionId}/events")
     public ResultJson<HitlSessionEventsVo> listSessionEvents(
-            @Parameter(description = "会话 ID") @PathVariable("sessionId") String sessionId,
-            @Parameter(description = "最多返回几轮（默认 5，上限 20；带 turn 时无效）") @RequestParam(value = "turns", required = false) Integer turns,
-            @Parameter(description = "只看这一轮（消息行的 turnId；留空=按会话分轮列出）") @RequestParam(value = "turn", required = false) String turn) {
+            @Parameter(description = "会话 ID")
+            @PathVariable("sessionId") String sessionId,
+            @Parameter(description = "最多返回几轮（默认 5，上限 20；带 turn"
+                    + "时无效）") @RequestParam(value = "turns", required = false) Integer turns,
+            @Parameter(description = "只看这一轮（消息行的 turnId；"
+                    + "留空=按会话分轮列出）") @RequestParam(value = "turn", required = false) String turn) {
         return hitlWebService.listSessionEvents(sessionId, turns, turn);
     }
 
@@ -146,7 +161,8 @@ public class ChatHitlController {
     @Permission("chat:approve")
     @PostMapping("/deep/plan-approval/{planApprovalId}")
     public ResultJson<String> resolvePlanApproval(
-            @Parameter(description = "计划批准 ID（deep_plan_approval 事件下发）") @PathVariable("planApprovalId") String planApprovalId,
+            @Parameter(description = "计划批准 ID（deep_plan_approval"
+                    + "事件下发）") @PathVariable("planApprovalId") String planApprovalId,
             @RequestBody HitlPlanApprovalRequest body) {
         return hitlWebService.resolvePlanApproval(planApprovalId, body);
     }
@@ -158,7 +174,8 @@ public class ChatHitlController {
     @Permission("chat:approve")
     @GetMapping("/deep/plan-approval/pending")
     public ResultJson<HitlPlanCardsVo> listPendingPlans(
-            @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+            @Parameter(description = "会话 ID")
+            @RequestParam("sessionId") String sessionId) {
         return hitlWebService.listPendingPlans(sessionId);
     }
 }

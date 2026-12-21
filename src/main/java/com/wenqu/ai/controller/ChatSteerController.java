@@ -80,7 +80,8 @@ public class ChatSteerController {
     @Permission("chat:use")
     @DeleteMapping("/chat/steer/queue/{itemId}")
     public ResultJson<SteerDropVo> dropQueued(@PathVariable("itemId") String itemId,
-                                 @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+                                 @Parameter(description = "会话 ID")
+                                 @RequestParam("sessionId") String sessionId) {
         return webService.dropQueued(itemId, sessionId);
     }
 }

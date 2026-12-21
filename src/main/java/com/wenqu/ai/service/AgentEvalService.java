@@ -658,7 +658,8 @@ public class AgentEvalService {
                     belowCount++;
                     todos.add(new AgentEvalTodoVo(a.getId(), a.getName(), "below",
                             "低于门槛 · " + AgentEvalScorer.trimNum(last.getPassRate() == null ? 0 : last.getPassRate())
-                                    + "% / " + AgentEvalScorer.trimNum(suite.getThresholdRate() == null ? 80 : suite.getThresholdRate()) + "%"));
+                                    + "% / " + AgentEvalScorer.trimNum(suite.getThresholdRate() == null
+                                            ? 80 : suite.getThresholdRate()) + "%"));
                 }
             }
             AgentEvalRunningVo runningRun = null;
@@ -868,7 +869,8 @@ public class AgentEvalService {
                 .eq(Message::getSessionId, answer.getSessionId())
                 .eq(Message::getRole, "user")
                 .eq(Message::getDeleted, 0)
-                .lt(answer.getSequence() != null, Message::getSequence, answer.getSequence() == null ? 0 : answer.getSequence())
+                .lt(answer.getSequence() != null, Message::getSequence,
+                        answer.getSequence() == null ? 0 : answer.getSequence())
                 .orderByDesc(Message::getSequence)
                 .last("LIMIT 1"));
         return qs.isEmpty() ? null : qs.get(0);

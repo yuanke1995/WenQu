@@ -123,7 +123,8 @@ public class TenantOpenInviteService {
 
     /** 公开预览：只回预填信息，不回 token 或其它邀请 */
     public TenantOpenInvitePreviewVo preview(String token, String clientIp) {
-        rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
+        rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null
+            || clientIp.isBlank() ? "unknown" : clientIp));
         TenantOpenInvite i = valid(token);
         return new TenantOpenInvitePreviewVo(
                 i.getOrgName() == null ? "" : i.getOrgName(),
@@ -137,7 +138,8 @@ public class TenantOpenInviteService {
     /** 客户接受邀请：建租户 + 建首位管理员（密码由客户自设），并发送工作区凭据 */
     public TenantOpenInviteAcceptVo accept(String token, String orgName, String desiredId, String contactName,
                                            String email, String password, String clientIp) {
-        rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null || clientIp.isBlank() ? "unknown" : clientIp));
+        rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null
+            || clientIp.isBlank() ? "unknown" : clientIp));
         TenantOpenInvite i = valid(token);
         String mail = email == null ? "" : email.trim().toLowerCase();
         if (!mail.equalsIgnoreCase(i.getContactEmail())) {

@@ -54,7 +54,8 @@ public class QaLogService {
             try {
                 QaLog log = new QaLog();
                 log.setSessionId(sessionId);
-                log.setQuestion(question == null ? "" : question.length() > 500 ? question.substring(0, 500) : question);
+                log.setQuestion(question == null ? ""
+                        : question.length() > 500 ? question.substring(0, 500) : question);
                 log.setAnswerSummary(summary(answer));
                 log.setHitDocIds(hitDocIds == null || hitDocIds.isEmpty()
                         ? null : hitDocIds.stream().distinct().collect(Collectors.joining(",")));

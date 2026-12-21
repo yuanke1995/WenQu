@@ -76,7 +76,6 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
             + "3. 通用问题（常识、写作、代码等）可直接回答，不必强行检索。\n"
             + "4. 结构清晰：先给结论，再给依据；内容多时用短段落或列表，不用客套话开场。\n"
             + "5. 默认使用简体中文，专业术语首次出现时给出全称。";
-
     /**
      * 平台保留租户：全平台共享的单行智能体（如「网页操作助手」）存在这里。
      * <p>它不登记进 {@code c_ai_tenant}，普通租户的查询天然带 {@code tenant_id=当前租户}，
@@ -169,7 +168,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                             .set(Agent::getUpdateTime, LocalDateTime.now()));
                     log.warn("[AGENT] 内置智能体全局唯一，已将重复行降级为普通智能体: {}（{}）", extra.getName(), extra.getId());
                 }
-                log.info("[AGENT] 内置「问渠」唯一性维护完成: 保留 {}（{}），降级 {} 条", keeper.getName(), keeper.getId(), builtins.size() - 1);
+                log.info("[AGENT] 内置「问渠」唯一性维护完成: 保留 {}（{}），降级 {} 条", keeper.getName(), keeper.getId(),
+                        builtins.size() - 1);
                 return;
             }
             if (builtins.size() == 1) {
@@ -201,7 +201,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                     dirty = true;
                     log.warn("[AGENT] 内置「问渠」不支持 HTTP 工具，已清空: {}（{}）", keeper.getName(), keeper.getId());
                 }
-                if (AgentCodecs.hasItems(keeper.getWorkflowTools()) || Integer.valueOf(1).equals(keeper.getToolWorkflow())) {
+                if (AgentCodecs.hasItems(keeper.getWorkflowTools()) || Integer.valueOf(1)
+                    .equals(keeper.getToolWorkflow())) {
                     fix.set(Agent::getWorkflowTools, null);
                     fix.set(Agent::getToolWorkflow, 0);
                     dirty = true;
@@ -559,7 +560,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                     existing.getName())) {
                 throw new BizException("平台预置智能体「" + existing.getName() + "」的名称随产品固定，不可修改");
             }
-            if (body.containsKey("icon") && !java.util.Objects.equals(asText(body.get("icon"), 32), existing.getIcon())) {
+            if (body.containsKey("icon")
+                && !java.util.Objects.equals(asText(body.get("icon"), 32), existing.getIcon())) {
                 throw new BizException("平台预置智能体「" + existing.getName() + "」的图标随产品固定，不可修改");
             }
             if (body.containsKey("systemPrompt") && !java.util.Objects.equals(

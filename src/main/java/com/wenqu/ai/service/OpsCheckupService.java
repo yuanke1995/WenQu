@@ -298,7 +298,8 @@ public class OpsCheckupService {
                         "确认容器内的文件系统是否暴露容量信息；容量不可读时按未检查成功处理。");
             }
             int pctUsed = (int) Math.round(100.0 * (total - free) / total);
-            String detail = root.getAbsolutePath() + " 所在盘已用 " + pctUsed + "%（剩余 " + gb(free) + " / 共 " + gb(total) + "）";
+            String detail = root.getAbsolutePath()
+                + " 所在盘已用 " + pctUsed + "%（剩余 " + gb(free) + " / 共 " + gb(total) + "）";
             String level = pctUsed >= 90 ? "fail" : pctUsed >= 80 ? "warn" : "ok";
             return new OpsCheckupCheckVo("disk", GROUP_DEPS, "落盘数据目录", level,
                     detail + (pctUsed >= 90 ? "：剩余不足 10%，源文件/图片/产物写入随时会失败" : ""),
@@ -322,7 +323,8 @@ public class OpsCheckupService {
             String detail = tampered > 0
                     ? "哈希链被改写 " + tampered + " 处——审计记录被人为改动，必须立即追责排查"
                     : "抽验 2000 行无内容改写" + (others > 0 ? "；另有 " + others + " 处历史序号洞（修复前遗留，按设计如实报，非新问题）" : "");
-            return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", level, detail, System.currentTimeMillis() - t,
+            return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", level, detail,
+                    System.currentTimeMillis() - t,
                     "发现内容被改写先冻结写入、导出 CSV 留证，再按审计事件定位操作人；序号洞先确认是否修复前遗留。");
         } catch (Exception e) {
             return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", "fail",
@@ -463,7 +465,8 @@ public class OpsCheckupService {
 
     private void alertIfNeeded(String reportId, List<OpsCheckupCheckVo> checks) {
         try {
-            if (!configService.getBoolean("ops.checkupAlertEnabled", ConfigDefaults.OPS_CHECKUP_ALERT_ENABLED)){ return; }
+            if (!configService.getBoolean("ops.checkupAlertEnabled",
+                    ConfigDefaults.OPS_CHECKUP_ALERT_ENABLED)){ return; }
             List<OpsCheckupCheckVo> failed = checks.stream().filter(c -> "fail".equals(c.level())).toList();
             if (failed.isEmpty()){ return; }
             String names = failed.stream().map(OpsCheckupCheckVo::name).collect(Collectors.joining("、"));

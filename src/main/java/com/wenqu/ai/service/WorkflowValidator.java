@@ -215,7 +215,8 @@ public class WorkflowValidator {
     }
 
     /** 从 start 做 DFS，返回「不可达」节点集合（其余可达） */
-    private static Set<String> reachable(Map<String, WorkflowDsl.Node> byId, List<WorkflowDsl.Edge> edges, String start) {
+    private static Set<String> reachable(Map<String, WorkflowDsl.Node> byId, List<WorkflowDsl.Edge> edges,
+        String start) {
         Set<String> visited = new HashSet<>();
         Deque<String> stack = new ArrayDeque<>();
         stack.push(start);
@@ -237,7 +238,8 @@ public class WorkflowValidator {
      * M3 起 loop 节点打破 DAG 限制，成环检查从"拒绝一切环"放宽为"回边必须源自 loop 节点"，
      * 所以这里不再还原环路径，而是逐条返回回边供规则裁决。
      */
-    private static List<String[]> findBackEdges(Map<String, WorkflowDsl.Node> byId, List<WorkflowDsl.Edge> edges, String start) {
+    private static List<String[]> findBackEdges(Map<String, WorkflowDsl.Node> byId, List<WorkflowDsl.Edge> edges,
+        String start) {
         Map<String, List<String>> adj = adjacency(edges);
         Map<String, Integer> color = new LinkedHashMap<>();   // 0=未访 1=在栈 2=完成
         List<String[]> backs = new ArrayList<>();

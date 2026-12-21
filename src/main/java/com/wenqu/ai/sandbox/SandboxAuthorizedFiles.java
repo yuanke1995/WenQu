@@ -45,7 +45,9 @@ final class SandboxAuthorizedFiles {
                 + "path = base64.b64decode('" + pathB64 + "').decode('utf-8'); "
                 + "root = base64.b64decode('" + rootB64 + "').decode('utf-8'); "
                 + "st = os.lstat(path); "
-                + "inside = os.path.commonpath([os.path.realpath(path), os.path.realpath(root)]) == os.path.realpath(root); "
+
+
+                                        + "inside = os.path.commonpath([os.path.realpath(path), os.path.realpath(root)]) == os.path.realpath(root); "
                 + "raise SystemExit(0 if stat.S_ISREG(st.st_mode) and inside else 2)\"";
         try {
             ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(command);
@@ -128,7 +130,9 @@ final class SandboxAuthorizedFiles {
         try (FileOutputStream out = new FileOutputStream(targetPath)) {
             for (byte[] chunk : client.downloadFile(exportPath, Duration.ofSeconds(backend.commandTimeoutSecondsForAuthorized()))) {
                 actualSize += chunk.length;
-                if (actualSize > maxBytes){ throw new FileTransferLimitError("file exceeds transfer limit: " + normalized); }
+                if (actualSize > maxBytes) {
+                    throw new FileTransferLimitError("file exceeds transfer limit: " + maxBytes);
+                }
                 digest.update(chunk);
                 out.write(chunk);
             }
@@ -174,14 +178,16 @@ final class SandboxAuthorizedFiles {
             SandboxRuntimeClient.SandboxWriteResult result = client.uploadFile(
                     new java.io.File(sourcePath), exportPath);
             if (!result.success()) {
-                throw new RuntimeException(result.message() != null ? result.message() : "failed to upload source for " + normalized);
+                throw new RuntimeException(result.message() != null ? result.message()
+                        : "failed to upload source for " + normalized);
             }
         } catch (RuntimeException exc) {
             throw new RuntimeException("failed to read source for " + normalized, exc);
         }
         ProvisionerSandboxBackend.ExecuteResponse install = backend.execute(command);
         if (install.exitCode() != null && install.exitCode() != 0) {
-            SandboxPathRules.raiseAuthorizedPathOperationError(install.output(), normalized, "failed to write " + normalized);
+            SandboxPathRules.raiseAuthorizedPathOperationError(install.output(), normalized,
+                    "failed to write " + normalized);
         }
     }
 
@@ -189,10 +195,12 @@ final class SandboxAuthorizedFiles {
     List<Map<String, Object>> listDirectory(String path, String root) {
         String normalized = ProvisionerSandboxBackend.normalizePath(path);
         String normalizedRoot = ProvisionerSandboxBackend.normalizePath(root);
-        if (!normalized.equals(normalizedRoot) && !ProvisionerSandboxBackend.isSameOrChild(normalized, normalizedRoot)) {
+        if (!normalized.equals(normalizedRoot)
+            && !ProvisionerSandboxBackend.isSameOrChild(normalized, normalizedRoot)) {
             throw new IllegalArgumentException("directory path is outside authorized root: " + normalized);
         }
-        String[] relativeParts = relativePartsOf(normalized, normalizedRoot);
+        String[] relativeParts = relativePartsOf(normalized,
+                normalizedRoot);
         ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(SandboxFileScripts.listCommand(normalizedRoot, relativeParts));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new FileNotFoundError(normalized);

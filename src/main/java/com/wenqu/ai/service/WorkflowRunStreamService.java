@@ -194,7 +194,8 @@ public class WorkflowRunStreamService {
         snap.put("status", status);
         snap.put("traces", traces == null ? List.of() : traces);
         try {
-            em.send(SseEmitter.event().name("snapshot").data(ChatRunBus.rawFrame("snapshot", JSON.toJSONString(snap), k, 0)));
+            em.send(SseEmitter.event().name("snapshot")
+                .data(ChatRunBus.rawFrame("snapshot", JSON.toJSONString(snap), k, 0)));
             em.send(SseEmitter.event().name("done").data(ChatRunBus.rawFrame("done", JSON.toJSONString(snap), k, 0)));
             em.complete();
         } catch (Exception e) {

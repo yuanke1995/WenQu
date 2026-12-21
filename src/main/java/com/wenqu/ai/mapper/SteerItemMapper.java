@@ -27,7 +27,8 @@ public interface SteerItemMapper extends BaseMapper<SteerItem> {
     int claim(@Param("id") String id, @Param("turnId") String turnId);
 
     /** 送达成功：把框架收据号与实际送达的那一轮补上（inbox/applied 据此置 APPLIED）。 */
-    @Update("UPDATE c_ai_steer_item SET receipt_id=#{receiptId}, turn_id=#{turnId} WHERE id=#{id} AND status='STEERED'")
+    @Update("UPDATE c_ai_steer_item SET receipt_id=#{receiptId}, turn_id=#{turnId} WHERE id=#{id} AND"
+            + " status='STEERED'")
     int setReceipt(@Param("id") String id, @Param("receiptId") String receiptId, @Param("turnId") String turnId);
 
     /** 送达失败：退回排队，把原因留在行上（可见、不静默吞）。 */
@@ -51,6 +52,7 @@ public interface SteerItemMapper extends BaseMapper<SteerItem> {
 
     /** 崩溃窗口兜底：claim 之后进程没了，长于 TTL 的 STEERED 行退回排队（可能就是重复一句的窗口）。 */
     @Update("UPDATE c_ai_steer_item SET status='PENDING', receipt_id=NULL, last_error='送出去后没有回执，重新排队' "
-            + "WHERE session_id=#{sessionId} AND status='STEERED' AND updated_at < NOW(3) - INTERVAL #{seconds} SECOND")
+            + "WHERE session_id=#{sessionId} AND status='STEERED' AND updated_at < NOW(3) -"
+                    + " INTERVAL #{seconds} SECOND")
     int reviveStale(@Param("sessionId") String sessionId, @Param("seconds") int seconds);
 }

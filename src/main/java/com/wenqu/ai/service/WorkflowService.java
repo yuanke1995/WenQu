@@ -614,7 +614,8 @@ public class WorkflowService {
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {
             run.setStatus("failed");
-            run.setError("运行队列已满（workflow.runQueueCapacity=" + configService.getInt("workflow.runQueueCapacity", ConfigDefaults.WORKFLOW_RUN_QUEUE_CAPACITY)
+            run.setError("运行队列已满（workflow.runQueueCapacity="
+                    + configService.getInt("workflow.runQueueCapacity", ConfigDefaults.WORKFLOW_RUN_QUEUE_CAPACITY)
                     + "），请稍后重试");
             run.setFinishedAt(LocalDateTime.now());
             run.setDurationMs(0L);
@@ -963,7 +964,8 @@ public class WorkflowService {
                     "workflow", run.getWorkflowId(), "approve:" + run.getId(), run.getId());
         } else if (("failed".equals(status) || "timeout".equals(status))
                 && !"manual".equals(run.getTriggerType())) {
-            String type = "timeout".equals(status) ? Notification.TYPE_WORKFLOW_TIMEOUT : Notification.TYPE_WORKFLOW_FAILED;
+            String type = "timeout".equals(status)
+                    ? Notification.TYPE_WORKFLOW_TIMEOUT : Notification.TYPE_WORKFLOW_FAILED;
             notificationService.create(run.getTriggeredBy(), type,
                     "工作流「" + workflowName(run.getWorkflowId()) + "」运行" + ("timeout".equals(status) ? "超时" : "失败"),
                     (run.getError() == null || run.getError().isBlank()) ? null : run.getError(),
@@ -1000,7 +1002,8 @@ public class WorkflowService {
      * 订阅某次运行的进度流：读取权校验后，按 run 快照（当前状态 + 已产生 trace）订阅——
      * 订阅前完成的节点由快照回放补齐，已终态则回放后立即关闭（断线重连 / 迟到订阅都不丢时间线）。
      */
-    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter subscribeRunStream(String workflowId, String runId) {
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter subscribeRunStream(String workflowId,
+        String runId) {
         WorkflowRun run = getRun(workflowId, runId);
         return stream.subscribe(runId, run.getStatus(), WorkflowDslCodecs.parseTraceList(run.getNodeTraces()));
     }
@@ -1060,7 +1063,8 @@ public class WorkflowService {
     private WorkflowTriggerService triggerService;
 
     private WorkflowTriggerService triggerService() {
-        if (triggerService == null){ triggerService = new WorkflowTriggerService(workflowMapper, runMapper, projectService); }
+        if (triggerService == null){ triggerService = new WorkflowTriggerService(workflowMapper, runMapper,
+                projectService); }
         return triggerService;
     }
 

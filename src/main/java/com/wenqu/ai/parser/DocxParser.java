@@ -145,7 +145,8 @@ public class DocxParser implements DocumentParser {
     }
 
     @Override
-    public List<Chunk> parse(java.nio.file.Path file, String fileName, String docId, ParseProgress progress) throws IOException {
+    public List<Chunk> parse(java.nio.file.Path file, String fileName, String docId,
+        ParseProgress progress) throws IOException {
         List<Chunk> chunks = new ArrayList<>();
         int maxSize = configService.getInt("chunk.maxSize", properties.getChunk().getMaxSize());
         // 章节标题识别上限层级（chunk.headingDepth，默认 4，归知识库解析参数，改后需重解析生效）
@@ -222,7 +223,8 @@ public class DocxParser implements DocumentParser {
                     // 占位符 [图片] 立即写入原文位置，flush 时按序替换为 [图片：描述]
                     for (XWPFRun run : p.getRuns()) {
                         for (XWPFPicture pic : run.getEmbeddedPictures()) {
-                            handlePicture(pic.getPictureData(), docId, currentImages, imageCache, imageCount, imageProgress);
+                            handlePicture(pic.getPictureData(), docId, currentImages, imageCache, imageCount,
+                                    imageProgress);
                             if (content.length() > 0 && content.charAt(content.length() - 1) != '\n') {
                                 content.append("\n");
                             }
@@ -347,7 +349,8 @@ public class DocxParser implements DocumentParser {
             // 先输出当前行，再在首行（表头）之后紧跟分隔行（Markdown 语法：| 表头 | → | --- | → | 数据 |）
             sb.append("| ").append(String.join(" | ", escaped)).append(" |\n");
             if (r == 0 && grid.size() > 1) {
-                sb.append("| ").append(String.join(" | ", java.util.Collections.nCopies(colCount, "---"))).append(" |\n");
+                sb.append("| ")
+                    .append(String.join(" | ", java.util.Collections.nCopies(colCount, "---"))).append(" |\n");
             }
         }
         return sb;
@@ -583,7 +586,8 @@ public class DocxParser implements DocumentParser {
             }
             byte[] bytes = Files.readAllBytes(p);
             String ext = p.getFileName().toString().contains(".")
-                    ? p.getFileName().toString().substring(p.getFileName().toString().lastIndexOf('.') + 1).toLowerCase()
+                    ? p.getFileName().toString().substring(p.getFileName().toString()
+                        .lastIndexOf('.') + 1).toLowerCase()
                     : "png";
             ImageCompressor.CompressedImage ci = ImageCompressor.compress(bytes, ext,
                     ConfigDefaults.IMAGES_MAX_WIDTH, ConfigDefaults.IMAGES_QUALITY);
@@ -598,7 +602,8 @@ public class DocxParser implements DocumentParser {
      * flush 当前分块：join 并发描述结果，并将 content 中 [图片] 占位按序替换为 [图片：描述]
      * （占位在解析时写入原文位置，因此图文天然交错）
      */
-    private void flushChunk(String title, StringBuilder content, List<SavedImage> currentImages, List<Chunk> chunks, String titlePath) {
+    private void flushChunk(String title, StringBuilder content, List<SavedImage> currentImages,
+            List<Chunk> chunks, String titlePath) {
         if (content.length() == 0 && currentImages.isEmpty()){ return; }
         // 极短且无图片的残片（如"下图为"这类图片引导词被 flush 单独切出来）会变成 3 字垃圾块：
         // 并入上一个块，既消除垃圾块又不丢内容；文档首块无前块可并时照常成块

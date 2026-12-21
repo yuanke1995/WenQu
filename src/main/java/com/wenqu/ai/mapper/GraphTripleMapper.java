@@ -16,11 +16,13 @@ import java.util.Map;
 public interface GraphTripleMapper extends BaseMapper<GraphTriple> {
 
     /** 实体作为主体的三元组数（§5 图谱视图聚合度数用） */
-    @Select("SELECT subject_id AS entityId, COUNT(*) AS cnt FROM c_ai_graph_triple WHERE kb_id = #{kbId} GROUP BY subject_id")
+    @Select("SELECT subject_id AS entityId, COUNT(*) AS cnt FROM c_ai_graph_triple WHERE"
+            + "kb_id = #{kbId} GROUP BY subject_id")
     List<Map<String, Object>> subjectDegree(@Param("kbId") String kbId);
 
     /** 实体作为客体的三元组数（§5 图谱视图聚合度数用） */
-    @Select("SELECT object_id AS entityId, COUNT(*) AS cnt FROM c_ai_graph_triple WHERE kb_id = #{kbId} GROUP BY object_id")
+    @Select("SELECT object_id AS entityId, COUNT(*) AS cnt FROM c_ai_graph_triple WHERE kb_id"
+            + "= #{kbId} GROUP BY object_id")
     List<Map<String, Object>> objectDegree(@Param("kbId") String kbId);
 
     /**
@@ -29,7 +31,8 @@ public interface GraphTripleMapper extends BaseMapper<GraphTriple> {
      */
     @Select("<script>SELECT subject_id AS sourceId, `predicate` AS predicate, object_id AS targetId, COUNT(*) AS cnt"
             + " FROM c_ai_graph_triple WHERE kb_id = #{kbId}"
-            + " AND subject_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + " AND subject_id IN <foreach collection='ids' item='id' open='(' separator=','"
+                    + "close=')'>#{id}</foreach>"
             + " AND object_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
             + " GROUP BY subject_id, `predicate`, object_id ORDER BY cnt DESC</script>")
     List<Map<String, Object>> aggregateEdges(@Param("kbId") String kbId, @Param("ids") List<String> ids);

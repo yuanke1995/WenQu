@@ -352,7 +352,8 @@ public class MenuService {
     }
 
     @Transactional
-    public Menu create(String parentId, String name, String icon, String path, Integer sortOrder, Integer visible, String renderAs) {
+    public Menu create(String parentId, String name, String icon, String path, Integer sortOrder, Integer visible,
+        String renderAs) {
         String n = normalizeName(name);
         String ra = normalizeRenderAs(renderAs);
         // tab 必须有宿主：没有父菜单的 tab 无处渲染，属于配置错误而非「顶级 tab」

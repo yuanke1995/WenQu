@@ -124,7 +124,8 @@ public class DocumentParsePipeline {
             if (maxChunks > 0 && chunks.size() > maxChunks) {
                 // fail-loud：截断不再静默——计数入终态 desc（"截断保留前N/共M块"）
                 truncatedChunks = chunks.size() - maxChunks;
-                log.warn("[{}] 文档过大，解析出 {} 块，按配置截断保留前 {} 块（丢弃 {} 块）", docId, chunks.size(), maxChunks, truncatedChunks);
+                log.warn("[{}] 文档过大，解析出 {} 块，按配置截断保留前 {} 块（丢弃 {} 块）",
+                        docId, chunks.size(), maxChunks, truncatedChunks);
                 chunks = new ArrayList<>(chunks.subList(0, maxChunks));
             }
             if (chunks.isEmpty()) {
@@ -160,7 +161,8 @@ public class DocumentParsePipeline {
             for (int i = 0; i < total; i++) {
                 Chunk chunk = chunks.get(i);
                 // 指纹 = title + 章节路径 + 净正文 + 图片（不含 overlap）：前块变动永不连锁；章节改名重嵌该章（语义正确）
-                String hash = DocumentTextUtils.contentHash(chunk.title(), chunk.titlePath(), chunk.content(), chunk.images());
+                String hash = DocumentTextUtils.contentHash(chunk.title(), chunk.titlePath(), chunk.content(),
+                        chunk.images());
                 // 重叠尾巴：上一块净内容尾部 N 字，仅拼入 embedding 文本（向量语义衔接），不入库不进指纹
                 String overlapPrefix = "";
                 if (overlap > 0 && i > 0) {
@@ -214,12 +216,14 @@ public class DocumentParsePipeline {
                     metadata.put(DocumentAclTags.FIELD_KB_ID, kbIdOfDoc);
                 }
                 aiDocs.add(new Document(knowledge.getId(),
-                        DocumentTextUtils.buildEmbedText(chunk.title(), chunk.titlePath(), chunk.content(), overlapPrefix), metadata));
+                        DocumentTextUtils.buildEmbedText(chunk.title(), chunk.titlePath(), chunk.content(),
+                                overlapPrefix), metadata));
                 newBlocks.add(knowledge);
                 added++;
                 // 入库进度：30 → 50（每 10 块上报一次）
                 if ((i + 1) % 10 == 0 || i == total - 1) {
-                    updateProgress(docId, 30 + Math.min(20, (i + 1) * 20 / total), "入库 " + added + "（保留 " + reused + "）");
+                    updateProgress(docId, 30 + Math.min(20, (i + 1) * 20 / total), "入库 " + added
+                        + "（保留 " + reused + "）");
                 }
                 // 删除感知：入库循环内每 10 块检查，删除立即停止（不等循环结束）
                 if ((i + 1) % 10 == 0 && !isDocAlive(docId)) {
@@ -234,8 +238,10 @@ public class DocumentParsePipeline {
 
             // 写入向量库（embedding 接口单次请求有条数上限，需分批；每批失败自动重试 embedRetry 次）
             if (!aiDocs.isEmpty()) {
-                int batchSize = Math.max(1, configService.getInt("parse.embedBatchSize", ConfigDefaults.PARSE_EMBED_BATCH_SIZE));
-                int embedRetry = Math.max(0, configService.getInt("parse.embedRetryCount", ConfigDefaults.PARSE_EMBED_RETRY_COUNT));
+                int batchSize = Math.max(1,
+                        configService.getInt("parse.embedBatchSize", ConfigDefaults.PARSE_EMBED_BATCH_SIZE));
+                int embedRetry = Math.max(0,
+                        configService.getInt("parse.embedRetryCount", ConfigDefaults.PARSE_EMBED_RETRY_COUNT));
                 int totalBatch = (aiDocs.size() + batchSize - 1) / batchSize;
                 int batchNo = 0;
                 for (int i = 0; i < aiDocs.size(); i += batchSize) {
@@ -249,7 +255,8 @@ public class DocumentParsePipeline {
                             (i + 1) + "-" + end + "/" + aiDocs.size());
                     batchNo++;
                     // 向量化进度：50 → 95（每批精确上报）
-                    updateProgress(docId, 50 + Math.min(45, batchNo * 45 / totalBatch), "向量化 " + end + "/" + aiDocs.size());
+                    updateProgress(docId, 50 + Math.min(45, batchNo * 45 / totalBatch), "向量化 " + end
+                        + "/" + aiDocs.size());
                     log.info("[{}] 向量化 {}-{} / {}", docId, i + 1, end, aiDocs.size());
                 }
             }
@@ -567,7 +574,8 @@ public class DocumentParsePipeline {
                 .eq(AiDocument::getId, doc.getId())
                 .eq(AiDocument::getStatus, 2)   // 只收自己刚置的「解析中」，不覆盖用户在这期间的停用/弃用
                 .set(AiDocument::getStatus, hasOldChunks ? 0 : 3)
-                .set(AiDocument::getFailReason, DocumentTextUtils.truncate(hasOldChunks ? "重解析失败，已保留上一版内容: " + msg : msg))
+                .set(AiDocument::getFailReason,
+                        DocumentTextUtils.truncate(hasOldChunks ? "重解析失败，已保留上一版内容: " + msg : msg))
                 .set(AiDocument::getParseProgress, 0)
                 .set(AiDocument::getParseDesc, hasOldChunks ? "解析失败(已回退旧内容)" : "解析失败"));
         parseState.clearProgress(doc.getId());
@@ -592,7 +600,8 @@ public class DocumentParsePipeline {
                     .eq(AiDocument::getId, docId)
                     .eq(AiDocument::getStatus, 2)   // 只收自己置的「解析中」，不覆盖用户在这期间的停用/弃用
                     .set(AiDocument::getStatus, hasOldChunks ? 0 : 3)
-                    .set(AiDocument::getFailReason, DocumentTextUtils.truncate(hasOldChunks ? "重解析失败，已保留上一版内容: " + msg : msg))
+                    .set(AiDocument::getFailReason,
+                            DocumentTextUtils.truncate(hasOldChunks ? "重解析失败，已保留上一版内容: " + msg : msg))
                     .set(AiDocument::getParseProgress, 0)
                     .set(AiDocument::getParseDesc, hasOldChunks ? "解析失败(已回退旧内容)" : "解析失败"));
             documentMetaCache.invalidate(docId);
@@ -674,7 +683,8 @@ public class DocumentParsePipeline {
                 // 3. 回写命中块（裸占位替换；复用 updateKnowledge 重新向量化 + 索引同步）
                 int written = 0;
                 for (Knowledge k : blocks) {
-                    String newContent = replaceMissingImages(k.getContent(), DocumentTextUtils.parseImages(k.getImages()), descByUrl);
+                    String newContent = replaceMissingImages(k.getContent(),
+                            DocumentTextUtils.parseImages(k.getImages()), descByUrl);
                     if (!newContent.equals(k.getContent())) {
                         try {
                             chunkService.updateKnowledge(k.getId(), k.getTitle(), newContent);

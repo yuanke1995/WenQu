@@ -197,7 +197,8 @@ public class AgentShareService {
     public void incrementVisit(String shareId) {
         if (shareId == null || shareId.isBlank()){ return; }
         try {
-            shareMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<AgentShare>()
+            shareMapper.update(null,
+                    new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<AgentShare>()
                     .eq(AgentShare::getId, shareId)
                     .setSql("visit_count = COALESCE(visit_count, 0) + 1")
                     .set(AgentShare::getLastVisitAt, java.time.LocalDateTime.now()));

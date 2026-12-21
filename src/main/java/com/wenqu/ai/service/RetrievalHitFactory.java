@@ -22,18 +22,21 @@ public final class RetrievalHitFactory {
      * title/content/图片/章节路径全部取块本身（问法/切片文本不进上下文不进引用），
      * 与直接命中该块的可引用性完全一致
      */
-    public static HybridRetrievalService.Hit buildAugHit(Document doc, Knowledge k, String kid, double score, String kbId) {
+    public static HybridRetrievalService.Hit buildAugHit(Document doc, Knowledge k, String kid, double score,
+        String kbId) {
         String docId = RetrievalEligibilityService.metadataDocId(doc);
         if (docId == null || docId.isEmpty()) {
             docId = k.getDocId() == null ? "" : String.valueOf(k.getDocId());
         }
         List<String> images = (k.getImages() == null || k.getImages().isBlank())
                 ? List.of() : com.alibaba.fastjson2.JSON.parseArray(k.getImages(), String.class);
-        return new HybridRetrievalService.Hit(kid, docId, k.getTitle(), k.getContent(), images, score, k.getChunkIndex(),
+        return new HybridRetrievalService.Hit(kid, docId, k.getTitle(), k.getContent(), images, score,
+                k.getChunkIndex(),
                 k.getTitlePath(), null, kbId);
     }
 
-    public static HybridRetrievalService.Hit buildHit(Document doc, Knowledge k, String kid, double score, String kbId) {
+    public static HybridRetrievalService.Hit buildHit(Document doc, Knowledge k, String kid, double score,
+        String kbId) {
         Map<String, Object> md = doc.getMetadata();
         String docId = RetrievalEligibilityService.metadataDocId(doc);
         String title = md.get("title") == null ? "" : String.valueOf(md.get("title"));
@@ -53,7 +56,8 @@ public final class RetrievalHitFactory {
             titlePath = tp == null ? null : String.valueOf(tp);
         }
         if (docId == null){ docId = ""; }
-        return new HybridRetrievalService.Hit(kid, docId, title, doc.getText(), images, score, chunkIndex, titlePath, null, kbId);
+        return new HybridRetrievalService.Hit(kid, docId, title, doc.getText(), images, score, chunkIndex, titlePath,
+                null, kbId);
     }
 
     /** 知识块登记的图片清单（解析失败按无图）。 */
@@ -81,7 +85,8 @@ public final class RetrievalHitFactory {
     }
 
     /** 关键词命中并入已有向量命中：保留向量侧标题/正文/图片，补 docId 与章节路径（双命中叠加） */
-    public static HybridRetrievalService.Hit mergeHit(HybridRetrievalService.Hit oldHit, HybridRetrievalService.Hit newHit) {
+    public static HybridRetrievalService.Hit mergeHit(HybridRetrievalService.Hit oldHit,
+        HybridRetrievalService.Hit newHit) {
         return new HybridRetrievalService.Hit(oldHit.knowledgeId(),
                 oldHit.docId() == null || oldHit.docId().isBlank() ? newHit.docId() : oldHit.docId(),
                 oldHit.title(), oldHit.content(), oldHit.images(),

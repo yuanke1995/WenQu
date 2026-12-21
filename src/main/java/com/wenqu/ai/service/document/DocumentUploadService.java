@@ -33,7 +33,8 @@ public class DocumentUploadService {
     private final AuditService audit;
 
     /** 单文档上传：异步解析，返回文档 ID 与解析状态。 */
-    public ResultJson<DocumentRowVo> upload(MultipartFile file, DocumentUploadRequest req, HttpServletRequest httpRequest)
+    public ResultJson<DocumentRowVo> upload(MultipartFile file, DocumentUploadRequest req,
+        HttpServletRequest httpRequest)
             throws Exception {
         rateLimitService.checkRateLimit("upload", guard.rateIdentity(httpRequest));
         guard.checkUploadSize(file);
@@ -46,7 +47,8 @@ public class DocumentUploadService {
     }
 
     /** 网页 URL 导入：抓取 HTML 快照入库，异步走与上传相同链路。 */
-    public ResultJson<DocumentRowVo> importUrl(String url, DocumentUploadRequest req, HttpServletRequest httpRequest) throws Exception {
+    public ResultJson<DocumentRowVo> importUrl(String url, DocumentUploadRequest req,
+        HttpServletRequest httpRequest) throws Exception {
         rateLimitService.checkRateLimit("upload", guard.rateIdentity(httpRequest));
         if (url == null || url.isBlank()) {
             throw new BizException("URL 不能为空");
@@ -59,7 +61,8 @@ public class DocumentUploadService {
     }
 
     /** 批量上传：逐个提交异步解析，单文件失败以明细回报，不中断其他文件。 */
-    public ResultJson<List<RecycleBatchItemVo>> uploadBatch(MultipartFile[] files, DocumentUploadRequest req, HttpServletRequest httpRequest) {
+    public ResultJson<List<RecycleBatchItemVo>> uploadBatch(MultipartFile[] files, DocumentUploadRequest req,
+        HttpServletRequest httpRequest) {
         rateLimitService.checkRateLimit("upload", guard.rateIdentity(httpRequest));
         checkDescription(req.description());
         guard.requireKbManage(req.kbId());

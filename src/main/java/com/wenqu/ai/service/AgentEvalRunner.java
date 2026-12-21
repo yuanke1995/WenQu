@@ -251,7 +251,8 @@ public class AgentEvalRunner {
                 String judgeMode = scorer.judgeModeOf(c);
                 UsageAttr.hold(new UsageAttr.Attr(uid, sessionId, null, "eval"));
                 try {
-                    faithRel = scorer.judge(c.getQuestion(), sources, toolCallList, answer, run.getJudgeModel(), judgeMode, replayPrefix);
+                    faithRel = scorer.judge(c.getQuestion(), sources, toolCallList, answer, run.getJudgeModel(),
+                            judgeMode, replayPrefix);
                     result.setJudgeMode(judgeMode);
                 } catch (Exception e) {
                     log.warn("[AGENT-EVAL] 用例评判失败（按引用召回单独计分）run={} case={}: {}",
@@ -347,7 +348,8 @@ public class AgentEvalRunner {
                 content = run.getError() == null ? "本轮回归未完成，详情见运行历史。" : run.getError();
             }
             notificationService.create(run.getCreatedBy(),
-                    "failed".equals(run.getStatus()) ? Notification.TYPE_AGENT_EVAL_FAILED : Notification.TYPE_AGENT_EVAL_DONE,
+                    "failed".equals(run.getStatus()) ? Notification.TYPE_AGENT_EVAL_FAILED
+                            : Notification.TYPE_AGENT_EVAL_DONE,
                     title, content, "agentEval", run.getAgentId());
         } catch (Exception e) {
             log.debug("[AGENT-EVAL] 站内通知发送失败（不影响收口）: {}", e.getMessage());

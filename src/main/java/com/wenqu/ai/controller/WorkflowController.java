@@ -157,25 +157,29 @@ public class WorkflowController {
     @Operation(summary = "回滚到指定版本", description = "以该版本 DSL 再发一版（版本号递增，历史不被改写）")
     @Permission("workflow:write")
     @PostMapping("/{id}/rollback/{version}")
-    public ResultJson<WorkflowRollbackVo> rollback(@PathVariable("id") String id, @PathVariable("version") int version) {
+    public ResultJson<WorkflowRollbackVo> rollback(@PathVariable("id") String id,
+        @PathVariable("version") int version) {
         return webService.rollback(id, version);
     }
 
-    @Operation(summary = "DSL 校验 + 编译 dry-run", description = "body: {dsl}；返回 errors（结构问题逐条）/ compiled（翻译层是否吃下）/ nodeCount / edgeCount。画布实时校验与保存前校验共用")
+    @Operation(summary = "DSL 校验 + 编译 dry-run", description = "body: {dsl}；返回 errors（结构问题逐条）/"
+            + "compiled（翻译层是否吃下）/ nodeCount / edgeCount。画布实时校验与保存前校验共用")
     @Permission("workflow:write")
     @PostMapping("/validate")
     public ResultJson<WorkflowValidateVo> validate(@RequestBody WorkflowValidateRequest body) {
         return webService.validate(body);
     }
 
-    @Operation(summary = "调试运行（默认同步；async=true 异步）", description = "body: {inputs?, async?}（开始节点入参，{{start.key}} 取值来源）。"
+    @Operation(summary = "调试运行（默认同步；async=true 异步）", description = "body: {inputs?,"
+            + "async?}（开始节点入参，{{start.key}} 取值来源）。"
             + "同步（默认）：本次请求内跑完并返回终态 run，失败不抛 500——返回 status=failed 的 run（error + node_traces 可定位问题节点）。"
             + "异步（async=true）：创建即返回 status=queued 的 run，实际执行在派发池；前端订阅 /run/{runId}/stream 边跑边亮，"
             + "队列满会直接失败（workflow.runQueueCapacity）。执行前 fail-fast：必填入参缺失 / llm 节点模型不可用直接报错；"
             + "每次运行锁定当时 DSL 快照，改画布不影响历史回放")
     @Permission("workflow:run")
     @PostMapping("/{id}/run")
-    public ResultJson<WorkflowRunVo> run(@PathVariable("id") String id, @RequestBody(required = false) WorkflowRunRequest body) {
+    public ResultJson<WorkflowRunVo> run(@PathVariable("id") String id,
+        @RequestBody(required = false) WorkflowRunRequest body) {
         return webService.run(id, body);
     }
 
@@ -213,7 +217,8 @@ public class WorkflowController {
     @Operation(summary = "人工审核：待审批信息", description = "run 处于 waiting_approval 时返回审批卡内容（prompt/超时/挂起时刻）；无待审批返回 null")
     @Permission("workflow:approve")
     @GetMapping("/{id}/run/{runId}/approval")
-    public ResultJson<WorkflowApprovalVo> pendingApproval(@PathVariable("id") String id, @PathVariable("runId") String runId) {
+    public ResultJson<WorkflowApprovalVo> pendingApproval(@PathVariable("id") String id,
+        @PathVariable("runId") String runId) {
         return webService.pendingApproval(id, runId);
     }
 
@@ -261,7 +266,8 @@ public class WorkflowController {
         return webService.automation(id);
     }
 
-    @Operation(summary = "保存自动化配置", description = "body: {scheduleEnabled, cron, timezone, callbackUrl, callbackSecret}；"
+    @Operation(summary = "保存自动化配置", description = "body: {scheduleEnabled, cron, timezone,"
+            + "callbackUrl, callbackSecret}；"
             + "仅管理权可改；启用定时需已填 cron；回调地址限 http/https 且不得指向内网")
     @Permission("workflow:write")
     @PutMapping("/{id}/automation")

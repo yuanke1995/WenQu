@@ -86,7 +86,8 @@ public class ConversationSearchTools {
                     + "那个答「我问过什么」，这个答「哪一轮跑过什么操作」。keyword 为空=列最近的事件。")
     public String sessionEventSearch(
             @ToolParam(description = "检索关键词（工具名、错误信息、审批事项等）；省略=最近事件", required = false) String keyword,
-            @ToolParam(description = "事件类型过滤：tool / approval / ask_user / plan / artifact / subagent / error / done 等；省略=不限", required = false) String type,
+            @ToolParam(description = "事件类型过滤：tool / approval / ask_user / plan /"
+                    + "artifact / subagent / error / done 等；省略=不限", required = false) String type,
             @ToolParam(description = "只看最近多少天；省略=不限", required = false) Integer days,
             @ToolParam(description = "最多返回多少条事件（1~50，默认 12）", required = false) Integer limit,
             ToolContext ctx) {
@@ -104,7 +105,8 @@ public class ConversationSearchTools {
             description = "读取你自己某个历史会话（或其中某一轮）的过程事件清单，拿到事件 id / 类型 / 载荷。"
                     + "要回答“这次是怎么做的、用了哪些工具”先用它，再用 session_event_trace 看整轮轨迹。只读、只限本人。")
     public String sessionEventRead(
-            @ToolParam(description = "会话 id（searchConversations/session_event_search 返回的 sessionId）") String sessionId,
+            @ToolParam(description = "会话 id（searchConversations/session_event_search 返回的"
+                    + "sessionId）") String sessionId,
             @ToolParam(description = "只看某一轮（turnId）；省略=该会话最近的事件", required = false) String turnId,
             @ToolParam(description = "最多读取多少条（默认 100，上限 500）", required = false) Integer limit,
             ToolContext ctx) {

@@ -49,7 +49,8 @@ public class ReplicaCoordination {
 
     /** 只有持有者能续期 */
     private static final DefaultRedisScript<Long> RENEW = new DefaultRedisScript<>(
-            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end",
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1],"
+                    + " ARGV[2]) else return 0 end",
             Long.class);
     /** 只有持有者能释放（避免误删别人的租约） */
     private static final DefaultRedisScript<Long> RELEASE = new DefaultRedisScript<>(

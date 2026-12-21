@@ -96,7 +96,8 @@ public class RunControlService {
                 ok = hitl.resolveAskIgnore(approvalId, uid);
             } else {
                 // 与 ChatHitlController.answerAgentAsk 同口径：框架先收，旧通道回退，CONTINUED 卡收尾
-                ok = frameworkRespond(() -> frameworkSessions.respondAsk(approvalId, com.wenqu.ai.agent.hitl.AskAnswerText.toModelText(answers)),
+                ok = frameworkRespond(() -> frameworkSessions.respondAsk(approvalId,
+                        com.wenqu.ai.agent.hitl.AskAnswerText.toModelText(answers)),
                         "ask", approvalId)
                         || hitl.resolveAsk(approvalId, answers, uid)
                         || hitl.closeContinuedAsk(approvalId, uid, answers);

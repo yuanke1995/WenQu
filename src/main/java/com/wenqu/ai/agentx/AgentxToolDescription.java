@@ -54,7 +54,8 @@ public final class AgentxToolDescription {
     /** {@code write_file} 该对模型说的那句（与问渠实现同真）。 */
     private static final String WRITE_FILE_DESCRIPTION =
             "Write content to a file, creating parent directories if needed. "
-                    + "If the file already exists its whole content is replaced - use edit_file to change part of it.";
+                    + "If the file already exists its whole content is replaced - use"
+                            + "edit_file to change part of it.";
 
     /**
      * 给框架 {@code execute} 的说明补一句「退出码取整条命令链的最后一条」。

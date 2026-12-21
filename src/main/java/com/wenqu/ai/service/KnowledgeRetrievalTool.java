@@ -273,7 +273,8 @@ public class KnowledgeRetrievalTool {
         } catch (Exception e) {
             return "知识库检索失败：" + e.getMessage();
         }
-        log.info("[TOOL-DIAG] searchKnowledge query=\"{}\" 融合召回 {} 条耗时 {}ms；uid={} dept={} role={} thread={} 向量路失败={}({}) 关键词路失败={} 库门下推失败={} scopeKbIds={} scopeKbFilter={} filter={} 元数据剔除={} 下推={} 关键词引擎={} 追问改写={}({}) 改写耗时={}ms",
+                        log.info("[TOOL-DIAG] searchKnowledge query=\"{}\" 融合召回 {} 条耗时"
+                                + "{}ms；uid={} dept={} role={} thread={} 向量路失败={}({}) 关键词路失败={} 库门下推失败={} scopeKbIds={} scopeKbFilter={} filter={} 元数据剔除={} 下推={} 关键词引擎={} 追问改写={}({}) 改写耗时={}ms",
                 originalQuery, hits == null ? 0 : hits.size(), System.currentTimeMillis() - t0,
                 uid, safeUserAttr("dept"), safeUserAttr("role"),
                 Thread.currentThread().getName(),
@@ -332,7 +333,8 @@ public class KnowledgeRetrievalTool {
             // 透出诊断原因，避免「工具空结果」只能盲猜：向量/关键词路是否失败、库门下推是否失败
             StringBuilder why = new StringBuilder("未在知识库中检索到相关内容");
             List<String> reasons = new ArrayList<>();
-            if (diag.isVectorFailed()){ reasons.add("向量路失败" + (diag.lastError() != null ? "(" + diag.lastError() + ")" : "")); }
+            if (diag.isVectorFailed()){ reasons.add("向量路失败" + (diag.lastError() != null ? "(" + diag.lastError()
+                + ")" : "")); }
             if (diag.isKeywordFailed()){ reasons.add("关键词路降级/失败"); }
             if (diag.aclPushdownError() != null){ reasons.add("库门下推失败(" + diag.aclPushdownError() + ")"); }
             if (!reasons.isEmpty()){ why.append("（").append(String.join("；", reasons)).append("）"); }
@@ -373,7 +375,8 @@ public class KnowledgeRetrievalTool {
             if (count >= limit){ break; }
             count++;
             String content = com.wenqu.ai.util.UntrustedContent.sanitize(h.content() == null ? "" : h.content());
-            String cut = content.length() > MAX_CONTENT_CHARS ? content.substring(0, MAX_CONTENT_CHARS) + "…（已截断）" : content;
+            String cut = content.length() > MAX_CONTENT_CHARS ? content.substring(0, MAX_CONTENT_CHARS)
+                + "…（已截断）" : content;
             SourceRegistrar.Registration reg = null;
             if (registrar != null) {
                 String snippet = content.length() > SNIPPET_CHARS ? content.substring(0, SNIPPET_CHARS) + "…" : content;
@@ -385,7 +388,8 @@ public class KnowledgeRetrievalTool {
             if (h.titlePath() != null && !h.titlePath().isBlank()) {
                 sb.append("章节：").append(com.wenqu.ai.util.UntrustedContent.sanitize(h.titlePath())).append(" / ");
             }
-            sb.append("标题：").append(com.wenqu.ai.util.UntrustedContent.sanitize(h.title() == null ? "" : h.title())).append("\n");
+            sb.append("标题：")
+                .append(com.wenqu.ai.util.UntrustedContent.sanitize(h.title() == null ? "" : h.title())).append("\n");
             // 正文套信封：章节/标题行是系统生成的元信息格式，正文才是不可信原文
             sb.append(com.wenqu.ai.util.UntrustedContent.envelope("知识库块", cut)).append("\n");
             // 图片清单放块尾：正文截断（MAX_CONTENT_CHARS）会丢掉原文里的图片占位，清单不受影响；

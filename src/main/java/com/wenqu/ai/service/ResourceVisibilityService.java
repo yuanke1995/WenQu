@@ -148,7 +148,8 @@ public class ResourceVisibilityService {
     private String departmentOfOwner(String ownerUid) {
         try {
             User u = userMapper.selectById(ownerUid);
-            return u == null ? null : (u.getDepartmentId() == null || u.getDepartmentId().isBlank() ? null : u.getDepartmentId());
+            return u == null ? null : (u.getDepartmentId() == null || u.getDepartmentId()
+                .isBlank() ? null : u.getDepartmentId());
         } catch (Exception e) {
             return null;
         }

@@ -148,7 +148,8 @@ public class IdentityProviderService {
                     ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : p.getTenantId();
             String target = tenantId == null || tenantId.isBlank()
                     ? owner : tenantService.requireAssignable(tenantId, owner);
-            applyFields(p, name, enabled, defaultRole, defaultDepartment, autoCreateUser, sortOrder, config, p.getConfig());
+            applyFields(p, name, enabled, defaultRole, defaultDepartment, autoCreateUser, sortOrder, config,
+                    p.getConfig());
             p.setTenantId(target);
             mapper.updateById(p);
             if (!target.equals(owner)) {
@@ -190,7 +191,8 @@ public class IdentityProviderService {
         if (name != null && !name.isBlank()){ p.setName(name.trim()); }
         if (enabled != null){ p.setEnabled(enabled); }
         if (defaultRole != null){ p.setDefaultRole(defaultRole.isBlank() ? null : defaultRole.trim().toLowerCase()); }
-        if (defaultDepartment != null){ p.setDefaultDepartment(defaultDepartment.isBlank() ? null : defaultDepartment.trim()); }
+        if (defaultDepartment != null){ p.setDefaultDepartment(defaultDepartment.isBlank()
+                ? null : defaultDepartment.trim()); }
         if (autoCreateUser != null){ p.setAutoCreateUser(autoCreateUser); }
         if (sortOrder != null){ p.setSortOrder(sortOrder); }
         if (config != null) {

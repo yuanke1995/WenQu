@@ -41,7 +41,8 @@ public class MemoryController {
     @Permission("self:memory")
     @GetMapping("/content")
     public ResultJson<MemoryFileVo> content(
-            @Parameter(description = "MEMORY.md 或 memory/YYYY-MM-DD.md") @RequestParam("path") String path,
+            @Parameter(description = "MEMORY.md 或 memory/YYYY-MM-DD.md")
+            @RequestParam("path") String path,
             @Parameter(description = "智能体 id（可空=用户级记忆）")
             @RequestParam(value = "agentId", required = false) String agentId) {
         return webService.content(path, agentId);
@@ -78,7 +79,8 @@ public class MemoryController {
     @Permission("self:memory")
     @DeleteMapping("/daily")
     public ResultJson<MemoryOverviewVo> deleteDaily(
-            @Parameter(description = "YYYY-MM-DD") @RequestParam("date") String date,
+            @Parameter(description = "YYYY-MM-DD")
+            @RequestParam("date") String date,
             @Parameter(description = "智能体 id（可空=用户级记忆）")
             @RequestParam(value = "agentId", required = false) String agentId) {
         return webService.deleteDaily(date, agentId);

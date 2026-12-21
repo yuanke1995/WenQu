@@ -87,7 +87,8 @@ public class SchemaMigrator implements ApplicationRunner {
             // V48：站内用量配额整体退役，规则表删除；不登记会被 V1 基线在存量库重新建回来。
             "c_ai_quota");
 
-    private static final Pattern CREATE_TABLE = Pattern.compile(            "CREATE TABLE IF NOT EXISTS\\s+`([^`]+)`\\s*\\(([\\s\\S]*?)\\)\\s*ENGINE", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CREATE_TABLE = Pattern.compile(
+            "CREATE TABLE IF NOT EXISTS\\s+`([^`]+)`\\s*\\(([\\s\\S]*?)\\)\\s*ENGINE");
     private static final Pattern COLUMN_LINE = Pattern.compile(
             "^\\s*`([^`]+)`\\s+(.+?)\\s*,?$");
     /** 索引定义：[UNIQUE] KEY `名` (`列`[ DESC][, `列`...]) */
@@ -173,7 +174,8 @@ public class SchemaMigrator implements ApplicationRunner {
     private boolean tableExists(String table) {
         try {
             Integer n = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE"
+                            + " TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
                     Integer.class, table);
             return n != null && n > 0;
         } catch (Exception ex) {
@@ -186,7 +188,8 @@ public class SchemaMigrator implements ApplicationRunner {
     private List<String> queryColumns(String table) {
         try {
             return jdbcTemplate.queryForList(
-                    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                    "SELECT COLUMN_NAME FROM information_schema.COLUMNS"
+                            + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
                     String.class, table);
         } catch (Exception ex) {
             log.warn("[SchemaMigrator] 查询表 {} 列失败: {}", table, ex.getMessage());

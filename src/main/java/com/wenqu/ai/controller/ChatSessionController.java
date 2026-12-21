@@ -78,12 +78,14 @@ public class ChatSessionController {
     }
 
     @GetMapping("/session/{sessionId}")
-    public ResultJson<List<Map<String, Object>>> getHistory(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
+    public ResultJson<List<Map<String, Object>>> getHistory(@PathVariable("sessionId") String sessionId,
+        HttpServletRequest httpRequest) {
         return sessionWebService.getHistory(sessionId);
     }
 
     @DeleteMapping("/session/{sessionId}")
-    public ResultJson<String> deleteSession(@PathVariable("sessionId") String sessionId, HttpServletRequest httpRequest) {
+    public ResultJson<String> deleteSession(@PathVariable("sessionId") String sessionId,
+        HttpServletRequest httpRequest) {
         return sessionWebService.deleteSession(sessionId);
     }
 

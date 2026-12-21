@@ -36,18 +36,21 @@ public class DepartmentController {
         return webService.list();
     }
 
-    @Operation(summary = "新建部门", description = "{\"name\": \"研发部\", \"description\": \"可选\", \"parentId\": \"可选，父部门ID\"}")
+    @Operation(summary = "新建部门", description = "{\"name\": \"研发部\", \"description\": \"可选\","
+            + "\"parentId\": \"可选，父部门ID\"}")
     @Permission("department:manage")
     @PostMapping
     public ResultJson<DepartmentVo> create(@RequestBody DepartmentRequest body) {
         return webService.create(body);
     }
 
-    @Operation(summary = "修改部门", description = "{\"name\": \"研发部\", \"description\": \"可选\", \"parentId\": \"可选，父部门ID（变更做环检测）\"}")
+    @Operation(summary = "修改部门", description = "{\"name\": \"研发部\", \"description\": \"可选\","
+            + "\"parentId\": \"可选，父部门ID（变更做环检测）\"}")
     @Permission("department:manage")
     @PutMapping("/{id}")
     public ResultJson<String> update(
-            @Parameter(description = "部门 ID") @PathVariable("id") String id,
+            @Parameter(description = "部门 ID")
+            @PathVariable("id") String id,
             @RequestBody DepartmentRequest body) {
         return webService.update(id, body);
     }

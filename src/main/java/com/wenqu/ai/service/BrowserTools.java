@@ -112,7 +112,8 @@ public class BrowserTools {
     public String browserExtract(
             @ToolParam(description = "要抽取什么，如「列出所有商品的名称和价格」") String instruction,
             @ToolParam(description = "CSS 选择器：抽取匹配元素的文本/链接/图片等（与 function 二选一）", required = false) String selector,
-            @ToolParam(description = "在页面里执行的取值函数，形如 () => {...} 返回 JSON 可序列化值（与 selector 二选一）", required = false) String function,
+            @ToolParam(description = "在页面里执行的取值函数，形如 () => {...} 返回 JSON 可序列化值（与"
+                    + "selector 二选一）", required = false) String function,
             @ToolParam(description = "结构化输出的字段说明（JSON Schema 字符串，可选；stagehand 引擎用）", required = false) String schema,
             ToolContext ctx) {
         if (mode(ctx) == BrowserModeResolver.Mode.CLOUD) {

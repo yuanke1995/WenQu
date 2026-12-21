@@ -36,8 +36,10 @@ public class ChatTurnChangesController {
                     + "仅归属人可读。")
     @GetMapping("/message/{messageId}/changes/{index}/diff")
     public ResultJson<Map<String, Object>> turnChangesDiff(
-            @Parameter(description = "消息 ID") @PathVariable("messageId") String messageId,
-            @Parameter(description = "该轮文件改动的下标") @PathVariable("index") int index) {
+            @Parameter(description = "消息 ID")
+            @PathVariable("messageId") String messageId,
+            @Parameter(description = "该轮文件改动的下标")
+            @PathVariable("index") int index) {
         return ResultJson.ok(turnChanges.fileDiff(RequestUser.uid(), messageId, index));
     }
 }

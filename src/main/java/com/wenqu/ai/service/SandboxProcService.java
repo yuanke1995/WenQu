@@ -162,7 +162,8 @@ public class SandboxProcService {
                         if (parts.length < 6){ continue; }
                         String owner = ProvisionerSandboxBackend.sessionOfProcTag(parts[4].strip());
                         if (owner != null) {
-                            tagsBySession.computeIfAbsent(owner, k -> ConcurrentHashMap.newKeySet()).add(parts[4].strip());
+                            tagsBySession.computeIfAbsent(owner,
+                                    k -> ConcurrentHashMap.newKeySet()).add(parts[4].strip());
                         }
                     }
                 }, pool));

@@ -71,7 +71,8 @@ public class KnowledgeBaseController {
     @Operation(summary = "版面解析引擎可用性", description = "MinerU / PP-StructureV3 的配置与探活状态（库级解析参数展示用）")
     @Permission("kb:read")
     @GetMapping("/parse-engines")
-    public ResultJson<KbParseEnginesVo> parseEngines(@RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
+    public ResultJson<KbParseEnginesVo> parseEngines(@RequestParam(name = "refresh",
+            defaultValue = "false") boolean refresh) {
         return paramService.parseEngines(refresh);
     }
 
@@ -234,7 +235,8 @@ public class KnowledgeBaseController {
             + "官方内置知识库不接受外部文档移入（内容随版本自动同步）")
     @Permission("kb:write")
     @PutMapping("/doc/{docId}")
-    public ResultJson<Map<String, Object>> moveDoc(@PathVariable("docId") String docId, @RequestBody KbMoveDocRequest body) {
+    public ResultJson<Map<String, Object>> moveDoc(@PathVariable("docId") String docId,
+        @RequestBody KbMoveDocRequest body) {
         return commandService.moveDoc(docId, body);
     }
 }

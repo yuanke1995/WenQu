@@ -43,12 +43,14 @@ final class WorkflowSpaRenderer {
                     browser = p.chromium.launch(headless=True, channel="chromium",
                         args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"])
                     ctx = browser.new_context(
-                        user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                        user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+                                + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
                         locale="zh-CN", timezone_id="Asia/Shanghai",
                         viewport={"width": 1440, "height": 900})
                     # 隐藏 webdriver 指纹：只帮「仅做 JS 指纹检测」的站点；强 WAF（百度安全验证等
                     # 弹交互验证码的）属站方明确的真人要求，不做验证码绕过
-                    ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined}); window.chrome = window.chrome || {runtime: {}};")
+                    ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined}); window.chrome = window.chrome
+                        || {runtime: {}};")
                     page = ctx.new_page()
                     resp = page.goto(url, wait_until="networkidle", timeout=25000)
                     html = page.content()
@@ -130,7 +132,8 @@ final class WorkflowSpaRenderer {
      */
     static boolean isSpaShell(String body, String contentType) {
         if (body == null || body.isEmpty() || body.length() > SPA_SHELL_MAX_CHARS){ return false; }
-        if (contentType != null && !contentType.isBlank() && !contentType.toLowerCase().contains("html")){ return false; }
+        if (contentType != null && !contentType.isBlank() && !contentType.toLowerCase()
+            .contains("html")){ return false; }
         String flat = body.toLowerCase().replaceAll("\\s+", "");
         return flat.contains("enablejavascript")            // Please/Enable JavaScript to...
                 || flat.contains("javascriptenabled")       // ...without JavaScript enabled

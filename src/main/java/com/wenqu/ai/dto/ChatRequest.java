@@ -96,7 +96,8 @@ public class ChatRequest {
         @Schema(description = "文件名（含扩展名；仅回显与类型判定用，服务端以元信息为准）", example = "需求说明.docx")
         private String name;
 
-        @Schema(description = "MIME 类型", example = "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        @Schema(description = "MIME 类型",
+                example = "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
         private String mime;
     }
 

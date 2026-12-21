@@ -33,13 +33,15 @@ public class ChatMessageGroupController {
 
     @GetMapping("/knowledge/{knowledgeId}")
     public ResultJson<KnowledgeDetailVo> knowledgeDetail(
-            @Parameter(description = "知识块 ID") @PathVariable("knowledgeId") String knowledgeId) {
+            @Parameter(description = "知识块 ID")
+            @PathVariable("knowledgeId") String knowledgeId) {
         return webService.knowledgeDetail(knowledgeId);
     }
 
     @DeleteMapping("/message-group/{assistantMessageId}")
     public ResultJson<String> deleteMessageGroup(
-            @Parameter(description = "该轮回答（assistant 消息）ID") @PathVariable("assistantMessageId") String assistantMessageId) {
+            @Parameter(description = "该轮回答（assistant 消息）ID")
+            @PathVariable("assistantMessageId") String assistantMessageId) {
         return webService.deleteMessageGroup(assistantMessageId);
     }
 

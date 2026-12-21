@@ -109,7 +109,8 @@ public class KnowledgeChunkLoader {
     /** 查子块行（失败返回空表并告警，不打断主检索）。 */
     private List<KnowledgeChild> queryChild(List<String> ids) {
         try {
-            return knowledgeChildMapper.selectList(new LambdaQueryWrapper<KnowledgeChild>().in(KnowledgeChild::getId, ids));
+            return knowledgeChildMapper.selectList(new LambdaQueryWrapper<KnowledgeChild>()
+                .in(KnowledgeChild::getId, ids));
         } catch (Exception e) {
             log.warn("子块命中解析失败: {}", e.getMessage());
             return List.of();

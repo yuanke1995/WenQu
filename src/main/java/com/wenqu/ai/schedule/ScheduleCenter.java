@@ -272,7 +272,8 @@ public class ScheduleCenter {
         //（挂起审批的 run 排除）、巡检历史报告、定时任务执行记录（每任务另保最近 100 条，结果会话不删）。
         // 多数项走 cleanup.recordRetentionDays；巡检报告与定时执行记录各走自己的保留期键，
         // 所以这里不按 record 的 ≤0 短路整组——「永久保留过程记录」不该顺带停掉另外两项。
-        register("过程记录清理", "删除超过保留期的会话/消息/停用分享、访客会话、会话事件账本、站内通知、工作流运行记录、巡检报告与定时任务执行记录（cleanup.recordRetentionDays 为主，巡检与定时执行记录各走自己的保留期键）",
+        register("过程记录清理", "删除超过保留期的会话/消息/停用分享、访客会话、会话事件账本、站内通知、工作流运行记录、"
+                        + "巡检报告与定时任务执行记录（cleanup.recordRetentionDays 为主，巡检与定时执行记录各走自己的保留期键）",
                 "cleanup.intervalMs",
                 this::cleanupIntervalMs,
                 () -> false,
@@ -298,7 +299,8 @@ public class ScheduleCenter {
         // 用户资产：产物（按用户归属持久化）与框架会话事件日志归档（按会话摊在磁盘上的份份 JSONL），
         // 外加换代搬走的旧代次（rotated/ 下，随「会话数 × 换代次数」增长，比归档涨得更快）。
         // 归档与产物删了用户真的找不回来，所以归最长的一档；旧代次属过程记录档，各自 ≤0 = 不清理。
-        register("用户资产清理", "删除超过保留期的产物、会话日志归档文件与换代搬走的旧日志目录（产物/归档 cleanup.assetRetentionDays、旧代次 cleanup.recordRetentionDays，≤0 = 不清理）",
+        register("用户资产清理", "删除超过保留期的产物、会话日志归档文件与换代搬走的旧日志目录（产物/归档 cleanup.assetRetentionDays、"
+                        + "旧代次 cleanup.recordRetentionDays，≤0 = 不清理）",
                 "cleanup.intervalMs",
                 this::cleanupIntervalMs,
                 () -> false,
@@ -364,7 +366,8 @@ public class ScheduleCenter {
         // 避免「重启后周期漂移」把周报发到周三；间隔 dashboard.weeklyReportIntervalMs（≤0=暂停）
         register("数据看板周报", "每周一给管理员发一份健康度与待办闭环摘要（每天检查一次；dashboard.weeklyReportIntervalMs≤0=暂停）",
                 "dashboard.weeklyReportIntervalMs",
-                () -> configService.getInt("dashboard.weeklyReportIntervalMs", ConfigDefaults.DASHBOARD_WEEKLY_INTERVAL_MS),
+                () -> configService.getInt("dashboard.weeklyReportIntervalMs",
+                        ConfigDefaults.DASHBOARD_WEEKLY_INTERVAL_MS),
                 () -> true,   // 启动即检查一次：周一重启也能补上当天周报
                 () -> dashboardService.sendWeeklyReportIfDue());
         // 配置缓存兜底刷新：Redis 订阅断线期间错过的变更由周期全量重读补齐（内置节拍 5 分钟）。
@@ -394,7 +397,6 @@ public class ScheduleCenter {
                 () -> parseQueueService.scan(),
                 "暂停后：上传与「重新解析」只往队列登记一行，没有扫描器推动——文档会一直停在「排队中/解析中」不再变化，界面上看不出是卡住还是在跑；"
                         + "把间隔改回正数即自动继续，已登记的任务不丢。");
-
         // 网页源定时刷新：扫描到期且开启自动刷新的 url 文档，重新抓网+同名替换重建（内置节拍 60s）。
         // 复用 importFromUrl 全套入库链路，next_refresh_at 推进保证单实例不重复触发；刷新失败 fail-loud 不中断其他文档。
         // 返回本轮处理数（含刷失败的文档，逐文档失败不使任务行变红）：空跑（无到期文档）不落执行日志。
@@ -443,7 +445,8 @@ public class ScheduleCenter {
                 () -> WF_APPROVAL_REAP_INTERVAL_MS,
                 () -> false,
                 () -> workflowService.reapApprovalTimeouts(),
-                "挂起不审批的运行将永远停在「待审核」：不占用执行线程（挂起时线程已释放），但运行记录不落终态、审批卡片持续等待，且记录清理任务显式排除该状态（不会被保留期回收）。仅在确实需要超长人工审批窗口时才暂停。");
+                "挂起不审批的运行将永远停在「待审核」：不占用执行线程（挂起时线程已释放），但运行记录不落终态、审批卡片持续等待，"
+                        + "且记录清理任务显式排除该状态（不会被保留期回收）。仅在确实需要超长人工审批窗口时才暂停。");
 
         // 工作流定时触发：扫描到期的启用定时工作流，派发已发布版本运行（内置节拍 30s；停用请下线工作流本身的定时设置）。
         // 与定时智能体任务同一范式：先推进 next_run_at 再异步派发，防同轮重复触发；只跑已发布版本，失败自动重试 1 次。
@@ -705,7 +708,8 @@ public class ScheduleCenter {
         }
     }
 
-    private void insertRunLog(String taskName, String trigger, boolean success, String error, long durationMs, long startMs) {
+    private void insertRunLog(String taskName, String trigger, boolean success, String error, long durationMs,
+        long startMs) {
         try {
             ScheduleRunLog row = new ScheduleRunLog();
             row.setId(UUID.randomUUID().toString());

@@ -49,7 +49,8 @@ public interface DocumentParser {
      *
      * @param progress 进度回调（可为 null 表示不关心进度）
      */
-    default List<Chunk> parse(java.nio.file.Path file, String fileName, String docId, ParseProgress progress) throws Exception {
+    default List<Chunk> parse(java.nio.file.Path file, String fileName, String docId,
+            ParseProgress progress) throws Exception {
         return parse(file, fileName, docId);
     }
 }

@@ -292,7 +292,8 @@ public class DynamicOpenAiChatModel implements ChatModel {
             if (m != null) {
                 return m;
             }
-            String[] np = normalize(route.baseUrl(), route.completionsPath(), DEFAULT_COMPLETIONS_PATH, "/chat/completions");
+            String[] np = normalize(route.baseUrl(), route.completionsPath(), DEFAULT_COMPLETIONS_PATH,
+                    "/chat/completions");
             m = build(np[0], np[1], route.apiKey());
             delegates.put(key, m);
             return m;

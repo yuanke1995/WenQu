@@ -73,7 +73,8 @@ public class DocumentMetaCache {
         try {
             AiDocument doc = documentMapper.selectById(docId);
             if (doc != null && doc.getFileName() != null && !doc.getFileName().isBlank()) {
-                fileNameCache.put(docId, new Entry(doc.getFileName(), doc.getKbId(), System.currentTimeMillis() + entryTtlMs()));
+                fileNameCache.put(docId,
+                        new Entry(doc.getFileName(), doc.getKbId(), System.currentTimeMillis() + entryTtlMs()));
                 return doc.getFileName();
             }
             // DB 中已不存在/文件名为空：清除本地陈旧缓存（跨副本删除/改名自愈）

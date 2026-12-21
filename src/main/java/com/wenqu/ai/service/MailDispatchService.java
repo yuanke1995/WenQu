@@ -433,8 +433,9 @@ public class MailDispatchService {
         StringBuilder sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head>")
                 .append("<body style=\"margin:0;padding:24px;background:#f7f8fa;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">")
-                .append("<div style=\"max-width:600px;margin:0 auto;background:#fff;border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">")
-                .append("<div style=\"padding:20px 28px 0;color:#98a0aa;font-size:12px\">").append(escape(tenantName)).append(" · 问渠</div>")
+                .append("<div style=\"max-width:600px;margin:0 auto;background:#fff;"
+                        + "border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">")
+                .append("<div style=\"padding:20px 28px 0;color:#98a0aa;font-size:12px\">")
                 .append("<div style=\"padding:14px 28px 0;font-size:18px;font-weight:600;color:#1f2329\">")
                 .append(escape(stripPrefix(d.getSubject()))).append("</div>")
                 .append("<div style=\"padding:10px 28px 0;font-size:13px;line-height:1.8;color:#5f6570\">")
@@ -444,7 +445,8 @@ public class MailDispatchService {
                     .append("\" style=\"display:inline-block;height:36px;line-height:36px;padding:0 20px;border-radius:7px;")
                     .append("background:#2e6be6;color:#fff;font-size:13px;text-decoration:none\">去处理</a></div>");
         }
-        sb.append("<div style=\"margin:24px 0 0;padding:16px 28px 20px;border-top:1px solid #e6e9ed;color:#98a0aa;font-size:11.5px;line-height:1.8\">")
+        sb.append("<div style=\"margin:24px 0 0;padding:16px 28px 20px;"
+                + "border-top:1px solid #e6e9ed;color:#98a0aa;font-size:11.5px;line-height:1.8\">")
                 .append("你收到这封邮件，是因为你在个人设置 → 通知偏好中开启了该类型的邮件提醒。<br>")
                 .append("可随时在那里关闭；站内通知不受影响。</div></div></body></html>");
         return sb.toString();
@@ -456,7 +458,8 @@ public class MailDispatchService {
         base = base.trim().replaceAll("/+$", "");
         String type = d.getNotifyType() == null ? "" : d.getNotifyType();
         String path;
-        if (type.startsWith("tool.") || type.startsWith("plan.") || type.startsWith("workflow.")){ path = "/notifications"; }
+        if (type.startsWith("tool.")
+            || type.startsWith("plan.") || type.startsWith("workflow.")){ path = "/notifications"; }
         else if (type.startsWith("parse.")){ path = "/knowledge"; }
         else if (type.startsWith("model.") || type.equals("quota")){ path = "/agents?tab=providers"; }
         else { path = "/notifications"; }

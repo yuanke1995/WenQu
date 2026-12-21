@@ -87,7 +87,8 @@ public class ConfigSchemaService {
                 // （配置项"没有 tip"最难自查——定义为空即失败，不让它悄悄少一个提示）
                 String tipsKey = j.getString("tips");
                 if (tipsKey != null && !tipsKey.isBlank() && !this.tips.containsKey(tipsKey)) {
-                    throw new IllegalStateException("config-schema.json 字段 " + key + " 的 tips 键不存在于 tips 表: " + tipsKey);
+                    throw new IllegalStateException("config-schema.json 字段 " + key
+                        + " 的 tips 键不存在于 tips 表: " + tipsKey);
                 }
                 Field f = new Field(key, j.getString("panel"), j.getString("label"), j.getString("type"),
                         dbl(j, "min"), dbl(j, "max"), dbl(j, "step"), dbl(j, "factor"),

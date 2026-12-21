@@ -42,7 +42,10 @@ public class ApiEndpointController {
         return webService.list(module, keyword);
     }
 
-    @Operation(summary = "手工登记接口", description = "body: method(GET/POST/PUT/DELETE/PATCH/ALL)/path(以 /api/ 开头)/name/module/menuIds(归属菜单多值，可选)")
+    @Operation(summary = "手工登记接口",
+            
+            description = "body: method(GET/POST/PUT/DELETE/PATCH/ALL)/path(以 /api/ 开头)"
+                    + "/name/module/menuIds(归属菜单多值，可选)")
     @Permission("api-endpoint:manage")
     @PostMapping
     public ResultJson<Object> create(@RequestBody ApiEndpointRequest body) {

@@ -151,7 +151,8 @@ public class ProjectController {
     @Operation(summary = "新增工作区事项", description = "body: {title, note?, sessionId?}；标题必填，状态默认 open")
     @Permission("project:write")
     @PostMapping("/{id}/items")
-    public ResultJson<ProjectItemVo> createItem(@PathVariable("id") String id, @RequestBody ProjectItemCreateRequest body) {
+    public ResultJson<ProjectItemVo> createItem(@PathVariable("id") String id,
+        @RequestBody ProjectItemCreateRequest body) {
         return commandService.createItem(id, body);
     }
 

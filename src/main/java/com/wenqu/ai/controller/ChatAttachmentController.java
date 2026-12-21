@@ -40,7 +40,8 @@ public class ChatAttachmentController {
     @Permission("chat:use")
     @PostMapping("/chat/attachment")
     public ResultJson<ChatUploadedVo> uploadAttachment(
-            @Parameter(description = "附件文件") @RequestParam("file") MultipartFile file,
+            @Parameter(description = "附件文件")
+            @RequestParam("file") MultipartFile file,
             HttpServletRequest httpRequest) {
         return webService.uploadAttachment(file, httpRequest);
     }
@@ -52,7 +53,8 @@ public class ChatAttachmentController {
     @Permission("chat:use")
     @PostMapping("/chat/attachment/live")
     public ResultJson<ChatLiveAttachmentsVo> liveAttachments(
-            @Parameter(description = "待校验的 fileId 数组") @RequestBody List<String> fileIds) {
+            @Parameter(description = "待校验的 fileId 数组")
+            @RequestBody List<String> fileIds) {
         return webService.liveAttachments(fileIds);
     }
 }

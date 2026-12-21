@@ -528,7 +528,8 @@ public class OrgService {
             w.write(csvCell(u.getUid()) + "," + csvCell(u.getUsername()) + "," + csvCell(dept) + ","
                     + csvCell(roleText.toString()) + "," + csvCell(authText.toString()) + ","
                     + csvCell(u.getStatus() != null && u.getStatus() == 0 ? "已禁用" : "启用") + ","
-                    + csvCell(u.getLastLoginTime() == null ? "从未登录" : u.getLastLoginTime().toString().replace('T', ' ')) + "\n");
+                    + csvCell(u.getLastLoginTime() == null ? "从未登录" : u.getLastLoginTime()
+                        .toString().replace('T', ' ')) + "\n");
             n++;
         }
         w.flush();
@@ -658,7 +659,8 @@ public class OrgService {
                 u.getMenuPref(), u.getCreateTime(), u.getUpdateTime());
     }
 
-    private User createUserScoped(String uid, String username, String departmentId, List<String> roles, String password) {
+    private User createUserScoped(String uid, String username, String departmentId, List<String> roles,
+        String password) {
         String u = normalizeUid(uid);
         // 账号标识是平台级命名空间（判据与后果见 ExternalUserService.ensureUniqueUid 的注释）：
         // 只查本租户会「查无此人」然后撞主键，把一句清楚的提示变成一次 500。

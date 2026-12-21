@@ -309,7 +309,8 @@ public class KbVectorStoreRegistry {
                 Integer dim = null;
                 for (int i = 0; i + 1 < pairs.size(); i += 2) {
                     String key = String.valueOf(pairs.get(i));
-                    if ("attribute".equals(key)){ isVectorField = "embedding".equals(String.valueOf(pairs.get(i + 1))); }
+                    if ("attribute".equals(key)){ isVectorField = "embedding"
+                        .equals(String.valueOf(pairs.get(i + 1))); }
                     else if ("dim".equals(key)) {
                         try {
                             dim = Integer.parseInt(String.valueOf(pairs.get(i + 1)));

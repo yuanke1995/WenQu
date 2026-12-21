@@ -373,10 +373,12 @@ public class SessionShareService {
             for (Object o : list) {
                 if (!(o instanceof Map<?, ?> a)){ continue; }
                 String filename = a.get("filename") == null ? null : String.valueOf(a.get("filename"));
-                if (filename == null || filename.isBlank()){ continue; }// 与 publicArtifacts 同一条过滤// 与 publicArtifacts 同一条过滤
+                if (filename == null // 与 publicArtifacts 同一条过滤// 与 publicArtifacts 同一条过滤
+                    || filename.isBlank()){ continue; }
                 if (cur++ != seq){ continue; }
                 // url 取库里存的原始地址；签名在 ArtifactService 内按会话归属现场重签
-                return artifactService.readForShare(sessionId, a.get("url") == null ? null : String.valueOf(a.get("url")));
+                return artifactService.readForShare(sessionId,
+                        a.get("url") == null ? null : String.valueOf(a.get("url")));
             }
         }
         return null;

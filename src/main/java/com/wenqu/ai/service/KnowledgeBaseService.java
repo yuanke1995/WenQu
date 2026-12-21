@@ -433,7 +433,8 @@ public class KnowledgeBaseService {
      */
     private void validateChangedParamRefs(String oldQuery, String oldParse, String newQuery, String newParse,
                                           String ownerUid, String uid, String role) {
-        checkChangedRef(strJsonAttr(oldQuery, "rerank.model"), strJsonAttr(newQuery, "rerank.model"), ownerUid, uid, role);
+        checkChangedRef(strJsonAttr(oldQuery, "rerank.model"), strJsonAttr(newQuery, "rerank.model"), ownerUid, uid,
+                role);
         checkChangedRef(strJsonAttr(oldParse, "visionRef"), strJsonAttr(newParse, "visionRef"), ownerUid, uid, role);
         checkChangedRef(strJsonAttr(oldParse, "ocrRef"), strJsonAttr(newParse, "ocrRef"), ownerUid, uid, role);
     }

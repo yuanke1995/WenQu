@@ -315,7 +315,8 @@ public class ConnectivityProbeService {
             case "tavily" -> postSearchProbe(base.isBlank() ? DEFAULT_TAVILY_URL : base, key,
                     Map.of("query", PROBE_QUERY, "max_results", 1, "search_depth", "basic"), start, "Tavily", false);
             case "bocha" -> postSearchProbe(base.isBlank() ? DEFAULT_BOCHA_URL : base, key,
-                    Map.of("query", PROBE_QUERY, "count", 1, "summary", true, "freshness", "noLimit"), start, "Bocha", true);
+                    Map.of("query", PROBE_QUERY, "count", 1, "summary", true, "freshness",
+                            "noLimit"), start, "Bocha", true);
             // custom 的请求体模板/取数路径等读已保存配置（探测表单只带 地址/Key 两个覆盖值），
             // 直接委托运行时 provider，保证探测口径与真实搜索完全一致
             case "custom" -> customSearchProbe(base, key, start);

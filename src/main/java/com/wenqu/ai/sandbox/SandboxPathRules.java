@@ -172,7 +172,8 @@ final class SandboxPathRules {
         return false;
     }
 
-    static List<SandboxFsBackend.FsEntry> filterReadableInfos(List<SandboxFsBackend.FsEntry> infos, java.util.function.Predicate<String> canList) {
+    static List<SandboxFsBackend.FsEntry> filterReadableInfos(List<SandboxFsBackend.FsEntry> infos,
+        java.util.function.Predicate<String> canList) {
         List<SandboxFsBackend.FsEntry> result = new java.util.ArrayList<>();
         for (SandboxFsBackend.FsEntry info : infos) {
             String path;

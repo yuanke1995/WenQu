@@ -23,7 +23,8 @@ final class SandboxFileReader {
     private static final String BINARY_PREVIEW_TOO_LARGE_ERROR =
             "Binary file exceeds maximum preview size of " + MAX_BINARY_BYTES + " bytes";
     private static final String DOCUMENT_READ_ERROR =
-            "read_file does not support PDF or Office documents. Use ocr_parse_file to convert the file to Markdown first.";
+            "read_file does not support PDF or Office documents. Use ocr_parse_file to convert the"
+                    + " file to Markdown first.";
     private static final String BINARY_READ_ERROR =
             "read_file only supports UTF-8 text and image files. This file type is not supported.";
 
@@ -42,7 +43,8 @@ final class SandboxFileReader {
         try {
             normalized = ProvisionerSandboxBackend.normalizePath(filePath);
         } catch (RuntimeException exc) {
-            return ProvisionerSandboxBackend.ReadResult.errorOf("Invalid path '" + filePath + "': " + exc.getMessage());
+            return ProvisionerSandboxBackend.ReadResult.errorOf(
+                    "Invalid path '" + filePath + "': " + exc.getMessage());
         }
         if (!backend.canReadPathForAuthorized(normalized)) {
             return ProvisionerSandboxBackend.ReadResult.errorOf(SandboxPathRules.permissionError("read", normalized));
@@ -141,7 +143,8 @@ final class SandboxFileReader {
             ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(command);
             String output = result.output() == null ? "" : result.output();
             if (result.exitCode() != null && result.exitCode() != 0) {
-                throw new RuntimeException(output.strip().isEmpty() ? "failed to read '" + path + "'" : output.strip());
+                throw new RuntimeException(output.strip().isEmpty()
+                        ? "failed to read '" + path + "'" : output.strip());
             }
             String content = new String(readBinary(outputPath, 0, null), StandardCharsets.US_ASCII).strip();
             Base64.getDecoder().decode(content);   // 形状校验：坏 base64 当场炸，不把脏串交给上层

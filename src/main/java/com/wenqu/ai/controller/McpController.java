@@ -52,7 +52,10 @@ public class McpController {
     private final McpWebService webService;
     private final McpCallLogWebService callLogWebService;
 
-    @Operation(summary = "连接状态一览", description = "工具调用总开关 + 本人每个 server 的地址/类型/启停/连接状态/可用工具数（连接失败带原因）；立即返回，尚未连上的服务状态为 connecting（后台建连中，前端轮询到收敛）；retryBroken=true 时先对未连上的服务补一次同步重连（点「刷新」用，连接中的服务会跳过）；平台级服务全员只读可见，写操作仅管理员")
+    @Operation(summary = "连接状态一览", description = "工具调用总开关 + 本人每个 server"
+                    + "的地址/类型/启停/连接状态/可用工具数（连接失败带原因）；立即返回，尚未连上的服务状态为"
+                            + "connecting（后台建连中，前端轮询到收敛）；retryBroken=true 时先对未连上的服务补一次同步重连"
+                                    + "（点「刷新」用，连接中的服务会跳过）；平台级服务全员只读可见，写操作仅管理员")
     @Permission("mcp:read")
     @GetMapping("/status")
     public ResultJson<McpStatusVo> status(@RequestParam(value = "retryBroken", required = false) Boolean retryBroken,
@@ -61,14 +64,16 @@ public class McpController {
         return webService.status(retryBroken, verifyOnline, withTools);
     }
 
-    @Operation(summary = "新增 MCP 服务", description = "body: {name, url, type?, enabled?, headers?}；headers 为键值对象（整块 RSA 加密入库）；保存即尝试连接，失败不阻断（状态可在 /status 查看）")
+    @Operation(summary = "新增 MCP 服务", description = "body: {name, url, type?, enabled?,"
+            + "headers?}；headers 为键值对象（整块 RSA 加密入库）；保存即尝试连接，失败不阻断（状态可在 /status 查看）")
     @Permission("mcp:write")
     @PostMapping("/servers")
     public ResultJson<McpServerSavedVo> add(@RequestBody McpServerAddRequest body) {
         return webService.add(body);
     }
 
-    @Operation(summary = "编辑 MCP 服务", description = "body: {name?, url?, type?, enabled?, headers?, clearHeaders?, mergeHeaders?, removedHeaderKeys?}；只传要改的字段。"
+    @Operation(summary = "编辑 MCP 服务", description = "body: {name?, url?, type?, enabled?,"
+            + "headers?, clearHeaders?, mergeHeaders?, removedHeaderKeys?}；只传要改的字段。"
             + "headers 不传 = 保持原值，传对象 = 整块替换，clearHeaders=true = 清除凭据；"
             + "mergeHeaders=true = 逐键合并（headers 里值非空覆盖同名键、值空沿用已存值，removedHeaderKeys 删键，键名大小写不敏感）；改完自动重连")
     @Permission("mcp:write")
@@ -125,7 +130,8 @@ public class McpController {
         return webService.reload();
     }
 
-    @Operation(summary = "重连单个 MCP 服务", description = "只按当前配置重建这一个服务（卡片「重连」按钮：远程抖动/卡 connecting/假绿时手动拉一把）；只动这一个，其余连接不受影响。立即返回，最终状态由 /status 轮询得到")
+    @Operation(summary = "重连单个 MCP 服务", description = "只按当前配置重建这一个服务（卡片「重连」按钮：远程抖动/卡"
+            + "connecting/假绿时手动拉一把）；只动这一个，其余连接不受影响。立即返回，最终状态由 /status 轮询得到")
     @Permission("mcp:write")
     @PostMapping("/servers/{id}/reconnect")
     public ResultJson<McpStatusVo> reconnect(@PathVariable("id") String id) {
@@ -176,7 +182,8 @@ public class McpController {
         return callLogWebService.selfStats(days);
     }
 
-    @Operation(summary = "MCP 调用审计-明细", description = "两个方向的全量记录：入站（外部客户端调 /ai/mcp/{token} 与 /ai/mcp）与出站（模型调用用户接入的外部工具）。字段：渠道/工具/凭据指代/归属/IP/耗时/结果。仅管理员；按时间倒序分页，支持渠道/工具/结果筛选")
+    @Operation(summary = "MCP 调用审计-明细", description = "两个方向的全量记录：入站（外部客户端调 /ai/mcp/{token} 与"
+            + "/ai/mcp）与出站（模型调用用户接入的外部工具）。字段：渠道/工具/凭据指代/归属/IP/耗时/结果。仅管理员；按时间倒序分页，支持渠道/工具/结果筛选")
     @Permission("mcp:read")
     @GetMapping("/audit/logs")
     public ResultJson<McpAuditPageVo> auditLogs(@RequestParam(value = "channel", required = false) String channel,

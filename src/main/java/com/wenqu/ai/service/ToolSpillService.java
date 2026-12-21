@@ -151,7 +151,8 @@ public class ToolSpillService {
             Path metaFile = dirOf(uid).resolve(id + ".json");
             if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)){ return null; }
             JSONObject meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
-            if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 目录已按 uid 哈希隔离，这里再校验一次归属// 目录已按 uid 哈希隔离，这里再校验一次归属
+            if (meta == null // 目录已按 uid 哈希隔离，这里再校验一次归属// 目录已按 uid 哈希隔离，这里再校验一次归属
+                || !uid.equals(meta.getString("uid"))){ return null; }
             String content = Files.readString(file, StandardCharsets.UTF_8);
             int from = Math.max(0, Math.min(offset, content.length()));
             int size = Math.max(1, Math.min(limit <= 0 ? MAX_READ_CHARS : limit, MAX_READ_CHARS));
@@ -278,7 +279,8 @@ public class ToolSpillService {
             }
             totalLines = line;
             JSONObject meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
-            if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 与 read()/search() 同一条归属判据// 与 read()/search() 同一条归属判据
+            if (meta == null // 与 read()/search() 同一条归属判据// 与 read()/search() 同一条归属判据
+                || !uid.equals(meta.getString("uid"))){ return null; }
             return new HitlToolOutputLinesVo(
                     meta.getString("tool") == null ? "" : meta.getString("tool"),
                     meta.getIntValue("chars", 0),

@@ -46,13 +46,15 @@ public class AuthController {
         return webService.firstRun();
     }
 
-    @Operation(summary = "初始化管理员", description = "仅在首次运行时可用：{\"uid\":\"admin\",\"username\":\"管理员\",\"password\":\"...\"}；成功后直接返回登录令牌")
+    @Operation(summary = "初始化管理员", description = "仅在首次运行时可用：{\"uid\":\"admin\","
+            + "\"username\":\"管理员\",\"password\":\"...\"}；成功后直接返回登录令牌")
     @PostMapping("/initialize")
     public ResultJson<LoginVo> initialize(@RequestBody AuthInitializeRequest body) {
         return webService.initialize(body);
     }
 
-    @Operation(summary = "登录", description = "{\"identifier\":\"登录账号（uid）\",\"password\":\"...\"}；返回 {token, user}；昵称仅作展示、不参与登录")
+    @Operation(summary = "登录", description = "{\"identifier\":\"登录账号（uid）\","
+            + "\"password\":\"...\"}；返回 {token, user}；昵称仅作展示、不参与登录")
     @PostMapping("/login")
     public ResultJson<LoginVo> login(@RequestBody AuthLoginRequest body) {
         return webService.login(body);

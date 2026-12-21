@@ -273,7 +273,8 @@ public class TenantService {
      * 是否可用仍由登录口令校验后的 {@link #requireActive} 咬住。
      */
     public BrandVo brandOf(String tenantId) {
-        String id = tenantId == null || tenantId.isBlank() ? TenantContext.DEFAULT_TENANT : tenantId.trim().toLowerCase();
+        String id = tenantId == null || tenantId.isBlank() ? TenantContext.DEFAULT_TENANT : tenantId.trim()
+            .toLowerCase();
         Tenant t = tenantMapper.selectById(id);
         boolean fallback = t == null || (t.getStatus() != null && t.getStatus() != 1);
         if (fallback) {

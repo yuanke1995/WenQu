@@ -653,7 +653,8 @@ public class MarketService {
         }
         item.setName(name);
         item.setSummary(summary);
-        item.setDescription(MarketCodecs.str(body, "description") == null ? "" : MarketCodecs.str(body, "description").trim());
+        item.setDescription(MarketCodecs.str(body, "description") == null ? ""
+                : MarketCodecs.str(body, "description").trim());
         item.setTags(finalTags);
         item.setVersion(version);
         item.setStatus(MarketItem.STATUS_ONLINE);
@@ -795,7 +796,8 @@ public class MarketService {
             case MarketItem.TYPE_WORKFLOW -> {
                 JSONObject payload = payloadJson(item);
                 Workflow wf = workflowService.create(
-                        MarketCodecs.str(payload, "name"), MarketCodecs.str(payload, "description"), MarketCodecs.str(payload, "dsl"));
+                        MarketCodecs.str(payload, "name"), MarketCodecs.str(payload,
+                                "description"), MarketCodecs.str(payload, "dsl"));
                 base = finishInstall(uid, item, MarketInstallLog.ACTION_COPY);
                 workflowId = wf.getId();
                 workflowName = wf.getName();

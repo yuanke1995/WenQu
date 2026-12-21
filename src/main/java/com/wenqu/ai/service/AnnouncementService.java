@@ -69,7 +69,8 @@ public class AnnouncementService {
         if (!List.of("info", "warn", "danger").contains(level)){ throw new BizException("公告级别只能是 info/warn/danger"); }
         String contentFormat = in.getContentFormat() == null || in.getContentFormat().isBlank()
                 ? "plain" : in.getContentFormat().trim();
-        if (!List.of("plain", "markdown").contains(contentFormat)){ throw new BizException("公告正文格式只能是 plain/markdown"); }
+        if (!List.of("plain", "markdown")
+            .contains(contentFormat)){ throw new BizException("公告正文格式只能是 plain/markdown"); }
         String audienceType = in.getAudienceType() == null || in.getAudienceType().isBlank()
                 ? "all" : in.getAudienceType().trim();
         if (!List.of("all", "department", "role").contains(audienceType)) {

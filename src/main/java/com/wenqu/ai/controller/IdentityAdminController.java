@@ -91,7 +91,8 @@ public class IdentityAdminController {
     @Operation(summary = "编辑映射规则", description = "角色/部门变更只影响之后的裁决；要立即重算请触发手动同步")
     @Permission("identity:manage")
     @PutMapping("/mappings/{id}")
-    public ResultJson<IdentityMappingVo> updateMapping(@PathVariable String id, @RequestBody IdentityMappingRequest body) {
+    public ResultJson<IdentityMappingVo> updateMapping(@PathVariable String id,
+        @RequestBody IdentityMappingRequest body) {
         return webService.updateMapping(id, body);
     }
 

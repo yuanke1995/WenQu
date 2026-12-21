@@ -23,7 +23,8 @@ public class AskUserTools {
     public record AskQuestion(
             @ToolParam(description = "话题标签，2~6 字短语（如「晚餐选择」「住宿方案」），便于界面归组展示；可省略") String topic,
             @ToolParam(description = "要问用户的问题：一句话交代背景与要决定的事") String question,
-            @ToolParam(description = "候选选项，2~3 个（界面固定为「3 个候选 + 1 行自由输入」，超出会被截断），每项「关键词：一句话说明」；第一项视为推荐项") java.util.List<String> options,
+            @ToolParam(description = "候选选项，2~3 个（界面固定为「3 个候选 + 1"
+                    + "行自由输入」，超出会被截断），每项「关键词：一句话说明」；第一项视为推荐项") java.util.List<String> options,
             @ToolParam(description = "该题是否允许多选：只在用户可能同时要几项时填 true（勾选范围、组成部分、可并存的素材）；"
                     + "省略即单选。「两条路选哪条」这类互斥取舍不要设 true", required = false) Boolean multi) {
     }

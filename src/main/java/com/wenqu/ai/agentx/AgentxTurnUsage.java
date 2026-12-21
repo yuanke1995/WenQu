@@ -29,7 +29,8 @@ public class AgentxTurnUsage {
 
     private final KeywordExtractor keywordExtractor;
 
-    public int emitRetrieved(ChatCommand cmd, WenquSourcePool pool, RunChannel channel, int announced, AgentxTurnRecording recording) {
+    public int emitRetrieved(ChatCommand cmd, WenquSourcePool pool, RunChannel channel, int announced,
+        AgentxTurnRecording recording) {
         int refs = pool.sources().size();
         if (refs == announced){ return announced; }
         // 无真实检索时 retrievedJson 返回 null：本轮尚未（也不必有）召回，跳过这一帧

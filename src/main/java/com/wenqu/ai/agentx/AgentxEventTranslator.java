@@ -127,7 +127,8 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "model/chunk" 分支。 */
-    private void onModelChunk(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onModelChunk(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 辅助模型调用（记忆提炼 / 压缩摘要，payload.purpose=SUMMARY）与主推理走同一条
                 // Session Log：框架的 SessionModels.Recorded 把 purpose 放进每个 chunk 载荷，不认它
                 // 的表现是提炼/摘要的正文（「## Memory Flush —（本轮新增）」「## SESSION INTENT /
@@ -185,7 +186,8 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "tool/requested" 分支。 */
-    private void onToolRequested(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onToolRequested(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 正式调用来了：早产卡状态收摊，后面不再发进度帧（前端收到本帧会把那张卡升级成正式卡）
                 recording.clearPreparing();
                 // 调工具也是「这一段想完了」的信号：不在这儿收场，思考段会一直挂着转圈直到下一段正文出现，
@@ -207,7 +209,8 @@ public class AgentxEventTranslator {
                 if (requestedInput instanceof Map<?, ?> in) {
                     if ("search_knowledge".equals(recording.lastToolName)) {
                         Object q = in.get("query");
-                        if (q != null && !String.valueOf(q).isBlank()){ recording.searchQueries.add(String.valueOf(q).trim()); }
+                        if (q != null && !String.valueOf(q)
+                            .isBlank()){ recording.searchQueries.add(String.valueOf(q).trim()); }
                     }
                     // 计划正文只出现在 plan_write 的 content 入参里（plan_exit 只有一句 summary）
                     if ("plan_write".equals(recording.lastToolName)) {
@@ -221,12 +224,14 @@ public class AgentxEventTranslator {
                 // 实时工具卡。发 "running" 会让前端把这张当终态卡 push 出去，随后的 done 又找不到可合并的
                 // start 卡再 push 一张——一次调用渲染成两张，其中停在 "running" 的那张显示为失败(❌)。
                 AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
-                        toolCardBuilder.toolCard(recording.uid, recording.lastToolName, "start", 0L, beganAt, 0L, recording.lastToolInput, null, null,
+                        toolCardBuilder.toolCard(recording.uid, recording.lastToolName,
+                                "start", 0L, beganAt, 0L, recording.lastToolInput, null, null,
                                 recording.hooks.step().index()));
     }
 
     /** translate 的 case "tool/result" 分支。 */
-    private void onToolResult(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onToolResult(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 兜底收摊：没有配上的 tool/requested 时（从游标中途接流）也别让早产进度帧继续发
                 recording.clearPreparing();
                 String name = toolNameOf(data.get("message"));
@@ -258,15 +263,18 @@ public class AgentxEventTranslator {
                 long elapsed = beganAt <= 0L ? 0L
                         : Math.max(0L, System.currentTimeMillis() - beganAt - covered);
                 String terminal = failed ? "error" : (denied ? "denied" : "done");
-                java.util.Map<String, Object> subChat = recording.toolCall(name, terminal, args, elapsed, beganAt, charged, resultText);
+                java.util.Map<String, Object> subChat = recording.toolCall(name, terminal, args, elapsed, beganAt,
+                        charged, resultText);
                 // 前台等待到点的提问：这一帧不是「问完了」，卡片仍可答（答案稍后作为新发言送达）
-                AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS, toolCardBuilder.toolCard(recording.uid, name, terminal,
+                AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
+                        toolCardBuilder.toolCard(recording.uid, name, terminal,
                         elapsed, beganAt, charged, args, resultText, subChat, recording.hooks.step().index(),
                         false, 0L, null, recording.isAskContinued(toolCallIdOf(data))));
     }
 
     /** translate 的 case "tool/decision" 分支。 */
-    private void onToolDecision(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onToolDecision(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 权限判定由框架说出（字段 decision=allowed|denied）：拒绝必须让用户看见，
                 // 否则「这个能力没生效」会被读成没反应
                 if (str(data.get("decision")).toUpperCase().contains("DENY")) {
@@ -275,7 +283,8 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "plan/changed" 分支。 */
-    private void onPlanChanged(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onPlanChanged(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 问渠的计划卡认两种帧：plan（整份步骤列表）与 deep_plan_delta（流式追加）。
                 // 框架这里给的是变更后的计划，能解析成列表就发整份，否则退成增量文本
                 Object plan = firstNonNull(data.get("steps"), firstNonNull(data.get("plan"), data.get("content")));
@@ -288,7 +297,8 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "run/start", "inbox/opened" 分支。 */
-    private void onRunStartInboxOpened(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onRunStartInboxOpened(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 框架的 run 到这里才算真的活着：此前 session.steer 必被拒。排队的插话在这一拍送进去，
                 // 早了会白等一整轮，晚了就错过「下一次调模型前」这个送达点。
                 // 两个事件都认：inbox 的提交路由不同（有的后端只把 run/* 写进主日志），
@@ -298,7 +308,8 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "inbox/applied" 分支。 */
-    private void onInboxApplied(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onInboxApplied(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // 框架把插话写进会话上下文的凭证（载荷是 {commandIds:[...]}，一次可能收好几条）。
                 // 记在 recording 上而不是只记在镜像里：收尾那一次全量补读传的镜像是 null，
                 // 而那正是最后一条插话最可能被应用的时刻。
@@ -321,13 +332,15 @@ public class AgentxEventTranslator {
                         if (ack.attachments() != null && !ack.attachments().isEmpty()) {
                             frame.put("attachments", ack.attachments());
                         }
-                        AgentxEmitUtil.emit(channel, RunEventType.STEER, com.alibaba.fastjson2.JSON.toJSONString(frame));
+                        AgentxEmitUtil.emit(channel, RunEventType.STEER,
+                                com.alibaba.fastjson2.JSON.toJSONString(frame));
                     }
                 }
     }
 
     /** translate 的 case "compaction/end" 分支。 */
-    private void onCompactionEnd(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onCompactionEnd(Map<String, Object> data, RunChannel channel, String turnId,
+        AgentxTurnRecording recording) {
                 // status 必须带给前端：压完了那条线要原地换成「已压缩上下文」，压砸了则整条退场——
                 // 只发「结束」不发「结束得怎么样」，界面上就只能一律报喜。
                 // 框架载荷是 {compactionId, status=completed|failed|cancelled}，缺键按 failed 处理。

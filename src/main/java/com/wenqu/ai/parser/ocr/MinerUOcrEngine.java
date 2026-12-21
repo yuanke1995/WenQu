@@ -85,7 +85,7 @@ public class MinerUOcrEngine implements OcrEngine {
             HttpResponse<String> resp = HTTP.send(HttpRequest.newBuilder(URI.create(base + "/openapi.json"))
                     .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() != 200) {
-                return EngineHealth.unreachable("MinerU 服务响应异常: HTTP " + resp.statusCode() + "（" + base + "），请确认服务已启动");
+                return EngineHealth.unreachable("MinerU 服务响应异常: HTTP " + resp.statusCode());
             }
             JSONObject openapi = JSON.parseObject(resp.body());
             JSONObject paths = openapi == null ? null : openapi.getJSONObject("paths");
@@ -164,10 +164,12 @@ public class MinerUOcrEngine implements OcrEngine {
                 fields.put("end_page_id", String.valueOf(endIncl));
                 HttpResponse<byte[]> resp;
                 try {
-                    resp = HTTP.send(postMultipart(base + "/file_parse", fileName, body, fields, Duration.ofMillis(budgetMs)),
+                    resp = HTTP.send(postMultipart(base
+                        + "/file_parse", fileName, body, fields, Duration.ofMillis(budgetMs)),
                             HttpResponse.BodyHandlers.ofByteArray());
                 } catch (java.net.http.HttpTimeoutException e) {
-                    throw new com.wenqu.ai.common.BizException("「" + fileName + "」第 " + (start + 1) + "~" + (endIncl + 1)
+                    throw new com.wenqu.ai.common.BizException("「" + fileName
+                        + "」第 " + (start + 1) + "~" + (endIncl + 1)
                             + " 页批次解析超时（预算 " + budgetMs / 60000 + " 分钟，CPU 经验约 " + perPageMs / 1000 + "s/页）。"
                             + "可在设置页调大 parse.ocrTimeoutMs；大文档建议改用 none 引擎或部署 GPU 版服务");
                 }

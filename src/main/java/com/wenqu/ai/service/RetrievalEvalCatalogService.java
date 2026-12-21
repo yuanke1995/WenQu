@@ -245,7 +245,8 @@ public class RetrievalEvalCatalogService {
         Set<String> candidateIds = new HashSet<>();
         for (Message a : assistants){ candidateIds.addAll(extractKnowledgeIds(a.getSources())); }
         Set<String> existing = loadExistingKnowledgeIds(candidateIds);
-        Set<String> inScope = scopeKbId == null || scopeKbId.isBlank() ? existing : knowledgeIdsOfKb(existing, scopeKbId);
+        Set<String> inScope = scopeKbId == null
+            || scopeKbId.isBlank() ? existing : knowledgeIdsOfKb(existing, scopeKbId);
 
         List<RetrievalEvalCase> cases = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -332,7 +333,8 @@ public class RetrievalEvalCatalogService {
                     tagged ? "taggedNow" : "alreadyTagged", null, c.getId(), false);
         }
 
-        Set<String> ids = new LinkedHashSet<>(draft.expectedKnowledgeIds() == null ? List.of() : draft.expectedKnowledgeIds());
+        Set<String> ids = new LinkedHashSet<>(draft.expectedKnowledgeIds() == null
+                ? List.of() : draft.expectedKnowledgeIds());
         JSONArray rawQrels = parseArray(draft.qrelsJson());
         if (rawQrels != null) {
             for (int i = 0; i < rawQrels.size(); i++) {
@@ -536,7 +538,8 @@ public class RetrievalEvalCatalogService {
         List<String> expected = parseIds(c.getExpectedKnowledgeIds());
         if (expected.isEmpty()){ return Set.of(); }
         Set<String> existing = loadExistingKnowledgeIds(new HashSet<>(expected));
-        return expected.stream().filter(id -> !existing.contains(id)).collect(Collectors.toCollection(LinkedHashSet::new));
+        return expected.stream().filter(id -> !existing.contains(id))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     public Set<String> loadExistingKnowledgeIds(Set<String> ids) {
@@ -559,7 +562,8 @@ public class RetrievalEvalCatalogService {
         if (knowledgeIds == null || knowledgeIds.isEmpty()){ return Set.of(); }
         try {
             List<Knowledge> ks = knowledgeMapper.selectBatchIds(knowledgeIds);
-            Set<String> docIds = ks.stream().map(Knowledge::getDocId).filter(x -> x != null).collect(Collectors.toSet());
+            Set<String> docIds = ks.stream().map(Knowledge::getDocId).filter(x -> x != null)
+                .collect(Collectors.toSet());
             if (docIds.isEmpty()){ return Set.of(); }
             Map<String, String> docToKb = documentMapper.selectBatchIds(docIds).stream()
                     .filter(d -> d.getKbId() != null)
@@ -605,7 +609,8 @@ public class RetrievalEvalCatalogService {
                 for (int i = 0; i < ids.size(); i += 500) {
                     List<String> batch = ids.subList(i, Math.min(i + 500, ids.size()));
                     knowledgeMapper.selectBatchIds(batch).forEach(k ->
-                            titles.put(k.getId(), k.getTitle() == null || k.getTitle().isBlank() ? k.getId() : k.getTitle()));
+                            titles.put(k.getId(), k.getTitle() == null || k.getTitle()
+                                .isBlank() ? k.getId() : k.getTitle()));
                 }
             } catch (Exception ignored) {
             }

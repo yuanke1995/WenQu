@@ -137,7 +137,9 @@ public class SessionEventSearchService {
         if (sessionId == null || sessionId.isBlank()){ return "缺少会话 id。"; }
         Session s = ownedSession(uid, sessionId);
         if (s == null){ return "找不到这个会话（不存在，或不属于你）。"; }
-        if (turnId == null || turnId.isBlank()){ return "缺少轮次 id（先用 session_event_read 或 session_search 拿到 turnId）。"; }
+        if (turnId == null || turnId.isBlank()) {
+            return "缺少轮次 id（先用 session_event_read 或 session_search 拿到 turnId）。";
+        }
         List<SessionEvent> rows = eventService.listByTurn(sessionId, uid, turnId, 500);
         if (rows.isEmpty()) {
             return "这一轮没有可回放的过程事件（可能是旧数据，或该轮没触发任何结构性事件）。";
@@ -154,7 +156,8 @@ public class SessionEventSearchService {
                 step++;
                 sb.append(step).append(". [工具] ").append(toolLine(payload)).append('\n');
             } else {
-                sb.append("· [").append(type).append("] ").append(abbreviate(payload, TRACE_PAYLOAD_CHARS)).append('\n');
+                sb.append("· [").append(type).append("] ")
+                    .append(abbreviate(payload, TRACE_PAYLOAD_CHARS)).append('\n');
             }
         }
         return sb.toString();
@@ -192,7 +195,8 @@ public class SessionEventSearchService {
     private Session ownedSession(String uid, String sessionId) {
         if (sessionId == null || sessionId.isBlank()){ return null; }
         Session s = sessionMapper.selectById(sessionId);
-        if (s == null || !uid.equals(s.getUserId()) || "temp".equals(s.getKind()) || "team".equals(s.getKind())){ return null; }
+        if (s == null || !uid.equals(s.getUserId()) || "temp".equals(s.getKind()) || "team"
+            .equals(s.getKind())){ return null; }
         return s;
     }
 

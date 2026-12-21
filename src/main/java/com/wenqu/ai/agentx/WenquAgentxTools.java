@@ -622,7 +622,8 @@ public class WenquAgentxTools {
      * 所以档位在这里现算——它问的是同一个解析器，不是第二套规则。
      */
     public com.wenqu.ai.agent.permission.ExecutionPolicy policyFor(ChatCommand cmd) {
-        String sessionPreset = cmd.getSessionId() == null ? null : sessionService.permissionPresetOf(cmd.getSessionId());
+        String sessionPreset = cmd.getSessionId() == null ? null
+                : sessionService.permissionPresetOf(cmd.getSessionId());
         com.wenqu.ai.agent.permission.ExecutionPolicy policy =
                 toolAssembly.resolvePermissionPolicy(agentOf(cmd), sessionPreset,
                         cmd.getInheritedApprovalMode(), cmd.isGuestMode());

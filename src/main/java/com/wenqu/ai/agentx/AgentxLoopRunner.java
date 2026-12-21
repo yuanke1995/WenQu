@@ -47,7 +47,8 @@ public class AgentxLoopRunner {
         c.modelErrBefore = c.turnModel == null ? 0L : c.turnModel.modelErrors();
         // 接流快照改由本轮自己供：外壳开轮时只有「还没出字」那份空快照，而正文/工具卡/时间线
         // 只活在这里的 AgentxTurnRecording 与引用池里。不回填的表现为——生成中刷新，气泡接回来是一片空白。
-        c.channel.offerSnapshot(() -> turnSnapshotBuilder.build(c.cmd, c.channel, c.pool, route, c.recording, c.turnId, c.startedAt, c.prepMs));
+        c.channel.offerSnapshot(() -> turnSnapshotBuilder.build(c.cmd, c.channel, c.pool, route, c.recording,
+                c.turnId, c.startedAt, c.prepMs));
         // 人在回路等待/超时状态机：人工等待累计、三档预算与超时决策都收在协调器里，
         // 引擎只负责 begin/end 台账与超时后的发帧/回送。
         c.interactions = new TurnInteractionCoordinator(
@@ -58,7 +59,8 @@ public class AgentxLoopRunner {
         //  - 播报起点是接回/开轮那一刻，历史帧不重放给观众（前端按 pos 去重只护得住同一条气泡，
         //    跨轮重放等于把上一轮的正文再打一遍）。
         c.loop = new TurnFollowLoop();
-        c.loop.seed(AgentxTextUtil.turnStartSeq(c.session, c.current == null ? null : c.current.turnId(), startCursor), startCursor);
+        c.loop.seed(AgentxTextUtil.turnStartSeq(c.session,
+                c.current == null ? null : c.current.turnId(), startCursor), startCursor);
         // 连续多步没有带回新信息：由引擎叫停（不再等模型自己停下来）
         // 等待预算用尽：卡片已落终态，收尾时不再对用户说「答完会自动接着跑」
         // 本轮有没有真的被框架启动。投递循环 100ms 一跳，正常几百毫秒内就离队；被闸门跳过时它会

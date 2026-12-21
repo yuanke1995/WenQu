@@ -371,7 +371,8 @@ public class ConfigService {
         c.setRemark(schema.helpOrDefault(newKey, "只读配置"));
         configMapper.insert(c);
         log.info("[Config][收敛] {}（{}）= {}{}，由 {} 个旧键折算；改前的各键值可在配置表旧行里核对",
-                newKey, fam.humanName(), merged, fam.unit() == ConfigMigrationTables.MergeUnit.DAYS ? " 天" : " ms", counted);
+                newKey, fam.humanName(), merged, fam.unit() == ConfigMigrationTables.MergeUnit.DAYS
+                        ? " 天" : " ms", counted);
         if (!offSources.isEmpty()) {
             log.warn("[Config][收敛] 以下旧键原本被单独停用了（≤0）：{}。合并成单一键后无法逐任务停用，"
                             + "所以 {} 也写成 0 = 这一族整体停用。若只想让其中某件永久不清理，"
@@ -971,7 +972,8 @@ public class ConfigService {
         // 必然被误判为不可用而拒绝保存，用户陷入死锁。updates 未带的键才回落已保存配置。
         String engine = updates.get("keyword.engine");
         if (engine != null && "meilisearch".equalsIgnoreCase(engine.trim())) {
-            boolean ok = keywordIndexService.checkAvailable(updates.get("keyword.baseUrl"), updates.get("keyword.apiKey"));
+            boolean ok = keywordIndexService.checkAvailable(updates.get("keyword.baseUrl"),
+                    updates.get("keyword.apiKey"));
             if (!ok) {
                 String url = updates.getOrDefault("keyword.baseUrl", keywordIndexService.debugUnavailableReason());
                 throw new IllegalArgumentException("Meilisearch 服务不可用（"
@@ -1082,7 +1084,8 @@ public class ConfigService {
             int dot = k.indexOf('.');
             boolean hit = targetKeys.contains(k) || (dot > 0 && targetPrefixes.contains(k.substring(0, dot)));
             if (!hit){ continue; }
-            if (isSensitiveKey(k) || schema.isPersonalOnly(k)){ continue; }// 密钥不随"恢复默认"清空；个人专属键无全局槽位// 密钥不随"恢复默认"清空；个人专属键无全局槽位
+            if (isSensitiveKey(k) // 密钥不随"恢复默认"清空；个人专属键无全局槽位// 密钥不随"恢复默认"清空；个人专属键无全局槽位
+                || schema.isPersonalOnly(k)){ continue; }
             String v = e.getValue();
             try {
                 Config c = configMapper.selectById(k);

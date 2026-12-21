@@ -60,7 +60,8 @@ public class KnowledgeController {
     @Permission("knowledge:read")
     @GetMapping("/knowledge/list")
     public ResultJson<List<Map<String, Object>>> listByDoc(
-            @Parameter(description = "文档 ID") @RequestParam("docId") String docId) {
+            @Parameter(description = "文档 ID")
+            @RequestParam("docId") String docId) {
         return ResultJson.ok(queryService.listByDoc(docId));
     }
 
@@ -69,7 +70,8 @@ public class KnowledgeController {
     @Permission("knowledge:read")
     @GetMapping("/knowledge/{id}/qa")
     public ResultJson<List<Map<String, Object>>> listQa(
-            @Parameter(description = "知识块 ID") @PathVariable("id") String id) {
+            @Parameter(description = "知识块 ID")
+            @PathVariable("id") String id) {
         return ResultJson.ok(queryService.listQa(id));
     }
 
@@ -77,8 +79,10 @@ public class KnowledgeController {
     @Permission("knowledge:write")
     @PutMapping("/knowledge/{id}/status")
     public ResultJson<String> updateKnowledgeStatus(
-            @Parameter(description = "知识块 ID") @PathVariable("id") String id,
-            @Parameter(description = "{\"status\": 0|1}") @Valid @RequestBody KnowledgeStatusRequest body) {
+            @Parameter(description = "知识块 ID")
+            @PathVariable("id") String id,
+            @Parameter(description = "{\"status\": 0|1}")
+            @Valid @RequestBody KnowledgeStatusRequest body) {
         commandService.updateStatus(id, body);
         return ResultJson.ok("操作成功");
     }
@@ -88,8 +92,10 @@ public class KnowledgeController {
     @Permission("knowledge:read")
     @GetMapping("/knowledge/search")
     public ResultJson<List<Map<String, Object>>> searchKnowledge(
-            @Parameter(description = "搜索关键词") @RequestParam("keyword") String keyword,
-            @Parameter(description = "返回上限（默认 50，最大 50）") @RequestParam(value = "limit", required = false, defaultValue = "50") Integer limit) {
+            @Parameter(description = "搜索关键词")
+            @RequestParam("keyword") String keyword,
+            @Parameter(description = "返回上限（默认 50，最大 50）")
+            @RequestParam(value = "limit", required = false, defaultValue = "50") Integer limit) {
         return ResultJson.ok(searchService.search(keyword, limit));
     }
 
@@ -106,7 +112,8 @@ public class KnowledgeController {
     @Permission("knowledge:write")
     @PutMapping("/knowledge/{id}")
     public ResultJson<String> updateKnowledge(
-            @Parameter(description = "知识块 ID") @PathVariable("id") String id,
+            @Parameter(description = "知识块 ID")
+            @PathVariable("id") String id,
             @Parameter(description = "{\"title\": \"新标题\", \"content\": \"新内容\"}")
             @Valid @RequestBody KnowledgeUpdateRequest body) {
         commandService.update(id, body);
@@ -117,7 +124,8 @@ public class KnowledgeController {
     @Permission("knowledge:delete")
     @DeleteMapping("/knowledge/{id}")
     public ResultJson<String> deleteKnowledge(
-            @Parameter(description = "知识块 ID") @PathVariable("id") String id) {
+            @Parameter(description = "知识块 ID")
+            @PathVariable("id") String id) {
         commandService.delete(id);
         return ResultJson.ok("知识块已删除");
     }
