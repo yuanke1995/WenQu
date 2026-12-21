@@ -2,24 +2,11 @@ package com.wenqu.ai.sandbox;
 
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.lang.ref.Cleaner;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.UUID;
 
 /**
  * 沙盒 runtime 的 HTTP 实现（对应参考实现 {@code agent_sandbox} SDK 0.0.30 的
@@ -68,11 +55,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
     private static final String STR_REPLACE_EDITOR_PATH = "/v1/file/str_replace_editor";
     private static final String LIST_PATH = "/v1/file/list";
     private static final String FIND_PATH = "/v1/file/find";
-    private static final String DOWNLOAD_PATH = "/v1/file/download";
-    private static final String UPLOAD_PATH = "/v1/file/upload";
     private static final String EXEC_PATH = "/v1/shell/exec";
-
-    private static final int DOWNLOAD_CHUNK_BYTES = 64 * 1024;
 
     /**
      * shell 执行在命令超时之外多给的读超时余量：runtime 到点会自己回一份「还在跑」，
@@ -80,21 +63,11 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
      */
     private static final Duration EXEC_READ_SLACK = Duration.ofSeconds(15);
 
-    /** 沙盒 runtime 的连接池与线程池由全进程共享（HttpClient 线程安全）。 */
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            // 显式固定 HTTP/1.1，理由同 SandboxProvisionerClient：runtime 服务同为 uvicorn 系，
-            // 默认 HTTP/2 的 h2c 升级请求会被拒绝且 body 被丢。
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
-
-    private final String baseUrl;
-    private final String authHeader;
+    private final SandboxHttpTransport transport;
     private final Duration defaultTimeout;
 
     public AgentSandboxRuntimeClient(String sandboxUrl, String token, Duration defaultTimeout) {
-        this.baseUrl = (sandboxUrl == null ? "" : sandboxUrl.strip()).replaceAll("/+$", "");
-        this.authHeader = "Bearer " + token;
+        this.transport = new SandboxHttpTransport(sandboxUrl, token, defaultTimeout);
         this.defaultTimeout = defaultTimeout;
     }
 
@@ -108,7 +81,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
         if (endLine != null) {
             body.put("end_line", endLine);
         }
-        JSONObject payload = postJson(READ_PATH, body, null);
+        JSONObject payload = transport.postJson(READ_PATH, body, null);
         requireSuccess(payload, "read", file);
         JSONObject data = dataOf(payload);
         if (data == null) {
@@ -132,7 +105,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
         if (encoding != null && !encoding.isEmpty()) {
             body.put("encoding", encoding);
         }
-        return writeResultOf(postJson(WRITE_PATH, body, null));
+        return writeResultOf(transport.postJson(WRITE_PATH, body, null));
     }
 
     @Override
@@ -150,7 +123,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
         if (replaceMode != null && !replaceMode.isEmpty()) {
             body.put("replace_mode", replaceMode);
         }
-        return writeResultOf(postJson(STR_REPLACE_EDITOR_PATH, body, null));
+        return writeResultOf(transport.postJson(STR_REPLACE_EDITOR_PATH, body, null));
     }
 
     @Override
@@ -159,7 +132,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
         body.put("path", path);
         body.put("recursive", recursive);
         body.put("include_size", includeSize);
-        JSONObject payload = postJson(LIST_PATH, body, null);
+        JSONObject payload = transport.postJson(LIST_PATH, body, null);
         // 「路径不存在」「那是文件不是目录」都回 HTTP 200 + success:false，
         // 只扒 data.files 会把失败读成一个空目录。
         requireSuccess(payload, "list", path);
@@ -187,7 +160,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
         JSONObject body = new JSONObject();
         body.put("path", path);
         body.put("glob", glob);
-        JSONObject data = dataOf(postJson(FIND_PATH, body, null));
+        JSONObject data = dataOf(transport.postJson(FIND_PATH, body, null));
         List<String> files = new ArrayList<>();
         JSONArray items = data == null ? null : data.getJSONArray("files");
         if (items != null) {
@@ -203,62 +176,12 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
 
     @Override
     public Iterable<byte[]> downloadFile(String path, Duration timeout) {
-        String url = baseUrl + DOWNLOAD_PATH + "?path="
-                + URLEncoder.encode(path, StandardCharsets.UTF_8);
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Authorization", authHeader)
-                .GET();
-        applyTimeout(builder, timeout == null ? defaultTimeout : timeout);
-        HttpResponse<InputStream> response;
-        try {
-            response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
-        } catch (IOException exc) {
-            throw new SandboxProvisionerException("failed to download sandbox file " + path, exc);
-        } catch (InterruptedException exc) {
-            Thread.currentThread().interrupt();
-            throw new SandboxProvisionerException("failed to download sandbox file " + path, exc);
-        }
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw apiError(response.statusCode(), drain(response.body()));
-        }
-        return new ChunkStream(response.body());
+        return transport.download(path, timeout);
     }
 
     @Override
     public SandboxWriteResult uploadFile(File source, String path) {
-        byte[] payload;
-        try {
-            payload = Files.readAllBytes(source.toPath());
-        } catch (IOException exc) {
-            throw new SandboxProvisionerException("failed to read upload source " + source, exc);
-        }
-        // multipart/form-data 手工拼装（对应 SDK 的 force_multipart=True：file 文件段 + path 表单段）。
-        String boundary = "----WenquSandboxBoundary" + UUID.randomUUID().toString().replace("-", "");
-        String fileName = source.getName();
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try {
-            if (path != null) {
-                buffer.write(("--" + boundary + "\r\n"
-                        + "Content-Disposition: form-data; name=\"path\"\r\n\r\n"
-                        + path + "\r\n").getBytes(StandardCharsets.UTF_8));
-            }
-            buffer.write(("--" + boundary + "\r\n"
-                    + "Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n"
-                    + "Content-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-            buffer.write(payload);
-            buffer.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        } catch (IOException exc) {
-            throw new SandboxProvisionerException("failed to encode upload payload for " + fileName, exc);
-        }
-        String url = baseUrl + UPLOAD_PATH;
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Authorization", authHeader)
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(buffer.toByteArray()));
-        applyTimeout(builder, defaultTimeout);
-        JSONObject payloadJson = unwrap(sendString(builder.build(), "upload " + fileName));
+        JSONObject payloadJson = transport.uploadMultipart(source, path);
         JSONObject data = dataOf(payloadJson);
         boolean success = payloadJson != null
                 && (Boolean.TRUE.equals(payloadJson.getBoolean("success"))
@@ -288,7 +211,7 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
             readTimeout = defaultTimeout;
         }
         body.put("truncate", truncate);
-        JSONObject data = dataOf(postJson(EXEC_PATH, body, readTimeout));
+        JSONObject data = dataOf(transport.postJson(EXEC_PATH, body, readTimeout));
         if (data == null) {
             return new SandboxExecResult(null, null, true, null);
         }
@@ -305,46 +228,6 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
             exitCode = null;
         }
         return new SandboxExecResult(data.getString("output"), exitCode, notCompleted, status);
-    }
-
-    // ==================== HTTP 基础设施 ====================
-
-    private JSONObject postJson(String path, JSONObject body, Duration timeout) {
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(baseUrl + path))
-                .header("Authorization", authHeader)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toJSONString(), StandardCharsets.UTF_8));
-        applyTimeout(builder, timeout == null ? defaultTimeout : timeout);
-        return unwrap(sendString(builder.build(), path));
-    }
-
-    private String sendString(HttpRequest request, String label) {
-        try {
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw apiError(response.statusCode(), response.body());
-            }
-            return response.body();
-        } catch (IOException exc) {
-            throw new SandboxProvisionerException("sandbox runtime request failed: " + label, exc);
-        } catch (InterruptedException exc) {
-            Thread.currentThread().interrupt();
-            throw new SandboxProvisionerException("sandbox runtime request interrupted: " + label, exc);
-        }
-    }
-
-    private static JSONObject unwrap(String body) {
-        if (body == null || body.isEmpty()) {
-            return new JSONObject();
-        }
-        JSONObject parsed;
-        try {
-            parsed = JSONObject.parseObject(body);
-        } catch (RuntimeException exc) {
-            throw new SandboxProvisionerException("invalid sandbox runtime response: " + body, exc);
-        }
-        return parsed == null ? new JSONObject() : parsed;
     }
 
     /** 统一响应包装的 {@code data} 载荷（对应 SDK 的 {@code response.data}）。 */
@@ -379,117 +262,4 @@ public class AgentSandboxRuntimeClient implements SandboxRuntimeClient {
         return new SandboxWriteResult(success, payload == null ? null : payload.getString("message"));
     }
 
-    /**
-     * 构造与 SDK {@code ApiError.__str__} 同形的异常消息。
-     *
-     * <p><b>格式不可改</b>：上层以 {@code "status_code: 404"} 子串判定文件不存在。
-     */
-    private static SandboxProvisionerException apiError(int statusCode, String body) {
-        return new SandboxProvisionerException(
-                "headers: {}, status_code: " + statusCode + ", body: " + (body == null ? "" : body));
-    }
-
-    private static void applyTimeout(HttpRequest.Builder builder, Duration timeout) {
-        if (timeout != null && !timeout.isZero() && !timeout.isNegative()) {
-            builder.timeout(timeout);
-        }
-    }
-
-    private static String drain(InputStream stream) {
-        try (InputStream closeable = stream) {
-            return new String(closeable.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException exc) {
-            return "";
-        }
-    }
-
-    /** 下载流的弃用兜底：迭代中途异常或调用方放弃迭代（如导出限长、上层 catch 吞错）时，
-     *  没有任何代码路径会再调 close()，HTTP 连接只能靠这里在对象不可达后释放 */
-    private static final Cleaner CLEANER = Cleaner.create();
-
-    /** 分块读取沙盒文件流（对应 SDK {@code download_file} 的 {@code Iterator[bytes]}）。
-     *  关闭三重保障：迭代自然耗尽即关（ChunkIterator.next）、读流异常先关再抛（ChunkIterator.readChunk）、
-     *  其余弃用路径由 {@link #CLEANER} 兜底。 */
-    private static final class ChunkStream implements Iterable<byte[]> {
-
-        private final InputStream stream;
-        private boolean consumed;
-
-        ChunkStream(InputStream stream) {
-            this.stream = stream;
-            // 动作只捕获构造参数（流引用），不得捕获 this——否则本对象永远不可达，兜底失效
-            CLEANER.register(this, () -> {
-                try {
-                    stream.close();
-                } catch (IOException ignored) {
-                    // best-effort close
-                }
-            });
-        }
-
-        @Override
-        public Iterator<byte[]> iterator() {
-            if (consumed) {
-                return List.<byte[]>of().iterator();
-            }
-            consumed = true;
-            return new ChunkIterator(stream);
-        }
-    }
-
-    private static final class ChunkIterator implements Iterator<byte[]> {
-
-        private final InputStream stream;
-        private byte[] next;
-
-        ChunkIterator(InputStream stream) {
-            this.stream = stream;
-            this.next = readChunk();
-        }
-
-        @Override
-        public boolean hasNext() {
-            return next != null;
-        }
-
-        @Override
-        public byte[] next() {
-            if (next == null) {
-                throw new NoSuchElementException();
-            }
-            byte[] current = next;
-            next = readChunk();
-            if (next == null) {
-                close();
-            }
-            return current;
-        }
-
-        private byte[] readChunk() {
-            try {
-                byte[] buffer = new byte[DOWNLOAD_CHUNK_BYTES];
-                int read = stream.read(buffer);
-                if (read < 0) {
-                    return null;
-                }
-                if (read == buffer.length) {
-                    return buffer;
-                }
-                byte[] trimmed = new byte[read];
-                System.arraycopy(buffer, 0, trimmed, 0, read);
-                return trimmed;
-            } catch (IOException exc) {
-                close();
-                throw new SandboxProvisionerException("failed to read sandbox file stream", exc);
-            }
-        }
-
-        private void close() {
-            try {
-                stream.close();
-            } catch (IOException ignored) {
-                // best-effort close
-            }
-        }
-    }
 }
