@@ -47,6 +47,14 @@ public class AgentxPendingAnnouncer {
     private final TurnNotifyService turnNotify;
     private final Function<ChatCommand, List<String>> workspaceRoots;
 
+    /** 待办播报上下文：单条待办与其宿主轮次的绑定，三种卡片出口共用。 */
+    private record PendingCtx(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
+                              String sessionKey, String turnId, AgentxTurnRecording recording) {
+        Map<String, Object> data() {
+            return entry.getValue().data() == null ? Map.of() : entry.getValue().data();
+        }
+    }
+
     public void announce(Map<String, SessionEvent> pending, ChatCommand cmd, RunChannel channel,
                          Set<String> announced, String turnId, AgentxTurnRecording recording) {
         if (pending.isEmpty()){ return; }
@@ -54,14 +62,16 @@ public class AgentxPendingAnnouncer {
         sessions.notePending(sessionKey, pending);
         for (Map.Entry<String, SessionEvent> entry : pending.entrySet()) {
             if (!announced.add(entry.getKey())){ continue; }
-            announceOne(entry, cmd, channel, sessionKey, turnId, recording);
+            announceOne(new PendingCtx(entry, cmd, channel, sessionKey, turnId, recording));
         }
     }
 
     /** 按 kind 分流到计划卡 / 提问卡 / 审批卡三种出口。 */
-    private void announceOne(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
-                             String sessionKey, String turnId, AgentxTurnRecording recording) {
-        Map<String, Object> data = entry.getValue().data() == null ? Map.of() : entry.getValue().data();
+    private void announceOne(PendingCtx ctx) {
+        Map.Entry<String, SessionEvent> entry = ctx.entry();
+        ChatCommand cmd = ctx.cmd();
+        String sessionKey = ctx.sessionKey();
+        Map<String, Object> data = ctx.data();
         String tool = toolNameOf(firstNonNull(data.get("call"), firstNonNull(data.get("toolUse"),
                 firstNonNull(data.get("message"), data))));
         String args = str(firstNonNull(toolInputOf(data.get("call")),
@@ -70,7 +80,7 @@ public class AgentxPendingAnnouncer {
         // 未知 kind 也走提问卡——题面至少能呈现，绝不静默吞掉
         String kind = str(data.get("kind"));
         if ("confirmation".equals(kind) && tool.startsWith("plan_")) {
-            announcePlanCard(entry, cmd, channel, sessionKey, turnId, recording, data, tool);
+            announcePlanCard(ctx, tool);
             return;
         }
         // 提问工具被框架记成「确认」是不该发生的（AskUserTool 已声明权限放行）：真出现时留一条日志
@@ -79,16 +89,21 @@ public class AgentxPendingAnnouncer {
                     cmd.getSessionId(), entry.getKey());
         }
         if (!"confirmation".equals(kind)) {
-            announceAskCard(entry, cmd, channel, sessionKey, turnId, data, tool);
+            announceAskCard(ctx, tool);
             return;
         }
-        announceApprovalCard(entry, cmd, channel, sessionKey, turnId, data, tool, args);
+        announceApprovalCard(ctx, tool, args);
     }
 
     /** 计划退出确认 → 问渠计划卡（deep_plan_approval），不是普通工具审批卡。 */
-    private void announcePlanCard(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
-                                  String sessionKey, String turnId, AgentxTurnRecording recording,
-                                  Map<String, Object> data, String tool) {
+    private void announcePlanCard(PendingCtx ctx, String tool) {
+        Map.Entry<String, SessionEvent> entry = ctx.entry();
+        ChatCommand cmd = ctx.cmd();
+        RunChannel channel = ctx.channel();
+        String sessionKey = ctx.sessionKey();
+        String turnId = ctx.turnId();
+        AgentxTurnRecording recording = ctx.recording();
+        Map<String, Object> data = ctx.data();
         Map<String, Object> planCard = new LinkedHashMap<>();
         String rawPlan = AgentxTextUtil.planTextOf(toolInputOf(data.get("call")),
                 recording == null ? null : recording.planMarkdown);
@@ -133,8 +148,13 @@ public class AgentxPendingAnnouncer {
     }
 
     /** 智能体提问 → askUser 卡（载荷与手写侧 askArgsJson 同形，恢复端点可直接复用）。 */
-    private void announceAskCard(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
-                                 String sessionKey, String turnId, Map<String, Object> data, String tool) {
+    private void announceAskCard(PendingCtx ctx, String tool) {
+        Map.Entry<String, SessionEvent> entry = ctx.entry();
+        ChatCommand cmd = ctx.cmd();
+        RunChannel channel = ctx.channel();
+        String sessionKey = ctx.sessionKey();
+        String turnId = ctx.turnId();
+        Map<String, Object> data = ctx.data();
         Object call = firstNonNull(data.get("call"), data);
         String askPayload = askCardBuilder.askCard(entry.getKey(), toolInputOf(call), tool);
         channel.emit(RunEventType.ASK_USER, askPayload);
@@ -144,9 +164,13 @@ public class AgentxPendingAnnouncer {
     }
 
     /** 工具审批 → 审批卡：展示名与工具卡同源；先落库、只有真插入才发帧去重。 */
-    private void announceApprovalCard(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
-                                      String sessionKey, String turnId, Map<String, Object> data,
-                                      String tool, String args) {
+    private void announceApprovalCard(PendingCtx ctx, String tool, String args) {
+        Map.Entry<String, SessionEvent> entry = ctx.entry();
+        ChatCommand cmd = ctx.cmd();
+        RunChannel channel = ctx.channel();
+        String sessionKey = ctx.sessionKey();
+        String turnId = ctx.turnId();
+        Map<String, Object> data = ctx.data();
         Map<String, Object> approvalCard = new LinkedHashMap<>();
         approvalCard.put("approvalId", entry.getKey());
         approvalCard.put("tool", tool);
