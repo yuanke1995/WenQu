@@ -6,14 +6,12 @@ import com.wenqu.ai.dto.ProjectCreateRequest;
 import com.wenqu.ai.dto.ProjectFileContentRequest;
 import com.wenqu.ai.dto.ProjectItemCreateRequest;
 import com.wenqu.ai.dto.ProjectItemUpdateRequest;
-import com.wenqu.ai.dto.ProjectRootRequest;
 import com.wenqu.ai.dto.ProjectStatusRequest;
 import com.wenqu.ai.dto.ProjectUpdateRequest;
 import com.wenqu.ai.dto.ProjectWorkspaceMemoryRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.executor.ExecutorService;
 import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
 import com.wenqu.ai.service.ProjectFileService;
 import com.wenqu.ai.service.ProjectItemService;
 import com.wenqu.ai.service.ProjectService;
@@ -23,7 +21,6 @@ import com.wenqu.ai.vo.project.ProjectRowVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -128,7 +125,7 @@ public class ProjectCommandService {
             if (!fromProjectId.isEmpty() && source == null) {
                 return ResultJson.error(400, "模板工作区不存在或不属于你");
             }
-            List<ProjectService.RootSpec> roots = rootsOf(req == null ? null : req.getRoots());
+            List<ProjectService.RootSpec> roots = ProjectRoots.of(req == null ? null : req.getRoots());
             String sshAlias = trimOrEmpty(req == null ? null : req.getSshAlias());
             if (sshAlias.isEmpty()) {
                 sshAlias = sshAliasOfSource(source);
@@ -155,9 +152,7 @@ public class ProjectCommandService {
             return ResultJson.error(403, "这台执行器不属于你，请先在这台电脑上授权");
         }
         if (roots.isEmpty() && source != null && projectService.isSshAlias(source)) {
-            for (ProjectRoot r : projectService.rootsOf(source)) {
-                roots.add(new ProjectService.RootSpec(r.getPath(), r.getAlias()));
-            }
+            ProjectRoots.appendFrom(projectService, source, roots);
         }
         Project p = projectService.createSshAlias(uid, req.getName(), aliasExecutor, sshAlias, roots);
         if (source != null) {
@@ -174,9 +169,7 @@ public class ProjectCommandService {
             executorId = source.getExecutorId().trim();
         }
         if (roots.isEmpty() && source != null && projectService.isLocal(source)) {
-            for (ProjectRoot r : projectService.rootsOf(source)) {
-                roots.add(new ProjectService.RootSpec(r.getPath(), r.getAlias()));
-            }
+            ProjectRoots.appendFrom(projectService, source, roots);
         }
         if (executorId.isEmpty()) {
             return ResultJson.error(400, "请选择本机执行器或 SSH 远程主机，再选文件夹");
@@ -212,7 +205,7 @@ public class ProjectCommandService {
             if (!executorService.belongsTo(uid, executorId)) {
                 return ResultJson.error(403, "这台执行器不属于你，请先在这台电脑上授权");
             }
-            List<ProjectService.RootSpec> roots = rootsOf(body.getRoots());
+            List<ProjectService.RootSpec> roots = ProjectRoots.of(body.getRoots());
             return ResultJson.ok(view.toDto(projectService.bindRoots(uid, id, executorId, roots)), "已保存");
         } catch (IllegalArgumentException e) {
             return ResultJson.error(400, e.getMessage());
@@ -230,7 +223,7 @@ public class ProjectCommandService {
                 return ResultJson.error(403, "这台执行器不属于你，请先在这台电脑上授权");
             }
             String sshAlias = body.getSshAlias() == null ? "" : body.getSshAlias().trim();
-            List<ProjectService.RootSpec> roots = rootsOf(body.getRoots());
+            List<ProjectService.RootSpec> roots = ProjectRoots.of(body.getRoots());
             return ResultJson.ok(view.toDto(
                     projectService.bindSshAliasRoots(uid, id, executorId, sshAlias, roots)), "已保存");
         } catch (IllegalArgumentException e) {
@@ -260,15 +253,4 @@ public class ProjectCommandService {
         return source.getSshAlias();
     }
 
-    private static List<ProjectService.RootSpec> rootsOf(List<ProjectRootRequest> list) {
-        List<ProjectService.RootSpec> roots = new ArrayList<>();
-        if (list != null) {
-            for (ProjectRootRequest r : list) {
-                if (r != null) {
-                    roots.add(new ProjectService.RootSpec(r.getPath(), r.getAlias()));
-                }
-            }
-        }
-        return roots;
-    }
 }
