@@ -8,20 +8,23 @@ import com.wenqu.ai.mapper.RoleMenuMapper;
 import com.wenqu.ai.model.Menu;
 import com.wenqu.ai.model.Role;
 import com.wenqu.ai.service.RoleService;
+import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import com.wenqu.ai.mapper.ApiEndpointMapper;
-import com.wenqu.ai.mapper.RolePermissionMapper;
 
 /**
  * RBAC 种子数据（幂等：角色表**仅空表**时灌入，菜单清单按 id **补齐缺失项**、退役项连行清理；
@@ -165,9 +168,8 @@ public class RbacSeedRunner implements ApplicationRunner {
     private final RoleMenuMapper roleMenuMapper;
     private final MenuApiMapper menuApiMapper;
     private final RoleService roleService;
-    private final ApiEndpointMapper apiEndpointMapper;
-    private final RolePermissionMapper rolePermissionMapper;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final RbacPresetRoleSeeder presetRoleSeeder;
+    private final JdbcTemplate jdbc;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -179,13 +181,43 @@ public class RbacSeedRunner implements ApplicationRunner {
     }
 
     void seed() {
-        boolean seeded = false;
         // 菜单清单：按 id 补齐缺失的内置菜单（新增菜单随版本自动登记，不需要手工 SQL）。
         // 与「角色-菜单绑定」刻意分开：绑定仍只在空表时灌——管理员在权限页的解绑不该被启动逻辑恢复；
         // 新菜单默认对普通角色不可见（管理员直通全部菜单），需在「权限管理」里勾选，fail-closed。
         Set<String> existingMenuIds = menuMapper.selectList(null).stream()
                 .map(Menu::getId).collect(Collectors.toSet());
-        // 退役菜单：种子清单里已删除的内置菜单，存量库连行清理（含角色绑定与接口归属），幂等
+        boolean seeded = retireMenus(existingMenuIds);
+        // 「质量」页签搬家只做一次：旧库里评测行的父还挂在 menu-agents。以旧父为判据，
+        // 结构同步 + 角色绑定迁移跑完后不再触发——管理员后续在权限页的解绑不会被重启恢复。
+        Menu legacyEvalTab = menuMapper.selectById("menu-agents-tab-eval");
+        boolean qualityTabsMoved = legacyEvalTab != null && "menu-agents".equals(legacyEvalTab.getParentId());
+        seeded |= supplementBuiltinMenus(existingMenuIds);
+        // 内置 Tab 菜单：与侧栏菜单同一补齐语义（按 id 补缺失，存在的不动）。
+        // 父菜单（menu-agents / menu-permissions / menu-evaluation）一定先于本循环存在，无需再验父存在性。
+        seeded |= supplementTabMenus(existingMenuIds);
+        // 内置 Tab 行只在缺失时插入，存量库那一行可能仍是旧 path/parent；
+        // 这里做一次幂等同步（只改结构两列，不删角色绑定）。
+        seeded |= syncBuiltinTab(AUDIT_TAB_MENU);
+        // 质量页合并：menu-evaluation 原地复用为「质量」（保留 id 与 API 归属）。
+        seeded |= syncBuiltinMenu(new String[]{"menu-evaluation", "质量", "ExperimentOutlined", "/quality", "50", "1"});
+        // 企业面标记：按 id 校正存量行（新增内置菜单若属于企业面，不依赖手写 SQL）
+        seeded |= markEnterpriseMenus();
+        // 质量页签：存量库把评测/数据看板两行搬到「质量」下并打开可见（只在搬家那一次动 visible），
+        // 新增的「检索评估」行由上面的插入循环补上。
+        seeded |= syncQualityTabs(qualityTabsMoved);
+        // 质量页签改为菜单驱动：原先页签是硬编码的，所有能进 /quality 的角色都默认看到「智能体评测」。
+        // 现在按绑定下发，为存量角色补绑一次（INSERT IGNORE，仅搬家那一次触发，不恢复管理员后来的解绑）。
+        seeded |= bindLegacyQualityTabs(qualityTabsMoved);
+        // user 角色基础菜单：按项补齐。已绑定的项不重复写，故对管理员的既有绑定零影响。
+        seeded |= supplementUserMenus();
+        // 角色按租户各一套——遍历现存租户（default 恒在）逐租户种角色/绑定/预设。
+        // 菜单是全局共享的（上面种一次），角色域在租户上下文内写入，tenant_id 由插件按当前上下文盖戳。
+        seeded |= seedAllTenantRoles(existingMenuIds);
+        if (seeded){ roleService.invalidateCaches(); }
+    }
+
+    /** 退役内置菜单：存量库连行清理（含角色绑定与接口归属），幂等 */
+    private boolean retireMenus(Set<String> existingMenuIds) {
         int menuRetired = 0;
         for (String mid : RETIRED_MENUS) {
             if (!existingMenuIds.contains(mid)){ continue; }
@@ -196,11 +228,11 @@ public class RbacSeedRunner implements ApplicationRunner {
             menuRetired++;
             log.info("[RbacSeed] 已退役内置菜单 {}", mid);
         }
-        if (menuRetired > 0){ seeded = true; }
-        // 「质量」页签搬家只做一次：旧库里评测行的父还挂在 menu-agents。以旧父为判据，
-        // 结构同步 + 角色绑定迁移跑完后不再触发——管理员后续在权限页的解绑不会被重启恢复。
-        com.wenqu.ai.model.Menu legacyEvalTab = menuMapper.selectById("menu-agents-tab-eval");
-        boolean qualityTabsMoved = legacyEvalTab != null && "menu-agents".equals(legacyEvalTab.getParentId());
+        return menuRetired > 0;
+    }
+
+    /** 补齐缺失的内置侧栏菜单 */
+    private boolean supplementBuiltinMenus(Set<String> existingMenuIds) {
         int menuAdded = 0;
         LocalDateTime now = LocalDateTime.now();
         for (String[] d : BUILTIN_MENUS) {
@@ -220,13 +252,16 @@ public class RbacSeedRunner implements ApplicationRunner {
             // 使用统计是个人资产类页面（与「我的产物」同类），随 USER_MENUS 一并按项补绑。
         }
         if (menuAdded > 0) {
-            seeded = true;
             log.info("[RbacSeed] 已补齐 {} 个内置菜单（共 {} 个）", menuAdded, BUILTIN_MENUS.size());
         }
-        // 内置 Tab 菜单：与侧栏菜单同一补齐语义（按 id 补缺失，存在的不动）。
-        // 父菜单（menu-agents / menu-permissions / menu-evaluation）一定先于本循环存在，无需再验父存在性。
+        return menuAdded > 0;
+    }
+
+    /** 补齐缺失的内置 Tab 菜单 */
+    private boolean supplementTabMenus(Set<String> existingMenuIds) {
         int tabAdded = 0;
-        List<String[]> tabMenus = new java.util.ArrayList<>(BUILTIN_TAB_MENUS);
+        LocalDateTime now = LocalDateTime.now();
+        List<String[]> tabMenus = new ArrayList<>(BUILTIN_TAB_MENUS);
         tabMenus.addAll(QUALITY_TAB_MENUS);
         for (String[] d : tabMenus) {
             if (existingMenuIds.contains(d[0])){ continue; }
@@ -246,17 +281,14 @@ public class RbacSeedRunner implements ApplicationRunner {
             tabAdded++;
         }
         if (tabAdded > 0) {
-            seeded = true;
             log.info("[RbacSeed] 已补齐 {} 个内置 Tab 菜单（共 {} 个）", tabAdded, tabMenus.size());
         }
-        // 内置 Tab 行只在缺失时插入，存量库那一行可能仍是旧 path/parent；
-        // 这里做一次幂等同步（只改结构两列，不删角色绑定）。
-        if (syncBuiltinTab(AUDIT_TAB_MENU)){ seeded = true; }
-        // 质量页合并：menu-evaluation 原地复用为「质量」（保留 id 与 API 归属）。
-        if (syncBuiltinMenu(new String[]{"menu-evaluation", "质量", "ExperimentOutlined", "/quality", "50", "1"})) {
-            seeded = true;
-        }
-        // 企业面标记：按 id 校正存量行（新增内置菜单若属于企业面，不依赖手写 SQL）
+        return tabAdded > 0;
+    }
+
+    /** 企业面专属菜单标记校正 */
+    private boolean markEnterpriseMenus() {
+        boolean seeded = false;
         for (String mid : ENTERPRISE_MENUS) {
             Menu m = menuMapper.selectById(mid);
             if (m != null && !Integer.valueOf(1).equals(m.getEnterpriseOnly())) {
@@ -266,55 +298,64 @@ public class RbacSeedRunner implements ApplicationRunner {
                 log.info("[RbacSeed] 已标记企业面专属菜单 {}", mid);
             }
         }
-        // 质量页签：存量库把评测/数据看板两行搬到「质量」下并打开可见（只在搬家那一次动 visible），
-        // 新增的「检索评估」行由上面的插入循环补上。
+        return seeded;
+    }
+
+    /** 质量页签结构同步 */
+    private boolean syncQualityTabs(boolean qualityTabsMoved) {
         int tabsSynced = 0;
         for (String[] d : QUALITY_TAB_MENUS) {
             if (syncQualityTab(d, qualityTabsMoved)){ tabsSynced++; }
         }
         if (tabsSynced > 0) {
-            seeded = true;
             log.info("[RbacSeed] 已同步 {} 条质量页签菜单", tabsSynced);
         }
-        // 质量页签改为菜单驱动：原先页签是硬编码的，所有能进 /quality 的角色都默认看到「智能体评测」。
-        // 现在按绑定下发，为存量角色补绑一次（INSERT IGNORE，仅搬家那一次触发，不恢复管理员后来的解绑）。
-        if (qualityTabsMoved) {
-            int bound = 0;
-            for (String tenantId : distinctTenants()) {
-                try {
-                    com.wenqu.ai.util.TenantContext.bind(tenantId);
-                    for (String roleCode : roleMenuMapper.roleCodesOfMenu("menu-evaluation")) {
-                        bound += roleMenuMapper.bind(roleCode, "menu-agents-tab-eval");
-                    }
-                } finally {
-                    com.wenqu.ai.util.TenantContext.bind(null);
-                }
-            }
-            if (bound > 0) {
-                seeded = true;
-                log.info("[RbacSeed] 质量页签改为菜单驱动：已为 {} 条角色授权补绑「智能体评测」", bound);
-            }
-        }
-        // user 角色基础菜单：按项补齐。已绑定的项不重复写，故对管理员的既有绑定零影响。
-        Set<String> userMenuIds = new HashSet<>(roleMenuMapper.menuIdsOfRole("user"));
-        List<String> userMenuAdded = USER_MENUS.stream().filter(userMenuIds::add).collect(Collectors.toList());
-        if (!userMenuAdded.isEmpty()) {
-            for (String mid : userMenuAdded){ roleMenuMapper.bind("user", mid); }
-            roleService.invalidateCaches();
-            log.info("[RbacSeed] 已为 user 角色补绑基础菜单 {}", userMenuAdded);
-        }
-        // 角色按租户各一套——遍历现存租户（default 恒在）逐租户种角色/绑定/预设。
-        // 菜单是全局共享的（上面种一次），角色域在租户上下文内写入，tenant_id 由插件按当前上下文盖戳。
-        Set<String> existingMenuIdsFinal = existingMenuIds;
+        return tabsSynced > 0;
+    }
+
+    /** 质量页签改为菜单驱动后的存量角色补绑 */
+    private boolean bindLegacyQualityTabs(boolean qualityTabsMoved) {
+        if (!qualityTabsMoved){ return false; }
+        int bound = 0;
         for (String tenantId : distinctTenants()) {
             try {
-                com.wenqu.ai.util.TenantContext.bind(tenantId);
-                seeded |= seedTenantRoles(tenantId, existingMenuIdsFinal);
+                TenantContext.bind(tenantId);
+                for (String roleCode : roleMenuMapper.roleCodesOfMenu("menu-evaluation")) {
+                    bound += roleMenuMapper.bind(roleCode, "menu-agents-tab-eval");
+                }
             } finally {
-                com.wenqu.ai.util.TenantContext.bind(null);
+                TenantContext.bind(null);
             }
         }
-        if (seeded){ roleService.invalidateCaches(); }
+        if (bound > 0) {
+            log.info("[RbacSeed] 质量页签改为菜单驱动：已为 {} 条角色授权补绑「智能体评测」", bound);
+        }
+        return bound > 0;
+    }
+
+    /** user 角色基础菜单按项补齐 */
+    private boolean supplementUserMenus() {
+        Set<String> userMenuIds = new HashSet<>(roleMenuMapper.menuIdsOfRole("user"));
+        List<String> userMenuAdded = USER_MENUS.stream().filter(userMenuIds::add).collect(Collectors.toList());
+        if (userMenuAdded.isEmpty()){ return false; }
+        for (String mid : userMenuAdded){ roleMenuMapper.bind("user", mid); }
+        roleService.invalidateCaches();
+        log.info("[RbacSeed] 已为 user 角色补绑基础菜单 {}", userMenuAdded);
+        return true;
+    }
+
+    /** 按现存租户逐租户种角色/绑定/预设 */
+    private boolean seedAllTenantRoles(Set<String> existingMenuIds) {
+        boolean seeded = false;
+        for (String tenantId : distinctTenants()) {
+            try {
+                TenantContext.bind(tenantId);
+                seeded |= seedTenantRoles(tenantId, existingMenuIds);
+            } finally {
+                TenantContext.bind(null);
+            }
+        }
+        return seeded;
     }
 
     /**
@@ -326,9 +367,9 @@ public class RbacSeedRunner implements ApplicationRunner {
         Menu m = menuMapper.selectById(d[0]);
         if (m == null){ return false; }
         int sort = Integer.parseInt(d[3]);
-        if (java.util.Objects.equals(m.getPath(), d[2])
-                && java.util.Objects.equals(m.getParentId(), d[4])
-                && java.util.Objects.equals(m.getSortOrder(), sort)) {
+        if (Objects.equals(m.getPath(), d[2])
+                && Objects.equals(m.getParentId(), d[4])
+                && Objects.equals(m.getSortOrder(), sort)) {
             return false;
         }
         m.setPath(d[2]);
@@ -348,19 +389,19 @@ public class RbacSeedRunner implements ApplicationRunner {
         if (m == null){ return false; }
         int sort = Integer.parseInt(d[3]);
         boolean changed = false;
-        if (!java.util.Objects.equals(m.getName(), d[1])) { m.setName(d[1]);
+        if (!Objects.equals(m.getName(), d[1])) { m.setName(d[1]);
         changed = true;
         }
-        if (!java.util.Objects.equals(m.getPath(), d[2])) { m.setPath(d[2]);
+        if (!Objects.equals(m.getPath(), d[2])) { m.setPath(d[2]);
         changed = true;
         }
-        if (!java.util.Objects.equals(m.getParentId(), d[4])) { m.setParentId(d[4]);
+        if (!Objects.equals(m.getParentId(), d[4])) { m.setParentId(d[4]);
         changed = true;
         }
         if (!"tab".equals(m.getRenderAs())) { m.setRenderAs("tab");
         changed = true;
         }
-        if (!java.util.Objects.equals(m.getSortOrder(), sort)) { m.setSortOrder(sort);
+        if (!Objects.equals(m.getSortOrder(), sort)) { m.setSortOrder(sort);
         changed = true;
         }
         if (turnVisibleOn && !Integer.valueOf(1).equals(m.getVisible())) { m.setVisible(1);
@@ -378,11 +419,11 @@ public class RbacSeedRunner implements ApplicationRunner {
         if (m == null){ return false; }
         int sort = Integer.parseInt(d[4]);
         int visible = Integer.parseInt(d[5]);
-        boolean changed = !java.util.Objects.equals(m.getName(), d[1])
-                || !java.util.Objects.equals(m.getIcon(), d[2])
-                || !java.util.Objects.equals(m.getPath(), d[3])
-                || !java.util.Objects.equals(m.getSortOrder(), sort)
-                || !java.util.Objects.equals(m.getVisible(), visible);
+        boolean changed = !Objects.equals(m.getName(), d[1])
+                || !Objects.equals(m.getIcon(), d[2])
+                || !Objects.equals(m.getPath(), d[3])
+                || !Objects.equals(m.getSortOrder(), sort)
+                || !Objects.equals(m.getVisible(), visible);
         if (!changed){ return false; }
         m.setName(d[1]);
         m.setIcon(d[2]);
@@ -396,8 +437,8 @@ public class RbacSeedRunner implements ApplicationRunner {
 
     /** 全部租户 id（c_ai_user 的 distinct tenant_id ∪ default）——租户域角色要按租户各一套 */
     private List<String> distinctTenants() {
-        Set<String> out = new java.util.LinkedHashSet<>();
-        out.add(com.wenqu.ai.util.TenantContext.DEFAULT_TENANT);
+        Set<String> out = new LinkedHashSet<>();
+        out.add(TenantContext.DEFAULT_TENANT);
         try {
             for (String t : jdbc.queryForList("SELECT DISTINCT tenant_id FROM c_ai_user", String.class)) {
                 if (t != null && !t.isBlank()){ out.add(t); }
@@ -418,10 +459,10 @@ public class RbacSeedRunner implements ApplicationRunner {
         // 开通动作跑在平台视图里（asPlatform）：本方法必须自己绑到目标租户——
         // 否则存在性检查会看到 default 套的角色而整段跳过，INSERT 也盖错租户戳
         try {
-            com.wenqu.ai.util.TenantContext.bind(tenantId);
+            TenantContext.bind(tenantId);
             return seedTenantRolesBound(tenantId, validMenuIds);
         } finally {
-            com.wenqu.ai.util.TenantContext.bind(null);
+            TenantContext.bind(null);
         }
     }
 
@@ -447,81 +488,10 @@ public class RbacSeedRunner implements ApplicationRunner {
             log.info("[RbacSeed] 租户 {} 的 user 角色补绑基础菜单 {}", tenantId, userMenuAdded);
             changed = true;
         }
-        seedRestrictedAdmins(validMenuIds);
+        presetRoleSeeder.seedRestrictedAdmins(validMenuIds);
         // 种子写完后当前租户快照作废（本租户判定立刻读新数据）
         roleService.invalidateCaches();
         return changed;
-    }
-
-    /**
-     * 受限管理员预设：「只读管理员」「运维管理员」。
-     * 授权点集合是数据不是代码——管理员可在权限页随时调整；种子只负责首次建角色。
-     * 均为非管理员级（admin_flag=0）：判定按授权点走，不再依赖 admin_flag 直通。
-     */
-    private void seedRestrictedAdmins(Set<String> validMenuIds) {
-        // 只读管理员：全部「只读型」授权点（名下端点全为 GET）+ 个人资产 self 点；
-        // 看得见全部页面（全菜单绑定），改不动任何东西（没有 write/delete/publish/manage 允许行）
-        List<String> readonlyPerms = new java.util.ArrayList<>();
-        java.util.Map<String, List<com.wenqu.ai.model.ApiEndpoint>> byPerm = new java.util.LinkedHashMap<>();
-        for (com.wenqu.ai.model.ApiEndpoint api : apiEndpointMapper.selectList(null)) {
-            if (api.getPermissionCode() == null || api.getPermissionCode().isBlank()){ continue; }
-            byPerm.computeIfAbsent(api.getPermissionCode(), k -> new java.util.ArrayList<>()).add(api);
-        }
-        for (java.util.Map.Entry<String, List<com.wenqu.ai.model.ApiEndpoint>> e : byPerm.entrySet()) {
-            boolean allReadonly = e.getKey().startsWith("self:");
-            if (!allReadonly) {
-                allReadonly = true;
-                for (com.wenqu.ai.model.ApiEndpoint api : e.getValue()) {
-                    if (!"GET".equalsIgnoreCase(api.getMethod()) && !"ALL".equalsIgnoreCase(api.getMethod())) {
-                        allReadonly = false;
-                        break;
-                    }
-                }
-            }
-            if (allReadonly){ readonlyPerms.add(e.getKey()); }
-        }
-        // 运维管理员：运维域整包（数据清单；运行期可在权限页增删）
-        List<String> opsPerms = List.of("ops:read", "ops:manage", "trace:read", "trace:manage", "audit:read",
-                "audit:verify", "stats:read", "search-index:manage", "desc-cache:manage", "config:read",
-                "content-safety:manage", "manual:sync", "retrieval-debug:run",
-                // 会话治理与公告定向要读成员/部门/角色；只读权限，不含任何成员写操作
-                "user:read", "department:read", "role:read");
-        seedPresetRole("readonly-admin", "只读管理员", "内置：全部页面可见，全部动作只读（写类端点 403）",
-                readonlyPerms, validMenuIds, validMenuIds);
-        seedPresetRole("ops-admin", "运维管理员", "内置：运维域（巡检/追踪/审计/统计/索引维护），不碰业务配置",
-                opsPerms, java.util.Set.of("menu-settings", "menu-audit-events", "menu-stats",
-                        "menu-evaluation", "menu-security"), validMenuIds);
-    }
-
-    /** 单个受限管理员预设：角色缺失才建（幂等），建完绑菜单（限定在现存菜单内）与授权点 */
-    private void seedPresetRole(String code, String name, String desc, List<String> perms,
-                                java.util.Set<String> wantedMenus, Set<String> validMenuIds) {
-        // 同上：显式 (tenant_id, code) 查缺，防平台视图下的全局可见性误判
-        Role presetExist = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
-                .eq(Role::getCode, code).apply("tenant_id = {0}", com.wenqu.ai.util.TenantContext.current()));
-        if (presetExist != null){ return; }
-        Role r = new Role();
-        r.setCode(code);
-        r.setName(name);
-        r.setDescription(desc);
-        r.setAdminFlag(0);
-        r.setBuiltin(1);
-        r.setStatus(1);
-        r.setCreateTime(java.time.LocalDateTime.now());
-        roleMapper.insert(r);
-        int pm = 0, pp = 0;
-        if (wantedMenus != null) {
-            for (String mid : wantedMenus) {
-                if (validMenuIds != null && !validMenuIds.contains(mid)){ continue; }// 预设菜单已退役则跳过// 预设菜单已退役则跳过
-                pm += roleMenuMapper.bind(code, mid);
-            }
-        }
-        if (perms != null) {
-            for (String perm : perms) {
-                pp += rolePermissionMapper.bindAllow(code, perm);
-            }
-        }
-        log.info("[RbacSeed] 已预置受限管理员角色 {}（菜单 {} 条，授权点 {} 个）", code, pm, pp);
     }
 
     private void insertRole(String code, String name, String desc, int adminFlag) {

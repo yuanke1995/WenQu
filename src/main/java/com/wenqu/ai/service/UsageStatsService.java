@@ -92,7 +92,43 @@ public class UsageStatsService {
         int r = range == 7 ? 7 : 30;
         LocalDate today = LocalDate.now();
 
-        // ---- 全量日清单：一次扫描派生 累计/峰值/热力图 三个指标 ----
+        DailyAggregate dailyAgg = aggregateDaily(userId, today);
+
+        // ---- 连续天数（活跃日 = 当天有推理用量） ----
+        Set<LocalDate> activeDays = usageLogMapper.statActiveDates(userId).stream()
+                .map(LocalDate::parse)
+                .collect(Collectors.toCollection(TreeSet::new));
+        int longestStreak = longestStreak(activeDays);
+        int currentStreak = currentStreak(activeDays, today);
+
+        // ---- 时间范围窗口：每日×模型 → 趋势序列 + 模型占比 ----
+        List<Map<String, Object>> modelDaily =
+                usageLogMapper.statModelDaily(userId, today.minusDays(r - 1L).atStartOfDay());
+        List<LocalDate> days = new ArrayList<>();
+        for (int i = r - 1; i >= 0; i--){ days.add(today.minusDays(i)); }
+        Map<String, Map<LocalDate, Long>> byModel = groupByModel(modelDaily);
+        Map<String, Object> trend = buildTrend(days, byModel);
+        List<Map<String, Object>> models = buildModelShares(byModel);
+
+        Long longestSeconds = messageMapper.statLongestSessionSeconds(userId);
+        // ---- 按用途占比（近 N 日）：把"回答本身"与"为回答做的辅助调用"分开看 ----
+        // 为什么值得单独一栏：这些开销在对话里没有对应对象（用户看不到一条消息等于它们），却常占总量
+        // 两三成；有了这一栏，"我今天怎么花了这么多"才有可回答的形状，子智能体分支与脚本扇出的
+        // 成本归属也查得到（不再只落在库里的 kind 列）。
+        List<Map<String, Object>> kinds = buildKinds(userId, today, r);
+
+        Map<String, Object> cards = new LinkedHashMap<>();
+        cards.put("totalTokens", dailyAgg.totalTokens);
+        cards.put("peakDayTokens", dailyAgg.peakDay);
+        cards.put("longestChatSeconds", longestSeconds == null ? 0L : longestSeconds);
+        cards.put("currentStreakDays", currentStreak);
+        cards.put("longestStreakDays", longestStreak);
+
+        return new UsageStatsVo(cards, dailyAgg.heatmap, trend, models, kinds);
+    }
+
+    /** 全量日清单：一次扫描派生 累计/峰值/热力图 三个指标 */
+    private DailyAggregate aggregateDaily(String userId, LocalDate today) {
         List<Map<String, Object>> daily = usageLogMapper.statDailyTokens(userId, null);
         LocalDate heatStart = today.minusDays(HEATMAP_DAYS - 1L);
         List<Map<String, Object>> heatmap = new ArrayList<>();
@@ -112,20 +148,10 @@ public class UsageStatsService {
                 heatmap.add(cell);
             }
         }
+        return new DailyAggregate(totalTokens, peakDay, heatmap);
+    }
 
-        // ---- 连续天数（活跃日 = 当天有推理用量） ----
-        Set<LocalDate> activeDays = usageLogMapper.statActiveDates(userId).stream()
-                .map(LocalDate::parse)
-                .collect(Collectors.toCollection(TreeSet::new));
-        int longestStreak = longestStreak(activeDays);
-        int currentStreak = currentStreak(activeDays, today);
-
-        // ---- 时间范围窗口：每日×模型 → 趋势序列 + 模型占比 ----
-        List<Map<String, Object>> modelDaily =
-                usageLogMapper.statModelDaily(userId, today.minusDays(r - 1L).atStartOfDay());
-        List<LocalDate> days = new ArrayList<>();
-        for (int i = r - 1; i >= 0; i--){ days.add(today.minusDays(i)); }
-        List<String> dayKeys = days.stream().map(LocalDate::toString).toList();
+    private Map<String, Map<LocalDate, Long>> groupByModel(List<Map<String, Object>> modelDaily) {
         Map<String, Map<LocalDate, Long>> byModel = new LinkedHashMap<>();
         for (Map<String, Object> row : modelDaily) {
             String model = row.get("model") == null ? UNKNOWN_LABEL : String.valueOf(row.get("model"));
@@ -133,6 +159,13 @@ public class UsageStatsService {
             byModel.computeIfAbsent(model, k -> new LinkedHashMap<>())
                     .merge(d, num(row.get("t")), Long::sum);
         }
+        return byModel;
+    }
+
+    /** 每日×模型 → 趋势序列（最多单独成线 MAX_MODELS 个，其余合并为「其他」排最后） */
+    private Map<String, Object> buildTrend(List<LocalDate> days,
+            Map<String, Map<LocalDate, Long>> byModel) {
+        List<String> dayKeys = days.stream().map(LocalDate::toString).toList();
         // 模型按区间总量降序；单独成线的最多 MAX_MODELS 个，超出者（与既有「其他」行）合并为「其他」排最后
         Map<String, Map<LocalDate, Long>> named = new LinkedHashMap<>();
         Map<LocalDate, Long> other = new LinkedHashMap<>();
@@ -170,9 +203,12 @@ public class UsageStatsService {
         Map<String, Object> trend = new LinkedHashMap<>();
         trend.put("days", dayKeys);
         trend.put("series", series);
+        return trend;
+    }
 
-        // 模型用量占比：与趋势同窗口（近 N 日总量降序；含「其他」与「未记录」桶）
-        List<Map<String, Object>> models = byModel.entrySet().stream()
+    /** 模型用量占比：与趋势同窗口（近 N 日总量降序；含「其他」与「未记录」桶） */
+    private List<Map<String, Object>> buildModelShares(Map<String, Map<LocalDate, Long>> byModel) {
+        return byModel.entrySet().stream()
                 .map(e -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("model", e.getKey());
@@ -183,12 +219,10 @@ public class UsageStatsService {
                 .sorted(Comparator.<Map<String, Object>>comparingLong(
                         m -> ((Number) m.get("tokens")).longValue()).reversed())
                 .toList();
+    }
 
-        Long longestSeconds = messageMapper.statLongestSessionSeconds(userId);
-        // ---- 按用途占比（近 N 日）：把"回答本身"与"为回答做的辅助调用"分开看 ----
-        // 为什么值得单独一栏：这些开销在对话里没有对应对象（用户看不到一条消息等于它们），却常占总量
-        // 两三成；有了这一栏，"我今天怎么花了这么多"才有可回答的形状，子智能体分支与脚本扇出的
-        // 成本归属也查得到（不再只落在库里的 kind 列）。
+    /** 按用途占比（近 N 日） */
+    private List<Map<String, Object>> buildKinds(String userId, LocalDate today, int r) {
         List<Map<String, Object>> kinds = new ArrayList<>();
         for (Map<String, Object> row : usageLogMapper.statKindTokens(userId,
                 today.minusDays(r - 1L).atStartOfDay())) {
@@ -200,15 +234,20 @@ public class UsageStatsService {
             m.put("count", num(row.get("c")));
             kinds.add(m);
         }
+        return kinds;
+    }
 
-        Map<String, Object> cards = new LinkedHashMap<>();
-        cards.put("totalTokens", totalTokens);
-        cards.put("peakDayTokens", peakDay);
-        cards.put("longestChatSeconds", longestSeconds == null ? 0L : longestSeconds);
-        cards.put("currentStreakDays", currentStreak);
-        cards.put("longestStreakDays", longestStreak);
+    /** 全量日清单聚合结果：累计 token、单日峰值、热力图单元格 */
+    private static final class DailyAggregate {
+        private final long totalTokens;
+        private final long peakDay;
+        private final List<Map<String, Object>> heatmap;
 
-        return new UsageStatsVo(cards, heatmap, trend, models, kinds);
+        private DailyAggregate(long totalTokens, long peakDay, List<Map<String, Object>> heatmap) {
+            this.totalTokens = totalTokens;
+            this.peakDay = peakDay;
+            this.heatmap = heatmap;
+        }
     }
 
     /** 最长连续天数：排序后相邻日期差 1 天即延续 */

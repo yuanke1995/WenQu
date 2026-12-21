@@ -1,54 +1,24 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agentx.WenquAgentxTools;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.mapper.AgentMapper;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.KbFeedbackMapper;
-import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.mapper.QaLogMapper;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.KbFeedback;
-import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.vo.document.DocumentHealthRowVo;
-import com.wenqu.ai.vo.graph.GraphStatusVo;
+import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.kb.KbAgentRefVo;
 import com.wenqu.ai.vo.kb.KbArchiveVo;
-import com.wenqu.ai.vo.kb.KbBriefVo;
 import com.wenqu.ai.vo.kb.KbFeedbackVo;
-import com.wenqu.ai.vo.kb.KbMissVo;
-import com.wenqu.ai.vo.kb.KbCoverageVo;
-import com.wenqu.ai.vo.kb.KbGraphStatVo;
 import com.wenqu.ai.vo.kb.KbInsightsVo;
-import com.wenqu.ai.vo.kb.KbOverviewRowVo;
-import com.wenqu.ai.vo.kb.KbOverviewStatsVo;
+import com.wenqu.ai.vo.kb.KbMissVo;
 import com.wenqu.ai.vo.kb.KbOverviewVo;
 import com.wenqu.ai.vo.kb.KbProbeVo;
-import com.wenqu.ai.vo.kb.KbRecentVo;
 import com.wenqu.ai.vo.kb.KbRowVo;
-import com.wenqu.ai.vo.kb.KbTopDocVo;
-import com.wenqu.ai.vo.kb.KbTrendPointVo;
 import com.wenqu.ai.vo.kb.KbUnmatchedVo;
-import com.wenqu.ai.model.QaLog;
-import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -59,30 +29,17 @@ import java.util.stream.Collectors;
  *
  * @author yuanke
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class KbInsightsService {
 
     private final KnowledgeBaseService kbService;
-    private final DocumentService documentService;
-    private final DocumentMetaCache documentMetaCache;
-    private final GraphRagService graphRagService;
-    private final HybridRetrievalService hybridRetrievalService;
-    private final RerankService rerankService;
-    private final KbRetrievalParamService kbRetrievalParams;
-    private final ConfigService configService;
-    private final UserConfigService userConfigService;
     private final ResourceVisibilityService visibility;
     private final RoleService roleService;
-    private final AgentService agentService;
-    private final AgentMapper agentMapper;
-    /** 能力绑定门面：切读时以绑定表覆盖能力列，写回后同步 */
-    private final AgentBindingService bindingService;
-    private final AiDocumentMapper documentMapper;
-    private final QaLogMapper qaLogMapper;
-    private final KnowledgeMapper knowledgeMapper;
-    private final KbFeedbackMapper feedbackMapper;
+    private final KbInsightsAggregator insightsAggregator;
+    private final KbInsightsAgentSupport agentSupport;
+    private final KbProbeService probeService;
+    private final KbCitationFeedbackWriter feedbackWriter;
 
     // ==================== 概览 ====================
 
@@ -94,69 +51,7 @@ public class KbInsightsService {
         List<KbRowVo> kbs = kbService.listWithCounts(true).stream()
                 .filter(this::readableRow)
                 .collect(Collectors.toList());
-
-        Map<String, Map<String, Object>> healthByKb = healthByKb();
-        Map<String, Long> recycleByKb = documentService.recycleCountsByKb();
-        Map<String, String> docKb = documentService.docKbMap();
-        Map<String, DocumentStatsService.HitStat> hits = documentService.hitStatsByDoc();
-        Map<String, Long> hitByKb = new HashMap<>();
-        Map<String, LocalDateTime> lastByKb = new HashMap<>();
-        hits.forEach((docId, st) -> {
-            String kbId = docKb.get(docId);
-            if (kbId == null || kbId.isBlank()){ return; }
-            hitByKb.merge(kbId, st.count(), Long::sum);
-            if (st.lastAt() != null){ lastByKb.merge(kbId, st.lastAt(), (a, b) -> a.isAfter(b) ? a : b); }
-        });
-        Map<String, Integer> agentRefs = agentRefsByKb(kbs);
-
-        long totalDocs = 0, totalChunks = 0, totalHits = 0, needAttention = 0;
-        List<KbOverviewRowVo> rows = new ArrayList<>();
-        for (KbRowVo m : kbs) {
-            String id = m.id();
-            Map<String, Object> h = healthByKb.getOrDefault(id, Map.of());
-            long active = lng(h.get("docActive"));
-            long parsing = lng(h.get("docParsing"));
-            long failed = lng(h.get("docFailed"));
-            long deprecated = lng(h.get("docDeprecated"));
-            long chunkTotal = lng(h.get("chunkTotal"));
-            long docTotal = lng(h.get("docTotal"));
-            long recycled = recycleByKb.getOrDefault(id, 0L);
-            long hit90d = hitByKb.getOrDefault(id, 0L);
-            boolean archived = m.archived() == 1;
-            boolean noEmbedding = m.embeddingRef() == null || m.embeddingRef().isBlank();
-            // 官方内置库空壳（尚未手动同步）：空库且未绑模型是预期状态，不算需关注
-            boolean officialUnsynced = Integer.valueOf(1).equals(m.builtin()) && docTotal == 0;
-            boolean needAttentionRow = !archived && !officialUnsynced && (failed > 0 || parsing > 0 || noEmbedding);
-            KbGraphStatVo graph = graphStatOf(id, m.graphEnabled());
-            rows.add(new KbOverviewRowVo(
-                    m.id(), m.name(), m.description(), m.icon(), m.queryParams(), m.parseParams(),
-                    m.embeddingRef(), m.embeddingDimensions(), m.graphEnabled(), m.graphModelRef(),
-                    m.isDefault(), m.builtin(), m.archived(), m.createdBy(), m.createTime(), m.updateTime(),
-                    m.docCount(), docTotal, active, parsing, failed, deprecated, chunkTotal, recycled,
-                    hit90d, lastByKb.get(id), agentRefs.getOrDefault(id, 0), noEmbedding, needAttentionRow, graph));
-
-            totalDocs += docTotal;
-            totalChunks += chunkTotal;
-            totalHits += hit90d;
-            if (needAttentionRow){ needAttention++; }
-        }
-
-        return new KbOverviewVo(
-                new KbOverviewStatsVo(kbs.size(), totalDocs, totalChunks, totalHits, needAttention),
-                rows);
-    }
-
-    /** 概览行的图谱统计（未开启/查询失败一律 0 与 building=false）。 */
-    private KbGraphStatVo graphStatOf(String kbId, Integer graphEnabled) {
-        if (!Integer.valueOf(1).equals(graphEnabled)) {
-            return new KbGraphStatVo(0L, 0L, false);
-        }
-        try {
-            GraphStatusVo st = graphRagService.status(kbId);
-            return new KbGraphStatVo(lng(st.entities()), lng(st.triples()), st.building());
-        } catch (Exception e) {
-            return new KbGraphStatVo(0L, 0L, false);
-        }
+        return insightsAggregator.overview(kbs);
     }
 
     // ==================== 库洞察 ====================
@@ -165,138 +60,7 @@ public class KbInsightsService {
     public KbInsightsVo insights(String kbId, int days) {
         KnowledgeBase kb = requireReadable(kbId);
         int d = Math.max(1, Math.min(days, 90));
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(d);
-
-        Map<String, Object> health = healthByKb().getOrDefault(kbId, Map.of());
-        List<AiDocument> docs = docsOfKb(kb);
-        Set<String> docIds = docs.stream().map(AiDocument::getId).filter(x -> x != null)
-                .collect(Collectors.toSet());
-        Map<String, String> docNames = docs.stream().filter(x -> x.getId() != null)
-                .collect(Collectors.toMap(AiDocument::getId, x -> nvl(x.getFileName()), (a, b) -> a));
-
-        List<QaLog> logs = qaLogMapper.selectList(new LambdaQueryWrapper<QaLog>()
-                .eq(QaLog::getRetrievalAttempted, 1)
-                .ge(QaLog::getCreatedAt, cutoff)
-                .select(QaLog::getQuestion, QaLog::getHitDocIds, QaLog::getKbIds, QaLog::getCreatedAt)
-                .last("LIMIT 20000"));
-
-        Map<String, long[]> trend = new LinkedHashMap<>();
-        for (int i = d - 1; i >= 0; i--) {
-            trend.put(LocalDate.now().minusDays(i).toString(), new long[2]);
-        }
-        Map<String, long[]> docHits = new HashMap<>();
-        Map<String, Map<String, Object>> unmatched = new LinkedHashMap<>();
-        for (QaLog log : logs) {
-            if (log.getCreatedAt() == null){ continue; }
-            boolean any = false;
-            if (log.getHitDocIds() != null && !log.getHitDocIds().isBlank()) {
-                for (String raw : log.getHitDocIds().split(",")) {
-                    String docId = raw.trim();
-                    if (!docId.isEmpty() && docIds.contains(docId)) {
-                        any = true;
-                        docHits.computeIfAbsent(docId, k -> new long[1])[0]++;
-                    }
-                }
-            }
-            // 库归属：本轮检索范围明确包含本库，才算本库的一次问答（命中/未命中都算）。
-            // 存量日志没有库范围，只能靠命中反推——零命中无法归属任何库，不能算成本库的未命中，
-            // 否则新建库会凭空继承其他库的历史未命中问题。
-            if (!kbScopeContains(log.getKbIds(), kbId) && !any){ continue; }
-            long[] arr = trend.get(log.getCreatedAt().toLocalDate().toString());
-            if (arr != null) {
-                if (any){ arr[0]++; }
-                else { arr[1]++; }
-            }
-            if (!any) {
-                String q = log.getQuestion() == null ? "" : log.getQuestion().trim();
-                if (q.isEmpty()){ continue; }
-                Map<String, Object> u = unmatched.computeIfAbsent(q, k -> {
-                    Map<String, Object> init = new LinkedHashMap<>();
-                    init.put("question", k);
-                    init.put("count", 0L);
-                    init.put("lastAt", log.getCreatedAt());
-                    init.put("reason", log.getHitDocIds() == null || log.getHitDocIds()
-                        .isBlank() ? "no_result" : "low");
-                    return init;
-                });
-                u.put("count", lng(u.get("count")) + 1);
-                LocalDateTime last = (LocalDateTime) u.get("lastAt");
-                if (log.getCreatedAt().isAfter(last)){ u.put("lastAt", log.getCreatedAt()); }
-            }
-        }
-
-        // 用户「引用没用」反馈并入未命中（对话侧反馈可能没有 question，用占位文案）
-        List<KbFeedback> bad = feedbackMapper.selectList(new LambdaQueryWrapper<KbFeedback>()
-                .eq(KbFeedback::getKbId, kbId)
-                .eq(KbFeedback::getUseful, 0)
-                .ge(KbFeedback::getCreateTime, cutoff)
-                .last("LIMIT 500"));
-        for (KbFeedback f : bad) {
-            String q = f.getQuestion() == null || f.getQuestion().isBlank() ? "（对话引用未记录问题）" : f.getQuestion().trim();
-            Map<String, Object> u = unmatched.computeIfAbsent(q, k -> {
-                Map<String, Object> init = new LinkedHashMap<>();
-                init.put("question", k);
-                init.put("count", 0L);
-                init.put("lastAt", f.getCreateTime());
-                init.put("reason", f.getKnowledgeId() == null || f.getKnowledgeId()
-                    .isBlank() ? "no_result" : "feedback");
-                return init;
-            });
-            u.put("count", lng(u.get("count")) + 1);
-            LocalDateTime last = (LocalDateTime) u.get("lastAt");
-            if (f.getCreateTime() != null && (last == null || f.getCreateTime().isAfter(last))) {
-                u.put("lastAt", f.getCreateTime());
-            }
-        }
-
-        long hitTotal = trend.values().stream().mapToLong(a -> a[0]).sum();
-        long missTotal = trend.values().stream().mapToLong(a -> a[1]).sum();
-        long total = hitTotal + missTotal;
-        KbCoverageVo coverage = new KbCoverageVo(total, hitTotal,
-                total == 0 ? 0 : Math.round(hitTotal * 1000.0 / total) / 10.0);
-
-        List<KbTrendPointVo> trendRows = new ArrayList<>();
-        trend.forEach((day, arr) -> trendRows.add(new KbTrendPointVo(day, arr[0], arr[1])));
-
-        List<KbTopDocVo> topDocs = new ArrayList<>();
-        docHits.forEach((docId, c) -> topDocs.add(new KbTopDocVo(docId, docNames.getOrDefault(docId, docId), c[0])));
-        topDocs.sort((a, b) -> Long.compare(b.count(), a.count()));
-        List<KbTopDocVo> topDocsLimited = topDocs.size() > 5
-                ? new ArrayList<>(topDocs.subList(0, 5)) : topDocs;
-
-        List<Map<String, Object>> unmatchedRows = new ArrayList<>(unmatched.values());
-        unmatchedRows.sort(Comparator
-                .comparingLong((Map<String, Object> x) -> lng(x.get("count"))).reversed()
-                .thenComparing(x -> (LocalDateTime) x.get("lastAt"), Comparator.nullsLast(Comparator.reverseOrder())));
-        if (unmatchedRows.size() > 20){ unmatchedRows = new ArrayList<>(unmatchedRows.subList(0, 20)); }
-        List<KbUnmatchedVo> unmatchedVos = unmatchedRows.stream()
-                .map(x -> new KbUnmatchedVo(
-                        String.valueOf(x.get("question")),
-                        lng(x.get("count")),
-                        (LocalDateTime) x.get("lastAt"),
-                        x.get("reason") == null ? null : String.valueOf(x.get("reason"))))
-                .toList();
-
-        List<AiDocument> recentDocs = new ArrayList<>(docs);
-        recentDocs.sort(Comparator.comparing(AiDocument::getUpdateTime,
-                Comparator.nullsLast(Comparator.reverseOrder())));
-        List<KbRecentVo> recent = new ArrayList<>();
-        for (int i = 0; i < Math.min(6, recentDocs.size()); i++) {
-            AiDocument doc = recentDocs.get(i);
-            recent.add(new KbRecentVo("doc", doc.getId(), doc.getFileName(), doc.getStatus(), doc.getUpdateTime()));
-        }
-        try {
-            GraphStatusVo gs = graphRagService.status(kbId);
-            if (gs.building()) {
-                recent.add(0, new KbRecentVo("graph", null,
-                        "知识图谱构建中 " + lng(gs.done()) + "/" + lng(gs.total()),
-                        2, LocalDateTime.now()));
-            }
-        } catch (Exception ignored) {
-        }
-
-        return new KbInsightsVo(KbBriefVo.of(kb), d, health, coverage, trendRows, topDocsLimited,
-                unmatchedVos, recent);
+        return insightsAggregator.insights(kb, d);
     }
 
     /** 未命中问题（洞察的轻量子集，供抽屉 Tab / 一键加入评测） */
@@ -309,14 +73,7 @@ public class KbInsightsService {
     /** 读当前用户可见、且会用这个库的智能体（删除影响面/卡片引用数） */
     public List<KbAgentRefVo> agents(String kbId) {
         KnowledgeBase kb = requireReadable(kbId);
-        List<KbAgentRefVo> out = new ArrayList<>();
-        for (Agent a : agentService.list()) {
-            String kind = bindingKind(a, kb);
-            if (kind == null){ continue; }
-            out.add(new KbAgentRefVo(a.getId(), a.getName(), a.getIcon(), a.getDescription(),
-                    a.getIsBuiltin(), kind));
-        }
-        return out;
+        return agentSupport.agents(kb);
     }
 
     // ==================== 试检索 ====================
@@ -327,143 +84,7 @@ public class KbInsightsService {
      */
     public KbProbeVo probe(String kbId, Map<String, Object> body) {
         requireReadable(kbId);
-        String query = body.get("query") == null ? "" : String.valueOf(body.get("query")).trim();
-        if (query.isEmpty()){ throw new BizException("请输入检索问题"); }
-        if (query.length() > 2000){ throw new BizException("问题过长（上限 2000 字）"); }
-        int topK = clampInt(body.get("topK"), 8, 1, 20);
-        boolean wantRerank = body.get("rerank") == null
-                || !("false".equalsIgnoreCase(String.valueOf(body.get("rerank")))
-                || Integer.valueOf(0).equals(body.get("rerank")));
-
-        configService.putUserOverrides(userConfigService.overrides(RequestUser.uid()));
-        try {
-            long t0 = System.currentTimeMillis();
-            HybridRetrievalService.RetrievalDiag diag = new HybridRetrievalService.RetrievalDiag();
-            List<HybridRetrievalService.Hit> merged =
-                    hybridRetrievalService.search(query, diag, List.of(kbId), false);
-            long recallMs = System.currentTimeMillis() - t0;
-
-            // 两路分量（仅试检索展示用）：fusion 内部不保留分量，这里按同一 query 再取一次。
-            // 向量分必须按「知识块 id」汇总（QA/父子附加索引的 vector id 不是块 id，直接对 id 会全部落空）。
-            Map<String, Double> vectorScores = new HashMap<>();
-            try {
-                vectorScores.putAll(hybridRetrievalService.vectorScoreByKnowledge(query, List.of(kbId)));
-            } catch (Exception e) {
-                log.debug("[KB-PROBE] 取向量分量失败（不影响主结果）: {}", e.getMessage());
-            }
-            Map<String, Double> keywordScores = new HashMap<>();
-            try {
-                for (Knowledge k : hybridRetrievalService.keywordSearch(query)) {
-                    if (k.getId() != null){ keywordScores.put(String.valueOf(k.getId()), k.getKwScore()); }
-                }
-            } catch (Exception e) {
-                log.debug("[KB-PROBE] 取关键词分量失败（不影响主结果）: {}", e.getMessage());
-            }
-
-            List<HybridRetrievalService.Hit> reranked = merged;
-            boolean rerankApplied = false;
-            String rerankSkip = null;
-            if (wantRerank) {
-                if (merged.size() < 2) {
-                    rerankSkip = "命中过少（<2），无需重排";
-                } else {
-                    AtomicReference<String> skipRef = new AtomicReference<>();
-                    try {
-                        reranked = kbRetrievalParams.withRerankModel(List.of(kbId), Set.of(kbId), () -> {
-                            List<HybridRetrievalService.Hit> r = rerankService.rank(merged, query);
-                            if (r.stream().anyMatch(h -> h.rerankScore() != null)){ return r; }
-                            // 未生效时取精确原因（须在覆盖作用域内取：此时路由=本库绑定的模型）
-                            String un = rerankService.debugUnavailableReason();
-                            skipRef.set(un != null ? un : "重排未生效（候选不足触发下限或服务不可用）");
-                            return r;
-                        });
-                        rerankApplied = reranked.stream().anyMatch(h -> h.rerankScore() != null);
-                        rerankSkip = skipRef.get();
-                    } catch (Exception e) {
-                        rerankSkip = "重排失败：" + e.getMessage();
-                    }
-                }
-            }
-
-            // 门值归库级检索参数（显式覆盖>库级 JSON>内置默认；试检索是单库语义，直接取该库）
-            KbRetrievalParamService.Params kbP = kbRetrievalParams.forScope(List.of(kbId))
-                    .getOrDefault(kbId, kbRetrievalParams.defaults());
-            double minRerank = kbP.minContextScore();
-            double minFusion = kbP.minFusionScore();
-            List<Map<String, Object>> hits = new ArrayList<>();
-            int dropped = 0;
-            for (HybridRetrievalService.Hit h : reranked) {
-                boolean hasRerank = h.rerankScore() != null;
-                if (rerankApplied && !hasRerank) {
-                    dropped++;
-                    continue;
-                }
-                double rankScore = hasRerank ? h.rerankScore() : h.score();
-                double gate = hasRerank ? minRerank : minFusion;
-                if (gate > 0 && rankScore < gate) {
-                    dropped++;
-                    continue;
-                }
-                if (hits.size() >= topK){ continue; }
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("knowledgeId", h.knowledgeId());
-                row.put("docId", h.docId());
-                row.put("docName", documentMetaCache.getFileName(h.docId()));
-                row.put("title", h.title());
-                row.put("titlePath", h.titlePath());
-                row.put("chunkIndex", h.chunkIndex());
-                row.put("score", round3(h.score()));
-                row.put("rerankScore", h.rerankScore() == null ? null : round3(h.rerankScore()));
-                row.put("vectorScore", vectorScores.get(h.knowledgeId()) == null
-                        ? null : round3(vectorScores.get(h.knowledgeId())));
-                row.put("keywordScore", keywordScores.get(h.knowledgeId()) == null
-                        ? null : round3(keywordScores.get(h.knowledgeId())));
-                row.put("snippet", snippet(h.content(), 240));
-                hits.add(row);
-            }
-
-            KbRetrievalParamService.Params p = kbP;
-            Map<String, Object> params = new LinkedHashMap<>();
-            params.put("vecThreshold", p.vecThreshold());
-            params.put("vectorWeight", p.vectorWeight());
-            params.put("keywordWeight", p.keywordWeight());
-            params.put("rerankModel", p.rerankModel());
-            params.put("rerankMinHits", p.rerankMinHits());
-            params.put("rerankMaxHits", p.rerankMaxHits());
-            params.put("vectorTopK", p.vectorTopK());
-            params.put("keywordLimit", p.keywordLimit());
-            params.put("minContextScore", p.minContextScore());
-            params.put("minFusionScore", p.minFusionScore());
-            params.put("lowConfidencePolicy", p.lowConfidencePolicy());
-            params.put("top1Floor", p.top1Floor());
-            KnowledgeBase kb = kbService.get(kbId);
-            params.put("configured", kb != null && kb.getQueryParams() != null && !kb.getQueryParams().isBlank());
-
-            List<String> warnings = new ArrayList<>();
-            if (diag.isVectorPartialFailed()){ warnings.add("向量检索部分失败，结果可能不完整"); }
-            if (diag.isKeywordFailed()){ warnings.add("关键词检索失败，仅返回向量结果"); }
-            if (diag.isKeywordFallback()){ warnings.add("关键词引擎降级为数据库匹配"); }
-            if (diag.isKeywordBusy()){ warnings.add("关键词检索繁忙，本轮跳过关键词路"); }
-            if (diag.aclPushdownError() != null){ warnings.add("库权限下推失败，已退回事后过滤"); }
-
-            return new KbProbeVo(
-                    query,
-                    hits.isEmpty() ? "none" : "hit",
-                    hits,
-                    merged.size(),
-                    reranked.size(),
-                    dropped,
-                    topK,
-                    System.currentTimeMillis() - t0,
-                    recallMs,
-                    rerankApplied,
-                    rerankSkip,
-                    Map.of("minRerank", minRerank, "minFusion", minFusion),
-                    params,
-                    warnings);
-        } finally {
-            configService.clearUserOverrides();
-        }
+        return probeService.probe(kbId, body);
     }
 
     // ==================== 归档 ====================
@@ -475,7 +96,7 @@ public class KbInsightsService {
         if (Integer.valueOf(1).equals(kb.getIsDefault())){ throw new BizException("默认知识库不可归档"); }
         if (Integer.valueOf(1).equals(kb.getBuiltin())){ throw new BizException("官方内置知识库不可归档"); }
         kbService.setArchived(kbId, archived);
-        int detached = archived ? detachFromAgents(kbId) : 0;
+        int detached = archived ? agentSupport.detachFromAgents(kbId) : 0;
         return new KbArchiveVo(kbId, archived ? 1 : 0, detached);
     }
 
@@ -484,27 +105,7 @@ public class KbInsightsService {
     /** 记录一条引用反馈；kbId 由知识块反查，避免前端伪造归属 */
     public KbFeedbackVo feedback(String kbId, Map<String, Object> body) {
         requireReadable(kbId);
-        String knowledgeId = body.get("knowledgeId") == null ? "" : String.valueOf(body.get("knowledgeId"));
-        String docId = body.get("docId") == null ? "" : String.valueOf(body.get("docId"));
-        boolean useful = !("false".equalsIgnoreCase(String.valueOf(body.get("useful")))
-                || Integer.valueOf(0).equals(body.get("useful")));
-        if (!knowledgeId.isBlank()) {
-            Knowledge k = knowledgeMapper.selectById(knowledgeId);
-            if (k == null){ throw new BizException("知识块不存在"); }
-            if (docId.isBlank() && k.getDocId() != null){ docId = String.valueOf(k.getDocId()); }
-        }
-        String question = body.get("question") == null ? null : String.valueOf(body.get("question")).trim();
-        if (question != null && question.length() > 500){ question = question.substring(0, 500); }
-        KbFeedback f = new KbFeedback();
-        f.setKbId(kbId);
-        f.setKnowledgeId(knowledgeId.isBlank() ? null : knowledgeId);
-        f.setDocId(docId.isBlank() ? null : docId);
-        f.setQuestion(question == null || question.isEmpty() ? null : question);
-        f.setUseful(useful ? 1 : 0);
-        f.setUid(RequestUser.uid());
-        f.setCreateTime(LocalDateTime.now());
-        feedbackMapper.insert(f);
-        return new KbFeedbackVo(f.getId(), useful ? 1 : 0);
+        return feedbackWriter.feedback(kbId, body);
     }
 
     /**
@@ -512,21 +113,7 @@ public class KbInsightsService {
      * 这样 SourceList 不必为了反馈而额外知道库 ID，也避免前端伪造归属。
      */
     public KbFeedbackVo feedbackByChunk(Map<String, Object> body) {
-        String knowledgeId = body.get("knowledgeId") == null ? "" : String.valueOf(body.get("knowledgeId"));
-        String docId = body.get("docId") == null ? "" : String.valueOf(body.get("docId"));
-        if (knowledgeId.isBlank() && docId.isBlank()){ throw new BizException("缺少引用信息"); }
-        if (docId.isBlank() && !knowledgeId.isBlank()) {
-            Knowledge k = knowledgeMapper.selectById(knowledgeId);
-            if (k == null){ throw new BizException("知识块不存在"); }
-            if (k.getDocId() != null){ docId = String.valueOf(k.getDocId()); }
-        }
-        String kbId = null;
-        if (!docId.isBlank()) {
-            AiDocument doc = documentMapper.selectById(docId);
-            if (doc != null && doc.getKbId() != null && !doc.getKbId().isBlank()){ kbId = doc.getKbId(); }
-        }
-        if (kbId == null || kbId.isBlank()){ kbId = kbService.defaultId(RequestUser.uid()); }
-        if (kbId == null || kbId.isBlank()){ throw new BizException("无法定位引用所属知识库"); }
+        String kbId = feedbackWriter.resolveKbId(body);
         return feedback(kbId, body);
     }
 
@@ -536,17 +123,7 @@ public class KbInsightsService {
      */
     public KbMissVo recordMiss(String kbId, Map<String, Object> body) {
         requireReadable(kbId);
-        String question = body.get("question") == null ? "" : String.valueOf(body.get("question")).trim();
-        if (question.isEmpty()){ throw new BizException("缺少问题"); }
-        if (question.length() > 500){ question = question.substring(0, 500); }
-        KbFeedback f = new KbFeedback();
-        f.setKbId(kbId);
-        f.setQuestion(question);
-        f.setUseful(0);
-        f.setUid(RequestUser.uid());
-        f.setCreateTime(LocalDateTime.now());
-        feedbackMapper.insert(f);
-        return new KbMissVo(f.getId());
+        return feedbackWriter.recordMiss(kbId, body);
     }
 
     // ==================== 内部工具 ====================
@@ -573,68 +150,6 @@ public class KbInsightsService {
         return kb;
     }
 
-    private Map<String, Map<String, Object>> healthByKb() {
-        Map<String, Map<String, Object>> out = new HashMap<>();
-        for (DocumentHealthRowVo row : documentService.healthReport().kbs()) {
-            if (row.kbId() == null){ continue; }
-            // 下游按 Map 键取数（docActive/docParsing/...）：这里保留 Map 形态，只把 VO 摊平回来
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("kbId", row.kbId());
-            m.put("kbName", row.kbName());
-            m.put("builtin", row.builtin());
-            m.put("docTotal", row.docTotal());
-            m.put("docActive", row.docActive());
-            m.put("docDeprecated", row.docDeprecated());
-            m.put("docParsing", row.docParsing());
-            m.put("docFailed", row.docFailed());
-            m.put("chunkTotal", row.chunkTotal());
-            m.put("chunkNoVector", row.chunkNoVector());
-            m.put("chunkRecycled", row.chunkRecycled());
-            out.put(row.kbId(), m);
-        }
-        return out;
-    }
-
-    private List<AiDocument> docsOfKb(KnowledgeBase kb) {
-        LambdaQueryWrapper<AiDocument> w = new LambdaQueryWrapper<AiDocument>().eq(AiDocument::getDeleted, 0);
-        if (Integer.valueOf(1).equals(kb.getIsDefault())) {
-            w.and(q -> q.eq(AiDocument::getKbId, kb.getId())
-                    .or().isNull(AiDocument::getKbId)
-                    .or().eq(AiDocument::getKbId, ""));
-        } else {
-            w.eq(AiDocument::getKbId, kb.getId());
-        }
-        return documentMapper.selectList(w.orderByDesc(AiDocument::getUpdateTime));
-    }
-
-    private Map<String, Integer> agentRefsByKb(List<KbRowVo> kbs) {
-        Map<String, Integer> out = new HashMap<>();
-        Set<String> builtinScoped = kbs.stream()
-                .filter(m -> Integer.valueOf(1).equals(m.builtin())
-                        || Integer.valueOf(1).equals(m.isDefault()))
-                .map(KbRowVo::id)
-                .collect(Collectors.toSet());
-        try {
-            for (Agent a : agentMapper.selectList(new LambdaQueryWrapper<Agent>())) {
-                bindingService.applyTo(a);   // 切读：能力列以绑定表为准
-                if (WenquAgentxTools.blocksKnowledge(a)){ continue; }
-                if (Integer.valueOf(1).equals(a.getIsBuiltin())) {
-                    for (String kbId : builtinScoped){ out.merge(kbId, 1, Integer::sum); }
-                    continue;
-                }
-                String csv = a.getKnowledgeBaseIds();
-                if (csv == null || csv.isBlank()){ continue; }
-                for (String id : csv.split(",")) {
-                    String kbId = id.trim();
-                    if (!kbId.isEmpty()){ out.merge(kbId, 1, Integer::sum); }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("统计知识库绑定智能体失败: {}", e.getMessage());
-        }
-        return out;
-    }
-
     /**
      * 该智能体会不会用这个库：{@code "bound"}=显式绑定，{@code "default"}=内置「问渠」的动态范围，
      * {@code null}=不用。与运行时检索范围（{@code RetrievalScopeService}）同口径——
@@ -659,69 +174,5 @@ public class KbInsightsService {
             if (kbId.equals(id.trim())){ return true; }
         }
         return false;
-    }
-
-    private int detachFromAgents(String kbId) {
-        int changed = 0;
-        try {
-            for (Agent a : agentMapper.selectList(new LambdaQueryWrapper<Agent>())) {
-                bindingService.applyTo(a);   // 切读：能力列以绑定表为准
-                String csv = a.getKnowledgeBaseIds();
-                if (csv == null || csv.isBlank()){ continue; }
-                List<String> kept = new ArrayList<>();
-                boolean hit = false;
-                for (String id : csv.split(",")) {
-                    String t = id.trim();
-                    if (t.isEmpty()){ continue; }
-                    if (t.equals(kbId)){ hit = true; }
-                    else { kept.add(t); }
-                }
-                if (!hit){ continue; }
-                a.setKnowledgeBaseIds(String.join(",", new LinkedHashSet<>(kept)));
-                agentMapper.updateById(a);
-                bindingService.syncFromAgent(a);   // 双写：绑定表同步
-                changed++;
-            }
-        } catch (Exception e) {
-            log.warn("归档时摘除智能体绑定失败: kbId={} {}", kbId, e.getMessage());
-        }
-        return changed;
-    }
-
-
-    private static long lng(Object o) {
-        return o instanceof Number n ? n.longValue() : 0L;
-    }
-
-    private static int clampInt(Object v, int def, int min, int max) {
-        int n = def;
-        if (v instanceof Number num){ n = num.intValue(); }
-        else if (v != null) {
-            try { n = Integer.parseInt(String.valueOf(v)); } catch (Exception ignored) { }
-        }
-        return Math.max(min, Math.min(n, max));
-    }
-
-    private static double round3(double v) {
-        return Math.round(v * 1000.0) / 1000.0;
-    }
-
-    private static String nvl(String s) {
-        return s == null ? "" : s;
-    }
-
-    /** 问答日志里的库范围（逗号分隔）是否包含指定库；空范围=存量/未限定，返回 false。 */
-    private static boolean kbScopeContains(String kbIds, String kbId) {
-        if (kbIds == null || kbIds.isBlank() || kbId == null || kbId.isBlank()){ return false; }
-        for (String id : kbIds.split(",")) {
-            if (kbId.equals(id.trim())){ return true; }
-        }
-        return false;
-    }
-
-    private static String snippet(String content, int max) {
-        if (content == null){ return ""; }
-        String s = content.replaceAll("\\s+", " ").trim();
-        return s.length() > max ? s.substring(0, max) + "…" : s;
     }
 }
