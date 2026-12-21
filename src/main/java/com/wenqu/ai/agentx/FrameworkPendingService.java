@@ -94,12 +94,6 @@ class FrameworkPendingService {
                 || cluster.followHeld(sessionKey));
     }
 
-    public boolean recordPending(ChatCommand cmd, String sessionKey, String turnId, String requestId,
-                                 String toolName, String requestArgs) {
-        return recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId, requestId,
-                toolName, requestArgs, ""));
-    }
-
     /** 带「为什么问」的版本（审批卡）：reason 一并落库（空 reason 与旧口径逐字一致）。 */
     public boolean recordPending(FrameworkSessions.PendingReq req) {
         if (req.requestId() == null || req.requestId().isBlank()) {

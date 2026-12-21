@@ -6,6 +6,7 @@ import com.wenqu.ai.agent.chat.SteerReceipts;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.GoalService;
+import com.wenqu.ai.service.ModelRegistryService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,21 +34,35 @@ public class AgentxTurnLauncher {
     /** 跟随到收尾（引擎实现：转发给 AgentxFollowRunner）。 */
     @FunctionalInterface
     public interface FollowFn {
-        void accept(AgentSession session, ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
-                    com.wenqu.ai.service.ModelRegistryService.ModelRoute route,
-                    WenquAgentxTools.TurnHooks hooks, String turnId, int historyBefore, long startCursor,
-                    String userMessageId, AgentSession.Task current, AgentxTurnRecording recording,
-                    long startedAt, long prepMs, int contextWindow, boolean recovered);
+        void accept(AgentxTurnRun run);
+    }
+
+    /** 提交本轮并起跟随所需的全部输入。 */
+    public record LaunchSpec(AgentSession session, ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
+                             ModelRegistryService.ModelRoute route, WenquAgentxTools.TurnHooks hooks,
+                             String turnId, int historyBefore, long startCursor, String userMessageId,
+                             AgentSession.Task current, AgentxTurnRecording recording, AgentxTurnSlot slot,
+                             int contextWindow) {
     }
 
     /**
-     * @param prepMs 开轮前准备那一段（服务端收到提问 → 开轮起表）；0 = 没有请求体的入口
+     * @param spec 本轮输入；prepMs 在 launch 内按收到提问时刻现算（0 = 没有请求体的入口）
      */
-    public void launch(AgentSession session, ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
-                       com.wenqu.ai.service.ModelRegistryService.ModelRoute route,
-                       WenquAgentxTools.TurnHooks hooks, String turnId, int historyBefore, long startCursor,
-                       String userMessageId, AgentSession.Task current, AgentxTurnRecording recording,
-                       AgentxTurnSlot slot, int contextWindow) {
+    public void launch(LaunchSpec spec) {
+        AgentSession session = spec.session();
+        ChatCommand cmd = spec.cmd();
+        RunChannel channel = spec.channel();
+        WenquSourcePool pool = spec.pool();
+        ModelRegistryService.ModelRoute route = spec.route();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        String turnId = spec.turnId();
+        int historyBefore = spec.historyBefore();
+        long startCursor = spec.startCursor();
+        String userMessageId = spec.userMessageId();
+        AgentSession.Task current = spec.current();
+        AgentxTurnRecording recording = spec.recording();
+        AgentxTurnSlot slot = spec.slot();
+        int contextWindow = spec.contextWindow();
         // 起表基准：网页/分享链路由控制器在请求入口记下 receivedAtMs；定时/目标/工作流这类
         // 没有请求体的入口以开轮这一刻为准（prepMs=0，不把到达流水线前的等待算成准备）。
         long startedAt = System.currentTimeMillis();
@@ -63,8 +78,9 @@ public class AgentxTurnLauncher {
             // 本轮点名的技能：正文已由装配段注入上下文，这里记用量并给前端发命中帧——
             // 没有这一帧，「选了技能」这件事在界面上是静默的，用户永远不知道模型到底照没照做。
             turnSupport.emitPickedSkillHits(cmd, channel);
-            followTurn.accept(session, cmd, channel, pool, route, hooks, turnId, historyBefore, startCursor,
-                    userMessageId, current, recording, startedAt, prepMs, contextWindow, false);
+            followTurn.accept(new AgentxTurnRun(session, cmd, channel, pool, route, hooks, turnId,
+                    historyBefore, startCursor, userMessageId, current, recording, startedAt, prepMs,
+                    contextWindow, false));
         } finally {
             sessions.releaseFollower(sessionKey);
             // 收口后清掉本轮落点：之后再有工具调用会明确失败，而不是回落到这一轮的池子里

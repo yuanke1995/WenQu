@@ -2,6 +2,7 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.SandboxMode;
+import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.EffectiveWorkspace;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
@@ -20,13 +21,16 @@ public class AgentxBuildService {
     private final AgentxWorkspaceSupport workspace;
     private final AgentxTurnDefaults defaults;
     private final AgentxEngineState state;
+    private final ConfigService configService;
 
     public AgentxBuildService(AgentxBuildCore core, AgentxWorkspaceSupport workspace,
-                              AgentxTurnDefaults defaults, AgentxEngineState state) {
+                              AgentxTurnDefaults defaults, AgentxEngineState state,
+                              ConfigService configService) {
         this.core = core;
         this.workspace = workspace;
         this.defaults = defaults;
         this.state = state;
+        this.configService = configService;
     }
 
     HarnessAgent buildAgent(AgentxSessionOpener.BuildSpec spec) {
@@ -38,9 +42,11 @@ public class AgentxBuildService {
         var slot = spec.slot();
         boolean sandboxEnabled = spec.sandboxEnabled();
         var ew = spec.ew();
-        var scaffold = core.agentScaffold().build(cmd, policy, slot, sandboxEnabled,
-                () -> defaults.teamActive(cmd), state.teamGateway());
-        var prep = core.buildPrep().prepare(cmd, policy, route, binding, hooks, slot);
+        var scaffold = core.agentScaffold().build(new AgentxAgentScaffold.BuildSpec(
+                cmd, policy, slot, sandboxEnabled, configService.get("chat.agentscopeStateDir"),
+                () -> defaults.teamActive(cmd), state.teamGateway()));
+        var prep = core.buildPrep().prepare(new AgentxBuildPrep.PrepareSpec(
+                cmd, policy, route, binding, hooks, slot));
         // 本轮的沙盒/工作区文件系统：build 期算一次，既喂给 builder 的 abstractFilesystem，
         // 也给读图工具（read_image）复用同一份——两处若各算一次，可能拿到不同后端、读写与读图指向不同盘。
         var frameworkFs = workspace.frameworkFilesystem(cmd,

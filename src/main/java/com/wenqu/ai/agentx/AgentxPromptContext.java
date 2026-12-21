@@ -11,6 +11,7 @@ import com.wenqu.ai.service.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -139,16 +140,20 @@ public class AgentxPromptContext {
      * <p>本机执行环境那段必须在本机执行器模式下补：框架会把工作区渲染成服务器沙盒路径，
      * 不补一段真话压住它，模型就会去读不存在的路径。
      */
-    public String sysPromptOf(com.wenqu.ai.agent.chat.ChatCommand cmd, com.wenqu.ai.model.Agent bound,
-                              String workspaceMemory, String userMemoryReadonly, String localEnv,
-                              String dispatchDiscipline, String teamGuidance, java.util.Set<String> mountedToolNames,
-                              boolean relatedSuggestions) {
-        return rolePrompt(bound) + projectContext(cmd) + workspaceMemory + userMemoryReadonly + localEnv
-                + dispatchDiscipline + teamGuidance
-                + ToolDiscipline.guidance(mountedToolNames)
+    /** 系统提示词拼装的入参：本轮命令、绑定智能体、各段背景与纪律、工具面与推荐追问开关。 */
+    public record SysPromptSpec(ChatCommand cmd, Agent bound, String workspaceMemory,
+                                String userMemoryReadonly, String localEnv, String dispatchDiscipline,
+                                String teamGuidance, Set<String> mountedToolNames, boolean relatedSuggestions) {
+    }
+
+    public String sysPromptOf(SysPromptSpec spec) {
+        return rolePrompt(spec.bound()) + projectContext(spec.cmd()) + spec.workspaceMemory()
+                + spec.userMemoryReadonly() + spec.localEnv()
+                + spec.dispatchDiscipline() + spec.teamGuidance()
+                + ToolDiscipline.guidance(spec.mountedToolNames())
                 + com.wenqu.ai.agent.plan.PlanCopy.guidance()
                 + com.wenqu.ai.agent.chat.ArtifactPrompt.guidance()
                 + com.wenqu.ai.memory.MemoryPrompts.replyDiscipline()
-                + (relatedSuggestions ? com.wenqu.ai.agent.chat.RelatedPrompt.line() : "");
+                + (spec.relatedSuggestions() ? com.wenqu.ai.agent.chat.RelatedPrompt.line() : "");
     }
 }

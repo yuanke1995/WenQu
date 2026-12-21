@@ -70,7 +70,7 @@ class WenquAgentxTurnFactory {
      */
     public AgentxTurnSlot.Turn newTurn(ChatCommand cmd, WenquSourcePool pool, RunChannel channel,
                                        ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks) {
-        return newTurn(cmd, pool, channel, policy, hooks, false);
+        return newTurn(new WenquAgentxToolsApiB.TurnSpec(cmd, pool, channel, policy, hooks, false));
     }
 
     /**
@@ -78,9 +78,13 @@ class WenquAgentxTurnFactory {
      * <p>{@code workspaceMemoryTainted} 取自会话槽位：实例装配时注入了 .wenqu/MEMORY.md，
      * 本轮一开场就该按「上下文里已有可编辑资料」处理，不能等模型先读一次文件才收紧。
      */
-    public AgentxTurnSlot.Turn newTurn(ChatCommand cmd, WenquSourcePool pool, RunChannel channel,
-                                       ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks,
-                                       boolean workspaceMemoryTainted) {
+    public AgentxTurnSlot.Turn newTurn(WenquAgentxToolsApiB.TurnSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        WenquSourcePool pool = spec.pool();
+        RunChannel channel = spec.channel();
+        ExecutionPolicy policy = spec.policy();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        boolean workspaceMemoryTainted = spec.workspaceMemoryTainted();
         var override = cmd.getAgentConfigOverride();
         // 登录父轮默认不限库；本轮显式指定 kbIds 时必须形成围墙，否则 patch 静默无效。
         boolean walledByOverride = override != null && override.knowledge() != null

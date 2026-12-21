@@ -38,13 +38,16 @@ class WenquAgentxToolCatalog {
      * 框架引擎本轮可用的工具持有对象：知识族走问渠自己的 {@code @Tool}（引用注册器与库界直接给），
      * 联网族经适配器复用现有工具定义——**同一批定义**，不在框架侧重写一遍名字与参数说明
      * （工具名与说明是审批、按名黑名单、权限档位共同的判据，重写必然漂移）。
-     *
-     * @param onDegrade 降级出口（code, message），由引擎发成 warn 事件
      */
-    public List<Object> frameworkTools(ChatCommand cmd, ExecutionPolicy policy, AgentxTurnSlot slot,
-                                       BiConsumer<String, String> onDegrade, boolean approvalCanAsk,
-                                       boolean sandboxEnabled, boolean mcpEnabled) {
-        var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
+    public List<Object> frameworkTools(WenquAgentxToolsApiC.FrameworkToolsSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        ExecutionPolicy policy = spec.policy();
+        AgentxTurnSlot slot = spec.slot();
+        BiConsumer<String, String> onDegrade = spec.onDegrade();
+        boolean approvalCanAsk = spec.approvalCanAsk();
+        boolean sandboxEnabled = spec.sandboxEnabled();
+        boolean mcpEnabled = spec.mcpEnabled();
+        var mc = toolAssembly.mountContext(new com.wenqu.ai.service.ToolAssemblyService.MountRequest(
                 policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                 cmd.branchTurn(), cmd.getWfDepth(), onDegrade, policy, cmd.getGuestMcpServers(),
                 approvalCanAsk));
@@ -79,8 +82,8 @@ class WenquAgentxToolCatalog {
             // 其余族的主链路侧不读 per-call 上下文
             // （框架的 enrichments 只有 KNOWLEDGE/WEBSEARCH/SANDBOX 三条），可直接复用
             if (family == ToolFamily.WEBSEARCH) {
-                mounter.mountFrom(provider, mc, holders, cmd, slot, rawCallbacks, mcpToolNames, policy,
-                        approvalCanAsk, grantScope, name -> {
+                mounter.mountFrom(new WenquAgentxToolMounter.MountSpec(provider, mc, holders, cmd, slot,
+                        rawCallbacks, mcpToolNames, policy, approvalCanAsk, grantScope, name -> {
                             var t = slot.require();
                             // 落点之外再带本轮 hooks 快照：服务商/Key 是个人专属配置（ThreadLocal），
                             // 工具入口据此重放（WebSearchTools.CTX_HOOKS），不带就静默回落平台内置
@@ -90,13 +93,14 @@ class WenquAgentxToolCatalog {
                                 ctx.put(com.wenqu.ai.service.websearch.WebSearchTools.CTX_HOOKS, t.hooks());
                             }
                             return ctx;
-                        });
+                        }));
                 continue;
             }
             if (family == ToolFamily.SANDBOX) {
                 // 沙盒本轮落点给权限档位、输出增量、基建错误、外溢落盘与 run_code 的子调用回程
-                mounter.mountFrom(provider, mc, holders, cmd, slot, rawCallbacks, mcpToolNames, policy,
-                        approvalCanAsk, grantScope, name -> mounter.sandboxContext(name, slot.require()));
+                mounter.mountFrom(new WenquAgentxToolMounter.MountSpec(provider, mc, holders, cmd, slot,
+                        rawCallbacks, mcpToolNames, policy, approvalCanAsk, grantScope,
+                        name -> mounter.sandboxContext(name, slot.require())));
                 continue;
             }
             if (family == ToolFamily.ASK_USER) {
@@ -106,12 +110,12 @@ class WenquAgentxToolCatalog {
                 if (!cmd.branchTurn()) {
                     holders.add(new AskUserTool());
                 }
-                mounter.mountFrom(provider, mc, holders, cmd, slot, rawCallbacks, mcpToolNames, policy,
-                        approvalCanAsk, grantScope, name -> Map.of());
+                mounter.mountFrom(new WenquAgentxToolMounter.MountSpec(provider, mc, holders, cmd, slot,
+                        rawCallbacks, mcpToolNames, policy, approvalCanAsk, grantScope, name -> Map.of()));
                 continue;
             }
-            mounter.mountFrom(provider, mc, holders, cmd, slot, rawCallbacks, mcpToolNames, policy,
-                    approvalCanAsk, grantScope, name -> Map.of());
+            mounter.mountFrom(new WenquAgentxToolMounter.MountSpec(provider, mc, holders, cmd, slot,
+                    rawCallbacks, mcpToolNames, policy, approvalCanAsk, grantScope, name -> Map.of()));
         }
         boolean runCodeMounted = rawCallbacks.stream().anyMatch(cb -> cb.getToolDefinition() != null
                 && com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(cb.getToolDefinition().name()));

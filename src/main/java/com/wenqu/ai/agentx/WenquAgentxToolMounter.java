@@ -26,10 +26,24 @@ class WenquAgentxToolMounter {
     private final WenquAgentxBindings bindings;
     private final WenquAgentxToolContextProvider contextProvider;
 
-    void mountFrom(ToolFamilyProvider provider, ToolMountContext mc, List<Object> holders,
-                   ChatCommand cmd, AgentxTurnSlot slot, List<ToolCallback> rawCallbacks,
-                   Set<String> mcpToolNames, ExecutionPolicy policy, boolean approvalCanAsk,
-                   String grantScope, Function<String, Map<String, Object>> enrichment) {
+    /** 一个工具族的挂载入参。 */
+    record MountSpec(ToolFamilyProvider provider, ToolMountContext mc, List<Object> holders,
+                     ChatCommand cmd, AgentxTurnSlot slot, List<ToolCallback> rawCallbacks,
+                     Set<String> mcpToolNames, ExecutionPolicy policy, boolean approvalCanAsk,
+                     String grantScope, Function<String, Map<String, Object>> enrichment) {
+    }
+
+    void mountFrom(MountSpec spec) {
+        ToolFamilyProvider provider = spec.provider();
+        ToolMountContext mc = spec.mc();
+        List<Object> holders = spec.holders();
+        AgentxTurnSlot slot = spec.slot();
+        List<ToolCallback> rawCallbacks = spec.rawCallbacks();
+        Set<String> mcpToolNames = spec.mcpToolNames();
+        ExecutionPolicy policy = spec.policy();
+        boolean approvalCanAsk = spec.approvalCanAsk();
+        String grantScope = spec.grantScope();
+        Function<String, Map<String, Object>> enrichment = spec.enrichment();
         for (ToolCallback cb : provider.callbacks(mc)) {
             String name = cb.getToolDefinition().name();
             if (AskUserTool.NAME.equals(name)) {

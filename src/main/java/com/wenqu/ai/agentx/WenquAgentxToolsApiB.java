@@ -1,6 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.engine.RunChannel;
@@ -41,6 +42,18 @@ public abstract class WenquAgentxToolsApiB extends WenquAgentxToolsApiA {
         return turnFactory.newHooks(cmd, modelRef, turnId, spills, ledger);
     }
 
+    /** 本轮落点袋的便捷重载：自建外溢队列与咨询台账（与 {@code consultService.newLedger()} 同一份新台账）。 */
+    public WenquAgentxTools.TurnHooks newHooks(ChatCommand cmd, String modelRef, Supplier<String> turnId) {
+        return turnFactory.newHooks(cmd, modelRef, turnId, new ConcurrentLinkedQueue<>(),
+                new SubAgentConsultService.Ledger());
+    }
+
+    /** 本轮落点装配的入参。 */
+    public record TurnSpec(ChatCommand cmd, WenquSourcePool pool, RunChannel channel,
+                           ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks,
+                           boolean workspaceMemoryTainted) {
+    }
+
     /**
      * 本轮的落点（引用池/通道/轮号/台账/档位）。引擎在 {@code submit} 之前调它并交给
      * {@link AgentxTurnSlot#begin}；工具在每次调用时从槽位现取。
@@ -53,10 +66,8 @@ public abstract class WenquAgentxToolsApiB extends WenquAgentxToolsApiA {
     /**
      * 本轮落点（可按实例状态预置污点）。
      */
-    public AgentxTurnSlot.Turn newTurn(ChatCommand cmd, WenquSourcePool pool, RunChannel channel,
-                                       ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks,
-                                       boolean workspaceMemoryTainted) {
-        return turnFactory.newTurn(cmd, pool, channel, policy, hooks, workspaceMemoryTainted);
+    public AgentxTurnSlot.Turn newTurn(TurnSpec spec) {
+        return turnFactory.newTurn(spec);
     }
 
     /**
@@ -81,6 +92,13 @@ public abstract class WenquAgentxToolsApiB extends WenquAgentxToolsApiA {
     /** 每次调用都带上的基础落点（实现见 {@link AgentxToolContexts#withBaseContext}）。 */
     Map<String, Object> withBaseContext(AgentxTurnSlot.Turn t, Map<String, Object> perFamily) {
         return mounter.withBaseContext(t, perFamily);
+    }
+
+    /**
+     * 咨询卡片要挂的那份「子对话」：按入参里被咨询者的 id 从本轮台账取走（与手写侧同一实现与同一把长度尺）。
+     */
+    public Map<String, Object> consultCardSubChat(SubAgentConsultService.Ledger ledger, String input) {
+        return TurnRecorder.consultCardSubChat(ledger, input);
     }
 
     /**

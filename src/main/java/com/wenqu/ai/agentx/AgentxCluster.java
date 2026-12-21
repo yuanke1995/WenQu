@@ -173,24 +173,34 @@ public class AgentxCluster {
     // ==================== 答复转投 ====================
 
     /**
-     * 把一次人工裁决转投给持有实例的副本执行。
+     * 一次人工裁决转投请求包。
      *
      * @param scope 裁决范围：{@code "session"} = 「本次会话都允许」。必须随转投一起带到持有者，
      *              放行登记要落在执行侧（权限判定读的是那边的会话槽位）
+     */
+    public record ForwardAnswer(String sessionKey, String kind, String requestId,
+                                boolean approved, String reason, String answer, String outcome,
+                                String scope) {
+    }
+
+    /**
+     * 把一次人工裁决转投给持有实例的副本执行。
+     *
      * @return true=持有者确认已送达并执行；false=没有持有者、送达超时或持有者执行失败
      */
-    public boolean forwardAnswer(String sessionKey, String kind, String requestId,
-                                 boolean approved, String reason, String answer, String outcome,
-                                 String scope) {
+    public boolean forwardAnswer(ForwardAnswer req) {
+        String sessionKey = req.sessionKey();
+        String kind = req.kind();
+        String requestId = req.requestId();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sessionKey", sessionKey);
         payload.put("kind", kind);
         payload.put("requestId", requestId);
-        payload.put("approved", approved);
-        payload.put("reason", reason == null ? "" : reason);
-        payload.put("answer", answer == null ? "" : answer);
-        payload.put("outcome", outcome == null ? "" : outcome);
-        payload.put("scope", scope == null ? "" : scope);
+        payload.put("approved", req.approved());
+        payload.put("reason", req.reason() == null ? "" : req.reason());
+        payload.put("answer", req.answer() == null ? "" : req.answer());
+        payload.put("outcome", req.outcome() == null ? "" : req.outcome());
+        payload.put("scope", req.scope() == null ? "" : req.scope());
         payload.put("_replyTo", myReplyChannel);
         JSONObject reply = coord.request(CH_ANSWER, payload, ANSWER_TIMEOUT);
         if (reply == null) {

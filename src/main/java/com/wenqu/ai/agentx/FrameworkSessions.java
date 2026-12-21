@@ -59,6 +59,13 @@ public class FrameworkSessions extends FrameworkSessionsApiB {
                              String toolName, String requestArgs, String reason) {
     }
 
+    /** 构建会话协作者所需的全部依赖。 */
+    private record CollaboratorDeps(HitlDecisionService hitl, SandboxService sandboxService,
+                                    SessionLogArchive archive, AgentxCluster cluster,
+                                    ConfigService configService, TransientSessionState transientState,
+                                    SessionToolGrants sessionToolGrants) {
+    }
+
     public FrameworkSessions(
             HitlDecisionService hitl,
             SandboxService sandboxService,
@@ -67,14 +74,18 @@ public class FrameworkSessions extends FrameworkSessionsApiB {
             ConfigService configService,
             TransientSessionState transientState,
             SessionToolGrants sessionToolGrants) {
-        super(buildCollaborators(hitl, sandboxService, archive, cluster, configService, transientState,
-                sessionToolGrants));
+        super(buildCollaborators(new CollaboratorDeps(hitl, sandboxService, archive, cluster,
+                configService, transientState, sessionToolGrants)));
     }
 
-    private static FrameworkSessionCollaborators buildCollaborators(
-            HitlDecisionService hitl, SandboxService sandboxService, SessionLogArchive archive,
-            AgentxCluster cluster, ConfigService configService, TransientSessionState transientState,
-            SessionToolGrants sessionToolGrants) {
+    private static FrameworkSessionCollaborators buildCollaborators(CollaboratorDeps deps) {
+        HitlDecisionService hitl = deps.hitl();
+        SandboxService sandboxService = deps.sandboxService();
+        SessionLogArchive archive = deps.archive();
+        AgentxCluster cluster = deps.cluster();
+        ConfigService configService = deps.configService();
+        TransientSessionState transientState = deps.transientState();
+        SessionToolGrants sessionToolGrants = deps.sessionToolGrants();
         FrameworkSessionStore store = new FrameworkSessionStore();
         FrameworkSessionLookup lookup = new FrameworkSessionLookup(store);
         FrameworkSessionFeatures features = new FrameworkSessionFeatures(store, transientState);

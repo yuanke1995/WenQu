@@ -81,8 +81,8 @@ public class AgentxGoalRunner {
             return;
         }
         boolean recover = "ORPHANED".equals(goal.getErrorClass());
-        AgentxFollowing f = continuationOpener.open(sessionId, uid, turnId, recover, null, n == 1,
-                promptCtx.goalAgentId(goal));
+        AgentxFollowing f = continuationOpener.open(new AgentxContinuationPrep.Request(
+                sessionId, uid, turnId, recover, null, n == 1, promptCtx.goalAgentId(goal)));
         if (f == null) {
             goalService.markContinueFailed(goal, "会话实例装配不出来（模型/路由解析失败）");
             goalService.releaseSession(sessionId);

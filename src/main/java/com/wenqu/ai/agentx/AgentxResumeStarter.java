@@ -31,12 +31,7 @@ public class AgentxResumeStarter {
     /** 跟随到收尾（引擎实现：转发给 AgentxFollowRunner）。 */
     @FunctionalInterface
     public interface FollowFn {
-        void accept(AgentSession session, com.wenqu.ai.agent.chat.ChatCommand cmd,
-                    com.wenqu.ai.engine.RunChannel channel, WenquSourcePool pool,
-                    com.wenqu.ai.service.ModelRegistryService.ModelRoute route,
-                    WenquAgentxTools.TurnHooks hooks, String turnId, int historyBefore, long startCursor,
-                    String userMessageId, AgentSession.Task current, AgentxTurnRecording recording,
-                    long startedAt, long prepMs, int contextWindow, boolean recovered);
+        void accept(AgentxTurnRun run);
     }
 
     public void start(AgentxFollowing f, AgentSession.Task current, Runnable onSettled,
@@ -49,8 +44,8 @@ public class AgentxResumeStarter {
         }
         // 接回的那一轮也要占住槽位：工具与脚本通道读的是「当前轮」，不 begin 就会拿到上一轮
         AgentxTurnSlot slot = sessions.turnSlot(f.cmd());
-        slot.begin(tools.newTurn(f.cmd(), f.pool(), f.channel(), f.policy(), f.hooks(),
-                slot.workspaceMemoryTainted()));
+        slot.begin(tools.newTurn(new WenquAgentxToolsApiB.TurnSpec(
+                f.cmd(), f.pool(), f.channel(), f.policy(), f.hooks(), slot.workspaceMemoryTainted())));
         tools.ensureRunCodeTurn(slot, f.cmd());
         String turnId = f.hooks().turnId().get();
         if (turnId != null && turnId.startsWith("goal:")) {
@@ -62,11 +57,11 @@ public class AgentxResumeStarter {
                 // 用 hooks 里那一个轮号（openForContinuation 传入的那个），不重新问 TurnRegistry：
                 // 后台续跑轮没有轮级外壳登记，turnIdOf 会拿不到把手而回落会话号，
                 // 那一轮的账本归属就全挂错了
-                followTurn.accept(f.session(), f.cmd(), f.channel(), f.pool(), f.route(), f.hooks(),
-                        turnId, f.historyBefore(), f.startCursor(), null, current,
-                        // 续跑轮 prepMs 传 0：这一跑不是新问答，cmd 里那个「收到提问」的时刻属于
-                        // 原来那一拍，拿它当基准会把「人隔了几天才回来答卡」算进开轮前准备。
-                        f.recording(), System.currentTimeMillis(), 0L, f.contextWindow(), f.recovered());
+                // 续跑轮 prepMs 传 0：这一跑不是新问答，cmd 里那个「收到提问」的时刻属于
+                // 原来那一拍，拿它当基准会把「人隔了几天才回来答卡」算进开轮前准备。
+                followTurn.accept(new AgentxTurnRun(f.session(), f.cmd(), f.channel(), f.pool(), f.route(),
+                        f.hooks(), turnId, f.historyBefore(), f.startCursor(), null, current,
+                        f.recording(), System.currentTimeMillis(), 0L, f.contextWindow(), f.recovered()));
                 log.info("[agentx] 续跑已收尾 session={}", f.cmd().getSessionId());
             } catch (Exception e) {
                 log.warn("[agentx] 续跑中断 session={}: {}", f.cmd().getSessionId(), e.toString());

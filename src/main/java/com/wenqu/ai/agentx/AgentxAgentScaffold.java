@@ -2,8 +2,8 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
+import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.ConfigService;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.tool.Toolkit;
 import com.wenqu.ai.service.GoalService;
@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * 建实例的脚手架（从 AgentscopeChatEngine 的 buildAgent 抽出）：状态目录、RuntimeContext、
@@ -30,7 +31,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AgentxAgentScaffold {
 
-    private final ConfigService configService;
     private final WenquAgentxTools tools;
     private final FrameworkSessions sessions;
     private final GoalService goalService;
@@ -41,10 +41,20 @@ public class AgentxAgentScaffold {
                            java.util.Set<String> groupedNames) {
     }
 
-    public Scaffold build(ChatCommand cmd, ExecutionPolicy policy, AgentxTurnSlot slot,
-                          boolean sandboxEnabled, java.util.function.BooleanSupplier teamActive,
-                          com.wenqu.ai.agentx.team.WenquTeamGateway teamGateway) {
-        Path stateDir = stateDir();
+    /** 建实例脚手架的入参：本轮命令、权限档位、槽位、沙箱开关、状态目录配置与团队依赖钩子。 */
+    public record BuildSpec(ChatCommand cmd, ExecutionPolicy policy, AgentxTurnSlot slot,
+                            boolean sandboxEnabled, String stateDirRaw,
+                            BooleanSupplier teamActive, WenquTeamGateway teamGateway) {
+    }
+
+    public Scaffold build(BuildSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        ExecutionPolicy policy = spec.policy();
+        AgentxTurnSlot slot = spec.slot();
+        boolean sandboxEnabled = spec.sandboxEnabled();
+        BooleanSupplier teamActive = spec.teamActive();
+        WenquTeamGateway teamGateway = spec.teamGateway();
+        Path stateDir = stateDir(spec.stateDirRaw());
         RuntimeContext ctx = RuntimeContext.builder()
                 .userId(cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId())
                 .sessionId(cmd.getSessionId())
@@ -52,14 +62,15 @@ public class AgentxAgentScaffold {
         Toolkit toolkit = new Toolkit();
         boolean interactive = !cmd.isGuestMode() && !cmd.isApiKey() && AgentxTextUtil.interactiveTurn(cmd);
         boolean sandboxReady = sandboxEnabled && sessions.sandboxAttached(sessions.key(cmd));
-        List<Object> holders = tools.frameworkTools(cmd, policy, slot, (code, message) -> {
-            log.info("[agentx] 降级 {}: {}", code, message);
-            AgentxTurnSlot.Turn t = slot.current();
-            if (t != null){ t.channel().emit(RunEventType.WARN, message); }
-        }, interactive, sandboxReady, sandboxEnabled);
+        List<Object> holders = tools.frameworkTools(new WenquAgentxToolsApiC.FrameworkToolsSpec(
+                cmd, policy, slot, (code, message) -> {
+                    log.info("[agentx] 降级 {}: {}", code, message);
+                    AgentxTurnSlot.Turn t = slot.current();
+                    if (t != null){ t.channel().emit(RunEventType.WARN, message); }
+                }, interactive, sandboxReady, sandboxEnabled));
         // 目标模式的控制工具常驻注册：实例按会话常驻，目标可能在建实例之后才建立，
         // 不能等到目标建立再往 Toolkit 里加工具（那需要重建实例）。非目标轮调用会落空返回。
-        holders.add(new GoalTools(goalService, slot));
+        new GoalTools(goalService, slot).registerTools(holders);
         // 团队任务依赖 shim：框架 TeamTool.createTask 不暴露 blockedBy，模型经这一把声明 DAG 依赖。
         if (teamActive.getAsBoolean() && teamGateway != null) {
             tools.mountRawHolders(holders, policy, interactive, slot,
@@ -74,8 +85,7 @@ public class AgentxAgentScaffold {
     }
 
     /** 状态目录：相对路径按 user.dir 解析；空/缺失退回默认。 */
-    private Path stateDir() {
-        String raw = configService.get("chat.agentscopeStateDir");
+    private Path stateDir(String raw) {
         if (raw == null || raw.isBlank()){ raw = "user-data/agentscope"; }
         return Path.of(raw);
     }

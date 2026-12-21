@@ -1,7 +1,6 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.service.ArtifactService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.util.TurnBlocks;
@@ -22,9 +21,13 @@ public class AgentxTurnSnapshot {
     private final ArtifactService artifactService;
     private final AgentxPlanCardSnapshot planCardSnapshot;
 
-    public Map<String, Object> build(ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
-                                             ModelRegistryService.ModelRoute route, AgentxTurnRecording recording,
-                                             String turnId, long startedAt, long prepMs) {
+    public Map<String, Object> build(AgentxFollowCtx c, ModelRegistryService.ModelRoute route) {
+        ChatCommand cmd = c.cmd;
+        WenquSourcePool pool = c.pool;
+        AgentxTurnRecording recording = c.recording;
+        String turnId = c.turnId;
+        long startedAt = c.startedAt;
+        long prepMs = c.prepMs;
         Map<String, Object> snap = recording.snapshotFields();
         snap.put("running", true);
         snap.put("phase", "generating");

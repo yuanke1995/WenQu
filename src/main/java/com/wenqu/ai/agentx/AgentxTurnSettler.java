@@ -174,12 +174,11 @@ public class AgentxTurnSettler {
     }
 
     public void close(AgentxFollowCtx c, ModelRegistryService.ModelRoute route, String userMessageId) {
-        finisher.finish(c.cmd, c.channel, c.pool, route, c.hooks.modelRef(), c.contextWindow, c.answer, c.recording,
-                userMessageId, c.loop.stopped(),
-                c.loop.timedOut(), c.ranOutBudget, c.loop.stalled(), c.awaiting, c.startedAt,
-                    c.interactions.humanWaitMs(),
-                    c.prepMs,
-                c.session, c.historyBefore, c.turnId, c.planRecord, c.recoveredNote);
+        finisher.finish(new AgentxTurnFinisher.FinishSpec(
+                c.cmd, c.channel, c.pool, route, c.hooks.modelRef(), c.contextWindow, c.answer,
+                c.recording, userMessageId, c.loop.stopped(), c.loop.timedOut(), c.ranOutBudget,
+                c.loop.stalled(), c.awaiting, c.startedAt, c.interactions.humanWaitMs(), c.prepMs,
+                c.session, c.historyBefore, c.turnId, c.planRecord, c.recoveredNote));
         // 站内通知（旁路：内部全捕获，写不进去只记 WARN，绝不影响这一轮收口）：长轮跑完时
         // 人多半已经切走或锁屏，只靠屏幕看得见等于「跑完没人知道」。
         // 「提前停了」与「没跑成」分两句说：已经写出一半正文的那一轮，用户真读到了东西，
@@ -289,8 +288,8 @@ public class AgentxTurnSettler {
         // 这一轮到此不再有人跟随：还挂在人身上的待办当场收口（框架结算 + 卡片终态 + 待办行落库）。
         // neverLaunched 那一支不碰——那些待办属于**上一轮**，卡片可能正等用户答，本轮没启动不是它的错。
         if (!c.loop.neverLaunched()) {
-            pendingAbandoner.abandon(c.session, c.cmd, c.channel, c.recording,
-                    c.loop.stopped() || c.loop.stalled(), c.pendingAtClose);
+            pendingAbandoner.abandon(new AgentxPendingAbandoner.AbandonSpec(c.session, c.cmd, c.channel,
+                    c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose));
         }
         sessions.setPlanMode(c.cmd, false);
     }

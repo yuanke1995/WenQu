@@ -47,9 +47,7 @@ public class AgentxLoopRunner {
         c.modelErrBefore = c.turnModel == null ? 0L : c.turnModel.modelErrors();
         // 接流快照改由本轮自己供：外壳开轮时只有「还没出字」那份空快照，而正文/工具卡/时间线
         // 只活在这里的 AgentxTurnRecording 与引用池里。不回填的表现为——生成中刷新，气泡接回来是一片空白。
-        c.channel.offerSnapshot(() -> turnSnapshotBuilder.build(c.cmd, c.channel, c.pool, route,
-            c.recording,
-                c.turnId, c.startedAt, c.prepMs));
+        c.channel.offerSnapshot(() -> turnSnapshotBuilder.build(c, route));
         // 人在回路等待/超时状态机：人工等待累计、三档预算与超时决策都收在协调器里，
         // 引擎只负责 begin/end 台账与超时后的发帧/回送。
         c.interactions = new TurnInteractionCoordinator(
@@ -88,6 +86,7 @@ public class AgentxLoopRunner {
         // 看门狗形同虚设；而引擎自己的墙钟已经进了下一轮比较，必须先把这段补齐再往下走。
         c.interactions.settle(() -> AgentxEmitUtil.endHumanWait(c.channel, c.recording));
         // 收尾把游标跑到 head：这一轮的尾巴增量不能再漏（镜像传 null——出轮之后没人读状态）
-        logDrain.drain(c.session, c.loop.cursor(), c.loop.emitFrom(), c.turnId, c.channel, c.recording, null);
+        logDrain.drain(new AgentxLogDrain.DrainSpec(
+                c.session, c.loop.cursor(), c.loop.emitFrom(), c.turnId, c.channel, c.recording, null));
     }
 }

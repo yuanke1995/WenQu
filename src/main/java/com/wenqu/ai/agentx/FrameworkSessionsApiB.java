@@ -40,15 +40,8 @@ public abstract class FrameworkSessionsApiB extends FrameworkSessionsApiA {
     }
 
     /**
-     * 框架待办出现时登记归属并落库。toolName：确认类填真实工具名；提问卡填 {@code askUser}；
-     * 计划卡填 {@code planApproval}（与手写侧同词，恢复端点就是按这两个名字分流的）。
+     * 框架待办出现时登记归属并落库（带「为什么问」的 reason）：reason 一并落库（空 reason 与旧口径逐字一致）。
      */
-    public boolean recordPending(ChatCommand cmd, String sessionKey, String turnId, String requestId,
-                                 String toolName, String requestArgs) {
-        return pending.recordPending(cmd, sessionKey, turnId, requestId, toolName, requestArgs);
-    }
-
-    /** 带「为什么问」的版本（审批卡）：reason 一并落库（空 reason 与旧口径逐字一致）。 */
     public boolean recordPending(FrameworkSessions.PendingReq req) {
         return pending.recordPending(req);
     }

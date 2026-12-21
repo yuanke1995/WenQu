@@ -44,8 +44,8 @@ class WenquAgentxToolSurfaceService {
      */
     public ToolsConfig toolsConfig(ChatCommand cmd, ExecutionPolicy policy,
                                    Collection<String> registeredNames) {
-        return AgentxToolSurface.toolsConfig(toolAssembly, toolRegistry, policyService.agentOf(cmd), cmd, policy,
-                registeredNames);
+        return AgentxToolSurface.toolsConfig(new AgentxToolSurface.ToolsConfigSpec(
+                toolAssembly, toolRegistry, policyService.agentOf(cmd), cmd, policy, registeredNames));
     }
 
     /**

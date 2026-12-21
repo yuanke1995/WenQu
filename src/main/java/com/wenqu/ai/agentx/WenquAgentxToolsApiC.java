@@ -34,15 +34,20 @@ public abstract class WenquAgentxToolsApiC extends WenquAgentxToolsApiB {
     }
 
     /**
-     * 框架引擎本轮可用的工具持有对象。
+     * 框架引擎本轮工具装配的入参。
      *
      * @param onDegrade 降级出口（code, message），由引擎发成 warn 事件
      */
-    public List<Object> frameworkTools(ChatCommand cmd, ExecutionPolicy policy, AgentxTurnSlot slot,
-                                       BiConsumer<String, String> onDegrade, boolean approvalCanAsk,
-                                       boolean sandboxEnabled, boolean mcpEnabled) {
-        return toolCatalog.frameworkTools(cmd, policy, slot, onDegrade, approvalCanAsk, sandboxEnabled,
-                mcpEnabled);
+    public record FrameworkToolsSpec(ChatCommand cmd, ExecutionPolicy policy, AgentxTurnSlot slot,
+                                     BiConsumer<String, String> onDegrade, boolean approvalCanAsk,
+                                     boolean sandboxEnabled, boolean mcpEnabled) {
+    }
+
+    /**
+     * 框架引擎本轮可用的工具持有对象。
+     */
+    public List<Object> frameworkTools(FrameworkToolsSpec spec) {
+        return toolCatalog.frameworkTools(spec);
     }
 
     /**

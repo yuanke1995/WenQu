@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger;
 
 /**
  * 本轮状态袋：本轮「已经产出什么」的唯一真源，由每轮 new 一个实例持有。
@@ -22,6 +21,9 @@ public final class AgentxTurnRecording {
 
     /** 工具入参在展示（落库 + SSE）里的单字段上限：超过就折成预览 + 省略字数。 */
     private static final int TOOL_ARG_PREVIEW_CHARS = 2000;
+
+    /** run_code 工具名（与 {@code SandboxTools.RUN_CODE_TOOL_NAME} 同值）。 */
+    private static final String RUN_CODE_TOOL_NAME = "run_code";
 
     /**
      * 工具入参的展示形态：超长字符串字段折成「前 2000 字 + 已省略 N 字」，其余原样。
@@ -174,7 +176,6 @@ public final class AgentxTurnRecording {
         /** 工具大输出外溢的落盘标识（{@code 工具名|spillId}），收尾时挂回对应工具卡，卡片才有「查看完整输出」。 */
         private final java.util.Queue<String> spills;
         /** 本轮的咨询台账（卡片要挂的那份「子对话」从这里取）。 */
-        private final Ledger consultLedger;
         /** 本轮落点与工具装配口（run_code 的扇出面板从这里取）。 */
         private final WenquAgentxTools tools;
         final WenquAgentxTools.TurnHooks hooks;
@@ -578,11 +579,9 @@ public final class AgentxTurnRecording {
         }
 
         public AgentxTurnRecording(java.util.Queue<String> spills,
-                  com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger consultLedger,
                   WenquAgentxTools tools, WenquAgentxTools.TurnHooks hooks,
                   ToolDisplayNames displayNames, String uid) {
             this.spills = spills;
-            this.consultLedger = consultLedger;
             this.tools = tools;
             this.hooks = hooks;
             this.displayNames = displayNames;
@@ -658,7 +657,7 @@ public final class AgentxTurnRecording {
         }
 
         /**
-         * 工具卡登记：start 建一张带本次入参的开始时刻，终态按名找最近那张 start 改状态并补耗时。
+         * 工具卡登记的入参：start 建一张带本次入参的开始时刻，终态按名找最近那张 start 改状态并补耗时。
          *
          * @param args      这一次调用自己的入参（JSON 文本）。并发派发时它必须由调用方按
          *                  {@link #toolCallKey} 配好传进来，读共用字段就是甲张卡收乙次的参数
@@ -671,31 +670,36 @@ public final class AgentxTurnRecording {
          *                  <b>必须和 SSE 那一帧同形落库</b>：落库那份若不带 result，刷新后
          *                  就只剩入参——工具卡上是一个看不出原因的红叉，「这步为什么失败」只能回去翻服务端日志
          */
+        public record ToolCallInput(String name, String status, String args, long elapsedMs,
+                                    long beganAtMs, long waitedMs, String result) {
+        }
+
         // 返回这一把（若是咨询类工具）的 subChat，供实时 tool_status 终态帧一并下发——
         // 只落库不实时发的话，咨询卡的结果（问/答/资料/子对话）直播看不见、刷新才冒出来。
-        java.util.Map<String, Object> toolCall(String name, String status, String args,
-            long elapsedMs,
-                long beganAtMs, long waitedMs,
-                      String result) {
-            if (name == null || name.isBlank()){ return null; }
-            ToolUpdate update = updateExistingTool(name, status, args, elapsedMs, beganAtMs, waitedMs, result);
+        java.util.Map<String, Object> toolCall(ToolCallInput input) {
+            if (input.name() == null || input.name().isBlank()){ return null; }
+            ToolUpdate update = updateExistingTool(input);
             if (update.found()){ return update.subChat(); }
-            return createToolCard(name, status, args, elapsedMs, beganAtMs, waitedMs, result);
+            return createToolCard(input);
         }
 
         private record ToolUpdate(boolean found, java.util.Map<String, Object> subChat) {
         }
 
-        private ToolUpdate updateExistingTool(String name, String status, String args, long elapsedMs,
-                                              long beganAtMs, long waitedMs, String result) {
-            boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
+        private ToolUpdate updateExistingTool(ToolCallInput input) {
+            String name = input.name();
+            String status = input.status();
+            String args = input.args();
+            boolean runCode = RUN_CODE_TOOL_NAME.equals(name);
             for (int i = toolCalls.size() - 1; i >= 0; i--) {
                 java.util.Map<String, Object> prior = toolCalls.get(i);
                 if (name.equals(prior.get("name")) && "start".equals(prior.get("status"))) {
                     prior.put("status", status);
                     if ("denied".equals(status)){ prior.put("denied", true); }
-                    putTiming(prior, elapsedMs, beganAtMs, waitedMs);
-                    if (result != null && !result.isBlank()){ prior.put("result", result); }
+                    putTiming(prior, input.elapsedMs(), input.beganAtMs(), input.waitedMs());
+                    if (input.result() != null && !input.result().isBlank()){
+                        prior.put("result", input.result());
+                    }
                     String spill = takeSpill(name);
                     if (spill != null){ prior.put("spill", spill); }
                     // 咨询卡片挂那一问一答（与手写侧同一个实现与同一把长度尺）：刷新后仍点得开。
@@ -704,8 +708,7 @@ public final class AgentxTurnRecording {
                     // 不再出现「当场只见一张空卡、刷新后才长出结果」的错位
                     java.util.Map<String, Object> subChat = null;
                     if (CONSULT_CARD_TOOLS.contains(name)) {
-                        subChat = com.wenqu.ai.agent.chat.TurnRecorder
-                                .consultCardSubChat(consultLedger, args);
+                        subChat = tools.consultCardSubChat(hooks.consultLedger(), args);
                         if (subChat != null){ prior.put("subChat", subChat); }
                     }
                     // run_code 终态：停面板 ticker 并把扇出清单与这次运行的结构化结果挂上卡片
@@ -717,10 +720,11 @@ public final class AgentxTurnRecording {
             return new ToolUpdate(false, null);
         }
 
-        private java.util.Map<String, Object> createToolCard(String name, String status, String args,
-                                                             long elapsedMs, long beganAtMs,
-                                                             long waitedMs, String result) {
-            boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
+        private java.util.Map<String, Object> createToolCard(ToolCallInput input) {
+            String name = input.name();
+            String status = input.status();
+            String args = input.args();
+            boolean runCode = RUN_CODE_TOOL_NAME.equals(name);
             java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
             entry.put("name", name);
             // 展示名与悬停说明随后端下发：
@@ -741,10 +745,13 @@ public final class AgentxTurnRecording {
                 entry.put("args", toolArgsForDisplay(args));
             }
             // 输出与入参同一条规则：只在有内容时写，且与 SSE 帧同一个键名（前端读 t.result）
-            if (result != null && !result.isBlank()){ entry.put("result", result); }
+            if (input.result() != null && !input.result().isBlank()){
+                entry.put("result", input.result());
+            }
             // 耗时与开始时刻同样落库：只靠 SSE 那一帧带 elapsedMs，刷新后每张卡都没有数，
             // 「执行了 N 个操作」后面跟着的是各张卡之和（全为 0）——当场看着有、回头读成 0ms。
-            putTiming(entry, elapsedMs, beganAtMs > 0L ? beganAtMs : System.currentTimeMillis(), waitedMs);
+            putTiming(entry, input.elapsedMs(),
+                    input.beganAtMs() > 0L ? input.beganAtMs() : System.currentTimeMillis(), input.waitedMs());
             // 时间线：先把这把工具之前的正文成段，再插工具段（下标=它在 toolCalls 里的位置），
             // 刷新后前端据此把工具卡还原到正文之间的原位，而不是一律沉底。
             flushTimelineText(answerText.length());
@@ -754,8 +761,7 @@ public final class AgentxTurnRecording {
             if (runCode){ tools.beginRunCode(hooks); }
             // 终态事件先于 start 到达（如从游标中途接流）时这条新卡也照挂 subChat，免得直播缺这块
             if (CONSULT_CARD_TOOLS.contains(name)) {
-                java.util.Map<String, Object> subChat = com.wenqu.ai.agent.chat.TurnRecorder
-                        .consultCardSubChat(consultLedger, args);
+                java.util.Map<String, Object> subChat = tools.consultCardSubChat(hooks.consultLedger(), args);
                 if (subChat != null){ entry.put("subChat", subChat); }
                 transcript.tool(entry);
                 return subChat;

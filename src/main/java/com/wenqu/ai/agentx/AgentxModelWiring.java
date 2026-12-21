@@ -6,6 +6,8 @@ import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.RequiredArgsConstructor;
 
+import java.nio.file.Path;
+
 /**
  * 建实例期的模型与执行配置（从 AgentxAgentBuilder 抽出）：主链/辅助模型、工具超时、推理轮上限、
  * 计划模式、上下文压缩、工作区目录。
@@ -25,9 +27,21 @@ public class AgentxModelWiring {
     private final java.util.function.IntSupplier turnSeconds;
     private final java.util.function.IntSupplier maxIters;
 
-    public void apply(HarnessAgent.Builder b, Model chatModel, Model auxModel,
-                      WenquAgentxTools.TurnHooks hooks, ChatCommand cmd, Toolkit toolkit,
-                      AgentBinding binding, java.nio.file.Path stateDir) {
+    /** 建实例期模型与执行配置的入参。 */
+    public record ModelSpec(HarnessAgent.Builder b, Model chatModel, Model auxModel,
+                            WenquAgentxTools.TurnHooks hooks, ChatCommand cmd, Toolkit toolkit,
+                            AgentBinding binding, Path stateDir) {
+    }
+
+    public void apply(ModelSpec spec) {
+        HarnessAgent.Builder b = spec.b();
+        Model chatModel = spec.chatModel();
+        Model auxModel = spec.auxModel();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        ChatCommand cmd = spec.cmd();
+        Toolkit toolkit = spec.toolkit();
+        AgentBinding binding = spec.binding();
+        Path stateDir = spec.stateDir();
         b                .model(chatModel)
                 .toolkit(toolkit)
                 // 框架对「一把工具」有自带的 5 分钟硬超时（TOOL_DEFAULTS）。咨询子轮、沙盒长命令都会撞上去，

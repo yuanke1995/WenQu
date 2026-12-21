@@ -20,7 +20,7 @@ public class AgentxBuildCore {
                            AgentxEngineCoreShared shared, AgentxEngineCoreModel modelCore,
                            AgentxWorkspaceSupport workspace, AgentxTurnDefaults defaults) {
         this.toolGuard = new AgentxToolGuard(depsA.tools(), depsA.modelRegistry());
-        this.agentScaffold = new AgentxAgentScaffold(depsA.configService(), depsA.tools(), depsA.sessions(),
+        this.agentScaffold = new AgentxAgentScaffold(depsA.tools(), depsA.sessions(),
                 depsC.goalService(), depsA.sessionService());
         this.modelFactory = new AgentxModelFactory(modelCore.modelConfig(), depsA.modelRegistry(),
                 depsC.usageLedger(), depsA.sessions());

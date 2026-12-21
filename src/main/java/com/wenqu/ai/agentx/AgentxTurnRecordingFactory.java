@@ -31,7 +31,7 @@ public class AgentxTurnRecordingFactory {
                           ConcurrentLinkedQueue<String> spills) {
         int historyBefore = session.transcript().messages().size();
         long startCursor = session.log().head().seq();
-        AgentxTurnRecording recording = new AgentxTurnRecording(spills, hooks.consultLedger(), tools, hooks,
+        AgentxTurnRecording recording = new AgentxTurnRecording(spills, tools, hooks,
                 displayNames, cmd.getUserId());
         bindToolGate.accept(cmd, recording);
         return new Created(recording, historyBefore, startCursor);

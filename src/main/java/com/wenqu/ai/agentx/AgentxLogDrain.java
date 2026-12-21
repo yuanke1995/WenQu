@@ -61,12 +61,36 @@ public class AgentxLogDrain {
     private final AgentxEventTranslator eventTranslator;
 
     /**
+     * 一次增量事件读取的入参。
+     *
      * @param emitFrom 这个 seq 之前的只记不发（续跑要把批准前那几次工具记进账，但那些帧已经播过）
      * @param mirror   本轮状态镜像；收尾那次传 null（出轮之后没人读状态）
+     */
+    public record DrainSpec(AgentSession session, long cursor, long emitFrom, String turnId,
+                            RunChannel channel, AgentxTurnRecording recording, AgentxTurnMirror mirror) {
+    }
+
+    /**
+     * 跟随钩子侧的增量读取（从其自身字段拼装 {@link DrainSpec}）。
+     *
      * @return 新游标
      */
-    public long drain(AgentSession session, long cursor, long emitFrom, String turnId, RunChannel channel,
-                      AgentxTurnRecording recording, AgentxTurnMirror mirror) {
+    public long drain(AgentxFollowHooks hooks, long cursor, long emitFrom) {
+        return drain(new DrainSpec(hooks.session(), cursor, emitFrom, hooks.turnId(), hooks.channel(),
+                hooks.recording(), hooks.mirror()));
+    }
+
+    /**
+     * @return 新游标
+     */
+    public long drain(DrainSpec spec) {
+        AgentSession session = spec.session();
+        long cursor = spec.cursor();
+        long emitFrom = spec.emitFrom();
+        String turnId = spec.turnId();
+        RunChannel channel = spec.channel();
+        AgentxTurnRecording recording = spec.recording();
+        AgentxTurnMirror mirror = spec.mirror();
         SessionLog eventLog = session.log();
         long through = eventLog.head().seq();
         while (cursor < through) {

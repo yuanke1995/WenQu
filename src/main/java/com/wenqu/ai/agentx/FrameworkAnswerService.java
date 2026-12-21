@@ -155,8 +155,8 @@ class FrameworkAnswerService {
         if (!cluster.heldElsewhere(sessionKey)) {
             return false;
         }
-        boolean ok = cluster.forwardAnswer(sessionKey, kind, requestId, route.approved(), route.reason(),
-                route.answer(), route.outcome(), route.scope());
+        boolean ok = cluster.forwardAnswer(new AgentxCluster.ForwardAnswer(sessionKey, kind, requestId,
+                route.approved(), route.reason(), route.answer(), route.outcome(), route.scope()));
         if (ok) {
             store.pendingOwner.remove(requestId);
             log.info("[agentx] 答复已转投持有副本: kind={} id={} host={}",

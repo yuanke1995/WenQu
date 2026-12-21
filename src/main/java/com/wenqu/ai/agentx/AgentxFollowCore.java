@@ -36,9 +36,7 @@ public class AgentxFollowCore {
                 turnSettler, defaults::askBudgetMs, defaults::turnSeconds, defaults::maxItersForTurn, loopRunner);
         this.resumeStarter = new AgentxResumeStarter(depsA.sessions(), depsA.tools(), depsC.goalService(),
                 state.backgroundGoalTurns(), AgentxEnginePools.RESUME_POOL,
-                (sess, c2, ch, pl, rt, hk, tid, hb, sc, um, cur, rec, sa, pm, cw, rc) ->
-                        followRunner.followTurn(new AgentxTurnRun(sess, c2, ch, pl, rt, hk, tid, hb,
-                                sc, um, cur, rec, sa, pm, cw, rc)));
+                followRunner::followTurn);
         this.resumeHandler = new AgentxResumeHandler(depsA.sessions(),
                 continuationCore.continuationOpener(), resumeStarter);
         this.goalRunner = new AgentxGoalRunner(depsA.sessions(), depsC.goalService(), depsC.chatRunBus(),
@@ -46,9 +44,7 @@ public class AgentxFollowCore {
                 resumeStarter, state.backgroundGoalTurns(), AgentxEnginePools.GOAL_KICK);
         this.turnLauncher = new AgentxTurnLauncher(depsA.sessions(), depsC.goalService(),
                 modelCore.turnSupport(),
-                (sess, c2, ch, pl, rt, hk, tid, hb, sc, um, cur, rec, sa, pm, cw, rc) ->
-                        followRunner.followTurn(new AgentxTurnRun(sess, c2, ch, pl, rt, hk, tid, hb,
-                                sc, um, cur, rec, sa, pm, cw, rc)));
+                followRunner::followTurn);
     }
 
     AgentxTurnSettler turnSettler() { return turnSettler; }

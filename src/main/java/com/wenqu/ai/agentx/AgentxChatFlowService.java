@@ -65,8 +65,9 @@ public class AgentxChatFlowService {
         var prelude = chatCore.turnPrelude().prepare(cmd, channel, turnId, intake.urls());
         if (prelude.stopped()){ return; }
 
-        var bound = chatCore.slotBinder().bind(cmd, turnChannel, pool, policy, ref, turnId,
-                () -> depsB.consultService().newLedger());
+        var bound = chatCore.slotBinder().bind(new AgentxTurnSlotBinder.BindSpec(
+                cmd, turnChannel, pool, policy, ref, turnId,
+                () -> depsB.consultService().newLedger()));
         var slot = bound.slot();
         var hooks = bound.hooks();
         var changes = bound.changes();
@@ -76,14 +77,16 @@ public class AgentxChatFlowService {
         var session = opened.session();
         var binding = opened.binding();
         // 暖场（事件日志换代 + 归档失败残留）与三道按轮闸归零由 turnContext.assemble 统一做。
-        var assembled = chatCore.turnContext().assemble(cmd, session, turnChannel, hooks,
-                bound.spills(), binding, turnId, intake.imgNote(), intake.chatSeesImages(), intake.images(), pool,
-                () -> depsB.turnChangeService().driftNote(cmd.getSessionId(), changes, DRIFT_NOTE_WAIT_MS));
+        var assembled = chatCore.turnContext().assemble(new AgentxTurnContext.AssembleSpec(
+                cmd, session, turnChannel, hooks, bound.spills(), binding, turnId, intake.imgNote(),
+                intake.chatSeesImages(), intake.images(), pool,
+                () -> depsB.turnChangeService().driftNote(cmd.getSessionId(), changes, DRIFT_NOTE_WAIT_MS)));
         slot.noteGoalActive(assembled.goalActive());
-        var current = chatCore.turnSubmit().submit(cmd, session, turnChannel, policy, turnId,
-                assembled.modelInput(), assembled.multimodal());
-        followCore.turnLauncher().launch(session, cmd, turnChannel, pool, route, hooks, turnId,
+        var current = chatCore.turnSubmit().submit(new AgentxTurnSubmit.SubmitSpec(
+                cmd, session, turnChannel, policy, turnId, assembled.modelInput(), assembled.multimodal()));
+        followCore.turnLauncher().launch(new AgentxTurnLauncher.LaunchSpec(
+                session, cmd, turnChannel, pool, route, hooks, turnId,
                 assembled.historyBefore(), assembled.startCursor(), prelude.userMessageId(), current,
-                assembled.recording(), slot, binding.contextWindow());
+                assembled.recording(), slot, binding.contextWindow()));
     }
 }

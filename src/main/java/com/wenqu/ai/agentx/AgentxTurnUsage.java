@@ -76,9 +76,21 @@ public class AgentxTurnUsage {
      * 因为「问它变了几条」要先做一次全量读——那比数 token 还贵。发不出去只是容量圆环晚一帧，不该带走这一轮的答案，
      * 所以异常只告警不上抛。
      */
-    public void emitLiveUsage(AgentSession session, ChatCommand cmd, WenquSourcePool pool,
-                               RunChannel channel, int historyBefore, long[] stamp, boolean transcriptChanged,
-                               int contextWindow) {
+    /** 流式用量帧的入参。 */
+    public record LiveUsageSpec(AgentSession session, ChatCommand cmd, WenquSourcePool pool,
+                                RunChannel channel, int historyBefore, long[] stamp,
+                                boolean transcriptChanged, int contextWindow) {
+    }
+
+    public void emitLiveUsage(LiveUsageSpec spec) {
+        AgentSession session = spec.session();
+        ChatCommand cmd = spec.cmd();
+        WenquSourcePool pool = spec.pool();
+        RunChannel channel = spec.channel();
+        int historyBefore = spec.historyBefore();
+        long[] stamp = spec.stamp();
+        boolean transcriptChanged = spec.transcriptChanged();
+        int contextWindow = spec.contextWindow();
         // 上下文没添新行就不必读全量日志去问「添了几条」：transcript() 走的是从 head 回走的整条 commit 链
         if (!transcriptChanged){ return; }
         // 墙钟节流（stamp[1]）：tool/result 会让 transcriptChanged 每步都真，大表轮 20 来步就是

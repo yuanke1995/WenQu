@@ -55,8 +55,18 @@ public class AgentxPendingAnnouncer {
         }
     }
 
-    public void announce(Map<String, SessionEvent> pending, ChatCommand cmd, RunChannel channel,
-                         Set<String> announced, String turnId, AgentxTurnRecording recording) {
+    /** 待办播报的入参：本轮待办快照、宿主轮次与去重集合。 */
+    public record AnnounceSpec(Map<String, SessionEvent> pending, ChatCommand cmd, RunChannel channel,
+                               Set<String> announced, String turnId, AgentxTurnRecording recording) {
+    }
+
+    public void announce(AnnounceSpec spec) {
+        Map<String, SessionEvent> pending = spec.pending();
+        ChatCommand cmd = spec.cmd();
+        RunChannel channel = spec.channel();
+        Set<String> announced = spec.announced();
+        String turnId = spec.turnId();
+        AgentxTurnRecording recording = spec.recording();
         if (pending.isEmpty()){ return; }
         String sessionKey = sessions.key(cmd);
         sessions.notePending(sessionKey, pending);

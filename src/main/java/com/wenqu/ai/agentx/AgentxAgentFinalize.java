@@ -70,7 +70,7 @@ public class AgentxAgentFinalize {
         }
         if (teamActive){ teamMode.apply(agentBuilder, cmd, teamGateway); }
         HarnessAgent agent = agentBuilder.build();
-        toolFinisher.finish(agent, cmd, slot, hooks, frameworkFs, ew);
+        toolFinisher.finish(in, agent);
         return agent;
     }
 

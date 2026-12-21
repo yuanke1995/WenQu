@@ -68,8 +68,19 @@ public class AgentxTurnInput {
         return drift.isEmpty() ? base : base + drift;
     }
 
-    public Result assemble(ChatCommand cmd, String modelInput, AgentBinding binding, boolean planEngaged,
-                           boolean chatSeesImages, List<UserImageService.UserImage> userImgs) {
+    /** 送模型输入拼装的入参：命令、已拼好的输入、绑定、计划开关、是否送图与用户图片。 */
+    public record AssembleSpec(ChatCommand cmd, String modelInput, AgentBinding binding,
+                               boolean planEngaged, boolean chatSeesImages,
+                               List<UserImageService.UserImage> userImgs) {
+    }
+
+    public Result assemble(AssembleSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        String modelInput = spec.modelInput();
+        AgentBinding binding = spec.binding();
+        boolean planEngaged = spec.planEngaged();
+        boolean chatSeesImages = spec.chatSeesImages();
+        List<UserImageService.UserImage> userImgs = spec.userImgs();
         String withGoal = appendGoal(cmd, modelInput, binding);
         String withPlan = appendPlanBase(cmd, withGoal, planEngaged);
         Msg multimodal = (chatSeesImages && !userImgs.isEmpty())
