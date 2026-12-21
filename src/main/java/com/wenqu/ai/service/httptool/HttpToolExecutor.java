@@ -60,16 +60,31 @@ public final class HttpToolExecutor {
                                  Map<String, Object> args, AuthSpec auth) {
         Map<String, Object> a = args == null ? Map.of() : args;
         String url = buildUrl(set.getBaseUrl(), op.getPath(), op.getParams(), a);
-        HttpRequest.Builder b;
+        HttpRequest.Builder b = requestBuilder(url);
+        b.timeout(Duration.ofMillis(resolveTimeout(set)));
+        PreparedHeaders prepared = buildHeaders(op, a, auth);
+        applyHeaders(b, prepared.headers());
+        b.method(op.getMethod(), bodyPublisher(prepared.hasBody(), a));
+        HttpResponse<InputStream> resp = send(b.build());
+        String body = readCapped(resp.body());
+        return new Result(resp.statusCode(), body);
+    }
+
+    private static HttpRequest.Builder requestBuilder(String url) {
         try {
-            b = HttpRequest.newBuilder().uri(URI.create(url));
+            return HttpRequest.newBuilder().uri(URI.create(url));
         } catch (IllegalArgumentException e) {
             throw new HttpToolException("接口地址不合法：" + url);
         }
-        b.timeout(Duration.ofMillis(Math.min(HttpToolModels.TIMEOUT_MAX_MS,
-                Math.max(HttpToolModels.TIMEOUT_MIN_MS, set.getTimeoutMs() == null
-                        ? HttpToolModels.TIMEOUT_DEFAULT_MS : set.getTimeoutMs()))));
+    }
 
+    private static int resolveTimeout(HttpToolModels.HttpToolset set) {
+        return Math.min(HttpToolModels.TIMEOUT_MAX_MS,
+                Math.max(HttpToolModels.TIMEOUT_MIN_MS, set.getTimeoutMs() == null
+                        ? HttpToolModels.TIMEOUT_DEFAULT_MS : set.getTimeoutMs()));
+    }
+
+    private static PreparedHeaders buildHeaders(HttpToolModels.HttpOp op, Map<String, Object> a, AuthSpec auth) {
         Map<String, String> headers = new LinkedHashMap<>();
         if (auth != null && auth.value() != null && !auth.value().isBlank()) {
             headers.put(auth.header() == null || auth.header().isBlank() ? "Authorization" : auth.header(),
@@ -82,6 +97,10 @@ public final class HttpToolExecutor {
         }
         boolean hasBody = op.isHasBody() && a.get("body") != null;
         if (hasBody){ headers.put("Content-Type", "application/json"); }
+        return new PreparedHeaders(headers, hasBody);
+    }
+
+    private static void applyHeaders(HttpRequest.Builder b, Map<String, String> headers) {
         for (Map.Entry<String, String> h : headers.entrySet()) {
             String name = h.getKey();
             if (name.equalsIgnoreCase("host") || name.equalsIgnoreCase("content-length")
@@ -90,22 +109,27 @@ public final class HttpToolExecutor {
             }
             b.header(name, h.getValue());
         }
-        b.method(op.getMethod(), hasBody
+    }
+
+    private static HttpRequest.BodyPublisher bodyPublisher(boolean hasBody, Map<String, Object> a) {
+        return hasBody
                 ? HttpRequest.BodyPublishers.ofString(com.alibaba.fastjson2.JSON.toJSONString(a.get("body")),
                 StandardCharsets.UTF_8)
-                : HttpRequest.BodyPublishers.noBody());
+                : HttpRequest.BodyPublishers.noBody();
+    }
 
-        HttpResponse<InputStream> resp;
+    private static HttpResponse<InputStream> send(HttpRequest request) {
         try {
-            resp = CLIENT.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+            return CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new HttpToolException("调用被中断");
         } catch (IOException e) {
             throw new HttpToolException("调用失败：" + rootMessage(e));
         }
-        String body = readCapped(resp.body());
-        return new Result(resp.statusCode(), body);
+    }
+
+    private record PreparedHeaders(Map<String, String> headers, boolean hasBody) {
     }
 
     /** URL = baseUrl + 路径参数替换 + query 拼接；路径参数缺失当场报（fail-loud 到模型可读） */

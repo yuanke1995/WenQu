@@ -131,11 +131,7 @@ public final class HttpToolModels {
         // 兼容两种入口形态：网页保存传数组；市场模板安装走快照 JSON（httpTools 是嵌套字符串）
         if (raw instanceof String s) {
             if (s.isBlank()){ return null; }
-            try {
-                raw = JSON.parse(s);
-            } catch (Exception e) {
-                throw new BizException("httpTools 不是合法 JSON");
-            }
+            raw = parseSaveJson(s);
         }
         if (!(raw instanceof List<?> list)) {
             throw new BizException("httpTools 须为工具集数组");
@@ -145,20 +141,42 @@ public final class HttpToolModels {
             throw new BizException("HTTP 工具集最多 " + MAX_TOOLSETS + " 个");
         }
         // 既有密文按 id 索引：编辑时值列留空=沿用旧密文
+        Map<String, String> existingAuth = existingAuthMap(existingJson);
+        JSONArray out = normalizeList(list, existingAuth, cf);
+        return out.toJSONString();
+    }
+
+    private static Object parseSaveJson(String json) {
+        try {
+            return JSON.parse(json);
+        } catch (Exception e) {
+            throw new BizException("httpTools 不是合法 JSON");
+        }
+    }
+
+    private static Map<String, String> existingAuthMap(String existingJson) {
         Map<String, String> existingAuth = new LinkedHashMap<>();
         if (existingJson != null && !existingJson.isBlank()) {
             try {
                 List<HttpToolset> prev = JSON.parseArray(existingJson, HttpToolset.class);
                 for (HttpToolset t : prev) {
-                    if (t != null && t.getId() != null && t.getAuth() != null
-                            && t.getAuth().getValue() != null && !t.getAuth().getValue().isBlank()) {
-                        existingAuth.put(t.getId(), t.getAuth().getValue());
-                    }
+                    addExistingAuth(existingAuth, t);
                 }
             } catch (Exception ignored) {
                 // 既有列损坏时按无既有值处理：本次保存的明文会重新加密
             }
         }
+        return existingAuth;
+    }
+
+    private static void addExistingAuth(Map<String, String> existingAuth, HttpToolset t) {
+        if (t != null && t.getId() != null && t.getAuth() != null
+                && t.getAuth().getValue() != null && !t.getAuth().getValue().isBlank()) {
+            existingAuth.put(t.getId(), t.getAuth().getValue());
+        }
+    }
+
+    private static JSONArray normalizeList(List<?> list, Map<String, String> existingAuth, ConfigCrypto cf) {
         JSONArray out = new JSONArray();
         Set<String> setNames = new HashSet<>();
         Set<String> toolNames = new HashSet<>();
@@ -175,25 +193,45 @@ public final class HttpToolModels {
         if (totalOps > MAX_TOTAL_OPS) {
             throw new BizException("HTTP 工具操作合计最多 " + MAX_TOTAL_OPS + " 个（当前 " + totalOps + "）");
         }
-        return out.toJSONString();
+        return out;
     }
 
     @SuppressWarnings("unchecked")
     private static JSONObject normalizeOne(Map<?, ?> m, Map<String, String> existingAuth,
                                            Set<String> setNames, Set<String> toolNames, ConfigCrypto cf) {
         JSONObject t = new JSONObject((Map<String, Object>) m);
+        String name = normalizeSetName(t, setNames);
+        String baseUrl = validateBaseUrl(t, name);
+        String id = resolveToolsetId(t);
+        JSONObject authOut = normalizeAuth(t, name, id, existingAuth, cf);
+        JSONArray opsOut = normalizeOps(t, name, toolNames);
+        return assembleToolset(id, name, baseUrl, authOut, opsOut, t);
+    }
+
+    private static String normalizeSetName(JSONObject t, Set<String> setNames) {
         String name = sanitizeNamePart(t.getString("name"));
         if (name.isEmpty()){ throw new BizException("HTTP 工具集名称不能为空（字母/数字/_/-）"); }
         if (name.length() > 40){ name = name.substring(0, 40); }
         if (!setNames.add(name)){ throw new BizException("HTTP 工具集名称重复：" + name); }
+        return name;
+    }
+
+    private static String validateBaseUrl(JSONObject t, String name) {
         String baseUrl = t.getString("baseUrl") == null ? "" : t.getString("baseUrl").trim();
         if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
             throw new BizException("工具集「" + name + "」的接口地址须以 http(s):// 开头");
         }
         if (baseUrl.length() > 512){ throw new BizException("工具集「" + name + "」的接口地址过长"); }
-        String id = t.getString("id");
-        if (id == null || id.isBlank()){ id = UUID.randomUUID().toString().replace("-", ""); }
+        return baseUrl;
+    }
 
+    private static String resolveToolsetId(JSONObject t) {
+        String id = t.getString("id");
+        return id == null || id.isBlank() ? UUID.randomUUID().toString().replace("-", "") : id;
+    }
+
+    private static JSONObject normalizeAuth(JSONObject t, String name, String id,
+                                            Map<String, String> existingAuth, ConfigCrypto cf) {
         JSONObject auth = t.getJSONObject("auth");
         JSONObject authOut = new JSONObject();
         String type = auth == null ? "none" : auth.getString("type");
@@ -213,7 +251,10 @@ public final class HttpToolModels {
             authOut.put("value", cf.encrypt(value));
             authOut.put("hasValue", true);
         }
+        return authOut;
+    }
 
+    private static JSONArray normalizeOps(JSONObject t, String name, Set<String> toolNames) {
         Object rawOps = t.get("ops");
         if (!(rawOps instanceof List<?> ops) || ops.isEmpty()) {
             throw new BizException("工具集「" + name + "」至少要勾选一个操作");
@@ -227,17 +268,18 @@ public final class HttpToolModels {
             if (!(ro instanceof Map<?, ?> om)) {
                 throw new BizException("工具集「" + name + "」第 " + (j + 1) + " 个操作格式不正确");
             }
-            JSONObject op = normalizeOp(name, (Map<?, ?>) om, j, toolNames);
-            opsOut.add(op);
+            opsOut.add(normalizeOp(name, om, j, toolNames));
         }
+        return opsOut;
+    }
 
+    private static JSONObject assembleToolset(String id, String name, String baseUrl,
+                                              JSONObject authOut, JSONArray opsOut, JSONObject t) {
         JSONObject outSet = new JSONObject(new LinkedHashMap<>());
         outSet.put("id", id);
         outSet.put("name", name);
         outSet.put("baseUrl", baseUrl);
-        Integer timeout = toInt(t.get("timeoutMs"));
-        if (timeout == null || timeout < TIMEOUT_MIN_MS || timeout > TIMEOUT_MAX_MS){ timeout = TIMEOUT_DEFAULT_MS; }
-        outSet.put("timeoutMs", timeout);
+        outSet.put("timeoutMs", resolveTimeout(t.get("timeoutMs")));
         Object enabled = t.get("enabled");
         outSet.put("enabled", !(enabled instanceof Boolean b) || b);
         outSet.put("auth", authOut);
@@ -245,28 +287,59 @@ public final class HttpToolModels {
         return outSet;
     }
 
+    private static Integer resolveTimeout(Object raw) {
+        Integer timeout = toInt(raw);
+        if (timeout == null || timeout < TIMEOUT_MIN_MS || timeout > TIMEOUT_MAX_MS){
+            timeout = TIMEOUT_DEFAULT_MS;
+        }
+        return timeout;
+    }
+
     @SuppressWarnings("unchecked")
     private static JSONObject normalizeOp(String setName, Map<?, ?> om, int index, Set<String> toolNames) {
         JSONObject op = new JSONObject((Map<String, Object>) om);
-        String method = op.getString("method") == null ? "" : op.getString("method").trim().toUpperCase();
-        if (!METHODS.contains(method)) {
-            throw new BizException("操作方法不支持：" + method + "（允许 GET/POST/PUT/PATCH/DELETE/HEAD）");
-        }
-        String path = op.getString("path") == null ? "" : op.getString("path").trim();
-        if (!path.startsWith("/")){ throw new BizException("操作路径须以 / 开头：" + path); }
-        if (path.length() > 512){ throw new BizException("操作路径过长"); }
-        String tool = toolName(setName,
-                op.getString("operationId") == null ? path : op.getString("operationId"), index + 1);
-        if (!toolNames.add(tool)) {
-            throw new BizException("操作名冲突：" + tool + "（请调整工具集名或 operationId）");
-        }
+        String method = normalizeMethod(op.getString("method"));
+        String path = normalizeOpPath(op.getString("path"));
+        String tool = resolveToolName(setName, op, path, index, toolNames);
         JSONObject out = new JSONObject(new LinkedHashMap<>());
         out.put("name", tool);
         out.put("method", method);
         out.put("path", path);
         out.put("summary", op.getString("summary") == null ? "" : op.getString("summary"));
         // params（path/query/header 路由）与 hasBody 在预览/保存同源算定，这里只做形状校验
-        Object rawParams = op.get("params");
+        out.put("params", normalizeParams(op.get("params")));
+        out.put("hasBody", hasBody(op));
+        Object schema = op.get("inputSchema");
+        out.put("inputSchema", schema instanceof Map<?, ?> sm ? sm : Map.of("type", "object", "properties", Map.of()));
+        return out;
+    }
+
+    private static String normalizeMethod(String raw) {
+        String method = raw == null ? "" : raw.trim().toUpperCase();
+        if (!METHODS.contains(method)) {
+            throw new BizException("操作方法不支持：" + method + "（允许 GET/POST/PUT/PATCH/DELETE/HEAD）");
+        }
+        return method;
+    }
+
+    private static String normalizeOpPath(String raw) {
+        String path = raw == null ? "" : raw.trim();
+        if (!path.startsWith("/")){ throw new BizException("操作路径须以 / 开头：" + path); }
+        if (path.length() > 512){ throw new BizException("操作路径过长"); }
+        return path;
+    }
+
+    private static String resolveToolName(String setName, JSONObject op, String path, int index,
+                                          Set<String> toolNames) {
+        String tool = toolName(setName,
+                op.getString("operationId") == null ? path : op.getString("operationId"), index + 1);
+        if (!toolNames.add(tool)) {
+            throw new BizException("操作名冲突：" + tool + "（请调整工具集名或 operationId）");
+        }
+        return tool;
+    }
+
+    private static List<Map<String, Object>> normalizeParams(Object rawParams) {
         List<Map<String, Object>> params = new ArrayList<>();
         if (rawParams instanceof List<?> pl) {
             for (Object p : pl) {
@@ -279,14 +352,13 @@ public final class HttpToolModels {
                         "required", Boolean.TRUE.equals(pm.get("required"))));
             }
         }
-        out.put("params", params);
-        boolean hasBody = Boolean.TRUE.equals(op.get("hasBody"))
+        return params;
+    }
+
+    private static boolean hasBody(JSONObject op) {
+        return Boolean.TRUE.equals(op.get("hasBody"))
                 || (op.get("inputSchema") instanceof Map<?, ?> is
                 && is.get("properties") instanceof Map<?, ?> props && props.containsKey("body"));
-        out.put("hasBody", hasBody);
-        Object schema = op.get("inputSchema");
-        out.put("inputSchema", schema instanceof Map<?, ?> sm ? sm : Map.of("type", "object", "properties", Map.of()));
-        return out;
     }
 
     /**

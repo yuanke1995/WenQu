@@ -86,6 +86,12 @@ public class UsageLedgerService {
 
     private void record(UsageAttr.Attr attr, String modelRef, long prompt, long completion, long cached,
                         boolean estimated) {
+        String uid = resolveUid(attr);
+        UsageLog row = buildRow(attr, modelRef, prompt, completion, cached, estimated, uid);
+        persist(row, attr, uid, modelRef, prompt, completion);
+    }
+
+    private static String resolveUid(UsageAttr.Attr attr) {
         String uid = attr == null ? null : attr.uid();
         if (uid == null || uid.isBlank()) {
             // RequestUser 兜底：同步路径（MVC 线程）通常可见，异步池/工具线程不可见时不强行归属
@@ -95,14 +101,16 @@ public class UsageLedgerService {
                 uid = null;
             }
         }
+        return uid;
+    }
+
+    private static UsageLog buildRow(UsageAttr.Attr attr, String modelRef, long prompt, long completion,
+                                     long cached, boolean estimated, String uid) {
         UsageLog row = new UsageLog();
         // 租户归属在记账线程就地定（未绑定按默认租户）：见 UsageLog#tenantId 的注释。
         // 线程没有身份时（模型框架的弹性线程）按这笔用量的归属 uid 反查租户——
         // 只靠 current() 会把游客/工作流线程的账落成 default，按租户结算随之失真。
-        String tenant = com.wenqu.ai.util.TenantContext.current();
-        if (tenant == null || tenant.isBlank()){ tenant = com.wenqu.ai.util.TenantContext.resolveFor(uid); }
-        row.setTenantId(tenant == null || tenant.isBlank()
-                ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : tenant);
+        row.setTenantId(resolveTenant(uid));
         row.setUid(uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) ? null : uid);
         row.setSessionId(attr == null ? null : attr.sessionId());
         row.setMessageId(attr == null ? null : attr.messageId());
@@ -114,16 +122,33 @@ public class UsageLedgerService {
         row.setCachedTokens(cached);
         row.setTotalTokens(prompt + completion);
         row.setEstimated(estimated);
+        return row;
+    }
+
+    private static String resolveTenant(String uid) {
+        String tenant = com.wenqu.ai.util.TenantContext.current();
+        if (tenant == null || tenant.isBlank()){ tenant = com.wenqu.ai.util.TenantContext.resolveFor(uid); }
+        return tenant == null || tenant.isBlank()
+                ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : tenant;
+    }
+
+    private void persist(UsageLog row, UsageAttr.Attr attr, String uid, String modelRef,
+                         long prompt, long completion) {
         try {
             usageLogMapper.insert(row);
             // 游客轮：把本笔 token 累加到分享的当日额度（best-effort，不影响记账与问答）
-            if (shareBudgetService != null && attr != null && attr.shareId() != null && !attr.shareId().isBlank()) {
-                shareBudgetService.addTokens(attr.shareId(), prompt + completion);
-            }
+            addShareTokens(attr, prompt + completion);
         } catch (Exception e) {
             // 记账失败不能拖垮问答（该花的钱已花），但必须显形——静默失败会让台账与账单对不上却无从察觉
             log.error("[UsageLedger] 用量台账写入失败（该笔用量不会进入统计）: uid={}, model={}, tokens={}, err={}",
                     uid, modelRef, prompt + completion, e.getMessage());
         }
+    }
+
+    private void addShareTokens(UsageAttr.Attr attr, long totalTokens) {
+        if (shareBudgetService == null || attr == null){ return; }
+        String shareId = attr.shareId();
+        if (shareId == null || shareId.isBlank()){ return; }
+        shareBudgetService.addTokens(shareId, totalTokens);
     }
 }

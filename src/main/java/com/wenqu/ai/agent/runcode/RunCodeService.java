@@ -58,12 +58,8 @@ public class RunCodeService {
      */
     public Outcome run(RunCodeBridge bridge, ProvisionerSandboxBackend backend, String script,
                        ToolStubRenderer.Lang lang, Consumer<String> outputSink) {
-        if (backend == null){ return Outcome.infra("沙盒不可用：本轮没能拿到沙盒执行环境，run_code 未执行。"); }
-        if (script == null || script.isBlank()){ return Outcome.text("脚本不能为空。"); }
-        if (script.length() > MAX_SCRIPT_CHARS) {
-            return Outcome.text("脚本过长（" + script.length() + " 字 > " + MAX_SCRIPT_CHARS
-                    + "）。请拆成几段依次运行，或先把处理逻辑写成文件再执行那个文件。");
-        }
+        Outcome rejected = precheck(backend, script);
+        if (rejected != null) { return rejected; }
         int maxCalls = Math.max(1, configService.getInt("tool.runcode.maxSubCalls", 50));
         int maxParallel = Math.max(1, ConfigDefaults.TOOL_RUNCODE_MAX_PARALLEL);
         int timeoutSeconds = Math.max(10, ConfigDefaults.TOOL_RUNCODE_TIMEOUT_SECONDS);
@@ -72,8 +68,7 @@ public class RunCodeService {
             // 没配可达地址时不猜：猜出来的 URL 在容器里十有八九连不上，表现为每个子调用超时，
             // 排查的人只会以为是工具坏了
             log.warn("[FAIL-LOUD] run_code 缺少 sandbox.callbackBaseUrl，本轮不提供子调用");
-            return Outcome.text("沙盒回调地址未配置（环境变量 SANDBOX_CALLBACK_BASE_URL，要填容器打得到的本服务地址），脚本里的子调用连不到平台。"
-                    + "请改用已有的工具逐步完成，或让管理员补这一项。");
+            return missingCallbackOutcome();
         }
         // 凭据 TTL = 脚本运行上限 + 富余：脚本卡住到点被沙盒杀掉，凭据也随之作废，不留一条活着的回程
         long ttlMs = timeoutSeconds * 1000L + 30_000L;
@@ -81,62 +76,134 @@ public class RunCodeService {
         String dir = workDir() + "/" + runId;
         String token = tokens.issue(bridge.sessionId(), bridge.turnId(), bridge.userId(), bridge, ttlMs);
         try {
-            ToolStubRenderer.RenderInput stubInput = new ToolStubRenderer.RenderInput(
-                    bridge.callableSpecs(), base, token, maxCalls, maxParallel, bridge.subCallTimeoutMs());
-            String stub = lang == ToolStubRenderer.Lang.JAVASCRIPT
-                    ? stubs.renderJs(stubInput)
-                    : stubs.render(stubInput);
-            ProvisionerSandboxBackend.WriteResult w1 = backend.write(dir + "/" + lang.stubFile(), stub);
-            if (w1.error != null){ return Outcome.text("写入工具客户端失败：" + w1.error + "（run_code 未执行）"); }
-            ProvisionerSandboxBackend.WriteResult w2 =
-                    backend.write(dir + "/" + lang.scriptFile(), script + "\n");
-            if (w2.error != null){ return Outcome.text("写入脚本失败：" + w2.error + "（run_code 未执行）"); }
-
-            String command = "cd " + dir + " && " + lang.command();
-            long t0 = System.currentTimeMillis();
-            ProvisionerSandboxBackend.ExecuteResponse resp = outputSink != null
-                    ? backend.executeStreaming(command, timeoutSeconds, outputSink)
-                    : backend.execute(command, timeoutSeconds);
-            long ms = System.currentTimeMillis() - t0;
-            StringBuilder out = new StringBuilder();
-            if (resp.infraError) {
-                out.append("沙盒不可用（不是脚本执行失败）：").append(nvl(resp.output)).append('\n');
-            } else if (resp.exitCode != null && resp.exitCode != 0) {
-                out.append("退出码 ").append(resp.exitCode).append("（脚本可能未跑完）\n");
-            }
-            // 「没拿到退出码」只有两种可能：沙盒压根没通，或追踪到点放弃、命令还在容器里跑。
-            // 这两种情况要作为字段交给卡片，而不是只写进给模型的中文句子——否则工具记录会落成绿色成功态。
-            boolean timedOut = !resp.infraError && resp.exitCode == null;
-            String stdout = nvl(resp.output);
-            out.append(stdout.isBlank()
-                    ? "(脚本没有任何输出——只有 print/console.log 到标准输出的内容才会回到对话里，"
-                      + (lang == ToolStubRenderer.Lang.JAVASCRIPT ? "注意不是 return" : "注意不是函数返回值") + ")"
-                    : stdout);
-            if (resp.truncated){ out.append("\n…（输出过长已截断）"); }
-            if (timedOut){ out.append("\n…（追踪超时，命令可能仍在沙盒里跑）"); }
-            out.append("\n[运行 ] 耗时 ").append(ms).append("ms，子调用 ").append(bridge.callsUsed())
-                    .append("/").append(maxCalls).append(" 次");
-            if (resp.infraError) {
-                log.warn("[P3B] run_code 基础设施故障 run={} session={}", runId, bridge.sessionId());
-            } else {
-                log.info("[P3B] run_code 完成 run={} exit={} 子调用 {} 次 耗时 {}ms",
-                        runId, resp.exitCode, bridge.callsUsed(), ms);
-            }
-            return new Outcome(out.toString(), resp.exitCode, resp.infraError, timedOut,
-                    ms, bridge.callsUsed(), maxCalls, resp.truncated);
+            return executeRun(bridge, backend, script, lang, outputSink, base, token,
+                    maxCalls, maxParallel, runId, timeoutSeconds, dir);
         } catch (Exception e) {
             log.warn("[P3B] run_code 执行异常 run={}: {}", runId, e.toString());
             return Outcome.text("run_code 执行失败："
                     + (e.getMessage() == null ? e.toString() : e.getMessage()));
         } finally {
-            tokens.revoke(token);
-            // 清掉本次的临时目录：里面那份 wenqu_tools.py 带着凭据，留在用户可见的工作区里
-            // 既会被人当成自己的文件，也白留一条已失效但形状正确的凭据样本
-            try {
-                backend.execute("rm -rf " + dir, 30);
-            } catch (Exception ignored) {
-                // 清理失败不影响结果文本；容器按会话回收，兜底在沙盒生命周期那层
-            }
+            cleanup(backend, token, dir);
+        }
+    }
+
+    private Outcome precheck(ProvisionerSandboxBackend backend, String script) {
+        if (backend == null) {
+            return Outcome.infra("沙盒不可用：本轮没能拿到沙盒执行环境，run_code 未执行。");
+        }
+        if (script == null || script.isBlank()) {
+            return Outcome.text("脚本不能为空。");
+        }
+        if (script.length() > MAX_SCRIPT_CHARS) {
+            return Outcome.text("脚本过长（" + script.length() + " 字 > " + MAX_SCRIPT_CHARS
+                    + "）。请拆成几段依次运行，或先把处理逻辑写成文件再执行那个文件。");
+        }
+        return null;
+    }
+
+    private static Outcome missingCallbackOutcome() {
+        return Outcome.text("沙盒回调地址未配置（环境变量 SANDBOX_CALLBACK_BASE_URL，要填容器打得到的本服务地址），"
+                + "脚本里的子调用连不到平台。请改用已有的工具逐步完成，或让管理员补这一项。");
+    }
+
+    private Outcome executeRun(RunCodeBridge bridge, ProvisionerSandboxBackend backend, String script,
+                               ToolStubRenderer.Lang lang, Consumer<String> outputSink,
+                               String base, String token, int maxCalls, int maxParallel,
+                               String runId, int timeoutSeconds, String dir) {
+        ToolStubRenderer.RenderInput stubInput = new ToolStubRenderer.RenderInput(
+                bridge.callableSpecs(), base, token, maxCalls, maxParallel, bridge.subCallTimeoutMs());
+        String stub = renderStub(lang, stubInput);
+        Outcome writeError = writeStubAndScript(backend, dir, lang, stub, script);
+        if (writeError != null) { return writeError; }
+        String command = "cd " + dir + " && " + lang.command();
+        long t0 = System.currentTimeMillis();
+        ProvisionerSandboxBackend.ExecuteResponse resp = executeCommand(backend, command, timeoutSeconds, outputSink);
+        long ms = System.currentTimeMillis() - t0;
+        boolean timedOut = !resp.infraError && resp.exitCode == null;
+        String out = buildOutputText(resp, lang, ms, bridge, maxCalls, timedOut);
+        logRunResult(resp, runId, bridge, ms);
+        return new Outcome(out, resp.exitCode, resp.infraError, timedOut,
+                ms, bridge.callsUsed(), maxCalls, resp.truncated);
+    }
+
+    private String renderStub(ToolStubRenderer.Lang lang, ToolStubRenderer.RenderInput stubInput) {
+        return lang == ToolStubRenderer.Lang.JAVASCRIPT
+                ? stubs.renderJs(stubInput)
+                : stubs.render(stubInput);
+    }
+
+    private static Outcome writeStubAndScript(ProvisionerSandboxBackend backend, String dir,
+                                              ToolStubRenderer.Lang lang, String stub, String script) {
+        ProvisionerSandboxBackend.WriteResult w1 = backend.write(dir + "/" + lang.stubFile(), stub);
+        if (w1.error != null) {
+            return Outcome.text("写入工具客户端失败：" + w1.error + "（run_code 未执行）");
+        }
+        ProvisionerSandboxBackend.WriteResult w2 = backend.write(dir + "/" + lang.scriptFile(), script + "\n");
+        if (w2.error != null) {
+            return Outcome.text("写入脚本失败：" + w2.error + "（run_code 未执行）");
+        }
+        return null;
+    }
+
+    private static ProvisionerSandboxBackend.ExecuteResponse executeCommand(
+            ProvisionerSandboxBackend backend, String command, int timeoutSeconds, Consumer<String> outputSink) {
+        return outputSink != null
+                ? backend.executeStreaming(command, timeoutSeconds, outputSink)
+                : backend.execute(command, timeoutSeconds);
+    }
+
+    private static String buildOutputText(ProvisionerSandboxBackend.ExecuteResponse resp,
+                                          ToolStubRenderer.Lang lang, long ms, RunCodeBridge bridge,
+                                          int maxCalls, boolean timedOut) {
+        StringBuilder out = new StringBuilder();
+        appendStatusHeader(out, resp);
+        // 「没拿到退出码」只有两种可能：沙盒压根没通，或追踪到点放弃、命令还在容器里跑。
+        // 这两种情况要作为字段交给卡片，而不是只写进给模型的中文句子——否则工具记录会落成绿色成功态。
+        appendStdout(out, resp, lang);
+        if (resp.truncated) { out.append("\n…（输出过长已截断）"); }
+        if (timedOut) { out.append("\n…（追踪超时，命令可能仍在沙盒里跑）"); }
+        out.append("\n[运行 ] 耗时 ").append(ms).append("ms，子调用 ").append(bridge.callsUsed())
+                .append("/").append(maxCalls).append(" 次");
+        return out.toString();
+    }
+
+    private static void appendStatusHeader(StringBuilder out, ProvisionerSandboxBackend.ExecuteResponse resp) {
+        if (resp.infraError) {
+            out.append("沙盒不可用（不是脚本执行失败）：").append(nvl(resp.output)).append('\n');
+        } else if (resp.exitCode != null && resp.exitCode != 0) {
+            out.append("退出码 ").append(resp.exitCode).append("（脚本可能未跑完）\n");
+        }
+    }
+
+    private static void appendStdout(StringBuilder out, ProvisionerSandboxBackend.ExecuteResponse resp,
+                                     ToolStubRenderer.Lang lang) {
+        String stdout = nvl(resp.output);
+        out.append(stdout.isBlank() ? emptyOutputHint(lang) : stdout);
+    }
+
+    private static String emptyOutputHint(ToolStubRenderer.Lang lang) {
+        return "(脚本没有任何输出——只有 print/console.log 到标准输出的内容才会回到对话里，"
+                + (lang == ToolStubRenderer.Lang.JAVASCRIPT ? "注意不是 return" : "注意不是函数返回值") + ")";
+    }
+
+    private static void logRunResult(ProvisionerSandboxBackend.ExecuteResponse resp, String runId,
+                                     RunCodeBridge bridge, long ms) {
+        if (resp.infraError) {
+            log.warn("[P3B] run_code 基础设施故障 run={} session={}", runId, bridge.sessionId());
+        } else {
+            log.info("[P3B] run_code 完成 run={} exit={} 子调用 {} 次 耗时 {}ms",
+                    runId, resp.exitCode, bridge.callsUsed(), ms);
+        }
+    }
+
+    private void cleanup(ProvisionerSandboxBackend backend, String token, String dir) {
+        tokens.revoke(token);
+        // 清掉本次的临时目录：里面那份 wenqu_tools.py 带着凭据，留在用户可见的工作区里
+        // 既会被人当成自己的文件，也白留一条已失效但形状正确的凭据样本
+        try {
+            backend.execute("rm -rf " + dir, 30);
+        } catch (Exception ignored) {
+            // 清理失败不影响结果文本；容器按会话回收，兜底在沙盒生命周期那层
         }
     }
 

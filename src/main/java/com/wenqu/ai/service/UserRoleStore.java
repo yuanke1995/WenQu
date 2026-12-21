@@ -190,7 +190,7 @@ final class UserRoleStore {
 
     /** 持有某角色的用户数（删除角色的守门依据；过期行不算）。 */
     long countOfRole(String roleCode) {
-        Long n = mapper.selectCount(RoleService.activeRoleRows()
+        Long n = mapper.selectCount(RoleCommandSupport.activeRoleRows()
                 .eq(UserRole::getRoleCode, roleCode));
         return n == null ? 0 : n;
     }
@@ -198,7 +198,7 @@ final class UserRoleStore {
     /** 持有任一给定角色的 uid 清单（去重；过期行不算） */
     List<String> uidsWithAnyRole(Collection<String> roleCodes) {
         if (roleCodes == null || roleCodes.isEmpty()){ return List.of(); }
-        List<UserRole> rows = mapper.selectList(RoleService.activeRoleRows()
+        List<UserRole> rows = mapper.selectList(RoleCommandSupport.activeRoleRows()
                 .in(UserRole::getRoleCode, roleCodes));
         if (rows.isEmpty()){ return List.of(); }
         Set<String> uids = new LinkedHashSet<>();
@@ -210,7 +210,7 @@ final class UserRoleStore {
     boolean isLastAdminAccount() {
         List<String> adminCodes = roleService.adminCodes();
         if (adminCodes.isEmpty()){ return false; }
-        Long n = mapper.selectCount(RoleService.activeRoleRows()
+        Long n = mapper.selectCount(RoleCommandSupport.activeRoleRows()
                 .in(UserRole::getRoleCode, adminCodes));
         return n != null && n <= 1;
     }

@@ -73,40 +73,61 @@ public final class ReadImageTool extends ToolBase {
         if (path.isEmpty()) {
             return Mono.just(ToolResultBlock.text("缺少图片路径 path。"));
         }
-        return Mono.fromCallable(() -> {
-            if (filesystem == null) {
-                return ToolResultBlock.text("当前会话没有可用的文件系统，读不了图片：" + path);
-            }
-            List<FileDownloadResponse> rs = filesystem.downloadFiles(param.getRuntimeContext(), List.of(path));
-            if (rs == null || rs.isEmpty()) {
-                return ToolResultBlock.text("读取图片失败：文件系统没有返回结果（" + path + "）。");
-            }
-            FileDownloadResponse r = rs.get(0);
-            if (r == null || !r.isSuccess()) {
-                String why = r == null ? "未知原因" : (r.error() == null ? "读取失败" : r.error());
-                return ToolResultBlock.text("读取图片失败：" + why + "（" + path + "）。");
-            }
-            byte[] bytes = r.content();
-            if (bytes == null || bytes.length == 0) {
-                return ToolResultBlock.text("图片为空或不存在：" + path);
-            }
-            if (bytes.length > maxBytes) {
-                return ToolResultBlock.text("图片过大（" + human(bytes.length) + "），超过上限 "
-                        + human(maxBytes) + "；请缩小后再读，或改用能接受更大图片的方式。");
-            }
-            String mime = mimeOf(path, bytes);
-            if (mime == null) {
-                return ToolResultBlock.text("这不是可识别的图片文件（" + path
-                        + "）。支持 PNG/JPEG/GIF/WebP/BMP。");
-            }
-            String b64 = Base64.getEncoder().encodeToString(bytes);
-            List<ContentBlock> blocks = new ArrayList<>(2);
-            blocks.add(TextBlock.builder()
-                    .text("已读取图片：" + path + "（" + mime + "，" + human(bytes.length) + "）。")
-                    .build());
-            blocks.add(ImageBlock.builder().source(new Base64Source(mime, b64)).build());
-            return ToolResultBlock.of(getName(), getName(), blocks);
-        }).onErrorResume(e -> Mono.just(ToolResultBlock.text("读取图片失败：" + msg(e))));
+        return Mono.fromCallable(() -> readImage(param, path))
+                .onErrorResume(e -> Mono.just(ToolResultBlock.text("读取图片失败：" + msg(e))));
+    }
+
+    private ToolResultBlock readImage(ToolCallParam param, String path) {
+        if (filesystem == null) {
+            return ToolResultBlock.text("当前会话没有可用的文件系统，读不了图片：" + path);
+        }
+        List<FileDownloadResponse> rs = filesystem.downloadFiles(param.getRuntimeContext(), List.of(path));
+        DownloadCheck check = checkDownload(rs, path);
+        if (check.error() != null) { return check.error(); }
+        return renderImage(path, check.bytes());
+    }
+
+    private static DownloadCheck checkDownload(List<FileDownloadResponse> rs, String path) {
+        if (rs == null || rs.isEmpty()) {
+            return DownloadCheck.failed(
+                    ToolResultBlock.text("读取图片失败：文件系统没有返回结果（" + path + "）。"));
+        }
+        FileDownloadResponse r = rs.get(0);
+        if (r == null || !r.isSuccess()) {
+            String why = r == null ? "未知原因" : (r.error() == null ? "读取失败" : r.error());
+            return DownloadCheck.failed(
+                    ToolResultBlock.text("读取图片失败：" + why + "（" + path + "）。"));
+        }
+        byte[] bytes = r.content();
+        if (bytes == null || bytes.length == 0) {
+            return DownloadCheck.failed(ToolResultBlock.text("图片为空或不存在：" + path));
+        }
+        return new DownloadCheck(bytes, null);
+    }
+
+    private ToolResultBlock renderImage(String path, byte[] bytes) {
+        if (bytes.length > maxBytes) {
+            return ToolResultBlock.text("图片过大（" + human(bytes.length) + "），超过上限 "
+                    + human(maxBytes) + "；请缩小后再读，或改用能接受更大图片的方式。");
+        }
+        String mime = mimeOf(path, bytes);
+        if (mime == null) {
+            return ToolResultBlock.text("这不是可识别的图片文件（" + path
+                    + "）。支持 PNG/JPEG/GIF/WebP/BMP。");
+        }
+        String b64 = Base64.getEncoder().encodeToString(bytes);
+        List<ContentBlock> blocks = new ArrayList<>(2);
+        blocks.add(TextBlock.builder()
+                .text("已读取图片：" + path + "（" + mime + "，" + human(bytes.length) + "）。")
+                .build());
+        blocks.add(ImageBlock.builder().source(new Base64Source(mime, b64)).build());
+        return ToolResultBlock.of(getName(), getName(), blocks);
+    }
+
+    private record DownloadCheck(byte[] bytes, ToolResultBlock error) {
+        static DownloadCheck failed(ToolResultBlock error) {
+            return new DownloadCheck(null, error);
+        }
     }
 
     /**
@@ -120,15 +141,42 @@ public final class ReadImageTool extends ToolBase {
 
     /** 按扩展名 + 魔数判图片类型；不是图片返回 null。 */
     static String mimeOf(String path, byte[] b) {
-        if (b != null) {
-            if (b.length >= 8
-                && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'){ return "image/png"; }
-            if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8){ return "image/jpeg"; }
-            if (b.length >= 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F'){ return "image/gif"; }
-            if (b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
-                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') { return "image/webp"; }
-            if (b.length >= 2 && b[0] == 'B' && b[1] == 'M'){ return "image/bmp"; }
-        }
+        String byMagic = b == null ? null : mimeByMagic(b);
+        if (byMagic != null) { return byMagic; }
+        return mimeByExtension(path);
+    }
+
+    private static String mimeByMagic(byte[] b) {
+        if (isPng(b)){ return "image/png"; }
+        if (isJpeg(b)){ return "image/jpeg"; }
+        if (isGif(b)){ return "image/gif"; }
+        if (isWebp(b)){ return "image/webp"; }
+        if (isBmp(b)){ return "image/bmp"; }
+        return null;
+    }
+
+    private static boolean isPng(byte[] b) {
+        return b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
+    }
+
+    private static boolean isJpeg(byte[] b) {
+        return b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8;
+    }
+
+    private static boolean isGif(byte[] b) {
+        return b.length >= 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F';
+    }
+
+    private static boolean isWebp(byte[] b) {
+        return b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+    }
+
+    private static boolean isBmp(byte[] b) {
+        return b.length >= 2 && b[0] == 'B' && b[1] == 'M';
+    }
+
+    private static String mimeByExtension(String path) {
         String lower = path == null ? "" : path.toLowerCase();
         if (lower.endsWith(".png")){ return "image/png"; }
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")){ return "image/jpeg"; }
