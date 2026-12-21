@@ -115,13 +115,22 @@ public class TeamWakeService {
             // 已经有活轮在跑：消息已入收件箱，活轮下一步会读到，不另起一轮
             return;
         }
+        ChatCommand cmd = buildTeamCommand(uid, sessionId, agentIdHint, question, s);
+        // 直播：先开台再起跑。前端成员会话页订阅 /team/member/{sid}/live，拿到的就是这一轮
+        // 逐字长出来的正文与逐步追加的工具卡——与主问答同一套事件契约，只换了出口。
+        dispatchWake(r, cmd, sessionId);
+    }
+
+    private ChatCommand buildTeamCommand(String uid, String sessionId, String agentIdHint,
+                                         String question, Session s) {
+        boolean member = SessionService.KIND_TEAM.equals(s.getKind());
         String agent = s.getAgentId() == null || s.getAgentId().isBlank() ? agentIdHint : s.getAgentId();
         String root = member ? s.getRootSessionId() : sessionId;
         String q = (question != null && !question.isBlank()) ? question
                 : (member
                     ? "你收到了团队消息，请先处理收件箱里的内容（如需执行任务按任务板执行），处理完简要回报。"
                     : "团队成员有新的进展或任务结果，请查看任务板与收件箱，必要时继续推进，并把结论汇总给用户。");
-        ChatCommand cmd = ChatCommand.builder()
+        return ChatCommand.builder()
                 .sessionId(sessionId)
                 .question(q)
                 .userId(uid)
@@ -138,8 +147,11 @@ public class TeamWakeService {
                 .rootSessionId(root)
                 .source(com.wenqu.ai.service.TurnSource.TEAM)
                 .build();
-        // 直播：先开台再起跑。前端成员会话页订阅 /team/member/{sid}/live，拿到的就是这一轮
-        // 逐字长出来的正文与逐步追加的工具卡——与主问答同一套事件契约，只换了出口。
+    }
+
+    private void dispatchWake(
+            BiConsumer<ChatCommand, org.springframework.web.servlet.mvc.method.annotation.SseEmitter> r,
+            ChatCommand cmd, String sessionId) {
         try {
             executor.execute(() -> runWake(r, cmd, sessionId));
         } catch (java.util.concurrent.RejectedExecutionException rejected) {

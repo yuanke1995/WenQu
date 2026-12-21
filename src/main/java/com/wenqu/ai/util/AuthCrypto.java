@@ -133,6 +133,13 @@ public final class AuthCrypto {
         if (token == null){ return null; }
         String[] parts = token.split("\\.");
         if (parts.length != 3){ return null; }
+        Map<String, Object> claims = decodeSignedClaims(secret, parts);
+        if (claims == null){ return null; }
+        if (!claimsValid(claims, issuer, audience)){ return null; }
+        return claims;
+    }
+
+    private static Map<String, Object> decodeSignedClaims(String secret, String[] parts) {
         String signingInput = parts[0] + "." + parts[1];
         byte[] expected = hmac(secret, signingInput);
         byte[] actual;
@@ -142,23 +149,24 @@ public final class AuthCrypto {
             return null;
         }
         if (!MessageDigest.isEqual(expected, actual)){ return null; }
-        Map<String, Object> claims;
         try {
-            claims = OM.readValue(B64D.decode(parts[1]), new TypeReference<Map<String, Object>>() { });
+            return OM.readValue(B64D.decode(parts[1]), new TypeReference<Map<String, Object>>() { });
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static boolean claimsValid(Map<String, Object> claims, String issuer, String audience) {
         Object sub = claims.get("sub");
         Object exp = claims.get("exp");
-        if (sub == null || String.valueOf(sub).isBlank() || exp == null){ return null; }
-        if (!issuer.equals(String.valueOf(claims.get("iss")))){ return null; }
-        if (!audience.equals(String.valueOf(claims.get("aud")))){ return null; }
+        if (sub == null || String.valueOf(sub).isBlank() || exp == null){ return false; }
+        if (!issuer.equals(String.valueOf(claims.get("iss")))){ return false; }
+        if (!audience.equals(String.valueOf(claims.get("aud")))){ return false; }
         try {
-            if (Long.parseLong(String.valueOf(exp)) < System.currentTimeMillis() / 1000L){ return null; }
+            return Long.parseLong(String.valueOf(exp)) >= System.currentTimeMillis() / 1000L;
         } catch (NumberFormatException e) {
-            return null;
+            return false;
         }
-        return claims;
     }
 
     private static byte[] hmac(String secret, String input) {

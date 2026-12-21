@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -193,21 +194,46 @@ public class ToolSpillService {
      * @return {@code {tool,size,q,total,matches:[{line,offset,text}],scanned,limited}}；不存在/非本人返回 null
      */
     public HitlToolOutputSearchVo search(String id, String uid, String q) {
-        if (q == null || q.isBlank() || id == null || !ID.matcher(id).matches()
-                || uid == null || uid.isBlank()) { return null; }
+        if (q == null || q.isBlank() || !validIdAndUid(id, uid)) { return null; }
         Path file = dirOf(uid).resolve(id + ".txt");
         Path metaFile = dirOf(uid).resolve(id + ".json");
         if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)){ return null; }
-        JSONObject meta;
+        JSONObject meta = readMetaForSearch(metaFile, id);
+        if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 与 read() 同一条归属判据// 与 read() 同一条归属判据
+        String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+        List<HitlToolOutputHitVo> hits = new ArrayList<>();
         try {
-            meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
+            SearchScan scan = scanHits(file, needle, hits);
+            return new HitlToolOutputSearchVo(
+                    meta.getString("tool") == null ? "" : meta.getString("tool"),
+                    meta.getIntValue("chars", 0),
+                    meta.getIntValue("stored", 0),
+                    q.trim(),
+                    scan.total(),
+                    scan.line(),
+                    hits,
+                    scan.limited(),
+                    meta.getBooleanValue("outOfBand", false));
+        } catch (Exception e) {
+            log.warn("[SPILL] 检索外溢原文失败 id={}: {}", id, e.getMessage());
+            return null;
+        }
+    }
+
+    private JSONObject readMetaForSearch(Path metaFile, String id) {
+        try {
+            return JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
         } catch (Exception e) {
             log.warn("[SPILL] 检索读元信息失败 id={}: {}", id, e.getMessage());
             return null;
         }
-        if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 与 read() 同一条归属判据// 与 read() 同一条归属判据
-        String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
-        List<HitlToolOutputHitVo> hits = new ArrayList<>();
+    }
+
+    private static boolean validIdAndUid(String id, String uid) {
+        return id != null && ID.matcher(id).matches() && uid != null && !uid.isBlank();
+    }
+
+    private static SearchScan scanHits(Path file, String needle, List<HitlToolOutputHitVo> hits) throws IOException {
         int total = 0;
         long line = 0;
         int offset = 0;
@@ -227,20 +253,11 @@ public class ToolSpillService {
                 }
                 offset += row.length() + 1;   // +1 = 刚读掉的那个换行
             }
-            return new HitlToolOutputSearchVo(
-                    meta.getString("tool") == null ? "" : meta.getString("tool"),
-                    meta.getIntValue("chars", 0),
-                    meta.getIntValue("stored", 0),
-                    q.trim(),
-                    total,
-                    line,
-                    hits,
-                    limited,
-                    meta.getBooleanValue("outOfBand", false));
-        } catch (Exception e) {
-            log.warn("[SPILL] 检索外溢原文失败 id={}: {}", id, e.getMessage());
-            return null;
         }
+        return new SearchScan(total, line, limited);
+    }
+
+    private record SearchScan(int total, long line, boolean limited) {
     }
 
     /** 一次给的行数上限：一屏读得完，也把弹窗的 DOM 控制在几百个节点里 */
@@ -257,7 +274,7 @@ public class ToolSpillService {
      * @return {@code {tool,fromLine,toLine,lines,total,totalLines,content,before}}；不存在/非本人返回 null
      */
     public HitlToolOutputLinesVo readLines(String id, String uid, int startLine, int count) {
-        if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()){ return null; }
+        if (!validIdAndUid(id, uid)){ return null; }
         Path file = dirOf(uid).resolve(id + ".txt");
         Path metaFile = dirOf(uid).resolve(id + ".json");
         if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)){ return null; }
@@ -269,15 +286,8 @@ public class ToolSpillService {
         int from = Math.max(1, want - before);
         int to = from + take - 1;
         List<String> window = new ArrayList<>();
-        long totalLines = 0;
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            String row;
-            long line = 0;
-            while ((row = reader.readLine()) != null) {
-                line++;
-                if (line >= from && line <= to){ window.add(row); }
-            }
-            totalLines = line;
+        try {
+            long totalLines = scanLineWindow(file, from, to, window);
             JSONObject meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
             if (meta == null // 与 read()/search() 同一条归属判据// 与 read()/search() 同一条归属判据
                 || !uid.equals(meta.getString("uid"))){ return null; }
@@ -300,6 +310,18 @@ public class ToolSpillService {
         }
     }
 
+    private static long scanLineWindow(Path file, int from, int to, List<String> window) throws IOException {
+        long line = 0;
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String row;
+            while ((row = reader.readLine()) != null) {
+                line++;
+                if (line >= from && line <= to){ window.add(row); }
+            }
+        }
+        return line;
+    }
+
     /** 过期清理（ScheduleCenter 周期调用）：按文件修改时间删超过保留期的原文与其元信息 */
     public int purgeExpired() {
         int days = configService.getInt("cleanup.tempFileRetentionDays",
@@ -308,7 +330,17 @@ public class ToolSpillService {
         long deadline = System.currentTimeMillis() - days * 24L * 3600_000L;
         Path root = Paths.get(properties.getImages().getDir(), SUB_DIR);
         if (!Files.isDirectory(root)){ return 0; }
-        int removed = 0;
+        PurgeCandidates candidates = collectPurgeCandidates(root, deadline);
+        if (candidates == null){ return 0; }
+        int removed = deleteDoomed(candidates.doomed()) + deleteOrphans(candidates.orphanMeta());
+        if (removed > 0) {
+            log.info("[SPILL] 已清理过期工具外溢原文 {} 份（保留 {} 天，含历史遗留的孤儿元信息 {} 份）",
+                    removed, days, candidates.orphanMeta().size());
+        }
+        return removed;
+    }
+
+    private PurgeCandidates collectPurgeCandidates(Path root, long deadline) {
         List<Path> doomed = new ArrayList<>();
         List<Path> orphanMeta = new ArrayList<>();
         try (var dirs = Files.list(root)) {
@@ -329,8 +361,13 @@ public class ToolSpillService {
             }
         } catch (Exception e) {
             log.warn("[SPILL] 外溢目录遍历失败（下轮重试）: {}", e.getMessage());
-            return 0;
+            return null;
         }
+        return new PurgeCandidates(doomed, orphanMeta);
+    }
+
+    private static int deleteDoomed(List<Path> doomed) {
+        int removed = 0;
         for (Path f : doomed) {
             try {
                 deleteWithMeta(f);
@@ -339,6 +376,11 @@ public class ToolSpillService {
                 // 单个删不掉不影响其余（下轮再试）
             }
         }
+        return removed;
+    }
+
+    private static int deleteOrphans(List<Path> orphanMeta) {
+        int removed = 0;
         for (Path f : orphanMeta) {
             try {
                 if (Files.deleteIfExists(f)){ removed++; }
@@ -346,11 +388,10 @@ public class ToolSpillService {
                 // 同上
             }
         }
-        if (removed > 0) {
-            log.info("[SPILL] 已清理过期工具外溢原文 {} 份（保留 {} 天，含历史遗留的孤儿元信息 {} 份）",
-                    removed, days, orphanMeta.size());
-        }
         return removed;
+    }
+
+    private record PurgeCandidates(List<Path> doomed, List<Path> orphanMeta) {
     }
 
     /** meta 有没有对应的原文：没有就是孤儿 */
@@ -407,7 +448,7 @@ public class ToolSpillService {
     }
 
     /** 原文与同名元信息一起删。meta 是「同一个 basename 换 .json 后缀」 */
-    private static void deleteWithMeta(Path file) throws java.io.IOException {
+    private static void deleteWithMeta(Path file) throws IOException {
         Files.deleteIfExists(file);
         Files.deleteIfExists(metaOf(file));
     }

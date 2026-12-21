@@ -18,42 +18,15 @@ public final class TurnBlocks {
 
     /** 入参可以是 blocks JSON 字符串或已解析的 Map；没有 answer 文本块时返回 null。 */
     public static Map<String, Object> answerOnly(Object blocks) {
-        if (blocks == null){ return null; }
-        JSONObject root;
-        if (blocks instanceof String json) {
-            if (json.isBlank()){ return null; }
-            try {
-                root = JSON.parseObject(json);
-            } catch (Exception e) {
-                return null;
-            }
-        } else if (blocks instanceof Map<?, ?>) {
-            try {
-                root = JSON.parseObject(JSON.toJSONString(blocks));
-            } catch (Exception e) {
-                return null;
-            }
-        } else {
-            return null;
-        }
+        JSONObject root = parseRoot(blocks);
         if (root == null){ return null; }
         JSONArray all = root.getJSONArray("blocks");
         if (all == null || all.isEmpty()){ return null; }
 
         JSONArray keep = new JSONArray();
         for (int i = 0; i < all.size(); i++) {
-            JSONObject block = all.getJSONObject(i);
-            if (block == null){ continue; }
-            if (!"text".equals(block.getString("kind"))){ continue; }
-            if (!"answer".equals(block.getString("channel"))){ continue; }
-            String text = block.getString("text");
-            if (text == null || text.isEmpty()){ continue; }
-            JSONObject one = new JSONObject();
-            one.put("id", block.getString("id"));
-            one.put("kind", "text");
-            one.put("channel", "answer");
-            one.put("text", text);
-            keep.add(one);
+            JSONObject one = answerBlock(all.getJSONObject(i));
+            if (one != null){ keep.add(one); }
         }
         if (keep.isEmpty()){ return null; }
 
@@ -61,6 +34,40 @@ public final class TurnBlocks {
         out.put("v", root.getIntValue("v"));
         out.put("blocks", keep);
         return out;
+    }
+
+    private static JSONObject parseRoot(Object blocks) {
+        if (blocks == null){ return null; }
+        if (blocks instanceof String json) {
+            if (json.isBlank()){ return null; }
+            return parseJsonQuietly(json);
+        }
+        if (blocks instanceof Map<?, ?>) {
+            return parseJsonQuietly(JSON.toJSONString(blocks));
+        }
+        return null;
+    }
+
+    private static JSONObject parseJsonQuietly(String json) {
+        try {
+            return JSON.parseObject(json);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static JSONObject answerBlock(JSONObject block) {
+        if (block == null){ return null; }
+        if (!"text".equals(block.getString("kind"))){ return null; }
+        if (!"answer".equals(block.getString("channel"))){ return null; }
+        String text = block.getString("text");
+        if (text == null || text.isEmpty()){ return null; }
+        JSONObject one = new JSONObject();
+        one.put("id", block.getString("id"));
+        one.put("kind", "text");
+        one.put("channel", "answer");
+        one.put("text", text);
+        return one;
     }
 
     /** 字符串形态的便捷口；没有可外发块时返回 null。 */

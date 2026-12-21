@@ -51,28 +51,37 @@ public class BochaSearchProvider implements WebSearchProvider {
 
         String resp = SearchHttp.post(url, headers, body.toJSONString(), req.timeoutMs());
         JSONObject obj = JSON.parseObject(resp);
-        JSONArray arr = obj == null ? null
-                : (obj.getJSONObject("data") == null ? null
-                : (obj.getJSONObject("data").getJSONObject("webPages") == null ? null
-                : obj.getJSONObject("data").getJSONObject("webPages").getJSONArray("value")));
+        JSONArray arr = extractValue(obj);
         List<WebSearchResult> out = new ArrayList<>();
         if (arr == null){ return out; }
         for (int i = 0; i < arr.size(); i++) {
-            JSONObject it = arr.getJSONObject(i);
-            if (it == null){ continue; }
-            String u = it.getString("url");
-            if (u == null || u.isBlank()){ continue; }
-            String snippet = it.getString("snippet");
-            if (snippet == null || snippet.isBlank()){ snippet = it.getString("summary"); }
-            out.add(new WebSearchResult(
-                    it.getString("name"),
-                    u.trim(),
-                    snippet,
-                    it.getString("siteName"),
-                    it.getString("datePublished"),
-                    null,
-                    null));
+            WebSearchResult result = toResult(arr.getJSONObject(i));
+            if (result != null){ out.add(result); }
         }
         return out;
+    }
+
+    private static JSONArray extractValue(JSONObject obj) {
+        if (obj == null){ return null; }
+        JSONObject data = obj.getJSONObject("data");
+        if (data == null){ return null; }
+        JSONObject webPages = data.getJSONObject("webPages");
+        return webPages == null ? null : webPages.getJSONArray("value");
+    }
+
+    private static WebSearchResult toResult(JSONObject it) {
+        if (it == null){ return null; }
+        String u = it.getString("url");
+        if (u == null || u.isBlank()){ return null; }
+        String snippet = it.getString("snippet");
+        if (snippet == null || snippet.isBlank()){ snippet = it.getString("summary"); }
+        return new WebSearchResult(
+                it.getString("name"),
+                u.trim(),
+                snippet,
+                it.getString("siteName"),
+                it.getString("datePublished"),
+                null,
+                null);
     }
 }

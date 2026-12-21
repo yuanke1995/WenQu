@@ -521,31 +521,46 @@ public class ProjectService {
         LinkedHashSet<String> seenPaths = new LinkedHashSet<>();
         LinkedHashSet<String> seenAliases = new LinkedHashSet<>();
         for (RootSpec raw : roots) {
-            String path = raw == null || raw.path() == null ? "" : raw.path().trim();
-            if (path.isEmpty()) {
-                throw new IllegalArgumentException("文件夹路径不能为空");
-            }
-            if (!isAbsolutePath(path)) {
-                throw new IllegalArgumentException("文件夹必须是那台电脑上的绝对路径：" + path);
-            }
-            if (!seenPaths.add(path)) {
-                throw new IllegalArgumentException("同一个文件夹不能重复添加：" + path);
-            }
-            String alias = raw.alias() == null ? "" : raw.alias().trim();
-            if (alias.isEmpty()){ alias = baseName(path); }
-            if (alias.length() > 60){ alias = alias.substring(0, 60); }
-            if (alias.isEmpty() || ".".equals(alias) || "..".equals(alias)
-                    || alias.indexOf('/') >= 0 || alias.indexOf('\\') >= 0) {
-                throw new IllegalArgumentException("文件夹名称不合法：" + alias);
-            }
-            String unique = alias;
-            int n = 2;
-            while (!seenAliases.add(unique.toLowerCase(Locale.ROOT))) {
-                unique = alias + "-" + n++;
-            }
+            String path = requireUniquePath(raw, seenPaths);
+            String alias = resolveAlias(raw, path);
+            String unique = uniqueAlias(alias, seenAliases);
             out.add(new RootSpec(path.replaceAll("[/\\\\]+$", ""), unique));
         }
         return out;
+    }
+
+    private static String requireUniquePath(RootSpec raw, LinkedHashSet<String> seenPaths) {
+        String path = raw == null || raw.path() == null ? "" : raw.path().trim();
+        if (path.isEmpty()) {
+            throw new IllegalArgumentException("文件夹路径不能为空");
+        }
+        if (!isAbsolutePath(path)) {
+            throw new IllegalArgumentException("文件夹必须是那台电脑上的绝对路径：" + path);
+        }
+        if (!seenPaths.add(path)) {
+            throw new IllegalArgumentException("同一个文件夹不能重复添加：" + path);
+        }
+        return path;
+    }
+
+    private static String resolveAlias(RootSpec raw, String path) {
+        String alias = raw.alias() == null ? "" : raw.alias().trim();
+        if (alias.isEmpty()){ alias = baseName(path); }
+        if (alias.length() > 60){ alias = alias.substring(0, 60); }
+        if (alias.isEmpty() || ".".equals(alias) || "..".equals(alias)
+                || alias.indexOf('/') >= 0 || alias.indexOf('\\') >= 0) {
+            throw new IllegalArgumentException("文件夹名称不合法：" + alias);
+        }
+        return alias;
+    }
+
+    private static String uniqueAlias(String alias, LinkedHashSet<String> seenAliases) {
+        String unique = alias;
+        int n = 2;
+        while (!seenAliases.add(unique.toLowerCase(Locale.ROOT))) {
+            unique = alias + "-" + n++;
+        }
+        return unique;
     }
 
     private static boolean isAbsolutePath(String path) {
@@ -576,38 +591,21 @@ public class ProjectService {
         }
     }
 
+    /** 更新工作区设置的入参包：各字段都是「传才改」（null = 不动）。 */
+    public record ProjectUpdate(String name, Boolean memoryIsolated, String icon, String color) {
+    }
+
     /**
      * 更新工作区设置：名称 / 记忆隔离 / 外观。各参数都是「传才改」（null = 不动）。
      */
-    public Project update(String uid, String projectId, String name, Boolean memoryIsolated,
-                          String icon, String color) {
+    public Project update(String uid, String projectId, ProjectUpdate update) {
         Project p = ownedProject(uid, projectId);
         boolean changed = false;
-        if (icon != null) {
-            p.setIcon(icon.isBlank() ? null : icon.trim());
-            changed = true;
-        }
-        if (color != null) {
-            p.setColor(color.isBlank() ? null : color.trim());
-            changed = true;
-        }
-        if (name != null) {
-            String n = name.trim();
-            if (!Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()) && n.isEmpty()) {
-                throw new IllegalArgumentException("工作区名不能为空");
-            }
-            if (n.length() > MAX_NAME_LEN) {
-                throw new IllegalArgumentException("工作区名过长（最多 " + MAX_NAME_LEN + " 字）");
-            }
-            p.setName(n.isEmpty() ? null : n);
-            changed = true;
-        }
-        if (memoryIsolated != null) {
-            if (Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
-                throw new IllegalArgumentException("「会话」栏不是一个工作区，没有记忆隔离可开");
-            }
-            p.setMemoryIsolated(Boolean.TRUE.equals(memoryIsolated) ? 1 : 0);
-            changed = true;
+        if (update != null) {
+            changed |= applyIcon(p, update.icon());
+            changed |= applyColor(p, update.color());
+            changed |= applyName(p, update.name());
+            changed |= applyMemoryIsolated(p, update.memoryIsolated());
         }
         if (changed) {
             p.setUpdateTime(java.time.LocalDateTime.now());
@@ -625,6 +623,40 @@ public class ProjectService {
                     uid, p.getId(), p.getName(), p.getMemoryIsolated(), p.getIcon(), p.getColor());
         }
         return p;
+    }
+
+    private static boolean applyIcon(Project p, String icon) {
+        if (icon == null){ return false; }
+        p.setIcon(icon.isBlank() ? null : icon.trim());
+        return true;
+    }
+
+    private static boolean applyColor(Project p, String color) {
+        if (color == null){ return false; }
+        p.setColor(color.isBlank() ? null : color.trim());
+        return true;
+    }
+
+    private static boolean applyName(Project p, String name) {
+        if (name == null){ return false; }
+        String n = name.trim();
+        if (!Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()) && n.isEmpty()) {
+            throw new IllegalArgumentException("工作区名不能为空");
+        }
+        if (n.length() > MAX_NAME_LEN) {
+            throw new IllegalArgumentException("工作区名过长（最多 " + MAX_NAME_LEN + " 字）");
+        }
+        p.setName(n.isEmpty() ? null : n);
+        return true;
+    }
+
+    private static boolean applyMemoryIsolated(Project p, Boolean memoryIsolated) {
+        if (memoryIsolated == null){ return false; }
+        if (Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
+            throw new IllegalArgumentException("「会话」栏不是一个工作区，没有记忆隔离可开");
+        }
+        p.setMemoryIsolated(Boolean.TRUE.equals(memoryIsolated) ? 1 : 0);
+        return true;
     }
 
     /**

@@ -129,43 +129,63 @@ public class SchemaMigrator implements ApplicationRunner {
         for (Map.Entry<String, TableDef> e : tables.entrySet()) {
             String table = e.getKey();
             if (RETIRED_TABLES.contains(table)){ continue; }
-            // 表结构由 Flyway 独管（见 application.yml 迁移治理说明）：本类只补列/补索引，不建表。
-            // 整表缺失意味着该库没走过 Flyway 基线，属部署问题，告警交运维，不在此重放 V1 建表语句
-            // ——V1 是历史基线，重放会把 V2+ 已 DROP 的结构一并带回。
-            if (!tableExists(table)) {
-                missing++;
-                log.warn("[SchemaMigrator] 表 {} 不存在，跳过补列/补索引：新表应由 Flyway V2+ 迁移创建，"
-                        + "请核对该库的 flyway_schema_history 是否完整", table);
-                continue;
-            }
-            List<String> existingCols = queryColumns(table);
-            if (existingCols == null) {
-                log.warn("[SchemaMigrator] 跳过表 {} 的列补齐：查询现列失败（information_schema 不可读）", table);
-                continue;
-            }
-            for (Map.Entry<String, String> col : e.getValue().columns().entrySet()) {
-                if (RETIRED_COLUMNS.contains(table + "." + col.getKey())){ continue; }
-                if (!existingCols.contains(col.getKey())) {
-                    if (addColumn(table, col.getKey(), col.getValue())){ addedCols++; }
-                }
-            }
-            if (autoIndex) {
-                List<String> existingIdx = queryIndexNames(table);
-                if (existingIdx == null) {
-                    log.warn("[SchemaMigrator] 跳过表 {} 的索引补齐：查询现索引失败", table);
-                    continue;
-                }
-                for (IndexDef idx : e.getValue().indexes()) {
-                    if (!existingIdx.contains(idx.name())) {
-                        if (addIndex(table, idx)){ addedIdx++; }
-                    }
-                }
-            }
+            TableOutcome outcome = migrateTable(table, e.getValue());
+            addedCols += outcome.addedCols();
+            addedIdx += outcome.addedIdx();
+            if (outcome.missing()){ missing++; }
         }
         log.info("[SchemaMigrator] schema 演进检查完成：{} 张表，补列 {} 个，补索引 {} 个{}{}",
                 tables.size(), addedCols, addedIdx,
                 missing > 0 ? "，缺表 " + missing + " 张（应由 Flyway 建，请核对迁移史）" : "",
                 autoIndex ? "" : "（索引自动补齐已关闭）");
+    }
+
+    private TableOutcome migrateTable(String table, TableDef def) {
+        // 表结构由 Flyway 独管（见 application.yml 迁移治理说明）：本类只补列/补索引，不建表。
+        // 整表缺失意味着该库没走过 Flyway 基线，属部署问题，告警交运维，不在此重放 V1 建表语句
+        // ——V1 是历史基线，重放会把 V2+ 已 DROP 的结构一并带回。
+        if (!tableExists(table)) {
+            log.warn("[SchemaMigrator] 表 {} 不存在，跳过补列/补索引：新表应由 Flyway V2+ 迁移创建，"
+                    + "请核对该库的 flyway_schema_history 是否完整", table);
+            return new TableOutcome(0, 0, true);
+        }
+        List<String> existingCols = queryColumns(table);
+        if (existingCols == null) {
+            log.warn("[SchemaMigrator] 跳过表 {} 的列补齐：查询现列失败（information_schema 不可读）", table);
+            return new TableOutcome(0, 0, false);
+        }
+        int addedCols = addMissingColumns(table, def.columns(), existingCols);
+        int addedIdx = autoIndex ? addMissingIndexes(table, def.indexes()) : 0;
+        return new TableOutcome(addedCols, addedIdx, false);
+    }
+
+    private int addMissingColumns(String table, Map<String, String> columns, List<String> existingCols) {
+        int added = 0;
+        for (Map.Entry<String, String> col : columns.entrySet()) {
+            if (RETIRED_COLUMNS.contains(table + "." + col.getKey())){ continue; }
+            if (!existingCols.contains(col.getKey())) {
+                if (addColumn(table, col.getKey(), col.getValue())){ added++; }
+            }
+        }
+        return added;
+    }
+
+    private int addMissingIndexes(String table, List<IndexDef> indexes) {
+        List<String> existingIdx = queryIndexNames(table);
+        if (existingIdx == null) {
+            log.warn("[SchemaMigrator] 跳过表 {} 的索引补齐：查询现索引失败", table);
+            return 0;
+        }
+        int added = 0;
+        for (IndexDef idx : indexes) {
+            if (!existingIdx.contains(idx.name())) {
+                if (addIndex(table, idx)){ added++; }
+            }
+        }
+        return added;
+    }
+
+    private record TableOutcome(int addedCols, int addedIdx, boolean missing) {
     }
 
     /**

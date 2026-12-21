@@ -27,21 +27,28 @@ public class SourceTypeResolver {
 
     public String resolve(String kbId, String docId) {
         KnowledgeBase kb = kbId == null || kbId.isBlank() ? null : knowledgeBaseService.get(kbId);
-        if (kb != null && (Integer.valueOf(1).equals(kb.getBuiltin())
-                || "system".equals(kb.getCreatedBy()))) {
-            return OFFICIAL;
-        }
+        if (isOfficial(kb)){ return OFFICIAL; }
         AiDocument doc = docId == null || docId.isBlank() ? null : documentMapper.selectById(docId);
-        if (doc != null) {
-            String fileType = doc.getFileType() == null ? "" : doc.getFileType().toLowerCase();
-            if ("url".equals(fileType) || (doc.getSourceUrl() != null && !doc.getSourceUrl().isBlank())) {
-                return EXTERNAL;
-            }
-            if (doc.getCreatedBy() != null && !doc.getCreatedBy().isBlank()
-                    && !"system".equals(doc.getCreatedBy())) {
-                return UPLOAD;
-            }
-        }
+        String docType = resolveDocType(doc);
+        if (docType != null){ return docType; }
         return INTERNAL;
+    }
+
+    private static boolean isOfficial(KnowledgeBase kb) {
+        return kb != null && (Integer.valueOf(1).equals(kb.getBuiltin())
+                || "system".equals(kb.getCreatedBy()));
+    }
+
+    private static String resolveDocType(AiDocument doc) {
+        if (doc == null){ return null; }
+        String fileType = doc.getFileType() == null ? "" : doc.getFileType().toLowerCase();
+        if ("url".equals(fileType) || (doc.getSourceUrl() != null && !doc.getSourceUrl().isBlank())) {
+            return EXTERNAL;
+        }
+        if (doc.getCreatedBy() != null && !doc.getCreatedBy().isBlank()
+                && !"system".equals(doc.getCreatedBy())) {
+            return UPLOAD;
+        }
+        return null;
     }
 }

@@ -94,26 +94,16 @@ public class ToolPipelineFactory {
             ToolInvocation inv = new ToolInvocation(descriptor, toolName, toolInput);
 
             // 1) 守卫链：任何一条否决都立即返回，后续守卫不再看（单调）
-            for (ToolGuard guard : guards) {
-                ToolGuard.Denial denial = guard.deny(inv, turn);
-                if (denial != null) {
-                    inv.denied(true);   // 工具体一次没跑：与「跑了但失败」在账本上分开定性
-                    turn.observe(inv, "start", null);
-                    turn.observe(inv, "error", denial.userSummary());
-                    return denial.modelPayload();
-                }
+            ToolGuard.Denial denial = firstDenial(inv);
+            if (denial != null) {
+                inv.denied(true);   // 工具体一次没跑：与「跑了但失败」在账本上分开定性
+                turn.observe(inv, "start", null);
+                turn.observe(inv, "error", denial.userSummary());
+                return denial.modelPayload();
             }
 
             // 2) 本次调用的上下文：本轮基础条目 ← 框架传入的上下文 ← 按族注入（后者覆盖，因为它才是本轮新鲜的）
-            Map<String, Object> ctx = new HashMap<>();
-            if (turn.baseToolContext() != null){ ctx.putAll(turn.baseToolContext()); }
-            if (springContext != null && springContext.getContext() != null){ ctx.putAll(springContext.getContext()); }
-            ToolFamily family = descriptor != null ? descriptor.family() : registry.familyOf(toolName);
-            ToolEnrichment enrichment = family == null ? null : turn.enrichments().get(family);
-            if (enrichment != null) {
-                Map<String, Object> extra = enrichment.entriesFor(inv);
-                if (extra != null){ ctx.putAll(extra); }
-            }
+            Map<String, Object> ctx = buildContext(inv, springContext);
 
             turn.observe(inv, "start", null);
 
@@ -128,19 +118,43 @@ public class ToolPipelineFactory {
             }
             inv.attempts(attempts[0]);
             // 引用注册要在观测之前：卡片显示的是注册后的文本
-            String result2;
-            try {
-                result2 = turn.decorateResult(inv, result);
-            } catch (Exception e) {
-                log.warn("[TOOL] 引用注册失败（不阻塞返回）: tool={} {}", toolName, e.getMessage());
-                result2 = result;
-            }
+            String result2 = decorateOrRaw(inv, result);
 
             // 3) 正常返回一律 done：工具卡的失败定性交给「有没有真的拿到结果」——
             //    命令退出码非 0 是业务结果（码与输出都原样给了模型），只有基建故障
             //    （沙盒/执行器没回包）才落 error，那由 agentx 引擎按基建标记与退出码判据定性
             turn.observe(inv, "done", result2);
             return result2;
+        }
+
+        private ToolGuard.Denial firstDenial(ToolInvocation inv) {
+            for (ToolGuard guard : guards) {
+                ToolGuard.Denial denial = guard.deny(inv, turn);
+                if (denial != null){ return denial; }
+            }
+            return null;
+        }
+
+        private Map<String, Object> buildContext(ToolInvocation inv, ToolContext springContext) {
+            Map<String, Object> ctx = new HashMap<>();
+            if (turn.baseToolContext() != null){ ctx.putAll(turn.baseToolContext()); }
+            if (springContext != null && springContext.getContext() != null){ ctx.putAll(springContext.getContext()); }
+            ToolFamily family = descriptor != null ? descriptor.family() : registry.familyOf(toolName);
+            ToolEnrichment enrichment = family == null ? null : turn.enrichments().get(family);
+            if (enrichment != null) {
+                Map<String, Object> extra = enrichment.entriesFor(inv);
+                if (extra != null){ ctx.putAll(extra); }
+            }
+            return ctx;
+        }
+
+        private String decorateOrRaw(ToolInvocation inv, String result) {
+            try {
+                return turn.decorateResult(inv, result);
+            } catch (Exception e) {
+                log.warn("[TOOL] 引用注册失败（不阻塞返回）: tool={} {}", toolName, e.getMessage());
+                return result;
+            }
         }
     }
 }

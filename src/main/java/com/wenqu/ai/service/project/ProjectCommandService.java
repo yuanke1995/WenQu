@@ -54,11 +54,12 @@ public class ProjectCommandService {
 
     public ResultJson<ProjectRowVo> update(String id, ProjectUpdateRequest req) {
         try {
-            Project updated = projectService.update(RequestUser.uid(), id,
+            ProjectService.ProjectUpdate update = new ProjectService.ProjectUpdate(
                     req == null ? null : req.getName(),
                     req == null ? null : req.getMemoryIsolated(),
                     req == null ? null : req.getIcon(),
                     req == null ? null : req.getColor());
+            Project updated = projectService.update(RequestUser.uid(), id, update);
             return ResultJson.ok(view.toDto(updated), "已保存");
         } catch (IllegalArgumentException e) {
             return ResultJson.error(400, e.getMessage());

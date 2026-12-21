@@ -108,24 +108,30 @@ public class WorkflowToolService {
         WorkflowService.Principal principal = principalOf(userId);
         List<ToolCallback> out = new ArrayList<>();
         for (String id : ids) {
-            Workflow row = workflowMapper.selectById(id);
-            if (row == null || !"published".equals(row.getStatus())) {
-                log.debug("[WF-TOOL] 智能体引用的工作流不可用（已删除或未发布），本轮跳过: agent={} workflow={}", agentId, id);
-                continue;
-            }
-            // 市场安装时裁剪只是 UX：装完之后归属/角色范围会变，运行期按本轮触发者重判。
-            // 不能写成 uid 相等——角色数据范围授予的 READ 是合法读者。
-            if (!mountVisibility.canReadWorkflow(userId, row)) {
-                log.debug("[WF-TOOL] 触发者无可读取权，本轮跳过: agent={} workflow={} uid={}", agentId, id, userId);
-                continue;
-            }
-            if (guest && !isGuestSafe(row)) {
-                log.info("[WF-TOOL] 游客轮跳过含副作用节点的工作流: agent={} workflow={}", agentId, id);
-                continue;
-            }
+            Workflow row = mountableRow(id, agentId, userId, guest);
+            if (row == null){ continue; }
             out.add(new WorkflowToolCallback(row, startInputSchema(row), nextDepth, principal, guest));
         }
         return new Mount(List.copyOf(out), null);
+    }
+
+    private Workflow mountableRow(String id, String agentId, String userId, boolean guest) {
+        Workflow row = workflowMapper.selectById(id);
+        if (row == null || !"published".equals(row.getStatus())) {
+            log.debug("[WF-TOOL] 智能体引用的工作流不可用（已删除或未发布），本轮跳过: agent={} workflow={}", agentId, id);
+            return null;
+        }
+        // 市场安装时裁剪只是 UX：装完之后归属/角色范围会变，运行期按本轮触发者重判。
+        // 不能写成 uid 相等——角色数据范围授予的 READ 是合法读者。
+        if (!mountVisibility.canReadWorkflow(userId, row)) {
+            log.debug("[WF-TOOL] 触发者无可读取权，本轮跳过: agent={} workflow={} uid={}", agentId, id, userId);
+            return null;
+        }
+        if (guest && !isGuestSafe(row)) {
+            log.info("[WF-TOOL] 游客轮跳过含副作用节点的工作流: agent={} workflow={}", agentId, id);
+            return null;
+        }
+        return row;
     }
 
     /** 游客可调用的节点集合：纯读取/生成，不写库、不出站、不执行命令、不等人裁决 */

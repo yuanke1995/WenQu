@@ -169,26 +169,39 @@ public class SessionEventSearchService {
             JSONObject o = JSON.parseObject(payload);
             if (o == null){ return abbreviate(payload, TRACE_PAYLOAD_CHARS); }
             StringBuilder sb = new StringBuilder();
-            String label = o.getString("label");
-            String name = o.getString("name");
-            sb.append(label != null && !label.isBlank() ? label : (name == null ? "工具" : name));
-            if (name != null && !name.isBlank() && label != null && !label.equals(name)) {
-                sb.append('(').append(name).append(')');
-            }
-            String status = o.getString("status");
-            if (status != null){ sb.append(" · ").append(status); }
-            Object elapsed = o.get("elapsedMs");
-            if (elapsed != null){ sb.append(" · ").append(elapsed).append("ms"); }
-            String args = o.getString("args");
-            if (args != null && !args.isBlank()){ sb.append(" · 入参=").append(abbreviate(args, 160)); }
-            String result = o.getString("result");
-            if (result != null && !result.isBlank()){ sb.append(" · 结果=").append(abbreviate(result, 200)); }
-            String error = o.getString("error");
-            if (error != null && !error.isBlank()){ sb.append(" · 错误=").append(abbreviate(error, 200)); }
+            appendToolName(sb, o);
+            appendToolStatus(sb, o);
+            appendToolElapsed(sb, o);
+            appendToolField(sb, " · 入参=", o.getString("args"), 160);
+            appendToolField(sb, " · 结果=", o.getString("result"), 200);
+            appendToolField(sb, " · 错误=", o.getString("error"), 200);
             return sb.toString();
         } catch (Exception ignore) {
             return abbreviate(payload, TRACE_PAYLOAD_CHARS);
         }
+    }
+
+    private static void appendToolName(StringBuilder sb, JSONObject o) {
+        String label = o.getString("label");
+        String name = o.getString("name");
+        sb.append(label != null && !label.isBlank() ? label : (name == null ? "工具" : name));
+        if (name != null && !name.isBlank() && label != null && !label.equals(name)) {
+            sb.append('(').append(name).append(')');
+        }
+    }
+
+    private static void appendToolStatus(StringBuilder sb, JSONObject o) {
+        String status = o.getString("status");
+        if (status != null){ sb.append(" · ").append(status); }
+    }
+
+    private static void appendToolElapsed(StringBuilder sb, JSONObject o) {
+        Object elapsed = o.get("elapsedMs");
+        if (elapsed != null){ sb.append(" · ").append(elapsed).append("ms"); }
+    }
+
+    private static void appendToolField(StringBuilder sb, String prefix, String value, int max) {
+        if (value != null && !value.isBlank()){ sb.append(prefix).append(abbreviate(value, max)); }
     }
 
     /** 只认「属于当前用户、非临时」的真实会话；否则 null（不泄露存在性）。 */

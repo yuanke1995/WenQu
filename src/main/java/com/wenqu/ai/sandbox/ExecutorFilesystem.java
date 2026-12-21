@@ -275,23 +275,33 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         String content = r.fileData() == null ? null : r.fileData().content();
         if (content == null){ return EditResult.fail("Error: File '" + filePath + "' is empty"); }
         int count = countOccurrences(content, oldString);
-        if (count == 0) {
-            String brief = oldString.length() > 120 ? oldString.substring(0, 120) + "…" : oldString;
-            return EditResult.fail("Error: String not found in file: '" + brief + "'");
-        }
-        if (count > 1 && !replaceAll) {
-            return EditResult.fail("Error: Found " + count + " occurrences of the string. "
-                    + "Set replace_all=true to replace all, or provide a longer unique string.");
-        }
-        String replacement = newString == null ? "" : newString;
-        String replaced;
-        if (replaceAll) {
-            replaced = content.replace(oldString, replacement);
-        } else {
-            int at = content.indexOf(oldString);
-            replaced = content.substring(0, at) + replacement + content.substring(at + oldString.length());
-        }
+        if (count == 0) { return stringNotFound(oldString); }
+        if (count > 1 && !replaceAll) { return multipleOccurrences(count); }
+        String replaced = applyReplacement(content, oldString, newString, replaceAll);
         WriteResult w = writeWithExpectedHash(runtimeContext, filePath, replaced, sha256(content));
+        return writeEditResult(filePath, count, w);
+    }
+
+    private static EditResult stringNotFound(String oldString) {
+        String brief = oldString.length() > 120 ? oldString.substring(0, 120) + "…" : oldString;
+        return EditResult.fail("Error: String not found in file: '" + brief + "'");
+    }
+
+    private static EditResult multipleOccurrences(int count) {
+        return EditResult.fail("Error: Found " + count + " occurrences of the string. "
+                + "Set replace_all=true to replace all, or provide a longer unique string.");
+    }
+
+    private static String applyReplacement(String content, String oldString, String newString, boolean replaceAll) {
+        String replacement = newString == null ? "" : newString;
+        if (replaceAll) {
+            return content.replace(oldString, replacement);
+        }
+        int at = content.indexOf(oldString);
+        return content.substring(0, at) + replacement + content.substring(at + oldString.length());
+    }
+
+    private static EditResult writeEditResult(String filePath, int count, WriteResult w) {
         return w.error() == null || w.error().isEmpty()
                 ? EditResult.ok(filePath, count)
                 : EditResult.fail(w.error());
