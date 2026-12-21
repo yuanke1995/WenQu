@@ -1,14 +1,16 @@
 package com.wenqu.ai.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import com.wenqu.ai.executor.ExecutorFiles;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Session;
-import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.session.SessionWorkspaceService;
 
 /**
  * 提示词装配期用的本轮后端必须是<b>只读库 + 在线探测</b>的结果：

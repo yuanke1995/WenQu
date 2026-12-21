@@ -1,23 +1,22 @@
 package com.wenqu.ai.service;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import com.wenqu.ai.mapper.DepartmentMapper;
 import com.wenqu.ai.mapper.RoleDataScopeMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Department;
 import com.wenqu.ai.model.RoleDataScope;
 import com.wenqu.ai.model.User;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 
 /**
  * 角色数据范围判定单测（批次 C2）：resolve = 创建者 MANAGE ∪ 角色范围 READ。

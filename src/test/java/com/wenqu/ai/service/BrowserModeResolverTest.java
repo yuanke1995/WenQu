@@ -1,12 +1,14 @@
 package com.wenqu.ai.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.agents.BrowserModeResolver;
+import com.wenqu.ai.service.agents.LocalBrowserTools;
+import com.wenqu.ai.service.user.UserConfigService;
 
 /**
  * 浏览器执行位置解析：两套浏览器硬互斥的唯一判据。

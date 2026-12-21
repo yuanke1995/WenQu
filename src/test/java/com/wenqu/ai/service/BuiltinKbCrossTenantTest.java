@@ -1,20 +1,25 @@
 package com.wenqu.ai.service;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.service.agents.AgentBindingService;
+import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.TenantContext;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.concurrent.atomic.AtomicBoolean;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * 官方内置手册库必须跨租户可读：内置「问渠」的检索范围依赖 builtinKb() 拿到

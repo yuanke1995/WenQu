@@ -2,7 +2,7 @@ package com.wenqu.ai.service.evalgovapi;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.RetrievalEvalGovernanceScanRequest;
-import com.wenqu.ai.service.RetrievalEvalGovernanceService;
+import com.wenqu.ai.service.eval.RetrievalEvalGovernanceService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

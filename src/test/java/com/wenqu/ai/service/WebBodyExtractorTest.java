@@ -1,8 +1,8 @@
 package com.wenqu.ai.service;
 
-import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import com.wenqu.ai.service.retrieval.WebBodyExtractor;
 
 /**
  * 正文抽取的边界：去噪、容器优先、兜底、封顶都钉住。

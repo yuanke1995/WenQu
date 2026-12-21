@@ -2,8 +2,8 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.util.UsageAttr;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.UsageLedgerService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.ops.UsageLedgerService;
 import io.agentscope.extensions.model.openai.OpenAIChatModel;
 import lombok.RequiredArgsConstructor;
 

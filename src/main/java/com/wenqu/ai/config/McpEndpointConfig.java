@@ -1,6 +1,6 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.McpServerService;
+import com.wenqu.ai.service.mcp.McpServerService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.function.RequestPredicates;

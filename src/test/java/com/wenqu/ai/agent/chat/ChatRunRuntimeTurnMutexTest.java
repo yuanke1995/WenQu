@@ -1,22 +1,23 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.SessionEventService;
-import com.wenqu.ai.service.SessionService;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.session.SessionEventService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.user.UserImageService;
 
 class ChatRunRuntimeTurnMutexTest {
 
@@ -27,8 +28,8 @@ class ChatRunRuntimeTurnMutexTest {
             mock(SessionEventService.class),
             mock(SessionService.class),
             store,
-            mock(com.wenqu.ai.service.UserImageService.class),
-            mock(com.wenqu.ai.service.ChatAttachmentService.class));
+            mock(UserImageService.class),
+            mock(ChatAttachmentService.class));
 
     @Test
     void secondTurnIsRejectedUntilReleased() {

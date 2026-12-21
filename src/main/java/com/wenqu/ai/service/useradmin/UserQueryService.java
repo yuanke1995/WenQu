@@ -2,7 +2,7 @@ package com.wenqu.ai.service.useradmin;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.UserPageQuery;
-import com.wenqu.ai.service.OrgService;
+import com.wenqu.ai.service.org.OrgService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.user.MemberOverviewVo;
 import com.wenqu.ai.vo.user.UserPageVo;

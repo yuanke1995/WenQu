@@ -2,7 +2,7 @@ package com.wenqu.ai.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wenqu.ai.model.IdentityProvider;
-import com.wenqu.ai.service.SamlService;
+import com.wenqu.ai.service.auth.SamlService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;

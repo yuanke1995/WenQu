@@ -1,6 +1,6 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.ImageUrlSigner;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import com.wenqu.ai.util.PreviewTypes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

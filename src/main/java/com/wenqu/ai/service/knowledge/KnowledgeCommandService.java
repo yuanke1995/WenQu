@@ -6,8 +6,7 @@ import com.wenqu.ai.dto.KnowledgeStatusRequest;
 import com.wenqu.ai.dto.KnowledgeUpdateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.service.DocumentService;
-import com.wenqu.ai.service.KnowledgeChunkWriteService;
+import com.wenqu.ai.service.document.DocumentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

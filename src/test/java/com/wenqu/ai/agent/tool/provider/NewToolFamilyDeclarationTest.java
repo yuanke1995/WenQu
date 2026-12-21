@@ -2,10 +2,10 @@ package com.wenqu.ai.agent.tool.provider;
 
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
-import com.wenqu.ai.service.ComputerUseTools;
-import com.wenqu.ai.service.ConversationSearchTools;
-import com.wenqu.ai.service.McpResourceTools;
-import com.wenqu.ai.service.OfficeTools;
+import com.wenqu.ai.service.agents.ComputerUseTools;
+import com.wenqu.ai.service.knowledge.ConversationSearchTools;
+import com.wenqu.ai.service.mcp.McpResourceTools;
+import com.wenqu.ai.service.document.OfficeTools;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.support.ToolCallbacks;

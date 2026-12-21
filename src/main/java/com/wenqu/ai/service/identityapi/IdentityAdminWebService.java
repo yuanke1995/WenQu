@@ -8,11 +8,10 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.SyncJobLogMapper;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.SyncJobLog;
-import com.wenqu.ai.service.DirectorySyncService;
-import com.wenqu.ai.service.IdentityMappingService;
-import com.wenqu.ai.service.IdentityProviderService;
-import com.wenqu.ai.service.IdentityProviderService.ProviderMutation;
-import com.wenqu.ai.service.LdapDirectoryService;
+import com.wenqu.ai.service.auth.DirectorySyncService;
+import com.wenqu.ai.service.auth.IdentityMappingService;
+import com.wenqu.ai.service.auth.IdentityProviderService;
+import com.wenqu.ai.service.auth.LdapDirectoryService;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.org.IdentityMappingVo;
 import com.wenqu.ai.vo.org.IdentityProviderVo;
@@ -23,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.service.auth.IdentityProviderService.ProviderMutation;
 
 /** 认证源、组映射与目录同步管理编排。 */
 @Service

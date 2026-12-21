@@ -1,20 +1,20 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.mapper.UsageLogMapper;
-import com.wenqu.ai.model.UsageLog;
-import com.wenqu.ai.util.TenantContext;
-import com.wenqu.ai.util.UsageAttr;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.mapper.UsageLogMapper;
+import com.wenqu.ai.model.UsageLog;
+import com.wenqu.ai.service.ops.UsageLedgerService;
+import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.util.UsageAttr;
 
 /**
  * 台账租户归属判定核：线程没有身份时（模型框架弹性线程），按这笔用量的归属 uid 反查租户。

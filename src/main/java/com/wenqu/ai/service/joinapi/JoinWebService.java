@@ -2,8 +2,8 @@ package com.wenqu.ai.service.joinapi;
 
 import com.wenqu.ai.dto.JoinAcceptRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.RateLimitService;
-import com.wenqu.ai.service.TenantInviteService;
+import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.service.tenant.TenantInviteService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.vo.auth.LoginVo;
 import com.wenqu.ai.vo.join.JoinPreviewVo;

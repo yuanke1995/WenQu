@@ -6,7 +6,7 @@ import com.wenqu.ai.mapper.MailDeliveryMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.MailDelivery;
 import com.wenqu.ai.model.User;
-import com.wenqu.ai.service.MailDispatchService;
+import com.wenqu.ai.service.ops.MailDispatchService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.notify.MailDeliveryRowVo;
 import com.wenqu.ai.vo.notify.MailTestVo;

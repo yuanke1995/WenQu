@@ -7,8 +7,7 @@ import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.service.DocumentMetaCache;
-import com.wenqu.ai.service.KeywordExtractor;
+import com.wenqu.ai.service.document.DocumentMetaCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

@@ -1,9 +1,9 @@
 package com.wenqu.ai.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.service.model.ModelProfileResolver;
 
 /**
  * 登记建议（{@link ModelProfileResolver}）：只影响表单预填，不参与请求装配。

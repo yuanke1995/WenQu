@@ -1,6 +1,6 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.RoleService;
+import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;

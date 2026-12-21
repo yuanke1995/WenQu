@@ -1,16 +1,16 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.SteerReceipts;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.GoalService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Map;
 
 /**
  * 提交本轮并起跟随（从 AgentscopeChatEngine 抽出）：起表基准早帧、技能命中帧、跟随循环，
@@ -34,7 +34,7 @@ public class AgentxTurnLauncher {
     @FunctionalInterface
     public interface FollowFn {
         void accept(AgentSession session, ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
-                    com.wenqu.ai.service.ModelRegistryService.ModelRoute route,
+                    ModelRegistryService.ModelRoute route,
                     WenquAgentxTools.TurnHooks hooks, String turnId, int historyBefore, long startCursor,
                     String userMessageId, AgentSession.Task current, AgentxTurnRecording recording,
                     long startedAt, long prepMs, int contextWindow, boolean recovered);
@@ -44,7 +44,7 @@ public class AgentxTurnLauncher {
      * @param prepMs 开轮前准备那一段（服务端收到提问 → 开轮起表）；0 = 没有请求体的入口
      */
     public void launch(AgentSession session, ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
-                       com.wenqu.ai.service.ModelRegistryService.ModelRoute route,
+                       ModelRegistryService.ModelRoute route,
                        WenquAgentxTools.TurnHooks hooks, String turnId, int historyBefore, long startCursor,
                        String userMessageId, AgentSession.Task current, AgentxTurnRecording recording,
                        AgentxTurnSlot slot, int contextWindow) {

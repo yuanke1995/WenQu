@@ -4,7 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

@@ -4,11 +4,11 @@ import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ArtifactService;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.DocumentMetaCache;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.CollectingSseEmitter;
+import com.wenqu.ai.service.agents.ArtifactService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
-import com.wenqu.ai.service.SessionEventService;
+import com.wenqu.ai.service.session.SessionEventService;
 
 /**
  * 子智能体分支的簿记：派一支、收一支的回报、
@@ -96,7 +96,7 @@ public class SubAgentBranchRuntime {
                                 ChatRunRuntime runtime,
                                 com.wenqu.ai.agentx.FrameworkSessions frameworkSessions,
                                 com.wenqu.ai.agent.hitl.HitlDecisionService hitl,
-                                com.wenqu.ai.service.SessionEventService sessionEventService) {
+                                SessionEventService sessionEventService) {
         this.configService = configService;
         this.sessionService = sessionService;
         this.artifactService = artifactService;

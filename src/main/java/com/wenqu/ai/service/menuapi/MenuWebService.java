@@ -7,7 +7,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Menu;
 import com.wenqu.ai.model.User;
-import com.wenqu.ai.service.MenuService;
+import com.wenqu.ai.service.org.MenuService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

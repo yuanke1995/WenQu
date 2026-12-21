@@ -1,11 +1,11 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.agent.tool.ToolFamily;
-import com.wenqu.ai.model.Agent;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.agent.tool.ToolFamily;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.service.agents.AgentToolSelectionAdapter;
 
 /**
  * MCP 族三态列必须被业务选择适配器读到：UI 的「不使用 / 指定 / 跟随全局」写进 toolMcp，

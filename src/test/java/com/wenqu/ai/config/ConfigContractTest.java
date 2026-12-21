@@ -1,9 +1,5 @@
 package com.wenqu.ai.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -12,8 +8,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wenqu.ai.service.document.DocumentService;
+import com.wenqu.ai.service.knowledge.KbParamCodec;
 
 /**
  * 配置三处真源的契约：{@code config-schema.json}（设置页可见面）与
@@ -25,9 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConfigContractTest {
 
     private static final Path SCHEMA = Path.of("src", "main", "resources", "config-schema.json");
-    private static final Path CONFIG_SERVICE = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "ConfigService.java");
+    private static final Path CONFIG_SERVICE = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "config", "ConfigService.java");
     /** 默认值种子表已从 ConfigService.defaults() 抽到独立协作者，契约测试随源码位置同步。 */
-    private static final Path CONFIG_DEFAULTS_SEEDER = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "ConfigDefaultsSeeder.java");
+    private static final Path CONFIG_DEFAULTS_SEEDER = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "config", "ConfigDefaultsSeeder.java");
 
     /** 设置页不可见、但仍是运行时默认值的键（隐藏调参 / env 部署项）。新增必须在这里登记。 */
     private static final Set<String> HIDDEN_DEFAULTS = Set.of(
@@ -134,10 +134,10 @@ class ConfigContractTest {
         known.addAll(defaultsKeys());
         // 库级键（知识库 query_params 唯一真源 KbParamCodec.KEYS）：无全局槽位、不进 defaults，
         // 读取点（如 RerankService 的窗口两键）按库收敛取值，登记面就是 KEYS 本身
-        known.addAll(com.wenqu.ai.service.KbParamCodec.KEYS);
+        known.addAll(KbParamCodec.KEYS);
         // 库级解析参数（parse_params 白名单 DocumentService.PARSE_PARAM_KEYS）：全局槽位已退役，
         // 解析读点经线程局部覆盖按库生效（configService 读取是覆盖机制的入口），登记面就是白名单本身
-        known.addAll(com.wenqu.ai.service.DocumentService.PARSE_PARAM_KEYS);
+        known.addAll(DocumentService.PARSE_PARAM_KEYS);
 
         Set<String> unknown = new java.util.TreeSet<>();
         Map<String, String> keyConstants = new LinkedHashMap<>();

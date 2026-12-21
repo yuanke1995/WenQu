@@ -4,7 +4,6 @@ import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectItem;
 import com.wenqu.ai.model.ProjectRoot;
-import com.wenqu.ai.service.ProjectService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

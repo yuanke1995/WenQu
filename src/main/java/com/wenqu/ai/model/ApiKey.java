@@ -44,7 +44,7 @@ public class ApiKey {
 
     /**
      * 能力范围（JSON 数组字符串，如 ["chat","embedding","kb.read","kb.write","workflow.run"]）。
-     * <p>NULL=按 {@link com.wenqu.ai.service.ApiKeyService#DEFAULT_SCOPES} 生效——存量 Key 与
+     * <p>NULL=按 {@link com.wenqu.ai.service.auth.ApiKeyService#DEFAULT_SCOPES} 生效——存量 Key 与
      * 未显式收窄的 Key 都落在默认集（问答/向量/知识库只读/工作流触发），写库只有显式勾选才放开。
      * scope 只在 API Key 通道参与判定；登录态（JWT）请求不受 scope 约束。
      */

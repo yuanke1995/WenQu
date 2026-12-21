@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.sandbox;
 
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.SessionWorkspaceService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.session.SessionWorkspaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

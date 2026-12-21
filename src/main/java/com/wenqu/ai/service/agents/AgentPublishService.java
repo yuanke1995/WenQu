@@ -2,11 +2,9 @@ package com.wenqu.ai.service.agents;
 
 import com.wenqu.ai.dto.AgentPublishRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.AgentService;
-import com.wenqu.ai.service.AgentShareService;
 import com.wenqu.ai.model.AgentShare;
-import com.wenqu.ai.service.McpClientService;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.mcp.McpClientService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.agent.AgentPublishVo;
 import lombok.RequiredArgsConstructor;

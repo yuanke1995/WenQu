@@ -1,5 +1,19 @@
 package com.wenqu.ai.service;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.apache.ibatis.session.SqlSessionFactory;
+import static org.assertj.core.api.Assertions.assertThat;
+import org.flywaydb.core.Flyway;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.wenqu.ai.agent.goal.GoalContinuation;
@@ -12,22 +26,19 @@ import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalRound;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.agents.ArtifactService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.SteerQueueService;
+import com.wenqu.ai.service.chat.TurnNotifyService;
+import com.wenqu.ai.service.goal.GoalAbortGuard;
+import com.wenqu.ai.service.goal.GoalLeaseReclaimer;
+import com.wenqu.ai.service.goal.GoalRoundLauncher;
+import com.wenqu.ai.service.goal.GoalRoundSettler;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.goal.GoalTerminalWriter;
+import com.wenqu.ai.service.goal.GoalViewAssembler;
+import com.wenqu.ai.service.session.SessionEventService;
+import com.wenqu.ai.service.session.SessionService;
 
 /**
  * 目标轮「叫停」与「起轮让位」的真实 MySQL 集成测试。

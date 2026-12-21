@@ -14,7 +14,7 @@ import com.wenqu.ai.vo.hitl.HitlAskQuestionVo;
 import com.wenqu.ai.vo.hitl.HitlPlanCardVo;
 import com.wenqu.ai.vo.hitl.HitlPlanVersionVo;
 import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

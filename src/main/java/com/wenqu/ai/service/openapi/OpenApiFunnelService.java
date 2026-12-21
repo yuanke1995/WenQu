@@ -2,7 +2,7 @@ package com.wenqu.ai.service.openapi;
 
 import com.wenqu.ai.mapper.OpenApiCallStatMapper;
 import com.wenqu.ai.openapi.OpenApiCallAttr;
-import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

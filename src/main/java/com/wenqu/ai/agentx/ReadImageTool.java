@@ -22,7 +22,7 @@ import java.util.Map;
  * 读图工具 {@code read_image}：模型主动读取<b>工作区/沙盒</b>里的一张图片文件，并把图片本身
  * 作为多模态结果回灌（{@link ImageBlock}），让模型「点开来看」，而不是只拿到一段文字描述。
  *
- * <p>与既有「图片作为输入附件」（{@link com.wenqu.ai.service.UserImageService}，随提问一起送上）
+ * <p>与既有「图片作为输入附件」（{@link com.wenqu.ai.service.user.UserImageService}，随提问一起送上）
  * 的分工：那条是用户主动发的图；本工具是模型在任务过程中按需打开工作区里的一张图（截图、图表、
  * 设计稿、截下来的报表…）。DSH 对照表里「模型点开工作区里的一张图看」即此。
  *

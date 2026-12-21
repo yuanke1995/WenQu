@@ -5,8 +5,8 @@ import java.time.Duration;
 
 /**
  * 模型网关共享 HTTP 客户端工厂：聊天流式、向量嵌入、派遣/委派路由等一切 OpenAI 兼容调用的
- * 统一出口（{@link com.wenqu.ai.service.DynamicOpenAiChatModel} /
- * {@link com.wenqu.ai.service.DynamicEmbeddingModel} 构建客户端时注入）。
+ * 统一出口（{@link com.wenqu.ai.service.openai.DynamicOpenAiChatModel} /
+ * {@link com.wenqu.ai.service.agents.DynamicEmbeddingModel} 构建客户端时注入）。
  *
  * <h3>为什么显式构建 JDK 客户端</h3>
  * 类路径上没有 reactor-netty / jetty-reactive / httpcomponents5，Spring 的 WebClient 降级链

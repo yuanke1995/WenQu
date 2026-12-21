@@ -1,19 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.AiDocumentVersionMapper;
-import com.wenqu.ai.mapper.KnowledgeMapper;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -21,15 +7,37 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
-
+import org.apache.ibatis.session.SqlSessionFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.flywaydb.core.Flyway;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.AiDocumentVersionMapper;
+import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.service.document.DocumentFileStore;
+import com.wenqu.ai.service.document.DocumentKbResolver;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.document.DocumentParseState;
+import com.wenqu.ai.service.document.DocumentRecycleService;
+import com.wenqu.ai.service.document.DocumentVectorOps;
+import com.wenqu.ai.service.knowledge.GraphRagService;
+import com.wenqu.ai.service.knowledge.KeywordIndexService;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.service.ops.AuditService;
 
 /**
  * 文档彻底删除真实 MySQL 集成测试：知识块 / 版本快照 / 文档行同一事务；

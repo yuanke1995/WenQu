@@ -2,7 +2,7 @@ package com.wenqu.ai.controller;
 
 import com.wenqu.ai.vo.ops.ToolInventoryGroupVo;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ToolInventoryService;
+import com.wenqu.ai.service.agents.ToolInventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

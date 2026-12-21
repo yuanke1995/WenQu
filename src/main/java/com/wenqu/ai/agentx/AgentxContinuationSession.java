@@ -2,9 +2,9 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.service.EffectiveWorkspace;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.agentx.turn.TurnSessionGateway;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;

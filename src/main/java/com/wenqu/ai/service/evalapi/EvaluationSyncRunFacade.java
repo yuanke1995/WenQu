@@ -5,7 +5,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.dto.EvalRunRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.RetrievalEvaluationService;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

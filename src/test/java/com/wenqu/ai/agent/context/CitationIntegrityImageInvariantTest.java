@@ -1,10 +1,5 @@
 package com.wenqu.ai.agent.context;
 
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.client.ChatClient;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -12,9 +7,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
+import org.springframework.ai.chat.client.ChatClient;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.service.model.ModelRegistryService;
 
 /**
  * 回答定稿的配图清单不变量（回归：「流式有图、答完没图」）。
@@ -31,7 +30,7 @@ class CitationIntegrityImageInvariantTest {
     private static CitationIntegrityService service() {
         // 用例的 sources 恒为空列表，LLM 自检（来源非空才触发）不会走到，只需纯字符串检查
         return new CitationIntegrityService(mock(ChatClient.class), mock(ChatRunRuntime.class),
-                mock(com.wenqu.ai.service.ModelRegistryService.class));
+                mock(ModelRegistryService.class));
     }
 
     private static CitationIntegrityService.Ctx ctx(List<String> images) {

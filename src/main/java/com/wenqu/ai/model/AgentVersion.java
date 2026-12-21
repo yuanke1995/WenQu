@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  *   <li><b>最新版本 = 当前配置</b>（不变式：配置字段只经 create/update/rollback 改写，三处都落快照）；</li>
  *   <li>回滚 = 把历史版本配置重新保存一遍（落新版本，reason 记「回滚自 vX」）——历史不被改写，
  *       回滚动作本身也可被再次回滚；</li>
- *   <li>只快照「调优内容」（{@link com.wenqu.ai.service.AgentService#VERSION_FIELDS} 白名单），
+ *   <li>只快照「调优内容」（{@link com.wenqu.ai.service.agents.AgentService#VERSION_FIELDS} 白名单），
  *       isDefault/manageable 等非调优元数据不进快照，回滚也不会动它们。</li>
  * </ul>
  * 固定保留最近 20 份，超出按版本号最小先删。

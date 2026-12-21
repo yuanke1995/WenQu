@@ -1,6 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.model.transport.OkHttpTransport;
 import io.agentscope.extensions.redis.state.RedisAgentStateStore;

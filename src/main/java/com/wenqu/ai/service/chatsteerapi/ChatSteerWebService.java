@@ -7,7 +7,7 @@ import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.dto.ChatSteerQueuedRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SteerRequest;
-import com.wenqu.ai.service.SteerQueueService;
+import com.wenqu.ai.service.chat.SteerQueueService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.chat.SteerAcceptedVo;
 import com.wenqu.ai.vo.chat.SteerDropVo;

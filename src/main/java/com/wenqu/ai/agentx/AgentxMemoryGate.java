@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.ProjectService;
+import com.wenqu.ai.service.project.ProjectService;
 import io.agentscope.core.model.Model;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.websearch;
 
 import com.sun.net.httpserver.HttpServer;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

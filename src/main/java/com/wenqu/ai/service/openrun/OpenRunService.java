@@ -1,5 +1,15 @@
 package com.wenqu.ai.service.openrun;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -10,24 +20,14 @@ import com.wenqu.ai.mapper.OpenRunMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.OpenRun;
 import com.wenqu.ai.openapi.RequestIdFilter;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.ChatService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.TurnSource;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.ChatService;
+import com.wenqu.ai.service.chat.TurnSource;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 对外开放运行的建轮 / 归属 / 状态 / 事件流。
@@ -90,7 +90,7 @@ public class OpenRunService {
                 throw new BizException(400, "智能体不存在：" + agentId);
             }
             // 对外 run 与站内问答同一口径：停用的智能体立即不可用，不能靠建新 run 绕开
-            if (com.wenqu.ai.service.AgentService.isDisabled(agent)) {
+            if (AgentService.isDisabled(agent)) {
                 throw new BizException(400, "智能体已停用：" + agentId);
             }
         }

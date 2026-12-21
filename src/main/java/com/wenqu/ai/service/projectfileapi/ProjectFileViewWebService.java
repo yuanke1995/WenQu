@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.projectfileapi;
 
-import com.wenqu.ai.service.ImageUrlSigner;
-import com.wenqu.ai.service.ProjectFileService;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.project.ProjectFileService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

@@ -1,7 +1,7 @@
 package com.wenqu.ai.memory;
 
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 
 import java.util.ArrayList;
 import java.util.List;

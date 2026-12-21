@@ -1,14 +1,5 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.agent.chat.TurnSourceRegistry;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.HybridRetrievalService;
-import com.wenqu.ai.service.ImageUrlSigner;
-import com.wenqu.ai.service.KnowledgeRetrievalTool;
-import com.wenqu.ai.service.RerankService;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,6 +7,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.agent.chat.TurnSourceRegistry;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.document.SourceTypeResolver;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.retrieval.RerankService;
 
 /**
  * 框架引擎这一轮的引用池：一条 {@code [1..N]} 编号空间、来源清单与图片编号体系。
@@ -41,10 +43,10 @@ public final class WenquSourcePool {
     private final Set<String> retrievalKbIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public WenquSourcePool(ChatRunRuntime runtime, ConfigService configService, RerankService rerankService,
-                           com.wenqu.ai.service.KbRetrievalParamService kbRetrievalParams,
+                           KbRetrievalParamService kbRetrievalParams,
                            ImageUrlSigner imageUrlSigner, String sessionId, String question, SseEmitter emitter,
-                           com.wenqu.ai.service.DocumentMetaCache docMetaCache,
-                           com.wenqu.ai.service.SourceTypeResolver sourceTypeResolver) {
+                           DocumentMetaCache docMetaCache,
+                           SourceTypeResolver sourceTypeResolver) {
         this.runtime = runtime;
         this.imageUrlSigner = imageUrlSigner;
         this.registry = new TurnSourceRegistry(configService, rerankService, kbRetrievalParams, imageUrlSigner, runtime,

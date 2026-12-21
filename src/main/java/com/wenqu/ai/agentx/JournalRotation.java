@@ -2,7 +2,7 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.sandbox.LocalJournalStorage;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.session.JournalSessionLog;
 import io.agentscope.core.session.SessionKey;

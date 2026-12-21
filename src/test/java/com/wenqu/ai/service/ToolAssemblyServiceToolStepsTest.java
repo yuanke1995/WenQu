@@ -1,12 +1,13 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.agent.permission.PermissionPolicyResolver;
-import com.wenqu.ai.model.Agent;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import com.wenqu.ai.agent.permission.PermissionPolicyResolver;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.service.agents.ToolAssemblyService;
+import com.wenqu.ai.service.config.ConfigService;
 
 class ToolAssemblyServiceToolStepsTest {
 

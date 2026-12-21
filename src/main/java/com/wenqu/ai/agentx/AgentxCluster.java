@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.service.ReplicaCoordination;
+import com.wenqu.ai.service.session.ReplicaCoordination;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

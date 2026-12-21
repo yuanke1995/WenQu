@@ -1,11 +1,11 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.wenqu.ai.service.eval.AgentEvalScorer;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * 智能体评测用例：问题 + 期望引用（一题一轮）。
@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  */
 @Data
 @TableName("c_ai_agent_eval_case")
-public class AgentEvalCase implements com.wenqu.ai.service.AgentEvalScorer.AgentEvalCaseLike {
+public class AgentEvalCase implements AgentEvalScorer.AgentEvalCaseLike {
 
     @TableId(type = IdType.ASSIGN_UUID)
     private String id;

@@ -1,5 +1,21 @@
 package com.wenqu.ai.service;
 
+import java.util.List;
+import java.util.Map;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.nullable;
+import org.mockito.Mock;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agent.chat.AgentTurnOverride;
 import com.wenqu.ai.common.BizException;
@@ -7,24 +23,13 @@ import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.AgentVersionMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentVersion;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
-
-import java.util.List;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
+import com.wenqu.ai.service.agents.AgentBindingService;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.agents.AgentVersionService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
+import com.wenqu.ai.service.httptool.HttpToolService;
+import com.wenqu.ai.service.workflowtool.WorkflowToolService;
 
 /** resolveForTurn：历史版本视图只读、patch 叠加、不写库。 */
 @ExtendWith(MockitoExtension.class)
@@ -33,16 +38,16 @@ class AgentServiceResolveForTurnTest {
 
     @Mock AgentMapper agentMapper;
     @Mock AgentVersionMapper versionMapper;
-    @Mock com.wenqu.ai.service.workflowtool.WorkflowToolService workflowToolService;
+    @Mock WorkflowToolService workflowToolService;
     @Mock AgentBindingService bindingService;
     @Mock ConfigService configService;
-    @Mock com.wenqu.ai.service.ResourceVisibilityService resourceVisibilityService;
+    @Mock ResourceVisibilityService resourceVisibilityService;
 
     private AgentService service() {
         when(resourceVisibilityService.canRead(any(), nullable(String.class))).thenReturn(true);
         // 版本协作者用真实实现（resolveForTurn 读历史快照要走 parseConfig），字段映射本用例用不到
         AgentVersionService versions = new AgentVersionService(versionMapper, bindingService,
-                mock(com.wenqu.ai.service.httptool.HttpToolService.class));
+                mock(HttpToolService.class));
         return new AgentService(null, agentMapper, versionMapper, null, configService,
                 resourceVisibilityService, null, null, null, workflowToolService, null,
                 bindingService, versions, null, null);

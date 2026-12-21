@@ -1,14 +1,5 @@
 package com.wenqu.ai.service.websearch;
 
-import com.sun.net.httpserver.HttpServer;
-import com.wenqu.ai.agentx.WenquAgentxTools.TurnHooks;
-import com.wenqu.ai.service.ConfigService;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.model.ToolContext;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -17,9 +8,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.model.ToolContext;
+import com.sun.net.httpserver.HttpServer;
+import com.wenqu.ai.agentx.WenquAgentxTools.TurnHooks;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.RerankService;
 
 /**
  * 联网搜索个人层口径：服务商/Key/模板是个人专属配置，必须满足三条——
@@ -241,7 +241,7 @@ class WebSearchPersonalLayerTest {
                 "webSearch.customBody", "{\"query\":\"{{query}}\",\"count\":{{count}}}",
                 "webSearch.customResultsPath", "results",
                 "webSearch.maxResults", "3"));
-        com.wenqu.ai.service.RerankService noRerank = new com.wenqu.ai.service.RerankService(null, null) {
+        RerankService noRerank = new RerankService(null, null) {
             @Override
             public String debugUnavailableReason(String modelRef) {
                 return "test: 本轮不重排，走词面兜底";
@@ -291,7 +291,7 @@ class WebSearchPersonalLayerTest {
         ConfigService cfg = stub();
         AtomicReference<String> seenRef = new AtomicReference<>();
         java.util.concurrent.atomic.AtomicBoolean usedTwoArg = new java.util.concurrent.atomic.AtomicBoolean(false);
-        com.wenqu.ai.service.RerankService fake = new com.wenqu.ai.service.RerankService(null, null) {
+        RerankService fake = new RerankService(null, null) {
             @Override
             public String debugUnavailableReason(String modelRef) {
                 seenRef.set(modelRef);
@@ -299,15 +299,15 @@ class WebSearchPersonalLayerTest {
             }
 
             @Override
-            public java.util.List<com.wenqu.ai.service.HybridRetrievalService.Hit> rankForced(
-                    java.util.List<com.wenqu.ai.service.HybridRetrievalService.Hit> candidates,
+            public java.util.List<HybridRetrievalService.Hit> rankForced(
+                    java.util.List<HybridRetrievalService.Hit> candidates,
                     String query, String modelRef) {
                 return candidates;   // 不打分的桩：只要验证走了这条重载
             }
 
             @Override
-            public java.util.List<com.wenqu.ai.service.HybridRetrievalService.Hit> rankForced(
-                    java.util.List<com.wenqu.ai.service.HybridRetrievalService.Hit> candidates, String query) {
+            public java.util.List<HybridRetrievalService.Hit> rankForced(
+                    java.util.List<HybridRetrievalService.Hit> candidates, String query) {
                 usedTwoArg.set(true);
                 return candidates;
             }

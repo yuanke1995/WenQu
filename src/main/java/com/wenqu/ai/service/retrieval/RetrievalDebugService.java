@@ -2,7 +2,6 @@ package com.wenqu.ai.service.retrieval;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.RetrievalDebugRequestBody;
-import com.wenqu.ai.service.HybridRetrievalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

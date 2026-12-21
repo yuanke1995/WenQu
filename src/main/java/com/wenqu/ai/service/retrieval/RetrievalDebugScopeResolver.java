@@ -1,15 +1,11 @@
 package com.wenqu.ai.service.retrieval;
 
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.AgentService;
-import com.wenqu.ai.service.FollowUpQueryRewriter;
-import com.wenqu.ai.service.RetrievalFilter;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.KeywordExtractor;
-import com.wenqu.ai.service.QuerySplitter;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.knowledge.KeywordExtractor;
 import com.wenqu.ai.agent.context.RetrievalScopeService;
 import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.service.HybridRetrievalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

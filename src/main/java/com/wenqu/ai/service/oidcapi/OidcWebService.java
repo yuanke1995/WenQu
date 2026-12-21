@@ -2,8 +2,8 @@ package com.wenqu.ai.service.oidcapi;
 
 import com.wenqu.ai.dto.OidcExchangeCodeRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.OidcService;
-import com.wenqu.ai.service.SsoLoginCodeService;
+import com.wenqu.ai.service.auth.OidcService;
+import com.wenqu.ai.service.auth.SsoLoginCodeService;
 import com.wenqu.ai.vo.auth.SsoExchangeVo;
 import com.wenqu.ai.vo.auth.OidcLoginUrlVo;
 import com.wenqu.ai.vo.auth.PublicProvidersVo;

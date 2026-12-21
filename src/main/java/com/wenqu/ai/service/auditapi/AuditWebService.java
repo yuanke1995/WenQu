@@ -4,8 +4,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.AuditQuery;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.AuditService;
-import com.wenqu.ai.service.AuditService.TimeRange;
+import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.audit.AuditPageVo;
@@ -23,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.service.ops.AuditService.TimeRange;
 
 /** 统一审计事件查询、CSV 导出与哈希链校验编排。 */
 @Service

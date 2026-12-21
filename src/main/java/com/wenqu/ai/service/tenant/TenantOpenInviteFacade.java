@@ -3,9 +3,6 @@ package com.wenqu.ai.service.tenant;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TenantOpenInviteAcceptRequest;
 import com.wenqu.ai.dto.TenantOpenInviteCreateRequest;
-import com.wenqu.ai.service.TenantOpenInviteService;
-import com.wenqu.ai.service.TenantOpenInviteService.InviteAccept;
-import com.wenqu.ai.service.TenantOpenInviteService.InviteCreate;
 import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
 import com.wenqu.ai.vo.tenant.TenantOpenInviteAcceptVo;
 import com.wenqu.ai.vo.tenant.TenantOpenInvitePreviewVo;
@@ -15,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import com.wenqu.ai.service.tenant.TenantOpenInviteService.InviteAccept;
+import com.wenqu.ai.service.tenant.TenantOpenInviteService.InviteCreate;
 
 /**
  * 开通邀请链路：平台生成/列出/撤销（仅超管），公开预览与接受。

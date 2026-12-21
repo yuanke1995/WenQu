@@ -1,8 +1,8 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.MessageWrite;
-import com.wenqu.ai.service.QaLogService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.chat.MessageWrite;
+import com.wenqu.ai.service.knowledge.QaLogService;
+import com.wenqu.ai.service.session.SessionService;
 import lombok.Builder;
 
 import java.util.Collection;

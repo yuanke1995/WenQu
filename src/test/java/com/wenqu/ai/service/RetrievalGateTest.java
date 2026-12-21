@@ -1,13 +1,14 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.service.HybridRetrievalService.Hit;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.RetrievalGate;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 
 /**
  * 检索门判定核单测：分域门、重排单侧约束、低分全灭时 top-1 保底。

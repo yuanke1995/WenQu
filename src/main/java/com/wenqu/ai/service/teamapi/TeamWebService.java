@@ -7,7 +7,7 @@ import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.team.TeamDrainVo;
 import com.wenqu.ai.vo.team.TeamEnabledVo;

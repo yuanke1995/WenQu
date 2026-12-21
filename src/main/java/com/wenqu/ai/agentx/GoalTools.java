@@ -1,6 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.GoalService;
+import com.wenqu.ai.service.goal.GoalService;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
 

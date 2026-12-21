@@ -1,6 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.UsageLedgerService;
+import com.wenqu.ai.service.ops.UsageLedgerService;
 import com.wenqu.ai.util.UsageAttr;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.ChatResponse;

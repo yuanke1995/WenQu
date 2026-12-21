@@ -2,8 +2,8 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.service.ArtifactService;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.agents.ArtifactService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.TurnBlocks;
 import lombok.RequiredArgsConstructor;
 

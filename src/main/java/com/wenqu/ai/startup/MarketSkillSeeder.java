@@ -1,6 +1,6 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.MarketOfficialSeeder;
+import com.wenqu.ai.service.market.MarketOfficialSeeder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

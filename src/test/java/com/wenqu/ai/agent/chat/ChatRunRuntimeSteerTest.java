@@ -1,12 +1,12 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.MessageWrite;
-import com.wenqu.ai.service.SessionEventService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.chat.MessageWrite;
+import com.wenqu.ai.service.session.SessionEventService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.user.UserImageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

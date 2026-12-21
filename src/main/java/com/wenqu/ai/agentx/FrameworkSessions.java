@@ -1,20 +1,21 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import com.wenqu.ai.config.ConfigDefaults;
-import lombok.extern.slf4j.Slf4j;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.sandbox.SandboxService;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.state.AgentState;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
-import java.util.function.Function;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 按 {@code (userId, sessionId)} 持有框架会话（由 AgentSession 原生接管轮次）。
@@ -128,7 +129,7 @@ public class FrameworkSessions {
      * 在建会话实例时把本轮沙盒上下文挂进 {@link RuntimeContext}——框架的 {@code SandboxLifecycleMiddleware}
      * 从这里取到沙箱，只在 call 期间借用，call 结束只 stop() 不 shutdown()。
      */
-    private final com.wenqu.ai.service.SandboxService sandboxService;
+    private final SandboxService sandboxService;
 
     /** 跨副本协调：实例租约、跟随位互斥、人在回路答复转投 */
     private final AgentxCluster cluster;
@@ -138,10 +139,10 @@ public class FrameworkSessions {
 
     public FrameworkSessions(
             com.wenqu.ai.agent.hitl.HitlDecisionService hitl,
-            com.wenqu.ai.service.SandboxService sandboxService,
+            SandboxService sandboxService,
             SessionLogArchive archive,
             AgentxCluster cluster,
-            com.wenqu.ai.service.ConfigService configService,
+            ConfigService configService,
             TransientSessionState transientState,
             SessionToolGrants sessionToolGrants) {
         this.hitl = hitl;
@@ -168,7 +169,7 @@ public class FrameworkSessions {
     /** 会话事件日志的归档出口（框架 SessionExportSink，开关关闭时不挂） */
     private final SessionLogArchive archive;
     /** 配置读取（子助手强制同步等待的开关与秒数） */
-    private final com.wenqu.ai.service.ConfigService configService;
+    private final ConfigService configService;
 
     /**
      * 进程重启后的续跑入口（由引擎在装配期登记）。唤醒句柄在 {@code AgentSession} 上，进程一重启就没了；

@@ -2,8 +2,6 @@ package com.wenqu.ai.service.tenant;
 
 import com.wenqu.ai.dto.TenantInviteCreateRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.TenantInviteService;
-import com.wenqu.ai.service.TenantOnboardingService;
 import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
 import com.wenqu.ai.vo.tenant.TenantInviteRowVo;
 import com.wenqu.ai.vo.tenant.TenantOnboardingVo;

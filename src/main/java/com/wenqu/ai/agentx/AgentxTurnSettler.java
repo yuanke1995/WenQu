@@ -1,16 +1,16 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agentx.output.ModelOutputParser;
-import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.TurnNotifyService;
+import com.wenqu.ai.engine.RunEventType;
+import com.wenqu.ai.service.chat.TurnNotifyService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.goal.GoalTexts;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import lombok.RequiredArgsConstructor;
-
-import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -160,7 +160,7 @@ public class AgentxTurnSettler {
                 c.channel, c.answer, goalTurnHealthy, c.loop.stopped() || c.loop.stalled(), c.failure);
         // 收尾标记（【目标完成】/【目标受阻】…）是平台控制信号，落库与下发的正文里不出现：
         // 摘在 onTurnEnd 之后、finish 之前，用户读到的最后一条就是干净的交付说明。
-        c.answer = com.wenqu.ai.service.GoalTexts.stripMarkers(c.answer);
+        c.answer = GoalTexts.stripMarkers(c.answer);
         // 重启接续的轮：旧进程干到哪一步，新实例这边没有记录（AgentxTurnRecording 是新的一份），框架侧也没有
         // 待跑步骤——正文与过程两头空时，收尾判据会把整轮静默丢掉，历史里只剩提问、清单卡还写着已完成。
         // 这种轮必须落一句话交代清楚；本轮真跑出过东西（正文/工具/思考）就不算「空转」，交给正常收尾。
@@ -194,7 +194,7 @@ public class AgentxTurnSettler {
         turnNotify.onTurnSettled(new TurnNotifyService.TurnSettledEvent(c.cmd, c.turnId, c.machineMs,
                 c.recording.toolCallList().size(), c.loop.stopped() || c.loop.stalled(), c.awaiting,
                 earlyExit, !c.answer.isBlank(),
-                c.turnId != null && c.turnId.startsWith(com.wenqu.ai.service.GoalService.GOAL_TURN_ID_PREFIX)));
+                c.turnId != null && c.turnId.startsWith(GoalService.GOAL_TURN_ID_PREFIX)));
     }
 
     public void settlePlan(AgentxFollowCtx c) {

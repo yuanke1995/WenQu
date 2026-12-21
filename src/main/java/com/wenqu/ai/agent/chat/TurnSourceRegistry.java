@@ -1,21 +1,5 @@
 package com.wenqu.ai.agent.chat;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.HybridRetrievalService;
-import com.wenqu.ai.service.ImageUrlSigner;
-import com.wenqu.ai.service.RerankService;
-import com.wenqu.ai.service.RetrievalGate;
-import com.wenqu.ai.service.SourceTypeResolver;
-import com.wenqu.ai.service.KbRetrievalParamService;
-import com.wenqu.ai.service.KnowledgeRetrievalTool;
-import com.wenqu.ai.service.websearch.WebSearchResult;
-import com.wenqu.ai.service.websearch.WebSearchService;
-import com.wenqu.ai.service.websearch.WebSearchTools;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,6 +11,22 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.document.SourceTypeResolver;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.retrieval.RetrievalGate;
+import com.wenqu.ai.service.websearch.WebSearchResult;
+import com.wenqu.ai.service.websearch.WebSearchService;
+import com.wenqu.ai.service.websearch.WebSearchTools;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 本轮的<b>引用池</b>：一条编号空间（[1..N]）+ 与之绑定的来源清单、图片编号与注册入口。
@@ -93,7 +93,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      * 文档元数据缓存：主链路的 docFileNames 只覆盖「初始检索命中的文档」，
      * 而精确检索工具可能命中本轮首次出现的文档（映射里没有）→ 用它按需补查，避免引用显示成"未知文档"。
      */
-    public volatile com.wenqu.ai.service.DocumentMetaCache docMetaCache;
+    public volatile DocumentMetaCache docMetaCache;
     /** 本轮已注册的 MCP 引用条数（上限 tool.mcpCiteMaxRefs，防引用面板被单轮刷屏） */
     public final AtomicInteger mcpCiteCount = new AtomicInteger();
     /** 本轮联网搜索已执行次数（按工具调用计，一次调用可带 1~4 个查询；配额 webSearch.maxCallsPerTurn；<=0 不限制） */

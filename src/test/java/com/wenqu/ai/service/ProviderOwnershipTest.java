@@ -1,16 +1,16 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.Provider;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.service.model.ModelRegistryService;
 
 /**
  * 模型供应商「谁建归谁」归属不变量的回归护栏（MEMORY.md 点名的核心链路短板）。

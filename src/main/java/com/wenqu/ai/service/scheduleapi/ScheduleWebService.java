@@ -3,7 +3,7 @@ package com.wenqu.ai.service.scheduleapi;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduleTriggerRequest;
 import com.wenqu.ai.schedule.ScheduleCenter;
-import com.wenqu.ai.service.ScheduleAdminService;
+import com.wenqu.ai.service.ops.ScheduleAdminService;
 import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
 import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
 import com.wenqu.ai.vo.schedule.ScheduleTaskVo;

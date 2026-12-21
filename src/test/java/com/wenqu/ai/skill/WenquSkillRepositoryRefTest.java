@@ -1,16 +1,15 @@
 package com.wenqu.ai.skill;
 
-import io.agentscope.core.agent.RuntimeContext;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import static org.mockito.Mockito.mock;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import io.agentscope.core.agent.RuntimeContext;
 
 /** 技能来源解析：内置技能已迁到市场，个人目录按 uid/归属精确解析。 */
 class WenquSkillRepositoryRefTest {
@@ -25,7 +24,7 @@ class WenquSkillRepositoryRefTest {
         writeSkill(users.resolve("u2").resolve("review"), "u2 review");
 
         var store = new UserSkillStore(users.toString(), null);
-        var repo = new WenquSkillRepository(mock(com.wenqu.ai.service.SandboxService.class), store);
+        var repo = new WenquSkillRepository(mock(SandboxService.class), store);
         RuntimeContext ctx = RuntimeContext.builder().userId("u2").sessionId("s1").build();
 
         var mine = repo.resolveRef(ctx, null, "user:u2:review");
@@ -49,7 +48,7 @@ class WenquSkillRepositoryRefTest {
         writeSkill(users.resolve("u1").resolve("API文档规范"), "API 文档规范正文", "API文档规范");
 
         var store = new UserSkillStore(users.toString(), null);
-        var repo = new WenquSkillRepository(mock(com.wenqu.ai.service.SandboxService.class), store);
+        var repo = new WenquSkillRepository(mock(SandboxService.class), store);
         RuntimeContext ctx = RuntimeContext.builder().userId("u1").sessionId("s1").build();
 
         var bare = repo.resolveRef(ctx, null, "API文档规范");

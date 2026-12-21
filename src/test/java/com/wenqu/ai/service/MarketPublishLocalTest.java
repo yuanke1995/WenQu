@@ -1,25 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.wenqu.ai.mapper.MarketInstallLogMapper;
-import com.wenqu.ai.mapper.MarketInstallMapper;
-import com.wenqu.ai.mapper.MarketItemMapper;
-import com.wenqu.ai.mapper.MarketVersionMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.MarketItem;
-import com.wenqu.ai.skill.UserSkillStore;
-import com.wenqu.ai.skill.WenquSkillRepository;
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.vo.market.MarketItemVo;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -28,16 +8,43 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
-
+import org.apache.ibatis.session.SqlSessionFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.flywaydb.core.Flyway;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.mapper.MarketInstallLogMapper;
+import com.wenqu.ai.mapper.MarketInstallMapper;
+import com.wenqu.ai.mapper.MarketItemMapper;
+import com.wenqu.ai.mapper.MarketVersionMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.MarketItem;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
+import com.wenqu.ai.service.market.MarketPayloadStore;
+import com.wenqu.ai.service.market.MarketService;
+import com.wenqu.ai.service.mcp.McpClientService;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.service.org.RoleService;
+import com.wenqu.ai.service.user.UserRoleService;
+import com.wenqu.ai.service.workflow.WorkflowService;
+import com.wenqu.ai.skill.UserSkillStore;
+import com.wenqu.ai.skill.WenquSkillRepository;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.market.MarketItemVo;
 
 /**
  * 市场上架真实 MySQL 集成测试：条目与版本行同一事务；版本写失败时条目必须回滚（S1-4）。

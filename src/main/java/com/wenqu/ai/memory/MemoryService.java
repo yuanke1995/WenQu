@@ -1,10 +1,10 @@
 package com.wenqu.ai.memory;
 
 import com.wenqu.ai.agentx.FrameworkSessions;
-import com.wenqu.ai.service.AuditService;
+import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

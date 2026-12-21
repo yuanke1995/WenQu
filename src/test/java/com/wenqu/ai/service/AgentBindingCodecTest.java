@@ -1,13 +1,12 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.AgentBinding;
+import java.util.List;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.AgentBinding;
+import com.wenqu.ai.service.agents.AgentBindingCodec;
 
 /**
  * 能力列 ↔ 绑定行的双向等价：双写与切读的正确性全靠这一层。

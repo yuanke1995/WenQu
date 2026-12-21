@@ -3,7 +3,7 @@ package com.wenqu.ai.agent.permission;
 // [保留] 问渠权限与沙箱模型 —— 框架引擎(AgentxPermissions/WenquAgentxTools)与共享服务仍依赖，勿删。
 
 import com.wenqu.ai.vo.agent.AgentPermissionPresetVo;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

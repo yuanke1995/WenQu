@@ -1,8 +1,8 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.ChatRunBus;
+import com.wenqu.ai.service.chat.ChatRunBus;
 import io.agentscope.harness.agent.session.AgentSession;
-import com.wenqu.ai.service.GoalService;
+import com.wenqu.ai.service.goal.GoalService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -60,7 +60,7 @@ public class AgentxGoalRunner {
     public void continueTurn(com.wenqu.ai.model.Goal goal, String input, int n, int attempt) {
         String sessionId = goal.getSessionId();
         String uid = goal.getUserId();
-        String turnId = com.wenqu.ai.service.GoalService.GOAL_TURN_ID_PREFIX + goal.getId() + ":" + n;
+        String turnId = GoalService.GOAL_TURN_ID_PREFIX + goal.getId() + ":" + n;
         // 重试支路：等跟随位时把会话锁还给了用户轮，重新起跑要重新抢一次，抢不到继续让位。
         if (attempt > 0) {
             if (!goalService.acquireSessionForTurn(sessionId)) {
@@ -123,7 +123,7 @@ public class AgentxGoalRunner {
                 return;
             }
             AgentSession.Task task = f.session().submit(
-                    com.wenqu.ai.service.GoalService.GOAL_TURN_ID_PREFIX + goal.getId() + ":" + n, input);
+                    GoalService.GOAL_TURN_ID_PREFIX + goal.getId() + ":" + n, input);
             backgroundGoalTurns.add(sessionId + "|" + turnId);
             // 先登记总线再发帧：deep_turn 到浏览器时，它探测 /chat/run 必须已经探得到这一轮
             java.util.concurrent.atomic.AtomicBoolean alive = openTurnRun(f, sessionId, uid, turnId);
@@ -142,7 +142,7 @@ public class AgentxGoalRunner {
                                                                       String uid, String turnId) {
         java.util.concurrent.atomic.AtomicBoolean alive = new java.util.concurrent.atomic.AtomicBoolean(true);
         if (!chatRunBus.enabled() || uid == null || uid.isBlank()){ return alive; }
-        com.wenqu.ai.service.ChatRunBus.Run prev = chatRunBus.running(sessionId);
+        ChatRunBus.Run prev = chatRunBus.running(sessionId);
         if (prev != null && !prev.turnId().startsWith("goal:")) {
             log.info("[GOAL] 用户自己那一轮还在跑，后台轮不顶总线: session={}", sessionId);
             return alive;

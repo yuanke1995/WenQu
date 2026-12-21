@@ -5,7 +5,7 @@ import com.wenqu.ai.mapper.AgentShareMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.AgentShare;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.AgentShareService;
+import com.wenqu.ai.service.agents.AgentShareService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

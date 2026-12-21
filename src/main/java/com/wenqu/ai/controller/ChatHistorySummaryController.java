@@ -1,7 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
 import io.swagger.v3.oas.annotations.Parameter;

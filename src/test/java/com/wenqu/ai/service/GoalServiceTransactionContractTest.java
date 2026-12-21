@@ -1,12 +1,11 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.engine.RunChannel;
+import java.lang.reflect.Method;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.lang.reflect.Method;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.engine.RunChannel;
+import com.wenqu.ai.service.goal.GoalService;
 
 /**
  * 目标生命周期的多写路径必须挂事务：pause/resume/edit/cancel/deleteRecord

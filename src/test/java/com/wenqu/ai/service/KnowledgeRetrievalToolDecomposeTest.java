@@ -1,13 +1,10 @@
 package com.wenqu.ai.service;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.model.ToolContext;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -16,6 +13,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.ai.chat.model.ToolContext;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.knowledge.KeywordExtractor;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.retrieval.FollowUpQueryRewriter;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.QuerySplitter;
+import com.wenqu.ai.service.retrieval.RerankService;
 
 class KnowledgeRetrievalToolDecomposeTest {
 

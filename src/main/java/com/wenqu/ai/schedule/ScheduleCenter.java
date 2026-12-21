@@ -5,17 +5,17 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.ConfigSchemaService;
 import com.wenqu.ai.model.ScheduleRunLog;
 import com.wenqu.ai.mapper.ScheduleRunLogMapper;
-import com.wenqu.ai.service.ArtifactService;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.agents.ArtifactService;
+import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
 import com.wenqu.ai.vo.schedule.ScheduleTriggerVo;
-import com.wenqu.ai.service.RetrievalEvalGovernanceService;
-import com.wenqu.ai.service.SandboxService;
-import com.wenqu.ai.service.WorkflowService;
-import com.wenqu.ai.service.ScheduledJobService;
-import com.wenqu.ai.service.DocumentService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.service.eval.RetrievalEvalGovernanceService;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import com.wenqu.ai.service.workflow.WorkflowService;
+import com.wenqu.ai.service.ops.ScheduledJobService;
+import com.wenqu.ai.service.document.DocumentService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.user.UserImageService;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -41,20 +41,20 @@ import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
-import com.wenqu.ai.service.AuditService;
-import com.wenqu.ai.service.ChatUploadService;
-import com.wenqu.ai.service.DashboardService;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.service.chat.ChatUploadService;
+import com.wenqu.ai.service.ops.DashboardService;
 import com.wenqu.ai.agentx.JournalRotation;
-import com.wenqu.ai.service.MarketService;
-import com.wenqu.ai.service.NotificationService;
-import com.wenqu.ai.service.OpsCheckupService;
+import com.wenqu.ai.service.market.MarketService;
+import com.wenqu.ai.service.org.NotificationService;
+import com.wenqu.ai.service.ops.OpsCheckupService;
 import com.wenqu.ai.startup.OrphanTurnRunner;
-import com.wenqu.ai.service.ParseQueueService;
-import com.wenqu.ai.service.RetrievalEvalRunService;
-import com.wenqu.ai.service.SessionEventService;
+import com.wenqu.ai.service.document.ParseQueueService;
+import com.wenqu.ai.service.eval.RetrievalEvalRunService;
+import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.agentx.SessionLogArchive;
-import com.wenqu.ai.service.ToolSpillService;
-import com.wenqu.ai.service.TraceService;
+import com.wenqu.ai.service.agents.ToolSpillService;
+import com.wenqu.ai.service.ops.TraceService;
 
 /**
  * 定时任务调度中心（工作区所有周期任务的统一注册与触发入口，新增定时任务在本类 start() 里加一行）。
@@ -158,29 +158,29 @@ public class ScheduleCenter {
     });
 
     public ScheduleCenter(ConfigService configService, ConfigSchemaService configSchemaService,
-                          com.wenqu.ai.service.AuditService auditService,
+                          AuditService auditService,
                           UserImageService userImageService,
-                          com.wenqu.ai.service.RetrievalEvalRunService retrievalEvalRunService,
+                          RetrievalEvalRunService retrievalEvalRunService,
                           RetrievalEvalGovernanceService retrievalEvalGovernanceService,
                           SessionService sessionService, ArtifactService artifactService,
-                          com.wenqu.ai.service.SessionEventService sessionEventService,
+                          SessionEventService sessionEventService,
                           ScheduledJobService scheduledJobService,
                           SandboxService sandboxService,
                           DocumentService documentService,
                           WorkflowService workflowService,
-                          com.wenqu.ai.service.TraceService traceService,
-                          com.wenqu.ai.service.ParseQueueService parseQueueService,
-                          com.wenqu.ai.service.ChatUploadService chatUploadService,
-                          com.wenqu.ai.service.ToolSpillService toolSpillService,
-                          com.wenqu.ai.service.NotificationService notificationService,
+                          TraceService traceService,
+                          ParseQueueService parseQueueService,
+                          ChatUploadService chatUploadService,
+                          ToolSpillService toolSpillService,
+                          NotificationService notificationService,
                           com.wenqu.ai.agentx.SessionLogArchive sessionLogArchive,
                           com.wenqu.ai.agentx.JournalRotation journalRotation,
                           com.wenqu.ai.startup.OrphanTurnRunner orphanTurnRunner,
                           ScheduleRunLogMapper scheduleRunLogMapper,
-                          com.wenqu.ai.service.OpsCheckupService opsCheckupService,
-                          com.wenqu.ai.service.webhook.AgentWebhookService agentWebhookService,
-                          com.wenqu.ai.service.DashboardService dashboardService,
-                          com.wenqu.ai.service.MarketService marketService) {
+                          OpsCheckupService opsCheckupService,
+                          AgentWebhookService agentWebhookService,
+                          DashboardService dashboardService,
+                          MarketService marketService) {
         this.configService = configService;
         this.configSchemaService = configSchemaService;
         this.userImageService = userImageService;

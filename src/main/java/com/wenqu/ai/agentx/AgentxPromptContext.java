@@ -3,11 +3,11 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.ProjectFileService;
-import com.wenqu.ai.service.ProjectService;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.util.TextIo;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

@@ -1,14 +1,14 @@
 package com.wenqu.ai.agent.team;
 
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import com.wenqu.ai.service.ChatRunBus;
+import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agentx.FrameworkSessions;
 
@@ -41,7 +41,7 @@ public class AgentTeamService {
 
     public AgentTeamService(SessionService sessionService,
                             com.wenqu.ai.agentx.FrameworkSessions frameworkSessions,
-                            com.wenqu.ai.service.ChatRunBus chatRunBus,
+                            ChatRunBus chatRunBus,
                             com.wenqu.ai.agent.chat.ChatRunRuntime chatRunRuntime) {
         this.sessionService = sessionService;
         this.frameworkSessions = frameworkSessions;

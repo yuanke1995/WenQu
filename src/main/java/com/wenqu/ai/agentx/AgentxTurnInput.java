@@ -1,8 +1,8 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.user.UserImageService;
 import io.agentscope.core.message.Msg;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;

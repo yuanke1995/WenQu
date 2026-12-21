@@ -1,13 +1,13 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.model.ProjectItem;
-import com.wenqu.ai.service.ProjectFileService;
+import com.wenqu.ai.service.project.ProjectFileService;
 import com.wenqu.ai.service.project.ProjectCommandService;
 import com.wenqu.ai.service.project.ProjectDownloadService;
 import com.wenqu.ai.service.project.ProjectQueryService;
 import com.wenqu.ai.service.project.ProjectViewAssembler;
-import com.wenqu.ai.service.ProjectItemService;
-import com.wenqu.ai.service.ProjectService;
+import com.wenqu.ai.service.project.ProjectItemService;
+import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.util.RequestUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

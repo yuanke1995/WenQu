@@ -2,7 +2,7 @@ package com.wenqu.ai.service.ocrapi;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.parser.ocr.OcrEngine;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.document.OcrEngineHealthVo;
 import com.wenqu.ai.vo.document.OcrHealthVo;
 import lombok.RequiredArgsConstructor;

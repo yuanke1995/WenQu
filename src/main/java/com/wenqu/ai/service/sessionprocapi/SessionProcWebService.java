@@ -3,7 +3,7 @@ package com.wenqu.ai.service.sessionprocapi;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionProcKillAllRequest;
 import com.wenqu.ai.dto.SessionProcKillRequest;
-import com.wenqu.ai.service.SessionProcService;
+import com.wenqu.ai.service.session.SessionProcService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionProcKillVo;
 import com.wenqu.ai.vo.session.SessionProcListVo;

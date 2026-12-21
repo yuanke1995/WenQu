@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.websearch;
 
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -46,7 +46,7 @@ public class WebSearchService {
      * <p>平台全局层那一行只服务 generic（部署方自建的免费 SearXNG 兜底），不能顺手串给
      * tavily/bocha/custom——那会把个人付费厂商的请求连同个人 Key 发到 SearXNG 地址。
      * 个人显式覆盖的地址才是「用户自己指定的端点」，对任何服务商都生效；它由普通用户填写，
-     * 公网校验放在 {@link com.wenqu.ai.service.UserConfigService#save} 入库前（服务端出站的
+     * 公网校验放在 {@link com.wenqu.ai.service.user.UserConfigService#save} 入库前（服务端出站的
      * 唯一用户可控入口），运行时不再重复判定，以免把部署方自建的回环端点一并挡掉。
      */
     public String configuredBaseUrl(String providerId) {

@@ -3,12 +3,12 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.ChatService;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.McpToolLabelService;
-import com.wenqu.ai.service.TurnNotifyService;
-import com.wenqu.ai.service.UsageLedgerService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.ChatService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.mcp.McpToolLabelService;
+import com.wenqu.ai.service.chat.TurnNotifyService;
+import com.wenqu.ai.service.ops.UsageLedgerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

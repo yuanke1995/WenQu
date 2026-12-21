@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
-import com.wenqu.ai.service.ProjectTurnChangesService;
+import com.wenqu.ai.service.project.ProjectTurnChangesService;
 
 /**
  * 一轮里产生了哪些文件改动、每个文件改了什么。

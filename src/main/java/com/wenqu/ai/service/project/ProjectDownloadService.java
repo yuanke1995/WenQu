@@ -1,7 +1,6 @@
 package com.wenqu.ai.service.project;
 
 import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.service.ProjectFileService;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;

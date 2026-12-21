@@ -2,12 +2,12 @@ package com.wenqu.ai.service.shareapi;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.AgentShareService;
-import com.wenqu.ai.service.AuditService;
-import com.wenqu.ai.service.ImageUrlSigner;
-import com.wenqu.ai.service.QaLogService;
-import com.wenqu.ai.service.RateLimitService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.agents.AgentShareService;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.knowledge.QaLogService;
+import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.share.ShareVisitorClearedVo;
 import com.wenqu.ai.vo.share.ShareVisitorSessionsVo;
 import jakarta.servlet.http.HttpServletRequest;

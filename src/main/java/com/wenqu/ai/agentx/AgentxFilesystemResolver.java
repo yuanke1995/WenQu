@@ -1,9 +1,9 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.EffectiveWorkspace;
-import com.wenqu.ai.service.ProjectService;
-import com.wenqu.ai.service.SandboxService;
+import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.sandbox.SandboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -28,7 +28,7 @@ public class AgentxFilesystemResolver {
 
     public io.agentscope.harness.agent.filesystem.AbstractFilesystem resolve(
             ChatCommand cmd, boolean unrestrictedWrites, boolean sandboxEnabled,
-            com.wenqu.ai.service.EffectiveWorkspace ew) {
+            EffectiveWorkspace ew) {
         if (sandboxService == null){ return null; }
         String uid = cmd.getUserId();
         String sessionId = cmd.getSessionId();

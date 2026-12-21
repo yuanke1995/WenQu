@@ -1,15 +1,15 @@
 package com.wenqu.ai.agentx;
 
 
-import com.wenqu.ai.agentx.output.ModelOutputParser;
-import com.wenqu.ai.agentx.turn.TurnTranscriptRecorder;
-
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger;
+import com.wenqu.ai.agentx.output.ModelOutputParser;
+import com.wenqu.ai.agentx.turn.TurnTranscriptRecorder;
+import com.wenqu.ai.service.sandbox.SandboxTools;
 
 /**
  * 本轮状态袋：本轮「已经产出什么」的唯一真源，由每轮 new 一个实例持有。
@@ -678,7 +678,7 @@ public final class AgentxTurnRecording {
                 long beganAtMs, long waitedMs,
                       String result) {
             if (name == null || name.isBlank()){ return null; }
-            boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
+            boolean runCode = SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
             for (int i = toolCalls.size() - 1; i >= 0; i--) {
                 java.util.Map<String, Object> prior = toolCalls.get(i);
                 if (name.equals(prior.get("name")) && "start".equals(prior.get("status"))) {

@@ -2,8 +2,8 @@ package com.wenqu.ai.service.searchindexapi;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.KeywordIndexService;
-import com.wenqu.ai.service.RoleService;
+import com.wenqu.ai.service.knowledge.KeywordIndexService;
+import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.ops.SearchIndexStatsVo;
 import lombok.RequiredArgsConstructor;

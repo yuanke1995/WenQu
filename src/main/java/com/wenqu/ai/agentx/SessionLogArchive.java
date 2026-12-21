@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionExportSink;

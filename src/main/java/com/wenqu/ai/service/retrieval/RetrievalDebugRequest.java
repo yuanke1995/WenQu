@@ -1,6 +1,5 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.service.RetrievalFilter;
 
 import java.util.Collection;
 

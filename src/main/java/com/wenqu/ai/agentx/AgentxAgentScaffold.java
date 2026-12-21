@@ -3,11 +3,11 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.tool.Toolkit;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

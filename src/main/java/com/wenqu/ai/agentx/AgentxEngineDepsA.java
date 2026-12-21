@@ -2,14 +2,14 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.service.ArtifactService;
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.KeywordExtractor;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.SandboxService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.service.agents.ArtifactService;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.knowledge.KeywordExtractor;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.user.UserImageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

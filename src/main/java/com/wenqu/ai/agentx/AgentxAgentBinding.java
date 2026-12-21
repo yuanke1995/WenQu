@@ -3,9 +3,9 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.OrgService;
-import com.wenqu.ai.service.UserConfigService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.org.OrgService;
+import com.wenqu.ai.service.user.UserConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

@@ -1,7 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.UsageStatsService;
+import com.wenqu.ai.service.ops.UsageStatsService;
 import com.wenqu.ai.vo.ops.UsageStatsVo;
 import com.wenqu.ai.util.RequestUser;
 import io.swagger.v3.oas.annotations.Operation;

@@ -2,9 +2,10 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.service.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 
 import java.util.Map;
+import com.wenqu.ai.service.websearch.WebSearchTools;
 
 /**
  * 脚本子调用（run_code 内）的工具执行上下文（从 {@link WenquAgentxTools} 抽出的成员类）。
@@ -105,7 +106,7 @@ final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnCon
             return Map.of(
                     com.wenqu.ai.agent.tool.ToolFamily.KNOWLEDGE, inv -> knowledgeEntries(),
                     com.wenqu.ai.agent.tool.ToolFamily.WEBSEARCH, inv -> Map.of(
-                            com.wenqu.ai.service.websearch.WebSearchTools.CTX_SINK, turn.pool().sink()),
+                            WebSearchTools.CTX_SINK, turn.pool().sink()),
                     com.wenqu.ai.agent.tool.ToolFamily.SANDBOX, inv -> tools.sandboxContext(inv.toolName(), turn));
         }
 

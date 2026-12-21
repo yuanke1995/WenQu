@@ -1,6 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 
 import java.util.LinkedHashMap;

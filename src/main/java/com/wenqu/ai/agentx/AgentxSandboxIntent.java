@@ -2,8 +2,8 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.service.ProjectService;
-import com.wenqu.ai.service.SandboxService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.sandbox.SandboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

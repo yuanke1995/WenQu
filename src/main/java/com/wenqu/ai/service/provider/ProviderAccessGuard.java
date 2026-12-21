@@ -2,7 +2,7 @@ package com.wenqu.ai.service.provider;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Provider;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

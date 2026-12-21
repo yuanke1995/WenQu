@@ -2,7 +2,7 @@ package com.wenqu.ai.parser.ocr;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.parser.DocumentParser;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

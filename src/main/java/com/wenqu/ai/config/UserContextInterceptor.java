@@ -3,7 +3,7 @@ package com.wenqu.ai.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
-import com.wenqu.ai.service.AuthService;
+import com.wenqu.ai.service.auth.AuthService;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -12,10 +12,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.List;
 import java.util.Map;
-import com.wenqu.ai.service.ApiKeyService;
-import com.wenqu.ai.service.OnlinePresenceService;
-import com.wenqu.ai.service.ServiceAccountService;
-import com.wenqu.ai.service.UserRoleService;
+import com.wenqu.ai.service.auth.ApiKeyService;
+import com.wenqu.ai.service.chat.OnlinePresenceService;
+import com.wenqu.ai.service.org.ServiceAccountService;
+import com.wenqu.ai.service.user.UserRoleService;
 
 /**
  * 请求入口解析当前用户身份并装载到 {@link RequestUser}（ThreadLocal）。
@@ -61,10 +61,10 @@ public class UserContextInterceptor implements HandlerInterceptor {
     private final ObjectMapper objectMapper;
 
     public UserContextInterceptor(UserMapper userMapper, AuthService authService,
-                                  com.wenqu.ai.service.UserRoleService userRoleService,
-                                  com.wenqu.ai.service.ApiKeyService apiKeyService,
-                                  com.wenqu.ai.service.ServiceAccountService serviceAccountService,
-                                  com.wenqu.ai.service.OnlinePresenceService presenceService,
+                                  UserRoleService userRoleService,
+                                  ApiKeyService apiKeyService,
+                                  ServiceAccountService serviceAccountService,
+                                  OnlinePresenceService presenceService,
                                   ObjectMapper objectMapper) {
         this.userMapper = userMapper;
         this.authService = authService;
@@ -120,7 +120,7 @@ public class UserContextInterceptor implements HandlerInterceptor {
             String tenantId = u.getTenantId() == null || u.getTenantId().isBlank()
                     ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId();
             if (!presenceService.touch(tenantId, u.getUid(),
-                    com.wenqu.ai.service.OnlinePresenceService.sessionId(claims, token), iat)) {
+                    OnlinePresenceService.sessionId(claims, token), iat)) {
                 return reject(response, "登录已超过 24 小时未使用，请重新登录");
             }
             request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
@@ -137,10 +137,10 @@ public class UserContextInterceptor implements HandlerInterceptor {
         // 差异只在「凭据是长期机器令牌、不在 c_ai_user 表、不能登录网页」。
         String svcToken = request.getHeader("X-Service-Token");
         if (svcToken != null
-            && !svcToken.isBlank() && com.wenqu.ai.service.ServiceAccountService.isServiceToken(svcToken)) {
+            && !svcToken.isBlank() && ServiceAccountService.isServiceToken(svcToken)) {
             com.wenqu.ai.model.ServiceAccount acc = serviceAccountService.verify(svcToken);
             if (acc == null){ return reject(response, "服务账号令牌无效、已停用或已过期"); }
-            String svcUid = com.wenqu.ai.service.ServiceAccountService.uidOf(acc);
+            String svcUid = ServiceAccountService.uidOf(acc);
             request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
             // 先装载归属租户，再取角色。两处都不能省：
             // ① 租户取建号时记下的那一个，不写死 default——角色定义快照按租户键控，

@@ -3,7 +3,6 @@ package com.wenqu.ai.service.project;
 import com.wenqu.ai.dto.ProjectRootRequest;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
-import com.wenqu.ai.service.ProjectService;
 
 import java.util.ArrayList;
 import java.util.List;

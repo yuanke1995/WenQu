@@ -7,8 +7,8 @@ import com.wenqu.ai.vo.team.TeamTaskEdgeVo;
 import com.wenqu.ai.vo.team.TeamTaskVo;
 import com.wenqu.ai.vo.team.TeamTasksVo;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import io.agentscope.harness.agent.team.LocalTeamClient;
@@ -28,8 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.wenqu.ai.service.AgentService;
-import com.wenqu.ai.service.UserIdentityService;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.user.UserIdentityService;
 
 /**
  * 框架团队底座的问渠门面：把 {@link LocalTeamClient}（框架自带任务板/邮箱/名册）与
@@ -70,9 +70,9 @@ public class WenquTeamGateway {
 
     public WenquTeamGateway(WenquMysqlBaseStore store, SessionService sessionService,
                             TeamTaskEventService taskEvents, ChatRunBus chatRunBus,
-                            com.wenqu.ai.service.AgentService agentService,
+                            AgentService agentService,
                             TeamWakeService teamWakeService,
-                            com.wenqu.ai.service.UserIdentityService userIdentityService) {
+                            UserIdentityService userIdentityService) {
         this.store = store;
         this.sessionService = sessionService;
         this.taskEvents = taskEvents;

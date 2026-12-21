@@ -1,16 +1,17 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.util.RedisUtil;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.service.chat.ShareBudgetService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.util.RedisUtil;
 
 /**
  * 分享游客额度闸判定核：分享/访客轮次上限、token 上限、Redis 故障 fail-closed。

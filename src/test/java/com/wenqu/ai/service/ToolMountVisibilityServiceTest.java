@@ -1,22 +1,26 @@
 package com.wenqu.ai.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.Mock;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Workflow;
-import com.wenqu.ai.service.ResourceVisibilityService.Principal;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.agents.AgentBindingService;
+import com.wenqu.ai.service.agents.PlatformAgentLookup;
+import com.wenqu.ai.service.agents.ToolMountVisibilityService;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
+import com.wenqu.ai.service.user.UserRoleService;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService.Principal;
 
 /** 工具装配期运行态可见性复核的口径锁定：不能只看「配置存在」。 */
 @ExtendWith(MockitoExtension.class)

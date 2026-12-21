@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx.team;
 
 import com.wenqu.ai.agentx.AgentxTurnSlot;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 

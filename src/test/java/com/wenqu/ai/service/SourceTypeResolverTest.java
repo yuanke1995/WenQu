@@ -1,13 +1,14 @@
 package com.wenqu.ai.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.document.SourceTypeResolver;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 
 class SourceTypeResolverTest {
 

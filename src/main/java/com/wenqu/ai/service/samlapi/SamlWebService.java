@@ -3,7 +3,7 @@ package com.wenqu.ai.service.samlapi;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.IdentityProvider;
-import com.wenqu.ai.service.SamlService;
+import com.wenqu.ai.service.auth.SamlService;
 import com.wenqu.ai.vo.auth.PublicProvidersVo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;

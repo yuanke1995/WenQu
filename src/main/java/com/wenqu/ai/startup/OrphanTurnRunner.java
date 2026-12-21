@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * 孤儿轮接续：把「发出去了、却没有任何人在跑」的那一轮重新跟到收尾。

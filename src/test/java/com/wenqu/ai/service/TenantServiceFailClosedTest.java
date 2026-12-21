@@ -1,19 +1,20 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.common.TenantResolutionException;
-import com.wenqu.ai.mapper.TenantMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.User;
-import com.wenqu.ai.startup.RbacSeedRunner;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.common.TenantResolutionException;
+import com.wenqu.ai.mapper.TenantMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.User;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.service.tenant.TenantService;
+import com.wenqu.ai.startup.RbacSeedRunner;
 
 class TenantServiceFailClosedTest {
 

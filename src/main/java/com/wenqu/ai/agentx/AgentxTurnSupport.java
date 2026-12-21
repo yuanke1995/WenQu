@@ -1,18 +1,18 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.MessageWrite;
+import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxMode;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.skill.SkillStatsStore;
 import io.agentscope.core.session.SessionEvent;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

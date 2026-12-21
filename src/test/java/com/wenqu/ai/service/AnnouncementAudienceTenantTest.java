@@ -1,24 +1,24 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.mapper.AnnouncementMapper;
-import com.wenqu.ai.mapper.AnnouncementReadMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.Announcement;
-import com.wenqu.ai.util.TenantContext;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Set;
-
+import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.mapper.AnnouncementMapper;
+import com.wenqu.ai.mapper.AnnouncementReadMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.Announcement;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.service.org.AnnouncementService;
+import com.wenqu.ai.util.TenantContext;
 
 /**
  * 公告受众统计的租户口径回归：统计必须按<b>公告归属租户</b>走，且用平台视图跑

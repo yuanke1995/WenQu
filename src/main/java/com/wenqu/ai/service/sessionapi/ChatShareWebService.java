@@ -2,8 +2,8 @@ package com.wenqu.ai.service.sessionapi;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.SessionShareService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.chat.SessionShareService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionShareEnabledVo;
 import com.wenqu.ai.vo.session.SessionShareRecordVo;

@@ -1,12 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.project.EffectiveWorkspace;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
 
 /**
  * 建实例的最后一段（从 AgentscopeChatEngine 的 buildAgent 抽出）：记忆闸、总线、子智能体注册、
@@ -41,7 +41,7 @@ public class AgentxAgentFinalize {
                         List<WenquAgentxTools.SubagentTarget> subagentTargets, boolean teamActive,
                         com.wenqu.ai.agentx.team.WenquRedisMessageBus teamBus,
                         com.wenqu.ai.agentx.team.WenquTeamGateway teamGateway,
-                        com.wenqu.ai.service.EffectiveWorkspace ew) {
+                        EffectiveWorkspace ew) {
     }
 
     public HarnessAgent finalize(Input in) {
@@ -55,7 +55,7 @@ public class AgentxAgentFinalize {
         boolean teamActive = in.teamActive();
         com.wenqu.ai.agentx.team.WenquRedisMessageBus teamBus = in.teamBus();
         com.wenqu.ai.agentx.team.WenquTeamGateway teamGateway = in.teamGateway();
-        com.wenqu.ai.service.EffectiveWorkspace ew = in.ew();
+        EffectiveWorkspace ew = in.ew();
         memoryGate.apply(agentBuilder, cmd, hooks, auxModel);
         io.agentscope.harness.agent.DistributedStore distributedStore = infra.distributedStore();
         if (distributedStore != null){ agentBuilder.distributedStore(distributedStore); }

@@ -1,25 +1,13 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.GraphEntityMapper;
-import com.wenqu.ai.mapper.GraphTripleMapper;
-import com.wenqu.ai.vo.graph.GraphRepairVo;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.GraphEntity;
-import com.wenqu.ai.model.GraphTriple;
+import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
-import java.util.List;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -27,6 +15,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.GraphEntityMapper;
+import com.wenqu.ai.mapper.GraphTripleMapper;
+import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.model.GraphEntity;
+import com.wenqu.ai.model.GraphTriple;
+import com.wenqu.ai.service.knowledge.GraphDocMigration;
+import com.wenqu.ai.vo.graph.GraphRepairVo;
 
 /**
  * 文档跨库移动时图谱随迁（{@link GraphDocMigration#migrateDocGraph}）与存量修复

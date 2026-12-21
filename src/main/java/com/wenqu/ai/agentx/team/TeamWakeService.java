@@ -1,16 +1,17 @@
 package com.wenqu.ai.agentx.team;
 
-import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.SessionService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
+import com.wenqu.ai.service.chat.TurnSource;
+import com.wenqu.ai.service.session.SessionService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 团队消息的「唤醒承接器」：框架 {@code TeamsMiddleware} 把 mailbox 消息落进目标会话收件箱后，
@@ -76,7 +77,7 @@ public class TeamWakeService {
         // 开台与起跑必须在同一个任务里、并且紧挨着：在提交线程上开台的话，
         // 排队期间进页面的观众会拿到一份空快照然后干等；在这里开，快照里至少已经有这一轮的开头帧。
         liveFeed.open(sessionId);
-        com.wenqu.ai.service.CollectingSseEmitter sink = new com.wenqu.ai.service.CollectingSseEmitter();
+        CollectingSseEmitter sink = new CollectingSseEmitter();
         String ending = "这一轮已结束";
         try {
             r.accept(cmd, sink);
@@ -145,7 +146,7 @@ public class TeamWakeService {
                 // 审批卡与放行按「根会话」归集；成员轮本身仍是顶层轮（parentSessionId 为空），
                 // 通知/看门狗不该因为审批归集而被当成子轮静音。
                 .rootSessionId(root)
-                .source(com.wenqu.ai.service.TurnSource.TEAM)
+                .source(TurnSource.TEAM)
                 .build();
     }
 

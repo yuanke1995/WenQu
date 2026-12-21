@@ -7,7 +7,7 @@ import com.wenqu.ai.mapper.RoleMapper;
 import com.wenqu.ai.mapper.RoleMenuMapper;
 import com.wenqu.ai.model.Menu;
 import com.wenqu.ai.model.Role;
-import com.wenqu.ai.service.RoleService;
+import com.wenqu.ai.service.org.RoleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

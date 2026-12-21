@@ -2,7 +2,7 @@ package com.wenqu.ai.ssh;
 
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.executor.ExecutorService;
-import com.wenqu.ai.service.PresentArtifactTool;
+import com.wenqu.ai.service.agents.PresentArtifactTool;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;

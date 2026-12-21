@@ -1,18 +1,18 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.agent.permission.SandboxEnforcement;
-import com.wenqu.ai.agent.permission.SandboxMode;
-import com.wenqu.ai.agent.tool.ToolFamily;
-import io.agentscope.core.tool.AgentTool;
-import io.agentscope.core.tool.ToolBase;
-import io.agentscope.core.tool.ToolGroupScope;
-import io.agentscope.core.tool.Toolkit;
-
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.agent.permission.ExecutionPolicy;
+import com.wenqu.ai.agent.permission.SandboxEnforcement;
+import com.wenqu.ai.agent.permission.SandboxMode;
+import com.wenqu.ai.agent.tool.ToolFamily;
+import com.wenqu.ai.service.agents.ToolAssemblyService;
+import io.agentscope.core.tool.AgentTool;
+import io.agentscope.core.tool.ToolBase;
+import io.agentscope.core.tool.ToolGroupScope;
+import io.agentscope.core.tool.Toolkit;
 
 /**
  * 框架工具面的静态口径（从 {@link WenquAgentxTools} 抽出）：哪些族进组管理、哪些框架自带工具要纳入
@@ -131,7 +131,7 @@ final class AgentxToolSurface {
      * 不在名单里，由框架的 platform 白名单放行。
      */
     static io.agentscope.harness.agent.tools.ToolsConfig toolsConfig(
-            com.wenqu.ai.service.ToolAssemblyService toolAssembly,
+            ToolAssemblyService toolAssembly,
             com.wenqu.ai.agent.tool.ToolRegistry toolRegistry,
             com.wenqu.ai.model.Agent agent,
             com.wenqu.ai.agent.chat.ChatCommand cmd,

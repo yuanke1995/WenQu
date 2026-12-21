@@ -1,7 +1,7 @@
 package com.wenqu.ai.sandbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wenqu.ai.service.ArtifactService;
+import com.wenqu.ai.service.agents.ArtifactService;
 import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.artifact.ArtifactDeliveryRequest;

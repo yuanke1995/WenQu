@@ -2,9 +2,9 @@ package com.wenqu.ai.service.useradmin;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.UserSettingsRequest;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.ConnectivityProbeService;
-import com.wenqu.ai.service.UserConfigService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.ops.ConnectivityProbeService;
+import com.wenqu.ai.service.user.UserConfigService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import lombok.RequiredArgsConstructor;

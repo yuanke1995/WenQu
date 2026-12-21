@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx.turn;
 
 import com.wenqu.ai.dto.ChatRequest;
-import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.service.user.UserImageService;
 import io.agentscope.core.message.ImageBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.TextBlock;

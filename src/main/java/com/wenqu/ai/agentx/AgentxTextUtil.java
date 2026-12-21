@@ -1,9 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import java.nio.file.Path;
+import com.wenqu.ai.service.chat.TurnSource;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.nio.file.Path;
 
 /**
  * 引擎里的纯文本/时间小工具（从 AgentscopeChatEngine 抽出）。
@@ -100,7 +100,7 @@ public final class AgentxTextUtil {
     public static boolean interactiveTurn(com.wenqu.ai.agent.chat.ChatCommand cmd) {
         String src = cmd == null ? null : cmd.getSource();
         return src == null || src.isBlank()
-                || com.wenqu.ai.service.TurnSource.USER.equalsIgnoreCase(src)
-                || com.wenqu.ai.service.TurnSource.TEAM.equalsIgnoreCase(src);
+                || TurnSource.USER.equalsIgnoreCase(src)
+                || TurnSource.TEAM.equalsIgnoreCase(src);
     }
 }

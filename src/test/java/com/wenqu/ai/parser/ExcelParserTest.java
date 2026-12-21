@@ -1,7 +1,7 @@
 package com.wenqu.ai.parser;
 
 import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.model.Chunk;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;

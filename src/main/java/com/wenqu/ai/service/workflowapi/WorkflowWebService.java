@@ -25,7 +25,7 @@ import com.wenqu.ai.vo.workflow.WorkflowUnpublishVo;
 import com.wenqu.ai.vo.workflow.WorkflowValidateVo;
 import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
 import com.wenqu.ai.vo.workflow.WorkflowVo;
-import com.wenqu.ai.service.WorkflowService;
+import com.wenqu.ai.service.workflow.WorkflowService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;

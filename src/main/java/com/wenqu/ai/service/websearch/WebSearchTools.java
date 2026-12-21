@@ -1,24 +1,24 @@
 package com.wenqu.ai.service.websearch;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.HybridRetrievalService;
-import com.wenqu.ai.service.RerankService;
-import com.wenqu.ai.service.RetrievalGate;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.tool.annotation.Tool;
-import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import com.wenqu.ai.agentx.WenquAgentxTools;
 import java.util.Set;
-import com.wenqu.ai.service.WebPageFetcher;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.agentx.WenquAgentxTools;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.retrieval.RetrievalGate;
+import com.wenqu.ai.service.retrieval.WebBodyExtractor;
+import com.wenqu.ai.service.retrieval.WebPageFetcher;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 联网搜索工具（Function Calling / Tool Calling）。
@@ -184,7 +184,7 @@ public class WebSearchTools {
 
     public WebSearchTools(WebSearchService webSearchService, ConfigService configService,
                           RerankService rerankService,
-                          com.wenqu.ai.service.WebPageFetcher webPageFetcher) {
+                          WebPageFetcher webPageFetcher) {
         this.webSearchService = webSearchService;
         this.configService = configService;
         this.rerankService = rerankService;
@@ -442,7 +442,7 @@ public class WebSearchTools {
             return "已达到本轮联网工具次数上限，不再抓取网页。请基于已有信息直接给出最终回答，"
                     + "并如实说明这部分内容未经过联网核实。";
         }
-        com.wenqu.ai.service.WebPageFetcher.FetchResult page;
+        WebPageFetcher.FetchResult page;
         try {
             page = webPageFetcher.fetchPage(uri);
         } catch (com.wenqu.ai.common.BizException e) {
@@ -452,7 +452,7 @@ public class WebSearchTools {
             return "网页抓取失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
                     + "（不要编造网页内容，可稍后重试）";
         }
-        String body = com.wenqu.ai.service.WebBodyExtractor.extract(page.bytes());
+        String body = WebBodyExtractor.extract(page.bytes());
         if (body.isBlank()) {
             return "该网页没有可提取的正文（链接：" + page.uri() + "）。请如实说明，不要编造内容。";
         }

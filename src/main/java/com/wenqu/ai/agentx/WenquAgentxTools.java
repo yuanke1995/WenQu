@@ -11,11 +11,12 @@ import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.context.RetrievalScopeService;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.AgentService;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.ImageUrlSigner;
-import com.wenqu.ai.service.KnowledgeRetrievalTool;
-import com.wenqu.ai.service.RerankService;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.util.RequestUser;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
@@ -55,37 +56,37 @@ public class WenquAgentxTools {
     private final ChatRunRuntime runtime;
     private final ConfigService configService;
     private final RerankService rerankService;
-    private final com.wenqu.ai.service.KbRetrievalParamService kbRetrievalParams;
+    private final KbRetrievalParamService kbRetrievalParams;
     private final ImageUrlSigner imageUrlSigner;
-    private final com.wenqu.ai.service.ToolAssemblyService toolAssembly;
+    private final com.wenqu.ai.service.agents.ToolAssemblyService toolAssembly;
     private final com.wenqu.ai.agent.tool.ToolRegistry toolRegistry;
-    private final com.wenqu.ai.service.TodoService todoService;
+    private final com.wenqu.ai.service.agents.TodoService todoService;
     /** 清单的存储桥：问渠只出护栏与呈现，实际落盘写进框架 AgentState（见 {@link TodoBridge}） */
-    private final com.wenqu.ai.service.TodoBridge todoBridge;
+    private final com.wenqu.ai.service.agents.TodoBridge todoBridge;
     /** 任务清单写入器（框架 state → 会话表 → 账本 → 前端帧一条写链） */
     private final AgentxTodoWriter todoWriter;
     /** 工具调用的本轮落点（沙盒四项 + 基础会话/清单） */
     private final AgentxToolContexts toolContexts;
     /** @ 提及的派遣指令与派遣判据 */
     private final AgentxDispatchDirective dispatchDirective = new AgentxDispatchDirective();
-    private final com.wenqu.ai.service.ToolSpillService toolSpillService;
-    private final com.wenqu.ai.service.SessionEventService sessionEventService;
+    private final com.wenqu.ai.service.agents.ToolSpillService toolSpillService;
+    private final com.wenqu.ai.service.session.SessionEventService sessionEventService;
     /** 会话级权限档位（工作区会话的「仅可查看 / 工作区内修改 / 完全权限」选择器存在 c_ai_session） */
-    private final com.wenqu.ai.service.SessionService sessionService;
+    private final com.wenqu.ai.service.session.SessionService sessionService;
     private final com.wenqu.ai.agent.subagent.SubAgentConsultService consultService;
     private final com.wenqu.ai.agent.subagent.SubAgentBranchRuntime branchRuntime;
     private final com.wenqu.ai.agent.runcode.RunCodeSubCallRuntime subCall;
     /** 引用来源的文件名兜底查询：工具首命中的文档不在主检索映射里，靠它按 docId 补查（见 {@link #newPool}）。 */
-    private final com.wenqu.ai.service.DocumentMetaCache documentMetaCache;
-    private final com.wenqu.ai.service.SourceTypeResolver sourceTypeResolver;
+    private final com.wenqu.ai.service.document.DocumentMetaCache documentMetaCache;
+    private final com.wenqu.ai.service.document.SourceTypeResolver sourceTypeResolver;
     /** 本机浏览器：目标轮收尾时把 headed 窗口收掉（用户桌面上真实存在的窗口，不能一直挂着）。 */
-    private final com.wenqu.ai.service.LocalBrowserTools localBrowserTools;
+    private final com.wenqu.ai.service.agents.LocalBrowserTools localBrowserTools;
     /** 工作流工具的发布态指纹（常驻实例键需要，workflowTools 只存 id 不存版本）。 */
     private final com.wenqu.ai.service.workflowtool.WorkflowToolService workflowToolService;
     /** 根会话级工具放行（「本次会话都允许」跨子助手/团队成员生效）。 */
     private final SessionToolGrants sessionToolGrants;
     /** 运行总线：分支正文上翻要 tap 子会话的帧流（null=关闭该能力，行为回到只有「步骤」上翻）。 */
-    private final com.wenqu.ai.service.ChatRunBus chatRunBus;
+    private final com.wenqu.ai.service.chat.ChatRunBus chatRunBus;
     /** 后台轮直播台：分支起跑时开台，父轮据此拿到子轮逐字正文（null=不直播）。 */
     private volatile com.wenqu.ai.agentx.team.TeamMemberLiveFeed liveFeed;
     /**
@@ -96,24 +97,24 @@ public class WenquAgentxTools {
 
     public WenquAgentxTools(KnowledgeRetrievalTool knowledgeRetrieval, RetrievalScopeService retrievalScope,
                             AgentService agentService, ChatRunRuntime runtime, ConfigService configService,
-                            RerankService rerankService, com.wenqu.ai.service.KbRetrievalParamService kbRetrievalParams,
+                            RerankService rerankService, KbRetrievalParamService kbRetrievalParams,
                             ImageUrlSigner imageUrlSigner,
-                            com.wenqu.ai.service.ToolAssemblyService toolAssembly,
+                            com.wenqu.ai.service.agents.ToolAssemblyService toolAssembly,
                             com.wenqu.ai.agent.tool.ToolRegistry toolRegistry,
-                            com.wenqu.ai.service.TodoService todoService,
-                            com.wenqu.ai.service.TodoBridge todoBridge,
-                            com.wenqu.ai.service.ToolSpillService toolSpillService,
-                            com.wenqu.ai.service.SessionEventService sessionEventService,
-                               com.wenqu.ai.service.SessionService sessionService,
+                            com.wenqu.ai.service.agents.TodoService todoService,
+                            com.wenqu.ai.service.agents.TodoBridge todoBridge,
+                            com.wenqu.ai.service.agents.ToolSpillService toolSpillService,
+                            com.wenqu.ai.service.session.SessionEventService sessionEventService,
+                               com.wenqu.ai.service.session.SessionService sessionService,
                             com.wenqu.ai.agent.subagent.SubAgentConsultService consultService,
                             com.wenqu.ai.agent.subagent.SubAgentBranchRuntime branchRuntime,
                             com.wenqu.ai.agent.runcode.RunCodeSubCallRuntime subCall,
-                            com.wenqu.ai.service.DocumentMetaCache documentMetaCache,
-                            com.wenqu.ai.service.SourceTypeResolver sourceTypeResolver,
-                            com.wenqu.ai.service.LocalBrowserTools localBrowserTools,
+                            com.wenqu.ai.service.document.DocumentMetaCache documentMetaCache,
+                            com.wenqu.ai.service.document.SourceTypeResolver sourceTypeResolver,
+                            com.wenqu.ai.service.agents.LocalBrowserTools localBrowserTools,
                              com.wenqu.ai.service.workflowtool.WorkflowToolService workflowToolService,
                              SessionToolGrants sessionToolGrants,
-                             com.wenqu.ai.service.ChatRunBus chatRunBus) {
+                             com.wenqu.ai.service.chat.ChatRunBus chatRunBus) {
         this.knowledgeRetrieval = knowledgeRetrieval;
         this.retrievalScope = retrievalScope;
         this.agentService = agentService;
@@ -397,7 +398,7 @@ public class WenquAgentxTools {
                     grantScope, name -> Map.of());
         }
         boolean runCodeMounted = rawCallbacks.stream().anyMatch(cb -> cb.getToolDefinition() != null
-                && com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(cb.getToolDefinition().name()));
+                && com.wenqu.ai.service.sandbox.SandboxTools.RUN_CODE_TOOL_NAME.equals(cb.getToolDefinition().name()));
         slot.bindSurface(new AgentxTurnSlot.Surface(List.copyOf(rawCallbacks), java.util.Set.copyOf(mcpToolNames),
                 runCodeMounted));
         return holders;
@@ -1089,7 +1090,7 @@ public class WenquAgentxTools {
     }
 
     /** 任务清单写入器（实现见 {@link AgentxTodoWriter}）。 */
-    private com.wenqu.ai.service.TodoService.WriteFn todoWriter(com.wenqu.ai.engine.RunChannel channel,
+    private com.wenqu.ai.service.agents.TodoService.WriteFn todoWriter(com.wenqu.ai.engine.RunChannel channel,
                                                                  TurnHooks hooks) {
         return todoWriter.of(channel, hooks);
     }

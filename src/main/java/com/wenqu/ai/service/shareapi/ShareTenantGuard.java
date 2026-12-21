@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.shareapi;
 
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.TenantService;
+import com.wenqu.ai.service.tenant.TenantService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;

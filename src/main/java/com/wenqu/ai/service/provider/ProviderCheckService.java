@@ -2,8 +2,7 @@ package com.wenqu.ai.service.provider;
 
 import com.wenqu.ai.dto.ProviderBatchRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ProviderVerifyService;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.provider.ProviderVerifyVo;
 import lombok.RequiredArgsConstructor;

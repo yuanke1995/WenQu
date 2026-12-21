@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SandboxFenceContractTest {
 
     private static final Path SERVICE = Path.of("src", "main", "java", "com", "wenqu", "ai",
-            "service", "SandboxService.java");
+            "service", "sandbox", "SandboxService.java");
     private static final Path FS = Path.of("src", "main", "java", "com", "wenqu", "ai",
             "sandbox", "ProvisionerSandboxFilesystem.java");
     private static final Path BACKEND = Path.of("src", "main", "java", "com", "wenqu", "ai",

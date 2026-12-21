@@ -1,6 +1,6 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.ReplicaCoordination;
+import com.wenqu.ai.service.session.ReplicaCoordination;
 import com.wenqu.ai.util.RedisUtil;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;

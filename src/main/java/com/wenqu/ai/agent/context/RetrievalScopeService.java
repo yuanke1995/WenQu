@@ -2,17 +2,17 @@ package com.wenqu.ai.agent.context;
 
 // [保留] 问渠检索 / 上下文个性化 —— 框架引擎与共享服务仍依赖，勿删。
 
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.service.KnowledgeBaseService;
-import com.wenqu.ai.service.KnowledgeRetrievalTool;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.retrieval.RetrievalFilter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 本轮检索范围的解析。
@@ -55,7 +55,7 @@ public class RetrievalScopeService {
      * <p>读取期非法 JSON 记 ERROR 并按「无此条件」处理：坏数据不能把该助手的检索整条打死，
      * 但也不能静默当成用户想要的条件——错误日志供管理侧发现。
      */
-    private com.wenqu.ai.service.RetrievalFilter filterOf(Agent agent, Set<String> docIds) {
+    private RetrievalFilter filterOf(Agent agent, Set<String> docIds) {
         Set<String> tags = tagFilterOf(agent);
         Set<String> fileTypes = null;
         java.time.LocalDateTime updatedAfter = null;
@@ -82,7 +82,7 @@ public class RetrievalScopeService {
                 log.error("[KB] 智能体检索文档条件不是有效 JSON（本轮按无此条件处理）: {}", e.getMessage());
             }
         }
-        return new com.wenqu.ai.service.RetrievalFilter(null, docIds, tags, fileTypes, updatedAfter, null, null);
+        return new RetrievalFilter(null, docIds, tags, fileTypes, updatedAfter, null, null);
     }
 
     /** 智能体级标签收窄（knowledgeTags 逗号分隔）：空=不过滤。文档打标见 c_ai_document.tags */

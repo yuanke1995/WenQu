@@ -2,9 +2,8 @@ package com.wenqu.ai.service.document;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.DocumentService;
-import com.wenqu.ai.service.KbVectorStoreRegistry;
-import com.wenqu.ai.service.KnowledgeBaseService;
+import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.vo.document.DocumentHealthVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

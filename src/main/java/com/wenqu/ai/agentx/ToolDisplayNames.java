@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.tool.ToolRegistry;
-import com.wenqu.ai.service.McpToolLabelService;
+import com.wenqu.ai.service.mcp.McpToolLabelService;
 
 import java.util.Map;
 

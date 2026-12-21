@@ -8,7 +8,7 @@ import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.service.KnowledgeBaseService;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.startup.ManualSeedService;
 import com.wenqu.ai.vo.document.ManualContentVo;
 import com.wenqu.ai.vo.document.ManualDocVo;

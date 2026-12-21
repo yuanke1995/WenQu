@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * 工作流凭据（第 3 期）：http 节点里以 {@code {{credential:名称}}} 引用，避免把密钥明文写进 DSL。
  * <p>
  * 个人资产（不共享，隔离完全靠 {@code uid}）；{@code value} 以 RSA 密文落库
- * （复用 {@link com.wenqu.ai.service.ConfigCryptoService}），出参一律脱敏为 {@code ****后4位}。
+ * （复用 {@link com.wenqu.ai.service.config.ConfigCryptoService}），出参一律脱敏为 {@code ****后4位}。
  * 明文只在节点执行瞬间解密，不进 state / trace / 日志。
  *
  * @author yuanke

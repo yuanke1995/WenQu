@@ -1,10 +1,8 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.service.DocumentMetaCache;
-import com.wenqu.ai.service.HybridRetrievalService;
-import com.wenqu.ai.service.KbRetrievalParamService;
-import com.wenqu.ai.service.KnowledgeBaseService;
-import com.wenqu.ai.service.RerankService;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

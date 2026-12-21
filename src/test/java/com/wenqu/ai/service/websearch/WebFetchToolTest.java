@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.websearch;
 
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.WebPageFetcher;
+import com.wenqu.ai.service.retrieval.WebPageFetcher;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;

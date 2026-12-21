@@ -9,7 +9,7 @@ import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.UserMcp;
-import com.wenqu.ai.service.AgentService;
+import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -32,7 +32,7 @@ import java.util.UUID;
  * <p><b>智能体为什么是全局单行</b>：网页操作助手是平台能力而不是租户资产，只有一份配置，
  * 各租户看到的是同一个 id、同一份提示词与工具绑定。行落在保留租户
  * {@link AgentService#PLATFORM_TENANT} 里（不登记进 {@code c_ai_tenant}），普通租户的查询
- * 带着自己的 {@code tenant_id} 谓词，天然看不到它；读取侧由 {@link com.wenqu.ai.service.PlatformAgentLookup}
+ * 带着自己的 {@code tenant_id} 谓词，天然看不到它；读取侧由 {@link com.wenqu.ai.service.agents.PlatformAgentLookup}
  * 按固定 id 补取。存量环境里按租户播过的旧行由 {@link #migrateLegacyTenantAgents} 幂等迁移掉。
  *
  * <p><b>为什么用固定主键而不是「按名字查有没有」</b>：名字是可以被管理员改的（改完按名字查会再播一行），

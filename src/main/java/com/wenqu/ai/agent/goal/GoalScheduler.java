@@ -1,7 +1,7 @@
 package com.wenqu.ai.agent.goal;
 
 import com.wenqu.ai.model.Goal;
-import com.wenqu.ai.service.GoalService;
+import com.wenqu.ai.service.goal.GoalService;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

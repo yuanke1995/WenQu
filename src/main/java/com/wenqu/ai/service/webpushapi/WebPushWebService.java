@@ -5,7 +5,7 @@ import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.WebPushSubscribeRequest;
 import com.wenqu.ai.dto.WebPushUnsubscribeRequest;
-import com.wenqu.ai.service.WebPushNotifier;
+import com.wenqu.ai.service.ops.WebPushNotifier;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.notify.WebPushConfigVo;
 import com.wenqu.ai.vo.notify.WebPushKeysVo;

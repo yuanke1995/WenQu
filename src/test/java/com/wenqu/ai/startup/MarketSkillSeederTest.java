@@ -1,6 +1,6 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.MarketOfficialSeeder;
+import com.wenqu.ai.service.market.MarketOfficialSeeder;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
 

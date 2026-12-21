@@ -1,8 +1,8 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.SandboxService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import com.wenqu.ai.service.session.SessionService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

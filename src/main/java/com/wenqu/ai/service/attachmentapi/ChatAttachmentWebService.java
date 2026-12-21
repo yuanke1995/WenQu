@@ -2,8 +2,8 @@ package com.wenqu.ai.service.attachmentapi;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ChatUploadService;
-import com.wenqu.ai.service.RateLimitService;
+import com.wenqu.ai.service.chat.ChatUploadService;
+import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.chat.ChatLiveAttachmentsVo;

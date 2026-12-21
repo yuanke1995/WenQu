@@ -5,7 +5,7 @@ import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.agent.tool.ToolMountContext;
-import com.wenqu.ai.service.BrowserTools;
+import com.wenqu.ai.service.agents.BrowserTools;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>替换原 {@code LocalBrowserToolProvider}（localBrowser*）与平台 MCP 直接挂出的 browser_*：
  * 两者在这里合流，模型永远只看到这一套工具，避免「两套浏览器给两种结论」。执行位置有四种
- * （本机有头/无头、云端、离线不可用），由 {@link com.wenqu.ai.service.BrowserModeResolver} 唯一裁决。
+ * （本机有头/无头、云端、离线不可用），由 {@link com.wenqu.ai.service.agents.BrowserModeResolver} 唯一裁决。
  * 离线且要求本机时仍挂这套工具，但调用返回明确的不可用提示（fail-loud，不静默降级）。
  *
  * @author yuanke

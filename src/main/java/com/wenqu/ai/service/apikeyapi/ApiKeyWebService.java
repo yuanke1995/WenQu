@@ -8,7 +8,7 @@ import com.wenqu.ai.dto.ApiKeyUpdateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.UsageLogMapper;
 import com.wenqu.ai.openapi.OpenApiRegistry;
-import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.openapi.OpenApiFunnelService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;

@@ -2,7 +2,7 @@ package com.wenqu.ai.parser;
 
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Chunk;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

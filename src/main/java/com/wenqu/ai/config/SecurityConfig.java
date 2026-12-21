@@ -14,8 +14,8 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import com.wenqu.ai.service.ApiKeyService;
-import com.wenqu.ai.service.RoleService;
+import com.wenqu.ai.service.auth.ApiKeyService;
+import com.wenqu.ai.service.org.RoleService;
 
 /**
  * 内部鉴权拦截器：三层控制
@@ -24,7 +24,7 @@ import com.wenqu.ai.service.RoleService;
  *   <li>登录门禁：除登录引导端点、游客分享、租户申请与沙盒回调外须持有效登录令牌</li>
  *   <li>权限模型（RBAC）：白名单只放显式公开通道；其余端点按「端点 → 授权点 → 角色绑定」
  *       判定，管理员级角色展开为全量 allow（仍受 deny 约束），未授权 403 fail-closed
- *       （判定见 {@link com.wenqu.ai.service.RoleService}）</li>
+ *       （判定见 {@link com.wenqu.ai.service.org.RoleService}）</li>
  * </ol>
  * <p>登录鉴权由 {@link UserContextInterceptor} 解析 Authorization: Bearer JWT 完成；
  * 除登录引导端点（login/first-run/initialize/logout）等公开通道外均需有效登录令牌。

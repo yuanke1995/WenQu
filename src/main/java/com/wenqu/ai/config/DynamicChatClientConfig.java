@@ -1,6 +1,6 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.DynamicOpenAiChatModel;
+import com.wenqu.ai.service.openai.DynamicOpenAiChatModel;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.ToolCallAdvisor;
 import org.springframework.ai.model.tool.ToolCallingManager;

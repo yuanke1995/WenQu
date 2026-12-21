@@ -2,7 +2,7 @@ package com.wenqu.ai.config;
 
 import com.wenqu.ai.openapi.OpenApiRegistry;
 import com.wenqu.ai.openapi.RequestIdFilter;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

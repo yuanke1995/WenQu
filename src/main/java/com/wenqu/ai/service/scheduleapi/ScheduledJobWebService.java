@@ -3,7 +3,7 @@ package com.wenqu.ai.service.scheduleapi;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduledJobRequest;
-import com.wenqu.ai.service.ScheduledJobService;
+import com.wenqu.ai.service.ops.ScheduledJobService;
 import com.wenqu.ai.util.BatchResults;
 import com.wenqu.ai.vo.common.BatchFailureVo;
 import com.wenqu.ai.vo.common.BatchResultVo;

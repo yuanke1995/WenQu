@@ -80,7 +80,7 @@ public class Session {
      * team=智能体团队的持久成员会话（可恢复、可被消息唤醒，不进普通会话列表）。
      * <p>temp 必须与用户会话分开：它挂在<b>真实用户</b>名下（分支要按调用者的权限跑检索、
      * 产物也要收养进父会话），但它是平台自己派出来的一轮，不是用户开的对话。
-     * 见 {@link com.wenqu.ai.service.SessionService#KIND_TEMP} 与 {@link com.wenqu.ai.service.SessionService#KIND_TEAM}。
+     * 见 {@link com.wenqu.ai.service.session.SessionService#KIND_TEMP} 与 {@link com.wenqu.ai.service.session.SessionService#KIND_TEAM}。
      */
     private String kind;
 
@@ -128,7 +128,7 @@ public class Session {
     /**
      * <b>已钉住的本机工作区绑定</b>：{@code local}=本机会话目录，NULL=还没钉住。
      * <p><b>这里不存 {@code cloud}</b>：{@code cloud} 是每轮由执行器在线状态派生的瞬时后端
-     * （见 {@link com.wenqu.ai.service.SessionWorkspaceService#resolve}），执行器离线只是本轮回退，
+     * （见 {@link com.wenqu.ai.service.session.SessionWorkspaceService#resolve}），执行器离线只是本轮回退，
      * 不是改绑。落库 cloud / 清空 wsRoot 会让改名后的会话在新目录里找不到旧文件
      * （目录名含标题 slug，见 {@code dirNameOf}）。
      * <p>显式工作区（用户建的 selectable）不看这一列，仍走工作区自己的执行器目录。

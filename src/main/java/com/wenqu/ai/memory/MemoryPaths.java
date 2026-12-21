@@ -1,7 +1,7 @@
 package com.wenqu.ai.memory;
 
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.util.RequestUser;
 
 import java.nio.file.Path;

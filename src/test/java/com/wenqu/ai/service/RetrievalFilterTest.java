@@ -1,15 +1,14 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.AiDocument;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.service.retrieval.RetrievalFilter;
 
 /**
  * 检索元数据过滤判定核单测：空集合语义、标签归一、类型大小写、时间边界、手动块剔除。

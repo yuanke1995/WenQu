@@ -1,12 +1,12 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.GoalService;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Set;
-import java.util.concurrent.ExecutorService;
 
 /**
  * 起「续跑跟随」（从 AgentscopeChatEngine 抽出）：抢跟随位、占槽位、在单线程池里跑完跟随循环，
@@ -32,7 +32,7 @@ public class AgentxResumeStarter {
     public interface FollowFn {
         void accept(AgentSession session, com.wenqu.ai.agent.chat.ChatCommand cmd,
                     com.wenqu.ai.engine.RunChannel channel, WenquSourcePool pool,
-                    com.wenqu.ai.service.ModelRegistryService.ModelRoute route,
+                    ModelRegistryService.ModelRoute route,
                     WenquAgentxTools.TurnHooks hooks, String turnId, int historyBefore, long startCursor,
                     String userMessageId, AgentSession.Task current, AgentxTurnRecording recording,
                     long startedAt, long prepMs, int contextWindow, boolean recovered);

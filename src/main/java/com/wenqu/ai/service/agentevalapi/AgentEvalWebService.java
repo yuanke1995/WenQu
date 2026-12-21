@@ -9,7 +9,7 @@ import com.wenqu.ai.dto.AgentEvalRunRequest;
 import com.wenqu.ai.dto.AgentEvalSuiteRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.AgentEvalRun;
-import com.wenqu.ai.service.AgentEvalService;
+import com.wenqu.ai.service.eval.AgentEvalService;
 import com.wenqu.ai.vo.agenteval.AgentEvalBaselineVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalCancelVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalCaseMutationVo;

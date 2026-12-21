@@ -1,13 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.KnowledgeBaseMapper;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.KnowledgeBase;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,11 +10,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
+import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.service.document.DocumentService;
+import com.wenqu.ai.service.knowledge.KbArchiveExpander;
+import com.wenqu.ai.service.knowledge.KbTransferService;
+import com.wenqu.ai.service.ops.AuditService;
 
 /**
  * 导出侧「只出纯文件」口径：包内就是各文档源文件本身，平铺根目录、按原名，不带 manifest。

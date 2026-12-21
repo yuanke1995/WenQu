@@ -5,10 +5,7 @@ import com.wenqu.ai.dto.TenantApplyRequest;
 import com.wenqu.ai.dto.TenantApproveRequest;
 import com.wenqu.ai.dto.TenantDeliverRequest;
 import com.wenqu.ai.dto.TenantRejectRequest;
-import com.wenqu.ai.service.RateLimitService;
-import com.wenqu.ai.service.TenantMaterialService;
-import com.wenqu.ai.service.TenantRequestService;
-import com.wenqu.ai.service.TenantRequestService.ApplyReq;
+import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.tenant.TenantApplyResultVo;
 import com.wenqu.ai.vo.tenant.TenantApproveResultVo;
@@ -25,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import com.wenqu.ai.service.tenant.TenantRequestService.ApplyReq;
 
 /**
  * 租户开通申请链路：公开申请/进度/重提预填、平台待审数/清单/批准/驳回/送达、申请材料上传。

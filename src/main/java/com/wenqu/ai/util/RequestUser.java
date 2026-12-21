@@ -1,6 +1,7 @@
 package com.wenqu.ai.util;
 
 import java.util.List;
+import com.wenqu.ai.service.user.UserRoleService;
 
 /**
  * 当前请求用户透传（ThreadLocal）。
@@ -40,7 +41,7 @@ public final class RequestUser {
         String u = (uid == null || uid.isBlank()) ? SYSTEM : uid;
         this.uid = u;
         this.departmentId = departmentId;
-        List<String> rs = com.wenqu.ai.service.UserRoleService.distinct(roles);
+        List<String> rs = UserRoleService.distinct(roles);
         if (SYSTEM.equals(u)){ rs = List.of(); }
         else if (rs.isEmpty()){ rs = List.of("user"); }
         this.roles = rs;

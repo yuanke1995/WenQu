@@ -4,7 +4,7 @@ import com.wenqu.ai.agent.tool.SideEffect;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
-import com.wenqu.ai.service.ConversationSearchTools;
+import com.wenqu.ai.service.knowledge.ConversationSearchTools;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 

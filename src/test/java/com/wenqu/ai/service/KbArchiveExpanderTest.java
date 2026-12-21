@@ -1,19 +1,18 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.parser.DocumentParser;
-import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockMultipartFile;
-
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.parser.DocumentParser;
+import com.wenqu.ai.service.knowledge.KbArchiveExpander;
 
 /**
  * 导入来源展开：散文件 / 任意 zip / 问渠导出包三条路各走一遍，

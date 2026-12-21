@@ -5,7 +5,7 @@ import com.wenqu.ai.mapper.AgentBindingMapper;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentBinding;
-import com.wenqu.ai.service.AgentBindingCodec;
+import com.wenqu.ai.service.agents.AgentBindingCodec;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

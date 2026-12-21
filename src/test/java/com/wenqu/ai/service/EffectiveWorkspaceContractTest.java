@@ -1,19 +1,23 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
-import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import org.junit.jupiter.api.Test;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import com.wenqu.ai.service.session.SessionWorkspaceService;
 
 /**
  * EffectiveWorkspace 是工作目录的唯一真相源：key 必须覆盖全部影响 build 期的字段，

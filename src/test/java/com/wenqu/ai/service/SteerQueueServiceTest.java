@@ -1,15 +1,10 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.mapper.SteerItemMapper;
-import com.wenqu.ai.model.SteerItem;
+import java.util.List;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -18,6 +13,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.mapper.SteerItemMapper;
+import com.wenqu.ai.model.SteerItem;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.chat.SteerQueueService;
+import com.wenqu.ai.service.session.SessionService;
 
 /**
  * 插话待发队列：drain 只在「有活轮」时消费，失败退回排队，收据回写。

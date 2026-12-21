@@ -1,5 +1,16 @@
 package com.wenqu.ai.service;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.config.DeploymentGuard;
@@ -8,19 +19,10 @@ import com.wenqu.ai.mapper.MenuMapper;
 import com.wenqu.ai.mapper.RoleMenuMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.Menu;
-import org.apache.ibatis.builder.MapperBuilderAssistant;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.service.org.MenuService;
+import com.wenqu.ai.service.org.RoleService;
+import com.wenqu.ai.service.user.UserRoleService;
 
 /**
  * 菜单数据源必须与部署档位一致：standard 档不下发企业面菜单，也不让它在菜单管理页出现

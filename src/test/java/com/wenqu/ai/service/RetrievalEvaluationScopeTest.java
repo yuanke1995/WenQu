@@ -1,20 +1,27 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.client.ChatClient;
-
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.mapper.MessageMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.eval.RetrievalEvalCatalogService;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.retrieval.FollowUpQueryRewriter;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.QuerySplitter;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.user.UserRoleService;
 
 class RetrievalEvaluationScopeTest {
 

@@ -1,6 +1,6 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.service.SessionProcService;
+import com.wenqu.ai.service.session.SessionProcService;
 import com.wenqu.ai.vo.session.SessionProcKillVo;
 import com.wenqu.ai.vo.session.SessionProcListVo;
 import com.wenqu.ai.vo.session.SessionProcLiveVo;

@@ -2,7 +2,7 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.service.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import org.springframework.ai.tool.ToolCallback;
 
 import java.util.List;

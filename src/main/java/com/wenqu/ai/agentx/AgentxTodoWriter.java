@@ -2,9 +2,9 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.SessionEventService;
-import com.wenqu.ai.service.TodoBridge;
-import com.wenqu.ai.service.TodoService;
+import com.wenqu.ai.service.session.SessionEventService;
+import com.wenqu.ai.service.agents.TodoBridge;
+import com.wenqu.ai.service.agents.TodoService;
 
 /**
  * 任务清单写入器（从 {@link WenquAgentxTools} 抽出的 {@code todoWriter}）。

@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.SseRunEventChannel;
-import com.wenqu.ai.service.CollectingSseEmitter;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.RequiredArgsConstructor;
 
 /**

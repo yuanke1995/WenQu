@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * 文档解析任务（持久化队列的一行）。
  * <p>
  * 上传只做「登记」：落盘 + 建文档记录 + 插一行本表，随即返回；
- * 真正的解析由 {@link com.wenqu.ai.service.ParseQueueService} 定时扫描抢占后执行。
+ * 真正的解析由 {@link com.wenqu.ai.service.document.ParseQueueService} 定时扫描抢占后执行。
  * 任务持久化而不是丢进内存线程池，目的是队列拥塞时**不丢任务**。
  * <p>
  * 状态机：queued(0) ──抢占──▶ running(1) ──成功/终态──▶ succeeded(2) / dead(4)

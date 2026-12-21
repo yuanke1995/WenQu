@@ -1,14 +1,11 @@
 package com.wenqu.ai.service;
 
+import java.util.Map;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.ai.chat.model.ToolContext;
-
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -18,6 +15,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.ai.chat.model.ToolContext;
+import com.wenqu.ai.service.agents.BrowserModeResolver;
+import com.wenqu.ai.service.agents.BrowserSnapshotStore;
+import com.wenqu.ai.service.agents.BrowserTools;
+import com.wenqu.ai.service.agents.LocalBrowserTools;
+import com.wenqu.ai.service.agents.PresentArtifactTool;
+import com.wenqu.ai.service.mcp.McpClientService;
 
 /**
  * 统一浏览器工具的三路分派：本机有头/无头、云端、离线明确失败。

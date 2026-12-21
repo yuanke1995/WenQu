@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.openapi;
 
 import com.wenqu.ai.mapper.OpenApiCallStatMapper;
-import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

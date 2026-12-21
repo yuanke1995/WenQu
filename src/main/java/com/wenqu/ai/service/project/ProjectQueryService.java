@@ -2,9 +2,6 @@ package com.wenqu.ai.service.project;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Project;
-import com.wenqu.ai.service.ProjectFileService;
-import com.wenqu.ai.service.ProjectItemService;
-import com.wenqu.ai.service.ProjectService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.project.ProjectFileContentVo;
 import com.wenqu.ai.vo.project.ProjectFileListVo;

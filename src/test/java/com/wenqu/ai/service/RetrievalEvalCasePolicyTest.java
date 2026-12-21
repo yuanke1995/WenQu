@@ -1,10 +1,10 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.RetrievalEvalCase;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import com.wenqu.ai.model.RetrievalEvalCase;
+import com.wenqu.ai.service.eval.RetrievalEvalCasePolicy;
 
 class RetrievalEvalCasePolicyTest {
 

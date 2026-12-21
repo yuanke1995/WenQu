@@ -1,18 +1,20 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.KnowledgeBaseMapper;
-import com.wenqu.ai.mapper.ParseTaskMapper;
-import com.wenqu.ai.parser.ocr.OcrEngineGate;
-import org.junit.jupiter.api.Test;
-
 import java.lang.reflect.Method;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
+import com.wenqu.ai.mapper.ParseTaskMapper;
+import com.wenqu.ai.parser.ocr.OcrEngineGate;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.document.DocumentService;
+import com.wenqu.ai.service.document.ParseQueueService;
+import com.wenqu.ai.service.org.NotificationService;
 
 /**
  * 并发闸热调整的回归测试。

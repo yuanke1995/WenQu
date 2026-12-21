@@ -1,8 +1,8 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.TurnNotifyService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.chat.TurnNotifyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

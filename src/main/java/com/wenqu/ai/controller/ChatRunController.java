@@ -5,7 +5,7 @@ import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.dto.ChatStopRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.service.ChatTurnLauncher;
+import com.wenqu.ai.service.chat.ChatTurnLauncher;
 import com.wenqu.ai.service.chatrunapi.ChatRunWebService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;

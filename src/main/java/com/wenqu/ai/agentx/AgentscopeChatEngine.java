@@ -1,7 +1,16 @@
 package com.wenqu.ai.agentx;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.chat.TurnPersister;
+import com.wenqu.ai.agent.context.CitationIntegrityService;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
+import com.wenqu.ai.agent.subagent.SubAgentConsultService;
+import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator.PendingKind;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 import com.wenqu.ai.agentx.turn.TurnSessionGateway;
@@ -10,45 +19,39 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.engine.ChatEngine;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEvent;
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.ModelRegistryService;
-import lombok.extern.slf4j.Slf4j;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.service.agents.ArtifactService;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.ChatService;
+import com.wenqu.ai.service.chat.TurnNotifyService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.knowledge.KeywordExtractor;
+import com.wenqu.ai.service.knowledge.QaLogService;
+import com.wenqu.ai.service.mcp.McpToolLabelService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.ops.UsageLedgerService;
+import com.wenqu.ai.service.org.OrgService;
+import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.session.SessionWorkspaceService;
+import com.wenqu.ai.service.user.UserConfigService;
+import com.wenqu.ai.service.user.UserImageService;
+import com.wenqu.ai.service.webhook.AgentWebhookService;
+import com.wenqu.ai.skill.SkillStatsStore;
+import com.wenqu.ai.skill.WenquSkillRepository;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
-
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import com.wenqu.ai.agent.team.AgentTeamService;
-import com.wenqu.ai.service.webhook.AgentWebhookService;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.service.ArtifactService;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.agent.context.CitationIntegrityService;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.KeywordExtractor;
-import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.service.OrgService;
-import com.wenqu.ai.service.ProjectFileService;
-import com.wenqu.ai.service.ProjectService;
-import com.wenqu.ai.service.ProjectTurnChangesService;
-import com.wenqu.ai.service.QaLogService;
-import com.wenqu.ai.service.SandboxService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.skill.SkillStatsStore;
-import com.wenqu.ai.agent.subagent.SubAgentConsultService;
-import com.wenqu.ai.service.TurnNotifyService;
-import com.wenqu.ai.agent.chat.TurnPersister;
-import com.wenqu.ai.service.UsageLedgerService;
-import com.wenqu.ai.service.UserConfigService;
-import com.wenqu.ai.service.UserImageService;
-import com.wenqu.ai.skill.WenquSkillRepository;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 框架引擎：这一轮的<b>控制流完全由 AgentScope 持有</b>——推理循环、工具派发、权限判定、会话状态、
@@ -341,7 +344,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 清覆盖回落还是 refuse），由问答侧按函数传入。两条运行时必须问同一条链，否则
      * 「聊天页看着能答、框架那一路解析不出路由」。
      */
-    private final java.util.function.Function<ChatCommand, com.wenqu.ai.service.ChatService.TurnModel> modelResolver;
+    private final java.util.function.Function<ChatCommand, ChatService.TurnModel> modelResolver;
     /**
      * 会话状态存储：单副本用框架自带的本地文件实现（落在受管数据目录）；多副本部署时切换到 Redis，
      * 避免「待办/续跑落在别的实例」却读不到 stateStore 而失败。解析一次后缓存，配置不常变。
@@ -371,36 +374,36 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     public AgentscopeChatEngine(ModelRegistryService modelRegistry, ConfigService configService,
                                AppProperties properties, WenquAgentxTools tools,
                                FrameworkSessions sessions,
-                               com.wenqu.ai.service.SessionService sessionService,
+                               SessionService sessionService,
                                com.wenqu.ai.agent.team.AgentTeamService teamService,
                                ChatAttachmentService attachments,
-                               com.wenqu.ai.service.UserImageService userImages,
-                               com.wenqu.ai.service.KeywordExtractor keywordExtractor,
-                               com.wenqu.ai.service.ArtifactService artifactService,
-                               com.wenqu.ai.service.SandboxService sandboxService,
+                               UserImageService userImages,
+                               KeywordExtractor keywordExtractor,
+                               ArtifactService artifactService,
+                               SandboxService sandboxService,
                                com.wenqu.ai.agent.subagent.SubAgentConsultService consultService,
                                com.wenqu.ai.agent.context.CitationIntegrityService citations,
                                RedisProperties redisProperties,
-                               com.wenqu.ai.service.QaLogService qaLog,
+                               QaLogService qaLog,
                                com.wenqu.ai.agent.tool.ToolRegistry toolRegistry,
-                               com.wenqu.ai.service.ProjectService projectService,
-                               com.wenqu.ai.service.ProjectFileService projectFileService,
-                               com.wenqu.ai.service.ProjectTurnChangesService turnChangeService,
+                               ProjectService projectService,
+                               ProjectFileService projectFileService,
+                               ProjectTurnChangesService turnChangeService,
                                com.wenqu.ai.skill.WenquSkillRepository skillRepository,
                                com.wenqu.ai.skill.SkillStatsStore skillStatsStore,
-                               com.wenqu.ai.service.OrgService orgService,
-                               com.wenqu.ai.service.UserConfigService userConfigService,
-                               com.wenqu.ai.service.UsageLedgerService usageLedger,
-                               com.wenqu.ai.service.GoalService goalService,
-                               com.wenqu.ai.service.TurnNotifyService turnNotify,
-                          com.wenqu.ai.service.webhook.AgentWebhookService agentWebhookService,
-                               com.wenqu.ai.service.ChatRunBus chatRunBus,
-                               com.wenqu.ai.service.McpToolLabelService mcpToolLabelService,
+                               OrgService orgService,
+                               UserConfigService userConfigService,
+                               UsageLedgerService usageLedger,
+                               GoalService goalService,
+                               TurnNotifyService turnNotify,
+                          AgentWebhookService agentWebhookService,
+                               ChatRunBus chatRunBus,
+                               McpToolLabelService mcpToolLabelService,
                                JournalRotation journalRotation,
                                com.wenqu.ai.mapper.KnowledgeMapper knowledgeMapper,
                                com.wenqu.ai.mapper.AiDocumentMapper documentMapper,
                                java.util.function.Function<ChatCommand,
-                                   com.wenqu.ai.service.ChatService.TurnModel> modelResolver) {
+                                   ChatService.TurnModel> modelResolver) {
         this.modelRegistry = modelRegistry;
         this.projectService = projectService;
         this.projectFileService = projectFileService;
@@ -573,7 +576,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         // 用户图片：落盘换 URL 并决定「原图要不要进模型」（判据与说明见 AgentxImageIntake）
         AgentxImageIntake.Intake intake = imageIntake.process(cmd, ref, pool);
         boolean chatSeesImages = intake.chatSeesImages();
-        List<com.wenqu.ai.service.UserImageService.UserImage> userImgs = intake.images();
+        List<UserImageService.UserImage> userImgs = intake.images();
         List<String> userImgUrls = intake.urls();
         String imgNote = intake.imgNote();
 
@@ -586,13 +589,13 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                 () -> consultService.newLedger());
         AgentxTurnSlot slot = bound.slot();
         WenquAgentxTools.TurnHooks hooks = bound.hooks();
-        com.wenqu.ai.service.ProjectTurnChangesService.Start changes = bound.changes();
+        ProjectTurnChangesService.Start changes = bound.changes();
         // 智能体绑定一次解析：实例重建判据、人设、技能白名单三处共用同一份
         AgentxSessionOpener.Opened opened = sessionOpener.open(new AgentxSessionOpener.OpenSpec(
                 cmd, ref, route, policy, hooks, slot, turnId, pool, turnChannel, this::buildAgent));
         AgentSession session = opened.session();
         AgentBinding binding = opened.binding();
-        com.wenqu.ai.service.EffectiveWorkspace ew = opened.ew();
+        EffectiveWorkspace ew = opened.ew();
         // 暖场（事件日志换代 + 归档失败残留）与三道按轮闸归零由 turnContext.assemble 统一做，
         // 这里不再重复调用一次——重复执行虽然当前幂等，但白跑两遍且将来任一 reset 变成非幂等就会出问题。
         AgentxTurnContext.Assembled assembled = turnContext.assemble(cmd, session, turnChannel, hooks,
@@ -697,7 +700,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     /** ew 非空时用建实例那轮的解析结果决定文件系统（与实例键同源）；null=旁路现查。 */
     private io.agentscope.harness.agent.filesystem.AbstractFilesystem frameworkFilesystem(
             ChatCommand cmd, boolean unrestrictedWrites, boolean sandboxEnabled,
-            com.wenqu.ai.service.EffectiveWorkspace ew) {
+            EffectiveWorkspace ew) {
         return fsResolver.resolve(cmd, unrestrictedWrites, sandboxEnabled, ew);
     }
 
@@ -832,7 +835,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()){ return; }
         try {
             turnSupport.appendQuestion(cmd, turnIdOf(cmd), userImages.processDisplay(cmd.getUserImages()).stream()
-                    .map(com.wenqu.ai.service.UserImageService.UserImage::url).toList());
+                    .map(UserImageService.UserImage::url).toList());
         } catch (Exception e) {
             // 问没留住不碍「这一轮失败」这件事本身：帧照发、日志照记，只是刷新后读不回这一句
             log.warn("[FAIL-LOUD] 失败轮的提问落库失败: session={} {}", cmd.getSessionId(), e.getMessage());
@@ -863,7 +866,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         if (cmd.getMemberSessionId() != null && !cmd.getMemberSessionId().isBlank()){ return true; }
         try {
             var s = sessionService.sessionById(cmd.getSessionId());
-            return s != null && com.wenqu.ai.service.SessionService.KIND_TEAM.equals(s.getKind());
+            return s != null && SessionService.KIND_TEAM.equals(s.getKind());
         } catch (RuntimeException e) {
             return false;
         }
@@ -897,7 +900,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 并把 {@code ExecutorFilesystem} 当作沙盒容器渲染成「Sandbox root: /workspace」——这两个路径都在
      * 服务器上，而 execute / 文件工具实际跑在用户电脑上。不纠正的话模型第一发就去 {@code ls} 这两个
      * 不存在的路径，失败后又当成可重试，反复空转。
-     * <p>取本轮实际解析结果（{@link com.wenqu.ai.service.SandboxService#sessionWorkspaceOf}）的后端与根目录，
+     * <p>取本轮实际解析结果（{@link com.wenqu.ai.service.sandbox.SandboxService#sessionWorkspaceOf}）的后端与根目录，
      * 不读库里的钉住值：执行器离线那一轮实际跑在云端，再写本机路径就是骗模型。不是本机后端就整段缺席。
      */
     private String localExecutorEnvironment(ChatCommand cmd) {
@@ -905,16 +908,16 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     }
 
     /** ew 非空时用建实例那轮的解析结果（build 期消费者）；null=运行期现查。 */
-    private String localExecutorEnvironment(ChatCommand cmd, com.wenqu.ai.service.EffectiveWorkspace ew) {
+    private String localExecutorEnvironment(ChatCommand cmd, EffectiveWorkspace ew) {
         if (ew != null) {
-            if (ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.IMPLICIT_LOCAL
-                    && ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.EXPLICIT_LOCAL
-                    && ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.EXPLICIT_SSH) { return ""; }
+            if (ew.kind() != EffectiveWorkspace.Kind.IMPLICIT_LOCAL
+                    && ew.kind() != EffectiveWorkspace.Kind.EXPLICIT_LOCAL
+                    && ew.kind() != EffectiveWorkspace.Kind.EXPLICIT_SSH) { return ""; }
             String root = ew.primaryRoot();
             if (root == null || root.isBlank()){ return ""; }
             return AgentxTextUtil.localEnvText(root, ew.fallbackNotice());
         }
-        com.wenqu.ai.service.SessionWorkspaceService.Workspace ws = sandboxService == null ? null
+        SessionWorkspaceService.Workspace ws = sandboxService == null ? null
                 : sandboxService.sessionWorkspaceOf(cmd.getSessionId(), cmd.getUserId());
         if (ws == null || !ws.local()){ return ""; }
         String root = ws.rootPath();
@@ -1017,7 +1020,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         AgentBinding binding = spec.binding();
         AgentxTurnSlot slot = spec.slot();
         boolean sandboxEnabled = spec.sandboxEnabled();
-        com.wenqu.ai.service.EffectiveWorkspace ew = spec.ew();
+        EffectiveWorkspace ew = spec.ew();
         AgentxAgentScaffold.Scaffold scaffold = agentScaffold.build(cmd, policy, slot, sandboxEnabled,
                 () -> teamActive(cmd), teamGateway);
         Path stateDir = scaffold.stateDir();
@@ -1058,7 +1061,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 不包结果（它们返回的是「成功/失败」，不是数据）。
      */
     private void applyNativeToolGuards(HarnessAgent agent, AgentxTurnSlot slot, ChatCommand cmd,
-                                       com.wenqu.ai.service.EffectiveWorkspace ew) {
+                                       EffectiveWorkspace ew) {
         toolGuard.apply(agent, slot, cmd, workspaceRootsOf(cmd, ew));
     }
 
@@ -1096,7 +1099,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * @param ew 建实例那轮的解析结果（build 期消费者传）；null=运行期现查（审批卡等），
      *           两者口径一致：都取显式工作区的全部根、主根排第一。
      */
-    private List<String> workspaceRootsOf(ChatCommand cmd, com.wenqu.ai.service.EffectiveWorkspace ew) {
+    private List<String> workspaceRootsOf(ChatCommand cmd, EffectiveWorkspace ew) {
         List<String> out = new ArrayList<>();
         try {
             List<String> raw;

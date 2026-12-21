@@ -5,11 +5,11 @@ package com.wenqu.ai.agent.chat;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.ChatRunBus;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.MessageWrite;
-import com.wenqu.ai.service.SessionEventService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.chat.MessageWrite;
+import com.wenqu.ai.service.session.SessionEventService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.service.chat.ChatAttachmentService;
+import com.wenqu.ai.service.user.UserImageService;
 
 /**
  * 轮次控制与存活：一条问答轮从「占住会话」到「通道收摊」
@@ -54,8 +54,8 @@ public class ChatRunRuntime {
                           SessionEventService sessionEventService,
                           SessionService sessionService,
                           TurnStateStore turnStateStore,
-                          com.wenqu.ai.service.UserImageService userImages,
-                          com.wenqu.ai.service.ChatAttachmentService chatAttachments) {
+                          UserImageService userImages,
+                          ChatAttachmentService chatAttachments) {
         this.configService = configService;
         this.chatRunBus = chatRunBus;
         this.sessionEventService = sessionEventService;
@@ -451,7 +451,7 @@ public class ChatRunRuntime {
         List<String> imageUrls = null;
         if (!dataUrls.isEmpty()) {
             List<String> urls = userImages.processDisplay(dataUrls).stream()
-                    .map(com.wenqu.ai.service.UserImageService.UserImage::url)
+                    .map(UserImageService.UserImage::url)
                     .filter(u -> u != null && !u.isBlank()).toList();
             if (!urls.isEmpty()){ imageUrls = urls; }
         }

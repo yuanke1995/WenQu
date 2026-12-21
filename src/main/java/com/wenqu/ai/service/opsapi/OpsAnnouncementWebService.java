@@ -5,7 +5,7 @@ import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.OpsAnnouncementRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Announcement;
-import com.wenqu.ai.service.AnnouncementService;
+import com.wenqu.ai.service.org.AnnouncementService;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.ops.AnnouncementVo;
 import jakarta.servlet.http.HttpServletRequest;

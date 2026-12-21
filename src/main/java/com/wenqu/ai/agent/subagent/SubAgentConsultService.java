@@ -2,8 +2,8 @@ package com.wenqu.ai.agent.subagent;
 
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.AgentService;
-import com.wenqu.ai.service.ConfigService;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

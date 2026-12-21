@@ -1,6 +1,6 @@
 package com.wenqu.ai.service.skill;
 
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.skill.SkillRecentUseVo;
 import com.wenqu.ai.vo.skill.SkillStatPointVo;
 import com.wenqu.ai.vo.skill.SkillStatsVo;

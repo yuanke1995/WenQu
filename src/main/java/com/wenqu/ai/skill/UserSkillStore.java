@@ -1,7 +1,7 @@
 package com.wenqu.ai.skill;
 
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.AuditService;
+import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.sandbox.SandboxPaths;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -94,7 +94,7 @@ public class UserSkillStore {
 
     public UserSkillStore(
             @Value("${wenqu.skills.users-dir:user-data/skills-users}") String usersDir,
-            com.wenqu.ai.service.AuditService audit) {
+            AuditService audit) {
         this.root = Paths.get(usersDir == null || usersDir.isBlank() ? "user-data/skills-users" : usersDir)
                 .toAbsolutePath().normalize();
         this.audit = audit;

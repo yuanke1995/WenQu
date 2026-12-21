@@ -6,10 +6,10 @@ import com.wenqu.ai.agentx.team.TeamWakeService;
 import com.wenqu.ai.agentx.team.WenquRedisMessageBus;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.engine.ChatEngineFactory;
-import com.wenqu.ai.service.ChatService;
-import com.wenqu.ai.service.GoalService;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.SteerQueueService;
+import com.wenqu.ai.service.chat.ChatService;
+import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.chat.SteerQueueService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

@@ -5,7 +5,7 @@ import com.wenqu.ai.dto.ArtifactBatchRequest;
 import com.wenqu.ai.dto.ArtifactProjectRequest;
 import com.wenqu.ai.dto.ArtifactRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ArtifactService;
+import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.artifact.ArtifactContentVo;
 import com.wenqu.ai.vo.artifact.ArtifactDeleteBatchVo;

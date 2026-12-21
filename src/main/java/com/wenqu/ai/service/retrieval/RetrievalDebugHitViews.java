@@ -2,8 +2,7 @@ package com.wenqu.ai.service.retrieval;
 
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.service.DocumentMetaCache;
-import com.wenqu.ai.service.HybridRetrievalService;
+import com.wenqu.ai.service.document.DocumentMetaCache;
 import org.springframework.ai.document.Document;
 
 import java.util.LinkedHashMap;

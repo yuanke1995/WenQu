@@ -1,25 +1,25 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.wenqu.ai.mapper.ProjectItemMapper;
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectItem;
+import java.util.List;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.wenqu.ai.mapper.ProjectItemMapper;
+import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.ProjectItem;
+import com.wenqu.ai.service.project.ProjectItemService;
+import com.wenqu.ai.service.project.ProjectService;
 
 /**
  * 工作区事项判定核：标题校验、状态白名单、模板复制回到 open。

@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.dto.ChatRequest;
-import com.wenqu.ai.service.AgentService;
+import com.wenqu.ai.service.agents.AgentService;
 
 import java.util.List;
 

@@ -8,7 +8,7 @@ import com.wenqu.ai.dto.MarketPublishRequest;
 import com.wenqu.ai.dto.MarketStatusRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.MarketItem;
-import com.wenqu.ai.service.MarketService;
+import com.wenqu.ai.service.market.MarketService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.market.MarketDeleteVo;
 import com.wenqu.ai.vo.market.MarketDetailVo;

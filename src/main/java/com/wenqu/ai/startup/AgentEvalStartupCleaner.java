@@ -1,6 +1,6 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.AgentEvalService;
+import com.wenqu.ai.service.eval.AgentEvalService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;

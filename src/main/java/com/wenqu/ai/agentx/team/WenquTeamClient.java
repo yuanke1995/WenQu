@@ -2,7 +2,7 @@ package com.wenqu.ai.agentx.team;
 
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
-import com.wenqu.ai.service.ChatRunBus;
+import com.wenqu.ai.service.chat.ChatRunBus;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamCreateSpec;
 import io.agentscope.harness.agent.team.TeamInfo;

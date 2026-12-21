@@ -2,7 +2,7 @@ package com.wenqu.ai.service.thinkapi;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ThinkLevelRequest;
-import com.wenqu.ai.service.ThinkPreferenceService;
+import com.wenqu.ai.service.model.ThinkPreferenceService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.ops.ThinkLevelsVo;
 import lombok.RequiredArgsConstructor;

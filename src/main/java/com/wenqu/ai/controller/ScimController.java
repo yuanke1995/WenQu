@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.wenqu.ai.model.GroupRoleMapping;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
-import com.wenqu.ai.service.ScimService;
+import com.wenqu.ai.service.auth.ScimService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.wenqu.ai.service.TenantService;
+import com.wenqu.ai.service.tenant.TenantService;
 
 /**
  * SCIM 2.0 入站端点（RFC 7644，供 Entra/Okta 等 IdP 推送用户与组）。

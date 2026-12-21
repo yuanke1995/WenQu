@@ -1,6 +1,6 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.service.AuditService;
+import com.wenqu.ai.service.ops.AuditService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

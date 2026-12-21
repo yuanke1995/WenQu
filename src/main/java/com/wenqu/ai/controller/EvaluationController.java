@@ -10,7 +10,7 @@ import com.wenqu.ai.dto.EvalGenerateRequest;
 import com.wenqu.ai.dto.EvalRunRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.service.RetrievalEvaluationService;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService;
 import com.wenqu.ai.service.evalapi.EvaluationCatalogFacade;
 import com.wenqu.ai.service.evalapi.EvaluationRunFacade;
 import com.wenqu.ai.service.evalapi.EvaluationSyncRunFacade;

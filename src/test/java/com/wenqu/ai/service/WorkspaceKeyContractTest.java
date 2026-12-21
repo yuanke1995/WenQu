@@ -1,19 +1,22 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
-import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.sandbox.SandboxService;
+import com.wenqu.ai.service.session.SessionWorkspaceService;
 
 /**
  * 实例键必须是工作目录的<b>完整函数</b>：显式工作区换项目/换 root、隐式云端切 userScope

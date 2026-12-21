@@ -1,0 +1,144 @@
+package com.wenqu.ai.service.auth;
+
+import java.util.List;
+import org.springframework.stereotype.Service;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wenqu.ai.mapper.IdentityProviderMapper;
+import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.model.OidcProvider;
+import com.wenqu.ai.service.config.ConfigCryptoService;
+import com.wenqu.ai.vo.auth.PublicProviderVo;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * OIDC 认证源的登录流数据视图：统一表行 ↔ {@link OidcProvider} 视图互转、登录页公开清单、密钥解密。
+ * <p>
+ * <b>数据统一存 {@code c_ai_identity_provider}(type='oidc')</b>：协议参数收纳进 {@code config} JSON
+ * （键名与 {@link OidcProvider} 视图字段一致，clientSecret 为 RSA 密文），name/enabled/defaultRole/
+ * defaultDepartment/autoCreateUser/sortOrder 用统一表列。
+ * <p>
+ * 四类认证源的管理面（CRUD/启停/删除）统一走 {@link IdentityProviderService}（「认证源」页签）；
+ * 本服务只服务登录链路（{@link OidcService}）。
+ * <p>
+ * config JSON 由统一认证源侧整块加密（JWE）；读取时解密后按 JSON 解析。
+ *
+ * @author yuanke
+ */
+@Slf4j
+@Service
+public class OidcProviderService {
+
+    private final IdentityProviderMapper mapper;
+    private final ConfigCryptoService crypto;
+    private final ObjectMapper json = new ObjectMapper();
+
+    public OidcProviderService(IdentityProviderMapper mapper, ConfigCryptoService crypto) {
+        this.mapper = mapper;
+        this.crypto = crypto;
+    }
+
+    /** 统一表 OIDC 行 → 视图（config JSON 解析；坏配置按空配置降级，登录/管理不炸） */
+    private OidcProvider toView(IdentityProvider row) {
+        OidcProvider p = new OidcProvider();
+        p.setId(row.getId());
+        p.setName(row.getName());
+        p.setEnabled(row.getEnabled() == null ? 0 : row.getEnabled());
+        p.setSortOrder(row.getSortOrder() == null ? 0 : row.getSortOrder());
+        p.setDefaultRole(row.getDefaultRole());
+        p.setDefaultDepartment(row.getDefaultDepartment());
+        p.setAutoCreateUser(row.getAutoCreateUser());
+        JsonNode c = parseConfig(row.getConfig());
+        if (c != null) {
+            p.setIssuerUrl(text(c, "issuerUrl"));
+            p.setClientId(text(c, "clientId"));
+            p.setClientSecret(text(c, "clientSecret"));
+            p.setRedirectUri(text(c, "redirectUri"));
+            p.setFrontendBaseUrl(text(c, "frontendBaseUrl"));
+            p.setAuthorizationEndpoint(text(c, "authorizationEndpoint"));
+            p.setTokenEndpoint(text(c, "tokenEndpoint"));
+            p.setUserinfoEndpoint(text(c, "userinfoEndpoint"));
+            p.setScopes(text(c, "scopes"));
+            p.setForcePromptLogin(intOf(c, "forcePromptLogin"));
+            p.setUsernameClaim(text(c, "usernameClaim"));
+            p.setNameClaim(text(c, "nameClaim"));
+            p.setUseRawUsername(intOf(c, "useRawUsername"));
+            p.setFetchDepartmentInfo(intOf(c, "fetchDepartmentInfo"));
+            p.setDepartmentClaim(text(c, "departmentClaim"));
+            // 桥接产物把这几个也放进了 config：统一表列优先，config 仅兜底
+            if (p.getDefaultRole() == null){ p.setDefaultRole(text(c, "defaultRole")); }
+            if (p.getDefaultDepartment() == null){ p.setDefaultDepartment(text(c, "defaultDepartment")); }
+            if (p.getAutoCreateUser() == null){ p.setAutoCreateUser(intOf(c, "autoCreateUser")); }
+        }
+        return p;
+    }
+
+    // ==================== 查询 ====================
+
+    /** 登录页公开清单：仅 enabled 且配置完整的认证源，只回 {id, name}（不含任何敏感字段） */
+    public List<PublicProviderVo> listPublic() {
+        List<IdentityProvider> all = mapper.selectList(new LambdaQueryWrapper<IdentityProvider>()
+                .eq(IdentityProvider::getType, "oidc")
+                .eq(IdentityProvider::getEnabled, 1)
+                .orderByAsc(IdentityProvider::getSortOrder));
+        List<PublicProviderVo> out = new java.util.ArrayList<>();
+        for (IdentityProvider row : all) {
+            OidcProvider p = toView(row);
+            if (!configured(p)){ continue; }
+            out.add(new PublicProviderVo(p.getId(), p.getName()));
+        }
+        return out;
+    }
+
+    public OidcProvider getById(String id) {
+        IdentityProvider row = mapper.selectById(id);
+        return row == null || !"oidc".equals(row.getType()) ? null : toView(row);
+    }
+
+    // ==================== 杂项 ====================
+
+    /** 配置完整（启用判定在调用方）：clientId + (issuerUrl 或 authorizationEndpoint) 即可生成登录链接 */
+    public boolean configured(OidcProvider p) {
+        return p != null && !blank(p.getClientId())
+                && (!blank(p.getIssuerUrl()) || !blank(p.getAuthorizationEndpoint()));
+    }
+
+    /** 解密 client_secret（供测试连接等需要真密钥的场景） */
+    public String decryptSecret(OidcProvider p) {
+        return p == null || blank(p.getClientSecret()) ? null : crypto.decrypt(p.getClientSecret());
+    }
+
+    /** config JSON 解析（解密后按 JSON 读；坏配置返回 null） */
+    private JsonNode parseConfig(String raw) {
+        if (raw == null || raw.isBlank()){ return null; }
+        raw = crypto.decrypt(raw);
+        try {
+            return json.readTree(raw);
+        } catch (Exception e) {
+            log.warn("[OIDC] 认证源 config 解析失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static String text(JsonNode n, String f) {
+        JsonNode v = n.get(f);
+        if (v == null || v.isNull()){ return null; }
+        String s = v.asText("");
+        return s.isBlank() ? null : s.trim();
+    }
+
+    private static Integer intOf(JsonNode n, String f) {
+        JsonNode v = n.get(f);
+        if (v == null || v.isNull()){ return null; }
+        try {
+            return Integer.parseInt(v.asText());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static boolean blank(String v) {
+        return v == null || v.isBlank();
+    }
+}

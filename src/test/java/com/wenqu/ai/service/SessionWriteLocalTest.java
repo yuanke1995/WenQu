@@ -1,31 +1,40 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.SessionShareMapper;
-import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.Message;
-import com.wenqu.ai.model.Session;
-import com.wenqu.ai.util.RedisUtil;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
-
+import org.apache.ibatis.session.SqlSessionFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.flywaydb.core.Flyway;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.mapper.MessageMapper;
+import com.wenqu.ai.mapper.SessionMapper;
+import com.wenqu.ai.mapper.SessionShareMapper;
+import com.wenqu.ai.model.Message;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.chat.MessageWrite;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.session.SessionBranchService;
+import com.wenqu.ai.service.session.SessionHistoryReader;
+import com.wenqu.ai.service.session.SessionListQuery;
+import com.wenqu.ai.service.session.SessionMaintenanceService;
+import com.wenqu.ai.service.session.SessionMessageWriter;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.session.SessionTeamService;
+import com.wenqu.ai.service.session.SessionWorkspaceView;
+import com.wenqu.ai.util.RedisUtil;
 
 /**
  * 本地 MySQL 会话写入集成测试：真实 SessionMapper/MessageMapper + Spring 事务。

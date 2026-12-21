@@ -1,13 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
+import com.wenqu.ai.service.user.UserImageService;
 import io.agentscope.core.message.Msg;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
-
-import java.util.List;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 开轮后的「本轮上下文」装配（从 AgentscopeChatEngine 抽出）：录制器与游标、计划位、
@@ -39,7 +39,7 @@ public class AgentxTurnContext {
     public Assembled assemble(ChatCommand cmd, AgentSession session, RunChannel channel,
                               WenquAgentxTools.TurnHooks hooks, ConcurrentLinkedQueue<String> spills,
                               AgentBinding binding, String turnId, String imgNote,
-                              boolean chatSeesImages, List<com.wenqu.ai.service.UserImageService.UserImage> userImgs,
+                              boolean chatSeesImages, List<UserImageService.UserImage> userImgs,
                               WenquSourcePool pool, java.util.function.Supplier<String> driftNote) {
         sessionWarmup.warm(cmd, session, sessions::abandoned);
         gateReset.reset(cmd, turnId, tools, pool, channel);

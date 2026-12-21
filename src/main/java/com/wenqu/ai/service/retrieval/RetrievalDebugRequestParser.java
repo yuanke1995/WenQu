@@ -2,7 +2,6 @@ package com.wenqu.ai.service.retrieval;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.RetrievalDebugRequestBody;
-import com.wenqu.ai.service.RetrievalFilter;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;

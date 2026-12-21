@@ -2,10 +2,10 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.util.UsageAttr;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.UsageLedgerService;
-import com.wenqu.ai.service.OrgService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.ops.UsageLedgerService;
+import com.wenqu.ai.service.org.OrgService;
 import com.wenqu.ai.config.ConfigDefaults;
 
 import java.util.Map;

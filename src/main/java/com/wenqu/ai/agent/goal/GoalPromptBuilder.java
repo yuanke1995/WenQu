@@ -1,7 +1,7 @@
 package com.wenqu.ai.agent.goal;
 
 import com.wenqu.ai.model.Goal;
-import com.wenqu.ai.service.GoalCopy;
+import com.wenqu.ai.service.goal.GoalCopy;
 import org.springframework.stereotype.Component;
 
 /**

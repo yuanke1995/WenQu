@@ -2,7 +2,7 @@ package com.wenqu.ai.service.orgapi;
 
 import com.wenqu.ai.dto.DepartmentRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.OrgService;
+import com.wenqu.ai.service.org.OrgService;
 import com.wenqu.ai.vo.org.DepartmentVo;
 
 import java.util.List;

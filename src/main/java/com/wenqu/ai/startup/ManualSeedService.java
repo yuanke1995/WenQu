@@ -1,8 +1,8 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.DocumentService;
-import com.wenqu.ai.service.DynamicEmbeddingModel;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.document.DocumentService;
+import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
+import com.wenqu.ai.service.model.ModelRegistryService;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;

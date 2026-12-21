@@ -1,6 +1,6 @@
 package com.wenqu.ai.agent.context;
 
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.TokenCounter;
 import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
 import org.springframework.stereotype.Service;

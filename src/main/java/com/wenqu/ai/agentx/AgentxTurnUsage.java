@@ -4,7 +4,7 @@ import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEvent;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.KeywordExtractor;
+import com.wenqu.ai.service.knowledge.KeywordExtractor;
 import io.agentscope.core.message.Msg;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;

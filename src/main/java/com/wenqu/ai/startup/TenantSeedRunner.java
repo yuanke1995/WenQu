@@ -1,6 +1,6 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.TenantService;
+import com.wenqu.ai.service.tenant.TenantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

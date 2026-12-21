@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.provider;
 
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ModelReasoningCatalog;
-import com.wenqu.ai.service.ModelProfileResolver;
-import com.wenqu.ai.service.ModelReferenceScanner;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.ProviderUsageService;
+import com.wenqu.ai.service.model.ModelReasoningCatalog;
+import com.wenqu.ai.service.model.ModelProfileResolver;
+import com.wenqu.ai.service.model.ModelReferenceScanner;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
 import com.wenqu.ai.vo.provider.ProviderReasoningSuggestionVo;

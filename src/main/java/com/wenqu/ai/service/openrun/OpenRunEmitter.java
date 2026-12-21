@@ -3,7 +3,7 @@ package com.wenqu.ai.service.openrun;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.service.CollectingSseEmitter;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.LinkedHashMap;

@@ -4,7 +4,7 @@ import com.wenqu.ai.mapper.GoalEvidenceMapper;
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalEvidence;
-import com.wenqu.ai.service.ArtifactService;
+import com.wenqu.ai.service.agents.ArtifactService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

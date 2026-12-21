@@ -2,8 +2,8 @@ package com.wenqu.ai.parser.ocr;
 
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.config.ConfigKeys;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.VisionService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.agents.VisionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;

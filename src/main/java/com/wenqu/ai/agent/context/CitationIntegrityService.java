@@ -4,7 +4,7 @@ package com.wenqu.ai.agent.context;
 
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.chat.CitationConvention;
-import com.wenqu.ai.service.ModelRegistryService;
+import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import com.wenqu.ai.util.UsageAttr;
 import lombok.extern.slf4j.Slf4j;

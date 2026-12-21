@@ -6,13 +6,13 @@ import com.wenqu.ai.config.ConfigKeys;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.service.AgentService;
-import com.wenqu.ai.service.ChatUploadService;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.KnowledgeBaseService;
-import com.wenqu.ai.service.ProjectService;
-import com.wenqu.ai.service.ResourceVisibilityService;
-import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.chat.ChatUploadService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -71,7 +71,7 @@ public class ChatRequestValidator {
             throw new BizException("一次最多引用 " + max + " 个知识库/文档/智能体");
         }
         boolean admin = adminGuard.isAdmin(httpRequest);
-        var principal = new com.wenqu.ai.service.ResourceVisibilityService.Principal(
+        var principal = new ResourceVisibilityService.Principal(
                 RequestUser.uid(), RequestUser.departmentId(), RequestUser.role());
         List<ChatRequest.Mention> out = new ArrayList<>();
         for (ChatRequest.Mention m : mentions) {
@@ -98,7 +98,7 @@ public class ChatRequestValidator {
      * 管理员另有全量管理视角，不在这道门里放开。
      */
     private ChatRequest.Mention normalizeKb(String id,
-                                            com.wenqu.ai.service.ResourceVisibilityService.Principal principal,
+                                            ResourceVisibilityService.Principal principal,
                                             boolean admin) {
         var kb = kbService.get(id);
         if (kb == null || (!admin
@@ -114,7 +114,7 @@ public class ChatRequestValidator {
 
     /** 文档引用：文档恒跟随所属库，库可见即文档可见（与文档列表接口的过滤同一口径）。 */
     private ChatRequest.Mention normalizeDoc(String id,
-                                             com.wenqu.ai.service.ResourceVisibilityService.Principal principal,
+                                             ResourceVisibilityService.Principal principal,
                                              boolean admin) {
         var doc = documentMapper.selectById(id);
         if (doc == null) {
@@ -143,7 +143,7 @@ public class ChatRequestValidator {
         if (a == null) {
             throw new BizException("提及的智能体不存在或无权访问");
         }
-        if (com.wenqu.ai.service.AgentService.isDisabled(a)) {
+        if (AgentService.isDisabled(a)) {
             throw new BizException("提及的智能体「" + a.getName() + "」已停用，请改提及其它智能体");
         }
         ChatRequest.Mention normalized = new ChatRequest.Mention();

@@ -2,7 +2,7 @@ package com.wenqu.ai.service.apiendpointapi;
 
 import com.wenqu.ai.dto.ApiEndpointRequest;
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ApiEndpointService;
+import com.wenqu.ai.service.openai.ApiEndpointService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

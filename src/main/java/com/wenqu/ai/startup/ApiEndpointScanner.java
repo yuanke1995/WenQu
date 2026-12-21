@@ -7,7 +7,7 @@ import com.wenqu.ai.mapper.PermissionCatalogMapper;
 import com.wenqu.ai.model.ApiEndpoint;
 import com.wenqu.ai.model.Menu;
 import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.service.RoleService;
+import com.wenqu.ai.service.org.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;

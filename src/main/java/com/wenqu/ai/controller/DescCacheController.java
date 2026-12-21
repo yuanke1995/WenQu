@@ -1,7 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.ImageDescCache;
+import com.wenqu.ai.service.knowledge.ImageDescCache;
 import com.wenqu.ai.vo.ops.DescCacheStatsVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

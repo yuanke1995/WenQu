@@ -2,7 +2,7 @@ package com.wenqu.ai.agent.context;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.KnowledgeBaseService;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.util.RequestUser;
 import org.junit.jupiter.api.Test;
 

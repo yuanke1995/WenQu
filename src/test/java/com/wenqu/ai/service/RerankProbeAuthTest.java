@@ -1,15 +1,17 @@
 package com.wenqu.ai.service;
 
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-
+import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import org.junit.jupiter.api.Test;
+import com.sun.net.httpserver.HttpServer;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.RerankService;
 
 /**
  * 探测必须带各路由自己的 Bearer：OpenAI 兼容网关（硅基流动等）的 /v1/models 同样要求鉴权，

@@ -1,15 +1,16 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.Knowledge;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.service.auth.AuthService;
+import com.wenqu.ai.service.knowledge.KnowledgeChunkAssembler;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 
 /**
  * 知识块展开图片必须带签名。
