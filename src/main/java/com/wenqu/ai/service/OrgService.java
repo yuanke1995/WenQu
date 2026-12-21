@@ -214,11 +214,11 @@ public class OrgService {
      *
      * @return {@code {total, items, page, size}}，items 字段口径与 {@code /user/list} 一致
      */
-    public UserPageVo pageUsers(String keyword, String departmentId, Integer status,
-                                Boolean locked, Integer minFail, Integer inactiveDays,
-                                Boolean loggedInToday, int page, int size) {
-        return pageUsers(keyword, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
-                null, null, page, size);
+    /** 成员筛选/分页条件包：分页查询与 CSV 导出共用同一套筛选口径。 */
+    public record MemberFilter(String keyword, String departmentId, Integer status, Boolean locked,
+                               Integer minFail, Integer inactiveDays, Boolean loggedInToday,
+                               String authSource, String roleSource, boolean unassigned,
+                               int page, int size) {
     }
 
     /**
@@ -228,72 +228,55 @@ public class OrgService {
      * <p>这两个维度落在关联表上（c_ai_user_identity / c_ai_user_role），走子查询而非把 uid 全量拉回内存
      * 再 IN 过滤——成员到万级时 IN 列表会撑爆 SQL 长度。
      */
-    public UserPageVo pageUsers(String keyword, String departmentId, Integer status,
-                                Boolean locked, Integer minFail, Integer inactiveDays,
-                                Boolean loggedInToday, String authSource, String roleSource,
-                                int page, int size) {
-        return pageUsers(keyword, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
-                authSource, roleSource, false, page, size);
-    }
-
     /**
-     * 成员分页查询（含成员管理页新增的两个筛选维度）。
+     * 成员分页查询（含成员管理页新增的筛选维度）。
      * <p>{@code authSource}：认证方式——空=不限，{@code local}=本地账号（无外部绑定），否则为认证源 id。
      * {@code roleSource}：角色来源——空=不限，{@code manual} / {@code idp}。
      * <p>这两个维度落在关联表上（c_ai_user_identity / c_ai_user_role），走子查询而非把 uid 全量拉回内存
      * 再 IN 过滤——成员到万级时 IN 列表会撑爆 SQL 长度。
      */
-    public UserPageVo pageUsers(String keyword, String departmentId, Integer status,
-                                Boolean locked, Integer minFail, Integer inactiveDays,
-                                Boolean loggedInToday, String authSource, String roleSource,
-                                boolean unassigned, int page, int size) {
+    public UserPageVo pageUsers(MemberFilter f) {
         // 平台级看全部租户的成员，与 listUsersWithRoles 同一口径（跨租户挪人后不能没有找回入口）
         if (com.wenqu.ai.util.RequestUser.superadmin()) {
-            return com.wenqu.ai.util.TenantContext.asPlatform(
-                    () -> pageUsersScoped(keyword, departmentId, status, locked, minFail, inactiveDays,
-                            loggedInToday, authSource, roleSource, unassigned, page, size));
+            return com.wenqu.ai.util.TenantContext.asPlatform(() -> pageUsersScoped(f));
         }
-        return pageUsersScoped(keyword, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
-                authSource, roleSource, unassigned, page, size);
+        return pageUsersScoped(f);
     }
 
     /**
      * 成员列表的查询条件构造（分页查询与导出共用同一套筛选口径）。
      */
-    private LambdaQueryWrapper<User> buildMemberQuery(String keyword, String departmentId, Integer status,
-                                                       Boolean locked, Integer minFail, Integer inactiveDays,
-                                                       Boolean loggedInToday, String authSource, String roleSource,
-                                                       boolean unassigned) {
+    private LambdaQueryWrapper<User> buildMemberQuery(MemberFilter f) {
         LambdaQueryWrapper<User> w = new LambdaQueryWrapper<>();
-        String kw = keyword == null ? "" : keyword.trim();
+        String kw = f.keyword() == null ? "" : f.keyword().trim();
         if (!kw.isEmpty()) {
             w.and(q -> q.like(User::getUsername, kw).or().like(User::getUid, kw));
         }
-        if (departmentId != null && !departmentId.isBlank()){ w.eq(User::getDepartmentId, departmentId); }
+        if (f.departmentId() != null && !f.departmentId().isBlank()){ w.eq(User::getDepartmentId, f.departmentId()); }
         // 未分配部门：空部门 id 也算「未分配」（存的是空串而不是 NULL，两种都要覆盖）
-        if (unassigned) {
+        if (f.unassigned()) {
             w.and(q -> q.isNull(User::getDepartmentId).or().eq(User::getDepartmentId, ""));
         }
-        if (status != null){ w.eq(User::getStatus, status); }
+        if (f.status() != null){ w.eq(User::getStatus, f.status()); }
         // 会话治理的风险口径：锁定中 / 连续失败达到阈值 / 长期未登录（从未登录也算长期未登录）
-        if (Boolean.TRUE.equals(locked)){ w.gt(User::getLockedUntil, LocalDateTime.now()); }
-        if (minFail != null && minFail > 0){ w.ge(User::getLoginFailCount, minFail); }
-        if (inactiveDays != null && inactiveDays > 0) {
-            LocalDateTime cutoff = LocalDateTime.now().minusDays(inactiveDays);
+        if (Boolean.TRUE.equals(f.locked())){ w.gt(User::getLockedUntil, LocalDateTime.now()); }
+        if (f.minFail() != null && f.minFail() > 0){ w.ge(User::getLoginFailCount, f.minFail()); }
+        if (f.inactiveDays() != null && f.inactiveDays() > 0) {
+            LocalDateTime cutoff = LocalDateTime.now().minusDays(f.inactiveDays());
             w.and(q -> q.lt(User::getLastLoginTime, cutoff).or().isNull(User::getLastLoginTime));
         }
-        if (Boolean.TRUE.equals(loggedInToday)) {
+        if (Boolean.TRUE.equals(f.loggedInToday())) {
             w.ge(User::getLastLoginTime, java.time.LocalDate.now().atStartOfDay());
         }
         // 角色来源筛选：挂在该来源角色上的账号（过期行不算——过期即失效）
-        if (roleSource != null && !roleSource.isBlank()) {
+        if (f.roleSource() != null && !f.roleSource().isBlank()) {
             w.apply("uid IN (SELECT uid FROM c_ai_user_role WHERE granted_by = {0} " +
                     "AND (expire_at IS NULL OR expire_at > {1}))",
-                    roleSource.trim().toLowerCase(), LocalDateTime.now());
+                    f.roleSource().trim().toLowerCase(), LocalDateTime.now());
         }
         // 认证方式筛选：绑定了该认证源 / 没有任何外部绑定（本地账号）
-        if (authSource != null && !authSource.isBlank()) {
-            String src = authSource.trim();
+        if (f.authSource() != null && !f.authSource().isBlank()) {
+            String src = f.authSource().trim();
             if ("local".equalsIgnoreCase(src)) {
                 // 本地账号 = 无任何外部身份绑定；用 NOT EXISTS 子查询，避免把「有绑定的人」全拉回来做差集
                 w.apply("NOT EXISTS (SELECT 1 FROM c_ai_user_identity i WHERE i.uid = c_ai_user.uid)");
@@ -304,14 +287,10 @@ public class OrgService {
         return w;
     }
 
-    private UserPageVo pageUsersScoped(String keyword, String departmentId, Integer status,
-                                       Boolean locked, Integer minFail, Integer inactiveDays,
-                                       Boolean loggedInToday, String authSource, String roleSource,
-                                       boolean unassigned, int page, int size) {
-        int p = Math.max(1, page);
-        int s = Math.min(PAGE_MAX_SIZE, Math.max(1, size));
-        LambdaQueryWrapper<User> w = buildMemberQuery(keyword, departmentId, status, locked, minFail,
-                inactiveDays, loggedInToday, authSource, roleSource, unassigned);
+    private UserPageVo pageUsersScoped(MemberFilter f) {
+        int p = Math.max(1, f.page());
+        int s = Math.min(PAGE_MAX_SIZE, Math.max(1, f.size()));
+        LambdaQueryWrapper<User> w = buildMemberQuery(f);
         w.orderByDesc(User::getLastLoginTime).orderByAsc(User::getUsername);
         var pg = userMapper.selectPage(
                 new com.baomidou.mybatisplus.extension.plugins.pagination.Page<User>(p, s), w);
@@ -357,6 +336,11 @@ public class OrgService {
      * @param action {@code setDepartment} / {@code addRoles} / {@code setStatus}
      * @return {@code {succeeded:[uid...], failed:[{uid, reason}]}}
      */
+    /** 单条成员批量操作的载荷（动作 + 目标值），batchUsers 逐人循环共用。 */
+    public record BatchOp(String action, String departmentId, List<String> addRoles, Integer status,
+                          boolean onlyIfBlank) {
+    }
+
     public UserBatchVo batchUsers(String action, List<String> uids,
                                   String departmentId, List<String> addRoles, Integer status,
                                   boolean onlyIfBlank) {
@@ -370,7 +354,7 @@ public class OrgService {
         for (String uid : uids) {
             if (uid == null || uid.isBlank()){ continue; }
             try {
-                applyBatchOne(act, uid.trim(), departmentId, addRoles, status, onlyIfBlank);
+                applyBatchOne(uid.trim(), new BatchOp(action, departmentId, addRoles, status, onlyIfBlank));
                 succeeded.add(uid.trim());
             } catch (Exception e) {
                 failed.add(new UserBatchFailureVo(uid.trim(),
@@ -385,8 +369,12 @@ public class OrgService {
      * <p>「批量追加角色」是在<b>现有手动角色之上</b>追加（不是替换）：替换是编辑弹窗的语义，
      * 批量里做替换会把没勾的角色悄悄清掉。
      */
-    private void applyBatchOne(String action, String uid, String departmentId, List<String> addRoles,
-                                Integer status, boolean onlyIfBlank) {
+    private void applyBatchOne(String uid, BatchOp op) {
+        String departmentId = op.departmentId();
+        List<String> addRoles = op.addRoles();
+        Integer status = op.status();
+        boolean onlyIfBlank = op.onlyIfBlank();
+        String action = op.action() == null ? "" : op.action().trim().toLowerCase();
         if (!"setdepartment".equals(action) && !"addroles".equals(action) && !"setstatus".equals(action)) {
             throw new BizException("不支持的批量操作：" + action);
         }
@@ -442,7 +430,8 @@ public class OrgService {
             targetRoles = next;
         }
 
-        updateUserScoped(uid, user.getUsername(), targetDept, targetRoles, targetStatus, currentExpires);
+        updateUserScoped(new UserUpdate(uid, user.getUsername(), targetDept, targetRoles, targetStatus,
+                currentExpires));
     }
 
     /**
@@ -450,23 +439,12 @@ public class OrgService {
      * <p>写 CSV 的行数上限 {@link #EXPORT_MAX_ROWS}：万级名单一次性导出既慢又没人会打开，
      * 超限时截断并在末尾标注——不能静默只导出一半。
      */
-    public long exportMembersCsv(String keyword, String departmentId, Integer status, Boolean locked,
-                                  Integer minFail, Integer inactiveDays, Boolean loggedInToday,
-                                  String authSource, String roleSource, java.io.Writer w) throws java.io.IOException {
-        return exportMembersCsv(keyword, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
-                authSource, roleSource, false, w);
-    }
-
-    public long exportMembersCsv(String keyword, String departmentId, Integer status, Boolean locked,
-                                  Integer minFail, Integer inactiveDays, Boolean loggedInToday,
-                                  String authSource, String roleSource, boolean unassigned,
-                                  java.io.Writer w) throws java.io.IOException {
+    public long exportMembersCsv(MemberFilter f, java.io.Writer w) throws java.io.IOException {
         if (com.wenqu.ai.util.RequestUser.superadmin()) {
             final long[] n = new long[1];
             com.wenqu.ai.util.TenantContext.asPlatform(() -> {
                 try {
-                    n[0] = exportMembersCsvScoped(keyword, departmentId, status, locked, minFail, inactiveDays,
-                            loggedInToday, authSource, roleSource, unassigned, w);
+                    n[0] = exportMembersCsvScoped(f, w);
                 } catch (java.io.IOException e) {
                     throw new IllegalStateException(e);
                 }
@@ -474,20 +452,15 @@ public class OrgService {
             });
             return n[0];
         }
-        return exportMembersCsvScoped(keyword, departmentId, status, locked, minFail, inactiveDays,
-                loggedInToday, authSource, roleSource, unassigned, w);
+        return exportMembersCsvScoped(f, w);
     }
 
     /** 导出行数上限（超出即截断并标注，不静默少导） */
     public static final int EXPORT_MAX_ROWS = 10000;
 
-    private long exportMembersCsvScoped(String keyword, String departmentId, Integer status, Boolean locked,
-                                         Integer minFail, Integer inactiveDays, Boolean loggedInToday,
-                                         String authSource, String roleSource, boolean unassigned,
-                                         java.io.Writer w)
+    private long exportMembersCsvScoped(MemberFilter f, java.io.Writer w)
             throws java.io.IOException {
-        LambdaQueryWrapper<User> qw = buildMemberQuery(keyword, departmentId, status, locked, minFail,
-                inactiveDays, loggedInToday, authSource, roleSource, unassigned);
+        LambdaQueryWrapper<User> qw = buildMemberQuery(f);
         qw.orderByDesc(User::getLastLoginTime).orderByAsc(User::getUsername);
         List<User> rows = userMapper.selectList(qw);
         List<String> uids = new ArrayList<>();
@@ -705,15 +678,26 @@ public class OrgService {
         audit.record("[AUDIT] 设置通知邮箱 uid={}", uid);
     }
 
-    public void updateUser(String uid, String username, String departmentId, List<String> roles, Integer status,
-                           java.util.Map<String, java.time.LocalDateTime> roleExpires) {
-        // 成员管理是平台动作：判据与理由见 asPlatformIfSuper 的注释
-        asPlatformIfSuperVoid(() -> updateUserScoped(uid, username, departmentId, roles, status,
-                roleExpires == null ? java.util.Map.of() : roleExpires));
+    /** 成员编辑载荷：资料、部门、手动角色、状态与角色到期时刻。 */
+    public record UserUpdate(String uid, String username, String departmentId, List<String> roles, Integer status,
+                             java.util.Map<String, java.time.LocalDateTime> roleExpires) {
+        public UserUpdate {
+            roleExpires = roleExpires == null ? java.util.Map.of() : roleExpires;
+        }
     }
 
-    private void updateUserScoped(String uid, String username, String departmentId, List<String> roles, Integer status,
-                                  java.util.Map<String, java.time.LocalDateTime> roleExpires) {
+    public void updateUser(UserUpdate u) {
+        // 成员管理是平台动作：判据与理由见 asPlatformIfSuper 的注释
+        asPlatformIfSuperVoid(() -> updateUserScoped(u));
+    }
+
+    private void updateUserScoped(UserUpdate u) {
+        String uid = u.uid();
+        String username = u.username();
+        String departmentId = u.departmentId();
+        List<String> roles = u.roles();
+        Integer status = u.status();
+        java.util.Map<String, java.time.LocalDateTime> roleExpires = u.roleExpires();
         User user = userMapper.selectById(uid);
         if (user == null){ throw new BizException("用户不存在"); }
         List<String> normalized = new ArrayList<>();

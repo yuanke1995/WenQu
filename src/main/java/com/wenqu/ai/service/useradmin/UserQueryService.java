@@ -40,10 +40,12 @@ public class UserQueryService {
 
     public ResultJson<UserPageVo> page(UserPageQuery q) {
         UserPageQuery query = q == null ? new UserPageQuery() : q;
-        return ResultJson.ok(orgService.pageUsers(query.getKw(), query.getDepartmentId(), query.getStatus(),
-                query.getLocked(), query.getMinFail(), query.getInactiveDays(), query.getLoggedInToday(),
-                query.getAuthSource(), query.getRoleSource(), Boolean.TRUE.equals(query.getUnassigned()),
-                query.getPage() == null ? 1 : query.getPage(), query.getSize() == null ? 20 : query.getSize()));
+        OrgService.MemberFilter f = new OrgService.MemberFilter(query.getKw(), query.getDepartmentId(),
+                query.getStatus(), query.getLocked(), query.getMinFail(), query.getInactiveDays(),
+                query.getLoggedInToday(), query.getAuthSource(), query.getRoleSource(),
+                Boolean.TRUE.equals(query.getUnassigned()),
+                query.getPage() == null ? 1 : query.getPage(), query.getSize() == null ? 20 : query.getSize());
+        return ResultJson.ok(orgService.pageUsers(f));
     }
 
     public void export(UserPageQuery q, HttpServletResponse response) throws IOException {
@@ -52,9 +54,10 @@ public class UserQueryService {
         response.setHeader("Content-Disposition",
                 "attachment; filename=\"wenqu-members-" + LocalDate.now() + ".csv\"");
         Writer w = new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8);
-        orgService.exportMembersCsv(query.getKw(), query.getDepartmentId(), query.getStatus(),
-                query.getLocked(), query.getMinFail(), query.getInactiveDays(), query.getLoggedInToday(),
-                query.getAuthSource(), query.getRoleSource(), Boolean.TRUE.equals(query.getUnassigned()), w);
+        orgService.exportMembersCsv(new OrgService.MemberFilter(query.getKw(), query.getDepartmentId(),
+                query.getStatus(), query.getLocked(), query.getMinFail(), query.getInactiveDays(),
+                query.getLoggedInToday(), query.getAuthSource(), query.getRoleSource(),
+                Boolean.TRUE.equals(query.getUnassigned()), 1, 1), w);
         w.flush();
     }
 

@@ -89,8 +89,8 @@ public class UserCommandService {
                 parseExpire(e, roleExpires);
             }
         }
-        orgService.updateUser(uid, str(body == null ? null : body.getUsername()),
-                str(body == null ? null : body.getDepartmentId()), roles, status, roleExpires);
+        orgService.updateUser(new OrgService.UserUpdate(uid, str(body == null ? null : body.getUsername()),
+                str(body == null ? null : body.getDepartmentId()), roles, status, roleExpires));
         return ResultJson.ok("已保存");
     }
 
