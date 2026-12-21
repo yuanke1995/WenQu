@@ -78,6 +78,18 @@ public class AgentWebhookService {
      * @param status  completed / stopped / failed（stopped=用户主动停，宿主同样该知道）
      * @param failure 失败原因（给宿主排障的原文；completed/stopped 为空）
      */
+    /** 轮终出站事件包：onTurnFinished 入口与投递/补发/载荷全链共用。 */
+    record TurnEvent(String uid, String agentId, String apiKeyId, String sessionId, String turnId,
+                     String status, String failure, String content, String messageId,
+                     java.util.Map<String, Object> tokens, java.util.List<java.util.Map<String, Object>> artifacts,
+                     long elapsedMs) {
+    }
+
+    /** run 终态出站事件包：onRunFinished 入口与投递/载荷共用。 */
+    record RunEvent(String runId, String uid, String agentId, String apiKeyId, String sessionId,
+                    String status, String errorCode, String errorMessage, String content, long elapsedMs) {
+    }
+
     public void onTurnFinished(ChatCommand cmd, String turnId, String status, String failure,
                                String finalContent, String messageId, Map<String, Object> tokens,
                                List<Map<String, Object>> artifacts, long elapsedMs) {
@@ -96,32 +108,23 @@ public class AgentWebhookService {
             if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)){ return; }
             if (uid.startsWith(AgentShareService.VISITOR_UID_PREFIX)){ return; }
             if (cmd.getAgentId() == null || cmd.getAgentId().isBlank()){ return; }
-            final String agentId = cmd.getAgentId();
-            final String sessionId = cmd.getSessionId();
-            final String apiKeyId = cmd.getApiKeyId();   // 接入方分流用：同一 URL 下按 Key 区分调用来源
-            final String uidF = uid;
-            final String turnIdF = turnId;
-            final String statusF = status;
-            final String failureF = failure;
-            final String contentF = finalContent == null ? "" : finalContent;
-            final String messageIdF = messageId;
-            final Map<String, Object> tokensF = tokens == null ? Map.of() : tokens;
-            final List<Map<String, Object>> artifactsF = artifacts == null ? List.of() : artifacts;
-            final long elapsedF = elapsedMs;
+            TurnEvent ev = new TurnEvent(uid, cmd.getAgentId(), cmd.getApiKeyId(),
+                    cmd.getSessionId(), turnId, status, failure,
+                    finalContent == null ? "" : finalContent, messageId,
+                    tokens == null ? Map.of() : tokens,
+                    artifacts == null ? List.of() : artifacts, elapsedMs);
             boolean submitted = com.wenqu.ai.thread.ThreadPoolManager.execute(() -> {
                 try {
-                    deliver(uidF, agentId, apiKeyId, sessionId, turnIdF, statusF, failureF, contentF,
-                            messageIdF, tokensF, artifactsF, elapsedF);
+                    deliver(ev);
                 } catch (Exception e) {
                     log.warn("[WEBHOOK] 轮终投递失败（旁路，不影响问答）: session={} : {}",
-                            sessionId, e.getMessage());
+                            ev.sessionId(), e.getMessage());
                 }
             });
             if (!submitted) {
                 // 拒投：显式出路——把这一轮记成到期 pending，扫描任务下一拍补发（不丢）
-                log.warn("[WEBHOOK] 线程池拒投，转扫描补发: session={}", sessionId);
-                scheduleImmediateRetry(uidF, agentId, apiKeyId, sessionId, turnIdF, statusF, failureF,
-                        contentF, messageIdF, tokensF, artifactsF, elapsedF);
+                log.warn("[WEBHOOK] 线程池拒投，转扫描补发: session={}", ev.sessionId());
+                scheduleImmediateRetry(ev);
             }
         } catch (Exception e) {
             log.warn("[WEBHOOK] 轮终出站入口异常（旁路）: {}", e.getMessage());
@@ -143,13 +146,14 @@ public class AgentWebhookService {
                               String sessionId, String status, String errorCode,
                               String errorMessage, String finalContent, long elapsedMs) {
         if (runId == null || runId.isBlank()){ return; }
+        RunEvent ev = new RunEvent(runId, uid, agentId, apiKeyId, sessionId, status, errorCode,
+                errorMessage, finalContent == null ? "" : finalContent, elapsedMs);
         try {
             if (!deliveryMapper.selectList(new LambdaQueryWrapper<WebhookDelivery>()
                     .eq(WebhookDelivery::getRunId, runId).last("LIMIT 1")).isEmpty()) { return; }
             boolean submitted = com.wenqu.ai.thread.ThreadPoolManager.execute(() -> {
                 try {
-                    deliverRun(runId, uid, agentId, apiKeyId, sessionId, status, errorCode,
-                            errorMessage, finalContent == null ? "" : finalContent, elapsedMs, true);
+                    deliverRun(ev, true);
                 } catch (Exception e) {
                     log.warn("[WEBHOOK] run.finished 投递失败（旁路）: run={} : {}", runId, e.getMessage());
                 }
@@ -157,8 +161,7 @@ public class AgentWebhookService {
             if (!submitted) {
                 // 拒投不丢：只落到期 pending 行，扫描任务下一拍补发（与轮终回调同纪律）
                 log.warn("[WEBHOOK] 线程池拒投，run.finished 转扫描补发: run={}", runId);
-                deliverRun(runId, uid, agentId, apiKeyId, sessionId, status, errorCode,
-                        errorMessage, finalContent == null ? "" : finalContent, elapsedMs, false);
+                deliverRun(ev, false);
             }
         } catch (Exception e) {
             log.warn("[WEBHOOK] run.finished 出站入口异常（旁路）: {}", e.getMessage());
@@ -166,9 +169,16 @@ public class AgentWebhookService {
     }
 
     /** 落行 + 首发；{@code immediate=false} 只落到期 pending 行，交给 sweepRetry */
-    private void deliverRun(String runId, String uid, String agentId, String apiKeyId,
-                            String sessionId, String status, String errorCode,
-                            String errorMessage, String content, long elapsedMs, boolean immediate) {
+    private void deliverRun(RunEvent ev, boolean immediate) {
+        String runId = ev.runId();
+        String uid = ev.uid();
+        String agentId = ev.agentId();
+        String sessionId = ev.sessionId();
+        String status = ev.status();
+        String errorCode = ev.errorCode();
+        String errorMessage = ev.errorMessage();
+        String content = ev.content();
+        long elapsedMs = ev.elapsedMs();
         Agent agent = agentId == null || agentId.isBlank() ? null : agentMapper.selectById(agentId);
         if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()){ return; }
         // 并发兜底：两层查之间可能已经有别的线程落了行，唯一键会挡下来
@@ -183,8 +193,7 @@ public class AgentWebhookService {
         row.setSessionId(sessionId);
         row.setEvent(EVENT_RUN_FINISHED);
         row.setUrl(agent.getCallbackUrl().trim());
-        row.setPayload(JSON.toJSONString(buildRunPayload(runId, sessionId, agent, apiKeyId,
-                status, errorCode, errorMessage, content, elapsedMs)));
+        row.setPayload(JSON.toJSONString(buildRunPayload(ev, agent)));
         row.setStatus(WebhookDelivery.STATUS_PENDING);
         row.setAttempts(0);
         row.setNextRetryAt(immediate ? null : LocalDateTime.now());
@@ -199,9 +208,15 @@ public class AgentWebhookService {
     }
 
     /** run.finished 出站载荷：幂等键 runId；与 GET /runs/{id} 同口径，不含堆栈 */
-    private Map<String, Object> buildRunPayload(String runId, String sessionId, Agent agent, String apiKeyId,
-                                                 String status, String errorCode, String errorMessage,
-                                                 String content, long elapsedMs) {
+    private Map<String, Object> buildRunPayload(RunEvent ev, Agent agent) {
+        String runId = ev.runId();
+        String sessionId = ev.sessionId();
+        String apiKeyId = ev.apiKeyId();
+        String status = ev.status();
+        String errorCode = ev.errorCode();
+        String errorMessage = ev.errorMessage();
+        String content = ev.content();
+        long elapsedMs = ev.elapsedMs();
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("event", EVENT_RUN_FINISHED);
         p.put("runId", runId);
@@ -223,15 +238,24 @@ public class AgentWebhookService {
     // ==================== 投递与重试 ====================
 
     /** 落行 + 首发（异步线程内执行） */
-    private void deliver(String uid, String agentId, String apiKeyId, String sessionId, String turnId, String status,
-                         String failure, String content, String messageId,
-                         Map<String, Object> tokens, List<Map<String, Object>> artifacts, long elapsedMs) {
+    private void deliver(TurnEvent ev) {
+        String uid = ev.uid();
+        String agentId = ev.agentId();
+        String apiKeyId = ev.apiKeyId();
+        String sessionId = ev.sessionId();
+        String turnId = ev.turnId();
+        String status = ev.status();
+        String failure = ev.failure();
+        String content = ev.content();
+        String messageId = ev.messageId();
+        Map<String, Object> tokens = ev.tokens();
+        List<Map<String, Object>> artifacts = ev.artifacts();
+        long elapsedMs = ev.elapsedMs();
         Agent agent = agentMapper.selectById(agentId);
         if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()){ return; }
         String url = agent.getCallbackUrl().trim();
         String secret = decryptSecret(agent.getCallbackSecret());
-        String payload = JSON.toJSONString(buildPayload(turnId, sessionId, agentId, apiKeyId, agent.getName(),
-                status, failure, content, messageId, tokens, artifacts, elapsedMs));
+        String payload = JSON.toJSONString(buildPayload(ev, agent.getName()));
         WebhookDelivery row = new WebhookDelivery();
         row.setId(UUID.randomUUID().toString());
         row.setUid(uid);
@@ -316,16 +340,16 @@ public class AgentWebhookService {
     // ==================== 内部 ====================
 
     /** 线程池拒投的显式出路：直接落一条到期 pending 行（首发都没发出去，attempts=0） */
-    private void scheduleImmediateRetry(String uid, String agentId, String apiKeyId, String sessionId, String turnId,
-                                        String status, String failure, String content, String messageId,
-                                        Map<String, Object> tokens, List<Map<String, Object>> artifacts,
-                                        long elapsedMs) {
+    private void scheduleImmediateRetry(TurnEvent ev) {
+        String sessionId = ev.sessionId();
         try {
+            String uid = ev.uid();
+            String agentId = ev.agentId();
+            String turnId = ev.turnId();
             Agent agent = agentMapper.selectById(agentId);
             if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()){ return; }
             String secret = decryptSecret(agent.getCallbackSecret());
-            String payload = JSON.toJSONString(buildPayload(turnId, sessionId, agentId, apiKeyId, agent.getName(),
-                    status, failure, content, messageId, tokens, artifacts, elapsedMs));
+            String payload = JSON.toJSONString(buildPayload(ev, agent.getName()));
             WebhookDelivery row = new WebhookDelivery();
             row.setId(UUID.randomUUID().toString());
             row.setUid(uid);
@@ -346,11 +370,18 @@ public class AgentWebhookService {
     }
 
     /** 出站载荷（接收方契约：幂等键 turnId/messageId；apiKeyId=调用来源 Key（网页轮不带）；正文 ≤64KB） */
-    private Map<String, Object> buildPayload(String turnId, String sessionId, String agentId, String apiKeyId,
-                                             String agentName, String status, String failure,
-                                             String content, String messageId,
-                                             Map<String, Object> tokens, List<Map<String, Object>> artifacts,
-                                             long elapsedMs) {
+    private Map<String, Object> buildPayload(TurnEvent ev, String agentName) {
+        String turnId = ev.turnId();
+        String sessionId = ev.sessionId();
+        String agentId = ev.agentId();
+        String apiKeyId = ev.apiKeyId();
+        String status = ev.status();
+        String failure = ev.failure();
+        String content = ev.content();
+        String messageId = ev.messageId();
+        Map<String, Object> tokens = ev.tokens();
+        List<Map<String, Object>> artifacts = ev.artifacts();
+        long elapsedMs = ev.elapsedMs();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("event", EVENT_TURN_FINISHED);
         payload.put("turnId", turnId);
