@@ -370,7 +370,7 @@ onMounted(() => {
 .wq-drop.busy { opacity: .7; pointer-events: none; }
 .wq-drop:disabled { opacity: .55; cursor: not-allowed; }
 .wq-drop-ic { font-size: 18px; color: var(--app-accent); }
-.wq-hint { font-size: 12px; color: var(--app-text3); display: flex; align-items: center; gap: 6px; }
+.wq-hint { font-size: 12px; color: var(--app-text3); line-height: 1.6; }
 .wq-inline { display: flex; align-items: center; gap: 8px; }
 .wq-badge { font-size: 11px; padding: 0 8px; line-height: 20px; border-radius: 10px; flex-shrink: 0; }
 .wq-badge.on { color: #0a7a3d; background: rgba(22,163,74,.12); }
