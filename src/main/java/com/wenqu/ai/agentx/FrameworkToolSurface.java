@@ -77,19 +77,29 @@ public class FrameworkToolSurface {
                 ? WenquAgentxTools.tierAllows(policy, surfaceToolkit.getTool(name))
                 : (allowed != null && allowed.contains(name));
         java.util.List<String> problems = new java.util.ArrayList<>();
-        java.util.Set<String> activated = writeActivatedGroups(h, key, uid, cmd.getSessionId(), managed, want,
-                problems);
+        SurfaceCtx ctx = new SurfaceCtx(h, key, managed, allowed, want, problems);
+        java.util.Set<String> activated = writeActivatedGroups(ctx, uid, cmd.getSessionId());
         if (activated == null){ return problems; }
-        verifySurface(h, key, managed, allowed, want, activated, problems);
-        verifySurface(h, key, managed, allowed, want, activated, problems);
+        verifySurface(ctx, activated);
+        verifySurface(ctx, activated);
         return problems;
     }
 
 
+    /** 工具面同步上下文：会话实例/会话键/组管理集/允许集/是否该挂的判据/问题收集。 */
+    private record SurfaceCtx(FrameworkSessions.Held h, String key, java.util.Set<String> managed,
+                              java.util.Set<String> allowed, java.util.function.Predicate<String> want,
+                              java.util.List<String> problems) {
+    }
+
     /** 双跑比对：框架真正下发给模型的 schema 与老装配判据逐名对齐（别名写错→空组→永远可见的唯一抓点）。 */
-    private void verifySurface(FrameworkSessions.Held h, String key, java.util.Set<String> managed,
-                               java.util.Set<String> allowed, java.util.function.Predicate<String> want,
-                               java.util.Set<String> activated, java.util.List<String> problems) {
+    private void verifySurface(SurfaceCtx ctx, java.util.Set<String> activated) {
+        FrameworkSessions.Held h = ctx.h();
+        String key = ctx.key();
+        java.util.Set<String> managed = ctx.managed();
+        java.util.Set<String> allowed = ctx.allowed();
+        java.util.function.Predicate<String> want = ctx.want();
+        java.util.List<String> problems = ctx.problems();
         try {
             io.agentscope.core.tool.Toolkit toolkit = h.agent().getToolkit();
             if (toolkit == null){ return; }
@@ -131,9 +141,12 @@ public class FrameworkToolSurface {
      * 把本轮工具面写成组激活集（相对更新，只动问渠管的这张面）；返回最终激活集，
      * null=框架拒了这次状态写入（调用方沿用旧面并如实告知用户）。
      */
-    private java.util.Set<String> writeActivatedGroups(FrameworkSessions.Held h, String key, String uid,
-            String sessionId, java.util.Set<String> managed, java.util.function.Predicate<String> want,
-            java.util.List<String> problems) {
+    private java.util.Set<String> writeActivatedGroups(SurfaceCtx ctx, String uid, String sessionId) {
+        FrameworkSessions.Held h = ctx.h();
+        String key = ctx.key();
+        java.util.Set<String> managed = ctx.managed();
+        java.util.function.Predicate<String> want = ctx.want();
+        java.util.List<String> problems = ctx.problems();
         try {
             var state = h.agent().getDelegate().getAgentState(uid, sessionId);
             var toolContext = state.getToolContext();
