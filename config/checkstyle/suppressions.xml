@@ -94,7 +94,6 @@
     <!-- parser/ocr -->
 
     <!-- sandbox -->
-    <suppress files="[\\/]sandbox[\\/]AgentSandboxRuntimeClient\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]sandbox[\\/]ProvisionerSandboxBackend\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
 
     <!-- schedule -->
@@ -114,7 +113,6 @@
     <suppress files="[\\/]service[\\/]DocumentRecycleService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]DocumentVectorOps\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]DocumentVersionService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]GoalService\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]service[\\/]GraphRagService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]HybridRetrievalService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]KbInsightsService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
@@ -139,12 +137,10 @@
     <suppress files="[\\/]service[\\/]SandboxService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]ScheduledJobService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]ScimService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]SessionService\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]service[\\/]TenantRequestService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]UsageLedgerService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]UsageStatsService\.java\z" checks="MethodLength|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]UserConfigService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]UserRoleService\.java\z" checks="ClassFanOutComplexity"/>
     <suppress files="[\\/]service[\\/]WebPushNotifier\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]WorkflowEngine\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]WorkflowValidator\.java\z" checks="MethodLength|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
