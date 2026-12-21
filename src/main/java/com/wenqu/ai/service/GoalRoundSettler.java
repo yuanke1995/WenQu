@@ -64,7 +64,7 @@ public class GoalRoundSettler {
     }
 
     /** 一轮收尾的上下文包：settle 入口的全部入参 + 持锁后重读的轮次行/目标，收尾各档共用。 */
-    private record SettleCtx(Host host, String sessionId, String userId, String turnId,
+    public record SettleCtx(Host host, String sessionId, String userId, String turnId,
                              long machineMs, int toolCalls, RunChannel channel, String answer,
                              boolean healthy, boolean stopped, String failure,
                              GoalRound round, Goal goal) {
@@ -84,22 +84,21 @@ public class GoalRoundSettler {
      * @param healthy false=这一轮没正常收尾（failure 里是原因）
      * @param stopped 用户主动叫停
      */
-    public void settle(Host host, String sessionId, String userId, String turnId, long machineMs,
-                       int toolCalls, RunChannel channel, String answer, boolean healthy,
-                       boolean stopped, String failure) {
+    public void settle(SettleCtx entry) {
+        String turnId = entry.turnId();
         if (turnId == null || turnId.isBlank()){ return; }
+        Host host = entry.host();
         GoalRound round = roundMapper.byTurnId(turnId);
         if (round == null) {
             // 用户自己的轮：只处理「让位后自动接上」，不碰目标轮次。
-            if (!GoalTexts.isGoalTurn(turnId)){ host.onUserTurnEnd(sessionId, userId, turnId); }
+            if (!GoalTexts.isGoalTurn(turnId)){ host.onUserTurnEnd(entry.sessionId(), entry.userId(), turnId); }
             return;
         }
         Goal goal = host.get(round.getGoalId());
         if (goal == null){ return; }
         synchronized (host.lockFor(goal.getId())) {
             GoalRound freshRound = roundMapper.byTurnId(turnId);
-            SettleCtx ctx = new SettleCtx(host, sessionId, userId, turnId, machineMs, toolCalls,
-                    channel, answer, healthy, stopped, failure, freshRound, goal);
+            SettleCtx ctx = entry.with(freshRound, goal);
             settleLocked(ctx);
         }
     }
@@ -341,10 +340,10 @@ public class GoalRoundSettler {
         // 不再评估「交付未提交」那一支（那是另一条触发路径，不能叠加）。
         if (c.isCompletionCheck()) {
             if (afterCompletionCheck(host, goal, c, now, channel)){ return; }
-        } else if (scheduleCompletionCheck(host, goal, c, now, newArtifacts, ctx, channel)) {
+        } else if (scheduleCompletionCheck(ctx, c, now, newArtifacts, channel)) {
             return;
         }
-        continueOrPause(host, round, goal, c, now, progressed, channel);
+        continueOrPause(ctx, c, now, progressed);
     }
 
     /**
@@ -385,22 +384,25 @@ public class GoalRoundSettler {
      *
      * @return true=已排检查轮
      */
-    private boolean scheduleCompletionCheck(Host host, Goal goal, GoalContinuation c, LocalDateTime now,
-                                            Set<String> newArtifacts, SettleCtx ctx, RunChannel channel) {
+    private boolean scheduleCompletionCheck(SettleCtx ctx, GoalContinuation c, LocalDateTime now,
+                                            Set<String> newArtifacts, RunChannel channel) {
         if (newArtifacts.isEmpty() || !c.getGaps().isEmpty() || !GoalTexts.declaresDelivery(ctx.answer())) {
             return false;
         }
         c.setCompletionCheck(true);
         c.setCompletionCheckCount(0);
-        requeue(host, goal, c, now, GoalPhase.COMPLETION_CHECK, channel);
+        requeue(ctx.host(), ctx.goal(), c, now, GoalPhase.COMPLETION_CHECK, channel);
         log.info("[GOAL] 交付未提交，排完成检查轮: goal={} artifacts={}",
-                goal.getId(), newArtifacts.size());
+                ctx.goal().getId(), newArtifacts.size());
         return true;
     }
 
     /** 按进展继续：有进展清计数，连续无进展 3 轮转暂停。 */
-    private void continueOrPause(Host host, GoalRound round, Goal goal, GoalContinuation c,
-                                 LocalDateTime now, boolean progressed, RunChannel channel) {
+    private void continueOrPause(SettleCtx ctx, GoalContinuation c, LocalDateTime now, boolean progressed) {
+        Host host = ctx.host();
+        GoalRound round = ctx.round();
+        Goal goal = ctx.goal();
+        RunChannel channel = ctx.channel();
         if (progressed) {
             goal.setNoProgressRounds(0);
             goal.setLastProgressAt(now);

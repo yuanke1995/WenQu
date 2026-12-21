@@ -687,8 +687,8 @@ public class GoalService {
     public void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
                                int toolCalls, RunChannel channel, String answer, boolean healthy,
                                boolean stopped, String failure) {
-        settler.settle(settlerHost, sessionId, userId, turnId, machineMs, toolCalls, channel,
-                answer, healthy, stopped, failure);
+        settler.settle(new GoalRoundSettler.SettleCtx(settlerHost, sessionId, userId, turnId, machineMs,
+                toolCalls, channel, answer, healthy, stopped, failure, null, null));
     }
 
     /** 收尾协作者需要回填给本类的动作（发帧/放租约/读目标/同一把锁）。 */
