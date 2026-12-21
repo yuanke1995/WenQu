@@ -1,19 +1,17 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.config.ConfigSchemaService;
 import com.wenqu.ai.mapper.ConfigMapper;
-import com.wenqu.ai.model.Config;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.vo.config.ConfigDriftVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
-import redis.clients.jedis.Jedis;
-import redis.clients.jedis.JedisPubSub;
 
-import java.util.Collection;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,8 +19,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.wenqu.ai.vo.config.ConfigDriftVo;
-import com.wenqu.ai.config.ConfigSchemaService;
 
 /**
  * 模型配置服务：DB（c_ai_config）存储 + 内存缓存
@@ -48,11 +44,6 @@ public class ConfigService {
     // 由 ConfigSchemaService 提供 isEditable() / tier() / help() / validate()（字段定义单一来源）。
     // MCP Server 归个人资产（c_ai_user_mcp），平台层面只剩 tool.enabled 总开关。
 
-    private final ConfigMapper configMapper;
-    private final AppProperties properties;
-    private final Environment environment;
-    private final RedisUtil redisUtil;
-    private final RedisProperties redisProperties;
     /** @Lazy 打破循环依赖：KeywordIndexService 构造依赖本类，仅引擎切换校验/重建时使用 */
     private final KeywordIndexService keywordIndexService;
     /** 敏感项（见 {@link #isSensitiveKey}）RSA 加解密 */
@@ -61,6 +52,14 @@ public class ConfigService {
     private final ConfigSchemaService schema;
     /** 默认值种子表（从本类 defaults() 抽出） */
     private final ConfigDefaultsSeeder defaultsSeeder;
+    /** c_ai_config 行级读写封装 */
+    private final ConfigStore store;
+    /** 启动期存量迁移 */
+    private final ConfigMigrationSupport migration;
+    /** 本地变更监听与 Redis 多实例同步 */
+    private final ConfigRedisSync redisSync;
+    /** AppProperties 回写 */
+    private final ConfigPropertiesSynchronizer propertiesSynchronizer;
 
     /** 配置变更广播 channel（多实例同步：任意实例保存配置 → 其他实例订阅后重载缓存） */
     public static final String CONFIG_CHANNEL = "ai:config:changed";
@@ -73,39 +72,35 @@ public class ConfigService {
      * flush 节流、consolidation 上限、硬上限都烤在常驻 HarnessAgent 实例里，不重建就会
      * 「管理员关了总闸，旧会话还在写」。监听器只标记实例失效，不阻塞保存。
      */
-    private final List<java.util.function.Consumer<Set<String>>> changeListeners =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
-
     public ConfigService(ConfigMapper configMapper, AppProperties properties, Environment environment,
                          RedisUtil redisUtil, RedisProperties redisProperties,
                          @org.springframework.context.annotation.Lazy KeywordIndexService keywordIndexService,
                          ConfigCryptoService crypto,
-                         com.wenqu.ai.config.ConfigSchemaService schema,
+                         ConfigSchemaService schema,
                          ConfigDefaultsSeeder defaultsSeeder) {
-        this.configMapper = configMapper;
-        this.properties = properties;
-        this.environment = environment;
-        this.redisUtil = redisUtil;
-        this.redisProperties = redisProperties;
         this.keywordIndexService = keywordIndexService;
         this.crypto = crypto;
         this.schema = schema;
         this.defaultsSeeder = defaultsSeeder;
+        this.store = new ConfigStore(configMapper);
+        this.migration = new ConfigMigrationSupport(store, schema, defaultsSeeder);
+        this.redisSync = new ConfigRedisSync(redisUtil, redisProperties);
+        this.propertiesSynchronizer = new ConfigPropertiesSynchronizer(properties);
     }
 
     @jakarta.annotation.PostConstruct
     public void init() {
         // 参数收敛的值迁移**必须在 ensureDefaults() 之前**：新键一旦被告知默认值灌进库，
         // 「有行」就不再等于「管理员设过」，幂等哨兵与迁移都会失灵。
-        migrateMergedRetentionAndCadence();
+        migration.migrateMergedRetentionAndCadence();
         // 放宽默认值迁移同样必须在 ensureDefaults() 之前（理由同上：有行 ≠ 管理员设过）
-        migrateRelaxedLimits();
+        migration.migrateRelaxedLimits();
         // 缺失的默认项自动补入（存量升级场景：新增 key 自动注入，不覆盖已有配置）
         ensureDefaults();
         reload();
         // 存量明文密钥（历史版本明文入库的 *.apiKey）自动迁移为 RSA 密文
         migratePlainSecrets();
-        startRedisConfigSync();
+        redisSync.start(this::reload);
         auditDefaultOnSwitches();
         auditConfigDrift();
         log.info("模型配置加载完成，共 {} 项", cache.size());
@@ -155,11 +150,29 @@ public class ConfigService {
      */
     public ConfigDriftVo driftReport() {
         Map<String, String> seeds = defaults();
+        List<String> onlyDefined = definedNotInDefaults(seeds);
+        List<String> noRow = defaultsWithoutRow(seeds);
+        List<String> badRows = invalidStoredValues(seeds);
+        java.util.Collections.sort(onlyDefined);
+        java.util.Collections.sort(noRow);
+        java.util.Collections.sort(badRows);
+        // 判据四：放宽批次键的 schema def（×factor 折算存储口径）vs defaults() 字面量。
+        // 只圈本批清单而不全量比对：defaults() 里大量键来自 yml/env（部署者有意覆盖），
+        // 全量比对会把正常的环境覆盖报成错位，把真错位淹掉。
+        List<String> defDrift = migration.relaxedDefMismatch(seeds);
+        return new ConfigDriftVo(seeds.size(), onlyDefined, noRow, badRows, defDrift);
+    }
+
+    private List<String> definedNotInDefaults(Map<String, String> seeds) {
         List<String> onlyDefined = new ArrayList<>();
         for (String key : schema.fieldKeys()) {
             // personalOnly（模型引用这类个人层键）刻意不进 defaults：没有全局槽位语义，不算错位
             if (!seeds.containsKey(key) && !schema.isPersonalOnly(key)){ onlyDefined.add(key); }
         }
+        return onlyDefined;
+    }
+
+    private List<String> defaultsWithoutRow(Map<String, String> seeds) {
         List<String> noRow = new ArrayList<>();
         for (String key : seeds.keySet()) {
             // personalOnly 键刻意不灌库（库里那行会变成「管理员的私有资产被全平台引用」的死配置，
@@ -167,8 +180,12 @@ public class ConfigService {
             if (schema.isPersonalOnly(key)){ continue; }
             if (!cache.containsKey(key)){ noRow.add(key); }
         }
+        return noRow;
+    }
+
+    private List<String> invalidStoredValues(Map<String, String> seeds) {
         List<String> badRows = new ArrayList<>();
-        for (Map.Entry<String, String> e : cache.entrySet()) {
+        for (var e : cache.entrySet()) {
             // 退役键与刻意不进设置页的内部键都不判：前者改它也不生效，后者没有字段定义，
             // validate 一律回「未知配置项」——那是误报，会把真错位淹掉
             if (!seeds.containsKey(e.getKey()) || !schema.isEditable(e.getKey())){ continue; }
@@ -179,27 +196,7 @@ public class ConfigService {
             if (bad == null){ bad = doubleWrappedSecret(e.getKey(), plain); }
             if (bad != null){ badRows.add(bad); }
         }
-        java.util.Collections.sort(onlyDefined);
-        java.util.Collections.sort(noRow);
-        java.util.Collections.sort(badRows);
-        // 判据四：放宽批次键的 schema def（×factor 折算存储口径）vs defaults() 字面量。
-        // 只圈本批清单而不全量比对：defaults() 里大量键来自 yml/env（部署者有意覆盖），
-        // 全量比对会把正常的环境覆盖报成错位，把真错位淹掉。
-        List<String> defDrift = new ArrayList<>();
-        for (String[] pair : ConfigMigrationTables.RELAXED_OLD_DEFAULTS) {
-            String key = pair[0];
-            String defV = schema.defStoredValue(key);
-            String seed = seeds.get(key);
-            if (defV == null || seed == null){ continue; }
-            boolean same;
-            try {
-                same = Double.parseDouble(defV) == Double.parseDouble(seed);
-            } catch (NumberFormatException e) {
-                same = defV.equals(seed);
-            }
-            if (!same){ defDrift.add(key + "(schema=" + defV + ", defaults=" + seed + ")"); }
-        }
-        return new ConfigDriftVo(seeds.size(), onlyDefined, noRow, badRows, defDrift);
+        return badRows;
     }
 
     /** 一个层的用户可读说法（诊断界面与日志共用，别在两端各写一遍措辞） */    public static String layerText(Layer layer) {
@@ -263,7 +260,7 @@ public class ConfigService {
     private void migratePlainSecrets() {
         try {
             Map<String, String> encrypted = new HashMap<>();
-            for (Map.Entry<String, String> e : cache.entrySet()) {
+            for (var e : cache.entrySet()) {
                 String k = e.getKey();
                 String v = e.getValue();
                 if (isSensitiveKey(k) && v != null && !v.isBlank()
@@ -274,12 +271,8 @@ public class ConfigService {
             if (encrypted.isEmpty()) {
                 return;
             }
-            for (Map.Entry<String, String> e : encrypted.entrySet()) {
-                Config c = configMapper.selectById(e.getKey());
-                if (c != null) {
-                    c.setConfigValue(e.getValue());
-                    configMapper.updateById(c);
-                }
+            for (var e : encrypted.entrySet()) {
+                store.updateExisting(e.getKey(), e.getValue());
             }
             Map<String, String> newCache = new HashMap<>(cache);
             newCache.putAll(encrypted);
@@ -291,162 +284,14 @@ public class ConfigService {
         }
     }
 
-    // ==================== 参数收敛：同义键的值迁移 ====================
-    // 设置页上「11 个每日清理间隔」「14 个保留期天数」说的是同一件事的不同侧面，收成一个键之后，
-    // 存量库里那些各改各的值必须折算进新键，否则升级当天所有清理任务一起回到出厂默认——
-    // 管理员辛苦调出来的「图片只留 3 天」「外溢原文永不清」会静默失效，最坏情况是真删数据。
-    // 两条纪律：
-    //   · 只在**新键还没有行**时做一次（跑在 ensureDefaults 之前 ⇒ 有行必然是迁来的或人设的）；
-    //   · 取哪个方向的合并值由「这个键决定什么」决定，见 MergeFamily.intervalFamily。
-
-    /** 合并族里各键的单位（旧键有的按小时、有的按毫秒，必须归一后才能比大小） */
-
-    /** 一个源旧键：单位是它自己在 defaults() 里的单位 */
-
-    /**
-     * 一族合并。
-     *
-     * @param intervalFamily true = 节拍族：取 <b>min</b>——清理间隔只决定「多久扫一次」，扫得勤的代价
-     *                       是多几轮空扫；反过来把一个原本每小时的临时目录清理改成每日，磁盘上最脏的
-     *                       两类文件要多堆 23 小时。
-     *                       false = 保留期族：取 <b>max</b>——保留期决定「什么时候真删」，删短了不可回滚，
-     *                       拉长了只多占几天磁盘。
-     *                       两族共用一条判据：任一源键的生效值 ≤0（= 那一头本来就不清理/已暂停）
-     *                       ⇒ 新键写 0 并点名，绝不把「永久保留」洗成「90 天后删光」。
-     */
-
-    /**
-     * 收敛族清单：旧键已从 defaults() 与 schema 移除，存量库旧行由 schema.sql 启动时幂等删除；
-     * 本合并只服务升级后首轮折算存量行。
-     */
-
-    private void migrateMergedRetentionAndCadence() {
-        for (ConfigMigrationTables.MergeFamily fam : ConfigMigrationTables.MERGED_FAMILIES) {
-            try {
-                migrateOneFamily(fam);
-            } catch (Exception e) {
-                log.warn("[Config][收敛] {}（{}）迁移失败，仍按出厂默认运行: {}",
-                        fam.newKey(), e.getClass().getSimpleName(), e.getMessage());
-            }
-        }
-    }
-
-    private void migrateOneFamily(ConfigMigrationTables.MergeFamily fam) {
-        String newKey = fam.newKey();
-        if (storedValue(newKey) != null) {
-            log.info("[Config][收敛] {} 已有行（值 {}）⇒ 跳过合并，以库里的值为准（迁移只认第一次启动）",
-                    newKey, storedValue(newKey));
-            return;
-        }
-        Map<String, String> defs = defaults();
-        long merged = fam.intervalFamily() ? Long.MAX_VALUE : Long.MIN_VALUE;
-        List<String> offSources = new ArrayList<>();
-        int counted = 0;
-        for (ConfigMigrationTables.MergeSource src : fam.sources()) {
-            String raw = storedValue(src.key());
-            String v = raw != null ? raw : defs.get(src.key());
-            if (v == null || v.isBlank()){ continue; }// schema/defaults/库 三处都没有：不参与// schema/defaults/库 三处都没有：不参与
-            long n;
-            try {
-                n = toUnit(Long.parseLong(v.trim()), src.unit(), fam.unit());
-            } catch (NumberFormatException e) {
-                log.warn("[Config][收敛] 源键 {} 的值「{}」不是数字，折算时忽略这一项", src.key(), v);
-                continue;
-            }
-            counted++;
-            if (n <= 0) {
-                offSources.add(src.key() + "=" + v.trim());
-            }
-            merged = fam.intervalFamily() ? Math.min(merged, n) : Math.max(merged, n);
-        }
-        if (counted == 0) {
-            log.info("[Config][收敛] {} 没有可折算的存量值（旧键全部无行），交由默认值生效", newKey);
-            return;
-        }
-        if (!offSources.isEmpty()) {
-            merged = 0;   // ≤0 优先：宁可多占磁盘，不可把「本来不清理」的那一头洗成会删
-        }
-        Config c = new Config();
-        c.setConfigKey(newKey);
-        c.setConfigValue(String.valueOf(merged));
-        c.setRemark(schema.helpOrDefault(newKey, "只读配置"));
-        configMapper.insert(c);
-        log.info("[Config][收敛] {}（{}）= {}{}，由 {} 个旧键折算；改前的各键值可在配置表旧行里核对",
-                newKey, fam.humanName(), merged, fam.unit() == ConfigMigrationTables.MergeUnit.DAYS
-                        ? " 天" : " ms", counted);
-        if (!offSources.isEmpty()) {
-            log.warn("[Config][收敛] 以下旧键原本被单独停用了（≤0）：{}。合并成单一键后无法逐任务停用，"
-                            + "所以 {} 也写成 0 = 这一族整体停用。若只想让其中某件永久不清理，"
-                            + "请改它的保留期键（≤0 = 不清理）；要让清理跑起来，把 {} 改回正数即可。",
-                    offSources, newKey, newKey);
-        }
-    }
-
-    /** 库里这一行的原值；<b>不走缓存</b>（本迁移跑在 reload() 之前，缓存还是空的）。无行回 null。 */
-    private String storedValue(String key) {
-        Config c = configMapper.selectById(key);
-        return c == null ? null : c.getConfigValue();
-    }
-
-
-    /**
-     * 放宽默认值的存量迁移：只把<b>仍等于旧出厂默认</b>的行改写为新默认（{@link #ConfigMigrationTables.RELAXED_OLD_DEFAULTS}），
-     * 管理员自定义过的值原样保留。二次启动行值已不再匹配旧默认 ⇒ 天然幂等，无需哨兵键。
-     * <p>新装库没有行，直接由 {@link #ensureDefaults()} 灌新默认，不受本方法影响。
-     */
-    private void migrateRelaxedLimits() {
-        Map<String, String> defs = defaults();
-        List<String> migrated = new ArrayList<>();
-        for (String[] pair : ConfigMigrationTables.RELAXED_OLD_DEFAULTS) {
-            String key = pair[0];
-            String newVal = defs.get(key);
-            if (newVal == null || newVal.equals(pair[1])){ continue; }
-            try {
-                Config c = configMapper.selectById(key);
-                if (c == null || c.getConfigValue() == null){ continue; }
-                if (!pair[1].equals(c.getConfigValue().trim())){ continue; }
-                c.setConfigValue(newVal);
-                configMapper.updateById(c);
-                migrated.add(key + ": " + pair[1] + "→" + newVal);
-            } catch (Exception e) {
-                log.warn("[Config][放宽] {} 迁移失败（{}），仍按库里现值运行", key, e.getMessage());
-            }
-        }
-        if (!migrated.isEmpty()) {
-            log.info("[Config][放宽] 限制性参数默认放开：{} 个键仍是旧出厂值的行已改写为新默认（管理员自定义值不动）: {}",
-                    migrated.size(), migrated);
-        }
-    }
-
-    /** 单位归一：毫秒↔小时↔天。换算到「更大单位」时向上取整——保留期宁可多留一天，不可少留一天。 */
-    private static long toUnit(long v, ConfigMigrationTables.MergeUnit from, ConfigMigrationTables.MergeUnit to) {
-        if (from == to) {
-            return v;
-        }
-        long ms = switch (from) {
-            case MS -> v;
-            case HOURS -> v * 3_600_000L;
-            case DAYS -> v * 86_400_000L;
-        };
-        return switch (to) {
-            case MS -> ms;
-            case HOURS -> (ms + 3_600_000L - 1) / 3_600_000L;
-            case DAYS -> (ms + 86_400_000L - 1) / 86_400_000L;
-        };
-    }
-
     /** 全量重读 c_ai_config 进缓存（本地更新 / Redis 订阅通知 / schedule 包周期兜底均调用） */
     public void reload() {
         try {
             Map<String, String> before = cache;
-            List<Config> all = configMapper.selectList(new LambdaQueryWrapper<Config>());
-            Map<String, String> map = new HashMap<>();
-            for (Config c : all) {
-                map.put(c.getConfigKey(), c.getConfigValue());
-            }
+            Map<String, String> map = store.loadAll();
             cache = map;
             syncProperties();
-            notifyConfigChanged(diff(before, map));
+            redisSync.notifyChanged(diff(before, map));
         } catch (Exception e) {
             log.warn("[Config] 配置重载失败: {}", e.getMessage());
         }
@@ -454,25 +299,14 @@ public class ConfigService {
 
     /** 注册配置变更监听（只在值真的变化时回调；回调异常只告警，不影响保存）。 */
     public void addChangeListener(java.util.function.Consumer<Set<String>> listener) {
-        if (listener != null){ changeListeners.add(listener); }
-    }
-
-    private void notifyConfigChanged(Set<String> changed) {
-        if (changed == null || changed.isEmpty()){ return; }
-        for (java.util.function.Consumer<Set<String>> listener : changeListeners) {
-            try {
-                listener.accept(changed);
-            } catch (Exception e) {
-                log.warn("[Config] 配置变更监听失败 {}: {}", changed, e.getMessage());
-            }
-        }
+        redisSync.addListener(listener);
     }
 
     private static Set<String> diff(Map<String, String> before, Map<String, String> after) {
         Map<String, String> b = before == null ? Map.of() : before;
         Map<String, String> a = after == null ? Map.of() : after;
         Set<String> changed = new LinkedHashSet<>();
-        for (Map.Entry<String, String> e : b.entrySet()) {
+        for (var e : b.entrySet()) {
             if (!java.util.Objects.equals(e.getValue(), a.get(e.getKey()))){ changed.add(e.getKey()); }
         }
         for (String k : a.keySet()) {
@@ -481,65 +315,17 @@ public class ConfigService {
         return changed;
     }
 
-    /**
-     * 多实例配置同步：daemon 线程订阅 Redis channel，任意实例保存配置后广播，
-     * 本实例收到即全量重载缓存（保存即生效跨实例成立）。Redis 不可用时仅告警不影响启动。
-     * 订阅线程是永久阻塞的事件监听（不适合进线程池）；周期兜底 reload
-     * （订阅断线期间错过的变更由轮询补齐，每 5 分钟）已移至 schedule 包 ScheduleCenter。
-     */
-    private void startRedisConfigSync() {
-        Thread t = new Thread(() -> {
-            while (!Thread.currentThread().isInterrupted()) {
-                try (Jedis jedis = new Jedis(redisProperties.getHost(), redisProperties.getPort(), 5000)) {
-                    if (redisProperties.getPassword() != null && !redisProperties.getPassword().isBlank()) {
-                        jedis.auth(redisProperties.getPassword());
-                    }
-                    jedis.subscribe(new JedisPubSub() {
-                        @Override
-                        public void onMessage(String channel, String message) {
-                            reload();
-                            log.info("[Config] 收到配置变更广播，已刷新缓存");
-                        }
-                    }, CONFIG_CHANNEL);
-                } catch (Exception e) {
-                    log.warn("[Config] Redis 配置同步订阅中断，5s 后重连: {}", e.getMessage());
-                    try {
-                        Thread.sleep(5000);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-            }
-        }, "config-redis-sync");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    /** 本地保存后广播（其他实例订阅刷新；Redis 异常不影响保存结果） */
-    private void publishConfigChanged() {
-        try {
-            redisUtil.publish(CONFIG_CHANNEL, "changed");
-        } catch (Exception e) {
-            log.debug("[Config] 配置变更广播失败: {}", e.getMessage());
-        }
-    }
-
     /** 遍历 defaults()，DB 中缺失的 key 自动灌入默认值（单条失败不影响其余） */
     private void ensureDefaults() {
-        for (Map.Entry<String, String> e : defaults().entrySet()) {
+        for (var e : defaults().entrySet()) {
             // 个人专属键（schema personalOnly）没有全局槽位：种一行全局值也读不到（get 会直接返回空），
             // 只会在库里留下一条永远不生效的“死配置”，故不灌库。
             if (schema.isPersonalOnly(e.getKey())){ continue; }
             try {
-                Long cnt = configMapper.selectCount(new LambdaQueryWrapper<Config>()
-                        .eq(Config::getConfigKey, e.getKey()));
-                if (cnt == null || cnt == 0) {
-                    Config c = new Config();
-                    c.setConfigKey(e.getKey());
+                if (!store.exists(e.getKey())) {
                     // 敏感项默认值灌入即加密（JWE: 前缀密文）
-                    c.setConfigValue(isSensitiveKey(e.getKey()) ? crypto.encrypt(e.getValue()) : e.getValue());
-                    c.setRemark(schema.helpOrDefault(e.getKey(), "只读配置"));
-                    configMapper.insert(c);
+                    String value = isSensitiveKey(e.getKey()) ? crypto.encrypt(e.getValue()) : e.getValue();
+                    store.insert(e.getKey(), value, schema.helpOrDefault(e.getKey(), "只读配置"));
                 }
             } catch (Exception ex) {
                 log.warn("配置默认值灌入失败: {} error={}", e.getKey(), ex.getMessage());
@@ -552,82 +338,16 @@ public class ConfigService {
         return defaultsSeeder.seed();
     }
 
-    /**
-     * 把「原由 ai-app.*（yml/env）在启动时绑定」的配置项，从缓存回写到 AppProperties。
-     * <p>目的：这些项（chunk.maxSize、images.*、vision.*、session.*）的消费方直接调用
-     * properties.getXxx()，若只加白名单不回写，设置页保存了也不会生效。
-     * 在每次缓存（重）载入后调用一次，即可让消费方无需改动而支持 DB/设置页热生效。
-     * <p>bean 是缓存派生视图（非第二份真源）：值非法/缺失时保留 bean 当前值（安全回退）。
-     * 注：个别在构造期一次性读取的值（如 VisionService 的 RestClient 读超时）需重启才生效。
-     */
-    private int pInt(String k, int def) {
-        try { String v = get(k);
-        return v == null || v.isBlank() ? def : Integer.parseInt(v.trim());
-        }
-        catch (Exception e) { return def; }
-    }
-
-    private long pLong(String k, long def) {
-        try { String v = get(k);
-        return v == null || v.isBlank() ? def : Long.parseLong(v.trim());
-        }
-        catch (Exception e) { return def; }
-    }
-
-    private double pDouble(String k, double def) {
-        try { String v = get(k);
-        return v == null || v.isBlank() ? def : Double.parseDouble(v.trim());
-        }
-        catch (Exception e) { return def; }
-    }
-
-    private boolean pBool(String k, boolean def) {
-        try { String v = get(k);
-        return v == null || v.isBlank() ? def : Boolean.parseBoolean(v.trim());
-        }
-        catch (Exception e) { return def; }
-    }
-
-
     private void syncProperties() {
-        try {
-            // chunk.maxSize / chunk.headingDepth 不再回写 AppProperties：解析器已统一从 configService 读取，
-            // 再回写一份进 bean 就形成双读取源——库级覆盖只写线程局部，读 bean 的旁路读不到（正是断链根因）
-            AppProperties.Session session = properties.getSession();
-            session.setMaxHistory(pInt("session.maxHistory", session.getMaxHistory()));
-            session.setExpireMinutes(pInt("session.expireMinutes", session.getExpireMinutes()));
-        } catch (Exception e) {
-            log.warn("[Config] 回写 AppProperties 失败（沿用当前值）: {}", e.getMessage());
-        }
+        propertiesSynchronizer.sync(this::get);
     }
 
-
-
-
-
-
-    /** 评估批量对比用的线程局部参数覆盖（仅当前线程生效，finally 必须 clear；不写 DB 不污染配置） */
-    private static final ThreadLocal<Map<String, String>> OVERRIDE = new ThreadLocal<>();
-
-    /**
-     * 个人配置覆盖（schema personal 字段）的线程局部快照：由问答流水线在装载身份后一次性载入
-     * （键仅限 schema 标记 personal 的字段），只作用于本线程——管理端读取（Tomcat 线程）与
-     * 定时任务/评估等无用户上下文的线程读到的仍是全局值。
-     * <p>
-     * 优先级：显式覆盖（{@link #putOverrides}，评估用）&gt; 个人覆盖 &gt; 全局缓存/默认值。
-     * 池化线程复用，finally 必须 clear（见 {@link #clearUserOverrides()}）。
-     */
-    private static final ThreadLocal<Map<String, String>> USER_OVERRIDE = new ThreadLocal<>();
+    /** 线程局部覆盖与 typed getter 兜底链 */
+    private final ConfigReadSupport readSupport = new ConfigReadSupport();
 
     /** 设置线程局部参数覆盖（评估用），返回 this 便于 finally 中 clearOverride */
     public void putOverrides(Map<String, String> overrides) {
-        if (overrides == null || overrides.isEmpty()){ return; }
-        Map<String, String> cur = OVERRIDE.get();
-        if (cur == null) {
-            OVERRIDE.set(new HashMap<>(overrides));
-        } else {
-            cur.putAll(overrides);
-        }
+        readSupport.putOverrides(overrides);
     }
 
     /**
@@ -681,7 +401,7 @@ public class ConfigService {
 
     /** 清除线程局部参数覆盖（评估结束后必须调用） */
     public void clearOverride() {
-        OVERRIDE.remove();
+        readSupport.clearOverride();
     }
 
     /**
@@ -689,22 +409,17 @@ public class ConfigService {
      * 调用方（问答流水线线程）负责 finally 里 {@link #clearUserOverrides()}；空/null 视为清除。
      */
     public void putUserOverrides(Map<String, String> overrides) {
-        if (overrides == null || overrides.isEmpty()) {
-            USER_OVERRIDE.remove();
-        } else {
-            USER_OVERRIDE.set(new HashMap<>(overrides));
-        }
+        readSupport.putUserOverrides(overrides);
     }
 
     /** 清除个人配置覆盖（池化线程复用，本轮问答结束必须调用） */
     public void clearUserOverrides() {
-        USER_OVERRIDE.remove();
+        readSupport.clearUserOverrides();
     }
 
     /** 取当前线程个人配置覆盖的快照（副本，可能为空；供并行子线程重放，见 SubAgentOrchestrator） */
     public Map<String, String> currentUserOverrides() {
-        Map<String, String> cur = USER_OVERRIDE.get();
-        return cur == null || cur.isEmpty() ? Map.of() : new HashMap<>(cur);
+        return readSupport.currentUserOverrides();
     }
 
     /**
@@ -714,8 +429,7 @@ public class ConfigService {
      * 并在 finally 里 clearOverride()（线程复用，必须清）。
      */
     public Map<String, String> currentOverrides() {
-        Map<String, String> cur = OVERRIDE.get();
-        return cur == null || cur.isEmpty() ? Map.of() : new HashMap<>(cur);
+        return readSupport.currentOverrides();
     }
 
     /**
@@ -777,7 +491,7 @@ public class ConfigService {
     public Resolution resolve(String key) {
         Layer[] box = new Layer[1];
         String value = resolveChain(key, box);
-        com.wenqu.ai.config.ConfigSchemaService.Field f = schema.field(key);
+        var f = schema.field(key);
         String type = f == null ? "" : (f.type() == null ? "" : f.type());
         String seed = defaults().get(key);
         // 只对「这一层的原始那行」判合法性：覆盖层是代码/评估给的临时值，判它没意义。
@@ -793,12 +507,12 @@ public class ConfigService {
 
     /** 优先级链的唯一实现；{@code out} 非空时顺带把命中的那一层写回去（读值路径传 null，零额外分配） */
     private String resolveChain(String key, Layer[] out) {
-        Map<String, String> ov = OVERRIDE.get();
+        Map<String, String> ov = readSupport.evalOverrides();
         if (ov != null && ov.containsKey(key)) {
             if (out != null){ out[0] = Layer.EVAL_OVERRIDE; }
             return ov.get(key);
         }
-        Map<String, String> pv = USER_OVERRIDE.get();
+        Map<String, String> pv = readSupport.userOverrides();
         if (pv != null) {
             String u = pv.get(key);
             if (u != null && !u.isBlank()) {
@@ -811,6 +525,10 @@ public class ConfigService {
             if (out != null){ out[0] = Layer.PERSONAL_ONLY_UNSET; }
             return "";
         }
+        return resolveStored(key, out);
+    }
+
+    private String resolveStored(String key, Layer[] out) {
         String v = cache.get(key);
         if (v != null) {
             if (out != null){ out[0] = Layer.PLATFORM_DB; }
@@ -821,43 +539,8 @@ public class ConfigService {
         return isSensitiveKey(key) ? crypto.decrypt(v) : v;
     }
 
-    /**
-     * 无参 typed getter 的兜底链：缓存/DB 值缺失或解析失败 → 回退 {@code defaults()} 的权威默认值
-     * → 仍失败返回中性值。统一跟随声明默认，而不是散落的魔法兜底（getInt 兜 0 会把
-     * chunk.maxImages 的解析失败变成"不限制"）；仅 defaults() 也未注册该 key 时落到中性值。
-     */
-    private <T> T getOrDefaultParsed(String key, java.util.function.Function<String, T> parser, T neutral) {
-        String raw = null;
-        try {
-            raw = get(key);
-        } catch (Exception ignored) {
-            // 读取本身异常（解密/覆盖层出错）按缺失处理，照样走兜底链
-        }
-        // 空值必须在解析**之前**短路：Boolean.parseBoolean("") 返回 false 且不抛异常，兜底链永远走不到
-        // 第二级——「默认开的开关」在键未入库时会静默变成关。
-        // 数值解析抛异常才落到兜底，效果相同，故统一在此处理。
-        if (raw != null && !raw.isBlank()) {
-            try {
-                return parser.apply(raw.trim());
-            } catch (Exception ignored) {
-                // 值非法 → 走权威默认
-            }
-        }
-        // 个人专属键没有全局层（见 get() 的隔离闸）：空值即终态，不得再拿 defaults() 的种子顶上，
-        // 否则"管理员的模型被全平台使用"会从这条兜底漏回来
-        if (schema.isPersonalOnly(key)) {
-            return neutral;
-        }
-        String seed = defaults().get(key);
-        try {
-            return seed == null || seed.isBlank() ? neutral : parser.apply(seed.trim());
-        } catch (Exception e) {
-            return neutral;
-        }
-    }
-
     public double getDouble(String key) {
-        return getOrDefaultParsed(key, Double::parseDouble, 0.0);
+        return ConfigReadSupport.getOrDefaultParsed(key, Double::parseDouble, 0.0, this::get, schema, this::defaults);
     }
 
     public double getDouble(String key, double def) {
@@ -871,7 +554,7 @@ public class ConfigService {
     }
 
     public int getInt(String key) {
-        return getOrDefaultParsed(key, Integer::parseInt, 0);
+        return ConfigReadSupport.getOrDefaultParsed(key, Integer::parseInt, 0, this::get, schema, this::defaults);
     }
 
     public int getInt(String key, int def) {
@@ -885,7 +568,7 @@ public class ConfigService {
     }
 
     public long getLong(String key) {
-        return getOrDefaultParsed(key, Long::parseLong, 0L);
+        return ConfigReadSupport.getOrDefaultParsed(key, Long::parseLong, 0L, this::get, schema, this::defaults);
     }
 
     public long getLong(String key, long def) {
@@ -905,7 +588,8 @@ public class ConfigService {
      * 启动时 {@link #auditDefaultOnSwitches()} 会把漏登记的「默认开」键点名告警。
      */
     public boolean getBoolean(String key) {
-        return getOrDefaultParsed(key, Boolean::parseBoolean, false);
+        return ConfigReadSupport.getOrDefaultParsed(key, Boolean::parseBoolean, false,
+                this::get, schema, this::defaults);
     }
 
     /**
@@ -914,7 +598,7 @@ public class ConfigService {
      * 只靠 {@link #defaults()} 登记也能生效，但登记点离使用点越远越容易漏，形参默认值是就地声明。
      */
     public boolean getBoolean(String key, boolean def) {
-        return getOrDefaultParsed(key, Boolean::parseBoolean, def);
+        return ConfigReadSupport.getOrDefaultParsed(key, Boolean::parseBoolean, def, this::get, schema, this::defaults);
     }
 
     /** 保存可编辑项（白名单校验）→ 写 DB + 刷新缓存 */
@@ -924,19 +608,7 @@ public class ConfigService {
         // 否则接口会返回"配置已保存并生效"而库里一个字没改。
         // 个人配置侧（UserConfigService.save）已是拒绝口径，管理端对齐同一行为。
         Set<String> unknownKeys = new LinkedHashSet<>();
-        if (groups != null) {
-            for (Map.Entry<String, Map<String, String>> g : groups.entrySet()) {
-                String prefix = g.getKey() + ".";
-                for (Map.Entry<String, String> kv : g.getValue().entrySet()) {
-                    String fullKey = prefix + kv.getKey();
-                    if (schema.isEditable(fullKey)) {
-                        updates.put(fullKey, kv.getValue() == null ? "" : kv.getValue().trim());
-                    } else {
-                        unknownKeys.add(fullKey);
-                    }
-                }
-            }
-        }
+        collectUpdates(groups, updates, unknownKeys);
         if (!unknownKeys.isEmpty()) {
             throw new IllegalArgumentException("这些项系统不认，本次未保存任何改动："
                     + String.join("、", unknownKeys)
@@ -948,6 +620,46 @@ public class ConfigService {
         updates.entrySet().removeIf(kv ->
                 isSensitiveKey(kv.getKey()) && kv.getValue() != null && kv.getValue().startsWith("****"));
 
+        validatePersonalOnly(updates);
+        validateSchema(updates);
+        probeMeilisearch(updates);
+        // 值真的变了才通知（前端保存总是提交当前值；不能把「点了一次保存」当成配置变更）
+        Set<String> changedKeys = detectChangedKeys(updates);
+
+        // 敏感 key RSA 加密入库：明文→密文（已加密值原样保留；空值不加密直接存空）
+        encryptSensitiveValues(updates);
+        persistUpdates(updates);
+        // 引擎切换检测：仅当 keyword.engine 值真正变化（如 mysql→meilisearch）才全量重建。
+        // 必须在刷新缓存前取旧值——前端保存总是提交当前 engine 值，若无条件重建，
+        // 每次"改任意配置保存"都会误触发全量灌库（资源浪费 + 日志误导）
+        boolean engineSwitchedToMeili = detectEngineSwitch(updates);
+        // 刷新缓存
+        refreshCacheAndNotify(updates, changedKeys);
+        // 自动全量重建（仅真实切换 mysql→meilisearch 时；reindexAll 内部有防重入与可用性检查）
+        if (engineSwitchedToMeili) {
+            reindexIfSwitched();
+        }
+        return updates;
+    }
+
+    private void collectUpdates(Map<String, Map<String, String>> groups, Map<String, String> updates,
+                                Set<String> unknownKeys) {
+        if (groups != null) {
+            for (var g : groups.entrySet()) {
+                String prefix = g.getKey() + ".";
+                for (var kv : g.getValue().entrySet()) {
+                    String fullKey = prefix + kv.getKey();
+                    if (schema.isEditable(fullKey)) {
+                        updates.put(fullKey, kv.getValue() == null ? "" : kv.getValue().trim());
+                    } else {
+                        unknownKeys.add(fullKey);
+                    }
+                }
+            }
+        }
+    }
+
+    private void validatePersonalOnly(Map<String, String> updates) {
         // 个人专属键（模型引用，schema personalOnly）拒绝管理端写入：这类值的归属人是单个用户，
         // 放进全局槽位就是把"某人的模型"用成全平台默认（隔离原则）。设置页已不下发这些字段，
         // 这里拦住构造请求；请到「个人设置」配置（模型引用只允许归属于操作者本人）
@@ -957,14 +669,19 @@ public class ConfigService {
                         + "」已调整为个人设置项（模型归属登记人本人），请在「个人设置」中配置");
             }
         }
+    }
 
+    private void validateSchema(Map<String, String> updates) {
         // ---------- schema 驱动校验（类型 / 范围 / 枚举 / 布尔）----------
         // 规则全部来自 classpath:config-schema.json（与下发前端渲染的是同一份定义）。
         // 窗口与输出的跨字段一致性归模型管理登记时校验（窗口已无全局兜底）。
-        for (Map.Entry<String, String> kv : updates.entrySet()) {
+        for (var kv : updates.entrySet()) {
             String err = schema.validate(kv.getKey(), kv.getValue());
             if (err != null){ throw new IllegalArgumentException(err); }
         }
+    }
+
+    private void probeMeilisearch(Map<String, String> updates) {
         // 切换到 meilisearch：保存前强制探测服务可用性，不可用则阻止保存（避免切到不可用的空索引）。
         // 这是"服务可达性"而不是"取值合法性"，故留在代码里而不进 schema。
         // 探测必须用**本次提交的值**（updates 里的新地址/新 Key），不能用 checkAvailable() 读已保存的旧值：
@@ -982,61 +699,59 @@ public class ConfigService {
                         + "），请先启动 Meilisearch（docker compose 或本地）再切换");
             }
         }
+    }
 
+    private Set<String> detectChangedKeys(Map<String, String> updates) {
         // 值真的变了才通知（前端保存总是提交当前值；不能把「点了一次保存」当成配置变更）
         Set<String> changedKeys = new LinkedHashSet<>();
         for (String key : updates.keySet()) {
             if (!java.util.Objects.equals(get(key), updates.get(key))){ changedKeys.add(key); }
         }
+        return changedKeys;
+    }
 
+    private void encryptSensitiveValues(Map<String, String> updates) {
         // 敏感 key RSA 加密入库：明文→密文（已加密值原样保留；空值不加密直接存空）
-        for (Map.Entry<String, String> kv : updates.entrySet()) {
+        for (var kv : updates.entrySet()) {
             String v = kv.getValue();
             if (isSensitiveKey(kv.getKey()) && v != null && !v.isBlank() && !crypto.isEncrypted(v)) {
                 kv.setValue(crypto.encrypt(v));
             }
         }
+    }
 
-        for (Map.Entry<String, String> kv : updates.entrySet()) {
-            Config c = configMapper.selectById(kv.getKey());
-            if (c == null) {
-                c = new Config();
-                c.setConfigKey(kv.getKey());
-                c.setConfigValue(kv.getValue());
-                c.setRemark(schema.help(kv.getKey()));
-                configMapper.insert(c);
-            } else {
-                c.setConfigValue(kv.getValue());
-                configMapper.updateById(c);
-            }
+    private void persistUpdates(Map<String, String> updates) {
+        for (var kv : updates.entrySet()) {
+            store.save(kv.getKey(), kv.getValue(), schema.help(kv.getKey()));
         }
-        // 引擎切换检测：仅当 keyword.engine 值真正变化（如 mysql→meilisearch）才全量重建。
-        // 必须在刷新缓存前取旧值——前端保存总是提交当前 engine 值，若无条件重建，
-        // 每次"改任意配置保存"都会误触发全量灌库（资源浪费 + 日志误导）
-        boolean engineSwitchedToMeili = false;
+    }
+
+    private boolean detectEngineSwitch(Map<String, String> updates) {
         if (updates.containsKey("keyword.engine") && "meilisearch".equalsIgnoreCase(updates.get("keyword.engine"))) {
             String oldEngine = get("keyword.engine"); // 刷新前 cache 仍是旧值
-            engineSwitchedToMeili = oldEngine == null || !"meilisearch".equalsIgnoreCase(oldEngine);
+            return oldEngine == null || !"meilisearch".equalsIgnoreCase(oldEngine);
         }
-        // 刷新缓存
+        return false;
+    }
+
+    private void refreshCacheAndNotify(Map<String, String> updates, Set<String> changedKeys) {
         Map<String, String> newCache = new HashMap<>(cache);
         newCache.putAll(updates);
         cache = newCache;
         syncProperties();
         log.info("模型配置已更新: {}", updates.keySet());
-        notifyConfigChanged(changedKeys);
+        redisSync.notifyChanged(changedKeys);
         // 广播其他实例刷新（多副本部署配置同步）
-        publishConfigChanged();
-        // 自动全量重建（仅真实切换 mysql→meilisearch 时；reindexAll 内部有防重入与可用性检查）
-        if (engineSwitchedToMeili) {
-            try {
-                keywordIndexService.reindexAll();
-                log.info("[Config] 关键词引擎已切换至 Meilisearch，自动触发索引全量重建");
-            } catch (Exception e) {
-                log.warn("[Config] 自动触发索引重建失败（可稍后手动调 /api/ai/search-index/reindex）: {}", e.getMessage());
-            }
+        redisSync.publish();
+    }
+
+    private void reindexIfSwitched() {
+        try {
+            keywordIndexService.reindexAll();
+            log.info("[Config] 关键词引擎已切换至 Meilisearch，自动触发索引全量重建");
+        } catch (Exception e) {
+            log.warn("[Config] 自动触发索引重建失败（可稍后手动调 /api/ai/search-index/reindex）: {}", e.getMessage());
         }
-        return updates;
     }
 
     /**
@@ -1054,13 +769,33 @@ public class ConfigService {
      * @return 实际恢复的键值
      */
     public Map<String, String> resetDefaults(Collection<String> groups) {
+        Set<String> targetKeys = new HashSet<>();
+        Set<String> targetPrefixes = new HashSet<>();
+        Set<String> targets = new HashSet<>();
+        resolveResetTargets(groups, targetKeys, targetPrefixes, targets);
+        Map<String, String> defs = defaults();
+        Map<String, String> reset = new LinkedHashMap<>();
+        collectResetEntries(defs, targetKeys, targetPrefixes, reset);
+        Set<String> changedKeys = new LinkedHashSet<>();
+        for (var e : reset.entrySet()) {
+            if (!java.util.Objects.equals(get(e.getKey()), e.getValue())){ changedKeys.add(e.getKey()); }
+        }
+        Map<String, String> next = new HashMap<>(cache);
+        next.putAll(reset);
+        cache = next;
+        syncProperties();
+        redisSync.notifyChanged(changedKeys);
+        redisSync.publish();
+        log.info("[Config] 分组恢复默认完成: {}（{} 项）", targets, reset.size());
+        return reset;
+    }
+
+    private void resolveResetTargets(Collection<String> groups, Set<String> targetKeys,
+                                     Set<String> targetPrefixes, Set<String> targets) {
         Set<String> panelKeys = schema.panelKeys();
         Set<String> legacyPrefixes = new HashSet<>(List.of(
                 "chat", "chunk", "parse", "upload", "retrieval",
                 "keyword", "context", "ratelimit"));
-        Set<String> targetKeys = new HashSet<>();
-        Set<String> targetPrefixes = new HashSet<>();
-        Set<String> targets = new HashSet<>();
         for (String g : groups) {
             if (g == null || g.isBlank()) {
                 throw new IllegalArgumentException("请至少指定一个分组");
@@ -1077,46 +812,29 @@ public class ConfigService {
         if (targets.isEmpty()) {
             throw new IllegalArgumentException("请至少指定一个分组");
         }
-        Map<String, String> defs = defaults();
-        Map<String, String> next = new HashMap<>(cache);
-        Map<String, String> reset = new LinkedHashMap<>();
-        for (Map.Entry<String, String> e : defs.entrySet()) {
+    }
+
+    private void collectResetEntries(Map<String, String> defs, Set<String> targetKeys,
+                                     Set<String> targetPrefixes, Map<String, String> reset) {
+        for (var e : defs.entrySet()) {
             String k = e.getKey();
-            int dot = k.indexOf('.');
-            boolean hit = targetKeys.contains(k) || (dot > 0 && targetPrefixes.contains(k.substring(0, dot)));
-            if (!hit){ continue; }
-            if (isSensitiveKey(k) // 密钥不随"恢复默认"清空；个人专属键无全局槽位// 密钥不随"恢复默认"清空；个人专属键无全局槽位
+            if (!matchesResetTarget(k, targetKeys, targetPrefixes)){ continue; }
+            if (isSensitiveKey(k) // 密钥不随"恢复默认"清空；个人专属键无全局槽位
                 || schema.isPersonalOnly(k)){ continue; }
             String v = e.getValue();
             try {
-                Config c = configMapper.selectById(k);
-                if (c == null) {
-                    c = new Config();
-                    c.setConfigKey(k);
-                    c.setConfigValue(v);
-                    c.setRemark(schema.helpOrDefault(k, "只读配置"));
-                    configMapper.insert(c);
-                } else {
-                    c.setConfigValue(v);
-                    configMapper.updateById(c);
-                }
+                store.save(k, v, schema.helpOrDefault(k, "只读配置"));
             } catch (Exception ex) {
                 log.warn("[Config] 恢复默认写库失败 {}: {}", k, ex.getMessage());
                 continue;
             }
-            next.put(k, v);
             reset.put(k, v);
         }
-        Set<String> changedKeys = new LinkedHashSet<>();
-        for (Map.Entry<String, String> e : reset.entrySet()) {
-            if (!java.util.Objects.equals(get(e.getKey()), e.getValue())){ changedKeys.add(e.getKey()); }
-        }
-        cache = next;
-        syncProperties();
-        notifyConfigChanged(changedKeys);
-        publishConfigChanged();
-        log.info("[Config] 分组恢复默认完成: {}（{} 项）", targets, reset.size());
-        return reset;
+    }
+
+    private static boolean matchesResetTarget(String k, Set<String> targetKeys, Set<String> targetPrefixes) {
+        int dot = k.indexOf('.');
+        return targetKeys.contains(k) || (dot > 0 && targetPrefixes.contains(k.substring(0, dot)));
     }
 
     /**
@@ -1128,25 +846,15 @@ public class ConfigService {
     public void putInternal(String key, String value) {
         try {
             String old = get(key);
-            Config c = configMapper.selectById(key);
-            if (c == null) {
-                c = new Config();
-                c.setConfigKey(key);
-                c.setConfigValue(value);
-                c.setRemark("只读配置");
-                configMapper.insert(c);
-            } else {
-                c.setConfigValue(value);
-                configMapper.updateById(c);
-            }
+            store.save(key, value, "只读配置");
             Map<String, String> newCache = new HashMap<>(cache);
             newCache.put(key, value);
             cache = newCache;
             syncProperties();
             if (!java.util.Objects.equals(old, value)) {
-                notifyConfigChanged(Set.of(key));
+                redisSync.notifyChanged(Set.of(key));
             }
-            publishConfigChanged();
+            redisSync.publish();
             log.info("[Config] 系统内部记录已更新: {}={}", key, value);
         } catch (Exception e) {
             log.warn("[Config] 系统内部记录写入失败: {}={} error={}", key, value, e.getMessage());

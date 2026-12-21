@@ -70,8 +70,8 @@ public class KnowledgeBaseService {
 
     public KnowledgeBaseService(KnowledgeBaseMapper kbMapper, AiDocumentMapper docMapper,
                                 AgentMapper agentMapper,
-                                com.wenqu.ai.service.ModelRegistryService modelRegistryService,
-                                com.wenqu.ai.mapper.UserMapper userMapper,
+                                ModelRegistryService modelRegistryService,
+                                UserMapper userMapper,
                                 KbVectorStoreRegistry kbVectorStores,
                                 ConfigService configService, RoleService roleService,
                                 DynamicEmbeddingModel dynamicEmbeddingModel,
@@ -172,7 +172,7 @@ public class KnowledgeBaseService {
                 com.wenqu.ai.util.RequestUser.role());
         kb.setCreatedBy(uid);
         kb.setDeleted(0);
-        LocalDateTime now = LocalDateTime.now();
+        var now = LocalDateTime.now();
         kb.setCreateTime(now);
         kb.setUpdateTime(now);
         kbMapper.insert(kb);
@@ -191,6 +191,41 @@ public class KnowledgeBaseService {
         // ① 参数必须可改——官方库同样要能绑重排模型，不绑就拿不到重排分，引用门从重排门 0.6
         //    退化到融合分门（minFusionScore，默认 0.5），词面重叠的弱相关块更容易进引用面板；
         // ② 向量模型必须可改——供应商额度耗尽时，管理员唯一能救这个库的动作就是换一个能用的向量模型。
+        validateBuiltinEditable(kb, body);
+        // 只在 body 中出现的字段才写（含显式 null = 清空该维度回退到继承）
+        LambdaUpdateWrapper<KnowledgeBase> upd = new LambdaUpdateWrapper<KnowledgeBase>().eq(KnowledgeBase::getId, id);
+        applyNameIfPresent(kb, body, upd);
+        applyDescriptionIfPresent(kb, body, upd);
+        // 图标：emoji 原样存；空串归一为 null（= 默认展示）。
+        // 品牌标为默认库专属：默认库恒为 wenqu（改其它值拒绝）；非默认库用 wenqu 也拒绝。
+        // isDefault 不再是可写字段（每人一个、系统懒创建），body 带了也忽略——无「晋升为默认库」路径
+        boolean isDefaultRow = kb.getIsDefault() != null && kb.getIsDefault() == 1;
+        applyIconIfPresent(isDefaultRow, body, upd);
+        // 库级检索参数：写入前归一（只保留 KbParamCodec.KEYS；已迁出的键随保存清除）。
+        // 必须显式 set null 才能“清空并恢复继承”——NOT_NULL 策略会跳过 null 列。
+        String nextQueryParams = applyQueryParams(kb, body, upd);
+        applyParseParams(body, upd);
+        applyEmbeddingRefIfPresent(body, upd);
+        // GraphRAG 库级开关（默认关；开启后解析完成自动抽三元组，检索一跳图扩展）
+        int resultingGraph = applyGraphEnabled(kb, body, upd);
+        // GraphRAG 抽取模型（库级绑定，可清除=回落库主个人兜底）：提交即校验引用有效性/类型/归属
+        String resultingGraphRef = applyGraphModelRef(kb, body, upd);
+        // 开关开启时保存即校验抽取模型可用（含"仅改名字"的保存：存量开着开关却没模型的库
+        // 在此被拦下并给出明确指引，不让它在运行时静默失败）
+        ensureGraphModelUsable(resultingGraph, resultingGraphRef,
+                kb.getCreatedBy() == null || kb.getCreatedBy().isBlank()
+                        ? com.wenqu.ai.util.RequestUser.uid() : kb.getCreatedBy(),
+                com.wenqu.ai.util.RequestUser.role());
+        validateChangedParamRefsIfNeeded(kb, body, nextQueryParams);
+        upd.set(KnowledgeBase::getUpdateTime, LocalDateTime.now());
+        // 必须显式 set：updateById 走 NOT_NULL 策略会跳过 null 列，
+        // 导致「清空检索参数 → 恢复继承全局」这类操作静默失效
+        kbMapper.update(null, upd);
+        defaultIdByUid.clear();
+        return kbMapper.selectById(id);
+    }
+
+    private void validateBuiltinEditable(KnowledgeBase kb, Map<String, Object> body) {
         boolean builtin = kb.getBuiltin() != null && kb.getBuiltin() == 1;
         if (builtin) {
             if (!roleService.isAdminAny(com.wenqu.ai.util.RequestUser.roles())) {
@@ -205,8 +240,10 @@ public class KnowledgeBaseService {
                 }
             }
         }
-        // 只在 body 中出现的字段才写（含显式 null = 清空该维度回退到继承）
-        LambdaUpdateWrapper<KnowledgeBase> upd = new LambdaUpdateWrapper<KnowledgeBase>().eq(KnowledgeBase::getId, id);
+    }
+
+    private void applyNameIfPresent(KnowledgeBase kb, Map<String, Object> body,
+                                    LambdaUpdateWrapper<KnowledgeBase> upd) {
         if (body.containsKey("name")) {
             // 默认库（问渠）名称固定：同内置智能体口径——与现值不同直接拒绝（fail-loud）；
             // 前端置灰回显原名，正常保存无差异不会被拦
@@ -216,6 +253,10 @@ public class KnowledgeBaseService {
             }
             upd.set(KnowledgeBase::getName, requested);
         }
+    }
+
+    private void applyDescriptionIfPresent(KnowledgeBase kb, Map<String, Object> body,
+                                           LambdaUpdateWrapper<KnowledgeBase> upd) {
         if (body.containsKey("description")) {
             // 默认库（问渠）描述固定：与名称/图标同为身份字段（fail-loud；等值提交放行，旧前端整单保存不受影响）
             String reqDesc = str(body.get("description"));
@@ -228,10 +269,10 @@ public class KnowledgeBaseService {
             }
             upd.set(KnowledgeBase::getDescription, reqDesc);
         }
-        // 图标：emoji 原样存；空串归一为 null（= 默认展示）。
-        // 品牌标为默认库专属：默认库恒为 wenqu（改其它值拒绝）；非默认库用 wenqu 也拒绝。
-        // isDefault 不再是可写字段（每人一个、系统懒创建），body 带了也忽略——无「晋升为默认库」路径
-        boolean isDefaultRow = kb.getIsDefault() != null && kb.getIsDefault() == 1;
+    }
+
+    private static void applyIconIfPresent(boolean isDefaultRow, Map<String, Object> body,
+                                           LambdaUpdateWrapper<KnowledgeBase> upd) {
         if (body.containsKey("icon")) {
             String icon = iconOf(body.get("icon"));
             if (isDefaultRow && !ICON_BRAND.equals(icon)) {
@@ -242,14 +283,23 @@ public class KnowledgeBaseService {
             }
             upd.set(KnowledgeBase::getIcon, icon);
         }
-        // 库级检索参数：写入前归一（只保留 KbParamCodec.KEYS；已迁出的键随保存清除）。
-        // 必须显式 set null 才能“清空并恢复继承”——NOT_NULL 策略会跳过 null 列。
+    }
+
+    private static String applyQueryParams(KnowledgeBase kb, Map<String, Object> body,
+                                           LambdaUpdateWrapper<KnowledgeBase> upd) {
         String nextQueryParams = kb.getQueryParams();
         if (body.containsKey("queryParams")) {
             nextQueryParams = KbParamCodec.normalize(str(body.get("queryParams")));
             upd.set(KnowledgeBase::getQueryParams, nextQueryParams);
         }
+        return nextQueryParams;
+    }
+
+    private static void applyParseParams(Map<String, Object> body, LambdaUpdateWrapper<KnowledgeBase> upd) {
         if (body.containsKey("parseParams")){ upd.set(KnowledgeBase::getParseParams, str(body.get("parseParams"))); }
+    }
+
+    private void applyEmbeddingRefIfPresent(Map<String, Object> body, LambdaUpdateWrapper<KnowledgeBase> upd) {
         if (body.containsKey("embeddingRef")) {
             // 归属校验按**当前操作者**判（create/update 都只在请求线程里被控制器调用；
             // 能走到这里的操作者即该库的管理者，见 KnowledgeBaseController 的资源级判定）
@@ -261,7 +311,10 @@ public class KnowledgeBaseService {
             // 重嵌成功后 DocumentService.reembedKbAsync 会以实际维度再回写校正。
             upd.set(KnowledgeBase::getEmbeddingDimensions, probeEmbeddingDimension(newRef));
         }
-        // GraphRAG 库级开关（默认关；开启后解析完成自动抽三元组，检索一跳图扩展）
+    }
+
+    private static int applyGraphEnabled(KnowledgeBase kb, Map<String, Object> body,
+                                         LambdaUpdateWrapper<KnowledgeBase> upd) {
         int resultingGraph = kb.getGraphEnabled() == null ? 0 : kb.getGraphEnabled();
         if (body.containsKey("graphEnabled")) {
             Object v = body.get("graphEnabled");
@@ -269,18 +322,20 @@ public class KnowledgeBaseService {
             upd.set(KnowledgeBase::getGraphEnabled, on ? 1 : 0);
             resultingGraph = on ? 1 : 0;
         }
-        // GraphRAG 抽取模型（库级绑定，可清除=回落库主个人兜底）：提交即校验引用有效性/类型/归属
+        return resultingGraph;
+    }
+
+    private String applyGraphModelRef(KnowledgeBase kb, Map<String, Object> body,
+                                      LambdaUpdateWrapper<KnowledgeBase> upd) {
         String resultingGraphRef = kb.getGraphModelRef();
         if (body.containsKey("graphModelRef")) {
             resultingGraphRef = validateGraphModelRef(str(body.get("graphModelRef")));
             upd.set(KnowledgeBase::getGraphModelRef, resultingGraphRef);
         }
-        // 开关开启时保存即校验抽取模型可用（含"仅改名字"的保存：存量开着开关却没模型的库
-        // 在此被拦下并给出明确指引，不让它在运行时静默失败）
-        ensureGraphModelUsable(resultingGraph, resultingGraphRef,
-                kb.getCreatedBy() == null || kb.getCreatedBy().isBlank()
-                        ? com.wenqu.ai.util.RequestUser.uid() : kb.getCreatedBy(),
-                com.wenqu.ai.util.RequestUser.role());
+        return resultingGraphRef;
+    }
+
+    private void validateChangedParamRefsIfNeeded(KnowledgeBase kb, Map<String, Object> body, String nextQueryParams) {
         // 库级参数里的模型引用归属校验（仅校验本次变更的引用；未变更的存量直通）
         if (body.containsKey("queryParams") || body.containsKey("parseParams")) {
             String refOwner = kb.getCreatedBy() == null || kb.getCreatedBy().isBlank()
@@ -290,12 +345,6 @@ public class KnowledgeBaseService {
                     body.containsKey("parseParams") ? str(body.get("parseParams")) : kb.getParseParams(),
                     refOwner, com.wenqu.ai.util.RequestUser.uid(), com.wenqu.ai.util.RequestUser.role());
         }
-        upd.set(KnowledgeBase::getUpdateTime, LocalDateTime.now());
-        // 必须显式 set：updateById 走 NOT_NULL 策略会跳过 null 列，
-        // 导致「清空检索参数 → 恢复继承全局」这类操作静默失效
-        kbMapper.update(null, upd);
-        defaultIdByUid.clear();
-        return kbMapper.selectById(id);
     }
 
     /**
@@ -454,7 +503,7 @@ public class KnowledgeBaseService {
     private static String strJsonAttr(String json, String attr) {
         if (json == null || json.isBlank()){ return null; }
         try {
-            com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(json);
+            var o = com.alibaba.fastjson2.JSON.parseObject(json);
             return o == null ? null : o.getString(attr);
         } catch (Exception e) {
             return null;
@@ -490,7 +539,7 @@ public class KnowledgeBaseService {
         if (graphEnabled != 1){ return; }
         String effective = kbRef == null || kbRef.isBlank() ? "" : kbRef.trim();
         if (effective.isEmpty()) {
-            com.wenqu.ai.model.User owner = userMapper.selectById(uid);
+            var owner = userMapper.selectById(uid);
             effective = owner == null || owner.getDefaultModel() == null ? "" : owner.getDefaultModel().trim();
         }
         if (effective.isEmpty()) {
@@ -550,7 +599,7 @@ public class KnowledgeBaseService {
                 def.setIcon(ICON_BRAND);
                 def.setDeleted(0);
                 def.setCreatedBy(owner);
-                LocalDateTime now = LocalDateTime.now();
+                var now = LocalDateTime.now();
                 def.setCreateTime(now);
                 def.setUpdateTime(now);
                 kbMapper.insert(def);

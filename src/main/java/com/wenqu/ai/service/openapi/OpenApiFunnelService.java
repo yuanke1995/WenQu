@@ -85,13 +85,29 @@ public class OpenApiFunnelService {
         attachKeySignals(keys, keyDaily);
         Map<String, Object> keySummaryOut = keySummary(keys, since, today);
 
+        Map<String, Object> callsOut = buildCalls(mapper.statuses(scopeIds, since));
+        long calls = (Long) callsOut.get("total");
+
+        List<Map<String, Object>> dailyOut = buildDaily(daily, since, today);
+
+        List<Map<String, Object>> reasonsOut = buildReasons(mapper.reasons(scopeIds, since, true), calls);
+
+        List<Map<String, Object>> statusOut = buildStatuses(mapper.statuses(scopeIds, since));
+
+        List<Map<String, Object>> endpointsOut = buildEndpoints(mapper.endpoints(scopeIds, since));
+        Map<String, Object> perKeyOut = perKey(keyDaily);
+        return new ApiKeyInsightsVo(d, sinceText, untilText, keySummaryOut, callsOut, dailyOut,
+                reasonsOut, statusOut, endpointsOut, perKeyOut);
+    }
+
+    private static Map<String, Object> buildCalls(List<Map<String, Object>> rows) {
         long calls = 0;
         long ok = 0;
         long unauthorized = 0;
         long forbidden = 0;
         long rateLimited = 0;
         long serverError = 0;
-        for (Map<String, Object> row : mapper.statuses(scopeIds, since)) {
+        for (Map<String, Object> row : rows) {
             int s = (int) num(row.get("s"));
             long c = num(row.get("calls"));
             calls += c;
@@ -101,7 +117,6 @@ public class OpenApiFunnelService {
             else if (s == 429){ rateLimited += c; }
             else if (s >= 500){ serverError += c; }
         }
-
         Map<String, Object> callsOut = new LinkedHashMap<>();
         callsOut.put("total", calls);
         callsOut.put("ok", ok);
@@ -111,7 +126,11 @@ public class OpenApiFunnelService {
         callsOut.put("forbidden", forbidden);
         callsOut.put("rateLimited", rateLimited);
         callsOut.put("serverError", serverError);
+        return callsOut;
+    }
 
+    private static List<Map<String, Object>> buildDaily(List<Map<String, Object>> daily,
+                                                       LocalDate since, LocalDate today) {
         List<Map<String, Object>> dailyOut = new ArrayList<>();
         // 逐日补零：调用台账只写「有调用的那一天」，但趋势图要的是完整时间轴——
         // 少画空白日，3 天的数据会被摊成整月，看不出「从哪天开始才真的接上」
@@ -130,9 +149,12 @@ public class OpenApiFunnelService {
             m.put("failed", v[0] - v[1]);
             dailyOut.add(m);
         }
+        return dailyOut;
+    }
 
+    private static List<Map<String, Object>> buildReasons(List<Map<String, Object>> rows, long calls) {
         List<Map<String, Object>> reasonsOut = new ArrayList<>();
-        for (Map<String, Object> row : mapper.reasons(scopeIds, since, true)) {
+        for (Map<String, Object> row : rows) {
             String reason = str(row.get("r"));
             long c = num(row.get("calls"));
             Map<String, Object> m = explain(reason);
@@ -141,26 +163,30 @@ public class OpenApiFunnelService {
             m.put("share", calls == 0 ? null : round4(c / (double) calls));
             reasonsOut.add(m);
         }
+        return reasonsOut;
+    }
 
+    private static List<Map<String, Object>> buildStatuses(List<Map<String, Object>> rows) {
         List<Map<String, Object>> statusOut = new ArrayList<>();
-        for (Map<String, Object> row : mapper.statuses(scopeIds, since)) {
+        for (Map<String, Object> row : rows) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("status", (int) num(row.get("s")));
             m.put("calls", num(row.get("calls")));
             statusOut.add(m);
         }
+        return statusOut;
+    }
 
+    private static List<Map<String, Object>> buildEndpoints(List<Map<String, Object>> rows) {
         List<Map<String, Object>> endpointsOut = new ArrayList<>();
-        for (Map<String, Object> row : mapper.endpoints(scopeIds, since)) {
+        for (Map<String, Object> row : rows) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("endpoint", str(row.get("e")));
             m.put("calls", num(row.get("calls")));
             m.put("ok", num(row.get("ok")));
             endpointsOut.add(m);
         }
-        Map<String, Object> perKeyOut = perKey(keyDaily);
-        return new ApiKeyInsightsVo(d, sinceText, untilText, keySummaryOut, callsOut, dailyOut,
-                reasonsOut, statusOut, endpointsOut, perKeyOut);
+        return endpointsOut;
     }
 
     // ==================== 分块计算 ====================
