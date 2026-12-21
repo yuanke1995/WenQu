@@ -191,9 +191,10 @@ public class AgentxTurnSettler {
                 new com.wenqu.ai.agent.chat.TurnCloseout.EarlyExitInput(
                         c.spokenFailure, c.loop.neverLaunched(), c.loop.timedOut(), c.ranOutBudget,
                         c.loop.stalled(), c.cutByMaxIters));
-        turnNotify.onTurnSettled(c.cmd, c.turnId, c.machineMs, c.recording.toolCallList().size(),
-                c.loop.stopped() || c.loop.stalled(), c.awaiting, earlyExit, !c.answer.isBlank(),
-                c.turnId != null && c.turnId.startsWith(com.wenqu.ai.service.GoalService.GOAL_TURN_ID_PREFIX));
+        turnNotify.onTurnSettled(new TurnNotifyService.TurnSettledEvent(c.cmd, c.turnId, c.machineMs,
+                c.recording.toolCallList().size(), c.loop.stopped() || c.loop.stalled(), c.awaiting,
+                earlyExit, !c.answer.isBlank(),
+                c.turnId != null && c.turnId.startsWith(com.wenqu.ai.service.GoalService.GOAL_TURN_ID_PREFIX)));
     }
 
     public void settlePlan(AgentxFollowCtx c) {

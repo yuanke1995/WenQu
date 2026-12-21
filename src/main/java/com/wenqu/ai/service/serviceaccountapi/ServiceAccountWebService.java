@@ -41,10 +41,11 @@ public class ServiceAccountWebService {
     public ResultJson<String> update(String id, ServiceAccountUpdateRequest body) {
         boolean touchExpire = body != null && body.isExpireAtPresent();
         Object status = body == null ? null : body.getStatus();
-        serviceAccountService.update(id, str(body == null ? null : body.getName()),
+        serviceAccountService.update(id, new ServiceAccountService.ServiceAccountUpdate(
+                str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
                 status == null ? null : Integer.parseInt(String.valueOf(status)),
-                touchExpire ? parseTime(body.getExpireAt()) : null, touchExpire);
+                touchExpire ? parseTime(body.getExpireAt()) : null, touchExpire));
         return ResultJson.ok("已保存");
     }
 

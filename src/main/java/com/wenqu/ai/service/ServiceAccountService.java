@@ -185,20 +185,23 @@ public class ServiceAccountService {
      *                    只靠「参数为空」同时表达「没改」和「改成永久」两件事，
      *                    界面上那个清空到期时间的键就会变成一个静默无效的按钮。
      */
+    /** 编辑服务账号的入参包；{@code touchExpire} 语义见 {@link #update(String, ServiceAccountUpdate)}。 */
+    public record ServiceAccountUpdate(String name, String description, Integer status,
+                                       LocalDateTime expireAt, boolean touchExpire) {
+    }
+
     @Transactional
-    public void update(String id, String name, String description, Integer status,
-                       Object... expireParams) {
-        LocalDateTime expireAt = (LocalDateTime) expireParams[0];
-        boolean touchExpire = Boolean.TRUE.equals(expireParams[1]);
+    public void update(String id, ServiceAccountUpdate update) {
         ServiceAccount acc = mapper.selectById(id);
         if (acc == null){ throw new BizException("服务账号不存在"); }
         ensureHomeTenant(acc);
-        applyBasicChanges(acc, name, description, status);
-        if (touchExpire){ acc.setExpireAt(expireAt); }
-        persistExpireUpdate(acc, id, expireAt, touchExpire);
+        applyBasicChanges(acc, update.name(), update.description(), update.status());
+        if (update.touchExpire()){ acc.setExpireAt(update.expireAt()); }
+        persistExpireUpdate(acc, id, update.expireAt(), update.touchExpire());
         invalidate(acc);
         audit.record("[AUDIT] 编辑服务账号 id={} name={} status={} expireAt={}", id, acc.getName(),
-                acc.getStatus(), !touchExpire ? "不变" : (expireAt == null ? "永久" : expireAt.toString()));
+                acc.getStatus(), !update.touchExpire() ? "不变"
+                        : (update.expireAt() == null ? "永久" : update.expireAt().toString()));
     }
 
     private static void applyBasicChanges(ServiceAccount acc, String name, String description,

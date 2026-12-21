@@ -37,7 +37,8 @@ public class AgentxFailLoud {
         channel.emit(RunEventType.DONE,
                 "{\"finalContent\":\"\",\"sources\":[],\"degradations\":[],\"engine\":\"agentscope\"}");
         channel.complete();
-        turnNotify.onTurnSettled(cmd, null, 0L, 0, false, false, message, false, false);
+        turnNotify.onTurnSettled(new TurnNotifyService.TurnSettledEvent(
+                cmd, null, 0L, 0, false, false, message, false, false));
         agentWebhookService.onTurnFinished(new AgentWebhookService.TurnFinishReq(
                 cmd, null, "failed", message, "", null, Map.of(), List.of(), 0L));
     }

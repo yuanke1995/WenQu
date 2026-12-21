@@ -49,7 +49,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TurnNotifyService implements TurnSettledListener {
+public class TurnNotifyService {
 
     private final NotificationService notifications;
     private final SessionService sessionService;
@@ -103,22 +103,25 @@ public class TurnNotifyService implements TurnSettledListener {
      *                  没正文的才是「没跑成」——两件事不能共用一句标题
      * @param goalTurn  这一轮是不是目标轮（由调用方按轮 id 前缀判，避免这里再拼一遍字面量）
      */
-    @Override
-    public void onTurnSettled(ChatCommand cmd, String turnId, long machineMs, int steps,
-                              boolean stopped, boolean awaiting, String failure,
-                              boolean hasBody, boolean goalTurn) {
-        String uid = turnUid(cmd);
+    /** 一轮收口事件的入参包。 */
+    public record TurnSettledEvent(ChatCommand cmd, String turnId, long machineMs, int steps,
+                                   boolean stopped, boolean awaiting, String failure,
+                                   boolean hasBody, boolean goalTurn) {
+    }
+
+    public void onTurnSettled(TurnSettledEvent event) {
+        String uid = turnUid(event.cmd());
         if (uid == null){ return; }
         // 平台级总闸放在最前面：关掉就要真的安静——只挡「跑完了」而继续发「没跑成」，
         // 等于交一个关不掉的开关给管理员
         if (!turnDoneEnabled()){ return; }
-        String sessionId = cmd.getSessionId();
-        boolean early = failure != null && !failure.isBlank();
+        String sessionId = event.cmd().getSessionId();
+        boolean early = event.failure() != null && !event.failure().isBlank();
         // 被自己按停的、以及卡片还开着等人答的，都不算「跑完了」这件事
-        if (!early && (stopped || awaiting)){ return; }
-        if (!early && goalTurn){ return; }
-        TurnSettlement settlement = new TurnSettlement(uid, sessionId, turnId, machineMs,
-                steps, early, failure, hasBody);
+        if (!early && (event.stopped() || event.awaiting())){ return; }
+        if (!early && event.goalTurn()){ return; }
+        TurnSettlement settlement = new TurnSettlement(uid, sessionId, event.turnId(), event.machineMs(),
+                event.steps(), early, event.failure(), event.hasBody());
         submit("轮次通知", () -> notifyTurnSettled(settlement));
     }
 
