@@ -841,6 +841,16 @@ public class GoalService {
      *
      * @param turnId 当前轮号（从 AgentxTurnSlot 取）
      */
+    /** goal_submit 的申请载荷：结论摘要 + 证据 + 剩余缺口 + 受阻说明。 */
+    public record Proposal(String turnId, String summary, String evidenceJson, String remainingJson,
+                           Boolean blocked, String blockedReason) {
+    }
+
+    public String recordProposal(Proposal proposal) {
+        return recordProposal(proposal.turnId(), proposal.summary(), proposal.evidenceJson(),
+                proposal.remainingJson(), proposal.blocked(), proposal.blockedReason());
+    }
+
     public String recordProposal(String turnId, String summary, String evidenceJson,
                                  String remainingJson, Boolean blocked, String blockedReason) {
         GoalRound round = turnId == null ? null : roundMapper.byTurnId(turnId);
@@ -882,9 +892,19 @@ public class GoalService {
     /**
      * {@code goal_note}：记录计划/事实/产物/阶段。跨轮续跑只认这份状态，不认聊天历史。
      */
-    public String recordNote(String turnId, String planJson, String factsJson, String artifactsJson,
-                             String stage, String summary) {
-        return recordNote(turnId, planJson, factsJson, artifactsJson, stage, summary, null);
+    /** goal_note 的记录载荷：计划/事实/产物/阶段/交付说明/剩余缺口（跨轮续跑只认这份状态）。 */
+    public record NoteRecord(String turnId, String planJson, String factsJson, String artifactsJson,
+                             String stage, String summary, String remainingJson) {
+        /** 无「剩余缺口」表态的快捷构造（普通轮次）。 */
+        public NoteRecord(String turnId, String planJson, String factsJson, String artifactsJson,
+                          String stage, String summary) {
+            this(turnId, planJson, factsJson, artifactsJson, stage, summary, null);
+        }
+    }
+
+    public String recordNote(NoteRecord note) {
+        return recordNote(note.turnId(), note.planJson(), note.factsJson(), note.artifactsJson(),
+                note.stage(), note.summary(), note.remainingJson());
     }
 
     /**
