@@ -63,6 +63,21 @@ public class GoalRoundSettler {
         java.util.concurrent.locks.ReentrantLock lockFor(String id);
     }
 
+    /** 一轮收尾的上下文包：settle 入口的全部入参 + 持锁后重读的轮次行/目标，收尾各档共用。 */
+    private record SettleCtx(Host host, String sessionId, String userId, String turnId,
+                             long machineMs, int toolCalls, RunChannel channel, String answer,
+                             boolean healthy, boolean stopped, String failure,
+                             GoalRound round, Goal goal) {
+        SettleCtx with(GoalRound round, Goal goal) {
+            return new SettleCtx(host, sessionId, userId, turnId, machineMs, toolCalls, channel,
+                    answer, healthy, stopped, failure, round, goal);
+        }
+        SettleCtx withGoal(Goal goal) {
+            return new SettleCtx(host, sessionId, userId, turnId, machineMs, toolCalls, channel,
+                    answer, healthy, stopped, failure, round, goal);
+        }
+    }
+
     /**
      * 一轮跑完的收尾入口（实现口径见类注释）。
      *
@@ -82,70 +97,68 @@ public class GoalRoundSettler {
         Goal goal = host.get(round.getGoalId());
         if (goal == null){ return; }
         synchronized (host.lockFor(goal.getId())) {
-            settleLocked(host, sessionId, turnId, machineMs, toolCalls, channel, answer,
-                    healthy, stopped, failure, goal);
+            GoalRound freshRound = roundMapper.byTurnId(turnId);
+            SettleCtx ctx = new SettleCtx(host, sessionId, userId, turnId, machineMs, toolCalls,
+                    channel, answer, healthy, stopped, failure, freshRound, goal);
+            settleLocked(ctx);
         }
     }
 
     /** 单条目标的收尾（持锁后执行）：重读目标与轮次，再按七档判定。 */
-    private void settleLocked(Host host, String sessionId, String turnId, long machineMs, int toolCalls,
-                              RunChannel channel, String answer, boolean healthy, boolean stopped,
-                              String failure, Goal goal) {
-        goal = reload(goal.getId());
-        GoalRound round = roundMapper.byTurnId(turnId);
+    private void settleLocked(SettleCtx ctx) {
+        Goal goal = reload(ctx.goal().getId());
+        GoalRound round = roundMapper.byTurnId(ctx.turnId());
         if (round == null || !GoalRound.RUNNING.equals(round.getStatus())){ return; }
+        SettleCtx c = ctx.with(round, goal);
         // fencing：租约被新实例接管后，旧实例迟到的回调不能把状态写回去。
         if (isStaleOwner(round, goal)){ return; }
         // 用户删除/预算终止/核验完成之后，迟到的轮终回调不得把终态覆盖回去。
         if (GoalService.TERMINAL.contains(goal.getStatus())) {
             closeRound(round, LocalDateTime.now(), null);
-            host.releaseLease(goal);
+            c.host().releaseLease(goal);
             return;
         }
         // 用户已经暂停/让位/目标在等审批：轮终只把轮次收掉，不改用户刚定下的目标状态。
         // 不加这一道，被 interrupt 的那一轮会以「失败」回来把 preempted 覆盖成 turn-failed。
         if (GoalService.PAUSED.equals(goal.getStatus())) {
-            closePausedRound(host, sessionId, round, goal, machineMs, toolCalls);
+            closePausedRound(c);
             return;
         }
-        settleRunning(host, sessionId, round, goal, turnId, machineMs, toolCalls, channel,
-                answer, healthy, stopped, failure);
+        settleRunning(c);
     }
 
     /** 目标仍在推进：记账 → 停止/失败/完成申请/无申请四档。 */
-    private void settleRunning(Host host, String sessionId, GoalRound round, Goal goal, String turnId,
-                               long machineMs, int toolCalls, RunChannel channel, String answer,
-                               boolean healthy, boolean stopped, String failure) {
+    private void settleRunning(SettleCtx ctx) {
         LocalDateTime now = LocalDateTime.now();
-        long tokens = tokensSince(sessionId, round, now);
-        accumulateUsage(goal, round, answer, now, tokens, machineMs, toolCalls, healthy, failure, turnId);
-        if (stopped) {
-            settleStopped(host, round, goal, channel);
+        long tokens = tokensSince(ctx.sessionId(), ctx.round(), now);
+        accumulateUsage(ctx, now, tokens);
+        if (ctx.stopped()) {
+            settleStopped(ctx.host(), ctx.round(), ctx.goal(), ctx.channel());
             return;
         }
-        if (!healthy) {
-            round.setStatus(GoalRound.FAILED);
-            roundMapper.updateById(round);
-            terminalWriter.handleFailure(goal, round, failure == null ? "本轮未正常收尾" : failure,
-                    channel, host.fx());
+        if (!ctx.healthy()) {
+            ctx.round().setStatus(GoalRound.FAILED);
+            roundMapper.updateById(ctx.round());
+            terminalWriter.handleFailure(ctx.goal(), ctx.round(),
+                    ctx.failure() == null ? "本轮未正常收尾" : ctx.failure(), ctx.channel(), ctx.host().fx());
             return;
         }
-        round.setStatus(GoalRound.SETTLED);
-        GoalContinuation c = GoalTexts.continuationOf(goal);
-        GoalProposal proposal = proposalOf(goal, round, c, answer);
+        ctx.round().setStatus(GoalRound.SETTLED);
+        GoalContinuation c = GoalTexts.continuationOf(ctx.goal());
+        GoalProposal proposal = proposalOf(ctx.goal(), ctx.round(), c, ctx.answer());
         if (proposal != null && proposal.isBlocked()) {
-            roundMapper.updateById(round);
+            roundMapper.updateById(ctx.round());
             if (proposal.getRemaining() != null){ c.getGaps().addAll(proposal.getRemaining()); }
-            goal.setContinuationJson(c.toJson());
-            terminalWriter.pauseBlocked(goal, proposal.getBlockedReason(), channel, host.fx());
+            ctx.goal().setContinuationJson(c.toJson());
+            terminalWriter.pauseBlocked(ctx.goal(), proposal.getBlockedReason(), ctx.channel(), ctx.host().fx());
             return;
         }
         if (proposal != null) {
-            roundMapper.updateById(round);
-            settleWithProposal(host, round, goal, proposal, channel);
+            roundMapper.updateById(ctx.round());
+            settleWithProposal(ctx, proposal);
             return;
         }
-        settleWithoutProposal(host, round, goal, c, now, answer, channel);
+        settleWithoutProposal(ctx, c, now);
     }
 
     /** 旧实例迟到的回调：轮次行的租约主已换人。 */
@@ -158,8 +171,13 @@ public class GoalRoundSettler {
     }
 
     /** 目标已暂停：轮次收掉、用量记账，不动目标状态。 */
-    private void closePausedRound(Host host, String sessionId, GoalRound round, Goal goal,
-                                  long machineMs, int toolCalls) {
+    private void closePausedRound(SettleCtx ctx) {
+        Host host = ctx.host();
+        String sessionId = ctx.sessionId();
+        GoalRound round = ctx.round();
+        Goal goal = ctx.goal();
+        long machineMs = ctx.machineMs();
+        int toolCalls = ctx.toolCalls();
         LocalDateTime pausedAt = LocalDateTime.now();
         long pausedTokens = round.getStartedAt() == null ? 0
                 : goalMapper.sumTokensBetween(sessionId, round.getStartedAt(), pausedAt);
@@ -191,23 +209,23 @@ public class GoalRoundSettler {
     }
 
     /** 把这一轮的用量记进轮次行与目标（token/时长/工具调用/轮号）。 */
-    private void accumulateUsage(Goal goal, GoalRound round, String answer, LocalDateTime now,
-                                 long tokens, long machineMs, int toolCalls, boolean healthy,
-                                 String failure, String turnId) {
-        long ms = Math.max(0L, machineMs);
-        int tools = Math.max(0, toolCalls);
+    private void accumulateUsage(SettleCtx ctx, LocalDateTime now, long tokens) {
+        Goal goal = ctx.goal();
+        GoalRound round = ctx.round();
+        long ms = Math.max(0L, ctx.machineMs());
+        int tools = Math.max(0, ctx.toolCalls());
         round.setEndedAt(now);
         round.setUsedTokens(tokens);
         round.setUsedMs(ms);
         round.setUsedToolCalls(tools);
-        round.setSummary(GoalTexts.clip(answer, MAX_SUMMARY_CHARS));
-        if (!healthy){ round.setErrorClass(GoalErrorClass.of(failure).name()); }
+        round.setSummary(GoalTexts.clip(ctx.answer(), MAX_SUMMARY_CHARS));
+        if (!ctx.healthy()){ round.setErrorClass(GoalErrorClass.of(ctx.failure()).name()); }
         goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
         goal.setUsedMs(GoalTexts.nz(goal.getUsedMs()) + ms);
         goal.setUsedToolCalls((int) GoalTexts.nz(goal.getUsedToolCalls()) + tools);
         goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + tokens);
-        goal.setLastTurnId(turnId);
-        if (goal.getFirstTurnId() == null){ goal.setFirstTurnId(turnId); }
+        goal.setLastTurnId(ctx.turnId());
+        if (goal.getFirstTurnId() == null){ goal.setFirstTurnId(ctx.turnId()); }
     }
 
     /** 用户叫停：轮次收尾、目标转暂停（ACTIVE 才动，已被用户改过的状态不覆盖）。 */
@@ -253,8 +271,11 @@ public class GoalRoundSettler {
     }
 
     /** 有完成申请：核验通过则达成，不通过写回缺口并排下一轮（超上限转失败）。 */
-    private void settleWithProposal(Host host, GoalRound round, Goal goal, GoalProposal proposal,
-                                    RunChannel channel) {
+    private void settleWithProposal(SettleCtx ctx, GoalProposal proposal) {
+        Host host = ctx.host();
+        GoalRound round = ctx.round();
+        Goal goal = ctx.goal();
+        RunChannel channel = ctx.channel();
         GoalVerdict verdict;
         try {
             verdict = verifier.verify(goal, proposal, GoalTexts.ni(round.getN()));
@@ -299,8 +320,12 @@ public class GoalRoundSettler {
     }
 
     /** 没有完成申请：先看完成检查触发点，再按进展/预算继续。 */
-    private void settleWithoutProposal(Host host, GoalRound round, Goal goal, GoalContinuation c,
-                                       LocalDateTime now, String answer, RunChannel channel) {
+    private void settleWithoutProposal(SettleCtx ctx, GoalContinuation c, LocalDateTime now) {
+        Host host = ctx.host();
+        GoalRound round = ctx.round();
+        Goal goal = ctx.goal();
+        RunChannel channel = ctx.channel();
+        String answer = ctx.answer();
         Set<String> beforeArtifacts = new LinkedHashSet<>(c.getArtifacts());
         boolean progressed = applyProgress(goal, c, round);
         Set<String> newArtifacts = new LinkedHashSet<>(c.getArtifacts());
@@ -316,7 +341,7 @@ public class GoalRoundSettler {
         // 不再评估「交付未提交」那一支（那是另一条触发路径，不能叠加）。
         if (c.isCompletionCheck()) {
             if (afterCompletionCheck(host, goal, c, now, channel)){ return; }
-        } else if (scheduleCompletionCheck(host, goal, c, now, newArtifacts, answer, channel)) {
+        } else if (scheduleCompletionCheck(host, goal, c, now, newArtifacts, ctx, channel)) {
             return;
         }
         continueOrPause(host, round, goal, c, now, progressed, channel);
@@ -361,8 +386,8 @@ public class GoalRoundSettler {
      * @return true=已排检查轮
      */
     private boolean scheduleCompletionCheck(Host host, Goal goal, GoalContinuation c, LocalDateTime now,
-                                            Set<String> newArtifacts, String answer, RunChannel channel) {
-        if (newArtifacts.isEmpty() || !c.getGaps().isEmpty() || !GoalTexts.declaresDelivery(answer)) {
+                                            Set<String> newArtifacts, SettleCtx ctx, RunChannel channel) {
+        if (newArtifacts.isEmpty() || !c.getGaps().isEmpty() || !GoalTexts.declaresDelivery(ctx.answer())) {
             return false;
         }
         c.setCompletionCheck(true);
