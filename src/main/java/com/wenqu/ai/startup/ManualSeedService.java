@@ -13,6 +13,7 @@ import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.parser.TextParser;
+import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
@@ -71,6 +72,9 @@ public class ManualSeedService {
     private static final String MANUAL_KB_ICON = "📘";
     /** 手册文档固定描述（文档页展示） */
     private static final String MANUAL_DOC_DESC = "问渠官方使用手册（随版本自动同步，不可编辑）";
+    /** 官方内置库固定描述 */
+    private static final String MANUAL_KB_DESC = "问渠官方使用手册：产品功能、操作指南、配置说明与常见问题。"
+            + "随版本自动同步，全员可读，不可编辑；可在对话中直接提问，也可绑定到智能体知识范围。";
 
     private final KnowledgeBaseMapper kbMapper;
     private final AiDocumentMapper documentMapper;
@@ -131,6 +135,45 @@ public class ManualSeedService {
         }
     }
 
+    /**
+     * 启动期仅补建官方内置库空壳（不调用向量模型、不消耗额度）。
+     * <p>新部署如果没有这一步，官方库行只在管理员手动点「同步官方手册」后才存在，
+     * 知识库页完全看不到官方手册入口；补建空壳让库始终可见，文档同步仍由管理员手动触发。
+     */
+    public void ensureBuiltinKbShell() {
+        if (findBuiltinKb() != null) {
+            return;
+        }
+        KnowledgeBase kb = newBuiltinKb(null);
+        TenantContext.asPlatform(() -> kbMapper.insert(kb));
+        log.info("[ManualSeed] 已补建官方内置知识库空壳「{}」: {}（文档尚未同步，待管理员手动触发）",
+                kb.getName(), kb.getId());
+    }
+
+    /** 官方内置库行（平台全局行，按平台视图读，不受当前租户过滤影响） */
+    private KnowledgeBase findBuiltinKb() {
+        return TenantContext.asPlatform(() -> kbMapper.selectOne(new LambdaQueryWrapper<KnowledgeBase>()
+                .eq(KnowledgeBase::getBuiltin, 1)
+                .eq(KnowledgeBase::getDeleted, 0)
+                .last("LIMIT 1")));
+    }
+
+    private KnowledgeBase newBuiltinKb(String embeddingRef) {
+        KnowledgeBase kb = new KnowledgeBase();
+        kb.setName(MANUAL_KB_NAME);
+        kb.setDescription(MANUAL_KB_DESC);
+        kb.setIcon(MANUAL_KB_ICON);
+        kb.setIsDefault(0);
+        kb.setBuiltin(1);
+        kb.setCreatedBy("system");
+        kb.setEmbeddingRef(embeddingRef);
+        kb.setDeleted(0);
+        LocalDateTime now = LocalDateTime.now();
+        kb.setCreateTime(now);
+        kb.setUpdateTime(now);
+        return kb;
+    }
+
     /** 同步主体：解析 classpath 手册 → 官方库 get-or-create → 按指纹增量重建篇目 */
     Stats sync() {
         List<ManualFile> files = loadBundledFiles();
@@ -140,10 +183,7 @@ public class ManualSeedService {
         }
 
         // 1. 官方库 get-or-create
-        KnowledgeBase kb = kbMapper.selectOne(new LambdaQueryWrapper<KnowledgeBase>()
-                .eq(KnowledgeBase::getBuiltin, 1)
-                .eq(KnowledgeBase::getDeleted, 0)
-                .last("LIMIT 1"));
+        KnowledgeBase kb = findBuiltinKb();
         boolean rebuildAll = false;
         if (kb == null) {
             String ref = resolveEmbeddingRef(null);
@@ -151,37 +191,16 @@ public class ManualSeedService {
                 // resolveEmbeddingRef 内已 ERROR 留痕
                 return new Stats(0, 0, 0, 0, 0);
             }
-            kb = new KnowledgeBase();
-            kb.setName(MANUAL_KB_NAME);
-            kb.setDescription("问渠官方使用手册：产品功能、操作指南、配置说明与常见问题。随版本自动同步，全员可读，不可编辑；可在对话中直接提问，也可绑定到智能体知识范围。");
-            kb.setIcon(MANUAL_KB_ICON);
-            kb.setIsDefault(0);
-            kb.setBuiltin(1);
-            kb.setCreatedBy("system");
-            kb.setEmbeddingRef(ref);
-            kb.setDeleted(0);
-            LocalDateTime now = LocalDateTime.now();
-            kb.setCreateTime(now);
-            kb.setUpdateTime(now);
-            kbMapper.insert(kb);
+            final KnowledgeBase created = newBuiltinKb(ref);
+            TenantContext.asPlatform(() -> kbMapper.insert(created));
+            kb = created;
             log.info("[ManualSeed] 已创建官方内置知识库「{}」: {}（向量模型 {}）", kb.getName(), kb.getId(), ref);
         } else {
-            // 现有绑定仍然可用则沿用（避免无谓的全量重嵌）；不可用才换新绑定并全篇重建
-            String current = kb.getEmbeddingRef();
-            if (!refResolves(current)) {
-                String ref = resolveEmbeddingRef(current);
-                if (ref == null){ return new Stats(0, 0, 0, 0, 0); }
-                kbMapper.update(null, new LambdaUpdateWrapper<KnowledgeBase>()
-                        .eq(KnowledgeBase::getId, kb.getId())
-                        .set(KnowledgeBase::getEmbeddingRef, ref)
-                        // 换模型：探一次新模型维度并登记（不走后台远程探维度那条路）。
-                        // 启动时维度若留空，随后的删篇目/建索引都得远程探 embedding，
-                        // 会白烧该供应商额度（额度耗尽还会连带删不掉文档）。
-                        .set(KnowledgeBase::getEmbeddingDimensions, probeDimension(ref))
-                        .set(KnowledgeBase::getUpdateTime, LocalDateTime.now()));
-                log.warn("[ManualSeed] 手册库原向量模型 {} 已不可解析，切换为 {}，本轮全篇重建", current, ref);
-                rebuildAll = true;
+            Boolean rebound = ensureEmbeddingBinding(kb);
+            if (rebound == null) {
+                return new Stats(0, 0, 0, 0, 0);
             }
+            rebuildAll = rebound;
         }
 
         // 2. 逐篇同步（指纹未变跳过；变更/新增/上次失败 → 整篇重建）
@@ -329,6 +348,38 @@ public class ManualSeedService {
         doc.setUpdateTime(LocalDateTime.now());
         documentMapper.updateById(doc);
         return doc.getStatus() != null && doc.getStatus() == 0;
+    }
+
+    /**
+     * 确保官方库的向量模型绑定可用：现有绑定可解析则沿用（免无谓全量重嵌）；
+     * 不可解析时换新绑定并登记维度。
+     *
+     * @return null=无可用向量模型（调用方中止本轮）；false=沿用现有绑定；true=已换/首次绑定（需全篇重建）
+     */
+    private Boolean ensureEmbeddingBinding(KnowledgeBase kb) {
+        String current = kb.getEmbeddingRef();
+        if (refResolves(current)) {
+            return Boolean.FALSE;
+        }
+        String ref = resolveEmbeddingRef(current);
+        if (ref == null) {
+            return null;
+        }
+        TenantContext.asPlatform(() -> kbMapper.update(null,
+                new LambdaUpdateWrapper<KnowledgeBase>()
+                        .eq(KnowledgeBase::getId, kb.getId())
+                        .set(KnowledgeBase::getEmbeddingRef, ref)
+                        // 换模型：探一次新模型维度并登记（不走后台远程探维度那条路）。
+                        // 启动时维度若留空，随后的删篇目/建索引都得远程探 embedding，
+                        // 会白烧该供应商额度（额度耗尽还会连带删不掉文档）。
+                        .set(KnowledgeBase::getEmbeddingDimensions, probeDimension(ref))
+                        .set(KnowledgeBase::getUpdateTime, LocalDateTime.now())));
+        if (current == null || current.isBlank()) {
+            log.info("[ManualSeed] 官方内置库首次绑定向量模型 {}，本轮全篇重建", ref);
+        } else {
+            log.warn("[ManualSeed] 手册库原向量模型 {} 已不可解析，切换为 {}，本轮全篇重建", current, ref);
+        }
+        return Boolean.TRUE;
     }
 
     /**

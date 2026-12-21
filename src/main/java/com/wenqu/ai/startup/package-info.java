@@ -63,6 +63,8 @@
  *       <td>扫中断轮并重建跟随循环</td>
  *       <td><b>接续的那一轮会继续调模型</b>；节拍不做成配置项，也不给暂停——停掉等于让中断的轮
  *           一直停在「只有问题没有回答」那一行</td></tr>
+ *   <tr><td>{@link com.wenqu.ai.startup.ManualKbSeedRunner}</td><td>ApplicationRunner @Order(22)</td>
+ *       <td>补建官方内置库空壳行（仅建库行，文档与向量化不跑）</td><td>否</td></tr>
  *   <tr><td>{@link com.wenqu.ai.startup.ManualSeedService}</td><td><b>无启动钩子（手动触发）</b></td>
  *       <td>官方手册同步：建库 + 逐篇分块向量化</td><td><b>是（手动触发）</b></td></tr>
  * </table>
