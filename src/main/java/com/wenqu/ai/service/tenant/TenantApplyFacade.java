@@ -8,6 +8,7 @@ import com.wenqu.ai.dto.TenantRejectRequest;
 import com.wenqu.ai.service.RateLimitService;
 import com.wenqu.ai.service.TenantMaterialService;
 import com.wenqu.ai.service.TenantRequestService;
+import com.wenqu.ai.service.TenantRequestService.ApplyReq;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.tenant.TenantApplyResultVo;
 import com.wenqu.ai.vo.tenant.TenantApproveResultVo;
@@ -40,7 +41,7 @@ public class TenantApplyFacade {
     private final RateLimitService rateLimitService;
 
     public ResultJson<TenantApplyResultVo> apply(TenantApplyRequest body, HttpServletRequest request) {
-        return ResultJson.ok(requestService.apply(
+        return ResultJson.ok(requestService.apply(new ApplyReq(
                 attr(body == null ? null : body.getOrgName()),
                 attr(body == null ? null : body.getDesiredId()),
                 attr(body == null ? null : body.getContactName()),
@@ -51,7 +52,7 @@ public class TenantApplyFacade {
                 body == null ? null : body.getSsoRequested(),
                 attr(body == null ? null : body.getMaterials()),
                 attr(body == null ? null : body.getResubmitOf()),
-                guard.clientIp(request)), "申请已提交，请等平台处理");
+                guard.clientIp(request))), "申请已提交，请等平台处理");
     }
 
     public ResultJson<TenantAvailabilityVo> availability(String desiredId, HttpServletRequest request) {

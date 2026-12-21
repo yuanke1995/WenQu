@@ -70,18 +70,25 @@ public class TenantRequestService {
     private final AuthService authService;
     private final ImageUrlSigner imageUrlSigner;
 
-    /** 兼容旧调用：不带规模/域名/材料 */
-    public TenantApplyResultVo apply(String orgName, String desiredId, String contactName,
-                                     String contactEmail, String purpose, String clientIp) {
-        return apply(orgName, desiredId, contactName, contactEmail, purpose, null, null,
-                0, null, null, clientIp);
+    /** 开通申请载荷：机构/标识/联系人/邮箱/用途/规模/域名/SSO/材料/重提来源/IP。 */
+    public record ApplyReq(String orgName, String desiredId, String contactName, String contactEmail,
+                           String purpose, String scale, String domain, Integer ssoRequested,
+                           String materials, String resubmitOf, String clientIp) {
     }
 
     /** 公开入口：提交一份开通申请 */
-    public TenantApplyResultVo apply(String orgName, String desiredId, String contactName,
-                                     String contactEmail, String purpose, String scale, String domain,
-                                     Integer ssoRequested, String materials, String resubmitOf,
-                                     String clientIp) {
+    public TenantApplyResultVo apply(ApplyReq req) {
+        String orgName = req.orgName();
+        String desiredId = req.desiredId();
+        String contactName = req.contactName();
+        String contactEmail = req.contactEmail();
+        String purpose = req.purpose();
+        String scale = req.scale();
+        String domain = req.domain();
+        Integer ssoRequested = req.ssoRequested();
+        String materials = req.materials();
+        String resubmitOf = req.resubmitOf();
+        String clientIp = req.clientIp();
         rateLimitService.checkRateLimit("apply", "ip:" + (clientIp == null
             || clientIp.isBlank() ? "unknown" : clientIp));
         String org = require(orgName, "要填机构名称", 80);

@@ -135,16 +135,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/TenantOpenInviteService.java",
-  "line": 50,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/TenantOpenInviteService.java",
-  "line": 139,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/ChatService.java",
   "line": 516,
   "msg": "参数共： 6个，最多：5个。"
