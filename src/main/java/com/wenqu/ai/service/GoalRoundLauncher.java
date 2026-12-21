@@ -130,7 +130,8 @@ public class GoalRoundLauncher {
         c.setUpdatedAt(LocalDateTime.now());
         return completionCheck
                 ? promptBuilder.completionCheckPrompt(goal, c, n, max)
-                : promptBuilder.roundPrompt(goal, c, n, max, host.budgetNote(goal), recovery);
+                : promptBuilder.roundPrompt(new com.wenqu.ai.agent.goal.GoalPromptBuilder.RoundInput(
+                        goal, c, n, max, host.budgetNote(goal), recovery));
     }
 
     private void insertRound(Goal goal, int n, String turnId, String input, LocalDateTime now) {

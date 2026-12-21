@@ -211,13 +211,13 @@ public class ToolAssemblyService {
     /** 带父轮审批档位继承的版本（分支轮用）：继承值仅在智能体未显式设置时生效。 */
     public ExecutionPolicy resolvePermissionPolicy(Agent agent, String sessionPresetCode,
                                                    String inheritedApprovalMode, boolean guestMode) {
-        return permissionPolicyResolver.resolve(
+        return permissionPolicyResolver.resolve(new PermissionPolicyResolver.ResolveInput(
                 sessionPresetCode,
                 agent == null ? null : agent.getPermissionPreset(),
                 agent == null ? null : agent.getToolApprovalMode(),
                 inheritedApprovalMode,
                 guestMode,
-                agent == null ? null : agent.getToolDeny());
+                agent == null ? null : agent.getToolDeny()));
     }
 
     /** 族 → 智能体级三态列（null = 本族没有智能体级开关，跟随全局） */

@@ -60,12 +60,23 @@ public class PermissionPolicyResolver {
      */
     public ExecutionPolicy resolve(String sessionPresetCode, String agentPresetCode, String agentApprovalMode,
                                    boolean guestMode, String agentToolDeny) {
-        return resolve(sessionPresetCode, agentPresetCode, agentApprovalMode, null, guestMode, agentToolDeny);
+        return resolve(new ResolveInput(sessionPresetCode, agentPresetCode, agentApprovalMode,
+                null, guestMode, agentToolDeny));
+    }
+
+    /** 带父轮审批档位继承的版本载荷（分支轮用）。 */
+    public record ResolveInput(String sessionPresetCode, String agentPresetCode, String agentApprovalMode,
+                               String inheritedApprovalMode, boolean guestMode, String agentToolDeny) {
     }
 
     /** 带父轮审批档位继承的版本（分支轮用）：继承值仅在智能体未显式设置时生效，见 {@link ExecutionPolicy#of}。 */
-    public ExecutionPolicy resolve(String sessionPresetCode, String agentPresetCode, String agentApprovalMode,
-                                   String inheritedApprovalMode, boolean guestMode, String agentToolDeny) {
+    public ExecutionPolicy resolve(ResolveInput input) {
+        String sessionPresetCode = input.sessionPresetCode();
+        String agentPresetCode = input.agentPresetCode();
+        String agentApprovalMode = input.agentApprovalMode();
+        String inheritedApprovalMode = input.inheritedApprovalMode();
+        boolean guestMode = input.guestMode();
+        String agentToolDeny = input.agentToolDeny();
         PermissionPreset preset = requestedPreset(agentPresetCode);
         if (sessionPresetCode != null && !sessionPresetCode.isBlank()) {
             PermissionPreset sessionPreset = PermissionPreset.fromCode(sessionPresetCode);

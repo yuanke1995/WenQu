@@ -519,7 +519,8 @@ public class ChatService {
                 ? java.util.UUID.randomUUID().toString().replace("-", "") : turnId;
         appendRejectedQuestion(cmd, sessionId, tid);
         log.warn("[FAIL-LOUD] 本轮不发起: session={} turn={} {}", sessionId, tid, message);
-        runtime.sendSseEvent(emitter, "error", message, sessionId, userId, tid);
+        runtime.sendSseEvent(new ChatRunRuntime.SseEvent(
+                emitter, "error", message, sessionId, userId, tid, true));
         runtime.completeEmitter(emitter);
     }
 

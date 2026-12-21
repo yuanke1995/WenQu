@@ -29,8 +29,17 @@ public class GoalPromptBuilder {
      * @param budgetNote 预算提醒（为空则不写）
      * @param recovery   是否崩溃恢复后的第一轮
      */
-    public String roundPrompt(Goal goal, GoalContinuation c, int round, int maxRounds,
-                              String budgetNote, boolean recovery) {
+    public record RoundInput(Goal goal, GoalContinuation c, int round, int maxRounds,
+                             String budgetNote, boolean recovery) {
+    }
+
+    public String roundPrompt(RoundInput input) {
+        Goal goal = input.goal();
+        GoalContinuation c = input.c();
+        int round = input.round();
+        int maxRounds = input.maxRounds();
+        String budgetNote = input.budgetNote();
+        boolean recovery = input.recovery();
         StringBuilder b = new StringBuilder(2048);
         b.append("<goal_round>\n");
         b.append("目标：").append(goal.getObjective()).append('\n');

@@ -29,9 +29,21 @@ public final class TurnCloseout {
      * @param superseded  这一轮被「继续对话」取代（正文为空时不再补中断标注）
      * @param awaiting    收尾时仍在等人工裁决（提问/审批/计划卡挂起）
      */
-    public static Body settleBody(String answer, boolean hasProcess, boolean superseded,
-                                  boolean stopped, boolean timedOut, boolean budget, boolean stalled,
-                                  boolean awaiting) {
+    public record BodyInput(String answer, boolean hasProcess, boolean superseded,
+                            boolean stopped, boolean timedOut, boolean budget, boolean stalled,
+                            boolean awaiting) {
+    }
+
+    /** 正文收口（载荷见 {@link BodyInput}）。 */
+    public static Body settleBody(BodyInput input) {
+        String answer = input.answer();
+        boolean hasProcess = input.hasProcess();
+        boolean superseded = input.superseded();
+        boolean stopped = input.stopped();
+        boolean timedOut = input.timedOut();
+        boolean budget = input.budget();
+        boolean stalled = input.stalled();
+        boolean awaiting = input.awaiting();
         String body = answer == null ? "" : answer;
         boolean realAnswer = !body.isBlank();
         String noticeText = "";
@@ -49,12 +61,22 @@ public final class TurnCloseout {
         return new Body(body, noticeText, persist);
     }
 
+    /** 提前结束原因判据（通知用）。 */
+    public record EarlyExitInput(String spokenFailure, boolean neverLaunched, boolean timedOut,
+                                 boolean ranOutBudget, boolean stalled, boolean cutByMaxIters) {
+    }
+
     /**
      * 站内通知的「提前结束」原因：优先用 emitRunFailure 挑好的人话，缺失时按失败形态补一句。
      * 原始异常串不进通知（英文+响应体碎片读不出该充值还是换模型）。
      */
-    public static String earlyExitReason(String spokenFailure, boolean neverLaunched, boolean timedOut,
-                                         boolean ranOutBudget, boolean stalled, boolean cutByMaxIters) {
+    public static String earlyExitReason(EarlyExitInput input) {
+        String spokenFailure = input.spokenFailure();
+        boolean neverLaunched = input.neverLaunched();
+        boolean timedOut = input.timedOut();
+        boolean ranOutBudget = input.ranOutBudget();
+        boolean stalled = input.stalled();
+        boolean cutByMaxIters = input.cutByMaxIters();
         if (spokenFailure != null && !spokenFailure.isBlank()){ return spokenFailure; }
         if (neverLaunched){ return "这一轮模型没有被调用，请重试或新建一条会话再问"; }
         if (timedOut){ return "等你确认的那一步超时，这一轮没有继续执行"; }

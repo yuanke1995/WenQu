@@ -44,10 +44,20 @@ public interface RunCodeTurn {
      *
      * @param emitter 当前通道的供应者（引擎每轮一条通道，取的时候现取）
      */
-    static RunCodeTurn ofFramework(String sessionId, String turnId, String userId, TurnRunBoard board,
-                                   Map<String, ToolCallback> subCallTools,
-                                   java.util.function.Supplier<SseEmitter> emitter,
-                                   ToolTurnContext base) {
+    record FrameworkInput(String sessionId, String turnId, String userId, TurnRunBoard board,
+                          Map<String, ToolCallback> subCallTools,
+                          java.util.function.Supplier<SseEmitter> emitter,
+                          ToolTurnContext base) {
+    }
+
+    static RunCodeTurn ofFramework(FrameworkInput input) {
+        String sessionId = input.sessionId();
+        String turnId = input.turnId();
+        String userId = input.userId();
+        TurnRunBoard board = input.board();
+        Map<String, ToolCallback> subCallTools = input.subCallTools();
+        java.util.function.Supplier<SseEmitter> emitter = input.emitter();
+        ToolTurnContext base = input.base();
         return new RunCodeTurn() {
             @Override
             public String sessionId() {

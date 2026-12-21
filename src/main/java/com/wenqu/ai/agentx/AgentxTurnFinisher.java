@@ -90,8 +90,8 @@ public class AgentxTurnFinisher {
         boolean realAnswer = !c.body.isBlank();
         boolean hasProcess = !c.recording.toolCalls.isEmpty() || c.recording.thinking.length() > 0;
         boolean supersededRound = c.planRecord != null && "superseded".equals(c.planRecord.get("status"));
-        TurnCloseout.Body closeout = TurnCloseout.settleBody(c.body, hasProcess, supersededRound,
-                c.stopped, c.timedOut, c.budget, c.stalled, c.awaiting);
+        TurnCloseout.Body closeout = TurnCloseout.settleBody(new TurnCloseout.BodyInput(
+                c.body, hasProcess, supersededRound, c.stopped, c.timedOut, c.budget, c.stalled, c.awaiting));
         c.body = closeout.text();
         c.noticeText = closeout.noticeText();
         c.persist = closeout.persist();

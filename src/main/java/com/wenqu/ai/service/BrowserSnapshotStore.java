@@ -58,8 +58,9 @@ public class BrowserSnapshotStore {
         TurnHandle handle = TurnRegistry.handle(sessionId);
         if (handle != null && handle.emitter() != null) {
             try {
-                chatRunRuntime.sendSseEvent(handle.emitter(), RunEventType.BROWSER_SNAPSHOT.sseName(),
-                        JSON.toJSONString(snap), sessionId, uid, handle.turnId(), false);
+                chatRunRuntime.sendSseEvent(new ChatRunRuntime.SseEvent(handle.emitter(),
+                        RunEventType.BROWSER_SNAPSHOT.sseName(), JSON.toJSONString(snap),
+                        sessionId, uid, handle.turnId(), false));
             } catch (Exception e) {
                 log.debug("[BROWSER_SNAPSHOT] 推送失败（忽略） sid={}: {}", sessionId, e.toString());
             }

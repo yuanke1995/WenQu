@@ -201,20 +201,20 @@ public class HitlDecisionService {
                                    String parentSessionId, String parentTurnId, String reason) {
     }
 
-    /** 框架待办登记（载荷见 {@link FrameworkPending}）。 */
-    public boolean recordFrameworkPending(FrameworkPending p) {
-        return recordFrameworkPending(p.id(), p.sessionId(), p.userId(), p.turnId(), p.toolName(),
-                p.requestArgs(), p.parentSessionId(), p.parentTurnId(), p.reason());
-    }
-
     /**
-     * 带「为什么问」的版本：审批卡的说明与实时帧同文案，刷新/换设备恢复时不丢。
-     * <p>reason 非空时 request_args 存成 {@code {approvalReason, args}}（列是 TEXT，不改表）；
-     * 空 reason 与旧记录同形（裸 args），恢复侧两种都认。
+     * 框架待办登记（载荷见 {@link FrameworkPending}）。reason 非空时 request_args 存成
+     * {@code {approvalReason, args}}（列是 TEXT，不改表）；空 reason 与旧记录同形（裸 args），恢复侧两种都认。
      */
-    public boolean recordFrameworkPending(String id, String sessionId, String userId, String turnId,
-                                          String toolName, String requestArgs,
-                                          String parentSessionId, String parentTurnId, String reason) {
+    public boolean recordFrameworkPending(FrameworkPending p) {
+        String id = p.id();
+        String sessionId = p.sessionId();
+        String userId = p.userId();
+        String turnId = p.turnId();
+        String toolName = p.toolName();
+        String requestArgs = p.requestArgs();
+        String parentSessionId = p.parentSessionId();
+        String parentTurnId = p.parentTurnId();
+        String reason = p.reason();
         if (id == null || id.isBlank()){ return false; }
         try {
             if (toolApprovalMapper.selectById(id) != null){ return false; }

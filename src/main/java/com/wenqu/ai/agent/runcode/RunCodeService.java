@@ -81,11 +81,11 @@ public class RunCodeService {
         String dir = workDir() + "/" + runId;
         String token = tokens.issue(bridge.sessionId(), bridge.turnId(), bridge.userId(), bridge, ttlMs);
         try {
+            ToolStubRenderer.RenderInput stubInput = new ToolStubRenderer.RenderInput(
+                    bridge.callableSpecs(), base, token, maxCalls, maxParallel, bridge.subCallTimeoutMs());
             String stub = lang == ToolStubRenderer.Lang.JAVASCRIPT
-                    ? stubs.renderJs(bridge.callableSpecs(), base, token, maxCalls, maxParallel,
-                    bridge.subCallTimeoutMs())
-                    : stubs.render(bridge.callableSpecs(), base, token, maxCalls, maxParallel,
-                    bridge.subCallTimeoutMs());
+                    ? stubs.renderJs(stubInput)
+                    : stubs.render(stubInput);
             ProvisionerSandboxBackend.WriteResult w1 = backend.write(dir + "/" + lang.stubFile(), stub);
             if (w1.error != null){ return Outcome.text("写入工具客户端失败：" + w1.error + "（run_code 未执行）"); }
             ProvisionerSandboxBackend.WriteResult w2 =

@@ -214,9 +214,19 @@ public class ToolStubRenderer {
 
             """;
 
+    /** 生成客户端模块所需的入参（Python / JS 共用）。 */
+    public record RenderInput(List<RunCodeBridge.Spec> specs, String callbackBase, String token,
+                              int maxCalls, int maxParallel, long timeoutMs) {
+    }
+
     /** 生成 JavaScript（Node）模块 */
-    public String renderJs(List<RunCodeBridge.Spec> specs, String callbackBase, String token,
-                           int maxCalls, int maxParallel, long timeoutMs) {
+    public String renderJs(RenderInput input) {
+        List<RunCodeBridge.Spec> specs = input.specs();
+        String callbackBase = input.callbackBase();
+        String token = input.token();
+        int maxCalls = input.maxCalls();
+        int maxParallel = input.maxParallel();
+        long timeoutMs = input.timeoutMs();
         String head = PREAMBLE_JS
                 .replace("@BASE@", lit(callbackBase))
                 .replace("@API_PATH@", lit(CALLBACK_PATH))
@@ -340,8 +350,13 @@ public class ToolStubRenderer {
      * @param maxParallel  脚本内并发上限
      * @param timeoutMs    单个子调用等待上限
      */
-    public String render(List<RunCodeBridge.Spec> specs, String callbackBase, String token,
-                         int maxCalls, int maxParallel, long timeoutMs) {
+    public String render(RenderInput input) {
+        List<RunCodeBridge.Spec> specs = input.specs();
+        String callbackBase = input.callbackBase();
+        String token = input.token();
+        int maxCalls = input.maxCalls();
+        int maxParallel = input.maxParallel();
+        long timeoutMs = input.timeoutMs();
         String head = PREAMBLE
                 .replace("@BASE@", lit(callbackBase))
                 .replace("@API_PATH@", lit(CALLBACK_PATH))

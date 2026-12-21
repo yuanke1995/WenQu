@@ -22,7 +22,7 @@ class TurnCloseoutTest {
 
     @Test
     void realAnswerAppendsMarkerAndPersists() {
-        TurnCloseout.Body b = TurnCloseout.settleBody("正文", true, false, true, false, false, false, false);
+        TurnCloseout.Body b = TurnCloseout.settleBody(new TurnCloseout.BodyInput("正文", true, false, true, false, false, false, false));
         assertThat(b.text()).startsWith("正文").contains(TurnRecorder.STOP_SUFFIX);
         assertThat(b.noticeText()).isEqualTo(TurnRecorder.STOP_SUFFIX);
         assertThat(b.persist()).isTrue();
@@ -30,11 +30,11 @@ class TurnCloseoutTest {
 
     @Test
     void emptyAnswerWithProcessKeepsBodyButSupersededDoesNotAddNotice() {
-        TurnCloseout.Body b = TurnCloseout.settleBody("", true, false, true, false, false, false, false);
+        TurnCloseout.Body b = TurnCloseout.settleBody(new TurnCloseout.BodyInput("", true, false, true, false, false, false, false));
         assertThat(b.text()).isEqualTo(TurnRecorder.STOP_SUFFIX.trim());
         assertThat(b.persist()).isTrue();
 
-        TurnCloseout.Body superseded = TurnCloseout.settleBody("", true, true, true, false, false, false, false);
+        TurnCloseout.Body superseded = TurnCloseout.settleBody(new TurnCloseout.BodyInput("", true, true, true, false, false, false, false));
         assertThat(superseded.text()).isEmpty();
         assertThat(superseded.noticeText()).isEmpty();
         assertThat(superseded.persist()).isTrue();
@@ -42,9 +42,9 @@ class TurnCloseoutTest {
 
     @Test
     void awaitingWithoutAnswerIsNotPersisted() {
-        TurnCloseout.Body b = TurnCloseout.settleBody("", true, false, false, false, false, false, true);
+        TurnCloseout.Body b = TurnCloseout.settleBody(new TurnCloseout.BodyInput("", true, false, false, false, false, false, true));
         assertThat(b.persist()).isFalse();
-        assertThat(TurnCloseout.settleBody("", false, false, true, false, false, false, false).persist()).isFalse();
+        assertThat(TurnCloseout.settleBody(new TurnCloseout.BodyInput("", false, false, true, false, false, false, false)).persist()).isFalse();
     }
 
     @Test
@@ -59,16 +59,16 @@ class TurnCloseoutTest {
 
     @Test
     void earlyExitReasonPrefersSpokenThenFailureShape() {
-        assertThat(TurnCloseout.earlyExitReason("已挑好的人话", true, true, true, true, true)).isEqualTo("已挑好的人话");
-        assertThat(TurnCloseout.earlyExitReason(null, true, true, true, true, true)).contains("模型没有被调用");
-        assertThat(TurnCloseout.earlyExitReason(null, false, true, true, true, true)).contains("超时");
-        assertThat(TurnCloseout.earlyExitReason(null, false, false, true, true, true))
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput("已挑好的人话", true, true, true, true, true))).isEqualTo("已挑好的人话");
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, true, true, true, true, true))).contains("模型没有被调用");
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, true, true, true, true))).contains("超时");
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, false, true, true, true)))
                 .isEqualTo(TurnRecorder.TURN_BUDGET_NOTE);
-        assertThat(TurnCloseout.earlyExitReason(null, false, false, false, true, true))
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, false, false, true, true)))
                 .isEqualTo(TurnRecorder.STALL_NOTE);
-        assertThat(TurnCloseout.earlyExitReason(null, false, false, false, false, true)).contains("推理步数");
-        assertThat(TurnCloseout.earlyExitReason(null, false, false, false, false, false)).isNull();
-        assertThat(TurnCloseout.earlyExitReason("  ", false, false, false, false, false)).isNull();
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, false, false, false, true))).contains("推理步数");
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, false, false, false, false))).isNull();
+        assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput("  ", false, false, false, false, false))).isNull();
     }
 
     @Test
@@ -82,7 +82,7 @@ class TurnCloseoutTest {
 
     @Test
     void blankAnswerIsTreatedAsEmpty() {
-        TurnCloseout.Body b = TurnCloseout.settleBody("   ", false, false, false, false, false, false, false);
+        TurnCloseout.Body b = TurnCloseout.settleBody(new TurnCloseout.BodyInput("   ", false, false, false, false, false, false, false));
         assertThat(b.text()).isBlank();
         assertThat(b.persist()).isFalse();
     }

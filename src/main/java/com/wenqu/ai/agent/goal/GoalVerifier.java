@@ -80,7 +80,8 @@ public class GoalVerifier {
             boolean ok = check == null;
             if (ok){ passed++; }
             else { gaps.add(check); }
-            persist(goal, roundN, kind, item, ok ? GoalEvidence.PASSED : GoalEvidence.FAILED, check);
+            persist(new EvidenceDraft(goal, roundN, kind, item,
+                    ok ? GoalEvidence.PASSED : GoalEvidence.FAILED, check));
         }
 
         if (passed == 0 && !proposal.getEvidence().isEmpty()) {
@@ -157,8 +158,17 @@ public class GoalVerifier {
         }
     }
 
-    private void persist(Goal goal, int roundN, String kind, GoalProposal.Item item, int verified,
-                         String failure) {
+    private record EvidenceDraft(Goal goal, int roundN, String kind, GoalProposal.Item item,
+                                 int verified, String failure) {
+    }
+
+    private void persist(EvidenceDraft draft) {
+        Goal goal = draft.goal();
+        int roundN = draft.roundN();
+        String kind = draft.kind();
+        GoalProposal.Item item = draft.item();
+        int verified = draft.verified();
+        String failure = draft.failure();
         if (item == null){ return; }
         try {
             GoalEvidence e = new GoalEvidence();
