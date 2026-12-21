@@ -44,21 +44,18 @@ class AgentConsultCandidatesTest {
         visibility = mock(ResourceVisibilityService.class);
         platformAgentLookup = mock(PlatformAgentLookup.class);
         when(visibility.canRead(any(), any())).thenReturn(true);
-        agentService = new AgentService(
-                platformAgentLookup,
-                mapper,
-                mock(AgentVersionMapper.class),
-                mock(TenantMapper.class),
-                mock(ConfigService.class),
-                visibility,
-                mock(RoleService.class),
-                mock(com.wenqu.ai.agent.tool.ToolRegistry.class),
-                mock(com.wenqu.ai.service.httptool.HttpToolService.class),
-                mock(com.wenqu.ai.service.workflowtool.WorkflowToolService.class),
-                mock(ConfigCryptoService.class),
-                mock(com.wenqu.ai.service.AgentBindingService.class),
-                mock(AgentVersionService.class), mock(AgentFieldMapper.class),
-                mock(com.wenqu.ai.mapper.AgentBindingMapper.class));
+        com.wenqu.ai.service.httptool.HttpToolService httpToolService =
+                mock(com.wenqu.ai.service.httptool.HttpToolService.class);
+        AgentBindingService bindingService = mock(AgentBindingService.class);
+        AgentAccessGuard accessGuard = new AgentAccessGuard(visibility, mock(RoleService.class));
+        AgentVersionFacade versionFacade = new AgentVersionFacade(mapper,
+                mock(AgentVersionMapper.class), mock(AgentVersionService.class), httpToolService,
+                accessGuard, platformAgentLookup, bindingService);
+        AgentWriteService writeService = new AgentWriteService(mapper,
+                mock(com.wenqu.ai.mapper.AgentBindingMapper.class), bindingService,
+                mock(AgentFieldMapper.class), versionFacade, httpToolService, accessGuard);
+        agentService = new AgentService(platformAgentLookup, mapper, mock(ConfigService.class),
+                httpToolService, bindingService, accessGuard, versionFacade, writeService);
     }
 
     private static Agent agent(String id, Integer isSubagent, String subAgentIds) {

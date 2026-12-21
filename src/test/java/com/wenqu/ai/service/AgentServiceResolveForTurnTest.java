@@ -43,9 +43,16 @@ class AgentServiceResolveForTurnTest {
         // 版本协作者用真实实现（resolveForTurn 读历史快照要走 parseConfig），字段映射本用例用不到
         AgentVersionService versions = new AgentVersionService(versionMapper, bindingService,
                 mock(com.wenqu.ai.service.httptool.HttpToolService.class));
-        return new AgentService(null, agentMapper, versionMapper, null, configService,
-                resourceVisibilityService, null, null, null, workflowToolService, null,
-                bindingService, versions, null, null);
+        com.wenqu.ai.service.httptool.HttpToolService httpToolService =
+                mock(com.wenqu.ai.service.httptool.HttpToolService.class);
+        AgentAccessGuard accessGuard = new AgentAccessGuard(resourceVisibilityService, mock(RoleService.class));
+        AgentVersionFacade versionFacade = new AgentVersionFacade(agentMapper, versionMapper, versions,
+                httpToolService, accessGuard, null, bindingService);
+        AgentWriteService writeService = new AgentWriteService(agentMapper,
+                mock(com.wenqu.ai.mapper.AgentBindingMapper.class), bindingService,
+                mock(AgentFieldMapper.class), versionFacade, httpToolService, accessGuard);
+        return new AgentService(null, agentMapper, configService, httpToolService, bindingService,
+                accessGuard, versionFacade, writeService);
     }
 
     @Test

@@ -36,10 +36,16 @@ class AgentServiceListBindingTest {
     private AgentService service() {
         AgentVersionService versions = new AgentVersionService(versionMapper, bindingService,
                 mock(com.wenqu.ai.service.httptool.HttpToolService.class));
-        return new AgentService(platformAgentLookup, agentMapper, versionMapper, null, configService,
-                resourceVisibilityService, null, null, null,
-                mock(com.wenqu.ai.service.workflowtool.WorkflowToolService.class), null,
-                bindingService, versions, null, null);
+        com.wenqu.ai.service.httptool.HttpToolService httpToolService =
+                mock(com.wenqu.ai.service.httptool.HttpToolService.class);
+        AgentAccessGuard accessGuard = new AgentAccessGuard(resourceVisibilityService, mock(RoleService.class));
+        AgentVersionFacade versionFacade = new AgentVersionFacade(agentMapper, versionMapper, versions,
+                httpToolService, accessGuard, platformAgentLookup, bindingService);
+        AgentWriteService writeService = new AgentWriteService(agentMapper,
+                mock(com.wenqu.ai.mapper.AgentBindingMapper.class), bindingService,
+                mock(AgentFieldMapper.class), versionFacade, httpToolService, accessGuard);
+        return new AgentService(platformAgentLookup, agentMapper, configService, httpToolService,
+                bindingService, accessGuard, versionFacade, writeService);
     }
 
     @Test

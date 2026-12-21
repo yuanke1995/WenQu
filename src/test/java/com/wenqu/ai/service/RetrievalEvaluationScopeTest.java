@@ -31,13 +31,13 @@ class RetrievalEvaluationScopeTest {
         };
         RerankService rerankService = new RerankService(configService, null);
         KbRetrievalParamService kbRetrievalParams = new KbRetrievalParamService(null, configService);
-        RetrievalEvaluationService service = new RetrievalEvaluationService(
-                retrievalService, configService, querySplitter, rerankService, kbRetrievalParams,
-                proxy(MessageMapper.class), proxy(KnowledgeMapper.class), proxy(AiDocumentMapper.class),
-                proxy(UserMapper.class), new AppProperties(), proxy(ChatClient.class),
-                new UserRoleService(null, null, null, null, null),
+        RetrievalEvalCatalogSupport catalogSupport = new RetrievalEvalCatalogSupport(
                 new RetrievalEvalCatalogService(null, null, null, null, null),
-                new FollowUpQueryRewriter(proxy(ChatClient.class), null));
+                proxy(KnowledgeMapper.class), proxy(AiDocumentMapper.class));
+        RetrievalEvalEngine engine = new RetrievalEvalEngine(
+                retrievalService, querySplitter, rerankService, kbRetrievalParams);
+        RetrievalEvaluationService service = new RetrievalEvaluationService(
+                catalogSupport, engine, null, null, null, null);
 
         RetrievalEvaluationService.EvalParams normal = new RetrievalEvaluationService.EvalParams(
                 "normal", "normal", null, null, null, null, 5, null, null, null);
