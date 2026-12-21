@@ -175,27 +175,45 @@ public class RetrievalScopeService {
         if (agent == null){ return null; }
         // 与 scopeKbIdsOf 同一条口径：内置「问渠」的固定范围判在 walled 闸之前，登录轮同样收口
         if (builtinScopeKbIds(agent, userId) != null || parentScopeKbIds != null) {
-            if (resolvedKbIds == null || resolvedKbIds.isEmpty()){ return null; }
-            // 内置范围含官方手册库（平台全局行、tenant_id=default），文档行同样带 default 租户；
-            // 非 default 租户的请求线程里租户闸会把它滤掉，导致手册块从范围里静默消失。
-            // 此处 kbIds 已由 builtinScopeKbIds 收口（默认库+手册库）或由父轮墙给定，
-            // 以平台视图取文档 ID 只为让全局手册库可见，不放宽任何库级范围。
-            return com.wenqu.ai.util.TenantContext.asPlatform(
-                    () -> knowledgeBaseService.docIdsOf(resolvedKbIds));
+            return wholeKbDocIds(resolvedKbIds);
         }
         if (!walled){ return null; }
+        Set<String> byKb = docIdsByKb(agent);
+        Set<String> fine = docIdsByScope(agent);
+        return intersectDocIds(byKb, fine);
+    }
+
+    private Set<String> wholeKbDocIds(Collection<String> resolvedKbIds) {
+        if (resolvedKbIds == null || resolvedKbIds.isEmpty()){ return null; }
+        // 内置范围含官方手册库（平台全局行、tenant_id=default），文档行同样带 default 租户；
+        // 非 default 租户的请求线程里租户闸会把它滤掉，导致手册块从范围里静默消失。
+        // 此处 kbIds 已由 builtinScopeKbIds 收口（默认库+手册库）或由父轮墙给定，
+        // 以平台视图取文档 ID 只为让全局手册库可见，不放宽任何库级范围。
+        return com.wenqu.ai.util.TenantContext.asPlatform(
+                () -> knowledgeBaseService.docIdsOf(resolvedKbIds));
+    }
+
+    private Set<String> docIdsByKb(Agent agent) {
         Set<String> byKb = null;
         String kbIds = agent.getKnowledgeBaseIds();
         if (kbIds != null && !kbIds.isBlank()) {
             Set<String> ids = KnowledgeBaseService.splitIds(kbIds);
             if (!ids.isEmpty()){ byKb = knowledgeBaseService.docIdsOf(ids); }
         }
+        return byKb;
+    }
+
+    private static Set<String> docIdsByScope(Agent agent) {
         Set<String> fine = null;
         String scope = agent.getKnowledgeScope();
         if (scope != null && !scope.isBlank() && !"all".equalsIgnoreCase(scope.trim())) {
             fine = Arrays.stream(scope.split(","))
                     .map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
         }
+        return fine;
+    }
+
+    private static Set<String> intersectDocIds(Set<String> byKb, Set<String> fine) {
         if (byKb != null && fine != null) {
             Set<String> merged = new java.util.HashSet<>(byKb);
             merged.retainAll(fine);

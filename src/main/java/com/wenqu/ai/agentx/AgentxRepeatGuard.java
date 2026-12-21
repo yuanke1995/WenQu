@@ -95,13 +95,7 @@ public final class AgentxRepeatGuard implements MiddlewareBase {
         if (calls == null || calls.isEmpty()){ return next.apply(input); }
         List<ToolUseBlock> allowed = new ArrayList<>();
         List<ToolUseBlock> denied = new ArrayList<>();
-        for (ToolUseBlock call : calls) {
-            if (denyThis(call)) {
-                denied.add(call);
-            } else {
-                allowed.add(call);
-            }
-        }
+        partitionCalls(calls, allowed, denied);
         if (denied.isEmpty()){ return next.apply(input); }
         if (!notified) {
             notified = true;
@@ -110,7 +104,25 @@ public final class AgentxRepeatGuard implements MiddlewareBase {
         AgentState state = RuntimeContext.resolveAgentState(ctx, agent);
         String replyId = state == null ? null : state.getReplyId();
         // 延迟到订阅时再写上下文与发事件，与 StepBudget 的时序保持一致
-        Flux<AgentEvent> deniedFlux = Flux.defer(() -> {
+        Flux<AgentEvent> deniedFlux = buildDeniedFlux(state, agent, replyId, denied);
+        if (allowed.isEmpty()){ return deniedFlux; }
+        return deniedFlux.concatWith(next.apply(new ActingInput(allowed)));
+    }
+
+    private void partitionCalls(List<ToolUseBlock> calls, List<ToolUseBlock> allowed,
+                                List<ToolUseBlock> denied) {
+        for (ToolUseBlock call : calls) {
+            if (denyThis(call)) {
+                denied.add(call);
+            } else {
+                allowed.add(call);
+            }
+        }
+    }
+
+    private static Flux<AgentEvent> buildDeniedFlux(AgentState state, Agent agent, String replyId,
+                                                    List<ToolUseBlock> denied) {
+        return Flux.defer(() -> {
             List<AgentEvent> events = new ArrayList<>();
             String agentName = state == null ? null : agent.getName();
             for (ToolUseBlock call : denied) {
@@ -128,8 +140,6 @@ public final class AgentxRepeatGuard implements MiddlewareBase {
             }
             return Flux.fromIterable(events);
         });
-        if (allowed.isEmpty()){ return deniedFlux; }
-        return deniedFlux.concatWith(next.apply(new ActingInput(allowed)));
     }
 
     /**

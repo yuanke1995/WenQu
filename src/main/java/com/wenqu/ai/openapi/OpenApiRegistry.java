@@ -8,6 +8,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.condition.PathPatternsRequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -61,59 +62,77 @@ public class OpenApiRegistry {
         // 按类型取会 NoUniqueBeanDefinitionException 直接炸启动（实机启动抓到的，MockMvc 测试不启全上下文抓不到）
         RequestMappingHandlerMapping mapping = context.getBean("requestMappingHandlerMapping",
                 RequestMappingHandlerMapping.class);
-        List<Endpoint> found = new ArrayList<>();
-        List<String> unannotated = new ArrayList<>();
-        Set<String> routeKeys = new LinkedHashSet<>();
+        ScanState scan = new ScanState(new ArrayList<>(), new ArrayList<>(), new LinkedHashSet<>());
+        collectHandlers(mapping, scan);
+        if (!scan.unannotated().isEmpty()) {
+            throw new IllegalStateException("[OPENAPI] v1 命名空间存在未标注 @OpenApi 的路由，"
+                    + "默认拒绝对集成方开放，请显式声明：" + scan.unannotated());
+        }
+        validateScopesUsed(scan.found());
+        // 具体路径优先（段数多、字面量多的排前面），避免模板互相抢匹配
+        scan.found().sort(Comparator.comparingInt((Endpoint ep) -> ep.path().length()).reversed());
+        this.endpoints = List.copyOf(scan.found());
+        log.info("[OPENAPI] 开放契约登记完成：{} 个端点，scope {}", scan.found().size(), scopes());
+    }
 
-        for (Map.Entry<RequestMappingInfo, org.springframework.web.method.HandlerMethod> e
+    private record ScanState(List<Endpoint> found, List<String> unannotated,
+                             Set<String> routeKeys) {}
+
+    private static void collectHandlers(RequestMappingHandlerMapping mapping, ScanState scan) {
+        for (Map.Entry<RequestMappingInfo, HandlerMethod> e
                 : mapping.getHandlerMethods().entrySet()) {
             RequestMappingInfo info = e.getKey();
-            var handler = e.getValue();
+            HandlerMethod handler = e.getValue();
             Set<String> paths = patternsOf(info);
             if (paths.isEmpty()){ continue; }
             Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
             OpenApi ann = handler.getMethodAnnotation(OpenApi.class);
             for (String p : paths) {
                 if (!p.startsWith(PREFIX)){ continue; }
-                if (ann == null) {
-                    unannotated.add(p);
-                    continue;
-                }
-                if (methods.isEmpty()) {
-                    throw new IllegalStateException("[OPENAPI] " + p + " 未限定 HTTP 方法，无法登记契约");
-                }
-                String scope = ann.scope();
-                // scope 留空 + keyAccessible=true = 任意有效 Key 可读（契约文档这类无需能力授权的面）
-                if (!scope.isBlank() && !OpenApiScopes.ALL.contains(scope)) {
-                    throw new IllegalStateException("[OPENAPI] " + p + " 的 scope 非法：" + scope);
-                }
-                if (!ann.keyAccessible() && !scope.isBlank()) {
-                    throw new IllegalStateException("[OPENAPI] " + p + " 不对 Key 开放却声明了 scope：" + scope);
-                }
-                for (RequestMethod m : methods) {
-                    String key = m.name() + " " + p;
-                    if (!routeKeys.add(key)) {
-                        throw new IllegalStateException("[OPENAPI] 路由重复登记：" + key);
-                    }
-                    found.add(new Endpoint(p, m.name(), scope, ann.summary(), ann.keyAccessible(),
-                            operationId(m.name(), p)));
-                }
+                collectPath(p, ann, methods, scan);
             }
         }
-        if (!unannotated.isEmpty()) {
-            throw new IllegalStateException("[OPENAPI] v1 命名空间存在未标注 @OpenApi 的路由，"
-                    + "默认拒绝对集成方开放，请显式声明：" + unannotated);
+    }
+
+    private static void collectPath(String path, OpenApi ann, Set<RequestMethod> methods,
+                                    ScanState scan) {
+        if (ann == null) {
+            scan.unannotated().add(path);
+            return;
         }
+        if (methods.isEmpty()) {
+            throw new IllegalStateException("[OPENAPI] " + path + " 未限定 HTTP 方法，无法登记契约");
+        }
+        String scope = validateScope(path, ann);
+        for (RequestMethod m : methods) {
+            String key = m.name() + " " + path;
+            if (!scan.routeKeys().add(key)) {
+                throw new IllegalStateException("[OPENAPI] 路由重复登记：" + key);
+            }
+            scan.found().add(new Endpoint(path, m.name(), scope, ann.summary(), ann.keyAccessible(),
+                    operationId(m.name(), path)));
+        }
+    }
+
+    private static String validateScope(String path, OpenApi ann) {
+        String scope = ann.scope();
+        // scope 留空 + keyAccessible=true = 任意有效 Key 可读（契约文档这类无需能力授权的面）
+        if (!scope.isBlank() && !OpenApiScopes.ALL.contains(scope)) {
+            throw new IllegalStateException("[OPENAPI] " + path + " 的 scope 非法：" + scope);
+        }
+        if (!ann.keyAccessible() && !scope.isBlank()) {
+            throw new IllegalStateException("[OPENAPI] " + path + " 不对 Key 开放却声明了 scope：" + scope);
+        }
+        return scope;
+    }
+
+    private static void validateScopesUsed(List<Endpoint> found) {
         // 名单对账：每个 scope 都必须真有端点在用，避免签发页出现勾了也没用的选项
         for (String s : OpenApiScopes.ALL) {
             if (found.stream().noneMatch(ep -> ep.keyAccessible() && s.equals(ep.scope()))) {
                 throw new IllegalStateException("[OPENAPI] scope 「" + s + "」没有任何开放端点使用，请核对名单");
             }
         }
-        // 具体路径优先（段数多、字面量多的排前面），避免模板互相抢匹配
-        found.sort(Comparator.comparingInt((Endpoint ep) -> ep.path().length()).reversed());
-        this.endpoints = List.copyOf(found);
-        log.info("[OPENAPI] 开放契约登记完成：{} 个端点，scope {}", found.size(), scopes());
     }
 
     private static Set<String> patternsOf(RequestMappingInfo info) {

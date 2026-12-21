@@ -86,28 +86,43 @@ public class JournalRotation {
      */
     public void rotateIfNeeded(String userId, String sessionId, String agentId) {
         int threshold = ConfigDefaults.CHAT_AGENTSCOPE_JOURNAL_ROTATE_EVENTS;
-        if (threshold <= 0 || userId == null || userId.isBlank()
-                || sessionId == null || sessionId.isBlank() || agentId == null || agentId.isBlank()) {
-            return;
-        }
+        if (!rotationEnabled(threshold, userId, sessionId, agentId)){ return; }
         String path = new SessionKey(userId, agentId, sessionId).storagePath();
         LocalJournalStorage store = storage();
-        long seq;
-        String owner;
-        try {
-            SessionLog.Head head = new JournalSessionLog(store, path).head();
-            seq = head.seq();
-            owner = head.owner();
-        } catch (RuntimeException e) {
-            // 日志本身读不动（链断了/头坏了）：那是另一件事，交给框架自己报，这里不叠一条噪音
-            log.warn("[FAIL-LOUD] 会话事件日志读头失败，本轮不做轮转 session={}: {}", sessionId, e.toString());
-            return;
-        }
+        SessionLog.Head head = readHead(store, path, sessionId);
+        if (head == null){ return; }
+        long seq = head.seq();
         if (seq < threshold){ return; }
-        if (owner != null) {
+        if (head.owner() != null) {
             log.info("[ROTATE] 会话事件日志已有写者（上一轮还没撒手），本轮不轮转: session={} seq={}", sessionId, seq);
             return;
         }
+        performRotate(userId, sessionId, store, path, seq);
+    }
+
+    private static boolean rotationEnabled(int threshold, String userId, String sessionId, String agentId) {
+        return threshold > 0 && !anyBlank(userId, sessionId, agentId);
+    }
+
+    private static boolean anyBlank(String... values) {
+        for (String v : values) {
+            if (v == null || v.isBlank()){ return true; }
+        }
+        return false;
+    }
+
+    private static SessionLog.Head readHead(LocalJournalStorage store, String path, String sessionId) {
+        try {
+            return new JournalSessionLog(store, path).head();
+        } catch (RuntimeException e) {
+            // 日志本身读不动（链断了/头坏了）：那是另一件事，交给框架自己报，这里不叠一条噪音
+            log.warn("[FAIL-LOUD] 会话事件日志读头失败，本轮不做轮转 session={}: {}", sessionId, e.toString());
+            return null;
+        }
+    }
+
+    private void performRotate(String userId, String sessionId, LocalJournalStorage store,
+                               String path, long seq) {
         long beganAt = System.currentTimeMillis();
         long drainMs = 0L;
         long exportMs = 0L;

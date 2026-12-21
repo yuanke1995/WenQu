@@ -130,10 +130,13 @@ public class SessionProcService {
             return killVo(sandboxProcService.kill(sessionId, uid, tag));
         }
         if (!"local".equals(side)){ throw new IllegalArgumentException("未知的进程来源"); }
+        return killLocal(session, uid, tag);
+    }
 
+    private SessionProcKillVo killLocal(Session session, String uid, String tag) {
         boolean responded = false;
         for (String executorId : killTargets(session, uid)) {
-            if (!belongs(uid, executorId) || !executorRegistry.online(executorId)){ continue; }
+            if (!eligibleExecutor(uid, executorId)){ continue; }
             ExecutorRegistry.Result r = executorRegistry.call(executorId, "killProc",
                     Map.of("tag", tag), LOCAL_CALL_TIMEOUT_MS);
             if (r.ok()) {
@@ -141,15 +144,23 @@ public class SessionProcService {
                 if (Boolean.TRUE.equals(r.data().get("found"))){ return killVo(r.data()); }
                 continue;   // 这台设备上没登记过这棵：换下一台（设备迁移后仍能停）
             }
-            if ("E_UNSUPPORTED".equals(r.code())) {
-                throw new IllegalStateException("本机执行器版本过旧，请升级并重启执行器后再试");
-            }
-            if ("E_EXECUTOR_OFFLINE".equals(r.code()) || "E_TIMEOUT".equals(r.code())){ continue; }
-            throw new IllegalStateException(r.message() == null ? "停止本机进程失败" : r.message());
+            handleFailedKillResult(r);
         }
         // 一台能问的设备都没有：这不是「它自己退了」，而是命令没发出去
         if (!responded){ throw new IllegalStateException("本机执行器不在线，停止命令没有发出去"); }
         return new SessionProcKillVo(false, 0, 0);
+    }
+
+    private static void handleFailedKillResult(ExecutorRegistry.Result r) {
+        if ("E_UNSUPPORTED".equals(r.code())) {
+            throw new IllegalStateException("本机执行器版本过旧，请升级并重启执行器后再试");
+        }
+        if ("E_EXECUTOR_OFFLINE".equals(r.code()) || "E_TIMEOUT".equals(r.code())){ return; }
+        throw new IllegalStateException(r.message() == null ? "停止本机进程失败" : r.message());
+    }
+
+    private boolean eligibleExecutor(String uid, String executorId) {
+        return belongs(uid, executorId) && executorRegistry.online(executorId);
     }
 
     /** 执行器/沙盒回包 → 停止结果视图（{@code found} 缺省按 false）。 */
@@ -221,49 +232,60 @@ public class SessionProcService {
         side.put("message", null);
         if (!applicable){ return; }
         if (candidates.isEmpty()) {
-            side.put("reason", "executor-offline");
-            side.put("message", "本机执行器不在线，本机起的进程暂时看不到");
+            markLocalOffline(side);
             return;
         }
         boolean anyOnline = false;
         for (String executorId : candidates) {
-            if (!belongs(uid, executorId)){ continue; }
-            if (!executorRegistry.online(executorId)){ continue; }
+            if (!eligibleExecutor(uid, executorId)){ continue; }
             anyOnline = true;
             ExecutorRegistry.Result r = executorRegistry.call(executorId, "procs",
                     Map.of("sessionIds", List.of(sessionId)), LOCAL_CALL_TIMEOUT_MS);
             if (r.ok()) {
-                side.put("available", true);
-                Object raw = r.data().get("procs");
-                if (raw instanceof List<?> list) {
-                    for (Object o : list) {
-                        if (!(o instanceof Map<?, ?> m)){ continue; }
-                        Map<String, Object> item = new LinkedHashMap<>();
-                        m.forEach((k, v) -> item.put(String.valueOf(k), v));
-                        item.put("side", "local");
-                        item.put("own", sessionId.equals(String.valueOf(item.get("sessionId"))));
-                        procs.add(item);
-                    }
-                }
+                appendLocalProcs(side, procs, sessionId, r.data().get("procs"));
                 continue;
             }
-            if ("E_UNSUPPORTED".equals(r.code())) {
-                side.put("reason", "executor-too-old");
-                side.put("message", "本机执行器版本过旧：重启或升级执行器后，本机进程会显示在这里");
-                continue;
-            }
-            if (!Boolean.TRUE.equals(side.get("available"))) {
-                side.put("reason", "error");
-                side.put("message", r.message() == null ? "读不到本机进程表" : r.message());
-            }
-            log.warn("[PROC] 读本机进程失败 sid={} executor={} code={} msg={}",
-                    sessionId, executorId, r.code(), r.message());
+            recordLocalFailure(side, executorId, sessionId, r);
         }
         if (!anyOnline) {
-            side.put("available", false);
-            side.put("reason", "executor-offline");
-            side.put("message", "本机执行器不在线，本机起的进程暂时看不到");
+            markLocalOffline(side);
         }
+    }
+
+    private static void markLocalOffline(Map<String, Object> side) {
+        side.put("available", false);
+        side.put("reason", "executor-offline");
+        side.put("message", "本机执行器不在线，本机起的进程暂时看不到");
+    }
+
+    private static void appendLocalProcs(Map<String, Object> side, List<Map<String, Object>> procs,
+                                         String sessionId, Object raw) {
+        side.put("available", true);
+        if (raw instanceof List<?> list) {
+            for (Object o : list) {
+                if (!(o instanceof Map<?, ?> m)){ continue; }
+                Map<String, Object> item = new LinkedHashMap<>();
+                m.forEach((k, v) -> item.put(String.valueOf(k), v));
+                item.put("side", "local");
+                item.put("own", sessionId.equals(String.valueOf(item.get("sessionId"))));
+                procs.add(item);
+            }
+        }
+    }
+
+    private static void recordLocalFailure(Map<String, Object> side, String executorId,
+                                           String sessionId, ExecutorRegistry.Result r) {
+        if ("E_UNSUPPORTED".equals(r.code())) {
+            side.put("reason", "executor-too-old");
+            side.put("message", "本机执行器版本过旧：重启或升级执行器后，本机进程会显示在这里");
+            return;
+        }
+        if (!Boolean.TRUE.equals(side.get("available"))) {
+            side.put("reason", "error");
+            side.put("message", r.message() == null ? "读不到本机进程表" : r.message());
+        }
+        log.warn("[PROC] 读本机进程失败 sid={} executor={} code={} msg={}",
+                sessionId, executorId, r.code(), r.message());
     }
 
     private void collectSandbox(String sessionId, String uid,

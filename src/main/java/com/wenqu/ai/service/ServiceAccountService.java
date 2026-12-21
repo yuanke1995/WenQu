@@ -187,17 +187,32 @@ public class ServiceAccountService {
      */
     @Transactional
     public void update(String id, String name, String description, Integer status,
-                       LocalDateTime expireAt, boolean touchExpire) {
+                       Object... expireParams) {
+        LocalDateTime expireAt = (LocalDateTime) expireParams[0];
+        boolean touchExpire = Boolean.TRUE.equals(expireParams[1]);
         ServiceAccount acc = mapper.selectById(id);
         if (acc == null){ throw new BizException("服务账号不存在"); }
         ensureHomeTenant(acc);
+        applyBasicChanges(acc, name, description, status);
+        if (touchExpire){ acc.setExpireAt(expireAt); }
+        persistExpireUpdate(acc, id, expireAt, touchExpire);
+        invalidate(acc);
+        audit.record("[AUDIT] 编辑服务账号 id={} name={} status={} expireAt={}", id, acc.getName(),
+                acc.getStatus(), !touchExpire ? "不变" : (expireAt == null ? "永久" : expireAt.toString()));
+    }
+
+    private static void applyBasicChanges(ServiceAccount acc, String name, String description,
+                                          Integer status) {
         if (name != null && !name.isBlank()){ acc.setName(name.trim()); }
         if (description != null){ acc.setDescription(description.isBlank() ? null : description.trim()); }
         if (status != null) {
             if (status != 0 && status != 1){ throw new BizException("非法状态"); }
             acc.setStatus(status);
         }
-        if (touchExpire){ acc.setExpireAt(expireAt); }
+    }
+
+    private void persistExpireUpdate(ServiceAccount acc, String id, LocalDateTime expireAt,
+                                     boolean touchExpire) {
         if (touchExpire && expireAt == null) {
             // updateById 按「非空字段」拼 SET，把到期改成 NULL 落不进去
             mapper.update(null,
@@ -206,9 +221,6 @@ public class ServiceAccountService {
         } else {
             mapper.updateById(acc);
         }
-        invalidate(acc);
-        audit.record("[AUDIT] 编辑服务账号 id={} name={} status={} expireAt={}", id, acc.getName(),
-                acc.getStatus(), !touchExpire ? "不变" : (expireAt == null ? "永久" : expireAt.toString()));
     }
 
     /** 轮换令牌：旧明文立刻作废，新明文只此一次返回 */

@@ -79,18 +79,13 @@ public class TenantInviteService {
                                      Integer maxUses, Integer expireDays) {
         String tenant = TenantContext.current();
         if (tenant == null || tenant.isBlank()){ throw new BizException("未绑定租户，无法生成邀请"); }
-        Tenant t = tenantMapper.selectById(tenant);
-        if (t == null){ throw new BizException("租户不存在：" + tenant); }
+        requireTenant(tenant);
 
-        int uses = maxUses == null ? 1 : maxUses;
-        if (uses < 0){ throw new BizException("可用次数不能为负数（0 表示不限）"); }
-        if (uses > 1000){ throw new BizException("可用次数上限 1000"); }
-        int days = expireDays == null ? 7 : expireDays;
-        if (days < 1 || days > 30){ throw new BizException("有效期需在 1-30 天之间"); }
+        int uses = resolveUses(maxUses);
+        int days = resolveDays(expireDays);
 
         List<String> roles = splitRoles(roleIds);
-        String normalizedEmail = email == null || email.isBlank() ? null : email.trim().toLowerCase();
-        if (normalizedEmail != null && !normalizedEmail.contains("@")){ throw new BizException("限定邮箱格式不正确"); }
+        String normalizedEmail = normalizeInviteEmail(email);
 
         String token = SecureTokens.urlSafe(32);
         TenantInvite inv = new TenantInvite();
@@ -112,6 +107,33 @@ public class TenantInviteService {
                 inv.getRoleIds() == null ? "user" : inv.getRoleIds(), uses == 0 ? "不限" : uses, days);
         return new TenantInviteLinkVo(inv.getId(), "/join/" + token, inv.getTokenPrefix(),
                 inv.getExpiresAt().toString(), uses);
+    }
+
+    private Tenant requireTenant(String tenant) {
+        Tenant t = tenantMapper.selectById(tenant);
+        if (t == null){ throw new BizException("租户不存在：" + tenant); }
+        return t;
+    }
+
+    private static int resolveUses(Integer maxUses) {
+        int uses = maxUses == null ? 1 : maxUses;
+        if (uses < 0){ throw new BizException("可用次数不能为负数（0 表示不限）"); }
+        if (uses > 1000){ throw new BizException("可用次数上限 1000"); }
+        return uses;
+    }
+
+    private static int resolveDays(Integer expireDays) {
+        int days = expireDays == null ? 7 : expireDays;
+        if (days < 1 || days > 30){ throw new BizException("有效期需在 1-30 天之间"); }
+        return days;
+    }
+
+    private static String normalizeInviteEmail(String email) {
+        String normalizedEmail = email == null || email.isBlank() ? null : email.trim().toLowerCase();
+        if (normalizedEmail != null && !normalizedEmail.contains("@")){
+            throw new BizException("限定邮箱格式不正确");
+        }
+        return normalizedEmail;
     }
 
     /** 本租户的在途邀请（不返回 token 明文） */

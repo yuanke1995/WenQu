@@ -390,17 +390,7 @@ public class KeywordIndexService {
         if (!isAvailable()){ return; }
         ensureIndex();
         try {
-            List<Map<String, Object>> docs = new ArrayList<>(blocks.size());
-            for (Knowledge k : blocks) {
-                if (k == null || k.getId() == null){ continue; }
-                Map<String, Object> d = new LinkedHashMap<>();
-                d.put("id", k.getId());
-                d.put("docId", k.getDocId() == null ? "" : k.getDocId());
-                d.put("title", k.getTitle() == null ? "" : k.getTitle());
-                d.put("titlePath", k.getTitlePath() == null ? "" : k.getTitlePath());
-                d.put("content", k.getContent() == null ? "" : k.getContent());
-                docs.add(d);
-            }
+            List<Map<String, Object>> docs = toIndexDocs(blocks);
             if (docs.isEmpty()){ return; }
             client().post().uri("/indexes/" + index() + "/documents")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -410,6 +400,21 @@ public class KeywordIndexService {
         } catch (Exception e) {
             markWriteFailed("索引写入", e);
         }
+    }
+
+    private static List<Map<String, Object>> toIndexDocs(List<Knowledge> blocks) {
+        List<Map<String, Object>> docs = new ArrayList<>(blocks.size());
+        for (Knowledge k : blocks) {
+            if (k == null || k.getId() == null){ continue; }
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("id", k.getId());
+            d.put("docId", k.getDocId() == null ? "" : k.getDocId());
+            d.put("title", k.getTitle() == null ? "" : k.getTitle());
+            d.put("titlePath", k.getTitlePath() == null ? "" : k.getTitlePath());
+            d.put("content", k.getContent() == null ? "" : k.getContent());
+            docs.add(d);
+        }
+        return docs;
     }
 
     /** 按知识块 id 批量删除 */

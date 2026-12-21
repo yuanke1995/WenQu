@@ -574,27 +574,38 @@ public class ProjectFileService {
      * @param rootAllowed 空路径是否允许（打开主目录时可以是空）
      */
     private static Target target(Project p, List<ProjectRoot> roots, String path, boolean rootAllowed) {
-        String raw = path == null ? "" : path.trim().replace('\\', '/');
-        while (raw.startsWith("/")){ raw = raw.substring(1); }
-        while (raw.length() > 1 && raw.endsWith("/")){ raw = raw.substring(0, raw.length() - 1); }
+        String raw = normalizeVirtualPath(path);
         if (raw.isEmpty() || ".".equals(raw)) {
-            if (!rootAllowed){ throw new IllegalArgumentException("缺少文件路径"); }
-            ProjectRoot r = primary(roots);
-            return new Target(r, "", r.getAlias());
+            return rootTarget(roots, rootAllowed);
         }
         int slash = raw.indexOf('/');
         String alias = slash < 0 ? raw : raw.substring(0, slash);
         String rel = slash < 0 ? "" : raw.substring(slash + 1);
-        ProjectRoot root = null;
-        for (ProjectRoot r : roots) {
-            if (alias.equals(r.getAlias())) {
-                root = r;
-                break;
-            }
-        }
-        if (root == null){ throw new IllegalArgumentException("不认识这个源文件夹：" + alias); }
+        ProjectRoot root = findRoot(roots, alias);
         if (!rel.isEmpty()){ parseRel(rel, false); }
         return new Target(root, rel, rel.isEmpty() ? alias : alias + "/" + rel);
+    }
+
+    private static String normalizeVirtualPath(String path) {
+        String raw = path == null ? "" : path.trim().replace('\\', '/');
+        while (raw.startsWith("/")){ raw = raw.substring(1); }
+        while (raw.length() > 1 && raw.endsWith("/")){ raw = raw.substring(0, raw.length() - 1); }
+        return raw;
+    }
+
+    private static Target rootTarget(List<ProjectRoot> roots, boolean rootAllowed) {
+        if (!rootAllowed){ throw new IllegalArgumentException("缺少文件路径"); }
+        ProjectRoot r = primary(roots);
+        return new Target(r, "", r.getAlias());
+    }
+
+    private static ProjectRoot findRoot(List<ProjectRoot> roots, String alias) {
+        for (ProjectRoot r : roots) {
+            if (alias.equals(r.getAlias())) {
+                return r;
+            }
+        }
+        throw new IllegalArgumentException("不认识这个源文件夹：" + alias);
     }
 
     private static String abs(ProjectRoot root, String rel) {

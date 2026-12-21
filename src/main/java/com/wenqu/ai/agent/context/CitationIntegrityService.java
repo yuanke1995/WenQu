@@ -134,53 +134,13 @@ public class CitationIntegrityService {
         //    来源为空（maxRef=0）时同样执行——本轮没有任何可溯源来源，正文不允许残留任何 [N]；
         //    修复前 sources 为空时整段校验被跳过，模型给 MCP 资料自编的 [1][2] 全部悬空（面板无对应条目可点）。
         //    代码段（``` 围栏/行内反引号）跳过：代码里的 [0] 是字面量下标，无差别剔除会改坏代码示例。
-        int maxRef = sources.size();
-        List<int[]> codeSegs = codeRanges(answer);
-        Matcher cm = CITE_PATTERN.matcher(answer);
-        StringBuilder cb = new StringBuilder();
-        int invalidRefs = 0;
-        while (cm.find()) {
-            int n = Integer.parseInt(cm.group(1));
-            if (!inCodeSegment(codeSegs, cm.start()) && (n < 1 || n > maxRef)) {
-                invalidRefs++;
-                cm.appendReplacement(cb, "");
-            } else {
-                cm.appendReplacement(cb, Matcher.quoteReplacement(cm.group()));
-            }
-        }
-        cm.appendTail(cb);
-        if (invalidRefs > 0) {
-            answer = cb.toString();
-            degrade(ctx, "invalidCitation",
-                    "已移除 " + invalidRefs + " 处无效的引用标注（编号超出来源范围）");
-            log.info("[CITE-CHECK] 剔除越界引用 {} 处 (maxRef={})", invalidRefs, maxRef);
-        }
+        answer = stripInvalidCitations(answer, sources.size(), ctx);
 
         // 3) 图片标记越界（与引用越界同构）：正文 [图片N] 必须落在本轮配图清单范围内。
         //    模型偶尔会编造编号，前端 images[N-1] 映射不到就把字面 [图片N] 原样显示在回答里。
         //    <b>只从正文删标记，绝不裁剪 / 重编 / 回写清单</b>：清单一旦在定稿被改写，
         //    流式 image 帧已下发的图会被 done.finalImages 覆盖成另一份（「回答时有图、答完没图」）。
-        int maxImg = ctx.images().size();
-        Matcher im = CitationConvention.IMG_NUMBER_PATTERN.matcher(answer);
-        StringBuilder imgSb = new StringBuilder();
-        int bogusImgs = 0;
-        while (im.find()) {
-            Matcher nm = IMG_NUM_DIGITS_PATTERN.matcher(im.group());
-            int n = nm.find() ? Integer.parseInt(nm.group()) : 0;
-            if (n >= 1 && n <= maxImg) {
-                im.appendReplacement(imgSb, Matcher.quoteReplacement(im.group()));
-            } else {
-                bogusImgs++;
-                im.appendReplacement(imgSb, "");
-            }
-        }
-        im.appendTail(imgSb);
-        if (bogusImgs > 0) {
-            answer = imgSb.toString();
-            degrade(ctx, "invalidImageRef",
-                    "已移除 " + bogusImgs + " 处无效的图片标记（本轮没有对应的图片资料）");
-            log.info("[IMG-CHECK] 剔除无效图片标记 {} 处 (maxImg={})", bogusImgs, maxImg);
-        }
+        answer = stripInvalidImageRefs(answer, ctx.images().size(), ctx);
 
         // 生成完成（引用语义自检之前的最后一步计时；自检本身另记 citation）
         ctx.stageMs().put("generate", System.currentTimeMillis() - ctx.startTime());
@@ -230,8 +190,56 @@ public class CitationIntegrityService {
         runtime.addDegradation(ctx.degradations(), ctx.degradedCodes(), code, msg);
     }
 
-    private CheckResult consistencyCheck(String answer, List<Map<String, Object>> sources,
-                                         Ctx ctx, UsageAttr.Attr attr) throws Exception {
+    private String stripInvalidCitations(String answer, int maxRef, Ctx ctx) {
+        List<int[]> codeSegs = codeRanges(answer);
+        Matcher cm = CITE_PATTERN.matcher(answer);
+        StringBuilder cb = new StringBuilder();
+        int invalidRefs = 0;
+        while (cm.find()) {
+            int n = Integer.parseInt(cm.group(1));
+            if (!inCodeSegment(codeSegs, cm.start()) && (n < 1 || n > maxRef)) {
+                invalidRefs++;
+                cm.appendReplacement(cb, "");
+            } else {
+                cm.appendReplacement(cb, Matcher.quoteReplacement(cm.group()));
+            }
+        }
+        cm.appendTail(cb);
+        if (invalidRefs > 0) {
+            degrade(ctx, "invalidCitation",
+                    "已移除 " + invalidRefs + " 处无效的引用标注（编号超出来源范围）");
+            log.info("[CITE-CHECK] 剔除越界引用 {} 处 (maxRef={})", invalidRefs, maxRef);
+            return cb.toString();
+        }
+        return answer;
+    }
+
+    private String stripInvalidImageRefs(String answer, int maxImg, Ctx ctx) {
+        Matcher im = CitationConvention.IMG_NUMBER_PATTERN.matcher(answer);
+        StringBuilder imgSb = new StringBuilder();
+        int bogusImgs = 0;
+        while (im.find()) {
+            Matcher nm = IMG_NUM_DIGITS_PATTERN.matcher(im.group());
+            int n = nm.find() ? Integer.parseInt(nm.group()) : 0;
+            if (n >= 1 && n <= maxImg) {
+                im.appendReplacement(imgSb, Matcher.quoteReplacement(im.group()));
+            } else {
+                bogusImgs++;
+                im.appendReplacement(imgSb, "");
+            }
+        }
+        im.appendTail(imgSb);
+        if (bogusImgs > 0) {
+            degrade(ctx, "invalidImageRef",
+                    "已移除 " + bogusImgs + " 处无效的图片标记（本轮没有对应的图片资料）");
+            log.info("[IMG-CHECK] 剔除无效图片标记 {} 处 (maxImg={})", bogusImgs, maxImg);
+            return imgSb.toString();
+        }
+        return answer;
+    }
+
+    private static Map<Integer, String> collectSentencesByRef(String answer,
+                                                              List<Map<String, Object>> sources) {
         // 1. 收集每个编号首次出现的"前文句子"（重复引用按首次判定；代码段里的 [数字] 是字面量，不参与判定）
         //    代码段范围必须按<b>当前这份正文</b>重算：前面那道越界剔除删过字符，偏移已经变了
         List<int[]> codeSegs = codeRanges(answer);
@@ -245,11 +253,12 @@ public class CitationIntegrityService {
             if (pre.isBlank()){ continue; }// 无前文无法界定句子 → 放行// 无前文无法界定句子 → 放行
             sentenceByRef.put(n, pre);
         }
-        if (sentenceByRef.isEmpty()){ return new CheckResult(answer, sources, Set.of(), 0, 0); }
+        return sentenceByRef;
+    }
 
-        // 2a. 机械预筛：句子与所指来源<b>零共现</b>（2-gram 交集为空）→ 直接判不支撑，不过 LLM。
-        //     角标与来源一个共同词都不共时，judge 再强也只是复读机械结论，还白花一次调用与一次出错机会。
-        //     两侧任一凑不出 2-gram（单词句/空片段）时不判：无法证伪的事不机械定罪，留给 LLM。
+    /** 2a. 机械预筛：句子与所指来源零共现（2-gram 交集为空）→ 直接判不支撑，不过 LLM。 */
+    private static LexicalSplit mechanicalPrescreen(Map<Integer, String> sentenceByRef,
+                                                    List<Map<String, Object>> sources) {
         Set<Integer> dropped = new HashSet<>();
         Map<Integer, String> forJudge = new LinkedHashMap<>();
         for (Map.Entry<Integer, String> e : sentenceByRef.entrySet()) {
@@ -262,9 +271,14 @@ public class CitationIntegrityService {
         if (!dropped.isEmpty()) {
             log.info("[CITE-CHECK] 零共现预筛剔除 {} 处: {}", dropped.size(), dropped);
         }
-        if (forJudge.isEmpty()){ return rebuild(answer, sources, dropped, dropped.size()); }
+        return new LexicalSplit(dropped, forJudge);
+    }
 
-        // 2b. 剩余歧义案例打包给 LLM 批量判定（单次调用；只要求输出编号）
+    private record LexicalSplit(Set<Integer> dropped, Map<Integer, String> forJudge) {}
+
+    /** 2b. 剩余歧义案例打包给 LLM 批量判定（单次调用；只要求输出编号）。 */
+    private static String buildJudgePrompt(Map<Integer, String> forJudge,
+                                           List<Map<String, Object>> sources) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("判断回答中的每条引用编号标注的句子，其内容是否被给出的\"证据片段\"直接支撑。\n");
         prompt.append("规则：证据片段必须能支撑句子的核心结论（操作步骤/定义/规则/数值）。\n");
@@ -280,11 +294,24 @@ public class CitationIntegrityService {
             prompt.append("   证据（").append(sourceNameOf(sources.get(e.getKey() - 1))).append("）：")
                     .append(snip).append("\n");
         }
+        return prompt.toString();
+    }
+
+    private CheckResult consistencyCheck(String answer, List<Map<String, Object>> sources,
+                                         Ctx ctx, UsageAttr.Attr attr) throws Exception {
+        Map<Integer, String> sentenceByRef = collectSentencesByRef(answer, sources);
+        if (sentenceByRef.isEmpty()){ return new CheckResult(answer, sources, Set.of(), 0, 0); }
+
+        LexicalSplit split = mechanicalPrescreen(sentenceByRef, sources);
+        Set<Integer> dropped = split.dropped();
+        if (split.forJudge().isEmpty()){ return rebuild(answer, sources, dropped, dropped.size()); }
+
+        String prompt = buildJudgePrompt(split.forJudge(), sources);
         // 辅助调用统一口径：能关思考就关（见 askJudge）。超时那一支只保留机械预筛的结论——
         // 零共现剔除是确定性判据，不依赖 judge，不该被一次挂起的调用连坐。
         String judge;
         try {
-            judge = askJudge(prompt.toString(), ctx.model(), attr);
+            judge = askJudge(prompt, ctx.model(), attr);
         } catch (TimeoutException e) {
             log.warn("[FAIL-LOUD] 引用质检调用超时（{} ms），本轮仅完成机械预筛", JUDGE_TIMEOUT_MS);
             degrade(ctx, "citationCheckTimeout",

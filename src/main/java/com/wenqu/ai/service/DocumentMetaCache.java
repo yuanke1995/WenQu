@@ -94,6 +94,13 @@ public class DocumentMetaCache {
         Map<String, String> result = new HashMap<>();
         if (docIds == null || docIds.isEmpty()){ return result; }
         long now = System.currentTimeMillis();
+        List<String> missing = collectMissingNames(docIds, result, now);
+        if (missing.isEmpty()){ return result; }
+        loadMissingNames(missing, result, now);
+        return result;
+    }
+
+    private List<String> collectMissingNames(Collection<String> docIds, Map<String, String> result, long now) {
         List<String> missing = new ArrayList<>();
         for (String docId : docIds) {
             if (docId == null || docId.isBlank()){ continue; }
@@ -105,7 +112,10 @@ public class DocumentMetaCache {
                 missing.add(docId);
             }
         }
-        if (missing.isEmpty()){ return result; }
+        return missing;
+    }
+
+    private void loadMissingNames(List<String> missing, Map<String, String> result, long now) {
         try {
             List<AiDocument> docs = documentMapper.selectBatchIds(missing);
             for (AiDocument doc : docs) {
@@ -123,7 +133,6 @@ public class DocumentMetaCache {
         } catch (Exception e) {
             log.warn("[DocumentMetaCache] 批量查询文档名失败: error={}", e.getMessage());
         }
-        return result;
     }
 
     /**
@@ -135,6 +144,13 @@ public class DocumentMetaCache {
         Map<String, String> result = new HashMap<>();
         if (docIds == null || docIds.isEmpty()){ return result; }
         long now = System.currentTimeMillis();
+        List<String> missing = collectMissingKbIds(docIds, result, now);
+        if (missing.isEmpty()){ return result; }
+        loadMissingKbIds(missing, result, now);
+        return result;
+    }
+
+    private List<String> collectMissingKbIds(Collection<String> docIds, Map<String, String> result, long now) {
         List<String> missing = new ArrayList<>();
         for (String docId : docIds) {
             if (docId == null || docId.isBlank()){ continue; }
@@ -146,7 +162,10 @@ public class DocumentMetaCache {
                 missing.add(docId);
             }
         }
-        if (missing.isEmpty()){ return result; }
+        return missing;
+    }
+
+    private void loadMissingKbIds(List<String> missing, Map<String, String> result, long now) {
         try {
             for (AiDocument doc : documentMapper.selectBatchIds(missing)) {
                 if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()){ continue; }
@@ -157,7 +176,6 @@ public class DocumentMetaCache {
         } catch (Exception e) {
             log.warn("[DocumentMetaCache] 批量查询文档所属库失败: error={}", e.getMessage());
         }
-        return result;
     }
 
     /**
