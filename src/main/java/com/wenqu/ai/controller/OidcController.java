@@ -28,14 +28,14 @@ public class OidcController {
     private final OidcWebService webService;
 
     @Operation(summary = "OIDC 可用认证源清单", description = "回 {providers:[{id,name}…]}：仅 enabled"
-            + "且配置完整的认证源；清单为空时前端不显示单点登录入口")
+            + " 且配置完整的认证源；清单为空时前端不显示单点登录入口")
     @GetMapping("/config")
     public ResultJson<PublicProvidersVo> config() {
         return webService.config();
     }
 
     @Operation(summary = "获取授权地址", description = "返回 {loginUrl}（已带一次性 state，state 内携带"
-            + "providerId）；providerId 为认证源 ID，redirectPath 为登录成功后前端要去的路径")
+            + " providerId）；providerId 为认证源 ID，redirectPath 为登录成功后前端要去的路径")
     @GetMapping("/login-url")
     public ResultJson<OidcLoginUrlVo> loginUrl(@RequestParam(value = "providerId", required = false) String providerId,
                                @RequestParam(value = "redirectPath", required = false) String redirectPath,
@@ -55,7 +55,7 @@ public class OidcController {
     }
 
     @Operation(summary = "用一次性 code 兑换登录结果", description = "{\"code\":\"...\"}；返回 {token,"
-            + "user, redirectPath}，code 一次性且 60 秒过期。OIDC 与 SAML 共用（SSO 登录结果兑换，与协议无关）")
+            + " user, redirectPath}，code 一次性且 60 秒过期。OIDC 与 SAML 共用（SSO 登录结果兑换，与协议无关）")
     @PostMapping("/exchange-code")
     public ResultJson<SsoExchangeVo> exchangeCode(@RequestBody OidcExchangeCodeRequest body) {
         return webService.exchangeCode(body);

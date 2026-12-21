@@ -141,7 +141,7 @@ public class ExecutorController {
     }
 
     @Operation(summary = "测试本机 OpenSSH 别名", description = "body: {executorId, alias}；经那台电脑的本机"
-            + "ssh 跑 user@host/uname/pwd")
+            + " ssh 跑 user@host/uname/pwd")
     @Permission("executor:self")
     @PostMapping("/ssh-alias/test")
     public Map<String, Object> sshAliasTest(@RequestBody(required = false) ExecutorRequest body) {

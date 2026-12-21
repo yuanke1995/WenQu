@@ -48,7 +48,7 @@ final class SandboxFileScripts {
                 + "    for part in parts[:-1]:\n"
 
                                 + "        child_fd = os.open(part, os.O_RDONLY"
-                                        + "| os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
+                                        + " | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
                 + "        os.close(directory_fd)\n"
                 + "        directory_fd = child_fd\n"
                 + "    source_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
@@ -58,7 +58,7 @@ final class SandboxFileScripts {
                 + "    if not stat.S_ISREG(source_mode):\n"
                 + "        raise PermissionError('source is not regular')\n"
                 + "    target_fd = os.open(export_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL |"
-                        + "os.O_NOFOLLOW, 0o600)\n"
+                        + " os.O_NOFOLLOW, 0o600)\n"
                 + "    size = 0\n"
                 + "    digest = hashlib.sha256()\n"
                 + "    while True:\n"
@@ -129,7 +129,7 @@ final class SandboxFileScripts {
                 + "            pass\n"
 
                                 + "        child_fd = os.open(part, os.O_RDONLY"
-                                        + "| os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
+                                        + " | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
                 + "        os.close(directory_fd)\n"
                 + "        directory_fd = child_fd\n"
                 + "    source_fd = os.open(source_path, os.O_RDONLY | os.O_NOFOLLOW)\n"
@@ -138,7 +138,7 @@ final class SandboxFileScripts {
 
                                 + "    target_fd = os.open(temp_name,"
 
-                                                + "os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, "
+                                                + " os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, "
                                                 + "dir_fd=directory_fd)\n"
                 + "    while True:\n"
                 + "        chunk = os.read(source_fd, 1048576)\n"
@@ -180,7 +180,7 @@ final class SandboxFileScripts {
                 + "    for part in parts:\n"
 
                                 + "        child_fd = os.open(part, os.O_RDONLY"
-                                        + "| os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
+                                        + " | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
                 + "        os.close(directory_fd)\n"
                 + "        directory_fd = child_fd\n"
                 + "    entries = []\n"
@@ -225,7 +225,7 @@ final class SandboxFileScripts {
                 + "            pass\n"
 
                                 + "        child_fd = os.open(part, os.O_RDONLY"
-                                        + "| os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
+                                        + " | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
                 + "        os.close(directory_fd)\n"
                 + "        directory_fd = child_fd\n"
                 + "finally:\n"
@@ -243,7 +243,7 @@ final class SandboxFileScripts {
                 + "    for part in parts:\n"
 
                                 + "        child_fd = os.open(part, os.O_RDONLY"
-                                        + "| os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
+                                        + " | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
                 + "        os.close(directory_fd)\n"
                 + "        directory_fd = child_fd\n"
                 + "    os.mkdir(name, 0o755, dir_fd=directory_fd)\n"
@@ -274,7 +274,7 @@ final class SandboxFileScripts {
                 + "    for part in parts[:-1]:\n"
 
                                 + "        child_fd = os.open(part, os.O_RDONLY"
-                                        + "| os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
+                                        + " | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)\n"
                 + "        os.close(directory_fd)\n"
                 + "        directory_fd = child_fd\n"
                 + "    remove_entry(directory_fd, parts[-1])\n"

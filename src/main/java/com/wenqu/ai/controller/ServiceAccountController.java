@@ -46,7 +46,7 @@ public class ServiceAccountController {
     }
 
     @Operation(summary = "创建服务账号", description = "body: {name, description?, roles:[角色编码],"
-            + "expireAt?(ISO)}；响应含明文令牌（只此一次），角色绑定 granted_by='service'")
+            + " expireAt?(ISO)}；响应含明文令牌（只此一次），角色绑定 granted_by='service'")
     @Permission("service-account:manage")
     @PostMapping
     public ResultJson<ServiceAccountCreatedVo> create(@RequestBody ServiceAccountCreateRequest body) {
@@ -54,7 +54,7 @@ public class ServiceAccountController {
     }
 
     @Operation(summary = "编辑服务账号", description = "body: {name?, description?, status?(0/1),"
-            + "expireAt?(ISO；传空串=改回永久，不带这个键=不改到期)}；停用即全部调用 401")
+            + " expireAt?(ISO；传空串=改回永久，不带这个键=不改到期)}；停用即全部调用 401")
     @Permission("service-account:manage")
     @PutMapping("/{id}")
     public ResultJson<String> update(@PathVariable("id") String id, @RequestBody ServiceAccountUpdateRequest body) {

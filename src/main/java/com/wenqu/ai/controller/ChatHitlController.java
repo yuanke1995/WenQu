@@ -144,7 +144,7 @@ public class ChatHitlController {
             @Parameter(description = "会话 ID")
             @PathVariable("sessionId") String sessionId,
             @Parameter(description = "最多返回几轮（默认 5，上限 20；带 turn"
-                    + "时无效）") @RequestParam(value = "turns", required = false) Integer turns,
+                    + " 时无效）") @RequestParam(value = "turns", required = false) Integer turns,
             @Parameter(description = "只看这一轮（消息行的 turnId；"
                     + "留空=按会话分轮列出）") @RequestParam(value = "turn", required = false) String turn) {
         return hitlWebService.listSessionEvents(sessionId, turns, turn);
@@ -162,7 +162,7 @@ public class ChatHitlController {
     @PostMapping("/deep/plan-approval/{planApprovalId}")
     public ResultJson<String> resolvePlanApproval(
             @Parameter(description = "计划批准 ID（deep_plan_approval"
-                    + "事件下发）") @PathVariable("planApprovalId") String planApprovalId,
+                    + " 事件下发）") @PathVariable("planApprovalId") String planApprovalId,
             @RequestBody HitlPlanApprovalRequest body) {
         return hitlWebService.resolvePlanApproval(planApprovalId, body);
     }

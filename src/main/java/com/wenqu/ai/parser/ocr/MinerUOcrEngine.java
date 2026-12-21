@@ -85,7 +85,8 @@ public class MinerUOcrEngine implements OcrEngine {
             HttpResponse<String> resp = HTTP.send(HttpRequest.newBuilder(URI.create(base + "/openapi.json"))
                     .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() != 200) {
-                return EngineHealth.unreachable("MinerU 服务响应异常: HTTP " + resp.statusCode());
+                return EngineHealth.unreachable("MinerU 服务响应异常: HTTP " + resp.statusCode()
+                        + "（" + base + "），请确认服务已启动");
             }
             JSONObject openapi = JSON.parseObject(resp.body());
             JSONObject paths = openapi == null ? null : openapi.getJSONObject("paths");

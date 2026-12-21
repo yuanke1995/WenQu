@@ -37,7 +37,7 @@ public class DepartmentController {
     }
 
     @Operation(summary = "新建部门", description = "{\"name\": \"研发部\", \"description\": \"可选\","
-            + "\"parentId\": \"可选，父部门ID\"}")
+            + " \"parentId\": \"可选，父部门ID\"}")
     @Permission("department:manage")
     @PostMapping
     public ResultJson<DepartmentVo> create(@RequestBody DepartmentRequest body) {
@@ -45,7 +45,7 @@ public class DepartmentController {
     }
 
     @Operation(summary = "修改部门", description = "{\"name\": \"研发部\", \"description\": \"可选\","
-            + "\"parentId\": \"可选，父部门ID（变更做环检测）\"}")
+            + " \"parentId\": \"可选，父部门ID（变更做环检测）\"}")
     @Permission("department:manage")
     @PutMapping("/{id}")
     public ResultJson<String> update(

@@ -40,7 +40,7 @@ public class RetrievalDebugController {
 
     @Operation(summary = "检索链路调试",
             description = "分步展示检索全链路：关键词命中、向量命中（含相似度分）、合并结果、重排结果、最终上下文（Top 8）、被排除的候选。用于排查召回质量问题。可选"
-                    + "kbIds 限定库范围（对照实验/单库排查）；可选 agentId 按该智能体的资料范围与文档条件检索；可选 filter 直接指定过滤条件（优先于 agentId）；"
+                    + " kbIds 限定库范围（对照实验/单库排查）；可选 agentId 按该智能体的资料范围与文档条件检索；可选 filter 直接指定过滤条件（优先于 agentId）；"
                             + "可选 sessionId + modelRef 真实跑一次追问改写，并按「改写词 + 原词」两路合并")
     @Permission("retrieval-debug:run")
     @PostMapping("/retrieval")

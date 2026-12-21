@@ -52,7 +52,7 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
             + "<if test='action != null'>AND action = #{action}</if>"
 
                             + "<if test='keyword != null'>AND (action like"
-                                    + "concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
+                                    + " concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
             + "<if test='tenantId != null'>AND tenant_id = #{tenantId}</if>"
             + "</where> order by ts desc, id desc limit #{offset}, #{limit}</script>")
     List<Map<String, Object>> query(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
@@ -71,7 +71,7 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
             + "<if test='action != null'>AND action = #{action}</if>"
 
                             + "<if test='keyword != null'>AND (action like"
-                                    + "concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
+                                    + " concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
             + "<if test='tenantId != null'>AND tenant_id = #{tenantId}</if>"
             + "</where></script>")
     long countQuery(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,

@@ -556,9 +556,8 @@ public class GraphRagService {
         int t = tripleMapper.delete(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getKbId, kbId));
         int e = entityMapper.delete(new LambdaQueryWrapper<GraphEntity>().eq(GraphEntity::getKbId, kbId));
         int x = extractMapper.delete(new LambdaQueryWrapper<GraphExtract>()
-                .inSql(GraphExtract::getDocId, "SELECT id FROM c_ai_document WHERE kb_id ="
-                        + "'"
-                    + "'"));
+                .inSql(GraphExtract::getDocId, "SELECT id FROM c_ai_document WHERE kb_id = '"
+                        + kbId.replace("'", "''") + "'"));
         log.info("[GRAPH] 清空图谱（{}）：三元组 {} / 实体 {} / 抽取记录 {}", kbId, t, e, x);
         return new GraphClearVo(t, e);
     }

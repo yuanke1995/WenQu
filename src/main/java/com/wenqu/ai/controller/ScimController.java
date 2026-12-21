@@ -100,7 +100,7 @@ public class ScimController {
     // ==================== Users ====================
 
     @Operation(summary = "查询用户列表", description = "支持 filter=userName eq \"x\" / externalId eq"
-            + "\"x\"，startIndex/count 分页")
+            + " \"x\"，startIndex/count 分页")
     @GetMapping("/Users")
     public ResponseEntity<Map<String, Object>> listUsers(
             @RequestParam(value = "filter", required = false) String filter,

@@ -114,7 +114,7 @@ public class SkillController {
     // ==================== 写：新建 / 安装 ====================
 
     @Operation(summary = "新建技能", description = "body: {name, description, content,"
-            + "overwrite?, category?}；落到当前账号的 uid 级技能目录")
+            + " overwrite?, category?}；落到当前账号的 uid 级技能目录")
     @Permission("skill:write")
     @PostMapping
     public ResultJson<SkillRowVo> create(@RequestBody SkillCreateRequest body) {

@@ -33,7 +33,7 @@ public record EvalCaseRowVo(
         @Schema(description = "是否人工确认：1=是 0=否")
         Integer humanVerified,
         @Schema(description = "可答性：answerable_in_scope=范围内可答 unanswerable_in_scope=范围内不可答"
-                + "out_of_scope=范围外 permission_denied=无权限 false_premise=前提错误")
+                + " out_of_scope=范围外 permission_denied=无权限 false_premise=前提错误")
         String answerability,
         @Schema(description = "期望动作：answer=作答 refuse=拒答")
         String expectedAction,

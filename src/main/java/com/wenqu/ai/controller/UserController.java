@@ -87,7 +87,7 @@ public class UserController {
     }
 
     @Operation(summary = "批量操作成员", description = "{\"action\":\"setDepartment|addRoles|setStatus\","
-            + "\"uids\":[\"a\",\"b\"], "
+            + " \"uids\":[\"a\",\"b\"], "
             + "\"departmentId\":\"d1\", \"roles\":[\"admin\"], \"status\":1, \"onlyIfBlank\":false}；"
             + "逐条独立成败，返回 {succeeded:[uid...], failed:[{uid, reason}]}。IdP 授予的角色不可改，"
             + "批量追加命中时该条失败并给出原因")

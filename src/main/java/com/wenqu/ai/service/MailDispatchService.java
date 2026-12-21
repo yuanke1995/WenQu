@@ -439,6 +439,7 @@ public class MailDispatchService {
                 .append("<div style=\"max-width:600px;margin:0 auto;background:#fff;"
                         + "border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">")
                 .append("<div style=\"padding:20px 28px 0;color:#98a0aa;font-size:12px\">")
+                .append(escape(tenantName)).append(" · 问渠</div>")
                 .append("<div style=\"padding:14px 28px 0;font-size:18px;font-weight:600;color:#1f2329\">")
                 .append(escape(stripPrefix(d.getSubject()))).append("</div>")
                 .append("<div style=\"padding:10px 28px 0;font-size:13px;line-height:1.8;color:#5f6570\">")

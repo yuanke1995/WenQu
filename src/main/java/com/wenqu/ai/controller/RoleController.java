@@ -79,7 +79,7 @@ public class RoleController {
     }
 
     @Operation(summary = "角色的权限绑定", description = "返回该角色绑定的菜单 id、授权点 allow 集与 deny"
-            + "行：{menuIds, permissions, denies}（权限配置页回显；管理员级角色 permissions 恒空——判定时展开，deny 行照常回显）")
+            + " 行：{menuIds, permissions, denies}（权限配置页回显；管理员级角色 permissions 恒空——判定时展开，deny 行照常回显）")
     @Permission("role:read")
     @GetMapping("/{code}/permissions")
     public ResultJson<RolePermissionVo> permissions(@PathVariable("code") String code) {
@@ -94,7 +94,7 @@ public class RoleController {
     }
 
     @Operation(summary = "保存角色的权限绑定", description = "body: {menuIds:[...], permissions:[...],"
-            + "denies?:[{permissionCode, exempt}]}（授权点粒度，唯一写入路径）。全量替换；管理员级角色无需 allow 绑定（判定时展开），deny 对管理员级同样生效")
+            + " denies?:[{permissionCode, exempt}]}（授权点粒度，唯一写入路径）。全量替换；管理员级角色无需 allow 绑定（判定时展开），deny 对管理员级同样生效")
     @Permission("role:manage")
     @PutMapping("/{code}/permissions")
     public ResultJson<String> savePermissions(@PathVariable("code") String code,
@@ -103,7 +103,7 @@ public class RoleController {
     }
 
     @Operation(summary = "即将到期的临时授权", description = "未来 days 天内到期的角色绑定行（含已过期未清扫的），批次 C1"
-            + "提醒清单；{uid, roleCode, expireAt, grantedBy}")
+            + " 提醒清单；{uid, roleCode, expireAt, grantedBy}")
     @Permission("role:read")
     @GetMapping("/expiring")
     public ResultJson<List<ExpiringGrantVo>> expiring(
@@ -120,7 +120,7 @@ public class RoleController {
     }
 
     @Operation(summary = "保存角色数据范围", description = "body: {scopeType:"
-            + "all|own|department|department_and_children, departmentId?}；范围授予 READ（看），管理权仍在创建者")
+            + " all|own|department|department_and_children, departmentId?}；范围授予 READ（看），管理权仍在创建者")
     @Permission("role:manage")
     @PutMapping("/{code}/data-scope")
     public ResultJson<String> saveDataScope(@PathVariable("code") String code, @RequestBody RoleDataScopeRequest body) {
@@ -149,7 +149,7 @@ public class RoleController {
     }
 
     @Operation(summary = "角色成员清单", description = "挂着该角色的用户（uid/昵称/授予来源"
-            + "granted_by=manual|idp/状态），批次 D-2；IdP 授予项在成员页只读不可改（D-5 同口径）")
+            + " granted_by=manual|idp/状态），批次 D-2；IdP 授予项在成员页只读不可改（D-5 同口径）")
     @Permission("role:read")
     @GetMapping("/{code}/members")
     public ResultJson<List<RoleMemberVo>> members(@PathVariable("code") String code) {
@@ -164,7 +164,7 @@ public class RoleController {
     }
 
     @Operation(summary = "用户的有效授权点视图", description = "给定 uid 算出其实际可用的授权点集合（各角色 allow 并集 − 全局"
-            + "deny）与全局 deny 清单；管理员级返回 admin:all-allow 标记 + 对其生效的 deny。权限排查与验收用（方案 D-3）")
+            + " deny）与全局 deny 清单；管理员级返回 admin:all-allow 标记 + 对其生效的 deny。权限排查与验收用（方案 D-3）")
     @Permission("role:read")
     @GetMapping("/effective/{uid}")
     public ResultJson<RoleEffectiveVo> effective(@PathVariable("uid") String uid) {
@@ -172,7 +172,7 @@ public class RoleController {
     }
 
     @Operation(summary = "角色的 deny 规则", description = "返回该角色的 deny 行：[{permissionCode,"
-            + "exempt}]（批次 B2；exempt=1 只在该角色内生效）")
+            + " exempt}]（批次 B2；exempt=1 只在该角色内生效）")
     @Permission("role:read")
     @GetMapping("/{code}/denies")
     public ResultJson<List<DenyRuleVo>> denies(@PathVariable("code") String code) {
@@ -180,7 +180,7 @@ public class RoleController {
     }
 
     @Operation(summary = "保存角色的 deny 规则", description = "body: {denies:[{permissionCode,"
-            + "exempt}]} 全量替换（只动 deny 行，allow 绑定不受影响）。deny 优先于 allow（D3）；exempt=1 只在该角色内生效")
+            + " exempt}]} 全量替换（只动 deny 行，allow 绑定不受影响）。deny 优先于 allow（D3）；exempt=1 只在该角色内生效")
     @Permission("role:manage")
     @PutMapping("/{code}/denies")
     public ResultJson<String> saveDenies(@PathVariable("code") String code, @RequestBody RoleDeniesRequest body) {

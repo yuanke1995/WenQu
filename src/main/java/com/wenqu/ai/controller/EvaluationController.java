@@ -94,7 +94,7 @@ public class EvaluationController {
     }
 
     @Operation(summary = "追问改写评估", description = "从指定会话回放「前文 + 追问」，对比改写开/关的 recall@5 与"
-            + "MRR；maxCases 1~20，modelRef 缺省=不发起改写")
+            + " MRR；maxCases 1~20，modelRef 缺省=不发起改写")
     @Permission("eval:write")
     @PostMapping("/followup")
     public ResultJson<EvalFollowupVo> followup(@RequestBody EvalFollowupRequest body) {
@@ -169,7 +169,7 @@ public class EvaluationController {
     }
 
     @Operation(summary = "启动异步运行", description = "body: {setId?, caseIds?, groups:[...],"
-            + "kList?, includeJudge?}；返回 runId 后轮询 /runs/{id}")
+            + " kList?, includeJudge?}；返回 runId 后轮询 /runs/{id}")
     @Permission("eval:write")
     @PostMapping("/runs")
     public ResultJson<EvalRunStartVo> startRun(@RequestBody(required = false) JSONObject body) {

@@ -86,7 +86,7 @@ public class AgentEvalController {
     }
 
     @Operation(summary = "启动回归", description = "body: {caseIds?, trigger?, allowSideEffects?,"
-            + "revision?}；默认跑全部启用用例；revision 非空按历史版本快照执行（不改线上配置）；评测只读（需人工确认的工具自动拒绝）")
+            + " revision?}；默认跑全部启用用例；revision 非空按历史版本快照执行（不改线上配置）；评测只读（需人工确认的工具自动拒绝）")
     @Permission("agentEval:write")
     @PostMapping("/agents/{agentId}/runs")
     public ResultJson<AgentEvalRunVo> startRun(@PathVariable("agentId") String agentId,

@@ -121,7 +121,7 @@ public class AgentController {
     }
 
     @Operation(summary = "新建智能体", description = "body 字段：name(必填)/icon(图标：wenqu=问渠品牌标（内置「问渠」专属，其它智能体不可用）/"
-            + "emoji 字符，省略=默认展示)/"
+            + " emoji 字符，省略=默认展示)/"
             + "description/model/systemPrompt/knowledgeScope/knowledgeBaseIds/knowledgeTags/"
             + "knowledgeFilter(检索文档条件 JSON：{\"fileTypes\":[\"pdf\"],\"updatedWithinDays\":90}，空=不限)/"
             + "toolKnowledge/toolBuiltin/toolSkill/toolArtifact/toolMcp/toolWebsearch/toolHttp(1开0关，省略=继承)/"
@@ -192,7 +192,7 @@ public class AgentController {
     }
 
     @Operation(summary = "查询公开分享配置", description = "返回 {enabled, mcpEnabled, guestImages,"
-            + "guestFiles, token, modelRef, visitCount, lastVisitAt}；"
+            + " guestFiles, token, modelRef, visitCount, lastVisitAt}；"
             + "未发布返回 enabled=false（仅可管理者可见）")
     @Permission("agent:publish")
     @GetMapping("/{id}/publish")
@@ -201,7 +201,7 @@ public class AgentController {
     }
 
     @Operation(summary = "发布/更新公开分享", description = "body: {enabled, mcpEnabled, guestImages,"
-            + "guestFiles, modelRef, guestMcpServers}——开启后 /s/{token} 免登录可对话；"
+            + " guestFiles, modelRef, guestMcpServers}——开启后 /s/{token} 免登录可对话；"
             + "mcpEnabled=true 时同一个 token 兼作 MCP 端点 /ai/mcp/{token}（Streamable HTTP，供 Claude/Cursor 等接入）；"
             + "guestImages/guestFiles 分别控制访客能否发图、能否上传文档附件（默认都关）；"
             + "guestMcpServers 为游客可用的 MCP server 名单（须为发布者自己登记且启用的 server，空=关闭；"

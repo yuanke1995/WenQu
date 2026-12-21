@@ -68,7 +68,7 @@ public class ApiKeyController {
     }
 
     @Operation(summary = "设置能力范围", description = "body: {\"scopes\":"
-            + "[\"chat\",\"embedding\",\"kb.read\",\"kb.write\",\"workflow.run\"]}——"
+            + " [\"chat\",\"embedding\",\"kb.read\",\"kb.write\",\"workflow.run\"]}——"
             + "整组替换；空数组=恢复默认集（除 kb.write 外全部）。收紧立即生效：v1 端点每次请求现读本字段。"
             + "可选值见 GET /api/ai/api-key/scopes")
     @Permission("apikey:write")

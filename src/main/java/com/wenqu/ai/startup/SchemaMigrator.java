@@ -88,7 +88,8 @@ public class SchemaMigrator implements ApplicationRunner {
             "c_ai_quota");
 
     private static final Pattern CREATE_TABLE = Pattern.compile(
-            "CREATE TABLE IF NOT EXISTS\\s+`([^`]+)`\\s*\\(([\\s\\S]*?)\\)\\s*ENGINE");
+            "CREATE TABLE IF NOT EXISTS\\s+`([^`]+)`\\s*\\(([\\s\\S]*?)\\)\\s*ENGINE",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern COLUMN_LINE = Pattern.compile(
             "^\\s*`([^`]+)`\\s+(.+?)\\s*,?$");
     /** 索引定义：[UNIQUE] KEY `名` (`列`[ DESC][, `列`...]) */

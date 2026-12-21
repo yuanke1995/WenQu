@@ -134,7 +134,7 @@ final class SandboxAuthorizedFiles {
             for (byte[] chunk : dl) {
                 actualSize += chunk.length;
                 if (actualSize > maxBytes) {
-                    throw new FileTransferLimitError("file exceeds transfer limit: " + maxBytes);
+                    throw new FileTransferLimitError("file exceeds transfer limit: " + normalized);
                 }
                 digest.update(chunk);
                 out.write(chunk);

@@ -60,7 +60,7 @@ public class ExecutorService {
     public List<Map<String, Object>> list(String uid) {
         return jdbc.queryForList(
                 "select id, name, os, last_seen, revoked from c_ai_executor where uid = ? and"
-                        + " revoked = 0 order by create_time desc");
+                        + " revoked = 0 order by create_time desc", uid);
     }
 
     /** 这台执行器是不是这个用户的（绑工作区前必须过这一关）。 */
