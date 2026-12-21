@@ -390,13 +390,15 @@ public class ScheduleCenter {
         // 文档解析队列扫描：把 c_ai_parse_task 里到期的任务抢占后投给 worker 池执行（内置节拍 5s，不可暂停）。
         // 上传/重解析只往这张表登记一行，解析全靠这里的扫描器推动——批量上传不会因为"队列内存溢出/满"丢任务。
         // 返回本轮抢占数：空跑（无到期任务）不落执行日志；扫描失败上抛落失败行（scan 内部不再吞异常）。
-        registerWork("文档解析队列扫描", "把 c_ai_parse_task 里到期的解析任务抢占后投给 worker 池执行（上传/重解析全靠它推动）",
+        registerWork(new TaskSpec(
+                "文档解析队列扫描",
+                "把 c_ai_parse_task 里到期的解析任务抢占后投给 worker 池执行（上传/重解析全靠它推动）",
                 null,   // 内置节拍：不做成参数（下面是它真正的家）
                 () -> PARSE_QUEUE_SCAN_INTERVAL_MS,
                 () -> false,
                 () -> parseQueueService.scan(),
-                "暂停后：上传与「重新解析」只往队列登记一行，没有扫描器推动——文档会一直停在「排队中/解析中」不再变化，界面上看不出是卡住还是在跑；"
-                        + "把间隔改回正数即自动继续，已登记的任务不丢。");
+                "暂停后：上传与「重新解析」只往队列登记一行，没有扫描器推动——文档会一直停在「排队中/解析中」不再变化，"
+                        + "界面上看不出是卡住还是在跑；把间隔改回正数即自动继续，已登记的任务不丢。"));
         // 网页源定时刷新：扫描到期且开启自动刷新的 url 文档，重新抓网+同名替换重建（内置节拍 60s）。
         // 复用 importFromUrl 全套入库链路，next_refresh_at 推进保证单实例不重复触发；刷新失败 fail-loud 不中断其他文档。
         // 返回本轮处理数（含刷失败的文档，逐文档失败不使任务行变红）：空跑（无到期文档）不落执行日志。
@@ -428,25 +430,30 @@ public class ScheduleCenter {
         // 内置节拍 2 分钟（不可暂停：停掉等于让中断的轮永远停在「只有问题没有回答」那一行）；
         // 窗口 chat.turnResumeWindowMinutes 见任务参数表。
         // 返回交回引擎的条数：没有孤儿轮就不落执行日志（每 10 分钟一行心跳会把日志刷满）。
-        registerWork("长任务接续扫描", "把「发出去却再没有过回答」的轮按中断收口（留下已生成的部分并提示发「继续」；窗口 chat.turnResumeWindowMinutes）",
+        registerWork(new TaskSpec(
+                "长任务接续扫描",
+                "把「发出去却再没有过回答」的轮按中断收口（留下已生成的部分并提示发「继续」；窗口 chat.turnResumeWindowMinutes）",
                 null,   // 内置节拍：不做成参数（下面是它真正的家）
                 () -> TURN_RESUME_SCAN_INTERVAL_MS,
                 () -> true,
                 () -> orphanTurnRunner.sweep(),
-                "暂停后：部署或崩溃打断的那一轮会一直停在「只有问题、没有回答」那一行——既不收口，也不会提示发「继续」。");
+                "暂停后：部署或崩溃打断的那一轮会一直停在「只有问题、没有回答」那一行——既不收口，也不会提示发「继续」。"));
 
         // 工作流人工审核超时回收：挂起超过节点 timeoutSeconds 的 run落 timeout 终态（审核是人在回路，无自动恢复语义）
         // 内置节拍 60s（不可暂停）。
         // ⚠ 暂停代价：挂起不批的 run 永远停在 waiting_approval——不占执行线程（挂起时线程已释放），
         //   但运行记录不落终态、审批卡片持续等待，且清理任务显式排除该状态（不会被保留期回收）
         // 返回回收数：无超时挂起不落执行日志。
-        registerWork("工作流审批超时回收", "把挂起超过节点 timeoutSeconds 的人工审核 run 落 timeout 终态（⚠ 暂停后挂起的 run 将一直停在「待审核」不收口）",
-                null,   // 内置节拍：不做成参数（下面是它真正的家）
+        registerWork(new TaskSpec(
+"工作流审批超时回收",
+"把挂起超过节点 timeoutSeconds 的人工审核 run 落 timeout 终态（⚠ 暂停后挂起的 run 将一直停在「待审核」不收口）",
+null,
+// 内置节拍：不做成参数（下面是它真正的家）
                 () -> WF_APPROVAL_REAP_INTERVAL_MS,
-                () -> false,
+() -> false,
                 () -> workflowService.reapApprovalTimeouts(),
                 "挂起不审批的运行将永远停在「待审核」：不占用执行线程（挂起时线程已释放），但运行记录不落终态、审批卡片持续等待，"
-                        + "且记录清理任务显式排除该状态（不会被保留期回收）。仅在确实需要超长人工审批窗口时才暂停。");
+                        + "且记录清理任务显式排除该状态（不会被保留期回收）。仅在确实需要超长人工审批窗口时才暂停。"));
 
         // 工作流定时触发：扫描到期的启用定时工作流，派发已发布版本运行（内置节拍 30s；停用请下线工作流本身的定时设置）。
         // 与定时智能体任务同一范式：先推进 next_run_at 再异步派发，防同轮重复触发；只跑已发布版本，失败自动重试 1 次。
@@ -516,9 +523,23 @@ public class ScheduleCenter {
         }
     }
 
+    /** 周期任务注册信息包：描述三元组 + 节拍/启动行为 + 任务体 + 暂停代价。 */
+    private record TaskSpec(String name, String desc, String configKey, LongSupplier intervalMs,
+                            BooleanSupplier runOnStartup, IntSupplier body, String pauseRisk) {
+        /** 空跑恒记型任务体包装（Runnable → 恒落行的 IntSupplier）。 */
+        static TaskSpec ofRun(String name, String desc, String configKey, LongSupplier intervalMs,
+                              BooleanSupplier runOnStartup, Runnable body, String pauseRisk) {
+            IntSupplier alwaysLog = () -> {
+                body.run();
+                return ALWAYS_LOG;
+            };
+            return new TaskSpec(name, desc, configKey, intervalMs, runOnStartup, alwaysLog, pauseRisk);
+        }
+    }
+
     private void register(String name, String desc, String configKey,
                           LongSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body) {
-        register(name, desc, configKey, intervalMs, runOnStartup, body, null);
+        register(new TaskSpec(name, desc, configKey, intervalMs, runOnStartup, null, null), body);
     }
 
     /**
@@ -529,7 +550,7 @@ public class ScheduleCenter {
      */
     private void registerWork(String name, String desc, String configKey,
                               LongSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body) {
-        registerWork(name, desc, configKey, intervalMs, runOnStartup, body, null);
+        registerWork(new TaskSpec(name, desc, configKey, intervalMs, runOnStartup, body, null));
     }
 
     /**
@@ -542,23 +563,21 @@ public class ScheduleCenter {
      * 17 处注册点各写一遍参数清单，必然出现「改了 A 任务漏改 B 任务」的漂移；
      * 集中在一张表里，且 {@link #start()} 启动时校验表与注册任务名一一对应。
      */
-    private void register(String name, String desc, String configKey,
-                          LongSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body,
-                          String pauseRisk) {
+    private void register(TaskSpec spec, Runnable body) {
         IntSupplier alwaysLog = () -> {
             body.run();
             return ALWAYS_LOG;
         };
-        tasks.add(new PeriodicTask(name, desc, configKey, intervalMs, runOnStartup, alwaysLog, pauseRisk,
-                TASK_PARAMS.getOrDefault(name, List.of())));
+        tasks.add(new PeriodicTask(spec.name(), spec.desc(), spec.configKey(), spec.intervalMs(),
+                spec.runOnStartup(), alwaysLog, spec.pauseRisk(),
+                TASK_PARAMS.getOrDefault(spec.name(), List.of())));
     }
 
     /** {@link #registerWork} 的带暂停代价版本（pauseRisk 语义见同名参数处） */
-    private void registerWork(String name, String desc, String configKey,
-                              LongSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body,
-                              String pauseRisk) {
-        tasks.add(new PeriodicTask(name, desc, configKey, intervalMs, runOnStartup, body, pauseRisk,
-                TASK_PARAMS.getOrDefault(name, List.of())));
+    private void registerWork(TaskSpec spec) {
+        tasks.add(new PeriodicTask(spec.name(), spec.desc(), spec.configKey(), spec.intervalMs(),
+                spec.runOnStartup(), spec.body(), spec.pauseRisk(),
+                TASK_PARAMS.getOrDefault(spec.name(), List.of())));
     }
 
     /**
