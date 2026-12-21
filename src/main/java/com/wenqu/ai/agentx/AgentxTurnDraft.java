@@ -58,7 +58,8 @@ public final class AgentxTurnDraft {
     String snapAgentName;
     boolean bodyRewritten;
 
-    public AgentxTurnDraft(ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
+    public AgentxTurnDraft(ChatCommand cmd, RunChannel channel,
+        WenquSourcePool pool,
             ModelRegistryService.ModelRoute route,
           String modelRef, int contextWindow, String answer, AgentxTurnRecording recording, String userMessageId,
           boolean stopped, boolean timedOut, boolean budget, boolean stalled, boolean awaiting,

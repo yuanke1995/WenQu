@@ -30,7 +30,8 @@ public final class RetrievalHitFactory {
         }
         List<String> images = (k.getImages() == null || k.getImages().isBlank())
                 ? List.of() : com.alibaba.fastjson2.JSON.parseArray(k.getImages(), String.class);
-        return new HybridRetrievalService.Hit(kid, docId, k.getTitle(), k.getContent(), images, score,
+        return new HybridRetrievalService.Hit(kid, docId, k.getTitle(), k.getContent(), images,
+            score,
                 k.getChunkIndex(),
                 k.getTitlePath(), null, kbId);
     }

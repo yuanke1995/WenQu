@@ -241,7 +241,8 @@ public class FrameworkSessions {
         // 否则「本会话都允许」与同工具待办的批量放行找不到它）。
         String approvalParent = cmd.getRootSessionId() != null && !cmd.getRootSessionId().isBlank()
                 ? cmd.getRootSessionId() : cmd.getParentSessionId();
-        return hitl.recordFrameworkPending(requestId, cmd.getSessionId(), cmd.getUserId(), turnId, toolName,
+        return hitl.recordFrameworkPending(requestId, cmd.getSessionId(), cmd.getUserId(), turnId,
+            toolName,
                 requestArgs,
                 approvalParent, cmd.getParentTurnId(), reason);
     }
@@ -308,7 +309,8 @@ public class FrameworkSessions {
                 // bindingKey 现在含本机绝对路径（显式工作区的 root、隐式会话的 wsRoot），不落日志原文：
                 // 只打短哈希供「这次是不是同一份键」排障，完整串仅内存比较。
                 log.info("[agentx] 会话 {} 智能体换绑/改配置（binding {}→{}），重建实例并接管同一会话",
-                        key, FrameworkKeys.bindingFingerprint(current.bindingKey()), FrameworkKeys.bindingFingerprint(wantBinding));
+                        key, FrameworkKeys.bindingFingerprint(current.bindingKey()),
+                            FrameworkKeys.bindingFingerprint(wantBinding));
             }
         }
         String ctxUid = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();

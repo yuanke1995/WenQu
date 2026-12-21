@@ -42,7 +42,8 @@ final class AgentxTurnProgress {
             "search_knowledge", "webSearch", "session_search", "session_list", "session_history",
             "memory_get", "memory_search",
             // 新增族里的读/查类工具：结果内容是否变化才代表有没有前进
-            "searchConversations", "readConversation", "session_event_search", "session_event_read", "session_event_trace",
+            "searchConversations", "readConversation", "session_event_search", "session_event_read",
+                "session_event_trace",
             "mcpListResources", "mcpListResourceTemplates", "mcpReadResource",
             "cuaListApps", "cuaListWindows", "cuaScreenshot",
             // 读图与浏览器观察/抽取：结果内容变没变才代表有没有前进

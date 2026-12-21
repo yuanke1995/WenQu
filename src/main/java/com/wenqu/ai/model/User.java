@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import java.time.LocalDateTime;
 
 /**
@@ -64,7 +66,7 @@ public class User {
 
     /** 个人默认聊天模型（引用 providerId/modelId；空=不设默认，对话时手动选择）。
      *  updateStrategy=ALWAYS：清空默认需把该列置 null，MP 默认策略会跳过 null 字段导致清空失效 */
-    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String defaultModel;
 
     /** 用户级长期记忆自动提炼开关（个人设置「我的记忆」页可改）: 1=开, 0=关；null 视为开（历史行为兜底口径） */

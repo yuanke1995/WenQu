@@ -707,7 +707,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                 return false;
             }
             // 2. 登录门禁：除登录引导端点、游客分享端点、租户开通申请与沙盒脚本回调外，必须持有效登录令牌
-            boolean authenticated = Boolean.TRUE.equals(request.getAttribute(UserContextInterceptor.ATTR_AUTHENTICATED));
+            boolean authenticated = Boolean.TRUE
+                .equals(request.getAttribute(UserContextInterceptor.ATTR_AUTHENTICATED));
             if (!authenticated
                     && !isAuthBootstrapEndpoint(method, path) && !isShareGuestEndpoint(path)
                     && !isTenantApplyEndpoint(method, path)

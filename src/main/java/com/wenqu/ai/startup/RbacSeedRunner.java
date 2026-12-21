@@ -1,5 +1,6 @@
 package com.wenqu.ai.startup;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.MenuApiMapper;
 import com.wenqu.ai.mapper.MenuMapper;
 import com.wenqu.ai.mapper.RoleMapper;
@@ -427,7 +428,7 @@ public class RbacSeedRunner implements ApplicationRunner {
                 {"admin", "管理员", "内置：管理端全量权限", "1"},
                 {"user", "普通用户", "内置：问答与个人资产", "0"}}) {
             // 显式按 (tenant_id, code) 查：平台视图下 selectById 不带谓词会误判"已存在"
-            Role exist = roleMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Role>()
+            Role exist = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
                     .eq(Role::getCode, trio[0]).apply("tenant_id = {0}", tenantId));
             if (exist != null){ continue; }
             insertRole(trio[0], trio[1], trio[2], Integer.parseInt(trio[3]));
@@ -492,7 +493,7 @@ public class RbacSeedRunner implements ApplicationRunner {
     private void seedPresetRole(String code, String name, String desc, List<String> perms,
                                 java.util.Set<String> wantedMenus, Set<String> validMenuIds) {
         // 同上：显式 (tenant_id, code) 查缺，防平台视图下的全局可见性误判
-        Role presetExist = roleMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Role>()
+        Role presetExist = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
                 .eq(Role::getCode, code).apply("tenant_id = {0}", com.wenqu.ai.util.TenantContext.current()));
         if (presetExist != null){ return; }
         Role r = new Role();

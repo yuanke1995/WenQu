@@ -138,8 +138,8 @@ final class SandboxFileScripts {
 
                                 + "    target_fd = os.open(temp_name,"
 
-                                                + "os.O_WRONLY"
-                                                        + "| os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=directory_fd)\n"
+                                                + "os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, "
+                                                + "dir_fd=directory_fd)\n"
                 + "    while True:\n"
                 + "        chunk = os.read(source_fd, 1048576)\n"
                 + "        if not chunk:\n"

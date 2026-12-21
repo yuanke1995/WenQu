@@ -1,5 +1,6 @@
 package com.wenqu.ai.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.model.KnowledgeBase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -220,7 +221,7 @@ public class KbVectorStoreRegistry {
 
     /** 当前全部独立（自定义向量模型）向量库——无 scope 的全库检索按此展开；全局库由调用方并入 */
     public List<KnowledgeBase> customKbs() {
-        return kbMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<KnowledgeBase>()
+        return kbMapper.selectList(new LambdaQueryWrapper<KnowledgeBase>()
                 .eq(KnowledgeBase::getDeleted, 0)
                 .isNotNull(KnowledgeBase::getEmbeddingRef)
                 .ne(KnowledgeBase::getEmbeddingRef, ""));

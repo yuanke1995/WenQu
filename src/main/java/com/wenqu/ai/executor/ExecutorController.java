@@ -110,7 +110,8 @@ public class ExecutorController {
     @Operation(summary = "执行器长轮询", description = "没有任务时挂起最多 wait 秒。设备令牌自证，不走登录态")
     @GetMapping("/poll")
     public ResponseEntity<String> poll(@RequestHeader(value = "Authorization", required = false) String auth,
-                                       @RequestHeader(value = "X-Wenqu-Executor-Version", required = false) String agentVersion,
+                                       @RequestHeader(value = "X-Wenqu-Executor-Version",
+                                           required = false) String agentVersion,
                                        @RequestParam(value = "wait", defaultValue = "25") int wait)
             throws InterruptedException {
         return protocolService.poll(auth, agentVersion, wait);

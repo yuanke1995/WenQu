@@ -224,7 +224,8 @@ public class AgentxEventTranslator {
                 // 实时工具卡。发 "running" 会让前端把这张当终态卡 push 出去，随后的 done 又找不到可合并的
                 // start 卡再 push 一张——一次调用渲染成两张，其中停在 "running" 的那张显示为失败(❌)。
                 AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
-                        toolCardBuilder.toolCard(recording.uid, recording.lastToolName,
+                        toolCardBuilder.toolCard(recording.uid,
+                            recording.lastToolName,
                                 "start", 0L, beganAt, 0L, recording.lastToolInput, null, null,
                                 recording.hooks.step().index()));
     }
@@ -239,7 +240,10 @@ public class AgentxEventTranslator {
                 // 入参与耗时都按这一次调用取回：读共用那份就是「甲张卡的入参是乙次调用的参数」
                 String callKey = AgentxTurnRecording.toolCallKey(toolCallIdOf(data), name);
                 String args = recording.toolInputByKey.remove(callKey);
-                if (args == null){ args = recording.lastToolInput; }// 配不上对应的 requested（如从游标中途接流）才沿用// 配不上对应的 requested（如从游标中途接流）才沿用
+                if (args == null) {
+                    // 配不上对应的 requested（如从游标中途接流）才沿用上一次入参
+                    args = recording.lastToolInput;
+                }
                 // 失败定性分三路，一条口径「有没有真的拿到结果」：
                 // ① 本轮有基建故障上报（run_code 沙盒没通这类）→ error，优先于一切；
                 // ② 结果带 executionDetails（execute 一类）→ 只看退出码：拿到码=业务结果

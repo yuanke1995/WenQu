@@ -28,7 +28,9 @@ public class AgentxSandboxIntent {
     private final ProjectService projectService;
 
     private static final Pattern SANDBOX_INTENT_EN = Pattern.compile(
-            "(?i)\\b(file|folder|directory|project|code|script|run|execute|build|compile|install|deploy|debug|terminal|command|read|write|save|edit|export|package|zip|excel|csv|json|python|node|npm|bash|shell|git|docker)\\b");
+            "(?i)\\b(file|folder|directory|project|code|script|run|execute|build|compile|"
+                    + "install|deploy|debug|terminal|command|read|write|save|edit|export|package|"
+                    + "zip|excel|csv|json|python|node|npm|bash|shell|git|docker)\\b");
     private static final Pattern SANDBOX_INTENT_EXT = Pattern.compile(
             "(?i)\\.(py|js|ts|java|html|css|json|csv|md|xlsx|zip|sh|sql)\\b");
     private static final String[] SANDBOX_INTENT_ZH = {

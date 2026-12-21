@@ -48,7 +48,8 @@ public class OidcController {
     public ResponseEntity<Void> callback(@RequestParam(value = "code", required = false) String code,
                                          @RequestParam(value = "state", required = false) String state,
                                          @RequestParam(value = "error", required = false) String error,
-                                         @RequestParam(value = "error_description", required = false) String errorDescription,
+                                         @RequestParam(value = "error_description",
+                                             required = false) String errorDescription,
                                          HttpServletRequest request) {
         return webService.callback(code, state, error, errorDescription, request);
     }

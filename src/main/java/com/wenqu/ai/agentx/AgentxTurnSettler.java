@@ -174,7 +174,9 @@ public class AgentxTurnSettler {
     public void close(AgentxFollowCtx c, ModelRegistryService.ModelRoute route, String userMessageId) {
         finisher.finish(c.cmd, c.channel, c.pool, route, c.hooks.modelRef(), c.contextWindow, c.answer, c.recording,
                 userMessageId, c.loop.stopped(),
-                c.loop.timedOut(), c.ranOutBudget, c.loop.stalled(), c.awaiting, c.startedAt, c.interactions.humanWaitMs(), c.prepMs,
+                c.loop.timedOut(), c.ranOutBudget, c.loop.stalled(), c.awaiting, c.startedAt,
+                    c.interactions.humanWaitMs(),
+                    c.prepMs,
                 c.session, c.historyBefore, c.turnId, c.planRecord, c.recoveredNote);
         // 站内通知（旁路：内部全捕获，写不进去只记 WARN，绝不影响这一轮收口）：长轮跑完时
         // 人多半已经切走或锁屏，只靠屏幕看得见等于「跑完没人知道」。
@@ -186,7 +188,8 @@ public class AgentxTurnSettler {
         // with status 403…」，英文、带响应体碎片），用户在铃铛里读不出「该充值还是该换模型」，
         // 而用户自己叫停的那一轮也会被报成故障。原始串留给日志，不进通知。
         String earlyExit = com.wenqu.ai.agent.chat.TurnCloseout.earlyExitReason(
-                c.spokenFailure, c.loop.neverLaunched(), c.loop.timedOut(), c.ranOutBudget, c.loop.stalled(), c.cutByMaxIters);
+                c.spokenFailure, c.loop.neverLaunched(), c.loop.timedOut(), c.ranOutBudget, c.loop.stalled(),
+                    c.cutByMaxIters);
         turnNotify.onTurnSettled(c.cmd, c.turnId, c.machineMs, c.recording.toolCallList().size(),
                 c.loop.stopped() || c.loop.stalled(), c.awaiting, earlyExit, !c.answer.isBlank(),
                 c.turnId != null && c.turnId.startsWith(com.wenqu.ai.service.GoalService.GOAL_TURN_ID_PREFIX));
@@ -210,8 +213,10 @@ public class AgentxTurnSettler {
         // 会对不上，把正常答完的那一轮也报成超时。
         c.ranOutBudget = false;
         if (!c.loop.stopped() && !c.loop.neverLaunched() && !c.superseded
-                && TurnFollowLoop.budgetExhausted(AgentxTextUtil.machineMs(c.startedAt,
-                        c.interactions.humanWaitMs(), c.interactions.waitingOnHuman(), c.interactions.waitBeganAt()), c.machineBudgetMs)) {
+
+                    && TurnFollowLoop.budgetExhausted(AgentxTextUtil.machineMs(c.startedAt,
+                        c.interactions.humanWaitMs(), c.interactions.waitingOnHuman(), c.interactions.waitBeganAt()),
+                            c.machineBudgetMs)) {
             c.session.interrupt();
             c.ranOutBudget = true;
             c.channel.emit(RunEventType.WARN, com.wenqu.ai.agent.chat.TurnRecorder.TURN_BUDGET_NOTE);

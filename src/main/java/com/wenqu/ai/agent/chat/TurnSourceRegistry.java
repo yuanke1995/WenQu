@@ -114,7 +114,8 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
     public TurnSourceRegistry(ConfigService configService, RerankService rerankService,
                               KbRetrievalParamService kbRetrievalParams,
                               ImageUrlSigner imageUrlSigner, ChatRunRuntime runtime,
-                              SourceTypeResolver sourceTypeResolver, String sessionId, String question, SseEmitter emitter,
+                              SourceTypeResolver sourceTypeResolver, String sessionId, String question,
+                                  SseEmitter emitter,
                               List<Map<String, Object>> sources, Map<Integer, String> imgIndex,
                               Map<Integer, String> imgDescIndex,
                               List<Map<String, String>> degradations, Set<String> degradedCodes) {

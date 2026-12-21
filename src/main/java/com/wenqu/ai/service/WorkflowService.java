@@ -1063,7 +1063,8 @@ public class WorkflowService {
     private WorkflowTriggerService triggerService;
 
     private WorkflowTriggerService triggerService() {
-        if (triggerService == null){ triggerService = new WorkflowTriggerService(workflowMapper, runMapper,
+        if (triggerService == null){ triggerService = new WorkflowTriggerService(workflowMapper,
+            runMapper,
                 projectService); }
         return triggerService;
     }

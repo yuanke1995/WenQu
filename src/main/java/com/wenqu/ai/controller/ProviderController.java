@@ -136,7 +136,10 @@ public class ProviderController {
     @Operation(summary = "新建供应商", description = "{\"name\":\"DeepSeek\","
 
 
-                            + "\"icon\":\"deepseek\",\"baseUrl\":\"https://api.deepseek.com\",\"apiKey\":\"明文（保存时 RSA 加密）\",\"completionsPath\":\"可选\",\"embeddingsPath\":\"可选\",\"enabled\":true}。谁建归谁：仅创建人可见可用")
+                            + "\"icon\":\"deepseek\",\"baseUrl\":\"https://api.deepseek.com\","
+                                    + "\"apiKey\":\"明文（保存时 RSA 加密）\","
+                                    + "\"completionsPath\":\"可选\",\"embeddingsPath\":\"可选\",\"enabled\":true}。"
+                                    + "谁建归谁：仅创建人可见可用")
     @Permission("provider:write")
     @PostMapping
     public ResultJson<ProviderSavedVo> create(@RequestBody ProviderSaveRequest body) {
@@ -245,8 +248,9 @@ public class ProviderController {
 
                                     + "visionCapable(图片理解三态 1/0/auto),"
                                             + "toolCapable(工具调用三态 1/0/auto), thinking(auto/none/switchable/always), "
-
-                                            + "reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), displayName?, enabled?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
+                                            + "reasoningLevels(思考强度档位数组), defaultReasoningLevel(默认强度，须在档位内), "
+                                            + "reasoningParams(思考参数映射覆盖 {dialect,effort,budget}，缺省段跟随内置表), "
+                                            + "displayName?, enabled?}]；不在清单中的已登记模型会被删除。普通用户仅可改自己登记的")
     @Permission("provider:write")
     @PutMapping("/{id}/models")
     public ResultJson<String> saveModels(

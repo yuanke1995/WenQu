@@ -211,7 +211,8 @@ public final class WorkflowRunCtx {
         if (v instanceof String s){ return abbreviate(s, max); }
         if (v instanceof Map<?, ?> m) {
             Map<String, Object> out = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> e : m.entrySet()){ out.put(String.valueOf(e.getKey()),
+            for (Map.Entry<?,
+                ?> e : m.entrySet()){ out.put(String.valueOf(e.getKey()),
                     truncateForTrace(e.getValue(), max)); }
             return out;
         }

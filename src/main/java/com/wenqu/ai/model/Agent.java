@@ -211,7 +211,8 @@ public class Agent {
 
     /**
      * HTTP 工具集（归一化 JSON 数组，智能体自有配置而非引用他人资产，故不走 mcps 那种引用串）：
-     * [{id,name,baseUrl,timeoutMs,enabled,auth:{type,header,value(JWE 密文)},ops:[{name,method,path,summary,params,hasBody,inputSchema}]}]
+     * [{id,name,baseUrl,timeoutMs,enabled,auth:{type,header,value(JWE 密文)},
+     *   ops:[{name,method,path,summary,params,hasBody,inputSchema}]}]
      * 每轮由 {@code HttpApiToolProvider} 按它动态构建对话工具。NULL=未配置（该族无工具可挂）。
      */
     // 已迁至 c_ai_agent_binding（见 AgentBindingCodec）：本字段是内存视图，不再映射表列

@@ -43,7 +43,8 @@ public class MenuController {
     }
 
     @Operation(summary = "新建菜单",
-            description = "body: parentId(可选)/name(必填)/icon/path/sortOrder/visible(1显0隐)/renderAs(sidebar|tab|group|hidden)。"
+            description = "body: parentId(可选)/name(必填)/icon/path/sortOrder/visible(1显0隐)"
+                    + "/renderAs(sidebar|tab|group|hidden)。"
                     + "tab 型必须指定父菜单；group 型不可配路径")
     @Permission("menu:manage")
     @PostMapping

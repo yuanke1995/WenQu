@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.agentx.WenquAgentxTools;
 import java.util.Set;
 
 /**
@@ -170,9 +171,9 @@ public class WebSearchTools {
         return v instanceof WebSearchSink s ? s : null;
     }
 
-    private static com.wenqu.ai.agentx.WenquAgentxTools.TurnHooks hooksOf(org.springframework.ai.chat.model.ToolContext ctx) {
+    private static WenquAgentxTools.TurnHooks hooksOf(org.springframework.ai.chat.model.ToolContext ctx) {
         Object v = ctx == null ? null : ctx.getContext().get(CTX_HOOKS);
-        return v instanceof com.wenqu.ai.agentx.WenquAgentxTools.TurnHooks h ? h : null;
+        return v instanceof WenquAgentxTools.TurnHooks h ? h : null;
     }
 
     private final WebSearchService webSearchService;
@@ -206,7 +207,7 @@ public class WebSearchTools {
             List<String> queries,
             @ToolParam(description = "合并后返回的结果总条数（1~50，默认取个人设置）", required = false) Integer maxResults,
             org.springframework.ai.chat.model.ToolContext toolContext) {
-        com.wenqu.ai.agentx.WenquAgentxTools.TurnHooks hooks = hooksOf(toolContext);
+        WenquAgentxTools.TurnHooks hooks = hooksOf(toolContext);
         if (hooks == null) {
             return webSearch(queries, maxResults, sinkOf(toolContext));
         }

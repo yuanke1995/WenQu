@@ -426,7 +426,8 @@ public class DocumentVectorOps {
     }
 
     /** 向量化单批写入（指定目标库的重载，供按库重嵌使用） */
-    private void vectorAddWithRetryInto(VectorStore store, String tag,
+    private void vectorAddWithRetryInto(VectorStore store,
+        String tag,
             List<org.springframework.ai.document.Document> batch,
                                         int retryCount) {
         Exception lastErr = null;

@@ -931,7 +931,8 @@ public class GraphRagService {
         // 三元组 → 源块（真实块），按「两端实体触发分最高值 × 0.9」衰减，去重、封顶
         List<GraphTriple> picked = triples.stream()
                 .sorted((a, b) -> Double.compare(
-                        Math.max(triggerEntityScore.getOrDefault(b.getSubjectId(), 0.0),
+                        Math.max(triggerEntityScore.getOrDefault(b.getSubjectId(),
+                            0.0),
                                 triggerEntityScore.getOrDefault(b.getObjectId(), 0.0)),
                         Math.max(triggerEntityScore.getOrDefault(a.getSubjectId(), 0.0),
                                 triggerEntityScore.getOrDefault(a.getObjectId(), 0.0))))

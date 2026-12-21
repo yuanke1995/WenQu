@@ -126,9 +126,9 @@ public class AgentController {
             + "knowledgeFilter(检索文档条件 JSON：{\"fileTypes\":[\"pdf\"],\"updatedWithinDays\":90}，空=不限)/"
             + "toolKnowledge/toolBuiltin/toolSkill/toolArtifact/toolMcp/toolWebsearch/toolHttp(1开0关，省略=继承)/"
 
-                            + "httpTools(HTTP"
-
-                                            + "工具集数组：[{name,baseUrl,timeoutMs,enabled,auth:{type,header,value},ops:[{operationId,method,path,summary,params,hasBody,inputSchema}]}]；"
+                            + "httpTools(HTTP 工具集数组：[{name,baseUrl,timeoutMs,enabled,"
+                            + "auth:{type,header,value},"
+                            + "ops:[{operationId,method,path,summary,params,hasBody,inputSchema}]}]；"
             + "ops 由 /http-tools/preview 解析得出，auth.value 明文提交、服务端 JWE 加密落库)/"
             + "permissionPreset(权限档位 research/standard/autonomous，省略=跟随平台默认档)/"
             + "toolDeny(按名禁用的工具，逗号分隔；省略或空=不禁用)/"

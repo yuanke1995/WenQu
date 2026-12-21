@@ -18,7 +18,8 @@ import java.util.Map;
  * POST https://api.tavily.com/search
  * Header: Authorization: Bearer &lt;api_key&gt; / Content-Type: application/json
  * Body:   {"query":"...","max_results":5,"search_depth":"basic","include_answer":false}
- * Resp:   {"query":"...","answer":"...","results":[{"title":"","url":"","content":"","score":0.85}],"response_time":1.2}
+ * Resp:   {"query":"...","answer":"...","results":[{"title":"","url":"","content":"","score":0.85}],
+ *          "response_time":1.2}
  * </pre>
  * 说明：Tavily 早期版本把 api_key 放在 body，现行为是 Bearer 头，本实现按后者。
  * results 里不保证有发布时间字段，因此 {@code publishedAt} 恒为 null（不猜测、不拿当前时间顶替）。

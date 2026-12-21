@@ -119,7 +119,7 @@ public class KnowledgeChunkLoader {
 
 
     /** 平台视图执行自定义 Knowledge 查询（关键词 MySQL 路复用）。 */
-    public List<Knowledge> selectKnowledge(com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Knowledge> wrapper) {
+    public List<Knowledge> selectKnowledge(QueryWrapper<Knowledge> wrapper) {
         return TenantContext.asPlatform(() -> knowledgeMapper.selectList(wrapper));
     }
 

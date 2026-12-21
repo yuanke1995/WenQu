@@ -106,7 +106,9 @@ public class RoleController {
             + "提醒清单；{uid, roleCode, expireAt, grantedBy}")
     @Permission("role:read")
     @GetMapping("/expiring")
-    public ResultJson<List<ExpiringGrantVo>> expiring(@Parameter(description = "未来天数，默认 7") @RequestParam(value = "days", defaultValue = "7") Integer days) {
+    public ResultJson<List<ExpiringGrantVo>> expiring(
+            @Parameter(description = "未来天数，默认 7")
+            @RequestParam(value = "days", defaultValue = "7") Integer days) {
         return webService.expiring(days);
     }
 

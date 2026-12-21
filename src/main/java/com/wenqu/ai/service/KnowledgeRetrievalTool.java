@@ -274,7 +274,9 @@ public class KnowledgeRetrievalTool {
             return "知识库检索失败：" + e.getMessage();
         }
                         log.info("[TOOL-DIAG] searchKnowledge query=\"{}\" 融合召回 {} 条耗时"
-                                + "{}ms；uid={} dept={} role={} thread={} 向量路失败={}({}) 关键词路失败={} 库门下推失败={} scopeKbIds={} scopeKbFilter={} filter={} 元数据剔除={} 下推={} 关键词引擎={} 追问改写={}({}) 改写耗时={}ms",
+                                + "{}ms；uid={} dept={} role={} thread={}"
+                                        + "向量路失败={}({}) 关键词路失败={} 库门下推失败={} scopeKbIds={} scopeKbFilter={}"
+                                                + " filter={} 元数据剔除={} 下推={} 关键词引擎={} 追问改写={}({}) 改写耗时={}ms",
                 originalQuery, hits == null ? 0 : hits.size(), System.currentTimeMillis() - t0,
                 uid, safeUserAttr("dept"), safeUserAttr("role"),
                 Thread.currentThread().getName(),

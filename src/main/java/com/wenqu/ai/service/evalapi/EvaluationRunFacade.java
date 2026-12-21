@@ -40,6 +40,7 @@ public class EvaluationRunFacade {
     }
 
     public ResultJson<EvalCasePageVo> cases(String setId, String scopeKbId, String filter, String keyword,
+
             int page, int size) {
         return safe(() -> runService.listCases(setId, scopeKbId, filter, keyword, page, size));
     }

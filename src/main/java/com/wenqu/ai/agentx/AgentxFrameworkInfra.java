@@ -42,7 +42,8 @@ public class AgentxFrameworkInfra {
             if (stateStoreResolved){ return cachedStateStore; }
             cachedStateStore = RedisAgentStateStore.builder()
                     .jedisClient(requireRedis())
-                    .keyPrefix(AgentxTextUtil.firstNonBlank(configService.get("chat.agentscopeRedisPrefix"), "agentscope:session:"))
+                    .keyPrefix(AgentxTextUtil.firstNonBlank(configService.get("chat.agentscopeRedisPrefix"),
+                        "agentscope:session:"))
                     .build();
             stateStoreResolved = true;
             return cachedStateStore;
@@ -91,7 +92,8 @@ public class AgentxFrameworkInfra {
         }
     }
 
-    public io.agentscope.core.model.transport.OkHttpTransport sharedModelTransport() {        io.agentscope.core.model.transport.OkHttpTransport t = cachedModelTransport;
+    public io.agentscope.core.model.transport.OkHttpTransport sharedModelTransport() {
+        io.agentscope.core.model.transport.OkHttpTransport t = cachedModelTransport;
         if (t != null){ return t; }
         synchronized (this) {
             if (cachedModelTransport != null){ return cachedModelTransport; }

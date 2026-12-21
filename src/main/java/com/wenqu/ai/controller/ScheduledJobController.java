@@ -43,6 +43,7 @@ public class ScheduledJobController {
     @Permission("scheduled:read")
     @GetMapping("/list")
     public ResultJson<List<ScheduledJobVo>> list(@RequestParam(value = "projectId",
+
             required = false) String projectId) {
         return webService.list(projectId);
     }

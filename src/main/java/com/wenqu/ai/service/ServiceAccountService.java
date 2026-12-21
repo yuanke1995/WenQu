@@ -46,7 +46,8 @@ public class ServiceAccountService {
     private record Cached(ServiceAccount account, long expireAt) {
     }
 
-    private final java.util.concurrent.ConcurrentHashMap<String, Cached> cache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String,
+        Cached> cache = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long TTL_MS = 60_000;
 
     /** 跨副本失效广播频道（全量失效即可，账号表极小） */

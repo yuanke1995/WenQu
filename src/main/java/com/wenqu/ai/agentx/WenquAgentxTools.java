@@ -885,9 +885,8 @@ public class WenquAgentxTools {
      * 预算、去重、失败降级、引用编号回填都在 {@code SubAgentConsultService} 里（与问答侧同一个实现）。
      */
     private java.util.function.Function<String, String> consultRun(String childAgentId,
-                                                                   com.wenqu.ai.agent.subagent.SubagentConversation conversation,
-                                                                   ChatCommand cmd,
-                                                                   AgentxTurnSlot slot) {
+            com.wenqu.ai.agent.subagent.SubagentConversation conversation,
+            ChatCommand cmd, AgentxTurnSlot slot) {
         return question -> {
             AgentxTurnSlot.Turn t = slot.require();
             TurnHooks hooks = t.hooks();

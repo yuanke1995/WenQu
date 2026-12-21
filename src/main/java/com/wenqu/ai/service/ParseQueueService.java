@@ -1,5 +1,6 @@
 package com.wenqu.ai.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.common.ParseFatalException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -87,7 +88,8 @@ public class ParseQueueService {
      * 同库终态失败滑动窗口（kbId → 失败时刻队列）：达到阈值告警一次后清零重计，
      * 同一波故障只轰炸一条通知。内存态即可（故障窗口远小于进程生命周期；多副本各告警一条可接受）。
      */
-    private final Map<String, java.util.concurrent.ConcurrentLinkedDeque<Long>> batchFailures = new ConcurrentHashMap<>();
+    private final Map<String,
+        java.util.concurrent.ConcurrentLinkedDeque<Long>> batchFailures = new ConcurrentHashMap<>();
 
     /** worker 池：并发即 parse.concurrency，队列只做提交缓冲（队列满走 CallerRuns，绝不丢任务） */
     private volatile ThreadPoolExecutor parseExecutor;
@@ -204,7 +206,7 @@ public class ParseQueueService {
     /** 该文档是否还有未结束的解析任务（启动对账靠它区分"崩溃前已入队"与"任务行丢失"） */
     public boolean hasActiveTask(String docId) {
         try {
-            return parseTaskMapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ParseTask>()
+            return parseTaskMapper.selectCount(new LambdaQueryWrapper<ParseTask>()
                     .eq(ParseTask::getDocId, docId)
                     .in(ParseTask::getStatus, ParseTask.STATUS_QUEUED, ParseTask.STATUS_RUNNING,
                             ParseTask.STATUS_RETRYABLE)) > 0;

@@ -294,8 +294,9 @@ public class ApiEndpointScanner implements ApplicationRunner {
      * 也是它的子类），必须按 bean 名限定。否则只能靠编译期 {@code -parameters} 保留形参名做按名兜底解析，
      * 一旦手工 javac 忘了加该参数（pom 里是 {@code <parameters>true</parameters>}），启动即歧义失败。
      */
-    public ApiEndpointScanner(@Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping requestMappingHandlerMapping,
-                              ApiEndpointMapper apiEndpointMapper,
+    public ApiEndpointScanner(
+            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping requestMappingHandlerMapping,
+            ApiEndpointMapper apiEndpointMapper,
                               MenuMapper menuMapper,
                               MenuApiMapper menuApiMapper,
                               RoleService roleService,

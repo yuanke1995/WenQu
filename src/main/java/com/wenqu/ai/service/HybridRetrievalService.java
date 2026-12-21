@@ -957,8 +957,11 @@ public class HybridRetrievalService {
 
 
             @Override public void keywordEngine(String engine) { diag.keywordEngine(engine); }
+
             @Override public void keywordFailed() { diag.keywordFailed(); }
+
             @Override public void keywordBusy() { diag.keywordBusy(); }
+
             @Override public void keywordFallback() { diag.keywordFallback(); }
         };
     }

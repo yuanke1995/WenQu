@@ -110,7 +110,8 @@ public class ConfigController {
     }
 
     @Operation(summary = "恢复分组默认值",
-            description = "将指定配置分组（chat/vision/chunk/parse/upload/retrieval/rerank/keyword/context/ratelimit）恢复为出厂默认。不触碰 embedding 组与各模型 API Key，防止误触发全量重嵌入/误清密钥")
+            description = "将指定配置分组（chat/vision/chunk/parse/upload/retrieval/rerank/keyword/context/ratelimit）"
+                    + "恢复为出厂默认。不触碰 embedding 组与各模型 API Key，防止误触发全量重嵌入/误清密钥")
     @Permission("config:manage")
     @PostMapping("/reset")
     public ResultJson<Map<String, String>> resetGroup(@Parameter(description = "{\"groups\": [\"chat\"]}")

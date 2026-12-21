@@ -164,7 +164,8 @@ public class DocumentChunkService {
         String oldContent = k.getContent();
         k.setTitle(newTitle);
         k.setContent(content);
-        k.setContentHash(DocumentTextUtils.contentHash(k.getTitle(), k.getTitlePath(), k.getContent(),
+        k.setContentHash(DocumentTextUtils.contentHash(k.getTitle(), k.getTitlePath(),
+            k.getContent(),
                 DocumentTextUtils.parseImages(k.getImages())));
         k.setVectorId(k.getId());
         knowledgeMapper.updateById(k);

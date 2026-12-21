@@ -112,7 +112,8 @@ public class NotificationController {
             description = "body: {mutedTypes:[类型常量...], mailTypes:[类型常量...]}；空数组=不静音/不收邮件")
     @Permission("self:notification")
     @PutMapping("/preferences")
-    public ResultJson<NotificationPreferencesSavedVo> savePreferences(@RequestBody NotificationPreferencesRequest body) {
+    public ResultJson<NotificationPreferencesSavedVo> savePreferences(
+            @RequestBody NotificationPreferencesRequest body) {
         return webService.savePreferences(body);
     }
 }

@@ -52,7 +52,8 @@ public class GoalTools {
                     + "evidence 是 JSON 数组，元素形如 "
 
 
-                                            + "{\"kind\":\"artifact\",\"ref\":\"报告.pdf\",\"note\":\"最终交付物\"}，kind 取 artifact/file/command/test/url/text。")
+                                            + "{\"kind\":\"artifact\",\"ref\":\"报告.pdf\",\"note\":\"最终交付物\"}，"
+            + "kind 取 artifact/file/command/test/url/text。")
     public String submit(
             @ToolParam(name = "summary", description = "交付说明（给人读的摘要）") String summary,
             @ToolParam(name = "evidence", required = false,

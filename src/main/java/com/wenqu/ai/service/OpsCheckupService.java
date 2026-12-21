@@ -323,7 +323,8 @@ public class OpsCheckupService {
             String detail = tampered > 0
                     ? "哈希链被改写 " + tampered + " 处——审计记录被人为改动，必须立即追责排查"
                     : "抽验 2000 行无内容改写" + (others > 0 ? "；另有 " + others + " 处历史序号洞（修复前遗留，按设计如实报，非新问题）" : "");
-            return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", level, detail,
+            return new OpsCheckupCheckVo("audit", GROUP_SECURITY, "审计链完整性", level,
+                detail,
                     System.currentTimeMillis() - t,
                     "发现内容被改写先冻结写入、导出 CSV 留证，再按审计事件定位操作人；序号洞先确认是否修复前遗留。");
         } catch (Exception e) {

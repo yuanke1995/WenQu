@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import java.util.function.Function;
 
 /**
@@ -612,7 +613,7 @@ public class WorkflowEngine {
             // 工作流挂工作区：运行期临时会话也归到该工作区（产物由 session 反推 project，跑完删会话不影响产物归属）
             if (ctx.projectId != null && !ctx.projectId.isBlank()) {
                 sessionMapper.update(null,
-                        new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<com.wenqu.ai.model.Session>()
+                        new LambdaUpdateWrapper<com.wenqu.ai.model.Session>()
                                 .eq(com.wenqu.ai.model.Session::getId, sessionId)
                                 .set(com.wenqu.ai.model.Session::getProjectId, ctx.projectId));
             }

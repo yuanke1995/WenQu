@@ -87,7 +87,9 @@ public class TenantController {
 
 
 
-                                            + "\"contact\":\"联系人\",\"note\":\"备注\",\"plan\":\"trial|standard|dedicated\",\"domain\":\"company.com\"}。"
+                                            + "\"contact\":\"联系人\",\"note\":\"备注\","
+                                                    + "\"plan\":\"trial|standard|dedicated\","
+                                                    + "\"domain\":\"company.com\"}。"
                     + "新租户初始为空：成员要从「成员管理」里把账号归属改过来")
     @Permission("tenant:manage")
     @PostMapping
@@ -232,7 +234,9 @@ public class TenantController {
     @Permission("tenant:read")
     @GetMapping("/requests")
     @EnterpriseOnly
-    public ResultJson<List<TenantRequestRowVo>> requests(@RequestParam(value = "status", required = false) String status,
+    public ResultJson<List<TenantRequestRowVo>> requests(@RequestParam(value = "status",
+
+            required = false) String status,
                                                           HttpServletRequest request) {
         return applyFacade.requests(status, request);
     }

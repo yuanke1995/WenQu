@@ -47,7 +47,8 @@ public class AgentxLoopRunner {
         c.modelErrBefore = c.turnModel == null ? 0L : c.turnModel.modelErrors();
         // 接流快照改由本轮自己供：外壳开轮时只有「还没出字」那份空快照，而正文/工具卡/时间线
         // 只活在这里的 AgentxTurnRecording 与引用池里。不回填的表现为——生成中刷新，气泡接回来是一片空白。
-        c.channel.offerSnapshot(() -> turnSnapshotBuilder.build(c.cmd, c.channel, c.pool, route, c.recording,
+        c.channel.offerSnapshot(() -> turnSnapshotBuilder.build(c.cmd, c.channel, c.pool, route,
+            c.recording,
                 c.turnId, c.startedAt, c.prepMs));
         // 人在回路等待/超时状态机：人工等待累计、三档预算与超时决策都收在协调器里，
         // 引擎只负责 begin/end 台账与超时后的发帧/回送。

@@ -38,7 +38,9 @@ public class ToolMountVisibilityService {
         // 切读：能力列（workflowTools/httpTools 等）以绑定表为准，否则 mount 会拿到旧配置
         if (bindingService != null && bindingService.isBindingRead()){ bindingService.applyTo(a); }
         if (AgentService.isDisabled(a)){ return null; }
-        if (guest){ return a; }// token 即授权，见 AgentShareService.resolveGuest// token 即授权，见 AgentShareService.resolveGuest
+        if (guest) {
+            return a;   // token 即授权，见 AgentShareService.resolveGuest
+        }
         if (Integer.valueOf(1).equals(a.getIsBuiltin())
                 || AgentService.isPlatformPreset(a)
                 || AgentService.isPlatformSharedAgent(a)) { return a; }

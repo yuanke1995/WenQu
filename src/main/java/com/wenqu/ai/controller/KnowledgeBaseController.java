@@ -72,6 +72,7 @@ public class KnowledgeBaseController {
     @Permission("kb:read")
     @GetMapping("/parse-engines")
     public ResultJson<KbParseEnginesVo> parseEngines(@RequestParam(name = "refresh",
+
             defaultValue = "false") boolean refresh) {
         return paramService.parseEngines(refresh);
     }

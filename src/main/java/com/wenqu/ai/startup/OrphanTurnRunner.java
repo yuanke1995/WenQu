@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import com.wenqu.ai.model.AgentShare;
 import org.springframework.stereotype.Component;
 
 /**
@@ -226,9 +227,9 @@ public class OrphanTurnRunner {
             return new Owner(uid, null);
         }
         if (s.getAgentId() == null || s.getAgentId().isBlank()){ return null; }
-        com.wenqu.ai.model.AgentShare share = shareMapper.selectOne(new LambdaQueryWrapper<com.wenqu.ai.model.AgentShare>()
-                .select(com.wenqu.ai.model.AgentShare::getCreatedBy)
-                .eq(com.wenqu.ai.model.AgentShare::getAgentId, s.getAgentId())
+        AgentShare share = shareMapper.selectOne(new LambdaQueryWrapper<AgentShare>()
+                .select(AgentShare::getCreatedBy)
+                .eq(AgentShare::getAgentId, s.getAgentId())
                 .last("LIMIT 1"));
         if (share == null || share.getCreatedBy() == null || share.getCreatedBy().isBlank()){ return null; }
         return new Owner(share.getCreatedBy(), uid);

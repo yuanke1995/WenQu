@@ -58,7 +58,8 @@ public class AgentxCluster {
 
     private final ReplicaCoordination coord;
     /** kind → 持有者侧执行方（由 FrameworkSessions 装配） */
-    private final Map<String, java.util.function.Function<JSONObject, Boolean>> answerHandlers = new ConcurrentHashMap<>();
+    private final Map<String, java.util.function.Function<JSONObject,
+        Boolean>> answerHandlers = new ConcurrentHashMap<>();
     private volatile String myReplyChannel;
     /** 本副本此刻持有的租约（Redis 键全名），由心跳逐个续 */
     private final java.util.Set<String> myLeases = ConcurrentHashMap.newKeySet();

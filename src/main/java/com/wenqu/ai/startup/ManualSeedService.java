@@ -147,8 +147,10 @@ public class ManualSeedService {
         boolean rebuildAll = false;
         if (kb == null) {
             String ref = resolveEmbeddingRef(null);
-            if (ref == null){ return new Stats(0, 0, 0, 0, // resolveEmbeddingRef 内已 ERROR 留痕// resolveEmbeddingRef 内已 ERROR 留痕
-                    0); }
+            if (ref == null) {
+                // resolveEmbeddingRef 内已 ERROR 留痕
+                return new Stats(0, 0, 0, 0, 0);
+            }
             kb = new KnowledgeBase();
             kb.setName(MANUAL_KB_NAME);
             kb.setDescription("问渠官方使用手册：产品功能、操作指南、配置说明与常见问题。随版本自动同步，全员可读，不可编辑；可在对话中直接提问，也可绑定到智能体知识范围。");

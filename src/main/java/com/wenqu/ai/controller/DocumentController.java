@@ -119,7 +119,8 @@ public class DocumentController {
             + "kbId 传知识库 ID 时只统计该库的任务（文档管理页页头用，默认库含 kb_id 为空的历史任务），不传=全平台")
     @Permission("document:read")
     @GetMapping("/queue/stats")
-    public ResultJson<ParseQueueStatsVo> queueStats(@Parameter(description = "知识库 ID（可选）") @RequestParam(value = "kbId", required = false) String kbId) {
+    public ResultJson<ParseQueueStatsVo> queueStats(@Parameter(description = "知识库 ID（可选）") @RequestParam(value = "kbId",
+        required = false) String kbId) {
         return queryService.queueStats(kbId);
     }
 
@@ -127,7 +128,9 @@ public class DocumentController {
             + "含文档名（文档已删则为 null）、失败原因、完成时间；kbId 不传=全平台，传则只列该库（默认库并上 kb_id 为空的历史任务）")
     @Permission("document:read")
     @GetMapping("/queue/dead")
-    public ResultJson<List<ParseDeadTaskVo>> deadTasks(@Parameter(description = "知识库 ID（可选）") @RequestParam(value = "kbId", required = false) String kbId) {
+    public ResultJson<List<ParseDeadTaskVo>> deadTasks(
+            @Parameter(description = "知识库 ID（可选）")
+            @RequestParam(value = "kbId", required = false) String kbId) {
         return queryService.deadTasks(kbId);
     }
 
@@ -146,7 +149,8 @@ public class DocumentController {
             + "普通用户仅返回自己创建的、默认库及其中文档")
     @Permission("document:read")
     @GetMapping("/list")
-    public ResultJson<List<DocumentRowVo>> list(@Parameter(description = "知识库 ID（可选）") @RequestParam(value = "kbId", required = false) String kbId) {
+    public ResultJson<List<DocumentRowVo>> list(@Parameter(description = "知识库 ID（可选）") @RequestParam(value = "kbId",
+        required = false) String kbId) {
         return ResultJson.ok(queryService.list(kbId).stream().map(DocumentRowVo::from).toList());
     }
 

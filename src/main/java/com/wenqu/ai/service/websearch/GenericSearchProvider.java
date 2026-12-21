@@ -16,7 +16,8 @@ import java.util.List;
  * 接口口径：
  * <pre>
  * GET {baseUrl}/search?q=&lt;urlencoded&gt;&amp;format=json&amp;limit=N&amp;language=zh-CN
- * Resp: {"query":"","number_of_results":0,"results":[{"title":"","url":"","content":"","engine":"google","score":1.0,"published_date":""}]}
+ * Resp: {"query":"","number_of_results":0,"results":[{"title":"","url":"","content":"",
+ *         "engine":"google","score":1.0,"published_date":""}]}
  * </pre>
  * 与另两家的差别：
  * <ul>

@@ -318,7 +318,8 @@ public class RetrievalEligibilityService {
     }
 
     /** 批量载回向量命中的知识块（委托 {@link KnowledgeChunkLoader}，含 QA/子块附加索引解析）。 */
-    public Map<String, Knowledge> loadKnowledgeBatch(java.util.List<org.springframework.ai.document.Document> vectorDocs) {
+    public Map<String,
+        Knowledge> loadKnowledgeBatch(java.util.List<org.springframework.ai.document.Document> vectorDocs) {
         return chunkLoader.loadKnowledgeBatch(vectorDocs);
     }
 }

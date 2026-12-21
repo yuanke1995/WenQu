@@ -3,6 +3,7 @@ package com.wenqu.ai.service;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.MarketInstallLogMapper;
@@ -881,7 +882,7 @@ public class MarketService {
         // MCP：装的人登记过同名 Server 才保留（MCP 配置按用户隔离，引用断链不如明确剔除）
         String mcps = MarketCodecs.str(cfg, "mcps");
         if (mcps != null && !mcps.isBlank()) {
-            Set<String> mine = userMcpMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
+            Set<String> mine = userMcpMapper.selectList(new LambdaQueryWrapper<UserMcp>()
                             .eq(UserMcp::getUid, uid))
                     .stream().map(UserMcp::getName).collect(Collectors.toSet());
             List<String> keep = new ArrayList<>();

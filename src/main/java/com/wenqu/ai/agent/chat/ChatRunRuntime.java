@@ -328,7 +328,8 @@ public class ChatRunRuntime {
     }
 
     /** 活跃 SSE 通道的断开标记（emitter → 已断开）。仅内部查表用；发送失败即打标、完成回调即移除，不会长期滞留 */
-    private static final java.util.concurrent.ConcurrentHashMap<SseEmitter, java.util.concurrent.atomic.AtomicBoolean> ACTIVE_SSE =
+    private static final java.util.concurrent.ConcurrentHashMap<SseEmitter,
+        java.util.concurrent.atomic.AtomicBoolean> ACTIVE_SSE =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     /**

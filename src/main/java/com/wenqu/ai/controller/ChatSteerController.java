@@ -63,7 +63,8 @@ public class ChatSteerController {
     @Operation(summary = "插话队列投影", description = "还在排队（PENDING）与已送出等模型听到（STEERED）的条目；刷新/换设备据此恢复。")
     @Permission("chat:use")
     @GetMapping("/chat/steer/queue")
-    public ResultJson<List<SteerItemVo>> steerQueue(@Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
+    public ResultJson<List<SteerItemVo>> steerQueue(
+            @Parameter(description = "会话 ID") @RequestParam("sessionId") String sessionId) {
         return webService.steerQueue(sessionId);
     }
 

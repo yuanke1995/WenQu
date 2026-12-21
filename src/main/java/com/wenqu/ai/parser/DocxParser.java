@@ -603,6 +603,7 @@ public class DocxParser implements DocumentParser {
      * （占位在解析时写入原文位置，因此图文天然交错）
      */
     private void flushChunk(String title, StringBuilder content, List<SavedImage> currentImages,
+
             List<Chunk> chunks, String titlePath) {
         if (content.length() == 0 && currentImages.isEmpty()){ return; }
         // 极短且无图片的残片（如"下图为"这类图片引导词被 flush 单独切出来）会变成 3 字垃圾块：
@@ -916,7 +917,8 @@ public class DocxParser implements DocumentParser {
      */
     private Map<String, Integer> buildStyleLevels(java.nio.file.Path docxFile) {
         Map<String, Integer> map = new HashMap<>();
-        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(java.nio.file.Files.newInputStream(docxFile))) {
+        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
+                java.nio.file.Files.newInputStream(docxFile))) {
             java.util.zip.ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 if (!"word/styles.xml".equals(entry.getName())){ continue; }

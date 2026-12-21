@@ -44,7 +44,10 @@ public class UsageLog {
     /** 模型引用 providerId/modelId（迁移前遗留名原样） */
     private String model;
 
-    /** 调用用途：chat / dispatch / subagent / memory / compress / rewrite / citecheck / think / workflow / graphrag / index / probe / eval / other */
+    /**
+     * 调用用途：chat / dispatch / subagent / memory / compress / rewrite / citecheck / think /
+     * workflow / graphrag / index / probe / eval / other
+     */
     private String kind;
 
     /** 发起本笔调用的 API Key id（null=非 API Key 通道。Key 主键是 VARCHAR，与 c_ai_api_key.id 同形） */

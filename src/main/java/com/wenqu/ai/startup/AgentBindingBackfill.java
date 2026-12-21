@@ -1,5 +1,6 @@
 package com.wenqu.ai.startup;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentBindingMapper;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.model.Agent;
@@ -43,7 +44,7 @@ public class AgentBindingBackfill implements ApplicationRunner {
             for (Agent a : agents) {
                 if (a == null || a.getId() == null){ continue; }
                 Long exists = TenantContext.asPlatform(
-                        () -> bindingMapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<AgentBinding>()
+                        () -> bindingMapper.selectCount(new LambdaQueryWrapper<AgentBinding>()
                                 .eq(AgentBinding::getAgentId, a.getId())));
                 if (exists != null && exists > 0){ continue; }
                 List<AgentBinding> rows = AgentBindingCodec.fromAgent(a);

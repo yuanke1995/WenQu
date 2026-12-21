@@ -1,6 +1,7 @@
 package com.wenqu.ai.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
@@ -50,7 +51,7 @@ public class DocumentStatsService {
         String defaultKbId = kbResolver.defaultKbId();
         Map<String, DocStat> byKb = new LinkedHashMap<>();
         for (Map<String,
-                Object> row : documentMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<AiDocument>()
+                Object> row : documentMapper.selectMaps(new QueryWrapper<AiDocument>()
                 .select("kb_id", "COUNT(*) AS total", "SUM(status=0) AS active", "SUM(status=1) AS deprecated",
                         "SUM(status=2) AS parsing", "SUM(status=3) AS failed")
                 .eq("deleted", 0)
@@ -72,7 +73,7 @@ public class DocumentStatsService {
         Map<String, long[]> chunkByKb = new LinkedHashMap<>();
         long[] orphanChunks = new long[2]; // 真无归属：文档行已物理删除 / 手动块的 docId 为空
         for (Map<String,
-                Object> row : knowledgeMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Knowledge>()
+                Object> row : knowledgeMapper.selectMaps(new QueryWrapper<Knowledge>()
                 .select("doc_id", "COUNT(*) AS total", "SUM(vector_id IS NULL OR vector_id='') AS no_vector")
                 .eq("deleted", 0)
                 .groupBy("doc_id"))) {
@@ -154,9 +155,10 @@ public class DocumentStatsService {
     /** 近 90 天命中明细：{docId: {count,lastAt}}，与 {@link #statsHitCounts()} 同源 */
     public Map<String, HitStat> hitStatsByDoc() {
         Map<String, long[]> counts = new HashMap<>();
-        Map<String, java.time.LocalDateTime> lastAt = new HashMap<>();
+        Map<String,
+            java.time.LocalDateTime> lastAt = new HashMap<>();
         try {
-            var logs = qaLogMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.wenqu.ai.model.QaLog>()
+            var logs = qaLogMapper.selectList(new LambdaQueryWrapper<com.wenqu.ai.model.QaLog>()
                     .isNotNull(com.wenqu.ai.model.QaLog::getHitDocIds)
                     .ne(com.wenqu.ai.model.QaLog::getHitDocIds, "")
                     .ge(com.wenqu.ai.model.QaLog::getCreatedAt, java.time.LocalDateTime.now().minusDays(90))
@@ -196,7 +198,7 @@ public class DocumentStatsService {
         String defaultKbId = kbResolver.defaultKbId();
         Map<String, Long> out = new HashMap<>();
         for (Map<String, Object> row : documentMapper.selectMaps(
-                new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<AiDocument>()
+                new QueryWrapper<AiDocument>()
                         .select("kb_id", "COUNT(*) AS total")
                         .eq("deleted", 1)
                         .groupBy("kb_id"))) {

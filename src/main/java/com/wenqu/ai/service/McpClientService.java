@@ -228,7 +228,8 @@ public class McpClientService {
             McpSyncClient client = entry.getValue();
             CachedTools cached = cacheSnap.get(entry.getKey());
             if (cached != null && cached.fresh(now)) {
-                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool,
+                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client,
+                    tool,
                         uid, entry.getKey(), agentId)); }
                 continue;
             }

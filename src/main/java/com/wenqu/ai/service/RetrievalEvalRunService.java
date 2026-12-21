@@ -222,7 +222,8 @@ public class RetrievalEvalRunService {
                         && "answerable_in_scope".equals(r.answerability());
                 case "evaluable" -> Integer.valueOf(1).equals(r.enabled())
                         && Integer.valueOf(0).equals(r.needsReview());
-                case "answerable_in_scope", "unanswerable_in_scope", "out_of_scope", "permission_denied", "false_premise" ->
+                case "answerable_in_scope", "unanswerable_in_scope", "out_of_scope", "permission_denied",
+                    "false_premise" ->
                         f.equals(r.answerability());
                 case "miss" -> r.lastRecall5() != null && r.lastRecall5() == 0;
                 case "low" -> r.lastRecall5() != null && r.lastRecall5() > 0 && r.lastRecall5() < 0.5;

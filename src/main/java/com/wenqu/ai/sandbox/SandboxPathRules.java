@@ -189,8 +189,9 @@ final class SandboxPathRules {
         return result;
     }
 
-    static List<ProvisionerSandboxBackend.GrepMatch> filterReadableMatches(List<ProvisionerSandboxBackend.GrepMatch> matches,
-                                                  java.util.function.Predicate<String> canRead) {
+    static List<ProvisionerSandboxBackend.GrepMatch> filterReadableMatches(
+            List<ProvisionerSandboxBackend.GrepMatch> matches,
+            java.util.function.Predicate<String> canRead) {
         List<ProvisionerSandboxBackend.GrepMatch> result = new java.util.ArrayList<>();
         for (ProvisionerSandboxBackend.GrepMatch match : matches) {
             String path;

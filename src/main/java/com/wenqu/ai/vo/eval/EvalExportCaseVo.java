@@ -20,7 +20,8 @@ public record EvalExportCaseVo(
         String source,
         @Schema(description = "是否人工确认：1=是 0=否")
         Integer humanVerified,
-        @Schema(description = "可答性：answerable_in_scope/unanswerable_in_scope/out_of_scope/permission_denied/false_premise")
+        @Schema(description = "可答性：answerable_in_scope/unanswerable_in_scope/out_of_scope"
+                + "/permission_denied/false_premise")
         String answerability,
         @Schema(description = "期望动作：answer/refuse")
         String expectedAction,

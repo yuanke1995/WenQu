@@ -76,9 +76,11 @@ public class ScimController {
                 "itemsPerPage", 2, "totalResults", 2, "startIndex", 1,
                 "Resources", List.of(
                         Map.of("id", ScimService.SCIM_USER_SCHEMA, "name", "User",
-                                "endpoint", "/Users", "schemas", List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")),
+                                "endpoint", "/Users", "schemas",
+                                    List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")),
                         Map.of("id", ScimService.SCIM_GROUP_SCHEMA, "name", "Group",
-                                "endpoint", "/Groups", "schemas", List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")))));
+                                "endpoint", "/Groups", "schemas",
+                                    List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")))));
     }
 
     @Operation(summary = "ResourceTypes", description = "User/Group 资源类型声明")

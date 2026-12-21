@@ -698,7 +698,8 @@ public class ChatRunBus {
         handler.accept(payload.getString("session"), payload);
     }
 
-    private final Map<String, BiConsumer<String, com.alibaba.fastjson2.JSONObject>> commandHandlers = new ConcurrentHashMap<>();
+    private final Map<String, BiConsumer<String,
+        com.alibaba.fastjson2.JSONObject>> commandHandlers = new ConcurrentHashMap<>();
 
     /** 注册一个跨副本指令的处理方（同 op 覆盖）；由轮次控制在装配时调用 */
     public void registerCommandHandler(String op, BiConsumer<String, com.alibaba.fastjson2.JSONObject> handler) {

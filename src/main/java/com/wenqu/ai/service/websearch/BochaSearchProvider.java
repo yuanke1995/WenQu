@@ -18,7 +18,8 @@ import java.util.Map;
  * POST https://api.bochaai.com/v1/web-search
  * Header: Authorization: Bearer &lt;api_key&gt; / Content-Type: application/json
  * Body:   {"query":"...","count":8,"summary":true,"freshness":"noLimit"}
- * Resp:   {"data":{"webPages":{"value":[{"name":"","url":"","snippet":"","summary":"","siteName":"","datePublished":""}]}}}
+ * Resp:   {"data":{"webPages":{"value":[{"name":"","url":"","snippet":"","summary":"",
+ *          "siteName":"","datePublished":""}]}}}
  * </pre>
  * 摘要优先取 {@code snippet}，为空回退 {@code summary}（后者是原文长摘要，退而求其次）。
  * 时间范围固定 noLimit：官方明确说明指定范围容易出现"该时间窗内无结果"，时效筛选交给模型在

@@ -131,7 +131,9 @@ public class MailDispatchService {
             if (!allowedType(type)){ return; }
 
             String to = emailOf(n.getUid());
-            if (to == null){ return; }// 无邮箱：不发，也不必落 skipped（默认部署下几乎人人无邮箱，落表会白涨）// 无邮箱：不发，也不必落 skipped（默认部署下几乎人人无邮箱，落表会白涨）
+            if (to == null) {
+                return;   // 无邮箱：不发，也不必落 skipped（默认部署下几乎人人无邮箱，落表会白涨）
+            }
 
             if (!selfEnabled(n.getUid(), type)) {
                 recordSkipped(n, to, "个人未开启该类型的邮件提醒");
@@ -432,7 +434,8 @@ public class MailDispatchService {
         String prefix = hasPrefix(d.getSubject()) ? "" : "";
         StringBuilder sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head>")
-                .append("<body style=\"margin:0;padding:24px;background:#f7f8fa;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">")
+                .append("<body style=\"margin:0;padding:24px;background:#f7f8fa;"
+                        + "font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">")
                 .append("<div style=\"max-width:600px;margin:0 auto;background:#fff;"
                         + "border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">")
                 .append("<div style=\"padding:20px 28px 0;color:#98a0aa;font-size:12px\">")
@@ -442,7 +445,8 @@ public class MailDispatchService {
                 .append(escape(trunc(content, 300))).append("</div>");
         if (link != null) {
             sb.append("<div style=\"padding:20px 28px 0\"><a href=\"").append(escape(link))
-                    .append("\" style=\"display:inline-block;height:36px;line-height:36px;padding:0 20px;border-radius:7px;")
+                    .append("\" style=\"display:inline-block;height:36px;line-height:36px;"
+                            + "padding:0 20px;border-radius:7px;")
                     .append("background:#2e6be6;color:#fff;font-size:13px;text-decoration:none\">去处理</a></div>");
         }
         sb.append("<div style=\"margin:24px 0 0;padding:16px 28px 20px;"

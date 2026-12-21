@@ -323,7 +323,7 @@ public class HitlDecisionService {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
         if (sessionId == null){ return out; }
         try {
-            for (ToolApproval rec : toolApprovalMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ToolApproval>()
+            for (ToolApproval rec : toolApprovalMapper.selectList(new LambdaQueryWrapper<ToolApproval>()
                     .eq(ToolApproval::getSessionId, sessionId)
                     .eq(ToolApproval::getUserId, uid)
                     .eq(ToolApproval::getStatus, "PENDING"))) {
@@ -345,7 +345,7 @@ public class HitlDecisionService {
         if (rootSessionId == null || rootSessionId.isBlank()
                 || toolName == null || toolName.isBlank()) { return List.of(); }
         try {
-            return toolApprovalMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ToolApproval>()
+            return toolApprovalMapper.selectList(new LambdaQueryWrapper<ToolApproval>()
                     .eq(ToolApproval::getStatus, "PENDING")
                     .eq(ToolApproval::getUserId, uid)
                     .eq(ToolApproval::getToolName, toolName)

@@ -63,6 +63,7 @@ public class SkillController {
     @Permission("skill:read")
     @GetMapping("/available")
     public ResultJson<List<SkillRowVo>> available(@RequestParam(value = "sessionId",
+
             required = false) String sessionId) {
         return queryService.available(sessionId);
     }
@@ -133,7 +134,8 @@ public class SkillController {
     @Permission("skill:write")
     @PostMapping("/install/zip")
     public ResultJson<SkillRowVo> installZip(@RequestParam("file") MultipartFile file,
-                                 @RequestParam(value = "name", required = false) String name,
+                                 @RequestParam(value = "name",
+                                     required = false) String name,
                                  @RequestParam(value = "overwrite", required = false,
                                          defaultValue = "false") boolean overwrite) {
         return commandService.installZip(file, name, overwrite);

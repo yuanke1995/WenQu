@@ -66,7 +66,8 @@ public final class WorkflowTemplates {
                 "kbIds", new ArrayList<>(),
                 "topK", 5)));
         nodes.add(node("llm_1", "llm", 2, linkedMap(
-                "prompt", "请依据以下检索到的资料回答用户问题。资料中没有的信息不要编造。\n\n【检索资料】\n{{retrieval_1.text}}\n\n【用户问题】\n{{start.question}}")));
+                "prompt",
+                    "请依据以下检索到的资料回答用户问题。资料中没有的信息不要编造。\n\n【检索资料】\n{{retrieval_1.text}}\n\n【用户问题】\n{{start.question}}")));
         nodes.add(node("end_1", "end", 3, linkedMap(
                 "outputs", linkedMap("answer", "{{llm_1.answer}}"))));
         return toJson(nodes, straightEdges(nodes));

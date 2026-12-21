@@ -110,6 +110,7 @@ public class MarketController {
     @Permission("market:read")
     @GetMapping("/mine/stats")
     public ResultJson<MarketStatsVo> myStats(@RequestParam(value = "days", required = false,
+
             defaultValue = "30") int days) {
         return webService.myStats(days);
     }

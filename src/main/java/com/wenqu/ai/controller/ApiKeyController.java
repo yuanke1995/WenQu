@@ -56,7 +56,9 @@ public class ApiKeyController {
     @Operation(summary = "签发 Key", description = "返回明文 apiKey（此后可在列表点「眼睛」回显/复制——明文以部署密钥加密保管）。"
 
 
-                                    + "body: {\"name\":\"…\",\"expireAt\":\"yyyy-MM-dd\",\"scopes\":[\"chat\",\"embedding\",…]}——Key 恒以签发人本人身份发问。"
+                                    + "body: {\"name\":\"…\",\"expireAt\":\"yyyy-MM-dd\","
+                                            + "\"scopes\":[\"chat\",\"embedding\",…]}——"
+                                            + "Key 恒以签发人本人身份发问。"
             + "scopes 省略=默认集（chat/embedding/kb.read/workflow.run，不含 kb.write）；非法名直接拒绝。"
             + "改密/资料/技能/MCP 配置等账号自服务面一律不从 Key 走")
     @Permission("apikey:write")

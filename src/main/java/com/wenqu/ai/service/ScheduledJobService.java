@@ -637,7 +637,7 @@ public class ScheduledJobService {
             // 任务挂工作区：把结果会话的归属对齐到工作区（改绑也生效），产物与沙盒工作目录随之前进
             if (job.getProjectId() != null && !job.getProjectId().isBlank()) {
                 sessionMapper.update(null,
-                        new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<com.wenqu.ai.model.Session>()
+                        new LambdaUpdateWrapper<com.wenqu.ai.model.Session>()
                                 .eq(com.wenqu.ai.model.Session::getId, sessionId)
                                 .set(com.wenqu.ai.model.Session::getProjectId, job.getProjectId()));
             }

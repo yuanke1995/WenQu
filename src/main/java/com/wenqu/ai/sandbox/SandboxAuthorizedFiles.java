@@ -47,7 +47,8 @@ final class SandboxAuthorizedFiles {
                 + "st = os.lstat(path); "
 
 
-                                        + "inside = os.path.commonpath([os.path.realpath(path), os.path.realpath(root)]) == os.path.realpath(root); "
+                                        + "inside = os.path.commonpath([os.path.realpath(path), "
+                                        + "os.path.realpath(root)]) == os.path.realpath(root); "
                 + "raise SystemExit(0 if stat.S_ISREG(st.st_mode) and inside else 2)\"";
         try {
             ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(command);
@@ -128,7 +129,9 @@ final class SandboxAuthorizedFiles {
         MessageDigest digest = Hashes.newDigest();
         int actualSize = 0;
         try (FileOutputStream out = new FileOutputStream(targetPath)) {
-            for (byte[] chunk : client.downloadFile(exportPath, Duration.ofSeconds(backend.commandTimeoutSecondsForAuthorized()))) {
+            var dl = client.downloadFile(exportPath,
+                    Duration.ofSeconds(backend.commandTimeoutSecondsForAuthorized()));
+            for (byte[] chunk : dl) {
                 actualSize += chunk.length;
                 if (actualSize > maxBytes) {
                     throw new FileTransferLimitError("file exceeds transfer limit: " + maxBytes);
@@ -201,7 +204,8 @@ final class SandboxAuthorizedFiles {
         }
         String[] relativeParts = relativePartsOf(normalized,
                 normalizedRoot);
-        ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(SandboxFileScripts.listCommand(normalizedRoot, relativeParts));
+        ProvisionerSandboxBackend.ExecuteResponse result =
+                backend.execute(SandboxFileScripts.listCommand(normalizedRoot, relativeParts));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new FileNotFoundError(normalized);
         }
@@ -241,7 +245,8 @@ final class SandboxAuthorizedFiles {
             throw new IllegalArgumentException("delete path is outside authorized root or is the root");
         }
         String[] parts = normalized.substring(normalizedRoot.length() + 1).split("/");
-        ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(SandboxFileScripts.deleteCommand(normalizedRoot, parts));
+        ProvisionerSandboxBackend.ExecuteResponse result =
+                backend.execute(SandboxFileScripts.deleteCommand(normalizedRoot, parts));
         if (result.exitCode() != null && result.exitCode() != 0){ throw new FileNotFoundError(normalized); }
     }
 

@@ -456,7 +456,8 @@ public class TenantRequestService {
 
 
 
-                                        + "<p style=\"font-family:monospace;font-size:15px;background:#f6f8fa;border:1px solid #e6e9ed;border-radius:6px;padding:10px 12px\">"
+                                        + "<p style=\"font-family:monospace;font-size:15px;background:#f6f8fa;"
+                                        + "border:1px solid #e6e9ed;border-radius:6px;padding:10px 12px\">"
                 + escape(r.getId()) + "</p>"
                 + "<p>平台审核后会通过本邮箱把工作区地址与首个管理员凭据发给你。审核期间可以凭「申请编号 + 本邮箱」查询进度。</p>"
                 + "<p>当前状态：<b>待审核</b></p>";
@@ -477,24 +478,23 @@ public class TenantRequestService {
 
 
 
-                                        + "<body style=\"margin:0;padding:24px;background:#f7f8fa;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">"
+                                        + "<body style=\"margin:0;padding:24px;background:#f7f8fa;"
+                + "font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif\">"
 
 
-                                + "<div style=\"max-width:600px;margin:0"
-
-                                                + "auto;background:#fff;border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">"
+                                + "<div style=\"max-width:600px;margin:0 auto;background:#fff;"
+                                + "border:1px solid #e6e9ed;border-radius:10px;overflow:hidden\">"
                 + "<div style=\"padding:20px 28px 0;color:#98a0aa;font-size:12px\">问渠 · 工作区开通</div>"
                 + "<div style=\"padding:10px 28px 0;font-size:18px;font-weight:600;color:#1f2329\">"
                         + escape(title) + "</div>"
 
 
-                                + "<div style=\"padding:12px 28px"
-                                        + "24px;font-size:13px;line-height:1.8;color:#5f6570\">"
+                                + "<div style=\"padding:12px 28px 24px;"
+                                + "font-size:13px;line-height:1.8;color:#5f6570\">"
 
 
-                                + "<div style=\"padding:14px 28px"
-
-                                                + "20px;border-top:1px solid #e6e9ed;color:#98a0aa;font-size:11.5px;line-height:1.8\">"
+                                + "<div style=\"padding:14px 28px 20px;"
+                                + "border-top:1px solid #e6e9ed;color:#98a0aa;font-size:11.5px;line-height:1.8\">"
                 + "这封邮件由问渠租户开通流程自动发送，请勿直接回复。</div></div></body></html>";
     }
 

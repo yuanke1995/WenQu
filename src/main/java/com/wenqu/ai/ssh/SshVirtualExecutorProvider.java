@@ -19,7 +19,8 @@ public class SshVirtualExecutorProvider implements ExecutorRegistry.VirtualExecu
     private final org.springframework.beans.factory.ObjectProvider<ExecutorRegistry> registryProvider;
 
     public SshVirtualExecutorProvider(SshAuditService auditService,
-                                      org.springframework.beans.factory.ObjectProvider<ExecutorRegistry> registryProvider) {
+                                      org.springframework.beans.factory.ObjectProvider<ExecutorRegistry>
+                                              registryProvider) {
         this.auditService = auditService;
         this.registryProvider = registryProvider;
     }

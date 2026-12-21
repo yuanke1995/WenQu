@@ -375,7 +375,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                                JournalRotation journalRotation,
                                com.wenqu.ai.mapper.KnowledgeMapper knowledgeMapper,
                                com.wenqu.ai.mapper.AiDocumentMapper documentMapper,
-                               java.util.function.Function<ChatCommand, com.wenqu.ai.service.ChatService.TurnModel> modelResolver) {
+                               java.util.function.Function<ChatCommand,
+                                   com.wenqu.ai.service.ChatService.TurnModel> modelResolver) {
         this.modelRegistry = modelRegistry;
         this.projectService = projectService;
         this.projectFileService = projectFileService;
@@ -476,7 +477,11 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         this.modelFactory = new AgentxModelFactory(modelConfig, modelRegistry, usageLedger, sessions);
         this.buildPrep = new AgentxBuildPrep(sessions, tools, modelFactory, promptCtx, infra);
         this.agentBuilderFactory = new AgentxAgentBuilder(modelConfig, infra, tools, agentBinding, turnSupport,
-                skillRepository, artifactService, promptCtx, this::turnSeconds, this::maxItersForTurn, new AgentxMiddlewareSet(), new AgentxModelWiring(modelConfig, this::turnSeconds, this::maxItersForTurn));
+                skillRepository, artifactService, promptCtx, this::turnSeconds, this::maxItersForTurn,
+                new AgentxMiddlewareSet(),
+                    new AgentxModelWiring(modelConfig,
+                    this::turnSeconds,
+                    this::maxItersForTurn));
         this.agentFinalize = new AgentxAgentFinalize(new AgentxMemoryGate(modelConfig, projectService),
                 new AgentxTeamMode(), infra, tools, agentBinding, new AgentxToolFinisher(toolGuard,
                         this::workspaceRootsOf));

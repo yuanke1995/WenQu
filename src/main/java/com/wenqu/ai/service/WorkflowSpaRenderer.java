@@ -41,7 +41,8 @@ final class WorkflowSpaRenderer {
             try:
                 with sync_playwright() as p:
                     browser = p.chromium.launch(headless=True, channel="chromium",
-                        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"])
+                        args=["--no-sandbox", "--disable-dev-shm-usage",
+                            "--disable-blink-features=AutomationControlled"])
                     ctx = browser.new_context(
                         user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
                                 + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -49,7 +50,8 @@ final class WorkflowSpaRenderer {
                         viewport={"width": 1440, "height": 900})
                     # 隐藏 webdriver 指纹：只帮「仅做 JS 指纹检测」的站点；强 WAF（百度安全验证等
                     # 弹交互验证码的）属站方明确的真人要求，不做验证码绕过
-                    ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined}); window.chrome = window.chrome
+                    ctx.add_init_script("Object.defineProperty(navigator, 'webdriver',
+                        {get: () => undefined}); window.chrome = window.chrome
                         || {runtime: {}};")
                     page = ctx.new_page()
                     resp = page.goto(url, wait_until="networkidle", timeout=25000)

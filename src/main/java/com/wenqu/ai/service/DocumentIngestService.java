@@ -339,8 +339,9 @@ public class DocumentIngestService {
         Object lock = uploadLocks.computeIfAbsent(fileName, k -> new Object());
         try {
             synchronized (lock) {
-                return doUpload(new WebPageFetcher.InMemoryPage(content.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                        fileName), fileName, "md", "由工作流写入", parser, targetKbId, null);
+                byte[] bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                return doUpload(new WebPageFetcher.InMemoryPage(bytes, fileName),
+                        fileName, "md", "由工作流写入", parser, targetKbId, null);
             }
         } finally {
             uploadLocks.remove(fileName, lock);
@@ -463,7 +464,9 @@ public class DocumentIngestService {
     private void validateMagicBytes(MultipartFile file, String ext) {
         byte[] expected = switch (ext) {
             case "docx", "xlsx", "doc", "xls", "pptx" -> new byte[]{0x50, 0x4B, 0x03, 0x04}; // PK.. (zip 容器)
-            case "ppt" -> new byte[]{(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1}; // OLE2
+            // OLE2 头：D0 CF 11 E0 A1 B1 1A E1
+            case "ppt" -> new byte[]{(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0,
+                    (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1};
             case "pdf" -> new byte[]{0x25, 0x50, 0x44, 0x46};                        // %PDF
             default -> null; // 其余格式无魔数约定，跳过
         };
