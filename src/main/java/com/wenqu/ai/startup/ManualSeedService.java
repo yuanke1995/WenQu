@@ -10,21 +10,13 @@ import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.parser.TextParser;
 import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,7 +63,7 @@ public class ManualSeedService {
     /** 官方内置库图标（emoji；'wenqu' 品牌标是个人默认库专属，避免混淆） */
     private static final String MANUAL_KB_ICON = "📘";
     /** 手册文档固定描述（文档页展示） */
-    private static final String MANUAL_DOC_DESC = "问渠官方使用手册（随版本自动同步，不可编辑）";
+    static final String MANUAL_DOC_DESC = "问渠官方使用手册（随版本自动同步，不可编辑）";
     /** 官方内置库固定描述 */
     private static final String MANUAL_KB_DESC = "问渠官方使用手册：产品功能、操作指南、配置说明与常见问题。"
             + "随版本自动同步，全员可读，不可编辑；可在对话中直接提问，也可绑定到智能体知识范围。";
@@ -85,10 +77,12 @@ public class ManualSeedService {
     /** 向量模型路由器：换模型时探测维度并登记，避免启动清篇目时远程探维度 */
     private final DynamicEmbeddingModel dynamicEmbeddingModel;
 
+    /** 单篇重建（删旧/建新/分块/向量化） */
+    private final ManualDocRebuilder docRebuilder;
+
     /** 防重入（Ready 事件只会触发一次，防御未来多处触发） */
     private final AtomicBoolean running = new AtomicBoolean(false);
 
-    @Autowired
     public ManualSeedService(KnowledgeBaseMapper kbMapper, AiDocumentMapper documentMapper,
                              KnowledgeMapper knowledgeMapper, DocumentService documentService,
                              TextParser textParser, ModelRegistryService modelRegistryService,
@@ -100,6 +94,8 @@ public class ManualSeedService {
         this.textParser = textParser;
         this.modelRegistryService = modelRegistryService;
         this.dynamicEmbeddingModel = dynamicEmbeddingModel;
+        this.docRebuilder = new ManualDocRebuilder(documentService, documentMapper,
+                knowledgeMapper, textParser);
     }
 
     /**
@@ -217,7 +213,7 @@ public class ManualSeedService {
                 kept++;
                 continue;
             }
-            boolean ok = rebuildDoc(kb, mf, doc);
+            boolean ok = docRebuilder.rebuildDoc(kb, mf, doc);
             if (ok) {
                 if (doc == null){ added++; }
                 else { rebuilt++; }
@@ -256,98 +252,6 @@ public class ManualSeedService {
         public int embedded() {
             return added + rebuilt;
         }
-    }
-
-    /**
-     * 重建单篇：删旧文档（全套清理：向量/知识块/关键词索引/版本快照）→ 建新文档 → 分块 → 逐块向量化+关键词索引。
-     *
-     * @return true=成功（文档 status=0 且指纹已落）；false=失败（文档 status=3、指纹留空 → 下次启动自愈重建）
-     */
-    private boolean rebuildDoc(KnowledgeBase kb, ManualFile mf, AiDocument old) {
-        String docId;
-        try {
-            if (old != null) {
-                documentService.delete(old.getId());
-            }
-        } catch (Exception e) {
-            // 旧文档向量删除失败：保留旧行下次重试（不产生"MySQL 已删、向量残留"孤儿）
-            log.error("[ManualSeed] 篇目 {} 旧文档清理失败，本轮跳过: {}", mf.fileName(), e.getMessage());
-            return false;
-        }
-        AiDocument doc = new AiDocument();
-        doc.setFileName(mf.fileName());
-        doc.setFileType("md");
-        doc.setFileSize((long) mf.bytes().length);
-        doc.setStatus(2);
-        doc.setParseProgress(0);
-        doc.setParseDesc("内置手册同步中");
-        doc.setDescription(MANUAL_DOC_DESC);
-        doc.setKbId(kb.getId());
-        doc.setCreatedBy("system");
-        doc.setDeleted(0);
-        doc.setVersion(0);
-        LocalDateTime now = LocalDateTime.now();
-        doc.setCreateTime(now);
-        doc.setUpdateTime(now);
-        documentMapper.insert(doc);
-        docId = doc.getId();
-
-        try {
-            Path tmp = Files.createTempFile("wenqu-manual-", ".md");
-            try {
-                Files.write(tmp, mf.bytes());
-                List<com.wenqu.ai.model.Chunk> chunks = textParser.parse(tmp, mf.fileName(), docId);
-                if (chunks.isEmpty()) {
-                    throw new IllegalStateException("手册文件未解析出任何内容");
-                }
-                int embedFailed = 0;
-                for (int i = 0; i < chunks.size(); i++) {
-                    com.wenqu.ai.model.Chunk c = chunks.get(i);
-                    Knowledge k = new Knowledge();
-                    k.setDocId(docId);
-                    k.setTitle(c.title());
-                    k.setContent(c.content());
-                    k.setTitlePath(c.titlePath());
-                    k.setImages(c.images().isEmpty() ? null : com.alibaba.fastjson2.JSON.toJSONString(c.images()));
-                    k.setChunkIndex(i);
-                    k.setStatus(0);
-                    k.setContentHash(documentService.contentHash(c.title(), c.titlePath(), c.content(), c.images()));
-                    k.setCreateTime(now);
-                    knowledgeMapper.insert(k);
-                    // 单块向量化+关键词索引（与「手动新增知识块」同口径）；失败计数不中断——
-                    // 只要有一块失败，整篇置失败状态（半成品篇目不进检索：检索只取 status=0）
-                    if (!documentService.embedAndStore(k, c.content())) {
-                        embedFailed++;
-                    }
-                }
-                doc.setChunkCount(chunks.size());
-                if (embedFailed > 0) {
-                    doc.setStatus(3);
-                    doc.setFailReason("向量化失败（" + embedFailed + "/" + chunks.size() + " 块未同步）：向量模型不可用或调用失败；修复后重启服务自动重建");
-                    doc.setParseDesc("内置手册同步失败");
-                    log.error("[ManualSeed] 篇目 {} 向量化失败 {}/{} 块，已置失败状态（重启自愈）",
-                            mf.fileName(), embedFailed, chunks.size());
-                } else {
-                    doc.setStatus(0);
-                    doc.setFailReason(null);
-                    doc.setParseProgress(100);
-                    doc.setParseDesc("内置手册同步完成（" + chunks.size() + " 块）");
-                    doc.setVersion(1);
-                    doc.setSourceHash(mf.sha256());
-                    log.info("[ManualSeed] 篇目同步完成: {}（{} 块）", mf.fileName(), chunks.size());
-                }
-            } finally {
-                Files.deleteIfExists(tmp);
-            }
-        } catch (Exception e) {
-            doc.setStatus(3);
-            doc.setFailReason("手册解析失败: " + truncate(e.getMessage()));
-            doc.setParseDesc("内置手册同步失败");
-            log.error("[ManualSeed] 篇目 {} 解析失败: {}", mf.fileName(), e.getMessage(), e);
-        }
-        doc.setUpdateTime(LocalDateTime.now());
-        documentMapper.updateById(doc);
-        return doc.getStatus() != null && doc.getStatus() == 0;
     }
 
     /**
@@ -453,40 +357,8 @@ public class ManualSeedService {
         return loadBundledFiles().stream().map(ManualFile::fileName).toList();
     }
 
-    /** 读取 classpath:manual/*.md（按文件名排序，编号前缀即篇目顺序） */
     private List<ManualFile> loadBundledFiles() {
-        List<ManualFile> out = new ArrayList<>();
-        try {
-            Resource[] resources = new PathMatchingResourcePatternResolver()
-                    .getResources("classpath*:manual/*.md");
-            for (Resource r : resources) {
-                String name = r.getFilename();
-                if (name == null || !name.toLowerCase().endsWith(".md")){ continue; }
-                byte[] bytes = r.getContentAsByteArray();
-                if (bytes.length == 0){ continue; }
-                out.add(new ManualFile(name, bytes, sha256Hex(bytes)));
-            }
-        } catch (Exception e) {
-            log.error("[ManualSeed] 读取 classpath 手册资源失败: {}", e.getMessage(), e);
-        }
-        out.sort((a, b) -> a.fileName().compareTo(b.fileName()));
-        return out;
-    }
-
-    private static String sha256Hex(byte[] data) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            StringBuilder sb = new StringBuilder(64);
-            for (byte b : md.digest(data)){ sb.append(String.format("%02x", b)); }
-            return sb.toString();
-        } catch (Exception e) {
-            return String.valueOf(data.length);
-        }
-    }
-
-    private static String truncate(String s) {
-        if (s == null){ return null; }
-        return s.length() > 400 ? s.substring(0, 400) : s;
+        return ManualBundleLoader.loadBundledFiles();
     }
 
     /** 包内手册文件：文件名 + 字节 + SHA-256 指纹 */

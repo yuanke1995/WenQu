@@ -3,7 +3,9 @@ package com.wenqu.ai.agentx.turn;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -207,115 +209,165 @@ public final class TurnFollowLoop {
     public LoopResult run(RunContext ctx, Hooks hooks) {
         AgentSession.Task current = ctx.current();
         while (!budgetExhausted(hooks.machineMs(), ctx.machineBudgetMs())) {
-            if (!launched && current != null && !"queued".equals(current.status())){ launch(); }
+            if (!launched && current != null && !"queued".equals(current.status())) {
+                launch();
+            }
             cursor = hooks.drain(cursor, emitFrom);
-            boolean pendingChanged = hooks.takePendingChanged();
-            boolean taskChanged = hooks.takeTaskChanged();
-            hooks.emitLiveUsage(usageStamp, hooks.takeMessageChanged());
-            announcedRefs = hooks.emitRetrieved(announcedRefs);
-            if (hooks.planSuperseded()) {
-                hooks.interrupt();
+            FrameResult frame = runFrame(ctx, hooks, current);
+            if (frame.decision() == Flow.BREAK) {
                 break;
             }
-            if (pendingChanged) {
-                hooks.announcePending(hooks.pendingSnapshot());
+            Flow pendingFlow = handlePending(ctx, hooks);
+            if (pendingFlow == Flow.NEXT_CYCLE) {
+                continue;
             }
-            if (hooks.stopRequested()) {
-                hooks.interrupt();
-                stop();
+            if (pendingFlow == Flow.BREAK) {
                 break;
-            }
-            if ((current == null || !current.settled()) && hooks.takeWrapUp()) {
-                hooks.steerWrapUp();
-            }
-            // 判据是「这一跑还没结算」：原实现用 current == null || !current.settled()，
-            // 取反传进 shouldStopForStall 会让空转永远不停，只能靠机器预算兜底。
-            if (shouldStopForStall(hooks.progressStalled(), current != null && current.settled())) {
-                hooks.interrupt();
-                stall();
-                hooks.warnStall();
-                break;
-            }
-            if (!launched && current != null && hooks.now() > ctx.launchDeadline()
-                    && !hooks.hasPending() && hooks.activeRunsEmpty()) {
-                markNeverLaunched();
-                break;
-            }
-            if (hooks.hasPending()) {
-                Map<String, SessionEvent> waiting = hooks.pendingSnapshot();
-                java.util.List<Map<String, Object>> pendingDatas = new java.util.ArrayList<>();
-                for (SessionEvent e : waiting.values()) {
-                    pendingDatas.add(e.data() == null ? Map.of() : e.data());
-                }
-                TurnInteractionCoordinator.Decision decision = ctx.interactions().tick(pendingDatas,
-                        () -> hooks.beginHumanWait(waiting), hooks::endHumanWait);
-                if (decision == TurnInteractionCoordinator.Decision.WAIT) {
-                    hooks.pause(300);
-                    continue;
-                }
-                if (decision == TurnInteractionCoordinator.Decision.ASK_TIMEOUT
-                        && hooks.answerTimedOutAsk(waiting)) {
-                    hooks.warn("提问前台等待结束，本轮先继续；这张卡仍可作答，答完会作为新发言送达");
-                    ctx.interactions().askTimeoutAccepted(hooks::endHumanWait);
-                    continue;
-                }
-                if (decision == TurnInteractionCoordinator.Decision.ASK_TIMEOUT
-                        || decision == TurnInteractionCoordinator.Decision.STOP_TIMEOUT) {
-                    hooks.warn(TurnInteractionCoordinator.timeoutWarning(ctx.interactions().kind()));
-                    timeout();
-                    break;
-                }
             }
             ctx.interactions().settle(hooks::endHumanWait);
-            if (taskChanged || hooks.now() - lastStateProbeAt >= ctx.stateRecheckMs()) {
-                lastStateProbeAt = hooks.now();
-                AgentSession.Task latest = hooks.latestTask(current);
-                if (latest != null){ current = latest; }
-            }
+            current = refreshTask(ctx, hooks, current, frame.taskChanged());
             if (current == null || current.settled()) {
-                SettledResult settled = afterSettled(new SettledHooks() {
-                    @Override
-                    public void pause(long millis) {
-                        hooks.pause(millis);
-                    }
-
-                    @Override
-                    public void drain() {
-                        cursor = hooks.drain(cursor, emitFrom);
-                    }
-
-                    @Override
-                    public void emitRetrieved() {
-                        announcedRefs = hooks.emitRetrieved(announcedRefs);
-                    }
-
-                    @Override
-                    public Map<String, SessionEvent> pending() {
-                        return hooks.pending();
-                    }
-
-                    @Override
-                    public void announcePending(Map<String, SessionEvent> pending) {
-                        hooks.announcePending(pending);
-                    }
-
-                    @Override
-                    public AgentSession.Task latestTask(AgentSession.Task known) {
-                        return hooks.latestTask(known);
-                    }
-
-                    @Override
-                    public boolean mirrorHasPending() {
-                        return hooks.hasPending();
-                    }
-                }, current);
+                SettledResult settled = afterSettled(settledHooks(hooks), current);
                 current = settled.current();
-                if (settled.breakLoop()){ break; }
+                if (settled.breakLoop()) {
+                    break;
+                }
                 continue;
             }
             hooks.pause(200);
         }
         return new LoopResult(current);
+    }
+
+    private enum Flow {
+        CONTINUE,
+        NEXT_CYCLE,
+        BREAK
+    }
+
+    private record FrameResult(boolean taskChanged, Flow decision) {
+    }
+
+    private FrameResult runFrame(RunContext ctx, Hooks hooks, AgentSession.Task current) {
+        boolean pendingChanged = hooks.takePendingChanged();
+        boolean taskChanged = hooks.takeTaskChanged();
+        hooks.emitLiveUsage(usageStamp, hooks.takeMessageChanged());
+        announcedRefs = hooks.emitRetrieved(announcedRefs);
+        if (hooks.planSuperseded()) {
+            hooks.interrupt();
+            return new FrameResult(taskChanged, Flow.BREAK);
+        }
+        if (pendingChanged) {
+            hooks.announcePending(hooks.pendingSnapshot());
+        }
+        if (hooks.stopRequested()) {
+            hooks.interrupt();
+            stop();
+            return new FrameResult(taskChanged, Flow.BREAK);
+        }
+        if ((current == null || !current.settled()) && hooks.takeWrapUp()) {
+            hooks.steerWrapUp();
+        }
+        // 判据是「这一跑还没结算」：原实现用 current == null || !current.settled()，
+        // 取反传进 shouldStopForStall 会让空转永远不停，只能靠机器预算兜底。
+        if (shouldStopForStall(hooks.progressStalled(), current != null && current.settled())) {
+            hooks.interrupt();
+            stall();
+            hooks.warnStall();
+            return new FrameResult(taskChanged, Flow.BREAK);
+        }
+        if (!launched && current != null && hooks.now() > ctx.launchDeadline()
+                && !hooks.hasPending() && hooks.activeRunsEmpty()) {
+            markNeverLaunched();
+            return new FrameResult(taskChanged, Flow.BREAK);
+        }
+        return new FrameResult(taskChanged, Flow.CONTINUE);
+    }
+
+    private Flow handlePending(RunContext ctx, Hooks hooks) {
+        if (!hooks.hasPending()) {
+            return Flow.CONTINUE;
+        }
+        Map<String, SessionEvent> waiting = hooks.pendingSnapshot();
+        List<Map<String, Object>> pendingDatas = pendingDatas(waiting);
+        TurnInteractionCoordinator.Decision decision = ctx.interactions().tick(pendingDatas,
+                () -> hooks.beginHumanWait(waiting), hooks::endHumanWait);
+        if (decision == TurnInteractionCoordinator.Decision.WAIT) {
+            hooks.pause(300);
+            return Flow.NEXT_CYCLE;
+        }
+        if (decision == TurnInteractionCoordinator.Decision.ASK_TIMEOUT
+                && hooks.answerTimedOutAsk(waiting)) {
+            hooks.warn("提问前台等待结束，本轮先继续；这张卡仍可作答，答完会作为新发言送达");
+            ctx.interactions().askTimeoutAccepted(hooks::endHumanWait);
+            return Flow.NEXT_CYCLE;
+        }
+        if (decision == TurnInteractionCoordinator.Decision.ASK_TIMEOUT
+                || decision == TurnInteractionCoordinator.Decision.STOP_TIMEOUT) {
+            hooks.warn(TurnInteractionCoordinator.timeoutWarning(ctx.interactions().kind()));
+            timeout();
+            return Flow.BREAK;
+        }
+        return Flow.CONTINUE;
+    }
+
+    private static List<Map<String, Object>> pendingDatas(Map<String, SessionEvent> waiting) {
+        List<Map<String, Object>> pendingDatas = new ArrayList<>();
+        for (SessionEvent e : waiting.values()) {
+            pendingDatas.add(e.data() == null ? Map.of() : e.data());
+        }
+        return pendingDatas;
+    }
+
+    private AgentSession.Task refreshTask(RunContext ctx, Hooks hooks,
+                                          AgentSession.Task current, boolean taskChanged) {
+        if (taskChanged || hooks.now() - lastStateProbeAt >= ctx.stateRecheckMs()) {
+            lastStateProbeAt = hooks.now();
+            AgentSession.Task latest = hooks.latestTask(current);
+            if (latest != null) {
+                current = latest;
+            }
+        }
+        return current;
+    }
+
+    private SettledHooks settledHooks(Hooks hooks) {
+        return new SettledHooks() {
+            @Override
+            public void pause(long millis) {
+                hooks.pause(millis);
+            }
+
+            @Override
+            public void drain() {
+                cursor = hooks.drain(cursor, emitFrom);
+            }
+
+            @Override
+            public void emitRetrieved() {
+                announcedRefs = hooks.emitRetrieved(announcedRefs);
+            }
+
+            @Override
+            public Map<String, SessionEvent> pending() {
+                return hooks.pending();
+            }
+
+            @Override
+            public void announcePending(Map<String, SessionEvent> pending) {
+                hooks.announcePending(pending);
+            }
+
+            @Override
+            public AgentSession.Task latestTask(AgentSession.Task known) {
+                return hooks.latestTask(known);
+            }
+
+            @Override
+            public boolean mirrorHasPending() {
+                return hooks.hasPending();
+            }
+        };
     }
 
     /**
