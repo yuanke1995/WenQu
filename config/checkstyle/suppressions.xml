@@ -282,16 +282,10 @@
     <suppress checks="ParameterNumber"/>
     <suppress checks="ClassDataAbstractionCoupling"/>
 
-    <!-- 字段声明处写全限定类名：以下 49 个存量文件按「类名」豁免（清单实测生成）。
-         不按规则 id 全局豁免，否则这条规则对新代码也失效；新文件写全限定名会被拦下。 -->
-    <suppress id="FullyQualifiedFieldType" files="(?:AgentEvalService|AgentService|AgentTeamService|AgentscopeChatEngine|AgentxTurnRecording|ChatHistorySummaryController)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:ChatRunRuntime|ChatService|ChatTurnChangesController)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:ConfigService|DocumentParsePipeline|DocumentRecycleService|DocumentService|DocumentVectorOps|ExternalUserService|FrameworkSessions|HybridRetrievalService|KbVectorStoreRegistry)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:KnowledgeBaseService|ModelQuotaService|ModelReferenceScanner|ModelRegistryService|NotificationService|OpsCheckupService)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:OrgService|OrphanTurnRunner|ParseQueueService|PdfParser|ProjectService|ProviderReferenceReplaceService|RbacSeedRunner)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:RoleService|SandboxService|SandboxTools|ScheduleCenter|ScheduledJobService|ScimController|SecurityConfig|SessionProcService|SessionWorkspaceService)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:SubAgentBranchRuntime|TenantOpenInviteService|TenantService|UserContextInterceptor)\.java"/>
-    <suppress id="FullyQualifiedFieldType" files="(?:WebSearchTools|WenquAgentxTools|WenquSkillRepository|WenquTeamGateway|WorkflowEngine)\.java"/>
+    <!-- 字段声明处写全限定类名：仅剩 FrameworkSessions / WenquAgentxTools 两个超大文件，
+         待其规模拆分（同时把字段改 import 短名）后删除本条。 -->
+    <suppress id="FullyQualifiedFieldType" files="(?:FrameworkSessions|WenquAgentxTools)\.java"/>
+
 
     <!-- method 名：@Tool 工具方法的蛇形命名是刻意约定（方法名即模型调用面，与 wenqu_tools 脚本模块
          的工具名对齐；OpenAiCompatToolCallsTest / streamReducer 等前后端测试锁了这些名字）。

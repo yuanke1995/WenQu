@@ -20,6 +20,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.wenqu.ai.mapper.ApiEndpointMapper;
+import com.wenqu.ai.mapper.RolePermissionMapper;
 
 /**
  * RBAC 种子数据（幂等：角色表**仅空表**时灌入，菜单清单按 id **补齐缺失项**、退役项连行清理；
@@ -163,8 +165,8 @@ public class RbacSeedRunner implements ApplicationRunner {
     private final RoleMenuMapper roleMenuMapper;
     private final MenuApiMapper menuApiMapper;
     private final RoleService roleService;
-    private final com.wenqu.ai.mapper.ApiEndpointMapper apiEndpointMapper;
-    private final com.wenqu.ai.mapper.RolePermissionMapper rolePermissionMapper;
+    private final ApiEndpointMapper apiEndpointMapper;
+    private final RolePermissionMapper rolePermissionMapper;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Override

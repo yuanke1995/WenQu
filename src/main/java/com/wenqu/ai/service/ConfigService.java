@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import com.wenqu.ai.vo.config.ConfigDriftVo;
+import com.wenqu.ai.config.ConfigSchemaService;
 
 /**
  * 模型配置服务：DB（c_ai_config）存储 + 内存缓存
@@ -57,7 +58,7 @@ public class ConfigService {
     /** 敏感项（见 {@link #isSensitiveKey}）RSA 加解密 */
     private final ConfigCryptoService crypto;
     /** 配置字段定义（可编辑白名单 / 分层 / 说明 / 校验规则的唯一来源） */
-    private final com.wenqu.ai.config.ConfigSchemaService schema;
+    private final ConfigSchemaService schema;
     /** 默认值种子表（从本类 defaults() 抽出） */
     private final ConfigDefaultsSeeder defaultsSeeder;
 

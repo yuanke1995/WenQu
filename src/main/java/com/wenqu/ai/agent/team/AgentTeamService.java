@@ -8,6 +8,9 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.wenqu.ai.service.ChatRunBus;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.agentx.FrameworkSessions;
 
 /**
  * 智能体团队的「成员生命周期」薄服务：成员树读取、在线状态、叫停、整树收束与会话级开关。
@@ -32,9 +35,9 @@ public class AgentTeamService {
     }
 
     private final SessionService sessionService;
-    private final com.wenqu.ai.agentx.FrameworkSessions frameworkSessions;
-    private final com.wenqu.ai.service.ChatRunBus chatRunBus;
-    private final com.wenqu.ai.agent.chat.ChatRunRuntime chatRunRuntime;
+    private final FrameworkSessions frameworkSessions;
+    private final ChatRunBus chatRunBus;
+    private final ChatRunRuntime chatRunRuntime;
 
     public AgentTeamService(SessionService sessionService,
                             com.wenqu.ai.agentx.FrameworkSessions frameworkSessions,

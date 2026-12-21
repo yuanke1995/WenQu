@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import com.wenqu.ai.executor.ExecutorService;
 
 /**
  * 隐式会话（侧栏「会话」）的工作区后端解析：本机执行器目录 / 云端沙盒。
@@ -58,7 +59,7 @@ public class SessionWorkspaceService {
     private final SessionMapper sessionMapper;
     private final ProjectService projectService;
     private final ExecutorRegistry executorRegistry;
-    private final com.wenqu.ai.executor.ExecutorService executorService;
+    private final ExecutorService executorService;
     private final ExecutorFiles executorFiles;
     private final ConfigService configService;
     /** 执行器上的工作根（家目录）：每条会话都要拿它拼路径，按执行器缓存，失败即失效。 */

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.wenqu.ai.parser.ocr.OcrEngineGate;
 
 /**
  * PDF 解析器（PDFBox 文本抽取 + 可插拔深度解析引擎）
@@ -49,7 +50,7 @@ public class PdfParser implements DocumentParser {
     private final VisionService visionService;
     private final ConfigService configService;
     private final Map<String, OcrEngine> engines;
-    private final com.wenqu.ai.parser.ocr.OcrEngineGate gate;
+    private final OcrEngineGate gate;
 
     public PdfParser(AppProperties properties, VisionService visionService,
                      ConfigService configService, List<OcrEngine> engineList,

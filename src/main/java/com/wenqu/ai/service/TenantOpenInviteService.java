@@ -44,7 +44,7 @@ public class TenantOpenInviteService {
     private final TenantRequestService requestService;
     private final AuditService audit;
     private final RateLimitService rateLimitService;
-    private final com.wenqu.ai.service.NotificationService notificationService;
+    private final NotificationService notificationService;
 
     /** 开通邀请创建载荷：机构/期望标识/联系人/备注/次数/有效期。 */
     public record InviteCreate(String orgName, String desiredId, String contactName,

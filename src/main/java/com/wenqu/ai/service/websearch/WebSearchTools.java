@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import com.wenqu.ai.agentx.WenquAgentxTools;
 import java.util.Set;
+import com.wenqu.ai.service.WebPageFetcher;
 
 /**
  * 联网搜索工具（Function Calling / Tool Calling）。
@@ -179,7 +180,7 @@ public class WebSearchTools {
     private final WebSearchService webSearchService;
     private final ConfigService configService;
     private final RerankService rerankService;
-    private final com.wenqu.ai.service.WebPageFetcher webPageFetcher;
+    private final WebPageFetcher webPageFetcher;
 
     public WebSearchTools(WebSearchService webSearchService, ConfigService configService,
                           RerankService rerankService,

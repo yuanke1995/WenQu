@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 
 /**
  * 知识库向量存储注册中心：按知识库路由 VectorStore（per-KB 向量模型绑定的核心）。
@@ -54,7 +55,7 @@ public class KbVectorStoreRegistry {
      * 本类只用到「按 id 取库」与「列出绑了向量模型的库」两个查询，纯数据访问，
      * 直连 Mapper 无行为差异且打断环——低层依赖高层的 Mapper，而不是反过来依赖它的 Service。
      */
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper kbMapper;
+    private final KnowledgeBaseMapper kbMapper;
     private final DynamicEmbeddingModel embeddingModel;
     private final RedisProperties redisProperties;
 

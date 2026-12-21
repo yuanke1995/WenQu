@@ -24,6 +24,9 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.engine.ChatEngineFactory;
+import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
+import com.wenqu.ai.mapper.UserMapper;
 
 /**
  * 问答运行时门面：一轮问答的<b>外壳</b>都在这里——
@@ -132,7 +135,7 @@ public class ChatService {
 
 
     /** 用户表（个人默认模型解析） */
-    private final com.wenqu.ai.mapper.UserMapper userMapper;
+    private final UserMapper userMapper;
     /** 产物交付工具（Function Calling；生成文件并实时推送） */
     /** 提问工具（askUser，人在回路；随工具总闸启用，按智能体三态/停用名单收口） */
     private final AskUserTools askUserTools;
@@ -163,13 +166,13 @@ public class ChatService {
     private final ChatRunRuntime runtime;
 
     /** 子智能体分支簿记：顶层轮结束时把这一轮派出去、还挂在审批/执行上的分支同步收口。 */
-    private final com.wenqu.ai.agent.subagent.SubAgentBranchRuntime branchRuntime;
+    private final SubAgentBranchRuntime branchRuntime;
 
     /**
      * 问答外壳：常规问答已全部交给 AgentScope 框架引擎（见 {@code agentx} 包），
      * 本类保留承担「轮级外壳」（会话轮级互斥、断线续跑、身份与个人覆盖装载）。
      */
-    private final com.wenqu.ai.engine.ChatEngineFactory chatEngines;
+    private final ChatEngineFactory chatEngines;
     private final UserRoleService userRoleService;
     /** 目标模式：用户轮开始前让在飞的目标轮让位（目标轮与用户轮共用同一把会话轮锁）。 */
     private final GoalService goalService;

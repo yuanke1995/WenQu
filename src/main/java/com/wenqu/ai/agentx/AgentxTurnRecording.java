@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger;
 
 /**
  * 本轮状态袋：本轮「已经产出什么」的唯一真源，由每轮 new 一个实例持有。
@@ -173,7 +174,7 @@ public final class AgentxTurnRecording {
         /** 工具大输出外溢的落盘标识（{@code 工具名|spillId}），收尾时挂回对应工具卡，卡片才有「查看完整输出」。 */
         private final java.util.Queue<String> spills;
         /** 本轮的咨询台账（卡片要挂的那份「子对话」从这里取）。 */
-        private final com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger consultLedger;
+        private final Ledger consultLedger;
         /** 本轮落点与工具装配口（run_code 的扇出面板从这里取）。 */
         private final WenquAgentxTools tools;
         final WenquAgentxTools.TurnHooks hooks;

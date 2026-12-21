@@ -35,6 +35,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import com.wenqu.ai.mapper.MenuApiMapper;
+import com.wenqu.ai.mapper.PermissionCatalogMapper;
+import com.wenqu.ai.mapper.RoleDataScopeMapper;
+import com.wenqu.ai.mapper.RolePermissionMapper;
+import com.wenqu.ai.mapper.UserRoleMapper;
 
 /**
  * 角色服务（RBAC 核心）：角色 CRUD、管理员判定、接口鉴权匹配、菜单/接口绑定。
@@ -78,14 +83,14 @@ public class RoleService {
     private final RoleMapper roleMapper;
     private final RoleMenuMapper roleMenuMapper;
     private final MenuMapper menuMapper;
-    private final com.wenqu.ai.mapper.MenuApiMapper menuApiMapper;
+    private final MenuApiMapper menuApiMapper;
     private final ApiEndpointMapper apiEndpointMapper;
     private final UserMapper userMapper;
-    private final com.wenqu.ai.mapper.UserRoleMapper userRoleMapper;
-    private final com.wenqu.ai.mapper.RolePermissionMapper rolePermissionMapper;
-    private final com.wenqu.ai.mapper.PermissionCatalogMapper permissionCatalogMapper;
-    private final com.wenqu.ai.mapper.RoleDataScopeMapper roleDataScopeMapper;
-    private final com.wenqu.ai.service.ResourceVisibilityService resourceVisibilityService;
+    private final UserRoleMapper userRoleMapper;
+    private final RolePermissionMapper rolePermissionMapper;
+    private final PermissionCatalogMapper permissionCatalogMapper;
+    private final RoleDataScopeMapper roleDataScopeMapper;
+    private final ResourceVisibilityService resourceVisibilityService;
     private final ReplicaCoordination replicaCoordination;
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();

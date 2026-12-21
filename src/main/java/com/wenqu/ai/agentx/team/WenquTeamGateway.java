@@ -28,6 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.service.AgentService;
+import com.wenqu.ai.service.UserIdentityService;
 
 /**
  * 框架团队底座的问渠门面：把 {@link LocalTeamClient}（框架自带任务板/邮箱/名册）与
@@ -60,10 +62,10 @@ public class WenquTeamGateway {
     private final SessionService sessionService;
     private final TeamTaskEventService taskEvents;
     private final ChatRunBus chatRunBus;
-    private final com.wenqu.ai.service.AgentService agentService;
+    private final AgentService agentService;
     private final TeamWakeService teamWakeService;
     /** 框架团队工具线程没有请求身份：解析 agentRef / 建成员行都要按根会话用户重放身份。 */
-    private final com.wenqu.ai.service.UserIdentityService userIdentityService;
+    private final UserIdentityService userIdentityService;
     private final TeamClient client;
 
     public WenquTeamGateway(WenquMysqlBaseStore store, SessionService sessionService,

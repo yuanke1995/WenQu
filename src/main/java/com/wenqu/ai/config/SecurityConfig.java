@@ -14,6 +14,8 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.service.RoleService;
 
 /**
  * 内部鉴权拦截器：三层控制
@@ -35,10 +37,10 @@ import java.util.Map;
 public class SecurityConfig implements WebMvcConfigurer {
 
     private final ObjectMapper objectMapper;
-    private final com.wenqu.ai.service.ApiKeyService apiKeyService;
+    private final ApiKeyService apiKeyService;
     private final UserContextInterceptor userContextInterceptor;
     private final DeploymentGuard deploymentGuard;
-    private final com.wenqu.ai.service.RoleService roleService;
+    private final RoleService roleService;
     private final OpenApiRegistry openApiRegistry;
 
     /** 请求属性名：本次请求通过 API Key 认证（权限固定为问答链路，不参与管理员判定） */

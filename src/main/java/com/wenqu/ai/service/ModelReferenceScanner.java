@@ -20,6 +20,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.mapper.AgentShareMapper;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.ConfigMapper;
+import com.wenqu.ai.config.ConfigSchemaService;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
+import com.wenqu.ai.mapper.ScheduledJobMapper;
+import com.wenqu.ai.mapper.UserConfigMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.mapper.WorkflowMapper;
 
 /**
  * 模型引用扫描器：回答「这个供应商/模型到底被谁在用」。
@@ -68,17 +77,17 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ModelReferenceScanner {
 
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper kbMapper;
-    private final com.wenqu.ai.mapper.UserMapper userMapper;
-    private final com.wenqu.ai.mapper.UserConfigMapper userConfigMapper;
-    private final com.wenqu.ai.mapper.ConfigMapper configMapper;
-    private final com.wenqu.ai.mapper.AgentShareMapper agentShareMapper;
-    private final com.wenqu.ai.mapper.AiDocumentMapper documentMapper;
-    private final com.wenqu.ai.mapper.ScheduledJobMapper scheduledJobMapper;
-    private final com.wenqu.ai.mapper.WorkflowMapper workflowMapper;
+    private final KnowledgeBaseMapper kbMapper;
+    private final UserMapper userMapper;
+    private final UserConfigMapper userConfigMapper;
+    private final ConfigMapper configMapper;
+    private final AgentShareMapper agentShareMapper;
+    private final AiDocumentMapper documentMapper;
+    private final ScheduledJobMapper scheduledJobMapper;
+    private final WorkflowMapper workflowMapper;
     private final ConfigService configService;
     /** backendKey → 设置面板：系统配置槽位要跳到真正能改的那一组，而不是永远落在设置页第一组 */
-    private final com.wenqu.ai.config.ConfigSchemaService configSchema;
+    private final ConfigSchemaService configSchema;
     /** 会话级覆盖的计数与清除（只有请求者本人这一维能界定范围） */
     private final SessionService sessionService;
 

@@ -29,6 +29,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 
 /**
  * 文档解析持久化任务队列。
@@ -71,7 +72,7 @@ public class ParseQueueService {
     /** 文档行只读（解析终态通知取归属人/文件名/块数）：mapper 无状态，直接注入不参与构造环 */
     private final AiDocumentMapper aiDocumentMapper;
     /** 知识库行只读（批量失败告警取库归属人）：mapper 无状态，直接注入 */
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper knowledgeBaseMapper;
+    private final KnowledgeBaseMapper knowledgeBaseMapper;
     /** 站内通知：解析终态（成功/终态失败）的用户可感知面。旁路语义，落库失败不影响解析收口 */
     private final NotificationService notificationService;
     /** 配置变更时（parse.embedConcurrency）按需增减许可 */

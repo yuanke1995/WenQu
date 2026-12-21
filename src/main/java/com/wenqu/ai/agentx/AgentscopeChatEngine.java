@@ -25,6 +25,30 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.agent.team.AgentTeamService;
+import com.wenqu.ai.service.webhook.AgentWebhookService;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.service.ArtifactService;
+import com.wenqu.ai.service.ChatRunBus;
+import com.wenqu.ai.agent.context.CitationIntegrityService;
+import com.wenqu.ai.service.GoalService;
+import com.wenqu.ai.service.KeywordExtractor;
+import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.service.OrgService;
+import com.wenqu.ai.service.ProjectFileService;
+import com.wenqu.ai.service.ProjectService;
+import com.wenqu.ai.service.ProjectTurnChangesService;
+import com.wenqu.ai.service.QaLogService;
+import com.wenqu.ai.service.SandboxService;
+import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.skill.SkillStatsStore;
+import com.wenqu.ai.agent.subagent.SubAgentConsultService;
+import com.wenqu.ai.service.TurnNotifyService;
+import com.wenqu.ai.agent.chat.TurnPersister;
+import com.wenqu.ai.service.UsageLedgerService;
+import com.wenqu.ai.service.UserConfigService;
+import com.wenqu.ai.service.UserImageService;
+import com.wenqu.ai.skill.WenquSkillRepository;
 
 /**
  * 框架引擎：这一轮的<b>控制流完全由 AgentScope 持有</b>——推理循环、工具派发、权限判定、会话状态、
@@ -87,14 +111,14 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
 
     private final ModelRegistryService modelRegistry;
     /** 工作区约定：注入 system prompt 的工作背景段（无工作区/无约定时为空） */
-    private final com.wenqu.ai.service.ProjectService projectService;
+    private final ProjectService projectService;
     /** 工作目录简报的来源：工作背景段旁边再给模型一份「目录里有什么」的清单（见 {@link #projectContext}） */
-    private final com.wenqu.ai.service.ProjectFileService projectFileService;
+    private final ProjectFileService projectFileService;
     /** 每轮文件改动：轮前快照 / 轮末对比 / 逐文件差异（只经执行器，内容不出用户电脑） */
-    private final com.wenqu.ai.service.ProjectTurnChangesService turnChangeService;
+    private final ProjectTurnChangesService turnChangeService;
     private final ConfigService configService;
     /** 个人配置（schema personal 字段）：读「接下来可以」推荐追问开关（ui.showRelatedSuggestions，按 uid）。 */
-    private final com.wenqu.ai.service.UserConfigService userConfigService;
+    private final UserConfigService userConfigService;
     private final AppProperties properties;
     private final WenquAgentxTools tools;
     private final FrameworkSessions sessions;
@@ -111,9 +135,9 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 等不到就不注入（对账是增强，不能拖住每一轮）。快照本身仍在后台继续，轮末照常等齐。
      */
     private static final long DRIFT_NOTE_WAIT_MS = 3000L;
-    private final com.wenqu.ai.service.SessionService sessionService;
+    private final SessionService sessionService;
     /** 智能体团队服务（会话级开关；成员生命周期/叫停/drain；模型工具面由框架 teamsMode 提供）。 */
-    private final com.wenqu.ai.agent.team.AgentTeamService teamService;
+    private final AgentTeamService teamService;
     /** 框架团队门面与 Redis 总线：由 AgentxConfiguration 构造后注入；测试环境可为 null。 */
     private volatile com.wenqu.ai.agentx.team.WenquTeamGateway teamGateway;
     private volatile com.wenqu.ai.agentx.team.WenquRedisMessageBus teamBus;
@@ -171,54 +195,54 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 直接落库会 {@code ERROR 1406 Data too long} 打断整轮；模型侧也需要把图片拼进本轮输入，否则图发了等于没发。
      * 本服务（落盘 + 回显 URL + 保留原图 dataURL 供直发）与 {@code ScheduleCenter} 的清理任务承担这件事。
      */
-    private final com.wenqu.ai.service.UserImageService userImages;
+    private final UserImageService userImages;
     /** 关键词召回用的分词器（问答侧的关键词抽取，与技能无关）。 */
-    private final com.wenqu.ai.service.KeywordExtractor keywordExtractor;
-    private final com.wenqu.ai.service.ArtifactService artifactService;
+    private final KeywordExtractor keywordExtractor;
+    private final ArtifactService artifactService;
 
     /** 沙盒装配：供 builder 侧 .abstractFilesystem(...) 取本轮的沙箱文件系统。 */
-    private final com.wenqu.ai.service.SandboxService sandboxService;
+    private final SandboxService sandboxService;
 
     /** 技能仓库：无状态，按当轮 RuntimeContext 解析可见技能，故由 Spring 单例注入。 */
-    private final com.wenqu.ai.skill.WenquSkillRepository skillRepository;
+    private final WenquSkillRepository skillRepository;
     /** 技能使用统计：点名注入与模型按需读取两条路径都记一笔（异步落盘，不拖慢问答）。 */
-    private final com.wenqu.ai.skill.SkillStatsStore skillStatsStore;
+    private final SkillStatsStore skillStatsStore;
     /** 个人偏好（目前只取「自动提炼记忆」开关，见 memoryConfig）。 */
-    private final com.wenqu.ai.service.OrgService orgService;
-    private final com.wenqu.ai.agent.subagent.SubAgentConsultService consultService;
-    private final com.wenqu.ai.agent.context.CitationIntegrityService citations;
+    private final OrgService orgService;
+    private final SubAgentConsultService consultService;
+    private final CitationIntegrityService citations;
     /** 全局 Redis 连接（与缓存/配置广播同一套 spring.data.redis）；框架状态存储只在其上换 key 前缀 */
     private final RedisProperties redisProperties;
     /** 问答台账（看板、坏例、未命中问题都吃这张表）——分派换运行时不该把它换成只有一半流量。 */
-    private final com.wenqu.ai.service.QaLogService qaLog;
+    private final QaLogService qaLog;
     /** 收尾持久化（消息落库 + 问答台账）：两件事同一次调用，判据只在一处。 */
-    private final com.wenqu.ai.agent.chat.TurnPersister persister;
+    private final TurnPersister persister;
     /**
      * 框架模型出口的用量台账：主对话/子智能体/记忆提炼/上下文压缩都经 {@link MeteredModel} 记一行。
      * <p>原记账出口（{@code DynamicOpenAiChatModel}）只覆盖 Spring AI 侧，
      * 框架调用一笔都没进 {@code c_ai_usage_log}；不补这一层，记忆与压缩的成本完全不可见。
      */
-    private final com.wenqu.ai.service.UsageLedgerService usageLedger;
+    private final UsageLedgerService usageLedger;
     /**
      * @ 文档提及的正文来源（文档表不存全文，解析产物就是知识块，按 chunkIndex 拼回）。
      * 注入是「@ 了就必须真的给」，取不到要如实说明而不是让模型对着空话硬编（见 docMentionText）。
      */
-    private final com.wenqu.ai.mapper.KnowledgeMapper knowledgeMapper;
+    private final KnowledgeMapper knowledgeMapper;
     /** @ 文档提及的生效态校验（解析中/失败/弃用的文档不给正文，只给一句如实的说明） */
-    private final com.wenqu.ai.mapper.AiDocumentMapper documentMapper;
+    private final AiDocumentMapper documentMapper;
 
     /**
      * 目标模式：状态机/续跑/收尾（问渠侧全部「目标」逻辑，见 GoalService 类注释）。
      * <p>形状对齐 DSH：一个目标跨轮自动推进，助手自报完成即停；没有验收标准与人工确认。
      */
-    private final com.wenqu.ai.service.GoalService goalService;
+    private final GoalService goalService;
 
     /**
      * 轮次与目标的站内通知产生方（「跑完了 / 没跑成 / 在等人拍板」）。
      * <p>它是旁路：内部全捕获，写不进去不影响这一轮收口。归属在这里必须靠会话行，
      * 不能拿 {@code cmd.getUserId()}——续跑重建命令时那一位可能是字面量 {@code guest}。
      */
-    private final com.wenqu.ai.service.TurnNotifyService turnNotify;
+    private final TurnNotifyService turnNotify;
     /** 一轮的收尾：落库、done 帧、台账、目标终拍、webhook */
     private AgentxTurnFinisher finisher;
     /** 跟着一轮跑到收尾 */
@@ -265,10 +289,10 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     private AgentxToolGuard toolGuard;
     private AgentxFailLoud failLoudHandler;
     /** 智能体轮终 webhook 出站（对外能力第二批，旁路）：配置了回调地址的智能体每轮结束推送结果 */
-    private final com.wenqu.ai.service.webhook.AgentWebhookService agentWebhookService;
+    private final AgentWebhookService agentWebhookService;
 
     /** 运行总线：后台续跑轮要登记上去，前端才能按 deep_turn 帧自动接流 */
-    private final com.wenqu.ai.service.ChatRunBus chatRunBus;
+    private final ChatRunBus chatRunBus;
 
     /**
      * 此刻有后台目标续跑轮在飞的「会话|轮」。

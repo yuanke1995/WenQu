@@ -7,6 +7,7 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.agent.runcode.RunCodeService;
 
 /**
  * 沙盒工具（Function Calling）：让模型在隔离容器里真正执行命令、读写文件。
@@ -84,7 +85,7 @@ public class SandboxTools {
 
     private final SandboxService sandboxService;
     private final ArtifactService artifactService;
-    private final com.wenqu.ai.agent.runcode.RunCodeService runCodeService;
+    private final RunCodeService runCodeService;
 
     public SandboxTools(SandboxService sandboxService, ArtifactService artifactService,
                         com.wenqu.ai.agent.runcode.RunCodeService runCodeService) {

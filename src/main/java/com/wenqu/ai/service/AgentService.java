@@ -32,6 +32,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.mapper.AgentBindingMapper;
+import com.wenqu.ai.service.httptool.HttpToolService;
+import com.wenqu.ai.agent.tool.ToolRegistry;
+import com.wenqu.ai.service.workflowtool.WorkflowToolService;
 
 /**
  * 智能体配置服务（模型/知识库/工具/提示词）。
@@ -104,13 +108,13 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     private final ResourceVisibilityService resourceVisibilityService;
     private final RoleService roleService;
     /** 工具注册中心：保存工具黑名单时逐个核对名字真存在（认不出直接拒，与权限档位码同口径） */
-    private final com.wenqu.ai.agent.tool.ToolRegistry toolRegistry;
+    private final ToolRegistry toolRegistry;
     /** HTTP 工具集：保存期归一化/凭据加密、回显脱敏（v1 对外能力第一批） */
-    private final com.wenqu.ai.service.httptool.HttpToolService httpToolService;
+    private final HttpToolService httpToolService;
     /** 工作流工具集：保存期归一化（v2 对外能力第二批——工作流当工具） */
-    private final com.wenqu.ai.service.workflowtool.WorkflowToolService workflowToolService;
+    private final WorkflowToolService workflowToolService;
     /** 配置加密（JWE）：轮终回调签名密钥落库前加密（v2 对外能力第二批——webhook 出站） */
-    private final com.wenqu.ai.service.ConfigCryptoService cryptoService;
+    private final ConfigCryptoService cryptoService;
     /** 能力绑定门面：双写与切读（c_ai_agent 能力列 → c_ai_agent_binding） */
     private final AgentBindingService agentBindingService;
     /** 配置版本管理（白名单/快照/diff/回滚的唯一出口） */
@@ -118,7 +122,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     /** 请求体 → 实体/列 的字段映射（三态与空串语义的写入口） */
     private final AgentFieldMapper fieldMapper;
     /** 绑定表删除（智能体删除时清孤儿行） */
-    private final com.wenqu.ai.mapper.AgentBindingMapper bindingMapper;
+    private final AgentBindingMapper bindingMapper;
 
     /**
      * 启动时按租户维护内置「问渠」智能体：多于一个时保留「默认优先、创建最早」的一条，

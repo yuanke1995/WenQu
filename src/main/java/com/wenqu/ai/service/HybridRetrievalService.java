@@ -24,6 +24,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.mapper.KnowledgeChildMapper;
+import com.wenqu.ai.mapper.KnowledgeQaMapper;
 
 /**
  * 混合检索：向量召回 + MySQL 关键词召回 并行执行 → 按 knowledgeId 合并去重 → 加权排序
@@ -55,8 +57,8 @@ public class HybridRetrievalService {
     private final KbVectorStoreRegistry kbVectorStores;
     private final KnowledgeMapper knowledgeMapper;
     /** 附加索引命中解析：向量命中的 id 不是知识块 id 时，经 QA 问法表 / 子块表解析回来源块 */
-    private final com.wenqu.ai.mapper.KnowledgeQaMapper knowledgeQaMapper;
-    private final com.wenqu.ai.mapper.KnowledgeChildMapper knowledgeChildMapper;
+    private final KnowledgeQaMapper knowledgeQaMapper;
+    private final KnowledgeChildMapper knowledgeChildMapper;
     private final KeywordExtractor keywordExtractor;
     private final ConfigService configService;
     private final KeywordIndexService keywordIndexService;

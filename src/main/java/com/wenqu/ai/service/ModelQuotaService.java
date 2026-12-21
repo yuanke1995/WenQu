@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.mapper.ProviderMapper;
 
 /**
  * 模型额度状态登记与通知：把 {@link ModelQuotaGuard} 的识别结果落到「用户看得见的地方」。
@@ -39,7 +40,7 @@ import java.util.Map;
 @Service
 public class ModelQuotaService {
 
-    private final com.wenqu.ai.mapper.ProviderMapper providerMapper;
+    private final ProviderMapper providerMapper;
     private final NotificationService notificationService;
     private final ModelReferenceScanner referenceScanner;
 

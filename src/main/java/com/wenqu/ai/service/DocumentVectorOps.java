@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 
 /**
  * 向量写入与生命周期：单块向量化、按库重嵌入/重建、跨库迁移、附加索引（QA/子块）向量同步。
@@ -37,7 +38,7 @@ public class DocumentVectorOps {
 
     private final AiDocumentMapper documentMapper;
     private final KnowledgeMapper knowledgeMapper;
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper kbMapper;
+    private final KnowledgeBaseMapper kbMapper;
     private final KbVectorStoreRegistry kbVectorStores;
     private final DocumentAclTags documentAclTags;
     private final QaIndexService qaIndexService;

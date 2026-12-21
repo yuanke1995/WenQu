@@ -1,7 +1,6 @@
 package com.wenqu.ai.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.AuthService;
@@ -13,6 +12,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.service.ApiKeyService;
+import com.wenqu.ai.service.OnlinePresenceService;
+import com.wenqu.ai.service.ServiceAccountService;
+import com.wenqu.ai.service.UserRoleService;
 
 /**
  * 请求入口解析当前用户身份并装载到 {@link RequestUser}（ThreadLocal）。
@@ -51,10 +54,10 @@ public class UserContextInterceptor implements HandlerInterceptor {
 
     private final UserMapper userMapper;
     private final AuthService authService;
-    private final com.wenqu.ai.service.UserRoleService userRoleService;
-    private final com.wenqu.ai.service.ApiKeyService apiKeyService;
-    private final com.wenqu.ai.service.ServiceAccountService serviceAccountService;
-    private final com.wenqu.ai.service.OnlinePresenceService presenceService;
+    private final UserRoleService userRoleService;
+    private final ApiKeyService apiKeyService;
+    private final ServiceAccountService serviceAccountService;
+    private final OnlinePresenceService presenceService;
     private final ObjectMapper objectMapper;
 
     public UserContextInterceptor(UserMapper userMapper, AuthService authService,
@@ -163,7 +166,8 @@ public class UserContextInterceptor implements HandlerInterceptor {
             if (rec != null) {
                 String actAs = rec.getActAsUid();
                 if (actAs == null || actAs.isBlank()) {
-                    return reject(response, "该 API Key 未设「代表账号」，不能用于问答链路：在 API Key 管理里指定一个专用账号");
+                    return AuthErrorResponder.reject(response, objectMapper,
+                            "该 API Key 未设「代表账号」，不能用于问答链路：在 API Key 管理里指定一个专用账号");
                 }
                 User u = safeLoad(actAs);
                 if (u == null || (u.getStatus() != null && u.getStatus() == 0)) {
@@ -242,33 +246,9 @@ public class UserContextInterceptor implements HandlerInterceptor {
         return t.isEmpty() ? null : t;
     }
 
-    /**
-     * 401 出口：v1 命名空间必须回 OpenAI 形状的错误体。
-     * <p>身份解析比访问控制更早，这里过去固定写平台包络，导致「Key 无效 / 代表账号异常」这类
-     * 接入期最常见的 401 在 v1 端点上形状与契约不符——SDK 按 {error:{...}} 解析会读空。
-     * 判据与 SecurityConfig.accessErrorJson、GlobalExceptionHandler.error 同源（路径前缀），
-     * 并在 v1 文案里补上「去哪签 Key、怎么自检」，让集成方不用翻文档就能自己修。</p>
-     */
+
     private boolean reject(HttpServletResponse response, String msg) throws Exception {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.setContentType("application/json;charset=UTF-8");
-        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        HttpServletRequest req = attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra
-                ? sra.getRequest() : null;
-        String path = req == null ? "" : req.getRequestURI().substring(req.getContextPath().length());
-        if (!path.startsWith(com.wenqu.ai.openapi.OpenApiRegistry.PREFIX)) {
-            response.getWriter().write(objectMapper.writeValueAsString(ResultJson.error(401, msg)));
-            return false;
-        }
-        Map<String, Object> err = new java.util.LinkedHashMap<>();
-        err.put("message", msg + "；v1 端点需 X-Api-Key 或 Authorization: Bearer sk-…，"
-                + "可在「个人设置 → API 密钥」签发，并用 GET "
-                + com.wenqu.ai.openapi.OpenApiRegistry.PREFIX + "me 自检");
-        err.put("type", "authentication_error");
-        err.put("code", "authentication_error");
-        String rid = com.wenqu.ai.openapi.RequestIdFilter.current();
-        err.put("request_id", rid == null ? "" : rid);
-        response.getWriter().write(objectMapper.writeValueAsString(Map.of("error", err)));
-        return false;
+        return AuthErrorResponder.reject(response, objectMapper, msg);
     }
+
 }

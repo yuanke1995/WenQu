@@ -22,6 +22,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.wenqu.ai.mapper.AgentShareMapper;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
+import com.wenqu.ai.mapper.ScheduledJobMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.mapper.WorkflowMapper;
 
 /**
  * 引用批量替换：把「停用后仍有 N 处在用它的模型」从 N 次跳页压成 1 次操作。
@@ -48,12 +54,12 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ProviderReferenceReplaceService {
 
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper kbMapper;
-    private final com.wenqu.ai.mapper.AiDocumentMapper documentMapper;
-    private final com.wenqu.ai.mapper.ScheduledJobMapper scheduledJobMapper;
-    private final com.wenqu.ai.mapper.WorkflowMapper workflowMapper;
-    private final com.wenqu.ai.mapper.UserMapper userMapper;
-    private final com.wenqu.ai.mapper.AgentShareMapper agentShareMapper;
+    private final KnowledgeBaseMapper kbMapper;
+    private final AiDocumentMapper documentMapper;
+    private final ScheduledJobMapper scheduledJobMapper;
+    private final WorkflowMapper workflowMapper;
+    private final UserMapper userMapper;
+    private final AgentShareMapper agentShareMapper;
     private final ModelRegistryService registry;
     private final ModelReferenceScanner scanner;
 

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import com.wenqu.ai.service.ProjectTurnChangesService;
 
 /**
  * 一轮里产生了哪些文件改动、每个文件改了什么。
@@ -29,7 +30,7 @@ import java.util.Map;
 public class ChatTurnChangesController {
 
     /** 每轮文件改动：逐文件差异按需取（内容由本机执行器现算，服务端不留缓存） */
-    private final com.wenqu.ai.service.ProjectTurnChangesService turnChanges;
+    private final ProjectTurnChangesService turnChanges;
 
     @Operation(summary = "取一轮里某个文件的改动差异",
             description = "按消息与文件下标取该文件的 unified diff；内容由本机执行器现算，服务端不留缓存。"

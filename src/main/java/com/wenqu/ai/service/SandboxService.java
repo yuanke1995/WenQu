@@ -36,6 +36,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import com.wenqu.ai.executor.ExecutorRegistry;
 
 /**
  * 沙盒生命周期与 backend 装配（本工程特有的那一层薄壳）。
@@ -221,7 +222,7 @@ public class SandboxService {
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private final ProvisionerSandboxProvider provider;
-    private final com.wenqu.ai.executor.ExecutorRegistry executorRegistry;
+    private final ExecutorRegistry executorRegistry;
     /** 工作区解析：决定沙盒作用域与 workdir（无工作区时退回会话级，行为不变） */
     private final ProjectService projectService;
     /** 隐式会话的工作区后端：本机执行器目录 / 云端沙盒（离线兜底） */

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import com.wenqu.ai.startup.RbacSeedRunner;
 
 /**
  * 租户注册与归属。
@@ -42,7 +43,7 @@ public class TenantService {
     private final TenantMapper tenantMapper;
     private final UserMapper userMapper;
     private final AuditService audit;
-    private final com.wenqu.ai.startup.RbacSeedRunner rbacSeedRunner;
+    private final RbacSeedRunner rbacSeedRunner;
 
     private record Cached(String tenantId, long expireAt) {
     }

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import com.wenqu.ai.mapper.ProjectItemMapper;
 
 /**
  * 工作区容器（{@code c_ai_project}）的服务层。
@@ -47,7 +48,7 @@ public class ProjectService {
     /** 工作区源文件夹（本机目录）：工作区 = 一台本机上的一个或多个真实目录。 */
     private final ProjectRootMapper projectRootMapper;
     /** 工作区事项清单：删工作区时随工作区清理（没有独立入口，留孤儿行只会占库） */
-    private final com.wenqu.ai.mapper.ProjectItemMapper projectItemMapper;
+    private final ProjectItemMapper projectItemMapper;
     /**
      * 归档联动停用/恢复定时任务。
      * <p>必须惰性取：{@code ScheduledJobService} 的构造器依赖本类（校验任务的工作区归属），

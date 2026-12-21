@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.regex.Pattern;
+import com.wenqu.ai.mapper.IdentityProviderMapper;
 
 /**
  * 外部账号落位：把「外部身份（OIDC sub / SAML NameID / …）」落到本地账号，OIDC 与 SAML
@@ -35,7 +36,7 @@ public class ExternalUserService {
     private final AuditService audit;
 
 
-    private final com.wenqu.ai.mapper.IdentityProviderMapper providerMapper;
+    private final IdentityProviderMapper providerMapper;
     private final UserMapper userMapper;
     private final DepartmentMapper departmentMapper;
     private final OrgService orgService;

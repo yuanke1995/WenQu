@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import com.wenqu.ai.service.SandboxService;
 
 /**
  * 问渠的技能仓库（含用户自装技能）——两路合并交给框架。
@@ -59,7 +60,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
     /** 用户自装技能仓库（uid 级宿主目录，可读写）。 */
     private final UserSkillStore userSkillStore;
     /** 沙盒工作区那一路的读通道。 */
-    private final com.wenqu.ai.service.SandboxService sandboxService;
+    private final SandboxService sandboxService;
 
     public WenquSkillRepository(
             com.wenqu.ai.service.SandboxService sandboxService,

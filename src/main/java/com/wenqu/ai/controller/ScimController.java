@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.service.TenantService;
 
 /**
  * SCIM 2.0 入站端点（RFC 7644，供 Entra/Okta 等 IdP 推送用户与组）。
@@ -48,7 +49,7 @@ public class ScimController {
 
     private final ScimService scimService;
     /** 租户启停判据：认证源所属租户被停用 ⇒ 整条 SCIM 通道 403（见 {@code handleStatus}） */
-    private final com.wenqu.ai.service.TenantService tenantService;
+    private final TenantService tenantService;
 
     // ==================== 发现端点 ====================
 

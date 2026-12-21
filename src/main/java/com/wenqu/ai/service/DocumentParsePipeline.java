@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 
 /**
  * 文档解析执行链路：解析 → 分块 → diff 式增量重建 → 向量化 → 附加索引（QA/子块）→ 版本快照 → 收口。
@@ -49,7 +50,7 @@ public class DocumentParsePipeline {
     private final AiDocumentMapper documentMapper;
     private final KnowledgeMapper knowledgeMapper;
     private final DocumentMetaCache documentMetaCache;
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper kbMapper;
+    private final KnowledgeBaseMapper kbMapper;
     private final DocumentParseState parseState;
     private final ConfigService configService;
     private final AppProperties properties;

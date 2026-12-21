@@ -40,6 +40,21 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
+import com.wenqu.ai.service.webhook.AgentWebhookService;
+import com.wenqu.ai.service.AuditService;
+import com.wenqu.ai.service.ChatUploadService;
+import com.wenqu.ai.service.DashboardService;
+import com.wenqu.ai.agentx.JournalRotation;
+import com.wenqu.ai.service.MarketService;
+import com.wenqu.ai.service.NotificationService;
+import com.wenqu.ai.service.OpsCheckupService;
+import com.wenqu.ai.startup.OrphanTurnRunner;
+import com.wenqu.ai.service.ParseQueueService;
+import com.wenqu.ai.service.RetrievalEvalRunService;
+import com.wenqu.ai.service.SessionEventService;
+import com.wenqu.ai.agentx.SessionLogArchive;
+import com.wenqu.ai.service.ToolSpillService;
+import com.wenqu.ai.service.TraceService;
 
 /**
  * 定时任务调度中心（工作区所有周期任务的统一注册与触发入口，新增定时任务在本类 start() 里加一行）。
@@ -101,39 +116,39 @@ public class ScheduleCenter {
 
     private final List<PeriodicTask> tasks = new ArrayList<>();
     private final ConfigService configService;
-    private final com.wenqu.ai.service.AuditService auditService;
+    private final AuditService auditService;
     private final ConfigSchemaService configSchemaService;
     private final UserImageService userImageService;
-    private final com.wenqu.ai.service.RetrievalEvalRunService retrievalEvalRunService;
+    private final RetrievalEvalRunService retrievalEvalRunService;
     private final RetrievalEvalGovernanceService retrievalEvalGovernanceService;
     private final SessionService sessionService;
     private final ArtifactService artifactService;
     /** 会话事件账本的超期清理（挂在「过期会话/消息清理」同一周期上） */
-    private final com.wenqu.ai.service.SessionEventService sessionEventService;
+    private final SessionEventService sessionEventService;
     private final ScheduledJobService scheduledJobService;
     private final SandboxService sandboxService;
     private final DocumentService documentService;
     private final WorkflowService workflowService;
-    private final com.wenqu.ai.service.TraceService traceService;
-    private final com.wenqu.ai.service.ParseQueueService parseQueueService;
-    private final com.wenqu.ai.service.ChatUploadService chatUploadService;
+    private final TraceService traceService;
+    private final ParseQueueService parseQueueService;
+    private final ChatUploadService chatUploadService;
     /** 工具大输出外溢原文的超期清理（磁盘侧文件，与聊天附件同一棵 data 目录树） */
-    private final com.wenqu.ai.service.ToolSpillService toolSpillService;
-    private final com.wenqu.ai.service.NotificationService notificationService;
+    private final ToolSpillService toolSpillService;
+    private final NotificationService notificationService;
     /** 框架会话事件日志归档的超期清理（文件在归档目录，与产物/外溢原文同一口径） */
-    private final com.wenqu.ai.agentx.SessionLogArchive sessionLogArchive;
+    private final SessionLogArchive sessionLogArchive;
     /** 会话事件日志换代：搬走的旧代次落在 rotated/ 下，不清理就随轮转次数无限增长。 */
-    private final com.wenqu.ai.agentx.JournalRotation journalRotation;
+    private final JournalRotation journalRotation;
     /** 进程中断后没人跑完的轮（孤儿轮）扫回来接续 */
-    private final com.wenqu.ai.startup.OrphanTurnRunner orphanTurnRunner;
+    private final OrphanTurnRunner orphanTurnRunner;
     private final ScheduleRunLogMapper scheduleRunLogMapper;
     /** 系统巡检：自动体检 + 历史报告清理（报告落库后由这里驱动） */
-    private final com.wenqu.ai.service.OpsCheckupService opsCheckupService;
-    private final com.wenqu.ai.service.webhook.AgentWebhookService agentWebhookService;
+    private final OpsCheckupService opsCheckupService;
+    private final AgentWebhookService agentWebhookService;
     /** 数据看板：阈值告警与周报（P2 运营增强，只读聚合 + 站内通知） */
-    private final com.wenqu.ai.service.DashboardService dashboardService;
+    private final DashboardService dashboardService;
     /** 市场安装流水清理（固定保留 180 天） */
-    private final com.wenqu.ai.service.MarketService marketService;
+    private final MarketService marketService;
 
     /** 仅负责计时（daemon，随 JVM 退出），任务体都在 ThreadPoolManager 里跑 */
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {

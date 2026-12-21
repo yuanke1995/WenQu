@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.wenqu.ai.service.ChatAttachmentService;
+import com.wenqu.ai.service.UserImageService;
 
 /**
  * 轮次控制与存活：一条问答轮从「占住会话」到「通道收摊」
@@ -43,9 +45,9 @@ public class ChatRunRuntime {
     private final SessionService sessionService;
     private final TurnStateStore turnStateStore;
     /** 插话带图：交付用内存 data URL，收下之后才落盘拿回显 URL（拒收不留孤儿文件）。 */
-    private final com.wenqu.ai.service.UserImageService userImages;
+    private final UserImageService userImages;
     /** 插话带附件：按 fileId 现读现抽正文，随这句话一起写进本轮上下文（与本轮提问同一注入口径）。 */
-    private final com.wenqu.ai.service.ChatAttachmentService chatAttachments;
+    private final ChatAttachmentService chatAttachments;
 
     public ChatRunRuntime(ConfigService configService,
                           ChatRunBus chatRunBus,

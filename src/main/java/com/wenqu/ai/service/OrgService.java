@@ -31,6 +31,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import com.wenqu.ai.memory.MemoryService;
+import com.wenqu.ai.mapper.UserRoleMapper;
 
 /**
  * 组织管理：部门与用户的增删改查（供「成员管理」页与「共享范围」选择器使用）。
@@ -60,10 +62,10 @@ public class OrgService {
     /** 在途邀请数（成员概览条用）——邀请的「还能用」口径由它单点定义 */
     private final TenantInviteService tenantInviteService;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
-    private final com.wenqu.ai.mapper.UserRoleMapper userRoleMapper;
+    private final UserRoleMapper userRoleMapper;
     private final AppProperties properties;
     /** 账号删除时一并清理个人记忆文件（MEMORY.md + 日账）；不清理会在磁盘上留下无主数据。 */
-    private final com.wenqu.ai.memory.MemoryService memoryService;
+    private final MemoryService memoryService;
 
     /** 上传头像 URL 前缀（与 ImageWebConfig 资源映射、前端渲染口径一致） */
     private static final String AVATAR_URL_PREFIX = "/ai/images/avatar/";

@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.executor.ExecutorService;
 
 /**
  * 一条会话的<b>后台进程</b>：本机执行器上的与服务器沙盒里的，合成一张清单。
@@ -49,7 +50,7 @@ public class SessionProcService {
     private final SandboxProcService sandboxProcService;
     private final ConfigService configService;
     private final ExecutorRegistry executorRegistry;
-    private final com.wenqu.ai.executor.ExecutorService executorService;
+    private final ExecutorService executorService;
 
     /**
      * 本会话两个来源的后台进程清单。

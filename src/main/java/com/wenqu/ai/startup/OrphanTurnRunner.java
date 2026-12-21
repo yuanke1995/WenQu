@@ -3,10 +3,8 @@ package com.wenqu.ai.startup;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Message;
-import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -16,8 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
-import com.wenqu.ai.model.AgentShare;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.ChatRunBus;
+import com.wenqu.ai.service.ConfigService;
 
 /**
  * 孤儿轮接续：把「发出去了、却没有任何人在跑」的那一轮重新跟到收尾。
@@ -55,13 +54,12 @@ public class OrphanTurnRunner {
     private static final int BATCH = 20;
 
     private final MessageMapper messageMapper;
-    private final SessionMapper sessionMapper;
     private final ToolApprovalMapper approvalMapper;
-    private final com.wenqu.ai.mapper.AgentShareMapper shareMapper;
+    private final OrphanOwnerResolver ownerResolver;
     private final FrameworkSessions sessions;
-    private final com.wenqu.ai.service.ConfigService configService;
+    private final ConfigService configService;
     /** 运行总线：用来区分「真孤儿」与「还活着的轮」（见 {@link #sweep()}） */
-    private final com.wenqu.ai.service.ChatRunBus chatRunBus;
+    private final ChatRunBus chatRunBus;
 
     /**
      * 最近一次扫描的结果（系统巡检读它）。
@@ -73,15 +71,12 @@ public class OrphanTurnRunner {
     private volatile int lastTaken;
     private volatile String lastError = "";
 
-    public OrphanTurnRunner(MessageMapper messageMapper, SessionMapper sessionMapper,
-                            ToolApprovalMapper approvalMapper, com.wenqu.ai.mapper.AgentShareMapper shareMapper,
-                            FrameworkSessions sessions,
-                            com.wenqu.ai.service.ConfigService configService,
-                            com.wenqu.ai.service.ChatRunBus chatRunBus) {
+    public OrphanTurnRunner(MessageMapper messageMapper, ToolApprovalMapper approvalMapper,
+                            OrphanOwnerResolver ownerResolver, FrameworkSessions sessions,
+                            ConfigService configService, ChatRunBus chatRunBus) {
         this.messageMapper = messageMapper;
-        this.sessionMapper = sessionMapper;
         this.approvalMapper = approvalMapper;
-        this.shareMapper = shareMapper;
+        this.ownerResolver = ownerResolver;
         this.sessions = sessions;
         this.configService = configService;
         this.chatRunBus = chatRunBus;
@@ -133,7 +128,7 @@ public class OrphanTurnRunner {
                 continue;
             }
             try {
-                Owner owner = ownerOf(ask.getSessionId());
+                OrphanOwnerResolver.Owner owner = ownerResolver.resolve(ask.getSessionId());
                 if (owner == null || owner.uid() == null || owner.uid().isBlank()) {
                     lastError = "会话归属解析不出（访客会话没有作答方记录？）";
                     log.warn("[RECOVER] 接不动：会话归属解析不出 session={} turn={}",
@@ -209,33 +204,5 @@ public class OrphanTurnRunner {
             out.add(e.getValue());
         }
         return out;
-    }
-
-    /**
-     * 这一轮当时是以谁的身份跑的、是不是访客轮。
-     * <p>访客会话的行归属是 {@code share-visitor:<id>}——那是<b>接流</b>归属用的（别人拿到同一个 token
-     * 也接不走不属于自己的会话）；而那一轮的检索可见性与默认模型按<b>发布者</b>装载。接续必须按后者去解析
-     * 模型，否则解不出来、引擎一声不响地不接。
-     * <p>访客标记要一起带上：漏了它，接出来的那一轮挂的工具面会比原来那一轮宽（沙盒/联网/MCP 都给了访客）。
-     */
-    private Owner ownerOf(String sessionId) {
-        Session s = sessionMapper.selectOne(new LambdaQueryWrapper<Session>()
-                .select(Session::getUserId, Session::getAgentId).eq(Session::getId, sessionId));
-        if (s == null){ return null; }
-        String uid = s.getUserId();
-        if (uid == null || !uid.startsWith(com.wenqu.ai.service.AgentShareService.VISITOR_UID_PREFIX)) {
-            return new Owner(uid, null);
-        }
-        if (s.getAgentId() == null || s.getAgentId().isBlank()){ return null; }
-        AgentShare share = shareMapper.selectOne(new LambdaQueryWrapper<AgentShare>()
-                .select(AgentShare::getCreatedBy)
-                .eq(AgentShare::getAgentId, s.getAgentId())
-                .last("LIMIT 1"));
-        if (share == null || share.getCreatedBy() == null || share.getCreatedBy().isBlank()){ return null; }
-        return new Owner(share.getCreatedBy(), uid);
-    }
-
-    /** 会话的运行身份：以谁的名义跑（uid）+ 原本是不是访客轮（guestUid，非访客为 null）。 */
-    private record Owner(String uid, String guestUid) {
     }
 }

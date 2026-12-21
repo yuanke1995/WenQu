@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.mapper.SessionMapper;
 
 /**
  * 定时执行智能体：用户自建的计划任务，到点后用「智能体 + 提示词」跑一次完整问答。
@@ -113,7 +114,7 @@ public class ScheduledJobService {
     private final PlatformAgentLookup platformAgentLookup;
     /** 工作区：任务挂到工作区上时，结果会话要落进该工作区（校验归属也在这里） */
     private final ProjectService projectService;
-    private final com.wenqu.ai.mapper.SessionMapper sessionMapper;
+    private final SessionMapper sessionMapper;
     /** 站内通知：定时任务终态（完成/失败）通知归属人。旁路语义，create 内部已全捕获 */
     private final NotificationService notificationService;
     /** 正在执行的任务 id（防同一任务上轮未跑完又被触发；单实例内有效） */

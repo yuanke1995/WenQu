@@ -58,6 +58,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.mapper.AiDocumentMapper;
 
 /**
  * 智能体评测编排：套件/用例 CRUD、会话采样、运行启动与闸门、门禁状态、运行对比、保存前检查。
@@ -85,7 +86,7 @@ public class AgentEvalService {
     private final MessageMapper messageMapper;
     private final QaFeedbackMapper feedbackMapper;
     private final KnowledgeMapper knowledgeMapper;
-    private final com.wenqu.ai.mapper.AiDocumentMapper documentMapper;
+    private final AiDocumentMapper documentMapper;
 
     public AgentEvalService(AgentEvalSuiteMapper suiteMapper, AgentEvalCaseMapper caseMapper,
                             AgentEvalRunMapper runMapper, AgentEvalResultMapper resultMapper,

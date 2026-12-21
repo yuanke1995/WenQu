@@ -18,6 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.service.SessionEventService;
 
 /**
  * 子智能体分支的簿记：派一支、收一支的回报、
@@ -45,9 +48,9 @@ public class SubAgentBranchRuntime {
     private final ArtifactService artifactService;
     private final DocumentMetaCache documentMetaCache;
     private final ChatRunRuntime runtime;
-    private final com.wenqu.ai.agentx.FrameworkSessions frameworkSessions;
-    private final com.wenqu.ai.agent.hitl.HitlDecisionService hitl;
-    private final com.wenqu.ai.service.SessionEventService sessionEventService;
+    private final FrameworkSessions frameworkSessions;
+    private final HitlDecisionService hitl;
+    private final SessionEventService sessionEventService;
 
     /** 运行视角：随账本落库的关键帧类型。tool_output 只直播不落库——终态工具卡已带 result。 */
     private static final Set<String> RUN_FRAME_TYPES = Set.of(

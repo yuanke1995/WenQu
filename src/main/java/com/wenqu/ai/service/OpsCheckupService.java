@@ -33,6 +33,9 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.startup.OrphanTurnRunner;
+import com.wenqu.ai.agent.tool.ToolRegistry;
 
 /**
  * 系统巡检（运维保障）：一键把「这套平台现在还能不能正常服务」摸一遍，出一份入审计的报告。
@@ -63,9 +66,9 @@ public class OpsCheckupService {
     private final AuditService audit;
     private final KeywordIndexService keywordIndex;
     private final AppProperties properties;
-    private final com.wenqu.ai.agent.tool.ToolRegistry toolRegistry;
-    private final com.wenqu.ai.agentx.FrameworkSessions frameworkSessions;
-    private final com.wenqu.ai.startup.OrphanTurnRunner orphanTurns;
+    private final ToolRegistry toolRegistry;
+    private final FrameworkSessions frameworkSessions;
+    private final OrphanTurnRunner orphanTurns;
     private final OpsCheckupReportMapper reportMapper;
     private final ObjectMapper objectMapper;
     private final NotificationService notificationService;

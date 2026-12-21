@@ -27,6 +27,10 @@ import java.util.Map;
 import java.util.Set;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import java.util.function.Function;
+import com.wenqu.ai.mapper.SessionMapper;
+import com.wenqu.ai.mapper.ToolApprovalMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.skill.WenquSkillRepository;
 
 /**
  * 工作流执行引擎：DSL → StateGraph 的<b>唯一翻译层</b>（上游 API 变动只改这里）。
@@ -72,17 +76,17 @@ public class WorkflowEngine {
     private final HybridRetrievalService retrievalService;
     private final ConfigService configService;
     private final ModelRegistryService modelRegistryService;
-    private final com.wenqu.ai.mapper.UserMapper userMapper;
+    private final UserMapper userMapper;
     private final SandboxService sandboxService;
     private final AgentService agentService;
     private final ChatService chatService;
     private final SessionService sessionService;
     /** 工作区归属透传：运行期临时会话打上工作区（见 runGraph 的 ctx.projectId） */
-    private final com.wenqu.ai.mapper.SessionMapper sessionMapper;
-    private final com.wenqu.ai.mapper.ToolApprovalMapper toolApprovalMapper;
+    private final SessionMapper sessionMapper;
+    private final ToolApprovalMapper toolApprovalMapper;
     private final RerankService rerankService;
     /** 技能读取：走框架技能仓库，按当前 uid 解析可见技能。 */
-    private final com.wenqu.ai.skill.WenquSkillRepository skillRepository;
+    private final WenquSkillRepository skillRepository;
     private final McpClientService mcpClientService;
     private final CredentialService credentialService;
     /** 库级检索参数：重排模型按节点选中的库收敛（与问答工具同一口径） */

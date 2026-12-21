@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.agent.context.HistoryCompactionService;
 
 /**
  * 对话历史的只读摘要（存量会话分隔线展示）。
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "对话历史摘要", description = "存量会话的历史压缩摘要")
 public class ChatHistorySummaryController {
 
-    private final com.wenqu.ai.agent.context.HistoryCompactionService historyCompaction;
+    private final HistoryCompactionService historyCompaction;
     private final SessionService sessionService;
 
     @GetMapping("/session/{sessionId}/history-summary")

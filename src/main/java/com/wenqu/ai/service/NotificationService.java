@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import com.wenqu.ai.mapper.UserMapper;
 
 /**
  * 站内通知服务：异步事件终态的用户可感知面。
@@ -64,7 +65,7 @@ public class NotificationService {
     /** 管理员判定（eval.decline 这类平台级预警的收件人范围） */
     private final RoleService roleService;
     /** 用户表（createForAdmins 解析管理员级账号清单） */
-    private final com.wenqu.ai.mapper.UserMapper userMapper;
+    private final UserMapper userMapper;
     /** 多角色表服务（createForAdmins 按角色圈定收件人） */
     private final UserRoleService userRoleService;
     /** Web Push：一条<b>新</b>通知落库后推给本人已订阅的设备（旁路，失败只记日志） */

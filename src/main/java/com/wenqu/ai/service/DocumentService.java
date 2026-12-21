@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 
 /**
  * 文档管理服务
@@ -39,7 +40,7 @@ public class DocumentService {
 
 
     private final AiDocumentMapper documentMapper;
-    private final com.wenqu.ai.mapper.KnowledgeBaseMapper kbMapper;
+    private final KnowledgeBaseMapper kbMapper;
     private final AppProperties properties;
     private final DocumentMetaCache documentMetaCache;
 

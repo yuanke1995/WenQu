@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.mapper.UserMapper;
 
 /**
  * 知识库服务：文档的容器、检索的作用域、检索参数的归属。
@@ -51,9 +52,9 @@ public class KnowledgeBaseService {
     private final AgentMapper agentMapper;
     /** 能力绑定门面：知识库引用以绑定表为准 */
     private final AgentBindingService bindingService;
-    private final com.wenqu.ai.service.ModelRegistryService modelRegistryService;
+    private final ModelRegistryService modelRegistryService;
     /** 归属人查询（谁建归谁，原全局默认库已划转给第一个管理员）；仅依赖 Mapper，无循环依赖 */
-    private final com.wenqu.ai.mapper.UserMapper userMapper;
+    private final UserMapper userMapper;
     /** 向量索引注册中心：删库时级联清理本库向量索引与数据（否则留孤儿索引占内存） */
     private final KbVectorStoreRegistry kbVectorStores;
     /** 读全局配置（chunk/解析参数等）；GraphRAG 抽取模型回落库主个人默认聊天模型——见 userMapper */

@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Objects;
+import com.wenqu.ai.mapper.AiDocumentVersionMapper;
 
 /**
  * 文档回收站与物理清除：软删、恢复、彻底删除、按库级联清除。
@@ -31,7 +32,7 @@ public class DocumentRecycleService {
 
     private final AiDocumentMapper documentMapper;
     private final KnowledgeMapper knowledgeMapper;
-    private final com.wenqu.ai.mapper.AiDocumentVersionMapper versionMapper;
+    private final AiDocumentVersionMapper versionMapper;
     private final KnowledgeBaseMapper kbMapper;
     private final KeywordIndexService keywordIndexService;
     private final GraphRagService graphRagService;

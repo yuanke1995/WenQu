@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import com.wenqu.ai.mapper.AgentMapper;
 
 /**
  * 模型供应商注册中心：供应商（OpenAI 兼容网关档案）+ 模型库（按类型分类登记）的统一管理入口。
@@ -87,7 +88,7 @@ public class ModelRegistryService {
 
     private final ProviderMapper providerMapper;
     private final ModelInfoMapper modelMapper;
-    private final com.wenqu.ai.mapper.AgentMapper agentMapper;
+    private final AgentMapper agentMapper;
     private final ConfigService configService;
     private final ConfigCryptoService crypto;
     private final RedisUtil redisUtil;
