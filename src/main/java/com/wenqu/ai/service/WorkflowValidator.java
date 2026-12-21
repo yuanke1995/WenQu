@@ -50,46 +50,51 @@ public class WorkflowValidator {
     /** 校验全部通过返回空列表；否则每条问题一句（可多句） */
     public List<String> validate(WorkflowDsl dsl) {
         List<String> errors = new ArrayList<>();
-        if (dsl == null || dsl.getNodes() == null || dsl.getNodes().isEmpty()) {
-            errors.add("DSL 中没有任何节点");
-            return errors;
-        }
-        if (dsl.getNodes().size() > MAX_NODES) {
-            errors.add("节点数超过上限 " + MAX_NODES + "（当前 " + dsl.getNodes().size() + "）");
-            return errors;
-        }
+        if (isInvalidEnvelope(dsl, errors)){ return errors; }
         // ---- 节点：id 合法性 / 唯一性 / 类型注册表 ----
         Map<String, WorkflowDsl.Node> byId = new LinkedHashMap<>();
         Set<String> startIds = new LinkedHashSet<>();
         Set<String> endIds = new LinkedHashSet<>();
         for (WorkflowDsl.Node n : dsl.getNodes()) {
-            String where = "节点[" + safeRef(n) + "]";
-            if (n.getId() == null || n.getId().isBlank()) {
-                errors.add(where + " 缺少 id");
-                continue;
-            }
-            if (!NODE_ID.matcher(n.getId()).matches()) {
-                errors.add(where + " 的 id「" + n.getId() + "」只允许字母/数字/下划线/连字符（1~64 位）");
-                continue;
-            }
-            // __ 前缀是 StateGraph 的保留字（__START__/__END__）：带 __ 前缀的节点 addNode 能进、
-            // compile() 才被 Node.validate 拒绝且文案陈旧——在校验期就拦下并讲清原因（实测结论）
-            if (n.getId().startsWith("__")) {
-                errors.add(where + " 的 id「" + n.getId() + "」不能以 __ 开头（执行引擎保留前缀）");
-                continue;
-            }
-            if (byId.containsKey(n.getId())) {
-                errors.add("节点 id「" + n.getId() + "」重复");
-                continue;
-            }
-            if (n.getType() == null || !KNOWN_TYPES.contains(n.getType())) {
-                errors.add(where + " 类型「" + n.getType() + "」未注册（可用：" + String.join(", ", KNOWN_TYPES) + "）");
-                continue;
-            }
-            byId.put(n.getId(), n);
-            if ("start".equals(n.getType())){ startIds.add(n.getId()); }
-            if (END_TYPE.equals(n.getType())){ endIds.add(n.getId()); }
+            if (validateNodeShape(n, byId, errors)) { registerNode(n, byId, startIds, endIds); }
         }
+        validateSpecialNodes(dsl, startIds, endIds, errors);
+
+        // ---- 边：端点存在性 / 分支键对账 / 重复 ----
+        Set<String> edgeKeys = new HashSet<>();
+        List<WorkflowDsl.Edge> edges = edgesOf(dsl);
+        for (WorkflowDsl.Edge e : edges) {
+            validateEdge(e, byId, edgeKeys, errors);
+        }
+        // 路由节点专项：声明了分支但没有出边 → 显式报（否则运行到该节点会"无路可走"静默卡死）；
+        // approval 必须声明 approve/reject 两条分支；loop 必须声明 maxLoops（1~100）
+        validateRouterNodes(byId, edges, errors);
+
+        // ---- 图结构：从 start 可达 / 回跳规则（M3）：环允许存在，但每条回边必须源自 loop 节点 ----
+        String start = resolveStart(startIds);
+        validateGraphStructure(byId, edges, start, errors);
+
+        // ---- 变量引用：{{nodeId.key}} 的节点必须存在 ----
+        validateVarRefs(byId, errors);
+        return errors;
+    }
+
+    /** 空 DSL / 节点数超限：直接返回错误（短路后续校验）。 */
+    private static boolean isInvalidEnvelope(WorkflowDsl dsl, List<String> errors) {
+        if (dsl == null || dsl.getNodes() == null || dsl.getNodes().isEmpty()) {
+            errors.add("DSL 中没有任何节点");
+            return true;
+        }
+        if (dsl.getNodes().size() > MAX_NODES) {
+            errors.add("节点数超过上限 " + MAX_NODES + "（当前 " + dsl.getNodes().size() + "）");
+            return true;
+        }
+        return false;
+    }
+
+    /** 节点的 start/end 计数约束与连线数上限校验。 */
+    private static void validateSpecialNodes(WorkflowDsl dsl, Set<String> startIds,
+                                             Set<String> endIds, List<String> errors) {
         if (startIds.size() != 1) {
             errors.add("必须有且只有一个开始（start）节点（当前 " + startIds.size() + " 个）");
         }
@@ -99,95 +104,185 @@ public class WorkflowValidator {
         if (dsl.getEdges() != null && dsl.getEdges().size() > MAX_EDGES) {
             errors.add("连线数超过上限 " + MAX_EDGES + "（当前 " + dsl.getEdges().size() + "）");
         }
+    }
 
-        // ---- 边：端点存在性 / 分支键对账 / 重复 ----
-        Set<String> edgeKeys = new HashSet<>();
-        List<WorkflowDsl.Edge> edges = dsl.getEdges() == null ? List.of() : dsl.getEdges();
-        for (WorkflowDsl.Edge e : edges) {
-            String where = "连线[" + nz(e.getFrom()) + " → " + nz(e.getTo()) + "]";
-            if (e.getFrom() == null || e.getFrom().isBlank() || e.getTo() == null || e.getTo().isBlank()) {
-                errors.add(where + " 起点或终点为空");
-                continue;
-            }
-            if (!byId.containsKey(e.getFrom())) {
-                errors.add(where + " 起点节点「" + e.getFrom() + "」不存在");
-                continue;
-            }
-            if (!byId.containsKey(e.getTo())) {
-                errors.add(where + " 终点节点「" + e.getTo() + "」不存在");
-                continue;
-            }
-            boolean fromRouter = ROUTER_TYPES.contains(byId.get(e.getFrom()).getType());
-            if (fromRouter) {
-                if (e.getBranch() == null || e.getBranch().isBlank()) {
-                    errors.add(where + " 来自路由节点（条件/审核/循环），必须携带分支键（branch）");
-                } else if (!declaredBranches(byId.get(e.getFrom())).contains(e.getBranch())) {
-                    errors.add(where + " 的分支键「" + e.getBranch() + "」未在该节点 branches 里声明");
-                }
-            } else if (e.getBranch() != null && !e.getBranch().isBlank()) {
-                errors.add(where + " 只有条件类节点（condition/approval/loop）的出边才允许携带分支键");
-            }
-            if (!edgeKeys.add(e.getFrom() + ">" + e.getBranch() + ">" + e.getTo())) {
-                errors.add(where + " 重复连线");
-            }
-            // start 是虚拟入口 / end 是执行终点：它们的方向性由引擎翻译层依赖（start 出边改从
-            // StateGraph.START 出发、end 承接终止边），反向边在翻译层没有语义，结构期拦下讲清楚
-            if ("start".equals(byId.get(e.getTo()).getType())) {
-                errors.add(where + " 开始节点（start）不能作为连线的终点");
-            }
-            if (END_TYPE.equals(byId.get(e.getFrom()).getType())) {
-                errors.add(where + " 结束节点（end）不能作为连线的起点");
-            }
-        }
-        // 路由节点专项：声明了分支但没有出边 → 显式报（否则运行到该节点会"无路可走"静默卡死）；
-        // approval 必须声明 approve/reject 两条分支；loop 必须声明 maxLoops（1~100）
+    /** 合法节点入 byId 并归入 start/end 集合。 */
+    private static void registerNode(WorkflowDsl.Node n, Map<String, WorkflowDsl.Node> byId,
+                                     Set<String> startIds, Set<String> endIds) {
+        byId.put(n.getId(), n);
+        if ("start".equals(n.getType())){ startIds.add(n.getId()); }
+        if (END_TYPE.equals(n.getType())){ endIds.add(n.getId()); }
+    }
+
+    /** 取边列表（null 视为空列表）。 */
+    private static List<WorkflowDsl.Edge> edgesOf(WorkflowDsl dsl) {
+        return dsl.getEdges() == null ? List.of() : dsl.getEdges();
+    }
+
+    /** 唯一 start 节点 id；不唯一返回 null（不进行可达性/回边校验）。 */
+    private static String resolveStart(Set<String> startIds) {
+        return startIds.size() == 1 ? startIds.iterator().next() : null;
+    }
+
+    /** 逐路由节点做专项校验。 */
+    private static void validateRouterNodes(Map<String, WorkflowDsl.Node> byId,
+                                            List<WorkflowDsl.Edge> edges, List<String> errors) {
         for (WorkflowDsl.Node n : byId.values()) {
             if (!ROUTER_TYPES.contains(n.getType())){ continue; }
-            Set<String> declared = declaredBranches(n);
-            if (declared.isEmpty()) {
-                errors.add("路由节点「" + n.getId() + "」（" + n.getType() + "）未声明任何分支（config.branches）");
-                continue;
+            validateRouterNode(n, edges, errors);
+        }
+    }
+
+    /** 单节点 shape 校验：通过返回 true（可入 byId），失败把问题写入 errors 并返回 false。 */
+    private static boolean validateNodeShape(WorkflowDsl.Node n, Map<String, WorkflowDsl.Node> byId,
+                                             List<String> errors) {
+        String where = "节点[" + safeRef(n) + "]";
+        if (n.getId() == null || n.getId().isBlank()) {
+            errors.add(where + " 缺少 id");
+            return false;
+        }
+        if (!NODE_ID.matcher(n.getId()).matches()) {
+            errors.add(where + " 的 id「" + n.getId() + "」只允许字母/数字/下划线/连字符（1~64 位）");
+            return false;
+        }
+        // __ 前缀是 StateGraph 的保留字（__START__/__END__）：带 __ 前缀的节点 addNode 能进、
+        // compile() 才被 Node.validate 拒绝且文案陈旧——在校验期就拦下并讲清原因（实测结论）
+        if (n.getId().startsWith("__")) {
+            errors.add(where + " 的 id「" + n.getId() + "」不能以 __ 开头（执行引擎保留前缀）");
+            return false;
+        }
+        if (byId.containsKey(n.getId())) {
+            errors.add("节点 id「" + n.getId() + "」重复");
+            return false;
+        }
+        if (n.getType() == null || !KNOWN_TYPES.contains(n.getType())) {
+            errors.add(where + " 类型「" + n.getType() + "」未注册（可用：" + String.join(", ", KNOWN_TYPES) + "）");
+            return false;
+        }
+        return true;
+    }
+
+    /** 单条边的校验：端点存在性 / 分支键对账 / 重复 / start/end 方向约束。 */
+    private static void validateEdge(WorkflowDsl.Edge e, Map<String, WorkflowDsl.Node> byId,
+                                     Set<String> edgeKeys, List<String> errors) {
+        String where = "连线[" + nz(e.getFrom()) + " → " + nz(e.getTo()) + "]";
+        if (e.getFrom() == null || e.getFrom().isBlank() || e.getTo() == null || e.getTo().isBlank()) {
+            errors.add(where + " 起点或终点为空");
+            return;
+        }
+        if (!byId.containsKey(e.getFrom())) {
+            errors.add(where + " 起点节点「" + e.getFrom() + "」不存在");
+            return;
+        }
+        if (!byId.containsKey(e.getTo())) {
+            errors.add(where + " 终点节点「" + e.getTo() + "」不存在");
+            return;
+        }
+        validateEdgeBranch(e, byId, where, errors);
+        if (!edgeKeys.add(e.getFrom() + ">" + e.getBranch() + ">" + e.getTo())) {
+            errors.add(where + " 重复连线");
+        }
+        // start 是虚拟入口 / end 是执行终点：它们的方向性由引擎翻译层依赖（start 出边改从
+        // StateGraph.START 出发、end 承接终止边），反向边在翻译层没有语义，结构期拦下讲清楚
+        if ("start".equals(byId.get(e.getTo()).getType())) {
+            errors.add(where + " 开始节点（start）不能作为连线的终点");
+        }
+        if (END_TYPE.equals(byId.get(e.getFrom()).getType())) {
+            errors.add(where + " 结束节点（end）不能作为连线的起点");
+        }
+    }
+
+    /** 分支键对账：路由节点出边必须带已声明分支；非路由节点出边不得带分支键。 */
+    private static void validateEdgeBranch(WorkflowDsl.Edge e, Map<String, WorkflowDsl.Node> byId,
+                                           String where, List<String> errors) {
+        boolean fromRouter = ROUTER_TYPES.contains(byId.get(e.getFrom()).getType());
+        if (fromRouter) {
+            if (e.getBranch() == null || e.getBranch().isBlank()) {
+                errors.add(where + " 来自路由节点（条件/审核/循环），必须携带分支键（branch）");
+            } else if (!declaredBranches(byId.get(e.getFrom())).contains(e.getBranch())) {
+                errors.add(where + " 的分支键「" + e.getBranch() + "」未在该节点 branches 里声明");
             }
-            if ("approval".equals(n.getType())) {
-                if (!declared.contains("approve") || !declared.contains("reject")) {
-                    errors.add("审核节点「" + n.getId() + "」必须声明 approve 与 reject 两条分支（当前："
-                            + String.join("、", declared) + "）");
-                }
-            }
-            if ("loop".equals(n.getType())) {
-                Object ml = n.getConfig() == null ? null : n.getConfig().get("maxLoops");
-                if (!(ml instanceof Number num) || num.intValue() < 1 || num.intValue() > 100) {
-                    errors.add("循环节点「" + n.getId() + "」必须声明 maxLoops（1~100 的整数，防回跳失控）");
-                }
-            }
-            Set<String> wired = new HashSet<>();
-            for (WorkflowDsl.Edge e : edges) {
-                if (n.getId().equals(e.getFrom()) && e.getBranch() != null){ wired.add(e.getBranch()); }
-            }
-            for (String b : declared) {
-                if (!wired.contains(b)) {
-                    errors.add("路由节点「" + n.getId() + "」（" + n.getType() + "）的分支「" + b + "」声明了但没有连线");
-                }
+        } else if (e.getBranch() != null && !e.getBranch().isBlank()) {
+            errors.add(where + " 只有条件类节点（condition/approval/loop）的出边才允许携带分支键");
+        }
+    }
+
+    /** 路由节点专项校验：分支声明、approval 双分支、loop 的 maxLoops、声明分支必须连线。 */
+    private static void validateRouterNode(WorkflowDsl.Node n, List<WorkflowDsl.Edge> edges,
+                                           List<String> errors) {
+        Set<String> declared = declaredBranches(n);
+        if (declared.isEmpty()) {
+            errors.add("路由节点「" + n.getId() + "」（" + n.getType() + "）未声明任何分支（config.branches）");
+            return;
+        }
+        validateRouterRules(n, declared, errors);
+        reportUnwiredBranches(n, edges, declared, errors);
+    }
+
+    /** approval 必须声明 approve/reject；loop 必须声明合法 maxLoops。 */
+    private static void validateRouterRules(WorkflowDsl.Node n, Set<String> declared, List<String> errors) {
+        if ("approval".equals(n.getType())) {
+            if (!declared.contains("approve") || !declared.contains("reject")) {
+                errors.add("审核节点「" + n.getId() + "」必须声明 approve 与 reject 两条分支（当前："
+                        + String.join("、", declared) + "）");
             }
         }
-
-        // ---- 图结构：从 start 可达 / 回跳规则（M3）：环允许存在，但每条回边必须源自 loop 节点 ----
-        String start = startIds.size() == 1 ? startIds.iterator().next() : null;
-        if (start != null) {
-            for (String id : reachable(byId, edges, start)) {
-                errors.add("节点「" + id + "」从开始节点不可达（悬空）");
-            }
-            for (String[] back : findBackEdges(byId, edges, start)) {
-                String u = back[0];
-                String v = back[1];
-                if (!"loop".equals(byId.get(u).getType())) {
-                    errors.add("连线「" + u + " → " + v + "」构成回跳，但只有循环节点（loop）可以发起回跳"
-                            + "（把这段逻辑改画为：loop 节点声明分支，回跳边从 loop 节点引出）");
-                }
+        if ("loop".equals(n.getType())) {
+            Object ml = n.getConfig() == null ? null : n.getConfig().get("maxLoops");
+            if (!(ml instanceof Number num) || num.intValue() < 1 || num.intValue() > 100) {
+                errors.add("循环节点「" + n.getId() + "」必须声明 maxLoops（1~100 的整数，防回跳失控）");
             }
         }
+    }
 
-        // ---- 变量引用：{{nodeId.key}} 的节点必须存在 ----
+    /** 声明了但没有出边携带的分支逐条报错。 */
+    private static void reportUnwiredBranches(WorkflowDsl.Node n, List<WorkflowDsl.Edge> edges,
+                                              Set<String> declared, List<String> errors) {
+        Set<String> wired = new HashSet<>();
+        for (WorkflowDsl.Edge e : edges) {
+            if (n.getId().equals(e.getFrom()) && e.getBranch() != null){ wired.add(e.getBranch()); }
+        }
+        for (String b : declared) {
+            if (!wired.contains(b)) {
+                errors.add("路由节点「" + n.getId() + "」（" + n.getType() + "）的分支「" + b + "」声明了但没有连线");
+            }
+        }
+    }
+
+    /** 图结构校验：从 start 可达性 + 回边只能源自 loop 节点。 */
+    private static void validateGraphStructure(Map<String, WorkflowDsl.Node> byId,
+                                               List<WorkflowDsl.Edge> edges, String start,
+                                               List<String> errors) {
+        if (start == null) { return; }
+        reportUnreachable(byId, edges, start, errors);
+        reportIllegalBackEdges(byId, edges, start, errors);
+    }
+
+    /** 从 start 不可达的节点逐条报错。 */
+    private static void reportUnreachable(Map<String, WorkflowDsl.Node> byId,
+                                          List<WorkflowDsl.Edge> edges, String start,
+                                          List<String> errors) {
+        for (String id : reachable(byId, edges, start)) {
+            errors.add("节点「" + id + "」从开始节点不可达（悬空）");
+        }
+    }
+
+    /** 回边（u→v）发起方不是 loop 节点时逐条报错。 */
+    private static void reportIllegalBackEdges(Map<String, WorkflowDsl.Node> byId,
+                                               List<WorkflowDsl.Edge> edges, String start,
+                                               List<String> errors) {
+        for (String[] back : findBackEdges(byId, edges, start)) {
+            String u = back[0];
+            String v = back[1];
+            if (!"loop".equals(byId.get(u).getType())) {
+                errors.add("连线「" + u + " → " + v + "」构成回跳，但只有循环节点（loop）可以发起回跳"
+                        + "（把这段逻辑改画为：loop 节点声明分支，回跳边从 loop 节点引出）");
+            }
+        }
+    }
+
+    /** 变量引用校验：{{nodeId.key}} 的节点必须存在（start 语义除外）。 */
+    private static void validateVarRefs(Map<String, WorkflowDsl.Node> byId, List<String> errors) {
         for (WorkflowDsl.Node n : byId.values()) {
             for (String ref : collectVarRefs(n.getConfig())) {
                 String owner = ref.substring(0, ref.indexOf('.'));
@@ -197,7 +292,6 @@ public class WorkflowValidator {
                 }
             }
         }
-        return errors;
     }
 
     /** 条件节点的分支键声明（config.branches = [{key,...},...]），取不到返回空集（缺 branches 由主校验报） */
