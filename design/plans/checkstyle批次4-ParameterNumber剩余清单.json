@@ -1,971 +1,881 @@
 [
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/vo/market/MarketInstallVo.java",
+  "file": "src/main/java/com/wenqu/ai/vo/market/MarketInstallVo.java",
   "line": 43,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
+  "file": "src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
   "line": 530,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
+  "file": "src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
   "line": 540,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
+  "file": "src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
   "line": 551,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
+  "file": "src/main/java/com/wenqu/ai/schedule/ScheduleCenter.java",
   "line": 732,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/skill/UserSkillStore.java",
+  "file": "src/main/java/com/wenqu/ai/skill/UserSkillStore.java",
   "line": 257,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/skill/UserSkillStore.java",
+  "file": "src/main/java/com/wenqu/ai/skill/UserSkillStore.java",
   "line": 268,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/util/UsageAttr.java",
+  "file": "src/main/java/com/wenqu/ai/util/UsageAttr.java",
   "line": 93,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/util/AuthCrypto.java",
+  "file": "src/main/java/com/wenqu/ai/util/AuthCrypto.java",
   "line": 99,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/mapper/AuditEventMapper.java",
+  "file": "src/main/java/com/wenqu/ai/mapper/AuditEventMapper.java",
   "line": 58,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/mapper/AuditEventMapper.java",
+  "file": "src/main/java/com/wenqu/ai/mapper/AuditEventMapper.java",
   "line": 77,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/chat/TurnCloseout.java",
-  "line": 32,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/chat/TurnCloseout.java",
-  "line": 56,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/chat/ChatRunRuntime.java",
-  "line": 670,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/chat/ChatRunRuntime.java",
-  "line": 678,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/hitl/HitlDecisionService.java",
-  "line": 156,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/hitl/HitlDecisionService.java",
-  "line": 188,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/hitl/HitlDecisionService.java",
-  "line": 194,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/hitl/HitlDecisionService.java",
-  "line": 206,
-  "msg": "参数共： 9个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/hitl/HitlDecisionService.java",
-  "line": 997,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/runcode/ToolStubRenderer.java",
-  "line": 218,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/runcode/ToolStubRenderer.java",
-  "line": 343,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/runcode/RunCodeTurn.java",
-  "line": 47,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/permission/PermissionPolicyResolver.java",
-  "line": 67,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/subagent/SubAgentConsultService.java",
-  "line": 165,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/subagent/SubAgentConsultService.java",
-  "line": 174,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/subagent/SubAgentBranchRuntime.java",
+  "file": "src/main/java/com/wenqu/ai/agent/subagent/SubAgentBranchRuntime.java",
   "line": 125,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/subagent/SubAgentBranchRuntime.java",
+  "file": "src/main/java/com/wenqu/ai/agent/subagent/SubAgentBranchRuntime.java",
   "line": 134,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/subagent/SubAgentBranchRuntime.java",
+  "file": "src/main/java/com/wenqu/ai/agent/subagent/SubAgentBranchRuntime.java",
   "line": 147,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/goal/GoalPromptBuilder.java",
-  "line": 32,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agent/goal/GoalVerifier.java",
-  "line": 160,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/parser/ocr/EstimatedProgress.java",
+  "file": "src/main/java/com/wenqu/ai/parser/ocr/EstimatedProgress.java",
   "line": 57,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/parser/DocxParser.java",
+  "file": "src/main/java/com/wenqu/ai/parser/DocxParser.java",
   "line": 445,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/parser/DocxParser.java",
+  "file": "src/main/java/com/wenqu/ai/parser/DocxParser.java",
   "line": 632,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/controller/AuditController.java",
+  "file": "src/main/java/com/wenqu/ai/controller/AuditController.java",
   "line": 52,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/ssh/SshAuditService.java",
+  "file": "src/main/java/com/wenqu/ai/ssh/SshAuditService.java",
   "line": 56,
   "msg": "参数共： 15个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/sandbox/SandboxStreamingExecutor.java",
+  "file": "src/main/java/com/wenqu/ai/sandbox/SandboxStreamingExecutor.java",
   "line": 106,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/sandbox/SandboxStreamingExecutor.java",
+  "file": "src/main/java/com/wenqu/ai/sandbox/SandboxStreamingExecutor.java",
   "line": 164,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/sandbox/SandboxAuthorizedFiles.java",
+  "file": "src/main/java/com/wenqu/ai/sandbox/SandboxAuthorizedFiles.java",
   "line": 126,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/sandbox/SandboxProvisionerClient.java",
+  "file": "src/main/java/com/wenqu/ai/sandbox/SandboxProvisionerClient.java",
   "line": 79,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/executor/ExecutorFiles.java",
+  "file": "src/main/java/com/wenqu/ai/executor/ExecutorFiles.java",
   "line": 48,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/MenuService.java",
+  "file": "src/main/java/com/wenqu/ai/service/MenuService.java",
   "line": 355,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/MenuService.java",
+  "file": "src/main/java/com/wenqu/ai/service/MenuService.java",
   "line": 384,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/webhook/AgentWebhookService.java",
+  "file": "src/main/java/com/wenqu/ai/service/webhook/AgentWebhookService.java",
   "line": 93,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/webhook/AgentWebhookService.java",
+  "file": "src/main/java/com/wenqu/ai/service/webhook/AgentWebhookService.java",
   "line": 145,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/OrgService.java",
+  "file": "src/main/java/com/wenqu/ai/service/OrgService.java",
   "line": 344,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ArtifactService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ArtifactService.java",
   "line": 383,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/McpServerService.java",
+  "file": "src/main/java/com/wenqu/ai/service/McpServerService.java",
   "line": 571,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/openrun/OpenRunService.java",
+  "file": "src/main/java/com/wenqu/ai/service/openrun/OpenRunService.java",
   "line": 72,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/UsageLedgerService.java",
+  "file": "src/main/java/com/wenqu/ai/service/UsageLedgerService.java",
   "line": 87,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/AgentEvalScorer.java",
+  "file": "src/main/java/com/wenqu/ai/service/AgentEvalScorer.java",
   "line": 132,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TenantRequestService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TenantRequestService.java",
   "line": 74,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TenantRequestService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TenantRequestService.java",
   "line": 81,
   "msg": "参数共： 11个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ScheduledJobService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ScheduledJobService.java",
   "line": 970,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalGate.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalGate.java",
   "line": 44,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/BrowserTools.java",
+  "file": "src/main/java/com/wenqu/ai/service/BrowserTools.java",
   "line": 202,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
+  "file": "src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
   "line": 162,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
+  "file": "src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
   "line": 167,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
+  "file": "src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
   "line": 527,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
+  "file": "src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
   "line": 56,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
+  "file": "src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
   "line": 147,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/BrowserSnapshotStore.java",
+  "file": "src/main/java/com/wenqu/ai/service/BrowserSnapshotStore.java",
   "line": 44,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TenantOpenInviteService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TenantOpenInviteService.java",
   "line": 50,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TenantOpenInviteService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TenantOpenInviteService.java",
   "line": 139,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ChatService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ChatService.java",
   "line": 516,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalRoundSettler.java",
-  "line": 432,
+  "file": "src/main/java/com/wenqu/ai/service/GoalRoundSettler.java",
+  "line": 433,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowCatalogService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowCatalogService.java",
   "line": 88,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TurnNotifyService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TurnNotifyService.java",
   "line": 106,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/SessionListQuery.java",
+  "file": "src/main/java/com/wenqu/ai/service/SessionListQuery.java",
   "line": 111,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/McpClientService.java",
+  "file": "src/main/java/com/wenqu/ai/service/McpClientService.java",
   "line": 642,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ServiceAccountService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ServiceAccountService.java",
   "line": 189,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/EvalRunViews.java",
+  "file": "src/main/java/com/wenqu/ai/service/EvalRunViews.java",
   "line": 108,
   "msg": "参数共： 14个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/EvalRunViews.java",
+  "file": "src/main/java/com/wenqu/ai/service/EvalRunViews.java",
   "line": 141,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/QaLogService.java",
+  "file": "src/main/java/com/wenqu/ai/service/QaLogService.java",
   "line": 49,
   "msg": "参数共： 11个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowHttpFetcher.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowHttpFetcher.java",
   "line": 32,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowHttpFetcher.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowHttpFetcher.java",
   "line": 62,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ModelRegistryService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ModelRegistryService.java",
   "line": 818,
   "msg": "参数共： 12个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/MarketService.java",
+  "file": "src/main/java/com/wenqu/ai/service/MarketService.java",
   "line": 171,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/MarketService.java",
+  "file": "src/main/java/com/wenqu/ai/service/MarketService.java",
   "line": 505,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
   "line": 116,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
   "line": 402,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
   "line": 472,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 63,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 73,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 84,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 91,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 104,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalCatalogService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalCatalogService.java",
   "line": 645,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TenantService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TenantService.java",
   "line": 70,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
+  "file": "src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
   "line": 123,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
+  "file": "src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
   "line": 141,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
+  "file": "src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
   "line": 188,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/SessionEventService.java",
+  "file": "src/main/java/com/wenqu/ai/service/SessionEventService.java",
   "line": 74,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/SessionEventService.java",
+  "file": "src/main/java/com/wenqu/ai/service/SessionEventService.java",
   "line": 88,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ProjectService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ProjectService.java",
   "line": 581,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalRunService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalRunService.java",
   "line": 202,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WebPushNotifier.java",
+  "file": "src/main/java/com/wenqu/ai/service/WebPushNotifier.java",
   "line": 258,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WebPushNotifier.java",
+  "file": "src/main/java/com/wenqu/ai/service/WebPushNotifier.java",
   "line": 362,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
+  "file": "src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
   "line": 60,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
+  "file": "src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
   "line": 126,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
-  "line": 153,
+  "file": "src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
+  "line": 154,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowService.java",
   "line": 451,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowService.java",
   "line": 642,
   "msg": "参数共： 11个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowService.java",
   "line": 651,
   "msg": "参数共： 12个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowService.java",
   "line": 663,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowService.java",
   "line": 697,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/NotificationService.java",
+  "file": "src/main/java/com/wenqu/ai/service/NotificationService.java",
   "line": 88,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/NotificationService.java",
+  "file": "src/main/java/com/wenqu/ai/service/NotificationService.java",
   "line": 100,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/NotificationService.java",
+  "file": "src/main/java/com/wenqu/ai/service/NotificationService.java",
   "line": 236,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/NotificationService.java",
+  "file": "src/main/java/com/wenqu/ai/service/NotificationService.java",
   "line": 400,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/DirectorySyncService.java",
+  "file": "src/main/java/com/wenqu/ai/service/DirectorySyncService.java",
   "line": 250,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/AgentEvalRunner.java",
+  "file": "src/main/java/com/wenqu/ai/service/AgentEvalRunner.java",
   "line": 298,
   "msg": "参数共： 12个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/TraceService.java",
+  "file": "src/main/java/com/wenqu/ai/service/TraceService.java",
   "line": 105,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ChatTurnLauncher.java",
+  "file": "src/main/java/com/wenqu/ai/service/ChatTurnLauncher.java",
   "line": 115,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GraphDocMigration.java",
+  "file": "src/main/java/com/wenqu/ai/service/GraphDocMigration.java",
   "line": 173,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/McpProbeService.java",
+  "file": "src/main/java/com/wenqu/ai/service/McpProbeService.java",
   "line": 42,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowRunEntryService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowRunEntryService.java",
   "line": 55,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowRunEntryService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowRunEntryService.java",
   "line": 72,
   "msg": "参数共： 12个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowRunEntryService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowRunEntryService.java",
   "line": 136,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/SessionMessageWriter.java",
+  "file": "src/main/java/com/wenqu/ai/service/SessionMessageWriter.java",
   "line": 181,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalRunner.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalRunner.java",
   "line": 178,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/OfficeTools.java",
+  "file": "src/main/java/com/wenqu/ai/service/OfficeTools.java",
   "line": 126,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ChatRunBus.java",
+  "file": "src/main/java/com/wenqu/ai/service/ChatRunBus.java",
   "line": 297,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/KnowledgeBaseService.java",
+  "file": "src/main/java/com/wenqu/ai/service/KnowledgeBaseService.java",
   "line": 434,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
   "line": 134,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
   "line": 193,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
   "line": 203,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
   "line": 210,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/FollowUpQueryRewriter.java",
+  "file": "src/main/java/com/wenqu/ai/service/FollowUpQueryRewriter.java",
   "line": 123,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/httptool/OpenApiSpecParser.java",
+  "file": "src/main/java/com/wenqu/ai/service/httptool/OpenApiSpecParser.java",
   "line": 122,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/HybridRetrievalService.java",
+  "file": "src/main/java/com/wenqu/ai/service/HybridRetrievalService.java",
   "line": 685,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/HybridRetrievalService.java",
+  "file": "src/main/java/com/wenqu/ai/service/HybridRetrievalService.java",
   "line": 752,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowTriggerService.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowTriggerService.java",
   "line": 61,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalService.java",
+  "file": "src/main/java/com/wenqu/ai/service/GoalService.java",
   "line": 687,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalService.java",
-  "line": 844,
+  "file": "src/main/java/com/wenqu/ai/service/GoalService.java",
+  "line": 854,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalService.java",
-  "line": 885,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/GoalService.java",
-  "line": 894,
+  "file": "src/main/java/com/wenqu/ai/service/GoalService.java",
+  "line": 914,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/RetrievalEvaluationService.java",
+  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvaluationService.java",
   "line": 390,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowRunCtx.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowRunCtx.java",
   "line": 178,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/WorkflowRetrievalNode.java",
+  "file": "src/main/java/com/wenqu/ai/service/WorkflowRetrievalNode.java",
   "line": 137,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/AuditService.java",
+  "file": "src/main/java/com/wenqu/ai/service/AuditService.java",
   "line": 386,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/AuditService.java",
+  "file": "src/main/java/com/wenqu/ai/service/AuditService.java",
   "line": 400,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/AuditService.java",
+  "file": "src/main/java/com/wenqu/ai/service/AuditService.java",
   "line": 426,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ProjectItemService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ProjectItemService.java",
   "line": 66,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/service/ApiEndpointService.java",
+  "file": "src/main/java/com/wenqu/ai/service/ApiEndpointService.java",
   "line": 94,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/startup/RbacSeedRunner.java",
+  "file": "src/main/java/com/wenqu/ai/startup/RbacSeedRunner.java",
   "line": 493,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxSessionOpener.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxSessionOpener.java",
   "line": 39,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxSessionOpener.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxSessionOpener.java",
   "line": 48,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxPendingAnnouncer.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxPendingAnnouncer.java",
   "line": 58,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnSubmit.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnSubmit.java",
   "line": 30,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxContinuationOpener.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxContinuationOpener.java",
   "line": 30,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkToolSurface.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/FrameworkToolSurface.java",
   "line": 90,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkToolSurface.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/FrameworkToolSurface.java",
   "line": 134,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxAgentScaffold.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxAgentScaffold.java",
   "line": 44,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxToolFinisher.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolFinisher.java",
   "line": 26,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxContinuationSession.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxContinuationSession.java",
   "line": 36,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxContinuationSession.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxContinuationSession.java",
   "line": 41,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/GoalTools.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/GoalTools.java",
   "line": 34,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxPendingAbandoner.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxPendingAbandoner.java",
   "line": 37,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxToolCardBuilder.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolCardBuilder.java",
   "line": 22,
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxToolCardBuilder.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolCardBuilder.java",
   "line": 36,
   "msg": "参数共： 14个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxFilesystemResolver.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxFilesystemResolver.java",
   "line": 43,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxFilesystemResolver.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxFilesystemResolver.java",
   "line": 60,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxContinuationPrep.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxContinuationPrep.java",
   "line": 49,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxPromptContext.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxPromptContext.java",
   "line": 142,
   "msg": "参数共： 9个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxBuildPrep.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxBuildPrep.java",
   "line": 36,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxLogDrain.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxLogDrain.java",
   "line": 68,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnSlotBinder.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnSlotBinder.java",
   "line": 35,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 232,
+  "file": "src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
+  "line": 233,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxToolGuard.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolGuard.java",
   "line": 60,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnLauncher.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnLauncher.java",
   "line": 36,
   "msg": "参数共： 16个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnLauncher.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnLauncher.java",
   "line": 46,
   "msg": "参数共： 14个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnInput.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnInput.java",
   "line": 71,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnFinisher.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnFinisher.java",
   "line": 50,
   "msg": "参数共： 22个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxMiddlewareSet.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxMiddlewareSet.java",
   "line": 19,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxResumeStarter.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxResumeStarter.java",
   "line": 33,
   "msg": "参数共： 16个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnContext.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnContext.java",
   "line": 39,
   "msg": "参数共： 12个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxCluster.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxCluster.java",
   "line": 182,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxPlanCardSnapshot.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxPlanCardSnapshot.java",
   "line": 94,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxModelWiring.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxModelWiring.java",
   "line": 28,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/WenquAgentxTools.java",
-  "line": 316,
+  "file": "src/main/java/com/wenqu/ai/agentx/WenquAgentxTools.java",
+  "line": 321,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/WenquAgentxTools.java",
-  "line": 528,
+  "file": "src/main/java/com/wenqu/ai/agentx/WenquAgentxTools.java",
+  "line": 533,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/WenquAgentxTools.java",
-  "line": 999,
+  "file": "src/main/java/com/wenqu/ai/agentx/WenquAgentxTools.java",
+  "line": 1002,
   "msg": "参数共： 11个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 589,
   "msg": "参数共： 16个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 640,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 651,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 948,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 988,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 1037,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
   "line": 1107,
   "msg": "参数共： 22个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnUsage.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnUsage.java",
   "line": 79,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnRecording.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnRecording.java",
   "line": 675,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxTurnSnapshot.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxTurnSnapshot.java",
   "line": 25,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxToolSurface.java",
+  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolSurface.java",
   "line": 133,
   "msg": "参数共： 6个，最多：5个。"
  }
