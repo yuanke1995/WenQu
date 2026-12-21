@@ -33,21 +33,39 @@ public class AgentxSessionOpener {
     private final AgentxSandboxIntent sandboxIntent;
     private final AgentxAgentBinding agentBinding;
 
+    /** 建实例参数包：命令/策略/路由/钩子/绑定/槽位/沙盒开关/工作区（引擎 buildAgent 的入参）。 */
+    public record BuildSpec(ChatCommand cmd, ExecutionPolicy policy, ModelRegistryService.ModelRoute route,
+                            WenquAgentxTools.TurnHooks hooks, AgentBinding binding, AgentxTurnSlot slot,
+                            boolean sandboxEnabled, EffectiveWorkspace ew) {
+    }
+
     /** 建实例（引擎实现：buildAgent 的实参文本必须留在引擎里）。 */
     @FunctionalInterface
     public interface BuildAgentFn {
-        HarnessAgent apply(ChatCommand cmd, ExecutionPolicy policy, ModelRegistryService.ModelRoute route,
-                           WenquAgentxTools.TurnHooks hooks, AgentBinding binding, AgentxTurnSlot slot,
-                           boolean sandboxEnabled, EffectiveWorkspace ew);
+        HarnessAgent apply(BuildSpec spec);
+    }
+
+    /** open 参数包：命令/引用/路由/策略/钩子/槽位/轮号/来源池/通道/建实例回调。 */
+    public record OpenSpec(ChatCommand cmd, String ref, ModelRegistryService.ModelRoute route,
+                           ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks, AgentxTurnSlot slot,
+                           String turnId, WenquSourcePool pool, RunChannel channel, BuildAgentFn buildAgent) {
     }
 
     /** 打开结果：实例、绑定、是否工作区档、以及本轮 EW。 */
     public record Opened(AgentSession session, AgentBinding binding, boolean sandboxWanted, EffectiveWorkspace ew) {
     }
 
-    public Opened open(ChatCommand cmd, String ref, ModelRegistryService.ModelRoute route,
-                       ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks, AgentxTurnSlot slot,
-                       String turnId, WenquSourcePool pool, RunChannel channel, BuildAgentFn buildAgent) {
+    public Opened open(OpenSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        String ref = spec.ref();
+        ModelRegistryService.ModelRoute route = spec.route();
+        ExecutionPolicy policy = spec.policy();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        AgentxTurnSlot slot = spec.slot();
+        String turnId = spec.turnId();
+        WenquSourcePool pool = spec.pool();
+        RunChannel channel = spec.channel();
+        BuildAgentFn buildAgent = spec.buildAgent();
         boolean sandboxWanted = sandboxIntent.wants(cmd, policy);
         slot.noteProfile(sandboxWanted ? "workspace" : "chat");
         warnWorkspaceFallback(cmd, sandboxWanted, pool, channel);
@@ -59,7 +77,8 @@ public class AgentxSessionOpener {
         try {
             session = sessions.open(cmd, ref,
                     binding.key() + "|sb=" + (sandboxWanted ? "1" : "0") + "|ws=" + wsKey,
-                    ctx -> buildAgent.apply(cmd, policy, route, hooks, binding, slot, sandboxWanted, ew),
+                    ctx -> buildAgent.apply(new BuildSpec(cmd, policy, route, hooks, binding, slot,
+                            sandboxWanted, ew)),
                     sandboxWanted);
         } catch (RuntimeException e) {
             // 建实例失败也要把槽位收回：否则这一会话的「当前轮」永远停在一次没跑起来的轮上

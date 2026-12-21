@@ -93,9 +93,12 @@ class EffectiveWorkspaceContractTest {
     void buildTimeConsumersReadFromEw() throws Exception {
         String engine = Files.readString(Path.of("src", "main", "java", "com", "wenqu", "ai",
                 "agentx", "AgentscopeChatEngine.java"));
-        // buildAgent 签名带 ew；report/nativeGuard/FS 三处 build 期调用都传了 ew
-        assertThat(engine).contains("AgentxTurnSlot slot, boolean sandboxEnabled,", "EffectiveWorkspace ew)")
-                .contains("localExecutorEnvironment(cmd, ew)")
+        // buildAgent 参数包（BuildSpec）带 ew；report/nativeGuard/FS 三处 build 期调用都传了 ew
+        String opener = Files.readString(Path.of("src", "main", "java", "com", "wenqu", "ai",
+                "agentx", "AgentxSessionOpener.java"));
+        assertThat(opener).contains("AgentxTurnSlot slot,", "boolean sandboxEnabled, EffectiveWorkspace ew)")
+                .contains("record BuildSpec(");
+        assertThat(engine).contains("localExecutorEnvironment(cmd, ew)")
                 .contains("workspaceRootsOf(cmd, ew)")
                 .contains("frameworkFilesystem(cmd,", "sandboxEnabled, ew)");
     }

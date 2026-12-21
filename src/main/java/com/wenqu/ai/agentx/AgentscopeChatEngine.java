@@ -442,7 +442,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                         consultService),
                 new AgentxContinuationSession(sessions, tools, goalService, sessionGateway),
                 recordingFactory, tools,
-                (c2, pol, rt, hk, bd, sl, sb, ews) -> buildAgent(c2, pol, rt, hk, bd, sl, sb, ews));
+                (c2, pol, rt, hk, bd, sl, sb, ews) -> buildAgent(
+                        new AgentxSessionOpener.BuildSpec(c2, pol, rt, hk, bd, sl, sb, ews)));
         this.turnSettler = new AgentxTurnSettler(finisher, sessions, goalService, turnNotify, this::maxItersForTurn,
                 pendingAbandoner);
         this.loopRunner = new AgentxLoopRunner(sessions, tools, goalService, turnUsage, pendingAnnouncer, turnSupport,
@@ -564,8 +565,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         WenquAgentxTools.TurnHooks hooks = bound.hooks();
         com.wenqu.ai.service.ProjectTurnChangesService.Start changes = bound.changes();
         // 智能体绑定一次解析：实例重建判据、人设、技能白名单三处共用同一份
-        AgentxSessionOpener.Opened opened = sessionOpener.open(cmd, ref, route, policy, hooks, slot, turnId,
-                pool, turnChannel, (c2, pol, rt, hk, bd, sl, sb, ews) -> buildAgent(c2, pol, rt, hk, bd, sl, sb, ews));
+        AgentxSessionOpener.Opened opened = sessionOpener.open(new AgentxSessionOpener.OpenSpec(
+                cmd, ref, route, policy, hooks, slot, turnId, pool, turnChannel, this::buildAgent));
         AgentSession session = opened.session();
         AgentBinding binding = opened.binding();
         com.wenqu.ai.service.EffectiveWorkspace ew = opened.ew();
@@ -985,11 +986,15 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      */
     // ===== 模型与记忆配置：实现已抽出到 AgentxModelConfig，这里只留薄委托（调用点不动） =====
 
-    private HarnessAgent buildAgent(ChatCommand cmd, ExecutionPolicy policy,
-                                    ModelRegistryService.ModelRoute route,
-                                    WenquAgentxTools.TurnHooks hooks, AgentBinding binding,
-                                    AgentxTurnSlot slot, boolean sandboxEnabled,
-                                    com.wenqu.ai.service.EffectiveWorkspace ew) {
+    private HarnessAgent buildAgent(AgentxSessionOpener.BuildSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        ExecutionPolicy policy = spec.policy();
+        ModelRegistryService.ModelRoute route = spec.route();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        AgentBinding binding = spec.binding();
+        AgentxTurnSlot slot = spec.slot();
+        boolean sandboxEnabled = spec.sandboxEnabled();
+        com.wenqu.ai.service.EffectiveWorkspace ew = spec.ew();
         AgentxAgentScaffold.Scaffold scaffold = agentScaffold.build(cmd, policy, slot, sandboxEnabled,
                 () -> teamActive(cmd), teamGateway);
         Path stateDir = scaffold.stateDir();
