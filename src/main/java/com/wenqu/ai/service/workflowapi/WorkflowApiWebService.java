@@ -5,7 +5,6 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.WorkflowRunApiRequest;
 import com.wenqu.ai.dto.WorkflowWebhookRequest;
 import com.wenqu.ai.model.WorkflowRun;
-import com.wenqu.ai.openapi.OpenApiScopes;
 import com.wenqu.ai.service.ApiKeyService;
 import com.wenqu.ai.service.WorkflowService;
 import com.wenqu.ai.vo.workflow.WorkflowApiRunVo;

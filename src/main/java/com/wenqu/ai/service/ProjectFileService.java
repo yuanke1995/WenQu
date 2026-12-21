@@ -1,7 +1,6 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.executor.ExecutorFiles;
-import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
 import com.wenqu.ai.sandbox.SandboxPaths;

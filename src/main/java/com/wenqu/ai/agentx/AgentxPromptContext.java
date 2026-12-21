@@ -3,7 +3,6 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.ProjectFileService;
 import com.wenqu.ai.service.ProjectService;
 import com.wenqu.ai.service.ConfigService;

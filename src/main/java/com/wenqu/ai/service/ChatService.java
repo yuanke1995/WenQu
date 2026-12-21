@@ -7,7 +7,6 @@ import com.wenqu.ai.agent.chat.TurnHandle;
 import com.wenqu.ai.agent.chat.TurnRegistry;
 import com.wenqu.ai.engine.RunEventType;
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.vo.hitl.HitlEventItemVo;
@@ -17,13 +16,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 
 /**
  * 问答运行时门面：一轮问答的<b>外壳</b>都在这里——

@@ -11,7 +11,6 @@ import com.wenqu.ai.mapper.TenantRequestMapper;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantRequest;
-import com.wenqu.ai.model.User;
 import com.wenqu.ai.vo.tenant.TenantApplyResultVo;
 import com.wenqu.ai.vo.tenant.TenantApproveResultVo;
 import com.wenqu.ai.vo.tenant.TenantAvailabilityVo;

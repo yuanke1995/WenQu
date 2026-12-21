@@ -4,7 +4,6 @@ import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.EffectiveWorkspace;
 import com.wenqu.ai.service.ProjectService;
 import com.wenqu.ai.service.SandboxService;
-import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

@@ -2,12 +2,10 @@ package com.wenqu.ai.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.ConfigMapper;
 import com.wenqu.ai.model.Config;
 import com.wenqu.ai.util.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;

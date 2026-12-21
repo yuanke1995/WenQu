@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.ApiEndpointMapper;
 import com.wenqu.ai.mapper.MenuMapper;
-import com.wenqu.ai.mapper.MenuMapper;
 import com.wenqu.ai.mapper.RoleMapper;
 import com.wenqu.ai.mapper.RoleMenuMapper;
 import com.wenqu.ai.mapper.UserMapper;

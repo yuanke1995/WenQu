@@ -1,7 +1,6 @@
 package com.wenqu.ai.service.httptool;
 
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;

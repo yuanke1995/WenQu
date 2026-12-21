@@ -2,7 +2,6 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.service.ProjectTurnChangesService;
 import io.agentscope.core.message.Msg;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;

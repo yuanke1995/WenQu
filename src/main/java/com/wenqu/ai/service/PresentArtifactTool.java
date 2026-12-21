@@ -1,14 +1,12 @@
 package com.wenqu.ai.service;
 
 import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.common.BizException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 import java.util.regex.Pattern;
 
 /**

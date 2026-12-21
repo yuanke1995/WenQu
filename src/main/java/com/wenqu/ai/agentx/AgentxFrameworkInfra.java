@@ -4,7 +4,6 @@ import com.wenqu.ai.service.ConfigService;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.model.transport.OkHttpTransport;
 import io.agentscope.extensions.redis.state.RedisAgentStateStore;
-import io.agentscope.extensions.redis.RedisDistributedStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;

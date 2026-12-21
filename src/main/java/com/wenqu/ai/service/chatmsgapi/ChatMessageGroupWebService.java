@@ -17,9 +17,7 @@ import com.wenqu.ai.vo.chat.MessageGroupMutationVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** 知识块引用详情与消息分支切换/撤销。 */
 @Service

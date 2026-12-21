@@ -1,6 +1,5 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.SteerReceipts;
 import com.wenqu.ai.service.GoalService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;

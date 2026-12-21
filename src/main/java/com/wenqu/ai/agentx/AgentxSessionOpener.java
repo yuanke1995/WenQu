@@ -12,7 +12,6 @@ import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.function.Function;
 
 /**
  * 打开（或复用）本轮的常驻会话实例（从 AgentscopeChatEngine 抽出）。

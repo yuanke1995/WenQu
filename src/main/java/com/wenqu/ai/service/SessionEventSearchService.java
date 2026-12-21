@@ -2,7 +2,6 @@ package com.wenqu.ai.service;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.SessionEventMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Session;

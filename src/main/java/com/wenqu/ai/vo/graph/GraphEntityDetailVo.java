@@ -2,7 +2,6 @@ package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import java.util.Map;
 
 /** 实体详情（三元组 + 按谓词/文档分组）。 */
 @Schema(description = "实体详情（三元组 + 两种聚合视图）")

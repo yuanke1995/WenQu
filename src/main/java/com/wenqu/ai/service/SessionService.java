@@ -1,9 +1,7 @@
 package com.wenqu.ai.service;
 
-import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.SessionInfo;
 import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.mapper.MessageMapper;
@@ -18,13 +16,12 @@ import org.springframework.stereotype.Service;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 
-import java.util.*;
-import java.util.stream.Collectors;
-import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 /**
  * 会话管理。

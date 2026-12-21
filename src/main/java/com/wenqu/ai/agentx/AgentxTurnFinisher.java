@@ -3,33 +3,23 @@ package com.wenqu.ai.agentx;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.RelatedPrompt;
-import com.wenqu.ai.agent.chat.SteerReceipts;
 import com.wenqu.ai.agent.chat.TurnCloseout;
-import com.wenqu.ai.agentx.turn.TurnDonePayload;
 import com.wenqu.ai.agent.chat.TurnHandle;
-import com.wenqu.ai.agent.chat.TurnPersister;
 import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agent.chat.TurnRegistry;
-import com.wenqu.ai.agentx.turn.TurnTranscriptRecorder;
 import com.wenqu.ai.agent.context.CitationIntegrityService;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.ArtifactService;
 import com.wenqu.ai.service.GoalService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.ProjectTurnChangesService;
-import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.service.webhook.AgentWebhookService;
-import com.wenqu.ai.util.TurnBlocks;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 一轮的收尾（从 AgentscopeChatEngine 抽出）：落库、下发 done 帧、进问答台账、目标轮终拍、webhook。

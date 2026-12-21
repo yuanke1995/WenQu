@@ -5,7 +5,6 @@ import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.service.ArtifactService;
 import lombok.RequiredArgsConstructor;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**

@@ -10,7 +10,6 @@ import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
 
 /**
  * 供应商连通性测试（先测后存）：按模型类型选探测方式、掩码 Key 回退库中真实密钥、

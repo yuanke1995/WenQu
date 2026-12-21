@@ -6,7 +6,6 @@ import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
 import com.wenqu.ai.service.ToolMountVisibilityService;

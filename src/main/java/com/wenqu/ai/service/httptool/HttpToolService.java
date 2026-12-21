@@ -3,7 +3,6 @@ package com.wenqu.ai.service.httptool;
 import com.wenqu.ai.vo.agent.AgentPreviewHttpToolsVo;
 import com.wenqu.ai.vo.agent.AgentPreviewOpVo;
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.model.Agent;
@@ -17,7 +16,6 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

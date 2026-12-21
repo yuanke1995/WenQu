@@ -1,6 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.config.ConfigDefaults;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -13,7 +12,6 @@ import com.wenqu.ai.vo.document.DocumentVersionVo;
 import com.wenqu.ai.vo.document.ParseDeadTaskVo;
 import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.model.KnowledgeBase;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

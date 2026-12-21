@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
 
 /** 关键词索引运维：管理员守卫、状态聚合、重建与清空。 */
 @Slf4j

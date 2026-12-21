@@ -8,9 +8,7 @@ import com.wenqu.ai.model.UserMcp;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.mcp.SyncMcpToolCallback;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 
 /**

@@ -12,14 +12,12 @@ import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Chunk;
 import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.parser.DocumentParser;
 import com.wenqu.ai.parser.DocxParser;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;

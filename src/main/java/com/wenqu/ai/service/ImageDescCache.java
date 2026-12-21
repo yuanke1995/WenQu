@@ -8,7 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import com.wenqu.ai.vo.ops.DescCacheStatsVo;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;

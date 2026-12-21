@@ -1,6 +1,5 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.permission.ExecutionPolicy;
 
 /**
  * 审批档位与会话帧内容的纯判定（从 {@link WenquAgentxTools} 抽出）。

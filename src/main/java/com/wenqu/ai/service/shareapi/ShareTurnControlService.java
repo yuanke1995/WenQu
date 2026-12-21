@@ -4,7 +4,6 @@ import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.hitl.AskAnswerText;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import com.wenqu.ai.agentx.FrameworkSessions;
-import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.HitlAskRequest;
 import com.wenqu.ai.dto.HitlPlanApprovalRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -22,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
-import java.util.Map;
 
 /** 游客轮次控制与人在回路：运行状态、接流/停止、提问作答/恢复、计划裁决/恢复。 */
 @Service

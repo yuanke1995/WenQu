@@ -3,7 +3,6 @@ package com.wenqu.ai.agentx;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**

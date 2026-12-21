@@ -1,13 +1,10 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.Hashes;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.mapper.DepartmentMapper;
 import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.Department;
 import com.wenqu.ai.model.OidcProvider;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.AuthCrypto;
@@ -29,7 +26,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;

@@ -11,7 +11,6 @@ import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalEvidence;
 import com.wenqu.ai.vo.goal.GoalBudgetVo;
-import com.wenqu.ai.vo.goal.GoalEventVo;
 import com.wenqu.ai.vo.goal.GoalEvidenceItemVo;
 import com.wenqu.ai.vo.goal.GoalOutcomeVo;
 import com.wenqu.ai.vo.goal.GoalPendingVo;
@@ -21,7 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Set;
 
 /**
  * 目标的只读视图模型（从 {@link GoalService} 抽出）。

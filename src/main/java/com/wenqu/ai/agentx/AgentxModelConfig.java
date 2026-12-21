@@ -6,7 +6,6 @@ import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.UsageLedgerService;
 import com.wenqu.ai.service.OrgService;
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.util.UsageAttr;
 
 import java.util.Map;
 import lombok.RequiredArgsConstructor;

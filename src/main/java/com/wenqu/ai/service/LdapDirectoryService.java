@@ -16,9 +16,7 @@ import javax.naming.ldap.InitialLdapContext;
 import javax.naming.ldap.LdapContext;
 import java.util.ArrayList;
 import java.util.Hashtable;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * LDAP/AD 目录客户端（JNDI 原生，零新增依赖）：连接、拉用户、拉组、成员归属。

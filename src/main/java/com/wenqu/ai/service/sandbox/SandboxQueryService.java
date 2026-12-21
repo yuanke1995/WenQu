@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** 沙盒只读浏览：状态、列目录（容器内）、会话目录文件清单（宿主侧读口）。 */
 @Slf4j

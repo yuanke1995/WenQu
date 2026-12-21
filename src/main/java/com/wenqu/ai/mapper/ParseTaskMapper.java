@@ -9,7 +9,6 @@ import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.annotations.Delete;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 文档解析任务队列 Mapper

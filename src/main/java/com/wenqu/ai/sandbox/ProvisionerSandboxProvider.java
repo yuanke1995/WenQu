@@ -1,7 +1,6 @@
 package com.wenqu.ai.sandbox;
 
 import com.wenqu.ai.config.ConfigDefaults;
-import com.alibaba.fastjson2.JSONObject;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

@@ -2,15 +2,8 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.agent.tool.ToolEnrichment;
-import com.wenqu.ai.agent.tool.ToolFamily;
-import com.wenqu.ai.agent.tool.ToolInvocation;
-import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.KnowledgeRetrievalTool;
-import com.wenqu.ai.service.websearch.WebSearchTools;
-import com.alibaba.fastjson2.JSON;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**

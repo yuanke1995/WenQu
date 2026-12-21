@@ -6,13 +6,10 @@ import com.wenqu.ai.engine.RunEvent;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.KeywordExtractor;
 import io.agentscope.core.message.Msg;
-import io.agentscope.core.model.ChatUsage;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

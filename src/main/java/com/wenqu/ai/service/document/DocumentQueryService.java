@@ -4,7 +4,6 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.service.DocumentFileStore;
 import com.wenqu.ai.service.DocumentService;
-import com.wenqu.ai.vo.document.DocumentHealthVo;
 import com.wenqu.ai.vo.document.ParseDeadTaskVo;
 import com.wenqu.ai.vo.document.DocumentVersionVo;
 import com.wenqu.ai.vo.document.ParseQueueStatsVo;

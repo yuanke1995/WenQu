@@ -8,7 +8,6 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.TenantOpenInviteMapper;
 import com.wenqu.ai.model.Tenant;
 import com.wenqu.ai.model.TenantOpenInvite;
-import com.wenqu.ai.model.User;
 import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
 import com.wenqu.ai.vo.tenant.TenantOpenInviteAcceptVo;
 import com.wenqu.ai.vo.tenant.TenantOpenInvitePreviewVo;
@@ -20,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 

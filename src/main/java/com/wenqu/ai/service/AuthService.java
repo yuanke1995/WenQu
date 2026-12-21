@@ -8,7 +8,6 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.vo.auth.LoginUserVo;
 import com.wenqu.ai.vo.auth.LoginVo;
-import com.wenqu.ai.vo.identity.MeVo;
 import com.wenqu.ai.util.AuthCrypto;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 

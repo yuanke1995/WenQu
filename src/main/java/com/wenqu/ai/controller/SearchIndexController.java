@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
 
 /** 关键词索引运维：本类只做 HTTP 路由；状态聚合与管理员守卫在 service.searchindexapi。 */
 @Tag(name = "关键词索引")

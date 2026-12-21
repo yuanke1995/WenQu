@@ -1,7 +1,6 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
-import com.wenqu.ai.sandbox.SandboxFsBackend;
 import com.wenqu.ai.sandbox.SandboxPaths;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;

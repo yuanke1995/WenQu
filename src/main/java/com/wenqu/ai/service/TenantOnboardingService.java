@@ -15,7 +15,6 @@ import com.wenqu.ai.vo.tenant.TenantOnboardingVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 
 /**
  * 新租户首登引导。

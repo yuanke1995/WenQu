@@ -1,6 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.DepartmentMapper;
 import com.wenqu.ai.mapper.RoleDataScopeMapper;
 import com.wenqu.ai.mapper.UserMapper;

@@ -11,8 +11,6 @@ import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
