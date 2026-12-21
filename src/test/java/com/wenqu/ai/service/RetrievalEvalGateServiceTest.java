@@ -1,5 +1,7 @@
 package com.wenqu.ai.service;
 
+import com.wenqu.ai.vo.eval.GateConfig;
+import com.wenqu.ai.vo.eval.EvalGateInput;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -9,8 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RetrievalEvalGateServiceTest {
 
-    private static final RetrievalEvalGateService.GateConfig CFG =
-            new RetrievalEvalGateService.GateConfig(30, 80, 0.05);
+    private static final GateConfig CFG =
+            new GateConfig(30, 80, 0.05);
 
     @Test
     void eligibleAndStableRunPasses() {
@@ -89,10 +91,10 @@ class RetrievalEvalGateServiceTest {
     private static Map<String, Object> evaluate(Map<String, Double> current, Map<String, Double> baseline,
                                                 int caseCount, int verifiedCount,
                                                 String scopeKbId, String baselineRunId) {
-        return RetrievalEvalGateService.evaluate(
+        return RetrievalEvalGateService.evaluate(new EvalGateInput(
                 current, baseline,
                 layers(current.get("falseAnswerRate")), layers(baseline.get("falseAnswerRate")),
-                caseCount, verifiedCount, scopeKbId, baselineRunId, CFG);
+                caseCount, verifiedCount, scopeKbId, baselineRunId, CFG));
     }
 
     private static Map<String, Double> metrics(double recall5, double ndcg10, double falseAnswerRate) {

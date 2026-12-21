@@ -4,6 +4,10 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.vo.eval.GateCheckValue;
+import com.wenqu.ai.vo.eval.GateMetricAssert;
+import com.wenqu.ai.vo.eval.GateConfig;
+import com.wenqu.ai.vo.eval.EvalGateInput;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
@@ -49,9 +53,6 @@ public class RetrievalEvalGateService {
     private final KnowledgeBaseMapper knowledgeBaseMapper;
 
     /** 门禁阈值：样本下限、人工确认率下限、指标退化阈值（绝对值，0~1）。 */
-    public record GateConfig(int minCases, double minVerifiedPct, double threshold) {
-    }
-
     public GateConfig config() {
         int minCases = Math.max(1, configService.getInt("eval.gateMinCases", 30));
         double minVerified = clamp(configService.getDouble("eval.gateMinVerifiedPct", 80.0), 0, 100);
@@ -71,13 +72,13 @@ public class RetrievalEvalGateService {
             var detail = catalog.detail(set, false);
             int caseCount = detail.caseCount();
             int verifiedCount = detail.verifiedCount();
-            Map<String, Object> gate = evaluate(
+            Map<String, Object> gate = evaluate(new EvalGateInput(
                     parseMetrics(run.getMetricsJson()),
                     baseline == null ? Map.of() : parseMetrics(baseline.getMetricsJson()),
                     firstLayers(run.getGroupsJson()),
                     baseline == null ? Map.of() : firstLayers(baseline.getGroupsJson()),
                     caseCount, verifiedCount, run.getScopeKbId(),
-                    baseline == null ? null : baseline.getId(), cfg);
+                    baseline == null ? null : baseline.getId(), cfg));
             run.setGateStatus(String.valueOf(gate.get("status")));
             run.setGateJson(JSON.toJSONString(gate));
             runMapper.updateById(run);
@@ -131,19 +132,22 @@ public class RetrievalEvalGateService {
 
     // ==================== 判定口径（纯函数，单测直接覆盖） ====================
 
-    static Map<String, Object> evaluate(Map<String, Double> current,
-                                        Map<String, Double> baseline,
-                                        Map<String, Object> currentLayers,
-                                        Map<String, Object> baselineLayers,
-                                        int caseCount, int verifiedCount,
-                                        String scopeKbId, String baselineRunId,
-                                        GateConfig cfg) {
+    static Map<String, Object> evaluate(EvalGateInput input) {
+        Map<String, Double> current = input.current();
+        Map<String, Double> baseline = input.baseline();
+        Map<String, Object> currentLayers = input.currentLayers();
+        Map<String, Object> baselineLayers = input.baselineLayers();
+        int caseCount = input.caseCount();
+        int verifiedCount = input.verifiedCount();
+        String scopeKbId = input.scopeKbId();
+        String baselineRunId = input.baselineRunId();
+        GateConfig cfg = input.cfg();
         List<Map<String, Object>> checks = new ArrayList<>();
-        addDropCheck(checks, "recall@5", "recall@5", current, baseline, cfg.threshold());
-        addDropCheck(checks, "nDCG@10", "nDCG@10", current, baseline, cfg.threshold());
-        addRiseCheck(checks, "falseAnswerRate", "无答案误答率",
+        addDropCheck(checks, new GateMetricAssert("recall@5", "recall@5", cfg.threshold()), current, baseline);
+        addDropCheck(checks, new GateMetricAssert("nDCG@10", "nDCG@10", cfg.threshold()), current, baseline);
+        addRiseCheck(checks, new GateMetricAssert("falseAnswerRate", "无答案误答率", cfg.threshold()),
                 layerMetric(currentLayers, "abstention", "falseAnswerRate"),
-                layerMetric(baselineLayers, "abstention", "falseAnswerRate"), cfg.threshold());
+                layerMetric(baselineLayers, "abstention", "falseAnswerRate"));
         List<Map<String, Object>> breaches = checks.stream()
                 .filter(c -> Boolean.TRUE.equals(c.get("breach"))).toList();
         double verifiedRate = caseCount <= 0 ? 0 : (double) verifiedCount / caseCount;
@@ -190,33 +194,33 @@ public class RetrievalEvalGateService {
         return out;
     }
 
-    private static void addDropCheck(List<Map<String, Object>> checks, String key, String label,
-                                     Map<String, Double> current, Map<String, Double> baseline,
-                                     double threshold) {
-        Double cur = current.get(key);
-        Double base = baseline.get(key);
+    private static void addDropCheck(List<Map<String, Object>> checks, GateMetricAssert m,
+                                     Map<String, Double> current, Map<String, Double> baseline) {
+        Double cur = current.get(m.key());
+        Double base = baseline.get(m.key());
         if (cur == null || base == null){ return; }
         double delta = cur - base;
-        checks.add(check(key, label, cur, base, delta, threshold, delta < -threshold - EPS));
+        checks.add(check(new GateCheckValue(m.key(), m.label(), cur, base, delta,
+                m.threshold(), delta < -m.threshold() - EPS)));
     }
 
-    private static void addRiseCheck(List<Map<String, Object>> checks, String key, String label,
-                                     Double current, Double baseline, double threshold) {
+    private static void addRiseCheck(List<Map<String, Object>> checks, GateMetricAssert m,
+                                     Double current, Double baseline) {
         if (current == null || baseline == null){ return; }
         double delta = current - baseline;
-        checks.add(check(key, label, current, baseline, delta, threshold, delta > threshold + EPS));
+        checks.add(check(new GateCheckValue(m.key(), m.label(), current, baseline, delta, m.threshold(),
+                delta > m.threshold() + EPS)));
     }
 
-    private static Map<String, Object> check(String key, String label, double current, double baseline,
-                                             double delta, double threshold, boolean breach) {
+    private static Map<String, Object> check(GateCheckValue v) {
         Map<String, Object> c = new LinkedHashMap<>();
-        c.put("key", key);
-        c.put("label", label);
-        c.put("current", round3(current));
-        c.put("baseline", round3(baseline));
-        c.put("delta", round3(delta));
-        c.put("threshold", threshold);
-        c.put("breach", breach);
+        c.put("key", v.key());
+        c.put("label", v.label());
+        c.put("current", round3(v.current()));
+        c.put("baseline", round3(v.baseline()));
+        c.put("delta", round3(v.delta()));
+        c.put("threshold", v.threshold());
+        c.put("breach", v.breach());
         return c;
     }
 
