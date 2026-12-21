@@ -442,8 +442,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                         consultService),
                 new AgentxContinuationSession(sessions, tools, goalService, sessionGateway),
                 recordingFactory, tools,
-                (c2, pol, rt, hk, bd, sl, sb, ews) -> buildAgent(
-                        new AgentxSessionOpener.BuildSpec(c2, pol, rt, hk, bd, sl, sb, ews)));
+                this::buildAgent);
         this.turnSettler = new AgentxTurnSettler(finisher, sessions, goalService, turnNotify, this::maxItersForTurn,
                 pendingAbandoner);
         this.loopRunner = new AgentxLoopRunner(sessions, tools, goalService, turnUsage, pendingAnnouncer, turnSupport,

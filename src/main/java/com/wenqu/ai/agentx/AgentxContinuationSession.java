@@ -30,23 +30,36 @@ public class AgentxContinuationSession {
     private final GoalService goalService;
     private final TurnSessionGateway sessionGateway;
 
-    /** 建实例（引擎实现）。 */
+    /** 建实例（引擎实现）：与 {@link AgentxSessionOpener.BuildAgentFn} 共用 BuildSpec 入参。 */
     @FunctionalInterface
     public interface BuildFn {
-        HarnessAgent apply(ChatCommand cmd, ExecutionPolicy policy, ModelRegistryService.ModelRoute route,
-                           WenquAgentxTools.TurnHooks hooks, AgentBinding binding, AgentxTurnSlot slot,
-                           boolean sandboxEnabled, EffectiveWorkspace ew);
+        HarnessAgent apply(AgentxSessionOpener.BuildSpec spec);
     }
 
-    public AgentSession open(ChatCommand cmd, String ref, ModelRegistryService.ModelRoute route,
-                             ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks,
-                             AgentBinding binding, AgentxTurnSlot slot, boolean sandboxWanted,
-                             EffectiveWorkspace ew, BuildFn buildAgent) {
+    /** open 参数包：命令/引用/路由/策略/钩子/绑定/槽位/沙盒开关/工作区/建实例回调。 */
+    public record OpenSpec(ChatCommand cmd, String ref, ModelRegistryService.ModelRoute route,
+                           ExecutionPolicy policy, WenquAgentxTools.TurnHooks hooks, AgentBinding binding,
+                           AgentxTurnSlot slot, boolean sandboxWanted, EffectiveWorkspace ew,
+                           BuildFn buildAgent) {
+    }
+
+    public AgentSession open(OpenSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        String ref = spec.ref();
+        ModelRegistryService.ModelRoute route = spec.route();
+        ExecutionPolicy policy = spec.policy();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        AgentBinding binding = spec.binding();
+        AgentxTurnSlot slot = spec.slot();
+        boolean sandboxWanted = spec.sandboxWanted();
+        EffectiveWorkspace ew = spec.ew();
+        BuildFn buildAgent = spec.buildAgent();
         String wsKey = ew == null ? "" : ew.key();
         try {
             return sessions.open(cmd, ref,
                     binding.key() + "|sb=" + (sandboxWanted ? "1" : "0") + "|ws=" + wsKey,
-                    ctx -> buildAgent.apply(cmd, policy, route, hooks, binding, slot, sandboxWanted, ew),
+                    ctx -> buildAgent.apply(new AgentxSessionOpener.BuildSpec(cmd, policy, route, hooks,
+                            binding, slot, sandboxWanted, ew)),
                     sandboxWanted);
         } catch (Exception e) {
             log.warn("[agentx] 重建会话失败 session={}: {}", cmd.getSessionId(), e.toString());

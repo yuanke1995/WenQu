@@ -490,16 +490,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/agentx/AgentxSessionOpener.java",
-  "line": 39,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/agentx/AgentxSessionOpener.java",
-  "line": 48,
-  "msg": "参数共： 10个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentxPendingAnnouncer.java",
   "line": 58,
   "msg": "参数共： 6个，最多：5个。"
@@ -656,37 +646,32 @@
  },
  {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 589,
+  "line": 590,
   "msg": "参数共： 16个，最多：5个。"
  },
  {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 640,
+  "line": 641,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 651,
+  "line": 652,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 948,
+  "line": 949,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 988,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 1037,
+  "line": 1042,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 1107,
+  "line": 1112,
   "msg": "参数共： 22个，最多：5个。"
  },
  {

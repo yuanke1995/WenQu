@@ -31,8 +31,9 @@ public class AgentxContinuationOpener {
                                 String guestUid, boolean planFirst, String agentOverride) {
         AgentxContinuationPrep.Prepared p = prep.prepare(sessionId, userId, turnId, guestUid, planFirst, agentOverride);
         if (p == null){ return null; }
-        AgentSession session = continuationSession.open(p.cmd(), p.ref(), p.route(), p.policy(), p.hooks(),
-                p.binding(), p.slot(), p.sandboxWanted(), p.ew(), buildAgent);
+        AgentSession session = continuationSession.open(new AgentxContinuationSession.OpenSpec(
+                p.cmd(), p.ref(), p.route(), p.policy(), p.hooks(), p.binding(), p.slot(),
+                p.sandboxWanted(), p.ew(), buildAgent));
         if (session == null){ return null; }
         continuationSession.warnSurface(p.cmd(), p.policy(), p.channel());
         continuationSession.engagePlan(p.cmd(), planFirst, p.channel());
