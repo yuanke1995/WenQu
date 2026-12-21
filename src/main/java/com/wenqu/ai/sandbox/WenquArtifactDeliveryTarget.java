@@ -2,14 +2,13 @@ package com.wenqu.ai.sandbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.service.ArtifactService;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.artifact.ArtifactDeliveryRequest;
 import io.agentscope.harness.agent.artifact.ArtifactDeliveryResult;
 import io.agentscope.harness.agent.artifact.ArtifactDeliveryTarget;
 import java.util.Map;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 框架 {@link ArtifactDeliveryTarget} 的问渠实现 —— 让 {@code deliver_artifact} 落到问渠的产物库。
@@ -27,10 +26,8 @@ import org.slf4j.LoggerFactory;
  * 而框架传入的是 {@link RuntimeContext}（其 sessionId 来自 {@code RuntimeContext.builder().sessionId(...)}），
  * 取它即可；取不到（如分享链路）则按失败处理——产物存到别人的会话里比存不进去更糟。
  */
+@Slf4j
 public class WenquArtifactDeliveryTarget implements ArtifactDeliveryTarget {
-
-    private static final Logger log = LoggerFactory.getLogger(WenquArtifactDeliveryTarget.class);
-
     private final ArtifactService artifactService;
 
     /** 只用于 .json 产物的交付前语法把关；逐行 JSON（.jsonl）不做整体解析，不在此限 */

@@ -294,7 +294,7 @@ public class ParseQueueService {
             parseTaskMapper.markSucceeded(taskId);
             notifyParseOutcome(docId, null);
             log.info("[PARSE-QUEUE] 任务成功 task={} doc={} 耗时 {}s", taskId, docId, (System.currentTimeMillis() - start) / 1000);
-        } catch (Throwable e) {
+        } catch (Exception e) {
             handleFailure(taskId, docId, e);
         } finally {
             com.wenqu.ai.util.TenantContext.bind(prevTenant);

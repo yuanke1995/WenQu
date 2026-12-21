@@ -67,7 +67,7 @@ public class AgentxFrameworkInfra {
                 cachedJedis = jedis;
                 jedisResolved = true;
                 log.info("[agentx] 框架 Redis 已连接: {}:{} db={}", host, port, redisProperties.getDatabase());
-            } catch (Throwable e) {
+            } catch (Exception e) {
                 // 不置 jedisResolved：下一次调用还能重试（启动自检失败后进程退出，不靠重试兜底）
                 throw new IllegalStateException("框架会话状态存储依赖 Redis（" + host + ":" + port
                         + "），连接失败：" + e + "。会话状态没有本地兜底（本地文件方案已退役：容器重建即丢，"

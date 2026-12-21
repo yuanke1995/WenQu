@@ -2,6 +2,7 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxMode;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.state.AgentState;
@@ -18,12 +19,9 @@ import io.agentscope.core.middleware.MiddlewareBase;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 
 /**
@@ -47,10 +45,8 @@ import reactor.core.publisher.Flux;
  *
  * @see AgentxStepBudget 同一 middleware 链上的另一道闸（步数预算）
  */
+@Slf4j
 public final class AgentxFrameworkToolGate implements MiddlewareBase {
-
-    private static final Logger log = LoggerFactory.getLogger(AgentxFrameworkToolGate.class);
-
     /** 拒时的回话。措辞与问渠守卫同族：说清「为什么不能」与「接下来怎么办」，模型才能改道。 */
     private static final String DENY_TEMPLATE =
             "当前是%s，只允许读取与检索类工具，%s 会修改沙盒里的文件或状态，因此本轮不执行。"

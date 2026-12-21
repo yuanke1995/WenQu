@@ -3,8 +3,7 @@ package com.wenqu.ai.agent.goal;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.GoalService;
 import jakarta.annotation.PreDestroy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -41,10 +40,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @author yuanke
  */
 @Component
+@Slf4j
 public class GoalScheduler {
-
-    private static final Logger log = LoggerFactory.getLogger(GoalScheduler.class);
-
     private final GoalService goals;
     private final GoalSettings settings;
 
@@ -95,7 +92,7 @@ public class GoalScheduler {
                     }
                 });
             }
-        } catch (Throwable e) {
+        } catch (Exception e) {
             log.warn("[GOAL] 调度节拍异常（下一跳继续）: {}", e.toString());
         }
     }

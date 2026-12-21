@@ -1,7 +1,6 @@
 package com.wenqu.ai.executor;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -23,10 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * 确认前服务端不签发任何设备身份，库里也就没有这台电脑。
  */
 @Service
+@Slf4j
 public class ExecutorPairingService {
-
-    private static final Logger log = LoggerFactory.getLogger(ExecutorPairingService.class);
-
     private static final long TTL_MS = 10 * 60_000L;
     private static final long FAILURE_WINDOW_MS = 10 * 60_000L;
     /** 同一账号 10 分钟内最多试错这么多次，防止遍历 6 位码 */

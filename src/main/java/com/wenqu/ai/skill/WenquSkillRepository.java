@@ -1,10 +1,10 @@
 package com.wenqu.ai.skill;
 
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.skill.AgentSkill;
 import io.agentscope.core.skill.repository.FileSystemSkillRepository;
 import io.agentscope.core.skill.repository.RuntimeContextSkillRepository;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -14,8 +14,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -60,10 +58,8 @@ import org.springframework.stereotype.Service;
  * 用户自装那份。两者口径差异见 {@code docs/skills.md}「已知限制」。
  */
 @Service
+@Slf4j
 public class WenquSkillRepository implements RuntimeContextSkillRepository {
-
-    private static final Logger log = LoggerFactory.getLogger(WenquSkillRepository.class);
-
     /** 内置技能根：由 {@link BuiltinSkillSeeder} 从 classpath 落盘到 {@code user-data/skills-builtin}。 */
     private final Path builtinRoot;
     /** 用户自装技能仓库（uid 级宿主目录，可读写）。 */

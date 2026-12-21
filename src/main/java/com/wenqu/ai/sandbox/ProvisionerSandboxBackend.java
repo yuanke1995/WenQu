@@ -313,13 +313,13 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     private final SandboxFileReader fileReader = new SandboxFileReader(this);
 
     /** 文本/图片读取（语义见 {@link SandboxFileReader}）。 */
-    public ReadResult read(String file_path) {
-        return fileReader.read(file_path);
+    public ReadResult read(String filePath) {
+        return fileReader.read(filePath);
     }
 
     /** 带行窗口的读取（offset 0-based，limit 行数；limit≤0 = 明确要求 0 行）。 */
-    public ReadResult read(String file_path, int offset, Integer limit) {
-        return fileReader.read(file_path, offset, limit);
+    public ReadResult read(String filePath, int offset, Integer limit) {
+        return fileReader.read(filePath, offset, limit);
     }
 
     /** 读原始字节（整体）。 */
@@ -627,8 +627,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     // ==================== 写 / 编辑 ====================
 
-    private void ensureParentDirectory(String file_path) {
-        String rel = file_path.substring(userDataRoot.length()).replaceAll("^/+", "");
+    private void ensureParentDirectory(String filePath) {
+        String rel = filePath.substring(userDataRoot.length()).replaceAll("^/+", "");
         String[] allParts = rel.split("/");
         if (allParts.length <= 1) {
             return;
@@ -637,7 +637,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         ExecuteResponse result = execute(SandboxFileScripts.ensureParentCommand(userDataRoot, parentParts));
         if (result.exitCode() != null && result.exitCode() != 0) {
             throw new PermissionError(result.output() == null || result.output().isEmpty()
-                    ? file_path : result.output());
+                    ? filePath : result.output());
         }
     }
 
@@ -650,12 +650,12 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
      * exist; replaces it entirely if it does」，此处对齐。局部修改仍由工具描述与手册引导走
      * {@link #edit}。
      */
-    public WriteResult write(String file_path, String content) {
+    public WriteResult write(String filePath, String content) {
         String normalized;
         try {
-            normalized = normalizePath(file_path);
+            normalized = normalizePath(filePath);
         } catch (RuntimeException exc) {
-            return new WriteResult("Error: Invalid path '" + file_path + "': " + exc.getMessage(), null);
+            return new WriteResult("Error: Invalid path '" + filePath + "': " + exc.getMessage(), null);
         }
         if (!canWritePath(normalized)) {
             return new WriteResult("Error: " + SandboxPathRules.permissionError("write", normalized), null);
@@ -670,12 +670,12 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             SandboxRuntimeClient.SandboxWriteResult result = client.writeFile(normalized, content);
             if (!result.success()) {
                 return new WriteResult(
-                        result.message() != null ? result.message() : "Failed to write file '" + file_path + "'",
+                        result.message() != null ? result.message() : "Failed to write file '" + filePath + "'",
                         null);
             }
         } catch (RuntimeException exc) {
             return new WriteResult(
-                    exc.getMessage() != null ? exc.getMessage() : "Failed to write file '" + file_path + "'", null);
+                    exc.getMessage() != null ? exc.getMessage() : "Failed to write file '" + filePath + "'", null);
         }
         return new WriteResult(null, normalized);
     }
@@ -702,12 +702,12 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         }
     }
 
-    public EditResult edit(String file_path, String oldString, String newString, boolean replaceAll) {
+    public EditResult edit(String filePath, String oldString, String newString, boolean replaceAll) {
         String normalized;
         try {
-            normalized = normalizePath(file_path);
+            normalized = normalizePath(filePath);
         } catch (RuntimeException exc) {
-            return new EditResult("Error: Invalid path '" + file_path + "': " + exc.getMessage(), null, null);
+            return new EditResult("Error: Invalid path '" + filePath + "': " + exc.getMessage(), null, null);
         }
         if (!canWritePath(normalized)) {
             return new EditResult("Error: " + SandboxPathRules.permissionError("write", normalized), null, null);
@@ -716,7 +716,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         try {
             text = new String(readBinary(normalized), StandardCharsets.UTF_8);
         } catch (RuntimeException ignore) {
-            return new EditResult("Error: File '" + file_path + "' not found", null, null);
+            return new EditResult("Error: File '" + filePath + "' not found", null, null);
         }
         int count = countOccurrences(text, oldString);
         if (count == 0) {
@@ -735,7 +735,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
                     "str_replace", normalized, oldString, newString, replaceMode);
             if (!result.success()) {
                 return new EditResult(
-                        result.message() != null ? result.message() : "Error editing file '" + file_path + "'",
+                        result.message() != null ? result.message() : "Error editing file '" + filePath + "'",
                         null, null);
             }
         } catch (RuntimeException exc) {

@@ -6,8 +6,7 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.service.KnowledgeBaseService;
 import com.wenqu.ai.service.KnowledgeRetrievalTool;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
@@ -29,10 +28,8 @@ import java.util.stream.Collectors;
  * 登录轮同样不放开——否则主智能体能自搜到专业域助手的库，派遣路由就永远不会发生。
  */
 @Service
+@Slf4j
 public class RetrievalScopeService {
-
-    private static final Logger log = LoggerFactory.getLogger(RetrievalScopeService.class);
-
     private final KnowledgeBaseService knowledgeBaseService;
 
     public RetrievalScopeService(KnowledgeBaseService knowledgeBaseService) {

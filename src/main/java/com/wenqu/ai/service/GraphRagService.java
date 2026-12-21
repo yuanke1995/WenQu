@@ -889,7 +889,7 @@ public class GraphRagService {
         if (expandTopK == 0) return hits;
 
         Set<String> existingKIds = hits.stream().map(HybridRetrievalService.Hit::knowledgeId)
-                .filter(Objects_::nonBlank).collect(Collectors.toSet());
+                .filter(BlankCheck::nonBlank).collect(Collectors.toSet());
         // 命中块内容匹配实体（取分数最高的前 8 个命中块做触发源）
         Map<String, Double> triggerEntityScore = new HashMap<>();
         for (HybridRetrievalService.Hit hit : hits.stream()
@@ -1036,7 +1036,7 @@ public class GraphRagService {
     }
 
     /** blank 判断小工具（避免为了两个方法引入 Commons Lang） */
-    static final class Objects_ {
+    static final class BlankCheck {
         static boolean nonBlank(String s) { return s != null && !s.isBlank(); }
     }
 

@@ -411,7 +411,7 @@ public class DocxParser implements DocumentParser {
             java.lang.reflect.Method m = XWPFTableCell.class.getMethod("getVerticalMerge");
             Object v = m.invoke(cell);
             return v == null ? Boolean.FALSE : Boolean.valueOf("CONTINUE".equals(String.valueOf(v)));
-        } catch (Throwable t) {
+        } catch (Exception t) {
             return null;
         }
     }

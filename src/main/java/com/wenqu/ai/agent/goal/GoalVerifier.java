@@ -5,8 +5,7 @@ import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalEvidence;
 import com.wenqu.ai.service.ArtifactService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -34,10 +33,8 @@ import java.util.List;
  * @author yuanke
  */
 @Service
+@Slf4j
 public class GoalVerifier {
-
-    private static final Logger log = LoggerFactory.getLogger(GoalVerifier.class);
-
     /** 判定器标识：写进 Outcome，便于以后区分不同版本的验收口径。 */
     public static final String VERIFIER_ID = "wenqu-goal-verifier-v1";
 

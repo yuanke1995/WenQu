@@ -4,8 +4,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.sandbox.SandboxPaths;
 import com.wenqu.ai.util.SsrfGuard;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -75,13 +74,10 @@ import java.util.zip.ZipOutputStream;
  * @author yuanke
  */
 @Service
+@Slf4j
 public class UserSkillStore {
     /** 统一审计事件：同一份格式串派生日志与结构化事件，不再两处抄 */
     private final AuditService audit;
-
-
-    private static final Logger log = LoggerFactory.getLogger(UserSkillStore.class);
-
     /** 技能名白名单：汉字、字母、数字、下划线、连字符（排除路径字符）。 */
     private static final Pattern NAME_OK = Pattern.compile("[\\p{IsHan}A-Za-z0-9_-]{1,64}");
     private static final String SKILL_FILE = "SKILL.md";

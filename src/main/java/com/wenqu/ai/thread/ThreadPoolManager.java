@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 public class ThreadPoolManager {
-    private static final ThreadPoolExecutor pool;
+    private static final ThreadPoolExecutor POOL;
     /**
      * 固定并发度：ThreadPoolExecutor 只在队列 offer 失败（队列满）时才扩容到 maxPoolSize，
      * 配合 1024 容量的缓冲队列时 max>core 实际永不生效。故 core=max 明示真实并发度，
@@ -47,10 +47,10 @@ public class ThreadPoolManager {
      */
     private static final RejectedExecutionHandler REJECT_HANDLER = (r, executor) ->
             log.error("[ThreadPool] 队列已满，任务被丢弃: {}，{}", r.getClass().getName(), getPoolStatus());
-    private static final AtomicBoolean isShutdown = new AtomicBoolean(false);
+    private static final AtomicBoolean SHUTDOWN = new AtomicBoolean(false);
 
     static {
-        pool = new ThreadPoolExecutor(
+        POOL = new ThreadPoolExecutor(
                 POOL_SIZE,
                 POOL_SIZE,
                 KEEP_ALIVE_TIME,
@@ -62,7 +62,7 @@ public class ThreadPoolManager {
 
                     @Override
                     public Thread newThread(Runnable r) {
-                        Thread thread = new Thread(r, "ai-pool-" + count.getAndIncrement());
+                        Thread thread = new Thread(r, "ai-POOL-" + count.getAndIncrement());
                         thread.setDaemon(false); // 非守护线程，配合 @PreDestroy 优雅停机（避免任务被强杀）
                         return thread;
                     }
@@ -70,7 +70,7 @@ public class ThreadPoolManager {
                 REJECT_HANDLER
         );
         // 长期空闲时释放线程（本池多数时间空闲，不必常驻 POOL_SIZE 个线程）
-        pool.allowCoreThreadTimeOut(true);
+        POOL.allowCoreThreadTimeOut(true);
     }
 
     /**
@@ -79,34 +79,34 @@ public class ThreadPoolManager {
      * 说明：返回 true 仅表示"本次提交成功"；极端并发下仍可能被 REJECT_HANDLER 兜底拒绝（有 error 日志）。
      */
     public static boolean execute(Runnable runnable) {
-        if (isShutdown.get()) {
+        if (SHUTDOWN.get()) {
             log.error("线程池已关闭，无法提交任务");
             return false;
         }
-        if (pool.getQueue().remainingCapacity() <= 0) {
+        if (POOL.getQueue().remainingCapacity() <= 0) {
             log.error("[ThreadPool] 队列已满，任务被丢弃: {}，{}", runnable.getClass().getName(), getPoolStatus());
             return false;
         }
-        pool.execute(wrap(runnable));
+        POOL.execute(wrap(runnable));
         return true;
     }
 
     // 提交Callable获取结果（更合理的返回值设计）
     public static <T> Future<T> submit(Callable<T> callable) {
-        if (isShutdown.get()) {
+        if (SHUTDOWN.get()) {
             log.error("线程池已关闭，无法提交任务");
             return null;
         }
-        return pool.submit(wrap(callable));
+        return POOL.submit(wrap(callable));
     }
 
     // 提交Runnable（如需返回值可传入result）
     public static <T> Future<T> submit(Runnable runnable, T result) {
-        if (isShutdown.get()) {
+        if (SHUTDOWN.get()) {
             log.error("线程池已关闭，无法提交任务");
             return null;
         }
-        return pool.submit(wrap(runnable), result);
+        return POOL.submit(wrap(runnable), result);
     }
 
     /**
@@ -133,7 +133,7 @@ public class ThreadPoolManager {
                 try (AutoCloseable ignored = RequestUser.restore(ctx.user())) {
                     task.run();
                 }
-            } catch (RuntimeException | Error e) {
+            } catch (RuntimeException e) {
                 throw e;
             } catch (Exception e) {
                 throw new IllegalStateException("恢复请求上下文失败", e);
@@ -163,15 +163,15 @@ public class ThreadPoolManager {
 
     // 优雅关闭线程池
     public static void shutdown() {
-        if (isShutdown.compareAndSet(false, true)) {
-            pool.shutdown();
+        if (SHUTDOWN.compareAndSet(false, true)) {
+            POOL.shutdown();
             try {
                 // 等待现有任务完成，超时后强制关闭
-                if (!pool.awaitTermination(5, TimeUnit.SECONDS)) {
-                    pool.shutdownNow();
+                if (!POOL.awaitTermination(5, TimeUnit.SECONDS)) {
+                    POOL.shutdownNow();
                 }
             } catch (InterruptedException e) {
-                pool.shutdownNow();
+                POOL.shutdownNow();
             }
             log.info("线程池已关闭");
         }
@@ -181,10 +181,10 @@ public class ThreadPoolManager {
     public static String getPoolStatus() {
         return String.format(
                 "池大小：%d，活跃线程数：%d，队列任务数：%d，已完成任务数：%d",
-                pool.getPoolSize(),
-                pool.getActiveCount(),
-                pool.getQueue().size(),
-                pool.getCompletedTaskCount()
+                POOL.getPoolSize(),
+                POOL.getActiveCount(),
+                POOL.getQueue().size(),
+                POOL.getCompletedTaskCount()
         );
     }
 }

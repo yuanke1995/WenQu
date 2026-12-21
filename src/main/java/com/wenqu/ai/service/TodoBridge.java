@@ -1,12 +1,11 @@
 package com.wenqu.ai.service;
 
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.session.SessionProjection;
 import io.agentscope.core.state.AgentState;
 import io.agentscope.core.state.Task;
 import io.agentscope.core.state.TaskContextState;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -45,10 +44,8 @@ import java.util.Map;
  * 护栏留在问渠这一侧，是因为它是<b>呈现约束</b>而不是存储约束。
  */
 @Service
+@Slf4j
 public class TodoBridge {
-
-    private static final Logger log = LoggerFactory.getLogger(TodoBridge.class);
-
     /** 写入结果：失败时带一句可回给模型的原因（工具报错会让模型反复重试，所以要能救的救、说清的说清） */
     public record WriteResult(boolean ok, String reason) {
         static WriteResult good() {

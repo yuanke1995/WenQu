@@ -4,8 +4,7 @@ import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.SessionService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -24,10 +23,8 @@ import java.util.function.BiConsumer;
  * @author yuanke
  */
 @Component
+@Slf4j
 public class TeamWakeService {
-
-    private static final Logger log = LoggerFactory.getLogger(TeamWakeService.class);
-
     private final SessionService sessionService;
     private final ChatRunRuntime runtime;
     /** 成员轮直播台：唤醒起的这一轮在无请求线程上跑，帧经它抄送给成员会话页里的观众。 */

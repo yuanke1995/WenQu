@@ -3,6 +3,7 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.sandbox.LocalJournalStorage;
 import com.wenqu.ai.service.ConfigService;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.session.JournalSessionLog;
 import io.agentscope.core.session.SessionKey;
 import io.agentscope.core.session.SessionLog;
@@ -14,8 +15,6 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -47,10 +46,8 @@ import org.springframework.stereotype.Component;
  * 同一条会话由轮级互斥串起来，不存在两个循环同时看着一份日志搬。搬不动就这一轮不轮转，下一轮再试。
  */
 @Component
+@Slf4j
 public class JournalRotation {
-
-    private static final Logger log = LoggerFactory.getLogger(JournalRotation.class);
-
     /** 搬走的那一代挂在 root 下的这个目录名，同时是清理任务的扫描根。 */
     private static final String ROTATED_DIR = "rotated";
 

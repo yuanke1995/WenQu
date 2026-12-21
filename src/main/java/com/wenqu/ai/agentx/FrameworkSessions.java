@@ -2,27 +2,15 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.util.TokenCounter;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.message.Msg;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.state.AgentState;
 import io.agentscope.harness.agent.HarnessAgent;
-import io.agentscope.harness.agent.memory.MemoryFlushManager;
-import io.agentscope.harness.agent.memory.compaction.CompactionConfig;
-import io.agentscope.harness.agent.memory.compaction.ConversationCompactor;
-import io.agentscope.harness.agent.memory.compaction.TokenCounterUtil;
 import io.agentscope.harness.agent.session.AgentSession;
-import io.agentscope.harness.agent.workspace.WorkspaceManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.function.Function;
@@ -40,10 +28,8 @@ import java.util.function.Function;
  * 随进程没了，但状态在框架的 stateStore 里，缺的只是「把实例按归属重建回来」这一步。
  */
 @Component
+@Slf4j
 public class FrameworkSessions {
-
-    private static final Logger log = LoggerFactory.getLogger(FrameworkSessions.class);
-
     /** 常驻实例上限：超出的按最久未用关闭。框架实例带工作区与传输层，不能有上限地攒。 */
     private static final int MAX_HELD = 200;
 

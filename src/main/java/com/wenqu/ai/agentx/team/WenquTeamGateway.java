@@ -10,6 +10,7 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.ChatRunBus;
 import com.wenqu.ai.service.SessionService;
 import com.wenqu.ai.util.TenantContext;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.harness.agent.team.LocalTeamClient;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamConflictException;
@@ -18,8 +19,6 @@ import io.agentscope.harness.agent.team.TeamCreateSpec;
 import io.agentscope.harness.agent.team.TeamMemberInfo;
 import io.agentscope.harness.agent.team.TeamMessage;
 import io.agentscope.harness.agent.team.TeamTask;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -41,10 +40,8 @@ import java.util.Set;
  * @author yuanke
  */
 @Component
+@Slf4j
 public class WenquTeamGateway {
-
-    private static final Logger log = LoggerFactory.getLogger(WenquTeamGateway.class);
-
     public static final String LEAD = "lead";
 
     /** 框架 TeamTool 支持的动作（spawn/shutdown 由本网关接到问渠成员生命周期；submitPlan 等仍不支持）。 */

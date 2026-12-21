@@ -3,8 +3,7 @@ package com.wenqu.ai.skill;
 import com.wenqu.ai.sandbox.SandboxPaths;
 import com.wenqu.ai.util.TextIo;
 import jakarta.annotation.PreDestroy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -56,10 +55,8 @@ import java.util.concurrent.TimeUnit;
  * {@link #close()} 在容器停止时取消定时任务并同步刷完剩余数据。
  */
 @Service
+@Slf4j
 public class SkillStatsStore {
-
-    private static final Logger log = LoggerFactory.getLogger(SkillStatsStore.class);
-
     private static final int MAX_SKILLS_PER_UID = 500;
     private static final int MAX_RECENT = 20;
     private static final int RETENTION_DAYS = 60;

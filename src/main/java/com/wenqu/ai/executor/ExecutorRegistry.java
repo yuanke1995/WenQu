@@ -5,8 +5,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.util.RedisUtil;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
@@ -47,10 +46,8 @@ import java.util.concurrent.TimeoutException;
  * <p>队列上限、deadline、ack 重投与结果回投都沿用原单机版的语义，只是搬到了共享存储。
  */
 @Service
+@Slf4j
 public class ExecutorRegistry {
-
-    private static final Logger log = LoggerFactory.getLogger(ExecutorRegistry.class);
-
     /** 超过这个时间没来轮询/心跳就视为离线（执行器每 25s 轮询、20s 心跳，留 2 倍余量） */
     private static final long ONLINE_WINDOW_MS = 70_000;
     /** 单台设备的待执行上限 */

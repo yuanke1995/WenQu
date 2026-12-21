@@ -4,8 +4,7 @@ import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.executor.ExecutorService;
 import com.wenqu.ai.service.PresentArtifactTool;
 import com.wenqu.ai.util.RequestUser;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -32,10 +31,8 @@ import java.util.Set;
  * @author yuanke
  */
 @Service
+@Slf4j
 public class SshChatTool {
-
-    private static final Logger log = LoggerFactory.getLogger(SshChatTool.class);
-
     /** 与本机 agent 的别名校验保持同一套字符集（wenqu-agent.mjs: SSH_ALIAS_RE）。 */
     private static final String ALIAS_RE = "^[A-Za-z0-9._@-]+$";
 

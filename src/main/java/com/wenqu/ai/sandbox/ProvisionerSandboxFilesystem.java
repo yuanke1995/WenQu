@@ -1,5 +1,6 @@
 package com.wenqu.ai.sandbox;
 
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.filesystem.model.ExecuteResponse;
 import io.agentscope.harness.agent.filesystem.model.EditResult;
@@ -23,8 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 框架 {@link BaseSandboxFilesystem} 的问渠实现 —— <b>这一类才让框架的工具真正落到 provisioner 沙箱</b>。
@@ -56,10 +55,8 @@ import org.slf4j.LoggerFactory;
  * <p><b>前提</b>：沙盒镜像需满足 POSIX 工具链（{@code python3} / {@code tar} / {@code base64} /
  * {@code grep -rHnF --include}）。
  */
+@Slf4j
 public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
-
-    private static final Logger log = LoggerFactory.getLogger(ProvisionerSandboxFilesystem.class);
-
     /** 字节搬运的分块大小；下载流按块拼接，单文件过大时避免一次性占满堆。 */
     private static final int DOWNLOAD_CHUNK = 64 * 1024;
 
@@ -290,9 +287,9 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
                 for (byte[] chunk : backend.getClient().downloadFile(
                         backend.workspaceAbsolutePath(path), DOWNLOAD_TIMEOUT)) {
                     if (chunk == null || chunk.length == 0) continue;
-                    if (buf.size() + chunk.length > MaxDownloadBytes) {
+                    if (buf.size() + chunk.length > MAX_DOWNLOAD_BYTES) {
                         results.add(FileDownloadResponse.fail(path,
-                                "文件超过可下载上限（" + MaxDownloadBytes + " 字节），请改用分段读取或命令处理"));
+                                "文件超过可下载上限（" + MAX_DOWNLOAD_BYTES + " 字节），请改用分段读取或命令处理"));
                         buf = null;
                         break;
                     }
@@ -310,7 +307,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
     }
 
     /** 单文件下载上限；与后端二进制预览上限同量级，避免框架工具为大文件吃满堆。 */
-    private static final int MaxDownloadBytes = 64 * 1024 * 1024;
+    private static final int MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
     /** 未使用的常量占位移除后的说明：{@link #DOWNLOAD_CHUNK} 供未来按块限流使用。 */
     static int downloadChunkSize() {

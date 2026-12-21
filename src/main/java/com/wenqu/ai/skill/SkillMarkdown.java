@@ -1,8 +1,7 @@
 package com.wenqu.ai.skill;
 
 import com.wenqu.ai.common.BizException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -28,10 +27,8 @@ import java.util.regex.Pattern;
  *
  * @author yuanke
  */
+@Slf4j
 final class SkillMarkdown {
-
-    private static final Logger log = LoggerFactory.getLogger(SkillMarkdown.class);
-
     /** YAML 裸标量允许的字符（其余一律双引号转义） */
     private static final Pattern YAML_PLAIN = Pattern.compile("[\\p{IsHan}A-Za-z0-9 _.,/()\\-]+");
 

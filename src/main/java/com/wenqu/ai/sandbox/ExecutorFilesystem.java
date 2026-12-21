@@ -1,6 +1,7 @@
 package com.wenqu.ai.sandbox;
 
 import com.wenqu.ai.executor.ExecutorRegistry;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.filesystem.model.EditResult;
 import io.agentscope.harness.agent.filesystem.model.ExecuteResponse;
@@ -21,8 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 把框架的文件/命令工具接到<b>用户电脑上的执行器</b>。
@@ -34,10 +33,8 @@ import org.slf4j.LoggerFactory;
  * <p>路径口径：框架传来的是工作区内的路径（相对或带前导 /）。这里统一解析成执行器上的绝对路径；
  * 越界由执行器再独立校验一次（服务端解析 + 执行器围栏，两道）。
  */
+@Slf4j
 public class ExecutorFilesystem extends BaseSandboxFilesystem {
-
-    private static final Logger log = LoggerFactory.getLogger(ExecutorFilesystem.class);
-
     private static final long DEFAULT_TIMEOUT_MS = 60_000;
 
     /** 工作区的一个源文件夹；{@code alias} 是虚拟路径首段（工作区文件页用它寻址）。 */

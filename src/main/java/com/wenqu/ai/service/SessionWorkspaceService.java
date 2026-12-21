@@ -10,8 +10,7 @@ import com.wenqu.ai.model.Session;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -30,10 +29,8 @@ import org.springframework.stereotype.Service;
  * 哪台在线设备而搬文件。显式工作区（用户建的 selectable）完全不经过这里，沿用原有执行器路径。
  */
 @Service
+@Slf4j
 public class SessionWorkspaceService {
-
-    private static final Logger log = LoggerFactory.getLogger(SessionWorkspaceService.class);
-
     public static final String BACKEND_LOCAL = "local";
     public static final String BACKEND_CLOUD = "cloud";
 

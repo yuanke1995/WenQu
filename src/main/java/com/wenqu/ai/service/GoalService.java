@@ -18,16 +18,12 @@ import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalRound;
 import com.wenqu.ai.model.SessionEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,10 +58,8 @@ import com.wenqu.ai.vo.goal.GoalVo;
  * @author yuanke
  */
 @Service
+@Slf4j
 public class GoalService {
-
-    private static final Logger log = LoggerFactory.getLogger(GoalService.class);
-
     // ==================== 对外阶段 ====================
 
     /** 已入队/正在自动推进（UI 都读作「进行中」） */

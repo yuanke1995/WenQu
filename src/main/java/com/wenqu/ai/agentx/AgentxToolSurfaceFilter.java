@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
@@ -10,8 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 
 /**
@@ -27,10 +26,8 @@ import reactor.core.publisher.Flux;
  * <p>只过滤模型看到的 schema，不碰注册表与执行体：工具本身仍在 Toolkit 里，只是这一轮看不见。
  * 两组条件都不命中时零拷贝、零影响。
  */
+@Slf4j
 public final class AgentxToolSurfaceFilter implements MiddlewareBase {
-
-    private static final Logger log = LoggerFactory.getLogger(AgentxToolSurfaceFilter.class);
-
     /** 没有子智能体时用不到：派遣、查询、等待异步子任务。 */
     private static final Set<String> SUBAGENT_TOOLS = Set.of(
             "agent_spawn", "agent_send", "agent_list",

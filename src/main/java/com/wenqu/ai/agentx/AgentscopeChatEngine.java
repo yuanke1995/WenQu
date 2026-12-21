@@ -1,68 +1,30 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.RelatedPrompt;
-import com.wenqu.ai.agent.chat.TurnRecorder;
-import com.wenqu.ai.agent.chat.TurnRegistry;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.agent.plan.PlanCopy;
-import com.wenqu.ai.agentx.output.ModelOutputParser;
-import com.wenqu.ai.agentx.turn.TurnDonePayload;
-import com.wenqu.ai.agentx.turn.TurnFollowLoop;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator.PendingKind;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 import com.wenqu.ai.agentx.turn.TurnSessionGateway;
-import com.wenqu.ai.agentx.turn.TurnTranscriptRecorder;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.engine.ChatEngine;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEvent;
-import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.ChatAttachmentService;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.MessageWrite;
-import com.wenqu.ai.util.TextIo;
-import com.wenqu.ai.util.TurnBlocks;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.message.GenerateReason;
-import io.agentscope.core.message.Msg;
-import io.agentscope.core.message.TextBlock;
-import io.agentscope.core.message.ToolResultBlock;
-import io.agentscope.core.message.ToolResultState;
-import io.agentscope.core.session.SessionEvent;
-import io.agentscope.core.session.SessionLog;
-import io.agentscope.core.session.SessionRecovery;
-import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.tool.AgentTool;
-import io.agentscope.core.tool.ToolCallParam;
 import io.agentscope.core.tool.Toolkit;
-import io.agentscope.extensions.redis.state.RedisAgentStateStore;
-import io.agentscope.extensions.model.openai.OpenAIChatModel;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
-import redis.clients.jedis.HostAndPort;
-import redis.clients.jedis.UnifiedJedis;
-import redis.clients.jedis.DefaultJedisClientConfig;
-import reactor.core.publisher.Mono;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
-import static com.wenqu.ai.agentx.AgentxToolCardCodec.*;
 
 /**
  * 框架引擎：这一轮的<b>控制流完全由 AgentScope 持有</b>——推理循环、工具派发、权限判定、会话状态、
@@ -75,10 +37,8 @@ import static com.wenqu.ai.agentx.AgentxToolCardCodec.*;
  * <p>框架帮不上、必须问渠写的只有两处：RAG 检索链（框架没有问渠的多路召回，包成被调用的工具）
  * 与前端 29 个事件名的词汇差异（见 {@link #translate}）。
  */
+@Slf4j
 public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.ResumeHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(AgentscopeChatEngine.class);
-
     /**
      * 成员轮直播台（由装配层绑定）：成员会话的每一轮在<b>起跑这一刻</b>开台，
      * 前端成员页订阅 /team/member/{sid}/live 就能拿到逐字正文与逐步工具卡——与主问答同一条事件契约。

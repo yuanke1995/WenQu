@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx.turn;
 
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.message.ToolResultState;
@@ -9,8 +10,6 @@ import io.agentscope.core.session.SessionProjection;
 import io.agentscope.core.session.SessionRecovery;
 import io.agentscope.core.session.SessionTurns;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -23,10 +22,8 @@ import java.util.function.Predicate;
  * <p>只碰 Session Log/Inbox/Turns 与 AgentSession 的只读查询；开轮装配（模型、通道、工具面）
  * 仍留在引擎，避免把构造依赖搬成一个巨型网关。
  */
+@Slf4j
 public final class TurnSessionGateway {
-
-    private static final Logger log = LoggerFactory.getLogger(TurnSessionGateway.class);
-
     /** 这一轮此刻最后那条任务（接续执行起的是新任务，同轮号不同 runId）。 */
     public static AgentSession.Task taskForTurn(AgentSession session, String turnId) {
         AgentSession.Task last = null;

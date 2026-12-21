@@ -472,7 +472,7 @@ public class WenquAgentxTools {
         for (Object holder : holders) {
             try {
                 toolkit.registerTool(holder);
-            } catch (Throwable t) {
+            } catch (Exception t) {
                 log.warn("[agentx] registerTool 失败 holder={}: {}", holder.getClass().getSimpleName(), t.toString());
             }
         }

@@ -4,10 +4,9 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.service.ConfigService;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionExportSink;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -42,10 +41,8 @@ import java.util.stream.Stream;
  * <p><b>刻意不做</b>：不给界面下载入口——归档是运维件，路径与格式写进部署手册。
  */
 @Component
+@Slf4j
 public class SessionLogArchive {
-
-    private static final Logger log = LoggerFactory.getLogger(SessionLogArchive.class);
-
     /**
      * sink 名，同时是框架导出游标在每条会话日志里的键（{@code exports/<hash(name)>}）。
      * <b>改名等于让所有存量会话从 0 重导一遍</b>，不要动。

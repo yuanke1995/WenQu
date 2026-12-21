@@ -2,74 +2,25 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.SteerQueueHooks;
 import com.wenqu.ai.skill.SkillStatsStore;
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 
 import java.util.function.Supplier;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.RelatedPrompt;
-import com.wenqu.ai.agent.chat.TurnRecorder;
-import com.wenqu.ai.agent.chat.TurnRegistry;
-import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.agent.plan.PlanCopy;
 import com.wenqu.ai.agentx.output.ModelOutputParser;
-import com.wenqu.ai.agentx.turn.TurnDonePayload;
-import com.wenqu.ai.agentx.turn.TurnFollowLoop;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator.PendingKind;
-import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
-import com.wenqu.ai.agentx.turn.TurnSessionGateway;
-import com.wenqu.ai.agentx.turn.TurnTranscriptRecorder;
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.engine.ChatEngine;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.engine.RunEvent;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.ModelRegistryService;
-import com.wenqu.ai.service.MessageWrite;
-import com.wenqu.ai.util.TextIo;
-import com.wenqu.ai.util.TurnBlocks;
-import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.message.GenerateReason;
-import io.agentscope.core.message.Msg;
-import io.agentscope.core.message.TextBlock;
-import io.agentscope.core.message.ToolResultBlock;
-import io.agentscope.core.message.ToolResultState;
 import io.agentscope.core.session.SessionEvent;
-import io.agentscope.core.session.SessionLog;
-import io.agentscope.core.session.SessionRecovery;
-import io.agentscope.core.state.AgentStateStore;
-import io.agentscope.core.tool.AgentTool;
-import io.agentscope.core.tool.ToolCallParam;
-import io.agentscope.core.tool.Toolkit;
-import io.agentscope.extensions.redis.state.RedisAgentStateStore;
-import io.agentscope.extensions.model.openai.OpenAIChatModel;
-import io.agentscope.harness.agent.HarnessAgent;
-import io.agentscope.harness.agent.session.AgentSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
-import redis.clients.jedis.HostAndPort;
-import redis.clients.jedis.UnifiedJedis;
-import redis.clients.jedis.DefaultJedisClientConfig;
-import reactor.core.publisher.Mono;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
-import static com.wenqu.ai.agentx.AgentxToolCardCodec.*;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolCallIdOf;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolInputOf;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolNameOf;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolResultDenied;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolResultFailed;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolResultText;
 
 /**
  * 框架 Session Log 的事件词汇 → 问渠前端事件名（从 AgentscopeChatEngine 抽出）。
@@ -79,10 +30,8 @@ import static com.wenqu.ai.agentx.AgentxToolCardCodec.*;
  * @author yuanke
  */
 @RequiredArgsConstructor
+@Slf4j
 public class AgentxEventTranslator {
-
-    private static final Logger log = LoggerFactory.getLogger(AgentxEventTranslator.class);
-
     private final AgentxToolCardBuilder toolCardBuilder;
     private final SkillStatsStore skillStatsStore;
     /** steerQueueHooks 由 bindSteerQueue 后绑定，用 Supplier 惰性取（构造时可能还是 null）。 */
@@ -104,19 +53,19 @@ public class AgentxEventTranslator {
         if (!recording.firstDelivery(event.seq())) return;
         Map<String, Object> data = event.data() == null ? Map.of() : event.data();
         switch (event.type()) {
-            case "model/chunk" -> on_model_chunk(data, channel, turnId, recording);
-            case "tool/requested" -> on_tool_requested(data, channel, turnId, recording);
-            case "tool/result" -> on_tool_result(data, channel, turnId, recording);
-            case "tool/decision" -> on_tool_decision(data, channel, turnId, recording);
-            case "plan/changed" -> on_plan_changed(data, channel, turnId, recording);
+            case "model/chunk" -> onModelChunk(data, channel, turnId, recording);
+            case "tool/requested" -> onToolRequested(data, channel, turnId, recording);
+            case "tool/result" -> onToolResult(data, channel, turnId, recording);
+            case "tool/decision" -> onToolDecision(data, channel, turnId, recording);
+            case "plan/changed" -> onPlanChanged(data, channel, turnId, recording);
             case "run/end" -> recording.runEnded = true;
-            case "run/start", "inbox/opened" -> on_run_start_inbox_opened(data, channel, turnId, recording);
-            case "inbox/applied" -> on_inbox_applied(data, channel, turnId, recording);
+            case "run/start", "inbox/opened" -> onRunStartInboxOpened(data, channel, turnId, recording);
+            case "inbox/applied" -> onInboxApplied(data, channel, turnId, recording);
             case "turn/interrupted" -> channel.emit(RunEventType.WARN, "本轮已被中断");
             // 轮内自动压缩：它跑的是两次 SUMMARY 用途的模型调用，思考与正文都被上面的 purpose 闸
             // 滤掉，不补这两帧，那二十多秒在界面上就是纯静默。
             case "compaction/start" -> channel.emit(RunEventType.COMPACT_STATE, "{\"phase\":\"start\"}");
-            case "compaction/end" -> on_compaction_end(data, channel, turnId, recording);
+            case "compaction/end" -> onCompactionEnd(data, channel, turnId, recording);
             default -> {
             }
         }
@@ -177,7 +126,7 @@ public class AgentxEventTranslator {
         }
     }
     /** translate 的 case "model/chunk" 分支。 */
-    private void on_model_chunk(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onModelChunk(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 辅助模型调用（记忆提炼 / 压缩摘要，payload.purpose=SUMMARY）与主推理走同一条
                 // Session Log：框架的 SessionModels.Recorded 把 purpose 放进每个 chunk 载荷，不认它
                 // 的表现是提炼/摘要的正文（「## Memory Flush —（本轮新增）」「## SESSION INTENT /
@@ -235,7 +184,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "tool/requested" 分支。 */
-    private void on_tool_requested(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onToolRequested(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 正式调用来了：早产卡状态收摊，后面不再发进度帧（前端收到本帧会把那张卡升级成正式卡）
                 recording.clearPreparing();
                 // 调工具也是「这一段想完了」的信号：不在这儿收场，思考段会一直挂着转圈直到下一段正文出现，
@@ -276,7 +225,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "tool/result" 分支。 */
-    private void on_tool_result(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onToolResult(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 兜底收摊：没有配上的 tool/requested 时（从游标中途接流）也别让早产进度帧继续发
                 recording.clearPreparing();
                 String name = toolNameOf(data.get("message"));
@@ -316,7 +265,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "tool/decision" 分支。 */
-    private void on_tool_decision(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onToolDecision(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 权限判定由框架说出（字段 decision=allowed|denied）：拒绝必须让用户看见，
                 // 否则「这个能力没生效」会被读成没反应
                 if (str(data.get("decision")).toUpperCase().contains("DENY")) {
@@ -325,7 +274,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "plan/changed" 分支。 */
-    private void on_plan_changed(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onPlanChanged(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 问渠的计划卡认两种帧：plan（整份步骤列表）与 deep_plan_delta（流式追加）。
                 // 框架这里给的是变更后的计划，能解析成列表就发整份，否则退成增量文本
                 Object plan = firstNonNull(data.get("steps"), firstNonNull(data.get("plan"), data.get("content")));
@@ -338,7 +287,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "run/start", "inbox/opened" 分支。 */
-    private void on_run_start_inbox_opened(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onRunStartInboxOpened(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 框架的 run 到这里才算真的活着：此前 session.steer 必被拒。排队的插话在这一拍送进去，
                 // 早了会白等一整轮，晚了就错过「下一次调模型前」这个送达点。
                 // 两个事件都认：inbox 的提交路由不同（有的后端只把 run/* 写进主日志），
@@ -348,7 +297,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "inbox/applied" 分支。 */
-    private void on_inbox_applied(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onInboxApplied(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 框架把插话写进会话上下文的凭证（载荷是 {commandIds:[...]}，一次可能收好几条）。
                 // 记在 recording 上而不是只记在镜像里：收尾那一次全量补读传的镜像是 null，
                 // 而那正是最后一条插话最可能被应用的时刻。
@@ -377,7 +326,7 @@ public class AgentxEventTranslator {
     }
 
     /** translate 的 case "compaction/end" 分支。 */
-    private void on_compaction_end(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
+    private void onCompactionEnd(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // status 必须带给前端：压完了那条线要原地换成「已压缩上下文」，压砸了则整条退场——
                 // 只发「结束」不发「结束得怎么样」，界面上就只能一律报喜。
                 // 框架载荷是 {compactionId, status=completed|failed|cancelled}，缺键按 failed 处理。

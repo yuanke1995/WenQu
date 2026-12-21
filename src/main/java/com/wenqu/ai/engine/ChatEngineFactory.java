@@ -1,8 +1,7 @@
 package com.wenqu.ai.engine;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,10 +11,8 @@ import org.springframework.stereotype.Component;
  * 报错，绝不静默兜底。
  */
 @Component
+@Slf4j
 public class ChatEngineFactory {
-
-    private static final Logger log = LoggerFactory.getLogger(ChatEngineFactory.class);
-
     private ChatEngine agentscope;
 
     /** 由 {@code AgentxConfiguration} 注册框架引擎。 */

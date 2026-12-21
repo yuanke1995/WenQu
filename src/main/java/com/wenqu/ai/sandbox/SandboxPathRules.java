@@ -136,24 +136,24 @@ final class SandboxPathRules {
         throw new RuntimeException(detail.isEmpty() ? fallback : detail);
     }
 
-    static String describeReadError(String file_path, RuntimeException exc) {
+    static String describeReadError(String filePath, RuntimeException exc) {
         if (exc instanceof FileNotFoundError) {
-            return "Error: File '" + file_path + "' not found";
+            return "Error: File '" + filePath + "' not found";
         }
         if (exc instanceof IsADirectoryError) {
-            return "Error: Path '" + file_path + "' is a directory";
+            return "Error: Path '" + filePath + "' is a directory";
         }
         if (exc instanceof PermissionError) {
-            return "Error: Access denied for '" + file_path + "'";
+            return "Error: Access denied for '" + filePath + "'";
         }
         if (exc instanceof IllegalArgumentException) {
-            return "Error: Invalid path '" + file_path + "': " + exc.getMessage();
+            return "Error: Invalid path '" + filePath + "': " + exc.getMessage();
         }
         String detail = exc.getMessage() == null ? "" : exc.getMessage().strip();
         if (!detail.isEmpty()) {
-            return "Error: Failed to read '" + file_path + "': " + detail;
+            return "Error: Failed to read '" + filePath + "': " + detail;
         }
-        return "Error: Failed to read '" + file_path + "'";
+        return "Error: Failed to read '" + filePath + "'";
     }
 
     static String stripErrorPrefix(String error) {

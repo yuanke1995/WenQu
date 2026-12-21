@@ -1,16 +1,14 @@
 package com.wenqu.ai.sandbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.harness.agent.sandbox.Sandbox;
 import io.agentscope.harness.agent.sandbox.SandboxClient;
-import io.agentscope.harness.agent.sandbox.SandboxClientOptions;
 import io.agentscope.harness.agent.sandbox.SandboxState;
 import io.agentscope.harness.agent.sandbox.WorkspaceSpec;
 import io.agentscope.harness.agent.sandbox.json.HarnessSandboxJacksonModule;
 import io.agentscope.harness.agent.sandbox.snapshot.SandboxSnapshotSpec;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 框架 {@link SandboxClient} 的问渠实现 —— 让框架把「问渠 provisioner 管理的沙盒」当成一等沙箱后端。
@@ -35,10 +33,8 @@ import org.slf4j.LoggerFactory;
  * 末次快照收敛），与问渠「同 scope 共享一个活容器」不同，
  * 故问渠<b>不使用</b> isolationScope，由provider 的 scope 缓存保证单活容器。
  */
+@Slf4j
 public class ProvisionerSandboxClient implements SandboxClient<ProvisionerSandboxClientOptions> {
-
-    private static final Logger log = LoggerFactory.getLogger(ProvisionerSandboxClient.class);
-
     private final ProvisionerSandboxProvider provider;
     private final ObjectMapper objectMapper;
 

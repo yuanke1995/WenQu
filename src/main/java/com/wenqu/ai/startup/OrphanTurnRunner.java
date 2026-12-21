@@ -15,8 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,10 +48,8 @@ import org.springframework.stereotype.Component;
  * @author yuanke
  */
 @Component
+@Slf4j
 public class OrphanTurnRunner {
-
-    private static final Logger log = LoggerFactory.getLogger(OrphanTurnRunner.class);
-
     /** 单轮最多接这么多条（按最晚的问题排），剩下的下一轮再看。 */
     private static final int BATCH = 20;
 

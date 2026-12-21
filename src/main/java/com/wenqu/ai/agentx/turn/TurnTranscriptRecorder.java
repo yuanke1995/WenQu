@@ -206,6 +206,9 @@ public final class TurnTranscriptRecorder {
                     block.text.append(finalBody);
                 }
             }
+            default -> {
+                // BodyReconcile 只有以上三种取值；显式 default 满足 MissingSwitchDefault，其余值不应出现
+            }
         }
     }
 

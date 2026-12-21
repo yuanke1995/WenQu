@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
@@ -9,8 +10,6 @@ import io.agentscope.core.session.SessionRecorder;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 
 /**
@@ -37,10 +36,8 @@ import reactor.core.publisher.Flux;
  * {@code pending()}/{@code transcript()} 那类全量读会更贵。跟随循环已经不再每跳做全量读
  * （见 {@code AgentscopeChatEngine} 的 {@code TurnMirror}），这里才敢把批拆小。
  */
+@Slf4j
 public final class AgentxStreamFlushMiddleware implements MiddlewareBase {
-
-    private static final Logger log = LoggerFactory.getLogger(AgentxStreamFlushMiddleware.class);
-
     /**
      * 两次落盘的最小间隔（毫秒）。取 200ms 的依据：前端正文本身按 120ms 批量落屏
      * （{@code useChatEngine.js} 的 {@code flushSoon}），再密也没人看得见，只会多写盘。

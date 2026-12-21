@@ -2,8 +2,7 @@ package com.wenqu.ai.agent.team;
 
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.SessionService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -22,10 +21,8 @@ import java.util.List;
  * @author yuanke
  */
 @Service
+@Slf4j
 public class AgentTeamService {
-
-    private static final Logger log = LoggerFactory.getLogger(AgentTeamService.class);
-
     public record Member(String sessionId, String name, String parentId, String rootId, String state,
                          String agentId, String memberName, String agentName, String role) {
         /** 兼容旧签名（仅显示用）。 */

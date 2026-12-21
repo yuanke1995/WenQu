@@ -11,6 +11,7 @@ import com.wenqu.ai.service.ChatAttachmentService;
 import com.wenqu.ai.service.UserImageService;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.util.UntrustedContent;
+import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.message.Base64Source;
 import io.agentscope.core.message.ContentBlock;
@@ -20,8 +21,6 @@ import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.skill.AgentSkill;
 import io.agentscope.core.skill.SkillFilter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,10 +30,8 @@ import java.util.List;
  * <p>纯装配，不碰轮次状态、SSE 或落库；代码从 {@code AgentscopeChatEngine} 原样搬出，
  * 改这里时保持提示词逐字不变。
  */
+@Slf4j
 public final class TurnPromptAssembler {
-
-    private static final Logger log = LoggerFactory.getLogger(TurnPromptAssembler.class);
-
     private final ChatAttachmentService attachments;
     private final WenquSkillRepository skillRepository;
     private final KnowledgeMapper knowledgeMapper;
