@@ -131,8 +131,8 @@ public class AgentxPendingAnnouncer {
         Map<String, Object> pendingArgs = new LinkedHashMap<>();
         pendingArgs.put("plan", planText);
         putPlanBase(pendingArgs, cmd);
-        sessions.recordPending(cmd, sessionKey, turnId, entry.getKey(), "planApproval",
-                JSON.toJSONString(pendingArgs));
+        sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
+                entry.getKey(), "planApproval", JSON.toJSONString(pendingArgs), null));
         // 计划卡等人拍板是有时限的：屏幕外的人看不见那张卡，只能靠这一句把人叫回来
         turnNotify.onPlanPending(cmd, entry.getKey());
     }
@@ -158,7 +158,8 @@ public class AgentxPendingAnnouncer {
         Object call = firstNonNull(data.get("call"), data);
         String askPayload = askCardBuilder.askCard(entry.getKey(), toolInputOf(call), tool);
         channel.emit(RunEventType.ASK_USER, askPayload);
-        sessions.recordPending(cmd, sessionKey, turnId, entry.getKey(), "askUser", askPayload);
+        sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
+                entry.getKey(), "askUser", askPayload, null));
         // 通知正文带第一题的题面：手机上「在等你回答」不说明在等什么，人得先点进来才知道
         turnNotify.onAskPending(cmd, entry.getKey(), firstAskText(toolInputOf(call)));
     }
@@ -186,7 +187,8 @@ public class AgentxPendingAnnouncer {
         }
         channel.emit(RunEventType.APPROVAL_REQUIRED, JSON.toJSONString(approvalCard));
         // 先落库、只有真的插入了才发帧：同一 approvalId 两个跟随者各宣布一次时靠返回值去重
-        boolean inserted = sessions.recordPending(cmd, sessionKey, turnId, entry.getKey(), tool, args, reason);
+        boolean inserted = sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
+                entry.getKey(), tool, args, reason));
         if (!inserted) {
             log.info("[AGENTX] 审批卡已存在，跳过重复下发: session={} approval={}",
                     cmd.getSessionId(), entry.getKey());
