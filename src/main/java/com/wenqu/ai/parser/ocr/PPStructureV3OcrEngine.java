@@ -109,9 +109,8 @@ public class PPStructureV3OcrEngine implements OcrEngine {
         }
         log.info("[PP-StructureV3] {} 提交版面解析（{}，{}KB，{} 页）", fileName, base, Files.size(pdf) / 1024, pages);
         List<PageMarkdown> out;
-        try (EstimatedProgress est = EstimatedProgress.start(progress, "PP-StructureV3",
-            pages,
-                EstimatedProgress.PER_PAGE_MS)) {
+        try (EstimatedProgress est = EstimatedProgress.start(new EstimatedProgress.StartSpec(
+                progress, "PP-StructureV3", pages, EstimatedProgress.PER_PAGE_MS))) {
             HttpResponse<String> resp = HTTP.send(HttpRequest.newBuilder(URI.create(base + "/layout-parsing"))
                             .timeout(timeout())
                             .header("Content-Type", "application/json")

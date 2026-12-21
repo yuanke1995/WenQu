@@ -195,21 +195,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
-  "line": 162,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
-  "line": 167,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/DocumentIngestService.java",
-  "line": 527,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
   "line": 56,
   "msg": "参数共： 6个，最多：5个。"

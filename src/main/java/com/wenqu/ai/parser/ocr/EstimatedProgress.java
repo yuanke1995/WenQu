@@ -45,17 +45,25 @@ final class EstimatedProgress implements AutoCloseable {
      *
      * @param raw 引擎收到的回调（可为 null，内部转 no-op）
      */
-    static EstimatedProgress start(DocumentParser.ParseProgress raw, String engineLabel,
-                                   int pages, long perPageMs) {
-        return start(raw, engineLabel, pages, perPageMs, 12, 28);
+    /** 进度估算启动参数：引擎回调/标签/页数与每页耗时，以及本批占用的进度区间。 */
+    record StartSpec(DocumentParser.ParseProgress raw, String engineLabel, int pages, long perPageMs,
+                     int fromPct, int toPct) {
+        StartSpec(DocumentParser.ParseProgress raw, String engineLabel, int pages, long perPageMs) {
+            this(raw, engineLabel, pages, perPageMs, 12, 28);
+        }
     }
 
     /**
      * 带进度区间的启动：分批解析时每批占用 [fromPct, toPct] 子区间（批完成即真实到达 toPct），
      * 批间进度单调递增不回退。
      */
-    static EstimatedProgress start(DocumentParser.ParseProgress raw, String engineLabel,
-                                   int pages, long perPageMs, int fromPct, int toPct) {
+    static EstimatedProgress start(StartSpec spec) {
+        DocumentParser.ParseProgress raw = spec.raw();
+        String engineLabel = spec.engineLabel();
+        int pages = spec.pages();
+        long perPageMs = spec.perPageMs();
+        int fromPct = spec.fromPct();
+        int toPct = spec.toPct();
         DocumentParser.ParseProgress cb = raw != null ? raw : (p, d) -> { };
         long est = Math.max(5_000L, pages * (long) perPageMs);
         cb.onProgress(fromPct, engineLabel + " 版面解析中（" + pages + " 页，预计约 " + fmt(est) + "）");

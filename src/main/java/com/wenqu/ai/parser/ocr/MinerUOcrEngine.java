@@ -156,10 +156,10 @@ public class MinerUOcrEngine implements OcrEngine {
             // 单批预算 = max(配置下限, 批页数 × 单页经验 × 2)——页数多的文档自适应放宽，不再撞死固定超时
             long budgetMs = Math.max(floorTimeoutMs, batchPageCount * perPageMs * 2);
 
-            try (EstimatedProgress est = EstimatedProgress.start(cb,
+            try (EstimatedProgress est = EstimatedProgress.start(new EstimatedProgress.StartSpec(cb,
                     "MinerU 第 " + batchNo + "/" + batchCount + " 批（第 " + (start + 1) + "~" + (endIncl + 1)
                             + " 页 / 共 " + total + " 页）",
-                    batchPageCount, perPageMs, fromPct, toPct)) {
+                    batchPageCount, perPageMs, fromPct, toPct))) {
                 fields.put("start_page_id", String.valueOf(start));
                 fields.put("end_page_id", String.valueOf(endIncl));
                 HttpResponse<byte[]> resp;
