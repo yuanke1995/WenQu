@@ -36,8 +36,9 @@ public class OpenRunWebService {
         String question = body == null || body.getQuestion() == null ? null : String.valueOf(body.getQuestion());
         String sessionId = body == null || body.getSessionId() == null ? null : String.valueOf(body.getSessionId());
         String requestId = RequestIdFilter.current();
-        return openRunService.create(uid, keyId, agentId, question, sessionId,
-                request.getHeader("Idempotency-Key"), requestId);
+        return openRunService.create(new OpenRunService.CreateCmd(
+                uid, keyId, agentId, question, sessionId,
+                request.getHeader("Idempotency-Key"), requestId));
     }
 
     public Map<String, Object> detail(String id, HttpServletRequest request) {

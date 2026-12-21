@@ -169,56 +169,70 @@ public class WorkflowGraphBuilder {
             for (int attempt = 1; attempt <= attempts; attempt++) {
                 try {
                     WorkflowEngine.NodeOut out = body.apply(state);
-                    traceSuccess(ctx, n, inputSnapshot, out, System.currentTimeMillis() - t0, startMs, attempt);
+                    traceSuccess(new TraceSpan(ctx, n, inputSnapshot,
+                            System.currentTimeMillis() - t0, startMs), out, attempt);
                     return namespace(n.getId(), out.output());
                 } catch (WorkflowSuspendException e) {
                     if (ctx != null) {
-                        ctx.trace(n.getId(), n.getType(), "waiting", inputSnapshot, e.traceOutput,
-                                System.currentTimeMillis() - t0, startMs, null, null, null);
+                        ctx.trace(new WorkflowRunCtx.TraceEvent(n.getId(), n.getType(), "waiting",
+                                inputSnapshot, e.traceOutput, System.currentTimeMillis() - t0,
+                                startMs, null, null, null));
                     }
                     throw e;
                 } catch (Exception e) {
                     last = e;
                     // 还有重试余量 → 记 retrying trace 进入下一轮；耗尽 → 落 failed trace 上抛
                     if (attempt < attempts) {
-                        traceRetrying(ctx, n, inputSnapshot, System.currentTimeMillis() - t0, startMs,
-                                attempt, attempts, e);
+                        traceRetrying(new TraceSpan(ctx, n, inputSnapshot,
+                                System.currentTimeMillis() - t0, startMs), attempt, attempts, e);
                         continue;
                     }
                 }
             }
-            traceFailed(ctx, n, inputSnapshot, System.currentTimeMillis() - t0, startMs, attempts, last);
+            traceFailed(new TraceSpan(ctx, n, inputSnapshot,
+                    System.currentTimeMillis() - t0, startMs), attempts, last);
             throw last instanceof RuntimeException re ? re : new IllegalStateException(last);
         });
     }
 
+    /** 节点 trace 的共享参数包：上下文、节点、输入快照与耗时/起点偏移。 */
+    private record TraceSpan(WorkflowRunCtx ctx, WorkflowDsl.Node n,
+                             Map<String, Object> inputSnapshot, long ms, long startMs) {
+    }
+
     /** 成功 trace 与全量输出登记。 */
-    private static void traceSuccess(WorkflowRunCtx ctx, WorkflowDsl.Node n, Map<String, Object> inputSnapshot,
-                                     WorkflowEngine.NodeOut out, long ms, long startMs, int attempt) {
+    private static void traceSuccess(TraceSpan span, WorkflowEngine.NodeOut out, int attempt) {
+        WorkflowRunCtx ctx = span.ctx();
         if (ctx == null){ return; }
-        ctx.trace(n.getId(), n.getType(), "success", inputSnapshot, out.traceOutput(), ms, startMs,
+        WorkflowDsl.Node n = span.n();
+        ctx.trace(new WorkflowRunCtx.TraceEvent(n.getId(), n.getType(), "success",
+                span.inputSnapshot(), out.traceOutput(), span.ms(), span.startMs(),
                 out.promptTokens(), out.completionTokens(),
-                attempt > 1 ? "第 " + attempt + " 次尝试成功（前 " + (attempt - 1) + " 次失败已重试）" : null);
+                attempt > 1 ? "第 " + attempt + " 次尝试成功（前 " + (attempt - 1) + " 次失败已重试）" : null));
         ctx.fullOutputs.put(n.getId(), out.output());
     }
 
     /** 重试中的 trace。 */
-    private static void traceRetrying(WorkflowRunCtx ctx, WorkflowDsl.Node n, Map<String, Object> inputSnapshot,
-                                      long ms, long startMs, int attempt, int attempts, Exception e) {
+    private static void traceRetrying(TraceSpan span, int attempt, int attempts, Exception e) {
+        WorkflowRunCtx ctx = span.ctx();
         if (ctx == null){ return; }
-        ctx.trace(n.getId(), n.getType(), "retrying", inputSnapshot, null, ms, startMs, null, null,
+        WorkflowDsl.Node n = span.n();
+        ctx.trace(new WorkflowRunCtx.TraceEvent(n.getId(), n.getType(), "retrying",
+                span.inputSnapshot(), null, span.ms(), span.startMs(), null, null,
                 "第 " + attempt + " 次失败，重试中（共 " + (attempts - 1) + " 次重试）："
-                        + WorkflowRunCtx.abbreviate(errorText(e), 300));
+                        + WorkflowRunCtx.abbreviate(errorText(e), 300)));
     }
 
     /** 重试耗尽的 failed trace。 */
-    private static void traceFailed(WorkflowRunCtx ctx, WorkflowDsl.Node n, Map<String, Object> inputSnapshot,
-                                    long ms, long startMs, int attempts, Exception last) {
+    private static void traceFailed(TraceSpan span, int attempts, Exception last) {
+        WorkflowRunCtx ctx = span.ctx();
         if (ctx == null){ return; }
-        ctx.trace(n.getId(), n.getType(), "failed", inputSnapshot, null, ms, startMs, null, null,
+        WorkflowDsl.Node n = span.n();
+        ctx.trace(new WorkflowRunCtx.TraceEvent(n.getId(), n.getType(), "failed",
+                span.inputSnapshot(), null, span.ms(), span.startMs(), null, null,
                 attempts > 1 && last != null
                         ? "重试 " + (attempts - 1) + " 次后仍失败：" + WorkflowRunCtx.abbreviate(errorText(last), 300)
-                        : (last == null ? null : last.getMessage()));
+                        : (last == null ? null : last.getMessage())));
     }
 
     private static String errorText(Exception e) {

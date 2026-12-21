@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalRun;
+import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -31,36 +32,50 @@ public class RetrievalEvalReportAssembler {
     /** 收口产物：已回填字段的运行行（null 表示运行行已不存在）与基线指标。 */
     public record FinishedRun(RetrievalEvalRun run, Map<String, Object> bestMetrics) {}
 
+    /** 单个分组结果摘要所需的共享上下文。 */
+    private record SummaryContext(Map<String, RetrievalEvalCase> caseById,
+                                  Map<String, String> caseToTag,
+                                  RetrievalEvalCaseSegmentsBuilder.CaseSegments caseSeg,
+                                  List<Integer> ks, Map<String, Object> allSegments) {
+    }
+
+    /** 终态警告判定所需的输入。 */
+    private record WarningContext(boolean cancelled, int done, int total,
+                                  RetrievalEvaluationService.Revalidated revalidated,
+                                  List<String> timedOut) {
+    }
+
     /** 汇总各组结果、回填运行行终态字段，返回更新后的运行行与基线指标（不落库）。 */
-    public FinishedRun finish(String runId, long start, boolean cancelled, int done, int total,
-                              RetrievalEvalGroupExecutor.GroupRunOutcome outcome,
-                              RetrievalEvaluationService.Revalidated revalidated,
-                              List<RetrievalEvalCase> caseEntities,
-                              Map<String, RetrievalEvalCase> caseById, List<Integer> ks) {
-        Map<String, String> caseToTag = caseToTags(caseEntities);
-        RetrievalEvalCaseSegmentsBuilder.CaseSegments caseSeg = segmentsBuilder.build(caseEntities);
+    public FinishedRun finish(RetrievalEvalFinishInput in) {
+        RetrievalEvalGroupExecutor.GroupRunOutcome outcome = in.outcome();
+        RetrievalEvaluationService.Revalidated revalidated = in.revalidated();
+        Map<String, String> caseToTag = caseToTags(in.caseEntities());
+        RetrievalEvalCaseSegmentsBuilder.CaseSegments caseSeg = segmentsBuilder.build(in.caseEntities());
         List<Map<String, Object>> summaries = new ArrayList<>();
         Map<String, Object> allSegments = new LinkedHashMap<>();
+        SummaryContext summaryCtx = new SummaryContext(in.caseById(), caseToTag, caseSeg,
+                in.ks(), allSegments);
         for (RetrievalEvalGroupExecutor.GroupExec exec : outcome.execs()) {
-            summaries.add(buildSummary(exec, caseById, caseToTag, caseSeg, ks, allSegments));
+            summaries.add(buildSummary(exec, summaryCtx));
         }
         Map<String, Object> bestMetrics = bestMetrics(outcome.execs());
         boolean anySuccess = outcome.execs().stream().anyMatch(e -> e.result() != null);
 
-        RetrievalEvalRun update = runMapper.selectById(runId);
+        RetrievalEvalRun update = runMapper.selectById(in.runId());
         if (update == null){ return new FinishedRun(null, Map.of()); }
-        update.setStatus(resolveStatus(cancelled, anySuccess, outcome.timedOut()));
-        update.setDone(done);
-        update.setTotal(total);
-        update.setElapsedMs(System.currentTimeMillis() - start);
+        update.setStatus(resolveStatus(in.cancelled(), anySuccess, outcome.timedOut()));
+        update.setDone(in.done());
+        update.setTotal(in.total());
+        update.setElapsedMs(System.currentTimeMillis() - in.start());
         update.setFinishedAt(LocalDateTime.now());
         update.setStaleExpected(revalidated.stale());
         update.setTimedOutGroups(JSON.toJSONString(outcome.timedOut()));
         update.setGroupsJson(JSON.toJSONString(summaries));
         update.setMetricsJson(JSON.toJSONString(bestMetrics));
         update.setSegmentsJson(JSON.toJSONString(allSegments));
-        applyWarning(update, cancelled, done, total, revalidated, outcome.timedOut());
-        if (!anySuccess && !cancelled) {
+        applyWarning(update, new WarningContext(in.cancelled(), in.done(), in.total(),
+                revalidated, outcome.timedOut()));
+        if (!anySuccess && !in.cancelled()) {
             update.setStatus("failed");
             update.setError("所有参数组均执行失败");
         }
@@ -79,10 +94,7 @@ public class RetrievalEvalReportAssembler {
 
     /** 单个参数组的结果摘要（含指标、分段、置信区间），并把分段写入 allSegments。 */
     private Map<String, Object> buildSummary(RetrievalEvalGroupExecutor.GroupExec exec,
-                                             Map<String, RetrievalEvalCase> caseById,
-                                             Map<String, String> caseToTag,
-                                             RetrievalEvalCaseSegmentsBuilder.CaseSegments caseSeg,
-                                             List<Integer> ks, Map<String, Object> allSegments) {
+                                             SummaryContext ctx) {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("name", exec.name());
         summary.put("mode", exec.mode());
@@ -91,7 +103,7 @@ public class RetrievalEvalReportAssembler {
         summary.put("timedOut", exec.timedOut());
         summary.put("error", exec.error());
         if (exec.result() != null) {
-            appendResultSummary(summary, exec, caseById, caseToTag, caseSeg, ks, allSegments);
+            appendResultSummary(summary, exec, ctx);
         } else {
             summary.put("metrics", Map.of());
             summary.put("ci", Map.of());
@@ -103,24 +115,22 @@ public class RetrievalEvalReportAssembler {
     /** 成功分组才有的指标与分段字段。 */
     private static void appendResultSummary(Map<String, Object> summary,
                                             RetrievalEvalGroupExecutor.GroupExec exec,
-                                            Map<String, RetrievalEvalCase> caseById,
-                                            Map<String, String> caseToTag,
-                                            RetrievalEvalCaseSegmentsBuilder.CaseSegments caseSeg,
-                                            List<Integer> ks, Map<String, Object> allSegments) {
+                                            SummaryContext ctx) {
         List<RetrievalEvaluationService.CaseResult> ciCases = exec.result().cases().stream()
-                .filter(c -> isAnswerableInScope(caseById.get(c.id())))
+                .filter(c -> isAnswerableInScope(ctx.caseById().get(c.id())))
                 .toList();
         summary.put("metrics", exec.result().metrics());
         summary.put("caseCount", exec.result().cases().size());
         summary.put("retrievalCaseCount", ciCases.size());
         summary.put("layers", exec.result().layers());
-        summary.put("ci", RetrievalEvalMetrics.bootstrapCi(ciCases, ks, 400));
+        summary.put("ci", RetrievalEvalMetrics.bootstrapCi(ciCases, ctx.ks(), 400));
         summary.put("judgeScore", exec.judgeScore());
         Map<String, Object> seg = new LinkedHashMap<>();
-        seg.put("byTag", RetrievalEvalMetrics.segments(exec.result().cases(), caseToTag, ks));
-        seg.put("byKb", RetrievalEvalMetrics.segments(exec.result().cases(), caseSeg.kb(), ks));
-        seg.put("byDocType", RetrievalEvalMetrics.segments(exec.result().cases(), caseSeg.docType(), ks));
-        allSegments.put(exec.name(), seg);
+        seg.put("byTag", RetrievalEvalMetrics.segments(exec.result().cases(), ctx.caseToTag(), ctx.ks()));
+        seg.put("byKb", RetrievalEvalMetrics.segments(exec.result().cases(), ctx.caseSeg().kb(), ctx.ks()));
+        seg.put("byDocType", RetrievalEvalMetrics.segments(exec.result().cases(),
+                ctx.caseSeg().docType(), ctx.ks()));
+        ctx.allSegments().put(exec.name(), seg);
     }
 
     /** 是否纳入置信区间统计：缺失来源或 answerability 为空时默认可答。 */
@@ -151,16 +161,15 @@ public class RetrievalEvalReportAssembler {
     }
 
     /** 终态警告文案：取消 / 失效期望块 / 超时参数组。 */
-    private static void applyWarning(RetrievalEvalRun update, boolean cancelled, int done, int total,
-                                     RetrievalEvaluationService.Revalidated revalidated,
-                                     List<String> timedOut) {
-        if (cancelled) {
-            update.setWarning("已取消：已完成 " + done + "/" + total + " 条，结果保留");
-        } else if (revalidated.stale() > 0 || revalidated.skipped() > 0) {
-            update.setWarning("失效期望块 " + revalidated.stale() + " 个已剔除"
-                    + (revalidated.skipped() > 0 ? "，" + revalidated.skipped() + " 条用例因期望块全失效跳过" : ""));
-        } else if (!timedOut.isEmpty()) {
-            update.setWarning("超时参数组：" + String.join("、", timedOut));
+    private static void applyWarning(RetrievalEvalRun update, WarningContext ctx) {
+        if (ctx.cancelled()) {
+            update.setWarning("已取消：已完成 " + ctx.done() + "/" + ctx.total() + " 条，结果保留");
+        } else if (ctx.revalidated().stale() > 0 || ctx.revalidated().skipped() > 0) {
+            update.setWarning("失效期望块 " + ctx.revalidated().stale() + " 个已剔除"
+                    + (ctx.revalidated().skipped() > 0
+                    ? "，" + ctx.revalidated().skipped() + " 条用例因期望块全失效跳过" : ""));
+        } else if (!ctx.timedOut().isEmpty()) {
+            update.setWarning("超时参数组：" + String.join("、", ctx.timedOut()));
         }
     }
 

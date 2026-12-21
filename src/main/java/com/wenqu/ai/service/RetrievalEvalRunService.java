@@ -15,6 +15,7 @@ import com.wenqu.ai.model.RetrievalEvalSet;
 import com.wenqu.ai.vo.eval.EvalOverviewCtx;
 import com.wenqu.ai.vo.eval.EvalBaselineVo;
 import com.wenqu.ai.vo.eval.EvalCancelVo;
+import com.wenqu.ai.vo.eval.CaseListQuery;
 import com.wenqu.ai.vo.eval.EvalCaseCountsVo;
 import com.wenqu.ai.vo.eval.EvalCasePageVo;
 import com.wenqu.ai.vo.eval.EvalCaseRowVo;
@@ -96,7 +97,22 @@ public class RetrievalEvalRunService {
         List<Integer> ks = parseKs(body);
         boolean includeJudge = body != null && Boolean.TRUE.equals(body.getBoolean("includeJudge"));
 
-        RetrievalEvalRun run = buildManualRun(set, scopeFromSet, evaluableCount, groups, ks, includeJudge);
+        RetrievalEvalRun run = new RetrievalEvalRun();
+        run.setSetId(set.getId());
+        run.setSetVersion(set.getVersion());
+        run.setScopeKbId(scopeFromSet);
+        run.setTriggerKind("manual");
+        run.setStatus("running");
+        run.setTotal(Math.toIntExact(evaluableCount) * groups.size());
+        run.setDone(0);
+        run.setKList(JSON.toJSONString(ks));
+        run.setParamsId(fingerprint(groups));
+        run.setGroupsJson(JSON.toJSONString(groups.stream().map(this::paramMap).toList()));
+        run.setStaleExpected(0);
+        run.setBaselineRunId(set.getBaselineRunId());
+        run.setJudgeModel(includeJudge ? configService.get("eval.judgeModel") : null);
+        run.setStartedAt(LocalDateTime.now());
+        run.setCreatedBy(RequestUser.uid());
         runMapper.insert(run);
         runner.submit(run, cases, groups, ks, includeJudge);
         log.info("[Eval] 异步运行启动 {}：{} 组 × {} 条（跳过 {} 条待确认/停用用例）",
@@ -139,28 +155,6 @@ public class RetrievalEvalRunService {
         }
         if (groups.size() > 8){ throw new BizException("参数组最多 8 组"); }
         return groups;
-    }
-
-    private RetrievalEvalRun buildManualRun(RetrievalEvalSet set, String scopeFromSet, long evaluableCount,
-                                            List<RetrievalEvaluationService.EvalParams> groups,
-                                            List<Integer> ks, boolean includeJudge) {
-        RetrievalEvalRun run = new RetrievalEvalRun();
-        run.setSetId(set.getId());
-        run.setSetVersion(set.getVersion());
-        run.setScopeKbId(scopeFromSet);
-        run.setTriggerKind("manual");
-        run.setStatus("running");
-        run.setTotal(Math.toIntExact(evaluableCount) * groups.size());
-        run.setDone(0);
-        run.setKList(JSON.toJSONString(ks));
-        run.setParamsId(fingerprint(groups));
-        run.setGroupsJson(JSON.toJSONString(groups.stream().map(this::paramMap).toList()));
-        run.setStaleExpected(0);
-        run.setBaselineRunId(set.getBaselineRunId());
-        run.setJudgeModel(includeJudge ? configService.get("eval.judgeModel") : null);
-        run.setStartedAt(LocalDateTime.now());
-        run.setCreatedBy(RequestUser.uid());
-        return run;
     }
 
     /** 定时体检：复用既有护栏与报告，落一条运行历史供趋势查看。 */
@@ -248,7 +242,13 @@ public class RetrievalEvalRunService {
     // ==================== 用例列表 ====================
 
     /** 用例表格：搜索/筛选（落空/低相关/失效/待确认/停用）+ 最近一次运行的 recall@5。 */
-    public EvalCasePageVo listCases(String setId, String scopeKbId, String filter, String keyword, int page, int size) {
+    public EvalCasePageVo listCases(CaseListQuery q) {
+        String setId = q.setId();
+        String scopeKbId = q.scopeKbId();
+        String filter = q.filter();
+        String keyword = q.keyword();
+        int page = q.page();
+        int size = q.size();
         String scope = scopeKbId == null || scopeKbId.isBlank() ? null : scopeKbId.trim();
         RetrievalEvalSet set = resolveCaseSet(setId, scope);
         if (set == null) {

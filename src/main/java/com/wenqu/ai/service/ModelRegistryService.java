@@ -2,6 +2,7 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderSaveCmd;
 import com.wenqu.ai.vo.provider.ProviderGroupVo;
 import com.wenqu.ai.vo.provider.ProviderModelOptionVo;
 import com.wenqu.ai.vo.provider.ProviderModelRowVo;
@@ -655,12 +656,6 @@ public class ModelRegistryService {
 
     // ==================== 供应商 / 模型 CRUD ====================
 
-    /** 新建/更新供应商的载荷。 */
-    public record ProviderSaveCmd(String id, String name, String icon, String baseUrl, String rawApiKey,
-                                  String completionsPath, String embeddingsPath, String apiType,
-                                  Boolean enabled, String remark, Integer sortOrder, String operator) {
-    }
-
     /**
      * 新建/更新供应商。rawApiKey 为空或 **** 掩码时保留库中已存密钥（编辑场景未重输 Key）。
      * <p>
@@ -668,9 +663,7 @@ public class ModelRegistryService {
      * 编辑不改归属（谁登记的永远属于谁）。
      */
     public Provider saveProvider(ProviderSaveCmd cmd) {
-        Provider p = crudService.saveProvider(cmd.id(), cmd.name(), cmd.icon(), cmd.baseUrl(),
-                cmd.rawApiKey(), cmd.completionsPath(), cmd.embeddingsPath(), cmd.apiType(),
-                cmd.enabled(), cmd.remark(), cmd.sortOrder(), cmd.operator());
+        Provider p = crudService.saveProvider(cmd);
         sync.changed();
         return p;
     }

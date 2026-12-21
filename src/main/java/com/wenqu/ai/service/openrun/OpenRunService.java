@@ -33,9 +33,20 @@ public class OpenRunService {
     private final OpenRunFinisher finisher;
     private final AgentMapper agentMapper;
 
+    /** 建一次运行的请求参数包。 */
+    public record CreateCmd(String uid, String apiKeyId, String agentId, String question,
+                            String sessionId, String idempotencyKey, String requestId) {
+    }
+
     /** 建一次运行；Idempotency-Key 命中时直接回同一 runId，不新起轮 */
-    public Map<String, Object> create(String uid, String apiKeyId, String agentId, String question,
-                                      String sessionId, String idempotencyKey, String requestId) {
+    public Map<String, Object> create(CreateCmd cmd) {
+        String uid = cmd.uid();
+        String apiKeyId = cmd.apiKeyId();
+        String agentId = cmd.agentId();
+        String question = cmd.question();
+        String sessionId = cmd.sessionId();
+        String idempotencyKey = cmd.idempotencyKey();
+        String requestId = cmd.requestId();
         if (question == null || question.isBlank()) {
             throw new BizException(400, "question 必填");
         }
@@ -49,8 +60,8 @@ public class OpenRunService {
             }
         }
         validateAgent(agentId);
-        OpenRun row = starter.create(uid, apiKeyId, agentId, question, sessionId, idem, requestId,
-                finisher::finish);
+        OpenRun row = starter.create(new OpenRunStarter.CreateCmd(
+                uid, apiKeyId, agentId, question, sessionId, idem, requestId, finisher::finish));
         return detail(row, requestId);
     }
 

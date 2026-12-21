@@ -6,9 +6,12 @@ import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.service.OfficeTools;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -59,6 +62,41 @@ public class OfficeToolProvider implements ToolFamilyProvider {
     public List<ToolCallback> callbacks(ToolMountContext mc) {
         if (mc == null || !mc.masterOn()){ return List.of(); }
         if (!mc.approvalPolicyAllows(family())){ return List.of(); }// 审批「禁用」档整族不挂// 审批「禁用」档整族不挂
-        return mountFiltered(mc, d -> true);
+        List<ToolCallback> mounted = mountFiltered(mc, d -> true);
+        List<ToolCallback> out = new ArrayList<>(mounted.size());
+        for (ToolCallback cb : mounted) {
+            out.add("officeRender".equals(cb.getToolDefinition().name())
+                    ? new RenderContextBridge(cb) : cb);
+        }
+        return out;
+    }
+
+    /** officeRender 不直接吃 ToolContext（方法参数上限），由本包装把本轮上下文放进 OfficeTools 的线程上下文。 */
+    private static final class RenderContextBridge implements ToolCallback {
+        private final ToolCallback delegate;
+
+        private RenderContextBridge(ToolCallback delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public ToolDefinition getToolDefinition() {
+            return delegate.getToolDefinition();
+        }
+
+        @Override
+        public String call(String toolInput) {
+            return call(toolInput, null);
+        }
+
+        @Override
+        public String call(String toolInput, ToolContext toolContext) {
+            OfficeTools.bindToolContext(toolContext == null ? null : toolContext.getContext());
+            try {
+                return delegate.call(toolInput, toolContext);
+            } finally {
+                OfficeTools.clearToolContext();
+            }
+        }
     }
 }

@@ -169,15 +169,28 @@ public final class WorkflowRunCtx {
     }
 
     /**
-     * 写一条节点 trace（幂等键：nodeId+完成时刻；字段口径见 c_ai_workflow_run.node_traces）。
+     * 一条节点 trace 的参数包（幂等键：nodeId+完成时刻；字段口径见 c_ai_workflow_run.node_traces）。
      * output 截断进摘要，避免 LLM 长回答把 trace 撑爆（完整输出在 state 里供 end 节点引用）。
      *
      * @param startMs 节点开始执行的相对偏移（t0 - ctx.t0）：与 elapsedMs 合成 [start, start+elapsed]
      *                时间窗，历史页据此重建并行段（完成序本身重建不出重叠）
      */
-    synchronized void trace(String nodeId, String type, String status, Map<String, Object> input,
-                            Object output, long elapsedMs, long startMs, Integer promptTokens,
-                            Integer completionTokens, String error) {
+    record TraceEvent(String nodeId, String type, String status, Map<String, Object> input,
+                      Object output, long elapsedMs, long startMs, Integer promptTokens,
+                      Integer completionTokens, String error) {
+    }
+
+    synchronized void trace(TraceEvent event) {
+        String nodeId = event.nodeId();
+        String type = event.type();
+        String status = event.status();
+        Map<String, Object> input = event.input();
+        Object output = event.output();
+        long elapsedMs = event.elapsedMs();
+        long startMs = event.startMs();
+        Integer promptTokens = event.promptTokens();
+        Integer completionTokens = event.completionTokens();
+        String error = event.error();
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("nodeId", nodeId);
         t.put("type", type);

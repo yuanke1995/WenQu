@@ -78,11 +78,10 @@ final class GoalLaunchRuntime {
         }
 
         @Override
-        public void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
-                                   int toolCalls, RunChannel channel, String answer,
-                                   boolean healthy, boolean stopped, String failure) {
-            lifecycle.onRoundSettled(sessionId, userId, turnId, machineMs, toolCalls, channel,
-                    answer, healthy, stopped, failure);
+        public void onRoundSettled(GoalRoundLauncher.RoundSettled settled) {
+            lifecycle.onRoundSettled(settled.sessionId(), settled.userId(), settled.turnId(),
+                    settled.machineMs(), settled.toolCalls(), settled.channel(),
+                    settled.answer(), settled.healthy(), settled.stopped(), settled.failure());
         }
 
         @Override

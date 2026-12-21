@@ -15,6 +15,7 @@ import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.service.ConfigCryptoService;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.McpClientService;
+import com.wenqu.ai.service.McpProbeService;
 import com.wenqu.ai.service.McpServerAdminService;
 import com.wenqu.ai.service.McpToolLabelService;
 import com.wenqu.ai.util.BatchResults;
@@ -129,8 +130,9 @@ public class McpWebService {
                     body.get("headers"), body.get("removedHeaderKeys"));
             headersExplicit = true;
         }
-        return ResultJson.ok(mcpClientService.probe(text(body, "url"), text(body, "type"), headersJson,
-                headersExplicit, RequestUser.uid(), serverId));
+        return ResultJson.ok(mcpClientService.probe(new McpProbeService.ProbeArgs(
+                text(body, "url"), text(body, "type"), headersJson,
+                headersExplicit, RequestUser.uid(), serverId)));
     }
 
     public ResultJson<McpImportVo> importServers(McpImportRequest req) {

@@ -25,9 +25,10 @@ final class McpAgentAsk {
      */
     static McpSchema.CallToolResult ask(McpServerService service, McpAgentEndpoint.Resolved r,
                                         McpTransportContext ctx, McpSchema.CallToolRequest call) {
-        return McpAuditSupport.audit(service, "agent", McpAgentEndpoint.toolName(r.agent()), r.owner().getUid(),
+        return McpAuditSupport.audit(service, new McpAuditSupport.AuditEntry(
+                "agent", McpAgentEndpoint.toolName(r.agent()), r.owner().getUid(),
                 "token:" + McpRequestSupport.tokenPrefix(r.share().getToken()), null, r.agent().getId(),
-                McpRequestSupport.ipOf(ctx), () -> askBody(service, r, ctx, call));
+                McpRequestSupport.ipOf(ctx), () -> askBody(service, r, ctx, call)));
     }
 
     private static McpSchema.CallToolResult askBody(McpServerService service, McpAgentEndpoint.Resolved r,
@@ -92,22 +93,30 @@ final class McpAgentAsk {
                                                    String question, String sessionId) {
         long timeoutMs = Math.max(30_000, ConfigDefaults.MCP_SERVER_TIMEOUT_MS);
         CollectingSseEmitter sink = new CollectingSseEmitter();
+        AskContext ask = new AskContext(service, r, question, sessionId);
         try {
-            return runChat(service, r, question, sessionId, timeoutMs, sink);
+            return runChat(ask, timeoutMs, sink);
         } finally {
             // 收集型通道不触发 onCompletion，必须主动清登记，否则 ChatRunRuntime 的 ACTIVE_SSE 残留
             ChatRunRuntime.forgetSseChannel(sink);
         }
     }
 
-    private static McpSchema.CallToolResult runChat(McpServerService service, McpAgentEndpoint.Resolved r,
-                                                    String question, String sessionId, long timeoutMs,
+    /** 一次 per-agent 提问的上下文（服务 + 端点解析结果 + 问题 + 会话）。 */
+    private record AskContext(McpServerService service, McpAgentEndpoint.Resolved r,
+                              String question, String sessionId) {
+    }
+
+    private static McpSchema.CallToolResult runChat(AskContext ask, long timeoutMs,
                                                     CollectingSseEmitter sink) {
+        McpServerService service = ask.service();
+        McpAgentEndpoint.Resolved r = ask.r();
+        String sessionId = ask.sessionId();
         // guestMode=true：工具白名单收窄（知识检索+内置），身份按发布者装载。
         // MCP 授权名单与网页分享同一份：发布者在分享配置里勾了哪些 server，经本端点接入的
         // 外部客户端同样只在名单内获得 MCP 工具（预批语义与 ShareController 同口径）
         service.chatService().chat(ChatCommand.builder()
-                .sessionId(sessionId).question(question).userId(r.owner().getUid())
+                .sessionId(sessionId).question(ask.question()).userId(r.owner().getUid())
                 .userImages(List.of()).attachments(List.of()).skills(List.of())
                 .agentId(r.agent().getId()).modelOverride(r.modelRef()).guestMode(true)
                 .guestMcpServers(AgentShareService.guestMcpServersOf(r.share()))

@@ -227,13 +227,19 @@ public class WorkflowService {
     /** 智能体对话触发（带图片通道）：retrieval 节点完成图片编号后回调有序 URL 列表。 */
     public WorkflowRun runForAgent(String workflowId, Map<String, Object> inputs, Principal p,
                                    Consumer<String> tokenSink, Consumer<List<String>> imageSink) {
-        return runEntryFacade.runForAgent(workflowId, inputs, p, tokenSink, imageSink);
+        return runForAgent(new AgentRunCmd(workflowId, inputs, p, tokenSink, imageSink, 0));
+    }
+
+    /** 智能体对话触发参数包（带图片通道与嵌套深度）。 */
+    public record AgentRunCmd(String workflowId, Map<String, Object> inputs, Principal p,
+                              Consumer<String> tokenSink, Consumer<List<String>> imageSink,
+                              int wfDepth) {
     }
 
     /** 智能体对话触发（带嵌套深度，防环上限见 {@link WorkflowRunEntryService#runForAgent}）。 */
-    public WorkflowRun runForAgent(String workflowId, Map<String, Object> inputs, Principal p,
-                                   Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
-        return runEntryFacade.runForAgent(workflowId, inputs, p, tokenSink, imageSink, wfDepth);
+    public WorkflowRun runForAgent(AgentRunCmd cmd) {
+        return runEntryFacade.runForAgent(cmd.workflowId(), cmd.inputs(), cmd.p(),
+                cmd.tokenSink(), cmd.imageSink(), cmd.wfDepth());
     }
 
     /** 同步调试运行：失败不抛（返回 status=failed 的 run，error 带原因）。 */

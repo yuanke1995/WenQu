@@ -39,6 +39,11 @@ final class WorkflowTriggerService {
     /** 定时运行失败自动重试次数（计划：失败重试 1 次） */
     private static final int SCHEDULE_MAX_RETRY = 1;
 
+    /** 定时/事件触发建 run 的参数包。 */
+    record NewRunCommand(Workflow row, String dslText, String triggerType, String triggeredBy,
+                         String dslSource, Map<String, Object> inputs) {
+    }
+
     /** 宿主出口：建 run / 派发 / 执行与守卫所需的一切，都由 WorkflowService 提供。 */
     interface Host {
         WorkflowMapper workflowMapper();
@@ -58,8 +63,7 @@ final class WorkflowTriggerService {
         WorkflowService.Principal principalOf(String uid);
 
         /** 建 run 记录（未落库）。 */
-        WorkflowRun newRun(Workflow row, String dslText, String triggerType, String triggeredBy,
-                           String dslSource, Map<String, Object> inputs);
+        WorkflowRun newRun(NewRunCommand cmd);
 
         /** 建运行上下文并挂上观测流。 */
         WorkflowRunCtx newCtx(WorkflowRun run, WorkflowService.Principal p, Map<String, Object> inputs);
@@ -202,7 +206,8 @@ final class WorkflowTriggerService {
     private WorkflowRun startAsyncPublishedRun(Host host, Workflow row, String triggerType, WorkflowDsl dsl,
                                                Map<String, Object> inputs) {
         WorkflowService.Principal p = host.principalOf(row.getUid());
-        WorkflowRun run = host.newRun(row, row.getPublishedDsl(), triggerType, row.getUid(), "published", inputs);
+        WorkflowRun run = host.newRun(new NewRunCommand(
+                row, row.getPublishedDsl(), triggerType, row.getUid(), "published", inputs));
         run.setStatus("queued");
         WorkflowRunCtx ctx = host.newCtx(run, p, inputs);
         host.installStreamSinks(run.getId(), ctx);

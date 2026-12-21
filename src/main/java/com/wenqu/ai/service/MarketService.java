@@ -110,8 +110,7 @@ public class MarketService {
     }
 
     public List<MarketItemVo> list(ListReq req) {
-        return queryService.list(req.uid(), req.type(), req.keyword(), req.tag(), req.mineOnly(),
-                req.sort(), req.page(), req.pageSize());
+        return queryService.list(req);
     }
 
     /** 列表总数（与列表同筛选条件；排序与分页不参与）。 */

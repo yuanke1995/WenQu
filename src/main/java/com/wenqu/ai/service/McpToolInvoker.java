@@ -41,10 +41,9 @@ class McpToolInvoker {
      *                    {@code serverId} 则取该服务已保存的凭据——编辑态回显只有键名、拿不到明文，
      *                    不这样「测试连接」会对已存凭据的服务必然失败
      */
-    public McpProbeVo probe(String url, String type, String headersJson, boolean headersExplicit,
-                            String uid, String serverId) {
-        return probeService.probe(url, type, headersJson, headersExplicit, uid, serverId,
-                (targetUrl, headers) -> support.connect("probe", targetUrl, type, headers));
+    public McpProbeVo probe(McpProbeService.ProbeArgs args) {
+        return probeService.probe(args,
+                (targetUrl, headers) -> support.connect("probe", targetUrl, args.type(), headers));
     }
 
     /**

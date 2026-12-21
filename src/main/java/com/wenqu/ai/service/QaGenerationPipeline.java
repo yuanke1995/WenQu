@@ -70,9 +70,11 @@ public class QaGenerationPipeline {
             t.setDaemon(true);
             return t;
         });
+        GenerationBatch batch = new GenerationBatch(docId, blocks, perChunk, model, concurrency,
+                rows, vectors, progress);
         int failedBlocks;
         try {
-            failedBlocks = runBatches(docId, blocks, perChunk, model, concurrency, rows, vectors, progress, pool);
+            failedBlocks = batch.run(pool);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("问答对生成被中断", e);
@@ -100,76 +102,95 @@ public class QaGenerationPipeline {
         return model;
     }
 
-    /** 分批提交并回收生成任务，返回失败块数；结果按块序落库以保证行/向量顺序确定。 */
-    private int runBatches(String docId, List<Knowledge> blocks, int perChunk, String model,
-                           int concurrency, List<KnowledgeQa> rows, List<Document> vectors,
-                           BiConsumer<Integer, String> progress, ExecutorService pool)
-            throws InterruptedException, ExecutionException {
-        int failedBlocks = 0;
-        int blockCount = blocks.size();
-        for (int start = 0; start < blockCount; start += concurrency) {
-            int end = Math.min(start + concurrency, blockCount);
-            List<Callable<BlockQa>> tasks = buildTasks(blocks, start, end, perChunk, model);
-            List<Future<BlockQa>> results = pool.invokeAll(tasks);
-            for (Future<BlockQa> f : results) {
-                failedBlocks += collectBlockResult(f.get(), docId, blocks, rows, vectors);
-            }
-            if (progress != null) {
-                progress.accept(end * 100 / Math.max(1, blockCount), "问答对 " + end + "/" + blockCount);
-            }
-        }
-        return failedBlocks;
-    }
+    /** 一次文档问答对生成的批次状态（文档、块列表、并发参数与落库/向量收集桶）。 */
+    private final class GenerationBatch {
+        private final String docId;
+        private final List<Knowledge> blocks;
+        private final int perChunk;
+        private final String model;
+        private final int concurrency;
+        private final List<KnowledgeQa> rows;
+        private final List<Document> vectors;
+        private final BiConsumer<Integer, String> progress;
 
-    /** 为一组块构造并发生成任务（单块失败只记日志并标记 failed，不中断整批）。 */
-    private List<Callable<BlockQa>> buildTasks(List<Knowledge> blocks, int start, int end,
-                                               int perChunk, String model) {
-        List<Callable<BlockQa>> tasks = new ArrayList<>(end - start);
-        for (int i = start; i < end; i++) {
-            Knowledge k = blocks.get(i);
-            final int index = i;
-            tasks.add(() -> {
-                try {
-                    return new BlockQa(index, qaBlockGenerator.generate(k, perChunk, model), false);
-                } catch (Exception e) {
-                    log.warn("[QA] 块 {} 生成失败（跳过）: {}", k.getId(), e.getMessage());
-                    return new BlockQa(index, null, true);
+        private GenerationBatch(String docId, List<Knowledge> blocks, int perChunk, String model,
+                                int concurrency, List<KnowledgeQa> rows, List<Document> vectors,
+                                BiConsumer<Integer, String> progress) {
+            this.docId = docId;
+            this.blocks = blocks;
+            this.perChunk = perChunk;
+            this.model = model;
+            this.concurrency = concurrency;
+            this.rows = rows;
+            this.vectors = vectors;
+            this.progress = progress;
+        }
+
+        /** 分批提交并回收生成任务，返回失败块数；结果按块序落库以保证行/向量顺序确定。 */
+        private int run(ExecutorService pool) throws InterruptedException, ExecutionException {
+            int failedBlocks = 0;
+            int blockCount = blocks.size();
+            for (int start = 0; start < blockCount; start += concurrency) {
+                int end = Math.min(start + concurrency, blockCount);
+                List<Callable<BlockQa>> tasks = buildTasks(start, end);
+                List<Future<BlockQa>> results = pool.invokeAll(tasks);
+                for (Future<BlockQa> f : results) {
+                    failedBlocks += collectBlockResult(f.get());
                 }
-            });
+                if (progress != null) {
+                    progress.accept(end * 100 / Math.max(1, blockCount), "问答对 " + end + "/" + blockCount);
+                }
+            }
+            return failedBlocks;
         }
-        return tasks;
-    }
 
-    /** 回收单块结果：失败返回 1；成功则按问答对逐条落库并入向量批。 */
-    private int collectBlockResult(BlockQa done, String docId, List<Knowledge> blocks,
-                                   List<KnowledgeQa> rows, List<Document> vectors) {
-        if (done.failed()) {
-            return 1;
+        /** 为一组块构造并发生成任务（单块失败只记日志并标记 failed，不中断整批）。 */
+        private List<Callable<BlockQa>> buildTasks(int start, int end) {
+            List<Callable<BlockQa>> tasks = new ArrayList<>(end - start);
+            for (int i = start; i < end; i++) {
+                Knowledge k = blocks.get(i);
+                final int index = i;
+                tasks.add(() -> {
+                    try {
+                        return new BlockQa(index, qaBlockGenerator.generate(k, perChunk, model), false);
+                    } catch (Exception e) {
+                        log.warn("[QA] 块 {} 生成失败（跳过）: {}", k.getId(), e.getMessage());
+                        return new BlockQa(index, null, true);
+                    }
+                });
+            }
+            return tasks;
         }
-        Knowledge k = blocks.get(done.index());
-        for (String[] qa : done.pairs()) {
-            appendPair(docId, k, qa, rows, vectors);
-        }
-        return 0;
-    }
 
-    /** 单条问答对落库并构造对应向量文档。 */
-    private void appendPair(String docId, Knowledge k, String[] qa,
-                            List<KnowledgeQa> rows, List<Document> vectors) {
-        KnowledgeQa row = new KnowledgeQa();
-        row.setDocId(docId);
-        row.setKnowledgeId(k.getId());
-        row.setQuestion(qa[0]);
-        row.setAnswer(qa[1]);
-        qaMapper.insert(row);
-        rows.add(row);
-        Map<String, Object> md = new HashMap<>();
-        md.put("docId", docId);
-        md.put("knowledgeId", k.getId());
-        md.put("title", row.getQuestion());
-        md.put("kind", "qa");
-        documentAclTags.putKbId(md, docId);
-        vectors.add(new Document(row.getId(), row.getQuestion(), md));
+        /** 回收单块结果：失败返回 1；成功则按问答对逐条落库并入向量批。 */
+        private int collectBlockResult(BlockQa done) {
+            if (done.failed()) {
+                return 1;
+            }
+            Knowledge k = blocks.get(done.index());
+            for (String[] qa : done.pairs()) {
+                appendPair(k, qa);
+            }
+            return 0;
+        }
+
+        /** 单条问答对落库并构造对应向量文档。 */
+        private void appendPair(Knowledge k, String[] qa) {
+            KnowledgeQa row = new KnowledgeQa();
+            row.setDocId(docId);
+            row.setKnowledgeId(k.getId());
+            row.setQuestion(qa[0]);
+            row.setAnswer(qa[1]);
+            qaMapper.insert(row);
+            rows.add(row);
+            Map<String, Object> md = new HashMap<>();
+            md.put("docId", docId);
+            md.put("knowledgeId", k.getId());
+            md.put("title", row.getQuestion());
+            md.put("kind", "qa");
+            documentAclTags.putKbId(md, docId);
+            vectors.add(new Document(row.getId(), row.getQuestion(), md));
+        }
     }
 
     /** 批量写入向量；失败时补偿删除本次落库行并抛出（失败不残留的语义）。 */

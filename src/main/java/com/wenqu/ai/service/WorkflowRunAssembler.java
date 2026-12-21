@@ -83,9 +83,26 @@ final class WorkflowRunAssembler {
         projectGuard.assertProjectArchived(row, scene);
     }
 
+    /** 建运行记录参数包。 */
+    record NewRunCmd(Workflow row, String dslText, String triggerType, String triggeredBy,
+                     String apiKeyId, Integer version, String dslSource, Map<String, Object> inputs) {
+    }
+
+    /** 建运行上下文参数包（含嵌套深度）。 */
+    record NewCtxCmd(String runId, WorkflowService.Principal p, Map<String, Object> inputs,
+                     Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
+    }
+
     /** 建运行记录（未落库；status 由调用方按同步/异步设定） */
-    WorkflowRun newRun(Workflow row, String dslText, String triggerType, String triggeredBy,
-                       String apiKeyId, Integer version, String dslSource, Map<String, Object> inputs) {
+    WorkflowRun newRun(NewRunCmd cmd) {
+        Workflow row = cmd.row();
+        String dslText = cmd.dslText();
+        String triggerType = cmd.triggerType();
+        String triggeredBy = cmd.triggeredBy();
+        String apiKeyId = cmd.apiKeyId();
+        Integer version = cmd.version();
+        String dslSource = cmd.dslSource();
+        Map<String, Object> inputs = cmd.inputs();
         WorkflowRun run = new WorkflowRun();
         run.setId(UUID.randomUUID().toString());
         run.setWorkflowId(row.getId());
@@ -105,20 +122,20 @@ final class WorkflowRunAssembler {
     /** 建运行上下文（trace 增量回调由调用方按需安装，见 {@code ctx.setTraceSink}） */
     WorkflowRunCtx newCtx(String runId, WorkflowService.Principal p, Map<String, Object> inputs,
                           Consumer<String> tokenSink, Consumer<List<String>> imageSink) {
-        return newCtx(runId, p, inputs, tokenSink, imageSink, 0);
+        return newCtx(new NewCtxCmd(runId, p, inputs, tokenSink, imageSink, 0));
     }
 
     /** 全量重载：wfDepth 随 ctx 贯穿（子智能体节点的问答轮据此继续计数防环，见 runForAgent） */
-    WorkflowRunCtx newCtx(String runId, WorkflowService.Principal p, Map<String, Object> inputs,
-                          Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
-        return new WorkflowRunCtx(runId, p.uid(), p.departmentId(), p.role(),
-                configService.currentOverrides(), userConfigService.overrides(p.uid()), inputs,
+    WorkflowRunCtx newCtx(NewCtxCmd cmd) {
+        WorkflowService.Principal p = cmd.p();
+        return new WorkflowRunCtx(cmd.runId(), p.uid(), p.departmentId(), p.role(),
+                configService.currentOverrides(), userConfigService.overrides(p.uid()), cmd.inputs(),
                 configService.getInt("workflow.maxSteps", ConfigDefaults.WORKFLOW_MAX_STEPS),
-                tokenSink, imageSink,
+                cmd.tokenSink(), cmd.imageSink(),
                 ConfigDefaults.WORKFLOW_TRACE_INPUT_MAX,
                 ConfigDefaults.WORKFLOW_TRACE_OUTPUT_MAX,
                 ConfigDefaults.WORKFLOW_TRACE_ERROR_MAX,
-                wfDepth);
+                cmd.wfDepth());
     }
 
     /** 审批/续跑用的运行上下文：与调试运行同一套全局取值口径。 */

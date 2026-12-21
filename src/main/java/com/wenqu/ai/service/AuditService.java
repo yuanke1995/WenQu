@@ -366,14 +366,8 @@ public class AuditService {
     }
 
 
-    /** 分页查询（审计页与导出共用同一条件解析，两处不会漂成两套口径） */
-    public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String action,
-                             String keyword, int page, int size) {
-        return query(new AuditFilter(from, to, actor, null, action, keyword, null, page, size));
-    }
-
     /**
-     * 分页查询（审计页与导出共用同一条件解析，两处不会漂成两套口径）。
+     * 分页查询（审计页与导出共用同一条件解析，两处不会漂成两套口径；带「被操作对象」维度，target 传空即不过滤）。
      *
      * @param target 被操作对象（如成员 uid）：<b>与 actor 是两个维度</b>——
      *               actor 是「谁做的」，target 是「对谁做的」。成员 360 抽屉问的是
@@ -381,12 +375,6 @@ public class AuditService {
      * @param tenant 跨租户审阅时点名的租户（仅平台级调用方经 {@code asPlatform} 传进来）；
      *               留空＝按当前登录者的租户看（拦截器自动加条件），不是「看全部」
      */
-    public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String action,
-                             String keyword, String tenant, int page, int size) {
-        return query(new AuditFilter(from, to, actor, null, action, keyword, tenant, page, size));
-    }
-
-    /** 分页查询（带「被操作对象」维度；target 传空即不过滤） */
     public AuditPageVo query(AuditFilter f) {
         int p = Math.max(1, f.page());
         int s = Math.min(500, Math.max(1, f.size()));
@@ -405,13 +393,7 @@ public class AuditService {
         }
     }
 
-    /** 合规导出：CSV（RFC 4180 引号规则），逐批写出不一次性捞全量 */
-    public long exportCsv(LocalDateTime from, LocalDateTime to, String actor, String action, String keyword,
-                          Writer w) throws IOException {
-        return exportCsv(new AuditFilter(from, to, actor, null, action, keyword, null, 1, 200), w);
-    }
-
-    /** 合规导出（条件包见 {@link AuditFilter}；平台级跨租户在 filter 里点名租户） */
+    /** 合规导出：CSV（RFC 4180 引号规则），逐批写出不一次性捞全量（条件包见 {@link AuditFilter}；平台级跨租户在 filter 里点名租户） */
     public long exportCsv(AuditFilter f, Writer w) throws IOException {
         String t = f.tenant();
         w.write("时间,级别,动作,操作人,来源IP,对象类型,对象,会话,副本,序号,租户,详情\n");

@@ -63,7 +63,8 @@ public class WorkflowSubagentNode {
             }
             CollectingSseEmitter sink = new CollectingSseEmitter();
             try {
-                return runSubagent(n, ctx, state, agentId, prompt, modelRef, agent, timeoutMs, sessionId, sink);
+                return runSubagent(new SubagentRun(
+                        n, ctx, agentId, prompt, modelRef, agent, timeoutMs, sessionId, sink));
             } finally {
                 // 收集型通道不触发 onCompletion，必须主动清登记；临时会话随手删（软删，审计留痕）
                 ChatRunRuntime.forgetSseChannel(sink);
@@ -75,10 +76,23 @@ public class WorkflowSubagentNode {
         };
     }
 
+    /** 子智能体节点运行的参数包（节点、上下文、智能体配置、超时与会话/收集器）。 */
+    private record SubagentRun(WorkflowDsl.Node n, WorkflowRunCtx ctx, String agentId, String prompt,
+                               String modelRef, Agent agent, int timeoutMs, String sessionId,
+                               CollectingSseEmitter sink) {
+    }
+
     /** 跑子智能体会话并校验超时/错误/空回答，成功返回节点输出。 */
-    private WorkflowEngine.NodeOut runSubagent(WorkflowDsl.Node n, WorkflowRunCtx ctx, OverAllState state,
-                                               String agentId, String prompt, String modelRef, Agent agent,
-                                               int timeoutMs, String sessionId, CollectingSseEmitter sink) {
+    private WorkflowEngine.NodeOut runSubagent(SubagentRun run) {
+        WorkflowDsl.Node n = run.n();
+        WorkflowRunCtx ctx = run.ctx();
+        String agentId = run.agentId();
+        String prompt = run.prompt();
+        String modelRef = run.modelRef();
+        Agent agent = run.agent();
+        int timeoutMs = run.timeoutMs();
+        String sessionId = run.sessionId();
+        CollectingSseEmitter sink = run.sink();
         runtimeSupport.withReplay(ctx, () -> {
             chatService.chat(ChatCommand.builder()
                     .sessionId(sessionId).question(prompt).userId(ctx.uid)

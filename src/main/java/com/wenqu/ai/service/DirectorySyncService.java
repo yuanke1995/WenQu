@@ -1,7 +1,6 @@
 package com.wenqu.ai.service;
 
 import com.wenqu.ai.mapper.IdentityProviderMapper;
-import com.wenqu.ai.mapper.GroupMemberMapper;
 import com.wenqu.ai.mapper.SyncJobLogMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.IdentityProvider;
@@ -53,8 +52,7 @@ public class DirectorySyncService {
     private final IdentityService identityService;
     private final ExternalUserService externalUserService;
     private final UserRoleService userRoleService;
-    private final IdentityMappingService mappingService;
-    private final GroupMemberMapper groupMemberMapper;
+    private final DirectoryGroupApplier groupApplier;
     private final SyncJobLogMapper syncLogMapper;
 
     /** 上次同步时间（providerId → epoch ms），进程内存即可（重启后重跑一轮 diff 无副作用） */
@@ -108,14 +106,14 @@ public class DirectorySyncService {
         try {
             remote = ldap.fetchUsers(p);
         } catch (Exception e) {
-            return logResult(p, 0, 0, 0, "failed", "拉取目录失败: " + e.getMessage());
+            return logResult(p, new SyncCounts(), "failed", "拉取目录失败: " + e.getMessage());
         }
         Set<String> seenExternalIds = syncRemoteUsers(p, remote, counts, errors);
         counts.disabled = disableMissingUsers(p, seenExternalIds, errors);
         String status = errors.isEmpty() ? "success" : (counts.total() > 0 ? "partial" : "failed");
         String detail = "users=" + remote.size()
                 + (errors.isEmpty() ? "" : "; errors: " + String.join("; ", errors));
-        return logResult(p, counts.created, counts.updated, counts.disabled, status, detail);
+        return logResult(p, counts, status, detail);
     }
 
     private Set<String> syncRemoteUsers(IdentityProvider p, List<LdapDirectoryService.LdapUser> remote,
@@ -141,8 +139,7 @@ public class DirectorySyncService {
         } else {
             updateExistingUser(local, lu, counts);
         }
-        DirectoryGroupApplier.applyGroups(p.getId(), local.getUid(), lu.groups(),
-                groupMemberMapper, mappingService, userRoleService, userMapper);
+        groupApplier.applyGroups(p.getId(), local.getUid(), lu.groups());
     }
 
     private void updateExistingUser(User local, LdapDirectoryService.LdapUser lu, SyncCounts counts) {
@@ -221,15 +218,14 @@ public class DirectorySyncService {
         return DirectoryGroupApplier.enabledLdap(providerMapper);
     }
 
-    private SyncJobLog logResult(IdentityProvider p, int created, int updated, int disabled,
-                                 String status, String detail) {
+    private SyncJobLog logResult(IdentityProvider p, SyncCounts counts, String status, String detail) {
         SyncJobLog l = new SyncJobLog();
         l.setId(UUID.randomUUID().toString());
         l.setSourceType("ldap");
         l.setSourceId(p.getId());
-        l.setUsersCreated(created);
-        l.setUsersUpdated(updated);
-        l.setUsersDisabled(disabled);
+        l.setUsersCreated(counts.created);
+        l.setUsersUpdated(counts.updated);
+        l.setUsersDisabled(counts.disabled);
         l.setStatus(status);
         l.setDetail(detail == null || detail.length() <= 2000 ? detail : detail.substring(0, 2000));
         try {
@@ -238,7 +234,7 @@ public class DirectorySyncService {
             log.warn("[LDAP] 同步日志写入失败 provider={}: {}", p.getId(), e.getMessage());
         }
         audit.record("[AUDIT] LDAP 同步完成 provider={} status={} created={} updated={} disabled={}",
-                p.getId(), status, created, updated, disabled);
+                p.getId(), status, counts.created, counts.updated, counts.disabled);
         return l;
     }
 }

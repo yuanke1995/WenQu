@@ -49,12 +49,13 @@ public class TenantAdminService {
 
     public ResultJson<TenantCreateVo> create(TenantManageRequest body, HttpServletRequest request) {
         guard.requirePlatform(request);
-        var t = tenantService.create(body == null ? null : body.getId(),
+        var t = tenantService.create(new TenantService.TenantCreateCmd(
+                body == null ? null : body.getId(),
                 body == null ? null : body.getName(),
                 body == null ? null : body.getContact(),
                 body == null ? null : body.getNote(),
                 body == null ? null : body.getPlan(),
-                body == null ? null : body.getDomain());
+                body == null ? null : body.getDomain()));
         return ResultJson.ok(new TenantCreateVo(t.getId()), "已开通租户");
     }
 

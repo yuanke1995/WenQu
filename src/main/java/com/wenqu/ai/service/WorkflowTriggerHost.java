@@ -56,10 +56,10 @@ final class WorkflowTriggerHost implements WorkflowTriggerService.Host {
     }
 
     @Override
-    public WorkflowRun newRun(Workflow row, String dslText, String triggerType, String triggeredBy,
-                              String dslSource, Map<String, Object> inputs) {
-        return assembler.newRun(row, dslText, triggerType, triggeredBy, null,
-                row.getPublishedVersion(), dslSource, inputs);
+    public WorkflowRun newRun(WorkflowTriggerService.NewRunCommand cmd) {
+        return assembler.newRun(new WorkflowRunAssembler.NewRunCmd(
+                cmd.row(), cmd.dslText(), cmd.triggerType(), cmd.triggeredBy(), null,
+                cmd.row().getPublishedVersion(), cmd.dslSource(), cmd.inputs()));
     }
 
     @Override
@@ -81,7 +81,8 @@ final class WorkflowTriggerHost implements WorkflowTriggerService.Host {
 
     @Override
     public WorkflowRun executePublished(Workflow row, WorkflowService.Principal p) {
-        return executor.execute(row, row.getPublishedDsl(), "schedule", row.getUid(), null,
-                row.getPublishedVersion(), "published", Map.of(), null, null, p);
+        return executor.execute(new WorkflowRunExecutor.RunCmd(
+                row, row.getPublishedDsl(), "schedule", row.getUid(), null,
+                row.getPublishedVersion(), "published", Map.of(), null, null, p, 0));
     }
 }

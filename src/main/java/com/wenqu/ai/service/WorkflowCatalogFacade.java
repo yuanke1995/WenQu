@@ -75,7 +75,8 @@ final class WorkflowCatalogFacade {
     }
 
     Workflow update(String id, String name, String description, String dslText, String projectId) {
-        return service.update(host, id, name, description, dslText, projectId);
+        return service.update(host, id,
+                new WorkflowCatalogService.UpdateCmd(name, description, dslText, projectId));
     }
 
     void delete(String id) {

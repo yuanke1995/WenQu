@@ -51,10 +51,22 @@ public class OpenRunStarter {
                 .eq(OpenRun::getUid, uid).eq(OpenRun::getIdempotencyKey, idem).last("LIMIT 1"));
     }
 
+    /** 建一次运行的参数包（归属、智能体、问题、会话、幂等/请求标识与终态回调）。 */
+    record CreateCmd(String uid, String apiKeyId, String agentId, String question,
+                     String sessionId, String idem, String requestId,
+                     BiConsumer<String, OpenRunEmitter.Terminal> onFinish) {
+    }
+
     /** 建一次运行并调起流水线；返回刚落的行（供调用方组装 detail）。 */
-    OpenRun create(String uid, String apiKeyId, String agentId, String question,
-                   String sessionId, String idem, String requestId,
-                   BiConsumer<String, OpenRunEmitter.Terminal> onFinish) {
+    OpenRun create(CreateCmd req) {
+        String uid = req.uid();
+        String apiKeyId = req.apiKeyId();
+        String agentId = req.agentId();
+        String question = req.question();
+        String sessionId = req.sessionId();
+        String idem = req.idem();
+        String requestId = req.requestId();
+        BiConsumer<String, OpenRunEmitter.Terminal> onFinish = req.onFinish();
         // 显式 sessionId 才持久（D2）；没传就按本次调用新建一个，归属恒为 Key 签发人
         String sid;
         if (sessionId == null || sessionId.isBlank()) {

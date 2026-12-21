@@ -26,10 +26,11 @@ final class McpPlatformAsk {
                                                 McpSchema.CallToolRequest call) {
         ApiKey key = McpRequestSupport.apiKeyOf(ctx);
         String agentId = McpRequestSupport.text(McpRequestSupport.argsOf(call).get("agentId"));
-        return McpAuditSupport.audit(service, "platform", "wenqu_ask",
+        return McpAuditSupport.audit(service, new McpAuditSupport.AuditEntry(
+                "platform", "wenqu_ask",
                 McpRequestSupport.keyOwner(key), McpRequestSupport.keyRef(key),
                 key == null ? null : key.getId(), agentId.isEmpty() ? null : agentId,
-                McpRequestSupport.ipOf(ctx), () -> askPlatformBody(service, key, ctx, call));
+                McpRequestSupport.ipOf(ctx), () -> askPlatformBody(service, key, ctx, call)));
     }
 
     private static McpSchema.CallToolResult askPlatformBody(McpServerService service, ApiKey key,
@@ -99,21 +100,29 @@ final class McpPlatformAsk {
                                                    String question, String agentId, String sessionId) {
         long timeoutMs = Math.max(30_000, ConfigDefaults.MCP_SERVER_TIMEOUT_MS);
         CollectingSseEmitter sink = new CollectingSseEmitter();
+        AskContext ask = new AskContext(service, key, question, agentId, sessionId);
         try {
-            return runChat(service, key, question, agentId, sessionId, timeoutMs, sink);
+            return runChat(ask, timeoutMs, sink);
         } finally {
             ChatRunRuntime.forgetSseChannel(sink);
         }
     }
 
-    private static McpSchema.CallToolResult runChat(McpServerService service, ApiKey key, String question,
-                                                    String agentId, String sessionId, long timeoutMs,
+    /** 一次平台级提问的上下文（服务 + API Key + 问题 + 智能体 + 会话）。 */
+    private record AskContext(McpServerService service, ApiKey key, String question,
+                              String agentId, String sessionId) {
+    }
+
+    private static McpSchema.CallToolResult runChat(AskContext ask, long timeoutMs,
                                                     CollectingSseEmitter sink) {
+        McpServerService service = ask.service();
+        ApiKey key = ask.key();
+        String sessionId = ask.sessionId();
         // 非游客模式：身份与网页问答完全一致（智能体、个人技能、个人 MCP、工具开关等按本人配置）
         service.chatService().chat(ChatCommand.builder()
-                .sessionId(sessionId).question(question).userId(key.getCreatedBy())
+                .sessionId(sessionId).question(ask.question()).userId(key.getCreatedBy())
                 .userImages(List.of()).attachments(List.of()).skills(List.of())
-                .agentId(agentId.isEmpty() ? null : agentId).modelOverride("")
+                .agentId(ask.agentId().isEmpty() ? null : ask.agentId()).modelOverride("")
                 .build(), sink);
         if (!sink.awaitDone(timeoutMs)) {
             // 外部客户端的耐心比这里短（MCP TypeScript 客户端默认 60s，且进度通知不延长它），

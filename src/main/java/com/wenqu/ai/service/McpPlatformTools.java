@@ -62,10 +62,11 @@ final class McpPlatformTools {
     private static McpSchema.CallToolResult searchKnowledge(McpServerService service, McpTransportContext ctx,
                                                             McpSchema.CallToolRequest call) {
         ApiKey key = McpRequestSupport.apiKeyOf(ctx);
-        return McpAuditSupport.audit(service, "platform", "wenqu_search_knowledge",
+        return McpAuditSupport.audit(service, new McpAuditSupport.AuditEntry(
+                "platform", "wenqu_search_knowledge",
                 McpRequestSupport.keyOwner(key), McpRequestSupport.keyRef(key),
                 key == null ? null : key.getId(), null, McpRequestSupport.ipOf(ctx),
-                () -> searchKnowledgeBody(service, key, call));
+                () -> searchKnowledgeBody(service, key, call)));
     }
 
     private static McpSchema.CallToolResult searchKnowledgeBody(McpServerService service, ApiKey key,
@@ -92,7 +93,8 @@ final class McpPlatformTools {
 
     private static McpSchema.CallToolResult listKnowledgeBases(McpServerService service, McpTransportContext ctx) {
         ApiKey key = McpRequestSupport.apiKeyOf(ctx);
-        return McpAuditSupport.audit(service, "platform", "wenqu_list_knowledge_bases",
+        return McpAuditSupport.audit(service, new McpAuditSupport.AuditEntry(
+                "platform", "wenqu_list_knowledge_bases",
                 McpRequestSupport.keyOwner(key), McpRequestSupport.keyRef(key),
                 key == null ? null : key.getId(), null, McpRequestSupport.ipOf(ctx),
                 () -> McpIdentitySupport.withIdentity(service, key, () -> {
@@ -111,7 +113,7 @@ final class McpPlatformTools {
                         out.add(m);
                     }
                     return McpRequestSupport.ok(JSON.toJSONString(out));
-                }));
+                })));
     }
 
     /**
@@ -125,11 +127,12 @@ final class McpPlatformTools {
      */
     private static McpSchema.CallToolResult listAgents(McpServerService service, McpTransportContext ctx) {
         ApiKey key = McpRequestSupport.apiKeyOf(ctx);
-        return McpAuditSupport.audit(service, "platform", "wenqu_list_agents",
+        return McpAuditSupport.audit(service, new McpAuditSupport.AuditEntry(
+                "platform", "wenqu_list_agents",
                 McpRequestSupport.keyOwner(key), McpRequestSupport.keyRef(key),
                 key == null ? null : key.getId(), null, McpRequestSupport.ipOf(ctx),
                 () -> McpIdentitySupport.withIdentity(service, key,
-                        () -> McpRequestSupport.ok(JSON.toJSONString(agentsWithEndpoints(service)))));
+                        () -> McpRequestSupport.ok(JSON.toJSONString(agentsWithEndpoints(service))))));
     }
 
     /** agentService.available() 的可读清单 + 已开放的 MCP 端点（没有端点就不加这个字段） */

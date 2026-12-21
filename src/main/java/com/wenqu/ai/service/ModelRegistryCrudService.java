@@ -5,6 +5,7 @@ import com.wenqu.ai.mapper.ModelInfoMapper;
 import com.wenqu.ai.mapper.ProviderMapper;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderSaveCmd;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,25 +38,23 @@ class ModelRegistryCrudService {
      * 归属：谁建归谁——新建一律 ownerUid = 创建人（管理员建的也归管理员本人，不共享给他人）。
      * 编辑不改归属（谁登记的永远属于谁）。
      */
-    Provider saveProvider(String id, String name, String icon, String baseUrl, String rawApiKey,
-                          String completionsPath, String embeddingsPath, String apiType,
-                          Boolean enabled, String remark, Integer sortOrder, String operator) {
-        validateProviderName(name);
-        String url = normalizeBaseUrl(baseUrl);
-        validateProviderPaths(completionsPath, embeddingsPath);
-        Provider p = findProvider(id);
+    Provider saveProvider(ProviderSaveCmd cmd) {
+        validateProviderName(cmd.name());
+        String url = normalizeBaseUrl(cmd.baseUrl());
+        validateProviderPaths(cmd.completionsPath(), cmd.embeddingsPath());
+        Provider p = findProvider(cmd.id());
         boolean isNew = p == null;
         if (isNew) {
-            p = newProvider(operator);
+            p = newProvider(cmd.operator());
         }
-        p.setName(name.trim());
-        p.setIcon(icon == null ? "" : icon.trim());
+        p.setName(cmd.name().trim());
+        p.setIcon(cmd.icon() == null ? "" : cmd.icon().trim());
         p.setBaseUrl(url);
         // 空值/掩码 → 保留已存密钥（isNew 时空值存空，Ollama 等无 Key 网关）
-        applyApiKey(p, rawApiKey);
-        applyProviderEndpoints(p, completionsPath, embeddingsPath, apiType);
-        applyProviderMeta(p, enabled, remark, sortOrder);
-        saveProviderRow(p, isNew, operator);
+        applyApiKey(p, cmd.rawApiKey());
+        applyProviderEndpoints(p, cmd.completionsPath(), cmd.embeddingsPath(), cmd.apiType());
+        applyProviderMeta(p, cmd.enabled(), cmd.remark(), cmd.sortOrder());
+        saveProviderRow(p, isNew, cmd.operator());
         return p;
     }
 

@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.provider;
 
+import com.wenqu.ai.vo.provider.ProviderSaveCmd;
 import com.wenqu.ai.dto.ProviderBatchRequest;
 import com.wenqu.ai.dto.ProviderEnabledRequest;
 import com.wenqu.ai.dto.ProviderFetchRequest;
@@ -56,7 +57,7 @@ public class ProviderCommandService {
 
     public ResultJson<ProviderSavedVo> create(ProviderSaveRequest body) {
         return ResultJson.ok(ProviderSavedVo.from(modelRegistryService.saveProvider(
-                new ModelRegistryService.ProviderSaveCmd(null, body == null ? null : body.getName(),
+                new ProviderSaveCmd(null, body == null ? null : body.getName(),
                         body == null ? null : body.getIcon(),
                         body == null ? null : body.getBaseUrl(),
                         body == null ? null : body.getApiKey(),
@@ -75,7 +76,7 @@ public class ProviderCommandService {
             return denied;
         }
         return ResultJson.ok(ProviderSavedVo.from(modelRegistryService.saveProvider(
-                new ModelRegistryService.ProviderSaveCmd(id, body == null ? null : body.getName(),
+                new ProviderSaveCmd(id, body == null ? null : body.getName(),
                         body == null ? null : body.getIcon(),
                         body == null ? null : body.getBaseUrl(),
                         body == null ? null : body.getApiKey(),

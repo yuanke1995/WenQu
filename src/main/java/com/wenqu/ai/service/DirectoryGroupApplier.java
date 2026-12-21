@@ -7,6 +7,8 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.GroupMember;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
 import java.util.List;
@@ -16,10 +18,14 @@ import java.util.UUID;
 /**
  * LDAP 目录同步的组变更裁决与成员事实源对齐（从 {@link DirectorySyncService#applyGroups} 抽出）。
  */
+@Component
+@RequiredArgsConstructor
 final class DirectoryGroupApplier {
 
-    private DirectoryGroupApplier() {
-    }
+    private final GroupMemberMapper groupMemberMapper;
+    private final IdentityMappingService mappingService;
+    private final UserRoleService userRoleService;
+    private final UserMapper userMapper;
 
     static List<IdentityProvider> enabledLdap(IdentityProviderMapper providerMapper) {
         return providerMapper.selectList(new LambdaQueryWrapper<IdentityProvider>()
@@ -28,9 +34,7 @@ final class DirectoryGroupApplier {
     }
 
     /** 组变更 → 裁决引擎（唯一胜者 grant；本 provider 其它组规则拿到的 idp 角色回收）+ 成员事实源对齐 */
-    static void applyGroups(String providerId, String uid, List<String> groups,
-                            GroupMemberMapper groupMemberMapper, IdentityMappingService mappingService,
-                            UserRoleService userRoleService, UserMapper userMapper) {
+    void applyGroups(String providerId, String uid, List<String> groups) {
         // 成员事实源对齐（c_ai_group_member）：远端组 → 落行/清行
         Set<String> current = syncMembers(providerId, uid, groups, groupMemberMapper);
         // 裁决：唯一胜者 grant；本 provider 其他已映射组的 idp 角色行回收（手动行不动）

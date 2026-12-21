@@ -8,6 +8,7 @@ import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -93,7 +94,39 @@ public class RetrievalEvalRunner {
         active.put(run.getId(), ctx);
         groupExecutor.submit(() -> {
             try {
-                execute(run, caseEntities, groups, ks, includeJudge, ctx);
+                // ==================== 执行 ====================
+                long start = System.currentTimeMillis();
+                String uid = ctx.uid;
+                User u = userMapper.selectById(uid);
+                String dept = u == null ? null : u.getDepartmentId();
+                String role = u == null ? "user" : userRoleService.primaryRole(uid);
+                Map<String, RetrievalEvalCase> caseById = new HashMap<>();
+                for (RetrievalEvalCase c : caseEntities){ caseById.put(c.getId(), c); }
+
+                var revalidated = casePreparer.prepare(caseEntities);
+                var liveCases = revalidated.cases();
+                if (liveCases.isEmpty()) {
+                    failRun(run.getId(), "没有可执行的用例（评估集为空或期望块全部失效）");
+                    return;
+                }
+                Set<String> deprecated = evaluationService.loadDeprecatedKnowledgeIds();
+                List<String> violations = Collections.synchronizedList(new ArrayList<>());
+                ctx.total = liveCases.size() * groups.size();
+                updateRunProgress(run.getId(), ctx.total);
+
+                var outcome = groupExecutor.runGroups(run, groups, liveCases, ks, includeJudge, deprecated,
+                        violations, caseById, uid, dept, role, ctx.cancelled, ctx.done);
+                var finished = reportAssembler.finish(new RetrievalEvalFinishInput(
+                        run.getId(), start, ctx.cancelled.get(), ctx.done.get(),
+                        ctx.total, outcome, revalidated, caseEntities, caseById, ks));
+                if (finished.run() == null){ return; }
+                runMapper.updateById(finished.run());
+
+                gateService.evaluateAndStore(finished.run());
+                notifier.notifyOutcome(finished.run(), finished.bestMetrics());
+                log.info("[Eval] 运行 {} 结束：status={} {}/{} elapsed={}ms",
+                        run.getId(), finished.run().getStatus(), ctx.done.get(), ctx.total,
+                        finished.run().getElapsedMs());
             } catch (Exception e) {
                 log.warn("[FAIL-LOUD] 检索评估运行 {} 异常: {}", run.getId(), e.getMessage(), e);
                 failRun(run.getId(), "执行异常：" + trim(String.valueOf(e.getMessage()), 300));
@@ -138,43 +171,6 @@ public class RetrievalEvalRunner {
             out.put("total", run == null || run.getTotal() == null ? 0 : run.getTotal());
         }
         return out;
-    }
-
-    // ==================== 执行 ====================
-
-    private void execute(RetrievalEvalRun run, List<RetrievalEvalCase> caseEntities,
-                         List<RetrievalEvaluationService.EvalParams> groups, List<Integer> ks,
-                         boolean includeJudge, Ctx ctx) {
-        long start = System.currentTimeMillis();
-        String uid = ctx.uid;
-        User u = userMapper.selectById(uid);
-        String dept = u == null ? null : u.getDepartmentId();
-        String role = u == null ? "user" : userRoleService.primaryRole(uid);
-        Map<String, RetrievalEvalCase> caseById = new HashMap<>();
-        for (RetrievalEvalCase c : caseEntities){ caseById.put(c.getId(), c); }
-
-        var revalidated = casePreparer.prepare(caseEntities);
-        var liveCases = revalidated.cases();
-        if (liveCases.isEmpty()) {
-            failRun(run.getId(), "没有可执行的用例（评估集为空或期望块全部失效）");
-            return;
-        }
-        Set<String> deprecated = evaluationService.loadDeprecatedKnowledgeIds();
-        List<String> violations = Collections.synchronizedList(new ArrayList<>());
-        ctx.total = liveCases.size() * groups.size();
-        updateRunProgress(run.getId(), ctx.total);
-
-        var outcome = groupExecutor.runGroups(run, groups, liveCases, ks, includeJudge, deprecated,
-                violations, caseById, uid, dept, role, ctx.cancelled, ctx.done);
-        var finished = reportAssembler.finish(run.getId(), start, ctx.cancelled.get(), ctx.done.get(),
-                ctx.total, outcome, revalidated, caseEntities, caseById, ks);
-        if (finished.run() == null){ return; }
-        runMapper.updateById(finished.run());
-
-        gateService.evaluateAndStore(finished.run());
-        notifier.notifyOutcome(finished.run(), finished.bestMetrics());
-        log.info("[Eval] 运行 {} 结束：status={} {}/{} elapsed={}ms",
-                run.getId(), finished.run().getStatus(), ctx.done.get(), ctx.total, finished.run().getElapsedMs());
     }
 
     private void updateRunProgress(String runId, int total) {

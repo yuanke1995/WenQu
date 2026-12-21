@@ -55,8 +55,15 @@ class MarketQueryService {
      * <p>排序只接受白名单（update_time / install_count），分页在 SQL 层完成；
      * 越界参数按默认值收口，避免把前端传来的任意值拼进 LIMIT。</p>
      */
-    List<MarketItemVo> list(String uid, String type, String keyword, String tag, boolean mineOnly,
-                            String sort, int page, int pageSize) {
+    List<MarketItemVo> list(MarketService.ListReq req) {
+        String uid = req.uid();
+        String type = req.type();
+        String keyword = req.keyword();
+        String tag = req.tag();
+        boolean mineOnly = req.mineOnly();
+        String sort = req.sort();
+        int page = req.page();
+        int pageSize = req.pageSize();
         QueryWrapper<MarketItem> w = listWrapper(uid, type, keyword, tag, mineOnly);
         String sortCol = MarketCodecs.sortColumn(sort);
         w.orderByDesc(sortCol);

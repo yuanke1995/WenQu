@@ -1,11 +1,9 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.config.ConfigSchemaService;
+import com.wenqu.ai.vo.config.ConfigParseRequest;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * 配置读取相关的线程局部覆盖与 typed getter 兜底链。
@@ -90,12 +88,10 @@ class ConfigReadSupport {
      * → 仍失败返回中性值。统一跟随声明默认，而不是散落的魔法兜底（getInt 兜 0 会把
      * chunk.maxImages 的解析失败变成"不限制"）；仅 defaults() 也未注册该 key 时落到中性值。
      */
-    static <T> T getOrDefaultParsed(String key, Function<String, T> parser, T neutral,
-                                    Function<String, String> getter, ConfigSchemaService schema,
-                                    Supplier<Map<String, String>> defaults) {
+    static <T> T getOrDefaultParsed(ConfigParseRequest<T> req) {
         String raw = null;
         try {
-            raw = getter.apply(key);
+            raw = req.getter().apply(req.key());
         } catch (Exception ignored) {
             // 读取本身异常（解密/覆盖层出错）按缺失处理，照样走兜底链
         }
@@ -104,21 +100,21 @@ class ConfigReadSupport {
         // 数值解析抛异常才落到兜底，效果相同，故统一在此处理。
         if (raw != null && !raw.isBlank()) {
             try {
-                return parser.apply(raw.trim());
+                return req.parser().apply(raw.trim());
             } catch (Exception ignored) {
                 // 值非法 → 走权威默认
             }
         }
         // 个人专属键没有全局层（见 get() 的隔离闸）：空值即终态，不得再拿 defaults() 的种子顶上，
         // 否则"管理员的模型被全平台使用"会从这条兜底漏回来
-        if (schema.isPersonalOnly(key)) {
-            return neutral;
+        if (req.schema().isPersonalOnly(req.key())) {
+            return req.neutral();
         }
-        String seed = defaults.get().get(key);
+        String seed = req.defaults().get().get(req.key());
         try {
-            return seed == null || seed.isBlank() ? neutral : parser.apply(seed.trim());
+            return seed == null || seed.isBlank() ? req.neutral() : req.parser().apply(seed.trim());
         } catch (Exception e) {
-            return neutral;
+            return req.neutral();
         }
     }
 }

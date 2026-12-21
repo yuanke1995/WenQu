@@ -235,9 +235,10 @@ public class TenantOpenInviteService {
 
     private Tenant createTenantWithRollback(TenantOpenInvite invite, String tid, String org, String contactName) {
         try {
-            return tenantService.create(tid, org, trim(contactName, 60) == null
+            return tenantService.create(new TenantService.TenantCreateCmd(
+                    tid, org, trim(contactName, 60) == null
                             ? invite.getContactName() : contactName,
-                    "由开通邀请接受生成（邀请 " + invite.getId() + "）", "standard", null);
+                    "由开通邀请接受生成（邀请 " + invite.getId() + "）", "standard", null));
         } catch (Exception e) {
             mapper.update(null, new LambdaUpdateWrapper<TenantOpenInvite>()
                     .eq(TenantOpenInvite::getId, invite.getId())

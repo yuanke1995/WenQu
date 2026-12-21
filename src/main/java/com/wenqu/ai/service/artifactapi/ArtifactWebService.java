@@ -10,6 +10,7 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.artifact.ArtifactContentVo;
 import com.wenqu.ai.vo.artifact.ArtifactDeleteBatchVo;
 import com.wenqu.ai.vo.artifact.ArtifactMoveBatchVo;
+import com.wenqu.ai.vo.artifact.ArtifactListQuery;
 import com.wenqu.ai.vo.artifact.ArtifactRowVo;
 import com.wenqu.ai.vo.artifact.ArtifactSignVo;
 import com.wenqu.ai.vo.artifact.ArtifactStatsVo;
@@ -31,8 +32,9 @@ public class ArtifactWebService {
     private final ArtifactService artifactService;
 
     public ResultJson<List<ArtifactRowVo>> list(ArtifactQuery query) {
-        return ResultJson.ok(artifactService.list(RequestUser.uid(), query.getKeyword(), query.getProjectId(),
-                query.getKind(), query.getTimeRange(), query.getExpiring(), query.getSort()));
+        return ResultJson.ok(artifactService.list(new ArtifactListQuery(
+                RequestUser.uid(), query.getKeyword(), query.getProjectId(),
+                query.getKind(), query.getTimeRange(), query.getExpiring(), query.getSort())));
     }
 
     public ResultJson<ArtifactStatsVo> stats() {

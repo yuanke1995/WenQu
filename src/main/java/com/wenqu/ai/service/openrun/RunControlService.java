@@ -81,7 +81,7 @@ public class RunControlService {
         boolean ask = "askUser".equals(tool);
         validateDecision(decision, plan, ask);
 
-        boolean ok = resolveDecision(b, approvalId, decision, uid, plan, ask);
+        boolean ok = resolveDecision(b, approvalId, decision, uid, new DecisionKind(plan, ask));
         if (!ok) {
             throwNotResolved(approvalId, uid);
         }
@@ -112,12 +112,16 @@ public class RunControlService {
         }
     }
 
+    /** 审批卡类型标记（计划卡 / 提问卡）。 */
+    private record DecisionKind(boolean plan, boolean ask) {
+    }
+
     private boolean resolveDecision(Map<String, Object> b, String approvalId, String decision,
-                                    String uid, boolean plan, boolean ask) {
-        if (ask) {
+                                    String uid, DecisionKind kind) {
+        if (kind.ask()) {
             return resolveAsk(b, approvalId, decision, uid);
         }
-        if (plan) {
+        if (kind.plan()) {
             return resolvePlan(b, approvalId, decision, uid);
         }
         return resolveTool(b, approvalId, decision, uid);

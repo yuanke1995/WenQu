@@ -62,13 +62,24 @@ public class TenantService {
         log.info("[TENANT] 已登记默认租户（{}）：单租户部署不需要做任何迁移", TenantContext.DEFAULT_TENANT);
     }
 
+    /** 开通租户参数包（可带套餐与企业域名；P2 套餐与 SSO 用）。 */
+    public record TenantCreateCmd(String id, String name, String contact, String note,
+                                  String plan, String domain) {
+    }
+
     /** 开通租户（id 由管理员起，直接就是行内 tenant_id 的取值） */
     public Tenant create(String id, String name, String contact, String note) {
-        return create(id, name, contact, note, null, null);
+        return create(new TenantCreateCmd(id, name, contact, note, null, null));
     }
 
     /** 开通租户（可带套餐与企业域名；P2 套餐与 SSO 用） */
-    public Tenant create(String id, String name, String contact, String note, String plan, String domain) {
+    public Tenant create(TenantCreateCmd cmd) {
+        String id = cmd.id();
+        String name = cmd.name();
+        String contact = cmd.contact();
+        String note = cmd.note();
+        String plan = cmd.plan();
+        String domain = cmd.domain();
         String tid = id == null ? "" : id.trim().toLowerCase();
         if (!ID.matcher(tid).matches()) {
             throw new BizException("租户标识要用 2-32 位小写字母、数字、- 或 _（它直接作为数据归属的标识）");

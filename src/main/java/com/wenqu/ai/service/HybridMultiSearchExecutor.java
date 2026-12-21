@@ -64,13 +64,21 @@ public class HybridMultiSearchExecutor {
         multiSearchPool.shutdownNow();
     }
 
+    /** 多路检索请求包：子查询、诊断、库范围、补采开关与过滤条件。 */
+    public record SearchSpec(List<String> queries, HybridRetrievalService.RetrievalDiag diag,
+                             Collection<String> kbIds, boolean adaptiveTopK, RetrievalFilter filter) {
+    }
+
     /**
      * 多路并行检索（qs 已去空/去重且至少 2 路）：并行调用检索，按 knowledgeId 合并去重保留最高分，
      * 并行总超时 8s（超时用已完成结果），失败降级首路。
      */
-    public List<HybridRetrievalService.Hit> searchMulti(List<String> qs,
-            HybridRetrievalService.RetrievalDiag diag, Collection<String> kbIds,
-            boolean adaptiveTopK, RetrievalFilter rf, SearchInvoker invoker) {
+    public List<HybridRetrievalService.Hit> searchMulti(SearchSpec spec, SearchInvoker invoker) {
+        List<String> qs = spec.queries();
+        HybridRetrievalService.RetrievalDiag diag = spec.diag();
+        Collection<String> kbIds = spec.kbIds();
+        boolean adaptiveTopK = spec.adaptiveTopK();
+        RetrievalFilter rf = spec.filter();
         syncMultiSearchSize();
         try {
             // 本轮参数覆盖（全局 < 知识库 < 智能体的合并结果）：ThreadLocal 不随任务提交跨线程继承，

@@ -395,7 +395,8 @@ public class WorkflowToolService {
             }
             long begin = System.currentTimeMillis();
             WorkflowRun run = workflowServiceProvider.getObject()
-                    .runForAgent(row.getId(), args, principal, null, null, wfDepth);
+                    .runForAgent(new WorkflowService.AgentRunCmd(
+                            row.getId(), args, principal, null, null, wfDepth));
             long cost = System.currentTimeMillis() - begin;
             log.info("[WF-TOOL] 工作流={} 状态={} 耗时={}ms 嵌套深度={}", row.getName(), run.getStatus(), cost, wfDepth);
             if ("success".equals(run.getStatus())) {

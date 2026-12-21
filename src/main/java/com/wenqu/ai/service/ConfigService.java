@@ -1,5 +1,6 @@
 package com.wenqu.ai.service;
 
+import com.wenqu.ai.vo.config.ConfigParseRequest;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigSchemaService;
 import com.wenqu.ai.mapper.ConfigMapper;
@@ -540,7 +541,8 @@ public class ConfigService {
     }
 
     public double getDouble(String key) {
-        return ConfigReadSupport.getOrDefaultParsed(key, Double::parseDouble, 0.0, this::get, schema, this::defaults);
+        return ConfigReadSupport.getOrDefaultParsed(new ConfigParseRequest<>(
+                key, Double::parseDouble, 0.0, this::get, schema, this::defaults));
     }
 
     public double getDouble(String key, double def) {
@@ -554,7 +556,8 @@ public class ConfigService {
     }
 
     public int getInt(String key) {
-        return ConfigReadSupport.getOrDefaultParsed(key, Integer::parseInt, 0, this::get, schema, this::defaults);
+        return ConfigReadSupport.getOrDefaultParsed(new ConfigParseRequest<>(
+                key, Integer::parseInt, 0, this::get, schema, this::defaults));
     }
 
     public int getInt(String key, int def) {
@@ -568,7 +571,8 @@ public class ConfigService {
     }
 
     public long getLong(String key) {
-        return ConfigReadSupport.getOrDefaultParsed(key, Long::parseLong, 0L, this::get, schema, this::defaults);
+        return ConfigReadSupport.getOrDefaultParsed(new ConfigParseRequest<>(
+                key, Long::parseLong, 0L, this::get, schema, this::defaults));
     }
 
     public long getLong(String key, long def) {
@@ -588,8 +592,8 @@ public class ConfigService {
      * 启动时 {@link #auditDefaultOnSwitches()} 会把漏登记的「默认开」键点名告警。
      */
     public boolean getBoolean(String key) {
-        return ConfigReadSupport.getOrDefaultParsed(key, Boolean::parseBoolean, false,
-                this::get, schema, this::defaults);
+        return ConfigReadSupport.getOrDefaultParsed(new ConfigParseRequest<>(
+                key, Boolean::parseBoolean, false, this::get, schema, this::defaults));
     }
 
     /**
@@ -598,7 +602,8 @@ public class ConfigService {
      * 只靠 {@link #defaults()} 登记也能生效，但登记点离使用点越远越容易漏，形参默认值是就地声明。
      */
     public boolean getBoolean(String key, boolean def) {
-        return ConfigReadSupport.getOrDefaultParsed(key, Boolean::parseBoolean, def, this::get, schema, this::defaults);
+        return ConfigReadSupport.getOrDefaultParsed(new ConfigParseRequest<>(
+                key, Boolean::parseBoolean, def, this::get, schema, this::defaults));
     }
 
     /** 保存可编辑项（白名单校验）→ 写 DB + 刷新缓存 */

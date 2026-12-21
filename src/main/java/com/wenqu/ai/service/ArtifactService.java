@@ -2,6 +2,7 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.vo.artifact.ArtifactContentVo;
+import com.wenqu.ai.vo.artifact.ArtifactListQuery;
 import com.wenqu.ai.vo.artifact.ArtifactMoveBatchVo;
 import com.wenqu.ai.vo.artifact.ArtifactRowVo;
 import com.wenqu.ai.vo.artifact.ArtifactSignVo;
@@ -252,7 +253,7 @@ public class ArtifactService {
      *                  传 {@code "__unassigned__"} 只看没挂工作区的（存量产物）。
      */
     public List<ArtifactRowVo> list(String uid, String keyword, String projectId) {
-        return list(uid, keyword, projectId, null, null, null, null);
+        return list(new ArtifactListQuery(uid, keyword, projectId, null, null, null, null));
     }
 
     /** 保持原签名（工作区过滤是新增可选维度，不该逼所有调用方改） */
@@ -271,8 +272,14 @@ public class ArtifactService {
      * @param expiring    只看 7 天内将被清理的产物（保留天数 ≤0 时天然为空）
      * @param sort        time_desc（默认）/ time_asc / size_desc / size_asc / name_asc
      */
-    public List<ArtifactRowVo> list(String uid, String keyword, String projectId,
-                                    String kind, String timeRange, Boolean expiring, String sort) {
+    public List<ArtifactRowVo> list(ArtifactListQuery q) {
+        String uid = q.uid();
+        String keyword = q.keyword();
+        String projectId = q.projectId();
+        String kind = q.kind();
+        String timeRange = q.timeRange();
+        Boolean expiring = q.expiring();
+        String sort = q.sort();
         if (uid == null || uid.isBlank()){ return List.of(); }
         int retentionDays = viewMapper.assetRetentionDays();
         if (Boolean.TRUE.equals(expiring) && retentionDays <= 0){ return List.of(); }
@@ -416,17 +423,14 @@ public class ArtifactService {
      */
     public ZipPlan prepareZip(String uid, List<String> ids) {
         validateZipRequest(ids);
-        Path root = fileStore.baseDir();
-        List<ZipItem> items = new ArrayList<>();
-        Set<String> usedNames = new HashSet<>();
-        long total = 0;
+        ZipCollector collector = new ZipCollector(uid, fileStore.baseDir());
         for (String id : ids) {
-            total = collectZipItem(uid, root, id, usedNames, items, total);
+            collector.collect(id);
         }
-        if (items.isEmpty()) {
+        if (collector.items.isEmpty()) {
             throw new IllegalArgumentException("所选产物已不存在或文件已被清理");
         }
-        return new ZipPlan(items, total);
+        return new ZipPlan(collector.items, collector.total);
     }
 
     /** 打包参数校验：非空且不超过单次上限。 */
@@ -439,27 +443,39 @@ public class ArtifactService {
         }
     }
 
-    /** 收集单条 ZIP 条目并累计总字节（不可取回则跳过；超总上限 fail-loud）。 */
-    private long collectZipItem(String uid, Path root, String id, Set<String> usedNames,
-                                List<ZipItem> items, long total) {
-        if (id == null || id.isBlank()){ return total; }
-        Artifact row;
-        try {
-            row = getOwned(id, uid);
-        } catch (IllegalArgumentException e) {
-            return total;   // 他人的产物：跳过，不暴露存在性
+    /** ZIP 打包收集器：收集单条并累计总字节（不可取回则跳过；超总上限 fail-loud）。 */
+    private final class ZipCollector {
+        private final String uid;
+        private final Path root;
+        private final Set<String> usedNames = new HashSet<>();
+        private final List<ZipItem> items = new ArrayList<>();
+        private long total;
+
+        private ZipCollector(String uid, Path root) {
+            this.uid = uid;
+            this.root = root;
         }
-        if (row == null || row.getObjectKey() == null || row.getObjectKey().isBlank()){ return total; }
-        Path file = root.resolve(row.getObjectKey()).normalize();
-        if (!file.startsWith(root) || !fileStore.isRegularFile(file)){ return total; }
-        long size = row.getSize() == null ? 0 : Math.max(0, row.getSize());
-        total += size;
-        if (total > MAX_ZIP_BYTES) {
-            throw new IllegalArgumentException("所选产物超过 100MB 上限，请分批下载");
+
+        /** 收集单条 ZIP 条目并累计总字节（不可取回则跳过；超总上限 fail-loud）。 */
+        private void collect(String id) {
+            if (id == null || id.isBlank()){ return; }
+            Artifact row;
+            try {
+                row = getOwned(id, uid);
+            } catch (IllegalArgumentException e) {
+                return;   // 他人的产物：跳过，不暴露存在性
+            }
+            if (row == null || row.getObjectKey() == null || row.getObjectKey().isBlank()){ return; }
+            Path file = root.resolve(row.getObjectKey()).normalize();
+            if (!file.startsWith(root) || !fileStore.isRegularFile(file)){ return; }
+            long size = row.getSize() == null ? 0 : Math.max(0, row.getSize());
+            total += size;
+            if (total > MAX_ZIP_BYTES) {
+                throw new IllegalArgumentException("所选产物超过 100MB 上限，请分批下载");
+            }
+            items.add(new ZipItem(file,
+                    ArtifactViewMapper.uniqueZipName(ArtifactViewMapper.zipNameOf(row), usedNames)));
         }
-        items.add(new ZipItem(file,
-                ArtifactViewMapper.uniqueZipName(ArtifactViewMapper.zipNameOf(row), usedNames)));
-        return total;
     }
 
     /** 流式写出 ZIP：逐个文件复制，不把整包读进内存 */

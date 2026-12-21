@@ -60,11 +60,18 @@ public class ProjectItemService {
         return item;
     }
 
+    /** 更新事项的参数包（传才改）。 */
+    public record UpdateCmd(String title, String note, String status, String sessionId) {
+    }
+
     /**
      * 更新事项：传才改。状态只接受 open/doing/done，非法值报可读错误而不是静默丢弃。
      */
-    public ProjectItem update(String uid, String projectId, String itemId,
-                              String title, String note, String status, String sessionId) {
+    public ProjectItem update(String uid, String projectId, String itemId, UpdateCmd cmd) {
+        String title = cmd.title();
+        String note = cmd.note();
+        String status = cmd.status();
+        String sessionId = cmd.sessionId();
         ownedProject(uid, projectId);
         ProjectItem item = ownedItem(uid, projectId, itemId);
         LambdaUpdateWrapper<ProjectItem> w = new LambdaUpdateWrapper<ProjectItem>()

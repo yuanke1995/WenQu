@@ -175,8 +175,9 @@ public class TenantRequestLifecycle {
         if (tenantService.exists(tid)) {
             throw new BizException("租户「" + tid + "」已存在，换一个标识再批准");
         }
-        Tenant t = tenantService.create(tid, r.getOrgName(), r.getContactName(),
-                "由开通申请批准生成（申请单 " + r.getId() + "）", plan, r.getDomain());
+        Tenant t = tenantService.create(new TenantService.TenantCreateCmd(
+                tid, r.getOrgName(), r.getContactName(),
+                "由开通申请批准生成（申请单 " + r.getId() + "）", plan, r.getDomain()));
         if (r.getSsoRequested() != null && r.getSsoRequested() == 1) {
             tenantService.markSsoRequested(t.getId());
         }

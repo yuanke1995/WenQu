@@ -25,16 +25,19 @@ final class McpAuditSupport {
      * 日志写失败只告警不外抛：审计是旁路观察面，不能反过来打断外部客户端的正常调用；
      * 但告警必须显式出现在日志里，不允许静默吞掉。
      */
-    static McpSchema.CallToolResult audit(McpServerService service, String channel, String tool,
-                                          String ownerUid, String credentialRef, String apiKeyId,
-                                          String agentId, String ip,
-                                          Supplier<McpSchema.CallToolResult> body) {
+    /** 一次外部调用的审计上下文：渠道/工具/归属/凭据/来源 IP 与执行体。 */
+    record AuditEntry(String channel, String tool, String ownerUid, String credentialRef,
+                      String apiKeyId, String agentId, String ip,
+                      Supplier<McpSchema.CallToolResult> body) {
+    }
+
+    static McpSchema.CallToolResult audit(McpServerService service, AuditEntry entry) {
         long start = System.currentTimeMillis();
         McpSchema.CallToolResult res;
         boolean success = false;   // 兜底初始化：Error 型异常直接穿 finally 时按失败记录
         String error = null;
         try {
-            res = body.get();
+            res = entry.body().get();
             success = !Boolean.TRUE.equals(res.isError());
             if (!success){ error = firstText(res); }
         } catch (RuntimeException e) {
@@ -44,25 +47,23 @@ final class McpAuditSupport {
             res = McpRequestSupport.toolError("调用处理异常: " + error);
         } finally {
             long cost = System.currentTimeMillis() - start;
-            writeLog(service, channel, tool, ownerUid, credentialRef, apiKeyId, agentId, ip,
-                    cost, success, error);
+            writeLog(service, entry, cost, success, error);
         }
         return res;
     }
 
-    private static void writeLog(McpServerService service, String channel, String tool, String ownerUid,
-                                 String credentialRef, String apiKeyId, String agentId, String ip,
-                                 long cost, boolean success, String error) {
+    private static void writeLog(McpServerService service, AuditEntry entry, long cost,
+                                 boolean success, String error) {
         try {
             McpCallLog row = new McpCallLog();
             row.setId(UUID.randomUUID().toString());
-            row.setChannel(channel);
-            row.setToolName(tool);
-            row.setOwnerUid(ownerUid);
-            row.setCredentialRef(credentialRef);
-            row.setApiKeyId(apiKeyId);
-            row.setAgentId(agentId);
-            row.setCallerIp(ip);
+            row.setChannel(entry.channel());
+            row.setToolName(entry.tool());
+            row.setOwnerUid(entry.ownerUid());
+            row.setCredentialRef(entry.credentialRef());
+            row.setApiKeyId(entry.apiKeyId());
+            row.setAgentId(entry.agentId());
+            row.setCallerIp(entry.ip());
             row.setDurationMs(cost);
             row.setSuccess(success ? 1 : 0);
             row.setErrorMsg(error == null ? null : error.substring(0, Math.min(error.length(), 500)));

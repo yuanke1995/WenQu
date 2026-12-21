@@ -156,9 +156,8 @@ public class McpClientService {
      *                    {@code serverId} 则取该服务已保存的凭据——编辑态回显只有键名、拿不到明文，
      *                    不这样「测试连接」会对已存凭据的服务必然失败
      */
-    public McpProbeVo probe(String url, String type, String headersJson, boolean headersExplicit,
-                            String uid, String serverId) {
-        return toolInvoker.probe(url, type, headersJson, headersExplicit, uid, serverId);
+    public McpProbeVo probe(McpProbeService.ProbeArgs args) {
+        return toolInvoker.probe(args);
     }
 
     /**

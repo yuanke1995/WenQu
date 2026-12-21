@@ -9,6 +9,7 @@ import com.wenqu.ai.service.RetrievalEvalGateService;
 import com.wenqu.ai.service.RetrievalEvalRunService;
 import com.wenqu.ai.vo.eval.EvalBaselineVo;
 import com.wenqu.ai.vo.eval.EvalCancelVo;
+import com.wenqu.ai.vo.eval.CaseListQuery;
 import com.wenqu.ai.vo.eval.EvalCasePageVo;
 import com.wenqu.ai.vo.eval.EvalCompareVo;
 import com.wenqu.ai.vo.eval.EvalExportRunVo;
@@ -41,8 +42,9 @@ public class EvaluationRunFacade {
     }
 
     public ResultJson<EvalCasePageVo> cases(EvalCaseQuery query) {
-        return safe(() -> runService.listCases(query.getSetId(), query.getScopeKbId(), query.getFilter(),
-                query.getKeyword(), query.getPage(), query.getSize()));
+        return safe(() -> runService.listCases(new CaseListQuery(
+                query.getSetId(), query.getScopeKbId(), query.getFilter(),
+                query.getKeyword(), query.getPage(), query.getSize())));
     }
 
     public ResultJson<EvalRunStartVo> startRun(JSONObject body) {

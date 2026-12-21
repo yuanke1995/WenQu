@@ -381,7 +381,8 @@ public class HybridRetrievalService {
         if (qs.size() <= 1) {
             return qs.isEmpty() ? List.of() : search(qs.get(0), diag, kbIds, adaptiveTopK, rf);
         }
-        return multiSearchExecutor.searchMulti(qs, diag, kbIds, adaptiveTopK, rf,
+        return multiSearchExecutor.searchMulti(
+                new HybridMultiSearchExecutor.SearchSpec(qs, diag, kbIds, adaptiveTopK, rf),
                 (q, d, k, a, f) -> search(q, d, k, a, f));
     }
 
