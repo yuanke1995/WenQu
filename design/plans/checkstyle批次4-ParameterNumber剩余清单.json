@@ -740,11 +740,6 @@
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxResumeHandler.java",
-  "line": 28,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
   "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentxPendingAnnouncer.java",
   "line": 58,
   "msg": "参数共： 6个，最多：5个。"
@@ -846,32 +841,7 @@
  },
  {
   "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 180,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 227,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 236,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 282,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 550,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/FrameworkSessions.java",
-  "line": 1037,
+  "line": 232,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
@@ -961,22 +931,22 @@
  },
  {
   "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 949,
+  "line": 948,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
   "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 989,
+  "line": 988,
   "msg": "参数共： 8个，最多：5个。"
  },
  {
   "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 1038,
+  "line": 1037,
   "msg": "参数共： 7个，最多：5个。"
  },
  {
   "file": "/Users/wangxi/workspace/WenQu/src/main/java/com/wenqu/ai/agentx/AgentscopeChatEngine.java",
-  "line": 1108,
+  "line": 1107,
   "msg": "参数共： 22个，最多：5个。"
  },
  {

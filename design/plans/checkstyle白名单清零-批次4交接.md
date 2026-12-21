@@ -18,7 +18,7 @@
 
 ## 剩余清单
 
-- ParameterNumber：**219 处**，逐行清单在 `design/plans/checkstyle批次4-ParameterNumber剩余清单.json`（file/line/msg）。
+- ParameterNumber：**194 处**（快照见 JSON；已完成：controller 层 17、trace/audit 全链 17、ScheduleCenter TaskSpec 5、GoalRoundSettler SettleCtx 11、AgentWebhookService TurnEvent/RunEvent 7、OrgService MemberFilter/BatchOp/UserUpdate 12、AgentxPendingAnnouncer PendingCtx 5、FrameworkSessions ResumeReq/PendingReq/OpenSpec/AnswerRoute 6），逐行清单在 `design/plans/checkstyle批次4-ParameterNumber剩余清单.json`（file/line/msg）。
 - ClassDataAbstractionCoupling：**9 处**（KbInsightsService 21、MarketService 27、RoleService 22、WorkflowService 27、AgentEvalService 27、GraphRagService 27、RetrievalEvaluationService 22、WenquAgentxTools 30、AgentscopeChatEngine 62——全部是「大类引用类型数」超 20，需按职责拆类）。
 
 ## 方法论（来自已完成批次）
@@ -33,7 +33,7 @@
 
 ## 大文件分布（剩余 Top）
 
-OrgService 12、AgentWebhookService 7、AgentscopeChatEngine 7、FrameworkSessions 6、HitlDecisionService 5、ToolAssemblyService 5、WorkflowService 5、AgentxPendingAnnouncer 5、ScheduleCenter 4（530/540/551/732 行的 registerWork/register 收口尾——参照第4批 TaskSpec 模式）。
+AgentscopeChatEngine 7、HitlDecisionService 5、ToolAssemblyService 5、WorkflowService 5、HitlDecisionService 5、NotificationService 4、RetrievalEvalGateService 4、GoalService 4、ScheduleCenter 4（530/540/551/732——参照第4批 TaskSpec 模式）等 46 个文件，Top 均为 4~7 处。
 
 ## 提交纪律
 
