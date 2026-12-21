@@ -304,8 +304,20 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         if (global != null && out.stream().noneMatch(a -> PLATFORM_BROWSER_AGENT_ID.equals(a.getId()))) {
             out.add(global);
         }
+        // 能力列已退役（V42）：能力只存绑定表，列表回显必须逐行灌回，否则配置页会把已保存的范围/能力读成默认
+        for (Agent a : out){ applyBindings(a); }
         for (Agent a : out){ maskHttpTools(a); }
         return out;
+    }
+
+    /** 绑定表 → 内存视图；平台共享行的绑定也存放在保留租户里，必须在对应租户上下文读取。 */
+    private void applyBindings(Agent a) {
+        if (a == null || agentBindingService == null || !agentBindingService.isBindingRead()){ return; }
+        if (isPlatformSharedAgent(a)) {
+            TenantContext.as(PLATFORM_TENANT, () -> agentBindingService.applyTo(a));
+        } else {
+            agentBindingService.applyTo(a);
+        }
     }
 
     /**
@@ -465,9 +477,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         if (a == null){ a = globalAgent(id); }
         if (a == null){ return null; }
         // 切读：绑定表是能力列的权威存储时，用它覆盖行上的能力字段（身份/人设/策略仍来自行）
-        if (agentBindingService != null && agentBindingService.isBindingRead()) {
-            agentBindingService.applyTo(a);
-        }
+        applyBindings(a);
         return readable(a) ? a : null;
     }
 
@@ -490,9 +500,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         if (!StringUtils.hasText(id)){ return null; }
         Agent a = mapper.selectById(id);
         if (a == null){ return null; }
-        if (agentBindingService != null && agentBindingService.isBindingRead()) {
-            agentBindingService.applyTo(a);
-        }
+        applyBindings(a);
         return isDisabled(a) ? null : a;
     }
 
@@ -502,9 +510,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
                 .eq(Agent::getIsDefault, 1)
                 .and(w -> w.isNull(Agent::getDisabled).or().eq(Agent::getDisabled, 0))
                 .last("LIMIT 1"));
-        if (a != null && agentBindingService != null && agentBindingService.isBindingRead()) {
-            agentBindingService.applyTo(a);
-        }
+        if (a != null){ applyBindings(a); }
         return a;
     }
 
