@@ -327,8 +327,8 @@ public class HybridRetrievalService {
         //    补采还受总闸约束（RETRIEVAL_ACL_TOPK_SUPPLANT，平台固定默认开）：补采顶掉尾部为平台固定行为（见下方 KNN 成本说明）
         boolean supplement = adaptiveTopK && ConfigDefaults.RETRIEVAL_ACL_TOPK_SUPPLANT;
         List<Document> vectorDocs = supplement
-                ? vectorSearch(query, diag, scopeKbIds, roundVectorTopK(params), params, ef)
-                : vectorSearch(query, diag, scopeKbIds, 0, params, ef);
+                ? vectorSearch(new VectorSpec(query, diag, scopeKbIds, roundVectorTopK(params), params, ef))
+                : vectorSearch(new VectorSpec(query, diag, scopeKbIds, 0, params, ef));
 
         // 2. 关键词召回（并行，超时兜底）。库界已并进 filter（关键词路同样受约束），
         //    召回上限按轮取参与库最大值（单库轮即该库值；显式覆盖已在 Params 解析时折进各库值）
@@ -627,14 +627,15 @@ public class HybridRetrievalService {
      * 补采会掩盖 topK 被权限吃掉的事实。需要生产问答的补采行为请走 {@link #search(String, RetrievalDiag, java.util.Collection, boolean)}。
      */
     public List<Document> vectorSearch(String query, RetrievalDiag diag, java.util.Collection<String> kbIds) {
-        return vectorSearch(query, diag, kbIds, 0, kbRetrievalParams.forScope(kbIds), RetrievalFilter.NONE);
+        return vectorSearch(new VectorSpec(query, diag, kbIds, 0, kbRetrievalParams.forScope(kbIds),
+                RetrievalFilter.NONE));
     }
 
     /** 带元数据过滤的向量召回（调试面板对照用；不补采，与上一重载同口径） */
     public List<Document> vectorSearch(String query, RetrievalDiag diag, java.util.Collection<String> kbIds,
                                        RetrievalFilter filter) {
-        return vectorSearch(query, diag, kbIds, 0, kbRetrievalParams.forScope(kbIds),
-                filter == null ? RetrievalFilter.NONE : filter);
+        return vectorSearch(new VectorSpec(query, diag, kbIds, 0, kbRetrievalParams.forScope(kbIds),
+                filter == null ? RetrievalFilter.NONE : filter));
     }
 
     /**
@@ -682,9 +683,19 @@ public class HybridRetrievalService {
      *   <li>计数失败不补采（保持初召回）：补采是<em>优化</em>不是安全手段，权限判定始终由晚绑定兜底。</li>
      * </ul>
      */
-    private List<Document> vectorSearch(String query, RetrievalDiag diag,
-            java.util.Collection<String> kbIds, int minWantedHits,
-            Map<String, KbRetrievalParamService.Params> params, RetrievalFilter filter) {
+    /** 向量检索参数包：查询/诊断/库范围/补采目标/库级参数/过滤条件。 */
+    private record VectorSpec(String query, RetrievalDiag diag, java.util.Collection<String> kbIds,
+                              int minWantedHits, Map<String, KbRetrievalParamService.Params> params,
+                              RetrievalFilter filter) {
+    }
+
+    private List<Document> vectorSearch(VectorSpec s) {
+        String query = s.query();
+        RetrievalDiag diag = s.diag();
+        java.util.Collection<String> kbIds = s.kbIds();
+        int minWantedHits = s.minWantedHits();
+        Map<String, KbRetrievalParamService.Params> params = s.params();
+        RetrievalFilter filter = s.filter();
         RetrievalFilter f = filter == null ? RetrievalFilter.NONE : filter;
         if (isExplicitlyEmpty(f.kbIds()) || isExplicitlyEmpty(f.docIds())){ return List.of(); }
         // 全量重嵌入期间（任一实例执行 DROP/重建索引中）：向量索引不存在或半成品，
@@ -705,7 +716,8 @@ public class HybridRetrievalService {
         try {
             // 初召回各库用各自的库级 topK；补采放大基准取参与库最大值（见 roundVectorTopK）
             int baseTopK = roundVectorTopK(params);
-            List<Document> first = similaritySearchAcross(stores, query, aclFilter, 0, diag, params);
+            List<Document> first = similaritySearchAcross(
+                    new AcrossSpec(stores, query, aclFilter, 0, diag, params));
             if (minWantedHits <= 0 || first.isEmpty()){ return first; }
 
             int visibleCount = eligibility.countVisibleHits(first, f);
@@ -721,7 +733,8 @@ public class HybridRetrievalService {
             }
             log.info("[RAG] 权限补采：有效命中 {}/{}（keepRate={}），topK {} → {} 补采一次",
                     visibleCount, first.size(), String.format("%.2f", keepRate), baseTopK, target);
-            List<Document> second = similaritySearchAcross(stores, query, aclFilter, target, diag, params);
+            List<Document> second = similaritySearchAcross(
+                    new AcrossSpec(stores, query, aclFilter, target, diag, params));
             return second.isEmpty() ? first : second;
         } catch (Exception e) {
             // fail-loud：向量路失败不再静默空
@@ -749,9 +762,19 @@ public class HybridRetrievalService {
      * 逐库检索并合并（多库时向量空间互不相通，必须逐库查后归并；阈值与召回条数也逐库取）。
      * {@code topK} 仅补采放大时 >0（强制各库用放大值）；初召回传 0 = 各库用自己的库级 topK。
      */
-    private List<Document> similaritySearchAcross(Map<String, VectorStore> stores, String query,
-            String aclFilter, int topK, RetrievalDiag diag,
-            Map<String, KbRetrievalParamService.Params> params) {
+    /** 逐库检索参数包：各库向量库实例/查询/过滤/放大 topK/诊断/库级参数。 */
+    private record AcrossSpec(Map<String, VectorStore> stores, String query, String aclFilter,
+                              int topK, RetrievalDiag diag,
+                              Map<String, KbRetrievalParamService.Params> params) {
+    }
+
+    private List<Document> similaritySearchAcross(AcrossSpec spec) {
+        Map<String, VectorStore> stores = spec.stores();
+        String query = spec.query();
+        String aclFilter = spec.aclFilter();
+        int topK = spec.topK();
+        RetrievalDiag diag = spec.diag();
+        Map<String, KbRetrievalParamService.Params> params = spec.params();
         KbRetrievalParamService.Params defaults = kbRetrievalParams.defaults();
         // 单库（绝大多数场景：范围命中单一库）直接查，保持原行为——异常上抛由 vectorSearch 记 vectorFailed
         if (stores.size() == 1) {

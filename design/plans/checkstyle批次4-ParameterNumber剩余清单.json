@@ -160,16 +160,6 @@
   "msg": "参数共： 12个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/MarketService.java",
-  "line": 171,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/MarketService.java",
-  "line": 505,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 63,
   "msg": "参数共： 6个，最多：5个。"
