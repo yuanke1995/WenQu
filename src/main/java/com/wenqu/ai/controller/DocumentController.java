@@ -68,16 +68,9 @@ public class DocumentController {
     public ResultJson<DocumentRowVo> upload(
             @Parameter(description = "文档文件")
             @RequestParam("file") MultipartFile file,
-            @Parameter(description = "文档描述（可选）")
-            @RequestParam(value = "description", required = false) String description,
-            @Parameter(description = "目标知识库（可选；空=默认知识库）")
-            @RequestParam(value = "kbId", required = false) String kbId,
-            @Parameter(description = "文档级视觉模型覆盖（可选；空=跟随知识库）")
-            @RequestParam(value = "visionRef", required = false) String visionRef,
-            @Parameter(description = "同名新版本确认覆盖")
-            @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
+            DocumentUploadRequest request,
             HttpServletRequest httpRequest) throws Exception {
-        return uploadService.upload(file, new DocumentUploadRequest(description, kbId, visionRef, force), httpRequest);
+        return uploadService.upload(file, request, httpRequest);
     }
 
     @Operation(summary = "网页 URL 导入", description = "抓取网页 HTML 快照入库（file_type=url），异步走与上传相同的解析/向量化链路；"
@@ -92,7 +85,10 @@ public class DocumentController {
             @Parameter(description = "目标知识库（可选；空=默认知识库）")
             @RequestParam(value = "kbId", required = false) String kbId,
             HttpServletRequest httpRequest) throws Exception {
-        return uploadService.importUrl(url, new DocumentUploadRequest(description, kbId, null, false), httpRequest);
+        DocumentUploadRequest req = new DocumentUploadRequest();
+        req.setDescription(description);
+        req.setKbId(kbId);
+        return uploadService.importUrl(url, req, httpRequest);
     }
 
     @Operation(summary = "批量上传文档", description = "批量上传多个文档，逐个提交异步解析，返回每个文件的上传结果；"
@@ -102,17 +98,9 @@ public class DocumentController {
     public ResultJson<List<RecycleBatchItemVo>> uploadBatch(
             @Parameter(description = "文档文件列表")
             @RequestParam("file") MultipartFile[] files,
-            @Parameter(description = "批量描述（可选，应用到所有文件）")
-            @RequestParam(value = "description", required = false) String description,
-            @Parameter(description = "目标知识库（可选；空=默认知识库）")
-            @RequestParam(value = "kbId", required = false) String kbId,
-            @Parameter(description = "文档级视觉模型覆盖（可选，应用到所有文件；"
-                    + "空=跟随知识库）") @RequestParam(value = "visionRef", required = false) String visionRef,
-            @Parameter(description = "同名新版本确认覆盖")
-            @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
+            DocumentUploadRequest request,
             HttpServletRequest httpRequest) {
-        return uploadService.uploadBatch(files, new DocumentUploadRequest(description, kbId, visionRef, force),
-                httpRequest);
+        return uploadService.uploadBatch(files, request, httpRequest);
     }
 
     @Operation(summary = "解析队列状态", description = "当前解析队列的排队数/执行数/终态数（前端展示「排队 N / 执行 M」，并对齐轮询）；"

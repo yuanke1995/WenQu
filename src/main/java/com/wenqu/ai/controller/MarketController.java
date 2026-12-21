@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.dto.MarketQuery;
 import com.wenqu.ai.dto.MarketInstallRequest;
 import com.wenqu.ai.dto.MarketMetaRequest;
 import com.wenqu.ai.dto.MarketPublishRequest;
@@ -56,16 +57,8 @@ public class MarketController {
                     + "sort=update_time|install_count；page 从 1 起，pageSize 默认 24、上限 100")
     @Permission("market:read")
     @GetMapping("/list")
-    public ResultJson<MarketPageVo> list(@RequestParam(value = "type", required = false) String type,
-                           @RequestParam(value = "keyword", required = false) String keyword,
-                           @RequestParam(value = "tag", required = false) String tag,
-                           @Parameter(description = "true=只看我上架的（管理视图）")
-                           @RequestParam(value = "mine", required = false, defaultValue = "false") boolean mine,
-                           @Parameter(description = "update_time=最新（默认）、install_count=最多安装")
-                           @RequestParam(value = "sort", required = false) String sort,
-                           @RequestParam(value = "page", required = false, defaultValue = "1") int page,
-                           @RequestParam(value = "pageSize", required = false, defaultValue = "24") int pageSize) {
-        return webService.list(type, keyword, tag, mine, sort, page, pageSize);
+    public ResultJson<MarketPageVo> list(MarketQuery query) {
+        return webService.list(query);
     }
 
     @Operation(summary = "物品详情", description = "元信息 + 详细介绍 + SKILL.md 正文预览（装前可审阅模型将读到的原文）")

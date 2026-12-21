@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.artifactapi;
 
+import com.wenqu.ai.dto.ArtifactQuery;
 import com.wenqu.ai.dto.ArtifactBatchRequest;
 import com.wenqu.ai.dto.ArtifactProjectRequest;
 import com.wenqu.ai.dto.ArtifactRenameRequest;
@@ -29,10 +30,9 @@ public class ArtifactWebService {
 
     private final ArtifactService artifactService;
 
-    public ResultJson<List<ArtifactRowVo>> list(String keyword, String projectId, String kind,
-                                                String timeRange, Boolean expiring, String sort) {
-        return ResultJson.ok(artifactService.list(RequestUser.uid(), keyword, projectId,
-                kind, timeRange, expiring, sort));
+    public ResultJson<List<ArtifactRowVo>> list(ArtifactQuery query) {
+        return ResultJson.ok(artifactService.list(RequestUser.uid(), query.getKeyword(), query.getProjectId(),
+                query.getKind(), query.getTimeRange(), query.getExpiring(), query.getSort()));
     }
 
     public ResultJson<ArtifactStatsVo> stats() {

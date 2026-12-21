@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.dto.NotificationQuery;
 import com.wenqu.ai.dto.NotificationClearRequest;
 import com.wenqu.ai.dto.NotificationIdsRequest;
 import com.wenqu.ai.dto.NotificationPreferencesRequest;
@@ -42,13 +43,8 @@ public class NotificationController {
             "返回 {items:[通知], nextCursor, hasMore, total, unreadCount}")
     @Permission("self:notification")
     @GetMapping("/list")
-    public ResultJson<NotificationListVo> list(@RequestParam(value = "limit", defaultValue = "50") int limit,
-                           @RequestParam(value = "type", required = false) String type,
-                           @RequestParam(value = "types", required = false) String types,
-                           @RequestParam(value = "q", required = false) String q,
-                           @RequestParam(value = "unreadOnly", required = false) Boolean unreadOnly,
-                           @RequestParam(value = "cursor", defaultValue = "0") long cursor) {
-        return webService.list(limit, type, types, q, unreadOnly, cursor);
+    public ResultJson<NotificationListVo> list(NotificationQuery query) {
+        return webService.list(query);
     }
 
     @Operation(summary = "未读数", description = "当前用户未读通知条数（铃铛 Badge 轮询用）")

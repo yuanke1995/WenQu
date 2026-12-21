@@ -1,6 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.dto.EvalCaseQuery;
 import com.wenqu.ai.dto.EvalAddCaseRequest;
 import com.wenqu.ai.dto.EvalAnswerRunRequest;
 import com.wenqu.ai.dto.EvalExemptGateRequest;
@@ -110,13 +111,8 @@ public class EvaluationController {
     @Operation(summary = "用例列表", description = "支持 all/miss/low/stale/unverified/verified/disabled 筛选与关键词搜索")
     @Permission("eval:read")
     @GetMapping("/cases")
-    public ResultJson<EvalCasePageVo> cases(@RequestParam(value = "setId", required = false) String setId,
-                            @RequestParam(value = "scopeKbId", required = false) String scopeKbId,
-                            @RequestParam(value = "filter", required = false) String filter,
-                            @RequestParam(value = "keyword", required = false) String keyword,
-                            @RequestParam(value = "page", defaultValue = "1") int page,
-                            @RequestParam(value = "size", defaultValue = "20") int size) {
-        return runFacade.cases(setId, scopeKbId, filter, keyword, page, size);
+    public ResultJson<EvalCasePageVo> cases(EvalCaseQuery query) {
+        return runFacade.cases(query);
     }
 
     @Operation(summary = "新增用例")

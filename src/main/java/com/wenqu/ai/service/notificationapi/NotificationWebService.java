@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.notificationapi;
 
+import com.wenqu.ai.dto.NotificationQuery;
 import com.wenqu.ai.dto.NotificationClearRequest;
 import com.wenqu.ai.dto.NotificationIdsRequest;
 import com.wenqu.ai.dto.NotificationPreferencesRequest;
@@ -19,7 +20,6 @@ import com.wenqu.ai.vo.notify.NotificationUpdatedVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** 站内通知与通知偏好编排。 */
@@ -31,10 +31,10 @@ public class NotificationWebService {
     private final MailDispatchService mailDispatch;
     private final UserMapper userMapper;
 
-    public ResultJson<NotificationListVo> list(int limit, String type, String types, String q,
-                                               Boolean unreadOnly, long cursor) {
-        return ResultJson.ok(notificationService.list(RequestUser.uid(), limit, type,
-                parseTypes(types), unreadOnly, parseKeyword(q), cursor));
+    public ResultJson<NotificationListVo> list(NotificationQuery query) {
+        return ResultJson.ok(notificationService.list(RequestUser.uid(), query.getLimit(), query.getType(),
+                parseTypes(query.getTypes()), query.getUnreadOnly(), parseKeyword(query.getQ()),
+                query.getCursor()));
     }
 
     public ResultJson<NotificationUnreadVo> unreadCount() {
@@ -101,9 +101,10 @@ public class NotificationWebService {
         return v.length() > 60 ? v.substring(0, 60) : v;
     }
 
-    private static List<String> parseTypes(String raw) {
-        if (raw == null || raw.isBlank()){ return List.of(); }
-        return Arrays.stream(raw.split(","))
+    /** 类型清单规范化：trim/去空/去重/上限 30（原 String 解析语义，绑定改为 List 后口径不变）。 */
+    private static List<String> parseTypes(List<String> raw) {
+        if (raw == null || raw.isEmpty()){ return List.of(); }
+        return raw.stream()
                 .map(String::trim).filter(t -> !t.isBlank()).distinct().limit(30).toList();
     }
 }

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
+import com.wenqu.ai.dto.McpAuditQuery;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.McpCallLogMapper;
 import com.wenqu.ai.model.McpCallLog;
@@ -70,11 +71,13 @@ public class McpCallLogWebService {
         return ResultJson.ok(new McpSelfStatsVo(total, total - failed, failed, avgMs, byServer, byTool));
     }
 
-    public ResultJson<McpAuditPageVo> auditLogs(String channel, String tool, Integer success,
-                                               Integer page, Integer size, HttpServletRequest httpRequest) {
+    public ResultJson<McpAuditPageVo> auditLogs(McpAuditQuery query, HttpServletRequest httpRequest) {
         requireAdmin(httpRequest);
-        int p = Math.max(1, page == null ? 1 : page);
-        int n = Math.min(100, Math.max(1, size == null ? 20 : size));
+        String channel = query.getChannel();
+        String tool = query.getTool();
+        Integer success = query.getSuccess();
+        int p = Math.max(1, query.getPage() == null ? 1 : query.getPage());
+        int n = Math.min(100, Math.max(1, query.getSize() == null ? 20 : query.getSize()));
         LambdaQueryWrapper<McpCallLog> qw = new LambdaQueryWrapper<McpCallLog>()
                 .orderByDesc(McpCallLog::getCreatedAt);
         if (channel != null && !channel.isBlank()){ qw.eq(McpCallLog::getChannel, channel.trim()); }

@@ -38,9 +38,9 @@ public class DocumentUploadService {
             throws Exception {
         rateLimitService.checkRateLimit("upload", guard.rateIdentity(httpRequest));
         guard.checkUploadSize(file);
-        checkDescription(req.description());
-        guard.requireKbManage(req.kbId());
-        var doc = documentService.upload(file, req.description(), req.kbId(), req.visionRef(), req.force());
+        checkDescription(req.getDescription());
+        guard.requireKbManage(req.getKbId());
+        var doc = documentService.upload(file, req.getDescription(), req.getKbId(), req.getVisionRef(), req.isForce());
         audit.record("[AUDIT] 上传文档 operator={} docId={} file={} size={}", RequestUser.uid(),
                 doc.getId(), file.getOriginalFilename(), file.getSize());
         return ResultJson.ok(DocumentRowVo.from(doc), "已提交解析");
@@ -53,9 +53,9 @@ public class DocumentUploadService {
         if (url == null || url.isBlank()) {
             throw new BizException("URL 不能为空");
         }
-        checkDescription(req.description());
-        guard.requireKbManage(req.kbId());
-        var doc = documentService.importFromUrl(url, req.description(), req.kbId());
+        checkDescription(req.getDescription());
+        guard.requireKbManage(req.getKbId());
+        var doc = documentService.importFromUrl(url, req.getDescription(), req.getKbId());
         audit.record("[AUDIT] 网页导入 operator={} docId={} url={}", RequestUser.uid(), doc.getId(), url);
         return ResultJson.ok(DocumentRowVo.from(doc), "已提交解析");
     }
@@ -64,10 +64,10 @@ public class DocumentUploadService {
     public ResultJson<List<RecycleBatchItemVo>> uploadBatch(MultipartFile[] files, DocumentUploadRequest req,
         HttpServletRequest httpRequest) {
         rateLimitService.checkRateLimit("upload", guard.rateIdentity(httpRequest));
-        checkDescription(req.description());
-        guard.requireKbManage(req.kbId());
+        checkDescription(req.getDescription());
+        guard.requireKbManage(req.getKbId());
         List<RecycleBatchItemVo> results = new ArrayList<>();
-        String description = (req.description() == null || req.description().isBlank()) ? null : req.description();
+        String description = (req.getDescription() == null || req.getDescription().isBlank()) ? null : req.getDescription();
         for (MultipartFile file : files) {
             results.add(uploadOne(file, description, req));
         }
@@ -79,7 +79,7 @@ public class DocumentUploadService {
         String fileName = file.getOriginalFilename();
         try {
             guard.checkUploadSize(file);
-            var doc = documentService.upload(file, description, req.kbId(), req.visionRef(), req.force());
+            var doc = documentService.upload(file, description, req.getKbId(), req.getVisionRef(), req.isForce());
             return new RecycleBatchItemVo(doc.getId(), fileName, true, "已提交解析");
         } catch (DuplicateUploadException e) {
             return new RecycleBatchItemVo(null, fileName, false, e.getMessage());

@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.marketapi;
 
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.dto.MarketQuery;
 import com.wenqu.ai.dto.MarketInstallRequest;
 import com.wenqu.ai.dto.MarketMetaRequest;
 import com.wenqu.ai.dto.MarketPublishRequest;
@@ -33,15 +34,15 @@ public class MarketWebService {
 
     private final MarketService market;
 
-    public ResultJson<MarketPageVo> list(String type, String keyword, String tag, boolean mine,
-                                         String sort, int page, int pageSize) {
+    public ResultJson<MarketPageVo> list(MarketQuery query) {
         String uid = uid();
         return ResultJson.ok(new MarketPageVo(
-                market.list(uid, type, keyword, tag, mine, sort, page, pageSize),
-                market.total(uid, type, keyword, tag, mine),
-                Math.max(1, page),
-                pageSize <= 0 ? 24 : Math.min(pageSize, 100),
-                market.counts(uid, keyword, tag)));
+                market.list(uid, query.getType(), query.getKeyword(), query.getTag(), query.isMine(),
+                        query.getSort(), query.getPage(), query.getPageSize()),
+                market.total(uid, query.getType(), query.getKeyword(), query.getTag(), query.isMine()),
+                Math.max(1, query.getPage()),
+                query.getPageSize() <= 0 ? 24 : Math.min(query.getPageSize(), 100),
+                market.counts(uid, query.getKeyword(), query.getTag())));
     }
 
     public ResultJson<MarketDetailVo> detail(String id) {

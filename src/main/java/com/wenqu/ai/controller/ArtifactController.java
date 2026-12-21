@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.dto.ArtifactQuery;
 import com.wenqu.ai.dto.ArtifactBatchRequest;
 import com.wenqu.ai.dto.ArtifactProjectRequest;
 import com.wenqu.ai.dto.ArtifactRenameRequest;
@@ -52,13 +53,8 @@ public class ArtifactController {
                     + "sort（time_desc/time_asc/size_desc/size_asc/name_asc）")
     @Permission("artifact:read")
     @GetMapping("/list")
-    public ResultJson<List<ArtifactRowVo>> list(@RequestParam(value = "keyword", required = false) String keyword,
-                           @RequestParam(value = "projectId", required = false) String projectId,
-                           @RequestParam(value = "kind", required = false) String kind,
-                           @RequestParam(value = "timeRange", required = false) String timeRange,
-                           @RequestParam(value = "expiring", required = false) Boolean expiring,
-                           @RequestParam(value = "sort", required = false) String sort) {
-        return webService.list(keyword, projectId, kind, timeRange, expiring, sort);
+    public ResultJson<List<ArtifactRowVo>> list(ArtifactQuery query) {
+        return webService.list(query);
     }
 
     @Operation(summary = "我的产物概览", description = "全局口径：数量、占用空间、7/30 天内清理、本月新增、各类型数量")

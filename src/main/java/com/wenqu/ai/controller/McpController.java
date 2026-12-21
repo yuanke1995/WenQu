@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import com.wenqu.ai.dto.McpAuditQuery;
 import com.wenqu.ai.dto.McpBatchRequest;
 import com.wenqu.ai.dto.McpEnabledRequest;
 import com.wenqu.ai.dto.McpImportRequest;
@@ -186,13 +187,8 @@ public class McpController {
             + "/ai/mcp）与出站（模型调用用户接入的外部工具）。字段：渠道/工具/凭据指代/归属/IP/耗时/结果。仅管理员；按时间倒序分页，支持渠道/工具/结果筛选")
     @Permission("mcp:read")
     @GetMapping("/audit/logs")
-    public ResultJson<McpAuditPageVo> auditLogs(@RequestParam(value = "channel", required = false) String channel,
-                                @RequestParam(value = "tool", required = false) String tool,
-                                @RequestParam(value = "success", required = false) Integer success,
-                                @RequestParam(value = "page", defaultValue = "1") Integer page,
-                                @RequestParam(value = "size", defaultValue = "20") Integer size,
-                                HttpServletRequest httpRequest) {
-        return callLogWebService.auditLogs(channel, tool, success, page, size, httpRequest);
+    public ResultJson<McpAuditPageVo> auditLogs(McpAuditQuery query, HttpServletRequest httpRequest) {
+        return callLogWebService.auditLogs(query, httpRequest);
     }
 
     @Operation(summary = "MCP 调用审计-汇总", description = "总调用/成功/失败/平均耗时 + 按工具×渠道分组统计（调用量倒序前 20；含出站渠道）。仅管理员")

@@ -2,6 +2,7 @@ package com.wenqu.ai.service.evalapi;
 
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.dto.EvalCaseQuery;
 import com.wenqu.ai.dto.EvalExemptGateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.RetrievalEvalGateService;
@@ -39,10 +40,9 @@ public class EvaluationRunFacade {
         return safe(() -> runService.overview(scopeKbId));
     }
 
-    public ResultJson<EvalCasePageVo> cases(String setId, String scopeKbId, String filter, String keyword,
-
-            int page, int size) {
-        return safe(() -> runService.listCases(setId, scopeKbId, filter, keyword, page, size));
+    public ResultJson<EvalCasePageVo> cases(EvalCaseQuery query) {
+        return safe(() -> runService.listCases(query.getSetId(), query.getScopeKbId(), query.getFilter(),
+                query.getKeyword(), query.getPage(), query.getSize()));
     }
 
     public ResultJson<EvalRunStartVo> startRun(JSONObject body) {
