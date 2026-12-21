@@ -345,21 +345,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
-  "line": 123,
-  "msg": "参数共： 9个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
-  "line": 141,
-  "msg": "参数共： 9个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/IdentityProviderService.java",
-  "line": 188,
-  "msg": "参数共： 9个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/SessionEventService.java",
   "line": 74,
   "msg": "参数共： 6个，最多：5个。"

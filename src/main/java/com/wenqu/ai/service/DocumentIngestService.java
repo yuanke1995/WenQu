@@ -149,24 +149,34 @@ public class DocumentIngestService {
         Object lock = uploadLocks.computeIfAbsent(fileName, k -> new Object());
         try {
             synchronized (lock) {
-                return doUpload(file, fileName, ext, description, parser, targetKbId,
-                        docVisionRef.isBlank() ? null : docVisionRef, contentSha);
+                return doUpload(new UploadReq(file, fileName, ext, description, parser, targetKbId,
+                        docVisionRef.isBlank() ? null : docVisionRef, contentSha));
             }
         } finally {
             uploadLocks.remove(fileName, lock);
         }
     }
 
-    /** 上传主体（已按文件名串行）：优先复用同名文档走 diff，否则新建 */
-    /** 网页导入/文本写入入口：没有上传前置去重，但仍按文件字节记指纹。 */
-    private AiDocument doUpload(MultipartFile file, String fileName, String ext, String description,
-                                DocumentParser parser, String targetKbId, String visionRef) throws Exception {
-        return doUpload(file, fileName, ext, description, parser, targetKbId, visionRef, sha256(file));
+    /** 文档上传/写入请求包：文件、元信息与解析落地参数（contentSha 为空时现算）。 */
+    private record UploadReq(MultipartFile file, String fileName, String ext, String description,
+                             DocumentParser parser, String targetKbId, String visionRef, String contentSha) {
+        UploadReq(MultipartFile file, String fileName, String ext, String description,
+                  DocumentParser parser, String targetKbId, String visionRef) {
+            this(file, fileName, ext, description, parser, targetKbId, visionRef, null);
+        }
     }
 
-    private AiDocument doUpload(MultipartFile file, String fileName, String ext, String description,
-                                DocumentParser parser, String targetKbId, String visionRef,
-                                String contentSha) throws Exception {
+    /** 上传主体（已按文件名串行）：优先复用同名文档走 diff，否则新建 */
+    /** 网页导入/文本写入入口：没有上传前置去重，但仍按文件字节记指纹。 */
+    private AiDocument doUpload(UploadReq req) throws Exception {
+        MultipartFile file = req.file();
+        String fileName = req.fileName();
+        String ext = req.ext();
+        String description = req.description();
+        DocumentParser parser = req.parser();
+        String targetKbId = req.targetKbId();
+        String visionRef = req.visionRef();
+        String contentSha = req.contentSha() == null ? sha256(file) : req.contentSha();
         // 背压：队列排满时**在落盘建记录之前**就拒绝，而不是先收下、再在线程池里丢掉解析任务。
         if (parseQueue.isBackpressured()) {
             throw new BizException("解析队列已满（" + parseQueue.queuedCount() + "/" + parseQueue.capacity()
@@ -176,7 +186,8 @@ public class DocumentIngestService {
         // 无可复用（无同名，或同名均解析中已清理）时走全新上传
         AiDocument reusable = reusableTarget(fileName, targetKbId);
         if (reusable != null) {
-            AiDocument doc = replaceExisting(reusable, file, description, parser, visionRef, contentSha);
+            AiDocument doc = replaceExisting(reusable, new UploadReq(file, fileName, ext, description,
+                    parser, targetKbId, visionRef, contentSha));
             // 同名复用是 upsert 语义：文档身份不变；目标库与现归属不同时移动归属（向量模型不同会异步迁移向量）
             if (targetKbId != null && !targetKbId.equals(doc.getKbId())) {
                 String fromKbId = doc.getKbId();
@@ -260,8 +271,9 @@ public class DocumentIngestService {
         Object lock = uploadLocks.computeIfAbsent(fileName, k -> new Object());
         try {
             synchronized (lock) {
-                AiDocument doc = doUpload(new WebPageFetcher.InMemoryPage(page.bytes(), fileName), fileName, "url",
-                        description, parser, targetKbId, null);
+                AiDocument doc = doUpload(new UploadReq(
+                        new WebPageFetcher.InMemoryPage(page.bytes(), fileName), fileName, "url",
+                        description, parser, targetKbId, null, null));
                 // 源 URL 回写（doUpload 不管这个字段；新导入与同名替换两条路都要落）
                 String finalUrl = page.uri().toString();
                 documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
@@ -320,9 +332,10 @@ public class DocumentIngestService {
             Object lock = uploadLocks.computeIfAbsent(existing.getFileName(), k -> new Object());
             try {
                 synchronized (lock) {
-                    return replaceExisting(existing, new WebPageFetcher.InMemoryPage(
-                            content.getBytes(java.nio.charset.StandardCharsets.UTF_8), existing.getFileName()),
-                            "由工作流更新", parser, null);
+                    return replaceExisting(existing, new UploadReq(
+                            new WebPageFetcher.InMemoryPage(
+                                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8), existing.getFileName()),
+                            existing.getFileName(), "md", "由工作流更新", parser, null, null, null));
                 }
             } finally {
                 uploadLocks.remove(existing.getFileName(), lock);
@@ -340,8 +353,8 @@ public class DocumentIngestService {
         try {
             synchronized (lock) {
                 byte[] bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                return doUpload(new WebPageFetcher.InMemoryPage(bytes, fileName),
-                        fileName, "md", "由工作流写入", parser, targetKbId, null);
+                return doUpload(new UploadReq(new WebPageFetcher.InMemoryPage(bytes, fileName),
+                        fileName, "md", "由工作流写入", parser, targetKbId, null));
             }
         } finally {
             uploadLocks.remove(fileName, lock);
@@ -519,13 +532,12 @@ public class DocumentIngestService {
      * 同名替换：复用原 docId（覆盖源文件 + 走 diff 重解析）
      * 文档身份与 knowledgeId 保持稳定（历史引用/评估集不失效），未变块增量复用、只重嵌变更处。
      */
-    private AiDocument replaceExisting(AiDocument existing, MultipartFile file, String description,
-                                       DocumentParser parser, String visionRef) throws Exception {
-        return replaceExisting(existing, file, description, parser, visionRef, sha256(file));
-    }
-
-    private AiDocument replaceExisting(AiDocument existing, MultipartFile file, String description,
-                                       DocumentParser parser, String visionRef, String contentSha) throws Exception {
+    private AiDocument replaceExisting(AiDocument existing, UploadReq req) throws Exception {
+        MultipartFile file = req.file();
+        String description = req.description();
+        DocumentParser parser = req.parser();
+        String visionRef = req.visionRef();
+        String contentSha = req.contentSha() == null ? sha256(file) : req.contentSha();
         String docId = existing.getId();
         int origStatus = existing.getStatus() == null ? 0 : existing.getStatus();
         // 未成功提交时一并回滚解析态字段：fail_reason 下方会置 null、parse_desc 会被改写为
