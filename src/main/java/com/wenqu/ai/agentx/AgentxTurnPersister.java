@@ -137,8 +137,9 @@ public class AgentxTurnPersister {
         SteerReceipts.clear(c.turnId);
         if (!c.awaiting) {
             String webhookStatus = TurnCloseout.webhookStatus(c.stopped, c.stalled, c.timedOut, c.budget);
-            agentWebhookService.onTurnFinished(c.cmd, c.framedTurnId, webhookStatus, null,
-                    c.body, assistantMessageId, c.tokens, c.artifactItems, c.elapsedMs);
+            agentWebhookService.onTurnFinished(new AgentWebhookService.TurnFinishReq(
+                    c.cmd, c.framedTurnId, webhookStatus, null,
+                    c.body, assistantMessageId, c.tokens, c.artifactItems, c.elapsedMs));
         }
         if (c.turnId != null && c.turnId.startsWith("goal:")) {
             tools.closeLocalBrowser(c.cmd.getUserId());

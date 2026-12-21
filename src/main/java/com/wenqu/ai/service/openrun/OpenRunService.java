@@ -199,8 +199,9 @@ public class OpenRunService {
             }
             long elapsed = row.getCreateTime() == null ? 0L
                     : Duration.between(row.getCreateTime(), now).toMillis();
-            agentWebhookService.onRunFinished(runId, row.getUid(), row.getAgentId(), row.getApiKeyId(),
-                    row.getSessionId(), t.status(), t.code(), t.message(), content, elapsed);
+            agentWebhookService.onRunFinished(new AgentWebhookService.RunEvent(runId, row.getUid(),
+                    row.getAgentId(), row.getApiKeyId(), row.getSessionId(), t.status(), t.code(),
+                    t.message(), content, elapsed));
         } catch (Exception e) {
             log.warn("[OPEN-RUN] run.finished 出站异常（旁路）: run={} : {}", runId, e.getMessage());
         }

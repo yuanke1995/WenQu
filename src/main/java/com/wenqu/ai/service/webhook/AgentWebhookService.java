@@ -86,13 +86,27 @@ public class AgentWebhookService {
     }
 
     /** run 终态出站事件包：onRunFinished 入口与投递/载荷共用。 */
-    record RunEvent(String runId, String uid, String agentId, String apiKeyId, String sessionId,
-                    String status, String errorCode, String errorMessage, String content, long elapsedMs) {
+    public record RunEvent(String runId, String uid, String agentId, String apiKeyId, String sessionId,
+                           String status, String errorCode, String errorMessage, String content,
+                           long elapsedMs) {
     }
 
-    public void onTurnFinished(ChatCommand cmd, String turnId, String status, String failure,
-                               String finalContent, String messageId, Map<String, Object> tokens,
-                               List<Map<String, Object>> artifacts, long elapsedMs) {
+    /** 轮终出站入口参数包：命令 + 轮次/状态/失败原因 + 正文/消息/用量/产物/耗时。 */
+    public record TurnFinishReq(ChatCommand cmd, String turnId, String status, String failure,
+                                String finalContent, String messageId, Map<String, Object> tokens,
+                                List<Map<String, Object>> artifacts, long elapsedMs) {
+    }
+
+    public void onTurnFinished(TurnFinishReq req) {
+        ChatCommand cmd = req.cmd();
+        String turnId = req.turnId();
+        String status = req.status();
+        String failure = req.failure();
+        String finalContent = req.finalContent();
+        String messageId = req.messageId();
+        Map<String, Object> tokens = req.tokens();
+        List<Map<String, Object>> artifacts = req.artifacts();
+        long elapsedMs = req.elapsedMs();
         try {
             if (cmd == null){ return; }
             // A 期 run 原语：v1 轮由 OpenRunEmitter.finish 单点发 run.finished（payload 带 runId）。
@@ -142,12 +156,13 @@ public class AgentWebhookService {
      * runId。幂等有两层：应用层先查（省一次无谓 insert），DB 唯一键
      * {@code uk_wh_run_id} 兜并发——同一 run 重投绝不产生第二条业务记录。</p>
      */
-    public void onRunFinished(String runId, String uid, String agentId, String apiKeyId,
-                              String sessionId, String status, String errorCode,
-                              String errorMessage, String finalContent, long elapsedMs) {
+    public void onRunFinished(RunEvent event) {
+        String runId = event.runId();
         if (runId == null || runId.isBlank()){ return; }
-        RunEvent ev = new RunEvent(runId, uid, agentId, apiKeyId, sessionId, status, errorCode,
-                errorMessage, finalContent == null ? "" : finalContent, elapsedMs);
+        // 与旧入口同口径：content 永不 null（下游 buildRunPayload 会对它调 length()）
+        RunEvent ev = event.content() != null ? event : new RunEvent(event.runId(), event.uid(),
+                event.agentId(), event.apiKeyId(), event.sessionId(), event.status(), event.errorCode(),
+                event.errorMessage(), "", event.elapsedMs());
         try {
             if (!deliveryMapper.selectList(new LambdaQueryWrapper<WebhookDelivery>()
                     .eq(WebhookDelivery::getRunId, runId).last("LIMIT 1")).isEmpty()) { return; }

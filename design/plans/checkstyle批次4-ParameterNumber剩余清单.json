@@ -525,16 +525,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolCardBuilder.java",
-  "line": 22,
-  "msg": "参数共： 10个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/agentx/AgentxToolCardBuilder.java",
-  "line": 36,
-  "msg": "参数共： 14个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/agentx/AgentxContinuationPrep.java",
   "line": 49,
   "msg": "参数共： 6个，最多：5个。"
