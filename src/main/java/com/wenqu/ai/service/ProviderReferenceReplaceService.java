@@ -13,21 +13,17 @@ import com.wenqu.ai.vo.provider.ProviderReplaceItemVo;
 import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.model.User;
-import com.wenqu.ai.model.Workflow;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import com.wenqu.ai.mapper.AgentShareMapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.ScheduledJobMapper;
 import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.mapper.WorkflowMapper;
 
 /**
  * 引用批量替换：把「停用后仍有 N 处在用它的模型」从 N 次跳页压成 1 次操作。
@@ -57,7 +53,7 @@ public class ProviderReferenceReplaceService {
     private final KnowledgeBaseMapper kbMapper;
     private final AiDocumentMapper documentMapper;
     private final ScheduledJobMapper scheduledJobMapper;
-    private final WorkflowMapper workflowMapper;
+    private final WorkflowRefReplacer workflowReplacer;
     private final UserMapper userMapper;
     private final AgentShareMapper agentShareMapper;
     private final ModelRegistryService registry;
@@ -87,7 +83,7 @@ public class ProviderReferenceReplaceService {
         replaceKbs(prefix, target, uid, replaced, failed);
         replaceDocs(prefix, target, uid, replaced, failed);
         replaceScheduledJobs(prefix, target, uid, replaced, failed);
-        replaceWorkflows(prefix, target, uid, replaced, failed);
+        workflowReplacer.replaceWorkflows(prefix, target, uid, replaced, failed, this::mapRef);
         replaceUserDefault(prefix, target, uid, replaced, failed);
         replaceAgentShares(prefix, target, uid, replaced, failed);
 
@@ -195,42 +191,6 @@ public class ProviderReferenceReplaceService {
         }
     }
 
-    /**
-     * 工作流 DSL 里的 modelRef（草稿 + 已发布两份都换——只换草稿的话，下一次发布又把旧值带回来）。
-     * DSL 是整段 JSON，节点模型没有独立列；按 {@code "providerId/modelId"} 全串正则替换，
-     * 每个不同模型名各算一处。
-     */
-    private void replaceWorkflows(String prefix, Provider target, String uid,
-                                  List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
-        Pattern pat = Pattern.compile("\"" + Pattern.quote(prefix) + "([^\"\\\\]+)\"");
-        for (Workflow w : workflowMapper.selectList(new LambdaQueryWrapper<Workflow>().eq(Workflow::getUid, uid))) {
-            String dsl = w.getDsl();
-            String pub = w.getPublishedDsl();
-            boolean dslHit = dsl != null && dsl.contains("\"" + prefix);
-            boolean pubHit = pub != null && pub.contains("\"" + prefix);
-            if (!dslHit && !pubHit){ continue; }
-            List<String> names = distinctRefs(pat, dslHit ? dsl : "", pubHit ? pub : "");
-            boolean any = false, anyFail = false;
-            LambdaUpdateWrapper<Workflow> upd = new LambdaUpdateWrapper<Workflow>().eq(Workflow::getId, w.getId());
-            for (String oldRef : names) {
-                String nr = mapRef(oldRef, target);
-                if (nr == null) { anyFail = true;
-                continue;
-                }
-                if (dslHit){ dsl = dsl.replace("\"" + oldRef + "\"", "\"" + nr + "\""); }
-                if (pubHit){ pub = pub.replace("\"" + oldRef + "\"", "\"" + nr + "\""); }
-                any = true;
-                ok(replaced, "workflow", w.getName() + "·" + modelIdOf(oldRef), nr);
-            }
-            if (any) {
-                if (dslHit){ upd.set(Workflow::getDsl, dsl); }
-                if (pubHit){ upd.set(Workflow::getPublishedDsl, pub); }
-                workflowMapper.update(null, upd);
-            }
-            if (anyFail){ fail(failed, "工作流节点", w.getName(), target); }
-        }
-    }
-
     /** 个人默认模型：只有请求者本人的行可写，他人行只报原因 */
     private void replaceUserDefault(String prefix, Provider target, String uid,
                                     List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
@@ -290,19 +250,6 @@ public class ProviderReferenceReplaceService {
 
     private static boolean usesPrefix(String value, String prefix) {
         return value != null && value.startsWith(prefix);
-    }
-
-    /** 两份 DSL 文本里出现过的该前缀引用去重（同一模型被多个节点用只算一次替换动作） */
-    private static List<String> distinctRefs(Pattern pat, String dsl, String pub) {
-        List<String> out = new ArrayList<>();
-        for (String src : new String[]{dsl, pub}) {
-            Matcher m = pat.matcher(src);
-            while (m.find()) {
-                String full = m.group(0).substring(1, m.group(0).length() - 1);
-                if (!out.contains(full)){ out.add(full); }
-            }
-        }
-        return out;
     }
 
     private static JSONObject parse(String json) {

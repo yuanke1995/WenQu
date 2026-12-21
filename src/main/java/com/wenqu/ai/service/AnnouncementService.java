@@ -65,17 +65,9 @@ public class AnnouncementService {
      */
     public Announcement save(Announcement in, String tenantId) {
         if (in.getTitle() == null || in.getTitle().isBlank()){ throw new BizException("要给公告起个标题"); }
-        String level = in.getLevel() == null || in.getLevel().isBlank() ? "info" : in.getLevel().trim();
-        if (!List.of("info", "warn", "danger").contains(level)){ throw new BizException("公告级别只能是 info/warn/danger"); }
-        String contentFormat = in.getContentFormat() == null || in.getContentFormat().isBlank()
-                ? "plain" : in.getContentFormat().trim();
-        if (!List.of("plain", "markdown")
-            .contains(contentFormat)){ throw new BizException("公告正文格式只能是 plain/markdown"); }
-        String audienceType = in.getAudienceType() == null || in.getAudienceType().isBlank()
-                ? "all" : in.getAudienceType().trim();
-        if (!List.of("all", "department", "role").contains(audienceType)) {
-            throw new BizException("展示对象只能是 all/department/role");
-        }
+        String level = normalizeLevel(in.getLevel());
+        String contentFormat = normalizeContentFormat(in.getContentFormat());
+        String audienceType = normalizeAudienceType(in.getAudienceType());
         String audienceIds = normalizeAudienceIds(audienceType, in.getAudienceIds());
         LocalDateTime start = in.getStartTime();
         LocalDateTime end = in.getEndTime();
@@ -83,22 +75,7 @@ public class AnnouncementService {
             throw new BizException("公告结束时间必须晚于开始时间");
         }
         boolean fresh = in.getId() == null || in.getId().isBlank();
-        Announcement a;
-        if (fresh) {
-            a = new Announcement();
-            a.setId(UUID.randomUUID().toString());
-            if (RequestUser.superadmin()) {
-                String own = tenantId != null && !tenantId.isBlank() ? tenantId.trim()
-                        : com.wenqu.ai.util.TenantContext.current();
-                a.setTenantId(own == null || own.isBlank() ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : own);
-            }
-            a.setCreatedBy(RequestUser.uid());
-            a.setEnabled(in.getEnabled() == null ? 1 : in.getEnabled());
-            a.setCreateTime(java.time.LocalDateTime.now());
-        } else {
-            a = mapper.selectById(in.getId());
-            if (a == null){ throw new BizException("公告不存在"); }
-        }
+        Announcement a = fresh ? newAnnouncement(in, tenantId) : existingAnnouncement(in);
         a.setTitle(in.getTitle().trim());
         a.setContent(in.getContent());
         a.setContentFormat(contentFormat);
@@ -117,6 +94,50 @@ public class AnnouncementService {
             audit.record("[AUDIT] 修改公告 id={} title={} level={} audience={} enabled={}",
                     a.getId(), a.getTitle(), a.getLevel(), audienceType, a.getEnabled());
         }
+        return a;
+    }
+
+    private static String normalizeLevel(String raw) {
+        String level = raw == null || raw.isBlank() ? "info" : raw.trim();
+        if (!List.of("info", "warn", "danger").contains(level)) {
+            throw new BizException("公告级别只能是 info/warn/danger");
+        }
+        return level;
+    }
+
+    private static String normalizeContentFormat(String raw) {
+        String contentFormat = raw == null || raw.isBlank() ? "plain" : raw.trim();
+        if (!List.of("plain", "markdown").contains(contentFormat)) {
+            throw new BizException("公告正文格式只能是 plain/markdown");
+        }
+        return contentFormat;
+    }
+
+    private static String normalizeAudienceType(String raw) {
+        String audienceType = raw == null || raw.isBlank() ? "all" : raw.trim();
+        if (!List.of("all", "department", "role").contains(audienceType)) {
+            throw new BizException("展示对象只能是 all/department/role");
+        }
+        return audienceType;
+    }
+
+    private Announcement newAnnouncement(Announcement in, String tenantId) {
+        Announcement a = new Announcement();
+        a.setId(UUID.randomUUID().toString());
+        if (RequestUser.superadmin()) {
+            String own = tenantId != null && !tenantId.isBlank() ? tenantId.trim()
+                    : com.wenqu.ai.util.TenantContext.current();
+            a.setTenantId(own == null || own.isBlank() ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : own);
+        }
+        a.setCreatedBy(RequestUser.uid());
+        a.setEnabled(in.getEnabled() == null ? 1 : in.getEnabled());
+        a.setCreateTime(java.time.LocalDateTime.now());
+        return a;
+    }
+
+    private Announcement existingAnnouncement(Announcement in) {
+        Announcement a = mapper.selectById(in.getId());
+        if (a == null){ throw new BizException("公告不存在"); }
         return a;
     }
 

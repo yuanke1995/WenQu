@@ -132,55 +132,12 @@ public class AgentEvalScorer {
     public Object[] judge(String question, List<Map<String, Object>> sources,
                           List<Map<String, Object>> toolCalls, String answer, String model,
                           String judgeMode, String prefixTranscript) {
-        StringBuilder cited = new StringBuilder();
-        if (sources == null || sources.isEmpty()) {
-            cited.append("（本轮回答没有引用任何知识库内容）");
-        } else {
-            int i = 1;
-            for (Map<String, Object> s : sources) {
-                String title = str(s.get("title"));
-                String fileName = str(s.get("fileName"));
-                String head = !title.isBlank() ? title : fileName;
-                String snippet = str(s.get("snippet"));
-                if (snippet.length() > 400){ snippet = snippet.substring(0, 400) + "…"; }
-                cited.append("【资料").append(i++).append("】")
-                        .append(head.isBlank() ? "" : head + "：").append(snippet).append('\n');
-            }
-        }
-        StringBuilder tools = new StringBuilder();
-        if (toolCalls != null) {
-            int i = 1;
-            for (Map<String, Object> t : toolCalls) {
-                if (tools.length() >= 6000){ break; }
-                String result = str(t.get("result"));
-                if (result.isBlank()){ continue; }
-                if (result.length() > 600){ result = result.substring(0, 600) + "…"; }
-                tools.append("【工具").append(i++).append("】").append(str(t.get("name")))
-                        .append("：").append(result).append('\n');
-            }
-        }
-        if (tools.isEmpty()){ tools.append("（本轮没有工具结果）"); }
-        // 评判是辅助调用：能关思考就关（思考与正文共享 max_tokens，默认开思考的模型会把输出
-        // 预算花在推理上、正文本空——压缩/摘要同一条坑，修法同 reasoningOffBody）。
-        // 恒思考族关不掉，就放宽 maxTokens 给推理留余量；开关族也要 300——200 会被较长的
-        // issue 截成半截 JSON。
-        OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder().model(model);
-        java.util.Map<String, Object> off = modelRegistry.reasoningOffBody(model);
-        if (!off.isEmpty()) {
-            opts.extraBody(off).maxTokens(300);
-        } else if (ModelRegistryService.THINK_ALWAYS.equals(modelRegistry.referenceThinking(model))) {
-            opts.maxTokens(1500);
-        } else {
-            opts.maxTokens(300);
-        }
+        String cited = formatSources(sources);
+        String tools = formatTools(toolCalls);
+        OpenAiChatOptions opts = buildJudgeOptions(model);
         String prefixSection = prefixTranscript == null || prefixTranscript.isBlank()
                 ? "（无前文，本题自包含）" : prefixTranscript;
-        String faithRule = "open".equals(judgeMode)
-                ? "faithfulness（忠实度）：回答是否与引用资料或工具结果矛盾、或包含明显错误的事实——有矛盾或明显错误要给低分；常识性内容（通用知识、做法、"
-                        + "语法等）不要求出处，不因缺少引用而扣分；回答如实说明资料未覆盖不算不忠实。"
-                : "faithfulness（忠实度）：回答的事实性陈述是否都有引用资料或工具结果依据——编造资料和工具结果里没有的内容、数字、条款要给低分；"
-                        + "工具结果产出的数字、统计、查询结论同样是有据可依的事实；回答如实说明资料未覆盖不算不忠实。"
-                                + "引用资料与工具结果都为空时，回答若给出了具体事实性断言要给低分。";
+        String faithRule = faithfulRule(judgeMode);
         String judge = chatClient.prompt()
                 .system("你是问答质量评估员，只输出一行 JSON，不要输出任何其他文字或标记。")
                 .user("""
@@ -203,8 +160,74 @@ public class AgentEvalScorer {
 
                         回答：
                         %s""".formatted(faithRule, prefixSection, question, cited, tools, truncate(answer, 8000)))
-                .options(opts.build())
+                .options(opts)
                 .call().content();
+        return parseJudgeOutput(judge);
+    }
+
+    private static String formatSources(List<Map<String, Object>> sources) {
+        StringBuilder cited = new StringBuilder();
+        if (sources == null || sources.isEmpty()) {
+            cited.append("（本轮回答没有引用任何知识库内容）");
+        } else {
+            int i = 1;
+            for (Map<String, Object> s : sources) {
+                String title = str(s.get("title"));
+                String fileName = str(s.get("fileName"));
+                String head = !title.isBlank() ? title : fileName;
+                String snippet = str(s.get("snippet"));
+                if (snippet.length() > 400){ snippet = snippet.substring(0, 400) + "…"; }
+                cited.append("【资料").append(i++).append("】")
+                        .append(head.isBlank() ? "" : head + "：").append(snippet).append('\n');
+            }
+        }
+        return cited.toString();
+    }
+
+    private static String formatTools(List<Map<String, Object>> toolCalls) {
+        StringBuilder tools = new StringBuilder();
+        if (toolCalls != null) {
+            int i = 1;
+            for (Map<String, Object> t : toolCalls) {
+                if (tools.length() >= 6000){ break; }
+                String result = str(t.get("result"));
+                if (result.isBlank()){ continue; }
+                if (result.length() > 600){ result = result.substring(0, 600) + "…"; }
+                tools.append("【工具").append(i++).append("】").append(str(t.get("name")))
+                        .append("：").append(result).append('\n');
+            }
+        }
+        if (tools.isEmpty()){ tools.append("（本轮没有工具结果）"); }
+        return tools.toString();
+    }
+
+    private OpenAiChatOptions buildJudgeOptions(String model) {
+        // 评判是辅助调用：能关思考就关（思考与正文共享 max_tokens，默认开思考的模型会把输出
+        // 预算花在推理上、正文本空——压缩/摘要同一条坑，修法同 reasoningOffBody）。
+        // 恒思考族关不掉，就放宽 maxTokens 给推理留余量；开关族也要 300——200 会被较长的
+        // issue 截成半截 JSON。
+        OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder().model(model);
+        java.util.Map<String, Object> off = modelRegistry.reasoningOffBody(model);
+        if (!off.isEmpty()) {
+            opts.extraBody(off).maxTokens(300);
+        } else if (ModelRegistryService.THINK_ALWAYS.equals(modelRegistry.referenceThinking(model))) {
+            opts.maxTokens(1500);
+        } else {
+            opts.maxTokens(300);
+        }
+        return opts.build();
+    }
+
+    private static String faithfulRule(String judgeMode) {
+        return "open".equals(judgeMode)
+                ? "faithfulness（忠实度）：回答是否与引用资料或工具结果矛盾、或包含明显错误的事实——有矛盾或明显错误要给低分；常识性内容（通用知识、做法、"
+                        + "语法等）不要求出处，不因缺少引用而扣分；回答如实说明资料未覆盖不算不忠实。"
+                : "faithfulness（忠实度）：回答的事实性陈述是否都有引用资料或工具结果依据——编造资料和工具结果里没有的内容、数字、条款要给低分；"
+                        + "工具结果产出的数字、统计、查询结论同样是有据可依的事实；回答如实说明资料未覆盖不算不忠实。"
+                                + "引用资料与工具结果都为空时，回答若给出了具体事实性断言要给低分。";
+    }
+
+    private static Object[] parseJudgeOutput(String judge) {
         int l = judge == null ? -1 : judge.indexOf('{');
         int r = judge == null ? -1 : judge.lastIndexOf('}');
         if (l < 0 || r <= l){ throw new IllegalStateException("评判输出不是 JSON：" + truncate(judge, 80)); }
@@ -227,43 +250,48 @@ public class AgentEvalScorer {
         Double rel = faithRel == null ? null : (Double) faithRel[1];
         String judgeNote = faithRel == null ? null : (String) faithRel[2];
 
-        Double score;
-        if (faith != null && rel != null) {
-            score = rec.hasExpected()
-                    ? round2(rec.recall() * 40 + faith * 0.30 + rel * 0.30)
-                    : round2(faith * 0.5 + rel * 0.5);
-        } else if (rec.hasExpected()) {
-            score = round2(rec.recall() * 100);   // 评判不可用：有期望引用时按命中比例折算
-        } else {
-            score = null;                          // 评判不可用且无期望引用：无任何客观依据，不给分
-        }
-
+        Double score = combineScore(rec, faith, rel);
         boolean recallHit = !rec.hasExpected() || rec.hit() > 0;
         boolean passed = score != null && score >= passScore && recallHit;
 
         String reason = null;
         if (!passed) {
-            StringBuilder sb = new StringBuilder();
-            if (score == null) {
-                sb.append("无法评分");
-            } else if (score < passScore) {
-                sb.append("综合分 ").append(trimNum(score)).append(" 低于通过分 ").append(trimNum(passScore));
-            }
-            if (rec.hasExpected() && rec.hit() == 0) {
-                if (sb.length() > 0){ sb.append("；"); }
-                sb.append("期望引用 ").append(rec.expected()).append(" 条，命中 0 条");
-            } else if (rec.hasExpected() && rec.hit() < rec.expected() && score != null && score >= passScore) {
-                // 分数够但引用没全命中：仍算通过（命中≥1 即可），这条不产生失败
-            }
-            if (faith == null && rel == null && score == null) {
-                sb.append("（评判模型不可用，仅按引用命中计分）");
-            }
-            reason = sb.length() > 0 ? sb.toString() : null;
+            reason = failureReason(rec, faith, rel, score, passScore);
         }
         if (passed && judgeNote != null && !"无".equals(judgeNote)) {
             // 通过但有评判意见：不写 failure_reason，意见留在 judge_note 列
         }
         return new ScoreOutcome(rec.recall(), faith, rel, judgeNote, score, passed, reason);
+    }
+
+    private static Double combineScore(RecallOutcome rec, Double faith, Double rel) {
+        if (faith != null && rel != null) {
+            return rec.hasExpected()
+                    ? round2(rec.recall() * 40 + faith * 0.30 + rel * 0.30)
+                    : round2(faith * 0.5 + rel * 0.5);
+        }
+        if (rec.hasExpected()) {
+            return round2(rec.recall() * 100);   // 评判不可用：有期望引用时按命中比例折算
+        }
+        return null;                          // 评判不可用且无期望引用：无任何客观依据，不给分
+    }
+
+    private static String failureReason(RecallOutcome rec, Double faith, Double rel,
+                                        Double score, double passScore) {
+        StringBuilder sb = new StringBuilder();
+        if (score == null) {
+            sb.append("无法评分");
+        } else if (score < passScore) {
+            sb.append("综合分 ").append(trimNum(score)).append(" 低于通过分 ").append(trimNum(passScore));
+        }
+        if (rec.hasExpected() && rec.hit() == 0) {
+            if (sb.length() > 0){ sb.append("；"); }
+            sb.append("期望引用 ").append(rec.expected()).append(" 条，命中 0 条");
+        }
+        if (faith == null && rel == null && score == null) {
+            sb.append("（评判模型不可用，仅按引用命中计分）");
+        }
+        return sb.length() > 0 ? sb.toString() : null;
     }
 
     // ==================== 工具 ====================

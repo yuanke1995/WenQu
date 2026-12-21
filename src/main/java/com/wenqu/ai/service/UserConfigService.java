@@ -129,57 +129,75 @@ public class UserConfigService {
         if (uid == null || uid.isBlank()){ throw new com.wenqu.ai.common.BizException("未登录"); }
         if (body == null || body.isEmpty()){ throw new com.wenqu.ai.common.BizException("没有要保存的配置项"); }
         Map<String, String> saved = new LinkedHashMap<>();
-        List<UserConfig> rows = userConfigMapper.selectList(
-                new LambdaQueryWrapper<UserConfig>().eq(UserConfig::getUid, uid));
-        Map<String, UserConfig> existing = new HashMap<>();
-        for (UserConfig r : rows){ existing.put(r.getConfigKey(), r); }
+        Map<String, UserConfig> existing = existingRows(uid);
 
         for (Map.Entry<String, Object> e : body.entrySet()) {
-            String rawKey = e.getKey();
-            // 表单 path → 运行键（如 upload.maxFileSizeMB → upload.maxFileSize）：个人值按运行键存储，
-            // 才能被 ConfigService.get / 检索覆盖读到；存储键同时是后续读取的唯一索引
-            String key = schema.backendKeyOf(rawKey);
-            if (key == null || !schema.isPersonal(key)) {
-                throw new com.wenqu.ai.common.BizException("不支持个人设置的配置项：" + rawKey);
-            }
-            String v = e.getValue() == null ? "" : String.valueOf(e.getValue()).trim();
-            // 掩码回写保护：/user/settings 的敏感键只下发 ********，整表回显保存/构造请求
-            // 把掩码原样送回来会把真实 Key 覆盖成加密后的掩码（平台层 update() 同款闸门）
-            if (ConfigService.isSensitiveKey(key) && v.startsWith("****")){ continue; }
-            String err = schema.validate(key, v);
-            if (err != null){ throw new com.wenqu.ai.common.BizException(err); }
-            // 个人填写的服务地址是服务端出站的唯一用户可控入口：入库前就拦住内网/云元数据地址，
-            // 否则一次「测试连接」或联网搜索就会让服务端以自身网络身份打进内网（且跟随重定向能绕过首跳校验）。
-            // 平台全局层的自建 SearXNG 由部署方配置、不走这里；个人要自建请填公网可达地址或用平台内置 generic。
-            if ("webSearch.baseUrl".equals(key) && !v.isEmpty()) {
-                com.wenqu.ai.util.SsrfGuard.requirePublicSearchUrl(v);
-            }
-            if (!v.isEmpty() && "model".equals(schema.type(key))) {
-                validateModelRef(key, v, uid, role);
-            }
-            UserConfig row = existing.get(key);
-            if (v.isEmpty()) {
-                // 清空 = 删行 = 回落全局（保留空串行会让"是否设置过"两种状态难区分）
-                if (row != null){ userConfigMapper.deleteById(row.getId()); }
-                saved.put(key, "");
-                continue;
-            }
-            if (row == null) {
-                row = new UserConfig();
-                row.setUid(uid);
-                row.setConfigKey(key);
-                // 敏感键与平台层同口径：RSA 密文入库（c_ai_user_config 历史全明文，webSearch.apiKey 是第一个）
-                row.setConfigValue(ConfigService.isSensitiveKey(key) ? crypto.encrypt(v) : v);
-                userConfigMapper.insert(row);
-            } else {
-                row.setConfigValue(ConfigService.isSensitiveKey(key) ? crypto.encrypt(v) : v);
-                userConfigMapper.updateById(row);
-            }
-            saved.put(key, v);
+            saveEntry(uid, role, e, existing, saved);
         }
 
         log.info("[UserConfig] 个人配置已更新 uid={} keys={}", uid, saved.keySet());
         return saved;
+    }
+
+    private Map<String, UserConfig> existingRows(String uid) {
+        List<UserConfig> rows = userConfigMapper.selectList(
+                new LambdaQueryWrapper<UserConfig>().eq(UserConfig::getUid, uid));
+        Map<String, UserConfig> existing = new HashMap<>();
+        for (UserConfig r : rows){ existing.put(r.getConfigKey(), r); }
+        return existing;
+    }
+
+    private void saveEntry(String uid, String role, Map.Entry<String, Object> e,
+                           Map<String, UserConfig> existing, Map<String, String> saved) {
+        String rawKey = e.getKey();
+        // 表单 path → 运行键（如 upload.maxFileSizeMB → upload.maxFileSize）：个人值按运行键存储，
+        // 才能被 ConfigService.get / 检索覆盖读到；存储键同时是后续读取的唯一索引
+        String key = schema.backendKeyOf(rawKey);
+        if (key == null || !schema.isPersonal(key)) {
+            throw new com.wenqu.ai.common.BizException("不支持个人设置的配置项：" + rawKey);
+        }
+        String v = e.getValue() == null ? "" : String.valueOf(e.getValue()).trim();
+        // 掩码回写保护：/user/settings 的敏感键只下发 ********，整表回显保存/构造请求
+        // 把掩码原样送回来会把真实 Key 覆盖成加密后的掩码（平台层 update() 同款闸门）
+        if (ConfigService.isSensitiveKey(key) && v.startsWith("****")){ return; }
+        validateEntry(uid, role, key, v);
+        applyStoredValue(uid, key, v, existing.get(key), saved);
+    }
+
+    private void validateEntry(String uid, String role, String key, String v) {
+        String err = schema.validate(key, v);
+        if (err != null){ throw new com.wenqu.ai.common.BizException(err); }
+        // 个人填写的服务地址是服务端出站的唯一用户可控入口：入库前就拦住内网/云元数据地址，
+        // 否则一次「测试连接」或联网搜索就会让服务端以自身网络身份打进内网（且跟随重定向能绕过首跳校验）。
+        // 平台全局层的自建 SearXNG 由部署方配置、不走这里；个人要自建请填公网可达地址或用平台内置 generic。
+        if ("webSearch.baseUrl".equals(key) && !v.isEmpty()) {
+            com.wenqu.ai.util.SsrfGuard.requirePublicSearchUrl(v);
+        }
+        if (!v.isEmpty() && "model".equals(schema.type(key))) {
+            validateModelRef(key, v, uid, role);
+        }
+    }
+
+    private void applyStoredValue(String uid, String key, String v, UserConfig row, Map<String, String> saved) {
+        if (v.isEmpty()) {
+            // 清空 = 删行 = 回落全局（保留空串行会让"是否设置过"两种状态难区分）
+            if (row != null){ userConfigMapper.deleteById(row.getId()); }
+            saved.put(key, "");
+            return;
+        }
+        // 敏感键与平台层同口径：RSA 密文入库（c_ai_user_config 历史全明文，webSearch.apiKey 是第一个）
+        String stored = ConfigService.isSensitiveKey(key) ? crypto.encrypt(v) : v;
+        if (row == null) {
+            UserConfig created = new UserConfig();
+            created.setUid(uid);
+            created.setConfigKey(key);
+            created.setConfigValue(stored);
+            userConfigMapper.insert(created);
+        } else {
+            row.setConfigValue(stored);
+            userConfigMapper.updateById(row);
+        }
+        saved.put(key, v);
     }
 
     /** 模型类个人字段的引用校验：可解析 + 对本人可用 + 类型与字段声明一致（未登记类型放行；期望 vision 时放宽——vision/omni 或具备图片理解能力的模型均通过） */

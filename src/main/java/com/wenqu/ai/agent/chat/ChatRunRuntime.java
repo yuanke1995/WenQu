@@ -2,26 +2,17 @@ package com.wenqu.ai.agent.chat;
 
 // [保留] 问渠轮次台账 / 个性化提示词 —— AgentScope 框架不提供等价能力，框架引擎(agentx)与共享服务仍依赖此文件，勿当作已退役的控制流删除。
 
-import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.ChatRunBus;
 import com.wenqu.ai.service.ConfigService;
-import com.wenqu.ai.service.MessageWrite;
 import com.wenqu.ai.service.SessionEventService;
 import com.wenqu.ai.service.SessionService;
-import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import com.wenqu.ai.service.ChatAttachmentService;
-import com.wenqu.ai.service.UserImageService;
 
 /**
  * 轮次控制与存活：一条问答轮从「占住会话」到「通道收摊」
@@ -36,7 +27,6 @@ import com.wenqu.ai.service.UserImageService;
  * @author yuanke
  */
 @Slf4j
-@Service
 public class ChatRunRuntime {
 
     private final ConfigService configService;
@@ -44,10 +34,8 @@ public class ChatRunRuntime {
     private final SessionEventService sessionEventService;
     private final SessionService sessionService;
     private final TurnStateStore turnStateStore;
-    /** 插话带图：交付用内存 data URL，收下之后才落盘拿回显 URL（拒收不留孤儿文件）。 */
-    private final UserImageService userImages;
-    /** 插话带附件：按 fileId 现读现抽正文，随这句话一起写进本轮上下文（与本轮提问同一注入口径）。 */
-    private final ChatAttachmentService chatAttachments;
+    /** 插话带图/带附件：交付用内存 data URL + 按 fileId 现读现抽正文（拒收不留孤儿文件）。 */
+    private final ChatSteerSupport steerSupport;
 
     public ChatRunRuntime(ConfigService configService,
                           ChatRunBus chatRunBus,
@@ -61,15 +49,7 @@ public class ChatRunRuntime {
         this.sessionEventService = sessionEventService;
         this.sessionService = sessionService;
         this.turnStateStore = turnStateStore;
-        this.userImages = userImages;
-        this.chatAttachments = chatAttachments;
-    }
-
-    /** 别的副本转过来的叫停要在本副本（宿主）落地：动作与本地停止同一条路径，不另写一份 */
-    @jakarta.annotation.PostConstruct
-    void bindRemoteCommands() {
-        chatRunBus.registerCommandHandler("stop", (session, payload) ->
-                stopTurn(session, payload.getString("userId")));
+        this.steerSupport = new ChatSteerSupport(chatAttachments, userImages, sessionService);
     }
 
     // ==================== 给 chat() 入口用的四个闸口 ====================
@@ -104,7 +84,7 @@ public class ChatRunRuntime {
 
     /** 登记通道的断开标记（发送失败与生命周期回调都改它，各等待点据此短路后续 LLM/检索开销） */
     public void trackChannel(SseEmitter emitter) {
-        ACTIVE_SSE.put(emitter, new AtomicBoolean());
+        ChatSseFrames.track(emitter);
     }
 
     /**
@@ -113,7 +93,7 @@ public class ChatRunRuntime {
      * 早一步会抢在落库之前，晚一步那个线程已经出不来了。
      */
     public boolean takeBareAbort(String sessionId, String turnId) {
-        return BARE_ABORTS.remove(sessionId, turnId);
+        return ChatSseFrames.takeBareAbort(sessionId, turnId);
     }
 
     /**
@@ -168,7 +148,7 @@ public class ChatRunRuntime {
         }
         if (userId == null || !userId.equals(h.userId())){ return false; }
         h.stopped().set(true);
-        STOP_MARKS.put(sessionId, h.turnId());
+        ChatSseFrames.addStopMark(sessionId, h.turnId());
         sessionEventService.append(sessionId, h.userId(), h.turnId(), "stop", "用户停止本轮");
         // 总线当场收摊（别的标签/设备立刻收尾、注册表摘掉「在跑」），而发起者这一路的连接留给引擎发完 done 再关。
         SseEmitter initiator = h.emitter();
@@ -180,83 +160,9 @@ public class ChatRunRuntime {
         return true;
     }
 
-    /** 心跳间隔 15s：小于常见中间代理 60s 读超时与前端 120s 空闲看门狗，留足余量。 */
-    private static final long TOOL_HEARTBEAT_INTERVAL_MS = 15_000;
-
-    /**
-     * 提前收轮（用户点停止 / 看门狗判预算用尽）后留给引擎发 done 的宽限期。
-     * <p>done 是终态事实的唯一载体（finalContent/blocks/notice/messageId/tokens），抢先 complete 让客户端
-     * 只收到那句 warn、拿不到 done，
-     * 界面只能落回本地抄的那句「已停止生成」文案，blocks/工具卡要等刷新才看得见。
-     * <p>引擎收口时自己会关流，这里的定时器只兜「引擎再也走不到收口」的那种；之所以取 90s 而不是几秒：
-     * 中断是协作式的，在途那一次模型调用要跑完（模型静默上限由 chat.modelStallTimeoutMs 管），
-     * 3s 宽限期在预算支路上根本等不到 done。
-     */
-    private static final long STOP_CLOSE_GRACE_MS = 90_000L;
-
     /** 提前收轮的那几条支路共用的兜底关流：到点仍没被引擎关掉才关，重复 complete 是无害的。 */
     private void scheduleEmitterClose(SseEmitter emitter) {
-        if (emitter == null){ return; }
-        STOP_CLOSE_POOL.schedule(() -> completeEmitter(emitter),
-                STOP_CLOSE_GRACE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-    }
-
-    /** 停止兜底关流的单线程池：与心跳/看门狗分池，慢客户端的 send 不能拖住这里。 */
-    private static final java.util.concurrent.ScheduledExecutorService STOP_CLOSE_POOL =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "sse-stop-close");
-                t.setDaemon(true);
-                return t;
-            });
-
-    /** SSE 心跳调度池（2 线程，守护）：仅供 15s keepalive 注释行下发。与看门狗分池——心跳是
-     *  高频周期任务（百级并发 = 每 15s 约两百次 send），看门狗是整轮截断的安全网：同队时一个
-     *  慢客户端卡住的 send 会连看门狗一起停摆，全平台的截断机制失效 */
-    private static final java.util.concurrent.ScheduledExecutorService TOOL_HEARTBEAT_POOL =
-            java.util.concurrent.Executors.newScheduledThreadPool(2, r -> {
-                Thread t = new Thread(r, "sse-keepalive");
-                t.setDaemon(true);
-                return t;
-            });
-
-    /** 整轮存活看门狗（独立单线程，与心跳分池见上）：检查本身无 IO。到点的截断收尾虽有阻塞
-     *  send，但失联客户端快速抛错、健康客户端 send 极短，独占线程不与两百次/15s 的心跳互相放大 */
-    private static final java.util.concurrent.ScheduledExecutorService TURN_WATCHDOG_POOL =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "turn-watchdog");
-                t.setDaemon(true);
-                return t;
-            });
-
-    /**
-     * 按 15s 间隔向 emitter 发 SSE 注释行（":keepalive"）保活，返回句柄供停止/移交。
-     * 发送失败（客户端已断开）自停，防任务泄漏。供 startRunHeartbeat 与 runChat 前置阶段共用。
-     */
-    public static java.util.concurrent.ScheduledFuture<?> scheduleKeepalive(SseEmitter emitter, String phase) {
-        java.util.concurrent.atomic.AtomicReference<java.util.concurrent.ScheduledFuture<?>> self =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        java.util.concurrent.ScheduledFuture<?> f = TOOL_HEARTBEAT_POOL.scheduleWithFixedDelay(() -> {
-            try {
-                emitter.send(SseEmitter.event().comment("keepalive"));
-            } catch (Exception e) {
-                log.debug("[RUN-HEARTBEAT] {}心跳下发失败（客户端可能已断开），心跳自停: {}", phase, e.getMessage());
-                java.util.concurrent.ScheduledFuture<?> s = self.get();
-                if (s != null){ s.cancel(false); }
-            }
-        }, TOOL_HEARTBEAT_INTERVAL_MS, TOOL_HEARTBEAT_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-        self.set(f);
-        return f;
-    }
-
-    /**
-     * 整轮流级 SSE 心跳：覆盖「工具执行（沙盒命令/审批等待可达数分钟）」与「工具结束→
-     * 最终回答首 token」两段全静默区——中间代理（vite/nginx 默认 60s 读超时）会掐断连接、
-     * 前端 120s 空闲看门狗会把静默误判为失联。每 15s 发一条 SSE 注释行（":keepalive"）：
-     * 中间层与看门狗都视之为存活信号，前端解析器忽略注释行、UI 零打扰。
-     * <p>各运行时的静默段自行起停（今天框架引擎未接这条心跳，见清理记录）；发送失败自停，防任务泄漏。
-     */
-    public static java.util.concurrent.ScheduledFuture<?> startRunHeartbeat(SseEmitter emitter) {
-        return scheduleKeepalive(emitter, "整轮");
+        ChatSseFrames.scheduleClose(this, emitter);
     }
 
     /**
@@ -284,31 +190,8 @@ public class ChatRunRuntime {
      * 台账刻意比通道活得久，一旦越不过本轮终态就再没有停它的地方。
      * 预算是给正在干活的轮设的天花板，不是给历史轮开的闹钟。
      */
-    public java.util.concurrent.ScheduledFuture<?> startTurnWatchdog(SseEmitter emitter, String sessionId,
-                                                                      TurnDeadline d) {
-        java.util.concurrent.ScheduledFuture<?> f = TURN_WATCHDOG_POOL.scheduleWithFixedDelay(() -> {
-            TurnHandle now = sessionId == null ? null : TurnRegistry.handle(sessionId);
-            if (now == null || (d.turnId != null && !d.turnId.equals(now.turnId()))) {
-                TurnRegistry.stopDeadline(emitter);   // 本轮已收口（或已被新一轮顶替）：看门狗到此为止
-                return;
-            }
-            long machineMs = d.machineMs();
-            if (machineMs <= d.budgetMs){ return; }
-            if (!d.fired.compareAndSet(false, true)){ return; }
-            log.warn("[FAIL-LOUD] 本轮问答超时截断: session={} 机器耗时 {}ms / 预算 {}ms（人工等待 {}ms 不计入）",
-                    sessionId, machineMs, d.budgetMs, d.humanWaitMs.get());
-            try {
-                sendSseEvent(emitter, "warn", TurnRecorder.TURN_BUDGET_NOTE, sessionId);
-                // 与用户点停止同一条口径：warn 先到，done 由引擎收口那一侧发（半程正文/blocks/notice
-                // 都在 done 上），这里只排兜底关流。当场 complete 的后果是客户端只有一句 warn、
-                // 半个终态都没有。
-                scheduleEmitterClose(emitter);
-            } finally {
-                TurnRegistry.stopDeadline(emitter);
-            }
-        }, TOOL_HEARTBEAT_INTERVAL_MS, TOOL_HEARTBEAT_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-        d.watchdog = f;
-        return f;
+    public void startTurnWatchdog(SseEmitter emitter, String sessionId, TurnDeadline d) {
+        ChatSseFrames.startWatchdog(this, emitter, sessionId, d);
     }
 
     /**
@@ -317,7 +200,7 @@ public class ChatRunRuntime {
      * <b>必须留着台账与看门狗</b>——那是后台轮唯一的机器耗时上界，随通道一起回收等于放它无界跑下去。
      */
     public void releaseSseChannel(SseEmitter emitter, TurnDeadline deadline, String sessionId) {
-        ACTIVE_SSE.remove(emitter);
+        ChatSseFrames.remove(emitter);
         // 通道走完：从本轮的观众里摘掉（总线语义与 ACTIVE_SSE 的区别就在这——这里只少了一个观众，
         // 本轮该继续跑；观众走光多久之后才掐，由 chat.detachGraceMs 决定）
         chatRunBus.drop(emitter);
@@ -328,11 +211,6 @@ public class ChatRunRuntime {
         }
         TurnRegistry.stopDeadline(emitter);
     }
-
-    /** 活跃 SSE 通道的断开标记（emitter → 已断开）。仅内部查表用；发送失败即打标、完成回调即移除，不会长期滞留 */
-    private static final java.util.concurrent.ConcurrentHashMap<SseEmitter,
-        java.util.concurrent.atomic.AtomicBoolean> ACTIVE_SSE =
-            new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * 本轮 turnId（消息落库时挂的关联键）：取自 {@code chat()} 入口登记的把手。
@@ -345,46 +223,13 @@ public class ChatRunRuntime {
     }
 
     /**
-     * 被「断线宽限到点」掐掉的轮次登记（sessionId → turnId）。
-     * <p>为什么单记一笔：中止发生在总线线程上，那一刻把手随即被摘掉，
-     * 而「这一问没产生回答」的标记要由流水线线程走到到底时才打（早一步会抢在落库之前，见 {@code chat()}
-     * 那段注释），届时 {@code turnStopRequested} 已经查不到把手了。没有这一笔，用户回来只会看到
-     * 一句没有任何交代的提问。
-     */
-    private static final java.util.concurrent.ConcurrentHashMap<String, String> BARE_ABORTS =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /**
-     * 被用户叫停的轮次登记（sessionId → turnId）：与 BARE_ABORTS 同一套桥接的另一条腿。
-     * <p>为什么需要它：「已停止本轮」的终止标注要由流水线线程走到头才打（早一步会抢在落库之前），
-     * 而框架引擎正常返回后分派段先摘把手，finally 里 {@code turnStopRequested} 已经查不到把手上的
-     * 停止标志——没有这一笔，「问出去立刻点停且引擎零产出」的轮在库里没有终止标注。摘除按
-     * (sessionId, turnId) 配对，旧轮残留的条目不会误标新轮。
-     */
-    private static final java.util.concurrent.ConcurrentHashMap<String, String> STOP_MARKS =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /**
      * 取走「这一轮被用户叫停」的登记（BARE_ABORTS 同款按 turnId 配对的摘除语义）。
      *
      * @return true=这轮确实被用户停过；调用方据此落「已停止本轮」的终止标注（是否真无产出由落库侧再判）
      */
     public boolean takeStopMark(String sessionId, String turnId) {
-        return turnId != null && turnId.equals(STOP_MARKS.remove(sessionId));
+        return ChatSseFrames.takeStopMark(sessionId, turnId);
     }
-
-    /**
-     * 本轮发给用户的那一句失败原因（emitter → 归属与原文），随收尾落到消息行。
-     * <p>为什么按通道记而不是按会话：并发拒绝那一句是在<b>另一轮</b>还挂着的时候发的，按会话记会把
-     * 拒绝算到正在跑的那一轮头上。通道才是「这一轮」的身份。
-     * <p>为什么不在发送当场落库：那时本轮的 assistant 行还没落，失败只能挂到提问上，界面上就成了
-     * 错误卡在问下面、半截回答在它上面——实时那颗卡是跟在回答后面的，两端必须同形。
-     */
-    private record TurnError(String sessionId, String turnId, String text) {
-    }
-
-    private static final java.util.concurrent.ConcurrentHashMap<SseEmitter, TurnError> TURN_ERRORS =
-            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** 这一轮自己的把手：并发拒绝时该会话挂着的是<b>别人</b>那一轮的，按通道比对才认得出 */
     private static TurnHandle ownHandle(SseEmitter emitter, String sessionId) {
@@ -427,46 +272,25 @@ public class ChatRunRuntime {
         String capped = clean.length() > STEER_MAX_CHARS ? clean.substring(0, STEER_MAX_CHARS) + "…" : clean;
         SteerDelivery d = steerDelivery;
         if (d == null){ return null; }
-        List<String> dataUrls = images == null ? List.of()
-                : images.stream().filter(u -> u != null && u.startsWith("data:")).toList();
+        List<String> dataUrls = ChatSteerSupport.dataUrls(images);
         // 附件正文随这句话一起交给框架：与本轮提问同一条注入口径（抽文本、总量截断、外部内容套信封）。
         // 交付的是「用户原话 + 附件正文」，落库与界面上给的仍是用户原话。
-        StringBuilder modelText = new StringBuilder(ChatCommand.decorateSteerQuestion(capped));
         List<com.wenqu.ai.dto.ChatRequest.Attachment> atts =
                 attachments == null ? List.of() : attachments;
-        if (!atts.isEmpty()) {
-            String block = chatAttachments.buildContextText(chatAttachments.prepare(atts, userId));
-            if (!block.isBlank()) {
-                modelText.append('\n').append(com.wenqu.ai.util.UntrustedContent.envelope("附件正文", block));
-            }
-        }
+        String modelText = steerSupport.buildModelText(capped, atts, userId);
         // 送进去的那一份带身份声明，落库与界面给的那一份是用户原话：声明是给模型看的，不是给用户看的
-        String receiptId = d.deliver(userId, sessionId, modelText.toString(), dataUrls);
+        String receiptId = d.deliver(userId, sessionId, modelText, dataUrls);
         if (receiptId == null) {
             log.info("[STEER] 插话未被接收（这一轮不在执行中）: session={} 字数={} 图={} 附件={}",
                     sessionId, capped.length(), dataUrls.size(), atts.size());
             return null;
         }
         // 框架已经收下这句，落盘才是安全的：只落盘不回读（模型侧字节已在交付那一份里）
-        List<String> imageUrls = null;
-        if (!dataUrls.isEmpty()) {
-            List<String> urls = userImages.processDisplay(dataUrls).stream()
-                    .map(com.wenqu.ai.service.UserImageService.UserImage::url)
-                    .filter(u -> u != null && !u.isBlank()).toList();
-            if (!urls.isEmpty()){ imageUrls = urls; }
-        }
-        List<java.util.Map<String, Object>> attMetas = chatAttachments.metas(atts, userId);
-        String messageId = sessionService.appendMessage(MessageWrite.builder()
-                .sessionId(sessionId)
-                .role("user")
-                .content(capped)
-                .images(imageUrls)
-                .attachments(attMetas.isEmpty() ? null
-                        : com.alibaba.fastjson2.JSON.toJSONString(attMetas))
-                .turnId(actor.turnId())
-                .build());
-        SteerReceipts.add(actor.turnId(), new SteerReceipts.SteerAck(receiptId, capped, messageId,
-                imageUrls == null ? List.of() : imageUrls, attMetas));
+        List<String> imageUrls = steerSupport.persistImages(dataUrls);
+        List<Map<String, Object>> attMetas = steerSupport.attachmentMetas(atts, userId);
+        String messageId = steerSupport.appendUserMessage(sessionId, capped, imageUrls, attMetas,
+                actor.turnId());
+        steerSupport.recordReceipt(actor.turnId(), receiptId, messageId, capped, imageUrls, attMetas);
         sessionEventService.append(sessionId, actor.userId(), actor.turnId(), "steer", capped);
         log.info("[STEER] 插话已送进框架会话（下一次模型调用前生效）: session={} turn={} 字数={} 图={} 附件={} msgId={} receipt={}",
                 sessionId, actor.turnId(), capped.length(), dataUrls.size(), attMetas.size(), messageId, receiptId);
@@ -483,7 +307,7 @@ public class ChatRunRuntime {
      */
     public String activeTurnOwner(String sessionId) {
         if (sessionId == null){ return null; }
-        ChatRunBus.Run run = chatRunBus.running(sessionId);
+        var run = chatRunBus.running(sessionId);
         if (run != null){ return run.userId(); }
         TurnHandle h = TurnRegistry.handle(sessionId);
         return h == null ? null : h.userId();
@@ -500,7 +324,7 @@ public class ChatRunRuntime {
     private SteerActor steerActor(String sessionId, String userId) {
         if (sessionId == null || userId == null){ return null; }
         TurnHandle h = TurnRegistry.handle(sessionId);
-        ChatRunBus.Run run = chatRunBus.running(sessionId);
+        var run = chatRunBus.running(sessionId);
         return resolveSteerActor(userId, h, run == null ? null : run.turnId(),
                 run == null ? null : run.userId());
     }
@@ -574,63 +398,9 @@ public class ChatRunRuntime {
         return clientDisconnected(emitter) || turnStopRequested(sessionId);
     }
 
-    /**
-     * 会话事件账本收录的「结构性事件」白名单（其余 SSE 类型不落账本）。
-     * <p>刻意不含 {@code done}：轮终态快照本就随助手消息落库（正文/时间线/工具列表/用量），
-     * 账本再存一份只是把大 JSON 截断成半截文本，没有增量信息。也不含 token/thinking/process/
-     * stage/image/deep_plan_delta/keepalive 这类高频增量——它们会让账本行数淹没真正的执行轨迹。
-     * （一轮的进行中提示只保留「整轮用时」那一条。）
-     * <p>{@code tool_status} 单独走 {@link #toolLedgerPayload}：一次调用只记终态一行，
-     * start/preparing 帧不落账本，参数与输出压成摘要——完整原文仍由消息表与工具卡承载。
-     */
-    /** 进账本的事件名由 RunEventType 单点声明，这里不再手抄一份。 */
-    private static final java.util.Set<String> LEDGER_SSE_TYPES = RunEventType.sseLedgerNames();
-
-    /** 工具终态帧的 SSE 类型；落账本时统一记成 {@code tool}，前端不必认识两个名字。 */
-    private static final String TOOL_STATUS_SSE_TYPE = "tool_status";
-
-    /**
-     * 工具终态 → 账本摘要。只保留「这一步是谁、成没成、多久、第几步」，
-     * 入参与输出各截一段：账本服务事后回看，不承担原文复读（原文在消息表/工具卡里）。
-     * <p>返回 null 表示这一帧不该入账（start/preparing，或载荷不可解析）。
-     */
-    private static String toolLedgerPayload(String content) {
-        if (content == null || content.isBlank()){ return null; }
-        try {
-            com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
-            String status = o.getString("status");
-            if (status == null || "start".equals(status)
-                    || Boolean.TRUE.equals(o.getBoolean("preparing"))) {
-                return null;
-            }
-            com.alibaba.fastjson2.JSONObject out = new com.alibaba.fastjson2.JSONObject();
-            for (String k : new String[]{"name", "label", "hint", "status", "elapsedMs",
-                    "stepId", "startedAtMs", "waitedMs"}) {
-                Object v = o.get(k);
-                if (v != null){ out.put(k, v); }
-            }
-            // 入参只在够短时整份带走：截断后的半截 JSON 前端解析不了，参数摘要反而消失。
-            // 长入参的完整原文在消息表的工具卡里，账本不重复存。
-            String args = o.getString("args");
-            if (args != null && !args.isBlank() && args.length() <= 200){ out.put("args", args); }
-            String result = o.getString("result");
-            if (result != null && !result.isBlank()){ out.put("result", clipForLedger(result, 240)); }
-            return out.toJSONString();
-        } catch (Exception e) {
-            // 载荷不是 JSON（历史行或被截断）：宁可不记这一行，也不往账本写半截垃圾
-            log.debug("[LEDGER] tool_status 载荷解析失败，跳过: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    private static String clipForLedger(String s, int max) {
-        return s.length() <= max ? s : s.substring(0, max) + "…";
-    }
-
     /** 客户端是否已断开（供各等待点短路，避免断开后继续跑 LLM 调用与检索） */
     public static boolean clientDisconnected(SseEmitter emitter) {
-        java.util.concurrent.atomic.AtomicBoolean dead = ACTIVE_SSE.get(emitter);
-        return dead != null && dead.get();
+        return ChatSseFrames.isDead(emitter);
     }
 
     /**
@@ -640,7 +410,7 @@ public class ChatRunRuntime {
      */
     public static void forgetSseChannel(SseEmitter emitter) {
         if (emitter != null) {
-            ACTIVE_SSE.remove(emitter);
+            ChatSseFrames.remove(emitter);
             TurnRegistry.stopDeadline(emitter);
         }
     }
@@ -681,27 +451,18 @@ public class ChatRunRuntime {
         String type = event.type();
         String content = event.content();
         String sessionId = event.sessionId();
-        String ledgerUserId = event.ledgerUserId();
-        String ledgerTurnId = event.ledgerTurnId();
-        boolean ledger = event.ledger();
         // 账本按「事件是否发生」记，不按「是否送达」记：断线转后台续跑的那一轮，恰恰是最需要事后回放的
         // 过程（卡片、编排、裁决都在那一刻之后产生，而通道已经没了）。只收结构性事件
-        // （{@link #LEDGER_SSE_TYPES}）——token/thinking/deep_plan_delta 这类增量与心跳没有超出消息表的信息量。
+        // （ChatSseFrames）——token/thinking/deep_plan_delta 这类增量与心跳没有超出消息表的信息量。
         // 调用方显式传 ledger=false 时即使 type 在白名单里也跳过（流式中间帧专用）。
         TurnHandle handle = ownHandle(emitter, sessionId);
-        String turnId = ledgerTurnId != null ? ledgerTurnId : handle == null ? null : handle.turnId();
-        boolean toolLedger = TOOL_STATUS_SSE_TYPE.equals(type);
-        if (ledger && (LEDGER_SSE_TYPES.contains(type) || toolLedger)) {
-            String ledgerType = toolLedger ? "tool" : type;
-            String ledgerPayload = toolLedger ? toolLedgerPayload(content) : content;
-            if (ledgerPayload != null) {
-                sessionEventService.append(sessionId,
-                        ledgerUserId != null ? ledgerUserId : handle == null ? null : handle.userId(),
-                        turnId, ledgerType, ledgerPayload);
-            }
+        String turnId = event.ledgerTurnId() != null ? event.ledgerTurnId()
+                : handle == null ? null : handle.turnId();
+        if (event.ledger()) {
+            appendLedger(type, content, sessionId, event.ledgerUserId(), turnId, handle);
         }
         if ("error".equals(type) && content != null && !content.isBlank()) {
-            TURN_ERRORS.put(emitter, new TurnError(sessionId, turnId, content));
+            ChatSseFrames.putError(emitter, sessionId, turnId, content);
         }
         // 运行总线接管（本轮已登记且未终结）：事件按「这一轮」扇给此刻挂着的所有通道，没人看也照发。
         // 返回 true 的含义是「本轮还活着，别把没人看当成客户端断开」——各发送点那条
@@ -710,35 +471,17 @@ public class ChatRunRuntime {
         if (chatRunBus.publish(emitter, type, content, sessionId, textDeltaPos(emitter, type, sessionId))) {
             return true;
         }
-        java.util.concurrent.atomic.AtomicBoolean dead = ACTIVE_SSE.get(emitter);
-        if (dead != null && dead.get()){ return false; }
-        try {
-            emitter.send(SseEmitter.event()
-                    .name(type)
-                    .data("{\"type\":\"" + type + "\",\"content\":" +
-                            JSON.toJSONString(content) +
-                            ",\"sessionId\":\"" + sessionId + "\"}"));
-            return true;
-        } catch (IOException e) {
-            markSseDead(emitter);
-            log.warn("[FAIL-LOUD] SSE 客户端断开 (type={}, session={}): {}", type, sessionId, e.getMessage());
-            return false;
-        } catch (IllegalStateException e) {
-            // "ResponseBodyEmitter has already completed"：终态/截断之后仍有发送（如迟到的流增量）。
-            // 必须在这里咽掉——异常冒出会走 DispatcherServlet 的异步派发错误分支，
-            // 全局异常处理器再往 text/event-stream 里写 ResultJson，必然二次失败并刷屏。
-            markSseDead(emitter);
-            log.debug("[SSE] 通道已关闭，事件丢弃 (type={}, session={}): {}", type, sessionId, e.getMessage());
-            return false;
-        }
+        if (ChatSseFrames.isDead(emitter)){ return false; }
+        return ChatSseFrames.sendDirect(emitter, type, content, sessionId);
     }
 
-    private static void markSseDead(SseEmitter emitter) {
-        // 只给还登记着的通道打标：条目已被完成回调移除的 emitter（终态之后迟到的一次发送失败）
-        // 不能再插回去——插回去就再没有回调会移除它，静态表从此慢性漏水。没登记 = 它的断开状态
-        // 已经没有读者（互斥拒绝那条短命通道同理，本来就没注册过生命周期回调）。
-        java.util.concurrent.atomic.AtomicBoolean flag = ACTIVE_SSE.get(emitter);
-        if (flag != null){ flag.set(true); }
+    private void appendLedger(String type, String content, String sessionId, String ledgerUserId,
+                              String turnId, TurnHandle handle) {
+        ChatSseFrames.Row row = ChatSseFrames.resolveLedgerRow(type, content);
+        if (row == null){ return; }
+        sessionEventService.append(sessionId,
+                ledgerUserId != null ? ledgerUserId : handle == null ? null : handle.userId(),
+                turnId, row.type(), row.payload());
     }
 
     /**
@@ -765,9 +508,7 @@ public class ChatRunRuntime {
      * <p>取走即清，所以这里和 {@code chat()} 的 finally 两处都调不会写两遍；谁先到算谁。
      */
     public void persistTurnError(SseEmitter emitter) {
-        TurnError err = emitter == null ? null : TURN_ERRORS.remove(emitter);
-        if (err == null || err.sessionId() == null){ return; }
-        sessionService.saveTurnFailure(err.sessionId(), err.turnId(), err.text());
+        ChatSseFrames.saveError(emitter, sessionService);
     }
 
     /**
@@ -788,14 +529,14 @@ public class ChatRunRuntime {
      * <p>判据与快照同源：框架引擎同步跑完整轮，run 存在即真在跑（落库收尾到总线关闭之间那一拍
      * 由总线的 finish 时序兜底，见 {@code ChatService} 分派点注释）。
      */
-    public ChatRunStatusVo runStatus(String sessionId, String userId) {
-        ChatRunBus.Run run = chatRunBus.running(sessionId);
+    public com.wenqu.ai.vo.chat.ChatRunStatusVo runStatus(String sessionId, String userId) {
+        var run = chatRunBus.running(sessionId);
         if (run == null) {
             // 本副本没登记，问注册表：轮在别的副本上跑也是「在跑」，否则换副本刷新就查无此轮
             Map<String, String> remote = chatRunBus.remoteRunInfo(sessionId);
             boolean remoteMine = remote != null && userId != null && userId.equals(remote.get("userId"));
-            if (!remoteMine){ return new ChatRunStatusVo(false, null, null, null, null); }
-            return new ChatRunStatusVo(true,
+            if (!remoteMine){ return new com.wenqu.ai.vo.chat.ChatRunStatusVo(false, null, null, null, null); }
+            return new com.wenqu.ai.vo.chat.ChatRunStatusVo(true,
                     remote.get("turnId"),
                     Long.parseLong(remote.getOrDefault("began", "0")),
                     null,
@@ -808,8 +549,8 @@ public class ChatRunRuntime {
             TurnHandle h = TurnRegistry.handle(sessionId);
             mine = h == null || !run.turnId().equals(h.turnId()) || !h.stopped().get();
         }
-        if (!mine){ return new ChatRunStatusVo(false, null, null, null, null); }
-        return new ChatRunStatusVo(true, run.turnId(), run.beganAt(), run.viewers(), null);
+        if (!mine){ return new com.wenqu.ai.vo.chat.ChatRunStatusVo(false, null, null, null, null); }
+        return new com.wenqu.ai.vo.chat.ChatRunStatusVo(true, run.turnId(), run.beganAt(), run.viewers(), null);
     }
 
     /**
@@ -820,7 +561,7 @@ public class ChatRunRuntime {
      * 后立即关闭，前端按历史回显即可。
      */
     public void resumeTurn(String sessionId, String userId, SseEmitter emitter) {
-        ChatRunBus.Run run = chatRunBus.running(sessionId);
+        var run = chatRunBus.running(sessionId);
         if (run == null) {
             // 轮跑在别的副本上：向宿主要一份权威快照，再把这条通道代管起来（此后同一条帧从 Redis 转发过来）
             emitter.onCompletion(() -> chatRunBus.dropRemote(emitter, sessionId));
@@ -828,11 +569,11 @@ public class ChatRunRuntime {
             emitter.onError(t -> chatRunBus.dropRemote(emitter, sessionId));
             Map<String, Object> remoteSnapshot = chatRunBus.attachRemote(sessionId, userId, emitter);
             if (remoteSnapshot == null) {
-                sendFrame(emitter, "snapshot", JSON.toJSONString(Map.of("running", false)), sessionId);
+                sendFrame(emitter, "snapshot", ChatSseFrames.toJson(Map.of("running", false)), sessionId);
                 completeEmitter(emitter);
                 return;
             }
-            if (!sendFrame(emitter, "snapshot", JSON.toJSONString(remoteSnapshot), sessionId,
+            if (!sendFrame(emitter, "snapshot", ChatSseFrames.toJson(remoteSnapshot), sessionId,
                     remoteSnapshot.get("seq"))) {
                 chatRunBus.dropRemote(emitter, sessionId);
                 completeEmitter(emitter);
@@ -840,7 +581,7 @@ public class ChatRunRuntime {
             return;
         }
         if (userId == null || !userId.equals(run.userId())) {
-            sendFrame(emitter, "snapshot", JSON.toJSONString(Map.of("running", false)), sessionId);
+            sendFrame(emitter, "snapshot", ChatSseFrames.toJson(Map.of("running", false)), sessionId);
             completeEmitter(emitter);
             return;
         }
@@ -849,7 +590,7 @@ public class ChatRunRuntime {
         emitter.onTimeout(() -> chatRunBus.drop(emitter));
         emitter.onError(t -> chatRunBus.drop(emitter));
         Map<String, Object> snapshot = chatRunBus.attach(run, emitter);
-        boolean sent = sendFrame(emitter, "snapshot", JSON.toJSONString(snapshot), sessionId, snapshot.get("seq"));
+        boolean sent = sendFrame(emitter, "snapshot", ChatSseFrames.toJson(snapshot), sessionId, snapshot.get("seq"));
         // 快照说「不在跑了」（本轮已在接流这一拍收尾，或用户已点停止而引擎线程还没走到检查点）：
         // 这一帧发完就把通道收掉。留着它，前端虽然按历史重显了，那条 async 请求还要挂到轮真正结束。
         if (!sent || !Boolean.TRUE.equals(snapshot.get("running"))) {
@@ -870,7 +611,7 @@ public class ChatRunRuntime {
         TurnHandle h = TurnRegistry.handle(sessionId);
         if (h == null){ return true; }// 本轮早没了，总线直接关// 本轮早没了，总线直接关
         // 记一笔，让流水线线程走到到底时写「已中断」而不是「已停止」
-        BARE_ABORTS.put(sessionId, h.turnId());
+        ChatSseFrames.addBareAbort(sessionId, h.turnId());
         h.stopped().set(true);
         completeEmitter(h.emitter());
         return true;
@@ -878,22 +619,10 @@ public class ChatRunRuntime {
 
     /** 直接往一条通道送一帧（不经总线：接流的第一帧快照本身） */
     private boolean sendFrame(SseEmitter emitter, String type, String content, String sessionId) {
-        return sendFrame(emitter, type, content, sessionId, null);
+        return ChatSseFrames.sendFrame(emitter, type, content, sessionId, null);
     }
 
     private boolean sendFrame(SseEmitter emitter, String type, String content, String sessionId, Object seq) {
-        try {
-            StringBuilder sb = new StringBuilder(96);
-            sb.append("{\"type\":").append(JSON.toJSONString(type))
-                    .append(",\"content\":").append(JSON.toJSONString(content == null ? "" : content))
-                    .append(",\"sessionId\":").append(JSON.toJSONString(sessionId == null ? "" : sessionId));
-            if (seq instanceof Number n){ sb.append(",\"seq\":").append(n.longValue()); }
-            sb.append('}');
-            emitter.send(SseEmitter.event().name(type).data(sb.toString()));
-            return true;
-        } catch (Exception e) {
-            log.debug("[RUN] 接流首帧发送失败（观众可能又走了）: session={} {}", sessionId, e.getMessage());
-            return false;
-        }
+        return ChatSseFrames.sendFrame(emitter, type, content, sessionId, seq);
     }
 }

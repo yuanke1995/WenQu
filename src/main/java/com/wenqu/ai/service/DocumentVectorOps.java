@@ -7,18 +7,13 @@ import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 
 /**
@@ -33,92 +28,25 @@ import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 @RequiredArgsConstructor
 public class DocumentVectorOps {
 
-    /** 锁 TTL：任务每批刷新续期；实例崩溃后最多 TTL 秒自愈（不再永久降级） */
-    private static final long REEMBED_LOCK_TTL_SECONDS = 120;
-
     private final AiDocumentMapper documentMapper;
     private final KnowledgeMapper knowledgeMapper;
     private final KnowledgeBaseMapper kbMapper;
     private final KbVectorStoreRegistry kbVectorStores;
-    private final DocumentAclTags documentAclTags;
-    private final QaIndexService qaIndexService;
-    private final ChildChunkService childChunkService;
-    private final KeywordIndexService keywordIndexService;
+    private final KnowledgeExtrasIndex extrasIndex;
+    private final KnowledgeChunkIndexer chunkIndexer;
     private final ConfigService configService;
     private final DynamicEmbeddingModel embeddingModel;
-    private final RedisUtil redisUtil;
+    private final ReembedLock reembedLock;
     private final ParseQueueService parseQueue;
 
     /** 按来源块清理附加索引：向量 + 行（QA 与子块两套都处理；best-effort，失败告警不阻断主流程） */
     public void deleteExtrasByKnowledge(List<String> knowledgeIds, String docId) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return; }
-        try {
-            List<String> vecIds = new ArrayList<>(qaIndexService.vectorIdsByKnowledge(knowledgeIds));
-            vecIds.addAll(childChunkService.vectorIdsByKnowledge(knowledgeIds));
-            if (!vecIds.isEmpty()) {
-                try {
-                    storeOf(docId).delete(vecIds);
-                } catch (Exception e) {
-                    log.warn("清理附加索引向量失败（{} 个，残留可重解析清理）: {}", vecIds.size(), e.getMessage());
-                }
-            }
-        } catch (Exception e) {
-            log.warn("读取附加索引向量失败: {}", e.getMessage());
-        }
-        try {
-            qaIndexService.deleteByKnowledgePhysical(knowledgeIds);
-        } catch (Exception e) {
-            log.warn("删除 QA 行失败: {}", e.getMessage());
-        }
-        try {
-            childChunkService.deleteByKnowledgePhysical(knowledgeIds);
-        } catch (Exception e) {
-            log.warn("删除子块行失败: {}", e.getMessage());
-        }
+        extrasIndex.deleteByKnowledge(knowledgeIds, docId, this::storeOf);
     }
 
     /** 按文档清理附加索引（删除文档/回滚/解析中断补偿用） */
     public void deleteExtrasByDoc(String docId) {
-        if (docId == null || docId.isBlank()){ return; }
-        try {
-            List<String> vecIds = new ArrayList<>(qaIndexService.vectorIdsByDoc(docId));
-            vecIds.addAll(childChunkService.vectorIdsByDoc(docId));
-            if (!vecIds.isEmpty()) {
-                try {
-                    storeOf(docId).delete(vecIds);
-                } catch (Exception e) {
-                    log.warn("清理文档附加索引向量失败（{} 个）: {}", vecIds.size(), e.getMessage());
-                }
-            }
-        } catch (Exception e) {
-            log.warn("读取文档附加索引向量失败: {}", e.getMessage());
-        }
-        try {
-            qaIndexService.deleteByDocPhysical(docId);
-        } catch (Exception e) {
-            log.warn("删除文档 QA 行失败: {}", e.getMessage());
-        }
-        try {
-            childChunkService.deleteByDocPhysical(docId);
-        } catch (Exception e) {
-            log.warn("删除文档子块行失败: {}", e.getMessage());
-        }
-    }
-
-    /** 附加索引向量按（新）向量库恢复：QA 从问法行、子块从切片行（不调 LLM；失败可重解析补齐） */
-    private void reembedExtras(List<String> docIds, VectorStore target) {
-        try {
-            int qaOk = qaIndexService.reembedForDocs(docIds, target);
-            if (qaOk > 0){ log.info("[Reembed] QA 向量恢复 {} 条", qaOk); }
-        } catch (Exception e) {
-            log.warn("[FAIL-LOUD] QA 向量恢复失败（可重解析补齐）: {}", e.getMessage());
-        }
-        try {
-            int childOk = childChunkService.reembedForDocs(docIds, target);
-            if (childOk > 0){ log.info("[Reembed] 子块向量恢复 {} 条", childOk); }
-        } catch (Exception e) {
-            log.warn("[FAIL-LOUD] 子块向量恢复失败（可重解析补齐）: {}", e.getMessage());
-        }
+        extrasIndex.deleteByDoc(docId, this::storeOf);
     }
 
     /**
@@ -158,58 +86,7 @@ public class DocumentVectorOps {
      * 成功后回写 vector_id = knowledgeId（与文档解析链路一致）
      */
     public boolean embedAndStore(Knowledge k, String content) {
-        try {
-            Map<String, Object> metadata = new HashMap<>();
-            if (k.getDocId() != null) {
-                metadata.put("docId", k.getDocId());
-            }
-            metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
-            metadata.put("knowledgeId", k.getId());
-            if (k.getTitlePath() != null && !k.getTitlePath().isBlank()) {
-                metadata.put("titlePath", k.getTitlePath());
-            }
-            if (k.getImages() != null) {
-                metadata.put("images", k.getImages());
-            }
-            documentAclTags.putKbId(metadata, k.getDocId());
-            storeOf(k.getDocId()).add(List.of(new Document(k.getId(),
-                    DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), content, null), metadata)));
-            k.setVectorId(k.getId());
-            knowledgeMapper.updateById(k);
-            keywordIndexService.indexChunks(List.of(k)); // 关键词索引同步（best-effort）
-            return true;
-        } catch (Exception e) {
-            log.warn("知识块向量化失败 id={}: {}", k.getId(), e.getMessage());
-            return false;
-        }
-    }
-
-    /** 抢占全量重嵌入分布式锁（setIfAbsent + TTL）；false=其它实例正在执行 */
-    private boolean acquireReembedLock() {
-        try {
-            return redisUtil.setCacheObjectIfAbsent(
-                    DocumentService.REEMBED_LOCK_KEY, "1", Duration.ofSeconds(REEMBED_LOCK_TTL_SECONDS));
-        } catch (Exception e) {
-            log.warn("[Reembed] 分布式锁不可用（Redis 异常），按单实例语义继续: {}", e.getMessage());
-            return true;
-        }
-    }
-
-    /** 批处理循环中续期锁（防长任务执行中被 TTL 误释放，崩溃后自然过期自愈） */
-    private void refreshReembedLock() {
-        try {
-            redisUtil.expire(DocumentService.REEMBED_LOCK_KEY, Duration.ofSeconds(REEMBED_LOCK_TTL_SECONDS));
-        } catch (Exception ignored) {
-            // 续期失败不阻断任务本体
-        }
-    }
-
-    /** 释放分布式锁（仅持有者调用） */
-    private void releaseReembedLock() {
-        try {
-            redisUtil.deleteObject(DocumentService.REEMBED_LOCK_KEY);
-        } catch (Exception ignored) {
-        }
+        return chunkIndexer.embedAndStore(this, k, content);
     }
 
     /**
@@ -221,7 +98,7 @@ public class DocumentVectorOps {
      */
     public void reembedKbAsync(String kbId, List<String> docIds, String oldRef, String newRef) {
         Thread t = new Thread(() -> {
-            if (!acquireReembedLock()) {
+            if (!reembedLock.acquire()) {
                 log.warn("[FAIL-LOUD] [KB-Reembed] 全量重嵌入正在进行，知识库 {} 的按库重嵌未执行（请稍后重试）", kbId);
                 return;
             }
@@ -230,7 +107,7 @@ public class DocumentVectorOps {
             } catch (Exception e) {
                 log.error("[FAIL-LOUD] [KB-Reembed] 知识库 {} 按库重嵌失败: {}", kbId, e.getMessage(), e);
             } finally {
-                releaseReembedLock();
+                reembedLock.release();
             }
         }, "reembed-kb-" + kbId);
         t.setDaemon(true);
@@ -257,7 +134,7 @@ public class DocumentVectorOps {
      */
     public void rebuildKbVectorsAsync(String kbId) {
         Thread t = new Thread(() -> {
-            if (!acquireReembedLock()) {
+            if (!reembedLock.acquire()) {
                 log.warn("[FAIL-LOUD] [KB-Rebuild] 全量重嵌入正在进行，知识库 {} 的重建未执行（请稍后重试）", kbId);
                 return;
             }
@@ -281,7 +158,7 @@ public class DocumentVectorOps {
             } catch (Exception e) {
                 log.error("[FAIL-LOUD] [KB-Rebuild] 知识库 {} 重建失败: {}", kbId, e.getMessage(), e);
             } finally {
-                releaseReembedLock();
+                reembedLock.release();
             }
         }, "rebuild-kb-" + kbId);
         t.setDaemon(true);
@@ -293,6 +170,27 @@ public class DocumentVectorOps {
         String neu = newRef == null ? "" : newRef.trim();
         // 1. 新模型维度护栏：探测失败则回退本库 embedding_ref 到旧值（保留旧向量，功能不降级）。
         //    绑定必填（validateEmbeddingRef），newRef 为空属于上游校验失效，fail-loud 不静默落全局库
+        int newDim = probeDimension(kbId, neu);
+        List<Knowledge> rows = docIds.isEmpty() ? List.of() : knowledgeMapper.selectList(
+                new LambdaQueryWrapper<Knowledge>().in(Knowledge::getDocId, docIds));
+
+        // 2. 清旧向量：旧绑定=遗留跟随全局（全局索引不再参与路由，残留向量不自动清理）；
+        //    旧绑定=自定义引用 → DROP 本库独立索引（连数据）
+        clearOldIndex(kbId, old);
+        kbVectorStores.remove(kbId); // 下次访问按新模型重建
+
+        // 3. 按新模型全量重嵌本库
+        VectorStore target = kbVectorStores.storeForKb(kbId);
+        int[] tally = embedBatches(target, kbId, rows);
+        // 4. 回写本库维度（设置页/排查展示）
+        updateKbDimensions(kbId, newDim);
+        // 5. QA/子块向量按新模型恢复（从落库行重建，不调 LLM；失败可重解析补齐）
+        extrasIndex.reembed(docIds, target);
+        log.info("[KB-Reembed] 知识库 {} 重嵌完成: 模型 {}，成功 {} 块，失败 {} 块，维度 {}",
+                kbId, neu, tally[0], tally[1], newDim);
+    }
+
+    private int probeDimension(String kbId, String neu) {
         if (neu.isEmpty()) {
             throw new IllegalStateException("知识库 " + kbId + " 未绑定新向量模型，无法重嵌入（请在知识库管理中绑定）");
         }
@@ -303,21 +201,18 @@ public class DocumentVectorOps {
             throw new IllegalStateException("新向量模型维度探测失败（" + e.getMessage() + "），本库保持原绑定", e);
         }
         if (newDim <= 0){ throw new IllegalStateException("新向量模型返回维度非法(" + newDim + ")，本库保持原绑定"); }
+        return newDim;
+    }
 
-        List<Knowledge> rows = docIds.isEmpty() ? List.of() : knowledgeMapper.selectList(
-                new LambdaQueryWrapper<Knowledge>().in(Knowledge::getDocId, docIds));
-
-        // 2. 清旧向量：旧绑定=遗留跟随全局（全局索引不再参与路由，残留向量不自动清理）；
-        //    旧绑定=自定义引用 → DROP 本库独立索引（连数据）
+    private void clearOldIndex(String kbId, String old) {
         if (old.isBlank()) {
             log.info("[KB-Reembed] 知识库 {} 旧绑定跟随全局（已退役），全局索引残留向量如有可在 Redis 手动清理", kbId);
         } else {
             kbVectorStores.dropKbIndex(kbId);
         }
-        kbVectorStores.remove(kbId); // 下次访问按新模型重建
+    }
 
-        // 3. 按新模型全量重嵌本库
-        VectorStore target = kbVectorStores.storeForKb(kbId);
+    private int[] embedBatches(VectorStore target, String kbId, List<Knowledge> rows) {
         int batchSize = Math.max(1,
                 configService.getInt("parse.embedBatchSize", ConfigDefaults.PARSE_EMBED_BATCH_SIZE));
         int embedRetry = Math.max(0,
@@ -326,42 +221,27 @@ public class DocumentVectorOps {
         int failed = 0;
         // 库门字段：整库重嵌时所有文档同属本库，直接写 kbId，无需逐块查文档行
         //（文档级 ACL 已回晚绑定——检索期按命中块实时查 MySQL 判定，不依赖向量标签）
-        {
-            for (int i = 0; i < rows.size(); i += batchSize) {
-                List<Knowledge> batch = rows.subList(i, Math.min(i + batchSize, rows.size()));
-                List<org.springframework.ai.document.Document> docs = new ArrayList<>(batch.size());
-                for (Knowledge k : batch) {
-                    Map<String, Object> metadata = new HashMap<>();
-                    if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
-                    metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
-                    metadata.put("knowledgeId", k.getId());
-                    if (k.getTitlePath() != null && !k.getTitlePath()
-                        .isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
-                    if (k.getImages() != null){ metadata.put("images", k.getImages()); }
-                    metadata.put(DocumentAclTags.FIELD_KB_ID, kbId);
-                    docs.add(new org.springframework.ai.document.Document(k.getId(),
-                            DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(),
-                                    null), metadata));
-                }
-                try {
-                    vectorAddWithRetryInto(target, "kb-" + kbId, docs, embedRetry);
-                    done += docs.size();
-                } catch (Exception e) {
-                    failed += docs.size();
-                    log.warn("[FAIL-LOUD] [KB-Reembed] 批次重嵌失败（{} 块）: {}", docs.size(), e.getMessage());
-                }
+        for (int i = 0; i < rows.size(); i += batchSize) {
+            List<Knowledge> batch = rows.subList(i, Math.min(i + batchSize, rows.size()));
+            List<org.springframework.ai.document.Document> docs = KnowledgeVectorDocs.batch(batch, kbId);
+            try {
+                vectorAddWithRetryInto(target, "kb-" + kbId, docs, embedRetry);
+                done += docs.size();
+            } catch (Exception e) {
+                failed += docs.size();
+                log.warn("[FAIL-LOUD] [KB-Reembed] 批次重嵌失败（{} 块）: {}", docs.size(), e.getMessage());
             }
         }
-        // 4. 回写本库维度（设置页/排查展示）
+        return new int[]{done, failed};
+    }
+
+    private void updateKbDimensions(String kbId, int newDim) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
         if (kb != null) {
             kb.setEmbeddingDimensions(newDim);
             kb.setUpdateTime(java.time.LocalDateTime.now());
             kbMapper.updateById(kb);
         }
-        // 5. QA/子块向量按新模型恢复（从落库行重建，不调 LLM；失败可重解析补齐）
-        reembedExtras(docIds, target);
-        log.info("[KB-Reembed] 知识库 {} 重嵌完成: 模型 {}，成功 {} 块，失败 {} 块，维度 {}", kbId, neu, done, failed, newDim);
     }
 
     /**
@@ -377,31 +257,14 @@ public class DocumentVectorOps {
                 VectorStore to = kbVectorStores.storeForKb(toKbId);
                 List<Knowledge> rows = knowledgeMapper.selectList(new LambdaQueryWrapper<Knowledge>()
                         .eq(Knowledge::getDocId, docId));
-                List<String> vectorIds = rows.stream().map(Knowledge::getVectorId)
-                        .filter(java.util.Objects::nonNull).filter(v -> !v.isBlank()).toList();
+                List<String> vectorIds = KnowledgeVectorDocs.vectorIds(rows);
                 // 同 ref 不等于同索引：索引/键前缀按 kbId 隔离（每库独立 RediSearch 索引），
                 // 模型相同只是「无需重嵌入」——向量仍要从旧库索引搬运到新库索引，否则新库向量路
                 // 召回不到（同名 upsert 跨库导入、同模型库间移动文档都会踩中）。
                 // QA/子块向量随迁：从旧库索引删除，新库从落库行恢复（不调 LLM）；同 ref 分支也照搬（索引按库隔离）
-                try {
-                    List<String> extras = new ArrayList<>(qaIndexService.vectorIdsByDoc(docId));
-                    extras.addAll(childChunkService.vectorIdsByDoc(docId));
-                    if (!extras.isEmpty()){ from.delete(extras); }
-                    reembedExtras(List.of(docId), to);
-                } catch (Exception e) {
-                    log.warn("[DOC-MIGRATE] 文档 {} 附加索引向量迁移失败（可重解析补齐）: {}", docId, e.getMessage());
-                }
-                for (Knowledge k : rows) {
-                    Map<String, Object> metadata = new HashMap<>();
-                    if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
-                    metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
-                    metadata.put("knowledgeId", k.getId());
-                    if (k.getTitlePath() != null && !k.getTitlePath()
-                        .isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
-                    if (k.getImages() != null){ metadata.put("images", k.getImages()); }
-                    to.add(List.of(new org.springframework.ai.document.Document(k.getId(),
-                            DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(),
-                                    null), metadata)));
+                extrasIndex.migrateExtras(docId, from, to);
+                for (org.springframework.ai.document.Document doc : KnowledgeVectorDocs.forMigration(rows)) {
+                    to.add(List.of(doc));
                 }
                 // 主块向量「先拷后删」，删不分模型同不同：同模型分支若只搬不删，旧库索引会永久残留
                 // 这份已搬走的文档，A 库检索照样命中它（可见性按文档当前 kbId 判定，跨库泄漏/白占

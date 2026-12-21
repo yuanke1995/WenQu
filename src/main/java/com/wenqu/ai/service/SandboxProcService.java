@@ -139,56 +139,77 @@ public class SandboxProcService {
         if (partial) {
             backends = backends.subList(0, MAX_SWEEP);
         }
+        SweepResult sweep = sweep(backends);
+        partial = partial || sweep.partial();
+        Map<String, Integer> sessions = sessionCounts(sweep.tagsBySession());
+        if (partial) {
+            log.warn("[SANDBOX] 后台进程标记本轮不完整 (uid={} 扫了 {} 个容器，读不到 {} 个)",
+                    uid, backends.size(), sweep.failed());
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("sessions", sessions);
+        out.put("partial", partial);
+        return out;
+    }
+
+    private static SweepResult sweep(List<ProvisionerSandboxBackend> backends) {
         Map<String, Set<String>> tagsBySession = new ConcurrentHashMap<>();
         AtomicInteger failed = new AtomicInteger();
         List<CompletableFuture<Void>> futures = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, backends.size()));
         try {
             for (ProvisionerSandboxBackend backend : backends) {
-                futures.add(CompletableFuture.runAsync(() -> {
-                    List<String> lines;
-                    try {
-                        lines = backend.scanProcs();
-                    } catch (Exception e) {
-                        lines = null;
-                    }
-                    if (lines == null) {
-                        failed.incrementAndGet();
-                        return;
-                    }
-                    for (String line : lines) {
-                        if (!line.startsWith("WQPROC|")){ continue; }
-                        String[] parts = line.split("\\|", -1);
-                        if (parts.length < 6){ continue; }
-                        String owner = ProvisionerSandboxBackend.sessionOfProcTag(parts[4].strip());
-                        if (owner != null) {
-                            tagsBySession.computeIfAbsent(owner,
-                                    k -> ConcurrentHashMap.newKeySet()).add(parts[4].strip());
-                        }
-                    }
-                }, pool));
+                futures.add(CompletableFuture.runAsync(() -> scanBackend(backend, tagsBySession, failed), pool));
             }
             try {
                 CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
                         .get(SWEEP_DEADLINE_SECONDS, TimeUnit.SECONDS);
             } catch (Exception e) {
-                partial = true;   // 到点没全回来：没答上的那几个容器按「不知道」处理，不按「没有进程」
+                return new SweepResult(tagsBySession, failed.get(), true);
             }
         } finally {
             pool.shutdownNow();
         }
+        return new SweepResult(tagsBySession, failed.get(), false);
+    }
+
+    private static void scanBackend(ProvisionerSandboxBackend backend,
+                                    Map<String, Set<String>> tagsBySession, AtomicInteger failed) {
+        List<String> lines;
+        try {
+            lines = backend.scanProcs();
+        } catch (Exception e) {
+            lines = null;
+        }
+        if (lines == null) {
+            failed.incrementAndGet();
+            return;
+        }
+        for (String line : lines) {
+            collectProcTag(line, tagsBySession);
+        }
+    }
+
+    private static void collectProcTag(String line, Map<String, Set<String>> tagsBySession) {
+        if (!line.startsWith("WQPROC|")){ return; }
+        String[] parts = line.split("\\|", -1);
+        if (parts.length < 6){ return; }
+        String owner = ProvisionerSandboxBackend.sessionOfProcTag(parts[4].strip());
+        if (owner != null) {
+            tagsBySession.computeIfAbsent(owner, k -> ConcurrentHashMap.newKeySet()).add(parts[4].strip());
+        }
+    }
+
+    private static Map<String, Integer> sessionCounts(Map<String, Set<String>> tagsBySession) {
         Map<String, Integer> sessions = new LinkedHashMap<>();
         for (Map.Entry<String, Set<String>> e : tagsBySession.entrySet()) {
             if (!e.getValue().isEmpty()){ sessions.put(e.getKey(), e.getValue().size()); }
         }
-        if (partial) {
-            log.warn("[SANDBOX] 后台进程标记本轮不完整 (uid={} 扫了 {} 个容器，读不到 {} 个)",
-                    uid, backends.size(), failed.get());
-        }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("sessions", sessions);
-        out.put("partial", partial);
-        return out;
+        return sessions;
+    }
+
+    /** 一批并行扫描的聚合结果：标记归属表 + 失败容器数 + 是否到点未全回来。 */
+    private record SweepResult(Map<String, Set<String>> tagsBySession, int failed, boolean partial) {
     }
 
     /**
@@ -200,64 +221,87 @@ public class SandboxProcService {
     private List<Map<String, Object>> groupByTag(List<String> lines, String sessionId) {
         Map<String, List<String[]>> byTag = new LinkedHashMap<>();   // tag -> [pid, ppid, etimes, cmd]
         Map<String, Set<String>> portsByPid = new LinkedHashMap<>();
-        Set<String> allPids = new LinkedHashSet<>();
         for (String line : lines) {
-            String[] parts = line.split("\\|", -1);
-            if (line.startsWith("WQPROC|") && parts.length >= 6) {
-                String pid = parts[1].strip();
-                if (pid.isEmpty()){ continue; }
-                allPids.add(pid);
-                byTag.computeIfAbsent(parts[4], t -> new ArrayList<>())
-                        .add(new String[]{pid, parts[2].strip(), parts[3].strip(), parts[5].strip()});
-            } else if (line.startsWith("WQPORT|") && parts.length >= 3) {
-                portsByPid.computeIfAbsent(parts[1].strip(), p -> new LinkedHashSet<>()).add(parts[2].strip());
-            }
+            parseProcLine(line, byTag, portsByPid);
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map.Entry<String, List<String[]>> e : byTag.entrySet()) {
-            Set<String> tree = new LinkedHashSet<>();
-            for (String[] row : e.getValue()){ tree.add(row[0]); }
-            List<String[]> roots = new ArrayList<>();
-            for (String[] row : e.getValue()) {
-                if (row[1].isEmpty() || !tree.contains(row[1])){ roots.add(row); }
-            }
-            // 一个根都没有 = 父进程也在这一棵树里且互相指（不该发生）：退回按最早启动的那个当根，
-            // 宁可展示得不完美，也不把一棵真实存在的进程树整棵藏掉
-            if (roots.isEmpty()){ roots = java.util.Collections.singletonList(e.getValue().get(0)); }
-            long oldestSec = Long.MAX_VALUE;
-            Set<String> ports = new LinkedHashSet<>();
-            for (String[] row : e.getValue()) {
-                long sec = parseLong(row[2], 0);
-                if (sec < oldestSec){ oldestSec = sec; }
-                ports.addAll(portsByPid.getOrDefault(row[0], Set.of()));
-            }
-            // 一次命令可以同时起走两棵互不相干的树（前端 + 后端各一个 dev server），
-            // 只露第一根就会让用户以为「卡上说的不是我起的那个」——多根就都列出来。
-            StringBuilder cmd = new StringBuilder();
-            for (int i = 0; i < roots.size() && i < 3; i++) {
-                if (i > 0){ cmd.append(" ─┬─ "); }
-                cmd.append(roots.get(i)[3].strip());
-            }
-            if (roots.size() > 3){ cmd.append(" ── …其余 ").append(roots.size() - 3).append(" 棵"); }
-            String owner = ProvisionerSandboxBackend.sessionOfProcTag(e.getKey());
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("tag", e.getKey());
-            item.put("sessionId", owner == null ? "" : owner);
-            item.put("own", sessionId.equals(owner));
-            // 认不出归属会话的标记（不是本平台起的，或手工塞的）停不了：
-            // 卡片照列，但不给停止按钮——给了就是一条必然失败的死操作
-            item.put("killable", owner != null);
-            item.put("command", cmd.isEmpty() ? "(读不到命令行)" : cmd.toString());
-            item.put("roots", roots.size());
-            item.put("pids", new ArrayList<>(tree));
-            item.put("elapsedSec", oldestSec == Long.MAX_VALUE ? 0 : oldestSec);
-            item.put("startedAt", oldestSec == Long.MAX_VALUE ? null : System.currentTimeMillis() - oldestSec * 1000L);
-            item.put("ports", new ArrayList<>(ports));
-            out.add(item);
+            out.add(buildProcGroup(e.getKey(), e.getValue(), portsByPid, sessionId));
         }
         // 最久没关的排最前：这张卡要解决的是「忘了关」，不是「刚起了什么」
         out.sort(Comparator.comparingLong(m -> -parseLong(String.valueOf(m.get("elapsedSec")), 0)));
         return out.size() > MAX_GROUPS ? out.subList(0, MAX_GROUPS) : out;
+    }
+
+    private static void parseProcLine(String line, Map<String, List<String[]>> byTag,
+                                      Map<String, Set<String>> portsByPid) {
+        String[] parts = line.split("\\|", -1);
+        if (line.startsWith("WQPROC|") && parts.length >= 6) {
+            String pid = parts[1].strip();
+            if (pid.isEmpty()){ return; }
+            byTag.computeIfAbsent(parts[4], t -> new ArrayList<>())
+                    .add(new String[]{pid, parts[2].strip(), parts[3].strip(), parts[5].strip()});
+        } else if (line.startsWith("WQPORT|") && parts.length >= 3) {
+            portsByPid.computeIfAbsent(parts[1].strip(), p -> new LinkedHashSet<>()).add(parts[2].strip());
+        }
+    }
+
+    private static Map<String, Object> buildProcGroup(String tag, List<String[]> rows,
+                                                      Map<String, Set<String>> portsByPid, String sessionId) {
+        Set<String> tree = new LinkedHashSet<>();
+        for (String[] row : rows){ tree.add(row[0]); }
+        List<String[]> roots = rootsOf(rows, tree);
+        long oldestSec = oldestSec(rows);
+        Set<String> ports = new LinkedHashSet<>();
+        for (String[] row : rows) {
+            ports.addAll(portsByPid.getOrDefault(row[0], Set.of()));
+        }
+        String owner = ProvisionerSandboxBackend.sessionOfProcTag(tag);
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("tag", tag);
+        item.put("sessionId", owner == null ? "" : owner);
+        item.put("own", sessionId.equals(owner));
+        // 认不出归属会话的标记（不是本平台起的，或手工塞的）停不了：
+        // 卡片照列，但不给停止按钮——给了就是一条必然失败的死操作
+        item.put("killable", owner != null);
+        item.put("command", commandOf(roots));
+        item.put("roots", roots.size());
+        item.put("pids", new ArrayList<>(tree));
+        item.put("elapsedSec", oldestSec == Long.MAX_VALUE ? 0 : oldestSec);
+        item.put("startedAt", oldestSec == Long.MAX_VALUE ? null : System.currentTimeMillis() - oldestSec * 1000L);
+        item.put("ports", new ArrayList<>(ports));
+        return item;
+    }
+
+    private static List<String[]> rootsOf(List<String[]> rows, Set<String> tree) {
+        List<String[]> roots = new ArrayList<>();
+        for (String[] row : rows) {
+            if (row[1].isEmpty() || !tree.contains(row[1])){ roots.add(row); }
+        }
+        // 一个根都没有 = 父进程也在这一棵树里且互相指（不该发生）：退回按最早启动的那个当根，
+        // 宁可展示得不完美，也不把一棵真实存在的进程树整棵藏掉
+        if (roots.isEmpty()){ roots = java.util.Collections.singletonList(rows.get(0)); }
+        return roots;
+    }
+
+    private static long oldestSec(List<String[]> rows) {
+        long oldestSec = Long.MAX_VALUE;
+        for (String[] row : rows) {
+            long sec = parseLong(row[2], 0);
+            if (sec < oldestSec){ oldestSec = sec; }
+        }
+        return oldestSec;
+    }
+
+    /** 多根都列出来（一次命令可以同时起走两棵互不相干的树：前端 + 后端各一个 dev server）。 */
+    private static String commandOf(List<String[]> roots) {
+        StringBuilder cmd = new StringBuilder();
+        for (int i = 0; i < roots.size() && i < 3; i++) {
+            if (i > 0){ cmd.append(" ─┬─ "); }
+            cmd.append(roots.get(i)[3].strip());
+        }
+        if (roots.size() > 3){ cmd.append(" ── …其余 ").append(roots.size() - 3).append(" 棵"); }
+        return cmd.isEmpty() ? "(读不到命令行)" : cmd.toString();
     }
 
     private static long parseLong(String s, long def) {

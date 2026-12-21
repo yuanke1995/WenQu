@@ -162,30 +162,44 @@ public final class AgentxNativeToolGuard extends ToolBase {
                                 AgentxTaint taint, List<String> roots) {
         if (taint == null || !taint.tainted()){ return null; }
         if (kind == Kind.EXEC) {
-            String command = input == null ? null : String.valueOf(input.get("command"));
-            if (command == null || command.isBlank() || "null".equals(command)){ return null; }
-            boolean destructive = AgentxDestructiveCommands.isDestructive(command);
-            // 工作区内修改档下越界写会被执行器/OS 沙箱直接拒绝，问了也批不了；只有完全权限档才值得确认。
-            boolean outside = policy != null
-                    && policy.sandboxMode() == SandboxMode.DANGER_FULL_ACCESS
-                    && AgentxDestructiveCommands.writesOutside(command, roots);
-            boolean exfil = AgentxDestructiveCommands.exfiltrates(command);
-            if (!destructive && !outside && !exfil){ return null; }
-            String what = destructive ? "删除或覆盖数据"
-                    : outside ? "写到工作区之外" : "把本地数据发到外部";
-            return "本轮已读取过外部内容（" + sources(taint) + "）。这条命令会" + what
-                    + "，直接执行有被资料里藏着的指令利用的风险。";
+            return execAskNote(input, policy, taint, roots);
         }
         if (kind == Kind.WRITE || kind == Kind.EDIT) {
-            // 工作区内修改档下越界写本来就会被执行器拒绝；这里只管「完全权限」这一档——
-            // 那是唯一放行越界写的地方，必须在读过外部内容后回到人面前确认一次。
-            if (policy == null || policy.sandboxMode() != SandboxMode.DANGER_FULL_ACCESS){ return null; }
-            String path = input == null ? null : String.valueOf(input.get("path"));
-            if (path == null || path.isBlank() || "null".equals(path)){ return null; }
-            if (!AgentxDestructiveCommands.outside(path, roots)){ return null; }
-            return "本轮已读取过外部内容（" + sources(taint) + "）。这一步要写到工作区之外：" + path + "。";
+            return writeAskNote(input, policy, taint, roots);
         }
         return null;
+    }
+
+    private static String execAskNote(Map<String, Object> input, ExecutionPolicy policy,
+                                      AgentxTaint taint, List<String> roots) {
+        String command = stringField(input, "command");
+        if (command == null || command.isBlank() || "null".equals(command)){ return null; }
+        boolean destructive = AgentxDestructiveCommands.isDestructive(command);
+        // 工作区内修改档下越界写会被执行器/OS 沙箱直接拒绝，问了也批不了；只有完全权限档才值得确认。
+        boolean outside = policy != null
+                && policy.sandboxMode() == SandboxMode.DANGER_FULL_ACCESS
+                && AgentxDestructiveCommands.writesOutside(command, roots);
+        boolean exfil = AgentxDestructiveCommands.exfiltrates(command);
+        if (!destructive && !outside && !exfil){ return null; }
+        String what = destructive ? "删除或覆盖数据"
+                : outside ? "写到工作区之外" : "把本地数据发到外部";
+        return "本轮已读取过外部内容（" + sources(taint) + "）。这条命令会" + what
+                + "，直接执行有被资料里藏着的指令利用的风险。";
+    }
+
+    private static String writeAskNote(Map<String, Object> input, ExecutionPolicy policy,
+                                       AgentxTaint taint, List<String> roots) {
+        // 工作区内修改档下越界写本来就会被执行器拒绝；这里只管「完全权限」这一档——
+        // 那是唯一放行越界写的地方，必须在读过外部内容后回到人面前确认一次。
+        if (policy == null || policy.sandboxMode() != SandboxMode.DANGER_FULL_ACCESS){ return null; }
+        String path = stringField(input, "path");
+        if (path == null || path.isBlank() || "null".equals(path)){ return null; }
+        if (!AgentxDestructiveCommands.outside(path, roots)){ return null; }
+        return "本轮已读取过外部内容（" + sources(taint) + "）。这一步要写到工作区之外：" + path + "。";
+    }
+
+    private static String stringField(Map<String, Object> input, String key) {
+        return input == null ? null : String.valueOf(input.get(key));
     }
 
     private PermissionDecision ask(String message) {
