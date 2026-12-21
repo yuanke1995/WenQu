@@ -25,22 +25,29 @@ class ScheduleRunLogs {
 
     private final ScheduleRunLogMapper scheduleRunLogMapper;
 
-    void insertRunLog(String taskName, String trigger, boolean success, String error, long durationMs,
-                      long startMs) {
+    /** 一次任务执行的日志行内容。 */
+    record RunLogEntry(String taskName, String trigger, boolean success, String error,
+                       long durationMs, long startMs) {
+    }
+
+    void insertRunLog(RunLogEntry entry) {
+        String error = entry.error();
         try {
             ScheduleRunLog row = new ScheduleRunLog();
             row.setId(UUID.randomUUID().toString());
-            row.setTaskName(taskName);
-            row.setTriggerType(trigger);
-            row.setSuccess(success ? 1 : 0);
+            row.setTaskName(entry.taskName());
+            row.setTriggerType(entry.trigger());
+            row.setSuccess(entry.success() ? 1 : 0);
             row.setErrorMsg(error == null ? null
                     : (error.length() <= ERROR_MAX_LEN ? error : error.substring(0, ERROR_MAX_LEN)));
-            row.setDurationMs(durationMs);
-            row.setStartedAt(LocalDateTime.ofInstant(Instant.ofEpochMilli(startMs), ZoneId.systemDefault()));
+            row.setDurationMs(entry.durationMs());
+            row.setStartedAt(LocalDateTime.ofInstant(Instant.ofEpochMilli(entry.startMs()),
+                    ZoneId.systemDefault()));
             row.setFinishedAt(LocalDateTime.now());
             scheduleRunLogMapper.insert(row);
         } catch (Exception e) {
-            log.warn("[Schedule] 执行日志落库失败（不影响任务）: task={} err={}", taskName, e.getMessage());
+            log.warn("[Schedule] 执行日志落库失败（不影响任务）: task={} err={}",
+                    entry.taskName(), e.getMessage());
         }
     }
 

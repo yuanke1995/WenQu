@@ -11,9 +11,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
-import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -52,9 +50,9 @@ class ScheduleTaskRegistry {
         return tasks.stream().map(t -> t.name).collect(Collectors.joining("、"));
     }
 
-    void register(String name, String desc, String configKey,
-                  LongSupplier intervalMs, BooleanSupplier runOnStartup, Runnable body) {
-        register(new TaskSpec(name, desc, configKey, intervalMs, runOnStartup, null, null), body);
+    void register(TaskDef def, Runnable body) {
+        register(new TaskSpec(def.name(), def.desc(), def.configKey(), def.intervalMs(),
+                def.runOnStartup(), null, null), body);
     }
 
     /**
@@ -63,9 +61,9 @@ class ScheduleTaskRegistry {
      * 有效执行淹掉；失败、手动触发、有处理量照常落行。运行统计（内存）与 {@link #register} 一致。
      * <p>任务体返回 0 = 本轮空跑（免记）；返回 &gt;0 = 处理量；返回负数同样恒落行（见 {@link #ALWAYS_LOG}）。
      */
-    void registerWork(String name, String desc, String configKey,
-                      LongSupplier intervalMs, BooleanSupplier runOnStartup, IntSupplier body) {
-        registerWork(new TaskSpec(name, desc, configKey, intervalMs, runOnStartup, body, null));
+    void registerWork(TaskDef def, IntSupplier body) {
+        registerWork(new TaskSpec(def.name(), def.desc(), def.configKey(), def.intervalMs(),
+                def.runOnStartup(), body, null));
     }
 
     /**
@@ -234,7 +232,8 @@ class ScheduleTaskRegistry {
         // 日积上万行会把失败/有效执行淹掉；手动触发必落（用户点了要看反馈），失败必落（error 上方已判）。
         boolean idleNoop = success && processed == 0 && !"manual".equals(task.lastTrigger);
         if (!idleNoop) {
-            runLogs.insertRunLog(task.name, task.lastTrigger, success, error, durationMs, startMs);
+            runLogs.insertRunLog(new ScheduleRunLogs.RunLogEntry(task.name, task.lastTrigger, success,
+                    error, durationMs, startMs));
         }
     }
 

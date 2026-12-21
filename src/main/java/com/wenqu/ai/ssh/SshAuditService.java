@@ -50,18 +50,24 @@ public class SshAuditService {
         this.worker.start();
     }
 
+    /** 一条 SSH 执行审计的输入参数包。 */
+    public record AuditRecord(String tenantId, String uid, String kind, String executorId, String hostId,
+                              String projectId, String sessionId, String turnId, String op,
+                              String path, boolean ok, String errorCode, long durationMs,
+                              long bytesIn, long bytesOut) {
+    }
+
     /**
      * 记一条审计（非阻塞）。任何异常都被吞掉——审计失败绝不影响工具调用本身。
      */
-    public void record(String tenantId, String uid, String kind, String executorId, String hostId,
-                       String projectId, String sessionId, String turnId,
-                       String op, String path, boolean ok, String errorCode,
-                       long durationMs, long bytesIn, long bytesOut) {
+    public void record(AuditRecord rec) {
+        String tenantId = rec.tenantId();
         Entry e = new Entry(UUID.randomUUID().toString().replace("-", ""),
                 tenantId == null || tenantId.isBlank() ? "default" : tenantId,
-                uid == null ? "" : uid, kind == null ? "ssh" : kind,
-                executorId, hostId, projectId, sessionId, turnId,
-                op, path, ok, errorCode, durationMs, bytesIn, bytesOut);
+                rec.uid() == null ? "" : rec.uid(), rec.kind() == null ? "ssh" : rec.kind(),
+                rec.executorId(), rec.hostId(), rec.projectId(), rec.sessionId(), rec.turnId(),
+                rec.op(), rec.path(), rec.ok(), rec.errorCode(), rec.durationMs(),
+                rec.bytesIn(), rec.bytesOut());
         if (!queue.offer(e)) {
             long n = dropped.incrementAndGet();
             if (n == 1 || n % 100 == 0) {

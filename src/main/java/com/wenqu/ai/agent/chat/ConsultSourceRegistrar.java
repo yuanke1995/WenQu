@@ -83,6 +83,7 @@ final class ConsultSourceRegistrar {
         Map<String, Integer> kbCount = new HashMap<>();
         // 面板已有来源也占配额：不清零计数，按现有 sources 播种（否则"检索占满 + 咨询再补"同库仍会刷屏）
         seedPanelQuota(docCount, kbCount, maxBlocksPerDoc, maxBlocksPerKb);
+        Quota quota = new Quota(maxBlocksPerDoc, maxBlocksPerKb, docCount, kbCount);
         // 候选的 kbId 一次批量取（逐条查缓存也是一人一次 IO，批量是一轮一次）
         Map<String, String> candKbIds = loadCandidateKbIds(candidates);
 
@@ -95,7 +96,7 @@ final class ConsultSourceRegistrar {
             }
             String docId = h.docId();
             String kbId = docId == null ? null : candKbIds.get(docId);
-            if (!admitByQuota(docId, kbId, maxBlocksPerDoc, maxBlocksPerKb, docCount, kbCount)) {
+            if (!admitByQuota(docId, kbId, quota)) {
                 filtered++;
                 continue;
             }
@@ -185,16 +186,22 @@ final class ConsultSourceRegistrar {
                 .collect(Collectors.toSet()));
     }
 
+    /** 单文档/单库块数配额限值与当前占用计数。 */
+    private record Quota(int maxBlocksPerDoc, int maxBlocksPerKb,
+                         Map<String, Integer> docCount, Map<String, Integer> kbCount) {
+    }
+
     /** 单文档/单库块数配额判定：通过则计数已占用，不通过则回滚本次计数。 */
-    private static boolean admitByQuota(String docId, String kbId, int maxBlocksPerDoc,
-                                        int maxBlocksPerKb, Map<String, Integer> docCount,
-                                        Map<String, Integer> kbCount) {
-        if (maxBlocksPerDoc > 0 && docId != null && !docId.isBlank()
-                && docCount.merge(docId, 1, Integer::sum) > maxBlocksPerDoc) {
+    private static boolean admitByQuota(String docId, String kbId, Quota quota) {
+        Map<String, Integer> docCount = quota.docCount();
+        Map<String, Integer> kbCount = quota.kbCount();
+        if (quota.maxBlocksPerDoc() > 0 && docId != null && !docId.isBlank()
+                && docCount.merge(docId, 1, Integer::sum) > quota.maxBlocksPerDoc()) {
             docCount.merge(docId, -1, Integer::sum);
             return false;
         }
-        if (maxBlocksPerKb > 0 && kbId != null && kbCount.merge(kbId, 1, Integer::sum) > maxBlocksPerKb) {
+        if (quota.maxBlocksPerKb() > 0 && kbId != null
+                && kbCount.merge(kbId, 1, Integer::sum) > quota.maxBlocksPerKb()) {
             kbCount.merge(kbId, -1, Integer::sum);
             if (docId != null && !docId.isBlank()){ docCount.merge(docId, -1, Integer::sum); }
             return false;

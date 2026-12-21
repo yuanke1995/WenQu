@@ -375,32 +375,36 @@ public class ApiEndpointScanner implements ApplicationRunner {
         List<String> defMenus = resolveDefaultMenus(hm, ctx.validMenuIds);
         String perm = resolvePermission(hm);
         if (perm != null){ ctx.permissionCatalog.put(perm, resolveModule(hm)); }
+        ctx.hm = hm;
+        ctx.defMenus = defMenus;
+        ctx.perm = perm;
 
         Set<String> patterns = extractPatterns(info);
         Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
         for (String pattern : patterns) {
-            processPattern(ctx, hm, defMenus, perm, pattern, methods);
+            processPattern(ctx, pattern, methods);
         }
     }
 
-    private void processPattern(ScanContext ctx, HandlerMethod hm, List<String> defMenus, String perm,
-                                String pattern, Set<RequestMethod> methods) {
+    private void processPattern(ScanContext ctx, String pattern, Set<RequestMethod> methods) {
         if (pattern == null || !pattern.startsWith("/api/")){ return; }
         List<String> ms = methods.isEmpty() ? List.of("ALL")
                 : methods.stream().map(Enum::name).sorted().toList();
         for (String m : ms) {
-            processEndpoint(ctx, hm, defMenus, perm, pattern, m);
+            processEndpoint(ctx, pattern, m);
         }
     }
 
-    private void processEndpoint(ScanContext ctx, HandlerMethod hm, List<String> defMenus, String perm,
-                                 String pattern, String m) {
+    private void processEndpoint(ScanContext ctx, String pattern, String m) {
+        HandlerMethod hm = ctx.hm;
+        List<String> defMenus = ctx.defMenus;
+        String perm = ctx.perm;
         ctx.total++;
         String key = m + " " + pattern;
         ctx.liveKeys.add(key);
         ApiEndpoint existed = ctx.existing.get(key);
         if (existed != null) {
-            handleExistingEndpoint(ctx, hm, defMenus, perm, m, pattern, existed);
+            handleExistingEndpoint(ctx, pattern, m, existed);
             return;
         }
         ApiEndpoint api = new ApiEndpoint();
@@ -419,8 +423,10 @@ public class ApiEndpointScanner implements ApplicationRunner {
         }
     }
 
-    private void handleExistingEndpoint(ScanContext ctx, HandlerMethod hm, List<String> defMenus, String perm,
-                                        String m, String pattern, ApiEndpoint existed) {
+    private void handleExistingEndpoint(ScanContext ctx, String pattern, String m, ApiEndpoint existed) {
+        HandlerMethod hm = ctx.hm;
+        List<String> defMenus = ctx.defMenus;
+        String perm = ctx.perm;
         // 幂等补齐：内置接口、当前零归属、命中默认对照 → 待绑定（已有任一归属则不动，尊重管理员调整）
         if (!defMenus.isEmpty() && isBuiltin(existed) && !ctx.boundApiIds.contains(existed.getId())) {
             addMenuBindings(ctx.backfillApiIdsByMenu, defMenus, existed.getId());
@@ -504,6 +510,10 @@ public class ApiEndpointScanner implements ApplicationRunner {
         private final Map<String, ApiEndpoint> permissionUpdates = new LinkedHashMap<>();
         private final Map<String, String> permissionCatalog = new LinkedHashMap<>();
         private final List<String> unannotated = new ArrayList<>();
+        /** 当前处理的 HandlerMethod 及其默认菜单归属、授权点（逐个 HandlerMethod 顺序覆盖） */
+        private HandlerMethod hm;
+        private List<String> defMenus;
+        private String perm;
         private int total;
 
         private ScanContext(Set<String> validMenuIds, Set<String> boundApiIds) {

@@ -4,7 +4,6 @@ import com.wenqu.ai.model.Chunk;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xwpf.usermodel.BodyElementType;
-import org.apache.poi.xwpf.usermodel.IBodyElement;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFPicture;
@@ -86,7 +85,7 @@ public class DocxParser implements DocumentParser {
         try (XWPFDocument document = DocxDocumentOpener.open(file)) {
             // 样式表 → 标题层级映射（WPS/Word 数字样式 ID 的标题正确识别 + 目录样式跳过）
             ctx.styleLevels = DocxStyleReader.read(file);
-            for (IBodyElement element : document.getBodyElements()) {
+            for (var element : document.getBodyElements()) {
                 if (element.getElementType() == BodyElementType.PARAGRAPH) {
                     if (!handleParagraph((XWPFParagraph) element, ctx)){ continue; }
                 } else if (element.getElementType() == BodyElementType.TABLE) {
@@ -184,8 +183,8 @@ public class DocxParser implements DocumentParser {
         // 占位符 [图片] 立即写入原文位置，flush 时按序替换为 [图片：描述]
         for (XWPFRun run : p.getRuns()) {
             for (XWPFPicture pic : run.getEmbeddedPictures()) {
-                imageHandler.handlePicture(pic.getPictureData(), ctx.docId, ctx.currentImages,
-                        ctx.imageCache, ctx.imageCount, ctx.imageProgress);
+                imageHandler.handlePicture(pic.getPictureData(), new DocxImageHandler.PictureContext(
+                        ctx.docId, ctx.currentImages, ctx.imageCache, ctx.imageCount, ctx.imageProgress));
                 if (ctx.content.length() > 0 && ctx.content.charAt(ctx.content.length() - 1) != '\n') {
                     ctx.content.append("\n");
                 }
@@ -232,7 +231,7 @@ public class DocxParser implements DocumentParser {
         if (ctx.structural) {
             // 结构模式：≥maxSize 硬切（按段落/句边界拆多块，单块 ≤maxSize）；[阈值,maxSize) 在段落边界断块
             if (estimated >= ctx.maxSize) {
-                flushStructural(ctx.title, ctx.content, ctx.currentImages, ctx.chunks, ctx.titlePath, ctx.maxSize);
+                flushStructural(ctx, ctx.maxSize);
             } else if (estimated >= ctx.boundaryThreshold) {
                 flushChunk(ctx.title, ctx.content, ctx.currentImages, ctx.chunks, ctx.titlePath);
             }
@@ -292,13 +291,13 @@ public class DocxParser implements DocumentParser {
      * 结构模式超长块硬切：内容 ≤maxSize 单块；超长按段落/句边界拆成多块（单块 ≤maxSize，预留路径前缀工作区），
      * 图片 URL 按各段 [图片] 占位出现顺序切片对应
      */
-    private void flushStructural(String title, StringBuilder content,
-                                 List<DocxSavedImage> currentImages, List<Chunk> chunks,
-                                 String titlePath, int maxSize) {
+    private void flushStructural(ParseContext ctx, int maxSize) {
+        StringBuilder content = ctx.content;
+        List<DocxSavedImage> currentImages = ctx.currentImages;
         if (content.length() == 0 && currentImages.isEmpty()){ return; }
         String resolved = imageHandler.resolveImagePlaceholders(content.toString(), currentImages);
         if (resolved.length() <= maxSize) {
-            chunks.add(new Chunk(title, resolved, imageUrls(currentImages), titlePath));
+            ctx.chunks.add(new Chunk(ctx.title, resolved, imageUrls(currentImages), ctx.titlePath));
         } else {
             // 路径不入正文，切分预算无需再为前缀留空间
             int splitMax = Math.max(200, maxSize);
@@ -309,7 +308,7 @@ public class DocxParser implements DocumentParser {
                 for (int i = 0; i < countOccurrences(seg, "[图片") && imgIdx < urls.size(); i++) {
                     segUrls.add(urls.get(imgIdx++));
                 }
-                chunks.add(new Chunk(title, seg, segUrls, titlePath));
+                ctx.chunks.add(new Chunk(ctx.title, seg, segUrls, ctx.titlePath));
             }
         }
         content.setLength(0);

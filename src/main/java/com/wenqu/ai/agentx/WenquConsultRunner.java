@@ -126,9 +126,10 @@ class WenquConsultRunner {
         if (branchTurnRunner == null) {
             return null;
         }
-        return branchRuntime.branchRunner(branchTurnRunner, cmd.getSessionId(), t.turnId(),
+        return branchRuntime.branchRunner(new SubAgentBranchRuntime.BranchSpec(
+                branchTurnRunner, cmd.getSessionId(), t.turnId(),
                 cmd.getUserId(), cmd.isGuestMode(), cmd.isApiKey(), t.channel().emitter(),
                 t.policy() == null ? null : t.policy().approvalMode(), cmd.getSource(),
-                intoText);
+                intoText));
     }
 }

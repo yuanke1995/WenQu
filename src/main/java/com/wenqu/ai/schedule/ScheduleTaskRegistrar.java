@@ -70,10 +70,11 @@ class ScheduleTaskRegistrar {
         // 临时件：聊天图片（data/images/chat）、聊天附件（chat-uploads）、工具大输出外溢原文
         //（「查看完整输出」读回的副本）、调度执行日志、聊天档宿主临时目录。
         // 多留几天只占磁盘、删早了也能忍——五类同属临时件档，共用同一个保留期键。
-        registry.register("临时件清理", "删除超过 cleanup.tempFileRetentionDays 的聊天图片/附件、工具外溢原文、调度执行日志与聊天档临时目录（≤0 = 不清理）",
+        registry.register(new TaskDef(
+                "临时件清理", "删除超过 cleanup.tempFileRetentionDays 的聊天图片/附件、工具外溢原文、调度执行日志与聊天档临时目录（≤0 = 不清理）",
                 "cleanup.intervalMs",
                 this::cleanupIntervalMs,
-                () -> false,
+                () -> false),
                 () -> {
                     int days = tempFileRetentionDays();
                     if (days <= 0){ return; }// ≤0 = 不清理（负值传给按时间戳比的清理方法会变成「全删」）// ≤0 = 不清理（负值传给按时间戳比的清理方法会变成「全删」）
@@ -94,11 +95,11 @@ class ScheduleTaskRegistrar {
         //（挂起审批的 run 排除）、巡检历史报告、定时任务执行记录（每任务另保最近 100 条，结果会话不删）。
         // 多数项走 cleanup.recordRetentionDays；巡检报告与定时执行记录各走自己的保留期键，
         // 所以这里不按 record 的 ≤0 短路整组——「永久保留过程记录」不该顺带停掉另外两项。
-        registry.register("过程记录清理", "删除超过保留期的会话/消息/停用分享、访客会话、会话事件账本、站内通知、工作流运行记录、"
+        registry.register(new TaskDef("过程记录清理", "删除超过保留期的会话/消息/停用分享、访客会话、会话事件账本、站内通知、工作流运行记录、"
                         + "巡检报告与定时任务执行记录（cleanup.recordRetentionDays 为主，巡检与定时执行记录各走自己的保留期键）",
                 "cleanup.intervalMs",
                 this::cleanupIntervalMs,
-                () -> false,
+                () -> false),
                 () -> {
                     int days = recordRetentionDays();
                     int opsDays = configService.getInt("ops.checkupRetentionDays",
@@ -123,11 +124,11 @@ class ScheduleTaskRegistrar {
         // 用户资产：产物（按用户归属持久化）与框架会话事件日志归档（按会话摊在磁盘上的份份 JSONL），
         // 外加换代搬走的旧代次（rotated/ 下，随「会话数 × 换代次数」增长，比归档涨得更快）。
         // 归档与产物删了用户真的找不回来，所以归最长的一档；旧代次属过程记录档，各自 ≤0 = 不清理。
-        registry.register("用户资产清理", "删除超过保留期的产物、会话日志归档文件与换代搬走的旧日志目录（产物/归档 cleanup.assetRetentionDays、"
+        registry.register(new TaskDef("用户资产清理", "删除超过保留期的产物、会话日志归档文件与换代搬走的旧日志目录（产物/归档 cleanup.assetRetentionDays、"
                         + "旧代次 cleanup.recordRetentionDays，≤0 = 不清理）",
                 "cleanup.intervalMs",
                 this::cleanupIntervalMs,
-                () -> false,
+                () -> false),
                 () -> {
                     Map<String, IntSupplier> steps = new LinkedHashMap<>();
                     steps.put("产物", () -> cleanup.artifactService.cleanupExpired(assetRetentionDays()));
@@ -141,10 +142,10 @@ class ScheduleTaskRegistrar {
 
         // 合规留存：审计事件固定 365 天、市场安装流水固定 180 天——口径由制度定，不与三档共用旋钮。
         // 合规要的是「留够」而不是「永不清」，清理动作固定跑：不跑就等于表无限长，最后没人敢查。
-        registry.register("合规留存清理", "删除超过固定保留期的统一审计事件（365 天）与市场安装流水（180 天），口径固定不做成参数",
+        registry.register(new TaskDef("合规留存清理", "删除超过固定保留期的统一审计事件（365 天）与市场安装流水（180 天），口径固定不做成参数",
                 "cleanup.intervalMs",
                 this::cleanupIntervalMs,
-                () -> false,
+                () -> false),
                 () -> {
                     Map<String, IntSupplier> steps = new LinkedHashMap<>();
                     steps.put("审计事件", cleanup.auditService::purgeExpired);
@@ -159,50 +160,52 @@ class ScheduleTaskRegistrar {
     private void registerScheduledCheckTasks(ScheduleTaskRegistry registry) {
         // 系统巡检：后台按配置节拍跑一次（逐租户绑定，登录安全态势才看得到各租户的锁定账号）。
         // 报告落库后，趋势、历史与 fail 告警都从这里长出来；手动「立即巡检」不受这个间隔影响。
-        registry.register("系统巡检", "按配置节拍对运行状态做一次全面体检，报告落库；fail 时给管理员发站内通知（间隔 ops.checkupIntervalMs，≤0=暂停自动巡检）",
+        registry.register(new TaskDef(
+                "系统巡检", "按配置节拍对运行状态做一次全面体检，报告落库；fail 时给管理员发站内通知（间隔 ops.checkupIntervalMs，≤0=暂停自动巡检）",
                 "ops.checkupIntervalMs",
                 () -> configService.getInt("ops.checkupIntervalMs", ConfigDefaults.OPS_CHECKUP_INTERVAL_MS),
-                () -> false,
+                () -> false),
                 () -> cleanup.opsCheckupService.runScheduled());
 
         // 检索质量自动体检：按线上参数跑评估集并与上期对比（间隔 eval.autoIntervalMs，默认每日；≤0 停用）。
         // 评估集为空自动跳过并记录（生成评估集后无需重启即生效）；下滑结论落在 eval.lastReport 供看板红绿灯
-        registry.register("检索评估自动体检", "按线上参数跑检索评估集并与上期对比，结论落 eval.lastReport 供看板红绿灯（评估集为空自动跳过）",
+        registry.register(new TaskDef("检索评估自动体检", "按线上参数跑检索评估集并与上期对比，结论落 eval.lastReport 供看板红绿灯（评估集为空自动跳过）",
                 "eval.autoIntervalMs",
                 () -> configService.getInt("eval.autoIntervalMs", 86_400_000),
-                () -> false,
+                () -> false),
                 () -> ops.retrievalEvalRunService.runScheduledCheck());
 
         // 检索评估标签治理：月度扫描失效 gold / 弱监督未确认 / 无答案误答（间隔 eval.governanceIntervalMs，≤0=暂停）。
         // 只发现不自动改标签——自动改标签会把评估尺子本身改坏；结果落 c_ai_retrieval_eval_governance 供质量页处理。
-        registry.register("检索评估标签治理", "月度扫描失效 gold、弱监督未确认、无答案误答，结果落标签治理清单（间隔 eval.governanceIntervalMs，≤0=暂停）",
+        registry.register(new TaskDef(
+                "检索评估标签治理", "月度扫描失效 gold、弱监督未确认、无答案误答，结果落标签治理清单（间隔 eval.governanceIntervalMs，≤0=暂停）",
                 "eval.governanceIntervalMs",
                 () -> configService.getLong("eval.governanceIntervalMs", 2_592_000_000L),
-                () -> false,
+                () -> false),
                 () -> ops.retrievalEvalGovernanceService.scan(null, "scheduler"));
 
         // 数据看板阈值告警：无命中率 / 满意率越过阈值时给管理员发站内通知（同类未读合并，不刷屏）。
         // 间隔可配（dashboard.alertIntervalMs，默认 6 小时；≤0=暂停），阈值见 dashboard.noHitAlertRate / likeAlertRate
-        registry.register("数据看板阈值告警", "近 7 天无命中率或满意率越过阈值时给管理员发站内通知（间隔 dashboard.alertIntervalMs，≤0=暂停）",
+        registry.register(new TaskDef("数据看板阈值告警", "近 7 天无命中率或满意率越过阈值时给管理员发站内通知（间隔 dashboard.alertIntervalMs，≤0=暂停）",
                 "dashboard.alertIntervalMs",
                 () -> configService.getInt("dashboard.alertIntervalMs", ConfigDefaults.DASHBOARD_ALERT_INTERVAL_MS),
-                () -> false,
+                () -> false),
                 () -> ops.dashboardService.checkAlertsAndNotify());
         // 数据看板周报：每周一一份「健康度 + 待办」摘要。任务按日检查、只在周一且当天未发时发送，
         // 避免「重启后周期漂移」把周报发到周三；间隔 dashboard.weeklyReportIntervalMs（≤0=暂停）
-        registry.register("数据看板周报", "每周一给管理员发一份健康度与待办闭环摘要（每天检查一次；dashboard.weeklyReportIntervalMs≤0=暂停）",
+        registry.register(new TaskDef("数据看板周报", "每周一给管理员发一份健康度与待办闭环摘要（每天检查一次；dashboard.weeklyReportIntervalMs≤0=暂停）",
                 "dashboard.weeklyReportIntervalMs",
                 () -> configService.getInt("dashboard.weeklyReportIntervalMs",
                         ConfigDefaults.DASHBOARD_WEEKLY_INTERVAL_MS),
-                () -> true,   // 启动即检查一次：周一重启也能补上当天周报
+                () -> true),   // 启动即检查一次：周一重启也能补上当天周报
                 () -> ops.dashboardService.sendWeeklyReportIfDue());
         // 配置缓存兜底刷新：Redis 订阅断线期间错过的变更由周期全量重读补齐（内置节拍 5 分钟）。
         // 不做成参数：正常路径走广播即时生效，这个补偿轮没有「调快一点」的收益，暂停它只在订阅
         // 恰好断线时才有代价——把它做成可暂停的旋钮，等于给运维留一个能安静关掉自愈的开关。
-        registry.register("配置缓存兜底刷新", "Redis 订阅断线期间错过的配置变更由周期全量重读补齐（内置节拍 5 分钟，不可暂停）",
+        registry.register(new TaskDef("配置缓存兜底刷新", "Redis 订阅断线期间错过的配置变更由周期全量重读补齐（内置节拍 5 分钟，不可暂停）",
                 null,   // 内置节拍：不做成参数（下面是它真正的家）
                 () -> CONFIG_RELOAD_INTERVAL_MS,
-                () -> false,
+                () -> false),
                 () -> configService.reload());
     }
 
@@ -210,10 +213,10 @@ class ScheduleTaskRegistrar {
         // 定时执行智能体：扫描到期的用户任务并派发（内置节拍 30s）。
         // 任务体只做"扫描 + 投递到线程池"，实际执行在别的池线程里跑，所以不会被几十秒的长任务拖住。
         // 返回本轮派发数——空跑（无到期任务）不落执行日志。
-        registry.registerWork("定时智能体任务", "扫描到期的用户定时任务并派发执行",
+        registry.registerWork(new TaskDef("定时智能体任务", "扫描到期的用户定时任务并派发执行",
                 null,   // 内置节拍：不做成参数（下面是它真正的家）
                 () -> SCHEDULED_SCAN_INTERVAL_MS,
-                () -> false,
+                () -> false),
                 () -> cleanup.scheduledJobService.tick());
     }
 
@@ -233,10 +236,10 @@ class ScheduleTaskRegistrar {
         // 网页源定时刷新：扫描到期且开启自动刷新的 url 文档，重新抓网+同名替换重建（内置节拍 60s）。
         // 复用 importFromUrl 全套入库链路，next_refresh_at 推进保证单实例不重复触发；刷新失败 fail-loud 不中断其他文档。
         // 返回本轮处理数（含刷失败的文档，逐文档失败不使任务行变红）：空跑（无到期文档）不落执行日志。
-        registry.registerWork("网页源定时刷新", "扫描到期且开启自动刷新的 url 文档，重新抓网+同名替换重建",
+        registry.registerWork(new TaskDef("网页源定时刷新", "扫描到期且开启自动刷新的 url 文档，重新抓网+同名替换重建",
                 null,   // 内置节拍：不做成参数（下面是它真正的家）
                 () -> WEB_REFRESH_SCAN_INTERVAL_MS,
-                () -> false,
+                () -> false),
                 () -> ops.documentService.refreshDueWebSources());
     }
 
@@ -248,10 +251,10 @@ class ScheduleTaskRegistrar {
         // 一个空容器再多占一整天。这里同样不做成参数（内置节拍、defaults-only），界面本来就改不动。
         // provider 不可达/未配置 token 时 releaseIdle 内部按失败计数并摘除缓存条目，不会拖垮节拍线程。
         // 返回实际回收数：无事可收不落执行日志。
-        registry.registerWork("沙盒空闲回收", "回收空闲超过 sandbox.idleReleaseMinutes 的会话沙盒容器（0=不回收）",
+        registry.registerWork(new TaskDef("沙盒空闲回收", "回收空闲超过 sandbox.idleReleaseMinutes 的会话沙盒容器（0=不回收）",
                 null,   // 内置节拍：不做成参数
                 () -> ConfigDefaults.SANDBOX_CLEANUP_INTERVAL_MS,
-                () -> false,
+                () -> false),
                 () -> cleanup.sandboxService.releaseIdle());
 
         // 聊天档宿主临时目录的过期清理随「临时件清理」组执行（聊天档不建容器，但每会话仍落一个
@@ -297,27 +300,27 @@ null,
         // 工作流定时触发：扫描到期的启用定时工作流，派发已发布版本运行（内置节拍 30s；停用请下线工作流本身的定时设置）。
         // 与定时智能体任务同一范式：先推进 next_run_at 再异步派发，防同轮重复触发；只跑已发布版本，失败自动重试 1 次。
         // 返回本轮派发数：空跑（无到期工作流）不落执行日志。
-        registry.registerWork("工作流定时触发", "扫描到期的定时工作流并派发已发布版本运行（定时只跑已发布版本）",
+        registry.registerWork(new TaskDef("工作流定时触发", "扫描到期的定时工作流并派发已发布版本运行（定时只跑已发布版本）",
                 null,   // 内置节拍：不做成参数（下面是它真正的家）
                 () -> WF_SCHEDULE_SCAN_INTERVAL_MS,
-                () -> false,
+                () -> false),
                 () -> cleanup.workflowService.tickSchedules());
 
         // 智能体轮终 webhook 重试：扫描到期的 pending 投递行补发（固定 60s 间隔、共 4 次，
         // 耗尽置 exhausted 并通知智能体主人）。每次出站先落行再发，进程死在投递中途也由这里补发
         // ——至少一次语义的兜底半边（首发半边在 AgentWebhookService.deliver）。
-        registry.registerWork("智能体回调重试", "扫描到期的轮终 webhook 投递行并按固定间隔补发，耗尽后通知归属人",
+        registry.registerWork(new TaskDef("智能体回调重试", "扫描到期的轮终 webhook 投递行并按固定间隔补发，耗尽后通知归属人",
                 null,   // 内置节拍：不做成参数（重试次数与间隔在 AgentWebhookService.RETRY_MAX / RETRY_INTERVAL_MS）
                 () -> 60_000,
-                () -> false,
+                () -> false),
                 () -> ops.agentWebhookService.sweepRetry());
 
         // Trace 线上采样：差评必采 + 无引用/随机按配置数量入池（间隔 trace.samplingIntervalMs，默认每日；≤0 暂停）。
         // uk_qalog 唯一键兜底幂等，重复触发不产生重复样本
-        registry.register("Trace 线上采样", "线上对话按规则入采样池（差评必采 + 无引用/随机），供标注回流评测集",
+        registry.register(new TaskDef("Trace 线上采样", "线上对话按规则入采样池（差评必采 + 无引用/随机），供标注回流评测集",
                 "trace.samplingIntervalMs",
                 () -> configService.getInt("trace.samplingIntervalMs", 86_400_000),
-                () -> false,
+                () -> false),
                 () -> ops.traceService.sampleDaily());
     }
 

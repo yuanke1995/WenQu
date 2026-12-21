@@ -48,11 +48,13 @@ public class RbacPresetRoleSeeder {
                 "content-safety:manage", "manual:sync", "retrieval-debug:run",
                 // 会话治理与公告定向要读成员/部门/角色；只读权限，不含任何成员写操作
                 "user:read", "department:read", "role:read");
-        seedPresetRole("readonly-admin", "只读管理员", "内置：全部页面可见，全部动作只读（写类端点 403）",
-                readonlyPerms, validMenuIds, validMenuIds);
-        seedPresetRole("ops-admin", "运维管理员", "内置：运维域（巡检/追踪/审计/统计/索引维护），不碰业务配置",
+        seedPresetRole(new Preset("readonly-admin", "只读管理员",
+                "内置：全部页面可见，全部动作只读（写类端点 403）", readonlyPerms, validMenuIds),
+                validMenuIds);
+        seedPresetRole(new Preset("ops-admin", "运维管理员",
+                "内置：运维域（巡检/追踪/审计/统计/索引维护），不碰业务配置",
                 opsPerms, Set.of("menu-settings", "menu-audit-events", "menu-stats",
-                        "menu-evaluation", "menu-security"), validMenuIds);
+                        "menu-evaluation", "menu-security")), validMenuIds);
     }
 
     /** 全部「只读型」授权点：名下端点全为 GET/ALL，或个人资产 self: 点 */
@@ -79,23 +81,29 @@ public class RbacPresetRoleSeeder {
         return true;
     }
 
+    /** 单个受限管理员预设的角色元数据、授权点与菜单绑定。 */
+    private record Preset(String code, String name, String desc, List<String> perms,
+                          Set<String> wantedMenus) {
+    }
+
     /** 单个受限管理员预设：角色缺失才建（幂等），建完绑菜单（限定在现存菜单内）与授权点 */
-    private void seedPresetRole(String code, String name, String desc, List<String> perms,
-                                Set<String> wantedMenus, Set<String> validMenuIds) {
+    private void seedPresetRole(Preset preset, Set<String> validMenuIds) {
+        String code = preset.code();
         // 同上：显式 (tenant_id, code) 查缺，防平台视图下的全局可见性误判
         Role presetExist = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
                 .eq(Role::getCode, code).apply("tenant_id = {0}", TenantContext.current()));
         if (presetExist != null){ return; }
-        insertRole(code, name, desc, 0);
+        insertRole(code, preset.name(), preset.desc(), 0);
         int pm = 0, pp = 0;
+        Set<String> wantedMenus = preset.wantedMenus();
         if (wantedMenus != null) {
             for (String mid : wantedMenus) {
                 if (validMenuIds != null && !validMenuIds.contains(mid)){ continue; }// 预设菜单已退役则跳过// 预设菜单已退役则跳过
                 pm += roleMenuMapper.bind(code, mid);
             }
         }
-        if (perms != null) {
-            for (String perm : perms) {
+        if (preset.perms() != null) {
+            for (String perm : preset.perms()) {
                 pp += rolePermissionMapper.bindAllow(code, perm);
             }
         }

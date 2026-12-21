@@ -35,7 +35,13 @@ final class ProvisionerSandboxFileEditor {
         if (countError != null) {
             return new ProvisionerSandboxBackend.EditResult(countError, null, null);
         }
-        return applyReplacement(backend, normalized, filePath, oldString, newString, replaceAll, count);
+        return applyReplacement(backend,
+                new Replacement(normalized, filePath, oldString, newString, replaceAll, count));
+    }
+
+    /** 替换落位所需的路径与替换参数。 */
+    private record Replacement(String normalized, String filePath, String oldString,
+                               String newString, boolean replaceAll, int count) {
     }
 
     private static String occurrenceError(int count, String oldString, boolean replaceAll) {
@@ -50,22 +56,22 @@ final class ProvisionerSandboxFileEditor {
     }
 
     private static ProvisionerSandboxBackend.EditResult applyReplacement(
-            ProvisionerSandboxBackend backend, String normalized, String filePath,
-            String oldString, String newString, boolean replaceAll, int count) {
-        String replaceMode = replaceAll ? "ALL" : "FIRST";
+            ProvisionerSandboxBackend backend, Replacement r) {
+        String replaceMode = r.replaceAll() ? "ALL" : "FIRST";
         try {
             SandboxRuntimeClient client = backend.getClient();
             SandboxRuntimeClient.SandboxWriteResult result = client.strReplaceEditor(
-                    "str_replace", normalized, oldString, newString, replaceMode);
+                    "str_replace", r.normalized(), r.oldString(), r.newString(), replaceMode);
             if (!result.success()) {
                 return new ProvisionerSandboxBackend.EditResult(
-                        result.message() != null ? result.message() : "Error editing file '" + filePath + "'",
+                        result.message() != null ? result.message()
+                                : "Error editing file '" + r.filePath() + "'",
                         null, null);
             }
         } catch (RuntimeException exc) {
             return new ProvisionerSandboxBackend.EditResult("Error editing file: " + exc, null, null);
         }
-        return new ProvisionerSandboxBackend.EditResult(null, normalized, replaceAll ? count : 1);
+        return new ProvisionerSandboxBackend.EditResult(null, r.normalized(), r.replaceAll() ? r.count() : 1);
     }
 
     private static int countOccurrences(String text, String needle) {

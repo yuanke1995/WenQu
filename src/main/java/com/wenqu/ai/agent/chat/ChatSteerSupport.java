@@ -73,10 +73,10 @@ final class ChatSteerSupport {
                 .build());
     }
 
-    void recordReceipt(String turnId, String receiptId, String messageId, String capped,
+    void recordReceipt(ChatRunRuntime.SteerOutcome outcome, String capped,
                        List<String> imageUrls, List<Map<String, Object>> attMetas) {
-        SteerReceipts.add(turnId, new SteerReceipts.SteerAck(receiptId, capped, messageId,
-                imageUrls == null ? List.of() : imageUrls, attMetas));
+        SteerReceipts.add(outcome.turnId(), new SteerReceipts.SteerAck(outcome.receiptId(), capped,
+                outcome.messageId(), imageUrls == null ? List.of() : imageUrls, attMetas));
     }
 
 }

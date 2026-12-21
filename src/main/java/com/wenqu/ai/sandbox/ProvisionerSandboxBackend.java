@@ -253,14 +253,17 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return ProvisionerSandboxProvider.sandboxIdForThread(threadId, uid);
     }
 
+    private ProvisionerSandboxClientFactory.ConnectionSpec connectionSpec() {
+        return new ProvisionerSandboxClientFactory.ConnectionSpec(overrideConnection, provider,
+                threadId, uid, createIfMissing, inheritEnv, workdirPath);
+    }
+
     SandboxConnection getConnection() {
-        return ProvisionerSandboxClientFactory.getConnection(overrideConnection, provider, threadId, uid,
-                createIfMissing, inheritEnv, workdirPath);
+        return ProvisionerSandboxClientFactory.getConnection(connectionSpec());
     }
 
     SandboxRuntimeClient getClient() {
-        return ProvisionerSandboxClientFactory.getClient(overrideClient, overrideConnection, provider,
-                threadId, uid, createIfMissing, inheritEnv, workdirPath, commandTimeoutSeconds);
+        return ProvisionerSandboxClientFactory.getClient(overrideClient, connectionSpec(), commandTimeoutSeconds);
     }
 
     /** 构造沙盒 runtime 远程 client（对应 _build_client / _build_async_client）。 */

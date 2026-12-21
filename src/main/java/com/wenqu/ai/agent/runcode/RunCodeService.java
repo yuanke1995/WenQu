@@ -76,8 +76,8 @@ public class RunCodeService {
         String dir = workDir() + "/" + runId;
         String token = tokens.issue(bridge.sessionId(), bridge.turnId(), bridge.userId(), bridge, ttlMs);
         try {
-            return executeRun(bridge, backend, script, lang, outputSink, base, token,
-                    maxCalls, maxParallel, runId, timeoutSeconds, dir);
+            return executeRun(new RunSpec(bridge, backend, script, lang, outputSink, base, token,
+                    maxCalls, maxParallel, runId, timeoutSeconds, dir));
         } catch (Exception e) {
             log.warn("[P3B] run_code 执行异常 run={}: {}", runId, e.toString());
             return Outcome.text("run_code 执行失败："
@@ -106,24 +106,31 @@ public class RunCodeService {
                 + "脚本里的子调用连不到平台。请改用已有的工具逐步完成，或让管理员补这一项。");
     }
 
-    private Outcome executeRun(RunCodeBridge bridge, ProvisionerSandboxBackend backend, String script,
-                               ToolStubRenderer.Lang lang, Consumer<String> outputSink,
-                               String base, String token, int maxCalls, int maxParallel,
-                               String runId, int timeoutSeconds, String dir) {
+    /** 一次脚本运行所需的整轮参数（凭据、限额与工作目录）。 */
+    private record RunSpec(RunCodeBridge bridge, ProvisionerSandboxBackend backend, String script,
+                           ToolStubRenderer.Lang lang, Consumer<String> outputSink, String base,
+                           String token, int maxCalls, int maxParallel, String runId,
+                           int timeoutSeconds, String dir) {
+    }
+
+    private Outcome executeRun(RunSpec spec) {
+        RunCodeBridge bridge = spec.bridge();
         ToolStubRenderer.RenderInput stubInput = new ToolStubRenderer.RenderInput(
-                bridge.callableSpecs(), base, token, maxCalls, maxParallel, bridge.subCallTimeoutMs());
-        String stub = renderStub(lang, stubInput);
-        Outcome writeError = writeStubAndScript(backend, dir, lang, stub, script);
+                bridge.callableSpecs(), spec.base(), spec.token(), spec.maxCalls(), spec.maxParallel(),
+                bridge.subCallTimeoutMs());
+        String stub = renderStub(spec.lang(), stubInput);
+        Outcome writeError = writeStubAndScript(spec.backend(), spec.dir(), spec.lang(), stub, spec.script());
         if (writeError != null) { return writeError; }
-        String command = "cd " + dir + " && " + lang.command();
+        String command = "cd " + spec.dir() + " && " + spec.lang().command();
         long t0 = System.currentTimeMillis();
-        ProvisionerSandboxBackend.ExecuteResponse resp = executeCommand(backend, command, timeoutSeconds, outputSink);
+        ProvisionerSandboxBackend.ExecuteResponse resp =
+                executeCommand(spec.backend(), command, spec.timeoutSeconds(), spec.outputSink());
         long ms = System.currentTimeMillis() - t0;
         boolean timedOut = !resp.infraError && resp.exitCode == null;
-        String out = buildOutputText(resp, lang, ms, bridge, maxCalls, timedOut);
-        logRunResult(resp, runId, bridge, ms);
+        String out = buildOutputText(resp, spec, ms, timedOut);
+        logRunResult(resp, spec.runId(), bridge, ms);
         return new Outcome(out, resp.exitCode, resp.infraError, timedOut,
-                ms, bridge.callsUsed(), maxCalls, resp.truncated);
+                ms, bridge.callsUsed(), spec.maxCalls(), resp.truncated);
     }
 
     private String renderStub(ToolStubRenderer.Lang lang, ToolStubRenderer.RenderInput stubInput) {
@@ -153,17 +160,16 @@ public class RunCodeService {
     }
 
     private static String buildOutputText(ProvisionerSandboxBackend.ExecuteResponse resp,
-                                          ToolStubRenderer.Lang lang, long ms, RunCodeBridge bridge,
-                                          int maxCalls, boolean timedOut) {
+                                          RunSpec spec, long ms, boolean timedOut) {
         StringBuilder out = new StringBuilder();
         appendStatusHeader(out, resp);
         // 「没拿到退出码」只有两种可能：沙盒压根没通，或追踪到点放弃、命令还在容器里跑。
         // 这两种情况要作为字段交给卡片，而不是只写进给模型的中文句子——否则工具记录会落成绿色成功态。
-        appendStdout(out, resp, lang);
+        appendStdout(out, resp, spec.lang());
         if (resp.truncated) { out.append("\n…（输出过长已截断）"); }
         if (timedOut) { out.append("\n…（追踪超时，命令可能仍在沙盒里跑）"); }
-        out.append("\n[运行 ] 耗时 ").append(ms).append("ms，子调用 ").append(bridge.callsUsed())
-                .append("/").append(maxCalls).append(" 次");
+        out.append("\n[运行 ] 耗时 ").append(ms).append("ms，子调用 ").append(spec.bridge().callsUsed())
+                .append("/").append(spec.maxCalls()).append(" 次");
         return out.toString();
     }
 

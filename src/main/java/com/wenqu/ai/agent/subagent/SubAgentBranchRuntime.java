@@ -52,34 +52,26 @@ public class SubAgentBranchRuntime {
         return (int) Math.min(600L, Math.max(60L, budget / 1000L + 60L));
     }
 
-    public BranchRunner branchRunner(TurnRunner turn, String parentSessionId, String parentTurnId, String userId,
-                                     boolean guestMode, boolean apiKey, SseEmitter parentEmitter) {
-        return branchRunner(turn, parentSessionId, parentTurnId, userId, guestMode, apiKey, parentEmitter, null, null);
-    }
-
     /**
-     * 带父轮审批档位与来源的版本：{@code inheritedApprovalMode} 供子轮「未显式设置才继承」，
-     * {@code source} 让子轮沿用父轮发起方身份（无观众链路 fail-closed 的判据）。
-     */
-    public BranchRunner branchRunner(TurnRunner turn, String parentSessionId, String parentTurnId, String userId,
-                                     boolean guestMode, boolean apiKey, SseEmitter parentEmitter,
-                                     String inheritedApprovalMode, String source) {
-        return branchRunner(turn, parentSessionId, parentTurnId, userId, guestMode, apiKey, parentEmitter,
-                inheritedApprovalMode, source, null);
-    }
-
-    /**
-     * 带「子轮正文上翻」入口的版本。
+     * 派一支分支所需的父轮上下文。
      *
-     * @param intoText 子会话 id → 订阅其直播帧（父轮卡片据此刻画出这一支正在写的正文）。
-     *                 返回的是取消订阅句柄；null=不订阅（本轮不需要正文直播）
+     * @param turn          跑一整轮的入口
+     * @param inheritedApprovalMode 供子轮「未显式设置才继承」
+     * @param source        让子轮沿用父轮发起方身份（无观众链路 fail-closed 的判据）
+     * @param intoText      子会话 id → 订阅其直播帧（父轮卡片据此刻画出这一支正在写的正文）；
+     *                      返回的是取消订阅句柄；null=不订阅（本轮不需要正文直播）
      */
-    public BranchRunner branchRunner(TurnRunner turn, String parentSessionId, String parentTurnId, String userId,
-                                     boolean guestMode, boolean apiKey, SseEmitter parentEmitter,
-                                     String inheritedApprovalMode, String source,
-                                     Function<String, Runnable> intoText) {
-        return executor.create(turn, parentSessionId, parentTurnId, userId, guestMode, apiKey, parentEmitter,
-                inheritedApprovalMode, source, intoText);
+    public record BranchSpec(TurnRunner turn, String parentSessionId, String parentTurnId, String userId,
+                             boolean guestMode, boolean apiKey, SseEmitter parentEmitter,
+                             String inheritedApprovalMode, String source,
+                             Function<String, Runnable> intoText) {
+    }
+
+    /**
+     * 按父轮上下文创建分支执行器。
+     */
+    public BranchRunner branchRunner(BranchSpec spec) {
+        return executor.create(spec);
     }
 
     /** 父轮结束（正常/停止/异常）：这一轮派出去、还在跑的分支全部收口。 */

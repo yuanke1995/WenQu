@@ -76,9 +76,18 @@ public class SandboxProvisionerClient {
         }
     }
 
-    public SandboxRecord create(
-            String sandboxId, String threadId, String uid,
-            Map<String, String> env, String workdirPath, boolean inheritEnv) {
+    /** 创建沙盒的请求参数。 */
+    public record CreateRequest(String sandboxId, String threadId, String uid,
+                                Map<String, String> env, String workdirPath, boolean inheritEnv) {
+    }
+
+    public SandboxRecord create(CreateRequest req) {
+        String sandboxId = req.sandboxId();
+        String threadId = req.threadId();
+        String uid = req.uid();
+        Map<String, String> env = req.env();
+        String workdirPath = req.workdirPath();
+        boolean inheritEnv = req.inheritEnv();
         JSONObject body = new JSONObject();
         body.put("sandbox_id", sandboxId);
         body.put("thread_id", threadId);

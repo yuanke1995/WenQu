@@ -114,30 +114,34 @@ public class WebParser implements DocumentParser {
         }
         report(progress, 55, "正文提取中");
 
-        Deque<String[]> headings = new ArrayDeque<>(); // 每项 {level, text}
-        StringBuilder buf = new StringBuilder();
+        PageState state = new PageState(pageTitle, new ArrayDeque<>(), chunks, new StringBuilder());
 
         for (Element el : body.getAllElements()) { // 文档序（先序遍历）
-            processElement(el, pageTitle, headings, chunks, buf);
+            processElement(el, state);
         }
-        flush(chunks, buf, currentTitle(headings, pageTitle), titlePath(headings));
+        flush(chunks, state.buf(), currentTitle(state.headings(), state.pageTitle()),
+                titlePath(state.headings()));
         report(progress, 90, "分块完成 " + chunks.size() + " 块");
         log.info("[WebParser] {} 解析完成: {} chunks", fileName, chunks.size());
         return chunks;
     }
 
-    private void processElement(Element el, String pageTitle, Deque<String[]> headings,
-                                List<Chunk> chunks, StringBuilder buf) {
+    /** 解析过程中的页面级共享状态（标题、章节标题栈与聚合缓冲）。 */
+    private record PageState(String pageTitle, Deque<String[]> headings, List<Chunk> chunks,
+                             StringBuilder buf) {
+    }
+
+    private void processElement(Element el, PageState state) {
         String tag = el.tagName();
         if (shouldSkipTag(el, tag)) { return; }
         if (isHeadingTag(tag)) {
-            handleHeading(el, tag, pageTitle, headings, chunks, buf);
+            handleHeading(el, tag, state);
             return;
         }
         if (!LEAF_TAGS.contains(tag)){ return; }
         if (hasBlockDescendant(el)){ return; }
         if (isPageSkeleton(el)){ return; }
-        appendLeafText(el, pageTitle, headings, chunks, buf);
+        appendLeafText(el, state);
     }
 
     private static boolean shouldSkipTag(Element el, String tag) {
@@ -149,15 +153,16 @@ public class WebParser implements DocumentParser {
         return tag.length() == 2 && tag.charAt(0) == 'h' && tag.charAt(1) >= '1' && tag.charAt(1) <= '6';
     }
 
-    private void handleHeading(Element el, String tag, String pageTitle, Deque<String[]> headings,
-                               List<Chunk> chunks, StringBuilder buf) {
+    private void handleHeading(Element el, String tag, PageState state) {
+        Deque<String[]> headings = state.headings();
         String text = el.text().trim();
         if (text.isEmpty()){ return; }
         // 超长标题（超过 HEADING_MAX_TEXT 字）是注释性副标题（如法条的「（2003年…修正）」），不是章节名：
         // 拿它当块标题会盖掉真正的章节标题，标题路径也被这条长句灌满
         boolean annotation = text.length() > HEADING_MAX_TEXT;
         if (!annotation) {
-            flush(chunks, buf, currentTitle(headings, pageTitle), titlePath(headings));
+            flush(state.chunks(), state.buf(), currentTitle(headings, state.pageTitle()),
+                    titlePath(headings));
             int level = tag.charAt(1) - '0';
             while (!headings.isEmpty()
                 && Integer.parseInt(headings.peekLast()[0]) >= level){ headings.removeLast(); }
@@ -165,18 +170,18 @@ public class WebParser implements DocumentParser {
         }
     }
 
-    private void appendLeafText(Element el, String pageTitle, Deque<String[]> headings,
-                                List<Chunk> chunks, StringBuilder buf) {
+    private void appendLeafText(Element el, PageState state) {
         String text = extractText(el);
         if (text.isEmpty()){ return; }
         // 逐行入缓冲：<br> 换行保留下来，段落边界不丢（否则整页正文粘成一行，切分在句子中间断）
         for (String line : text.split("\n")) {
             String t = line.trim();
             if (t.isEmpty()){ continue; }
-            buf.append(t).append('\n');
+            state.buf().append(t).append('\n');
         }
-        if (buf.length() >= maxChunkSize()) {
-            flush(chunks, buf, currentTitle(headings, pageTitle), titlePath(headings));
+        if (state.buf().length() >= maxChunkSize()) {
+            flush(state.chunks(), state.buf(), currentTitle(state.headings(), state.pageTitle()),
+                    titlePath(state.headings()));
         }
     }
 

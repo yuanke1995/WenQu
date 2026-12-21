@@ -70,12 +70,17 @@ public class DocxImageHandler {
         return imageFiles.describeImageUrl(url);
     }
 
+    /** 单张图片处理所需的文档级上下文（去重缓存、计数与进度上报共用）。 */
+    record PictureContext(String docId, List<DocxSavedImage> currentImages,
+                          Map<Long, DocxSavedImage> imageCache, int[] imageCount,
+                          DocxImageProgress imageProgress) {
+    }
+
     /**
      * 处理单张图片：类型过滤 → 数量上限 → 去重 → 压缩保存 → 异步并发生成描述
      */
-    void handlePicture(XWPFPictureData data, String docId, List<DocxSavedImage> currentImages,
-                       Map<Long, DocxSavedImage> imageCache, int[] imageCount,
-                       DocxImageProgress imageProgress) {
+    void handlePicture(XWPFPictureData data, PictureContext ctx) {
+        String docId = ctx.docId();
         String ext = data.suggestFileExtension().toLowerCase();
         if (!isAllowedExt(ext)) {
             // fail-loud：跳过的图不静默（计数入终态 desc；EMF/WMF/PICT 矢量图不支持，属设计内但需可见）
@@ -83,15 +88,15 @@ public class DocxImageHandler {
             log.debug("跳过不支持的图片类型: {}", ext);
             return;
         }
-        if (exceedsMaxImages(docId, imageCount)){ return; }
+        if (exceedsMaxImages(docId, ctx.imageCount())){ return; }
 
         long checksum = data.getChecksum();
-        DocxSavedImage saved = imageCache.get(checksum);
+        DocxSavedImage saved = ctx.imageCache().get(checksum);
         if (saved == null) {
-            saved = createSavedImage(data, ext, docId, checksum, imageCache, imageCount, imageProgress);
+            saved = createSavedImage(data, ext, checksum, ctx);
             if (saved == null){ return; }
         }
-        currentImages.add(saved);
+        ctx.currentImages().add(saved);
     }
 
     /** 数量上限截断判定：达到上限只 warn 一次并记截断计数。 */
@@ -110,15 +115,15 @@ public class DocxImageHandler {
     }
 
     /** 新图片：压缩落盘、提交异步描述并写入缓存；中断/落盘失败返回 null。 */
-    private DocxSavedImage createSavedImage(XWPFPictureData data, String ext, String docId, long checksum,
-                                            Map<Long, DocxSavedImage> imageCache, int[] imageCount,
-                                            DocxImageProgress imageProgress) {
+    private DocxSavedImage createSavedImage(XWPFPictureData data, String ext, long checksum,
+                                            PictureContext ctx) {
+        String docId = ctx.docId();
         try {
             var payload = imageFiles.prepare(data.getData(), ext, docId);
-            var descFuture = vision.describe(payload.bytes(), payload.ext(), docId, imageProgress);
+            var descFuture = vision.describe(payload.bytes(), payload.ext(), docId, ctx.imageProgress());
             DocxSavedImage saved = new DocxSavedImage(payload.url(), descFuture);
-            imageCache.put(checksum, saved);
-            imageCount[0]++;
+            ctx.imageCache().put(checksum, saved);
+            ctx.imageCount()[0]++;
             return saved;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

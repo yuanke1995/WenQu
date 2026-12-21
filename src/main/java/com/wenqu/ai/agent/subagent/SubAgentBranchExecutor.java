@@ -9,10 +9,8 @@ import com.wenqu.ai.service.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * 子智能体分支的单支运行编排：跑子轮、帧采集、超时收口、回报组装与落账。
@@ -32,20 +30,12 @@ public class SubAgentBranchExecutor {
     private final SubAgentBranchResultSupport resultSupport;
     private final SubAgentBranchLiveBridge liveBridge;
 
-    /** 单次分支运行需要的父轮上下文。 */
-    private record RunParams(SubAgentBranchRuntime.TurnRunner turn, String parentSessionId, String parentTurnId,
-                             String userId, boolean guestMode, boolean apiKey, SseEmitter parentEmitter,
-                             String inheritedApprovalMode, String source,
-                             Function<String, Runnable> intoText) {
+    BranchRunner create(SubAgentBranchRuntime.BranchSpec params) {
+        return req -> run(req, params);
     }
 
-    BranchRunner create(SubAgentBranchRuntime.TurnRunner turn, String parentSessionId, String parentTurnId,
-                        String userId, boolean guestMode, boolean apiKey, SseEmitter parentEmitter,
-                        String inheritedApprovalMode, String source,
-                        Function<String, Runnable> intoText) {
-        RunParams params = new RunParams(turn, parentSessionId, parentTurnId, userId, guestMode, apiKey,
-                parentEmitter, inheritedApprovalMode, source, intoText);
-        return req -> run(req, params);
+    /** 完成回报构建所需的请求、父轮上下文与子会话身份。 */
+    private record DoneContext(BranchRequest req, SubAgentBranchRuntime.BranchSpec spec, String childSession) {
     }
 
     /**
@@ -61,7 +51,7 @@ public class SubAgentBranchExecutor {
         return (int) Math.min(600L, Math.max(60L, budget / 1000L + 60L));
     }
 
-    private BranchReport run(BranchRequest req, RunParams p) {
+    private BranchReport run(BranchRequest req, SubAgentBranchRuntime.BranchSpec p) {
         long start = System.currentTimeMillis();
         CollectingSseEmitter sink = new CollectingSseEmitter();
         final int branchIndex = Math.max(0, req.branchIndex());
@@ -87,7 +77,7 @@ public class SubAgentBranchExecutor {
             if (early != null) {
                 return early;
             }
-            BranchReport rep = buildDoneReport(req, childSession, sink, capture, start, p);
+            BranchReport rep = buildDoneReport(new DoneContext(req, p, childSession), sink, capture, start);
             ledger.writeRunLedger(req, rep, capture.runFrames());
             return rep;
         } catch (Exception e) {
@@ -116,7 +106,7 @@ public class SubAgentBranchExecutor {
         }
     }
 
-    private ChatCommand buildCommand(BranchRequest req, String childSession, RunParams p) {
+    private ChatCommand buildCommand(BranchRequest req, String childSession, SubAgentBranchRuntime.BranchSpec p) {
         return ChatCommand.builder()
                 .sessionId(childSession)
                 .question(req.question())
@@ -207,14 +197,15 @@ public class SubAgentBranchExecutor {
         return settled;
     }
 
-    private BranchReport buildDoneReport(BranchRequest req, String childSession, CollectingSseEmitter sink,
-                                         SubAgentBranchCapture capture, long start, RunParams p) {
+    private BranchReport buildDoneReport(DoneContext done, CollectingSseEmitter sink,
+                                         SubAgentBranchCapture capture, long start) {
+        BranchRequest req = done.req();
         String answer = sink.answer() == null ? "" : sink.answer().strip();
         // 子轮的引用/图片表是父轮续编编号的依据（done 载荷里那份是<b>已签名</b>的展示副本，
         // 存进回报前先把签名参数剥掉，回到与主链路一致的原始 URL）
         var parsed = resultSupport.parseDone(sink.donePayload(), capture.workSteps());
         // 产物收养：子轮交付的东西归到父会话，用户在父轮里就点得到（跑完即删的临时会话留不住它）
-        var artifacts = resultSupport.adoptArtifacts(childSession, p.parentSessionId());
+        var artifacts = resultSupport.adoptArtifacts(done.childSession(), done.spec().parentSessionId());
         long ms = System.currentTimeMillis() - start;
         log.info("[SUBAGENT] 全循环分支完成 {}：正文 {}字 引用 {} 条 工具步 {} 产物 {} 个 耗时 {}ms",
                 req.describe(), answer.length(), parsed.childSources().size(), parsed.steps(),

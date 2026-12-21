@@ -290,11 +290,12 @@ public class ChatRunRuntime {
         List<Map<String, Object>> attMetas = steerSupport.attachmentMetas(atts, userId);
         String messageId = steerSupport.appendUserMessage(sessionId, capped, imageUrls, attMetas,
                 actor.turnId());
-        steerSupport.recordReceipt(actor.turnId(), receiptId, messageId, capped, imageUrls, attMetas);
+        SteerOutcome outcome = new SteerOutcome(messageId, receiptId, actor.turnId());
+        steerSupport.recordReceipt(outcome, capped, imageUrls, attMetas);
         sessionEventService.append(sessionId, actor.userId(), actor.turnId(), "steer", capped);
         log.info("[STEER] 插话已送进框架会话（下一次模型调用前生效）: session={} turn={} 字数={} 图={} 附件={} msgId={} receipt={}",
                 sessionId, actor.turnId(), capped.length(), dataUrls.size(), attMetas.size(), messageId, receiptId);
-        return new SteerOutcome(messageId, receiptId, actor.turnId());
+        return outcome;
     }
 
     /** 一条插话的送达结果：队列要用 turnId/receiptId 记状态，前端只关心 messageId。 */
@@ -459,7 +460,7 @@ public class ChatRunRuntime {
         String turnId = event.ledgerTurnId() != null ? event.ledgerTurnId()
                 : handle == null ? null : handle.turnId();
         if (event.ledger()) {
-            appendLedger(type, content, sessionId, event.ledgerUserId(), turnId, handle);
+            appendLedger(event, turnId, handle);
         }
         if ("error".equals(type) && content != null && !content.isBlank()) {
             ChatSseFrames.putError(emitter, sessionId, turnId, content);
@@ -475,11 +476,11 @@ public class ChatRunRuntime {
         return ChatSseFrames.sendDirect(emitter, type, content, sessionId);
     }
 
-    private void appendLedger(String type, String content, String sessionId, String ledgerUserId,
-                              String turnId, TurnHandle handle) {
-        ChatSseFrames.Row row = ChatSseFrames.resolveLedgerRow(type, content);
+    private void appendLedger(SseEvent event, String turnId, TurnHandle handle) {
+        ChatSseFrames.Row row = ChatSseFrames.resolveLedgerRow(event.type(), event.content());
         if (row == null){ return; }
-        sessionEventService.append(sessionId,
+        String ledgerUserId = event.ledgerUserId();
+        sessionEventService.append(event.sessionId(),
                 ledgerUserId != null ? ledgerUserId : handle == null ? null : handle.userId(),
                 turnId, row.type(), row.payload());
     }
