@@ -7,27 +7,23 @@ import io.agentscope.core.skill.repository.FileSystemSkillRepository;
 import io.agentscope.core.skill.repository.RuntimeContextSkillRepository;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 问渠的技能仓库（含用户自装技能）——三路合并交给框架。
+ * 问渠的技能仓库（含用户自装技能）——两路合并交给框架。
  *
- * <h3>三层来源（优先级递增）</h3>
+ * <h3>来源（优先级递增）</h3>
  * <ol>
- *   <li><b>内置技能</b>：{@code user-data/skills-builtin/{技能名}/SKILL.md}
- *       （随 jar 里的 {@code classpath:skills/} 分发，启动时由 {@link BuiltinSkillSeeder} 落盘）；</li>
  *   <li><b>沙盒工作区</b>：模型在对话里用 {@code skill_manage} 沉淀的技能，随会话/工作区走；</li>
  *   <li><b>用户自装</b>：{@code user-data/skills-users/{uid}/{技能名}/SKILL.md}（{@link UserSkillStore}，
- *       跨会话、不依赖沙箱，用户明确安装的版本优先级最高）。</li>
+ *       跨会话、不依赖沙箱，用户明确安装的版本优先级最高；市场安装也落这一路）。</li>
  * </ol>
+ * 内置技能不再作为常驻目录随版本分发，而是由官方市场条目按需安装到用户自装目录。
  * 框架 {@code FileSystemSkillRepository} 要求的布局正是 {@code baseDir/{skill-name}/SKILL.md}，
  * 故本类不复制、不迁移任何技能文件，只做<b>选择与合并</b>。
  *
@@ -51,7 +47,7 @@ import org.springframework.stereotype.Service;
  * 本类再读一遍等于每轮多打一趟沙盒。
  *
  * <h3>合并口径</h3>
- * 优先级递增（应用侧）：内置 → 沙盒工作区 → 用户自装。同名以<b>最后那一路</b>为准：
+ * 优先级递增（应用侧）：沙盒工作区 → 用户自装。同名以<b>最后那一路</b>为准：
  * 用户明确安装的版本压过会话里临时沉淀的同名技能。
  * <p><b>注意</b>：框架装配时还会把 {@code skill_manage} 的可写工作区仓库追加到列表末尾，
  * 所以<b>模型侧</b>同一会话内同名时仍以工作区那份为准；管理页与 {@code /available} 展示的是
@@ -60,32 +56,16 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class WenquSkillRepository implements RuntimeContextSkillRepository {
-    /** 内置技能根：由 {@link BuiltinSkillSeeder} 从 classpath 落盘到 {@code user-data/skills-builtin}。 */
-    private final Path builtinRoot;
     /** 用户自装技能仓库（uid 级宿主目录，可读写）。 */
     private final UserSkillStore userSkillStore;
     /** 沙盒工作区那一路的读通道。 */
     private final com.wenqu.ai.service.SandboxService sandboxService;
 
     public WenquSkillRepository(
-            @Value("${wenqu.skills.builtin-dir:}") String builtinDir,
             com.wenqu.ai.service.SandboxService sandboxService,
             UserSkillStore userSkillStore) {
-        this.builtinRoot = resolveBuiltinRoot(builtinDir);
         this.sandboxService = sandboxService;
         this.userSkillStore = userSkillStore;
-    }
-
-    /**
-     * 内置技能根：显式配置优先，否则取 {@code user-data/skills-builtin}——那份由
-     * {@link BuiltinSkillSeeder} 从 classpath 落盘。
-     * <p>不能用 {@code user.dir/src/main/resources/skills} 这类源码树路径：容器里不存在
-     * （运行阶段只有 {@code app.jar}），内置技能会静默变成空列表。
-     */
-    public static Path resolveBuiltinRoot(String configuredDir) {
-        return (configuredDir == null || configuredDir.isBlank())
-                ? Paths.get(System.getProperty("user.dir"), "user-data", "skills-builtin")
-                : Paths.get(configuredDir);
     }
 
     /** 当前轮的 uid；仓库是无状态的，逐轮解析。 */
@@ -130,7 +110,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
      * 展示它被停这件事），以及可点名会话。
      *
      * @param sessionId 点名会话时额外并上「沙盒工作区」那一路（助手在对话里沉淀下来的技能）。
-     *                  传空、或该会话沙盒不在场时只给内置 + 用户自装——<b>看一眼清单不许把容器拉起来</b>
+     *                  传空、或该会话沙盒不在场时只给用户自装——<b>看一眼清单不许把容器拉起来</b>
      *                  （与沙盒文件浏览端点同一条判据）。
      */
     public List<SkillEntry> catalog(RuntimeContext ctx, String sessionId) {
@@ -139,9 +119,6 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
         Set<String> userDisabled = (uid == null || userSkillStore == null)
                 ? Set.of() : userSkillStore.disabledNames(uid);
 
-        for (AgentSkill s : readAll(builtinRoot)) {
-            byName.put(s.getName(), entry(s, SOURCE_BUILTIN, userDisabled));
-        }
         // 沙盒工作区：随会话走，不参与个人停用（换会话本就不在）
         for (AgentSkill s : readWorkspace(ctx, sessionId)) {
             byName.put(s.getName(), entry(s, SOURCE_WORKSPACE, Set.of()));
@@ -155,29 +132,17 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
         return new ArrayList<>(byName.values());
     }
 
-    /** 内置技能名（小写）：用户自装 / URL 安装不得占用，避免「装个包把内置技能悄悄顶掉」。 */
-    public Set<String> builtinNames() {
-        Set<String> names = new LinkedHashSet<>();
-        for (AgentSkill s : readAll(builtinRoot)) {
-            if (s.getName() != null && !s.getName().isBlank()) {
-                names.add(s.getName().trim().toLowerCase());
-            }
-        }
-        return names;
-    }
-
     /**
-     * 按规范引用解析技能：内置/本人/会话工作区都按来源与归属精确取，不让同名技能跨人顶替。
-     * 老裸名走原 {@link #resolve} 的兼容口径（当前用户优先，内置兜底）。
+     * 按规范引用解析技能：本人/会话工作区按来源与归属精确取，不让同名技能跨人顶替。
+     * 老裸名走原 {@link #resolve} 的兼容口径（当前用户优先）。
      */
     public SkillEntry resolveRef(RuntimeContext ctx, String sessionId, String ref) {
         SkillRef parsed = SkillRef.parse(ref);
         if (!parsed.canonical()){ return resolve(ctx, sessionId, parsed.name()); }
         String uid = uidOf(ctx);
-        // 不能直接查合并后的 catalog：同名时用户版会覆盖内置版，canonical builtin: 就取不到内置正文。
         // 按引用指定的来源直接读那一路，再按归属/会话精确定位。
         if (WenquSkillRepository.SOURCE_BUILTIN.equals(parsed.source())) {
-            return firstNamed(readAll(builtinRoot), parsed.name(), SOURCE_BUILTIN, Set.of());
+            return null;
         }
         if (WenquSkillRepository.SOURCE_USER.equals(parsed.source())) {
             if (uid == null || !uid.equals(parsed.owner())){ return null; }
@@ -233,7 +198,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
                     fs, WORKSPACE_SKILLS_DIR, SOURCE_WORKSPACE, false).getAllSkills(ctx);
             return skills == null ? List.of() : skills;
         } catch (RuntimeException e) {
-            // 沙盒读失败不该让清单整页报错：那一路按空处理，内置与本人那两路照旧给
+            // 沙盒读失败不该让清单整页报错：那一路按空处理，本人自装那一路照旧给
             log.warn("[SKILL] 读取沙盒工作区技能失败 session={}: {}", sessionId, e.toString());
             return List.of();
         }
@@ -258,8 +223,8 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
     /**
      * 无上下文的可见技能（父接口的抽象方法）。
      *
-     * <p>退回「只看内置」：没有 uid 就没有用户目录归属，此时把<b>任何</b>用户的技能
-     * 当成公共技能暴露出去是越权。故此处只给内置那一份。
+     * <p>无上下文的可见技能（父接口的抽象方法）——没有 uid 就没有用户目录归属，返回空列表
+     * （不再有公共内置目录；市场安装的技能按 uid 隔离）。
      */
 @Override
     public List<AgentSkill> getAllSkills() {
@@ -327,7 +292,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
     /**
      * 技能目录解析缓存。框架的 {@code getAllSkills(RuntimeContext)} 每轮问答都会走
      * {@code catalog}，每次都 {@code new FileSystemSkillRepository} 会全量扫描 +
-     * 解析 frontmatter（内置 + 用户两个目录，数百毫秒）。技能目录的变化频率
+     * 解析 frontmatter（用户目录，数百毫秒）。技能目录的变化频率
      * 是「天级」（管理员装/停、用户装包），配 15s TTL：解析成本归零，装新技能最迟
      * 15s 生效（管理页写路径还会主动失效，见 {@link #invalidate}）。
      */

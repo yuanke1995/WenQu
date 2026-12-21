@@ -35,7 +35,6 @@ import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.skill.UserSkillStore;
-import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.util.McpServerRules;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
@@ -111,7 +110,6 @@ public class MarketService {
     private final MarketVersionMapper versionMapper;
     private final MarketInstallLogMapper installLogMapper;
     private final UserSkillStore skillStore;
-    private final WenquSkillRepository skillRepository;
     private final UserMapper userMapper;
     private final RoleService roleService;
     private final AgentService agentService;
@@ -130,7 +128,7 @@ public class MarketService {
     public MarketService(
             MarketItemMapper itemMapper, MarketInstallMapper installMapper,
             MarketVersionMapper versionMapper, MarketInstallLogMapper installLogMapper,
-            UserSkillStore skillStore, WenquSkillRepository skillRepository,
+            UserSkillStore skillStore,
             UserMapper userMapper, RoleService roleService,
             AgentService agentService, WorkflowService workflowService,
             KnowledgeBaseMapper kbMapper, UserMcpMapper userMcpMapper,
@@ -145,7 +143,6 @@ public class MarketService {
         this.versionMapper = versionMapper;
         this.installLogMapper = installLogMapper;
         this.skillStore = skillStore;
-        this.skillRepository = skillRepository;
         this.userMapper = userMapper;
         this.roleService = roleService;
         this.agentService = agentService;
@@ -801,7 +798,7 @@ public class MarketService {
             case MarketItem.TYPE_SKILL -> {
                 Path zip = payloadOf(item);
                 UserSkillStore.InstalledSkill skill = skillStore.installZipFile(uid, zip,
-                        null, overwrite, new LinkedHashSet<>(skillRepository.builtinNames()));
+                        null, overwrite, Set.of());
                 base = finishInstall(uid, item, overwrite
                         ? MarketInstallLog.ACTION_UPDATE : MarketInstallLog.ACTION_INSTALL);
                 skillName = skill.name();
@@ -912,7 +909,7 @@ public class MarketService {
         // 技能：引用保留但缺装的提示（技能的获得渠道就是技能市场，装上即生效）
         String skills = MarketCodecs.str(cfg, "skills");
         if (skills != null && !skills.isBlank()) {
-            Set<String> mine = new LinkedHashSet<>(skillRepository.builtinNames());
+            Set<String> mine = new LinkedHashSet<>();
             for (UserSkillStore.InstalledSkill s : skillStore.list(uid)){ mine.add(s.name()); }
             List<String> missing = MarketCodecs.splitCsv(skills).stream()
                     .filter(n -> !mine.contains(n)).collect(Collectors.toList());
@@ -1050,7 +1047,7 @@ public class MarketService {
     }
 
     /** 写一条版本历史并裁剪到最近 20 条（版本号只展示，匹配与排序用时间）。 */
-    private void recordVersion(MarketItem item, String note) {
+    void recordVersion(MarketItem item, String note) {
         MarketVersion v = new MarketVersion();
         v.setItemId(item.getId());
         v.setVersion(item.getVersion());
@@ -1092,52 +1089,6 @@ public class MarketService {
         return new ResourceVisibilityService.Principal(uid,
                 u == null ? null : u.getDepartmentId(),
                 u == null ? "user" : userRoleService.primaryRole(uid));
-    }
-
-    /**
-     * 官方工作流模板种入市场（启动期幂等）：不存在则建（默认上架中），已存在则在 DSL 变化时刷新内容
-     * 与指纹——状态（含管理员下架过的）与安装计数不动。
-     */
-    public void seedOfficialWorkflow(String key, String name, String description, String dsl) {
-        MarketItem item = itemMapper.selectOne(new QueryWrapper<MarketItem>()
-                .eq("item_type", MarketItem.TYPE_WORKFLOW)
-                .eq("item_key", key)
-                .eq("author_uid", MarketItem.AUTHOR_SYSTEM));
-        String payload = workflowPayloadJson(name, description, dsl);
-        byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
-        String hash = MarketCodecs.sha256Of(bytes);
-        if (item == null) {
-            item = new MarketItem();
-            item.setId(UUID.randomUUID().toString().replace("-", ""));
-            item.setItemType(MarketItem.TYPE_WORKFLOW);
-            item.setItemKey(key);
-            item.setAuthorUid(MarketItem.AUTHOR_SYSTEM);
-            item.setInstallCount(0);
-            item.setName(name);
-            item.setSummary(MarketCodecs.clean(description, MAX_SUMMARY, "简介"));
-            item.setDescription(description);
-            item.setTags("");
-            item.setVersion("1");
-            item.setStatus(MarketItem.STATUS_ONLINE);
-            item.setPayloadPath(MarketItem.TYPE_WORKFLOW + "/" + item.getId() + ".json");
-            writePayloadBytes(bytes, item.getPayloadPath());
-            item.setContentHash(hash);
-            itemMapper.insert(item);
-            recordVersion(item, "平台模板");
-            log.info("[MARKET] 官方模板已种入市场：{}", name);
-            return;
-        }
-        // 已存在：DSL 没变就不动库（避免 updateTime 跳动改列表排序）；文件始终重写一份（容错孤儿删除）
-        writePayloadBytes(bytes, item.getPayloadPath());
-        if (!Objects.equals(MarketCodecs.normalizeHash(item.getContentHash()), hash)) {
-            item.setName(name);
-            item.setSummary(MarketCodecs.clean(description, MAX_SUMMARY, "简介"));
-            item.setDescription(description);
-            item.setContentHash(hash);
-            itemMapper.updateById(item);
-            recordVersion(item, "平台模板更新");
-            log.info("[MARKET] 官方模板内容已刷新：{}", name);
-        }
     }
 
     /** 标签：逗号/顿号/空白分隔 → 去重、单个 ≤32 字、总量 ≤256 字（列宽）。 */

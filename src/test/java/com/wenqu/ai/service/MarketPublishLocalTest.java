@@ -109,7 +109,7 @@ class MarketPublishLocalTest {
         return new MarketService(itemMapper,
                 template.getMapper(MarketInstallMapper.class), versionMapper,
                 template.getMapper(MarketInstallLogMapper.class),
-                mock(UserSkillStore.class), mock(WenquSkillRepository.class),
+                mock(UserSkillStore.class),
                 mock(UserMapper.class), roleService, mock(AgentService.class),
                 mock(WorkflowService.class), mock(com.wenqu.ai.mapper.KnowledgeBaseMapper.class),
                 mock(com.wenqu.ai.mapper.UserMcpMapper.class), mock(McpClientService.class),

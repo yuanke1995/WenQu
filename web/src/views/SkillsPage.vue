@@ -1,7 +1,7 @@
 <template>
   <!-- 技能（Skills）：把「这类问题该怎么做」固化成能力包，模型按需读取后照做。
        本页是「能力运营台」：统计条可下钻、筛选排序、卡面带使用数据、操作分级（开关 + ⋯ 菜单），
-       详情走右侧抽屉（SkillDrawer）。内置只能停用，自己装的可以编辑/删除/下载/上架。 -->
+       详情走右侧抽屉（SkillDrawer）。市场安装/自己新建的技能可以编辑/删除/下载/上架。 -->
   <div class="app-page">
     <!-- 无独立页头行：搜索/安装/新建并入统计条右侧，3 行压成 2 行；标题仅留给读屏 -->
     <h1 class="app-page-title sr-only">技能</h1>
@@ -33,10 +33,7 @@
 
         <template v-else>
           <!-- 原按来源分组取消，来源降级为筛选维度；说明文案在选中对应来源时提示 -->
-          <div v-if="source === 'builtin'" class="skill-tip">
-            内置技能随版本分发、所有人可见：只能停用，不能修改或删除。
-          </div>
-          <div v-else-if="source === 'workspace'" class="skill-tip">
+          <div v-if="source === 'workspace'" class="skill-tip">
             工作区技能是助手在对话里沉淀到当前会话的，随会话走；换个会话就看不到了。
           </div>
 

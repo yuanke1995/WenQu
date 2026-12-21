@@ -9,7 +9,7 @@ import {
   CodeOutlined, FileTextOutlined, SkinOutlined, TableOutlined, ToolOutlined
 } from '@ant-design/icons-vue'
 
-export const SOURCE_LABEL = { user: '我的技能', builtin: '内置技能', workspace: '工作区技能' }
+export const SOURCE_LABEL = { user: '我的技能', workspace: '工作区技能' }
 
 export const STATUS_OPTIONS = [
   { value: 'all', label: '全部' },
@@ -20,7 +20,6 @@ export const STATUS_OPTIONS = [
 export const SOURCE_OPTIONS = [
   { value: 'all', label: '全部来源' },
   { value: 'user', label: '我的技能' },
-  { value: 'builtin', label: '内置技能' },
   { value: 'workspace', label: '工作区技能' }
 ]
 export const SORT_OPTIONS = [

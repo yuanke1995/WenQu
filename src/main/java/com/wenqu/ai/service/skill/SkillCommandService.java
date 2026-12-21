@@ -41,7 +41,7 @@ public class SkillCommandService {
         String uid = guard.uid();
         boolean overwrite = Boolean.TRUE.equals(body.getOverwrite());
         UserSkillStore.InstalledSkill s = store.create(new UserSkillStore.SkillCreate(uid, body.getName(),
-                body.getDescription(), body.getContent(), overwrite, guard.reserved(), body.getCategory()));
+                body.getDescription(), body.getContent(), overwrite, Set.of(), body.getCategory()));
         skills.invalidate(null);
         return viewResult(uid, s.name(), "已创建");
     }
@@ -49,14 +49,14 @@ public class SkillCommandService {
     public ResultJson<SkillRowVo> install(SkillInstallRequest body) {
         String uid = guard.uid();
         UserSkillStore.InstalledSkill s = store.installUrl(uid, body.getUrl(), body.getName(),
-                Boolean.TRUE.equals(body.getOverwrite()), guard.reserved());
+                Boolean.TRUE.equals(body.getOverwrite()));
         skills.invalidate(null);
         return viewResult(uid, s.name(), "已安装");
     }
 
     public ResultJson<SkillRowVo> installZip(MultipartFile file, String name, boolean overwrite) {
         String uid = guard.uid();
-        UserSkillStore.InstalledSkill s = store.installZip(uid, file, name, overwrite, guard.reserved());
+        UserSkillStore.InstalledSkill s = store.installZip(uid, file, name, overwrite);
         skills.invalidate(null);
         return viewResult(uid, s.name(), "已安装");
     }

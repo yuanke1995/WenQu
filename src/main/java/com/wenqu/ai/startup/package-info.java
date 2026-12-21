@@ -48,6 +48,8 @@
  *       <td>给 {@code user} 角色按问答白名单推导授权点（该租户已有授权点行则整租户跳过）</td><td>否</td></tr>
  *   <tr><td>{@link com.wenqu.ai.startup.MarketBuiltinSeeder}</td><td>ApplicationRunner @Order(20)</td>
  *       <td>官方工作流模板种入市场（幂等；管理员下架过的不复活）</td><td>否</td></tr>
+ *   <tr><td>{@link com.wenqu.ai.startup.MarketSkillSeeder}</td><td>ApplicationRunner @Order(21)</td>
+ *       <td>内置技能（classpath:skills）以官方条目种入市场，个人技能目录不再常驻</td><td>否</td></tr>
  *   <tr><td>{@link com.wenqu.ai.startup.AgentBindingBackfill}</td><td>ApplicationRunner</td>
  *       <td>能力绑定表兜底回填（权威回填在 Flyway V42；正常部署零写入）</td><td>否</td></tr>
  *   <tr><td>{@link com.wenqu.ai.startup.AgentEvalStartupCleaner}</td><td>ApplicationRunner @Order(30)</td>
@@ -69,8 +71,6 @@
  * <ul>
  *   <li>{@code DocumentService.recoverStuckParsing}：复位崩溃残留的 status=2 文档
  *       → 开关 {@code parse.recoverStuckOnStartup}（默认开，多副本应置 false）。</li>
- *   <li>{@link com.wenqu.ai.skill.BuiltinSkillSeeder}（ApplicationRunner）：内置技能落盘到文件系统
- *       （非数据库）；幂等，已存在即跳过。</li>
  *   <li>{@code SessionEventService}（ApplicationReadyEvent）：存量消息补轮身份
  *       → 开关 {@code trace.turnIdBackfill}（默认关，一次性补账动作，用完应关回）。</li>
  *   <li>{@code AgentService}（ApplicationRunner）：全租户遍历、归一内置智能体配置
