@@ -92,36 +92,17 @@ public class WebSearchService {
      * @throws WebSearchException 未启用 / 缺配置 / 请求失败（fail-loud，不返回空列表充数）
      */
     public List<WebSearchResult> search(String query, Integer maxResults) throws WebSearchException {
-        if (!configService.getBoolean("tool.enabled")) {
-            throw new WebSearchException("联网搜索未启用：工具总开关（tool.enabled）处于关闭状态", true);
-        }
-        if (!configService.getBoolean("webSearch.enabled")) {
-            throw new WebSearchException("联网搜索未启用：webSearch.enabled 处于关闭状态", true);
-        }
+        requireEnabled();
         String providerId = configService.get("webSearch.provider");
         // 个人层口径：服务商/Key/模板是个人专属键（无全局层），个人未设置一律回落平台内置 SearXNG（免费）——
         // 平台层存过的计费 Key（tavily/bocha/custom）绝不替个人买单，所以默认不是平台 def 而是 generic
         if (providerId == null || providerId.isBlank()){ providerId = "generic"; }
-        WebSearchProvider provider = null;
-        for (WebSearchProvider p : providers) {
-            if (p.id().equalsIgnoreCase(providerId.trim())) {
-                provider = p;
-                break;
-            }
-        }
-        if (provider == null) {
-            throw new WebSearchException("未知的联网搜索服务商「" + providerId + "」"
-                    + "（可在 个人设置 → 联网搜索 重新选择：generic / tavily / bocha / custom）", true);
-        }
+        WebSearchProvider provider = findProvider(providerId);
         String apiKey = configService.get("webSearch.apiKey");
         // generic 平台内置实例通常无鉴权、custom 看厂商口径（有就带、没有等厂商 401），不强求 key；
         // 其余两家缺 key 必然 401，与其等服务端报错不如先说清。Key 是个人专属键（不回落平台），
         // 没配就是没配，引导去个人设置
-        if ((apiKey == null || apiKey.isBlank()) && !"generic".equalsIgnoreCase(provider.id())
-                && !"custom".equalsIgnoreCase(provider.id())) {
-            throw new WebSearchException("联网搜索未配置服务 Key：请在 个人设置 → 联网搜索 填写「"
-                    + providerId + "」的 API Key，或把服务商切换为「generic（平台内置搜索，免费）」", true);
-        }
+        requireApiKey(apiKey, provider, providerId);
         int limit = limitFor(provider.id(), maxResults);
         int timeoutMs = ConfigDefaults.WEB_SEARCH_TIMEOUT_MS;
         String baseUrl = configuredBaseUrl(provider.id());
@@ -129,33 +110,78 @@ public class WebSearchService {
             log.warn("[WEB-SEARCH] 服务地址使用 http，搜索词与密钥将以明文传输：{}", baseUrl);
         }
         WebSearchRequest req = new WebSearchRequest(baseUrl, apiKey, timeoutMs, query, limit);
-        List<WebSearchResult> raw;
+        List<WebSearchResult> raw = callProvider(provider, req);
+        if (raw == null || raw.isEmpty()){ return List.of(); }
+        return mapResults(raw, limit);
+    }
+
+    /** 搜索能力前置校验：总开关与联网搜索开关都必须打开。 */
+    private void requireEnabled() throws WebSearchException {
+        if (!configService.getBoolean("tool.enabled")) {
+            throw new WebSearchException("联网搜索未启用：工具总开关（tool.enabled）处于关闭状态", true);
+        }
+        if (!configService.getBoolean("webSearch.enabled")) {
+            throw new WebSearchException("联网搜索未启用：webSearch.enabled 处于关闭状态", true);
+        }
+    }
+
+    /** 按 id（忽略大小写）找服务商实例；找不到即抛错。 */
+    private WebSearchProvider findProvider(String providerId) throws WebSearchException {
+        for (WebSearchProvider p : providers) {
+            if (p.id().equalsIgnoreCase(providerId.trim())) {
+                return p;
+            }
+        }
+        throw new WebSearchException("未知的联网搜索服务商「" + providerId + "」"
+                + "（可在 个人设置 → 联网搜索 重新选择：generic / tavily / bocha / custom）", true);
+    }
+
+    /** 非 generic/custom 服务商必须配置 API Key。 */
+    private static void requireApiKey(String apiKey, WebSearchProvider provider, String providerId)
+            throws WebSearchException {
+        if ((apiKey == null || apiKey.isBlank()) && !"generic".equalsIgnoreCase(provider.id())
+                && !"custom".equalsIgnoreCase(provider.id())) {
+            throw new WebSearchException("联网搜索未配置服务 Key：请在 个人设置 → 联网搜索 填写「"
+                    + providerId + "」的 API Key，或把服务商切换为「generic（平台内置搜索，免费）」", true);
+        }
+    }
+
+    /** 调用服务商；业务异常原样上抛，其余统一包成联网搜索失败。 */
+    private static List<WebSearchResult> callProvider(WebSearchProvider provider, WebSearchRequest req)
+            throws WebSearchException {
         try {
-            raw = provider.search(req);
+            return provider.search(req);
         } catch (WebSearchException e) {
             throw e;
         } catch (Exception e) {
             // 带异常类名：NPE 这类无消息异常裸给 message 会变成「联网搜索失败：null」，排障没方向
             throw new WebSearchException("联网搜索失败：" + e);
         }
-        if (raw == null || raw.isEmpty()){ return List.of(); }
+    }
 
+    /** 原始结果收敛：去空链接、补站点名、补摘要占位、按条数截断。 */
+    private static List<WebSearchResult> mapResults(List<WebSearchResult> raw, int limit) {
         List<WebSearchResult> out = new ArrayList<>(raw.size());
         for (WebSearchResult r : raw) {
             if (r.url() == null || r.url().isBlank()){ continue; }// 无链接无法溯源// 无链接无法溯源
             if (out.size() >= limit){ break; }
-            String snippet = r.snippet() == null || r.snippet().isBlank() ? EMPTY_SNIPPET : r.snippet().trim();
-            String siteName = (r.siteName() == null || r.siteName().isBlank()) ? hostOf(r.url()) : r.siteName().trim();
-            out.add(new WebSearchResult(
-                    r.title() == null || r.title().isBlank() ? siteName : r.title().trim(),
-                    r.url().trim(),
-                    snippet,
-                    siteName,
-                    r.publishedAt(),
-                    r.score(),
-                    r.rerankScore()));
+            out.add(toResult(r));
         }
         return out;
+    }
+
+    /** 单条原始结果 → 统一结果（补摘要占位与站点名兜底）。 */
+    private static WebSearchResult toResult(WebSearchResult r) {
+        String snippet = r.snippet() == null || r.snippet().isBlank() ? EMPTY_SNIPPET : r.snippet().trim();
+        String siteName = (r.siteName() == null || r.siteName().isBlank()) ? hostOf(r.url()) : r.siteName().trim();
+        return new WebSearchResult(
+                r.title() == null || r.title().isBlank() ? siteName : r.title().trim(),
+                r.url().trim(),
+                snippet,
+                siteName,
+                r.publishedAt(),
+                r.score(),
+                r.rerankScore());
     }
 
     /**
@@ -167,42 +193,58 @@ public class WebSearchService {
         String s = u.trim();
         try {
             URI uri = URI.create(s);
-            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-            if (host.startsWith("www.")){ host = host.substring(4); }
+            String host = normalizeHost(uri);
             String path = uri.getRawPath() == null ? "" : uri.getRawPath();
-            String query = uri.getRawQuery();
-            String kept = "";
-            if (query != null && !query.isBlank()) {
-                StringBuilder sb = new StringBuilder();
-                for (String pair : query.split("&")) {
-                    if (pair.isBlank()){ continue; }
-                    String name = pair.contains("=") ? pair.substring(0, pair.indexOf('=')) : pair;
-                    boolean drop = false;
-                    String lower = name.toLowerCase(Locale.ROOT);
-                    for (String p : TRACKING_PREFIXES) {
-                        if (lower.startsWith(p)) {
-                            drop = true;
-                            break;
-                        }
-                    }
-                    if (drop){ continue; }
-                    if (sb.length() > 0){ sb.append('&'); }
-                    sb.append(pair);
-                }
-                kept = sb.toString();
-            }
+            String kept = filterQuery(uri.getRawQuery());
             while (path.endsWith("/")){ path = path.substring(0, path.length() - 1); }
-            StringBuilder out = new StringBuilder();
-            if (uri.getScheme() != null){ out.append(uri.getScheme().toLowerCase(Locale.ROOT)).append("://"); }
-            out.append(host);
-            if (uri.getPort() != -1){ out.append(':').append(uri.getPort()); }
-            out.append(path);
-            if (!kept.isEmpty()){ out.append('?').append(kept); }
-            String r = out.toString();
+            String r = buildNormalizedUrl(uri, host, path, kept);
             return r.isEmpty() ? s : r;
         } catch (Exception e) {
             return s;
         }
+    }
+
+    /** host 小写并去掉 www. 前缀。 */
+    private static String normalizeHost(URI uri) {
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        if (host.startsWith("www.")){ host = host.substring(4); }
+        return host;
+    }
+
+    /** 去跟踪参数后的 query 串；空或全被剔除时返回空串。 */
+    private static String filterQuery(String query) {
+        if (query == null || query.isBlank()){ return ""; }
+        StringBuilder sb = new StringBuilder();
+        for (String pair : query.split("&")) {
+            if (pair.isBlank()){ continue; }
+            if (isTrackingPair(pair)){ continue; }
+            if (sb.length() > 0){ sb.append('&'); }
+            sb.append(pair);
+        }
+        return sb.toString();
+    }
+
+    /** 参数名是否以跟踪参数前缀开头。 */
+    private static boolean isTrackingPair(String pair) {
+        String name = pair.contains("=") ? pair.substring(0, pair.indexOf('=')) : pair;
+        String lower = name.toLowerCase(Locale.ROOT);
+        for (String p : TRACKING_PREFIXES) {
+            if (lower.startsWith(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 拼回归一化 URL（scheme 小写、host、端口、路径、query）。 */
+    private static String buildNormalizedUrl(URI uri, String host, String path, String kept) {
+        StringBuilder out = new StringBuilder();
+        if (uri.getScheme() != null){ out.append(uri.getScheme().toLowerCase(Locale.ROOT)).append("://"); }
+        out.append(host);
+        if (uri.getPort() != -1){ out.append(':').append(uri.getPort()); }
+        out.append(path);
+        if (!kept.isEmpty()){ out.append('?').append(kept); }
+        return out.toString();
     }
 
     /** 站点名兜底：从 URL 取 host（去 www.）；解析失败返回原串的前 40 字符 */

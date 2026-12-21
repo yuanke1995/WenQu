@@ -128,6 +128,32 @@ public class DocumentChunkService {
      */
     public void updateKnowledge(String id, String title, String content) {
         Knowledge k = knowledgeMapper.selectById(id);
+        validateKnowledgeUpdate(k, title, content);
+
+        String oldVectorId = k.getVectorId();
+        String newTitle = title.trim();
+
+        // 1. 先写新向量：id 复用 knowledgeId，向量库按 id upsert（同 id 覆盖旧向量）
+        storeUpdatedVector(id, k, newTitle, content);
+
+        // 2. 向量写入成功后再更新 MySQL（此时两侧内容一致）
+        k.setTitle(newTitle);
+        k.setContent(content);
+        k.setContentHash(DocumentTextUtils.contentHash(k.getTitle(), k.getTitlePath(),
+            k.getContent(),
+                DocumentTextUtils.parseImages(k.getImages())));
+        k.setVectorId(k.getId());
+        knowledgeMapper.updateById(k);
+        keywordIndexService.indexChunks(List.of(k)); // 关键词索引同步：按 id upsert（best-effort）
+        // 3. 清理历史遗留的异 id 旧向量（正常链路 vectorId==knowledgeId，已被 upsert 覆盖，无需删除）
+        deleteLegacyVector(id, k, oldVectorId);
+        // 4. 附加索引随内容失效：删旧 QA/子块；各自开关开启时按新内容重建
+        //    （QA 单块单次 LLM 调用、子块为确定性切分；失败仅告警，下次重解析补齐）
+        refreshExtras(id, k);
+    }
+
+    /** 编辑前校验：块存在、标题/内容合法、所属文档不在解析中。 */
+    private void validateKnowledgeUpdate(Knowledge k, String title, String content) {
         if (k == null){ throw new BizException("知识块不存在"); }
         if (title == null || title.isBlank()){ throw new BizException("标题不能为空"); }
         if (title.length() > 200){ throw new BizException("标题过长（最多200字）"); }
@@ -136,11 +162,10 @@ public class DocumentChunkService {
             AiDocument doc = documentMapper.selectById(k.getDocId());
             if (doc != null && doc.getStatus() == 2){ throw new BizException("文档解析中，暂不可编辑知识块"); }
         }
+    }
 
-        String oldVectorId = k.getVectorId();
-        String newTitle = title.trim();
-
-        // 1. 先写新向量：id 复用 knowledgeId，向量库按 id upsert（同 id 覆盖旧向量）
+    /** 组装新向量元数据并写入向量库（同 id 覆盖旧向量）。 */
+    private void storeUpdatedVector(String id, Knowledge k, String newTitle, String content) {
         try {
             Map<String, Object> metadata = new HashMap<>();
             if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
@@ -158,19 +183,10 @@ public class DocumentChunkService {
             log.warn("知识块重新向量化失败 id={}: {}", id, e.getMessage());
             throw new BizException("知识块向量化失败，内容未修改，请稍后重试");
         }
+    }
 
-        // 2. 向量写入成功后再更新 MySQL（此时两侧内容一致）
-        String oldTitle = k.getTitle();
-        String oldContent = k.getContent();
-        k.setTitle(newTitle);
-        k.setContent(content);
-        k.setContentHash(DocumentTextUtils.contentHash(k.getTitle(), k.getTitlePath(),
-            k.getContent(),
-                DocumentTextUtils.parseImages(k.getImages())));
-        k.setVectorId(k.getId());
-        knowledgeMapper.updateById(k);
-        keywordIndexService.indexChunks(List.of(k)); // 关键词索引同步：按 id upsert（best-effort）
-        // 3. 清理历史遗留的异 id 旧向量（正常链路 vectorId==knowledgeId，已被 upsert 覆盖，无需删除）
+    /** 清理历史遗留的异 id 旧向量（正常链路 vectorId==knowledgeId，已被 upsert 覆盖，无需删除）。 */
+    private void deleteLegacyVector(String id, Knowledge k, String oldVectorId) {
         if (oldVectorId != null && !oldVectorId.isBlank() && !oldVectorId.equals(k.getId())) {
             try {
                 vectorOps.storeOf(k.getDocId()).delete(List.of(oldVectorId));
@@ -178,8 +194,10 @@ public class DocumentChunkService {
                 log.warn("清理旧向量失败 id={} oldVectorId={}: {}", id, oldVectorId, e.getMessage());
             }
         }
-        // 4. 附加索引随内容失效：删旧 QA/子块；各自开关开启时按新内容重建
-        //    （QA 单块单次 LLM 调用、子块为确定性切分；失败仅告警，下次重解析补齐）
+    }
+
+    /** 删旧 QA/子块；各自开关开启时按新内容重建（失败仅告警）。 */
+    private void refreshExtras(String id, Knowledge k) {
         try {
             vectorOps.deleteExtrasByKnowledge(List.of(id), k.getDocId());
             VectorStore store = vectorOps.storeOf(k.getDocId());

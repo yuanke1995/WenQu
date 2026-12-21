@@ -151,33 +151,45 @@ public class MenuService {
             return;
         }
         if (pref == null){ return; }
+        applyHidden(roots, byId, childrenOf, pref.hidden);
+        applyOrder(roots, pref.order);
+    }
 
-        if (pref.hidden != null && !pref.hidden.isEmpty()) {
-            for (String id : pref.hidden) {
-                if (id == null || !roots.remove(id)){ continue; }
-                // 子级上提：仅 sidebar/group 型（tab 的宿主被隐藏时 Tab 跟着消失——
-                // 用户隐藏「智能体」入口绝不是想让 6 个 Tab 爬上侧栏；hidden 容器同理）
-                for (String kid : childrenOf.getOrDefault(id, List.of())) {
-                    Menu node = byId.get(kid);
-                    String kidRa = node == null || node.getRenderAs() == null
-                            ? "sidebar" : node.getRenderAs();
-                    if (("sidebar".equals(kidRa) || "group".equals(kidRa)) && !roots.contains(kid)) {
-                        roots.add(kid);
-                    }
-                }
+    /** 隐藏项从 roots 移除，并把合格的直接子级上提为顶级。 */
+    private static void applyHidden(List<String> roots, Map<String, Menu> byId,
+                                    Map<String, List<String>> childrenOf, List<String> hidden) {
+        if (hidden == null || hidden.isEmpty()){ return; }
+        for (String id : hidden) {
+            if (id == null || !roots.remove(id)){ continue; }
+            // 子级上提：仅 sidebar/group 型（tab 的宿主被隐藏时 Tab 跟着消失——
+            // 用户隐藏「智能体」入口绝不是想让 6 个 Tab 爬上侧栏；hidden 容器同理）
+            for (String kid : childrenOf.getOrDefault(id, List.of())) {
+                promoteHiddenChild(roots, byId.get(kid), kid);
             }
         }
-        if (pref.order != null && !pref.order.isEmpty()) {
-            List<String> reordered = new ArrayList<>();
-            for (String id : pref.order) {
-                if (id != null && roots.contains(id) && !reordered.contains(id)){ reordered.add(id); }
-            }
-            for (String id : roots) {
-                if (!reordered.contains(id)){ reordered.add(id); }
-            }
-            roots.clear();
-            roots.addAll(reordered);
+    }
+
+    /** 被隐藏节点的直接子级：仅 sidebar/group 型上提为顶级，且避免重复。 */
+    private static void promoteHiddenChild(List<String> roots, Menu node, String kid) {
+        String kidRa = node == null || node.getRenderAs() == null
+                ? "sidebar" : node.getRenderAs();
+        if (("sidebar".equals(kidRa) || "group".equals(kidRa)) && !roots.contains(kid)) {
+            roots.add(kid);
         }
+    }
+
+    /** 按偏好 order 重排合法顶级项，其余保持原序补后。 */
+    private static void applyOrder(List<String> roots, List<String> order) {
+        if (order == null || order.isEmpty()){ return; }
+        List<String> reordered = new ArrayList<>();
+        for (String id : order) {
+            if (id != null && roots.contains(id) && !reordered.contains(id)){ reordered.add(id); }
+        }
+        for (String id : roots) {
+            if (!reordered.contains(id)){ reordered.add(id); }
+        }
+        roots.clear();
+        roots.addAll(reordered);
     }
 
     /** 个人侧栏偏好载荷：{@code {"order":[id…],"hidden":[id…]}} */

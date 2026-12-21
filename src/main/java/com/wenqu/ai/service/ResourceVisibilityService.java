@@ -192,22 +192,8 @@ public class ResourceVisibilityService {
         if (p.uid() == null || p.uid().isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(p.uid())) {
             return Permission.NONE;
         }
-        int best = 0; // 0=无 2=department 3=children 4=all（own 不经由范围路径：创建者短路已覆盖）
-        RoleDataScope bestScope = null;
-        for (String role : rolesOf(p)) {
-            RoleDataScope ds = scopes().get(role);
-            if (ds == null){ continue; }
-            int rank = switch (ds.getScopeType() == null ? "own" : ds.getScopeType()) {
-                case "all" -> 4;
-                case "department_and_children" -> 3;
-                case "department" -> 2;
-                default -> 0;
-            };
-            if (rank > best) {
-                best = rank;
-                bestScope = ds;   // 锚点跟着取胜的那一行走，否则多角色时「谁的范围」说不清
-            }
-        }
+        ScopeChoice choice = chooseBestScope(rolesOf(p));
+        int best = choice.rank();
         if (best <= 0){ return Permission.NONE; }
         // all 不再排在归属人部门之后判：原来的顺序是 ownerDept==null 先 return NONE，
         // 于是「没配部门的创建者」的资源，对 scope=all 的角色永远看不见——那是功能坏掉，不是收紧。
@@ -218,9 +204,52 @@ public class ResourceVisibilityService {
         // 不必自己就在那个部门里；没配=沿用「看自己部门」（原语义）。
         // 这列 schema 注释一直写着「可为空=取成员自己部门」，判定侧从来没读它——
         // 于是权限页上的「生效部门」是个存得进、显示得出、但不参与判定的死字段。
-        String anchor = bestScope != null && bestScope.getDepartmentId() != null
-                && !bestScope.getDepartmentId().isBlank() ? bestScope.getDepartmentId() : p.departmentId();
+        String anchor = anchorOf(choice.scope(), p);
         if (anchor == null){ return Permission.NONE; }
+        return decideByScope(best, anchor, ownerDept);
+    }
+
+    /** 多角色范围里取胜的一项：rank 越大范围越宽；同 rank 保持先到者。 */
+    private record ScopeChoice(int rank, RoleDataScope scope) {
+    }
+
+    /** 从角色清单中挑出范围最大的一项。 */
+    private ScopeChoice chooseBestScope(List<String> roles) {
+        int best = 0; // 0=无 2=department 3=children 4=all（own 不经由范围路径：创建者短路已覆盖）
+        RoleDataScope bestScope = null;
+        for (String role : roles) {
+            RoleDataScope ds = scopes().get(role);
+            if (ds == null){ continue; }
+            int rank = scopeRank(ds);
+            if (rank > best) {
+                best = rank;
+                bestScope = ds;   // 锚点跟着取胜的那一行走，否则多角色时「谁的范围」说不清
+            }
+        }
+        return new ScopeChoice(best, bestScope);
+    }
+
+    /** 数据范围类型 → 排序权重。 */
+    private static int scopeRank(RoleDataScope ds) {
+        return switch (ds.getScopeType() == null ? "own" : ds.getScopeType()) {
+            case "all" -> 4;
+            case "department_and_children" -> 3;
+            case "department" -> 2;
+            default -> 0;
+        };
+    }
+
+    /** 生效锚点部门：角色配了 department_id 用它，否则用成员自己部门。 */
+    private static String anchorOf(RoleDataScope bestScope, Principal p) {
+        if (bestScope != null && bestScope.getDepartmentId() != null
+                && !bestScope.getDepartmentId().isBlank()) {
+            return bestScope.getDepartmentId();
+        }
+        return p.departmentId();
+    }
+
+    /** 按取胜范围判定部门覆盖关系。 */
+    private Permission decideByScope(int best, String anchor, String ownerDept) {
         return switch (best) {
             // inSubtree 自含「相等」：锚点就是归属人所在部门时也算命中
             case 3 -> inSubtree(anchor, ownerDept) ? Permission.READ : Permission.NONE;

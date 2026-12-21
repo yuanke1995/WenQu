@@ -2,29 +2,14 @@ package com.wenqu.ai.service;
 
 import com.wenqu.ai.util.Hashes;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.OidcProvider;
-import com.wenqu.ai.model.User;
-import com.wenqu.ai.util.AuthCrypto;
 import com.wenqu.ai.vo.auth.PublicProvidersVo;
-import com.wenqu.ai.vo.auth.SsoExchangeVo;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,11 +37,7 @@ public class OidcService {
 
 
     private final OidcProviderService providerService;
-    private final UserMapper userMapper;
-    private final AuthService authService;
-    private final UserRoleService userRoleService;
-    private final SsoLoginCodeService loginCodeService;
-    private final ExternalUserService externalUserService;
+    private final OidcLoginFinalizer loginFinalizer;
 
     /** 授权 state 有效期（IdP 侧完成认证的耗时上限） */
     private static final long STATE_TTL_MS = 5 * 60 * 1000L;
@@ -65,8 +46,6 @@ public class OidcService {
 
     /** 后端回调路径（重定向回本服务，路径含上下文） */
     private static final String CALLBACK_PATH = "/api/ai/auth/oidc/callback";
-    /** 前端回调路由（与 web/src/router.js 一致） */
-    private static final String FRONTEND_CALLBACK_PATH = "/auth/oidc/callback";
     /** 前端登录页路径 */
     private static final String FRONTEND_LOGIN_PATH = "/login";
 
@@ -76,12 +55,7 @@ public class OidcService {
     private static final int USERNAME_MAX = 100;
     private static final int DEPT_NAME_MAX = 50;
 
-    private final SecureRandom random = new SecureRandom();
-    private final ObjectMapper json = new ObjectMapper();
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private final OidcProtocolSupport protocol = new OidcProtocolSupport();
 
     /** state → 授权上下文（一次性，消费即删）；state 携带 providerId 以路由回调 */
     private final Map<String, StateEntry> states = new ConcurrentHashMap<>();
@@ -112,19 +86,21 @@ public class OidcService {
             throw new BizException("生成登录链接失败：" + (lastMetadataError(p.getId()) == null
                     ? "授权端点不可用" : lastMetadataError(p.getId())));
         }
-        String state = newToken();
+        String state = protocol.newToken();
         states.put(state, new StateEntry(providerId, redirectPath == null
             || redirectPath.isBlank() ? "/" : redirectPath,
                 System.currentTimeMillis() + STATE_TTL_MS));
         sweep();
 
         StringBuilder q = new StringBuilder();
-        appendQuery(q, "response_type", "code");
-        appendQuery(q, "client_id", p.getClientId());
-        appendQuery(q, "scope", blank(p.getScopes()) ? "openid profile email" : p.getScopes());
-        appendQuery(q, "redirect_uri", redirectUri(p, request));
-        appendQuery(q, "state", state);
-        if (p.getForcePromptLogin() != null && p.getForcePromptLogin() == 1){ appendQuery(q, "prompt", "login"); }
+        OidcProtocolSupport.appendQuery(q, "response_type", "code");
+        OidcProtocolSupport.appendQuery(q, "client_id", p.getClientId());
+        OidcProtocolSupport.appendQuery(q, "scope", blank(p.getScopes()) ? "openid profile email" : p.getScopes());
+        OidcProtocolSupport.appendQuery(q, "redirect_uri", redirectUri(p, request));
+        OidcProtocolSupport.appendQuery(q, "state", state);
+        if (p.getForcePromptLogin() != null && p.getForcePromptLogin() == 1) {
+            OidcProtocolSupport.appendQuery(q, "prompt", "login");
+        }
         String auth = m.authorizationEndpoint();
         return auth + (auth.contains("?") ? "&" : "?") + q;
     }
@@ -142,68 +118,69 @@ public class OidcService {
         }
         String providerId = se.providerId();
         OidcProvider p = providerService.getById(providerId);
+        String configError = callbackConfigError(p, code);
+        if (configError != null) {
+            return loginWithError(configError);
+        }
+        Metadata m = metadata(p);
+        String metadataError = tokenEndpointError(m, providerId);
+        if (metadataError != null) {
+            return loginWithError(metadataError);
+        }
+        String accessToken = exchangeAccessToken(p, m, code, request);
+        if (blank(accessToken)){ return loginWithError("无法获取访问令牌，请返回登录页重试"); }
+
+        String userinfoError = userinfoEndpointError(m);
+        if (userinfoError != null) {
+            return loginWithError(userinfoError);
+        }
+        JsonNode userinfo = protocol.getJson(m.userinfoEndpoint(), Map.of("Authorization", "Bearer " + accessToken));
+        if (userinfo == null){ return loginWithError("无法获取用户信息，请返回登录页重试"); }
+
+        Extracted ex = extract(p, userinfo);
+        if (blank(ex.sub())){ return loginWithError("无法获取用户标识（sub），请返回登录页重试"); }
+        return loginFinalizer.complete(p, ex, providerId, se.redirectPath());
+    }
+
+    /** 回调前置校验：认证源可用、换 token 配置完整、IdP 回了授权码。 */
+    private String callbackConfigError(OidcProvider p, String code) {
         if (p == null || p.getEnabled() == null || p.getEnabled() != 1) {
-            return loginWithError("认证源已下架或停用，请联系管理员");
+            return "认证源已下架或停用，请联系管理员";
         }
         if (!tokenExchangeConfigured(p)) {
-            return loginWithError("OIDC 配置不完整（缺少 Client Secret 或令牌端点），请联系管理员");
+            return "OIDC 配置不完整（缺少 Client Secret 或令牌端点），请联系管理员";
         }
-        if (blank(code)){ return loginWithError("IdP 未返回授权码（可能被拒绝授权），请返回登录页重试"); }
-        Metadata m = metadata(p);
-        if (m == null || blank(m.tokenEndpoint())) {
-            return loginWithError("令牌端点不可用：" + (lastMetadataError(providerId) == null
-                    ? "请检查 Issuer 配置" : lastMetadataError(providerId)));
-        }
+        if (blank(code)){ return "IdP 未返回授权码（可能被拒绝授权），请返回登录页重试"; }
+        return null;
+    }
 
+    /** 令牌端点不可用时的错误文案；可用返回 null。 */
+    private String tokenEndpointError(Metadata m, String providerId) {
+        if (m == null || blank(m.tokenEndpoint())) {
+            return "令牌端点不可用：" + (lastMetadataError(providerId) == null
+                    ? "请检查 Issuer 配置" : lastMetadataError(providerId));
+        }
+        return null;
+    }
+
+    /** 用授权码换访问令牌（失败返回 null）。 */
+    private String exchangeAccessToken(OidcProvider p, Metadata m, String code, HttpServletRequest request) {
         Map<String, String> form = new LinkedHashMap<>();
         form.put("grant_type", "authorization_code");
         form.put("code", code);
         form.put("redirect_uri", redirectUri(p, request));
         form.put("client_id", p.getClientId());
         form.put("client_secret", providerService.decryptSecret(p));
-        JsonNode token = postForm(m.tokenEndpoint(), form);
-        String accessToken = token == null ? null : text(token, "access_token");
-        if (blank(accessToken)){ return loginWithError("无法获取访问令牌，请返回登录页重试"); }
-
-        if (blank(m.userinfoEndpoint())){ return loginWithError("未配置用户信息端点（Issuer 的 discovery 里也没有），请联系管理员"); }
-        JsonNode userinfo = getJson(m.userinfoEndpoint(), Map.of("Authorization", "Bearer " + accessToken));
-        if (userinfo == null){ return loginWithError("无法获取用户信息，请返回登录页重试"); }
-
-        Extracted ex = extract(p, userinfo);
-        if (blank(ex.sub())){ return loginWithError("无法获取用户标识（sub），请返回登录页重试"); }
-
-        User user;
-        try {
-            user = resolveUser(p, ex);
-        } catch (BizException e) {
-            return loginWithError(e.getMessage());
-        }
-
-        // 最近登录时间：OIDC 回调登录成功也记（与本地登录同口径，成员管理「最近登录时间」列同源）
-        user.setLastLoginTime(LocalDateTime.now());
-        userMapper.updateById(user);
-
-        String oneTime = loginCodeService.issue(new SsoExchangeVo(
-                issue(user), authService.userInfo(user), se.redirectPath()));
-        audit.record("[AUDIT] OIDC 登录成功 provider={} uid={} sub={} roles={}",
-                providerId, user.getUid(), ex.sub(), userRoleService.rolesOf(user.getUid()));
-        return frontBase(p) + FRONTEND_CALLBACK_PATH + "?code=" + enc(oneTime);
+        JsonNode token = protocol.postForm(m.tokenEndpoint(), form);
+        return token == null ? null : text(token, "access_token");
     }
 
-    // ==================== 账号解析 ====================
-
-    /**
-     * 把 OIDC 身份落到本地账号：三段式（已绑定 → 绑定既有账号 → 自动建档），
-     * 语义统一在 {@link ExternalUserService}（OIDC/SAML 共用）。
-     */
-    private User resolveUser(OidcProvider p, Extracted ex) {
-        return externalUserService.resolveUser("OIDC", "oidc", p.getId(),
-                new ExternalUserService.ExternalProfile(ex.sub(), ex.username(), ex.name(), ex.departmentName()),
-                new ExternalUserService.ProvisionSpec(
-                        p.getUseRawUsername() != null && p.getUseRawUsername() == 1,
-                        p.getAutoCreateUser() != null && p.getAutoCreateUser() == 1,
-                        p.getFetchDepartmentInfo() != null && p.getFetchDepartmentInfo() == 1,
-                        p.getDefaultRole(), p.getDefaultDepartment()));
+    /** 用户信息端点未配置时的错误文案；已配置返回 null。 */
+    private static String userinfoEndpointError(Metadata m) {
+        if (blank(m.userinfoEndpoint())) {
+            return "未配置用户信息端点（Issuer 的 discovery 里也没有），请联系管理员";
+        }
+        return null;
     }
 
     // ==================== 用户信息映射 ====================
@@ -253,7 +230,7 @@ public class OidcService {
             return null;
         }
         String url = issuer.replaceAll("/+$", "") + "/.well-known/openid-configuration";
-        JsonNode doc = getJson(url, Map.of());
+        JsonNode doc = protocol.getJson(url, Map.of());
         if (doc == null) {
             metadataCache.put(pid, new MetadataCache(null, key, System.currentTimeMillis(), "OIDC discovery 加载失败（" + url
                 + "）"));
@@ -277,50 +254,6 @@ public class OidcService {
     private String lastMetadataError(String providerId) {
         MetadataCache c = metadataCache.get(providerId);
         return c == null ? null : c.error();
-    }
-
-    // ==================== HTTP ====================
-
-    private JsonNode getJson(String url, Map<String, String> headers) {
-        try {
-            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(30)).GET();
-            headers.forEach(b::header);
-            HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
-            if (r.statusCode() / 100 != 2) {
-                log.warn("[OIDC] GET {} 返回 {}：{}", url, r.statusCode(), brief(r.body()));
-                return null;
-            }
-            return json.readTree(r.body());
-        } catch (Exception e) {
-            log.warn("[OIDC] GET {} 失败：{}", url, e.getMessage());
-            return null;
-        }
-    }
-
-    private JsonNode postForm(String url, Map<String, String> form) {
-        StringBuilder body = new StringBuilder();
-        form.forEach((k, v) -> {
-            if (body.length() > 0){ body.append('&'); }
-            body.append(enc(k)).append('=').append(enc(v == null ? "" : v));
-        });
-        try {
-            HttpRequest r = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(30))
-                    .header("Content-Type", "application/x-www-form-urlencoded")
-                    .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
-                    .build();
-            HttpResponse<String> resp = http.send(r, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() / 100 != 2) {
-                log.warn("[OIDC] POST {} 返回 {}：{}", url, resp.statusCode(), brief(resp.body()));
-                return null;
-            }
-            return json.readTree(resp.body());
-        } catch (Exception e) {
-            log.warn("[OIDC] POST {} 失败：{}", url, e.getMessage());
-            return null;
-        }
     }
 
     // ==================== 杂项 ====================
@@ -354,18 +287,13 @@ public class OidcService {
         return proto + "://" + host + request.getContextPath() + CALLBACK_PATH;
     }
 
-    private String frontBase(OidcProvider p) {
-        String base = trimToNull(p.getFrontendBaseUrl());
-        return base == null ? "" : base.replaceAll("/+$", "");
-    }
-
     private String loginWithError(String message) {
         return loginErrorRedirect(message);
     }
 
     /** 失败时跳回登录页并带 oidc_error（供 Controller 在 IdP 直接回绝时复用） */
     public String loginErrorRedirect(String message) {
-        return frontBaseFallback() + FRONTEND_LOGIN_PATH + "?oidc_error=" + enc(message);
+        return frontBaseFallback() + FRONTEND_LOGIN_PATH + "?oidc_error=" + OidcProtocolSupport.enc(message);
     }
 
     /**
@@ -374,20 +302,6 @@ public class OidcService {
      */
     private String frontBaseFallback() {
         return "";
-    }
-
-    private String issue(User u) {
-        // 第 7 参 tokenEpoch：OIDC 签发的令牌也要带会话代数（ep 声明），改密 / 强制下线才能一并踢掉 OIDC 会话，
-        // 与 AuthService / SamlService 的登录签发同口径；会话治理把 issueToken 升到 7 参后漏改这里会编译失败。
-        return AuthCrypto.issueToken(new AuthCrypto.TokenIssue(authService.secret(), authService.issuer(),
-                authService.audience(), u.getUid(), userRoleService.primaryRole(u.getUid()),
-                authService.ttlSeconds(), authService.tokenEpoch(u)));
-    }
-
-    private String newToken() {
-        byte[] b = new byte[32];
-        random.nextBytes(b);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
     private void sweep() {
@@ -405,20 +319,6 @@ public class OidcService {
 
     private static String shortHash(String s) {
         return Hashes.sha256HexPrefix(s, 6);
-    }
-
-    private static void appendQuery(StringBuilder q, String k, String v) {
-        if (q.length() > 0){ q.append('&'); }
-        q.append(enc(k)).append('=').append(enc(v == null ? "" : v));
-    }
-
-    private static String enc(String v) {
-        return URLEncoder.encode(v, StandardCharsets.UTF_8);
-    }
-
-    private static String brief(String body) {
-        if (body == null){ return ""; }
-        return body.length() > 300 ? body.substring(0, 300) : body;
     }
 
     private static boolean blank(String v) {
@@ -453,7 +353,7 @@ public class OidcService {
     }
 
     /** 从用户信息里提取出的本地字段 */
-    private record Extracted(String sub, String username, String name, String departmentName) {
+    record Extracted(String sub, String username, String name, String departmentName) {
     }
 
 }

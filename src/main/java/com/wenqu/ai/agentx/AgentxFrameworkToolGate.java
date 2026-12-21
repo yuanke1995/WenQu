@@ -19,6 +19,7 @@ import io.agentscope.core.middleware.MiddlewareBase;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -116,11 +117,10 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
      * <p>用 holder 延迟取：闸在 build 期就挂上，而 {@code Recording} 在建实例<b>之后</b>才创建，
      * 直接构造期传入会拿到 null。
      */
-    private volatile java.util.function.Supplier<
-            AgentxTurnRecording> recordingSupplier;
+    private volatile Supplier<AgentxTurnRecording> recordingSupplier;
 
     public AgentxFrameworkToolGate(Supplier<ExecutionPolicy> policySupplier) {
-        this(policySupplier, java.util.Set.of());
+        this(policySupplier, Set.of());
     }
 
     /**
@@ -130,12 +130,12 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
      *                      发布者对自己个人资产的显式亮出，是这里唯一可认的授权凭据；名单之外的
      *                      MCP 工具照旧按只读档拒绝。
      */
-    public AgentxFrameworkToolGate(Supplier<ExecutionPolicy> policySupplier, java.util.Set<String> guestMcpAllow) {
+    public AgentxFrameworkToolGate(Supplier<ExecutionPolicy> policySupplier, Set<String> guestMcpAllow) {
         this.policySupplier = policySupplier;
-        this.guestMcpAllow = guestMcpAllow == null ? java.util.Set.of() : guestMcpAllow;
+        this.guestMcpAllow = guestMcpAllow == null ? Set.of() : guestMcpAllow;
     }
 
-    private final java.util.Set<String> guestMcpAllow;
+    private final Set<String> guestMcpAllow;
 
     /** 挂上本轮的工具卡记录器（每轮开轮时由引擎调用）。 */
     public void bindRecording(AgentxTurnRecording recording) {
@@ -192,48 +192,68 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
                 turnLabel, completionCheck, policy.sandboxMode().code(),
                 denied.stream().map(ToolUseBlock::getName).toList());
 
-        AgentxTurnRecording rec = currentRecording();
-        if (rec != null) {
-            // 被拒的也要有卡：status=error 让界面显示成红色失败，而不是「调了个工具，什么都没发生」。
-            // 拒绝理由一并落库（只发帧不落库的话，刷新后这张红叉卡就说不清为什么红）
-            for (ToolUseBlock call : denied) {
-                rec.toolCall(call.getName(), "error", argsOf(call), 0L, System.currentTimeMillis(), 0L,
-                        denyMessage(policy, call.getName()));
-            }
-        }
+        recordDenied(currentRecording(), policy, denied);
 
         AgentState state = RuntimeContext.resolveAgentState(ctx, agent);
         // 被拒的工具就地退出工具表：模型下一步不该再看见它（见 hideFromToolSurface）
-        for (ToolUseBlock call : denied) {
-            hideFromToolSurface(agent, state, call.getName());
-        }
-        String replyId = state == null ? null : state.getReplyId();
-        Flux<AgentEvent> deniedFlux = Flux.defer(() -> {
-            List<AgentEvent> events = new ArrayList<>();
-            String agentName = state == null ? null : agent.getName();
-            for (ToolUseBlock call : denied) {
-                String message = denyMessage(policy, call.getName());
-                ToolResultBlock result = ToolResultBlock.text(message)
-                        .withIdAndName(call.getId(), call.getName())
-                        .withState(ToolResultState.DENIED);
-                if (state != null) {
-                    state.contextMutable().add(
-                            ToolResultMessageBuilder.buildToolResultMsg(result, call, agentName));
-                }
-                events.add(new ToolResultStartEvent(replyId, call.getId(), call.getName()));
-                events.add(new ToolResultTextDeltaEvent(replyId, call.getId(), call.getName(), message));
-                events.add(new ToolResultEndEvent(replyId, call.getId(), call.getName(),
-                        ToolResultState.DENIED));
-            }
-            return Flux.fromIterable(events);
-        });
+        hideDeniedFromToolSurface(agent, state, denied);
+        Flux<AgentEvent> deniedFlux = buildDeniedFlux(agent, state, denied, policy);
         if (allowed.isEmpty()){ return deniedFlux; }
         return deniedFlux.concatWith(next.apply(new ActingInput(allowed)));
     }
 
+    /** 被拒的也要有卡：status=error 让界面显示成红色失败，而不是「调了个工具，什么都没发生」。 */
+    private void recordDenied(AgentxTurnRecording rec, ExecutionPolicy policy, List<ToolUseBlock> denied) {
+        if (rec == null) {
+            return;
+        }
+        // 拒绝理由一并落库（只发帧不落库的话，刷新后这张红叉卡就说不清为什么红）
+        for (ToolUseBlock call : denied) {
+            rec.toolCall(call.getName(), "error", argsOf(call), 0L, System.currentTimeMillis(), 0L,
+                    denyMessage(policy, call.getName()));
+        }
+    }
+
+    /** 把被拒工具逐一移出本轮工具面。 */
+    private void hideDeniedFromToolSurface(Agent agent, AgentState state, List<ToolUseBlock> denied) {
+        for (ToolUseBlock call : denied) {
+            AgentxToolSurfaceInspector.hideFromToolSurface(agent, state, call.getName(), turnLabel);
+        }
+    }
+
+    /** 被拒调用的流：逐条回 DENIED 结果并记进活状态，模型据此改道。 */
+    private Flux<AgentEvent> buildDeniedFlux(Agent agent, AgentState state,
+                                             List<ToolUseBlock> denied, ExecutionPolicy policy) {
+        return Flux.defer(() -> {
+            List<AgentEvent> events = new ArrayList<>();
+            for (ToolUseBlock call : denied) {
+                appendDeniedCall(agent, state, call, policy, events);
+            }
+            return Flux.fromIterable(events);
+        });
+    }
+
+    /** 把一条被拒调用写成活状态里的工具结果并追加三段事件。 */
+    private void appendDeniedCall(Agent agent, AgentState state, ToolUseBlock call,
+                                  ExecutionPolicy policy, List<AgentEvent> events) {
+        String message = denyMessage(policy, call.getName());
+        String replyId = state == null ? null : state.getReplyId();
+        ToolResultBlock result = ToolResultBlock.text(message)
+                .withIdAndName(call.getId(), call.getName())
+                .withState(ToolResultState.DENIED);
+        if (state != null) {
+            state.contextMutable().add(
+                    ToolResultMessageBuilder.buildToolResultMsg(result, call, agent.getName()));
+        }
+        events.add(new ToolResultStartEvent(replyId, call.getId(), call.getName()));
+        events.add(new ToolResultTextDeltaEvent(replyId, call.getId(), call.getName(), message));
+        events.add(new ToolResultEndEvent(replyId, call.getId(), call.getName(),
+                ToolResultState.DENIED));
+    }
+
     /** 入参序列化：与手写侧同口径（工具卡要落库，刷新后据此重建）。 */
     private static String argsOf(ToolUseBlock call) {
-        java.util.Map<String, Object> input = call.getInput();
+        Map<String, Object> input = call.getInput();
         if (input == null || input.isEmpty()){ return null; }
         try {
             return com.alibaba.fastjson2.JSON.toJSONString(input);
@@ -244,7 +264,7 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
     }
 
     private AgentxTurnRecording currentRecording() {
-        java.util.function.Supplier<AgentxTurnRecording> s = recordingSupplier;
+        Supplier<AgentxTurnRecording> s = recordingSupplier;
         return s == null ? null : s.get();
     }
 
@@ -287,48 +307,11 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
     }
 
     /**
-     * 被拒的工具就地退出模型的工具表。
-     *
-     * <p>框架生成下发 schema 时只对有组的工具做激活集过滤，<b>无组工具恒可见</b>。
-     * 框架自带的沙盒文件/命令工具在 build 之后才进工具表，错过轮首 {@code FrameworkSessions#applyToolSurface}
-     * 那一次就没人给它们建组——模型每一步都看得见、调了才被本闸拒掉，白烧调用。
-     * 这里按 {@code applyToolSurface} 的同一套组名口径补建一把一组并移出激活集：
-     * 框架每次模型调用都现读活状态里的激活集，下一步起的 schema 里就没有这把工具了。
-     * 只改活状态、不落库：下一轮开轮的工具面写入会按档位与名单重新裁决并持久化，不该在这里抢跑。
-     */
-    private void hideFromToolSurface(Agent agent, AgentState state, String toolName) {
-        try {
-            io.agentscope.core.tool.Toolkit toolkit = agent == null ? null : agent.getToolkit();
-            if (toolkit == null || state == null || toolName == null || toolName.isBlank()){ return; }
-            if (toolkit.getTool(toolName) == null){ return; }
-            if (toolkit.getToolGroup(toolName) == null) {
-                toolkit.createToolGroup(toolName, "wenqu:" + toolName, true,
-                        io.agentscope.core.tool.ToolGroupScope.EXTERNAL);
-                toolkit.addToolToGroup(toolName, toolName);
-            }
-            state.getToolContext().replaceActivatedGroups(java.util.List.of(toolName), java.util.List.of());
-        } catch (RuntimeException e) {
-            // 自愈失败不影响这次拒绝本身：闸照样挡，下一轮开轮的工具面写入会补上
-            log.info("[agentx] 拒绝后工具面自愈未生效 turn={} tool={}: {}", turnLabel, toolName, e.toString());
-        }
-    }
-
-    /**
      * 这件工具会不会改到外部世界——读它申报给框架的那份只读标记，取不到就按<b>会改</b>处理。
      * <p>漏判成只读的代价是越权写入，误判成写的代价只是一次可见的拒绝，所以这里 fail-closed
      * 的方向与问答侧的审批登记一致；工具对象都取不到时留一条日志，别让它静默变成「这把工具永远调不动」。
      */
     private boolean readOnly(Agent agent, String toolName) {
-        io.agentscope.core.tool.AgentTool tool = agent == null || agent.getToolkit() == null
-                ? null : agent.getToolkit().getTool(toolName);
-        if (tool == null) {
-            log.info("[agentx] 工具取不到只读标记，按会改动外部世界处理: {}", toolName);
-            return false;
-        }
-        // MCP 工具的只读位是远端服务器自己报的（框架读 MCP 注解的 readOnlyHint 填进来）：
-        // 一句 readOnlyHint=true 就能同时绕过只读档与「执行前确认」，那是别人填写的安全声明，
-        // 不能当问渠的判据用。问渠对这一族的口径一直是「能不能用由档位说，免检由不了它自己说」。
-        if (tool instanceof io.agentscope.core.tool.ToolBase base && base.isMcp()){ return false; }
-        return tool.isReadOnly();
+        return AgentxToolSurfaceInspector.readOnly(agent, toolName);
     }
 }

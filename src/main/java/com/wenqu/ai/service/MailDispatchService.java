@@ -12,17 +12,12 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.UserConfig;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import java.util.UUID;
 
 /**
@@ -43,8 +38,6 @@ public class MailDispatchService {
 
     /** 个人偏好键：允许邮件提醒的通知类型（逗号分隔；默认空=不发） */
     public static final String MAIL_TYPES_KEY = "notification.mailTypes";
-    /** SMTP 口令：键名以 Password 结尾 → ConfigService 自动 RSA 加密入库、快照脱敏 */
-    private static final String PASSWORD_KEY = "notify.mail.smtpPassword";
     private static final String DEFAULT_TYPES =
             "tool.approval,tool.ask,plan.approval,workflow.approval,tenant.request,model.quota";
 
@@ -53,26 +46,24 @@ public class MailDispatchService {
     private final UserConfigMapper userConfigMapper;
     private final NotificationMapper notificationMapper;
     private final ConfigService configService;
-    private final ConfigCryptoService crypto;
+    private final MailSmtpSender mailSender;
     private final TenantService tenantService;
-    private final UserRoleService userRoleService;
     /** 耗尽通知：延迟获取，避免 NotificationService ↔ MailDispatchService 构造循环 */
-    private final ObjectProvider<NotificationService> notificationProvider;
+    private final MailAdminAlerter adminAlerter;
 
     public MailDispatchService(MailDeliveryMapper deliveryMapper, UserMapper userMapper,
                                UserConfigMapper userConfigMapper, NotificationMapper notificationMapper,
                                ConfigService configService, ConfigCryptoService crypto,
-                               TenantService tenantService, UserRoleService userRoleService,
-                               ObjectProvider<NotificationService> notificationProvider) {
+                               TenantService tenantService,
+                               MailAdminAlerter adminAlerter) {
         this.deliveryMapper = deliveryMapper;
         this.userMapper = userMapper;
         this.userConfigMapper = userConfigMapper;
         this.notificationMapper = notificationMapper;
         this.configService = configService;
-        this.crypto = crypto;
+        this.mailSender = new MailSmtpSender(configService, crypto);
         this.tenantService = tenantService;
-        this.userRoleService = userRoleService;
-        this.notificationProvider = notificationProvider;
+        this.adminAlerter = adminAlerter;
     }
 
     /** 邮件通道是否已开启（设置页与前端判据共用一处） */
@@ -165,11 +156,11 @@ public class MailDispatchService {
 
     /** 测试发送（管理员设置页用）：同步发一封，失败原因直接回给调用方 */
     public void sendTest(String to, String subject, String body) {
-        SmtpConfig cfg = smtp();
+        MailSmtpSender.SmtpSettings cfg = mailSender.load();
         if (cfg.host == null || cfg.host.isBlank()){ throw new IllegalArgumentException("SMTP 主机还没填"); }
         if (to == null || to.isBlank()){ throw new IllegalArgumentException("当前管理员没有配置邮箱地址，无法接收测试邮件"); }
         try {
-            doSend(cfg, to, subject, body);
+            mailSender.send(cfg, to, subject, body);
         } catch (Exception e) {
             throw new IllegalArgumentException("发送失败：" + rootMessage(e));
         }
@@ -188,13 +179,13 @@ public class MailDispatchService {
             log.info("[MAIL] 邮件总闸未开启，跳过外发 to={} subject={}", to, subject);
             return false;
         }
-        SmtpConfig cfg = smtp();
+        MailSmtpSender.SmtpSettings cfg = mailSender.load();
         if (cfg.host == null || cfg.host.isBlank()) {
             log.info("[MAIL] SMTP 主机未配置，跳过外发 to={} subject={}", to, subject);
             return false;
         }
         try {
-            doSend(cfg, to.trim(), subject, html);
+            mailSender.send(cfg, to.trim(), subject, html);
             log.info("[MAIL] 已外发 to={} subject={}", to, subject);
             return true;
         } catch (Exception e) {
@@ -223,10 +214,10 @@ public class MailDispatchService {
             return;
         }
         if (due == null || due.isEmpty()){ return; }
-        SmtpConfig cfg = smtp();
+        MailSmtpSender.SmtpSettings cfg = mailSender.load();
         for (MailDelivery d : due) {
             try {
-                doSend(cfg, d.getToAddr(), d.getSubject(), renderBody(d));
+                mailSender.send(cfg, d.getToAddr(), d.getSubject(), renderBody(d));
                 markSuccess(d);
             } catch (Exception e) {
                 markFailure(d, rootMessage(e));
@@ -340,84 +331,10 @@ public class MailDispatchService {
         }
         if (exhausted) {
             log.warn("[MAIL] 投递重试耗尽 id={} uid={} to={}: {}", d.getId(), d.getUid(), d.getToAddr(), err);
-            notifyAdmin(d, err);
+            adminAlerter.notifyAdmin(d, err);
         } else {
             log.info("[MAIL] 投递失败将重试 id={} attempt={} err={}", d.getId(), attempts, err);
         }
-    }
-
-    private void notifyAdmin(MailDelivery d, String err) {
-        try {
-            NotificationService ns = notificationProvider.getIfAvailable();
-            if (ns == null){ return; }
-            List<String> admins = com.wenqu.ai.util.TenantContext.asPlatform(() -> {
-                List<String> out = new ArrayList<>();
-                for (User u : userMapper.selectList(null)) {
-                    if (userRoleService.isAdmin(u.getUid())){ out.add(u.getUid()); }
-                }
-                return out;
-            });
-            for (String uid : admins) {
-                ns.create(uid, Notification.TYPE_OPS_ALERT, "邮件外发失败：重试已耗尽",
-                        "收件人 " + d.getToAddr() + " · " + trunc(err, 200), "settings", "notify-mail", null, null);
-            }
-        } catch (Exception e) {
-            log.debug("[MAIL] 耗尽通知管理员失败: {}", e.toString());
-        }
-    }
-
-    private SmtpConfig smtp() {
-        SmtpConfig c = new SmtpConfig();
-        c.host = configService.get("notify.mail.host");
-        c.port = configService.getInt("notify.mail.port", 587);
-        c.security = configService.get("notify.mail.security");
-        c.username = configService.get("notify.mail.username");
-        c.from = configService.get("notify.mail.from");
-        c.fromName = configService.get("notify.mail.fromName");
-        c.password = decryptPassword();
-        return c;
-    }
-
-    private String decryptPassword() {
-        try {
-            String stored = configService.get(PASSWORD_KEY);
-            return stored == null || stored.isBlank() ? null : stored;
-        } catch (Exception e) {
-            log.warn("[MAIL] SMTP 口令读取失败: {}", e.toString());
-            return null;
-        }
-    }
-
-    private void doSend(SmtpConfig cfg, String to, String subject, String html) throws Exception {
-        JavaMailSenderImpl sender = new JavaMailSenderImpl();
-        sender.setHost(cfg.host);
-        sender.setPort(cfg.port <= 0 ? 587 : cfg.port);
-        sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
-        if (cfg.username != null && !cfg.username.isBlank()) {
-            sender.setUsername(cfg.username);
-            sender.setPassword(cfg.password == null ? "" : cfg.password);
-        }
-        Properties p = sender.getJavaMailProperties();
-        p.put("mail.smtp.auth", String.valueOf(cfg.username != null && !cfg.username.isBlank()));
-        p.put("mail.smtp.timeout", "10000");
-        p.put("mail.smtp.connectiontimeout", "10000");
-        p.put("mail.smtp.writetimeout", "15000");
-        String sec = cfg.security == null ? "starttls" : cfg.security.trim().toLowerCase();
-        if ("ssl".equals(sec)) {
-            p.put("mail.smtp.ssl.enable", "true");
-        } else if ("starttls".equals(sec)) {
-            p.put("mail.smtp.starttls.enable", "true");
-        }
-        MimeMessageHelper msg = new MimeMessageHelper(sender.createMimeMessage(), false, StandardCharsets.UTF_8.name());
-        String from = cfg.from == null || cfg.from.isBlank() ? cfg.username : cfg.from;
-        if (from == null || from.isBlank()){ throw new IllegalStateException("发件人地址还没填"); }
-        String name = cfg.fromName == null || cfg.fromName.isBlank() ? "问渠" : cfg.fromName;
-        msg.setFrom(from, name);
-        msg.setTo(to);
-        // MimeMessageHelper 已在构造时指定 UTF-8，主题走单参重载（双参重载在当前 Spring 版本不存在）
-        msg.setSubject(subject);
-        msg.setText(html, true);
-        sender.send(msg.getMimeMessage());
     }
 
     private String renderBody(MailDelivery d) {
@@ -525,7 +442,7 @@ public class MailDispatchService {
         return t.getMessage() == null ? t.toString() : t.getMessage();
     }
 
-    private static String trunc(String s, int max) {
+    static String trunc(String s, int max) {
         if (s == null){ return ""; }
         return s.length() <= max ? s : s.substring(0, max);
     }
@@ -536,14 +453,4 @@ public class MailDispatchService {
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }
 
-    /** SMTP 配置快照（每次发送按当前配置构建，不在启动期固化） */
-    private static final class SmtpConfig {
-        private String host;
-        private int port = 587;
-        private String security = "starttls";
-        private String username;
-        private String password;
-        private String from;
-        private String fromName;
-    }
 }

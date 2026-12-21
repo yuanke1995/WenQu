@@ -177,35 +177,22 @@ public class SubAgentConsultService {
      * 句柄由 {@code WenquConsultSubagent} 按框架 SpawnedAgent 粒度持有（见 {@link SubagentConversation}）。
      */
     public String consult(ConsultReq req) {
+        String invalid = invalidReqMessage(req);
+        if (invalid != null) {
+            return invalid;
+        }
         Ledger ledger = req.ledger();
         Ctx ctx = req.ctx();
-        BranchRunner runner = req.runner();
-        SourceSink sink = req.sink();
-        String agentId = req.agentId();
         String question = req.question();
-        SubagentConversation conversation = req.conversation();
-        if (agentId == null || agentId.isBlank()){ return "错误：agent_id 不能为空，请从「派遣助手」清单里取 id。"; }
-        if (question == null || question.isBlank()){ return "错误：question 不能为空，写清楚要它查什么。"; }
-        if (runner == null){ return "咨询通道本轮未就绪（没有可用的执行器），请基于已有资料回答。"; }
-
-        String id = agentId.strip();
+        String id = req.agentId().strip();
         if (id.equals(ctx.selfAgentId())) {
             return "你自己就是这位助手，无需咨询自己。请直接回答，或改问清单里的其他助手。";
         }
-        Agent a = agentService.resolveForTurn(id, null);
-        if (a == null) {
-            Agent raw = agentService.findReadable(id);
-            if (raw != null && com.wenqu.ai.service.AgentService.isDisabled(raw)) {
-                return "「" + raw.getName() + "」已停用，本轮不可咨询。请改问清单里的其他助手。";
-            }
-            return "查无这位助手：id=" + id + " 不在派遣助手清单里。请按清单里的 agent_id 逐字使用，不要猜。";
+        Resolution resolution = resolveTarget(ctx, id);
+        if (resolution.agent() == null) {
+            return resolution.error();
         }
-        if (!agentService.consultCandidates(ctx.selfAgentId()).stream().anyMatch(x -> x.getId().equals(id))) {
-            // 存在但不在本轮派遣清单：要么读不到，要么父智能体配了委派清单（subAgentIds）而没勾它。
-            // 与"猜错 id"分开报，排查方向完全不同（前者是权限/配置，后者是模型编了个号）
-            return "不能咨询「" + a.getName() + "」：不在本轮派遣清单里（当前智能体的委派清单未包含它，或你无权读取）。"
-                    + "请改问清单里的其他助手。";
-        }
+        Agent a = resolution.agent();
 
         if (id.equals(ctx.preConsultedAgentId())) {
             // @ 已经强制咨询过这一位，结论就在本轮上下文里：模型再调一次工具就是同一条子轮跑两遍
@@ -224,15 +211,58 @@ public class SubAgentConsultService {
             log.info("[CONSULT] 本轮咨询助手数已达上限 {}，拒绝对 {} 的咨询", cap, a.getName());
             return "本轮最多咨询 " + cap + " 位助手，额度已用完。请基于已拿到的资料作答。";
         }
+        return runAndRender(req, ledger, ctx, a, id, question);
+    }
 
+    /** 请求必填项校验；全部通过返回 null，否则返回给模型的错误文本。 */
+    private static String invalidReqMessage(ConsultReq req) {
+        if (req.agentId() == null || req.agentId().isBlank()) {
+            return "错误：agent_id 不能为空，请从「派遣助手」清单里取 id。";
+        }
+        if (req.question() == null || req.question().isBlank()) {
+            return "错误：question 不能为空，写清楚要它查什么。";
+        }
+        if (req.runner() == null) {
+            return "咨询通道本轮未就绪（没有可用的执行器），请基于已有资料回答。";
+        }
+        return null;
+    }
+
+    /** 目标助手解析结果：要么拿到可咨询的助手，要么拿到拒绝文本。 */
+    private record Resolution(Agent agent, String error) {
+    }
+
+    /** 按 id 解析目标助手并核对本轮派遣清单。 */
+    private Resolution resolveTarget(Ctx ctx, String id) {
+        Agent a = agentService.resolveForTurn(id, null);
+        if (a == null) {
+            Agent raw = agentService.findReadable(id);
+            if (raw != null && AgentService.isDisabled(raw)) {
+                return new Resolution(null, "「" + raw.getName() + "」已停用，本轮不可咨询。请改问清单里的其他助手。");
+            }
+            return new Resolution(null,
+                    "查无这位助手：id=" + id + " 不在派遣助手清单里。请按清单里的 agent_id 逐字使用，不要猜。");
+        }
+        if (!agentService.consultCandidates(ctx.selfAgentId()).stream().anyMatch(x -> x.getId().equals(id))) {
+            // 存在但不在本轮派遣清单：要么读不到，要么父智能体配了委派清单（subAgentIds）而没勾它。
+            // 与"猜错 id"分开报，排查方向完全不同（前者是权限/配置，后者是模型编了个号）
+            return new Resolution(null,
+                    "不能咨询「" + a.getName() + "」：不在本轮派遣清单里（当前智能体的委派清单未包含它，或你无权读取）。"
+                            + "请改问清单里的其他助手。");
+        }
+        return new Resolution(a, null);
+    }
+
+    /** 跑分支并落账、生成回报文本。 */
+    private String runAndRender(ConsultReq req, Ledger ledger, Ctx ctx, Agent a, String id, String question) {
         long timeoutMs = Math.max(5_000, (long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS);
         long t0 = System.currentTimeMillis();
         BranchReport report;
         try {
-            report = runner.run(new BranchRequest(ctx.parentSessionId(), ctx.parentTurnId(),
+            report = req.runner().run(new BranchRequest(ctx.parentSessionId(), ctx.parentTurnId(),
                     a.getId(), a.getName(), question, ctx.parentBrief(), ctx.depth() + 1, ctx.userId(),
                     ctx.modelRef(), ctx.guestMode(), ctx.parentScopeKbIds(), timeoutMs, -1,
-                    ctx.teamMode(), ctx.teamRootSessionId(), ctx.memberName(), conversation));
+                    ctx.teamMode(), ctx.teamRootSessionId(), ctx.memberName(), req.conversation()));
         } catch (Exception e) {
             // 执行器契约是不外抛；真抛了说明契约破了，这里兜住并留真因（CompletableFuture 那类包装的 message 常为 null）
             Throwable cause = e.getCause() != null ? e.getCause() : e;
@@ -243,17 +273,37 @@ public class SubAgentConsultService {
         }
         long ms = System.currentTimeMillis() - t0;
         if (!report.usable()) {
-            String why = report.error() == null || report.error().isBlank() ? "未产出可用结论" : report.error();
-            String text = "咨询「" + a.getName() + "」没有拿到结果（" + why + "，用时 " + ms / 1000 + " 秒）。"
-                    + "换一位助手或换个问法再试，也可以基于现有资料作答并说明这一部分没查到。";
-            ledger.remember(id, question, text);
-            ledger.report(id, failedChat(a, question, report.status(), why, ms));
-            return text;
+            return recordUnusable(ledger, a, id, question, report, ms);
         }
+        return recordUsable(req, ledger, ctx, a, id, question, report, ms);
+    }
 
-        Rendered r = render(a, question, report, sink, ms);
+    /** 分支没产出可用结论：留一份失败子对话并回文本。 */
+    private static String recordUnusable(Ledger ledger, Agent a, String id, String question,
+                                         BranchReport report, long ms) {
+        String why = report.error() == null || report.error().isBlank() ? "未产出可用结论" : report.error();
+        String text = "咨询「" + a.getName() + "」没有拿到结果（" + why + "，用时 " + ms / 1000 + " 秒）。"
+                + "换一位助手或换个问法再试，也可以基于现有资料作答并说明这一部分没查到。";
+        ledger.remember(id, question, text);
+        ledger.report(id, failedChat(a, question, report.status(), why, ms));
+        return text;
+    }
+
+    /** 分支可用：渲染回报、落账、通知可见回调并回文本。 */
+    private String recordUsable(ConsultReq req, Ledger ledger, Ctx ctx, Agent a,
+                                String id, String question, BranchReport report, long ms) {
+        Rendered r = render(a, question, report, req.sink(), ms);
         ledger.remember(id, question, r.text());
         ledger.report(id, r.chat());
+        notifyConsulted(ctx, a);
+        log.info("[CONSULT] 咨询 {} 完成：回报 {} 字、资料 {} 条、工具步 {}、用时 {}ms（本轮第 {} 次）",
+                a.getName(), report.answerOrEmpty().length(), report.sourcesOrEmpty().size(),
+                report.toolSteps(), ms, ledger.used());
+        return r.text();
+    }
+
+    /** 触发「本轮咨询了谁」回调；回调失败不影响回报。 */
+    private static void notifyConsulted(Ctx ctx, Agent a) {
         if (ctx.onConsulted() != null) {
             try {
                 ctx.onConsulted().accept(a.getId(), a.getName());
@@ -261,10 +311,6 @@ public class SubAgentConsultService {
                 log.debug("[CONSULT] 咨询可见回调失败（不影响回报）: {}", e.getMessage());
             }
         }
-        log.info("[CONSULT] 咨询 {} 完成：回报 {} 字、资料 {} 条、工具步 {}、用时 {}ms（本轮第 {} 次）",
-                a.getName(), report.answerOrEmpty().length(), report.sourcesOrEmpty().size(),
-                report.toolSteps(), ms, ledger.used());
-        return r.text();
     }
 
     /**

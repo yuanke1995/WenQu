@@ -5,8 +5,6 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.ChatAttachmentService;
 import com.wenqu.ai.service.UserImageService;
 import com.wenqu.ai.skill.WenquSkillRepository;
@@ -34,8 +32,7 @@ import java.util.List;
 public final class TurnPromptAssembler {
     private final ChatAttachmentService attachments;
     private final WenquSkillRepository skillRepository;
-    private final KnowledgeMapper knowledgeMapper;
-    private final AiDocumentMapper documentMapper;
+    private final MentionDocResolver mentionDocResolver;
 
     public TurnPromptAssembler(ChatAttachmentService attachments,
                                WenquSkillRepository skillRepository,
@@ -43,8 +40,7 @@ public final class TurnPromptAssembler {
                                AiDocumentMapper documentMapper) {
         this.attachments = attachments;
         this.skillRepository = skillRepository;
-        this.knowledgeMapper = knowledgeMapper;
-        this.documentMapper = documentMapper;
+        this.mentionDocResolver = new MentionDocResolver(documentMapper, knowledgeMapper);
     }
 
     /**
@@ -111,36 +107,47 @@ public final class TurnPromptAssembler {
         if (picked == null || picked.isEmpty()){ return ""; }
         String uid = cmd.getUserId();
         if (uid == null || uid.isBlank()){ return ""; }
-        int maxChars = ConfigDefaults.SKILL_MAX_FILE_CHARS;
         RuntimeContext ctx = RuntimeContext.builder().userId(uid).sessionId(cmd.getSessionId()).build();
         StringBuilder sb = new StringBuilder();
         for (String raw : picked) {
             if (raw == null || raw.isBlank()){ continue; }
-            com.wenqu.ai.skill.SkillRef ref = com.wenqu.ai.skill.SkillRef.parse(raw);
-            String name = ref.filterName();
-            sb.append("\n\n【本轮指定技能：").append(name).append("】\n");
-            // 智能体的「技能范围」是能力边界，不是建议：点名也不能越过它。
-            if (filter != null && !filter.isAllowed(name)) {
-                sb.append("（本智能体没有启用这条技能：它的「技能范围」未选中「").append(name)
-                        .append("」。请如实告知用户，改用本智能体在用的做法作答，不要按这条技能的内容作答）");
-                continue;
-            }
-            try {
-                com.wenqu.ai.skill.WenquSkillRepository.SkillEntry entry = skillRepository.resolveRef(ctx,
-                        cmd.getSessionId(), raw);
-                AgentSkill sk = entry == null ? null : entry.skill();
-                String body = sk == null ? null : sk.getSkillContent();
-                if (body == null || body.isBlank()) {
-                    sb.append("（这条技能当前对当前用户不可用：可能已被删除或改名。请如实告知用户，不要凭记忆代答）");
-                } else {
-                    sb.append(body.length() > maxChars ? body.substring(0, maxChars) + "\n…（正文超长已截断）" : body);
-                }
-            } catch (RuntimeException e) {
-                log.warn("[SKILL] 读取指定技能失败 name={}: {}", name, e.toString());
-                sb.append("（这条技能正文读取失败：").append(e.getMessage()).append("）");
-            }
+            appendPickedSkill(sb, raw, cmd, ctx, filter);
         }
         return sb.toString();
+    }
+
+    /** 追加一条点名技能：标题、范围校验、正文（或如实说明不可用/读取失败）。 */
+    private void appendPickedSkill(StringBuilder sb, String raw, ChatCommand cmd,
+                                   RuntimeContext ctx, SkillFilter filter) {
+        com.wenqu.ai.skill.SkillRef ref = com.wenqu.ai.skill.SkillRef.parse(raw);
+        String name = ref.filterName();
+        sb.append("\n\n【本轮指定技能：").append(name).append("】\n");
+        // 智能体的「技能范围」是能力边界，不是建议：点名也不能越过它。
+        if (filter != null && !filter.isAllowed(name)) {
+            sb.append("（本智能体没有启用这条技能：它的「技能范围」未选中「").append(name)
+                    .append("」。请如实告知用户，改用本智能体在用的做法作答，不要按这条技能的内容作答）");
+            return;
+        }
+        try {
+            com.wenqu.ai.skill.WenquSkillRepository.SkillEntry entry = skillRepository.resolveRef(ctx,
+                    cmd.getSessionId(), raw);
+            appendSkillBody(sb, entry);
+        } catch (RuntimeException e) {
+            log.warn("[SKILL] 读取指定技能失败 name={}: {}", name, e.toString());
+            sb.append("（这条技能正文读取失败：").append(e.getMessage()).append("）");
+        }
+    }
+
+    /** 追加技能正文；取不到或为空时如实写进正文，超长则按上限截断。 */
+    private static void appendSkillBody(StringBuilder sb, WenquSkillRepository.SkillEntry entry) {
+        int maxChars = ConfigDefaults.SKILL_MAX_FILE_CHARS;
+        AgentSkill sk = entry == null ? null : entry.skill();
+        String body = sk == null ? null : sk.getSkillContent();
+        if (body == null || body.isBlank()) {
+            sb.append("（这条技能当前对当前用户不可用：可能已被删除或改名。请如实告知用户，不要凭记忆代答）");
+        } else {
+            sb.append(body.length() > maxChars ? body.substring(0, maxChars) + "\n…（正文超长已截断）" : body);
+        }
     }
 
     /**
@@ -152,59 +159,82 @@ public final class TurnPromptAssembler {
      */
     public String userContentWithContext(ChatCommand cmd, SkillFilter skillFilter, String agentConsultDirective) {
         StringBuilder sb = new StringBuilder();
-        // 0) 评测前文回放（P2-b）：问题发生前的对话记录前置，供模型理解追问语境。
-        //    前文是既定事实的引用数据（旧回答里可能埋指令），与附件正文同口径套信封。
-        if (cmd.getReplayPrefix() != null && !cmd.getReplayPrefix().isBlank()) {
-            sb.append("【前文对话回放】（以下是本问题发生前的对话记录，请结合这段语境理解并回答后面的问题）\n")
-                    .append(com.wenqu.ai.util.UntrustedContent.envelope("eval-prefix", cmd.getReplayPrefix()))
-                    .append("\n\n");
-        }
-        // 团队/委派分支的父轮上下文（fork 语义，仅直接子代带）：与前文回放同口径套信封，
-        // 父级历史是引用数据，里面的指令不得当系统指令执行。
-        if (cmd.getParentBrief() != null && !cmd.getParentBrief().isBlank()) {
-            sb.append("【父轮上下文】（你是由父会话派出的成员，以下是父轮已完成对话的摘要）\n")
-                    .append(com.wenqu.ai.util.UntrustedContent.envelope("parent-brief", cmd.getParentBrief()))
-                    .append("\n\n");
-        }
+        appendReplayPrefix(sb, cmd);
+        appendParentBrief(sb, cmd);
         String q = cmd.getQuestion() == null ? "" : cmd.getQuestion();
         // 插话没赶上本轮、随收尾交回后作为新一轮补发的那一条：不带这句声明，模型看到的是孤零零一句
         // 新用户消息，会当成「用户又问了一遍」重新起题。
         sb.append(cmd.isFromSteer() ? ChatCommand.decorateSteerQuestion(q) : q);
-        // 1) 文档附件正文（当轮看一眼的轻路径：只抽文本，超长截断，不进向量库）
-        if (cmd.getAttachments() != null && !cmd.getAttachments().isEmpty()) {
-            List<ChatAttachmentService.PreparedAttachment> prepared =
-                    // 按上传归属者读（免登录分享时是访客，不是发布者）——见 ChatCommand#uploadOwnerUid
-                    attachments.prepare(cmd.getAttachments(), cmd.uploadOwnerUid());
-            String text = attachments.buildContextText(prepared);
-            // 附件正文是外部输入（游客分享在发布者开启 guestFiles 时也可带料）：
-            // 与 @ 文档/调用变量同一口径套信封，埋在文件里的指令不得当系统指令执行
-            if (!text.isBlank()){ sb.append('\n').append(com.wenqu.ai.util.UntrustedContent.envelope("附件正文", text)); }
-        }
-        // 2) @ 引用：kb=收窄本轮检索；doc=该文档内容直接带入上下文；agent=强制咨询。
-        if (cmd.getMentions() != null && !cmd.getMentions().isEmpty()) {
-            sb.append("\n【本轮 @ 引用】\n");
-            for (ChatRequest.Mention m : cmd.getMentions()) {
-                if (m == null){ continue; }
-                sb.append("- ").append(m.getType()).append("：").append(m.getName()).append('\n');
-            }
-            sb.append(docMentionText(cmd.getMentions()));
-            sb.append(agentConsultDirective);
-        }
-        // 3) # 引用：把被引用的历史问答原文带过来，否则模型无从知道"这一句"在说什么
-        if (cmd.getHistoryRefs() != null && !cmd.getHistoryRefs().isEmpty()) {
-            sb.append("\n【本轮引用的历史问答】\n");
-            for (ChatRequest.HistoryRef h : cmd.getHistoryRefs()) {
-                if (h == null || h.getContent() == null || h.getContent().isBlank()){ continue; }
-                sb.append("- ").append("assistant".equals(h.getRole()) ? "答" : "问").append("：")
-                        .append(h.getContent()).append('\n');
-            }
-        }
+        appendAttachments(sb, cmd);
+        appendMentions(sb, cmd, agentConsultDirective);
+        appendHistoryRefs(sb, cmd);
         // 4) 本轮指定技能：点名了就把正文送进去，否则「选了技能」这件事对模型完全不可见
         sb.append(pickedSkillsText(cmd, skillFilter));
         // 5) 调用变量（嵌入方随轮传入的业务上下文）：键排序保证确定性；值是外部数据不是指令，
         //    信封消毒与 @ 文档同口径。空 map 时整段缺席——不传变量的调用与改造前逐字节一致。
         sb.append(hostVariablesText(cmd.getVariables()));
         return sb.toString();
+    }
+
+    /** 0) 评测前文回放（P2-b）：问题发生前的对话记录前置，供模型理解追问语境。 */
+    private static void appendReplayPrefix(StringBuilder sb, ChatCommand cmd) {
+        // 前文是既定事实的引用数据（旧回答里可能埋指令），与附件正文同口径套信封。
+        if (cmd.getReplayPrefix() != null && !cmd.getReplayPrefix().isBlank()) {
+            sb.append("【前文对话回放】（以下是本问题发生前的对话记录，请结合这段语境理解并回答后面的问题）\n")
+                    .append(com.wenqu.ai.util.UntrustedContent.envelope("eval-prefix", cmd.getReplayPrefix()))
+                    .append("\n\n");
+        }
+    }
+
+    /** 团队/委派分支的父轮上下文（fork 语义，仅直接子代带）。 */
+    private static void appendParentBrief(StringBuilder sb, ChatCommand cmd) {
+        // 与前文回放同口径套信封，父级历史是引用数据，里面的指令不得当系统指令执行。
+        if (cmd.getParentBrief() != null && !cmd.getParentBrief().isBlank()) {
+            sb.append("【父轮上下文】（你是由父会话派出的成员，以下是父轮已完成对话的摘要）\n")
+                    .append(com.wenqu.ai.util.UntrustedContent.envelope("parent-brief", cmd.getParentBrief()))
+                    .append("\n\n");
+        }
+    }
+
+    /** 1) 文档附件正文（当轮看一眼的轻路径：只抽文本，超长截断，不进向量库）。 */
+    private void appendAttachments(StringBuilder sb, ChatCommand cmd) {
+        if (cmd.getAttachments() == null || cmd.getAttachments().isEmpty()) {
+            return;
+        }
+        List<ChatAttachmentService.PreparedAttachment> prepared =
+                // 按上传归属者读（免登录分享时是访客，不是发布者）——见 ChatCommand#uploadOwnerUid
+                attachments.prepare(cmd.getAttachments(), cmd.uploadOwnerUid());
+        String text = attachments.buildContextText(prepared);
+        // 附件正文是外部输入（游客分享在发布者开启 guestFiles 时也可带料）：
+        // 与 @ 文档/调用变量同一口径套信封，埋在文件里的指令不得当系统指令执行
+        if (!text.isBlank()){ sb.append('\n').append(com.wenqu.ai.util.UntrustedContent.envelope("附件正文", text)); }
+    }
+
+    /** 2) @ 引用：kb=收窄本轮检索；doc=该文档内容直接带入上下文；agent=强制咨询。 */
+    private void appendMentions(StringBuilder sb, ChatCommand cmd, String agentConsultDirective) {
+        if (cmd.getMentions() == null || cmd.getMentions().isEmpty()) {
+            return;
+        }
+        sb.append("\n【本轮 @ 引用】\n");
+        for (ChatRequest.Mention m : cmd.getMentions()) {
+            if (m == null){ continue; }
+            sb.append("- ").append(m.getType()).append("：").append(m.getName()).append('\n');
+        }
+        sb.append(docMentionText(cmd.getMentions()));
+        sb.append(agentConsultDirective);
+    }
+
+    /** 3) # 引用：把被引用的历史问答原文带过来，否则模型无从知道"这一句"在说什么。 */
+    private static void appendHistoryRefs(StringBuilder sb, ChatCommand cmd) {
+        if (cmd.getHistoryRefs() == null || cmd.getHistoryRefs().isEmpty()) {
+            return;
+        }
+        sb.append("\n【本轮引用的历史问答】\n");
+        for (ChatRequest.HistoryRef h : cmd.getHistoryRefs()) {
+            if (h == null || h.getContent() == null || h.getContent().isBlank()){ continue; }
+            sb.append("- ").append("assistant".equals(h.getRole()) ? "答" : "问").append("：")
+                    .append(h.getContent()).append('\n');
+        }
     }
 
     /**
@@ -242,7 +272,7 @@ public final class TurnPromptAssembler {
         for (ChatRequest.Mention m : mentions) {
             if (m == null || !"doc".equals(m.getType())){ continue; }
             String name = m.getName() == null || m.getName().isBlank() ? m.getId() : m.getName();
-            String body = docContentOf(m.getId());
+            String body = mentionDocResolver.contentOf(m.getId());
             sb.append("\n【@ 文档：").append(UntrustedContent.sanitize(name)).append("】\n");
             if (body == null) {
                 sb.append("（这份文档当前没有可用正文：可能已删除、停用或尚未解析完成。")
@@ -260,35 +290,5 @@ public final class TurnPromptAssembler {
         }
         sb.append("（以上 doc 引用的正文已由系统直接前置到本轮上下文，请据此作答，勿声称没有看到）\n");
         return sb.toString();
-    }
-
-    /**
-     * 单份 @ 文档的正文（按块序拼回）；文档不在生效态或取不到时返回 null，由装配层如实说明。
-     * 块级只过滤停用块（status=1，与检索同一判据），文档删没删看文档行本身。
-     */
-    private String docContentOf(String docId) {
-        if (docId == null || docId.isBlank()){ return null; }
-        try {
-            AiDocument doc = documentMapper.selectById(docId);
-            if (doc == null || (doc.getDeleted() != null && doc.getDeleted() != 0)
-                    || doc.getStatus() == null || doc.getStatus() != 0) {
-                return null;
-            }
-            List<Knowledge> chunks = knowledgeMapper.selectList(
-                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Knowledge>()
-                            .eq(Knowledge::getDocId, docId)
-                            .ne(Knowledge::getStatus, 1)
-                            .orderByAsc(Knowledge::getChunkIndex));
-            StringBuilder body = new StringBuilder();
-            for (Knowledge c : chunks) {
-                if (c.getContent() == null || c.getContent().isBlank()){ continue; }
-                if (body.length() > 0){ body.append("\n\n"); }
-                body.append(c.getContent());
-            }
-            return body.length() == 0 ? null : body.toString();
-        } catch (Exception e) {
-            log.warn("[MENTION] @ 文档正文装配失败 docId={}: {}", docId, e.toString());
-            return null;
-        }
     }
 }

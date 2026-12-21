@@ -83,32 +83,62 @@ public record RetrievalFilter(
         if (isEmpty()){ return true; }
         String effectiveKb = kbId == null || kbId.isBlank()
                 ? (doc == null ? null : doc.getKbId()) : kbId;
+        return matchesKb(effectiveKb) && matchesDocId(doc) && matchesTags(doc)
+                && matchesFileType(doc) && matchesUpdated(doc) && matchesCreatedBy(doc);
+    }
 
-        if (kbIds != null) {
-            if (kbIds.isEmpty()){ return false; }
-            if (effectiveKb == null || effectiveKb.isBlank() || !kbIds.contains(effectiveKb)){ return false; }
+    /** 知识库范围：null=不限；空集拒绝；否则实际归属须在集合内。 */
+    private boolean matchesKb(String effectiveKb) {
+        if (kbIds == null) {
+            return true;
         }
-        if (docIds != null) {
-            if (docIds.isEmpty() || doc == null || doc.getId() == null){ return false; }
-            if (!docIds.contains(String.valueOf(doc.getId()))){ return false; }
+        if (kbIds.isEmpty()){ return false; }
+        return effectiveKb != null && !effectiveKb.isBlank() && kbIds.contains(effectiveKb);
+    }
+
+    /** 文档范围：null=不限；空集拒绝；否则文档 id 须在集合内。 */
+    private boolean matchesDocId(AiDocument doc) {
+        if (docIds == null) {
+            return true;
         }
-        if (tags != null && !tags.isEmpty()) {
-            if (!anyTagMatches(doc, tags)){ return false; }
+        if (docIds.isEmpty() || doc == null || doc.getId() == null){ return false; }
+        return docIds.contains(String.valueOf(doc.getId()));
+    }
+
+    /** 标签范围：null/空=不限；否则文档至少命中一个标签。 */
+    private boolean matchesTags(AiDocument doc) {
+        if (tags == null || tags.isEmpty()) {
+            return true;
         }
-        if (fileTypes != null && !fileTypes.isEmpty()) {
-            if (doc == null || doc.getFileType() == null){ return false; }
-            String type = doc.getFileType().trim().toLowerCase(Locale.ROOT);
-            if (!fileTypes.contains(type)){ return false; }
+        return anyTagMatches(doc, tags);
+    }
+
+    /** 文件类型范围：null/空=不限；否则文档类型（小写）须在集合内。 */
+    private boolean matchesFileType(AiDocument doc) {
+        if (fileTypes == null || fileTypes.isEmpty()) {
+            return true;
         }
-        if (updatedAfter != null || updatedBefore != null) {
-            if (doc == null || doc.getUpdateTime() == null){ return false; }
-            if (updatedAfter != null && doc.getUpdateTime().isBefore(updatedAfter)){ return false; }
-            if (updatedBefore != null && !doc.getUpdateTime().isBefore(updatedBefore)){ return false; }
+        if (doc == null || doc.getFileType() == null){ return false; }
+        String type = doc.getFileType().trim().toLowerCase(Locale.ROOT);
+        return fileTypes.contains(type);
+    }
+
+    /** 更新时间范围：上下界均可缺省；文档时间须落在 [after, before) 内。 */
+    private boolean matchesUpdated(AiDocument doc) {
+        if (updatedAfter == null && updatedBefore == null) {
+            return true;
         }
-        if (createdBy != null) {
-            if (doc == null || doc.getCreatedBy() == null || !createdBy.equals(doc.getCreatedBy())){ return false; }
+        if (doc == null || doc.getUpdateTime() == null){ return false; }
+        if (updatedAfter != null && doc.getUpdateTime().isBefore(updatedAfter)){ return false; }
+        return updatedBefore == null || doc.getUpdateTime().isBefore(updatedBefore);
+    }
+
+    /** 上传人范围：null=不限；否则须与文档上传人一致。 */
+    private boolean matchesCreatedBy(AiDocument doc) {
+        if (createdBy == null) {
+            return true;
         }
-        return true;
+        return doc != null && doc.getCreatedBy() != null && createdBy.equals(doc.getCreatedBy());
     }
 
     /** 按文档行自身库归属判定（调用方没有额外库信息时用） */

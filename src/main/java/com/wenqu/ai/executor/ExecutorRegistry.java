@@ -1,26 +1,18 @@
 package com.wenqu.ai.executor;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.util.RedisUtil;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
-import java.net.InetAddress;
-import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -50,17 +42,9 @@ import java.util.concurrent.TimeoutException;
 public class ExecutorRegistry {
     /** 超过这个时间没来轮询/心跳就视为离线（执行器每 25s 轮询、20s 心跳，留 2 倍余量） */
     private static final long ONLINE_WINDOW_MS = 70_000;
-    /** 单台设备的待执行上限 */
-    private static final int QUEUE_CAPACITY = 512;
-    /** 取出后多久没收到执行器 ack 就重新入队 */
-    private static final long ACK_TIMEOUT_MS = 15_000;
-    /** 等待方租约：owner 每 2s 续一次，15s 不续就认为这一轮的等待方已经不在了。
-     *  服务重启后的“静默窗口”就是这 15 秒；执行器 ack 会在这之后一律被拒。 */
-    private static final long WAITING_TTL_MS = 15_000;
-    private static final long REPLICA_TTL_MS = 20_000;
 
+    private static final long WAITING_TTL_MS = 15_000;
     private static final Duration CALL_TTL = Duration.ofHours(2);
-    private static final Duration RESULT_TTL = Duration.ofMinutes(10);
 
     private static final String P = "wenqu:executor:";
     private static final String ONLINE_KEY = P + "online:";
@@ -69,13 +53,6 @@ public class ExecutorRegistry {
     private static final String WAITING_KEY = P + "waiting:";
     private static final String RESULTS_KEY = P + "results:";
     private static final String REPLICA_KEY = P + "replica:";
-
-    /** 原子入队：队列到上限就拒绝，避免多副本并发下 LLEN 判断与 LPUSH 之间被插队。 */
-    private static final DefaultRedisScript<Long> ENQUEUE = new DefaultRedisScript<>(
-            "if redis.call('llen', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end "
-                    + "redis.call('lpush', KEYS[1], ARGV[1]) "
-                    + "redis.call('expire', KEYS[1], 7200) return 1",
-            Long.class);
 
     public record Device(String id, String uid, String name, String os) {
     }
@@ -135,16 +112,6 @@ public class ExecutorRegistry {
             this.deadlineMs = deadlineMs;
         }
 
-        JSONObject payload() {
-            JSONObject o = new JSONObject();
-            o.put("id", id);
-            o.put("executorId", executorId);
-            o.put("owner", owner);
-            o.put("op", op);
-            o.put("args", args);
-            o.put("deadline", deadlineMs);
-            return o;
-        }
     }
 
     public record Paired(Device device, String token) {
@@ -155,109 +122,55 @@ public class ExecutorRegistry {
     private final Map<String, Device> devices = new ConcurrentHashMap<>();
     /** 本副本发起、正在等待结果的调用；future 只存在于这个进程里。 */
     private final Map<String, Call> pending = new ConcurrentHashMap<>();
-    private final SecureRandom random = new SecureRandom();
 
-    /** 本进程已装配的虚拟执行器（ssh:<hostId>）。 */
-    private final Map<String, VirtualExecutor> virtuals = new ConcurrentHashMap<>();
-    /** 虚拟执行器的按需装配口（SSH 主机服务）；没有 SSH 能力时保持 null，行为与原来一致。 */
-    private volatile VirtualExecutorProvider virtualProvider;
-    /** 虚拟执行器调用线程池：SSH 网络 IO 不能占住调用方线程，超时由 future 控制。 */
-    private final java.util.concurrent.ExecutorService virtualPool =
-            java.util.concurrent.Executors.newCachedThreadPool(r -> {
-                Thread t = new Thread(r, "executor-virtual");
-                t.setDaemon(true);
-                return t;
-            });
+    /** 虚拟执行器（SSH 远端主机）的装配与调用。 */
+    private final VirtualExecutorInvoker virtualInvoker = new VirtualExecutorInvoker();
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setVirtualProvider(VirtualExecutorProvider provider) {
-        this.virtualProvider = provider;
+        virtualInvoker.setProvider(provider);
     }
 
     /** 取/按需装配虚拟执行器；非虚拟 id 返回 null（走原来的 Redis 设备通道）。 */
     private VirtualExecutor virtualOf(String virtualId) {
-        if (virtualId == null || virtualId.isBlank()){ return null; }
-        VirtualExecutor v = virtuals.get(virtualId);
-        if (v != null){ return v; }
-        VirtualExecutorProvider p = virtualProvider;
-        if (p == null){ return null; }
-        v = p.resolve(virtualId);
-        if (v != null){ virtuals.put(virtualId, v); }
-        return v;
+        return virtualInvoker.lookup(virtualId);
     }
 
     /** 主机被改/删时清缓存（下一次调用重新装配）。 */
     public void invalidateVirtual(String virtualId) {
-        if (virtualId == null){ return; }
-        VirtualExecutor v = virtuals.remove(virtualId);
-        if (v != null) {
-            try {
-                v.close();
-            } catch (Exception e) {
-                log.warn("[EXECUTOR] 关闭虚拟执行器失败 {}: {}", virtualId, e.getMessage());
-            }
-        }
+        virtualInvoker.invalidate(virtualId);
     }
+
+    /** 副本租约续期与后台定时泵。 */
+    private final ExecutorLeaseScheduler leaseScheduler;
+    /** 调用载荷编解码、元数据与结果回投。 */
+    private final ExecutorCallChannel callChannel;
 
     public ExecutorRegistry(RedisUtil redisUtil) {
         this.redisUtil = redisUtil;
-        this.replicaId = resolveReplicaId();
-    }
-
-    private static String resolveReplicaId() {
-        String host;
-        try {
-            host = InetAddress.getLocalHost().getHostName();
-        } catch (Exception e) {
-            host = "node";
-        }
-        return host + "#" + UUID.randomUUID().toString().substring(0, 8);
+        this.replicaId = ExecutorIdentity.resolveReplicaId();
+        this.leaseScheduler = new ExecutorLeaseScheduler(redisUtil, replicaId);
+        this.callChannel = new ExecutorCallChannel(redisUtil, replicaId, pending);
     }
 
     // ==================== 生命周期 ====================
 
     @PostConstruct
     void start() {
-        refreshReplicaLease();
-        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(3, r -> {
-            Thread t = new Thread(r, "executor-redis-" + r.hashCode());
-            t.setDaemon(true);
-            return t;
-        });
-        scheduler.scheduleWithFixedDelay(this::refreshReplicaLease, 5, 5, TimeUnit.SECONDS);
-        scheduler.scheduleWithFixedDelay(this::resultPump, 200, 200, TimeUnit.MILLISECONDS);
-        scheduler.scheduleWithFixedDelay(this::deliveryReaper, 2, 2, TimeUnit.SECONDS);
-        this.scheduler = scheduler;
+        leaseScheduler.start(callChannel::resultPump, callChannel::deliveryReaper);
     }
-
-    private volatile ScheduledExecutorService scheduler;
 
     @PreDestroy
     void stop() {
-        try {
-            redisUtil.deleteObject(REPLICA_KEY + replicaId);
-        } catch (Exception e) {
-            log.warn("[EXECUTOR] 注销副本租约失败（交给 TTL）: {}", e.getMessage());
-        }
-        if (scheduler != null){ scheduler.shutdownNow(); }
-        virtualPool.shutdownNow();
-    }
-
-    private void refreshReplicaLease() {
-        try {
-            redisUtil.setString(REPLICA_KEY + replicaId, "1", Duration.ofMillis(REPLICA_TTL_MS));
-        } catch (Exception e) {
-            log.warn("[EXECUTOR] 副本租约续期失败: {}", e.getMessage());
-        }
+        leaseScheduler.stop();
+        virtualInvoker.shutdown();
     }
 
     // ==================== 设备登记 / 在线 ====================
 
     public Paired register(String uid, String name, String os) {
-        String id = "ex-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        byte[] raw = new byte[32];
-        random.nextBytes(raw);
-        String token = HexFormat.of().formatHex(raw);
+        String id = ExecutorIdentity.newDeviceId();
+        String token = ExecutorIdentity.newToken();
         Device device = new Device(id, uid, name == null || name.isBlank() ? "我的电脑" : name, os);
         devices.put(id, device);
         // 登记不等于在线：只有执行器发起轮询/心跳才更新在线键
@@ -319,7 +232,7 @@ public class ExecutorRegistry {
         for (Call call : List.copyOf(pending.values())) {
             if (executorId.equals(call.executorId)) {
                 pending.remove(call.id, call);
-                cancelMeta(call.id, "执行器已离线或被撤销");
+                callChannel.cancelMeta(call.id, "执行器已离线或被撤销");
                 call.future.complete(Result.fail("E_EXECUTOR_OFFLINE", "本机执行器已离线或被撤销"));
             }
         }
@@ -339,29 +252,13 @@ public class ExecutorRegistry {
             if (!online(executorId)) {
                 return Result.fail("E_EXECUTOR_OFFLINE", "SSH 主机不可用（已停用或未配置）");
             }
-            try {
-                // 虚拟执行器跑在独立线程：把租户/身份随调用带过去，审计与凭据隔离不依赖 ThreadLocal 是否被重放。
-                Map<String, Object> vargs = args == null ? new LinkedHashMap<>() : new LinkedHashMap<>(args);
-                String tenant = com.wenqu.ai.util.TenantContext.current();
-                if (tenant != null && !tenant.isBlank()){ vargs.putIfAbsent("_tenantId", tenant); }
-                String uid = com.wenqu.ai.util.RequestUser.uid();
-                if (uid != null && !uid.isBlank()){ vargs.putIfAbsent("_uid", uid); }
-                java.util.concurrent.Future<Result> f = virtualPool.submit(() -> virtual.execute(op, vargs));
-                return f.get(timeoutMs, TimeUnit.MILLISECONDS);
-            } catch (TimeoutException e) {
-                return Result.fail("E_TIMEOUT", "SSH 远端执行超时（" + op + "）");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return Result.fail("E_IO", "SSH 调用被中断");
-            } catch (Exception e) {
-                Throwable c = e.getCause() == null ? e : e.getCause();
-                if (c instanceof IllegalArgumentException iae) {
-                    return Result.fail("E_INVALID", iae.getMessage());
-                }
-                log.warn("[EXECUTOR] 虚拟执行器调用失败 op={} executor={}: {}", op, executorId, c.getMessage());
-                return Result.fail("E_IO", "远端执行异常：" + c.getMessage());
-            }
+            return virtualInvoker.invoke(executorId, virtual, op, args, timeoutMs);
         }
+        return callRemote(executorId, op, args, timeoutMs);
+    }
+
+    /** 经 Redis 队列发起一次远程执行器调用并等待结果。 */
+    private Result callRemote(String executorId, String op, Map<String, Object> args, long timeoutMs) {
         if (!online(executorId)) {
             return Result.fail("E_EXECUTOR_OFFLINE", "本机执行器不在线，请在那台电脑上启动后再试");
         }
@@ -383,21 +280,20 @@ public class ExecutorRegistry {
             redisUtil.expire(CALL_KEY + call.id, CALL_TTL);
             // 等待方租约：owner 活着才续期；重启后过期，执行器 ack 会被拒，调用不会执行
             redisUtil.setString(WAITING_KEY + call.id, replicaId, Duration.ofMillis(WAITING_TTL_MS));
-            Long queued = redisUtil.execute(ENQUEUE, List.of(QUEUE_KEY + executorId),
-                    call.payload().toJSONString(), String.valueOf(QUEUE_CAPACITY));
+            Long queued = callChannel.enqueue(executorId, ExecutorCallChannel.payloadJson(call));
             if (queued == null || queued == 0L) {
                 pending.remove(call.id, call);
-                cancelMeta(call.id, "执行器繁忙");
+                callChannel.cancelMeta(call.id, "执行器繁忙");
                 return Result.fail("E_BUSY", "本机执行器繁忙，请稍后重试");
             }
             return call.future.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             pending.remove(call.id, call);
-            cancelMeta(call.id, "等待超时");
+            callChannel.cancelMeta(call.id, "等待超时");
             return Result.fail("E_TIMEOUT", "本机执行器超时未返回（" + op + "）");
         } catch (Exception e) {
             pending.remove(call.id, call);
-            cancelMeta(call.id, "调用通道异常");
+            callChannel.cancelMeta(call.id, "调用通道异常");
             log.warn("[EXECUTOR] 调用失败 op={} executor={}: {}", op, executorId, e.getMessage());
             return Result.fail("E_IO", "执行器调用通道异常");
         }
@@ -438,38 +334,10 @@ public class ExecutorRegistry {
                 Thread.sleep(50);
                 continue;
             }
-            JSONObject o;
-            try {
-                o = JSON.parseObject(raw);
-            } catch (Exception e) {
-                log.warn("[EXECUTOR] 丢弃不可解析的调用: {}", e.getMessage());
-                continue;
+            Call ready = callChannel.decodeReadyCall(raw, ackCapable);
+            if (ready != null) {
+                return ready;
             }
-            String id = o.getString("id");
-            Map<String, String> meta = callMeta(id);
-            if (meta == null){ continue; }
-            String status = meta.getOrDefault("status", "pending");
-            if (!"pending".equals(status)){ continue; }
-            String owner = meta.get("owner");
-            if (!ownerAlive(owner)) {
-                cancelMeta(id, "等待方已离线");
-                continue;
-            }
-            long deadline = asLong(meta.get("deadline"));
-            if (deadline > 0 && System.currentTimeMillis() >= deadline) {
-                cancelMeta(id, "等待时限已过");
-                continue;
-            }
-            long attempts = asLong(meta.get("attempts")) + 1;
-            redisUtil.hashPut(CALL_KEY + id, "dispatchedAt", String.valueOf(System.currentTimeMillis()));
-            redisUtil.hashPut(CALL_KEY + id, "attempts", String.valueOf(attempts));
-            redisUtil.hashPut(CALL_KEY + id, "acked", "0");
-            redisUtil.hashPut(CALL_KEY + id, "ackCapable", ackCapable ? "1" : "0");
-            redisUtil.expire(CALL_KEY + id, CALL_TTL);
-            Map<String, Object> args = o.getJSONObject("args") == null
-                    ? Map.of() : o.getJSONObject("args");
-            return new Call(id, o.getString("executorId"), owner, o.getString("op"), args,
-                    o.getLongValue("deadline"));
         }
         return null;
     }
@@ -480,17 +348,7 @@ public class ExecutorRegistry {
      * 45 秒内过期，ack 一律拒绝，执行器据此不执行。
      */
     public boolean ack(String executorId, String callId) {
-        Map<String, String> meta = callMeta(callId);
-        if (meta == null){ return false; }
-        if (executorId != null && !executorId.equals(meta.get("executorId"))){ return false; }
-        if (!"pending".equals(meta.getOrDefault("status", "pending"))){ return false; }
-        if (!ownerAlive(meta.get("owner"))){ return false; }
-        long deadline = asLong(meta.get("deadline"));
-        if (deadline > 0 && System.currentTimeMillis() >= deadline){ return false; }
-        if (!Boolean.TRUE.equals(redisUtil.hasKey(WAITING_KEY + callId))){ return false; }
-        redisUtil.hashPut(CALL_KEY + callId, "acked", "1");
-        redisUtil.expire(CALL_KEY + callId, CALL_TTL);
-        return true;
+        return callChannel.ack(executorId, callId);
     }
 
     /**
@@ -499,169 +357,16 @@ public class ExecutorRegistry {
      * 由 owner 的 resultPump 完成。结果队列 10 分钟过期，够排障但不长期留原文。
      */
     public boolean complete(String executorId, String callId, Result result) {
-        Map<String, String> meta = callMeta(callId);
-        if (meta == null){ return false; }
-        if (executorId != null && !executorId.equals(meta.get("executorId"))){ return false; }
-        if ("completed".equals(meta.get("status"))){ return false; }
-        String owner = meta.get("owner");
-        redisUtil.hashPut(CALL_KEY + callId, "status", "completed");
-        redisUtil.hashPut(CALL_KEY + callId, "completedAt", String.valueOf(System.currentTimeMillis()));
-        redisUtil.expire(CALL_KEY + callId, CALL_TTL);
-        redisUtil.deleteObject(WAITING_KEY + callId);
-
-        Call local = pending.remove(callId);
-        if (local != null) {
-            local.future.complete(result);
-            return true;
-        }
-        JSONObject msg = new JSONObject();
-        msg.put("callId", callId);
-        msg.put("ok", result.ok());
-        msg.put("data", result.data());
-        msg.put("code", result.code());
-        msg.put("message", result.message());
-        redisUtil.listLeftPush(RESULTS_KEY + owner, msg.toJSONString());
-        redisUtil.expire(RESULTS_KEY + owner, RESULT_TTL);
-        return true;
+        return callChannel.complete(executorId, callId, result);
     }
 
     /** 取消一个调用（内部使用；执行器侧会因 ack 失败而跳过执行）。 */
     public boolean cancel(String callId, String reason) {
-        Map<String, String> meta = callMeta(callId);
-        if (meta == null){ return false; }
-        String owner = meta.get("owner");
-        cancelMeta(callId, reason);
-        Call local = pending.remove(callId);
-        if (local != null) {
-            local.future.complete(Result.fail("E_TIMEOUT", reason));
-        } else {
-            JSONObject msg = new JSONObject();
-            msg.put("callId", callId);
-            msg.put("ok", false);
-            msg.put("code", "E_TIMEOUT");
-            msg.put("message", reason);
-            redisUtil.listLeftPush(RESULTS_KEY + owner, msg.toJSONString());
-            redisUtil.expire(RESULTS_KEY + owner, RESULT_TTL);
-        }
-        return true;
+        return callChannel.cancel(callId, reason);
     }
 
     // ==================== owner 后台：结果泵 / 投递租约 ====================
 
-    private void resultPump() {
-        try {
-            for (;;) {
-                String raw = redisUtil.listRightPop(RESULTS_KEY + replicaId);
-                if (raw == null){ return; }
-                JSONObject msg = JSON.parseObject(raw);
-                String callId = msg.getString("callId");
-                Call call = callId == null ? null : pending.remove(callId);
-                if (call == null){ continue; }// owner 已重启/已超时：结果留档在 Redis，没人接// owner 已重启/已超时：结果留档在 Redis，没人接
-                Result result;
-                if (msg.getBooleanValue("ok")) {
-                    JSONObject data = msg.getJSONObject("data");
-                    result = Result.ok(data == null ? Map.of() : data);
-                } else {
-                    result = Result.fail(msg.getString("code"), msg.getString("message"));
-                }
-                call.future.complete(result);
-            }
-        } catch (Exception e) {
-            log.warn("[EXECUTOR] 结果回投处理异常: {}", e.getMessage());
-        }
-    }
-
-    private void deliveryReaper() {
-        long now = System.currentTimeMillis();
-        for (Call call : List.copyOf(pending.values())) {
-            try {
-                Map<String, String> meta = callMeta(call.id);
-                if (meta == null) {
-                    // 元数据丢了（Redis 淘汰/清理）：这条 future 不可能再被结果唤醒，当场收尾
-                    pending.remove(call.id, call);
-                    call.future.complete(Result.fail("E_CANCELLED", "调用元数据已失效"));
-                    continue;
-                }
-                if ("completed".equals(meta.get("status"))) {
-                    // 结果可能正在 owner 的结果队列里，resultPump 会完成 future；这里不能提前删
-                    continue;
-                }
-                if ("cancelled".equals(meta.get("status"))) {
-                    pending.remove(call.id, call);
-                    call.future.complete(Result.fail("E_TIMEOUT", "调用已取消"));
-                    continue;
-                }
-                long deadline = asLong(meta.get("deadline"));
-                if (deadline > 0 && now >= deadline) {
-                    pending.remove(call.id, call);
-                    cancelMeta(call.id, "等待超时");
-                    call.future.complete(Result.fail("E_TIMEOUT", "本机执行器超时未返回（" + call.op + "）"));
-                    continue;
-                }
-                // owner 活着：续等待方租约；这是执行器 ack 放行的依据
-                redisUtil.expire(WAITING_KEY + call.id, Duration.ofMillis(WAITING_TTL_MS));
-                if ("1".equals(meta.get("acked"))){ continue; }
-                // 旧 agent 不会 ack：不按 ack 超时重投，否则会重复执行；等它自己回结果或到 deadline
-                if (!"1".equals(meta.getOrDefault("ackCapable", "0"))){ continue; }
-                long dispatchedAt = asLong(meta.get("dispatchedAt"));
-                if (dispatchedAt > 0 && now - dispatchedAt >= ACK_TIMEOUT_MS) {
-                    Long queued = redisUtil.execute(ENQUEUE, List.of(QUEUE_KEY + call.executorId),
-                            call.payload().toJSONString(), String.valueOf(QUEUE_CAPACITY));
-                    if (queued == null || queued == 0L) {
-                        pending.remove(call.id, call);
-                        cancelMeta(call.id, "执行器繁忙");
-                        call.future.complete(Result.fail("E_BUSY", "本机执行器繁忙，请稍后重试"));
-                    } else {
-                        redisUtil.hashPut(CALL_KEY + call.id, "dispatchedAt", "0");
-                        log.warn("[EXECUTOR] 调用 {} 未收到 ack，已重新入队", call.id);
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("[EXECUTOR] 投递租约扫描异常 call={}: {}", call.id, e.getMessage());
-            }
-        }
-    }
-
     // ==================== Redis 小工具 ====================
 
-    private Map<String, String> callMeta(String callId) {
-        try {
-            Map<String, String> raw = redisUtil.hashEntries(CALL_KEY + callId);
-            if (raw == null || raw.isEmpty()){ return null; }
-            Map<String, String> out = new LinkedHashMap<>();
-            raw.forEach((k, v) -> out.put(k, v == null ? "" : v));
-            return out;
-        } catch (Exception e) {
-            log.warn("[EXECUTOR] 读取调用元数据失败 call={}: {}", callId, e.getMessage());
-            return null;
-        }
-    }
-
-    private boolean ownerAlive(String owner) {
-        if (owner == null || owner.isBlank()){ return false; }
-        try {
-            return Boolean.TRUE.equals(redisUtil.hasKey(REPLICA_KEY + owner));
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private void cancelMeta(String callId, String reason) {
-        try {
-            redisUtil.hashPut(CALL_KEY + callId, "status", "cancelled");
-            redisUtil.hashPut(CALL_KEY + callId, "cancelReason", reason == null ? "" : reason);
-            redisUtil.expire(CALL_KEY + callId, CALL_TTL);
-            redisUtil.deleteObject(WAITING_KEY + callId);
-        } catch (Exception e) {
-            log.warn("[EXECUTOR] 取消调用元数据失败 call={}: {}", callId, e.getMessage());
-        }
-    }
-
-    private static long asLong(String v) {
-        try {
-            return v == null || v.isBlank() ? 0L : Long.parseLong(v.trim());
-        } catch (NumberFormatException e) {
-            return 0L;
-        }
-    }
 }

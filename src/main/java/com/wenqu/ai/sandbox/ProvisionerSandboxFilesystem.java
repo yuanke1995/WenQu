@@ -7,20 +7,13 @@ import io.agentscope.harness.agent.filesystem.model.EditResult;
 import io.agentscope.harness.agent.filesystem.model.GrepResult;
 import io.agentscope.harness.agent.filesystem.model.FileData;
 import io.agentscope.harness.agent.filesystem.model.FileDownloadResponse;
-import io.agentscope.harness.agent.filesystem.model.FileInfo;
 import io.agentscope.harness.agent.filesystem.model.FileUploadResponse;
 import io.agentscope.harness.agent.filesystem.model.GlobResult;
 import io.agentscope.harness.agent.filesystem.model.LsResult;
 import io.agentscope.harness.agent.filesystem.model.ReadResult;
 import io.agentscope.harness.agent.filesystem.model.WriteResult;
 import io.agentscope.harness.agent.filesystem.sandbox.BaseSandboxFilesystem;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,16 +53,12 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
     /** 字节搬运的分块大小；下载流按块拼接，单文件过大时避免一次性占满堆。 */
     private static final int DOWNLOAD_CHUNK = 64 * 1024;
 
-    /** 下载超时的兜底（问渠 client 的默认行为是可不给，由沙盒侧超时决定）。 */
-    private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(120);
-
-    /** 上传用的临时目录；进程退出即清理，不落沙盒工作区。 */
-    private static final String UPLOAD_TMP_DIR = System.getProperty("java.io.tmpdir");
-
     private final ProvisionerSandboxBackend backend;
     private final String sandboxId;
     /** 会话日志存储：与沙箱容器生命周期无关，落宿主本地（见 {@link #sessionStorage}）。 */
     private final LocalJournalStorage journalStorage;
+    private final SandboxFileTransfer fileTransfer;
+    private final SandboxPathListing pathListing;
 
     // ==================== 空探测负缓存（问答延迟治理） ====================
 
@@ -85,24 +74,18 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
      * 另加 TTL 兜底（防绕过本实例的外部写入，例如人工进容器）。同一实例内模型
      * 「写完立刻读」的场景不受影响：写动作先清缓存，随后的读必然实调。
      */
-    private final java.util.concurrent.ConcurrentHashMap<String, Long> emptyProbeCache =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    private static final long EMPTY_PROBE_TTL_MS = 60_000;
+    private final SandboxEmptyProbeCache emptyProbes = new SandboxEmptyProbeCache();
 
     private boolean emptyProbeHit(String key) {
-        Long at = emptyProbeCache.get(key);
-        return at != null && System.currentTimeMillis() - at < EMPTY_PROBE_TTL_MS;
+        return emptyProbes.hit(key);
     }
 
     private void rememberEmptyProbe(String key) {
-        emptyProbeCache.put(key, System.currentTimeMillis());
+        emptyProbes.remember(key);
     }
 
     private void invalidateEmptyProbes() {
-        if (!emptyProbeCache.isEmpty()) {
-            emptyProbeCache.clear();
-        }
+        emptyProbes.invalidate();
     }
 
     public ProvisionerSandboxFilesystem(ProvisionerSandboxBackend backend, String sandboxId) {
@@ -120,6 +103,8 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
         this.journalStorage = new LocalJournalStorage(journalRoot != null
                 ? journalRoot
                 : LocalJournalStorage.defaultRoot());
+        this.fileTransfer = new SandboxFileTransfer(backend);
+        this.pathListing = new SandboxPathListing(backend);
     }
 
     /**
@@ -225,38 +210,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
     @Override
     public List<FileUploadResponse> uploadFiles(
             RuntimeContext runtimeContext, List<Map.Entry<String, byte[]>> files) {
-        List<FileUploadResponse> results = new ArrayList<>();
-        if (files == null || files.isEmpty()) {
-            return results;
-        }
-        for (Map.Entry<String, byte[]> entry : files) {
-            String path = entry.getKey();
-            byte[] content = entry.getValue();
-            String target = backend.workspaceAbsolutePath(path);
-            String denied = backend.guardWrite(target);
-            if (denied != null) {
-                results.add(FileUploadResponse.fail(path, denied));
-                continue;
-            }
-            File tmp = null;
-            try {
-                tmp = File.createTempFile("wq-upload-", ".bin", new File(UPLOAD_TMP_DIR));
-                Files.write(tmp.toPath(), content == null ? new byte[0] : content);
-                SandboxRuntimeClient.SandboxWriteResult r =
-                        backend.getClient().uploadFile(tmp, target);
-                results.add(r.success()
-                        ? FileUploadResponse.success(path)
-                        : FileUploadResponse.fail(path, r.message()));
-            } catch (IOException | RuntimeException e) {
-                log.warn("[SANDBOX] 上传失败 path={}: {}", path, e.toString());
-                results.add(FileUploadResponse.fail(path, "上传失败：" + e.getMessage()));
-            } finally {
-                if (tmp != null && tmp.exists() && !tmp.delete()) {
-                    tmp.deleteOnExit();
-                }
-            }
-        }
-        return results;
+        return fileTransfer.upload(files);
     }
 
     /**
@@ -271,43 +225,8 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
      */
     @Override
     public List<FileDownloadResponse> downloadFiles(RuntimeContext runtimeContext, List<String> paths) {
-        List<FileDownloadResponse> results = new ArrayList<>();
-        if (paths == null || paths.isEmpty()) {
-            return results;
-        }
-        for (String path : paths) {
-            try {
-                String target = backend.workspaceAbsolutePath(path);
-                String denied = backend.guardRead(target);
-                if (denied != null) {
-                    results.add(FileDownloadResponse.fail(path, denied));
-                    continue;
-                }
-                ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                for (byte[] chunk : backend.getClient().downloadFile(
-                        backend.workspaceAbsolutePath(path), DOWNLOAD_TIMEOUT)) {
-                    if (chunk == null || chunk.length == 0){ continue; }
-                    if (buf.size() + chunk.length > MAX_DOWNLOAD_BYTES) {
-                        results.add(FileDownloadResponse.fail(path,
-                                "文件超过可下载上限（" + MAX_DOWNLOAD_BYTES + " 字节），请改用分段读取或命令处理"));
-                        buf = null;
-                        break;
-                    }
-                    buf.write(chunk);
-                }
-                if (buf != null) {
-                    results.add(FileDownloadResponse.success(path, buf.toByteArray()));
-                }
-            } catch (IOException | RuntimeException e) {
-                log.warn("[SANDBOX] 下载失败 path={}: {}", path, e.toString());
-                results.add(FileDownloadResponse.fail(path, "下载失败：" + e.getMessage()));
-            }
-        }
-        return results;
+        return fileTransfer.download(paths);
     }
-
-    /** 单文件下载上限；与后端二进制预览上限同量级，避免框架工具为大文件吃满堆。 */
-    private static final int MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
     /** 未使用的常量占位移除后的说明：{@link #DOWNLOAD_CHUNK} 供未来按块限流使用。 */
     static int downloadChunkSize() {
@@ -336,22 +255,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
         String target = backend.workspaceAbsolutePath(path);
         String denied = backend.guardList(target);
         if (denied != null){ return LsResult.fail(denied); }
-        try {
-            List<FileInfo> entries = new ArrayList<>();
-            for (SandboxRuntimeClient.SandboxFileEntry entry
-                    : backend.getClient().listPath(target, false, true).files()) {
-                entries.add(entry.isDirectory()
-                        ? FileInfo.ofDir(entry.path(), epochMs(entry.modifiedTime()))
-                        : FileInfo.ofFile(entry.path(), sizeOf(entry), epochMs(entry.modifiedTime())));
-            }
-            return LsResult.success(entries);
-        } catch (FileNotFoundError e) {
-            return LsResult.fail("路径不存在：" + target);
-        } catch (RuntimeException e) {
-            // runtime 对「那是文件不是目录」回 HTTP 200 + success:false，
-            // 已由客户端在这一层抛出来；这里显式报给模型，不回空目录。
-            return LsResult.fail("列目录失败（path=" + target + "）：" + e.getMessage());
-        }
+        return pathListing.ls(target);
     }
 
     /**
@@ -386,7 +290,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
             }
             return ReadResult.fail(read.error);
         }
-        emptyProbeCache.remove(probeKey);
+        emptyProbes.remove(probeKey);
         return ReadResult.success(new FileData(read.fileData.content, read.fileData.encoding));
     }
 
@@ -430,85 +334,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
         if (denied != null){ return GlobResult.fail(denied); }
         String namePattern = pattern != null && pattern.startsWith("**/")
                 ? pattern.substring(3) : pattern;
-        // 0 命中 / 路径不存在的探测（沙盒技能清单、子智能体声明这类框架固定扫描，多数工作区是空的）
-        // 在 TTL 内直接复用上次结果，不再打容器（见 emptyProbeCache 类注释）。
-        // 两种「空」分开记：路径不存在必须继续回 fail——上层靠这个区分「目录没建」和「目录为空」。
-        String probeKey = "glob:" + target + "|" + namePattern;
-        if (emptyProbeHit(probeKey + "|nf")) {
-            return GlobResult.fail("路径不存在：" + target);
-        }
-        if (emptyProbeHit(probeKey + "|empty")) {
-            return GlobResult.success(List.of());
-        }
-        java.util.regex.Pattern matcher = toBasenameMatcher(namePattern);
-        try {
-            List<SandboxRuntimeClient.SandboxFileEntry> listed =
-                    backend.getClient().listPath(target, true, true).files();
-            if (listed.size() > MAX_GLOB_SCAN_ENTRIES) {
-                return GlobResult.fail("目录下条目过多（" + listed.size() + " 条，上限 "
-                        + MAX_GLOB_SCAN_ENTRIES + " 条），请把路径收窄：" + target);
-            }
-            List<FileInfo> matches = new ArrayList<>();
-            for (SandboxRuntimeClient.SandboxFileEntry entry : listed) {
-                String p = entry.path();
-                if (entry.isDirectory() || p == null || p.isEmpty()) {
-                    continue;
-                }
-                String name = p.substring(p.lastIndexOf('/') + 1);
-                if (matcher.matcher(name).matches()) {
-                    matches.add(FileInfo.ofFile(p, sizeOf(entry), epochMs(entry.modifiedTime())));
-                }
-            }
-            if (matches.isEmpty()) {
-                rememberEmptyProbe(probeKey + "|empty");
-            } else {
-                emptyProbeCache.remove(probeKey + "|empty");
-                emptyProbeCache.remove(probeKey + "|nf");
-            }
-            matches.sort(java.util.Comparator.comparing(FileInfo::path));
-            return GlobResult.success(matches);
-        } catch (FileNotFoundError e) {
-            // 路径不存在不回「0 命中」：那会让上层把「目录没建起来」读成「目录是空的」。
-            rememberEmptyProbe(probeKey + "|nf");
-            return GlobResult.fail("路径不存在：" + target);
-        } catch (RuntimeException e) {
-            return GlobResult.fail("列举失败（path=" + target + "）：" + e.getMessage());
-        }
+        return pathListing.glob(target, namePattern, emptyProbes);
     }
 
-    /** 递归扫描的条目上限：超限宁可报错，也不悄悄给模型一份不完整的清单。 */
-    private static final int MAX_GLOB_SCAN_ENTRIES = 5000;
-
-    private static long sizeOf(SandboxRuntimeClient.SandboxFileEntry entry) {
-        return entry.size() == null ? 0L : entry.size();
-    }
-
-    /** runtime 的 {@code modified_time} 是秒（字符串），FileInfo 要毫秒。 */
-    private static long epochMs(String epochSeconds) {
-        if (epochSeconds == null || epochSeconds.isBlank()) {
-            return 0L;
-        }
-        try {
-            return Long.parseLong(epochSeconds.strip()) * 1000L;
-        } catch (NumberFormatException e) {
-            return 0L;
-        }
-    }
-
-    /** glob 模式转 basename 正则：只有 {@code *} 与 {@code ?} 是通配，其余一律按字面。 */
-    private static java.util.regex.Pattern toBasenameMatcher(String glob) {
-        String g = glob == null || glob.isBlank() ? "*" : glob;
-        StringBuilder regex = new StringBuilder();
-        for (int i = 0; i < g.length(); i++) {
-            char c = g.charAt(i);
-            if (c == '*') {
-                regex.append("[^/]*");
-            } else if (c == '?') {
-                regex.append("[^/]");
-            } else {
-                regex.append(java.util.regex.Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return java.util.regex.Pattern.compile(regex.toString());
-    }
 }

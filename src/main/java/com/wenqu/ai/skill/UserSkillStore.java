@@ -3,31 +3,23 @@ package com.wenqu.ai.skill;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.sandbox.SandboxPaths;
-import com.wenqu.ai.util.SsrfGuard;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermission;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,9 +29,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
-import java.util.zip.ZipOutputStream;
 
 /**
  * 用户级技能仓库（宿主文件系统）：{@code user-data/skills-users/{uid}/{技能名}/SKILL.md}。
@@ -91,9 +80,7 @@ public class UserSkillStore {
     private static final long MAX_ZIP_BYTES = 24L * 1024 * 1024;
     private static final int MAX_ZIP_ENTRIES = 240;
     private static final int MAX_FILES = 120;
-    private static final int MAX_DEPTH = 8;
     private static final int MAX_DESCRIPTION = 1000;
-    private static final int MAX_URL_BYTES = 512 * 1024;
     private static final int MAX_DISABLED = 500;
     private static final int MAX_PREVIEW_BYTES = 256 * 1024;
 
@@ -101,11 +88,6 @@ public class UserSkillStore {
             "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "pdf", "zip", "gz", "tar",
             "docx", "xlsx", "pptx", "jar", "class", "so", "dylib", "dll", "exe", "bin",
             "woff", "woff2", "ttf", "otf", "mp3", "mp4", "mov", "wav");
-
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(8))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
 
     /** 用户技能根（{@code user-data/skills-users}，可配）。 */
     private final Path root;
@@ -228,7 +210,7 @@ public class UserSkillStore {
     public String readFile(String uid, String key, String relativePath) {
         Path dir = findDir(uid, key);
         if (dir == null){ throw new BizException("技能不存在：" + key); }
-        String rel = normalizeRelative(relativePath, false);
+        String rel = SkillPackageIO.normalizeRelative(relativePath, false);
         if (rel == null || rel.isBlank()){ throw new BizException("缺少文件路径"); }
         Path file = dir.resolve(rel).normalize();
         if (!file.startsWith(dir) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
@@ -517,8 +499,8 @@ public class UserSkillStore {
         Path tmp = userDir(uid).resolve(TMP_DIR).resolve(UUID.randomUUID().toString());
         try {
             Files.createDirectories(tmp);
-            extractZip(in, tmp);
-            Path skillRoot = locateSkillRoot(tmp);
+            SkillPackageIO.extractZip(in, tmp);
+            Path skillRoot = SkillPackageIO.locateSkillRoot(tmp);
             SkillMarkdown.Doc doc = readDoc(skillRoot.resolve(SKILL_FILE), "", true);
             if ((nameOverride == null || nameOverride.isBlank()) && (doc.name() == null || doc.name().isBlank())) {
                 throw new BizException("技能包的 SKILL.md 缺少 name，请在安装时显式填写技能名");
@@ -561,20 +543,39 @@ public class UserSkillStore {
     public InstalledSkill installUrl(String uid, String url, String nameOverride,
                                      boolean overwrite, Set<String> reserved) {
         if (url == null || url.isBlank()){ throw new BizException("请填写技能文件地址"); }
-        URI uri;
+        URI uri = parseSkillUrl(url);
+        String content = SkillPackageIO.download(uri);
+        SkillMarkdown.Doc doc = SkillMarkdown.readDocFromString(content, "", true);
+        String name = resolveInstallName(nameOverride, doc, reserved);
+        validateInstalledDoc(doc, name);
+        writeSkill(uid, name, doc, overwrite);
+        audit.record("[AUDIT] URL 安装技能 uid={} skill={} url={}", uid, name, uri);
+        return find(uid, name);
+    }
+
+    /** 解析技能文件地址；非法格式统一转成 BizException。 */
+    private static URI parseSkillUrl(String url) {
         try {
-            uri = URI.create(url.trim());
+            return URI.create(url.trim());
         } catch (Exception e) {
             throw new BizException("技能文件地址不合法：" + e.getMessage());
         }
-        String content = download(uri);
-        SkillMarkdown.Doc doc = SkillMarkdown.readDocFromString(content, "", true);
+    }
+
+    /** 从文档与显式名称中定出技能名，并核对保留名。 */
+    private static String resolveInstallName(String nameOverride, SkillMarkdown.Doc doc,
+                                             Set<String> reserved) {
         if ((nameOverride == null || nameOverride.isBlank()) && (doc.name() == null || doc.name().isBlank())) {
             throw new BizException("技能文件缺少 name，请在安装时显式填写技能名");
         }
         String name = normalizeName(nameOverride == null || nameOverride.isBlank()
                 ? doc.name() : nameOverride);
         ensureNotReserved(name, reserved);
+        return name;
+    }
+
+    /** 核对安装文档的 name 一致性、description 非空与长度。 */
+    private static void validateInstalledDoc(SkillMarkdown.Doc doc, String name) {
         if (doc.name() != null && !doc.name().isBlank() && !doc.name().equals(name)) {
             throw new BizException("技能文件里的 name（" + doc.name() + "）与指定的名称（" + name + "）不一致");
         }
@@ -584,9 +585,6 @@ public class UserSkillStore {
         if (doc.description().length() > MAX_DESCRIPTION) {
             throw new BizException("技能描述过长（最多 " + MAX_DESCRIPTION + " 字）");
         }
-        writeSkill(uid, name, doc, overwrite);
-        audit.record("[AUDIT] URL 安装技能 uid={} skill={} url={}", uid, name, uri);
-        return find(uid, name);
     }
 
     // ==================== 个人停用 ====================
@@ -630,24 +628,7 @@ public class UserSkillStore {
     public void writeZip(String uid, String key, OutputStream out) throws IOException {
         Path dir = findDir(uid, key);
         if (dir == null){ throw new BizException("技能不存在，或不是你安装的技能：" + key); }
-        String dirName = dir.getFileName().toString();
-        try (ZipOutputStream zos = new ZipOutputStream(out)) {
-            List<Path> files;
-            try (Stream<Path> walk = Files.walk(dir)) {
-                files = walk.filter(Files::isRegularFile)
-                        .filter(p -> !p.getFileName().toString().startsWith("."))
-                        .sorted()
-                        .toList();
-            }
-            for (Path p : files) {
-                String rel = dir.relativize(p).toString().replace('\\', '/');
-                ZipEntry e = new ZipEntry(dirName + "/" + rel);
-                e.setTime(Files.getLastModifiedTime(p).toMillis());
-                zos.putNextEntry(e);
-                Files.copy(p, zos);
-                zos.closeEntry();
-            }
-        }
+        SkillPackageIO.writeZip(dir, out);
     }
 
     // ==================== 内部：路径 / 文档 ====================
@@ -818,153 +799,7 @@ public class UserSkillStore {
 
     // ==================== 内部：zip ====================
 
-    private void extractZip(InputStream in, Path tmp) throws IOException {
-        long total = 0;
-        int entries = 0;
-        int files = 0;
-        try (ZipInputStream zis = new ZipInputStream(in, StandardCharsets.UTF_8)) {
-            ZipEntry e;
-            while ((e = zis.getNextEntry()) != null) {
-                entries++;
-                if (entries > MAX_ZIP_ENTRIES){ throw new BizException("技能包条目过多（上限 " + MAX_ZIP_ENTRIES + "）"); }
-                if (e.isDirectory()){ continue; }
-                String rel = normalizeRelative(e.getName(), true);
-                if (rel == null){ continue; }
-                if (++files > MAX_FILES){ throw new BizException("技能包文件过多（上限 " + MAX_FILES + "）"); }
-                Path out = tmp.resolve(rel).normalize();
-                if (!out.startsWith(tmp)){ throw new BizException("技能包里有非法路径：" + e.getName()); }
-                Files.createDirectories(out.getParent());
-                long written = copyLimited(zis, out, MAX_RESOURCE_BYTES);
-                total += written;
-                if (total > MAX_TOTAL_BYTES){ throw new BizException("技能包解压后过大（上限 " + (MAX_TOTAL_BYTES / 1024 / 1024)
-                    + "MB）"); }
-                restoreExecBit(out);
-            }
-        }
-        if (files == 0){ throw new BizException("技能包里没有文件"); }
-    }
-
-    private static long copyLimited(InputStream in, Path out, long limit) throws IOException {
-        long total = 0;
-        byte[] buf = new byte[8192];
-        try (OutputStream os = Files.newOutputStream(out)) {
-            int n;
-            while ((n = in.read(buf)) >= 0) {
-                total += n;
-                if (total > limit){ throw new BizException("技能包里的单个文件过大（上限 " + (limit / 1024) + "KB）"); }
-                os.write(buf, 0, n);
-            }
-        }
-        return total;
-    }
-
-    /** 相对路径规范化：拒绝绝对路径、..、盘符、反斜杠；隐藏文件返回 null（跳过）。 */
-    private static String normalizeRelative(String raw, boolean forZip) {
-        if (raw == null){ return null; }
-        String p = raw.trim();
-        if (p.isEmpty()){ return null; }
-        if (p.indexOf('\\') >= 0){ throw new BizException("非法路径（不允许反斜杠）：" + raw); }
-        if (p.startsWith("/") || p.matches("^[A-Za-z]:.*")){ throw new BizException("非法路径（不允许绝对路径）：" + raw); }
-        List<String> kept = new ArrayList<>();
-        for (String part : p.split("/", -1)) {
-            if (part.isEmpty() || ".".equals(part)){ continue; }
-            if ("..".equals(part)){ throw new BizException("非法路径（不允许 ..）：" + raw); }
-            if (part.startsWith(".")){ return null; }
-            if (part.length() > 128){ throw new BizException("路径片段过长：" + part); }
-            kept.add(part);
-        }
-        if (kept.isEmpty()){ return null; }
-        if (kept.size() > MAX_DEPTH){ throw new BizException("目录层级过深：" + raw); }
-        return String.join("/", kept);
-    }
-
-    private static Path locateSkillRoot(Path tmp) {
-        if (Files.isRegularFile(tmp.resolve(SKILL_FILE))){ return tmp; }
-        List<Path> dirs = new ArrayList<>();
-        try (Stream<Path> s = Files.list(tmp)) {
-            s.filter(p -> Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS))
-                    .filter(p -> !p.getFileName().toString().startsWith("."))
-                    .forEach(dirs::add);
-        } catch (IOException e) {
-            throw new BizException("读取技能包失败：" + e.getMessage());
-        }
-        if (dirs.size() == 1 && Files.isRegularFile(dirs.get(0).resolve(SKILL_FILE))) {
-            return dirs.get(0);
-        }
-        throw new BizException("技能包里没有找到 SKILL.md（支持放在根目录，或放在唯一的外层目录里）");
-    }
-
-    private static void restoreExecBit(Path file) {
-        // 说明：执行位只在宿主 POSIX 上补齐；Windows 宿主无此概念，沙盒侧一律用显式解释器
-        // （bash script.sh / python3 x.py）执行，不依赖 ./x.sh，因此不把"可执行"寄托在宿主权限位。
-        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        boolean script = name.endsWith(".sh") || name.endsWith(".bash") || name.endsWith(".py")
-                || name.endsWith(".rb") || name.endsWith(".pl") || name.endsWith(".js") || name.endsWith(".mjs");
-        if (!script){ return; }
-        try {
-            Set<PosixFilePermission> perms = EnumSet.noneOf(PosixFilePermission.class);
-            perms.addAll(Files.getPosixFilePermissions(file));
-            perms.add(PosixFilePermission.OWNER_EXECUTE);
-            perms.add(PosixFilePermission.GROUP_EXECUTE);
-            perms.add(PosixFilePermission.OTHERS_EXECUTE);
-            Files.setPosixFilePermissions(file, perms);
-        } catch (Exception ignored) {
-            // 非 POSIX 文件系统（Windows）忽略：脚本能不能执行由运行环境决定
-        }
-    }
-
     // ==================== 内部：URL ====================
-
-    private String download(URI start) {
-        URI current = start;
-        for (int hop = 0; hop < 4; hop++) {
-            SsrfGuard.requirePublicHost(current);
-            HttpRequest req = HttpRequest.newBuilder(current)
-                    .timeout(Duration.ofSeconds(15))
-                    .header("User-Agent", "wenqu-skill-installer")
-                    .GET()
-                    .build();
-            HttpResponse<InputStream> resp;
-            try {
-                resp = HTTP.send(req, HttpResponse.BodyHandlers.ofInputStream());
-            } catch (Exception e) {
-                throw new BizException("下载技能文件失败：" + (e.getMessage() == null ? e.getClass()
-                    .getSimpleName() : e.getMessage()));
-            }
-            int code = resp.statusCode();
-            try (InputStream body = resp.body()) {
-                if (code >= 300 && code < 400) {
-                    String loc = resp.headers().firstValue("Location").orElse(null);
-                    if (loc == null || loc.isBlank()){ throw new BizException("下载失败：重定向没有 Location"); }
-                    current = current.resolve(loc.trim());
-                    continue;
-                }
-                if (code != 200){ throw new BizException("下载失败：HTTP " + code); }
-                byte[] bytes = readLimited(body, MAX_URL_BYTES);
-                return new String(bytes, StandardCharsets.UTF_8);
-            } catch (BizException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new BizException("读取技能文件失败：" + e.getMessage());
-            }
-        }
-        throw new BizException("重定向次数过多（上限 3 次）");
-    }
-
-    // ==================== 内部：杂项 ====================
-
-    private static byte[] readLimited(InputStream in, int limit) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int total = 0;
-        int n;
-        while ((n = in.read(buf)) >= 0) {
-            total += n;
-            if (total > limit){ throw new BizException("技能文件过大（上限 " + (limit / 1024) + "KB）"); }
-            out.write(buf, 0, n);
-        }
-        return out.toByteArray();
-    }
 
     private static String readText(Path file, int limit) {
         try {
