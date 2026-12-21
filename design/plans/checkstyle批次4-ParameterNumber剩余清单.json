@@ -195,16 +195,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/SessionEventService.java",
-  "line": 74,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/SessionEventService.java",
-  "line": 88,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/ProjectService.java",
   "line": 581,
   "msg": "参数共： 6个，最多：5个。"
@@ -371,7 +361,7 @@
  },
  {
   "file": "src/main/java/com/wenqu/ai/service/GoalService.java",
-  "line": 914,
+  "line": 913,
   "msg": "参数共： 7个，最多：5个。"
  },
  {

@@ -1,5 +1,6 @@
 package com.wenqu.ai.mapper;
 
+import com.wenqu.ai.dto.AuditEventQuery;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.wenqu.ai.model.AuditEvent;
 import org.apache.ibatis.annotations.Delete;
@@ -55,11 +56,7 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
                                     + " concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
             + "<if test='tenantId != null'>AND tenant_id = #{tenantId}</if>"
             + "</where> order by ts desc, id desc limit #{offset}, #{limit}</script>")
-    List<Map<String, Object>> query(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
-                                    @Param("actor") String actor, @Param("target") String target,
-                                    @Param("action") String action,
-                                    @Param("keyword") String keyword, @Param("tenantId") String tenantId,
-                                    @Param("offset") int offset, @Param("limit") int limit);
+    List<Map<String, Object>> query(AuditEventQuery q);
     /** 同上条件的总数（分页与导出前确认量级） */
 
     @Select("<script>select count(*) from c_ai_audit_event "
@@ -74,10 +71,7 @@ public interface AuditEventMapper extends BaseMapper<AuditEvent> {
                                     + " concat('%',#{keyword},'%') or detail like concat('%',#{keyword},'%'))</if>"
             + "<if test='tenantId != null'>AND tenant_id = #{tenantId}</if>"
             + "</where></script>")
-    long countQuery(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
-                    @Param("actor") String actor, @Param("target") String target,
-                    @Param("action") String action,
-                    @Param("keyword") String keyword, @Param("tenantId") String tenantId);
+    long countQuery(AuditEventQuery q);
     /** 出现过的动作名（导出/查询页的下拉选项，量级=动作数） */
 
     @Select("select distinct action from c_ai_audit_event order by action")

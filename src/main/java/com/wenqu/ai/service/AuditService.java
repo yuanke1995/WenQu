@@ -1,6 +1,7 @@
 package com.wenqu.ai.service;
 
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.dto.AuditEventQuery;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AuditEventMapper;
 import com.wenqu.ai.model.AuditEvent;
@@ -408,14 +409,13 @@ public class AuditService {
         int s = Math.min(500, Math.max(1, f.size()));
         return new AuditPageVo(
                 safeCount(f),
-                mapper.query(f.from(), f.to(), f.actor(), f.target(), f.action(), f.keyword(),
-                        f.tenant(), (p - 1) * s, s),
+                mapper.query(queryOf(f, (p - 1) * s, s)),
                 p, s, mapper.distinctActions(), dropped.get());
     }
 
     private long safeCount(AuditFilter f) {
         try {
-            return mapper.countQuery(f.from(), f.to(), f.actor(), f.target(), f.action(), f.keyword(), f.tenant());
+            return mapper.countQuery(queryOf(f, 0, 0));
         } catch (Exception e) {
             log.warn("[AUDIT] 计数失败（列表仍给，总数记 0）: {}", e.getMessage());
             return 0;
@@ -435,8 +435,9 @@ public class AuditService {
         long written = 0;
         int page = 1;
         while (page <= 500) {   // 上限 10 万行：合规导出要的是可预期，不是把库拖去 OOM
-            List<Map<String, Object>> rows = mapper.query(f.from(), f.to(), f.actor(), null, f.action(), f.keyword(),
-                    t, (page - 1) * 200, 200);
+            List<Map<String, Object>> rows = mapper.query(queryOf(
+                    new AuditFilter(f.from(), f.to(), f.actor(), null, f.action(), f.keyword(), t, 1, 200),
+                    (page - 1) * 200, 200));
             if (rows.isEmpty()){ break; }
             for (Map<String, Object> r : rows) {
                 StringBuilder line = new StringBuilder(256);
@@ -560,4 +561,20 @@ public class AuditService {
         boolean needQuote = s.indexOf(',') >= 0 || s.indexOf('"') >= 0 || s.indexOf('\n') >= 0;
         return needQuote ? '"' + s.replace("\"", "\"\"") + '"' : s;
     }
+
+    /** 审计条件包 → MyBatis 参数对象（字段名与 SQL 的 #{xxx} 绑定名一一对应）。 */
+    private static AuditEventQuery queryOf(AuditFilter f, int offset, int limit) {
+        AuditEventQuery q = new AuditEventQuery();
+        q.setFrom(f.from());
+        q.setTo(f.to());
+        q.setActor(f.actor());
+        q.setTarget(f.target());
+        q.setAction(f.action());
+        q.setKeyword(f.keyword());
+        q.setTenantId(f.tenant());
+        q.setOffset(offset);
+        q.setLimit(limit);
+        return q;
+    }
+
 }
