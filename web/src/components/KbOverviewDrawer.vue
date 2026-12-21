@@ -15,17 +15,24 @@
           <div class="dr-sub">
             {{ data?.health?.docTotal ?? kb?.docCount ?? 0 }} 个文档 ·
             {{ data?.health?.chunkTotal ?? kb?.chunkTotal ?? 0 }} 个知识块 ·
-            {{ modelLabel || '未绑定向量模型' }}
+            {{ officialUnsynced ? '待同步' : (modelLabel || '未绑定向量模型') }}
           </div>
         </div>
         <span class="sp"></span>
-        <a-button size="small" type="primary" @click="emit('probe', { kb, query: '' })">试检索</a-button>
-        <a-button size="small" @click="emit('docs', kb)">文档管理</a-button>
+        <template v-if="officialUnsynced">
+          <a-button size="small" type="primary" :loading="manualSyncing" @click="emit('sync', kb)">
+            同步官方手册
+          </a-button>
+        </template>
+        <template v-else>
+          <a-button size="small" type="primary" @click="emit('probe', { kb, query: '' })">试检索</a-button>
+          <a-button size="small" @click="emit('docs', kb)">文档管理</a-button>
+        </template>
         <a-dropdown :trigger="['click']">
           <a-button size="small"><more-outlined /></a-button>
           <template #overlay>
             <a-menu @click="onMenu">
-              <a-menu-item key="edit">编辑设置</a-menu-item>
+              <a-menu-item v-if="!officialUnsynced" key="edit">编辑设置</a-menu-item>
               <a-menu-item v-if="canGraph" key="graph">知识图谱</a-menu-item>
               <a-menu-item key="archive" :disabled="kb?.isDefault === 1 || kb?.builtin === 1">
                 {{ kb?.archived === 1 ? '恢复知识库' : '归档（可恢复）' }}
@@ -61,7 +68,8 @@
             <warning-outlined v-if="healthTip.type === 'warn'" />
             <info-circle-outlined v-else />
             {{ healthTip.text }}
-            <a v-if="healthTip.action" class="tip-link" @click="emit('docs', kb)">查看文档 →</a>
+            <a v-if="healthTip.sync" class="tip-link" @click="emit('sync', kb)">同步官方手册 →</a>
+            <a v-else-if="healthTip.action" class="tip-link" @click="emit('docs', kb)">查看文档 →</a>
           </div>
 
           <div class="tiles">
@@ -267,6 +275,7 @@ import {
 import KbIcon from './KbIcon.vue'
 import { addEvalCase, archiveKnowledgeBase, getKbAgents, getKbInsights, graphStatus, listDocuments, unarchiveKnowledgeBase } from '../api'
 import { modelRefInfo } from '../utils/modelRef'
+import { manualSyncing } from '../utils/manualSync'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -275,7 +284,7 @@ const props = defineProps({
   // 与卡片菜单「知识图谱」同一判据，别在抽屉里再写一套身份判断
   manageable: { type: Boolean, default: false }
 })
-const emit = defineEmits(['update:open', 'probe', 'docs', 'edit', 'graph', 'changed'])
+const emit = defineEmits(['update:open', 'probe', 'docs', 'edit', 'graph', 'sync', 'changed'])
 
 /** 官方内置库（builtin=1）的图谱随版本分发，卡片菜单也不给入口，这里保持一致 */
 const canGraph = computed(() => props.manageable && props.kb?.builtin !== 1)
@@ -294,8 +303,13 @@ const dayOptions = [
   { value: 7, label: '近 7 天' }, { value: 30, label: '近 30 天' }, { value: 90, label: '近 90 天' }
 ]
 
+/** 官方内置库空壳：尚未手动同步（文档为 0） */
+const officialUnsynced = computed(() =>
+  props.kb?.builtin === 1 &&
+  Number(data.value?.health?.docTotal ?? props.kb?.docTotal ?? props.kb?.docCount ?? 0) === 0)
 const attention = computed(() => {
   const h = data.value?.health || {}
+  if (officialUnsynced.value) return false
   return Number(h.docFailed || 0) > 0 || Number(h.docParsing || 0) > 0 || !props.kb?.embeddingRef
 })
 const modelLabel = computed(() => {
@@ -326,6 +340,9 @@ const dayLabels = computed(() => {
 })
 const healthTip = computed(() => {
   const h = data.value?.health || {}
+  if (officialUnsynced.value) {
+    return { type: 'info', text: '官方手册尚未同步到检索库；同步后会逐篇分块并绑定向量模型，之后即可检索与绑定智能体。', sync: true }
+  }
   if (Number(h.docFailed || 0) > 0) {
     return { type: 'warn', text: `有 ${h.docFailed} 个文档解析失败，失败文档不会参与检索，请到文档页处理。`, action: true }
   }

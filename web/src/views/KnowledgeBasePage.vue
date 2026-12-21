@@ -83,7 +83,7 @@
 
         <div v-if="view === 'grid'" class="kb-grid">
           <div v-for="kb in filtered" :key="kb.id"
-               :class="['kb-card', { warn: kb.needAttention, archived: kb.archived === 1, empty: isEmptyKb(kb) }]"
+               :class="['kb-card', { warn: kb.needAttention, archived: kb.archived === 1, empty: isEmptyKb(kb) && !isUnsyncedOfficial(kb) }]"
                @click="openDrawer(kb)">
             <div class="kb-top">
               <KbIcon :kb="kb" :size="30" />
@@ -102,8 +102,11 @@
                   <button class="app-icon-btn" title="更多操作" aria-label="更多操作"><more-outlined /></button>
                   <template #overlay>
                     <a-menu @click="({ key }) => onCardMenu(key, kb)">
-                      <a-menu-item key="probe">试检索</a-menu-item>
-                      <a-menu-item v-if="canManage(kb)" key="edit">编辑设置</a-menu-item>
+                      <a-menu-item v-if="isUnsyncedOfficial(kb)" key="sync" :disabled="manualSyncing">
+                        {{ manualSyncing ? '同步中…' : '同步官方手册' }}
+                      </a-menu-item>
+                      <a-menu-item v-else key="probe">试检索</a-menu-item>
+                      <a-menu-item v-if="canManage(kb) && !isUnsyncedOfficial(kb)" key="edit">编辑设置</a-menu-item>
                       <a-menu-item v-if="canManage(kb) && kb.builtin !== 1" key="graph">知识图谱</a-menu-item>
                       <a-menu-item v-if="canManage(kb) && kb.builtin !== 1" key="export">导出文档</a-menu-item>
                       <a-menu-item v-if="kb.archived !== 1" key="copy">复制为模板</a-menu-item>
@@ -133,7 +136,10 @@
               <i class="off" :style="{ width: pct(kb, 'docDeprecated') }"></i>
             </div>
             <div class="kb-legend">
-              <template v-if="isEmptyKb(kb)">
+              <template v-if="isUnsyncedOfficial(kb)">
+                <span><i class="d off"></i>尚未同步到检索库</span>
+              </template>
+              <template v-else-if="isEmptyKb(kb)">
                 <span><i class="d off"></i>还没有可检索内容</span>
               </template>
               <template v-else>
@@ -141,11 +147,14 @@
                 <span v-if="kb.docParsing"><i class="d run"></i>解析中 {{ kb.docParsing }}</span>
                 <span v-if="kb.docFailed" class="danger"><i class="d err"></i>失败 {{ kb.docFailed }}</span>
               </template>
-              <span class="push">{{ isEmptyKb(kb) ? '空库' : lastUsed(kb) }}</span>
+              <span class="push">{{ isUnsyncedOfficial(kb) ? '待同步' : (isEmptyKb(kb) ? '空库' : lastUsed(kb)) }}</span>
             </div>
 
             <div class="kb-meta">
-              <span :class="['mchip', { danger: !kb.embeddingRef }]">
+              <span v-if="isUnsyncedOfficial(kb)" class="mchip">
+                <database-outlined class="mini-ic" />同步时自动绑定向量模型
+              </span>
+              <span v-else :class="['mchip', { danger: !kb.embeddingRef }]">
                 <database-outlined class="mini-ic" />
                 {{ modelName(kb.embeddingRef) || '未绑定向量模型' }}
               </span>
@@ -155,7 +164,13 @@
             </div>
 
             <div class="kb-foot">
-              <template v-if="isEmptyKb(kb)">
+              <template v-if="isUnsyncedOfficial(kb)">
+                <button v-if="canManage(kb)" class="app-btn sm" :disabled="manualSyncing" @click.stop="doManualSync(kb)">
+                  <sync-outlined :spin="manualSyncing" /> {{ manualSyncing ? '同步中…' : '同步官方手册' }}
+                </button>
+                <span class="upd">{{ canManage(kb) ? '同步后写入检索库' : '等待管理员同步' }}</span>
+              </template>
+              <template v-else-if="isEmptyKb(kb)">
                 <button class="app-btn sm" @click.stop="openImport(kb)"><import-outlined /> 上传资料</button>
                 <button v-if="canManage(kb)" class="app-btn ghost sm" @click.stop="openEdit(kb)">编辑</button>
                 <span class="upd">从模板开始 →</span>
@@ -208,7 +223,8 @@
               <template v-else-if="column.key === 'chunks'">{{ fmtNum(record.chunkTotal || 0) }}</template>
               <template v-else-if="column.key === 'hit'">{{ fmtNum(record.hit90d || 0) }}</template>
               <template v-else-if="column.key === 'health'">
-                <span v-if="record.docFailed" class="app-pill err">失败 {{ record.docFailed }}</span>
+                <span v-if="isUnsyncedOfficial(record)" class="app-pill warn">待同步</span>
+                <span v-else-if="record.docFailed" class="app-pill err">失败 {{ record.docFailed }}</span>
                 <span v-else-if="record.docParsing" class="app-pill warn">解析中 {{ record.docParsing }}</span>
                 <span v-else class="app-pill ok">健康</span>
               </template>
@@ -216,8 +232,15 @@
               <template v-else-if="column.key === 'time'">{{ lastUsed(record) }}</template>
               <template v-else-if="column.key === 'act'">
                 <span class="t-act" @click.stop>
-                  <a-button size="small" type="link" @click="openProbe(record)">试检索</a-button>
-                  <a-button size="small" type="link" @click="openDocs(record)">文档</a-button>
+                  <template v-if="isUnsyncedOfficial(record)">
+                    <a-button v-if="canManage(record)" size="small" type="link" :loading="manualSyncing"
+                              @click="doManualSync(record)">同步</a-button>
+                    <span v-else class="t-muted">等待管理员同步</span>
+                  </template>
+                  <template v-else>
+                    <a-button size="small" type="link" @click="openProbe(record)">试检索</a-button>
+                    <a-button size="small" type="link" @click="openDocs(record)">文档</a-button>
+                  </template>
                 </span>
               </template>
             </template>
@@ -232,7 +255,7 @@
     <KbOverviewDrawer v-model:open="drawerOpen" :kb="drawerKb"
                       :manageable="Boolean(drawerKb && canManage(drawerKb))"
                       @probe="openProbeFromDrawer" @docs="openDocs" @edit="openEdit"
-                      @graph="openGraph" @changed="load" />
+                      @graph="openGraph" @sync="doManualSync" @changed="load" />
     <KbProbeModal v-model:open="probeOpen" :kb="probeKb" :initial-query="probeQuery" />
     <KbImportModal v-model:open="importOpen" :kb-list="raw" :default-kb-id="defaultKbId"
                    :fixed-kb-id="importFixedKb" @done="onImported" />
@@ -245,7 +268,7 @@ import { message, Modal } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
 import {
   AimOutlined, AppstoreOutlined, BookOutlined, BulbOutlined, DatabaseOutlined, FileTextOutlined,
-  ImportOutlined, MoreOutlined, PlusOutlined, UnorderedListOutlined, WarningOutlined
+  ImportOutlined, MoreOutlined, PlusOutlined, SyncOutlined, UnorderedListOutlined, WarningOutlined
 } from '@ant-design/icons-vue'
 import {
   archiveKnowledgeBase, deleteKnowledgeBase, exportKnowledgeBase, getKbOverview,
@@ -261,6 +284,7 @@ import KbImportModal from '../components/KbImportModal.vue'
 import { loadModelIndex, modelRefInfo } from '../utils/modelRef'
 import { isAdminSync, ensureAuth, menuHasPath } from '../utils/auth'
 import { embeddingReady, refreshSetupGuide, setupGuide } from '../utils/setupGuide'
+import { confirmManualSync, manualSyncing } from '../utils/manualSync'
 import { mobileShell } from '../h5/mobile'
 
 const isAdmin = isAdminSync()
@@ -342,7 +366,7 @@ const filtered = computed(() => {
     if (owner.value === 'shared' && (k.createdBy === myUid.value || k.builtin === 1)) return false
     if (healthFilter.value === 'attention' && !k.needAttention) return false
     if (healthFilter.value === 'parsing' && !(Number(k.docParsing) > 0)) return false
-    if (healthFilter.value === 'noEmbedding' && k.embeddingRef) return false
+    if (healthFilter.value === 'noEmbedding' && (k.embeddingRef || isUnsyncedOfficial(k))) return false
     return true
   })
   const t = v => (v ? new Date(String(v).replace(' ', 'T')).getTime() || 0 : 0)
@@ -450,6 +474,16 @@ async function onCardMenu (key, kb) {
   else if (key === 'copy') openCopyWizard(kb)
   else if (key === 'archive') toggleArchive(kb)
   else if (key === 'delete') onDelete(kb)
+  else if (key === 'sync') doManualSync(kb)
+}
+
+async function doManualSync (kb) {
+  confirmManualSync(async () => {
+    await load()
+    if (drawerOpen.value && drawerKb.value?.id === kb?.id) {
+      drawerKb.value = raw.value.find(k => k.id === kb.id) || drawerKb.value
+    }
+  })
 }
 
 async function doExport (kb) {
@@ -513,6 +547,11 @@ function pct (kb, key) {
 /** 空库：上传前没有任何文档与知识块，卡面走虚线/置灰变体 */
 function isEmptyKb (kb) {
   return Number(kb.docTotal ?? kb.docCount ?? 0) === 0 && Number(kb.chunkTotal || 0) === 0 && kb.archived !== 1
+}
+
+/** 官方内置库空壳：尚未手动同步（库行由启动补建，文档为 0） */
+function isUnsyncedOfficial (kb) {
+  return kb?.builtin === 1 && Number(kb.docTotal ?? kb.docCount ?? 0) === 0
 }
 
 /** 卡底状态文案：失败 > 解析队列 > 图谱构建 > 零命中 > 只读 > 图谱规模 */
@@ -646,7 +685,8 @@ function lastUsed (kb) {
 .t-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .t-title { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; }
 .t-desc { font-size: 10.5px; color: var(--app-text3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
-.t-act { display: inline-flex; gap: 2px; }
+.t-act { display: inline-flex; gap: 2px; align-items: center; }
+.t-muted { font-size: 11px; color: var(--app-text3); }
 :deep(.ant-table-row) { cursor: pointer; }
 /* H5 P2：窄屏主操作热区统一到 44px（图标按钮也补宽），桌面尺寸不变 */
 @media (max-width: 1024px) {
