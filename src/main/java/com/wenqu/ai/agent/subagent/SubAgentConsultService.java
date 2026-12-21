@@ -162,17 +162,28 @@ public class SubAgentConsultService {
      * @param runner 本轮的分支执行器（父轮回传，见 {@link BranchRunner} 的接法理由）
      * @param sink   父轮引用登记器（null = 本轮不接引用，回报里就不提编号）
      */
-    public String consult(Ledger ledger, Ctx ctx, BranchRunner runner, SourceSink sink,
+    /** 一次咨询的请求包：父轮上下文 + 执行通道 + 目标助手与问题（conversation 为连续对话句柄）。 */
+    public record ConsultReq(Ledger ledger, Ctx ctx, BranchRunner runner, SourceSink sink,
+                             String agentId, String question, SubagentConversation conversation) {
+        /** 单轮咨询（无连续对话句柄）。 */
+        public ConsultReq(Ledger ledger, Ctx ctx, BranchRunner runner, SourceSink sink,
                           String agentId, String question) {
-        return consult(ledger, ctx, runner, sink, agentId, question, null);
+            this(ledger, ctx, runner, sink, agentId, question, null);
+        }
     }
 
     /**
      * 带「连续对话句柄」的咨询：同一句柄的第二次咨询续用第一次的子会话，子助手记得上一轮结论。
      * 句柄由 {@code WenquConsultSubagent} 按框架 SpawnedAgent 粒度持有（见 {@link SubagentConversation}）。
      */
-    public String consult(Ledger ledger, Ctx ctx, BranchRunner runner, SourceSink sink,
-                          String agentId, String question, SubagentConversation conversation) {
+    public String consult(ConsultReq req) {
+        Ledger ledger = req.ledger();
+        Ctx ctx = req.ctx();
+        BranchRunner runner = req.runner();
+        SourceSink sink = req.sink();
+        String agentId = req.agentId();
+        String question = req.question();
+        SubagentConversation conversation = req.conversation();
         if (agentId == null || agentId.isBlank()){ return "错误：agent_id 不能为空，请从「派遣助手」清单里取 id。"; }
         if (question == null || question.isBlank()){ return "错误：question 不能为空，写清楚要它查什么。"; }
         if (runner == null){ return "咨询通道本轮未就绪（没有可用的执行器），请基于已有资料回答。"; }

@@ -1,5 +1,6 @@
 package com.wenqu.ai.agent.subagent;
 
+import com.wenqu.ai.agent.subagent.SubAgentConsultService.ConsultReq;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.AgentService;
@@ -88,14 +89,14 @@ class SubAgentConsultServiceTest {
         @Test
         @DisplayName("agent_id 为空 → 返回错误文本")
         void emptyAgentId() {
-            String r = service.consult(newLedger(), ctx(), mock(BranchRunner.class), null, "", "查询数据");
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), mock(BranchRunner.class), null, "", "查询数据"));
             assertTrue(r.contains("agent_id 不能为空"), "实际: " + r);
         }
 
         @Test
         @DisplayName("question 为空 → 返回错误文本")
         void emptyQuestion() {
-            String r = service.consult(newLedger(), ctx(), mock(BranchRunner.class), null, "agent-zhibao", "  ");
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), mock(BranchRunner.class), null, "agent-zhibao", "  "));
             assertTrue(r.contains("question 不能为空"), "实际: " + r);
         }
 
@@ -103,7 +104,7 @@ class SubAgentConsultServiceTest {
         @DisplayName("runner 为 null → 返回通道未就绪")
         void runnerNull() {
             when(agentService.resolveForTurn("agent-zhibao", null)).thenReturn(targetAgent);
-            String r = service.consult(newLedger(), ctx(), null, null, "agent-zhibao", "查询数据");
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), null, null, "agent-zhibao", "查询数据"));
             assertTrue(r.contains("通道本轮未就绪"), "实际: " + r);
         }
     }
@@ -121,8 +122,8 @@ class SubAgentConsultServiceTest {
         void consultSelf() {
             when(agentService.resolveForTurn("self-agent-id", null)).thenReturn(selfAgent);
             when(agentService.consultCandidates("self-agent-id")).thenReturn(List.of(targetAgent));
-            String r = service.consult(newLedger(), ctx(), mock(BranchRunner.class), null,
-                    "self-agent-id", "你自己是什么");
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), mock(BranchRunner.class), null,
+                    "self-agent-id", "你自己是什么"));
             assertTrue(r.contains("无需咨询自己"), "实际: " + r);
         }
 
@@ -131,8 +132,8 @@ class SubAgentConsultServiceTest {
         void agentNotFound() {
             when(agentService.resolveForTurn("agent-nonexist", null)).thenReturn(null);
             BranchRunner runner = mock(BranchRunner.class);
-            String r = service.consult(newLedger(), ctx(), runner, null,
-                    "agent-nonexist", "查询数据");
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), runner, null,
+                    "agent-nonexist", "查询数据"));
             assertTrue(r.contains("查无这位助手"), "实际: " + r);
             verify(runner, never()).run(any());
         }
@@ -144,8 +145,8 @@ class SubAgentConsultServiceTest {
             // selfAgent 的候选清单里没有智报
             when(agentService.consultCandidates("self-agent-id")).thenReturn(List.of(otherAgent));
             BranchRunner runner = mock(BranchRunner.class);
-            String r = service.consult(newLedger(), ctx(), runner, null,
-                    "agent-zhibao", "查询数据");
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), runner, null,
+                    "agent-zhibao", "查询数据"));
             assertTrue(r.contains("不在本轮派遣清单里"), "实际: " + r);
             verify(runner, never()).run(any());
         }
@@ -159,8 +160,8 @@ class SubAgentConsultServiceTest {
             when(agentService.resolveForTurn("agent-zhibao", null)).thenReturn(targetAgent);
             when(agentService.consultCandidates("self-agent-id")).thenReturn(List.of(targetAgent));
             BranchRunner runner = mock(BranchRunner.class);
-            String r = service.consult(newLedger(), ctxWithPre, runner, null,
-                    "agent-zhibao", "查询数据");
+            String r = service.consult(new ConsultReq(newLedger(), ctxWithPre, runner, null,
+                    "agent-zhibao", "查询数据"));
             assertTrue(r.contains("本轮已经咨询过这位助手"), "实际: " + r);
             verify(runner, never()).run(any());
         }
@@ -186,12 +187,12 @@ class SubAgentConsultServiceTest {
             SubAgentConsultService.Ledger ledger = service.newLedger();
 
             // 第一次：真跑
-            String r1 = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "查 Q1");
+            String r1 = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "查 Q1"));
             assertTrue(r1.contains("智报助手"));
             verify(runner, times(1)).run(any());
 
             // 第二次同助手同问题：缓存命中
-            String r2 = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "查 Q1");
+            String r2 = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "查 Q1"));
             assertTrue(r2.contains("已经问过这位助手"), "实际: " + r2);
             // runner 只被调了一次
             verify(runner, times(1)).run(any());
@@ -208,8 +209,8 @@ class SubAgentConsultServiceTest {
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
 
-            service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q1");
-            service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q2");
+            service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q1"));
+            service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q2"));
             verify(runner, times(2)).run(any());
         }
 
@@ -225,8 +226,8 @@ class SubAgentConsultServiceTest {
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
 
-            service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
-            service.consult(ledger, ctx(), runner, null, "agent-ops", "Q");
+            service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
+            service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-ops", "Q"));
             verify(runner, times(2)).run(any());
         }
     }
@@ -253,9 +254,9 @@ class SubAgentConsultServiceTest {
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
 
-            String r1 = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q1");
+            String r1 = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q1"));
             assertFalse(r1.contains("额度已用完"), "第一次不该触顶: " + r1);
-            String r2 = service.consult(ledger, ctx(), runner, null, "agent-ops", "Q2");
+            String r2 = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-ops", "Q2"));
             assertFalse(r2.contains("额度已用完"), "第二次不该触顶: " + r2);
             // 第三个助手仍在候选里，额度未触顶
             Agent third = new Agent();
@@ -264,7 +265,7 @@ class SubAgentConsultServiceTest {
             when(agentService.resolveForTurn("agent-third", null)).thenReturn(third);
             when(agentService.consultCandidates("self-agent-id"))
                     .thenReturn(List.of(targetAgent, otherAgent, third));
-            String r3 = service.consult(ledger, ctx(), runner, null, "agent-third", "Q3");
+            String r3 = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-third", "Q3"));
             assertFalse(r3.contains("额度已用完"), "第三次不该触顶: " + r3);
             // 第四次触顶：换一个新助手，仍在候选里
             Agent fourth = new Agent();
@@ -273,7 +274,7 @@ class SubAgentConsultServiceTest {
             when(agentService.resolveForTurn("agent-fourth", null)).thenReturn(fourth);
             when(agentService.consultCandidates("self-agent-id"))
                     .thenReturn(List.of(targetAgent, otherAgent, third, fourth));
-            String r4 = service.consult(ledger, ctx(), runner, null, "agent-fourth", "Q4");
+            String r4 = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-fourth", "Q4"));
             assertTrue(r4.contains("额度已用完") || r4.contains("最多咨询"),
                     "第四次应该被预算挡住: " + r4);
             verify(runner, times(3)).run(any());
@@ -303,7 +304,7 @@ class SubAgentConsultServiceTest {
             BranchRunner runner = req -> { throw new RuntimeException("timeout connecting"); };
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             assertTrue(r.contains("咨询") && r.contains("失败"), "实际: " + r);
             // 台账有失败记录
@@ -319,7 +320,7 @@ class SubAgentConsultServiceTest {
             BranchRunner runner = req -> BranchReport.failed(BranchReport.FAILED, "没查到相关资料", 1000, List.of());
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             assertTrue(r.contains("没有拿到结果"), "实际: " + r);
             assertNotNull(ledger.takeReport("agent-zhibao"));
@@ -334,7 +335,7 @@ class SubAgentConsultServiceTest {
             BranchRunner runner = req -> BranchReport.failed(BranchReport.TIMEOUT, "超过 300s", 300_000L, List.of());
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             assertTrue(r.contains("没有拿到结果"), "实际: " + r);
         }
@@ -349,7 +350,7 @@ class SubAgentConsultServiceTest {
                     3, List.of(), List.of(), List.of(), 2000, null);
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             assertTrue(r.contains("没有拿到结果"), "实际: " + r);
         }
@@ -374,7 +375,7 @@ class SubAgentConsultServiceTest {
                     List.of());
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             // 角标被清掉
             assertFalse(r.contains("[1]"), "子轮 [1] 应该被清掉: " + r);
@@ -413,7 +414,7 @@ class SubAgentConsultServiceTest {
             };
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, sink, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, sink, "agent-zhibao", "Q"));
 
             assertEquals(1, sinkCalls.get(), "SourceSink.registerAll 应被调一次");
             assertTrue(r.contains("[5]"), "父轮引用号 [5] 应该出现: " + r);
@@ -433,7 +434,7 @@ class SubAgentConsultServiceTest {
             SubAgentConsultService.SourceSink sink = childList -> List.of();  // 全部挡掉
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, sink, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, sink, "agent-zhibao", "Q"));
 
             // 回报里应该提到"另有 1 处资料未通过"
             assertTrue(r.contains("未通过"), "未通过校验的提示应该出现: " + r);
@@ -462,7 +463,7 @@ class SubAgentConsultServiceTest {
             };
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, sink, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, sink, "agent-zhibao", "Q"));
 
             assertTrue(r.contains("[10]") && r.contains("[11]"), "登记号应该出现: " + r);
             assertTrue(r.contains("另有 2 处"), "未登记数 2 应该出现: " + r);
@@ -478,7 +479,7 @@ class SubAgentConsultServiceTest {
             BranchRunner runner = req -> doneReport("OK", childSources);
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             assertFalse(r.contains("引用表"), "sink=null 时不应提引用表: " + r);
         }
@@ -496,7 +497,7 @@ class SubAgentConsultServiceTest {
                     5000, null);
 
             SubAgentConsultService.Ledger ledger = service.newLedger();
-            String r = service.consult(ledger, ctx(), runner, null, "agent-zhibao", "Q");
+            String r = service.consult(new ConsultReq(ledger, ctx(), runner, null, "agent-zhibao", "Q"));
 
             assertTrue(r.contains("7") && r.contains("步工具"), "工具步数应该出现: " + r);
             assertTrue(r.contains("report.xlsx"), "产物文件名应该出现: " + r);
@@ -532,8 +533,8 @@ class SubAgentConsultServiceTest {
                         capturedAgentName[0] = name;
                     });
 
-            service.consult(service.newLedger(), ctxWithCb, runner, null,
-                    "agent-zhibao", "Q");
+            service.consult(new ConsultReq(service.newLedger(), ctxWithCb, runner, null,
+                    "agent-zhibao", "Q"));
 
             assertEquals(1, callbackCount.get(), "回调应该被调一次");
             assertEquals("agent-zhibao", capturedAgentId[0]);
@@ -554,8 +555,8 @@ class SubAgentConsultServiceTest {
                     "self-agent-id", "", null,
                     (id, name) -> callbackCount.incrementAndGet());
 
-            service.consult(service.newLedger(), ctxWithCb, runner, null,
-                    "agent-zhibao", "Q");
+            service.consult(new ConsultReq(service.newLedger(), ctxWithCb, runner, null,
+                    "agent-zhibao", "Q"));
 
             assertEquals(0, callbackCount.get(), "失败不应触发回调");
         }

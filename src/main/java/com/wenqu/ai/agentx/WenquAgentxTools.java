@@ -956,8 +956,9 @@ public class WenquAgentxTools {
             // runner=null 时咨询服务自己回一句「通道未就绪」给模型（可见降级），不 NPE 也不静默。
             // asCaller 罩住整次咨询：子轮是在这条弹性线程上「再起一整轮」的，身份与覆盖得跟着进去
             return asCaller(hooks,
-                    () -> consultService.consult(hooks.consultLedger(), ctx, runner,
-                            t.pool()::registerConsultedSources, childAgentId, question, conversation));
+                    () -> consultService.consult(new com.wenqu.ai.agent.subagent.SubAgentConsultService.ConsultReq(
+                            hooks.consultLedger(), ctx, runner, t.pool()::registerConsultedSources,
+                            childAgentId, question, conversation)));
         };
     }
 
