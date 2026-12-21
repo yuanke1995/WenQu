@@ -153,9 +153,9 @@ public class SamlService {
             userMapper.updateById(user);
 
             String oneTime = loginCodeService.issue(new SsoExchangeVo(
-                    AuthCrypto.issueToken(authService.secret(), authService.issuer(),
+                    AuthCrypto.issueToken(new AuthCrypto.TokenIssue(authService.secret(), authService.issuer(),
                             authService.audience(), user.getUid(), userRoleService.primaryRole(user.getUid()),
-                            authService.ttlSeconds(), authService.tokenEpoch(user)),
+                            authService.ttlSeconds(), authService.tokenEpoch(user))),
                     authService.userInfo(user),
                     redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath));
             audit.record("[AUDIT] SAML 登录成功 provider={} uid={} nameId={} roles={}",

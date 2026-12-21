@@ -156,8 +156,8 @@ public class AuthService {
         // 最近登录时间：每次登录成功都落库（成员管理「最近登录时间」列的数据源；OIDC 回调在 OidcService 同口径记）
         user.setLastLoginTime(LocalDateTime.now());
         userMapper.updateById(user);
-        String token = AuthCrypto.issueToken(secret(), issuer(), audience(),
-                user.getUid(), userRoleService.primaryRole(user.getUid()), ttlSeconds(), tokenEpoch(user));
+        String token = AuthCrypto.issueToken(new AuthCrypto.TokenIssue(secret(), issuer(), audience(),
+                user.getUid(), userRoleService.primaryRole(user.getUid()), ttlSeconds(), tokenEpoch(user)));
         audit.record("[AUDIT] 登录成功 uid={} roles={}", user.getUid(), userRoleService.rolesOf(user.getUid()));
         return new LoginVo(token, userInfo(user), null, null);
     }

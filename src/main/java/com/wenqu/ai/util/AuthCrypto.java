@@ -96,8 +96,19 @@ public final class AuthCrypto {
      * 没有 ep 声明的令牌一律无效：本类只签发带 ep 的令牌。
      * <p>另带随机 {@code jti}：在线登记按「账号 + jti」区分设备，退出登录只回收当前这条会话。
      */
-    public static String issueToken(String secret, String issuer, String audience,
-                                    String uid, String role, long ttlSeconds, long epoch) {
+    /** 令牌签发参数包：密钥/签发方/受众 + 用户/角色/有效期/设备纪元。 */
+    public record TokenIssue(String secret, String issuer, String audience, String uid,
+                             String role, long ttlSeconds, long epoch) {
+    }
+
+    public static String issueToken(TokenIssue issue) {
+        String secret = issue.secret();
+        String issuer = issue.issuer();
+        String audience = issue.audience();
+        String uid = issue.uid();
+        String role = issue.role();
+        long ttlSeconds = issue.ttlSeconds();
+        long epoch = issue.epoch();
         long now = System.currentTimeMillis() / 1000L;
         Map<String, Object> header = new LinkedHashMap<>();
         header.put("alg", "HS256");

@@ -25,16 +25,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/skill/UserSkillStore.java",
-  "line": 257,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/skill/UserSkillStore.java",
-  "line": 268,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/util/UsageAttr.java",
   "line": 93,
   "msg": "参数共： 6个，最多：5个。"
