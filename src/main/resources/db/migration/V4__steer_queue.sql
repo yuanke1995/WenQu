@@ -13,11 +13,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_steer_item` (
     `status`     varchar(16)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/STEERED/APPLIED/DROPPED',
     `attempts`   int          NOT NULL DEFAULT 0 COMMENT '送达尝试次数',
     `last_error` varchar(200) DEFAULT NULL COMMENT '最近一次送达失败原因（可见，不静默吞）',
-    `created_at` datetime(3)  DEFAULT CURRENT_TIMESTAMP(3),
-    `updated_at` datetime(3)  DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `created_at` datetime(3)  DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    `updated_at` datetime(3)  DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_session_status` (`session_id`, `status`, `created_at`),
     KEY `idx_receipt` (`receipt_id`),
     KEY `idx_session_user` (`session_id`, `user_id`, `status`)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='运行中插话待发队列（刷新可恢复）';
+  DEFAULT CHARSET = utf8mb4 COMMENT ='插话待发队列';

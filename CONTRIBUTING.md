@@ -37,6 +37,7 @@ CI 失败绝大多数不是功能写错，而是「行为或数据变了，守�
 | 改动 | 同 commit 必须同步 |
 | --- | --- |
 | 新增/删除 `src/main/resources/db/migration/V*.sql` | Flyway 测试已按解析结果自校验数量与最高版本，无需改数字；退役表/列登记 `SchemaMigrator` |
+| 新增/修改库表或字段注释 | 表注释只写简洁业务名称（无 AI 前缀与“表”后缀，不写解释文案），字段必须有注释；`TableCommentConventionTest` 守卫，存量库改注释需追加 `ALTER TABLE` 迁移 |
 | 增删改 `config-schema.json` / `ConfigService.defaults()` | `ConfigContractTest`（隐藏项登记、读点、默认值）；README「系统设置」一节与目录树的计数口径 |
 | 改权限档位 / 审批 / 执行策略语义 | 后端对应单测 + `web/test/permission.test.mjs`、`workspaceInfo.test.mjs` |
 | 改对外 HTTP 端点 / scope / 可达性 | `node scripts/check-openapi-contract.mjs --update`，并补 `contract/CHANGELOG.md` 的变更原因 |

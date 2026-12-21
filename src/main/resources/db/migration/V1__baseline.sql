@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_knowledge_base` (
     `deleted`      INT          DEFAULT 0 COMMENT '逻辑删除: 0=未删除, 1=已删除',
     PRIMARY KEY (`kb_id`),
     KEY `idx_deleted_default` (`deleted`, `is_default`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识库表（文档容器，检索按库隔离，检索参数随库）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识库';
 
 CREATE TABLE IF NOT EXISTS `c_ai_document` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_document` (
     KEY `idx_status_deleted` (`status`, `deleted`),
     KEY `idx_file_status` (`file_name`, `status`),
     KEY `idx_next_refresh` (`next_refresh_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI文档表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档';
 
 CREATE TABLE IF NOT EXISTS `c_ai_parse_task` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_parse_task` (
     KEY `idx_due` (`status`, `next_run_at`),
     KEY `idx_doc` (`doc_id`),
     KEY `idx_worker` (`worker`, `status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档解析持久化任务队列（上传只登记，解析由扫描器抢占执行，队列满不丢任务）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档解析任务';
 
 CREATE TABLE IF NOT EXISTS `c_ai_knowledge` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_knowledge` (
     PRIMARY KEY (`id`),
     KEY `idx_doc_id` (`doc_id`),
     KEY `idx_doc_deleted` (`doc_id`, `deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI知识片段表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识块';
 
 CREATE TABLE IF NOT EXISTS `c_ai_kb_feedback` (
     `tenant_id`    VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID',
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_kb_feedback` (
     PRIMARY KEY (`id`),
     KEY `idx_kb_time` (`kb_id`, `create_time`),
     KEY `idx_knowledge` (`knowledge_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识库引用反馈（未命中治理/评测回流）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识库引用反馈';
 
 CREATE TABLE IF NOT EXISTS `c_ai_knowledge_qa` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_knowledge_qa` (
     PRIMARY KEY (`id`),
     KEY `idx_qa_doc` (`doc_id`),
     KEY `idx_qa_knowledge` (`knowledge_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识块问答对索引表（QA增强检索：按问法向量化，命中后返回来源块）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识块问答对索引';
 
 CREATE TABLE IF NOT EXISTS `c_ai_knowledge_child` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -148,7 +148,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_knowledge_child` (
     PRIMARY KEY (`id`),
     KEY `idx_child_doc` (`doc_id`),
     KEY `idx_child_knowledge` (`knowledge_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='子块索引表（父子分块：小块向量化检索，命中后返回父块完整正文）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识子块索引';
 
 CREATE TABLE IF NOT EXISTS `c_ai_agent_share` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_share` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_share_token` (`token`),
     KEY `idx_share_agent` (`agent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体公开分享配置（一个智能体一条；/s/{token} 免登录对话）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体公开分享';
 
 -- ============================================
 -- 2026-10-02: 个人配置覆盖（schema personal 字段）
@@ -188,7 +188,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_user_config` (
     `update_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_uid_config_key` (`uid`, `config_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='个人配置覆盖（personal 字段；覆盖全局值，仅本人问答生效）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='个人配置覆盖';
 -- 说明：idx_doc_deleted 覆盖按文档取块 + 逻辑删除过滤（增量 diff/孤儿清扫/快照/关键词路 doc 过滤）；
 -- idx_doc_id 为其最左前缀、已冗余，可在窗口期手动 DROP（SchemaMigrator 不会自动删索引）。
 -- 关键词检索：默认走 MySQL content/title LIKE（全表扫描，知识块量大时慢）；
@@ -225,7 +225,7 @@ PRIMARY KEY (`id`),
     KEY `idx_deleted_update` (`deleted`, `update_time` DESC),
     KEY `idx_user_update` (`user_id`, `deleted`, `update_time` DESC),
     KEY `idx_project` (`project_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI会话表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话';
 
 CREATE TABLE IF NOT EXISTS `c_ai_message` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -267,7 +267,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_message` (
     KEY `idx_session_id` (`session_id`, `sequence`),
     KEY `idx_deleted_create` (`deleted`, `create_time`),
     KEY `idx_variant_group` (`variant_group`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI消息表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='消息';
 
 -- ============================================
 -- 2026-08-11: 问答数据闭环（日志 + 反馈）
@@ -291,7 +291,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_qa_log` (
     PRIMARY KEY (`id`),
     KEY `idx_created` (`created_at`),
     KEY `idx_agent_time` (`agent_id`, `created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI问答日志表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='问答日志';
 
 CREATE TABLE IF NOT EXISTS `c_ai_qa_feedback` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -302,7 +302,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_qa_feedback` (
     `created_at`     DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_message` (`message_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI问答反馈表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='问答反馈';
 
 CREATE TABLE IF NOT EXISTS `c_ai_image_desc` (
     `cache_key`    VARCHAR(128) NOT NULL COMMENT '缓存键(v{版本}_{sha256: model+prompt+图片字节})',
@@ -312,7 +312,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_image_desc` (
     `update_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最近命中时间(TTL基准)',
     PRIMARY KEY (`cache_key`),
     KEY `idx_update` (`update_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图片描述缓存(内容寻址,持久化)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图片描述缓存';
 
 CREATE TABLE IF NOT EXISTS `c_ai_config` (
     `config_key`    VARCHAR(64)   NOT NULL COMMENT '配置键（chat.model/chat.temperature/vision.model/...）',
@@ -320,7 +320,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_config` (
     `remark`        VARCHAR(255)  DEFAULT NULL COMMENT '说明',
     `update_time`   DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`config_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI模型配置表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台全局配置';
 
 -- ============================================
 -- 2026-08-13: 产品功能补强（会话置顶收藏 / 文档分类 / 文档版本）
@@ -337,7 +337,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_document_version` (
     `deleted`       INT          DEFAULT 0 COMMENT '逻辑删除: 0=未删除,1=已删除',
     PRIMARY KEY (`id`),
     KEY `idx_doc_version` (`doc_id`, `version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI文档版本快照表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档版本快照';
 
 
 -- ============================================
@@ -364,7 +364,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_api_key` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_key_hash` (`key_hash`),
     KEY `idx_disabled` (`disabled`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI API Key 表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='开放 API 密钥';
 
 -- ============================================
 -- 2026-09-15: 智能体配置（P3：4.1 Agent 配置——模型/知识库/工具/提示词）
@@ -415,7 +415,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent` (
     `update_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_default` (`is_default`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 智能体配置表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体';
 
 -- ============================================
 -- 2026-10-05: 智能体配置版本快照——每次保存落一版（人设/知识范围/工具集调优字段），
@@ -434,7 +434,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_version` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_agent_version` (`agent_id`, `version`),
     KEY `idx_agent_version_time` (`agent_id`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体配置版本快照（保存即落一版，回滚=再存一版）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体版本快照';
 
 -- ============================================
 -- 2026-09-16: 多用户协作（用户 + 部门；资源按创建者隔离，谁建归谁）
@@ -454,7 +454,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_department` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_name` (`name`),
     KEY `idx_parent` (`parent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 部门表（树形：parent_id 空为根）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='部门';
 
 CREATE TABLE IF NOT EXISTS `c_ai_user` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -481,7 +481,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_user` (
     KEY `idx_department` (`department_id`),
     KEY `idx_user_last_login` (`tenant_id`, `last_login_time`),
     KEY `idx_user_lock_fail` (`tenant_id`, `locked_until`, `login_fail_count`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 用户表（画像/归属 + 本地登录凭据）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
 
 -- ============================================
 -- 2026-10：OIDC 多认证源（多 IdP）——认证源统一登记在 c_ai_identity_provider(type='oidc')，
@@ -520,7 +520,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_provider` (
     `create_time`      DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`      DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 模型供应商表（谁建归谁，无平台共享）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模型供应商';
 
 CREATE TABLE IF NOT EXISTS `c_ai_model` (
     `id`           VARCHAR(50)  NOT NULL COMMENT '主键ID (UUID)',
@@ -545,7 +545,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_model` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_provider_model` (`provider_id`, `model_id`),
     KEY `idx_provider` (`provider_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 模型库表（按类型登记供应商可用模型）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模型';
 
 -- ============================================
 -- 2026-09-26: MCP Server 下沉为「个人资产」
@@ -573,7 +573,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_user_mcp` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_uid_name` (`uid`, `name`),
     KEY `idx_uid` (`uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='个人 MCP Server 表（替代原全局配置 mcp.servers）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='个人 MCP 服务';
 
 -- ============================================
 -- 2026-09-26: RBAC 权限管理（角色 / 菜单）
@@ -594,7 +594,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_role` (
     `create_time` DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`tenant_id`, `code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 角色表（RBAC：按租户隔离的角色，绑定菜单与接口）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色';
 
 CREATE TABLE IF NOT EXISTS `c_ai_menu` (
     `id`          VARCHAR(50)  NOT NULL COMMENT '主键（内置菜单固定 id 如 menu-chat，自定义为 UUID）',
@@ -611,7 +611,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_menu` (
     `deleted`     INT          DEFAULT 0 COMMENT '逻辑删除: 0=未删除, 1=已删除',
     PRIMARY KEY (`id`),
     KEY `idx_parent` (`parent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 菜单表（侧边栏数据源，按角色绑定下发）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单';
 
 CREATE TABLE IF NOT EXISTS `c_ai_api` (
     `id`          VARCHAR(50)  NOT NULL COMMENT '主键ID (UUID)',
@@ -625,14 +625,14 @@ CREATE TABLE IF NOT EXISTS `c_ai_api` (
     `update_time` DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_method_path` (`method`, `path`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 接口表（RBAC 鉴权数据源）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='接口';
 
 CREATE TABLE IF NOT EXISTS `c_ai_role_menu` (
     `tenant_id` VARCHAR(32) NOT NULL DEFAULT 'default' COMMENT '租户ID（批次 F：跟随角色租户）',
     `role_code` VARCHAR(50) NOT NULL COMMENT '角色编码（c_ai_role.code，租户内）',
     `menu_id`   VARCHAR(50) NOT NULL COMMENT '菜单ID（c_ai_menu.id，菜单全局共享）',
     PRIMARY KEY (`tenant_id`, `role_code`, `menu_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色-菜单绑定（按租户）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色菜单关联';
 
 CREATE TABLE IF NOT EXISTS `c_ai_permission` (
     `code`        VARCHAR(50)  NOT NULL COMMENT '授权点编码（domain:action，如 kb:read / document:delete）',
@@ -640,7 +640,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_permission` (
     `module`      VARCHAR(50)  DEFAULT NULL COMMENT '所属模块（Controller 分组，扫描器写入）',
     `create_time` DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='授权点目录（事实源在代码 @Permission 注解，扫描器自动登记）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='授权点';
 
 CREATE TABLE IF NOT EXISTS `c_ai_role_data_scope` (
     `tenant_id`     VARCHAR(32) NOT NULL DEFAULT 'default' COMMENT '租户ID（批次 F：跟随角色租户）',
@@ -650,7 +650,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_role_data_scope` (
     `create_time`   DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`   DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`tenant_id`, `role_code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色数据范围（批次 C2/C1：按租户；资源侧无共享入口）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色数据范围';
 
 CREATE TABLE IF NOT EXISTS `c_ai_service_account` (
     `id`          VARCHAR(50)  NOT NULL COMMENT '主键（UUID）；角色绑定行用 svc:{id} 作为 uid 挂 c_ai_user_role',
@@ -665,7 +665,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_service_account` (
     `update_time` DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_sa_token` (`token_hash`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='服务账号（批次 C3：非人类身份，X-Service-Token 鉴权，角色绑定复用 c_ai_user_role）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='服务账号';
 
 CREATE TABLE IF NOT EXISTS `c_ai_role_permission` (
     `tenant_id`       VARCHAR(32) NOT NULL DEFAULT 'default' COMMENT '租户ID（批次 F：跟随角色租户）',
@@ -676,7 +676,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_role_permission` (
     `create_time`     DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`tenant_id`, `role_code`, `permission_code`),
     KEY `idx_rp_perm` (`permission_code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色-授权点绑定（allow/deny，按租户；授权判定数据源）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色授权点关联';
 
 
 CREATE TABLE IF NOT EXISTS `c_ai_menu_api` (
@@ -684,7 +684,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_menu_api` (
     `api_id`  VARCHAR(50) NOT NULL COMMENT '接口ID（c_ai_api.id）',
     PRIMARY KEY (`menu_id`, `api_id`),
     KEY `idx_api` (`api_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单-接口归属（多归属；仅分组/展示与勾选联动，不参与鉴权）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单接口关联';
 
 -- ============================================
 -- 2026-09-26: 产物交付（present_artifacts）落库
@@ -711,7 +711,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_artifact` (
     KEY `idx_uid_time` (`uid`, `create_time`),
     KEY `idx_session` (`session_id`),
     KEY `idx_project` (`project_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产物交付表（模型生成的可下载文件）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产物';
 
 -- ============================================
 -- 2026-10-17: 工作区容器（Project）
@@ -747,7 +747,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_project` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_uid_idem` (`uid`, `idempotency_key`),
     KEY `idx_uid_status` (`uid`, `selection_status`, `deleted`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作区容器（把工作目录/会话/产物收在一个可持续的根下）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作区';
 
 -- 2026-11-04: 本机执行器
 -- 用户电脑上跑的一个小程序，只负责执行工具调用（读写文件/跑命令）；云端保留知识库、会话与模型。
@@ -764,11 +764,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_project_root` (
     `path`         VARCHAR(1024) NOT NULL COMMENT '执行器上的绝对路径（本机目录）',
     `primary_root` INT           NOT NULL DEFAULT 0 COMMENT '1=主目录（cwd 与相对路径基准，每个工作区恰好一个）',
     `sort_no`      INT           NOT NULL DEFAULT 0 COMMENT '展示顺序（0 起）',
-    `create_time`  DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    `create_time`  DATETIME      DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_project_alias` (`project_id`, `alias`),
     KEY `idx_project` (`project_id`, `sort_no`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作区源文件夹（用户本机上的真实目录）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作区源文件夹';
 
 -- 2026-11-08: 工作区事项清单（C2，轻量推进器）
 -- 一条事项 = 工作区里「要做什么」的一句话；去聊由前端带 ask 进聊天输入框，不自动发送。
@@ -783,11 +783,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_project_item` (
     `status`      VARCHAR(16)  NOT NULL DEFAULT 'open' COMMENT 'open=未完成 / doing=进行中 / done=已完成',
     `session_id`  VARCHAR(64)  DEFAULT NULL COMMENT '最近关联会话（去聊落在哪条对话；空=新建对话）',
     `sort_no`     INT          NOT NULL DEFAULT 0 COMMENT '展示顺序（0 起）',
-    `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_project_status` (`tenant_id`, `project_id`, `status`, `sort_no`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作区事项清单（记下→去聊→勾掉）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作区事项';
 
 CREATE TABLE IF NOT EXISTS `c_ai_executor` (
     `tenant_id`    VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户）',
@@ -798,10 +798,10 @@ CREATE TABLE IF NOT EXISTS `c_ai_executor` (
     `os`           VARCHAR(32)  DEFAULT NULL COMMENT '执行器上报的操作系统',
     `last_seen`    DATETIME     DEFAULT NULL COMMENT '最近一次轮询时间（在线判据）',
     `revoked`      INT          NOT NULL DEFAULT 0 COMMENT '1=已撤销，令牌立即失效',
-    `create_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    `create_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_uid` (`uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='本机执行器（用户电脑上执行工具调用的进程）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='本机执行器';
 
 
 -- ============================================
@@ -821,7 +821,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_scheduled_job` (
     `agent_id`     VARCHAR(50)   DEFAULT NULL COMMENT '执行的智能体（空=当轮生效的默认智能体）',
     `prompt`       VARCHAR(2000) NOT NULL COMMENT '每轮发送给智能体的问题/指令',
     `cron`         VARCHAR(100)  NOT NULL COMMENT 'cron 表达式（5 段：分 时 日 月 周）',
-    `timezone`     VARCHAR(64)   NOT NULL DEFAULT 'Asia/Shanghai',
+    `timezone`     VARCHAR(64)   NOT NULL DEFAULT 'Asia/Shanghai' COMMENT '时区（cron 与 next_run_at 按它计算）',
     `project_id`   VARCHAR(64)   DEFAULT NULL COMMENT '归属工作区（c_ai_project.id；空=不属于任何工作区）。挂工作区的任务：每轮结果会话落进该工作区，产物与工作目录也跟着进去' COMMENT 'cron 的时区解释',
     `deep_think`   INT           DEFAULT 0 COMMENT '本轮是否深度思考: 0=否 1=是',
     `model_ref`    VARCHAR(255)  DEFAULT NULL COMMENT '模型覆盖（{providerId}/{modelId}；空=个人默认）',
@@ -836,7 +836,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_scheduled_job` (
     PRIMARY KEY (`id`),
     KEY `idx_uid` (`uid`),
     KEY `idx_due` (`enabled`, `next_run_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时执行智能体任务表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务';
 
 CREATE TABLE IF NOT EXISTS `c_ai_scheduled_run` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -854,7 +854,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_scheduled_run` (
     PRIMARY KEY (`id`),
     KEY `idx_job_time` (`job_id`, `create_time`),
     KEY `idx_uid_time` (`uid`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务执行记录（每轮一行；回答正文在结果会话里）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务执行记录';
 
 CREATE TABLE IF NOT EXISTS `c_ai_tool_approval` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -874,7 +874,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_tool_approval` (
     KEY `idx_status_created` (`status`, `created_at`),
     KEY `idx_user` (`user_id`),
     KEY `idx_parent_session` (`parent_session_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工具执行审批/智能体提问记录（人在回路：持久化 + 审计 + 进程重启后可见）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工具审批记录';
 
 -- ============================================
 -- 2026-10-21: 目标模式（Goal Mode）
@@ -930,7 +930,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_goal` (
     KEY `idx_goal_user` (`user_id`),
     KEY `idx_goal_ready` (`status`, `next_run_at`),
     KEY `idx_goal_lease` (`lease_until`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='目标模式：一个跨轮目标 + 阶段（任务运行时：权威状态/租约/续跑/证据）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='目标';
 
 -- ============================================
 -- 2026-10-22: 目标轮次表（每一轮是任务运行时的一次 attempt）
@@ -960,7 +960,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_goal_round` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_goal_round` (`goal_id`, `n`),
     KEY `idx_round_goal` (`goal_id`, `n`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='目标轮次：任务运行时的 attempt 记录（幂等/恢复/审计）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='目标轮次';
 
 -- ============================================
 -- 2026-10-22: 目标证据表（Verifier 的输入与 Outcome 的引用）
@@ -979,7 +979,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_goal_evidence` (
     `created_at` DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时刻',
     PRIMARY KEY (`id`),
     KEY `idx_evidence_goal` (`goal_id`, `round_n`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='目标证据：Verifier 依据环境事实核验完成申请';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='目标证据';
 
 CREATE TABLE IF NOT EXISTS `c_ai_mcp_call_log` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1000,7 +1000,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_mcp_call_log` (
     KEY `idx_channel_time` (`channel`, `created_at`),
     KEY `idx_tool` (`tool_name`),
     KEY `idx_owner` (`owner_uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='MCP 调用审计日志（入站：外部客户端调 wenqu 端点；出站：模型调用户接入的外部 MCP 工具）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='MCP 调用日志';
 
 CREATE TABLE IF NOT EXISTS `c_ai_workflow` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1029,7 +1029,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_workflow` (
     PRIMARY KEY (`id`),
     KEY `idx_uid_time` (`uid`, `update_time`),
     KEY `idx_schedule_next` (`schedule_next_run_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流定义（DSL 是唯一真源，画布只是编辑器）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流';
 
 CREATE TABLE IF NOT EXISTS `c_ai_workflow_run` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1054,7 +1054,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_workflow_run` (
     PRIMARY KEY (`id`),
     KEY `idx_wf_time` (`workflow_id`, `started_at`),
     KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流运行记录（每次运行锁 DSL 快照；trace 为运营闭环打地基）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流运行记录';
 
 CREATE TABLE IF NOT EXISTS `c_ai_workflow_version` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1068,7 +1068,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_workflow_version` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_wf_version` (`workflow_id`, `version`),
     KEY `idx_wf_time` (`workflow_id`, `published_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流发布版本（M4：发布即落一版，回滚=以历史版本 DSL 再发一版）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流版本';
 
 CREATE TABLE IF NOT EXISTS `c_ai_credential` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1081,7 +1081,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_credential` (
     `update_time` DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_cred_uid_name` (`uid`, `name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流凭据（http 节点引用；个人资产，值加密落库、出参脱敏）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工作流凭据';
 
 CREATE TABLE IF NOT EXISTS `c_ai_trace_sample` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1097,7 +1097,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_trace_sample` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_qalog` (`qa_log_id`),
     KEY `idx_status_time` (`status`, `created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='P1 Trace 采样池（线上对话 → 标注 → 回流评测集）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Trace 采样';
 
 -- ============================================
 -- P1 GraphRAG：实体关系三元组（库级开关，默认关；MySQL 起步不上图数据库）
@@ -1116,7 +1116,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_graph_entity` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_kb_norm` (`kb_id`, `name_norm`),
     KEY `idx_kb_mention` (`kb_id`, `mention_count`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='GraphRAG 实体表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识图谱实体';
 
 CREATE TABLE IF NOT EXISTS `c_ai_graph_triple` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1134,7 +1134,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_graph_triple` (
     KEY `idx_kb_obj` (`kb_id`, `object_id`),
     KEY `idx_kb_doc` (`kb_id`, `doc_id`),
     KEY `idx_chunk` (`chunk_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='GraphRAG 三元组表（LLM 从知识块抽取，仅原文陈述）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识图谱三元组';
 
 CREATE TABLE IF NOT EXISTS `c_ai_graph_extract` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1148,7 +1148,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_graph_extract` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_chunk` (`chunk_id`),
     KEY `idx_doc` (`doc_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='GraphRAG 抽取记录（哈希增量与失败率的账本）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='知识图谱抽取记录';
 
 CREATE TABLE IF NOT EXISTS `c_ai_session_share` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1159,13 +1159,13 @@ CREATE TABLE IF NOT EXISTS `c_ai_session_share` (
     `title_snapshot` VARCHAR(200) DEFAULT NULL COMMENT '分享时刻的会话标题快照（会话改名/删除后仍能认出分享过哪一段）',
     `created_by`    VARCHAR(64)  DEFAULT NULL COMMENT '发起分享的 uid（仅会话所有者可分享）',
     `create_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '首次分享时间',
-    `update_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `update_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     `visit_count`   INT          NOT NULL DEFAULT 0 COMMENT '链接访问次数',
     `last_visit_at` DATETIME     DEFAULT NULL COMMENT '最近访问时刻',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_ss_token` (`token`),
     UNIQUE KEY `uk_ss_session` (`session_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话只读分享（链接持有者可看对话，不含工具过程与知识块全文）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话分享';
 
 CREATE TABLE IF NOT EXISTS `c_ai_schedule_run` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1180,7 +1180,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_schedule_run` (
     PRIMARY KEY (`id`),
     KEY `idx_task_time` (`task_name`, `started_at`),
     KEY `idx_started` (`started_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务执行日志（只记有信息量的执行：失败/手动/有产出；高频任务空跑不记；按保留期定期清理）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务执行日志';
 
 CREATE TABLE IF NOT EXISTS `c_ai_notification` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1201,7 +1201,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_notification` (
     KEY `idx_nt_uid_time` (`uid`, `create_time`),
     KEY `idx_nt_uid_unread` (`uid`, `read_flag`),
     KEY `idx_nt_uid_dedup` (`uid`, `dedup_key`, `read_flag`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内通知（解析/工作流/网页源刷新等异步事件的用户可感知面；由 ScheduleCenter 按保留期定期清理）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内通知';
 
 -- 邮件外发投递台账（P1 通知外发）：站内通知落库后按规则投递，至少一次重试。
 -- 与 c_ai_webhook_delivery 同一口径；状态 skipped=按规则未发送（留痕便于排障）。
@@ -1223,7 +1223,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_mail_delivery` (
     KEY `idx_mail_pending` (`status`, `next_retry_at`),
     KEY `idx_mail_uid_time` (`uid`, `create_time`),
     KEY `idx_mail_type_time` (`notify_type`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邮件外发投递台账（至少一次重试）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邮件投递记录';
 
 CREATE TABLE IF NOT EXISTS `c_ai_announcement` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1243,7 +1243,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_announcement` (
     PRIMARY KEY (`id`),
     KEY `idx_ann_tenant_enabled` (`tenant_id`, `enabled`),
     KEY `idx_ann_window` (`tenant_id`, `start_time`, `end_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台公告（治理沟通：停机窗口/升级/新功能通知，按租户发布，登录后横幅常显）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台公告';
 
 CREATE TABLE IF NOT EXISTS `c_ai_announcement_read` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1253,7 +1253,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_announcement_read` (
     PRIMARY KEY (`ann_id`, `uid`),
     KEY `idx_ann_read_tenant` (`tenant_id`, `ann_id`),
     KEY `idx_ann_read_uid` (`uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台公告已读回执（一人一条，重复关闭不累加；管理端据此展示已读进度）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台公告已读记录';
 
 CREATE TABLE IF NOT EXISTS `c_ai_ops_checkup_report` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1269,7 +1269,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_ops_checkup_report` (
     `create_time`   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '落库时刻',
     PRIMARY KEY (`id`),
     KEY `idx_ops_report_time` (`tenant_id`, `at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统巡检历史报告（运行状态体检的可回溯底座：趋势、定时告警与详情都读它）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统巡检报告';
 
 CREATE TABLE IF NOT EXISTS `c_ai_usage_log` (
     `tenant_id`     VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1290,7 +1290,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_usage_log` (
     KEY `idx_ul_uid_time` (`uid`, `create_time`),
     KEY `idx_ul_time` (`create_time`),
     KEY `idx_ul_model_time` (`model`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推理用量台账：所有经多供应商路由的 LLM 调用在唯一出口统一记账（个人统计/对账的唯一数据源）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推理用量日志';
 
 -- ============================================
 -- 2026-10-09: 会话事件账本（agent 运行时的可回溯底座）
@@ -1312,7 +1312,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_session_event` (
     PRIMARY KEY (`id`),
     KEY `idx_se_session_turn` (`session_id`, `turn_id`),
     KEY `idx_se_created` (`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话事件账本（结构性事件，服务过程回放与审计；旁路写入，失败不影响问答）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话事件';
 
 -- ============================================
 -- 2026-10-24: 市场（v1 技能市场；底座按多物品类型设计，item_type 先只开放 skill）
@@ -1340,7 +1340,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_market_item` (
     UNIQUE KEY `uk_type_key_author` (`item_type`, `item_key`, `author_uid`),
     KEY `idx_type_status` (`item_type`, `status`),
     KEY `idx_author` (`author_uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场物品登记表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场物品';
 
 CREATE TABLE IF NOT EXISTS `c_ai_market_install` (
     `id`          VARCHAR(50) NOT NULL COMMENT '主键ID (UUID)',
@@ -1354,7 +1354,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_market_install` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_uid_item` (`uid`, `item_id`),
     KEY `idx_item` (`item_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场安装记录（「已安装/有更新」徽标依据；卸载技能不删记录）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场安装记录';
 
 CREATE TABLE IF NOT EXISTS `c_ai_market_version` (
     `id`           VARCHAR(50) NOT NULL COMMENT '主键ID (UUID)',
@@ -1367,7 +1367,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_market_version` (
     PRIMARY KEY (`id`),
     KEY `idx_item_time` (`item_id`, `create_time`),
     KEY `idx_item_seq` (`item_id`, `released_at_ms`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场版本历史（更新说明与版本历史）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场版本';
 
 CREATE TABLE IF NOT EXISTS `c_ai_market_install_log` (
     `id`           VARCHAR(50) NOT NULL COMMENT '主键ID (UUID)',
@@ -1382,7 +1382,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_market_install_log` (
     KEY `idx_item_time` (`item_id`, `create_time`),
     KEY `idx_uid_time` (`uid`, `create_time`),
     KEY `idx_time` (`create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场安装流水（作者趋势与最近安装人；追加型，保留 180 天）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='市场安装流水';
 
 -- ============================================
 -- 退役清理（全框架化 P3：技能与记忆改由文件系统 + 框架工具承载）
@@ -1656,7 +1656,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_webpush_subscription` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_wp_endpoint_hash` (`endpoint_hash`),
     KEY `idx_wp_uid` (`uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Web Push 订阅（一台浏览器一行；VAPID 密钥对在 env，见 application.yml 的 ai-app.webpush）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Web Push 订阅';
 
 -- ============================================
 -- 2026-10：统一身份认证源（OIDC/SAML/LDAP/SCIM）
@@ -1681,7 +1681,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_identity_provider` (
     PRIMARY KEY (`id`),
     KEY `idx_tenant` (`tenant_id`),
     KEY `idx_type` (`type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='统一身份认证源（OIDC/SAML/LDAP/SCIM）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='身份认证源';
 
 -- 用户-外部身份关联：取代 c_ai_user.oidc_sub / oidc_provider 两列（统一身份抽象）
 CREATE TABLE IF NOT EXISTS `c_ai_user_identity` (
@@ -1698,7 +1698,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_user_identity` (
     UNIQUE KEY `uk_ident` (`provider_id`, `external_id`),
     KEY `idx_uid` (`uid`),
     KEY `idx_tenant` (`tenant_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户-外部身份关联（取代 c_ai_user.oidc_sub/oidc_provider）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户外部身份';
 
 -- 用户-角色多对多：取代 c_ai_user.role 单值列
 CREATE TABLE IF NOT EXISTS `c_ai_user_role` (
@@ -1711,7 +1711,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_user_role` (
     PRIMARY KEY (`uid`, `role_code`),
     KEY `idx_role` (`role_code`),
     KEY `idx_ur_expire` (`expire_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户-角色多对多（取代 c_ai_user.role 单值）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户角色关联';
 
 -- 组→角色/部门 自动映射（治理核心，优先级裁决）
 CREATE TABLE IF NOT EXISTS `c_ai_group_role_mapping` (
@@ -1725,7 +1725,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_group_role_mapping` (
     `create_time`    DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_grp` (`provider_id`, `external_group`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组→角色/部门 自动映射';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组角色映射';
 
 -- 身份同步作业日志（SCIM/LDAP/销户回收可追溯）
 CREATE TABLE IF NOT EXISTS `c_ai_sync_job_log` (
@@ -1741,7 +1741,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_sync_job_log` (
     `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_source` (`source_type`, `source_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='身份同步作业日志（SCIM/LDAP/销户回收）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='身份同步日志';
 
 -- 组成员关系事实源：SCIM Groups 推送 / LDAP 目录同步共用的「用户属于哪个 IdP 组」。
 -- 与 c_ai_group_role_mapping（组→角色规则）分离：成员是 IdP 侧事实，规则是本地治理配置。
@@ -1755,7 +1755,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_group_member` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_grp_member` (`provider_id`, `external_group`, `uid`),
     KEY `idx_member_uid` (`uid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组⇄用户成员关系（SCIM/LDAP 同步）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组成员';
 
 -- ============================================
 -- Phase 2 计量计费与配额（2026-10-27）
@@ -1773,12 +1773,12 @@ CREATE TABLE IF NOT EXISTS `c_ai_quota` (
     `kinds`        VARCHAR(255)  DEFAULT NULL COMMENT '受限用途（逗号分隔 kind；空=只限用户主动发起的对话/子智能体/工作流/目标轮，辅助调用不拦）',
     `enforce`      INT           DEFAULT 1 COMMENT '1=到额即熔断该用途的后续调用；0=只告警不拦（新策略先观察再收紧）',
     `remark`       VARCHAR(200)  DEFAULT NULL COMMENT '备注（为什么给这个人/部门设这个数，审计要看得到）',
-    `create_time`  DATETIME      DEFAULT CURRENT_TIMESTAMP,
-    `update_time`  DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`  DATETIME      DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`  DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_quota_scope` (`scope`, `scope_id`, `period`),
     KEY `idx_quota_scope_id` (`scope_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推理配额与预算上限（平台/部门/成员三档，日/月两周期）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='推理配额';
 
 -- ============================================
 -- Phase 3 统一审计事件总线（2026-10-27，plan §4.3 P11）
@@ -1808,7 +1808,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_audit_event` (
     KEY `idx_ae_ts` (`ts`),
     KEY `idx_ae_actor` (`actor_uid`, `ts`),
     KEY `idx_ae_action` (`action`, `ts`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='统一审计事件（结构化 + 哈希链可验证 + 按留存期清理）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审计事件';
 
 -- ============================================
 -- Phase 3 内容安全网关（2026-10-27，plan §4.3 P12）
@@ -1828,11 +1828,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_content_rule` (
     `enabled`        INT          DEFAULT 1 COMMENT '1=生效',
     `priority`       INT          DEFAULT 100 COMMENT '升序判定，先命中的那条说话（更具体的排前面）',
     `note`           VARCHAR(300) DEFAULT NULL COMMENT '依据：为什么定这条规则（合规检查要看得到出处）',
-    `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_cr_stage` (`enabled`, `stage`, `priority`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='内容安全规则（输入闸与出口闸共用一份表）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='内容安全规则';
 
 -- ============================================
 -- Phase 4 多租户隔离（2026-10-27，plan §4.5 P9）
@@ -1855,10 +1855,10 @@ CREATE TABLE IF NOT EXISTS `c_ai_tenant` (
     `sso_requested` INT         NOT NULL DEFAULT 0 COMMENT '1=开通申请时勾选了需要单点登录，待配置',
     `archive_time` DATETIME     DEFAULT NULL COMMENT '归档时刻（审计与恢复提示）',
     `archive_by`   VARCHAR(64)  DEFAULT NULL COMMENT '归档操作人',
-    `create_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户注册表（行级隔离的归属清单）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户';
 
 -- 租户开通申请（Phase 4 刀三 · 自助开通）：申请发生在还没有租户的时候，
 -- 所以这张表没有 tenant_id（它在 WenquTenantLineHandler 的平台全局表清单里点名豁免）
@@ -1882,11 +1882,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_tenant_request` (
     `reviewed_at`   DATETIME     DEFAULT NULL COMMENT '审批完成时刻（SLA 计算）',
     `delivered_at`  DATETIME     DEFAULT NULL COMMENT '凭据送达时刻',
     `reminded_at`   DATETIME     DEFAULT NULL COMMENT '最近一次 SLA 提醒时刻（防重复催办）',
-    `create_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_tenant_request_status` (`status`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户开通申请（提交自助、开通人工批准）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户开通申请';
 
 -- 邀请式开通（P2）：平台先发邀请，客户凭一次性链接补齐机构与管理员信息，接受即开通。
 -- 与「自助申请」方向相反：这一单已被平台预批准，不再进入审批队列。
@@ -1906,11 +1906,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_tenant_open_invite` (
     `status`        VARCHAR(16)  NOT NULL DEFAULT 'active' COMMENT 'active=有效 revoked=已撤销 exhausted=已用尽 expired=已过期',
     `opened_tenant` VARCHAR(32)  DEFAULT NULL COMMENT '接受后开出的租户标识',
     `created_by`    VARCHAR(64)  NOT NULL COMMENT '创建人 uid',
-    `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_open_invite_token` (`token_hash`),
     KEY `idx_open_invite_status` (`status`, `expires_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邀请式开通（平台预批准，客户接受即开通）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户邀请开通';
 
 -- 租户邀请（P1 多租户生命周期 · 3A）：一次性短链，注册落本租户。
 -- token 只存 SHA-256（明文只在生成时返回一次，与对外 API Key 同一口径）；
@@ -1932,7 +1932,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_tenant_invite` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_invite_token` (`token_hash`),
     KEY `idx_invite_tenant_status` (`tenant_id`, `status`, `expires_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户邀请（一次性短链，注册落本租户）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='租户邀请';
 
 -- ====================================================================
 -- 2026-11-07 智能体评测与发布门禁（智能体评测立项方案.md §5）
@@ -1951,11 +1951,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_suite` (
     `pass_score`      DOUBLE       DEFAULT 60 COMMENT '单条通过综合分（0-100；默认 60）',
     `enabled`         INT          DEFAULT 1 COMMENT '是否参与门禁：1=是 0=暂停',
     `created_by`      VARCHAR(64)  DEFAULT NULL COMMENT '创建人 uid',
-    `create_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_suite_agent` (`agent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测套件（评测集设置：门槛/通过分/启停）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测套件';
 
 CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_case` (
     `tenant_id`              VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -1970,12 +1970,12 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_case` (
     `tags`                   VARCHAR(500) DEFAULT NULL COMMENT '标签（JSON数组字符串）',
     `source`                 VARCHAR(16)  NOT NULL DEFAULT 'manual' COMMENT '用例来源: manual=手动新增 session=会话采样 import=批量导入',
     `enabled`                INT          DEFAULT 1 COMMENT '是否启用：1=参与回归 0=停用',
-    `create_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_case_suite` (`suite_id`, `enabled`),
     KEY `idx_case_agent` (`agent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测用例（问题+期望引用）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测用例';
 
 CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_run` (
     `tenant_id`      VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -2000,11 +2000,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_run` (
     `started_at`     DATETIME     DEFAULT NULL COMMENT '开始时刻',
     `finished_at`    DATETIME     DEFAULT NULL COMMENT '结束时刻',
     `created_by`     VARCHAR(64)  DEFAULT NULL COMMENT '触发人 uid',
-    `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_run_agent` (`agent_id`, `status`),
     KEY `idx_run_suite` (`suite_id`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测运行（一次回归一行）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测运行';
 
 CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_result` (
     `tenant_id`      VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -2024,11 +2024,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_eval_result` (
     `failure_reason` VARCHAR(1000) DEFAULT NULL COMMENT '失败原因（人话，如「期望引用 2 条，命中 0 条」）',
     `latency_ms`     BIGINT       DEFAULT NULL COMMENT '单题耗时（毫秒）',
     `tokens`         BIGINT       DEFAULT NULL COMMENT '本题 token（作答+评判）',
-    `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    `create_time`    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_result_run` (`run_id`),
     KEY `idx_result_case` (`case_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测逐条结果（失败原因与指标快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体评测结果';
 
 -- ==================== 检索评估（评估集 / 用例 / 运行 / 逐题结果） ====================
 -- 与智能体评测（c_ai_agent_eval_*）同构：套件→用例→运行→逐条结果。
@@ -2046,11 +2046,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_set` (
     `baseline_run_id`  VARCHAR(50)  DEFAULT NULL COMMENT '基线运行ID（历史对比锚点）',
     `note`             VARCHAR(500) DEFAULT NULL COMMENT '备注',
     `created_by`       VARCHAR(64)  DEFAULT NULL COMMENT '创建人 uid',
-    `create_time`      DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`      DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`      DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`      DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_rset_scope` (`scope_kb_id`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估集（按版本演进，运行引用版本快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估集';
 
 CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_case` (
     `tenant_id`              VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID',
@@ -2064,12 +2064,12 @@ CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_case` (
     `source`                 VARCHAR(16)  NOT NULL DEFAULT 'manual' COMMENT '来源: session=历史引用 feedback=差评回流 manual=手工 import=导入',
     `human_verified`         INT          DEFAULT 0 COMMENT '人工确认: 1=已确认 0=仅弱监督',
     `enabled`                INT          DEFAULT 1 COMMENT '是否启用: 1=参与评估 0=停用',
-    `create_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`            DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_rcase_set` (`set_id`, `enabled`),
     KEY `idx_rcase_question` (`question`(191))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估用例（问题 + 期望知识块/文档）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估用例';
 
 CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_run` (
     `tenant_id`        VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID',
@@ -2095,11 +2095,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_run` (
     `started_at`       DATETIME      DEFAULT NULL COMMENT '开始时刻',
     `finished_at`      DATETIME      DEFAULT NULL COMMENT '结束时刻',
     `created_by`       VARCHAR(64)   DEFAULT NULL COMMENT '触发人 uid',
-    `create_time`      DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    `create_time`      DATETIME      DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_rrun_set` (`set_id`, `status`, `create_time`),
     KEY `idx_rrun_created` (`created_by`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估运行（一次实验一行，含参数与指标快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估运行';
 
 CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_result` (
     `tenant_id`      VARCHAR(32)   NOT NULL DEFAULT 'default' COMMENT '租户ID',
@@ -2120,11 +2120,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_retrieval_eval_result` (
     `judge_note`     VARCHAR(500)  DEFAULT NULL COMMENT '评判说明',
     `error`          VARCHAR(500)  DEFAULT NULL COMMENT '单题失败原因',
     `latency_ms`     BIGINT        DEFAULT NULL COMMENT '单题耗时（毫秒）',
-    `create_time`    DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    `create_time`    DATETIME      DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_rresult_run` (`run_id`, `group_name`),
     KEY `idx_rresult_case` (`case_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估逐题结果（每组每题一行，失败原因与命中快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='检索评估结果';
 
 CREATE TABLE IF NOT EXISTS `c_ai_webhook_delivery` (
     `tenant_id`     VARCHAR(32)  NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
@@ -2146,4 +2146,4 @@ CREATE TABLE IF NOT EXISTS `c_ai_webhook_delivery` (
     PRIMARY KEY (`id`),
     KEY `idx_wh_status_retry` (`status`, `next_retry_at`),
     KEY `idx_wh_uid` (`uid`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体轮终 webhook 出站投递（至少一次语义，接收方按 turnId/messageId 幂等去重）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Webhook 投递记录';

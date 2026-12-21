@@ -7,8 +7,8 @@ CREATE TABLE IF NOT EXISTS `c_ai_team_store` (
     `seq`        BIGINT       NOT NULL AUTO_INCREMENT COMMENT '全局插入序，search 按它排序（消息/任务的时间顺序依赖它）',
     `version`    BIGINT       NOT NULL DEFAULT 1 COMMENT 'CAS 修订号，putIfVersion 的比较依据',
     `value_json` LONGTEXT     NOT NULL COMMENT '值（JSON；TeamTask/TeamMemberInfo/TeamMessage 的 toMap 结果）',
-    `updated_at` DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
     PRIMARY KEY (`namespace`, `item_key`),
     UNIQUE KEY `uk_team_store_seq` (`seq`),
     KEY `idx_team_store_ns` (`namespace`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体团队框架 BaseStore（任务板/邮箱/名册）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='团队存储';

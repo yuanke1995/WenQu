@@ -22,4 +22,4 @@ CREATE TABLE IF NOT EXISTS `c_ai_openapi_call_stat` (
     PRIMARY KEY (`stat_date`, `api_key_id`, `endpoint`, `status`, `reason`),
     KEY `idx_date_reason` (`stat_date`, `reason`),
     KEY `idx_key_date` (`api_key_id`, `stat_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='开放 API 调用台账（按日聚合，B5 接入漏斗）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='开放 API 调用统计';

@@ -11,4 +11,4 @@ CREATE TABLE IF NOT EXISTS `c_ai_user_model_think` (
     `update_time` DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间（最后一次选择该模型的档位）',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_uid_model_ref` (`uid`, `model_ref`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='个人按模型的思考档位记忆（跨设备同步；未设置=没有行，按模型登记默认值）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户模型思考档位';

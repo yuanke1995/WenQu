@@ -14,4 +14,4 @@ CREATE TABLE IF NOT EXISTS `c_ai_agent_binding` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_agent_capability` (`agent_id`, `capability`),
     KEY `idx_binding_agent` (`agent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体能力绑定（c_ai_agent 能力列的权威存储）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体能力绑定';

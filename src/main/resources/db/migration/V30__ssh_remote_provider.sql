@@ -34,12 +34,12 @@ CREATE TABLE IF NOT EXISTS `c_ai_ssh_host` (
     `last_probe_ok`      INT          DEFAULT NULL COMMENT '最近一次探测结果：1=通 0=失败',
     `last_error`         VARCHAR(500) DEFAULT NULL COMMENT '最近一次探测失败原因（已脱敏）',
     `deleted`            INT          NOT NULL DEFAULT 0 COMMENT '逻辑删除',
-    `create_time`        DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    `update_time`        DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time`        DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`        DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     KEY `idx_uid` (`uid`, `deleted`),
     KEY `idx_uid_name` (`uid`, `name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SSH 远程主机（工作区的远端执行后端）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SSH 远程主机';
 
 -- 执行审计：远端文件/命令/终端动作逐条留痕（异步落库，不阻塞工具调用）
 CREATE TABLE IF NOT EXISTS `c_ai_executor_audit` (
@@ -59,9 +59,9 @@ CREATE TABLE IF NOT EXISTS `c_ai_executor_audit` (
     `duration_ms`   INT          NOT NULL DEFAULT 0 COMMENT '耗时（毫秒）',
     `bytes_in`      BIGINT       NOT NULL DEFAULT 0 COMMENT '读入字节数（近似）',
     `bytes_out`     BIGINT       NOT NULL DEFAULT 0 COMMENT '写出字节数（近似）',
-    `create_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    `create_time`   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '记录时刻',
     PRIMARY KEY (`id`),
     KEY `idx_uid_time` (`uid`, `create_time`),
     KEY `idx_host_time` (`host_id`, `create_time`),
     KEY `idx_session_time` (`session_id`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='执行器审计（SSH 一等 provider）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='执行器审计';

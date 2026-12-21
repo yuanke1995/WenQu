@@ -15,10 +15,10 @@ CREATE TABLE IF NOT EXISTS `c_ai_open_run` (
     `error_message`   VARCHAR(500) DEFAULT NULL COMMENT '可读错误原因',
     `answer`          VARCHAR(4000) DEFAULT NULL COMMENT '终态回答摘录（正文在结果会话里）',
     `idempotent_hit`  TINYINT      NOT NULL DEFAULT 0 COMMENT '本次是否命中幂等重放',
-    `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `finish_time`     DATETIME     DEFAULT NULL,
+    `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `finish_time`     DATETIME     DEFAULT NULL COMMENT '结束时刻（NULL=仍在运行）',
     PRIMARY KEY (`run_id`),
     UNIQUE KEY `uk_open_run_idem` (`uid`, `idempotency_key`),
     KEY `idx_open_run_uid_time` (`uid`, `create_time`),
     KEY `idx_open_run_session` (`session_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='对外开放运行（run）映射：turnId 投影给集成方的句柄';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='开放运行记录';
