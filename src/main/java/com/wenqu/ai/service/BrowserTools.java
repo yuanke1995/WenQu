@@ -117,16 +117,25 @@ public class BrowserTools {
             @ToolParam(description = "结构化输出的字段说明（JSON Schema 字符串，可选；stagehand 引擎用）", required = false) String schema,
             ToolContext ctx) {
         if (mode(ctx) == BrowserModeResolver.Mode.CLOUD) {
-            // 云端只有 browser_evaluate：把 selector 折成取值函数；只有 instruction 时如实说明限制。
-            String fn = function != null && !function.isBlank() ? function : null;
-            if (fn == null && selector != null && !selector.isBlank()){ fn = extractFn(selector.trim()); }
-            if (fn == null) {
-                return "云端浏览器按结构抽取需要 selector 或 function。"
-                        + "按自然语言 instruction 自动抽取需要本机执行器 + stagehand 引擎。";
-            }
-            return dispatch(ctx, "browser_evaluate", Map.of("function", fn));
+            return extractCloud(ctx, selector, function);
         }
-        // 本机：交给执行器（stagehand 引擎或 browser_evaluate 兜底，见 wenqu-agent.mjs 的 extractOp）。
+        return extractLocal(ctx, instruction, selector, function, schema);
+    }
+
+    /** 云端抽取：只有 browser_evaluate，把 selector 折成取值函数；只有 instruction 时如实说明限制。 */
+    private String extractCloud(ToolContext ctx, String selector, String function) {
+        String fn = function != null && !function.isBlank() ? function : null;
+        if (fn == null && selector != null && !selector.isBlank()){ fn = extractFn(selector.trim()); }
+        if (fn == null) {
+            return "云端浏览器按结构抽取需要 selector 或 function。"
+                    + "按自然语言 instruction 自动抽取需要本机执行器 + stagehand 引擎。";
+        }
+        return dispatch(ctx, "browser_evaluate", Map.of("function", fn));
+    }
+
+    /** 本机抽取：交给执行器（stagehand 引擎或 browser_evaluate 兜底，见 wenqu-agent.mjs 的 extractOp）。 */
+    private String extractLocal(ToolContext ctx, String instruction, String selector,
+                                String function, String schema) {
         Map<String, Object> args = new LinkedHashMap<>();
         if (instruction != null && !instruction.isBlank()){ args.put("instruction", instruction.trim()); }
         if (selector != null && !selector.isBlank()){ args.put("selector", selector.trim()); }
@@ -185,8 +194,12 @@ public class BrowserTools {
             out = "浏览器能力当前不可用：本机执行器不在线，且执行位置为「系统浏览器」。"
                     + "请在个人设置把执行位置改为「内置浏览器」，或在本机启动执行器。";
         }
-        recordSnapshot(uid, sid, tool, args, out, modeLabel(mode));
+        recordSnapshot(new Caller(uid, sid), tool, args, out, modeLabel(mode));
         return out;
+    }
+
+    /** 本轮调用的身份信息，避免快照记录方法参数过长。 */
+    private record Caller(String uid, String sid) {
     }
 
     /** 云端直调平台 MCP（带审计），不把那 25 把外部工具挂进模型工具表。 */
@@ -199,15 +212,15 @@ public class BrowserTools {
         }
     }
 
-    private void recordSnapshot(String uid, String sid, String tool, Map<String, Object> args,
+    private void recordSnapshot(Caller caller, String tool, Map<String, Object> args,
                                 String output, String runtime) {
-        if (sid == null || sid.isBlank()){ return; }
+        if (caller.sid() == null || caller.sid().isBlank()){ return; }
         // 离线失败不产生页面，不记快照
         if ("offline".equals(runtime)){ return; }
         // 只在读页面的工具后记快照：click/type 的结果也是快照文本，但避免一条交互产生两条重复镜像
         if (!"browser_navigate".equals(tool) && !"browser_snapshot".equals(tool)){ return; }
         String url = "browser_navigate".equals(tool) ? str(args.get("url")) : "";
-        snapshots.record(uid, sid, url, titleOf(output), output, runtime);
+        snapshots.record(caller.uid(), caller.sid(), url, titleOf(output), output, runtime);
     }
 
     private static String titleOf(String text) {

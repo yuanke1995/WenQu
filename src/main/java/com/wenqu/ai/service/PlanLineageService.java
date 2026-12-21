@@ -9,6 +9,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 计划血缘：用户批准后再要求「重新计划」时，把上一版已批准计划与该轮执行进度拼进本轮提示词，
  * 并给新计划记录留下「基于哪一版」的字段。
@@ -74,32 +77,44 @@ public class PlanLineageService {
     /** 旧计划那一轮的最后一份清单统计；读不到就按「没有清单」处理，绝不臆测已完成步骤。 */
     private TodoStat todoStatOf(ToolApproval rec) {
         String turnId = rec.getTurnId();
-        if (turnId == null || turnId.isBlank()){ return new TodoStat(0, 0, 0, java.util.List.of()); }
+        if (turnId == null || turnId.isBlank()){ return emptyTodoStat(); }
         String doc = sessionEvents.latestTodoOfTurn(rec.getSessionId(), rec.getUserId(), turnId);
-        if (doc == null || doc.isBlank()){ return new TodoStat(0, 0, 0, java.util.List.of()); }
+        if (doc == null || doc.isBlank()){ return emptyTodoStat(); }
         try {
             JSONObject json = JSON.parseObject(doc);
             JSONArray items = json == null ? null : json.getJSONArray("items");
-            if (items == null || items.isEmpty()){ return new TodoStat(0, 0, 0, java.util.List.of()); }
-            int done = 0;
-            int failed = 0;
-            java.util.List<String> lines = new java.util.ArrayList<>(items.size());
-            for (int i = 0; i < items.size(); i++) {
-                JSONObject it = items.getJSONObject(i);
-                String status = it == null ? "pending" : String.valueOf(it.getString("status"));
-                String content = it == null ? "" : String.valueOf(it.getString("content"));
-                if ("done".equals(status)){ done++; }
-                if ("failed".equals(status)){ failed++; }
-                String mark = "done".equals(status) ? "- [x] "
-                        : "doing".equals(status) ? "- [>] "
-                        : "failed".equals(status) ? "- [!] " : "- [ ] ";
-                lines.add(mark + content);
-            }
-            return new TodoStat(done, items.size(), failed, lines);
+            if (items == null || items.isEmpty()){ return emptyTodoStat(); }
+            return todoStatOf(items);
         } catch (Exception e) {
             log.warn("[PLAN] 解析旧计划执行清单失败 base={}: {}", rec.getId(), e.getMessage());
-            return new TodoStat(0, 0, 0, java.util.List.of());
+            return emptyTodoStat();
         }
+    }
+
+    private static TodoStat emptyTodoStat() {
+        return new TodoStat(0, 0, 0, List.of());
+    }
+
+    private static TodoStat todoStatOf(JSONArray items) {
+        int done = 0;
+        int failed = 0;
+        List<String> lines = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            JSONObject it = items.getJSONObject(i);
+            String status = it == null ? "pending" : String.valueOf(it.getString("status"));
+            String content = it == null ? "" : String.valueOf(it.getString("content"));
+            if ("done".equals(status)){ done++; }
+            if ("failed".equals(status)){ failed++; }
+            lines.add(todoMark(status) + content);
+        }
+        return new TodoStat(done, items.size(), failed, lines);
+    }
+
+    private static String todoMark(String status) {
+        if ("done".equals(status)){ return "- [x] "; }
+        if ("doing".equals(status)){ return "- [>] "; }
+        if ("failed".equals(status)){ return "- [!] "; }
+        return "- [ ] ";
     }
 
     private String promptNote(String plan, int version, TodoStat stat) {
@@ -126,6 +141,6 @@ public class PlanLineageService {
         return sb.toString();
     }
 
-    private record TodoStat(int done, int total, int failed, java.util.List<String> lines) {
+    private record TodoStat(int done, int total, int failed, List<String> lines) {
     }
 }

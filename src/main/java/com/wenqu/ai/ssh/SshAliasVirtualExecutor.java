@@ -40,26 +40,40 @@ public class SshAliasVirtualExecutor implements ExecutorRegistry.VirtualExecutor
             return ExecutorRegistry.Result.fail("E_EXECUTOR_OFFLINE", "本机执行器不在线：先在对应电脑上启动 wenqu-agent");
         }
         long timeout = timeoutOf(op, args);
+        Map<String, Object> wrapper = buildWrapper(op, args);
+        long began = System.currentTimeMillis();
+        ExecutorRegistry.Result r = registry.call(deviceId, "ssh", wrapper, timeout);
+        recordAudit(op, args, began, r);
+        return r;
+    }
+
+    private Map<String, Object> buildWrapper(String op, Map<String, Object> args) {
         Map<String, Object> wrapper = new LinkedHashMap<>();
         wrapper.put("alias", alias);
         wrapper.put("op", op);
         wrapper.put("args", args == null ? Map.of() : args);
         // 顶层 policy 仅供执行器做只读档预检（真正的路径收束在 args.roots + policy 里）
         if (args != null && args.get("policy") != null){ wrapper.put("policy", args.get("policy")); }
-        long began = System.currentTimeMillis();
-        ExecutorRegistry.Result r = registry.call(deviceId, "ssh", wrapper, timeout);
-        if (audit != null) {
-            String uid = str(args == null ? null : args.get("uid"));
-            if (uid.isBlank()){ uid = str(args == null ? null : args.get("_uid")); }
-            String tenant = str(args == null ? null : args.get("_tenantId"));
-            Object p = args == null ? null : args.get("path");
-            audit.record(tenant.isBlank() ? null : tenant, uid, "ssh_alias", deviceId, null, null,
-                    str(args == null ? null : args.get("sessionId")),
-                    str(args == null ? null : args.get("turnId")),
-                    op, p == null ? null : String.valueOf(p), r.ok(), r.code(),
-                    System.currentTimeMillis() - began, 0, 0);
+        return wrapper;
+    }
+
+    private void recordAudit(String op, Map<String, Object> args, long began, ExecutorRegistry.Result r) {
+        if (audit == null) {
+            return;
         }
-        return r;
+        String uid = argStr(args, "uid");
+        if (uid.isBlank()){ uid = argStr(args, "_uid"); }
+        String tenant = argStr(args, "_tenantId");
+        Object path = args == null ? null : args.get("path");
+        audit.record(tenant.isBlank() ? null : tenant, uid, "ssh_alias", deviceId, null, null,
+                argStr(args, "sessionId"),
+                argStr(args, "turnId"),
+                op, path == null ? null : String.valueOf(path), r.ok(), r.code(),
+                System.currentTimeMillis() - began, 0, 0);
+    }
+
+    private static String argStr(Map<String, Object> args, String key) {
+        return str(args == null ? null : args.get(key));
     }
 
     private static long timeoutOf(String op, Map<String, Object> args) {

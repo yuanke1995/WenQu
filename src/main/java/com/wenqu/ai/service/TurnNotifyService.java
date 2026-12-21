@@ -49,7 +49,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TurnNotifyService {
+public class TurnNotifyService implements TurnSettledListener {
 
     private final NotificationService notifications;
     private final SessionService sessionService;
@@ -103,6 +103,7 @@ public class TurnNotifyService {
      *                  没正文的才是「没跑成」——两件事不能共用一句标题
      * @param goalTurn  这一轮是不是目标轮（由调用方按轮 id 前缀判，避免这里再拼一遍字面量）
      */
+    @Override
     public void onTurnSettled(ChatCommand cmd, String turnId, long machineMs, int steps,
                               boolean stopped, boolean awaiting, String failure,
                               boolean hasBody, boolean goalTurn) {
@@ -116,26 +117,34 @@ public class TurnNotifyService {
         // 被自己按停的、以及卡片还开着等人答的，都不算「跑完了」这件事
         if (!early && (stopped || awaiting)){ return; }
         if (!early && goalTurn){ return; }
-        String text = failure;
-        submit("轮次通知", () -> {
-            String title = sessionService.titleOf(sessionId);
-            // 没有轮 id 就不设去重键：按空串去重会把<b>不同会话</b>的失败并成同一条（去重键不含会话）
-            String turn = turnId == null ? "" : turnId;
-            String dedup = turn.isBlank() ? null : "turn:" + turn;
-            if (early) {
-                notifications.create(uid, Notification.TYPE_CHAT_TURN_FAILED,
-                        hasBody ? "这一轮提前停了" : "这一轮没跑成",
-                        describe(title) + " · " + clip(text),
-                        REF_SESSION, sessionId, dedup, turn);
-                return;
-            }
-            if (machineMs < turnMinMs()){ return; }
-            notifications.create(uid, Notification.TYPE_CHAT_TURN_DONE,
-                    "这一轮跑完了",
-                    describe(title) + " · 用时 " + durationMs(machineMs)
-                            + (steps > 0 ? " · 走了 " + steps + " 步" : ""),
-                    REF_SESSION, sessionId, dedup, turn);
-        });
+        TurnSettlement settlement = new TurnSettlement(uid, sessionId, turnId, machineMs,
+                steps, early, failure, hasBody);
+        submit("轮次通知", () -> notifyTurnSettled(settlement));
+    }
+
+    /** 单轮收口的通知构造与投递内容（在异步队列线程内执行）。 */
+    private record TurnSettlement(String uid, String sessionId, String turnId, long machineMs,
+                                  int steps, boolean early, String text, boolean hasBody) {
+    }
+
+    private void notifyTurnSettled(TurnSettlement s) {
+        String title = sessionService.titleOf(s.sessionId());
+        // 没有轮 id 就不设去重键：按空串去重会把<b>不同会话</b>的失败并成同一条（去重键不含会话）
+        String turn = s.turnId() == null ? "" : s.turnId();
+        String dedup = turn.isBlank() ? null : "turn:" + turn;
+        if (s.early()) {
+            notifications.create(s.uid(), Notification.TYPE_CHAT_TURN_FAILED,
+                    s.hasBody() ? "这一轮提前停了" : "这一轮没跑成",
+                    describe(title) + " · " + clip(s.text()),
+                    REF_SESSION, s.sessionId(), dedup, turn);
+            return;
+        }
+        if (s.machineMs() < turnMinMs()){ return; }
+        notifications.create(s.uid(), Notification.TYPE_CHAT_TURN_DONE,
+                "这一轮跑完了",
+                describe(title) + " · 用时 " + durationMs(s.machineMs())
+                        + (s.steps() > 0 ? " · 走了 " + s.steps() + " 步" : ""),
+                REF_SESSION, s.sessionId(), dedup, turn);
     }
 
     // ==================== 人在回路待决 ====================

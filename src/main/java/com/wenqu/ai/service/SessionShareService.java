@@ -260,61 +260,87 @@ public class SessionShareService {
     public List<Map<String, Object>> publicHistory(String sessionId) {
         List<Map<String, Object>> history = sessionService.getHistory(sessionId);
         List<Map<String, Object>> out = new ArrayList<>();
-        int artSeq = 0;
+        ArtifactCursor cursor = new ArtifactCursor();
         for (Map<String, Object> m : history) {
-            String role = m.get("role") == null ? "" : String.valueOf(m.get("role"));
-            if (!"user".equals(role) && !"assistant".equals(role)){ continue; }
-            String content = m.get("content") == null ? "" : String.valueOf(m.get("content"));
-            if (content.isBlank()){ continue; }
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("role", role);
-            one.put("content", content);
-            // 消息时间：`toMessageMap` 里的字段叫 createTime（LocalDateTime），此前误取 "time"
-            // 恒为 null——分享页拿不到时间，多轮对话读不出先后。沿用前端既有的 "time" 键下发，
-            // 前端按 ISO 字符串解析（与主对话页 exportMd 的 createTime 口径一致）。
-            one.put("time", m.get("createTime"));
-            // 正文配图随回答一起外发：正文里的 [图片N] 就是按这个数组的下标还原的，
-            // 不给它，分享页的图位会退化成「[图片1]」四个字。
-            // 边界不变：引用来源仍只给文档名/章节/相关度，知识块全文与块内图不外发。
-            Object imgs = m.get("images");
-            if (imgs instanceof List<?> imgList && !imgList.isEmpty()){ one.put("images", imgList); }
-            Object srcs = m.get("sources");
-            if ("assistant".equals(role) && srcs instanceof List<?> list && !list.isEmpty()) {
-                List<Map<String, Object>> slim = new ArrayList<>();
-                for (Object o : list) {
-                    if (!(o instanceof Map<?, ?> s)){ continue; }
-                    Map<String, Object> r = new LinkedHashMap<>();
-                    r.put("ref", s.get("ref"));
-                    r.put("origin", s.get("origin"));
-                    r.put("sourceType", s.get("sourceType"));
-                    r.put("fileName", s.get("fileName"));
-                    r.put("siteName", s.get("siteName"));
-                    r.put("url", s.get("url"));
-                    r.put("title", s.get("title"));
-                    r.put("score", s.get("rerankScore") != null ? s.get("rerankScore") : s.get("score"));
-                    slim.add(r);
-                }
-                if (!slim.isEmpty()){ one.put("sources", slim); }
-            }
-            if ("assistant".equals(role)) {
-                // 分享页只展示答案：blocks 只外发 answer 文本块，工具入参/过程/思考不出公开面
-                Map<String, Object> blocks = TurnBlocks.answerOnly(m.get("blocks"));
-                if (blocks != null) {
-                    one.put("blocks", blocks);
-                    String answer = TurnBlocks.answerText(blocks);
-                    if (!answer.isBlank()){ one.put("content", answer); }
-                }
-                List<Map<String, Object>> arts = publicArtifacts(m.get("artifacts"), artSeq);
-                if (!arts.isEmpty()) {
-                    artSeq += arts.size();
-                    one.put("artifacts", arts);
-                }
-            }
-            out.add(one);
+            Map<String, Object> one = publicMessage(m, cursor);
+            if (one != null){ out.add(one); }
         }
         // 与登录态会话历史同一套出参签名（库里存原始 URL，签名会过期，只在响应时现场签）
         imageUrlSigner.signMessageMedia(out);
         return out;
+    }
+
+    /** 单条历史消息裁剪成公开面；非 user/assistant 或正文为空时返回 null（跳过）。 */
+    private Map<String, Object> publicMessage(Map<String, Object> m, ArtifactCursor cursor) {
+        String role = m.get("role") == null ? "" : String.valueOf(m.get("role"));
+        if (!"user".equals(role) && !"assistant".equals(role)){ return null; }
+        String content = m.get("content") == null ? "" : String.valueOf(m.get("content"));
+        if (content.isBlank()){ return null; }
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("role", role);
+        one.put("content", content);
+        // 消息时间：`toMessageMap` 里的字段叫 createTime（LocalDateTime），此前误取 "time"
+        // 恒为 null——分享页拿不到时间，多轮对话读不出先后。沿用前端既有的 "time" 键下发，
+        // 前端按 ISO 字符串解析（与主对话页 exportMd 的 createTime 口径一致）。
+        one.put("time", m.get("createTime"));
+        // 正文配图随回答一起外发：正文里的 [图片N] 就是按这个数组的下标还原的，
+        // 不给它，分享页的图位会退化成「[图片1]」四个字。
+        // 边界不变：引用来源仍只给文档名/章节/相关度，知识块全文与块内图不外发。
+        putImages(one, m);
+        if ("assistant".equals(role)) {
+            putSlimSources(one, m.get("sources"));
+            appendAssistantExtras(one, m, cursor);
+        }
+        return one;
+    }
+
+    private static void putImages(Map<String, Object> one, Map<String, Object> m) {
+        Object imgs = m.get("images");
+        if (imgs instanceof List<?> imgList && !imgList.isEmpty()){ one.put("images", imgList); }
+    }
+
+    private static void putSlimSources(Map<String, Object> one, Object srcs) {
+        if (!(srcs instanceof List<?> list) || list.isEmpty()){ return; }
+        List<Map<String, Object>> slim = new ArrayList<>();
+        for (Object o : list) {
+            if (!(o instanceof Map<?, ?> s)){ continue; }
+            slim.add(slimSource(s));
+        }
+        if (!slim.isEmpty()){ one.put("sources", slim); }
+    }
+
+    private static Map<String, Object> slimSource(Map<?, ?> s) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("ref", s.get("ref"));
+        r.put("origin", s.get("origin"));
+        r.put("sourceType", s.get("sourceType"));
+        r.put("fileName", s.get("fileName"));
+        r.put("siteName", s.get("siteName"));
+        r.put("url", s.get("url"));
+        r.put("title", s.get("title"));
+        r.put("score", s.get("rerankScore") != null ? s.get("rerankScore") : s.get("score"));
+        return r;
+    }
+
+    private static void appendAssistantExtras(Map<String, Object> one, Map<String, Object> m,
+                                              ArtifactCursor cursor) {
+        // 分享页只展示答案：blocks 只外发 answer 文本块，工具入参/过程/思考不出公开面
+        Map<String, Object> blocks = TurnBlocks.answerOnly(m.get("blocks"));
+        if (blocks != null) {
+            one.put("blocks", blocks);
+            String answer = TurnBlocks.answerText(blocks);
+            if (!answer.isBlank()){ one.put("content", answer); }
+        }
+        List<Map<String, Object>> arts = publicArtifacts(m.get("artifacts"), cursor.seq);
+        if (!arts.isEmpty()) {
+            cursor.seq += arts.size();
+            one.put("artifacts", arts);
+        }
+    }
+
+    /** 会话内产物序号游标（跨消息累加）。 */
+    private static final class ArtifactCursor {
+        private int seq;
     }
 
     /**
@@ -364,24 +390,51 @@ public class SessionShareService {
         if (token == null || token.isBlank() || seq < 0){ return null; }
         var share = resolvePublic(token);
         if (share == null){ return null; }
-        String sessionId = share.getSessionId();
+        return artifactBySeq(share.getSessionId(), seq);
+    }
+
+    private ArtifactService.SharedArtifact artifactBySeq(String sessionId, int seq) {
         List<Map<String, Object>> history = sessionService.getHistory(sessionId);
         int cur = 0;
         for (Map<String, Object> m : history) {
             if (!"assistant".equals(String.valueOf(m.get("role")))){ continue; }
             if (!(m.get("artifacts") instanceof List<?> list)){ continue; }
-            for (Object o : list) {
-                if (!(o instanceof Map<?, ?> a)){ continue; }
-                String filename = a.get("filename") == null ? null : String.valueOf(a.get("filename"));
-                if (filename == null // 与 publicArtifacts 同一条过滤// 与 publicArtifacts 同一条过滤
-                    || filename.isBlank()){ continue; }
-                if (cur++ != seq){ continue; }
-                // url 取库里存的原始地址；签名在 ArtifactService 内按会话归属现场重签
-                return artifactService.readForShare(sessionId,
-                        a.get("url") == null ? null : String.valueOf(a.get("url")));
+            ArtifactMatch match = artifactMatch(list, cur, seq);
+            if (match == null) {
+                cur = advancedCursor(list, cur);
+                continue;
             }
+            // url 取库里存的原始地址；签名在 ArtifactService 内按会话归属现场重签
+            return artifactService.readForShare(sessionId, match.url());
         }
         return null;
+    }
+
+    /** 在一条消息的产物列表里找目标序号；没命中返回 null（游标由调用方推进）。 */
+    private static ArtifactMatch artifactMatch(List<?> list, int cur, int seq) {
+        for (Object o : list) {
+            if (!(o instanceof Map<?, ?> a)){ continue; }
+            String filename = a.get("filename") == null ? null : String.valueOf(a.get("filename"));
+            if (filename == null // 与 publicArtifacts 同一条过滤// 与 publicArtifacts 同一条过滤
+                || filename.isBlank()){ continue; }
+            if (cur++ != seq){ continue; }
+            return new ArtifactMatch(a.get("url") == null ? null : String.valueOf(a.get("url")));
+        }
+        return null;
+    }
+
+    /** 未命中时推进游标：只统计通过了文件名过滤的产物。 */
+    private static int advancedCursor(List<?> list, int cur) {
+        for (Object o : list) {
+            if (!(o instanceof Map<?, ?> a)){ continue; }
+            String filename = a.get("filename") == null ? null : String.valueOf(a.get("filename"));
+            if (filename == null || filename.isBlank()){ continue; }
+            cur++;
+        }
+        return cur;
+    }
+
+    private record ArtifactMatch(String url) {
     }
 
     private static String newToken() {

@@ -382,38 +382,85 @@ public class ToolStubRenderer {
         if (s == null || s.name() == null || s.name().isBlank()){ return; }
         // 形参名 → 工具真实键名（关键字参数改名，其余一一对应）
         Map<String, String> localToKey = new java.util.LinkedHashMap<>();
+        if (!collectParams(out, s, localToKey)){ return; }
+        List<String> required = s.required() == null ? List.of() : s.required();
+        String fn = functionName(s.name());
+        if (!defined.add(fn)) {
+            appendDuplicateSkip(out, s);
+            return;
+        }
+        if (localToKey.isEmpty()) {
+            appendNoArgFunction(out, s, fn);
+            return;
+        }
+        appendParamFunction(out, s, fn, localToKey, required);
+    }
+
+    /** 收集合法入参映射；遇到非法 Python 标识符时写出跳过说明并返回 false。 */
+    private static boolean collectParams(StringBuilder out, RunCodeBridge.Spec s,
+                                         Map<String, String> localToKey) {
         for (String p : s.params()) {
             if (p == null || p.isBlank()){ continue; }
             String local = pyIdent(p) + (PY_KEYWORDS.contains(p) ? "_" : "");
             if (!local.equals(pyIdent(local))) {
-                out.append("# 跳过 ").append(s.name())
-                        .append("：入参名 \"").append(p)
-                        .append("\" 不是合法的 Python 标识符，请改用 call_tool(\"")
-                        .append(s.name()).append("\", ...)\n\n");
-                return;
+                appendInvalidParamSkip(out, s, p);
+                return false;
             }
             localToKey.put(local, p);
         }
-        List<String> required = s.required() == null ? List.of() : s.required();
-        String fn = pyIdent(s.name());
+        return true;
+    }
+
+    private static void appendInvalidParamSkip(StringBuilder out, RunCodeBridge.Spec s, String p) {
+        out.append("# 跳过 ").append(s.name())
+                .append("：入参名 \"").append(p)
+                .append("\" 不是合法的 Python 标识符，请改用 call_tool(\"")
+                .append(s.name()).append("\", ...)\n\n");
+    }
+
+    private static void appendDuplicateSkip(StringBuilder out, RunCodeBridge.Spec s) {
+        out.append("# 跳过 ").append(s.name()).append("：与已生成的函数同名，请用 call_tool(\"")
+                .append(s.name()).append("\", ...)\n\n");
+    }
+
+    private static String functionName(String name) {
+        String fn = pyIdent(name);
         if (PY_KEYWORDS.contains(fn)){ fn = fn + "_"; }
-        if (!defined.add(fn)) {
-            out.append("# 跳过 ").append(s.name()).append("：与已生成的函数同名，请用 call_tool(\"")
-                    .append(s.name()).append("\", ...)\n\n");
-            return;
-        }
-        if (localToKey.isEmpty()) {
-            out.append("def ").append(fn).append("(**args):\n");
-            out.append("    '''").append(doc(s.cardLabel())).append("（无声明入参，按关键字传即可）'''\n");
-            out.append("    return _require(\"").append(s.name()).append("\", args)\n\n");
-            return;
-        }
+        return fn;
+    }
+
+    private static void appendNoArgFunction(StringBuilder out, RunCodeBridge.Spec s, String fn) {
+        out.append("def ").append(fn).append("(**args):\n");
+        out.append("    '''").append(doc(s.cardLabel())).append("（无声明入参，按关键字传即可）'''\n");
+        out.append("    return _require(\"").append(s.name()).append("\", args)\n\n");
+    }
+
+    private static void appendParamFunction(StringBuilder out, RunCodeBridge.Spec s, String fn,
+                                            Map<String, String> localToKey, List<String> required) {
+        List<String> locals = orderedLocals(localToKey, required);
+        out.append("def ").append(fn).append("(").append(signatureOf(locals)).append("):\n");
+        out.append("    '''").append(doc(s.cardLabel())).append("｜").append(doc(paramDoc(s, required)))
+                .append("'''\n");
+        out.append("    _a = {}\n");
+        appendArgumentHandling(out, locals, localToKey);
+        out.append("    _a.update(extra)\n");
+        out.append("    return _require(\"").append(s.name()).append("\", _a)\n\n");
+    }
+
+    private static List<String> orderedLocals(Map<String, String> localToKey, List<String> required) {
         List<String> locals = new ArrayList<>(localToKey.keySet());
-        locals.sort((a, b) -> {
-            boolean ra = required.contains(localToKey.get(a));
-            boolean rb = required.contains(localToKey.get(b));
-            return ra == rb ? 0 : (ra ? -1 : 1);
-        });
+        locals.sort((a, b) -> compareRequired(required, localToKey.get(a), localToKey.get(b)));
+        return locals;
+    }
+
+    private static int compareRequired(List<String> required, String a, String b) {
+        boolean ra = required.contains(a);
+        boolean rb = required.contains(b);
+        if (ra == rb){ return 0; }
+        return ra ? -1 : 1;
+    }
+
+    private static String signatureOf(List<String> locals) {
         StringBuilder sig = new StringBuilder();
         for (int i = 0; i < locals.size(); i++) {
             if (i > 0){ sig.append(", "); }
@@ -421,17 +468,16 @@ public class ToolStubRenderer {
             sig.append(locals.get(i)).append("=None");
         }
         sig.append(", **extra");
-        out.append("def ").append(fn).append("(").append(sig).append("):\n");
-        out.append("    '''").append(doc(s.cardLabel())).append("｜").append(doc(paramDoc(s, required)))
-                .append("'''\n");
-        out.append("    _a = {}\n");
+        return sig.toString();
+    }
+
+    private static void appendArgumentHandling(StringBuilder out, List<String> locals,
+                                               Map<String, String> localToKey) {
         for (String p : locals) {
             String key = localToKey.get(p);
             out.append("    if ").append(p).append(" is not None: _a[\"").append(key)
                     .append("\"] = ").append(p).append('\n');
         }
-        out.append("    _a.update(extra)\n");
-        out.append("    return _require(\"").append(s.name()).append("\", _a)\n\n");
     }
 
     /** 参数说明写进 docstring：必填的标出来（签名里都可选，但工具会自己校验，模型得知道该传哪些） */

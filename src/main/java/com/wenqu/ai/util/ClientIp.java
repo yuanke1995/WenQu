@@ -59,8 +59,16 @@ public final class ClientIp {
         if (addr == null || addr.isBlank()){ return false; }
         String a = addr.trim().toLowerCase();
         if (a.startsWith("::ffff:")){ a = a.substring(7); }
+        if (isTrustedIpv6(a)){ return true; }
+        return isTrustedIpv4(a);
+    }
+
+    private static boolean isTrustedIpv6(String a) {
         if (a.equals("::1") || a.equals("0:0:0:0:0:0:0:1")){ return true; }
-        if (a.startsWith("fe80:") || a.startsWith("fc") || a.startsWith("fd")){ return true; }
+        return a.startsWith("fe80:") || a.startsWith("fc") || a.startsWith("fd");
+    }
+
+    private static boolean isTrustedIpv4(String a) {
         String[] parts = a.split("\\.");
         if (parts.length != 4){ return false; }
         try {

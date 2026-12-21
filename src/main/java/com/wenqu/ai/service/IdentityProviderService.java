@@ -188,38 +188,54 @@ public class IdentityProviderService {
     }
 
     private void applyFields(IdentityProvider p, ProviderMutation m, String oldRawConfig) {
+        applyScalarFields(p, m);
+        if (m.config() != null) {
+            p.setConfig(encryptConfig(mergeSensitiveConfig(m.config(), oldRawConfig)));
+        }
+    }
+
+    private void applyScalarFields(IdentityProvider p, ProviderMutation m) {
         String name = m.name();
-        Integer enabled = m.enabled();
-        String defaultRole = m.defaultRole();
-        String defaultDepartment = m.defaultDepartment();
-        Integer autoCreateUser = m.autoCreateUser();
-        Integer sortOrder = m.sortOrder();
-        Map<String, Object> config = m.config();
         if (name != null && !name.isBlank()){ p.setName(name.trim()); }
-        if (enabled != null){ p.setEnabled(enabled); }
+        if (m.enabled() != null){ p.setEnabled(m.enabled()); }
+        String defaultRole = m.defaultRole();
         if (defaultRole != null){ p.setDefaultRole(defaultRole.isBlank() ? null : defaultRole.trim().toLowerCase()); }
+        String defaultDepartment = m.defaultDepartment();
         if (defaultDepartment != null){ p.setDefaultDepartment(defaultDepartment.isBlank()
                 ? null : defaultDepartment.trim()); }
-        if (autoCreateUser != null){ p.setAutoCreateUser(autoCreateUser); }
-        if (sortOrder != null){ p.setSortOrder(sortOrder); }
-        if (config != null) {
-            // 掩码值回填旧值：只对已存 config 里的同名敏感字段
-            Map<String, Object> merged = new LinkedHashMap<>(config);
-            JsonNode old = decryptRaw(oldRawConfig);
-            if (old != null) {
-                for (String k : SENSITIVE) {
-                    Object v = merged.get(k);
-                    if (v != null && MASK.equals(String.valueOf(v)) && old.has(k) && !old.get(k).isNull()) {
-                        merged.put(k, old.get(k).asText());
-                    }
-                }
+        if (m.autoCreateUser() != null){ p.setAutoCreateUser(m.autoCreateUser()); }
+        if (m.sortOrder() != null){ p.setSortOrder(m.sortOrder()); }
+    }
+
+    /**
+     * 掩码值回填旧值：只对已存 config 里的同名敏感字段。
+     * 以传入 config 为底合并，保持其余键顺序不变。
+     */
+    private Map<String, Object> mergeSensitiveConfig(Map<String, Object> config, String oldRawConfig) {
+        Map<String, Object> merged = new LinkedHashMap<>(config);
+        JsonNode old = decryptRaw(oldRawConfig);
+        if (old == null) {
+            return merged;
+        }
+        for (String k : SENSITIVE) {
+            Object v = merged.get(k);
+            if (isMasked(v) && old.has(k) && !old.get(k).isNull()) {
+                merged.put(k, old.get(k).asText());
             }
-            try {
-                String raw = json.writeValueAsString(merged);
-                p.setConfig(crypto.encrypt(raw));
-            } catch (Exception e) {
-                throw new BizException("认证源配置序列化失败: " + e.getMessage());
-            }
+        }
+        return merged;
+    }
+
+    private static boolean isMasked(Object value) {
+        return value != null && MASK.equals(String.valueOf(value));
+    }
+
+    private String encryptConfig(Map<String, Object> merged) {
+        try {
+            String raw = json.writeValueAsString(merged);
+            return crypto.encrypt(raw);
+        } catch (Exception e) {
+            throw new BizException("认证源配置序列化失败: " + e.getMessage());
         }
     }
 }

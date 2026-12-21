@@ -80,21 +80,32 @@ public final class TurnDonePayload {
         done.put("prepMs", in.prepMs);
         done.put("tokens", in.tokens);
         done.put("toolCalls", in.toolCalls);
-        if (in.blocks != null){ done.put("blocks", in.blocks); }
-        if (in.changes != null){ done.put("changes", in.changes); }
+        putIfPresent(done, "blocks", in.blocks);
+        putIfPresent(done, "changes", in.changes);
         done.put("artifacts", in.artifacts == null ? List.of() : in.artifacts);
         done.put("related", in.related);
         done.put("thinking", in.thinking);
         done.put("bodyRewritten", in.bodyRewritten);
-        if (in.planRecord != null && "superseded".equals(in.planRecord.get("status"))) {
-            done.put("planSuperseded", true);
-        }
-        if (in.planRecord != null && "rejected".equals(in.planRecord.get("status"))) {
-            done.put("planCancelled", true);
-        }
-        if (in.planRecord != null){ done.put("planRecord", in.planRecord); }
+        putPlanRecord(done, in.planRecord);
         if (in.pendingSteers != null && !in.pendingSteers.isEmpty()){ done.put("pendingSteers", in.pendingSteers); }
         if (in.extras != null){ done.putAll(in.extras); }
         return done;
+    }
+
+    private static void putPlanRecord(JSONObject done, Map<String, Object> planRecord) {
+        if (planRecord == null) {
+            return;
+        }
+        if ("superseded".equals(planRecord.get("status"))) {
+            done.put("planSuperseded", true);
+        }
+        if ("rejected".equals(planRecord.get("status"))) {
+            done.put("planCancelled", true);
+        }
+        done.put("planRecord", planRecord);
+    }
+
+    private static void putIfPresent(JSONObject done, String key, Object value) {
+        if (value != null){ done.put(key, value); }
     }
 }

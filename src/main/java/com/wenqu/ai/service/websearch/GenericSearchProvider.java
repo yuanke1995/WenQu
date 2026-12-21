@@ -42,21 +42,37 @@ public class GenericSearchProvider implements WebSearchProvider {
 
     @Override
     public List<WebSearchResult> search(WebSearchRequest req) throws Exception {
-        String base = req.baseUrl() == null ? "" : req.baseUrl().trim();
+        String base = baseUrlOf(req.baseUrl());
+        String url = buildSearchUrl(base, req);
+        java.util.Map<String, String> headers = authHeaders(req.apiKey());
+        String resp = SearchHttp.get(url, headers, req.timeoutMs());
+        return parseResults(resp);
+    }
+
+    private static String baseUrlOf(String rawBaseUrl) throws WebSearchException {
+        String base = rawBaseUrl == null ? "" : rawBaseUrl.trim();
         if (base.isEmpty()) {
             throw new WebSearchException("通用搜索服务未配置服务地址（webSearch.baseUrl 必填，如 http://127.0.0.1:8888）", true);
         }
         while (base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
-        String url = base + "/search?q=" + URLEncoder.encode(req.query(), StandardCharsets.UTF_8)
+        return base;
+    }
+
+    private static String buildSearchUrl(String base, WebSearchRequest req) {
+        return base + "/search?q=" + URLEncoder.encode(req.query(), StandardCharsets.UTF_8)
                 + "&format=json&limit=" + req.maxResults()
                 + "&language=" + URLEncoder.encode(languageOf(req.query()), StandardCharsets.UTF_8);
+    }
 
+    private static java.util.Map<String, String> authHeaders(String apiKey) {
         java.util.Map<String, String> headers = new java.util.HashMap<>(1);
-        if (req.apiKey() != null && !req.apiKey().isBlank()) {
-            headers.put("Authorization", "Bearer " + req.apiKey().trim());
+        if (apiKey != null && !apiKey.isBlank()) {
+            headers.put("Authorization", "Bearer " + apiKey.trim());
         }
+        return headers;
+    }
 
-        String resp = SearchHttp.get(url, headers, req.timeoutMs());
+    private static List<WebSearchResult> parseResults(String resp) {
         JSONObject obj = JSON.parseObject(resp);
         JSONArray arr = obj == null ? null : obj.getJSONArray("results");
         List<WebSearchResult> out = new ArrayList<>();
