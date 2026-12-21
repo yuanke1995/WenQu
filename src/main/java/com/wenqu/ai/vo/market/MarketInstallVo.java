@@ -39,9 +39,20 @@ public record MarketInstallVo(
         @Schema(description = "引用裁剪告警（知识库/MCP/技能按安装人权限剔除时的说明；无告警为空数组）")
         List<String> warnings) {
 
+    /** 安装落地标识包：技能/工作流/智能体/MCP 的名称与引用，以及安装告警。 */
+    public record InstallRefs(String skillName, String workflowId, String workflowName,
+                              String agentId, String agentName, String mcpName, List<String> warnings) {
+    }
+
     /** 用行视图打底 + 类型相关的落地标识拼出安装结果（flat 形状，与改造前逐键一致）。 */
-    public static MarketInstallVo of(MarketItemVo base, String skillName, String workflowId, String workflowName,
-                                     String agentId, String agentName, String mcpName, List<String> warnings) {
+    public static MarketInstallVo of(MarketItemVo base, InstallRefs refs) {
+        String skillName = refs.skillName();
+        String workflowId = refs.workflowId();
+        String workflowName = refs.workflowName();
+        String agentId = refs.agentId();
+        String agentName = refs.agentName();
+        String mcpName = refs.mcpName();
+        List<String> warnings = refs.warnings();
         return new MarketInstallVo(
                 base.id(), base.itemType(), base.itemKey(), base.name(), base.summary(), base.tags(),
                 base.version(), base.status(), base.online(), base.installCount(), base.updateTime(),

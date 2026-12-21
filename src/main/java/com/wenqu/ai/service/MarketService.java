@@ -817,7 +817,8 @@ public class MarketService {
             }
             default -> throw new BizException("暂不支持该物品类型：" + item.getItemType());
         }
-        return MarketInstallVo.of(base, skillName, workflowId, workflowName, agentId, agentName, mcpName, warnings);
+        return MarketInstallVo.of(base, new MarketInstallVo.InstallRefs(
+                skillName, workflowId, workflowName, agentId, agentName, mcpName, warnings));
     }
 
     /** 安装收尾：落安装记录（记当前指纹）+ 安装流水 + 计数 + 视图；失败路径不会走到这里（不留「装过」痕迹）。 */
