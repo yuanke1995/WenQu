@@ -318,7 +318,8 @@ public class FrameworkSessions {
                             FrameworkKeys.bindingFingerprint(wantBinding));
             }
         }
-        String ctxUid = spec.cmd().getUserId() == null || spec.cmd().getUserId().isBlank() ? "guest" : spec.cmd().getUserId();
+        String ctxUid = spec.cmd().getUserId() == null || spec.cmd().getUserId().isBlank()
+                ? "guest" : spec.cmd().getUserId();
         RuntimeContext.Builder ctxBuilder = RuntimeContext.builder()
                 .userId(ctxUid)
                 .sessionId(spec.cmd().getSessionId());

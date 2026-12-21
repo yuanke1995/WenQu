@@ -67,7 +67,8 @@ public class DocumentUploadService {
         checkDescription(req.getDescription());
         guard.requireKbManage(req.getKbId());
         List<RecycleBatchItemVo> results = new ArrayList<>();
-        String description = (req.getDescription() == null || req.getDescription().isBlank()) ? null : req.getDescription();
+        String description = (req.getDescription() == null || req.getDescription().isBlank())
+                ? null : req.getDescription();
         for (MultipartFile file : files) {
             results.add(uploadOne(file, description, req));
         }

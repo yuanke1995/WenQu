@@ -72,6 +72,7 @@ public class GoalRoundSettler {
             return new SettleCtx(host, sessionId, userId, turnId, machineMs, toolCalls, channel,
                     answer, healthy, stopped, failure, round, goal);
         }
+
         SettleCtx withGoal(Goal goal) {
             return new SettleCtx(host, sessionId, userId, turnId, machineMs, toolCalls, channel,
                     answer, healthy, stopped, failure, round, goal);

@@ -18,7 +18,6 @@ import com.wenqu.ai.vo.market.MarketStatsVo;
 import com.wenqu.ai.vo.market.MarketUpdatesVo;
 import com.wenqu.ai.vo.market.MarketVersionsVo;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
