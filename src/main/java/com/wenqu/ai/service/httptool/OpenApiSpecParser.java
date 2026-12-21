@@ -67,7 +67,7 @@ public final class OpenApiSpecParser {
         }
         List<ParsedOp> ops = new ArrayList<>();
         Set<String> usedOpIds = new LinkedHashSet<>();
-        collectOps(paths, root, ops, usedOpIds, warnings);
+        collectOps(paths, new ParseCtx(root, ops, usedOpIds, warnings));
         if (ops.isEmpty()) {
             throw new BizException("规格里没有可导出的 HTTP 操作（仅支持 GET/POST/PUT/PATCH/DELETE/HEAD）");
         }
@@ -112,55 +112,60 @@ public final class OpenApiSpecParser {
         }
     }
 
-    private static void collectOps(Map<String, Object> paths, Map<String, Object> root,
-                                   List<ParsedOp> ops, Set<String> usedOpIds, List<String> warnings) {
+    /** 一次规格解析的共享上下文（根文档、已产出操作、去重集合、告警）。 */
+    private record ParseCtx(Map<String, Object> root, List<ParsedOp> ops, Set<String> usedOpIds,
+                            List<String> warnings) {
+    }
+
+    /** 参数 schema 装配目标。 */
+    private record SchemaProps(Map<String, Object> properties, List<String> required) {
+    }
+
+    private static void collectOps(Map<String, Object> paths, ParseCtx ctx) {
         int pathCount = 0;
         for (Map.Entry<String, Object> p : paths.entrySet()) {
-            if (++pathCount > MAX_PATHS || ops.size() >= MAX_OPS){ break; }
+            if (++pathCount > MAX_PATHS || ctx.ops().size() >= MAX_OPS){ break; }
             String path = p.getKey();
             Map<String, Object> pathItem = asMap(p.getValue());
             // 路径级参数（对该路径全部操作生效）与操作级参数合并，操作级优先
-            List<Map<String, Object>> pathLevelParams = paramsOf(pathItem.get("parameters"), root);
-            if (!collectPathOps(path, pathItem, pathLevelParams, root, ops, usedOpIds, warnings)) {
+            List<Map<String, Object>> pathLevelParams = paramsOf(pathItem.get("parameters"), ctx.root());
+            if (!collectPathOps(path, pathItem, pathLevelParams, ctx)) {
                 break;
             }
         }
     }
 
     private static boolean collectPathOps(String path, Map<String, Object> pathItem,
-                                          List<Map<String, Object>> pathLevelParams, Map<String, Object> root,
-                                          List<ParsedOp> ops, Set<String> usedOpIds, List<String> warnings) {
+                                          List<Map<String, Object>> pathLevelParams, ParseCtx ctx) {
         for (Map.Entry<String, Object> m : pathItem.entrySet()) {
             String method = m.getKey().toUpperCase();
             if (!HTTP_METHODS.contains(method)){ continue; }
-            if (ops.size() >= MAX_OPS) {
-                warnings.add("操作数达到 " + MAX_OPS + " 上限，其余未解析");
+            if (ctx.ops().size() >= MAX_OPS) {
+                ctx.warnings().add("操作数达到 " + MAX_OPS + " 上限，其余未解析");
                 return false;
             }
             Map<String, Object> op = asMap(m.getValue());
             if (op.isEmpty()){ continue; }
-            ops.add(buildOp(op, method, path, pathLevelParams, root, usedOpIds, warnings));
+            ctx.ops().add(buildOp(op, method, path, pathLevelParams, ctx));
         }
         return true;
     }
 
     private static ParsedOp buildOp(Map<String, Object> op, String method, String path,
-                                    List<Map<String, Object>> pathLevelParams, Map<String, Object> root,
-                                    Set<String> usedOpIds, List<String> warnings) {
-        String unique = uniqueOperationId(op, method, path, usedOpIds);
+                                    List<Map<String, Object>> pathLevelParams, ParseCtx ctx) {
+        String unique = uniqueOperationId(op, method, path, ctx.usedOpIds());
         String summary = resolveSummary(op);
 
         // 参数：路径级 + 操作级（同名操作级优先）；body 相关在这里不出现（requestBody 单独走）
-        Map<String, Map<String, Object>> paramByName = collectParams(op, pathLevelParams, root);
+        Map<String, Map<String, Object>> paramByName = collectParams(op, pathLevelParams, ctx.root());
 
-        Map<String, Object> properties = new LinkedHashMap<>();
-        List<String> required = new ArrayList<>();
-        addParamProperties(paramByName, root, properties, required);
+        SchemaProps sp = new SchemaProps(new LinkedHashMap<>(), new ArrayList<>());
+        addParamProperties(paramByName, ctx.root(), sp.properties(), sp.required());
 
         // requestBody：application/json 的 schema 解析后收进单个 body 属性
-        boolean hasBody = addRequestBody(op, method, path, root, warnings, properties, required);
+        boolean hasBody = addRequestBody(op, method, path, ctx, sp);
 
-        Map<String, Object> inputSchema = buildInputSchema(properties, required);
+        Map<String, Object> inputSchema = buildInputSchema(sp.properties(), sp.required());
         List<HttpToolModels.HttpParam> params = toHttpParams(paramByName);
         return new ParsedOp(unique, method, path, summary, params, hasBody, inputSchema);
     }
@@ -221,8 +226,11 @@ public final class OpenApiSpecParser {
     }
 
     private static boolean addRequestBody(Map<String, Object> op, String method, String path,
-                                          Map<String, Object> root, List<String> warnings,
-                                          Map<String, Object> properties, List<String> required) {
+                                          ParseCtx ctx, SchemaProps sp) {
+        Map<String, Object> root = ctx.root();
+        List<String> warnings = ctx.warnings();
+        Map<String, Object> properties = sp.properties();
+        List<String> required = sp.required();
         Map<String, Object> rb = asMap(resolve(op.get("requestBody"), root, 0, new ArrayDeque<>()));
         Map<String, Object> content = asMap(rb.get("content"));
         Map<String, Object> bodySchema = asMap(content.get("application/json")).isEmpty()

@@ -284,8 +284,9 @@ public class ArtifactService {
         int retentionDays = viewMapper.assetRetentionDays();
         if (Boolean.TRUE.equals(expiring) && retentionDays <= 0){ return List.of(); }
         String sortKey = ArtifactRepository.sortKey(sort);
-        List<Artifact> rows = artifactRepository.listFiltered(uid, keyword, projectId, kind, timeRange,
-                expiring, retentionDays, sortKey);
+        var query = ArtifactRepository.filterQuery(uid, keyword, projectId, kind, timeRange)
+                .withExpiring(expiring).withRetentionDays(retentionDays).withSortKey(sortKey);
+        List<Artifact> rows = artifactRepository.listFiltered(query);
         if ("name_asc".equals(sortKey)) {
             viewMapper.sortByName(rows);
         }

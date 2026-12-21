@@ -79,9 +79,9 @@ final class GoalLaunchRuntime {
 
         @Override
         public void onRoundSettled(GoalRoundLauncher.RoundSettled settled) {
-            lifecycle.onRoundSettled(settled.sessionId(), settled.userId(), settled.turnId(),
-                    settled.machineMs(), settled.toolCalls(), settled.channel(),
-                    settled.answer(), settled.healthy(), settled.stopped(), settled.failure());
+            lifecycle.onRoundSettled(new GoalRoundSettler.SettleInput(settled.sessionId(), settled.userId(),
+                    settled.turnId(), settled.machineMs(), settled.toolCalls(), settled.channel(),
+                    settled.answer(), settled.healthy(), settled.stopped(), settled.failure()));
         }
 
         @Override

@@ -121,9 +121,36 @@ public class ArtifactRepository {
         }
     }
 
+    /** 列表筛选入参包（关键词/工作区/类型/时间/即将清理/排序白名单）。 */
+    record FilterQuery(String uid, String keyword, String projectId, String kind, String timeRange,
+                       Boolean expiring, int retentionDays, String sortKey) {
+        FilterQuery withExpiring(Boolean v) {
+            return new FilterQuery(uid, keyword, projectId, kind, timeRange, v, retentionDays, sortKey);
+        }
+
+        FilterQuery withRetentionDays(int v) {
+            return new FilterQuery(uid, keyword, projectId, kind, timeRange, expiring, v, sortKey);
+        }
+
+        FilterQuery withSortKey(String v) {
+            return new FilterQuery(uid, keyword, projectId, kind, timeRange, expiring, retentionDays, v);
+        }
+    }
+
+    static FilterQuery filterQuery(String uid, String keyword, String projectId, String kind, String timeRange) {
+        return new FilterQuery(uid, keyword, projectId, kind, timeRange, null, 0, null);
+    }
+
     /** 列表完整筛选查询（关键词/工作区/类型/时间/即将清理/排序白名单）。 */
-    List<Artifact> listFiltered(String uid, String keyword, String projectId, String kind, String timeRange,
-                                Boolean expiring, int retentionDays, String sortKey) {
+    List<Artifact> listFiltered(FilterQuery f) {
+        String uid = f.uid();
+        String keyword = f.keyword();
+        String projectId = f.projectId();
+        String kind = f.kind();
+        String timeRange = f.timeRange();
+        Boolean expiring = f.expiring();
+        int retentionDays = f.retentionDays();
+        String sortKey = f.sortKey();
         LocalDateTime now = LocalDateTime.now();
         LambdaQueryWrapper<Artifact> w = new LambdaQueryWrapper<Artifact>()
                 .eq(Artifact::getUid, uid)

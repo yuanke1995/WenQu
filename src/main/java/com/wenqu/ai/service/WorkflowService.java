@@ -239,7 +239,7 @@ public class WorkflowService {
     /** 智能体对话触发（带嵌套深度，防环上限见 {@link WorkflowRunEntryService#runForAgent}）。 */
     public WorkflowRun runForAgent(AgentRunCmd cmd) {
         return runEntryFacade.runForAgent(cmd.workflowId(), cmd.inputs(), cmd.p(),
-                cmd.tokenSink(), cmd.imageSink(), cmd.wfDepth());
+                cmd.tokenSink(), new WorkflowRunEntryFacade.AgentRunOptions(cmd.imageSink(), cmd.wfDepth()));
     }
 
     /** 同步调试运行：失败不抛（返回 status=failed 的 run，error 带原因）。 */

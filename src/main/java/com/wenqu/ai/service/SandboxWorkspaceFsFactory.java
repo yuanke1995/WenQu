@@ -90,7 +90,8 @@ class SandboxWorkspaceFsFactory {
                 log.warn("[SANDBOX] 本轮沙盒未装配成功，框架文件系统退回本地（不挂沙盒）: ew={}", ew.key());
                 return null;
             }
-            return cloudFilesystem(ew.scopeId(), null, uidOfEw, unrestrictedWrites, sid, memoryAgentId);
+            return cloudFilesystem(new CloudFsInput(ew.scopeId(), null, uidOfEw, unrestrictedWrites, sid,
+                    memoryAgentId));
         } catch (Exception e) {
             log.warn("[SANDBOX] 框架文件系统装配失败 (ew={}): {}", ew.key(), e.getMessage());
             return null;
@@ -145,17 +146,27 @@ class SandboxWorkspaceFsFactory {
                         roots, unrestrictedWrites, sessionId, uid);
                 return memoryRouting.memoryRouted(executorFs, uid, memoryAgentId);
             }
-            return localOrSandboxFilesystem(sessionId, uid, unrestrictedWrites, sandboxReady,
-                    scope.scopeId(), scope.workdirPath(), memoryAgentId);
+            return localOrSandboxFilesystem(new LocalFsInput(sessionId, uid, unrestrictedWrites, sandboxReady,
+                    scope.scopeId(), scope.workdirPath(), memoryAgentId));
         } catch (Exception e) {
             log.warn("[SANDBOX] 框架文件系统装配失败 (session={}): {}", sessionId, e.getMessage());
             return null;
         }
     }
 
-    private AbstractFilesystem localOrSandboxFilesystem(String sessionId, String uid, boolean unrestrictedWrites,
-                                                        boolean sandboxReady, String scopeId, String workdirPath,
-                                                        String memoryAgentId) {
+    private record LocalFsInput(String sessionId, String uid, boolean unrestrictedWrites,
+                                boolean sandboxReady, String scopeId, String workdirPath,
+                                String memoryAgentId) {
+    }
+
+    private AbstractFilesystem localOrSandboxFilesystem(LocalFsInput in) {
+        String sessionId = in.sessionId();
+        String uid = in.uid();
+        boolean unrestrictedWrites = in.unrestrictedWrites();
+        boolean sandboxReady = in.sandboxReady();
+        String scopeId = in.scopeId();
+        String workdirPath = in.workdirPath();
+        String memoryAgentId = in.memoryAgentId();
         // 隐式会话的本机后端：工作区=用户电脑上的会话目录，不建容器。
         // 与显式本机工作区同形（ExecutorFilesystem + 轮身份），只是根目录由会话解析给出。
         var sessionWs = resolver.resolveSessionWorkspace(sessionId, uid);
@@ -173,12 +184,21 @@ class SandboxWorkspaceFsFactory {
             log.warn("[SANDBOX] 本轮沙盒未装配成功，框架文件系统退回本地（不挂沙盒）: session={}", sessionId);
             return null;
         }
-        return cloudFilesystem(scopeId, workdirPath, uid, unrestrictedWrites, sessionId, memoryAgentId);
+        return cloudFilesystem(new CloudFsInput(scopeId, workdirPath, uid, unrestrictedWrites, sessionId,
+                memoryAgentId));
     }
 
-    private AbstractFilesystem cloudFilesystem(String scopeId, String workdirPath, String uid,
-                                               boolean unrestrictedWrites, String sessionId,
-                                               String memoryAgentId) {
+    private record CloudFsInput(String scopeId, String workdirPath, String uid,
+                                boolean unrestrictedWrites, String sessionId, String memoryAgentId) {
+    }
+
+    private AbstractFilesystem cloudFilesystem(CloudFsInput in) {
+        String scopeId = in.scopeId();
+        String workdirPath = in.workdirPath();
+        String uid = in.uid();
+        boolean unrestrictedWrites = in.unrestrictedWrites();
+        String sessionId = in.sessionId();
+        String memoryAgentId = in.memoryAgentId();
         ProvisionerSandboxBackend backend = new ProvisionerSandboxBackend(
                 provider, scopeId, uid, workdirPath,
                 true, true, unrestrictedWrites, ProvisionerSandboxBackend.procTagFor(sessionId));

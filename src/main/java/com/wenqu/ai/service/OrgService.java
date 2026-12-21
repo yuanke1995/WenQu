@@ -147,11 +147,8 @@ public class OrgService {
                           boolean onlyIfBlank) {
     }
 
-    public UserBatchVo batchUsers(String action, List<String> uids,
-                                  String departmentId, List<String> addRoles, Integer status,
-                                  boolean onlyIfBlank) {
-        return writeService.batchUsers(uids,
-                new BatchOp(action, departmentId, addRoles, status, onlyIfBlank));
+    public UserBatchVo batchUsers(BatchOp op, List<String> uids) {
+        return writeService.batchUsers(uids, op);
     }
 
     /**

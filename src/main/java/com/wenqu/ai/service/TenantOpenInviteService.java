@@ -59,7 +59,7 @@ public class TenantOpenInviteService {
         String desired = validateDesiredId(req.desiredId());
 
         String token = SecureTokens.urlSafe(24);
-        TenantOpenInvite inv = buildInvite(req, email, uses, days, desired, token);
+        TenantOpenInvite inv = buildInvite(new InviteDraft(req, email, uses, days, desired, token));
         mapper.insert(inv);
         audit.record("[AUDIT] 生成开通邀请 机构={} 邮箱={} 次数={} 有效期={}天",
                 inv.getOrgName(), email, uses == 0 ? "不限" : uses, days);
@@ -100,8 +100,17 @@ public class TenantOpenInviteService {
         return desired;
     }
 
-    private static TenantOpenInvite buildInvite(InviteCreate req, String email, int uses, int days,
-                                                String desired, String token) {
+    private record InviteDraft(InviteCreate req, String email, int uses, int days, String desired,
+                               String token) {
+    }
+
+    private static TenantOpenInvite buildInvite(InviteDraft draft) {
+        InviteCreate req = draft.req();
+        String email = draft.email();
+        int uses = draft.uses();
+        int days = draft.days();
+        String desired = draft.desired();
+        String token = draft.token();
         TenantOpenInvite inv = new TenantOpenInvite();
         inv.setId(UUID.randomUUID().toString().replace("-", ""));
         inv.setTokenHash(sha256(token));

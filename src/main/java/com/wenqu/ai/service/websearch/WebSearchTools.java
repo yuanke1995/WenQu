@@ -180,8 +180,9 @@ public class WebSearchTools {
             sink.degrade("retrievalLowConfidenceTop1",
                     "联网结果与问题的语义匹配度偏低，仅保留最相关的 1 条作为低置信参考");
         }
-        return new WebSearchFormatter().format(gate.kept(), gate.filtered(), gate.lowConfidence(),
-                merged.droppedByLimit(), plan.ignored(), search.failed(), sink);
+        return new WebSearchFormatter().format(gate.kept(), gate.lowConfidence(),
+                new WebSearchFormatter.RemainderStats(gate.filtered(), merged.droppedByLimit(),
+                        plan.ignored(), search.failed()), sink);
     }
 
     /** 每个查询各打一次服务商，收集批次与失败查询；配置类失败立即短路返回可说明原因的错误文案。 */

@@ -6,7 +6,6 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
-import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
 import lombok.extern.slf4j.Slf4j;
@@ -114,8 +113,9 @@ public class RetrievalEvalRunner {
                 ctx.total = liveCases.size() * groups.size();
                 updateRunProgress(run.getId(), ctx.total);
 
-                var outcome = groupExecutor.runGroups(run, groups, liveCases, ks, includeJudge, deprecated,
-                        violations, caseById, uid, dept, role, ctx.cancelled, ctx.done);
+                var outcome = groupExecutor.runGroups(new RetrievalEvalGroupExecutor.GroupRunInput(
+                        run, groups, liveCases, ks, includeJudge, deprecated, violations,
+                        caseById, uid, dept, role, ctx.cancelled, ctx.done));
                 var finished = reportAssembler.finish(new RetrievalEvalFinishInput(
                         run.getId(), start, ctx.cancelled.get(), ctx.done.get(),
                         ctx.total, outcome, revalidated, caseEntities, caseById, ks));

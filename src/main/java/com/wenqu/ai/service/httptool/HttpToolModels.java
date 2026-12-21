@@ -205,7 +205,7 @@ public final class HttpToolModels {
         String id = resolveToolsetId(t);
         JSONObject authOut = normalizeAuth(t, name, id, existingAuth, cf);
         JSONArray opsOut = normalizeOps(t, name, toolNames);
-        return assembleToolset(id, name, baseUrl, authOut, opsOut, t);
+        return assembleToolset(new ToolsetParts(id, name, baseUrl, authOut, opsOut, t));
     }
 
     private static String normalizeSetName(JSONObject t, Set<String> setNames) {
@@ -273,8 +273,17 @@ public final class HttpToolModels {
         return opsOut;
     }
 
-    private static JSONObject assembleToolset(String id, String name, String baseUrl,
-                                              JSONObject authOut, JSONArray opsOut, JSONObject t) {
+    private record ToolsetParts(String id, String name, String baseUrl, JSONObject authOut,
+                                JSONArray opsOut, JSONObject t) {
+    }
+
+    private static JSONObject assembleToolset(ToolsetParts parts) {
+        String id = parts.id();
+        String name = parts.name();
+        String baseUrl = parts.baseUrl();
+        JSONObject authOut = parts.authOut();
+        JSONArray opsOut = parts.opsOut();
+        JSONObject t = parts.t();
         JSONObject outSet = new JSONObject(new LinkedHashMap<>());
         outSet.put("id", id);
         outSet.put("name", name);

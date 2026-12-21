@@ -5,6 +5,7 @@ import com.wenqu.ai.agentx.output.ModelOutputParser;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
+import com.wenqu.ai.service.GoalRoundSettler;
 import com.wenqu.ai.service.GoalService;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.TurnNotifyService;
@@ -156,8 +157,9 @@ public class AgentxTurnSettler {
         // 没正常跑完的轮（额度/网关/没启动）不进目标续跑链：否则一次失败会被滚成无限重试。
         // 用户按了停止同理：停止就是「这一轮到此为止」的意思，不能自动再起一轮把停止撤销掉。
         boolean goalTurnHealthy = c.failure == null && !c.loop.neverLaunched();
-        goalService.onRoundSettled(c.cmd.getSessionId(), c.cmd.getUserId(), c.turnId, c.machineMs, goalToolCalls,
-                c.channel, c.answer, goalTurnHealthy, c.loop.stopped() || c.loop.stalled(), c.failure);
+        goalService.onRoundSettled(new GoalRoundSettler.SettleInput(c.cmd.getSessionId(), c.cmd.getUserId(),
+                c.turnId, c.machineMs, goalToolCalls, c.channel, c.answer, goalTurnHealthy,
+                c.loop.stopped() || c.loop.stalled(), c.failure));
         // 收尾标记（【目标完成】/【目标受阻】…）是平台控制信号，落库与下发的正文里不出现：
         // 摘在 onTurnEnd 之后、finish 之前，用户读到的最后一条就是干净的交付说明。
         c.answer = com.wenqu.ai.service.GoalTexts.stripMarkers(c.answer);

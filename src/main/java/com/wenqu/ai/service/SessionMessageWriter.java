@@ -123,7 +123,8 @@ public class SessionMessageWriter {
             String dup = existingAssistantOfTurn(w);
             if (dup != null){ return dup; }
             int seq = messageMapper.maxSequencePhysical(sessionId) + 1;
-            Message msg = buildMessage(w, contentCapped, thinkingCapped, processTextCapped, blocks, seq);
+            Message msg = buildMessage(w, new MessageParts(contentCapped, thinkingCapped, processTextCapped,
+                    blocks, seq));
             messageMapper.insert(msg);
             touchSession(sessionId, locked, w, seq);
             return msg.getId();
@@ -177,9 +178,16 @@ public class SessionMessageWriter {
         return existing.getId();
     }
 
+    private record MessageParts(String content, String thinking, String processText, String blocks, int seq) {
+    }
+
     /** 消息实体装配：警示条/降级条/文件改动/版本组随正文同一次 INSERT 落库。 */
-    private static Message buildMessage(MessageWrite w, String content, String thinking, String processText,
-                                        String blocks, int seq) {
+    private static Message buildMessage(MessageWrite w, MessageParts parts) {
+        String content = parts.content();
+        String thinking = parts.thinking();
+        String processText = parts.processText();
+        String blocks = parts.blocks();
+        int seq = parts.seq();
         Message msg = new Message();
         msg.setSessionId(w.getSessionId());
         msg.setRole(w.getRole());

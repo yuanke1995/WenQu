@@ -2,6 +2,7 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
+import com.wenqu.ai.service.GoalRoundSettler;
 import com.wenqu.ai.service.GoalService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,8 +39,8 @@ public class AgentxTurnPrelude {
                 cmd.getSessionId(), turnId);
         // 目标态的收尾照常走：onRoundSettled(stopped=true) 会把目标轮结算并转暂停，
         // 跳过它等于用户按了停止、目标还在后台接着跑。
-        goalService.onRoundSettled(cmd.getSessionId(), cmd.getUserId(), turnId, 0L, 0,
-                channel, "", true, true, null);
+        goalService.onRoundSettled(new GoalRoundSettler.SettleInput(cmd.getSessionId(), cmd.getUserId(),
+                turnId, 0L, 0, channel, "", true, true, null));
         goalService.onUserTurnEnd(cmd.getSessionId(), cmd.getUserId(), turnId);
         return new Result(turnId, userMessageId, true);
     }

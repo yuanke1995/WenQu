@@ -237,7 +237,7 @@ public class RoleService {
      */
     @Transactional
     public void update(String code, String name, String description, Integer adminFlag, Integer status) {
-        RoleCommandSupport.update(this, code, name, description, adminFlag, status);
+        RoleCommandSupport.update(this, RoleCommandSupport.roleUpdate(code, name, description, adminFlag, status));
     }
 
     /** 删除角色：内置不可删；仍有用户挂靠不可删；级联清绑定 */

@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import com.wenqu.ai.service.GoalRoundSettler;
 import com.wenqu.ai.service.GoalService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
@@ -69,8 +70,9 @@ public class AgentxResumeStarter {
                 log.info("[agentx] 续跑已收尾 session={}", f.cmd().getSessionId());
             } catch (Exception e) {
                 log.warn("[agentx] 续跑中断 session={}: {}", f.cmd().getSessionId(), e.toString());
-                goalService.onRoundSettled(f.cmd().getSessionId(), f.cmd().getUserId(), turnId,
-                        0, 0, f.channel(), "", false, false, "跟随循环中断: " + e.getMessage());
+                goalService.onRoundSettled(new GoalRoundSettler.SettleInput(f.cmd().getSessionId(),
+                        f.cmd().getUserId(), turnId, 0, 0, f.channel(), "", false, false,
+                        "跟随循环中断: " + e.getMessage()));
             } finally {
                 sessions.releaseFollower(sessionKey);
                 slot.end(turnId);

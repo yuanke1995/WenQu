@@ -44,12 +44,24 @@ final class RoleCommandSupport {
         return r;
     }
 
+    /** 编辑角色入参包。 */
+    record RoleUpdate(String code, String name, String description, Integer adminFlag, Integer status) {
+    }
+
+    static RoleUpdate roleUpdate(String code, String name, String description, Integer adminFlag, Integer status) {
+        return new RoleUpdate(code, name, description, adminFlag, status);
+    }
+
     /**
      * 编辑角色。内置角色仅允许改名称/描述（admin_flag/status/builtin 由代码语义锁定，
      * 防止把内置管理员改停用导致全员锁死）；自定义角色可改全部可编辑字段。
      */
-    static void update(RoleService service, String code, String name, String description,
-                       Integer adminFlag, Integer status) {
+    static void update(RoleService service, RoleUpdate cmd) {
+        String code = cmd.code();
+        String name = cmd.name();
+        String description = cmd.description();
+        Integer adminFlag = cmd.adminFlag();
+        Integer status = cmd.status();
         Role r = service.roleMapper().selectById(code);
         if (r == null){ throw new BizException("角色不存在"); }
         boolean builtin = r.getBuiltin() != null && r.getBuiltin() == 1;

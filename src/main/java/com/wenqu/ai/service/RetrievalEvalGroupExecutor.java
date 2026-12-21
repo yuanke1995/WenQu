@@ -56,56 +56,60 @@ public class RetrievalEvalGroupExecutor {
         pool.submit(task);
     }
 
+    /** 批量参数组执行的入参包（运行级上下文 + 待跑参数组）。 */
+    public record GroupRunInput(RetrievalEvalRun run,
+                                List<RetrievalEvaluationService.EvalParams> groups,
+                                List<RetrievalEvaluationService.EvalCase> liveCases,
+                                List<Integer> ks, boolean includeJudge, Set<String> deprecated,
+                                List<String> violations, Map<String, RetrievalEvalCase> caseById,
+                                String uid, String dept, String role,
+                                AtomicBoolean cancelled, AtomicInteger done) {
+    }
+
     /** 提交并回收全部参数组任务，返回执行结果与超时组名。 */
-    public GroupRunOutcome runGroups(RetrievalEvalRun run,
-                                     List<RetrievalEvaluationService.EvalParams> groups,
-                                     List<RetrievalEvaluationService.EvalCase> liveCases,
-                                     List<Integer> ks, boolean includeJudge, Set<String> deprecated,
-                                     List<String> violations, Map<String, RetrievalEvalCase> caseById,
-                                     String uid, String dept, String role,
-                                     AtomicBoolean cancelled, AtomicInteger done) {
+    public GroupRunOutcome runGroups(GroupRunInput in) {
+        List<RetrievalEvaluationService.EvalParams> groups = in.groups();
         List<Future<GroupExec>> futures = new ArrayList<>();
         for (int i = 0; i < groups.size(); i++) {
             RetrievalEvaluationService.EvalParams g = groups.get(i);
-            boolean judgeThis = includeJudge && i == 0;
-            futures.add(submitGroup(run, g, judgeThis, liveCases, ks, deprecated, violations, caseById,
-                    uid, dept, role, cancelled, done));
+            boolean judgeThis = in.includeJudge() && i == 0;
+            futures.add(submitGroup(in, g, judgeThis));
         }
         List<GroupExec> execs = new ArrayList<>();
         List<String> timedOut = new ArrayList<>();
-        long timeoutMs = 60_000L + liveCases.size() * 3_000L;
+        long timeoutMs = 60_000L + in.liveCases().size() * 3_000L;
         collectGroups(futures, groups, timeoutMs, execs, timedOut);
         return new GroupRunOutcome(execs, timedOut);
     }
 
     /** 提交单个参数组的后台执行任务（独立线程身份/配置覆盖，finally 清理）。 */
-    private Future<GroupExec> submitGroup(RetrievalEvalRun run, RetrievalEvaluationService.EvalParams g,
-                                          boolean judgeThis,
-                                          List<RetrievalEvaluationService.EvalCase> liveCases,
-                                          List<Integer> ks, Set<String> deprecated, List<String> violations,
-                                          Map<String, RetrievalEvalCase> caseById,
-                                          String uid, String dept, String role,
-                                          AtomicBoolean cancelled, AtomicInteger done) {
-        return pool.submit(() -> runGroupTask(run, g, judgeThis, liveCases, ks, deprecated, violations,
-                caseById, uid, dept, role, cancelled, done));
+    private Future<GroupExec> submitGroup(GroupRunInput in, RetrievalEvaluationService.EvalParams g,
+                                          boolean judgeThis) {
+        return pool.submit(() -> runGroupTask(in, g, judgeThis));
     }
 
     /** 单个参数组的执行体：跑 group、可选跑充分性评判、捕获异常成 GroupExec。 */
-    private GroupExec runGroupTask(RetrievalEvalRun run, RetrievalEvaluationService.EvalParams g,
-                                   boolean judgeThis,
-                                   List<RetrievalEvaluationService.EvalCase> liveCases,
-                                   List<Integer> ks, Set<String> deprecated, List<String> violations,
-                                   Map<String, RetrievalEvalCase> caseById,
-                                   String uid, String dept, String role,
-                                   AtomicBoolean cancelled, AtomicInteger done) {
+    private GroupExec runGroupTask(GroupRunInput in, RetrievalEvaluationService.EvalParams g,
+                                   boolean judgeThis) {
+        RetrievalEvalRun run = in.run();
+        List<RetrievalEvaluationService.EvalCase> liveCases = in.liveCases();
+        List<Integer> ks = in.ks();
+        Set<String> deprecated = in.deprecated();
+        List<String> violations = in.violations();
+        Map<String, RetrievalEvalCase> caseById = in.caseById();
+        String uid = in.uid();
+        String dept = in.dept();
+        String role = in.role();
+        AtomicBoolean cancelled = in.cancelled();
+        AtomicInteger done = in.done();
         long t0 = System.currentTimeMillis();
         try {
             RequestUser.set(uid, dept, role);
             configService.putOverrides(g.toOverrides());
             RetrievalEvaluationService.GroupResult result = evaluationService.runGroup(
-                    g, liveCases, ks, deprecated, violations, cancelled::get,
-                    c -> casePersister.persist(run, g, c, caseById, done),
-                    RetrievalEvalRunner.scopeKbIds(run));
+                    new RetrievalEvaluationService.GroupRunRequest(g, liveCases, ks, deprecated, violations,
+                            cancelled::get, c -> casePersister.persist(run, g, c, caseById, done),
+                            RetrievalEvalRunner.scopeKbIds(run)));
             Double judgeScore = judgeThis ? judgeCoverage(liveCases) : null;
             return new GroupExec(g.name(), g.mode(), g, result,
                     System.currentTimeMillis() - t0, judgeScore, false, null);

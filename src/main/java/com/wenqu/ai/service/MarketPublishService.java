@@ -56,8 +56,15 @@ class MarketPublishService {
      * 更新要求内容指纹真的变化，并且必须填写「这次改了什么」——装过的人会看到这段说明；
      * 只改卡片文案请走 {@link #updateMeta}，不会产生新版本。</p>
      */
-    MarketItemVo publish(String uid, String type, String ref, String summary, String description,
-                         String tags, String version, String releaseNote) {
+    MarketItemVo publish(MarketService.PublishReq req) {
+        String uid = req.uid();
+        String type = req.type();
+        String ref = req.ref();
+        String summary = req.summary();
+        String description = req.description();
+        String tags = req.tags();
+        String version = req.version();
+        String releaseNote = req.releaseNote();
         String t = MarketCodecs.normalizeType(type);
         PublishPayload pl = payloadBuilder.build(uid, type, t, ref);
         String finalSummary = MarketCodecs.clean(summary == null || summary.isBlank()

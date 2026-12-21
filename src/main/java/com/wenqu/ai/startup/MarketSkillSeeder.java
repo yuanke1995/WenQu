@@ -101,8 +101,8 @@ public class MarketSkillSeeder implements ApplicationRunner {
             return;
         }
         byte[] zip = zipBytes(dir, files);
-        marketOfficialSeeder.seedOfficialSkill(dir, name, description, description,
-                version.isEmpty() ? "1" : version, zip);
+        marketOfficialSeeder.seedOfficialSkill(new MarketOfficialSeeder.SkillSeed(dir, name, description,
+                description, version.isEmpty() ? "1" : version, zip));
     }
 
     /** SKILL.md frontmatter（与 SkillMarkdown 同口径的宽松解析：只读 name/description/version）。 */

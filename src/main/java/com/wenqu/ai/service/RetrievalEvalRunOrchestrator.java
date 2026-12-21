@@ -65,8 +65,8 @@ class RetrievalEvalRunOrchestrator {
         }
         Set<String> deprecatedIds = catalogSupport.loadDeprecatedKnowledgeIds();
         List<String> violations = Collections.synchronizedList(new ArrayList<>());
-        List<Future<GroupResult>> futures = submitGroups(gs, liveCases, ks, deprecatedIds, violations,
-                evalUid, identity, scopeKbIds);
+        List<Future<GroupResult>> futures = submitGroups(new SubmitGroupsInput(gs, liveCases, ks,
+                deprecatedIds, violations, evalUid, identity, scopeKbIds));
         List<GroupResult> results = new ArrayList<>();
         List<String> timedOut = new ArrayList<>();
         // 超时按工作量估算：基础 60s + 每 case 3s 余量（multi 模式每 case 最多 3 路检索，关键词路最坏 800ms/路）
@@ -102,10 +102,21 @@ class RetrievalEvalRunOrchestrator {
                 : groups;
     }
 
-    private List<Future<GroupResult>> submitGroups(List<EvalParams> gs, List<EvalCase> liveCases,
-                                                   List<Integer> ks, Set<String> deprecatedIds,
-                                                   List<String> violations, String evalUid,
-                                                   EvalIdentity identity, Collection<String> scopeKbIds) {
+    private record SubmitGroupsInput(List<EvalParams> gs, List<EvalCase> liveCases,
+                                     List<Integer> ks, Set<String> deprecatedIds,
+                                     List<String> violations, String evalUid,
+                                     EvalIdentity identity, Collection<String> scopeKbIds) {
+    }
+
+    private List<Future<GroupResult>> submitGroups(SubmitGroupsInput in) {
+        List<EvalParams> gs = in.gs();
+        List<EvalCase> liveCases = in.liveCases();
+        List<Integer> ks = in.ks();
+        Set<String> deprecatedIds = in.deprecatedIds();
+        List<String> violations = in.violations();
+        String evalUid = in.evalUid();
+        EvalIdentity identity = in.identity();
+        Collection<String> scopeKbIds = in.scopeKbIds();
         List<Future<GroupResult>> futures = new ArrayList<>();
         for (EvalParams g : gs) {
             futures.add(pool.executor().submit(() -> {

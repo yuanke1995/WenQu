@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -60,7 +59,7 @@ public class KnowledgeRetrievalPipeline {
         } catch (Exception e) {
             return new Outcome(null, false, "知识库检索失败：" + e.getMessage());
         }
-        logDiagnostics(originalQuery, hits, System.currentTimeMillis() - t0, uid, diag, scope, filter, rewrite);
+        logDiagnostics(originalQuery, hits, System.currentTimeMillis() - t0, diag, scope);
         RerankOutcome reranked = rerank(hits, scope, originalQuery, registrar);
         KnowledgeRetrievalGate.Outcome gateOutcome = gate.apply(reranked.hits(), scope);
         hits = gateOutcome.hits();
@@ -168,18 +167,27 @@ public class KnowledgeRetrievalPipeline {
     private String buildEmptyMessage(HybridRetrievalService.RetrievalDiag diag) {
         // 透出诊断原因，避免「工具空结果」只能盲猜：向量/关键词路是否失败、库门下推是否失败
         StringBuilder why = new StringBuilder("未在知识库中检索到相关内容");
-        List<String> reasons = new ArrayList<>();
-        if (diag.isVectorFailed()){ reasons.add("向量路失败" + (diag.lastError() != null ? "(" + diag.lastError()
-            + ")" : "")); }
-        if (diag.isKeywordFailed()){ reasons.add("关键词路降级/失败"); }
-        if (diag.aclPushdownError() != null){ reasons.add("库门下推失败(" + diag.aclPushdownError() + ")"); }
-        if (!reasons.isEmpty()){ why.append("（").append(String.join("；", reasons)).append("）"); }
+        StringBuilder reasons = new StringBuilder();
+        if (diag.isVectorFailed()){ appendReason(reasons, "向量路失败" + (diag.lastError() != null
+            ? "(" + diag.lastError() + ")" : "")); }
+        if (diag.isKeywordFailed()){ appendReason(reasons, "关键词路降级/失败"); }
+        if (diag.aclPushdownError() != null){ appendReason(reasons, "库门下推失败(" + diag.aclPushdownError() + ")"); }
+        if (reasons.length() > 0){ why.append("（").append(reasons).append("）"); }
         return why.toString();
     }
 
-    private void logDiagnostics(String originalQuery, List<Hit> hits, long elapsedMs, Object uid,
-                                HybridRetrievalService.RetrievalDiag diag, KbScope scope,
-                                RetrievalFilter filter, FollowUpQueryRewriter.Result rewrite) {
+    private static void appendReason(StringBuilder sb, String reason) {
+        if (sb.length() > 0){ sb.append("；"); }
+        sb.append(reason);
+    }
+
+    private void logDiagnostics(String originalQuery, List<Hit> hits, long elapsedMs,
+                                HybridRetrievalService.RetrievalDiag diag, KbScope scope) {
+        Object uid = safeUserAttr("uid");
+        RetrievalFilter filter = resolveFilter(scope);
+        String rewrite = diag.rewriteSkipReason() == null && diag.rewrittenQuery() == null ? "off"
+                : (diag.isRewriteApplied() ? diag.rewrittenQuery() : diag.rewriteSkipReason());
+        String rewriteApplied = "off".equals(rewrite) ? "-" : String.valueOf(diag.isRewriteApplied());
         log.info("[TOOL-DIAG] searchKnowledge query=\"{}\" 融合召回 {} 条耗时"
                         + " {}ms；uid={} dept={} role={} thread={}"
                                 + " 向量路失败={}({}) 关键词路失败={} 库门下推失败={} scopeKbIds={} scopeKbFilter={}"
@@ -192,9 +200,7 @@ public class KnowledgeRetrievalPipeline {
                 scope == null ? null : scope.kbIds(),
                 scope == null ? null : scope.kbFilter(),
                 filterSummary(filter), diag.getMetaFiltered(), diag.filterPushdown(), diag.keywordEngine(),
-                rewrite == null ? "off" : (rewrite.applied() ? rewrite.query() : rewrite.skipReason()),
-                rewrite == null ? "-" : String.valueOf(rewrite.applied()),
-                diag.getRewriteElapsedMs());
+                rewrite, rewriteApplied, diag.getRewriteElapsedMs());
     }
 
     /** 诊断日志用的过滤条件摘要（不打印具体标签值之外的用户数据） */

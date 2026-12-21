@@ -186,8 +186,7 @@ public class MarketService {
     }
 
     public MarketItemVo publish(PublishReq req) {
-        return publishService.publish(req.uid(), req.type(), req.ref(), req.summary(), req.description(),
-                req.tags(), req.version(), req.releaseNote());
+        return publishService.publish(req);
     }
 
     /**

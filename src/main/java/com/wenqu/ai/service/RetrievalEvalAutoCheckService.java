@@ -103,7 +103,8 @@ class RetrievalEvalAutoCheckService {
         String prevEvalSetId = prev == null ? null : String.valueOf(prev.get("evalSetId"));
         Map<String, Double> prevMetrics = prev == null ? null : castMetrics(prev.get("metrics"));
         double thresholdPct = Math.max(1, configService.getDouble("eval.autoThresholdPct", 10.0));
-        applyBaselineComparison(report, set, result, metrics, evalSetId, prevEvalSetId, prevMetrics, thresholdPct);
+        applyBaselineComparison(new BaselineInput(report, set, result, metrics, evalSetId, prevEvalSetId,
+                prevMetrics, thresholdPct));
     }
 
     private void applyJudge(Map<String, Object> report, EvalSet set) {
@@ -120,10 +121,20 @@ class RetrievalEvalAutoCheckService {
         }
     }
 
-    private static void applyBaselineComparison(Map<String, Object> report, EvalSet set, EvalResult result,
-                                                Map<String, Double> metrics, String evalSetId,
-                                                String prevEvalSetId, Map<String, Double> prevMetrics,
-                                                double thresholdPct) {
+    private record BaselineInput(Map<String, Object> report, EvalSet set, EvalResult result,
+                                 Map<String, Double> metrics, String evalSetId, String prevEvalSetId,
+                                 Map<String, Double> prevMetrics, double thresholdPct) {
+    }
+
+    private static void applyBaselineComparison(BaselineInput in) {
+        Map<String, Object> report = in.report();
+        EvalSet set = in.set();
+        EvalResult result = in.result();
+        Map<String, Double> metrics = in.metrics();
+        String evalSetId = in.evalSetId();
+        String prevEvalSetId = in.prevEvalSetId();
+        Map<String, Double> prevMetrics = in.prevMetrics();
+        double thresholdPct = in.thresholdPct();
         if (prevEvalSetId != null && !prevEvalSetId.equals(evalSetId)) {
             // 评估集已变更：基线不可比，本期直接作为新基线（metrics 照常记录供展示）
             report.put("message", "评估集已变更（生成于 " + set.generatedAt() + "，共 " + set.cases().size()

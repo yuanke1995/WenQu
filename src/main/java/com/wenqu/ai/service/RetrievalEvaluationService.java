@@ -148,17 +148,21 @@ public class RetrievalEvaluationService {
         return catalogSupport.revalidateExpected(cases);
     }
 
+    /** 跑一个参数组的入参包。 */
+    public record GroupRunRequest(EvalParams params, List<EvalCase> cases, List<Integer> ks,
+                                  Set<String> deprecatedIds, List<String> violations,
+                                  BooleanSupplier cancelled, Consumer<CaseResult> onCase,
+                                  Collection<String> scopeKbIds) {
+    }
+
     /**
      * 跑一个参数组。cancelled 在每个 case 之间检查（异步运行取消用）；
      * onCase 用于逐题落库/推进度，传 null 表示只聚合结果。
      */
-    public GroupResult runGroup(EvalParams params, List<EvalCase> cases, List<Integer> ks,
-                                Set<String> deprecatedIds, List<String> violations,
-                                BooleanSupplier cancelled,
-                                Consumer<CaseResult> onCase,
-                                Collection<String> scopeKbIds) {
+    public GroupResult runGroup(GroupRunRequest req) {
         return engine.runGroup(new RetrievalEvalEngine.RunSpec(
-                params, cases, ks, deprecatedIds, violations, cancelled, onCase, scopeKbIds));
+                req.params(), req.cases(), req.ks(), req.deprecatedIds(), req.violations(),
+                req.cancelled(), req.onCase(), req.scopeKbIds()));
     }
 
     /**

@@ -57,8 +57,8 @@ public class WorkflowCodeNode {
             // 上游数据注入：开始节点入参（裸键，如 question）+ 各节点输出（wf:<id>.<key>）序列化成 JSON，
             // 代码读 CODE_INPUTS_PATH；键口径与 {{}} 解析一致（start 取 ctx.inputs，其余取 state）。
             String inputsJson = serializeInputs(n, ctx, state);
-            ProvisionerSandboxBackend.ExecuteResponse resp = executeInSandbox(ctx, file, code, cmd,
-                    timeoutSeconds, inputsJson);
+            ProvisionerSandboxBackend.ExecuteResponse resp = executeInSandbox(new SandboxExec(ctx, file,
+                    code, cmd, timeoutSeconds, inputsJson));
             String output = resp.output() == null ? "" : resp.output();
             if (resp.exitCode() == null || resp.exitCode() != 0) {
                 throw new BizException("节点「" + n.getId() + "」代码执行失败（exit=" + resp.exitCode() + "）："
@@ -87,10 +87,18 @@ public class WorkflowCodeNode {
         }
     }
 
+    private record SandboxExec(WorkflowRunCtx ctx, String file, String code, String cmd,
+                               int timeoutSeconds, String inputsJson) {
+    }
+
     /** 在沙盒内写入代码与输入文件并执行。 */
-    private ProvisionerSandboxBackend.ExecuteResponse executeInSandbox(WorkflowRunCtx ctx, String file, String code,
-                                                                       String cmd, int timeoutSeconds,
-                                                                       String inputsJson) {
+    private ProvisionerSandboxBackend.ExecuteResponse executeInSandbox(SandboxExec exec) {
+        WorkflowRunCtx ctx = exec.ctx();
+        String file = exec.file();
+        String code = exec.code();
+        String cmd = exec.cmd();
+        int timeoutSeconds = exec.timeoutSeconds();
+        String inputsJson = exec.inputsJson();
         return runtimeSupport.withReplay(ctx, () -> {
             ProvisionerSandboxBackend backend = sandboxService.backend("workflow", ctx.uid);
             // putFile（覆盖语义、不受 user-data 可写根限制、失败抛异常）而非 write()：

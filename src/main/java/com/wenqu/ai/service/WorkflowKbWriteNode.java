@@ -47,7 +47,8 @@ public class WorkflowKbWriteNode {
             String docIdRef = WorkflowNodeConfig.cfgStr(n, "docId", false);
             docIdRef = WorkflowExprSupport.render(docIdRef, ref -> WorkflowExprSupport.resolveRef(ref, ctx, state));
             String finalDocIdRef = docIdRef;
-            AiDocument doc = runtimeSupport.withReplay(ctx, () -> ingest(n, title, content, kbId, mode, finalDocIdRef));
+            AiDocument doc = runtimeSupport.withReplay(ctx, () -> ingest(n,
+                    new IngestSpec(title, content, kbId, mode, finalDocIdRef)));
             // 链深登记：外部上传的文档无登记按 1 层起算（见 registry.chainDepth）
             eventChainRegistry.registerWrittenDoc(doc.getId(), WorkflowExprSupport.chainDepthOf(ctx) + 1);
             Map<String, Object> trace = new LinkedHashMap<>();
@@ -67,11 +68,14 @@ public class WorkflowKbWriteNode {
                 ref -> WorkflowExprSupport.resolveRef(ref, ctx, state));
     }
 
+    private record IngestSpec(String title, String content, String kbId, String mode, String docIdRef) {
+    }
+
     /** 调 ingestText 并把非业务异常包成节点级失败文案。 */
-    private AiDocument ingest(WorkflowDsl.Node n, String title, String content, String kbId,
-                              String mode, String docIdRef) {
+    private AiDocument ingest(WorkflowDsl.Node n, IngestSpec spec) {
         try {
-            return documentService.ingestText(title, content, kbId, mode, docIdRef);
+            return documentService.ingestText(spec.title(), spec.content(), spec.kbId(), spec.mode(),
+                    spec.docIdRef());
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {

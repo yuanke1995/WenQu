@@ -54,7 +54,7 @@ public class ChatTurnModelResolver {
         // 钉在被换掉的那个模型上——而这一档要跟随的偏偏是发布者的默认，不是「这个访客第一次用了谁」。
         // （顺带：下面那行清钉选的 updateModel 按发布者 uid 校验归属，访客会话不属他 ⇒ 钉住的模型一失效就 403）
         if (!cmd.isGuestMode() && !pin.model().isEmpty()) {
-            return resolvePinned(cmd, uid, pin, personal, probe, why);
+            return resolvePinned(new PinnedInput(cmd, uid, pin, personal, probe, why));
         }
         return resolvePersonal(personal, probe, why);
     }
@@ -69,11 +69,19 @@ public class ChatTurnModelResolver {
                         + "，这一轮没有作答。请在下方重新选一个模型。");
     }
 
+    private record PinnedInput(ChatCommand cmd, String uid, SessionService.SessionPin pin, String personal,
+                               Function<String, ModelRegistryService.Usability> probe,
+                               Function<String, String> why) {
+    }
+
     /** 会话固定模型：失效则清掉钉选并回落个人默认（或报未指定模型）。 */
-    private ChatService.TurnModel resolvePinned(ChatCommand cmd, String uid,
-                                                SessionService.SessionPin pin, String personal,
-                                                Function<String, ModelRegistryService.Usability> probe,
-                                                Function<String, String> why) {
+    private ChatService.TurnModel resolvePinned(PinnedInput in) {
+        ChatCommand cmd = in.cmd();
+        String uid = in.uid();
+        SessionService.SessionPin pin = in.pin();
+        String personal = in.personal();
+        Function<String, ModelRegistryService.Usability> probe = in.probe();
+        Function<String, String> why = in.why();
         var u = probe.apply(pin.model());
         if (u.usable()){ return new ChatService.TurnModel(pin.model(), null, null); }
         sessionService.updateModel(uid, cmd.getSessionId(), "");

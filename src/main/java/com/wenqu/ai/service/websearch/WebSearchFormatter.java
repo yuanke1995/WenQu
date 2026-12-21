@@ -16,9 +16,13 @@ import java.util.List;
  */
 final class WebSearchFormatter {
 
+    /** 未列为引用的剩余结果统计（过滤/上限/忽略查询/失败查询）。 */
+    record RemainderStats(int filtered, int droppedByLimit, int ignored, List<String> failed) {
+    }
+
     /** 把过门后的结果拼成模型可见文本。 */
-    String format(List<WebSearchResult> kept, int filtered, boolean lowConfidence,
-                  int droppedByLimit, int ignored, List<String> failed, WebSearchTools.WebSearchSink sink) {
+    String format(List<WebSearchResult> kept, boolean lowConfidence, RemainderStats remainders,
+                  WebSearchTools.WebSearchSink sink) {
         int snippetChars = ConfigDefaults.WEB_SEARCH_SNIPPET_CHARS;
         StringBuilder sb = new StringBuilder();
         // 联网摘要与知识库正文同为不可信数据：信封+数据声明与检索工具同口径（防网页内容埋指令）
@@ -31,7 +35,7 @@ final class WebSearchFormatter {
             seq++;
             appendResult(sb, r, seq, snippetChars, sink);
         }
-        appendRemainders(sb, filtered, droppedByLimit, ignored, failed, sink);
+        appendRemainders(sb, remainders, sink);
         if (sink != null) {
             sb.append(CitationConvention.webSearch());
         }
@@ -62,8 +66,12 @@ final class WebSearchFormatter {
     }
 
     /** 过滤/上限/忽略查询/失败查询的尾部说明，并在需要时挂本轮降级提示。 */
-    private void appendRemainders(StringBuilder sb, int filtered, int droppedByLimit, int ignored,
-                                  List<String> failed, WebSearchTools.WebSearchSink sink) {
+    private void appendRemainders(StringBuilder sb, RemainderStats remainders,
+                                  WebSearchTools.WebSearchSink sink) {
+        int filtered = remainders.filtered();
+        int droppedByLimit = remainders.droppedByLimit();
+        int ignored = remainders.ignored();
+        List<String> failed = remainders.failed();
         if (filtered > 0) {
             sb.append("（另有 ").append(filtered).append(" 条搜索结果与问题相关度不足，未列为引用，不要使用。）\n\n");
         }

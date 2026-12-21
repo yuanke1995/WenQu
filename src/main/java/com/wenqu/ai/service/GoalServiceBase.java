@@ -129,11 +129,8 @@ public abstract class GoalServiceBase {
     }
 
     /** 一轮收尾（引擎在跟随循环里调）。 */
-    public void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
-                               int toolCalls, RunChannel channel, String answer, boolean healthy,
-                               boolean stopped, String failure) {
-        lifecycle.onRoundSettled(sessionId, userId, turnId, machineMs, toolCalls, channel,
-                answer, healthy, stopped, failure);
+    public void onRoundSettled(GoalRoundSettler.SettleInput in) {
+        lifecycle.onRoundSettled(in);
     }
 
     /** 用户自己那一轮开跑时调用：后台目标轮还在飞就让位（用户优先），目标转暂停。 */
@@ -165,18 +162,8 @@ public abstract class GoalServiceBase {
         return tools.recordProposal(proposal);
     }
 
-    public String recordProposal(String turnId, String summary, String evidenceJson,
-                                 String remainingJson, Boolean blocked, String blockedReason) {
-        return tools.recordProposal(turnId, summary, evidenceJson, remainingJson, blocked, blockedReason);
-    }
-
     public String recordNote(GoalService.NoteRecord note) {
         return tools.recordNote(note);
-    }
-
-    public String recordNote(String turnId, String planJson, String factsJson, String artifactsJson,
-                             String stage, String summary, String remainingJson) {
-        return tools.recordNote(turnId, planJson, factsJson, artifactsJson, stage, summary, remainingJson);
     }
 
     /** 用户交互轮拼进模型输入的一句目标上下文；没有当前目标时返回空串。 */

@@ -78,8 +78,8 @@ public class KbProbeService {
                 .getOrDefault(kbId, kbRetrievalParams.defaults());
         double minRerank = kbP.minContextScore();
         double minFusion = kbP.minFusionScore();
-        HitSelection sel = selectHits(ro.reranked, ro.applied, topK, minRerank, minFusion,
-                vectorScores, keywordScores);
+        HitSelection sel = selectHits(new HitQuery(ro.reranked, ro.applied, topK, minRerank, minFusion,
+                vectorScores, keywordScores));
         Map<String, Object> params = buildParams(kbP, kbId);
         List<String> warnings = buildWarnings(diag);
         return new KbProbeVo(
@@ -146,9 +146,19 @@ public class KbProbeService {
         return r;
     }
 
-    private HitSelection selectHits(List<HybridRetrievalService.Hit> reranked, boolean rerankApplied, int topK,
-                                    double minRerank, double minFusion, Map<String, Double> vectorScores,
-                                    Map<String, Double> keywordScores) {
+    private record HitQuery(List<HybridRetrievalService.Hit> reranked, boolean rerankApplied, int topK,
+                            double minRerank, double minFusion, Map<String, Double> vectorScores,
+                            Map<String, Double> keywordScores) {
+    }
+
+    private HitSelection selectHits(HitQuery q) {
+        List<HybridRetrievalService.Hit> reranked = q.reranked();
+        boolean rerankApplied = q.rerankApplied();
+        int topK = q.topK();
+        double minRerank = q.minRerank();
+        double minFusion = q.minFusion();
+        Map<String, Double> vectorScores = q.vectorScores();
+        Map<String, Double> keywordScores = q.keywordScores();
         List<Map<String, Object>> hits = new ArrayList<>();
         int dropped = 0;
         for (HybridRetrievalService.Hit h : reranked) {

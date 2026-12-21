@@ -28,11 +28,12 @@ public class ApiEndpointWebService {
     }
 
     public ResultJson update(String id, ApiEndpointRequest body) {
-        apiEndpointService.update(id, str(body == null ? null : body.getMethod()),
+        apiEndpointService.update(id, new ApiEndpointService.UpdateCmd(
+                str(body == null ? null : body.getMethod()),
                 str(body == null ? null : body.getPath()),
                 str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getModule()),
-                idList(body == null ? null : body.getMenuIds()));
+                idList(body == null ? null : body.getMenuIds())));
         return ResultJson.ok("已保存");
     }
 

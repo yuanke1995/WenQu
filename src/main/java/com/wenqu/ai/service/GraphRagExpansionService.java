@@ -109,7 +109,7 @@ public class GraphRagExpansionService {
         // 三元组 → 源块（真实块），按「两端实体触发分最高值 × 0.9」衰减，去重、封顶
         List<GraphTriple> picked = pickTriples(triples, triggerEntityScore, plan.expandTopK());
         Map<String, HybridRetrievalService.Hit> added =
-                buildExpandedHits(picked, existingKIds, triggerEntityScore, plan.scope(), plan.expandTopK(), f);
+                buildExpandedHits(picked, existingKIds, triggerEntityScore, plan, f);
         if (added.isEmpty()){ return hits; }
         return mergeExpanded(hits, added, triggerEntityScore, diag);
     }
@@ -224,7 +224,9 @@ public class GraphRagExpansionService {
     /** 三元组 → 归属真实知识块（按触发分 ×0.9 衰减、去重、封顶 expandTopK）。 */
     private Map<String, HybridRetrievalService.Hit> buildExpandedHits(
             List<GraphTriple> picked, Set<String> existingKIds, Map<String, Double> triggerEntityScore,
-            Set<String> scope, int expandTopK, RetrievalFilter filter) {
+            ExpansionPlan plan, RetrievalFilter filter) {
+        Set<String> scope = plan.scope();
+        int expandTopK = plan.expandTopK();
         Map<String, HybridRetrievalService.Hit> added = new LinkedHashMap<>();
         // 文档级权限与生效态先批量判（与主检索的晚绑定过滤同源同口径），再进并入循环——
         // 扩展块最后进的是同一份上下文与引用面板，主检索那道「库可读 且 文档自身可读（未配置共享跟随库）」
@@ -239,18 +241,28 @@ public class GraphRagExpansionService {
                 : knowledgeMapper.selectBatchIds(candidateChunkIds).stream()
                         .collect(Collectors.toMap(Knowledge::getId, k -> k, (a, b) -> a));
         Map<String, String> allowedDocKb = visibility.allowedDocKbOf(chunkById.values(), filter);
+        ExpansionContext ctx = new ExpansionContext(existingKIds, chunkById, allowedDocKb,
+                triggerEntityScore, scope);
         for (GraphTriple t : picked) {
             if (added.size() >= expandTopK){ break; }
-            addExpandedHit(added, t, existingKIds, chunkById, allowedDocKb, triggerEntityScore, scope);
+            addExpandedHit(added, t, ctx);
         }
         return added;
     }
 
+    private record ExpansionContext(Set<String> existingKIds, Map<String, Knowledge> chunkById,
+                                    Map<String, String> allowedDocKb, Map<String, Double> triggerEntityScore,
+                                    Set<String> scope) {
+    }
+
     /** 并入单条扩展命中块（不满足条件静默跳过）。 */
     private void addExpandedHit(Map<String, HybridRetrievalService.Hit> added, GraphTriple t,
-                                Set<String> existingKIds, Map<String, Knowledge> chunkById,
-                                Map<String, String> allowedDocKb, Map<String, Double> triggerEntityScore,
-                                Set<String> scope) {
+                                ExpansionContext ctx) {
+        Set<String> existingKIds = ctx.existingKIds();
+        Map<String, Knowledge> chunkById = ctx.chunkById();
+        Map<String, String> allowedDocKb = ctx.allowedDocKb();
+        Map<String, Double> triggerEntityScore = ctx.triggerEntityScore();
+        Set<String> scope = ctx.scope();
         if (t.getChunkId() == null
             || existingKIds.contains(t.getChunkId()) || added.containsKey(t.getChunkId())){ return; }
         Knowledge chunk = chunkById.get(t.getChunkId());

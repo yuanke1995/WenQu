@@ -40,23 +40,27 @@ final class WorkflowRunEntryFacade {
         return service.getRunForApi(host, workflowId, runId, apiKeyId);
     }
 
+    /** 智能体对话触发的可选通道：图片回调与嵌套深度。 */
+    record AgentRunOptions(Consumer<List<String>> imageSink, int wfDepth) {
+    }
+
     /** 智能体绑定的对话型运行（跑已发布版本，token 流式透传）。 */
     WorkflowRun runForAgent(String workflowId, Map<String, Object> inputs, WorkflowService.Principal p,
                             Consumer<String> tokenSink) {
-        return runForAgent(workflowId, inputs, p, tokenSink, null);
+        return runForAgent(workflowId, inputs, p, tokenSink, new AgentRunOptions(null, 0));
     }
 
     /** 智能体对话触发（带图片通道）：retrieval 节点完成图片编号后回调有序 URL 列表。 */
     WorkflowRun runForAgent(String workflowId, Map<String, Object> inputs, WorkflowService.Principal p,
                             Consumer<String> tokenSink, Consumer<List<String>> imageSink) {
-        return runForAgent(workflowId, inputs, p, tokenSink, imageSink, 0);
+        return runForAgent(workflowId, inputs, p, tokenSink, new AgentRunOptions(imageSink, 0));
     }
 
     /** 智能体对话触发（带嵌套深度，防环上限见 {@link WorkflowRunEntryService#runForAgent}）。 */
     WorkflowRun runForAgent(String workflowId, Map<String, Object> inputs, WorkflowService.Principal p,
-                            Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
+                            Consumer<String> tokenSink, AgentRunOptions opts) {
         return service.runForAgent(host, new WorkflowRunEntryService.AgentRunSpec(
-                workflowId, inputs, p, tokenSink, imageSink, wfDepth));
+                workflowId, inputs, p, tokenSink, opts.imageSink(), opts.wfDepth()));
     }
 
     /** 同步调试运行：失败不抛（返回 status=failed 的 run，error 带原因）。 */

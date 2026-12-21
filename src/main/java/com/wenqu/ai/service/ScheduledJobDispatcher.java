@@ -65,7 +65,8 @@ class ScheduledJobDispatcher {
             return false;
         }
         log.info("[SCHEDULED] 任务「{}」已到期（{}），自动停用", job.getName(), job.getEndAt());
-        executor.insertRun(job, "scheduled", "skipped", "任务已到期，自动停用", null, null, 1);
+        executor.insertRun(new ScheduledJobExecutor.RunSpec(job, "scheduled", "skipped", "任务已到期，自动停用",
+                null, null, 1));
         jobMapper.update(null, new LambdaUpdateWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getId, job.getId())
                 .set(ScheduledJob::getEnabled, 0)
@@ -78,7 +79,8 @@ class ScheduledJobDispatcher {
         // 防御网：正常路径下归档时已联动停用（pauseByArchive），走不到这里；
         // 真到了说明任务在归档后被异常改回过启用——如实跳过、留一条记录，并自愈式停用
         log.warn("[SCHEDULED] 任务 {} 归属的工作区已归档，本轮跳过", job.getName());
-        executor.insertRun(job, "scheduled", "skipped", "工作区已归档，本轮跳过", null, null, 1);
+        executor.insertRun(new ScheduledJobExecutor.RunSpec(job, "scheduled", "skipped", "工作区已归档，本轮跳过",
+                null, null, 1));
         jobMapper.update(null, new LambdaUpdateWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getId, job.getId())
                 .set(ScheduledJob::getEnabled, 0)
@@ -93,7 +95,8 @@ class ScheduledJobDispatcher {
         LocalDateTime next = ScheduledJobCron.nextRunAt(job.getCron(), job.getTimezone(), now);
         if (next == null) {
             log.warn("[SCHEDULED] 任务「{}」的 cron 不再产生下一次执行，自动停用", job.getName());
-            executor.insertRun(job, "scheduled", "skipped", "规则不再产生下一次执行，已自动停用", null, null, 1);
+            executor.insertRun(new ScheduledJobExecutor.RunSpec(job, "scheduled", "skipped",
+                    "规则不再产生下一次执行，已自动停用", null, null, 1));
             jobMapper.update(null, new LambdaUpdateWrapper<ScheduledJob>()
                     .eq(ScheduledJob::getId, job.getId())
                     .set(ScheduledJob::getEnabled, 0)
@@ -127,7 +130,8 @@ class ScheduledJobDispatcher {
         if (!runtimeState.runningJobs().add(job.getId())) {
             log.warn("[SCHEDULED] 任务 {} 上一轮仍在执行，本轮跳过", job.getName());
             if ("scheduled".equals(trigger)) {
-                executor.insertRun(job, trigger, "skipped", "上一轮仍在执行，本轮跳过", null, null, 1);
+                executor.insertRun(new ScheduledJobExecutor.RunSpec(job, trigger, "skipped",
+                        "上一轮仍在执行，本轮跳过", null, null, 1));
             }
             return false;
         }
@@ -137,7 +141,8 @@ class ScheduledJobDispatcher {
             runtimeState.runningJobs().remove(job.getId());
             log.error("[SCHEDULED] 任务 {} 提交线程池被拒（队列满/池已关闭），本轮未派发", job.getName());
             if ("scheduled".equals(trigger)) {
-                executor.insertRun(job, trigger, "skipped", "线程池繁忙，本轮未派发（下个周期照常触发）", null, null, 1);
+                executor.insertRun(new ScheduledJobExecutor.RunSpec(job, trigger, "skipped",
+                        "线程池繁忙，本轮未派发（下个周期照常触发）", null, null, 1));
             }
             return false;
         }

@@ -82,7 +82,7 @@ class AgentEvalCompareService {
         Double delta = (sa == null || sb == null) ? null : round2(sb - sa);
         boolean aPassed = x != null && x.getPassed() != null && x.getPassed() == 1;
         boolean bPassed = y != null && y.getPassed() != null && y.getPassed() == 1;
-        String verdict = verdictOf(x, y, aPassed, bPassed, delta, counts);
+        String verdict = verdictOf(new VerdictInput(x, y, aPassed, bPassed, delta), counts);
         if (!"flat".equals(verdict) && !"removed".equals(verdict)){ counts.changed++; }
         return new AgentEvalCompareRowVo(
                 cid,
@@ -97,8 +97,16 @@ class AgentEvalCompareService {
                         : (x != null && x.getFailureReason() != null ? x.getFailureReason() : null));
     }
 
-    private static String verdictOf(AgentEvalResult x, AgentEvalResult y, boolean aPassed, boolean bPassed,
-                                    Double delta, CompareCounts counts) {
+    private record VerdictInput(AgentEvalResult x, AgentEvalResult y, boolean aPassed, boolean bPassed,
+                                Double delta) {
+    }
+
+    private static String verdictOf(VerdictInput in, CompareCounts counts) {
+        AgentEvalResult x = in.x();
+        AgentEvalResult y = in.y();
+        boolean aPassed = in.aPassed();
+        boolean bPassed = in.bPassed();
+        Double delta = in.delta();
         if (x == null) {
             return "new";          // B 新增用例
         } else if (y == null) {

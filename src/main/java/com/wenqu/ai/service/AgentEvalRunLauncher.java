@@ -59,7 +59,7 @@ class AgentEvalRunLauncher {
         if (cases.isEmpty()){ throw new BizException("评测集没有可运行的用例，先添加、采纳或启用用例"); }
         validateCaseLimit(cases);
         checkConcurrency(agentId);
-        return insertAndSubmit(agentId, trigger, revision, agent, suite, override, cases);
+        return insertAndSubmit(new SubmitInput(agentId, trigger, revision, agent, suite, override, cases));
     }
 
     private List<AgentEvalCase> resolveCases(AgentEvalSuite suite, List<String> caseIds) {
@@ -105,9 +105,18 @@ class AgentEvalRunLauncher {
         }
     }
 
-    private AgentEvalRun insertAndSubmit(String agentId, String trigger, Integer revision, Agent agent,
-                                         AgentEvalSuite suite, AgentTurnOverride override,
-                                         List<AgentEvalCase> cases) {
+    private record SubmitInput(String agentId, String trigger, Integer revision, Agent agent,
+                               AgentEvalSuite suite, AgentTurnOverride override, List<AgentEvalCase> cases) {
+    }
+
+    private AgentEvalRun insertAndSubmit(SubmitInput in) {
+        String agentId = in.agentId();
+        String trigger = in.trigger();
+        Integer revision = in.revision();
+        Agent agent = in.agent();
+        AgentEvalSuite suite = in.suite();
+        AgentTurnOverride override = in.override();
+        List<AgentEvalCase> cases = in.cases();
         AgentEvalRun run = new AgentEvalRun();
         run.setSuiteId(suite.getId());
         run.setAgentId(agentId);

@@ -168,7 +168,9 @@ public class KnowledgeBaseService {
         ensureGraphModelUsable(kb.getGraphEnabled(), kb.getGraphModelRef(), uid,
                 com.wenqu.ai.util.RequestUser.role());
         // 库级参数里的模型引用归属校验（新建时全部视作"变更"）：防构造请求把重排/视觉引用指到他人供应商
-        validateChangedParamRefs(null, null, kb.getQueryParams(), kb.getParseParams(), uid, uid,
+        validateChangedQueryParamRefs(null, kb.getQueryParams(), uid, uid,
+                com.wenqu.ai.util.RequestUser.role());
+        validateChangedParseParamRefs(null, kb.getParseParams(), uid, uid,
                 com.wenqu.ai.util.RequestUser.role());
         kb.setCreatedBy(uid);
         kb.setDeleted(0);
@@ -340,8 +342,9 @@ public class KnowledgeBaseService {
         if (body.containsKey("queryParams") || body.containsKey("parseParams")) {
             String refOwner = kb.getCreatedBy() == null || kb.getCreatedBy().isBlank()
                     ? com.wenqu.ai.util.RequestUser.uid() : kb.getCreatedBy();
-            validateChangedParamRefs(kb.getQueryParams(), kb.getParseParams(),
-                    nextQueryParams,
+            validateChangedQueryParamRefs(kb.getQueryParams(), nextQueryParams, refOwner,
+                    com.wenqu.ai.util.RequestUser.uid(), com.wenqu.ai.util.RequestUser.role());
+            validateChangedParseParamRefs(kb.getParseParams(),
                     body.containsKey("parseParams") ? str(body.get("parseParams")) : kb.getParseParams(),
                     refOwner, com.wenqu.ai.util.RequestUser.uid(), com.wenqu.ai.util.RequestUser.role());
         }
@@ -481,10 +484,14 @@ public class KnowledgeBaseService {
      * 未变更的存量引用放行：用现状值回刷旧库时可能已不满足新口径，
      * "改个名字"不应被历史数据卡住（真正防的是"把引用改到别人头上"这个动作）。
      */
-    private void validateChangedParamRefs(String oldQuery, String oldParse, String newQuery, String newParse,
-                                          String ownerUid, String uid, String role) {
+    private void validateChangedQueryParamRefs(String oldQuery, String newQuery, String ownerUid,
+                                               String uid, String role) {
         checkChangedRef(strJsonAttr(oldQuery, "rerank.model"), strJsonAttr(newQuery, "rerank.model"), ownerUid, uid,
                 role);
+    }
+
+    private void validateChangedParseParamRefs(String oldParse, String newParse, String ownerUid,
+                                               String uid, String role) {
         checkChangedRef(strJsonAttr(oldParse, "visionRef"), strJsonAttr(newParse, "visionRef"), ownerUid, uid, role);
         checkChangedRef(strJsonAttr(oldParse, "ocrRef"), strJsonAttr(newParse, "ocrRef"), ownerUid, uid, role);
     }

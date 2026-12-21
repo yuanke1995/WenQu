@@ -118,7 +118,7 @@ class ScheduledJobExecutor {
      */
     private ScheduledRun executeAttempt(ScheduledJob job, String trigger, int attempt) {
         long t0 = System.currentTimeMillis();
-        ScheduledRun run = insertRun(job, trigger, "running", null, null, null, attempt);
+        ScheduledRun run = insertRun(new RunSpec(job, trigger, "running", null, null, null, attempt));
         try {
             String sessionId = resolveSession(job);
             run.setSessionId(sessionId);
@@ -264,8 +264,18 @@ class ScheduledJobExecutor {
                 "job-expired:" + job.getId(), null));
     }
 
-    ScheduledRun insertRun(ScheduledJob job, String trigger, String status,
-                           String error, String answer, String sessionId, int attempt) {
+    record RunSpec(ScheduledJob job, String trigger, String status,
+                   String error, String answer, String sessionId, int attempt) {
+    }
+
+    ScheduledRun insertRun(RunSpec spec) {
+        ScheduledJob job = spec.job();
+        String trigger = spec.trigger();
+        String status = spec.status();
+        String error = spec.error();
+        String answer = spec.answer();
+        String sessionId = spec.sessionId();
+        int attempt = spec.attempt();
         ScheduledRun run = new ScheduledRun();
         run.setJobId(job.getId());
         run.setUid(job.getUid());

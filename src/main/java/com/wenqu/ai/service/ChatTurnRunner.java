@@ -67,11 +67,10 @@ public class ChatTurnRunner {
      * 混进同一个列表就又多一层重载。整条流水线在独立线程池执行（重活不占 Tomcat 请求线程）。
      */
     public void chat(ChatCommand cmd, SseEmitter emitter) {
-        // 只解包这一段外壳真正要用的四个名字，其余字段由引擎整包收 cmd 后自取（见 ChatEngine#chat）
+        // 只解包这一段外壳真正要用的几个名字，其余字段由引擎整包收 cmd 后自取（见 ChatEngine#chat）
         final String sessionId = cmd.getSessionId();
         final String agentId = cmd.getAgentId();
         final String userId = cmd.getUserId();
-        final boolean guestMode = cmd.isGuestMode();
 
         // 会话轮级互斥：同一会话同时只允许一轮在跑。并发两问会历史交错、ArtifactService EMITTERS
         // 相互覆盖（后轮覆盖前轮，先完成者注销掉后轮的推送）、首问智能体绑定竞态。断线后台续跑
@@ -90,13 +89,13 @@ public class ChatTurnRunner {
         TurnRegistry.registerHandle(sessionId, new TurnHandle(turnId, userId, emitter));
         // 断开跟踪：登记查表项并绑定生命周期回调清理；发送失败也会打标（见 runtime.sendSseEvent），各等待点据此短路后续 LLM/检索开销
         runtime.trackChannel(emitter);
-        openRunBus(cmd, emitter, sessionId, userId, guestMode, turnId);
+        openRunBus(cmd, emitter, sessionId, userId, turnId);
         sendTurnStartFrame(cmd, emitter, sessionId);
         TurnDeadline deadline = attachDeadline(emitter, sessionId, turnId);
         emitter.onCompletion(() -> runtime.releaseSseChannel(emitter, deadline, sessionId));
         emitter.onTimeout(() -> runtime.releaseSseChannel(emitter, deadline, sessionId));
         emitter.onError(t -> runtime.releaseSseChannel(emitter, deadline, sessionId));
-        submitTurn(cmd, emitter, sessionId, userId, agentId, turnId);
+        submitTurn(new TurnJob(cmd, emitter, sessionId, userId, agentId, turnId));
     }
 
     /**
@@ -122,7 +121,7 @@ public class ChatTurnRunner {
 
     /** 运行总线登记：本轮的执行不再绑死在发起时那条通道上，刷新/换设备能接回来看它。 */
     private void openRunBus(ChatCommand cmd, SseEmitter emitter, String sessionId, String userId,
-                            boolean guestMode, String turnId) {
+                            String turnId) {
         // 运行总线登记：本轮的执行不再绑死在发起时那条通道上——刷新/换设备能接回来看它
         // 继续长出来，观众走光也只是「暂时没人看」，宽限（chat.detachGraceMs）到点才由总线回调按中断收束，
         // 走的还是既有半程截断落库那条路。刻意不登记：收集型通道（定时任务/MCP/工作流节点没有真实响应）、
@@ -130,7 +129,7 @@ public class ChatTurnRunner {
         // 游客分享会话<b>也登记</b>：归属用的是访客自己的身份（share-visitor:{随机}）
         // 而不是发布者——用发布者的 uid 挂归属，等于任何拿到分享链接的人都能接走别人会话的流。
         // 访客身份缺失（老链接没带 visitorId）就退回不登记，照旧按历史回显，绝不退成「按发布者放行」。
-        final String runOwner = guestMode ? cmd.getGuestUid() : userId;
+        final String runOwner = cmd.isGuestMode() ? cmd.getGuestUid() : userId;
         if (chatRunBus.enabled() && runOwner != null && !runOwner.isBlank()
                 && !(emitter instanceof CollectingSseEmitter)) {
             chatRunBus.open(new ChatRunBus.OpenSpec(sessionId, turnId, runOwner, emitter,
@@ -170,10 +169,20 @@ public class ChatTurnRunner {
         return ledger;
     }
 
+    /** 一轮执行的装配包（提交给流水线线程）。 */
+    private record TurnJob(ChatCommand cmd, SseEmitter emitter, String sessionId, String userId,
+                           String agentId, String turnId) {
+    }
+
     /** 提交本轮到流水线线程池；被拒绝时同步释放互斥并回错误帧。 */
-    private void submitTurn(ChatCommand cmd, SseEmitter emitter, String sessionId, String userId,
-                            String agentId, String turnId) {
-        if (pipeline.execute(() -> runTurn(cmd, emitter, sessionId, userId, agentId, turnId))) {
+    private void submitTurn(TurnJob job) {
+        ChatCommand cmd = job.cmd();
+        SseEmitter emitter = job.emitter();
+        String sessionId = job.sessionId();
+        String userId = job.userId();
+        String agentId = job.agentId();
+        String turnId = job.turnId();
+        if (pipeline.execute(() -> runTurn(job))) {
             return;
         }
         // 任务未入队即拒绝：轮级互斥标记须同步放掉，否则该会话从此被永久挡在门外
@@ -187,8 +196,13 @@ public class ChatTurnRunner {
     }
 
     /** 流水线线程上的整轮执行：装载身份/覆盖 → 跑引擎 → 收尾清理。 */
-    private void runTurn(ChatCommand cmd, SseEmitter emitter, String sessionId, String userId,
-                         String agentId, String turnId) {
+    private void runTurn(TurnJob job) {
+        ChatCommand cmd = job.cmd();
+        SseEmitter emitter = job.emitter();
+        String sessionId = job.sessionId();
+        String userId = job.userId();
+        String agentId = job.agentId();
+        String turnId = job.turnId();
         // 流水线线程是池化复用的：上一轮留下的身份/租户必须先清干净，
         // 否则这一轮会拿别人的租户去过滤（跨租户串读）或拿上一轮的身份判可见性。
         identityLoader.resetThreadState();

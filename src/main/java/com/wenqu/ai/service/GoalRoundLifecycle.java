@@ -70,11 +70,10 @@ final class GoalRoundLifecycle {
     }
 
     /** 一轮收尾（引擎在跟随循环里调）。记账 → 判完成/受阻 → 核验 → 排下一轮。 */
-    public void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
-                               int toolCalls, RunChannel channel, String answer, boolean healthy,
-                               boolean stopped, String failure) {
-        settler.settle(new GoalRoundSettler.SettleCtx(settlerHost, sessionId, userId, turnId, machineMs,
-                toolCalls, channel, answer, healthy, stopped, failure, null, null));
+    public void onRoundSettled(GoalRoundSettler.SettleInput in) {
+        settler.settle(new GoalRoundSettler.SettleCtx(settlerHost, in.sessionId(), in.userId(), in.turnId(),
+                in.machineMs(), in.toolCalls(), in.channel(), in.answer(), in.healthy(), in.stopped(),
+                in.failure(), null, null));
     }
 
     /**

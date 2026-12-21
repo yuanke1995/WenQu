@@ -36,12 +36,12 @@ final class GoalToolRuntime {
     }
 
     public String recordProposal(GoalService.Proposal proposal) {
-        return recordProposal(proposal.turnId(), proposal.summary(), proposal.evidenceJson(),
-                proposal.remainingJson(), proposal.blocked(), proposal.blockedReason());
-    }
-
-    public String recordProposal(String turnId, String summary, String evidenceJson,
-                                 String remainingJson, Boolean blocked, String blockedReason) {
+        String turnId = proposal.turnId();
+        String summary = proposal.summary();
+        String evidenceJson = proposal.evidenceJson();
+        String remainingJson = proposal.remainingJson();
+        Boolean blocked = proposal.blocked();
+        String blockedReason = proposal.blockedReason();
         GoalRound round = turnId == null ? null : roundMapper.byTurnId(turnId);
         if (round == null){ return "当前没有进行中的目标轮次，目标申请未记录。"; }
         // 执行期鉴权（对齐 DSH 的 authority-at-execution）：只认「还在跑的目标 + 还在跑的这一轮」。
@@ -78,12 +78,13 @@ final class GoalToolRuntime {
     }
 
     public String recordNote(GoalService.NoteRecord note) {
-        return recordNote(note.turnId(), note.planJson(), note.factsJson(), note.artifactsJson(),
-                note.stage(), note.summary(), note.remainingJson());
-    }
-
-    public String recordNote(String turnId, String planJson, String factsJson, String artifactsJson,
-                             String stage, String summary, String remainingJson) {
+        String turnId = note.turnId();
+        String planJson = note.planJson();
+        String factsJson = note.factsJson();
+        String artifactsJson = note.artifactsJson();
+        String stage = note.stage();
+        String summary = note.summary();
+        String remainingJson = note.remainingJson();
         GoalRound round = turnId == null ? null : roundMapper.byTurnId(turnId);
         if (round == null){ return "当前没有进行中的目标轮次，记录未保存。"; }
         Goal goal = query.get(round.getGoalId());
