@@ -3,12 +3,10 @@ package com.wenqu.ai.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.util.Hashes;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -59,13 +57,7 @@ public final class RetrievalEvalConfigFingerprint {
     }
 
     static String hash(String canonical) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(canonical.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest).substring(0, 16);
-        } catch (Exception e) {
-            return Integer.toHexString(canonical.hashCode());
-        }
+        return Hashes.sha256HexPrefix(canonical, 16);
     }
 
     private static String nz(Object value) {
