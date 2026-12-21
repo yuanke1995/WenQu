@@ -49,10 +49,15 @@ test('前后端回流端点与页面接线完整', () => {
   assert.match(read('src/views/eval/EvalRegressionModal.vue'), /纳入所选/)
   assert.match(read('src/views/eval/useEvalOverview.js'), /key: 'regression'/)
 
+  // VO 化后 Controller 只依赖 Facade，regressionService 挪进 EvaluationCatalogFacade
   const controller = readRepo('src/main/java/com/wenqu/ai/controller/EvaluationController.java')
   assert.match(controller, /regression\/preview/)
   assert.match(controller, /regression\/cases/)
-  assert.match(controller, /regressionService/)
+
+  const catalogFacade = readRepo('src/main/java/com/wenqu/ai/service/evalapi/EvaluationCatalogFacade.java')
+  assert.match(catalogFacade, /regressionService/)
+  assert.match(catalogFacade, /regressionService\.preview/)
+  assert.match(catalogFacade, /regressionService\.create/)
 
   const catalog = readRepo('src/main/java/com/wenqu/ai/service/RetrievalEvalCatalogService.java')
   assert.match(catalog, /REGRESSION_TAG/)

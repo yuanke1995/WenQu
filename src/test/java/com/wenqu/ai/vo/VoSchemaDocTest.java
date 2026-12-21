@@ -105,7 +105,8 @@ class VoSchemaDocTest {
         List<Class<?>> out = new ArrayList<>();
         try (Stream<Path> files = Files.walk(root)) {
             for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                String rel = root.relativize(p).toString().replace('/', '.').replace(".java", "");
+                // Windows 路径分隔符是 '\'，不归一成 '.' 会拼出脏类名（NoClassDefFound wrong name）
+                String rel = root.relativize(p).toString().replace('/', '.').replace('\\', '.').replace(".java", "");
                 try {
                     out.add(Class.forName(pkgPrefix + "." + rel));
                 } catch (ClassNotFoundException e) {

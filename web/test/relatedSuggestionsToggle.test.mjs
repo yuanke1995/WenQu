@@ -17,7 +17,8 @@ test('config-schema：接下来可以开关是个人开关、默认开', () => {
 })
 
 test('后端读点：公开运行时配置按登录用户读回个人开关', () => {
-  const src = read('../src/main/java/com/wenqu/ai/controller/ConfigController.java')
+  // VO 化后读点从 ConfigController 挪进 ConfigPublicService（Controller 只做转发）
+  const src = read('../src/main/java/com/wenqu/ai/service/configapi/ConfigPublicService.java')
   assert.match(src, /"ui\.showRelatedSuggestions"/)
   assert.match(src, /ui\.put\("showRelatedSuggestions"/)
 })
