@@ -311,6 +311,14 @@ null,
                 () -> 60_000,
                 () -> false,
                 () -> ops.agentWebhookService.sweepRetry());
+
+        // Trace 线上采样：差评必采 + 无引用/随机按配置数量入池（间隔 trace.samplingIntervalMs，默认每日；≤0 暂停）。
+        // uk_qalog 唯一键兜底幂等，重复触发不产生重复样本
+        registry.register("Trace 线上采样", "线上对话按规则入采样池（差评必采 + 无引用/随机），供标注回流评测集",
+                "trace.samplingIntervalMs",
+                () -> configService.getInt("trace.samplingIntervalMs", 86_400_000),
+                () -> false,
+                () -> ops.traceService.sampleDaily());
     }
 
     /**
