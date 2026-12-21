@@ -46,7 +46,7 @@ public class MailDispatchService {
     /** SMTP 口令：键名以 Password 结尾 → ConfigService 自动 RSA 加密入库、快照脱敏 */
     private static final String PASSWORD_KEY = "notify.mail.smtpPassword";
     private static final String DEFAULT_TYPES =
-            "tool.approval,tool.ask,plan.approval,workflow.approval,tenant.request,model.quota,quota";
+            "tool.approval,tool.ask,plan.approval,workflow.approval,tenant.request,model.quota";
 
     private final MailDeliveryMapper deliveryMapper;
     private final UserMapper userMapper;
@@ -466,7 +466,7 @@ public class MailDispatchService {
         if (type.startsWith("tool.")
             || type.startsWith("plan.") || type.startsWith("workflow.")){ path = "/notifications"; }
         else if (type.startsWith("parse.")){ path = "/knowledge"; }
-        else if (type.startsWith("model.") || type.equals("quota")){ path = "/agents?tab=providers"; }
+        else if (type.startsWith("model.")){ path = "/agents?tab=providers"; }
         else { path = "/notifications"; }
         return base + path;
     }
@@ -490,7 +490,7 @@ public class MailDispatchService {
         if (type.endsWith(".failed") || type.endsWith(".timeout")) {
             return hasPrefix(t) ? t : "失败：" + t;
         }
-        if (type.equals("model.quota") || type.equals("quota")) {
+        if (type.equals("model.quota")) {
             return hasPrefix(t) ? t : "额度：" + t;
         }
         return t;

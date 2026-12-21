@@ -426,7 +426,6 @@ public class WebPushNotifier {
         // 开通申请首条 refType 是 tenant-request（连字符），与 type tenant.request（点号）并存
         if ("tenant-request".equals(refType) || "tenant.request".equals(type)){ return "/tenants?tab=requests"; }
         if ("tenant".equals(refType) || "tenant.approved".equals(type)){ return "/tenants?tab=tenants"; }
-        if ("quota".equals(refType) || "quota".equals(type)){ return "/quality?view=dashboard&tab=cost"; }
         return "/chat";
     }
 

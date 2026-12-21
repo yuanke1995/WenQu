@@ -1715,7 +1715,7 @@
       "path": "notify.mail.types",
       "label": "允许外发的类型（逗号分隔）",
       "type": "textarea",
-      "def": "tool.approval,tool.ask,plan.approval,workflow.approval,tenant.request,model.quota,quota",
+      "def": "tool.approval,tool.ask,plan.approval,workflow.approval,tenant.request,model.quota",
       "width": 560,
       "note": "允许外发的通知类型；个人仍需在通知偏好勾选",
       "tier": 3

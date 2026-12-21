@@ -222,7 +222,6 @@
     <suppress files="[\\/]service[\\/]TraceService\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]TurnNotifyService\.java\z" checks="NPathComplexity"/>
     <suppress files="[\\/]service[\\/]UsageLedgerService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]UsageQuotaService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]UsageStatsService\.java\z" checks="MethodLength|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]UserConfigService\.java\z" checks="CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]UserRoleService\.java\z" checks="ClassFanOutComplexity"/>

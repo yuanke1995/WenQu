@@ -739,7 +739,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   │                                #   RetrievalGate / GraphRagService）· 知识库与文档 · 工作流（DSL / Validator /
 │   │                                #   Engine / 运行流）· 智能体与市场 · 沙盒与工具 · 开放接入（httptool /
 │   │                                #   workflowtool / webhook）· 企业治理（TenantService / MailDispatchService /
-│   │                                #   DirectorySyncService / AuditService / UsageQuotaService /
+│   │                                #   DirectorySyncService / AuditService /
 │   │                                #   contentsafety）· 基础设施（ModelRegistryService / ConfigCryptoService /
 │   │                                #   ScheduleCenter / NotificationService / WebPushNotifier /
 │   │                                #   UsageLedgerService / ToolSpillService）
