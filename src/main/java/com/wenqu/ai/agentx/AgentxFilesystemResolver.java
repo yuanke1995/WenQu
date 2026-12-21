@@ -34,15 +34,24 @@ public class AgentxFilesystemResolver {
         String sessionId = cmd.getSessionId();
         if (uid == null || uid.isBlank() || sessionId == null || sessionId.isBlank()){ return null; }
         String memoryAgentId = promptCtx.memoryAgentIdOf(cmd);
-        return ew != null
-                ? byWorkspace(cmd, ew, unrestrictedWrites, sandboxEnabled, sessionId, uid, memoryAgentId)
-                : byState(cmd, unrestrictedWrites, sandboxEnabled, sessionId, uid, memoryAgentId);
+        FsContext ctx = new FsContext(cmd, unrestrictedWrites, sandboxEnabled, sessionId, uid, memoryAgentId);
+        return ew != null ? byWorkspace(ctx, ew) : byState(ctx);
+    }
+
+    /** 文件系统解析上下文：命令/写入与会话归属（byWorkspace 与 byState 共用）。 */
+    private record FsContext(ChatCommand cmd, boolean unrestrictedWrites, boolean sandboxEnabled,
+                             String sessionId, String uid, String memoryAgentId) {
     }
 
     /** 建实例那轮已经解析过工作区：按 EW 的 kind 与沙盒装配状态直接定。 */
     private io.agentscope.harness.agent.filesystem.AbstractFilesystem byWorkspace(
-            ChatCommand cmd, EffectiveWorkspace ew, boolean unrestrictedWrites, boolean sandboxEnabled,
-            String sessionId, String uid, String memoryAgentId) {
+            FsContext ctx, EffectiveWorkspace ew) {
+        ChatCommand cmd = ctx.cmd();
+        boolean unrestrictedWrites = ctx.unrestrictedWrites();
+        boolean sandboxEnabled = ctx.sandboxEnabled();
+        String sessionId = ctx.sessionId();
+        String uid = ctx.uid();
+        String memoryAgentId = ctx.memoryAgentId();
         if (!sandboxEnabled || ew.kind() == EffectiveWorkspace.Kind.CHAT_SCRATCH) {
             return sandboxService.chatScratchFilesystem(sessionId, uid, memoryAgentId);
         }
@@ -57,9 +66,13 @@ public class AgentxFilesystemResolver {
      * 运行期现查（没有 EW）：聊天档用宿主会话临时目录；工作区档若沙盒没装配成功也退到同一份，
      * 避免回落到宿主共享目录。隐式会话的本机后端没有 SandboxContext，用「会话目录是否就绪」来判。
      */
-    private io.agentscope.harness.agent.filesystem.AbstractFilesystem byState(
-            ChatCommand cmd, boolean unrestrictedWrites, boolean sandboxEnabled,
-            String sessionId, String uid, String memoryAgentId) {
+    private io.agentscope.harness.agent.filesystem.AbstractFilesystem byState(FsContext ctx) {
+        ChatCommand cmd = ctx.cmd();
+        boolean unrestrictedWrites = ctx.unrestrictedWrites();
+        boolean sandboxEnabled = ctx.sandboxEnabled();
+        String sessionId = ctx.sessionId();
+        String uid = ctx.uid();
+        String memoryAgentId = ctx.memoryAgentId();
         boolean localProject = isLocalProject(sessionId);
         boolean localSession = sandboxEnabled && !localProject && hasLocalSession(sessionId, uid);
         boolean attached = sessions.sandboxAttached(sessions.key(cmd));
