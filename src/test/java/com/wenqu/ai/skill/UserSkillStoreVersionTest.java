@@ -60,7 +60,8 @@ class UserSkillStoreVersionTest {
     @Test
     @DisplayName("category 落 frontmatter 并随元信息读出；编辑保留未显式覆盖的分类")
     void categoryRoundTrip() {
-        store.create("u1", "form-demo", "描述", "内容", false, java.util.Set.of(), "表单表格");
+        store.create(new UserSkillStore.SkillCreate("u1", "form-demo", "描述", "内容",
+                false, java.util.Set.of(), "表单表格"));
         assertThat(store.find("u1", "form-demo").category()).isEqualTo("表单表格");
         assertThat(store.readContent("u1", "form-demo")).contains("category: 表单表格");
 

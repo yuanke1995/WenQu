@@ -40,8 +40,8 @@ public class SkillCommandService {
     public ResultJson<SkillRowVo> create(SkillCreateRequest body) {
         String uid = guard.uid();
         boolean overwrite = Boolean.TRUE.equals(body.getOverwrite());
-        UserSkillStore.InstalledSkill s = store.create(uid, body.getName(), body.getDescription(),
-                body.getContent(), overwrite, guard.reserved(), body.getCategory());
+        UserSkillStore.InstalledSkill s = store.create(new UserSkillStore.SkillCreate(uid, body.getName(),
+                body.getDescription(), body.getContent(), overwrite, guard.reserved(), body.getCategory()));
         skills.invalidate(null);
         return viewResult(uid, s.name(), "已创建");
     }

@@ -246,7 +246,7 @@ public class UserSkillStore {
      */
     public InstalledSkill create(String uid, String name, String description,
                                  String content, boolean overwrite) {
-        return create(uid, name, description, content, overwrite, Set.of());
+        return create(new SkillCreate(uid, name, description, content, overwrite, Set.of()));
     }
 
     /**
@@ -254,9 +254,14 @@ public class UserSkillStore {
      *
      * @param reserved 保留名（小写），命中即拒绝
      */
-    public InstalledSkill create(String uid, String name, String description,
-                                 String content, boolean overwrite, Set<String> reserved) {
-        return create(uid, name, description, content, overwrite, reserved, null);
+    /** 新建/覆盖技能的载荷：归属/名称/描述/正文/是否覆盖/保留名/分类。 */
+    public record SkillCreate(String uid, String name, String description, String content,
+                              boolean overwrite, Set<String> reserved, String category) {
+        /** 无分类的快捷构造（沿用内容 frontmatter 里的分类）。 */
+        public SkillCreate(String uid, String name, String description, String content,
+                           boolean overwrite, Set<String> reserved) {
+            this(uid, name, description, content, overwrite, reserved, null);
+        }
     }
 
     /**
@@ -265,8 +270,14 @@ public class UserSkillStore {
      * @param reserved 保留名（小写），命中即拒绝
      * @param category 分类（空=沿用内容 frontmatter 里的）
      */
-    public InstalledSkill create(String uid, String name, String description,
-                                 String content, boolean overwrite, Set<String> reserved, String category) {
+    public InstalledSkill create(SkillCreate req) {
+        String uid = req.uid();
+        String name = req.name();
+        String description = req.description();
+        String content = req.content();
+        boolean overwrite = req.overwrite();
+        Set<String> reserved = req.reserved();
+        String category = req.category();
         String n = normalizeName(name);
         ensureNotReserved(n, reserved);
         SkillMarkdown.Doc doc = parseContent(content, n, description, category);
