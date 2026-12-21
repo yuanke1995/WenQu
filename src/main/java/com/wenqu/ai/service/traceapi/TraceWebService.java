@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.traceapi;
 
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.TraceQuery;
 import com.wenqu.ai.dto.TraceLabelRequest;
 import com.wenqu.ai.service.DashboardService;
 import com.wenqu.ai.service.TraceService;
@@ -26,9 +27,8 @@ public class TraceWebService {
     private final TraceService traceService;
     private final DashboardService dashboardService;
 
-    public ResultJson<TracePageVo> list(String kind, int page, int size, String keyword,
-                           Integer hasCitation, Integer rating, Integer days, String agentId) {
-        return ResultJson.ok(traceService.list(kind, page, size, keyword, hasCitation, rating, days, agentId));
+    public ResultJson<TracePageVo> list(TraceQuery query) {
+        return ResultJson.ok(traceService.list(query));
     }
 
     public ResultJson<TraceChatDetailVo> chatDetail(String id) {

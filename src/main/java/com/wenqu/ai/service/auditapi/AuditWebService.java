@@ -2,6 +2,7 @@ package com.wenqu.ai.service.auditapi;
 
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
+import com.wenqu.ai.dto.AuditQuery;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.AuditService;
 import com.wenqu.ai.service.AuditService.TimeRange;
@@ -31,23 +32,25 @@ public class AuditWebService {
     private final AuditService auditService;
     private final AdminGuard adminGuard;
 
-    public ResultJson<AuditPageVo> list(int days, String actor, String target, String action,
-                                        String keyword, int page, int size, String tenant,
-                                        HttpServletRequest request) {
+    public ResultJson<AuditPageVo> list(AuditQuery query, HttpServletRequest request) {
         if (!adminGuard.requirePermission(request, "audit:read")){ return ResultJson.error("审计事件仅管理员可查"); }
-        TimeRange range = rangeOf(days);
-        String t = crossTenant(tenant);
+        TimeRange range = rangeOf(query.getDays());
+        String t = crossTenant(query.getTenant());
+        AuditService.AuditFilter f = new AuditService.AuditFilter(range.from(), range.to(),
+                blankToNull(query.getActor()), query.getTarget(), blankToNull(query.getAction()),
+                query.getKeyword(), t, query.getPage(), query.getSize());
         if (t == null) {
-            return ResultJson.ok(auditService.query(range.from(), range.to(), blankToNull(actor),
-                    blankToNull(target), blankToNull(action), keyword, null, page, size));
+            return ResultJson.ok(auditService.query(f));
         }
-        return ResultJson.ok(TenantContext.asPlatform(() -> auditService.query(
-                range.from(), range.to(), blankToNull(actor), blankToNull(target), blankToNull(action),
-                keyword, t, page, size)));
+        return ResultJson.ok(TenantContext.asPlatform(() -> auditService.query(f)));
     }
 
-    public void export(int days, String actor, String action, String keyword, String tenant,
-                       HttpServletRequest request, HttpServletResponse response) throws IOException {
+    public void export(AuditQuery query, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        int days = query.getDays();
+        String actor = query.getActor();
+        String action = query.getAction();
+        String keyword = query.getKeyword();
+        String tenant = query.getTenant();
         if (!adminGuard.requirePermission(request, "audit:read")) {
             response.setStatus(403);
             response.getWriter().write("审计事件仅管理员可导出");
@@ -59,13 +62,13 @@ public class AuditWebService {
                 "attachment; filename=\"wenqu-audit-" + LocalDate.now() + ".csv\"");
         Writer w = new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8);
         String t = crossTenant(tenant);
+        AuditService.AuditFilter f = new AuditService.AuditFilter(range.from(), range.to(),
+                blankToNull(actor), null, blankToNull(action), keyword, t, 1, 200);
         long rows = t == null
-                ? auditService.exportCsv(range.from(), range.to(), blankToNull(actor),
-                blankToNull(action), keyword, w)
+                ? auditService.exportCsv(f, w)
                 : TenantContext.asPlatform(() -> {
                     try {
-                        return auditService.exportCsv(range.from(), range.to(), blankToNull(actor),
-                                blankToNull(action), keyword, t, w);
+                        return auditService.exportCsv(f, w);
                     } catch (IOException e) {
                         throw new IllegalStateException(e);
                     }

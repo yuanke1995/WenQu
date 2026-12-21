@@ -3,6 +3,7 @@ package com.wenqu.ai.service;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.wenqu.ai.dto.TraceQuery;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.MessageMapper;
@@ -91,14 +92,14 @@ public class TraceService {
      * @param rating      对话型：评分（1 赞 / 0 差评，按反馈表 message_id 关联）；工作流忽略
      * @param days        只看最近 N 天（0=不限）
      */
-    public TracePageVo list(String kind, int page, int size, String keyword,
-                            Integer hasCitation, Integer rating, Integer days, String agentId) {
-        int p = Math.max(1, page);
-        int s = Math.min(Math.max(10, size), 100);
-        if ("workflow".equals(kind)) {
-            return listWorkflowRuns(p, s, keyword, days);
+    public TracePageVo list(TraceQuery query) {
+        int p = Math.max(1, query.getPage());
+        int s = Math.min(Math.max(10, query.getSize()), 100);
+        if ("workflow".equals(query.getKind())) {
+            return listWorkflowRuns(p, s, query.getKeyword(), query.getDays());
         }
-        return listChat(p, s, keyword, hasCitation, rating, days, agentId);
+        return listChat(p, s, query.getKeyword(), query.getHasCitation(), query.getRating(),
+                query.getDays(), query.getAgentId());
     }
 
     private TracePageVo listChat(int page, int size, String keyword,

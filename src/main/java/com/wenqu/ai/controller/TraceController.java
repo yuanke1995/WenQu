@@ -2,6 +2,7 @@ package com.wenqu.ai.controller;
 
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TraceLabelRequest;
+import com.wenqu.ai.dto.TraceQuery;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.traceapi.TraceWebService;
 import com.wenqu.ai.vo.trace.TraceChatDetailVo;
@@ -37,15 +38,8 @@ public class TraceController {
             + "筛选：keyword 关键词、hasCitation 有无引用（对话）、rating 评分 1/0（对话）、days 最近 N 天（0=不限）、agentId 智能体")
     @Permission("trace:read")
     @GetMapping("/list")
-    public ResultJson<TracePageVo> list(@RequestParam(value = "kind", defaultValue = "chat") String kind,
-                           @RequestParam(value = "page", defaultValue = "1") int page,
-                           @RequestParam(value = "size", defaultValue = "20") int size,
-                           @RequestParam(value = "keyword", required = false) String keyword,
-                           @RequestParam(value = "hasCitation", required = false) Integer hasCitation,
-                           @RequestParam(value = "rating", required = false) Integer rating,
-                           @RequestParam(value = "days", defaultValue = "0") Integer days,
-                           @RequestParam(value = "agentId", required = false) String agentId) {
-        return webService.list(kind, page, size, keyword, hasCitation, rating, days, agentId);
+    public ResultJson<TracePageVo> list(TraceQuery query) {
+        return webService.list(query);
     }
 
     @Operation(summary = "对话型详情", description = "日志 + 回答消息全过程（sources/toolCalls/tokens/timeline）+ 反馈 + 采样状态；"

@@ -1,6 +1,7 @@
 package com.wenqu.ai.controller;
 
 import com.wenqu.ai.config.EnterpriseOnly;
+import com.wenqu.ai.dto.AuditQuery;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.auditapi.AuditWebService;
@@ -39,16 +40,8 @@ public class AuditController {
                     + "droppedSinceStart=本进程因队列满未入库的条数（非 0 说明审计有缺口，日志里仍有全文）")
     @Permission("audit:read")
     @GetMapping
-    public ResultJson<AuditPageVo> list(@RequestParam(value = "days", defaultValue = "7") int days,
-                                                @RequestParam(value = "actor", required = false) String actor,
-                                                @RequestParam(value = "target", required = false) String target,
-                                                @RequestParam(value = "action", required = false) String action,
-                                                @RequestParam(value = "keyword", required = false) String keyword,
-                                                @RequestParam(value = "page", defaultValue = "1") int page,
-                                                @RequestParam(value = "size", defaultValue = "50") int size,
-                                                @RequestParam(value = "tenant", required = false) String tenant,
-                                                HttpServletRequest request) {
-        return webService.list(days, actor, target, action, keyword, page, size, tenant, request);
+    public ResultJson<AuditPageVo> list(AuditQuery query, HttpServletRequest request) {
+        return webService.list(query, request);
     }
 
     @Operation(summary = "合规导出（CSV）",
@@ -63,7 +56,13 @@ public class AuditController {
                        @RequestParam(value = "tenant", required = false) String tenant,
                        HttpServletRequest request,
                        HttpServletResponse response) throws IOException {
-        webService.export(days, actor, action, keyword, tenant, request, response);
+        AuditQuery query = new AuditQuery();
+        query.setDays(days);
+        query.setActor(actor);
+        query.setAction(action);
+        query.setKeyword(keyword);
+        query.setTenant(tenant);
+        webService.export(query, request, response);
     }
 
     @Operation(summary = "哈希链校验",

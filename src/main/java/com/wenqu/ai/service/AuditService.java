@@ -367,10 +367,25 @@ public class AuditService {
 
     // ==================== 查询 / 导出 / 校验 / 留存 ====================
 
+    /** 审计查询条件包：分页/导出/计数共用一份条件，避免多参方法在每个调用点漂口径。 */
+    public record AuditFilter(LocalDateTime from, LocalDateTime to, String actor, String target,
+                              String action, String keyword, String tenant, int page, int size) {
+        public AuditFilter {
+            target = blankToNullStatic(target);
+            keyword = blankToNullStatic(keyword);
+            tenant = blankToNullStatic(tenant);
+        }
+
+        private static String blankToNullStatic(String s) {
+            return s == null || s.isBlank() ? null : s;
+        }
+    }
+
+
     /** 分页查询（审计页与导出共用同一条件解析，两处不会漂成两套口径） */
     public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String action,
                              String keyword, int page, int size) {
-        return query(from, to, actor, action, keyword, null, page, size);
+        return query(new AuditFilter(from, to, actor, null, action, keyword, null, page, size));
     }
 
     /**
@@ -384,26 +399,23 @@ public class AuditService {
      */
     public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String action,
                              String keyword, String tenant, int page, int size) {
-        return query(from, to, actor, null, action, keyword, tenant, page, size);
+        return query(new AuditFilter(from, to, actor, null, action, keyword, tenant, page, size));
     }
 
     /** 分页查询（带「被操作对象」维度；target 传空即不过滤） */
-    public AuditPageVo query(LocalDateTime from, LocalDateTime to, String actor, String target,
-                             String action, String keyword, String tenant, int page, int size) {
-        int p = Math.max(1, page);
-        int s = Math.min(500, Math.max(1, size));
-        String t = blankToNull(tenant);
+    public AuditPageVo query(AuditFilter f) {
+        int p = Math.max(1, f.page());
+        int s = Math.min(500, Math.max(1, f.size()));
         return new AuditPageVo(
-                safeCount(from, to, actor, target, action, keyword, t),
-                mapper.query(from, to, actor, blankToNull(target), action, blankToNull(keyword), t,
-                        (p - 1) * s, s),
+                safeCount(f),
+                mapper.query(f.from(), f.to(), f.actor(), f.target(), f.action(), f.keyword(),
+                        f.tenant(), (p - 1) * s, s),
                 p, s, mapper.distinctActions(), dropped.get());
     }
 
-    private long safeCount(LocalDateTime from, LocalDateTime to, String actor, String target, String action,
-                           String keyword, String tenant) {
+    private long safeCount(AuditFilter f) {
         try {
-            return mapper.countQuery(from, to, actor, blankToNull(target), action, blankToNull(keyword), tenant);
+            return mapper.countQuery(f.from(), f.to(), f.actor(), f.target(), f.action(), f.keyword(), f.tenant());
         } catch (Exception e) {
             log.warn("[AUDIT] 计数失败（列表仍给，总数记 0）: {}", e.getMessage());
             return 0;
@@ -413,18 +425,17 @@ public class AuditService {
     /** 合规导出：CSV（RFC 4180 引号规则），逐批写出不一次性捞全量 */
     public long exportCsv(LocalDateTime from, LocalDateTime to, String actor, String action, String keyword,
                           Writer w) throws IOException {
-        return exportCsv(from, to, actor, action, keyword, null, w);
+        return exportCsv(new AuditFilter(from, to, actor, null, action, keyword, null, 1, 200), w);
     }
 
-    /** 合规导出（可指定租户：平台级审阅某个客户的账） */
-    public long exportCsv(LocalDateTime from, LocalDateTime to, String actor, String action, String keyword,
-                          String tenant, Writer w) throws IOException {
-        String t = blankToNull(tenant);
+    /** 合规导出（条件包见 {@link AuditFilter}；平台级跨租户在 filter 里点名租户） */
+    public long exportCsv(AuditFilter f, Writer w) throws IOException {
+        String t = f.tenant();
         w.write("时间,级别,动作,操作人,来源IP,对象类型,对象,会话,副本,序号,租户,详情\n");
         long written = 0;
         int page = 1;
         while (page <= 500) {   // 上限 10 万行：合规导出要的是可预期，不是把库拖去 OOM
-            List<Map<String, Object>> rows = mapper.query(from, to, actor, null, action, blankToNull(keyword),
+            List<Map<String, Object>> rows = mapper.query(f.from(), f.to(), f.actor(), null, f.action(), f.keyword(),
                     t, (page - 1) * 200, 200);
             if (rows.isEmpty()){ break; }
             for (Map<String, Object> r : rows) {
