@@ -37,8 +37,9 @@ public class MarketWebService {
     public ResultJson<MarketPageVo> list(MarketQuery query) {
         String uid = uid();
         return ResultJson.ok(new MarketPageVo(
-                market.list(uid, query.getType(), query.getKeyword(), query.getTag(), query.isMine(),
-                        query.getSort(), query.getPage(), query.getPageSize()),
+                market.list(new MarketService.ListReq(uid, query.getType(), query.getKeyword(),
+                        query.getTag(), query.isMine(), query.getSort(), query.getPage(),
+                        query.getPageSize())),
                 market.total(uid, query.getType(), query.getKeyword(), query.getTag(), query.isMine()),
                 Math.max(1, query.getPage()),
                 query.getPageSize() <= 0 ? 24 : Math.min(query.getPageSize(), 100),
@@ -91,10 +92,10 @@ public class MarketWebService {
         if ("mcp".equalsIgnoreCase(type == null ? "" : type.trim())) {
             return ResultJson.ok(market.publishMcp(uid(), values), "已上架");
         }
-        MarketItemVo item = market.publish(uid(),
+        MarketItemVo item = market.publish(new MarketService.PublishReq(uid(),
                 type, text(values.get("ref")),
                 text(values.get("summary")), text(values.get("description")),
-                text(values.get("tags")), text(values.get("version")), text(values.get("releaseNote")));
+                text(values.get("tags")), text(values.get("version")), text(values.get("releaseNote"))));
         return ResultJson.ok(item, "已上架");
     }
 

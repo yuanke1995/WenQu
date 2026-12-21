@@ -91,7 +91,6 @@ public class MarketService {
     /** 统一审计事件：同一份格式串派生日志与结构化事件，不再两处抄 */
     private final AuditService audit;
 
-
     private static final int MAX_SUMMARY = 256;
     private static final int MAX_NAME = 128;
     private static final int DEFAULT_PAGE_SIZE = 24;
@@ -168,15 +167,22 @@ public class MarketService {
      * <p>排序只接受白名单（update_time / install_count），分页在 SQL 层完成；
      * 越界参数按默认值收口，避免把前端传来的任意值拼进 LIMIT。</p>
      */
-    public List<MarketItemVo> list(String uid, String type, String keyword,
-                                   String tag, boolean mineOnly,
-                                   String sort, int page, int pageSize) {
-        QueryWrapper<MarketItem> w = listWrapper(uid, type, keyword, tag, mineOnly);
-        String sortCol = MarketCodecs.sortColumn(sort);
+    /** 市场列表查询包：用户/类型/关键词/标签/仅自己/排序/分页。 */
+    public record ListReq(String uid, String type, String keyword, String tag, boolean mineOnly,
+                          String sort, int page, int pageSize) {
+    }
+
+    public List<MarketItemVo> list(ListReq req) {
+        String uid = req.uid();
+        String type = req.type();
+        String keyword = req.keyword();
+        String tag = req.tag();
+        QueryWrapper<MarketItem> w = listWrapper(uid, type, keyword, tag, req.mineOnly());
+        String sortCol = MarketCodecs.sortColumn(req.sort());
         w.orderByDesc(sortCol);
         if (!"update_time".equals(sortCol)){ w.orderByDesc("update_time"); }
-        int size = pageSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(pageSize, MAX_PAGE_SIZE);
-        int current = Math.max(1, Math.min(page, MAX_PAGE));
+        int size = req.pageSize() <= 0 ? DEFAULT_PAGE_SIZE : Math.min(req.pageSize(), MAX_PAGE_SIZE);
+        int current = Math.max(1, Math.min(req.page(), MAX_PAGE));
         w.last("LIMIT " + size + " OFFSET " + (long) (current - 1) * size);
         List<MarketItem> items = itemMapper.selectList(w);
 
@@ -377,9 +383,6 @@ public class MarketService {
         }
     }
 
-
-
-
     private List<InstalledEntry> installedEntries(String uid) {
         List<MarketInstall> recs = installMapper.selectList(new QueryWrapper<MarketInstall>()
                 .eq("uid", uid).orderByDesc("update_time").orderByDesc("id"));
@@ -417,7 +420,6 @@ public class MarketService {
         }
         return out;
     }
-
 
     /** 安装记录 + 现存条目（安装清单与可更新清单的共用数据源）。 */
     private static final class InstalledEntry {
@@ -502,9 +504,20 @@ public class MarketService {
      * 更新要求内容指纹真的变化，并且必须填写「这次改了什么」——装过的人会看到这段说明；
      * 只改卡片文案请走 {@link #updateMeta}，不会产生新版本。</p>
      */
-    public MarketItemVo publish(String uid, String type, String ref,
-                                       String summary, String description, String tags, String version,
-                                       String releaseNote) {
+    /** 市场上架载荷：用户/类型/引用 + 卡片文案 + 版本与发布说明。 */
+    public record PublishReq(String uid, String type, String ref, String summary, String description,
+                             String tags, String version, String releaseNote) {
+    }
+
+    public MarketItemVo publish(PublishReq req) {
+        String uid = req.uid();
+        String type = req.type();
+        String ref = req.ref();
+        String summary = req.summary();
+        String description = req.description();
+        String tags = req.tags();
+        String version = req.version();
+        String releaseNote = req.releaseNote();
         String t = MarketCodecs.normalizeType(type);
         String itemKey;
         String name;
@@ -761,7 +774,6 @@ public class MarketService {
                 base.updateTime(), base.authorUid(), base.authorName(), base.mine(), base.installed(),
                 base.installedVersion(), base.hasUpdate(), url, mcpType, requiresAuth, mcpState);
     }
-
 
     // ==================== 安装 ====================
 
@@ -1074,8 +1086,6 @@ public class MarketService {
 
     /** csv 拆分（空白容忍，保序去空）。 */
 
-
-
     /** 安装人的身份三元组（KB 可读性判定用；角色取主角色——管理员优先，判定口径一致）。 */
     private ResourceVisibilityService.Principal principalOf(String uid) {
         User u = userMapper.selectById(uid);
@@ -1131,7 +1141,6 @@ public class MarketService {
     }
 
     /** 标签：逗号/顿号/空白分隔 → 去重、单个 ≤32 字、总量 ≤256 字（列宽）。 */
-
 
     private Map<String, MarketInstall> installsOf(String uid, Set<String> itemIds) {
         if (itemIds.isEmpty()){ return Map.of(); }
