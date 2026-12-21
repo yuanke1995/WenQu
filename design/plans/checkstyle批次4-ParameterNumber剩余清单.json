@@ -355,16 +355,6 @@
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/HybridRetrievalService.java",
-  "line": 685,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/HybridRetrievalService.java",
-  "line": 752,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/WorkflowTriggerService.java",
   "line": 61,
   "msg": "参数共： 6个，最多：5个。"

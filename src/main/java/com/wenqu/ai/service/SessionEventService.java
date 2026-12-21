@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionEventMapper;
+import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.SessionEvent;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +62,7 @@ public class SessionEventService {
      * <p>账本恒开：每轮过程留痕是平台默认行为，不设开关。
      */
     public Long append(String sessionId, String userId, String turnId, String type, String payload) {
-        return append(sessionId, userId, turnId, null, type, payload);
+        return append(new EventAppend(sessionId, userId, turnId, null, type, payload));
     }
 
     /**
@@ -71,9 +72,17 @@ public class SessionEventService {
      * @return 账本行ID（自增即游标）；未写入时 null。目标态把它记进 {@code last_event_id}，
      *         前端刷新后可以从这个游标续读，而不是整段重放。
      */
-    public Long append(String sessionId, String userId, String turnId, String goalId,
-                       String type, String payload) {
-        return doAppend(sessionId, userId, turnId, goalId, type, payload, PAYLOAD_MAX);
+    public record EventAppend(String sessionId, String userId, String turnId, String goalId,
+                              String type, String payload) {
+    }
+
+    public Long append(EventAppend e) {
+        return doAppend(e, PAYLOAD_MAX);
+    }
+
+    /** 目标域事件便捷入口：从 Goal 取会话/用户/目标归属，turnId 显式传（收口时不一定落在 lastTurnId）。 */
+    public Long appendForGoal(Goal goal, String turnId, String type, String payload) {
+        return append(new EventAppend(goal.getSessionId(), goal.getUserId(), turnId, goal.getId(), type, payload));
     }
 
     /**
@@ -82,11 +91,16 @@ public class SessionEventService {
      * 载荷超出上限仍然截断（列是 MEDIUMTEXT，200k 字符是刻意留的余量，不是列宽）。
      */
     public Long appendLarge(String sessionId, String userId, String turnId, String type, String payload) {
-        return doAppend(sessionId, userId, turnId, null, type, payload, PAYLOAD_MAX_LARGE);
+        return doAppend(new EventAppend(sessionId, userId, turnId, null, type, payload), PAYLOAD_MAX_LARGE);
     }
 
-    private Long doAppend(String sessionId, String userId, String turnId, String goalId,
-                          String type, String payload, int payloadMax) {
+    private Long doAppend(EventAppend ev, int payloadMax) {
+        String sessionId = ev.sessionId();
+        String userId = ev.userId();
+        String turnId = ev.turnId();
+        String goalId = ev.goalId();
+        String type = ev.type();
+        String payload = ev.payload();
         if (sessionId == null || sessionId.isBlank() || type == null || type.isBlank()){ return null; }
         try {
             SessionEvent event = new SessionEvent();

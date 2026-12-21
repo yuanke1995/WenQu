@@ -875,8 +875,7 @@ public class GoalService {
         round.setProposalJson(p.toJson());
         round.setSummary(GoalTexts.clip(summary, MAX_SUMMARY_CHARS));
         roundMapper.updateById(round);
-        sessionEventService.append(owner.getSessionId(), owner.getUserId(),
-                turnId, round.getGoalId(), "deep_verify",
+        sessionEventService.appendForGoal(owner, turnId, "deep_verify",
                 JSON.toJSONString(Map.of(
                         "blocked", p.isBlocked(),
                         "summary", p.getSummary() == null ? "" : p.getSummary(),
@@ -933,8 +932,7 @@ public class GoalService {
             }
             goal.setContinuationJson(c.toJson());
             goalMapper.updateById(goal);
-            sessionEventService.append(goal.getSessionId(), goal.getUserId(), turnId, goal.getId(),
-                    "deep_note", JSON.toJSONString(Map.of(
+            sessionEventService.appendForGoal(goal, turnId, "deep_note", JSON.toJSONString(Map.of(
                             "stage", c.getStage(),
                             "plan", c.getPlan().size(),
                             "facts", c.getFacts().size(),
@@ -1021,8 +1019,7 @@ public class GoalService {
     /** deep_state：账本（带 goal_id）+ 通道或总线。 */
     public void emitState(Goal goal, RunChannel channel) {
         String frame = JSON.toJSONString(view(goal));
-        Long id = sessionEventService.append(goal.getSessionId(), goal.getUserId(), goal.getLastTurnId(),
-                goal.getId(), "deep_state", frame);
+        Long id = sessionEventService.appendForGoal(goal, goal.getLastTurnId(), "deep_state", frame);
         if (id != null) {
             goal.setLastEventId(id);
             try {
@@ -1055,8 +1052,7 @@ public class GoalService {
         m.put("startedAt", System.currentTimeMillis());
         m.put("reason", "continuation");
         String frame = JSON.toJSONString(m);
-        sessionEventService.append(goal.getSessionId(), goal.getUserId(), turnId,
-                goal.getId(), "deep_turn", frame);
+        sessionEventService.appendForGoal(goal, turnId, "deep_turn", frame);
         if (channel != null) {
             try {
                 channel.emit(RunEventType.DEEP_TURN, frame);

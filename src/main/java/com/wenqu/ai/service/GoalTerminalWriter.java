@@ -267,7 +267,6 @@ public class GoalTerminalWriter {
     }
 
     private void appendOutcome(Goal goal, GoalOutcome outcome) {
-        sessionEventService.append(goal.getSessionId(), goal.getUserId(), goal.getLastTurnId(),
-                goal.getId(), "deep_outcome", outcome.toJson());
+        sessionEventService.appendForGoal(goal, goal.getLastTurnId(), "deep_outcome", outcome.toJson());
     }
 }
