@@ -84,9 +84,10 @@ public class AgentxEventTranslator {
         if (tick == null){ return; }
         try {
             AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
-                    toolCardBuilder.toolCard(recording.uid, tick.name(), "start", 0L, tick.startedAtMs(), 0L,
+                    toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(
+                            recording.uid, tick.name(), "start", 0L, tick.startedAtMs(), 0L,
                             null, null, null, recording.hooks.step().index(),
-                            true, tick.chars(), tick.brief(), false));
+                            true, tick.chars(), tick.brief(), false)));
         } catch (RuntimeException gone) {
             // 通道已收（用户切走/刷新）：这一帧发不出去不影响正文与工具结果，别让跟随循环因此收场
             log.debug("[agentx] 早产工具卡帧没发出去（通道已收）: session={} tool={}",
@@ -224,10 +225,10 @@ public class AgentxEventTranslator {
                 // 实时工具卡。发 "running" 会让前端把这张当终态卡 push 出去，随后的 done 又找不到可合并的
                 // start 卡再 push 一张——一次调用渲染成两张，其中停在 "running" 的那张显示为失败(❌)。
                 AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
-                        toolCardBuilder.toolCard(recording.uid,
-                            recording.lastToolName,
+                        toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(recording.uid,
+                                recording.lastToolName,
                                 "start", 0L, beganAt, 0L, recording.lastToolInput, null, null,
-                                recording.hooks.step().index()));
+                                recording.hooks.step().index())));
     }
 
     /** translate 的 case "tool/result" 分支。 */
@@ -271,9 +272,11 @@ public class AgentxEventTranslator {
                         charged, resultText);
                 // 前台等待到点的提问：这一帧不是「问完了」，卡片仍可答（答案稍后作为新发言送达）
                 AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
-                        toolCardBuilder.toolCard(recording.uid, name, terminal,
-                        elapsed, beganAt, charged, args, resultText, subChat, recording.hooks.step().index(),
-                        false, 0L, null, recording.isAskContinued(toolCallIdOf(data))));
+                        toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(
+                                recording.uid, name, terminal,
+                                elapsed, beganAt, charged, args, resultText, subChat,
+                                recording.hooks.step().index(),
+                                false, 0L, null, recording.isAskContinued(toolCallIdOf(data)))));
     }
 
     /** translate 的 case "tool/decision" 分支。 */

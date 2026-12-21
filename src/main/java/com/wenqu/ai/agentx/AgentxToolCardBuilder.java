@@ -19,10 +19,17 @@ public class AgentxToolCardBuilder {
 
     private final ToolDisplayNames displayNames;
 
-    public String toolCard(String uid, String name, String status, long elapsedMs, long startedAtMs, long waitedMs,
-                            String args, String result, java.util.Map<String, Object> subChat, int stepId) {
-        return toolCard(uid, name, status, elapsedMs, startedAtMs, waitedMs, args, result, subChat, stepId,
-                false, 0L, null, false);
+    /** 工具卡载荷参数包（含「早产进度」与 askContinued 扩展位）。 */
+    public record ToolCardSpec(String uid, String name, String status, long elapsedMs, long startedAtMs,
+                               long waitedMs, String args, String result, java.util.Map<String, Object> subChat,
+                               int stepId, boolean preparing, long chars, String brief, boolean askContinued) {
+        /** 无早产进度/无 askContinued 的便捷构造。 */
+        public ToolCardSpec(String uid, String name, String status, long elapsedMs, long startedAtMs,
+                            long waitedMs, String args, String result, java.util.Map<String, Object> subChat,
+                            int stepId) {
+            this(uid, name, status, elapsedMs, startedAtMs, waitedMs, args, result, subChat, stepId,
+                    false, 0L, null, false);
+        }
     }
 
     /**
@@ -33,14 +40,12 @@ public class AgentxToolCardBuilder {
      * <p>{@code askContinued=true} 表示这张提问卡的前台等待已到点、按 pending 送回了模型：卡片仍可作答，
      * 前端据此保留提问面板，而不是按终态撤卡。
      */
-    public String toolCard(String uid, String name, String status, long elapsedMs, long startedAtMs, long waitedMs,
-                            String args, String result, java.util.Map<String, Object> subChat, int stepId,
-                            boolean preparing, long chars, String brief, boolean askContinued) {
-        StringBuilder sb = head(uid, name, status, elapsedMs);
-        flags(sb, status, stepId, startedAtMs, waitedMs);
-        preparing(sb, preparing, chars, brief);
-        payload(sb, args, result, subChat);
-        if (askContinued){ sb.append(",\"askContinued\":true"); }
+    public String toolCard(ToolCardSpec spec) {
+        StringBuilder sb = head(spec.uid(), spec.name(), spec.status(), spec.elapsedMs());
+        flags(sb, spec.status(), spec.stepId(), spec.startedAtMs(), spec.waitedMs());
+        preparing(sb, spec.preparing(), spec.chars(), spec.brief());
+        payload(sb, spec.args(), spec.result(), spec.subChat());
+        if (spec.askContinued()){ sb.append(",\"askContinued\":true"); }
         return sb.append("}").toString();
     }
 

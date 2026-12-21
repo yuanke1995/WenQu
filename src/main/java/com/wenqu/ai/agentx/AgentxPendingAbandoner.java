@@ -95,8 +95,9 @@ public class AgentxPendingAbandoner {
         recording.toolCall(name, status, args, elapsed, beganAt, charged, result);
         try {
             AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
-                    toolCardBuilder.toolCard(recording.uid, name, status, elapsed, beganAt, charged, args, result, null,
-                            recording.hooks.step().index()));
+                    toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(
+                            recording.uid, name, status, elapsed, beganAt, charged, args, result, null,
+                            recording.hooks.step().index())));
         } catch (RuntimeException gone) {
             log.info("[agentx] 待办终态帧没发出去（通道已收），落库那份仍在: session={} tool={}",
                     cmd.getSessionId(), name);
