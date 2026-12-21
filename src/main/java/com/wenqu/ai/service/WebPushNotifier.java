@@ -249,14 +249,26 @@ public class WebPushNotifier {
 
     // ==================== 发送 ====================
 
+    /** Web Push 消息包：类型/标题/正文/引用三元组/通知 id（push 与 payload 共用）。 */
+    public record PushMsg(String type, String title, String content, String refType,
+                           String refId, String refSub, String notifId) {
+    }
+
+
     /**
      * 一条站内通知落库后推给本人的所有设备（旁路：任何异常都只记日志）。
      *
      * <p>调用点只有一处（{@code NotificationService} 插入成功之后）。这里再判一次总闸与密钥，
      * 让「关掉就等于安静」这件事不依赖调用方的顺序。
      */
-    public void push(String uid, String type, String title, String content,
-                     String refType, String refId, String refSub, String notifId) {
+    public void push(String uid, PushMsg msg) {
+        String type = msg.type();
+        String title = msg.title();
+        String content = msg.content();
+        String refType = msg.refType();
+        String refId = msg.refId();
+        String refSub = msg.refSub();
+        String notifId = msg.notifId();
         if (!enabled() || uid == null || uid.isBlank()){ return; }
         if (keys() == null){ return; }
         // 取订阅与发送全放进投递线程：调用点是通知落库之后（问答收尾那一拍也可能在请求线程上），
@@ -272,7 +284,7 @@ public class WebPushNotifier {
                     return;
                 }
                 if (rows.isEmpty()){ return; }
-                String payload = payload(type, title, content, refType, refId, refSub, notifId);
+                String payload = payload(msg);
                 for (WebPushSubscription row : rows){ sendOne(row, payload, type); }
             });
         } catch (Exception e) {
@@ -288,9 +300,9 @@ public class WebPushNotifier {
         List<WebPushSubscription> rows = mapper.selectList(new LambdaQueryWrapper<WebPushSubscription>()
                 .eq(WebPushSubscription::getUid, uid));
         List<WebPushTestResultVo> out = new ArrayList<>();
-        String payload = payload("test", "问渠的测试推送",
+        String payload = payload(new PushMsg("test", "问渠的测试推送",
                 enabled() ? "看到这条，说明这台设备能收到通知了" : "平台开关未开启，这条来自手动测试",
-                null, null, null, "test-" + System.currentTimeMillis());
+                null, null, null, "test-" + System.currentTimeMillis()));
         for (WebPushSubscription row : rows) {
             try {
                 out.add(new WebPushTestResultVo(row.getUserAgent(), sendOne(row, payload, "test"), null));
@@ -359,8 +371,14 @@ public class WebPushNotifier {
      * 通知载荷。字段名与 Service Worker 里的读法一一对应（public/sw.js 的 push 事件）。
      * url 在这里算好：点通知时可能一个页面都没开，SW 没有前端路由可复用，只能自带落点。
      */
-    private String payload(String type, String title, String content,
-                           String refType, String refId, String refSub, String notifId) {
+    private String payload(PushMsg msg) {
+        String type = msg.type();
+        String title = msg.title();
+        String content = msg.content();
+        String refType = msg.refType();
+        String refId = msg.refId();
+        String refSub = msg.refSub();
+        String notifId = msg.notifId();
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("title", title == null || title.isBlank() ? "问渠" : title);
         p.put("body", content == null ? "" : cut(content, 200));

@@ -146,7 +146,8 @@ public class NotificationService {
             log.info("[NOTIFY] {} -> {} : {}", type, uid, title);
             // 推送挂在「真的多了一条」之后：上面三种提前 return（无归属/已静音/去重合并）都不推——
             // 同一件事反复弹系统级通知，比不弹更打扰人
-            webPush.push(uid, type, n.getTitle(), n.getContent(), refType, refId, refSub, n.getId());
+            webPush.push(uid, new WebPushNotifier.PushMsg(type, n.getTitle(), n.getContent(),
+                    refType, refId, refSub, n.getId()));
             // 邮件外发：同样只在「真的多了一条」后判规则（合并/静音的重复事件不再打扰）
             mailDispatch.dispatch(n);
         } catch (Exception e) {

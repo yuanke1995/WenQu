@@ -210,16 +210,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/EvalRunViews.java",
-  "line": 108,
-  "msg": "参数共： 14个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/EvalRunViews.java",
-  "line": 141,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/QaLogService.java",
   "line": 49,
   "msg": "参数共： 11个，最多：5个。"
@@ -301,7 +291,7 @@
  },
  {
   "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalRunService.java",
-  "line": 202,
+  "line": 203,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
