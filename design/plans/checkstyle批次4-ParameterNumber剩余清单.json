@@ -145,11 +145,6 @@
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/RetrievalGate.java",
-  "line": 44,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/BrowserTools.java",
   "line": 202,
   "msg": "参数共： 6个，最多：5个。"

@@ -6,6 +6,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalOverviewCtx;
 import com.wenqu.ai.vo.eval.EvalCaseCountsVo;
 import com.wenqu.ai.vo.eval.EvalCaseRowVo;
 import com.wenqu.ai.vo.eval.EvalIssueRowVo;
@@ -14,7 +15,6 @@ import com.wenqu.ai.vo.eval.EvalOverviewVo;
 import com.wenqu.ai.vo.eval.EvalResultRowVo;
 import com.wenqu.ai.vo.eval.EvalRunEntityVo;
 import com.wenqu.ai.vo.eval.EvalRunSummaryVo;
-import com.wenqu.ai.vo.eval.EvalScheduleVo;
 import com.wenqu.ai.vo.eval.EvalSetDetailVo;
 import com.wenqu.ai.vo.eval.EvalSetVo;
 import com.wenqu.ai.vo.eval.EvalTrendPointVo;
@@ -105,15 +105,10 @@ public final class EvalRunViews {
     }
 
     /** 总览视图。 */
-    public static EvalOverviewVo overview(EvalSetVo set, EvalSetDetailVo detail, String judgeModel,
-                                   Map<String, Object> lastAutoReport, String configFingerprint,
-                                   boolean paramsStale, EvalScheduleVo schedule,
-                                   EvalRunSummaryVo lastRun, EvalRunSummaryVo baselineRun,
-                                   List<EvalTrendPointVo> trend, EvalOverviewIssuesVo issues,
-                                   Map<String, Object> lastRunMetrics, Map<String, Object> gate,
-                                   Map<String, Object> runningRun) {
+    public static EvalOverviewVo overview(EvalOverviewCtx ctx) {
+        EvalSetDetailVo detail = ctx.detail();
         return new EvalOverviewVo.Full(
-                set,
+                ctx.set(),
                 detail.caseCount(),
                 detail.verifiedCount(),
                 detail.confirmedCount(),
@@ -123,27 +118,26 @@ public final class EvalRunViews {
                 detail.withExpectedCount(),
                 detail.staleExpected(),
                 detail.qualityScore(),
-                judgeModel,
-                lastAutoReport,
-                configFingerprint,
-                paramsStale,
-                schedule,
-                lastRun,
-                baselineRun,
-                trend,
-                issues,
-                lastRunMetrics,
-                gate,
-                runningRun);
+                ctx.judgeModel(),
+                ctx.lastAutoReport(),
+                ctx.configFingerprint(),
+                ctx.paramsStale(),
+                ctx.schedule(),
+                ctx.lastRun(),
+                ctx.baselineRun(),
+                ctx.trend(),
+                ctx.issues(),
+                ctx.lastRunMetrics(),
+                ctx.gate(),
+                ctx.runningRun());
     }
 
-    /** 无评估集时的总览（原实现提前返回，不含 gate/lastRunMetrics/runningRun）。 */
-    public static EvalOverviewVo emptyOverview(EvalSetDetailVo detail, String judgeModel,
-                                               Map<String, Object> lastAutoReport, String configFingerprint,
-                                               boolean paramsStale, EvalScheduleVo schedule) {
+    /** 无评估集时的总览（精简 OverviewCtx，不含 gate/lastRunMetrics/runningRun）。 */
+    public static EvalOverviewVo emptyOverview(EvalOverviewCtx ctx) {
+        EvalSetDetailVo detail = ctx.detail();
         return new EvalOverviewVo.Empty(null, detail.caseCount(), null, null, null, null, null, null, null,
-                detail.qualityScore(), judgeModel, lastAutoReport, configFingerprint, paramsStale, schedule,
-                null, null, List.of(), new EvalOverviewIssuesVo(List.of(), List.of(), List.of(), 0));
+                detail.qualityScore(), ctx.judgeModel(), ctx.lastAutoReport(), ctx.configFingerprint(),
+                ctx.paramsStale(), ctx.schedule(), null, null, List.of(), ctx.issues());
     }
 
     /** 总览待处理分类（各取前 10 条）。 */

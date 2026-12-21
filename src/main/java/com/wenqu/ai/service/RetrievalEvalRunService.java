@@ -12,6 +12,7 @@ import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.vo.eval.EvalOverviewCtx;
 import com.wenqu.ai.vo.eval.EvalBaselineVo;
 import com.wenqu.ai.vo.eval.EvalCancelVo;
 import com.wenqu.ai.vo.eval.EvalCaseCountsVo;
@@ -427,7 +428,8 @@ public class RetrievalEvalRunService {
                 configService.getDouble("eval.autoThresholdPct", 10.0));
 
         if (set == null) {
-            return EvalRunViews.emptyOverview(detail, judgeModel, auto, currentFingerprint, paramsStale, schedule);
+            return EvalRunViews.emptyOverview(new EvalOverviewCtx(
+                detail, judgeModel, auto, currentFingerprint, paramsStale, schedule));
         }
         List<RetrievalEvalRun> runs = runMapper.selectList(new LambdaQueryWrapper<RetrievalEvalRun>()
                 .eq(RetrievalEvalRun::getSetId, set.getId())
@@ -471,21 +473,14 @@ public class RetrievalEvalRunService {
         List<EvalCaseRowVo> rows = catalog.caseRows(caseEntities, lastMetrics);
         List<EvalCaseRowVo> stale = rows.stream().filter(r -> "stale".equals(r.quality())).toList();
         int unverified = (int) rows.stream().filter(r -> "unverified".equals(r.quality())).count();
-        return EvalRunViews.overview(
-                EvalRunViews.set(set),
-                detail,
-                judgeModel,
-                auto,
-                currentFingerprint,
-                paramsStale,
-                schedule,
+        return EvalRunViews.overview(new EvalOverviewCtx(
+                EvalRunViews.set(set), detail, judgeModel, auto, currentFingerprint, paramsStale, schedule,
                 last == null ? null : EvalRunViews.runSummary(last, null),
                 baseline == null ? null : EvalRunViews.runSummary(baseline, null),
-                trend,
-                EvalRunViews.issues(miss, low, stale, unverified),
+                trend, EvalRunViews.issues(miss, low, stale, unverified),
                 last == null ? Map.of() : EvalRunViews.parseObject(last.getMetricsJson()),
                 last == null ? null : EvalRunViews.gateOf(last),
-                last != null && "running".equals(last.getStatus()) ? runner.progress(last.getId()) : null);
+                last != null && "running".equals(last.getStatus()) ? runner.progress(last.getId()) : null));
     }
 
     // ==================== 导出 ====================
