@@ -153,8 +153,18 @@ public class HitlDecisionService {
      * <p>落库失败只警告不阻塞——卡片看不见时用户无法裁决，但那根线程仍会在超时后自己收尾；
      * 反过来若因为审计写不进就不等，用户侧表现是「工具莫名其妙跑了」，更糟。
      */
-    public WaitHandle<Boolean> openApproval(String approvalId, String sessionId, String userId, String turnId,
-                                            String toolName, String toolInput) {
+    /** 工具审批挂起载荷（openApproval 的入参包）。 */
+    public record ApprovalOpen(String approvalId, String sessionId, String userId, String turnId,
+                               String toolName, String toolInput) {
+    }
+
+    public WaitHandle<Boolean> openApproval(ApprovalOpen open) {
+        String approvalId = open.approvalId();
+        String sessionId = open.sessionId();
+        String userId = open.userId();
+        String turnId = open.turnId();
+        String toolName = open.toolName();
+        String toolInput = open.toolInput();
         CompletableFuture<Boolean> future = new CompletableFuture<>();
         try {
             ToolApproval rec = new ToolApproval();
@@ -185,17 +195,16 @@ public class HitlDecisionService {
      *
      * @param toolName 确认类填工具名；提问类填 {@code askUser}；计划卡填 {@code planApproval}
      */
-    public void recordFrameworkPending(String id, String sessionId, String userId, String turnId,
-                                       String toolName, String requestArgs) {
-        recordFrameworkPending(id, sessionId, userId, turnId, toolName, requestArgs, null, null);
+    /** 框架待办登记载荷：归属链（id/会话/用户/轮次/父链）+ 工具名与题面 + 「为什么问」。 */
+    public record FrameworkPending(String id, String sessionId, String userId, String turnId,
+                                   String toolName, String requestArgs,
+                                   String parentSessionId, String parentTurnId, String reason) {
     }
 
-    /** 带父链的版本（子助手分支）：父会话/父轮用于审批卡上翻后的恢复与通知。 */
-    public boolean recordFrameworkPending(String id, String sessionId, String userId, String turnId,
-                                          String toolName, String requestArgs,
-                                          String parentSessionId, String parentTurnId) {
-        return recordFrameworkPending(id, sessionId, userId, turnId, toolName, requestArgs,
-                parentSessionId, parentTurnId, "");
+    /** 框架待办登记（载荷见 {@link FrameworkPending}）。 */
+    public boolean recordFrameworkPending(FrameworkPending p) {
+        return recordFrameworkPending(p.id(), p.sessionId(), p.userId(), p.turnId(), p.toolName(),
+                p.requestArgs(), p.parentSessionId(), p.parentTurnId(), p.reason());
     }
 
     /**
@@ -994,8 +1003,18 @@ public class HitlDecisionService {
      * approved=false 为拒绝（整轮终止）；approved=true 时 plan 为用户（可能编辑过的）批准版计划，
      * 空串回落模型原稿。返回 false 表示裁决没能送达（记录不存在/非本人/已收尾/句柄随进程重启消失）。
      */
-    public boolean resolvePlanApproval(String planApprovalId, boolean approved, String plan, boolean revise,
-                                       boolean supersede, String uid) {
+    /** 计划卡裁决载荷：approved/revise/supersede 三开关 + 提交的正文与裁决人。 */
+    public record PlanDecisionInput(String planApprovalId, boolean approved, String plan, boolean revise,
+                                    boolean supersede, String uid) {
+    }
+
+    public boolean resolvePlanApproval(PlanDecisionInput d) {
+        String planApprovalId = d.planApprovalId();
+        boolean approved = d.approved();
+        String plan = d.plan();
+        boolean revise = d.revise();
+        boolean supersede = d.supersede();
+        String uid = d.uid();
         if (planApprovalId == null || planApprovalId.isBlank()){ return false; }
         ToolApproval rec = toolApprovalMapper.selectById(planApprovalId);
         if (rec == null || !"planApproval".equals(rec.getToolName())){ return false; }

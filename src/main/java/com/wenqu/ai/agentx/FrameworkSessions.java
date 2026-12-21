@@ -245,8 +245,9 @@ public class FrameworkSessions {
         ChatCommand cmd = req.cmd();
         String approvalParent = cmd.getRootSessionId() != null && !cmd.getRootSessionId().isBlank()
                 ? cmd.getRootSessionId() : cmd.getParentSessionId();
-        return hitl.recordFrameworkPending(req.requestId(), cmd.getSessionId(), cmd.getUserId(), req.turnId(),
-                req.toolName(), req.requestArgs(), approvalParent, cmd.getParentTurnId(), req.reason());
+        return hitl.recordFrameworkPending(new com.wenqu.ai.agent.hitl.HitlDecisionService.FrameworkPending(
+                req.requestId(), cmd.getSessionId(), cmd.getUserId(), req.turnId(),
+                req.toolName(), req.requestArgs(), approvalParent, cmd.getParentTurnId(), req.reason()));
     }
 
     /**

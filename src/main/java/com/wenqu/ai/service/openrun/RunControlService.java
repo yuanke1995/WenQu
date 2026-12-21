@@ -114,7 +114,8 @@ public class RunControlService {
                     : (supersede ? "supersede" : (revise ? "revise" : "reject"));
             ok = frameworkRespond(() -> frameworkSessions.respondPlanApproval(approvalId, approved, reason, outcome),
                     "plan", approvalId)
-                    || hitl.resolvePlanApproval(approvalId, approved, planText, revise, supersede, uid);
+                    || hitl.resolvePlanApproval(new HitlDecisionService.PlanDecisionInput(
+                            approvalId, approved, planText, revise, supersede, uid));
         } else {
             boolean approved = "approve".equals(decision);
             String reason = str(b.get("reason"));

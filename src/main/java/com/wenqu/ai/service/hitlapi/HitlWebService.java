@@ -180,8 +180,9 @@ public class HitlWebService {
                 verdict.frameworkReason(), verdict.frameworkOutcome())) {
             return ResultJson.ok(verdict.approved() ? "已批准" : "已退回");
         }
-        boolean ok = hitl.resolvePlanApproval(planApprovalId, verdict.approved(), verdict.plan(),
-                verdict.revise(), verdict.supersede(), RequestUser.uid());
+        boolean ok = hitl.resolvePlanApproval(new HitlDecisionService.PlanDecisionInput(
+                planApprovalId, verdict.approved(), verdict.plan(),
+                verdict.revise(), verdict.supersede(), RequestUser.uid()));
         if (!ok) {
             return ResultJson.error("计划已处理或已失效（可能已超时）");
         }
