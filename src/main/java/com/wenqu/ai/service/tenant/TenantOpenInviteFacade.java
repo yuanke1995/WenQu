@@ -4,6 +4,8 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TenantOpenInviteAcceptRequest;
 import com.wenqu.ai.dto.TenantOpenInviteCreateRequest;
 import com.wenqu.ai.service.TenantOpenInviteService;
+import com.wenqu.ai.service.TenantOpenInviteService.InviteAccept;
+import com.wenqu.ai.service.TenantOpenInviteService.InviteCreate;
 import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
 import com.wenqu.ai.vo.tenant.TenantOpenInviteAcceptVo;
 import com.wenqu.ai.vo.tenant.TenantOpenInvitePreviewVo;
@@ -29,14 +31,14 @@ public class TenantOpenInviteFacade {
     public ResultJson<TenantInviteLinkVo> create(TenantOpenInviteCreateRequest body,
                                                    HttpServletRequest request) {
         guard.requireSuper(request);
-        return ResultJson.ok(openInviteService.create(
+        return ResultJson.ok(openInviteService.create(new InviteCreate(
                 body == null ? null : body.getOrgName(),
                 body == null ? null : body.getDesiredId(),
                 body == null ? null : body.getContactName(),
                 body == null ? null : body.getContactEmail(),
                 body == null ? null : body.getNote(),
                 body == null ? null : body.getMaxUses(),
-                body == null ? null : body.getExpireDays()), "已生成开通邀请");
+                body == null ? null : body.getExpireDays())), "已生成开通邀请");
     }
 
     public ResultJson<List<TenantOpenInviteRowVo>> list(HttpServletRequest request) {
@@ -55,13 +57,13 @@ public class TenantOpenInviteFacade {
     }
 
     public ResultJson<TenantOpenInviteAcceptVo> accept(TenantOpenInviteAcceptRequest body, HttpServletRequest request) {
-        return ResultJson.ok(openInviteService.accept(
+        return ResultJson.ok(openInviteService.accept(new InviteAccept(
                 body == null ? null : body.getToken(),
                 body == null ? null : body.getOrgName(),
                 body == null ? null : body.getDesiredId(),
                 body == null ? null : body.getContactName(),
                 body == null ? null : body.getEmail(),
                 body == null ? null : body.getPassword(),
-                guard.clientIp(request)), "已开通");
+                guard.clientIp(request))), "已开通");
     }
 }

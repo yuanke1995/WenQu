@@ -46,9 +46,20 @@ public class TenantOpenInviteService {
     private final RateLimitService rateLimitService;
     private final com.wenqu.ai.service.NotificationService notificationService;
 
+    /** 开通邀请创建载荷：机构/期望标识/联系人/备注/次数/有效期。 */
+    public record InviteCreate(String orgName, String desiredId, String contactName,
+                               String contactEmail, String note, Integer maxUses, Integer expireDays) {
+    }
+
     /** 平台发邀请：返回明文 token 只在这一次 */
-    public TenantInviteLinkVo create(String orgName, String desiredId, String contactName,
-                                     String contactEmail, String note, Integer maxUses, Integer expireDays) {
+    public TenantInviteLinkVo create(InviteCreate req) {
+        String orgName = req.orgName();
+        String desiredId = req.desiredId();
+        String contactName = req.contactName();
+        String contactEmail = req.contactEmail();
+        String note = req.note();
+        Integer maxUses = req.maxUses();
+        Integer expireDays = req.expireDays();
         String email = contactEmail == null ? "" : contactEmail.trim();
         if (email.isBlank() || !EMAIL.matcher(email).matches()) {
             throw new BizException("要填一个有效的联系邮箱（客户凭它接受邀请）");
@@ -135,9 +146,20 @@ public class TenantOpenInviteService {
                 i.getExpiresAt() == null ? "" : i.getExpiresAt().toString());
     }
 
+    /** 接受开通邀请载荷：token/机构/期望标识/联系人/邮箱/密码/客户端 IP。 */
+    public record InviteAccept(String token, String orgName, String desiredId, String contactName,
+                               String email, String password, String clientIp) {
+    }
+
     /** 客户接受邀请：建租户 + 建首位管理员（密码由客户自设），并发送工作区凭据 */
-    public TenantOpenInviteAcceptVo accept(String token, String orgName, String desiredId, String contactName,
-                                           String email, String password, String clientIp) {
+    public TenantOpenInviteAcceptVo accept(InviteAccept req) {
+        String token = req.token();
+        String orgName = req.orgName();
+        String desiredId = req.desiredId();
+        String contactName = req.contactName();
+        String email = req.email();
+        String password = req.password();
+        String clientIp = req.clientIp();
         rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null
             || clientIp.isBlank() ? "unknown" : clientIp));
         TenantOpenInvite i = valid(token);

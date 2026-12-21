@@ -185,16 +185,6 @@
   "msg": "参数共： 11个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/WorkflowHttpFetcher.java",
-  "line": 32,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/WorkflowHttpFetcher.java",
-  "line": 62,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/ModelRegistryService.java",
   "line": 818,
   "msg": "参数共： 12个，最多：5个。"
