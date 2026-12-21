@@ -535,26 +535,6 @@
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
-  "line": 134,
-  "msg": "参数共： 9个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
-  "line": 193,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
-  "line": 203,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/RetrievalEvalGateService.java",
-  "line": 210,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/FollowUpQueryRewriter.java",
   "line": 123,
   "msg": "参数共： 6个，最多：5个。"

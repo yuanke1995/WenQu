@@ -90,8 +90,8 @@ public class ConnectivityProbeService {
         String g = group == null ? "" : group.trim().toLowerCase();
         try {
             return switch (g) {
-                case "chat" -> chatProbe("chat", baseUrl, apiKey, model, path, start);
-                case "vision" -> chatProbe("vision", baseUrl, apiKey, model, null, start);
+                case "chat" -> chatProbe(new ChatProbeReq("chat", baseUrl, apiKey, model, path, start));
+                case "vision" -> chatProbe(new ChatProbeReq("vision", baseUrl, apiKey, model, null, start));
                 case "embedding" -> embeddingProbe(baseUrl, apiKey, model, path, start);
                 case "rerank" -> rerankProbe(baseUrl, apiKey, model, start);
                 case "audio" -> audioProbe(baseUrl, apiKey, start);
@@ -113,8 +113,18 @@ public class ConnectivityProbeService {
      * <p>比 GET /models 更可靠——部分网关不实现 /models；且能顺带验证模型名与 Key 是否被接受。
      * <p>仅按表单显式值探测（供应商档案是唯一的网关来源）。
      */
-    private ProviderProbeVo chatProbe(String group, String baseUrl, String apiKey, String model,
-                                          String path, long start) {
+    /** 对话类探测请求包：供应商分组 + 网关坐标 + 模型与路径 + 计时起点。 */
+    private record ChatProbeReq(String group, String baseUrl, String apiKey, String model,
+                                String path, long start) {
+    }
+
+    private ProviderProbeVo chatProbe(ChatProbeReq r) {
+        String group = r.group();
+        String baseUrl = r.baseUrl();
+        String apiKey = r.apiKey();
+        String model = r.model();
+        String path = r.path();
+        long start = r.start();
         String base = nvl(baseUrl);
         String key = nvl(apiKey);
         String mdl = nvl(model);
@@ -312,11 +322,14 @@ public class ConnectivityProbeService {
         return switch (provider.toLowerCase()) {
             case "generic" -> genericSearchProbe(base, key, start);
             // Tavily / Bocha 均为 POST 搜索端点 + Bearer 鉴权，但响应结构不同（results vs data.webPages.value），故分开写
-            case "tavily" -> postSearchProbe(base.isBlank() ? DEFAULT_TAVILY_URL : base, key,
-                    Map.of("query", PROBE_QUERY, "max_results", 1, "search_depth", "basic"), start, "Tavily", false);
-            case "bocha" -> postSearchProbe(base.isBlank() ? DEFAULT_BOCHA_URL : base, key,
-                    Map.of("query", PROBE_QUERY, "count", 1, "summary", true, "freshness",
-                            "noLimit"), start, "Bocha", true);
+            case "tavily" -> postSearchProbe(new PostSearchReq(
+                    base.isBlank() ? DEFAULT_TAVILY_URL : base, key,
+                    Map.of("query", PROBE_QUERY, "max_results", 1, "search_depth", "basic"),
+                    start, "Tavily", false));
+            case "bocha" -> postSearchProbe(new PostSearchReq(
+                    base.isBlank() ? DEFAULT_BOCHA_URL : base, key,
+                    Map.of("query", PROBE_QUERY, "count", 1, "summary", true, "freshness", "noLimit"),
+                    start, "Bocha", true));
             // custom 的请求体模板/取数路径等读已保存配置（探测表单只带 地址/Key 两个覆盖值），
             // 直接委托运行时 provider，保证探测口径与真实搜索完全一致
             case "custom" -> customSearchProbe(base, key, start);
@@ -399,8 +412,18 @@ public class ConnectivityProbeService {
      * Tavily 是 {@code results}，Bocha 嵌套在 {@code data.webPages.value}——两者不同，
      * 统一按 results 判会把「Bocha 完全正常」误报成失败。
      */
-    private ProviderProbeVo postSearchProbe(String url, String key, Object body,
-                                                long start, String label, boolean bochaShape) {
+    /** POST 搜索探测请求包：地址/Key/请求体 + 计时/标签/响应形状。 */
+    private record PostSearchReq(String url, String key, Object body, long start,
+                                 String label, boolean bochaShape) {
+    }
+
+    private ProviderProbeVo postSearchProbe(PostSearchReq r) {
+        String url = r.url();
+        String key = r.key();
+        Object body = r.body();
+        long start = r.start();
+        String label = r.label();
+        boolean bochaShape = r.bochaShape();
         if (!isHttpUrl(url)){ return fail(start, "地址不合法（仅支持 http/https）：" + url); }
         if (key.isBlank()) {
             return fail(start, "服务 Key 为空（" + label + " 按 Bearer 鉴权，缺 Key 必然 401）");
@@ -462,15 +485,25 @@ public class ConnectivityProbeService {
     // ==================== HTTP 基础 ====================
 
     private ProviderProbeVo post(String url, String apiKey, Object body, long start, String what) {
-        return request(url, apiKey, what, start, true, body);
+        return request(new RequestSpec(url, apiKey, what, start, true, body));
     }
 
     private ProviderProbeVo get(String url, String apiKey, long start, String what) {
-        return request(url, apiKey, what, start, false, null);
+        return request(new RequestSpec(url, apiKey, what, start, false, null));
     }
 
-    private ProviderProbeVo request(String url, String apiKey, String what, long start,
-                                        boolean post, Object body) {
+    /** HTTP 探测请求包：地址/Key/用途 + 计时/方法/请求体。 */
+    private record RequestSpec(String url, String apiKey, String what, long start,
+                               boolean post, Object body) {
+    }
+
+    private ProviderProbeVo request(RequestSpec r) {
+        String url = r.url();
+        String apiKey = r.apiKey();
+        String what = r.what();
+        long start = r.start();
+        boolean post = r.post();
+        Object body = r.body();
         if (!isHttpUrl(url)){ return fail(start, "地址不合法（仅支持 http/https）：" + url); }
         boolean hasKey = apiKey != null && !apiKey.isBlank();
         try {
