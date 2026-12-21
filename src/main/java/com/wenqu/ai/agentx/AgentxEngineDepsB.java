@@ -1,0 +1,85 @@
+package com.wenqu.ai.agentx;
+
+import com.wenqu.ai.agent.context.CitationIntegrityService;
+import com.wenqu.ai.agent.subagent.SubAgentConsultService;
+import com.wenqu.ai.agent.tool.ToolRegistry;
+import com.wenqu.ai.service.OrgService;
+import com.wenqu.ai.service.ProjectFileService;
+import com.wenqu.ai.service.ProjectService;
+import com.wenqu.ai.service.ProjectTurnChangesService;
+import com.wenqu.ai.service.QaLogService;
+import com.wenqu.ai.service.UserConfigService;
+import com.wenqu.ai.skill.SkillStatsStore;
+import com.wenqu.ai.skill.WenquSkillRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.stereotype.Component;
+
+/**
+ * 框架引擎构造依赖（第二组）：咨询/引用、项目与技能、组织与用户配置。
+ */
+@Component
+@RequiredArgsConstructor
+public class AgentxEngineDepsB {
+
+    private final SubAgentConsultService consultService;
+    private final CitationIntegrityService citations;
+    private final RedisProperties redisProperties;
+    private final QaLogService qaLog;
+    private final ToolRegistry toolRegistry;
+    private final ProjectService projectService;
+    private final ProjectFileService projectFileService;
+    private final ProjectTurnChangesService turnChangeService;
+    private final WenquSkillRepository skillRepository;
+    private final SkillStatsStore skillStatsStore;
+    private final OrgService orgService;
+    private final UserConfigService userConfigService;
+
+    public SubAgentConsultService consultService() {
+        return consultService;
+    }
+
+    public CitationIntegrityService citations() {
+        return citations;
+    }
+
+    public RedisProperties redisProperties() {
+        return redisProperties;
+    }
+
+    public QaLogService qaLog() {
+        return qaLog;
+    }
+
+    public ToolRegistry toolRegistry() {
+        return toolRegistry;
+    }
+
+    public ProjectService projectService() {
+        return projectService;
+    }
+
+    public ProjectFileService projectFileService() {
+        return projectFileService;
+    }
+
+    public ProjectTurnChangesService turnChangeService() {
+        return turnChangeService;
+    }
+
+    public WenquSkillRepository skillRepository() {
+        return skillRepository;
+    }
+
+    public SkillStatsStore skillStatsStore() {
+        return skillStatsStore;
+    }
+
+    public OrgService orgService() {
+        return orgService;
+    }
+
+    public UserConfigService userConfigService() {
+        return userConfigService;
+    }
+}
