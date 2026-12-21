@@ -119,10 +119,14 @@ public class IdentityProviderService {
         return asPlatformIfSuper(() -> mapper.selectById(id));
     }
 
-    /** 新建：config 整块 RSA 加密入库 */
-    public IdentityProvider create(String type, String name, Integer enabled, String defaultRole,
+    /** 认证源资料变更包：名称/启用/默认角色与部门/自动建号/排序/配置/归属。 */
+    public record ProviderMutation(String name, Integer enabled, String defaultRole,
                                    String defaultDepartment, Integer autoCreateUser, Integer sortOrder,
                                    Map<String, Object> config, String tenantId) {
+    }
+
+    /** 新建：config 整块 RSA 加密入库 */
+    public IdentityProvider create(String type, ProviderMutation m) {
         if (!Set.of("oidc", "saml", "scim", "ldap").contains(type)) {
             throw new BizException("不支持的认证源类型: " + type);
         }
@@ -130,25 +134,23 @@ public class IdentityProviderService {
         p.setId(UUID.randomUUID().toString());
         p.setType(type);
         // 显式带归属：插入时拦截器不再补第二份 tenant_id（判据见 WenquTenantLineHandler.ignoreInsert）
-        p.setTenantId(tenantService.requireAssignable(tenantId, null));
-        applyFields(p, name, enabled, defaultRole, defaultDepartment, autoCreateUser, sortOrder, config, null);
+        p.setTenantId(tenantService.requireAssignable(m.tenantId(), null));
+        applyFields(p, m, null);
         mapper.insert(p);
-        audit.record("[AUDIT] 新建认证源 type={} id={} name={} 租户={}", type, p.getId(), name, p.getTenantId());
+        audit.record("[AUDIT] 新建认证源 type={} id={} name={} 租户={}", type, p.getId(), p.getName(), p.getTenantId());
         return p;
     }
 
     /** 编辑：config 里掩码值保留原值（不覆盖已存敏感字段）；tenantId 留空＝归属不动 */
-    public IdentityProvider update(String id, String name, Integer enabled, String defaultRole,
-                                   String defaultDepartment, Integer autoCreateUser, Integer sortOrder,
-                                   Map<String, Object> config, String tenantId) {
+    public IdentityProvider update(String id, ProviderMutation m) {
         return asPlatformIfSuper(() -> {
             IdentityProvider p = mapper.selectById(id);
             if (p == null){ throw new BizException("认证源不存在"); }
             String owner = p.getTenantId() == null || p.getTenantId().isBlank()
                     ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : p.getTenantId();
-            String target = tenantId == null || tenantId.isBlank()
-                    ? owner : tenantService.requireAssignable(tenantId, owner);
-            applyFields(p, name, enabled, defaultRole, defaultDepartment, autoCreateUser, sortOrder, config,
+            String target = m.tenantId() == null || m.tenantId().isBlank()
+                    ? owner : tenantService.requireAssignable(m.tenantId(), owner);
+            applyFields(p, m,
                     p.getConfig());
             p.setTenantId(target);
             mapper.updateById(p);
@@ -185,9 +187,14 @@ public class IdentityProviderService {
         audit.record("[AUDIT] 删除认证源 id={} name={}", id, p.getName());
     }
 
-    private void applyFields(IdentityProvider p, String name, Integer enabled, String defaultRole,
-                             String defaultDepartment, Integer autoCreateUser, Integer sortOrder,
-                             Map<String, Object> config, String oldRawConfig) {
+    private void applyFields(IdentityProvider p, ProviderMutation m, String oldRawConfig) {
+        String name = m.name();
+        Integer enabled = m.enabled();
+        String defaultRole = m.defaultRole();
+        String defaultDepartment = m.defaultDepartment();
+        Integer autoCreateUser = m.autoCreateUser();
+        Integer sortOrder = m.sortOrder();
+        Map<String, Object> config = m.config();
         if (name != null && !name.isBlank()){ p.setName(name.trim()); }
         if (enabled != null){ p.setEnabled(enabled); }
         if (defaultRole != null){ p.setDefaultRole(defaultRole.isBlank() ? null : defaultRole.trim().toLowerCase()); }

@@ -310,21 +310,6 @@
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
-  "line": 116,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
-  "line": 402,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/ConnectivityProbeService.java",
-  "line": 472,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/ToolAssemblyService.java",
   "line": 63,
   "msg": "参数共： 6个，最多：5个。"

@@ -11,6 +11,7 @@ import com.wenqu.ai.model.SyncJobLog;
 import com.wenqu.ai.service.DirectorySyncService;
 import com.wenqu.ai.service.IdentityMappingService;
 import com.wenqu.ai.service.IdentityProviderService;
+import com.wenqu.ai.service.IdentityProviderService.ProviderMutation;
 import com.wenqu.ai.service.LdapDirectoryService;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.org.IdentityMappingVo;
@@ -39,28 +40,13 @@ public class IdentityAdminWebService {
     }
 
     public ResultJson<IdentityProviderVo> create(IdentityProviderRequest body) {
+        ProviderMutation m = mutationOf(body);
         return ResultJson.ok(providerService.toView(providerService.create(
-                str(body == null ? null : body.getType()),
-                str(body == null ? null : body.getName()),
-                intOrNull(body == null ? null : body.getEnabled()),
-                str(body == null ? null : body.getDefaultRole()),
-                str(body == null ? null : body.getDefaultDepartment()),
-                intOrNull(body == null ? null : body.getAutoCreateUser()),
-                intOrNull(body == null ? null : body.getSortOrder()),
-                mapOf(body == null ? null : body.getConfig()),
-                str(body == null ? null : body.getTenantId()))), "已创建");
+                str(body == null ? null : body.getType()), m)), "已创建");
     }
 
     public ResultJson<IdentityProviderVo> update(String id, IdentityProviderRequest body) {
-        return ResultJson.ok(providerService.toView(providerService.update(
-                id, str(body == null ? null : body.getName()),
-                intOrNull(body == null ? null : body.getEnabled()),
-                str(body == null ? null : body.getDefaultRole()),
-                str(body == null ? null : body.getDefaultDepartment()),
-                intOrNull(body == null ? null : body.getAutoCreateUser()),
-                intOrNull(body == null ? null : body.getSortOrder()),
-                mapOf(body == null ? null : body.getConfig()),
-                str(body == null ? null : body.getTenantId()))), "已保存");
+        return ResultJson.ok(providerService.toView(providerService.update(id, mutationOf(body))), "已保存");
     }
 
     public ResultJson<String> delete(String id) {
@@ -148,4 +134,18 @@ public class IdentityAdminWebService {
     private static Map<String, Object> mapOf(Object v) {
         return v instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
     }
+
+    /** 把请求体归一成认证源变更包（null 请求体也走默认口径）。 */
+    private static ProviderMutation mutationOf(IdentityProviderRequest body) {
+        return new ProviderMutation(
+                str(body == null ? null : body.getName()),
+                intOrNull(body == null ? null : body.getEnabled()),
+                str(body == null ? null : body.getDefaultRole()),
+                str(body == null ? null : body.getDefaultDepartment()),
+                intOrNull(body == null ? null : body.getAutoCreateUser()),
+                intOrNull(body == null ? null : body.getSortOrder()),
+                mapOf(body == null ? null : body.getConfig()),
+                str(body == null ? null : body.getTenantId()));
+    }
+
 }
