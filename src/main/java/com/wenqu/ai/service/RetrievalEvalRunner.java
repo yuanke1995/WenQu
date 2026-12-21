@@ -1,6 +1,5 @@
 package com.wenqu.ai.service;
 
-import com.wenqu.ai.model.User;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
 import com.wenqu.ai.mapper.UserMapper;
@@ -97,7 +96,7 @@ public class RetrievalEvalRunner {
                 // ==================== 执行 ====================
                 long start = System.currentTimeMillis();
                 String uid = ctx.uid;
-                User u = userMapper.selectById(uid);
+                var u = userMapper.selectById(uid);
                 String dept = u == null ? null : u.getDepartmentId();
                 String role = u == null ? "user" : userRoleService.primaryRole(uid);
                 Map<String, RetrievalEvalCase> caseById = new HashMap<>();

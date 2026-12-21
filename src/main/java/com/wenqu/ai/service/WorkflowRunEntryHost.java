@@ -86,9 +86,7 @@ final class WorkflowRunEntryHost implements WorkflowRunEntryService.Host {
 
     @Override
     public WorkflowRun newRun(WorkflowRunEntryService.NewRunSpec spec) {
-        return assembler.newRun(new WorkflowRunAssembler.NewRunCmd(
-                spec.row(), spec.dslText(), spec.triggerType(), spec.triggeredBy(),
-                spec.apiKeyId(), spec.version(), spec.dslSource(), spec.inputs()));
+        return assembler.newRun(spec.toCmd());
     }
 
     @Override
@@ -119,9 +117,6 @@ final class WorkflowRunEntryHost implements WorkflowRunEntryService.Host {
 
     @Override
     public WorkflowRun execute(WorkflowRunEntryService.ExecuteSpec spec) {
-        return executor.execute(new WorkflowRunExecutor.RunCmd(
-                spec.row(), spec.dslText(), spec.triggerType(), spec.triggeredBy(),
-                spec.apiKeyId(), spec.version(), spec.dslSource(), spec.inputs(),
-                spec.tokenSink(), spec.imageSink(), spec.p(), spec.wfDepth()));
+        return executor.execute(spec.toCmd());
     }
 }

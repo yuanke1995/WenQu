@@ -74,6 +74,10 @@ final class WorkflowRunEntryService {
     /** 建 run 记录的输入。 */
     record NewRunSpec(Workflow row, String dslText, String triggerType, String triggeredBy,
                       String apiKeyId, Integer version, String dslSource, Map<String, Object> inputs) {
+        WorkflowRunAssembler.NewRunCmd toCmd() {
+            return new WorkflowRunAssembler.NewRunCmd(row, dslText, triggerType, triggeredBy,
+                    apiKeyId, version, dslSource, inputs);
+        }
     }
 
     /** 同步执行的输入。 */
@@ -81,6 +85,10 @@ final class WorkflowRunEntryService {
                        String apiKeyId, Integer version, String dslSource,
                        Map<String, Object> inputs, Consumer<String> tokenSink,
                        Consumer<List<String>> imageSink, WorkflowService.Principal p, int wfDepth) {
+        WorkflowRunExecutor.RunCmd toCmd() {
+            return new WorkflowRunExecutor.RunCmd(row, dslText, triggerType, triggeredBy,
+                    apiKeyId, version, dslSource, inputs, tokenSink, imageSink, p, wfDepth);
+        }
     }
 
     /** 智能体对话触发的输入。 */

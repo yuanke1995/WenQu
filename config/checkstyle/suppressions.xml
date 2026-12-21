@@ -13,112 +13,13 @@
   2. 已修复的文件必须从名单里删掉对应条目，不许留僵尸白名单。
   3. 每次重构批次结束，重跑 mvn verify 并收紧名单。
 
-  统计口径（2026-12-21 实测，共 1660 个 Java 文件）：
-    - 行宽/格式类（NeedBraces 5862、LineLength 522）属存量风格债，一次性格式化可清
-    - 复杂度/解耦类（MethodLength 60、CyclomaticComplexity 139、ClassFanOutComplexity 109、
-      NPathComplexity 315）需要按模块逐个重构，见重构批次记录
+  现状（2026-12-21）：
+    - 文件级复杂度/解耦豁免、全局格式类豁免、ParameterNumber、ClassDataAbstractionCoupling、
+      FullyQualifiedFieldType 已全部清零并删除；
+    - 仅保留 @Tool 工具方法蛇形命名（刻意约定）的两个文件级豁免。
   ==========================================================================
 -->
 <suppressions>
-
-    <!--
-      ===== 一、规则级豁免：只对「已知会大量误报」的检查整体关闭 =====
-      AvoidStarImport / ImportOrder 在本仓库的 Spring 聚合 import 场景下噪声远大于收益。
-    -->
-
-<!-- 三、存量复杂度/解耦债务（164 个文件）：清单由 checkstyle 实测生成（target/checkstyle-result.xml），不是手估。
-     这些是本仓库最该重构的地方；每拆完一个就删掉它那一行，删到空为止。 -->
-
-    <!-- agent/chat -->
-
-    <!-- agent/context -->
-
-    <!-- agent/goal -->
-
-    <!-- agent/hitl -->
-
-    <!-- agent/plan -->
-
-    <!-- agent/runcode -->
-
-    <!-- agent/subagent -->
-
-    <!-- agent/tool -->
-
-    <!-- agent/tool/provider -->
-
-    <!-- agentx -->
-    <!--
-      引擎构造器：40+ 协作类的装配点，36 个参数、103 行、类体引用 157 个类型。
-      FileLength 已达标（1173 ≤ 1200，本条不再豁免文件长度）；CyclomaticComplexity / NPath
-      本来就没超，也未豁免。仅豁免装配点固有的三项：
-        · MethodLength / ExecutableStatementCount —— 36 个 final 字段只能在构造器里赋值
-          （Java 语言限制，抽成私有方法会编译失败），语句数因此降不下来；
-        · ClassFanOutComplexity —— 按类统计引用类型数，装配点天然引用全部协作类。
-      彻底解法是引入「装配配置类」并把 AgentxConfiguration 的调用面改掉，
-      属独立工程且动主链路，需配实机验证。拆完即可删除本条。
-    -->
-
-    <!-- agentx/team -->
-
-    <!-- agentx/turn -->
-
-    <!-- config -->
-
-    <!-- executor -->
-
-    <!-- memory -->
-
-    <!-- openapi -->
-
-    <!-- parser -->
-
-    <!-- parser/ocr -->
-
-    <!-- sandbox -->
-
-    <!-- schedule -->
-
-    <!-- service -->
-
-    <!-- service/httptool -->
-
-    <!-- service/openapi -->
-
-    <!-- service/openrun -->
-
-    <!-- service/webhook -->
-
-    <!-- service/websearch -->
-
-    <!-- service/workflowtool -->
-
-    <!-- skill -->
-
-    <!-- ssh -->
-
-    <!-- startup -->
-
-    <!-- util -->
-
-    <!-- 三、全局豁免：仅剩 2 条（批次4 待清）。
-         其余 15 条全局豁免已在 2026-12-21 的批次 1~3 全量清零并删除（A 桶 import 类、C 桶命名与异常类、
-         B 桶 EmptyLineSeparator/OneStatementPerLine/WhitespaceAround/NeedBraces/LineLength）。
-         按文件豁免（复杂度债、@Tool 蛇形命名、FullyQualifiedFieldType）见上文各区。 -->
-
-    <!-- 文件末尾空行 / 行宽：存量风格债，用 IDE 一次格式化即可清除，清完后删掉这两行即为开启。
-         行尾空白已清空存量（5 行，2026-11）并从全局豁免中撤出，现在对全部文件生效。 -->
-
-    <!-- 缺花括号（阿里规约要求 if/for 必须带花括号）：存量 5862 处，
-     IDE "Add missing braces" 可批量修复，修复后删除本行。 -->
-
-    <!-- 其它存量格式类 -->
-
-    <!-- 未使用 import / 方法参数过多 / 语句数：存量债务，随重构逐步清除 -->
-    <suppress checks="ParameterNumber"/>
-    <suppress checks="ClassDataAbstractionCoupling"/>
-
-
 
     <!-- method 名：@Tool 工具方法的蛇形命名是刻意约定（方法名即模型调用面，与 wenqu_tools 脚本模块
          的工具名对齐；OpenAiCompatToolCallsTest / streamReducer 等前后端测试锁了这些名字）。

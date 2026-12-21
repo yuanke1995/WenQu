@@ -40,20 +40,12 @@ public class ChatRejectionRecorder {
         this.runtime = runtime;
     }
 
-    /** 被挡下的一轮：下发通道、命令、会话/用户、轮次标识与错误文案。 */
-    record RejectedTurn(SseEmitter emitter, ChatCommand cmd, String sessionId, String userId,
-                        String turnId, String message) {
-    }
-
     /** 错误帧下发 + 提问落库 + 消息行失败原因收尾（这一轮不发起就收束）。 */
-    void rejectTurn(RejectedTurn rejected) {
-        SseEmitter emitter = rejected.emitter();
-        ChatCommand cmd = rejected.cmd();
-        String sessionId = rejected.sessionId();
-        String userId = rejected.userId();
-        String message = rejected.message();
-        final String tid = rejected.turnId() == null || rejected.turnId().isBlank()
-                ? UUID.randomUUID().toString().replace("-", "") : rejected.turnId();
+    void rejectTurn(SseEmitter emitter, ChatCommand cmd, String turnId, String message) {
+        String sessionId = cmd.getSessionId();
+        String userId = cmd.getUserId();
+        final String tid = turnId == null || turnId.isBlank()
+                ? UUID.randomUUID().toString().replace("-", "") : turnId;
         appendRejectedQuestion(cmd, sessionId, tid);
         log.warn("[FAIL-LOUD] 本轮不发起: session={} turn={} {}", sessionId, tid, message);
         runtime.sendSseEvent(new ChatRunRuntime.SseEvent(

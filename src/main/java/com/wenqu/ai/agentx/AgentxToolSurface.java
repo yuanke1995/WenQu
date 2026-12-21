@@ -148,7 +148,7 @@ final class AgentxToolSurface {
         var cmd = spec.cmd();
         var policy = spec.policy();
         var registeredNames = spec.registeredNames();
-        var mc = toolAssembly.mountContext(new com.wenqu.ai.service.ToolAssemblyService.MountRequest(
+        var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
                 agent, cmd.getUserId(), cmd.isGuestMode(), cmd.branchTurn(), cmd.getWfDepth(),
                 (code, message) -> {}, policy, cmd.getGuestMcpServers(), true));
         Set<String> allow = new LinkedHashSet<>();

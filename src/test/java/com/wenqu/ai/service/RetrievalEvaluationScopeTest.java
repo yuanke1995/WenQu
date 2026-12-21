@@ -47,8 +47,10 @@ class RetrievalEvaluationScopeTest {
                 new RetrievalEvaluationService.EvalCase("c1", "普通问题", List.of("k1"), ""),
                 new RetrievalEvaluationService.EvalCase("c2", "复杂问题", List.of("k2"), ""));
 
-        service.runGroup(normal, cases, List.of(5), Set.of(), List.of(), null, null, List.of("kb_hr"));
-        service.runGroup(multi, cases, List.of(5), Set.of(), List.of(), null, null, List.of("kb_hr"));
+        service.runGroup(new RetrievalEvaluationService.GroupRunRequest(normal, cases, List.of(5),
+                Set.of(), List.of(), null, null, List.of("kb_hr")));
+        service.runGroup(new RetrievalEvaluationService.GroupRunRequest(multi, cases, List.of(5),
+                Set.of(), List.of(), null, null, List.of("kb_hr")));
 
         assertEquals(List.of("普通问题", "复杂问题", "子问题", "子问题"), recorder.queries);
         recorder.scopedCalls.forEach(scope -> assertEquals(List.of("kb_hr"), List.copyOf(scope)));

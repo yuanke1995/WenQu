@@ -59,7 +59,7 @@ class ProjectItemServiceTest {
         item.setProjectId("p");
         when(mapper.selectById("i1")).thenReturn(item);
 
-        assertThatThrownBy(() -> service.update("u", "p", "i1", null, null, "finished", null))
+        assertThatThrownBy(() -> service.update("u", "p", "i1", new ProjectItemService.UpdateCmd(null, null, "finished", null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

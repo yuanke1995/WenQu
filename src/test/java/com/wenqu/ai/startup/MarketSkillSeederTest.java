@@ -27,14 +27,21 @@ class MarketSkillSeederTest {
 
         seeder.run(new DefaultApplicationArguments());
 
-        verify(market).seedOfficialSkill(eq("step-by-step-answering"), eq("操作步骤回答规范"),
-                anyString(), anyString(), eq("1.0.0"), any(byte[].class));
-        verify(market).seedOfficialSkill(eq("multi-source-crosscheck"), eq("多来源交叉核对"),
-                anyString(), anyString(), eq("1.0.0"), any(byte[].class));
-        verify(market).seedOfficialSkill(eq("web-search-usage"), eq("联网搜索使用规范"),
-                anyString(), anyString(), eq("1.0.0"), any(byte[].class));
-        verify(market, times(3)).seedOfficialSkill(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(byte[].class));
+        org.mockito.ArgumentCaptor<MarketOfficialSeeder.SkillSeed> cap =
+                org.mockito.ArgumentCaptor.forClass(MarketOfficialSeeder.SkillSeed.class);
+        verify(market, times(3)).seedOfficialSkill(cap.capture());
+        assertThat(cap.getAllValues())
+                .extracting(MarketOfficialSeeder.SkillSeed::key,
+                        MarketOfficialSeeder.SkillSeed::name, MarketOfficialSeeder.SkillSeed::version)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("step-by-step-answering", "操作步骤回答规范", "1.0.0"),
+                        org.assertj.core.groups.Tuple.tuple("multi-source-crosscheck", "多来源交叉核对", "1.0.0"),
+                        org.assertj.core.groups.Tuple.tuple("web-search-usage", "联网搜索使用规范", "1.0.0"));
+        assertThat(cap.getAllValues()).allSatisfy(seed -> {
+            assertThat(seed.summary()).isNotBlank();
+            assertThat(seed.description()).isNotBlank();
+            assertThat(seed.zipBytes()).isNotEmpty();
+        });
     }
 
     @Test

@@ -79,9 +79,9 @@ public class ChatTurnRunner {
         // 等它真正退出再抢锁——不是并发跑两轮，也不是把用户的话直接拒掉。
         boolean preempted = goalService.preemptForUserTurn(sessionId, userId);
         if (!beginTurnYielding(sessionId, preempted)) {
-            rejectionRecorder.rejectTurn(new ChatRejectionRecorder.RejectedTurn(emitter, cmd, sessionId, userId,
-                    null, preempted ? "目标轮正在让位，请稍后重发这条消息"
-                              : "该会话上一轮还在回答中，请等回答结束或先停止本轮，再发送新消息"));
+            rejectionRecorder.rejectTurn(emitter, cmd, null,
+                    preempted ? "目标轮正在让位，请稍后重发这条消息"
+                              : "该会话上一轮还在回答中，请等回答结束或先停止本轮，再发送新消息");
             return;
         }
         // 本轮身份在这一刻起可用（早于流状态构造）：账本的每条事件都挂得到同一个 turnId
@@ -191,8 +191,8 @@ public class ChatTurnRunner {
         // L7 fail-loud：繁忙拒绝时告知当前队列长度（用户可感知拥堵程度）
         int queued = pipeline.queueSize();
         log.warn("[FAIL-LOUD] 问答流水线繁忙，拒绝请求（排队 {}）: session={}", queued, sessionId);
-        rejectionRecorder.rejectTurn(new ChatRejectionRecorder.RejectedTurn(emitter, cmd, sessionId, userId,
-                turnId, "系统繁忙（当前排队 " + queued + " 个请求），请稍后重试"));
+        rejectionRecorder.rejectTurn(emitter, cmd, turnId,
+                "系统繁忙（当前排队 " + queued + " 个请求），请稍后重试");
     }
 
     /** 流水线线程上的整轮执行：装载身份/覆盖 → 跑引擎 → 收尾清理。 */
