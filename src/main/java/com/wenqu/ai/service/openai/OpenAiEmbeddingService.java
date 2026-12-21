@@ -228,7 +228,7 @@ public class OpenAiEmbeddingService {
     /** 计量：网关 usage 优先（真实值），缺失时按 BPE 估算兜底（estimated 标记非真实值）。 */
     private long recordUsage(String uid, String apiKeyId, String modelCanonical,
                              EmbeddingResponse resp, long estimatedTokens) {
-        UsageAttr.Attr attr = UsageAttr.of(uid, null, null, "embedding", apiKeyId);
+        UsageAttr.Attr attr = new UsageAttr.Attr(uid, null, null, "embedding", apiKeyId);
         Usage usage = resp.getMetadata() == null ? null : resp.getMetadata().getUsage();
         long realPrompt = usage == null || usage.getPromptTokens() == null ? 0 : usage.getPromptTokens();
         if (realPrompt > 0) {

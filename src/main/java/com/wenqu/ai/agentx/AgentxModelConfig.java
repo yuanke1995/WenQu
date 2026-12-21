@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import com.wenqu.ai.util.UsageAttr;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.ConfigService;
 import com.wenqu.ai.service.ModelRegistryService;
@@ -175,7 +176,7 @@ public class AgentxModelConfig {
     io.agentscope.harness.agent.memory.MemoryConfig memoryConfig(
             ChatCommand cmd, io.agentscope.core.model.Model auxModel, String modelRef) {
         io.agentscope.core.model.Model memoryModel = new MeteredModel(auxModel, usageLedger,
-                com.wenqu.ai.util.UsageAttr.of(cmd.getUserId(), cmd.getSessionId(), null, "memory",
+                new UsageAttr.Attr(cmd.getUserId(), cmd.getSessionId(), null, "memory",
                         null, cmd.getShareId()), modelRef);
         int maxMdTokens = Math.max(500, ConfigDefaults.MEMORY_MAX_MD_TOKENS);
         int minutes = ConfigDefaults.MEMORY_FLUSH_THROTTLE_MINUTES;
@@ -221,7 +222,7 @@ public class AgentxModelConfig {
     io.agentscope.harness.agent.memory.compaction.CompactionConfig compactionConfig(
             ChatCommand cmd, io.agentscope.core.model.Model auxModel, String modelRef) {
         io.agentscope.core.model.Model compressModel = new MeteredModel(auxModel, usageLedger,
-                com.wenqu.ai.util.UsageAttr.of(cmd.getUserId(), cmd.getSessionId(), null, "compress",
+                new UsageAttr.Attr(cmd.getUserId(), cmd.getSessionId(), null, "compress",
                         null, cmd.getShareId()),
                 modelRef);
         io.agentscope.harness.agent.memory.compaction.CompactionConfig.Builder b =

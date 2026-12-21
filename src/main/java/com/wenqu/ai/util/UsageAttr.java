@@ -79,19 +79,4 @@ public final class UsageAttr {
         return current();
     }
 
-    /** 建 frontier 用：顺序取值（无则为 null），便于快速构造 Attr */
-    public static Attr of(String uid, String sessionId, String messageId, String kind) {
-        return new Attr(uid, sessionId, messageId, kind);
-    }
-
-    /** 带 API Key 归属的构造（OpenAI 兼容端点用） */
-    public static Attr of(String uid, String sessionId, String messageId, String kind, String apiKeyId) {
-        return new Attr(uid, sessionId, messageId, kind, apiKeyId, null);
-    }
-
-    /** 游客分享轮次：带 shareId 的归属（台账据此按分享聚合 token 用量） */
-    public static Attr of(String uid, String sessionId, String messageId, String kind,
-                          String apiKeyId, String shareId) {
-        return new Attr(uid, sessionId, messageId, kind, apiKeyId, shareId);
-    }
 }

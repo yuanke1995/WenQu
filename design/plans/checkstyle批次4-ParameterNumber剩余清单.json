@@ -30,11 +30,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/util/AuthCrypto.java",
-  "line": 99,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/mapper/AuditEventMapper.java",
   "line": 58,
   "msg": "参数共： 9个，最多：5个。"

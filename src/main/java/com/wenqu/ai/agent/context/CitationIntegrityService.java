@@ -194,7 +194,7 @@ public class CitationIntegrityService {
         if (!sources.isEmpty()) {
             // 用量归属：judge 派发到线程池执行（带硬超时），收尾回调线程的 ThreadLocal 身份
             // 两边都看不见——attr 显式带上，由 askJudge 在工作线程里 hold
-            UsageAttr.Attr attr = UsageAttr.of(ctx.userId(), ctx.sessionId(), null, "citecheck");
+            UsageAttr.Attr attr = new UsageAttr.Attr(ctx.userId(), ctx.sessionId(), null, "citecheck");
             try {
                 long citeT0 = System.currentTimeMillis();
                 CheckResult cr = consistencyCheck(answer, sources, ctx, attr);

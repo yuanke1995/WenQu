@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import com.wenqu.ai.util.UsageAttr;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.ModelRegistryService;
 import com.wenqu.ai.service.UsageLedgerService;
@@ -51,7 +52,7 @@ public class AgentxModelFactory {
                 .generateOptions(modelConfig.auxGenerateOptions(cmd, hooks.modelRef()))
                 .build();
         io.agentscope.core.model.Model chatModel = new MeteredModel(baseModel, usageLedger,
-                com.wenqu.ai.util.UsageAttr.of(cmd.getUserId(), cmd.getSessionId(), null,
+                new UsageAttr.Attr(cmd.getUserId(), cmd.getSessionId(), null,
                         cmd.branchTurn() ? "subagent" : "chat", cmd.getApiKeyId(), cmd.getShareId()), hooks.modelRef());
         // 主链那份包装器登记到会话表：它是本轮「断流」计数的唯一来源（实例跨轮复用，收尾读差值）
         sessions.noteChatModel(sessions.key(cmd), (MeteredModel) chatModel);

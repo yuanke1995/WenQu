@@ -141,7 +141,7 @@ public class FollowUpQueryRewriter {
         } else {
             opts.maxTokens(80);
         }
-        UsageAttr.Attr attr = UsageAttr.of(uid, sessionId, null, "rewrite");
+        UsageAttr.Attr attr = new UsageAttr.Attr(uid, sessionId, null, "rewrite");
         Future<String> future = ThreadPoolManager.submit(() -> {
             UsageAttr.hold(attr);
             try {

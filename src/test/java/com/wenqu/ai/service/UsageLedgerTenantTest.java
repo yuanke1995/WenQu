@@ -44,7 +44,7 @@ class UsageLedgerTenantTest {
         assertThat(TenantContext.resolveFor("team-a-user")).isEqualTo("team-a");
 
         new UsageLedgerService(mapper).recordFramework(
-                UsageAttr.of("team-a-user", null, null, "chat"), "model-x", 10, 5, 0);
+                new UsageAttr.Attr("team-a-user", null, null, "chat"), "model-x", 10, 5, 0);
 
         ArgumentCaptor<UsageLog> captor = ArgumentCaptor.forClass(UsageLog.class);
         verify(mapper).insert(captor.capture());
@@ -61,7 +61,7 @@ class UsageLedgerTenantTest {
         TenantContext.bind("team-b");
 
         new UsageLedgerService(mapper).recordFramework(
-                UsageAttr.of("team-a-user", null, null, "chat"), "model-x", 1, 1, 0);
+                new UsageAttr.Attr("team-a-user", null, null, "chat"), "model-x", 1, 1, 0);
 
         ArgumentCaptor<UsageLog> captor = ArgumentCaptor.forClass(UsageLog.class);
         verify(mapper).insert(captor.capture());
