@@ -39,6 +39,7 @@ class BuiltinScopeCrossTenantTest {
         when(kbService.defaultId("yuki")).thenReturn("default-kb");
         com.wenqu.ai.model.KnowledgeBase manual = new com.wenqu.ai.model.KnowledgeBase();
         manual.setId("manual-kb");
+        manual.setEmbeddingRef("p/emb");
         when(kbService.builtinKb()).thenReturn(manual);
 
         AtomicBoolean platformAtDocIds = new AtomicBoolean(false);
@@ -59,5 +60,23 @@ class BuiltinScopeCrossTenantTest {
                 .isTrue();
         assertThat(TenantContext.inPlatformView()).isFalse();
         assertThat(TenantContext.current()).isEqualTo("wenqu-ai");
+    }
+
+    @Test
+    void unsyncedOfficialShellExcludedFromBuiltinScope() {
+        KnowledgeBaseService kbService = mock(KnowledgeBaseService.class);
+        when(kbService.defaultId("yuki")).thenReturn("default-kb");
+        com.wenqu.ai.model.KnowledgeBase shell = new com.wenqu.ai.model.KnowledgeBase();
+        shell.setId("manual-shell");
+        shell.setBuiltin(1);
+        when(kbService.builtinKb()).thenReturn(shell);
+
+        Agent builtin = new Agent();
+        builtin.setIsBuiltin(1);
+
+        KnowledgeRetrievalTool.KbScope scope =
+                new RetrievalScopeService(kbService).resolve(builtin, "yuki", true, null);
+
+        assertThat(scope.kbIds()).containsExactly("default-kb");
     }
 }

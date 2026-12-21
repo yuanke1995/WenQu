@@ -173,7 +173,9 @@ public class RetrievalEligibilityService {
             // 若不显式并入，库门下推会把手册库挡在检索之外（非 default 租户助手搜不到官手册）。
             // builtinKb() 已按平台视图读取，这里并入即恢复「登录即可读」的既定口径。
             com.wenqu.ai.model.KnowledgeBase manual = knowledgeBaseService.builtinKb();
-            if (manual != null && manual.getId() != null) {
+            // 未同步的官方空壳（无向量模型绑定）不并入可见集：库里没有可检索文档
+            if (manual != null && manual.getId() != null
+                    && manual.getEmbeddingRef() != null && !manual.getEmbeddingRef().isBlank()) {
                 visible.add(manual.getId());
             }
             return visible;

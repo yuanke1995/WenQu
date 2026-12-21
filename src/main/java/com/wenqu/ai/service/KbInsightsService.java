@@ -119,20 +119,23 @@ public class KbInsightsService {
             long failed = lng(h.get("docFailed"));
             long deprecated = lng(h.get("docDeprecated"));
             long chunkTotal = lng(h.get("chunkTotal"));
+            long docTotal = lng(h.get("docTotal"));
             long recycled = recycleByKb.getOrDefault(id, 0L);
             long hit90d = hitByKb.getOrDefault(id, 0L);
             boolean archived = m.archived() == 1;
             boolean noEmbedding = m.embeddingRef() == null || m.embeddingRef().isBlank();
-            boolean needAttentionRow = !archived && (failed > 0 || parsing > 0 || noEmbedding);
+            // 官方内置库空壳（尚未手动同步）：空库且未绑模型是预期状态，不算需关注
+            boolean officialUnsynced = Integer.valueOf(1).equals(m.builtin()) && docTotal == 0;
+            boolean needAttentionRow = !archived && !officialUnsynced && (failed > 0 || parsing > 0 || noEmbedding);
             KbGraphStatVo graph = graphStatOf(id, m.graphEnabled());
             rows.add(new KbOverviewRowVo(
                     m.id(), m.name(), m.description(), m.icon(), m.queryParams(), m.parseParams(),
                     m.embeddingRef(), m.embeddingDimensions(), m.graphEnabled(), m.graphModelRef(),
                     m.isDefault(), m.builtin(), m.archived(), m.createdBy(), m.createTime(), m.updateTime(),
-                    m.docCount(), lng(h.get("docTotal")), active, parsing, failed, deprecated, chunkTotal, recycled,
+                    m.docCount(), docTotal, active, parsing, failed, deprecated, chunkTotal, recycled,
                     hit90d, lastByKb.get(id), agentRefs.getOrDefault(id, 0), noEmbedding, needAttentionRow, graph));
 
-            totalDocs += lng(h.get("docTotal"));
+            totalDocs += docTotal;
             totalChunks += chunkTotal;
             totalHits += hit90d;
             if (needAttentionRow){ needAttention++; }

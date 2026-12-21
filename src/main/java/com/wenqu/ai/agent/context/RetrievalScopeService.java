@@ -131,7 +131,9 @@ public class RetrievalScopeService {
         Set<String> out = new java.util.LinkedHashSet<>();
         out.add(defaultKb);
         KnowledgeBase manual = knowledgeBaseService.builtinKb();
-        if (manual != null && manual.getId() != null && !manual.getId().isBlank()) {
+        // 未同步的官方空壳（无向量模型绑定）不并入检索范围：库里没有可检索文档
+        if (manual != null && manual.getId() != null && !manual.getId().isBlank()
+                && manual.getEmbeddingRef() != null && !manual.getEmbeddingRef().isBlank()) {
             out.add(manual.getId());
         }
         return out;
