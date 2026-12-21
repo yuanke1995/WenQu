@@ -48,25 +48,8 @@ public final class ToolDiscipline {
             return "";
         }
         List<String> lines = new ArrayList<>();
-
-        // ① 本机 vs 远端：两族指向不同的机器
-        if (hasPrefix(mounted, SSH)) {
-            lines.add("「本机」「我本地」指跑着本机执行器的那台电脑。ssh_* 只连远端主机"
-                    + (hasPrefix(mounted, DESKTOP)
-                        ? "；开软件、点屏幕、截图用 cua_*，不要拿 ssh 别名绕过去。"
-                        : "，不能打开或操作那台电脑上的软件。"));
-        }
-
-        // ② 查什么走哪一路：正文 / 时效 / 原文 / 历史正文 / 历史过程，几把工具的边界谁都替不了谁
-        List<String> lookup = new ArrayList<>();
-        if (has(mounted, KNOWLEDGE)){ lookup.add("业务知识与文档用 search_knowledge"); }
-        if (has(mounted, WEB)){ lookup.add("时效与外部事实用 webSearch"); }
-        if (has(mounted, WEB_FETCH)){ lookup.add("已有网址要读原文用 webFetch"); }
-        if (has(mounted, HISTORY_CHAT)){ lookup.add("「我之前问过什么」用 searchConversations"); }
-        if (has(mounted, HISTORY_EVENT)){ lookup.add("「哪一轮跑过什么」用 session_event_search"); }
-        if (!lookup.isEmpty()) {
-            lines.add(String.join("；", lookup) + "。");
-        }
+        addIfPresent(lines, localRemoteLine(mounted));
+        addIfPresent(lines, lookupLine(mounted));
 
         // ③ 批量 vs 单件
         if (has(mounted, RUN_CODE)) {
@@ -86,6 +69,41 @@ public final class ToolDiscipline {
         if (lines.isEmpty()) {
             return "";
         }
+        return render(lines);
+    }
+
+    /** ① 本机 vs 远端：两族指向不同的机器；不适用时返回 null */
+    private static String localRemoteLine(Set<String> mounted) {
+        if (!hasPrefix(mounted, SSH)) {
+            return null;
+        }
+        return "「本机」「我本地」指跑着本机执行器的那台电脑。ssh_* 只连远端主机"
+                + (hasPrefix(mounted, DESKTOP)
+                    ? "；开软件、点屏幕、截图用 cua_*，不要拿 ssh 别名绕过去。"
+                    : "，不能打开或操作那台电脑上的软件。");
+    }
+
+    /** ② 查什么走哪一路：正文 / 时效 / 原文 / 历史正文 / 历史过程，几把工具的边界谁都替不了谁 */
+    private static String lookupLine(Set<String> mounted) {
+        List<String> lookup = new ArrayList<>();
+        if (has(mounted, KNOWLEDGE)){ lookup.add("业务知识与文档用 search_knowledge"); }
+        if (has(mounted, WEB)){ lookup.add("时效与外部事实用 webSearch"); }
+        if (has(mounted, WEB_FETCH)){ lookup.add("已有网址要读原文用 webFetch"); }
+        if (has(mounted, HISTORY_CHAT)){ lookup.add("「我之前问过什么」用 searchConversations"); }
+        if (has(mounted, HISTORY_EVENT)){ lookup.add("「哪一轮跑过什么」用 session_event_search"); }
+        if (lookup.isEmpty()) {
+            return null;
+        }
+        return String.join("；", lookup) + "。";
+    }
+
+    private static void addIfPresent(List<String> lines, String line) {
+        if (line != null) {
+            lines.add(line);
+        }
+    }
+
+    private static String render(List<String> lines) {
         StringBuilder out = new StringBuilder("\n\n## 工具分工\n");
         for (String line : lines) {
             out.append("- ").append(line).append('\n');

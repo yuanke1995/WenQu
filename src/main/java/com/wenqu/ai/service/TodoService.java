@@ -97,18 +97,9 @@ public class TodoService {
         boolean doingTaken = false;
         for (TodoItem it : raw) {
             if (it == null){ continue; }
-            String content = it.content() == null ? "" : it.content().strip();
-            if (content.isEmpty()){ continue; }
-            if (content.length() > MAX_ITEM_CHARS) {
-                content = content.substring(0, MAX_ITEM_CHARS) + "…";
-                notes.add("有条目过长，已截断（清单条目请写一句话）");
-            }
-            String status = it.status() == null ? "pending" : it.status().strip().toLowerCase();
-            if (!status.equals("pending") && !status.equals("doing")
-                    && !status.equals("done") && !status.equals("failed")) {
-                notes.add("状态「" + it.status() + "」不认识，按 pending 处理");
-                status = "pending";
-            }
+            String content = contentOf(it, notes);
+            if (content == null){ continue; }
+            String status = normalizeStatus(it, notes);
             if (status.equals("doing")) {
                 if (doingTaken) {
                     notes.add("同时有多项标成进行中，已把靠后的降为待办（一次只做一件事）");
@@ -125,6 +116,28 @@ public class TodoService {
         }
         if (items.isEmpty()){ notes.add("清单为空，未更新"); }
         return new Normalized(items, notes);
+    }
+
+    /** 条目内容：空白条目返回 null（整条跳过）；超长截断并记说明 */
+    private static String contentOf(TodoItem it, List<String> notes) {
+        String content = it.content() == null ? "" : it.content().strip();
+        if (content.isEmpty()){ return null; }
+        if (content.length() > MAX_ITEM_CHARS) {
+            content = content.substring(0, MAX_ITEM_CHARS) + "…";
+            notes.add("有条目过长，已截断（清单条目请写一句话）");
+        }
+        return content;
+    }
+
+    /** 状态归一：未知状态落回 pending 并记说明 */
+    private static String normalizeStatus(TodoItem it, List<String> notes) {
+        String status = it.status() == null ? "pending" : it.status().strip().toLowerCase();
+        if (!status.equals("pending") && !status.equals("doing")
+                && !status.equals("done") && !status.equals("failed")) {
+            notes.add("状态「" + it.status() + "」不认识，按 pending 处理");
+            return "pending";
+        }
+        return status;
     }
 
     /** 归一结果 */

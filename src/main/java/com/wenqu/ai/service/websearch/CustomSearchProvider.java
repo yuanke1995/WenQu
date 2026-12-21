@@ -55,39 +55,12 @@ public class CustomSearchProvider implements WebSearchProvider {
     @Override
     public List<WebSearchResult> search(WebSearchRequest req) throws Exception {
         boolean post = !"GET".equalsIgnoreCase(cfg("webSearch.customMethod"));
-        String base = req.baseUrl() == null ? "" : req.baseUrl().trim();
-        if (base.isEmpty()) {
-            throw new WebSearchException("自定义搜索服务未配置服务地址：请在 个人设置 → 联网搜索 填写服务端点地址", true);
-        }
-        while (base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
-
+        String base = trimBase(req.baseUrl());
         String model = cfg("webSearch.model");
-        Map<String, String> headers = new HashMap<>(1);
-        if (req.apiKey() != null && !req.apiKey().isBlank()) {
-            headers.put("Authorization", "Bearer " + req.apiKey().trim());
-        }
-
-        String resp;
-        if (post) {
-            String tmpl = cfg("webSearch.customBody");
-            if (tmpl == null || tmpl.isBlank()) {
-                throw new WebSearchException("自定义搜索服务未配置请求体模板：请在 个人设置 → 联网搜索 填写请求体模板"
-                        + "（如 {\"search_query\":\"{{query}}\",\"count\":{{count}}}，示例见该字段的提示）", true);
-            }
-            String url = render(base, req, model, Escape.NONE);
-            String body = render(tmpl, req, model, Escape.JSON);
-            if (!JSON.isValid(body)) {
-                throw new WebSearchException("自定义搜索请求体模板渲染后不是合法 JSON：请检查 {{query}}/{{model}} "
-                        + "是否落在字符串引号内、模板是否有多余逗号（渲染结果开头：" + head(body) + "）", true);
-            }
-            resp = SearchHttp.post(url, headers, body, req.timeoutMs());
-        } else {
-            if (!base.contains("{{query}}")) {
-                throw new WebSearchException("自定义搜索服务 GET 模式的服务地址须含 {{query}} 占位符"
-                        + "（如 http://127.0.0.1:8888/search?q={{query}}&format=json&limit={{count}}）", true);
-            }
-            resp = SearchHttp.get(render(base, req, model, Escape.URL), headers, req.timeoutMs());
-        }
+        Map<String, String> headers = authHeaders(req);
+        String resp = post
+                ? postSearch(base, req, model, headers)
+                : getSearch(base, req, model, headers);
 
         String resultsPath = cfg("webSearch.customResultsPath", ConfigDefaults.WEB_SEARCH_CUSTOM_RESULTS_PATH);
         JSONObject obj = JSON.parseObject(resp);
@@ -96,6 +69,52 @@ public class CustomSearchProvider implements WebSearchProvider {
             throw new WebSearchException("自定义搜索服务响应缺少结果数组（webSearch.customResultsPath="
                     + resultsPath + " 取不到，响应开头：" + head(resp) + "）");
         }
+        return mapResults(arr, req);
+    }
+
+    private static String trimBase(String baseUrl) throws WebSearchException {
+        String base = baseUrl == null ? "" : baseUrl.trim();
+        if (base.isEmpty()) {
+            throw new WebSearchException("自定义搜索服务未配置服务地址：请在 个人设置 → 联网搜索 填写服务端点地址", true);
+        }
+        while (base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
+        return base;
+    }
+
+    private static Map<String, String> authHeaders(WebSearchRequest req) {
+        Map<String, String> headers = new HashMap<>(1);
+        if (req.apiKey() != null && !req.apiKey().isBlank()) {
+            headers.put("Authorization", "Bearer " + req.apiKey().trim());
+        }
+        return headers;
+    }
+
+    private String postSearch(String base, WebSearchRequest req, String model,
+                              Map<String, String> headers) throws Exception {
+        String tmpl = cfg("webSearch.customBody");
+        if (tmpl == null || tmpl.isBlank()) {
+            throw new WebSearchException("自定义搜索服务未配置请求体模板：请在 个人设置 → 联网搜索 填写请求体模板"
+                    + "（如 {\"search_query\":\"{{query}}\",\"count\":{{count}}}，示例见该字段的提示）", true);
+        }
+        String url = render(base, req, model, Escape.NONE);
+        String body = render(tmpl, req, model, Escape.JSON);
+        if (!JSON.isValid(body)) {
+            throw new WebSearchException("自定义搜索请求体模板渲染后不是合法 JSON：请检查 {{query}}/{{model}} "
+                    + "是否落在字符串引号内、模板是否有多余逗号（渲染结果开头：" + head(body) + "）", true);
+        }
+        return SearchHttp.post(url, headers, body, req.timeoutMs());
+    }
+
+    private static String getSearch(String base, WebSearchRequest req, String model,
+                                    Map<String, String> headers) throws Exception {
+        if (!base.contains("{{query}}")) {
+            throw new WebSearchException("自定义搜索服务 GET 模式的服务地址须含 {{query}} 占位符"
+                    + "（如 http://127.0.0.1:8888/search?q={{query}}&format=json&limit={{count}}）", true);
+        }
+        return SearchHttp.get(render(base, req, model, Escape.URL), headers, req.timeoutMs());
+    }
+
+    private List<WebSearchResult> mapResults(JSONArray arr, WebSearchRequest req) {
         List<WebSearchResult> out = new ArrayList<>();
         for (int i = 0; i < arr.size() && out.size() < req.maxResults(); i++) {
             JSONObject it = arr.getJSONObject(i);

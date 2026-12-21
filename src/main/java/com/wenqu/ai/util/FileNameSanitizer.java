@@ -37,23 +37,32 @@ public final class FileNameSanitizer {
         cleaned = Normalizer.normalize(cleaned, Normalizer.Form.NFC);
 
         // Windows 不允许以点或空格结尾（包括 "a. ." 这种混合形式）。
-        while (!cleaned.isEmpty() && (cleaned.endsWith(".") || cleaned.endsWith(" "))) {
-            cleaned = cleaned.substring(0, cleaned.length() - 1);
-        }
+        cleaned = trimTrailingDotsAndSpaces(cleaned);
         if (cleaned.isEmpty() || ".".equals(cleaned) || "..".equals(cleaned)){ return "unnamed"; }
 
         // 保留名按「主名」判定：CON.txt、con.md 同样命中。
-        int dot = cleaned.indexOf('.');
-        String stem = dot > 0 ? cleaned.substring(0, dot) : cleaned;
-        if (RESERVED.contains(stem.toUpperCase(Locale.ROOT))){ cleaned = "_" + cleaned; }
+        if (isReservedName(cleaned)){ cleaned = "_" + cleaned; }
 
         int limit = Math.max(1, maxChars);
         if (cleaned.length() > limit){ cleaned = cleaned.substring(0, limit); }
         // 截断可能再次留下尾部点/空格。
-        while (!cleaned.isEmpty() && (cleaned.endsWith(".") || cleaned.endsWith(" "))) {
-            cleaned = cleaned.substring(0, cleaned.length() - 1);
-        }
+        cleaned = trimTrailingDotsAndSpaces(cleaned);
         return cleaned.isEmpty() ? "unnamed" : cleaned;
+    }
+
+    private static String trimTrailingDotsAndSpaces(String value) {
+        String s = value;
+        while (!s.isEmpty() && (s.endsWith(".") || s.endsWith(" "))) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return s;
+    }
+
+    private static boolean isReservedName(String cleaned) {
+        // 保留名按「主名」判定：CON.txt、con.md 同样命中。
+        int dot = cleaned.indexOf('.');
+        String stem = dot > 0 ? cleaned.substring(0, dot) : cleaned;
+        return RESERVED.contains(stem.toUpperCase(Locale.ROOT));
     }
 
     /** 按 UTF-8 字节上限截断，不切断代理对以外的多字节字符。 */

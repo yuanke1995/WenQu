@@ -79,22 +79,31 @@ public class SshChatTool {
         }
         String deviceId = pickExecutor(uid, a);
         if (deviceId == null) {
-            List<String> online = new ArrayList<>();
-            Set<String> aliases = new LinkedHashSet<>();
-            for (Map<String, Object> row : executorService.list(uid)) {
-                String id = String.valueOf(row.get("id"));
-                if (!registry.online(id)){ continue; }
-                online.add(id);
-                aliases.addAll(aliasesOf(id));
-            }
-            if (online.isEmpty()) {
-                return fail("E_EXECUTOR_OFFLINE", "本机执行器不在线：先在这台电脑上启动 wenqu-agent 再试");
-            }
-            return fail("E_ALIAS_NOT_FOUND", "本机 ~/.ssh/config（Windows: %USERPROFILE%\\.ssh\\config）里没有 Host 别名「" + a
-                + "」。"
-                    + "读到的别名：" + (aliases.isEmpty() ? "(空)" : String.join("、", aliases)));
+            return aliasNotFound(uid, a);
         }
+        return executeOnDevice(deviceId, a, cmd, seconds);
+    }
 
+    /** 没有在线执行器带这个别名时的失败结果（区分「执行器不在线」与「别名不存在」） */
+    private Map<String, Object> aliasNotFound(String uid, String a) {
+        List<String> online = new ArrayList<>();
+        Set<String> aliases = new LinkedHashSet<>();
+        for (Map<String, Object> row : executorService.list(uid)) {
+            String id = String.valueOf(row.get("id"));
+            if (!registry.online(id)){ continue; }
+            online.add(id);
+            aliases.addAll(aliasesOf(id));
+        }
+        if (online.isEmpty()) {
+            return fail("E_EXECUTOR_OFFLINE", "本机执行器不在线：先在这台电脑上启动 wenqu-agent 再试");
+        }
+        return fail("E_ALIAS_NOT_FOUND", "本机 ~/.ssh/config（Windows: %USERPROFILE%\\.ssh\\config）里没有 Host 别名「" + a
+            + "」。"
+                + "读到的别名：" + (aliases.isEmpty() ? "(空)" : String.join("、", aliases)));
+    }
+
+    /** 在选中的执行器上执行远端命令并组装返回 */
+    private Map<String, Object> executeOnDevice(String deviceId, String a, String cmd, int seconds) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("command", cmd);
         args.put("timeoutSeconds", seconds);

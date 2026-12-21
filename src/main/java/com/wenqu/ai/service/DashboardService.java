@@ -228,8 +228,21 @@ public class DashboardService {
         LocalDateTime from = r == 0 ? null : now.minusDays(r);
 
         List<Map<String, Object>> rows = new ArrayList<>();
+        rows.addAll(badCaseRows(from));
+        rows.addAll(gapRows(from));
+        rows.addAll(poolRows());
 
-        // ① 差评样本（复用现有回流口径：含 messageId / knowledgeIds / 反馈说明）
+        rows.sort(Comparator.comparing((Map<String, Object> m) -> (LocalDateTime) m.get("at"),
+                Comparator.nullsLast(Comparator.reverseOrder())));
+
+        Map<String, Long> counts = actionCounts(from, now);
+
+        return new QaActionsVo(r, counts, actionVos(rows.subList(0, Math.min(ACTION_LIMIT, rows.size()))), now);
+    }
+
+    /** ① 差评样本（复用现有回流口径：含 messageId / knowledgeIds / 反馈说明） */
+    private List<Map<String, Object>> badCaseRows(LocalDateTime from) {
+        List<Map<String, Object>> rows = new ArrayList<>();
         List<QaBadCaseRowVo> badCases = qaLogService.listBadCases(100);
         for (QaBadCaseRowVo bc : badCases) {
             LocalDateTime at = bc.time() == null ? null : LocalDateTime.parse(bc.time());
@@ -243,8 +256,12 @@ public class DashboardService {
             row.put("answer", bc.answer());
             rows.add(row);
         }
+        return rows;
+    }
 
-        // ② 知识缺口（区间内真调过检索但无命中的问题）
+    /** ② 知识缺口（区间内真调过检索但无命中的问题） */
+    private List<Map<String, Object>> gapRows(LocalDateTime from) {
+        List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> gap : qaLogMapper.gapQuestionsBetween(from, null, TOP_LIMIT)) {
             Map<String, Object> row = actionRow("gap", gap.get("question"), timeOf(gap.get("latest")));
             long cnt = num(gap.get("cnt"));
@@ -252,17 +269,16 @@ public class DashboardService {
             row.put("meta", "区间内被问 " + cnt + " 次 · 均无命中");
             rows.add(row);
         }
+        return rows;
+    }
 
-        // ③ 待标注样本（采样池 backlog，不受 range 限制——待办本来就是跨期积压）
+    /** ③ 待标注样本（采样池 backlog，不受 range 限制——待办本来就是跨期积压） */
+    private List<Map<String, Object>> poolRows() {
+        List<Map<String, Object>> rows = new ArrayList<>();
         List<TraceSample> samples = sampleMapper.selectList(new LambdaQueryWrapper<TraceSample>()
                 .eq(TraceSample::getStatus, "pending").orderByDesc(TraceSample::getCreatedAt)
                     .last("LIMIT " + TOP_LIMIT));
-        Map<String, QaLog> logs = new HashMap<>();
-        List<String> logIds = samples.stream().map(TraceSample::getQaLogId).filter(Objects::nonNull)
-            .distinct().toList();
-        if (!logIds.isEmpty()) {
-            for (QaLog l : qaLogMapper.selectBatchIds(logIds)){ logs.put(l.getId(), l); }
-        }
+        Map<String, QaLog> logs = loadLogsFor(samples);
         for (TraceSample s : samples) {
             QaLog l = logs.get(s.getQaLogId());
             String q = l == null ? "（关联问答已删除）" : l.getQuestion();
@@ -271,15 +287,29 @@ public class DashboardService {
             row.put("qaLogId", s.getQaLogId());
             row.put("answerSummary", l == null ? "" : l.getAnswerSummary());
             row.put("source", s.getSource());
-            row.put("meta", ("bad".equals(s.getSource()) ? "差评采样"
-                    : "nohit".equals(s.getSource()) ? "无引用采样" : "随机采样")
-                    + (s.getNote() == null || s.getNote().isBlank() ? "" : " · " + s.getNote()));
+            row.put("meta", poolMeta(s));
             rows.add(row);
         }
+        return rows;
+    }
 
-        rows.sort(Comparator.comparing((Map<String, Object> m) -> (LocalDateTime) m.get("at"),
-                Comparator.nullsLast(Comparator.reverseOrder())));
+    private Map<String, QaLog> loadLogsFor(List<TraceSample> samples) {
+        Map<String, QaLog> logs = new HashMap<>();
+        List<String> logIds = samples.stream().map(TraceSample::getQaLogId).filter(Objects::nonNull)
+            .distinct().toList();
+        if (!logIds.isEmpty()) {
+            for (QaLog l : qaLogMapper.selectBatchIds(logIds)){ logs.put(l.getId(), l); }
+        }
+        return logs;
+    }
 
+    private static String poolMeta(TraceSample s) {
+        return ("bad".equals(s.getSource()) ? "差评采样"
+                : "nohit".equals(s.getSource()) ? "无引用采样" : "随机采样")
+                + (s.getNote() == null || s.getNote().isBlank() ? "" : " · " + s.getNote());
+    }
+
+    private Map<String, Long> actionCounts(LocalDateTime from, LocalDateTime now) {
         Map<String, Long> counts = new LinkedHashMap<>();
         // 差评总数由 total - likes 得到（反馈表只有两种评分；聚合一次即可，不拉明细）
         Map<String, Object> fb = feedbackMapper.feedbackStatsBetween(from, null);
@@ -295,8 +325,7 @@ public class DashboardService {
         counts.put("pool", pool);
         counts.put("total", Math.max(0, bad) + gap + pool);
         counts.put("closedThisWeek", closed);
-
-        return new QaActionsVo(r, counts, actionVos(rows.subList(0, Math.min(ACTION_LIMIT, rows.size()))), now);
+        return counts;
     }
 
     /** 待办动态行 → 视图（按类型挑出各自专属字段）。 */

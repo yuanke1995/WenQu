@@ -101,11 +101,7 @@ public final class PlanCopy {
     /** @return 替换文本；null=这个词元不动（网址、接口路径、分数之类） */
     private static String rewrite(String text, int start, int end,
                                   List<String> sandbox, List<String> runtime) {
-        // 紧邻在前是冒号或斜杠＝网址的一段（https://host/a.png 里那截 //host/a.png 不是路径）
-        if (start > 0) {
-            char prev = text.charAt(start - 1);
-            if (prev == ':' || prev == '/'){ return null; }
-        }
+        if (isUrlFragment(text, start)){ return null; }
         String token = text.substring(start, end);
         if (token.contains("://")){ return null; }
         String path = token.endsWith("/") ? token.substring(0, token.length() - 1) : token;
@@ -113,17 +109,36 @@ public final class PlanCopy {
 
         // 框架那份计划文件：不是交付物，是内部稿
         String last = path.substring(path.lastIndexOf('/') + 1);
-        if (last.equalsIgnoreCase("PLAN.md") || path.contains("/plans/") || path.startsWith("plans/")) {
+        if (isPlanFile(path, last)) {
             return PLAN_FILE_WORD;
         }
         String hit = matchRoot(path, sandbox);
         if (hit == null){ hit = matchRoot(path, runtime); }
         if (hit != null) {
-            boolean justRoot = path.equals(hit);
-            if (justRoot){ return hit.contains("agentscope") || hit.contains("plans") ? RUNTIME_WORD : WORKSPACE_WORD; }
-            return basename(path);   // 根之下的文件：留文件名，用户认得出的就是它
+            return rootReplacement(path, hit);
         }
         // 没落在名单里的绝对路径：只有末尾像文件名（带扩展名）才收成文件名，否则当接口路径放过
+        return looseFileReplacement(path, last);
+    }
+
+    /** 紧邻在前是冒号或斜杠＝网址的一段（https://host/a.png 里那截 //host/a.png 不是路径） */
+    private static boolean isUrlFragment(String text, int start) {
+        if (start <= 0){ return false; }
+        char prev = text.charAt(start - 1);
+        return prev == ':' || prev == '/';
+    }
+
+    private static boolean isPlanFile(String path, String last) {
+        return last.equalsIgnoreCase("PLAN.md") || path.contains("/plans/") || path.startsWith("plans/");
+    }
+
+    private static String rootReplacement(String path, String hit) {
+        boolean justRoot = path.equals(hit);
+        if (justRoot){ return hit.contains("agentscope") || hit.contains("plans") ? RUNTIME_WORD : WORKSPACE_WORD; }
+        return basename(path);   // 根之下的文件：留文件名，用户认得出的就是它
+    }
+
+    private static String looseFileReplacement(String path, String last) {
         if (path.startsWith("/") && last.contains(".") && last.matches(".*[A-Za-z].*")){ return basename(path); }
         return null;
     }

@@ -44,26 +44,21 @@ public final class McpHeaders {
      */
     public static String normalize(Object raw) {
         if (raw == null){ return null; }
-        Map<?, ?> map;
-        if (raw instanceof Map<?, ?> m) {
-            map = m;
-        } else if (raw instanceof String s) {
-            if (s.isBlank()){ return null; }
-            try {
-                Object parsed = JSON.parse(s.trim());
-                if (!(parsed instanceof Map<?, ?> pm)) {
-                    throw new BizException("请求头格式不正确：应为 JSON 对象");
-                }
-                map = pm;
-            } catch (BizException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new BizException("请求头格式不正确：应为 JSON 对象");
-            }
-        } else {
-            throw new BizException("请求头格式不正确：应为 JSON 对象");
+        if (raw instanceof String s && s.isBlank()){ return null; }
+        Map<String, String> out = normalizeEntries(rawMap(raw));
+        if (out.isEmpty()){ return null; }
+        if (out.size() > MAX_COUNT) {
+            throw new BizException("请求头最多 " + MAX_COUNT + " 条");
         }
+        String json = JSON.toJSONString(out);
+        if (json.length() > MAX_JSON_LENGTH) {
+            throw new BizException("请求头总长度过大（上限 " + MAX_JSON_LENGTH + " 字符）");
+        }
+        return json;
+    }
 
+    /** 逐条校验并去重（键名不区分大小写），返回规范化后的有序表 */
+    private static Map<String, String> normalizeEntries(Map<?, ?> map) {
         Map<String, String> out = new LinkedHashMap<>();
         for (Map.Entry<?, ?> e : map.entrySet()) {
             String key = e.getKey() == null ? "" : String.valueOf(e.getKey()).trim();
@@ -76,15 +71,32 @@ public final class McpHeaders {
             }
             out.put(key, value);
         }
-        if (out.isEmpty()){ return null; }
-        if (out.size() > MAX_COUNT) {
-            throw new BizException("请求头最多 " + MAX_COUNT + " 条");
+        return out;
+    }
+
+    /** 把原始入参转成 Map：接受 Map 或 JSON 对象字符串，其余一律报格式错误 */
+    private static Map<?, ?> rawMap(Object raw) {
+        if (raw instanceof Map<?, ?> m) {
+            return m;
         }
-        String json = JSON.toJSONString(out);
-        if (json.length() > MAX_JSON_LENGTH) {
-            throw new BizException("请求头总长度过大（上限 " + MAX_JSON_LENGTH + " 字符）");
+        if (raw instanceof String s) {
+            return parseStrictJsonMap(s.trim());
         }
-        return json;
+        throw new BizException("请求头格式不正确：应为 JSON 对象");
+    }
+
+    private static Map<?, ?> parseStrictJsonMap(String text) {
+        try {
+            Object parsed = JSON.parse(text);
+            if (!(parsed instanceof Map<?, ?> pm)) {
+                throw new BizException("请求头格式不正确：应为 JSON 对象");
+            }
+            return pm;
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BizException("请求头格式不正确：应为 JSON 对象");
+        }
     }
 
     /**

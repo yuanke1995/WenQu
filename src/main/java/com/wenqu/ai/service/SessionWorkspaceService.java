@@ -93,16 +93,28 @@ public class SessionWorkspaceService {
         }
         Session session = sessionMapper.selectById(sessionId);
         if (session == null){ return null; }
-        if (BACKEND_LOCAL.equals(session.getWsBackend())
-                && session.getWsRoot() != null && !session.getWsRoot().isBlank()) {
-            if (executorRegistry.online(session.getWsExecutorId())) {
-                return new Workspace(BACKEND_LOCAL, session.getWsExecutorId(), session.getWsRoot(), null);
-            }
-            return new Workspace(BACKEND_CLOUD, null, null, FALLBACK_OFFLINE);
-        }
+        Workspace pinned = pinnedWorkspace(session);
+        if (pinned != null){ return pinned; }
         if (!configService.getBoolean("workspace.sessionLocal", true)) {
             return new Workspace(BACKEND_CLOUD, null, null, null);
         }
+        return resolveLocalOrCloud(session, uid, sessionId);
+    }
+
+    /** 已钉住本机绑定时的本轮后端（在线 local / 离线 cloud）；未钉住返回 null */
+    private Workspace pinnedWorkspace(Session session) {
+        if (!BACKEND_LOCAL.equals(session.getWsBackend())
+                || session.getWsRoot() == null || session.getWsRoot().isBlank()) {
+            return null;
+        }
+        if (executorRegistry.online(session.getWsExecutorId())) {
+            return new Workspace(BACKEND_LOCAL, session.getWsExecutorId(), session.getWsRoot(), null);
+        }
+        return new Workspace(BACKEND_CLOUD, null, null, FALLBACK_OFFLINE);
+    }
+
+    /** 未钉住时：找在线执行器建目录并钉住；没有可用执行器则走云端 */
+    private Workspace resolveLocalOrCloud(Session session, String uid, String sessionId) {
         String executorId = firstOnlineExecutorOf(uid);
         if (executorId == null) {
             // 没配过执行器的用户走云端是常态，不该每轮弹「本机离线」；配过但此刻不在线才提示

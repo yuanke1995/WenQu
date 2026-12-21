@@ -58,6 +58,16 @@ public class ConversationSearchService {
         }
         // 多取一些命中行，再按会话聚拢：一个会话可能命中多轮
         List<Map<String, Object>> hits = messageMapper.searchMessagesByKeyword(uid, kw, since, n * 5);
+        Map<String, Map<String, Object>> bySession = groupHitsBySession(hits, n, kw);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("keyword", kw);
+        out.put("count", bySession.size());
+        out.put("sessions", new ArrayList<>(bySession.values()));
+        return out;
+    }
+
+    private Map<String, Map<String, Object>> groupHitsBySession(
+            List<Map<String, Object>> hits, int n, String kw) {
         Map<String, Map<String, Object>> bySession = new LinkedHashMap<>();
         for (Map<String, Object> row : hits) {
             String sid = str(row.get("sessionId"));
@@ -65,28 +75,33 @@ public class ConversationSearchService {
             Map<String, Object> s = bySession.get(sid);
             if (s == null) {
                 if (bySession.size() >= n){ continue; }
-                s = new LinkedHashMap<>();
-                s.put("sessionId", sid);
-                s.put("title", str(row.get("title")));
-                s.put("agentName", str(row.get("agentName")));
-                s.put("updatedAt", str(row.get("createTime")));
-                s.put("snippets", new ArrayList<Map<String, Object>>());
+                s = newSessionRow(row, sid);
                 bySession.put(sid, s);
             }
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> snippets = (List<Map<String, Object>>) s.get("snippets");
-            if (snippets.size() < 3) {
-                snippets.add(Map.of(
-                        "role", str(row.get("role")),
-                        "time", str(row.get("createTime")),
-                        "excerpt", excerpt(str(row.get("content")), kw)));
-            }
+            appendSnippet(s, row, kw);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("keyword", kw);
-        out.put("count", bySession.size());
-        out.put("sessions", new ArrayList<>(bySession.values()));
-        return out;
+        return bySession;
+    }
+
+    private static Map<String, Object> newSessionRow(Map<String, Object> row, String sid) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("sessionId", sid);
+        s.put("title", str(row.get("title")));
+        s.put("agentName", str(row.get("agentName")));
+        s.put("updatedAt", str(row.get("createTime")));
+        s.put("snippets", new ArrayList<Map<String, Object>>());
+        return s;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void appendSnippet(Map<String, Object> session, Map<String, Object> row, String kw) {
+        List<Map<String, Object>> snippets = (List<Map<String, Object>>) session.get("snippets");
+        if (snippets.size() < 3) {
+            snippets.add(Map.of(
+                    "role", str(row.get("role")),
+                    "time", str(row.get("createTime")),
+                    "excerpt", excerpt(str(row.get("content")), kw)));
+        }
     }
 
     /** 最近会话列表（关键词为空时给「最近和我在聊什么」，供模型先定位再读细节）。 */

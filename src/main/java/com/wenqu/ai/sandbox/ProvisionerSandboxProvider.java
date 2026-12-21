@@ -322,59 +322,77 @@ public class ProvisionerSandboxProvider {
         ReentrantLock lock = threadLock(cacheKey);
         lock.lock();
         try {
-            SandboxConnection current = connections.get(cacheKey);
-            if (current != null) {
-                if (!java.util.Objects.equals(current.getUid(), uid)) {
-                    throw new RuntimeException(
-                            "sandbox scope " + cacheKey + " belongs to uid " + current.getUid() + ", not " + uid);
-                }
-                if (!java.util.Objects.equals(current.getWorkdirPath(), normalizedWorkdir)) {
-                    throw new SandboxIdentityMismatchError("sandbox Workdir does not match"
-                            + " the existing runtime scope");
-                }
-                try {
-                    if (touchIfNeeded(current)) {
-                        return current;
-                    }
-                    connections.remove(cacheKey);
-                    lastTouchAt.remove(cacheKey);
-                } catch (SandboxIdentityMismatchError exc) {
-                    throw exc;
-                } catch (RuntimeException exc) {
-                    // keepalive 失败不致命：返回既有连接
-                    return current;
-                }
+            SandboxConnection reused = reuseOrNull(cacheKey, uid, normalizedWorkdir);
+            if (reused != null) {
+                return reused;
             }
-
-            String sandboxId = sandboxIdForThread(threadId, uid);
-            SandboxRecord record;
-            if (createIfMissing) {
-                record = client().create(
-                        sandboxId,
-                        threadId,
-                        SandboxPaths.uidDirname(uid),
-                        loadUserAgentEnv(uid),
-                        normalizedWorkdir,
-                        inheritEnv);
-                if (!java.util.Objects.equals(record.getWorkdirPath(), normalizedWorkdir)) {
-                    throw new RuntimeException("created sandbox Workdir does not match requested scope");
-                }
-            } else {
-                record = client().discover(sandboxId);
-                if (record == null) {
-                    return null;
-                }
-                if (!java.util.Objects.equals(record.getWorkdirPath(), normalizedWorkdir)) {
-                    throw new RuntimeException("discovered sandbox Workdir does not match requested scope");
-                }
+            SandboxRecord record = createOrDiscover(
+                    threadId, uid, createIfMissing, inheritEnv, normalizedWorkdir);
+            if (record == null) {
+                return null;
             }
-
             return recordToConnection(cacheKey, threadId, uid, record);
         } finally {
             lock.unlock();
             // 这次「建/取」已经落地（成功或失败）：装配超时标记的作用到此为止，下一轮照常重试。
             if (createIfMissing){ assemblyPending.remove(cacheKey); }
         }
+    }
+
+    /** 缓存里可复用的连接：仍有效返回连接；touch 失败而作废返回 null（调用方重建） */
+    private SandboxConnection reuseOrNull(String cacheKey, String uid, String normalizedWorkdir) {
+        SandboxConnection current = connections.get(cacheKey);
+        if (current == null) {
+            return null;
+        }
+        if (!java.util.Objects.equals(current.getUid(), uid)) {
+            throw new RuntimeException(
+                    "sandbox scope " + cacheKey + " belongs to uid " + current.getUid() + ", not " + uid);
+        }
+        if (!java.util.Objects.equals(current.getWorkdirPath(), normalizedWorkdir)) {
+            throw new SandboxIdentityMismatchError("sandbox Workdir does not match"
+                    + " the existing runtime scope");
+        }
+        try {
+            if (touchIfNeeded(current)) {
+                return current;
+            }
+            connections.remove(cacheKey);
+            lastTouchAt.remove(cacheKey);
+            return null;
+        } catch (SandboxIdentityMismatchError exc) {
+            throw exc;
+        } catch (RuntimeException exc) {
+            // keepalive 失败不致命：返回既有连接
+            return current;
+        }
+    }
+
+    /** 按 createIfMissing 走 create 或 discover，并校验 Workdir 与请求作用域一致 */
+    private SandboxRecord createOrDiscover(String threadId, String uid, boolean createIfMissing,
+                                           boolean inheritEnv, String normalizedWorkdir) {
+        String sandboxId = sandboxIdForThread(threadId, uid);
+        if (createIfMissing) {
+            SandboxRecord record = client().create(
+                    sandboxId,
+                    threadId,
+                    SandboxPaths.uidDirname(uid),
+                    loadUserAgentEnv(uid),
+                    normalizedWorkdir,
+                    inheritEnv);
+            if (!java.util.Objects.equals(record.getWorkdirPath(), normalizedWorkdir)) {
+                throw new RuntimeException("created sandbox Workdir does not match requested scope");
+            }
+            return record;
+        }
+        SandboxRecord record = client().discover(sandboxId);
+        if (record == null) {
+            return null;
+        }
+        if (!java.util.Objects.equals(record.getWorkdirPath(), normalizedWorkdir)) {
+            throw new RuntimeException("discovered sandbox Workdir does not match requested scope");
+        }
+        return record;
     }
 
     /**
@@ -464,6 +482,13 @@ public class ProvisionerSandboxProvider {
     public boolean evictOldestForUser(String uid, String keepThreadId) {
         if (uid == null || uid.isBlank()){ return false; }
         String keepKey = keepThreadId == null ? null : sandboxKey(uid, keepThreadId);
+        String oldestKey = oldestKeyForUser(uid, keepKey);
+        if (oldestKey == null){ return false; }
+        return evictByKey(uid, oldestKey);
+    }
+
+    /** 该用户最久未用、且不是 keepKey 的缓存键；没有返回 null */
+    private String oldestKeyForUser(String uid, String keepKey) {
         String oldestKey = null;
         double oldestAt = Double.MAX_VALUE;
         for (Map.Entry<String, SandboxConnection> e : connections.entrySet()) {
@@ -475,7 +500,10 @@ public class ProvisionerSandboxProvider {
                 oldestAt = at;
             }
         }
-        if (oldestKey == null){ return false; }
+        return oldestKey;
+    }
+
+    private boolean evictByKey(String uid, String oldestKey) {
         ReentrantLock lock = threadLock(oldestKey);
         lock.lock();
         try {

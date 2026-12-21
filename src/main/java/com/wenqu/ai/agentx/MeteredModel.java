@@ -9,6 +9,7 @@ import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
 import io.agentscope.core.model.ToolSchema;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.SignalType;
 
 import java.util.List;
 
@@ -104,65 +105,76 @@ public final class MeteredModel implements Model {
     public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools,
                                      GenerateOptions options) {
         return Flux.defer(() -> {
-            // 记账点：一次订阅＝一次真实模型调用，工具循环里每一轮都单独记。
-            ChatUsage[] last = {null};
-            StringBuilder received = new StringBuilder();
-            boolean[] gotOutput = {false};
-            // 「这一跑有没有见过末块」的判据：流式收尾分类靠它分辨「回答完了」与「网关断流」。
-            boolean[] sawTerminalBlock = {false};
-            int[] responseCount = {0};
+            StreamState state = new StreamState();
             return delegate.stream(messages, tools, options)
-                    .doOnError(err -> {
-                        modelErrors.incrementAndGet();
-                        lastModelError.set(errorText(err));
-                    })
-                    .map(response -> {
-                        if (response == null){ return null; }
-                        if (response.getFinishReason() != null || response.getUsage() != null) {
-                            sawTerminalBlock[0] = true;
-                        }
-                        return response;
-                    })
-                    .doOnNext(response -> {
-                        if (response == null){ return; }
-                        responseCount[0]++;
-                        if (response.getUsage() != null){ last[0] = response.getUsage(); }
-                        String text = textOf(response);
-                        if (text != null && !text.isEmpty()) {
-                            received.append(text);
-                            gotOutput[0] = true;
-                        }
-                    })
-                    .doFinally(signal -> {
-                        ChatUsage usage = last[0];
-                        if (usage != null) {
-                            ledger.recordFramework(attr, modelRef, usage.getInputTokens(),
-                                    usage.getOutputTokens(), usage.getCachedTokens());
-                            return;
-                        }
-                        // 取消兜底（与 DynamicOpenAiChatModel 同一口径）：网关的 usage 只随流末块下发，
-                        // ESC 停止/断开/护栏截断后永远收不到，但已下发内容供应商照单计费——
-                        // 不记就是台账与账单的缺口。
-                        // 只在真的收到过输出时估算；报错路径不估算（网关 5xx 通常不计费）。
-                        if (signal == reactor.core.publisher.SignalType.CANCEL && gotOutput[0]) {
-                            ledger.recordEstimated(attr, modelRef,
-                                    com.wenqu.ai.util.TokenCounter.estimate(promptText(messages)),
-                                    com.wenqu.ai.util.TokenCounter.estimate(received.toString()));
-                        }
-                        // 断流留痕：这条流走到头了，却从没出现过带 finishReason/usage 的末块，
-                        // 也不是取消或报错——那就是「网关把连接直接收了」的样子。框架在这一刻看到的是
-                        // 一个正常完成的 Flux，于是那一跑以「回答完了」收场，屏幕上没有任何一处说得清
-                        // 「这只是半截」。
-                        // 判据不挂 gotOutput：流式块经框架解析后 content 块可能为空（正文由事件日志那份
-                        // 原始 chunk 渲染），gotOutput 未必置位——只有「见过末块没有」这一条靠得住。
-                        // 这里只计数、不改写流：怎么说、说给谁由问答侧收尾决定
-                        // （见 AgentscopeChatEngine 的 UPSTREAM_STREAM_CUT）。
-                        if (signal == reactor.core.publisher.SignalType.ON_COMPLETE
-                                && !sawTerminalBlock[0] && responseCount[0] > 0) {
-                            abruptCloses.incrementAndGet();
-                        }
-                    });
+                    .doOnError(this::recordModelError)
+                    .map(response -> markTerminalBlock(response, state))
+                    .doOnNext(response -> collectResponse(response, state))
+                    .doFinally(signal -> onStreamFinally(signal, state, messages));
         });
+    }
+
+    /** 单次订阅内的流状态（原先是闭包里的数组）。 */
+    private static final class StreamState {
+        private ChatUsage last;
+        private final StringBuilder received = new StringBuilder();
+        private boolean gotOutput;
+        // 「这一跑有没有见过末块」的判据：流式收尾分类靠它分辨「回答完了」与「网关断流」。
+        private boolean sawTerminalBlock;
+        private int responseCount;
+    }
+
+    private void recordModelError(Throwable err) {
+        modelErrors.incrementAndGet();
+        lastModelError.set(errorText(err));
+    }
+
+    private static ChatResponse markTerminalBlock(ChatResponse response, StreamState state) {
+        if (response == null){ return null; }
+        if (response.getFinishReason() != null || response.getUsage() != null) {
+            state.sawTerminalBlock = true;
+        }
+        return response;
+    }
+
+    private static void collectResponse(ChatResponse response, StreamState state) {
+        if (response == null){ return; }
+        state.responseCount++;
+        if (response.getUsage() != null){ state.last = response.getUsage(); }
+        String text = textOf(response);
+        if (text != null && !text.isEmpty()) {
+            state.received.append(text);
+            state.gotOutput = true;
+        }
+    }
+
+    private void onStreamFinally(SignalType signal, StreamState state, List<Msg> messages) {
+        ChatUsage usage = state.last;
+        if (usage != null) {
+            ledger.recordFramework(attr, modelRef, usage.getInputTokens(),
+                    usage.getOutputTokens(), usage.getCachedTokens());
+            return;
+        }
+        // 取消兜底（与 DynamicOpenAiChatModel 同一口径）：网关的 usage 只随流末块下发，
+        // ESC 停止/断开/护栏截断后永远收不到，但已下发内容供应商照单计费——
+        // 不记就是台账与账单的缺口。
+        // 只在真的收到过输出时估算；报错路径不估算（网关 5xx 通常不计费）。
+        if (signal == SignalType.CANCEL && state.gotOutput) {
+            ledger.recordEstimated(attr, modelRef,
+                    com.wenqu.ai.util.TokenCounter.estimate(promptText(messages)),
+                    com.wenqu.ai.util.TokenCounter.estimate(state.received.toString()));
+        }
+        // 断流留痕：这条流走到头了，却从没出现过带 finishReason/usage 的末块，
+        // 也不是取消或报错——那就是「网关把连接直接收了」的样子。框架在这一刻看到的是
+        // 一个正常完成的 Flux，于是那一跑以「回答完了」收场，屏幕上没有任何一处说得清
+        // 「这只是半截」。
+        // 判据不挂 gotOutput：流式块经框架解析后 content 块可能为空（正文由事件日志那份
+        // 原始 chunk 渲染），gotOutput 未必置位——只有「见过末块没有」这一条靠得住。
+        // 这里只计数、不改写流：怎么说、说给谁由问答侧收尾决定
+        // （见 AgentscopeChatEngine 的 UPSTREAM_STREAM_CUT）。
+        if (signal == SignalType.ON_COMPLETE && !state.sawTerminalBlock && state.responseCount > 0) {
+            abruptCloses.incrementAndGet();
+        }
     }
 
     /**
