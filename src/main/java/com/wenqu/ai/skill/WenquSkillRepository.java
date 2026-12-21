@@ -158,7 +158,9 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
 
     private static SkillEntry firstNamed(List<AgentSkill> skills, String name, String source, Set<String> disabled) {
         for (AgentSkill s : skills) {
-            if (name.equals(s.getName())){ return entry(s, source, disabled); }
+            // SkillRef 解析时把名字统一成了小写，而技能 frontmatter 里的 name 保留原始大小写
+            //（如「API文档规范」），按名查找必须大小写不敏感，否则带大写字母的技能永远解析不到。
+            if (s.getName() != null && name.equalsIgnoreCase(s.getName())){ return entry(s, source, disabled); }
         }
         return null;
     }
@@ -171,7 +173,8 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
     public SkillEntry resolve(RuntimeContext ctx, String sessionId, String name) {
         if (name == null || name.isBlank()){ return null; }
         for (SkillEntry e : catalog(ctx, sessionId)) {
-            if (name.equals(e.skill().getName())){ return e; }
+            // 同 firstNamed：name 可能已被 SkillRef 归一成小写，这里按大小写不敏感匹配。
+            if (e.skill().getName() != null && name.equalsIgnoreCase(e.skill().getName())){ return e; }
         }
         return null;
     }

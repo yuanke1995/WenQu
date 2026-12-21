@@ -42,9 +42,33 @@ class WenquSkillRepositoryRefTest {
         assertThat(repo.resolveRef(ctx, null, "u2/review").skill().getSkillContent()).contains("u2 review");
     }
 
+    @Test
+    @DisplayName("带大写字母的技能名按大小写不敏感解析（SkillRef 转小写，frontmatter 原样）")
+    void mixedCaseNameResolves() throws Exception {
+        Path users = root.resolve("users");
+        writeSkill(users.resolve("u1").resolve("API文档规范"), "API 文档规范正文", "API文档规范");
+
+        var store = new UserSkillStore(users.toString(), null);
+        var repo = new WenquSkillRepository(mock(com.wenqu.ai.service.SandboxService.class), store);
+        RuntimeContext ctx = RuntimeContext.builder().userId("u1").sessionId("s1").build();
+
+        var bare = repo.resolveRef(ctx, null, "API文档规范");
+        assertThat(bare).isNotNull();
+        assertThat(bare.source()).isEqualTo(WenquSkillRepository.SOURCE_USER);
+        assertThat(bare.skill().getSkillContent()).contains("API 文档规范正文");
+
+        var userRef = repo.resolveRef(ctx, null, "user:u1:API文档规范");
+        assertThat(userRef).isNotNull();
+        assertThat(userRef.skill().getSkillContent()).contains("API 文档规范正文");
+    }
+
     private static void writeSkill(Path dir, String body) throws Exception {
+        writeSkill(dir, body, "review");
+    }
+
+    private static void writeSkill(Path dir, String body, String name) throws Exception {
         Files.createDirectories(dir);
-        String md = "---\nname: review\ndescription: test skill\n---\n\n" + body + "\n";
+        String md = "---\nname: " + name + "\ndescription: test skill\n---\n\n" + body + "\n";
         Files.writeString(dir.resolve("SKILL.md"), md, StandardCharsets.UTF_8);
     }
 }
