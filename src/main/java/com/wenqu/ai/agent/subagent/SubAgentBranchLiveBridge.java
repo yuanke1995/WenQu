@@ -4,7 +4,9 @@ import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.service.CollectingSseEmitter;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.util.function.Function;
@@ -16,18 +18,17 @@ import java.util.function.Function;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class SubAgentBranchLiveBridge {
 
     /** 后台轮直播台（可选）：挂上之后分支的正文 token 与思考也能被父轮接走。 */
     private volatile TeamMemberLiveFeed liveFeed;
 
-    /** 延迟取团队服务，避免构造环（团队服务由问答侧装配）。 */
-    @org.springframework.beans.factory.annotation.Autowired
-    private volatile AgentTeamService teamService;
+    /** 延迟取团队服务（ObjectProvider 延迟解析，避免构造环：团队服务由问答侧装配）。 */
+    private final ObjectProvider<AgentTeamService> teamService;
 
-    /** 框架团队门面：团队成员创建后补一条名册（任务板/邮箱由框架 TeamClient 承担）。 */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private volatile WenquTeamGateway teamGateway;
+    /** 框架团队门面（可能不存在）：团队成员创建后补一条名册（任务板/邮箱由框架 TeamClient 承担）。 */
+    private final ObjectProvider<WenquTeamGateway> teamGateway;
 
     /** 装配期绑定直播台（启动期一次；不绑也能跑，只是子轮正文不上翻）。 */
     public void bindLiveFeed(TeamMemberLiveFeed feed) {
@@ -36,21 +37,25 @@ public class SubAgentBranchLiveBridge {
 
     /** 分支开跑时登记团队成员状态与名册。 */
     void initTeam(BranchRequest req, String childSession) {
-        if (req.teamMode() && teamService != null) {
-            teamService.markRunning(childSession);
-        }
-        if (req.teamMode() && teamGateway != null) {
-            String rootId = req.teamRootSessionId() == null ? req.parentSessionId() : req.teamRootSessionId();
-            String rosterName = (req.memberName() == null || req.memberName().isBlank())
-                    ? req.childAgentName() : req.memberName();
-            teamGateway.addMember(rootId, rosterName, req.childAgentId(), childSession);
+        if (req.teamMode()) {
+            AgentTeamService svc = teamService.getIfAvailable();
+            if (svc != null) {
+                svc.markRunning(childSession);
+            }
+            WenquTeamGateway gateway = teamGateway.getIfAvailable();
+            if (gateway != null) {
+                String rootId = req.teamRootSessionId() == null ? req.parentSessionId() : req.teamRootSessionId();
+                String rosterName = (req.memberName() == null || req.memberName().isBlank())
+                        ? req.childAgentName() : req.memberName();
+                gateway.addMember(rootId, rosterName, req.childAgentId(), childSession);
+            }
         }
     }
 
     /** 团队成员会话持久：不删，只回到 IDLE，等待下一次 team_send 唤醒。 */
     void finishTeam(BranchRequest req, String childSession) {
         if (req.teamMode()) {
-            AgentTeamService svc = teamService;
+            AgentTeamService svc = teamService.getIfAvailable();
             if (svc != null){ svc.markIdle(childSession); }
         }
     }

@@ -75,8 +75,8 @@
  *       → 开关 {@code parse.recoverStuckOnStartup}（默认开，多副本应置 false）。</li>
  *   <li>{@code SessionEventService}（ApplicationReadyEvent）：存量消息补轮身份
  *       → 开关 {@code trace.turnIdBackfill}（默认关，一次性补账动作，用完应关回）。</li>
- *   <li>{@code AgentService}（ApplicationRunner）：全租户遍历、归一内置智能体配置
- *       （幂等 update/insert；依赖 16 个字段，暂不搬家，先入账可审计）。</li>
+ *   <li>{@code AgentBuiltinMaintainer}（ApplicationRunner）：全租户遍历、归一内置智能体配置
+ *       （幂等 update/insert；自 AgentService 拆出后独立成 ApplicationRunner，暂不搬家，先入账可审计）。</li>
  * </ul>
  * 它是<b>不烧额度</b>的幂等操作，且有开关，故保留。（关键词索引的启动首轮对账已退役：
  * 只比 Meilisearch 与 MySQL，由周期任务覆盖，无保留价值。）

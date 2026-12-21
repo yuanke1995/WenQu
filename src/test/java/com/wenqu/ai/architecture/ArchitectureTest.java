@@ -81,16 +81,10 @@ class ArchitectureTest {
                 classesWithMoreThan(12, c -> c.getPackageName().contains(".service")
                         && c.getSimpleName().endsWith("Service")),
                 Set.of(
-                        "AgentService",
                         "ChatService",
                         "DocumentRecycleService",
                         "DocumentService",
-                        "HybridRetrievalService",
-                        "KbInsightsService",
-                        "MarketService",
                         "McpServerService",
-                        "OrgService",
-                        "RetrievalEvaluationService",
                         "RoleService"));
     }
 
@@ -98,7 +92,6 @@ class ArchitectureTest {
     @DisplayName("禁止 @Autowired / @Resource 字段注入")
     void 禁止字段注入() {
         assertRatchet(fieldInjectedClasses(), Set.of(
-                "SubAgentBranchRuntime",
                 "UsageLedgerService"));
     }
 
