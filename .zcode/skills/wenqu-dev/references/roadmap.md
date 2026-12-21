@@ -295,6 +295,8 @@
 - **验证栈 worktree 分离 HEAD 钉死**：`git worktree add <path> HEAD` 的分离 HEAD 不随后续提交移动，`git checkout --` 恢复的是创建时刻版本；长批次验证中途要把 worktree `checkout --detach master` 快进后再重放未提交增量。
 - 多数 deepseek 模型上下文登记值仍 65536（SQL 改值后须重启后端——供应商/模型是启动期内存缓存）。
 - AgentScope 2.1.0-BETA1 ingestion 在 ~2 万字处丢字+尾部重投（seq 幂等闸已兜；chunk 聚合是上游待办）。
+  - 2026-12-17 核对 v2.1.0-beta2：官方 release notes 与 beta1→beta2 全量 385 commits 均无 chunk 聚合/丢字/重投修复；反编译对比 openai extension 流式路径（OpenAIChatModel.doStream0），beta2 仍是纯透传（map+filter(nonNull)），聚合行为不变——聚合帧来自供应商端点，问渠 `AgentxEventTranslator` 的 finishReason 聚合帧拦截与 seq 幂等闸须继续保留，不能删。beta2 另有 durable execution/super agent 大改（beta1 的 Service 与 control-plane 模块移除），升级另行评估。
+  - 2026-12-17 升级面评估（同日结论：暂不升）：问渠引用 120 个框架类，其中 `harness.agent.session.AgentSession`（30 处）与 `core.session.SessionEvent/SessionLog/SessionRecovery`（~24 处）在 beta2 整包消失/改名（session→journal：JournalEvent/ThreadJournal/ThreadRecovery，schema session-event-v1→journal-event-v2）——迁移贯穿事件翻译/轮录音/接流/恢复/归档这条最贵链路（15+ 文件）；MCP SDK 需对 2.0 重编译；HarnessAgent/AbstractFilesystem/Compactor 等主力类尚存。beta2 对问渠有意义的修复仅 #4675（ReAct 栈耗尽，问渠未中招）。**等 2.1.0 stable 再评估**，届时核：journal API 冻结否、chunk 聚合修否、durable execution 与问渠会话归档/续跑是否重叠。
 - GraphRAG 抽取模型退役后，存量 c_ai_user_config 行未清（库已迁 wenqu_ai）。
 - 沙盒双重加密修复（68d8bb6b）后，DB 内旧 token 需设置页重填。
 - 检索两缺口：元数据过滤（c_ai_knowledge 无 metadata/tags 字段）、检索内容注入防护与来源可信度。

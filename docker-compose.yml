@@ -12,14 +12,21 @@ services:
       timeout: 3s
       retries: 5
 
+  # Meilisearch（可选）：`docker compose --profile meili up -d` 才启动。
+  # 不启用时应用默认关键词引擎为 mysql（LIKE，零依赖），问答/检索照常工作；
+  # 启用后在设置页把关键词引擎切到 meilisearch 并填与 AI_MEILI_KEY 相同的 Key，
+  # 再调一次 POST /api/ai/search-index/reindex 建索引（服务不可用时会自动降级回 mysql）。
   meilisearch:
+    profiles: ["meili"]
     image: getmeili/meilisearch:v1.53
     container_name: wenqu-meilisearch
     ports:
       - "7700:7700"
     environment:
-      # master key 必填（缺失将启动失败）；与 app 的 AI_MEILI_KEY 保持一致
-      MEILI_MASTER_KEY: ${AI_MEILI_KEY:?请设置 AI_MEILI_KEY（Meilisearch master key，与 AI_MEILI_KEY 相同）}
+      # 启用 meili profile 前必须先在 .env 设置 AI_MEILI_KEY（≥16 字节，与 app 侧同值）；
+      # compose 会对所有服务做插值，这里不能用 :? 强制，否则不跑 meili 时也起不来——
+      # 缺 key 时由 meilisearch 在 production 模式下自检并拒绝启动。
+      MEILI_MASTER_KEY: ${AI_MEILI_KEY:-}
       MEILI_ENV: production
     volumes:
       - meili-data:/meili_data
@@ -59,15 +66,15 @@ services:
     # 同时绑定回环与 docker 网桥网关，二者都不挂宿主机公网网卡（避免 8090 直连暴露
     # Swagger/Actuator 等管理端点；浏览器只经 nginx 的 80/443 访问后端）。
     #   - 127.0.0.1：给本机 nginx 反向代理（/etc/nginx/sites-available/wenqu 写死 127.0.0.1:8090）。
-    #   - 172.17.0.1：docker 网桥网关，供容器网络经 host.docker.internal 访问——后端经此连
-    #     同网关下的沙盒 provisioner(172.17.0.1:8002)，沙盒容器也经此地址回调后端。
+    #   - 172.17.0.1（仅启用沙盒时需要）：docker 网桥网关，供容器网络经 host.docker.internal 访问——
+    #     后端经此连同网关下的沙盒 provisioner(172.17.0.1:8002)，沙盒容器也经此地址回调后端。
     ports:
       - "127.0.0.1:8090:8090"
       # 桥接网卡发布：默认 172.17.0.1（Linux 原生 docker）；Docker Desktop(mac/Windows) 宿主没有该地址时
-      # 设 APP_BRIDGE_BIND=127.0.0.1（沙盒回调改用 host.docker.internal 亦可）。
+      # 设 APP_BRIDGE_BIND=127.0.0.1（沙盒回调改用 host.docker.internal 亦可）。不启用沙盒时可删本行。
       - "${APP_BRIDGE_BIND:-172.17.0.1}:8090:8090"
     # 让后端容器内可解析 host.docker.internal → 宿主机网关(172.17.0.1)：后端经此访问同网关下的
-    # 沙盒 provisioner(172.17.0.1:8002)，沙盒容器也经此地址回调后端(172.17.0.1:8090)。
+    # 沙盒 provisioner(172.17.0.1:8002)，沙盒容器也经此地址回调后端(172.17.0.1:8090)。不启用沙盒时可删。
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -103,18 +110,23 @@ services:
       AI_IMAGES_DIR: /app/data
       AI_IMAGES_AUTH_ENABLED: ${AI_IMAGES_AUTH_ENABLED:-true}
       LOG_LEVEL_APP: ${LOG_LEVEL_APP:-info}
-      # 关键词检索引擎（mysql=LIKE 零依赖；meilisearch=外部索引，需同时设置以下 Meili 相关变量）
+      # 关键词检索引擎（mysql=LIKE 零依赖，默认；meilisearch=外部索引，需启用 meili profile 并配 AI_MEILI_KEY）
       AI_KEYWORD_ENGINE: ${AI_KEYWORD_ENGINE:-mysql}
-      AI_MEILI_BASE_URL: http://meilisearch:7700
+      AI_MEILI_BASE_URL: ${AI_MEILI_BASE_URL:-http://meilisearch:7700}
       AI_MEILI_KEY: ${AI_MEILI_KEY:-}
       AI_MEILI_INDEX: ${AI_MEILI_INDEX:-wenqu-chunks}
-      # 沙盒 / 外部 OCR 服务连接（部署配置，不进设置页）
-      # 平台级「浏览器操作」MCP 的地址：容器内必须用 compose 服务名（127.0.0.1 是容器自己）
-      BROWSER_MCP_URL: ${BROWSER_MCP_URL:-http://browser-mcp:8931/mcp}
+      # 以下为可选的部署连接（不进设置页）
+      # 沙盒（可选，独立部署，不在本 compose 内）：不启用时保持 SANDBOX_PROVISIONER_TOKEN 为空即可，
+      # 应用照常启动；文件工具落宿主会话临时目录，命令执行/沙盒脚本/工作流代码节点不可用。
+      # 启用：先按 deploy/sandbox-provisioner/docker-compose.yml 起 provisioner，
+      # 再把 provisioner 侧同一访问令牌（≥32 字符）填到 SANDBOX_PROVISIONER_TOKEN。
       SANDBOX_PROVISIONER_URL: ${SANDBOX_PROVISIONER_URL:-http://host.docker.internal:8002}
       SANDBOX_PROVISIONER_TOKEN: ${SANDBOX_PROVISIONER_TOKEN:-}
       SANDBOX_CALLBACK_BASE_URL: ${SANDBOX_CALLBACK_BASE_URL:-http://host.docker.internal:8090/ai}
       SANDBOX_VIRTUAL_PATH_PREFIX: ${SANDBOX_VIRTUAL_PATH_PREFIX:-/home/gem/user-data}
+      # 平台级「浏览器操作」MCP（可选，--profile browser 启动；无它时该能力显示未连接）
+      BROWSER_MCP_URL: ${BROWSER_MCP_URL:-http://browser-mcp:8931/mcp}
+      # OCR 外部服务（可选，留空即不用）
       OCR_PP_STRUCTURE_URI: ${OCR_PP_STRUCTURE_URI:-}
       OCR_MINERU_URI: ${OCR_MINERU_URI:-}
       OCR_MINERU_BACKEND: ${OCR_MINERU_BACKEND:-pipeline}
@@ -135,8 +147,6 @@ services:
       mysql:
         condition: service_healthy
       redis-stack:
-        condition: service_healthy
-      meilisearch:
         condition: service_healthy
     # 第二个网络只通「浏览器操作」服务：它的出口过滤按固定地址放行本容器，
     # 所以这里必须是固定 IP（见 browser-mcp 服务与 deploy/browser-mcp/README.md）

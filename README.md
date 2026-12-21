@@ -164,7 +164,7 @@ export WENQU_DEPLOYMENT_PROFILE=standard  # standard=企业面隐藏；enterpris
 # ===== 仅 env/yml（不进设置页）=====
 export AI_AGENTSCOPE_STATE_DIR=./user-data/agentscope   # 框架工作区（个人记忆 MEMORY.md 与日账、plans、会话事件日志归档）；容器部署需指向挂载卷，多副本需共享
 export WENQU_SKILLS_USERS_DIR=./user-data/skills-users  # 用户自装技能的宿主目录
-export AI_MEILI_KEY=xxx                   # Meilisearch master key（compose 部署必填：meilisearch 容器以它初始化；app 侧同值可在设置页「检索设置 → 关键词引擎」配）
+export AI_MEILI_KEY=xxx                   # 可选：仅 `docker compose --profile meili up -d` 启用 meilisearch 时必填（master key，与设置页「检索设置 → 关键词引擎」同值）；默认引擎 mysql 无需配置
 export AI_MEILI_INDEX=wenqu-chunks        # 关键词索引名（只从 env/yml 读，永不入库）
 export LOG_DIR=./data/logs                # 应用日志目录（容器部署需指向挂载卷内，否则容器重建后丢失）
 export LOG_LEVEL_APP=info                 # 应用日志级别
@@ -414,7 +414,8 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 
 ## 生产部署
 
-> **完整部署步骤见 [`deploy/deployment-guide.html`](deploy/deployment-guide.html)**（Docker Compose 全栈自包含：环境变量清单、密钥生成、备份还原、升级与回滚、常见故障排查）。本节只给骨架。
+> **完整部署步骤见 [`deploy/deployment-guide.html`](deploy/deployment-guide.html)**（Docker Compose 全栈自包含：环境变量清单、密钥生成、备份还原、升级与回滚、常见故障排查）。
+> **不使用 Docker（宿主机原生部署，Meilisearch / 沙盒等均为可选项）见 [`deploy/非Docker部署指南.md`](deploy/非Docker部署指南.md)**。本节只给骨架。
 
 ### Docker Compose
 
@@ -764,6 +765,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   └── skills-users/                # 用户自装技能（{uid}/技能名/SKILL.md，宿主、跨会话）
 ├── deploy/
 │   ├── deployment-guide.html        # 独立部署手册（Compose 全栈：环境变量 / 密钥 / 备份 / 升级 / 排障）
+│   ├── 非Docker部署指南.md           # 宿主机原生部署（systemd + Nginx；Meili / 沙盒 / OCR 等可选）
 │   ├── nginx.conf                   # 生产 nginx 参考配置
 │   ├── meilisearch/                 # 关键词引擎独立 compose（命名卷 wenqu-meili-data）
 │   ├── searxng/                     # 自建联网搜索引擎
