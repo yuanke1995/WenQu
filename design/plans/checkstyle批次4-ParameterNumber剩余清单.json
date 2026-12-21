@@ -150,16 +150,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
-  "line": 56,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/GoalTerminalWriter.java",
-  "line": 147,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/BrowserSnapshotStore.java",
   "line": 44,
   "msg": "参数共： 6个，最多：5个。"
@@ -181,7 +171,7 @@
  },
  {
   "file": "src/main/java/com/wenqu/ai/service/GoalRoundSettler.java",
-  "line": 433,
+  "line": 435,
   "msg": "参数共： 6个，最多：5个。"
  },
  {

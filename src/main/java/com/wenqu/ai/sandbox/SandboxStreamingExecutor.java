@@ -66,7 +66,7 @@ final class SandboxStreamingExecutor {
                 return new ProvisionerSandboxBackend.ExecuteResponse(
                         "Error: 沙盒后台执行启动失败", 1, false, true);
             }
-            return poll(client, timeout, logPath, exitPath, cmdPath, okPath, outputListener);
+            return poll(new PollCtx(client, timeout, logPath, exitPath, cmdPath, okPath, outputListener));
         } catch (RuntimeException exc) {
             log.warn("[SANDBOX] 流式执行失败 thread={}: {}", backend.id(), exc.toString());
             return new ProvisionerSandboxBackend.ExecuteResponse("Error: " + exc, 1, false, true);
@@ -102,11 +102,20 @@ final class SandboxStreamingExecutor {
         return waitForMarker(client, okPath, 5000);
     }
 
+    /** 流式轮询上下文：客户端/超时/日志与标记路径/输出回调。 */
+    private record PollCtx(SandboxRuntimeClient client, Integer timeout, String logPath, String exitPath,
+                           String cmdPath, String okPath, Consumer<String> outputListener) {
+    }
+
     /** 轮询：追增量 → 回调；exit 标记出现即完成；总时长受 timeout（缺省 commandTimeoutSeconds）约束。 */
-    private ProvisionerSandboxBackend.ExecuteResponse poll(SandboxRuntimeClient client, Integer timeout,
-                                                           String logPath, String exitPath,
-                                                           String cmdPath, String okPath,
-                                                           Consumer<String> outputListener) {
+    private ProvisionerSandboxBackend.ExecuteResponse poll(PollCtx ctx) {
+        SandboxRuntimeClient client = ctx.client();
+        Integer timeout = ctx.timeout();
+        String logPath = ctx.logPath();
+        String exitPath = ctx.exitPath();
+        String cmdPath = ctx.cmdPath();
+        String okPath = ctx.okPath();
+        Consumer<String> outputListener = ctx.outputListener();
         StringBuilder all = new StringBuilder();
         int linesRead = 0;
         int timeoutSeconds = timeout != null && timeout > 0 ? timeout : backend.commandTimeoutSeconds();
@@ -121,7 +130,7 @@ final class SandboxStreamingExecutor {
                 timedOut = true;
                 break;
             }
-            linesRead = drainLines(client, logPath, linesRead, all, outputListener, false);
+            linesRead = drainLines(new DrainCtx(client, logPath, linesRead, all, outputListener, false));
             exitCode = tryReadExitCode(client, exitPath);
             if (exitCode != null){ break; }
             if (System.currentTimeMillis() > deadline) {
@@ -130,7 +139,7 @@ final class SandboxStreamingExecutor {
             }
         }
         // 收尾：最后追平一次（命令已结束，进行中的尾行按完整行收掉），清理临时文件
-        drainLines(client, logPath, linesRead, all, outputListener, true);
+        drainLines(new DrainCtx(client, logPath, linesRead, all, outputListener, true));
         cleanupStream(client, cmdPath, logPath, exitPath, okPath);
         return response(all.toString(), exitCode, timedOut, timeoutSeconds);
     }
@@ -161,8 +170,18 @@ final class SandboxStreamingExecutor {
      * {@code outputListener}，返回新的已读行数。只发完整行（以 \n 结尾才算），避免把"正在写的行"
      * 反复重发；{@code forceTail} 用于终局追平——命令已结束，把未完成尾行按完整行收掉。
      */
-    private static int drainLines(SandboxRuntimeClient client, String logPath, int linesRead,
-                                  StringBuilder all, Consumer<String> outputListener, boolean forceTail) {
+    /** 增量追读上下文：客户端/日志路径/已读行号/累积缓冲/回调/是否终局追平。 */
+    private record DrainCtx(SandboxRuntimeClient client, String logPath, int linesRead, StringBuilder all,
+                            Consumer<String> outputListener, boolean forceTail) {
+    }
+
+    private static int drainLines(DrainCtx ctx) {
+        SandboxRuntimeClient client = ctx.client();
+        String logPath = ctx.logPath();
+        int linesRead = ctx.linesRead();
+        StringBuilder all = ctx.all();
+        Consumer<String> outputListener = ctx.outputListener();
+        boolean forceTail = ctx.forceTail();
         String chunk;
         try {
             SandboxRuntimeClient.SandboxReadFileResult result = client.readFile(logPath, linesRead, null);
