@@ -678,6 +678,16 @@ public final class AgentxTurnRecording {
                 long beganAtMs, long waitedMs,
                       String result) {
             if (name == null || name.isBlank()){ return null; }
+            ToolUpdate update = updateExistingTool(name, status, args, elapsedMs, beganAtMs, waitedMs, result);
+            if (update.found()){ return update.subChat(); }
+            return createToolCard(name, status, args, elapsedMs, beganAtMs, waitedMs, result);
+        }
+
+        private record ToolUpdate(boolean found, java.util.Map<String, Object> subChat) {
+        }
+
+        private ToolUpdate updateExistingTool(String name, String status, String args, long elapsedMs,
+                                              long beganAtMs, long waitedMs, String result) {
             boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
             for (int i = toolCalls.size() - 1; i >= 0; i--) {
                 java.util.Map<String, Object> prior = toolCalls.get(i);
@@ -701,9 +711,16 @@ public final class AgentxTurnRecording {
                     // run_code 终态：停面板 ticker 并把扇出清单与这次运行的结构化结果挂上卡片
                     if (runCode){ prior.putAll(tools.finishRunCodeCard(hooks)); }
                     transcript.tool(prior);
-                    return subChat;
+                    return new ToolUpdate(true, subChat);
                 }
             }
+            return new ToolUpdate(false, null);
+        }
+
+        private java.util.Map<String, Object> createToolCard(String name, String status, String args,
+                                                             long elapsedMs, long beganAtMs,
+                                                             long waitedMs, String result) {
+            boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
             java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
             entry.put("name", name);
             // 展示名与悬停说明随后端下发：

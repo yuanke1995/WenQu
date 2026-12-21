@@ -17,16 +17,12 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.IOException;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -62,13 +58,12 @@ public class AuditService {
     /** 渲染后的「键=」：用来在第一个带名键处切出动作名 */
     private static final java.util.regex.Pattern RENDERED_KEY =
             java.util.regex.Pattern.compile(" [\\p{IsHan}A-Za-z_][\\p{IsHan}A-Za-z0-9_.]*=");
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
     private final AuditEventMapper mapper;
     private final ConfigService configService;
     private final ReplicaCoordination coord;
 
-    private final BlockingQueue<AuditEvent> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
+    private final ArrayBlockingQueue<AuditEvent> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final AtomicLong dropped = new AtomicLong();
     private volatile long lastDropWarnAt;
     private volatile boolean running = true;
@@ -143,23 +138,10 @@ public class AuditService {
         Object[] safe = args == null ? new Object[0] : args;
         String rendered = render(pattern, safe);
         Map<String, Object> detail = new LinkedHashMap<>();
-        // 找出 pattern 里的「键={}」并配对到对应实参；没键的占位（如动作名里的 {}）不进 detail
-        java.util.regex.Matcher m = KEYED_PLACEHOLDER.matcher(pattern == null ? "" : pattern);
-        int firstKeyStart = -1;
-        while (m.find()) {
-            String key = m.group(1);
-            int argIndex = countPlaceholders(pattern.substring(0, m.start()));
-            if (argIndex >= safe.length){ break; }
-            detail.put(key, safe[argIndex]);
-            if (firstKeyStart < 0){ firstKeyStart = m.start(); }
-        }
+        int firstKeyStart = scanDetail(pattern, safe, detail);
         // 动作名：第一个带名键之前的那段（其中的 {} 已按实参渲染，如 "{}技能" → "停用技能"）
         String actionPart = firstKeyStart < 0 ? rendered : rendered.substring(0, Math.max(0, actionCut(rendered)));
-        String action = actionPart.trim();
-        if (action.startsWith(AUDIT_PREFIX)) {
-            action = action.substring(AUDIT_PREFIX.length()).trim();
-        }
-        if (action.isEmpty()){ action = "未命名动作"; }
+        String action = normalizeAction(actionPart);
 
         AuditEvent row = new AuditEvent();
         // 时间戳先截到毫秒再入队：链里的 ts 参与哈希，而列是 DATETIME(3)、MySQL 存时四舍五入、
@@ -170,6 +152,37 @@ public class AuditService {
         row.setAction(action.length() > 64 ? action.substring(0, 64) : action);
         row.setDetail(JSON.toJSONString(detail));
         row.setReplica(coord.replicaId());
+        fillActor(row);
+        fillTenantAndRequest(row);
+        applyTarget(row, detail);
+        logLine(level, rendered);
+        enqueue(row);
+    }
+
+    private static int scanDetail(String pattern, Object[] safe, Map<String, Object> detail) {
+        // 找出 pattern 里的「键={}」并配对到对应实参；没键的占位（如动作名里的 {}）不进 detail
+        java.util.regex.Matcher m = KEYED_PLACEHOLDER.matcher(pattern == null ? "" : pattern);
+        int firstKeyStart = -1;
+        while (m.find()) {
+            String key = m.group(1);
+            int argIndex = countPlaceholders(pattern.substring(0, m.start()));
+            if (argIndex >= safe.length){ break; }
+            detail.put(key, safe[argIndex]);
+            if (firstKeyStart < 0){ firstKeyStart = m.start(); }
+        }
+        return firstKeyStart;
+    }
+
+    private static String normalizeAction(String actionPart) {
+        String action = actionPart.trim();
+        if (action.startsWith(AUDIT_PREFIX)) {
+            action = action.substring(AUDIT_PREFIX.length()).trim();
+        }
+        if (action.isEmpty()){ action = "未命名动作"; }
+        return action;
+    }
+
+    private void fillActor(AuditEvent row) {
         // 上下文只能在调用线程取：写线程没有 RequestUser 与请求属性
         try {
             String uid = RequestUser.uid();
@@ -177,6 +190,9 @@ public class AuditService {
         } catch (Exception ignored) {
             row.setActorUid(null);
         }
+    }
+
+    private void fillTenantAndRequest(AuditEvent row) {
         // 租户归属同理必须在业务线程定：落库线程未绑定租户，框架的租户拦截器不会替它补列，
         // 而 {@code tenant_id} 为 NULL 的行在成员视角根本查不到（NULL = 'default' 不为真）——
         // 不显式落这一笔，等于「后台动作产生的审计」对谁都不存在。
@@ -190,8 +206,9 @@ public class AuditService {
             Object session = request.getAttribute("wenqu.auditSessionId");
             if (session != null){ row.setSessionId(String.valueOf(session)); }
         }
-        applyTarget(row, detail);
-        logLine(level, rendered);
+    }
+
+    private void enqueue(AuditEvent row) {
         if (!queue.offer(row)) {
             long lost = dropped.incrementAndGet();
             long now = System.currentTimeMillis();
@@ -318,7 +335,7 @@ public class AuditService {
             long next = seq + 1;
             row.setSeq(next);
             row.setPrevHash(headHash);
-            row.setRowHash(hash(row));
+            row.setRowHash(AuditEventHasher.hash(row));
             try {
                 mapper.insert(row);
                 seq = next;
@@ -331,40 +348,6 @@ public class AuditService {
         }
     }
 
-    /**
-     * 这行的内容哈希对不对。
-     * <p>写侧已把 ts 截到毫秒，与 DATETIME(3) 存值一致，
-     * 因此这里直接比对即可。{@code detail}/{@code action} 等任一字段被改，
-     * 哈希都对不上。
-     */
-    private static boolean hashMatchesStored(AuditEvent row) {
-        return hash(row).equals(row.getRowHash());
-    }
-
-    private static String hash(AuditEvent row) {
-        String canonical = String.join("|",
-                row.getReplica() == null ? "" : row.getReplica(),
-                String.valueOf(row.getSeq()),
-                row.getTs() == null ? "" : row.getTs().format(TS),
-                row.getLevel() == null ? "" : row.getLevel(),
-                row.getAction() == null ? "" : row.getAction(),
-                row.getActorUid() == null ? "" : row.getActorUid(),
-                row.getActorIp() == null ? "" : row.getActorIp(),
-                row.getTargetType() == null ? "" : row.getTargetType(),
-                row.getTargetId() == null ? "" : row.getTargetId(),
-                row.getSessionId() == null ? "" : row.getSessionId(),
-                row.getDetail() == null ? "" : row.getDetail(),
-                row.getPrevHash() == null ? "" : row.getPrevHash());
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(64);
-            for (byte b : d){ hex.append(Character.forDigit((b >> 4) & 0xF, 16))
-                .append(Character.forDigit(b & 0xF, 16)); }
-            return hex.toString();
-        } catch (Exception e) {
-            return "HASH_ERROR";
-        }
-    }
 
     // ==================== 查询 / 导出 / 校验 / 留存 ====================
 
@@ -499,7 +482,7 @@ public class AuditService {
                         problems.add(Map.of("replica", replica, "problem", "链头不接",
                                 "seq", row.getSeq(), "tenant", tenant));
                     }
-                    if (!hashMatchesStored(row)) {
+                    if (!AuditEventHasher.matchesStored(row)) {
                         problems.add(Map.of("replica", replica, "problem", "内容被改写（哈希不符）",
                                 "seq", row.getSeq(), "tenant", tenant));
                     }

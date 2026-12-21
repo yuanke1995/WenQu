@@ -2,9 +2,12 @@ package com.wenqu.ai.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.ApiKey;
+import com.wenqu.ai.model.ServiceAccount;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.AuthService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.util.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
@@ -80,18 +83,9 @@ public class UserContextInterceptor implements HandlerInterceptor {
         Object handler) throws Exception {
         // 先清上一请求可能遗留的身份（preHandle 返回 false 时 afterCompletion 不一定执行，线程池会复用线程）
         RequestUser.clear();
-        com.wenqu.ai.util.TenantContext.clear();
-        // SCIM 2.0 入站（机器凭据）：Authorization 是认证源专属 Bearer 而非用户 JWT，
-        // 这里不做解析/不设登录态，整条链对它豁免——鉴权由 ScimService.authenticate 强校验
+        TenantContext.clear();
         String scimPath = request.getRequestURI().substring(request.getContextPath().length());
-        if (scimPath.startsWith("/api/ai/scim/")) {
-            RequestUser.set(RequestUser.SYSTEM, null, List.of());
-            return true;
-        }
-        // 本机执行器通道：Authorization 是设备令牌（非用户 JWT），身份由控制器用令牌哈希自证。
-        // 不在这里解析，否则任何合法设备令牌都会因为"不是 JWT"被判成登录失效。
-        if (scimPath.equals("/api/ai/executor/poll") || scimPath.equals("/api/ai/executor/result")
-                || scimPath.equals("/api/ai/executor/heartbeat") || scimPath.equals("/api/ai/executor/ack")) {
+        if (isScimOrExecutorChannel(scimPath)) {
             RequestUser.set(RequestUser.SYSTEM, null, List.of());
             return true;
         }
@@ -99,59 +93,101 @@ public class UserContextInterceptor implements HandlerInterceptor {
         // OpenAI SDK 默认鉴权头 Bearer sk-… 与 X-Api-Key 是同一把凭据：跳过 JWT 解析，
         // 落到下面 Key 装载分支统一处理（同一身份、同一 scope、同一硬边界），不在两处各认一套。
         if (token != null && !token.startsWith("sk-")) {
-            Map<String, Object> claims = authService.claimsFromToken(token);
-            if (claims == null){ return reject(response, "登录状态已失效，请重新登录"); }
-            String uid = String.valueOf(claims.get("sub"));
-            if (uid == null || uid.isBlank() || "null".equals(uid)){ return reject(response, "登录状态已失效，请重新登录"); }
-            User u = safeLoad(uid);
-            if (u == null || (u.getStatus() != null && u.getStatus() == 0)) {
-                return reject(response, "账号不存在或已被禁用");
-            }
-            // 会话治理：令牌 ep 与用户当前会话代数不符即失效——改密/管理员强制下线后，旧令牌（含其他
-            // 设备与被盗会话）当场作废。没有 ep 声明同样拒：本类只签发带 ep 的令牌，缺声明即非法形态。
-            long want = u.getTokenEpoch() == null ? 0L : u.getTokenEpoch();
-            Object ep = claims.get("ep");
-            if (!(ep instanceof Number n) || n.longValue() != want) {
-                return reject(response, "登录状态已失效（账号安全状态已变更或被强制下线），请重新登录");
-            }
-            // 在线口径与令牌有效期同一条：最近一次请求距今超过 24 小时即失效（滑动窗口），
-            // 请求不断就一直有效。Redis 故障时 touch 放行，不把缓存故障放大成全员掉线。
-            long iat = claims.get("iat") instanceof Number t ? t.longValue() : 0L;
-            String tenantId = u.getTenantId() == null || u.getTenantId().isBlank()
-                    ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId();
-            if (!presenceService.touch(tenantId, u.getUid(),
-                    com.wenqu.ai.service.OnlinePresenceService.sessionId(claims, token), iat)) {
-                return reject(response, "登录已超过 24 小时未使用，请重新登录");
-            }
-            request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
-            // 多角色装载（并集判定口径）：鉴权一律用 roles()，role() 仅展示
-            RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
-            // 租户绑定：与身份同处装载，行级过滤由 WenquTenantLineHandler 拼在 SQL 上。
-            // 空归属按 default 处理（存量行加列时由数据库默认值回填，不该出现空，出现也不能变成「看全部」）
-            com.wenqu.ai.util.TenantContext.bind(u.getTenantId() == null || u.getTenantId().isBlank()
-                    ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId());
+            return handleTokenAuth(request, response, token);
+        }
+        Boolean serviceResult = tryServiceAccount(request, response);
+        if (serviceResult != null) {
+            return serviceResult;
+        }
+        Boolean apiKeyResult = tryApiKey(request, response);
+        if (apiKeyResult != null) {
+            return apiKeyResult;
+        }
+        // 没有真实身份（公开端点 / 登录引导）。SYSTEM 不是可登录账号，roles 为空，不能借它拿权限。
+        RequestUser.set(RequestUser.SYSTEM, null, List.of());
+        // SYSTEM 不绑租户：分享/开放端点在各自的入口处按归属人绑定（访客看到的是发布者租户里的资源，
+        // 不是「无租户」）；这里保持未绑定，让系统线程与公开端点走同一套不过滤语义
+        return true;
+    }
+
+    private static boolean isScimOrExecutorChannel(String scimPath) {
+        // SCIM 2.0 入站（机器凭据）：Authorization 是认证源专属 Bearer 而非用户 JWT，
+        // 这里不做解析/不设登录态，整条链对它豁免——鉴权由 ScimService.authenticate 强校验
+        if (scimPath.startsWith("/api/ai/scim/")) {
             return true;
         }
+        // 本机执行器通道：Authorization 是设备令牌（非用户 JWT），身份由控制器用令牌哈希自证。
+        // 不在这里解析，否则任何合法设备令牌都会因为"不是 JWT"被判成登录失效。
+        return scimPath.equals("/api/ai/executor/poll") || scimPath.equals("/api/ai/executor/result")
+                || scimPath.equals("/api/ai/executor/heartbeat") || scimPath.equals("/api/ai/executor/ack");
+    }
+
+    private boolean handleTokenAuth(HttpServletRequest request, HttpServletResponse response,
+                                    String token) throws Exception {
+        Map<String, Object> claims = authService.claimsFromToken(token);
+        if (claims == null){ return reject(response, "登录状态已失效，请重新登录"); }
+        String uid = String.valueOf(claims.get("sub"));
+        if (uid == null || uid.isBlank() || "null".equals(uid)){ return reject(response, "登录状态已失效，请重新登录"); }
+        User u = safeLoad(uid);
+        if (u == null || (u.getStatus() != null && u.getStatus() == 0)) {
+            return reject(response, "账号不存在或已被禁用");
+        }
+        // 会话治理：令牌 ep 与用户当前会话代数不符即失效——改密/管理员强制下线后，旧令牌（含其他
+        // 设备与被盗会话）当场作废。没有 ep 声明同样拒：本类只签发带 ep 的令牌，缺声明即非法形态。
+        if (!tokenEpochMatches(u, claims)) {
+            return reject(response, "登录状态已失效（账号安全状态已变更或被强制下线），请重新登录");
+        }
+        // 在线口径与令牌有效期同一条：最近一次请求距今超过 24 小时即失效（滑动窗口），
+        // 请求不断就一直有效。Redis 故障时 touch 放行，不把缓存故障放大成全员掉线。
+        long iat = claims.get("iat") instanceof Number t ? t.longValue() : 0L;
+        String tenantId = resolveTenantId(u.getTenantId());
+        if (!presenceService.touch(tenantId, u.getUid(),
+                OnlinePresenceService.sessionId(claims, token), iat)) {
+            return reject(response, "登录已超过 24 小时未使用，请重新登录");
+        }
+        request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+        // 多角色装载（并集判定口径）：鉴权一律用 roles()，role() 仅展示
+        RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
+        // 租户绑定：与身份同处装载，行级过滤由 WenquTenantLineHandler 拼在 SQL 上。
+        // 空归属按 default 处理（存量行加列时由数据库默认值回填，不该出现空，出现也不能变成「看全部」）
+        TenantContext.bind(resolveTenantId(u.getTenantId()));
+        return true;
+    }
+
+    private static boolean tokenEpochMatches(User u, Map<String, Object> claims) {
+        long want = u.getTokenEpoch() == null ? 0L : u.getTokenEpoch();
+        Object ep = claims.get("ep");
+        return ep instanceof Number n && n.longValue() == want;
+    }
+
+    private static String resolveTenantId(String tenantId) {
+        return tenantId == null || tenantId.isBlank() ? TenantContext.DEFAULT_TENANT : tenantId;
+    }
+
+    private Boolean tryServiceAccount(HttpServletRequest request, HttpServletResponse response) throws Exception {
         // 无令牌：先看是不是服务账号通道（非人类身份），再看 API Key，都不是才落 SYSTEM。
         // 服务账号的判定口径与人类用户完全一致（角色绑在 c_ai_user_role，uid=svc:{id}）——
         // 差异只在「凭据是长期机器令牌、不在 c_ai_user 表、不能登录网页」。
         String svcToken = request.getHeader("X-Service-Token");
-        if (svcToken != null
-            && !svcToken.isBlank() && com.wenqu.ai.service.ServiceAccountService.isServiceToken(svcToken)) {
-            com.wenqu.ai.model.ServiceAccount acc = serviceAccountService.verify(svcToken);
-            if (acc == null){ return reject(response, "服务账号令牌无效、已停用或已过期"); }
-            String svcUid = com.wenqu.ai.service.ServiceAccountService.uidOf(acc);
-            request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
-            // 先装载归属租户，再取角色。两处都不能省：
-            // ① 租户取建号时记下的那一个，不写死 default——角色定义快照按租户键控，
-            //    绑错租户的症状是「角色行查得到、但该租户的角色表里没这条定义」，
-            //    于是判定静默按停用角色处理，调用方只拿到一句 403，看不出问题在哪；
-            // ② 顺序反了则角色查询跑在无租户上下文里（谓词不注入），读到的是跨租户全集。
-            com.wenqu.ai.util.TenantContext.bind(acc.getTenantId() == null || acc.getTenantId().isBlank()
-                    ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : acc.getTenantId());
-            RequestUser.set(svcUid, null, userRoleService.rolesOf(svcUid));
-            return true;
+        if (svcToken == null
+            || svcToken.isBlank() || !ServiceAccountService.isServiceToken(svcToken)) {
+            return null;
         }
+        ServiceAccount acc = serviceAccountService.verify(svcToken);
+        if (acc == null){ return reject(response, "服务账号令牌无效、已停用或已过期"); }
+        String svcUid = ServiceAccountService.uidOf(acc);
+        request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+        // 先装载归属租户，再取角色。两处都不能省：
+        // ① 租户取建号时记下的那一个，不写死 default——角色定义快照按租户键控，
+        //    绑错租户的症状是「角色行查得到、但该租户的角色表里没这条定义」，
+        //    于是判定静默按停用角色处理，调用方只拿到一句 403，看不出问题在哪；
+        // ② 顺序反了则角色查询跑在无租户上下文里（谓词不注入），读到的是跨租户全集。
+        TenantContext.bind(resolveTenantId(acc.getTenantId()));
+        RequestUser.set(svcUid, null, userRoleService.rolesOf(svcUid));
+        return true;
+    }
+
+    private Boolean tryApiKey(HttpServletRequest request, HttpServletResponse response) throws Exception {
         // 无令牌：先看是不是 API Key 通道（集成方专用），也不是才落 SYSTEM。
         //
         // 这条通道等价于「长期免密的某个账号」，所以边界写在两处：① 必须有显式代表账号
@@ -161,42 +197,38 @@ public class UserContextInterceptor implements HandlerInterceptor {
         // 个人 MCP 与技能、长期记忆、产物归属、模型默认值、租户行级过滤、限流分池全都要一个真 uid，
         // 少装这一步这些能力不是报错，是静默落到 SYSTEM 上（与那几条「弹性线程丢身份」同一个形状）。
         String plainKey = apiKeyFromHeaders(request);
-        if (plainKey != null && !plainKey.isBlank()) {
-            com.wenqu.ai.model.ApiKey rec = apiKeyService.verify(plainKey);
-            if (rec != null) {
-                String actAs = rec.getActAsUid();
-                if (actAs == null || actAs.isBlank()) {
-                    return AuthErrorResponder.reject(response, objectMapper,
-                            "该 API Key 未设「代表账号」，不能用于问答链路：在 API Key 管理里指定一个专用账号");
-                }
-                User u = safeLoad(actAs);
-                if (u == null || (u.getStatus() != null && u.getStatus() == 0)) {
-                    return reject(response, "该 API Key 的代表账号不存在或已被禁用：" + actAs);
-                }
-                request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
-                request.setAttribute(ATTR_API_KEY_UID, u.getUid());
-                RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
-                com.wenqu.ai.util.TenantContext.bind(u.getTenantId() == null || u.getTenantId().isBlank()
-                        ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId());
-                return true;
-            }
-            // Bearer 形态的 Key 无效就是明确的 401，不落到 SYSTEM 再让登录门禁给一句「请先登录」
-            if (rec == null && isBearerApiKey(request)) {
-                return reject(response, "API Key 无效、已停用或已过期");
-            }
+        if (plainKey == null || plainKey.isBlank()) {
+            return null;
         }
-        // 没有真实身份（公开端点 / 登录引导）。SYSTEM 不是可登录账号，roles 为空，不能借它拿权限。
-        RequestUser.set(RequestUser.SYSTEM, null, List.of());
-        // SYSTEM 不绑租户：分享/开放端点在各自的入口处按归属人绑定（访客看到的是发布者租户里的资源，
-        // 不是「无租户」）；这里保持未绑定，让系统线程与公开端点走同一套不过滤语义
-        return true;
+        ApiKey rec = apiKeyService.verify(plainKey);
+        if (rec != null) {
+            String actAs = rec.getActAsUid();
+            if (actAs == null || actAs.isBlank()) {
+                return AuthErrorResponder.reject(response, objectMapper,
+                        "该 API Key 未设「代表账号」，不能用于问答链路：在 API Key 管理里指定一个专用账号");
+            }
+            User u = safeLoad(actAs);
+            if (u == null || (u.getStatus() != null && u.getStatus() == 0)) {
+                return reject(response, "该 API Key 的代表账号不存在或已被禁用：" + actAs);
+            }
+            request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+            request.setAttribute(ATTR_API_KEY_UID, u.getUid());
+            RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
+            TenantContext.bind(resolveTenantId(u.getTenantId()));
+            return true;
+        }
+        // Bearer 形态的 Key 无效就是明确的 401，不落到 SYSTEM 再让登录门禁给一句「请先登录」
+        if (isBearerApiKey(request)) {
+            return reject(response, "API Key 无效、已停用或已过期");
+        }
+        return null;
     }
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
         Exception ex) {
         RequestUser.clear();
-        com.wenqu.ai.util.TenantContext.clear();
+        TenantContext.clear();
     }
 
     /**

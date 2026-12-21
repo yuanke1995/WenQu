@@ -1,0 +1,210 @@
+package com.wenqu.ai.agentx.team;
+
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.AgentService;
+import com.wenqu.ai.service.SessionService;
+import com.wenqu.ai.service.UserIdentityService;
+import io.agentscope.harness.agent.team.TeamClient;
+import io.agentscope.harness.agent.team.TeamConflictException;
+import io.agentscope.harness.agent.team.TeamContext;
+import io.agentscope.harness.agent.team.TeamCreateSpec;
+import io.agentscope.harness.agent.team.TeamMemberInfo;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 框架团队门面的成员侧操作：建团队 / 名册 / 成员会话生命周期 / TeamContext。
+ *
+ * <p>从 {@link WenquTeamGateway} 拆出，行为与日志口径不变。
+ */
+@Slf4j
+@RequiredArgsConstructor
+class TeamMemberOperations {
+
+    /** 框架 TeamTool 支持的动作（spawn/shutdown 由本网关接到问渠成员生命周期；submitPlan 等仍不支持）。 */
+    private static final List<String> LEAD_ACTIONS = List.of(
+            "listTasks", "createTask", "assignTask", "claimTask", "unclaimTask",
+            "completeTask", "failTask", "listClaimableTasks",
+            "sendMessage", "broadcastMessage", "listMessages", "listMembers",
+            "spawnMember", "shutdownMember", "completeTeam");
+
+    private static final List<String> WORKER_ACTIONS = List.of(
+            "listTasks", "listClaimableTasks", "claimTask", "unclaimTask",
+            "completeTask", "failTask",
+            "sendMessage", "broadcastMessage", "listMessages", "listMembers");
+
+    private final WenquMysqlBaseStore store;
+    private final SessionService sessionService;
+    private final AgentService agentService;
+    private final TeamWakeService teamWakeService;
+    private final UserIdentityService userIdentityService;
+    private final TeamClient client;
+
+    /** 确保团队存在并把 lead 名册种下。幂等：已存在吞掉冲突。 */
+    void ensureTeam(String rootSessionId, String leadAgentRef) {
+        if (rootSessionId == null || rootSessionId.isBlank()){ return; }
+        try {
+            client.createTeam(new TeamCreateSpec(WenquTeamGateway.teamName(rootSessionId),
+                    WenquTeamGateway.namespace(),
+                    "团队会话 " + rootSessionId, leadAgentRef == null ? "" : leadAgentRef, "",
+                    List.of())).block();
+        } catch (TeamConflictException exists) {
+            // 已建过：名册已存在，直接返回
+        } catch (RuntimeException e) {
+            log.warn("[TEAM] ensureTeam 失败 root={}: {}", rootSessionId, e.toString());
+        }
+    }
+
+    /** 成员创建后补一条名册（框架 TeamClient 没有 addMember，直写 BaseStore 的成员命名空间）。 */
+    void addMember(String rootSessionId, String memberName, String agentRef, String sessionId) {
+        if (rootSessionId == null || memberName == null || memberName.isBlank()){ return; }
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("memberName", memberName);
+        value.put("agentRef", agentRef == null ? "" : agentRef);
+        value.put("phase", "Working");
+        value.put("sessionId", sessionId == null ? "" : sessionId);
+        value.put("deployMode", "byo");
+        value.put("isLead", WenquTeamGateway.LEAD.equals(memberName));
+        store.put(List.of("teams", WenquTeamGateway.namespace(), WenquTeamGateway.teamName(rootSessionId),
+                "members"), memberName, value);
+    }
+
+    /**
+     * 框架 {@code team(action=spawnMember)} 的落点：建一条问渠 {@code kind=team} 持久成员会话，并补进框架名册。
+     * <p>这是「control-plane」该做的事——{@code LocalTeamClient.spawnMember} 只是抛
+     * “requires control-plane TeamClient”。{@code agentRef} 必须是当前根用户可读的真实智能体 id：
+     * 解析失败 fail-loud 回给 lead，不再静默回落成「无 agent 成员」；未指定时才用根会话/平台默认智能体。
+     */
+    void spawnMemberSession(String rootSessionId, String memberName, String agentRef) {
+        if (rootSessionId == null || rootSessionId.isBlank() || memberName == null || memberName.isBlank()) {
+            throw new com.wenqu.ai.common.BizException(400, "团队成员名或根会话为空，未创建成员");
+        }
+        Session root = sessionService.sessionById(rootSessionId);
+        if (root == null) {
+            throw new com.wenqu.ai.common.BizException(404, "根会话不存在，未创建团队成员");
+        }
+        String uid = root.getUserId();
+        if (uid == null || uid.isBlank()) {
+            throw new com.wenqu.ai.common.BizException(409, "根会话没有归属用户，未创建团队成员");
+        }
+        // 框架团队工具跑在它自己的线程上：不重放身份，agentService.resolveForTurn 会把用户自己的智能体
+        // 判成不可读，成员就静默变成「无 agent」——随后落到平台默认档，MCP 等需要确认的能力全部不可用。
+        userIdentityService.asUser(uid, () -> {
+            String agentId = resolveMemberAgent(root, agentRef);
+            // 成员名是团队内唯一可寻址的身份：已存在就复用/修正，不再新建一条同名会话
+            Session existing = sessionService.findTeamMember(rootSessionId, memberName);
+            if (existing != null) {
+                reuseOrRejectExisting(rootSessionId, memberName, existing, agentId);
+                return;
+            }
+            String child = sessionService.createTeamSession(uid, rootSessionId, rootSessionId,
+                    memberName, agentId);
+            // 刚建出来还没跑：置 IDLE 等 lead 发消息唤醒（createTeamSession 默认 RUNNING 只适用于首轮即跑的分支）
+            sessionService.updateMemberState(child, "IDLE");
+            addMember(rootSessionId, memberName, agentId, child);
+            log.info("[TEAM] spawnMember root={} member={} agent={} session={}",
+                    rootSessionId, memberName, agentId, child);
+        });
+    }
+
+    private void reuseOrRejectExisting(String rootSessionId, String memberName, Session existing, String agentId) {
+        String bound = existing.getAgentId();
+        if (bound == null || bound.isBlank()) {
+            sessionService.updateMemberAgent(existing.getId(), agentId);
+            addMember(rootSessionId, memberName, agentId, existing.getId());
+            log.info("[TEAM] spawnMember 复用并修正既有成员 root={} member={} agent={} session={}",
+                    rootSessionId, memberName, agentId, existing.getId());
+            return;
+        }
+        throw new com.wenqu.ai.common.BizException(409,
+                "团队成员「" + memberName + "」已存在；要换人请先 shutdownMember 再重新派");
+    }
+
+    /**
+     * 解析成员智能体：显式 agentRef 必须真实可读，解析失败 fail-loud（回给 lead 一句能改的话），
+     * 不再静默回落成「无 agent 成员」。未指定时才用根会话自己的智能体，再退到平台默认智能体。
+     */
+    private String resolveMemberAgent(Session root, String agentRef) {
+        if (agentRef != null && !agentRef.isBlank()) {
+            com.wenqu.ai.model.Agent a = agentService.resolveForTurn(agentRef.trim(), null);
+            if (a == null) {
+                throw new com.wenqu.ai.common.BizException(404,
+                        "agent_ref「" + agentRef + "」不存在、已停用或当前用户无权使用；未创建团队成员");
+            }
+            return a.getId();
+        }
+        if (root.getAgentId() != null && !root.getAgentId().isBlank()) {
+            com.wenqu.ai.model.Agent a = agentService.resolveForTurn(root.getAgentId(), null);
+            if (a != null){ return a.getId(); }
+        }
+        com.wenqu.ai.model.Agent def = agentService.defaultAgent();
+        if (def != null && def.getId() != null && !def.getId().isBlank()){ return def.getId(); }
+        throw new com.wenqu.ai.common.BizException(409,
+                "根会话没有可用的智能体，且平台没有默认智能体；未创建团队成员");
+    }
+
+    /** 框架 {@code team(action=shutdownMember)}：把成员标 STOPPED（会话与历史保留，可再唤醒）。 */
+    void shutdownMemberSession(String rootSessionId, String memberName) {
+        Session m = sessionService.findTeamMember(rootSessionId, memberName);
+        if (m != null){ sessionService.updateMemberState(m.getId(), "STOPPED"); }
+    }
+
+    /**
+     * 主动叫起某成员一轮。框架 {@code TeamWakeups} 只认「已实例化的 TeamsMiddleware」，
+     * 刚 spawn 还没跑过的成员拿不到 hook；这里用宿主 {@link TeamWakeService} 直接把收件箱那一轮跑起来。
+     */
+    void wakeMember(String rootSessionId, String memberName, String message) {
+        if (teamWakeService == null || rootSessionId == null || memberName == null){ return; }
+        Session m = sessionService.findTeamMember(rootSessionId, memberName);
+        if (m == null){ return; }
+        Session root = sessionService.sessionById(rootSessionId);
+        String uid = root == null ? m.getUserId() : root.getUserId();
+        try {
+            teamWakeService.wake(uid, m.getId(), m.getAgentId(), message);
+        } catch (Exception e) {
+            log.warn("[TEAM] 唤醒成员失败 root={} member={}: {}", rootSessionId, memberName, e.toString());
+        }
+    }
+
+    /** 构造某会话的 TeamContext（根=lead，成员=worker）。 */
+    TeamContext contextFor(String rootSessionId, String myRole, boolean isLead) {
+        List<TeamContext.MemberSnapshot> snaps = new ArrayList<>();
+        try {
+            for (TeamMemberInfo m : client.listMembers(WenquTeamGateway.namespace(),
+                    WenquTeamGateway.teamName(rootSessionId)).block()) {
+                snaps.add(new TeamContext.MemberSnapshot(m.memberName(), m.agentRef(), m.phase()));
+            }
+        } catch (RuntimeException e) {
+            log.debug("[TEAM] 读名册失败 root={}: {}", rootSessionId, e.toString());
+        }
+        return new TeamContext(WenquTeamGateway.teamName(rootSessionId), WenquTeamGateway.namespace(),
+                "团队会话 " + rootSessionId,
+                myRole == null ? WORKER_ACTIONS.get(0) : myRole, isLead, snaps,
+                isLead ? LEAD_ACTIONS : WORKER_ACTIONS);
+    }
+
+    /** 成员名册（供控制器/面板）：名字、会话 id、状态、agent 名。 */
+    List<Map<String, Object>> members(String rootSessionId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try {
+            for (TeamMemberInfo m : client.listMembers(WenquTeamGateway.namespace(),
+                    WenquTeamGateway.teamName(rootSessionId)).block()) {
+                Map<String, Object> one = new LinkedHashMap<>();
+                one.put("name", m.memberName());
+                one.put("sessionId", m.sessionId());
+                one.put("agentId", m.agentRef());
+                one.put("state", m.phase());
+                one.put("isLead", m.isLead());
+                out.add(one);
+            }
+        } catch (RuntimeException e) {
+            log.debug("[TEAM] 读名册失败 root={}: {}", rootSessionId, e.toString());
+        }
+        return out;
+    }
+}

@@ -53,21 +53,42 @@ public class TenantOpenInviteService {
 
     /** 平台发邀请：返回明文 token 只在这一次 */
     public TenantInviteLinkVo create(InviteCreate req) {
-        String orgName = req.orgName();
-        String desiredId = req.desiredId();
-        String contactName = req.contactName();
-        String contactEmail = req.contactEmail();
-        String note = req.note();
-        Integer maxUses = req.maxUses();
-        Integer expireDays = req.expireDays();
+        String email = validateContactEmail(req.contactEmail());
+        int uses = validateMaxUses(req.maxUses());
+        int days = validateExpireDays(req.expireDays());
+        String desired = validateDesiredId(req.desiredId());
+
+        String token = SecureTokens.urlSafe(24);
+        TenantOpenInvite inv = buildInvite(req, email, uses, days, desired, token);
+        mapper.insert(inv);
+        audit.record("[AUDIT] 生成开通邀请 机构={} 邮箱={} 次数={} 有效期={}天",
+                inv.getOrgName(), email, uses == 0 ? "不限" : uses, days);
+
+        return new TenantInviteLinkVo(inv.getId(), "/open/" + token, inv.getTokenPrefix(),
+                inv.getExpiresAt().toString(), uses);
+    }
+
+    private static String validateContactEmail(String contactEmail) {
         String email = contactEmail == null ? "" : contactEmail.trim();
         if (email.isBlank() || !EMAIL.matcher(email).matches()) {
             throw new BizException("要填一个有效的联系邮箱（客户凭它接受邀请）");
         }
+        return email;
+    }
+
+    private static int validateMaxUses(Integer maxUses) {
         int uses = maxUses == null ? 1 : maxUses;
         if (uses < 0 || uses > 100){ throw new BizException("可用次数需在 0-100 之间（0=不限）"); }
+        return uses;
+    }
+
+    private static int validateExpireDays(Integer expireDays) {
         int days = expireDays == null ? 7 : expireDays;
         if (days < 1 || days > 30){ throw new BizException("有效期需在 1-30 天之间"); }
+        return days;
+    }
+
+    private String validateDesiredId(String desiredId) {
         String desired = desiredId == null || desiredId.isBlank() ? null : desiredId.trim().toLowerCase();
         if (desired != null && !ID.matcher(desired).matches()) {
             throw new BizException("租户标识只能用 2-32 位小写字母、数字、- 或 _");
@@ -76,29 +97,27 @@ public class TenantOpenInviteService {
                 || tenantService.exists(desired))) {
             throw new BizException("这个标识已被占用，换一个或留空由客户填");
         }
+        return desired;
+    }
 
-        String token = SecureTokens.urlSafe(24);
+    private static TenantOpenInvite buildInvite(InviteCreate req, String email, int uses, int days,
+                                                String desired, String token) {
         TenantOpenInvite inv = new TenantOpenInvite();
         inv.setId(UUID.randomUUID().toString().replace("-", ""));
         inv.setTokenHash(sha256(token));
         inv.setTokenPrefix(token.substring(0, 8));
-        inv.setOrgName(trim(orgName, 80));
+        inv.setOrgName(trim(req.orgName(), 80));
         inv.setDesiredId(desired);
-        inv.setContactName(trim(contactName, 60));
+        inv.setContactName(trim(req.contactName(), 60));
         inv.setContactEmail(email.toLowerCase());
-        inv.setNote(trim(note, 300));
+        inv.setNote(trim(req.note(), 300));
         inv.setMaxUses(uses);
         inv.setUsedCount(0);
         inv.setExpiresAt(LocalDateTime.now().plusDays(days));
         inv.setStatus("active");
         inv.setCreatedBy(com.wenqu.ai.util.RequestUser.uid());
         inv.setCreateTime(LocalDateTime.now());
-        mapper.insert(inv);
-        audit.record("[AUDIT] 生成开通邀请 机构={} 邮箱={} 次数={} 有效期={}天",
-                inv.getOrgName(), email, uses == 0 ? "不限" : uses, days);
-
-        return new TenantInviteLinkVo(inv.getId(), "/open/" + token, inv.getTokenPrefix(),
-                inv.getExpiresAt().toString(), uses);
+        return inv;
     }
 
     public List<TenantOpenInviteRowVo> list() {
@@ -153,66 +172,27 @@ public class TenantOpenInviteService {
 
     /** 客户接受邀请：建租户 + 建首位管理员（密码由客户自设），并发送工作区凭据 */
     public TenantOpenInviteAcceptVo accept(InviteAccept req) {
-        String token = req.token();
-        String orgName = req.orgName();
-        String desiredId = req.desiredId();
-        String contactName = req.contactName();
-        String email = req.email();
-        String password = req.password();
         String clientIp = req.clientIp();
         rateLimitService.checkRateLimit("open-invite", "ip:" + (clientIp == null
             || clientIp.isBlank() ? "unknown" : clientIp));
-        TenantOpenInvite i = valid(token);
-        String mail = email == null ? "" : email.trim().toLowerCase();
+        TenantOpenInvite i = valid(req.token());
+        String mail = normalizeEmail(req.email());
         if (!mail.equalsIgnoreCase(i.getContactEmail())) {
             throw new BizException("这个邀请限定给 " + i.getContactEmail() + "，请用该邮箱接受");
         }
-        String org = trim(orgName, 80);
-        if (org == null){ org = i.getOrgName(); }
-        if (org == null){ throw new BizException("要填机构名称"); }
-        String tid = desiredId == null || desiredId.isBlank() ? i.getDesiredId() : desiredId.trim().toLowerCase();
-        if (tid == null || tid.isBlank()){ throw new BizException("要给工作区起一个标识"); }
-        if (!ID.matcher(tid).matches()) {
-            throw new BizException("工作区标识只能用 2-32 位小写字母、数字、- 或 _");
-        }
+        String org = resolveOrg(req.orgName(), i);
+        String tid = resolveTid(req.desiredId(), i);
         if (tenantService.exists(tid)){ throw new BizException("这个标识已被占用，换一个"); }
+        String password = req.password();
         if (password == null || password.length() < 6){ throw new BizException("密码至少 6 位"); }
 
-        int claimed = mapper.update(null, new LambdaUpdateWrapper<TenantOpenInvite>()
-                .eq(TenantOpenInvite::getId, i.getId())
-                .eq(TenantOpenInvite::getStatus, "active")
-                .apply("(max_uses = 0 or used_count < max_uses)")
-                .setSql("used_count = used_count + 1"));
-        if (claimed == 0){ throw new BizException("这个邀请已被使用或已失效"); }
-
-        Tenant t;
-        try {
-            t = tenantService.create(tid, org, trim(contactName, 60) == null ? i.getContactName() : contactName,
-                    "由开通邀请接受生成（邀请 " + i.getId() + "）", "standard", null);
-        } catch (Exception e) {
-            mapper.update(null, new LambdaUpdateWrapper<TenantOpenInvite>()
-                    .eq(TenantOpenInvite::getId, i.getId())
-                    .setSql("used_count = GREATEST(used_count - 1, 0)"));
-            throw e;
-        }
-
+        claimInvite(i);
+        Tenant t = createTenantWithRollback(i, tid, org, req.contactName());
         String adminUid = tid + "-admin";
-        com.wenqu.ai.vo.user.UserCreatedVo admin;
-        try {
-            admin = orgService.createUser(adminUid,
-                    (org) + " 管理员", null, java.util.List.of("admin"), password);
-        } catch (Exception e) {
-            throw new BizException("工作区「" + t.getId() + "」已创建，但管理员账号没建成（" + e.getMessage()
-                    + "）。请联系平台管理员处理，不要重复接受邀请。");
-        }
+        com.wenqu.ai.vo.user.UserCreatedVo admin = createAdmin(org, adminUid, password, t);
         tenantService.moveMember(admin.uid(), t.getId());
 
-        i.setOpenedTenant(t.getId());
-        int used = (i.getUsedCount() == null ? 0 : i.getUsedCount()) + 1;
-        i.setUsedCount(used);
-        boolean exhausted = i.getMaxUses() != null && i.getMaxUses() > 0 && used >= i.getMaxUses();
-        i.setStatus(exhausted ? "exhausted" : "active");
-        mapper.updateById(i);
+        markAccepted(i, t.getId());
         audit.record("[AUDIT] 开通邀请被接受 邀请={} 租户={} 管理员={}", i.getId(), t.getId(), adminUid);
         notificationService.createForAdmins(com.wenqu.ai.model.Notification.TYPE_TENANT_APPROVED,
                 "租户已通过邀请开通：" + org,
@@ -222,6 +202,67 @@ public class TenantOpenInviteService {
         boolean sent = requestService.sendWorkspaceReady(mail, org, t.getId(), adminUid, null);
         return new TenantOpenInviteAcceptVo(t.getId(), adminUid, sent,
                 sent ? "工作区已开通，凭据已发送到邮箱" : "工作区已开通，凭据邮件未发出，请记录账号");
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase();
+    }
+
+    private String resolveOrg(String orgName, TenantOpenInvite invite) {
+        String org = trim(orgName, 80);
+        if (org == null){ org = invite.getOrgName(); }
+        if (org == null){ throw new BizException("要填机构名称"); }
+        return org;
+    }
+
+    private static String resolveTid(String desiredId, TenantOpenInvite invite) {
+        String tid = desiredId == null || desiredId.isBlank() ? invite.getDesiredId() : desiredId.trim().toLowerCase();
+        if (tid == null || tid.isBlank()){ throw new BizException("要给工作区起一个标识"); }
+        if (!ID.matcher(tid).matches()) {
+            throw new BizException("工作区标识只能用 2-32 位小写字母、数字、- 或 _");
+        }
+        return tid;
+    }
+
+    private void claimInvite(TenantOpenInvite invite) {
+        int claimed = mapper.update(null, new LambdaUpdateWrapper<TenantOpenInvite>()
+                .eq(TenantOpenInvite::getId, invite.getId())
+                .eq(TenantOpenInvite::getStatus, "active")
+                .apply("(max_uses = 0 or used_count < max_uses)")
+                .setSql("used_count = used_count + 1"));
+        if (claimed == 0){ throw new BizException("这个邀请已被使用或已失效"); }
+    }
+
+    private Tenant createTenantWithRollback(TenantOpenInvite invite, String tid, String org, String contactName) {
+        try {
+            return tenantService.create(tid, org, trim(contactName, 60) == null
+                            ? invite.getContactName() : contactName,
+                    "由开通邀请接受生成（邀请 " + invite.getId() + "）", "standard", null);
+        } catch (Exception e) {
+            mapper.update(null, new LambdaUpdateWrapper<TenantOpenInvite>()
+                    .eq(TenantOpenInvite::getId, invite.getId())
+                    .setSql("used_count = GREATEST(used_count - 1, 0)"));
+            throw e;
+        }
+    }
+
+    private com.wenqu.ai.vo.user.UserCreatedVo createAdmin(String org, String adminUid, String password, Tenant t) {
+        try {
+            return orgService.createUser(adminUid,
+                    (org) + " 管理员", null, java.util.List.of("admin"), password);
+        } catch (Exception e) {
+            throw new BizException("工作区「" + t.getId() + "」已创建，但管理员账号没建成（" + e.getMessage()
+                    + "）。请联系平台管理员处理，不要重复接受邀请。");
+        }
+    }
+
+    private void markAccepted(TenantOpenInvite invite, String openedTenant) {
+        invite.setOpenedTenant(openedTenant);
+        int used = (invite.getUsedCount() == null ? 0 : invite.getUsedCount()) + 1;
+        invite.setUsedCount(used);
+        boolean exhausted = invite.getMaxUses() != null && invite.getMaxUses() > 0 && used >= invite.getMaxUses();
+        invite.setStatus(exhausted ? "exhausted" : "active");
+        mapper.updateById(invite);
     }
 
     private TenantOpenInvite valid(String token) {
