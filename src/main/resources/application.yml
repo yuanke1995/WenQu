@@ -46,6 +46,8 @@ spring:
       connection-timeout: ${DB_POOL_TIMEOUT_MS:10000}
 
   # 数据库结构由 Flyway 管理：空库首次启动执行 V1 基线；存量库 baseline 到 V1，不再重放历史清理 DML。
+  # 2026-12-21 起 V1 是把 V1~V52 合并后的唯一基线（空库一次建出 96 张表）；
+  # 启动迁移策略见 FlywayConfig（repair 对齐基线改写后的 checksum，再 migrate）。
   # 新增结构变更一律加 V2+ 迁移，不再改 V1、也不再让应用每次启动跑 schema.sql。
   flyway:
     enabled: true

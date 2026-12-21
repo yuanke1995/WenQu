@@ -18,8 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * 本地 MySQL 集成测试：空库执行全部 Flyway 迁移（编号有历史空缺），验证基线可用、各版改动生效、二次 migrate 为 0；
- * 脚本数量按 classpath 实际解析结果自校验，不随版本号手工改。
+ * 本地 MySQL 集成测试：空库执行 Flyway 迁移（2026-12-21 起仅 V1 单一基线，已合并原 V1~V52），
+ * 验证终态结构生效、二次 migrate 为 0；脚本数量按 classpath 实际解析结果自校验，不随版本号手工改。
  *
  * <p>不依赖 Docker；本机 3306 不可达时自动跳过。CI 里仍由 {@link FlywayFreshDatabaseTest}
  * （Testcontainers）覆盖。

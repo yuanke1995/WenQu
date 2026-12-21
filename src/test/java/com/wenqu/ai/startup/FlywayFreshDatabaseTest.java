@@ -21,10 +21,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 在真 MySQL 空库上验证迁移脚本：V1 建出核心表、V2 删除 chatflow 列、V3 给菜单加企业面标记、
- * V4 建插话待发队列表（含多租户列）、V5 给队列加附件列、V6 补定时任务运行配置、
- * V10 清理重排平台层全局键（下放知识库；V7~V9 为历史一次性迁移，编号顺延），
- * 第二次 migrate 不再执行；脚本数量按 classpath 实际解析结果自校验，不随版本号手工改。
+ * 在真 MySQL 空库上验证迁移脚本：V1 单一基线一次建出终态结构（已合并原 V1~V52，
+ * 包含原 V3 菜单企业面标记、V4/V5 插话队列、V6 定时任务配置、V41 能力绑定表等；
+ * 原 V15/V16/V42/V45 退役的表与列不得复活），第二次 migrate 不再执行；
+ * 脚本数量按 classpath 实际解析结果自校验，不随版本号手工改。
  * Docker 不可用时自动跳过；有 Docker 的 CI/开发机直接跑。
  */
 @Tag("container")

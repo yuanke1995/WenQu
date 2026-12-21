@@ -68,7 +68,7 @@
   ├─ 企业治理：多租户 · OIDC/SAML/SCIM/LDAP · 服务账号 · 哈希链审计
   ├─ 沙盒调度 · 目标调度 · 定时调度 · 站内通知 · 邮件外发 · Web Push · 系统巡检 · 市场分发 · 配置中心 · RBAC · 限流
   │
-  ├─ MySQL …… 业务数据（81 张 c_ai_* 表，Flyway 基线建表）
+  ├─ MySQL …… 业务数据（96 张 c_ai_* 表，Flyway 基线建表）
   ├─ Redis Stack ………… 向量索引 / 框架会话状态 / 配置变更广播（pub/sub）/ 分布式锁与限频 / 分享额度
   ├─ Meilisearch ……… 关键词引擎（可选，默认 MySQL LIKE，零依赖）
   ├─ Docker 沙盒 ……… provisioner + 隔离容器执行环境
@@ -86,7 +86,7 @@
 |------|------|
 | 后端 | Java 17 + Spring Boot 3.5.15 + Spring AI 1.1.8（`spring-ai-bom` 统一版本）+ MCP Java SDK 0.18.3 |
 | ORM | MyBatis-Plus 3.5.12（逻辑删除 `deleted`，驼峰映射） |
-| 数据库 | MySQL 8 等 MySQL 协议兼容库（驱动即 MySQL Connector/J，无任何数据库专有逻辑；内置 compose 提供 MySQL，生产环境亦可指向外部 MySQL；库名 `wenqu_ai` 经 `DB_NAME` 调整）；81 张 `c_ai_*` 表由 Flyway V1 基线建立 |
+| 数据库 | MySQL 8 等 MySQL 协议兼容库（驱动即 MySQL Connector/J，无任何数据库专有逻辑；内置 compose 提供 MySQL，生产环境亦可指向外部 MySQL；库名 `wenqu_ai` 经 `DB_NAME` 调整）；96 张 `c_ai_*` 表由 Flyway V1 基线建立 |
 | 向量库 | Redis Stack（RediSearch 向量索引，Jedis 7.4.1 客户端，每个知识库独立索引；连接地址经 `REDIS_HOST`/`REDIS_PORT` 注入，默认 `127.0.0.1:6379`） |
 | LLM | 聊天 / 视觉 / 向量 / 重排 / OCR / 语音 / 全模态 / 其他八类模型可跨厂商热切换（DeepSeek / 智谱 GLM / 阿里百炼 Qwen / Kimi / 豆包 / 腾讯混元 / 百度千帆 / MiniMax / SiliconFlow / Ollama 等 OpenAI 兼容网关预设，模型经「供应商表 + 引用」登记绑定，**无全局兜底**——聊天模型缺失或引用无效会 fail-loud 引导选择；全模态模型按对话模型同等可用） |
 | 智能体 / 问答引擎 | **AgentScope 2.1.0-BETA1**（`io.agentscope:agentscope-harness` 的 `HarnessAgent` 与常驻 `AgentSession`：推理循环、工具派发、会话状态、上下文压缩、权限档位、子智能体、人在回路、计划模式、断线续跑全部由框架原生接管，单一引擎恒走框架）。问渠领域工具与语义经适配层（Spring AI ToolCallback → AgentScope 一等工具）注入；会话状态存 Redis，过程事件写宿主事件日志并按代次轮换 |
@@ -117,7 +117,7 @@ docker run -d --name redis-stack -p 6379:6379 redis/redis-stack-server:latest
 
 > 宿主端口按实际部署自行映射，后端以 `REDIS_HOST`/`REDIS_PORT` 指向该端口（docker-compose 的映射见 `docker-compose.yml`）。RedisVectorStore 自动配置使用 **Jedis** 客户端，工作区已引入 `redis.clients:jedis` 且 `spring.data.redis.client-type: jedis`。Redis 同时承载框架会话状态，连不上时应用启动即失败，不做降级运行。
 
-**数据库**：库需预先存在（库名按环境配置，默认 `wenqu_ai`）。表结构由 Flyway 管理：空库首次启动执行 `db/migration/V1__baseline.sql`，之后不再重放；存量库自动 baseline 到 V1（不执行历史清理 DML）。新增结构变更一律追加 `V2+` 迁移，不再改 V1。存量库缺列缺索引仍由 `SchemaMigrator` 启动期补齐（只加不删）。也可手动执行：
+**数据库**：库需预先存在（库名按环境配置，默认 `wenqu_ai`）。表结构由 Flyway 管理：空库首次启动执行 `db/migration/V1__baseline.sql`（2026-12-21 已把 V1~V52 合并为单一基线，空库一次建出全部 96 张表），之后不再重放；存量库自动 baseline 到 V1（不执行历史清理 DML），并把已应用迁移的 checksum 对齐本地基线（`FlywayConfig` 启动时 repair 后 migrate）。新增结构变更一律追加 `V2+` 迁移，不再改 V1。存量库缺列缺索引仍由 `SchemaMigrator` 启动期补齐（只加不删）。也可手动执行：
 
 ```bash
 mysql -h<db-host> -P<db-port> -uroot -p wenqu_ai < src/main/resources/db/migration/V1__baseline.sql
@@ -745,7 +745,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   │                                #   UsageLedgerService / ToolSpillService）
 │   ├── sandbox/                     # 沙盒客户端：provisioner 连接、命令与文件通道、路径校验、宿主事件日志存储
 │   ├── parser/                      # DocumentParser 接口 + Docx / Pdf（扫描件 OCR）/ Excel / Ppt / Text 解析器
-│   ├── model/ + mapper/ + dto/      # 81 张表的实体 + Mapper + DTO
+│   ├── model/ + mapper/ + dto/      # 96 张表的实体 + Mapper + DTO
 │   ├── schedule/                    # ScheduleCenter（周期任务注册、运行状态快照、执行日志）
 │   ├── startup/                     # RbacSeedRunner（菜单与角色幂等补齐）· ApiEndpointScanner（接口清单扫描）·
 │   │                                #   MarketBuiltinSeeder（内置工作流模板）· ManualSeedService（官方手册同步）·
@@ -757,7 +757,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 ├── src/main/resources/
 │   ├── application.yml              # 配置（关键密钥无默认值：DB_PASSWORD 缺失 fail-fast）
 │   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 98 字段，缺失即启动失败）
-│   ├── db/migration/V1__baseline.sql # Flyway V1 基线（空库首次启动执行一次，之后只追加 V2+）
+│   ├── db/migration/V1__baseline.sql # Flyway V1 单一基线（空库首次启动一次建全 96 表，之后只追加 V2+）
 │   ├── manual/*.md                  # 《问渠使用手册》16 篇（随包分发，同步后成为官方内置知识库）
 │   └── skills/*/SKILL.md            # 内置技能
 ├── data/                            # 运行时生成：files/{docId}/ 源文件 + images/ + artifacts/{uid}/{yyyyMM}/ + secret/rsa/vN.key

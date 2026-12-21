@@ -63,7 +63,10 @@ public class WenquTenantLineHandler implements TenantLineHandler {
             // 开放 API 调用台账（B5）：写入发生在身份/租户绑定之前（过滤器在拦截器外层，且 finally 里
             // 租户上下文已清），挂租户列会让每一次埋点都依赖请求上下文先就位；查询侧一律按
             // 「当前用户可见的 Key id」收窄，所以这张表本身不需要租户列。
-            "c_ai_openapi_call_stat");
+            "c_ai_openapi_call_stat",
+            // 智能体团队 AgentScope BaseStore：只被 WenquMysqlBaseStore 用 JdbcTemplate 直连访问，
+            // 不经 MyBatis 租户拦截器；租户信息由 namespace 段携带（teams/{tenant}:{rootSessionId}/...）。
+            "c_ai_team_store");
 
     @Override
     public Expression getTenantId() {

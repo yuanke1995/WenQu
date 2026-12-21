@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
 
-    /** Flyway V1 基线：与迁移脚本同一份文件，存量库补列/补索引时读取 */
+    /** Flyway V1 基线（2026-12-21 已合并为单一基线）：与迁移脚本同一份文件，存量库补列/补索引时读取 */
     private static final String SCHEMA_RESOURCE = "db/migration/V1__baseline.sql";
 
     /** 已由 V2+ 迁移主动删除的列：SchemaMigrator 读 V1 时不得把它们补回来。 */
