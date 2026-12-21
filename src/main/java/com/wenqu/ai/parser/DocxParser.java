@@ -223,8 +223,8 @@ public class DocxParser implements DocumentParser {
                     // 占位符 [图片] 立即写入原文位置，flush 时按序替换为 [图片：描述]
                     for (XWPFRun run : p.getRuns()) {
                         for (XWPFPicture pic : run.getEmbeddedPictures()) {
-                            handlePicture(pic.getPictureData(), docId, currentImages, imageCache, imageCount,
-                                    imageProgress);
+                            handlePicture(new PictureCtx(pic.getPictureData(), docId, currentImages,
+                                    imageCache, imageCount, imageProgress));
                             if (content.length() > 0 && content.charAt(content.length() - 1) != '\n') {
                                 content.append("\n");
                             }
@@ -263,7 +263,7 @@ public class DocxParser implements DocumentParser {
                 if (structural) {
                     // 结构模式：≥maxSize 硬切（按段落/句边界拆多块，单块 ≤maxSize）；[阈值,maxSize) 在段落边界断块
                     if (estimated >= maxSize) {
-                        flushStructural(title, content, currentImages, chunks, titlePath, maxSize);
+                        flushStructural(new StructuralCtx(title, content, currentImages, chunks, titlePath, maxSize));
                     } else if (estimated >= boundaryThreshold) {
                         flushChunk(title, content, currentImages, chunks, titlePath);
                     }
@@ -442,10 +442,18 @@ public class DocxParser implements DocumentParser {
     /**
      * 处理单张图片：类型过滤 → 数量上限 → 去重 → 压缩保存 → 异步并发生成描述
      */
-    private void handlePicture(XWPFPictureData data, String docId,
-                               List<SavedImage> currentImages,
-                               Map<Long, SavedImage> imageCache, int[] imageCount,
-                               ImageProgress imageProgress) {
+    /** 单图处理上下文：图片数据/文档/去重缓存/计数与进度回调。 */
+    private record PictureCtx(XWPFPictureData data, String docId, List<SavedImage> currentImages,
+                              Map<Long, SavedImage> imageCache, int[] imageCount, ImageProgress imageProgress) {
+    }
+
+    private void handlePicture(PictureCtx ctx) {
+        XWPFPictureData data = ctx.data();
+        String docId = ctx.docId();
+        List<SavedImage> currentImages = ctx.currentImages();
+        Map<Long, SavedImage> imageCache = ctx.imageCache();
+        int[] imageCount = ctx.imageCount();
+        ImageProgress imageProgress = ctx.imageProgress();
         String ext = data.suggestFileExtension().toLowerCase();
         if (!ALLOWED_EXTS.contains(ext)) {
             // fail-loud：跳过的图不静默（计数入终态 desc；EMF/WMF/PICT 矢量图不支持，属设计内但需可见）
@@ -629,8 +637,18 @@ public class DocxParser implements DocumentParser {
      * 结构模式超长块硬切：内容 ≤maxSize 单块；超长按段落/句边界拆成多块（单块 ≤maxSize，预留路径前缀工作区），
      * 图片 URL 按各段 [图片] 占位出现顺序切片对应
      */
-    private void flushStructural(String title, StringBuilder content, List<SavedImage> currentImages,
+    /** 结构段落落块上下文：标题/正文/图片/输出块/标题路径与块大小上限。 */
+    private record StructuralCtx(String title, StringBuilder content, List<SavedImage> currentImages,
                                  List<Chunk> chunks, String titlePath, int maxSize) {
+    }
+
+    private void flushStructural(StructuralCtx ctx) {
+        String title = ctx.title();
+        StringBuilder content = ctx.content();
+        List<SavedImage> currentImages = ctx.currentImages();
+        List<Chunk> chunks = ctx.chunks();
+        String titlePath = ctx.titlePath();
+        int maxSize = ctx.maxSize();
         if (content.length() == 0 && currentImages.isEmpty()){ return; }
         String resolved = resolveImagePlaceholders(content.toString(), currentImages);
         if (resolved.length() <= maxSize) {

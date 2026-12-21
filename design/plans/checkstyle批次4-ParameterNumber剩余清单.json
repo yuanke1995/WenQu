@@ -70,11 +70,6 @@
   "msg": "参数共： 10个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/parser/ocr/EstimatedProgress.java",
-  "line": 57,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/parser/DocxParser.java",
   "line": 445,
   "msg": "参数共： 6个，最多：5个。"
