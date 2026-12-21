@@ -5,23 +5,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.IdentityProviderMapper;
-import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.vo.auth.PublicProviderVo;
-import com.wenqu.ai.vo.auth.SsoExchangeVo;
-import com.wenqu.ai.model.User;
-import com.wenqu.ai.util.AuthCrypto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.security.MessageDigest;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
+import java.security.interfaces.RSAPrivateKey;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -54,17 +46,10 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class SamlService {
-    /** 统一审计事件：同一份格式串派生日志与结构化事件，不再两处抄 */
-    private final AuditService audit;
-
-
     private final IdentityProviderMapper mapper;
     private final ConfigCryptoService crypto;
-    private final UserMapper userMapper;
-    private final AuthService authService;
-    private final UserRoleService userRoleService;
-    private final SsoLoginCodeService loginCodeService;
     private final ExternalUserService externalUserService;
+    private final SamlLoginIssuer loginIssuer;
 
     private final ObjectMapper json = new ObjectMapper();
 
@@ -138,29 +123,8 @@ public class SamlService {
             if (profile.externalId() == null || profile.externalId().isBlank()) {
                 return loginErrorRedirect("SAML 断言缺少 NameID，无法确定用户身份");
             }
-            User user;
-            try {
-                user = externalUserService.resolveUser("SAML", "saml", p.getId(), profile,
-                        new ExternalUserService.ProvisionSpec(
-                                bool(c, "useRawUsername", false),
-                                p.getAutoCreateUser() == null || p.getAutoCreateUser() == 1,
-                                bool(c, "fetchDepartmentInfo", false),
-                                p.getDefaultRole(), p.getDefaultDepartment()));
-            } catch (BizException e) {
-                return loginErrorRedirect(e.getMessage());
-            }
-            user.setLastLoginTime(LocalDateTime.now());
-            userMapper.updateById(user);
-
-            String oneTime = loginCodeService.issue(new SsoExchangeVo(
-                    AuthCrypto.issueToken(new AuthCrypto.TokenIssue(authService.secret(), authService.issuer(),
-                            authService.audience(), user.getUid(), userRoleService.primaryRole(user.getUid()),
-                            authService.ttlSeconds(), authService.tokenEpoch(user))),
-                    authService.userInfo(user),
-                    redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath));
-            audit.record("[AUDIT] SAML 登录成功 provider={} uid={} nameId={} roles={}",
-                    p.getId(), user.getUid(), nameId, userRoleService.rolesOf(user.getUid()));
-            return frontBaseUrl(p) + FRONTEND_CALLBACK_PATH + "?code=" + urlEnc(oneTime);
+            return loginIssuer.completeLogin(p, c, profile, nameId, redirectPath,
+                    frontBaseUrl(p) + FRONTEND_CALLBACK_PATH + "?code=");
         } catch (BizException e) {
             return loginErrorRedirect(e.getMessage());
         } catch (Exception e) {
@@ -223,46 +187,17 @@ public class SamlService {
 
     /** PEM 正文 → X509Certificate（手填 IdP/SP 证书用；失败抛 IllegalArgumentException） */
     public static X509Certificate parseCertificate(String pem) {
-        try {
-            String body = pem == null ? "" : pem
-                    .replace("-----BEGIN CERTIFICATE-----", "")
-                    .replace("-----END CERTIFICATE-----", "")
-                    .replaceAll("\\s", "");
-            byte[] der = Base64.getDecoder().decode(body);
-            return (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new java.io.ByteArrayInputStream(der));
-        } catch (Exception e) {
-            throw new IllegalArgumentException("X.509 证书解析失败: " + e.getMessage(), e);
-        }
+        return SamlCryptoSupport.parseCertificate(pem);
     }
 
     /** PEM PKCS#8 私钥 → RSAPrivateKey（SP 签名用；失败抛 IllegalArgumentException） */
-    public static java.security.interfaces.RSAPrivateKey parsePrivateKey(String pem) {
-        try {
-            String body = pem == null ? "" : pem
-                    .replace("-----BEGIN PRIVATE KEY-----", "")
-                    .replace("-----END PRIVATE KEY-----", "")
-                    .replace("-----BEGIN RSA PRIVATE KEY-----", "")
-                    .replace("-----END RSA PRIVATE KEY-----", "")
-                    .replaceAll("\\s", "");
-            byte[] der = Base64.getDecoder().decode(body);
-            var spec = new java.security.spec.PKCS8EncodedKeySpec(der);
-            var key = java.security.KeyFactory.getInstance("RSA").generatePrivate(spec);
-            return (java.security.interfaces.RSAPrivateKey) key;
-        } catch (Exception e) {
-            throw new IllegalArgumentException("SP 私钥解析失败（须为 PKCS#8 RSA 私钥）: " + e.getMessage(), e);
-        }
+    public static RSAPrivateKey parsePrivateKey(String pem) {
+        return SamlCryptoSupport.parsePrivateKey(pem);
     }
 
     /** config 短指纹（日志/异常定位用，不回显内容） */
     public static String briefFingerprint(JsonNode c) {
-        if (c == null){ return "null"; }
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(c.toString().getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(d).substring(0, 8);
-        } catch (Exception e) {
-            return "err";
-        }
+        return SamlCryptoSupport.briefFingerprint(c);
     }
 
     // ==================== 杂项 ====================
@@ -286,12 +221,8 @@ public class SamlService {
         return s.isBlank() ? null : s.trim();
     }
 
-    private static boolean bool(JsonNode node, String field, boolean dft) {
-        JsonNode v = node == null ? null : node.get(field);
-        return v == null || v.isNull() ? dft : v.asBoolean(dft);
-    }
 
     private static String urlEnc(String v) {
-        return java.net.URLEncoder.encode(v, StandardCharsets.UTF_8);
+        return SamlUrlSupport.urlEnc(v);
     }
 }
