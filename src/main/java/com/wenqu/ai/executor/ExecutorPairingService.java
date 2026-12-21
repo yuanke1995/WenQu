@@ -79,8 +79,8 @@ public class ExecutorPairingService {
         }
 
         Status status(long now) {
-            if (consumed) return Status.CONSUMED;
-            if (now > expiresAt) return Status.EXPIRED;
+            if (consumed){ return Status.CONSUMED; }
+            if (now > expiresAt){ return Status.EXPIRED; }
             return uid == null ? Status.PENDING : Status.APPROVED;
         }
     }
@@ -156,11 +156,11 @@ public class ExecutorPairingService {
             return new Redeemed(null, null, null, null, Status.EXPIRED);
         }
         Session s = byDeviceCode.get(deviceCode.trim());
-        if (s == null) return new Redeemed(null, null, null, null, Status.EXPIRED);
+        if (s == null){ return new Redeemed(null, null, null, null, Status.EXPIRED); }
         synchronized (s) {
             Status status = s.status(System.currentTimeMillis());
             if (status != Status.APPROVED) {
-                if (status == Status.EXPIRED || status == Status.CONSUMED) remove(s);
+                if (status == Status.EXPIRED || status == Status.CONSUMED){ remove(s); }
                 return new Redeemed(null, null, s.name, null, status);
             }
             ExecutorRegistry.Paired paired = executorService.register(s.uid, s.name, s.os);
@@ -174,7 +174,7 @@ public class ExecutorPairingService {
 
     private Session requirePending(String userCode, String uid) {
         String code = normalize(userCode);
-        if (code.isEmpty()) throw new PairingException(400, "请填写授权码");
+        if (code.isEmpty()){ throw new PairingException(400, "请填写授权码"); }
         checkThrottle(uid);
         Session s = byUserCode.get(code);
         long now = System.currentTimeMillis();
@@ -199,7 +199,7 @@ public class ExecutorPairingService {
         Deque<Long> q = createHits.computeIfAbsent(ip, k -> new ArrayDeque<>());
         long now = System.currentTimeMillis();
         synchronized (q) {
-            while (!q.isEmpty() && now - q.peekFirst() > 60_000L) q.removeFirst();
+            while (!q.isEmpty() && now - q.peekFirst() > 60_000L){ q.removeFirst(); }
             if (q.size() >= MAX_CREATES_PER_IP_PER_MINUTE) {
                 throw new PairingException(429, "授权码申请过于频繁，请稍后再试");
             }
@@ -208,12 +208,12 @@ public class ExecutorPairingService {
     }
 
     private void checkThrottle(String uid) {
-        if (uid == null) return;
+        if (uid == null){ return; }
         Deque<Long> q = failures.get(uid);
-        if (q == null) return;
+        if (q == null){ return; }
         synchronized (q) {
             long now = System.currentTimeMillis();
-            while (!q.isEmpty() && now - q.peekFirst() > FAILURE_WINDOW_MS) q.removeFirst();
+            while (!q.isEmpty() && now - q.peekFirst() > FAILURE_WINDOW_MS){ q.removeFirst(); }
             if (q.size() >= MAX_FAILURES) {
                 throw new PairingException(429, "授权码尝试次数过多，请过几分钟再试");
             }
@@ -221,7 +221,7 @@ public class ExecutorPairingService {
     }
 
     private void noteFailure(String uid) {
-        if (uid == null) return;
+        if (uid == null){ return; }
         Deque<Long> q = failures.computeIfAbsent(uid, k -> new ArrayDeque<>());
         synchronized (q) {
             q.addLast(System.currentTimeMillis());
@@ -231,7 +231,7 @@ public class ExecutorPairingService {
     private void sweep() {
         long now = System.currentTimeMillis();
         for (Session s : byDeviceCode.values()) {
-            if (s.status(now) == Status.EXPIRED) remove(s);
+            if (s.status(now) == Status.EXPIRED){ remove(s); }
         }
     }
 
@@ -245,7 +245,7 @@ public class ExecutorPairingService {
 
     private String randomUserCode() {
         StringBuilder sb = new StringBuilder(6);
-        for (int i = 0; i < 6; i++) sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+        for (int i = 0; i < 6; i++){ sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length()))); }
         return sb.toString();
     }
 
@@ -256,12 +256,12 @@ public class ExecutorPairingService {
     }
 
     private static String normalize(String userCode) {
-        if (userCode == null) return "";
+        if (userCode == null){ return ""; }
         return userCode.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
 
     private static String trim(String value, int max, String fallback) {
-        if (value == null || value.isBlank()) return fallback;
+        if (value == null || value.isBlank()){ return fallback; }
         String v = value.trim();
         return v.length() > max ? v.substring(0, max) : v;
     }

@@ -55,7 +55,7 @@ public class TextParser implements DocumentParser {
         List<String> lines = new ArrayList<>();
         try (var reader = java.nio.file.Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
-            while ((line = reader.readLine()) != null) lines.add(line);
+            while ((line = reader.readLine()) != null){ lines.add(line); }
         }
         List<Chunk> chunks;
         if ("csv".equalsIgnoreCase(ext)) {
@@ -78,7 +78,7 @@ public class TextParser implements DocumentParser {
 
         for (String line : content.split("\n", -1)) {
             String t = line.trim();
-            if (t.startsWith("```")) inFence = !inFence;
+            if (t.startsWith("```")){ inFence = !inFence; }
 
             boolean heading = !inFence && t.matches("^#{1,3}\\s+.+");
             if (heading) {
@@ -102,7 +102,7 @@ public class TextParser implements DocumentParser {
         StringBuilder buf = new StringBuilder();
         for (String para : content.split("\\n\\s*\\n")) {
             String t = para.trim();
-            if (t.isEmpty()) continue;
+            if (t.isEmpty()){ continue; }
             if (buf.length() + t.length() > maxChunkSize() && buf.length() > 0) {
                 flush(chunks, buf, null);
             }
@@ -120,7 +120,7 @@ public class TextParser implements DocumentParser {
         List<List<String>> rows = parseCsvRows(content);
         for (List<String> row : rows) {
             String cells = String.join(" | ", row);
-            if (cells.isEmpty()) continue;
+            if (cells.isEmpty()){ continue; }
             if (header == null) {
                 header = "表头: " + cells;
                 buf.append(header).append('\n');
@@ -129,7 +129,7 @@ public class TextParser implements DocumentParser {
             buf.append(cells).append('\n');
             if (buf.length() >= maxChunkSize()) {
                 flush(chunks, buf, header);
-                if (header != null) buf.append(header).append('\n'); // 重复表头保语义
+                if (header != null){ buf.append(header).append('\n'); }// 重复表头保语义// 重复表头保语义
             }
         }
         flush(chunks, buf, header);
@@ -167,7 +167,7 @@ public class TextParser implements DocumentParser {
                 row.add(field.toString());
                 field.setLength(0);
             } else if (c == '\n' || c == '\r') {
-                if (c == '\r' && i + 1 < n && content.charAt(i + 1) == '\n') i++; // CRLF 合一
+                if (c == '\r' && i + 1 < n && content.charAt(i + 1) == '\n'){ i++; }// CRLF 合一// CRLF 合一
                 row.add(field.toString());
                 field.setLength(0);
                 rows.add(row);
@@ -187,7 +187,7 @@ public class TextParser implements DocumentParser {
     private void flush(List<Chunk> chunks, StringBuilder buf, String title) {
         String body = buf.toString().trim();
         buf.setLength(0);
-        if (body.isEmpty()) return;
+        if (body.isEmpty()){ return; }
         int maxSize = maxChunkSize();
         if (body.length() <= maxSize) {
             chunks.add(new Chunk(title == null ? "" : title, body, List.of()));
@@ -200,7 +200,7 @@ public class TextParser implements DocumentParser {
             int end = Math.min(start + maxSize, body.length());
             if (end < body.length()) {
                 int nl = body.lastIndexOf('\n', end);
-                if (nl > start) end = nl;
+                if (nl > start){ end = nl; }
             }
             String part = body.substring(start, end).trim();
             if (!part.isEmpty()) {

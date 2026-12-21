@@ -118,7 +118,7 @@ public class GoalRoundLauncher {
             host.onRoundSettled(goal.getSessionId(), goal.getUserId(), turnId, 0, 0, null,
                     "", false, false, e.getMessage());
         } finally {
-            if (!handedOff) host.releaseSession(goal.getSessionId());
+            if (!handedOff){ host.releaseSession(goal.getSessionId()); }
         }
     }
 
@@ -159,8 +159,8 @@ public class GoalRoundLauncher {
         goal.setEndReason(null);
         goal.setWaitingReason(null);
         goal.setLastTurnId(turnId);
-        if (goal.getFirstTurnId() == null) goal.setFirstTurnId(turnId);
-        if (goal.getStartedAt() == null) goal.setStartedAt(now);
+        if (goal.getFirstTurnId() == null){ goal.setFirstTurnId(turnId); }
+        if (goal.getStartedAt() == null){ goal.setStartedAt(now); }
         goal.setContinuationJson(c.toJson());
         goal.setLeaseUntil(now.plusSeconds(host.leaseSeconds()));
         goal.setHeartbeatAt(now);

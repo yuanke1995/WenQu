@@ -81,7 +81,7 @@ public class OpenApiCorsConfig {
     /** 白名单每请求现读（热更即时生效）；空/未配置 = 空集 = 不回 CORS 头 */
     private Set<String> allowedOrigins() {
         String raw = configService.get("apiOpen.allowedOrigins");
-        if (raw == null || raw.isBlank()) return Set.of();
+        if (raw == null || raw.isBlank()){ return Set.of(); }
         return Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())

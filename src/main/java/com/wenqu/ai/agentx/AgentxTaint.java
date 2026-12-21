@@ -26,7 +26,7 @@ public final class AgentxTaint {
 
     public void mark(String source) {
         tainted.set(true);
-        if (source != null && !source.isBlank() && sources.size() < 8) sources.add(source);
+        if (source != null && !source.isBlank() && sources.size() < 8){ sources.add(source); }
     }
 
     public boolean tainted() {

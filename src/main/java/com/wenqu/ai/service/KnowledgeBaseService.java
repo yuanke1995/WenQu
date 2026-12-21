@@ -113,7 +113,7 @@ public class KnowledgeBaseService {
     }
 
     public KnowledgeBase get(String id) {
-        if (id == null || id.isBlank()) return null;
+        if (id == null || id.isBlank()){ return null; }
         return kbMapper.selectById(id);
     }
 
@@ -182,7 +182,7 @@ public class KnowledgeBaseService {
     /** 更新：仅更新 body 中出现的字段；库被删除时不处理 */
     public KnowledgeBase update(String id, Map<String, Object> body) {
         KnowledgeBase kb = kbMapper.selectById(id);
-        if (kb == null || kb.getDeleted() != null && kb.getDeleted() == 1) return null;
+        if (kb == null || kb.getDeleted() != null && kb.getDeleted() == 1){ return null; }
         // 官方内置库（builtin=1）：文档内容随版本自动同步（ManualSeedService），名称/图标
         // 不接受人工编辑（控制器 requireManage 已拦，这里再兜一层防未来新调用路径绕过控制器）。
         // 例外：**检索/解析参数与向量模型绑定是纯运行时配置，版本同步不主动覆盖**
@@ -248,7 +248,7 @@ public class KnowledgeBaseService {
             nextQueryParams = KbParamCodec.normalize(str(body.get("queryParams")));
             upd.set(KnowledgeBase::getQueryParams, nextQueryParams);
         }
-        if (body.containsKey("parseParams")) upd.set(KnowledgeBase::getParseParams, str(body.get("parseParams")));
+        if (body.containsKey("parseParams")){ upd.set(KnowledgeBase::getParseParams, str(body.get("parseParams"))); }
         if (body.containsKey("embeddingRef")) {
             // 归属校验按**当前操作者**判（create/update 都只在请求线程里被控制器调用；
             // 能走到这里的操作者即该库的管理者，见 KnowledgeBaseController 的资源级判定）
@@ -308,12 +308,12 @@ public class KnowledgeBaseService {
      */
     public String delete(String id) {
         KnowledgeBase kb = kbMapper.selectById(id);
-        if (kb == null) return "知识库不存在";
-        if (kb.getIsDefault() != null && kb.getIsDefault() == 1) return "默认知识库不可删除";
-        if (kb.getBuiltin() != null && kb.getBuiltin() == 1) return "官方内置知识库不可删除（内容随版本自动同步）";
+        if (kb == null){ return "知识库不存在"; }
+        if (kb.getIsDefault() != null && kb.getIsDefault() == 1){ return "默认知识库不可删除"; }
+        if (kb.getBuiltin() != null && kb.getBuiltin() == 1){ return "官方内置知识库不可删除（内容随版本自动同步）"; }
         // 兜底：级联清理后理论上已无活跃文档；若仍有（并发新增等），拒绝删库本体而非留下孤儿文档
         long n = docMapper.selectCount(new LambdaQueryWrapper<AiDocument>().eq(AiDocument::getKbId, id));
-        if (n > 0) return "该知识库下仍有 " + n + " 个文档未完成清理，请稍后重试删除";
+        if (n > 0){ return "该知识库下仍有 " + n + " 个文档未完成清理，请稍后重试删除"; }
         // 必须走 deleteById（MyBatis-Plus 的逻辑删除语句）：deleted 是全局 logic-delete-field，
         // updateById 生成的 SET 子句会剔除该列（只在 WHERE 补 deleted=0）⇒
         // 「setDeleted(1) + updateById」静默无效，库删了还在列表里（与产物删除同一坑）。
@@ -362,10 +362,10 @@ public class KnowledgeBaseService {
         List<String> agentIds = bindingService.agentIdsReferencingKnowledge(kbId);
         for (String agentId : agentIds) {
             Agent a = agentMapper.selectById(agentId);
-            if (a == null) continue;
+            if (a == null){ continue; }
             bindingService.applyTo(a);
             Set<String> ids = splitIds(a.getKnowledgeBaseIds());
-            if (!ids.remove(kbId)) continue;
+            if (!ids.remove(kbId)){ continue; }
             a.setKnowledgeBaseIds(ids.isEmpty() ? null : String.join(",", ids));
             agentMapper.updateById(a);
             bindingService.syncFromAgent(a);
@@ -439,8 +439,8 @@ public class KnowledgeBaseService {
     }
 
     private void checkChangedRef(String oldRef, String newRef, String ownerUid, String uid, String role) {
-        if (newRef == null || newRef.isBlank()) return;                          // 清空/未设置：无引用
-        if (newRef.equals(oldRef == null ? "" : oldRef.trim())) return;          // 未变更：存量直通
+        if (newRef == null || newRef.isBlank()){ return; }// 清空/未设置：无引用// 清空/未设置：无引用
+        if (newRef.equals(oldRef == null ? "" : oldRef.trim())){ return; }// 未变更：存量直通// 未变更：存量直通
         try {
             modelRegistryService.assertUsable(newRef, ownerUid, "");
         } catch (com.wenqu.ai.common.BizException e) {
@@ -450,7 +450,7 @@ public class KnowledgeBaseService {
 
     /** 读 JSON 字符串对象的指定属性（解析失败/非对象返回 null——参数 JSON 的合法性由各消费方兜底） */
     private static String strJsonAttr(String json, String attr) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(json);
             return o == null ? null : o.getString(attr);
@@ -466,7 +466,7 @@ public class KnowledgeBaseService {
      */
     public String validateGraphModelRef(String ref) {
         String v = ref == null ? "" : ref.trim();
-        if (v.isEmpty()) return null;
+        if (v.isEmpty()){ return null; }
         if (modelRegistryService.resolveReference(v) == null) {
             throw new com.wenqu.ai.common.BizException("GraphRAG 抽取模型无效或已被删除，请重新选择");
         }
@@ -485,7 +485,7 @@ public class KnowledgeBaseService {
      * 非库主可用的模型（他人个人供应商）必然被拒，不能等到抽取时才发现。
      */
     private void ensureGraphModelUsable(int graphEnabled, String kbRef, String uid, String role) {
-        if (graphEnabled != 1) return;
+        if (graphEnabled != 1){ return; }
         String effective = kbRef == null || kbRef.isBlank() ? "" : kbRef.trim();
         if (effective.isEmpty()) {
             com.wenqu.ai.model.User owner = userMapper.selectById(uid);
@@ -530,10 +530,10 @@ public class KnowledgeBaseService {
         }
         String owner = uid.trim();
         String cached = defaultIdByUid.get(owner);
-        if (cached != null) return cached;
+        if (cached != null){ return cached; }
         synchronized (this) {
             cached = defaultIdByUid.get(owner);
-            if (cached != null) return cached;
+            if (cached != null){ return cached; }
             KnowledgeBase def = kbMapper.selectOne(new LambdaQueryWrapper<KnowledgeBase>()
                     .eq(KnowledgeBase::getIsDefault, 1)
                     .eq(KnowledgeBase::getCreatedBy, owner)
@@ -587,12 +587,12 @@ public class KnowledgeBaseService {
      * @return 文档 ID 集合；入参为空返回空集合
      */
     public Set<String> docIdsOf(Collection<String> kbIds) {
-        if (kbIds == null || kbIds.isEmpty()) return Set.of();
+        if (kbIds == null || kbIds.isEmpty()){ return Set.of(); }
         Set<String> ids = new LinkedHashSet<>();
         for (AiDocument d : docMapper.selectList(new LambdaQueryWrapper<AiDocument>()
                 .select(AiDocument::getId)
                 .in(AiDocument::getKbId, kbIds))) {
-            if (d.getId() != null) ids.add(d.getId());
+            if (d.getId() != null){ ids.add(d.getId()); }
         }
         return ids;
     }
@@ -605,7 +605,7 @@ public class KnowledgeBaseService {
      */
     public boolean moveDoc(String docId, String kbId, String uid) {
         AiDocument doc = docMapper.selectById(docId);
-        if (doc == null) return false;
+        if (doc == null){ return false; }
         String target = kbId == null || kbId.isBlank() ? defaultId(uid) : kbId.trim();
         // 显式 set：避免 NOT_NULL 策略跳过导致移动静默失效
         docMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
@@ -649,15 +649,15 @@ public class KnowledgeBaseService {
 
     /** 图标归一化（与智能体 asText 同口径）：null/空串 → null（默认展示）；超长截断到 32（列宽 VARCHAR(32)） */
     private static String iconOf(Object o) {
-        if (o == null) return null;
+        if (o == null){ return null; }
         String v = String.valueOf(o).trim();
-        if (v.isEmpty()) return null;
+        if (v.isEmpty()){ return null; }
         return v.length() > 32 ? v.substring(0, 32) : v;
     }
 
     private static int toInt(Object o, int def) {
-        if (o == null) return def;
-        if (o instanceof Number n) return n.intValue();
+        if (o == null){ return def; }
+        if (o instanceof Number n){ return n.intValue(); }
         try {
             return Integer.parseInt(String.valueOf(o).trim());
         } catch (Exception e) {
@@ -668,10 +668,10 @@ public class KnowledgeBaseService {
     /** 解析「逗号分隔 id」为集合（智能体的 knowledgeBaseIds 用） */
     public static Set<String> splitIds(String csv) {
         Set<String> s = new HashSet<>();
-        if (csv == null || csv.isBlank()) return s;
+        if (csv == null || csv.isBlank()){ return s; }
         for (String p : csv.split(",")) {
             String t = p.trim();
-            if (!t.isEmpty()) s.add(t);
+            if (!t.isEmpty()){ s.add(t); }
         }
         return s;
     }

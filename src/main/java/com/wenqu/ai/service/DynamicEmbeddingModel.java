@@ -148,7 +148,7 @@ public class DynamicEmbeddingModel {
 
         /** 额度不足 → 登记 + 换成可行动文案；其余原样抛出（不猜测其它失败的归因） */
         private RuntimeException quotaAware(RuntimeException err) {
-            if (!ModelQuotaGuard.isQuotaExhausted(err)) return err;
+            if (!ModelQuotaGuard.isQuotaExhausted(err)){ return err; }
             quotaService.markExhausted(route.providerId(), ref, err.getMessage());
             com.wenqu.ai.model.Provider p = registry.providerById(route.providerId());
             return new IllegalStateException(ModelQuotaGuard.userMessage(p == null ? null : p.getName()), err);

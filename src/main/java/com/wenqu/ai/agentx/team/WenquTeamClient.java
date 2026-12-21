@@ -60,8 +60,8 @@ public class WenquTeamClient implements TeamClient {
     // ---- 旁路：事件账本 + 实时事件 ----
 
     private void taskEvent(String root, TeamTask t, String kind, String detail) {
-        if (t == null) return;
-        if (events != null) events.record(root, t.taskId(), kind, detail);
+        if (t == null){ return; }
+        if (events != null){ events.record(root, t.taskId(), kind, detail); }
         publish(root, "team_task", taskFrame(t));
     }
 
@@ -75,7 +75,7 @@ public class WenquTeamClient implements TeamClient {
     }
 
     private void publish(String root, String type, Map<String, Object> payload) {
-        if (bus == null || root == null || root.isBlank()) return;
+        if (bus == null || root == null || root.isBlank()){ return; }
         try {
             bus.publishToSession(root, type, JSON.toJSONString(payload));
         } catch (Exception ignored) {
@@ -84,7 +84,7 @@ public class WenquTeamClient implements TeamClient {
     }
 
     private static String cut(String s, int n) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() > n ? s.substring(0, n) : s;
     }
 
@@ -159,7 +159,7 @@ public class WenquTeamClient implements TeamClient {
                     publishMessage(teamName, m);
                     // 框架的 TeamWakeups 只唤醒「已建实例」的成员；刚 spawn 的成员没有实例，故由宿主直接叫起，
                     // 并把消息正文作为这一轮的问题带进去（否则新成员收件箱是空的，不知道要做什么）。
-                    if (members != null && to != null && !to.isBlank()) members.wake(teamName, to, m.content());
+                    if (members != null && to != null && !to.isBlank()){ members.wake(teamName, to, m.content()); }
                 });
     }
 
@@ -171,14 +171,14 @@ public class WenquTeamClient implements TeamClient {
                     if (list != null) {
                         for (TeamMessage m : list) {
                             publishMessage(teamName, m);
-                            if (members != null && m.to() != null && !m.to().isBlank()) members.wake(teamName, m.to(), m.content());
+                            if (members != null && m.to() != null && !m.to().isBlank()){ members.wake(teamName, m.to(), m.content()); }
                         }
                     }
                 });
     }
 
     private void publishMessage(String root, TeamMessage m) {
-        if (m == null) return;
+        if (m == null){ return; }
         Map<String, Object> f = new LinkedHashMap<>();
         f.put("from", m.from());
         f.put("to", m.to());
@@ -202,13 +202,13 @@ public class WenquTeamClient implements TeamClient {
     public Mono<Void> spawnMember(String namespace, String teamName, String memberName,
                                   String agentRef, String sessionId) {
         // 框架 LocalTeamClient 把 spawnMember 留给「control-plane」实现；这里转成问渠真实成员会话。
-        if (members == null) return delegate.spawnMember(namespace, teamName, memberName, agentRef, sessionId);
+        if (members == null){ return delegate.spawnMember(namespace, teamName, memberName, agentRef, sessionId); }
         return Mono.fromRunnable(() -> members.spawn(teamName, memberName, agentRef)).then();
     }
 
     @Override
     public Mono<Void> shutdownMember(String namespace, String teamName, String memberName) {
-        if (members == null) return delegate.shutdownMember(namespace, teamName, memberName);
+        if (members == null){ return delegate.shutdownMember(namespace, teamName, memberName); }
         return Mono.fromRunnable(() -> members.shutdown(teamName, memberName)).then();
     }
 

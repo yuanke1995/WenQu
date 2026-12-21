@@ -32,8 +32,8 @@ public class ChatAttachmentWebService {
     }
 
     public ResultJson<ChatLiveAttachmentsVo> liveAttachments(List<String> fileIds) {
-        if (fileIds == null || fileIds.isEmpty()) return ResultJson.ok(new ChatLiveAttachmentsVo(List.of()));
-        if (fileIds.size() > 50) throw new BizException("一次最多校验 50 个附件");
+        if (fileIds == null || fileIds.isEmpty()){ return ResultJson.ok(new ChatLiveAttachmentsVo(List.of())); }
+        if (fileIds.size() > 50){ throw new BizException("一次最多校验 50 个附件"); }
         return ResultJson.ok(new ChatLiveAttachmentsVo(
                 List.copyOf(chatUploadService.liveIds(fileIds, RequestUser.uid()))));
     }

@@ -43,12 +43,12 @@ public final class McpHeaders {
      * 接受 JSON 对象或 JSON 字符串（字符串形态用于 curl/导入）。
      */
     public static String normalize(Object raw) {
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         Map<?, ?> map;
         if (raw instanceof Map<?, ?> m) {
             map = m;
         } else if (raw instanceof String s) {
-            if (s.isBlank()) return null;
+            if (s.isBlank()){ return null; }
             try {
                 Object parsed = JSON.parse(s.trim());
                 if (!(parsed instanceof Map<?, ?> pm)) {
@@ -67,8 +67,8 @@ public final class McpHeaders {
         Map<String, String> out = new LinkedHashMap<>();
         for (Map.Entry<?, ?> e : map.entrySet()) {
             String key = e.getKey() == null ? "" : String.valueOf(e.getKey()).trim();
-            if (key.isEmpty()) continue;
-            if (e.getValue() == null) continue;
+            if (key.isEmpty()){ continue; }
+            if (e.getValue() == null){ continue; }
             String value = String.valueOf(e.getValue());
             validate(key, value);
             if (out.keySet().stream().anyMatch(k -> k.equalsIgnoreCase(key))) {
@@ -76,7 +76,7 @@ public final class McpHeaders {
             }
             out.put(key, value);
         }
-        if (out.isEmpty()) return null;
+        if (out.isEmpty()){ return null; }
         if (out.size() > MAX_COUNT) {
             throw new BizException("请求头最多 " + MAX_COUNT + " 条");
         }
@@ -103,15 +103,15 @@ public final class McpHeaders {
         Map<String, String> out = new LinkedHashMap<>(saved);
         if (removedKeys instanceof List<?> list) {
             for (Object k : list) {
-                if (k != null) removeIgnoreCase(out, String.valueOf(k).trim());
+                if (k != null){ removeIgnoreCase(out, String.valueOf(k).trim()); }
             }
         }
         if (updates instanceof Map<?, ?> map) {
             for (Map.Entry<?, ?> e : map.entrySet()) {
                 String key = e.getKey() == null ? "" : String.valueOf(e.getKey()).trim();
-                if (key.isEmpty()) continue;
+                if (key.isEmpty()){ continue; }
                 String value = e.getValue() == null ? "" : String.valueOf(e.getValue());
-                if (value.isEmpty()) continue;
+                if (value.isEmpty()){ continue; }
                 // 覆盖沿用已存键名的大小写（HTTP 头不区分大小写，但键名回显不该被改写）
                 String existing = out.keySet().stream().filter(k -> k.equalsIgnoreCase(key)).findFirst().orElse(null);
                 out.put(existing != null ? existing : key, value);
@@ -126,15 +126,15 @@ public final class McpHeaders {
 
     /** 宽松解析（建连用）：解不开/格式不对一律返回空 map，绝不抛异常打断建连 */
     public static Map<String, String> parse(String json) {
-        if (json == null || json.isBlank()) return Map.of();
+        if (json == null || json.isBlank()){ return Map.of(); }
         try {
             JSONObject obj = JSON.parseObject(json);
-            if (obj == null) return Map.of();
+            if (obj == null){ return Map.of(); }
             Map<String, String> out = new LinkedHashMap<>();
             for (String key : obj.keySet()) {
-                if (key == null || key.isBlank() || isForbidden(key)) continue;
+                if (key == null || key.isBlank() || isForbidden(key)){ continue; }
                 String value = obj.getString(key);
-                if (value != null) out.put(key, value);
+                if (value != null){ out.put(key, value); }
             }
             return out;
         } catch (Exception e) {
@@ -149,7 +149,7 @@ public final class McpHeaders {
 
     /** 配置指纹用摘要：密文变化即视为配置变化，避免把整段凭据塞进指纹串 */
     public static String digest(String stored) {
-        if (stored == null || stored.isBlank()) return "-";
+        if (stored == null || stored.isBlank()){ return "-"; }
         // 取 8 字节（16 位十六进制）足够判「密文变了没」；失败不降级为 hashCode()，
         // 否则指纹会静默换成弱哈希，见 Hashes 类注释。
         return Hashes.sha256HexPrefix(stored, 16);

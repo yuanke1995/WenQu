@@ -184,7 +184,7 @@ public final class EvalRunViews {
 
     /** 门禁 JSON → Map（无则 null）。 */
     public static Map<String, Object> gateOf(RetrievalEvalRun run) {
-        if (run == null || run.getGateJson() == null || run.getGateJson().isBlank()) return null;
+        if (run == null || run.getGateJson() == null || run.getGateJson().isBlank()){ return null; }
         try {
             return JSON.parseObject(run.getGateJson());
         } catch (Exception e) {
@@ -194,13 +194,13 @@ public final class EvalRunViews {
 
     /** 最佳参数组名（按 recall@5 取最大）。 */
     public static String bestGroupName(JSONArray groups) {
-        if (groups == null || groups.isEmpty()) return null;
+        if (groups == null || groups.isEmpty()){ return null; }
         String best = null;
         double bestScore = -1;
         for (int i = 0; i < groups.size(); i++) {
             JSONObject g = groups.getJSONObject(i);
             JSONObject m = g.getJSONObject("metrics");
-            if (m == null) continue;
+            if (m == null){ continue; }
             double score = m.getDoubleValue("recall@5");
             if (score > bestScore) {
                 bestScore = score;
@@ -212,11 +212,11 @@ public final class EvalRunViews {
 
     /** JSON 组摘要数组 → Map 列表（VO 字段类型固定，不改对外形状）。 */
     public static List<Map<String, Object>> toGroupList(JSONArray arr) {
-        if (arr == null) return List.of();
+        if (arr == null){ return List.of(); }
         List<Map<String, Object>> out = new ArrayList<>(arr.size());
         for (int i = 0; i < arr.size(); i++) {
             JSONObject o = arr.getJSONObject(i);
-            if (o != null) out.add(o);
+            if (o != null){ out.add(o); }
         }
         return out;
     }
@@ -227,7 +227,7 @@ public final class EvalRunViews {
 
     /** 解析 JSON 数组（坏数据返回 null）。 */
     public static JSONArray parseArray(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseArray(json);
         } catch (Exception e) {
@@ -242,7 +242,7 @@ public final class EvalRunViews {
     }
 
     public static JSONObject parseObjectOrNull(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseObject(json);
         } catch (Exception e) {
@@ -253,13 +253,13 @@ public final class EvalRunViews {
     /** 首个参数组名。 */
     public static String firstGroupName(RetrievalEvalRun run) {
         JSONArray groups = parseArray(run.getGroupsJson());
-        if (groups == null || groups.isEmpty()) return null;
+        if (groups == null || groups.isEmpty()){ return null; }
         return groups.getJSONObject(0).getString("name");
     }
 
     /** 单题 recall@5（缺 recall 列按 0）。 */
     public static double recall5(RetrievalEvalResult r) {
-        if (r == null) return 0;
+        if (r == null){ return 0; }
         JSONObject o = parseObjectOrNull(r.getRecallJson());
         return o == null ? 0 : o.getDoubleValue("recall@5");
     }

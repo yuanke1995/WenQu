@@ -107,15 +107,15 @@ public class TurnNotifyService {
                               boolean stopped, boolean awaiting, String failure,
                               boolean hasBody, boolean goalTurn) {
         String uid = turnUid(cmd);
-        if (uid == null) return;
+        if (uid == null){ return; }
         // 平台级总闸放在最前面：关掉就要真的安静——只挡「跑完了」而继续发「没跑成」，
         // 等于交一个关不掉的开关给管理员
-        if (!turnDoneEnabled()) return;
+        if (!turnDoneEnabled()){ return; }
         String sessionId = cmd.getSessionId();
         boolean early = failure != null && !failure.isBlank();
         // 被自己按停的、以及卡片还开着等人答的，都不算「跑完了」这件事
-        if (!early && (stopped || awaiting)) return;
-        if (!early && goalTurn) return;
+        if (!early && (stopped || awaiting)){ return; }
+        if (!early && goalTurn){ return; }
         String text = failure;
         submit("轮次通知", () -> {
             String title = sessionService.titleOf(sessionId);
@@ -129,7 +129,7 @@ public class TurnNotifyService {
                         REF_SESSION, sessionId, dedup, turn);
                 return;
             }
-            if (machineMs < turnMinMs()) return;
+            if (machineMs < turnMinMs()){ return; }
             notifications.create(uid, Notification.TYPE_CHAT_TURN_DONE,
                     "这一轮跑完了",
                     describe(title) + " · 用时 " + durationMs(machineMs)
@@ -142,10 +142,10 @@ public class TurnNotifyService {
 
     /** 智能体提问卡挂起等用户作答。{@code askText} 是题面（界面上那张卡问的就是那句问题）。 */
     public void onAskPending(ChatCommand cmd, String askId, String askText) {
-        if (!turnDoneEnabled()) return;
+        if (!turnDoneEnabled()){ return; }
         // 待决类通知：团队成员会话也要叫人（它有可打开的成员页）；「跑完了」仍按用户发起的轮过滤。
         String uid = pendingUid(cmd);
-        if (uid == null) return;
+        if (uid == null){ return; }
         String sessionId = cmd.getSessionId();
         submit("提问待决通知", () -> notifications.create(uid, Notification.TYPE_TOOL_ASK,
                 "智能体在等你回答",
@@ -156,16 +156,16 @@ public class TurnNotifyService {
 
     /** 工具审批卡挂起。{@code label} 必须走与工具卡同源的展示名，不许印裸工具名。 */
     public void onApprovalPending(ChatCommand cmd, String approvalId, String label) {
-        if (!turnDoneEnabled()) return;
+        if (!turnDoneEnabled()){ return; }
         String sid = cmd.getSessionId();
         String resolvedUid = pendingUid(cmd);
         if (resolvedUid == null) {
             // 分支轮没有自己的观众：通知要落回父会话，否则点进去是一条看不见的临时会话
             String parent = cmd.getParentSessionId();
-            if (parent == null || parent.isBlank()) return;
+            if (parent == null || parent.isBlank()){ return; }
             sid = parent;
             resolvedUid = ownerUid(sid);
-            if (resolvedUid == null) return;
+            if (resolvedUid == null){ return; }
         }
         final String sessionId = sid;
         final String uid = resolvedUid;
@@ -178,9 +178,9 @@ public class TurnNotifyService {
 
     /** 计划确认卡挂起：确认后这一轮才动手，不确认会超时并停止本轮。 */
     public void onPlanPending(ChatCommand cmd, String planApprovalId) {
-        if (!turnDoneEnabled()) return;
+        if (!turnDoneEnabled()){ return; }
         String uid = pendingUid(cmd);
-        if (uid == null) return;
+        if (uid == null){ return; }
         String sessionId = cmd.getSessionId();
         submit("计划待确认通知", () -> notifications.create(uid, Notification.TYPE_PLAN_APPROVAL,
                 "有一份计划等你确认",
@@ -199,7 +199,7 @@ public class TurnNotifyService {
      * @param reason   停住的原因，必须是给人看的那句；内部档位词（{@code budget} 这类）不许传进来
      */
     public void onGoalTerminal(Goal goal, boolean achieved, String reason) {
-        if (goal == null || !turnDoneEnabled()) return;
+        if (goal == null || !turnDoneEnabled()){ return; }
         String sessionId = goal.getSessionId();
         String goalId = goal.getId();
         String objective = clip(goal.getObjective());
@@ -210,7 +210,7 @@ public class TurnNotifyService {
         String why = clip(reason);
         submit("目标终态通知", () -> {
             String uid = ownerUid(sessionId);
-            if (uid == null) return;
+            if (uid == null){ return; }
             String meta = "跑了 " + turns + " 轮 · 用时 " + durationMs(usedMs);
             String content = (objective.isBlank()
                     ? describe(sessionService.titleOf(sessionId)) : objective) + " · " + meta
@@ -268,14 +268,14 @@ public class TurnNotifyService {
     }
 
     private String turnUid(ChatCommand cmd, boolean allowTeam) {
-        if (cmd == null || cmd.getSessionId() == null || cmd.getSessionId().isBlank()) return null;
+        if (cmd == null || cmd.getSessionId() == null || cmd.getSessionId().isBlank()){ return null; }
         String src = cmd.getSource();
         boolean sourceOk = src == null || src.isBlank() || TurnSource.USER.equals(src)
                 || (allowTeam && TurnSource.TEAM.equals(src));
-        if (!sourceOk) return null;
+        if (!sourceOk){ return null; }
         // 团队成员轮没有 parent（它自己的成员会话就是可打开的那条），待决通知就落在这条会话上；
         // 真正的分支轮仍按父会话通知（onApprovalPending 的 parent 回落）。
-        if (cmd.getParentSessionId() != null && !cmd.getParentSessionId().isBlank()) return null;
+        if (cmd.getParentSessionId() != null && !cmd.getParentSessionId().isBlank()){ return null; }
         return ownerUid(cmd.getSessionId());
     }
 
@@ -284,12 +284,12 @@ public class TurnNotifyService {
      * 返回 null = 没有可通知的账号（会话查不到 / 免登录访客 / 字面量兜底值）。
      */
     private String ownerUid(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         Session s = sessionService.sessionById(sessionId);
-        if (s == null || s.getUserId() == null || s.getUserId().isBlank()) return null;
+        if (s == null || s.getUserId() == null || s.getUserId().isBlank()){ return null; }
         String uid = s.getUserId();
-        if (RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)) return null;
-        if (uid.startsWith(AgentShareService.VISITOR_UID_PREFIX)) return null;
+        if (RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)){ return null; }
+        if (uid.startsWith(AgentShareService.VISITOR_UID_PREFIX)){ return null; }
         return uid;
     }
 
@@ -301,15 +301,15 @@ public class TurnNotifyService {
     /** 耗时说法与界面「本轮用时」同词：秒 / 分+秒 / 小时+分 */
     static String durationMs(long ms) {
         long sec = Math.max(0L, ms) / 1000L;
-        if (sec < 60) return sec + " 秒";
+        if (sec < 60){ return sec + " 秒"; }
         long min = sec / 60;
-        if (min < 60) return min + " 分 " + (sec % 60) + " 秒";
+        if (min < 60){ return min + " 分 " + (sec % 60) + " 秒"; }
         return min / 60 + " 小时 " + (min % 60) + " 分";
     }
 
     /** 标题/正文的列宽截断由 NotificationService 管，这里只把明显过长的句子先收短 */
     private static String clip(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.strip().replaceAll("\\s+", " ");
         return t.length() <= 120 ? t : t.substring(0, 120) + "…";
     }

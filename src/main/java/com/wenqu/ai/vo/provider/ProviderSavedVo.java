@@ -61,7 +61,7 @@ public record ProviderSavedVo(
 
     /** 从实体映射。 */
     public static ProviderSavedVo from(Provider p) {
-        if (p == null) return null;
+        if (p == null){ return null; }
         return new ProviderSavedVo(
                 p.getId(),
                 p.getName(),

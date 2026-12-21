@@ -275,7 +275,7 @@ public final class ChatCommand {
      * 而模型「明明没收到」，两边都对不上账）。空键跳过；返回 null = 无有效变量。
      */
     public static java.util.Map<String, String> normalizeVariables(java.util.Map<String, String> in) {
-        if (in == null || in.isEmpty()) return null;
+        if (in == null || in.isEmpty()){ return null; }
         if (in.size() > VARIABLES_MAX_ENTRIES) {
             throw new com.wenqu.ai.common.BizException("调用变量最多 " + VARIABLES_MAX_ENTRIES + " 项");
         }
@@ -284,7 +284,7 @@ public final class ChatCommand {
         for (java.util.Map.Entry<String, String> e : in.entrySet()) {
             String k = e.getKey() == null ? "" : e.getKey().trim();
             String v = e.getValue() == null ? "" : e.getValue();
-            if (k.isEmpty()) continue;
+            if (k.isEmpty()){ continue; }
             if (!k.matches("[A-Za-z0-9_]{1,64}")) {
                 throw new com.wenqu.ai.common.BizException(
                         "变量名不合法：" + k + "（仅限字母/数字/下划线，最长 64 字符）");

@@ -52,7 +52,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleValidation(MethodArgumentNotValidException e, HttpServletRequest request) {
         String msg = "参数错误";
         FieldError fe = e.getBindingResult().getFieldError();
-        if (fe != null && fe.getDefaultMessage() != null) msg = fe.getDefaultMessage();
+        if (fe != null && fe.getDefaultMessage() != null){ msg = fe.getDefaultMessage(); }
         return error(request, HttpStatus.BAD_REQUEST.value(), msg);
     }
 

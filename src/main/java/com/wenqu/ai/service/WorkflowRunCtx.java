@@ -114,7 +114,7 @@ public final class WorkflowRunCtx {
     /** 节点开始事件（与 trace 同款容错：推送异常绝不影响运行本身） */
     void nodeStart(String nodeId, String type) {
         Consumer<Map<String, Object>> sink = this.nodeStartSink;
-        if (sink == null) return;
+        if (sink == null){ return; }
         try {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("nodeId", nodeId);
@@ -182,13 +182,13 @@ public final class WorkflowRunCtx {
         t.put("nodeId", nodeId);
         t.put("type", type);
         t.put("status", status);
-        if (input != null && !input.isEmpty()) t.put("input", truncateForTrace(input, traceInputMax));
-        if (output != null) t.put("output", truncateForTrace(output, traceOutputMax));
+        if (input != null && !input.isEmpty()){ t.put("input", truncateForTrace(input, traceInputMax)); }
+        if (output != null){ t.put("output", truncateForTrace(output, traceOutputMax)); }
         t.put("elapsedMs", elapsedMs);
         t.put("startMs", startMs);
-        if (promptTokens != null) t.put("promptTokens", promptTokens);
-        if (completionTokens != null) t.put("completionTokens", completionTokens);
-        if (error != null && !error.isBlank()) t.put("error", abbreviate(error, traceErrorMax));
+        if (promptTokens != null){ t.put("promptTokens", promptTokens); }
+        if (completionTokens != null){ t.put("completionTokens", completionTokens); }
+        if (error != null && !error.isBlank()){ t.put("error", abbreviate(error, traceErrorMax)); }
         traces.add(t);
         // 实时进度：节点一完成立即推一条（回调异常绝不能影响执行，故整体兜住）
         Consumer<Map<String, Object>> sink = this.traceSink;
@@ -208,22 +208,22 @@ public final class WorkflowRunCtx {
 
     /** 递归截断：字符串超限加省略号，容器逐项处理（trace 体积可控）。供引擎的输入快照复用 */
     static Object truncateForTrace(Object v, int max) {
-        if (v instanceof String s) return abbreviate(s, max);
+        if (v instanceof String s){ return abbreviate(s, max); }
         if (v instanceof Map<?, ?> m) {
             Map<String, Object> out = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> e : m.entrySet()) out.put(String.valueOf(e.getKey()), truncateForTrace(e.getValue(), max));
+            for (Map.Entry<?, ?> e : m.entrySet()){ out.put(String.valueOf(e.getKey()), truncateForTrace(e.getValue(), max)); }
             return out;
         }
         if (v instanceof List<?> l) {
             List<Object> out = new ArrayList<>();
-            for (Object o : l) out.add(truncateForTrace(o, max));
+            for (Object o : l){ out.add(truncateForTrace(o, max)); }
             return out;
         }
         return v;
     }
 
     static String abbreviate(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() > max ? s.substring(0, max) + "…（已截断）" : s;
     }
 }

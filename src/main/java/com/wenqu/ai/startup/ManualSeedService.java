@@ -147,7 +147,7 @@ public class ManualSeedService {
         boolean rebuildAll = false;
         if (kb == null) {
             String ref = resolveEmbeddingRef(null);
-            if (ref == null) return new Stats(0, 0, 0, 0, 0); // resolveEmbeddingRef 内已 ERROR 留痕
+            if (ref == null){ return new Stats(0, 0, 0, 0, 0); }// resolveEmbeddingRef 内已 ERROR 留痕// resolveEmbeddingRef 内已 ERROR 留痕
             kb = new KnowledgeBase();
             kb.setName(MANUAL_KB_NAME);
             kb.setDescription("问渠官方使用手册：产品功能、操作指南、配置说明与常见问题。随版本自动同步，全员可读，不可编辑；可在对话中直接提问，也可绑定到智能体知识范围。");
@@ -167,7 +167,7 @@ public class ManualSeedService {
             String current = kb.getEmbeddingRef();
             if (!refResolves(current)) {
                 String ref = resolveEmbeddingRef(current);
-                if (ref == null) return new Stats(0, 0, 0, 0, 0);
+                if (ref == null){ return new Stats(0, 0, 0, 0, 0); }
                 kbMapper.update(null, new LambdaUpdateWrapper<KnowledgeBase>()
                         .eq(KnowledgeBase::getId, kb.getId())
                         .set(KnowledgeBase::getEmbeddingRef, ref)
@@ -197,8 +197,8 @@ public class ManualSeedService {
             }
             boolean ok = rebuildDoc(kb, mf, doc);
             if (ok) {
-                if (doc == null) added++;
-                else rebuilt++;
+                if (doc == null){ added++; }
+                else { rebuilt++; }
             } else {
                 failed++;
             }
@@ -210,7 +210,7 @@ public class ManualSeedService {
                 .eq(AiDocument::getKbId, kb.getId())
                 .eq(AiDocument::getDeleted, 0))) {
             boolean bundled = files.stream().anyMatch(f -> f.fileName().equals(doc.getFileName()));
-            if (bundled) continue;
+            if (bundled){ continue; }
             try {
                 documentService.delete(doc.getId());
                 removed++;
@@ -342,7 +342,7 @@ public class ManualSeedService {
                 .isNotNull(KnowledgeBase::getEmbeddingRef)
                 .ne(KnowledgeBase::getEmbeddingRef, ""))) {
             String r = other.getEmbeddingRef();
-            if (r.equals(excludeRef)) continue;
+            if (r.equals(excludeRef)){ continue; }
             count.merge(r, 1, Integer::sum);
         }
         String best = count.entrySet().stream()
@@ -350,9 +350,9 @@ public class ManualSeedService {
                 .map(Map.Entry::getKey)
                 .filter(this::refResolves)
                 .findFirst().orElse(null);
-        if (best != null) return best;
+        if (best != null){ return best; }
         String first = modelRegistryService.firstAvailableEmbeddingRef();
-        if (first != null && !first.equals(excludeRef) && refResolves(first)) return first;
+        if (first != null && !first.equals(excludeRef) && refResolves(first)){ return first; }
         log.error("[ManualSeed] 未检测到任何可用向量模型（请在「供应商管理」登记 embedding 模型，或在任一知识库完成绑定）——"
                 + "官方内置手册本轮未同步，恢复后重启服务自动补齐");
         return null;
@@ -380,9 +380,9 @@ public class ManualSeedService {
 
     /** 引用是否可解析且确为向量类型（ModelRegistryService 系统级解析，与运行时 storeForKb 同源） */
     private boolean refResolves(String ref) {
-        if (ref == null || ref.isBlank()) return false;
+        if (ref == null || ref.isBlank()){ return false; }
         try {
-            if (modelRegistryService.resolveReference(ref) == null) return false;
+            if (modelRegistryService.resolveReference(ref) == null){ return false; }
             String type = modelRegistryService.referenceType(ref);
             return type == null || ModelRegistryService.TYPE_EMBEDDING.equals(type);
         } catch (Exception e) {
@@ -407,9 +407,9 @@ public class ManualSeedService {
                     .getResources("classpath*:manual/*.md");
             for (Resource r : resources) {
                 String name = r.getFilename();
-                if (name == null || !name.toLowerCase().endsWith(".md")) continue;
+                if (name == null || !name.toLowerCase().endsWith(".md")){ continue; }
                 byte[] bytes = r.getContentAsByteArray();
-                if (bytes.length == 0) continue;
+                if (bytes.length == 0){ continue; }
                 out.add(new ManualFile(name, bytes, sha256Hex(bytes)));
             }
         } catch (Exception e) {
@@ -423,7 +423,7 @@ public class ManualSeedService {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             StringBuilder sb = new StringBuilder(64);
-            for (byte b : md.digest(data)) sb.append(String.format("%02x", b));
+            for (byte b : md.digest(data)){ sb.append(String.format("%02x", b)); }
             return sb.toString();
         } catch (Exception e) {
             return String.valueOf(data.length);
@@ -431,7 +431,7 @@ public class ManualSeedService {
     }
 
     private static String truncate(String s) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() > 400 ? s.substring(0, 400) : s;
     }
 

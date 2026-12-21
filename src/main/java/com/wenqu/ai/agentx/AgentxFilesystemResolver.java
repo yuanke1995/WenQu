@@ -29,10 +29,10 @@ public class AgentxFilesystemResolver {
     public io.agentscope.harness.agent.filesystem.AbstractFilesystem resolve(
             ChatCommand cmd, boolean unrestrictedWrites, boolean sandboxEnabled,
             com.wenqu.ai.service.EffectiveWorkspace ew) {
-        if (sandboxService == null) return null;
+        if (sandboxService == null){ return null; }
         String uid = cmd.getUserId();
         String sessionId = cmd.getSessionId();
-        if (uid == null || uid.isBlank() || sessionId == null || sessionId.isBlank()) return null;
+        if (uid == null || uid.isBlank() || sessionId == null || sessionId.isBlank()){ return null; }
         String memoryAgentId = promptCtx.memoryAgentIdOf(cmd);
         return ew != null
                 ? byWorkspace(cmd, ew, unrestrictedWrites, sandboxEnabled, sessionId, uid, memoryAgentId)

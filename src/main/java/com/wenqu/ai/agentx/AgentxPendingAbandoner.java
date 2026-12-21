@@ -39,7 +39,7 @@ public class AgentxPendingAbandoner {
                         Map<String, SessionEvent> pendingAtClose) {
         // 用收尾那份权威快照，不再自己读一遍（pending() 全量回放在万级事件日志上要十几秒）
         Map<String, SessionEvent> pending = new LinkedHashMap<>(pendingAtClose);
-        if (pending.isEmpty()) return;
+        if (pending.isEmpty()){ return; }
         String why = stopped ? "本轮已停止" : "等待超时";
         // 结构性收口排在发帧之前：通道可能已经被停止/断开收掉了，那一帧发不出去是小事，
         // 结算没做才是大事（这条会话之后就再也起不动）。
@@ -56,7 +56,7 @@ public class AgentxPendingAbandoner {
     private void cancelFrameworkTurns(AgentSession session, ChatCommand cmd, Map<String, SessionEvent> pending) {
         Set<String> frameworkTurns = new LinkedHashSet<>();
         for (SessionEvent e : pending.values()) {
-            if (e.turnId() != null && !e.turnId().isBlank()) frameworkTurns.add(e.turnId());
+            if (e.turnId() != null && !e.turnId().isBlank()){ frameworkTurns.add(e.turnId()); }
         }
         for (String fwTurn : frameworkTurns) {
             try {
@@ -74,10 +74,10 @@ public class AgentxPendingAbandoner {
         Map<String, Object> data = entry.getValue().data() == null ? Map.of() : entry.getValue().data();
         Object call = firstNonNull(data.get("call"), data);
         String name = toolNameOf(call);
-        if (name.isBlank()) name = recording.lastToolName;
-        if (name.isBlank()) return;
+        if (name.isBlank()){ name = recording.lastToolName; }
+        if (name.isBlank()){ return; }
         // 已经出过终态的那一把不补（例如 plan_exit：确认是另一件事，工具结果早到了）
-        if (!recording.hasOpenTool(name)) return;
+        if (!recording.hasOpenTool(name)){ return; }
         String id = call instanceof Map<?, ?> cm && cm.get("id") != null
                 ? String.valueOf(cm.get("id")) : entry.getKey();
         String callKey = AgentxTurnRecording.toolCallKey(id, name);
@@ -85,7 +85,7 @@ public class AgentxPendingAbandoner {
         long covered = recording.takeToolWait(callKey);
         long charged = recording.takeToolCharge(callKey);
         String args = recording.toolInputByKey.remove(callKey);
-        if (args == null) args = recording.lastToolInput;
+        if (args == null){ args = recording.lastToolInput; }
         long elapsed = beganAt <= 0L ? 0L
                 : Math.max(0L, System.currentTimeMillis() - beganAt - covered);
         boolean ask = AskUserTool.NAME.equals(name);

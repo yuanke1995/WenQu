@@ -69,10 +69,10 @@ public enum SandboxMode {
     }
 
     public static SandboxMode fromCode(String code) {
-        if (code == null) return null;
+        if (code == null){ return null; }
         String c = code.strip();
         for (SandboxMode m : values()) {
-            if (m.code.equalsIgnoreCase(c)) return m;
+            if (m.code.equalsIgnoreCase(c)){ return m; }
         }
         return null;
     }

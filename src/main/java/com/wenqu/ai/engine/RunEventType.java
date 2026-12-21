@@ -116,9 +116,9 @@ public enum RunEventType {
 
     /** 按 SSE 名反查枚举；不认识的名字返回 null（不抛：调用方多半在处理外部/历史帧）。 */
     public static RunEventType bySseName(String name) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()){ return null; }
         for (RunEventType t : values()) {
-            if (t.sseName.equals(name)) return t;
+            if (t.sseName.equals(name)){ return t; }
         }
         return null;
     }

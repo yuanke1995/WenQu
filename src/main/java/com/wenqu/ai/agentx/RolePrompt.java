@@ -29,7 +29,7 @@ public final class RolePrompt {
     public static String of(Agent bound, String platformPrompt) {
         if (bound != null) {
             String persona = bound.getSystemPrompt();
-            if (persona != null && !persona.isBlank()) return persona;
+            if (persona != null && !persona.isBlank()){ return persona; }
         }
         return platformPrompt;
     }

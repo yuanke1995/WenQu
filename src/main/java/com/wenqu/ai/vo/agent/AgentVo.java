@@ -101,7 +101,7 @@ public record AgentVo(
 
     /** 从实体映射为响应视图。 */
     public static AgentVo from(Agent a) {
-        if (a == null) return null;
+        if (a == null){ return null; }
         return new AgentVo(
                 a.getId(),
                 a.getName(),

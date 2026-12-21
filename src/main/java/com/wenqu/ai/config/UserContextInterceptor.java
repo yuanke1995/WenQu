@@ -96,9 +96,9 @@ public class UserContextInterceptor implements HandlerInterceptor {
         // 落到下面 Key 装载分支统一处理（同一身份、同一 scope、同一硬边界），不在两处各认一套。
         if (token != null && !token.startsWith("sk-")) {
             Map<String, Object> claims = authService.claimsFromToken(token);
-            if (claims == null) return reject(response, "登录状态已失效，请重新登录");
+            if (claims == null){ return reject(response, "登录状态已失效，请重新登录"); }
             String uid = String.valueOf(claims.get("sub"));
-            if (uid == null || uid.isBlank() || "null".equals(uid)) return reject(response, "登录状态已失效，请重新登录");
+            if (uid == null || uid.isBlank() || "null".equals(uid)){ return reject(response, "登录状态已失效，请重新登录"); }
             User u = safeLoad(uid);
             if (u == null || (u.getStatus() != null && u.getStatus() == 0)) {
                 return reject(response, "账号不存在或已被禁用");
@@ -135,7 +135,7 @@ public class UserContextInterceptor implements HandlerInterceptor {
         String svcToken = request.getHeader("X-Service-Token");
         if (svcToken != null && !svcToken.isBlank() && com.wenqu.ai.service.ServiceAccountService.isServiceToken(svcToken)) {
             com.wenqu.ai.model.ServiceAccount acc = serviceAccountService.verify(svcToken);
-            if (acc == null) return reject(response, "服务账号令牌无效、已停用或已过期");
+            if (acc == null){ return reject(response, "服务账号令牌无效、已停用或已过期"); }
             String svcUid = com.wenqu.ai.service.ServiceAccountService.uidOf(acc);
             request.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
             // 先装载归属租户，再取角色。两处都不能省：
@@ -200,11 +200,11 @@ public class UserContextInterceptor implements HandlerInterceptor {
      * 就是 60 秒的跨租户读写——被挪走的人还能看见原租户的成员名单。所以改完当场逐出。
      */
     public static void evict(String uid) {
-        if (uid != null && !uid.isBlank()) USER_CACHE.remove(uid);
+        if (uid != null && !uid.isBlank()){ USER_CACHE.remove(uid); }
     }
 
     private User safeLoad(String uid) {
-        if (uid == null || uid.isBlank()) return null;
+        if (uid == null || uid.isBlank()){ return null; }
         CachedUser cached = USER_CACHE.get(uid);
         if (cached != null && cached.expireAt() > System.currentTimeMillis()) {
             return cached.user();
@@ -224,7 +224,7 @@ public class UserContextInterceptor implements HandlerInterceptor {
     /** 凭据取值：X-Api-Key 优先；OpenAI SDK 默认的 Bearer sk-… 等价为同一把 Key */
     private static String apiKeyFromHeaders(HttpServletRequest request) {
         String k = request.getHeader("X-Api-Key");
-        if (k != null && !k.isBlank()) return k.trim();
+        if (k != null && !k.isBlank()){ return k.trim(); }
         String bearer = bearerToken(request);
         return bearer != null && bearer.startsWith("sk-") ? bearer : null;
     }
@@ -236,7 +236,7 @@ public class UserContextInterceptor implements HandlerInterceptor {
 
     private static String bearerToken(HttpServletRequest request) {
         String h = request.getHeader("Authorization");
-        if (h == null || !h.regionMatches(true, 0, "Bearer ", 0, 7)) return null;
+        if (h == null || !h.regionMatches(true, 0, "Bearer ", 0, 7)){ return null; }
         String t = h.substring(7).trim();
         return t.isEmpty() ? null : t;
     }

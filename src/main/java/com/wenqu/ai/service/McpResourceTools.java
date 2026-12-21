@@ -65,12 +65,12 @@ public class McpResourceTools {
             @ToolParam(description = "资源 uri（mcpListResources 返回的 uri 字段，或按模板拼出的具体 uri）") String uri,
             ToolContext ctx) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，MCP 资源读取失败";
-        if (server == null || server.isBlank()) return "缺少 server 参数：请先用 mcpListResources 查到资源归属的服务名。";
-        if (uri == null || uri.isBlank()) return "缺少 uri 参数。";
+        if (uid == null){ return "无法定位当前用户，MCP 资源读取失败"; }
+        if (server == null || server.isBlank()){ return "缺少 server 参数：请先用 mcpListResources 查到资源归属的服务名。"; }
+        if (uri == null || uri.isBlank()){ return "缺少 uri 参数。"; }
         try {
             List<Map<String, Object>> rows = mcp.readResource(uid, server.trim(), uri.trim());
-            if (rows.isEmpty()) return "资源 " + uri + " 没有返回内容。";
+            if (rows.isEmpty()){ return "资源 " + uri + " 没有返回内容。"; }
             for (Map<String, Object> row : rows) {
                 Object text = row.get("text");
                 if (text != null && text.toString().length() > MAX_TEXT_CHARS) {
@@ -87,7 +87,7 @@ public class McpResourceTools {
 
     private String list(ToolContext ctx, String server, boolean templates) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，MCP 资源列表读取失败";
+        if (uid == null){ return "无法定位当前用户，MCP 资源列表读取失败"; }
         try {
             List<Map<String, Object>> rows = mcp.listResources(uid,
                     server == null || server.isBlank() ? null : java.util.Set.of(server.trim()), templates);

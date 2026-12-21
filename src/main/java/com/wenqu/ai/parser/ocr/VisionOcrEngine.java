@@ -78,7 +78,7 @@ public class VisionOcrEngine implements OcrEngine {
                 // describeOcr strict：调用失败抛异常（→ 整个解析失败）；返回空串 = 模型确认本页无文字（空白页，合法跳过）
                 String text = visionService.describeOcr(bos.toByteArray(), "png", OCR_PROMPT);
                 text = text == null ? "" : text.trim();
-                if (!text.isBlank()) pages.add(new PageMarkdown(page + 1, text));
+                if (!text.isBlank()){ pages.add(new PageMarkdown(page + 1, text)); }
             }
         }
         return pages;

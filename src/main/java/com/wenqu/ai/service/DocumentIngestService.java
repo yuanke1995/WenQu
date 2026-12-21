@@ -227,7 +227,7 @@ public class DocumentIngestService {
      */
     public AiDocument importFromUrl(String url, String description, String kbId) throws Exception {
         String trimmed = url == null ? "" : url.trim();
-        if (trimmed.isEmpty()) throw new BizException("URL 不能为空");
+        if (trimmed.isEmpty()){ throw new BizException("URL 不能为空"); }
         URI uri;
         try {
             uri = URI.create(trimmed);
@@ -244,8 +244,8 @@ public class DocumentIngestService {
             fileName = (host + path).replaceAll("^/+", "");
         }
         fileName = fileName.replaceAll("\\p{Cntrl}", " ").trim();
-        if (fileName.isBlank()) fileName = page.uri().toString();
-        if (fileName.length() > 200) fileName = fileName.substring(0, 200);
+        if (fileName.isBlank()){ fileName = page.uri().toString(); }
+        if (fileName.length() > 200){ fileName = fileName.substring(0, 200); }
 
         DocumentParser parser = parsers.stream().filter(p -> p.supports("url")).findFirst()
                 .orElseThrow(() -> new BizException("网页解析器未就绪"));
@@ -330,8 +330,8 @@ public class DocumentIngestService {
 
         // create 模式：标题 → 文件名（清洗口径与 importFromUrl 相同），同名走 doUpload 的 upsert 语义
         String name = title == null ? "" : title.replaceAll("\\p{Cntrl}", " ").trim();
-        if (name.isBlank()) name = "未命名文档";
-        if (name.length() > 200) name = name.substring(0, 200);
+        if (name.isBlank()){ name = "未命名文档"; }
+        if (name.length() > 200){ name = name.substring(0, 200); }
         String fileName = name + ".md";
         DocumentParser parser = parsers.stream().filter(p -> p.supports("md")).findFirst()
                 .orElseThrow(() -> new BizException("文本解析器未就绪"));
@@ -398,13 +398,13 @@ public class DocumentIngestService {
     /** 配置网页源自动刷新：开启时校验 cron（5段）并重算 next_refresh_at；关闭时清空 next_refresh_at。仅 file_type=url 有效 */
     public void setRefreshConfig(String docId, int autoRefresh, String cron) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) throw new BizException("文档不存在");
+        if (doc == null){ throw new BizException("文档不存在"); }
         if (!"url".equals(doc.getFileType())) {
             throw new BizException("仅网页导入（file_type=url）的文档支持自动刷新");
         }
         if (autoRefresh == 1) {
             String c = cron == null ? "" : cron.trim();
-            if (c.isEmpty()) throw new BizException("开启自动刷新需提供 refreshCron（5段，如 0 3 * * *）");
+            if (c.isEmpty()){ throw new BizException("开启自动刷新需提供 refreshCron（5段，如 0 3 * * *）"); }
             ScheduledJobService.validateCron(c, "Asia/Shanghai");
             LocalDateTime next = ScheduledJobService.nextRunAt(c, "Asia/Shanghai", LocalDateTime.now());
             documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
@@ -423,7 +423,7 @@ public class DocumentIngestService {
 
     /** 下次刷新时刻：cron 按 Asia/Shanghai 解释；空/非法 cron 兜底 1 天（不让刷新卡死） */
     private LocalDateTime nextRefreshAt(String cron) {
-        if (cron == null || cron.isBlank()) return LocalDateTime.now().plusDays(1);
+        if (cron == null || cron.isBlank()){ return LocalDateTime.now().plusDays(1); }
         try {
             return ScheduledJobService.nextRunAt(cron, "Asia/Shanghai", LocalDateTime.now());
         } catch (Exception e) {
@@ -438,7 +438,7 @@ public class DocumentIngestService {
         log.info("[{}] 解析过程中文档已被删除，停止解析并清理本次产物", docId);
         try {
             List<String> vectorIds = aiDocs.stream().map(Document::getId).toList();
-            if (!vectorIds.isEmpty()) vectorOps.storeOf(docId).delete(vectorIds);
+            if (!vectorIds.isEmpty()){ vectorOps.storeOf(docId).delete(vectorIds); }
         } catch (Exception e) {
             log.warn("[{}] 补偿删除向量失败: {}", docId, e.getMessage());
         }
@@ -466,7 +466,7 @@ public class DocumentIngestService {
             case "pdf" -> new byte[]{0x25, 0x50, 0x44, 0x46};                        // %PDF
             default -> null; // 其余格式无魔数约定，跳过
         };
-        if (expected == null) return;
+        if (expected == null){ return; }
         byte[] head = new byte[expected.length];
         try (java.io.InputStream in = file.getInputStream()) {
             int read = in.readNBytes(head, 0, head.length);
@@ -494,7 +494,7 @@ public class DocumentIngestService {
                         .in(AiDocument::getStatus, 0, 2, 3)
                         .orderByDesc(AiDocument::getCreateTime)
                         .last("limit 10"));
-        if (existing.isEmpty()) return null;
+        if (existing.isEmpty()){ return null; }
         // 优先最近一条生效(status=0)，其次最近一条失败(status=3)：复用后走 diff 增量，避免误删仍有内容的生效文档
         AiDocument target = existing.stream()
                 .filter(d -> d.getStatus() != null && d.getStatus() == 0)
@@ -504,7 +504,7 @@ public class DocumentIngestService {
                         .findFirst().orElse(null));
         String targetId = target == null ? "" : target.getId();
         for (AiDocument d : existing) {
-            if (d.getId().equals(targetId)) continue;
+            if (d.getId().equals(targetId)){ continue; }
             log.info("Replacing existing document: {} ({})", fileName, d.getId());
             recycleService.delete(d.getId());
         }
@@ -592,7 +592,7 @@ public class DocumentIngestService {
             }
         }
         StringBuilder sb = new StringBuilder(64);
-        for (byte b : digest.digest()) sb.append(String.format("%02x", b & 0xff));
+        for (byte b : digest.digest()){ sb.append(String.format("%02x", b & 0xff)); }
         return sb.toString();
     }
 

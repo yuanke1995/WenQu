@@ -31,10 +31,10 @@ public class AgentxTurnUsage {
 
     public int emitRetrieved(ChatCommand cmd, WenquSourcePool pool, RunChannel channel, int announced, AgentxTurnRecording recording) {
         int refs = pool.sources().size();
-        if (refs == announced) return announced;
+        if (refs == announced){ return announced; }
         // 无真实检索时 retrievedJson 返回 null：本轮尚未（也不必有）召回，跳过这一帧
         String json = retrievedJson(cmd, pool, recording);
-        if (json != null) channel.emit(RunEventType.RETRIEVED, json);
+        if (json != null){ channel.emit(RunEventType.RETRIEVED, json); }
         return refs;
     }
 
@@ -54,7 +54,7 @@ public class AgentxTurnUsage {
         Set<String> actual = recording == null ? null : recording.searchQueries;
         int refs = pool.sources().size();
         // 既没发出检索短语、也没召回任何片段：视为本轮未检索知识库，不出状态行
-        if ((actual == null || actual.isEmpty()) && refs == 0) return null;
+        if ((actual == null || actual.isEmpty()) && refs == 0){ return null; }
         List<String> terms;
         if (actual != null && !actual.isEmpty()) {
             terms = new java.util.ArrayList<>(actual);
@@ -79,19 +79,19 @@ public class AgentxTurnUsage {
                                RunChannel channel, int historyBefore, long[] stamp, boolean transcriptChanged,
                                int contextWindow) {
         // 上下文没添新行就不必读全量日志去问「添了几条」：transcript() 走的是从 head 回走的整条 commit 链
-        if (!transcriptChanged) return;
+        if (!transcriptChanged){ return; }
         // 墙钟节流（stamp[1]）：tool/result 会让 transcriptChanged 每步都真，大表轮 20 来步就是
         // 20 来次全量读，全折进轮内延迟。容量圆环 4 秒刷一次没有可感知损失。
         long now = System.currentTimeMillis();
-        if (stamp[1] > 0 && now - stamp[1] < 4_000L) return;
+        if (stamp[1] > 0 && now - stamp[1] < 4_000L){ return; }
         stamp[1] = now;
         int size = session.transcript().messages().size();
-        if (size == stamp[0]) return;
+        if (size == stamp[0]){ return; }
         stamp[0] = size;
         try {
             Map<String, Object> tokens = usageOf(session, historyBefore, pool, contextWindow);
             // 还没有任何一次模型回包带 usage：此刻报不出占用，等下一跳（空表发出去只会让前端清空预览）
-            if (tokens.isEmpty()) return;
+            if (tokens.isEmpty()){ return; }
             channel.emit(RunEvent.of(RunEventType.USAGE, com.alibaba.fastjson2.JSON.toJSONString(tokens), false));
         } catch (Exception e) {
             log.warn("[USAGE] 流式用量帧发不出来，容量圆环要等本轮收尾: session={}, {}",
@@ -125,7 +125,7 @@ public class AgentxTurnUsage {
         boolean any = false;
         for (int i = from; i < messages.size(); i++) {
             io.agentscope.core.model.ChatUsage usage = messages.get(i).getUsage();
-            if (usage == null) continue;
+            if (usage == null){ continue; }
             any = true;
             prompt += usage.getInputTokens();
             output += usage.getOutputTokens();
@@ -136,7 +136,7 @@ public class AgentxTurnUsage {
             lastInput = usage.getInputTokens();
             lastOutput = usage.getOutputTokens();
         }
-        if (!any) return new java.util.LinkedHashMap<>();
+        if (!any){ return new java.util.LinkedHashMap<>(); }
         Map<String, Object> tokens = new java.util.LinkedHashMap<>();
         tokens.put("prompt", prompt);
         tokens.put("output", output);

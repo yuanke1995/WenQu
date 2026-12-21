@@ -42,9 +42,9 @@ public final class AgentxPlanSteerUtil {
     /** 本轮收下但没进上下文的插话：交回前端作为新一轮用户消息补发。 */
     public static List<Map<String, Object>> unsentSteers(String turnId, AgentxTurnRecording recording) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (!recording.runEnded) return out;
+        if (!recording.runEnded){ return out; }
         for (SteerReceipts.SteerAck ack : SteerReceipts.unsent(turnId, recording.appliedSteers)) {
-            if (ack == null || ack.receiptId() == null) continue;
+            if (ack == null || ack.receiptId() == null){ continue; }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("text", ack.text());
             item.put("messageId", ack.messageId() == null ? "" : ack.messageId());

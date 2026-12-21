@@ -46,7 +46,7 @@ public class SessionToolGrants {
 
     /** 本轮执行侧应读的根会话作用域键；解析不到根时回落到本轮会话自身。 */
     public String scopeKeyOf(ChatCommand cmd) {
-        if (cmd == null || cmd.getSessionId() == null || cmd.getSessionId().isBlank()) return null;
+        if (cmd == null || cmd.getSessionId() == null || cmd.getSessionId().isBlank()){ return null; }
         String uid = uidOf(cmd.getUserId());
         String root = firstNonBlank(cmd.getRootSessionId(), cmd.getTeamRootSessionId(),
                 rootOf(cmd.getSessionId()), cmd.getParentSessionId(), cmd.getSessionId());
@@ -58,26 +58,26 @@ public class SessionToolGrants {
      * 优先用会话行上的 root_session_id 取到<b>最顶层</b>的根，避免嵌套派遣只认到中间一层。
      */
     public String scopeKeyForApproval(ToolApproval row) {
-        if (row == null) return null;
+        if (row == null){ return null; }
         String root = rootSessionIdForApproval(row);
         return root == null ? null : uidOf(row.getUserId()) + "|" + root;
     }
 
     /** 审批行归属的最顶层会话 id（团队/嵌套派遣按会话行上的 root_session_id 取根）。 */
     public String rootSessionIdForApproval(ToolApproval row) {
-        if (row == null || row.getSessionId() == null || row.getSessionId().isBlank()) return null;
+        if (row == null || row.getSessionId() == null || row.getSessionId().isBlank()){ return null; }
         return firstNonBlank(rootOf(row.getSessionId()), row.getParentSessionId(), row.getSessionId());
     }
 
     /** 根会话本身的作用域键（供会话删除/用户清理时主动清）。 */
     public String scopeKeyForRoot(String userId, String rootSessionId) {
-        if (rootSessionId == null || rootSessionId.isBlank()) return null;
+        if (rootSessionId == null || rootSessionId.isBlank()){ return null; }
         return uidOf(userId) + "|" + rootSessionId;
     }
 
     /** 登记一次会话级放行；Redis 写失败只留痕（审批本身已送进框架，下一次调用会重新问人，方向安全）。 */
     public void grant(String scopeKey, String toolName) {
-        if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()) return;
+        if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()){ return; }
         String key = key(scopeKey);
         try {
             redisUtil.setAdd(key, toolName);
@@ -90,7 +90,7 @@ public class SessionToolGrants {
     }
 
     public boolean allowed(String scopeKey, String toolName) {
-        if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()) return false;
+        if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()){ return false; }
         try {
             return Boolean.TRUE.equals(redisUtil.setIsMember(key(scopeKey), toolName));
         } catch (RuntimeException e) {
@@ -103,7 +103,7 @@ public class SessionToolGrants {
 
     /** 当前根会话已放行的工具（会话头部/撤销入口用；顺序稳定）。 */
     public Set<String> list(String scopeKey) {
-        if (scopeKey == null || scopeKey.isBlank()) return Set.of();
+        if (scopeKey == null || scopeKey.isBlank()){ return Set.of(); }
         try {
             Set<String> members = redisUtil.setMembers(key(scopeKey));
             return members == null ? Set.of() : new LinkedHashSet<>(members);
@@ -114,7 +114,7 @@ public class SessionToolGrants {
     }
 
     public void revoke(String scopeKey, String toolName) {
-        if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()) return;
+        if (scopeKey == null || scopeKey.isBlank() || toolName == null || toolName.isBlank()){ return; }
         try {
             redisUtil.setRemove(key(scopeKey), toolName);
             log.info("[GRANT] 撤销本会话放行: scope={} tool={}", scopeKey, toolName);
@@ -125,13 +125,13 @@ public class SessionToolGrants {
 
     /** 会话的权限档位被用户显式改掉：之前「本会话都允许」的工具放行一并作废，按新档位重新问。 */
     public void clearForSession(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         String root = rootOf(sessionId);
         clear(scopeKeyForRoot(userId, root == null ? sessionId : root));
     }
 
     public void clear(String scopeKey) {
-        if (scopeKey == null || scopeKey.isBlank()) return;
+        if (scopeKey == null || scopeKey.isBlank()){ return; }
         try {
             redisUtil.deleteObject(key(scopeKey));
         } catch (RuntimeException e) {
@@ -146,15 +146,15 @@ public class SessionToolGrants {
      * 由调用方回落到本轮自己的 parent/sessionId——不能把临时子会话自己当成根，那正是放行丢失的老 bug。
      */
     private String rootOf(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String start = sessionId;
         String cur = sessionId;
         try {
             for (int i = 0; i < 6; i++) {
                 Session s = sessionService.sessionById(cur);
-                if (s == null) return null;
+                if (s == null){ return null; }
                 String root = s.getRootSessionId();
-                if (root != null && !root.isBlank()) return root.trim();
+                if (root != null && !root.isBlank()){ return root.trim(); }
                 String parent = s.getParentSessionId();
                 if (parent == null || parent.isBlank() || parent.equals(cur)) {
                     // 起点的临时会话没有父链：交回调用方用 cmd.parentSessionId/sessionId 兜住；
@@ -184,9 +184,9 @@ public class SessionToolGrants {
     }
 
     private static String firstNonBlank(String... values) {
-        if (values == null) return null;
+        if (values == null){ return null; }
         for (String v : values) {
-            if (v != null && !v.isBlank()) return v.trim();
+            if (v != null && !v.isBlank()){ return v.trim(); }
         }
         return null;
     }

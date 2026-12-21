@@ -28,7 +28,7 @@ public class FrameworkPlanMode {
      */
     public boolean setPlanMode(ChatCommand cmd, boolean on) {
         FrameworkSessions.Held h = heldLookup.apply(keyOf.apply(cmd));
-        if (h == null) return false;
+        if (h == null){ return false; }
         String userId = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
         try {
             if (on) {

@@ -83,10 +83,10 @@ public class ApiKeyService {
 
     /** 解析 scopes 列：NULL/空/解析失败一律按默认集（fail-safe 方向与存量行为一致，不静默清空权限） */
     public static List<String> parseScopes(String raw) {
-        if (raw == null || raw.isBlank()) return DEFAULT_SCOPES;
+        if (raw == null || raw.isBlank()){ return DEFAULT_SCOPES; }
         try {
             List<String> list = com.alibaba.fastjson2.JSON.parseArray(raw, String.class);
-            if (list == null || list.isEmpty()) return DEFAULT_SCOPES;
+            if (list == null || list.isEmpty()){ return DEFAULT_SCOPES; }
             // 只保留合法值：脏数据（改名/拼错的 scope）不参与判定，避免「写了个没人认识的串」把 Key 锁死
             List<String> valid = list.stream().filter(ALL_SCOPES::contains).distinct().toList();
             return valid.isEmpty() ? DEFAULT_SCOPES : valid;
@@ -97,15 +97,15 @@ public class ApiKeyService {
 
     /** 校验并归一化调用方提交的 scope 列表（非法名直接拒，空列表=恢复默认集） */
     public static List<String> normalizeScopes(Object raw) {
-        if (raw == null) return null;
-        if (!(raw instanceof List<?> list)) throw new BizException("scopes 必须是数组");
+        if (raw == null){ return null; }
+        if (!(raw instanceof List<?> list)){ throw new BizException("scopes 必须是数组"); }
         List<String> out = new java.util.ArrayList<>();
         for (Object o : list) {
             String s = o == null ? "" : String.valueOf(o).trim();
             if (!ALL_SCOPES.contains(s)) {
                 throw new BizException("未知 scope：「" + s + "」，可用：" + String.join(" / ", ALL_SCOPES));
             }
-            if (!out.contains(s)) out.add(s);
+            if (!out.contains(s)){ out.add(s); }
         }
         return out;
     }
@@ -289,9 +289,9 @@ public class ApiKeyService {
      * <p>按 id 现读 Key 行：一把 Key 的 scope 收紧后，下一次调用立刻按新范围拒绝。
      */
     public boolean hasScope(String apiKeyId, String scope) {
-        if (apiKeyId == null || apiKeyId.isBlank()) return true;  // 非 Key 通道不受 scope 约束
+        if (apiKeyId == null || apiKeyId.isBlank()){ return true; }// 非 Key 通道不受 scope 约束// 非 Key 通道不受 scope 约束
         ApiKey k = mapper.selectById(apiKeyId);
-        if (k == null) return false;  // Key 行已不存在（删除/清理）：宁拒不放
+        if (k == null){ return false; }// Key 行已不存在（删除/清理）：宁拒不放// Key 行已不存在（删除/清理）：宁拒不放
         return parseScopes(k.getScopes()).contains(scope);
     }
 
@@ -301,8 +301,8 @@ public class ApiKeyService {
      * 这里回答「这把 Key 被授权了这项能力没有」——两层各自可核对，不互相绕。
      */
     public void requireScope(String apiKeyId, String scope) {
-        if (apiKeyId == null || apiKeyId.isBlank()) return;  // JWT 通道直通
-        if (hasScope(apiKeyId, scope)) return;
+        if (apiKeyId == null || apiKeyId.isBlank()){ return; }// JWT 通道直通// JWT 通道直通
+        if (hasScope(apiKeyId, scope)){ return; }
         // 归因写「缺哪一个」：否则看板上所有缺 scope 的 403 缩成同一行，看不出该补什么
         markKeyFailure(com.wenqu.ai.openapi.OpenApiCallAttr.SCOPE_DENIED + ":" + scope);
         throw new BizException(403, "该 API Key 未开通「" + scope + "」能力；请在问渠「个人设置 → API 密钥」"
@@ -364,7 +364,7 @@ public class ApiKeyService {
      */
     public ApiKey verify(String plainKey) {
         if (plainKey == null || plainKey.isBlank() || !plainKey.startsWith(PREFIX)) {
-            if (plainKey != null && !plainKey.isBlank()) markKeyFailure(OpenApiCallAttr.KEY_INVALID);
+            if (plainKey != null && !plainKey.isBlank()){ markKeyFailure(OpenApiCallAttr.KEY_INVALID); }
             return null;
         }
         try {

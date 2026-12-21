@@ -119,7 +119,7 @@ public final class SpringAiToolAdapter extends ToolBase {
     /** 入参 schema：Spring AI 那份 JSON 直接 parse 成框架要的 Map；不是合法 JSON 就当场抛，别静默给个空表。 */
     private static Map<String, Object> schemaOf(ToolCallback callback) {
         String schema = callback.getToolDefinition().inputSchema();
-        if (schema == null || schema.isBlank()) return Map.of("type", "object", "properties", Map.of());
+        if (schema == null || schema.isBlank()){ return Map.of("type", "object", "properties", Map.of()); }
         try {
             return JSON.parseObject(schema, Map.class);
         } catch (Exception e) {
@@ -172,9 +172,9 @@ public final class SpringAiToolAdapter extends ToolBase {
                     Map<String, Object> context = new HashMap<>(contextSupplier.get());
                     AgentState state = RuntimeContext.resolveAgentState(
                             param.getRuntimeContext(), param.getAgent());
-                    if (state != null) context.put(CTX_AGENT_STATE, state);
+                    if (state != null){ context.put(CTX_AGENT_STATE, state); }
                     String result = callback.call(JSON.toJSONString(input), new ToolContext(context));
-                    if (!untrustedResult) return ToolResultBlock.text(result);
+                    if (!untrustedResult){ return ToolResultBlock.text(result); }
                     markTainted();
                     return ToolResultBlock.text(UntrustedContent.toolResult("工具 " + getName(),
                             result == null ? "" : result));
@@ -190,14 +190,14 @@ public final class SpringAiToolAdapter extends ToolBase {
     /** 失败文本同样是远端返回的数据，可能夹带指令：同样标脏并套信封，不让错误通道成为旁路。 */
     private ToolResultBlock errorResult(Throwable e) {
         String message = rootMessage(e);
-        if (!untrustedResult) return ToolResultBlock.error(message);
+        if (!untrustedResult){ return ToolResultBlock.error(message); }
         markTainted();
         return ToolResultBlock.error(UntrustedContent.toolResult("工具 " + getName() + "（失败）", message));
     }
 
     private void markTainted() {
         AgentxTaint t = taint == null ? null : taint.get();
-        if (t != null) t.mark(getName());
+        if (t != null){ t.mark(getName()); }
     }
 
     private boolean isTainted() {
@@ -207,7 +207,7 @@ public final class SpringAiToolAdapter extends ToolBase {
 
     private static String rootMessage(Throwable e) {
         Throwable cur = e;
-        while (cur.getCause() != null && cur.getCause() != cur) cur = cur.getCause();
+        while (cur.getCause() != null && cur.getCause() != cur){ cur = cur.getCause(); }
         return cur.getMessage() == null ? cur.getClass().getSimpleName() : cur.getMessage();
     }
 

@@ -101,7 +101,7 @@ public class GraphWebService {
 
     private KnowledgeBase mustGet(String kbId) {
         KnowledgeBase kb = kbService.get(kbId);
-        if (kb == null) throw new BizException("知识库不存在");
+        if (kb == null){ throw new BizException("知识库不存在"); }
         return kb;
     }
 
@@ -115,7 +115,7 @@ public class GraphWebService {
     private void requireManage(String kbId) {
         KnowledgeBase kb = mustGet(kbId);
         if (kb.getBuiltin() != null && kb.getBuiltin() == 1) {
-            if (!admin()) throw new BizException("官方内置知识库的图谱仅管理员可维护");
+            if (!admin()){ throw new BizException("官方内置知识库的图谱仅管理员可维护"); }
             return;
         }
         if (!visibility.canManage(principal(), kb.getCreatedBy())) {

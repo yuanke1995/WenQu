@@ -26,11 +26,11 @@ public class EnterpriseOnlyInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws IOException {
-        if (!"standard".equals(deploymentGuard.profile())) return true;
-        if (!(handler instanceof HandlerMethod method)) return true;
+        if (!"standard".equals(deploymentGuard.profile())){ return true; }
+        if (!(handler instanceof HandlerMethod method)){ return true; }
         boolean enterprise = method.getMethodAnnotation(EnterpriseOnly.class) != null
                 || method.getBeanType().getAnnotation(EnterpriseOnly.class) != null;
-        if (!enterprise) return true;
+        if (!enterprise){ return true; }
         response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write(BODY);

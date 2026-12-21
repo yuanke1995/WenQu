@@ -31,32 +31,32 @@ public final class TurnTranscriptRecorder {
     private int nextId = 1;
 
     public synchronized void textDelta(String delta) {
-        if (delta == null || delta.isEmpty()) return;
+        if (delta == null || delta.isEmpty()){ return; }
         openProcess = null;
         openThink = null;
-        if (openText == null) openText = add("text");
+        if (openText == null){ openText = add("text"); }
         openText.text.append(delta);
     }
 
     public synchronized void processDelta(String delta) {
-        if (delta == null || delta.isEmpty()) return;
+        if (delta == null || delta.isEmpty()){ return; }
         openText = null;
         openThink = null;
-        if (openProcess == null) openProcess = add("process");
+        if (openProcess == null){ openProcess = add("process"); }
         openProcess.text.append(delta);
     }
 
     public synchronized void thinkingStart() {
         openText = null;
         openProcess = null;
-        if (openThink == null) openThink = add("think");
+        if (openThink == null){ openThink = add("think"); }
     }
 
     public synchronized void thinkingDelta(String delta) {
-        if (delta == null || delta.isEmpty()) return;
+        if (delta == null || delta.isEmpty()){ return; }
         openText = null;
         openProcess = null;
-        if (openThink == null) openThink = add("think");
+        if (openThink == null){ openThink = add("think"); }
         openThink.text.append(delta);
     }
 
@@ -65,7 +65,7 @@ public final class TurnTranscriptRecorder {
     }
 
     public synchronized void tool(Map<String, Object> entry) {
-        if (entry == null) return;
+        if (entry == null){ return; }
         // 只关思考/过程：工具是过程步骤，不切正文——下一段正文接着写在同一条流里
         openProcess = null;
         openThink = null;
@@ -83,7 +83,7 @@ public final class TurnTranscriptRecorder {
      * 也不参与答案归属判定。
      */
     public synchronized void notice(String tone, String text) {
-        if (text == null || text.isBlank()) return;
+        if (text == null || text.isBlank()){ return; }
         openText = null;
         openProcess = null;
         openThink = null;
@@ -95,10 +95,10 @@ public final class TurnTranscriptRecorder {
 
     /** 终态原因的结构化口径：与正文尾标同一判据顺序与同一兜底，两边不能各排一次优先级。 */
     public static String toneOf(boolean stopped, boolean timedOut, boolean budget, boolean stalled) {
-        if (stopped) return "stopped";
-        if (budget) return "budget";
-        if (stalled) return "stalled";
-        if (timedOut) return "timeout";
+        if (stopped){ return "stopped"; }
+        if (budget){ return "budget"; }
+        if (stalled){ return "stalled"; }
+        if (timedOut){ return "timeout"; }
         return "truncated";
     }
 
@@ -109,7 +109,7 @@ public final class TurnTranscriptRecorder {
     /** 插话块：图与附件都挂在这一段上（独立用户气泡会被这段顶掉，材料不能跟着消失）。 */
     public synchronized void steer(String text, String messageId, List<String> images,
                                    List<Map<String, Object>> attachments) {
-        if (text == null || text.isEmpty()) return;
+        if (text == null || text.isEmpty()){ return; }
         openText = null;
         openProcess = null;
         openThink = null;
@@ -117,17 +117,17 @@ public final class TurnTranscriptRecorder {
         block.data = new LinkedHashMap<>();
         block.data.put("text", text);
         block.data.put("messageId", messageId == null ? "" : messageId);
-        if (images != null && !images.isEmpty()) block.data.put("images", images);
-        if (attachments != null && !attachments.isEmpty()) block.data.put("attachments", attachments);
+        if (images != null && !images.isEmpty()){ block.data.put("images", images); }
+        if (attachments != null && !attachments.isEmpty()){ block.data.put("attachments", attachments); }
     }
 
     public synchronized void artifacts(List<Map<String, Object>> artifacts) {
-        if (artifacts == null || artifacts.isEmpty()) return;
+        if (artifacts == null || artifacts.isEmpty()){ return; }
         openText = null;
         openProcess = null;
         openThink = null;
         for (Map<String, Object> artifact : artifacts) {
-            if (artifact == null || artifact.isEmpty()) continue;
+            if (artifact == null || artifact.isEmpty()){ continue; }
             Block block = add("artifact");
             // 块序列化时 "id" 是块号（b1/b2…），会把产物真实 id 盖掉：前端拿不到 id 就只能
             // 退化成按工作区路径读内容（projectId 为空 → 404），而下载仍走签名 URL 所以看起来正常。
@@ -166,13 +166,13 @@ public final class TurnTranscriptRecorder {
         List<Map<String, Object>> list = new ArrayList<>();
         for (Block block : blocks) {
             Map<String, Object> map = block.toMap();
-            if (map != null) list.add(map);
+            if (map != null){ list.add(map); }
         }
-        if (list.isEmpty()) return null;
+        if (list.isEmpty()){ return null; }
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("v", VERSION);
-        if (turnId != null && !turnId.isBlank()) out.put("turnId", turnId);
+        if (turnId != null && !turnId.isBlank()){ out.put("turnId", turnId); }
         out.put("blocks", list);
         return JSON.toJSONString(out);
     }
@@ -187,7 +187,7 @@ public final class TurnTranscriptRecorder {
         String finalBody = body == null ? "" : body;
         StringBuilder all = new StringBuilder();
         for (Block block : blocks) {
-            if ("text".equals(block.kind)) all.append(block.text);
+            if ("text".equals(block.kind)){ all.append(block.text); }
         }
         String stream = all.toString();
         // 裁决唯一出自 BodyReconcile——与 timelineJson 同一判据，两边不许各推各的
@@ -215,7 +215,7 @@ public final class TurnTranscriptRecorder {
     /** 正文是一条流：全部非空文本块都是答案，不再按工具边界或 assistant 轮次切分归属。 */
     private void markAnswerChannels() {
         for (Block block : blocks) {
-            if ("text".equals(block.kind)) block.channel = block.isBlank() ? null : "answer";
+            if ("text".equals(block.kind)){ block.channel = block.isBlank() ? null : "answer"; }
         }
     }
 
@@ -243,7 +243,7 @@ public final class TurnTranscriptRecorder {
 
         Map<String, Object> toMap() {
             if ("text".equals(kind)) {
-                if (isBlank()) return null;
+                if (isBlank()){ return null; }
                 Map<String, Object> map = new LinkedHashMap<>();
                 map.put("kind", kind);
                 map.put("channel", channel);
@@ -252,14 +252,14 @@ public final class TurnTranscriptRecorder {
                 return map;
             }
             if ("think".equals(kind) || "process".equals(kind)) {
-                if (isBlank()) return null;
+                if (isBlank()){ return null; }
                 Map<String, Object> map = new LinkedHashMap<>();
                 map.put("kind", kind);
                 map.put("text", text.toString());
                 map.put("id", id);
                 return map;
             }
-            if (data == null) return null;
+            if (data == null){ return null; }
             Map<String, Object> map = new LinkedHashMap<>(data);
             map.put("kind", kind);
             map.put("id", id);

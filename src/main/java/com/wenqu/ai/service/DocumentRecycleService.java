@@ -54,7 +54,7 @@ public class DocumentRecycleService {
      */
     public void delete(String docId) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) throw new BizException("文档不存在");
+        if (doc == null){ throw new BizException("文档不存在"); }
         if (doc.getStatus() != null && doc.getStatus() == 2) {
             purge(docId);
             return;
@@ -84,7 +84,7 @@ public class DocumentRecycleService {
      */
     public List<AiDocument> recycleList(String kbId) {
         List<AiDocument> all = documentMapper.selectRecycled();
-        if (kbId == null || kbId.isBlank()) return all;
+        if (kbId == null || kbId.isBlank()){ return all; }
         boolean isDefault = kbId.equals(kbResolver.defaultKbId());
         return all.stream()
                 .filter(d -> kbId.equals(d.getKbId()) || (isDefault && d.getKbId() == null))
@@ -102,7 +102,7 @@ public class DocumentRecycleService {
      */
     public void restore(String docId) {
         AiDocument doc = documentMapper.selectRecycledById(docId);
-        if (doc == null) throw new BizException("回收站中没有该文档（可能已被彻底删除）");
+        if (doc == null){ throw new BizException("回收站中没有该文档（可能已被彻底删除）"); }
         String effectiveKb = doc.getKbId() == null || doc.getKbId().isBlank() ? kbResolver.defaultKbId() : doc.getKbId();
         com.wenqu.ai.model.KnowledgeBase kb = effectiveKb == null ? null : kbMapper.selectById(effectiveKb);
         if (kb == null || (kb.getDeleted() != null && kb.getDeleted() == 1)) {
@@ -118,7 +118,7 @@ public class DocumentRecycleService {
             try {
                 List<Knowledge> blocks = knowledgeMapper.selectList(
                         new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
-                if (!blocks.isEmpty()) keywordIndexService.indexChunks(blocks);
+                if (!blocks.isEmpty()){ keywordIndexService.indexChunks(blocks); }
             } catch (Exception e) {
                 log.warn("[{}] 恢复后关键词索引灌回失败（可稍后 /reindex 修复）: {}", docId, e.getMessage());
             }

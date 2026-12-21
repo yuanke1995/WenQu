@@ -70,11 +70,11 @@ public final class TurnRegistry {
      */
     public static void beginHumanWait(SseEmitter emitter) {
         TurnDeadline d = DEADLINES.get(emitter);
-        if (d != null) d.beginWait();
+        if (d != null){ d.beginWait(); }
     }
 
     public static void endHumanWait(SseEmitter emitter) {
         TurnDeadline d = DEADLINES.get(emitter);
-        if (d != null) d.endWait();
+        if (d != null){ d.endWait(); }
     }
 }

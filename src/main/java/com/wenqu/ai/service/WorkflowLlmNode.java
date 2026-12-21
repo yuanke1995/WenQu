@@ -181,7 +181,7 @@ final class WorkflowLlmNode {
                 completionTokens = positiveOrNull(usage.getCompletionTokens(), completionTokens);
             }
             String delta = deltaOf(resp);
-            if (delta.isEmpty()) return;
+            if (delta.isEmpty()){ return; }
             full.append(delta);
             try {
                 ctx.tokenSink.accept(delta);
@@ -197,7 +197,7 @@ final class WorkflowLlmNode {
         /** 单帧增量文本（非 AssistantMessage 帧——如纯 metadata 末帧——视为空）。 */
         private static String deltaOf(org.springframework.ai.chat.model.ChatResponse resp) {
             Object out = resp == null || resp.getResult() == null ? null : resp.getResult().getOutput();
-            if (!(out instanceof org.springframework.ai.chat.messages.AssistantMessage am)) return "";
+            if (!(out instanceof org.springframework.ai.chat.messages.AssistantMessage am)){ return ""; }
             return am.getText() == null ? "" : am.getText();
         }
 

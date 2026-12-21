@@ -48,7 +48,7 @@ final class SkillMarkdown {
             throw new BizException("技能缺少 description（frontmatter 里补上：模型靠它判断何时读取）");
         }
         String name = str(split.fields().get("name"));
-        if (name.isBlank()) name = fallbackName == null ? "" : fallbackName;
+        if (name.isBlank()){ name = fallbackName == null ? "" : fallbackName; }
         return new Doc(name, desc, split.body(),
                 str(split.fields().get("version")),
                 str(split.fields().get("category")),
@@ -70,12 +70,12 @@ final class SkillMarkdown {
      * 严格模式下抛 {@link BizException}，宽松模式按「没有 frontmatter」处理并告警——与抽出前一致。
      */
     private static Frontmatter splitFrontmatter(String text, boolean strict) {
-        if (!text.startsWith("---")) return new Frontmatter(Map.of(), text, false);
+        if (!text.startsWith("---")){ return new Frontmatter(Map.of(), text, false); }
         int firstNl = text.indexOf('\n');
-        if (firstNl <= 0) return new Frontmatter(Map.of(), text, false);
+        if (firstNl <= 0){ return new Frontmatter(Map.of(), text, false); }
         int end = text.indexOf("\n---", firstNl);
         if (end <= 0) {
-            if (strict) throw new BizException("frontmatter 未闭合（开头 --- 缺少结束 ---）");
+            if (strict){ throw new BizException("frontmatter 未闭合（开头 --- 缺少结束 ---）"); }
             return new Frontmatter(Map.of(), text, false);
         }
         String yamlText = text.substring(firstNl + 1, end);
@@ -83,7 +83,7 @@ final class SkillMarkdown {
         try {
             return new Frontmatter(parseYaml(yamlText), body, true);
         } catch (Exception e) {
-            if (strict) throw new BizException("frontmatter 不是合法 YAML：" + e.getMessage());
+            if (strict){ throw new BizException("frontmatter 不是合法 YAML：" + e.getMessage()); }
             log.warn("[SKILL] frontmatter 解析失败（按无 frontmatter 处理）: {}", e.getMessage());
             return new Frontmatter(Map.of(), body, false);
         }
@@ -91,7 +91,7 @@ final class SkillMarkdown {
 
     private static int skipLineBreaks(String text, int from) {
         int i = from;
-        while (i < text.length() && (text.charAt(i) == '\n' || text.charAt(i) == '\r')) i++;
+        while (i < text.length() && (text.charAt(i) == '\n' || text.charAt(i) == '\r')){ i++; }
         return i;
     }
 
@@ -101,14 +101,14 @@ final class SkillMarkdown {
         if (rawTags instanceof List<?> list) {
             for (Object t : list) {
                 String v = str(t);
-                if (!v.isEmpty() && tags.size() < 8) tags.add(v);
+                if (!v.isEmpty() && tags.size() < 8){ tags.add(v); }
             }
             return tags;
         }
-        if (rawTags == null || String.valueOf(rawTags).isBlank()) return tags;
+        if (rawTags == null || String.valueOf(rawTags).isBlank()){ return tags; }
         for (String t : String.valueOf(rawTags).split("[,，]")) {
             String v = t.trim();
-            if (!v.isEmpty() && tags.size() < 8) tags.add(v);
+            if (!v.isEmpty() && tags.size() < 8){ tags.add(v); }
         }
         return tags;
     }
@@ -119,7 +119,7 @@ final class SkillMarkdown {
         Map<String, Object> out = new LinkedHashMap<>();
         if (loaded instanceof Map<?, ?> m) {
             for (Map.Entry<?, ?> e : m.entrySet()) {
-                if (e.getKey() != null) out.put(String.valueOf(e.getKey()), e.getValue());
+                if (e.getKey() != null){ out.put(String.valueOf(e.getKey()), e.getValue()); }
             }
         }
         return out;
@@ -130,12 +130,12 @@ final class SkillMarkdown {
     }
 
     static String firstLine(String body) {
-        if (body == null) return "";
+        if (body == null){ return ""; }
         for (String line : body.split("\\R")) {
             String v = line == null ? "" : line.trim();
-            if (v.isEmpty()) continue;
+            if (v.isEmpty()){ continue; }
             v = v.replaceFirst("^#{1,6}\\s*", "").replaceFirst("^[-*+]\\s+", "").trim();
-            if (v.isEmpty()) continue;
+            if (v.isEmpty()){ continue; }
             return v.length() > 120 ? v.substring(0, 120) : v;
         }
         return "";
@@ -155,7 +155,7 @@ final class SkillMarkdown {
         if (doc.tags() != null && !doc.tags().isEmpty()) {
             sb.append("tags: [");
             for (int i = 0; i < doc.tags().size(); i++) {
-                if (i > 0) sb.append(", ");
+                if (i > 0){ sb.append(", "); }
                 sb.append(scalar(doc.tags().get(i)));
             }
             sb.append("]\n");
@@ -171,7 +171,7 @@ final class SkillMarkdown {
         String v = s == null ? "" : s;
         String lower = v.toLowerCase(Locale.ROOT);
         boolean reserved = Set.of("true", "false", "null", "~", "yes", "no", "on", "off").contains(lower);
-        if (!v.isEmpty() && !reserved && YAML_PLAIN.matcher(v).matches()) return v;
+        if (!v.isEmpty() && !reserved && YAML_PLAIN.matcher(v).matches()){ return v; }
         return '"' + v.replace("\\", "\\\\").replace("\"", "\\\"")
                 .replace("\r", "").replace("\n", "\\n") + '"';
     }

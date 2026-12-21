@@ -72,13 +72,13 @@ public class FollowUpQueryRewriter {
      * 触发门（纯函数，便于单测）：返回 null=可以改写；否则返回跳过原因。
      */
     public static String gate(String query, List<Map<String, Object>> history) {
-        if (query == null || query.isBlank()) return "blank";
-        if (history == null || history.isEmpty()) return "no-history";
+        if (query == null || query.isBlank()){ return "blank"; }
+        if (history == null || history.isEmpty()){ return "no-history"; }
         String q = query.trim();
-        if (q.length() > STANDALONE_QUERY_CHARS) return "too-long";
-        if (q.length() <= SHORT_QUERY_CHARS) return null;
+        if (q.length() > STANDALONE_QUERY_CHARS){ return "too-long"; }
+        if (q.length() <= SHORT_QUERY_CHARS){ return null; }
         for (String d : DEICTIC) {
-            if (q.contains(d)) return null;
+            if (q.contains(d)){ return null; }
         }
         return "standalone";
     }
@@ -88,7 +88,7 @@ public class FollowUpQueryRewriter {
      * 返回 null 表示不可用（空输出/超长）。
      */
     public static String sanitize(String raw) {
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         String s = raw.replace("```", " ")
                 .replaceAll("[\\r\\n]+", " ")
                 .replaceFirst("^(改写后的?检索词|检索词|查询)[:：\\s]+", "")
@@ -97,7 +97,7 @@ public class FollowUpQueryRewriter {
                 .replaceAll("[\"'“”‘’`\\s]+$", "")
                 .replaceAll("\\s+", " ")
                 .trim();
-        if (s.isEmpty() || s.length() > MAX_OUTPUT_CHARS) return null;
+        if (s.isEmpty() || s.length() > MAX_OUTPUT_CHARS){ return null; }
         return s;
     }
 
@@ -105,8 +105,8 @@ public class FollowUpQueryRewriter {
     static Result decide(String original, String rawOutput, long elapsedMs) {
         String orig = original == null ? "" : original.trim();
         String cleaned = sanitize(rawOutput);
-        if (cleaned == null) return Result.keep(orig, "empty-output", elapsedMs);
-        if (cleaned.equalsIgnoreCase(orig)) return Result.keep(orig, "unchanged", elapsedMs);
+        if (cleaned == null){ return Result.keep(orig, "empty-output", elapsedMs); }
+        if (cleaned.equalsIgnoreCase(orig)){ return Result.keep(orig, "unchanged", elapsedMs); }
         return new Result(cleaned, true, null, elapsedMs);
     }
 
@@ -124,7 +124,7 @@ public class FollowUpQueryRewriter {
                           List<Map<String, Object>> history, String uid, String sessionId) {
         long t0 = System.currentTimeMillis();
         String skip = gate(query, history);
-        if (skip != null) return Result.keep(query == null ? "" : query.trim(), skip, 0L);
+        if (skip != null){ return Result.keep(query == null ? "" : query.trim(), skip, 0L); }
         String orig = query.trim();
         if (modelRef == null || modelRef.isBlank()) {
             return Result.keep(orig, "no-model", System.currentTimeMillis() - t0);
@@ -188,11 +188,11 @@ public class FollowUpQueryRewriter {
                 """);
         StringBuilder hist = new StringBuilder();
         for (Map<String, Object> m : history) {
-            if (m == null) continue;
+            if (m == null){ continue; }
             String role = String.valueOf(m.get("role"));
             String content = m.get("content") == null ? "" : String.valueOf(m.get("content"));
-            if (content.isBlank()) continue;
-            if (!"user".equals(role) && !"assistant".equals(role)) continue;
+            if (content.isBlank()){ continue; }
+            if (!"user".equals(role) && !"assistant".equals(role)){ continue; }
             hist.append("user".equals(role) ? "问：" : "答：")
                     .append(content.length() > HISTORY_MSG_CHARS
                             ? content.substring(0, HISTORY_MSG_CHARS) + "…" : content)
@@ -205,7 +205,7 @@ public class FollowUpQueryRewriter {
     }
 
     private static String clip(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.length() > 200 ? s.substring(0, 200) + "…" : s;
     }
 }

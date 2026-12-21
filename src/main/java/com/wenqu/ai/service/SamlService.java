@@ -79,7 +79,7 @@ public class SamlService {
     public List<PublicProviderVo> listPublic() {
         List<PublicProviderVo> out = new ArrayList<>();
         for (IdentityProvider p : listEnabled()) {
-            if (!configured(p)) continue;
+            if (!configured(p)){ continue; }
             out.add(new PublicProviderVo(p.getId(), p.getName()));
         }
         return out;
@@ -90,7 +90,7 @@ public class SamlService {
     }
 
     public boolean configured(IdentityProvider p) {
-        if (p == null) return false;
+        if (p == null){ return false; }
         JsonNode c = config(p);
         return c != null && (hasText(c, "metadataUrl")
                 || (hasText(c, "idpEntityId") && hasText(c, "idpSsoUrl") && hasText(c, "idpCertificate")));
@@ -98,7 +98,7 @@ public class SamlService {
 
     /** 登录入口校验：可用且配置完整，否则抛 BizException（Controller 转 302 错误页） */
     public IdentityProvider loadUsable(String providerId) {
-        if (providerId == null || providerId.isBlank()) throw new BizException("缺少认证源参数");
+        if (providerId == null || providerId.isBlank()){ throw new BizException("缺少认证源参数"); }
         IdentityProvider p = mapper.selectById(providerId);
         if (p == null || !"saml".equals(p.getType())
                 || p.getEnabled() == null || p.getEnabled() != 1) {
@@ -113,7 +113,7 @@ public class SamlService {
     /** spBaseUrl（必填）：派生 ACS 与 SP EntityID 的对外根地址（去尾部 /） */
     public String spBaseUrl(IdentityProvider p) {
         String base = text(config(p), "spBaseUrl");
-        if (base == null) throw new BizException("SAML 认证源缺少 spBaseUrl 配置");
+        if (base == null){ throw new BizException("SAML 认证源缺少 spBaseUrl 配置"); }
         return base.replaceAll("/+$", "");
     }
 
@@ -178,7 +178,7 @@ public class SamlService {
     /** config JSON（整块 RSA 解密后解析；坏配置返回 null 而不是炸登录链路） */
     public JsonNode config(IdentityProvider p) {
         String raw = p.getConfig();
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         raw = crypto.decrypt(raw);
         try {
             return json.readTree(raw);
@@ -197,21 +197,21 @@ public class SamlService {
         if (username == null && nameId != null && nameId.contains("@")) {
             username = nameId.split("@")[0]; // NameID 常见为 email
         }
-        if (username == null) username = nameId;
+        if (username == null){ username = nameId; }
         String displayName = firstOf(attributes, nameAttr, "displayName", "cn", "urn:oid:2.16.840.1.113730.3.1.241");
-        if (displayName == null) displayName = username;
+        if (displayName == null){ displayName = username; }
         String department = firstOf(attributes, deptAttr, "department", "ou");
         return new ExternalUserService.ExternalProfile(nameId, username, displayName, department);
     }
 
     private static String firstOf(Map<String, List<Object>> attributes, String... names) {
-        if (attributes == null) return null;
+        if (attributes == null){ return null; }
         for (String n : names) {
-            if (n == null || n.isBlank()) continue;
+            if (n == null || n.isBlank()){ continue; }
             List<Object> v = attributes.get(n);
             if (v != null && !v.isEmpty() && v.get(0) != null) {
                 String s = String.valueOf(v.get(0)).trim();
-                if (!s.isEmpty()) return s;
+                if (!s.isEmpty()){ return s; }
             }
         }
         return null;
@@ -254,7 +254,7 @@ public class SamlService {
 
     /** config 短指纹（日志/异常定位用，不回显内容） */
     public static String briefFingerprint(JsonNode c) {
-        if (c == null) return "null";
+        if (c == null){ return "null"; }
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(c.toString().getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(d).substring(0, 8);
@@ -277,9 +277,9 @@ public class SamlService {
     }
 
     private static String text(JsonNode node, String field) {
-        if (node == null || field == null) return null;
+        if (node == null || field == null){ return null; }
         JsonNode v = node.get(field);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         String s = v.asText("");
         return s.isBlank() ? null : s.trim();
     }

@@ -63,12 +63,12 @@ public class BuiltinSkillSeeder implements ApplicationRunner {
         int written = 0;
         int discovered = 0;
         for (Resource r : resources) {
-            if (!r.isReadable()) continue;
+            if (!r.isReadable()){ continue; }
             String url = r.getURL().toString();
             // 目录条目（file: 与 jar: 都以斜杠结尾）没有内容可写
-            if (url.endsWith("/")) continue;
+            if (url.endsWith("/")){ continue; }
             String relative = relativeOf(url);
-            if (relative == null || relative.isBlank()) continue;
+            if (relative == null || relative.isBlank()){ continue; }
             discovered++;
             Path out = target.resolve(relative);
             // 目录穿越防线：技能名来自打包内容，但仍不该有东西能写到目标目录之外
@@ -102,7 +102,7 @@ public class BuiltinSkillSeeder implements ApplicationRunner {
     /** 从资源 URL 里截出 {@code skills/} 之后的相对路径；截不到说明它不属于技能根。 */
     private static String relativeOf(String url) {
         int idx = url.indexOf('/' + CLASSPATH_ROOT + '/');
-        if (idx < 0) return null;
+        if (idx < 0){ return null; }
         return url.substring(idx + CLASSPATH_ROOT.length() + 2);
     }
 }

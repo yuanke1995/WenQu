@@ -40,13 +40,13 @@ public final class AgentxHistoryText {
     /** 本轮最后一条可用助手正文；被中断的一律不取（那是停止/超时的空壳）。 */
     public static String lastAssistantText(AgentSession session, int historyBefore) {
         List<Msg> messages = session.transcript().messages();
-        if (messages.size() <= historyBefore) return "";
+        if (messages.size() <= historyBefore){ return ""; }
         for (int i = messages.size() - 1; i >= historyBefore; i--) {
             Msg m = messages.get(i);
-            if (!"ASSISTANT".equals(String.valueOf(m.getRole()))) continue;
-            if (GenerateReason.INTERRUPTED == m.getGenerateReason()) return "";
+            if (!"ASSISTANT".equals(String.valueOf(m.getRole()))){ continue; }
+            if (GenerateReason.INTERRUPTED == m.getGenerateReason()){ return ""; }
             String text = m.getTextContent();
-            if (text != null && !text.isBlank()) return text;
+            if (text != null && !text.isBlank()){ return text; }
         }
         return "";
     }
@@ -54,11 +54,11 @@ public final class AgentxHistoryText {
     /** 步数上限收场时补的那条收尾正文；不是撞上限收场返回 null。只看最后一条助手消息。 */
     public static String maxIterationsWrapUp(AgentSession session, int historyBefore) {
         List<Msg> messages = session.transcript().messages();
-        if (messages.size() <= historyBefore) return null;
+        if (messages.size() <= historyBefore){ return null; }
         for (int i = messages.size() - 1; i >= 0; i--) {
             Msg m = messages.get(i);
-            if (!"ASSISTANT".equals(String.valueOf(m.getRole()))) continue;
-            if (GenerateReason.MAX_ITERATIONS != m.getGenerateReason()) return null;
+            if (!"ASSISTANT".equals(String.valueOf(m.getRole()))){ continue; }
+            if (GenerateReason.MAX_ITERATIONS != m.getGenerateReason()){ return null; }
             String text = m.getTextContent();
             return text == null || text.isBlank() ? null : text.strip();
         }
@@ -67,7 +67,7 @@ public final class AgentxHistoryText {
 
     /** 回退正文的收尾处理：走 recording.related 剥离标签，不补发 token 帧。 */
     public static String stripFallbackBody(AgentxTurnRecording recording, String raw) {
-        if (raw == null || raw.isEmpty()) return "";
+        if (raw == null || raw.isEmpty()){ return ""; }
         ModelOutputParser.Delta fed = recording.related.feed(raw);
         ModelOutputParser.Delta finished = recording.related.finish();
         recording.process(fed.process() + finished.process());

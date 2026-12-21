@@ -57,11 +57,11 @@ public class ImageDescCache {
 
     /** 命中且未过期返回描述；未命中/过期/读取失败返回 null（调用方重新描述） */
     public String get(String key) {
-        if (key == null || key.isBlank()) return null;
+        if (key == null || key.isBlank()){ return null; }
         try {
             ImageDesc row = descMapper.selectById(key);
-            if (row == null || row.getDescription() == null || row.getDescription().isBlank()) return null;
-            if (ttlExpired(row.getUpdateTime())) return null; // 超 TTL：视为过期，重新描述并刷新
+            if (row == null || row.getDescription() == null || row.getDescription().isBlank()){ return null; }
+            if (ttlExpired(row.getUpdateTime())){ return null; }// 超 TTL：视为过期，重新描述并刷新// 超 TTL：视为过期，重新描述并刷新
             try {
                 descMapper.touch(key); // 刷新"最近命中"（TTL 基准）
             } catch (Exception e) {
@@ -76,7 +76,7 @@ public class ImageDescCache {
 
     /** 写入缓存（原子 upsert；失败不阻断主流程）。按写入节流自动执行过期/旧版本清理 */
     public void put(String key, String description, String model) {
-        if (key == null || key.isBlank() || description == null || description.isBlank()) return;
+        if (key == null || key.isBlank() || description == null || description.isBlank()){ return; }
         try {
             descMapper.upsert(key, description, model);
         } catch (Exception e) {
@@ -131,7 +131,7 @@ public class ImageDescCache {
 
     private boolean ttlExpired(LocalDateTime updateTime) {
         int ttl = ttlDays();
-        if (ttl <= 0 || updateTime == null) return false; // 0=永不过期
+        if (ttl <= 0 || updateTime == null){ return false; }// 0=永不过期// 0=永不过期
         return updateTime.isBefore(LocalDateTime.now().minusDays(ttl));
     }
 }

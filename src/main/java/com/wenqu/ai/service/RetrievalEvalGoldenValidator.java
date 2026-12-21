@@ -35,14 +35,14 @@ public final class RetrievalEvalGoldenValidator {
 
     public static String normalizeAnswerability(String value) {
         String type = value == null || value.isBlank() ? "answerable_in_scope" : value.trim();
-        if (!ANSWERABILITY.contains(type)) throw new BizException("未知的题目类型：" + type);
+        if (!ANSWERABILITY.contains(type)){ throw new BizException("未知的题目类型：" + type); }
         return type;
     }
 
     public static String normalizeAction(String answerability, String value) {
         String type = normalizeAnswerability(answerability);
         String action = value == null || value.isBlank() ? DEFAULT_ACTION.get(type) : value.trim();
-        if (!ACTIONS.contains(action)) throw new BizException("未知的期望行为：" + action);
+        if (!ACTIONS.contains(action)){ throw new BizException("未知的期望行为：" + action); }
         if (!action.equals(DEFAULT_ACTION.get(type))) {
             throw new BizException("期望行为与题目类型不匹配：" + type + " 应为 " + DEFAULT_ACTION.get(type));
         }
@@ -57,11 +57,11 @@ public final class RetrievalEvalGoldenValidator {
         if (arr != null) {
             for (int i = 0; i < arr.size(); i++) {
                 Object item = arr.get(i);
-                if (!(item instanceof JSONObject obj)) continue;
+                if (!(item instanceof JSONObject obj)){ continue; }
                 String knowledgeId = obj.getString("knowledgeId");
-                if (knowledgeId == null || knowledgeId.isBlank()) continue;
+                if (knowledgeId == null || knowledgeId.isBlank()){ continue; }
                 String role = obj.getString("role") == null ? "distractor" : obj.getString("role").trim();
-                if (!ROLES.contains(role)) throw new BizException("未知的 qrels role：" + role);
+                if (!ROLES.contains(role)){ throw new BizException("未知的 qrels role：" + role); }
                 Map<String, Object> qrel = new LinkedHashMap<>();
                 qrel.put("knowledgeId", knowledgeId);
                 qrel.put("role", role);
@@ -106,10 +106,10 @@ public final class RetrievalEvalGoldenValidator {
 
     public static boolean hasRole(String qrelsJson, String role) {
         JSONArray arr = JSON.parseArray(qrelsJson);
-        if (arr == null) return false;
+        if (arr == null){ return false; }
         for (int i = 0; i < arr.size(); i++) {
             JSONObject obj = arr.getJSONObject(i);
-            if (obj != null && role.equals(obj.getString("role"))) return true;
+            if (obj != null && role.equals(obj.getString("role"))){ return true; }
         }
         return false;
     }
@@ -124,7 +124,7 @@ public final class RetrievalEvalGoldenValidator {
         if (arr != null) {
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject obj = arr.getJSONObject(i);
-                if (obj == null || obj.getString("knowledgeId") == null) continue;
+                if (obj == null || obj.getString("knowledgeId") == null){ continue; }
                 String role = obj.getString("role") == null ? "distractor" : obj.getString("role");
                 out.putIfAbsent(obj.getString("knowledgeId"),
                         obj.getIntValue("relevance", RELEVANCE.getOrDefault(role, 0)));
@@ -132,21 +132,21 @@ public final class RetrievalEvalGoldenValidator {
         }
         if (out.isEmpty() && expected != null) {
             for (String id : expected) {
-                if (id != null && !id.isBlank()) out.put(id, 2);
+                if (id != null && !id.isBlank()){ out.put(id, 2); }
             }
         }
         return out;
     }
 
     public static void apply(RetrievalEvalCase target, JSONObject body, List<String> validExpected) {
-        if (body == null) return;
+        if (body == null){ return; }
         applyType(target, body);
         applyQrels(target, body, validExpected);
         applyFacts(target, body);
         if (body.containsKey("viewerPolicy")) {
             target.setViewerPolicy(defaultString(body.getString("viewerPolicy"), "normal_user_non_admin"));
         }
-        if (body.containsKey("needsReview")) target.setNeedsReview(body.getIntValue("needsReview", 1));
+        if (body.containsKey("needsReview")){ target.setNeedsReview(body.getIntValue("needsReview", 1)); }
     }
 
     private static void applyType(RetrievalEvalCase target, JSONObject body) {
@@ -168,7 +168,7 @@ public final class RetrievalEvalGoldenValidator {
     }
 
     private static void applyFacts(RetrievalEvalCase target, JSONObject body) {
-        if (!body.containsKey("goldFacts")) return;
+        if (!body.containsKey("goldFacts")){ return; }
         List<String> facts = body.getJSONArray("goldFacts") == null
                 ? List.of() : body.getJSONArray("goldFacts").toJavaList(String.class);
         target.setGoldFacts(JSON.toJSONString(facts));

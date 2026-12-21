@@ -90,7 +90,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
 
     /** 当前轮的 uid；仓库是无状态的，逐轮解析。 */
     private static String uidOf(RuntimeContext ctx) {
-        if (ctx == null) return null;
+        if (ctx == null){ return null; }
         String uid = ctx.getUserId();
         return uid == null || uid.isBlank() ? null : uid;
     }
@@ -118,7 +118,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
     public List<AgentSkill> getAllSkills(RuntimeContext context) {
         List<AgentSkill> out = new ArrayList<>();
         for (SkillEntry e : catalog(context, null)) {
-            if (!e.disabled()) out.add(e.skill());
+            if (!e.disabled()){ out.add(e.skill()); }
         }
         return out;
     }
@@ -172,7 +172,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
      */
     public SkillEntry resolveRef(RuntimeContext ctx, String sessionId, String ref) {
         SkillRef parsed = SkillRef.parse(ref);
-        if (!parsed.canonical()) return resolve(ctx, sessionId, parsed.name());
+        if (!parsed.canonical()){ return resolve(ctx, sessionId, parsed.name()); }
         String uid = uidOf(ctx);
         // 不能直接查合并后的 catalog：同名时用户版会覆盖内置版，canonical builtin: 就取不到内置正文。
         // 按引用指定的来源直接读那一路，再按归属/会话精确定位。
@@ -180,12 +180,12 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
             return firstNamed(readAll(builtinRoot), parsed.name(), SOURCE_BUILTIN, Set.of());
         }
         if (WenquSkillRepository.SOURCE_USER.equals(parsed.source())) {
-            if (uid == null || !uid.equals(parsed.owner())) return null;
+            if (uid == null || !uid.equals(parsed.owner())){ return null; }
             Set<String> disabled = userSkillStore == null ? Set.of() : userSkillStore.disabledNames(uid);
             return firstNamed(readAll(userSkillStore.userDir(uid)), parsed.name(), SOURCE_USER, disabled);
         }
         if (WenquSkillRepository.SOURCE_WORKSPACE.equals(parsed.source())) {
-            if (sessionId == null || !sessionId.equals(parsed.owner())) return null;
+            if (sessionId == null || !sessionId.equals(parsed.owner())){ return null; }
             return firstNamed(readWorkspace(ctx, sessionId), parsed.name(), SOURCE_WORKSPACE, Set.of());
         }
         return resolve(ctx, sessionId, parsed.name());
@@ -193,7 +193,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
 
     private static SkillEntry firstNamed(List<AgentSkill> skills, String name, String source, Set<String> disabled) {
         for (AgentSkill s : skills) {
-            if (name.equals(s.getName())) return entry(s, source, disabled);
+            if (name.equals(s.getName())){ return entry(s, source, disabled); }
         }
         return null;
     }
@@ -204,9 +204,9 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
      * <p>点名是明确意图，优先于停用清单——所以这里不过滤。
      */
     public SkillEntry resolve(RuntimeContext ctx, String sessionId, String name) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()){ return null; }
         for (SkillEntry e : catalog(ctx, sessionId)) {
-            if (name.equals(e.skill().getName())) return e;
+            if (name.equals(e.skill().getName())){ return e; }
         }
         return null;
     }
@@ -223,12 +223,12 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
      */
     private List<AgentSkill> readWorkspace(RuntimeContext ctx, String sessionId) {
         String uid = uidOf(ctx);
-        if (uid == null || sessionId == null || sessionId.isBlank()) return List.of();
+        if (uid == null || sessionId == null || sessionId.isBlank()){ return List.of(); }
         try {
-            if (!sandboxService.available(sessionId, uid)) return List.of();
+            if (!sandboxService.available(sessionId, uid)){ return List.of(); }
             io.agentscope.harness.agent.filesystem.AbstractFilesystem fs =
                     sandboxService.frameworkFilesystem(sessionId, uid, false);
-            if (fs == null) return List.of();
+            if (fs == null){ return List.of(); }
             List<AgentSkill> skills = new io.agentscope.harness.agent.skill.WorkspaceSkillRepository(
                     fs, WORKSPACE_SKILLS_DIR, SOURCE_WORKSPACE, false).getAllSkills(ctx);
             return skills == null ? List.of() : skills;
@@ -241,14 +241,14 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
 
     @Override
     public AgentSkill getSkill(String name) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()){ return null; }
         SkillEntry e = resolve(RuntimeContext.empty(), null, name);
         return e == null ? null : e.skill();
     }
 
     @Override
     public AgentSkill getSkill(String name, RuntimeContext context) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()){ return null; }
         SkillEntry e = resolve(context, null, name);
         return e == null ? null : e.skill();
     }

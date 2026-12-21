@@ -162,13 +162,13 @@ public class DocumentStatsService {
                             com.wenqu.ai.model.QaLog::getCreatedAt)
                     .last("LIMIT 20000"));
             for (var log : logs) {
-                if (log.getHitDocIds() == null || log.getHitDocIds().isBlank()) continue;
+                if (log.getHitDocIds() == null || log.getHitDocIds().isBlank()){ continue; }
                 for (String id : log.getHitDocIds().split(",")) {
                     String docId = id.trim();
-                    if (docId.isEmpty()) continue;
+                    if (docId.isEmpty()){ continue; }
                     counts.computeIfAbsent(docId, k -> new long[1])[0]++;
                     java.time.LocalDateTime t = log.getCreatedAt();
-                    if (t != null) lastAt.merge(docId, t, (a, b) -> a.isAfter(b) ? a : b);
+                    if (t != null){ lastAt.merge(docId, t, (a, b) -> a.isAfter(b) ? a : b); }
                 }
             }
         } catch (Exception e) {

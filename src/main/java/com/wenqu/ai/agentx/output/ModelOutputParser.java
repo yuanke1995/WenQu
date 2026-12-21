@@ -78,7 +78,7 @@ public final class ModelOutputParser {
      * 吃进一段正文增量，返回此刻可以下发的正文与过程增量（可能都为空）。
      */
     public synchronized Delta feed(String delta) {
-        if (delta == null || delta.isEmpty()) return new Delta("", "");
+        if (delta == null || delta.isEmpty()){ return new Delta("", ""); }
         int processFrom = process.length();
         seenText = false;
         seenProcess = false;
@@ -93,13 +93,60 @@ public final class ModelOutputParser {
     private boolean textFirstSeen;
 
     private void markText(int len) {
-        if (len <= 0 || seenText) return;
+        if (len <= 0 || seenText){ return; }
         seenText = true;
-        if (!seenProcess) textFirstSeen = true;
+        if (!seenProcess){ textFirstSeen = true; }
     }
 
     private void markProcess() {
         seenProcess = true;
+    }
+
+    /** BODY 模式一帧的处理。返回 null 表示「继续主循环」（孤儿闭标签吞掉后还有余文）；否则返回要下发的累计文本。 */
+    private String feedBody(String s, StringBuilder out) {
+        int r = s.indexOf(REL_OPEN);
+        int p = s.indexOf(PROC_OPEN);
+        int d = s.indexOf(DSML_OPEN);
+        // 孤儿闭标签：模型有时把 </related> 当每条建议的收尾符逐条吐，只有第一块带开标签。
+        // BODY 里遇到的闭合标签必然没配到开标签——真块在 RELATED/PROCESS 模式里消费自己的
+        // 闭合标签——原文下发就是把标签印进回答，所以吞掉标签本身，前后正文照走。
+        int rc = s.indexOf(REL_CLOSE);
+        int pc = s.indexOf(PROC_CLOSE);
+        int cut = firstHit(firstHit(firstHit(r, p), d), firstHit(rc, pc));
+        if (cut < 0) {
+            // 没有完整开标签：能确定不是标签前缀的部分立刻走，其余留着
+            int hold = prefixHoldLen(s);
+            if (hold < 0) {           // 整段尾巴都像标签前缀，全留
+                return out.toString();
+            }
+            out.append(s, 0, s.length() - hold);
+            markText(s.length() - hold);
+            pending.setLength(0);
+            pending.append(s.substring(s.length() - hold));
+            return out.toString();
+        }
+        boolean isRelated = r >= 0 && cut == r;
+        boolean isDsml = d >= 0 && cut == d;
+        boolean isOrphanClose = !isRelated && !isDsml
+                && ((rc >= 0 && cut == rc) || (pc >= 0 && cut == pc));
+        out.append(s, 0, cut);
+        markText(cut);
+        pending.setLength(0);
+        if (isDsml) {
+            // 吞到流尾：调用标记写成文本时这一跑就是说完了，后面不会再有人话
+            dsml.append(s.substring(d));
+            mode = Mode.DSML;
+            return out.toString();
+        }
+        if (isOrphanClose) {
+            // 只吞标签不换模式：闭标签后面的内容仍然是正文
+            pending.append(s.substring(cut + (cut == rc ? REL_CLOSE.length() : PROC_CLOSE.length())));
+            return null;
+        }
+        pending.append(s.substring(cut + (isRelated ? REL_OPEN.length() : PROC_OPEN.length())));
+        if (isRelated && related.length() > 0) { relatedNeedsSep = true; }
+        mode = isRelated ? Mode.RELATED : Mode.PROCESS;
+        return null;
     }
 
     private String feedText(String delta) {
@@ -108,48 +155,8 @@ public final class ModelOutputParser {
         while (pending.length() > 0) {
             String s = pending.toString();
             if (mode == Mode.BODY) {
-                int r = s.indexOf(REL_OPEN);
-                int p = s.indexOf(PROC_OPEN);
-                int d = s.indexOf(DSML_OPEN);
-                // 孤儿闭标签：模型有时把 </related> 当每条建议的收尾符逐条吐，只有第一块带开标签。
-                // BODY 里遇到的闭合标签必然没配到开标签——真块在 RELATED/PROCESS 模式里消费自己的
-                // 闭合标签——原文下发就是把标签印进回答，所以吞掉标签本身，前后正文照走。
-                int rc = s.indexOf(REL_CLOSE);
-                int pc = s.indexOf(PROC_CLOSE);
-                int cut = firstHit(firstHit(firstHit(r, p), d), firstHit(rc, pc));
-                if (cut < 0) {
-                    // 没有完整开标签：能确定不是标签前缀的部分立刻走，其余留着
-                    int hold = prefixHoldLen(s);
-                    if (hold < 0) {           // 整段尾巴都像标签前缀，全留
-                        return out.toString();
-                    }
-                    out.append(s, 0, s.length() - hold);
-                    markText(s.length() - hold);
-                    pending.setLength(0);
-                    pending.append(s.substring(s.length() - hold));
-                    return out.toString();
-                }
-                boolean isRelated = r >= 0 && cut == r;
-                boolean isDsml = d >= 0 && cut == d;
-                boolean isOrphanClose = !isRelated && !isDsml
-                        && ((rc >= 0 && cut == rc) || (pc >= 0 && cut == pc));
-                out.append(s, 0, cut);
-                markText(cut);
-                pending.setLength(0);
-                if (isDsml) {
-                    // 吞到流尾：调用标记写成文本时这一跑就是说完了，后面不会再有人话
-                    dsml.append(s.substring(d));
-                    mode = Mode.DSML;
-                    return out.toString();
-                }
-                if (isOrphanClose) {
-                    // 只吞标签不换模式：闭标签后面的内容仍然是正文
-                    pending.append(s.substring(cut + (cut == rc ? REL_CLOSE.length() : PROC_CLOSE.length())));
-                    continue;
-                }
-                pending.append(s.substring(cut + (isRelated ? REL_OPEN.length() : PROC_OPEN.length())));
-                if (isRelated && related.length() > 0) relatedNeedsSep = true;
-                mode = isRelated ? Mode.RELATED : Mode.PROCESS;
+                String emitted = feedBody(s, out);
+                if (emitted != null) { return emitted; }
             } else if (mode == Mode.DSML) {
                 dsml.append(s);
                 pending.setLength(0);
@@ -158,7 +165,7 @@ public final class ModelOutputParser {
                 int end = s.indexOf(REL_CLOSE);
                 if (end < 0) {
                     int hold = closePrefixHold(s, REL_CLOSE);
-                    if (hold < 0) return out.toString();
+                    if (hold < 0){ return out.toString(); }
                     appendRelated(s.substring(0, s.length() - hold));
                     pending.setLength(0);
                     pending.append(s.substring(s.length() - hold));
@@ -172,7 +179,7 @@ public final class ModelOutputParser {
                 int end = s.indexOf(PROC_CLOSE);
                 if (end < 0) {
                     int hold = closePrefixHold(s, PROC_CLOSE);
-                    if (hold < 0) return out.toString();
+                    if (hold < 0){ return out.toString(); }
                     process.append(s, 0, s.length() - hold);
                     markProcess();
                     pending.setLength(0);
@@ -217,9 +224,9 @@ public final class ModelOutputParser {
         }
         // 正文里最后这点尾巴不是正文（它像标签），但它没长成开标签时才是正文
         if (looksLikeTagStart(tail)) {
-            if (tail.startsWith(REL_OPEN)) return feed(tail.substring(REL_OPEN.length())).text();
-            if (tail.startsWith(PROC_OPEN)) return feed(tail.substring(PROC_OPEN.length())).text();
-            if (tail.startsWith(DSML_OPEN)) return feed(tail.substring(DSML_OPEN.length())).text();
+            if (tail.startsWith(REL_OPEN)){ return feed(tail.substring(REL_OPEN.length())).text(); }
+            if (tail.startsWith(PROC_OPEN)){ return feed(tail.substring(PROC_OPEN.length())).text(); }
+            if (tail.startsWith(DSML_OPEN)){ return feed(tail.substring(DSML_OPEN.length())).text(); }
             return "";
         }
         // 流到此为止还差几步才凑齐的闭合标签：它永远长不成完整标签了，按孤儿 debris 吞掉
@@ -237,10 +244,10 @@ public final class ModelOutputParser {
      * 分隔符已在末尾或本段自带时不再补，避免出现空条目。
      */
     private void appendRelated(String s) {
-        if (s == null || s.isEmpty()) return;
+        if (s == null || s.isEmpty()){ return; }
         if (relatedNeedsSep && related.length() > 0) {
             char last = related.charAt(related.length() - 1);
-            if (last != '|' && last != '\n' && !s.stripLeading().startsWith("|")) related.append('|');
+            if (last != '|' && last != '\n' && !s.stripLeading().startsWith("|")){ related.append('|'); }
         }
         relatedNeedsSep = false;
         related.append(s);
@@ -261,10 +268,10 @@ public final class ModelOutputParser {
      * 单条长过正文量级时不当芯片（由调用方并回正文）。
      */
     public synchronized List<String> chips(int proseMinChars, int maxChips) {
-        if (holdsDocument(maxChips)) return List.of();
+        if (holdsDocument(maxChips)){ return List.of(); }
         List<String> chips = new ArrayList<>();
         for (String t : items()) {
-            if (t.length() > proseMinChars) continue;
+            if (t.length() > proseMinChars){ continue; }
             chips.add(t);
         }
         return chips;
@@ -278,7 +285,7 @@ public final class ModelOutputParser {
         List<String> proseItems = new ArrayList<>();
         boolean document = holdsDocument(maxChips);
         for (String t : items()) {
-            if (document || t.length() > proseMinChars) proseItems.add(t);
+            if (document || t.length() > proseMinChars){ proseItems.add(t); }
         }
         return proseItems;
     }
@@ -299,7 +306,7 @@ public final class ModelOutputParser {
         List<String> out = new ArrayList<>();
         for (String q : related.toString().split("[|\n]")) {
             String t = q.trim();
-            if (!t.isEmpty()) out.add(t);
+            if (!t.isEmpty()){ out.add(t); }
         }
         return out;
     }
@@ -309,8 +316,8 @@ public final class ModelOutputParser {
     }
 
     private static int firstHit(int a, int b) {
-        if (a < 0) return b;
-        if (b < 0) return a;
+        if (a < 0){ return b; }
+        if (b < 0){ return a; }
         return Math.min(a, b);
     }
 
@@ -331,7 +338,7 @@ public final class ModelOutputParser {
     private int closePrefixHold(String s, String closeTag) {
         int max = closeTag.length() - 1;
         for (int i = Math.max(0, s.length() - max); i < s.length(); i++) {
-            if (isProperPrefix(s.substring(i), closeTag)) return s.length() - i;
+            if (isProperPrefix(s.substring(i), closeTag)){ return s.length() - i; }
         }
         return s.isEmpty() ? -1 : 0;
     }

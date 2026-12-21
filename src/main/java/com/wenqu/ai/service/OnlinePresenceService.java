@@ -81,12 +81,12 @@ public class OnlinePresenceService {
      * @return false = 会话已闲置满 24 小时，调用方应拒绝该令牌
      */
     public boolean touch(String tenantId, String uid, String sid, long issuedAtSeconds) {
-        if (uid == null || uid.isBlank()) return true;
+        if (uid == null || uid.isBlank()){ return true; }
         long now = System.currentTimeMillis();
         String checkKey = uid + '|' + sid;
         Long last = checkedAt.get(checkKey);
         if (last == null || now - last >= CHECK_CACHE_MS) {
-            if (!refreshSession(uid, sid, issuedAtSeconds, now)) return false;
+            if (!refreshSession(uid, sid, issuedAtSeconds, now)){ return false; }
             checkedAt.put(checkKey, now);
             pruneChecks(now);
         }
@@ -96,9 +96,9 @@ public class OnlinePresenceService {
 
     /** 退出登录：只回收当前这条会话（其他设备不受影响），并从在线索引摘掉（其他设备下一次请求会补回来） */
     public void offline(String uid, String sid, String tenantId) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         try {
-            if (sid != null && !sid.isBlank()) redisUtil.deleteObject(sessionKey(uid, sid));
+            if (sid != null && !sid.isBlank()){ redisUtil.deleteObject(sessionKey(uid, sid)); }
             removeFromIndex(uid, tenantId);
         } catch (Exception e) {
             warnOnce(e);
@@ -109,7 +109,7 @@ public class OnlinePresenceService {
 
     /** 全端失效（强制下线 / 改密 / 重置密码）：会话代数已 +1，索引这里同步摘掉，立刻显示离线 */
     public void offlineAll(String uid, String tenantId) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         try {
             removeFromIndex(uid, tenantId);
         } catch (Exception e) {
@@ -139,9 +139,9 @@ public class OnlinePresenceService {
             Map<String, String> users = new java.util.LinkedHashMap<>();
             if (uids != null) {
                 for (String uid : uids) {
-                    if (uid == null || uid.isBlank()) continue;
+                    if (uid == null || uid.isBlank()){ continue; }
                     Double score = redisUtil.zScore(index, uid);
-                    if (score != null && score >= cutoff) users.put(uid, isoTime(score.longValue()));
+                    if (score != null && score >= cutoff){ users.put(uid, isoTime(score.longValue())); }
                 }
             }
             return new OpsPresenceVo(WINDOW.toHours(), count == null ? 0L : count, users, null);
@@ -157,7 +157,7 @@ public class OnlinePresenceService {
      */
     public static String sessionId(Map<String, Object> claims, String token) {
         Object jti = claims == null ? null : claims.get("jti");
-        if (jti != null && !String.valueOf(jti).isBlank()) return String.valueOf(jti);
+        if (jti != null && !String.valueOf(jti).isBlank()){ return String.valueOf(jti); }
         return fingerprint(token);
     }
 
@@ -167,10 +167,10 @@ public class OnlinePresenceService {
         String key = sessionKey(uid, sid);
         try {
             // EXPIRE 返回 0 说明键已不在：要么闲置满 24 小时，要么是还没登记过的新令牌
-            if (redisUtil.expire(key, WINDOW)) return true;
+            if (redisUtil.expire(key, WINDOW)){ return true; }
             // 新令牌 / 部署前签发的老令牌：iat 在窗口内就自愈重建，超过窗口一律按过期处理
             long ageMs = issuedAtSeconds <= 0 ? Long.MAX_VALUE : now - issuedAtSeconds * 1000L;
-            if (ageMs > WINDOW.toMillis()) return false;
+            if (ageMs > WINDOW.toMillis()){ return false; }
             redisUtil.setString(key, String.valueOf(now), WINDOW);
             return true;
         } catch (Exception e) {
@@ -181,7 +181,7 @@ public class OnlinePresenceService {
 
     private void markIndex(String tenantId, String uid, long now) {
         Long last = indexedAt.get(uid);
-        if (last != null && now - last < INDEX_WRITE_MS) return;
+        if (last != null && now - last < INDEX_WRITE_MS){ return; }
         indexedAt.put(uid, now);
         pruneIndexed(now);
         try {
@@ -217,12 +217,12 @@ public class OnlinePresenceService {
     }
 
     private void pruneChecks(long now) {
-        if (checkedAt.size() <= 20_000) return;
+        if (checkedAt.size() <= 20_000){ return; }
         checkedAt.entrySet().removeIf(e -> now - e.getValue() >= CHECK_CACHE_MS);
     }
 
     private void pruneIndexed(long now) {
-        if (indexedAt.size() <= 20_000) return;
+        if (indexedAt.size() <= 20_000){ return; }
         indexedAt.entrySet().removeIf(e -> now - e.getValue() >= INDEX_WRITE_MS);
     }
 

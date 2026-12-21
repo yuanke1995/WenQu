@@ -39,7 +39,7 @@ public class AuthWebService {
 
     public ResultJson<LoginVo> login(AuthLoginRequest body) {
         String id = body == null ? null : body.getIdentifier();
-        if (id == null || id.isBlank()) id = body == null ? null : body.getUid();
+        if (id == null || id.isBlank()){ id = body == null ? null : body.getUid(); }
         return ResultJson.ok(authService.login(id, body == null ? null : body.getPassword()), "登录成功");
     }
 

@@ -38,9 +38,9 @@ public class OpenApiCallFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) return true;
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())){ return true; }
         String path = pathOf(request);
-        if (path.startsWith(OpenApiRegistry.PREFIX)) return false;
+        if (path.startsWith(OpenApiRegistry.PREFIX)){ return false; }
         return !(path.startsWith("/api/ai/") && presentsKey(request));
     }
 
@@ -58,7 +58,7 @@ public class OpenApiCallFilter extends OncePerRequestFilter {
     /** 是否带了 Key 形态的凭据（只看形状，有效性由 ApiKeyService 判；这里不参与鉴权） */
     private static boolean presentsKey(HttpServletRequest request) {
         String key = request.getHeader("X-Api-Key");
-        if (key != null && !key.isBlank()) return true;
+        if (key != null && !key.isBlank()){ return true; }
         String auth = request.getHeader("Authorization");
         return auth != null && auth.regionMatches(true, 0, "Bearer sk-", 0, 10);
     }

@@ -39,7 +39,7 @@ public class GuestChatGuard {
 
     /** 校验提问字数，超限 fail-loud。 */
     public void assertQuestionLength(String message) {
-        if (message == null || message.isBlank()) throw new BizException("请输入内容");
+        if (message == null || message.isBlank()){ throw new BizException("请输入内容"); }
         int max = maxQuestionChars();
         if (message.length() > max) {
             throw new BizException("单条内容过长（最多 " + max + " 字）");
@@ -52,12 +52,12 @@ public class GuestChatGuard {
      * 的投诉，双方都看不出真正原因。
      */
     public List<String> parseImages(AgentShare share, List<String> raw) {
-        if (raw == null || raw.isEmpty()) return List.of();
+        if (raw == null || raw.isEmpty()){ return List.of(); }
         if (!AgentShareService.guestImagesOn(share)) {
             throw new BizException("该分享未开放图片输入，请改用文字提问");
         }
         int maxImages = Math.max(1, ConfigDefaults.CHAT_MAX_IMAGES_PER_MESSAGE);
-        if (raw.size() > maxImages) throw new BizException("一次最多发送 " + maxImages + " 张图片");
+        if (raw.size() > maxImages){ throw new BizException("一次最多发送 " + maxImages + " 张图片"); }
         int maxMb = Math.max(1, ConfigDefaults.CHAT_MAX_IMAGE_MB);
         long maxBase64Chars = maxMb * 4L * 1024 * 1024 / 3; // base64 膨胀 4/3 后的字符量上限
         for (String img : raw) {
@@ -79,18 +79,18 @@ public class GuestChatGuard {
     public List<ChatRequest.Attachment> parseAttachments(AgentShare share,
                                                          List<ChatRequest.Attachment> raw,
                                                          String visitorUid) {
-        if (raw == null || raw.isEmpty()) return List.of();
+        if (raw == null || raw.isEmpty()){ return List.of(); }
         if (!AgentShareService.guestFilesOn(share)) {
             throw new BizException("该分享未开放附件上传");
         }
         int maxAtt = Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENTS_PER_MESSAGE, 5));
-        if (raw.size() > maxAtt) throw new BizException("一次最多上传 " + maxAtt + " 个附件");
+        if (raw.size() > maxAtt){ throw new BizException("一次最多上传 " + maxAtt + " 个附件"); }
         for (ChatRequest.Attachment att : raw) {
             if (att == null || att.getFileId() == null || att.getFileId().isBlank()) {
                 throw new BizException("附件信息不完整（缺少上传标识，请重新上传）");
             }
             var meta = chatUploadService.stat(att.getFileId(), visitorUid);
-            if (meta == null) throw new BizException("附件不存在或已过期，请重新上传");
+            if (meta == null){ throw new BizException("附件不存在或已过期，请重新上传"); }
             att.setName(meta.name());
             att.setMime(meta.mime());
         }
@@ -103,9 +103,9 @@ public class GuestChatGuard {
      * 会让任何拿到分享链接的人软删别人会话里的回答。
      */
     public String resolveReplaceTarget(String replaceMessageId, String sessionId) {
-        if (replaceMessageId == null || replaceMessageId.isBlank()) return null;
+        if (replaceMessageId == null || replaceMessageId.isBlank()){ return null; }
         Message msg = messageMapper.selectByIdIgnoreDeleted(replaceMessageId);
-        if (msg == null) throw new BizException(404, "被替换的回答不存在或已过撤销期");
+        if (msg == null){ throw new BizException(404, "被替换的回答不存在或已过撤销期"); }
         if (!sessionId.equals(msg.getSessionId())) {
             throw new BizException(403, "被替换的回答不属于本会话");
         }

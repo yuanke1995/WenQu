@@ -67,7 +67,7 @@ public final class PlanCopy {
      * @param extraRoots 配置里的同类根（沙盒虚拟根、框架状态目录），空或 null 只按内置名单
      */
     public static String stripInternalPaths(String text, List<String> extraRoots) {
-        if (text == null || text.indexOf('/') < 0) return text;
+        if (text == null || text.indexOf('/') < 0){ return text; }
         List<String> sandbox = merge(extraRoots, SANDBOX_ROOTS);
         List<String> runtime = merge(extraRoots, RUNTIME_ROOTS);
         Matcher m = PATH_TOKEN.matcher(text);
@@ -75,7 +75,7 @@ public final class PlanCopy {
         int copied = 0;
         while (m.find()) {
             String repl = rewrite(text, m.start(), m.end(), sandbox, runtime);
-            if (repl == null) continue;
+            if (repl == null){ continue; }
             out.append(text, copied, m.start()).append(repl);
             copied = m.end();
         }
@@ -87,7 +87,11 @@ public final class PlanCopy {
     private static List<String> merge(List<String> extra, List<String> builtin) {
         List<String> all = new ArrayList<>();
         if (extra != null) {
-            for (String r : extra) if (r != null && !r.isBlank()) all.add(r.trim());
+            for (String r : extra) {
+                if (r != null && !r.isBlank()){
+                    all.add(r.trim());
+                    }
+            }
         }
         all.addAll(builtin);
         all.sort((a, b) -> b.length() - a.length());
@@ -100,12 +104,12 @@ public final class PlanCopy {
         // 紧邻在前是冒号或斜杠＝网址的一段（https://host/a.png 里那截 //host/a.png 不是路径）
         if (start > 0) {
             char prev = text.charAt(start - 1);
-            if (prev == ':' || prev == '/') return null;
+            if (prev == ':' || prev == '/'){ return null; }
         }
         String token = text.substring(start, end);
-        if (token.contains("://")) return null;
+        if (token.contains("://")){ return null; }
         String path = token.endsWith("/") ? token.substring(0, token.length() - 1) : token;
-        if (path.isBlank() || path.equals("/")) return null;
+        if (path.isBlank() || path.equals("/")){ return null; }
 
         // 框架那份计划文件：不是交付物，是内部稿
         String last = path.substring(path.lastIndexOf('/') + 1);
@@ -113,21 +117,21 @@ public final class PlanCopy {
             return PLAN_FILE_WORD;
         }
         String hit = matchRoot(path, sandbox);
-        if (hit == null) hit = matchRoot(path, runtime);
+        if (hit == null){ hit = matchRoot(path, runtime); }
         if (hit != null) {
             boolean justRoot = path.equals(hit);
-            if (justRoot) return hit.contains("agentscope") || hit.contains("plans") ? RUNTIME_WORD : WORKSPACE_WORD;
+            if (justRoot){ return hit.contains("agentscope") || hit.contains("plans") ? RUNTIME_WORD : WORKSPACE_WORD; }
             return basename(path);   // 根之下的文件：留文件名，用户认得出的就是它
         }
         // 没落在名单里的绝对路径：只有末尾像文件名（带扩展名）才收成文件名，否则当接口路径放过
-        if (path.startsWith("/") && last.contains(".") && last.matches(".*[A-Za-z].*")) return basename(path);
+        if (path.startsWith("/") && last.contains(".") && last.matches(".*[A-Za-z].*")){ return basename(path); }
         return null;
     }
 
     /** 命中的根（等值或作为前缀目录）；都没命中返回 null */
     private static String matchRoot(String path, List<String> roots) {
         for (String root : roots) {
-            if (path.equals(root) || path.startsWith(root + "/")) return root;
+            if (path.equals(root) || path.startsWith(root + "/")){ return root; }
         }
         return null;
     }

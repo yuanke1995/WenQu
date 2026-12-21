@@ -58,7 +58,7 @@ public record AgentEvalRunVo(
         LocalDateTime createTime) {
 
     public static AgentEvalRunVo from(AgentEvalRun r) {
-        if (r == null) return null;
+        if (r == null){ return null; }
         return new AgentEvalRunVo(r.getId(), r.getSuiteId(), r.getAgentId(), r.getAgentVersion(),
                 r.getAgentRevision(), r.getOverrideFingerprint(), r.getTriggerKind(), r.getStatus(),
                 r.getTotal(), r.getPassed(), r.getPassRate(), r.getAvgScore(), r.getAvgLatencyMs(),

@@ -53,9 +53,9 @@ public class ExecutorFiles {
         Map<String, Object> payload = new LinkedHashMap<>(args);
         payload.put("roots", rootPayload(roots));
         payload.put("policy", "workspace-write");
-        if (userInitiated) payload.put("userInitiated", true);
+        if (userInitiated){ payload.put("userInitiated", true); }
         ExecutorRegistry.Result r = registry.call(executorId, op, payload, timeoutMs);
-        if (r.ok()) return r;
+        if (r.ok()){ return r; }
         String code = r.code() == null ? "E_IO" : r.code();
         String msg = r.message() == null ? "执行器返回失败" : r.message();
         if ("E_UNSUPPORTED".equals(code)) {
@@ -96,8 +96,8 @@ public class ExecutorFiles {
         payload.put("roots", rootPayload(roots));
         payload.put("policy", "workspace-write");
         ExecutorRegistry.Result r = registry.call(executorId, "stat", payload, TIMEOUT_MS);
-        if (r.ok()) return true;
-        if ("E_NOT_FOUND".equals(r.code())) return false;
+        if (r.ok()){ return true; }
+        if ("E_NOT_FOUND".equals(r.code())){ return false; }
         throw new IllegalStateException((r.code() == null ? "E_IO" : r.code()) + "："
                 + (r.message() == null ? "执行器返回失败" : r.message()));
     }
@@ -134,7 +134,7 @@ public class ExecutorFiles {
     /** 读文本文件全文（截断到 maxBytes；<=0 表示不截断），UTF-8 解码。文件夹或读失败由调用方兜底。 */
     public String readText(String executorId, List<ProjectRoot> roots, String absPath, int maxBytes) {
         Map<String, Object> st = call(executorId, roots, "stat", Map.of("path", absPath), false).data();
-        if (Boolean.TRUE.equals(st.get("isDir"))) throw new IllegalArgumentException("这是一个文件夹，不能按文本读取");
+        if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹，不能按文本读取"); }
         long size = asLong(st.get("size"));
         int want = maxBytes <= 0 ? Integer.MAX_VALUE : (int) Math.min(size, (long) maxBytes);
         byte[] buf = readRange(executorId, roots, absPath, 0, want).bytes();
@@ -180,7 +180,7 @@ public class ExecutorFiles {
         payload.put("userInitiated", true);
         ExecutorRegistry.Result r = registry.call(executorId, "mkdir", payload, TIMEOUT_MS);
         // 执行器对 Node 的 fs 错误直传 code（EEXIST），早期映射用 E_EXISTS；两种都算“已存在”
-        if (r.ok() || "E_EXISTS".equals(r.code()) || "EEXIST".equals(r.code())) return;
+        if (r.ok() || "E_EXISTS".equals(r.code()) || "EEXIST".equals(r.code())){ return; }
         throw new IllegalStateException((r.code() == null ? "E_IO" : r.code()) + "："
                 + (r.message() == null ? "执行器返回失败" : r.message()));
     }
@@ -232,7 +232,7 @@ public class ExecutorFiles {
         List<Map<String, Object>> out = new ArrayList<>();
         if (raw instanceof List<?> list) {
             for (Object item : list) {
-                if (item instanceof Map<?, ?> m) out.add((Map<String, Object>) m);
+                if (item instanceof Map<?, ?> m){ out.add((Map<String, Object>) m); }
             }
         }
         return out;

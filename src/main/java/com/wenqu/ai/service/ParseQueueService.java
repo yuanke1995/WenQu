@@ -153,7 +153,7 @@ public class ParseQueueService {
     public void purgeByDoc(String docId) {
         try {
             int n = parseTaskMapper.purgeByDoc(docId);
-            if (n > 0) log.info("[PARSE-QUEUE] 已清理 doc={} 的 {} 条既有任务", docId, n);
+            if (n > 0){ log.info("[PARSE-QUEUE] 已清理 doc={} 的 {} 条既有任务", docId, n); }
         } catch (Exception e) {
             log.warn("[PARSE-QUEUE] 清理既有任务失败 doc={}: {}", docId, e.getMessage());
         }
@@ -223,7 +223,7 @@ public class ParseQueueService {
      * 就地吞掉（调度侧"空跑不记"）会让 DB 故障在执行日志里毫无痕迹。
      */
     public int scan() {
-        if (!scanning.compareAndSet(false, true)) return 0;   // 上一轮未结束跳过（防重叠）
+        if (!scanning.compareAndSet(false, true)){ return 0; }// 上一轮未结束跳过（防重叠）// 上一轮未结束跳过（防重叠）
         syncConcurrency();                                    // 并发可热改（保持既有"保存即生效"）
         try {
             reapTimeouts();
@@ -246,7 +246,7 @@ public class ParseQueueService {
         // 在跑判重：scan 抢到任意新任务都会把 selectMine 捞出的全部在跑任务重投一遍（upload A
         // 还在解析时上传 B，A 立刻被二次提交）——两个并发 parse 各自按同一份旧块快照 insert，
         // 块与向量全量翻倍，交错时序下还会互相当 stale 清掉
-        if (!inFlight.add(task.getId())) return;
+        if (!inFlight.add(task.getId())){ return; }
         try {
             parseExecutor.submit(() -> runTask(task.getId(), task.getDocId(), task.getTenantId()));
         } catch (RejectedExecutionException e) {
@@ -311,7 +311,7 @@ public class ParseQueueService {
     private void notifyParseOutcome(String docId, String error) {
         try {
             AiDocument doc = aiDocumentMapper.selectById(docId);
-            if (doc == null) return;
+            if (doc == null){ return; }
             if (error == null) {
                 notificationService.create(doc.getCreatedBy(), Notification.TYPE_PARSE_DONE,
                         "文档「" + doc.getFileName() + "」解析完成",
@@ -338,15 +338,15 @@ public class ParseQueueService {
     private void maybeAlertBatchFailure(AiDocument doc) {
         try {
             String kbId = doc.getKbId();
-            if (kbId == null || kbId.isBlank()) return;
+            if (kbId == null || kbId.isBlank()){ return; }
             long now = System.currentTimeMillis();
             var window = batchFailures.computeIfAbsent(kbId, k -> new java.util.concurrent.ConcurrentLinkedDeque<>());
             window.addLast(now);
-            while (!window.isEmpty() && now - window.peekFirst() > BATCH_ALERT_WINDOW_MS) window.pollFirst();
-            if (window.size() < BATCH_ALERT_THRESHOLD) return;
+            while (!window.isEmpty() && now - window.peekFirst() > BATCH_ALERT_WINDOW_MS){ window.pollFirst(); }
+            if (window.size() < BATCH_ALERT_THRESHOLD){ return; }
             window.clear();
             var kb = knowledgeBaseMapper.selectById(kbId);
-            if (kb == null || kb.getCreatedBy() == null) return;
+            if (kb == null || kb.getCreatedBy() == null){ return; }
             notificationService.create(kb.getCreatedBy(), Notification.TYPE_PARSE_BATCH_FAILED,
                     "知识库「" + kb.getName() + "」批量解析失败",
                     "近 " + (BATCH_ALERT_WINDOW_MS / 60_000) + " 分钟内有 " + BATCH_ALERT_THRESHOLD
@@ -401,7 +401,7 @@ public class ParseQueueService {
     private int backoffSeconds(String taskId) {
         Integer attempt = null;
         ParseTask t = parseTaskMapper.selectById(taskId);
-        if (t != null) attempt = t.getAttempt();
+        if (t != null){ attempt = t.getAttempt(); }
         int base = Math.max(1, ConfigDefaults.PARSE_RETRY_BACKOFF_SECONDS);
         int n = (attempt == null || attempt < 1 ? 1 : attempt);
         long backoff = (long) base * (1L << Math.min(n - 1, 6));
@@ -417,14 +417,14 @@ public class ParseQueueService {
     /** 终态判定：明确的格式/内容错误不重试；其余（超时/IO/OOM/上游 5xx）一律走退避重试 */
     private static boolean isFatal(Throwable e) {
         for (Throwable c = e; c != null; c = c.getCause()) {
-            if (c instanceof ParseFatalException) return true;
+            if (c instanceof ParseFatalException){ return true; }
         }
         return false;
     }
 
     private static String safeMessage(Throwable e) {
         String m = e.getMessage();
-        if (m == null || m.isBlank()) m = e.getClass().getSimpleName();
+        if (m == null || m.isBlank()){ m = e.getClass().getSimpleName(); }
         return m.length() > 480 ? m.substring(0, 480) : m;
     }
 
@@ -493,7 +493,7 @@ public class ParseQueueService {
     /** 任务租约时长：应大于任务超时（看门狗先中断，租约只做崩溃兜底） */
     public int leaseSeconds() {
         int explicit = configService.getInt("parse.taskLeaseSeconds", 0);
-        if (explicit > 0) return explicit;
+        if (explicit > 0){ return explicit; }
         return (int) (taskTimeoutMillis() / 1000) + 300;
     }
 
@@ -541,8 +541,8 @@ public class ParseQueueService {
     }
 
     private static java.time.LocalDateTime timeOf(Object v) {
-        if (v instanceof java.time.LocalDateTime t) return t;
-        if (v instanceof java.sql.Timestamp ts) return ts.toLocalDateTime();
+        if (v instanceof java.time.LocalDateTime t){ return t; }
+        if (v instanceof java.sql.Timestamp ts){ return ts.toLocalDateTime(); }
         return null;
     }
 
@@ -568,8 +568,8 @@ public class ParseQueueService {
     }
 
     private static long num(Object o) {
-        if (o == null) return 0L;
-        if (o instanceof Number n) return n.longValue();
+        if (o == null){ return 0L; }
+        if (o instanceof Number n){ return n.longValue(); }
         try {
             return Long.parseLong(String.valueOf(o).trim());
         } catch (Exception e) {

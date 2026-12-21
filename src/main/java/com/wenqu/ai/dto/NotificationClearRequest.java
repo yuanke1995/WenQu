@@ -20,7 +20,7 @@ public class NotificationClearRequest {
     }
 
     public String effectiveScope() {
-        if (!scopePresent) return "all";
+        if (!scopePresent){ return "all"; }
         return String.valueOf(scope);
     }
 }

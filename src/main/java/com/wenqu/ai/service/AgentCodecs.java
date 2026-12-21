@@ -14,11 +14,11 @@ public final class AgentCodecs {
     private AgentCodecs() {}
 
     public static List<String> splitIds(String csv) {
-        if (csv == null || csv.isBlank()) return List.of();
+        if (csv == null || csv.isBlank()){ return List.of(); }
         List<String> out = new ArrayList<>();
         for (String part : csv.split(",")) {
             String v = part == null ? "" : part.trim();
-            if (!v.isEmpty()) out.add(v);
+            if (!v.isEmpty()){ out.add(v); }
         }
         return out;
     }
@@ -28,7 +28,7 @@ public final class AgentCodecs {
     }
 
     public static boolean isEmptyish(Object v) {
-        if (v == null) return true;
+        if (v == null){ return true; }
         String s = String.valueOf(v).trim();
         return s.isEmpty() || "null".equals(s) || "[]".equals(s) || "{}".equals(s) || "''".equals(s);
     }
@@ -38,10 +38,10 @@ public final class AgentCodecs {
     }
 
     public static Integer asInt(Object v) {
-        if (v == null) return null;
-        if (v instanceof Number n) return n.intValue();
+        if (v == null){ return null; }
+        if (v instanceof Number n){ return n.intValue(); }
         String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         try {
             return Integer.valueOf(s);
         } catch (NumberFormatException e) {
@@ -50,9 +50,9 @@ public final class AgentCodecs {
     }
 
     public static boolean hasItems(Object v) {
-        if (v == null) return false;
-        if (v instanceof java.util.Collection<?> c) return !c.isEmpty();
-        if (v instanceof Object[] a) return a.length > 0;
+        if (v == null){ return false; }
+        if (v instanceof java.util.Collection<?> c){ return !c.isEmpty(); }
+        if (v instanceof Object[] a){ return a.length > 0; }
         String s = String.valueOf(v).trim();
         return !s.isEmpty() && !"[]".equals(s) && !"null".equalsIgnoreCase(s);
     }

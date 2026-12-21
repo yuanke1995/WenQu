@@ -41,10 +41,10 @@ public class ExecutorService {
      *                      在线状态由 poll/heartbeat 维护，少一次每调用必做的 DB 写。
      */
     public ExecutorRegistry.Device authenticate(String token, boolean touchLastSeen) {
-        if (token == null || token.isBlank()) return null;
+        if (token == null || token.isBlank()){ return null; }
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select id, uid, name, os from c_ai_executor where token_hash = ? and revoked = 0", sha256(token));
-        if (rows.isEmpty()) return null;
+        if (rows.isEmpty()){ return null; }
         Map<String, Object> r = rows.get(0);
         ExecutorRegistry.Device device = new ExecutorRegistry.Device(
                 String.valueOf(r.get("id")), String.valueOf(r.get("uid")),
@@ -64,7 +64,7 @@ public class ExecutorService {
 
     /** 这台执行器是不是这个用户的（绑工作区前必须过这一关）。 */
     public boolean belongsTo(String uid, String executorId) {
-        if (uid == null || executorId == null || executorId.isBlank()) return false;
+        if (uid == null || executorId == null || executorId.isBlank()){ return false; }
         Integer n = jdbc.queryForObject(
                 "select count(*) from c_ai_executor where id = ? and uid = ? and revoked = 0",
                 Integer.class, executorId, uid);

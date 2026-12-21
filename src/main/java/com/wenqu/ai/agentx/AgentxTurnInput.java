@@ -89,7 +89,7 @@ public class AgentxTurnInput {
 
     private String appendPlanBase(ChatCommand cmd, String modelInput, boolean planEngaged) {
         String planBaseNote = cmd.getPlanBaseContext();
-        if (!planEngaged || planBaseNote == null || planBaseNote.isBlank()) return modelInput;
+        if (!planEngaged || planBaseNote == null || planBaseNote.isBlank()){ return modelInput; }
         return modelInput + planBaseNote;
     }
 }

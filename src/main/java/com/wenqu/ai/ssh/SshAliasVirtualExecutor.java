@@ -45,12 +45,12 @@ public class SshAliasVirtualExecutor implements ExecutorRegistry.VirtualExecutor
         wrapper.put("op", op);
         wrapper.put("args", args == null ? Map.of() : args);
         // 顶层 policy 仅供执行器做只读档预检（真正的路径收束在 args.roots + policy 里）
-        if (args != null && args.get("policy") != null) wrapper.put("policy", args.get("policy"));
+        if (args != null && args.get("policy") != null){ wrapper.put("policy", args.get("policy")); }
         long began = System.currentTimeMillis();
         ExecutorRegistry.Result r = registry.call(deviceId, "ssh", wrapper, timeout);
         if (audit != null) {
             String uid = str(args == null ? null : args.get("uid"));
-            if (uid.isBlank()) uid = str(args == null ? null : args.get("_uid"));
+            if (uid.isBlank()){ uid = str(args == null ? null : args.get("_uid")); }
             String tenant = str(args == null ? null : args.get("_tenantId"));
             Object p = args == null ? null : args.get("path");
             audit.record(tenant.isBlank() ? null : tenant, uid, "ssh_alias", deviceId, null, null,
@@ -66,7 +66,7 @@ public class SshAliasVirtualExecutor implements ExecutorRegistry.VirtualExecutor
         if ("exec".equals(op) && args != null && args.get("timeoutSeconds") instanceof Number n) {
             return Math.max(30_000L, (n.longValue() + 30L) * 1000L);
         }
-        if ("tree".equals(op) || "grep".equals(op) || "find".equals(op)) return 180_000L;
+        if ("tree".equals(op) || "grep".equals(op) || "find".equals(op)){ return 180_000L; }
         return 120_000L;
     }
 

@@ -67,7 +67,7 @@ final class AgentxTurnProgress {
      * @param failed 失败或被拒：这一步没有让任何东西向前走
      */
     void note(String name, String args, String result, boolean failed) {
-        if (name == null || name.isBlank()) return;
+        if (name == null || name.isBlank()){ return; }
         if (novel(name, args, result, failed)) {
             staleStreak = 0;
         } else {
@@ -76,7 +76,7 @@ final class AgentxTurnProgress {
     }
 
     private boolean novel(String name, String args, String result, boolean failed) {
-        if (failed) return false;
+        if (failed){ return false; }
         String text = result == null ? "" : result;
         if (INFO_TOOLS.contains(name)) {
             return seenContent.add(text);
@@ -91,7 +91,7 @@ final class AgentxTurnProgress {
 
     /** 收尾提醒每轮只发一次：到了第一道阈值才返回 true。 */
     boolean takeWrapUp() {
-        if (wrapUpSent || staleStreak < WRAP_UP_AT) return false;
+        if (wrapUpSent || staleStreak < WRAP_UP_AT){ return false; }
         wrapUpSent = true;
         return true;
     }

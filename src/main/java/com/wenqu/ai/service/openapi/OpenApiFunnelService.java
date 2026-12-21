@@ -95,11 +95,11 @@ public class OpenApiFunnelService {
             int s = (int) num(row.get("s"));
             long c = num(row.get("calls"));
             calls += c;
-            if (s >= 200 && s < 300) ok += c;
-            else if (s == 401) unauthorized += c;
-            else if (s == 403) forbidden += c;
-            else if (s == 429) rateLimited += c;
-            else if (s >= 500) serverError += c;
+            if (s >= 200 && s < 300){ ok += c; }
+            else if (s == 401){ unauthorized += c; }
+            else if (s == 403){ forbidden += c; }
+            else if (s == 429){ rateLimited += c; }
+            else if (s >= 500){ serverError += c; }
         }
 
         Map<String, Object> callsOut = new LinkedHashMap<>();
@@ -173,14 +173,14 @@ public class OpenApiFunnelService {
         int retained = 0;
         for (Map<String, Object> k : keys) {
             LocalDate created = dateOfNullable(k.get("createTime"));
-            if (created == null || created.isBefore(since)) continue;
+            if (created == null || created.isBefore(since)){ continue; }
             issued++;
             // 首调：签发之后有过成功调用。窗口内签发的 Key 的调用必然也在窗口内，不必再查历史
-            if (num(k.get("_okCalls")) > 0) firstCall++;
+            if (num(k.get("_okCalls")) > 0){ firstCall++; }
             // 留存：只把「已经活过完整观察窗」的 Key 放进来，否则新 Key 会稀释成假低
             if (!created.isAfter(today.minusDays(RETENTION_FROM_DAY))) {
                 eligible++;
-                if (num(k.get("_retained")) > 0) retained++;
+                if (num(k.get("_retained")) > 0){ retained++; }
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -230,11 +230,11 @@ public class OpenApiFunnelService {
             if (created != null) {
                 for (Map<String, Object> row : byKey.getOrDefault(str(k.get("id")), List.of())) {
                     long o = num(row.get("ok"));
-                    if (o <= 0) continue;
+                    if (o <= 0){ continue; }
                     LocalDate day = dateOf(row.get("d"));
-                    if (!day.isBefore(created)) okCalls += o;
+                    if (!day.isBefore(created)){ okCalls += o; }
                     if (!day.isBefore(created.plusDays(RETENTION_FROM_DAY))
-                            && day.isBefore(created.plusDays(RETENTION_TO_DAY))) retained += o;
+                            && day.isBefore(created.plusDays(RETENTION_TO_DAY))) { retained += o; }
                 }
             }
             k.put("_okCalls", okCalls);
@@ -245,7 +245,7 @@ public class OpenApiFunnelService {
     /** 归因的人话与下一步（后端出，前端不另编一份文案，否则两边迟早对不上） */
     private static Map<String, Object> explain(String reason) {
         Map<String, Object> m = new LinkedHashMap<>();
-        if (reason == null) reason = "";
+        if (reason == null){ reason = ""; }
         if (reason.startsWith(OpenApiCallAttr.SCOPE_DENIED + ":")) {
             String scope = reason.substring((OpenApiCallAttr.SCOPE_DENIED + ":").length());
             m.put("label", "缺能力范围：" + scope);
@@ -326,8 +326,8 @@ public class OpenApiFunnelService {
     // ==================== 类型收敛 ====================
 
     private static long num(Object o) {
-        if (o == null) return 0L;
-        if (o instanceof Number n) return n.longValue();
+        if (o == null){ return 0L; }
+        if (o instanceof Number n){ return n.longValue(); }
         try {
             return Long.parseLong(String.valueOf(o));
         } catch (NumberFormatException e) {
@@ -345,11 +345,11 @@ public class OpenApiFunnelService {
     }
 
     private static LocalDate dateOfNullable(Object o) {
-        if (o == null) return null;
-        if (o instanceof LocalDate ld) return ld;
-        if (o instanceof LocalDateTime ldt) return ldt.toLocalDate();
-        if (o instanceof java.sql.Date sd) return sd.toLocalDate();
-        if (o instanceof java.util.Date ud) return ud.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        if (o == null){ return null; }
+        if (o instanceof LocalDate ld){ return ld; }
+        if (o instanceof LocalDateTime ldt){ return ldt.toLocalDate(); }
+        if (o instanceof java.sql.Date sd){ return sd.toLocalDate(); }
+        if (o instanceof java.util.Date ud){ return ud.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(); }
         String s = String.valueOf(o);
         try {
             return LocalDate.parse(s.length() > 10 ? s.substring(0, 10) : s);

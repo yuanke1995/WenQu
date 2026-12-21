@@ -43,7 +43,7 @@ public final class RetrievalEvalConfigFingerprint {
 
     /** 稳定文本：一库一行，字段按固定顺序，行按库 ID 排序。 */
     static String canonical(List<KnowledgeBase> kbs) {
-        if (kbs == null || kbs.isEmpty()) return "";
+        if (kbs == null || kbs.isEmpty()){ return ""; }
         List<String> rows = new ArrayList<>(kbs.size());
         for (KnowledgeBase kb : kbs) {
             rows.add(String.join("|",

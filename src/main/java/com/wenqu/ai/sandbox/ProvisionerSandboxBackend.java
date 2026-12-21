@@ -336,8 +336,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     }
 
     private static byte[] normalizeReadContent(SandboxRuntimeClient.SandboxReadFileResult result) {
-        if (result.content() == null) return new byte[0];
-        if ("base64".equalsIgnoreCase(result.encoding())) return java.util.Base64.getDecoder().decode(result.content());
+        if (result.content() == null){ return new byte[0]; }
+        if ("base64".equalsIgnoreCase(result.encoding())){ return java.util.Base64.getDecoder().decode(result.content()); }
         return result.content();
     }
 
@@ -412,7 +412,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
      * {@code syntax error near unexpected token '('}（赋值前缀只允许配简单命令）。
      */
     private static String inWorkspace(String command, String tag) {
-        if (command == null || command.isBlank()) return command;
+        if (command == null || command.isBlank()){ return command; }
         String head = tag == null ? "" : "export " + PROC_TAG_VAR + "=" + tag + "\n";
         return "cd " + WORKSPACE_ROOT + " && ( " + head + command + "\n)";
     }

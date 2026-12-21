@@ -48,13 +48,13 @@ public class DocumentChunkService {
 
     /** 标签规范化：按中英文逗号拆分、去空白、去重、单个限 30 字、最多 20 个 */
     private String normalizeTags(String tags) {
-        if (tags == null || tags.isBlank()) return "";
+        if (tags == null || tags.isBlank()){ return ""; }
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         for (String p : tags.split("[,，]")) {
             String t = p.trim();
-            if (t.isEmpty()) continue;
+            if (t.isEmpty()){ continue; }
             out.add(t.length() > 30 ? t.substring(0, 30) : t);
-            if (out.size() >= 20) break;
+            if (out.size() >= 20){ break; }
         }
         return String.join(",", out);
     }
@@ -68,9 +68,9 @@ public class DocumentChunkService {
      */
     public void updateStatus(String docId, int status) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) throw new BizException("文档不存在");
-        if (status != 0 && status != 1) throw new BizException("非法状态");
-        if (doc.getStatus() != null && doc.getStatus() == 2) throw new BizException("文档解析中，暂不可启停用");
+        if (doc == null){ throw new BizException("文档不存在"); }
+        if (status != 0 && status != 1){ throw new BizException("非法状态"); }
+        if (doc.getStatus() != null && doc.getStatus() == 2){ throw new BizException("文档解析中，暂不可启停用"); }
         doc.setStatus(status);
         documentMapper.updateById(doc);
         documentMetaCache.invalidate(docId);
@@ -96,7 +96,7 @@ public class DocumentChunkService {
      * 批量删除文档（任一失败不中断，继续处理其余）
      */
     public void batchDelete(List<String> ids) {
-        if (ids == null || ids.isEmpty()) return;
+        if (ids == null || ids.isEmpty()){ return; }
         for (String id : ids) {
             try {
                 recycleService.delete(id);
@@ -111,7 +111,7 @@ public class DocumentChunkService {
      * 批量启停用（ids 非空；任一失败不中断）
      */
     public void batchUpdateStatus(List<String> ids, int status) {
-        if (ids == null || ids.isEmpty()) return;
+        if (ids == null || ids.isEmpty()){ return; }
         for (String id : ids) {
             try {
                 updateStatus(id, status);
@@ -128,13 +128,13 @@ public class DocumentChunkService {
      */
     public void updateKnowledge(String id, String title, String content) {
         Knowledge k = knowledgeMapper.selectById(id);
-        if (k == null) throw new BizException("知识块不存在");
-        if (title == null || title.isBlank()) throw new BizException("标题不能为空");
-        if (title.length() > 200) throw new BizException("标题过长（最多200字）");
-        if (content == null || content.isBlank()) throw new BizException("内容不能为空");
+        if (k == null){ throw new BizException("知识块不存在"); }
+        if (title == null || title.isBlank()){ throw new BizException("标题不能为空"); }
+        if (title.length() > 200){ throw new BizException("标题过长（最多200字）"); }
+        if (content == null || content.isBlank()){ throw new BizException("内容不能为空"); }
         if (k.getDocId() != null) {
             AiDocument doc = documentMapper.selectById(k.getDocId());
-            if (doc != null && doc.getStatus() == 2) throw new BizException("文档解析中，暂不可编辑知识块");
+            if (doc != null && doc.getStatus() == 2){ throw new BizException("文档解析中，暂不可编辑知识块"); }
         }
 
         String oldVectorId = k.getVectorId();
@@ -143,7 +143,7 @@ public class DocumentChunkService {
         // 1. 先写新向量：id 复用 knowledgeId，向量库按 id upsert（同 id 覆盖旧向量）
         try {
             Map<String, Object> metadata = new HashMap<>();
-            if (k.getDocId() != null) metadata.put("docId", k.getDocId());
+            if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
             metadata.put("title", newTitle);
             metadata.put("knowledgeId", k.getId());
             if (k.getTitlePath() != null && !k.getTitlePath().isBlank()) {
@@ -197,10 +197,10 @@ public class DocumentChunkService {
      */
     public void deleteKnowledge(String id) {
         Knowledge k = knowledgeMapper.selectById(id);
-        if (k == null) throw new BizException("知识块不存在");
+        if (k == null){ throw new BizException("知识块不存在"); }
         if (k.getDocId() != null) {
             AiDocument doc = documentMapper.selectById(k.getDocId());
-            if (doc != null && doc.getStatus() == 2) throw new BizException("文档解析中，暂不可删除知识块");
+            if (doc != null && doc.getStatus() == 2){ throw new BizException("文档解析中，暂不可删除知识块"); }
         }
 
         if (k.getVectorId() != null && !k.getVectorId().isBlank()) {

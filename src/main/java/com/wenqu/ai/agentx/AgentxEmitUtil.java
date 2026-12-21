@@ -29,13 +29,13 @@ public final class AgentxEmitUtil {
     /** 进入人工等待：emitter 上起表，recording 记下当前挂着的那几张卡的调用键。 */
     public static void beginHumanWait(RunChannel channel, AgentxTurnRecording recording,
                                       Map<String, SessionEvent> pending) {
-        if (channel.emitter() != null) TurnRegistry.beginHumanWait(channel.emitter());
+        if (channel.emitter() != null){ TurnRegistry.beginHumanWait(channel.emitter()); }
         recording.beginToolWait(pendingCallKeys(pending));
     }
 
     /** 离开人工等待：emitter 上收表，recording 写终值。 */
     public static void endHumanWait(RunChannel channel, AgentxTurnRecording recording) {
-        if (channel.emitter() != null) TurnRegistry.endHumanWait(channel.emitter());
+        if (channel.emitter() != null){ TurnRegistry.endHumanWait(channel.emitter()); }
         recording.endToolWait();
     }
 
@@ -50,7 +50,7 @@ public final class AgentxEmitUtil {
             Object call = firstNonNull(data.get("call"), data);
             String name = toolNameOf(call);
             String id = call instanceof Map<?, ?> cm && cm.get("id") != null ? String.valueOf(cm.get("id")) : null;
-            if (name.isBlank() && (id == null || id.isBlank())) continue;
+            if (name.isBlank() && (id == null || id.isBlank())){ continue; }
             out.add(AgentxTurnRecording.toolCallKey(id, name));
         }
         return out;
@@ -58,20 +58,20 @@ public final class AgentxEmitUtil {
 
     /** 过程独白增量：空串不发帧也不入块。 */
     public static void emitProcess(RunChannel channel, AgentxTurnRecording recording, String delta) {
-        if (delta == null || delta.isEmpty()) return;
+        if (delta == null || delta.isEmpty()){ return; }
         channel.emit(RunEventType.PROCESS, delta);
         recording.process(delta);
     }
 
     /** 非空才发帧。 */
     public static void emit(RunChannel channel, RunEventType type, String content) {
-        if (content != null && !content.isEmpty()) channel.emit(type, content);
+        if (content != null && !content.isEmpty()){ channel.emit(type, content); }
     }
 
     /** 收场当前思考段：记时间线 + 补 thinking_done（带本轮累计全文）；没在思考中就是空操作。 */
     public static void closeThinkingFrame(RunChannel channel, AgentxTurnRecording recording) {
         String closed = recording.closeThinking();
-        if (closed == null) return;
+        if (closed == null){ return; }
         channel.emit(RunEventType.THINKING_DONE,
                 com.alibaba.fastjson2.JSON.toJSONString(Map.of("thinking", closed)));
     }

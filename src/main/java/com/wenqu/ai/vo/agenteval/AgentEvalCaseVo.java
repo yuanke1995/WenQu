@@ -42,7 +42,7 @@ public record AgentEvalCaseVo(
         LocalDateTime updateTime) {
 
     public static AgentEvalCaseVo from(AgentEvalCase c) {
-        if (c == null) return null;
+        if (c == null){ return null; }
         return new AgentEvalCaseVo(c.getId(), c.getSuiteId(), c.getAgentId(), c.getQuestion(),
                 c.getExpectedKnowledgeIds(), c.getExpectedDocIds(), c.getExpectedTools(), c.getJudgeMode(),
                 c.getNote(), c.getTags(), c.getSource(), c.getReviewStatus(), c.getOrigin(), c.getEnabled(),

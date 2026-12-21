@@ -157,26 +157,26 @@ public class ConfigService {
         List<String> onlyDefined = new ArrayList<>();
         for (String key : schema.fieldKeys()) {
             // personalOnly（模型引用这类个人层键）刻意不进 defaults：没有全局槽位语义，不算错位
-            if (!seeds.containsKey(key) && !schema.isPersonalOnly(key)) onlyDefined.add(key);
+            if (!seeds.containsKey(key) && !schema.isPersonalOnly(key)){ onlyDefined.add(key); }
         }
         List<String> noRow = new ArrayList<>();
         for (String key : seeds.keySet()) {
             // personalOnly 键刻意不灌库（库里那行会变成「管理员的私有资产被全平台引用」的死配置，
             // 见 ensureDefaults 的同款跳过），没有行是设计而不是错位
-            if (schema.isPersonalOnly(key)) continue;
-            if (!cache.containsKey(key)) noRow.add(key);
+            if (schema.isPersonalOnly(key)){ continue; }
+            if (!cache.containsKey(key)){ noRow.add(key); }
         }
         List<String> badRows = new ArrayList<>();
         for (Map.Entry<String, String> e : cache.entrySet()) {
             // 退役键与刻意不进设置页的内部键都不判：前者改它也不生效，后者没有字段定义，
             // validate 一律回「未知配置项」——那是误报，会把真错位淹掉
-            if (!seeds.containsKey(e.getKey()) || !schema.isEditable(e.getKey())) continue;
+            if (!seeds.containsKey(e.getKey()) || !schema.isEditable(e.getKey())){ continue; }
             String v = e.getValue();
-            if (v == null || v.isBlank()) continue;
+            if (v == null || v.isBlank()){ continue; }
             String plain = isSensitiveKey(e.getKey()) ? crypto.decrypt(v) : v;
             String bad = schema.validate(e.getKey(), plain);
-            if (bad == null) bad = doubleWrappedSecret(e.getKey(), plain);
-            if (bad != null) badRows.add(bad);
+            if (bad == null){ bad = doubleWrappedSecret(e.getKey(), plain); }
+            if (bad != null){ badRows.add(bad); }
         }
         java.util.Collections.sort(onlyDefined);
         java.util.Collections.sort(noRow);
@@ -189,14 +189,14 @@ public class ConfigService {
             String key = pair[0];
             String defV = schema.defStoredValue(key);
             String seed = seeds.get(key);
-            if (defV == null || seed == null) continue;
+            if (defV == null || seed == null){ continue; }
             boolean same;
             try {
                 same = Double.parseDouble(defV) == Double.parseDouble(seed);
             } catch (NumberFormatException e) {
                 same = defV.equals(seed);
             }
-            if (!same) defDrift.add(key + "(schema=" + defV + ", defaults=" + seed + ")");
+            if (!same){ defDrift.add(key + "(schema=" + defV + ", defaults=" + seed + ")"); }
         }
         return new ConfigDriftVo(seeds.size(), onlyDefined, noRow, badRows, defDrift);
     }
@@ -231,7 +231,7 @@ public class ConfigService {
             for (String key : schema.defaultOnSwitchKeys()) {
                 // personalOnly 键没有全局槽位（值只存在 c_ai_user_config，按用户），
                 // 本来就不会有配置行也不该进 defaults()——不跳过会把「默认开」误报成漏登记。
-                if (schema.isPersonalOnly(key)) continue;
+                if (schema.isPersonalOnly(key)){ continue; }
                 if (cache.get(key) == null && !seeds.containsKey(key)) {
                     missing.add(key);
                 }
@@ -344,7 +344,7 @@ public class ConfigService {
         for (ConfigMigrationTables.MergeSource src : fam.sources()) {
             String raw = storedValue(src.key());
             String v = raw != null ? raw : defs.get(src.key());
-            if (v == null || v.isBlank()) continue;   // schema/defaults/库 三处都没有：不参与
+            if (v == null || v.isBlank()){ continue; }// schema/defaults/库 三处都没有：不参与// schema/defaults/库 三处都没有：不参与
             long n;
             try {
                 n = toUnit(Long.parseLong(v.trim()), src.unit(), fam.unit());
@@ -398,11 +398,11 @@ public class ConfigService {
         for (String[] pair : ConfigMigrationTables.RELAXED_OLD_DEFAULTS) {
             String key = pair[0];
             String newVal = defs.get(key);
-            if (newVal == null || newVal.equals(pair[1])) continue;
+            if (newVal == null || newVal.equals(pair[1])){ continue; }
             try {
                 Config c = configMapper.selectById(key);
-                if (c == null || c.getConfigValue() == null) continue;
-                if (!pair[1].equals(c.getConfigValue().trim())) continue;
+                if (c == null || c.getConfigValue() == null){ continue; }
+                if (!pair[1].equals(c.getConfigValue().trim())){ continue; }
                 c.setConfigValue(newVal);
                 configMapper.updateById(c);
                 migrated.add(key + ": " + pair[1] + "→" + newVal);
@@ -452,11 +452,11 @@ public class ConfigService {
 
     /** 注册配置变更监听（只在值真的变化时回调；回调异常只告警，不影响保存）。 */
     public void addChangeListener(java.util.function.Consumer<Set<String>> listener) {
-        if (listener != null) changeListeners.add(listener);
+        if (listener != null){ changeListeners.add(listener); }
     }
 
     private void notifyConfigChanged(Set<String> changed) {
-        if (changed == null || changed.isEmpty()) return;
+        if (changed == null || changed.isEmpty()){ return; }
         for (java.util.function.Consumer<Set<String>> listener : changeListeners) {
             try {
                 listener.accept(changed);
@@ -471,10 +471,10 @@ public class ConfigService {
         Map<String, String> a = after == null ? Map.of() : after;
         Set<String> changed = new LinkedHashSet<>();
         for (Map.Entry<String, String> e : b.entrySet()) {
-            if (!java.util.Objects.equals(e.getValue(), a.get(e.getKey()))) changed.add(e.getKey());
+            if (!java.util.Objects.equals(e.getValue(), a.get(e.getKey()))){ changed.add(e.getKey()); }
         }
         for (String k : a.keySet()) {
-            if (!b.containsKey(k)) changed.add(k);
+            if (!b.containsKey(k)){ changed.add(k); }
         }
         return changed;
     }
@@ -527,7 +527,7 @@ public class ConfigService {
         for (Map.Entry<String, String> e : defaults().entrySet()) {
             // 个人专属键（schema personalOnly）没有全局槽位：种一行全局值也读不到（get 会直接返回空），
             // 只会在库里留下一条永远不生效的“死配置”，故不灌库。
-            if (schema.isPersonalOnly(e.getKey())) continue;
+            if (schema.isPersonalOnly(e.getKey())){ continue; }
             try {
                 Long cnt = configMapper.selectCount(new LambdaQueryWrapper<Config>()
                         .eq(Config::getConfigKey, e.getKey()));
@@ -619,7 +619,7 @@ public class ConfigService {
 
     /** 设置线程局部参数覆盖（评估用），返回 this 便于 finally 中 clearOverride */
     public void putOverrides(Map<String, String> overrides) {
-        if (overrides == null || overrides.isEmpty()) return;
+        if (overrides == null || overrides.isEmpty()){ return; }
         Map<String, String> cur = OVERRIDE.get();
         if (cur == null) {
             OVERRIDE.set(new HashMap<>(overrides));
@@ -649,7 +649,7 @@ public class ConfigService {
      * @param plainValue {@link #get} 口径的解密后明文（非敏感项不判：普通文本以这两个前缀开头不算异常）
      */
     private String doubleWrappedSecret(String key, String plainValue) {
-        if (!isSensitiveKey(key) || plainValue == null || plainValue.isBlank()) return null;
+        if (!isSensitiveKey(key) || plainValue == null || plainValue.isBlank()){ return null; }
         return crypto.looksLikeCiphertext(plainValue)
                 ? key + " 存的是套了两层的旧密文，解不出真实密钥，请在设置页重填该项" : null;
     }
@@ -784,7 +784,7 @@ public class ConfigService {
         String stored = box[0] == Layer.PLATFORM_DB && schema.isEditable(key) ? cache.get(key) : null;
         String invalid = stored == null || stored.isBlank() ? null : schema.validate(key, stored);
         // 敏感项另判双重加密（解出来还是密文）：value 已是解密口径，直接判形态，不再解一次
-        if (invalid == null && stored != null) invalid = doubleWrappedSecret(key, value);
+        if (invalid == null && stored != null){ invalid = doubleWrappedSecret(key, value); }
         return new Resolution(key, value, box[0] == null ? Layer.UNREGISTERED : box[0],
                 type, seed == null ? "" : seed, invalid);
     }
@@ -793,28 +793,28 @@ public class ConfigService {
     private String resolveChain(String key, Layer[] out) {
         Map<String, String> ov = OVERRIDE.get();
         if (ov != null && ov.containsKey(key)) {
-            if (out != null) out[0] = Layer.EVAL_OVERRIDE;
+            if (out != null){ out[0] = Layer.EVAL_OVERRIDE; }
             return ov.get(key);
         }
         Map<String, String> pv = USER_OVERRIDE.get();
         if (pv != null) {
             String u = pv.get(key);
             if (u != null && !u.isBlank()) {
-                if (out != null) out[0] = Layer.USER_OVERRIDE;
+                if (out != null){ out[0] = Layer.USER_OVERRIDE; }
                 // 个人层敏感键（如 webSearch.apiKey）与平台层同口径：密文入库，读取处透明解密
                 return isSensitiveKey(key) ? crypto.decrypt(u) : u;
             }
         }
         if (schema.isPersonalOnly(key)) {
-            if (out != null) out[0] = Layer.PERSONAL_ONLY_UNSET;
+            if (out != null){ out[0] = Layer.PERSONAL_ONLY_UNSET; }
             return "";
         }
         String v = cache.get(key);
         if (v != null) {
-            if (out != null) out[0] = Layer.PLATFORM_DB;
+            if (out != null){ out[0] = Layer.PLATFORM_DB; }
         } else {
             v = defaults().getOrDefault(key, "");
-            if (out != null) out[0] = v.isEmpty() ? Layer.UNREGISTERED : Layer.CODE_DEFAULT;
+            if (out != null){ out[0] = v.isEmpty() ? Layer.UNREGISTERED : Layer.CODE_DEFAULT; }
         }
         return isSensitiveKey(key) ? crypto.decrypt(v) : v;
     }
@@ -860,7 +860,7 @@ public class ConfigService {
 
     public double getDouble(String key, double def) {
         String v = get(key);
-        if (v == null || v.isBlank()) return def;
+        if (v == null || v.isBlank()){ return def; }
         try {
             return Double.parseDouble(v.trim());
         } catch (Exception e) {
@@ -874,7 +874,7 @@ public class ConfigService {
 
     public int getInt(String key, int def) {
         String v = get(key);
-        if (v == null || v.isBlank()) return def;
+        if (v == null || v.isBlank()){ return def; }
         try {
             return Integer.parseInt(v.trim());
         } catch (Exception e) {
@@ -888,7 +888,7 @@ public class ConfigService {
 
     public long getLong(String key, long def) {
         String v = get(key);
-        if (v == null || v.isBlank()) return def;
+        if (v == null || v.isBlank()){ return def; }
         try {
             return Long.parseLong(v.trim());
         } catch (Exception e) {
@@ -961,7 +961,7 @@ public class ConfigService {
         // 窗口与输出的跨字段一致性归模型管理登记时校验（窗口已无全局兜底）。
         for (Map.Entry<String, String> kv : updates.entrySet()) {
             String err = schema.validate(kv.getKey(), kv.getValue());
-            if (err != null) throw new IllegalArgumentException(err);
+            if (err != null){ throw new IllegalArgumentException(err); }
         }
         // 切换到 meilisearch：保存前强制探测服务可用性，不可用则阻止保存（避免切到不可用的空索引）。
         // 这是"服务可达性"而不是"取值合法性"，故留在代码里而不进 schema。
@@ -983,7 +983,7 @@ public class ConfigService {
         // 值真的变了才通知（前端保存总是提交当前值；不能把「点了一次保存」当成配置变更）
         Set<String> changedKeys = new LinkedHashSet<>();
         for (String key : updates.keySet()) {
-            if (!java.util.Objects.equals(get(key), updates.get(key))) changedKeys.add(key);
+            if (!java.util.Objects.equals(get(key), updates.get(key))){ changedKeys.add(key); }
         }
 
         // 敏感 key RSA 加密入库：明文→密文（已加密值原样保留；空值不加密直接存空）
@@ -1081,8 +1081,8 @@ public class ConfigService {
             String k = e.getKey();
             int dot = k.indexOf('.');
             boolean hit = targetKeys.contains(k) || (dot > 0 && targetPrefixes.contains(k.substring(0, dot)));
-            if (!hit) continue;
-            if (isSensitiveKey(k) || schema.isPersonalOnly(k)) continue; // 密钥不随"恢复默认"清空；个人专属键无全局槽位
+            if (!hit){ continue; }
+            if (isSensitiveKey(k) || schema.isPersonalOnly(k)){ continue; }// 密钥不随"恢复默认"清空；个人专属键无全局槽位// 密钥不随"恢复默认"清空；个人专属键无全局槽位
             String v = e.getValue();
             try {
                 Config c = configMapper.selectById(k);
@@ -1105,7 +1105,7 @@ public class ConfigService {
         }
         Set<String> changedKeys = new LinkedHashSet<>();
         for (Map.Entry<String, String> e : reset.entrySet()) {
-            if (!java.util.Objects.equals(get(e.getKey()), e.getValue())) changedKeys.add(e.getKey());
+            if (!java.util.Objects.equals(get(e.getKey()), e.getValue())){ changedKeys.add(e.getKey()); }
         }
         cache = next;
         syncProperties();

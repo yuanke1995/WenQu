@@ -46,7 +46,7 @@ public class WenquMysqlBaseStore implements BaseStore {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT item_key, version, value_json FROM c_ai_team_store WHERE namespace=? AND item_key=?",
                 ns, key);
-        if (rows.isEmpty()) return null;
+        if (rows.isEmpty()){ return null; }
         Map<String, Object> row = rows.get(0);
         long version = ((Number) row.get("version")).longValue();
         return new StoreItem(key, parse((String) row.get("value_json")), version);
@@ -118,13 +118,13 @@ public class WenquMysqlBaseStore implements BaseStore {
     }
 
     private static String ns(List<String> namespace) {
-        if (namespace == null || namespace.isEmpty()) return "";
+        if (namespace == null || namespace.isEmpty()){ return ""; }
         return String.join("/", namespace);
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(String json) {
-        if (json == null || json.isBlank()) return new LinkedHashMap<>();
+        if (json == null || json.isBlank()){ return new LinkedHashMap<>(); }
         JSONObject obj = JSON.parseObject(json);
         return obj == null ? new LinkedHashMap<>() : (Map<String, Object>) obj;
     }

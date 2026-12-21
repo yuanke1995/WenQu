@@ -75,7 +75,7 @@ public class SshAuditService {
         while (running || !queue.isEmpty()) {
             try {
                 Entry first = queue.poll(500, TimeUnit.MILLISECONDS);
-                if (first == null) continue;
+                if (first == null){ continue; }
                 batch.clear();
                 batch.add(first);
                 queue.drainTo(batch, BATCH - 1);
@@ -90,7 +90,7 @@ public class SshAuditService {
     }
 
     private void flush(java.util.List<Entry> batch) {
-        if (batch.isEmpty()) return;
+        if (batch.isEmpty()){ return; }
         String sql = "insert into c_ai_executor_audit "
                 + "(id, tenant_id, uid, executor_kind, executor_id, host_id, project_id, session_id, turn_id,"
                 + " op, path, ok, error_code, duration_ms, bytes_in, bytes_out) "
@@ -105,7 +105,7 @@ public class SshAuditService {
     }
 
     private static String trimPath(String path) {
-        if (path == null) return null;
+        if (path == null){ return null; }
         return path.length() > 1000 ? path.substring(0, 1000) : path;
     }
 

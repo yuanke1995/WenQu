@@ -90,13 +90,13 @@ public class RetrievalEvalRunService {
                     + (scopeFromSet == null ? "全库" : scopeFromSet) + "，运行指定为 " + scopeFromBody);
         }
         List<RetrievalEvalCase> all = catalog.casesOf(set.getId(), 1);
-        if (all.isEmpty()) throw new BizException("评估集为空或没有启用用例，请先生成/启用评估集");
+        if (all.isEmpty()){ throw new BizException("评估集为空或没有启用用例，请先生成/启用评估集"); }
         List<String> caseIds = body == null || body.getJSONArray("caseIds") == null ? null
                 : body.getJSONArray("caseIds").toJavaList(String.class);
         List<RetrievalEvalCase> cases = caseIds == null || caseIds.isEmpty() ? all
                 : all.stream().filter(c -> caseIds.contains(c.getId())).toList();
-        if (cases.isEmpty()) throw new BizException("所选用例不存在或已停用");
-        if (cases.size() > 500) throw new BizException("单次运行用例上限 500 条，请缩小范围");
+        if (cases.isEmpty()){ throw new BizException("所选用例不存在或已停用"); }
+        if (cases.size() > 500){ throw new BizException("单次运行用例上限 500 条，请缩小范围"); }
         long evaluableCount = cases.stream().filter(RetrievalEvalCasePolicy::isEvaluable).count();
         if (evaluableCount == 0) {
             throw new BizException("所选 " + cases.size()
@@ -108,7 +108,7 @@ public class RetrievalEvalRunService {
             groups = List.of(new RetrievalEvaluationService.EvalParams(
                     "当前配置", "normal", null, null, null, null, null, null, null, null));
         }
-        if (groups.size() > 8) throw new BizException("参数组最多 8 组");
+        if (groups.size() > 8){ throw new BizException("参数组最多 8 组"); }
         List<Integer> ks = parseKs(body);
         boolean includeJudge = body != null && Boolean.TRUE.equals(body.getBoolean("includeJudge"));
 
@@ -231,8 +231,8 @@ public class RetrievalEvalRunService {
                 case "regression" -> hasRegressionTag(r);
                 default -> true;
             };
-            if (!match || kw.isEmpty()) return match;
-            if (String.valueOf(r.question()).contains(kw)) return true;
+            if (!match || kw.isEmpty()){ return match; }
+            if (String.valueOf(r.question()).contains(kw)){ return true; }
             return r.expectedTitles() != null && r.expectedTitles().stream()
                     .anyMatch(t -> String.valueOf(t).contains(kw));
         }).toList();
@@ -255,7 +255,7 @@ public class RetrievalEvalRunService {
                 .ne(RetrievalEvalRun::getStatus, "running")
                 .orderByDesc(RetrievalEvalRun::getCreateTime)
                 .last("LIMIT 1"));
-        if (runs.isEmpty()) return out;
+        if (runs.isEmpty()){ return out; }
         RetrievalEvalRun run = runs.get(0);
         String g = EvalRunViews.firstGroupName(run);
         for (RetrievalEvalResult r : resultMapper.selectList(new LambdaQueryWrapper<RetrievalEvalResult>()
@@ -276,7 +276,7 @@ public class RetrievalEvalRunService {
         int s = Math.min(Math.max(1, size), 100);
         RetrievalEvalSet set = setId == null || setId.isBlank() ? catalog.activeSet(null) : setMapper.selectById(setId);
         LambdaQueryWrapper<RetrievalEvalRun> qw = new LambdaQueryWrapper<>();
-        if (set != null) qw.eq(RetrievalEvalRun::getSetId, set.getId());
+        if (set != null){ qw.eq(RetrievalEvalRun::getSetId, set.getId()); }
         long total = runMapper.selectCount(qw);
         List<RetrievalEvalRun> rows = runMapper.selectList(qw
                 .orderByDesc(RetrievalEvalRun::getCreateTime)
@@ -289,7 +289,7 @@ public class RetrievalEvalRunService {
 
     public EvalRunDetailVo runDetail(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         RetrievalEvalSet set = setMapper.selectById(run.getSetId());
         return new EvalRunDetailVo(
                 EvalRunEntityVo.from(run),
@@ -308,9 +308,9 @@ public class RetrievalEvalRunService {
     /** 某组逐题结果（分页），供实验明细与跨次对比使用。 */
     public EvalResultsPageVo resultsOf(String runId, String group, int page, int size) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         String g = group;
-        if (g == null || g.isBlank()) g = EvalRunViews.firstGroupName(run);
+        if (g == null || g.isBlank()){ g = EvalRunViews.firstGroupName(run); }
         LambdaQueryWrapper<RetrievalEvalResult> qw = new LambdaQueryWrapper<RetrievalEvalResult>()
                 .eq(RetrievalEvalResult::getRunId, runId)
                 .eq(g != null, RetrievalEvalResult::getGroupName, g);
@@ -327,8 +327,8 @@ public class RetrievalEvalRunService {
 
     public EvalCancelVo cancelRun(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
-        if (!"running".equals(run.getStatus())) throw new BizException("该运行已结束（" + run.getStatus() + "）");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
+        if (!"running".equals(run.getStatus())){ throw new BizException("该运行已结束（" + run.getStatus() + "）"); }
         boolean active = runner.cancel(runId);
         if (!active) {
             run.setStatus("cancelled");
@@ -341,12 +341,12 @@ public class RetrievalEvalRunService {
 
     public EvalBaselineVo setBaseline(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         if (!"succeeded".equals(run.getStatus()) && !"partial".equals(run.getStatus())) {
             throw new BizException("基线必须是一次已完成且有结果的运行");
         }
         RetrievalEvalSet set = setMapper.selectById(run.getSetId());
-        if (set == null) throw new BizException(404, "评估集不存在");
+        if (set == null){ throw new BizException(404, "评估集不存在"); }
         set.setBaselineRunId(runId);
         setMapper.updateById(set);
         return new EvalBaselineVo(runId);
@@ -357,7 +357,7 @@ public class RetrievalEvalRunService {
     public EvalCompareVo compare(String runAId, String runBId, String groupName) {
         RetrievalEvalRun a = runMapper.selectById(runAId);
         RetrievalEvalRun b = runMapper.selectById(runBId);
-        if (a == null || b == null) throw new BizException(404, "要对比的运行不存在");
+        if (a == null || b == null){ throw new BizException(404, "要对比的运行不存在"); }
         String ga = groupName == null || groupName.isBlank() ? EvalRunViews.firstGroupName(a) : groupName;
         String gb = groupName == null || groupName.isBlank() ? EvalRunViews.firstGroupName(b) : groupName;
         Map<String, RetrievalEvalResult> ra = resultsByQuestion(a.getId(), ga);
@@ -375,9 +375,9 @@ public class RetrievalEvalRunService {
             int ar = x == null || x.getFirstRank() == null ? 0 : x.getFirstRank();
             int br = y == null || y.getFirstRank() == null ? 0 : y.getFirstRank();
             String verdict = RetrievalEvalMetrics.verdict(ar, br);
-            if ("better".equals(verdict)) better++;
-            else if ("worse".equals(verdict)) worse++;
-            else flat++;
+            if ("better".equals(verdict)){ better++; }
+            else if ("worse".equals(verdict)){ worse++; }
+            else { flat++; }
             rows.add(new EvalCompareRowVo(
                     y != null ? y.getQuestion() : x.getQuestion(),
                     ar,
@@ -390,10 +390,10 @@ public class RetrievalEvalRunService {
         rows.sort((x, y) -> Integer.compare(verdictOrder(x), verdictOrder(y)));
         boolean setChanged = !same(a.getSetId(), b.getSetId());
         String conclusion;
-        if (better == 0 && worse == 0) conclusion = "两次运行逐题排名持平";
-        else if (worse == 0) conclusion = "B 有 " + better + " 题变好，没有题目变差";
-        else if (better == 0) conclusion = "B 有 " + worse + " 题变差，建议先定位退化题";
-        else conclusion = "B 改善 " + better + " 题、退化 " + worse + " 题，需结合题重要性判断";
+        if (better == 0 && worse == 0){ conclusion = "两次运行逐题排名持平"; }
+        else if (worse == 0){ conclusion = "B 有 " + better + " 题变好，没有题目变差"; }
+        else if (better == 0){ conclusion = "B 有 " + worse + " 题变差，建议先定位退化题"; }
+        else { conclusion = "B 改善 " + better + " 题、退化 " + worse + " 题，需结合题重要性判断"; }
         return new EvalCompareVo(EvalRunViews.runSummary(a, null), EvalRunViews.runSummary(b, null), rows,
                 new EvalCompareCountsVo(better, worse, flat), setChanged, conclusion);
     }
@@ -451,7 +451,7 @@ public class RetrievalEvalRunService {
                     .orderByAsc(RetrievalEvalResult::getCreateTime));
             for (RetrievalEvalResult r : rows) {
                 String type = r.getAnswerability() == null ? "answerable_in_scope" : r.getAnswerability();
-                if (!"answerable_in_scope".equals(type)) continue;
+                if (!"answerable_in_scope".equals(type)){ continue; }
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("recall5", EvalRunViews.recall5(r));
                 m.put("firstRank", r.getFirstRank());
@@ -490,7 +490,7 @@ public class RetrievalEvalRunService {
 
     public EvalExportRunVo exportRun(String runId, String format) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         List<RetrievalEvalResult> rows = resultMapper.selectList(new LambdaQueryWrapper<RetrievalEvalResult>()
                 .eq(RetrievalEvalResult::getRunId, runId)
                 .orderByAsc(RetrievalEvalResult::getGroupName)
@@ -545,7 +545,7 @@ public class RetrievalEvalRunService {
     private List<RetrievalEvaluationService.EvalParams> parseGroups(JSONObject body) {
         List<RetrievalEvaluationService.EvalParams> groups = new ArrayList<>();
         JSONArray arr = body == null ? null : body.getJSONArray("groups");
-        if (arr == null) return groups;
+        if (arr == null){ return groups; }
         for (int i = 0; i < arr.size(); i++) {
             JSONObject o = arr.getJSONObject(i);
             groups.add(new RetrievalEvaluationService.EvalParams(
@@ -561,9 +561,9 @@ public class RetrievalEvalRunService {
     private List<Integer> parseKs(JSONObject body) {
         List<Integer> ks = new ArrayList<>();
         if (body != null && body.getJSONArray("kList") != null) {
-            for (Object k : body.getJSONArray("kList")) ks.add(Integer.parseInt(String.valueOf(k)));
+            for (Object k : body.getJSONArray("kList")){ ks.add(Integer.parseInt(String.valueOf(k))); }
         }
-        if (ks.isEmpty()) ks = List.of(5, 10, 20);
+        if (ks.isEmpty()){ ks = List.of(5, 10, 20); }
         return ks.stream().distinct().sorted().toList();
     }
 
@@ -579,7 +579,7 @@ public class RetrievalEvalRunService {
     }
 
     private Map<String, Object> refTitlesOfSet(RetrievalEvalSet set) {
-        if (set == null) return Map.of();
+        if (set == null){ return Map.of(); }
         Set<String> knowledgeIds = new LinkedHashSet<>();
         Set<String> docIds = new LinkedHashSet<>();
         for (RetrievalEvalCase c : catalog.casesOf(set.getId(), null)) {
@@ -620,7 +620,7 @@ public class RetrievalEvalRunService {
     }
 
     private static Double num(Object o) {
-        if (o == null) return null;
+        if (o == null){ return null; }
         try {
             return Double.parseDouble(String.valueOf(o));
         } catch (Exception e) {

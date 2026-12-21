@@ -61,7 +61,7 @@ public class DocumentAclTags {
      * @param docId    文档 id（查其所属库；查不到则不写，该块会被库门挡掉→ 漏召回，安全方向）
      */
     public void putKbId(Map<String, Object> metadata, String docId) {
-        if (metadata == null || docId == null || docId.isBlank()) return;
+        if (metadata == null || docId == null || docId.isBlank()){ return; }
         try {
             AiDocument doc = documentMapper.selectById(docId);
             if (doc != null && doc.getKbId() != null && !doc.getKbId().isBlank()) {
@@ -105,7 +105,7 @@ public class DocumentAclTags {
      * @return filter 表达式；{@code visibleKbIds == null} 时返回 null（表示「不下推」而非「不限制」）
      */
     public String buildKbGateExpression(Set<String> visibleKbIds) {
-        if (visibleKbIds == null) return null;
+        if (visibleKbIds == null){ return null; }
         if (visibleKbIds.isEmpty()) {
             return FIELD_KB_ID + " IN ['__no_visible_kb__']";
         }
@@ -127,12 +127,12 @@ public class DocumentAclTags {
      * @param values 取值集合；null 返回 null（=不下推），空集返回永假表达式（宁少不滥）
      */
     public static String buildTagInExpression(String field, Set<String> values) {
-        if (values == null) return null;
+        if (values == null){ return null; }
         List<String> quoted = values.stream()
                 .filter(v -> v != null && !v.isBlank())
                 .map(DocumentAclTags::quoteTagValue)
                 .toList();
-        if (quoted.isEmpty()) return field + " IN ['__no_match__']";
+        if (quoted.isEmpty()){ return field + " IN ['__no_match__']"; }
         return field + " IN [" + String.join(", ", quoted) + "]";
     }
 

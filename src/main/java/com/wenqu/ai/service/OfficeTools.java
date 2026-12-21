@@ -56,7 +56,7 @@ public class OfficeTools {
             @ToolParam(description = "输出文件路径；省略=与输入同目录，文件名追加 -转换目标", required = false) String outputPath,
             ToolContext ctx) {
         String uid = uid(ctx), sid = sid(ctx);
-        if (uid == null || sid == null) return "无法定位当前会话，文档转换失败";
+        if (uid == null || sid == null){ return "无法定位当前会话，文档转换失败"; }
         String srcExt = OfficeDocumentService.extOf(filePath);
         if (!OfficeDocumentService.supported(srcExt)) {
             return "不支持的文件类型：" + (srcExt.isEmpty() ? "（无扩展名）" : srcExt);
@@ -64,7 +64,7 @@ public class OfficeTools {
         String target = norm(targetFormat);
         try {
             AbstractFilesystem fs = fs(sid, uid);
-            if (fs == null) return "当前会话没有可用的工作区/沙盒文件系统，无法读取文件。";
+            if (fs == null){ return "当前会话没有可用的工作区/沙盒文件系统，无法读取文件。"; }
             byte[] input = read(fs, ctx, filePath);
             byte[] out = office.convert(input, srcExt, target);
             String outPath = outputPath == null || outputPath.isBlank()
@@ -92,12 +92,12 @@ public class OfficeTools {
             @ToolParam(description = "输出文件路径；省略=覆盖原文件同目录的 -已重算 副本", required = false) String outputPath,
             ToolContext ctx) {
         String uid = uid(ctx), sid = sid(ctx);
-        if (uid == null || sid == null) return "无法定位当前会话，公式重算失败";
+        if (uid == null || sid == null){ return "无法定位当前会话，公式重算失败"; }
         String ext = OfficeDocumentService.extOf(filePath);
-        if (!"xlsx".equals(ext)) return "公式重算只支持 .xlsx（当前：" + (ext.isEmpty() ? "无扩展名" : ext) + "）";
+        if (!"xlsx".equals(ext)){ return "公式重算只支持 .xlsx（当前：" + (ext.isEmpty() ? "无扩展名" : ext) + "）"; }
         try {
             AbstractFilesystem fs = fs(sid, uid);
-            if (fs == null) return "当前会话没有可用的工作区/沙盒文件系统，无法读取文件。";
+            if (fs == null){ return "当前会话没有可用的工作区/沙盒文件系统，无法读取文件。"; }
             byte[] input = read(fs, ctx, filePath);
             OfficeDocumentService.RecalcResult r = office.recalculateXlsx(input);
             String outPath = outputPath == null || outputPath.isBlank()
@@ -131,7 +131,7 @@ public class OfficeTools {
             @ToolParam(description = "输出文件路径前缀；省略=与输入同目录同名", required = false) String outputPath,
             ToolContext ctx) {
         String uid = uid(ctx), sid = sid(ctx);
-        if (uid == null || sid == null) return "无法定位当前会话，渲染失败";
+        if (uid == null || sid == null){ return "无法定位当前会话，渲染失败"; }
         String srcExt = OfficeDocumentService.extOf(filePath);
         if (!OfficeDocumentService.supported(srcExt)) {
             return "不支持的文件类型：" + (srcExt.isEmpty() ? "（无扩展名）" : srcExt);
@@ -139,7 +139,7 @@ public class OfficeTools {
         String fmt = norm(format) .isEmpty() ? "png" : norm(format);
         try {
             AbstractFilesystem fs = fs(sid, uid);
-            if (fs == null) return "当前会话没有可用的工作区/沙盒文件系统，无法读取文件。";
+            if (fs == null){ return "当前会话没有可用的工作区/沙盒文件系统，无法读取文件。"; }
             byte[] input = read(fs, ctx, filePath);
             List<Integer> pageList = parsePages(pages);
             OfficeDocumentService.RenderResult r = office.render(input, srcExt, fmt, pageList, dpi);
@@ -192,12 +192,12 @@ public class OfficeTools {
     }
 
     private byte[] read(AbstractFilesystem fs, ToolContext ctx, String path) {
-        if (path == null || path.isBlank()) throw new IllegalArgumentException("缺少文件路径");
+        if (path == null || path.isBlank()){ throw new IllegalArgumentException("缺少文件路径"); }
         RuntimeContext rc = rc(sid(ctx), uid(ctx));
         List<FileDownloadResponse> rs = fs.downloadFiles(rc, List.of(path));
-        if (rs == null || rs.isEmpty()) throw new IllegalStateException("读取文件失败：" + path);
+        if (rs == null || rs.isEmpty()){ throw new IllegalStateException("读取文件失败：" + path); }
         FileDownloadResponse r = rs.get(0);
-        if (!r.isSuccess()) throw new IllegalStateException("读取文件失败：" + r.error());
+        if (!r.isSuccess()){ throw new IllegalStateException("读取文件失败：" + r.error()); }
         return r.content();
     }
 
@@ -213,7 +213,7 @@ public class OfficeTools {
 
     /** 产物登记与卡片推送（尽力而为：超过 1MB 或类型不允许时只报路径，不影响工具成功）。 */
     private void deliver(String sid, String path, byte[] bytes, String desc) {
-        if (bytes == null || bytes.length > ARTIFACT_MAX_BYTES) return;
+        if (bytes == null || bytes.length > ARTIFACT_MAX_BYTES){ return; }
         try {
             String filename = fileName(path);
             Map<String, Object> info = artifactService.writeBytes(sid, filename, bytes, desc);
@@ -263,11 +263,11 @@ public class OfficeTools {
     }
 
     private static List<Integer> parsePages(String pages) {
-        if (pages == null || pages.isBlank()) return List.of();
+        if (pages == null || pages.isBlank()){ return List.of(); }
         List<Integer> out = new ArrayList<>();
         for (String part : pages.split(",")) {
             String t = part.trim();
-            if (t.isEmpty()) continue;
+            if (t.isEmpty()){ continue; }
             try {
                 out.add(Integer.parseInt(t));
             } catch (NumberFormatException e) {

@@ -70,13 +70,13 @@ public class MenuWebService {
     }
 
     private static String str(Object v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? null : s;
     }
 
     private static Integer intOrNull(Object v, String field) {
-        if (v == null || String.valueOf(v).isBlank()) return null;
+        if (v == null || String.valueOf(v).isBlank()){ return null; }
         try {
             return Integer.valueOf(String.valueOf(v).trim());
         } catch (NumberFormatException e) {
@@ -85,11 +85,11 @@ public class MenuWebService {
     }
 
     private static List<String> strList(Object v) {
-        if (!(v instanceof List<?> list)) return null;
+        if (!(v instanceof List<?> list)){ return null; }
         List<String> out = new ArrayList<>();
         for (Object o : list) {
             String s = o == null ? null : String.valueOf(o).trim();
-            if (s != null && !s.isEmpty()) out.add(s);
+            if (s != null && !s.isEmpty()){ out.add(s); }
         }
         return out;
     }

@@ -67,18 +67,18 @@ public class ChatSteerWebService {
     }
 
     public ResultJson<List<SteerItemVo>> steerQueue(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
+        if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
         return ResultJson.ok(steerQueue.list(sessionId.trim(), RequestUser.uid()));
     }
 
     public ResultJson<SteerNowVo> steerQueued(String itemId, ChatSteerQueuedRequest body) {
         String sessionId = body == null ? null : body.getSessionId();
-        if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
+        if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
         return ResultJson.ok(steerQueue.steerNow(sessionId.trim(), RequestUser.uid(), itemId));
     }
 
     public ResultJson<SteerDropVo> dropQueued(String itemId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
+        if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
         return ResultJson.ok(new SteerDropVo(
                 steerQueue.drop(sessionId.trim(), RequestUser.uid(), itemId)));
     }

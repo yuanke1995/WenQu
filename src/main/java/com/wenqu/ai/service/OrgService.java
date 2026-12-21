@@ -117,7 +117,7 @@ public class OrgService {
     /** 修改部门：父级变更做环检测（父不能是自己或自己的后代） */
     public void updateDepartment(String id, String name, String description, String parentId) {
         Department d = departmentMapper.selectById(id);
-        if (d == null) throw new BizException("部门不存在");
+        if (d == null){ throw new BizException("部门不存在"); }
         String n = normalizeName(name, "部门名称");
         ensureDeptNameUnique(n, id);
         d.setParentId(validateDeptParent(parentId, id));
@@ -133,7 +133,7 @@ public class OrgService {
      */
     public void deleteDepartment(String id) {
         Department d = departmentMapper.selectById(id);
-        if (d == null) throw new BizException("部门不存在");
+        if (d == null){ throw new BizException("部门不存在"); }
         Long used = userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getDepartmentId, id));
         if (used != null && used > 0) {
             throw new BizException("该部门下仍有 " + used + " 名用户，请先调整其归属");
@@ -269,15 +269,15 @@ public class OrgService {
         if (!kw.isEmpty()) {
             w.and(q -> q.like(User::getUsername, kw).or().like(User::getUid, kw));
         }
-        if (departmentId != null && !departmentId.isBlank()) w.eq(User::getDepartmentId, departmentId);
+        if (departmentId != null && !departmentId.isBlank()){ w.eq(User::getDepartmentId, departmentId); }
         // 未分配部门：空部门 id 也算「未分配」（存的是空串而不是 NULL，两种都要覆盖）
         if (unassigned) {
             w.and(q -> q.isNull(User::getDepartmentId).or().eq(User::getDepartmentId, ""));
         }
-        if (status != null) w.eq(User::getStatus, status);
+        if (status != null){ w.eq(User::getStatus, status); }
         // 会话治理的风险口径：锁定中 / 连续失败达到阈值 / 长期未登录（从未登录也算长期未登录）
-        if (Boolean.TRUE.equals(locked)) w.gt(User::getLockedUntil, LocalDateTime.now());
-        if (minFail != null && minFail > 0) w.ge(User::getLoginFailCount, minFail);
+        if (Boolean.TRUE.equals(locked)){ w.gt(User::getLockedUntil, LocalDateTime.now()); }
+        if (minFail != null && minFail > 0){ w.ge(User::getLoginFailCount, minFail); }
         if (inactiveDays != null && inactiveDays > 0) {
             LocalDateTime cutoff = LocalDateTime.now().minusDays(inactiveDays);
             w.and(q -> q.lt(User::getLastLoginTime, cutoff).or().isNull(User::getLastLoginTime));
@@ -317,7 +317,7 @@ public class OrgService {
                 new com.baomidou.mybatisplus.extension.plugins.pagination.Page<User>(p, s), w);
 
         List<String> uids = new ArrayList<>();
-        for (User u : pg.getRecords()) uids.add(u.getUid());
+        for (User u : pg.getRecords()){ uids.add(u.getUid()); }
         var identities = identityService.mapOfUids(uids);
         // 角色行一次取回（逐人查就是 20 次查询/页）
         var roleRows = userRoleService.roleRowsOfUids(uids);
@@ -368,7 +368,7 @@ public class OrgService {
         // 动作名统一小写比对（前端可能传驼峰）
         String act = action == null ? "" : action.trim().toLowerCase();
         for (String uid : uids) {
-            if (uid == null || uid.isBlank()) continue;
+            if (uid == null || uid.isBlank()){ continue; }
             try {
                 applyBatchOne(act, uid.trim(), departmentId, addRoles, status, onlyIfBlank);
                 succeeded.add(uid.trim());
@@ -391,7 +391,7 @@ public class OrgService {
             throw new BizException("不支持的批量操作：" + action);
         }
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
+        if (user == null){ throw new BizException("用户不存在"); }
         // 当前手动角色与其到期时刻（编辑弹窗的 roleExpires 口径：只有手动行可改）
         java.util.Map<String, java.time.LocalDateTime> currentExpires = new java.util.LinkedHashMap<>();
         List<String> currentManual = new ArrayList<>();
@@ -400,7 +400,7 @@ public class OrgService {
                         .eq(com.wenqu.ai.model.UserRole::getUid, uid)
                         .eq(com.wenqu.ai.model.UserRole::getGrantedBy, "manual"))) {
             currentManual.add(ur.getRoleCode());
-            if (ur.getExpireAt() != null) currentExpires.put(ur.getRoleCode(), ur.getExpireAt());
+            if (ur.getExpireAt() != null){ currentExpires.put(ur.getRoleCode(), ur.getExpireAt()); }
         }
         // IdP 授予的角色不可改：批量追加时命中就明确拒绝，不静默跳过
         java.util.Map<String, String> sources = new java.util.LinkedHashMap<>();
@@ -419,25 +419,25 @@ public class OrgService {
                 // 仅填空白：已有部门的成员不动（它本来就不该被改，算成功）
                 return;
             }
-            if (targetDept == null) targetDept = "";
+            if (targetDept == null){ targetDept = ""; }
             // 部门变了但角色不变：把当前手动角色原样带回
             targetRoles = currentManual;
         } else if ("setstatus".equals(action)) {
-            if (targetStatus == null) throw new BizException("缺少目标状态");
-            if (targetStatus != 0 && targetStatus != 1) throw new BizException("非法状态");
+            if (targetStatus == null){ throw new BizException("缺少目标状态"); }
+            if (targetStatus != 0 && targetStatus != 1){ throw new BizException("非法状态"); }
             targetRoles = currentManual;
         } else {
             // addRoles：在现有手动角色上追加
-            if (addRoles == null || addRoles.isEmpty()) throw new BizException("没有要追加的角色");
+            if (addRoles == null || addRoles.isEmpty()){ throw new BizException("没有要追加的角色"); }
             List<String> next = new ArrayList<>(currentManual);
             for (String code : addRoles) {
-                if (code == null || code.isBlank()) continue;
+                if (code == null || code.isBlank()){ continue; }
                 String c = code.trim().toLowerCase();
                 String src = sources.get(c);
                 if ("idp".equals(src)) {
                     throw new BizException("角色「" + c + "」由 IdP 组映射授予，不可改");
                 }
-                if (!next.contains(c)) next.add(c);
+                if (!next.contains(c)){ next.add(c); }
             }
             targetRoles = next;
         }
@@ -491,12 +491,12 @@ public class OrgService {
         qw.orderByDesc(User::getLastLoginTime).orderByAsc(User::getUsername);
         List<User> rows = userMapper.selectList(qw);
         List<String> uids = new ArrayList<>();
-        for (User u : rows) uids.add(u.getUid());
+        for (User u : rows){ uids.add(u.getUid()); }
         var identities = identityService.mapOfUids(uids);
         var roleRows = userRoleService.roleRowsOfUids(uids);
         // 部门名映射（导出里给名字而不是 id）
         java.util.Map<String, String> deptNames = new java.util.LinkedHashMap<>();
-        for (DepartmentVo d : listDepartments()) deptNames.put(d.id(), d.name());
+        for (DepartmentVo d : listDepartments()){ deptNames.put(d.id(), d.name()); }
 
         w.write("登录账号,昵称,部门,角色,角色来源,认证方式,状态,最近登录\n");
         long n = 0;
@@ -512,17 +512,17 @@ public class OrgService {
             List<String> roles = userRoleService.rolesOf(u.getUid());
             StringBuilder roleText = new StringBuilder();
             for (String code : roles) {
-                if (roleText.length() > 0) roleText.append(' ');
+                if (roleText.length() > 0){ roleText.append(' '); }
                 roleText.append(code);
                 String src = sources.get(code);
-                if (src != null) roleText.append('(').append(src).append(')');
+                if (src != null){ roleText.append('(').append(src).append(')'); }
             }
             StringBuilder authText = new StringBuilder();
             for (var i : identities.getOrDefault(u.getUid(), List.of())) {
-                if (authText.length() > 0) authText.append(' ');
+                if (authText.length() > 0){ authText.append(' '); }
                 authText.append(i.getProviderId());
             }
-            if (authText.length() == 0) authText.append("local");
+            if (authText.length() == 0){ authText.append("local"); }
             String dept = u.getDepartmentId() == null || u.getDepartmentId().isBlank()
                     ? "未分配" : deptNames.getOrDefault(u.getDepartmentId(), u.getDepartmentId());
             w.write(csvCell(u.getUid()) + "," + csvCell(u.getUsername()) + "," + csvCell(dept) + ","
@@ -537,8 +537,8 @@ public class OrgService {
 
     /** CSV 单元格转义（引号/逗号/换行） */
     private static String csvCell(String v) {
-        if (v == null) return "";
-        if (v.indexOf(',') < 0 && v.indexOf('"') < 0 && v.indexOf('\n') < 0 && v.indexOf('\r') < 0) return v;
+        if (v == null){ return ""; }
+        if (v.indexOf(',') < 0 && v.indexOf('"') < 0 && v.indexOf('\n') < 0 && v.indexOf('\r') < 0){ return v; }
         return '"' + v.replace("\"", "\"\"") + '"';
     }
 
@@ -610,7 +610,7 @@ public class OrgService {
             byAuthSource.put("local", userMapper.localAccountCount());
             for (java.util.Map<String, Object> row : userMapper.authSourceCounts()) {
                 Object pid = row.get("providerId");
-                if (pid == null) continue;
+                if (pid == null){ continue; }
                 byAuthSource.put(String.valueOf(pid), num(row, "cnt"));
             }
         } catch (Exception e) {
@@ -625,7 +625,7 @@ public class OrgService {
         try {
             for (java.util.Map<String, Object> row : userMapper.departmentMemberCounts()) {
                 Object did = row.get("departmentId");
-                if (did == null) continue;
+                if (did == null){ continue; }
                 deptCounts.put(String.valueOf(did), num(row, "cnt"));
             }
         } catch (Exception e) {
@@ -636,10 +636,10 @@ public class OrgService {
 
     /** 统计值取值（DB 返回的 SUM 可能为 null——空表时 SUM(CASE...) 是 null 不是 0） */
     private static long num(java.util.Map<String, Object> row, String key) {
-        if (row == null) return 0L;
+        if (row == null){ return 0L; }
         Object v = row.get(key);
-        if (v == null) return 0L;
-        if (v instanceof Number n) return n.longValue();
+        if (v == null){ return 0L; }
+        if (v instanceof Number n){ return n.longValue(); }
         try {
             return Long.parseLong(String.valueOf(v));
         } catch (NumberFormatException e) {
@@ -666,10 +666,10 @@ public class OrgService {
             throw new BizException("该登录账号在本平台内已被占用（账号标识跨租户唯一，请换一个）");
         }
         String name = trimOrNull(username);
-        if (name != null) ensureUsernameUnique(name, null);
+        if (name != null){ ensureUsernameUnique(name, null); }
         List<String> rs = roles == null || roles.isEmpty() ? List.of("user") : roles.stream()
                 .filter(java.util.Objects::nonNull).map(this::normalizeRole).distinct().toList();
-        if (rs.isEmpty()) rs = List.of("user");
+        if (rs.isEmpty()){ rs = List.of("user"); }
         ensureDeptExists(departmentId);
         User user = new User();
         user.setUid(u);
@@ -679,7 +679,7 @@ public class OrgService {
         user.setPasswordHash(authService.hashNewPassword(password));
         user.setLoginFailCount(0);
         userMapper.insert(user);
-        for (String r : rs) userRoleService.grant(u, r, "manual");
+        for (String r : rs){ userRoleService.grant(u, r, "manual"); }
         audit.record("[AUDIT] 新建用户 uid={} roles={} dept={}", u, rs, user.getDepartmentId());
         return user;
     }
@@ -690,13 +690,13 @@ public class OrgService {
      */
     /** 本人设置通知邮箱（空=清除）。只做基本格式校验，不做邮箱归属验证（本版没有验证码通道）。 */
     public void updateEmail(String uid, String email) {
-        if (uid == null || uid.isBlank()) throw new BizException("未登录");
+        if (uid == null || uid.isBlank()){ throw new BizException("未登录"); }
         String e = trimOrNull(email);
         if (e != null && (!e.contains("@") || e.contains(" ") || e.length() > 160)) {
             throw new BizException("邮箱格式不正确");
         }
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
+        if (user == null){ throw new BizException("用户不存在"); }
         // email 允许清空：MP 默认 NOT_NULL 策略会跳过 null，这里用显式 set
         userMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<User>()
                 .eq(User::getUid, uid).set(User::getEmail, e));
@@ -713,30 +713,30 @@ public class OrgService {
     private void updateUserScoped(String uid, String username, String departmentId, List<String> roles, Integer status,
                                   java.util.Map<String, java.time.LocalDateTime> roleExpires) {
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
+        if (user == null){ throw new BizException("用户不存在"); }
         List<String> normalized = new ArrayList<>();
         if (roles != null) {
             for (String code : roles) {
-                if (code == null || code.isBlank()) continue;
+                if (code == null || code.isBlank()){ continue; }
                 String c = code.trim().toLowerCase();
                 if (!roleService.existsActive(c)) {
                     throw new BizException("角色「" + c + "」不存在或已停用，请在权限管理中创建或改用其它角色");
                 }
-                if (!normalized.contains(c)) normalized.add(c);
+                if (!normalized.contains(c)){ normalized.add(c); }
             }
         }
         ensureDeptExists(departmentId);
-        if (status != null && status != 0 && status != 1) throw new BizException("非法状态");
+        if (status != null && status != 0 && status != 1){ throw new BizException("非法状态"); }
         // 最后一名管理员级账号不可降级为普通角色，避免把自己锁死（多角色口径：任一角色为管理员级）
         boolean targetAdmin = normalized.stream().anyMatch(roleService::isAdminCode);
         if (userRoleService.isAdmin(uid) && !targetAdmin && isLastAdminAccount()) {
             throw new BizException("至少保留一名管理员级账号，无法降级最后一名");
         }
         String name = trimOrNull(username);
-        if (name != null) ensureUsernameUnique(name, uid);
+        if (name != null){ ensureUsernameUnique(name, uid); }
         user.setUsername(name);
         user.setDepartmentId(trimOrNull(departmentId));
-        if (status != null) user.setStatus(status);
+        if (status != null){ user.setStatus(status); }
         userMapper.updateById(user);
         // 档案整行被请求侧缓存 60s：改完不逐出，禁用/改角色/改部门要多等一分钟才对新的请求生效
         com.wenqu.ai.config.UserContextInterceptor.evict(uid);
@@ -751,7 +751,7 @@ public class OrgService {
 
     private void deleteUserScoped(String uid) {
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
+        if (user == null){ throw new BizException("用户不存在"); }
         if (userRoleService.isAdmin(uid) && isLastAdminAccount()) {
             throw new BizException("至少保留一名管理员级账号，无法删除最后一名");
         }
@@ -782,7 +782,7 @@ public class OrgService {
 
     private void unbindOidcScoped(String uid) {
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
+        if (user == null){ throw new BizException("用户不存在"); }
         identityService.unbindAll(uid);
         audit.record("[AUDIT] 解绑单点登录（全部源） uid={}", uid);
     }
@@ -798,8 +798,8 @@ public class OrgService {
 
     private void unbindIdentityScoped(String uid, String providerId) {
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
-        if (identityService.findOf(uid, providerId) == null) throw new BizException("该账号在此认证源下没有绑定");
+        if (user == null){ throw new BizException("用户不存在"); }
+        if (identityService.findOf(uid, providerId) == null){ throw new BizException("该账号在此认证源下没有绑定"); }
         identityService.unbind(uid, providerId);
         audit.record("[AUDIT] 逐源解绑身份 uid={} provider={}", uid, providerId);
     }
@@ -835,7 +835,7 @@ public class OrgService {
      */
     public void setPreference(String uid, String chatRef, Boolean memoryEnabled) {
         User u = userMapper.selectById(uid);
-        if (u == null) throw new BizException("用户不存在");
+        if (u == null){ throw new BizException("用户不存在"); }
         String role = userRoleService.primaryRole(uid);
         if (chatRef != null) {
             String v = chatRef.trim();
@@ -866,8 +866,8 @@ public class OrgService {
      * 昵称校验唯一性；头像写入走 setAvatar（含旧上传图清理、取值合法性校验）。
      */
     public void updateOwnProfile(String uid, String username, String avatar) {
-        if (uid == null || uid.isBlank()) throw new BizException("未登录");
-        if (userMapper.selectById(uid) == null) throw new BizException("用户不存在");
+        if (uid == null || uid.isBlank()){ throw new BizException("未登录"); }
+        if (userMapper.selectById(uid) == null){ throw new BizException("用户不存在"); }
         if (username != null) {
             String name = normalizeName(username, "昵称");
             ensureUsernameUnique(name, uid);
@@ -887,8 +887,8 @@ public class OrgService {
      */
     public String setAvatar(String uid, String avatar) {
         User u = userMapper.selectById(uid);
-        if (u == null) throw new BizException("用户不存在");
-        if (avatar == null) return u.getAvatar(); // 不修改
+        if (u == null){ throw new BizException("用户不存在"); }
+        if (avatar == null){ return u.getAvatar(); }// 不修改// 不修改
         String next = avatar.trim().isEmpty() ? null : resolveAvatarValue(avatar.trim());
         String prev = u.getAvatar();
         if (prev != null && prev.startsWith(AVATAR_URL_PREFIX) && !prev.equals(next)) {
@@ -910,15 +910,15 @@ public class OrgService {
             }
             return a;
         }
-        if (a.length() > 64) throw new BizException("头像内容过长");
+        if (a.length() > 64){ throw new BizException("头像内容过长"); }
         return a;
     }
 
     /** 上传头像图片（本人）：校验类型/大小/魔数 → 落盘 images/avatar/ → 写入用户头像（含旧文件清理），返回访问 URL */
     public String uploadAvatar(String uid, MultipartFile file) {
-        if (uid == null || uid.isBlank()) throw new BizException("未登录");
-        if (file == null || file.isEmpty()) throw new BizException("请选择图片");
-        if (file.getSize() > 2L * 1024 * 1024) throw new BizException("头像图片不能超过 2MB");
+        if (uid == null || uid.isBlank()){ throw new BizException("未登录"); }
+        if (file == null || file.isEmpty()){ throw new BizException("请选择图片"); }
+        if (file.getSize() > 2L * 1024 * 1024){ throw new BizException("头像图片不能超过 2MB"); }
         String ext = switch (file.getContentType() == null ? "" : file.getContentType()) {
             case "image/png" -> "png";
             case "image/jpeg" -> "jpg";
@@ -926,9 +926,9 @@ public class OrgService {
             case "image/webp" -> "webp";
             default -> "";
         };
-        if (ext.isEmpty()) throw new BizException("仅支持 PNG/JPEG/GIF/WebP 图片");
+        if (ext.isEmpty()){ throw new BizException("仅支持 PNG/JPEG/GIF/WebP 图片"); }
         byte[] bytes = readUploadBytes(file);
-        if (!isImageBytes(bytes)) throw new BizException("文件不是有效图片");
+        if (!isImageBytes(bytes)){ throw new BizException("文件不是有效图片"); }
         Path dir = Paths.get(properties.getImages().getDir(), "images", "avatar");
         try { Files.createDirectories(dir);
         } catch (IOException e) { throw new BizException("头像存储目录创建失败");
@@ -948,12 +948,12 @@ public class OrgService {
 
     /** 魔数校验：仅接受常见图片格式（防把非图片当图片存） */
     private boolean isImageBytes(byte[] b) {
-        if (b == null || b.length < 12) return false;
-        if (b[0] == (byte) 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return true; // PNG
-        if (b[0] == (byte) 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return true;                  // JPEG
-        if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x38) return true;        // GIF
+        if (b == null || b.length < 12){ return false; }
+        if (b[0] == (byte) 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47){ return true; }// PNG// PNG
+        if (b[0] == (byte) 0xFF && b[1] == 0xD8 && b[2] == 0xFF){ return true; }// JPEG// JPEG
+        if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x38){ return true; }// GIF// GIF
         if (b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46
-                && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) return true; // WEBP
+                && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) { return true; } // WEBP
         return false;
     }
 
@@ -969,7 +969,7 @@ public class OrgService {
 
     /** 校验个人默认模型引用：存在、对本人可用、且登记类型与槽位一致（未登记类型放行——遗留手填名兼容；期望 vision 时放宽——vision/omni 或具备图片理解能力的模型均通过） */
     private void validateDefaultModel(String ref, String expectedType, String label, String uid, String role) {
-        if (ref.isEmpty()) return;
+        if (ref.isEmpty()){ return; }
         // 归属校验：引用他人登记的个人级供应商一律拒绝（该 Key 属于别人）
         modelRegistryService.assertUsable(ref, uid, role);
         if (modelRegistryService.resolveReference(ref) == null) {
@@ -985,38 +985,38 @@ public class OrgService {
 
     private static String normalizeName(String name, String label) {
         String n = name == null ? "" : name.trim();
-        if (n.isEmpty()) throw new BizException(label + "不能为空");
-        if (n.length() > NAME_MAX) throw new BizException(label + "过长（最多 " + NAME_MAX + " 字）");
+        if (n.isEmpty()){ throw new BizException(label + "不能为空"); }
+        if (n.length() > NAME_MAX){ throw new BizException(label + "过长（最多 " + NAME_MAX + " 字）"); }
         return n;
     }
 
     private static String normalizeUid(String uid) {
         String u = uid == null ? "" : uid.trim();
-        if (u.isEmpty()) throw new BizException("登录账号不能为空");
+        if (u.isEmpty()){ throw new BizException("登录账号不能为空"); }
         if (com.wenqu.ai.util.RequestUser.SYSTEM.equalsIgnoreCase(u)) {
             throw new BizException("system 是平台保留标识，不能作为登录账号");
         }
-        if (!u.matches(UID_PATTERN)) throw new BizException("登录账号含非法字符（仅允许字母/数字/_@.-）");
-        if (u.length() > 64) throw new BizException("登录账号过长");
+        if (!u.matches(UID_PATTERN)){ throw new BizException("登录账号含非法字符（仅允许字母/数字/_@.-）"); }
+        if (u.length() > 64){ throw new BizException("登录账号过长"); }
         return u;
     }
 
     /** 角色校验（RBAC）：须为角色表中启用的角色（内置三角色由种子兜底恒存在） */
     private String normalizeRole(String role) {
         String r = (role == null || role.isBlank()) ? "user" : role.trim().toLowerCase();
-        if (!roleService.existsActive(r)) throw new BizException("角色不存在或已停用（请先在权限管理中创建）");
+        if (!roleService.existsActive(r)){ throw new BizException("角色不存在或已停用（请先在权限管理中创建）"); }
         return r;
     }
 
     /** 部门父级校验：存在性 + 环检测（父不能是自己或自己的后代；深度硬上限防脏数据成环） */
     private String validateDeptParent(String parentId, String selfId) {
         String p = trimOrNull(parentId);
-        if (p == null) return null;
-        if (p.equals(selfId)) throw new BizException("父部门不能是自己");
-        if (departmentMapper.selectById(p) == null) throw new BizException("指定的父部门不存在");
+        if (p == null){ return null; }
+        if (p.equals(selfId)){ throw new BizException("父部门不能是自己"); }
+        if (departmentMapper.selectById(p) == null){ throw new BizException("指定的父部门不存在"); }
         String cursor = p;
         for (int i = 0; i < 50 && cursor != null; i++) {
-            if (cursor.equals(selfId)) throw new BizException("父部门不能是其自身的后代（会成环）");
+            if (cursor.equals(selfId)){ throw new BizException("父部门不能是其自身的后代（会成环）"); }
             Department cur = departmentMapper.selectById(cursor);
             cursor = cur == null ? null : cur.getParentId();
         }
@@ -1025,23 +1025,23 @@ public class OrgService {
 
     private void ensureDeptNameUnique(String name, String excludeId) {
         LambdaQueryWrapper<Department> q = new LambdaQueryWrapper<Department>().eq(Department::getName, name);
-        if (excludeId != null) q.ne(Department::getId, excludeId);
+        if (excludeId != null){ q.ne(Department::getId, excludeId); }
         Long c = departmentMapper.selectCount(q);
-        if (c != null && c > 0) throw new BizException("部门名称已存在");
+        if (c != null && c > 0){ throw new BizException("部门名称已存在"); }
     }
 
     /** 昵称全库唯一（仅展示用，不参与登录） */
     private void ensureUsernameUnique(String username, String excludeUid) {
         LambdaQueryWrapper<User> q = new LambdaQueryWrapper<User>().eq(User::getUsername, username);
-        if (excludeUid != null) q.ne(User::getUid, excludeUid);
+        if (excludeUid != null){ q.ne(User::getUid, excludeUid); }
         Long c = userMapper.selectCount(q);
-        if (c != null && c > 0) throw new BizException("昵称已被占用");
+        if (c != null && c > 0){ throw new BizException("昵称已被占用"); }
     }
 
     private void ensureDeptExists(String departmentId) {
         String d = trimOrNull(departmentId);
-        if (d == null) return;
-        if (departmentMapper.selectById(d) == null) throw new BizException("指定部门不存在");
+        if (d == null){ return; }
+        if (departmentMapper.selectById(d) == null){ throw new BizException("指定部门不存在"); }
     }
 
     /** 是否仅剩这一名管理员级账号（多角色口径：持有任一管理员级角色的用户数 ≤1） */
@@ -1050,7 +1050,7 @@ public class OrgService {
     }
 
     private static String trimOrNull(String s) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim();
         return t.isEmpty() ? null : t;
     }

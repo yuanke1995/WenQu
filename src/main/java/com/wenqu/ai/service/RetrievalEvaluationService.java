@@ -78,15 +78,15 @@ public class RetrievalEvaluationService {
         /** 转 ConfigService 线程局部 override map（null 项跳过） */
         public Map<String, String> toOverrides() {
             Map<String, String> m = new LinkedHashMap<>();
-            if (vectorWeight != null) m.put("retrieval.vectorWeight", String.valueOf(vectorWeight));
-            if (keywordWeight != null) m.put("retrieval.keywordWeight", String.valueOf(keywordWeight));
-            if (vecThreshold != null) m.put("retrieval.vecThreshold", String.valueOf(vecThreshold));
-            if (keywordLimit != null) m.put("retrieval.keywordLimit", String.valueOf(keywordLimit));
-            if (topK != null) m.put("retrieval.vectorTopK", String.valueOf(topK));
+            if (vectorWeight != null){ m.put("retrieval.vectorWeight", String.valueOf(vectorWeight)); }
+            if (keywordWeight != null){ m.put("retrieval.keywordWeight", String.valueOf(keywordWeight)); }
+            if (vecThreshold != null){ m.put("retrieval.vecThreshold", String.valueOf(vecThreshold)); }
+            if (keywordLimit != null){ m.put("retrieval.keywordLimit", String.valueOf(keywordLimit)); }
+            if (topK != null){ m.put("retrieval.vectorTopK", String.valueOf(topK)); }
             // rerankEnabled 仅 false=强制关有语义（重排本就是「库绑了模型才重排」，评测组只能关、不能开）
-            if (Boolean.FALSE.equals(rerankEnabled)) m.put("rerank.enabled", "false");
-            if (lowConfidencePolicy != null) m.put("retrieval.lowConfidencePolicy", lowConfidencePolicy);
-            if (top1Floor != null) m.put("retrieval.top1Floor", String.valueOf(top1Floor));
+            if (Boolean.FALSE.equals(rerankEnabled)){ m.put("rerank.enabled", "false"); }
+            if (lowConfidencePolicy != null){ m.put("retrieval.lowConfidencePolicy", lowConfidencePolicy); }
+            if (top1Floor != null){ m.put("retrieval.top1Floor", String.valueOf(top1Floor)); }
             return m;
         }
     }
@@ -191,7 +191,7 @@ public class RetrievalEvaluationService {
     /** 批量查询仍存在的知识块 ID（评估集期望标签的存在性校验，分批避免 IN 列表过大） */
     private Set<String> loadExistingKnowledgeIds(Set<String> ids) {
         Set<String> existing = new HashSet<>();
-        if (ids == null || ids.isEmpty()) return existing;
+        if (ids == null || ids.isEmpty()){ return existing; }
         List<String> all = new ArrayList<>(ids);
         for (int i = 0; i < all.size(); i += 500) {
             List<String> batch = all.subList(i, Math.min(i + 500, all.size()));
@@ -209,7 +209,7 @@ public class RetrievalEvaluationService {
         List<String> ids = new ArrayList<>();
         try {
             JSONArray arr = JSON.parseArray(sourcesJson);
-            if (arr == null) return ids;
+            if (arr == null){ return ids; }
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject o = arr.getJSONObject(i);
                 if (o != null && o.getString("knowledgeId") != null) {
@@ -226,7 +226,7 @@ public class RetrievalEvaluationService {
     public EvalSet load() {
         try {
             com.wenqu.ai.model.RetrievalEvalSet set = catalogService.activeSet(null);
-            if (set == null) return new EvalSet(1, "", List.of(), 0);
+            if (set == null){ return new EvalSet(1, "", List.of(), 0); }
             List<EvalCase> cases = catalogService.casesOf(set.getId(), 1).stream()
                     .filter(c -> c.getNeedsReview() != null && Integer.valueOf(0).equals(c.getNeedsReview()))
                     .map(c -> new EvalCase(c.getId(), c.getQuestion(),
@@ -393,7 +393,7 @@ public class RetrievalEvaluationService {
                                 java.util.Collection<String> scopeKbIds) {
         List<CaseResult> caseResults = new ArrayList<>();
         for (EvalCase c : cases) {
-            if ((cancelled != null && cancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()) break;
+            if ((cancelled != null && cancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()){ break; }
             SearchOutcome outcome = searchHitsWithGate(c.question(), params.mode(), scopeKbIds);
             List<HitInfo> hits = outcome.hits();
             // 弃用断言：命中里出现已弃用文档的知识块 → violation
@@ -404,7 +404,7 @@ public class RetrievalEvaluationService {
             }
             CaseResult result = computeCase(c, hits, outcome.gateKept(), outcome.lowConfidence(), ks);
             caseResults.add(result);
-            if (onCase != null) onCase.accept(result);
+            if (onCase != null){ onCase.accept(result); }
         }
         return new GroupResult(params.name(), params.mode(), params,
                 computeMetrics(cases, caseResults, ks), caseResults,
@@ -453,7 +453,7 @@ public class RetrievalEvaluationService {
             List<String> hitKbIds = candidates.stream().map(HybridRetrievalService.Hit::kbId).toList();
             List<HybridRetrievalService.Hit> ranked = kbRetrievalParams.withRerankModel(
                     null, hitKbIds, () -> rerankService.rank(candidates, query));
-            if (ranked != null) merged = ranked;
+            if (ranked != null){ merged = ranked; }
         } catch (Exception e) {
             log.debug("[Eval] 重排失败回退: {}", e.getMessage());
         }
@@ -487,7 +487,7 @@ public class RetrievalEvaluationService {
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < rows.size(); i++) {
             Message a = rows.get(i);
-            if (!"assistant".equals(a.getRole()) || a.getSources() == null || a.getSources().isBlank()) continue;
+            if (!"assistant".equals(a.getRole()) || a.getSources() == null || a.getSources().isBlank()){ continue; }
             int ui = -1;
             for (int j = i - 1; j >= 0; j--) {
                 if ("user".equals(rows.get(j).getRole())) {
@@ -495,30 +495,30 @@ public class RetrievalEvaluationService {
                     break;
                 }
             }
-            if (ui < 0) continue;
+            if (ui < 0){ continue; }
             Message q = rows.get(ui);
-            if (q.getContent() == null || q.getContent().isBlank()) continue;
+            if (q.getContent() == null || q.getContent().isBlank()){ continue; }
             String question = q.getContent().trim();
-            if (!seen.add(question)) continue;
+            if (!seen.add(question)){ continue; }
             List<String> ids = extractSourceIds(a.getSources());
-            if (ids.isEmpty()) continue;
+            if (ids.isEmpty()){ continue; }
             Set<String> alive = new HashSet<>();
-            for (Knowledge k : knowledgeMapper.selectBatchIds(ids)) alive.add(String.valueOf(k.getId()));
+            for (Knowledge k : knowledgeMapper.selectBatchIds(ids)){ alive.add(String.valueOf(k.getId())); }
             List<String> valid = ids.stream().filter(alive::contains).distinct().toList();
-            if (valid.isEmpty()) continue;
+            if (valid.isEmpty()){ continue; }
             List<Map<String, Object>> prefix = new ArrayList<>();
             for (int j = Math.max(0, ui - 6); j < ui; j++) {
                 Message m = rows.get(j);
-                if (m.getContent() == null || m.getContent().isBlank()) continue;
-                if (!"user".equals(m.getRole()) && !"assistant".equals(m.getRole())) continue;
+                if (m.getContent() == null || m.getContent().isBlank()){ continue; }
+                if (!"user".equals(m.getRole()) && !"assistant".equals(m.getRole())){ continue; }
                 prefix.add(Map.of("role", m.getRole(), "content", m.getContent()));
             }
-            if (prefix.isEmpty()) continue;
+            if (prefix.isEmpty()){ continue; }
             EvalCase c = new EvalCase("fu-" + i, question, valid, "followup");
             cases.add(c);
             prefixes.put(c.id(), prefix);
         }
-        if (cases.size() > cap) cases = new ArrayList<>(cases.subList(cases.size() - cap, cases.size()));
+        if (cases.size() > cap){ cases = new ArrayList<>(cases.subList(cases.size() - cap, cases.size())); }
 
         List<Integer> ks = List.of(5);
         List<CaseResult> baseline = new ArrayList<>();
@@ -568,7 +568,7 @@ public class RetrievalEvaluationService {
             for (int i = 0; i < arr.size(); i++) {
                 var o = arr.getJSONObject(i);
                 String id = o == null ? null : o.getString("knowledgeId");
-                if (id != null && !id.isBlank()) ids.add(id);
+                if (id != null && !id.isBlank()){ ids.add(id); }
             }
         } catch (Exception e) {
             log.debug("[Eval] 引用来源解析失败: {}", e.getMessage());
@@ -588,7 +588,7 @@ public class RetrievalEvaluationService {
             int hit = 0;
             int limit = Math.min(k, hits.size());
             for (int i = 0; i < limit; i++) {
-                if (expected.contains(hits.get(i).knowledgeId())) hit++;
+                if (expected.contains(hits.get(i).knowledgeId())){ hit++; }
             }
             recallAtK.put("recall@" + k, expected.isEmpty() ? 1.0 : (double) hit / expected.size());
         }
@@ -597,7 +597,7 @@ public class RetrievalEvaluationService {
         Map<String, Integer> hitRanks = new LinkedHashMap<>();
         for (int i = 0; i < hits.size(); i++) {
             String kid = hits.get(i).knowledgeId();
-            if (!expected.contains(kid)) continue;
+            if (!expected.contains(kid)){ continue; }
             hitRanks.putIfAbsent(kid, i + 1);
             if (firstRank == 0) {
                 firstRank = i + 1;
@@ -612,14 +612,14 @@ public class RetrievalEvaluationService {
                                                List<Integer> ks) {
         Map<String, Double> metrics = new LinkedHashMap<>();
         Map<String, EvalCase> caseById = new HashMap<>();
-        for (EvalCase c : cases) caseById.put(c.id(), c);
+        for (EvalCase c : cases){ caseById.put(c.id(), c); }
         List<CaseResult> answerable = caseResults.stream()
                 .filter(r -> {
                     EvalCase c = caseById.get(r.id());
                     return c == null || c.answerable();
                 })
                 .toList();
-        if (answerable.isEmpty()) return metrics;
+        if (answerable.isEmpty()){ return metrics; }
         for (int k : ks) {
             double avg = answerable.stream().mapToDouble(c -> c.recallAtK().getOrDefault("recall@" + k, 0.0)).average().orElse(0);
             metrics.put("recall@" + k, round3(avg));
@@ -643,7 +643,7 @@ public class RetrievalEvaluationService {
         try {
             List<AiDocument> deprecated = documentMapper.selectList(new LambdaQueryWrapper<AiDocument>()
                     .eq(AiDocument::getStatus, 1));
-            if (deprecated.isEmpty()) return Set.of();
+            if (deprecated.isEmpty()){ return Set.of(); }
             List<String> docIds = deprecated.stream().map(AiDocument::getId).toList();
             List<Knowledge> ks = knowledgeMapper.selectList(new LambdaQueryWrapper<Knowledge>()
                     .in(Knowledge::getDocId, docIds));
@@ -659,7 +659,7 @@ public class RetrievalEvaluationService {
     }
 
     private String truncate(String s, int max) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.length() <= max ? s : s.substring(0, max);
     }
 
@@ -707,7 +707,7 @@ public class RetrievalEvaluationService {
                         try {
                             Double coverage = judgeCoverage(set.cases().stream()
                                     .filter(EvalCase::answerable).toList());
-                            if (coverage != null) report.put("judgeScore", coverage);
+                            if (coverage != null){ report.put("judgeScore", coverage); }
                         } catch (Exception e) {
                             log.warn("[Eval] 检索充分性评判失败: {}", e.getMessage());
                         }
@@ -716,7 +716,7 @@ public class RetrievalEvaluationService {
                     report.put("deprecatedOk", deprecatedOk == null || Boolean.TRUE.equals(deprecatedOk));
                     // 回放存活校验剔除的失效期望标签数（>0 = 知识库删除/重解析漂移，基线不再可比）
                     report.put("staleExpected", result.staleExpected());
-                    if (!result.timedOutGroups().isEmpty()) report.put("timedOut", result.timedOutGroups());
+                    if (!result.timedOutGroups().isEmpty()){ report.put("timedOut", result.timedOutGroups()); }
 
                     // 与上期对比：同键指标相对变化（%），跌幅超阈值置 decline。
                     // 基线护栏：对比仅在"评估集未变更"时有效——评估集是 generate 从历史问答回放生成的，
@@ -746,7 +746,7 @@ public class RetrievalEvaluationService {
                         List<String> declinedItems = new ArrayList<>();
                         for (Map.Entry<String, Double> e : metrics.entrySet()) {
                             Double base = prevMetrics.get(e.getKey());
-                            if (base == null || base <= 0) continue;
+                            if (base == null || base <= 0){ continue; }
                             double rel = (e.getValue() - base) / base * 100.0;
                             delta.put(e.getKey(), round3(rel));
                             if (rel < -thresholdPct) {
@@ -791,22 +791,22 @@ public class RetrievalEvaluationService {
      * 因此报告里的 runId 需要回填；看板靠它把「变更前那次体检」当作前后对比基线。</p>
      */
     public void stampLastReportRunId(String runId) {
-        if (runId == null || runId.isBlank()) return;
+        if (runId == null || runId.isBlank()){ return; }
         Map<String, Object> report = lastAutoReport();
-        if (report == null) return;
+        if (report == null){ return; }
         report.put("runId", runId);
         configService.putInternal("eval.lastReport", JSON.toJSONString(report));
     }
 
     private static Map<String, Object> castToMap(Object o) {
-        if (!(o instanceof Map<?, ?> m)) return null;
+        if (!(o instanceof Map<?, ?> m)){ return null; }
         Map<String, Object> out = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> e : m.entrySet()) out.put(String.valueOf(e.getKey()), e.getValue());
+        for (Map.Entry<?, ?> e : m.entrySet()){ out.put(String.valueOf(e.getKey()), e.getValue()); }
         return out;
     }
 
     private Map<String, Object> parseReport(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseObject(json);
         } catch (Exception e) {
@@ -816,7 +816,7 @@ public class RetrievalEvaluationService {
 
     @SuppressWarnings("unchecked")
     private Map<String, Double> castMetrics(Object obj) {
-        if (!(obj instanceof Map)) return null;
+        if (!(obj instanceof Map)){ return null; }
         Map<String, Double> out = new LinkedHashMap<>();
         ((Map<String, Object>) obj).forEach((k, v) -> {
             try {
@@ -836,7 +836,7 @@ public class RetrievalEvaluationService {
      * 返回 null 表示无法计算（空集/未配置评判模型/全部失败）。
      */
     public Double judgeCoverage(List<EvalCase> cases) {
-        if (cases.isEmpty()) return null;
+        if (cases.isEmpty()){ return null; }
         int covered = 0;
         int judged = 0;
         int evidenceWindow = Math.max(1, configService.getInt("context.maxContextHits", 8));
@@ -859,7 +859,7 @@ public class RetrievalEvaluationService {
                     HybridRetrievalService.Hit h = hits.get(i);
                     String t = h.title() == null ? "" : h.title();
                     String body = h.content() == null ? "" : h.content();
-                    if (body.length() > 200) body = body.substring(0, 200);
+                    if (body.length() > 200){ body = body.substring(0, 200); }
                     prompt.append("[").append(i + 1).append("] ").append(t).append("：").append(body).append("\n");
                 }
                 String judge = chatClient.prompt()
@@ -873,7 +873,7 @@ public class RetrievalEvaluationService {
                         .content();
                 judged++;
                 boolean coveredThis = judge != null && judge.contains("是") && !judge.contains("否");
-                if (coveredThis) covered++;
+                if (coveredThis){ covered++; }
                 // 诊断日志：judgeScore 只给总数，看不出是哪些问题检索失败。
                 // 逐条落日志，便于直接定位"资料不足以回答"的具体问题（grep '不足以' 即可）
                 log.info("[Eval][Judge] {} | 命中={} | 原始返回={} | 问题={}",
@@ -927,7 +927,7 @@ public class RetrievalEvaluationService {
      * 避免「永远只测前 N 条」。
      */
     public synchronized boolean startAnswerEval(int caseCount, List<String> caseIds) {
-        if (answerRun.get() != null && !answerRun.get().finished) return false;
+        if (answerRun.get() != null && !answerRun.get().finished){ return false; }
         EvalSet set = load();
         if (set.cases().isEmpty()) {
             throw new com.wenqu.ai.common.BizException("评估集没有已确认用例，请先在诊断台完成人工确认");
@@ -942,7 +942,7 @@ public class RetrievalEvaluationService {
         List<EvalCase> answerable = set.cases().stream().filter(EvalCase::answerable).toList();
         List<EvalCase> selected = caseIds == null || caseIds.isEmpty() ? answerable
                 : answerable.stream().filter(c -> caseIds.contains(c.id())).toList();
-        if (selected.isEmpty()) throw new com.wenqu.ai.common.BizException("所选用例不存在或已停用");
+        if (selected.isEmpty()){ throw new com.wenqu.ai.common.BizException("所选用例不存在或已停用"); }
         List<EvalCase> cases = selected.subList(0,
                 Math.min(Math.min(Math.max(1, caseCount), ANSWER_EVAL_MAX_CASES), selected.size()));
         // 触发时刻解析执行身份：检索可见性与生产问答同源（同 run() 的坑——评测线程无登录态，私有库整库消失）
@@ -978,18 +978,18 @@ public class RetrievalEvaluationService {
         List<Object> history = null;
         if (run != null) {
             progress = Map.of("done", run.done.get(), "total", run.total);
-            if (run.finished && run.report != null) report = castToMap(run.report);
+            if (run.finished && run.report != null){ report = castToMap(run.report); }
         }
         if (run == null || run.finished) {
             Map<String, Object> last = parseReport(configService.get("eval.lastAnswerReport"));
-            if (last != null) report = last;
+            if (last != null){ report = last; }
         }
         String historyJson = configService.get("eval.answerHistory");
         if (historyJson != null && !historyJson.isBlank()) {
             try {
                 JSONArray arr = JSON.parseArray(historyJson);
                 history = new ArrayList<>();
-                for (Object o : arr) history.add(o);
+                for (Object o : arr){ history.add(o); }
             } catch (Exception ignored) {
             }
         }
@@ -1047,7 +1047,7 @@ public class RetrievalEvaluationService {
         for (int i = 0; i < Math.min(window, hits.size()); i++) {
             HybridRetrievalService.Hit h = hits.get(i);
             String body = h.content() == null ? "" : h.content();
-            if (body.length() > perBlockChars) body = body.substring(0, perBlockChars) + "…";
+            if (body.length() > perBlockChars){ body = body.substring(0, perBlockChars) + "…"; }
             String title = h.title() == null || h.title().isBlank() ? "资料" + (i + 1) : h.title();
             sb.append(com.wenqu.ai.util.UntrustedContent.envelope(title, body)).append('\n');
         }
@@ -1088,7 +1088,7 @@ public class RetrievalEvaluationService {
                 .call().content();
         int l = judge == null ? -1 : judge.indexOf('{');
         int r = judge == null ? -1 : judge.lastIndexOf('}');
-        if (l < 0 || r <= l) throw new IllegalStateException("评判输出不是 JSON：" + truncate(judge, 80));
+        if (l < 0 || r <= l){ throw new IllegalStateException("评判输出不是 JSON：" + truncate(judge, 80)); }
         JSONObject o = JSON.parseObject(judge.substring(l, r + 1));
         double f = Math.min(100, Math.max(0, o.getIntValue("faithfulness"))) / 100.0;
         double rel = Math.min(100, Math.max(0, o.getIntValue("relevance"))) / 100.0;
@@ -1104,7 +1104,7 @@ public class RetrievalEvaluationService {
             String prev = configService.get("eval.answerHistory");
             if (prev != null && !prev.isBlank()) {
                 com.alibaba.fastjson2.JSONArray arr = JSON.parseArray(prev);
-                if (arr != null) history.addAll(arr);
+                if (arr != null){ history.addAll(arr); }
             }
             JSONObject summary = new JSONObject();
             summary.put("runTime", report.runTime());
@@ -1114,7 +1114,7 @@ public class RetrievalEvaluationService {
             summary.put("answerModel", report.answerModel());
             summary.put("elapsedMs", report.elapsedMs());
             history.add(0, summary);
-            while (history.size() > 30) history.remove(history.size() - 1);
+            while (history.size() > 30){ history.remove(history.size() - 1); }
             configService.putInternal("eval.answerHistory", history.toJSONString());
         } catch (Exception e) {
             log.warn("[Eval] 答案评测报告写盘失败: {}", e.getMessage());

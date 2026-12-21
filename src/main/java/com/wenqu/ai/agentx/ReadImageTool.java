@@ -122,25 +122,25 @@ public final class ReadImageTool extends ToolBase {
     /** 按扩展名 + 魔数判图片类型；不是图片返回 null。 */
     static String mimeOf(String path, byte[] b) {
         if (b != null) {
-            if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return "image/png";
-            if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8) return "image/jpeg";
-            if (b.length >= 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') return "image/gif";
+            if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'){ return "image/png"; }
+            if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8){ return "image/jpeg"; }
+            if (b.length >= 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F'){ return "image/gif"; }
             if (b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
-                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
-            if (b.length >= 2 && b[0] == 'B' && b[1] == 'M') return "image/bmp";
+                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') { return "image/webp"; }
+            if (b.length >= 2 && b[0] == 'B' && b[1] == 'M'){ return "image/bmp"; }
         }
         String lower = path == null ? "" : path.toLowerCase();
-        if (lower.endsWith(".png")) return "image/png";
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-        if (lower.endsWith(".gif")) return "image/gif";
-        if (lower.endsWith(".webp")) return "image/webp";
-        if (lower.endsWith(".bmp")) return "image/bmp";
+        if (lower.endsWith(".png")){ return "image/png"; }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")){ return "image/jpeg"; }
+        if (lower.endsWith(".gif")){ return "image/gif"; }
+        if (lower.endsWith(".webp")){ return "image/webp"; }
+        if (lower.endsWith(".bmp")){ return "image/bmp"; }
         return null;
     }
 
     private static String human(int bytes) {
-        if (bytes < 1024) return bytes + "B";
-        if (bytes < 1024 * 1024) return String.format("%.1fKB", bytes / 1024.0);
+        if (bytes < 1024){ return bytes + "B"; }
+        if (bytes < 1024 * 1024){ return String.format("%.1fKB", bytes / 1024.0); }
         return String.format("%.1fMB", bytes / (1024.0 * 1024.0));
     }
 

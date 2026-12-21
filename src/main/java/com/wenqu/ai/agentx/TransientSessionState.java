@@ -33,7 +33,7 @@ public class TransientSessionState {
     }
 
     public void putPlanOutcome(String sessionKey, String outcome) {
-        if (sessionKey != null) set(PLAN_OUTCOME + sessionKey, outcome == null ? "reject" : outcome);
+        if (sessionKey != null){ set(PLAN_OUTCOME + sessionKey, outcome == null ? "reject" : outcome); }
     }
 
     public String peekPlanOutcome(String sessionKey) {
@@ -42,16 +42,16 @@ public class TransientSessionState {
 
     /** 取走计划裁决并清掉同簇的退回状态（一次裁决只对应一次定格）。 */
     public String takePlanOutcome(String sessionKey) {
-        if (sessionKey == null) return null;
+        if (sessionKey == null){ return null; }
         clearPlanRevision(sessionKey);
         return getAndDelete(PLAN_OUTCOME + sessionKey);
     }
 
     public void planRevising(String sessionKey, boolean revising, String feedback) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         if (revising) {
             set(PLAN_REVISING + sessionKey, "1");
-            if (feedback != null && !feedback.isBlank()) set(PLAN_FEEDBACK + sessionKey, feedback);
+            if (feedback != null && !feedback.isBlank()){ set(PLAN_FEEDBACK + sessionKey, feedback); }
         } else {
             redisUtil.deleteObject(PLAN_REVISING + sessionKey);
         }
@@ -72,7 +72,7 @@ public class TransientSessionState {
     }
 
     public void putCompactRequest(String sessionKey, String instruction) {
-        if (sessionKey != null) set(COMPACT_REQUEST + sessionKey, instruction == null ? "" : instruction.trim());
+        if (sessionKey != null){ set(COMPACT_REQUEST + sessionKey, instruction == null ? "" : instruction.trim()); }
     }
 
     public String takeCompactRequest(String sessionKey) {
@@ -80,7 +80,7 @@ public class TransientSessionState {
     }
 
     public void markRebuildAfterCompact(String sessionKey) {
-        if (sessionKey != null) set(COMPACT_REBUILD + sessionKey, "1");
+        if (sessionKey != null){ set(COMPACT_REBUILD + sessionKey, "1"); }
     }
 
     public boolean consumeRebuildAfterCompact(String sessionKey) {
@@ -89,7 +89,7 @@ public class TransientSessionState {
 
     /** 会话销毁/清理：这一簇键一起删。 */
     public void clear(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         redisUtil.deleteObject(List.of(
                 PLAN_OUTCOME + sessionKey, PLAN_REVISING + sessionKey, PLAN_FEEDBACK + sessionKey,
                 COMPACT_REQUEST + sessionKey, COMPACT_REBUILD + sessionKey));

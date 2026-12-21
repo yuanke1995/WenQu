@@ -50,7 +50,7 @@ public class AgentxEventTranslator {
         // 事件幂等闸：同一轮可能有两条跟随路径（原跟随循环 + ensureFollowing 补位）各自从 Session Log
         // 读事件喂进来，重投的那份若照收，正文就会被整段记录/重发两遍。
         // 框架事件自带轮内单调 seq，这里按「本轮已见 seq」跳过重投件：谁先到谁处理，后到的直接丢。
-        if (!recording.firstDelivery(event.seq())) return;
+        if (!recording.firstDelivery(event.seq())){ return; }
         Map<String, Object> data = event.data() == null ? Map.of() : event.data();
         switch (event.type()) {
             case "model/chunk" -> onModelChunk(data, channel, turnId, recording);
@@ -81,7 +81,7 @@ public class AgentxEventTranslator {
         AgentxTurnRecording.PreparingTick tick = recording.noteToolUseDelta(
                 str(block.get("name")), str(block.get("id")), str(block.get("content")),
                 System.currentTimeMillis());
-        if (tick == null) return;
+        if (tick == null){ return; }
         try {
             AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
                     toolCardBuilder.toolCard(recording.uid, tick.name(), "start", 0L, tick.startedAtMs(), 0L,
@@ -96,8 +96,8 @@ public class AgentxEventTranslator {
 
     /** 模型按需读取技能正文：记用量 + 发 skill_hit 帧（同轮多次读取各记一笔，前端按 name 合并芯片）。 */
     void noteSkillToolRead(AgentxTurnRecording recording, RunChannel channel, Object input) {
-        if (!SKILL_READ_TOOLS.contains(recording.lastToolName)) return;
-        if (!(input instanceof Map<?, ?> in)) return;
+        if (!SKILL_READ_TOOLS.contains(recording.lastToolName)){ return; }
+        if (!(input instanceof Map<?, ?> in)){ return; }
         String name = null;
         for (String key : new String[]{"skillId", "skill_id", "skill_name", "skillName", "name"}) {
             Object v = in.get(key);
@@ -106,17 +106,17 @@ public class AgentxEventTranslator {
                 break;
             }
         }
-        if (name == null) return;
+        if (name == null){ return; }
         // 模型传的是框架 skillId（{技能名}_{source}，source 是技能根目录或 workspace 标记）：
         // 命中帧与统计都截回裸名，与点名那一路（emitPickedSkillHits）同口径，否则界面按带路径的
         // id 反查技能正文会查无此条。
         int cut = name.lastIndexOf("_/");
-        if (cut > 0) name = name.substring(0, cut);
+        if (cut > 0){ name = name.substring(0, cut); }
         else {
             int us = name.lastIndexOf('_');
-            if (us > 0) name = name.substring(0, us);
+            if (us > 0){ name = name.substring(0, us); }
         }
-        if (name.isEmpty()) return;
+        if (name.isEmpty()){ return; }
         skillStatsStore.recordRead(recording.uid, name, channel.sessionId());
         try {
             channel.emit(RunEventType.SKILL_HIT, com.alibaba.fastjson2.JSON.toJSONString(
@@ -134,9 +134,9 @@ public class AgentxEventTranslator {
                 // SUMMARY / ARTIFACTS / NEXT STEPS」）被当成用户正文发 TOKEN 帧并落库，
                 // 其 thinking 块同时把本轮思考撑爆 TEXT 列 → 整条消息落库失败。只透传
                 // 主推理（REASONING）；SUMMARY 的账另有去处（记忆文件/压缩摘要消息），不进聊天流。
-                if (!"REASONING".equals(String.valueOf(data.get("purpose")))) return;
-                if (!(data.get("chunk") instanceof Map<?, ?> chunk)) return;
-                if (!(chunk.get("content") instanceof List<?> blocks)) return;
+                if (!"REASONING".equals(String.valueOf(data.get("purpose")))){ return; }
+                if (!(data.get("chunk") instanceof Map<?, ?> chunk)){ return; }
+                if (!(chunk.get("content") instanceof List<?> blocks)){ return; }
                 // 收尾聚合帧拦截：框架在流末会再发一条携带 finishReason 的
                 // 「聚合后段」帧——正文在 ~2 万字处被一分为二，delta 流已完整覆盖全文，聚合帧只重发后段；
                 // 照收等于尾部整段重投 + 接缝错位。识别规则：
@@ -144,7 +144,7 @@ public class AgentxEventTranslator {
                 // （空正文/真正的续写）不受影响。
                 boolean aggregateTail = chunk.get("finishReason") != null;
                 for (Object block : blocks) {
-                    if (!(block instanceof Map<?, ?> b)) continue;
+                    if (!(block instanceof Map<?, ?> b)){ continue; }
                     if ("thinking".equals(b.get("type"))) {
                         String thinkingDelta = str(b.get("thinking"));
                         // 聚合帧同样会重发思考的尾段：正文有上面那道去重闸，思考没有，尾段就会在
@@ -168,14 +168,14 @@ public class AgentxEventTranslator {
                         // 同一个 delta 里可能同时有过程与正文：必须按原文先后下发（processFirst），
                         // 否则「过程独白紧跟正文」被拆到正文后面，过程块就劈成两段。
                         boolean processFirst = parsed.processFirst();
-                        if (processFirst) AgentxEmitUtil.emitProcess(channel, recording, parsed.process());
+                        if (processFirst){ AgentxEmitUtil.emitProcess(channel, recording, parsed.process()); }
                         if (!parsed.text().isEmpty()) {
                             recording.answer(parsed.text());
                             AgentxEmitUtil.emit(channel, RunEventType.TOKEN, parsed.text());
                         }
                         // 过程独白（<process> 标签内）按增量实时下发 PROCESS：正文走 TOKEN，
                         // 过程另走一条通道，前端 onProcess 累积成「执行过程」灰字块。收尾帧在 finish() 里补齐。
-                        if (!processFirst) AgentxEmitUtil.emitProcess(channel, recording, parsed.process());
+                        if (!processFirst){ AgentxEmitUtil.emitProcess(channel, recording, parsed.process()); }
                     } else if ("tool_use".equals(b.get("type"))) {
                         // 入参还在流式生成：先把「这一步在跑」发给前端（见 PREPARING_MIN_CHARS 那段说明）。
                         // 真正的 tool/requested 随后到达时，前端把同名早产卡升级成正式卡，不会再推第二张。
@@ -207,12 +207,12 @@ public class AgentxEventTranslator {
                 if (requestedInput instanceof Map<?, ?> in) {
                     if ("search_knowledge".equals(recording.lastToolName)) {
                         Object q = in.get("query");
-                        if (q != null && !String.valueOf(q).isBlank()) recording.searchQueries.add(String.valueOf(q).trim());
+                        if (q != null && !String.valueOf(q).isBlank()){ recording.searchQueries.add(String.valueOf(q).trim()); }
                     }
                     // 计划正文只出现在 plan_write 的 content 入参里（plan_exit 只有一句 summary）
                     if ("plan_write".equals(recording.lastToolName)) {
                         String content = str(in.get("content")).trim();
-                        if (!content.isEmpty()) recording.planMarkdown = content;
+                        if (!content.isEmpty()){ recording.planMarkdown = content; }
                     }
                 }
                 long beganAt = recording.markToolStart(callKey);
@@ -230,11 +230,11 @@ public class AgentxEventTranslator {
                 // 兜底收摊：没有配上的 tool/requested 时（从游标中途接流）也别让早产进度帧继续发
                 recording.clearPreparing();
                 String name = toolNameOf(data.get("message"));
-                if (name.isBlank()) name = recording.lastToolName;
+                if (name.isBlank()){ name = recording.lastToolName; }
                 // 入参与耗时都按这一次调用取回：读共用那份就是「甲张卡的入参是乙次调用的参数」
                 String callKey = AgentxTurnRecording.toolCallKey(toolCallIdOf(data), name);
                 String args = recording.toolInputByKey.remove(callKey);
-                if (args == null) args = recording.lastToolInput;   // 配不上对应的 requested（如从游标中途接流）才沿用
+                if (args == null){ args = recording.lastToolInput; }// 配不上对应的 requested（如从游标中途接流）才沿用// 配不上对应的 requested（如从游标中途接流）才沿用
                 // 失败定性分三路，一条口径「有没有真的拿到结果」：
                 // ① 本轮有基建故障上报（run_code 沙盒没通这类）→ error，优先于一切；
                 // ② 结果带 executionDetails（execute 一类）→ 只看退出码：拿到码=业务结果
@@ -294,7 +294,7 @@ public class AgentxEventTranslator {
                 // 两个事件都认：inbox 的提交路由不同（有的后端只把 run/* 写进主日志），
                 // drain 自身按「有没有活轮 + 有没有排队项」幂等，重复唤醒不会重发。
                 com.wenqu.ai.agent.chat.SteerQueueHooks hooks = steerQueueHooks.get();
-                if (hooks != null) hooks.drain(channel.sessionId());
+                if (hooks != null){ hooks.drain(channel.sessionId()); }
     }
 
     /** translate 的 case "inbox/applied" 分支。 */
@@ -307,17 +307,17 @@ public class AgentxEventTranslator {
                 if (data.get("commandIds") instanceof List<?> ids) {
                     for (Object id : ids) {
                         String receiptId = String.valueOf(id);
-                        if (!recording.markSteerApplied(receiptId)) continue;   // 补读会重读同一条
+                        if (!recording.markSteerApplied(receiptId)){ continue; }// 补读会重读同一条// 补读会重读同一条
                         com.wenqu.ai.agent.chat.SteerQueueHooks queueHooks = steerQueueHooks.get();
-                        if (queueHooks != null) queueHooks.applied(channel.sessionId(), receiptId);
+                        if (queueHooks != null){ queueHooks.applied(channel.sessionId(), receiptId); }
                         com.wenqu.ai.agent.chat.SteerReceipts.SteerAck ack =
                                 AgentxPlanSteerUtil.steerAckOf(turnId, receiptId);
-                        if (ack == null) continue;
+                        if (ack == null){ continue; }
                         recording.steer(ack.text(), ack.messageId(), ack.images(), ack.attachments());
                         Map<String, Object> frame = new java.util.LinkedHashMap<>();
                         frame.put("text", ack.text());
                         frame.put("messageId", ack.messageId() == null ? "" : ack.messageId());
-                        if (ack.images() != null && !ack.images().isEmpty()) frame.put("images", ack.images());
+                        if (ack.images() != null && !ack.images().isEmpty()){ frame.put("images", ack.images()); }
                         if (ack.attachments() != null && !ack.attachments().isEmpty()) {
                             frame.put("attachments", ack.attachments());
                         }
@@ -333,7 +333,7 @@ public class AgentxEventTranslator {
                 // 框架载荷是 {compactionId, status=completed|failed|cancelled}，缺键按 failed 处理。
                 String status = str(data.get("status"));
                 boolean done = "completed".equalsIgnoreCase(status);
-                if (done) recording.compactedThisTurn = true;
+                if (done){ recording.compactedThisTurn = true; }
                 Map<String, Object> frame = new java.util.LinkedHashMap<>();
                 frame.put("phase", "end");
                 frame.put("status", done ? "completed" : (status.isBlank() ? "failed" : status));

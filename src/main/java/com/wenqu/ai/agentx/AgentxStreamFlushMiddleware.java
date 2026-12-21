@@ -58,12 +58,12 @@ public final class AgentxStreamFlushMiddleware implements MiddlewareBase {
         return next.apply(input).doOnNext(event -> {
             long now = System.currentTimeMillis();
             long prev = lastFlushAt.get();
-            if (now - prev < MIN_INTERVAL_MS) return;
+            if (now - prev < MIN_INTERVAL_MS){ return; }
             // CAS 取时间戳：并发事件只放一个过去，节流口径不因抢跑而失真
-            if (!lastFlushAt.compareAndSet(prev, now)) return;
+            if (!lastFlushAt.compareAndSet(prev, now)){ return; }
             // 一次落盘在跑就不再进第二次：flushNow 每次都先 renew 写者租约（一整轮 head.json CAS），
             // 堆叠起来是白做的写
-            if (!inFlight.compareAndSet(false, true)) return;
+            if (!inFlight.compareAndSet(false, true)){ return; }
             try {
                 recorder.flushNow();
             } catch (RuntimeException e) {

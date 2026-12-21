@@ -56,7 +56,7 @@ public class AgentxTurnPersister {
             persistCompactionSummary(c.cmd);
         }
         c.lastRetrieved = turnUsage.retrievedJson(c.cmd, c.pool, c.recording);
-        if (c.lastRetrieved != null) c.channel.emit(RunEventType.RETRIEVED, c.lastRetrieved);
+        if (c.lastRetrieved != null){ c.channel.emit(RunEventType.RETRIEVED, c.lastRetrieved); }
         c.artifactItems = artifactService.settleArtifacts(c.cmd.getSessionId());
         if (goalService.goalTurnAborted(c.turnId) && !c.artifactItems.isEmpty()) {
             log.info("[GOAL] 目标轮已被叫停，丢弃本轮产物交付: session={} turn={} count={}",
@@ -148,7 +148,7 @@ public class AgentxTurnPersister {
 
     private String buildDonePayload(AgentxTurnDraft c, String assistantMessageId) {
         List<Map<String, Object>> pendingSteers = c.awaiting ? null : AgentxPlanSteerUtil.unsentSteers(c.turnId, c.recording);
-        if (pendingSteers != null && pendingSteers.isEmpty()) pendingSteers = null;
+        if (pendingSteers != null && pendingSteers.isEmpty()){ pendingSteers = null; }
         return TurnDonePayload.toJson(TurnDonePayload.Input.builder()
                 .finalContent(c.body)
                 .messageId(assistantMessageId)
@@ -179,7 +179,7 @@ public class AgentxTurnPersister {
 
     private void closeMemberLive(AgentxTurnDraft c) {
         com.wenqu.ai.agentx.team.TeamMemberLiveFeed feed = memberLiveFeed.get();
-        if (feed == null || c.cmd.getSessionId() == null || c.cmd.getSessionId().isBlank()) return;
+        if (feed == null || c.cmd.getSessionId() == null || c.cmd.getSessionId().isBlank()){ return; }
         try {
             feed.finish(c.cmd.getSessionId(), "这一轮已结束");
         } catch (RuntimeException e) {

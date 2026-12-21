@@ -33,18 +33,18 @@ public final class WorkflowNodeConfig {
 
     public static boolean cfgBool(WorkflowDsl.Node n, String key, boolean dft) {
         Object v = n.getConfig() == null ? null : n.getConfig().get(key);
-        if (v == null) return dft;
-        if (v instanceof Boolean b) return b;
+        if (v == null){ return dft; }
+        if (v instanceof Boolean b){ return b; }
         String s = String.valueOf(v).trim().toLowerCase();
         return "true".equals(s) || "1".equals(s);
     }
 
     public static Collection<String> kbIdsOf(WorkflowDsl.Node n) {
         Object v = n.getConfig() == null ? null : n.getConfig().get("kbIds");
-        if (!(v instanceof List<?> list) || list.isEmpty()) return null;
+        if (!(v instanceof List<?> list) || list.isEmpty()){ return null; }
         List<String> ids = new ArrayList<>();
         for (Object o : list) {
-            if (o != null && !String.valueOf(o).isBlank()) ids.add(String.valueOf(o).trim());
+            if (o != null && !String.valueOf(o).isBlank()){ ids.add(String.valueOf(o).trim()); }
         }
         return ids.isEmpty() ? null : ids;
     }

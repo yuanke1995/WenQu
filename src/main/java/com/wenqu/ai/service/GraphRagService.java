@@ -137,13 +137,13 @@ public class GraphRagService {
 
     /** 实体归一：去所有空白 + 全角转半角 + 小写。中文实体同一写法的常见变体都收敛到这一个键 */
     public static String normalize(String name) {
-        if (name == null) return "";
+        if (name == null){ return ""; }
         StringBuilder sb = new StringBuilder(name.length());
         for (char c : name.toCharArray()) {
-            if (Character.isWhitespace(c)) continue;
-            if (c >= 'Ａ' && c <= 'Ｚ') c = (char) (c - 'Ａ' + 'A');         // 全角大写 → 半角
-            else if (c >= 'ａ' && c <= 'ｚ') c = (char) (c - 'ａ' + 'a');     // 全角小写 → 半角
-            else if (c >= '０' && c <= '９') c = (char) (c - '０' + '0');     // 全角数字 → 半角
+            if (Character.isWhitespace(c)){ continue; }
+            if (c >= 'Ａ' && c <= 'Ｚ'){ c = (char) (c - 'Ａ' + 'A'); }// 全角大写 → 半角// 全角大写 → 半角
+            else if (c >= 'ａ' && c <= 'ｚ'){ c = (char) (c - 'ａ' + 'a'); }// 全角小写 → 半角// 全角小写 → 半角
+            else if (c >= '０' && c <= '９'){ c = (char) (c - '０' + '0'); }// 全角数字 → 半角// 全角数字 → 半角
             sb.append(Character.toLowerCase(c));
         }
         return sb.toString();
@@ -157,9 +157,9 @@ public class GraphRagService {
     public void onDocParsed(String docId, String uid, String role) {
         try {
             AiDocument doc = docMapper.selectById(docId);
-            if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()) return;
+            if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()){ return; }
             KnowledgeBase kb = kbMapper.selectById(doc.getKbId());
-            if (kb == null || !isGraphOn(kb)) return;
+            if (kb == null || !isGraphOn(kb)){ return; }
             ThreadPoolManager.execute(() -> {
                 try {
                     extractDoc(docId, doc.getKbId(), uid, role);
@@ -175,8 +175,8 @@ public class GraphRagService {
     /** 手动构建（存量回溯）：整库逐文档串行抽取，进度内存可查；重复触发 fail-loud */
     public GraphBuildVo build(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
-        if (kb == null) throw new BizException(404, "知识库不存在");
-        if (!isGraphOn(kb)) throw new BizException("请先开启该知识库的 GraphRAG 开关");
+        if (kb == null){ throw new BizException(404, "知识库不存在"); }
+        if (!isGraphOn(kb)){ throw new BizException("请先开启该知识库的 GraphRAG 开关"); }
         BuildProgress progress = buildProgress.get(kbId);
         if (progress != null && progress.running) {
             throw new BizException("该库的图谱构建正在进行中（" + progress.done.get() + "/" + progress.total + "），请等它跑完");
@@ -224,8 +224,8 @@ public class GraphRagService {
      */
     public GraphRebuildTypesVo rebuildTypes(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
-        if (kb == null) throw new BizException(404, "知识库不存在");
-        if (!isGraphOn(kb)) throw new BizException("请先开启该知识库的 GraphRAG 开关");
+        if (kb == null){ throw new BizException(404, "知识库不存在"); }
+        if (!isGraphOn(kb)){ throw new BizException("请先开启该知识库的 GraphRAG 开关"); }
         BuildProgress progress = buildProgress.get(kbId);
         if (progress != null && progress.running) {
             throw new BizException("该库的图谱构建正在进行中，请等它跑完");
@@ -266,7 +266,7 @@ public class GraphRagService {
         for (GraphTriple t : pg.getRecords()) {
             entityIds.add(t.getSubjectId());
             entityIds.add(t.getObjectId());
-            if (t.getDocId() != null) docIds.add(t.getDocId());
+            if (t.getDocId() != null){ docIds.add(t.getDocId()); }
         }
         Map<String, String> names = new HashMap<>();
         if (!entityIds.isEmpty()) {
@@ -319,7 +319,7 @@ public class GraphRagService {
                     .collect(Collectors.toMap(GraphEntity::getId, e -> e));
             for (String id : topIds) {
                 GraphEntity e = ents.get(id);
-                if (e == null) continue;   // 三元组残留但实体行已被清（清图非事务边界）：跳过
+                if (e == null){ continue; }// 三元组残留但实体行已被清（清图非事务边界）：跳过// 三元组残留但实体行已被清（清图非事务边界）：跳过
                 nodes.add(new GraphViewNodeVo(
                         e.getId(),
                         e.getName(),
@@ -362,8 +362,8 @@ public class GraphRagService {
         for (GraphTriple t : ts) {
             otherIds.add(t.getSubjectId());
             otherIds.add(t.getObjectId());
-            if (t.getDocId() != null) docIds.add(t.getDocId());
-            if (t.getChunkId() != null) chunkIds.add(t.getChunkId());
+            if (t.getDocId() != null){ docIds.add(t.getDocId()); }
+            if (t.getChunkId() != null){ chunkIds.add(t.getChunkId()); }
         }
         Map<String, String> names = new HashMap<>();
         if (!otherIds.isEmpty()) {
@@ -484,7 +484,7 @@ public class GraphRagService {
     public List<GraphSearchHitVo> search(String kbId, String q) {
         requireKb(kbId);
         String query = q == null ? "" : q.trim();
-        if (query.isEmpty()) return List.of();
+        if (query.isEmpty()){ return List.of(); }
         List<GraphEntity> hits = entityMapper.selectList(new LambdaQueryWrapper<GraphEntity>()
                 .eq(GraphEntity::getKbId, kbId)
                 .and(w -> w.like(GraphEntity::getName, query).or().like(GraphEntity::getNameNorm, query))
@@ -504,11 +504,11 @@ public class GraphRagService {
      */
     public GraphChunkVo chunk(String kbId, String chunkId) {
         requireKb(kbId);
-        if (chunkId == null || chunkId.isBlank()) throw new BizException(404, "知识块不存在");
+        if (chunkId == null || chunkId.isBlank()){ throw new BizException(404, "知识块不存在"); }
         Knowledge k = knowledgeMapper.selectById(chunkId);
-        if (k == null) throw new BizException(404, "知识块不存在");
+        if (k == null){ throw new BizException(404, "知识块不存在"); }
         AiDocument doc = k.getDocId() == null ? null : docMapper.selectById(k.getDocId());
-        if (doc == null || !kbId.equals(doc.getKbId())) throw new BizException(404, "知识块不存在");
+        if (doc == null || !kbId.equals(doc.getKbId())){ throw new BizException(404, "知识块不存在"); }
         String content = k.getContent() == null ? "" : k.getContent();
         int max = Math.max(500, configService.getInt(ConfigKeys.GRAPHRAG_CHUNK_VIEW_MAX_CHARS, 4000));
         boolean truncated = content.length() > max;
@@ -524,19 +524,19 @@ public class GraphRagService {
     }
 
     private void requireKb(String kbId) {
-        if (kbMapper.selectById(kbId) == null) throw new BizException(404, "知识库不存在");
+        if (kbMapper.selectById(kbId) == null){ throw new BizException(404, "知识库不存在"); }
     }
 
     private GraphEntity requireEntity(String kbId, String entityId) {
         GraphEntity e = entityId == null ? null : entityMapper.selectById(entityId);
-        if (e == null || !kbId.equals(e.getKbId())) throw new BizException(404, "实体不存在");
+        if (e == null || !kbId.equals(e.getKbId())){ throw new BizException(404, "实体不存在"); }
         return e;
     }
 
     /** 实体别名 JSON → 列表（解析失败/为空返回空列表；展示封顶 8 条，与写入上限一致） */
     private List<String> parseAliases(GraphEntity e) {
         try {
-            if (e.getAliases() == null || e.getAliases().isBlank()) return List.of();
+            if (e.getAliases() == null || e.getAliases().isBlank()){ return List.of(); }
             List<String> list = JSON.parseArray(e.getAliases(), String.class);
             return list == null ? List.of() : list.stream().limit(8).toList();
         } catch (Exception ignored) {
@@ -548,9 +548,9 @@ public class GraphRagService {
     @Transactional(rollbackFor = Exception.class)
     public GraphClearVo clear(String kbId) {
         KnowledgeBase kb = kbMapper.selectById(kbId);
-        if (kb == null) throw new BizException(404, "知识库不存在");
+        if (kb == null){ throw new BizException(404, "知识库不存在"); }
         BuildProgress p = buildProgress.get(kbId);
-        if (p != null && p.running) throw new BizException("构建进行中，请等它跑完或稍后再清");
+        if (p != null && p.running){ throw new BizException("构建进行中，请等它跑完或稍后再清"); }
         int t = tripleMapper.delete(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getKbId, kbId));
         int e = entityMapper.delete(new LambdaQueryWrapper<GraphEntity>().eq(GraphEntity::getKbId, kbId));
         int x = extractMapper.delete(new LambdaQueryWrapper<GraphExtract>()
@@ -632,7 +632,7 @@ public class GraphRagService {
         for (int i = 0; i < batch.size(); i++) {
             Knowledge c = batch.get(i);
             String content = c.getContent() == null ? "" : c.getContent();
-            if (content.length() > 1200) content = content.substring(0, 1200);
+            if (content.length() > 1200){ content = content.substring(0, 1200); }
             prompt.append("【片段 ").append(i + 1).append("】标题：").append(c.getTitle() == null ? "" : c.getTitle())
                     .append("\n").append(content).append("\n\n");
         }
@@ -657,16 +657,16 @@ public class GraphRagService {
         if (ok) {
             List<RawTriple> raw = parseTriples(answer, batch.size(), maxPerChunk);
             for (RawTriple t : raw) {
-                if (t.chunkIndex < 1 || t.chunkIndex > batch.size()) continue;
+                if (t.chunkIndex < 1 || t.chunkIndex > batch.size()){ continue; }
                 Knowledge src = batch.get(t.chunkIndex - 1);
-                if (saveTriple(kbId, src, t)) triples++;
+                if (saveTriple(kbId, src, t)){ triples++; }
             }
         }
         // 账本：每块一行（uk_chunk；变更块先删后写）
         for (Knowledge c : batch) {
             GraphExtract prev = extractMapper.selectOne(new LambdaQueryWrapper<GraphExtract>()
                     .eq(GraphExtract::getChunkId, c.getId()).last("LIMIT 1"));
-            if (prev != null) extractMapper.deleteById(prev.getId());
+            if (prev != null){ extractMapper.deleteById(prev.getId()); }
             GraphExtract rec = new GraphExtract();
             rec.setId(UUID.randomUUID().toString());
             rec.setDocId(c.getDocId());
@@ -694,18 +694,18 @@ public class GraphRagService {
     /** 模型可能给近义类型（组织/公司/法律/系统…）：收敛到 8 个标准类，判断不了归「其他」 */
     static String canonicalType(String raw) {
         String t = str(raw);
-        if (t.isEmpty()) return "其他";
-        if (ENTITY_TYPES.contains(t)) return t;
-        if (t.contains("人") || t.contains("角色")) return "人物";
+        if (t.isEmpty()){ return "其他"; }
+        if (ENTITY_TYPES.contains(t)){ return t; }
+        if (t.contains("人") || t.contains("角色")){ return "人物"; }
         if (t.contains("机构") || t.contains("组织") || t.contains("公司") || t.contains("单位")
-                || t.contains("部门") || t.contains("团体")) return "机构";
-        if (t.contains("法") || t.contains("条例") || t.contains("条款") || t.contains("制度")) return "法规";
+                || t.contains("部门") || t.contains("团体")) { return "机构"; }
+        if (t.contains("法") || t.contains("条例") || t.contains("条款") || t.contains("制度")){ return "法规"; }
         if (t.contains("产品") || t.contains("系统") || t.contains("软件") || t.contains("功能")
-                || t.contains("组件") || t.contains("模块")) return "产品";
+                || t.contains("组件") || t.contains("模块")) { return "产品"; }
         if (t.contains("地点") || t.contains("地区") || t.contains("城市") || t.contains("国家")
-                || t.contains("地址")) return "地点";
-        if (t.contains("时间") || t.contains("日期") || t.contains("年份")) return "时间";
-        if (t.contains("概念") || t.contains("术语") || t.contains("指标") || t.contains("属性")) return "概念";
+                || t.contains("地址")) { return "地点"; }
+        if (t.contains("时间") || t.contains("日期") || t.contains("年份")){ return "时间"; }
+        if (t.contains("概念") || t.contains("术语") || t.contains("指标") || t.contains("属性")){ return "概念"; }
         return "其他";
     }
 
@@ -715,25 +715,25 @@ public class GraphRagService {
      */
     public static List<RawTriple> parseTriples(String answer, int batchCount, int maxPerChunk) {
         List<RawTriple> out = new ArrayList<>();
-        if (answer == null || answer.isBlank()) return out;
+        if (answer == null || answer.isBlank()){ return out; }
         String text = answer.trim();
         int start = text.indexOf('[');
         int end = text.lastIndexOf(']');
-        if (start < 0 || end <= start) return out;
+        if (start < 0 || end <= start){ return out; }
         try {
             List<Map<String, Object>> arr = JSON.parseArray(text.substring(start, end + 1), (Class<Map<String, Object>>) (Class) Map.class);
-            if (arr == null) return out;
+            if (arr == null){ return out; }
             Map<Integer, Integer> perChunk = new HashMap<>();
             for (Map<String, Object> m : arr) {
-                if (m == null) continue;
+                if (m == null){ continue; }
                 int chunkIndex = m.get("chunk") instanceof Number n ? n.intValue() : 1;
                 String s = str(m.get("s"));
                 String p = str(m.get("p"));
                 String o = str(m.get("o"));
-                if (s.isEmpty() || p.isEmpty() || o.isEmpty()) continue;
-                if (s.length() > MAX_ENTITY_CHARS || o.length() > MAX_ENTITY_CHARS || p.length() > MAX_PREDICATE_CHARS) continue;
+                if (s.isEmpty() || p.isEmpty() || o.isEmpty()){ continue; }
+                if (s.length() > MAX_ENTITY_CHARS || o.length() > MAX_ENTITY_CHARS || p.length() > MAX_PREDICATE_CHARS){ continue; }
                 int used = perChunk.merge(chunkIndex, 1, Integer::sum);
-                if (used > maxPerChunk) continue;   // 每块配额：超出的直接丢（成本闸）
+                if (used > maxPerChunk){ continue; }// 每块配额：超出的直接丢（成本闸）// 每块配额：超出的直接丢（成本闸）
                 out.add(new RawTriple(chunkIndex, s, canonicalType(str(m.get("st"))),
                         p, o, canonicalType(str(m.get("ot")))));
             }
@@ -774,13 +774,13 @@ public class GraphRagService {
     /** 实体 upsert：归一命中复用（mention+1，新写法进 aliases），否则新建；类型可补全但不被泛化覆盖 */
     private GraphEntity upsertEntity(String kbId, String rawName, String rawType) {
         String norm = normalize(rawName);
-        if (norm.isEmpty()) throw new BizException("实体归一后为空");
+        if (norm.isEmpty()){ throw new BizException("实体归一后为空"); }
         String type = canonicalType(rawType);
         GraphEntity existing = entityMapper.selectOne(new LambdaQueryWrapper<GraphEntity>()
                 .eq(GraphEntity::getKbId, kbId).eq(GraphEntity::getNameNorm, norm).last("LIMIT 1"));
         if (existing != null) {
             existing.setMentionCount((existing.getMentionCount() == null ? 0 : existing.getMentionCount()) + 1);
-            if (!existing.getName().equals(rawName)) appendAlias(existing, rawName);
+            if (!existing.getName().equals(rawName)){ appendAlias(existing, rawName); }
             // 存量实体可能没有类型：后续抽取给出明确类型时补上；已有明确类型不被「其他」覆盖
             String oldType = existing.getType();
             if ((oldType == null || oldType.isBlank() || "其他".equals(oldType)) && !"其他".equals(type)) {
@@ -813,7 +813,7 @@ public class GraphRagService {
                     ? new ArrayList<>() : new ArrayList<>(JSON.parseArray(e.getAliases(), String.class));
             String trimmed = alias.length() > 64 ? alias.substring(0, 64) : alias;
             if (!aliases.contains(trimmed)) {
-                if (aliases.size() >= 8) aliases.remove(0);   // 别名数量上限，防无限膨胀
+                if (aliases.size() >= 8){ aliases.remove(0); }// 别名数量上限，防无限膨胀// 别名数量上限，防无限膨胀
                 aliases.add(trimmed);
                 String json = JSON.toJSONString(aliases);
                 e.setAliases(json.length() > 1000 ? json.substring(0, 1000) : json);
@@ -826,7 +826,7 @@ public class GraphRagService {
     public void onDocDeleted(String docId) {
         int t = tripleMapper.delete(new LambdaQueryWrapper<GraphTriple>().eq(GraphTriple::getDocId, docId));
         int x = extractMapper.delete(new LambdaQueryWrapper<GraphExtract>().eq(GraphExtract::getDocId, docId));
-        if (t + x > 0) log.info("[GRAPH] 文档 {} 图谱数据已清理：三元组 {} / 抽取记录 {}", docId, t, x);
+        if (t + x > 0){ log.info("[GRAPH] 文档 {} 图谱数据已清理：三元组 {} / 抽取记录 {}", docId, t, x); }
     }
 
     // ==================================================================================================
@@ -855,11 +855,11 @@ public class GraphRagService {
                                                    HybridRetrievalService.RetrievalDiag diag,
                                                    RetrievalFilter filter) {
         RetrievalFilter f = filter == null ? RetrievalFilter.NONE : filter;
-        if (hits == null || hits.isEmpty()) return hits;
+        if (hits == null || hits.isEmpty()){ return hits; }
         // 开启了 GraphRAG 的库（与本次检索范围求交）
         List<KnowledgeBase> graphKbs = kbMapper.selectList(new LambdaQueryWrapper<KnowledgeBase>()
                 .eq(KnowledgeBase::getGraphEnabled, 1));
-        if (graphKbs.isEmpty()) return hits;
+        if (graphKbs.isEmpty()){ return hits; }
         Set<String> scope = graphKbs.stream().map(KnowledgeBase::getId).collect(Collectors.toSet());
         if (kbIds != null && !kbIds.isEmpty()) {
             scope.retainAll(kbIds);
@@ -869,15 +869,15 @@ public class GraphRagService {
         // 私有库会经三元组扩进本轮上下文。判定与主检索同一来源（ResourceVisibilityService）；
         // 查不了就放弃本轮扩展（fail-closed，宁少扩不越权），无请求身份的线程按 SYSTEM 判定同口径。
         Set<String> visibleKbIds = visibleKbIdsOf();
-        if (visibleKbIds == null) return hits;
+        if (visibleKbIds == null){ return hits; }
         scope.retainAll(visibleKbIds);
-        if (scope.isEmpty()) return hits;
+        if (scope.isEmpty()){ return hits; }
         // 库级图扩展上限（全局槽位已退役 2026-11-14）：多库轮取参与库最大值，与召回量两键同口径；
         // 未配/非法值回落内置默认，显式 0=不扩展
         int expandTopK = graphKbs.stream().filter(kb -> scope.contains(kb.getId()))
                 .mapToInt(kb -> {
                     String v = KbParamCodec.parse(kb.getQueryParams()).get(KbParamCodec.GRAPH_EXPAND_TOP_K);
-                    if (v == null) return ConfigDefaults.GRAPH_EXPAND_TOP_K;
+                    if (v == null){ return ConfigDefaults.GRAPH_EXPAND_TOP_K; }
                     try {
                         return Math.max(0, Integer.parseInt(v));
                     } catch (NumberFormatException e) {
@@ -886,7 +886,7 @@ public class GraphRagService {
                 })
                 .max()
                 .orElse(ConfigDefaults.GRAPH_EXPAND_TOP_K);
-        if (expandTopK == 0) return hits;
+        if (expandTopK == 0){ return hits; }
 
         Set<String> existingKIds = hits.stream().map(HybridRetrievalService.Hit::knowledgeId)
                 .filter(BlankCheck::nonBlank).collect(Collectors.toSet());
@@ -904,8 +904,8 @@ public class GraphRagService {
                     .last("LIMIT 300"));
             int matched = 0;
             for (GraphEntity e : candidates) {
-                if (matched >= 3) break;   // 每个命中块最多触发 3 个实体（防长文本海量匹配）
-                if (e.getName() == null || e.getName().length() < 2) continue;
+                if (matched >= 3){ break; }// 每个命中块最多触发 3 个实体（防长文本海量匹配）// 每个命中块最多触发 3 个实体（防长文本海量匹配）
+                if (e.getName() == null || e.getName().length() < 2){ continue; }
                 if ((content.contains(e.getName()) || title.contains(e.getName()))
                         && score > triggerEntityScore.getOrDefault(e.getId(), 0.0)) {
                     triggerEntityScore.put(e.getId(), score);
@@ -913,14 +913,14 @@ public class GraphRagService {
                 }
             }
         }
-        if (triggerEntityScore.isEmpty()) return hits;
+        if (triggerEntityScore.isEmpty()){ return hits; }
         // 一跳三元组
         List<GraphTriple> triples = tripleMapper.selectList(new LambdaQueryWrapper<GraphTriple>()
                 .in(GraphTriple::getKbId, scope)
                 .and(qw -> qw.in(GraphTriple::getSubjectId, triggerEntityScore.keySet())
                         .or().in(GraphTriple::getObjectId, triggerEntityScore.keySet()))
                 .last("LIMIT 100"));
-        if (triples.isEmpty()) return hits;
+        if (triples.isEmpty()){ return hits; }
         // 三元组 → 源块（真实块），按「两端实体触发分最高值 × 0.9」衰减，去重、封顶
         List<GraphTriple> picked = triples.stream()
                 .sorted((a, b) -> Double.compare(
@@ -943,32 +943,32 @@ public class GraphRagService {
                         .collect(Collectors.toMap(Knowledge::getId, k -> k, (a, b) -> a));
         Map<String, String> allowedDocKb = allowedDocKbOf(chunkById.values(), f);
         for (GraphTriple t : picked) {
-            if (added.size() >= expandTopK) break;
-            if (t.getChunkId() == null || existingKIds.contains(t.getChunkId()) || added.containsKey(t.getChunkId())) continue;
+            if (added.size() >= expandTopK){ break; }
+            if (t.getChunkId() == null || existingKIds.contains(t.getChunkId()) || added.containsKey(t.getChunkId())){ continue; }
             Knowledge chunk = chunkById.get(t.getChunkId());
-            if (chunk == null || (chunk.getStatus() != null && chunk.getStatus() == 1)) continue;
-            if (t.getKbId() != null && !scope.contains(t.getKbId())) continue;
+            if (chunk == null || (chunk.getStatus() != null && chunk.getStatus() == 1)){ continue; }
+            if (t.getKbId() != null && !scope.contains(t.getKbId())){ continue; }
             String docId = chunk.getDocId() == null ? "" : String.valueOf(chunk.getDocId()).trim();
-            if (!docId.isEmpty() && !allowedDocKb.containsKey(docId)) continue;
+            if (!docId.isEmpty() && !allowedDocKb.containsKey(docId)){ continue; }
             double origin = Math.max(triggerEntityScore.getOrDefault(t.getSubjectId(), 0.0),
                     triggerEntityScore.getOrDefault(t.getObjectId(), 0.0));
-            if (origin <= 0) continue;
+            if (origin <= 0){ continue; }
             double score = origin * 0.9;
             List<String> images = List.of();
             try {
-                if (chunk.getImages() != null && !chunk.getImages().isBlank()) images = JSON.parseArray(chunk.getImages(), String.class);
+                if (chunk.getImages() != null && !chunk.getImages().isBlank()){ images = JSON.parseArray(chunk.getImages(), String.class); }
             } catch (Exception ignored) {
             }
             // 归属库回填：分域门/重排收敛/引用展示都按命中块 kbId 取参数，缺失会被当成“无库归属”回落内置默认。
             // 以文档当前所属库为准（文档移动后图谱数据随迁，但文档行才是归属真源）；取不到再退三元组所属库。
             String chunkKbId = docId.isEmpty() ? null : allowedDocKb.get(docId);
-            if (chunkKbId == null || chunkKbId.isBlank()) chunkKbId = t.getKbId();
+            if (chunkKbId == null || chunkKbId.isBlank()){ chunkKbId = t.getKbId(); }
             added.put(chunk.getId(), new HybridRetrievalService.Hit(
                     chunk.getId(), chunk.getDocId(), chunk.getTitle(), chunk.getContent(), images,
                     score, chunk.getChunkIndex(), chunk.getTitlePath(), null, chunkKbId));
         }
-        if (added.isEmpty()) return hits;
-        if (diag != null) diag.addGraphExpanded(added.size());
+        if (added.isEmpty()){ return hits; }
+        if (diag != null){ diag.addGraphExpanded(added.size()); }
         List<HybridRetrievalService.Hit> out = new ArrayList<>(hits);
         out.addAll(added.values());
         out.sort((a, b) -> Double.compare(b.score(), a.score()));
@@ -1015,7 +1015,7 @@ public class GraphRagService {
                 .filter(id -> id != null && !String.valueOf(id).isBlank())
                 .map(String::valueOf)
                 .collect(Collectors.toSet());
-        if (docIds.isEmpty()) return Map.of();
+        if (docIds.isEmpty()){ return Map.of(); }
         try {
             ResourceVisibilityService.Principal p = new ResourceVisibilityService.Principal(
                     com.wenqu.ai.util.RequestUser.uid(), com.wenqu.ai.util.RequestUser.departmentId(),
@@ -1023,9 +1023,9 @@ public class GraphRagService {
             Map<String, String> allowed = new HashMap<>();
             for (AiDocument d : docMapper.selectList(new LambdaQueryWrapper<AiDocument>()
                     .in(AiDocument::getId, docIds))) {
-                if (d.getStatus() == null || d.getStatus() != 0) continue;
-                if (d.getDeleted() != null && d.getDeleted() != 0) continue;
-                if (!f.accepts(d, d.getKbId())) continue;
+                if (d.getStatus() == null || d.getStatus() != 0){ continue; }
+                if (d.getDeleted() != null && d.getDeleted() != 0){ continue; }
+                if (!f.accepts(d, d.getKbId())){ continue; }
                 allowed.put(String.valueOf(d.getId()), d.getKbId());
             }
             return allowed;

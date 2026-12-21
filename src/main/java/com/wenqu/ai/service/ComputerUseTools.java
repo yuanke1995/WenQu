@@ -43,11 +43,11 @@ public class ComputerUseTools {
 
     /** 该用户当前在线的执行器 id（没有= null）。 */
     public String onlineExecutor(String uid) {
-        if (uid == null || uid.isBlank()) return null;
+        if (uid == null || uid.isBlank()){ return null; }
         try {
             for (Map<String, Object> row : executorService.list(uid)) {
                 String id = String.valueOf(row.get("id"));
-                if (executorRegistry.online(id)) return id;
+                if (executorRegistry.online(id)){ return id; }
             }
         } catch (RuntimeException e) {
             log.debug("[CUA] 列执行器失败 uid={}: {}", uid, e.getMessage());
@@ -67,7 +67,7 @@ public class ComputerUseTools {
     public String cuaOpenApp(
             @ToolParam(description = "应用名（如 Safari / 备忘录 / 微信）") String app,
             ToolContext ctx) {
-        if (app == null || app.isBlank()) return "缺少应用名。";
+        if (app == null || app.isBlank()){ return "缺少应用名。"; }
         return call(ctx, "openApp", Map.of("app", app.trim()));
     }
 
@@ -76,7 +76,7 @@ public class ComputerUseTools {
     public String cuaListWindows(
             @ToolParam(description = "应用名（如 Safari）") String app,
             ToolContext ctx) {
-        if (app == null || app.isBlank()) return "缺少应用名。";
+        if (app == null || app.isBlank()){ return "缺少应用名。"; }
         return call(ctx, "listWindows", Map.of("app", app.trim()));
     }
 
@@ -87,8 +87,8 @@ public class ComputerUseTools {
             @ToolParam(description = "窗口 id（cuaListWindows 返回）；省略=该应用最前面的窗口", required = false) Integer windowId,
             ToolContext ctx) {
         Map<String, Object> args = new LinkedHashMap<>();
-        if (app != null && !app.isBlank()) args.put("app", app.trim());
-        if (windowId != null) args.put("windowId", windowId);
+        if (app != null && !app.isBlank()){ args.put("app", app.trim()); }
+        if (windowId != null){ args.put("windowId", windowId); }
         return call(ctx, "screenshot", args);
     }
 
@@ -101,12 +101,12 @@ public class ComputerUseTools {
             @ToolParam(description = "点击前先激活的应用名", required = false) String app,
             @ToolParam(description = "点击次数：1=单击（默认），2=双击", required = false) Integer clickCount,
             ToolContext ctx) {
-        if (x == null || y == null) return "缺少点击坐标 (x,y)。";
+        if (x == null || y == null){ return "缺少点击坐标 (x,y)。"; }
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("x", x);
         args.put("y", y);
-        if (app != null && !app.isBlank()) args.put("app", app.trim());
-        if (clickCount != null) args.put("clickCount", clickCount);
+        if (app != null && !app.isBlank()){ args.put("app", app.trim()); }
+        if (clickCount != null){ args.put("clickCount", clickCount); }
         return call(ctx, "click", args);
     }
 
@@ -116,10 +116,10 @@ public class ComputerUseTools {
             @ToolParam(description = "要输入的文字") String text,
             @ToolParam(description = "输入前先激活的应用名", required = false) String app,
             ToolContext ctx) {
-        if (text == null || text.isEmpty()) return "缺少要输入的文字。";
+        if (text == null || text.isEmpty()){ return "缺少要输入的文字。"; }
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("text", text);
-        if (app != null && !app.isBlank()) args.put("app", app.trim());
+        if (app != null && !app.isBlank()){ args.put("app", app.trim()); }
         return call(ctx, "type", args);
     }
 
@@ -131,11 +131,11 @@ public class ComputerUseTools {
             @ToolParam(description = "修饰键，逗号分隔：cmd,ctrl,alt,shift", required = false) String modifiers,
             @ToolParam(description = "按键前先激活的应用名", required = false) String app,
             ToolContext ctx) {
-        if (key == null || key.isBlank()) return "缺少按键。";
+        if (key == null || key.isBlank()){ return "缺少按键。"; }
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("key", key.trim());
-        if (modifiers != null && !modifiers.isBlank()) args.put("modifiers", modifiers.trim());
-        if (app != null && !app.isBlank()) args.put("app", app.trim());
+        if (modifiers != null && !modifiers.isBlank()){ args.put("modifiers", modifiers.trim()); }
+        if (app != null && !app.isBlank()){ args.put("app", app.trim()); }
         return call(ctx, "key", args);
     }
 
@@ -150,10 +150,10 @@ public class ComputerUseTools {
         try {
             ExecutorRegistry.Result r = executorRegistry.call(executorId, "cua",
                     Map.of("action", action, "args", args == null ? Map.of() : args), CALL_TIMEOUT_MS);
-            if (!r.ok()) return "桌面操作失败[" + r.code() + "]：" + r.message();
+            if (!r.ok()){ return "桌面操作失败[" + r.code() + "]：" + r.message(); }
             deliverScreenshot(ctx, action, r.data());
             Object text = r.data() == null ? null : r.data().get("text");
-            if (text != null) return String.valueOf(text);
+            if (text != null){ return String.valueOf(text); }
             return JSON.toJSONString(r.data() == null ? Map.of() : r.data());
         } catch (RuntimeException e) {
             log.warn("[CUA] 调用执行器失败 uid={} action={}: {}", uid, action, e.toString());
@@ -163,10 +163,10 @@ public class ComputerUseTools {
 
     /** 截图若带回了 base64，就登记成产物并推卡片，让用户直接看到画面；失败不影响工具结果。 */
     private void deliverScreenshot(ToolContext ctx, String action, Map<String, Object> data) {
-        if (!"screenshot".equals(action) || data == null) return;
+        if (!"screenshot".equals(action) || data == null){ return; }
         Object b64 = data.get("base64");
         String sid = ctx == null ? null : str(ctx.getContext().get(PresentArtifactTool.CTX_SESSION_ID));
-        if (b64 == null || sid == null || sid.isBlank()) return;
+        if (b64 == null || sid == null || sid.isBlank()){ return; }
         try {
             byte[] bytes = java.util.Base64.getDecoder().decode(String.valueOf(b64));
             Map<String, Object> info = artifactService.writeBytes(sid,

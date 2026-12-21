@@ -166,7 +166,7 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
     public Flux<AgentEvent> onActing(Agent agent, RuntimeContext ctx, ActingInput input,
                                      Function<ActingInput, Flux<AgentEvent>> next) {
         List<ToolUseBlock> calls = input == null ? null : input.toolCalls();
-        if (calls == null || calls.isEmpty()) return next.apply(input);
+        if (calls == null || calls.isEmpty()){ return next.apply(input); }
 
         ExecutionPolicy policy = policySupplier == null ? null : policySupplier.get();
         if (policy == null) {
@@ -227,14 +227,14 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
             }
             return Flux.fromIterable(events);
         });
-        if (allowed.isEmpty()) return deniedFlux;
+        if (allowed.isEmpty()){ return deniedFlux; }
         return deniedFlux.concatWith(next.apply(new ActingInput(allowed)));
     }
 
     /** 入参序列化：与手写侧同口径（工具卡要落库，刷新后据此重建）。 */
     private static String argsOf(ToolUseBlock call) {
         java.util.Map<String, Object> input = call.getInput();
-        if (input == null || input.isEmpty()) return null;
+        if (input == null || input.isEmpty()){ return null; }
         try {
             return com.alibaba.fastjson2.JSON.toJSONString(input);
         } catch (RuntimeException e) {
@@ -258,20 +258,20 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
      * 这里再列一份名单就是第三套口径，而它漏一个名字就把检索工具判成写操作。
      */
     boolean permits(ExecutionPolicy policy, Agent agent, String toolName) {
-        if (toolName == null || toolName.isBlank()) return true;
+        if (toolName == null || toolName.isBlank()){ return true; }
         if (completionCheck) {
             // 检查轮只做核对：只读类 + goal_submit/goal_note。业务工具的 policy.denies 仍然生效。
             return (COMPLETION_CHECK_EXTRA.contains(toolName) || readOnly(agent, toolName))
                     && !policy.denies(toolName);
         }
-        if (denyMemoryWrites && "memory_save".equals(toolName)) return false;
-        if (policy.denies(toolName)) return false;
+        if (denyMemoryWrites && "memory_save".equals(toolName)){ return false; }
+        if (policy.denies(toolName)){ return false; }
         // 游客授权名单内的 MCP 工具按「发布者预批」放行（口径与装配期 guestPreapproved 一致）；
         // 名单外的 MCP 工具照旧落进下面的只读判据（对 MCP 恒为拒绝）
         if (!guestMcpAllow.isEmpty() && com.wenqu.ai.agent.tool.ToolFamily.looksLikeMcpTool(toolName)) {
             return true;
         }
-        if (policy.sandboxMode() == SandboxMode.READ_ONLY) return readOnly(agent, toolName);
+        if (policy.sandboxMode() == SandboxMode.READ_ONLY){ return readOnly(agent, toolName); }
         return true;
     }
 
@@ -280,9 +280,9 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
      * 两者的出路不同，混用一条模板会让界面出现「沙盒目录可写却只许读」这种自相矛盾的读数。
      */
     private String denyMessage(ExecutionPolicy policy, String toolName) {
-        if (completionCheck) return String.format(DENY_COMPLETION_CHECK, toolName);
-        if (policy.denies(toolName)) return String.format(DENY_DENYLIST, toolName);
-        if ("memory_save".equals(toolName)) return denyMemoryWrites ? DENY_MEMORY_WRITE : DENY_MEMORY_READONLY;
+        if (completionCheck){ return String.format(DENY_COMPLETION_CHECK, toolName); }
+        if (policy.denies(toolName)){ return String.format(DENY_DENYLIST, toolName); }
+        if ("memory_save".equals(toolName)){ return denyMemoryWrites ? DENY_MEMORY_WRITE : DENY_MEMORY_READONLY; }
         return String.format(DENY_TEMPLATE, policy.sandboxMode().label(), toolName);
     }
 
@@ -299,8 +299,8 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
     private void hideFromToolSurface(Agent agent, AgentState state, String toolName) {
         try {
             io.agentscope.core.tool.Toolkit toolkit = agent == null ? null : agent.getToolkit();
-            if (toolkit == null || state == null || toolName == null || toolName.isBlank()) return;
-            if (toolkit.getTool(toolName) == null) return;
+            if (toolkit == null || state == null || toolName == null || toolName.isBlank()){ return; }
+            if (toolkit.getTool(toolName) == null){ return; }
             if (toolkit.getToolGroup(toolName) == null) {
                 toolkit.createToolGroup(toolName, "wenqu:" + toolName, true,
                         io.agentscope.core.tool.ToolGroupScope.EXTERNAL);
@@ -328,7 +328,7 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
         // MCP 工具的只读位是远端服务器自己报的（框架读 MCP 注解的 readOnlyHint 填进来）：
         // 一句 readOnlyHint=true 就能同时绕过只读档与「执行前确认」，那是别人填写的安全声明，
         // 不能当问渠的判据用。问渠对这一族的口径一直是「能不能用由档位说，免检由不了它自己说」。
-        if (tool instanceof io.agentscope.core.tool.ToolBase base && base.isMcp()) return false;
+        if (tool instanceof io.agentscope.core.tool.ToolBase base && base.isMcp()){ return false; }
         return tool.isReadOnly();
     }
 }

@@ -71,8 +71,8 @@ public class ProviderReferenceReplaceService {
      */
     public ProviderReplaceResultVo replace(String providerId, String targetProviderId, String uid) {
         Provider target = registry.providerById(targetProviderId);
-        if (target == null) return error("目标供应商不存在（可能已被删除）");
-        if (targetProviderId.equals(providerId)) return error("目标与来源是同一供应商，无需替换");
+        if (target == null){ return error("目标供应商不存在（可能已被删除）"); }
+        if (targetProviderId.equals(providerId)){ return error("目标与来源是同一供应商，无需替换"); }
         String prefix = providerId + "/";
 
         List<ProviderReplaceItemVo> replaced = new ArrayList<>();
@@ -110,7 +110,7 @@ public class ProviderReferenceReplaceService {
             String oldRef = kb.getEmbeddingRef();
             if (usesPrefix(oldRef, prefix)) {
                 String nr = mapRef(oldRef, target);
-                if (nr == null) fail(failed, "知识库向量模型", kb.getName(), target);
+                if (nr == null){ fail(failed, "知识库向量模型", kb.getName(), target); }
                 else { upd.set(KnowledgeBase::getEmbeddingRef, nr);
                 ok(replaced, "kbEmbedding", kb.getName(), nr);
                 touched = true;
@@ -119,7 +119,7 @@ public class ProviderReferenceReplaceService {
             oldRef = kb.getGraphModelRef();
             if (usesPrefix(oldRef, prefix)) {
                 String nr = mapRef(oldRef, target);
-                if (nr == null) fail(failed, "知识库图谱模型", kb.getName(), target);
+                if (nr == null){ fail(failed, "知识库图谱模型", kb.getName(), target); }
                 else { upd.set(KnowledgeBase::getGraphModelRef, nr);
                 ok(replaced, "kbGraph", kb.getName(), nr);
                 touched = true;
@@ -128,7 +128,7 @@ public class ProviderReferenceReplaceService {
             JSONObject qp = parse(kb.getQueryParams());
             if (qp != null && usesPrefix(qp.getString("rerank.model"), prefix)) {
                 String nr = mapRef(qp.getString("rerank.model"), target);
-                if (nr == null) fail(failed, "知识库重排模型", kb.getName(), target);
+                if (nr == null){ fail(failed, "知识库重排模型", kb.getName(), target); }
                 else {
                     qp.getJSONObject("rerank").put("model", nr);
                     upd.set(KnowledgeBase::getQueryParams, qp.toJSONString());
@@ -140,9 +140,9 @@ public class ProviderReferenceReplaceService {
             if (pp != null) {
                 for (String slot : new String[]{"visionRef", "ocrRef"}) {
                     String v = pp.getString(slot);
-                    if (!usesPrefix(v, prefix)) continue;
+                    if (!usesPrefix(v, prefix)){ continue; }
                     String nr = mapRef(v, target);
-                    if (nr == null) fail(failed, "知识库图片理解模型", kb.getName() + "·" + slot, target);
+                    if (nr == null){ fail(failed, "知识库图片理解模型", kb.getName() + "·" + slot, target); }
                     else {
                         pp.put(slot, nr);
                         upd.set(KnowledgeBase::getParseParams, pp.toJSONString());
@@ -151,7 +151,7 @@ public class ProviderReferenceReplaceService {
                     }
                 }
             }
-            if (touched) kbMapper.update(null, upd);
+            if (touched){ kbMapper.update(null, upd); }
         }
     }
 
@@ -202,7 +202,7 @@ public class ProviderReferenceReplaceService {
             String pub = w.getPublishedDsl();
             boolean dslHit = dsl != null && dsl.contains("\"" + prefix);
             boolean pubHit = pub != null && pub.contains("\"" + prefix);
-            if (!dslHit && !pubHit) continue;
+            if (!dslHit && !pubHit){ continue; }
             List<String> names = distinctRefs(pat, dslHit ? dsl : "", pubHit ? pub : "");
             boolean any = false, anyFail = false;
             LambdaUpdateWrapper<Workflow> upd = new LambdaUpdateWrapper<Workflow>().eq(Workflow::getId, w.getId());
@@ -211,17 +211,17 @@ public class ProviderReferenceReplaceService {
                 if (nr == null) { anyFail = true;
                 continue;
                 }
-                if (dslHit) dsl = dsl.replace("\"" + oldRef + "\"", "\"" + nr + "\"");
-                if (pubHit) pub = pub.replace("\"" + oldRef + "\"", "\"" + nr + "\"");
+                if (dslHit){ dsl = dsl.replace("\"" + oldRef + "\"", "\"" + nr + "\""); }
+                if (pubHit){ pub = pub.replace("\"" + oldRef + "\"", "\"" + nr + "\""); }
                 any = true;
                 ok(replaced, "workflow", w.getName() + "·" + modelIdOf(oldRef), nr);
             }
             if (any) {
-                if (dslHit) upd.set(Workflow::getDsl, dsl);
-                if (pubHit) upd.set(Workflow::getPublishedDsl, pub);
+                if (dslHit){ upd.set(Workflow::getDsl, dsl); }
+                if (pubHit){ upd.set(Workflow::getPublishedDsl, pub); }
                 workflowMapper.update(null, upd);
             }
-            if (anyFail) fail(failed, "工作流节点", w.getName(), target);
+            if (anyFail){ fail(failed, "工作流节点", w.getName(), target); }
         }
     }
 
@@ -267,7 +267,7 @@ public class ProviderReferenceReplaceService {
      */
     private String mapRef(String oldRef, Provider target) {
         String modelId = modelIdOf(oldRef);
-        if (modelId == null || modelId.isBlank()) return null;
+        if (modelId == null || modelId.isBlank()){ return null; }
         for (ModelInfo mi : registry.modelsOf(target.getId())) {
             if (mi.getModelId().equals(modelId) && !Integer.valueOf(0).equals(mi.getEnabled())) {
                 return target.getId() + "/" + modelId;
@@ -277,7 +277,7 @@ public class ProviderReferenceReplaceService {
     }
 
     private static String modelIdOf(String ref) {
-        if (ref == null) return null;
+        if (ref == null){ return null; }
         int i = ref.indexOf('/');
         return i < 0 || i == ref.length() - 1 ? null : ref.substring(i + 1);
     }
@@ -293,14 +293,14 @@ public class ProviderReferenceReplaceService {
             Matcher m = pat.matcher(src);
             while (m.find()) {
                 String full = m.group(0).substring(1, m.group(0).length() - 1);
-                if (!out.contains(full)) out.add(full);
+                if (!out.contains(full)){ out.add(full); }
             }
         }
         return out;
     }
 
     private static JSONObject parse(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseObject(json);
         } catch (Exception e) {

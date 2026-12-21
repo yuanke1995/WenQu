@@ -79,9 +79,9 @@ public class TodoService {
         Object fn = toolContext == null ? null : toolContext.getContext().get(CTX_TODO);
         Object state = toolContext == null ? null
                 : toolContext.getContext().get(com.wenqu.ai.agentx.SpringAiToolAdapter.CTX_AGENT_STATE);
-        if (!(sid instanceof String sessionId) || sessionId.isBlank()) return "错误：无法定位当前会话";
-        if (!(fn instanceof WriteFn write)) return "错误：本轮未启用任务清单";
-        if (todos == null || todos.isEmpty()) return "错误：清单为空。要收尾请把每一项显式标为 done 后整表传回。";
+        if (!(sid instanceof String sessionId) || sessionId.isBlank()){ return "错误：无法定位当前会话"; }
+        if (!(fn instanceof WriteFn write)){ return "错误：本轮未启用任务清单"; }
+        if (todos == null || todos.isEmpty()){ return "错误：清单为空。要收尾请把每一项显式标为 done 后整表传回。"; }
         return write.write(todos, state instanceof io.agentscope.core.state.AgentState s ? s : null);
     }
 
@@ -95,9 +95,9 @@ public class TodoService {
         List<String> notes = new ArrayList<>();
         boolean doingTaken = false;
         for (TodoItem it : raw) {
-            if (it == null) continue;
+            if (it == null){ continue; }
             String content = it.content() == null ? "" : it.content().strip();
-            if (content.isEmpty()) continue;
+            if (content.isEmpty()){ continue; }
             if (content.length() > MAX_ITEM_CHARS) {
                 content = content.substring(0, MAX_ITEM_CHARS) + "…";
                 notes.add("有条目过长，已截断（清单条目请写一句话）");
@@ -122,7 +122,7 @@ public class TodoService {
             }
             items.add(new TodoItem(content, status));
         }
-        if (items.isEmpty()) notes.add("清单为空，未更新");
+        if (items.isEmpty()){ notes.add("清单为空，未更新"); }
         return new Normalized(items, notes);
     }
 
@@ -164,7 +164,7 @@ public class TodoService {
         StringBuilder sb = new StringBuilder();
         sb.append("任务清单已更新（共 ").append(n.items().size()).append(" 项：完成 ")
                 .append(done).append("、进行中 ").append(doing);
-        if (failed > 0) sb.append("、失败 ").append(failed);
+        if (failed > 0){ sb.append("、失败 ").append(failed); }
         sb.append("、待办 ")
                 .append(n.items().size() - done - doing - failed).append("）。\n");
         for (TodoItem i : n.items()) {

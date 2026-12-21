@@ -31,24 +31,24 @@ public class ToolMountVisibilityService {
 
     /** mount 期重新取智能体：平台固定 id 兜底、停用拒绝、游客沿用 token 授权。 */
     public Agent agentForMount(String agentId, String userId, boolean guest) {
-        if (agentId == null || agentId.isBlank()) return null;
+        if (agentId == null || agentId.isBlank()){ return null; }
         Agent a = agentMapper.selectById(agentId);
-        if (a == null && PlatformAgentLookup.isShared(agentId)) a = platformAgentLookup.find(agentId);
-        if (a == null) return null;
+        if (a == null && PlatformAgentLookup.isShared(agentId)){ a = platformAgentLookup.find(agentId); }
+        if (a == null){ return null; }
         // 切读：能力列（workflowTools/httpTools 等）以绑定表为准，否则 mount 会拿到旧配置
-        if (bindingService != null && bindingService.isBindingRead()) bindingService.applyTo(a);
-        if (AgentService.isDisabled(a)) return null;
-        if (guest) return a;   // token 即授权，见 AgentShareService.resolveGuest
+        if (bindingService != null && bindingService.isBindingRead()){ bindingService.applyTo(a); }
+        if (AgentService.isDisabled(a)){ return null; }
+        if (guest){ return a; }// token 即授权，见 AgentShareService.resolveGuest// token 即授权，见 AgentShareService.resolveGuest
         if (Integer.valueOf(1).equals(a.getIsBuiltin())
                 || AgentService.isPlatformPreset(a)
-                || AgentService.isPlatformSharedAgent(a)) return a;
+                || AgentService.isPlatformSharedAgent(a)) { return a; }
         return visibility.canRead(principalOf(userId), a.getCreatedBy()) ? a : null;
     }
 
     /** 工作流工具引用的运行期可读判据：共享 READ 通过，严格 owner 相等不通过。 */
     public boolean canReadWorkflow(String userId, Workflow workflow) {
-        if (workflow == null) return false;
-        if (workflow.getUid() == null || workflow.getUid().isBlank()) return true; // 历史无归属行按可用处理
+        if (workflow == null){ return false; }
+        if (workflow.getUid() == null || workflow.getUid().isBlank()){ return true; }// 历史无归属行按可用处理// 历史无归属行按可用处理
         return visibility.canRead(principalOf(userId), workflow.getUid());
     }
 

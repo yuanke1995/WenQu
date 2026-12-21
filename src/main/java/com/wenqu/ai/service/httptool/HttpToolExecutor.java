@@ -76,12 +76,12 @@ public final class HttpToolExecutor {
                     auth.value());
         }
         for (HttpToolModels.HttpParam p : op.getParams()) {
-            if (!"header".equals(p.getIn())) continue;
+            if (!"header".equals(p.getIn())){ continue; }
             Object v = a.get(p.getName());
-            if (v != null) headers.put(p.getName(), String.valueOf(v));
+            if (v != null){ headers.put(p.getName(), String.valueOf(v)); }
         }
         boolean hasBody = op.isHasBody() && a.get("body") != null;
-        if (hasBody) headers.put("Content-Type", "application/json");
+        if (hasBody){ headers.put("Content-Type", "application/json"); }
         for (Map.Entry<String, String> h : headers.entrySet()) {
             String name = h.getKey();
             if (name.equalsIgnoreCase("host") || name.equalsIgnoreCase("content-length")
@@ -112,7 +112,7 @@ public final class HttpToolExecutor {
     private static String buildUrl(String baseUrl, String path,
                                    List<HttpToolModels.HttpParam> params, Map<String, Object> args) {
         String base = baseUrl == null ? "" : baseUrl.trim();
-        if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        if (base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
         String p = path;
         List<String> query = new ArrayList<>();
         for (HttpToolModels.HttpParam param : params) {
@@ -130,7 +130,7 @@ public final class HttpToolExecutor {
             throw new HttpToolException("路径模板里还有未提供的参数：" + p);
         }
         StringBuilder url = new StringBuilder(base).append(p);
-        if (!query.isEmpty()) url.append(base.contains("?") ? '&' : '?').append(String.join("&", query));
+        if (!query.isEmpty()){ url.append(base.contains("?") ? '&' : '?').append(String.join("&", query)); }
         return url.toString();
     }
 

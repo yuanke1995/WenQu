@@ -52,11 +52,11 @@ final class SearchHttp {
     }
 
     private static void applyHeaders(HttpRequest.Builder b, Map<String, String> headers) {
-        if (headers == null) return;
+        if (headers == null){ return; }
         for (Map.Entry<String, String> e : headers.entrySet()) {
-            if (e.getKey() == null || e.getValue() == null) continue;
+            if (e.getKey() == null || e.getValue() == null){ continue; }
             // Content-Type 已由 post 设置，跳过避免重复头导致的部分网关 400
-            if ("Content-Type".equalsIgnoreCase(e.getKey())) continue;
+            if ("Content-Type".equalsIgnoreCase(e.getKey())){ continue; }
             b.header(e.getKey(), e.getValue());
         }
     }

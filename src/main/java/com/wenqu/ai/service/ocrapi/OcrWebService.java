@@ -21,7 +21,7 @@ public class OcrWebService {
 
     public ResultJson<OcrHealthVo> health() {
         String current = configService.get("parse.ocrEngine");
-        if (current == null || current.isBlank()) current = "none";
+        if (current == null || current.isBlank()){ current = "none"; }
 
         List<OcrEngineHealthVo> list = new ArrayList<>();
         for (OcrEngine engine : engines) {

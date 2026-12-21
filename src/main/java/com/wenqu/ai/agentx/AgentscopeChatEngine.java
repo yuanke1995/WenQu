@@ -498,7 +498,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     @jakarta.annotation.PostConstruct
     void registerMemoryConfigHotReload() {
         configService.addChangeListener(changed -> {
-            if (changed == null || changed.isEmpty()) return;
+            if (changed == null || changed.isEmpty()){ return; }
             if (changed.stream().anyMatch(k -> k.startsWith("memory."))) {
                 sessions.markAllConfigStale();
                 log.info("[agentx] 记忆配置已变更 {}，活跃会话下一轮重建实例", changed);
@@ -518,7 +518,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         AgentxChatPrologue.Prologue prologue = chatPrologue.begin(cmd, channel, this::failLoud);
         RunChannel turnChannel = prologue.channel();
         String ref = prologue.ref();
-        if (ref == null) return;
+        if (ref == null){ return; }
         ModelRegistryService.ModelRoute route = prologue.route();
         ExecutionPolicy policy = prologue.policy();
         WenquSourcePool pool = tools.newPool(cmd, turnChannel.emitter());
@@ -543,7 +543,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
 
         // 问题先落库（必须早于 sessions.open，否则中途停止/刷新时会话被当成空会话隐藏）
         AgentxTurnPrelude.Result prelude = turnPrelude.prepare(cmd, channel, turnId, userImgUrls);
-        if (prelude.stopped()) return;
+        if (prelude.stopped()){ return; }
         String userMessageId = prelude.userMessageId();
 
         AgentxTurnSlotBinder.Bound bound = slotBinder.bind(cmd, turnChannel, pool, policy, ref, turnId,
@@ -792,8 +792,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 谈不上「这个模型读不读得懂图」，但用户贴的图该跟着他的问题一起留在对话里。
      */
     private void appendQuestionOnFailure(ChatCommand cmd) {
-        if (cmd.isRegenerate() || cmd.isFromSteer()) return;   // 提问在上一句请求里已经落过
-        if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()) return;
+        if (cmd.isRegenerate() || cmd.isFromSteer()){ return; }// 提问在上一句请求里已经落过// 提问在上一句请求里已经落过
+        if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()){ return; }
         try {
             turnSupport.appendQuestion(cmd, turnIdOf(cmd), userImages.processDisplay(cmd.getUserImages()).stream()
                     .map(com.wenqu.ai.service.UserImageService.UserImage::url).toList());
@@ -824,7 +824,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 不能让它变成打断本轮的理由。
      */
     private boolean isTeamMemberSession(ChatCommand cmd) {
-        if (cmd.getMemberSessionId() != null && !cmd.getMemberSessionId().isBlank()) return true;
+        if (cmd.getMemberSessionId() != null && !cmd.getMemberSessionId().isBlank()){ return true; }
         try {
             var s = sessionService.sessionById(cmd.getSessionId());
             return s != null && com.wenqu.ai.service.SessionService.KIND_TEAM.equals(s.getKind());
@@ -873,16 +873,16 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         if (ew != null) {
             if (ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.IMPLICIT_LOCAL
                     && ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.EXPLICIT_LOCAL
-                    && ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.EXPLICIT_SSH) return "";
+                    && ew.kind() != com.wenqu.ai.service.EffectiveWorkspace.Kind.EXPLICIT_SSH) { return ""; }
             String root = ew.primaryRoot();
-            if (root == null || root.isBlank()) return "";
+            if (root == null || root.isBlank()){ return ""; }
             return AgentxTextUtil.localEnvText(root, ew.fallbackNotice());
         }
         com.wenqu.ai.service.SessionWorkspaceService.Workspace ws = sandboxService == null ? null
                 : sandboxService.sessionWorkspaceOf(cmd.getSessionId(), cmd.getUserId());
-        if (ws == null || !ws.local()) return "";
+        if (ws == null || !ws.local()){ return ""; }
         String root = ws.rootPath();
-        if (root == null || root.isBlank()) return "";
+        if (root == null || root.isBlank()){ return ""; }
         return AgentxTextUtil.localEnvText(root, ws.fallbackNotice());
     }
 
@@ -1027,7 +1027,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                                    boolean canAsk, String name, AgentxNativeToolGuard.Kind kind,
                                    java.util.function.BooleanSupplier sessionApproved) {
         AgentTool tool = toolkit.getTool(name);
-        if (tool == null || tool instanceof AgentxNativeToolGuard) return;
+        if (tool == null || tool instanceof AgentxNativeToolGuard){ return; }
         toolkit.registerAgentTool(new AgentxNativeToolGuard(tool, kind, slot, roots, canAsk, sessionApproved));
     }
 
@@ -1064,11 +1064,15 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
             if (ew != null && ew.explicit()) {
                 // 主根排第一（ew.primaryRoot 已按 primaryRoot 标记选出）；其余按 ew.roots 顺序
                 raw = new ArrayList<>();
-                if (ew.primaryRoot() != null) raw.add(ew.primaryRoot());
-                for (String p : ew.roots()) if (!p.equals(ew.primaryRoot())) raw.add(p);
+                if (ew.primaryRoot() != null){ raw.add(ew.primaryRoot()); }
+                for (String p : ew.roots()) {
+                    if (!p.equals(ew.primaryRoot())){
+                        raw.add(p);
+                        }
+                }
             } else {
                 com.wenqu.ai.model.Project p = projectService.projectOfSession(cmd.getSessionId());
-                if (p == null || !projectService.isDirect(p)) return out;
+                if (p == null || !projectService.isDirect(p)){ return out; }
                 com.wenqu.ai.model.ProjectRoot primary = projectService.primaryRootOf(p);
                 raw = new ArrayList<>();
                 // 主根必须排第一：相对路径（含 ..）按主根解析，AgentxDestructiveCommands 取 roots.get(0)
@@ -1076,12 +1080,12 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
                     raw.add(primary.getPath());
                 }
                 for (com.wenqu.ai.model.ProjectRoot r : projectService.rootsOf(p)) {
-                    if (r == null || r.getPath() == null || r.getPath().isBlank()) continue;
-                    if (primary != null && r.getPath().equals(primary.getPath())) continue;
+                    if (r == null || r.getPath() == null || r.getPath().isBlank()){ continue; }
+                    if (primary != null && r.getPath().equals(primary.getPath())){ continue; }
                     raw.add(r.getPath());
                 }
             }
-            for (String p : raw) out.add(AgentxTextUtil.realRoot(p));
+            for (String p : raw){ out.add(AgentxTextUtil.realRoot(p)); }
         } catch (Exception e) {
             log.warn("[agentx] 工作区根解析失败（越界写确认按无根处理）session={}: {}",
                     cmd.getSessionId(), e.getMessage());

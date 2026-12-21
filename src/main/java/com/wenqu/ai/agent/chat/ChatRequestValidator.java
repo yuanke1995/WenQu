@@ -50,8 +50,8 @@ public class ChatRequestValidator {
      * 这不是 Key 的设计能力。网页登录态不受影响；集成方请使用不绑定执行器的会话。
      */
     public void rejectApiKeyForWorkspaceSession(HttpServletRequest request, String sessionId) {
-        if (request == null || sessionId == null || sessionId.isBlank()) return;
-        if (request.getAttribute(com.wenqu.ai.config.SecurityConfig.ATTR_API_KEY_ID) == null) return;
+        if (request == null || sessionId == null || sessionId.isBlank()){ return; }
+        if (request.getAttribute(com.wenqu.ai.config.SecurityConfig.ATTR_API_KEY_ID) == null){ return; }
         com.wenqu.ai.model.Project project = projectService.projectOfSession(sessionId);
         if (project != null && projectService.isDirect(project)) {
             throw new BizException("API Key 不开放绑定了本机工作区的会话：请在网页端使用，或改用不绑定执行器的会话");
@@ -65,7 +65,7 @@ public class ChatRequestValidator {
      */
     public List<ChatRequest.Mention> validateMentions(List<ChatRequest.Mention> mentions,
                                                        HttpServletRequest httpRequest) {
-        if (mentions == null || mentions.isEmpty()) return null;
+        if (mentions == null || mentions.isEmpty()){ return null; }
         int max = Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_MENTIONS_PER_MESSAGE, 10));
         if (mentions.size() > max) {
             throw new BizException("一次最多引用 " + max + " 个知识库/文档/智能体");
@@ -75,7 +75,7 @@ public class ChatRequestValidator {
                 RequestUser.uid(), RequestUser.departmentId(), RequestUser.role());
         List<ChatRequest.Mention> out = new ArrayList<>();
         for (ChatRequest.Mention m : mentions) {
-            if (m == null) continue;
+            if (m == null){ continue; }
             String type = m.getType() == null ? "" : m.getType().trim().toLowerCase();
             String id = m.getId() == null ? "" : m.getId().trim();
             if (id.isEmpty()) {
@@ -160,14 +160,14 @@ public class ChatRequestValidator {
      */
     public List<ChatRequest.HistoryRef> validateHistoryRefs(String sessionId,
                                                              List<ChatRequest.HistoryRef> refs) {
-        if (refs == null || refs.isEmpty()) return null;
+        if (refs == null || refs.isEmpty()){ return null; }
         int max = Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_HISTORY_REFS_PER_MESSAGE, 10));
         if (refs.size() > max) {
             throw new BizException("一次最多引用 " + max + " 条历史消息");
         }
         List<ChatRequest.HistoryRef> out = new java.util.ArrayList<>();
         for (ChatRequest.HistoryRef r : refs) {
-            if (r == null) continue;
+            if (r == null){ continue; }
             String mid = r.getMessageId() == null ? "" : r.getMessageId().trim();
             if (mid.isEmpty()) {
                 throw new BizException("历史引用缺少消息 ID");
@@ -187,7 +187,7 @@ public class ChatRequestValidator {
 
 
     public void validateImages(List<String> images) {
-        if (images == null || images.isEmpty()) return;
+        if (images == null || images.isEmpty()){ return; }
         int maxImages = Math.max(1, ConfigDefaults.CHAT_MAX_IMAGES_PER_MESSAGE);
         if (images.size() > maxImages) {
             throw new BizException("一次最多发送 " + maxImages + " 张图片");
@@ -211,7 +211,7 @@ public class ChatRequestValidator {
      * <p>只对非空列表生效；返回同一个列表（已就地归一），空列表原样返回 null。
      */
     public List<ChatRequest.Attachment> normalizeAttachments(List<ChatRequest.Attachment> attachments, String userId) {
-        if (attachments == null || attachments.isEmpty()) return attachments;
+        if (attachments == null || attachments.isEmpty()){ return attachments; }
         int maxAtt = Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_ATTACHMENTS_PER_MESSAGE, 5));
         if (attachments.size() > maxAtt) {
             throw new BizException("一次最多上传 " + maxAtt + " 个附件");

@@ -47,19 +47,19 @@ final class ToolDisplayNames {
      * @param toolName 模型可见工具名（可为 null）
      */
     String label(String uid, String toolName) {
-        if (toolName == null || toolName.isBlank()) return null;
+        if (toolName == null || toolName.isBlank()){ return null; }
         String fromRegistry = registry == null ? null : registry.displayLabel(toolName);
-        if (fromRegistry != null) return fromRegistry;
+        if (fromRegistry != null){ return fromRegistry; }
         String framework = FrameworkToolLabels.label(toolName);
-        if (framework != null) return framework;
+        if (framework != null){ return framework; }
         return mcpLabels == null ? null : mcpLabels.label(uid, toolName);
     }
 
     /** 悬停一句话说明；未收录返回 null（前端据此不显示 title，好过显示一句编出来的解释） */
     String hint(String uid, String toolName) {
-        if (toolName == null || toolName.isBlank()) return null;
+        if (toolName == null || toolName.isBlank()){ return null; }
         String fromRegistry = registry == null ? null : registry.cardHint(toolName);
-        if (fromRegistry != null) return fromRegistry;
+        if (fromRegistry != null){ return fromRegistry; }
         // MCP 工具没有说明源：名字是用户手工起的，悬停不编解释
         return FrameworkToolLabels.hint(toolName);
     }
@@ -76,8 +76,8 @@ final class ToolDisplayNames {
      */
     void putDisplayFields(Map<String, Object> payload, String uid, String toolName) {
         String label = label(uid, toolName);
-        if (label != null) payload.put("label", label);
+        if (label != null){ payload.put("label", label); }
         String hint = hint(uid, toolName);
-        if (hint != null) payload.put("hint", hint);
+        if (hint != null){ payload.put("hint", hint); }
     }
 }

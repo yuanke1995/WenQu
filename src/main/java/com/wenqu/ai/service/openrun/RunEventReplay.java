@@ -74,13 +74,13 @@ public class RunEventReplay {
      */
     public List<Map<String, Object>> since(String runId, long afterId) {
         List<String> raw = redisUtil.listRange(key(runId));
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         List<Map<String, Object>> out = new ArrayList<>();
         for (String s : raw) {
-            if (s == null) continue;
+            if (s == null){ continue; }
             Map<String, Object> f = JSON.parseObject(s, Map.class);
             Object id = f.get("id");
-            if (id instanceof Number n && n.longValue() > afterId) out.add(f);
+            if (id instanceof Number n && n.longValue() > afterId){ out.add(f); }
         }
         return out;
     }
@@ -92,7 +92,7 @@ public class RunEventReplay {
     /** 缓冲里最后一个 id（降级时告诉客户端从哪重拉） */
     public long latestId(String runId) {
         List<Map<String, Object>> all = since(runId, -1);
-        if (all == null || all.isEmpty()) return 0L;
+        if (all == null || all.isEmpty()){ return 0L; }
         Object id = all.get(all.size() - 1).get("id");
         return id instanceof Number n ? n.longValue() : 0L;
     }
@@ -100,11 +100,11 @@ public class RunEventReplay {
     /** 最后一个终态帧（run.done / run.error）的 data，供 GET /runs/{id} 与回调同口径 */
     public String terminalData(String runId) {
         List<Map<String, Object>> all = since(runId, -1);
-        if (all == null) return null;
+        if (all == null){ return null; }
         String last = null;
         for (Map<String, Object> f : all) {
             String ev = String.valueOf(f.get("event"));
-            if ("run.done".equals(ev) || "run.error".equals(ev)) last = String.valueOf(f.get("data"));
+            if ("run.done".equals(ev) || "run.error".equals(ev)){ last = String.valueOf(f.get("data")); }
         }
         return last;
     }

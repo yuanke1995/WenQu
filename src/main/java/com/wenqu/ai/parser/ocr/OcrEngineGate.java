@@ -88,7 +88,7 @@ public class OcrEngineGate {
     /** 释放引擎独占权（与 acquire 配对；多调 release 会让信号量超发，调用方必须 try/finally） */
     public void release(String engineId) {
         Semaphore gate = gates.get(engineId);
-        if (gate != null) gate.release();
+        if (gate != null){ gate.release(); }
     }
 
     /**

@@ -57,8 +57,8 @@ public class OfficeToolProvider implements ToolFamilyProvider {
 
     @Override
     public List<ToolCallback> callbacks(ToolMountContext mc) {
-        if (mc == null || !mc.masterOn()) return List.of();
-        if (!mc.approvalPolicyAllows(family())) return List.of();   // 审批「禁用」档整族不挂
+        if (mc == null || !mc.masterOn()){ return List.of(); }
+        if (!mc.approvalPolicyAllows(family())){ return List.of(); }// 审批「禁用」档整族不挂// 审批「禁用」档整族不挂
         return mountFiltered(mc, d -> true);
     }
 }

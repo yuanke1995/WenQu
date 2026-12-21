@@ -38,7 +38,7 @@ public class ManualWebService {
 
     public ResultJson<List<ManualDocVo>> documents() {
         List<String> bundled = manualSeedService.bundledFileNames();
-        if (bundled.isEmpty()) return ResultJson.ok(List.of());
+        if (bundled.isEmpty()){ return ResultJson.ok(List.of()); }
         Map<String, AiDocument> synced = new LinkedHashMap<>();
         KnowledgeBase kb = kbService.builtinKb();
         if (kb != null) {
@@ -78,7 +78,7 @@ public class ManualWebService {
             return ResultJson.ok(contentOf(null, id.substring(SRC_ID_PREFIX.length())));
         }
         KnowledgeBase kb = kbService.builtinKb();
-        if (kb == null) throw new BizException("手册篇目不存在");
+        if (kb == null){ throw new BizException("手册篇目不存在"); }
         AiDocument doc = documentMapper.selectById(id);
         if (doc == null || Integer.valueOf(1).equals(doc.getDeleted())
                 || !kb.getId().equals(doc.getKbId())) {
@@ -93,7 +93,7 @@ public class ManualWebService {
         }
         String content = rawClasspathContent(fileName);
         boolean fromSource = content != null;
-        if (content == null && doc != null) content = joinChunks(doc.getId());
+        if (content == null && doc != null){ content = joinChunks(doc.getId()); }
         return new ManualContentVo(
                 doc != null ? doc.getId() : SRC_ID_PREFIX + fileName,
                 fileName,
@@ -113,9 +113,9 @@ public class ManualWebService {
     }
 
     static String displayTitle(String fileName) {
-        if (fileName == null) return "";
+        if (fileName == null){ return ""; }
         String t = fileName.trim();
-        if (t.toLowerCase().endsWith(".md")) t = t.substring(0, t.length() - 3);
+        if (t.toLowerCase().endsWith(".md")){ t = t.substring(0, t.length() - 3); }
         t = t.replaceFirst("^\\d+[-_ ]+", "");
         return t;
     }
@@ -123,7 +123,7 @@ public class ManualWebService {
     private String rawClasspathContent(String fileName) {
         try {
             Resource r = new PathMatchingResourcePatternResolver().getResource("classpath:manual/" + fileName);
-            if (!r.exists()) return null;
+            if (!r.exists()){ return null; }
             byte[] bytes = r.getContentAsByteArray();
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (Exception e) {
@@ -137,7 +137,7 @@ public class ManualWebService {
                 .orderByAsc(Knowledge::getChunkIndex));
         StringBuilder sb = new StringBuilder();
         for (Knowledge k : chunks) {
-            if (sb.length() > 0) sb.append("\n\n");
+            if (sb.length() > 0){ sb.append("\n\n"); }
             if (k.getTitle() != null && !k.getTitle().isBlank()) {
                 sb.append("## ").append(k.getTitle().trim()).append("\n\n");
             }

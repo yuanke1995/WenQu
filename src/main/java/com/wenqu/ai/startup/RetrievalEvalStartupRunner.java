@@ -51,7 +51,7 @@ public class RetrievalEvalStartupRunner implements ApplicationRunner {
                 run.setFinishedAt(LocalDateTime.now());
                 runMapper.updateById(run);
             }
-            if (!running.isEmpty()) log.info("[Eval] 重启残留 running 运行已收口 {} 条", running.size());
+            if (!running.isEmpty()){ log.info("[Eval] 重启残留 running 运行已收口 {} 条", running.size()); }
         } catch (Exception e) {
             log.warn("[Eval] 残留运行收口失败: {}", e.getMessage());
         }
@@ -64,7 +64,7 @@ public class RetrievalEvalStartupRunner implements ApplicationRunner {
             List<RetrievalEvalRun> old = runMapper.selectList(new LambdaQueryWrapper<RetrievalEvalRun>()
                     .lt(RetrievalEvalRun::getCreateTime, cutoff)
                     .last("LIMIT 100"));
-            if (old.isEmpty()) return;
+            if (old.isEmpty()){ return; }
             List<String> ids = old.stream().map(RetrievalEvalRun::getId).toList();
             resultMapper.delete(new LambdaQueryWrapper<RetrievalEvalResult>()
                     .in(RetrievalEvalResult::getRunId, ids));

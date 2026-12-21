@@ -60,7 +60,7 @@ public final class FrameworkToolCallback implements ToolCallback {
             // 工具自己的失败照实说，不吞：脚本侧看得懂 ok=false，看不懂的是"什么都没返回"
             return "工具 " + tool.getName() + " 调用失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
         }
-        if (result == null) return "工具 " + tool.getName() + " 没有返回结果（超时 " + timeoutMs + "ms）";
+        if (result == null){ return "工具 " + tool.getName() + " 没有返回结果（超时 " + timeoutMs + "ms）"; }
         return textOf(result);
     }
 
@@ -69,10 +69,10 @@ public final class FrameworkToolCallback implements ToolCallback {
         StringBuilder sb = new StringBuilder();
         for (ContentBlock block : result.getOutput()) {
             if (block instanceof TextBlock t) {
-                if (!sb.isEmpty()) sb.append('\n');
+                if (!sb.isEmpty()){ sb.append('\n'); }
                 sb.append(t.getText());
             } else if (block != null) {
-                if (!sb.isEmpty()) sb.append('\n');
+                if (!sb.isEmpty()){ sb.append('\n'); }
                 sb.append('[').append(block.getClass().getSimpleName()).append(']');
             }
         }

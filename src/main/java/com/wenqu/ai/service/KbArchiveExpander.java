@@ -78,13 +78,13 @@ public class KbArchiveExpander {
      * 展开全部输入。withBytes=false 时只收集清单（预览用），不把文件内容读进内存。
      */
     public List<Item> expand(MultipartFile[] files, boolean withBytes) {
-        if (files == null || files.length == 0) throw new BizException("请选择要导入的文件");
+        if (files == null || files.length == 0){ throw new BizException("请选择要导入的文件"); }
         Collector collector = new Collector(withBytes);
         for (MultipartFile file : files) {
-            if (file == null || file.isEmpty()) continue;
+            if (file == null || file.isEmpty()){ continue; }
             String name = file.getOriginalFilename();
-            if ("zip".equalsIgnoreCase(extOf(name))) collectZip(file, collector);
-            else collectPlain(file, collector);
+            if ("zip".equalsIgnoreCase(extOf(name))){ collectZip(file, collector); }
+            else { collectPlain(file, collector); }
         }
         if (collector.items.stream().noneMatch(Item::importable)) {
             throw new BizException("没有可导入的文档（支持 " + supportedCsv() + "）");
@@ -102,7 +102,7 @@ public class KbArchiveExpander {
         try (ZipInputStream zip = new ZipInputStream(file.getInputStream(), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) continue;
+                if (entry.isDirectory()){ continue; }
                 String name = safeEntryName(entry.getName());
                 if (name == null) {
                     log.warn("[KbImport] 压缩包条目名非法，已拒收: {}", entry.getName());
@@ -134,7 +134,7 @@ public class KbArchiveExpander {
     private void collectFromManifest(byte[] manifestRaw, Map<String, byte[]> contents, Collector collector) {
         JSONObject manifest = JSON.parseObject(new String(manifestRaw, StandardCharsets.UTF_8));
         JSONArray docs = manifest.getJSONArray("documents");
-        if (docs == null || docs.isEmpty()) throw new BizException("导入包里没有文档");
+        if (docs == null || docs.isEmpty()){ throw new BizException("导入包里没有文档"); }
         for (int i = 0; i < docs.size(); i++) {
             JSONObject doc = docs.getJSONObject(i);
             String fileName = displayName(doc.getString("fileName"));
@@ -143,7 +143,7 @@ public class KbArchiveExpander {
             byte[] bytes = urlDoc ? null : contents.get(doc.getString("entry"));
             boolean missing = !urlDoc && (collector.withBytes
                     ? bytes == null : Boolean.TRUE.equals(doc.getBoolean("missingSourceFile")));
-            if (bytes != null) collector.addBytes(bytes.length);
+            if (bytes != null){ collector.addBytes(bytes.length); }
             collector.add(new Item(fileName, type, doc.getString("description"), doc.getString("tags"),
                     doc.getString("sourceUrl"), missing, bytes == null ? null : (long) bytes.length, bytes, null));
         }
@@ -153,7 +153,7 @@ public class KbArchiveExpander {
     private void collectEntry(String entryName, Long size, byte[] bytes, Collector collector) {
         String name = displayName(entryName);
         String ext = extOf(name);
-        if (ext.isEmpty()) return; // README / LICENSE 之类无扩展名条目：静默跳过
+        if (ext.isEmpty()){ return; }// README / LICENSE 之类无扩展名条目：静默跳过// README / LICENSE 之类无扩展名条目：静默跳过
         if ("zip".equals(ext)) {
             collector.add(unsupported(name, ext, size, "压缩包内不再展开压缩包"));
             return;
@@ -170,7 +170,7 @@ public class KbArchiveExpander {
             collector.add(unsupported(name, ext, size, "文件超过 200MB"));
             return;
         }
-        if (bytes != null) collector.addBytes(bytes.length);
+        if (bytes != null){ collector.addBytes(bytes.length); }
         collector.add(new Item(name, ext, null, null, null, false, size, bytes, null));
     }
 
@@ -219,7 +219,7 @@ public class KbArchiveExpander {
     }
 
     private static String extOf(String fileName) {
-        if (fileName == null) return "";
+        if (fileName == null){ return ""; }
         int idx = fileName.lastIndexOf('.');
         return idx < 0 ? "" : fileName.substring(idx + 1).toLowerCase(Locale.ROOT);
     }
@@ -229,7 +229,7 @@ public class KbArchiveExpander {
         String name = raw == null || raw.isBlank() ? "unnamed" : raw.trim().replace('\\', '/');
         name = name.substring(name.lastIndexOf('/') + 1);
         name = FileNameSanitizer.sanitize(name);
-        if (name.length() <= MAX_NAME_CHARS) return name;
+        if (name.length() <= MAX_NAME_CHARS){ return name; }
         String ext = extOf(name);
         int keep = Math.max(1, MAX_NAME_CHARS - (ext.isEmpty() ? 0 : ext.length() + 1));
         return name.substring(0, keep) + (ext.isEmpty() ? "" : "." + ext);
@@ -237,17 +237,17 @@ public class KbArchiveExpander {
 
     /** zip 条目名安全化：拒绝绝对路径/../ 穿越、盘符与反斜杠；返回 null 表示拒收 */
     private static String safeEntryName(String name) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()){ return null; }
         String n = name.replace('\\', '/');
-        if (n.startsWith("/") || n.contains("..") || n.contains(":")) return null;
+        if (n.startsWith("/") || n.contains("..") || n.contains(":")){ return null; }
         return n;
     }
 
     /** mac 打包产物（__MACOSX/、._xxx）与系统垃圾文件：静默丢弃，不当作「跳过的文档」 */
     private static boolean isJunk(String entryName) {
-        if (entryName.startsWith(MAC_META_DIR)) return true;
+        if (entryName.startsWith(MAC_META_DIR)){ return true; }
         String base = entryName.substring(entryName.lastIndexOf('/') + 1);
-        if (base.startsWith(".")) return true;
+        if (base.startsWith(".")){ return true; }
         return JUNK_NAMES.contains(base.toLowerCase(Locale.ROOT));
     }
 
@@ -295,12 +295,12 @@ public class KbArchiveExpander {
 
         /** 批内同名去重（不同子目录里的同名文件各留一份，后者加序号） */
         private String uniqueName(String name) {
-            if (usedNames.add(name.toLowerCase(Locale.ROOT))) return name;
+            if (usedNames.add(name.toLowerCase(Locale.ROOT))){ return name; }
             String ext = extOf(name);
             String stem = ext.isEmpty() ? name : name.substring(0, name.length() - ext.length() - 1);
             for (int i = 2; i < 1000; i++) {
                 String candidate = stem + " (" + i + ")" + (ext.isEmpty() ? "" : "." + ext);
-                if (usedNames.add(candidate.toLowerCase(Locale.ROOT))) return candidate;
+                if (usedNames.add(candidate.toLowerCase(Locale.ROOT))){ return candidate; }
             }
             return name;
         }

@@ -68,7 +68,7 @@ public class AuthService {
     /** 解析令牌（校验签名/有效期/iss/aud），返回 uid；无效返回 null */
     public String uidFromToken(String token) {
         Map<String, Object> claims = AuthCrypto.parseToken(resolvedSecret, issuer(), audience(), token);
-        if (claims == null) return null;
+        if (claims == null){ return null; }
         String sub = String.valueOf(claims.get("sub"));
         return sub.isBlank() ? null : sub;
     }
@@ -99,7 +99,7 @@ public class AuthService {
         }
         String name = required(username, "用户昵称");
         checkPassword(password);
-        if (!needsInitialize()) throw new BizException("系统已初始化，请直接登录或由管理员添加账号");
+        if (!needsInitialize()){ throw new BizException("系统已初始化，请直接登录或由管理员添加账号"); }
 
         User user = userMapper.selectById(u);
         if (user == null) {
@@ -132,8 +132,8 @@ public class AuthService {
         required(password, "密码");
         User user = userMapper.selectById(id);
         // 统一文案，不暴露"账号是否存在"
-        if (user == null) throw new BizException("账号或密码不正确");
-        if (user.getStatus() != null && user.getStatus() == 0) throw new BizException("账号已被禁用");
+        if (user == null){ throw new BizException("账号或密码不正确"); }
+        if (user.getStatus() != null && user.getStatus() == 0){ throw new BizException("账号已被禁用"); }
         if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(LocalDateTime.now())) {
             throw new BizException("登录失败次数过多，请于 " + user.getLockedUntil() + " 后重试");
         }
@@ -166,13 +166,13 @@ public class AuthService {
      * 退出后令牌在闲置满 24 小时前仍可被重放——这是无状态 JWT 的既有边界，不在这里改。
      */
     public void logoutSession(String authorization) {
-        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) return;
+        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)){ return; }
         String token = authorization.substring(7).trim();
-        if (token.isEmpty()) return;
+        if (token.isEmpty()){ return; }
         Map<String, Object> claims = claimsFromToken(token);
-        if (claims == null) return;
+        if (claims == null){ return; }
         String uid = String.valueOf(claims.get("sub"));
-        if (uid.isBlank() || "null".equals(uid)) return;
+        if (uid.isBlank() || "null".equals(uid)){ return; }
         User user = null;
         try {
             user = userMapper.selectById(uid);
@@ -187,7 +187,7 @@ public class AuthService {
     public void changePassword(String uid, String oldPassword, String newPassword) {
         required(uid, "登录账号");
         User user = userMapper.selectById(uid);
-        if (user == null) throw new BizException("用户不存在");
+        if (user == null){ throw new BizException("用户不存在"); }
         if (!AuthCrypto.verifyPassword(user.getPasswordHash(), oldPassword)) {
             throw new BizException("原密码不正确");
         }
@@ -209,7 +209,7 @@ public class AuthService {
         // 而批准开通时发出的那次性口令一旦丢失，平台侧就再没有恢复入口。
         com.wenqu.ai.util.TenantContext.asPlatformIfSuper(() -> {
             User user = userMapper.selectById(uid);
-            if (user == null) throw new BizException("用户不存在");
+            if (user == null){ throw new BizException("用户不存在"); }
             user.setPasswordHash(AuthCrypto.hashPassword(newPassword));
             user.setLoginFailCount(0);
             user.setLockedUntil(null);
@@ -231,7 +231,7 @@ public class AuthService {
         required(uid, "登录账号");
         com.wenqu.ai.util.TenantContext.asPlatformIfSuper(() -> {
             User user = userMapper.selectById(uid);
-            if (user == null) throw new BizException("用户不存在");
+            if (user == null){ throw new BizException("用户不存在"); }
             user.setTokenEpoch(tokenEpoch(user) + 1);
             userMapper.updateById(user);
             UserContextInterceptor.evict(uid);
@@ -276,7 +276,7 @@ public class AuthService {
     public MeIdentity identityOf(String uid, boolean adminFromGuard) {
         User u = (uid == null || uid.isBlank()) ? null : userMapper.selectById(uid);
         boolean admin = adminFromGuard || (u != null && userRoleService.isAdmin(u.getUid()));
-        if (u == null) return new MeIdentity(uid, admin, null, null, null, null, null, null, null);
+        if (u == null){ return new MeIdentity(uid, admin, null, null, null, null, null, null, null); }
         return new MeIdentity(uid, admin, u.getUid(), u.getUsername(), u.getAvatar(), u.getEmail(),
                 userRoleService.primaryRole(u.getUid()), userRoleService.rolesOf(u.getUid()),
                 u.getDepartmentId());
@@ -291,7 +291,7 @@ public class AuthService {
 
     private void registerFailure(User user) {
         int max = properties.getAuth().getMaxLoginFailures();
-        if (max <= 0) return;
+        if (max <= 0){ return; }
         int count = (user.getLoginFailCount() == null ? 0 : user.getLoginFailCount()) + 1;
         if (count >= max) {
             user.setLoginFailCount(0);
@@ -308,11 +308,11 @@ public class AuthService {
         if (password == null || password.length() < min) {
             throw new BizException("密码至少 " + min + " 位");
         }
-        if (password.length() > 128) throw new BizException("密码过长（最多 128 位）");
+        if (password.length() > 128){ throw new BizException("密码过长（最多 128 位）"); }
     }
 
     private static String required(String v, String label) {
-        if (v == null || v.isBlank()) throw new BizException(label + "不能为空");
+        if (v == null || v.isBlank()){ throw new BizException(label + "不能为空"); }
         return v.trim();
     }
 }

@@ -206,7 +206,7 @@ public class SamlSecurityConfig {
                 HttpSession session = request.getSession(false);
                 if (session != null) {
                     Object v = session.getAttribute(SESSION_REDIRECT_KEY + registrationId);
-                    if (v instanceof String s && !s.isBlank()) redirectPath = s;
+                    if (v instanceof String s && !s.isBlank()){ redirectPath = s; }
                     session.removeAttribute(SESSION_REDIRECT_KEY + registrationId);
                 }
                 com.wenqu.ai.model.IdentityProvider p = samlService.loadUsable(registrationId);
@@ -220,9 +220,9 @@ public class SamlSecurityConfig {
     }
 
     private static String text(JsonNode node, String field) {
-        if (node == null || field == null) return null;
+        if (node == null || field == null){ return null; }
         JsonNode v = node.get(field);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         String s = v.asText("");
         return s.isBlank() ? null : s.trim();
     }

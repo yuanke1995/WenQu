@@ -60,7 +60,7 @@ public class McpToolProvider implements ToolFamilyProvider {
      */
     @Override
     public List<ToolCallback> callbacks(ToolMountContext mc) {
-        if (mc == null || !mc.masterOn()) return List.of();
+        if (mc == null || !mc.masterOn()){ return List.of(); }
         if (!mc.approvalPolicyAllows(ToolFamily.MCP)) {
             // 能力不是「调了被拒」而是「压根没挂」：必须让用户看见原因。
             // 这条同时覆盖 off 档与「本轮没人可答」——此前两者都静默返回空表，
@@ -81,7 +81,7 @@ public class McpToolProvider implements ToolFamilyProvider {
             return List.of();
         }
         Integer flag = mc.agentFlag(ToolFamily.MCP);
-        if (flag != null && flag != 1) return List.of();     // 智能体显式关了 MCP
+        if (flag != null && flag != 1){ return List.of(); }// 智能体显式关了 MCP// 智能体显式关了 MCP
 
         // 具体项筛选：agent.mcps 为 null → 用该用户全部已启用 server；否则只取选中的那几个
         java.util.Set<String> refs = mc.agentSelection(ToolFamily.MCP);
@@ -89,7 +89,7 @@ public class McpToolProvider implements ToolFamilyProvider {
         java.util.Set<String> onlyServers = scope.names();
         if (guestAllow != null) {
             java.util.Set<String> narrowed = new java.util.HashSet<>(guestAllow);
-            if (onlyServers != null) narrowed.retainAll(onlyServers);
+            if (onlyServers != null){ narrowed.retainAll(onlyServers); }
             if (narrowed.isEmpty()) {
                 log.info("[MCP] 游客授权名单与智能体具体项选择交集为空，MCP 不挂 uid={} 名单={} agent选择={}",
                         mc.userId(), guestAllow, onlyServers);
@@ -109,7 +109,7 @@ public class McpToolProvider implements ToolFamilyProvider {
             try {
                 java.util.Set<String> have = mcpClientService.serverNames(mc.userId());
                 for (String n : (onlyServers == null ? java.util.Set.<String>of() : onlyServers)) {
-                    if (!have.contains(n)) missing.add(n);
+                    if (!have.contains(n)){ missing.add(n); }
                 }
             } catch (Exception e) {
                 log.warn("[MCP] 核对用户已登记服务失败（跳过核对，不影响挂载）: {}", e.getMessage());

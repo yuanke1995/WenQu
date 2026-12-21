@@ -99,8 +99,8 @@ public class OpsCheckupService {
             if ("fail".equals(c.level())) { overall = "fail";
             fail++;
             }
-            else if ("warn".equals(c.level()) && !"fail".equals(overall)) overall = "warn";
-            if ("warn".equals(c.level())) warn++;
+            else if ("warn".equals(c.level()) && !"fail".equals(overall)){ overall = "warn"; }
+            if ("warn".equals(c.level())){ warn++; }
         }
         long took = System.currentTimeMillis() - start;
         LocalDateTime at = LocalDateTime.now();
@@ -199,8 +199,8 @@ public class OpsCheckupService {
                 if ("fail".equals(r.getOverall())) { overall = "fail";
                 failRuns++;
                 }
-                else if ("warn".equals(r.getOverall()) && !"fail".equals(overall)) overall = "warn";
-                if ("warn".equals(r.getOverall())) warnRuns++;
+                else if ("warn".equals(r.getOverall()) && !"fail".equals(overall)){ overall = "warn"; }
+                if ("warn".equals(r.getOverall())){ warnRuns++; }
                 took += r.getTookMs() == null ? 0 : r.getTookMs();
             }
             out.add(new OpsCheckupTrendPointVo(
@@ -221,7 +221,7 @@ public class OpsCheckupService {
 
     /** 删除超过保留期的报告（0 或负数 = 不清理） */
     public int purgeExpired(int days) {
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         LocalDateTime before = LocalDateTime.now().minusDays(days);
         return TenantContext.asPlatform(() -> reportMapper.delete(
                 new LambdaQueryWrapper<OpsCheckupReport>().lt(OpsCheckupReport::getAt, before)));
@@ -247,7 +247,7 @@ public class OpsCheckupService {
         long t = System.currentTimeMillis();
         try {
             String pong = redisUtil.ping();
-            if (!"PONG".equals(pong)) throw new IllegalStateException("ping 返回 " + pong);
+            if (!"PONG".equals(pong)){ throw new IllegalStateException("ping 返回 " + pong); }
             Properties mem = redisUtil.info("memory");
             String used = mem == null ? "?" : String.valueOf(mem.getProperty("used_memory_human", "?")).trim();
             return new OpsCheckupCheckVo("redis", GROUP_DEPS, "Redis（运行态与协调态）", "ok",
@@ -401,7 +401,7 @@ public class OpsCheckupService {
                 instances++;
                 for (String name : com.wenqu.ai.agentx.WenquAgentxTools.frameworkSurfaceToolNames()) {
                     if (toolkit.getTool(name) != null && toolkit.getToolGroup(name) == null
-                            && !ungrouped.contains(name)) ungrouped.add(name);
+                            && !ungrouped.contains(name)) { ungrouped.add(name); }
                 }
             }
             if (!ungrouped.isEmpty()) {
@@ -463,9 +463,9 @@ public class OpsCheckupService {
 
     private void alertIfNeeded(String reportId, List<OpsCheckupCheckVo> checks) {
         try {
-            if (!configService.getBoolean("ops.checkupAlertEnabled", ConfigDefaults.OPS_CHECKUP_ALERT_ENABLED)) return;
+            if (!configService.getBoolean("ops.checkupAlertEnabled", ConfigDefaults.OPS_CHECKUP_ALERT_ENABLED)){ return; }
             List<OpsCheckupCheckVo> failed = checks.stream().filter(c -> "fail".equals(c.level())).toList();
-            if (failed.isEmpty()) return;
+            if (failed.isEmpty()){ return; }
             String names = failed.stream().map(OpsCheckupCheckVo::name).collect(Collectors.joining("、"));
             String keys = failed.stream().map(OpsCheckupCheckVo::key).sorted().collect(Collectors.joining(","));
             notificationService.createForAdmins(Notification.TYPE_OPS_ALERT,
@@ -487,7 +487,7 @@ public class OpsCheckupService {
     }
 
     private List<OpsCheckupCheckVo> parseChecks(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             return objectMapper.readValue(json, new TypeReference<List<OpsCheckupCheckVo>>() { });
         } catch (Exception e) {
@@ -525,7 +525,7 @@ public class OpsCheckupService {
         out.add(TenantContext.DEFAULT_TENANT);
         try {
             for (String t : jdbc.queryForList("select distinct tenant_id from c_ai_user", String.class)) {
-                if (t != null && !t.isBlank()) out.add(t);
+                if (t != null && !t.isBlank()){ out.add(t); }
             }
         } catch (Exception e) {
             log.warn("[OPS] 租户清单查询失败，按 default 单租户巡检：{}", e.getMessage());

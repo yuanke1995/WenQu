@@ -56,8 +56,8 @@ public class SteerQueueService implements SteerQueueHooks {
                                        List<com.wenqu.ai.dto.ChatRequest.Attachment> attachments) {
         sessions.assertOwned(sessionId, userId);
         String clean = text == null ? "" : text.strip();
-        if (clean.isEmpty()) throw new IllegalArgumentException("缺少插话内容");
-        if (clean.length() > MAX_CHARS) clean = clean.substring(0, MAX_CHARS) + "…";
+        if (clean.isEmpty()){ throw new IllegalArgumentException("缺少插话内容"); }
+        if (clean.length() > MAX_CHARS){ clean = clean.substring(0, MAX_CHARS) + "…"; }
         SteerItem item = new SteerItem();
         item.setId(UUID.randomUUID().toString().replace("-", ""));
         item.setSessionId(sessionId);
@@ -83,7 +83,7 @@ public class SteerQueueService implements SteerQueueHooks {
         sessions.assertOwned(sessionId, userId);
         List<SteerItemVo> out = new ArrayList<>();
         for (SteerItem it : mapper.pendingOf(sessionId)) {
-            if (userId.equals(it.getUserId())) out.add(view(it));
+            if (userId.equals(it.getUserId())){ out.add(view(it)); }
         }
         return out;
     }
@@ -114,28 +114,28 @@ public class SteerQueueService implements SteerQueueHooks {
      */
     @Override
     public void drain(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         String uid = runtime.activeTurnOwner(sessionId);
-        if (uid == null) return;
+        if (uid == null){ return; }
         // 崩溃窗口兜底：抢到之后进程没了、又没有回执的行，重新排队（宁可重发也不能静默丢）
         mapper.reviveStale(sessionId, STALE_SECONDS);
         List<SteerItem> items = mapper.pendingOf(sessionId);
-        if (items.isEmpty()) return;
+        if (items.isEmpty()){ return; }
         log.info("[STEER-QUEUE] 本轮开跑，处理排队插话: session={} owner={} pending={}",
                 sessionId, uid, items.size());
         int sent = 0;
         for (SteerItem it : items) {
-            if (!"PENDING".equals(it.getStatus()) || !uid.equals(it.getUserId())) continue;
-            if (sent >= MAX_DRAIN) break;
-            if (deliver(it, uid)) sent++;
+            if (!"PENDING".equals(it.getStatus()) || !uid.equals(it.getUserId())){ continue; }
+            if (sent >= MAX_DRAIN){ break; }
+            if (deliver(it, uid)){ sent++; }
         }
-        if (sent > 0) log.info("[STEER-QUEUE] 本轮开跑，已送达 {} 条排队插话: session={}", sent, sessionId);
+        if (sent > 0){ log.info("[STEER-QUEUE] 本轮开跑，已送达 {} 条排队插话: session={}", sent, sessionId); }
     }
 
     /** 框架确认某条插话写进了上下文：按收据把行置 APPLIED。 */
     @Override
     public void applied(String sessionId, String receiptId) {
-        if (receiptId == null || receiptId.isBlank()) return;
+        if (receiptId == null || receiptId.isBlank()){ return; }
         try {
             mapper.applied(receiptId);
         } catch (RuntimeException e) {
@@ -145,13 +145,13 @@ public class SteerQueueService implements SteerQueueHooks {
 
     /** 会话/目标终态：还排着的项不能再假装「等轮开跑」。 */
     public int dropAllPending(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return 0;
+        if (sessionId == null || sessionId.isBlank()){ return 0; }
         return mapper.dropAllPending(sessionId);
     }
 
     /** 抢行 → 送达；失败退回排队（CAS，多副本只有一个能送同一行）。 */
     private boolean deliver(SteerItem item, String uid) {
-        if (mapper.claim(item.getId(), null) == 0) return false;
+        if (mapper.claim(item.getId(), null) == 0){ return false; }
         try {
             ChatRunRuntime.SteerOutcome o = runtime.steerTurnDetailed(
                     item.getSessionId(), uid, item.getText(), imagesOf(item), attachmentsOf(item));
@@ -170,7 +170,7 @@ public class SteerQueueService implements SteerQueueHooks {
 
     private static List<String> imagesOf(SteerItem item) {
         String raw = item.getImages();
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()){ return List.of(); }
         try {
             return JSON.parseArray(raw, String.class);
         } catch (RuntimeException e) {
@@ -181,12 +181,12 @@ public class SteerQueueService implements SteerQueueHooks {
     /** 落库的附件元信息（[{name,mime,size,fileId}]）→ 送达用的引用（正文由运行时按 fileId 现读）。 */
     private static List<com.wenqu.ai.dto.ChatRequest.Attachment> attachmentsOf(SteerItem item) {
         String raw = item.getAttachments();
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()){ return List.of(); }
         try {
             List<com.wenqu.ai.dto.ChatRequest.Attachment> out = new ArrayList<>();
             for (Map<String, Object> m : metaListOf(raw)) {
                 Object fid = m.get("fileId");
-                if (fid == null || String.valueOf(fid).isBlank()) continue;
+                if (fid == null || String.valueOf(fid).isBlank()){ continue; }
                 com.wenqu.ai.dto.ChatRequest.Attachment a = new com.wenqu.ai.dto.ChatRequest.Attachment();
                 a.setFileId(String.valueOf(fid));
                 a.setName(m.get("name") == null ? "" : String.valueOf(m.get("name")));
@@ -214,7 +214,7 @@ public class SteerQueueService implements SteerQueueHooks {
     }
 
     private static String trim(String s) {
-        if (s == null) return "送达失败";
+        if (s == null){ return "送达失败"; }
         return s.length() > 190 ? s.substring(0, 190) : s;
     }
 
@@ -233,7 +233,7 @@ public class SteerQueueService implements SteerQueueHooks {
     /** 投影里的附件元信息（原样回）：前端队列条目要按它显示「+N 个附件」并在取回后能重发。 */
     private static List<Map<String, Object>> attachmentsMetaOf(SteerItem it) {
         String raw = it.getAttachments();
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()){ return List.of(); }
         try {
             return metaListOf(raw);
         } catch (RuntimeException e) {

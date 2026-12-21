@@ -53,7 +53,7 @@ final class SelfHealingRuntimeClient implements SandboxRuntimeClient {
     private static boolean looksGone(Throwable e) {
         String msg = e == null ? "" : String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT);
         for (String marker : GONE_MARKERS) {
-            if (msg.contains(marker)) return true;
+            if (msg.contains(marker)){ return true; }
         }
         return false;
     }

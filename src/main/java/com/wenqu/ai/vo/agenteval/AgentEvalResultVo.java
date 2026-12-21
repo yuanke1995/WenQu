@@ -46,7 +46,7 @@ public record AgentEvalResultVo(
         LocalDateTime createTime) {
 
     public static AgentEvalResultVo from(AgentEvalResult r) {
-        if (r == null) return null;
+        if (r == null){ return null; }
         return new AgentEvalResultVo(r.getId(), r.getRunId(), r.getCaseId(), r.getQuestion(), r.getAnswer(),
                 r.getSources(), r.getToolCalls(), r.getRecall(), r.getFaithfulness(), r.getRelevance(),
                 r.getJudgeNote(), r.getJudgeMode(), r.getScore(), r.getPassed(), r.getFailureReason(),

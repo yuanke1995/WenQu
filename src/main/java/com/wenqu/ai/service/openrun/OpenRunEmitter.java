@@ -74,7 +74,7 @@ public class OpenRunEmitter extends CollectingSseEmitter {
      * 产物事件不走当轮通道，而收集型通道不登记在运行总线上。</p>
      */
     public void onBusFrame(String nativeType, String rawJson) {
-        if (settled) return;
+        if (settled){ return; }
         JSONObject frame = new JSONObject();
         try {
             frame.put("content", rawJson == null || rawJson.isBlank() ? null : JSON.parse(rawJson));
@@ -87,12 +87,12 @@ public class OpenRunEmitter extends CollectingSseEmitter {
 
     private void projectFrame(String nativeType, JSONObject frame) {
         String v1 = EVENTS.get(nativeType);
-        if (v1 == null || settled) return;
+        if (v1 == null || settled){ return; }
         Object rawContent = frame.get("content");
         String content = rawContent instanceof String s ? s
                 : (rawContent == null ? "" : JSON.toJSONString(rawContent));
         // warn 还用于整轮预算提示与 ask 卡「前台等待结束（本轮继续）」，那些不是超时，一律不投
-        if ("approval.timed_out".equals(v1) && !OpenRunErrorCode.isApprovalTimeoutWarn(content)) return;
+        if ("approval.timed_out".equals(v1) && !OpenRunErrorCode.isApprovalTimeoutWarn(content)){ return; }
         // 原生 stopTurn 不发帧，终态仍是 done；标记存在时把这一轮如实收成 stopped
         boolean stopped = "run.done".equals(v1) && replay.consumeStopped(runId);
         Map<String, Object> payload = payload(v1, nativeType, content, stopped);
@@ -106,7 +106,7 @@ public class OpenRunEmitter extends CollectingSseEmitter {
     }
 
     private void finish(Terminal t) {
-        if (settled) return;
+        if (settled){ return; }
         settled = true;
         try {
             onTerminal.accept(t);
@@ -167,10 +167,10 @@ public class OpenRunEmitter extends CollectingSseEmitter {
     /** 从 SSE 文本里取 data: 段的 JSON */
     private static JSONObject dataOf(String raw) {
         int at = raw == null ? -1 : raw.indexOf("data:");
-        if (at < 0) return null;
+        if (at < 0){ return null; }
         String text = raw.substring(at + 5);
         int nl = text.indexOf('\n');
-        if (nl >= 0) text = text.substring(0, nl);
+        if (nl >= 0){ text = text.substring(0, nl); }
         try {
             return JSON.parseObject(text.trim());
         } catch (Exception e) {
@@ -199,15 +199,19 @@ public class OpenRunEmitter extends CollectingSseEmitter {
             out.put("raw", content);
             return out;
         }
-        for (String f : fields) if (o.get(f) != null) out.put(f, o.get(f));
+        for (String f : fields) {
+            if (o.get(f) != null){
+                out.put(f, o.get(f));
+                }
+        }
         return out;
     }
 
     private static String firstNonBlank(JSONObject o, String... keys) {
-        if (o == null) return "";
+        if (o == null){ return ""; }
         for (String k : keys) {
             String v = o.getString(k);
-            if (v != null && !v.isBlank()) return v;
+            if (v != null && !v.isBlank()){ return v; }
         }
         return "";
     }

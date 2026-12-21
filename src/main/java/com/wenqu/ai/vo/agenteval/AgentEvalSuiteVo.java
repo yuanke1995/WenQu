@@ -28,7 +28,7 @@ public record AgentEvalSuiteVo(
         LocalDateTime updateTime) {
 
     public static AgentEvalSuiteVo from(AgentEvalSuite s) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return new AgentEvalSuiteVo(s.getId(), s.getAgentId(), s.getName(), s.getThresholdRate(),
                 s.getPassScore(), s.getEnabled(), s.getCreatedBy(), s.getCreateTime(), s.getUpdateTime());
     }

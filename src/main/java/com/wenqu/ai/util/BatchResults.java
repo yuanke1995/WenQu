@@ -26,7 +26,7 @@ public final class BatchResults {
     /** body.ids → List&lt;String&gt;（元素按字符串收，兼容前端传数字形态） */
     public static List<String> parseIds(Map<String, Object> body) {
         Object v = body == null ? null : body.get("ids");
-        if (!(v instanceof List<?> list)) return List.of();
+        if (!(v instanceof List<?> list)){ return List.of(); }
         return list.stream().map(String::valueOf).toList();
     }
 
@@ -54,7 +54,7 @@ public final class BatchResults {
                                              List<Map<String, Object>> failed) {
         Set<String> ok = new HashSet<>(succeeded);
         for (String id : ids) {
-            if (!ok.contains(id)) failed.add(failItem(id, null, "不存在或无权操作"));
+            if (!ok.contains(id)){ failed.add(failItem(id, null, "不存在或无权操作")); }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("succeeded", succeeded);
@@ -67,7 +67,7 @@ public final class BatchResults {
                                          List<BatchFailureVo> failed) {
         Set<String> ok = new HashSet<>(succeeded);
         for (String id : ids) {
-            if (!ok.contains(id)) failed.add(failItemVo(id, null, "不存在或无权操作"));
+            if (!ok.contains(id)){ failed.add(failItemVo(id, null, "不存在或无权操作")); }
         }
         return new BatchResultVo(succeeded, failed);
     }

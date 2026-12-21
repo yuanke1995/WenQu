@@ -242,8 +242,8 @@ public class GoalTerminalWriter {
     /** 失败尝试入续跑上下文（只留最近 MAX_LIST 条）。 */
     private static void trimFailedAttempts(GoalContinuation c, String failure) {
         List<String> list = c.getFailedAttempts();
-        if (failure != null && !failure.isBlank()) list.add(GoalTexts.clip(failure, MAX_FACT_ITEM_CHARS));
-        while (list.size() > GoalContinuation.MAX_LIST) list.remove(0);
+        if (failure != null && !failure.isBlank()){ list.add(GoalTexts.clip(failure, MAX_FACT_ITEM_CHARS)); }
+        while (list.size() > GoalContinuation.MAX_LIST){ list.remove(0); }
     }
 
     private void appendOutcome(Goal goal, GoalOutcome outcome) {

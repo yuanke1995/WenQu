@@ -345,13 +345,13 @@ public class ApiEndpointScanner implements ApplicationRunner {
             HandlerMethod hm = e.getValue();
             List<String> defMenus = resolveDefaultMenus(hm, validMenuIds);
             String perm = resolvePermission(hm);
-            if (perm != null) permissionCatalog.put(perm, resolveModule(hm));
+            if (perm != null){ permissionCatalog.put(perm, resolveModule(hm)); }
 
             Set<String> patterns = extractPatterns(info);
             Set<org.springframework.web.bind.annotation.RequestMethod> methods =
                     info.getMethodsCondition().getMethods();
             for (String pattern : patterns) {
-                if (pattern == null || !pattern.startsWith("/api/")) continue;
+                if (pattern == null || !pattern.startsWith("/api/")){ continue; }
                 List<String> ms = methods.isEmpty() ? List.of("ALL")
                         : methods.stream().map(Enum::name).sorted().toList();
                 for (String m : ms) {
@@ -385,7 +385,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
                     api.setBuiltin(1);
                     toInsert.add(api);
                     existing.put(key, api);
-                    if (!defMenus.isEmpty()) newApiMenus.put(api.getId(), defMenus);
+                    if (!defMenus.isEmpty()){ newApiMenus.put(api.getId(), defMenus); }
                     if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
                         unannotated.add(m + " " + pattern);
                     }
@@ -411,8 +411,8 @@ public class ApiEndpointScanner implements ApplicationRunner {
                 backfilled += menuApiMapper.bind(menuId, e.getKey());
             }
         }
-        if (added > 0) roleService.invalidateEndpointCache();
-        if (backfilled > 0) log.info("[ApiScan] 默认菜单归属补齐：{} 个存量接口（此前零归属）", backfillMenus.size());
+        if (added > 0){ roleService.invalidateEndpointCache(); }
+        if (backfilled > 0){ log.info("[ApiScan] 默认菜单归属补齐：{} 个存量接口（此前零归属）", backfillMenus.size()); }
         // 授权点：注解回写存量行 + 目录表登记。两者都幂等：注解未变则零写
         int permUpdated = 0;
         for (ApiEndpoint api : permissionUpdates.values()) {
@@ -454,8 +454,8 @@ public class ApiEndpointScanner implements ApplicationRunner {
         // 与 RbacSeedRunner 的 RETIRED_MENUS 同一口径：机制退场后归属数据跟着退场，不留旧副本。
         int pruned = 0;
         for (ApiEndpoint a : apiEndpointMapper.selectList(null)) {
-            if (!isBuiltin(a)) continue;
-            if (liveKeys.contains(a.getMethod().toUpperCase() + " " + a.getPath())) continue;
+            if (!isBuiltin(a)){ continue; }
+            if (liveKeys.contains(a.getMethod().toUpperCase() + " " + a.getPath())){ continue; }
             menuApiMapper.unbindByApi(a.getId());
             apiEndpointMapper.deleteById(a.getId());
             pruned++;
@@ -482,7 +482,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
         try {
             Method m = hm.getMethod();
             Operation op = AnnotatedElementUtils.findMergedAnnotation(m, Operation.class);
-            if (op != null && op.summary() != null && !op.summary().isBlank()) return op.summary().trim();
+            if (op != null && op.summary() != null && !op.summary().isBlank()){ return op.summary().trim(); }
             return hm.getBeanType().getSimpleName() + "#" + m.getName();
         } catch (Exception e) {
             return hm.getBeanType().getSimpleName();
@@ -516,7 +516,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
 
     /** 标注自检是否需要盯这个端点：公开通道控制器与显式公开端点豁免 */
     private static boolean needsAnnotation(String controllerKey, String method, String path) {
-        if (PUBLIC_CONTROLLER_KEYS.contains(controllerKey)) return false;
+        if (PUBLIC_CONTROLLER_KEYS.contains(controllerKey)){ return false; }
         return !PUBLIC_ENDPOINTS.contains(method + " " + path);
     }
 
@@ -524,9 +524,9 @@ public class ApiEndpointScanner implements ApplicationRunner {
     private static String resolvePermission(HandlerMethod hm) {
         try {
             Permission onMethod = AnnotatedElementUtils.findMergedAnnotation(hm.getMethod(), Permission.class);
-            if (onMethod != null && !onMethod.value().isBlank()) return onMethod.value().trim();
+            if (onMethod != null && !onMethod.value().isBlank()){ return onMethod.value().trim(); }
             Permission onClass = AnnotatedElementUtils.findMergedAnnotation(hm.getBeanType(), Permission.class);
-            if (onClass != null && !onClass.value().isBlank()) return onClass.value().trim();
+            if (onClass != null && !onClass.value().isBlank()){ return onClass.value().trim(); }
             return null;
         } catch (Exception e) {
             return null;
@@ -541,7 +541,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
     /** 默认菜单归属：Controller 对照表 ∩ 现存菜单（未收录或菜单已退役 → 空，接口显示在「其他接口」分组） */
     private static List<String> resolveDefaultMenus(HandlerMethod hm, Set<String> validMenuIds) {
         List<String> menus = DEFAULT_MENUS.getOrDefault(controllerKey(hm), List.of());
-        if (menus.isEmpty()) return List.of();
+        if (menus.isEmpty()){ return List.of(); }
         return menus.stream().filter(validMenuIds::contains).toList();
     }
 

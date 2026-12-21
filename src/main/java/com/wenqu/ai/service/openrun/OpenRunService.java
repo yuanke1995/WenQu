@@ -171,7 +171,7 @@ public class OpenRunService {
 
     private void finish(String runId, OpenRunEmitter.Terminal t) {
         Runnable untap = busTaps.remove(runId);
-        if (untap != null) untap.run();
+        if (untap != null){ untap.run(); }
         LocalDateTime now = LocalDateTime.now();
         mapper.update(null, new LambdaUpdateWrapper<OpenRun>()
                 .eq(OpenRun::getRunId, runId)
@@ -186,13 +186,13 @@ public class OpenRunService {
         // 出站是旁路，任何异常都不许反过来影响问答收口。
         try {
             OpenRun row = mapper.selectById(runId);
-            if (row == null) return;
+            if (row == null){ return; }
             String content = t.answer() == null ? "" : t.answer();
             String terminal = replay.terminalData(runId);
             if (terminal != null) {
                 try {
                     String fc = JSON.parseObject(terminal).getString("finalContent");
-                    if (fc != null && !fc.isBlank()) content = fc;
+                    if (fc != null && !fc.isBlank()){ content = fc; }
                 } catch (Exception ignored) {
                     // 终态帧不是预期 JSON 时沿用摘录，不为此中断回调
                 }
@@ -238,7 +238,7 @@ public class OpenRunService {
                     cursor = id;
                 }
                 OpenRun row = mapper.selectById(runId);
-                if (row != null && !"running".equals(row.getStatus()) && frames.isEmpty()) break;
+                if (row != null && !"running".equals(row.getStatus()) && frames.isEmpty()){ break; }
                 Thread.sleep(150L);
             }
         } catch (InterruptedException e) {
@@ -263,11 +263,11 @@ public class OpenRunService {
      * 「真的有人在看的那条 run」生效；判据是「年龄超阈值 + 回放缓冲不可用」，不靠猜。</p>
      */
     private OpenRun reapIfAbandoned(OpenRun row) {
-        if (row == null || !"running".equals(row.getStatus())) return row;
+        if (row == null || !"running".equals(row.getStatus())){ return row; }
         LocalDateTime at = row.getCreateTime();
-        if (at == null || at.isAfter(LocalDateTime.now().minus(ABANDONED_AFTER))) return row;
+        if (at == null || at.isAfter(LocalDateTime.now().minus(ABANDONED_AFTER))){ return row; }
         // 还有缓冲 = 这一刻仍在写事件，不动它
-        if (replay.available(row.getRunId())) return row;
+        if (replay.available(row.getRunId())){ return row; }
         mapper.update(null, new LambdaUpdateWrapper<OpenRun>()
                 .eq(OpenRun::getRunId, row.getRunId())
                 .eq(OpenRun::getStatus, "running")
@@ -310,7 +310,7 @@ public class OpenRunService {
     }
 
     private static String trim(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() <= max ? s : s.substring(0, max);
     }
 }

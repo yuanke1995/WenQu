@@ -176,19 +176,19 @@ public class ExecutorRegistry {
 
     /** 取/按需装配虚拟执行器；非虚拟 id 返回 null（走原来的 Redis 设备通道）。 */
     private VirtualExecutor virtualOf(String virtualId) {
-        if (virtualId == null || virtualId.isBlank()) return null;
+        if (virtualId == null || virtualId.isBlank()){ return null; }
         VirtualExecutor v = virtuals.get(virtualId);
-        if (v != null) return v;
+        if (v != null){ return v; }
         VirtualExecutorProvider p = virtualProvider;
-        if (p == null) return null;
+        if (p == null){ return null; }
         v = p.resolve(virtualId);
-        if (v != null) virtuals.put(virtualId, v);
+        if (v != null){ virtuals.put(virtualId, v); }
         return v;
     }
 
     /** 主机被改/删时清缓存（下一次调用重新装配）。 */
     public void invalidateVirtual(String virtualId) {
-        if (virtualId == null) return;
+        if (virtualId == null){ return; }
         VirtualExecutor v = virtuals.remove(virtualId);
         if (v != null) {
             try {
@@ -239,7 +239,7 @@ public class ExecutorRegistry {
         } catch (Exception e) {
             log.warn("[EXECUTOR] 注销副本租约失败（交给 TTL）: {}", e.getMessage());
         }
-        if (scheduler != null) scheduler.shutdownNow();
+        if (scheduler != null){ scheduler.shutdownNow(); }
         virtualPool.shutdownNow();
     }
 
@@ -279,7 +279,7 @@ public class ExecutorRegistry {
     }
 
     public boolean online(String executorId) {
-        if (executorId == null || executorId.isBlank()) return false;
+        if (executorId == null || executorId.isBlank()){ return false; }
         // 虚拟执行器（SSH 远端主机）不走 Redis 在线键：其“在线”由主机状态决定。
         VirtualExecutor v = virtualOf(executorId);
         if (v != null) {
@@ -300,7 +300,7 @@ public class ExecutorRegistry {
 
     /** 执行器心跳/轮询时刷新共享在线键。 */
     public void heartbeat(String executorId) {
-        if (executorId == null) return;
+        if (executorId == null){ return; }
         try {
             redisUtil.setString(ONLINE_KEY + executorId, replicaId, Duration.ofMillis(ONLINE_WINDOW_MS));
         } catch (Exception e) {
@@ -343,9 +343,9 @@ public class ExecutorRegistry {
                 // 虚拟执行器跑在独立线程：把租户/身份随调用带过去，审计与凭据隔离不依赖 ThreadLocal 是否被重放。
                 Map<String, Object> vargs = args == null ? new LinkedHashMap<>() : new LinkedHashMap<>(args);
                 String tenant = com.wenqu.ai.util.TenantContext.current();
-                if (tenant != null && !tenant.isBlank()) vargs.putIfAbsent("_tenantId", tenant);
+                if (tenant != null && !tenant.isBlank()){ vargs.putIfAbsent("_tenantId", tenant); }
                 String uid = com.wenqu.ai.util.RequestUser.uid();
-                if (uid != null && !uid.isBlank()) vargs.putIfAbsent("_uid", uid);
+                if (uid != null && !uid.isBlank()){ vargs.putIfAbsent("_uid", uid); }
                 java.util.concurrent.Future<Result> f = virtualPool.submit(() -> virtual.execute(op, vargs));
                 return f.get(timeoutMs, TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
@@ -447,9 +447,9 @@ public class ExecutorRegistry {
             }
             String id = o.getString("id");
             Map<String, String> meta = callMeta(id);
-            if (meta == null) continue;
+            if (meta == null){ continue; }
             String status = meta.getOrDefault("status", "pending");
-            if (!"pending".equals(status)) continue;
+            if (!"pending".equals(status)){ continue; }
             String owner = meta.get("owner");
             if (!ownerAlive(owner)) {
                 cancelMeta(id, "等待方已离线");
@@ -481,13 +481,13 @@ public class ExecutorRegistry {
      */
     public boolean ack(String executorId, String callId) {
         Map<String, String> meta = callMeta(callId);
-        if (meta == null) return false;
-        if (executorId != null && !executorId.equals(meta.get("executorId"))) return false;
-        if (!"pending".equals(meta.getOrDefault("status", "pending"))) return false;
-        if (!ownerAlive(meta.get("owner"))) return false;
+        if (meta == null){ return false; }
+        if (executorId != null && !executorId.equals(meta.get("executorId"))){ return false; }
+        if (!"pending".equals(meta.getOrDefault("status", "pending"))){ return false; }
+        if (!ownerAlive(meta.get("owner"))){ return false; }
         long deadline = asLong(meta.get("deadline"));
-        if (deadline > 0 && System.currentTimeMillis() >= deadline) return false;
-        if (!Boolean.TRUE.equals(redisUtil.hasKey(WAITING_KEY + callId))) return false;
+        if (deadline > 0 && System.currentTimeMillis() >= deadline){ return false; }
+        if (!Boolean.TRUE.equals(redisUtil.hasKey(WAITING_KEY + callId))){ return false; }
         redisUtil.hashPut(CALL_KEY + callId, "acked", "1");
         redisUtil.expire(CALL_KEY + callId, CALL_TTL);
         return true;
@@ -500,9 +500,9 @@ public class ExecutorRegistry {
      */
     public boolean complete(String executorId, String callId, Result result) {
         Map<String, String> meta = callMeta(callId);
-        if (meta == null) return false;
-        if (executorId != null && !executorId.equals(meta.get("executorId"))) return false;
-        if ("completed".equals(meta.get("status"))) return false;
+        if (meta == null){ return false; }
+        if (executorId != null && !executorId.equals(meta.get("executorId"))){ return false; }
+        if ("completed".equals(meta.get("status"))){ return false; }
         String owner = meta.get("owner");
         redisUtil.hashPut(CALL_KEY + callId, "status", "completed");
         redisUtil.hashPut(CALL_KEY + callId, "completedAt", String.valueOf(System.currentTimeMillis()));
@@ -528,7 +528,7 @@ public class ExecutorRegistry {
     /** 取消一个调用（内部使用；执行器侧会因 ack 失败而跳过执行）。 */
     public boolean cancel(String callId, String reason) {
         Map<String, String> meta = callMeta(callId);
-        if (meta == null) return false;
+        if (meta == null){ return false; }
         String owner = meta.get("owner");
         cancelMeta(callId, reason);
         Call local = pending.remove(callId);
@@ -552,11 +552,11 @@ public class ExecutorRegistry {
         try {
             for (;;) {
                 String raw = redisUtil.listRightPop(RESULTS_KEY + replicaId);
-                if (raw == null) return;
+                if (raw == null){ return; }
                 JSONObject msg = JSON.parseObject(raw);
                 String callId = msg.getString("callId");
                 Call call = callId == null ? null : pending.remove(callId);
-                if (call == null) continue;   // owner 已重启/已超时：结果留档在 Redis，没人接
+                if (call == null){ continue; }// owner 已重启/已超时：结果留档在 Redis，没人接// owner 已重启/已超时：结果留档在 Redis，没人接
                 Result result;
                 if (msg.getBooleanValue("ok")) {
                     JSONObject data = msg.getJSONObject("data");
@@ -600,9 +600,9 @@ public class ExecutorRegistry {
                 }
                 // owner 活着：续等待方租约；这是执行器 ack 放行的依据
                 redisUtil.expire(WAITING_KEY + call.id, Duration.ofMillis(WAITING_TTL_MS));
-                if ("1".equals(meta.get("acked"))) continue;
+                if ("1".equals(meta.get("acked"))){ continue; }
                 // 旧 agent 不会 ack：不按 ack 超时重投，否则会重复执行；等它自己回结果或到 deadline
-                if (!"1".equals(meta.getOrDefault("ackCapable", "0"))) continue;
+                if (!"1".equals(meta.getOrDefault("ackCapable", "0"))){ continue; }
                 long dispatchedAt = asLong(meta.get("dispatchedAt"));
                 if (dispatchedAt > 0 && now - dispatchedAt >= ACK_TIMEOUT_MS) {
                     Long queued = redisUtil.execute(ENQUEUE, List.of(QUEUE_KEY + call.executorId),
@@ -627,7 +627,7 @@ public class ExecutorRegistry {
     private Map<String, String> callMeta(String callId) {
         try {
             Map<String, String> raw = redisUtil.hashEntries(CALL_KEY + callId);
-            if (raw == null || raw.isEmpty()) return null;
+            if (raw == null || raw.isEmpty()){ return null; }
             Map<String, String> out = new LinkedHashMap<>();
             raw.forEach((k, v) -> out.put(k, v == null ? "" : v));
             return out;
@@ -638,7 +638,7 @@ public class ExecutorRegistry {
     }
 
     private boolean ownerAlive(String owner) {
-        if (owner == null || owner.isBlank()) return false;
+        if (owner == null || owner.isBlank()){ return false; }
         try {
             return Boolean.TRUE.equals(redisUtil.hasKey(REPLICA_KEY + owner));
         } catch (Exception e) {

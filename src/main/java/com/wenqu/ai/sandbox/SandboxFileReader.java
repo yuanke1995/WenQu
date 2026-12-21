@@ -47,7 +47,7 @@ final class SandboxFileReader {
         if (!backend.canReadPathForAuthorized(normalized)) {
             return ProvisionerSandboxBackend.ReadResult.errorOf(SandboxPathRules.permissionError("read", normalized));
         }
-        if (limit != null && limit <= 0) return ProvisionerSandboxBackend.ReadResult.noLinesRequested();
+        if (limit != null && limit <= 0){ return ProvisionerSandboxBackend.ReadResult.noLinesRequested(); }
         int startLine = Math.max(0, offset) + 1;
         try {
             return readTyped(normalized, filePath, startLine, limit);
@@ -61,7 +61,7 @@ final class SandboxFileReader {
     private ProvisionerSandboxBackend.ReadResult readTyped(String normalized, String filePath,
                                                            int startLine, Integer limit) {
         String kind = SandboxPathRules.readFileKind(normalized);
-        if ("image".equals(kind)) return readBase64File(normalized);
+        if ("image".equals(kind)){ return readBase64File(normalized); }
         if ("document".equals(kind)) {
             fileSizeBytes(normalized);
             return ProvisionerSandboxBackend.ReadResult.errorOf(DOCUMENT_READ_ERROR);
@@ -74,7 +74,7 @@ final class SandboxFileReader {
         try {
             content = readBinary(normalized, startLine - 1, limit);
         } catch (RuntimeException exc) {
-            if (!SandboxPathRules.isUtf8DecodeFailure(exc)) throw exc;
+            if (!SandboxPathRules.isUtf8DecodeFailure(exc)){ throw exc; }
             return ProvisionerSandboxBackend.ReadResult.errorOf(BINARY_READ_ERROR);
         }
         return textContentReadResult(content, startLine);
@@ -89,8 +89,8 @@ final class SandboxFileReader {
     }
 
     private static byte[] normalizeReadContent(SandboxRuntimeClient.SandboxReadFileResult result) {
-        if (result.content() == null) return new byte[0];
-        if ("base64".equalsIgnoreCase(result.encoding())) return Base64.getDecoder().decode(result.content());
+        if (result.content() == null){ return new byte[0]; }
+        if ("base64".equalsIgnoreCase(result.encoding())){ return Base64.getDecoder().decode(result.content()); }
         return result.content();
     }
 
@@ -123,7 +123,7 @@ final class SandboxFileReader {
         } catch (NumberFormatException exc) {
             throw new RuntimeException("failed to stat '" + path + "'");
         }
-        if (size < 0) throw new IsADirectoryError(path);
+        if (size < 0){ throw new IsADirectoryError(path); }
         return size;
     }
 

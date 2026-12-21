@@ -41,16 +41,16 @@ public final class DocumentTextUtils {
      */
     public static String buildEmbedText(String title, String titlePath, String content, String overlapPrefix) {
         StringBuilder sb = new StringBuilder();
-        if (title != null && !title.isBlank()) sb.append(title).append("\n");
-        if (titlePath != null && !titlePath.isBlank()) sb.append("【上下文】").append(titlePath).append("\n\n");
-        if (overlapPrefix != null && !overlapPrefix.isBlank()) sb.append(overlapPrefix);
+        if (title != null && !title.isBlank()){ sb.append(title).append("\n"); }
+        if (titlePath != null && !titlePath.isBlank()){ sb.append("【上下文】").append(titlePath).append("\n\n"); }
+        if (overlapPrefix != null && !overlapPrefix.isBlank()){ sb.append(overlapPrefix); }
         sb.append(content);
         return sb.toString();
     }
 
     /** 知识块 images 字段（JSON 数组串）→ List<String>（空/解析失败返回空列表） */
     public static List<String> parseImages(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             return JSON.parseArray(json, String.class);
         } catch (Exception e) {
@@ -60,7 +60,7 @@ public final class DocumentTextUtils {
 
     /** 错误信息截断：统一 200 字上限，null 归「未知错误」 */
     public static String truncate(String s) {
-        if (s == null) return "未知错误";
+        if (s == null){ return "未知错误"; }
         return s.length() > 200 ? s.substring(0, 200) : s;
     }
 }

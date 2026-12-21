@@ -67,9 +67,9 @@ public class OidcProviderService {
             p.setFetchDepartmentInfo(intOf(c, "fetchDepartmentInfo"));
             p.setDepartmentClaim(text(c, "departmentClaim"));
             // 桥接产物把这几个也放进了 config：统一表列优先，config 仅兜底
-            if (p.getDefaultRole() == null) p.setDefaultRole(text(c, "defaultRole"));
-            if (p.getDefaultDepartment() == null) p.setDefaultDepartment(text(c, "defaultDepartment"));
-            if (p.getAutoCreateUser() == null) p.setAutoCreateUser(intOf(c, "autoCreateUser"));
+            if (p.getDefaultRole() == null){ p.setDefaultRole(text(c, "defaultRole")); }
+            if (p.getDefaultDepartment() == null){ p.setDefaultDepartment(text(c, "defaultDepartment")); }
+            if (p.getAutoCreateUser() == null){ p.setAutoCreateUser(intOf(c, "autoCreateUser")); }
         }
         return p;
     }
@@ -85,7 +85,7 @@ public class OidcProviderService {
         List<PublicProviderVo> out = new java.util.ArrayList<>();
         for (IdentityProvider row : all) {
             OidcProvider p = toView(row);
-            if (!configured(p)) continue;
+            if (!configured(p)){ continue; }
             out.add(new PublicProviderVo(p.getId(), p.getName()));
         }
         return out;
@@ -111,7 +111,7 @@ public class OidcProviderService {
 
     /** config JSON 解析（解密后按 JSON 读；坏配置返回 null） */
     private JsonNode parseConfig(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         raw = crypto.decrypt(raw);
         try {
             return json.readTree(raw);
@@ -123,14 +123,14 @@ public class OidcProviderService {
 
     private static String text(JsonNode n, String f) {
         JsonNode v = n.get(f);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         String s = v.asText("");
         return s.isBlank() ? null : s.trim();
     }
 
     private static Integer intOf(JsonNode n, String f) {
         JsonNode v = n.get(f);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         try {
             return Integer.parseInt(v.asText());
         } catch (NumberFormatException e) {

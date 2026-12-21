@@ -73,7 +73,7 @@ public class RunControlService {
             throw new BizException(400, "decision 只支持 approve / reject / revise / supersede / answer / ignore");
         }
         ToolApproval card = hitl.getApproval(approvalId, uid);
-        if (card == null) throw new BizException(404, "审批卡不存在或已失效");
+        if (card == null){ throw new BizException(404, "审批卡不存在或已失效"); }
         assertCardBelongsToRun(card, row);
 
         String tool = card.getToolName() == null ? "" : card.getToolName();
@@ -185,7 +185,7 @@ public class RunControlService {
         List<Artifact> list = artifactService.listBySession(uid, row.getSessionId(), row.getCreateTime());
         List<Map<String, Object>> items = new ArrayList<>();
         for (Artifact a : list) {
-            if (a.getObjectKey() == null || a.getObjectKey().isBlank()) continue;
+            if (a.getObjectKey() == null || a.getObjectKey().isBlank()){ continue; }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", a.getId());
             m.put("name", a.getDisplayName() == null || a.getDisplayName().isBlank()
@@ -212,7 +212,7 @@ public class RunControlService {
     /** 运行中插话；v1 只接纯文本（图片/附件走内容形态，不在 run 契约里） */
     public Map<String, Object> steer(String uid, String runId, String text) {
         OpenRun row = openRunService.mustOwn(uid, runId);
-        if (text == null || text.isBlank()) throw new BizException(400, "text 必填");
+        if (text == null || text.isBlank()){ throw new BizException(400, "text 必填"); }
         if (text.length() > STEER_MAX_CHARS) {
             throw new BizException(400, "text 最长 " + STEER_MAX_CHARS + " 字");
         }
@@ -233,7 +233,7 @@ public class RunControlService {
     public Map<String, Object> stop(String uid, String runId) {
         OpenRun row = openRunService.mustOwn(uid, runId);
         boolean stopped = chatRunRuntime.stopTurn(row.getSessionId(), uid);
-        if (stopped) replay.markStopped(runId);
+        if (stopped){ replay.markStopped(runId); }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("runId", runId);
         out.put("stopped", stopped);

@@ -66,7 +66,7 @@ public class SessionShareService {
      * 实际已打不开（getHistory 过滤 deleted 后为空页）的链接还标着生效中。
      */
     public List<SessionShareRecordVo> listMine(String uid) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         List<SessionShare> rows = sessionShareMapper.selectList(new LambdaQueryWrapper<SessionShare>()
                 .eq(SessionShare::getCreatedBy, uid)
                 .orderByDesc(SessionShare::getUpdateTime)
@@ -81,7 +81,7 @@ public class SessionShareService {
             }
             boolean orphaned = live == null;
             String title = live != null && live.getTitle() != null ? live.getTitle() : null;
-            if (title == null || title.isBlank()) title = s.getTitleSnapshot();
+            if (title == null || title.isBlank()){ title = s.getTitleSnapshot(); }
             // 悬空记录一律按已停用呈现：链接实际已打不开，报"生效中"是误导
             boolean on = !orphaned && s.getEnabled() != null && s.getEnabled() == 1;
             out.add(new SessionShareRecordVo(
@@ -100,7 +100,7 @@ public class SessionShareService {
 
     /** 分享记录（未分享返回 null） */
     public SessionShare get(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         return sessionShareMapper.selectOne(new LambdaQueryWrapper<SessionShare>()
                 .eq(SessionShare::getSessionId, sessionId)
                 .last("LIMIT 1"));
@@ -153,7 +153,7 @@ public class SessionShareService {
     /** 停止分享（保留记录；下次开启会换新 token）。返回是否停止了一条有效记录 */
     public boolean disable(String sessionId) {
         SessionShare exist = get(sessionId);
-        if (exist == null) return false;
+        if (exist == null){ return false; }
         sessionShareMapper.update(null, new LambdaUpdateWrapper<SessionShare>()
                 .eq(SessionShare::getId, exist.getId())
                 .set(SessionShare::getEnabled, 0));
@@ -188,11 +188,11 @@ public class SessionShareService {
      * 链接发出去"——访客拿到空白页却没报错，只会以为链接坏了再去问分享者。
      */
     public SessionShare resolvePublic(String token) {
-        if (token == null || token.isBlank()) return null;
+        if (token == null || token.isBlank()){ return null; }
         SessionShare s = sessionShareMapper.selectOne(new LambdaQueryWrapper<SessionShare>()
                 .eq(SessionShare::getToken, token)
                 .last("LIMIT 1"));
-        if (s == null || s.getEnabled() == null || s.getEnabled() != 1) return null;
+        if (s == null || s.getEnabled() == null || s.getEnabled() != 1){ return null; }
         boolean sessionAlive;
         try {
             sessionAlive = sessionService.sessionById(s.getSessionId()) != null;
@@ -230,9 +230,9 @@ public class SessionShareService {
      */
     public boolean purge(String sessionId, String uid) {
         SessionShare exist = get(sessionId);
-        if (exist == null) return false;
-        if (exist.getCreatedBy() == null || !exist.getCreatedBy().equals(uid)) return false;
-        if (exist.getEnabled() != null && exist.getEnabled() == 1) return false;
+        if (exist == null){ return false; }
+        if (exist.getCreatedBy() == null || !exist.getCreatedBy().equals(uid)){ return false; }
+        if (exist.getEnabled() != null && exist.getEnabled() == 1){ return false; }
         sessionShareMapper.delete(new LambdaQueryWrapper<SessionShare>()
                 .eq(SessionShare::getId, exist.getId())
                 .eq(SessionShare::getEnabled, 0)); // 二次确认：并发下若刚被重新开启就不删
@@ -263,9 +263,9 @@ public class SessionShareService {
         int artSeq = 0;
         for (Map<String, Object> m : history) {
             String role = m.get("role") == null ? "" : String.valueOf(m.get("role"));
-            if (!"user".equals(role) && !"assistant".equals(role)) continue;
+            if (!"user".equals(role) && !"assistant".equals(role)){ continue; }
             String content = m.get("content") == null ? "" : String.valueOf(m.get("content"));
-            if (content.isBlank()) continue;
+            if (content.isBlank()){ continue; }
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("role", role);
             one.put("content", content);
@@ -277,12 +277,12 @@ public class SessionShareService {
             // 不给它，分享页的图位会退化成「[图片1]」四个字。
             // 边界不变：引用来源仍只给文档名/章节/相关度，知识块全文与块内图不外发。
             Object imgs = m.get("images");
-            if (imgs instanceof List<?> imgList && !imgList.isEmpty()) one.put("images", imgList);
+            if (imgs instanceof List<?> imgList && !imgList.isEmpty()){ one.put("images", imgList); }
             Object srcs = m.get("sources");
             if ("assistant".equals(role) && srcs instanceof List<?> list && !list.isEmpty()) {
                 List<Map<String, Object>> slim = new ArrayList<>();
                 for (Object o : list) {
-                    if (!(o instanceof Map<?, ?> s)) continue;
+                    if (!(o instanceof Map<?, ?> s)){ continue; }
                     Map<String, Object> r = new LinkedHashMap<>();
                     r.put("ref", s.get("ref"));
                     r.put("origin", s.get("origin"));
@@ -294,7 +294,7 @@ public class SessionShareService {
                     r.put("score", s.get("rerankScore") != null ? s.get("rerankScore") : s.get("score"));
                     slim.add(r);
                 }
-                if (!slim.isEmpty()) one.put("sources", slim);
+                if (!slim.isEmpty()){ one.put("sources", slim); }
             }
             if ("assistant".equals(role)) {
                 // 分享页只展示答案：blocks 只外发 answer 文本块，工具入参/过程/思考不出公开面
@@ -302,7 +302,7 @@ public class SessionShareService {
                 if (blocks != null) {
                     one.put("blocks", blocks);
                     String answer = TurnBlocks.answerText(blocks);
-                    if (!answer.isBlank()) one.put("content", answer);
+                    if (!answer.isBlank()){ one.put("content", answer); }
                 }
                 List<Map<String, Object>> arts = publicArtifacts(m.get("artifacts"), artSeq);
                 if (!arts.isEmpty()) {
@@ -323,19 +323,19 @@ public class SessionShareService {
      * 访客拿到的是一个稳定的"这段对话里的第 N 个产物"，与消息顺序绑定但不含任何路径信息。
      */
     private static List<Map<String, Object>> publicArtifacts(Object raw, int seqBase) {
-        if (!(raw instanceof List<?> list) || list.isEmpty()) return List.of();
+        if (!(raw instanceof List<?> list) || list.isEmpty()){ return List.of(); }
         List<Map<String, Object>> out = new ArrayList<>();
         int i = 0;
         for (Object o : list) {
-            if (!(o instanceof Map<?, ?> a)) continue;
+            if (!(o instanceof Map<?, ?> a)){ continue; }
             String filename = a.get("filename") == null ? null : String.valueOf(a.get("filename"));
-            if (filename == null || filename.isBlank()) continue;
+            if (filename == null || filename.isBlank()){ continue; }
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("seq", seqBase + i++);
             one.put("filename", filename);
             one.put("preview", PreviewTypes.kindOf(PreviewTypes.extOf(filename)));
-            if (a.get("size") != null) one.put("size", a.get("size"));
-            if (a.get("description") != null) one.put("description", a.get("description"));
+            if (a.get("size") != null){ one.put("size", a.get("size")); }
+            if (a.get("description") != null){ one.put("description", a.get("description")); }
             out.add(one);
         }
         return out;
@@ -346,7 +346,7 @@ public class SessionShareService {
      * 相对路径返回空串（非 API 调用场景，如单测），前端拼 BASE 即可。
      */
     public String sharedArtifactUrl(String token, int seq) {
-        if (token == null || token.isBlank() || seq < 0) return "";
+        if (token == null || token.isBlank() || seq < 0){ return ""; }
         return "/share/session/" + token + "/artifact?seq=" + seq;
     }
 
@@ -361,20 +361,20 @@ public class SessionShareService {
      * @return 可下载产物；序号越界/已被删除/文件不在返回 null（调用方按 404）
      */
     public ArtifactService.SharedArtifact sharedArtifact(String token, int seq) {
-        if (token == null || token.isBlank() || seq < 0) return null;
+        if (token == null || token.isBlank() || seq < 0){ return null; }
         var share = resolvePublic(token);
-        if (share == null) return null;
+        if (share == null){ return null; }
         String sessionId = share.getSessionId();
         List<Map<String, Object>> history = sessionService.getHistory(sessionId);
         int cur = 0;
         for (Map<String, Object> m : history) {
-            if (!"assistant".equals(String.valueOf(m.get("role")))) continue;
-            if (!(m.get("artifacts") instanceof List<?> list)) continue;
+            if (!"assistant".equals(String.valueOf(m.get("role")))){ continue; }
+            if (!(m.get("artifacts") instanceof List<?> list)){ continue; }
             for (Object o : list) {
-                if (!(o instanceof Map<?, ?> a)) continue;
+                if (!(o instanceof Map<?, ?> a)){ continue; }
                 String filename = a.get("filename") == null ? null : String.valueOf(a.get("filename"));
-                if (filename == null || filename.isBlank()) continue; // 与 publicArtifacts 同一条过滤
-                if (cur++ != seq) continue;
+                if (filename == null || filename.isBlank()){ continue; }// 与 publicArtifacts 同一条过滤// 与 publicArtifacts 同一条过滤
+                if (cur++ != seq){ continue; }
                 // url 取库里存的原始地址；签名在 ArtifactService 内按会话归属现场重签
                 return artifactService.readForShare(sessionId, a.get("url") == null ? null : String.valueOf(a.get("url")));
             }

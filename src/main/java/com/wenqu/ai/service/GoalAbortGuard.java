@@ -42,7 +42,7 @@ public class GoalAbortGuard {
 
     /** 把一轮标记为叫停（取消/暂停当场置）。 */
     void markTurnAborted(String turnId) {
-        if (turnId == null || turnId.isBlank()) return;
+        if (turnId == null || turnId.isBlank()){ return; }
         long now = System.currentTimeMillis();
         if (abortedTurns.size() > 512) {
             // 兜底清理：取消后从未起跑的轮不会再有收尾回调来摘标记
@@ -67,7 +67,7 @@ public class GoalAbortGuard {
      * 提前清掉会让「已叫停的一轮」又把产物交付出去（线上「取消了还产出东西」正是这条路径）。
      */
     public void clearTurnAbort(String turnId) {
-        if (turnId == null || turnId.isBlank()) return;
+        if (turnId == null || turnId.isBlank()){ return; }
         abortedTurns.remove(turnId);
         abortRecheckedAt.remove(turnId);
     }
@@ -79,11 +79,11 @@ public class GoalAbortGuard {
      * <p>非目标轮恒为 false：用户轮有自己的停止把手，不走这条。
      */
     public boolean goalTurnAborted(String turnId) {
-        if (!GoalTexts.isGoalTurn(turnId)) return false;
-        if (abortedTurns.containsKey(turnId)) return true;
+        if (!GoalTexts.isGoalTurn(turnId)){ return false; }
+        if (abortedTurns.containsKey(turnId)){ return true; }
         long now = System.currentTimeMillis();
         Long last = abortRecheckedAt.get(turnId);
-        if (last != null && now - last < ABORT_RECHECK_MS) return false;
+        if (last != null && now - last < ABORT_RECHECK_MS){ return false; }
         abortRecheckedAt.put(turnId, now);
         Goal fresh = reloadQuietly(GoalTexts.goalIdOfTurn(turnId));
         if (fresh == null) {
@@ -96,7 +96,7 @@ public class GoalAbortGuard {
         // 在收尾时全丢了的（20:24/20:27 两条「已被叫停，丢弃本轮产物交付」）。
         GoalRound round = roundMapper.byTurnId(turnId);
         boolean aborted = judgeAborted(fresh, round);
-        if (aborted) abortedTurns.put(turnId, now);
+        if (aborted){ abortedTurns.put(turnId, now); }
         return aborted;
     }
 
@@ -105,7 +105,7 @@ public class GoalAbortGuard {
             // 轮次行还没建：只有目标已经是终态/被删才算叫停（取消与起跑赛跑的那个窗口）
             return GoalService.CANCELLED.equals(goal.getStatus());
         }
-        if (GoalRound.INTERRUPTED.equals(round.getStatus())) return true;
+        if (GoalRound.INTERRUPTED.equals(round.getStatus())){ return true; }
         if (GoalRound.RUNNING.equals(round.getStatus())) {
             return !(GoalService.ACTIVE.contains(goal.getStatus()) && isExecutingPhase(goal.getPhase()));
         }
@@ -130,7 +130,7 @@ public class GoalAbortGuard {
         try {
             io.agentscope.harness.agent.session.AgentSession session =
                     sessions.peek(goal.getUserId(), goal.getSessionId());
-            if (session != null) session.interrupt();
+            if (session != null){ session.interrupt(); }
         } catch (Exception e) {
             log.warn("[GOAL] 打断目标轮失败: goal={} {}", goal.getId(), e.getMessage());
         }
@@ -140,7 +140,7 @@ public class GoalAbortGuard {
     void interruptRunningRound(Goal goal) {
         markRunningRoundAborted(goal);
         GoalRound running = roundMapper.runningOf(goal.getId());
-        if (running == null) return;
+        if (running == null){ return; }
         interruptRunningGoalTurn(goal);
         running.setStatus(GoalRound.INTERRUPTED);
         running.setEndedAt(LocalDateTime.now());

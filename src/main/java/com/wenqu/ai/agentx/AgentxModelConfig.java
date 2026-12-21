@@ -56,7 +56,7 @@ public class AgentxModelConfig {
                         .executionConfig(modelExecutionConfig(MODEL_MAX_ATTEMPTS));
         // 登记了最大输出才下发 max_tokens（0=未登记，交厂商默认）：不设的话单次补全上限就是
         // 厂商默认（token-plan 族为 8192），模型内联大产物必被截断成残缺参数。
-        if (maxOutput > 0) b.maxTokens(maxOutput);
+        if (maxOutput > 0){ b.maxTokens(maxOutput); }
         // 「默认（不发送）」：连关闭方言也不发，思考参数整段缺席（与关闭思考的显式 disabled 区分）
         if (REASONING_DEFAULT.equals(cmd.getReasoningLevel())) {
             return b.build();
@@ -82,7 +82,7 @@ public class AgentxModelConfig {
         }
         // reasoning_effort 走原生 setter：框架把它放进 additionalBodyParams 会和内部序列化撞成重复字段
         String effort = modelRegistry.reasoningEffortValue(ref, thinkLevel, true);
-        if (effort != null) b.reasoningEffort(effort);
+        if (effort != null){ b.reasoningEffort(effort); }
         Map<String, Object> thinkBody = modelRegistry.reasoningExtraBody(ref, thinkLevel, true);
         for (Map.Entry<String, Object> e : thinkBody.entrySet()) {
             b.additionalBodyParam(e.getKey(), e.getValue());
@@ -148,7 +148,7 @@ public class AgentxModelConfig {
                         .maxAttempts(maxAttempts)
                         .retryOn(io.agentscope.core.model.ExecutionConfig.RETRYABLE_ERRORS);
         int stallMs = configService.getInt("chat.modelStallTimeoutMs", MODEL_STALL_TIMEOUT_MS_DEFAULT);
-        if (stallMs > 0) b.timeout(java.time.Duration.ofMillis(stallMs));
+        if (stallMs > 0){ b.timeout(java.time.Duration.ofMillis(stallMs)); }
         // 0=不限制：这一项留给框架 MODEL_DEFAULTS 那 5 分钟，主链完全不设静默闸的场景是「上游就是慢」
         return io.agentscope.core.model.ExecutionConfig.mergeConfigs(
                 b.build(), io.agentscope.core.model.ExecutionConfig.MODEL_DEFAULTS);

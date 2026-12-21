@@ -21,7 +21,7 @@ public class SearchIndexWebService {
     private final RoleService roleService;
 
     public ResultJson<SearchIndexStatsVo> stats() {
-        if (!admin()) throw new BizException("仅管理员可查看关键词索引状态");
+        if (!admin()){ throw new BizException("仅管理员可查看关键词索引状态"); }
         long effectiveChunks;
         try {
             effectiveChunks = keywordIndexService.countEffectiveChunks();
@@ -38,7 +38,7 @@ public class SearchIndexWebService {
     }
 
     public ResultJson<String> reindex() {
-        if (!admin()) throw new BizException("仅管理员可重建关键词索引");
+        if (!admin()){ throw new BizException("仅管理员可重建关键词索引"); }
         if (!keywordIndexService.enabled()) {
             return ResultJson.error("关键词引擎未启用 Meilisearch（keyword.engine=mysql），无需重建");
         }
@@ -47,7 +47,7 @@ public class SearchIndexWebService {
     }
 
     public ResultJson<String> clear() {
-        if (!admin()) throw new BizException("仅管理员可清空关键词索引");
+        if (!admin()){ throw new BizException("仅管理员可清空关键词索引"); }
         keywordIndexService.clearAll();
         return ResultJson.ok("索引已清空（下次解析/重解析会增量写回；也可执行 /reindex 全量重建）");
     }

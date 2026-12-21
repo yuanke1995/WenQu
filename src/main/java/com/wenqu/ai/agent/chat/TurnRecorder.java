@@ -103,10 +103,10 @@ public final class TurnRecorder {
      * {@code agent_id}——两条运行时共用这一处判据，分两处读早晚漏一条。
      */
     private static String consultTarget(String input) {
-        if (input == null || input.isBlank()) return null;
+        if (input == null || input.isBlank()){ return null; }
         try {
             JSONObject j = JSON.parseObject(input);
-            if (j == null) return null;
+            if (j == null){ return null; }
             String id = j.getString("agent_id");
             return id == null || id.isBlank() ? j.getString("agentId") : id;
         } catch (Exception e) {
@@ -124,9 +124,9 @@ public final class TurnRecorder {
      */
     public static Map<String, Object> consultCardSubChat(
             SubAgentConsultService.Ledger ledger, String input) {
-        if (ledger == null) return null;
+        if (ledger == null){ return null; }
         Map<String, Object> subChat = ledger.takeReport(consultTarget(input));
-        if (subChat == null) return null;
+        if (subChat == null){ return null; }
         // 与入参/输出同一把长度尺：一条跑偏的长回答不该把整条消息行撑爆
         if (subChat.get("answer") instanceof String s && s.length() > TOOL_IO_MAX) {
             subChat.put("answer", s.substring(0, TOOL_IO_MAX) + ANSWER_CLIP_SUFFIX);

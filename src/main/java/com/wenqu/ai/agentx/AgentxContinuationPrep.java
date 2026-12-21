@@ -48,13 +48,13 @@ public class AgentxContinuationPrep {
 
     public Prepared prepare(String sessionId, String userId, String turnId, String guestUid,
                             boolean planFirst, String agentOverride) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         ChatCommand cmd = resumeCommand.build(sessionId, userId, guestUid, planFirst, agentOverride);
         ChatService.TurnModel turn = modelResolver.apply(cmd);
         String ref = turn.usable() ? turn.ref() : "";
-        if (ref.isBlank()) return null;
+        if (ref.isBlank()){ return null; }
         ModelRegistryService.ModelRoute route = modelRegistry.chatRoute(ref);
-        if (route == null) return null;
+        if (route == null){ return null; }
         RunChannel channel = resumeCommand.channel(sessionId);
         ExecutionPolicy policy = tools.policyFor(cmd);
         WenquSourcePool pool = tools.newPool(cmd, channel.emitter());

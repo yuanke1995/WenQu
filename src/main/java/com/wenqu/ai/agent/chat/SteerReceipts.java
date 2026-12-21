@@ -43,7 +43,7 @@ public final class SteerReceipts {
     private static final ConcurrentLinkedQueue<String> ORDER = new ConcurrentLinkedQueue<>();
 
     public static void add(String turnId, SteerAck ack) {
-        if (turnId == null || turnId.isBlank() || ack == null) return;
+        if (turnId == null || turnId.isBlank() || ack == null){ return; }
         BY_TURN.computeIfAbsent(turnId, k -> {
             ORDER.add(k);
             return new CopyOnWriteArrayList<>();
@@ -52,17 +52,17 @@ public final class SteerReceipts {
     }
 
     public static void add(String turnId, SteerAck... acks) {
-        if (acks == null) return;
-        for (SteerAck ack : acks) add(turnId, ack);
+        if (acks == null){ return; }
+        for (SteerAck ack : acks){ add(turnId, ack); }
     }
 
     /** 按收据号找回那句插话；收据号本轮唯一，配不上就是没有。 */
     public static SteerAck find(String turnId, String receiptId) {
-        if (turnId == null || receiptId == null) return null;
+        if (turnId == null || receiptId == null){ return null; }
         CopyOnWriteArrayList<SteerAck> list = BY_TURN.get(turnId);
-        if (list == null) return null;
+        if (list == null){ return null; }
         for (SteerAck a : list) {
-            if (a != null && receiptId.equals(a.receiptId())) return a;
+            if (a != null && receiptId.equals(a.receiptId())){ return a; }
         }
         return null;
     }
@@ -74,12 +74,12 @@ public final class SteerReceipts {
      */
     public static List<SteerAck> unsent(String turnId, Set<String> applied) {
         List<SteerAck> out = new ArrayList<>();
-        if (turnId == null) return out;
+        if (turnId == null){ return out; }
         CopyOnWriteArrayList<SteerAck> list = BY_TURN.get(turnId);
-        if (list == null) return out;
+        if (list == null){ return out; }
         for (SteerAck ack : list) {
-            if (ack == null || ack.receiptId() == null) continue;
-            if (applied != null && applied.contains(ack.receiptId())) continue;
+            if (ack == null || ack.receiptId() == null){ continue; }
+            if (applied != null && applied.contains(ack.receiptId())){ continue; }
             out.add(ack);
         }
         return out;
@@ -87,7 +87,7 @@ public final class SteerReceipts {
 
     /** 这一轮真正收场了：摘掉它的收据（用户轮与目标轮的收尾都走这里）。 */
     public static void clear(String turnId) {
-        if (turnId == null || turnId.isBlank()) return;
+        if (turnId == null || turnId.isBlank()){ return; }
         BY_TURN.remove(turnId);
         ORDER.remove(turnId);
     }
@@ -100,7 +100,7 @@ public final class SteerReceipts {
     private static void evictOverflow() {
         while (BY_TURN.size() > MAX_TURNS) {
             String oldest = ORDER.poll();
-            if (oldest == null) return;
+            if (oldest == null){ return; }
             BY_TURN.remove(oldest);
         }
     }

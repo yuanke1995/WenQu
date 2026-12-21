@@ -122,10 +122,10 @@ public class DeploymentSecrets {
     }
 
     private String describeRing() {
-        if (rsaRing.isEmpty()) return "空";
+        if (rsaRing.isEmpty()){ return "空"; }
         StringBuilder sb = new StringBuilder();
         for (RsaKey k : rsaRing) {
-            if (sb.length() > 0) sb.append(',');
+            if (sb.length() > 0){ sb.append(','); }
             sb.append('v').append(k.version());
         }
         return sb.toString();
@@ -174,11 +174,11 @@ public class DeploymentSecrets {
 
     private List<RsaKey> readRingDir(Path dir) {
         List<RsaKey> found = new ArrayList<>();
-        if (!Files.isDirectory(dir)) return found;
+        if (!Files.isDirectory(dir)){ return found; }
         try (var stream = Files.list(dir)) {
             for (Path p : stream.sorted().toList()) {
                 Matcher m = KEY_FILE.matcher(p.getFileName().toString());
-                if (!m.matches()) continue;
+                if (!m.matches()){ continue; }
                 int version = Integer.parseInt(m.group(1));
                 try {
                     RsaKey key = readPemKeyFile(p, version);

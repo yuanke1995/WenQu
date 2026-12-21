@@ -30,14 +30,14 @@ public final class AgentxTurnRecording {
      * <p>折叠只改字符串值、保持 JSON 结构：前端读 args 的 {@code JSON.parse} 与入参摘要都不受影响。
      */
     static String toolArgsForDisplay(String args) {
-        if (args == null || args.length() <= TOOL_ARG_PREVIEW_CHARS) return args;
+        if (args == null || args.length() <= TOOL_ARG_PREVIEW_CHARS){ return args; }
         Object parsed;
         try {
             parsed = com.alibaba.fastjson2.JSON.parse(args);
         } catch (Exception e) {
             return clipArgText(args); // 不是 JSON（MCP 兼容的纯文本入参）：按整段折
         }
-        if (!(parsed instanceof java.util.Map) && !(parsed instanceof java.util.List)) return clipArgText(args);
+        if (!(parsed instanceof java.util.Map) && !(parsed instanceof java.util.List)){ return clipArgText(args); }
         return com.alibaba.fastjson2.JSON.toJSONString(trimLongArgText(parsed));
     }
 
@@ -54,7 +54,7 @@ public final class AgentxTurnRecording {
         }
         if (v instanceof java.util.List<?> l) {
             java.util.List<Object> out = new java.util.ArrayList<>(l.size());
-            for (Object o : l) out.add(trimLongArgText(o));
+            for (Object o : l){ out.add(trimLongArgText(o)); }
             return out;
         }
         return v;
@@ -95,9 +95,9 @@ public final class AgentxTurnRecording {
      * <p>只在值已经生成完整时命中：半截的 {@code "filename": "ind} 不会误报成 {@code ind}。
      */
     static String partialArgBrief(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         var m = PARTIAL_ARG_BRIEF.matcher(raw);
-        if (!m.find()) return null;
+        if (!m.find()){ return null; }
         String v = m.group(2)
                 .replace("\\\"", "\"")
                 .replace("\\\\", "\\")
@@ -105,7 +105,7 @@ public final class AgentxTurnRecording {
                 .replace("\\r", "")
                 .replace("\\t", " ")
                 .trim();
-        if (v.isEmpty()) return null;
+        if (v.isEmpty()){ return null; }
         return v.length() > 40 ? v.substring(0, 40) + "…" : v;
     }
 
@@ -142,7 +142,7 @@ public final class AgentxTurnRecording {
         /** 已记录正文是否包含该片段（收尾聚合帧的重复识别用；全文 indexOf，按帧头 60 字粗筛 + 全文确认）。 */
         boolean answerContains(String piece) {
             String full = answerText.toString();
-            if (piece.isEmpty() || piece.length() > full.length()) return false;
+            if (piece.isEmpty() || piece.length() > full.length()){ return false; }
             String probe = piece.length() > 60 ? piece.substring(0, 60) : piece;
             int at = full.indexOf(probe);
             return at >= 0 && full.regionMatches(at, piece, 0, piece.length());
@@ -151,7 +151,7 @@ public final class AgentxTurnRecording {
         /** 已记录思考是否包含该片段：收尾聚合帧对思考的重复识别，与 {@link #answerContains} 同一把尺。 */
         boolean thinkingContains(String piece) {
             String full = thinking.toString();
-            if (piece.isEmpty() || piece.length() > full.length()) return false;
+            if (piece.isEmpty() || piece.length() > full.length()){ return false; }
             String probe = piece.length() > 60 ? piece.substring(0, 60) : piece;
             int at = full.indexOf(probe);
             return at >= 0 && full.regionMatches(at, piece, 0, piece.length());
@@ -239,7 +239,7 @@ public final class AgentxTurnRecording {
                 preparingShown = false;
                 preparingHead.setLength(0);
             }
-            if (preparingName.isEmpty()) return null;
+            if (preparingName.isEmpty()){ return null; }
             String piece = content == null ? "" : content;
             preparingChars += piece.length();
             if (preparingHead.length() < PREPARING_MIN_CHARS) {
@@ -249,7 +249,7 @@ public final class AgentxTurnRecording {
             boolean due = preparingShown
                     ? (now - preparingLastFrameAt >= PREPARING_EVERY_MS)
                     : (preparingChars >= PREPARING_MIN_CHARS || now - preparingStartedAt >= PREPARING_MIN_MS);
-            if (!due) return null;
+            if (!due){ return null; }
             preparingShown = true;
             preparingLastFrameAt = now;
             return new PreparingTick(preparingName, preparingChars,
@@ -309,7 +309,7 @@ public final class AgentxTurnRecording {
         private final Set<String> continuedAsks = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         void markAskContinued(String requestId) {
-            if (requestId != null && !requestId.isBlank()) continuedAsks.add(requestId);
+            if (requestId != null && !requestId.isBlank()){ continuedAsks.add(requestId); }
         }
 
         boolean isAskContinued(String toolCallId) {
@@ -367,7 +367,7 @@ public final class AgentxTurnRecording {
         /** 登记开始时刻并把它回给调用方：同一个时刻既要进等待账、也要写进卡片那份 {@code startedAtMs}。 */
         long markToolStart(String key) {
             long at = System.currentTimeMillis();
-            if (key != null && !key.isBlank()) toolStartMs.put(key, at);
+            if (key != null && !key.isBlank()){ toolStartMs.put(key, at); }
             return at;
         }
 
@@ -384,7 +384,7 @@ public final class AgentxTurnRecording {
         void beginToolWait(java.util.Collection<String> keys) {
             toolWaitBeganAt = System.currentTimeMillis();
             toolWaitKeys.clear();
-            if (keys != null) toolWaitKeys.addAll(keys);
+            if (keys != null){ toolWaitKeys.addAll(keys); }
         }
 
         /**
@@ -393,7 +393,7 @@ public final class AgentxTurnRecording {
          * <p>一把都没在飞（本轮只等人、没有未结算的调用）时两处都不记，这段只进整轮那本账。
          */
         void endToolWait() {
-            if (toolWaitBeganAt <= 0L) return;
+            if (toolWaitBeganAt <= 0L){ return; }
             long wait = System.currentTimeMillis() - toolWaitBeganAt;
             toolWaitBeganAt = 0L;
             java.util.List<String> inflight = new java.util.ArrayList<>(toolStartMs.keySet());
@@ -401,14 +401,14 @@ public final class AgentxTurnRecording {
                 toolWaitKeys.clear();
                 return;
             }
-            for (String key : inflight) toolWaitDeduct.merge(key, wait, Long::sum);
+            for (String key : inflight){ toolWaitDeduct.merge(key, wait, Long::sum); }
             String chargeKey = null;
             for (String key : toolWaitKeys) {
                 if (toolStartMs.containsKey(key)) { chargeKey = key;
                 break;
                 }
             }
-            if (chargeKey == null) chargeKey = inflight.get(0);   // 归属认不出来（字段形状变了）才兜底
+            if (chargeKey == null){ chargeKey = inflight.get(0); }// 归属认不出来（字段形状变了）才兜底// 归属认不出来（字段形状变了）才兜底
             toolWaitCharge.merge(chargeKey, wait, Long::sum);
             toolWaitKeys.clear();
         }
@@ -421,14 +421,14 @@ public final class AgentxTurnRecording {
         long takeToolWait(String key) {
             // 等待账跟着这次结算一起销掉：键是一次性的，留着只会让本轮的表越长越大
             long wait = key == null ? 0L : toolWaitDeduct.getOrDefault(key, 0L);
-            if (key != null) toolWaitDeduct.remove(key);
+            if (key != null){ toolWaitDeduct.remove(key); }
             return wait;
         }
 
         /** 这一段等待对外记在哪张卡上的那份数（只有挂卡那把拿得到非零值），同时销掉这笔记账。 */
         long takeToolCharge(String key) {
             long wait = key == null ? 0L : toolWaitCharge.getOrDefault(key, 0L);
-            if (key != null) toolWaitCharge.remove(key);
+            if (key != null){ toolWaitCharge.remove(key); }
             return wait;
         }
 
@@ -444,7 +444,7 @@ public final class AgentxTurnRecording {
 
         /** 把锚点到 pos 之间的正文记为一个文本段（无新增则忽略）；插工具段前调用，保持「正文—工具」交错。 */
         private void flushTimelineText(int pos) {
-            if (pos <= timelineAnchor) return;
+            if (pos <= timelineAnchor){ return; }
             timeline.add(Map.of("kind", "text", "from", timelineAnchor, "to", pos));
             timelineAnchor = pos;
         }
@@ -464,9 +464,9 @@ public final class AgentxTurnRecording {
             seg.put("text", text);
             seg.put("messageId", messageId == null ? "" : messageId);
             // 带图插话：图也要长在这一段上。否则独立用户气泡被这段顶掉后，图在界面上就凭空消失
-            if (images != null && !images.isEmpty()) seg.put("images", images);
+            if (images != null && !images.isEmpty()){ seg.put("images", images); }
             // 附件同理：它是这句话的一部分，气泡被顶掉后文件名与体积不能跟着不见
-            if (attachments != null && !attachments.isEmpty()) seg.put("attachments", attachments);
+            if (attachments != null && !attachments.isEmpty()){ seg.put("attachments", attachments); }
             timeline.add(seg);
             transcript.steer(text, messageId, images, attachments);
         }
@@ -485,7 +485,7 @@ public final class AgentxTurnRecording {
                 java.util.List<Map<String, Object>> kept = new java.util.ArrayList<>();
                 synchronized (timeline) {
                     for (Map<String, Object> seg : timeline) {
-                        if (seg != null && !"text".equals(seg.get("kind"))) kept.add(seg);
+                        if (seg != null && !"text".equals(seg.get("kind"))){ kept.add(seg); }
                     }
                 }
                 return kept.isEmpty() ? null : com.alibaba.fastjson2.JSON.toJSONString(kept);
@@ -523,7 +523,7 @@ public final class AgentxTurnRecording {
 
         /** 计划草稿增量（{@code plan/changed} 的 PLAN_DELTA）：新草稿一出现就不再是「待确认」状态。 */
         void planDelta(String delta) {
-            if (delta == null || delta.isEmpty()) return;
+            if (delta == null || delta.isEmpty()){ return; }
             synchronized (planDraft) {
                 planDraft.append(delta);
             }
@@ -535,14 +535,14 @@ public final class AgentxTurnRecording {
             Map<String, Object> version = new java.util.LinkedHashMap<>();
             version.put("plan", plan == null ? "" : plan);
             version.put("feedback", feedback == null ? "" : feedback);
-            if (approvalId != null) version.put("planApprovalId", approvalId);
+            if (approvalId != null){ version.put("planApprovalId", approvalId); }
             synchronized (planVersions) {
                 planVersions.add(version);
             }
             synchronized (planDraft) {
                 planDraft.setLength(0);
             }
-            if (approvalId != null) planApprovalId = approvalId;
+            if (approvalId != null){ planApprovalId = approvalId; }
             planPending = true;
             planPendingAt = System.currentTimeMillis();
         }
@@ -589,7 +589,7 @@ public final class AgentxTurnRecording {
         }
 
         void thinking(String delta) {
-            if (delta == null || delta.isEmpty()) return;
+            if (delta == null || delta.isEmpty()){ return; }
             if (!thinkingOpen) {
                 thinkingOpen = true;
                 // 先把此前已出的正文落成段：思考段要等 closeThinking 那一刻才追加进时间线，
@@ -605,7 +605,7 @@ public final class AgentxTurnRecording {
 
         /** 正文增量：与发给前端的 {@code token} 帧同源，中断轮靠这一份存档（见 {@link #answerText}）。 */
         void answer(String delta) {
-            if (delta == null) return;
+            if (delta == null){ return; }
             // 正文缓冲与 blocks 必须同拍：快照线程按「缓冲 + blocks」取一致点，分开写会补出重复正文
             synchronized (transcript) {
                 answerText.append(delta);
@@ -643,10 +643,10 @@ public final class AgentxTurnRecording {
          * 分段只靠区间，不做第二份存储。
          */
         String closeThinking() {
-            if (!thinkingOpen) return null;
+            if (!thinkingOpen){ return null; }
             thinkingOpen = false;
             int end = thinking.length();
-            if (end > thinkFrom) timeline.add(Map.of("kind", "think", "from", thinkFrom, "to", end));
+            if (end > thinkFrom){ timeline.add(Map.of("kind", "think", "from", thinkFrom, "to", end)); }
             transcript.thinkingEnd();
             return thinking.toString();
         }
@@ -674,17 +674,17 @@ public final class AgentxTurnRecording {
         // 只落库不实时发的话，咨询卡的结果（问/答/资料/子对话）直播看不见、刷新才冒出来。
         java.util.Map<String, Object> toolCall(String name, String status, String args, long elapsedMs, long beganAtMs, long waitedMs,
                       String result) {
-            if (name == null || name.isBlank()) return null;
+            if (name == null || name.isBlank()){ return null; }
             boolean runCode = com.wenqu.ai.service.SandboxTools.RUN_CODE_TOOL_NAME.equals(name);
             for (int i = toolCalls.size() - 1; i >= 0; i--) {
                 java.util.Map<String, Object> prior = toolCalls.get(i);
                 if (name.equals(prior.get("name")) && "start".equals(prior.get("status"))) {
                     prior.put("status", status);
-                    if ("denied".equals(status)) prior.put("denied", true);
+                    if ("denied".equals(status)){ prior.put("denied", true); }
                     putTiming(prior, elapsedMs, beganAtMs, waitedMs);
-                    if (result != null && !result.isBlank()) prior.put("result", result);
+                    if (result != null && !result.isBlank()){ prior.put("result", result); }
                     String spill = takeSpill(name);
-                    if (spill != null) prior.put("spill", spill);
+                    if (spill != null){ prior.put("spill", spill); }
                     // 咨询卡片挂那一问一答（与手写侧同一个实现与同一把长度尺）：刷新后仍点得开。
                     // 派遣改由框架驱使后工具名换成 agent_spawn，认哪几把见 CONSULT_CARD_TOOLS
                     // 同一份 subChat 既落库也通过下方返回的引用交回实时帧：直播与刷新同构，
@@ -693,10 +693,10 @@ public final class AgentxTurnRecording {
                     if (CONSULT_CARD_TOOLS.contains(name)) {
                         subChat = com.wenqu.ai.agent.chat.TurnRecorder
                                 .consultCardSubChat(consultLedger, args);
-                        if (subChat != null) prior.put("subChat", subChat);
+                        if (subChat != null){ prior.put("subChat", subChat); }
                     }
                     // run_code 终态：停面板 ticker 并把扇出清单与这次运行的结构化结果挂上卡片
-                    if (runCode) prior.putAll(tools.finishRunCodeCard(hooks));
+                    if (runCode){ prior.putAll(tools.finishRunCodeCard(hooks)); }
                     transcript.tool(prior);
                     return subChat;
                 }
@@ -707,11 +707,11 @@ public final class AgentxTurnRecording {
             // 落库的这份是刷新后重建工具卡的唯一依据，写裸名等于把中文名全押在前端那份手抄映射上
             displayNames.putDisplayFields(entry, uid, name);
             entry.put("status", status);
-            if ("denied".equals(status)) entry.put("denied", true);
+            if ("denied".equals(status)){ entry.put("denied", true); }
             // 步骤归属随卡落库（取值时刻＝开工这一刻）：刷新后执行详情仍能把工具归到原步骤。
             // 终态回填时不覆盖——那时清单可能已经推进到下一步，拿它盖会把这一步的工具挪到下一步去
             int stepId = hooks.step().index();
-            if (stepId >= 0) entry.put("stepId", stepId);
+            if (stepId >= 0){ entry.put("stepId", stepId); }
             // 入参随卡片落库：前端刷新后的工具卡与咨询卡「被咨询那一位的名字」都读这一列（缺它两处一起退化）。
             // 超长字段在这里折成预览：整份文件正文（presentArtifact/write_file 的 content）原样进库，
             // 只会把消息行和每次刷新的历史回显一起撑肥，而完整正文本来就在产物库/沙箱文件里。
@@ -721,7 +721,7 @@ public final class AgentxTurnRecording {
                 entry.put("args", toolArgsForDisplay(args));
             }
             // 输出与入参同一条规则：只在有内容时写，且与 SSE 帧同一个键名（前端读 t.result）
-            if (result != null && !result.isBlank()) entry.put("result", result);
+            if (result != null && !result.isBlank()){ entry.put("result", result); }
             // 耗时与开始时刻同样落库：只靠 SSE 那一帧带 elapsedMs，刷新后每张卡都没有数，
             // 「执行了 N 个操作」后面跟着的是各张卡之和（全为 0）——当场看着有、回头读成 0ms。
             putTiming(entry, elapsedMs, beganAtMs > 0L ? beganAtMs : System.currentTimeMillis(), waitedMs);
@@ -731,12 +731,12 @@ public final class AgentxTurnRecording {
             timeline.add(Map.of("kind", "tool", "i", toolCalls.size()));
             toolCalls.add(entry);
             // 脚本开始跑：开这块实时面板（作用域是一次运行，两段脚本各自复位）
-            if (runCode) tools.beginRunCode(hooks);
+            if (runCode){ tools.beginRunCode(hooks); }
             // 终态事件先于 start 到达（如从游标中途接流）时这条新卡也照挂 subChat，免得直播缺这块
             if (CONSULT_CARD_TOOLS.contains(name)) {
                 java.util.Map<String, Object> subChat = com.wenqu.ai.agent.chat.TurnRecorder
                         .consultCardSubChat(consultLedger, args);
-                if (subChat != null) entry.put("subChat", subChat);
+                if (subChat != null){ entry.put("subChat", subChat); }
                 transcript.tool(entry);
                 return subChat;
             }
@@ -750,10 +750,10 @@ public final class AgentxTurnRecording {
          * 补一份终态才是「把这张卡关掉」，否则就是凭空多推一张卡——同一次调用渲染成两张。
          */
         boolean hasOpenTool(String name) {
-            if (name == null || name.isBlank()) return false;
+            if (name == null || name.isBlank()){ return false; }
             for (int i = toolCalls.size() - 1; i >= 0; i--) {
                 java.util.Map<String, Object> prior = toolCalls.get(i);
-                if (name.equals(prior.get("name"))) return "start".equals(prior.get("status"));
+                if (name.equals(prior.get("name"))){ return "start".equals(prior.get("status")); }
             }
             return false;
         }
@@ -764,14 +764,14 @@ public final class AgentxTurnRecording {
          */
         private static void putTiming(java.util.Map<String, Object> entry, long elapsedMs,
                                       long beganAtMs, long waitedMs) {
-            if (beganAtMs > 0L) entry.put("startedAtMs", beganAtMs);
-            if (elapsedMs > 0L) entry.put("elapsedMs", elapsedMs);
-            if (waitedMs > 0L) entry.put("waitedMs", waitedMs);
+            if (beganAtMs > 0L){ entry.put("startedAtMs", beganAtMs); }
+            if (elapsedMs > 0L){ entry.put("elapsedMs", elapsedMs); }
+            if (waitedMs > 0L){ entry.put("waitedMs", waitedMs); }
         }
 
         /** 按工具名取最早那条未消费的外溢标识（与手写侧 {@code TurnRecorder.takeToolSpill} 同一口径）。 */
         private String takeSpill(String name) {
-            if (spills == null) return null;
+            if (spills == null){ return null; }
             for (String e : spills) {
                 int bar = e.indexOf('|');
                 if (bar > 0 && name.equals(e.substring(0, bar)) && spills.remove(e)) {
@@ -822,7 +822,7 @@ public final class AgentxTurnRecording {
             }
             snap.put("content", body);
             snap.put("processText", related.process());
-            if (thinking.length() > 0) snap.put("thinking", thinking.toString());
+            if (thinking.length() > 0){ snap.put("thinking", thinking.toString()); }
             // 思考段还开着吗：前端据此续写同一段，而不是把下一片增量另起一段
             snap.put("thinkingOpen", thinkingOpenSnapshot());
             snap.put("toolCalls", new java.util.ArrayList<>(toolCalls));

@@ -40,7 +40,7 @@ public class ToolPipelineFactory {
     }
 
     public ToolCallback[] wrap(List<ToolCallback> rawTools, ToolTurnContext turn) {
-        if (rawTools == null || rawTools.isEmpty()) return new ToolCallback[0];
+        if (rawTools == null || rawTools.isEmpty()){ return new ToolCallback[0]; }
         ToolCallback[] out = new ToolCallback[rawTools.size()];
         for (int i = 0; i < rawTools.size(); i++) {
             out[i] = wrapOne(rawTools.get(i), turn);
@@ -106,13 +106,13 @@ public class ToolPipelineFactory {
 
             // 2) 本次调用的上下文：本轮基础条目 ← 框架传入的上下文 ← 按族注入（后者覆盖，因为它才是本轮新鲜的）
             Map<String, Object> ctx = new HashMap<>();
-            if (turn.baseToolContext() != null) ctx.putAll(turn.baseToolContext());
-            if (springContext != null && springContext.getContext() != null) ctx.putAll(springContext.getContext());
+            if (turn.baseToolContext() != null){ ctx.putAll(turn.baseToolContext()); }
+            if (springContext != null && springContext.getContext() != null){ ctx.putAll(springContext.getContext()); }
             ToolFamily family = descriptor != null ? descriptor.family() : registry.familyOf(toolName);
             ToolEnrichment enrichment = family == null ? null : turn.enrichments().get(family);
             if (enrichment != null) {
                 Map<String, Object> extra = enrichment.entriesFor(inv);
-                if (extra != null) ctx.putAll(extra);
+                if (extra != null){ ctx.putAll(extra); }
             }
 
             turn.observe(inv, "start", null);

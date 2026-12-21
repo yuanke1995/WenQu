@@ -49,7 +49,7 @@ public class ConversationSearchTools {
             @ToolParam(description = "最多返回几个会话（1~30，默认 8）", required = false) Integer limit,
             ToolContext ctx) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，历史对话检索失败";
+        if (uid == null){ return "无法定位当前用户，历史对话检索失败"; }
         try {
             Map<String, Object> res = service.search(uid, keyword, days, limit);
             return JSON.toJSONString(res);
@@ -67,10 +67,10 @@ public class ConversationSearchTools {
             @ToolParam(description = "最多读取多少条消息（默认 40，上限 200）", required = false) Integer limit,
             ToolContext ctx) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，历史对话读取失败";
+        if (uid == null){ return "无法定位当前用户，历史对话读取失败"; }
         try {
             Map<String, Object> res = service.readConversation(uid, sessionId, limit);
-            if (res == null) return "找不到这个会话（不存在，或不属于你）。";
+            if (res == null){ return "找不到这个会话（不存在，或不属于你）。"; }
             return JSON.toJSONString(res);
         } catch (Exception e) {
             log.warn("[SESSION] 读取历史对话失败 uid={} sid={}: {}", uid, sessionId, e.toString());
@@ -91,7 +91,7 @@ public class ConversationSearchTools {
             @ToolParam(description = "最多返回多少条事件（1~50，默认 12）", required = false) Integer limit,
             ToolContext ctx) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，事件检索失败";
+        if (uid == null){ return "无法定位当前用户，事件检索失败"; }
         try {
             return JSON.toJSONString(eventService.search(uid, keyword, type, days, limit));
         } catch (Exception e) {
@@ -109,10 +109,10 @@ public class ConversationSearchTools {
             @ToolParam(description = "最多读取多少条（默认 100，上限 500）", required = false) Integer limit,
             ToolContext ctx) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，事件读取失败";
+        if (uid == null){ return "无法定位当前用户，事件读取失败"; }
         try {
             Map<String, Object> res = eventService.read(uid, sessionId, turnId, limit);
-            if (res == null) return "找不到这个会话（不存在，或不属于你）。";
+            if (res == null){ return "找不到这个会话（不存在，或不属于你）。"; }
             return JSON.toJSONString(res);
         } catch (Exception e) {
             log.warn("[SESSION] 读取过程事件失败 uid={} sid={} turn={}: {}", uid, sessionId, turnId, e.toString());
@@ -128,7 +128,7 @@ public class ConversationSearchTools {
             @ToolParam(description = "轮次 id（消息行的 turnId；可用 session_event_read 查到）") String turnId,
             ToolContext ctx) {
         String uid = uid(ctx);
-        if (uid == null) return "无法定位当前用户，轨迹读取失败";
+        if (uid == null){ return "无法定位当前用户，轨迹读取失败"; }
         try {
             return eventService.trace(uid, sessionId, turnId);
         } catch (Exception e) {

@@ -110,7 +110,7 @@ public class ModelRegistryService {
 
         static Snapshot of(List<Provider> ps, List<ModelInfo> ms) {
             Map<String, Provider> byId = new HashMap<>(Math.max(16, ps.size() * 2));
-            for (Provider p : ps) byId.put(p.getId(), p);
+            for (Provider p : ps){ byId.put(p.getId(), p); }
             Map<String, ModelInfo> byRef = new HashMap<>(Math.max(16, ms.size() * 2));
             Map<String, List<ModelInfo>> byProvider = new HashMap<>();
             for (ModelInfo m : ms) {
@@ -183,7 +183,7 @@ public class ModelRegistryService {
     public List<Provider> visibleProviders(String uid, String role) {
         List<Provider> out = new ArrayList<>();
         for (Provider p : snap.providers()) {
-            if (canUse(p, uid, role)) out.add(p);
+            if (canUse(p, uid, role)){ out.add(p); }
         }
         return out;
     }
@@ -259,12 +259,12 @@ public class ModelRegistryService {
      * 非引用格式 / providerId 不存在 → null（调用方 fail-loud，不回落全局网关）。
      */
     public ModelRoute resolveReference(String value) {
-        if (value == null) return null;
+        if (value == null){ return null; }
         String v = value.trim();
         int i = v.indexOf('/');
-        if (i <= 0 || i == v.length() - 1) return null;
+        if (i <= 0 || i == v.length() - 1){ return null; }
         Provider p = providerById(v.substring(0, i));
-        if (p == null) return null;
+        if (p == null){ return null; }
         String modelId = v.substring(i + 1);
         String display = displayNameOf(p, modelId);
         return new ModelRoute(p.getId(), p.getBaseUrl(), crypto.decrypt(p.getApiKey()),
@@ -285,10 +285,10 @@ public class ModelRegistryService {
      * 非引用格式 / 未登记 → null（调用方回落全局配置）。
      */
     public ModelInfo modelInfoOf(String reference) {
-        if (reference == null) return null;
+        if (reference == null){ return null; }
         String v = reference.trim();
         int i = v.indexOf('/');
-        if (i <= 0 || i == v.length() - 1) return null;
+        if (i <= 0 || i == v.length() - 1){ return null; }
         // 按第一个斜杠校验切分后，原串即索引键（providerId 无斜杠，模型名可自带斜杠）
         return snap.modelIndex().get(v);
     }
@@ -332,7 +332,7 @@ public class ModelRegistryService {
     // ==================== 查询 ====================
 
     public Provider providerById(String id) {
-        if (id == null || id.isBlank()) return null;
+        if (id == null || id.isBlank()){ return null; }
         return snap.providerIndex().get(id);
     }
 
@@ -349,13 +349,13 @@ public class ModelRegistryService {
      * 管理员建的供应商也归管理员本人）。
      */
     public boolean canUse(Provider p, String uid, String role) {
-        if (p == null) return false;
+        if (p == null){ return false; }
         return uid != null && !uid.isBlank() && uid.equals(p.getOwnerUid());
     }
 
     /** 该供应商是否对请求者可管理（改 / 删 / 启停 / 登记模型）：仅归属人本人 */
     public boolean canManage(Provider p, String uid, String role) {
-        if (p == null) return false;
+        if (p == null){ return false; }
         return uid != null && !uid.isBlank() && uid.equals(p.getOwnerUid());
     }
 
@@ -372,7 +372,7 @@ public class ModelRegistryService {
      */
     public void assertUsable(String value, String uid, String role) {
         ModelRoute r = resolveReference(value);
-        if (r == null) return;
+        if (r == null){ return; }
         Provider p = providerById(r.providerId());
         if (p != null && !canUse(p, uid, role)) {
             throw new com.wenqu.ai.common.BizException("模型「" + r.displayName()
@@ -415,20 +415,20 @@ public class ModelRegistryService {
      *                       按访客身份判必然判成「不属于你」，那一路上要关掉这一条。
      */
     public Usability referenceUsability(String value, String uid, String role, boolean checkOwnership) {
-        if (value == null || value.isBlank()) return new Usability(false, ISSUE_NOT_CONFIGURED, "");
+        if (value == null || value.isBlank()){ return new Usability(false, ISSUE_NOT_CONFIGURED, ""); }
         String v = value.trim();
         int slash = v.indexOf('/');
-        if (slash <= 0) return new Usability(true, null, v);
-        if (slash == v.length() - 1) return new Usability(false, ISSUE_MODEL_GONE, v.substring(0, slash));
+        if (slash <= 0){ return new Usability(true, null, v); }
+        if (slash == v.length() - 1){ return new Usability(false, ISSUE_MODEL_GONE, v.substring(0, slash)); }
         Provider p = providerById(v.substring(0, slash));
         String modelId = v.substring(slash + 1);
-        if (p == null) return new Usability(false, ISSUE_PROVIDER_GONE, modelId);
+        if (p == null){ return new Usability(false, ISSUE_PROVIDER_GONE, modelId); }
         String label = displayNameOf(p, modelId);
-        if (checkOwnership && !canUse(p, uid, role)) return new Usability(false, ISSUE_NOT_YOURS, label);
-        if (Integer.valueOf(0).equals(p.getEnabled())) return new Usability(false, ISSUE_PROVIDER_OFF, label);
+        if (checkOwnership && !canUse(p, uid, role)){ return new Usability(false, ISSUE_NOT_YOURS, label); }
+        if (Integer.valueOf(0).equals(p.getEnabled())){ return new Usability(false, ISSUE_PROVIDER_OFF, label); }
         ModelInfo mi = snap.modelIndex().get(p.getId() + "/" + modelId);
-        if (mi == null) return new Usability(false, ISSUE_MODEL_GONE, label);
-        if (Integer.valueOf(0).equals(mi.getEnabled())) return new Usability(false, ISSUE_MODEL_OFF, label);
+        if (mi == null){ return new Usability(false, ISSUE_MODEL_GONE, label); }
+        if (Integer.valueOf(0).equals(mi.getEnabled())){ return new Usability(false, ISSUE_MODEL_OFF, label); }
         return new Usability(true, null, label);
     }
 
@@ -437,7 +437,7 @@ public class ModelRegistryService {
      * 「deepseek-v4-pro」所在的供应商已停用。措辞只讲用户看得见的结果，不写引用/路由这些内部名词。
      */
     public String issueText(String issue) {
-        if (issue == null) return "";
+        if (issue == null){ return ""; }
         return switch (issue) {
             case ISSUE_PROVIDER_GONE -> "已经不存在了";
             case ISSUE_PROVIDER_OFF -> "所在的供应商已停用";
@@ -451,7 +451,7 @@ public class ModelRegistryService {
 
     /** 「这个模型为什么不能用」的一句话（可用时空串）。 */
     public String issueMessage(Usability u) {
-        if (u == null || u.usable()) return "";
+        if (u == null || u.usable()){ return ""; }
         String text = issueText(u.issue());
         return u.label() == null || u.label().isBlank() ? text : "「" + u.label() + "」" + text;
     }
@@ -470,7 +470,7 @@ public class ModelRegistryService {
     /** 引用对应模型的登记类型（chat/vision/embedding/rerank/other；非引用或未登记返回 null） */
     public String referenceType(String value) {
         ModelRoute r = resolveReference(value);
-        if (r == null) return null;
+        if (r == null){ return null; }
         ModelInfo mi = snap.modelIndex().get(r.providerId() + "/" + r.modelId());
         return mi == null ? null : mi.getModelType();
     }
@@ -484,8 +484,8 @@ public class ModelRegistryService {
      */
     public boolean visionCapable(ModelInfo mi) {
         String t = mi.getModelType();
-        if (!TYPE_CHAT.equals(t) && !TYPE_VISION.equals(t) && !TYPE_OMNI.equals(t)) return false;
-        if (mi.getVisionCapable() != null) return mi.getVisionCapable() == 1;
+        if (!TYPE_CHAT.equals(t) && !TYPE_VISION.equals(t) && !TYPE_OMNI.equals(t)){ return false; }
+        if (mi.getVisionCapable() != null){ return mi.getVisionCapable() == 1; }
         return TYPE_VISION.equals(t) || TYPE_OMNI.equals(t) || guessVisionCapable(mi.getModelId());
     }
 
@@ -497,8 +497,8 @@ public class ModelRegistryService {
      */
     public boolean toolCapable(ModelInfo mi) {
         String t = mi.getModelType();
-        if (!TYPE_CHAT.equals(t) && !TYPE_OMNI.equals(t)) return false;
-        if (mi.getToolCapable() != null) return mi.getToolCapable() == 1;
+        if (!TYPE_CHAT.equals(t) && !TYPE_OMNI.equals(t)){ return false; }
+        if (mi.getToolCapable() != null){ return mi.getToolCapable() == 1; }
         return true;
     }
 
@@ -519,7 +519,7 @@ public class ModelRegistryService {
         List<String> out = new ArrayList<>(4);
         for (String s : mi.getReasoningLevels().split(",")) {
             String v = s.trim().toLowerCase();
-            if (REASONING_LEVEL_LIST.contains(v) && !out.contains(v)) out.add(v);
+            if (REASONING_LEVEL_LIST.contains(v) && !out.contains(v)){ out.add(v); }
         }
         return out;
     }
@@ -535,9 +535,9 @@ public class ModelRegistryService {
      */
     public String defaultReasoningLevelOf(String ref) {
         ModelInfo mi = modelInfoOf(ref);
-        if (mi == null) return null;
+        if (mi == null){ return null; }
         String v = mi.getDefaultReasoningLevel();
-        if (v == null || v.isBlank()) return null;
+        if (v == null || v.isBlank()){ return null; }
         v = v.trim().toLowerCase();
         return reasoningLevelsOf(mi).contains(v) ? v : null;
     }
@@ -551,12 +551,12 @@ public class ModelRegistryService {
      */
     public boolean referenceMatchesType(String value, String expected) {
         String actual = referenceType(value);
-        if (actual == null || expected == null || expected.equals(actual)) return true;
+        if (actual == null || expected == null || expected.equals(actual)){ return true; }
         if (TYPE_OMNI.equals(actual)
-                && (TYPE_CHAT.equals(expected) || TYPE_VISION.equals(expected))) return true;
-        if (!TYPE_VISION.equals(expected)) return false;
+                && (TYPE_CHAT.equals(expected) || TYPE_VISION.equals(expected))) { return true; }
+        if (!TYPE_VISION.equals(expected)){ return false; }
         ModelRoute r = resolveReference(value);
-        if (r == null) return false;
+        if (r == null){ return false; }
         ModelInfo mi = snap.modelIndex().get(r.providerId() + "/" + r.modelId());
         return mi != null && visionCapable(mi);
     }
@@ -567,7 +567,7 @@ public class ModelRegistryService {
      */
     public boolean visionCapableOf(String ref) {
         ModelRoute r = resolveReference(ref);
-        if (r == null) return false;
+        if (r == null){ return false; }
         ModelInfo mi = snap.modelIndex().get(r.providerId() + "/" + r.modelId());
         return mi != null && visionCapable(mi);
     }
@@ -580,11 +580,11 @@ public class ModelRegistryService {
     public List<ProviderRowVo> listProviders(String uid, String role) {
         List<Provider> ps = new ArrayList<>();
         for (Provider p : snap.providers()) {
-            if (canUse(p, uid, role)) ps.add(p);
+            if (canUse(p, uid, role)){ ps.add(p); }
         }
         ps.sort(ModelViews.providerOrder());
         List<ProviderRowVo> result = new ArrayList<>(ps.size());
-        for (Provider p : ps) result.add(ModelViews.providerRow(p, role, providerViewDeps));
+        for (Provider p : ps){ result.add(ModelViews.providerRow(p, role, providerViewDeps)); }
         return result;
     }
 
@@ -770,16 +770,16 @@ public class ModelRegistryService {
         ps.sort(ModelViews.providerOrder());
         List<ProviderGroupVo> result = new ArrayList<>();
         for (Provider p : ps) {
-            if (Integer.valueOf(0).equals(p.getEnabled()) || !canUse(p, uid, role)) continue;
+            if (Integer.valueOf(0).equals(p.getEnabled()) || !canUse(p, uid, role)){ continue; }
             // 额度不足判定整供应商一次（同一 Key 下所有模型同时不可用，无需逐模型算）
             boolean quotaBlocked = ModelQuotaService.isBlocked(p);
             List<ProviderModelOptionVo> ms = new ArrayList<>();
             for (ModelInfo mi : snap.modelsOf(p.getId())) {
-                if (Integer.valueOf(0).equals(mi.getEnabled())) continue;
-                if (!ModelViews.typeMatches(mi, type, modelViewDeps)) continue;
+                if (Integer.valueOf(0).equals(mi.getEnabled())){ continue; }
+                if (!ModelViews.typeMatches(mi, type, modelViewDeps)){ continue; }
                 ms.add(ModelViews.modelRow(p, mi, quotaBlocked, modelViewDeps));
             }
-            if (ms.isEmpty()) continue;
+            if (ms.isEmpty()){ continue; }
             result.add(ModelViews.providerGroup(p, quotaBlocked, ms));
         }
         return result;
@@ -797,10 +797,10 @@ public class ModelRegistryService {
         ps.sort(Comparator.comparingInt((Provider p) -> p.getSortOrder() == null ? 0 : p.getSortOrder())
                 .thenComparing(p -> nz(p.getName())));
         for (Provider p : ps) {
-            if (Integer.valueOf(0).equals(p.getEnabled())) continue;
+            if (Integer.valueOf(0).equals(p.getEnabled())){ continue; }
             for (ModelInfo mi : snap.modelsOf(p.getId())) {
-                if (Integer.valueOf(0).equals(mi.getEnabled())) continue;
-                if (!TYPE_EMBEDDING.equals(mi.getModelType())) continue;
+                if (Integer.valueOf(0).equals(mi.getEnabled())){ continue; }
+                if (!TYPE_EMBEDDING.equals(mi.getModelType())){ continue; }
                 return p.getId() + "/" + mi.getModelId();
             }
         }
@@ -818,9 +818,9 @@ public class ModelRegistryService {
     public Provider saveProvider(String id, String name, String icon, String baseUrl, String rawApiKey,
                                  String completionsPath, String embeddingsPath, String apiType,
                                  Boolean enabled, String remark, Integer sortOrder, String operator) {
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("供应商名称不能为空");
+        if (name == null || name.isBlank()){ throw new IllegalArgumentException("供应商名称不能为空"); }
         String url = baseUrl == null ? "" : baseUrl.trim();
-        while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+        while (url.endsWith("/")){ url = url.substring(0, url.length() - 1); }
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             throw new IllegalArgumentException("网关地址需以 http:// 或 https:// 开头");
         }
@@ -874,14 +874,14 @@ public class ModelRegistryService {
      */
     public void deleteProvider(String id, ModelReferenceScanner referenceScanner) {
         Provider p = providerMapper.selectById(id);
-        if (p == null) throw new IllegalArgumentException("供应商不存在");
+        if (p == null){ throw new IllegalArgumentException("供应商不存在"); }
         List<ModelReferenceScanner.Reference> refs = referenceScanner.referencesOf(id);
         List<String> labels = new ArrayList<>();
         Map<String, Long> counted = new java.util.LinkedHashMap<>();
         for (ModelReferenceScanner.Reference r : refs) {
             // 不可就地修改的引用（如会话覆盖）不作为删除的阻挡项：它无处可改，
             // 挡在这里只会让用户无论如何都删不掉
-            if (r.editable()) counted.merge(r.label(), 1L, Long::sum);
+            if (r.editable()){ counted.merge(r.label(), 1L, Long::sum); }
         }
         for (Map.Entry<String, Long> e : counted.entrySet()) {
             labels.add(e.getKey() + " ×" + e.getValue());
@@ -900,7 +900,7 @@ public class ModelRegistryService {
     /** 更新供应商启停状态（列表开关） */
     public void setProviderEnabled(String id, boolean enabled) {
         Provider p = providerMapper.selectById(id);
-        if (p == null) throw new IllegalArgumentException("供应商不存在");
+        if (p == null){ throw new IllegalArgumentException("供应商不存在"); }
         p.setEnabled(enabled ? 1 : 0);
         providerMapper.updateById(p);
         changed();
@@ -913,18 +913,18 @@ public class ModelRegistryService {
     @org.springframework.transaction.annotation.Transactional
     public void saveModels(String providerId, List<Map<String, Object>> incoming) {
         Provider p = providerMapper.selectById(providerId);
-        if (p == null) throw new IllegalArgumentException("供应商不存在");
+        if (p == null){ throw new IllegalArgumentException("供应商不存在"); }
         List<ModelInfo> desired = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Map<String, Object> item : incoming == null ? List.<Map<String, Object>>of() : incoming) {
             String modelId = str(item.get("modelId"));
-            if (modelId == null || modelId.isBlank() || !seen.add(modelId)) continue;
+            if (modelId == null || modelId.isBlank() || !seen.add(modelId)){ continue; }
             desired.add(ModelEntryMapper.of(providerId, item, this::reasoningLevelsOf));
         }
         // 全量同步：模型登记是纯配置数据且量小，顺序写即可；整体包在事务里，中途失败全量回滚
         for (ModelInfo mi : modelMapper.selectList(new LambdaQueryWrapper<ModelInfo>().eq(ModelInfo::getProviderId, providerId))) {
             boolean keep = desired.stream().anyMatch(d -> d.getModelId().equals(mi.getModelId()));
-            if (!keep) modelMapper.deleteById(mi.getId());
+            if (!keep){ modelMapper.deleteById(mi.getId()); }
         }
         for (ModelInfo d : desired) {
             ModelInfo exist = modelMapper.selectOne(new LambdaQueryWrapper<ModelInfo>()
@@ -953,10 +953,10 @@ public class ModelRegistryService {
         String key = rawApiKey;
         if (providerId != null && !providerId.isBlank() && (key == null || key.isBlank() || key.startsWith("****"))) {
             Provider p = providerMapper.selectById(providerId);
-            if (p != null) key = crypto.decrypt(p.getApiKey());
+            if (p != null){ key = crypto.decrypt(p.getApiKey()); }
         }
         String url = baseUrl == null ? "" : baseUrl.trim();
-        while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+        while (url.endsWith("/")){ url = url.substring(0, url.length() - 1); }
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             throw new IllegalArgumentException("网关地址需以 http:// 或 https:// 开头");
         }
@@ -976,19 +976,19 @@ public class ModelRegistryService {
         } catch (Exception e) {
             throw new IllegalArgumentException("无法连接网关：" + trim(rootMessage(e)));
         }
-        if (body == null || body.isBlank()) throw new IllegalArgumentException("网关返回为空");
+        if (body == null || body.isBlank()){ throw new IllegalArgumentException("网关返回为空"); }
         try {
             JSONObject root = JSON.parseObject(body);
             JSONArray data = root.getJSONArray("data");
-            if (data == null || data.isEmpty()) throw new IllegalArgumentException("网关未返回模型列表（data 为空）");
+            if (data == null || data.isEmpty()){ throw new IllegalArgumentException("网关未返回模型列表（data 为空）"); }
             java.util.Set<String> registered = new java.util.HashSet<>();
             if (providerId != null && !providerId.isBlank()) {
-                for (ModelInfo mi : snap.modelsOf(providerId)) registered.add(mi.getModelId());
+                for (ModelInfo mi : snap.modelsOf(providerId)){ registered.add(mi.getModelId()); }
             }
             List<ProviderRemoteModelVo> result = new ArrayList<>();
             for (int i = 0; i < data.size(); i++) {
                 String modelId = data.getJSONObject(i).getString("id");
-                if (modelId == null || modelId.isBlank()) continue;
+                if (modelId == null || modelId.isBlank()){ continue; }
                 String guessedType = guessType(modelId);
                 // 窗口/输出建议：候选导入时直接预填，前端不再维护一份模型族表
                 result.add(new ProviderRemoteModelVo(
@@ -1018,18 +1018,18 @@ public class ModelRegistryService {
      */
     public static String guessType(String modelId) {
         String m = (modelId == null ? "" : modelId).toLowerCase();
-        if (m.contains("rerank") || m.contains("ranker")) return TYPE_RERANK;
-        if (m.contains("embed") || m.startsWith("bge-") || m.startsWith("gte-") || m.contains("/embedding")) return TYPE_EMBEDDING;
-        if (m.contains("ocr")) return TYPE_OCR;
+        if (m.contains("rerank") || m.contains("ranker")){ return TYPE_RERANK; }
+        if (m.contains("embed") || m.startsWith("bge-") || m.startsWith("gte-") || m.contains("/embedding")){ return TYPE_EMBEDDING; }
+        if (m.contains("ocr")){ return TYPE_OCR; }
         if (m.contains("vision") || m.contains("llava") || m.contains("internvl") || m.contains("qvq")
-                || VL_TOKEN.matcher(m).find()) return TYPE_VISION;
-        if (m.contains("omni")) return TYPE_OMNI;
+                || VL_TOKEN.matcher(m).find()) { return TYPE_VISION; }
+        if (m.contains("omni")){ return TYPE_OMNI; }
         if (m.contains("asr") || m.contains("tts") || m.contains("audio") || m.contains("speech")
                 || m.contains("whisper") || m.contains("paraformer") || m.contains("cosyvoice")
-                || m.contains("sensevoice") || m.contains("sambert")) return TYPE_AUDIO;
+                || m.contains("sensevoice") || m.contains("sambert")) { return TYPE_AUDIO; }
         if (m.contains("dall") || m.contains("moderation")
                 || m.contains("davinci") || m.contains("babbage") || m.contains("stable-diffusion")
-                || m.contains("flux") || m.contains("sora") || m.contains("video")) return TYPE_OTHER;
+                || m.contains("flux") || m.contains("sora") || m.contains("video")) { return TYPE_OTHER; }
         return TYPE_CHAT;
     }
 
@@ -1056,7 +1056,7 @@ public class ModelRegistryService {
     public static boolean guessVisionCapable(String modelId) {
         String m = (modelId == null ? "" : modelId).toLowerCase();
         for (String f : VISION_CHAT_FAMILIES) {
-            if (m.contains(f)) return true;
+            if (m.contains(f)){ return true; }
         }
         return false;
     }
@@ -1072,7 +1072,7 @@ public class ModelRegistryService {
     /** apiKey 脱敏（快照/列表回显）：****后4位 */
     private static String mask(String stored) {
         String plain = stored == null ? "" : stored;
-        if (plain.length() <= 4) return "****";
+        if (plain.length() <= 4){ return "****"; }
         return "****" + plain.substring(plain.length() - 4);
     }
 
@@ -1081,14 +1081,14 @@ public class ModelRegistryService {
     }
 
     private static String trim(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() > 300 ? t.substring(0, 300) + "…" : t;
     }
 
     private static String rootMessage(Throwable e) {
         Throwable c = e;
-        while (c.getCause() != null && c.getCause() != c) c = c.getCause();
+        while (c.getCause() != null && c.getCause() != c){ c = c.getCause(); }
         return c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage();
     }
 }

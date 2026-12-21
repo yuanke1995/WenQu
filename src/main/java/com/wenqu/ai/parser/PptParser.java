@@ -96,15 +96,15 @@ public class PptParser implements DocumentParser {
                     for (int c = 0; c < table.getNumberOfColumns(); c++) {
                         String v = cleanText(table.getCell(r, c));
                         if (!v.isEmpty()) {
-                            if (line.length() > 0) line.append(" | ");
+                            if (line.length() > 0){ line.append(" | "); }
                             line.append(v);
                         }
                     }
-                    if (line.length() > 0) buf.append(line).append("\n");
+                    if (line.length() > 0){ buf.append(line).append("\n"); }
                 }
             } else if (shape instanceof TextShape<?, ?> ts) {
                 String t = clean(ts.getText());
-                if (!t.isEmpty() && !skipTexts.contains(t)) buf.append(t).append("\n");
+                if (!t.isEmpty() && !skipTexts.contains(t)){ buf.append(t).append("\n"); }
             }
         }
     }
@@ -112,11 +112,11 @@ public class PptParser implements DocumentParser {
     /** 备注页文本（讲稿）：跳过与母版默认文本相同的占位符（空占位会继承出「单击此处编辑母版文本样式」类噪声） */
     private void appendNotes(Slide<?, ?> slide, StringBuilder buf, Set<String> masterDefaults) {
         Notes<?, ?> notes = slide.getNotes();
-        if (notes == null) return;
+        if (notes == null){ return; }
         StringBuilder nb = new StringBuilder();
         appendShapes(notes.getShapes(), nb, masterDefaults);
         String t = nb.toString().trim();
-        if (!t.isEmpty()) buf.append("[备注]\n").append(t).append("\n");
+        if (!t.isEmpty()){ buf.append("[备注]\n").append(t).append("\n"); }
     }
 
     /**
@@ -127,7 +127,7 @@ public class PptParser implements DocumentParser {
         try {
             if (ppt instanceof org.apache.poi.xslf.usermodel.XMLSlideShow xs) {
                 var master = xs.getNotesMaster();
-                if (master == null) return Set.of();
+                if (master == null){ return Set.of(); }
                 return collectTexts(master.getShapes());
             }
         } catch (Exception e) {
@@ -143,7 +143,7 @@ public class PptParser implements DocumentParser {
                 out.addAll(collectTexts(group.getShapes()));
             } else if (shape instanceof TextShape<?, ?> ts) {
                 String t = clean(ts.getText());
-                if (!t.isEmpty()) out.add(t);
+                if (!t.isEmpty()){ out.add(t); }
             }
         }
         return out;
@@ -155,7 +155,7 @@ public class PptParser implements DocumentParser {
     }
 
     private String clean(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.replace("\r\n", "\n").replace('\r', '\n').trim();
     }
 

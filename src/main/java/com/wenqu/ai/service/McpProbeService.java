@@ -74,11 +74,11 @@ public class McpProbeService {
      */
     private Map<String, String> resolveHeaders(String headersJson, boolean headersExplicit,
                                                String uid, String serverId) {
-        if (headersExplicit) return headersJson == null ? Map.of() : McpHeaders.parse(headersJson);
-        if (serverId == null || serverId.isBlank() || uid == null || uid.isBlank()) return Map.of();
+        if (headersExplicit){ return headersJson == null ? Map.of() : McpHeaders.parse(headersJson); }
+        if (serverId == null || serverId.isBlank() || uid == null || uid.isBlank()){ return Map.of(); }
         try {
             UserMcp row = userMcp.selectById(serverId);
-            if (row == null || !uid.equals(row.getUid())) return Map.of();
+            if (row == null || !uid.equals(row.getUid())){ return Map.of(); }
             return McpTransports.headersOf(row.getHeaders(), cryptoService);
         } catch (Exception e) {
             return Map.of();

@@ -52,13 +52,13 @@ public final class RetrievalHitFactory {
             Object tp = md.get("titlePath");
             titlePath = tp == null ? null : String.valueOf(tp);
         }
-        if (docId == null) docId = "";
+        if (docId == null){ docId = ""; }
         return new HybridRetrievalService.Hit(kid, docId, title, doc.getText(), images, score, chunkIndex, titlePath, null, kbId);
     }
 
     /** 知识块登记的图片清单（解析失败按无图）。 */
     private static List<String> imagesOf(Knowledge k) {
-        if (k.getImages() == null || k.getImages().isBlank()) return List.of();
+        if (k.getImages() == null || k.getImages().isBlank()){ return List.of(); }
         try {
             return com.alibaba.fastjson2.JSON.parseArray(k.getImages(), String.class);
         } catch (Exception e) {
@@ -107,7 +107,7 @@ public final class RetrievalHitFactory {
 
     private static List<String> imagesFromMd(Map<String, Object> md) {
         Object v = md.get("images");
-        if (v == null) return List.of();
+        if (v == null){ return List.of(); }
         try {
             return com.alibaba.fastjson2.JSON.parseArray(String.valueOf(v), String.class);
         } catch (Exception e) {

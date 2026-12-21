@@ -43,10 +43,10 @@ public class ShareBudgetService {
      * @param visitorUid 访客 uid（visitor:xxx，客户端 visitorId 已加前缀）
      */
     public void checkGuestTurn(String shareId, String visitorUid) {
-        if (shareId == null || shareId.isBlank()) return;
+        if (shareId == null || shareId.isBlank()){ return; }
         int shareLimit = configService.getInt("share.guestDailyTurns", DEFAULT_DAILY_TURNS);
         int visitorLimit = configService.getInt("share.guestDailyTurnsPerVisitor", DEFAULT_DAILY_TURNS_PER_VISITOR);
-        if (shareLimit <= 0 && visitorLimit <= 0) return; // 0/负=关闭该层（与限流桶同口径）
+        if (shareLimit <= 0 && visitorLimit <= 0){ return; }// 0/负=关闭该层（与限流桶同口径）// 0/负=关闭该层（与限流桶同口径）
 
         String day = LocalDate.now().toString();
         if (shareLimit > 0) {
@@ -68,13 +68,13 @@ public class ShareBudgetService {
 
     /** 台账在每笔模型调用后回调：把 token 累加到分享的当日计数（best-effort，不影响问答主链路） */
     public void addTokens(String shareId, long tokens) {
-        if (shareId == null || shareId.isBlank() || tokens <= 0) return;
+        if (shareId == null || shareId.isBlank() || tokens <= 0){ return; }
         long tokenLimit = configService.getLong("share.guestDailyTokens", DEFAULT_DAILY_TOKENS);
-        if (tokenLimit <= 0) return;
+        if (tokenLimit <= 0){ return; }
         String key = tokenKey(shareId, LocalDate.now().toString());
         try {
             Long v = redisUtil.increment(key, tokens);
-            if (v != null && v == tokens) redisUtil.expire(key, Duration.ofHours(26));
+            if (v != null && v == tokens){ redisUtil.expire(key, Duration.ofHours(26)); }
         } catch (Exception e) {
             log.warn("[SHARE-BUDGET] token 累加失败（不影响本轮） share={}: {}", shareId, e.toString());
         }
@@ -98,8 +98,8 @@ public class ShareBudgetService {
         String k = PREFIX + key;
         try {
             Long count = redisUtil.increment(k);
-            if (count == null) throw new IllegalStateException("Redis 返回空计数");
-            if (count == 1) redisUtil.expire(k, Duration.ofHours(26));
+            if (count == null){ throw new IllegalStateException("Redis 返回空计数"); }
+            if (count == 1){ redisUtil.expire(k, Duration.ofHours(26)); }
             if (count > limit) {
                 log.info("[SHARE-BUDGET] 触发游客日额度 key={} count={}/{}", key, count, limit);
                 throw new BizException(429, refusal);

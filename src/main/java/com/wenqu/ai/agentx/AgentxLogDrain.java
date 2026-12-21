@@ -71,11 +71,11 @@ public class AgentxLogDrain {
         long through = eventLog.head().seq();
         while (cursor < through) {
             List<SessionEvent> batch = eventLog.readAfter(cursor, DRAIN_PAGE);
-            if (batch.isEmpty()) break;   // seq 有空洞（压缩/迁移）：游标推不动，不在这儿死循环
+            if (batch.isEmpty()){ break; }// seq 有空洞（压缩/迁移）：游标推不动，不在这儿死循环// seq 有空洞（压缩/迁移）：游标推不动，不在这儿死循环
             for (SessionEvent event : batch) {
                 cursor = Math.max(cursor, event.seq());
                 eventTranslator.translate(event, event.seq() > emitFrom ? channel : SILENT_CHANNEL, turnId, recording);
-                if (mirror != null) mirror.observe(event);
+                if (mirror != null){ mirror.observe(event); }
             }
         }
         return cursor;

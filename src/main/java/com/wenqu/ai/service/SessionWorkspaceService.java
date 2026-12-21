@@ -85,13 +85,13 @@ public class SessionWorkspaceService {
      *         否则总是给出一档后端：本机执行器在线走 local，离线/失败走 cloud
      */
     public Workspace resolve(String sessionId, String uid) {
-        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()){ return null; }
         Project project = projectService.projectOfSession(sessionId);
         if (project != null && !Project.SELECTION_IMPLICIT.equals(project.getSelectionStatus())) {
             return null;
         }
         Session session = sessionMapper.selectById(sessionId);
-        if (session == null) return null;
+        if (session == null){ return null; }
         if (BACKEND_LOCAL.equals(session.getWsBackend())
                 && session.getWsRoot() != null && !session.getWsRoot().isBlank()) {
             if (executorRegistry.online(session.getWsExecutorId())) {
@@ -147,7 +147,7 @@ public class SessionWorkspaceService {
 
     /** 已经落库的本机后端（不探测、不建目录）：文件栏/预览取数用，避免「只是打开一条问答会话就建目录」。 */
     public Workspace existingLocal(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         Session session = sessionMapper.selectById(sessionId);
         if (session == null || !BACKEND_LOCAL.equals(session.getWsBackend())
                 || session.getWsRoot() == null || session.getWsRoot().isBlank()) {
@@ -170,8 +170,8 @@ public class SessionWorkspaceService {
      */
     public Workspace effectivePinned(String sessionId) {
         Workspace pinned = existingLocal(sessionId);
-        if (pinned == null) return null;
-        if (executorRegistry.online(pinned.executorId())) return pinned;
+        if (pinned == null){ return null; }
+        if (executorRegistry.online(pinned.executorId())){ return pinned; }
         return new Workspace(BACKEND_CLOUD, null, null, FALLBACK_OFFLINE);
     }
 
@@ -212,11 +212,11 @@ public class SessionWorkspaceService {
     private String ensureRoot(Session session, String executorId) {
         String home = executorHome(executorId);
         String base = configService.get("workspace.sessionRootBase");
-        if (base == null || base.isBlank()) base = DEFAULT_ROOT_BASE;
+        if (base == null || base.isBlank()){ base = DEFAULT_ROOT_BASE; }
         String relative = trimSlashes(base) + "/" + dirNameOf(session);
         String cur = trimTrailing(home);
         for (String seg : relative.split("/")) {
-            if (seg == null || seg.isBlank()) continue;
+            if (seg == null || seg.isBlank()){ continue; }
             String parent = cur;
             cur = cur + "/" + seg;
             // 已存在视为成功：不再先 stat（每多一次往返就多一份开轮等待）
@@ -228,7 +228,7 @@ public class SessionWorkspaceService {
     /** 执行器上的工作根（默认主目录）。执行器 `list` 不带 path 时回的正是它。 */
     private String executorHome(String executorId) {
         String cached = homeCache.get(executorId);
-        if (cached != null) return cached;
+        if (cached != null){ return cached; }
         Map<String, Object> data = executorFiles.call(executorId, List.of(), "list", Map.of(), false).data();
         Object path = data == null ? null : data.get("path");
         if (path == null || String.valueOf(path).isBlank()) {
@@ -253,15 +253,15 @@ public class SessionWorkspaceService {
 
     private static String slug(String title) {
         String s = title == null ? "" : title.trim();
-        if (s.isEmpty() || "新对话".equals(s)) return "session";
+        if (s.isEmpty() || "新对话".equals(s)){ return "session"; }
         s = s.replaceAll("[\\\\/:*?\"<>|\\s]+", "-");
         s = s.replaceAll("-{2,}", "-").replaceAll("^-+|-+$", "");
-        if (s.length() > SLUG_MAX) s = s.substring(0, SLUG_MAX).replaceAll("-+$", "");
+        if (s.length() > SLUG_MAX){ s = s.substring(0, SLUG_MAX).replaceAll("-+$", ""); }
         return s.isEmpty() ? "session" : s;
     }
 
     private static String shortId(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return "unknown";
+        if (sessionId == null || sessionId.isBlank()){ return "unknown"; }
         return sessionId.length() > 8 ? sessionId.substring(0, 8) : sessionId;
     }
 
@@ -283,13 +283,13 @@ public class SessionWorkspaceService {
 
     private static String trimTrailing(String p) {
         String s = p == null ? "" : p.replace('\\', '/');
-        while (s.length() > 1 && s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        while (s.length() > 1 && s.endsWith("/")){ s = s.substring(0, s.length() - 1); }
         return s;
     }
 
     private static String trimSlashes(String p) {
         String s = trimTrailing(p);
-        while (s.startsWith("/")) s = s.substring(1);
+        while (s.startsWith("/")){ s = s.substring(1); }
         return s;
     }
 }

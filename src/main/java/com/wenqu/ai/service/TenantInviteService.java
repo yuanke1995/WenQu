@@ -78,19 +78,19 @@ public class TenantInviteService {
     public TenantInviteLinkVo create(String roleIds, String deptId, String email,
                                      Integer maxUses, Integer expireDays) {
         String tenant = TenantContext.current();
-        if (tenant == null || tenant.isBlank()) throw new BizException("未绑定租户，无法生成邀请");
+        if (tenant == null || tenant.isBlank()){ throw new BizException("未绑定租户，无法生成邀请"); }
         Tenant t = tenantMapper.selectById(tenant);
-        if (t == null) throw new BizException("租户不存在：" + tenant);
+        if (t == null){ throw new BizException("租户不存在：" + tenant); }
 
         int uses = maxUses == null ? 1 : maxUses;
-        if (uses < 0) throw new BizException("可用次数不能为负数（0 表示不限）");
-        if (uses > 1000) throw new BizException("可用次数上限 1000");
+        if (uses < 0){ throw new BizException("可用次数不能为负数（0 表示不限）"); }
+        if (uses > 1000){ throw new BizException("可用次数上限 1000"); }
         int days = expireDays == null ? 7 : expireDays;
-        if (days < 1 || days > 30) throw new BizException("有效期需在 1-30 天之间");
+        if (days < 1 || days > 30){ throw new BizException("有效期需在 1-30 天之间"); }
 
         List<String> roles = splitRoles(roleIds);
         String normalizedEmail = email == null || email.isBlank() ? null : email.trim().toLowerCase();
-        if (normalizedEmail != null && !normalizedEmail.contains("@")) throw new BizException("限定邮箱格式不正确");
+        if (normalizedEmail != null && !normalizedEmail.contains("@")){ throw new BizException("限定邮箱格式不正确"); }
 
         String token = SecureTokens.urlSafe(32);
         TenantInvite inv = new TenantInvite();
@@ -143,15 +143,15 @@ public class TenantInviteService {
     public long countPending() {
         long n = 0;
         for (TenantInvite r : inviteMapper.selectList(new LambdaQueryWrapper<TenantInvite>())) {
-            if ("active".equals(effectiveStatus(r))) n++;
+            if ("active".equals(effectiveStatus(r))){ n++; }
         }
         return n;
     }
 
     public void revoke(String id) {
         TenantInvite inv = inviteMapper.selectById(id);
-        if (inv == null) throw new BizException("邀请不存在或已失效");
-        if ("revoked".equals(inv.getStatus())) return;
+        if (inv == null){ throw new BizException("邀请不存在或已失效"); }
+        if ("revoked".equals(inv.getStatus())){ return; }
         TenantInvite patch = new TenantInvite();
         patch.setId(id);
         patch.setStatus("revoked");
@@ -163,11 +163,11 @@ public class TenantInviteService {
     public JoinPreviewVo preview(String token) {
         TenantInvite inv = requireInvite(token);
         Tenant t = TenantContext.asPlatform(() -> tenantMapper.selectById(inv.getTenantId()));
-        if (t == null) throw new BizException("邀请所属租户不存在");
+        if (t == null){ throw new BizException("邀请所属租户不存在"); }
         String inviter = null;
         try {
             User u = TenantContext.asPlatform(() -> userMapper.selectById(inv.getCreatedBy()));
-            if (u != null) inviter = u.getUsername() == null || u.getUsername().isBlank() ? u.getUid() : u.getUsername();
+            if (u != null){ inviter = u.getUsername() == null || u.getUsername().isBlank() ? u.getUid() : u.getUsername(); }
         } catch (Exception ignored) {
         }
         return new JoinPreviewVo(
@@ -208,7 +208,7 @@ public class TenantInviteService {
                     .eq(TenantInvite::getStatus, "active")
                     .apply("(max_uses = 0 or used_count < max_uses)")
                     .setSql("used_count = used_count + 1"));
-            if (claimed == 0) throw new BizException("该邀请已被使用完毕或已失效");
+            if (claimed == 0){ throw new BizException("该邀请已被使用完毕或已失效"); }
             createUserInTenant(u, username, password, inv, mail);
             // 用满即置 exhausted（不限次数的邀请不置）
             if (inv.getMaxUses() != null && inv.getMaxUses() > 0) {
@@ -238,7 +238,7 @@ public class TenantInviteService {
             }
             if (name != null) {
                 Long n = userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUsername, name));
-                if (n != null && n > 0) throw new BizException("该昵称已被占用，请换一个");
+                if (n != null && n > 0){ throw new BizException("该昵称已被占用，请换一个"); }
             }
             return null;
         });
@@ -256,7 +256,7 @@ public class TenantInviteService {
             // 不显式 set tenantId：插入由租户拦截器按当前绑定注入，显式写会与框架补列冲突
             userMapper.insert(user);
             List<String> rs = roles.isEmpty() ? List.of("user") : roles;
-            for (String r : rs) userRoleService.grant(uid, r, "manual");
+            for (String r : rs){ userRoleService.grant(uid, r, "manual"); }
             return null;
         });
         tenantService.invalidate(uid);
@@ -265,32 +265,32 @@ public class TenantInviteService {
 
     /** 按 token 取有效邀请；过期当场落库标记（列表与再次打开都显示 expired） */
     private TenantInvite requireInvite(String token) {
-        if (token == null || token.isBlank() || token.length() > 128) throw new BizException("邀请链接无效");
+        if (token == null || token.isBlank() || token.length() > 128){ throw new BizException("邀请链接无效"); }
         TenantInvite inv = TenantContext.asPlatform(() -> inviteMapper.selectOne(
                 new LambdaQueryWrapper<TenantInvite>().eq(TenantInvite::getTokenHash, sha256(token.trim()))));
-        if (inv == null) throw new BizException("邀请链接无效或已被撤销");
+        if (inv == null){ throw new BizException("邀请链接无效或已被撤销"); }
         String status = effectiveStatus(inv);
-        if ("revoked".equals(status)) throw new BizException("该邀请已被撤销");
-        if ("expired".equals(status)) throw new BizException("该邀请已过期，请联系管理员重新邀请");
-        if ("exhausted".equals(status)) throw new BizException("该邀请已被使用完毕");
+        if ("revoked".equals(status)){ throw new BizException("该邀请已被撤销"); }
+        if ("expired".equals(status)){ throw new BizException("该邀请已过期，请联系管理员重新邀请"); }
+        if ("exhausted".equals(status)){ throw new BizException("该邀请已被使用完毕"); }
         return inv;
     }
 
     private String effectiveStatus(TenantInvite r) {
-        if (r == null) return "expired";
-        if ("revoked".equals(r.getStatus())) return "revoked";
-        if (r.getExpiresAt() != null && r.getExpiresAt().isBefore(LocalDateTime.now())) return "expired";
+        if (r == null){ return "expired"; }
+        if ("revoked".equals(r.getStatus())){ return "revoked"; }
+        if (r.getExpiresAt() != null && r.getExpiresAt().isBefore(LocalDateTime.now())){ return "expired"; }
         if (r.getMaxUses() != null && r.getMaxUses() > 0
-                && r.getUsedCount() != null && r.getUsedCount() >= r.getMaxUses()) return "exhausted";
+                && r.getUsedCount() != null && r.getUsedCount() >= r.getMaxUses()) { return "exhausted"; }
         return r.getStatus() == null ? "active" : r.getStatus();
     }
 
     private static List<String> splitRoles(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()){ return List.of(); }
         LinkedHashSet<String> set = new LinkedHashSet<>();
         for (String s : raw.split(",")) {
             String v = s == null ? "" : s.trim().toLowerCase();
-            if (!v.isEmpty() && v.length() <= 40 && set.size() < 5) set.add(v);
+            if (!v.isEmpty() && v.length() <= 40 && set.size() < 5){ set.add(v); }
         }
         return new ArrayList<>(set);
     }

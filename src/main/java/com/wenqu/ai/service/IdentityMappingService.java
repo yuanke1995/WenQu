@@ -64,9 +64,9 @@ public class IdentityMappingService {
 
     private GroupRoleMapping createScoped(String providerId, String externalGroup, String roleCode,
                                           String departmentId, Integer priority) {
-        if (externalGroup == null || externalGroup.isBlank()) throw new BizException("组名不能为空");
+        if (externalGroup == null || externalGroup.isBlank()){ throw new BizException("组名不能为空"); }
         GroupRoleMapping exist = findOf(providerId, externalGroup.trim());
-        if (exist != null) throw new BizException("该认证源下已存在组「" + externalGroup + "」的映射规则");
+        if (exist != null){ throw new BizException("该认证源下已存在组「" + externalGroup + "」的映射规则"); }
         GroupRoleMapping g = new GroupRoleMapping();
         g.setId(UUID.randomUUID().toString());
         g.setProviderId(providerId);
@@ -87,7 +87,7 @@ public class IdentityMappingService {
         GroupRoleMapping g = require(id);
         g.setRoleCode(normalizeRoleCode(roleCode));
         g.setDepartmentId(trimToNull(departmentId));
-        if (priority != null) g.setPriority(priority);
+        if (priority != null){ g.setPriority(priority); }
         mapper.updateById(g);
         return g;
     }
@@ -117,19 +117,19 @@ public class IdentityMappingService {
     /** 规则属于哪个认证源（平台视图读：管理员此刻可能绑着别的租户，而这条语句只是要拿到 provider_id） */
     private String providerOf(String id) {
         GroupRoleMapping g = com.wenqu.ai.util.TenantContext.asPlatform(() -> mapper.selectById(id));
-        if (g == null) throw new BizException("映射规则不存在");
+        if (g == null){ throw new BizException("映射规则不存在"); }
         return g.getProviderId();
     }
 
     private GroupRoleMapping require(String id) {
         GroupRoleMapping g = mapper.selectById(id);
-        if (g == null) throw new BizException("映射规则不存在");
+        if (g == null){ throw new BizException("映射规则不存在"); }
         return g;
     }
 
     private String normalizeRoleCode(String roleCode) {
         String c = trimToNull(roleCode);
-        if (c == null) return null;
+        if (c == null){ return null; }
         c = c.toLowerCase();
         if (!roleService.existsActive(c)) {
             throw new BizException("角色「" + c + "」不存在或已停用，请在权限管理中创建或改用其它角色");
@@ -149,12 +149,12 @@ public class IdentityMappingService {
      * @param groups 用户所属的 IdP 组名集合
      */
     public GroupDecision resolveBest(String providerId, List<String> groups) {
-        if (groups == null || groups.isEmpty()) return null;
+        if (groups == null || groups.isEmpty()){ return null; }
         GroupRoleMapping best = null;
         for (String gn : groups) {
             GroupRoleMapping g = findOf(providerId, gn);
-            if (g == null || g.getRoleCode() == null || g.getRoleCode().isBlank()) continue;
-            if (best == null || rank(g) > rank(best)) best = g;
+            if (g == null || g.getRoleCode() == null || g.getRoleCode().isBlank()){ continue; }
+            if (best == null || rank(g) > rank(best)){ best = g; }
         }
         return best == null ? null : new GroupDecision(best, best.getRoleCode(), best.getDepartmentId());
     }
@@ -174,7 +174,7 @@ public class IdentityMappingService {
     }
 
     private static String trimToNull(String v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = v.trim();
         return s.isEmpty() ? null : s;
     }

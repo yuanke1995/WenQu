@@ -129,8 +129,8 @@ final class WorkflowSpaRenderer {
      * 刻意收紧为「提示词 + 体积」双条件，避免对引用了这类措辞的正常页面误报。
      */
     static boolean isSpaShell(String body, String contentType) {
-        if (body == null || body.isEmpty() || body.length() > SPA_SHELL_MAX_CHARS) return false;
-        if (contentType != null && !contentType.isBlank() && !contentType.toLowerCase().contains("html")) return false;
+        if (body == null || body.isEmpty() || body.length() > SPA_SHELL_MAX_CHARS){ return false; }
+        if (contentType != null && !contentType.isBlank() && !contentType.toLowerCase().contains("html")){ return false; }
         String flat = body.toLowerCase().replaceAll("\\s+", "");
         return flat.contains("enablejavascript")            // Please/Enable JavaScript to...
                 || flat.contains("javascriptenabled")       // ...without JavaScript enabled

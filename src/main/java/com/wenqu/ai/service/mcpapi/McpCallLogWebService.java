@@ -77,9 +77,9 @@ public class McpCallLogWebService {
         int n = Math.min(100, Math.max(1, size == null ? 20 : size));
         LambdaQueryWrapper<McpCallLog> qw = new LambdaQueryWrapper<McpCallLog>()
                 .orderByDesc(McpCallLog::getCreatedAt);
-        if (channel != null && !channel.isBlank()) qw.eq(McpCallLog::getChannel, channel.trim());
-        if (tool != null && !tool.isBlank()) qw.like(McpCallLog::getToolName, tool.trim());
-        if (success != null) qw.eq(McpCallLog::getSuccess, success);
+        if (channel != null && !channel.isBlank()){ qw.eq(McpCallLog::getChannel, channel.trim()); }
+        if (tool != null && !tool.isBlank()){ qw.like(McpCallLog::getToolName, tool.trim()); }
+        if (success != null){ qw.eq(McpCallLog::getSuccess, success); }
         long total = mcpCallLogMapper.selectCount(qw);
         qw.last("LIMIT " + (long) (p - 1) * n + ", " + n);
         List<McpCallLog> rows = mcpCallLogMapper.selectList(qw);
@@ -103,16 +103,16 @@ public class McpCallLogWebService {
 
     /** 出站凭据指代 mcp:{uid}/{服务名} → 服务名（服务名本身不允许含 /） */
     private static String serverOfCredentialRef(String ref) {
-        if (ref == null || ref.isBlank()) return "";
+        if (ref == null || ref.isBlank()){ return ""; }
         int slash = ref.lastIndexOf('/');
         return slash >= 0 && slash < ref.length() - 1 ? ref.substring(slash + 1) : ref;
     }
 
     /** Spring AI callback 名带短前缀（现为 w_q_，历史值 wen_qu_）：统计展示回裸名 */
     private static String bareToolName(String name) {
-        if (name == null) return "";
+        if (name == null){ return ""; }
         for (String p : new String[]{"w_q_", "wen_qu_"}) {
-            if (name.startsWith(p)) return name.substring(p.length());
+            if (name.startsWith(p)){ return name.substring(p.length()); }
         }
         return name;
     }

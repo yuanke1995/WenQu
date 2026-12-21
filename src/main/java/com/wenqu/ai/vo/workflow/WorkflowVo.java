@@ -71,7 +71,7 @@ public record WorkflowVo(
 
     /** 从实体映射为响应视图。 */
     public static WorkflowVo from(Workflow w) {
-        if (w == null) return null;
+        if (w == null){ return null; }
         return new WorkflowVo(
                 w.getId(),
                 w.getUid(),

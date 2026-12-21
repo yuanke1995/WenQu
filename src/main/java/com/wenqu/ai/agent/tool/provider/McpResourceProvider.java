@@ -65,8 +65,8 @@ public class McpResourceProvider implements ToolFamilyProvider {
 
     @Override
     public List<ToolCallback> callbacks(ToolMountContext mc) {
-        if (mc == null || !mc.masterOn()) return List.of();
-        if (mc.guestMode()) return List.of();   // 资源属个人资产，游客不挂
+        if (mc == null || !mc.masterOn()){ return List.of(); }
+        if (mc.guestMode()){ return List.of(); }// 资源属个人资产，游客不挂// 资源属个人资产，游客不挂
         try {
             if (mcpClientService.serverNames(mc.userId()).isEmpty()) {
                 // 没有登记任何 MCP 服务时挂上去只会让模型反复调空；如实说一句为什么没挂

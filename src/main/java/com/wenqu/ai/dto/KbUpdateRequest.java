@@ -67,14 +67,14 @@ public class KbUpdateRequest {
     /** 还原为服务层 Map：只包含请求中真正出现的键，保持「传才改 / 显式 null 清空」语义。 */
     public Map<String, Object> toMap() {
         Map<String, Object> m = new LinkedHashMap<>();
-        if (presentKeys.contains("name")) m.put("name", name);
-        if (presentKeys.contains("description")) m.put("description", description);
-        if (presentKeys.contains("icon")) m.put("icon", icon);
-        if (presentKeys.contains("queryParams")) m.put("queryParams", queryParams);
-        if (presentKeys.contains("parseParams")) m.put("parseParams", parseParams);
-        if (presentKeys.contains("embeddingRef")) m.put("embeddingRef", embeddingRef);
-        if (presentKeys.contains("graphEnabled")) m.put("graphEnabled", graphEnabled);
-        if (presentKeys.contains("graphModelRef")) m.put("graphModelRef", graphModelRef);
+        if (presentKeys.contains("name")){ m.put("name", name); }
+        if (presentKeys.contains("description")){ m.put("description", description); }
+        if (presentKeys.contains("icon")){ m.put("icon", icon); }
+        if (presentKeys.contains("queryParams")){ m.put("queryParams", queryParams); }
+        if (presentKeys.contains("parseParams")){ m.put("parseParams", parseParams); }
+        if (presentKeys.contains("embeddingRef")){ m.put("embeddingRef", embeddingRef); }
+        if (presentKeys.contains("graphEnabled")){ m.put("graphEnabled", graphEnabled); }
+        if (presentKeys.contains("graphModelRef")){ m.put("graphModelRef", graphModelRef); }
         return m;
     }
 }

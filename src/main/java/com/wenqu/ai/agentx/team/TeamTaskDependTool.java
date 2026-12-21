@@ -29,7 +29,7 @@ public class TeamTaskDependTool {
     private String rootId() {
         AgentxTurnSlot.Turn t = slot.current();
         String sid = t == null ? "" : t.hooks().sessionId();
-        if (sid == null || sid.isBlank()) return sid;
+        if (sid == null || sid.isBlank()){ return sid; }
         var s = sessionService.sessionById(sid);
         if (s != null && s.getRootSessionId() != null && !s.getRootSessionId().isBlank()) {
             return s.getRootSessionId();
@@ -45,7 +45,7 @@ public class TeamTaskDependTool {
             return "错误：需要前置任务和后继任务。";
         }
         String root = rootId();
-        if (root == null || root.isBlank()) return "当前会话不是团队会话。";
+        if (root == null || root.isBlank()){ return "当前会话不是团队会话。"; }
         String err = gateway.addDependency(root, from, to);
         return err == null ? ("已登记依赖：「" + to + "」需等「" + from + "」完成") : ("依赖未加上：" + err);
     }

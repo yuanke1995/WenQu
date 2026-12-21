@@ -131,7 +131,7 @@ public class WebPushNotifier {
     /** 给浏览器的 applicationServerKey：65 字节未压缩公钥点的 base64url（<b>不是</b> X509/DER 那一份） */
     public String browserPublicKey() {
         VapidKeys k = keys();
-        if (k == null) return null;
+        if (k == null){ return null; }
         return Base64.getUrlEncoder().withoutPadding().encodeToString(k.getApplicationServerKey());
     }
 
@@ -153,11 +153,11 @@ public class WebPushNotifier {
     private VapidKeys keys() {
         AppProperties.Webpush cfg = appProperties.getWebpush();
         String pub = trim(cfg.getPublicKey()), priv = trim(cfg.getPrivateKey());
-        if (pub.isEmpty() || priv.isEmpty()) return null;
+        if (pub.isEmpty() || priv.isEmpty()){ return null; }
         String fp = pub + '\u0000' + priv;
         VapidKeys cached = keys;
-        if (cached != null && fp.equals(keysFingerprint)) return cached;
-        if (keysFailed && fp.equals(keysFingerprint)) return null;
+        if (cached != null && fp.equals(keysFingerprint)){ return cached; }
+        if (keysFailed && fp.equals(keysFingerprint)){ return null; }
         try {
             VapidKeys k = VapidKeys.create(pub, priv);
             keys = k;
@@ -178,7 +178,7 @@ public class WebPushNotifier {
         String s = trim(appProperties.getWebpush().getSubject());
         // 推送服务硬性要求 mailto: 或 https: 开头；配错就回落到一个合法的占位值，
         // 而不是让每次发送都抛 IllegalArgumentException（那会让整条推送静默全灭）
-        if (s.startsWith("mailto:") || s.startsWith("https://")) return s;
+        if (s.startsWith("mailto:") || s.startsWith("https://")){ return s; }
         return "mailto:admin@wenqu.local";
     }
 
@@ -194,7 +194,7 @@ public class WebPushNotifier {
                 || p256dh == null || p256dh.isBlank() || auth == null || auth.isBlank()) {
             throw new IllegalArgumentException("endpoint / p256dh / auth 都不能为空");
         }
-        if (endpoint.length() > 1000) throw new IllegalArgumentException("endpoint 过长");
+        if (endpoint.length() > 1000){ throw new IllegalArgumentException("endpoint 过长"); }
         String hash = md5(endpoint.trim());
         WebPushSubscription row = mapper.selectOne(new LambdaQueryWrapper<WebPushSubscription>()
                 .eq(WebPushSubscription::getEndpointHash, hash).last("LIMIT 1"));
@@ -230,7 +230,7 @@ public class WebPushNotifier {
      * 列表接口干脆不回它。
      */
     public int unsubscribe(String uid, String endpoint) {
-        if (endpoint == null || endpoint.isBlank()) return 0;
+        if (endpoint == null || endpoint.isBlank()){ return 0; }
         return mapper.delete(new LambdaQueryWrapper<WebPushSubscription>()
                 .eq(WebPushSubscription::getUid, uid).eq(WebPushSubscription::getEndpointHash, md5(endpoint.trim())));
     }
@@ -257,8 +257,8 @@ public class WebPushNotifier {
      */
     public void push(String uid, String type, String title, String content,
                      String refType, String refId, String refSub, String notifId) {
-        if (!enabled() || uid == null || uid.isBlank()) return;
-        if (keys() == null) return;
+        if (!enabled() || uid == null || uid.isBlank()){ return; }
+        if (keys() == null){ return; }
         // 取订阅与发送全放进投递线程：调用点是通知落库之后（问答收尾那一拍也可能在请求线程上），
         // 这里不该再顺手打一次数据库
         try {
@@ -271,9 +271,9 @@ public class WebPushNotifier {
                     log.warn("[PUSH] 取订阅列表失败（不影响站内通知）uid={} err={}", uid, e.getMessage());
                     return;
                 }
-                if (rows.isEmpty()) return;
+                if (rows.isEmpty()){ return; }
                 String payload = payload(type, title, content, refType, refId, refSub, notifId);
-                for (WebPushSubscription row : rows) sendOne(row, payload, type);
+                for (WebPushSubscription row : rows){ sendOne(row, payload, type); }
             });
         } catch (Exception e) {
             log.warn("[PUSH] 投递任务入队失败 uid={} err={}", uid, e.getMessage());
@@ -391,24 +391,24 @@ public class WebPushNotifier {
             return "/chat?sid=" + enc(refId) + "&approval=" + enc(refSub);
         }
         // 检索评估下滑预警不带 refId，须排在空 refId 兜底之前
-        if ("eval.decline".equals(type)) return "/quality?view=eval";
+        if ("eval.decline".equals(type)){ return "/quality?view=eval"; }
         if ("eval".equals(refType)) {
             return refId == null || refId.isBlank() ? "/quality?view=eval" : "/quality?view=eval&run=" + enc(refId);
         }
-        if (refId == null || refId.isBlank()) return "/chat";
-        if ("session".equals(refType)) return "/chat?sid=" + enc(refId);
-        if ("kb".equals(refType)) return "/knowledge/" + enc(refId) + "/docs";
-        if ("workflow".equals(refType)) return "/agents?tab=workflow&wf=" + enc(refId);
-        if ("provider".equals(refType)) return "/agents?tab=providers";
-        if ("agentEval".equals(refType)) return "/quality?view=agent&agent=" + enc(refId);
+        if (refId == null || refId.isBlank()){ return "/chat"; }
+        if ("session".equals(refType)){ return "/chat?sid=" + enc(refId); }
+        if ("kb".equals(refType)){ return "/knowledge/" + enc(refId) + "/docs"; }
+        if ("workflow".equals(refType)){ return "/agents?tab=workflow&wf=" + enc(refId); }
+        if ("provider".equals(refType)){ return "/agents?tab=providers"; }
+        if ("agentEval".equals(refType)){ return "/quality?view=agent&agent=" + enc(refId); }
         // 轮终回调失败：AgentsPage 的 config 深链打开该智能体配置并亮出「轮终回调」
-        if ("agent".equals(refType)) return "/agents?tab=agents&agentId=" + enc(refId) + "&config=1";
-        if ("ops".equals(refType)) return "/security";
-        if ("dashboard".equals(refType)) return "/quality?view=dashboard&tab=overview";
+        if ("agent".equals(refType)){ return "/agents?tab=agents&agentId=" + enc(refId) + "&config=1"; }
+        if ("ops".equals(refType)){ return "/security"; }
+        if ("dashboard".equals(refType)){ return "/quality?view=dashboard&tab=overview"; }
         // 开通申请首条 refType 是 tenant-request（连字符），与 type tenant.request（点号）并存
-        if ("tenant-request".equals(refType) || "tenant.request".equals(type)) return "/tenants?tab=requests";
-        if ("tenant".equals(refType) || "tenant.approved".equals(type)) return "/tenants?tab=tenants";
-        if ("quota".equals(refType) || "quota".equals(type)) return "/quality?view=dashboard&tab=cost";
+        if ("tenant-request".equals(refType) || "tenant.request".equals(type)){ return "/tenants?tab=requests"; }
+        if ("tenant".equals(refType) || "tenant.approved".equals(type)){ return "/tenants?tab=tenants"; }
+        if ("quota".equals(refType) || "quota".equals(type)){ return "/quality?view=dashboard&tab=cost"; }
         return "/chat";
     }
 
@@ -420,7 +420,7 @@ public class WebPushNotifier {
         try {
             byte[] d = MessageDigest.getInstance("MD5").digest(s.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
-            for (byte b : d) sb.append(String.format("%02x", b));
+            for (byte b : d){ sb.append(String.format("%02x", b)); }
             return sb.toString();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -428,7 +428,7 @@ public class WebPushNotifier {
     }
 
     private static String cut(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() <= max ? s : s.substring(0, max);
     }
 }

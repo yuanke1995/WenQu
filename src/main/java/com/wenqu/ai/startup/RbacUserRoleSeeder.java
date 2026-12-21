@@ -69,7 +69,7 @@ public class RbacUserRoleSeeder implements ApplicationRunner {
         out.add(com.wenqu.ai.util.TenantContext.DEFAULT_TENANT);
         try {
             for (String t : jdbc.queryForList("SELECT DISTINCT tenant_id FROM c_ai_user", String.class)) {
-                if (t != null && !t.isBlank()) out.add(t);
+                if (t != null && !t.isBlank()){ out.add(t); }
             }
         } catch (Exception e) {
             log.warn("[RbacUser] 租户清单查询失败（按 default 单租户处理）: {}", e.getMessage());
@@ -78,7 +78,7 @@ public class RbacUserRoleSeeder implements ApplicationRunner {
     }
 
     private void seedTenant() {
-        if (!rolePermissionMapper.rowsOfRole("user").isEmpty()) return;
+        if (!rolePermissionMapper.rowsOfRole("user").isEmpty()){ return; }
         List<ApiEndpoint> apis = apiEndpointMapper.selectList(null);
         Set<String> perms = deriveUserPermissions(apis);
         if (perms.isEmpty()) {
@@ -86,7 +86,7 @@ public class RbacUserRoleSeeder implements ApplicationRunner {
             return;
         }
         int n = 0;
-        for (String perm : perms) n += rolePermissionMapper.bindAllow("user", perm);
+        for (String perm : perms){ n += rolePermissionMapper.bindAllow("user", perm); }
         log.info("[RbacUser] 租户={} user 角色按问答白名单种子授权点 {} 个（写入 {} 行）",
                 com.wenqu.ai.util.TenantContext.current(), perms.size(), n);
     }
@@ -95,7 +95,7 @@ public class RbacUserRoleSeeder implements ApplicationRunner {
     static Set<String> deriveUserPermissions(List<ApiEndpoint> apis) {
         Map<String, List<ApiEndpoint>> byPerm = new LinkedHashMap<>();
         for (ApiEndpoint api : apis) {
-            if (api.getPermissionCode() == null || api.getPermissionCode().isBlank()) continue;
+            if (api.getPermissionCode() == null || api.getPermissionCode().isBlank()){ continue; }
             byPerm.computeIfAbsent(api.getPermissionCode(), k -> new ArrayList<>()).add(api);
         }
         Set<String> out = new LinkedHashSet<>();
@@ -108,7 +108,7 @@ public class RbacUserRoleSeeder implements ApplicationRunner {
                     break;
                 }
             }
-            if (allPublic) out.add(e.getKey());
+            if (allPublic){ out.add(e.getKey()); }
         }
         return out;
     }

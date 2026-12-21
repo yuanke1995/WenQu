@@ -29,7 +29,7 @@ public class AgentxToolGuard {
 
     public void apply(HarnessAgent agent, AgentxTurnSlot slot, ChatCommand cmd, List<String> roots) {
         Toolkit toolkit = agent.getToolkit();
-        if (toolkit == null) return;
+        if (toolkit == null){ return; }
         // 游客分享/API Key 轮没有审批卡通道：污点触发时直接拒，别挂一张没人答的卡等超时
         boolean canAsk = !cmd.isGuestMode() && !cmd.isApiKey() && AgentxTextUtil.interactiveTurn(cmd);
         // 根会话级放行：用户在父轮点过「本会话都允许」的工具，这一支的污点确认不再问
@@ -61,20 +61,20 @@ public class AgentxToolGuard {
                                    boolean canAsk, String name, AgentxNativeToolGuard.Kind kind,
                                    java.util.function.BooleanSupplier sessionApproved) {
         AgentTool tool = toolkit.getTool(name);
-        if (tool == null || tool instanceof AgentxNativeToolGuard) return;
+        if (tool == null || tool instanceof AgentxNativeToolGuard){ return; }
         toolkit.registerAgentTool(new AgentxNativeToolGuard(tool, kind, slot, roots, canAsk, sessionApproved));
     }
 
     public void registerReadImage(HarnessAgent agent, WenquAgentxTools.TurnHooks hooks,
                                        io.agentscope.harness.agent.filesystem.AbstractFilesystem fs) {
-        if (agent == null || fs == null) return;
+        if (agent == null || fs == null){ return; }
         Toolkit toolkit = agent.getToolkit();
-        if (toolkit == null) return;
-        if (toolkit.getTool(ReadImageTool.NAME) != null) return;
+        if (toolkit == null){ return; }
+        if (toolkit.getTool(ReadImageTool.NAME) != null){ return; }
         // 不配平台开关：读图是只读能力，挂载条件只有「模型这一轮能读图 + 文件系统可用」；
         // 要关就按名停用 read_image（平台停用名单/智能体 deny），与文件类工具同一口径。
         boolean vision = hooks != null && modelRegistry.visionCapableOf(hooks.modelRef());
-        if (!vision) return;
+        if (!vision){ return; }
         int mb = Math.max(1, Math.min(20, ConfigDefaults.CHAT_MAX_IMAGE_MB));
         toolkit.registerAgentTool(new ReadImageTool(fs, mb * 1024 * 1024));
     }

@@ -35,7 +35,7 @@ public record WorkflowApprovalVo(
 
     /** 从审批实体映射为响应视图。 */
     public static WorkflowApprovalVo from(ToolApproval a) {
-        if (a == null) return null;
+        if (a == null){ return null; }
         return new WorkflowApprovalVo(
                 a.getId(),
                 a.getSessionId(),

@@ -165,7 +165,7 @@ public class KnowledgeRetrievalTool {
 
     /** 诊断日志用的过滤条件摘要（不打印具体标签值之外的用户数据） */
     private static String filterSummary(RetrievalFilter f) {
-        if (f == null || f.isEmpty()) return "none";
+        if (f == null || f.isEmpty()){ return "none"; }
         return "{kb=" + (f.kbIds() == null ? "*" : f.kbIds().size())
                 + ", doc=" + (f.docIds() == null ? "*" : f.docIds().size())
                 + ", tags=" + (f.tags() == null ? "*" : f.tags())
@@ -332,10 +332,10 @@ public class KnowledgeRetrievalTool {
             // 透出诊断原因，避免「工具空结果」只能盲猜：向量/关键词路是否失败、库门下推是否失败
             StringBuilder why = new StringBuilder("未在知识库中检索到相关内容");
             List<String> reasons = new ArrayList<>();
-            if (diag.isVectorFailed()) reasons.add("向量路失败" + (diag.lastError() != null ? "(" + diag.lastError() + ")" : ""));
-            if (diag.isKeywordFailed()) reasons.add("关键词路降级/失败");
-            if (diag.aclPushdownError() != null) reasons.add("库门下推失败(" + diag.aclPushdownError() + ")");
-            if (!reasons.isEmpty()) why.append("（").append(String.join("；", reasons)).append("）");
+            if (diag.isVectorFailed()){ reasons.add("向量路失败" + (diag.lastError() != null ? "(" + diag.lastError() + ")" : "")); }
+            if (diag.isKeywordFailed()){ reasons.add("关键词路降级/失败"); }
+            if (diag.aclPushdownError() != null){ reasons.add("库门下推失败(" + diag.aclPushdownError() + ")"); }
+            if (!reasons.isEmpty()){ why.append("（").append(String.join("；", reasons)).append("）"); }
             return why.toString();
         }
         // 注册模式（流式问答）：命中块注册进当前回答的来源列表续编引用编号，
@@ -370,7 +370,7 @@ public class KnowledgeRetrievalTool {
         }
         int count = 0;
         for (Hit h : hits) {
-            if (count >= limit) break;
+            if (count >= limit){ break; }
             count++;
             String content = com.wenqu.ai.util.UntrustedContent.sanitize(h.content() == null ? "" : h.content());
             String cut = content.length() > MAX_CONTENT_CHARS ? content.substring(0, MAX_CONTENT_CHARS) + "…（已截断）" : content;
@@ -417,7 +417,7 @@ public class KnowledgeRetrievalTool {
      * 含 {@code ]} / 换行会破坏标记语法，过长又会把工具结果撑爆。
      */
     private static String inlineImageDesc(String raw) {
-        if (raw == null || raw.isBlank()) return "";
+        if (raw == null || raw.isBlank()){ return ""; }
         String s = raw.replace('[', ' ').replace(']', ' ')
                 .replace('\r', ' ').replace('\n', ' ').replace('\t', ' ').trim();
         return s.length() > 160 ? s.substring(0, 160) + "…" : s;

@@ -81,7 +81,7 @@ public class DocxParser implements DocumentParser {
     /** 解析结束后取统计（无则返回空统计），调用方展示完应 clearStats */
     public Map<String, Integer> statsOf(String docId) {
         int[] s = parseStats.get(docId);
-        if (s == null) return Map.of("truncated", 0, "typeSkipped", 0, "persistFailed", 0);
+        if (s == null){ return Map.of("truncated", 0, "typeSkipped", 0, "persistFailed", 0); }
         return Map.of("truncated", s[0], "typeSkipped", s[1], "persistFailed", s[2]);
     }
 
@@ -186,7 +186,7 @@ public class DocxParser implements DocumentParser {
                     String text = p.getText().trim();
 
                     int level = headingLevel(p, styleLevels);
-                    if (level < 0) continue; // 目录段落（toc 样式，含页码）：跳过不进知识块
+                    if (level < 0){ continue; }// 目录段落（toc 样式，含页码）：跳过不进知识块// 目录段落（toc 样式，含页码）：跳过不进知识块
                     // 标题层级上限可配（chunk.headingDepth，默认 4）：4 级（WPS/Word styleId=5）是"组件/条目"级标题，
                     // 必须先于正文处理——否则「报表设计 > 组件 > 高级组件」下的「分页子表」「动态子表」「弹窗子表」
                     // 会被当正文：① titlePath 缺组件名，向量召不回"XX 是什么"这类问题（实测概念块排第 18、被示例挤出前 8）
@@ -195,7 +195,7 @@ public class DocxParser implements DocumentParser {
                         // 遇标题 flush 当前块（结构模式：按层级维护标题栈生成章节路径）
                         flushChunk(title, content, currentImages, chunks, titlePath);
                         if (structural) {
-                            while (!titleStack.isEmpty() && titleStack.size() >= level) titleStack.pollLast();
+                            while (!titleStack.isEmpty() && titleStack.size() >= level){ titleStack.pollLast(); }
                             titleStack.addLast(text);
                             title = text;
                             titlePath = titleStack.size() >= 2 ? String.join(" > ", titleStack) : "";
@@ -207,7 +207,7 @@ public class DocxParser implements DocumentParser {
 
                     // 正文文本（主 run 文本 + 文本框旁注；文本框内容 WPS/Word 常见，POI getText 读不到）
                     if (!text.isEmpty()) {
-                        if (content.length() > 0) content.append("\n");
+                        if (content.length() > 0){ content.append("\n"); }
                         content.append(text);
                     }
                     String textboxExtra = textboxExtraText(p);
@@ -250,7 +250,7 @@ public class DocxParser implements DocumentParser {
                             String tableBody = lead.isEmpty() ? tableText.toString() : lead + "\n" + tableText;
                             addTableChunks(title, tableBody, titlePath, chunks, maxSize);
                         } else {
-                            if (content.length() > 0) content.append("\n");
+                            if (content.length() > 0){ content.append("\n"); }
                             content.append(tableText);
                         }
                     }
@@ -303,12 +303,12 @@ public class DocxParser implements DocumentParser {
                 for (XWPFParagraph p : cell.getParagraphs()) {
                     String t = p.getText().trim();
                     if (!t.isEmpty()) {
-                        if (ct.length() > 0) ct.append('\n');
+                        if (ct.length() > 0){ ct.append('\n'); }
                         ct.append(t);
                     }
                     String textboxExtra = textboxExtraText(p);
                     if (!textboxExtra.isEmpty()) {
-                        if (ct.length() > 0) ct.append('\n');
+                        if (ct.length() > 0){ ct.append('\n'); }
                         ct.append(textboxExtra);
                     }
                 }
@@ -318,7 +318,7 @@ public class DocxParser implements DocumentParser {
             grid.add(cells);
             vMergeContinue.add(conts);
         }
-        if (grid.isEmpty()) return new StringBuilder();
+        if (grid.isEmpty()){ return new StringBuilder(); }
         forwardFillMerged(grid, vMergeContinue, colCount);
 
         // 单列表格：极可能是"代码/命令/模板容器"，输出为代码块（LLM 识别为代码、前端渲染代码样式）
@@ -326,7 +326,7 @@ public class DocxParser implements DocumentParser {
             StringBuilder code = new StringBuilder("```\n");
             for (List<String> row : grid) {
                 for (String c : row) {
-                    if (c.isEmpty()) continue;
+                    if (c.isEmpty()){ continue; }
                     code.append(c).append('\n');
                 }
             }
@@ -338,7 +338,7 @@ public class DocxParser implements DocumentParser {
         // 补齐每行到统一列数（合并单元格/不规则表格），并输出
         for (int r = 0; r < grid.size(); r++) {
             List<String> row = grid.get(r);
-            while (row.size() < colCount) row.add("");
+            while (row.size() < colCount){ row.add(""); }
             // 单元格内换行用 <br>（Markdown 表格标准写法），竖线转义防破坏语法
             List<String> escaped = new ArrayList<>();
             for (String c : row) {
@@ -368,14 +368,14 @@ public class DocxParser implements DocumentParser {
                 break;
                 }
             }
-            if (vMergeAvailable) break;
+            if (vMergeAvailable){ break; }
         }
         for (int c = 0; c < colCount; c++) {
-            if (!vMergeAvailable && !looksMergedColumn(grid, c)) continue;
+            if (!vMergeAvailable && !looksMergedColumn(grid, c)){ continue; }
             String carried = null;
             for (int r = 0; r < grid.size(); r++) {
                 List<String> row = grid.get(r);
-                if (c >= row.size()) continue;
+                if (c >= row.size()){ continue; }
                 String v = row.get(c);
                 boolean isContinue = !vMergeAvailable
                         || (c < flags.get(r).size() && Boolean.TRUE.equals(flags.get(r).get(c)));
@@ -392,14 +392,14 @@ public class DocxParser implements DocumentParser {
     private static boolean looksMergedColumn(List<List<String>> grid, int c) {
         int total = 0, empty = 0;
         for (List<String> row : grid) {
-            if (c >= row.size()) continue;
+            if (c >= row.size()){ continue; }
             total++;
             String v = row.get(c);
-            if (v == null || v.isEmpty()) empty++;
+            if (v == null || v.isEmpty()){ empty++; }
         }
         // 行数下限 + 非空值下限（首列=分类列，允许"一个值统辖全表"的形态；其余列保守，防稀疏列被误填）
         int minNonEmpty = (c == 0) ? 1 : 2;
-        if (total < 4 || total - empty < minNonEmpty) return false;
+        if (total < 4 || total - empty < minNonEmpty){ return false; }
         double ratio = (double) empty / total;
         // 首列通常是"分类/组件"列：一个值统辖很多行（实测「全局设置」辖 11 行，空值率 85%），
         // 因此上限放宽到 0.95；其余列保持保守，避免把"备注"这类稀疏列的值复制到下方各行
@@ -424,7 +424,7 @@ public class DocxParser implements DocumentParser {
      */
     private static boolean isRevisionHistoryTable(XWPFTable table) {
         try {
-            if (table.getRows().isEmpty()) return false;
+            if (table.getRows().isEmpty()){ return false; }
             StringBuilder head = new StringBuilder();
             for (XWPFTableCell c : table.getRows().get(0).getTableCells()) {
                 head.append(c.getText()).append('|');
@@ -536,7 +536,7 @@ public class DocxParser implements DocumentParser {
         void done() { done.incrementAndGet(); }
 
         void report() {
-            if (callback == null) return;
+            if (callback == null){ return; }
             int k = Math.min(done.get(), total);
             callback.onProgress(10 + 20 * k / total, "识别图片 " + k + "/" + total);
         }
@@ -551,15 +551,15 @@ public class DocxParser implements DocumentParser {
         Set<Long> seen = new HashSet<>();
         outer:
         for (IBodyElement element : document.getBodyElements()) {
-            if (element.getElementType() != BodyElementType.PARAGRAPH) continue;
+            if (element.getElementType() != BodyElementType.PARAGRAPH){ continue; }
             for (XWPFRun run : ((XWPFParagraph) element).getRuns()) {
                 for (XWPFPicture pic : run.getEmbeddedPictures()) {
                     XWPFPictureData data = pic.getPictureData();
                     String ext = data.suggestFileExtension().toLowerCase();
-                    if (!ALLOWED_EXTS.contains(ext)) continue;
-                    if (!seen.add(data.getChecksum())) continue;
+                    if (!ALLOWED_EXTS.contains(ext)){ continue; }
+                    if (!seen.add(data.getChecksum())){ continue; }
                     total++;
-                    if (maxImages > 0 && total >= maxImages) break outer;
+                    if (maxImages > 0 && total >= maxImages){ break outer; }
                 }
             }
         }
@@ -572,7 +572,7 @@ public class DocxParser implements DocumentParser {
      * 图片缺失/压缩失败/视觉失败返回空串（调用方保留裸占位，下次再补）。
      */
     public String describeImageUrl(String url) {
-        if (url == null || url.isBlank()) return "";
+        if (url == null || url.isBlank()){ return ""; }
         try {
             String prefix = properties.getImages().getUrlPrefix();
             String rel = url.startsWith(prefix) ? url.substring(prefix.length()) : url;
@@ -599,7 +599,7 @@ public class DocxParser implements DocumentParser {
      * （占位在解析时写入原文位置，因此图文天然交错）
      */
     private void flushChunk(String title, StringBuilder content, List<SavedImage> currentImages, List<Chunk> chunks, String titlePath) {
-        if (content.length() == 0 && currentImages.isEmpty()) return;
+        if (content.length() == 0 && currentImages.isEmpty()){ return; }
         // 极短且无图片的残片（如"下图为"这类图片引导词被 flush 单独切出来）会变成 3 字垃圾块：
         // 并入上一个块，既消除垃圾块又不丢内容；文档首块无前块可并时照常成块
         if (content.length() < 8 && currentImages.isEmpty()) {
@@ -625,7 +625,7 @@ public class DocxParser implements DocumentParser {
      */
     private void flushStructural(String title, StringBuilder content, List<SavedImage> currentImages,
                                  List<Chunk> chunks, String titlePath, int maxSize) {
-        if (content.length() == 0 && currentImages.isEmpty()) return;
+        if (content.length() == 0 && currentImages.isEmpty()){ return; }
         String resolved = resolveImagePlaceholders(content.toString(), currentImages);
         if (resolved.length() <= maxSize) {
             chunks.add(new Chunk(title, resolved, imageUrls(currentImages), titlePath));
@@ -666,18 +666,18 @@ public class DocxParser implements DocumentParser {
         List<String> result = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
         for (String para : text.split("\n", -1)) {
-            if (para.isEmpty()) continue;
+            if (para.isEmpty()){ continue; }
             List<String> pieces = para.length() <= max ? List.of(para) : splitLongPara(para, max);
             for (String piece : pieces) {
                 if (cur.length() > 0 && cur.length() + piece.length() > max) {
                     result.add(cur.toString());
                     cur.setLength(0);
                 }
-                if (cur.length() > 0) cur.append("\n");
+                if (cur.length() > 0){ cur.append("\n"); }
                 cur.append(piece);
             }
         }
-        if (cur.length() > 0) result.add(cur.toString());
+        if (cur.length() > 0){ result.add(cur.toString()); }
         return result;
     }
 
@@ -702,7 +702,7 @@ public class DocxParser implements DocumentParser {
             }
             cur.append(s);
         }
-        if (cur.length() > 0) pieces.add(cur.toString());
+        if (cur.length() > 0){ pieces.add(cur.toString()); }
         return pieces;
     }
 
@@ -714,14 +714,14 @@ public class DocxParser implements DocumentParser {
         for (int i = 0; i < para.length(); i++) {
             char c = para.charAt(i);
             cur.append(c);
-            if (c == '[' && !inMarker) inMarker = true;
-            else if (c == ']' && inMarker) inMarker = false;
+            if (c == '[' && !inMarker){ inMarker = true; }
+            else if (c == ']' && inMarker){ inMarker = false; }
             if (!inMarker && (c == '。' || c == '！' || c == '？' || c == '；' || c == '!' || c == '?' || c == ';')) {
                 out.add(cur.toString());
                 cur.setLength(0);
             }
         }
-        if (cur.length() > 0) out.add(cur.toString());
+        if (cur.length() > 0){ out.add(cur.toString()); }
         return out.isEmpty() ? List.of(para) : out;
     }
 
@@ -731,7 +731,7 @@ public class DocxParser implements DocumentParser {
         String[] lines = tableText.split("\n", -1);
         if (tableText.startsWith("```")) {
             List<String> rows = new ArrayList<>();
-            for (int i = 1; i < lines.length - 1; i++) rows.add(lines[i]);
+            for (int i = 1; i < lines.length - 1; i++){ rows.add(lines[i]); }
             List<String> result = new ArrayList<>();
             StringBuilder cur = new StringBuilder("```\n");
             for (String r : rows) {
@@ -740,7 +740,7 @@ public class DocxParser implements DocumentParser {
                     result.add(cur.toString());
                     cur = new StringBuilder("```\n");
                 }
-                if (cur.length() > 4) cur.append("\n");
+                if (cur.length() > 4){ cur.append("\n"); }
                 cur.append(r);
             }
             if (cur.length() > 4) {
@@ -752,7 +752,7 @@ public class DocxParser implements DocumentParser {
         // Markdown 表格：每段前缀 = 引导句(如有) + 表头行 + 分隔行（保持每段都是合法表格）。
         // 坑：tableText 开头可能并入了引导句（"下表为xxx："），不能假定 lines[0]=表头、lines[1]=分隔行——
         // 旧写法前缀错位成"引导句+表头"，分隔行被当表体留在第一段，第二段起全部缺分隔行（孤儿表格）。
-        if (lines.length < 2) return List.of(tableText);
+        if (lines.length < 2){ return List.of(tableText); }
         int headerIdx = -1;
         for (int i = 0; i < Math.min(3, lines.length); i++) {
             if (lines[i].trim().startsWith("|")) { headerIdx = i;
@@ -765,26 +765,26 @@ public class DocxParser implements DocumentParser {
             return List.of(tableText);
         }
         StringBuilder prefix = new StringBuilder();
-        for (int i = 0; i <= headerIdx + 1; i++) prefix.append(lines[i]).append('\n'); // 引导句+表头+分隔行
+        for (int i = 0; i <= headerIdx + 1; i++){ prefix.append(lines[i]).append('\n'); }// 引导句+表头+分隔行// 引导句+表头+分隔行
         String header = prefix.toString();
         List<String> result = new ArrayList<>();
         StringBuilder cur = new StringBuilder(header);
         for (int i = headerIdx + 2; i < lines.length; i++) {
             String r = lines[i];
-            if (r.isBlank()) continue;
+            if (r.isBlank()){ continue; }
             if (cur.length() > header.length() && cur.length() + r.length() + 1 > max) {
                 result.add(cur.toString());
                 cur = new StringBuilder(header);
             }
             cur.append(r).append("\n");
         }
-        if (cur.length() > header.length()) result.add(cur.toString());
+        if (cur.length() > header.length()){ result.add(cur.toString()); }
         return result;
     }
 
     /** [图片] 占位按序替换为 [图片：描述]（join 并发描述结果） */
     private String resolveImagePlaceholders(String rawContent, List<SavedImage> currentImages) {
-        if (currentImages.isEmpty()) return rawContent;
+        if (currentImages.isEmpty()){ return rawContent; }
         StringBuilder out = new StringBuilder();
         Matcher m = Pattern.compile("\\[图片]").matcher(rawContent);
         int imgIdx = 0;
@@ -809,7 +809,7 @@ public class DocxParser implements DocumentParser {
      * QaLogService、历史剥离与前端 markdown 渲染），描述含 ASCII [] 会让标记被截断错配，统一换全角。
      */
     static String sanitizeDesc(String desc) {
-        if (desc == null || desc.isEmpty()) return desc;
+        if (desc == null || desc.isEmpty()){ return desc; }
         return desc.replace("[", "［").replace("]", "］");
     }
 
@@ -824,16 +824,16 @@ public class DocxParser implements DocumentParser {
     private String textboxExtraText(XWPFParagraph p) {
         try {
             org.w3c.dom.Node node = p.getCTP().getDomNode();
-            if (!(node instanceof org.w3c.dom.Element el)) return "";
+            if (!(node instanceof org.w3c.dom.Element el)){ return ""; }
             org.w3c.dom.NodeList boxes = el.getElementsByTagNameNS(W_NS, "txbxContent");
-            if (boxes.getLength() == 0) return "";
+            if (boxes.getLength() == 0){ return ""; }
             StringBuilder sb = new StringBuilder();
             for (int b = 0; b < boxes.getLength(); b++) {
                 org.w3c.dom.NodeList paras = ((org.w3c.dom.Element) boxes.item(b)).getElementsByTagNameNS(W_NS, "p");
                 for (int i = 0; i < paras.getLength(); i++) {
                     String pt = textBoxParagraphText((org.w3c.dom.Element) paras.item(i));
-                    if (pt.isEmpty()) continue;
-                    if (sb.length() > 0) sb.append('\n');
+                    if (pt.isEmpty()){ continue; }
+                    if (sb.length() > 0){ sb.append('\n'); }
                     sb.append(pt);
                 }
             }
@@ -847,7 +847,7 @@ public class DocxParser implements DocumentParser {
     /** 文本框内单个 w:p 的纯文本（按文档序拼接 w:t；近似处理：不建模 tab/br 布局） */
     private String textBoxParagraphText(org.w3c.dom.Element pEl) {
         org.w3c.dom.NodeList ts = pEl.getElementsByTagNameNS(W_NS, "t");
-        if (ts.getLength() == 0) return "";
+        if (ts.getLength() == 0){ return ""; }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < ts.getLength(); i++) {
             sb.append(ts.item(i).getTextContent());
@@ -865,7 +865,7 @@ public class DocxParser implements DocumentParser {
     }
 
     private int countOccurrences(String text, String sub) {
-        if (text == null || sub.isEmpty()) return 0;
+        if (text == null || sub.isEmpty()){ return 0; }
         int count = 0, idx = 0;
         while ((idx = text.indexOf(sub, idx)) >= 0) {
             count++;
@@ -892,7 +892,7 @@ public class DocxParser implements DocumentParser {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] d = md.digest(bytes);
             StringBuilder sb = new StringBuilder(64);
-            for (byte b : d) sb.append(String.format("%02x", b));
+            for (byte b : d){ sb.append(String.format("%02x", b)); }
             return sb.toString();
         } catch (Exception e) {
             // MessageDigest 正常不会失败；极端兜底保证文件名唯一
@@ -914,7 +914,7 @@ public class DocxParser implements DocumentParser {
         try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(java.nio.file.Files.newInputStream(docxFile))) {
             java.util.zip.ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
-                if (!"word/styles.xml".equals(entry.getName())) continue;
+                if (!"word/styles.xml".equals(entry.getName())){ continue; }
                 byte[] xml = zis.readAllBytes();
                 // 防 XXE：styles.xml 来自上传文件，禁用 DOCTYPE 与外部实体（恶意 docx 可借实体读取/探测内网）
                 javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();
@@ -934,9 +934,9 @@ public class DocxParser implements DocumentParser {
                 org.w3c.dom.NodeList styleNodes = d.getElementsByTagName("w:style");
                 for (int i = 0; i < styleNodes.getLength(); i++) {
                     org.w3c.dom.Element se = (org.w3c.dom.Element) styleNodes.item(i);
-                    if (!"paragraph".equals(se.getAttribute("w:type"))) continue;
+                    if (!"paragraph".equals(se.getAttribute("w:type"))){ continue; }
                     String id = se.getAttribute("w:styleId");
-                    if (id == null || id.isEmpty()) continue;
+                    if (id == null || id.isEmpty()){ continue; }
                     String name = childText(se, "w:name");
                     if (name != null && !name.isBlank()) {
                         String nm = name.trim();
@@ -956,7 +956,7 @@ public class DocxParser implements DocumentParser {
                     if (lvlStr != null) {
                         try {
                             int lvl = Integer.parseInt(lvlStr.trim());
-                            if (lvl >= 0 && lvl <= 8) map.put(id, lvl + 1);
+                            if (lvl >= 0 && lvl <= 8){ map.put(id, lvl + 1); }
                         } catch (NumberFormatException ignored) {
                         }
                     }
@@ -985,11 +985,11 @@ public class DocxParser implements DocumentParser {
                     break;
                 }
             }
-            if (next == null) return null;
+            if (next == null){ return null; }
             cur = next;
         }
         String text = cur.getTextContent();
-        if (text != null && !text.isBlank()) return text.trim();
+        if (text != null && !text.isBlank()){ return text.trim(); }
         String val = cur.getAttribute("w:val");
         return (val == null || val.isEmpty()) ? null : val;
     }
@@ -1005,9 +1005,9 @@ public class DocxParser implements DocumentParser {
         }
         if (style != null) {
             String s = style.toLowerCase();
-            if (s.contains("heading1") || s.contains("标题1")) return 1;
-            if (s.contains("heading2") || s.contains("标题2")) return 2;
-            if (s.contains("heading3") || s.contains("标题3")) return 3;
+            if (s.contains("heading1") || s.contains("标题1")){ return 1; }
+            if (s.contains("heading2") || s.contains("标题2")){ return 2; }
+            if (s.contains("heading3") || s.contains("标题3")){ return 3; }
         }
         try {
             var pPr = p.getCTP().getPPr();

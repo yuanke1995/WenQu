@@ -121,15 +121,15 @@ public class RunBusCluster {
     private void clearStaleRunsOnStartup() {
         try {
             Collection<String> keys = redisUtil.keys(RUN_KEY + "*");
-            if (keys == null || keys.isEmpty()) return;
+            if (keys == null || keys.isEmpty()){ return; }
             int removed = 0;
             for (String key : keys) {
                 // 观众格 wenqu:run:views:{会话} 也是 RUN_KEY 前缀；它按副本分格、20 秒 TTL 自愈，
                 // 不需要在这里动，只清宿主登记（Hash 形态）。
-                if (key.startsWith(VIEWS_KEY)) continue;
+                if (key.startsWith(VIEWS_KEY)){ continue; }
                 Map<String, String> entry = redisUtil.hashEntries(key);
                 String host = entry == null ? null : entry.get("replica");
-                if (host != null && coord.held(ReplicaCoordination.REPLICA_KEY + host)) continue;   // 宿主还活着
+                if (host != null && coord.held(ReplicaCoordination.REPLICA_KEY + host)){ continue; }// 宿主还活着// 宿主还活着
                 redisUtil.deleteObject(key);
                 removed++;
             }
@@ -195,10 +195,10 @@ public class RunBusCluster {
 
     /** 查这一轮的登记信息；null=没有轮在跑（或 Redis 不可用，由上层退回本地判据） */
     public Map<String, String> lookupRun(String sessionId) {
-        if (sessionId == null) return null;
+        if (sessionId == null){ return null; }
         try {
             Map<String, String> raw = redisUtil.hashEntries(RUN_KEY + sessionId);
-            if (raw == null || raw.isEmpty()) return null;
+            if (raw == null || raw.isEmpty()){ return null; }
             return new LinkedHashMap<>(raw);
         } catch (Exception e) {
             return null;
@@ -254,10 +254,10 @@ public class RunBusCluster {
     public int remoteViewerCount(String sessionId) {
         try {
             Map<String, String> raw = redisUtil.hashEntries(VIEWS_KEY + sessionId);
-            if (raw == null) return 0;
+            if (raw == null){ return 0; }
             int total = 0;
             for (Map.Entry<String, String> e : raw.entrySet()) {
-                if (replicaId().equals(e.getKey())) continue;
+                if (replicaId().equals(e.getKey())){ continue; }
                 try {
                     total += Integer.parseInt(String.valueOf(e.getValue()));
                 } catch (NumberFormatException ignored) {
@@ -288,13 +288,13 @@ public class RunBusCluster {
 
     /** 宿主广播一条帧；没有远端观众时一个字节都不发 */
     public void publishFrame(String sessionId, long seq, String frame) {
-        if (!publishing.contains(sessionId)) return;
+        if (!publishing.contains(sessionId)){ return; }
         coord.broadcast(CH_FRAMES, envelope(sessionId, seq, frame));
     }
 
     /** 本轮结束：通知所有副本上的远端观众收尾（不然那条通道会一直挂着转圈） */
     public void publishClosed(String sessionId, long seq) {
-        if (!publishing.contains(sessionId)) return;
+        if (!publishing.contains(sessionId)){ return; }
         coord.broadcast(CH_FRAMES,
                 envelope(sessionId, seq, ChatRunBus.frame("bus_closed", "", sessionId, seq, null)));
     }
@@ -312,11 +312,11 @@ public class RunBusCluster {
         long seq = envelope.getLongValue("seq");
         String frameText = envelope.getString("frame");
         List<RemoteSub> subs = remoteSubs.get(session);
-        if (subs == null || subs.isEmpty() || frameText == null) return;
+        if (subs == null || subs.isEmpty() || frameText == null){ return; }
         boolean closed = frameText.contains("\"bus_closed\"");
         String type = null;
         for (RemoteSub sub : List.copyOf(subs)) {
-            if (sub.fromSeq() >= seq) continue;   // 那段已经在给它的首个快照里了
+            if (sub.fromSeq() >= seq){ continue; }// 那段已经在给它的首个快照里了// 那段已经在给它的首个快照里了
             try {
                 if (closed) {
                     sub.emitter().complete();
@@ -359,9 +359,9 @@ public class RunBusCluster {
     private void onSnapshotRequest(JSONObject req, String from) {
         String session = req.getString("session");
         Function<String, Map<String, Object>> provider = snapshotProvider;
-        if (provider == null) return;
+        if (provider == null){ return; }
         Map<String, Object> snap = provider.apply(session);
-        if (snap == null) return;   // 不是本副本主持的轮，不该由我回答
+        if (snap == null){ return; }// 不是本副本主持的轮，不该由我回答// 不是本副本主持的轮，不该由我回答
         coord.respond(req, Map.of("snapshot", snap));
     }
 
@@ -380,9 +380,9 @@ public class RunBusCluster {
     private void onCommand(JSONObject cmd, String from) {
         String session = cmd.getString("session");
         Map<String, String> run = lookupRun(session);
-        if (run == null || !replicaId().equals(run.get("replica"))) return;   // 不是本副本主持，丢掉
+        if (run == null || !replicaId().equals(run.get("replica"))){ return; }// 不是本副本主持，丢掉// 不是本副本主持，丢掉
         BiConsumer<String, JSONObject> handler = commandHandler;
-        if (handler == null) return;
+        if (handler == null){ return; }
         JSONObject payload = cmd.getJSONObject("payload");
         handler.accept(cmd.getString("op"), payload == null ? new JSONObject() : payload);
     }
@@ -399,7 +399,7 @@ public class RunBusCluster {
 
     public void removeRemoteSub(String sessionId, SseEmitter emitter) {
         List<RemoteSub> subs = remoteSubs.get(sessionId);
-        if (subs == null) return;
+        if (subs == null){ return; }
         subs.removeIf(s -> s.emitter() == emitter);
         int left = subs.size();
         if (left == 0) {
@@ -414,7 +414,7 @@ public class RunBusCluster {
     /** 远端观众的心跳：工具跑五分钟那种静默期，也得让这条通道知道连接还活着 */
     public void keepaliveRemote(String sessionId) {
         List<RemoteSub> subs = remoteSubs.get(sessionId);
-        if (subs == null || subs.isEmpty()) return;
+        if (subs == null || subs.isEmpty()){ return; }
         for (RemoteSub sub : List.copyOf(subs)) {
             try {
                 sub.emitter().send(SseEmitter.event().comment("keepalive"));
@@ -442,7 +442,7 @@ public class RunBusCluster {
     /** 某会话的远端观众全部结束（宿主判死或本副本收尾） */
     public void completeRemote(String sessionId) {
         List<RemoteSub> subs = remoteSubs.remove(sessionId);
-        if (subs == null) return;
+        if (subs == null){ return; }
         for (RemoteSub sub : subs) {
             try {
                 sub.emitter().complete();

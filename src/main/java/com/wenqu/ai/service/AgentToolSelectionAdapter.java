@@ -23,21 +23,21 @@ public final class AgentToolSelectionAdapter {
     }
 
     public static ToolSelection from(Agent agent) {
-        if (agent == null) return ToolSelection.EMPTY;
+        if (agent == null){ return ToolSelection.EMPTY; }
         Map<ToolFamily, Integer> flags = new EnumMap<>(ToolFamily.class);
         Map<ToolFamily, Set<String>> selections = new EnumMap<>(ToolFamily.class);
         for (ToolFamily family : ToolFamily.values()) {
             Integer flag = flagOf(family, agent);
-            if (flag != null) flags.put(family, flag);
+            if (flag != null){ flags.put(family, flag); }
             Set<String> selected = selectionOf(family, agent);
-            if (selected != null) selections.put(family, selected);
+            if (selected != null){ selections.put(family, selected); }
         }
         return new ToolSelection(Map.copyOf(flags), Map.copyOf(selections));
     }
 
     /** 族 → 智能体级三态列（null = 本族没有智能体级开关，跟随全局）。 */
     public static Integer flagOf(ToolFamily family, Agent agent) {
-        if (agent == null) return null;
+        if (agent == null){ return null; }
         return switch (family) {
             case ASK_USER -> agent.getToolBuiltin();
             case KNOWLEDGE -> agent.getToolKnowledge();
@@ -55,7 +55,7 @@ public final class AgentToolSelectionAdapter {
 
     /** 族 → 智能体的「具体项」选择（null=未指定，本族全挂；只有内置与 MCP 有这一层）。 */
     public static Set<String> selectionOf(ToolFamily family, Agent agent) {
-        if (agent == null) return null;
+        if (agent == null){ return null; }
         return switch (family) {
             case ASK_USER -> scopeOf(agent.getBuiltinTools());
             case MCP -> scopeOf(agent.getMcps());
@@ -65,8 +65,8 @@ public final class AgentToolSelectionAdapter {
 
     /** null=跟随全局不筛具体项；空串=显式一个都不用；"a,b"=只用这些。 */
     public static Set<String> scopeOf(String v) {
-        if (v == null) return null;
-        if (v.isBlank()) return Collections.emptySet();
+        if (v == null){ return null; }
+        if (v.isBlank()){ return Collections.emptySet(); }
         return Arrays.stream(v.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())

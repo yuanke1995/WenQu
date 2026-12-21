@@ -26,7 +26,7 @@ public final class SsrfGuard {
      * 只用于「由用户填写的个人覆盖地址」；平台全局层配置的内置 SearXNG 是部署方自建基础设施，不走这里。
      */
     public static void requirePublicSearchUrl(String urlTemplate) {
-        if (urlTemplate == null || urlTemplate.isBlank()) return;
+        if (urlTemplate == null || urlTemplate.isBlank()){ return; }
         String cleaned = urlTemplate.replaceAll("\\{\\{[a-zA-Z]+\\}\\}", "").trim();
         URI uri;
         try {
@@ -44,7 +44,7 @@ public final class SsrfGuard {
             throw new BizException("仅支持 http/https 链接");
         }
         String host = uri.getHost();
-        if (host == null || host.isBlank()) throw new BizException("URL 缺少主机名");
+        if (host == null || host.isBlank()){ throw new BizException("URL 缺少主机名"); }
         InetAddress[] addrs;
         try {
             addrs = InetAddress.getAllByName(host);

@@ -70,7 +70,7 @@ public class UserImageService {
 
     /** 并行处理骨架：队列满/单张异常跳过该项（fail-loud 告警），不影响其余图片与回答主流程 */
     private List<UserImage> processInternal(List<String> dataUrls, java.util.function.Function<String, UserImage> fn) {
-        if (dataUrls == null || dataUrls.isEmpty()) return List.of();
+        if (dataUrls == null || dataUrls.isEmpty()){ return List.of(); }
         List<CompletableFuture<UserImage>> futures = dataUrls.stream()
                 .filter(u -> u != null && u.startsWith("data:"))
                 .map(u -> {
@@ -103,7 +103,7 @@ public class UserImageService {
      */
     public void cleanupChatImages(long retentionMillis) {
         Path dir = Paths.get(properties.getImages().getDir(), "images", "chat");
-        if (!Files.isDirectory(dir)) return;
+        if (!Files.isDirectory(dir)){ return; }
         long deadline = System.currentTimeMillis() - retentionMillis;
         try (var stream = Files.list(dir)) {
             stream.filter(p -> {
@@ -128,7 +128,7 @@ public class UserImageService {
         try {
             // 解析 data:image/png;base64,xxx
             int comma = dataUrl.indexOf(',');
-            if (comma <= 0) return null;
+            if (comma <= 0){ return null; }
             String meta = dataUrl.substring(5, comma);
             String b64 = dataUrl.substring(comma + 1);
             String mime = meta.contains(";") ? meta.substring(0, meta.indexOf(';')) : meta;
@@ -140,7 +140,7 @@ public class UserImageService {
                 default -> "jpg";
             };
             byte[] bytes = Base64.getDecoder().decode(b64);
-            if (bytes.length == 0) return null;
+            if (bytes.length == 0){ return null; }
 
             String url = persist(bytes, ext);
             return new UserImage(url, keepDataUrl ? dataUrl : null);

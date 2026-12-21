@@ -34,7 +34,7 @@ public class SandboxToolCallbackWebService {
 
     private ResultJson<SandboxToolCallVo> dispatch(RunTokenRegistry.Handle h, SandboxToolCallRequest body) {
         String tool = toolOf(body);
-        if (tool.isEmpty()) return ok(false, "", "缺少 tool 字段");
+        if (tool.isEmpty()){ return ok(false, "", "缺少 tool 字段"); }
         String argsJson = argsJsonOf(body == null ? null : body.getArgs());
         if (argsJson == null || argsJson.length() > MAX_ARGS_CHARS) {
             return ok(false, "", "子调用入参过大（上限 " + MAX_ARGS_CHARS + " 字），请把资料先写进沙盒文件再处理");
@@ -76,8 +76,8 @@ public class SandboxToolCallbackWebService {
     }
 
     private static String argsJsonOf(Object args) {
-        if (args == null) return "{}";
-        if (args instanceof String s) return s.isBlank() ? "{}" : s;
+        if (args == null){ return "{}"; }
+        if (args instanceof String s){ return s.isBlank() ? "{}" : s; }
         try {
             return com.alibaba.fastjson2.JSON.toJSONString(args);
         } catch (Exception e) {

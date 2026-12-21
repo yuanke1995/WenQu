@@ -29,7 +29,7 @@ public class IdentityService {
 
     /** 外部身份 → 本地 uid；未绑定返回 null */
     public String uidOfExternal(String providerId, String externalId) {
-        if (providerId == null || providerId.isBlank() || externalId == null || externalId.isBlank()) return null;
+        if (providerId == null || providerId.isBlank() || externalId == null || externalId.isBlank()){ return null; }
         UserIdentity i = mapper.selectOne(new LambdaQueryWrapper<UserIdentity>()
                 .eq(UserIdentity::getProviderId, providerId)
                 .eq(UserIdentity::getExternalId, externalId)
@@ -39,7 +39,7 @@ public class IdentityService {
 
     /** 某账号在某认证源下的绑定（可空） */
     public UserIdentity findOf(String uid, String providerId) {
-        if (uid == null || uid.isBlank() || providerId == null || providerId.isBlank()) return null;
+        if (uid == null || uid.isBlank() || providerId == null || providerId.isBlank()){ return null; }
         return mapper.selectOne(new LambdaQueryWrapper<UserIdentity>()
                 .eq(UserIdentity::getUid, uid)
                 .eq(UserIdentity::getProviderId, providerId)
@@ -48,7 +48,7 @@ public class IdentityService {
 
     /** 某账号的全部外部身份绑定 */
     public List<UserIdentity> listOf(String uid) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         return mapper.selectList(new LambdaQueryWrapper<UserIdentity>()
                 .eq(UserIdentity::getUid, uid));
     }
@@ -59,7 +59,7 @@ public class IdentityService {
      * 且这张表没有任何缓存兜底，是名单接口里唯一必穿的 N+1。
      */
     public java.util.Map<String, List<UserIdentity>> mapOfUids(java.util.Collection<String> uids) {
-        if (uids == null || uids.isEmpty()) return java.util.Map.of();
+        if (uids == null || uids.isEmpty()){ return java.util.Map.of(); }
         List<UserIdentity> rows = mapper.selectList(new LambdaQueryWrapper<UserIdentity>()
                 .in(UserIdentity::getUid, uids));
         java.util.Map<String, List<UserIdentity>> out = new java.util.LinkedHashMap<>();
@@ -71,7 +71,7 @@ public class IdentityService {
 
     /** 某认证源下的全部绑定（LDAP 离员检测：本地绑定 ∖ 远端现存） */
     public List<UserIdentity> listOfProvider(String providerId) {
-        if (providerId == null || providerId.isBlank()) return List.of();
+        if (providerId == null || providerId.isBlank()){ return List.of(); }
         return mapper.selectList(new LambdaQueryWrapper<UserIdentity>()
                 .eq(UserIdentity::getProviderId, providerId));
     }
@@ -83,7 +83,7 @@ public class IdentityService {
                 .eq(UserIdentity::getExternalId, externalId)
                 .last("LIMIT 1"));
         if (exist != null) {
-            if (uid.equals(exist.getUid())) return;
+            if (uid.equals(exist.getUid())){ return; }
             throw new com.wenqu.ai.common.BizException("该外部身份已绑定其他账号，请联系管理员处理绑定冲突");
         }
         UserIdentity i = new UserIdentity();
@@ -102,13 +102,13 @@ public class IdentityService {
 
     /** 解绑某账号的全部外部身份（离职回收/手动解绑共用） */
     public void unbindAll(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         mapper.delete(new LambdaQueryWrapper<UserIdentity>().eq(UserIdentity::getUid, uid));
     }
 
     /** 解绑某账号在某认证源的绑定（逐源解绑）；绑定不存在按幂等处理 */
     public void unbind(String uid, String providerId) {
-        if (uid == null || uid.isBlank() || providerId == null || providerId.isBlank()) return;
+        if (uid == null || uid.isBlank() || providerId == null || providerId.isBlank()){ return; }
         mapper.delete(new LambdaQueryWrapper<UserIdentity>()
                 .eq(UserIdentity::getUid, uid)
                 .eq(UserIdentity::getProviderId, providerId));
@@ -116,7 +116,7 @@ public class IdentityService {
 
     /** 更新身份绑定行的属性快照/同步时间（SCIM 属性快照用） */
     public void updateAttrs(UserIdentity identity) {
-        if (identity == null || identity.getId() == null) return;
+        if (identity == null || identity.getId() == null){ return; }
         mapper.updateById(identity);
     }
 

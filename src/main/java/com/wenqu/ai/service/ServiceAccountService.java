@@ -76,11 +76,11 @@ public class ServiceAccountService {
      * 缓存 60s + 写失效 + 跨副本广播，与角色缓存同口径。
      */
     public ServiceAccount verify(String token) {
-        if (!isServiceToken(token)) return null;
+        if (!isServiceToken(token)){ return null; }
         String hash = sha256(token);
         Cached c = cache.get(hash);
         long now = System.currentTimeMillis();
-        if (c != null && c.expireAt() > now) return usable(c.account());
+        if (c != null && c.expireAt() > now){ return usable(c.account()); }
         ServiceAccount acc;
         try {
             acc = mapper.selectOne(new LambdaQueryWrapper<ServiceAccount>()
@@ -89,15 +89,15 @@ public class ServiceAccountService {
             log.warn("[SVC-ACCOUNT] 令牌查询失败（按未认证处理）: {}", e.getMessage());
             return null;
         }
-        if (acc == null) return null;
+        if (acc == null){ return null; }
         cache.put(hash, new Cached(acc, now + TTL_MS));
         return usable(acc);
     }
 
     private static ServiceAccount usable(ServiceAccount acc) {
-        if (acc == null) return null;
-        if (acc.getStatus() == null || acc.getStatus() != 1) return null;
-        if (acc.getExpireAt() != null && acc.getExpireAt().isBefore(LocalDateTime.now())) return null;
+        if (acc == null){ return null; }
+        if (acc.getStatus() == null || acc.getStatus() != 1){ return null; }
+        if (acc.getExpireAt() != null && acc.getExpireAt().isBefore(LocalDateTime.now())){ return null; }
         return acc;
     }
 
@@ -141,10 +141,10 @@ public class ServiceAccountService {
      * 但「猜不到」不等于「拦得住」——越界必须在这一句上拒掉。
      */
     private void ensureHomeTenant(ServiceAccount acc) {
-        if (com.wenqu.ai.util.TenantContext.inPlatformView()) return;
+        if (com.wenqu.ai.util.TenantContext.inPlatformView()){ return; }
         String owner = acc.getTenantId() == null || acc.getTenantId().isBlank()
                 ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : acc.getTenantId();
-        if (!owner.equals(currentTenant())) throw new BizException("该服务账号不属于当前租户");
+        if (!owner.equals(currentTenant())){ throw new BizException("该服务账号不属于当前租户"); }
     }
 
     /**
@@ -154,7 +154,7 @@ public class ServiceAccountService {
      */
     @Transactional
     public Object[] create(String name, String description, List<String> roleCodes, LocalDateTime expireAt) {
-        if (name == null || name.isBlank()) throw new BizException("名称不能为空");
+        if (name == null || name.isBlank()){ throw new BizException("名称不能为空"); }
         String token = "svcq-" + UUID.randomUUID().toString().replace("-", "");
         ServiceAccount acc = new ServiceAccount();
         acc.setName(name.trim());
@@ -188,15 +188,15 @@ public class ServiceAccountService {
     public void update(String id, String name, String description, Integer status,
                        LocalDateTime expireAt, boolean touchExpire) {
         ServiceAccount acc = mapper.selectById(id);
-        if (acc == null) throw new BizException("服务账号不存在");
+        if (acc == null){ throw new BizException("服务账号不存在"); }
         ensureHomeTenant(acc);
-        if (name != null && !name.isBlank()) acc.setName(name.trim());
-        if (description != null) acc.setDescription(description.isBlank() ? null : description.trim());
+        if (name != null && !name.isBlank()){ acc.setName(name.trim()); }
+        if (description != null){ acc.setDescription(description.isBlank() ? null : description.trim()); }
         if (status != null) {
-            if (status != 0 && status != 1) throw new BizException("非法状态");
+            if (status != 0 && status != 1){ throw new BizException("非法状态"); }
             acc.setStatus(status);
         }
-        if (touchExpire) acc.setExpireAt(expireAt);
+        if (touchExpire){ acc.setExpireAt(expireAt); }
         if (touchExpire && expireAt == null) {
             // updateById 按「非空字段」拼 SET，把到期改成 NULL 落不进去
             mapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ServiceAccount>()
@@ -213,7 +213,7 @@ public class ServiceAccountService {
     @Transactional
     public String rotateToken(String id) {
         ServiceAccount acc = mapper.selectById(id);
-        if (acc == null) throw new BizException("服务账号不存在");
+        if (acc == null){ throw new BizException("服务账号不存在"); }
         ensureHomeTenant(acc);
         String oldHash = acc.getTokenHash();
         String token = "svcq-" + UUID.randomUUID().toString().replace("-", "");
@@ -235,7 +235,7 @@ public class ServiceAccountService {
     @Transactional
     public void delete(String id) {
         ServiceAccount acc = mapper.selectById(id);
-        if (acc == null) throw new BizException("服务账号不存在");
+        if (acc == null){ throw new BizException("服务账号不存在"); }
         ensureHomeTenant(acc);
         mapper.deleteById(id);
         userRoleService.removeAll(uidOf(acc));
@@ -244,7 +244,7 @@ public class ServiceAccountService {
     }
 
     private void invalidate(ServiceAccount acc) {
-        if (acc == null || acc.getTokenHash() == null) return;
+        if (acc == null || acc.getTokenHash() == null){ return; }
         cache.remove(acc.getTokenHash());
         try {
             replicaCoordination.broadcast(CHANNEL_SVC_INVALIDATE, java.util.Map.of("id", acc.getId()));

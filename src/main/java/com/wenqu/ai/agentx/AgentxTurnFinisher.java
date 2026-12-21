@@ -104,7 +104,7 @@ public class AgentxTurnFinisher {
 
     /** 阶段二：引用完整性自检（悬空角标剔除、未标注 fail-loud、语义自检）。半程/停止轮跳过。 */
     private void runCitations(AgentxTurnDraft c) {
-        if (!TurnCloseout.citationsApplicable(c.stopped, c.timedOut, c.budget, c.stalled, c.realAnswer)) return;
+        if (!TurnCloseout.citationsApplicable(c.stopped, c.timedOut, c.budget, c.stalled, c.realAnswer)){ return; }
         var outcome = citations.check(c.body, new CitationIntegrityService.Ctx(
                 c.cmd.getSessionId(), c.cmd.getUserId(), c.modelRef,
                 c.pool.sources(), c.finalImages,
@@ -125,13 +125,13 @@ public class AgentxTurnFinisher {
         tokens.put("thinkingChars", c.recording.thinking.length());
         tokens.put("turnElapsedMs", c.elapsedMs);
         String profile = sessions.turnSlot(c.cmd).profile();
-        if (profile != null) tokens.put("profile", profile);
-        if (c.humanWaitMs > 0L) tokens.put("humanWaitMs", c.humanWaitMs);
+        if (profile != null){ tokens.put("profile", profile); }
+        if (c.humanWaitMs > 0L){ tokens.put("humanWaitMs", c.humanWaitMs); }
         tokens.put("turnWallMs", c.wallMs + c.prepMs);
         tokens.put("turnPrepMs", c.prepMs);
         applyOutputLostCheck(c, tokens);
         c.tokens = tokens;
-        if (!tokens.isEmpty()) c.channel.emit(RunEventType.USAGE, JSON.toJSONString(tokens));
+        if (!tokens.isEmpty()){ c.channel.emit(RunEventType.USAGE, JSON.toJSONString(tokens)); }
     }
 
     /** 暗截断对账：生成量与正文字数不符就补一句「内容疑似丢失」。 */

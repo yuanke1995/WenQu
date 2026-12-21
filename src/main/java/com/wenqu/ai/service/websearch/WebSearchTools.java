@@ -65,7 +65,7 @@ public class WebSearchTools {
         }
         Map<String, Double> scoreBySnippet = new HashMap<>();
         for (HybridRetrievalService.Hit h : rerankService.rankForced(toRank, gateQuery, modelRef)) {
-            if (h.rerankScore() != null) scoreBySnippet.put(h.content(), h.rerankScore());
+            if (h.rerankScore() != null){ scoreBySnippet.put(h.content(), h.rerankScore()); }
         }
         return scoreBySnippet;
     }
@@ -80,20 +80,20 @@ public class WebSearchTools {
     static double lexicalOverlap(String query, String title, String snippet) {
         java.util.Set<String> q = new java.util.LinkedHashSet<>();
         collect(query, q);
-        if (q.isEmpty()) return 1d;     // 问题拆不出可比对的词：不裁，交回原口径
+        if (q.isEmpty()){ return 1d; }// 问题拆不出可比对的词：不裁，交回原口径// 问题拆不出可比对的词：不裁，交回原口径
         java.util.Set<String> d = new java.util.HashSet<>();
         collect(title, d);
         collect(snippet, d);
         int hit = 0;
         for (String g : q) {
-            if (d.contains(g)) hit++;
+            if (d.contains(g)){ hit++; }
         }
         return (double) hit / q.size();
     }
 
     /** 切词面：汉字串按相邻二元组，字母数字串按整词，其余字符是分隔符。 */
     private static void collect(String text, java.util.Set<String> out) {
-        if (text == null) return;
+        if (text == null){ return; }
         StringBuilder word = new StringBuilder();
         char prevHan = 0;
         for (int i = 0; i < text.length(); i++) {
@@ -103,7 +103,7 @@ public class WebSearchTools {
                     out.add(word.toString());
                     word.setLength(0);
                 }
-                if (prevHan != 0) out.add("" + prevHan + c);
+                if (prevHan != 0){ out.add("" + prevHan + c); }
                 prevHan = c;
             } else if (Character.isLetterOrDigit(c)) {
                 prevHan = 0;
@@ -116,7 +116,7 @@ public class WebSearchTools {
                 prevHan = 0;
             }
         }
-        if (word.length() > 0) out.add(word.toString());
+        if (word.length() > 0){ out.add(word.toString()); }
     }
 
     /** 基本汉字区就够：判据要比对的是中文网页标题与摘要，日文假名那类不参与。 */
@@ -221,8 +221,8 @@ public class WebSearchTools {
         } finally {
             configService.clearOverride();
             configService.clearUserOverrides();
-            if (!prevOv.isEmpty()) configService.putOverrides(prevOv);
-            if (!prevUser.isEmpty()) configService.putUserOverrides(prevUser);
+            if (!prevOv.isEmpty()){ configService.putOverrides(prevOv); }
+            if (!prevUser.isEmpty()){ configService.putUserOverrides(prevUser); }
         }
     }
 
@@ -261,7 +261,7 @@ public class WebSearchTools {
         if (results.isEmpty()) {
             if (!failed.isEmpty()) {
                 String why = "联网搜索失败：" + String.join("；", failed);
-                if (sink != null) sink.degrade("webSearchUnavailable", why);
+                if (sink != null){ sink.degrade("webSearchUnavailable", why); }
                 return why + "（可稍后再试一次；若仍失败，请如实说明无法联网核实）";
             }
             return "未检索到相关网页结果。请如实说明没有找到可依据的联网资料，不要凭记忆编写内容。";
@@ -272,7 +272,7 @@ public class WebSearchTools {
         // 取不到（非流式直调）退化为本次的查询（多个时拼接）。重排实际没跑成（不可用/请求失败）时不过门、
         // 全量保留并挂降级——宁可让用户看见"没过滤"，也不把一次瞬时故障演变成"什么都搜不到"。
         String gateQuery = sink != null ? sink.question() : null;
-        if (gateQuery == null || gateQuery.isBlank()) gateQuery = String.join(" ", plan.queries());
+        if (gateQuery == null || gateQuery.isBlank()){ gateQuery = String.join(" ", plan.queries()); }
         List<WebSearchResult> kept = results;
         int filtered = 0;
         boolean lowConfidence = false;
@@ -304,7 +304,7 @@ public class WebSearchTools {
                 Double bestScore = null;
                 for (WebSearchResult r : results) {
                     Double rr = scoreBySnippet.get(r.snippet());
-                    if (rr == null || rr < floor) continue;
+                    if (rr == null || rr < floor){ continue; }
                     if (bestScore == null || rr > bestScore) { best = r;
                     bestScore = rr;
                     }
@@ -335,8 +335,8 @@ public class WebSearchTools {
             if (floor > 0) {
                 List<WebSearchResult> pass = new ArrayList<>();
                 for (WebSearchResult r : results) {
-                    if (lexicalOverlap(gateQuery, r.title(), r.snippet()) >= floor) pass.add(r);
-                    else filtered++;
+                    if (lexicalOverlap(gateQuery, r.title(), r.snippet()) >= floor){ pass.add(r); }
+                    else { filtered++; }
                 }
                 kept = pass;
                 if (sink != null && boundButFailed) {
@@ -379,7 +379,7 @@ public class WebSearchTools {
                 sb.append("发布：").append(com.wenqu.ai.util.UntrustedContent.sanitize(r.publishedAt())).append("\n");
             }
             String snippet = com.wenqu.ai.util.UntrustedContent.sanitize(r.snippet() == null ? "" : r.snippet());
-            if (snippet.length() > snippetChars) snippet = snippet.substring(0, snippetChars) + "…（已截断）";
+            if (snippet.length() > snippetChars){ snippet = snippet.substring(0, snippetChars) + "…（已截断）"; }
             // 摘要套信封（source=链接）：网页内容是注入防护里最不可信的一档
             sb.append("摘要：\n").append(com.wenqu.ai.util.UntrustedContent.envelope(r.url(), snippet)).append("\n");
             sb.append("链接：").append(r.url()).append("\n\n");
@@ -397,7 +397,7 @@ public class WebSearchTools {
         }
         if (!failed.isEmpty()) {
             String note = "另有 " + failed.size() + " 个查询未搜成：" + String.join("；", failed);
-            if (sink != null) sink.degrade("webSearchPartial", note);
+            if (sink != null){ sink.degrade("webSearchPartial", note); }
             sb.append("（").append(note).append("）\n\n");
         }
         if (sink != null) {
@@ -469,7 +469,7 @@ public class WebSearchTools {
         sb.append("链接：").append(page.uri()).append("\n");
         sb.append("正文：\n")
                 .append(com.wenqu.ai.util.UntrustedContent.envelope(page.uri().toString(), body)).append('\n');
-        if (sink != null) sb.append(com.wenqu.ai.agent.chat.CitationConvention.webSearch());
+        if (sink != null){ sb.append(com.wenqu.ai.agent.chat.CitationConvention.webSearch()); }
         return sb.toString().trim();
     }
 
@@ -481,14 +481,14 @@ public class WebSearchTools {
 
     /** 去空、去重（完全相同的查询只执行一次，保留首次位置）、截到单次上限 */
     private static QueryPlan planQueries(List<String> raw) {
-        if (raw == null || raw.isEmpty()) return new QueryPlan(List.of(), 0);
+        if (raw == null || raw.isEmpty()){ return new QueryPlan(List.of(), 0); }
         List<String> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         int ignored = 0;
         for (String q : raw) {
-            if (q == null || q.isBlank()) continue;
+            if (q == null || q.isBlank()){ continue; }
             String t = q.trim();
-            if (!seen.add(t)) continue;
+            if (!seen.add(t)){ continue; }
             if (out.size() >= MAX_QUERIES_PER_CALL) {
                 ignored++;
                 continue;
@@ -509,15 +509,15 @@ public class WebSearchTools {
         int maxSize = 0;
         for (List<WebSearchResult> b : batches) {
             maxSize = Math.max(maxSize, b.size());
-            for (WebSearchResult r : b) all.add(WebSearchService.normalizeUrl(r.url()));
+            for (WebSearchResult r : b){ all.add(WebSearchService.normalizeUrl(r.url())); }
         }
         for (int rank = 0; rank < maxSize && out.size() < limit; rank++) {
             for (List<WebSearchResult> b : batches) {
-                if (rank >= b.size()) continue;
+                if (rank >= b.size()){ continue; }
                 WebSearchResult r = b.get(rank);
-                if (!picked.add(WebSearchService.normalizeUrl(r.url()))) continue;
+                if (!picked.add(WebSearchService.normalizeUrl(r.url()))){ continue; }
                 out.add(r);
-                if (out.size() >= limit) break;
+                if (out.size() >= limit){ break; }
             }
         }
         return new Merged(out, Math.max(0, all.size() - out.size()));

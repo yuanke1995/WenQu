@@ -41,7 +41,7 @@ final class WorkflowDispatchPool {
     /** 派发池（懒建；core=max=并发上限，有界队列=排队容量，满则拒绝） */
     ThreadPoolExecutor pool(Host host) {
         ThreadPoolExecutor p = pool;
-        if (p != null) return p;
+        if (p != null){ return p; }
         synchronized (this) {
             if (pool == null) {
                 int concurrency = Math.max(1, host.maxConcurrentRuns());
@@ -61,9 +61,9 @@ final class WorkflowDispatchPool {
     /** 热调并发上限：池还没被首次使用时不建（保持懒建语义，下次用到自然按新值建）。 */
     void applyConcurrency(Host host, int want) {
         ThreadPoolExecutor p = pool;
-        if (p == null) return;
+        if (p == null){ return; }
         int have = p.getCorePoolSize();
-        if (want == have) return;
+        if (want == have){ return; }
         // 调大先改上限、调小先改核心，否则 core>max 会被 ThreadPoolExecutor 拒绝
         if (want > have) {
             p.setMaximumPoolSize(want);

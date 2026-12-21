@@ -73,14 +73,14 @@ public interface ToolFamilyProvider {
      */
     default java.util.List<org.springframework.ai.tool.ToolCallback> mountFiltered(
             ToolMountContext mc, Object holder, java.util.function.Predicate<ToolDescriptor> eligible) {
-        if (holder == null || mc == null) return java.util.List.of();
+        if (holder == null || mc == null){ return java.util.List.of(); }
         java.util.List<ToolDescriptor> ds = descriptors();
         java.util.List<org.springframework.ai.tool.ToolCallback> out = new java.util.ArrayList<>();
         for (org.springframework.ai.tool.ToolCallback cb : org.springframework.ai.support.ToolCallbacks.from(holder)) {
             String n = cb.getToolDefinition().name();
             ToolDescriptor d = ds.stream().filter(x -> n.equals(x.name())).findFirst().orElse(null);
-            if (d == null) continue;
-            if (mc.visibleToThisTurn(d) && mc.turnAllows(d) && eligible.test(d)) out.add(cb);
+            if (d == null){ continue; }
+            if (mc.visibleToThisTurn(d) && mc.turnAllows(d) && eligible.test(d)){ out.add(cb); }
         }
         return out;
     }

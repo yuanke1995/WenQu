@@ -34,11 +34,11 @@ public final class AskAnswerText {
     /** 作答请求体 → 与问题下标对齐的答案数组（缺省为空数组）。 */
     public static List<String> answersFromBody(Map<String, Object> body) {
         List<String> out = new ArrayList<>();
-        if (body == null) return out;
+        if (body == null){ return out; }
         Object raw = body.get("answers");
         if (raw instanceof List<?> list) {
             for (Object x : list) {
-                if (x != null) out.add(String.valueOf(x));
+                if (x != null){ out.add(String.valueOf(x)); }
             }
         }
         return out;
@@ -46,7 +46,7 @@ public final class AskAnswerText {
 
     /** 答案数组 → 送给模型的文本：单题原样、多题 JSON 数组、空答不代编。 */
     public static String toModelText(List<String> answers) {
-        if (answers == null || answers.isEmpty()) return UNANSWERED;
+        if (answers == null || answers.isEmpty()){ return UNANSWERED; }
         List<String> one = answers.stream().map(String::trim)
                 .map(x -> x.isEmpty() ? UNANSWERED : x).toList();
         return one.size() == 1 ? one.get(0) : JSON.toJSONString(one);

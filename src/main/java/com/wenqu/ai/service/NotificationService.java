@@ -166,9 +166,9 @@ public class NotificationService {
             UserConfig row = userConfigMapper.selectOne(new LambdaQueryWrapper<UserConfig>()
                     .eq(UserConfig::getUid, uid)
                     .eq(UserConfig::getConfigKey, MUTED_TYPES_KEY));
-            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()) return false;
+            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()){ return false; }
             for (String t : row.getConfigValue().split(",")) {
-                if (t.trim().equals(type)) return true;
+                if (t.trim().equals(type)){ return true; }
             }
             return false;
         } catch (Exception e) {
@@ -181,11 +181,11 @@ public class NotificationService {
 
     /** 读取该用户静音的类型列表（个人设置；空=不过滤） */
     public List<String> getMutedTypes(String uid) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         try {
             UserConfig row = userConfigMapper.selectOne(new LambdaQueryWrapper<UserConfig>()
                     .eq(UserConfig::getUid, uid).eq(UserConfig::getConfigKey, MUTED_TYPES_KEY));
-            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()) return List.of();
+            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()){ return List.of(); }
             return Arrays.stream(row.getConfigValue().split(","))
                     .map(String::trim).filter(t -> !t.isBlank()).toList();
         } catch (Exception e) { return List.of(); }
@@ -193,7 +193,7 @@ public class NotificationService {
 
     /** 写入该用户静音的类型列表（去重/去空；空列表=清除该项=回落不过滤） */
     public void setMutedTypes(String uid, List<String> types) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         String v = (types == null ? "" : types.stream()
                 .filter(Objects::nonNull).map(String::trim).filter(t -> !t.isBlank())
                 .distinct().collect(Collectors.joining(",")));
@@ -201,7 +201,7 @@ public class NotificationService {
             UserConfig row = userConfigMapper.selectOne(new LambdaQueryWrapper<UserConfig>()
                     .eq(UserConfig::getUid, uid).eq(UserConfig::getConfigKey, MUTED_TYPES_KEY));
             if (v.isEmpty()) {
-                if (row != null) userConfigMapper.deleteById(row.getId());
+                if (row != null){ userConfigMapper.deleteById(row.getId()); }
                 return;
             }
             if (row == null) {
@@ -237,20 +237,20 @@ public class NotificationService {
                                 String dedupKey) {
         try {
             List<String> codes = roleService.adminCodes();
-            if (codes.isEmpty()) return;
+            if (codes.isEmpty()){ return; }
             // 收件人按多角色表圈定（c_ai_user_role；任一管理员级角色即收件人）
             List<String> adminUids = userRoleService.uidsWithAnyRole(codes);
-            if (adminUids.isEmpty()) return;
+            if (adminUids.isEmpty()){ return; }
             List<com.wenqu.ai.model.User> admins = userMapper.selectList(
                     new LambdaQueryWrapper<com.wenqu.ai.model.User>()
                             .in(com.wenqu.ai.model.User::getUid, adminUids));
             for (com.wenqu.ai.model.User u : admins) {
-                if (u.getStatus() == null || u.getStatus() != 1) continue;
+                if (u.getStatus() == null || u.getStatus() != 1){ continue; }
                 // 收件人限定在本租户：A 家的事件不该去敲 B 家管理员的铃铛。
                 // 未绑定线程（系统任务）保持原语义——它本来就在跨租户做事，此时过滤会把所有通知都吞掉
                 String bound = com.wenqu.ai.util.TenantContext.current();
                 if (bound != null && !bound.equals(u.getTenantId() == null || u.getTenantId().isBlank()
-                        ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId())) continue;
+                        ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId())) { continue; }
                 create(u.getUid(), type, title, content, refType, refId, dedupKey, null);
             }
         } catch (Exception e) {
@@ -271,7 +271,7 @@ public class NotificationService {
             }
             for (com.wenqu.ai.model.User u : userMapper.selectList(new LambdaQueryWrapper<com.wenqu.ai.model.User>()
                     .in(com.wenqu.ai.model.User::getUid, uids))) {
-                if (u.getStatus() == null || u.getStatus() != 1) continue;
+                if (u.getStatus() == null || u.getStatus() != 1){ continue; }
                 create(u.getUid(), type, title, content, refType, refId);
             }
         } catch (Exception e) {
@@ -289,7 +289,7 @@ public class NotificationService {
         } else if (type != null && !type.isBlank()) {
             w.eq(Notification::getType, type);
         }
-        if (Boolean.TRUE.equals(unreadOnly)) w.eq(Notification::getReadFlag, 0);
+        if (Boolean.TRUE.equals(unreadOnly)){ w.eq(Notification::getReadFlag, 0); }
         if (q != null && !q.isBlank()) {
             String kw = q.trim();
             w.and(x -> x.like(Notification::getTitle, kw).or().like(Notification::getContent, kw));
@@ -304,46 +304,46 @@ public class NotificationService {
      * <p>只有本页最多 50 条，按三类各做一次 selectBatchIds，不做逐条 N+1。
      */
     private void enrichActionable(List<Notification> rows) {
-        if (rows == null || rows.isEmpty()) return;
+        if (rows == null || rows.isEmpty()){ return; }
         Set<String> toolIds = new HashSet<>();
         Set<String> runIds = new HashSet<>();
         Set<String> requestIds = new HashSet<>();
         for (Notification n : rows) {
-            if (n == null) continue;
+            if (n == null){ continue; }
             String type = n.getType();
             if (Notification.TYPE_TOOL_APPROVAL.equals(type)
                     || Notification.TYPE_TOOL_ASK.equals(type)
                     || Notification.TYPE_PLAN_APPROVAL.equals(type)) {
-                if (n.getRefSub() != null && !n.getRefSub().isBlank()) toolIds.add(n.getRefSub());
+                if (n.getRefSub() != null && !n.getRefSub().isBlank()){ toolIds.add(n.getRefSub()); }
             } else if (Notification.TYPE_WORKFLOW_APPROVAL.equals(type)) {
-                if (n.getRefSub() != null && !n.getRefSub().isBlank()) runIds.add(n.getRefSub());
+                if (n.getRefSub() != null && !n.getRefSub().isBlank()){ runIds.add(n.getRefSub()); }
             } else if (Notification.TYPE_TENANT_REQUEST.equals(type)) {
-                if (n.getRefId() != null && !n.getRefId().isBlank()) requestIds.add(n.getRefId());
+                if (n.getRefId() != null && !n.getRefId().isBlank()){ requestIds.add(n.getRefId()); }
             }
         }
 
         Map<String, String> toolStatus = new HashMap<>();
         if (!toolIds.isEmpty()) {
             for (ToolApproval t : toolApprovalMapper.selectBatchIds(toolIds)) {
-                if (t != null) toolStatus.put(t.getId(), t.getStatus());
+                if (t != null){ toolStatus.put(t.getId(), t.getStatus()); }
             }
         }
         Map<String, String> runStatus = new HashMap<>();
         if (!runIds.isEmpty()) {
             for (WorkflowRun r : workflowRunMapper.selectBatchIds(runIds)) {
-                if (r != null) runStatus.put(r.getId(), r.getStatus());
+                if (r != null){ runStatus.put(r.getId(), r.getStatus()); }
             }
         }
         Map<String, String> requestStatus = new HashMap<>();
         if (!requestIds.isEmpty()) {
             for (TenantRequest t : tenantRequestMapper.selectBatchIds(requestIds)) {
-                if (t != null) requestStatus.put(t.getId(), t.getStatus());
+                if (t != null){ requestStatus.put(t.getId(), t.getStatus()); }
             }
         }
 
         List<String> autoReadIds = new ArrayList<>();
         for (Notification n : rows) {
-            if (n == null) continue;
+            if (n == null){ continue; }
             String type = n.getType();
             boolean resolvedAction = false;
             if (Notification.TYPE_TOOL_APPROVAL.equals(type)
@@ -406,7 +406,7 @@ public class NotificationService {
         w.last("LIMIT " + (n + 1) + " OFFSET " + Math.max(0L, cursor));
         List<Notification> rows = notificationMapper.selectList(w);
         boolean hasMore = rows.size() > n;
-        if (hasMore) rows = rows.subList(0, n);
+        if (hasMore){ rows = rows.subList(0, n); }
         enrichActionable(rows);
         long total = notificationMapper.selectCount(baseWrap(uid, type, types, unreadOnly, q));
         return new NotificationListVo(
@@ -439,7 +439,7 @@ public class NotificationService {
 
     /** 删除指定通知（只删属于自己的；ids 为空返回 0） */
     public int delete(String uid, List<String> ids) {
-        if (ids == null || ids.isEmpty()) return 0;
+        if (ids == null || ids.isEmpty()){ return 0; }
         return notificationMapper.delete(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUid, uid).in(Notification::getId, ids));
     }
@@ -447,7 +447,7 @@ public class NotificationService {
     /** 清空通知：scope=read 仅清已读；scope=all 清全部（都只清自己的） */
     public int clear(String uid, String scope) {
         LambdaQueryWrapper<Notification> w = new LambdaQueryWrapper<Notification>().eq(Notification::getUid, uid);
-        if ("read".equalsIgnoreCase(scope)) w.eq(Notification::getReadFlag, 1);
+        if ("read".equalsIgnoreCase(scope)){ w.eq(Notification::getReadFlag, 1); }
         return notificationMapper.delete(w);
     }
 
@@ -467,7 +467,7 @@ public class NotificationService {
                     .eq(Notification::getUid, uid)
                     .eq(Notification::getReadFlag, 0)
                     .in(Notification::getType, PENDING_AUTO_READ_TYPES));
-            if (!rows.isEmpty()) enrichActionable(rows);
+            if (!rows.isEmpty()){ enrichActionable(rows); }
         } catch (Exception e) {
             // 收敛失败不影响计数本身：本次按原样返回，下次轮询再试
             log.warn("[NOTIFY] 待处理通知自动收敛失败 uid={}: {}", uid, e.getMessage());
@@ -484,7 +484,7 @@ public class NotificationService {
 
     /** 标记已读（ids 内属于自己的才生效——update 带(uid, in ids) 双条件，别人的 id 传进来也不动） */
     public int markRead(String uid, List<String> ids) {
-        if (ids == null || ids.isEmpty()) return 0;
+        if (ids == null || ids.isEmpty()){ return 0; }
         return notificationMapper.update(null, new LambdaUpdateWrapper<Notification>()
                 .eq(Notification::getUid, uid)
                 .eq(Notification::getReadFlag, 0)
@@ -504,7 +504,7 @@ public class NotificationService {
 
     /** 标记未读（只把属于自己的已读改回未读；用于「稍后再看」） */
     public int markUnread(String uid, List<String> ids) {
-        if (ids == null || ids.isEmpty()) return 0;
+        if (ids == null || ids.isEmpty()){ return 0; }
         return notificationMapper.update(null, new LambdaUpdateWrapper<Notification>()
                 .eq(Notification::getUid, uid)
                 .eq(Notification::getReadFlag, 1)
@@ -521,7 +521,7 @@ public class NotificationService {
      */
     public int cleanupExpired(int retentionDays) {
         // ≤0 = 不清理：Math.max(1, days) 会把「永不清理」跑成「1 天后删光」
-        if (retentionDays <= 0) return 0;
+        if (retentionDays <= 0){ return 0; }
         LocalDateTime threshold = LocalDateTime.now().minusDays(retentionDays);
         return notificationMapper.delete(new LambdaQueryWrapper<Notification>()
                 .lt(Notification::getCreateTime, threshold));
@@ -536,7 +536,7 @@ public class NotificationService {
             Pattern.compile("https?://[^\\s，。；、）)】」》]+");
 
     private static String clean(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim().replaceAll("\\s+", " ");
         Matcher m = URL_PATTERN.matcher(t);
         StringBuilder sb = new StringBuilder();
@@ -558,7 +558,7 @@ public class NotificationService {
 
     /** 截断（appendOnly 简版：超长截 + 省略号） */
     private static String abbreviate(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim();
         return t.length() <= max ? t : t.substring(0, max) + "…";
     }

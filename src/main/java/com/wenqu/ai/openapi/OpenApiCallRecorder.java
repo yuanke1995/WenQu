@@ -74,10 +74,10 @@ public class OpenApiCallRecorder {
      */
     private static String reasonOf(HttpServletRequest req, int status) {
         String marked = OpenApiCallAttr.peek(req);
-        if (marked != null && !marked.isBlank()) return marked;
-        if (status >= 200 && status < 400) return OpenApiCallAttr.OK;
-        if (status == 401) return OpenApiCallAttr.NO_CREDENTIAL;
-        if (status == 429) return OpenApiCallAttr.RATE_LIMITED;
+        if (marked != null && !marked.isBlank()){ return marked; }
+        if (status >= 200 && status < 400){ return OpenApiCallAttr.OK; }
+        if (status == 401){ return OpenApiCallAttr.NO_CREDENTIAL; }
+        if (status == 429){ return OpenApiCallAttr.RATE_LIMITED; }
         return "error_" + status;
     }
 

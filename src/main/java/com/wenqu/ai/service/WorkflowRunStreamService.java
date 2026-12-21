@@ -70,7 +70,7 @@ public class WorkflowRunStreamService {
 
         synchronized void addTrace(Map<String, Object> trace) {
             traces.addLast(trace);
-            while (traces.size() > BUFFER_MAX_TRACES) traces.pollFirst();
+            while (traces.size() > BUFFER_MAX_TRACES){ traces.pollFirst(); }
         }
 
         synchronized List<Map<String, Object>> traces() {
@@ -98,7 +98,7 @@ public class WorkflowRunStreamService {
 
     @PreDestroy
     void stopKeepalive() {
-        if (keepalive != null) keepalive.shutdownNow();
+        if (keepalive != null){ keepalive.shutdownNow(); }
         // 进程收尾：把还挂在总线上的 run 收掉，别给重启后的实例留一条没人认领的通道
         for (String k : new ArrayList<>(buffers.keySet())) {
             try {
@@ -132,10 +132,10 @@ public class WorkflowRunStreamService {
      * 它的所有通道，正开着的画布流会被无端掐断。
      */
     public void beginRun(String runId, String ownerUid) {
-        if (runId == null || runId.isBlank()) return;
+        if (runId == null || runId.isBlank()){ return; }
         String k = key(runId);
         buffers.computeIfAbsent(k, x -> new Buffer());
-        if (bus.running(k) != null) return;
+        if (bus.running(k) != null){ return; }
         bus.open(k, runId, ownerUid, null,
                 () -> snapshot(k),
                 () -> false,                                  // 观众走光不中止：任务要跑完
@@ -147,11 +147,11 @@ public class WorkflowRunStreamService {
         Map<String, Object> snap = new LinkedHashMap<>();
         Buffer b = buffers.get(k);
         snap.put("running", bus.running(k) != null);
-        if (b == null) return snap;
+        if (b == null){ return snap; }
         snap.put("status", b.status);
-        if (b.message != null) snap.put("message", b.message);
+        if (b.message != null){ snap.put("message", b.message); }
         snap.put("traces", b.traces());
-        if (b.done != null) snap.put("done", b.done);
+        if (b.done != null){ snap.put("done", b.done); }
         return snap;
     }
 
@@ -209,7 +209,7 @@ public class WorkflowRunStreamService {
     /** 节点完成事件 */
     public void publishTrace(String runId, Map<String, Object> trace) {
         Buffer b = buffers.get(key(runId));
-        if (b != null) b.addTrace(trace);
+        if (b != null){ b.addTrace(trace); }
         bus.publishToSession(key(runId), "trace", JSON.toJSONString(trace));
     }
 
@@ -227,7 +227,7 @@ public class WorkflowRunStreamService {
         Buffer b = buffers.get(key(runId));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", status);
-        if (message != null) m.put("message", message);
+        if (message != null){ m.put("message", message); }
         if (b != null) {
             b.status = status;
             b.message = message;

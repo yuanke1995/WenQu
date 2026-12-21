@@ -69,20 +69,20 @@ public final class KbParamCodec {
      */
     public static Map<String, String> parse(String json) {
         Map<String, String> out = new LinkedHashMap<>();
-        if (json == null || json.isBlank()) return out;
+        if (json == null || json.isBlank()){ return out; }
         JSONObject obj;
         try {
             obj = JSON.parseObject(json);
         } catch (Exception e) {
             return out;
         }
-        if (obj == null) return out;
+        if (obj == null){ return out; }
         for (Map.Entry<String, Object> e : obj.entrySet()) {
-            if (e.getKey() == null || !KEYS.contains(e.getKey())) continue;
+            if (e.getKey() == null || !KEYS.contains(e.getKey())){ continue; }
             Object v = e.getValue();
-            if (v == null) continue;
+            if (v == null){ continue; }
             String s = String.valueOf(v).trim();
-            if (!s.isEmpty()) out.put(e.getKey(), s);
+            if (!s.isEmpty()){ out.put(e.getKey(), s); }
         }
         return out;
     }

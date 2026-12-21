@@ -96,20 +96,20 @@ public final class OpenApiSpecParser {
         Set<String> usedOpIds = new LinkedHashSet<>();
         int pathCount = 0;
         for (Map.Entry<String, Object> p : paths.entrySet()) {
-            if (++pathCount > MAX_PATHS || ops.size() >= MAX_OPS) break;
+            if (++pathCount > MAX_PATHS || ops.size() >= MAX_OPS){ break; }
             String path = p.getKey();
             Map<String, Object> pathItem = asMap(p.getValue());
             // 路径级参数（对该路径全部操作生效）与操作级参数合并，操作级优先
             List<Map<String, Object>> pathLevelParams = paramsOf(pathItem.get("parameters"), root);
             for (Map.Entry<String, Object> m : pathItem.entrySet()) {
                 String method = m.getKey().toUpperCase();
-                if (!HTTP_METHODS.contains(method)) continue;
+                if (!HTTP_METHODS.contains(method)){ continue; }
                 if (ops.size() >= MAX_OPS) {
                     warnings.add("操作数达到 " + MAX_OPS + " 上限，其余未解析");
                     break;
                 }
                 Map<String, Object> op = asMap(m.getValue());
-                if (op.isEmpty()) continue;
+                if (op.isEmpty()){ continue; }
                 ops.add(buildOp(op, method, path, pathLevelParams, root, usedOpIds, warnings));
             }
         }
@@ -132,7 +132,7 @@ public final class OpenApiSpecParser {
         String base = operationId.isEmpty() ? "op" : operationId;
         String unique = base;
         int n = 2;
-        while (!usedOpIds.add(unique)) unique = base + "_" + n++;
+        while (!usedOpIds.add(unique)){ unique = base + "_" + n++; }
 
         String summary = op.get("summary") == null ? "" : String.valueOf(op.get("summary")).trim();
         if (summary.isEmpty() && op.get("description") != null) {
@@ -148,7 +148,7 @@ public final class OpenApiSpecParser {
         for (Map<String, Object> pm : allParams) {
             String name = pm.get("name") == null ? "" : String.valueOf(pm.get("name"));
             String in = pm.get("in") == null ? "" : String.valueOf(pm.get("in"));
-            if (name.isEmpty() || in.equals("cookie") || in.equals("body")) continue;
+            if (name.isEmpty() || in.equals("cookie") || in.equals("body")){ continue; }
             paramByName.put(name, pm);
         }
 
@@ -160,10 +160,10 @@ public final class OpenApiSpecParser {
             Map<String, Object> prop = new LinkedHashMap<>();
             Object type = schema.get("type");
             prop.put("type", type == null ? "string" : type);
-            if (schema.get("format") != null) prop.put("format", schema.get("format"));
-            if (schema.get("description") != null) prop.put("description", schema.get("description"));
+            if (schema.get("format") != null){ prop.put("format", schema.get("format")); }
+            if (schema.get("description") != null){ prop.put("description", schema.get("description")); }
             properties.put(e.getKey(), prop);
-            if (Boolean.TRUE.equals(pm.get("required")) || "path".equals(pm.get("in"))) required.add(e.getKey());
+            if (Boolean.TRUE.equals(pm.get("required")) || "path".equals(pm.get("in"))){ required.add(e.getKey()); }
         }
 
         // requestBody：application/json 的 schema 解析后收进单个 body 属性
@@ -180,14 +180,14 @@ public final class OpenApiSpecParser {
                 resolved = new LinkedHashMap<>(Map.of("type", "object"));
             }
             properties.put("body", resolved);
-            if (Boolean.TRUE.equals(rb.get("required"))) required.add("body");
+            if (Boolean.TRUE.equals(rb.get("required"))){ required.add("body"); }
             hasBody = true;
         }
 
         Map<String, Object> inputSchema = new LinkedHashMap<>();
         inputSchema.put("type", "object");
         inputSchema.put("properties", properties);
-        if (!required.isEmpty()) inputSchema.put("required", required);
+        if (!required.isEmpty()){ inputSchema.put("required", required); }
         inputSchema.put("additionalProperties", false);
 
         List<HttpToolModels.HttpParam> params = new ArrayList<>();
@@ -203,10 +203,10 @@ public final class OpenApiSpecParser {
 
     private static List<Map<String, Object>> paramsOf(Object raw, Map<String, Object> root) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (!(raw instanceof List<?> list)) return out;
+        if (!(raw instanceof List<?> list)){ return out; }
         for (Object o : list) {
             Map<String, Object> m = asMap(resolve(o, root, 0, new ArrayDeque<>()));
-            if (!m.isEmpty()) out.add(m);
+            if (!m.isEmpty()){ out.add(m); }
         }
         return out;
     }
@@ -217,16 +217,16 @@ public final class OpenApiSpecParser {
      */
     @SuppressWarnings("unchecked")
     static Object resolve(Object node, Map<String, Object> root, int depth, Deque<String> chain) {
-        if (depth > REF_MAX_DEPTH) return Map.of("type", "object");
-        if (!(node instanceof Map<?, ?> m)) return node;
+        if (depth > REF_MAX_DEPTH){ return Map.of("type", "object"); }
+        if (!(node instanceof Map<?, ?> m)){ return node; }
         Object ref = m.get("$ref");
         if (ref instanceof String s && s.startsWith("#/")) {
-            if (chain.contains(s)) return Map.of("type", "object");
+            if (chain.contains(s)){ return Map.of("type", "object"); }
             Object cur = root;
             for (String part : s.substring(2).split("/")) {
-                if (!(cur instanceof Map<?, ?> cm)) return Map.of("type", "object");
+                if (!(cur instanceof Map<?, ?> cm)){ return Map.of("type", "object"); }
                 cur = cm.get(part.replace("~1", "/").replace("~0", "~"));
-                if (cur == null) return Map.of("type", "object");
+                if (cur == null){ return Map.of("type", "object"); }
             }
             chain.push(s);
             try {
@@ -249,11 +249,11 @@ public final class OpenApiSpecParser {
     }
 
     private static Object resolveContainer(Object v, Map<String, Object> root, int depth, Deque<String> chain) {
-        if (depth > REF_MAX_DEPTH) return Map.of("type", "object");
-        if (v instanceof Map<?, ?>) return resolve(v, root, depth + 1, chain);
+        if (depth > REF_MAX_DEPTH){ return Map.of("type", "object"); }
+        if (v instanceof Map<?, ?>){ return resolve(v, root, depth + 1, chain); }
         if (v instanceof List<?> list) {
             List<Object> out = new ArrayList<>(list.size());
-            for (Object o : list) out.add(o instanceof Map<?, ?> ? resolve(o, root, depth + 1, chain) : o);
+            for (Object o : list){ out.add(o instanceof Map<?, ?> ? resolve(o, root, depth + 1, chain) : o); }
             return out;
         }
         return v;

@@ -142,11 +142,11 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     public void run(org.springframework.boot.ApplicationArguments args) {
         List<String> tenants = new ArrayList<>();
         try {
-            for (Tenant t : tenantMapper.selectList(null)) tenants.add(t.getId());
+            for (Tenant t : tenantMapper.selectList(null)){ tenants.add(t.getId()); }
         } catch (Exception e) {
             log.warn("[AGENT] 租户清单读取失败，按 default 维护内置「问渠」: {}", e.getMessage());
         }
-        if (tenants.isEmpty()) tenants.add(TenantContext.DEFAULT_TENANT);
+        if (tenants.isEmpty()){ tenants.add(TenantContext.DEFAULT_TENANT); }
         for (String tenant : tenants) {
             TenantContext.as(tenant, this::maintainBuiltinAgent);
         }
@@ -264,8 +264,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * 平台预置助手同样全员可读（见 {@link #isPlatformPreset}）。
      */
     public boolean readable(Agent a) {
-        if (a != null && Integer.valueOf(1).equals(a.getIsBuiltin())) return true;
-        if (isPlatformPreset(a)) return true;
+        if (a != null && Integer.valueOf(1).equals(a.getIsBuiltin())){ return true; }
+        if (isPlatformPreset(a)){ return true; }
         return resourceVisibilityService.canRead(principal(), a == null ? null : a.getCreatedBy());
     }
 
@@ -277,9 +277,9 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * 与 {@link #readable} 的产品语义对齐。</p>
      */
     public boolean manageable(Agent a) {
-        if (a == null) return false;
+        if (a == null){ return false; }
         // 平台共享单行全平台一份，任何租户管理员改了都会影响别人：配置权只留给平台超级管理员
-        if (isPlatformSharedAgent(a)) return RequestUser.superadmin();
+        if (isPlatformSharedAgent(a)){ return RequestUser.superadmin(); }
         if (Integer.valueOf(1).equals(a.getIsBuiltin()) || isPlatformPreset(a)) {
             return roleService.isAdminAny(RequestUser.roles());
         }
@@ -303,7 +303,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         if (global != null && out.stream().noneMatch(a -> PLATFORM_BROWSER_AGENT_ID.equals(a.getId()))) {
             out.add(global);
         }
-        for (Agent a : out) maskHttpTools(a);
+        for (Agent a : out){ maskHttpTools(a); }
         return out;
     }
 
@@ -325,11 +325,11 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         List<AgentAvailableVo> out = new ArrayList<>();
         for (Agent a : list()) {
             // 已停用的智能体不进入对话页下拉：停用的语义就是「现在不能用」
-            if (isDisabled(a)) continue;
+            if (isDisabled(a)){ continue; }
             // 子智能体不出现在对话页下拉：它只能被主智能体委派调用，不能当作问答角色直接选用
-            if (Integer.valueOf(1).equals(a.getIsSubagent())) continue;
+            if (Integer.valueOf(1).equals(a.getIsSubagent())){ continue; }
             // 共享范围之外的人不应在对话页看到该智能体（未配置共享＝私有，谁建归谁；内置「问渠」人人可读）
-            if (!readable(a)) continue;
+            if (!readable(a)){ continue; }
             // 头像展示字段：icon（wenqu=品牌标 / emoji）与内置标记（内置「问渠」未配图标时前端也按品牌标兜底）；
             // goalEnabled：目标模式资源级三态（1/NULL=开，0=关）；permissionPreset：只给原始档位码，
             // 默认档/上限判定仍归 PermissionPolicyResolver，前端不抄第二套回落规则。
@@ -354,7 +354,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     public List<AgentBriefVo> consultable() {
         List<AgentBriefVo> out = new ArrayList<>();
         for (Agent a : list()) {
-            if (!readable(a)) continue;
+            if (!readable(a)){ continue; }
             out.add(new AgentBriefVo(a.getId(), a.getName()));
         }
         return out;
@@ -375,11 +375,11 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         List<String> declared = AgentCodecs.splitIds(self == null ? null : self.getSubAgentIds());
         List<Agent> out = new ArrayList<>();
         for (Agent a : list()) {
-            if (!readable(a)) continue;
+            if (!readable(a)){ continue; }
             // 停用即不可派遣/咨询：候选清单是模型路由的唯一来源，漏一个就会让主智能体继续用它
-            if (isDisabled(a)) continue;
-            if (selfAgentId != null && selfAgentId.equals(a.getId())) continue;
-            if (!declared.isEmpty() && !declared.contains(a.getId())) continue;
+            if (isDisabled(a)){ continue; }
+            if (selfAgentId != null && selfAgentId.equals(a.getId())){ continue; }
+            if (!declared.isEmpty() && !declared.contains(a.getId())){ continue; }
             out.add(a);
         }
         return out;
@@ -417,9 +417,9 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
             subs.add(global);
         }
         for (Agent a : subs) {
-            if (!readable(a)) continue;
+            if (!readable(a)){ continue; }
             // 停用的子智能体不再出现在「可委派」候选中：配置页勾选了也不会生效（运行期 get 会拒绝）
-            if (isDisabled(a)) continue;
+            if (isDisabled(a)){ continue; }
             out.add(new AgentSubAgentVo(a.getId(), a.getName(), a.getDescription()));
         }
         return out;
@@ -459,10 +459,10 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * <p>消费路径必须用 {@link #get}，否则会绕过停用开关把已下架的智能体重新用起来。</p>
      */
     public Agent findReadable(String id) {
-        if (!StringUtils.hasText(id)) return null;
+        if (!StringUtils.hasText(id)){ return null; }
         Agent a = mapper.selectById(id);
-        if (a == null) a = globalAgent(id);
-        if (a == null) return null;
+        if (a == null){ a = globalAgent(id); }
+        if (a == null){ return null; }
         // 切读：绑定表是能力列的权威存储时，用它覆盖行上的能力字段（身份/人设/策略仍来自行）
         if (agentBindingService != null && agentBindingService.isBindingRead()) {
             agentBindingService.applyTo(a);
@@ -486,9 +486,9 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * <p>除分享通道外不要用本方法；需要可见性判定的地方一律用 {@link #get}。</p>
      */
     public Agent getForShare(String id) {
-        if (!StringUtils.hasText(id)) return null;
+        if (!StringUtils.hasText(id)){ return null; }
         Agent a = mapper.selectById(id);
-        if (a == null) return null;
+        if (a == null){ return null; }
         if (agentBindingService != null && agentBindingService.isBindingRead()) {
             agentBindingService.applyTo(a);
         }
@@ -538,7 +538,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     public Agent update(String id, Map<String, Object> body) {
         // 平台共享行存在保留租户里：更新与版本快照都要在那个租户上下文里跑，否则 SQL 被本租户谓词挡空
         if (isPlatformSharedAgent(id)) {
-            if (!RequestUser.superadmin()) throw new BizException(403, "平台预置智能体仅平台超级管理员可配置");
+            if (!RequestUser.superadmin()){ throw new BizException(403, "平台预置智能体仅平台超级管理员可配置"); }
             return TenantContext.as(PLATFORM_TENANT, () -> doUpdate(id, body));
         }
         return doUpdate(id, body);
@@ -546,7 +546,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
 
     private Agent doUpdate(String id, Map<String, Object> body) {
         Agent existing = mapper.selectById(id);
-        if (existing == null) throw new BizException(404, "智能体不存在");
+        if (existing == null){ throw new BizException(404, "智能体不存在"); }
         ensureManageable(existing);
         // 平台共享行：名称/图标/用途/系统提示词是产品身份（播种器每次启动归一），改动 fail-loud 拒绝，
         // 避免「保存成功、重启又变回去」这种事后才发现的漂移
@@ -668,7 +668,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      * mask 失败返回 null = 整段不回显——宁可编辑表单空白，不回显密文。
      */
     private void maskHttpTools(Agent a) {
-        if (a == null || a.getHttpTools() == null) return;
+        if (a == null || a.getHttpTools() == null){ return; }
         a.setHttpTools(httpToolService.mask(a.getHttpTools()));
     }
 
@@ -710,9 +710,9 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
 
     /** 设为默认（其余清零） */
     public void setDefault(String id) {
-        if (isPlatformSharedAgent(id)) throw new BizException("平台预置智能体不能设为全员默认");
+        if (isPlatformSharedAgent(id)){ throw new BizException("平台预置智能体不能设为全员默认"); }
         Agent target = mapper.selectById(id);
-        if (target == null) throw new BizException(404, "智能体不存在");
+        if (target == null){ throw new BizException(404, "智能体不存在"); }
         ensureManageable(target);
         if (isDisabled(target)) {
             throw new BizException("已停用的智能体不能设为默认：请先启用");
@@ -742,7 +742,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     private void clearDefault(String keepId) {
         List<Agent> all = mapper.selectList(new LambdaQueryWrapper<Agent>().eq(Agent::getIsDefault, 1));
         for (Agent a : all) {
-            if (a.getId().equals(keepId)) continue;
+            if (a.getId().equals(keepId)){ continue; }
             mapper.update(null, new LambdaUpdateWrapper<Agent>()
                     .eq(Agent::getId, a.getId())
                     .set(Agent::getIsDefault, 0)
@@ -809,12 +809,12 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      */
     public String configJson(Agent a) {
         String json = versionService.snapshotJson(a);
-        if (a == null || a.getHttpTools() == null || a.getHttpTools().isBlank()) return json;
+        if (a == null || a.getHttpTools() == null || a.getHttpTools().isBlank()){ return json; }
         try {
             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(json);
             String masked = httpToolService.mask(a.getHttpTools());
-            if (masked == null) o.remove("httpTools");
-            else o.put("httpTools", masked);
+            if (masked == null){ o.remove("httpTools"); }
+            else { o.put("httpTools", masked); }
             return o.toJSONString();
         } catch (Exception e) {
             log.warn("[AGENT] 市场模板脱敏失败，移除 httpTools: {}", e.getMessage());
@@ -830,8 +830,8 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
 
     public Agent resolveForTurn(String agentId, com.wenqu.ai.agent.chat.AgentTurnOverride override) {
         Agent current = get(agentId);          // 可读 + 未停用，游客/API 路径也走同一道闸
-        if (current == null) return null;
-        if (override == null || override.isEmpty()) return current;
+        if (current == null){ return null; }
+        if (override == null || override.isEmpty()){ return current; }
 
         Agent view = new Agent();
         org.springframework.beans.BeanUtils.copyProperties(current, view);
@@ -840,7 +840,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
             AgentVersion row = versionMapper.selectOne(new LambdaQueryWrapper<AgentVersion>()
                     .eq(AgentVersion::getAgentId, agentId)
                     .eq(AgentVersion::getVersion, revision));
-            if (row == null) throw new BizException(404, "智能体版本 v" + revision + " 不存在");
+            if (row == null){ throw new BizException(404, "智能体版本 v" + revision + " 不存在"); }
             applySnapshotToView(view, versionService.parseConfig(row.getConfig()));
         }
         var knowledge = override.knowledge();
@@ -858,7 +858,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
     private void applySnapshotToView(Agent a, Map<String, Object> cfg) {
         boolean builtin = Integer.valueOf(1).equals(a.getIsBuiltin());
         String name = AgentCodecs.raw(cfg.get("name"));
-        if (StringUtils.hasText(name)) a.setName(name);
+        if (StringUtils.hasText(name)){ a.setName(name); }
         if (builtin) {
             a.setIcon(BUILTIN_ICON);
             a.setIsSubagent(0);
@@ -892,7 +892,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         a.setSkills(AgentCodecs.raw(cfg.get("skills")));
         a.setMcps(AgentCodecs.raw(cfg.get("mcps")));
         a.setBuiltinTools(AgentCodecs.raw(cfg.get("builtinTools")));
-        if (!builtin) a.setIsSubagent(AgentCodecs.asInt(cfg.get("isSubagent")));
+        if (!builtin){ a.setIsSubagent(AgentCodecs.asInt(cfg.get("isSubagent"))); }
         a.setSubAgentIds(AgentCodecs.raw(cfg.get("subAgentIds")));
         a.setQueryParams(AgentCodecs.raw(cfg.get("queryParams")));
     }
@@ -916,19 +916,19 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
      */
     public List<Map<String, Object>> diffForGate(String agentId, Map<String, Object> payload) {
         Agent a = mapper.selectById(agentId);
-        if (a == null) throw new BizException(404, "智能体不存在");
+        if (a == null){ throw new BizException(404, "智能体不存在"); }
         JSONObject from = (JSONObject) JSON.parse(versionService.snapshotJson(a));
         JSONObject to = new JSONObject();
         to.putAll(from);
         if (payload != null && !payload.isEmpty()) {
             JSONObject p = (JSONObject) JSON.toJSON(payload);
             for (String f : AgentVersionService.VERSION_FIELDS.keySet()) {
-                if (p.containsKey(f)) to.put(f, p.get(f));
+                if (p.containsKey(f)){ to.put(f, p.get(f)); }
             }
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> c : versionService.diffConfig(from, to)) {
-            if (AgentCodecs.isEmptyish(c.get("from")) && AgentCodecs.isEmptyish(c.get("to"))) continue;
+            if (AgentCodecs.isEmptyish(c.get("from")) && AgentCodecs.isEmptyish(c.get("to"))){ continue; }
             out.add(c);
         }
         return out;
@@ -943,7 +943,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         LambdaUpdateWrapper<Agent> uw = new LambdaUpdateWrapper<Agent>().eq(Agent::getId, agentId);
         String name = AgentCodecs.raw(cfg.get("name"));
         // 名称是 NOT NULL 且内置智能体名称不可变：快照里缺名称时保留现值，不写入 null
-        if (StringUtils.hasText(name)) uw.set(Agent::getName, name);
+        if (StringUtils.hasText(name)){ uw.set(Agent::getName, name); }
         if (builtin) {
             uw.set(Agent::getIcon, BUILTIN_ICON).set(Agent::getIsSubagent, 0);
         } else {
@@ -956,7 +956,7 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
         uw.set(Agent::getToolApprovalMode, AgentCodecs.raw(cfg.get("toolApprovalMode")));
         uw.set(Agent::getPermissionPreset, AgentCodecs.raw(cfg.get("permissionPreset")));
         uw.set(Agent::getMaxToolSteps, AgentCodecs.asInt(cfg.get("maxToolSteps")));
-        if (!builtin) uw.set(Agent::getIsSubagent, AgentCodecs.asInt(cfg.get("isSubagent")));
+        if (!builtin){ uw.set(Agent::getIsSubagent, AgentCodecs.asInt(cfg.get("isSubagent"))); }
         uw.set(Agent::getSubAgentIds, AgentCodecs.raw(cfg.get("subAgentIds")));
         uw.set(Agent::getQueryParams, AgentCodecs.raw(cfg.get("queryParams")));
         uw.set(Agent::getUpdateTime, LocalDateTime.now());
@@ -996,9 +996,9 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
 
     /** 文本字段：null/空返回 null；超长截断（空字符串也视为未设置→null，避免存空串干扰"继承"判定） */
     private String asText(Object v, int max) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         return s.length() > max ? s.substring(0, max) : s;
     }
 
@@ -1008,13 +1008,13 @@ public class AgentService implements org.springframework.boot.ApplicationRunner 
 
     /** 三态解析：true/1 → 1，false/0 → 0，null/其它 → null（继承） */
     private Integer toTri(Object v) {
-        if (v == null) return null;
-        if (v instanceof Boolean b) return b ? 1 : 0;
-        if (v instanceof Number n) return n.intValue() == 0 ? 0 : 1;
+        if (v == null){ return null; }
+        if (v instanceof Boolean b){ return b ? 1 : 0; }
+        if (v instanceof Number n){ return n.intValue() == 0 ? 0 : 1; }
         String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
-        if ("1".equals(s) || "true".equalsIgnoreCase(s)) return 1;
-        if ("0".equals(s) || "false".equalsIgnoreCase(s)) return 0;
+        if (s.isEmpty()){ return null; }
+        if ("1".equals(s) || "true".equalsIgnoreCase(s)){ return 1; }
+        if ("0".equals(s) || "false".equalsIgnoreCase(s)){ return 0; }
         return null;
     }
 

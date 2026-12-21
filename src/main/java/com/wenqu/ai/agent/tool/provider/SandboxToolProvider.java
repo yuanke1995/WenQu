@@ -65,12 +65,12 @@ public List<ToolDescriptor> descriptors() {
      */
     @Override
     public boolean exposes(ToolDescriptor d, com.wenqu.ai.agent.tool.ToolMountContext mc) {
-        if (d != null && "run_code".equals(d.name()) && !runCodeAllowed(mc)) return false;
+        if (d != null && "run_code".equals(d.name()) && !runCodeAllowed(mc)){ return false; }
         return ToolFamilyProvider.super.exposes(d, mc);
     }
 
     private static boolean runCodeAllowed(com.wenqu.ai.agent.tool.ToolMountContext mc) {
-        if (!mc.gateOn("tool.runcode.enabled")) return false;
+        if (!mc.gateOn("tool.runcode.enabled")){ return false; }
         com.wenqu.ai.agent.permission.ExecutionPolicy p = mc.permissionPolicy();
         // 生效审批档以本轮解析出来的策略为准（智能体没设过时它来自档位建议值）——直接问 agent 列会漏掉那种情况
         String approval = p != null ? p.approvalMode() : (mc.approvalAsk() ? "ask" : "auto");

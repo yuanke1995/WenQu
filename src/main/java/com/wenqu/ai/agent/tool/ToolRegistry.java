@@ -63,9 +63,9 @@ public class ToolRegistry {
                         + " 与 " + p.getClass().getSimpleName());
             }
             List<ToolDescriptor> ds = p.descriptors();
-            if (ds == null || ds.isEmpty()) continue;
+            if (ds == null || ds.isEmpty()){ continue; }
             for (ToolDescriptor d : ds) {
-                if (d == null || d.name() == null || d.name().isBlank()) continue;
+                if (d == null || d.name() == null || d.name().isBlank()){ continue; }
                 ToolDescriptor prev = byName.put(d.name(), d);
                 if (prev != null) {
                     // 两个族声明同一个工具名 = 装配时后挂的覆盖先挂的，模型看到的说明与审批属性都变成
@@ -88,7 +88,7 @@ public class ToolRegistry {
     private void validate() {
         for (ToolFamilyProvider p : providers) {
             Object holder = p.holder();
-            if (holder == null) continue;
+            if (holder == null){ continue; }
             Collection<String> actual = new LinkedHashSet<>();
             try {
                 for (var cb : ToolCallbacks.from(holder)) {
@@ -131,7 +131,7 @@ public class ToolRegistry {
     /** 族归属：MCP 动态工具没有静态声明，按前缀认；再认不出返回 null（调用方按「未知工具」保守处理） */
     public ToolFamily familyOf(String name) {
         ToolDescriptor d = byName.get(name);
-        if (d != null) return d.family();
+        if (d != null){ return d.family(); }
         return ToolFamily.looksLikeMcpTool(name) ? ToolFamily.MCP : null;
     }
 
@@ -153,9 +153,9 @@ public class ToolRegistry {
      */
     public void putDisplayFields(Map<String, Object> payload, String name) {
         String label = displayLabel(name);
-        if (label != null) payload.put("label", label);
+        if (label != null){ payload.put("label", label); }
         String hint = cardHint(name);
-        if (hint != null) payload.put("hint", hint);
+        if (hint != null){ payload.put("hint", hint); }
     }
 
     /**
@@ -186,7 +186,7 @@ public class ToolRegistry {
         List<ToolFamilyProvider> out = new ArrayList<>();
         for (ToolFamily f : ToolFamily.values()) {
             ToolFamilyProvider p = providerByFamily.get(f);
-            if (p != null) out.add(p);
+            if (p != null){ out.add(p); }
         }
         return out;
     }
@@ -212,9 +212,9 @@ public class ToolRegistry {
     /** 本族本轮是否至少有一个工具挂得上（族级判据：任务清单这种一族一工具的入口用它，调用方不必知道工具名） */
     public boolean anyExposed(ToolFamily family, ToolMountContext mc) {
         ToolFamilyProvider p = providerByFamily.get(family);
-        if (p == null) return false;
+        if (p == null){ return false; }
         for (ToolDescriptor d : p.descriptors()) {
-            if (p.exposes(d, mc) && mc.visibleToThisTurn(d) && mc.turnAllows(d)) return true;
+            if (p.exposes(d, mc) && mc.visibleToThisTurn(d) && mc.turnAllows(d)){ return true; }
         }
         return false;
     }

@@ -52,15 +52,15 @@ public class SessionWorkspaceView {
      * 解析失败按无工作区处理，不抛：一个标识不该让聊天页开不了场。
      */
     public SessionWorkspaceVo workspaceOfSession(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         try {
             Session s = sessionMapper.selectById(sessionId);
-            if (s == null || !Objects.equals(s.getUserId(), RequestUser.uid())) return null;
+            if (s == null || !Objects.equals(s.getUserId(), RequestUser.uid())){ return null; }
             String pid = s.getProjectId();
             // 没挂工作区的会话不再整条返回 null：projectId 留空表示「没有工作区标识」，
             // 其余会话级字段（后端 / 档位）照常带出，聊天页的档位选择器据此可用。
             Project p = (pid == null || pid.isBlank()) ? null : projectService.byId(pid);
-            if (p == null && pid != null && !pid.isBlank()) return null;   // 工作区已不存在：标识不显示
+            if (p == null && pid != null && !pid.isBlank()){ return null; }// 工作区已不存在：标识不显示// 工作区已不存在：标识不显示
             return toVo(s, p);
         } catch (Exception e) {
             log.warn("[PROJECT] 会话工作区标识解析失败（按无工作区处理）session={}: {}", sessionId, e.getMessage());
@@ -97,12 +97,12 @@ public class SessionWorkspaceView {
 
     /** 工作区显示名：implicit 兜底容器没有名字，显示「会话」（与侧栏那一栏同名，不另造名词）。 */
     private static String projectName(Project p) {
-        if (p == null || p.getName() == null || p.getName().isBlank()) return "会话";
+        if (p == null || p.getName() == null || p.getName().isBlank()){ return "会话"; }
         return p.getName();
     }
 
     private static String effectiveBackend(String backend, boolean pinnedLocal, boolean wsOnline) {
-        if (pinnedLocal) return wsOnline ? "local" : "cloud";
+        if (pinnedLocal){ return wsOnline ? "local" : "cloud"; }
         return SessionWorkspaceService.BACKEND_CLOUD.equals(backend) ? "cloud" : "";
     }
 
@@ -117,7 +117,7 @@ public class SessionWorkspaceView {
     /** 目录清单：聊天页标题的悬浮提示与「本机文件」入口要用；不把绝对路径塞进页面正文 */
     private List<SessionWorkspaceRootVo> rootsOf(Project p) {
         List<SessionWorkspaceRootVo> roots = new ArrayList<>();
-        if (p == null) return roots;
+        if (p == null){ return roots; }
         for (ProjectRoot r : projectService.rootsOf(p)) {
             roots.add(new SessionWorkspaceRootVo(r.getAlias(), r.getPath(),
                     r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY));
@@ -145,7 +145,7 @@ public class SessionWorkspaceView {
             throw new BizException("会话不存在或不属于你");
         }
         String target = projectService.resolveMoveTarget(uid, projectId);
-        if (Objects.equals(target, s.getProjectId())) return;   // 幂等：原地移动直接成功
+        if (Objects.equals(target, s.getProjectId())){ return; }// 幂等：原地移动直接成功// 幂等：原地移动直接成功
         // 目标不是真工作区（摘归属 / implicit 兜底容器）时，权限档位一起清掉：
         // 档位只对工作区有意义，留着会在一个没有工作区目录的会话上悄悄生效，而界面上已经没有改它的入口
         Project targetProject = target == null ? null : projectService.byId(target);
@@ -154,7 +154,7 @@ public class SessionWorkspaceView {
         var sessionUpdate = new LambdaUpdateWrapper<Session>()
                 .eq(Session::getId, sessionId)
                 .set(Session::getProjectId, target);
-        if (dropPreset) sessionUpdate.set(Session::getPermissionPreset, null);
+        if (dropPreset){ sessionUpdate.set(Session::getPermissionPreset, null); }
         // 置空必须走 wrapper 显式 set：updateById 的 NOT_NULL 策略会跳过 null 列（摘归属会静默失效）
         sessionMapper.update(null, sessionUpdate);
         artifactMapper.update(null, new LambdaUpdateWrapper<Artifact>()

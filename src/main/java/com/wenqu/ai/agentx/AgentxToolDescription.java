@@ -73,11 +73,11 @@ public final class AgentxToolDescription {
      */
     public static void alignExecuteDescription(HarnessAgent agent) {
         Toolkit toolkit = agent.getToolkit();
-        if (toolkit == null) return;
+        if (toolkit == null){ return; }
         AgentTool execute = toolkit.getTool(FrameworkToolLabels.FilesystemToolNames.EXECUTE);
-        if (execute == null) return;
+        if (execute == null){ return; }
         String description = execute.getDescription();
-        if (description != null && description.contains(EXECUTE_DESCRIPTION_MARKER)) return;
+        if (description != null && description.contains(EXECUTE_DESCRIPTION_MARKER)){ return; }
         toolkit.registerAgentTool(new DescriptionOverrideTool(execute,
                 (description == null || description.isBlank() ? "" : description + "\n\n")
                         + EXECUTE_DESCRIPTION_GUIDANCE));

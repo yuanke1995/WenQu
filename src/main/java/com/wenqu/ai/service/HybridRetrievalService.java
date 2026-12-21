@@ -151,7 +151,7 @@ public class HybridRetrievalService {
         }
 
         void vectorPartialFailed(String err) { this.vectorPartialFailed = true;
-        if (this.lastError == null) this.lastError = err;
+        if (this.lastError == null){ this.lastError = err; }
         }
 
         void keywordFailed() { this.keywordFailed = true; }
@@ -165,7 +165,9 @@ public class HybridRetrievalService {
         /** 库门下推失败（记 error 而非布尔：既要让调试面板看到原因，也避免多字段互相覆盖）。字段名沿用 acl* 前缀，属既有 API 契约不更名 */
         void aclPushdownFailed(String err) { this.aclPushdownError = err; }
 
-        void addMetaFiltered(int n) { if (n > 0) this.metaFiltered.addAndGet(n); }
+        void addMetaFiltered(int n) {
+            if (n > 0) { this.metaFiltered.addAndGet(n); }
+        }
 
         void filterPushdown(String mode) { this.filterPushdown = mode; }
 
@@ -298,13 +300,13 @@ public class HybridRetrievalService {
             boolean adaptiveTopK, RetrievalFilter filter) {
         RetrievalFilter rf = filter == null ? RetrievalFilter.NONE : filter;
         if (isExplicitlyEmpty(rf.kbIds()) || isExplicitlyEmpty(rf.docIds())) {
-            if (diag != null) diag.filterPushdown("none");
+            if (diag != null){ diag.filterPushdown("none"); }
             return List.of();
         }
         // 本轮真正要搜的库：智能体库界 ∩ @ 知识库收窄（两者都空=不限；交集为空=无结果）
         java.util.Collection<String> scopeKbIds = effectiveKbScope(kbIds, rf.kbIds());
         if (scopeKbIds != null && scopeKbIds.isEmpty()) {
-            if (diag != null) diag.filterPushdown("none");
+            if (diag != null){ diag.filterPushdown("none"); }
             return List.of();
         }
         // 库界必须同时作用于关键词路：关键词路本就不按向量库界走，只传 kbIds 给向量路会漏一半
@@ -347,7 +349,7 @@ public class HybridRetrievalService {
         RetrievalEligibilityService.Eligibility eligible = eligibility.loadEligibleDocIdsOfHits(vectorDocs, kwDocs, kidMap, docKb, ef);
         Set<String> eligibleDocIds = eligible.docIds();
         boolean requiresDoc = ef.requiresDocument();
-        if (diag != null) diag.addMetaFiltered(eligible.metaRejected());
+        if (diag != null){ diag.addMetaFiltered(eligible.metaRejected()); }
 
         // 5. 融合：先存两路归一化分量，最后按块所属库的权重合成
         //    向量命中：非生效文档（弃用/解析中/解析失败）跳过，与关键词路 status=0 语义一致
@@ -366,7 +368,7 @@ public class HybridRetrievalService {
             // 资格判定：无文档行的手动块在有文档级条件时剔除（宁少不滥）；有文档行的按资格集合判
             if (docId == null || docId.isBlank()) {
                 if (requiresDoc) {
-                    if (diag != null) diag.addMetaFiltered(1);
+                    if (diag != null){ diag.addMetaFiltered(1); }
                     log.debug("[RAG] 跳过无文档归属的手动块（本轮有文档级过滤）: kid={}", kid);
                     continue;
                 }
@@ -380,7 +382,7 @@ public class HybridRetrievalService {
             }
             // 向量的库门字段是 @kbId；RedisVectorStore 可能丢 metadata，退 docId→kbId 映射
             String kbId = RetrievalHitFactory.metadataKbId(doc);
-            if (kbId == null || kbId.isBlank()) kbId = docId == null || docId.isBlank() ? null : docKb.get(docId);
+            if (kbId == null || kbId.isBlank()){ kbId = docId == null || docId.isBlank() ? null : docKb.get(docId); }
             double vt = params.getOrDefault(kbId, defaults).vecThreshold();
             double vecNorm = RetrievalHitFactory.normalizeScore(parseScore(doc.getScore()), vt);
             Hit hit = augHit ? RetrievalHitFactory.buildAugHit(doc, k, kid, 0, kbId) : RetrievalHitFactory.buildHit(doc, k, kid, 0, kbId);
@@ -399,7 +401,7 @@ public class HybridRetrievalService {
             String kDocId = k.getDocId() == null ? "" : String.valueOf(k.getDocId());
             if (kDocId.isBlank()) {
                 if (requiresDoc) {
-                    if (diag != null) diag.addMetaFiltered(1);
+                    if (diag != null){ diag.addMetaFiltered(1); }
                     log.debug("[RAG] 跳过无文档归属的手动块（关键词路，本轮有文档级过滤）: kid={}", k.getId());
                     continue;
                 }
@@ -416,7 +418,7 @@ public class HybridRetrievalService {
                 // A1：双命中叠加——保留向量侧正文/标题，补 docId 与章节路径
                 f.hit = RetrievalHitFactory.mergeHit(f.hit, RetrievalHitFactory.buildHit(k, 0, kbId));
                 f.kw = hitRate;
-                if (f.kbId == null) f.kbId = kbId;
+                if (f.kbId == null){ f.kbId = kbId; }
             }
         }
 
@@ -450,8 +452,8 @@ public class HybridRetrievalService {
     private static java.util.Collection<String> effectiveKbScope(java.util.Collection<String> wallKbIds,
                                                                  Set<String> filterKbIds) {
         boolean wallEmpty = wallKbIds == null || wallKbIds.isEmpty();
-        if (wallEmpty) return filterKbIds;
-        if (filterKbIds == null) return wallKbIds;
+        if (wallEmpty){ return filterKbIds; }
+        if (filterKbIds == null){ return wallKbIds; }
         Set<String> out = new LinkedHashSet<>(wallKbIds);
         out.retainAll(filterKbIds);
         return out;
@@ -474,7 +476,7 @@ public class HybridRetrievalService {
      *  亚秒~秒级任务，给流水线同等并发即可让 N 路 × M 轮的任务波次摊平 */
     private void syncMultiSearchSize() {
         int n = Math.max(4, configService.getInt("chat.pipelineThreads", 32));
-        if (n == multiSearchPool.getCorePoolSize()) return;
+        if (n == multiSearchPool.getCorePoolSize()){ return; }
         multiSearchPool.setMaximumPoolSize(Math.max(multiSearchPool.getMaximumPoolSize(), n));
         multiSearchPool.setCorePoolSize(n);
         multiSearchPool.setMaximumPoolSize(n);
@@ -525,7 +527,7 @@ public class HybridRetrievalService {
     public List<Hit> searchMulti(List<String> queries, RetrievalDiag diag,
             java.util.Collection<String> kbIds, boolean adaptiveTopK, RetrievalFilter filter) {
         RetrievalFilter rf = filter == null ? RetrievalFilter.NONE : filter;
-        if (queries == null || queries.isEmpty()) return List.of();
+        if (queries == null || queries.isEmpty()){ return List.of(); }
         List<String> qs = queries.stream().map(String::trim).filter(q -> !q.isBlank()).distinct().toList();
         if (qs.size() <= 1) {
             return qs.isEmpty() ? List.of() : search(qs.get(0), diag, kbIds, adaptiveTopK, rf);
@@ -586,7 +588,7 @@ public class HybridRetrievalService {
             return result;
         } catch (Exception e) {
             // fail-loud：多路检索超时/失败，降级首路（不再静默）
-            if (diag != null) diag.multiTimeout();
+            if (diag != null){ diag.multiTimeout(); }
             log.warn("[FAIL-LOUD] 多路检索超时/失败，降级首路: {}", e.getMessage());
             return search(qs.get(0), diag, kbIds, false, rf);
         }
@@ -598,7 +600,7 @@ public class HybridRetrievalService {
      * multiSearchPool 是复用池，残留会让下一轮请求继承上一轮的库/智能体检索策略。
      */
     private List<Hit> runWithOverrides(Map<String, String> overrides, java.util.function.Supplier<List<Hit>> task) {
-        if (overrides == null || overrides.isEmpty()) return task.get();
+        if (overrides == null || overrides.isEmpty()){ return task.get(); }
         configService.putOverrides(overrides);
         try {
             return task.get();
@@ -637,11 +639,11 @@ public class HybridRetrievalService {
      */
     public java.util.Map<String, Double> vectorScoreByKnowledge(String query, java.util.Collection<String> kbIds) {
         List<Document> docs = vectorSearch(query, null, kbIds);
-        if (docs == null || docs.isEmpty()) return java.util.Map.of();
+        if (docs == null || docs.isEmpty()){ return java.util.Map.of(); }
         Map<String, Knowledge> kidMap = eligibility.loadKnowledgeBatch(docs);
         Map<String, Double> out = new java.util.HashMap<>();
         for (Document d : docs) {
-            if (d.getId() == null) continue;
+            if (d.getId() == null){ continue; }
             String rawId = String.valueOf(d.getId());
             Knowledge k = kidMap.get(rawId);
             String kid = (k != null && !rawId.equals(String.valueOf(k.getId()))) ? String.valueOf(k.getId()) : rawId;
@@ -679,7 +681,7 @@ public class HybridRetrievalService {
             java.util.Collection<String> kbIds, int minWantedHits,
             Map<String, KbRetrievalParamService.Params> params, RetrievalFilter filter) {
         RetrievalFilter f = filter == null ? RetrievalFilter.NONE : filter;
-        if (isExplicitlyEmpty(f.kbIds()) || isExplicitlyEmpty(f.docIds())) return List.of();
+        if (isExplicitlyEmpty(f.kbIds()) || isExplicitlyEmpty(f.docIds())){ return List.of(); }
         // 全量重嵌入期间（任一实例执行 DROP/重建索引中）：向量索引不存在或半成品，
         // 直接跳过向量路（安静降级关键词路），避免对半成品索引检索产生错误/空召回与噪音告警
         if (reembedInProgress()) {
@@ -688,21 +690,21 @@ public class HybridRetrievalService {
         }
         // 逐库：kbId → 该库的向量库实例（索引按库隔离，阈值也按库取）
         Map<String, VectorStore> stores = resolveVectorStores(kbIds);
-        if (stores.isEmpty()) return List.of();
+        if (stores.isEmpty()){ return List.of(); }
         // 文档级过滤的精确下推：条件够严（命中文档 ≤ 上限）时把 docId IN (...) 拼进 KNN 过滤，
         // 避免「先取 topK 再过滤」把配额削薄；命中太多则不下推，交给资格判定 + 补采（见 resolvePushdownDocIds）。
         Set<String> pushdownDocIds = resolvePushdownDocIds(f, diag);
-        if (pushdownDocIds != null && pushdownDocIds.isEmpty()) return List.of();
+        if (pushdownDocIds != null && pushdownDocIds.isEmpty()){ return List.of(); }
         // 可见范围 + 文档范围过滤条件下推（检索时过滤）：必须在 similaritySearch 之前求值。
         String aclFilter = eligibility.buildAclFilter(kbIds, pushdownDocIds, diag);
         try {
             // 初召回各库用各自的库级 topK；补采放大基准取参与库最大值（见 roundVectorTopK）
             int baseTopK = roundVectorTopK(params);
             List<Document> first = similaritySearchAcross(stores, query, aclFilter, 0, diag, params);
-            if (minWantedHits <= 0 || first.isEmpty()) return first;
+            if (minWantedHits <= 0 || first.isEmpty()){ return first; }
 
             int visibleCount = eligibility.countVisibleHits(first, f);
-            if (visibleCount >= minWantedHits || visibleCount == 0) return first;
+            if (visibleCount >= minWantedHits || visibleCount == 0){ return first; }
 
             // 保留率 = 有效/召回。visibleCount==0 已在上行 return，故除数必 >0
             double keepRate = (double) visibleCount / first.size();
@@ -718,7 +720,7 @@ public class HybridRetrievalService {
             return second.isEmpty() ? first : second;
         } catch (Exception e) {
             // fail-loud：向量路失败不再静默空
-            if (diag != null) diag.vectorFailed(e.getMessage());
+            if (diag != null){ diag.vectorFailed(e.getMessage()); }
             log.warn("[FAIL-LOUD] 向量检索失败: {}", e.getMessage());
             return List.of();
         }
@@ -768,7 +770,7 @@ public class HybridRetrievalService {
             } catch (Exception ex) {
                 // 多库检索中单库失败：其余库继续返回，但必须把失败透传到 diag——否则用户侧降级提示被吞、
                 // 静默丢掉该库向量召回（单库整体失败走外层 vectorFailed，二者互斥）
-                if (diag != null) diag.vectorPartialFailed(ex.getMessage());
+                if (diag != null){ diag.vectorPartialFailed(ex.getMessage()); }
                 log.warn("[FAIL-LOUD] 向量检索失败（多库检索中某库失败，其余库继续）: {}", ex.getMessage());
             }
         }
@@ -794,7 +796,7 @@ public class HybridRetrievalService {
             try {
                 builder = builder.filterExpression(aclFilter);
             } catch (Exception e) {
-                if (diag != null) diag.aclPushdownFailed(e.getMessage());
+                if (diag != null){ diag.aclPushdownFailed(e.getMessage()); }
                 log.warn("[FAIL-LOUD] 库门过滤条件下推失败，本次退回无过滤向量检索（改由事后过滤兜底）: {}",
                         e.getMessage());
             }
@@ -837,8 +839,8 @@ public class HybridRetrievalService {
         // 请求范围（智能体/工具绑定）更窄时取交集：范围外的库既无权也不该被检索
         Set<String> targetKbIds = new LinkedHashSet<>();
         for (com.wenqu.ai.model.KnowledgeBase kb : kbVectorStores.customKbs()) {
-            if (!visibleKbIds.contains(kb.getId())) continue;
-            if (kbIds != null && !kbIds.isEmpty() && !kbIds.contains(kb.getId())) continue;
+            if (!visibleKbIds.contains(kb.getId())){ continue; }
+            if (kbIds != null && !kbIds.isEmpty() && !kbIds.contains(kb.getId())){ continue; }
             targetKbIds.add(kb.getId());
         }
         java.util.LinkedHashMap<String, VectorStore> out = new java.util.LinkedHashMap<>();
@@ -897,28 +899,28 @@ public class HybridRetrievalService {
      */
     private Set<String> resolvePushdownDocIds(RetrievalFilter f, RetrievalDiag diag) {
         if (!f.hasDocConditions()) {
-            if (diag != null) diag.filterPushdown("none");
+            if (diag != null){ diag.filterPushdown("none"); }
             return null;
         }
         Set<String> explicit = f.docIds();
         if (explicit != null) {
             if (explicit.size() > DOC_FILTER_PUSHDOWN_MAX) {
-                if (diag != null) diag.filterPushdown("large");
+                if (diag != null){ diag.filterPushdown("large"); }
                 return null;
             }
-            if (diag != null) diag.filterPushdown("exact");
+            if (diag != null){ diag.filterPushdown("exact"); }
             return explicit;
         }
         Set<String> ids = eligibility.queryEligibleDocIds(f, DOC_FILTER_PUSHDOWN_MAX + 1);
         if (ids == null) {
-            if (diag != null) diag.filterPushdown("none");
+            if (diag != null){ diag.filterPushdown("none"); }
             return null;
         }
         if (ids.size() > DOC_FILTER_PUSHDOWN_MAX) {
-            if (diag != null) diag.filterPushdown("large");
+            if (diag != null){ diag.filterPushdown("large"); }
             return null;
         }
-        if (diag != null) diag.filterPushdown("exact");
+        if (diag != null){ diag.filterPushdown("exact"); }
         return ids;
     }
 
@@ -945,7 +947,7 @@ public class HybridRetrievalService {
 
     /** RetrievalDiag → 关键词诊断回调适配（null 安全）。 */
     private static KeywordRecallService.Diagnostics adapter(RetrievalDiag diag) {
-        if (diag == null) return null;
+        if (diag == null){ return null; }
         return new KeywordRecallService.Diagnostics() {
 
 

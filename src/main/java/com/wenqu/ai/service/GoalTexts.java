@@ -24,14 +24,14 @@ public final class GoalTexts {
 
     /** 老行归一（只读内存，不写库）：把历史的中间态与终态映射到当前状态机。 */
     static Goal normalize(Goal goal) {
-        if (goal == null) return null;
+        if (goal == null){ return null; }
         normalizeStatus(goal);
         normalizePhase(goal);
-        if (goal.getObjectiveVersion() == null) goal.setObjectiveVersion(0);
-        if (goal.getAttempt() == null) goal.setAttempt(0);
-        if (goal.getNoProgressRounds() == null) goal.setNoProgressRounds(0);
-        if (goal.getRecoveryCount() == null) goal.setRecoveryCount(0);
-        if (goal.getRowVersion() == null) goal.setRowVersion(0L);
+        if (goal.getObjectiveVersion() == null){ goal.setObjectiveVersion(0); }
+        if (goal.getAttempt() == null){ goal.setAttempt(0); }
+        if (goal.getNoProgressRounds() == null){ goal.setNoProgressRounds(0); }
+        if (goal.getRecoveryCount() == null){ goal.setRecoveryCount(0); }
+        if (goal.getRowVersion() == null){ goal.setRowVersion(0L); }
         return goal;
     }
 
@@ -79,9 +79,9 @@ public final class GoalTexts {
      */
     static GoalContinuation continuationOf(Goal goal) {
         GoalContinuation c = GoalContinuation.fromJson(goal == null ? null : goal.getContinuationJson());
-        if (c == null && goal != null) c = GoalContinuation.of(goal.getObjective());
+        if (c == null && goal != null){ c = GoalContinuation.of(goal.getObjective()); }
         if (c != null && goal != null) {
-            if (c.getObjective() == null || c.getObjective().isBlank()) c.setObjective(goal.getObjective());
+            if (c.getObjective() == null || c.getObjective().isBlank()){ c.setObjective(goal.getObjective()); }
             if (c.getObjectiveVersion() == 0 && goal.getObjectiveVersion() != null) {
                 c.setObjectiveVersion(goal.getObjectiveVersion());
             }
@@ -94,7 +94,7 @@ public final class GoalTexts {
     }
 
     static String goalIdOfTurn(String turnId) {
-        if (!isGoalTurn(turnId)) return null;
+        if (!isGoalTurn(turnId)){ return null; }
         String rest = turnId.substring(GoalService.GOAL_TURN_ID_PREFIX.length());
         int colon = rest.indexOf(':');
         return colon > 0 ? rest.substring(0, colon) : rest;
@@ -103,7 +103,7 @@ public final class GoalTexts {
     /** 助手有没有在这一轮自报「做完了」：回答最后一行以完成标记开头算。 */
     static boolean declaresDone(String answer) {
         String last = lastNonBlankLine(answer);
-        if (last == null) return false;
+        if (last == null){ return false; }
         String compact = last.replaceAll("[\\s*`#>_]+", "");
         return compact.startsWith(GoalCopy.DONE_MARKER);
     }
@@ -114,7 +114,7 @@ public final class GoalTexts {
      * 它只决定“要不要起一次便宜的检查轮”，不决定终态——终态仍由 Verifier 判。
      */
     static boolean declaresDelivery(String answer) {
-        if (answer == null || answer.isBlank()) return false;
+        if (answer == null || answer.isBlank()){ return false; }
         String a = answer.toLowerCase();
         if (a.contains("未完成") || a.contains("没完成") || a.contains("还差")
                 || a.contains("未交付") || a.contains("待补") || a.contains("尚未")
@@ -129,9 +129,9 @@ public final class GoalTexts {
     /** 助手有没有在这一轮自报「受阻」：最后一行以受阻标记开头算。 */
     static String declaresBlocked(String answer) {
         String last = lastNonBlankLine(answer);
-        if (last == null) return null;
+        if (last == null){ return null; }
         String cleaned = stripDecorations(last);
-        if (!cleaned.startsWith(GoalCopy.BLOCKED_MARKER)) return null;
+        if (!cleaned.startsWith(GoalCopy.BLOCKED_MARKER)){ return null; }
         String reason = cleaned.substring(GoalCopy.BLOCKED_MARKER.length())
                 .replaceFirst("^[*`\\s：:，,。.]+", "")
                 .strip();
@@ -140,24 +140,24 @@ public final class GoalTexts {
 
     /** 把收尾标记从回答里摘掉（落库/下发前调）。 */
     public static String stripMarkers(String answer) {
-        if (answer == null || answer.isBlank()) return answer;
+        if (answer == null || answer.isBlank()){ return answer; }
         List<String> lines = new ArrayList<>(answer.lines().toList());
         int last = -1;
         for (int i = 0; i < lines.size(); i++) {
-            if (!lines.get(i).isBlank()) last = i;
+            if (!lines.get(i).isBlank()){ last = i; }
         }
-        if (last < 0) return answer;
+        if (last < 0){ return answer; }
         String line = lines.get(last);
-        if (!declaresDone(line) && declaresBlocked(line) == null) return answer;
+        if (!declaresDone(line) && declaresBlocked(line) == null){ return answer; }
         lines.remove(last);
         return String.join("\n", lines).stripTrailing();
     }
 
     private static String lastNonBlankLine(String answer) {
-        if (answer == null || answer.isBlank()) return null;
+        if (answer == null || answer.isBlank()){ return null; }
         String last = null;
         for (String line : answer.lines().toList()) {
-            if (!line.isBlank()) last = line;
+            if (!line.isBlank()){ last = line; }
         }
         return last;
     }
@@ -170,7 +170,7 @@ public final class GoalTexts {
 
     static String normalizeObjective(String objective) {
         String text = objective == null ? "" : objective.strip();
-        if (text.isEmpty()) throw new IllegalArgumentException("目标不能为空");
+        if (text.isEmpty()){ throw new IllegalArgumentException("目标不能为空"); }
         if (text.length() > GoalService.MAX_OBJECTIVE_CHARS) {
             throw new IllegalArgumentException("目标太长（上限 " + GoalService.MAX_OBJECTIVE_CHARS + " 字）");
         }
@@ -178,7 +178,7 @@ public final class GoalTexts {
     }
 
     static String normalizeStage(String stage) {
-        if (stage == null) return null;
+        if (stage == null){ return null; }
         String s = stage.strip().toUpperCase();
         return switch (s) {
             case "EXPLORE", "PLAN", "EXECUTE", "VERIFY", "DELIVER" -> s;
@@ -187,7 +187,7 @@ public final class GoalTexts {
     }
 
     static List<String> parseList(String jsonOrText) {
-        if (jsonOrText == null || jsonOrText.isBlank()) return new ArrayList<>();
+        if (jsonOrText == null || jsonOrText.isBlank()){ return new ArrayList<>(); }
         String s = jsonOrText.strip();
         if (s.startsWith("[")) {
             try {
@@ -200,17 +200,17 @@ public final class GoalTexts {
         List<String> out = new ArrayList<>();
         for (String line : s.split("\\r?\\n")) {
             String v = line.strip().replaceFirst("^[-*\\d.、\\s]+", "");
-            if (!v.isBlank()) out.add(v);
+            if (!v.isBlank()){ out.add(v); }
         }
         return out;
     }
 
     static List<GoalProposal.Item> parseEvidence(String json) {
         List<GoalProposal.Item> out = new ArrayList<>();
-        if (json == null || json.isBlank()) return out;
+        if (json == null || json.isBlank()){ return out; }
         try {
             List<GoalProposal.Item> items = JSON.parseArray(json, GoalProposal.Item.class);
-            if (items != null) out.addAll(items);
+            if (items != null){ out.addAll(items); }
             return out;
         } catch (Exception ignored) {
             // 兼容模型只给了文件名列表/一行文本
@@ -228,7 +228,7 @@ public final class GoalTexts {
     }
 
     static String clip(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String v = s.strip();
         return v.length() <= max ? v : v.substring(0, max) + "…";
     }
@@ -250,7 +250,7 @@ public final class GoalTexts {
     }
 
     static String progressHash(GoalContinuation c) {
-        if (c == null) return "";
+        if (c == null){ return ""; }
         String raw = String.join("\u0001", c.getPlan()) + "\u0002"
                 + String.join("\u0001", c.getFacts()) + "\u0002"
                 + String.join("\u0001", c.getArtifacts()) + "\u0002"

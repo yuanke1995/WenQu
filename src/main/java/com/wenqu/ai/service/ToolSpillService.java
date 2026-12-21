@@ -83,7 +83,7 @@ public class ToolSpillService {
      * 需要保留「查看完整输出」的部署可把该配置改为 true。
      */
     private boolean spillsDisabledForSession(String sessionId) {
-        if (configService.getBoolean("tool.spillLocalWorkspace", false)) return false;
+        if (configService.getBoolean("tool.spillLocalWorkspace", false)){ return false; }
         try {
             Project project = projectService.projectOfSession(sessionId);
             return project != null && projectService.isDirect(project);
@@ -99,8 +99,8 @@ public class ToolSpillService {
      * @return spillId；内容为空、本机工作区或落盘失败时返回 null（调用方按原有「截断展示」继续）
      */
     public String spill(String sessionId, String uid, String toolName, String text) {
-        if (text == null || text.isEmpty() || uid == null || uid.isBlank()) return null;
-        if (spillsDisabledForSession(sessionId)) return null;
+        if (text == null || text.isEmpty() || uid == null || uid.isBlank()){ return null; }
+        if (spillsDisabledForSession(sessionId)){ return null; }
         try {
             String id = UUID.randomUUID().toString().replace("-", "");
             Path dir = dirOf(uid);
@@ -145,13 +145,13 @@ public class ToolSpillService {
      * 磁盘上那份是全的，这里只是把读口的分段能力接上。
      */
     public HitlToolOutputVo read(String id, String uid, int offset, int limit) {
-        if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()) return null;
+        if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()){ return null; }
         try {
             Path file = dirOf(uid).resolve(id + ".txt");
             Path metaFile = dirOf(uid).resolve(id + ".json");
-            if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)) return null;
+            if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)){ return null; }
             JSONObject meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
-            if (meta == null || !uid.equals(meta.getString("uid"))) return null;   // 目录已按 uid 哈希隔离，这里再校验一次归属
+            if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 目录已按 uid 哈希隔离，这里再校验一次归属// 目录已按 uid 哈希隔离，这里再校验一次归属
             String content = Files.readString(file, StandardCharsets.UTF_8);
             int from = Math.max(0, Math.min(offset, content.length()));
             int size = Math.max(1, Math.min(limit <= 0 ? MAX_READ_CHARS : limit, MAX_READ_CHARS));
@@ -193,10 +193,10 @@ public class ToolSpillService {
      */
     public HitlToolOutputSearchVo search(String id, String uid, String q) {
         if (q == null || q.isBlank() || id == null || !ID.matcher(id).matches()
-                || uid == null || uid.isBlank()) return null;
+                || uid == null || uid.isBlank()) { return null; }
         Path file = dirOf(uid).resolve(id + ".txt");
         Path metaFile = dirOf(uid).resolve(id + ".json");
-        if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)) return null;
+        if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)){ return null; }
         JSONObject meta;
         try {
             meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
@@ -204,7 +204,7 @@ public class ToolSpillService {
             log.warn("[SPILL] 检索读元信息失败 id={}: {}", id, e.getMessage());
             return null;
         }
-        if (meta == null || !uid.equals(meta.getString("uid"))) return null;   // 与 read() 同一条归属判据
+        if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 与 read() 同一条归属判据// 与 read() 同一条归属判据
         String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
         List<HitlToolOutputHitVo> hits = new ArrayList<>();
         int total = 0;
@@ -256,10 +256,10 @@ public class ToolSpillService {
      * @return {@code {tool,fromLine,toLine,lines,total,totalLines,content,before}}；不存在/非本人返回 null
      */
     public HitlToolOutputLinesVo readLines(String id, String uid, int startLine, int count) {
-        if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()) return null;
+        if (id == null || !ID.matcher(id).matches() || uid == null || uid.isBlank()){ return null; }
         Path file = dirOf(uid).resolve(id + ".txt");
         Path metaFile = dirOf(uid).resolve(id + ".json");
-        if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)) return null;
+        if (!Files.isRegularFile(file) || !Files.isRegularFile(metaFile)){ return null; }
         int want = Math.max(1, Math.min(startLine, 1_000_000_000));
         int take = Math.max(1, Math.min(count <= 0 ? 200 : count, MAX_WINDOW_LINES));
         // 上文行数不能顶穿窗口本身：只要 6 行时留 20 行上文，窗口就整个落在命中行<b>之前</b>，
@@ -274,11 +274,11 @@ public class ToolSpillService {
             long line = 0;
             while ((row = reader.readLine()) != null) {
                 line++;
-                if (line >= from && line <= to) window.add(row);
+                if (line >= from && line <= to){ window.add(row); }
             }
             totalLines = line;
             JSONObject meta = JSON.parseObject(Files.readString(metaFile, StandardCharsets.UTF_8));
-            if (meta == null || !uid.equals(meta.getString("uid"))) return null;   // 与 read()/search() 同一条归属判据
+            if (meta == null || !uid.equals(meta.getString("uid"))){ return null; }// 与 read()/search() 同一条归属判据// 与 read()/search() 同一条归属判据
             return new HitlToolOutputLinesVo(
                     meta.getString("tool") == null ? "" : meta.getString("tool"),
                     meta.getIntValue("chars", 0),
@@ -302,10 +302,10 @@ public class ToolSpillService {
     public int purgeExpired() {
         int days = configService.getInt("cleanup.tempFileRetentionDays",
                 ConfigDefaults.CLEANUP_TEMP_FILE_RETENTION_DAYS);
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         long deadline = System.currentTimeMillis() - days * 24L * 3600_000L;
         Path root = Paths.get(properties.getImages().getDir(), SUB_DIR);
-        if (!Files.isDirectory(root)) return 0;
+        if (!Files.isDirectory(root)){ return 0; }
         int removed = 0;
         List<Path> doomed = new ArrayList<>();
         List<Path> orphanMeta = new ArrayList<>();
@@ -317,10 +317,10 @@ public class ToolSpillService {
                         if (name.endsWith(".json")) {
                             // 孤儿元信息：meta 文件名与原文不配套（如「x.txt.json」对应不到写出的「x.json」），
                             // 这类残留没有对应原文，也就没有任何读口，清理时一并删掉
-                            if (isOrphanMeta(f)) orphanMeta.add(f);
+                            if (isOrphanMeta(f)){ orphanMeta.add(f); }
                             continue;
                         }
-                        if (Files.getLastModifiedTime(f).toMillis() > deadline) continue;
+                        if (Files.getLastModifiedTime(f).toMillis() > deadline){ continue; }
                         doomed.add(f);
                     }
                 }
@@ -339,13 +339,15 @@ public class ToolSpillService {
         }
         for (Path f : orphanMeta) {
             try {
-                if (Files.deleteIfExists(f)) removed++;
+                if (Files.deleteIfExists(f)){ removed++; }
             } catch (Exception ignored) {
                 // 同上
             }
         }
-        if (removed > 0) log.info("[SPILL] 已清理过期工具外溢原文 {} 份（保留 {} 天，含历史遗留的孤儿元信息 {} 份）",
-                removed, days, orphanMeta.size());
+        if (removed > 0) {
+            log.info("[SPILL] 已清理过期工具外溢原文 {} 份（保留 {} 天，含历史遗留的孤儿元信息 {} 份）",
+                    removed, days, orphanMeta.size());
+        }
         return removed;
     }
 
@@ -369,7 +371,7 @@ public class ToolSpillService {
      */
     private void enforceQuota(Path dir, String keepId) {
         int mb = quotaMb();
-        if (mb <= 0) return;
+        if (mb <= 0){ return; }
         long limit = mb * 1024L * 1024L;
         List<Path> texts;
         try (var files = Files.list(dir)) {
@@ -379,15 +381,15 @@ public class ToolSpillService {
             return;
         }
         long total = 0;
-        for (Path p : texts) total += sizeOrZero(p);
-        if (total <= limit) return;
+        for (Path p : texts){ total += sizeOrZero(p); }
+        if (total <= limit){ return; }
         List<Path> oldestFirst = texts.stream()
                 .filter(p -> !p.getFileName().toString().equals(keepId + ".txt"))
                 .sorted(java.util.Comparator.comparingLong(ToolSpillService::mtimeOrZero))
                 .toList();
         int removed = 0;
         for (Path p : oldestFirst) {
-            if (total <= limit) break;
+            if (total <= limit){ break; }
             long size = sizeOrZero(p);
             try {
                 deleteWithMeta(p);

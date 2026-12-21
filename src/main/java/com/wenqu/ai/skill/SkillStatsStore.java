@@ -90,7 +90,7 @@ public class SkillStatsStore {
 
     /** 记录一次技能读取：返回时已计入内存、读路径立即可见，永不抛异常（失败只记日志）。 */
     public void recordRead(String uid, String name, String sessionId) {
-        if (uid == null || uid.isBlank() || name == null || name.isBlank()) return;
+        if (uid == null || uid.isBlank() || name == null || name.isBlank()){ return; }
         try {
             synchronized (lockFor(uid)) {
                 touch(uid, name, sessionId);
@@ -110,7 +110,7 @@ public class SkillStatsStore {
             Map<String, Object> data = loadLocked(uid);
             Map<String, Map<String, Object>> out = new LinkedHashMap<>();
             for (Map.Entry<String, Object> e : data.entrySet()) {
-                if (!(e.getValue() instanceof Map<?, ?> m)) continue;
+                if (!(e.getValue() instanceof Map<?, ?> m)){ continue; }
                 out.put(e.getKey(), summarize(m));
             }
             return out;
@@ -122,7 +122,7 @@ public class SkillStatsStore {
         synchronized (lockFor(uid)) {
             Map<String, Object> data = loadLocked(uid);
             Object raw = data.get(name);
-            if (!(raw instanceof Map<?, ?> m)) return Map.of();
+            if (!(raw instanceof Map<?, ?> m)){ return Map.of(); }
             Map<String, Object> out = new LinkedHashMap<>(summarize(m));
             // 30 天序列
             List<Map<String, Object>> series = new ArrayList<>();
@@ -133,7 +133,7 @@ public class SkillStatsStore {
                 Object days = m.get("days");
                 if (days instanceof Map<?, ?> dm) {
                     Object v = dm.get(d);
-                    if (v instanceof Number n) c = n.intValue();
+                    if (v instanceof Number n){ c = n.intValue(); }
                 }
                 Map<String, Object> p = new LinkedHashMap<>();
                 p.put("date", d);
@@ -167,14 +167,14 @@ public class SkillStatsStore {
     @SuppressWarnings("unchecked")
     private Map<String, Object> loadLocked(String uid) {
         Map<String, Object> cached = memory.get(uid);
-        if (cached != null) return cached;
+        if (cached != null){ return cached; }
         Map<String, Object> data = new LinkedHashMap<>();
         Path file = fileFor(uid);
         if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             try {
                 String text = TextIo.readString(file);
                 Map<String, Object> parsed = (Map<String, Object>) com.alibaba.fastjson2.JSON.parse(text);
-                if (parsed != null) data = parsed;
+                if (parsed != null){ data = parsed; }
             } catch (Exception e) {
                 log.warn("[SKILL-STATS] 读取失败 uid={}: {}", uid, e.toString());
             }
@@ -196,7 +196,7 @@ public class SkillStatsStore {
             m.put("recent", new ArrayList<>());
             return m;
         });
-        if (!(raw instanceof Map<?, ?> r)) return;
+        if (!(raw instanceof Map<?, ?> r)){ return; }
         Map<String, Object> m = (Map<String, Object>) r;
         String today = LocalDate.now().format(DATE_FMT);
         Object days = m.get("days");
@@ -232,7 +232,7 @@ public class SkillStatsStore {
             entry.put("sessionId", sessionId);
             entry.put("at", System.currentTimeMillis());
             list.add(0, entry);
-            if (list.size() > MAX_RECENT) list = list.subList(0, MAX_RECENT);
+            if (list.size() > MAX_RECENT){ list = list.subList(0, MAX_RECENT); }
             m.put("recent", list);
         }
         memory.put(uid, data);
@@ -281,8 +281,8 @@ public class SkillStatsStore {
                 try {
                     LocalDate d = LocalDate.parse(k);
                     long ago = java.time.temporal.ChronoUnit.DAYS.between(d, today);
-                    if (ago >= 0 && ago < 7) reads7d += v;
-                    if (ago >= 0 && ago < 30) reads30d += v;
+                    if (ago >= 0 && ago < 7){ reads7d += v; }
+                    if (ago >= 0 && ago < 30){ reads30d += v; }
                 } catch (Exception ignored) {}
             }
         }
@@ -296,7 +296,7 @@ public class SkillStatsStore {
             int c = 0;
             if (days instanceof Map<?, ?> dm) {
                 Object v = dm.get(d);
-                if (v instanceof Number n) c = n.intValue();
+                if (v instanceof Number n){ c = n.intValue(); }
             }
             s7.add(c);
         }

@@ -82,176 +82,76 @@ public class SecurityConfig implements WebMvcConfigurer {
      * 这里只放"没有登录态/没有角色语义也必须可达"的通道；普通用户的能力全部走角色授权点。
      */
     public static boolean isPublicChannelEndpoint(String method, String path) {
-        if (method == null || path == null) return false;
+        if (method == null || path == null){ return false; }
         // SCIM 2.0 入站：认证源专属 Bearer，鉴权在 ScimService 逐入口强校验
-        if (isScimEndpoint(path)) return true;
+        if (isScimEndpoint(path)){ return true; }
         // 登录引导：登录前可达，逐条列在 isAuthBootstrapEndpoint
-        if (isAuthBootstrapEndpoint(method, path)) return true;
+        if (isAuthBootstrapEndpoint(method, path)){ return true; }
         // 身份回显：所有登录用户都可查自己（/auth/me 未必在登录引导清单里，显式单列）
-        if ("GET".equals(method) && "/api/ai/auth/me".equals(path)) return true;
+        if ("GET".equals(method) && "/api/ai/auth/me".equals(path)){ return true; }
         // 游客分享通道：分享 token 即凭据
-        if (isShareGuestEndpoint(path)) return true;
+        if (isShareGuestEndpoint(path)){ return true; }
         // 工作流 webhook 入站：令牌即凭据（POST /api/ai/v1/workflows/webhook/{token}），
         // 与游客分享同一形态——逐条列名放行，资源级校验在 WorkflowService.runByWebhook
-        if (isWorkflowWebhookEndpoint(method, path)) return true;
+        if (isWorkflowWebhookEndpoint(method, path)){ return true; }
         // 租户开通申请：免登录的唯一写入端点（精确 POST）
-        if (isTenantApplyEndpoint(method, path)) return true;
+        if (isTenantApplyEndpoint(method, path)){ return true; }
         // 租户邀请落地页：token 即凭据（GET 预览 / POST 注册），按 IP 限流在控制器内
-        if (isJoinEndpoint(method, path)) return true;
+        if (isJoinEndpoint(method, path)){ return true; }
         // 沙盒脚本回调：一次性运行凭据
-        if (isSandboxCallbackEndpoint(method, path)) return true;
-        // 本机执行器通道：执行器用设备令牌自证（Authorization: Bearer <device-token>），不走登录态
-        if (path.equals("/api/ai/executor/poll") || path.equals("/api/ai/executor/result")
-                || path.equals("/api/ai/executor/heartbeat") || path.equals("/api/ai/executor/ack")) return true;
-        // 执行器授权码配对：申请/换取令牌由执行器（无登录态）发起；查看/确认由登录用户在浏览器里做，
-        // 权限归属在服务端按「码绑定到当前账号」判定，不走 RBAC 授权点
-        if (path.equals("/api/ai/executor/device-code")
-                || path.equals("/api/ai/executor/device-code/token")
-                || path.equals("/api/ai/executor/device-code/approve")) return true;
+        if (isSandboxCallbackEndpoint(method, path)){ return true; }
+        // 本机执行器通道与授权码配对：执行器用设备令牌/配对码自证（无登录态），见 isExecutorEndpoint
+        if (isExecutorEndpoint(path)){ return true; }
         // 开放契约文档：机器可读，集成方不必先持有 Key 才能读契约
-        if (isPublicContractEndpoint(method, path)) return true;
+        if (isPublicContractEndpoint(method, path)){ return true; }
         // 公开只读：运行时公开配置、对话页智能体下拉（脱敏只读）
         if ("GET".equals(method) && ("/api/ai/config/public".equals(path)
-                || "/api/ai/agent/available".equals(path))) return true;
+                || "/api/ai/agent/available".equals(path))) { return true; }
         // 帮助中心（官方内置手册，只读；入口是全局悬浮按钮，所有角色可用）
         if ("GET".equals(method) && ("/api/ai/manual/documents".equals(path)
-                || path.matches("/api/ai/manual/documents/[^/]+/content"))) return true;
+                || path.matches("/api/ai/manual/documents/[^/]+/content"))) { return true; }
         return false;
     }
 
     public static boolean isPublicUserEndpoint(String method, String path) {
-        if (method == null || path == null) return false;
+        if (method == null || path == null){ return false; }
         // 会话管理（含全部方法：GET/DELETE/PUT/POST）
         if (path.equals("/api/ai/session") || path.startsWith("/api/ai/session/")
                 || path.equals("/api/ai/sessions") || path.startsWith("/api/ai/sessions/")) {
             return true;
         }
-        // 分享管理（个人设置内的面板）：枚举 / 停用 / 清除记录，均只作用于**我自己**分享过的会话。
-        // 注意不能靠上面的 "/api/ai/session/" 前缀带过——这里是 "session-shares"（连字符），
-        // 不匹配 "session/"，漏写会让普通用户直接 403、只有管理员能看见自己的分享列表。
-        // 前缀分支同时覆盖 /session-shares/{id}（停用）与 /session-shares/{id}/record（清除记录）。
-        if (path.equals("/api/ai/session-shares") || path.startsWith("/api/ai/session-shares/")) {
-            return true;
-        }
-        // 个人长期记忆面板：查看/编辑/清空自己的 MEMORY.md 与日账。所有路径都由
-        // MemoryService 按登录 uid 解析，不接收调用方声明的用户；普通用户必须能用，
-        // 否则「我的记忆」对非管理员是坏的。
-        if (path.equals("/api/ai/memory") || path.startsWith("/api/ai/memory/")) {
-            return true;
-        }
-        if (path.equals("/api/ai/message-group") || path.startsWith("/api/ai/message-group/")) {
-            return true;
-        }
-        if ("POST".equals(method) && path.equals("/api/ai/chat")) return true;
-        // 聊天附件上传（问答链路材料）：上传换 fileId，文件按登录 uid 隔离落盘并限频（ChatAttachmentController 内处理）
-        if ("POST".equals(method) && path.equals("/api/ai/chat/attachment")) return true;
-        // 实时聊天附件（同一条上传链路的流式变体）：同样按登录 uid 隔离落盘。
-        // 漏放行的症状是普通用户发图直接被 403，管理员靠直通看不出来。
-        if ("POST".equals(method) && path.equals("/api/ai/chat/attachment/live")) return true;
-        // 消息版本 diff（计划/目标修订对比）：归属由消息所属会话的登录 uid 校验
-        if ("GET".equals(method) && path.matches("/api/ai/message/[^/]+/changes/[^/]+/diff")) return true;
-        // 停止本轮（问答链路控制）：POST /chat/stop——归属由 ChatService.stopTurn 按
-        // 「停止人 uid == 发起本轮 uid」严格校验，别人停不动；不放行则普通用户点停止直接 403
-        if ("POST".equals(method) && path.equals("/api/ai/chat/stop")) return true;
-        // 运行中插话：POST /chat/steer——归属同样由 ChatService.steerTurn 按「发起人 uid == 插话人 uid」校验
-        if ("POST".equals(method) && path.equals("/api/ai/chat/steer")) return true;
-        // 断线重连接流：GET /chat/run（探测）+ GET /chat/resume（接流）——归属由 ChatService 按
-        // 「接流人 uid == 发起本轮 uid」严格校验，别人的轮既看不到有没有在跑、也接不走。
-        // 不放行则普通用户刷新页面后接不上自己那一轮（只有管理员能重连，等于这功能对多数用户是坏的）
-        if ("GET".equals(method) && (path.equals("/api/ai/chat/run") || path.equals("/api/ai/chat/resume"))) {
-            return true;
-        }
-        // 工具执行审批（人在回路）：POST /tool-approval/{id}——归属由 ChatService.resolveApproval
-        // 按"审批人 uid == 发起轮次用户"严格校验，非本人裁决一律拒绝。
-        // GET 同样放行：GET /tool-approval/{id} 是铃铛通知的深链恢复入口、GET /tool-approval/pending 是
-        // 会话加载/断线接回时重建审批卡的入口（控制器内都按 uid 过滤）。
-        if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/tool-approval")
-                || path.startsWith("/api/ai/tool-approval/"))) return true;
-        // 工具完整输出（外溢原文按需读回）：GET /tool-output/{spillId}——归属在 ToolSpillService.read 内
-        // 按登录 uid 校验（目录按 uid 哈希 + meta 二次核对），别人的 id 读不到内容
-        if ("GET".equals(method) && path.startsWith("/api/ai/tool-output")) return true;
-        // 智能体提问（人在回路）：POST /ask-user/{id} 同口径——归属由 resolveAsk 按 uid 严格校验；
-        // 放行是为了等答复超 120s 后 JWT 过期的场景也能拿到干净的"已失效"错误而不是 401 强登出。
-        // GET /ask-user/pending 是卡片恢复入口（会话加载时取自己的待答提问），同样只按 uid 过滤。
-        if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/ask-user")
-                || path.startsWith("/api/ai/ask-user/"))) return true;
-        // 深度执行的人在回路（计划裁决 + 目标卡）：POST /deep/plan-approval/{id} 归属由
-        // resolvePlanApproval 按"裁决人 uid == 发起轮次用户"严格校验；等待窗口默认 10 分钟，
-        // 放行保证等待期间 JWT 过期能拿到干净的「已失效」错误。GET /deep/plan-approval/pending 是
-        // 卡片恢复入口（会话加载时取自己的待批准计划），同样只按 uid 过滤。
-        if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/deep/plan-approval")
-                || path.startsWith("/api/ai/deep/plan-approval/"))) return true;
-        // 深度执行：POST /chat/deep（创建即开始）、POST /chat/deep/{id}（暂停/继续/改目标）、
-        // GET /chat/deep/pending（目标卡恢复）、GET /chat/session/{id}/deep 与 .../deep/events
-        // （右栏面板与过程深链）——归属一律按登录 uid 严格校验（目标行带 user_id，非本人一律拒）；
-        // 放行是为了普通用户能用。会话路径挂在 /chat/session 下，不在上面的 /api/ai/session/ 白名单里，
-        // 得单列。
-        if (("POST".equals(method) || "GET".equals(method))
-                && (path.equals("/api/ai/chat/deep") || path.startsWith("/api/ai/chat/deep/"))) return true;
-        if (("GET".equals(method) || "POST".equals(method))
-                && (path.equals("/api/ai/chat/session") || path.startsWith("/api/ai/chat/session/"))) return true;
-        if ("POST".equals(method) && path.equals("/api/ai/feedback")) return true;
-        if (path.equals("/api/ai/auth/me")) return true;
+        // 分享管理 / 个人记忆 / 消息分组：个人资产面板端点，见 isPersonalAssetEndpoint
+        if (isPersonalAssetEndpoint(path)){ return true; }
+        if ("POST".equals(method) && path.equals("/api/ai/chat")){ return true; }
+        // 问答链路的其余端点（附件/停止/插话/接流/审批卡/提问卡/深度执行）：见 isChatFlowEndpoint
+        if (isChatFlowEndpoint(method, path)){ return true; }
+        if ("POST".equals(method) && path.equals("/api/ai/feedback")){ return true; }
+        if (path.equals("/api/ai/auth/me")){ return true; }
         // 登录鉴权相关端点不要求管理员（登录门禁另判：见 isAuthBootstrapEndpoint）。
         // 登录鉴权相关端点按精确枚举放行，不对 /api/ai/auth/** 前缀整体放行——
         // 前缀放行会让新增端点自动对全体登录用户免 RBAC，属于「看着像同一段就被漏掉自动放行」的形状。
         // 登录前可达的端点逐条列在 isAuthBootstrapEndpoint（含 /auth/me）。
-        if (isAuthBootstrapEndpoint(method, path)) return true;
-        if ("GET".equals(method) && path.equals("/api/ai/config/public")) return true;
+        if (isAuthBootstrapEndpoint(method, path)){ return true; }
+        if ("GET".equals(method) && path.equals("/api/ai/config/public")){ return true; }
         // 对话页智能体下拉：只读精简列表（不含提示词/知识库范围等管理配置），问答用户可用；
         // 管理端 /api/ai/agent/list 等仍走管理员判定。
-        if ("GET".equals(method) && path.equals("/api/ai/agent/available")) return true;
-        // 技能与 MCP 属「个人资产」：控制器统一按
-        // RequestUser.uid() 过滤（看不到也改不了别人的），因此不再要求管理员；未登录请求由登录门禁挡下。
-        // 技能侧现有清单/正文/详情/**用户自助安装与管理**：
-        // 内置技能只读，用户自装（user-data/skills-users/{uid}）可增删改，工作区那一路要求会话归属；
-        // 所有写端点的归属判定在 SkillController 内做（SYSTEM 直接 401），这里只按端点放行。
-        if (path.equals("/api/ai/skill") || path.startsWith("/api/ai/skill/")) return true;
-        // 市场（技能市场，个人资产同口径）：浏览/上架/安装/管理。浏览对全员开放（上架中的物品），
-        // 上架/管理/安装的归属判定在 MarketService 内做（上架=本人安装的技能、管理=作者或管理员、
-        // 安装=落进本人技能目录且与上传 zip 同一条校验链），这里只按端点放行。
-        if (path.equals("/api/ai/market") || path.startsWith("/api/ai/market/")) return true;
-        if (path.equals("/api/ai/mcp") || path.startsWith("/api/ai/mcp/")) return true;
-        // 可用模型清单（聊天页模型选择器/个人设置数据源）：只读、不含 baseUrl/apiKey
-        if ("GET".equals(method) && path.equals("/api/ai/provider/available")) return true;
-        // 模型供应商：普通用户可登记**自己的**网关与 Key（个人级，仅本人可见可用），
-        // 管理员登记的为平台级（所有人可用）。资源级判定在 ProviderController.denyUnlessManageable
-        // 内做（改/删/启停/登记模型必须先通过归属校验），这里只按端点放行。
-        if (isProviderSelfEndpoint(method, path)) return true;
-        // 个人偏好（本人默认模型 + 记忆开关）：读改自己的设置；自助改密（非管理员只能改自己，Controller 内校验）
-        if (path.equals("/api/ai/user/preference")) return true;
-        // 个人按模型的思考档位记忆（本人资产，跨设备）：运行设置里选过的「中/高/超高/极致」随人走，
-        // 归属一律取登录 uid。与 /user/preference 同属 self:preference——漏放行会让整组端点对普通用户 403
-        if (path.equals("/api/ai/user/think-levels")) return true;
-        // 我的侧栏布局（个人资产）：读改自己的菜单顺序/显隐，归属一律取登录 uid（MenuController 内），
-        // 只重排/隐藏「本人已有」的菜单（保存时按角色白名单过滤），与 /user/preference 同口径故全员可用。
-        // 必须显式放行：/api/ai/menu/** 整体是权限管理页的管理端点，未放行时普通用户点侧栏齿轮直接 403
-        // （管理员靠 isAdminCode 直通，故只在非管理员账号上暴露）。
-        if (path.equals("/api/ai/menu/my-layout")) return true;
-        // 个人配置覆盖（schema personal 字段）：
-        // 只读写本人的 c_ai_user_config（uid 取登录态），键限定为 schema 标记 personal 的字段
-        if (path.equals("/api/ai/user/settings")) return true;
-        // 个人联网搜索连通性探测：与 /user/settings 同属 self:preference 授权点。该授权点是整组进出的
-        // （RbacUserRoleSeeder 要求名下全部端点都公开），漏放行会让新租户普通用户的
-        // 偏好/设置/侧栏布局一起 403。API Key 仍由 isKeyDeniedEndpoint 的 /api/ai/user/ 前缀挡住。
-        if ("POST".equals(method) && path.equals("/api/ai/user/settings/websearch-probe")) return true;
-        // 自助修改昵称（PUT /user/profile，仅本人：uid 取登录态，Controller 内只动本人 username 列）
-        if ("PUT".equals(method) && path.equals("/api/ai/user/profile")) return true;
-        if ("PUT".equals(method) && path.matches("/api/ai/user/[^/]+/password")) return true;
+        if ("GET".equals(method) && path.equals("/api/ai/agent/available")){ return true; }
+        // 技能/市场/MCP/供应商/个人偏好：自助资产端点（归属按登录 uid），见 isSelfAssetEndpoint
+        if (isSelfAssetEndpoint(method, path)){ return true; }
         // 个人资料自助：头像上传 / 通知邮箱 / 首登引导状态——数据一律取登录 uid，只作用于本人。
         // 这三条与 self:preference 授权点整组绑定，漏放行会让普通用户的
         // 偏好、设置、侧栏布局一起 403（授权点粒度整组进出的连带效应）。
-        if ("POST".equals(method) && path.equals("/api/ai/user/avatar")) return true;
-        if ("PUT".equals(method) && path.equals("/api/ai/user/email")) return true;
-        if ("GET".equals(method) && path.equals("/api/ai/tenant/onboarding")) return true;
+        if ("POST".equals(method) && path.equals("/api/ai/user/avatar")){ return true; }
+        if ("PUT".equals(method) && path.equals("/api/ai/user/email")){ return true; }
+        if ("GET".equals(method) && path.equals("/api/ai/tenant/onboarding")){ return true; }
         // 个人用量（stats:self）：只读本人台账（uid 取登录态）。/analytics/* 仍在 stats:read（管理面）。
         if ("GET".equals(method) && path.equals("/api/ai/stats/usage")) {
             return true;
         }
         // 平台公告的**用户侧**（announcement:self）：生效公告横幅 + 标记本人已读。
         // 公告管理清单/发布/下线仍在 ops:read 与 ops:manage（管理面）。
-        if ("GET".equals(method) && path.equals("/api/ai/ops/announcement/active")) return true;
-        if ("POST".equals(method) && path.matches("/api/ai/ops/announcement/[^/]+/read")) return true;
+        if ("GET".equals(method) && path.equals("/api/ai/ops/announcement/active")){ return true; }
+        if ("POST".equals(method) && path.matches("/api/ai/ops/announcement/[^/]+/read")){ return true; }
         // 本机执行器（个人资产，executor:self）：设备清单 / 目录浏览 / 原生选目录 / 撤销设备，
         // 归属一律按 RequestUser.uid() 校验（别人的设备既看不到也撤不掉）。
         if (path.equals("/api/ai/executor/devices") || path.equals("/api/ai/executor/browse")
@@ -259,60 +159,60 @@ public class SecurityConfig implements WebMvcConfigurer {
                 // 本机 OpenSSH 别名（同一授权点 executor:self，个人资产）
                 || path.equals("/api/ai/executor/ssh-aliases")
                 || path.equals("/api/ai/executor/ssh-alias") || path.startsWith("/api/ai/executor/ssh-alias/")
-                || ("DELETE".equals(method) && path.matches("/api/ai/executor/device/[^/]+"))) return true;
+                || ("DELETE".equals(method) && path.matches("/api/ai/executor/device/[^/]+"))) { return true; }
         // 浏览器推送订阅（个人资产，webpush:manage）：订阅句柄与测试推送都只针对登录本人
         if (path.equals("/api/ai/webpush/config") || path.equals("/api/ai/webpush/keys")
                 || path.equals("/api/ai/webpush/subscribe") || path.equals("/api/ai/webpush/unsubscribe")
-                || path.equals("/api/ai/webpush/test")) return true;
+                || path.equals("/api/ai/webpush/test")) { return true; }
         // 知识库导入导出：只作用于可管理的知识库（KnowledgeBaseService 内按归属校验）
-        if ("GET".equals(method) && path.matches("/api/ai/kb/[^/]+/export")) return true;
-        if ("POST".equals(method) && path.matches("/api/ai/kb/[^/]+/import")) return true;
+        if ("GET".equals(method) && path.matches("/api/ai/kb/[^/]+/export")){ return true; }
+        if ("POST".equals(method) && path.matches("/api/ai/kb/[^/]+/import")){ return true; }
         // 知识库 / 文档 / 智能体对普通用户开放**自建自管**（用户数据隔离由
         // ResourceVisibilityService 在 Controller 内做资源级判定：创建者=可管理、他人按共享范围、
         // 知识库对他人封顶只读）。这里按端点精确放行；不匹配的（如 /agent/{id}/default 设默认、
         // /document/stats 命中统计、/knowledge/list 知识块批量）仍走管理员判定，fail-closed。
-        if (isKbOrDocEndpoint(method, path) || isAgentSelfEndpoint(method, path)) return true;
+        if (isKbOrDocEndpoint(method, path) || isAgentSelfEndpoint(method, path)){ return true; }
         // 产物交付（我的产物）：普通用户可看/删**自己的**产物（ArtifactController 内按 uid 归属校验，
         // 管理员可越权）；文件下载走 /artifacts/** 签名地址，不经过本拦截器。
-        if (path.equals("/api/ai/artifact") || path.startsWith("/api/ai/artifact/")) return true;
+        if (path.equals("/api/ai/artifact") || path.startsWith("/api/ai/artifact/")){ return true; }
         // 工作区容器（个人资产）：每个登录用户只看/管**自己的**工作区（ProjectController 内一律按
         // RequestUser.uid() 过滤）。与产物同口径——工作区不是权限边界，它只是归属与过滤维度。
-        if (path.equals("/api/ai/project") || path.startsWith("/api/ai/project/")) return true;
+        if (path.equals("/api/ai/project") || path.startsWith("/api/ai/project/")){ return true; }
         // 定时执行智能体（个人资产）：每人管自己的任务（ScheduledJobController 内按 uid 归属校验）
-        if (path.equals("/api/ai/scheduled") || path.startsWith("/api/ai/scheduled/")) return true;
+        if (path.equals("/api/ai/scheduled") || path.startsWith("/api/ai/scheduled/")){ return true; }
         // 智能体评测（个人资产线，同 /scheduled 口径）：读端点要求智能体对当前用户可读（含共享范围），
         // 写端点与「运行回归」要求可管理（谁建归谁）——归属校验收在 AgentEvalService 的
         // mustReadable / mustManageable，这里只按端点放行
-        if (path.equals("/api/ai/agent-eval") || path.startsWith("/api/ai/agent-eval/")) return true;
+        if (path.equals("/api/ai/agent-eval") || path.startsWith("/api/ai/agent-eval/")){ return true; }
         // API 密钥（个人资产）：登录用户自管自己的 Key——普通用户签发即绑本人，
         // 列表按共享范围过滤、改动走 ensureManageable（资源级判定在 ApiKeyService 内做）。
         // 这组端点同时在 isKeyDeniedEndpoint 内：Key 本身不能管理 Key（否则一把泄露的 Key
         // 能给自己签发续命、改绑定换身份）
-        if (path.equals("/api/ai/api-key") || path.startsWith("/api/ai/api-key/")) return true;
+        if (path.equals("/api/ai/api-key") || path.startsWith("/api/ai/api-key/")){ return true; }
         // 站内通知（铃铛，个人资产）：列表/未读数/标记已读——接收人一律取登录 uid（NotificationController 内过滤），
         // 每人只看得到并只操作得了自己的通知，所有角色可用
-        if (path.equals("/api/ai/notification") || path.startsWith("/api/ai/notification/")) return true;
+        if (path.equals("/api/ai/notification") || path.startsWith("/api/ai/notification/")){ return true; }
         // 沙盒目录浏览（个人资产）：scope=(sessionId,uid)，sandboxId 由二者派生——探别人的会话 id
         // 只会按自己的 uid 派生 sandboxId，天然探不到别人的容器；开关 tool.sandbox.enabled 关闭时控制器 fail-closed
-        if (path.equals("/api/ai/sandbox") || path.startsWith("/api/ai/sandbox/")) return true;
+        if (path.equals("/api/ai/sandbox") || path.startsWith("/api/ai/sandbox/")){ return true; }
         // 知识块：预览/搜索/编辑对「文档可读/可管理」的普通用户开放——资源级判定在
         // KnowledgeController 内做（文档可读=列块与搜索命中，文档可管=改块删块；全局搜索按可见文档过滤）。
         // /knowledge/unmatched（无命中问题分析）与 POST /knowledge（手动补块）仍仅管理员。
-        if (path.startsWith("/api/ai/knowledge/") && !path.equals("/api/ai/knowledge/unmatched")) return true;
+        if (path.startsWith("/api/ai/knowledge/") && !path.equals("/api/ai/knowledge/unmatched")){ return true; }
         // 智能体公开分享（游客通道）：免登录，token 即凭据（/s/{token} 的后端 API）
-        if (isShareGuestEndpoint(path)) return true;
+        if (isShareGuestEndpoint(path)){ return true; }
         // 租户开通申请：免登录的公开写入端点（精确路径 + 仅 POST，不给前缀），
         // 与上面游客分享同一形态——没有登录态也就没有角色，RBAC 这一层必须显式放过它
-        if (isTenantApplyEndpoint(method, path)) return true;
+        if (isTenantApplyEndpoint(method, path)){ return true; }
         // 帮助中心（官方内置手册，只读）：数据源为全员只读的内置库，且 ManualController 只暴露手册篇目，
         // 登录即可读——入口是前端右下角全局悬浮按钮，所有角色都要能用
         if ("GET".equals(method) && (path.equals("/api/ai/manual/documents")
-                || path.matches("/api/ai/manual/documents/[^/]+/content"))) return true;
+                || path.matches("/api/ai/manual/documents/[^/]+/content"))) { return true; }
         // 工作流（个人资产）：未发布的工作流仅创建者本人可见可管（WorkflowService 按 uid 归属校验；发布后按共享语义启用共享）
-        if (path.equals("/api/ai/workflow") || path.startsWith("/api/ai/workflow/")) return true;
+        if (path.equals("/api/ai/workflow") || path.startsWith("/api/ai/workflow/")){ return true; }
         // 工作流凭据（个人资产）：http 节点以 {{credential:名称}} 引用；值加密落库、出参脱敏，
         // 控制器一律按 RequestUser.uid() 过滤（看不到也改不了别人的），故与技能/MCP 同口径不要求管理员
-        if (path.equals("/api/ai/credential") || path.startsWith("/api/ai/credential/")) return true;
+        if (path.equals("/api/ai/credential") || path.startsWith("/api/ai/credential/")){ return true; }
         return false;
     }
 
@@ -329,29 +229,29 @@ public class SecurityConfig implements WebMvcConfigurer {
      * 拒绝名单只有 8 条，比再造一份 30 条的允许名单更容易核对。
      */
     private static boolean isKeyDeniedEndpoint(String method, String path) {
-        if (path == null) return true;
+        if (path == null){ return true; }
         // Key 管理本身（登录用户的自服务端点）：带 Key 的调用方不能列 Key /
         // 签发 Key / 改代表账号——否则一把泄露的 Key 能给自己签发续命，还能改绑定换身份
-        if (path.equals("/api/ai/api-key") || path.startsWith("/api/ai/api-key/")) return true;
+        if (path.equals("/api/ai/api-key") || path.startsWith("/api/ai/api-key/")){ return true; }
         // 账号自服务：改密、资料、偏好、系统设置
-        if (path.equals("/api/ai/user") || path.startsWith("/api/ai/user/")) return true;
-        if (path.equals("/api/ai/auth/me")) return false;  // 只读身份回显，集成方拿它自检代表账号是否正确
+        if (path.equals("/api/ai/user") || path.startsWith("/api/ai/user/")){ return true; }
+        if (path.equals("/api/ai/auth/me")){ return false; }// 只读身份回显，集成方拿它自检代表账号是否正确// 只读身份回显，集成方拿它自检代表账号是否正确
         // 能力配置面：技能、MCP、内置工具、市场、定时任务、凭据、工作流编排
-        if (path.equals("/api/ai/skill") || path.startsWith("/api/ai/skill/")) return true;
-        if (path.equals("/api/ai/mcp") || path.startsWith("/api/ai/mcp/")) return true;
-        if (path.equals("/api/ai/market") || path.startsWith("/api/ai/market/")) return true;
-        if (path.equals("/api/ai/scheduled") || path.startsWith("/api/ai/scheduled/")) return true;
+        if (path.equals("/api/ai/skill") || path.startsWith("/api/ai/skill/")){ return true; }
+        if (path.equals("/api/ai/mcp") || path.startsWith("/api/ai/mcp/")){ return true; }
+        if (path.equals("/api/ai/market") || path.startsWith("/api/ai/market/")){ return true; }
+        if (path.equals("/api/ai/scheduled") || path.startsWith("/api/ai/scheduled/")){ return true; }
         // 智能体评测（跑一轮=两次真实模型调用，批量就是一份账单）：Key 不开放，防一把泄露的 Key
         // 烧光代表账号的额度；界面内评测走登录态且用例数有上限
-        if (path.equals("/api/ai/agent-eval") || path.startsWith("/api/ai/agent-eval/")) return true;
-        if (path.equals("/api/ai/credential") || path.startsWith("/api/ai/credential/")) return true;
+        if (path.equals("/api/ai/agent-eval") || path.startsWith("/api/ai/agent-eval/")){ return true; }
+        if (path.equals("/api/ai/credential") || path.startsWith("/api/ai/credential/")){ return true; }
         // 资源破坏性动作与共享管理：会话可以建、可以读、可以问，但不能删别人的历史
-        if (path.equals("/api/ai/session-shares") || path.startsWith("/api/ai/session-shares/")) return true;
+        if (path.equals("/api/ai/session-shares") || path.startsWith("/api/ai/session-shares/")){ return true; }
         if ("DELETE".equals(method)
                 && (path.equals("/api/ai/session") || path.startsWith("/api/ai/session/")
-                || path.equals("/api/ai/sessions") || path.startsWith("/api/ai/sessions/"))) return true;
+                || path.equals("/api/ai/sessions") || path.startsWith("/api/ai/sessions/"))) { return true; }
         // 智能体的发布/分享配置（Key 不该能改代表账号发出去的分享口子）
-        if (path.startsWith("/api/ai/agent/") && (path.endsWith("/publish") || path.contains("/share"))) return true;
+        if (path.startsWith("/api/ai/agent/") && (path.endsWith("/publish") || path.contains("/share"))){ return true; }
         return false;
     }
 
@@ -366,20 +266,20 @@ public class SecurityConfig implements WebMvcConfigurer {
      * {@code /document/queue/stats} 是全局解析队列计数（无用户数据），供普通用户的文档页展示。</p>
      */
     private static boolean isKbOrDocEndpoint(String method, String path) {
-        if (path == null || method == null) return false;
+        if (path == null || method == null){ return false; }
         // 管理面：命中即拒（逐条列名，不给通配留缝）
         if (path.equals("/api/ai/document/stats") || path.equals("/api/ai/document/health")
                 || path.equals("/api/ai/document/vector-diagnose")
                 || path.equals("/api/ai/document/rebuild-kb")) {
             return false;
         }
-        if (path.equals("/api/ai/document/queue/stats")) return true;
+        if (path.equals("/api/ai/document/queue/stats")){ return true; }
         // 知识库：本体 / 列表 / 文档归属 / 导入导出
         if (path.equals("/api/ai/kb") || path.equals("/api/ai/kb/list")
                 || path.matches("/api/ai/kb/doc/[^/]+")
                 || path.matches("/api/ai/kb/[^/]+/export")
                 || path.matches("/api/ai/kb/[^/]+/import")
-                || path.matches("/api/ai/kb/[^/]+")) return true;
+                || path.matches("/api/ai/kb/[^/]+")) { return true; }
         // 文档：上传 / 链接导入 / 列表 / 批量 / 回收站（恢复与清理）——均为自建自管范围
         if (path.equals("/api/ai/document") || path.equals("/api/ai/document/list")
                 || path.equals("/api/ai/document/upload") || path.equals("/api/ai/document/upload/batch")
@@ -389,13 +289,13 @@ public class SecurityConfig implements WebMvcConfigurer {
                 || path.equals("/api/ai/document/queue/dead")
                 || path.equals("/api/ai/document/recycle") || path.equals("/api/ai/document/recycle/purge")
                 || path.equals("/api/ai/document/recycle/batch/restore")
-                || path.equals("/api/ai/document/recycle/batch/purge")) return true;
+                || path.equals("/api/ai/document/recycle/batch/purge")) { return true; }
         // 单个文档的多段动作：逐个列名（rollback 属管理面 document:admin，刻意不在此表）
         if (path.matches("/api/ai/document/[^/]+/(source|versions|status|share|reparse"
-                + "|backfill-descriptions|refresh-config|tags|restore|purge)")) return true;
-        if (path.matches("/api/ai/document/queue/task/[^/]+")) return true;
+                + "|backfill-descriptions|refresh-config|tags|restore|purge)")) { return true; }
+        if (path.matches("/api/ai/document/queue/task/[^/]+")){ return true; }
         // 单个文档：GET 详情 / DELETE 删除——id 不透明，归属与共享范围在服务层判定
-        if (path.matches("/api/ai/document/[^/]+")) return true;
+        if (path.matches("/api/ai/document/[^/]+")){ return true; }
         return false;
     }
 
@@ -412,7 +312,7 @@ public class SecurityConfig implements WebMvcConfigurer {
      * 归属判定在服务层（创建者或共享 manage 命中，看不见的智能体当不存在）。
      */
     private static boolean isAgentSelfEndpoint(String method, String path) {
-        if (path == null || method == null) return false;
+        if (path == null || method == null){ return false; }
         switch (method) {
             case "GET":
                 return path.equals("/api/ai/agent/list") || path.equals("/api/ai/agent/sub")
@@ -455,7 +355,7 @@ public class SecurityConfig implements WebMvcConfigurer {
      * 材料上传与邀请式开通的预览/接受；全部按精确路径枚举，不做前缀放行。
      */
     private static boolean isTenantApplyEndpoint(String method, String path) {
-        if (path == null) return false;
+        if (path == null){ return false; }
         if ("POST".equalsIgnoreCase(method)) {
             return "/api/ai/tenant/apply".equals(path)
                     || "/api/ai/tenant/materials".equals(path)
@@ -474,8 +374,136 @@ public class SecurityConfig implements WebMvcConfigurer {
      * 租户邀请落地页：{@code /api/ai/join/{token}} 的 GET 预览与 POST 注册。
      * <p>token 即凭据（32 字节高熵、只存哈希）；不按前缀通配，只放这一个两段路径。
      */
+    /**
+     * 自助资产端点：技能与 MCP（控制器统一按 RequestUser.uid() 过滤）、技能市场、
+     * 可用模型/供应商登记、个人偏好/设置/侧栏布局/思考档位/改昵称改密。
+     * 归属判定都在 Service/Controller 层做，这里只按端点放行。
+     */
+    private static boolean isSelfAssetEndpoint(String method, String path) {
+        // 技能侧：内置技能只读，用户自装（user-data/skills-users/{uid}）可增删改，工作区那一路要求会话归属；
+        // 所有写端点的归属判定在 SkillController 内做（SYSTEM 直接 401）。
+        if (path.equals("/api/ai/skill") || path.startsWith("/api/ai/skill/")){ return true; }
+        // 市场（技能市场，个人资产同口径）：浏览/上架/安装/管理。浏览对全员开放（上架中的物品），
+        // 上架/管理/安装的归属判定在 MarketService 内做（上架=本人安装的技能、管理=作者或管理员、
+        // 安装=落进本人技能目录且与上传 zip 同一条校验链）。
+        if (path.equals("/api/ai/market") || path.startsWith("/api/ai/market/")){ return true; }
+        if (path.equals("/api/ai/mcp") || path.startsWith("/api/ai/mcp/")){ return true; }
+        // 可用模型清单（聊天页模型选择器/个人设置数据源）：只读、不含 baseUrl/apiKey
+        if ("GET".equals(method) && path.equals("/api/ai/provider/available")){ return true; }
+        // 模型供应商：普通用户可登记**自己的**网关与 Key（个人级，仅本人可见可用），
+        // 管理员登记的为平台级（所有人可用）。资源级判定在 ProviderController.denyUnlessManageable
+        // 内做（改/删/启停/登记模型必须先通过归属校验）。
+        if (isProviderSelfEndpoint(method, path)){ return true; }
+        // 个人偏好（本人默认模型 + 记忆开关）；自助改密（非管理员只能改自己，Controller 内校验）
+        if (path.equals("/api/ai/user/preference")){ return true; }
+        // 个人按模型的思考档位记忆（本人资产，跨设备）：运行设置里选过的「中/高/超高/极致」随人走，
+        // 归属一律取登录 uid。与 /user/preference 同属 self:preference——漏放行会让整组端点对普通用户 403
+        if (path.equals("/api/ai/user/think-levels")){ return true; }
+        // 我的侧栏布局（个人资产）：读改自己的菜单顺序/显隐，归属一律取登录 uid（MenuController 内），
+        // 只重排/隐藏「本人已有」的菜单（保存时按角色白名单过滤）。必须显式放行：/api/ai/menu/**
+        // 整体是权限管理页的管理端点，未放行时普通用户点侧栏齿轮直接 403。
+        if (path.equals("/api/ai/menu/my-layout")){ return true; }
+        // 个人配置覆盖（schema personal 字段）：只读写本人的 c_ai_user_config（uid 取登录态），
+        // 键限定为 schema 标记 personal 的字段
+        if (path.equals("/api/ai/user/settings")){ return true; }
+        // 个人联网搜索连通性探测：与 /user/settings 同属 self:preference 授权点。该授权点是整组进出的
+        // （RbacUserRoleSeeder 要求名下全部端点都公开），漏放行会让新租户普通用户的
+        // 偏好/设置/侧栏布局一起 403。API Key 仍由 isKeyDeniedEndpoint 的 /api/ai/user/ 前缀挡住。
+        if ("POST".equals(method) && path.equals("/api/ai/user/settings/websearch-probe")){ return true; }
+        // 自助修改昵称（PUT /user/profile，仅本人：uid 取登录态，Controller 内只动本人 username 列）
+        if ("PUT".equals(method) && path.equals("/api/ai/user/profile")){ return true; }
+        if ("PUT".equals(method) && path.matches("/api/ai/user/[^/]+/password")){ return true; }
+        return false;
+    }
+
+    /** 个人资产面板端点：分享管理、长期记忆、消息分组。归属按登录 uid 解析，Service 层二次校验。 */
+    private static boolean isPersonalAssetEndpoint(String path) {
+        // 分享管理（个人设置内的面板）：枚举 / 停用 / 清除记录，均只作用于**我自己**分享过的会话。
+        // 注意不能靠 "/api/ai/session/" 前缀带过——这里是 "session-shares"（连字符），
+        // 不匹配 "session/"，漏写会让普通用户直接 403、只有管理员能看见自己的分享列表。
+        // 前缀分支同时覆盖 /session-shares/{id}（停用）与 /session-shares/{id}/record（清除记录）。
+        if (path.equals("/api/ai/session-shares") || path.startsWith("/api/ai/session-shares/")) {
+            return true;
+        }
+        // 个人长期记忆面板：查看/编辑/清空自己的 MEMORY.md 与日账。所有路径都由
+        // MemoryService 按登录 uid 解析，不接收调用方声明的用户；普通用户必须能用，
+        // 否则「我的记忆」对非管理员是坏的。
+        if (path.equals("/api/ai/memory") || path.startsWith("/api/ai/memory/")) {
+            return true;
+        }
+        if (path.equals("/api/ai/message-group") || path.startsWith("/api/ai/message-group/")) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 问答链路端点（登录用户可用；各端点的资源归属在 Service 层按 uid 严格校验）：
+     * 附件上传、消息 diff、停止/插话/接流、工具审批与外溢读回、提问卡、深度执行、会话深度面板。
+     */
+    private static boolean isChatFlowEndpoint(String method, String path) {
+        // 聊天附件上传（问答链路材料）：上传换 fileId，文件按登录 uid 隔离落盘并限频（ChatAttachmentController 内处理）
+        if ("POST".equals(method) && path.equals("/api/ai/chat/attachment")){ return true; }
+        // 实时聊天附件（同一条上传链路的流式变体）：同样按登录 uid 隔离落盘。
+        // 漏放行的症状是普通用户发图直接被 403，管理员靠直通看不出来。
+        if ("POST".equals(method) && path.equals("/api/ai/chat/attachment/live")){ return true; }
+        // 消息版本 diff（计划/目标修订对比）：归属由消息所属会话的登录 uid 校验
+        if ("GET".equals(method) && path.matches("/api/ai/message/[^/]+/changes/[^/]+/diff")){ return true; }
+        // 停止本轮（问答链路控制）：POST /chat/stop——归属由 ChatService.stopTurn 按
+        // 「停止人 uid == 发起本轮 uid」严格校验，别人停不动；不放行则普通用户点停止直接 403
+        if ("POST".equals(method) && path.equals("/api/ai/chat/stop")){ return true; }
+        // 运行中插话：POST /chat/steer——归属同样由 ChatService.steerTurn 按「发起人 uid == 插话人 uid」校验
+        if ("POST".equals(method) && path.equals("/api/ai/chat/steer")){ return true; }
+        // 断线重连接流：GET /chat/run（探测）+ GET /chat/resume（接流）——归属由 ChatService 按
+        // 「接流人 uid == 发起本轮 uid」严格校验，别人的轮既看不到有没有在跑、也接不走。
+        // 不放行则普通用户刷新页面后接不上自己那一轮（只有管理员能重连，等于这功能对多数用户是坏的）
+        if ("GET".equals(method) && (path.equals("/api/ai/chat/run") || path.equals("/api/ai/chat/resume"))) {
+            return true;
+        }
+        // 工具执行审批（人在回路）：POST /tool-approval/{id}——归属由 ChatService.resolveApproval
+        // 按"审批人 uid == 发起轮次用户"严格校验，非本人裁决一律拒绝。
+        // GET 同样放行：GET /tool-approval/{id} 是铃铛通知的深链恢复入口、GET /tool-approval/pending 是
+        // 会话加载/断线接回时重建审批卡的入口（控制器内都按 uid 过滤）。
+        if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/tool-approval")
+                || path.startsWith("/api/ai/tool-approval/"))) { return true; }
+        // 工具完整输出（外溢原文按需读回）：GET /tool-output/{spillId}——归属在 ToolSpillService.read 内
+        // 按登录 uid 校验（目录按 uid 哈希 + meta 二次核对），别人的 id 读不到内容
+        if ("GET".equals(method) && path.startsWith("/api/ai/tool-output")){ return true; }
+        // 智能体提问（人在回路）：POST /ask-user/{id} 同口径——归属由 resolveAsk 按 uid 严格校验；
+        // 放行是为了等答复超 120s 后 JWT 过期的场景也能拿到干净的"已失效"错误而不是 401 强登出。
+        // GET /ask-user/pending 是卡片恢复入口（会话加载时取自己的待答提问），同样只按 uid 过滤。
+        if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/ask-user")
+                || path.startsWith("/api/ai/ask-user/"))) { return true; }
+        // 深度执行的人在回路（计划裁决 + 目标卡）：POST /deep/plan-approval/{id} 归属由
+        // resolvePlanApproval 按"裁决人 uid == 发起轮次用户"严格校验；等待窗口默认 10 分钟，
+        // 放行保证等待期间 JWT 过期能拿到干净的「已失效」错误。GET /deep/plan-approval/pending 是
+        // 卡片恢复入口（会话加载时取自己的待批准计划），同样只按 uid 过滤。
+        if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/deep/plan-approval")
+                || path.startsWith("/api/ai/deep/plan-approval/"))) { return true; }
+        // 深度执行：POST /chat/deep（创建即开始）、POST /chat/deep/{id}（暂停/继续/改目标）、
+        // GET /chat/deep/pending（目标卡恢复）、GET /chat/session/{id}/deep 与 .../deep/events
+        // （右栏面板与过程深链）——归属一律按登录 uid 严格校验（目标行带 user_id，非本人一律拒）；
+        // 放行是为了普通用户能用。会话路径挂在 /chat/session 下，不在上面的 /api/ai/session/ 白名单里，
+        // 得单列。
+        if (("POST".equals(method) || "GET".equals(method))
+                && (path.equals("/api/ai/chat/deep") || path.startsWith("/api/ai/chat/deep/"))) { return true; }
+        if (("GET".equals(method) || "POST".equals(method))
+                && (path.equals("/api/ai/chat/session") || path.startsWith("/api/ai/chat/session/"))) { return true; }
+        return false;
+    }
+
+    /** 本机执行器通道：设备令牌自证 + 授权码配对（均无登录态），权限归属见各 Service 服务端校验。 */
+    private static boolean isExecutorEndpoint(String path) {
+        if (path.equals("/api/ai/executor/poll") || path.equals("/api/ai/executor/result")
+                || path.equals("/api/ai/executor/heartbeat") || path.equals("/api/ai/executor/ack")) { return true; }
+        if (path.equals("/api/ai/executor/device-code")
+                || path.equals("/api/ai/executor/device-code/token")
+                || path.equals("/api/ai/executor/device-code/approve")) { return true; }
+        return false;
+    }
+
     private static boolean isJoinEndpoint(String method, String path) {
-        if (!("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method))) return false;
+        if (!("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method))){ return false; }
         return path.matches("/api/ai/join/[^/]+");
     }
 
@@ -501,11 +529,11 @@ public class SecurityConfig implements WebMvcConfigurer {
      * 轮询判成「请先登录」——设备令牌不是用户 JWT，永远过不了那一关。
      */
     private static boolean isExecutorEndpoint(String method, String path) {
-        if (path == null) return false;
-        if ("GET".equals(method) && "/api/ai/executor/poll".equals(path)) return true;
-        if ("POST".equals(method) && "/api/ai/executor/result".equals(path)) return true;
-        if ("POST".equals(method) && "/api/ai/executor/heartbeat".equals(path)) return true;
-        if ("POST".equals(method) && "/api/ai/executor/ack".equals(path)) return true;
+        if (path == null){ return false; }
+        if ("GET".equals(method) && "/api/ai/executor/poll".equals(path)){ return true; }
+        if ("POST".equals(method) && "/api/ai/executor/result".equals(path)){ return true; }
+        if ("POST".equals(method) && "/api/ai/executor/heartbeat".equals(path)){ return true; }
+        if ("POST".equals(method) && "/api/ai/executor/ack".equals(path)){ return true; }
         // 授权码配对的前两步是执行器（还没有任何凭据）发起的，必须免登录门禁；
         // 确认/查看两步仍要登录态，不在此列
         return "POST".equals(method)
@@ -523,7 +551,7 @@ public class SecurityConfig implements WebMvcConfigurer {
      * {@code /provider/available} 在更早的白名单分支已放行。
      */
     private static boolean isProviderSelfEndpoint(String method, String path) {
-        if (path == null) return false;
+        if (path == null){ return false; }
         return path.equals("/api/ai/provider")
                 || path.matches("/api/ai/provider/[^/]+")
                 || path.matches("/api/ai/provider/[^/]+/(models|enabled|references|clear-session-models)")
@@ -538,7 +566,7 @@ public class SecurityConfig implements WebMvcConfigurer {
      * fail-closed 方向的拒绝，与这里的放行清单无关。</p>
      */
     private static boolean isAuthBootstrapEndpoint(String method, String path) {
-        if (path == null) return false;
+        if (path == null){ return false; }
         // OIDC 单点登录：四个端点都发生在"还没有本系统登录令牌"的阶段（配置探测 → 取授权地址 →
         // IdP 回调 → 一次性 code 兑换），若不放行会与登录门禁互相死锁。
         // 仅精确匹配这四个公开路径——认证源管理端点挂在 /api/ai/oidc/**（不含 auth 前缀），不在本豁免内，
@@ -552,11 +580,11 @@ public class SecurityConfig implements WebMvcConfigurer {
         // SAML 单点登录：登录页取清单 + 发起登录都在无令牌阶段；
         // 兑换复用上面的 /oidc/exchange-code（SSO 一次性 code 与协议无关）。
         // ACS（/login/saml2/sso/{id}）与 metadata（/saml2/**）不在 /api/** 下，由 SAML 过滤链处理。
-        if ("GET".equals(method) && path.equals("/api/ai/auth/saml/config")) return true;
-        if ("GET".equals(method) && path.matches("/api/ai/auth/saml/login/[^/]+")) return true;
-        if ("GET".equals(method) && path.equals("/api/ai/auth/first-run")) return true;
+        if ("GET".equals(method) && path.equals("/api/ai/auth/saml/config")){ return true; }
+        if ("GET".equals(method) && path.matches("/api/ai/auth/saml/login/[^/]+")){ return true; }
+        if ("GET".equals(method) && path.equals("/api/ai/auth/first-run")){ return true; }
         // 登录页品牌：登录前就要能取到（?tenant= 或子域），只回名称/logo/主色/副标题
-        if ("GET".equals(method) && path.equals("/api/ai/auth/brand")) return true;
+        if ("GET".equals(method) && path.equals("/api/ai/auth/brand")){ return true; }
         return "POST".equals(method) && (path.equals("/api/ai/auth/login")
                 || path.equals("/api/ai/auth/initialize")
                 || path.equals("/api/ai/auth/logout"));
@@ -584,7 +612,7 @@ public class SecurityConfig implements WebMvcConfigurer {
     /** 与身份装载同一口径：OpenAI SDK 的 Bearer sk-… 等价于 X-Api-Key */
     private static String bearerApiKey(HttpServletRequest request) {
         String h = request.getHeader("Authorization");
-        if (h == null || !h.regionMatches(true, 0, "Bearer sk-", 0, 10)) return null;
+        if (h == null || !h.regionMatches(true, 0, "Bearer sk-", 0, 10)){ return null; }
         String t = h.substring(7).trim();
         return t.startsWith("sk-") ? t : null;
     }
@@ -619,13 +647,13 @@ public class SecurityConfig implements WebMvcConfigurer {
             String method = request.getMethod();
             String path = request.getRequestURI().substring(request.getContextPath().length());
             // 0. SCIM 机器凭据通道：不走 API Key/登录态/RBAC 任何一层，鉴权在 ScimController 入口强校验
-            if (isScimEndpoint(path)) return true;
+            if (isScimEndpoint(path)){ return true; }
             // 1. API Key 认证：v1 开放面查契约注册表（未标注 @OpenApi 的路径默认拒绝），
             //    非 v1 的既有问答链路仍按问答白名单 ∩ 非拒绝名单判定——client.native 与
             //    业务系统代理形态依赖这条链，不是本轮要迁移的对外契约，原样保留。
             //    身份（RequestUser）由 UserContextInterceptor 装载，这里只管「能碰哪些端点」。
             String plainKey = request.getHeader("X-Api-Key");
-            if (plainKey == null || plainKey.isBlank()) plainKey = bearerApiKey(request);
+            if (plainKey == null || plainKey.isBlank()){ plainKey = bearerApiKey(request); }
             var rec = apiKeyService.verify(plainKey);
             boolean v1Path = path.startsWith(OpenApiRegistry.PREFIX);
             boolean keyAllowed = v1Path
@@ -659,9 +687,9 @@ public class SecurityConfig implements WebMvcConfigurer {
             //     判据用「身份是否由 Key 装载」（ATTR_API_KEY_UID）而不是「请求里带了可用 Key」：
             //     后者会让「JWT + 顺手带了个 Key 头」的管理员请求被误伤。
             if (request.getAttribute(UserContextInterceptor.ATTR_API_KEY_UID) != null) {
-                if (path.equals("/api/ai/auth/me")) return true;
+                if (path.equals("/api/ai/auth/me")){ return true; }
                 // webhook 入站是「令牌即凭据」的公开通道，带不带 Key 都应可达（与改造前同口径）
-                if (isWorkflowWebhookEndpoint(method, path)) return true;
+                if (isWorkflowWebhookEndpoint(method, path)){ return true; }
                 // 归因：v1 的 403 与「Key 碰了账号自服务面」的 403 解法完全不同，
                 // 台账要能分开（前者改契约登记/换端点，后者改用登录态）
                 com.wenqu.ai.openapi.OpenApiCallAttr.mark(v1Path

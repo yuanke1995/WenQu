@@ -50,7 +50,7 @@ public class DocumentVectorOps {
 
     /** 按来源块清理附加索引：向量 + 行（QA 与子块两套都处理；best-effort，失败告警不阻断主流程） */
     public void deleteExtrasByKnowledge(List<String> knowledgeIds, String docId) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()) return;
+        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return; }
         try {
             List<String> vecIds = new ArrayList<>(qaIndexService.vectorIdsByKnowledge(knowledgeIds));
             vecIds.addAll(childChunkService.vectorIdsByKnowledge(knowledgeIds));
@@ -78,7 +78,7 @@ public class DocumentVectorOps {
 
     /** 按文档清理附加索引（删除文档/回滚/解析中断补偿用） */
     public void deleteExtrasByDoc(String docId) {
-        if (docId == null || docId.isBlank()) return;
+        if (docId == null || docId.isBlank()){ return; }
         try {
             List<String> vecIds = new ArrayList<>(qaIndexService.vectorIdsByDoc(docId));
             vecIds.addAll(childChunkService.vectorIdsByDoc(docId));
@@ -108,13 +108,13 @@ public class DocumentVectorOps {
     private void reembedExtras(List<String> docIds, VectorStore target) {
         try {
             int qaOk = qaIndexService.reembedForDocs(docIds, target);
-            if (qaOk > 0) log.info("[Reembed] QA 向量恢复 {} 条", qaOk);
+            if (qaOk > 0){ log.info("[Reembed] QA 向量恢复 {} 条", qaOk); }
         } catch (Exception e) {
             log.warn("[FAIL-LOUD] QA 向量恢复失败（可重解析补齐）: {}", e.getMessage());
         }
         try {
             int childOk = childChunkService.reembedForDocs(docIds, target);
-            if (childOk > 0) log.info("[Reembed] 子块向量恢复 {} 条", childOk);
+            if (childOk > 0){ log.info("[Reembed] 子块向量恢复 {} 条", childOk); }
         } catch (Exception e) {
             log.warn("[FAIL-LOUD] 子块向量恢复失败（可重解析补齐）: {}", e.getMessage());
         }
@@ -130,7 +130,7 @@ public class DocumentVectorOps {
         String kbId = null;
         if (docId != null && !docId.isBlank()) {
             AiDocument doc = documentMapper.selectById(docId);
-            if (doc == null) doc = documentMapper.selectRecycledById(docId);
+            if (doc == null){ doc = documentMapper.selectRecycledById(docId); }
             kbId = doc == null ? null : doc.getKbId();
         }
         return kbVectorStores.storeForKb(kbId);
@@ -143,7 +143,7 @@ public class DocumentVectorOps {
     public String kbOwnerOfDoc(String docId) {
         try {
             AiDocument doc = documentMapper.selectById(docId);
-            if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()) return "";
+            if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()){ return ""; }
             com.wenqu.ai.model.KnowledgeBase kb = kbMapper.selectById(doc.getKbId());
             return kb == null || kb.getCreatedBy() == null ? "" : kb.getCreatedBy();
         } catch (Exception e) {
@@ -301,7 +301,7 @@ public class DocumentVectorOps {
         } catch (Exception e) {
             throw new IllegalStateException("新向量模型维度探测失败（" + e.getMessage() + "），本库保持原绑定", e);
         }
-        if (newDim <= 0) throw new IllegalStateException("新向量模型返回维度非法(" + newDim + ")，本库保持原绑定");
+        if (newDim <= 0){ throw new IllegalStateException("新向量模型返回维度非法(" + newDim + ")，本库保持原绑定"); }
 
         List<Knowledge> rows = docIds.isEmpty() ? List.of() : knowledgeMapper.selectList(
                 new LambdaQueryWrapper<Knowledge>().in(Knowledge::getDocId, docIds));
@@ -329,11 +329,11 @@ public class DocumentVectorOps {
                 List<org.springframework.ai.document.Document> docs = new ArrayList<>(batch.size());
                 for (Knowledge k : batch) {
                     Map<String, Object> metadata = new HashMap<>();
-                    if (k.getDocId() != null) metadata.put("docId", k.getDocId());
+                    if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
                     metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
                     metadata.put("knowledgeId", k.getId());
-                    if (k.getTitlePath() != null && !k.getTitlePath().isBlank()) metadata.put("titlePath", k.getTitlePath());
-                    if (k.getImages() != null) metadata.put("images", k.getImages());
+                    if (k.getTitlePath() != null && !k.getTitlePath().isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
+                    if (k.getImages() != null){ metadata.put("images", k.getImages()); }
                     metadata.put(DocumentAclTags.FIELD_KB_ID, kbId);
                     docs.add(new org.springframework.ai.document.Document(k.getId(),
                             DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(), null), metadata));
@@ -381,18 +381,18 @@ public class DocumentVectorOps {
                 try {
                     List<String> extras = new ArrayList<>(qaIndexService.vectorIdsByDoc(docId));
                     extras.addAll(childChunkService.vectorIdsByDoc(docId));
-                    if (!extras.isEmpty()) from.delete(extras);
+                    if (!extras.isEmpty()){ from.delete(extras); }
                     reembedExtras(List.of(docId), to);
                 } catch (Exception e) {
                     log.warn("[DOC-MIGRATE] 文档 {} 附加索引向量迁移失败（可重解析补齐）: {}", docId, e.getMessage());
                 }
                 for (Knowledge k : rows) {
                     Map<String, Object> metadata = new HashMap<>();
-                    if (k.getDocId() != null) metadata.put("docId", k.getDocId());
+                    if (k.getDocId() != null){ metadata.put("docId", k.getDocId()); }
                     metadata.put("title", k.getTitle() == null ? "" : k.getTitle());
                     metadata.put("knowledgeId", k.getId());
-                    if (k.getTitlePath() != null && !k.getTitlePath().isBlank()) metadata.put("titlePath", k.getTitlePath());
-                    if (k.getImages() != null) metadata.put("images", k.getImages());
+                    if (k.getTitlePath() != null && !k.getTitlePath().isBlank()){ metadata.put("titlePath", k.getTitlePath()); }
+                    if (k.getImages() != null){ metadata.put("images", k.getImages()); }
                     to.add(List.of(new org.springframework.ai.document.Document(k.getId(),
                             DocumentTextUtils.buildEmbedText(k.getTitle(), k.getTitlePath(), k.getContent(), null), metadata)));
                 }
@@ -414,7 +414,7 @@ public class DocumentVectorOps {
 
     /** 库 ID → 其绑定向量模型引用（后台线程调用，无请求态；kbId 空/库不存在/未绑定一律返回空串，由调用方跳过向量迁移） */
     private String kbRefOf(String kbId) {
-        if (kbId == null || kbId.isBlank()) return "";
+        if (kbId == null || kbId.isBlank()){ return ""; }
         com.wenqu.ai.model.KnowledgeBase kb = kbMapper.selectById(kbId.trim());
         return kb == null || kb.getEmbeddingRef() == null ? "" : kb.getEmbeddingRef();
     }
@@ -446,7 +446,7 @@ public class DocumentVectorOps {
 
     /** 异常可读描述：message 为空时退回异常类名（HTTP/Redis 客户端常见无 message 的异常） */
     private static String errText(Throwable e) {
-        if (e == null) return "unknown";
+        if (e == null){ return "unknown"; }
         String m = e.getMessage();
         return m == null || m.isBlank() ? e.getClass().getName() : e.getClass().getSimpleName() + ": " + m;
     }

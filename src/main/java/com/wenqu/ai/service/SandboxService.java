@@ -120,7 +120,7 @@ public class SandboxService {
      * @param wantsSandbox 本轮是否工作区档；聊天档返回 scratch 形态（无 shell、无容器）
      */
     public EffectiveWorkspace resolveWorkspace(String sessionId, String uid, boolean wantsSandbox) {
-        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()){ return null; }
         Project bound = projectService.projectOfSession(sessionId);
         boolean explicit = bound != null && !Project.SELECTION_IMPLICIT.equals(bound.getSelectionStatus());
         if (explicit) {
@@ -129,12 +129,12 @@ public class SandboxService {
             String primary = null;
             List<String> paths = new ArrayList<>();
             for (ProjectRoot r : roots) {
-                if (r.getPath() == null || r.getPath().isBlank()) continue;
+                if (r.getPath() == null || r.getPath().isBlank()){ continue; }
                 paths.add(r.getPath());
                 if (primary == null && r.getPrimaryRoot() != null
-                        && r.getPrimaryRoot() == ProjectRoot.PRIMARY) primary = r.getPath();
+                        && r.getPrimaryRoot() == ProjectRoot.PRIMARY) { primary = r.getPath(); }
             }
-            if (primary == null && !paths.isEmpty()) primary = paths.get(0);
+            if (primary == null && !paths.isEmpty()){ primary = paths.get(0); }
             String exec = String.valueOf(projectService.executorIdOf(bound));
             StringBuilder k = new StringBuilder("project:").append(bound.getId())
                     .append("|exec=").append(exec);
@@ -334,7 +334,7 @@ public class SandboxService {
      */
     public AbstractFilesystem frameworkFilesystem(EffectiveWorkspace ew, boolean unrestrictedWrites,
                                                   boolean sandboxReady, String memoryAgentId) {
-        if (ew == null) return null;
+        if (ew == null){ return null; }
         String sid = ew.sessionId();
         String uidOfEw = ew.uid();
         try {
@@ -507,9 +507,9 @@ public class SandboxService {
     /** 每用户沙盒租约：超过 sandbox.maxPerUser 时循环回收该用户最久未用的连接，给当前作用域腾位。 */
     private void ensureUserLease(String uid, String currentScope) {
         int max = configService.getInt("sandbox.maxPerUser", 0);
-        if (max <= 0) return;
+        if (max <= 0){ return; }
         int count = provider.connectionsOf(uid).size();
-        if (count < max) return;
+        if (count < max){ return; }
         int evicted = 0;
         while (count >= max && provider.evictOldestForUser(uid, currentScope)) {
             count--;
@@ -529,16 +529,16 @@ public class SandboxService {
      * 只用来占位日志/进程标记，不会落到会话表。
      */
     public void prewarmUser(String uid) {
-        if (!configService.getBoolean("sandbox.userScope", false)) return;
-        if (uid == null || uid.isBlank()) return;
+        if (!configService.getBoolean("sandbox.userScope", false)){ return; }
+        if (uid == null || uid.isBlank()){ return; }
         submitProvision("pool:" + uid, uid, "热池预热");
     }
 
     /** 热池预热的后台装配：单线程有界队列 + 全局在飞上限，去重键为 会话|用户。 */
     private void submitProvision(String sessionId, String uid, String label) {
-        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()){ return; }
         String key = sessionId + "|" + uid;
-        if (!provisioning.add(key)) return;
+        if (!provisioning.add(key)){ return; }
         int max = Math.max(1, ConfigDefaults.CHAT_ASYNC_WORKSPACE_MAX);
         if (provisionInFlight.incrementAndGet() > max) {
             provisionInFlight.decrementAndGet();
@@ -592,18 +592,18 @@ public class SandboxService {
         int removed = 0;
         try (Stream<Path> uids = Files.list(root)) {
             for (Path uidDir : uids.toList()) {
-                if (!Files.isDirectory(uidDir)) continue;
+                if (!Files.isDirectory(uidDir)){ continue; }
                 try (Stream<Path> sessions = Files.list(uidDir)) {
                     for (Path sessionDir : sessions.toList()) {
-                        if (!Files.isDirectory(sessionDir)) continue;
+                        if (!Files.isDirectory(sessionDir)){ continue; }
                         long mtime = Files.getLastModifiedTime(sessionDir).toMillis();
-                        if (mtime > cutoff) continue;
+                        if (mtime > cutoff){ continue; }
                         deleteRecursively(sessionDir);
                         removed++;
                     }
                 }
                 try (Stream<Path> left = Files.list(uidDir)) {
-                    if (left.findAny().isEmpty()) Files.deleteIfExists(uidDir);
+                    if (left.findAny().isEmpty()){ Files.deleteIfExists(uidDir); }
                 }
             }
         } catch (Exception e) {
@@ -681,7 +681,7 @@ public class SandboxService {
     /** 记忆根：memoryAgentId 非空 = 智能体专属根 {stateDir}/{uid}/agents/{agentId}（与 MemoryPaths.agentRoot 同一口径） */
     private Path memoryRoot(String uid, String memoryAgentId) {
         String raw = configService.get(KEY_STATE_DIR);
-        if (raw == null || raw.isBlank()) raw = STATE_DIR_DEFAULT;
+        if (raw == null || raw.isBlank()){ raw = STATE_DIR_DEFAULT; }
         Path p = Path.of(raw).resolve(uid);
         if (memoryAgentId != null && !memoryAgentId.isBlank()) {
             // agentId 是平台生成的标识串（UUID/雪花），与 MemoryPaths.requireUid 同一白名单防 ../ 穿越
@@ -696,7 +696,7 @@ public class SandboxService {
     /** 聊天档宿主临时目录根：多副本部署必须把它指到共享卷，否则同一会话切副本会看不到文件。 */
     private Path chatScratchRoot() {
         String raw = configService.get("chat.scratchDir");
-        if (raw == null || raw.isBlank()) raw = "user-data/chat-scratch";
+        if (raw == null || raw.isBlank()){ raw = "user-data/chat-scratch"; }
         return Path.of(raw);
     }
 

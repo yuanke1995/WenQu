@@ -80,7 +80,7 @@ public class ImageWebConfig implements WebMvcConfigurer {
     static java.util.List<String> textArtifactMimeExts() {
         java.util.List<String> out = new java.util.ArrayList<>();
         for (String ext : PreviewTypes.TEXT_ARTIFACT_EXTS) {
-            if (PreviewTypes.PAGE_EXTS.contains(ext) || WEB_ASSET_EXTS.contains(ext)) continue;
+            if (PreviewTypes.PAGE_EXTS.contains(ext) || WEB_ASSET_EXTS.contains(ext)){ continue; }
             out.add(ext);
         }
         java.util.Collections.sort(out);

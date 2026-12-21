@@ -87,7 +87,7 @@ public class SessionEventService {
 
     private Long doAppend(String sessionId, String userId, String turnId, String goalId,
                           String type, String payload, int payloadMax) {
-        if (sessionId == null || sessionId.isBlank() || type == null || type.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank() || type == null || type.isBlank()){ return null; }
         try {
             SessionEvent event = new SessionEvent();
             event.setSessionId(sessionId);
@@ -228,7 +228,7 @@ public class SessionEventService {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void backfillTurnIdsIfEnabled() {
-        if (!configService.getBoolean("trace.turnIdBackfill", false)) return;
+        if (!configService.getBoolean("trace.turnIdBackfill", false)){ return; }
         try {
             Map<String, Object> r = backfillTurnIds(false, 500);
             log.info("[回填] 存量消息轮身份补写完成：会话 {} 个 · 轮窗口 {} 个 · 补 {} 行 · 因二义跳过 {} 个。"
@@ -261,9 +261,9 @@ public class SessionEventService {
             for (String sessionId : sessionIds) {
                 sessions++;
                 Map<String, LocalDateTime[]> byTurn = turnWindows(sessionId);
-                if (byTurn.isEmpty()) continue;
+                if (byTurn.isEmpty()){ continue; }
                 List<Message> nulls = messagesWithoutTurn(sessionId);
-                if (nulls.isEmpty()) continue;
+                if (nulls.isEmpty()){ continue; }
                 Set<String> claimed = new LinkedHashSet<>();
                 for (Map.Entry<String, LocalDateTime[]> e : byTurn.entrySet()) {
                     windows++;
@@ -272,25 +272,25 @@ public class SessionEventService {
                     List<Message> asks = new ArrayList<>();
                     List<Message> answers = new ArrayList<>();
                     for (Message m : nulls) {
-                        if (claimed.contains(m.getId()) || m.getCreateTime() == null) continue;
-                        if (m.getCreateTime().isBefore(from) || m.getCreateTime().isAfter(to)) continue;
-                        if ("user".equals(m.getRole())) asks.add(m);
-                        else if ("assistant".equals(m.getRole()) || "ai".equals(m.getRole())) answers.add(m);
+                        if (claimed.contains(m.getId()) || m.getCreateTime() == null){ continue; }
+                        if (m.getCreateTime().isBefore(from) || m.getCreateTime().isAfter(to)){ continue; }
+                        if ("user".equals(m.getRole())){ asks.add(m); }
+                        else if ("assistant".equals(m.getRole()) || "ai".equals(m.getRole())){ answers.add(m); }
                     }
                     if (asks.size() != 1 || answers.size() > 1) {
                         skipped++;   // 二义：这一窗对不上唯一的一问
                         continue;
                     }
                     claimed.add(asks.get(0).getId());
-                    if (!answers.isEmpty()) claimed.add(answers.get(0).getId());
+                    if (!answers.isEmpty()){ claimed.add(answers.get(0).getId()); }
                     if (dryRun) {
                         filled += 1 + answers.size();
                         continue;
                     }
                     for (Message m : answers) {
-                        if (writeTurnId(m.getId(), e.getKey())) filled++;
+                        if (writeTurnId(m.getId(), e.getKey())){ filled++; }
                     }
-                    if (writeTurnId(asks.get(0).getId(), e.getKey())) filled++;
+                    if (writeTurnId(asks.get(0).getId(), e.getKey())){ filled++; }
                 }
             }
         } catch (Exception e) {
@@ -322,10 +322,10 @@ public class SessionEventService {
                 .eq(SessionEvent::getSessionId, sessionId)
                 .isNotNull(SessionEvent::getTurnId)
                 .orderByAsc(SessionEvent::getId))) {
-            if (ev.getTurnId() == null || ev.getTurnId().isBlank() || ev.getCreatedAt() == null) continue;
+            if (ev.getTurnId() == null || ev.getTurnId().isBlank() || ev.getCreatedAt() == null){ continue; }
             LocalDateTime[] pair = win.get(ev.getTurnId());
-            if (pair == null) win.put(ev.getTurnId(), new LocalDateTime[]{ev.getCreatedAt(), ev.getCreatedAt()});
-            else pair[1] = ev.getCreatedAt();
+            if (pair == null){ win.put(ev.getTurnId(), new LocalDateTime[]{ev.getCreatedAt(), ev.getCreatedAt()}); }
+            else { pair[1] = ev.getCreatedAt(); }
         }
         return win;
     }
@@ -357,7 +357,7 @@ public class SessionEventService {
      * 保留期一过同样消失，代价只是窗口期内多存一段已删会话的过程记录。
      */
     public int purgeExpired(int retentionDays) {
-        if (retentionDays <= 0) return 0;
+        if (retentionDays <= 0){ return 0; }
         try {
             int n = sessionEventMapper.delete(new LambdaQueryWrapper<SessionEvent>()
                     .lt(SessionEvent::getCreatedAt, LocalDateTime.now().minusDays(retentionDays)));

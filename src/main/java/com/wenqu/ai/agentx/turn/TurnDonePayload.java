@@ -80,8 +80,8 @@ public final class TurnDonePayload {
         done.put("prepMs", in.prepMs);
         done.put("tokens", in.tokens);
         done.put("toolCalls", in.toolCalls);
-        if (in.blocks != null) done.put("blocks", in.blocks);
-        if (in.changes != null) done.put("changes", in.changes);
+        if (in.blocks != null){ done.put("blocks", in.blocks); }
+        if (in.changes != null){ done.put("changes", in.changes); }
         done.put("artifacts", in.artifacts == null ? List.of() : in.artifacts);
         done.put("related", in.related);
         done.put("thinking", in.thinking);
@@ -92,9 +92,9 @@ public final class TurnDonePayload {
         if (in.planRecord != null && "rejected".equals(in.planRecord.get("status"))) {
             done.put("planCancelled", true);
         }
-        if (in.planRecord != null) done.put("planRecord", in.planRecord);
-        if (in.pendingSteers != null && !in.pendingSteers.isEmpty()) done.put("pendingSteers", in.pendingSteers);
-        if (in.extras != null) done.putAll(in.extras);
+        if (in.planRecord != null){ done.put("planRecord", in.planRecord); }
+        if (in.pendingSteers != null && !in.pendingSteers.isEmpty()){ done.put("pendingSteers", in.pendingSteers); }
+        if (in.extras != null){ done.putAll(in.extras); }
         return done;
     }
 }

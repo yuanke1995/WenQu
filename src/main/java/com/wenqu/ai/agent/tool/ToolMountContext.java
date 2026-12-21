@@ -114,9 +114,9 @@ public interface ToolMountContext {
      * 总闸关着时恒为否（见 {@link #masterOn()}）。
      */
     default boolean gateOnFor(ToolFamily family, String gateKey) {
-        if (!masterOn()) return false;
+        if (!masterOn()){ return false; }
         Integer flag = agentFlag(family);
-        if (flag != null) return flag == 1;
+        if (flag != null){ return flag == 1; }
         // gateKey=null：该族没有平台级子开关，总闸开启即随智能体三态/停用名单收口
         return gateKey == null || gateKey.isBlank() || gateOn(gateKey);
     }
@@ -136,8 +136,8 @@ public interface ToolMountContext {
      * 作用在两个族上——策略归属见 {@link ToolFamily#blockedWhenApprovalOff()}。
      */
     default boolean approvalPolicyAllows(ToolFamily family) {
-        if (!family.blockedWhenApprovalOff()) return true;
-        if (approvalOff()) return false;
+        if (!family.blockedWhenApprovalOff()){ return true; }
+        if (approvalOff()){ return false; }
         // 「执行前确认」+ 本轮没有可应答的人 = 这一族不给：挂上去只会让这一支在审批等待里
         // 耗尽整支超时。与 off 档同一处置口径——要拦的能力让模型看不见，而不是给了再等一个不会来的答复。
         // 判据是「有没有人可答」而不是「是不是分支轮」：分支/团队成员的卡能上翻到父轮或团队面板，
@@ -201,14 +201,14 @@ public interface ToolMountContext {
      * 不如让模型压根看不到这个能力（与档位裁剪同一条「收窄要与不存在不可区分」的口径）。
      */
     default boolean turnAllows(ToolDescriptor d) {
-        if (!policyAllows(d)) return false;
+        if (!policyAllows(d)){ return false; }
         // 游客轮不挂「要等人点确认」的工具：分享页没有审批卡通道（ShareChatPage 不处理
         // approval_required、服务端也没有游客审批端点），挂上去那轮只会静默等到审批超时。
         // 与「本轮没人可答」同一条口径——要拦的能力让模型看不见，而不是给了再等一个不会来的答复。
-        if (guestMode() && d != null && d.requiresApproval()) return false;
+        if (guestMode() && d != null && d.requiresApproval()){ return false; }
         // 审批档是 ask、而本轮没有任何人能应答：有副作用的工具在装配期就不挂。
         // 动态族（MCP）没有描述符，由 approvalPolicyAllows 走同一判据。
-        if (approvalAsk() && !approvalCapable() && d != null && d.requiresApproval()) return false;
+        if (approvalAsk() && !approvalCapable() && d != null && d.requiresApproval()){ return false; }
         return !branchTurn() || d == null || !d.viewerRequired();
     }
 

@@ -83,7 +83,7 @@ public class AgentxCluster {
 
     @jakarta.annotation.PreDestroy
     void stopLeaser() {
-        if (leaser != null) leaser.shutdownNow();
+        if (leaser != null){ leaser.shutdownNow(); }
     }
 
     /**
@@ -119,13 +119,13 @@ public class AgentxCluster {
 
     /** 本副本建好/接管了这条会话的实例：占住租约（覆盖写，重建不换位） */
     public void claimHeld(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         coord.claim(HELD_KEY + sessionKey, HELD_TTL);
         myLeases.add(HELD_KEY + sessionKey);
     }
 
     public void releaseHeld(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         myLeases.remove(HELD_KEY + sessionKey);
         coord.release(HELD_KEY + sessionKey);
     }
@@ -145,21 +145,21 @@ public class AgentxCluster {
 
     /** 抢到跟随位才该起一轮续跑；抢不到=已有人在跟（可能在本进程，也可能在别的副本） */
     public boolean acquireFollow(String sessionKey) {
-        if (sessionKey == null) return false;
-        if (!coord.acquire(FOLLOW_KEY + sessionKey, FOLLOW_TTL)) return false;
+        if (sessionKey == null){ return false; }
+        if (!coord.acquire(FOLLOW_KEY + sessionKey, FOLLOW_TTL)){ return false; }
         myLeases.add(FOLLOW_KEY + sessionKey);
         return true;
     }
 
     /** 新一轮的提问者就是权威跟随者：强制占位，覆盖上一轮还没让位的跟随 */
     public void claimFollow(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         coord.claim(FOLLOW_KEY + sessionKey, FOLLOW_TTL);
         myLeases.add(FOLLOW_KEY + sessionKey);
     }
 
     public void releaseFollow(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         myLeases.remove(FOLLOW_KEY + sessionKey);
         coord.release(FOLLOW_KEY + sessionKey);
     }

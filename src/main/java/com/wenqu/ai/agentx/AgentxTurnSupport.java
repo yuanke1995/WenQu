@@ -61,7 +61,7 @@ public class AgentxTurnSupport {
         String sessionKey = sessions.key(cmd);
         for (Map.Entry<String, SessionEvent> e : pending.entrySet()) {
             Map<String, Object> data = e.getValue().data() == null ? Map.of() : e.getValue().data();
-            if ("confirmation".equals(str(data.get("kind")))) continue;
+            if ("confirmation".equals(str(data.get("kind")))){ continue; }
             String notice = TurnInteractionCoordinator.ASK_PENDING_NOTICE;
             try {
                 if (sessions.respondRaw(sessionKey, e.getKey(), "ask", true, null, notice) == null) {
@@ -88,7 +88,7 @@ public class AgentxTurnSupport {
             java.util.Set<String> out = new LinkedHashSet<>(tools.turnGroupedNames(cmd, policy));
             AgentxTurnSlot.Surface surface = slot == null ? null : slot.surface();
             if (surface != null) {
-                if (surface.runCodeMounted()) out.add("run_code");
+                if (surface.runCodeMounted()){ out.add("run_code"); }
                 addFrameworkSurface(out, surface, policy);
             }
             return out;
@@ -100,24 +100,24 @@ public class AgentxTurnSupport {
 
     /** 框架原生工具（deliver_artifact 等）不在注册中心里，按工具面那份清单并进来；只读档/API Key 按名禁用已在 policy.deny 里。 */
     private void addFrameworkSurface(Set<String> out, AgentxTurnSlot.Surface surface, ExecutionPolicy policy) {
-        if (surface.rawCallbacks() == null) return;
-        if (policy.sandboxMode() == SandboxMode.READ_ONLY) return;
+        if (surface.rawCallbacks() == null){ return; }
+        if (policy.sandboxMode() == SandboxMode.READ_ONLY){ return; }
         Set<String> framework = Set.copyOf(WenquAgentxTools.frameworkSurfaceToolNames());
         for (var cb : surface.rawCallbacks()) {
-            if (cb == null || cb.getToolDefinition() == null) continue;
+            if (cb == null || cb.getToolDefinition() == null){ continue; }
             String name = cb.getToolDefinition().name();
-            if (framework.contains(name) && !policy.denies(name)) out.add(name);
+            if (framework.contains(name) && !policy.denies(name)){ out.add(name); }
         }
     }
 
     public void emitPickedSkillHits(ChatCommand cmd, RunChannel channel) {
         List<String> picked = cmd.getSkills();
-        if (picked == null || picked.isEmpty()) return;
+        if (picked == null || picked.isEmpty()){ return; }
         for (String raw : picked) {
-            if (raw == null || raw.isBlank()) continue;
+            if (raw == null || raw.isBlank()){ continue; }
             // 智能体「指定」模式存的是 {uid}/{name} 引用串，命中帧与统计都用裸名
             String name = raw.contains("/") ? raw.substring(raw.lastIndexOf('/') + 1) : raw.trim();
-            if (name.isEmpty()) continue;
+            if (name.isEmpty()){ continue; }
             skillStatsStore.recordRead(cmd.getUserId(), name, cmd.getSessionId());
             try {
                 channel.emit(RunEventType.SKILL_HIT, com.alibaba.fastjson2.JSON.toJSONString(

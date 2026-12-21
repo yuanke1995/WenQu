@@ -48,7 +48,7 @@ final class WorkflowExpr {
      * @throws com.wenqu.ai.common.BizException 语法错误 / 引用了未提供的值 / 结果无法裁决（fail-loud，错误含表达式原文）
      */
     static boolean eval(String expr, Map<String, Object> refs) {
-        if (expr == null || expr.isBlank()) return false;
+        if (expr == null || expr.isBlank()){ return false; }
         String spel = toSpel(expr.trim());
         Expression compiled = CACHE.computeIfAbsent(spel, s -> {
             try {
@@ -84,12 +84,12 @@ final class WorkflowExpr {
 
     /** 非 Boolean 结果的裁决：null / 空串 / 空集合为假，其余为真 */
     private static boolean truthy(Object v) {
-        if (v instanceof Boolean b) return b;
-        if (v == null) return false;
-        if (v instanceof String s) return !s.isEmpty();
-        if (v instanceof java.util.Collection<?> c) return !c.isEmpty();
-        if (v instanceof Map<?, ?> m) return !m.isEmpty();
-        if (v instanceof Number n) return n.doubleValue() != 0.0;
+        if (v instanceof Boolean b){ return b; }
+        if (v == null){ return false; }
+        if (v instanceof String s){ return !s.isEmpty(); }
+        if (v instanceof java.util.Collection<?> c){ return !c.isEmpty(); }
+        if (v instanceof Map<?, ?> m){ return !m.isEmpty(); }
+        if (v instanceof Number n){ return n.doubleValue() != 0.0; }
         return true;
     }
 }

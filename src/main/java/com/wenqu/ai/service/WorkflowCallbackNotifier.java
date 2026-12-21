@@ -29,9 +29,9 @@ final class WorkflowCallbackNotifier {
     /** 终态回调（仅 success/failed/timeout）：异步 POST，失败只告警、不影响运行收口 */
     void fire(WorkflowRun run) {
         String status = run.getStatus();
-        if (!"success".equals(status) && !"failed".equals(status) && !"timeout".equals(status)) return;
+        if (!"success".equals(status) && !"failed".equals(status) && !"timeout".equals(status)){ return; }
         Workflow wf = run.getWorkflowId() == null ? null : workflowMapper.selectById(run.getWorkflowId());
-        if (wf == null || wf.getCallbackUrl() == null || wf.getCallbackUrl().isBlank()) return;
+        if (wf == null || wf.getCallbackUrl() == null || wf.getCallbackUrl().isBlank()){ return; }
         final String url = wf.getCallbackUrl().trim();
         final String secret = wf.getCallbackSecret();
         final String body = JSON.toJSONString(payload(run, status));

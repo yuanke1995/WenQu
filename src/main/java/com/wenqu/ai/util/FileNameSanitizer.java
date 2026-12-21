@@ -32,7 +32,7 @@ public final class FileNameSanitizer {
 
     /** 按字符数截断的重载（用于 ZIP 条目名等需要更短上限的场景）。 */
     public static String sanitize(String name, int maxChars) {
-        if (name == null || name.isBlank()) return "unnamed";
+        if (name == null || name.isBlank()){ return "unnamed"; }
         String cleaned = ILLEGAL.matcher(name.trim()).replaceAll("_");
         cleaned = Normalizer.normalize(cleaned, Normalizer.Form.NFC);
 
@@ -40,15 +40,15 @@ public final class FileNameSanitizer {
         while (!cleaned.isEmpty() && (cleaned.endsWith(".") || cleaned.endsWith(" "))) {
             cleaned = cleaned.substring(0, cleaned.length() - 1);
         }
-        if (cleaned.isEmpty() || ".".equals(cleaned) || "..".equals(cleaned)) return "unnamed";
+        if (cleaned.isEmpty() || ".".equals(cleaned) || "..".equals(cleaned)){ return "unnamed"; }
 
         // 保留名按「主名」判定：CON.txt、con.md 同样命中。
         int dot = cleaned.indexOf('.');
         String stem = dot > 0 ? cleaned.substring(0, dot) : cleaned;
-        if (RESERVED.contains(stem.toUpperCase(Locale.ROOT))) cleaned = "_" + cleaned;
+        if (RESERVED.contains(stem.toUpperCase(Locale.ROOT))){ cleaned = "_" + cleaned; }
 
         int limit = Math.max(1, maxChars);
-        if (cleaned.length() > limit) cleaned = cleaned.substring(0, limit);
+        if (cleaned.length() > limit){ cleaned = cleaned.substring(0, limit); }
         // 截断可能再次留下尾部点/空格。
         while (!cleaned.isEmpty() && (cleaned.endsWith(".") || cleaned.endsWith(" "))) {
             cleaned = cleaned.substring(0, cleaned.length() - 1);
@@ -65,7 +65,7 @@ public final class FileNameSanitizer {
         for (int i = 0; i < cleaned.length(); ) {
             int cp = cleaned.codePointAt(i);
             int n = new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8).length;
-            if (bytes + n > limit) break;
+            if (bytes + n > limit){ break; }
             out.appendCodePoint(cp);
             bytes += n;
             i += Character.charCount(cp);

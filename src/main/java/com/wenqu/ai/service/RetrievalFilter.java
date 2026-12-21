@@ -80,33 +80,33 @@ public record RetrievalFilter(
      * @param kbId 命中块的实际库归属；doc 非空时可传 null 由文档行补齐
      */
     public boolean accepts(AiDocument doc, String kbId) {
-        if (isEmpty()) return true;
+        if (isEmpty()){ return true; }
         String effectiveKb = kbId == null || kbId.isBlank()
                 ? (doc == null ? null : doc.getKbId()) : kbId;
 
         if (kbIds != null) {
-            if (kbIds.isEmpty()) return false;
-            if (effectiveKb == null || effectiveKb.isBlank() || !kbIds.contains(effectiveKb)) return false;
+            if (kbIds.isEmpty()){ return false; }
+            if (effectiveKb == null || effectiveKb.isBlank() || !kbIds.contains(effectiveKb)){ return false; }
         }
         if (docIds != null) {
-            if (docIds.isEmpty() || doc == null || doc.getId() == null) return false;
-            if (!docIds.contains(String.valueOf(doc.getId()))) return false;
+            if (docIds.isEmpty() || doc == null || doc.getId() == null){ return false; }
+            if (!docIds.contains(String.valueOf(doc.getId()))){ return false; }
         }
         if (tags != null && !tags.isEmpty()) {
-            if (!anyTagMatches(doc, tags)) return false;
+            if (!anyTagMatches(doc, tags)){ return false; }
         }
         if (fileTypes != null && !fileTypes.isEmpty()) {
-            if (doc == null || doc.getFileType() == null) return false;
+            if (doc == null || doc.getFileType() == null){ return false; }
             String type = doc.getFileType().trim().toLowerCase(Locale.ROOT);
-            if (!fileTypes.contains(type)) return false;
+            if (!fileTypes.contains(type)){ return false; }
         }
         if (updatedAfter != null || updatedBefore != null) {
-            if (doc == null || doc.getUpdateTime() == null) return false;
-            if (updatedAfter != null && doc.getUpdateTime().isBefore(updatedAfter)) return false;
-            if (updatedBefore != null && !doc.getUpdateTime().isBefore(updatedBefore)) return false;
+            if (doc == null || doc.getUpdateTime() == null){ return false; }
+            if (updatedAfter != null && doc.getUpdateTime().isBefore(updatedAfter)){ return false; }
+            if (updatedBefore != null && !doc.getUpdateTime().isBefore(updatedBefore)){ return false; }
         }
         if (createdBy != null) {
-            if (doc == null || doc.getCreatedBy() == null || !createdBy.equals(doc.getCreatedBy())) return false;
+            if (doc == null || doc.getCreatedBy() == null || !createdBy.equals(doc.getCreatedBy())){ return false; }
         }
         return true;
     }
@@ -123,29 +123,29 @@ public record RetrievalFilter(
     }
 
     private static boolean anyTagMatches(AiDocument doc, Set<String> wanted) {
-        if (doc == null || doc.getTags() == null || doc.getTags().isBlank()) return false;
+        if (doc == null || doc.getTags() == null || doc.getTags().isBlank()){ return false; }
         for (String part : splitTags(doc.getTags())) {
-            if (wanted.contains(part)) return true;
+            if (wanted.contains(part)){ return true; }
         }
         return false;
     }
 
     /** 标签归一：逗号/中文逗号分隔、去空白、去空项 */
     static Set<String> splitTags(String raw) {
-        if (raw == null || raw.isBlank()) return Set.of();
+        if (raw == null || raw.isBlank()){ return Set.of(); }
         Set<String> out = new LinkedHashSet<>();
         for (String part : raw.split("[,，]")) {
             String t = part.trim();
-            if (!t.isEmpty()) out.add(t);
+            if (!t.isEmpty()){ out.add(t); }
         }
         return out;
     }
 
     private static Set<String> copySet(Set<String> raw) {
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         Set<String> out = new LinkedHashSet<>();
         for (String v : raw) {
-            if (v != null && !v.isBlank()) out.add(v.trim());
+            if (v != null && !v.isBlank()){ out.add(v.trim()); }
         }
         return Set.copyOf(out);
     }
@@ -157,9 +157,9 @@ public record RetrievalFilter(
 
     private static Set<String> normalizeTypes(Set<String> raw) {
         Set<String> copied = copySet(raw);
-        if (copied == null) return null;
+        if (copied == null){ return null; }
         Set<String> out = new LinkedHashSet<>();
-        for (String v : copied) out.add(v.toLowerCase(Locale.ROOT));
+        for (String v : copied){ out.add(v.toLowerCase(Locale.ROOT)); }
         return Set.copyOf(out);
     }
 }

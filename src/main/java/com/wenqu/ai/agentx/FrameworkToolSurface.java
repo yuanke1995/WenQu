@@ -34,7 +34,7 @@ public class FrameworkToolSurface {
 
     /** 登记这条会话本轮建了组的注册名（引擎在 buildAgent 里回调，与 stepBudget 同一套登记口）。 */
     public void noteGroupedSurface(String sessionKey, java.util.Set<String> names) {
-        if (sessionKey == null || names == null || names.isEmpty()) return;
+        if (sessionKey == null || names == null || names.isEmpty()){ return; }
         groupedSurfaces.put(sessionKey, java.util.Set.copyOf(names));
     }
 
@@ -61,7 +61,7 @@ public class FrameworkToolSurface {
                                                    com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
         String key = keyOf.apply(cmd);
         FrameworkSessions.Held h = heldLookup.apply(key);
-        if (h == null || h.agent() == null) return java.util.List.of();
+        if (h == null || h.agent() == null){ return java.util.List.of(); }
         java.util.Set<String> stored = groupedSurfaces.get(key);
         // 框架自带的沙盒文件/命令工具是 build 之后才进工具表的，也没有问渠描述符：
         // 在这一刻补进同一张组管理面，档位收紧才能在模型的工具表上生效（而不是调用后被拒）。
@@ -69,7 +69,7 @@ public class FrameworkToolSurface {
         java.util.Set<String> managed = new java.util.LinkedHashSet<>(
                 stored == null ? java.util.Set.<String>of() : stored);
         java.util.Set<String> frameworkManaged = WenquAgentxTools.groupFrameworkSurface(surfaceToolkit, managed);
-        if (managed.isEmpty()) return java.util.List.of();
+        if (managed.isEmpty()){ return java.util.List.of(); }
         String uid = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
         // 两组名字两套判据，都不在这里新写：描述符那批问老装配（族开关/三态/游客/档位/黑名单/在场），
         // 框架沙盒那批按档位与黑名单判（判据与档位闸执行期那条同源）。
@@ -78,7 +78,7 @@ public class FrameworkToolSurface {
                 : (allowed != null && allowed.contains(name));
         java.util.List<String> problems = new java.util.ArrayList<>();
         java.util.Set<String> activated = writeActivatedGroups(h, key, uid, cmd.getSessionId(), managed, want, problems);
-        if (activated == null) return problems;
+        if (activated == null){ return problems; }
         verifySurface(h, key, managed, allowed, want, activated, problems);
         verifySurface(h, key, managed, allowed, want, activated, problems);
         return problems;
@@ -91,7 +91,7 @@ public class FrameworkToolSurface {
                                java.util.Set<String> activated, java.util.List<String> problems) {
         try {
             io.agentscope.core.tool.Toolkit toolkit = h.agent().getToolkit();
-            if (toolkit == null) return;
+            if (toolkit == null){ return; }
             java.util.Set<String> schemaNames = new java.util.LinkedHashSet<>();
             for (var schema : toolkit.getToolSchemas(activated)) {
                 schemaNames.add(schema.getName());
@@ -101,8 +101,8 @@ public class FrameworkToolSurface {
             for (String name : managed) {
                 boolean wanted = want.test(name);
                 boolean seen = schemaNames.contains(name);
-                if (wanted && !seen) missing.add(name);
-                if (!wanted && seen) extra.add(name);
+                if (wanted && !seen){ missing.add(name); }
+                if (!wanted && seen){ extra.add(name); }
             }
             reportMismatch(key, missing, extra, problems);
             // 阳性对照：一致也要留一行，否则「没报错」分不清是「比过了」还是「压根没跑到」
@@ -116,7 +116,7 @@ public class FrameworkToolSurface {
 
     private void reportMismatch(String key, java.util.List<String> missing, java.util.List<String> extra,
                                 java.util.List<String> problems) {
-        if (missing.isEmpty() && extra.isEmpty()) return;
+        if (missing.isEmpty() && extra.isEmpty()){ return; }
         log.error("[agentx] 工具面双跑不一致（session={}）：应挂未挂={}，不该挂却挂着={}", key, missing, extra);
         if (!missing.isEmpty()) {
             problems.add("这轮有允许的能力没挂上（配置允许、框架工具表里没有）：" + String.join("、", missing));
@@ -141,8 +141,8 @@ public class FrameworkToolSurface {
             java.util.List<String> toRemove = new java.util.ArrayList<>();
             for (String name : managed) {
                 boolean wanted = want.test(name);
-                if (wanted && !current.contains(name)) toAdd.add(name);
-                if (!wanted && current.contains(name)) toRemove.add(name);
+                if (wanted && !current.contains(name)){ toAdd.add(name); }
+                if (!wanted && current.contains(name)){ toRemove.add(name); }
             }
             if (!toAdd.isEmpty() || !toRemove.isEmpty()) {
                 toolContext.replaceActivatedGroups(toRemove, toAdd);

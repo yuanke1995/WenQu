@@ -123,27 +123,27 @@ public class WebParser implements DocumentParser {
             }
             if (tag.length() == 2 && tag.charAt(0) == 'h' && tag.charAt(1) >= '1' && tag.charAt(1) <= '6') {
                 String text = el.text().trim();
-                if (text.isEmpty()) continue;
+                if (text.isEmpty()){ continue; }
                 // 超长标题（超过 HEADING_MAX_TEXT 字）是注释性副标题（如法条的「（2003年…修正）」），不是章节名：
                 // 拿它当块标题会盖掉真正的章节标题，标题路径也被这条长句灌满
                 boolean annotation = text.length() > HEADING_MAX_TEXT;
                 if (!annotation) {
                     flush(chunks, buf, currentTitle(headings, pageTitle), titlePath(headings));
                     int level = tag.charAt(1) - '0';
-                    while (!headings.isEmpty() && Integer.parseInt(headings.peekLast()[0]) >= level) headings.removeLast();
+                    while (!headings.isEmpty() && Integer.parseInt(headings.peekLast()[0]) >= level){ headings.removeLast(); }
                     headings.addLast(new String[]{String.valueOf(level), text});
                 }
                 continue;
             }
-            if (!LEAF_TAGS.contains(tag)) continue;
-            if (hasBlockDescendant(el)) continue; // 容器：交给子元素产出（判据只看后代，不含自身）
-            if (isPageSkeleton(el)) continue;      // 页面骨架（导航条/字号栏/来源行）：不是正文
+            if (!LEAF_TAGS.contains(tag)){ continue; }
+            if (hasBlockDescendant(el)){ continue; }// 容器：交给子元素产出（判据只看后代，不含自身）// 容器：交给子元素产出（判据只看后代，不含自身）
+            if (isPageSkeleton(el)){ continue; }// 页面骨架（导航条/字号栏/来源行）：不是正文// 页面骨架（导航条/字号栏/来源行）：不是正文
             String text = extractText(el);
-            if (text.isEmpty()) continue;
+            if (text.isEmpty()){ continue; }
             // 逐行入缓冲：<br> 换行保留下来，段落边界不丢（否则整页正文粘成一行，切分在句子中间断）
             for (String line : text.split("\n")) {
                 String t = line.trim();
-                if (t.isEmpty()) continue;
+                if (t.isEmpty()){ continue; }
                 buf.append(t).append('\n');
             }
             if (buf.length() >= maxChunkSize()) {
@@ -164,8 +164,8 @@ public class WebParser implements DocumentParser {
      */
     private static boolean hasBlockDescendant(Element el) {
         for (Element c : el.getAllElements()) {
-            if (c == el) continue; // 自身不算
-            if (BLOCK_CHILD_PROBE.contains(c.tagName())) return true;
+            if (c == el){ continue; }// 自身不算// 自身不算
+            if (BLOCK_CHILD_PROBE.contains(c.tagName())){ return true; }
         }
         return false;
     }
@@ -179,14 +179,14 @@ public class WebParser implements DocumentParser {
      */
     private static boolean isPageSkeleton(Element el) {
         String text = el.text().trim();
-        if (text.isEmpty()) return true;
-        if (text.length() > SKELETON_MAX_TEXT) return false; // 长文本：即便有链接也是正文
+        if (text.isEmpty()){ return true; }
+        if (text.length() > SKELETON_MAX_TEXT){ return false; }// 长文本：即便有链接也是正文// 长文本：即便有链接也是正文
         // 链接文字占全文比例过半 → 导航目录/工具条
         int linkChars = 0;
-        for (Element a : el.select("a")) linkChars += a.text().trim().length();
-        if (linkChars * 2 >= text.length()) return true;
+        for (Element a : el.select("a")){ linkChars += a.text().trim().length(); }
+        if (linkChars * 2 >= text.length()){ return true; }
         // 含交互控件（打印/关闭/翻页/登录等）→ 工具条
-        if (!el.select("button, input, select, [onclick]").isEmpty()) return true;
+        if (!el.select("button, input, select, [onclick]").isEmpty()){ return true; }
         // 短且不是完整句子（无句读收尾）→ 版面碎片（来源行、版权行、字号提示）
         return text.length() <= FRAGMENT_MAX_TEXT && !text.matches(".*[。！？；.!?;]$");
     }
@@ -196,7 +196,7 @@ public class WebParser implements DocumentParser {
      * jsoup 的 {@code text()} 会把它折成空格，整段正文粘成一行，切分时从句子中间断开）。
      */
     private static String extractText(Element el) {
-        if ("pre".equals(el.tagName())) return el.wholeText(); // pre 保留原始空白
+        if ("pre".equals(el.tagName())){ return el.wholeText(); }// pre 保留原始空白// pre 保留原始空白
         StringBuilder sb = new StringBuilder();
         collectText(el, sb);
         return sb.toString().replaceAll("[ \\t\\u00a0]+", " ");
@@ -219,15 +219,15 @@ public class WebParser implements DocumentParser {
 
     /** 当前块标题：最近一级标题；整页无标题时用页面 title（保证检索/引用有可读标题） */
     private String currentTitle(Deque<String[]> headings, String pageTitle) {
-        if (!headings.isEmpty()) return headings.peekLast()[1];
+        if (!headings.isEmpty()){ return headings.peekLast()[1]; }
         return pageTitle;
     }
 
     /** 章节路径（一级/二级/…；无标题层级为空，与 docx 语义一致） */
     private String titlePath(Deque<String[]> headings) {
-        if (headings.isEmpty()) return null;
+        if (headings.isEmpty()){ return null; }
         List<String> parts = new ArrayList<>();
-        for (String[] h : headings) parts.add(h[1]);
+        for (String[] h : headings){ parts.add(h[1]); }
         return String.join("/", parts);
     }
 
@@ -235,7 +235,7 @@ public class WebParser implements DocumentParser {
     private void flush(List<Chunk> chunks, StringBuilder buf, String title, String titlePath) {
         String body = buf.toString().trim();
         buf.setLength(0);
-        if (body.isEmpty()) return;
+        if (body.isEmpty()){ return; }
         String t = title == null ? "" : title;
         String path = titlePath == null || titlePath.isBlank() ? null : titlePath;
         int maxSize = maxChunkSize();
@@ -249,7 +249,7 @@ public class WebParser implements DocumentParser {
             int end = Math.min(start + maxSize, body.length());
             if (end < body.length()) {
                 int nl = body.lastIndexOf('\n', end);
-                if (nl > start) end = nl;
+                if (nl > start){ end = nl; }
             }
             String part = body.substring(start, end).trim();
             if (!part.isEmpty()) {
@@ -261,6 +261,6 @@ public class WebParser implements DocumentParser {
     }
 
     private void report(ParseProgress progress, int percent, String desc) {
-        if (progress != null) progress.onProgress(percent, desc);
+        if (progress != null){ progress.onProgress(percent, desc); }
     }
 }

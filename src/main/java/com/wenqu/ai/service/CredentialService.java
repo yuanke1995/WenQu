@@ -48,7 +48,7 @@ public class CredentialService {
                 .eq(Credential::getUid, uid)
                 .orderByDesc(Credential::getUpdateTime));
         List<CredentialVo> out = new ArrayList<>(rows.size());
-        for (Credential c : rows) out.add(toDto(c));
+        for (Credential c : rows){ out.add(toDto(c)); }
         return out;
     }
 
@@ -79,10 +79,10 @@ public class CredentialService {
         LambdaUpdateWrapper<Credential> up = new LambdaUpdateWrapper<Credential>()
                 .eq(Credential::getId, id)
                 .set(Credential::getUpdateTime, LocalDateTime.now());
-        if (name != null && !name.isBlank()) up.set(Credential::getName, requireName(name));
-        if (remark != null) up.set(Credential::getRemark, trimTo(remark, MAX_REMARK));
+        if (name != null && !name.isBlank()){ up.set(Credential::getName, requireName(name)); }
+        if (remark != null){ up.set(Credential::getRemark, trimTo(remark, MAX_REMARK)); }
         if (value != null && !value.isBlank() && !value.trim().startsWith(MASK_PREFIX)) {
-            if (value.length() > MAX_VALUE) throw new BizException("凭据值不超过 " + MAX_VALUE + " 个字符");
+            if (value.length() > MAX_VALUE){ throw new BizException("凭据值不超过 " + MAX_VALUE + " 个字符"); }
             up.set(Credential::getValue, crypto.encrypt(value));
         }
         try {
@@ -106,11 +106,11 @@ public class CredentialService {
      */
     public Map<String, String> plainByName(String uid) {
         Map<String, String> out = new LinkedHashMap<>();
-        if (uid == null || uid.isBlank()) return out;
+        if (uid == null || uid.isBlank()){ return out; }
         for (Credential c : credentialMapper.selectList(new LambdaQueryWrapper<Credential>()
                 .eq(Credential::getUid, uid))) {
             String plain = crypto.decrypt(c.getValue());
-            if (plain != null) out.put(c.getName(), plain);
+            if (plain != null){ out.put(c.getName(), plain); }
         }
         return out;
     }
@@ -118,7 +118,7 @@ public class CredentialService {
     /** 归属校验：非本人记录一律按「不存在」处理（不泄露存在性） */
     private Credential ownRow(String uid, String id) {
         Credential c = id == null ? null : credentialMapper.selectById(id);
-        if (c == null || !uid.equals(c.getUid())) throw new BizException(404, "凭据不存在");
+        if (c == null || !uid.equals(c.getUid())){ throw new BizException(404, "凭据不存在"); }
         return c;
     }
 
@@ -134,29 +134,29 @@ public class CredentialService {
     }
 
     private static String mask(String plain) {
-        if (plain == null || plain.isEmpty()) return "";
-        if (plain.length() <= 4) return MASK_PREFIX;
+        if (plain == null || plain.isEmpty()){ return ""; }
+        if (plain.length() <= 4){ return MASK_PREFIX; }
         return MASK_PREFIX + plain.substring(plain.length() - 4);
     }
 
     private static String requireName(String name) {
         String n = name == null ? "" : name.trim();
-        if (n.isEmpty()) throw new BizException("请填写凭据名称");
-        if (n.length() > MAX_NAME) throw new BizException("凭据名称不超过 " + MAX_NAME + " 个字符");
-        if (n.contains("}") || n.contains("{")) throw new BizException("凭据名称不能包含大括号");
+        if (n.isEmpty()){ throw new BizException("请填写凭据名称"); }
+        if (n.length() > MAX_NAME){ throw new BizException("凭据名称不超过 " + MAX_NAME + " 个字符"); }
+        if (n.contains("}") || n.contains("{")){ throw new BizException("凭据名称不能包含大括号"); }
         return n;
     }
 
     private static String requireValue(String value) {
-        if (value == null || value.isBlank()) throw new BizException("请填写凭据值");
-        if (value.length() > MAX_VALUE) throw new BizException("凭据值不超过 " + MAX_VALUE + " 个字符");
+        if (value == null || value.isBlank()){ throw new BizException("请填写凭据值"); }
+        if (value.length() > MAX_VALUE){ throw new BizException("凭据值不超过 " + MAX_VALUE + " 个字符"); }
         return value;
     }
 
     private static String trimTo(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim();
-        if (t.isEmpty()) return null;
+        if (t.isEmpty()){ return null; }
         return t.length() <= max ? t : t.substring(0, max);
     }
 }

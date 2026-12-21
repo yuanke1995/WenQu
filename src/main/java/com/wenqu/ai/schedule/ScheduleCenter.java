@@ -254,7 +254,7 @@ public class ScheduleCenter {
                 () -> false,
                 () -> {
                     int days = tempFileRetentionDays();
-                    if (days <= 0) return;   // ≤0 = 不清理（负值传给按时间戳比的清理方法会变成「全删」）
+                    if (days <= 0){ return; }// ≤0 = 不清理（负值传给按时间戳比的清理方法会变成「全删」）// ≤0 = 不清理（负值传给按时间戳比的清理方法会变成「全删」）
                     Map<String, IntSupplier> steps = new LinkedHashMap<>();
                     steps.put("聊天图片", () -> {
                         userImageService.cleanupChatImages(days * 24L * 3600_000L);
@@ -498,7 +498,7 @@ public class ScheduleCenter {
         for (Map.Entry<String, IntSupplier> step : steps.entrySet()) {
             try {
                 int n = step.getValue().getAsInt();
-                if (n > 0) counted.add(step.getKey() + " " + n);
+                if (n > 0){ counted.add(step.getKey() + " " + n); }
             } catch (Exception e) {
                 String msg = e.getMessage() == null ? e.toString() : e.getMessage();
                 failed.add(step.getKey() + "（" + msg + "）");
@@ -629,8 +629,8 @@ public class ScheduleCenter {
             long now = System.currentTimeMillis();
             for (PeriodicTask task : tasks) {
                 long interval = task.intervalMs.getAsLong();
-                if (interval <= 0) continue; // ≤0=暂停（改回正值下个节拍自动恢复）
-                if (now - task.lastRunAt >= Math.max(interval, MIN_INTERVAL_MS)) fire(task, "auto");
+                if (interval <= 0){ continue; }// ≤0=暂停（改回正值下个节拍自动恢复）// ≤0=暂停（改回正值下个节拍自动恢复）
+                if (now - task.lastRunAt >= Math.max(interval, MIN_INTERVAL_MS)){ fire(task, "auto"); }
             }
         } catch (Exception e) {
             log.warn("[Schedule] 调度节拍异常（忽略继续）: {}", e.getMessage());
@@ -643,7 +643,7 @@ public class ScheduleCenter {
         task.lastTrigger = trigger;
         ThreadPoolManager.execute(() -> {
             // 防重叠 CAS 放在任务体内：提交被拒绝丢弃（队列满）不影响下轮重试
-            if (!task.running.compareAndSet(false, true)) return;
+            if (!task.running.compareAndSet(false, true)){ return; }
             runBody(task);
         });
     }

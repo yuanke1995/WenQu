@@ -70,8 +70,8 @@ public class IdentityAdminWebService {
 
     public ResultJson<IdentityTestVo> test(String id) {
         IdentityProvider p = providerService.getByIdForAdmin(id);
-        if (p == null) throw new BizException("认证源不存在");
-        if (!"ldap".equals(p.getType())) throw new BizException("连接测试当前仅支持 LDAP 认证源");
+        if (p == null){ throw new BizException("认证源不存在"); }
+        if (!"ldap".equals(p.getType())){ throw new BizException("连接测试当前仅支持 LDAP 认证源"); }
         try {
             ldapDirectoryService.testConnection(p);
             return ResultJson.ok(new IdentityTestVo(true, null), "连接成功");
@@ -107,8 +107,8 @@ public class IdentityAdminWebService {
 
     public ResultJson<SyncLogVo> syncNow(String providerId) {
         IdentityProvider p = providerService.getByIdForAdmin(providerId);
-        if (p == null) throw new BizException("认证源不存在");
-        if (!"ldap".equals(p.getType())) throw new BizException("手动同步当前仅支持 LDAP 认证源（SCIM 由 IdP 推送）");
+        if (p == null){ throw new BizException("认证源不存在"); }
+        if (!"ldap".equals(p.getType())){ throw new BizException("手动同步当前仅支持 LDAP 认证源（SCIM 由 IdP 推送）"); }
         return ResultJson.ok(syncLogVo(directorySyncService.syncNow(p)), "同步完成");
     }
 
@@ -136,7 +136,7 @@ public class IdentityAdminWebService {
     }
 
     private static Integer intOrNull(Object v) {
-        if (v == null || String.valueOf(v).isBlank()) return null;
+        if (v == null || String.valueOf(v).isBlank()){ return null; }
         try {
             return Integer.parseInt(String.valueOf(v));
         } catch (NumberFormatException e) {

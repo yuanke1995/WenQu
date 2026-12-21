@@ -123,8 +123,8 @@ public class ConnectivityProbeService {
         String[] np = DynamicOpenAiChatModel.normalize(base, pathCfg, "/v1/chat/completions", "/chat/completions");
         String url = np[0] + np[1];
 
-        if (np[0].isBlank()) return fail(start, "网关地址为空");
-        if (mdl.isBlank()) return fail(start, "模型名为空");
+        if (np[0].isBlank()){ return fail(start, "网关地址为空"); }
+        if (mdl.isBlank()){ return fail(start, "模型名为空"); }
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", mdl);
@@ -142,10 +142,10 @@ public class ConnectivityProbeService {
         String key = nvl(apiKey);
         String mdl = model == null ? "" : model.trim();
         String p = nvl(path);
-        if (base.isBlank()) return fail(start, "网关地址为空");
-        if (mdl.isBlank()) return fail(start, "模型名为空");
+        if (base.isBlank()){ return fail(start, "网关地址为空"); }
+        if (mdl.isBlank()){ return fail(start, "模型名为空"); }
         int dim = DynamicEmbeddingModel.probe(base, key, mdl, p);
-        if (dim <= 0) return fail(start, "返回维度非法(" + dim + ")，疑似网关不兼容 OpenAI embeddings 协议");
+        if (dim <= 0){ return fail(start, "返回维度非法(" + dim + ")，疑似网关不兼容 OpenAI embeddings 协议"); }
         return ok(start, "可用，向量维度 " + dim);
     }
 
@@ -156,10 +156,10 @@ public class ConnectivityProbeService {
     private ProviderProbeVo rerankProbe(String baseUrl, String apiKey, String model, long start) {
         // rerank.baseUrl 全局键已退役：重排探测只认表单显式传入的地址（供应商登记页「先测后存」）
         String base = baseUrl == null ? "" : baseUrl.trim();
-        if (base.isBlank()) return fail(start, "服务地址为空");
+        if (base.isBlank()){ return fail(start, "服务地址为空"); }
         // 仅按显式传入的模型名探测（rerank.model 归知识库检索设置绑定：值随库配置变化，探测不读全局）
         String mdl = model == null || model.isBlank() ? "" : model.trim();
-        if (mdl.isBlank()) return fail(start, "模型名为空");
+        if (mdl.isBlank()){ return fail(start, "模型名为空"); }
         // 与 RerankService 一致：版本段尾缀（…/v1、…/v4）自动移入重排路径（本地地址保持 /v1/rerank）
         String[] np = DynamicOpenAiChatModel.normalize(base, "", "/v1/rerank", "/rerank");
         String url = np[0] + np[1];
@@ -176,10 +176,10 @@ public class ConnectivityProbeService {
      */
     private ProviderProbeVo keywordProbe(String baseUrl, String apiKey, long start) {
         String base = value(baseUrl, "keyword.baseUrl");
-        if (base.isBlank()) return fail(start, "服务地址为空");
+        if (base.isBlank()){ return fail(start, "服务地址为空"); }
         String root = stripTrailingSlash(base);
         ProviderProbeVo health = get(root + "/health", null, start, "Meilisearch " + root);
-        if (!health.available()) return health;
+        if (!health.available()){ return health; }
         String key = secret(apiKey, "keyword.apiKey");
         ProviderProbeVo indexed = get(root + "/indexes", key, start, "Meilisearch 密钥校验");
         if (!indexed.available()) {
@@ -195,9 +195,9 @@ public class ConnectivityProbeService {
      */
     private ProviderProbeVo ocrMineruProbe(String baseUrl, long start) {
         String base = value(baseUrl, "parse.ocrMineruUri");
-        if (base.isBlank()) return fail(start, "服务地址为空");
+        if (base.isBlank()){ return fail(start, "服务地址为空"); }
         String root = stripTrailingSlash(base);
-        if (!isHttpUrl(root)) return fail(start, "地址不合法（仅支持 http/https）：" + root);
+        if (!isHttpUrl(root)){ return fail(start, "地址不合法（仅支持 http/https）：" + root); }
         String url = root + "/openapi.json";
         try {
             RestClient client = RestClient.builder().requestFactory(factory()).build();
@@ -215,7 +215,7 @@ public class ConnectivityProbeService {
     /** PP-StructureV3 serving（PaddleX）探测：GET {baseUrl}/health 返回 2xx 即就绪 */
     private ProviderProbeVo ocrPpProbe(String baseUrl, long start) {
         String base = value(baseUrl, "parse.ocrPpUri");
-        if (base.isBlank()) return fail(start, "服务地址为空");
+        if (base.isBlank()){ return fail(start, "服务地址为空"); }
         String root = stripTrailingSlash(base);
         return get(root + "/health", null, start, "PP-StructureV3 " + root);
     }
@@ -229,9 +229,9 @@ public class ConnectivityProbeService {
      */
     private ProviderProbeVo sandboxProbe(String baseUrl, String apiKey, long start) {
         String base = value(baseUrl, "sandbox.provisionerUrl");
-        if (base.isBlank()) return fail(start, "服务地址为空");
+        if (base.isBlank()){ return fail(start, "服务地址为空"); }
         String root = stripTrailingSlash(base);
-        if (!isHttpUrl(root)) return fail(start, "地址不合法（仅支持 http/https）：" + root);
+        if (!isHttpUrl(root)){ return fail(start, "地址不合法（仅支持 http/https）：" + root); }
 
         String healthBody;
         try {
@@ -266,21 +266,21 @@ public class ConnectivityProbeService {
      * @return 形如「（后端 docker，在管沙盒 2 个）」的片段；不是 provisioner 的响应返回 null
      */
     private static String provisionerFlavor(String body) {
-        if (body == null || !body.contains("\"status\"")) return null;
+        if (body == null || !body.contains("\"status\"")){ return null; }
         String backend = "";
         String tracked = "";
         try {
             JSONObject h = JSONObject.parseObject(body);
-            if (h == null || h.getString("status") == null) return null;
+            if (h == null || h.getString("status") == null){ return null; }
             backend = h.getString("backend");
             tracked = h.getString("tracked_sandboxes");
         } catch (Exception e) {
             return null;
         }
         StringBuilder sb = new StringBuilder("（");
-        if (backend != null && !backend.isBlank()) sb.append("后端 ").append(backend);
+        if (backend != null && !backend.isBlank()){ sb.append("后端 ").append(backend); }
         if (tracked != null && !tracked.isBlank()) {
-            if (sb.length() > 1) sb.append("，");
+            if (sb.length() > 1){ sb.append("，"); }
             sb.append("在管沙盒 ").append(tracked).append(" 个");
         }
         return sb.length() > 1 ? sb.append("）").toString() : "";
@@ -302,7 +302,7 @@ public class ConnectivityProbeService {
         String provider = nvl(configService.get("webSearch.provider"));
         // 未设置与运行时同口径回落 generic（WebSearchService：个人专属键没有全局层，
         // 空值走平台内置 SearXNG）；这里若按 schema 的 def 猜 tavily，默认用户一测就报缺 Key
-        if (provider.isBlank()) provider = "generic";
+        if (provider.isBlank()){ provider = "generic"; }
         // 表单显式传值（管理端探测，管理员可信）优先；否则走运行时同一口径的服务商地址
         // （平台内置地址只给 generic，个人覆盖地址出站前过公网校验），保证「测得通」=「跑得通」
         String base = (baseUrl == null || baseUrl.isBlank())
@@ -358,14 +358,14 @@ public class ConnectivityProbeService {
         String root = stripTrailingSlash(base);
         String url = root + "/search?q=" + URLEncoder.encode(PROBE_QUERY, StandardCharsets.UTF_8)
                 + "&format=json&limit=1";
-        if (!isHttpUrl(root)) return fail(start, "地址不合法（仅支持 http/https）：" + root);
+        if (!isHttpUrl(root)){ return fail(start, "地址不合法（仅支持 http/https）：" + root); }
 
         String body;
         try {
             RestClient client = RestClient.builder().requestFactory(factory()).build();
             RestClient.RequestHeadersSpec<?> spec = client.get().uri(url);
             // SearXNG 通常无鉴权；非空时仍按 Bearer 带上，兼容前面挂了网关的场景（与运行时一致）
-            if (!key.isBlank()) spec = spec.header("Authorization", "Bearer " + key);
+            if (!key.isBlank()){ spec = spec.header("Authorization", "Bearer " + key); }
             body = spec.retrieve().toEntity(String.class).getBody();
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
@@ -400,7 +400,7 @@ public class ConnectivityProbeService {
      */
     private ProviderProbeVo postSearchProbe(String url, String key, Object body,
                                                 long start, String label, boolean bochaShape) {
-        if (!isHttpUrl(url)) return fail(start, "地址不合法（仅支持 http/https）：" + url);
+        if (!isHttpUrl(url)){ return fail(start, "地址不合法（仅支持 http/https）：" + url); }
         if (key.isBlank()) {
             return fail(start, "服务 Key 为空（" + label + " 按 Bearer 鉴权，缺 Key 必然 401）");
         }
@@ -434,8 +434,8 @@ public class ConnectivityProbeService {
 
     /** Bocha 的结果数组在 data.webPages.value（三层嵌套，与 BochaSearchProvider 解析口径一致） */
     private static JSONArray bochaResults(JSONObject obj) {
-        if (obj == null || obj.getJSONObject("data") == null) return null;
-        if (obj.getJSONObject("data").getJSONObject("webPages") == null) return null;
+        if (obj == null || obj.getJSONObject("data") == null){ return null; }
+        if (obj.getJSONObject("data").getJSONObject("webPages") == null){ return null; }
         return obj.getJSONObject("data").getJSONObject("webPages").getJSONArray("value");
     }
 
@@ -446,7 +446,7 @@ public class ConnectivityProbeService {
      */
     private ProviderProbeVo audioProbe(String baseUrl, String apiKey, long start) {
         String base = nvl(baseUrl);
-        if (base.isBlank()) return fail(start, "网关地址为空");
+        if (base.isBlank()){ return fail(start, "网关地址为空"); }
         // 与运行时同款路径归一：版本段尾缀（…/v1、…/v4）自动移入模型列表路径
         String[] np = DynamicOpenAiChatModel.normalize(base, "", "/v1/models", "/models");
         String url = np[0] + np[1];
@@ -470,7 +470,7 @@ public class ConnectivityProbeService {
 
     private ProviderProbeVo request(String url, String apiKey, String what, long start,
                                         boolean post, Object body) {
-        if (!isHttpUrl(url)) return fail(start, "地址不合法（仅支持 http/https）：" + url);
+        if (!isHttpUrl(url)){ return fail(start, "地址不合法（仅支持 http/https）：" + url); }
         boolean hasKey = apiKey != null && !apiKey.isBlank();
         try {
             RestClient client = RestClient.builder().requestFactory(factory()).build();
@@ -478,11 +478,11 @@ public class ConnectivityProbeService {
             if (post) {
                 RestClient.RequestBodySpec spec = client.post().uri(url)
                         .contentType(MediaType.APPLICATION_JSON);
-                if (hasKey) spec = spec.header("Authorization", "Bearer " + apiKey);
+                if (hasKey){ spec = spec.header("Authorization", "Bearer " + apiKey); }
                 resp = spec.body(body).retrieve().toEntity(String.class);
             } else {
                 RestClient.RequestHeadersSpec<?> spec = client.get().uri(url);
-                if (hasKey) spec = spec.header("Authorization", "Bearer " + apiKey);
+                if (hasKey){ spec = spec.header("Authorization", "Bearer " + apiKey); }
                 resp = spec.retrieve().toEntity(String.class);
             }
             int status = resp.getStatusCode().value();
@@ -531,7 +531,7 @@ public class ConnectivityProbeService {
 
     private static String stripTrailingSlash(String url) {
         String u = url == null ? "" : url.trim();
-        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        while (u.endsWith("/")){ u = u.substring(0, u.length() - 1); }
         return u;
     }
 
@@ -541,19 +541,19 @@ public class ConnectivityProbeService {
     }
 
     private static String safe(String body) {
-        if (body == null) return "";
+        if (body == null){ return ""; }
         String b = body.replaceAll("\\s+", " ").trim();
         return b.isEmpty() ? "（空响应）" : b;
     }
 
     private static String cut(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.length() <= DETAIL_MAX ? s : s.substring(0, DETAIL_MAX) + "…";
     }
 
     private static String rootMessage(Throwable e) {
         Throwable t = e;
-        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+        while (t.getCause() != null && t.getCause() != t){ t = t.getCause(); }
         String m = t.getMessage();
         return m == null || m.isBlank() ? t.getClass().getSimpleName() : m;
     }

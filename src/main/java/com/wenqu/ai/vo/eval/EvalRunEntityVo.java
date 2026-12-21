@@ -69,7 +69,7 @@ public record EvalRunEntityVo(
 
     /** 从实体映射。 */
     public static EvalRunEntityVo from(RetrievalEvalRun r) {
-        if (r == null) return null;
+        if (r == null){ return null; }
         return new EvalRunEntityVo(
                 r.getId(), r.getSetId(), r.getSetVersion(), r.getScopeKbId(), r.getTriggerKind(), r.getStatus(),
                 r.getTotal(), r.getDone(), r.getKList(), r.getParamsId(), r.getGroupsJson(), r.getMetricsJson(),

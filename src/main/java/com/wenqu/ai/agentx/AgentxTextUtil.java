@@ -23,7 +23,7 @@ public final class AgentxTextUtil {
     /** 取第一个非空串；全空返回 null。 */
     public static String firstNonBlank(String... values) {
         for (String v : values) {
-            if (v != null && !v.isBlank()) return v;
+            if (v != null && !v.isBlank()){ return v; }
         }
         return null;
     }
@@ -57,11 +57,11 @@ public final class AgentxTextUtil {
 
     /** 某轮的首个事件 seq：接流时从这条开始读，避免把上一轮的尾部事件算进来。 */
     public static long turnStartSeq(AgentSession session, String frameworkTurnId, long fallback) {
-        if (frameworkTurnId == null || frameworkTurnId.isBlank()) return fallback;
+        if (frameworkTurnId == null || frameworkTurnId.isBlank()){ return fallback; }
         long first = Long.MAX_VALUE;
         try {
             for (SessionEvent e : session.log().scan(0, session.log().head().seq())) {
-                if (frameworkTurnId.equals(e.turnId()) && e.seq() < first) first = e.seq();
+                if (frameworkTurnId.equals(e.turnId()) && e.seq() < first){ first = e.seq(); }
             }
         } catch (Exception e) {
             return fallback;
@@ -72,7 +72,7 @@ public final class AgentxTextUtil {
     /** 路径归一：优先 realpath（解析符号链接），失败则回落绝对路径。 */
     public static String realRoot(String raw) {
         String p = raw == null ? "" : raw.trim();
-        if (p.isEmpty()) return p;
+        if (p.isEmpty()){ return p; }
         try {
             return Path.of(p).toRealPath().toString();
         } catch (Exception e) {
@@ -82,14 +82,14 @@ public final class AgentxTextUtil {
 
     /** 计划正文取值：plan_write 攒下的正文 → plan_exit 的 summary → 入参纯文本 → 兜底说明。 */
     public static String planTextOf(Object input, String planMarkdown) {
-        if (planMarkdown != null && !planMarkdown.isBlank()) return planMarkdown.trim();
+        if (planMarkdown != null && !planMarkdown.isBlank()){ return planMarkdown.trim(); }
         String fallback;
         if (input instanceof java.util.Map<?, ?> in) {
             fallback = com.wenqu.ai.agentx.AgentxToolCardCodec.str(in.get("summary")).trim();
         } else {
             fallback = com.wenqu.ai.agentx.AgentxToolCardCodec.str(input).trim();
         }
-        if (!fallback.isEmpty()) return fallback;
+        if (!fallback.isEmpty()){ return fallback; }
         return NO_PLAN_BODY;
     }
 

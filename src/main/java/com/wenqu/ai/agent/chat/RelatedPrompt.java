@@ -23,7 +23,7 @@ public final class RelatedPrompt {
     public static String line() {
         int n = COUNT;
         StringBuilder ex = new StringBuilder("建议1");
-        for (int i = 2; i <= n; i++) ex.append("|建议").append(i);
+        for (int i = 2; i <= n; i++){ ex.append("|建议").append(i); }
         return "\n回答末尾用 <related>" + ex + "</related> 输出 " + n
                 + " 条下一步建议（用 | 分隔）：结合本轮回答与用户目标给出，可以是想确认清楚的追问、值得深入的方向，"
                 + "也可以是马上能执行的操作，几条建议的类型不要雷同；每条要具体、可直接点选，如无合适建议可不输出。";

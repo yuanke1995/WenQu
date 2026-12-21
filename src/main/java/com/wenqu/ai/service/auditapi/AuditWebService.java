@@ -34,7 +34,7 @@ public class AuditWebService {
     public ResultJson<AuditPageVo> list(int days, String actor, String target, String action,
                                         String keyword, int page, int size, String tenant,
                                         HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "audit:read")) return ResultJson.error("审计事件仅管理员可查");
+        if (!adminGuard.requirePermission(request, "audit:read")){ return ResultJson.error("审计事件仅管理员可查"); }
         TimeRange range = rangeOf(days);
         String t = crossTenant(tenant);
         if (t == null) {
@@ -75,7 +75,7 @@ public class AuditWebService {
     }
 
     public ResultJson<AuditVerifyVo> verify(int maxRows, HttpServletRequest request) {
-        if (!adminGuard.requirePermission(request, "audit:verify")) return ResultJson.error("仅管理员可校验审计链");
+        if (!adminGuard.requirePermission(request, "audit:verify")){ return ResultJson.error("仅管理员可校验审计链"); }
         List<Map<String, Object>> problems = auditService.verify(maxRows);
         return ResultJson.ok(new AuditVerifyVo(problems.isEmpty(), problems, auditService.droppedCount()));
     }
@@ -90,7 +90,7 @@ public class AuditWebService {
     }
 
     private static String crossTenant(String tenant) {
-        if (tenant == null || tenant.isBlank()) return null;
+        if (tenant == null || tenant.isBlank()){ return null; }
         if (!RequestUser.superadmin()) {
             throw new BizException("跨租户审阅审计事件仅平台级管理员可用");
         }

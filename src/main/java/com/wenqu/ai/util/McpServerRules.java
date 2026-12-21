@@ -22,10 +22,10 @@ public final class McpServerRules {
      * {@code {uid}/{name}} 的拆分，含 {@code /} 会让引用解析错位）；地址必须 http(s)。
      */
     public static void validate(String name, String url) {
-        if (name == null || name.isBlank()) throw new BizException("请填写服务名称");
-        if (name.length() > 40) throw new BizException("服务名称不超过 40 个字符");
-        if (name.contains("/")) throw new BizException("服务名称不能包含 /");
-        if (url == null || url.isBlank()) throw new BizException("请填写服务地址");
+        if (name == null || name.isBlank()){ throw new BizException("请填写服务名称"); }
+        if (name.length() > 40){ throw new BizException("服务名称不超过 40 个字符"); }
+        if (name.contains("/")){ throw new BizException("服务名称不能包含 /"); }
+        if (url == null || url.isBlank()){ throw new BizException("请填写服务地址"); }
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             throw new BizException("服务地址需以 http:// 或 https:// 开头");
         }
@@ -33,7 +33,7 @@ public final class McpServerRules {
 
     /** 传输类型归一：空/未知按 streamable 兜底（标准 MCP 传输默认端点 /mcp；sse 是旧版传输） */
     public static String normalizeType(String type) {
-        if (type == null || type.isBlank()) return "streamable";
+        if (type == null || type.isBlank()){ return "streamable"; }
         return "sse".equalsIgnoreCase(type.trim()) ? "sse" : "streamable";
     }
 }

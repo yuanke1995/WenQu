@@ -51,7 +51,7 @@ public class SessionBranchService {
      * 软删保留在撤销窗口内可恢复（与按组删除同一口径）。
      */
     public void deleteMessage(String messageId) {
-        if (messageId == null || messageId.isBlank()) return;
+        if (messageId == null || messageId.isBlank()){ return; }
         try {
             messageMapper.deleteById(messageId);
         } catch (Exception e) {
@@ -68,7 +68,7 @@ public class SessionBranchService {
      */
     public Message findMessageInSession(String sessionId, String messageId) {
         if (sessionId == null || sessionId.isBlank()
-                || messageId == null || messageId.isBlank()) return null;
+                || messageId == null || messageId.isBlank()) { return null; }
         return messageMapper.selectOne(new LambdaQueryWrapper<Message>()
                 .eq(Message::getId, messageId)
                 .eq(Message::getSessionId, sessionId)
@@ -77,7 +77,7 @@ public class SessionBranchService {
 
     /** 设置消息的分支版本组标记（appendMessage 不为此扩参：新代表落库返回 ID 后补挂组） */
     public void setMessageVariant(String messageId, String group) {
-        if (messageId == null || messageId.isBlank() || group == null || group.isBlank()) return;
+        if (messageId == null || messageId.isBlank() || group == null || group.isBlank()){ return; }
         try {
             messageMapper.update(null, new LambdaUpdateWrapper<Message>()
                     .eq(Message::getId, messageId)
@@ -96,7 +96,7 @@ public class SessionBranchService {
      * 回头看不见就成了没发生过，与设置页不许有假开关是同一条底线。
      */
     public void persistDegradations(String messageId, List<Map<String, String>> degradations) {
-        if (messageId == null || messageId.isBlank() || degradations == null || degradations.isEmpty()) return;
+        if (messageId == null || messageId.isBlank() || degradations == null || degradations.isEmpty()){ return; }
         saveMessageDegradations(messageId, JSON.toJSONString(degradations));
     }
 
@@ -125,13 +125,13 @@ public class SessionBranchService {
      * <p>写不进去只影响「刷新后还能不能看到这轮为什么失败」，不阻断问答收尾，留痕即可。
      */
     public void saveTurnFailure(String sessionId, String turnId, String message) {
-        if (sessionId == null || sessionId.isBlank() || message == null || message.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank() || message == null || message.isBlank()){ return; }
         String text = message.length() > FAIL_MSG_MAX ? message.substring(0, FAIL_MSG_MAX) + "…" : message;
         try {
             Message row = turnId == null || turnId.isBlank()
                     ? null : messageMapper.selectLastOfTurn(sessionId, turnId);
             // 本轮一行都没有（提问在更早的提交里没落库）：退回最后一问，别把失败原因丢掉
-            if (row == null) row = messageMapper.selectLastUserMessage(sessionId);
+            if (row == null){ row = messageMapper.selectLastUserMessage(sessionId); }
             if (row == null) {
                 log.warn("[FAIL] 本轮没有可挂失败原因的消息行: session={} turn={}", sessionId, turnId);
                 return;
@@ -149,7 +149,7 @@ public class SessionBranchService {
      * <p>失败只告警：目标本身已经成立，回声只是对话里的一行留痕。
      */
     public void markGoalCommand(String messageId, String goalId) {
-        if (messageId == null || messageId.isBlank() || goalId == null || goalId.isBlank()) return;
+        if (messageId == null || messageId.isBlank() || goalId == null || goalId.isBlank()){ return; }
         try {
             messageMapper.update(null, new LambdaUpdateWrapper<Message>()
                     .eq(Message::getId, messageId)
@@ -217,7 +217,7 @@ public class SessionBranchService {
      * @return 恢复的消息条数（0=已是边界版本）
      */
     public int switchVariant(String sessionId, String messageId, int delta) {
-        if (delta == 0) return 0;
+        if (delta == 0){ return 0; }
         Message active = requireVariantMember(sessionId, messageId);
         String group = active.getVariantGroup();
         List<Message> reps = membersOf(sessionId, group);
@@ -226,7 +226,7 @@ public class SessionBranchService {
             throw new BizException(404, "版本定位失败，请刷新后重试");
         }
         int ti = idx + delta;
-        if (ti < 0 || ti >= reps.size()) return 0;
+        if (ti < 0 || ti >= reps.size()){ return 0; }
         Message target = reps.get(ti);
         List<String> restoreIds = requireRestorable(target);
         // 顺序敏感：先快照当前激活分支（此刻可见集合还干净），再恢复目标分支，最后按快照软删当前分支。
@@ -264,7 +264,7 @@ public class SessionBranchService {
 
     private static int indexOf(List<Message> reps, String messageId) {
         for (int i = 0; i < reps.size(); i++) {
-            if (messageId.equals(reps.get(i).getId())) return i;
+            if (messageId.equals(reps.get(i).getId())){ return i; }
         }
         return -1;
     }
@@ -297,10 +297,10 @@ public class SessionBranchService {
      */
     public void attachVariantInfo(String sessionId, List<Map<String, Object>> history) {
         if (history == null || history.isEmpty()
-                || sessionId == null || sessionId.isBlank()) return;
+                || sessionId == null || sessionId.isBlank()) { return; }
         try {
             List<Message> variants = messageMapper.selectVariantMessages(sessionId);
-            if (variants.isEmpty()) return;
+            if (variants.isEmpty()){ return; }
             Map<String, List<Message>> byGroup = new LinkedHashMap<>();
             for (Message m : variants) {
                 if (m.getVariantGroup() != null && !m.getVariantGroup().isBlank()) {
@@ -309,7 +309,7 @@ public class SessionBranchService {
             }
             for (Map<String, Object> msg : history) {
                 Object mid = msg.get("messageId");
-                if (mid == null) continue;
+                if (mid == null){ continue; }
                 for (Map.Entry<String, List<Message>> e : byGroup.entrySet()) {
                     List<Message> reps = e.getValue();
                     for (int i = 0; i < reps.size(); i++) {
@@ -338,7 +338,7 @@ public class SessionBranchService {
      */
     public int deleteRound(String sessionId, String assistantMessageId) {
         Message assistant = messageMapper.selectById(assistantMessageId);
-        if (assistant == null || !sessionId.equals(assistant.getSessionId())) return 0;
+        if (assistant == null || !sessionId.equals(assistant.getSessionId())){ return 0; }
         List<String> ids = new ArrayList<>();
         ids.add(assistant.getId());
         Message userMsg = messageMapper.selectOne(new LambdaQueryWrapper<Message>()
@@ -346,7 +346,7 @@ public class SessionBranchService {
                 .eq(Message::getSequence, assistant.getSequence() - 1)
                 .eq(Message::getRole, "user")
                 .last("LIMIT 1"));
-        if (userMsg != null) ids.add(userMsg.getId());
+        if (userMsg != null){ ids.add(userMsg.getId()); }
         int deleted = 0;
         for (String id : ids) {
             deleted += messageMapper.deleteById(id); // @TableLogic 软删除
@@ -375,9 +375,9 @@ public class SessionBranchService {
      */
     public int undoDeleteRound(String sessionId, String assistantMessageId) {
         Message assistant = messageMapper.selectByIdIgnoreDeleted(assistantMessageId);
-        if (assistant == null || !sessionId.equals(assistant.getSessionId())) return 0;
+        if (assistant == null || !sessionId.equals(assistant.getSessionId())){ return 0; }
         // 已处于未删除状态 = 撤销已被执行过（重复撤销防御，防计数重复加回）
-        if (assistant.getDeleted() == null || assistant.getDeleted() == 0) return 0;
+        if (assistant.getDeleted() == null || assistant.getDeleted() == 0){ return 0; }
         int restored = messageMapper.restoreById(assistant.getId());
         Message userMsg = messageMapper.selectBySeqIgnoreDeleted(sessionId,
                 assistant.getSequence() - 1, "user");
@@ -414,7 +414,7 @@ public class SessionBranchService {
 
     /** 按 ID 精确软删一批消息；删不齐留痕（历史可能出现两条并存的回答，与旧口径一致不阻断） */
     private void softDeleteIds(List<String> ids) {
-        if (ids == null || ids.isEmpty()) return;
+        if (ids == null || ids.isEmpty()){ return; }
         int n = messageMapper.update(null, new LambdaUpdateWrapper<Message>()
                 .in(Message::getId, ids)
                 .set(Message::getDeleted, 1));
@@ -437,7 +437,7 @@ public class SessionBranchService {
 
     /** 尾部快照 JSON → 消息 ID 列表（脏数据按空处理，切换接口据此报「已过保留期」） */
     private List<String> parseTailIds(String tailJson) {
-        if (tailJson == null || tailJson.isBlank()) return List.of();
+        if (tailJson == null || tailJson.isBlank()){ return List.of(); }
         try {
             List<String> ids = JSON.parseArray(tailJson, String.class);
             return ids == null ? List.of()

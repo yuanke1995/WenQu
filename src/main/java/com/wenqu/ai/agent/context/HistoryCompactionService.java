@@ -51,7 +51,7 @@ public class HistoryCompactionService {
      * 按字符截断 + token 总上限，保证旁路不会把整段历史塞进提示词。
      */
     public String buildHistoryText(List<Map<String, Object>> history) {
-        if (history == null || history.isEmpty()) return "";
+        if (history == null || history.isEmpty()){ return ""; }
         int perMsgChars = 200;
         int maxTokens = 1200;
         StringBuilder sb = new StringBuilder();
@@ -60,7 +60,7 @@ public class HistoryCompactionService {
             String role = String.valueOf(msg.getOrDefault("role", ""));
             String content = String.valueOf(msg.getOrDefault("content", ""));
             content = stripImageMarks(content).trim();
-            if (content.isEmpty()) continue;
+            if (content.isEmpty()){ continue; }
             if (content.length() > perMsgChars) {
                 content = content.substring(0, perMsgChars) + "…";
             }
@@ -79,7 +79,7 @@ public class HistoryCompactionService {
      * 剥离文本中的图片标记 [图片N] / [图片N：描述] / [图片：描述]（用于注入历史，避免编号与本轮冲突）
      */
     private String stripImageMarks(String text) {
-        if (text == null || text.isEmpty()) return text;
+        if (text == null || text.isEmpty()){ return text; }
         return text.replaceAll("\\[图片\\d*(?:[：:][^\\]]*)?\\]", " ").replaceAll("\\s+", " ").trim();
     }
 }

@@ -64,12 +64,12 @@ public class AnnouncementService {
      * 平台视图不指定兜当前租户；普通路径由行级拦截器按线程补。
      */
     public Announcement save(Announcement in, String tenantId) {
-        if (in.getTitle() == null || in.getTitle().isBlank()) throw new BizException("要给公告起个标题");
+        if (in.getTitle() == null || in.getTitle().isBlank()){ throw new BizException("要给公告起个标题"); }
         String level = in.getLevel() == null || in.getLevel().isBlank() ? "info" : in.getLevel().trim();
-        if (!List.of("info", "warn", "danger").contains(level)) throw new BizException("公告级别只能是 info/warn/danger");
+        if (!List.of("info", "warn", "danger").contains(level)){ throw new BizException("公告级别只能是 info/warn/danger"); }
         String contentFormat = in.getContentFormat() == null || in.getContentFormat().isBlank()
                 ? "plain" : in.getContentFormat().trim();
-        if (!List.of("plain", "markdown").contains(contentFormat)) throw new BizException("公告正文格式只能是 plain/markdown");
+        if (!List.of("plain", "markdown").contains(contentFormat)){ throw new BizException("公告正文格式只能是 plain/markdown"); }
         String audienceType = in.getAudienceType() == null || in.getAudienceType().isBlank()
                 ? "all" : in.getAudienceType().trim();
         if (!List.of("all", "department", "role").contains(audienceType)) {
@@ -96,7 +96,7 @@ public class AnnouncementService {
             a.setCreateTime(java.time.LocalDateTime.now());
         } else {
             a = mapper.selectById(in.getId());
-            if (a == null) throw new BizException("公告不存在");
+            if (a == null){ throw new BizException("公告不存在"); }
         }
         a.setTitle(in.getTitle().trim());
         a.setContent(in.getContent());
@@ -122,7 +122,7 @@ public class AnnouncementService {
     /** 下线（保留行）：误下线可一键恢复；要彻底清除走 {@link #purge}（同样入审计） */
     public void disable(String id) {
         Announcement a = mapper.selectById(id);
-        if (a == null) throw new BizException("公告不存在");
+        if (a == null){ throw new BizException("公告不存在"); }
         a.setEnabled(0);
         mapper.updateById(a);
         audit.record("[AUDIT] 下线公告 id={} title={}", a.getId(), a.getTitle());
@@ -136,8 +136,8 @@ public class AnnouncementService {
     @Transactional(rollbackFor = Exception.class)
     public void purge(String id) {
         Announcement a = mapper.selectById(id);
-        if (a == null) throw new BizException("公告不存在");
-        if (a.getEnabled() != null && a.getEnabled() == 1) throw new BizException("发布中的公告请先下线再删除");
+        if (a == null){ throw new BizException("公告不存在"); }
+        if (a.getEnabled() != null && a.getEnabled() == 1){ throw new BizException("发布中的公告请先下线再删除"); }
         mapper.deleteById(id);
         // 回执随公告一起删：两步必须同事务，清理失败就回滚删除，不留「公告没了回执还在」的孤儿行
         readMapper.deleteByAnnId(id);
@@ -159,22 +159,22 @@ public class AnnouncementService {
                 .orderByDesc(Announcement::getCreateTime));
         List<Announcement> visible = new ArrayList<>();
         for (Announcement a : candidates) {
-            if (audienceMatch(a)) visible.add(a);
-            if (visible.size() >= 5) break;
+            if (audienceMatch(a)){ visible.add(a); }
+            if (visible.size() >= 5){ break; }
         }
         Map<String, Boolean> readFlags = readFlagsOf(visible);
-        for (Announcement a : visible) a.setRead(readFlags.getOrDefault(a.getId(), false));
+        for (Announcement a : visible){ a.setRead(readFlags.getOrDefault(a.getId(), false)); }
         return visible;
     }
 
     /** 记当前用户已读（幂等：同一公告同一人只留一行） */
     public void markRead(String id) {
         Announcement a = mapper.selectById(id);
-        if (a == null) throw new BizException("公告不存在");
+        if (a == null){ throw new BizException("公告不存在"); }
         String uid = RequestUser.uid();
-        if (RequestUser.SYSTEM.equals(uid)) return;
+        if (RequestUser.SYSTEM.equals(uid)){ return; }
         String tenant = a.getTenantId();
-        if (tenant == null || tenant.isBlank()) tenant = TenantContext.DEFAULT_TENANT;
+        if (tenant == null || tenant.isBlank()){ tenant = TenantContext.DEFAULT_TENANT; }
         // 幂等由 insert ignore 保证；写失败直接抛，不吞成「看着已读、统计里没回执」
         readMapper.insertIgnore(tenant, id, uid);
     }
@@ -182,22 +182,22 @@ public class AnnouncementService {
     // ==================== 辅助 ====================
 
     private String normalizeAudienceIds(String type, String raw) {
-        if ("all".equals(type)) return null;
+        if ("all".equals(type)){ return null; }
         String ids = raw == null ? "" : raw.trim();
-        if (ids.isBlank()) throw new BizException("定向发布要选择至少一个部门/角色");
+        if (ids.isBlank()){ throw new BizException("定向发布要选择至少一个部门/角色"); }
         String joined = Arrays.stream(ids.split(","))
                 .map(String::trim).filter(s -> !s.isBlank()).distinct()
                 .collect(Collectors.joining(","));
-        if (joined.isBlank()) throw new BizException("定向发布要选择至少一个部门/角色");
-        if (joined.length() > 1000) throw new BizException("定向对象过多（最多 1000 字符），请改按角色发布");
+        if (joined.isBlank()){ throw new BizException("定向发布要选择至少一个部门/角色"); }
+        if (joined.length() > 1000){ throw new BizException("定向对象过多（最多 1000 字符），请改按角色发布"); }
         return joined;
     }
 
     private boolean audienceMatch(Announcement a) {
         String type = a.getAudienceType();
-        if (type == null || type.isBlank() || "all".equals(type)) return true;
+        if (type == null || type.isBlank() || "all".equals(type)){ return true; }
         Set<String> ids = splitIds(a.getAudienceIds());
-        if (ids.isEmpty()) return true; // 存量行没配定向时按全员可见，避免公告凭空消失
+        if (ids.isEmpty()){ return true; }// 存量行没配定向时按全员可见，避免公告凭空消失// 存量行没配定向时按全员可见，避免公告凭空消失
         if ("department".equals(type)) {
             String dept = RequestUser.departmentId();
             return dept != null && ids.contains(dept);
@@ -209,20 +209,20 @@ public class AnnouncementService {
     }
 
     private static Set<String> splitIds(String raw) {
-        if (raw == null || raw.isBlank()) return Set.of();
+        if (raw == null || raw.isBlank()){ return Set.of(); }
         return Arrays.stream(raw.split(","))
                 .map(String::trim).filter(s -> !s.isBlank())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     private Map<String, Long> readCountsOf(List<Announcement> list) {
-        if (list == null || list.isEmpty()) return Map.of();
+        if (list == null || list.isEmpty()){ return Map.of(); }
         List<String> ids = list.stream().map(Announcement::getId).collect(Collectors.toList());
         Map<String, Long> out = new LinkedHashMap<>();
         try {
             for (Map<String, Object> row : readMapper.countGroupByAnnId()) {
                 String annId = String.valueOf(row.get("ann_id"));
-                if (!ids.contains(annId)) continue;
+                if (!ids.contains(annId)){ continue; }
                 out.put(annId, ((Number) row.get("cnt")).longValue());
             }
         } catch (Exception e) {
@@ -233,14 +233,14 @@ public class AnnouncementService {
     }
 
     private Map<String, Boolean> readFlagsOf(List<Announcement> list) {
-        if (list == null || list.isEmpty()) return Map.of();
+        if (list == null || list.isEmpty()){ return Map.of(); }
         String uid = RequestUser.uid();
-        if (RequestUser.SYSTEM.equals(uid)) return Map.of();
+        if (RequestUser.SYSTEM.equals(uid)){ return Map.of(); }
         List<String> ids = list.stream().map(Announcement::getId).collect(Collectors.toList());
         Map<String, Boolean> out = new LinkedHashMap<>();
         try {
             for (String annId : readMapper.annIdsOfUid(uid)) {
-                if (ids.contains(annId)) out.put(annId, true);
+                if (ids.contains(annId)){ out.put(annId, true); }
             }
         } catch (Exception e) {
             // 已读标记读失败按未读渲染（横幅最多多出现一次），不让公告列表整体打不开

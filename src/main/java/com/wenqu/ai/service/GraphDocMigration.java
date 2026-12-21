@@ -70,13 +70,13 @@ public class GraphDocMigration {
 @Transactional(rollbackFor = Exception.class)
 public Map<String, Object> migrateDocGraph(String docId, String fromKbId) {
     Map<String, Object> out = emptyCounts();
-    if (docId == null || docId.isBlank()) return out;
+    if (docId == null || docId.isBlank()){ return out; }
     AiDocument doc = docMapper.selectById(docId);
     String toKbId = doc == null ? null : doc.getKbId();
-    if (toKbId == null || toKbId.isBlank() || toKbId.equals(fromKbId)) return out;
+    if (toKbId == null || toKbId.isBlank() || toKbId.equals(fromKbId)){ return out; }
     List<GraphTriple> triples = tripleMapper.selectList(new LambdaQueryWrapper<GraphTriple>()
             .eq(GraphTriple::getDocId, docId));
-    if (triples.isEmpty()) return out;
+    if (triples.isEmpty()){ return out; }
     Set<String> entityIds = new LinkedHashSet<>();
     Map<String, Integer> refsFromDoc = new HashMap<>();
     for (GraphTriple t : triples) {
@@ -146,7 +146,7 @@ public Map<String, Object> migrateDocGraph(String docId, String fromKbId) {
     }
 
     private void reuseEntity(GraphEntity target, int add) {
-        if (add <= 0) return;
+        if (add <= 0){ return; }
         target.setMentionCount((target.getMentionCount() == null ? 0 : target.getMentionCount()) + add);
         entityMapper.updateById(target);
     }

@@ -93,25 +93,25 @@ public class McpServerAdminService {
             if (!name.equals(row.getName())) {
                 boolean dup = userMcpMapper.selectCount(new LambdaQueryWrapper<UserMcp>()
                         .eq(UserMcp::getUid, row.getUid()).eq(UserMcp::getName, name)) > 0;
-                if (dup) throw new BizException("已存在同名 MCP 服务（" + name + "）");
+                if (dup){ throw new BizException("已存在同名 MCP 服务（" + name + "）"); }
             }
             row.setName(name);
         }
-        if (body.containsKey("url")) row.setUrl(trim(text(body, "url")));
-        if (body.containsKey("type")) row.setType(McpServerRules.normalizeType(text(body, "type")));
-        if (body.containsKey("enabled")) row.setEnabled(Boolean.TRUE.equals(body.get("enabled")) ? 1 : 0);
+        if (body.containsKey("url")){ row.setUrl(trim(text(body, "url"))); }
+        if (body.containsKey("type")){ row.setType(McpServerRules.normalizeType(text(body, "type"))); }
+        if (body.containsKey("enabled")){ row.setEnabled(Boolean.TRUE.equals(body.get("enabled")) ? 1 : 0); }
         boolean clearHeaders = Boolean.TRUE.equals(body.get("clearHeaders"));
         if (!clearHeaders && Boolean.TRUE.equals(body.get("mergeHeaders"))) {
             // 逐键合并：明文只在这一瞬间存在，合并结果重新整块加密；合并后为空 = 清除
             String merged = McpHeaders.merge(cryptoService.decrypt(row.getHeaders()),
                     body.get("headers"), body.get("removedHeaderKeys"));
-            if (merged == null) clearHeaders = true;
-            else row.setHeaders(cryptoService.encrypt(merged));
+            if (merged == null){ clearHeaders = true; }
+            else { row.setHeaders(cryptoService.encrypt(merged)); }
         } else if (!clearHeaders && body.containsKey("headers")) {
             String headers = McpHeaders.normalize(body.get("headers"));
             // 「替换为空」与「清除」同义：都要求把可空列显式置 null（updateById 会跳过 null）
-            if (headers == null) clearHeaders = true;
-            else row.setHeaders(cryptoService.encrypt(headers));
+            if (headers == null){ clearHeaders = true; }
+            else { row.setHeaders(cryptoService.encrypt(headers)); }
         }
         McpServerRules.validate(row.getName(), row.getUrl());
         userMcpMapper.updateById(row);
@@ -152,7 +152,7 @@ public class McpServerAdminService {
                 failed.add(BatchResults.failItemVo(id, null, BatchResults.errMsg(e)));
             }
         }
-        if (!succeeded.isEmpty()) mcpClientService.refresh(RequestUser.uid());
+        if (!succeeded.isEmpty()){ mcpClientService.refresh(RequestUser.uid()); }
         return BatchResults.resultVo(ids, succeeded, failed);
     }
 
@@ -169,28 +169,28 @@ public class McpServerAdminService {
                 failed.add(BatchResults.failItemVo(id, null, BatchResults.errMsg(e)));
             }
         }
-        if (!succeeded.isEmpty()) mcpClientService.refresh(RequestUser.uid());
+        if (!succeeded.isEmpty()){ mcpClientService.refresh(RequestUser.uid()); }
         return BatchResults.resultVo(ids, succeeded, failed);
     }
 
     /** 批量导入：逐条按单条口径校验（名称/地址/重名/配额），只重连一次。 */
     public McpImportVo importServers(List<?> list) {
-        if (list == null || list.isEmpty()) throw new BizException("没有可导入的服务");
-        if (list.size() > MAX_IMPORT) throw new BizException("一次最多导入 " + MAX_IMPORT + " 个服务");
+        if (list == null || list.isEmpty()){ throw new BizException("没有可导入的服务"); }
+        if (list.size() > MAX_IMPORT){ throw new BizException("一次最多导入 " + MAX_IMPORT + " 个服务"); }
         String uid = RequestUser.uid();
         List<UserMcp> existing = userMcpMapper.selectList(
                 new LambdaQueryWrapper<UserMcp>().eq(UserMcp::getUid, uid));
         Set<String> names = new HashSet<>();
-        for (UserMcp r : existing) names.add(r.getName());
+        for (UserMcp r : existing){ names.add(r.getName()); }
         int remaining = MAX_SERVERS - existing.size();
 
         List<McpImportedItemVo> added = new ArrayList<>();
         List<McpSkippedItemVo> skipped = new ArrayList<>();
         for (Object o : list) {
-            if (!(o instanceof Map<?, ?> item)) continue;
+            if (!(o instanceof Map<?, ?> item)){ continue; }
             String name = trim(text(item, "name"));
             try {
-                if (remaining <= 0) throw new BizException("已达上限（每人最多 " + MAX_SERVERS + " 个服务）");
+                if (remaining <= 0){ throw new BizException("已达上限（每人最多 " + MAX_SERVERS + " 个服务）"); }
                 UserMcp row = importOne(uid, item, names);
                 remaining--;
                 added.add(new McpImportedItemVo(row.getId(), row.getName()));
@@ -198,7 +198,7 @@ public class McpServerAdminService {
                 skipped.add(new McpSkippedItemVo(name == null ? "" : name, BatchResults.errMsg(e)));
             }
         }
-        if (!added.isEmpty()) mcpClientService.refresh(uid);
+        if (!added.isEmpty()){ mcpClientService.refresh(uid); }
         return new McpImportVo(added, skipped);
     }
 
@@ -210,7 +210,7 @@ public class McpServerAdminService {
             throw new BizException("平台暂不支持本地进程（stdio）型服务");
         }
         McpServerRules.validate(name, url);
-        if (names.contains(name)) throw new BizException("已存在同名服务");
+        if (names.contains(name)){ throw new BizException("已存在同名服务"); }
         String headers = McpHeaders.normalize(item.get("headers"));
         UserMcp row = new UserMcp();
         row.setId(UUID.randomUUID().toString());
@@ -231,7 +231,7 @@ public class McpServerAdminService {
      * 每个使用者下一次取清单/问答时按自己池子的指纹增量重连那一个服务。
      */
     private void refreshAfterWrite(UserMcp row) {
-        if (UserMcp.SCOPE_PLATFORM.equals(row.getScope())) return;
+        if (UserMcp.SCOPE_PLATFORM.equals(row.getScope())){ return; }
         mcpClientService.refresh(row.getUid());
     }
 

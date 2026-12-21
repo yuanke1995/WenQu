@@ -137,13 +137,13 @@ public class KbTransferService {
 
     /** 包内重名去重：同名后者加「 (2)」「 (3)」…（保留扩展名） */
     private String uniqueEntryName(String name, Set<String> used) {
-        if (used.add(name.toLowerCase(java.util.Locale.ROOT))) return name;
+        if (used.add(name.toLowerCase(java.util.Locale.ROOT))){ return name; }
         int dot = name.lastIndexOf('.');
         String stem = dot > 0 ? name.substring(0, dot) : name;
         String ext = dot > 0 ? name.substring(dot) : "";
         for (int i = 2; i < 1000; i++) {
             String candidate = stem + " (" + i + ")" + ext;
-            if (used.add(candidate.toLowerCase(java.util.Locale.ROOT))) return candidate;
+            if (used.add(candidate.toLowerCase(java.util.Locale.ROOT))){ return candidate; }
         }
         return name;
     }
@@ -180,12 +180,12 @@ public class KbTransferService {
                 continue;
             }
             Outcome outcome = importOne(item, kbId, strategy, existing);
-            if (outcome.state == Outcome.State.OK) ok++;
-            else if (outcome.state == Outcome.State.FAILED) failed++;
-            else skipped++;
+            if (outcome.state == Outcome.State.OK){ ok++; }
+            else if (outcome.state == Outcome.State.FAILED){ failed++; }
+            else { skipped++; }
             row.put("success", outcome.state != Outcome.State.FAILED);
-            if (outcome.state == Outcome.State.SKIPPED) row.put("skipped", true);
-            if (outcome.renamedTo != null) row.put("renamedTo", outcome.renamedTo);
+            if (outcome.state == Outcome.State.SKIPPED){ row.put("skipped", true); }
+            if (outcome.renamedTo != null){ row.put("renamedTo", outcome.renamedTo); }
             row.put("msg", outcome.msg);
             results.add(row);
         }
@@ -225,10 +225,10 @@ public class KbTransferService {
             }
             if (urlDoc) {
                 String url = item.sourceUrl();
-                if (url == null || url.isBlank()) throw new BizException("网页文档缺少源地址");
+                if (url == null || url.isBlank()){ throw new BizException("网页文档缺少源地址"); }
                 documentService.importFromUrl(url, item.description(), kbId);
             } else {
-                if (item.bytes() == null) throw new BizException("源文件缺失（导出时未打包）");
+                if (item.bytes() == null){ throw new BizException("源文件缺失（导出时未打包）"); }
                 MultipartFile mf = new InMemoryMultipartFile("file", effectiveName, item.bytes());
                 // replace 语义 = 同名直接覆盖并重解析；skip/keepBoth 已在上面分流，走不到 force
                 AiDocument doc = documentService.upload(mf, item.description(), kbId, null,
@@ -265,8 +265,8 @@ public class KbTransferService {
         int importable = 0;
         for (KbArchiveExpander.Item item : items) {
             boolean exists = item.importable() && existing.contains(item.fileName());
-            if (exists) conflicts++;
-            if (item.importable()) importable++;
+            if (exists){ conflicts++; }
+            if (item.importable()){ importable++; }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("fileName", item.fileName());
             row.put("fileType", item.fileType());
@@ -294,7 +294,7 @@ public class KbTransferService {
                 .eq(AiDocument::getKbId, kbId)
                 .eq(AiDocument::getDeleted, 0)
                 .select(AiDocument::getFileName))) {
-            if (d.getFileName() != null) names.add(d.getFileName());
+            if (d.getFileName() != null){ names.add(d.getFileName()); }
         }
         return names;
     }
@@ -306,16 +306,16 @@ public class KbTransferService {
         String ext = dot > 0 ? base.substring(dot) : "";
         for (int i = 2; i < 1000; i++) {
             String candidate = stem + " (" + i + ")" + ext;
-            if (!existing.contains(candidate)) return candidate;
+            if (!existing.contains(candidate)){ return candidate; }
         }
         return stem + " (" + System.currentTimeMillis() + ")" + ext;
     }
 
     private String normalizeStrategy(String strategy) {
-        if (strategy == null || strategy.isBlank()) return "replace";
+        if (strategy == null || strategy.isBlank()){ return "replace"; }
         String s = strategy.trim();
-        if ("skip".equalsIgnoreCase(s)) return "skip";
-        if ("keepBoth".equalsIgnoreCase(s) || "keep_both".equalsIgnoreCase(s)) return "keepBoth";
+        if ("skip".equalsIgnoreCase(s)){ return "skip"; }
+        if ("keepBoth".equalsIgnoreCase(s) || "keep_both".equalsIgnoreCase(s)){ return "keepBoth"; }
         return "replace";
     }
 }

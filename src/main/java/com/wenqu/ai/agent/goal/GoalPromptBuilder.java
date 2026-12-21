@@ -95,7 +95,7 @@ public class GoalPromptBuilder {
         b.append("轮次：").append(round).append('/').append(maxRounds).append("（完成检查轮）\n");
         if (c != null && !c.getArtifacts().isEmpty()) {
             b.append("上一轮已产出并登记的交付物：\n");
-            for (String a : c.getArtifacts()) b.append("  - ").append(a).append('\n');
+            for (String a : c.getArtifacts()){ b.append("  - ").append(a).append('\n'); }
         }
         if (c != null && c.getLastSummary() != null && !c.getLastSummary().isBlank()) {
             b.append("上一轮说明：").append(c.getLastSummary()).append('\n');
@@ -120,7 +120,7 @@ public class GoalPromptBuilder {
      * 完整状态只在续跑轮给；这里给目标与收尾工具提示即可。
      */
     public String contextNote(Goal goal) {
-        if (goal == null) return "";
+        if (goal == null){ return ""; }
         return "\n\n【当前目标】" + goal.getObjective()
                 + "\n（这是你在本会话里持续推进的目标。完成时用 goal_submit 提交证据；"
                 + "遇到解决不了的阻塞用 goal_submit 的 blocked 分支。不需要向用户确认是否继续。）";

@@ -29,8 +29,8 @@ final class AgentxTurnMirror {
                 case "interaction/requested", "interaction/resolved" -> {
                     Map<String, Object> data = event.data() == null ? Map.of() : event.data();
                     String requestId = String.valueOf(data.get("requestId"));
-                    if ("interaction/requested".equals(event.type())) pending.put(requestId, event);
-                    else pending.remove(requestId);
+                    if ("interaction/requested".equals(event.type())){ pending.put(requestId, event); }
+                    else { pending.remove(requestId); }
                     pendingChanged = true;
                 }
                 case "inbox/accepted", "inbox/started", "inbox/closed", "inbox/handled", "inbox/rejected",

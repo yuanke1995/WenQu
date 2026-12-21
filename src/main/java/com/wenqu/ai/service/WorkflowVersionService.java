@@ -66,7 +66,7 @@ final class WorkflowVersionService {
         Workflow row = host.requireManage(id);
         WorkflowDsl dsl = host.parseDsl(row.getDsl());
         List<String> errors = host.validator().validate(dsl);
-        if (!errors.isEmpty()) throw new BizException("工作流校验未通过，无法发布：" + String.join("；", errors));
+        if (!errors.isEmpty()){ throw new BizException("工作流校验未通过，无法发布：" + String.join("；", errors)); }
         host.assertCompilable(dsl);
         int version = nextVersion(row.getId());
         WorkflowVersion v = newVersionRow(row.getId(), version, row.getDsl().trim(),
@@ -116,11 +116,13 @@ final class WorkflowVersionService {
                 .eq(WorkflowVersion::getWorkflowId, row.getId())
                 .eq(WorkflowVersion::getVersion, targetVersion)
                 .last("LIMIT 1"));
-        if (target == null) throw new BizException(404, "版本 v" + targetVersion + " 不存在");
+        if (target == null){ throw new BizException(404, "版本 v" + targetVersion + " 不存在"); }
         WorkflowDsl dsl = host.parseDsl(target.getDsl());
         List<String> errors = host.validator().validate(dsl);
-        if (!errors.isEmpty()) throw new BizException("版本 v" + targetVersion + " 的工作流定义已不符合当前校验规则，无法回滚："
-                + String.join("；", errors));
+        if (!errors.isEmpty()) {
+            throw new BizException("版本 v" + targetVersion + " 的工作流定义已不符合当前校验规则，无法回滚："
+                    + String.join("；", errors));
+        }
         int version = nextVersion(row.getId());
         WorkflowVersion v = newVersionRow(row.getId(), version, target.getDsl(), "回滚至 v" + targetVersion);
         versionMapper.insert(v);

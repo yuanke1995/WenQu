@@ -113,7 +113,7 @@ final class WorkflowTriggerService {
         Workflow row = host.requireManage(id);
         assertActive(row);
         WorkflowRun run = runScheduledSync(host, row.getId());
-        if (run == null) throw new BizException("该工作流尚未发布：定时运行只跑已发布版本");
+        if (run == null){ throw new BizException("该工作流尚未发布：定时运行只跑已发布版本"); }
         return run;
     }
 
@@ -121,7 +121,7 @@ final class WorkflowTriggerService {
     private void runScheduled(Host host, String workflowId, int attempt) {
         try {
             WorkflowRun run = runScheduledSync(host, workflowId);
-            if (run == null) return;
+            if (run == null){ return; }
             if (attempt < SCHEDULE_MAX_RETRY
                     && ("failed".equals(run.getStatus()) || "timeout".equals(run.getStatus()))) {
                 log.warn("[WORKFLOW] 定时运行失败将重试一次：workflow={} run={} err={}",
@@ -139,7 +139,7 @@ final class WorkflowTriggerService {
      */
     private WorkflowRun runScheduledSync(Host host, String workflowId) {
         Workflow row = workflowMapper.selectById(workflowId);
-        if (row == null) return null;
+        if (row == null){ return null; }
         if (archived(row)) {
             // 定时扫描没有人看报错：跳过本轮并告警（与「未发布」同口径），不留失败记录
             log.warn("[WORKFLOW] 定时触发跳过：{}（{}）归属的工作区已归档", row.getName(), row.getId());
@@ -166,7 +166,7 @@ final class WorkflowTriggerService {
      * @param inputs 请求体整体作为开始节点入参（{{start.key}} 取值来源）
      */
     WorkflowRun runByWebhook(Host host, String token, Map<String, Object> inputs) {
-        if (token == null || token.isBlank()) throw new BizException(404, "webhook 不存在");
+        if (token == null || token.isBlank()){ throw new BizException(404, "webhook 不存在"); }
         Workflow row = workflowMapper.selectOne(new LambdaQueryWrapper<Workflow>()
                 .eq(Workflow::getWebhookToken, token.trim())
                 .last("LIMIT 1"));
@@ -188,7 +188,7 @@ final class WorkflowTriggerService {
      */
     WorkflowRun runByEvent(Host host, String workflowId, Map<String, Object> inputs) {
         Workflow row = workflowMapper.selectById(workflowId);
-        if (row == null) return null;
+        if (row == null){ return null; }
         if (!published(row)) {
             throw new BizException("工作流「" + row.getName() + "」未发布：事件触发只跑已发布版本");
         }
@@ -218,7 +218,7 @@ final class WorkflowTriggerService {
 
     /** 归档=收工：定时跳过本轮，其余触发 fail-loud（场景文案由宿主给）。 */
     private boolean archived(Workflow row) {
-        if (row.getProjectId() == null || row.getProjectId().isBlank()) return false;
+        if (row.getProjectId() == null || row.getProjectId().isBlank()){ return false; }
         Project p = projectService.byId(row.getProjectId());
         return p != null && Project.STATUS_ARCHIVED.equals(p.getStatus());
     }

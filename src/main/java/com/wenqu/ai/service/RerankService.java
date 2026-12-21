@@ -98,8 +98,8 @@ public class RerankService {
     }
 
     private static String maskSecret(String secret) {
-        if (secret == null || secret.isBlank()) return "未配置";
-        if (secret.length() <= 4) return "****";
+        if (secret == null || secret.isBlank()){ return "未配置"; }
+        if (secret.length() <= 4){ return "****"; }
         return "****" + secret.substring(secret.length() - 4);
     }
 
@@ -134,10 +134,10 @@ public class RerankService {
      */
     public List<HybridRetrievalService.Hit> rank(List<HybridRetrievalService.Hit> candidates, String query) {
         ModelRegistryService.ModelRoute r = route();
-        if (forcedOff() || r == null || candidates == null || candidates.size() < 2) return candidates;
+        if (forcedOff() || r == null || candidates == null || candidates.size() < 2){ return candidates; }
         // 防御：query 为空/null 时服务端 400（"query and documents required"）——直接跳过重排回退融合分排序
-        if (query == null || query.isBlank()) return candidates;
-        if (!checkSupport(stateFor(r), r)) return candidates;
+        if (query == null || query.isBlank()){ return candidates; }
+        if (!checkSupport(stateFor(r), r)){ return candidates; }
         return rankWithRoute(candidates, query, r, false);
     }
 
@@ -149,9 +149,9 @@ public class RerankService {
      */
     public List<HybridRetrievalService.Hit> rankForced(List<HybridRetrievalService.Hit> candidates, String query) {
         ModelRegistryService.ModelRoute r = route();
-        if (forcedOff() || r == null || candidates == null || candidates.isEmpty()) return candidates;
-        if (query == null || query.isBlank()) return candidates;
-        if (!checkSupport(stateFor(r), r)) return candidates;
+        if (forcedOff() || r == null || candidates == null || candidates.isEmpty()){ return candidates; }
+        if (query == null || query.isBlank()){ return candidates; }
+        if (!checkSupport(stateFor(r), r)){ return candidates; }
         return rankWithRoute(candidates, query, r, true);
     }
 
@@ -162,12 +162,12 @@ public class RerankService {
      */
     public List<HybridRetrievalService.Hit> rankForced(List<HybridRetrievalService.Hit> candidates, String query,
                                                        String modelRef) {
-        if (forcedOff() || modelRef == null || modelRef.isBlank()) return candidates;
+        if (forcedOff() || modelRef == null || modelRef.isBlank()){ return candidates; }
         ModelRegistryService.ModelRoute r = modelRegistryService.resolveReference(modelRef.trim());
-        if (r == null) return candidates;
-        if (candidates == null || candidates.isEmpty()) return candidates;
-        if (query == null || query.isBlank()) return candidates;
-        if (!checkSupport(stateFor(r), r)) return candidates;
+        if (r == null){ return candidates; }
+        if (candidates == null || candidates.isEmpty()){ return candidates; }
+        if (query == null || query.isBlank()){ return candidates; }
+        if (!checkSupport(stateFor(r), r)){ return candidates; }
         return rankWithRoute(candidates, query, r, true);
     }
 
@@ -182,7 +182,7 @@ public class RerankService {
             // 连接断裂后 keep-alive 复用半开连接（"重排服务老是挂"的根因）
             int minHits = Math.max(2, configService.getInt("rerank.minHits", ConfigDefaults.RERANK_MIN_HITS));
             int maxHits = Math.max(minHits, configService.getInt("rerank.maxHits", ConfigDefaults.RERANK_MAX_HITS));
-            if (!bypassWindow && candidates.size() < minHits) return candidates;
+            if (!bypassWindow && candidates.size() < minHits){ return candidates; }
             int cut = Math.min(candidates.size(), maxHits);
             List<HybridRetrievalService.Hit> head = new ArrayList<>(candidates.subList(0, cut));
             List<HybridRetrievalService.Hit> tail = candidates.size() > cut
@@ -195,7 +195,7 @@ public class RerankService {
                             + h.content())
                     .toList();
             List<Double> scores = rankByOpenAiRerank(st, r, query, docs);
-            if (scores == null || scores.size() != docs.size()) return candidates;
+            if (scores == null || scores.size() != docs.size()){ return candidates; }
 
             // 重排分回填到每条候选（原先只用于排序即丢弃，引用来源无法透出真实相关度）；
             // 直接按分值降序排（primitive 比较，避免 record equals 逐字段比较大文本）
@@ -261,7 +261,7 @@ public class RerankService {
     /** OpenAI 兼容 /v1/rerank：真交叉编码重排，直接返回 relevance_score */
     private List<Double> rankByOpenAiRerank(RouteState st, ModelRegistryService.ModelRoute r,
                                             String query, List<String> docs) throws Exception {
-        if (docs == null || docs.isEmpty()) return null;
+        if (docs == null || docs.isEmpty()){ return null; }
         Map<String, Object> body = new HashMap<>();
         body.put("model", r.modelId());
         // 防御：query 为空时服务端 400（"query and documents required"），空串可发但服务端仍判空——调用方保证非空
@@ -280,10 +280,10 @@ public class RerankService {
 
     /** 解析 /v1/rerank 响应：results[].index/relevance_score → 按 index 定位分数（缺失位补 0.0） */
     private List<Double> parseScores(String resp, int size) {
-        if (resp == null) return null;
+        if (resp == null){ return null; }
         JSONObject root = JSON.parseObject(resp);
         JSONArray results = root.getJSONArray("results");
-        if (results == null || results.isEmpty()) return null;
+        if (results == null || results.isEmpty()){ return null; }
 
         Double[] scores = new Double[size];
         for (int i = 0; i < results.size(); i++) {
@@ -294,7 +294,7 @@ public class RerankService {
             }
         }
         List<Double> list = new ArrayList<>(size);
-        for (Double s : scores) list.add(s == null ? 0.0 : s);
+        for (Double s : scores){ list.add(s == null ? 0.0 : s); }
         return list;
     }
 
@@ -306,12 +306,12 @@ public class RerankService {
     private boolean checkSupport(RouteState st, ModelRegistryService.ModelRoute r) {
         // 已探测过：成功直接返回；失败且冷却未过 → 仍不可用；冷却已过 → 重新探测（瞬时故障自动恢复）
         if (st.checked) {
-            if (st.supported) return true;
-            if (System.currentTimeMillis() - st.lastFailTs < failCooldownMs()) return false;
+            if (st.supported){ return true; }
+            if (System.currentTimeMillis() - st.lastFailTs < failCooldownMs()){ return false; }
             st.checked = false;  // 冷却结束，允许重新探测
         }
         synchronized (st) {
-            if (st.checked) return st.supported;
+            if (st.checked){ return st.supported; }
             try {
                 String modelsPath = st.rerankPath.replaceFirst("/rerank$", "/models");
                 String resp = auth(st.client.get().uri(modelsPath), r).retrieve().body(String.class);

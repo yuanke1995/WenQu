@@ -59,11 +59,11 @@ public final class ToolDiscipline {
 
         // ② 查什么走哪一路：正文 / 时效 / 原文 / 历史正文 / 历史过程，几把工具的边界谁都替不了谁
         List<String> lookup = new ArrayList<>();
-        if (has(mounted, KNOWLEDGE)) lookup.add("业务知识与文档用 search_knowledge");
-        if (has(mounted, WEB)) lookup.add("时效与外部事实用 webSearch");
-        if (has(mounted, WEB_FETCH)) lookup.add("已有网址要读原文用 webFetch");
-        if (has(mounted, HISTORY_CHAT)) lookup.add("「我之前问过什么」用 searchConversations");
-        if (has(mounted, HISTORY_EVENT)) lookup.add("「哪一轮跑过什么」用 session_event_search");
+        if (has(mounted, KNOWLEDGE)){ lookup.add("业务知识与文档用 search_knowledge"); }
+        if (has(mounted, WEB)){ lookup.add("时效与外部事实用 webSearch"); }
+        if (has(mounted, WEB_FETCH)){ lookup.add("已有网址要读原文用 webFetch"); }
+        if (has(mounted, HISTORY_CHAT)){ lookup.add("「我之前问过什么」用 searchConversations"); }
+        if (has(mounted, HISTORY_EVENT)){ lookup.add("「哪一轮跑过什么」用 session_event_search"); }
         if (!lookup.isEmpty()) {
             lines.add(String.join("；", lookup) + "。");
         }
@@ -99,7 +99,7 @@ public final class ToolDiscipline {
 
     private static boolean hasPrefix(Set<String> names, String prefix) {
         for (String n : names) {
-            if (n != null && n.startsWith(prefix)) return true;
+            if (n != null && n.startsWith(prefix)){ return true; }
         }
         return false;
     }

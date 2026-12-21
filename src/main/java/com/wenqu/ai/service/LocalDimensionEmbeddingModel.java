@@ -74,7 +74,7 @@ class LocalDimensionEmbeddingModel implements EmbeddingModel {
     @Override
     public int dimensions() {
         int cached = cachedLocalDim.get();
-        if (cached > 0) return cached;
+        if (cached > 0){ return cached; }
         int local = readLocal();
         if (local > 0) {
             cachedLocalDim.set(local);

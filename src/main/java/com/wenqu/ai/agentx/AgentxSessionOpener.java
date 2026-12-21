@@ -77,7 +77,7 @@ public class AgentxSessionOpener {
     /** 本机执行器离线时的兜底必须让用户看见：这一轮文件在服务器上，不在他的电脑上。 */
     private void warnWorkspaceFallback(ChatCommand cmd, boolean sandboxWanted,
                                        WenquSourcePool pool, RunChannel channel) {
-        if (!sandboxWanted || sandboxService == null) return;
+        if (!sandboxWanted || sandboxService == null){ return; }
         try {
             String wsNotice = sandboxService.sessionWorkspaceNotice(cmd.getSessionId(), cmd.getUserId());
             if (wsNotice != null) {

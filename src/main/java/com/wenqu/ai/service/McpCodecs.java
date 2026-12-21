@@ -27,13 +27,13 @@ public final class McpCodecs {
 
     /** 回调的裸工具名（MCP server 报的名字）：{@code SyncMcpToolCallback.getOriginalToolName()}。 */
     public static String originalToolName(ToolCallback c) {
-        if (c instanceof SyncMcpToolCallback sync) return sync.getOriginalToolName();
+        if (c instanceof SyncMcpToolCallback sync){ return sync.getOriginalToolName(); }
         return c.getToolDefinition() == null ? null : c.getToolDefinition().name();
     }
 
     /** 工具描述截断（界面展开用，避免超长描述撑坏卡片） */
     public static String brief(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String one = s.replaceAll("\\s+", " ").trim();
         return one.length() > 100 ? one.substring(0, 100) + "…" : one;
     }

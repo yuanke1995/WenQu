@@ -59,7 +59,7 @@ public class MenuService {
      * 否则管理员能看到并授权一个点进去就 404 的入口。
      */
     private List<Menu> scoped(List<Menu> all) {
-        if ("enterprise".equals(deploymentGuard.profile())) return all;
+        if ("enterprise".equals(deploymentGuard.profile())){ return all; }
         return all.stream()
                 .filter(m -> !Integer.valueOf(1).equals(m.getEnterpriseOnly()))
                 .toList();
@@ -91,7 +91,7 @@ public class MenuService {
                 .eq(Menu::getVisible, 1)
                 .orderByAsc(Menu::getSortOrder)
                 .orderByAsc(Menu::getCreateTime)));
-        if (all.isEmpty()) return List.of();
+        if (all.isEmpty()){ return List.of(); }
 
         Set<String> allowed;
         if (roleService.isAdminAny(roles)) {
@@ -102,7 +102,7 @@ public class MenuService {
             for (String role : UserRoleService.distinct(roles)) {
                 allowed.addAll(roleService.menuIdsOf(role));
             }
-            if (allowed.isEmpty()) return List.of();
+            if (allowed.isEmpty()){ return List.of(); }
         }
 
         // 组树：id → 节点；授权判定沿父链（父未授权但子授权 → 父随子下放）
@@ -119,7 +119,7 @@ public class MenuService {
         for (String id : byId.keySet()) {
             String pid = parentOf.get(id);
             boolean root = pid == null || !byId.containsKey(pid);
-            if (root) roots.add(id);
+            if (root){ roots.add(id); }
         }
         // 个人偏好：重排 + 隐藏（只作用于上面算出的授权可见集合）
         applyPref(roots, byId, childrenOf, prefJson);
@@ -127,7 +127,7 @@ public class MenuService {
         List<MenuNodeVo> out = new ArrayList<>();
         for (String rootId : roots) {
             MenuNodeVo node = buildBranch(rootId, byId, childrenOf, allowed);
-            if (node != null) out.add(node);
+            if (node != null){ out.add(node); }
         }
         return out;
     }
@@ -142,7 +142,7 @@ public class MenuService {
      */
     private void applyPref(List<String> roots, Map<String, Menu> byId,
                            Map<String, List<String>> childrenOf, String prefJson) {
-        if (prefJson == null || prefJson.isBlank()) return;
+        if (prefJson == null || prefJson.isBlank()){ return; }
         MenuPref pref;
         try {
             pref = PREF_MAPPER.readValue(prefJson, MenuPref.class);
@@ -150,11 +150,11 @@ public class MenuService {
             log.warn("[MENU] 个人侧栏偏好解析失败，按默认下发：{}", e.toString());
             return;
         }
-        if (pref == null) return;
+        if (pref == null){ return; }
 
         if (pref.hidden != null && !pref.hidden.isEmpty()) {
             for (String id : pref.hidden) {
-                if (id == null || !roots.remove(id)) continue;
+                if (id == null || !roots.remove(id)){ continue; }
                 // 子级上提：仅 sidebar/group 型（tab 的宿主被隐藏时 Tab 跟着消失——
                 // 用户隐藏「智能体」入口绝不是想让 6 个 Tab 爬上侧栏；hidden 容器同理）
                 for (String kid : childrenOf.getOrDefault(id, List.of())) {
@@ -170,10 +170,10 @@ public class MenuService {
         if (pref.order != null && !pref.order.isEmpty()) {
             List<String> reordered = new ArrayList<>();
             for (String id : pref.order) {
-                if (id != null && roots.contains(id) && !reordered.contains(id)) reordered.add(id);
+                if (id != null && roots.contains(id) && !reordered.contains(id)){ reordered.add(id); }
             }
             for (String id : roots) {
-                if (!reordered.contains(id)) reordered.add(id);
+                if (!reordered.contains(id)){ reordered.add(id); }
             }
             roots.clear();
             roots.addAll(reordered);
@@ -191,13 +191,13 @@ public class MenuService {
      * 返回 null 表示「未自定义或脏数据」，由调用方按 customized=false 处理。
      */
     public MenuPref parsePref(String prefJson) {
-        if (prefJson == null || prefJson.isBlank()) return null;
+        if (prefJson == null || prefJson.isBlank()){ return null; }
         try {
             MenuPref p = PREF_MAPPER.readValue(prefJson, MenuPref.class);
-            if (p == null) return null;
+            if (p == null){ return null; }
             // order/hidden 归一为空列表而非 null：调用方直接遍历，不用到处判空
-            if (p.order == null) p.order = List.of();
-            if (p.hidden == null) p.hidden = List.of();
+            if (p.order == null){ p.order = List.of(); }
+            if (p.hidden == null){ p.hidden = List.of(); }
             return p;
         } catch (Exception e) {
             log.warn("[MENU] 个人侧栏偏好解析失败，按默认下发：{}", e.toString());
@@ -236,7 +236,7 @@ public class MenuService {
         List<Map<String, Object>> out = new ArrayList<>();
         for (MenuNodeVo m : visibleMenusFor(userRoleService.rolesOf(uid), null)) {
             String ra = m.renderAs() == null ? "sidebar" : m.renderAs();
-            if (!"sidebar".equals(ra) && !"group".equals(ra)) continue;
+            if (!"sidebar".equals(ra) && !"group".equals(ra)){ continue; }
             Map<String, Object> flat = new LinkedHashMap<>();
             flat.put("id", m.id());
             flat.put("name", m.name());
@@ -259,7 +259,7 @@ public class MenuService {
     @Transactional
     public void saveMyPref(String uid, List<String> order, List<String> hidden, boolean reset) {
         User u = userMapper.selectById(uid);
-        if (u == null) throw new BizException("用户不存在");
+        if (u == null){ throw new BizException("用户不存在"); }
         LambdaUpdateWrapper<User> set = new LambdaUpdateWrapper<User>().eq(User::getUid, uid);
         if (reset) {
             // 置 null 恢复默认：MP 默认 NOT_NULL 策略会跳过 null 字段，须用 UpdateWrapper 显式 set
@@ -282,7 +282,7 @@ public class MenuService {
     }
 
     private static List<String> sanitize(List<String> ids, Set<String> visible) {
-        if (ids == null) return List.of();
+        if (ids == null){ return List.of(); }
         return ids.stream().filter(id -> id != null && visible.contains(id)).distinct().toList();
     }
 
@@ -299,8 +299,8 @@ public class MenuService {
         List<Menu> all = scoped(menuMapper.selectList(new LambdaQueryWrapper<Menu>()
                 .eq(Menu::getVisible, 1)));
         Set<String> ids = new LinkedHashSet<>();
-        for (Menu m : all) ids.add(m.getId());
-        if (roleService.isAdminAny(roles)) return ids;
+        for (Menu m : all){ ids.add(m.getId()); }
+        if (roleService.isAdminAny(roles)){ return ids; }
         Set<String> granted = new HashSet<>();
         for (String role : UserRoleService.distinct(roles)) {
             granted.addAll(roleService.menuIdsOf(role));
@@ -313,14 +313,14 @@ public class MenuService {
     private MenuNodeVo buildBranch(String id, Map<String, Menu> byId,
                                    Map<String, List<String>> childrenOf, Set<String> allowed) {
         Menu menu = byId.get(id);
-        if (menu == null) return null;
+        if (menu == null){ return null; }
         boolean selfAllowed = allowed == null || allowed.contains(id);
         List<MenuNodeVo> kids = new ArrayList<>();
         for (String childId : childrenOf.getOrDefault(id, List.of())) {
             MenuNodeVo child = buildBranch(childId, byId, childrenOf, allowed);
-            if (child != null) kids.add(child);
+            if (child != null){ kids.add(child); }
         }
-        if (!selfAllowed && kids.isEmpty()) return null;
+        if (!selfAllowed && kids.isEmpty()){ return null; }
         return toNode(menu, kids.isEmpty() ? null : kids);
     }
 
@@ -358,8 +358,8 @@ public class MenuService {
         // tab 必须有宿主：没有父菜单的 tab 无处渲染，属于配置错误而非「顶级 tab」
         String p = validateParent(parentId, null);
         if ("tab".equals(ra)) {
-            if (p == null) throw new BizException("Tab 型菜单必须指定父菜单（页内 Tab 需要宿主页面）");
-            if (trimOrNull(path) == null) throw new BizException("Tab 型菜单必须配置跳转路径（如 /agents?tab=xxx）");
+            if (p == null){ throw new BizException("Tab 型菜单必须指定父菜单（页内 Tab 需要宿主页面）"); }
+            if (trimOrNull(path) == null){ throw new BizException("Tab 型菜单必须配置跳转路径（如 /agents?tab=xxx）"); }
         }
         if ("group".equals(ra) && trimOrNull(path) != null) {
             throw new BizException("分组标题不可点击，不能配置路径");
@@ -383,22 +383,22 @@ public class MenuService {
     public void update(String id, String parentId, String name, String icon, String path,
                        Integer sortOrder, Integer visible, String renderAs) {
         Menu m = menuMapper.selectById(id);
-        if (m == null) throw new BizException("菜单不存在");
-        if (name != null) m.setName(normalizeName(name));
-        if (icon != null) m.setIcon(trimOrNull(icon));
+        if (m == null){ throw new BizException("菜单不存在"); }
+        if (name != null){ m.setName(normalizeName(name)); }
+        if (icon != null){ m.setIcon(trimOrNull(icon)); }
         if (path != null) {
             ensurePathUnique(path, id);
             m.setPath(trimOrNull(path));
         }
-        if (parentId != null) m.setParentId(validateParent(parentId, id));
-        if (sortOrder != null) m.setSortOrder(sortOrder);
+        if (parentId != null){ m.setParentId(validateParent(parentId, id)); }
+        if (sortOrder != null){ m.setSortOrder(sortOrder); }
         if (visible != null) {
-            if (visible != 0 && visible != 1) throw new BizException("非法可见性");
+            if (visible != 0 && visible != 1){ throw new BizException("非法可见性"); }
             m.setVisible(visible);
         }
         // renderAs 的字段级校验在「合并后的最终态」上做：单独把 tab 改成 group（残留 path）、
         // 或单独清 parentId（tab 失去宿主）都会产生非法组合，逐字段校验拦不住
-        if (renderAs != null) m.setRenderAs(normalizeRenderAs(renderAs));
+        if (renderAs != null){ m.setRenderAs(normalizeRenderAs(renderAs)); }
         validateRenderState(m);
         menuMapper.updateById(m);
         audit.record("[AUDIT] 编辑菜单 id={} name={} renderAs={}", id, m.getName(), m.getRenderAs());
@@ -410,7 +410,7 @@ public class MenuService {
      */
     private static String normalizeRenderAs(String renderAs) {
         String ra = trimOrNull(renderAs);
-        if (ra == null) return "sidebar";
+        if (ra == null){ return "sidebar"; }
         if (!List.of("sidebar", "tab", "group", "hidden").contains(ra)) {
             throw new BizException("非法渲染位置（sidebar/tab/group/hidden）");
         }
@@ -438,8 +438,8 @@ public class MenuService {
     @Transactional
     public void delete(String id) {
         Menu m = menuMapper.selectById(id);
-        if (m == null) throw new BizException("菜单不存在");
-        if (m.getBuiltin() != null && m.getBuiltin() == 1) throw new BizException("内置菜单不可删除");
+        if (m == null){ throw new BizException("菜单不存在"); }
+        if (m.getBuiltin() != null && m.getBuiltin() == 1){ throw new BizException("内置菜单不可删除"); }
         Long children = menuMapper.selectCount(new LambdaQueryWrapper<Menu>().eq(Menu::getParentId, id));
         if (children != null && children > 0) {
             throw new BizException("该菜单下仍有 " + children + " 个子菜单，请先删除子菜单");
@@ -455,14 +455,14 @@ public class MenuService {
     /** 父菜单校验：存在性 + 环检测（沿父链上溯，回到自身即环） */
     private String validateParent(String parentId, String selfId) {
         String p = trimOrNull(parentId);
-        if (p == null) return null;
-        if (p.equals(selfId)) throw new BizException("父菜单不能是自己");
+        if (p == null){ return null; }
+        if (p.equals(selfId)){ throw new BizException("父菜单不能是自己"); }
         Menu parent = menuMapper.selectById(p);
-        if (parent == null) throw new BizException("指定的父菜单不存在");
+        if (parent == null){ throw new BizException("指定的父菜单不存在"); }
         // 环检测：从新父节点沿 parent_id 上溯（深度硬上限 50，防脏数据成环死循环）
         String cursor = p;
         for (int i = 0; i < 50 && cursor != null; i++) {
-            if (cursor.equals(selfId)) throw new BizException("父菜单不能是其自身的后代（会成环）");
+            if (cursor.equals(selfId)){ throw new BizException("父菜单不能是其自身的后代（会成环）"); }
             Menu cur = menuMapper.selectById(cursor);
             cursor = cur == null ? null : cur.getParentId();
         }
@@ -471,10 +471,10 @@ public class MenuService {
 
     private void ensurePathUnique(String path, String excludeId) {
         String p = trimOrNull(path);
-        if (p == null) return;
+        if (p == null){ return; }
         Long c = menuMapper.selectCount(new LambdaQueryWrapper<Menu>().eq(Menu::getPath, p));
-        if (c == null || c == 0) return;
-        if (excludeId == null) throw new BizException("该路径已被其他菜单使用");
+        if (c == null || c == 0){ return; }
+        if (excludeId == null){ throw new BizException("该路径已被其他菜单使用"); }
         Menu same = menuMapper.selectOne(new LambdaQueryWrapper<Menu>().eq(Menu::getPath, p).last("LIMIT 1"));
         if (same != null && !same.getId().equals(excludeId)) {
             throw new BizException("该路径已被其他菜单使用");
@@ -483,13 +483,13 @@ public class MenuService {
 
     private static String normalizeName(String name) {
         String n = name == null ? "" : name.trim();
-        if (n.isEmpty()) throw new BizException("菜单名称不能为空");
-        if (n.length() > 50) throw new BizException("菜单名称过长（最多 50 字）");
+        if (n.isEmpty()){ throw new BizException("菜单名称不能为空"); }
+        if (n.length() > 50){ throw new BizException("菜单名称过长（最多 50 字）"); }
         return n;
     }
 
     private static String trimOrNull(String s) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim();
         return t.isEmpty() ? null : t;
     }

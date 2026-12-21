@@ -103,14 +103,14 @@ public class TeamWakeService {
      * 由宿主直接把消息正文作为本轮问题，保证成员一定看得到要它做什么。
      */
     public void wake(String uid, String sessionId, String agentIdHint, String question) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         BiConsumer<ChatCommand, org.springframework.web.servlet.mvc.method.annotation.SseEmitter> r = runner;
-        if (r == null) return;
+        if (r == null){ return; }
         Session s = sessionService.sessionById(sessionId);
-        if (s == null) return;
+        if (s == null){ return; }
         boolean member = SessionService.KIND_TEAM.equals(s.getKind());
         // 成员轮唤醒成员；lead 会话唤醒根（成员完成任务后要能让 lead 接着汇总）。
-        if (!member && !sessionService.isTeamEnabled(sessionId)) return;
+        if (!member && !sessionService.isTeamEnabled(sessionId)){ return; }
         if (runtime.turnIdOf(sessionId) != null) {
             // 已经有活轮在跑：消息已入收件箱，活轮下一步会读到，不另起一轮
             return;

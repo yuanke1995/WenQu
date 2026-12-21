@@ -92,7 +92,7 @@ public final class AgentxRepeatGuard implements MiddlewareBase {
     public Flux<AgentEvent> onActing(Agent agent, RuntimeContext ctx, ActingInput input,
                                      Function<ActingInput, Flux<AgentEvent>> next) {
         List<ToolUseBlock> calls = input == null ? null : input.toolCalls();
-        if (calls == null || calls.isEmpty()) return next.apply(input);
+        if (calls == null || calls.isEmpty()){ return next.apply(input); }
         List<ToolUseBlock> allowed = new ArrayList<>();
         List<ToolUseBlock> denied = new ArrayList<>();
         for (ToolUseBlock call : calls) {
@@ -102,7 +102,7 @@ public final class AgentxRepeatGuard implements MiddlewareBase {
                 allowed.add(call);
             }
         }
-        if (denied.isEmpty()) return next.apply(input);
+        if (denied.isEmpty()){ return next.apply(input); }
         if (!notified) {
             notified = true;
             onDeny.accept("engine.repeatTool", USER_SUMMARY);
@@ -128,7 +128,7 @@ public final class AgentxRepeatGuard implements MiddlewareBase {
             }
             return Flux.fromIterable(events);
         });
-        if (allowed.isEmpty()) return deniedFlux;
+        if (allowed.isEmpty()){ return deniedFlux; }
         return deniedFlux.concatWith(next.apply(new ActingInput(allowed)));
     }
 

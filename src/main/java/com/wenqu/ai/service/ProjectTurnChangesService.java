@@ -90,7 +90,7 @@ public class ProjectTurnChangesService {
      */
     private FsTarget targetOf(String sessionId) {
         Project p = projectService.projectOfSession(sessionId);
-        if (p == null || !projectService.isLocal(p)) return null;
+        if (p == null || !projectService.isLocal(p)){ return null; }
         List<ProjectRoot> roots = projectService.rootsOf(p);
         return roots.isEmpty() ? null : new FsTarget(p.getExecutorId(), roots);
     }
@@ -112,11 +112,11 @@ public class ProjectTurnChangesService {
      * @return 进行中调用（{@link #driftNote} 与 {@link #settle} 共用）；未发起返回 null
      */
     public Start start(String sessionId, String turnId) {
-        if (sessionId == null || sessionId.isBlank() || turnId == null || turnId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank() || turnId == null || turnId.isBlank()){ return null; }
         try {
             FsTarget target = targetOf(sessionId);
-            if (target == null) return null;
-            if (!executorFiles.online(target.executorId())) return null;
+            if (target == null){ return null; }
+            if (!executorFiles.online(target.executorId())){ return null; }
             activeTurns.put(sessionId, turnId);
             CompletableFuture<Map<String, Object>> f = CompletableFuture.supplyAsync(
                     () -> executorFiles.turnStart(target.executorId(), target.roots(), turnId), pool);
@@ -136,7 +136,7 @@ public class ProjectTurnChangesService {
      * <p>内容全部按「资料」处理：文件路径消毒、diff 套信封，避免用户改过的文件内容反过来注入。
      */
     public String driftNote(String sessionId, Start start, long timeoutMs) {
-        if (start == null) return "";
+        if (start == null){ return ""; }
         Map<String, Object> r;
         try {
             r = start.future().get(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
@@ -153,22 +153,22 @@ public class ProjectTurnChangesService {
         StringBuilder list = new StringBuilder();
         int shown = 0;
         for (Object item : files) {
-            if (!(item instanceof Map<?, ?> file)) continue;
+            if (!(item instanceof Map<?, ?> file)){ continue; }
             String path = com.wenqu.ai.util.UntrustedContent.sanitize(str(file.get("path"))).trim();
-            if (path.isEmpty()) continue;
-            if (paths.size() < 200) paths.add(path);
+            if (path.isEmpty()){ continue; }
+            if (paths.size() < 200){ paths.add(path); }
             if (shown < 20) {
                 shown++;
                 int added = intOf(file.get("added"));
                 int deleted = intOf(file.get("deleted"));
                 list.append("- ").append(path);
-                if (Boolean.TRUE.equals(file.get("binary"))) list.append("（二进制）");
-                else if (Boolean.TRUE.equals(file.get("oversized"))) list.append("（文件过大，未比对内容）");
-                else list.append("（+").append(added).append(" -").append(deleted).append("）");
+                if (Boolean.TRUE.equals(file.get("binary"))){ list.append("（二进制）"); }
+                else if (Boolean.TRUE.equals(file.get("oversized"))){ list.append("（文件过大，未比对内容）"); }
+                else { list.append("（+").append(added).append(" -").append(deleted).append("）"); }
                 list.append('\n');
             }
         }
-        if (list.length() == 0) return "";
+        if (list.length() == 0){ return ""; }
         int total = intOf(drift.get("total")) > 0 ? intOf(drift.get("total")) : paths.size();
         List<String> repeated = updateStreaks(sessionId, paths);
         log.info("[CHANGES] 用户改动对账 session={} files={} 连续修正={}", sessionId, total, repeated.size());
@@ -206,38 +206,38 @@ public class ProjectTurnChangesService {
         for (String path : paths) {
             int n = prev.getOrDefault(path, 0) + 1;
             next.put(path, n);
-            if (n >= 2) repeated.add(path);
+            if (n >= 2){ repeated.add(path); }
         }
-        if (next.isEmpty()) driftStreaks.remove(key);
-        else driftStreaks.put(key, next);
+        if (next.isEmpty()){ driftStreaks.remove(key); }
+        else { driftStreaks.put(key, next); }
         return repeated;
     }
 
     /** 执行器给的 hunk 列表 → unified diff 文本（只做排版；内容已在执行器侧限量）。 */
     static String formatDriftDiff(Object raw) {
-        if (!(raw instanceof List<?> diffs) || diffs.isEmpty()) return "";
+        if (!(raw instanceof List<?> diffs) || diffs.isEmpty()){ return ""; }
         StringBuilder sb = new StringBuilder();
         int lines = 0;
         for (Object item : diffs) {
-            if (!(item instanceof Map<?, ?> one)) continue;
+            if (!(item instanceof Map<?, ?> one)){ continue; }
             String path = str(one.get("path"));
-            if (sb.length() > 0) sb.append('\n');
+            if (sb.length() > 0){ sb.append('\n'); }
             sb.append("--- ").append(path).append('\n');
             sb.append("+++ ").append(path).append('\n');
-            if (!(one.get("hunks") instanceof List<?> hunks)) continue;
+            if (!(one.get("hunks") instanceof List<?> hunks)){ continue; }
             for (Object h : hunks) {
-                if (!(h instanceof Map<?, ?> hunk)) continue;
+                if (!(h instanceof Map<?, ?> hunk)){ continue; }
                 sb.append("@@ -").append(intOf(hunk.get("oldStart"))).append(',')
                         .append(intOf(hunk.get("oldLines"))).append(" +")
                         .append(intOf(hunk.get("newStart"))).append(',')
                         .append(intOf(hunk.get("newLines"))).append(" @@\n");
-                if (!(hunk.get("lines") instanceof List<?> hunkLines)) continue;
+                if (!(hunk.get("lines") instanceof List<?> hunkLines)){ continue; }
                 for (Object line : hunkLines) {
-                    if (lines++ >= 160) break;
+                    if (lines++ >= 160){ break; }
                     sb.append(str(line)).append('\n');
                 }
             }
-            if (lines >= 160) break;
+            if (lines >= 160){ break; }
         }
         return sb.toString().trim();
     }
@@ -255,14 +255,14 @@ public class ProjectTurnChangesService {
      * 幂等：重复调用或没有进行中的轮都返回 null。失败一律静默（日志一条），绝不给收尾添错。
      */
     public Map<String, Object> settle(String sessionId, String turnId) {
-        if (sessionId == null || turnId == null || turnId.isBlank()) return null;
+        if (sessionId == null || turnId == null || turnId.isBlank()){ return null; }
         String active = activeTurns.get(sessionId);
         // 旧轮（后台收尾/重复调用）的 settle 不许把新轮的登记摘走：先比对再删，
         // 否则新一轮的写类调用会丢掉 turnId，改动捕获与用户改动对账一起失效。
-        if (active != null && !turnId.equals(active)) return null;
+        if (active != null && !turnId.equals(active)){ return null; }
         CompletableFuture<Map<String, Object>> f = pendingStarts.remove(sessionId);
         activeTurns.remove(sessionId);
-        if (f == null && active == null) return null;   // start 没发过（非本机工作区/离线）：零开销直出
+        if (f == null && active == null){ return null; }// start 没发过（非本机工作区/离线）：零开销直出// start 没发过（非本机工作区/离线）：零开销直出
         if (f != null) {
             try {
                 f.get(BASELINE_WAIT_SECONDS, TimeUnit.SECONDS);
@@ -273,7 +273,7 @@ public class ProjectTurnChangesService {
         }
         try {
             FsTarget target = targetOf(sessionId);
-            if (target == null) return null;
+            if (target == null){ return null; }
             Map<String, Object> r = executorFiles.turnEnd(target.executorId(), target.roots(), turnId);
             return summarize(r, turnId);
         } catch (Exception e) {
@@ -287,7 +287,7 @@ public class ProjectTurnChangesService {
      * 快照数据已过期（执行器清了 scratch / 执行器换机）回可读 400。
      */
     public Map<String, Object> fileDiff(String uid, String messageId, int index) {
-        if (messageId == null || messageId.isBlank()) throw new IllegalArgumentException("缺少消息标识");
+        if (messageId == null || messageId.isBlank()){ throw new IllegalArgumentException("缺少消息标识"); }
         Message message = messageMapper.selectById(messageId);
         if (message == null || message.getDeleted() != null && message.getDeleted() != 0) {
             throw new IllegalArgumentException("消息不存在或不属于你");
@@ -297,7 +297,7 @@ public class ProjectTurnChangesService {
             throw new IllegalArgumentException("消息不存在或不属于你");
         }
         String changes = message.getChanges() == null ? "" : message.getChanges();
-        if (changes.isBlank()) throw new IllegalArgumentException("这条消息没有记录文件改动");
+        if (changes.isBlank()){ throw new IllegalArgumentException("这条消息没有记录文件改动"); }
         Map<String, Object> parsed;
         try {
             parsed = com.alibaba.fastjson2.JSON.parseObject(changes);
@@ -312,9 +312,9 @@ public class ProjectTurnChangesService {
             throw new IllegalArgumentException("没有这份文件的改动记录");
         }
         String display = file.get("path") == null ? "" : String.valueOf(file.get("path"));
-        if (display.isBlank()) throw new IllegalArgumentException("没有这份文件的改动记录");
+        if (display.isBlank()){ throw new IllegalArgumentException("没有这份文件的改动记录"); }
         FsTarget target = targetOf(message.getSessionId());
-        if (target == null) throw new IllegalArgumentException("这条消息不在本机工作区里");
+        if (target == null){ throw new IllegalArgumentException("这条消息不在本机工作区里"); }
         try {
             return executorFiles.turnDiff(target.executorId(), target.roots(), turnId, display);
         } catch (IllegalStateException e) {
@@ -325,9 +325,9 @@ public class ProjectTurnChangesService {
 
     /** 轮末数据 → summary（不认识/没改动都返回 null）。files 原样透传（相对路径+行数，无内容）。 */
     private Map<String, Object> summarize(Map<String, Object> r, String turnId) {
-        if (r == null || !Boolean.TRUE.equals(r.get("supported"))) return null;
+        if (r == null || !Boolean.TRUE.equals(r.get("supported"))){ return null; }
         Object files = r.get("files");
-        if (!(files instanceof List<?> list) || list.isEmpty()) return null;
+        if (!(files instanceof List<?> list) || list.isEmpty()){ return null; }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("turnId", turnId);
         out.put("files", files);

@@ -78,8 +78,8 @@ public class GoalVerifier {
             String kind = normalizeKind(item.getKind());
             String check = checkOne(goal, item, kind);
             boolean ok = check == null;
-            if (ok) passed++;
-            else gaps.add(check);
+            if (ok){ passed++; }
+            else { gaps.add(check); }
             persist(goal, roundN, kind, item, ok ? GoalEvidence.PASSED : GoalEvidence.FAILED, check);
         }
 
@@ -96,21 +96,21 @@ public class GoalVerifier {
 
     /** @return null=通过；否则是一句可执行的缺口描述 */
     private String checkOne(Goal goal, GoalProposal.Item item, String kind) {
-        if (item == null) return "证据项为空";
+        if (item == null){ return "证据项为空"; }
         String ref = item.getRef() == null ? "" : item.getRef().strip();
         switch (kind) {
             case GoalEvidence.KIND_ARTIFACT:
-                if (ref.isEmpty()) return "产物证据缺少 ref（产物ID或文件名）";
+                if (ref.isEmpty()){ return "产物证据缺少 ref（产物ID或文件名）"; }
                 if (!artifactExists(goal.getUserId(), ref)) {
                     return "产物不存在或不属于当前用户：" + ref;
                 }
                 return null;
             case GoalEvidence.KIND_FILE:
-                if (ref.isEmpty()) return "文件证据缺少 ref（工作区路径）";
+                if (ref.isEmpty()){ return "文件证据缺少 ref（工作区路径）"; }
                 // 沙盒文件在容器里，宿主侧默认查不到；开了严格开关才要求宿主可见。
                 if (settings.verifyLocalFiles()) {
                     try {
-                        if (!Files.exists(Path.of(ref))) return "文件不存在：" + ref;
+                        if (!Files.exists(Path.of(ref))){ return "文件不存在：" + ref; }
                     } catch (Exception e) {
                         return "文件路径无法解析：" + ref;
                     }
@@ -118,15 +118,15 @@ public class GoalVerifier {
                 return null;
             case GoalEvidence.KIND_COMMAND:
             case GoalEvidence.KIND_TEST:
-                if (ref.isEmpty()) return "命令/测试证据缺少 ref";
-                if (item.getExitCode() == null) return "命令/测试证据缺少 exitCode，无法核验：" + ref;
-                if (item.getExitCode() != 0) return "命令/测试未通过（exitCode=" + item.getExitCode() + "）：" + ref;
+                if (ref.isEmpty()){ return "命令/测试证据缺少 ref"; }
+                if (item.getExitCode() == null){ return "命令/测试证据缺少 exitCode，无法核验：" + ref; }
+                if (item.getExitCode() != 0){ return "命令/测试未通过（exitCode=" + item.getExitCode() + "）：" + ref; }
                 return null;
             case GoalEvidence.KIND_URL:
-                if (ref.isEmpty()) return "URL 证据缺少 ref";
+                if (ref.isEmpty()){ return "URL 证据缺少 ref"; }
                 try {
                     URI uri = URI.create(ref);
-                    if (uri.getScheme() == null || uri.getHost() == null) return "URL 格式不合法：" + ref;
+                    if (uri.getScheme() == null || uri.getHost() == null){ return "URL 格式不合法：" + ref; }
                 } catch (Exception e) {
                     return "URL 格式不合法：" + ref;
                 }
@@ -142,10 +142,10 @@ public class GoalVerifier {
     }
 
     private boolean artifactExists(String uid, String ref) {
-        if (uid == null || uid.isBlank()) return false;
+        if (uid == null || uid.isBlank()){ return false; }
         try {
             Artifact byId = artifactService.getOwned(ref, uid);
-            if (byId != null) return true;
+            if (byId != null){ return true; }
         } catch (RuntimeException ignored) {
             // 不是产物ID，继续按文件名找
         }
@@ -159,7 +159,7 @@ public class GoalVerifier {
 
     private void persist(Goal goal, int roundN, String kind, GoalProposal.Item item, int verified,
                          String failure) {
-        if (item == null) return;
+        if (item == null){ return; }
         try {
             GoalEvidence e = new GoalEvidence();
             e.setGoalId(goal.getId());
@@ -176,7 +176,7 @@ public class GoalVerifier {
     }
 
     private static String normalizeKind(String kind) {
-        if (kind == null || kind.isBlank()) return GoalEvidence.KIND_TEXT;
+        if (kind == null || kind.isBlank()){ return GoalEvidence.KIND_TEXT; }
         String k = kind.trim().toLowerCase();
         return switch (k) {
             case "artifact", "产物" -> GoalEvidence.KIND_ARTIFACT;
@@ -189,7 +189,7 @@ public class GoalVerifier {
     }
 
     private static String clip(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String v = s.strip();
         return v.length() <= max ? v : v.substring(0, max) + "…";
     }

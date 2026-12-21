@@ -43,22 +43,22 @@ public final class RetrievalGate {
      */
     public static Result apply(List<HybridRetrievalService.Hit> hits, double rerankGate, double fusionGate,
                                boolean rerankActive, String policy, double top1Floor) {
-        if (hits == null || hits.isEmpty()) return new Result(List.of(), 0, false);
+        if (hits == null || hits.isEmpty()){ return new Result(List.of(), 0, false); }
 
         List<HybridRetrievalService.Hit> passed = new ArrayList<>(hits.size());
         for (HybridRetrievalService.Hit h : hits) {
-            if (rerankActive && h.rerankScore() == null) continue;
+            if (rerankActive && h.rerankScore() == null){ continue; }
             double score = h.rerankScore() != null ? h.rerankScore() : h.score();
             double gate = h.rerankScore() != null ? rerankGate : fusionGate;
-            if (gate <= 0 || score >= gate) passed.add(h);
+            if (gate <= 0 || score >= gate){ passed.add(h); }
         }
-        if (!passed.isEmpty()) return new Result(passed, hits.size() - passed.size(), false);
+        if (!passed.isEmpty()){ return new Result(passed, hits.size() - passed.size(), false); }
 
         if (rerankActive && top1Enabled(policy)) {
             HybridRetrievalService.Hit best = null;
             for (HybridRetrievalService.Hit h : hits) {
-                if (h.rerankScore() == null) continue;
-                if (best == null || h.rerankScore() > best.rerankScore()) best = h;
+                if (h.rerankScore() == null){ continue; }
+                if (best == null || h.rerankScore() > best.rerankScore()){ best = h; }
             }
             if (best != null && best.rerankScore() >= Math.max(0, top1Floor)) {
                 return new Result(List.of(best), hits.size() - 1, true);
@@ -94,7 +94,7 @@ public final class RetrievalGate {
     public static Result applyPerKb(List<HybridRetrievalService.Hit> hits, boolean rerankActive,
                                     Function<String, KbRetrievalParamService.Params> paramsOf,
                                     Double rerankGateOverride) {
-        if (hits == null || hits.isEmpty()) return new Result(List.of(), 0, false);
+        if (hits == null || hits.isEmpty()){ return new Result(List.of(), 0, false); }
         // 按所属库分组，各组用自己的门值过门（组内不保底——保底是「整个候选面全灭」的语义，合并层统一判）
         Map<String, List<HybridRetrievalService.Hit>> groups = new LinkedHashMap<>();
         for (HybridRetrievalService.Hit h : hits) {
@@ -106,16 +106,16 @@ public final class RetrievalGate {
             double rerankGate = rerankGateOverride != null ? rerankGateOverride : p.minContextScore();
             kept.addAll(apply(g.getValue(), rerankGate, p.minFusionScore(), rerankActive, "off", 0).kept());
         }
-        if (!kept.isEmpty()) return new Result(kept, hits.size() - kept.size(), false);
+        if (!kept.isEmpty()){ return new Result(kept, hits.size() - kept.size(), false); }
 
         if (rerankActive) {
             HybridRetrievalService.Hit best = null;
             for (Map.Entry<String, List<HybridRetrievalService.Hit>> g : groups.entrySet()) {
                 KbRetrievalParamService.Params p = paramsOf.apply(g.getKey().isEmpty() ? null : g.getKey());
-                if (!top1Enabled(p.lowConfidencePolicy())) continue;
+                if (!top1Enabled(p.lowConfidencePolicy())){ continue; }
                 for (HybridRetrievalService.Hit h : g.getValue()) {
-                    if (h.rerankScore() == null) continue;
-                    if (best == null || h.rerankScore() > best.rerankScore()) best = h;
+                    if (h.rerankScore() == null){ continue; }
+                    if (best == null || h.rerankScore() > best.rerankScore()){ best = h; }
                 }
             }
             if (best != null) {

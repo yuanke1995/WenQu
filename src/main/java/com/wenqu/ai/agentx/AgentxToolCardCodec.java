@@ -29,19 +29,19 @@ public final class AgentxToolCardCodec {
      */
     public static boolean toolResultFailed(Map<String, Object> data) {
         Boolean byExitCode = exitCodeVerdict(data);
-        if (byExitCode != null) return !byExitCode;
+        if (byExitCode != null){ return !byExitCode; }
         Object top = data.get("state");
-        if (top != null && "error".equalsIgnoreCase(String.valueOf(top))) return true;
+        if (top != null && "error".equalsIgnoreCase(String.valueOf(top))){ return true; }
         Object message = data.get("message");
         if (message instanceof Map<?, ?> msg) {
             Object mt = msg.get("state");
-            if (mt != null && "error".equalsIgnoreCase(String.valueOf(mt))) return true;
+            if (mt != null && "error".equalsIgnoreCase(String.valueOf(mt))){ return true; }
             Object content = msg.get("content");
             if (content instanceof List<?> blocks) {
                 for (Object b : blocks) {
                     if (b instanceof Map<?, ?> bm) {
                         Object s = bm.get("state");
-                        if (s != null && "error".equalsIgnoreCase(String.valueOf(s))) return true;
+                        if (s != null && "error".equalsIgnoreCase(String.valueOf(s))){ return true; }
                     }
                 }
             }
@@ -71,7 +71,7 @@ public final class AgentxToolCardCodec {
         if (message instanceof Map<?, ?> msg) {
             out.add(msg);
             Object content = msg.get("content");
-            if (content instanceof List<?> blocks) out.addAll(blocks);
+            if (content instanceof List<?> blocks){ out.addAll(blocks); }
         }
         return out;
     }
@@ -79,17 +79,17 @@ public final class AgentxToolCardCodec {
     /** 被权限档位/重复闸/步数闸拒掉的一步：结果不是干活的产出，不能算作前进。 */
     public static boolean toolResultDenied(Map<String, Object> data) {
         Object top = data.get("state");
-        if (top != null && "denied".equalsIgnoreCase(String.valueOf(top))) return true;
+        if (top != null && "denied".equalsIgnoreCase(String.valueOf(top))){ return true; }
         Object message = data.get("message");
         if (message instanceof Map<?, ?> msg) {
             Object mt = msg.get("state");
-            if (mt != null && "denied".equalsIgnoreCase(String.valueOf(mt))) return true;
+            if (mt != null && "denied".equalsIgnoreCase(String.valueOf(mt))){ return true; }
             Object content = msg.get("content");
             if (content instanceof List<?> blocks) {
                 for (Object b : blocks) {
                     if (b instanceof Map<?, ?> bm) {
                         Object s = bm.get("state");
-                        if (s != null && "denied".equalsIgnoreCase(String.valueOf(s))) return true;
+                        if (s != null && "denied".equalsIgnoreCase(String.valueOf(s))){ return true; }
                     }
                 }
             }
@@ -98,11 +98,11 @@ public final class AgentxToolCardCodec {
     }
 
     public static String toolNameOf(Object node) {
-        if (!(node instanceof Map<?, ?> map)) return "";
+        if (!(node instanceof Map<?, ?> map)){ return ""; }
         Object content = map.get("content");
         if (content instanceof List<?> blocks) {
             for (Object b : blocks) {
-                if (b instanceof Map<?, ?> bm && bm.get("name") != null) return String.valueOf(bm.get("name"));
+                if (b instanceof Map<?, ?> bm && bm.get("name") != null){ return String.valueOf(bm.get("name")); }
             }
         }
         Object name = map.get("name");
@@ -113,11 +113,11 @@ public final class AgentxToolCardCodec {
     public static Object toolInputOf(Object node) {
         if (node instanceof Map<?, ?> map) {
             Object input = map.get("input");
-            if (input != null) return input;
+            if (input != null){ return input; }
             Object content = map.get("content");
             if (content instanceof List<?> blocks) {
                 for (Object b : blocks) {
-                    if (b instanceof Map<?, ?> bm && bm.get("input") != null) return bm.get("input");
+                    if (b instanceof Map<?, ?> bm && bm.get("input") != null){ return bm.get("input"); }
                 }
             }
         }
@@ -126,9 +126,9 @@ public final class AgentxToolCardCodec {
 
     /** 框架原生工具里会被污点护栏强制确认的那三把；其余（MCP/脚本等）不归它管。 */
     public static AgentxNativeToolGuard.Kind nativeGuardKind(String tool) {
-        if (FrameworkToolLabels.FilesystemToolNames.EXECUTE.equals(tool)) return AgentxNativeToolGuard.Kind.EXEC;
-        if (FrameworkToolLabels.FilesystemToolNames.WRITE_FILE.equals(tool)) return AgentxNativeToolGuard.Kind.WRITE;
-        if (FrameworkToolLabels.FilesystemToolNames.EDIT_FILE.equals(tool)) return AgentxNativeToolGuard.Kind.EDIT;
+        if (FrameworkToolLabels.FilesystemToolNames.EXECUTE.equals(tool)){ return AgentxNativeToolGuard.Kind.EXEC; }
+        if (FrameworkToolLabels.FilesystemToolNames.WRITE_FILE.equals(tool)){ return AgentxNativeToolGuard.Kind.WRITE; }
+        if (FrameworkToolLabels.FilesystemToolNames.EDIT_FILE.equals(tool)){ return AgentxNativeToolGuard.Kind.EDIT; }
         return null;
     }
 
@@ -139,7 +139,7 @@ public final class AgentxToolCardCodec {
      */
     public static String toolCallIdOf(Map<String, Object> data) {
         Object top = data.get("toolCallId");
-        if (top != null && !String.valueOf(top).isBlank()) return String.valueOf(top);
+        if (top != null && !String.valueOf(top).isBlank()){ return String.valueOf(top); }
         if (data.get("message") instanceof Map<?, ?> msg && msg.get("content") instanceof List<?> blocks) {
             for (Object b : blocks) {
                 if (b instanceof Map<?, ?> bm && bm.get("name") != null && bm.get("id") != null
@@ -157,17 +157,17 @@ public final class AgentxToolCardCodec {
      */
     public static String toolResultText(Map<String, Object> data) {
         Object message = data.get("message");
-        if (!(message instanceof Map<?, ?> msg)) return null;
-        if (!(msg.get("content") instanceof List<?> blocks)) return null;
+        if (!(message instanceof Map<?, ?> msg)){ return null; }
+        if (!(msg.get("content") instanceof List<?> blocks)){ return null; }
         StringBuilder sb = new StringBuilder();
         for (Object b : blocks) {
-            if (!(b instanceof Map<?, ?> bm)) continue;
+            if (!(b instanceof Map<?, ?> bm)){ continue; }
             Object output = bm.get("output");
             if (output instanceof List<?> outs) {
                 for (Object o : outs) {
                     if (o instanceof Map<?, ?> om) {
                         Object t = om.get("text") != null ? om.get("text") : om.get("content");
-                        if (t != null) sb.append(t);
+                        if (t != null){ sb.append(t); }
                     }
                 }
             } else if (bm.get("text") != null) {
@@ -175,10 +175,10 @@ public final class AgentxToolCardCodec {
             }
         }
         String s = sb.toString().trim();
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         // 工具卡展示的是结果本身，不是防护措辞：信封/数据声明只服务模型上下文
         s = com.wenqu.ai.util.UntrustedContent.displayText(s);
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         return s.length() > 2000 ? s.substring(0, 2000) + "…（已截断）" : s;
     }
 
@@ -192,7 +192,7 @@ public final class AgentxToolCardCodec {
 
     /** 入参布尔位：模型偶尔把布尔写成字符串（"true"），两种形状都认，写歪了按「不勾」处理 */
     public static boolean boolOf(Object o) {
-        if (o instanceof Boolean b) return b;
+        if (o instanceof Boolean b){ return b; }
         return o != null && "true".equalsIgnoreCase(String.valueOf(o).trim());
     }
 
@@ -202,7 +202,7 @@ public final class AgentxToolCardCodec {
     }
 
     public static String json(String s) {
-        if (s == null) return "\"\"";
+        if (s == null){ return "\"\""; }
         StringBuilder sb = new StringBuilder(s.length() + 16);
         sb.append('"');
         for (int i = 0; i < s.length(); i++) {
@@ -219,8 +219,8 @@ public final class AgentxToolCardCodec {
                     // **JSON 规范要求 U+0000–U+001F 全部转义**，不只是 \n \r \t。
                     // 控制字符（如 U+001A）漏出去会让整份 done 载荷变成非法 JSON，下游拿不到来源清单，
                     // 且这类字符在终端里显示不出来，排查成本极高。
-                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
-                    else sb.append(c);
+                    if (c < 0x20){ sb.append(String.format("\\u%04x", (int) c)); }
+                    else { sb.append(c); }
                 }
             }
         }

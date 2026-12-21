@@ -59,7 +59,7 @@ final class WorkflowRetrievalNode {
             RetrievalGate.Result gate = gate(host, ctx, hits, nodeGate);
             List<Hit> kept = gate.kept();
             Assembled a = assemble(kept, topK, ctx, gate.lowConfidence());
-            if (ctx != null && ctx.imageSink != null && !ctx.imageUrls.isEmpty()) pushImages(ctx);
+            if (ctx != null && ctx.imageSink != null && !ctx.imageUrls.isEmpty()){ pushImages(ctx); }
             Map<String, Object> trace = trace(query, kbIds, topK, nodeGate, hits.size() - kept.size(), ctx);
             return new WorkflowEngine.NodeOut(
                     Map.of("chunks", a.chunks(), "text", a.text(), "count", a.count()), null, null, trace);
@@ -69,7 +69,7 @@ final class WorkflowRetrievalNode {
     /** 检索 + 补重排（分域：重排分与融合分各走各的门，见类注释）。 */
     private static List<Hit> ranked(Host host, WorkflowRunCtx ctx, String query, Collection<String> kbIds) {
         List<Hit> hits = host.withReplay(ctx, () -> host.retrieval().search(query, null, kbIds, true));
-        if (hits == null || hits.isEmpty()) return List.of();
+        if (hits == null || hits.isEmpty()){ return List.of(); }
         final List<Hit> candidates = hits;
         final List<String> hitKbIds = candidates.stream().map(Hit::kbId).toList();
         List<Hit> ranked = host.withReplay(ctx, () -> host.kbParams().withRerankModel(kbIds, hitKbIds,
@@ -79,7 +79,7 @@ final class WorkflowRetrievalNode {
 
     /** 分域门逐库生效（与主检索工具/咨询来源同一份 RetrievalGate.applyPerKb 判据）。 */
     private static RetrievalGate.Result gate(Host host, WorkflowRunCtx ctx, List<Hit> hits, Double nodeGate) {
-        if (hits.isEmpty()) return new RetrievalGate.Result(List.of(), 0, false);
+        if (hits.isEmpty()){ return new RetrievalGate.Result(List.of(), 0, false); }
         boolean rerankActive = hits.stream().anyMatch(h -> h.rerankScore() != null);
         List<String> hitKbIds = hits.stream().map(Hit::kbId)
                 .filter(k -> k != null && !k.isBlank()).distinct().toList();
@@ -101,7 +101,7 @@ final class WorkflowRetrievalNode {
         }
         int count = 0;
         for (Hit h : kept) {
-            if (count >= topK) break;
+            if (count >= topK){ break; }
             count++;
             String content = numberImages(h, ctx);
             Map<String, Object> c = new LinkedHashMap<>();
@@ -116,7 +116,7 @@ final class WorkflowRetrievalNode {
             if (h.titlePath() != null && !h.titlePath().isBlank()) {
                 text.append(UntrustedContent.sanitize(h.titlePath())).append("\n");
             }
-            if (text.length() > 0 && !text.toString().endsWith("\n")) text.append("\n");
+            if (text.length() > 0 && !text.toString().endsWith("\n")){ text.append("\n"); }
             text.append(UntrustedContent.envelope("工作流知识库节点", content == null ? "" : content)).append("\n\n");
         }
         return new Assembled(chunks, text.toString().trim(), count);
@@ -140,9 +140,9 @@ final class WorkflowRetrievalNode {
         trace.put("query", query);
         trace.put("kbIds", kbIds == null ? "全部知识库" : kbIds);
         trace.put("topK", topK);
-        if (nodeGate != null && nodeGate > 0) trace.put("minScore", nodeGate);
-        if (skipped > 0) trace.put("lowScoreSkipped", skipped);
-        if (ctx != null && !ctx.imageUrls.isEmpty()) trace.put("images", ctx.imageUrls.size());
+        if (nodeGate != null && nodeGate > 0){ trace.put("minScore", nodeGate); }
+        if (skipped > 0){ trace.put("lowScoreSkipped", skipped); }
+        if (ctx != null && !ctx.imageUrls.isEmpty()){ trace.put("images", ctx.imageUrls.size()); }
         return trace;
     }
 
@@ -163,8 +163,8 @@ final class WorkflowRetrievalNode {
     private static String numberImages(Hit h, WorkflowRunCtx ctx) {
         String raw = h.content() == null ? "" : h.content();
         List<String> urls = h.images();
-        if (raw.isEmpty()) return raw;
-        if (ctx == null || urls == null || urls.isEmpty()) return raw;
+        if (raw.isEmpty()){ return raw; }
+        if (ctx == null || urls == null || urls.isEmpty()){ return raw; }
         java.util.regex.Matcher m = IMG_PLACEHOLDER.matcher(raw);
         StringBuffer sb = new StringBuffer();
         int idx = 0;
@@ -176,7 +176,7 @@ final class WorkflowRetrievalNode {
             String g = m.group();
             String desc = "";
             int colon = g.indexOf("：");
-            if (colon >= 0 && g.length() > colon + 2) desc = g.substring(colon + 1, g.length() - 1).trim();
+            if (colon >= 0 && g.length() > colon + 2){ desc = g.substring(colon + 1, g.length() - 1).trim(); }
             int seq = ctx.imageUrls.size() + 1;
             ctx.imageUrls.add(urls.get(idx));
             String replacement = desc.isEmpty() ? "[图片" + seq + "]" : "[图片" + seq + "：" + desc + "]";

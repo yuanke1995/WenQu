@@ -30,7 +30,7 @@ public class ChatIdentityWebService {
     public ResultJson<MeVo> authMe(HttpServletRequest httpRequest) {
         AuthService.MeIdentity id = authService.identityOf(RequestUser.uid(), adminGuard.isAdmin(httpRequest));
         String tenant = TenantContext.current();
-        if (tenant == null || tenant.isBlank()) tenant = TenantContext.DEFAULT_TENANT;
+        if (tenant == null || tenant.isBlank()){ tenant = TenantContext.DEFAULT_TENANT; }
         List<MenuNodeVo> menus = menuService.menusForUser(RequestUser.uid());
         String tenantName = tenantService.nameOf(tenant);
         String profile = deploymentGuard.profile();

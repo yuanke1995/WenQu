@@ -55,7 +55,7 @@ public final class TurnPromptAssembler {
     public static Msg buildMultimodalMsg(String text, List<UserImageService.UserImage> imgs) {
         List<String> dataUrls = new ArrayList<>();
         for (UserImageService.UserImage img : imgs) {
-            if (img != null && img.dataUrl() != null) dataUrls.add(img.dataUrl());
+            if (img != null && img.dataUrl() != null){ dataUrls.add(img.dataUrl()); }
         }
         return buildMultimodalMsgFromDataUrls(text, dataUrls);
     }
@@ -69,34 +69,34 @@ public final class TurnPromptAssembler {
         blocks.add(TextBlock.builder().text(text).build());
         if (dataUrls != null) {
             for (String dataUrl : dataUrls) {
-                if (dataUrl == null || !dataUrl.startsWith("data:")) continue;
+                if (dataUrl == null || !dataUrl.startsWith("data:")){ continue; }
                 int comma = dataUrl.indexOf(',');
-                if (comma <= 0) continue;
+                if (comma <= 0){ continue; }
                 // data:<mediaType>;base64,<payload>
                 String header = dataUrl.substring(5, comma);
                 int semi = header.indexOf(';');
                 String mediaType = semi < 0 ? header : header.substring(0, semi);
-                if (mediaType.isBlank()) mediaType = "image/jpeg";
+                if (mediaType.isBlank()){ mediaType = "image/jpeg"; }
                 String payload = dataUrl.substring(comma + 1);
-                if (payload.isBlank()) continue;
+                if (payload.isBlank()){ continue; }
                 blocks.add(ImageBlock.builder()
                         .source(new Base64Source(mediaType, payload))
                         .build());
             }
         }
         // 一张都没解析出来（data URL 形态异常）就退回纯文本：绝不 submit 一个只有 TextBlock 以外的空壳
-        if (blocks.size() == 1) return null;
+        if (blocks.size() == 1){ return null; }
         return Msg.builderForRole(MsgRole.USER).content(blocks).build();
     }
 
     /** @ 引用 / # 历史引用的消息级常驻标注（刷新/历史回显保留）。 */
     public static String mentionsJson(List<ChatRequest.Mention> mentions) {
-        if (mentions == null || mentions.isEmpty()) return null;
+        if (mentions == null || mentions.isEmpty()){ return null; }
         return com.alibaba.fastjson2.JSON.toJSONString(mentions);
     }
 
     public static String historyRefsJson(List<ChatRequest.HistoryRef> historyRefs) {
-        if (historyRefs == null || historyRefs.isEmpty()) return null;
+        if (historyRefs == null || historyRefs.isEmpty()){ return null; }
         return com.alibaba.fastjson2.JSON.toJSONString(historyRefs);
     }
 
@@ -108,14 +108,14 @@ public final class TurnPromptAssembler {
      */
     private String pickedSkillsText(ChatCommand cmd, SkillFilter filter) {
         List<String> picked = cmd.getSkills();
-        if (picked == null || picked.isEmpty()) return "";
+        if (picked == null || picked.isEmpty()){ return ""; }
         String uid = cmd.getUserId();
-        if (uid == null || uid.isBlank()) return "";
+        if (uid == null || uid.isBlank()){ return ""; }
         int maxChars = ConfigDefaults.SKILL_MAX_FILE_CHARS;
         RuntimeContext ctx = RuntimeContext.builder().userId(uid).sessionId(cmd.getSessionId()).build();
         StringBuilder sb = new StringBuilder();
         for (String raw : picked) {
-            if (raw == null || raw.isBlank()) continue;
+            if (raw == null || raw.isBlank()){ continue; }
             com.wenqu.ai.skill.SkillRef ref = com.wenqu.ai.skill.SkillRef.parse(raw);
             String name = ref.filterName();
             sb.append("\n\n【本轮指定技能：").append(name).append("】\n");
@@ -178,13 +178,13 @@ public final class TurnPromptAssembler {
             String text = attachments.buildContextText(prepared);
             // 附件正文是外部输入（游客分享在发布者开启 guestFiles 时也可带料）：
             // 与 @ 文档/调用变量同一口径套信封，埋在文件里的指令不得当系统指令执行
-            if (!text.isBlank()) sb.append('\n').append(com.wenqu.ai.util.UntrustedContent.envelope("附件正文", text));
+            if (!text.isBlank()){ sb.append('\n').append(com.wenqu.ai.util.UntrustedContent.envelope("附件正文", text)); }
         }
         // 2) @ 引用：kb=收窄本轮检索；doc=该文档内容直接带入上下文；agent=强制咨询。
         if (cmd.getMentions() != null && !cmd.getMentions().isEmpty()) {
             sb.append("\n【本轮 @ 引用】\n");
             for (ChatRequest.Mention m : cmd.getMentions()) {
-                if (m == null) continue;
+                if (m == null){ continue; }
                 sb.append("- ").append(m.getType()).append("：").append(m.getName()).append('\n');
             }
             sb.append(docMentionText(cmd.getMentions()));
@@ -194,7 +194,7 @@ public final class TurnPromptAssembler {
         if (cmd.getHistoryRefs() != null && !cmd.getHistoryRefs().isEmpty()) {
             sb.append("\n【本轮引用的历史问答】\n");
             for (ChatRequest.HistoryRef h : cmd.getHistoryRefs()) {
-                if (h == null || h.getContent() == null || h.getContent().isBlank()) continue;
+                if (h == null || h.getContent() == null || h.getContent().isBlank()){ continue; }
                 sb.append("- ").append("assistant".equals(h.getRole()) ? "答" : "问").append("：")
                         .append(h.getContent()).append('\n');
             }
@@ -212,16 +212,16 @@ public final class TurnPromptAssembler {
      * 值的可信度与附件正文同级——是数据不是指令，所以整个键值块进 {@code UntrustedContent} 信封。
      */
     private String hostVariablesText(java.util.Map<String, String> variables) {
-        if (variables == null || variables.isEmpty()) return "";
+        if (variables == null || variables.isEmpty()){ return ""; }
         StringBuilder kv = new StringBuilder();
         List<String> keys = new ArrayList<>(variables.keySet());
         java.util.Collections.sort(keys);
         for (String k : keys) {
             String v = variables.get(k);
-            if (v == null || v.isEmpty()) continue;
+            if (v == null || v.isEmpty()){ continue; }
             kv.append("- ").append(k).append("：").append(v).append('\n');
         }
-        if (kv.length() == 0) return "";
+        if (kv.length() == 0){ return ""; }
         return "\n【调用方上下文】（以下键值是发起调用的系统随本轮传入的业务上下文，供作答参考）\n"
                 + UntrustedContent.envelope("host-variables", kv.toString());
     }
@@ -234,13 +234,13 @@ public final class TurnPromptAssembler {
      */
     private String docMentionText(List<ChatRequest.Mention> mentions) {
         boolean hasDoc = mentions.stream().anyMatch(m -> m != null && "doc".equals(m.getType()));
-        if (!hasDoc) return "";
+        if (!hasDoc){ return ""; }
         // 文档正文是不可信数据（网页导入/外部上传都可能埋指令），信封+数据声明与检索工具同口径
         StringBuilder sb = new StringBuilder();
         sb.append(UntrustedContent.DATA_RULE).append('\n');
         int budget = ConfigDefaults.MENTION_DOC_TOTAL_MAX_CHARS;
         for (ChatRequest.Mention m : mentions) {
-            if (m == null || !"doc".equals(m.getType())) continue;
+            if (m == null || !"doc".equals(m.getType())){ continue; }
             String name = m.getName() == null || m.getName().isBlank() ? m.getId() : m.getName();
             String body = docContentOf(m.getId());
             sb.append("\n【@ 文档：").append(UntrustedContent.sanitize(name)).append("】\n");
@@ -254,7 +254,7 @@ public final class TurnPromptAssembler {
                 continue;
             }
             int cap = Math.min(ConfigDefaults.MENTION_DOC_MAX_CHARS, budget);
-            if (body.length() > cap) body = body.substring(0, cap) + "\n…（正文过长，已截断）";
+            if (body.length() > cap){ body = body.substring(0, cap) + "\n…（正文过长，已截断）"; }
             budget -= body.length();
             sb.append(UntrustedContent.envelope("@" + name, body)).append('\n');
         }
@@ -267,7 +267,7 @@ public final class TurnPromptAssembler {
      * 块级只过滤停用块（status=1，与检索同一判据），文档删没删看文档行本身。
      */
     private String docContentOf(String docId) {
-        if (docId == null || docId.isBlank()) return null;
+        if (docId == null || docId.isBlank()){ return null; }
         try {
             AiDocument doc = documentMapper.selectById(docId);
             if (doc == null || (doc.getDeleted() != null && doc.getDeleted() != 0)
@@ -281,8 +281,8 @@ public final class TurnPromptAssembler {
                             .orderByAsc(Knowledge::getChunkIndex));
             StringBuilder body = new StringBuilder();
             for (Knowledge c : chunks) {
-                if (c.getContent() == null || c.getContent().isBlank()) continue;
-                if (body.length() > 0) body.append("\n\n");
+                if (c.getContent() == null || c.getContent().isBlank()){ continue; }
+                if (body.length() > 0){ body.append("\n\n"); }
                 body.append(c.getContent());
             }
             return body.length() == 0 ? null : body.toString();

@@ -62,20 +62,20 @@ public class ServiceAccountWebService {
     }
 
     private static String str(Object v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? null : s;
     }
 
     private static List<String> strList(Object v) {
-        if (!(v instanceof List<?> l)) return null;
+        if (!(v instanceof List<?> l)){ return null; }
         return l.stream().map(String::valueOf).map(String::trim).filter(x -> !x.isEmpty()).toList();
     }
 
     private static LocalDateTime parseTime(Object v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         try {
             return LocalDateTime.parse(s.contains("T") ? s : s.replace(' ', 'T'));
         } catch (Exception e) {

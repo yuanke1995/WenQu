@@ -122,7 +122,7 @@ public class OidcService {
         appendQuery(q, "scope", blank(p.getScopes()) ? "openid profile email" : p.getScopes());
         appendQuery(q, "redirect_uri", redirectUri(p, request));
         appendQuery(q, "state", state);
-        if (p.getForcePromptLogin() != null && p.getForcePromptLogin() == 1) appendQuery(q, "prompt", "login");
+        if (p.getForcePromptLogin() != null && p.getForcePromptLogin() == 1){ appendQuery(q, "prompt", "login"); }
         String auth = m.authorizationEndpoint();
         return auth + (auth.contains("?") ? "&" : "?") + q;
     }
@@ -146,7 +146,7 @@ public class OidcService {
         if (!tokenExchangeConfigured(p)) {
             return loginWithError("OIDC 配置不完整（缺少 Client Secret 或令牌端点），请联系管理员");
         }
-        if (blank(code)) return loginWithError("IdP 未返回授权码（可能被拒绝授权），请返回登录页重试");
+        if (blank(code)){ return loginWithError("IdP 未返回授权码（可能被拒绝授权），请返回登录页重试"); }
         Metadata m = metadata(p);
         if (m == null || blank(m.tokenEndpoint())) {
             return loginWithError("令牌端点不可用：" + (lastMetadataError(providerId) == null ? "请检查 Issuer 配置" : lastMetadataError(providerId)));
@@ -160,14 +160,14 @@ public class OidcService {
         form.put("client_secret", providerService.decryptSecret(p));
         JsonNode token = postForm(m.tokenEndpoint(), form);
         String accessToken = token == null ? null : text(token, "access_token");
-        if (blank(accessToken)) return loginWithError("无法获取访问令牌，请返回登录页重试");
+        if (blank(accessToken)){ return loginWithError("无法获取访问令牌，请返回登录页重试"); }
 
-        if (blank(m.userinfoEndpoint())) return loginWithError("未配置用户信息端点（Issuer 的 discovery 里也没有），请联系管理员");
+        if (blank(m.userinfoEndpoint())){ return loginWithError("未配置用户信息端点（Issuer 的 discovery 里也没有），请联系管理员"); }
         JsonNode userinfo = getJson(m.userinfoEndpoint(), Map.of("Authorization", "Bearer " + accessToken));
-        if (userinfo == null) return loginWithError("无法获取用户信息，请返回登录页重试");
+        if (userinfo == null){ return loginWithError("无法获取用户信息，请返回登录页重试"); }
 
         Extracted ex = extract(p, userinfo);
-        if (blank(ex.sub())) return loginWithError("无法获取用户标识（sub），请返回登录页重试");
+        if (blank(ex.sub())){ return loginWithError("无法获取用户标识（sub），请返回登录页重试"); }
 
         User user;
         try {
@@ -213,7 +213,7 @@ public class OidcService {
             String email = text(ui, "email");
             username = email == null ? null : email.split("@")[0];
         }
-        if (username == null && sub != null) username = sub.substring(0, Math.min(20, sub.length()));
+        if (username == null && sub != null){ username = sub.substring(0, Math.min(20, sub.length())); }
         String name = firstNonBlank(text(ui, p.getNameClaim()), text(ui, "name"), username);
         String deptName = null;
         if (p.getFetchDepartmentInfo() != null && p.getFetchDepartmentInfo() == 1) {
@@ -295,7 +295,7 @@ public class OidcService {
     private JsonNode postForm(String url, Map<String, String> form) {
         StringBuilder body = new StringBuilder();
         form.forEach((k, v) -> {
-            if (body.length() > 0) body.append('&');
+            if (body.length() > 0){ body.append('&'); }
             body.append(enc(k)).append('=').append(enc(v == null ? "" : v));
         });
         try {
@@ -320,7 +320,7 @@ public class OidcService {
     // ==================== 杂项 ====================
 
     private OidcProvider loadUsable(String providerId) {
-        if (blank(providerId)) throw new BizException("缺少认证源参数");
+        if (blank(providerId)){ throw new BizException("缺少认证源参数"); }
         OidcProvider p = providerService.getById(providerId);
         if (p == null || p.getEnabled() == null || p.getEnabled() != 1) {
             throw new BizException("该认证源不可用或已停用，请联系管理员");
@@ -340,11 +340,11 @@ public class OidcService {
     /** 回调地址：配置优先；留空则按本次请求的来源推导（Host 头 + 上下文路径）。 */
     private String redirectUri(OidcProvider p, HttpServletRequest request) {
         String configured = trimToNull(p.getRedirectUri());
-        if (configured != null) return configured;
-        if (request == null) return CALLBACK_PATH;
+        if (configured != null){ return configured; }
+        if (request == null){ return CALLBACK_PATH; }
         String proto = firstNonBlank(request.getHeader("X-Forwarded-Proto"), request.getScheme());
         String host = firstNonBlank(request.getHeader("X-Forwarded-Host"), request.getHeader("Host"));
-        if (host == null) return request.getContextPath() + CALLBACK_PATH;
+        if (host == null){ return request.getContextPath() + CALLBACK_PATH; }
         return proto + "://" + host + request.getContextPath() + CALLBACK_PATH;
     }
 
@@ -390,9 +390,9 @@ public class OidcService {
     }
 
     private static String text(JsonNode node, String field) {
-        if (node == null || field == null || field.isBlank()) return null;
+        if (node == null || field == null || field.isBlank()){ return null; }
         JsonNode v = node.get(field);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         String s = v.asText("");
         return s.isBlank() ? null : s.trim();
     }
@@ -402,7 +402,7 @@ public class OidcService {
     }
 
     private static void appendQuery(StringBuilder q, String k, String v) {
-        if (q.length() > 0) q.append('&');
+        if (q.length() > 0){ q.append('&'); }
         q.append(enc(k)).append('=').append(enc(v == null ? "" : v));
     }
 
@@ -411,7 +411,7 @@ public class OidcService {
     }
 
     private static String brief(String body) {
-        if (body == null) return "";
+        if (body == null){ return ""; }
         return body.length() > 300 ? body.substring(0, 300) : body;
     }
 
@@ -420,14 +420,14 @@ public class OidcService {
     }
 
     private static String trimToNull(String v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = v.trim();
         return s.isEmpty() ? null : s;
     }
 
     private static String firstNonBlank(String... values) {
         for (String v : values) {
-            if (v != null && !v.isBlank()) return v.trim();
+            if (v != null && !v.isBlank()){ return v.trim(); }
         }
         return null;
     }

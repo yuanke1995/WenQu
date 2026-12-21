@@ -90,13 +90,13 @@ public class AgentShareService {
 
     /** 名单落库形态：空集=null（列清空），否则 CSV */
     static String guestMcpServersCsv(java.util.Set<String> servers) {
-        if (servers == null || servers.isEmpty()) return null;
+        if (servers == null || servers.isEmpty()){ return null; }
         return String.join(",", servers);
     }
 
     /** 按智能体取分享配置（未发布返回 null） */
     public AgentShare getByAgent(String agentId) {
-        if (agentId == null || agentId.isBlank()) return null;
+        if (agentId == null || agentId.isBlank()){ return null; }
         return shareMapper.selectOne(new LambdaQueryWrapper<AgentShare>()
                 .eq(AgentShare::getAgentId, agentId)
                 .last("limit 1"));
@@ -104,7 +104,7 @@ public class AgentShareService {
 
     /** 按智能体批量取分享配置（一次 in 覆盖整页，供列表接口回填卡片发布状态，避免逐行查询） */
     public List<AgentShare> listByAgents(List<String> agentIds) {
-        if (agentIds == null || agentIds.isEmpty()) return List.of();
+        if (agentIds == null || agentIds.isEmpty()){ return List.of(); }
         return shareMapper.selectList(new LambdaQueryWrapper<AgentShare>()
                 .in(AgentShare::getAgentId, agentIds));
     }
@@ -154,7 +154,7 @@ public class AgentShareService {
      * 游客无身份，而「谁建归谁」下未配置共享的智能体对游客一律不可见，会把已发布的私有智能体误判成 404。</p>
      */
     public GuestContext resolveGuest(String token) {
-        if (token == null || token.isBlank()) throw new BizException("分享链接无效");
+        if (token == null || token.isBlank()){ throw new BizException("分享链接无效"); }
         AgentShare share = shareMapper.selectOne(new LambdaQueryWrapper<AgentShare>()
                 .eq(AgentShare::getToken, token.trim())
                 .last("limit 1"));
@@ -162,9 +162,9 @@ public class AgentShareService {
             throw new BizException("分享不存在或已停止访问");
         }
         Agent agent = agentService.getForShare(share.getAgentId());
-        if (agent == null) throw new BizException("分享不存在或已停止访问");
+        if (agent == null){ throw new BizException("分享不存在或已停止访问"); }
         User owner = share.getCreatedBy() == null ? null : userMapper.selectById(share.getCreatedBy());
-        if (owner == null) throw new BizException("分享不存在或已停止访问");
+        if (owner == null){ throw new BizException("分享不存在或已停止访问"); }
         return new GuestContext(share, agent, owner);
     }
 
@@ -195,7 +195,7 @@ public class AgentShareService {
      * 用 COALESCE 兜底未补列的老实例（老实例该列为 NULL）。
      */
     public void incrementVisit(String shareId) {
-        if (shareId == null || shareId.isBlank()) return;
+        if (shareId == null || shareId.isBlank()){ return; }
         try {
             shareMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<AgentShare>()
                     .eq(AgentShare::getId, shareId)

@@ -68,7 +68,7 @@ public class RoleWebService {
 
     public ResultJson<RolePermissionVo> permissions(String code) {
         Role r = roleService.get(code);
-        if (r == null) return ResultJson.error("角色不存在");
+        if (r == null){ return ResultJson.error("角色不存在"); }
         return ResultJson.ok(new RolePermissionVo(
                 roleService.menuIdsOf(code),
                 roleService.allowPermissionsOfRole(code),
@@ -109,7 +109,7 @@ public class RoleWebService {
 
     public ResultJson<RoleDataScopeVo> dataScope(String code) {
         Role r = roleService.get(code);
-        if (r == null) return ResultJson.error("角色不存在");
+        if (r == null){ return ResultJson.error("角色不存在"); }
         return ResultJson.ok(roleService.dataScopeOf(code));
     }
 
@@ -133,7 +133,7 @@ public class RoleWebService {
 
     public ResultJson<List<RoleMemberVo>> members(String code) {
         Role r = roleService.get(code);
-        if (r == null) return ResultJson.error("角色不存在");
+        if (r == null){ return ResultJson.error("角色不存在"); }
         return ResultJson.ok(roleService.membersOfRole(code));
     }
 
@@ -149,7 +149,7 @@ public class RoleWebService {
 
     public ResultJson<List<DenyRuleVo>> denies(String code) {
         Role r = roleService.get(code);
-        if (r == null) return ResultJson.error("角色不存在");
+        if (r == null){ return ResultJson.error("角色不存在"); }
         return ResultJson.ok(roleService.denyRulesOfRole(code));
     }
 
@@ -159,13 +159,13 @@ public class RoleWebService {
     }
 
     private static String str(Object v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? null : s;
     }
 
     private static Integer intOrNull(Object v) {
-        if (v == null || String.valueOf(v).isBlank()) return null;
+        if (v == null || String.valueOf(v).isBlank()){ return null; }
         try {
             return Integer.valueOf(String.valueOf(v).trim());
         } catch (NumberFormatException e) {

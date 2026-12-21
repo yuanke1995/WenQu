@@ -37,9 +37,9 @@ public class AgentxFrameworkInfra {
     private volatile OkHttpTransport cachedModelTransport;
 
     public AgentStateStore stateStore() {
-        if (stateStoreResolved) return cachedStateStore;
+        if (stateStoreResolved){ return cachedStateStore; }
         synchronized (this) {
-            if (stateStoreResolved) return cachedStateStore;
+            if (stateStoreResolved){ return cachedStateStore; }
             cachedStateStore = RedisAgentStateStore.builder()
                     .jedisClient(requireRedis())
                     .keyPrefix(AgentxTextUtil.firstNonBlank(configService.get("chat.agentscopeRedisPrefix"), "agentscope:session:"))
@@ -50,9 +50,9 @@ public class AgentxFrameworkInfra {
     }
 
     public UnifiedJedis requireRedis() {
-        if (jedisResolved && cachedJedis != null) return cachedJedis;
+        if (jedisResolved && cachedJedis != null){ return cachedJedis; }
         synchronized (this) {
-            if (jedisResolved && cachedJedis != null) return cachedJedis;
+            if (jedisResolved && cachedJedis != null){ return cachedJedis; }
             String host = redisProperties.getHost() == null || redisProperties.getHost().isBlank()
                     ? "localhost" : redisProperties.getHost();
             int port = redisProperties.getPort() > 0 ? redisProperties.getPort() : 6379;
@@ -61,7 +61,7 @@ public class AgentxFrameworkInfra {
                 DefaultJedisClientConfig.Builder cfg = DefaultJedisClientConfig.builder()
                         .database(Math.max(0, redisProperties.getDatabase()))
                         .ssl(redisProperties.getSsl().isEnabled());
-                if (password != null && !password.isBlank()) cfg.password(password);
+                if (password != null && !password.isBlank()){ cfg.password(password); }
                 UnifiedJedis jedis = new UnifiedJedis(new HostAndPort(host, port), cfg.build());
                 jedis.ping();
                 cachedJedis = jedis;
@@ -78,9 +78,9 @@ public class AgentxFrameworkInfra {
     }
 
     public io.agentscope.harness.agent.DistributedStore distributedStore() {
-        if (distributedStoreResolved) return cachedDistributedStore;
+        if (distributedStoreResolved){ return cachedDistributedStore; }
         synchronized (this) {
-            if (distributedStoreResolved) return cachedDistributedStore;
+            if (distributedStoreResolved){ return cachedDistributedStore; }
             cachedDistributedStore = io.agentscope.extensions.redis.RedisDistributedStore
                     .fromJedis(requireRedis(), "agentscope:");
             distributedStoreResolved = true;
@@ -92,9 +92,9 @@ public class AgentxFrameworkInfra {
     }
 
     public io.agentscope.core.model.transport.OkHttpTransport sharedModelTransport() {        io.agentscope.core.model.transport.OkHttpTransport t = cachedModelTransport;
-        if (t != null) return t;
+        if (t != null){ return t; }
         synchronized (this) {
-            if (cachedModelTransport != null) return cachedModelTransport;
+            if (cachedModelTransport != null){ return cachedModelTransport; }
             okhttp3.OkHttpClient client = new okhttp3.OkHttpClient.Builder()
                     // 连接超时 8 秒：框架默认的 30 秒是一条已经死掉的连接在慢慢超时，
                     // 重试也得等满才出字，所以把连接这一截压到 8 秒。

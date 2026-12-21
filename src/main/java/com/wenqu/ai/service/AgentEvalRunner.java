@@ -116,7 +116,7 @@ public class AgentEvalRunner {
             RequestUser.clear();
             TenantContext.clear();
             try {
-                if (finalTenant != null) TenantContext.bind(finalTenant);
+                if (finalTenant != null){ TenantContext.bind(finalTenant); }
                 try (AutoCloseable ignored = RequestUser.restore(identity)) {
                     execute(run, suite, cases, ctx);
                 }
@@ -133,7 +133,7 @@ public class AgentEvalRunner {
     /** 取消：置标记 + 叫停在跑那一题。返回 false = 该运行不在本实例跑（已结束/重启清理过） */
     public boolean cancel(String runId) {
         RunCtx ctx = active.get(runId);
-        if (ctx == null) return false;
+        if (ctx == null){ return false; }
         ctx.cancelled.set(true);
         String sid = ctx.currentSession.get();
         if (sid != null) {
@@ -162,7 +162,7 @@ public class AgentEvalRunner {
         String fatal = null;
         try {
             for (AgentEvalCase c : cases) {
-                if (ctx.cancelled.get()) break;
+                if (ctx.cancelled.get()){ break; }
                 long caseStart = System.currentTimeMillis();
                 if (caseStart >= deadline) {
                     fatal = "总预算用尽（" + (runTimeoutMs / 60_000) + " 分钟），剩余用例未执行";
@@ -172,7 +172,7 @@ public class AgentEvalRunner {
                 executed++;
                 latencySum += turn.latencyMs();
                 tokensSum += turn.tokens();
-                if (turn.result().getPassed() != null && turn.result().getPassed() == 1) passed++;
+                if (turn.result().getPassed() != null && turn.result().getPassed() == 1){ passed++; }
                 if (turn.result().getScore() != null) {
                     scoreSum += turn.result().getScore();
                     scored++;
@@ -217,7 +217,7 @@ public class AgentEvalRunner {
                 // 收集型通道不触发 onCompletion，必须主动清登记，否则 ChatRunRuntime 的 ACTIVE_SSE 残留
                 ChatRunRuntime.forgetSseChannel(sink);
             }
-            if (ctx.cancelled.get()) return new CaseTurn(result, 0, 0);   // 已取消：不写失败行，外层收口
+            if (ctx.cancelled.get()){ return new CaseTurn(result, 0, 0); }// 已取消：不写失败行，外层收口// 已取消：不写失败行，外层收口
 
             if (timeout) {
                 fail(result, "单题超时（" + (timeoutMs / 1000) + " 秒）未收到完整回答");
@@ -236,9 +236,9 @@ public class AgentEvalRunner {
             JSONObject done = parseDone(sink.donePayload());
             if (done != null) {
                 String fc = done.getString("finalContent");
-                if (fc != null && !fc.isBlank()) answer = fc;
+                if (fc != null && !fc.isBlank()){ answer = fc; }
                 JSONObject tk = done.getJSONObject("tokens");
-                if (tk != null && tk.getLong("total") != null) tokens = tk.getLong("total");
+                if (tk != null && tk.getLong("total") != null){ tokens = tk.getLong("total"); }
             }
             List<Map<String, Object>> sources = mapList(done, "sources");
             List<Map<String, Object>> toolCallList = mapList(done, "toolCalls");
@@ -299,7 +299,7 @@ public class AgentEvalRunner {
                              boolean cancelled, String fatal) {
         try {
             AgentEvalRun update = runMapper.selectById(run.getId());
-            if (update == null) return;
+            if (update == null){ return; }
             update.setTotal(total);
             update.setPassed(passed);
             if (executed > 0) {
@@ -358,7 +358,7 @@ public class AgentEvalRunner {
         Double threshold = run.getThresholdRate() != null ? run.getThresholdRate() : suite.getThresholdRate();
         double th = threshold == null ? 80 : threshold;
         Double rate = run.getPassRate();
-        if (rate == null) return "本轮无有效结果";
+        if (rate == null){ return "本轮无有效结果"; }
         return (rate >= th ? "达标（门槛 " : "低于门槛（门槛 ") + AgentEvalScorer.trimNum(th) + "%）";
     }
 
@@ -385,13 +385,13 @@ public class AgentEvalRunner {
      * 是字符串就再剥一层。
      */
     private JSONObject parseDone(String payload) {
-        if (payload == null || payload.isBlank()) return null;
+        if (payload == null || payload.isBlank()){ return null; }
         try {
             Object o = JSON.parse(payload);
-            if (o instanceof JSONObject jo) return jo;
+            if (o instanceof JSONObject jo){ return jo; }
             if (o instanceof String s && !s.isBlank()) {
                 Object inner = JSON.parse(s);
-                if (inner instanceof JSONObject jo2) return jo2;
+                if (inner instanceof JSONObject jo2){ return jo2; }
             }
         } catch (Exception ignored) {
             // 坏载荷按无 sources/tokens 处理（回答正文仍取自 token 流累积，不受影响）
@@ -401,24 +401,24 @@ public class AgentEvalRunner {
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> mapList(JSONObject done, String key) {
-        if (done == null) return List.of();
+        if (done == null){ return List.of(); }
         JSONArray arr = done.getJSONArray(key);
         return arr == null ? List.of() : (List<Map<String, Object>>) (List<?>) arr.toJavaList(Map.class);
     }
 
     /** 用例前文快照 → 转录文本（用户：…/助手：…）；无前缀返回 null。作答与评判共用同一份渲染 */
     private String replayPrefixOf(AgentEvalCase c) {
-        if (c.getOrigin() == null || c.getOrigin().isBlank()) return null;
+        if (c.getOrigin() == null || c.getOrigin().isBlank()){ return null; }
         try {
             JSONObject o = JSON.parseObject(c.getOrigin());
             JSONArray prefix = o == null ? null : o.getJSONArray("prefix");
-            if (prefix == null || prefix.isEmpty()) return null;
+            if (prefix == null || prefix.isEmpty()){ return null; }
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < prefix.size(); i++) {
                 JSONObject t = prefix.getJSONObject(i);
-                if (t == null) continue;
+                if (t == null){ continue; }
                 String content = t.getString("content");
-                if (content == null || content.isBlank()) continue;
+                if (content == null || content.isBlank()){ continue; }
                 sb.append("user".equals(t.getString("role")) ? "用户" : "助手")
                         .append("：").append(content).append('\n');
             }
@@ -430,7 +430,7 @@ public class AgentEvalRunner {
     }
 
     private static String trim(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() > max ? s.substring(0, max) : s;
     }
 

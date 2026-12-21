@@ -73,7 +73,7 @@ public class AgentTeamService {
     /** 成员列表（不含根会话）＋在线状态（来自进程内活实例表）。 */
     public List<Member> listMembers(String rootSessionId, String uid) {
         List<Member> out = new ArrayList<>();
-        if (rootSessionId == null || rootSessionId.isBlank()) return out;
+        if (rootSessionId == null || rootSessionId.isBlank()){ return out; }
         for (Session s : sessionService.listTeamMembers(rootSessionId)) {
             String state = s.getMemberState() == null ? "OFFLINE" : s.getMemberState();
             // 「正在执行」以真实在跑的轮为准（唤醒轮不经过分支执行器，不会写 member_state）。
@@ -106,7 +106,7 @@ public class AgentTeamService {
     /** 成员的「职责」副标题：取该成员会话的任务摘要（首条问题落到 title）。 */
     private String roleOf(Session s) {
         String t = s.getTitle();
-        if (t == null || t.isBlank()) return null;
+        if (t == null || t.isBlank()){ return null; }
         t = t.strip();
         return t.length() > 42 ? t.substring(0, 42) + "…" : t;
     }
@@ -127,7 +127,7 @@ public class AgentTeamService {
     private void emitMemberState(String memberSessionId, String state) {
         try {
             Session s = sessionService.sessionById(memberSessionId);
-            if (s == null || s.getRootSessionId() == null || s.getRootSessionId().isBlank()) return;
+            if (s == null || s.getRootSessionId() == null || s.getRootSessionId().isBlank()){ return; }
             String json = com.alibaba.fastjson2.JSON.toJSONString(
                     java.util.Map.of("sessionId", memberSessionId,
                             "name", s.getMemberName() == null ? "" : s.getMemberName(),
@@ -141,7 +141,7 @@ public class AgentTeamService {
     /** 祖先叫停一名成员当前轮：只停本轮，排队消息保留，状态落 STOPPED。 */
     public boolean interruptMember(String uid, String memberSessionId) {
         Session s = sessionService.sessionById(memberSessionId);
-        if (s == null || !SessionService.KIND_TEAM.equals(s.getKind())) return false;
+        if (s == null || !SessionService.KIND_TEAM.equals(s.getKind())){ return false; }
         chatRunRuntime.stopTurn(memberSessionId, uid);
         frameworkSessions.markPendingTerminal(uid, memberSessionId, "STOPPED");
         sessionService.updateMemberState(memberSessionId, "STOPPED");
@@ -154,7 +154,7 @@ public class AgentTeamService {
         int n = 0;
         for (Member m : listMembers(rootSessionId, uid)) {
             if (!"OFFLINE".equals(m.state()) && !"STOPPED".equals(m.state())) {
-                if (interruptMember(uid, m.sessionId())) n++;
+                if (interruptMember(uid, m.sessionId())){ n++; }
             }
         }
         return n;

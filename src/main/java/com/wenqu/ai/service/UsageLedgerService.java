@@ -46,10 +46,10 @@ public class UsageLedgerService {
      * @param usage       Spring AI 响应携带的 usage（可为 null）
      */
     public void recordCall(UsageAttr.Attr attr, String modelRef, org.springframework.ai.chat.metadata.Usage usage) {
-        if (usage == null) return;
+        if (usage == null){ return; }
         long prompt = usage.getPromptTokens() == null ? 0 : usage.getPromptTokens();
         long completion = usage.getCompletionTokens() == null ? 0 : usage.getCompletionTokens();
-        if (prompt <= 0 && completion <= 0) return;
+        if (prompt <= 0 && completion <= 0){ return; }
         record(attr, modelRef, prompt, completion, UsageAccumulator.cachedTokensOf(usage), false);
     }
 
@@ -58,7 +58,7 @@ public class UsageLedgerService {
      * 中途报错也照记——钱已经花了，账不能丢。
      */
     public void recordStream(UsageAttr.Attr attr, String modelRef, UsageAccumulator acc) {
-        if (acc == null || acc.isEmpty()) return;
+        if (acc == null || acc.isEmpty()){ return; }
         record(attr, modelRef, acc.promptTotal(), acc.completionTotal(), acc.cachedTotal(), false);
     }
 
@@ -69,7 +69,7 @@ public class UsageLedgerService {
      */
     public void recordFramework(UsageAttr.Attr attr, String modelRef,
                                 int prompt, int completion, int cached) {
-        if (prompt <= 0 && completion <= 0) return;
+        if (prompt <= 0 && completion <= 0){ return; }
         record(attr, modelRef, prompt, completion, cached, false);
     }
 
@@ -80,7 +80,7 @@ public class UsageLedgerService {
      * （估算用 cl100k 词表，与各国产分词器存在分词器级偏差，方向偏保守）。
      */
     public void recordEstimated(UsageAttr.Attr attr, String modelRef, long prompt, long completion) {
-        if (prompt <= 0 && completion <= 0) return;
+        if (prompt <= 0 && completion <= 0){ return; }
         record(attr, modelRef, prompt, completion, 0, true);
     }
 
@@ -100,7 +100,7 @@ public class UsageLedgerService {
         // 线程没有身份时（模型框架的弹性线程）按这笔用量的归属 uid 反查租户——
         // 只靠 current() 会把游客/工作流线程的账落成 default，按租户结算随之失真。
         String tenant = com.wenqu.ai.util.TenantContext.current();
-        if (tenant == null || tenant.isBlank()) tenant = com.wenqu.ai.util.TenantContext.resolveFor(uid);
+        if (tenant == null || tenant.isBlank()){ tenant = com.wenqu.ai.util.TenantContext.resolveFor(uid); }
         row.setTenantId(tenant == null || tenant.isBlank()
                 ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : tenant);
         row.setUid(uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) ? null : uid);

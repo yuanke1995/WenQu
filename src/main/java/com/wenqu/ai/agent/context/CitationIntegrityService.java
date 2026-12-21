@@ -239,13 +239,13 @@ public class CitationIntegrityService {
         Matcher m = CITE_PATTERN.matcher(answer);
         while (m.find()) {
             int n = Integer.parseInt(m.group(1));
-            if (inCodeSegment(codeSegs, m.start())) continue;
-            if (n < 1 || n > sources.size() || sentenceByRef.containsKey(n)) continue;
+            if (inCodeSegment(codeSegs, m.start())){ continue; }
+            if (n < 1 || n > sources.size() || sentenceByRef.containsKey(n)){ continue; }
             String pre = precedingContext(answer, m.start(), 80);
-            if (pre.isBlank()) continue; // 无前文无法界定句子 → 放行
+            if (pre.isBlank()){ continue; }// 无前文无法界定句子 → 放行// 无前文无法界定句子 → 放行
             sentenceByRef.put(n, pre);
         }
-        if (sentenceByRef.isEmpty()) return new CheckResult(answer, sources, Set.of(), 0, 0);
+        if (sentenceByRef.isEmpty()){ return new CheckResult(answer, sources, Set.of(), 0, 0); }
 
         // 2a. 机械预筛：句子与所指来源<b>零共现</b>（2-gram 交集为空）→ 直接判不支撑，不过 LLM。
         //     角标与来源一个共同词都不共时，judge 再强也只是复读机械结论，还白花一次调用与一次出错机会。
@@ -262,7 +262,7 @@ public class CitationIntegrityService {
         if (!dropped.isEmpty()) {
             log.info("[CITE-CHECK] 零共现预筛剔除 {} 处: {}", dropped.size(), dropped);
         }
-        if (forJudge.isEmpty()) return rebuild(answer, sources, dropped, dropped.size());
+        if (forJudge.isEmpty()){ return rebuild(answer, sources, dropped, dropped.size()); }
 
         // 2b. 剩余歧义案例打包给 LLM 批量判定（单次调用；只要求输出编号）
         StringBuilder prompt = new StringBuilder();
@@ -273,7 +273,7 @@ public class CitationIntegrityService {
         for (Map.Entry<Integer, String> e : forJudge.entrySet()) {
             String snip = String.valueOf(sources.get(e.getKey() - 1).getOrDefault("snippet", ""));
             String sent = e.getValue().length() > 100 ? e.getValue().substring(0, 100) : e.getValue();
-            if (snip.length() > 180) snip = snip.substring(0, 180);
+            if (snip.length() > 180){ snip = snip.substring(0, 180); }
             prompt.append("[").append(e.getKey()).append("] 句子：").append(sent).append("\n");
             // 证据带上来源名与章节名：光一句 snippet 时 judge 只能猜"这段话说的是哪个组件"，
             // 多条 snippet 同属一本手册，只有标题才分得开
@@ -307,7 +307,7 @@ public class CitationIntegrityService {
         } else {
             dropped.addAll(judged);
         }
-        if (dropped.isEmpty()) return new CheckResult(answer, sources, Set.of(), 0, 0);
+        if (dropped.isEmpty()){ return new CheckResult(answer, sources, Set.of(), 0, 0); }
 
         // 4. 重建：剔除标记、保留的重编 1..M、来源同步裁剪
         return rebuild(answer, sources, dropped, mechanical);
@@ -366,7 +366,7 @@ public class CitationIntegrityService {
         int seq = 0;
         for (int i = 0; i < sources.size(); i++) {
             int ref = i + 1;
-            if (dropped.contains(ref)) continue;
+            if (dropped.contains(ref)){ continue; }
             renum.put(ref, ++seq);
             Map<String, Object> ns = new LinkedHashMap<>(sources.get(i));
             ns.put("ref", seq);
@@ -397,12 +397,12 @@ public class CitationIntegrityService {
      */
     static Set<Integer> parseVerdict(String judge, int maxRef) {
         String v = judge == null ? "" : judge.strip();
-        if (ALL_SUPPORTED_VERDICTS.contains(v)) return Set.of();
+        if (ALL_SUPPORTED_VERDICTS.contains(v)){ return Set.of(); }
         Set<Integer> out = new HashSet<>();
         Matcher nm = VERDICT_NUMBER.matcher(v);
         while (nm.find()) {
             int n = Integer.parseInt(nm.group());
-            if (n >= 1 && n <= maxRef) out.add(n);
+            if (n >= 1 && n <= maxRef){ out.add(n); }
         }
         return out.isEmpty() ? null : out;
     }
@@ -414,19 +414,19 @@ public class CitationIntegrityService {
      */
     static boolean lexicallyUnrelated(String sentence, Map<String, Object> src) {
         Set<String> a = bigramsOf(sentence);
-        if (a.isEmpty()) return false;
+        if (a.isEmpty()){ return false; }
         Set<String> b = bigramsOf(sourceTextOf(src));
         return !b.isEmpty() && Collections.disjoint(a, b);
     }
 
     /** 句子/来源文本的 2-gram 集合（连续中文/字母/数字串内切窗；跨标点与空白不拼） */
     private static Set<String> bigramsOf(String s) {
-        if (s == null || s.isBlank()) return Set.of();
+        if (s == null || s.isBlank()){ return Set.of(); }
         Matcher m = WORD_RUN.matcher(s);
         Set<String> out = new HashSet<>();
         while (m.find()) {
             String w = m.group();
-            for (int i = 0; i + 1 < w.length(); i++) out.add(w.substring(i, i + 2));
+            for (int i = 0; i + 1 < w.length(); i++){ out.add(w.substring(i, i + 2)); }
         }
         return out;
     }
@@ -436,7 +436,7 @@ public class CitationIntegrityService {
         String doc = src.get("fileName") instanceof String f && !f.isBlank() ? f
                 : (src.get("siteName") instanceof String s && !s.isBlank() ? s : "");
         String title = src.get("title") instanceof String t && !t.isBlank() ? t : "";
-        if (doc.isEmpty() && title.isEmpty()) return "来源";
+        if (doc.isEmpty() && title.isEmpty()){ return "来源"; }
         return title.isEmpty() ? doc : doc + " § " + title;
     }
 
@@ -445,7 +445,7 @@ public class CitationIntegrityService {
         StringBuilder sb = new StringBuilder();
         for (String k : new String[]{"fileName", "siteName", "title", "snippet"}) {
             Object v = src.get(k);
-            if (v != null) sb.append(v).append(' ');
+            if (v != null){ sb.append(v).append(' '); }
         }
         return sb.toString();
     }
@@ -456,7 +456,7 @@ public class CitationIntegrityService {
      * 图片不再做词面相关性判定，这里也不参与任何配图决策。
      */
     private static String precedingContext(String answer, int pos, int maxChars) {
-        if (answer == null || answer.isEmpty() || pos <= 0 || maxChars <= 0) return "";
+        if (answer == null || answer.isEmpty() || pos <= 0 || maxChars <= 0){ return ""; }
         int start = Math.max(0, pos - maxChars);
         String window = answer.substring(start, pos);
         int cut = -1;
@@ -470,13 +470,13 @@ public class CitationIntegrityService {
     private static List<int[]> codeRanges(String text) {
         List<int[]> ranges = new ArrayList<>();
         Matcher m = CODE_SEGMENT.matcher(text);
-        while (m.find()) ranges.add(new int[]{m.start(), m.end()});
+        while (m.find()){ ranges.add(new int[]{m.start(), m.end()}); }
         return ranges;
     }
 
     private static boolean inCodeSegment(List<int[]> ranges, int pos) {
         for (int[] r : ranges) {
-            if (pos >= r[0] && pos < r[1]) return true;
+            if (pos >= r[0] && pos < r[1]){ return true; }
         }
         return false;
     }

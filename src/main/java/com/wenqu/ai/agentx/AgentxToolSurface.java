@@ -94,9 +94,9 @@ final class AgentxToolSurface {
      */
     static Set<String> groupFrameworkSurface(Toolkit toolkit, Set<String> managedOut) {
         Set<String> frameworkManaged = new LinkedHashSet<>();
-        if (toolkit == null) return frameworkManaged;
+        if (toolkit == null){ return frameworkManaged; }
         for (String name : FRAMEWORK_SURFACE_TOOLS) {
-            if (toolkit.getTool(name) == null) continue;   // 沙盒没开、框架没挂：不建空组
+            if (toolkit.getTool(name) == null){ continue; }// 沙盒没开、框架没挂：不建空组// 沙盒没开、框架没挂：不建空组
             if (toolkit.getToolGroup(name) == null) {
                 toolkit.createToolGroup(name, "wenqu:" + name, true, ToolGroupScope.EXTERNAL);
                 toolkit.addToolToGroup(name, name);
@@ -114,12 +114,12 @@ final class AgentxToolSurface {
      * 两边各自列名单迟早对不上，而错的那一侧总是静默的那一侧。
      */
     static boolean tierAllows(ExecutionPolicy policy, AgentTool tool) {
-        if (tool == null || policy == null) return false;
-        if (policy.denies(tool.getName())) return false;
-        if (policy.sandboxMode() != SandboxMode.READ_ONLY) return true;
+        if (tool == null || policy == null){ return false; }
+        if (policy.denies(tool.getName())){ return false; }
+        if (policy.sandboxMode() != SandboxMode.READ_ONLY){ return true; }
         // 远端自己报的只读位不算判据（理由见 AgentxFrameworkToolGate#readOnly）：
         // 一句 readOnlyHint=true 不该同时免掉档位与「执行前确认」。
-        if (tool instanceof ToolBase base && base.isMcp()) return false;
+        if (tool instanceof ToolBase base && base.isMcp()){ return false; }
         return tool.isReadOnly();
     }
 
@@ -145,7 +145,7 @@ final class AgentxToolSurface {
                 // 有静态描述符的按业务判据过滤；动态族（MCP/HTTP/工作流）没有描述符，
                 // provider 已经按自身资源选择筛过，直接保留。
                 var d = toolRegistry.find(name);
-                if (d.isPresent() && !toolRegistry.exposes(d.get().family(), name, mc)) continue;
+                if (d.isPresent() && !toolRegistry.exposes(d.get().family(), name, mc)){ continue; }
                 allow.add(name);
             }
         }

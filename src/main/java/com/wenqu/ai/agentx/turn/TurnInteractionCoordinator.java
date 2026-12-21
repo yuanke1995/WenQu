@@ -56,7 +56,7 @@ public final class TurnInteractionCoordinator {
             pendingSince = now;
             waitBeganAt = now;
             waiting = true;
-            if (onBeginWait != null) onBeginWait.run();
+            if (onBeginWait != null){ onBeginWait.run(); }
         }
         kind = kindOf(pendingDatas);
         if (now - pendingSince > budgetMs.applyAsLong(kind)) {
@@ -74,7 +74,7 @@ public final class TurnInteractionCoordinator {
             waiting = false;
         }
         pendingSince = 0;
-        if (onEndWait != null) onEndWait.run();
+        if (onEndWait != null){ onEndWait.run(); }
     }
 
     /** 待办已清空：把正在进行的等待结算掉；没有等待时是空操作。 */
@@ -87,7 +87,7 @@ public final class TurnInteractionCoordinator {
             humanWaitMs += Math.max(0L, now - waitBeganAt);
             waitBeganAt = 0;
             waiting = false;
-            if (onEndWait != null) onEndWait.run();
+            if (onEndWait != null){ onEndWait.run(); }
         }
         pendingSince = 0;
     }
@@ -118,8 +118,8 @@ public final class TurnInteractionCoordinator {
 
     /** 框架计划裁决原始值 → 界面终态帧；不认识的值为 NONE，不造帧。 */
     public static PlanOutcome planOutcome(String raw) {
-        if ("supersede".equals(raw)) return PlanOutcome.SUPERSEDED;
-        if ("reject".equals(raw)) return PlanOutcome.CANCELLED;
+        if ("supersede".equals(raw)){ return PlanOutcome.SUPERSEDED; }
+        if ("reject".equals(raw)){ return PlanOutcome.CANCELLED; }
         return PlanOutcome.NONE;
     }
 
@@ -138,11 +138,11 @@ public final class TurnInteractionCoordinator {
      */
     static PendingKind kindOf(List<Map<String, Object>> pendingDatas) {
         for (Map<String, Object> data : pendingDatas == null ? List.<Map<String, Object>>of() : pendingDatas) {
-            if (data == null) continue;
+            if (data == null){ continue; }
             String kind = str(data.get("kind"));
             if ("confirmation".equals(kind)) {
                 Object call = data.get("call") != null ? data.get("call") : data;
-                if (toolNameOf(call).startsWith("plan_")) return PendingKind.PLAN;
+                if (toolNameOf(call).startsWith("plan_")){ return PendingKind.PLAN; }
             } else {
                 return PendingKind.ASK;
             }
@@ -151,11 +151,11 @@ public final class TurnInteractionCoordinator {
     }
 
     private static String toolNameOf(Object node) {
-        if (!(node instanceof Map<?, ?> map)) return "";
+        if (!(node instanceof Map<?, ?> map)){ return ""; }
         Object content = map.get("content");
         if (content instanceof List<?> blocks) {
             for (Object b : blocks) {
-                if (b instanceof Map<?, ?> bm && bm.get("name") != null) return String.valueOf(bm.get("name"));
+                if (b instanceof Map<?, ?> bm && bm.get("name") != null){ return String.valueOf(bm.get("name")); }
             }
         }
         Object name = map.get("name");

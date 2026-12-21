@@ -47,7 +47,7 @@ public class SessionMessageWriter {
      * 出问题都表现为「消息丢了或重复」。消息保不住就让请求明确失败，由调用方提示重试。
      */
     public String appendMessage(MessageWrite write) {
-        if (write == null) return null;
+        if (write == null){ return null; }
         String sessionId = write.getSessionId();
         try {
             return appendToMysql(write);
@@ -82,7 +82,7 @@ public class SessionMessageWriter {
 
 
     private static void putJson(Map<String, Object> target, String key, String json) {
-        if (!notBlank(json)) return;
+        if (!notBlank(json)){ return; }
         try {
             target.put(key, JSON.parse(json));
         } catch (Exception ignored) {
@@ -91,7 +91,7 @@ public class SessionMessageWriter {
 
 
     private static void putJsonArray(Map<String, Object> target, String key, String json, Class<?> itemType) {
-        if (!notBlank(json)) return;
+        if (!notBlank(json)){ return; }
         try {
             target.put(key, JSON.parseArray(json, itemType));
         } catch (Exception ignored) {
@@ -121,7 +121,7 @@ public class SessionMessageWriter {
             // 历史里就会出现同一个 turnId 的两条 assistant（用户看到「同一句话答了两遍」）。
             // 在会话行锁内查重，并发写在这里被串行化，判据才可靠。
             String dup = existingAssistantOfTurn(w);
-            if (dup != null) return dup;
+            if (dup != null){ return dup; }
             int seq = messageMapper.maxSequencePhysical(sessionId) + 1;
             Message msg = buildMessage(w, contentCapped, thinkingCapped, processTextCapped, blocks, seq);
             messageMapper.insert(msg);
@@ -165,13 +165,13 @@ public class SessionMessageWriter {
 
     /** 同一轮已有助手消息时返回它的 id（调用方直接复用它，不再插第二条）。 */
     private String existingAssistantOfTurn(MessageWrite w) {
-        if (!"assistant".equals(w.getRole()) || !notBlank(w.getTurnId())) return null;
+        if (!"assistant".equals(w.getRole()) || !notBlank(w.getTurnId())){ return null; }
         Message existing = messageMapper.selectOne(new LambdaQueryWrapper<Message>()
                 .eq(Message::getSessionId, w.getSessionId())
                 .eq(Message::getTurnId, w.getTurnId())
                 .eq(Message::getRole, "assistant")
                 .last("LIMIT 1"));
-        if (existing == null) return null;
+        if (existing == null){ return null; }
         log.info("[MSG] 同一轮已有助手消息，跳过重复落库: session={} turn={} msg={}",
                 w.getSessionId(), w.getTurnId(), existing.getId());
         return existing.getId();
@@ -236,7 +236,7 @@ public class SessionMessageWriter {
 
 
     private static String capForColumn(String s, int limit) {
-        if (s == null || s.length() <= limit) return s;
+        if (s == null || s.length() <= limit){ return s; }
         return s.substring(0, limit) + "\n…（超过单列容量，已截断）";
     }
 

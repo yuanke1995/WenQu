@@ -154,7 +154,7 @@ public class SandboxTools {
 
     /** 从 toolContext 取会话 id（与 {@link #backend(ToolContext)} 同键，供产物归属使用）。 */
     private String sessionId(ToolContext toolContext) {
-        if (toolContext == null) return null;
+        if (toolContext == null){ return null; }
         Object v = toolContext.getContext().get(PresentArtifactTool.CTX_SESSION_ID);
         return v == null ? null : String.valueOf(v);
     }
@@ -162,7 +162,7 @@ public class SandboxTools {
     /** 取输出增量回调（ChatService 按工具名注入；缺省 null = 无流式上下文，走同步执行）。 */
     @SuppressWarnings("unchecked")
     private java.util.function.Consumer<String> outputSink(ToolContext toolContext) {
-        if (toolContext == null) return null;
+        if (toolContext == null){ return null; }
         Object v = toolContext.getContext().get(CTX_OUTPUT_SINK);
         return v instanceof java.util.function.Consumer ? (java.util.function.Consumer<String>) v : null;
     }
@@ -196,7 +196,7 @@ public class SandboxTools {
     /** 取基础设施故障上报回调（ChatService 注入；缺省 null = 无问答流上下文，只返回文本不落状态）。 */
     @SuppressWarnings("unchecked")
     private java.util.function.Consumer<String> infraErrorSink(ToolContext toolContext) {
-        if (toolContext == null) return null;
+        if (toolContext == null){ return null; }
         Object v = toolContext.getContext().get(CTX_INFRA_ERROR_SINK);
         return v instanceof java.util.function.Consumer ? (java.util.function.Consumer<String>) v : null;
     }
@@ -223,7 +223,7 @@ public class SandboxTools {
         } catch (IllegalArgumentException e) {
             return "路径不合法：" + e.getMessage() + "（需要沙盒内的绝对路径）";
         }
-        if (policy.permitsWritePath(normalized)) return null;
+        if (policy.permitsWritePath(normalized)){ return null; }
         if (!policy.sandboxMode().writable()) {
             return "沙盒写入未执行：本轮权限档位为「" + policy.preset().label() + "」（"
                     + policy.sandboxMode().label() + "），这一档不允许在沙盒里创建或修改文件。"
@@ -237,7 +237,7 @@ public class SandboxTools {
 
     /** 取本轮权限档位（问答侧经沙盒族上下文注入）；不在上下文里返回 null，由 {@link #writeDenial} 按拒绝处理 */
     private com.wenqu.ai.agent.permission.ExecutionPolicy sandboxPolicy(ToolContext toolContext) {
-        if (toolContext == null || toolContext.getContext() == null) return null;
+        if (toolContext == null || toolContext.getContext() == null){ return null; }
         Object v = toolContext.getContext().get(CTX_SANDBOX_POLICY);
         return v instanceof com.wenqu.ai.agent.permission.ExecutionPolicy p ? p : null;
     }
@@ -250,11 +250,11 @@ public class SandboxTools {
         String uid = null;
         if (toolContext != null) {
             Object s = toolContext.getContext().get(PresentArtifactTool.CTX_SESSION_ID);
-            if (s != null) sessionId = String.valueOf(s);
+            if (s != null){ sessionId = String.valueOf(s); }
             // 用户归属必须走 toolContext 透传（CTX_USER_ID），不能读 RequestUser.uid()：
             // 工具回调执行在 Spring AI 响应式 I/O 线程，RequestUser 的 ThreadLocal 在该线程上未装载、回落 SYSTEM。
             Object u = toolContext.getContext().get(PresentArtifactTool.CTX_USER_ID);
-            if (u != null) uid = String.valueOf(u);
+            if (u != null){ uid = String.valueOf(u); }
         }
         if (uid == null || uid.isBlank()) {
             // 跨线程身份透传缺失（理论上 ChatService 必然注入 CTX_USER_ID）——显式报警，绝不静默回落 SYSTEM 建沙盒。
@@ -294,9 +294,9 @@ public class SandboxTools {
      * 而这条能力要修的是「给人看的那一份残缺」。
      */
     private static String clip(String text, String storeText, String toolName, ToolContext toolContext) {
-        if (text == null) return "";
+        if (text == null){ return ""; }
         String store = storeText != null && storeText.length() > text.length() ? storeText : text;
-        if (store.length() <= TOOL_OUTPUT_CHARS) return text;
+        if (store.length() <= TOOL_OUTPUT_CHARS){ return text; }
         java.util.function.BiFunction<String, String, String> spill = ctxFn(toolContext, CTX_SPILL);
         String spillId = spill == null ? null : safeSpill(spill, toolName, store);
         String head = text.length() <= TOOL_OUTPUT_CHARS ? text : text.substring(0, TOOL_OUTPUT_CHARS);
@@ -318,7 +318,7 @@ public class SandboxTools {
     /** 取上下文里注入的能力（问答侧经 ToolContext 传的函数）；不在上下文里就返回 null 走降级路径 */
     @SuppressWarnings("unchecked")
     private static <T> T ctxFn(ToolContext toolContext, String key) {
-        if (toolContext == null || toolContext.getContext() == null) return null;
+        if (toolContext == null || toolContext.getContext() == null){ return null; }
         Object v = toolContext.getContext().get(key);
         return v == null ? null : (T) v;
     }

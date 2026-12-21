@@ -46,8 +46,8 @@ public final class UsageAttr {
 
     /** 同步调用方持有归属（务必在 finally 中 clear，避免线程复用污染） */
     public static void hold(Attr attr) {
-        if (attr == null) TL.remove();
-        else TL.set(attr);
+        if (attr == null){ TL.remove(); }
+        else { TL.set(attr); }
     }
 
     public static void clear() {
@@ -75,7 +75,7 @@ public final class UsageAttr {
      */
     public static Attr resolve(ContextView cv) {
         Attr a = from(cv);
-        if (a != null) return a;
+        if (a != null){ return a; }
         return current();
     }
 

@@ -40,16 +40,16 @@ public class PermissionGuard implements ToolGuard {
     @Override
     public Denial deny(ToolInvocation inv, ToolTurnContext turn) {
         ExecutionPolicy policy = turn.permissionPolicy();
-        if (policy == null) return null;
+        if (policy == null){ return null; }
         // ① 按名黑名单：静态描述符与 MCP 动态工具都走这条（后者压根没有描述符，档位裁剪不到它）
         if (policy.denies(inv.toolName())) {
             log.info("[PERM] 工具被本轮黑名单禁用: tool={} session={}", inv.toolName(), turn.sessionId());
             return denial();
         }
         ToolDescriptor d = inv.descriptor();
-        if (d == null) return null;
+        if (d == null){ return null; }
         // ② 档位裁剪（只对有声明的工具做）
-        if (policy.allowsTool(d)) return null;
+        if (policy.allowsTool(d)){ return null; }
         log.info("[PERM] 档位禁用的工具被调用，已拒绝: tool={} {} session={}",
                 inv.toolName(), policy.describe(), turn.sessionId());
         return denial();

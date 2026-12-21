@@ -106,20 +106,20 @@ public class ConfigAdminFacade {
     }
 
     private static List<String> splitKeys(String keys) {
-        if (keys == null || keys.isBlank()) return List.of();
+        if (keys == null || keys.isBlank()){ return List.of(); }
         List<String> out = new ArrayList<>();
         for (String k : keys.split("[,，\\s]+")) {
             String v = k.trim();
-            if (!v.isEmpty() && !out.contains(v)) out.add(v);
+            if (!v.isEmpty() && !out.contains(v)){ out.add(v); }
         }
         return out;
     }
 
     private static String mask(String key, String value) {
-        if (value == null) return "";
+        if (value == null){ return ""; }
         boolean sensitive = key.endsWith(".apiKey") || key.endsWith(".clientSecret")
                 || key.endsWith(".token") || key.endsWith("Password");
-        if (!sensitive) return value;
+        if (!sensitive){ return value; }
         return value.length() <= 4 ? "" : "****" + value.substring(value.length() - 4);
     }
 }

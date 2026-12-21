@@ -39,15 +39,15 @@ public class AgentBindingService {
      * 所以查询入口统一在这里。
      */
     public java.util.List<String> agentIdsReferencingKnowledge(String kbId) {
-        if (kbId == null || kbId.isBlank()) return java.util.List.of();
+        if (kbId == null || kbId.isBlank()){ return java.util.List.of(); }
         java.util.List<String> out = new java.util.ArrayList<>();
         java.util.List<AgentBinding> rows = bindingMapper.selectList(new LambdaQueryWrapper<AgentBinding>()
                 .eq(AgentBinding::getCapability, AgentBindingCodec.CAP_KNOWLEDGE));
         for (AgentBinding b : rows) {
             String cfg = b.getConfig();
-            if (cfg == null || cfg.isBlank()) continue;
+            if (cfg == null || cfg.isBlank()){ continue; }
             if (cfg.contains("\"" + kbId + "\"") || cfg.contains(kbId)) {
-                if (!out.contains(b.getAgentId())) out.add(b.getAgentId());
+                if (!out.contains(b.getAgentId())){ out.add(b.getAgentId()); }
             }
         }
         return out;
@@ -55,7 +55,7 @@ public class AgentBindingService {
 
     /** 某智能体的全部绑定（按能力名稳定排序，便于对比与测试）。 */
     public List<AgentBinding> listOf(String agentId) {
-        if (agentId == null || agentId.isBlank()) return List.of();
+        if (agentId == null || agentId.isBlank()){ return List.of(); }
         return bindingMapper.selectList(new LambdaQueryWrapper<AgentBinding>()
                 .eq(AgentBinding::getAgentId, agentId)
                 .orderByAsc(AgentBinding::getCapability));
@@ -67,7 +67,7 @@ public class AgentBindingService {
      * 在读侧切表后又冒出来。
      */
     public void syncFromAgent(Agent agent) {
-        if (agent == null || agent.getId() == null) return;
+        if (agent == null || agent.getId() == null){ return; }
         List<AgentBinding> rows = AgentBindingCodec.fromAgent(agent);
         bindingMapper.delete(new LambdaQueryWrapper<AgentBinding>()
                 .eq(AgentBinding::getAgentId, agent.getId()));
@@ -78,7 +78,7 @@ public class AgentBindingService {
 
     /** 读侧：把绑定表覆盖到 Agent 视图上（切读开关为 true 时由 AgentService 调用）。 */
     public void applyTo(Agent agent) {
-        if (agent == null || agent.getId() == null) return;
+        if (agent == null || agent.getId() == null){ return; }
         AgentBindingCodec.applyTo(agent, listOf(agent.getId()));
     }
 
@@ -87,7 +87,7 @@ public class AgentBindingService {
      * <p>双写期用它做灰度校验与测试断言；切读前必须连续一致。
      */
     public String diff(Agent agent) {
-        if (agent == null || agent.getId() == null) return "agent is null";
+        if (agent == null || agent.getId() == null){ return "agent is null"; }
         Agent fromColumns = new Agent();
         fromColumns.setId(agent.getId());
         copyCapabilities(agent, fromColumns);

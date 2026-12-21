@@ -47,7 +47,7 @@ public class BrowserModeResolver {
      */
     public Mode resolve(String uid) {
         boolean builtin = LOCATION_BUILTIN.equalsIgnoreCase(value(uid, LOCATION_KEY));
-        if (builtin) return Mode.CLOUD;
+        if (builtin){ return Mode.CLOUD; }
         boolean online = localBrowserTools != null && localBrowserTools.onlineExecutor(uid) != null;
         if (!online) {
             // 历史承诺：执行器离线、用户没显式要求本机时，回落到平台云端（只看公网）。
@@ -82,7 +82,7 @@ public class BrowserModeResolver {
     }
 
     private String value(String uid, String key) {
-        if (uid == null || uid.isBlank()) return "";
+        if (uid == null || uid.isBlank()){ return ""; }
         String v = userConfigService.personalValue(uid, key);
         return v == null ? "" : v;
     }

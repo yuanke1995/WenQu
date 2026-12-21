@@ -110,17 +110,17 @@ public class WorkflowService {
     private WorkflowCallbackNotifier callbackNotifier;
 
     private WorkflowVersionService versionService() {
-        if (versionService == null) versionService = new WorkflowVersionService(versionMapper);
+        if (versionService == null){ versionService = new WorkflowVersionService(versionMapper); }
         return versionService;
     }
 
     private WorkflowAutomationService automationService() {
-        if (automationService == null) automationService = new WorkflowAutomationService(workflowMapper);
+        if (automationService == null){ automationService = new WorkflowAutomationService(workflowMapper); }
         return automationService;
     }
 
     private WorkflowCallbackNotifier callbackNotifier() {
-        if (callbackNotifier == null) callbackNotifier = new WorkflowCallbackNotifier(workflowMapper);
+        if (callbackNotifier == null){ callbackNotifier = new WorkflowCallbackNotifier(workflowMapper); }
         return callbackNotifier;
     }
 
@@ -186,7 +186,7 @@ public class WorkflowService {
     private WorkflowQueryService queryService;
 
     private WorkflowQueryService queryService() {
-        if (queryService == null) queryService = new WorkflowQueryService();
+        if (queryService == null){ queryService = new WorkflowQueryService(); }
         return queryService;
     }
 
@@ -260,7 +260,7 @@ public class WorkflowService {
     private WorkflowCatalogService catalogService;
 
     private WorkflowCatalogService catalogService() {
-        if (catalogService == null) catalogService = new WorkflowCatalogService(projectService);
+        if (catalogService == null){ catalogService = new WorkflowCatalogService(projectService); }
         return catalogService;
     }
 
@@ -308,8 +308,8 @@ public class WorkflowService {
 
     /** DSL 解析（JSON 语法错误包装成用户可读提示，fastjson2 的 offset 信息保留） */
     private WorkflowDsl parseDsl(String dslText) {
-        if (dslText == null || dslText.isBlank()) throw new BizException("工作流定义不能为空");
-        if (dslText.length() > MAX_DSL_CHARS) throw new BizException("工作流定义超过体积上限（512KB）");
+        if (dslText == null || dslText.isBlank()){ throw new BizException("工作流定义不能为空"); }
+        if (dslText.length() > MAX_DSL_CHARS){ throw new BizException("工作流定义超过体积上限（512KB）"); }
         try {
             return WorkflowDsl.parse(dslText);
         } catch (Exception e) {
@@ -471,7 +471,7 @@ public class WorkflowService {
     private WorkflowRunEntryService runEntryService;
 
     private WorkflowRunEntryService runEntryService() {
-        if (runEntryService == null) runEntryService = new WorkflowRunEntryService();
+        if (runEntryService == null){ runEntryService = new WorkflowRunEntryService(); }
         return runEntryService;
     }
 
@@ -589,7 +589,7 @@ public class WorkflowService {
     @jakarta.annotation.PostConstruct
     void registerDispatchHotReload() {
         configService.addChangeListener(changed -> {
-            if (changed == null || !changed.contains("workflow.maxConcurrentRuns")) return;
+            if (changed == null || !changed.contains("workflow.maxConcurrentRuns")){ return; }
             dispatchPoolHolder.applyConcurrency(dispatchHost,
                     Math.max(1, configService.getInt("workflow.maxConcurrentRuns", 4)));
         });
@@ -607,7 +607,7 @@ public class WorkflowService {
                         .eq(WorkflowRun::getId, run.getId())
                         .eq(WorkflowRun::getStatus, "queued")
                         .set(WorkflowRun::getStatus, "running"));
-                if (started == 0) return;   // 已被取消：状态不再是 queued
+                if (started == 0){ return; }// 已被取消：状态不再是 queued// 已被取消：状态不再是 queued
                 run.setStatus("running");
                 stream.publishStatus(run.getId(), "running", null);
                 runGraph(run, ctx, row, dsl);
@@ -719,9 +719,9 @@ public class WorkflowService {
     /** 图执行内核（同步/异步共用）：入参校验 → 模型预解析（fail-fast）→ 编译 → 执行 → 出参提取 → 收口 */
     /** 工作区归属校验：空 -> null（不挂工作区）；非空必须是本人的工作区（fail-loud）。 */
     private String resolveProjectId(String projectId) {
-        if (projectId == null) return null;
+        if (projectId == null){ return null; }
         String pid = projectId.trim();
-        if (pid.isEmpty()) return null;
+        if (pid.isEmpty()){ return null; }
         Project p = projectService.ownedOrNull(RequestUser.uid(), pid);
         if (p == null) {
             throw new BizException("工作区不存在或不属于你：" + pid);
@@ -739,7 +739,7 @@ public class WorkflowService {
      * （背景扫描没有人看报错，留一条跳过记录即可）。
      */
     private void assertProjectActive(Workflow row) {
-        if (row == null || row.getProjectId() == null || row.getProjectId().isBlank()) return;
+        if (row == null || row.getProjectId() == null || row.getProjectId().isBlank()){ return; }
         Project p = projectService.byId(row.getProjectId());
         if (p != null && Project.STATUS_ARCHIVED.equals(p.getStatus())) {
             String name = p.getName() == null || p.getName().isBlank() ? "未命名工作区" : p.getName();
@@ -801,7 +801,7 @@ public class WorkflowService {
      * 没有可恢复的内容，续跑等价于重跑，前端不展示「续跑」入口。
      */
     private static void writeCheckpoint(WorkflowRun run, WorkflowRunCtx ctx) {
-        if (ctx.fullOutputs.isEmpty()) return;
+        if (ctx.fullOutputs.isEmpty()){ return; }
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("outputs", ctx.fullOutputs);
         run.setStateSnapshot(JSON.toJSONString(snapshot));
@@ -810,7 +810,7 @@ public class WorkflowService {
     /** 异常链里找挂起信号（框架会把节点异常包进 ExecutionException/CompletionException） */
     private static WorkflowSuspendException findSuspend(Throwable t) {
         while (t != null) {
-            if (t instanceof WorkflowSuspendException s) return s;
+            if (t instanceof WorkflowSuspendException s){ return s; }
             t = t.getCause();
         }
         return null;
@@ -834,7 +834,7 @@ public class WorkflowService {
     private WorkflowRecoveryService recoveryService;
 
     private WorkflowRecoveryService recoveryService() {
-        if (recoveryService == null) recoveryService = new WorkflowRecoveryService();
+        if (recoveryService == null){ recoveryService = new WorkflowRecoveryService(); }
         return recoveryService;
     }
 
@@ -923,13 +923,13 @@ public class WorkflowService {
     private WorkflowApprovalReaper reaper;
 
     private WorkflowApprovalReaper reaper() {
-        if (reaper == null) reaper = new WorkflowApprovalReaper(runMapper, toolApprovalMapper);
+        if (reaper == null){ reaper = new WorkflowApprovalReaper(runMapper, toolApprovalMapper); }
         return reaper;
     }
 
     /** 收口：写终态 + trace + 耗时（error 非空时仅在 run 还在 running 才置 failed——timeout 等终态由调用方先行设定） */
     private WorkflowRun finish(WorkflowRun run, WorkflowRunCtx ctx, String error) {
-        if (error != null && "running".equals(run.getStatus())) run.setStatus("failed");
+        if (error != null && "running".equals(run.getStatus())){ run.setStatus("failed"); }
         run.setError(error == null ? null : WorkflowRunCtx.abbreviate(error, 1000));
         run.setNodeTraces(JSON.toJSONString(ctx.tracesSnapshot()));
         run.setFinishedAt(LocalDateTime.now());
@@ -1060,13 +1060,13 @@ public class WorkflowService {
     private WorkflowTriggerService triggerService;
 
     private WorkflowTriggerService triggerService() {
-        if (triggerService == null) triggerService = new WorkflowTriggerService(workflowMapper, runMapper, projectService);
+        if (triggerService == null){ triggerService = new WorkflowTriggerService(workflowMapper, runMapper, projectService); }
         return triggerService;
     }
 
     /** 事件触发派发的守卫（与定时同口径）：归属工作区已归档则拒绝。 */
     private void assertProjectArchived(Workflow row, String scene) {
-        if (row.getProjectId() == null || row.getProjectId().isBlank()) return;
+        if (row.getProjectId() == null || row.getProjectId().isBlank()){ return; }
         Project proj = projectService.byId(row.getProjectId());
         if (proj != null && Project.STATUS_ARCHIVED.equals(proj.getStatus())) {
             throw new BizException("该工作流归属的工作区已归档：" + scene + "被拒绝（恢复工作区后再试）");

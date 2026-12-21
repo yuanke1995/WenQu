@@ -136,14 +136,14 @@ public class SubAgentConsultService {
 
         /** 原子占位：同一助手不重复占额，超过上限返回 false；并发派遣下不会同时挤进上限之外。 */
         synchronized boolean reserve(String agentId, int cap) {
-            if (agentId != null && consultedAgents.contains(agentId)) return true;
-            if (consultedAgents.size() + 1 > cap) return false;
-            if (agentId != null && !agentId.isBlank()) consultedAgents.add(agentId);
+            if (agentId != null && consultedAgents.contains(agentId)){ return true; }
+            if (consultedAgents.size() + 1 > cap){ return false; }
+            if (agentId != null && !agentId.isBlank()){ consultedAgents.add(agentId); }
             return true;
         }
 
         void report(String agentId, Map<String, Object> payload) {
-            if (agentId != null && payload != null) reports.put(agentId, payload);
+            if (agentId != null && payload != null){ reports.put(agentId, payload); }
         }
 
         /** 问答侧取走某一位的子对话（取走即摘：一条咨询只对应一张卡片，也不留跨轮残留） */
@@ -173,9 +173,9 @@ public class SubAgentConsultService {
      */
     public String consult(Ledger ledger, Ctx ctx, BranchRunner runner, SourceSink sink,
                           String agentId, String question, SubagentConversation conversation) {
-        if (agentId == null || agentId.isBlank()) return "错误：agent_id 不能为空，请从「派遣助手」清单里取 id。";
-        if (question == null || question.isBlank()) return "错误：question 不能为空，写清楚要它查什么。";
-        if (runner == null) return "咨询通道本轮未就绪（没有可用的执行器），请基于已有资料回答。";
+        if (agentId == null || agentId.isBlank()){ return "错误：agent_id 不能为空，请从「派遣助手」清单里取 id。"; }
+        if (question == null || question.isBlank()){ return "错误：question 不能为空，写清楚要它查什么。"; }
+        if (runner == null){ return "咨询通道本轮未就绪（没有可用的执行器），请基于已有资料回答。"; }
 
         String id = agentId.strip();
         if (id.equals(ctx.selfAgentId())) {
@@ -290,7 +290,7 @@ public class SubAgentConsultService {
             if (!regs.isEmpty()) {
                 StringBuilder refs = new StringBuilder();
                 for (SourceSink.Registered reg : regs) {
-                    if (refs.length() > 0) refs.append("、");
+                    if (refs.length() > 0){ refs.append("、"); }
                     refs.append('[').append(reg.ref()).append(']').append('《')
                             .append(String.valueOf(reg.title())).append('》');
                     Map<String, Object> one = new LinkedHashMap<>();

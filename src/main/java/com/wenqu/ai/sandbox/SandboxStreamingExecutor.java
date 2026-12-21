@@ -123,7 +123,7 @@ final class SandboxStreamingExecutor {
             }
             linesRead = drainLines(client, logPath, linesRead, all, outputListener, false);
             exitCode = tryReadExitCode(client, exitPath);
-            if (exitCode != null) break;
+            if (exitCode != null){ break; }
             if (System.currentTimeMillis() > deadline) {
                 timedOut = true;
                 break;
@@ -151,7 +151,7 @@ final class SandboxStreamingExecutor {
         if (timedOut) {
             String note = "\n…（等待超时（上限 " + timeoutSeconds + "s），已停止追踪；命令可能仍在沙盒内运行）";
             output = output + note;
-            if (fullOutput != null) fullOutput = fullOutput + note;
+            if (fullOutput != null){ fullOutput = fullOutput + note; }
         }
         return new ProvisionerSandboxBackend.ExecuteResponse(output, exitCode, truncated, false, fullOutput);
     }
@@ -174,7 +174,7 @@ final class SandboxStreamingExecutor {
             }
             throw exc;
         }
-        if (chunk.isEmpty()) return linesRead;
+        if (chunk.isEmpty()){ return linesRead; }
         String[] parts = chunk.split("\n", -1);
         boolean endsNewline = chunk.endsWith("\n");
         int complete;
@@ -183,11 +183,11 @@ final class SandboxStreamingExecutor {
         } else {
             complete = forceTail ? parts.length : parts.length - 1; // 尾行还在写：留到下一轮（保证不漏不重）
         }
-        if (complete <= 0) return linesRead;
+        if (complete <= 0){ return linesRead; }
         StringBuilder delta = new StringBuilder();
-        for (int i = 0; i < complete; i++) delta.append(parts[i]).append('\n');
+        for (int i = 0; i < complete; i++){ delta.append(parts[i]).append('\n'); }
         all.append(delta);
-        if (outputListener != null) outputListener.accept(delta.toString());
+        if (outputListener != null){ outputListener.accept(delta.toString()); }
         return linesRead + complete;
     }
 
@@ -199,7 +199,7 @@ final class SandboxStreamingExecutor {
             String content = new String(raw, StandardCharsets.UTF_8).strip();
             return content.isEmpty() ? null : Integer.valueOf(content.split("\n")[0].strip());
         } catch (RuntimeException exc) {
-            if (SandboxPathRules.isMissingFileError(exc)) return null;
+            if (SandboxPathRules.isMissingFileError(exc)){ return null; }
             throw exc;
         }
     }
@@ -212,7 +212,7 @@ final class SandboxStreamingExecutor {
                 client.readFile(path, 0, null);
                 return true;
             } catch (RuntimeException exc) {
-                if (!SandboxPathRules.isMissingFileError(exc)) throw exc;
+                if (!SandboxPathRules.isMissingFileError(exc)){ throw exc; }
                 try {
                     Thread.sleep(200);
                 } catch (InterruptedException interrupted) {

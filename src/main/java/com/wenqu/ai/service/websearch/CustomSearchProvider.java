@@ -59,7 +59,7 @@ public class CustomSearchProvider implements WebSearchProvider {
         if (base.isEmpty()) {
             throw new WebSearchException("自定义搜索服务未配置服务地址：请在 个人设置 → 联网搜索 填写服务端点地址", true);
         }
-        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        while (base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
 
         String model = cfg("webSearch.model");
         Map<String, String> headers = new HashMap<>(1);
@@ -99,9 +99,9 @@ public class CustomSearchProvider implements WebSearchProvider {
         List<WebSearchResult> out = new ArrayList<>();
         for (int i = 0; i < arr.size() && out.size() < req.maxResults(); i++) {
             JSONObject it = arr.getJSONObject(i);
-            if (it == null) continue;
+            if (it == null){ continue; }
             String u = pickString(it, cfg("webSearch.customUrlPath", ConfigDefaults.WEB_SEARCH_CUSTOM_URL_PATH));
-            if (u == null || u.isBlank()) continue;
+            if (u == null || u.isBlank()){ continue; }
             out.add(new WebSearchResult(
                     pickString(it, cfg("webSearch.customTitlePath", ConfigDefaults.WEB_SEARCH_CUSTOM_TITLE_PATH)),
                     u.trim(),
@@ -140,12 +140,12 @@ public class CustomSearchProvider implements WebSearchProvider {
 
     /** 点路径取值：逐段下钻 JSONObject，取不到返回 null（路径段不允许跨数组，结果数组本身由 pickArray 负责） */
     private static Object pick(JSONObject obj, String path) {
-        if (path == null || path.isBlank()) return null;
+        if (path == null || path.isBlank()){ return null; }
         Object cur = obj;
         for (String seg : path.split("\\.")) {
-            if (!(cur instanceof JSONObject o)) return null;
+            if (!(cur instanceof JSONObject o)){ return null; }
             cur = o.get(seg.trim());
-            if (cur == null) return null;
+            if (cur == null){ return null; }
         }
         return cur;
     }
@@ -175,7 +175,7 @@ public class CustomSearchProvider implements WebSearchProvider {
 
     /** 报错时带响应开头，便于对着厂商文档排查（截 120 字符） */
     private static String head(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() > 120 ? t.substring(0, 120) + "…" : t;
     }

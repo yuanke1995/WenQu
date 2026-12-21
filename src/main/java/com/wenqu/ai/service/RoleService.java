@@ -112,7 +112,7 @@ public class RoleService {
     private final ConcurrentHashMap<String, Snap> snapshots = new ConcurrentHashMap<>();
 
     private static String tenantKey() {
-        if (com.wenqu.ai.util.TenantContext.inPlatformView()) return PLATFORM_KEY;
+        if (com.wenqu.ai.util.TenantContext.inPlatformView()){ return PLATFORM_KEY; }
         String t = com.wenqu.ai.util.TenantContext.current();
         return t == null || t.isBlank() ? PLATFORM_KEY : t;
     }
@@ -120,7 +120,7 @@ public class RoleService {
     private Snap snap() {
         String key = tenantKey();
         Snap s = snapshots.get(key);
-        if (s != null && System.currentTimeMillis() < s.expireAt()) return s;
+        if (s != null && System.currentTimeMillis() < s.expireAt()){ return s; }
         synchronized (this) {
             s = snapshots.get(key);
             if (s == null || System.currentTimeMillis() >= s.expireAt()) {
@@ -139,7 +139,7 @@ public class RoleService {
 
     private Snap rebuildSnap(Snap old) {
         Map<String, Role> roles = new LinkedHashMap<>();
-        for (Role r : roleMapper.selectList(null)) roles.put(r.getCode(), r);
+        for (Role r : roleMapper.selectList(null)){ roles.put(r.getCode(), r); }
         return new Snap(roles, Map.of(), Map.of(), System.currentTimeMillis() + SNAPSHOT_TTL_MS);
     }
 
@@ -149,8 +149,8 @@ public class RoleService {
         try {
             replicaCoordination.listen(CHANNEL_RBAC_INVALIDATE, (payload, from) -> {
                 String scope = payload == null ? null : payload.getString("scope");
-                if ("api".equals(scope)) invalidateEndpointSnapshotLocal();
-                else invalidateCachesLocal();
+                if ("api".equals(scope)){ invalidateEndpointSnapshotLocal(); }
+                else { invalidateCachesLocal(); }
                 log.info("[RBAC] 收到副本 {} 的权限失效广播（scope={}），快照已清除", from, scope);
             });
         } catch (Exception e) {
@@ -226,16 +226,16 @@ public class RoleService {
      * </ul>
      */
     public boolean canAccessAny(Collection<String> roles, String method, String path) {
-        if (roles == null || roles.isEmpty() || method == null || path == null) return false;
+        if (roles == null || roles.isEmpty() || method == null || path == null){ return false; }
         String perm = permissionOfEndpoint(method, path);
-        if (perm == null) return hasAdminLevel(roles);
+        if (perm == null){ return hasAdminLevel(roles); }
         return judgePermission(roles, perm);
     }
 
     /** 管理员级展开（B1）：admin_flag=1 / 内置管理员 ⇒ 全量 allow，仍受全局 deny 约束（D5/D3） */
     private boolean hasAdminLevel(Collection<String> roles) {
         for (String role : roles) {
-            if (isAdminCode(role)) return true;
+            if (isAdminCode(role)){ return true; }
         }
         return false;
     }
@@ -252,18 +252,18 @@ public class RoleService {
         boolean admin = false;
         for (String role : roles) {
             RolePermBinding b = permBindingOf(role);
-            if (b == null) continue;
-            if (isAdminCode(role)) admin = true;
+            if (b == null){ continue; }
+            if (isAdminCode(role)){ admin = true; }
             bindings.add(b);
             for (Map.Entry<String, Boolean> d : b.denies().entrySet()) {
-                if (!Boolean.TRUE.equals(d.getValue())) globalDenies.add(d.getKey());
+                if (!Boolean.TRUE.equals(d.getValue())){ globalDenies.add(d.getKey()); }
             }
         }
-        if (globalDenies.contains(perm)) return false;
-        if (admin) return true;
+        if (globalDenies.contains(perm)){ return false; }
+        if (admin){ return true; }
         for (RolePermBinding b : bindings) {
-            if (!b.allows().contains(perm)) continue;
-            if (Boolean.TRUE.equals(b.denies().get(perm))) continue;
+            if (!b.allows().contains(perm)){ continue; }
+            if (Boolean.TRUE.equals(b.denies().get(perm))){ continue; }
             return true;
         }
         return false;
@@ -275,7 +275,7 @@ public class RoleService {
      * 其余角色按 allow 并集（exempt deny 只压本角色）。
      */
     public boolean hasPermission(Collection<String> roles, String permission) {
-        if (roles == null || roles.isEmpty() || permission == null || permission.isBlank()) return false;
+        if (roles == null || roles.isEmpty() || permission == null || permission.isBlank()){ return false; }
         return judgePermission(roles, permission.trim());
     }
 
@@ -283,28 +283,28 @@ public class RoleService {
     public String permissionOfEndpoint(String method, String path) {
         loadApiPermSnapshot();
         String p = apiPermExact.get(method.toUpperCase() + " " + path);
-        if (p != null) return p;
+        if (p != null){ return p; }
         p = apiPermExact.get("ALL " + path);
-        if (p != null) return p;
+        if (p != null){ return p; }
         for (ApiPermEntry e : apiPermPatterns) {
             boolean methodOk = "ALL".equals(e.method()) || e.method().equalsIgnoreCase(method);
-            if (methodOk && pathMatcher.match(e.path(), path)) return e.perm();
+            if (methodOk && pathMatcher.match(e.path(), path)){ return e.perm(); }
         }
         return null;
     }
 
     private void loadApiPermSnapshot() {
         refreshIfStale();
-        if (apiPermLoaded) return;
+        if (apiPermLoaded){ return; }
         synchronized (this) {
-            if (apiPermLoaded) return;
+            if (apiPermLoaded){ return; }
             Map<String, String> exact = new LinkedHashMap<>();
             List<ApiPermEntry> patterns = new ArrayList<>();
             for (ApiEndpoint api : apiEndpointMapper.selectList(null)) {
-                if (api.getPermissionCode() == null || api.getPermissionCode().isBlank()) continue;
+                if (api.getPermissionCode() == null || api.getPermissionCode().isBlank()){ continue; }
                 String m = api.getMethod() == null ? "ALL" : api.getMethod().toUpperCase();
                 ApiPermEntry e = new ApiPermEntry(m, api.getPath(), api.getPermissionCode());
-                if (api.getPath() != null && api.getPath().indexOf('{') >= 0) patterns.add(e);
+                if (api.getPath() != null && api.getPath().indexOf('{') >= 0){ patterns.add(e); }
                 else { exact.put(m + " " + api.getPath(), api.getPermissionCode());
                 exact.put("ALL " + api.getPath(), api.getPermissionCode());
                 }
@@ -317,14 +317,14 @@ public class RoleService {
 
     /** 角色的授权点绑定（懒加载 + 缓存；角色不存在/停用 → 空绑定，按无授权处理） */
     private RolePermBinding permBindingOf(String role) {
-        if (role == null || role.isBlank()) return new RolePermBinding(Set.of(), Map.of());
+        if (role == null || role.isBlank()){ return new RolePermBinding(Set.of(), Map.of()); }
         Snap s = snap();
         RolePermBinding cached = s.permBindings().get(role);
-        if (cached != null) return cached;
+        if (cached != null){ return cached; }
         synchronized (this) {
             s = snap();
             cached = s.permBindings().get(role);
-            if (cached != null) return cached;
+            if (cached != null){ return cached; }
             Role r = s.roles().get(role);
             if (r == null || (r.getStatus() != null && r.getStatus() == 0)) {
                 RolePermBinding none = new RolePermBinding(Set.of(), Map.of());
@@ -337,8 +337,8 @@ public class RoleService {
             for (Map<String, Object> row : rolePermissionMapper.rowsOfRole(role)) {
                 String perm = String.valueOf(row.get("permissionCode"));
                 boolean deny = "deny".equalsIgnoreCase(String.valueOf(row.get("effect")));
-                if (deny) denies.put(perm, Integer.valueOf(1).equals(safeInt(row.get("exempt"))));
-                else allows.add(perm);
+                if (deny){ denies.put(perm, Integer.valueOf(1).equals(safeInt(row.get("exempt")))); }
+                else { allows.add(perm); }
             }
             RolePermBinding b = new RolePermBinding(Set.copyOf(allows), Map.copyOf(denies));
             putSnap(cur -> new Snap(cur.roles(), cur.menuBindings(),
@@ -359,7 +359,7 @@ public class RoleService {
     }
 
     private static Integer safeInt(Object o) {
-        if (o instanceof Number n) return n.intValue();
+        if (o instanceof Number n){ return n.intValue(); }
         try {
             return o == null ? 0 : Integer.valueOf(String.valueOf(o));
         } catch (Exception e) {
@@ -386,11 +386,11 @@ public class RoleService {
         boolean admin = false;
         for (String role : roles) {
             RolePermBinding b = permBindingOf(role);
-            if (b == null) continue;
-            if (isAdminCode(role)) admin = true;
+            if (b == null){ continue; }
+            if (isAdminCode(role)){ admin = true; }
             allows.addAll(b.allows());
             for (Map.Entry<String, Boolean> d : b.denies().entrySet()) {
-                if (!Boolean.TRUE.equals(d.getValue())) globalDenies.add(d.getKey());
+                if (!Boolean.TRUE.equals(d.getValue())){ globalDenies.add(d.getKey()); }
             }
         }
         if (admin) {
@@ -412,8 +412,8 @@ public class RoleService {
      * 自定义角色需 {@code admin_flag=1} 且 {@code status=1}；角色不存在/停用 → false（fail-closed）。
      */
     public boolean isAdminCode(String role) {
-        if (role == null || role.isBlank()) return false;
-        if (BUILTIN_ADMIN.contains(role)) return true;
+        if (role == null || role.isBlank()){ return false; }
+        if (BUILTIN_ADMIN.contains(role)){ return true; }
         Role r = roles().get(role);
         return r != null && r.getAdminFlag() != null && r.getAdminFlag() == 1
                 && (r.getStatus() == null || r.getStatus() == 1);
@@ -421,17 +421,17 @@ public class RoleService {
 
     /** 角色集合中任一为管理员级（多角色并集判定：并集放大权限） */
     public boolean isAdminAny(Collection<String> roles) {
-        if (roles == null || roles.isEmpty()) return false;
+        if (roles == null || roles.isEmpty()){ return false; }
         for (String r : roles) {
-            if (isAdminCode(r)) return true;
+            if (isAdminCode(r)){ return true; }
         }
         return false;
     }
 
     /** 角色是否存在且启用（OrgService 用户建档校验用；内置角色恒存在——种子兜底） */
     public boolean existsActive(String role) {
-        if (role == null || role.isBlank()) return false;
-        if (BUILTIN_ADMIN.contains(role) || "user".equals(role)) return true;
+        if (role == null || role.isBlank()){ return false; }
+        if (BUILTIN_ADMIN.contains(role) || "user".equals(role)){ return true; }
         Role r = roles().get(role);
         return r != null && (r.getStatus() == null || r.getStatus() == 1);
     }
@@ -440,7 +440,7 @@ public class RoleService {
     public List<String> adminCodes() {
         List<String> out = new ArrayList<>(BUILTIN_ADMIN);
         for (Role r : roles().values()) {
-            if (r.getAdminFlag() != null && r.getAdminFlag() == 1) out.add(r.getCode());
+            if (r.getAdminFlag() != null && r.getAdminFlag() == 1){ out.add(r.getCode()); }
         }
         return out;
     }
@@ -452,14 +452,14 @@ public class RoleService {
 
     /** 角色绑定的菜单 id（/auth/me 下发侧边栏用） */
     public List<String> menuIdsOf(String role) {
-        if (role == null || role.isBlank()) return List.of();
+        if (role == null || role.isBlank()){ return List.of(); }
         Snap s = snap();
         List<String> cached = s.menuBindings().get(role);
-        if (cached != null) return cached;
+        if (cached != null){ return cached; }
         synchronized (this) {
             s = snap();
             cached = s.menuBindings().get(role);
-            if (cached != null) return cached;
+            if (cached != null){ return cached; }
             List<String> ids = List.copyOf(roleMenuMapper.menuIdsOfRole(role));
             putSnap(cur -> new Snap(cur.roles(),
                     put(cur.menuBindings(), role, ids), cur.permBindings(), cur.expireAt()));
@@ -506,7 +506,7 @@ public class RoleService {
     public List<RoleOptionVo> options() {
         List<RoleOptionVo> out = new ArrayList<>();
         for (RoleVo r : list()) {
-            if (r.status() != null && r.status() == 0) continue;
+            if (r.status() != null && r.status() == 0){ continue; }
             out.add(new RoleOptionVo(r.code(), r.name(), r.adminFlag(), r.builtin()));
         }
         return out;
@@ -520,7 +520,7 @@ public class RoleService {
     public Role create(String code, String name, String description, Integer adminFlag) {
         String c = normalizeCode(code);
         String n = normalizeName(name);
-        if (roles().containsKey(c)) throw new BizException("角色编码已存在");
+        if (roles().containsKey(c)){ throw new BizException("角色编码已存在"); }
         Role r = new Role();
         r.setCode(c);
         r.setName(n);
@@ -541,14 +541,14 @@ public class RoleService {
     @Transactional
     public void update(String code, String name, String description, Integer adminFlag, Integer status) {
         Role r = roleMapper.selectById(code);
-        if (r == null) throw new BizException("角色不存在");
+        if (r == null){ throw new BizException("角色不存在"); }
         boolean builtin = r.getBuiltin() != null && r.getBuiltin() == 1;
-        if (name != null) r.setName(normalizeName(name));
-        if (description != null) r.setDescription(trimOrNull(description));
+        if (name != null){ r.setName(normalizeName(name)); }
+        if (description != null){ r.setDescription(trimOrNull(description)); }
         if (!builtin) {
-            if (adminFlag != null) r.setAdminFlag(adminFlag == 1 ? 1 : 0);
+            if (adminFlag != null){ r.setAdminFlag(adminFlag == 1 ? 1 : 0); }
             if (status != null) {
-                if (status != 0 && status != 1) throw new BizException("非法状态");
+                if (status != 0 && status != 1){ throw new BizException("非法状态"); }
                 r.setStatus(status);
             }
         } else if ((adminFlag != null && adminFlag != r.getAdminFlag())
@@ -564,8 +564,8 @@ public class RoleService {
     @Transactional
     public void delete(String code) {
         Role r = roleMapper.selectById(code);
-        if (r == null) throw new BizException("角色不存在");
-        if (r.getBuiltin() != null && r.getBuiltin() == 1) throw new BizException("内置角色不可删除");
+        if (r == null){ throw new BizException("角色不存在"); }
+        if (r.getBuiltin() != null && r.getBuiltin() == 1){ throw new BizException("内置角色不可删除"); }
         // 占用计数走 c_ai_user_role（多角色模型）；直接依赖 Mapper 而非 UserRoleService，避免服务环依赖
         // 过期行不占位：到期即失效的临时授权不该把角色钉成「删不掉」
         Long used = userRoleMapper.selectCount(
@@ -598,7 +598,7 @@ public class RoleService {
         roleMenuMapper.unbindAllOfRole(code);
         if (menuIds != null) {
             for (String id : menuIds) {
-                if (id != null && validMenus.contains(id)) roleMenuMapper.bind(code, id);
+                if (id != null && validMenus.contains(id)){ roleMenuMapper.bind(code, id); }
             }
         }
         Set<String> knownPerms = new java.util.HashSet<>(permissionCatalogMapper.allCodes());
@@ -608,8 +608,8 @@ public class RoleService {
         Set<String> granted = new java.util.LinkedHashSet<>();
         if (permissionCodes != null) {
             for (String perm : permissionCodes) {
-                if (perm == null || perm.isBlank() || !knownPerms.contains(perm)) continue;
-                if (granted.add(perm)) rolePermissionMapper.bindAllow(code, perm);
+                if (perm == null || perm.isBlank() || !knownPerms.contains(perm)){ continue; }
+                if (granted.add(perm)){ rolePermissionMapper.bindAllow(code, perm); }
             }
         }
         // deny 与 allow 同源提交；管理员级也要能写 deny——「只读管理员」= admin_flag + deny 写类授权点
@@ -639,13 +639,13 @@ public class RoleService {
      * {@code INSERT IGNORE} 静默丢弃，结果是「保存成功但权限没收紧」——这里当场拒绝并点名。
      */
     private int writeDenies(String code, Set<String> allows, List<Map<String, Object>> denies) {
-        if (denies == null) return -1;
+        if (denies == null){ return -1; }
         Set<String> knownPerms = new java.util.HashSet<>(permissionCatalogMapper.allCodes());
         List<String> conflicts = new ArrayList<>();
         for (Map<String, Object> d : denies) {
-            if (d == null) continue;
+            if (d == null){ continue; }
             String perm = d.get("permissionCode") == null ? null : String.valueOf(d.get("permissionCode")).trim();
-            if (perm != null && !perm.isEmpty() && allows != null && allows.contains(perm)) conflicts.add(perm);
+            if (perm != null && !perm.isEmpty() && allows != null && allows.contains(perm)){ conflicts.add(perm); }
         }
         if (!conflicts.isEmpty()) {
             throw new BizException("同一授权点不能同时允许和禁止：" + String.join("、", conflicts));
@@ -653,9 +653,9 @@ public class RoleService {
         rolePermissionMapper.unbindDeniesOfRole(code);
         int n = 0;
         for (Map<String, Object> d : denies) {
-            if (d == null) continue;
+            if (d == null){ continue; }
             String perm = d.get("permissionCode") == null ? null : String.valueOf(d.get("permissionCode")).trim();
-            if (perm == null || perm.isEmpty() || !knownPerms.contains(perm)) continue;
+            if (perm == null || perm.isEmpty() || !knownPerms.contains(perm)){ continue; }
             boolean exempt = Integer.valueOf(1).equals(safeInt(d.get("exempt")));
             n += rolePermissionMapper.bindDeny(code, perm, exempt ? 1 : 0);
         }
@@ -715,7 +715,7 @@ public class RoleService {
         Map<String, List<String>> out = new LinkedHashMap<>();
         for (RoleVo role : list()) {
             RolePermBinding b = permBindingOf(role.code());
-            if (b == null) continue;
+            if (b == null){ continue; }
             for (String perm : b.allows()) {
                 out.computeIfAbsent(perm, k -> new ArrayList<>()).add(role.code());
             }
@@ -795,7 +795,7 @@ public class RoleService {
     /** 某角色的数据范围（无行=own，谁建归谁） */
     public RoleDataScopeVo dataScopeOf(String code) {
         com.wenqu.ai.model.RoleDataScope ds = roleDataScopeMapper.selectById(code);
-        if (ds == null) return new RoleDataScopeVo(code, "own", null, null, null);
+        if (ds == null){ return new RoleDataScopeVo(code, "own", null, null, null); }
         return new RoleDataScopeVo(ds.getRoleCode(), ds.getScopeType(), ds.getDepartmentId(),
                 ds.getCreateTime(), ds.getUpdateTime());
     }
@@ -817,8 +817,8 @@ public class RoleService {
         ds.setScopeType(st);
         ds.setDepartmentId("department".equals(st) || "department_and_children".equals(st)
                 ? (departmentId == null || departmentId.isBlank() ? null : departmentId.trim()) : null);
-        if (create) roleDataScopeMapper.insert(ds);
-        else roleDataScopeMapper.updateById(ds);
+        if (create){ roleDataScopeMapper.insert(ds); }
+        else { roleDataScopeMapper.updateById(ds); }
         resourceVisibilityService.invalidateScopes();
         audit.record("[AUDIT] 保存角色数据范围 code={} scopeType={} departmentId={}", code, st, ds.getDepartmentId());
     }
@@ -845,7 +845,7 @@ public class RoleService {
 
     private Set<String> menuIdSet() {
         Set<String> s = new java.util.HashSet<>();
-        for (com.wenqu.ai.model.Menu m : menuMapper.selectList(null)) s.add(m.getId());
+        for (com.wenqu.ai.model.Menu m : menuMapper.selectList(null)){ s.add(m.getId()); }
         return s;
     }
 
@@ -853,7 +853,7 @@ public class RoleService {
 
     private static String normalizeCode(String code) {
         String c = code == null ? "" : code.trim().toLowerCase();
-        if (c.isEmpty()) throw new BizException("角色编码不能为空");
+        if (c.isEmpty()){ throw new BizException("角色编码不能为空"); }
         if (!CODE_PATTERN.matcher(c).matches()) {
             throw new BizException("角色编码不合法（小写字母开头，仅小写字母/数字/_/-，≤20 字符）");
         }
@@ -862,13 +862,13 @@ public class RoleService {
 
     private static String normalizeName(String name) {
         String n = name == null ? "" : name.trim();
-        if (n.isEmpty()) throw new BizException("角色名称不能为空");
-        if (n.length() > 50) throw new BizException("角色名称过长（最多 50 字）");
+        if (n.isEmpty()){ throw new BizException("角色名称不能为空"); }
+        if (n.length() > 50){ throw new BizException("角色名称过长（最多 50 字）"); }
         return n;
     }
 
     private static String trimOrNull(String s) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim();
         return t.isEmpty() ? null : t;
     }

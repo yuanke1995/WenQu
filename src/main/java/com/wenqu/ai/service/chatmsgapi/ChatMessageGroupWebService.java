@@ -48,21 +48,21 @@ public class ChatMessageGroupWebService {
 
     public ResultJson<String> deleteMessageGroup(String assistantMessageId) {
         Message assistant = messageMapper.selectById(assistantMessageId);
-        if (assistant == null) throw new BizException(404, "消息不存在");
+        if (assistant == null){ throw new BizException(404, "消息不存在"); }
         sessionService.assertOwned(assistant.getSessionId(), RequestUser.uid());
         int deleted = sessionService.deleteRound(assistant.getSessionId(), assistantMessageId);
-        if (deleted == 0) throw new BizException(404, "消息不存在或已删除");
+        if (deleted == 0){ throw new BizException(404, "消息不存在或已删除"); }
         return ResultJson.ok("已删除该轮对话");
     }
 
     public ResultJson<MessageGroupMutationVo> switchMessageVariant(MessageGroupSwitchRequest body) {
         String messageId = body == null || body.getMessageId() == null
                 ? "" : String.valueOf(body.getMessageId()).trim();
-        if (messageId.isEmpty()) throw new BizException("缺少 messageId");
+        if (messageId.isEmpty()){ throw new BizException("缺少 messageId"); }
         int delta = parseDelta(body == null ? null : body.getDelta());
-        if (delta != -1 && delta != 1) throw new BizException("delta 必须是 -1 或 1");
+        if (delta != -1 && delta != 1){ throw new BizException("delta 必须是 -1 或 1"); }
         Message m = messageMapper.selectByIdIgnoreDeleted(messageId);
-        if (m == null) throw new BizException(404, "消息不存在");
+        if (m == null){ throw new BizException(404, "消息不存在"); }
         sessionService.assertOwned(m.getSessionId(), RequestUser.uid());
         int restored = sessionService.switchVariant(m.getSessionId(), messageId, delta);
         return ResultJson.ok(new MessageGroupMutationVo(restored), restored > 0 ? "已切换版本" : "已是该版本");
@@ -71,17 +71,17 @@ public class ChatMessageGroupWebService {
     public ResultJson<MessageGroupMutationVo> undoDeleteMessageGroup(MessageGroupUndoRequest body) {
         String messageId = body == null || body.getMessageId() == null
                 ? null : String.valueOf(body.getMessageId());
-        if (messageId == null || messageId.isBlank()) throw new BizException("缺少 messageId");
+        if (messageId == null || messageId.isBlank()){ throw new BizException("缺少 messageId"); }
         Message assistant = messageMapper.selectByIdIgnoreDeleted(messageId);
-        if (assistant == null) throw new BizException(404, "消息不存在或已过撤销期");
+        if (assistant == null){ throw new BizException(404, "消息不存在或已过撤销期"); }
         sessionService.assertOwned(assistant.getSessionId(), RequestUser.uid());
         int restored = sessionService.undoDeleteRound(assistant.getSessionId(), messageId);
-        if (restored == 0) throw new BizException(410, "已过撤销期，无法恢复");
+        if (restored == 0){ throw new BizException(410, "已过撤销期，无法恢复"); }
         return ResultJson.ok(new MessageGroupMutationVo(restored), "已恢复该轮对话");
     }
 
     private static int parseDelta(Object d) {
-        if (d instanceof Number n) return n.intValue();
+        if (d instanceof Number n){ return n.intValue(); }
         try {
             return Integer.parseInt(String.valueOf(d));
         } catch (Exception e) {

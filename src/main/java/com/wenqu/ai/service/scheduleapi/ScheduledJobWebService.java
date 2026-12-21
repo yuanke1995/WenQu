@@ -80,7 +80,7 @@ public class ScheduledJobWebService {
     public ResultJson<BatchResultVo> batchDelete(ScheduledJobRequest body) {
         Map<String, Object> values = body == null ? Map.of() : body.toMap();
         List<String> ids = BatchResults.parseIds(values);
-        if (ids.isEmpty()) return ResultJson.error("请先选择要删除的任务");
+        if (ids.isEmpty()){ return ResultJson.error("请先选择要删除的任务"); }
         String uid = RequestUser.uid();
         List<String> succeeded = new ArrayList<>();
         List<BatchFailureVo> failed = new ArrayList<>();
@@ -101,7 +101,7 @@ public class ScheduledJobWebService {
         List<String> ids = BatchResults.parseIds(values);
         boolean enabled = body != null
                 && Boolean.parseBoolean(String.valueOf(body.toMap().get("enabled")));
-        if (ids.isEmpty()) return ResultJson.error("请先选择要操作的任务");
+        if (ids.isEmpty()){ return ResultJson.error("请先选择要操作的任务"); }
         String uid = RequestUser.uid();
         List<String> succeeded = new ArrayList<>();
         List<BatchFailureVo> failed = new ArrayList<>();

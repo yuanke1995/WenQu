@@ -133,11 +133,11 @@ public class BrowserCapabilitySeeder implements ApplicationRunner {
         // 且查不到时是「未登记」而不是「平台未启用」——正好是最容易被当成 bug 报告的形态。
         List<String> tenants = new ArrayList<>();
         try {
-            for (Tenant t : tenantMapper.selectList(null)) tenants.add(t.getId());
+            for (Tenant t : tenantMapper.selectList(null)){ tenants.add(t.getId()); }
         } catch (Exception e) {
             log.warn("[BROWSER] 租户清单读取失败，按 default 播种: {}", e.getMessage());
         }
-        if (tenants.isEmpty()) tenants.add(TenantContext.DEFAULT_TENANT);
+        if (tenants.isEmpty()){ tenants.add(TenantContext.DEFAULT_TENANT); }
         for (String tenant : tenants) {
             TenantContext.as(tenant, () -> seedPlatformMcp(tenant));
         }
@@ -160,9 +160,9 @@ public class BrowserCapabilitySeeder implements ApplicationRunner {
             List<Agent> legacy = agentMapper.selectList(new LambdaQueryWrapper<Agent>()
                     .eq(Agent::getCreatedBy, "system"));
             for (Agent old : legacy) {
-                if (AgentService.isPlatformSharedAgent(old.getId())) continue;
+                if (AgentService.isPlatformSharedAgent(old.getId())){ continue; }
                 // 只迁移我们播种的这只助手：created_by=system 在别的历史语境里可能有别的行
-                if (!"网页操作助手".equals(old.getName())) continue;
+                if (!"网页操作助手".equals(old.getName())){ continue; }
                 int moved = migrateReferences(tenant, old.getId());
                 agentMapper.deleteById(old.getId());
                 log.warn("[BROWSER] 租户 {} 的网页操作助手已并入平台共享行：旧 id={}，改写引用 {} 行", tenant, old.getId(), moved);
@@ -197,7 +197,7 @@ public class BrowserCapabilitySeeder implements ApplicationRunner {
                 List<String> ids = new ArrayList<>();
                 for (String s : String.valueOf(row.get("sub_agent_ids")).split(",")) {
                     String v = s.trim();
-                    if (!v.isEmpty()) ids.add(v.equals(oldId) ? AGENT_ID : v);
+                    if (!v.isEmpty()){ ids.add(v.equals(oldId) ? AGENT_ID : v); }
                 }
                 int n = jdbc.update("UPDATE c_ai_agent SET sub_agent_ids = ? WHERE tenant_id = ? AND id = ?",
                         String.join(",", ids), tenant, String.valueOf(row.get("id")));
@@ -224,7 +224,7 @@ public class BrowserCapabilitySeeder implements ApplicationRunner {
     private void seedPlatformMcp(String tenant) {
         try {
             String id = tenantId(MCP_ID, tenant);
-            if (userMcpMapper.selectById(id) != null) return;
+            if (userMcpMapper.selectById(id) != null){ return; }
             UserMcp row = new UserMcp();
             row.setId(id);
             // uid 拼上租户：uk_uid_name(uid,name) 不含 tenant_id，否则第二个租户起就撞唯一键

@@ -88,7 +88,7 @@ public class ResourceVisibilityService {
     private static final long SCOPE_TTL_MS = 60_000;
 
     private static String tenantKey() {
-        if (com.wenqu.ai.util.TenantContext.inPlatformView()) return PLATFORM_KEY;
+        if (com.wenqu.ai.util.TenantContext.inPlatformView()){ return PLATFORM_KEY; }
         String t = com.wenqu.ai.util.TenantContext.current();
         return t == null || t.isBlank() ? PLATFORM_KEY : t;
     }
@@ -97,13 +97,13 @@ public class ResourceVisibilityService {
         String key = tenantKey();
         long now = System.currentTimeMillis();
         Timed<Map<String, RoleDataScope>> cached = scopeSnapshots.get(key);
-        if (cached != null && cached.expireAt() > now) return cached.value();
+        if (cached != null && cached.expireAt() > now){ return cached.value(); }
         synchronized (this) {
             cached = scopeSnapshots.get(key);
             if (cached == null || cached.expireAt() <= System.currentTimeMillis()) {
                 Map<String, RoleDataScope> m = new LinkedHashMap<>();
                 try {
-                    for (RoleDataScope ds : roleDataScopeMapper.selectList(null)) m.put(ds.getRoleCode(), ds);
+                    for (RoleDataScope ds : roleDataScopeMapper.selectList(null)){ m.put(ds.getRoleCode(), ds); }
                 } catch (Exception e) {
                     // 表未就绪等异常：按无范围处理（fail-closed 回到谁建归谁），不阻塞请求
                     log.warn("[DATA-SCOPE] 数据范围查询失败（按无范围处理）: {}", e.getMessage());
@@ -127,13 +127,13 @@ public class ResourceVisibilityService {
         String key = tenantKey();
         long now = System.currentTimeMillis();
         Timed<Map<String, String>> cached = deptParentSnapshots.get(key);
-        if (cached != null && cached.expireAt() > now) return cached.value();
+        if (cached != null && cached.expireAt() > now){ return cached.value(); }
         synchronized (this) {
             cached = deptParentSnapshots.get(key);
             if (cached == null || cached.expireAt() <= System.currentTimeMillis()) {
                 Map<String, String> m = new LinkedHashMap<>();
                 try {
-                    for (Department d : departmentMapper.selectList(null)) m.put(d.getId(), d.getParentId());
+                    for (Department d : departmentMapper.selectList(null)){ m.put(d.getId(), d.getParentId()); }
                 } catch (Exception e) {
                     log.warn("[DATA-SCOPE] 部门树查询失败（按无部门处理）: {}", e.getMessage());
                 }
@@ -156,12 +156,12 @@ public class ResourceVisibilityService {
 
     /** dept 是否为 ancestor 的子孙（含自身）；部门树环异常时如实返回 false */
     private boolean inSubtree(String ancestor, String dept) {
-        if (ancestor == null || dept == null) return false;
+        if (ancestor == null || dept == null){ return false; }
         Map<String, String> parents = deptParents();
         String cur = dept;
         int guard = 0;
         while (cur != null && guard++ < 32) {
-            if (cur.equals(ancestor)) return true;
+            if (cur.equals(ancestor)){ return true; }
             cur = parents.get(cur);
         }
         return false;
@@ -184,7 +184,7 @@ public class ResourceVisibilityService {
      * 解析用户的<b>有效权限</b>：创建者 → MANAGE（短路）；否则按角色数据范围授予 READ；无范围 → NONE。
      */
     public Permission resolve(Principal p, String createdBy) {
-        if (p == null) p = Principal.SYSTEM;
+        if (p == null){ p = Principal.SYSTEM; }
         if (createdBy != null && !createdBy.isBlank() && createdBy.equals(p.uid())) {
             return Permission.MANAGE; // 创建者短路（范围再小也管自己的东西）
         }
@@ -195,7 +195,7 @@ public class ResourceVisibilityService {
         RoleDataScope bestScope = null;
         for (String role : rolesOf(p)) {
             RoleDataScope ds = scopes().get(role);
-            if (ds == null) continue;
+            if (ds == null){ continue; }
             int rank = switch (ds.getScopeType() == null ? "own" : ds.getScopeType()) {
                 case "all" -> 4;
                 case "department_and_children" -> 3;
@@ -207,19 +207,19 @@ public class ResourceVisibilityService {
                 bestScope = ds;   // 锚点跟着取胜的那一行走，否则多角色时「谁的范围」说不清
             }
         }
-        if (best <= 0) return Permission.NONE;
+        if (best <= 0){ return Permission.NONE; }
         // all 不再排在归属人部门之后判：原来的顺序是 ownerDept==null 先 return NONE，
         // 于是「没配部门的创建者」的资源，对 scope=all 的角色永远看不见——那是功能坏掉，不是收紧。
-        if (best == 4) return Permission.READ;
+        if (best == 4){ return Permission.READ; }
         String ownerDept = departmentOfOwner(createdBy);
-        if (ownerDept == null) return Permission.NONE;
+        if (ownerDept == null){ return Permission.NONE; }
         // 锚点（该范围的 department_id 列）：配了=这个角色成员看「那个部门（含下级）」的资源，
         // 不必自己就在那个部门里；没配=沿用「看自己部门」（原语义）。
         // 这列 schema 注释一直写着「可为空=取成员自己部门」，判定侧从来没读它——
         // 于是权限页上的「生效部门」是个存得进、显示得出、但不参与判定的死字段。
         String anchor = bestScope != null && bestScope.getDepartmentId() != null
                 && !bestScope.getDepartmentId().isBlank() ? bestScope.getDepartmentId() : p.departmentId();
-        if (anchor == null) return Permission.NONE;
+        if (anchor == null){ return Permission.NONE; }
         return switch (best) {
             // inSubtree 自含「相等」：锚点就是归属人所在部门时也算命中
             case 3 -> inSubtree(anchor, ownerDept) ? Permission.READ : Permission.NONE;
@@ -246,7 +246,7 @@ public class ResourceVisibilityService {
      * 那里按「内置库仅管理员级可见」另行拦截（各控制器已有判定），两处口径刻意不同。
      */
     public boolean canReadBuiltinKb(Principal p, Integer builtin, String createdBy) {
-        if (builtin != null && builtin == 1) return true;
+        if (builtin != null && builtin == 1){ return true; }
         return canRead(p, createdBy);
     }
 
@@ -261,7 +261,7 @@ public class ResourceVisibilityService {
      *              （RoleService 依赖本类，不能在此反向注入）
      */
     public boolean canReadKbManagement(Principal p, Integer builtin, String createdBy, boolean admin) {
-        if (builtin != null && builtin == 1) return admin;
+        if (builtin != null && builtin == 1){ return admin; }
         return canRead(p, createdBy);
     }
 

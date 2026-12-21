@@ -87,10 +87,10 @@ public class IdentityProviderService {
     /** config 解密 → 敏感字段掩码（编辑页回显） */
     private Map<String, Object> maskedConfig(IdentityProvider p) {
         JsonNode c = decryptConfig(p);
-        if (c == null) return new LinkedHashMap<>();
+        if (c == null){ return new LinkedHashMap<>(); }
         Map<String, Object> m = json.convertValue(c, Map.class);
         for (String k : SENSITIVE) {
-            if (m.get(k) != null && !String.valueOf(m.get(k)).isBlank()) m.put(k, MASK);
+            if (m.get(k) != null && !String.valueOf(m.get(k)).isBlank()){ m.put(k, MASK); }
         }
         return m;
     }
@@ -100,7 +100,7 @@ public class IdentityProviderService {
     }
 
     private JsonNode decryptRaw(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         raw = crypto.decrypt(raw);
         try {
             return json.readTree(raw);
@@ -143,7 +143,7 @@ public class IdentityProviderService {
                                    Map<String, Object> config, String tenantId) {
         return asPlatformIfSuper(() -> {
             IdentityProvider p = mapper.selectById(id);
-            if (p == null) throw new BizException("认证源不存在");
+            if (p == null){ throw new BizException("认证源不存在"); }
             String owner = p.getTenantId() == null || p.getTenantId().isBlank()
                     ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : p.getTenantId();
             String target = tenantId == null || tenantId.isBlank()
@@ -175,7 +175,7 @@ public class IdentityProviderService {
 
     private void deleteScoped(String id) {
         IdentityProvider p = mapper.selectById(id);
-        if (p == null) throw new BizException("认证源不存在");
+        if (p == null){ throw new BizException("认证源不存在"); }
         long bound = identityService.boundCount(id);
         if (bound > 0) {
             throw new BizException("认证源「" + p.getName() + "」仍绑定 " + bound + " 个账号，请先解绑或回收后再删除");
@@ -187,12 +187,12 @@ public class IdentityProviderService {
     private void applyFields(IdentityProvider p, String name, Integer enabled, String defaultRole,
                              String defaultDepartment, Integer autoCreateUser, Integer sortOrder,
                              Map<String, Object> config, String oldRawConfig) {
-        if (name != null && !name.isBlank()) p.setName(name.trim());
-        if (enabled != null) p.setEnabled(enabled);
-        if (defaultRole != null) p.setDefaultRole(defaultRole.isBlank() ? null : defaultRole.trim().toLowerCase());
-        if (defaultDepartment != null) p.setDefaultDepartment(defaultDepartment.isBlank() ? null : defaultDepartment.trim());
-        if (autoCreateUser != null) p.setAutoCreateUser(autoCreateUser);
-        if (sortOrder != null) p.setSortOrder(sortOrder);
+        if (name != null && !name.isBlank()){ p.setName(name.trim()); }
+        if (enabled != null){ p.setEnabled(enabled); }
+        if (defaultRole != null){ p.setDefaultRole(defaultRole.isBlank() ? null : defaultRole.trim().toLowerCase()); }
+        if (defaultDepartment != null){ p.setDefaultDepartment(defaultDepartment.isBlank() ? null : defaultDepartment.trim()); }
+        if (autoCreateUser != null){ p.setAutoCreateUser(autoCreateUser); }
+        if (sortOrder != null){ p.setSortOrder(sortOrder); }
         if (config != null) {
             // 掩码值回填旧值：只对已存 config 里的同名敏感字段
             Map<String, Object> merged = new LinkedHashMap<>(config);

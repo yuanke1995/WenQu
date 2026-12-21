@@ -53,7 +53,7 @@ public class McpWebService {
     public ResultJson<McpStatusVo> status(Boolean retryBroken, Boolean verifyOnline, Boolean withTools) {
         String uid = RequestUser.uid();
         boolean toolsEnabled = configService.getBoolean("tool.enabled");
-        if (Boolean.TRUE.equals(retryBroken)) mcpClientService.retryBroken(uid);
+        if (Boolean.TRUE.equals(retryBroken)){ mcpClientService.retryBroken(uid); }
         return ResultJson.ok(new McpStatusVo(toolsEnabled,
                 mcpClientService.serverStatuses(uid, Boolean.TRUE.equals(verifyOnline),
                         Boolean.TRUE.equals(withTools))));
@@ -95,7 +95,7 @@ public class McpWebService {
 
     public ResultJson<BatchResultVo> batchDelete(McpBatchRequest req, HttpServletRequest request) {
         List<String> ids = BatchResults.parseIds(req == null ? Map.of() : batchMap(req));
-        if (ids.isEmpty()) return ResultJson.error("请先选择要删除的服务");
+        if (ids.isEmpty()){ return ResultJson.error("请先选择要删除的服务"); }
         return ResultJson.ok(adminService.batchDelete(ids, id -> writableDeletable(id, request)));
     }
 
@@ -103,7 +103,7 @@ public class McpWebService {
         Map<String, Object> body = req == null ? Map.of() : batchMap(req);
         List<String> ids = BatchResults.parseIds(body);
         boolean on = Boolean.TRUE.equals(body.get("enabled"));
-        if (ids.isEmpty()) return ResultJson.error("请先选择要操作的服务");
+        if (ids.isEmpty()){ return ResultJson.error("请先选择要操作的服务"); }
         return ResultJson.ok(adminService.batchEnabled(ids, on, id -> writable(id, request)));
     }
 
@@ -150,7 +150,7 @@ public class McpWebService {
         UserMcp row = visible(id);
         String uid = RequestUser.uid();
         Object raw = req == null ? null : req.getArgs();
-        if (raw != null && !(raw instanceof Map)) throw new BizException("入参必须是 JSON 对象");
+        if (raw != null && !(raw instanceof Map)){ throw new BizException("入参必须是 JSON 对象"); }
         Map<String, Object> args = new LinkedHashMap<>();
         if (raw instanceof Map<?, ?> m) {
             m.forEach((k, v) -> args.put(String.valueOf(k), v));
@@ -167,7 +167,7 @@ public class McpWebService {
 
     private static Map<String, Object> addMap(McpServerAddRequest req) {
         Map<String, Object> body = new LinkedHashMap<>();
-        if (req == null) return body;
+        if (req == null){ return body; }
         body.put("name", req.getName());
         body.put("url", req.getUrl());
         body.put("type", req.getType());
@@ -185,9 +185,9 @@ public class McpWebService {
 
     private UserMcp visible(String id) {
         UserMcp row = adminService.findById(id);
-        if (row == null) throw new BizException("MCP 服务不存在");
-        if (UserMcp.SCOPE_PLATFORM.equals(row.getScope())) return row;
-        if (!RequestUser.uid().equals(row.getUid())) throw new BizException("MCP 服务不存在");
+        if (row == null){ throw new BizException("MCP 服务不存在"); }
+        if (UserMcp.SCOPE_PLATFORM.equals(row.getScope())){ return row; }
+        if (!RequestUser.uid().equals(row.getUid())){ throw new BizException("MCP 服务不存在"); }
         return row;
     }
 

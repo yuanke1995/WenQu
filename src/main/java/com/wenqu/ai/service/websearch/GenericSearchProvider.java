@@ -45,7 +45,7 @@ public class GenericSearchProvider implements WebSearchProvider {
         if (base.isEmpty()) {
             throw new WebSearchException("通用搜索服务未配置服务地址（webSearch.baseUrl 必填，如 http://127.0.0.1:8888）", true);
         }
-        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        while (base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
         String url = base + "/search?q=" + URLEncoder.encode(req.query(), StandardCharsets.UTF_8)
                 + "&format=json&limit=" + req.maxResults()
                 + "&language=" + URLEncoder.encode(languageOf(req.query()), StandardCharsets.UTF_8);
@@ -59,15 +59,15 @@ public class GenericSearchProvider implements WebSearchProvider {
         JSONObject obj = JSON.parseObject(resp);
         JSONArray arr = obj == null ? null : obj.getJSONArray("results");
         List<WebSearchResult> out = new ArrayList<>();
-        if (arr == null) return out;
+        if (arr == null){ return out; }
         for (int i = 0; i < arr.size(); i++) {
             JSONObject it = arr.getJSONObject(i);
-            if (it == null) continue;
+            if (it == null){ continue; }
             String u = it.getString("url");
-            if (u == null || u.isBlank()) continue;
+            if (u == null || u.isBlank()){ continue; }
             Double score = null;
             Object sv = it.get("score");
-            if (sv instanceof Number n) score = n.doubleValue();
+            if (sv instanceof Number n){ score = n.doubleValue(); }
             out.add(new WebSearchResult(
                     it.getString("title"),
                     u.trim(),
@@ -85,7 +85,7 @@ public class GenericSearchProvider implements WebSearchProvider {
         if (query != null) {
             for (int i = 0; i < query.length(); ) {
                 int cp = query.codePointAt(i);
-                if (Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN) return "zh-CN";
+                if (Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN){ return "zh-CN"; }
                 i += Character.charCount(cp);
             }
         }

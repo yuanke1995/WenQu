@@ -57,9 +57,9 @@ public class DocumentFileStore {
      */
     public SourceFile sourceFileForDownload(String docId) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) throw new BizException("文档不存在");
+        if (doc == null){ throw new BizException("文档不存在"); }
         Path p = sourceFile(docId, doc.getFileName());
-        if (!Files.exists(p)) throw new BizException("源文件缺失（旧数据可能未保留源文件，请重新上传该文档）");
+        if (!Files.exists(p)){ throw new BizException("源文件缺失（旧数据可能未保留源文件，请重新上传该文档）"); }
         return new SourceFile(doc.getFileName(), p);
     }
 
@@ -69,7 +69,7 @@ public class DocumentFileStore {
 
     public void cleanupSourceFile(String docId) {
         Path dir = Paths.get(properties.getImages().getDir(), "files", docId);
-        if (!Files.exists(dir)) return;
+        if (!Files.exists(dir)){ return; }
         try (var stream = Files.walk(dir)) {
             stream.sorted(Comparator.reverseOrder()).forEach(p -> {
                 try {
@@ -85,7 +85,7 @@ public class DocumentFileStore {
 
     public void cleanupImages(String docId) {
         Path dir = Paths.get(properties.getImages().getDir(), "images", docId);
-        if (!Files.exists(dir)) return;
+        if (!Files.exists(dir)){ return; }
         try (var stream = Files.walk(dir)) {
             stream.sorted(Comparator.reverseOrder()).forEach(p -> {
                 try {
@@ -106,17 +106,17 @@ public class DocumentFileStore {
      */
     public boolean sweepOrphanImages(String docId) {
         Path dir = Paths.get(properties.getImages().getDir(), "images", docId);
-        if (!Files.exists(dir)) return true;
+        if (!Files.exists(dir)){ return true; }
         try {
             List<Knowledge> blocks = knowledgeMapper.selectList(
                     new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
             Set<String> referenced = new HashSet<>();
             for (Knowledge b : blocks) {
-                if (b.getImages() == null || b.getImages().isBlank()) continue;
+                if (b.getImages() == null || b.getImages().isBlank()){ continue; }
                 try {
                     JSON.parseArray(b.getImages(), String.class).forEach(u -> {
                         String fn = u.substring(u.lastIndexOf('/') + 1);
-                        if (!fn.isBlank()) referenced.add(fn);
+                        if (!fn.isBlank()){ referenced.add(fn); }
                     });
                 } catch (Exception ignored) {
                 }

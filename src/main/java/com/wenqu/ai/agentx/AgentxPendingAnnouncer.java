@@ -49,11 +49,11 @@ public class AgentxPendingAnnouncer {
 
     public void announce(Map<String, SessionEvent> pending, ChatCommand cmd, RunChannel channel,
                          Set<String> announced, String turnId, AgentxTurnRecording recording) {
-        if (pending.isEmpty()) return;
+        if (pending.isEmpty()){ return; }
         String sessionKey = sessions.key(cmd);
         sessions.notePending(sessionKey, pending);
         for (Map.Entry<String, SessionEvent> entry : pending.entrySet()) {
-            if (!announced.add(entry.getKey())) continue;
+            if (!announced.add(entry.getKey())){ continue; }
             announceOne(entry, cmd, channel, sessionKey, turnId, recording);
         }
     }
@@ -124,7 +124,7 @@ public class AgentxPendingAnnouncer {
 
     /** 计划血缘（planBaseId 及其实施进度）只在请求显式带了 planBaseId 时写。 */
     private void putPlanBase(Map<String, Object> target, ChatCommand cmd) {
-        if (cmd.getPlanBaseId() == null || cmd.getPlanBaseId().isBlank()) return;
+        if (cmd.getPlanBaseId() == null || cmd.getPlanBaseId().isBlank()){ return; }
         target.put("planBaseId", cmd.getPlanBaseId());
         target.put("planBaseVersion", cmd.getPlanBaseVersion());
         target.put("planBaseDone", cmd.getPlanBaseDone());
@@ -154,7 +154,7 @@ public class AgentxPendingAnnouncer {
         approvalCard.put("timeoutMs", configService.getInt("chat.approvalTimeoutMs", 600000));
         String reason = approvalReason(cmd, tool, firstNonNull(toolInputOf(data.get("call")),
                 firstNonNull(toolInputOf(data.get("toolUse")), toolInputOf(data))));
-        if (!reason.isEmpty()) approvalCard.put("reason", reason);
+        if (!reason.isEmpty()){ approvalCard.put("reason", reason); }
         displayNames.putDisplayFields(approvalCard, cmd.getUserId(), tool);
         // 工具表没收过这个名字（MCP 动态工具常见）：补一句说明，但绝不拿工具名冒充展示名
         if (!approvalCard.containsKey("hint")) {
@@ -178,13 +178,13 @@ public class AgentxPendingAnnouncer {
     @SuppressWarnings("unchecked")
     private String approvalReason(ChatCommand cmd, String tool, Object inputObj) {
         AgentxTurnSlot.Turn t = sessions.turnSlot(cmd).current();
-        if (t == null) return "";
+        if (t == null){ return ""; }
         AgentxNativeToolGuard.Kind kind = nativeGuardKind(tool);
         if (kind != null) {
             Map<String, Object> input = inputObj instanceof Map ? (Map<String, Object>) inputObj : null;
             String note = AgentxNativeToolGuard.forcedAskNote(kind, input, t.policy(), t.taint(),
                     workspaceRoots.apply(cmd));
-            if (note != null) return note;
+            if (note != null){ return note; }
         }
         var surface = sessions.turnSlot(cmd).surface();
         if (surface != null && surface.mcpToolNames().contains(tool)) {
@@ -197,7 +197,7 @@ public class AgentxPendingAnnouncer {
     private List<String> planInternalRoots() {
         List<String> roots = new ArrayList<>();
         String prefix = configService.get("sandbox.virtualPathPrefix");
-        if (prefix != null && !prefix.isBlank()) roots.add(prefix.trim());
+        if (prefix != null && !prefix.isBlank()){ roots.add(prefix.trim()); }
         String stateDir = configService.get("chat.agentscopeStateDir");
         if (stateDir != null && !stateDir.isBlank()) {
             roots.add(stateDir.trim());
@@ -212,11 +212,11 @@ public class AgentxPendingAnnouncer {
 
     /** 提问卡第一题的题面（站内通知正文用）。 */
     static String firstAskText(Object input) {
-        if (!(input instanceof Map<?, ?> in)) return input == null ? "" : String.valueOf(input).strip();
+        if (!(input instanceof Map<?, ?> in)){ return input == null ? "" : String.valueOf(input).strip(); }
         Object qs = in.get("questions");
         if (qs instanceof List<?> list && !list.isEmpty()) {
             Object first = list.get(0);
-            if (first instanceof Map<?, ?> q) return str(q.get("question"));
+            if (first instanceof Map<?, ?> q){ return str(q.get("question")); }
             return String.valueOf(first).strip();
         }
         return str(in.get("question"));

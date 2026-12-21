@@ -107,7 +107,7 @@ public class SessionProcService {
                     Map.of("uid", uid), 5_000);
             if (!r.ok()) {
                 // 旧执行器不认识 liveProcs：不算「没扫全」，只是那台设备没有这份能力
-                if (!"E_UNSUPPORTED".equals(r.code())) partial = true;
+                if (!"E_UNSUPPORTED".equals(r.code())){ partial = true; }
                 continue;
             }
             mergeCounts(sessions, r.data().get("sessions"));
@@ -122,32 +122,32 @@ public class SessionProcService {
     public SessionProcKillVo kill(String sessionId, String uid, String side, String tag) {
         Session session = sessionService.assertOwned(sessionId, uid);
         String owner = ProvisionerSandboxBackend.sessionOfProcTag(tag);
-        if (owner == null) throw new IllegalArgumentException("进程标识不合法");
+        if (owner == null){ throw new IllegalArgumentException("进程标识不合法"); }
         // 同一会话的标记已经验过；只有标记编的是「同容器里别的会话」时才需要再验一次归属
-        if (!owner.equals(sessionId)) sessionService.assertOwned(owner, uid);
+        if (!owner.equals(sessionId)){ sessionService.assertOwned(owner, uid); }
         if ("sandbox".equals(side)) {
             return killVo(sandboxProcService.kill(sessionId, uid, tag));
         }
-        if (!"local".equals(side)) throw new IllegalArgumentException("未知的进程来源");
+        if (!"local".equals(side)){ throw new IllegalArgumentException("未知的进程来源"); }
 
         boolean responded = false;
         for (String executorId : killTargets(session, uid)) {
-            if (!belongs(uid, executorId) || !executorRegistry.online(executorId)) continue;
+            if (!belongs(uid, executorId) || !executorRegistry.online(executorId)){ continue; }
             ExecutorRegistry.Result r = executorRegistry.call(executorId, "killProc",
                     Map.of("tag", tag), LOCAL_CALL_TIMEOUT_MS);
             if (r.ok()) {
                 responded = true;
-                if (Boolean.TRUE.equals(r.data().get("found"))) return killVo(r.data());
+                if (Boolean.TRUE.equals(r.data().get("found"))){ return killVo(r.data()); }
                 continue;   // 这台设备上没登记过这棵：换下一台（设备迁移后仍能停）
             }
             if ("E_UNSUPPORTED".equals(r.code())) {
                 throw new IllegalStateException("本机执行器版本过旧，请升级并重启执行器后再试");
             }
-            if ("E_EXECUTOR_OFFLINE".equals(r.code()) || "E_TIMEOUT".equals(r.code())) continue;
+            if ("E_EXECUTOR_OFFLINE".equals(r.code()) || "E_TIMEOUT".equals(r.code())){ continue; }
             throw new IllegalStateException(r.message() == null ? "停止本机进程失败" : r.message());
         }
         // 一台能问的设备都没有：这不是「它自己退了」，而是命令没发出去
-        if (!responded) throw new IllegalStateException("本机执行器不在线，停止命令没有发出去");
+        if (!responded){ throw new IllegalStateException("本机执行器不在线，停止命令没有发出去"); }
         return new SessionProcKillVo(false, 0, 0);
     }
 
@@ -174,9 +174,9 @@ public class SessionProcService {
             Object raw = r.get("procs");
             if (raw instanceof List<?> list) {
                 for (Object o : list) {
-                    if (!(o instanceof Map<?, ?> m) || !Boolean.TRUE.equals(m.get("own"))) continue;
+                    if (!(o instanceof Map<?, ?> m) || !Boolean.TRUE.equals(m.get("own"))){ continue; }
                     Object tag = m.get("tag");
-                    if (tag == null) continue;
+                    if (tag == null){ continue; }
                     Map<String, Object> one = sandboxProcService.kill(sessionId, uid, String.valueOf(tag));
                     killed += num(one.get("killed"));
                     remaining += num(one.get("remaining"));
@@ -186,22 +186,22 @@ public class SessionProcService {
         } else if ("local".equals(side)) {
             boolean responded = false;
             for (String executorId : killTargets(session, uid)) {
-                if (!belongs(uid, executorId) || !executorRegistry.online(executorId)) continue;
+                if (!belongs(uid, executorId) || !executorRegistry.online(executorId)){ continue; }
                 ExecutorRegistry.Result r = executorRegistry.call(executorId, "killSession",
                         Map.of("sessionId", sessionId), LOCAL_CALL_TIMEOUT_MS);
                 if (!r.ok()) {
                     if ("E_UNSUPPORTED".equals(r.code())) {
                         throw new IllegalStateException("本机执行器版本过旧，请升级并重启执行器后再试");
                     }
-                    if ("E_EXECUTOR_OFFLINE".equals(r.code()) || "E_TIMEOUT".equals(r.code())) continue;
+                    if ("E_EXECUTOR_OFFLINE".equals(r.code()) || "E_TIMEOUT".equals(r.code())){ continue; }
                     throw new IllegalStateException(r.message() == null ? "停止本机进程失败" : r.message());
                 }
                 responded = true;
-                if (Boolean.TRUE.equals(r.data().get("found"))) found = true;
+                if (Boolean.TRUE.equals(r.data().get("found"))){ found = true; }
                 killed += num(r.data().get("killed"));
                 remaining += num(r.data().get("remaining"));
             }
-            if (!responded) throw new IllegalStateException("本机执行器不在线，停止命令没有发出去");
+            if (!responded){ throw new IllegalStateException("本机执行器不在线，停止命令没有发出去"); }
         } else {
             throw new IllegalArgumentException("未知的进程来源");
         }
@@ -218,7 +218,7 @@ public class SessionProcService {
         side.put("available", false);
         side.put("reason", null);
         side.put("message", null);
-        if (!applicable) return;
+        if (!applicable){ return; }
         if (candidates.isEmpty()) {
             side.put("reason", "executor-offline");
             side.put("message", "本机执行器不在线，本机起的进程暂时看不到");
@@ -226,8 +226,8 @@ public class SessionProcService {
         }
         boolean anyOnline = false;
         for (String executorId : candidates) {
-            if (!belongs(uid, executorId)) continue;
-            if (!executorRegistry.online(executorId)) continue;
+            if (!belongs(uid, executorId)){ continue; }
+            if (!executorRegistry.online(executorId)){ continue; }
             anyOnline = true;
             ExecutorRegistry.Result r = executorRegistry.call(executorId, "procs",
                     Map.of("sessionIds", List.of(sessionId)), LOCAL_CALL_TIMEOUT_MS);
@@ -236,7 +236,7 @@ public class SessionProcService {
                 Object raw = r.data().get("procs");
                 if (raw instanceof List<?> list) {
                     for (Object o : list) {
-                        if (!(o instanceof Map<?, ?> m)) continue;
+                        if (!(o instanceof Map<?, ?> m)){ continue; }
                         Map<String, Object> item = new LinkedHashMap<>();
                         m.forEach((k, v) -> item.put(String.valueOf(k), v));
                         item.put("side", "local");
@@ -271,16 +271,16 @@ public class SessionProcService {
         side.put("available", false);
         side.put("reason", null);
         side.put("message", null);
-        if (!configService.getBoolean("tool.sandbox.enabled")) return;
+        if (!configService.getBoolean("tool.sandbox.enabled")){ return; }
         side.put("applicable", true);
         try {
             Map<String, Object> r = sandboxProcService.list(sessionId, uid);
-            if (!Boolean.TRUE.equals(r.get("available"))) return;   // 沙盒没在跑：正常，不是失败
+            if (!Boolean.TRUE.equals(r.get("available"))){ return; }// 沙盒没在跑：正常，不是失败// 沙盒没在跑：正常，不是失败
             side.put("available", true);
             Object raw = r.get("procs");
             if (raw instanceof List<?> list) {
                 for (Object o : list) {
-                    if (!(o instanceof Map<?, ?> m)) continue;
+                    if (!(o instanceof Map<?, ?> m)){ continue; }
                     Map<String, Object> item = new LinkedHashMap<>();
                     m.forEach((k, v) -> item.put(String.valueOf(k), v));
                     item.put("side", "sandbox");
@@ -302,7 +302,7 @@ public class SessionProcService {
      */
     private List<String> localExecutors(Session session, String uid) {
         Project boundProject = projectService.projectOfSession(session.getId());
-        if (boundProject != null && projectService.isSshAlias(boundProject)) return List.of();
+        if (boundProject != null && projectService.isSshAlias(boundProject)){ return List.of(); }
         String bound = boundExecutor(session);
         if (bound != null) {
             return executorRegistry.online(bound) ? List.of(bound) : List.of();
@@ -313,14 +313,14 @@ public class SessionProcService {
     /** 停止动作要能区分「不在线」与「没登记过」：这里把绑定的那台留着，离线由调用方如实报。 */
     private List<String> killTargets(Session session, String uid) {
         Project boundProject = projectService.projectOfSession(session.getId());
-        if (boundProject != null && projectService.isSshAlias(boundProject)) return List.of();
+        if (boundProject != null && projectService.isSshAlias(boundProject)){ return List.of(); }
         String bound = boundExecutor(session);
-        if (bound != null) return belongs(uid, bound) ? List.of(bound) : List.of();
+        if (bound != null){ return belongs(uid, bound) ? List.of(bound) : List.of(); }
         return onlineExecutors(uid);
     }
 
     private String boundExecutor(Session session) {
-        if (session == null) return null;
+        if (session == null){ return null; }
         Project project = projectService.projectOfSession(session.getId());
         if (project != null && !Project.SELECTION_IMPLICIT.equals(project.getSelectionStatus())) {
             String ex = project.getExecutorId();
@@ -334,9 +334,9 @@ public class SessionProcService {
         List<String> out = new ArrayList<>();
         for (Map<String, Object> row : executorService.list(uid)) {
             Object id = row.get("id");
-            if (id == null) continue;
+            if (id == null){ continue; }
             String executorId = String.valueOf(id);
-            if (executorRegistry.online(executorId)) out.add(executorId);
+            if (executorRegistry.online(executorId)){ out.add(executorId); }
         }
         return out;
     }
@@ -350,10 +350,10 @@ public class SessionProcService {
     }
 
     private static void mergeCounts(Map<String, Integer> into, Object raw) {
-        if (!(raw instanceof Map<?, ?> m)) return;
+        if (!(raw instanceof Map<?, ?> m)){ return; }
         for (Map.Entry<?, ?> e : m.entrySet()) {
             int n = num(e.getValue());
-            if (n <= 0) continue;
+            if (n <= 0){ continue; }
             into.merge(String.valueOf(e.getKey()), n, Integer::sum);
         }
     }

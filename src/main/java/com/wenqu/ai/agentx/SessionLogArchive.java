@@ -72,9 +72,9 @@ public class SessionLogArchive {
     /** 归档根目录：显式配置优先，否则落框架状态目录旁的 {@code session-archive/}。 */
     public Path root() {
         String dir = configService.get("chat.sessionLogArchive.dir");
-        if (dir != null && !dir.isBlank()) return Path.of(dir.trim()).toAbsolutePath().normalize();
+        if (dir != null && !dir.isBlank()){ return Path.of(dir.trim()).toAbsolutePath().normalize(); }
         String state = configService.get("chat.agentscopeStateDir");
-        if (state == null || state.isBlank()) state = "user-data/agentscope";
+        if (state == null || state.isBlank()){ state = "user-data/agentscope"; }
         return Path.of(state.trim()).toAbsolutePath().normalize().resolve("session-archive");
     }
 
@@ -94,22 +94,22 @@ public class SessionLogArchive {
     public int cleanupExpired() {
         int days = configService.getInt("cleanup.assetRetentionDays",
                 ConfigDefaults.CLEANUP_ASSET_RETENTION_DAYS);
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         Path root = root();
-        if (!Files.isDirectory(root)) return 0;
+        if (!Files.isDirectory(root)){ return 0; }
         long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days);
         int deleted = 0;
         try (Stream<Path> users = Files.list(root)) {
             for (Path user : users.filter(Files::isDirectory).toList()) {
                 try (Stream<Path> files = Files.list(user)) {
                     for (Path f : files.filter(p -> p.getFileName().toString().endsWith(".jsonl")).toList()) {
-                        if (Files.getLastModifiedTime(f).toMillis() >= cutoff) continue;
+                        if (Files.getLastModifiedTime(f).toMillis() >= cutoff){ continue; }
                         Files.deleteIfExists(f);
                         deleted++;
                     }
                 }
                 try (Stream<Path> left = Files.list(user)) {
-                    if (left.findAny().isEmpty()) Files.deleteIfExists(user);
+                    if (left.findAny().isEmpty()){ Files.deleteIfExists(user); }
                 }
             }
         } catch (IOException e) {
@@ -131,9 +131,9 @@ public class SessionLogArchive {
 
     /** 读一份归档最后一行的 seq（没有文件返回 -1）：只读尾部 8KB，不整份进内存。 */
     static long tailSeq(Path file) throws IOException {
-        if (!Files.isRegularFile(file)) return -1L;
+        if (!Files.isRegularFile(file)){ return -1L; }
         long size = Files.size(file);
-        if (size == 0) return -1L;
+        if (size == 0){ return -1L; }
         long from = Math.max(0L, size - 8192L);
         byte[] buf = new byte[(int) (size - from)];
         try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r")) {
@@ -143,10 +143,10 @@ public class SessionLogArchive {
         String[] lines = new String(buf, StandardCharsets.UTF_8).split("\n");
         for (int i = lines.length - 1; i >= 0; i--) {
             String l = lines[i].trim();
-            if (l.isEmpty()) continue;
+            if (l.isEmpty()){ continue; }
             try {
                 Long seq = JSON.parseObject(l).getLong("seq");
-                if (seq != null) return seq;
+                if (seq != null){ return seq; }
             } catch (Exception ignored) {
                 // 最后一行可能是崩溃时写了一半的：往前找一条完整的
             }
@@ -189,8 +189,8 @@ public class SessionLogArchive {
                     // 只有事后翻归档排障的人才看得见，正是要防的那种坏法。
                     // 框架的至少一次投递可能在游标没推进时重投 seq 1，代价是归档里多一行同样的
                     // baseline，比漏掉一整代轻。
-                    if (event.seq() == 1L) lastSeq = 0L;
-                    if (event.seq() <= lastSeq) return;
+                    if (event.seq() == 1L){ lastSeq = 0L; }
+                    if (event.seq() <= lastSeq){ return; }
                     Files.createDirectories(file.getParent());
                     Files.writeString(file, line(event) + "\n", StandardCharsets.UTF_8,
                             StandardOpenOption.CREATE, StandardOpenOption.APPEND);

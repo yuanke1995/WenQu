@@ -21,7 +21,7 @@ public class UserStoppedGuard implements ToolGuard {
 
     @Override
     public Denial deny(ToolInvocation inv, ToolTurnContext turn) {
-        if (!turn.userStopped()) return null;
+        if (!turn.userStopped()){ return null; }
         return new Denial("{\"error\":\"本轮已被用户停止，不再执行任何工具。\"}", "本轮已被用户停止");
     }
 }

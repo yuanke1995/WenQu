@@ -92,27 +92,27 @@ public class KeywordExtractor {
     }
 
     private MainSub extractMainSub(String query) {
-        if (query == null || query.isBlank()) return new MainSub(Set.of(), Set.of());
+        if (query == null || query.isBlank()){ return new MainSub(Set.of(), Set.of()); }
         LinkedHashSet<String> mainTerms = new LinkedHashSet<>();
         LinkedHashSet<String> subTerms = new LinkedHashSet<>();
         for (SegToken token : segmenter.process(query, JiebaSegmenter.SegMode.SEARCH)) {
             String t = token.word.trim();
-            if (t.length() < 2) continue;               // 单字无检索价值
-            if (STOP_WORDS.contains(t)) continue;
+            if (t.length() < 2){ continue; }// 单字无检索价值// 单字无检索价值
+            if (STOP_WORDS.contains(t)){ continue; }
             mainTerms.add(t);
             // 补充子词元（提高"换说法/子串"场景召回，LIKE 全词匹配不到子内容）
             if (isPureChinese(t) && t.length() >= 3) {
                 // 纯中文长词：2-gram 子词元（"表单""创建"等有效词）
                 for (int i = 0; i < t.length() - 1; i++) {
                     String g = t.substring(i, i + 2);
-                    if (STOP_CHARS.contains(g.charAt(0)) || STOP_CHARS.contains(g.charAt(1))) continue;
+                    if (STOP_CHARS.contains(g.charAt(0)) || STOP_CHARS.contains(g.charAt(1))){ continue; }
                     subTerms.add(g);
                 }
             } else if (t.length() >= 6) {
                 // 中英混合长词：4 字滑窗子词元（拆出"核心优势"这类子串）
                 for (int i = 0; i <= t.length() - 4; i++) {
                     String g = t.substring(i, i + 4);
-                    if (STOP_CHARS.contains(g.charAt(0)) || STOP_CHARS.contains(g.charAt(1))) continue;
+                    if (STOP_CHARS.contains(g.charAt(0)) || STOP_CHARS.contains(g.charAt(1))){ continue; }
                     subTerms.add(g);
                 }
             }
@@ -123,7 +123,7 @@ public class KeywordExtractor {
     private boolean isPureChinese(String s) {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (!(c >= 0x4E00 && c <= 0x9FFF)) return false;
+            if (!(c >= 0x4E00 && c <= 0x9FFF)){ return false; }
         }
         return true;
     }

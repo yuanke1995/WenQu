@@ -36,11 +36,11 @@ public final class ResourceRefs {
 
     /** refs 为 null = 未指定具体项（不是「指定了零个」）；空集合是用户显式选了「不使用」 */
     public static Scope resolve(Set<String> refs, String uid) {
-        if (refs == null) return new Scope(null, List.of());
+        if (refs == null){ return new Scope(null, List.of()); }
         Set<String> names = new LinkedHashSet<>();
         List<String> notMine = new ArrayList<>();
         for (String r : refs) {
-            if (r == null) continue;
+            if (r == null){ continue; }
             int slash = r.indexOf('/');
             if (slash < 0) {
                 names.add(r);            // 裸名：内置技能 / 存量配置
@@ -48,9 +48,9 @@ public final class ResourceRefs {
             }
             String owner = r.substring(0, slash).trim();
             String name = r.substring(slash + 1).trim();
-            if (name.isEmpty()) continue;
-            if (owner.isEmpty() || owner.equals(uid)) names.add(name);
-            else notMine.add(name);      // 别人的个人资产：不可用
+            if (name.isEmpty()){ continue; }
+            if (owner.isEmpty() || owner.equals(uid)){ names.add(name); }
+            else { notMine.add(name); } // 别人的个人资产：不可用
         }
         return new Scope(names, notMine);
     }

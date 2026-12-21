@@ -100,7 +100,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
 
     private static String trimTrailing(String p) {
         String s = p == null ? "" : p.replace('\\', '/');
-        while (s.length() > 1 && s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        while (s.length() > 1 && s.endsWith("/")){ s = s.substring(0, s.length() - 1); }
         return s;
     }
 
@@ -112,13 +112,13 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
     String resolve(String path) {
         String p = path == null ? "" : path.trim().replace('\\', '/');
         String primary = trimTrailing(primaryPath);
-        if (p.isEmpty() || ".".equals(p)) return primary;
-        if (p.startsWith("/") || p.matches("^[A-Za-z]:/.*")) return p;
+        if (p.isEmpty() || ".".equals(p)){ return primary; }
+        if (p.startsWith("/") || p.matches("^[A-Za-z]:/.*")){ return p; }
         for (Root r : roots) {
-            if (r.alias() == null || r.alias().isBlank()) continue;
+            if (r.alias() == null || r.alias().isBlank()){ continue; }
             String a = r.alias();
-            if (p.equals(a)) return trimTrailing(r.path());
-            if (p.startsWith(a + "/")) return trimTrailing(r.path()) + "/" + p.substring(a.length() + 1);
+            if (p.equals(a)){ return trimTrailing(r.path()); }
+            if (p.startsWith(a + "/")){ return trimTrailing(r.path()) + "/" + p.substring(a.length() + 1); }
         }
         return primary + "/" + p;
     }
@@ -136,13 +136,13 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         out.put("roots", rs);
         out.put("policy", unrestricted ? "danger-full-access" : "workspace-write");
         // 后台进程归属：命令起出来的进程要能落回这条会话（执行器按它登记进程组）。
-        if (sessionId != null && !sessionId.isBlank()) out.put("sessionId", sessionId);
-        if (uid != null && !uid.isBlank()) out.put("uid", uid);
+        if (sessionId != null && !sessionId.isBlank()){ out.put("sessionId", sessionId); }
+        if (uid != null && !uid.isBlank()){ out.put("uid", uid); }
         // 每轮文件改动：变更型调用带上当前轮身份，执行器据此在改动前抓一份原文（内容不出那台电脑）。
         // 读类调用带不带都行——执行器只在写类操作上读它。
         if (turnIdSupplier != null) {
             String turnId = turnIdSupplier.get();
-            if (turnId != null && !turnId.isBlank()) out.put("turnId", turnId);
+            if (turnId != null && !turnId.isBlank()){ out.put("turnId", turnId); }
         }
         return out;
     }
@@ -192,7 +192,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         args.put("offset", offset);
         args.put("limit", limit);
         ExecutorRegistry.Result r = call("read", args, DEFAULT_TIMEOUT_MS);
-        if (!r.ok()) return ReadResult.fail(errorText(r));
+        if (!r.ok()){ return ReadResult.fail(errorText(r)); }
         String content = r.data().get("content") == null ? "" : String.valueOf(r.data().get("content"));
         String encoding = r.data().get("encoding") == null ? "utf-8" : String.valueOf(r.data().get("encoding"));
         return ReadResult.success(new FileData(content, encoding));
@@ -212,7 +212,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", resolve(filePath));
         args.put("content", content == null ? "" : content);
-        if (expectedHash != null) args.put("expectedHash", expectedHash);
+        if (expectedHash != null){ args.put("expectedHash", expectedHash); }
         ExecutorRegistry.Result r = call("write", args, DEFAULT_TIMEOUT_MS);
         return r.ok() ? WriteResult.ok(filePath) : WriteResult.fail("Failed to write file '" + filePath + "': " + errorText(r));
     }
@@ -224,7 +224,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
     @Override
     public List<FileUploadResponse> uploadFiles(RuntimeContext runtimeContext, List<Map.Entry<String, byte[]>> files) {
         List<FileUploadResponse> out = new ArrayList<>();
-        if (files == null) return out;
+        if (files == null){ return out; }
         for (Map.Entry<String, byte[]> f : files) {
             Map<String, Object> args = new LinkedHashMap<>();
             args.put("path", resolve(f.getKey()));
@@ -238,7 +238,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
     @Override
     public List<FileDownloadResponse> downloadFiles(RuntimeContext runtimeContext, List<String> paths) {
         List<FileDownloadResponse> out = new ArrayList<>();
-        if (paths == null) return out;
+        if (paths == null){ return out; }
         for (String path : paths) {
             Map<String, Object> args = new LinkedHashMap<>();
             args.put("path", resolve(path));
@@ -271,7 +271,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
             return EditResult.fail("Error: File '" + filePath + "' not found or unreadable");
         }
         String content = r.fileData() == null ? null : r.fileData().content();
-        if (content == null) return EditResult.fail("Error: File '" + filePath + "' is empty");
+        if (content == null){ return EditResult.fail("Error: File '" + filePath + "' is empty"); }
         int count = countOccurrences(content, oldString);
         if (count == 0) {
             String brief = oldString.length() > 120 ? oldString.substring(0, 120) + "…" : oldString;
@@ -297,7 +297,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
 
     private static int countOccurrences(String s, String needle) {
         int n = 0;
-        for (int i = s.indexOf(needle); i >= 0; i = s.indexOf(needle, i + needle.length())) n++;
+        for (int i = s.indexOf(needle); i >= 0; i = s.indexOf(needle, i + needle.length())){ n++; }
         return n;
     }
 
@@ -313,15 +313,16 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", resolve(path == null || path.isBlank() ? "" : path));
         args.put("pattern", pattern);
-        if (glob != null && !glob.isBlank()) args.put("glob", glob.startsWith("**/")
-                ? glob.substring(3) : glob);
+        if (glob != null && !glob.isBlank()) {
+            args.put("glob", glob.startsWith("**/") ? glob.substring(3) : glob);
+        }
         ExecutorRegistry.Result r = call("grep", args, DEFAULT_TIMEOUT_MS * 2);
-        if (!r.ok()) return GrepResult.fail(errorText(r));
+        if (!r.ok()){ return GrepResult.fail(errorText(r)); }
         List<GrepMatch> matches = new ArrayList<>();
         Object raw = r.data().get("matches");
         if (raw instanceof List<?> list) {
             for (Object item : list) {
-                if (!(item instanceof Map<?, ?> m)) continue;
+                if (!(item instanceof Map<?, ?> m)){ continue; }
                 matches.add(new GrepMatch(
                         String.valueOf(m.get("path")),
                         m.get("line") instanceof Number n ? n.intValue() : 0,
@@ -333,7 +334,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
 
     @Override
     public boolean exists(RuntimeContext runtimeContext, String path) {
-        if (path == null || path.isBlank()) return false;
+        if (path == null || path.isBlank()){ return false; }
         return call("stat", Map.of("path", resolve(path)), DEFAULT_TIMEOUT_MS).ok();
     }
 
@@ -343,7 +344,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", target);
         ExecutorRegistry.Result r = call("list", args, DEFAULT_TIMEOUT_MS);
-        if (!r.ok()) return LsResult.fail(errorText(r) + "（" + target + "）");
+        if (!r.ok()){ return LsResult.fail(errorText(r) + "（" + target + "）"); }
         return LsResult.success(toFileInfos(r.data().get("entries"), false));
     }
 
@@ -355,21 +356,21 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
         args.put("path", target);
         args.put("pattern", namePattern == null || namePattern.isBlank() ? "*" : namePattern);
         ExecutorRegistry.Result r = call("find", args, DEFAULT_TIMEOUT_MS * 2);
-        if (!r.ok()) return GlobResult.fail(errorText(r) + "（" + target + "）");
+        if (!r.ok()){ return GlobResult.fail(errorText(r) + "（" + target + "）"); }
         return GlobResult.success(toFileInfos(r.data().get("entries"), true));
     }
 
     @SuppressWarnings("unchecked")
     private static List<FileInfo> toFileInfos(Object raw, boolean filesOnly) {
         List<FileInfo> out = new ArrayList<>();
-        if (!(raw instanceof List<?> list)) return out;
+        if (!(raw instanceof List<?> list)){ return out; }
         for (Object item : list) {
-            if (!(item instanceof Map<?, ?> m)) continue;
+            if (!(item instanceof Map<?, ?> m)){ continue; }
             String path = m.get("path") == null ? "" : String.valueOf(m.get("path"));
             boolean isDir = Boolean.TRUE.equals(m.get("isDir")) || Boolean.TRUE.equals(m.get("isDirectory"));
-            if (path.isEmpty()) continue;
+            if (path.isEmpty()){ continue; }
             if (isDir) {
-                if (!filesOnly) out.add(FileInfo.ofDir(path, asLong(m.get("mtimeMs"))));
+                if (!filesOnly){ out.add(FileInfo.ofDir(path, asLong(m.get("mtimeMs")))); }
             } else {
                 out.add(FileInfo.ofFile(path, asLong(m.get("size")), asLong(m.get("mtimeMs"))));
             }

@@ -64,14 +64,14 @@ class FrameworkCompaction {
         String key = uidOf(userId) + "|" + sessionId;
         String req = instruction == null ? "" : instruction.trim();
         FrameworkSessions.Held h = heldLookup.apply(key);
-        if (h == null) return schedule(userId, sessionId, req);
+        if (h == null){ return schedule(userId, sessionId, req); }
         HarnessAgent agent = h.agent();
         RuntimeContext ctx = RuntimeContext.builder().userId(uidOf(userId)).sessionId(sessionId).build();
         try {
             AgentState state = agent.getDelegate().getAgentState(ctx);
-            if (state == null) return schedule(userId, sessionId, req);
+            if (state == null){ return schedule(userId, sessionId, req); }
             List<Msg> conversation = conversationOf(state);
-            if (conversation.isEmpty()) return CompactionViews.noneCompacted();
+            if (conversation.isEmpty()){ return CompactionViews.noneCompacted(); }
             int before = TokenCounterUtil.calculateToken(conversation);
             Optional<List<Msg>> opt = runCompactor(agent, ctx, conversation, req, sessionId);
             if (opt == null || opt.isEmpty()) {
@@ -103,7 +103,7 @@ class FrameworkCompaction {
     private static List<Msg> conversationOf(AgentState state) {
         List<Msg> conversation = new ArrayList<>();
         for (Msg m : state.contextMutable()) {
-            if (m.getRole() != null && "SYSTEM".equals(String.valueOf(m.getRole()))) continue;
+            if (m.getRole() != null && "SYSTEM".equals(String.valueOf(m.getRole()))){ continue; }
             conversation.add(m);
         }
         return conversation;
@@ -116,7 +116,7 @@ class FrameworkCompaction {
         MemoryFlushManager fm = new MemoryFlushManager(ws, agent.getModel());
         ConversationCompactor compactor = new ConversationCompactor(agent.getModel(), fm);
         CompactionConfig.Builder force = CompactionConfig.builder().triggerMessages(1);
-        if (!req.isEmpty()) force.summaryPrompt(CompactionViews.summaryPromptWith(req));
+        if (!req.isEmpty()){ force.summaryPrompt(CompactionViews.summaryPromptWith(req)); }
         return compactor
                 .compactIfNeeded(ctx, conversation, force.build(), agent.getName(), sessionId)
                 .block(Duration.ofSeconds(120));

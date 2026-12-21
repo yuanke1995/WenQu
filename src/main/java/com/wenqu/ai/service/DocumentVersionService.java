@@ -98,14 +98,14 @@ public class DocumentVersionService {
      */
     public void rollback(String docId, int version) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) throw new BizException("文档不存在");
-        if (doc.getStatus() != null && doc.getStatus() == 2) throw new BizException("文档解析中，暂不可回滚");
+        if (doc == null){ throw new BizException("文档不存在"); }
+        if (doc.getStatus() != null && doc.getStatus() == 2){ throw new BizException("文档解析中，暂不可回滚"); }
 
         com.wenqu.ai.model.AiDocumentVersion v = versionMapper.selectOne(
                 new LambdaQueryWrapper<com.wenqu.ai.model.AiDocumentVersion>()
                         .eq(com.wenqu.ai.model.AiDocumentVersion::getDocId, docId)
                         .eq(com.wenqu.ai.model.AiDocumentVersion::getVersion, version));
-        if (v == null) throw new BizException("目标版本不存在");
+        if (v == null){ throw new BizException("目标版本不存在"); }
 
         List<Map<String, Object>> snapshot = JSON.parseObject(v.getSnapshotJson(),
                 new com.alibaba.fastjson2.TypeReference<List<Map<String, Object>>>() {});
@@ -128,7 +128,7 @@ public class DocumentVersionService {
                     ? list.stream().map(String::valueOf).toList() : List.of();
 
             Knowledge k = new Knowledge();
-            if (oldId != null && !oldId.isBlank()) k.setId(oldId);
+            if (oldId != null && !oldId.isBlank()){ k.setId(oldId); }
             k.setDocId(docId);
             k.setTitle(title);
             k.setContent(content);
@@ -142,8 +142,8 @@ public class DocumentVersionService {
             metadata.put("docId", docId);
             metadata.put("title", title);
             metadata.put("knowledgeId", k.getId());
-            if (titlePath != null && !titlePath.isBlank()) metadata.put("titlePath", titlePath);
-            if (k.getImages() != null) metadata.put("images", k.getImages());
+            if (titlePath != null && !titlePath.isBlank()){ metadata.put("titlePath", titlePath); }
+            if (k.getImages() != null){ metadata.put("images", k.getImages()); }
             documentAclTags.putKbId(metadata, docId);
             aiDocs.add(new org.springframework.ai.document.Document(k.getId(),
                     DocumentTextUtils.buildEmbedText(title, titlePath, content, null), metadata));

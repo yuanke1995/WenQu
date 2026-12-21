@@ -235,7 +235,7 @@ public class MinerUOcrEngine implements OcrEngine {
             ZipEntry entry;
             List<String> seen = new ArrayList<>();
             while ((entry = zis.getNextEntry()) != null) {
-                if (entry.isDirectory()) continue;
+                if (entry.isDirectory()){ continue; }
                 String name = entry.getName();
                 if (name.toLowerCase().endsWith(".md")) {
                     return new String(zis.readAllBytes(), StandardCharsets.UTF_8);
@@ -249,11 +249,11 @@ public class MinerUOcrEngine implements OcrEngine {
     }
 
     static String abbreviateDetail(byte[] body) {
-        if (body == null || body.length == 0) return "";
+        if (body == null || body.length == 0){ return ""; }
         try {
             JSONObject err = JSON.parseObject(new String(body, StandardCharsets.UTF_8));
             Object detail = err.get("detail");
-            if (detail != null) return abbreviate(String.valueOf(detail));
+            if (detail != null){ return abbreviate(String.valueOf(detail)); }
         } catch (Exception ignored) {
             // 非 JSON 响应体，走原文截断
         }
@@ -261,7 +261,7 @@ public class MinerUOcrEngine implements OcrEngine {
     }
 
     static String abbreviate(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() <= 200 ? t : t.substring(0, 200) + "…";
     }

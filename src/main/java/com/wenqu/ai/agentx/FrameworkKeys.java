@@ -15,7 +15,7 @@ final class FrameworkKeys {
 
     /** bindingKey → 短指纹（SHA-256 前 12 位十六进制）；空值返回 {@code "-"}。 */
     static String bindingFingerprint(String bindingKey) {
-        if (bindingKey == null || bindingKey.isEmpty()) return "-";
+        if (bindingKey == null || bindingKey.isEmpty()){ return "-"; }
         // 摘要口径统一走 Hashes（输出与原先的「前 12 位十六进制」逐字一致）：
         // 内联版在 NoSuchAlgorithmException 时降级成 Integer.toHexString(hashCode())，
         // 那会让「到底换没换绑」的排障结论静默失效（碰撞概率 2^-128 → 2^-32）。

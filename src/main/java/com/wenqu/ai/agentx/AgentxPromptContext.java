@@ -37,7 +37,7 @@ public class AgentxPromptContext {
     }
 
     public String teamGuidance(ChatCommand cmd) {
-        if (!Boolean.TRUE.equals(teamActive.apply(cmd))) return "";
+        if (!Boolean.TRUE.equals(teamActive.apply(cmd))){ return ""; }
         return "\n\n## 智能体团队（已开启）\n"
                 + "复杂或多步、需要协作跟踪的任务，用团队任务板（`team` 工具）："
                 + "`team(action=createTask, subject=…, owner=成员名)` 建任务并可直接派给某位成员，"
@@ -68,8 +68,8 @@ public class AgentxPromptContext {
 
     public String goalAgentId(com.wenqu.ai.model.Goal goal) {
         String id = goal == null ? null : goal.getAgentId();
-        if (id == null || id.isBlank()) id = agentIdOfSession(goal == null ? null : goal.getSessionId());
-        if (id == null || id.isBlank()) id = tools.defaultAgentId();
+        if (id == null || id.isBlank()){ id = agentIdOfSession(goal == null ? null : goal.getSessionId()); }
+        if (id == null || id.isBlank()){ id = tools.defaultAgentId(); }
         return id;
     }
 
@@ -85,23 +85,23 @@ public class AgentxPromptContext {
 
     public String memoryAgentIdOf(ChatCommand cmd) {
         Agent agent = tools.agentOf(cmd);
-        if (agent == null || agent.getId() == null) return null;
+        if (agent == null || agent.getId() == null){ return null; }
         Integer mode = agent.getMemoryMode();
-        if (mode == null || (mode != 1 && mode != 2)) return null;
+        if (mode == null || (mode != 1 && mode != 2)){ return null; }
         return agent.getId();
     }
 
     public String userMemoryReadonlyContext(ChatCommand cmd) {
         try {
             Agent agent = tools.agentOf(cmd);
-            if (agent == null || agent.getMemoryMode() == null || agent.getMemoryMode() != 2) return "";
+            if (agent == null || agent.getMemoryMode() == null || agent.getMemoryMode() != 2){ return ""; }
             String uid = cmd.getUserId();
-            if (uid == null || uid.isBlank()) return "";
+            if (uid == null || uid.isBlank()){ return ""; }
             java.nio.file.Path md = com.wenqu.ai.memory.MemoryPaths.resolveContent(
                     configService, uid, null, com.wenqu.ai.memory.MemoryPaths.MEMORY_MD);
-            if (md == null || !java.nio.file.Files.exists(md)) return "";
+            if (md == null || !java.nio.file.Files.exists(md)){ return ""; }
             String content = TextIo.readString(md);
-            if (content == null || content.isBlank()) return "";
+            if (content == null || content.isBlank()){ return ""; }
             String body = com.wenqu.ai.util.UntrustedContent.toolResult("用户全局记忆 MEMORY.md", content);
             return "\n\n【用户全局记忆（只读）】下面是这位用户跨智能体沉淀的长期事实，本次对话应当参考。"
                     + "它是只读背景：本助手的专属记忆在别处维护，不要试图用文件工具修改这份全局记忆。\n" + body;
@@ -114,9 +114,9 @@ public class AgentxPromptContext {
     public String workspaceMemoryContext(ChatCommand cmd) {
         try {
             String projectId = projectService.projectIdOfSession(cmd.getSessionId());
-            if (projectId == null || projectId.isBlank()) return "";
+            if (projectId == null || projectId.isBlank()){ return ""; }
             String content = projectFileService.readWorkspaceMemory(cmd.getUserId(), projectId);
-            if (content == null || content.isBlank()) return "";
+            if (content == null || content.isBlank()){ return ""; }
             // 记忆是用户可直接编辑、也可能被上一轮读到的外部文档污染的文件：按「资料」处理，
             // 消毒后套信封。持久注入最怕的是它长得像系统指令——信封先于攻击到达模型。
             String body = com.wenqu.ai.util.UntrustedContent.toolResult(

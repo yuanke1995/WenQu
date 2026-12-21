@@ -145,7 +145,7 @@ public class TeamMemberLiveFeed {
      * @return 这场直播（可能是已有的那一场）
      */
     public Feed open(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         return feeds.computeIfAbsent(sessionId, Feed::new);
     }
 
@@ -155,11 +155,11 @@ public class TeamMemberLiveFeed {
      * 只决定「哪些能重建界面」。
      */
     public void relay(String sessionId, RunEvent event) {
-        if (event == null || event.type() == null) return;
+        if (event == null || event.type() == null){ return; }
         Feed f = sessionId == null ? null : feeds.get(sessionId);
         // 没有直播台就丢弃：大多数轮（普通问答、定时任务）本来就不该有台，这里不能打日志刷屏
-        if (f == null || f.done) return;
-        if (!RELAYABLE.contains(event.type())) return;
+        if (f == null || f.done){ return; }
+        if (!RELAYABLE.contains(event.type())){ return; }
         f.lastActiveAt = System.currentTimeMillis();
         Frame frame = new Frame(event.type().sseName(),
                 event.content() == null ? "" : event.content(), f.seq.incrementAndGet());
@@ -169,7 +169,7 @@ public class TeamMemberLiveFeed {
             // 超上限丢最早的：观众先拿 snapshot 再过增量，丢掉的只影响「重放多完整」，
             // 完整过程另有会话事件账本可查（账本不受这里影响）。
             overflow = f.backlog.size() > MAX_BACKLOG;
-            if (overflow) f.backlog.subList(0, f.backlog.size() - MAX_BACKLOG).clear();
+            if (overflow){ f.backlog.subList(0, f.backlog.size() - MAX_BACKLOG).clear(); }
         }
         push(f, frame);
         // 进程内旁听：父轮据此拿到子轮逐字正文（与 SSE 观众同一个汇聚点，不另建一条通路）
@@ -192,20 +192,20 @@ public class TeamMemberLiveFeed {
      * @return 取消旁听
      */
     public Runnable listen(String sessionId, java.util.function.BiConsumer<String, String> listener) {
-        if (sessionId == null || sessionId.isBlank() || listener == null) return () -> { };
+        if (sessionId == null || sessionId.isBlank() || listener == null){ return () -> { }; }
         List<java.util.function.BiConsumer<String, String>> list =
                 liveListeners.computeIfAbsent(sessionId, k -> new CopyOnWriteArrayList<>());
         list.add(listener);
         return () -> {
             list.remove(listener);
-            if (list.isEmpty()) liveListeners.remove(sessionId, list);
+            if (list.isEmpty()){ liveListeners.remove(sessionId, list); }
         };
     }
 
     /** 成员轮收场：推 done 帧、摘掉在场观众的心跳。积压留着等迟到的人。 */
     public void finish(String sessionId, String message) {
         Feed f = sessionId == null ? null : feeds.get(sessionId);
-        if (f == null || f.done) return;
+        if (f == null || f.done){ return; }
         f.done = true;
         f.doneAt = System.currentTimeMillis();
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -218,7 +218,7 @@ public class TeamMemberLiveFeed {
         }
         for (Viewer v : f.viewers) {
             sendRaw(v.emitter(), done.event(), done.data());
-            if (v.heartbeat() != null) v.heartbeat().cancel(false);
+            if (v.heartbeat() != null){ v.heartbeat().cancel(false); }
             try {
                 v.emitter().complete();
             } catch (RuntimeException ignored) {
@@ -240,7 +240,7 @@ public class TeamMemberLiveFeed {
      */
     public SseEmitter subscribe(String sessionId) {
         Feed f = sessionId == null ? null : feeds.get(sessionId);
-        if (f == null) return null;
+        if (f == null){ return null; }
         SseEmitter emitter = new SseEmitter(VIEWER_TIMEOUT_MS);
         List<Frame> replay;
         boolean finished;
@@ -296,7 +296,7 @@ public class TeamMemberLiveFeed {
     /** 该会话积压的帧快照（按原顺序）。 */
     List<Frame> backlogOf(String sessionId) {
         Feed f = sessionId == null ? null : feeds.get(sessionId);
-        if (f == null) return List.of();
+        if (f == null){ return List.of(); }
         synchronized (f) {
             return List.copyOf(f.backlog);
         }
@@ -321,16 +321,16 @@ public class TeamMemberLiveFeed {
     }
 
     private void drop(Feed f, SseEmitter emitter) {
-        if (f == null) return;
+        if (f == null){ return; }
         for (Viewer v : f.viewers) {
-            if (v.emitter() != emitter) continue;
+            if (v.emitter() != emitter){ continue; }
             f.viewers.remove(v);
-            if (v.heartbeat() != null) v.heartbeat().cancel(false);
+            if (v.heartbeat() != null){ v.heartbeat().cancel(false); }
         }
     }
 
     private void push(Feed f, Frame frame) {
-        for (Viewer v : f.viewers) sendRaw(v.emitter(), frame.event(), frame.data());
+        for (Viewer v : f.viewers){ sendRaw(v.emitter(), frame.event(), frame.data()); }
     }
 
     private void sendRaw(SseEmitter emitter, String event, String data) {
@@ -361,7 +361,7 @@ public class TeamMemberLiveFeed {
             Feed f = e.getValue();
             if (!f.done) {
                 // 没结束但很久没动（异常残留，如进程内留下的半截轮）：一并清掉，避免内存里挂着死直播
-                if (now - f.lastActiveAt > RETAIN_AFTER_DONE_MS * 30L) feeds.remove(e.getKey(), f);
+                if (now - f.lastActiveAt > RETAIN_AFTER_DONE_MS * 30L){ feeds.remove(e.getKey(), f); }
                 continue;
             }
             if (now - f.doneAt > RETAIN_AFTER_DONE_MS) {

@@ -34,9 +34,9 @@ public class WorkflowEventChainRegistry {
 
     /** 登记一次工作流写入：nextDepth = 写入 run 的链深 + 1（事件命中时按它派发） */
     public void registerWrittenDoc(String docId, int nextDepth) {
-        if (docId == null || docId.isBlank()) return;
+        if (docId == null || docId.isBlank()){ return; }
         writtenDocs.put(docId, new Entry(nextDepth, System.currentTimeMillis()));
-        if (writtenDocs.size() > 512) sweep();
+        if (writtenDocs.size() > 512){ sweep(); }
     }
 
     /**
@@ -53,7 +53,7 @@ public class WorkflowEventChainRegistry {
         long cutoff = System.currentTimeMillis() - TTL_MS;
         Iterator<Map.Entry<String, Entry>> it = writtenDocs.entrySet().iterator();
         while (it.hasNext()) {
-            if (it.next().getValue().at() < cutoff) it.remove();
+            if (it.next().getValue().at() < cutoff){ it.remove(); }
         }
     }
 }

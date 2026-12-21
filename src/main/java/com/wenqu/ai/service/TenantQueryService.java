@@ -60,7 +60,7 @@ public class TenantQueryService {
             for (Map<String, Object> row : tenantMapper.memberCounts()) {
                 Object k = row.get("tenantId");
                 Object c = row.get("members");
-                if (k != null) counts.put(String.valueOf(k), c instanceof Number n ? n.longValue() : 0L);
+                if (k != null){ counts.put(String.valueOf(k), c instanceof Number n ? n.longValue() : 0L); }
             }
         } catch (Exception e) {
             log.warn("[TENANT] 成员数统计失败（清单照出，计数留空）: {}", e.toString());
@@ -74,7 +74,7 @@ public class TenantQueryService {
             for (Map<String, Object> row : statsMapper.tokensByTenantThisMonth()) {
                 Object k = row.get("tenantId");
                 Object v = row.get("tokens");
-                if (k != null) tokens.put(String.valueOf(k), v instanceof Number n ? n.longValue() : 0L);
+                if (k != null){ tokens.put(String.valueOf(k), v instanceof Number n ? n.longValue() : 0L); }
             }
         } catch (Exception e) {
             log.warn("[TENANT] 本月用量统计失败（清单照出，用量留空）: {}", e.toString());
@@ -117,7 +117,7 @@ public class TenantQueryService {
     /** 租户详情：注册信息 + 品牌 + 套餐 + 计数（平台视图，跨租户统计是显式平台动作） */
     public TenantDetailVo detail(String id) {
         Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
+        if (t == null){ throw new BizException("租户不存在：" + id); }
         UsageMetrics u = usageOf(id);
         String plan = TenantService.normalizePlan(t.getPlan());
         return new TenantDetailVo(
@@ -148,7 +148,7 @@ public class TenantQueryService {
     /** 租户维度用量（成员 / 知识库 / 文档 / 会话 / 本月 tokens / 最近活跃） */
     public TenantUsageVo usage(String id) {
         Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
+        if (t == null){ throw new BizException("租户不存在：" + id); }
         UsageMetrics u = usageOf(id);
         return new TenantUsageVo(
                 u.members(),

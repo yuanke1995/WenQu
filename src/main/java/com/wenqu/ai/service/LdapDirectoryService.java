@@ -77,7 +77,7 @@ public class LdapDirectoryService {
                 SearchResult r = rs.next();
                 Attributes attrs = r.getAttributes();
                 String uid = attr(attrs, c.uidAttr());
-                if (uid == null) continue; // 无账号属性（如纯联系人条目）跳过
+                if (uid == null){ continue; }// 无账号属性（如纯联系人条目）跳过// 无账号属性（如纯联系人条目）跳过
                 String externalId = r.getNameInNamespace(); // dn 作为外部唯一标识
                 String displayName = attr(attrs, c.nameAttr());
                 List<String> groups = resolveGroups(c, ctx, externalId, attrs);
@@ -107,7 +107,7 @@ public class LdapDirectoryService {
                 while (vals.hasMore()) {
                     String dn = String.valueOf(vals.next());
                     String name = cnOf(dn);
-                    if (name != null) out.add(name);
+                    if (name != null){ out.add(name); }
                 }
             }
         }
@@ -118,7 +118,7 @@ public class LdapDirectoryService {
                     "(" + c.groupMemberAttr() + "=" + escape(userDn) + ")", sc);
             while (rs.hasMore()) {
                 String name = attr(rs.next().getAttributes(), c.groupNameAttr());
-                if (name != null && !out.contains(name)) out.add(name);
+                if (name != null && !out.contains(name)){ out.add(name); }
             }
         }
         return out;
@@ -128,7 +128,7 @@ public class LdapDirectoryService {
 
     public LdapConfig config(IdentityProvider p) {
         String raw = p.getConfig();
-        if (raw == null || raw.isBlank()) throw new IllegalArgumentException("LDAP 认证源未配置");
+        if (raw == null || raw.isBlank()){ throw new IllegalArgumentException("LDAP 认证源未配置"); }
         raw = crypto.decrypt(raw);
         try {
             JsonNode n = new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw);
@@ -187,22 +187,22 @@ public class LdapDirectoryService {
 
     private static String[] returningAttrs(LdapConfig c) {
         List<String> l = new ArrayList<>(List.of(c.uidAttr(), c.nameAttr()));
-        if (c.memberOfAttr() != null) l.add(c.memberOfAttr());
+        if (c.memberOfAttr() != null){ l.add(c.memberOfAttr()); }
         return l.toArray(new String[0]);
     }
 
     private static String attr(Attributes attrs, String name) throws NamingException {
-        if (name == null || attrs.get(name) == null) return null;
+        if (name == null || attrs.get(name) == null){ return null; }
         String v = String.valueOf(attrs.get(name).get());
         return v == null || v.isBlank() ? null : v.trim();
     }
 
     /** dn → 最左 cn 段（memberOf 值是 dn，统一折算组名） */
     private static String cnOf(String dn) {
-        if (dn == null) return null;
+        if (dn == null){ return null; }
         for (String part : dn.split(",")) {
             String t = part.trim();
-            if (t.length() > 3 && (t.startsWith("cn=") || t.startsWith("CN="))) return t.substring(3);
+            if (t.length() > 3 && (t.startsWith("cn=") || t.startsWith("CN="))){ return t.substring(3); }
         }
         return null;
     }
@@ -214,7 +214,7 @@ public class LdapDirectoryService {
 
     private static String text(JsonNode n, String f) {
         JsonNode v = n.get(f);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         String s = v.asText("");
         return s.isBlank() ? null : s.trim();
     }
@@ -232,9 +232,11 @@ public class LdapDirectoryService {
     }
 
     private static void close(LdapContext ctx) {
-        if (ctx != null) try {
-            ctx.close();
-        } catch (NamingException ignored) {
+        if (ctx != null) {
+            try {
+                ctx.close();
+            } catch (NamingException ignored) {
+            }
         }
     }
 }

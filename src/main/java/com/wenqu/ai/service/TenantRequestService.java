@@ -247,7 +247,7 @@ public class TenantRequestService {
     private TenantRequest match(String id, String email) {
         String rid = trimTo(id, 50);
         String mail = trimTo(email, 160);
-        if (rid == null || mail == null) throw new BizException("要同时填申请编号与提交时的邮箱");
+        if (rid == null || mail == null){ throw new BizException("要同时填申请编号与提交时的邮箱"); }
         TenantRequest r = mapper.selectById(rid);
         if (r == null || !mail.equalsIgnoreCase(r.getContactEmail())) {
             throw new BizException("没有匹配的申请，请核对编号与邮箱");
@@ -367,7 +367,7 @@ public class TenantRequestService {
      */
     public TenantDeliverResultVo deliver(String id, boolean resetPassword) {
         TenantRequest r = mapper.selectById(id);
-        if (r == null) throw new BizException("申请单不存在");
+        if (r == null){ throw new BizException("申请单不存在"); }
         if (!"approved".equals(r.getStatus()) || r.getOpenedTenant() == null) {
             throw new BizException("这一单还未开通，不能交付凭据");
         }
@@ -402,7 +402,7 @@ public class TenantRequestService {
 
     private TenantRequest requirePending(String id) {
         TenantRequest r = mapper.selectById(id);
-        if (r == null) throw new BizException("申请单不存在");
+        if (r == null){ throw new BizException("申请单不存在"); }
         if (!"pending".equals(r.getStatus())) {
             throw new BizException("这一单已经处理过了（当前状态：" + statusLabel(r.getStatus()) + "），不重复处理");
         }
@@ -412,13 +412,13 @@ public class TenantRequestService {
     // ==================== 邮件 ====================
 
     private boolean deliverMail(TenantRequest r, String tenantId, String adminUid, String password) {
-        if (r.getContactEmail() == null || r.getContactEmail().isBlank()) return false;
+        if (r.getContactEmail() == null || r.getContactEmail().isBlank()){ return false; }
         return sendWorkspaceReady(r.getContactEmail(), r.getOrgName(), tenantId, adminUid, password);
     }
 
     /** 邀请式开通/自动开通共用：把工作区地址、管理员账号与初始口令发给客户 */
     public boolean sendWorkspaceReady(String email, String orgName, String tenantId, String adminUid, String password) {
-        if (email == null || email.isBlank()) return false;
+        if (email == null || email.isBlank()){ return false; }
         String subject = "工作区已开通：" + orgName;
         String body = "<p>你的独立工作区已经开通。</p>"
                 + "<table style=\"border-collapse:collapse;font-size:13px;line-height:2\">"
@@ -434,7 +434,7 @@ public class TenantRequestService {
     }
 
     private void sendAsync(String to, String subject, String html) {
-        if (to == null || to.isBlank()) return;
+        if (to == null || to.isBlank()){ return; }
         CompletableFuture.runAsync(() -> {
             try {
                 mailDispatch.sendTo(to, subject, html);
@@ -481,7 +481,7 @@ public class TenantRequestService {
 
     private String loginUrl(String tenantId) {
         String base = configService.get("notify.mail.webBaseUrl");
-        if (base == null || base.isBlank()) base = "";
+        if (base == null || base.isBlank()){ base = ""; }
         base = base.trim().replaceAll("/+$", "");
         return base + "/login" + (tenantId == null || tenantId.isBlank() ? "" : "?tenant=" + tenantId);
     }
@@ -489,17 +489,17 @@ public class TenantRequestService {
     // ==================== 自动开通 / SLA ====================
 
     private boolean autoApproveHit(String domain, String email) {
-        if (!configService.getBoolean(ConfigKeys.TENANT_AUTO_APPROVE_ENABLED, false)) return false;
+        if (!configService.getBoolean(ConfigKeys.TENANT_AUTO_APPROVE_ENABLED, false)){ return false; }
         String raw = configService.get("tenant.autoApprove.domains");
-        if (raw == null || raw.isBlank()) return false;
+        if (raw == null || raw.isBlank()){ return false; }
         String candidate = domain;
         if (candidate == null || candidate.isBlank()) {
             int at = email == null ? -1 : email.indexOf('@');
             candidate = at < 0 ? null : email.substring(at + 1).toLowerCase();
         }
-        if (candidate == null) return false;
+        if (candidate == null){ return false; }
         for (String d : raw.split(",")) {
-            if (d.trim().equalsIgnoreCase(candidate)) return true;
+            if (d.trim().equalsIgnoreCase(candidate)){ return true; }
         }
         return false;
     }
@@ -513,12 +513,12 @@ public class TenantRequestService {
                 int at = r.getContactEmail() == null ? -1 : r.getContactEmail().indexOf('@');
                 d = at < 0 ? null : r.getContactEmail().substring(at + 1);
             }
-            if (d != null) base = d.split("\\.")[0];
+            if (d != null){ base = d.split("\\.")[0]; }
         }
-        if (base == null || base.isBlank()) base = "tenant";
+        if (base == null || base.isBlank()){ base = "tenant"; }
         base = base.toLowerCase().replaceAll("[^a-z0-9_-]", "");
-        if (base.length() < 2) base = "tenant";
-        if (base.length() > 28) base = base.substring(0, 28);
+        if (base.length() < 2){ base = "tenant"; }
+        if (base.length() > 28){ base = base.substring(0, 28); }
         String candidate = base;
         for (int i = 2; i < 10 && tenantService.exists(candidate); i++) {
             candidate = base + "-" + i;
@@ -536,7 +536,7 @@ public class TenantRequestService {
                     .lt(TenantRequest::getCreateTime, now.minusHours(24))
                     .and(w -> w.isNull(TenantRequest::getRemindedAt)
                             .or().lt(TenantRequest::getRemindedAt, now.minusHours(24))));
-            if (rows == null || rows.isEmpty()) return;
+            if (rows == null || rows.isEmpty()){ return; }
             long oldest = rows.stream().map(TenantRequest::getCreateTime).filter(java.util.Objects::nonNull)
                     .mapToLong(t -> Duration.between(t, now).toHours()).max().orElse(0);
             notificationService.createForSuperadmins(Notification.TYPE_TENANT_REQUEST,
@@ -614,19 +614,19 @@ public class TenantRequestService {
     }
 
     private static String normalizeScale(String scale) {
-        if (scale == null || scale.isBlank()) return null;
+        if (scale == null || scale.isBlank()){ return null; }
         String s = scale.trim();
-        if (!SCALES.contains(s)) throw new BizException("团队规模只能选：" + String.join(" / ", SCALES));
+        if (!SCALES.contains(s)){ throw new BizException("团队规模只能选：" + String.join(" / ", SCALES)); }
         return s;
     }
 
     private static String normalizeDomain(String domain) {
-        if (domain == null || domain.isBlank()) return null;
+        if (domain == null || domain.isBlank()){ return null; }
         String d = domain.trim().toLowerCase()
                 .replaceFirst("^https?://", "")
                 .replaceFirst("^www\\.", "");
         int slash = d.indexOf('/');
-        if (slash >= 0) d = d.substring(0, slash);
+        if (slash >= 0){ d = d.substring(0, slash); }
         if (!DOMAIN.matcher(d).matches() || !d.contains(".")) {
             throw new BizException("域名格式不对，例如 company.com");
         }
@@ -635,16 +635,16 @@ public class TenantRequestService {
 
     /** 材料只接受本站上传通道产生的对象：name + path（/ai/images/tenant-materials/…）+ size，最多 5 份 */
     private static String normalizeMaterials(String materials) {
-        if (materials == null || materials.isBlank()) return null;
+        if (materials == null || materials.isBlank()){ return null; }
         try {
             JSONArray arr = JSON.parseArray(materials);
-            if (arr == null || arr.isEmpty()) return null;
-            if (arr.size() > 5) throw new BizException("最多上传 5 份材料");
+            if (arr == null || arr.isEmpty()){ return null; }
+            if (arr.size() > 5){ throw new BizException("最多上传 5 份材料"); }
             JSONArray out = new JSONArray();
             for (Object o : arr) {
-                if (!(o instanceof JSONObject src)) continue;
+                if (!(o instanceof JSONObject src)){ continue; }
                 String path = src.getString("path");
-                if (path == null || !path.startsWith("/ai/images/tenant-materials/")) continue;
+                if (path == null || !path.startsWith("/ai/images/tenant-materials/")){ continue; }
                 JSONObject one = new JSONObject();
                 one.put("name", trimTo(src.getString("name"), 120));
                 one.put("path", path);
@@ -662,7 +662,7 @@ public class TenantRequestService {
     /** 出参时按当前鉴权开关重新签名（入库的是纯路径，签名会过期） */
     private List<TenantMaterialVo> signedMaterials(String json) {
         List<TenantMaterialVo> out = new ArrayList<>();
-        if (json == null || json.isBlank()) return out;
+        if (json == null || json.isBlank()){ return out; }
         try {
             JSONArray arr = JSON.parseArray(json);
             for (Object o : arr) {
@@ -690,20 +690,20 @@ public class TenantRequestService {
 
     private static String require(String v, String msg, int max) {
         String s = trimTo(v, max);
-        if (s == null) throw new BizException(msg);
+        if (s == null){ throw new BizException(msg); }
         return s;
     }
 
     private static String trimTo(String v, int max) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = v.trim();
-        if (s.isEmpty()) return null;
-        if (s.length() > max) throw new BizException("内容过长（上限 " + max + " 字）");
+        if (s.isEmpty()){ return null; }
+        if (s.length() > max){ throw new BizException("内容过长（上限 " + max + " 字）"); }
         return s;
     }
 
     private static String escape(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }

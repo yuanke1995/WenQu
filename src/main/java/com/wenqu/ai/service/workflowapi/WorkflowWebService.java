@@ -71,7 +71,7 @@ public class WorkflowWebService {
     public ResultJson<WorkflowBriefVo> importDsl(WorkflowSaveRequest body) {
         String dsl = str(body == null ? null : body.getDsl());
         String name = str(body == null ? null : body.getName());
-        if (name == null || name.isBlank()) name = "导入的工作流";
+        if (name == null || name.isBlank()){ name = "导入的工作流"; }
         Workflow row = workflowService.create(name, str(body == null ? null : body.getDescription()), dsl);
         return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()), "已导入");
     }
@@ -184,7 +184,7 @@ public class WorkflowWebService {
     }
 
     private static List<String> ids(Object v) {
-        if (!(v instanceof List<?> list)) return List.of();
+        if (!(v instanceof List<?> list)){ return List.of(); }
         return list.stream().map(String::valueOf).toList();
     }
 

@@ -29,7 +29,7 @@ public final class AgentTurnOverride {
     private final KnowledgePatch knowledge;
 
     private AgentTurnOverride(Integer revision, KnowledgePatch knowledge) {
-        if (revision != null && revision < 1) throw new BizException("override.revision 必须为正整数");
+        if (revision != null && revision < 1){ throw new BizException("override.revision 必须为正整数"); }
         this.revision = revision;
         this.knowledge = knowledge;
     }
@@ -39,7 +39,7 @@ public final class AgentTurnOverride {
     }
 
     public static AgentTurnOverride of(Integer revision, KnowledgePatch knowledge) {
-        if (revision == null && knowledge == null) return none();
+        if (revision == null && knowledge == null){ return none(); }
         return new AgentTurnOverride(revision, knowledge);
     }
 
@@ -65,7 +65,7 @@ public final class AgentTurnOverride {
 
     /** 稳定指纹：相同配置任意构造顺序都得到同一串；无 override 返回空串（旧实例键逐字节不变）。 */
     public String fingerprint() {
-        if (isEmpty()) return "";
+        if (isEmpty()){ return ""; }
         StringBuilder out = new StringBuilder("rev=").append(revision == null ? "-" : revision);
         out.append("|kb=");
         if (knowledge == null) {
@@ -123,42 +123,42 @@ public final class AgentTurnOverride {
         }
 
         private static String ids(LinkedHashSet<String> set) {
-            if (set == null) return "-";
-            if (set.isEmpty()) return "[]";
+            if (set == null){ return "-"; }
+            if (set.isEmpty()){ return "[]"; }
             // 指纹里排序：kbIds/tags 是集合语义，顺序不应让同一配置生成不同实例键。
             return set.stream().sorted().collect(java.util.stream.Collectors.joining(","));
         }
 
         private static LinkedHashSet<String> copy(List<String> values, String field, int maxItems) {
-            if (values == null) return null;
-            if (values.size() > maxItems) throw new BizException(field + " 最多 " + maxItems + " 项");
+            if (values == null){ return null; }
+            if (values.size() > maxItems){ throw new BizException(field + " 最多 " + maxItems + " 项"); }
             LinkedHashSet<String> out = new LinkedHashSet<>();
             for (String v : values) {
                 String s = v == null ? null : v.trim();
-                if (s == null || s.isEmpty()) continue;
-                if (s.length() > 200) throw new BizException(field + " 单项不能超过 200 字符");
-                if (s.contains(",")) throw new BizException(field + " 单项不能包含逗号");
+                if (s == null || s.isEmpty()){ continue; }
+                if (s.length() > 200){ throw new BizException(field + " 单项不能超过 200 字符"); }
+                if (s.contains(",")){ throw new BizException(field + " 单项不能包含逗号"); }
                 out.add(s);
             }
             return out;
         }
 
         private static String trimToNull(String s, int max) {
-            if (s == null) return null;
+            if (s == null){ return null; }
             String v = s.trim();
-            if (v.isEmpty()) return null;
-            if (v.length() > max) throw new BizException("knowledgeFilter 不能超过 " + max + " 字符");
+            if (v.isEmpty()){ return null; }
+            if (v.length() > max){ throw new BizException("knowledgeFilter 不能超过 " + max + " 字符"); }
             return v;
         }
 
         private static boolean isValidFilterJson(String json) {
             try {
                 JSONObject o = JSON.parseObject(json);
-                if (o == null) return false;
+                if (o == null){ return false; }
                 var arr = o.getJSONArray("fileTypes");
                 if (arr != null) {
                     for (int i = 0; i < arr.size(); i++) {
-                        if (!(arr.get(i) instanceof String)) return false;
+                        if (!(arr.get(i) instanceof String)){ return false; }
                     }
                 }
                 Integer days = o.getInteger("updatedWithinDays");
@@ -171,10 +171,10 @@ public final class AgentTurnOverride {
         /** 写回 Agent 视图的字段：null=不动，空集合=空串（显式不使用）。 */
         public void applyTo(com.wenqu.ai.model.Agent a) {
             Objects.requireNonNull(a, "agent");
-            if (kbIds != null) a.setKnowledgeBaseIds(String.join(",", new ArrayList<>(kbIds)));
-            if (tags != null) a.setKnowledgeTags(String.join(",", new ArrayList<>(tags)));
-            if (filterJson != null) a.setKnowledgeFilter(filterJson);
-            if (disabled != null) a.setKnowledgeDisabled(disabled);
+            if (kbIds != null){ a.setKnowledgeBaseIds(String.join(",", new ArrayList<>(kbIds))); }
+            if (tags != null){ a.setKnowledgeTags(String.join(",", new ArrayList<>(tags))); }
+            if (filterJson != null){ a.setKnowledgeFilter(filterJson); }
+            if (disabled != null){ a.setKnowledgeDisabled(disabled); }
         }
     }
 }

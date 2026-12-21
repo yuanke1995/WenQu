@@ -71,7 +71,7 @@ public class TodoBridge {
      * @param items 已由 {@link TodoService#normalize} 归一过的条目（≤N 项、状态合法、单项 doing 至多一项）
      */
     public WriteResult replace(AgentState state, String sessionId, List<TodoService.TodoItem> items) {
-        if (state == null) return WriteResult.bad("本轮没有拿到框架会话状态");
+        if (state == null){ return WriteResult.bad("本轮没有拿到框架会话状态"); }
         try {
             TaskContextState ctx = state.getTasksContext();
             TaskContextState snapshot = ctx.snapshot();
@@ -79,7 +79,7 @@ public class TodoBridge {
             // 按内容匹配上一轮的 task，保留 id/createdAt：整表重写不该让标识符每轮都变
             Map<String, Task> byContent = new LinkedHashMap<>();
             for (Task t : snapshot.getTasks()) {
-                if (t.getSubject() != null) byContent.putIfAbsent(t.getSubject(), t);
+                if (t.getSubject() != null){ byContent.putIfAbsent(t.getSubject(), t); }
             }
             for (TodoService.TodoItem item : items) {
                 Task.State state1 = toFrameworkState(item.status());
@@ -88,7 +88,7 @@ public class TodoBridge {
                         .subject(item.content())
                         .description(item.content())
                         .state(state1);
-                if (prior != null) b.id(prior.getId()).createdAt(prior.getCreatedAt());
+                if (prior != null){ b.id(prior.getId()).createdAt(prior.getCreatedAt()); }
                 rebuilt.add(b.build());
             }
             // 乐观锁：expectedRevision 用刚读到的快照版本，冲突说明这一轮里被别处改过
@@ -113,7 +113,7 @@ public class TodoBridge {
      */
     public String docJson(AgentState state, List<TodoService.TodoItem> fallback, String turnId) {
         List<Task> tasks = state == null ? null : state.getTasksContext().getTasks();
-        if (tasks == null || tasks.isEmpty()) tasks = toTasks(fallback);
+        if (tasks == null || tasks.isEmpty()){ tasks = toTasks(fallback); }
         return docJson(tasks, turnId);
     }
 
@@ -127,7 +127,7 @@ public class TodoBridge {
      * @param session 常驻框架会话；null=这条会话当前不在本进程（重启过），调用方该回落别的来源
      */
     public String docJson(AgentSession session, String turnId) {
-        if (session == null) return null;
+        if (session == null){ return null; }
         try {
             SessionProjection projection = session.inspect();
             AgentState state = projection == null ? null : projection.restore();
@@ -140,7 +140,7 @@ public class TodoBridge {
 
     /** 框架 Task 列表 → 前端那份清单文档 JSON */
     private static String docJson(List<Task> tasks, String turnId) {
-        if (tasks.isEmpty()) return null;
+        if (tasks.isEmpty()){ return null; }
         List<Map<String, Object>> rows = new ArrayList<>(tasks.size());
         for (Task t : tasks) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -158,9 +158,9 @@ public class TodoBridge {
     /** 问渠条目 → 框架 Task（不含「保留上一轮 id」那步，那是写入路径的事，这里只做纯转换） */
     private static List<Task> toTasks(List<TodoService.TodoItem> items) {
         List<Task> out = new ArrayList<>();
-        if (items == null) return out;
+        if (items == null){ return out; }
         for (TodoService.TodoItem i : items) {
-            if (i == null || i.content() == null || i.content().isBlank()) continue;
+            if (i == null || i.content() == null || i.content().isBlank()){ continue; }
             out.add(Task.builder()
                     .subject(i.content())
                     .description(i.content())
@@ -184,7 +184,7 @@ public class TodoBridge {
 
     /** 框架状态枚举 → 问渠状态词（前端右栏那份契约一个字没改） */
     static String toWenquStatus(Task.State state) {
-        if (state == null) return "pending";
+        if (state == null){ return "pending"; }
         return switch (state) {
             case IN_PROGRESS -> "doing";
             case COMPLETED -> "done";

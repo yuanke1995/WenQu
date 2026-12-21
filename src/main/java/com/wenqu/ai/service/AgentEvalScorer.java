@@ -77,7 +77,7 @@ public class AgentEvalScorer {
      */
     public String judgeModeOf(AgentEvalCaseLike c) {
         String m = c.getJudgeMode();
-        if ("strict".equals(m) || "open".equals(m)) return m;
+        if ("strict".equals(m) || "open".equals(m)){ return m; }
         return expectedCount(c) > 0 ? "strict" : "open";
     }
 
@@ -90,7 +90,7 @@ public class AgentEvalScorer {
         Set<String> expectedKb = parseIds(c.getExpectedKnowledgeIds());
         Set<String> expectedDoc = parseIds(c.getExpectedDocIds());
         int expected = expectedKb.size() + expectedDoc.size();
-        if (expected == 0) return new RecallOutcome(null, 0, 0);
+        if (expected == 0){ return new RecallOutcome(null, 0, 0); }
         Set<String> actualKb = new LinkedHashSet<>();
         Set<String> actualDoc = new LinkedHashSet<>();
         if (sources != null) {
@@ -100,8 +100,16 @@ public class AgentEvalScorer {
             }
         }
         int hit = 0;
-        for (String id : expectedKb) if (actualKb.contains(id)) hit++;
-        for (String id : expectedDoc) if (actualDoc.contains(id)) hit++;
+        for (String id : expectedKb) {
+            if (actualKb.contains(id)){
+                hit++;
+                }
+        }
+        for (String id : expectedDoc) {
+            if (actualDoc.contains(id)){
+                hit++;
+                }
+        }
         return new RecallOutcome(round2((double) hit / expected), hit, expected);
     }
 
@@ -134,7 +142,7 @@ public class AgentEvalScorer {
                 String fileName = str(s.get("fileName"));
                 String head = !title.isBlank() ? title : fileName;
                 String snippet = str(s.get("snippet"));
-                if (snippet.length() > 400) snippet = snippet.substring(0, 400) + "…";
+                if (snippet.length() > 400){ snippet = snippet.substring(0, 400) + "…"; }
                 cited.append("【资料").append(i++).append("】")
                         .append(head.isBlank() ? "" : head + "：").append(snippet).append('\n');
             }
@@ -143,15 +151,15 @@ public class AgentEvalScorer {
         if (toolCalls != null) {
             int i = 1;
             for (Map<String, Object> t : toolCalls) {
-                if (tools.length() >= 6000) break;
+                if (tools.length() >= 6000){ break; }
                 String result = str(t.get("result"));
-                if (result.isBlank()) continue;
-                if (result.length() > 600) result = result.substring(0, 600) + "…";
+                if (result.isBlank()){ continue; }
+                if (result.length() > 600){ result = result.substring(0, 600) + "…"; }
                 tools.append("【工具").append(i++).append("】").append(str(t.get("name")))
                         .append("：").append(result).append('\n');
             }
         }
-        if (tools.isEmpty()) tools.append("（本轮没有工具结果）");
+        if (tools.isEmpty()){ tools.append("（本轮没有工具结果）"); }
         // 评判是辅助调用：能关思考就关（思考与正文共享 max_tokens，默认开思考的模型会把输出
         // 预算花在推理上、正文本空——压缩/摘要同一条坑，修法同 reasoningOffBody）。
         // 恒思考族关不掉，就放宽 maxTokens 给推理留余量；开关族也要 300——200 会被较长的
@@ -196,7 +204,7 @@ public class AgentEvalScorer {
                 .call().content();
         int l = judge == null ? -1 : judge.indexOf('{');
         int r = judge == null ? -1 : judge.lastIndexOf('}');
-        if (l < 0 || r <= l) throw new IllegalStateException("评判输出不是 JSON：" + truncate(judge, 80));
+        if (l < 0 || r <= l){ throw new IllegalStateException("评判输出不是 JSON：" + truncate(judge, 80)); }
         JSONObject o = JSON.parseObject(judge.substring(l, r + 1));
         double f = Math.min(100, Math.max(0, o.getIntValue("faithfulness")));
         double rel = Math.min(100, Math.max(0, o.getIntValue("relevance")));
@@ -239,7 +247,7 @@ public class AgentEvalScorer {
                 sb.append("综合分 ").append(trimNum(score)).append(" 低于通过分 ").append(trimNum(passScore));
             }
             if (rec.hasExpected() && rec.hit() == 0) {
-                if (sb.length() > 0) sb.append("；");
+                if (sb.length() > 0){ sb.append("；"); }
                 sb.append("期望引用 ").append(rec.expected()).append(" 条，命中 0 条");
             } else if (rec.hasExpected() && rec.hit() < rec.expected() && score != null && score >= passScore) {
                 // 分数够但引用没全命中：仍算通过（命中≥1 即可），这条不产生失败
@@ -259,13 +267,13 @@ public class AgentEvalScorer {
 
     private static Set<String> parseIds(String json) {
         Set<String> out = new LinkedHashSet<>();
-        if (json == null || json.isBlank()) return out;
+        if (json == null || json.isBlank()){ return out; }
         try {
             JSONArray arr = JSON.parseArray(json);
             if (arr != null) {
                 for (int i = 0; i < arr.size(); i++) {
                     String v = arr.getString(i);
-                    if (v != null && !v.isBlank()) out.add(v.trim());
+                    if (v != null && !v.isBlank()){ out.add(v.trim()); }
                 }
             }
         } catch (Exception ignored) {
@@ -275,7 +283,7 @@ public class AgentEvalScorer {
     }
 
     private static void addIfPresent(Set<String> set, Object v) {
-        if (v != null && !String.valueOf(v).isBlank()) set.add(String.valueOf(v));
+        if (v != null && !String.valueOf(v).isBlank()){ set.add(String.valueOf(v)); }
     }
 
     private static String str(Object v) {
@@ -283,7 +291,7 @@ public class AgentEvalScorer {
     }
 
     private static String truncate(String s, int max) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.length() > max ? s.substring(0, max) + "…" : s;
     }
 

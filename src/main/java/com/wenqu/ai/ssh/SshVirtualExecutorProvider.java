@@ -27,9 +27,9 @@ public class SshVirtualExecutorProvider implements ExecutorRegistry.VirtualExecu
     @Override
     public ExecutorRegistry.VirtualExecutor resolve(String virtualId) {
         SshAliasIds.Parsed alias = SshAliasIds.parse(virtualId);
-        if (alias == null) return null;
+        if (alias == null){ return null; }
         ExecutorRegistry registry = registryProvider.getIfAvailable();
-        if (registry == null) return null;
+        if (registry == null){ return null; }
         return new SshAliasVirtualExecutor(alias.executorId(), alias.alias(), registry, auditService);
     }
 }

@@ -48,7 +48,7 @@ public final class MemoryBudget {
         String notice = "\n\n> 记忆已按上限裁剪：原始 " + text.length()
                 + " 字符，保留 " + maxChars + " 字符以内。\n";
         int budget = maxChars - notice.length();
-        if (budget <= 0) return notice.substring(0, Math.min(notice.length(), maxChars));
+        if (budget <= 0){ return notice.substring(0, Math.min(notice.length(), maxChars)); }
 
         List<String> lines = new ArrayList<>(text.lines().toList());
         int firstSection = 0;
@@ -120,12 +120,12 @@ public final class MemoryBudget {
     private static String render(String header, List<Section> sections) {
         StringBuilder sb = new StringBuilder(header);
         for (Section s : sections) {
-            if (sb.length() > 0) sb.append("\n\n");
+            if (sb.length() > 0){ sb.append("\n\n"); }
             sb.append(s.heading);
             if (!s.body.isEmpty()) {
                 sb.append('\n');
                 for (int i = 0; i < s.body.size(); i++) {
-                    if (i > 0) sb.append('\n');
+                    if (i > 0){ sb.append('\n'); }
                     sb.append(s.body.get(i));
                 }
             }
@@ -143,7 +143,7 @@ public final class MemoryBudget {
 
         int bodyChars() {
             int n = 0;
-            for (String line : body) n += line.length() + 1;
+            for (String line : body){ n += line.length() + 1; }
             return n;
         }
     }

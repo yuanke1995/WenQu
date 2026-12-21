@@ -45,8 +45,8 @@ public class ApprovalGate implements ToolGuard {
     @Override
     public ToolGuard.Denial deny(ToolInvocation inv, ToolTurnContext turn) {
         String mode = turn.approvalMode();
-        if (mode == null || !"ask".equalsIgnoreCase(mode.trim())) return null;
-        if (!turn.requiresApproval(inv.toolName())) return null;
+        if (mode == null || !"ask".equalsIgnoreCase(mode.trim())){ return null; }
+        if (!turn.requiresApproval(inv.toolName())){ return null; }
 
         ToolApprover approver = turn.approver();
         if (approver == null) {
@@ -56,7 +56,7 @@ public class ApprovalGate implements ToolGuard {
                     + "该调用未执行。请改用无副作用的方式继续回答。\"}", "后台执行无人确认，未执行");
         }
         ToolApprover.Outcome outcome = approver.approve(inv, turn.approvalTimeoutMs());
-        if (outcome == ToolApprover.Outcome.ALLOWED) return null;
+        if (outcome == ToolApprover.Outcome.ALLOWED){ return null; }
         String summary = switch (outcome) {
             case REJECTED -> "用户拒绝执行";
             case TIMED_OUT -> "确认超时，未执行";

@@ -22,6 +22,6 @@ public final class SubagentConversation {
     }
 
     public void childSessionId(String id) {
-        if (id != null && !id.isBlank()) this.childSessionId = id;
+        if (id != null && !id.isBlank()){ this.childSessionId = id; }
     }
 }

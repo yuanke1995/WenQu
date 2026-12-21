@@ -48,14 +48,14 @@ public class UserConfigService {
      * 供问答流水线装载进 {@link ConfigService#putUserOverrides}（ThreadLocal，仅本轮线程生效）。
      */
     public Map<String, String> overrides(String uid) {
-        if (uid == null || uid.isBlank()) return Map.of();
+        if (uid == null || uid.isBlank()){ return Map.of(); }
         Map<String, String> out = new LinkedHashMap<>();
         try {
             List<UserConfig> rows = userConfigMapper.selectList(
                     new LambdaQueryWrapper<UserConfig>().eq(UserConfig::getUid, uid));
             for (UserConfig r : rows) {
-                if (!schema.isPersonal(r.getConfigKey())) continue;
-                if (r.getConfigValue() == null || r.getConfigValue().isBlank()) continue;
+                if (!schema.isPersonal(r.getConfigKey())){ continue; }
+                if (r.getConfigValue() == null || r.getConfigValue().isBlank()){ continue; }
                 out.put(r.getConfigKey(), r.getConfigValue());
             }
         } catch (Exception e) {
@@ -81,7 +81,7 @@ public class UserConfigService {
         for (JSONObject f : fields) {
             String key = f.getString("backendKey");
             String tips = f.getString("tips");
-            if (tips != null && !tips.isBlank()) tipsKeys.add(tips);
+            if (tips != null && !tips.isBlank()){ tipsKeys.add(tips); }
             // 敏感键防御性脱敏（当前 personalOnly 键全局层本就取空，这里是防未来口径变化的闸）
             String g = configService.get(key);
             globals.put(schema.pathOf(key), ConfigService.isSensitiveKey(key) && !g.isBlank() ? SET_MARKER : g);
@@ -111,7 +111,7 @@ public class UserConfigService {
      * 必须显式点名 uid 查询；问答流水线线程内请继续走 ConfigService.get（有覆盖语义）。
      */
     public String personalValue(String uid, String key) {
-        if (uid == null || uid.isBlank()) return "";
+        if (uid == null || uid.isBlank()){ return ""; }
         String v = overrides(uid).get(key);
         return v == null ? "" : v;
     }
@@ -126,13 +126,13 @@ public class UserConfigService {
      * @return 保存后的该项个人值（清空为 "" 表示已回落全局）
      */
     public Map<String, String> save(String uid, String role, Map<String, Object> body) {
-        if (uid == null || uid.isBlank()) throw new com.wenqu.ai.common.BizException("未登录");
-        if (body == null || body.isEmpty()) throw new com.wenqu.ai.common.BizException("没有要保存的配置项");
+        if (uid == null || uid.isBlank()){ throw new com.wenqu.ai.common.BizException("未登录"); }
+        if (body == null || body.isEmpty()){ throw new com.wenqu.ai.common.BizException("没有要保存的配置项"); }
         Map<String, String> saved = new LinkedHashMap<>();
         List<UserConfig> rows = userConfigMapper.selectList(
                 new LambdaQueryWrapper<UserConfig>().eq(UserConfig::getUid, uid));
         Map<String, UserConfig> existing = new HashMap<>();
-        for (UserConfig r : rows) existing.put(r.getConfigKey(), r);
+        for (UserConfig r : rows){ existing.put(r.getConfigKey(), r); }
 
         for (Map.Entry<String, Object> e : body.entrySet()) {
             String rawKey = e.getKey();
@@ -145,9 +145,9 @@ public class UserConfigService {
             String v = e.getValue() == null ? "" : String.valueOf(e.getValue()).trim();
             // 掩码回写保护：/user/settings 的敏感键只下发 ********，整表回显保存/构造请求
             // 把掩码原样送回来会把真实 Key 覆盖成加密后的掩码（平台层 update() 同款闸门）
-            if (ConfigService.isSensitiveKey(key) && v.startsWith("****")) continue;
+            if (ConfigService.isSensitiveKey(key) && v.startsWith("****")){ continue; }
             String err = schema.validate(key, v);
-            if (err != null) throw new com.wenqu.ai.common.BizException(err);
+            if (err != null){ throw new com.wenqu.ai.common.BizException(err); }
             // 个人填写的服务地址是服务端出站的唯一用户可控入口：入库前就拦住内网/云元数据地址，
             // 否则一次「测试连接」或联网搜索就会让服务端以自身网络身份打进内网（且跟随重定向能绕过首跳校验）。
             // 平台全局层的自建 SearXNG 由部署方配置、不走这里；个人要自建请填公网可达地址或用平台内置 generic。
@@ -160,7 +160,7 @@ public class UserConfigService {
             UserConfig row = existing.get(key);
             if (v.isEmpty()) {
                 // 清空 = 删行 = 回落全局（保留空串行会让"是否设置过"两种状态难区分）
-                if (row != null) userConfigMapper.deleteById(row.getId());
+                if (row != null){ userConfigMapper.deleteById(row.getId()); }
                 saved.put(key, "");
                 continue;
             }

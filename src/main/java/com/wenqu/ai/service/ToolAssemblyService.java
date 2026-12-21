@@ -43,12 +43,12 @@ public class ToolAssemblyService {
         Integer v = agent == null ? null : agent.getMaxToolSteps();
         int global = ConfigDefaults.AGENT_MAX_TOOL_STEPS;
         int base = (v == null || v < 0) ? global : v;
-        if (depth <= 0) return Math.max(0, base);
-        if (v != null && v == 0 && global > 0) base = global;
+        if (depth <= 0){ return Math.max(0, base); }
+        if (v != null && v == 0 && global > 0){ base = global; }
         // 分支不再按深度做隐式右移：那是把「委派」当「降级」，真正干活的子助手先被砍。
         // 每个子轮用智能体自己的预算；需要平台级保护时用 subagentMaxToolSteps 显式封顶。
         int subCap = ConfigDefaults.AGENT_SUBAGENT_MAX_TOOL_STEPS;
-        if (subCap <= 0) return Math.max(0, base);
+        if (subCap <= 0){ return Math.max(0, base); }
         return base <= 0 ? subCap : Math.min(base, subCap);
     }
 
@@ -183,7 +183,7 @@ public class ToolAssemblyService {
 
             @Override
             public ExecutionPolicy permissionPolicy() {
-                if (turnPolicy != null) return turnPolicy;
+                if (turnPolicy != null){ return turnPolicy; }
                 return resolvePermissionPolicy(agent, guestMode);
             }
 

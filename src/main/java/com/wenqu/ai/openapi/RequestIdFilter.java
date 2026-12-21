@@ -58,7 +58,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
     /** 当前请求的请求号；不在 Web 请求上下文里（如定时任务）返回 null */
     public static String current() {
         var attrs = RequestContextHolder.getRequestAttributes();
-        if (!(attrs instanceof ServletRequestAttributes sra)) return null;
+        if (!(attrs instanceof ServletRequestAttributes sra)){ return null; }
         Object v = sra.getRequest().getAttribute(ATTR);
         return v == null ? null : String.valueOf(v);
     }

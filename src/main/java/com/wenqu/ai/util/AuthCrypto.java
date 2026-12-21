@@ -54,14 +54,14 @@ public final class AuthCrypto {
 
     /** 校验密码（恒定时间比较；存储格式不符一律 false） */
     public static boolean verifyPassword(String stored, String raw) {
-        if (stored == null || raw == null) return false;
+        if (stored == null || raw == null){ return false; }
         String[] p = stored.split("\\$");
-        if (p.length != 4 || !PREFIX.equals(p[0])) return false;
+        if (p.length != 4 || !PREFIX.equals(p[0])){ return false; }
         try {
             int iter = Integer.parseInt(p[1]);
             byte[] salt = B64D.decode(p[2]);
             byte[] expected = B64D.decode(p[3]);
-            if (expected.length == 0) return false;
+            if (expected.length == 0){ return false; }
             byte[] actual = pbkdf2(raw.toCharArray(), salt, iter, expected.length * 8);
             return MessageDigest.isEqual(expected, actual);
         } catch (Exception e) {
@@ -119,9 +119,9 @@ public final class AuthCrypto {
      * 校验令牌并返回载荷；签名不符 / 结构非法 / 已过期 / iss-与 aud 不匹配 → null。
      */
     public static Map<String, Object> parseToken(String secret, String issuer, String audience, String token) {
-        if (token == null) return null;
+        if (token == null){ return null; }
         String[] parts = token.split("\\.");
-        if (parts.length != 3) return null;
+        if (parts.length != 3){ return null; }
         String signingInput = parts[0] + "." + parts[1];
         byte[] expected = hmac(secret, signingInput);
         byte[] actual;
@@ -130,7 +130,7 @@ public final class AuthCrypto {
         } catch (Exception e) {
             return null;
         }
-        if (!MessageDigest.isEqual(expected, actual)) return null;
+        if (!MessageDigest.isEqual(expected, actual)){ return null; }
         Map<String, Object> claims;
         try {
             claims = OM.readValue(B64D.decode(parts[1]), new TypeReference<Map<String, Object>>() { });
@@ -139,11 +139,11 @@ public final class AuthCrypto {
         }
         Object sub = claims.get("sub");
         Object exp = claims.get("exp");
-        if (sub == null || String.valueOf(sub).isBlank() || exp == null) return null;
-        if (!issuer.equals(String.valueOf(claims.get("iss")))) return null;
-        if (!audience.equals(String.valueOf(claims.get("aud")))) return null;
+        if (sub == null || String.valueOf(sub).isBlank() || exp == null){ return null; }
+        if (!issuer.equals(String.valueOf(claims.get("iss")))){ return null; }
+        if (!audience.equals(String.valueOf(claims.get("aud")))){ return null; }
         try {
-            if (Long.parseLong(String.valueOf(exp)) < System.currentTimeMillis() / 1000L) return null;
+            if (Long.parseLong(String.valueOf(exp)) < System.currentTimeMillis() / 1000L){ return null; }
         } catch (NumberFormatException e) {
             return null;
         }

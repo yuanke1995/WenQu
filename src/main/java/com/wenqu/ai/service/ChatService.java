@@ -66,12 +66,12 @@ public class ChatService {
      */
     private Map<String, String> parseQueryParams(String json) {
         Map<String, String> ov = new LinkedHashMap<>();
-        if (json == null || json.isBlank()) return ov;
+        if (json == null || json.isBlank()){ return ov; }
         try {
             Map<String, Object> m = JSON.parseObject(json);
-            if (m == null) return ov;
+            if (m == null){ return ov; }
             for (Map.Entry<String, Object> e : m.entrySet()) {
-                if (e.getKey() == null || e.getValue() == null) continue;
+                if (e.getKey() == null || e.getValue() == null){ continue; }
                 if (!AGENT_QUERY_PARAM_KEYS.contains(e.getKey())) {
                     // 白名单之外一律丢弃：阈值/召回量归知识库、重排模型归库主，历史 JSON 里的
                     // 迁出键与真正的非法键同等处理，不再为存量数据保留静默放行分支
@@ -79,7 +79,7 @@ public class ChatService {
                     continue;
                 }
                 String v = String.valueOf(e.getValue()).trim();
-                if (!v.isEmpty()) ov.put(e.getKey(), v);
+                if (!v.isEmpty()){ ov.put(e.getKey(), v); }
             }
         } catch (Exception e) {
             log.warn("[AGENT] 检索参数解析失败（忽略该来源，使用上层配置）: {}", e.getMessage());
@@ -100,7 +100,7 @@ public class ChatService {
      */
     private void loadAgentQueryOverrides(String agentId,
                                          com.wenqu.ai.agent.chat.AgentTurnOverride override) {
-        if (agentId == null || agentId.isBlank()) return;
+        if (agentId == null || agentId.isBlank()){ return; }
         Agent bound;
         try {
             bound = agentService.resolveForTurn(agentId, override);
@@ -109,9 +109,9 @@ public class ChatService {
                     agentId, e.getMessage());
             return;
         }
-        if (bound == null) return;
+        if (bound == null){ return; }
         Map<String, String> ov = parseQueryParams(bound.getQueryParams());
-        if (ov.isEmpty()) return;
+        if (ov.isEmpty()){ return; }
         configService.putOverrides(ov);
         log.info("[AGENT] 本轮装载智能体检索开关覆盖: agent={} keys={}", agentId, ov.keySet());
     }
@@ -286,8 +286,8 @@ public class ChatService {
      * <p>只在这种情况下等：平时抢不到就是「真的有一轮在答」，立刻如实拒绝，不拖用户。
      */
     private boolean beginTurnYielding(String sessionId, boolean preempted) {
-        if (runtime.tryBeginTurn(sessionId)) return true;
-        if (!preempted) return false;
+        if (runtime.tryBeginTurn(sessionId)){ return true; }
+        if (!preempted){ return false; }
         long deadline = System.currentTimeMillis() + GOAL_YIELD_WAIT_MS;
         while (System.currentTimeMillis() < deadline) {
             try {
@@ -296,7 +296,7 @@ public class ChatService {
                 Thread.currentThread().interrupt();
                 return false;
             }
-            if (runtime.tryBeginTurn(sessionId)) return true;
+            if (runtime.tryBeginTurn(sessionId)){ return true; }
         }
         return false;
     }
@@ -529,8 +529,8 @@ public class ChatService {
      */
     private void appendRejectedQuestion(ChatCommand cmd, String sessionId, String turnId) {
         // 重新生成/插话的提问在上一句请求里已经落过，再写一条就是同一问问两遍
-        if (cmd.isRegenerate() || cmd.isFromSteer()) return;
-        if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()) return;
+        if (cmd.isRegenerate() || cmd.isFromSteer()){ return; }
+        if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()){ return; }
         try {
             List<String> urls = userImageService.processDisplay(cmd.getUserImages()).stream()
                     .map(UserImageService.UserImage::url).toList();
@@ -586,7 +586,7 @@ public class ChatService {
      * 智能体不绑定聊天模型，也没有全局兜底——均未配置时返回空串，由调用方 fail-loud 引导配置。
      */
     private String resolveModel(String modelOverride, com.wenqu.ai.model.User prefUser) {
-        if (modelOverride != null && !modelOverride.isBlank()) return modelOverride.trim();
+        if (modelOverride != null && !modelOverride.isBlank()){ return modelOverride.trim(); }
         if (prefUser != null && prefUser.getDefaultModel() != null && !prefUser.getDefaultModel().isBlank()) {
             return prefUser.getDefaultModel();
         }
@@ -638,7 +638,7 @@ public class ChatService {
      */
     public TurnModel resolveTurnModel(ChatCommand cmd) {
         TurnModel turn = doResolveTurnModel(cmd);
-        if (turn.usable()) sessionService.recordTurnModel(cmd.getSessionId(), turn.ref());
+        if (turn.usable()){ sessionService.recordTurnModel(cmd.getSessionId(), turn.ref()); }
         return turn;
     }
 
@@ -672,7 +672,7 @@ public class ChatService {
         // （顺带：下面那行清钉选的 updateModel 按发布者 uid 校验归属，访客会话不属他 ⇒ 钉住的模型一失效就 403）
         if (!cmd.isGuestMode() && !pin.model().isEmpty()) {
             var u = probe.apply(pin.model());
-            if (u.usable()) return new TurnModel(pin.model(), null, null);
+            if (u.usable()){ return new TurnModel(pin.model(), null, null); }
             sessionService.updateModel(uid, cmd.getSessionId(), "");
             // 还没有消息的行上，这个失效值是「新建对话」复用空会话留下的历史脏值：这一轮用户什么都没
             // 选过，静默清掉就好。弹一条「已清除你上次选的东西」会让人以为自己对这条新对话做过决定
@@ -692,7 +692,7 @@ public class ChatService {
             return new TurnModel(personal, gone.isEmpty() ? null
                     : gone + "，本轮改用你的默认模型「" + pu.label() + "」回答。", null);
         }
-        if (personal.isEmpty()) return new TurnModel("", null, null);
+        if (personal.isEmpty()){ return new TurnModel("", null, null); }
         var pu = probe.apply(personal);
         return pu.usable() ? new TurnModel(personal, null, null)
                 : new TurnModel("", null, "你的默认模型" + why.apply(personal)
@@ -720,7 +720,7 @@ public class ChatService {
         }
         try {
             com.wenqu.ai.model.User u = userMapper.selectById(userId);
-            if (u == null) return false;
+            if (u == null){ return false; }
             com.wenqu.ai.util.RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
             return true;
         } catch (Exception e) {
@@ -852,7 +852,7 @@ public class ChatService {
         for (var g : groups.entrySet()) {
             java.util.Collections.reverse(g.getValue());   // 组内回到发生顺序
             turnsOut.add(turnGroup(g.getKey(), g.getValue()));
-            if (turnsOut.size() >= wantTurns) break;
+            if (turnsOut.size() >= wantTurns){ break; }
         }
         return new HitlSessionEventsVo(null, turnsOut, rows.size());
     }

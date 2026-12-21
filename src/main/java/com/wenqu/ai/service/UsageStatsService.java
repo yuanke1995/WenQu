@@ -70,7 +70,7 @@ public class UsageStatsService {
      * <p>认不出的 kind 原样透出（不并进「其他」）：新加的用途该被看见，而不是被一个兜底桶藏住。
      */
     static String kindLabel(String kind) {
-        if (kind == null || kind.isBlank()) return "对话问答";
+        if (kind == null || kind.isBlank()){ return "对话问答"; }
         return switch (kind) {
             case "chat" -> "对话问答";
             case "subagent" -> "子智能体分支";
@@ -124,7 +124,7 @@ public class UsageStatsService {
         List<Map<String, Object>> modelDaily =
                 usageLogMapper.statModelDaily(userId, today.minusDays(r - 1L).atStartOfDay());
         List<LocalDate> days = new ArrayList<>();
-        for (int i = r - 1; i >= 0; i--) days.add(today.minusDays(i));
+        for (int i = r - 1; i >= 0; i--){ days.add(today.minusDays(i)); }
         List<String> dayKeys = days.stream().map(LocalDate::toString).toList();
         Map<String, Map<LocalDate, Long>> byModel = new LinkedHashMap<>();
         for (Map<String, Object> row : modelDaily) {
@@ -227,7 +227,7 @@ public class UsageStatsService {
      * 当前连续天数：从今天起回数；今天尚无活跃则从昨天起回数（今天的连续性还没被打破，GitHub 口径）。
      */
     private int currentStreak(Set<LocalDate> days, LocalDate today) {
-        if (!days.contains(today) && !days.contains(today.minusDays(1))) return 0;
+        if (!days.contains(today) && !days.contains(today.minusDays(1))){ return 0; }
         int run = 0;
         LocalDate cur = days.contains(today) ? today : today.minusDays(1);
         while (days.contains(cur)) {
@@ -246,7 +246,7 @@ public class UsageStatsService {
      * 遗留纯模型名原样。聚合 key 仍为完整引用——不同供应商的同名模型是不同配置，tokens 分开统计。
      */
     private String labelOf(String modelRef) {
-        if (modelRef == null || modelRef.isBlank()) return UNKNOWN_LABEL;
+        if (modelRef == null || modelRef.isBlank()){ return UNKNOWN_LABEL; }
         return modelRef.contains("/") ? modelRef.substring(modelRef.lastIndexOf('/') + 1) : modelRef;
     }
 }

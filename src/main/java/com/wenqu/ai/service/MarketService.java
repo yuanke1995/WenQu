@@ -173,7 +173,7 @@ public class MarketService {
         QueryWrapper<MarketItem> w = listWrapper(uid, type, keyword, tag, mineOnly);
         String sortCol = MarketCodecs.sortColumn(sort);
         w.orderByDesc(sortCol);
-        if (!"update_time".equals(sortCol)) w.orderByDesc("update_time");
+        if (!"update_time".equals(sortCol)){ w.orderByDesc("update_time"); }
         int size = pageSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(pageSize, MAX_PAGE_SIZE);
         int current = Math.max(1, Math.min(page, MAX_PAGE));
         w.last("LIMIT " + size + " OFFSET " + (long) (current - 1) * size);
@@ -214,7 +214,7 @@ public class MarketService {
         List<InstalledEntry> slice = matched.subList(from, to);
         List<MarketItem> rows = slice.stream().map(e -> e.item).collect(Collectors.toList());
         Map<String, MarketInstall> recs = new LinkedHashMap<>();
-        for (InstalledEntry e : slice) recs.put(e.item.getId(), e.rec);
+        for (InstalledEntry e : slice){ recs.put(e.item.getId(), e.rec); }
         Map<String, String> names = authorNames(rows.stream()
                 .map(MarketItem::getAuthorUid).collect(Collectors.toSet()));
         List<MarketItemVo> views = rows.stream()
@@ -233,7 +233,7 @@ public class MarketService {
                 .collect(Collectors.toList());
         List<MarketItem> rows = entries.stream().map(e -> e.item).collect(Collectors.toList());
         Map<String, MarketInstall> recs = new LinkedHashMap<>();
-        for (InstalledEntry e : entries) recs.put(e.item.getId(), e.rec);
+        for (InstalledEntry e : entries){ recs.put(e.item.getId(), e.rec); }
         Map<String, String> names = authorNames(rows.stream()
                 .map(MarketItem::getAuthorUid).collect(Collectors.toSet()));
         List<MarketItemVo> views = rows.stream()
@@ -344,7 +344,7 @@ public class MarketService {
         Set<String> recentUids = new LinkedHashSet<>();
         for (MarketInstallLog row : logs) {
             List<MarketStatPointVo> points = series.get(row.getItemId());
-            if (points == null || row.getCreateTime() == null) continue;
+            if (points == null || row.getCreateTime() == null){ continue; }
             count30.merge(row.getItemId(), 1, Integer::sum);
             dayCounts.computeIfAbsent(row.getItemId(), k -> new LinkedHashMap<>())
                     .merge(row.getCreateTime().toLocalDate().toString(), 1, Integer::sum);
@@ -371,8 +371,9 @@ public class MarketService {
         LocalDateTime before = LocalDateTime.now().minusDays(INSTALL_LOG_RETENTION_DAYS);
         int deleted = installLogMapper.delete(new QueryWrapper<MarketInstallLog>()
                 .lt("create_time", before));
-        if (deleted > 0) log.info("[MARKET] 安装流水清理完成：删除 {} 条（保留 {} 天）",
-                deleted, INSTALL_LOG_RETENTION_DAYS);
+        if (deleted > 0) {
+            log.info("[MARKET] 安装流水清理完成：删除 {} 条（保留 {} 天）", deleted, INSTALL_LOG_RETENTION_DAYS);
+        }
     }
 
 
@@ -381,15 +382,15 @@ public class MarketService {
     private List<InstalledEntry> installedEntries(String uid) {
         List<MarketInstall> recs = installMapper.selectList(new QueryWrapper<MarketInstall>()
                 .eq("uid", uid).orderByDesc("update_time").orderByDesc("id"));
-        if (recs.isEmpty()) return List.of();
+        if (recs.isEmpty()){ return List.of(); }
         Set<String> ids = recs.stream().map(MarketInstall::getItemId).collect(Collectors.toSet());
         Map<String, MarketItem> byId = new LinkedHashMap<>();
-        for (MarketItem it : itemMapper.selectBatchIds(ids)) byId.put(it.getId(), it);
+        for (MarketItem it : itemMapper.selectBatchIds(ids)){ byId.put(it.getId(), it); }
         List<InstalledEntry> out = new ArrayList<>();
         Map<String, String> mcpUrlByName = null;
         for (MarketInstall rec : recs) {
             MarketItem item = byId.get(rec.getItemId());
-            if (item == null) continue;
+            if (item == null){ continue; }
             // MCP 的真相是用户侧真实配置（c_ai_user_mcp）：配置被删后只剩安装记录，不能继续算「已安装」
             if (MarketItem.TYPE_MCP.equals(item.getItemType())) {
                 if (mcpUrlByName == null) {
@@ -409,7 +410,7 @@ public class MarketService {
                 } catch (RuntimeException e) {
                     continue;
                 }
-                if (name == null || url == null || !url.equals(mcpUrlByName.get(name))) continue;
+                if (name == null || url == null || !url.equals(mcpUrlByName.get(name))){ continue; }
             }
             out.add(new InstalledEntry(item, rec));
         }
@@ -458,7 +459,7 @@ public class MarketService {
     private QueryWrapper<MarketItem> listWrapper(String uid, String type, String keyword,
                                                  String tag, boolean mineOnly) {
         QueryWrapper<MarketItem> w = new QueryWrapper<>();
-        if (type != null && !type.isBlank()) w.eq("item_type", type.trim());
+        if (type != null && !type.isBlank()){ w.eq("item_type", type.trim()); }
         if (mineOnly) {
             w.eq("author_uid", uid);
         } else {
@@ -468,7 +469,7 @@ public class MarketService {
         if (!k.isEmpty()) {
             w.and(q -> q.like("name", k).or().like("summary", k).or().like("tags", k));
         }
-        if (tag != null && !tag.isBlank()) w.like("tags", tag.trim());
+        if (tag != null && !tag.isBlank()){ w.like("tags", tag.trim()); }
         return w;
     }
 
@@ -524,8 +525,8 @@ public class MarketService {
             }
             case MarketItem.TYPE_AGENT -> {
                 Agent a = agentService.resolveForTurn(ref, null);
-                if (a == null) throw new BizException(404, "智能体不存在或对当前用户不可见");
-                if (!agentService.manageable(a)) throw new BizException("只能上架自己可管理的智能体");
+                if (a == null){ throw new BizException(404, "智能体不存在或对当前用户不可见"); }
+                if (!agentService.manageable(a)){ throw new BizException("只能上架自己可管理的智能体"); }
                 itemKey = a.getName();
                 name = MarketCodecs.clean(a.getName(), MAX_NAME, "展示名");
                 defaultSummary = a.getDescription();
@@ -554,7 +555,7 @@ public class MarketService {
                 .eq("author_uid", uid));
         boolean update = item != null;
         String previousHash = update ? MarketCodecs.normalizeHash(item.getContentHash()) : null;
-        if (item == null) item = new MarketItem();
+        if (item == null){ item = new MarketItem(); }
         if (!update) {
             item.setId(UUID.randomUUID().toString().replace("-", ""));
             item.setItemType(t);
@@ -565,8 +566,8 @@ public class MarketService {
         item.setName(name);
         item.setSummary(finalSummary);
         // 重新上架时前端可能没带回详细介绍（详情拉取失败/未改动）：保留库里原文，避免一次发布把介绍清空
-        if (description != null) item.setDescription(description.trim());
-        else if (!update) item.setDescription("");
+        if (description != null){ item.setDescription(description.trim()); }
+        else if (!update){ item.setDescription(""); }
         item.setTags(finalTags);
         item.setVersion(finalVersion);
         item.setStatus(MarketItem.STATUS_ONLINE);
@@ -617,7 +618,7 @@ public class MarketService {
      */
     @Transactional(rollbackFor = Exception.class)
     public MarketItemVo publishMcp(String uid, Map<String, Object> body) {
-        if (!isAdmin()) throw new BizException(403, "MCP 目录仅平台管理员可维护");
+        if (!isAdmin()){ throw new BizException(403, "MCP 目录仅平台管理员可维护"); }
         String name = MarketCodecs.str(body, "name");
         String url = MarketCodecs.str(body, "url");
         String mcpType = McpServerRules.normalizeType(MarketCodecs.str(body, "mcpType"));
@@ -642,7 +643,7 @@ public class MarketService {
                 .eq("author_uid", MarketItem.AUTHOR_SYSTEM));
         boolean update = item != null;
         String previousHash = update ? MarketCodecs.normalizeHash(item.getContentHash()) : null;
-        if (item == null) item = new MarketItem();
+        if (item == null){ item = new MarketItem(); }
         if (!update) {
             item.setId(UUID.randomUUID().toString().replace("-", ""));
             item.setItemType(MarketItem.TYPE_MCP);
@@ -718,12 +719,12 @@ public class MarketService {
      */
     private List<MarketItemVo> enrichMcpViews(String uid, List<MarketItemVo> views, List<MarketItem> items) {
         boolean hasMcp = items.stream().anyMatch(i -> MarketItem.TYPE_MCP.equals(i.getItemType()));
-        if (!hasMcp) return views;
+        if (!hasMcp){ return views; }
         List<UserMcp> mine = userMcpMapper.selectList(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<UserMcp>()
                         .eq(UserMcp::getUid, uid));
         Map<String, String> mineUrlByName = new LinkedHashMap<>();
-        for (UserMcp row : mine) mineUrlByName.put(row.getName(), row.getUrl());
+        for (UserMcp row : mine){ mineUrlByName.put(row.getName(), row.getUrl()); }
         List<MarketItemVo> out = new ArrayList<>(views.size());
         for (int i = 0; i < items.size(); i++) {
             MarketItem item = items.get(i);
@@ -854,7 +855,7 @@ public class MarketService {
      */
     private Agent forkAgent(String uid, JSONObject payload, List<String> warnings) {
         JSONObject cfg = payload.getJSONObject("agent");
-        if (cfg == null || cfg.isEmpty()) throw new BizException("物品包损坏（缺少智能体配置），请联系作者重新上架");
+        if (cfg == null || cfg.isEmpty()){ throw new BizException("物品包损坏（缺少智能体配置），请联系作者重新上架"); }
         // 知识库：装的人可读才保留；全数不可见时清空（=回落默认知识库，见 c_ai_agent.knowledge_base_ids 语义）
         String kbIds = MarketCodecs.str(cfg, "knowledgeBaseIds");
         if (kbIds != null && !kbIds.isBlank()) {
@@ -884,8 +885,8 @@ public class MarketService {
             List<String> keep = new ArrayList<>();
             List<String> dropped = new ArrayList<>();
             for (String n : MarketCodecs.splitCsv(mcps)) {
-                if (mine.contains(n)) keep.add(n);
-                else dropped.add(n);
+                if (mine.contains(n)){ keep.add(n); }
+                else { dropped.add(n); }
             }
             if (!dropped.isEmpty()) {
                 warnings.add("MCP 未保留（你未登记同名 Server）：" + String.join("、", dropped));
@@ -896,7 +897,7 @@ public class MarketService {
         String skills = MarketCodecs.str(cfg, "skills");
         if (skills != null && !skills.isBlank()) {
             Set<String> mine = new LinkedHashSet<>(skillRepository.builtinNames());
-            for (UserSkillStore.InstalledSkill s : skillStore.list(uid)) mine.add(s.name());
+            for (UserSkillStore.InstalledSkill s : skillStore.list(uid)){ mine.add(s.name()); }
             List<String> missing = MarketCodecs.splitCsv(skills).stream()
                     .filter(n -> !mine.contains(n)).collect(Collectors.toList());
             if (!missing.isEmpty()) {
@@ -946,7 +947,7 @@ public class MarketService {
 
     public MarketItem requireItem(String id) {
         MarketItem item = id == null || id.isBlank() ? null : itemMapper.selectById(id.trim());
-        if (item == null) throw new BizException("市场物品不存在，可能已被作者删除");
+        if (item == null){ throw new BizException("市场物品不存在，可能已被作者删除"); }
         return item;
     }
 
@@ -972,7 +973,7 @@ public class MarketService {
                 || uid.equals(item.getAuthorUid()) || isAdmin()) {
             return item;
         }
-        if (installsOf(uid, Set.of(id)).get(id) != null) return item;
+        if (installsOf(uid, Set.of(id)).get(id) != null){ return item; }
         throw new BizException("该物品已下架");
     }
 
@@ -1048,10 +1049,10 @@ public class MarketService {
     private void pruneVersions(String itemId) {
         List<MarketVersion> rows = versionMapper.selectList(new QueryWrapper<MarketVersion>()
                 .eq("item_id", itemId).orderByDesc("released_at_ms").orderByDesc("create_time"));
-        if (rows.size() <= VERSION_KEEP) return;
+        if (rows.size() <= VERSION_KEEP){ return; }
         List<String> drop = rows.subList(VERSION_KEEP, rows.size()).stream()
                 .map(MarketVersion::getId).collect(Collectors.toList());
-        if (!drop.isEmpty()) versionMapper.deleteBatchIds(drop);
+        if (!drop.isEmpty()){ versionMapper.deleteBatchIds(drop); }
     }
 
     /** 物品类型归一：空/未知按 skill 兜底（v1 只有技能时的旧调用不带 type）。 */
@@ -1059,8 +1060,8 @@ public class MarketService {
     /** 版本号：显式填的 > 技能 SKILL.md frontmatter 里的 > "1"（agent/workflow 无 frontmatter 可回落）。 */
     private String resolveVersion(String uid, String type, String ref, String override) {
         String v = override == null ? "" : override.trim();
-        if (v.isEmpty() && MarketItem.TYPE_SKILL.equals(type)) v = skillStore.versionOf(uid, ref);
-        if (v.isEmpty()) v = "1";
+        if (v.isEmpty() && MarketItem.TYPE_SKILL.equals(type)){ v = skillStore.versionOf(uid, ref); }
+        if (v.isEmpty()){ v = "1"; }
         if (v.length() > MarketCodecs.MAX_VERSION) {
             throw new BizException("版本号过长（最多 " + MarketCodecs.MAX_VERSION + " 字符）");
         }
@@ -1129,7 +1130,7 @@ public class MarketService {
 
 
     private Map<String, MarketInstall> installsOf(String uid, Set<String> itemIds) {
-        if (itemIds.isEmpty()) return Map.of();
+        if (itemIds.isEmpty()){ return Map.of(); }
         Map<String, MarketInstall> out = new LinkedHashMap<>();
         for (MarketInstall r : installMapper.selectList(new QueryWrapper<MarketInstall>()
                 .eq("uid", uid).in("item_id", itemIds))) {
@@ -1139,14 +1140,14 @@ public class MarketService {
     }
 
     private Map<String, String> authorNames(Set<String> uids) {
-        if (uids.isEmpty()) return Map.of();
+        if (uids.isEmpty()){ return Map.of(); }
         Map<String, String> out = new LinkedHashMap<>();
         // 官方条目作者不在用户表，显示名固定「平台官方」（不回退裸 uid）
-        if (uids.contains(MarketItem.AUTHOR_SYSTEM)) out.put(MarketItem.AUTHOR_SYSTEM, "平台官方");
+        if (uids.contains(MarketItem.AUTHOR_SYSTEM)){ out.put(MarketItem.AUTHOR_SYSTEM, "平台官方"); }
         // selectBatchIds 对空集合会生成 IN () 直接 SQL 语法错——整页都是官方条目时就会踩到
         Set<String> real = uids.stream()
                 .filter(id -> !MarketItem.AUTHOR_SYSTEM.equals(id)).collect(Collectors.toSet());
-        if (real.isEmpty()) return out;
+        if (real.isEmpty()){ return out; }
         for (User u : userMapper.selectBatchIds(real)) {
             out.put(u.getUid(), u.getUsername() == null || u.getUsername().isBlank()
                     ? u.getUid() : u.getUsername());

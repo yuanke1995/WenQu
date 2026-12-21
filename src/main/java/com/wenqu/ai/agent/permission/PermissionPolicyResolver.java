@@ -88,7 +88,7 @@ public class PermissionPolicyResolver {
 
     /** 智能体请求的档位：未设置→平台默认 standard；写了认不出的值→回落平台默认并报警（绝不回落到最高档） */
     private PermissionPreset requestedPreset(String code) {
-        if (code == null || code.isBlank()) return PermissionPreset.STANDARD;
+        if (code == null || code.isBlank()){ return PermissionPreset.STANDARD; }
         PermissionPreset p = PermissionPreset.fromCode(code);
         if (p == null) {
             log.error("[PERM] 智能体权限档位无法识别（按平台默认档 standard 执行，请修正配置）: code={}", code);

@@ -48,7 +48,7 @@ public class ToolInventoryService {
         for (ToolFamily family : ToolFamily.values()) {
             List<ToolDescriptor> ds = registry.ofFamily(family);
             if (ds.isEmpty()) {
-                if (family == ToolFamily.MCP) out.add(mcpNoticeRow(master));
+                if (family == ToolFamily.MCP){ out.add(mcpNoticeRow(master)); }
                 continue;
             }
             String globalKey = ds.stream().map(ToolDescriptor::gateKey)

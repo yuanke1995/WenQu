@@ -136,7 +136,7 @@ final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnCon
 
         @Override
         public void onOutput(com.wenqu.ai.agent.tool.ToolInvocation inv, String delta) {
-            if (delta == null) return;
+            if (delta == null){ return; }
             turn.channel().emit(com.wenqu.ai.engine.RunEventType.TOOL_OUTPUT,
                     com.alibaba.fastjson2.JSON.toJSONString(Map.of("name", inv.toolName(), "delta", delta)));
         }

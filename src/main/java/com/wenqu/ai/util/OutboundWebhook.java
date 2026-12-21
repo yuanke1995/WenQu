@@ -63,7 +63,7 @@ public final class OutboundWebhook {
                     .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
             if (extraHeaders != null) {
                 for (Map.Entry<String, String> h : extraHeaders.entrySet()) {
-                    if (h.getKey() != null && h.getValue() != null) b.header(h.getKey(), h.getValue());
+                    if (h.getKey() != null && h.getValue() != null){ b.header(h.getKey(), h.getValue()); }
                 }
             }
             if (secret != null && !secret.isBlank()) {

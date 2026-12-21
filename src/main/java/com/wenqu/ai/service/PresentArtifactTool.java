@@ -79,7 +79,7 @@ public class PresentArtifactTool {
         String sessionId = null;
         if (toolContext != null) {
             Object v = toolContext.getContext().get(CTX_SESSION_ID);
-            if (v != null) sessionId = String.valueOf(v);
+            if (v != null){ sessionId = String.valueOf(v); }
         }
         if (sessionId == null || sessionId.isBlank()) {
             return "无法定位当前会话，产物交付失败";
@@ -124,7 +124,7 @@ public class PresentArtifactTool {
     }
 
     private static String extOf(String filename) {
-        if (filename == null) return "";
+        if (filename == null){ return ""; }
         int dot = filename.lastIndexOf('.');
         return dot < 0 ? "" : filename.substring(dot + 1).toLowerCase();
     }

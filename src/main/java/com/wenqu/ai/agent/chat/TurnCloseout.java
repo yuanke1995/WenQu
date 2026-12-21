@@ -14,10 +14,10 @@ public final class TurnCloseout {
 
     /** 中断尾标的优先级：用户停止 &gt; 预算 &gt; 停滞 &gt; 等待超时 &gt; 默认截断。 */
     public static String interruptMarker(boolean stopped, boolean timedOut, boolean budget, boolean stalled) {
-        if (stopped) return TurnRecorder.STOP_SUFFIX;
-        if (budget) return TurnRecorder.BUDGET_SUFFIX;
-        if (stalled) return TurnRecorder.STALL_SUFFIX;
-        if (timedOut) return "\n\n> ⏹ 等待确认超时，这一轮没有继续执行";
+        if (stopped){ return TurnRecorder.STOP_SUFFIX; }
+        if (budget){ return TurnRecorder.BUDGET_SUFFIX; }
+        if (stalled){ return TurnRecorder.STALL_SUFFIX; }
+        if (timedOut){ return "\n\n> ⏹ 等待确认超时，这一轮没有继续执行"; }
         return TurnRecorder.TRUNCATION_SUFFIX;
     }
 
@@ -55,12 +55,12 @@ public final class TurnCloseout {
      */
     public static String earlyExitReason(String spokenFailure, boolean neverLaunched, boolean timedOut,
                                          boolean ranOutBudget, boolean stalled, boolean cutByMaxIters) {
-        if (spokenFailure != null && !spokenFailure.isBlank()) return spokenFailure;
-        if (neverLaunched) return "这一轮模型没有被调用，请重试或新建一条会话再问";
-        if (timedOut) return "等你确认的那一步超时，这一轮没有继续执行";
-        if (ranOutBudget) return TurnRecorder.TURN_BUDGET_NOTE;
-        if (stalled) return TurnRecorder.STALL_NOTE;
-        if (cutByMaxIters) return "推理步数已用满，活没干完就停了";
+        if (spokenFailure != null && !spokenFailure.isBlank()){ return spokenFailure; }
+        if (neverLaunched){ return "这一轮模型没有被调用，请重试或新建一条会话再问"; }
+        if (timedOut){ return "等你确认的那一步超时，这一轮没有继续执行"; }
+        if (ranOutBudget){ return TurnRecorder.TURN_BUDGET_NOTE; }
+        if (stalled){ return TurnRecorder.STALL_NOTE; }
+        if (cutByMaxIters){ return "推理步数已用满，活没干完就停了"; }
         return null;
     }
 
@@ -72,8 +72,8 @@ public final class TurnCloseout {
 
     /** 轮终 webhook 的状态口径：停/stall=stopped（用户侧行为），超时/预算=failed，其余=completed。 */
     public static String webhookStatus(boolean stopped, boolean stalled, boolean timedOut, boolean budget) {
-        if (stopped || stalled) return "stopped";
-        if (timedOut || budget) return "failed";
+        if (stopped || stalled){ return "stopped"; }
+        if (timedOut || budget){ return "failed"; }
         return "completed";
     }
 

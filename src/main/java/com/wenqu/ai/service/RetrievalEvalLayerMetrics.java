@@ -23,7 +23,11 @@ public final class RetrievalEvalLayerMetrics {
                                             List<Integer> ks) {
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, RetrievalEvaluationService.EvalCase> caseById = new HashMap<>();
-        if (cases != null) for (var c : cases) caseById.put(c.id(), c);
+        if (cases != null) {
+            for (var c : cases){
+                caseById.put(c.id(), c);
+                }
+        }
 
         List<RetrievalEvaluationService.CaseResult> answerable = new ArrayList<>();
         List<RetrievalEvaluationService.CaseResult> unanswerable = new ArrayList<>();
@@ -119,16 +123,16 @@ public final class RetrievalEvalLayerMetrics {
     }
 
     private static boolean hasForbidden(RetrievalEvaluationService.EvalCase c) {
-        if (c == null || c.relevance() == null) return false;
+        if (c == null || c.relevance() == null){ return false; }
         return c.relevance().values().stream().anyMatch(v -> v != null && v < 0);
     }
 
     private static boolean leaks(RetrievalEvaluationService.CaseResult r,
                                  RetrievalEvaluationService.EvalCase c) {
-        if (c == null || c.relevance() == null) return false;
+        if (c == null || c.relevance() == null){ return false; }
         for (var hit : r.hits()) {
             Integer rel = c.relevance().get(hit.knowledgeId());
-            if (rel != null && rel < 0) return true;
+            if (rel != null && rel < 0){ return true; }
         }
         return false;
     }

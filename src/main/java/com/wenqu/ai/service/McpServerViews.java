@@ -54,8 +54,8 @@ final class McpServerViews {
      * 最终展示状态：停用恒 disabled（停用不建连，也不该报失败）；已连接的失败翻转优先于粘性状态。
      */
     static String displayState(UserMcp row, String stickyState, String flipped) {
-        if (flipped != null) return flipped;
-        if (!Integer.valueOf(1).equals(row.getEnabled())) return "disabled";
+        if (flipped != null){ return flipped; }
+        if (!Integer.valueOf(1).equals(row.getEnabled())){ return "disabled"; }
         return stickyState == null ? "unknown" : stickyState;
     }
 
@@ -63,7 +63,7 @@ final class McpServerViews {
     static Set<String> enabledNames(List<UserMcp> rows) {
         Set<String> out = new java.util.LinkedHashSet<>();
         for (UserMcp row : rows) {
-            if (Integer.valueOf(1).equals(row.getEnabled()) && row.getName() != null) out.add(row.getName());
+            if (Integer.valueOf(1).equals(row.getEnabled()) && row.getName() != null){ out.add(row.getName()); }
         }
         return out;
     }

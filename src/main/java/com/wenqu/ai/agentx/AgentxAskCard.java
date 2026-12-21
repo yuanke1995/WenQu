@@ -40,7 +40,7 @@ public class AgentxAskCard {
                 Object options = in.get("options");
                 one.put("options", options instanceof List<?> l ? l : List.of());
                 // multi 只在为真时写：省略=单选，别让用户侧多认一种「显式 false」的写法
-                if (boolOf(in.get("multi"))) one.put("multi", true);
+                if (boolOf(in.get("multi"))){ one.put("multi", true); }
                 questions = List.of(one);
             }
         } else {

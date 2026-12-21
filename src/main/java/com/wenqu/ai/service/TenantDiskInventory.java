@@ -157,7 +157,7 @@ public class TenantDiskInventory {
         List<TenantInventoryTableVo> perTable = new ArrayList<>();
         long totalRows = 0;
         for (String table : tables) {
-            if ("c_ai_tenant".equals(table)) continue;
+            if ("c_ai_tenant".equals(table)){ continue; }
             try {
                 Long n = jdbc.queryForObject("select count(*) from `" + table + "` where tenant_id = ?",
                         Long.class, tenantId);

@@ -58,7 +58,7 @@ public class AgentxAgentFinalize {
         com.wenqu.ai.service.EffectiveWorkspace ew = in.ew();
         memoryGate.apply(agentBuilder, cmd, hooks, auxModel);
         io.agentscope.harness.agent.DistributedStore distributedStore = infra.distributedStore();
-        if (distributedStore != null) agentBuilder.distributedStore(distributedStore);
+        if (distributedStore != null){ agentBuilder.distributedStore(distributedStore); }
         // 非团队轮用无操作实现（避免沙盒文件系统版的每轮 HTTP 往返）；团队轮换 Redis 总线
         boolean teamOn = teamActive && teamBus != null;
         agentBuilder.messageBus(teamOn ? teamBus : NoopBusComponents.MESSAGE_BUS);
@@ -68,7 +68,7 @@ public class AgentxAgentFinalize {
         for (WenquAgentxTools.SubagentTarget target : subagentTargets) {
             agentBuilder.subagentFactory(target.agentId(), target.description(), target.factory());
         }
-        if (teamActive) teamMode.apply(agentBuilder, cmd, teamGateway);
+        if (teamActive){ teamMode.apply(agentBuilder, cmd, teamGateway); }
         HarnessAgent agent = agentBuilder.build();
         toolFinisher.finish(agent, cmd, slot, hooks, frameworkFs, ew);
         return agent;

@@ -28,7 +28,7 @@ public final class AgentxPermissions {
 
     /** 档位 → 框架权限模式（null 策略按最保守的只读档）。 */
     public static PermissionMode modeOf(ExecutionPolicy policy) {
-        if (policy == null || policy.preset() == null) return PermissionMode.EXPLORE;
+        if (policy == null || policy.preset() == null){ return PermissionMode.EXPLORE; }
         return switch (policy.preset()) {
             case RESEARCH -> PermissionMode.EXPLORE;
             case STANDARD -> PermissionMode.DEFAULT;
@@ -70,7 +70,7 @@ public final class AgentxPermissions {
                 .mode(modeOf(policy, guestMcpAllow));
         if (policy != null && policy.deny() != null) {
             for (String name : policy.deny()) {
-                if (name == null || name.isBlank()) continue;
+                if (name == null || name.isBlank()){ continue; }
                 builder.addDenyRule(name, new PermissionRule(name, null, PermissionBehavior.DENY, "wenqu-tier"));
             }
         }

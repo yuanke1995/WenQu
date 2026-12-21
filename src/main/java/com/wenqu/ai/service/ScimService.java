@@ -84,7 +84,7 @@ public class ScimService {
             if (!token.isBlank()) {
                 for (IdentityProvider p : enabledScimProviders()) {
                     String expect = bearerToken(p);
-                    if (expect != null && constantTimeEquals(token, expect)) return p;
+                    if (expect != null && constantTimeEquals(token, expect)){ return p; }
                 }
             }
         }
@@ -106,7 +106,7 @@ public class ScimService {
     /** config JSON（整块 RSA 解密后解析；坏配置返回 null） */
     public JsonNode config(IdentityProvider p) {
         String raw = p.getConfig();
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         raw = crypto.decrypt(raw);
         try {
             return json.readTree(raw);
@@ -137,7 +137,7 @@ public class ScimService {
         m.put("userName", u.getUid());
         m.put("displayName", u.getUsername());
         m.put("active", u.getStatus() == null || u.getStatus() == 1);
-        if (externalId != null) m.put("externalId", externalId);
+        if (externalId != null){ m.put("externalId", externalId); }
         Map<String, Object> meta = new java.util.LinkedHashMap<>();
         meta.put("resourceType", "User");
         meta.put("location", BASE_PATH + "/Users/" + u.getUid());
@@ -151,7 +151,7 @@ public class ScimService {
      */
     public User createScimUser(IdentityProvider p, JsonNode body) {
         String userName = text(body, "userName");
-        if (userName == null) throw new ScimException(400, "SCIM User 缺少必填属性 userName");
+        if (userName == null){ throw new ScimException(400, "SCIM User 缺少必填属性 userName"); }
         JsonNode nameNode = body.get("name");
         String displayName = firstNonBlank(text(body, "displayName"),
                 nameNode == null ? null : text(nameNode, "formatted"));
@@ -159,7 +159,7 @@ public class ScimService {
         boolean active = !Boolean.FALSE.equals(boolOf(body.get("active")));
 
         User exist = resolveByScimIdentity(p, externalId, userName);
-        if (exist != null) throw new ScimException(409, "用户已存在（userName/externalId 冲突）: " + userName);
+        if (exist != null){ throw new ScimException(409, "用户已存在（userName/externalId 冲突）: " + userName); }
 
         String uid = externalUserService.ensureUniqueUid(
                 externalUserService.sanitizeUid("scim", userName), externalId);
@@ -198,9 +198,9 @@ public class ScimService {
         JsonNode nameNode = body.get("name");
         String displayName = firstNonBlank(text(body, "displayName"),
                 nameNode == null ? null : text(nameNode, "formatted"));
-        if (displayName != null) u.setUsername(displayName);
+        if (displayName != null){ u.setUsername(displayName); }
         Boolean active = boolOf(body.get("active"));
-        if (active != null) applyActive(p, u, active, "PUT");
+        if (active != null){ applyActive(p, u, active, "PUT"); }
         userMapper.updateById(u);
         String externalId = firstNonBlank(text(body, "externalId"), userNameFallback(p, uid));
         upsertAttrs(uid, p.getId(), externalId, body);
@@ -212,19 +212,19 @@ public class ScimService {
     public User patchScimUser(IdentityProvider p, String uid, JsonNode body) {
         User u = requireUser(uid);
         JsonNode ops = body.get("Operations");
-        if (ops == null) ops = body.get("operations");
-        if (ops == null || !ops.isArray()) throw new ScimException(400, "PATCH 缺少 Operations");
+        if (ops == null){ ops = body.get("operations"); }
+        if (ops == null || !ops.isArray()){ throw new ScimException(400, "PATCH 缺少 Operations"); }
         boolean touched = false;
         for (JsonNode op : ops) {
             String opName = text(op, "op");
             String path = text(op, "path");
             JsonNode value = op.get("value");
-            if (opName == null) continue;
+            if (opName == null){ continue; }
             boolean isReplace = "replace".equalsIgnoreCase(opName) || "add".equalsIgnoreCase(opName);
             if (isReplace && "active".equalsIgnoreCase(path)) {
                 Boolean v = value == null ? null : value.isBoolean() ? value.asBoolean()
                         : value.isTextual() ? Boolean.parseBoolean(value.asText()) : null;
-                if (v == null) throw new ScimException(400, "PATCH active 的 value 必须是布尔");
+                if (v == null){ throw new ScimException(400, "PATCH active 的 value 必须是布尔"); }
                 applyActive(p, u, v, "PATCH");
                 touched = true;
             } else if (isReplace && (path == null || path.equalsIgnoreCase("displayName")) && value != null) {
@@ -246,7 +246,7 @@ public class ScimService {
                 // remove active 无意义，忽略
             }
         }
-        if (touched) userMapper.updateById(u);
+        if (touched){ userMapper.updateById(u); }
         syncLog(p, 0, 1, 0, "patchUser " + uid);
         return u;
     }
@@ -274,11 +274,11 @@ public class ScimService {
 
     /** SCIM filter（仅支持 userName eq "x" / externalId eq "x" —— Entra/Okta 主用形态） */
     public User findByFilter(IdentityProvider p, String filter) {
-        if (filter == null || filter.isBlank()) return null;
+        if (filter == null || filter.isBlank()){ return null; }
         var m = java.util.regex.Pattern
                 .compile("(\\w+)\\s+eq\\s+\"([^\"]*)\"", java.util.regex.Pattern.CASE_INSENSITIVE)
                 .matcher(filter.trim());
-        if (!m.matches()) throw new ScimException(400, "不支持的 filter 语法（仅支持 <attr> eq \"value\"）");
+        if (!m.matches()){ throw new ScimException(400, "不支持的 filter 语法（仅支持 <attr> eq \"value\"）"); }
         String attr = m.group(1).toLowerCase();
         String value = m.group(2);
         if ("username".equals(attr)) {
@@ -296,17 +296,17 @@ public class ScimService {
 
     private User requireUser(String uid) {
         User u = uid == null ? null : userMapper.selectById(uid);
-        if (u == null) throw new ScimException(404, "用户不存在: " + uid);
+        if (u == null){ throw new ScimException(404, "用户不存在: " + uid); }
         return u;
     }
 
     /** SCIM 身份三路解析：绑定表 externalId → uid 直认 → userName（兜底） */
     private User resolveByScimIdentity(IdentityProvider p, String externalId, String userName) {
         String uid = identityService.uidOfExternal(p.getId(), externalId);
-        if (uid != null) return userMapper.selectById(uid);
+        if (uid != null){ return userMapper.selectById(uid); }
         if (userName != null && userName.matches("[A-Za-z0-9_@.\\-]{1,64}")) {
             User u = userMapper.selectById(userName);
-            if (u != null) return u;
+            if (u != null){ return u; }
         }
         return null;
     }
@@ -324,8 +324,8 @@ public class ScimService {
                 identityService.bind(uid, providerId, externalId);
                 i = identityService.findOf(uid, providerId);
             }
-            if (i == null) return;
-            if (!body.isEmpty()) i.setExternalAttrs(json.writeValueAsString(body));
+            if (i == null){ return; }
+            if (!body.isEmpty()){ i.setExternalAttrs(json.writeValueAsString(body)); }
             i.setLastSynced(LocalDateTime.now());
             identityService.updateAttrs(i);
         } catch (Exception e) {
@@ -366,14 +366,14 @@ public class ScimService {
         GroupRoleMapping g = mappingMapper.selectOne(new LambdaQueryWrapper<GroupRoleMapping>()
                 .eq(GroupRoleMapping::getProviderId, p.getId())
                 .eq(GroupRoleMapping::getExternalGroup, groupId).last("LIMIT 1"));
-        if (g == null) throw new ScimException(404, "组不存在: " + groupId);
+        if (g == null){ throw new ScimException(404, "组不存在: " + groupId); }
         return g;
     }
 
     /** 建组（幂等）：登记组名 + 成员落事实源；已配置映射则成员即时授角色/部门 */
     public GroupRoleMapping createGroup(IdentityProvider p, JsonNode body) {
         String displayName = text(body, "displayName");
-        if (displayName == null) throw new ScimException(400, "SCIM Group 缺少必填属性 displayName");
+        if (displayName == null){ throw new ScimException(400, "SCIM Group 缺少必填属性 displayName"); }
         GroupRoleMapping exist = mappingMapper.selectOne(new LambdaQueryWrapper<GroupRoleMapping>()
                 .eq(GroupRoleMapping::getProviderId, p.getId())
                 .eq(GroupRoleMapping::getExternalGroup, displayName).last("LIMIT 1"));
@@ -387,12 +387,12 @@ public class ScimService {
     public GroupRoleMapping patchGroup(IdentityProvider p, String groupId, JsonNode body) {
         GroupRoleMapping g = requireGroup(p, groupId);
         JsonNode ops = body.get("Operations");
-        if (ops == null) ops = body.get("operations");
-        if (ops == null || !ops.isArray()) throw new ScimException(400, "PATCH 缺少 Operations");
+        if (ops == null){ ops = body.get("operations"); }
+        if (ops == null || !ops.isArray()){ throw new ScimException(400, "PATCH 缺少 Operations"); }
         for (JsonNode op : ops) {
             String opName = text(op, "op");
             JsonNode value = op.get("value");
-            if (opName == null || value == null || !value.isArray()) continue;
+            if (opName == null || value == null || !value.isArray()){ continue; }
             boolean add = "add".equalsIgnoreCase(opName);
             if (add || "remove".equalsIgnoreCase(opName)) {
                 applyMembers(p, g, memberValues(value), add);
@@ -411,10 +411,10 @@ public class ScimService {
                 .eq(GroupMember::getExternalGroup, g.getExternalGroup()));
         var currentUids = current.stream().map(GroupMember::getUid).toList();
         for (String uid : target) {
-            if (!currentUids.contains(uid)) applyMemberJoin(p, g, uid);
+            if (!currentUids.contains(uid)){ applyMemberJoin(p, g, uid); }
         }
         for (GroupMember gm : current) {
-            if (!target.contains(gm.getUid())) applyMemberLeave(p, g, gm.getUid());
+            if (!target.contains(gm.getUid())){ applyMemberLeave(p, g, gm.getUid()); }
         }
         syncLog(p, 0, 0, 0, "updateGroup " + groupId);
         return g;
@@ -444,7 +444,7 @@ public class ScimService {
         if (members != null && members.isArray()) {
             for (JsonNode m : members) {
                 String v = text(m, "value");
-                if (v != null && !v.isBlank()) out.add(v);
+                if (v != null && !v.isBlank()){ out.add(v); }
             }
         }
         return out;
@@ -457,8 +457,8 @@ public class ScimService {
                 log.warn("[SCIM] 组成员 {} 无法解析为本地账号（跳过）group={}", v, g.getExternalGroup());
                 continue;
             }
-            if (join) applyMemberJoin(p, g, uid);
-            else applyMemberLeave(p, g, uid);
+            if (join){ applyMemberJoin(p, g, uid); }
+            else { applyMemberLeave(p, g, uid); }
         }
     }
 
@@ -501,10 +501,10 @@ public class ScimService {
 
     /** 成员 value 三路解析：本地 uid 直认 → 身份绑定 externalId → userName */
     private String resolveMemberUid(IdentityProvider p, String value) {
-        if (value == null || value.isBlank()) return null;
-        if (userMapper.selectById(value) != null) return value;
+        if (value == null || value.isBlank()){ return null; }
+        if (userMapper.selectById(value) != null){ return value; }
         String uid = identityService.uidOfExternal(p.getId(), value);
-        if (uid != null) return uid;
+        if (uid != null){ return uid; }
         User u = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getUsername, value).last("LIMIT 1"));
         return u == null ? null : u.getUid();
     }
@@ -541,23 +541,23 @@ public class ScimService {
     // ==================== 杂项 ====================
 
     private static String text(JsonNode node, String field) {
-        if (node == null || field == null) return null;
+        if (node == null || field == null){ return null; }
         JsonNode v = node.get(field);
-        if (v == null || v.isNull()) return null;
+        if (v == null || v.isNull()){ return null; }
         String s = v.asText("");
         return s.isBlank() ? null : s.trim();
     }
 
     private static Boolean boolOf(JsonNode v) {
-        if (v == null || v.isNull()) return null;
-        if (v.isBoolean()) return v.asBoolean();
-        if (v.isTextual()) return Boolean.parseBoolean(v.asText());
+        if (v == null || v.isNull()){ return null; }
+        if (v.isBoolean()){ return v.asBoolean(); }
+        if (v.isTextual()){ return Boolean.parseBoolean(v.asText()); }
         return null;
     }
 
     private static String firstNonBlank(String... values) {
         for (String v : values) {
-            if (v != null && !v.isBlank()) return v.trim();
+            if (v != null && !v.isBlank()){ return v.trim(); }
         }
         return null;
     }

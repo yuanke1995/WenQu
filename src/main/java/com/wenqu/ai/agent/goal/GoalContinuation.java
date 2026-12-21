@@ -85,7 +85,7 @@ public class GoalContinuation {
     public static final int MAX_TEXT = 400;
 
     public static GoalContinuation fromJson(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             GoalContinuation c = JSON.parseObject(json, GoalContinuation.class);
             return c == null ? null : c.normalized();
@@ -109,7 +109,7 @@ public class GoalContinuation {
         gaps = normalizeList(gaps);
         waiting = clip(waiting, 500);
         lastSummary = clip(lastSummary, 2000);
-        if (updatedAt == null) updatedAt = LocalDateTime.now();
+        if (updatedAt == null){ updatedAt = LocalDateTime.now(); }
         return this;
     }
 
@@ -136,14 +136,14 @@ public class GoalContinuation {
     }
 
     private static List<String> normalizeList(List<String> in) {
-        if (in == null) return new ArrayList<>();
+        if (in == null){ return new ArrayList<>(); }
         LinkedHashSet<String> out = new LinkedHashSet<>();
         for (String s : in) {
             String v = clip(s, MAX_TEXT);
-            if (v != null && !v.isBlank()) out.add(v);
+            if (v != null && !v.isBlank()){ out.add(v); }
         }
         List<String> list = new ArrayList<>(out);
-        if (list.size() > MAX_LIST) list = new ArrayList<>(list.subList(list.size() - MAX_LIST, list.size()));
+        if (list.size() > MAX_LIST){ list = new ArrayList<>(list.subList(list.size() - MAX_LIST, list.size())); }
         return list;
     }
 
@@ -151,15 +151,15 @@ public class GoalContinuation {
         LinkedHashSet<String> set = new LinkedHashSet<>(old == null ? List.of() : old);
         for (String s : add) {
             String v = clip(s, MAX_TEXT);
-            if (v != null && !v.isBlank()) set.add(v);
+            if (v != null && !v.isBlank()){ set.add(v); }
         }
         List<String> list = new ArrayList<>(set);
-        if (list.size() > MAX_LIST) list = new ArrayList<>(list.subList(list.size() - MAX_LIST, list.size()));
+        if (list.size() > MAX_LIST){ list = new ArrayList<>(list.subList(list.size() - MAX_LIST, list.size())); }
         return list;
     }
 
     private static String clip(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String v = s.strip();
         return v.length() <= max ? v : v.substring(0, max) + "…";
     }
@@ -174,19 +174,19 @@ public class GoalContinuation {
         appendList(b, "产物", artifacts);
         appendList(b, "失败尝试（不要重复）", failedAttempts);
         appendList(b, "待补缺口", gaps);
-        if (waiting != null && !waiting.isBlank()) b.append("等待：").append(waiting).append('\n');
+        if (waiting != null && !waiting.isBlank()){ b.append("等待：").append(waiting).append('\n'); }
         if (lastSummary != null && !lastSummary.isBlank()) {
             b.append("上一轮交付：").append(lastSummary).append('\n');
         }
-        if (forceReplan) b.append("注意：上一轮没有实质进展，本轮先重新规划再动手。\n");
+        if (forceReplan){ b.append("注意：上一轮没有实质进展，本轮先重新规划再动手。\n"); }
         return b.toString();
     }
 
     private static void appendList(StringBuilder b, String title, List<String> list) {
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty()){ return; }
         b.append(title).append("：\n");
         int i = 1;
-        for (String s : list) b.append("  ").append(i++).append(". ").append(s).append('\n');
+        for (String s : list){ b.append("  ").append(i++).append(". ").append(s).append('\n'); }
     }
 
     /** 空上下文（新目标）。 */

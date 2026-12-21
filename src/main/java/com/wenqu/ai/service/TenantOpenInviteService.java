@@ -54,9 +54,9 @@ public class TenantOpenInviteService {
             throw new BizException("要填一个有效的联系邮箱（客户凭它接受邀请）");
         }
         int uses = maxUses == null ? 1 : maxUses;
-        if (uses < 0 || uses > 100) throw new BizException("可用次数需在 0-100 之间（0=不限）");
+        if (uses < 0 || uses > 100){ throw new BizException("可用次数需在 0-100 之间（0=不限）"); }
         int days = expireDays == null ? 7 : expireDays;
-        if (days < 1 || days > 30) throw new BizException("有效期需在 1-30 天之间");
+        if (days < 1 || days > 30){ throw new BizException("有效期需在 1-30 天之间"); }
         String desired = desiredId == null || desiredId.isBlank() ? null : desiredId.trim().toLowerCase();
         if (desired != null && !ID.matcher(desired).matches()) {
             throw new BizException("租户标识只能用 2-32 位小写字母、数字、- 或 _");
@@ -114,8 +114,8 @@ public class TenantOpenInviteService {
 
     public void revoke(String id) {
         TenantOpenInvite i = mapper.selectById(id);
-        if (i == null) throw new BizException("邀请不存在");
-        if ("revoked".equals(i.getStatus())) return;
+        if (i == null){ throw new BizException("邀请不存在"); }
+        if ("revoked".equals(i.getStatus())){ return; }
         i.setStatus("revoked");
         mapper.updateById(i);
         audit.record("[AUDIT] 撤销开通邀请 id={} 机构={}", id, i.getOrgName());
@@ -144,22 +144,22 @@ public class TenantOpenInviteService {
             throw new BizException("这个邀请限定给 " + i.getContactEmail() + "，请用该邮箱接受");
         }
         String org = trim(orgName, 80);
-        if (org == null) org = i.getOrgName();
-        if (org == null) throw new BizException("要填机构名称");
+        if (org == null){ org = i.getOrgName(); }
+        if (org == null){ throw new BizException("要填机构名称"); }
         String tid = desiredId == null || desiredId.isBlank() ? i.getDesiredId() : desiredId.trim().toLowerCase();
-        if (tid == null || tid.isBlank()) throw new BizException("要给工作区起一个标识");
+        if (tid == null || tid.isBlank()){ throw new BizException("要给工作区起一个标识"); }
         if (!ID.matcher(tid).matches()) {
             throw new BizException("工作区标识只能用 2-32 位小写字母、数字、- 或 _");
         }
-        if (tenantService.exists(tid)) throw new BizException("这个标识已被占用，换一个");
-        if (password == null || password.length() < 6) throw new BizException("密码至少 6 位");
+        if (tenantService.exists(tid)){ throw new BizException("这个标识已被占用，换一个"); }
+        if (password == null || password.length() < 6){ throw new BizException("密码至少 6 位"); }
 
         int claimed = mapper.update(null, new LambdaUpdateWrapper<TenantOpenInvite>()
                 .eq(TenantOpenInvite::getId, i.getId())
                 .eq(TenantOpenInvite::getStatus, "active")
                 .apply("(max_uses = 0 or used_count < max_uses)")
                 .setSql("used_count = used_count + 1"));
-        if (claimed == 0) throw new BizException("这个邀请已被使用或已失效");
+        if (claimed == 0){ throw new BizException("这个邀请已被使用或已失效"); }
 
         Tenant t;
         try {
@@ -202,10 +202,10 @@ public class TenantOpenInviteService {
 
     private TenantOpenInvite valid(String token) {
         String t = token == null ? "" : token.trim();
-        if (t.isBlank()) throw new BizException("邀请链接不完整");
+        if (t.isBlank()){ throw new BizException("邀请链接不完整"); }
         TenantOpenInvite i = mapper.selectOne(new LambdaQueryWrapper<TenantOpenInvite>()
                 .eq(TenantOpenInvite::getTokenHash, sha256(t)));
-        if (i == null) throw new BizException("邀请链接无效或已被撤销");
+        if (i == null){ throw new BizException("邀请链接无效或已被撤销"); }
         String status = statusOf(i);
         if (!"active".equals(status)) {
             throw new BizException( switch (status) {
@@ -219,10 +219,10 @@ public class TenantOpenInviteService {
     }
 
     private static String statusOf(TenantOpenInvite i) {
-        if ("revoked".equals(i.getStatus())) return "revoked";
-        if (i.getExpiresAt() != null && i.getExpiresAt().isBefore(LocalDateTime.now())) return "expired";
+        if ("revoked".equals(i.getStatus())){ return "revoked"; }
+        if (i.getExpiresAt() != null && i.getExpiresAt().isBefore(LocalDateTime.now())){ return "expired"; }
         if (i.getMaxUses() != null && i.getMaxUses() > 0
-                && i.getUsedCount() != null && i.getUsedCount() >= i.getMaxUses()) return "exhausted";
+                && i.getUsedCount() != null && i.getUsedCount() >= i.getMaxUses()) { return "exhausted"; }
         return "active";
     }
 
@@ -231,10 +231,10 @@ public class TenantOpenInviteService {
     }
 
     private static String trim(String v, int max) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = v.trim();
-        if (s.isEmpty()) return null;
-        if (s.length() > max) throw new BizException("内容过长（上限 " + max + " 字）");
+        if (s.isEmpty()){ return null; }
+        if (s.length() > max){ throw new BizException("内容过长（上限 " + max + " 字）"); }
         return s;
     }
 }

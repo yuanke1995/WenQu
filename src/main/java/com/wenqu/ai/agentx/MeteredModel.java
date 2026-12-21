@@ -71,7 +71,7 @@ public final class MeteredModel implements Model {
      * suppressed 上（各家版本不同），只读 {@code getMessage()} 就又回到那句没有信息量的话上。
      */
     private static String errorText(Throwable err) {
-        if (err == null) return "";
+        if (err == null){ return ""; }
         StringBuilder sb = new StringBuilder();
         java.util.Deque<Throwable> stack = new java.util.ArrayDeque<>();
         java.util.Set<Throwable> seen =
@@ -79,14 +79,14 @@ public final class MeteredModel implements Model {
         stack.push(err);
         while (!stack.isEmpty()) {
             Throwable t = stack.pop();
-            if (t == null || !seen.add(t)) continue;
+            if (t == null || !seen.add(t)){ continue; }
             String m = t.getMessage();
             if (m != null && !m.isBlank()) {
-                if (sb.length() > 0) sb.append(" | ");
+                if (sb.length() > 0){ sb.append(" | "); }
                 sb.append(m.strip());
             }
-            if (t.getCause() != null) stack.push(t.getCause());
-            for (Throwable suppressed : t.getSuppressed()) stack.push(suppressed);
+            if (t.getCause() != null){ stack.push(t.getCause()); }
+            for (Throwable suppressed : t.getSuppressed()){ stack.push(suppressed); }
         }
         String out = sb.toString();
         return out.length() > 900 ? out.substring(0, 900) : out;
@@ -117,16 +117,16 @@ public final class MeteredModel implements Model {
                         lastModelError.set(errorText(err));
                     })
                     .map(response -> {
-                        if (response == null) return null;
+                        if (response == null){ return null; }
                         if (response.getFinishReason() != null || response.getUsage() != null) {
                             sawTerminalBlock[0] = true;
                         }
                         return response;
                     })
                     .doOnNext(response -> {
-                        if (response == null) return;
+                        if (response == null){ return; }
                         responseCount[0]++;
-                        if (response.getUsage() != null) last[0] = response.getUsage();
+                        if (response.getUsage() != null){ last[0] = response.getUsage(); }
                         String text = textOf(response);
                         if (text != null && !text.isEmpty()) {
                             received.append(text);
@@ -170,7 +170,7 @@ public final class MeteredModel implements Model {
      * 只认 TextBlock 会在「用户在思考阶段就叫停」那一拍估出 0，等于把真实发生的钱记成没发生。
      */
     private static String textOf(io.agentscope.core.model.ChatResponse response) {
-        if (response.getContent() == null) return null;
+        if (response.getContent() == null){ return null; }
         StringBuilder sb = new StringBuilder();
         for (io.agentscope.core.message.ContentBlock block : response.getContent()) {
             if (block instanceof io.agentscope.core.message.TextBlock text && text.getText() != null) {
@@ -185,10 +185,10 @@ public final class MeteredModel implements Model {
 
     /** 本次请求送出去的提示词文本（估算输入用） */
     private static String promptText(List<io.agentscope.core.message.Msg> messages) {
-        if (messages == null) return "";
+        if (messages == null){ return ""; }
         StringBuilder sb = new StringBuilder();
         for (io.agentscope.core.message.Msg m : messages) {
-            if (m == null || m.getContent() == null) continue;
+            if (m == null || m.getContent() == null){ continue; }
             for (io.agentscope.core.message.ContentBlock block : m.getContent()) {
                 if (block instanceof io.agentscope.core.message.TextBlock text && text.getText() != null) {
                     sb.append(text.getText()).append('\n');

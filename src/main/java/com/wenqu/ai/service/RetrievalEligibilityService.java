@@ -51,7 +51,7 @@ public class RetrievalEligibilityService {
         StringBuilder sb = new StringBuilder("%,");
         for (int i = 0; i < t.length(); i++) {
             char c = t.charAt(i);
-            if (c == '%' || c == '_' || c == '\\') sb.append('\\');
+            if (c == '%' || c == '_' || c == '\\'){ sb.append('\\'); }
             sb.append(c);
         }
         sb.append(",%");
@@ -75,7 +75,7 @@ public class RetrievalEligibilityService {
                 String docId = k != null && k.getDocId() != null ? String.valueOf(k.getDocId()) : metadataDocId(d);
                 // docId 为空 = 手动知识块：无文档级条件时计为有效，否则剔除
                 if (docId == null || docId.isBlank()) {
-                    if (!f.requiresDocument()) n++;
+                    if (!f.requiresDocument()){ n++; }
                 } else if (eligible.docIds().contains(docId)) {
                     n++;
                 }
@@ -129,20 +129,20 @@ public class RetrievalEligibilityService {
             Set<String> visibleKbIds = loadVisibleKbIds();
             if (visibleKbIds == null) {
                 // 库可见性查询失败：不猜、不放行，退回不下的检索（文档级晚绑定过滤仍会拦住越权）
-                if (diag != null) diag.aclPushdownFailed("可见库集合查询失败");
+                if (diag != null){ diag.aclPushdownFailed("可见库集合查询失败"); }
                 return null;
             }
             if (kbIds != null && !kbIds.isEmpty()) {
                 visibleKbIds.retainAll(kbIds);
             }
             String kbGate = documentAclTags.buildKbGateExpression(visibleKbIds);
-            if (pushdownDocIds == null) return kbGate;
+            if (pushdownDocIds == null){ return kbGate; }
             String docGate = DocumentAclTags.buildTagInExpression(
                     DocumentAclTags.FIELD_DOC_ID, new LinkedHashSet<>(pushdownDocIds));
-            if (docGate == null) return kbGate;
+            if (docGate == null){ return kbGate; }
             return kbGate == null ? docGate : kbGate + " AND " + docGate;
         } catch (Exception e) {
-            if (diag != null) diag.aclPushdownFailed(e.getMessage());
+            if (diag != null){ diag.aclPushdownFailed(e.getMessage()); }
             log.warn("[FAIL-LOUD] 编译库门过滤条件失败，本次退回无下推检索（文档级过滤仍生效）: {}", e.getMessage());
             return null;
         }
@@ -207,7 +207,7 @@ public class RetrievalEligibilityService {
                                                  RetrievalFilter filter) {
         RetrievalFilter f = filter == null ? RetrievalFilter.NONE : filter;
         Set<String> hitDocIds = collectHitDocIds(vectorDocs, kwDocs, kidMap);
-        if (hitDocIds.isEmpty()) return new Eligibility(Set.of(), 0);
+        if (hitDocIds.isEmpty()){ return new Eligibility(Set.of(), 0); }
         try {
             // 平台视图载回命中文档：官方手册文档是 tenant_id=default，常规租户视图会漏掉它们，
             // 导致手册块在可见性复核里被当成「文档不存在」剔除。此处只取元数据，库级可见性由
@@ -233,7 +233,7 @@ public class RetrievalEligibilityService {
         for (Document d : vectorDocs == null ? List.<Document>of() : vectorDocs) {
             Knowledge k = kidMap == null ? null : kidMap.get(String.valueOf(d.getId()));
             String docId = k != null && k.getDocId() != null ? String.valueOf(k.getDocId()) : metadataDocId(d);
-            if (docId != null && !docId.isBlank()) hitDocIds.add(docId);
+            if (docId != null && !docId.isBlank()){ hitDocIds.add(docId); }
         }
         for (Knowledge k : kwDocs == null ? List.<Knowledge>of() : kwDocs) {
             if (k.getDocId() != null && !String.valueOf(k.getDocId()).isBlank()) {
@@ -249,14 +249,14 @@ public class RetrievalEligibilityService {
         Set<String> eligible = new LinkedHashSet<>();
         int metaRejected = 0;
         for (AiDocument d : docs) {
-            if (d == null) continue;
+            if (d == null){ continue; }
             String kbId = d.getKbId();
             // 顺手带回 docId→kbId：关键词命中只有 docId，融合时要按库取权重；手工块无文档行、取不到即走全局
             if (docKbOut != null && kbId != null && !kbId.isBlank()) {
                 docKbOut.put(String.valueOf(d.getId()), kbId);
             }
             // 未挂任何库的文档（kbId 空）按默认库判定（kb_id 空=默认库语义，与管理接口一致）
-            if (!(kbId == null || kbId.isBlank() || visibleKbIds.contains(kbId))) continue;
+            if (!(kbId == null || kbId.isBlank() || visibleKbIds.contains(kbId))){ continue; }
             if (f.accepts(d, kbId)) {
                 eligible.add(String.valueOf(d.getId()));
             } else {
@@ -284,7 +284,7 @@ public class RetrievalEligibilityService {
             w.select(AiDocument::getId)
                     .eq(AiDocument::getDeleted, 0)
                     .eq(AiDocument::getStatus, 0);
-            if (f.kbIds() != null && !f.kbIds().isEmpty()) w.in(AiDocument::getKbId, f.kbIds());
+            if (f.kbIds() != null && !f.kbIds().isEmpty()){ w.in(AiDocument::getKbId, f.kbIds()); }
             if (f.tags() != null && !f.tags().isEmpty()) {
                 w.and(q -> {
                     int i = 0;
@@ -298,10 +298,10 @@ public class RetrievalEligibilityService {
                     }
                 });
             }
-            if (f.fileTypes() != null && !f.fileTypes().isEmpty()) w.in(AiDocument::getFileType, f.fileTypes());
-            if (f.updatedAfter() != null) w.ge(AiDocument::getUpdateTime, f.updatedAfter());
-            if (f.updatedBefore() != null) w.lt(AiDocument::getUpdateTime, f.updatedBefore());
-            if (f.createdBy() != null) w.eq(AiDocument::getCreatedBy, f.createdBy());
+            if (f.fileTypes() != null && !f.fileTypes().isEmpty()){ w.in(AiDocument::getFileType, f.fileTypes()); }
+            if (f.updatedAfter() != null){ w.ge(AiDocument::getUpdateTime, f.updatedAfter()); }
+            if (f.updatedBefore() != null){ w.lt(AiDocument::getUpdateTime, f.updatedBefore()); }
+            if (f.createdBy() != null){ w.eq(AiDocument::getCreatedBy, f.createdBy()); }
             w.last("LIMIT " + Math.max(1, limit));
             return documentMapper.selectList(w).stream()
                     .map(AiDocument::getId).filter(java.util.Objects::nonNull)

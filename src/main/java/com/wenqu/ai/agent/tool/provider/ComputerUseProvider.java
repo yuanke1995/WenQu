@@ -61,9 +61,9 @@ public class ComputerUseProvider implements ToolFamilyProvider {
 
     @Override
     public List<ToolCallback> callbacks(ToolMountContext mc) {
-        if (mc == null || !mc.masterOn()) return List.of();
-        if (!mc.approvalPolicyAllows(family())) return List.of();
-        if (mc.guestMode()) return List.of();   // 桌面是用户个人资产，游客不挂
+        if (mc == null || !mc.masterOn()){ return List.of(); }
+        if (!mc.approvalPolicyAllows(family())){ return List.of(); }
+        if (mc.guestMode()){ return List.of(); }// 桌面是用户个人资产，游客不挂// 桌面是用户个人资产，游客不挂
         // 不加平台开关，改用档位做闸门：动用户电脑只在「完全权限」档可用。
         // standard 档的承诺是「工作区内改文件」，把它扩到桌面等价于静默越界；
         // 收窄发生在装配（模型看不见），而不是执行（点了被拒）。

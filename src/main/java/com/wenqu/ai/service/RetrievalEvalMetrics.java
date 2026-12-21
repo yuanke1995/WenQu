@@ -20,7 +20,7 @@ public final class RetrievalEvalMetrics {
     /** 聚合 recall@k / MRR / 命中率（与既有口径一致）。 */
     public static Map<String, Double> aggregate(List<RetrievalEvaluationService.CaseResult> cases, List<Integer> ks) {
         Map<String, Double> out = new LinkedHashMap<>();
-        if (cases == null || cases.isEmpty()) return out;
+        if (cases == null || cases.isEmpty()){ return out; }
         for (int k : ks) {
             double avg = cases.stream()
                     .mapToDouble(c -> c.recallAtK().getOrDefault("recall@" + k, 0.0))
@@ -41,13 +41,13 @@ public final class RetrievalEvalMetrics {
      */
     public static double ndcgAtK(RetrievalEvaluationService.CaseResult c,
                                  Map<String, Integer> relevanceById, int k) {
-        if (c == null || k <= 0 || relevanceById == null || relevanceById.isEmpty()) return 0;
+        if (c == null || k <= 0 || relevanceById == null || relevanceById.isEmpty()){ return 0; }
         double dcg = 0;
         List<Integer> ideal = new ArrayList<>();
         for (Map.Entry<String, Integer> e : relevanceById.entrySet()) {
-            if (e.getValue() != null && e.getValue() > 0) ideal.add(e.getValue());
+            if (e.getValue() != null && e.getValue() > 0){ ideal.add(e.getValue()); }
         }
-        if (ideal.isEmpty()) return 0;
+        if (ideal.isEmpty()){ return 0; }
         for (int i = 0; i < Math.min(k, c.hits().size()); i++) {
             int rel = Math.max(0, relevanceById.getOrDefault(
                     c.hits().get(i).knowledgeId(), 0));
@@ -68,7 +68,7 @@ public final class RetrievalEvalMetrics {
     public static Map<String, List<Double>> bootstrapCi(List<RetrievalEvaluationService.CaseResult> cases,
                                                        List<Integer> ks, int iterations) {
         Map<String, List<Double>> out = new LinkedHashMap<>();
-        if (cases == null || cases.size() < 2) return out;
+        if (cases == null || cases.size() < 2){ return out; }
         int n = cases.size();
         int rounds = Math.max(80, iterations);
         double[][] recall = new double[ks.size()][n];
@@ -96,7 +96,7 @@ public final class RetrievalEvalMetrics {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         for (int r = 0; r < rounds; r++) {
             double sum = 0;
-            for (int i = 0; i < n; i++) sum += values[rnd.nextInt(n)];
+            for (int i = 0; i < n; i++){ sum += values[rnd.nextInt(n)]; }
             means[r] = sum / n;
         }
         java.util.Arrays.sort(means);
@@ -112,11 +112,11 @@ public final class RetrievalEvalMetrics {
     public static List<Map<String, Object>> segments(List<RetrievalEvaluationService.CaseResult> cases,
                                                      Map<String, String> caseToSegment, List<Integer> ks) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (cases == null || cases.isEmpty() || caseToSegment == null || caseToSegment.isEmpty()) return out;
+        if (cases == null || cases.isEmpty() || caseToSegment == null || caseToSegment.isEmpty()){ return out; }
         Map<String, List<RetrievalEvaluationService.CaseResult>> by = new LinkedHashMap<>();
         for (RetrievalEvaluationService.CaseResult c : cases) {
             String seg = caseToSegment.getOrDefault(c.id(), "未分类");
-            if (seg == null || seg.isBlank()) seg = "未分类";
+            if (seg == null || seg.isBlank()){ seg = "未分类"; }
             by.computeIfAbsent(seg, k -> new ArrayList<>()).add(c);
         }
         by.entrySet().stream()
@@ -133,11 +133,11 @@ public final class RetrievalEvalMetrics {
 
     /** 两次运行的排名对比：0=未命中。 */
     public static String verdict(int aRank, int bRank) {
-        if (aRank <= 0 && bRank <= 0) return "flat";
-        if (aRank <= 0) return "better";
-        if (bRank <= 0) return "worse";
-        if (bRank < aRank) return "better";
-        if (bRank > aRank) return "worse";
+        if (aRank <= 0 && bRank <= 0){ return "flat"; }
+        if (aRank <= 0){ return "better"; }
+        if (bRank <= 0){ return "worse"; }
+        if (bRank < aRank){ return "better"; }
+        if (bRank > aRank){ return "worse"; }
         return "flat";
     }
 
@@ -146,7 +146,7 @@ public final class RetrievalEvalMetrics {
      * 这不是「检索质量」，而是「这把尺子有多可信」，界面分开显示。
      */
     public static int qualityScore(int total, int verified, int withExpected, int stale) {
-        if (total <= 0) return 0;
+        if (total <= 0){ return 0; }
         double verifiedRatio = (double) verified / total;
         double expectedRatio = (double) withExpected / total;
         double staleRatio = Math.min(1.0, (double) stale / total);

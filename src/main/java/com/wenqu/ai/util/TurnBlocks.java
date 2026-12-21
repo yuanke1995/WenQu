@@ -18,10 +18,10 @@ public final class TurnBlocks {
 
     /** 入参可以是 blocks JSON 字符串或已解析的 Map；没有 answer 文本块时返回 null。 */
     public static Map<String, Object> answerOnly(Object blocks) {
-        if (blocks == null) return null;
+        if (blocks == null){ return null; }
         JSONObject root;
         if (blocks instanceof String json) {
-            if (json.isBlank()) return null;
+            if (json.isBlank()){ return null; }
             try {
                 root = JSON.parseObject(json);
             } catch (Exception e) {
@@ -36,18 +36,18 @@ public final class TurnBlocks {
         } else {
             return null;
         }
-        if (root == null) return null;
+        if (root == null){ return null; }
         JSONArray all = root.getJSONArray("blocks");
-        if (all == null || all.isEmpty()) return null;
+        if (all == null || all.isEmpty()){ return null; }
 
         JSONArray keep = new JSONArray();
         for (int i = 0; i < all.size(); i++) {
             JSONObject block = all.getJSONObject(i);
-            if (block == null) continue;
-            if (!"text".equals(block.getString("kind"))) continue;
-            if (!"answer".equals(block.getString("channel"))) continue;
+            if (block == null){ continue; }
+            if (!"text".equals(block.getString("kind"))){ continue; }
+            if (!"answer".equals(block.getString("channel"))){ continue; }
             String text = block.getString("text");
-            if (text == null || text.isEmpty()) continue;
+            if (text == null || text.isEmpty()){ continue; }
             JSONObject one = new JSONObject();
             one.put("id", block.getString("id"));
             one.put("kind", "text");
@@ -55,7 +55,7 @@ public final class TurnBlocks {
             one.put("text", text);
             keep.add(one);
         }
-        if (keep.isEmpty()) return null;
+        if (keep.isEmpty()){ return null; }
 
         JSONObject out = new JSONObject();
         out.put("v", root.getIntValue("v"));
@@ -71,15 +71,15 @@ public final class TurnBlocks {
 
     /** 从 {@link #answerOnly} 的结果里拼出答案正文；没有 answer 块返回空串。 */
     public static String answerText(Map<String, Object> blocks) {
-        if (blocks == null || !(blocks.get("blocks") instanceof JSONArray arr)) return "";
+        if (blocks == null || !(blocks.get("blocks") instanceof JSONArray arr)){ return ""; }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < arr.size(); i++) {
             JSONObject block = arr.getJSONObject(i);
-            if (block == null) continue;
-            if (!"text".equals(block.getString("kind"))) continue;
-            if (!"answer".equals(block.getString("channel"))) continue;
+            if (block == null){ continue; }
+            if (!"text".equals(block.getString("kind"))){ continue; }
+            if (!"answer".equals(block.getString("channel"))){ continue; }
             String text = block.getString("text");
-            if (text != null) sb.append(text);
+            if (text != null){ sb.append(text); }
         }
         return sb.toString();
     }

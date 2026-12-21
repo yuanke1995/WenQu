@@ -123,7 +123,7 @@ public final class AgentxTurnSlot {
      */
     public Turn require() {
         Turn t = current;
-        if (t == null) throw new IllegalStateException("本轮已结束：工具调用没有可用的轮上下文");
+        if (t == null){ throw new IllegalStateException("本轮已结束：工具调用没有可用的轮上下文"); }
         return t;
     }
 

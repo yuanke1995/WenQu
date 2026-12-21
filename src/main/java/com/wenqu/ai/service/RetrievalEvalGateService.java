@@ -61,11 +61,11 @@ public class RetrievalEvalGateService {
 
     /** 运行收口后调用：计算并落库门禁；已豁免的运行不再重算。 */
     public Map<String, Object> evaluateAndStore(RetrievalEvalRun run) {
-        if (run == null || !"succeeded".equals(run.getStatus()) && !"partial".equals(run.getStatus())) return null;
-        if ("exempted".equals(run.getGateStatus())) return gateOf(run);
+        if (run == null || !"succeeded".equals(run.getStatus()) && !"partial".equals(run.getStatus())){ return null; }
+        if ("exempted".equals(run.getGateStatus())){ return gateOf(run); }
         try {
             RetrievalEvalSet set = setMapper.selectById(run.getSetId());
-            if (set == null) return null;
+            if (set == null){ return null; }
             RetrievalEvalRun baseline = baselineOf(run);
             GateConfig cfg = config();
             var detail = catalog.detail(set, false);
@@ -81,7 +81,7 @@ public class RetrievalEvalGateService {
             run.setGateStatus(String.valueOf(gate.get("status")));
             run.setGateJson(JSON.toJSONString(gate));
             runMapper.updateById(run);
-            if ("blocked".equals(gate.get("status"))) notifyBlocked(set, run, gate);
+            if ("blocked".equals(gate.get("status"))){ notifyBlocked(set, run, gate); }
             return gate;
         } catch (Exception e) {
             log.warn("[Eval] 门禁判定失败（不影响运行收口） run={}: {}", run.getId(), e.getMessage());
@@ -92,17 +92,17 @@ public class RetrievalEvalGateService {
     /** 人工豁免：只允许对 blocked 运行提交，必须写原因；留痕后状态改为 exempted。 */
     public Map<String, Object> exempt(String runId, String reason) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         if (!"blocked".equals(run.getGateStatus())) {
             throw new BizException(409, "只有被门禁阻断的运行才需要人工豁免");
         }
         String text = reason == null ? "" : reason.trim();
-        if (text.length() < 4) throw new BizException("请填写至少 4 个字的豁免原因");
-        if (text.length() > 500) text = text.substring(0, 500);
+        if (text.length() < 4){ throw new BizException("请填写至少 4 个字的豁免原因"); }
+        if (text.length() > 500){ text = text.substring(0, 500); }
         String uid = RequestUser.uid();
         LocalDateTime now = LocalDateTime.now();
         Map<String, Object> gate = gateOf(run);
-        if (gate == null) gate = new LinkedHashMap<>();
+        if (gate == null){ gate = new LinkedHashMap<>(); }
         Map<String, Object> exemption = new LinkedHashMap<>();
         exemption.put("by", uid);
         exemption.put("reason", text);
@@ -121,7 +121,7 @@ public class RetrievalEvalGateService {
     }
 
     public Map<String, Object> gateOf(RetrievalEvalRun run) {
-        if (run == null || run.getGateJson() == null || run.getGateJson().isBlank()) return null;
+        if (run == null || run.getGateJson() == null || run.getGateJson().isBlank()){ return null; }
         try {
             return JSON.parseObject(run.getGateJson());
         } catch (Exception e) {
@@ -195,14 +195,14 @@ public class RetrievalEvalGateService {
                                      double threshold) {
         Double cur = current.get(key);
         Double base = baseline.get(key);
-        if (cur == null || base == null) return;
+        if (cur == null || base == null){ return; }
         double delta = cur - base;
         checks.add(check(key, label, cur, base, delta, threshold, delta < -threshold - EPS));
     }
 
     private static void addRiseCheck(List<Map<String, Object>> checks, String key, String label,
                                      Double current, Double baseline, double threshold) {
-        if (current == null || baseline == null) return;
+        if (current == null || baseline == null){ return; }
         double delta = current - baseline;
         checks.add(check(key, label, current, baseline, delta, threshold, delta > threshold + EPS));
     }
@@ -231,22 +231,22 @@ public class RetrievalEvalGateService {
 
     @SuppressWarnings("unchecked")
     private static Double layerMetric(Map<String, Object> layers, String block, String key) {
-        if (layers == null) return null;
+        if (layers == null){ return null; }
         Object b = layers.get(block);
-        if (!(b instanceof Map<?, ?> bm)) return null;
+        if (!(b instanceof Map<?, ?> bm)){ return null; }
         Object m = bm.get("metrics");
-        if (!(m instanceof Map<?, ?> mm)) return null;
+        if (!(m instanceof Map<?, ?> mm)){ return null; }
         return number(mm.get(key));
     }
 
     private static Map<String, Double> parseMetrics(String json) {
         Map<String, Double> out = new LinkedHashMap<>();
-        if (json == null || json.isBlank()) return out;
+        if (json == null || json.isBlank()){ return out; }
         try {
             JSONObject o = JSON.parseObject(json);
             for (String k : o.keySet()) {
                 Double v = number(o.get(k));
-                if (v != null) out.put(k, v);
+                if (v != null){ out.put(k, v); }
             }
         } catch (Exception ignored) {
         }
@@ -255,10 +255,10 @@ public class RetrievalEvalGateService {
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> firstLayers(String groupsJson) {
-        if (groupsJson == null || groupsJson.isBlank()) return Map.of();
+        if (groupsJson == null || groupsJson.isBlank()){ return Map.of(); }
         try {
             JSONArray groups = JSON.parseArray(groupsJson);
-            if (groups == null || groups.isEmpty()) return Map.of();
+            if (groups == null || groups.isEmpty()){ return Map.of(); }
             Object layers = groups.getJSONObject(0).get("layers");
             return layers instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
         } catch (Exception e) {
@@ -270,7 +270,7 @@ public class RetrievalEvalGateService {
         if (run.getBaselineRunId() != null && !run.getBaselineRunId().isBlank()) {
             RetrievalEvalRun explicit = runMapper.selectById(run.getBaselineRunId());
             if (explicit != null && run.getSetId().equals(explicit.getSetId())
-                    && !explicit.getId().equals(run.getId())) return explicit;
+                    && !explicit.getId().equals(run.getId())) { return explicit; }
         }
         return runMapper.selectOne(new LambdaQueryWrapper<RetrievalEvalRun>()
                 .eq(RetrievalEvalRun::getSetId, run.getSetId())
@@ -298,8 +298,8 @@ public class RetrievalEvalGateService {
     }
 
     private static Double number(Object o) {
-        if (o instanceof Number n) return n.doubleValue();
-        if (o == null) return null;
+        if (o instanceof Number n){ return n.doubleValue(); }
+        if (o == null){ return null; }
         try {
             return Double.parseDouble(String.valueOf(o));
         } catch (NumberFormatException e) {
@@ -308,7 +308,7 @@ public class RetrievalEvalGateService {
     }
 
     private static int intValue(Object o) {
-        if (o instanceof Number n) return n.intValue();
+        if (o instanceof Number n){ return n.intValue(); }
         try {
             return o == null ? 0 : Integer.parseInt(String.valueOf(o));
         } catch (NumberFormatException e) {

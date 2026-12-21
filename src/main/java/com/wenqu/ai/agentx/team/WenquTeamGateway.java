@@ -115,7 +115,7 @@ public class WenquTeamGateway {
 
     /** 确保团队存在并把 lead 名册种下。幂等：已存在吞掉冲突。 */
     public void ensureTeam(String rootSessionId, String leadAgentRef) {
-        if (rootSessionId == null || rootSessionId.isBlank()) return;
+        if (rootSessionId == null || rootSessionId.isBlank()){ return; }
         try {
             client.createTeam(new TeamCreateSpec(teamName(rootSessionId), namespace(),
                     "团队会话 " + rootSessionId, leadAgentRef == null ? "" : leadAgentRef, "",
@@ -129,7 +129,7 @@ public class WenquTeamGateway {
 
     /** 成员创建后补一条名册（框架 TeamClient 没有 addMember，直写 BaseStore 的成员命名空间）。 */
     public void addMember(String rootSessionId, String memberName, String agentRef, String sessionId) {
-        if (rootSessionId == null || memberName == null || memberName.isBlank()) return;
+        if (rootSessionId == null || memberName == null || memberName.isBlank()){ return; }
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("memberName", memberName);
         value.put("agentRef", agentRef == null ? "" : agentRef);
@@ -201,10 +201,10 @@ public class WenquTeamGateway {
         }
         if (root.getAgentId() != null && !root.getAgentId().isBlank()) {
             com.wenqu.ai.model.Agent a = agentService.resolveForTurn(root.getAgentId(), null);
-            if (a != null) return a.getId();
+            if (a != null){ return a.getId(); }
         }
         com.wenqu.ai.model.Agent def = agentService.defaultAgent();
-        if (def != null && def.getId() != null && !def.getId().isBlank()) return def.getId();
+        if (def != null && def.getId() != null && !def.getId().isBlank()){ return def.getId(); }
         throw new com.wenqu.ai.common.BizException(409,
                 "根会话没有可用的智能体，且平台没有默认智能体；未创建团队成员");
     }
@@ -212,7 +212,7 @@ public class WenquTeamGateway {
     /** 框架 {@code team(action=shutdownMember)}：把成员标 STOPPED（会话与历史保留，可再唤醒）。 */
     public void shutdownMemberSession(String rootSessionId, String memberName) {
         Session m = sessionService.findTeamMember(rootSessionId, memberName);
-        if (m != null) sessionService.updateMemberState(m.getId(), "STOPPED");
+        if (m != null){ sessionService.updateMemberState(m.getId(), "STOPPED"); }
     }
 
     /**
@@ -220,9 +220,9 @@ public class WenquTeamGateway {
      * 刚 spawn 还没跑过的成员拿不到 hook；这里用宿主 {@link TeamWakeService} 直接把收件箱那一轮跑起来。
      */
     public void wakeMember(String rootSessionId, String memberName, String message) {
-        if (teamWakeService == null || rootSessionId == null || memberName == null) return;
+        if (teamWakeService == null || rootSessionId == null || memberName == null){ return; }
         Session m = sessionService.findTeamMember(rootSessionId, memberName);
-        if (m == null) return;
+        if (m == null){ return; }
         Session root = sessionService.sessionById(rootSessionId);
         String uid = root == null ? m.getUserId() : root.getUserId();
         try {
@@ -274,12 +274,12 @@ public class WenquTeamGateway {
         } catch (RuntimeException e) {
             tasks = List.of();
         }
-        if (tasks == null) tasks = List.of();
+        if (tasks == null){ tasks = List.of(); }
         Map<String, TeamTask> byId = new HashMap<>();
         Set<String> completed = new HashSet<>();
         for (TeamTask t : tasks) {
             byId.put(t.taskId(), t);
-            if (TeamTask.COMPLETED.equals(t.state())) completed.add(t.taskId());
+            if (TeamTask.COMPLETED.equals(t.state())){ completed.add(t.taskId()); }
         }
         List<TeamTaskVo> nodes = new ArrayList<>();
         List<TeamTaskEdgeVo> edges = new ArrayList<>();
@@ -287,7 +287,7 @@ public class WenquTeamGateway {
             int blocked = 0;
             for (String b : t.blockedBy() == null ? List.<String>of() : t.blockedBy()) {
                 edges.add(new TeamTaskEdgeVo(b, t.taskId()));
-                if (!completed.contains(b)) blocked++;
+                if (!completed.contains(b)){ blocked++; }
             }
             String state;
             if (TeamTask.PENDING.equals(t.state()) && blocked == 0) {
@@ -312,7 +312,7 @@ public class WenquTeamGateway {
             msgs = List.of();
         }
         List<TeamMessageVo> out = new ArrayList<>();
-        if (msgs == null) return out;
+        if (msgs == null){ return out; }
         for (TeamMessage m : msgs) {
             out.add(new TeamMessageVo(m.id(), m.from(), m.to(), m.content(), ""));
         }
@@ -321,7 +321,7 @@ public class WenquTeamGateway {
 
     /** 面板/用户向成员发消息：走框架邮箱（写库 + TeamWakeups 唤醒）。 */
     public boolean send(String rootSessionId, String from, String to, String text) {
-        if (text == null || text.isBlank()) return false;
+        if (text == null || text.isBlank()){ return false; }
         try {
             client.sendMessage(namespace(), teamName(rootSessionId),
                     from == null || from.isBlank() ? LEAD : from, to, text).block();
@@ -353,24 +353,24 @@ public class WenquTeamGateway {
     public String addDependency(String rootSessionId, String fromRef, String toRef) {
         String fromId = resolveTaskId(rootSessionId, fromRef);
         String toId = resolveTaskId(rootSessionId, toRef);
-        if (fromId == null) return "找不到前置任务「" + fromRef + "」";
-        if (toId == null) return "找不到后继任务「" + toRef + "」";
-        if (fromId.equals(toId)) return "不能给自己加依赖";
+        if (fromId == null){ return "找不到前置任务「" + fromRef + "」"; }
+        if (toId == null){ return "找不到后继任务「" + toRef + "」"; }
+        if (fromId.equals(toId)){ return "不能给自己加依赖"; }
         List<TeamTask> tasks;
         try {
             tasks = client.listTasks(namespace(), teamName(rootSessionId)).block();
         } catch (RuntimeException e) {
             return "读取任务板失败：" + e.getMessage();
         }
-        if (tasks == null) return "读取任务板失败";
+        if (tasks == null){ return "读取任务板失败"; }
         Map<String, TeamTask> byId = new HashMap<>();
-        for (TeamTask t : tasks) byId.put(t.taskId(), t);
+        for (TeamTask t : tasks){ byId.put(t.taskId(), t); }
         TeamTask from = byId.get(fromId);
         TeamTask to = byId.get(toId);
-        if (from == null || to == null) return "任务不存在或不属于本团队";
-        if (to.blockedBy() != null && to.blockedBy().contains(fromId)) return "依赖已存在";
+        if (from == null || to == null){ return "任务不存在或不属于本团队"; }
+        if (to.blockedBy() != null && to.blockedBy().contains(fromId)){ return "依赖已存在"; }
         // 成环检测：from 若已（传递地）依赖 to，再加 to→from 就成环
-        if (dependsTransitively(byId, fromId, toId)) return "依赖会成环";
+        if (dependsTransitively(byId, fromId, toId)){ return "依赖会成环"; }
         List<String> blocked = new ArrayList<>(to.blockedBy() == null ? List.of() : to.blockedBy());
         blocked.add(fromId);
         Map<String, Object> value = new LinkedHashMap<>();
@@ -387,7 +387,7 @@ public class WenquTeamGateway {
         boolean ok = store.putIfVersion(
                 List.of("teams", namespace(), teamName(rootSessionId), "tasks"),
                 to.taskId(), value, to.version());
-        if (!ok) return "任务刚被改动，请重试";
+        if (!ok){ return "任务刚被改动，请重试"; }
         // 时间线 + 实时：创建/认领/完成等由 WenquTeamClient 旁听，唯独「依赖」这个 shim 自己补
         try {
             taskEvents.record(rootSessionId, to.taskId(), "depended",
@@ -412,24 +412,32 @@ public class WenquTeamGateway {
         int guard = 0;
         while (!stack.isEmpty() && guard++ < 1000) {
             String cur = stack.pop();
-            if (!seen.add(cur)) continue;
-            if (cur.equals(target)) return true;
+            if (!seen.add(cur)){ continue; }
+            if (cur.equals(target)){ return true; }
             TeamTask t = byId.get(cur);
-            if (t == null || t.blockedBy() == null) continue;
-            for (String b : t.blockedBy()) stack.push(b);
+            if (t == null || t.blockedBy() == null){ continue; }
+            for (String b : t.blockedBy()){ stack.push(b); }
         }
         return false;
     }
 
     /** 任务标题或 id → 任务 id（同板内标题唯一）。 */
     private String resolveTaskId(String rootSessionId, String ref) {
-        if (ref == null || ref.isBlank()) return null;
+        if (ref == null || ref.isBlank()){ return null; }
         String r = ref.trim();
         try {
             List<TeamTask> tasks = client.listTasks(namespace(), teamName(rootSessionId)).block();
-            if (tasks == null) return null;
-            for (TeamTask t : tasks) if (r.equals(t.taskId())) return t.taskId();
-            for (TeamTask t : tasks) if (r.equals(t.subject())) return t.taskId();
+            if (tasks == null){ return null; }
+            for (TeamTask t : tasks) {
+                if (r.equals(t.taskId())){
+                    return t.taskId();
+                    }
+            }
+            for (TeamTask t : tasks) {
+                if (r.equals(t.subject())){
+                    return t.taskId();
+                    }
+            }
         } catch (RuntimeException e) {
             return null;
         }

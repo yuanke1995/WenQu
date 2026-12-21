@@ -28,7 +28,7 @@ public final class ClientIp {
 
     /** Servlet 栈入口 */
     public static String of(HttpServletRequest request) {
-        if (request == null) return "unknown";
+        if (request == null){ return "unknown"; }
         return resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }
 
@@ -39,14 +39,14 @@ public final class ClientIp {
      * @param remoteAddr 直连对端地址（Servlet remoteAddr / reactive remoteAddress）
      */
     public static String resolve(String xff, String remoteAddr) {
-        if (remoteAddr == null || remoteAddr.isBlank()) return "unknown";
-        if (!isTrustedProxy(remoteAddr)) return remoteAddr.trim();
-        if (xff == null || xff.isBlank()) return remoteAddr.trim();
+        if (remoteAddr == null || remoteAddr.isBlank()){ return "unknown"; }
+        if (!isTrustedProxy(remoteAddr)){ return remoteAddr.trim(); }
+        if (xff == null || xff.isBlank()){ return remoteAddr.trim(); }
         String[] hops = xff.split(",");
         // 从尾往前找第一个非空段：全空（畸形头）时回落 remoteAddr
         for (int i = hops.length - 1; i >= 0; i--) {
             String hop = hops[i].trim();
-            if (!hop.isEmpty()) return hop;
+            if (!hop.isEmpty()){ return hop; }
         }
         return remoteAddr.trim();
     }
@@ -56,13 +56,13 @@ public final class ClientIp {
      * IPv6 ULA（fc/fd 开头）；IPv4-mapped IPv6（::ffff:a.b.c.d）归一到 IPv4 后同判。
      */
     public static boolean isTrustedProxy(String addr) {
-        if (addr == null || addr.isBlank()) return false;
+        if (addr == null || addr.isBlank()){ return false; }
         String a = addr.trim().toLowerCase();
-        if (a.startsWith("::ffff:")) a = a.substring(7);
-        if (a.equals("::1") || a.equals("0:0:0:0:0:0:0:1")) return true;
-        if (a.startsWith("fe80:") || a.startsWith("fc") || a.startsWith("fd")) return true;
+        if (a.startsWith("::ffff:")){ a = a.substring(7); }
+        if (a.equals("::1") || a.equals("0:0:0:0:0:0:0:1")){ return true; }
+        if (a.startsWith("fe80:") || a.startsWith("fc") || a.startsWith("fd")){ return true; }
         String[] parts = a.split("\\.");
-        if (parts.length != 4) return false;
+        if (parts.length != 4){ return false; }
         try {
             int b1 = Integer.parseInt(parts[0]);
             int b2 = Integer.parseInt(parts[1]);

@@ -52,18 +52,18 @@ public class HttpToolService {
 
     /** 带触发者身份的重载：运行期复核智能体仍可读/未停用（市场安装裁剪不是安全边界）。 */
     public Mount mount(String agentId, String userId, boolean guest) {
-        if (agentId == null || agentId.isBlank()) return new Mount(List.of(), null);
+        if (agentId == null || agentId.isBlank()){ return new Mount(List.of(), null); }
         Agent agent = mountVisibility.agentForMount(agentId, userId, guest);
-        if (agent == null) return new Mount(List.of(), null);
+        if (agent == null){ return new Mount(List.of(), null); }
         List<HttpToolModels.HttpToolset> sets = HttpToolModels.parseStored(agent.getHttpTools());
         if (sets == null) {
             return new Mount(List.of(), "智能体的 HTTP 工具集配置解析失败，本轮未挂载（请重新编辑保存一次）");
         }
-        if (sets.isEmpty()) return new Mount(List.of(), null);
+        if (sets.isEmpty()){ return new Mount(List.of(), null); }
         int fallbackTimeout = ConfigDefaults.HTTP_TOOL_TIMEOUT_MS;
         List<ToolCallback> out = new ArrayList<>();
         for (HttpToolModels.HttpToolset set : sets) {
-            if (set.getEnabled() != null && !set.getEnabled()) continue;
+            if (set.getEnabled() != null && !set.getEnabled()){ continue; }
             HttpToolExecutor.AuthSpec auth = resolveAuth(set);
             for (HttpToolModels.HttpOp op : set.getOps()) {
                 out.add(new HttpApiToolCallback(set, op, auth, fallbackTimeout));

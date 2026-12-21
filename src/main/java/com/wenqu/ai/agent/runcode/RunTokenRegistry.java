@@ -74,9 +74,9 @@ public class RunTokenRegistry {
      * <p>过期即摘除：不留"先返回 null 再等清扫"的空档，被拒的凭据不该还在表里。
      */
     public Handle resolve(String token) {
-        if (token == null || token.isBlank()) return null;
+        if (token == null || token.isBlank()){ return null; }
         Handle h = live.get(token);
-        if (h == null) return null;
+        if (h == null){ return null; }
         if (!h.live()) {
             live.remove(token);
             return null;
@@ -91,12 +91,12 @@ public class RunTokenRegistry {
 
     /** 本轮退场时把还挂着的全部撤掉（防止异常路径漏 revoke 后凭据活到 TTL 到点） */
     public int revokeByTurn(String turnId) {
-        if (turnId == null) return 0;
+        if (turnId == null){ return 0; }
         int n = 0;
         for (Map.Entry<String, Handle> e : live.entrySet()) {
-            if (turnId.equals(e.getValue().turnId()) && live.remove(e.getKey()) != null) n++;
+            if (turnId.equals(e.getValue().turnId()) && live.remove(e.getKey()) != null){ n++; }
         }
-        if (n > 0) log.info("[P3B] 本轮退场撤销 {} 枚未用完的运行凭据 turn={}", n, turnId);
+        if (n > 0){ log.info("[P3B] 本轮退场撤销 {} 枚未用完的运行凭据 turn={}", n, turnId); }
         return n;
     }
 

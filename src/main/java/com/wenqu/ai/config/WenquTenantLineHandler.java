@@ -78,20 +78,20 @@ public class WenquTenantLineHandler implements TenantLineHandler {
 
     /** 是否平台全局表（SchemaMigrator 的租户列归一据此跳过它们） */
     public static boolean isGlobalTable(String tableName) {
-        if (tableName == null) return true;
+        if (tableName == null){ return true; }
         return GLOBAL_TABLES.contains(tableName.toLowerCase(java.util.Locale.ROOT));
     }
 
     @Override
     public boolean ignoreTable(String tableName) {
-        if (tableName == null) return true;
+        if (tableName == null){ return true; }
         String t = tableName.toLowerCase(java.util.Locale.ROOT);
-        if (GLOBAL_TABLES.contains(t)) return true;
-        if (TenantContext.inPlatformView()) return true;
+        if (GLOBAL_TABLES.contains(t)){ return true; }
+        if (TenantContext.inPlatformView()){ return true; }
         // 归属解析自身的内部查询（如按 uid 查 c_ai_user）必须放行，否则递归
-        if (TenantContext.resolving()) return true;
+        if (TenantContext.resolving()){ return true; }
         String tenant = TenantContext.current();
-        if (tenant != null) return false;
+        if (tenant != null){ return false; }
         // 未绑定只对真正的系统线成立（启动/调度/清理任务本就要跨租户遍历）。
         // 带真实身份却没有租户 = 归属解析失败或账号已无归属，必须 fail-closed：
         // 退化成「不注入谓词」等于让这条请求读写全平台，正是要堵的静默错位。
@@ -107,10 +107,10 @@ public class WenquTenantLineHandler implements TenantLineHandler {
      */
     @Override
     public boolean ignoreInsert(List<Column> columns, String tenantIdColumn) {
-        if (columns == null || columns.isEmpty()) return false;
+        if (columns == null || columns.isEmpty()){ return false; }
         for (Column c : columns) {
             String name = c.getColumnName() == null ? "" : c.getColumnName().replace("`", "");
-            if (tenantIdColumn.equalsIgnoreCase(name)) return true;
+            if (tenantIdColumn.equalsIgnoreCase(name)){ return true; }
         }
         return false;
     }

@@ -65,9 +65,9 @@ final class WorkflowCatalogService {
 
     /** 新建：名称必填、DSL 必须通过结构校验（不接受存进去的坏图） */
     Workflow create(Host host, String name, String description, String dslText, String projectId) {
-        if (name == null || name.isBlank()) throw new BizException("请填写工作流名称");
-        if (name.length() > 100) throw new BizException("工作流名称不超过 100 个字符");
-        if (description != null && description.length() > 500) throw new BizException("描述不超过 500 个字符");
+        if (name == null || name.isBlank()){ throw new BizException("请填写工作流名称"); }
+        if (name.length() > 100){ throw new BizException("工作流名称不超过 100 个字符"); }
+        if (description != null && description.length() > 500){ throw new BizException("描述不超过 500 个字符"); }
         assertValid(host, dslText);
         Workflow row = new Workflow();
         row.setId(UUID.randomUUID().toString());
@@ -87,14 +87,14 @@ final class WorkflowCatalogService {
     /** 更新：只改传了的字段；dsl 有变更时重新校验 */
     Workflow update(Host host, String id, String name, String description, String dslText, String projectId) {
         Workflow row = host.requireManage(id);
-        if (projectId != null) row.setProjectId(host.resolveProjectId(projectId));
+        if (projectId != null){ row.setProjectId(host.resolveProjectId(projectId)); }
         if (name != null) {
-            if (name.isBlank()) throw new BizException("工作流名称不能为空");
-            if (name.length() > 100) throw new BizException("工作流名称不超过 100 个字符");
+            if (name.isBlank()){ throw new BizException("工作流名称不能为空"); }
+            if (name.length() > 100){ throw new BizException("工作流名称不超过 100 个字符"); }
             row.setName(name.trim());
         }
         if (description != null) {
-            if (description.length() > 500) throw new BizException("描述不超过 500 个字符");
+            if (description.length() > 500){ throw new BizException("描述不超过 500 个字符"); }
             row.setDescription(description.trim());
         }
         if (dslText != null) {
@@ -158,11 +158,11 @@ final class WorkflowCatalogService {
 
     /** 批量口径只碰本人创建的工作流；空选 = 参数错误 */
     private static List<Workflow> loadOwnRows(Host host, List<String> ids) {
-        if (ids == null || ids.isEmpty()) throw new BizException("请先选择要操作的工作流");
+        if (ids == null || ids.isEmpty()){ throw new BizException("请先选择要操作的工作流"); }
         List<Workflow> rows = host.workflowMapper().selectList(new LambdaQueryWrapper<Workflow>()
                 .in(Workflow::getId, ids)
                 .eq(Workflow::getUid, RequestUser.uid()));
-        if (rows.isEmpty()) throw new BizException("所选工作流不存在或无权操作");
+        if (rows.isEmpty()){ throw new BizException("所选工作流不存在或无权操作"); }
         return rows;
     }
 
@@ -195,7 +195,7 @@ final class WorkflowCatalogService {
     private static void assertValid(Host host, String dslText) {
         WorkflowDsl dsl = host.parseDsl(dslText);
         List<String> errors = host.validator().validate(dsl);
-        if (!errors.isEmpty()) throw new BizException("工作流校验未通过：" + String.join("；", errors));
+        if (!errors.isEmpty()){ throw new BizException("工作流校验未通过：" + String.join("；", errors)); }
         host.assertCompilable(dsl);
     }
 

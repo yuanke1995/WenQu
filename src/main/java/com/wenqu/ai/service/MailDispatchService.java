@@ -82,11 +82,11 @@ public class MailDispatchService {
 
     /** 个人已开启邮件提醒的通知类型（空=不发） */
     public List<String> getSelfMailTypes(String uid) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         try {
             UserConfig row = userConfigMapper.selectOne(new LambdaQueryWrapper<UserConfig>()
                     .eq(UserConfig::getUid, uid).eq(UserConfig::getConfigKey, MAIL_TYPES_KEY));
-            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()) return List.of();
+            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()){ return List.of(); }
             return java.util.Arrays.stream(row.getConfigValue().split(","))
                     .map(String::trim).filter(s -> !s.isBlank()).distinct().toList();
         } catch (Exception e) {
@@ -96,7 +96,7 @@ public class MailDispatchService {
 
     /** 保存个人邮件提醒类型（空列表=清除该项=不再收邮件） */
     public void setSelfMailTypes(String uid, List<String> types) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         String value = types == null ? "" : types.stream()
                 .filter(java.util.Objects::nonNull).map(String::trim).filter(s -> !s.isBlank())
                 .distinct().collect(java.util.stream.Collectors.joining(","));
@@ -104,7 +104,7 @@ public class MailDispatchService {
             UserConfig row = userConfigMapper.selectOne(new LambdaQueryWrapper<UserConfig>()
                     .eq(UserConfig::getUid, uid).eq(UserConfig::getConfigKey, MAIL_TYPES_KEY));
             if (value.isEmpty()) {
-                if (row != null) userConfigMapper.deleteById(row.getId());
+                if (row != null){ userConfigMapper.deleteById(row.getId()); }
                 return;
             }
             if (row == null) {
@@ -125,13 +125,13 @@ public class MailDispatchService {
     /** 判规则并落台账（旁路语义：内部全捕获，绝不向上抛） */
     public void dispatch(Notification n) {
         try {
-            if (n == null || n.getUid() == null || n.getUid().isBlank()) return;
-            if (!enabled()) return;
+            if (n == null || n.getUid() == null || n.getUid().isBlank()){ return; }
+            if (!enabled()){ return; }
             String type = n.getType();
-            if (!allowedType(type)) return;
+            if (!allowedType(type)){ return; }
 
             String to = emailOf(n.getUid());
-            if (to == null) return;   // 无邮箱：不发，也不必落 skipped（默认部署下几乎人人无邮箱，落表会白涨）
+            if (to == null){ return; }// 无邮箱：不发，也不必落 skipped（默认部署下几乎人人无邮箱，落表会白涨）// 无邮箱：不发，也不必落 skipped（默认部署下几乎人人无邮箱，落表会白涨）
 
             if (!selfEnabled(n.getUid(), type)) {
                 recordSkipped(n, to, "个人未开启该类型的邮件提醒");
@@ -164,8 +164,8 @@ public class MailDispatchService {
     /** 测试发送（管理员设置页用）：同步发一封，失败原因直接回给调用方 */
     public void sendTest(String to, String subject, String body) {
         SmtpConfig cfg = smtp();
-        if (cfg.host == null || cfg.host.isBlank()) throw new IllegalArgumentException("SMTP 主机还没填");
-        if (to == null || to.isBlank()) throw new IllegalArgumentException("当前管理员没有配置邮箱地址，无法接收测试邮件");
+        if (cfg.host == null || cfg.host.isBlank()){ throw new IllegalArgumentException("SMTP 主机还没填"); }
+        if (to == null || to.isBlank()){ throw new IllegalArgumentException("当前管理员没有配置邮箱地址，无法接收测试邮件"); }
         try {
             doSend(cfg, to, subject, body);
         } catch (Exception e) {
@@ -181,7 +181,7 @@ public class MailDispatchService {
      * 调用方应放在异步线程里（见 TenantRequestService），避免 SMTP 慢连接拖住申请提交。
      */
     public boolean sendTo(String to, String subject, String html) {
-        if (to == null || to.isBlank()) return false;
+        if (to == null || to.isBlank()){ return false; }
         if (!enabled()) {
             log.info("[MAIL] 邮件总闸未开启，跳过外发 to={} subject={}", to, subject);
             return false;
@@ -208,7 +208,7 @@ public class MailDispatchService {
      */
     @Scheduled(fixedDelay = 30_000, initialDelay = 45_000)
     public void deliverDue() {
-        if (!enabled()) return;
+        if (!enabled()){ return; }
         List<MailDelivery> due;
         try {
             due = deliveryMapper.selectList(new LambdaQueryWrapper<MailDelivery>()
@@ -220,7 +220,7 @@ public class MailDispatchService {
             log.warn("[MAIL] 扫描待投递失败: {}", e.toString());
             return;
         }
-        if (due == null || due.isEmpty()) return;
+        if (due == null || due.isEmpty()){ return; }
         SmtpConfig cfg = smtp();
         for (MailDelivery d : due) {
             try {
@@ -235,11 +235,11 @@ public class MailDispatchService {
     // ==================== 判定与发送 ====================
 
     private boolean allowedType(String type) {
-        if (type == null) return false;
+        if (type == null){ return false; }
         String raw = configService.get("notify.mail.types");
-        if (raw == null || raw.isBlank()) raw = DEFAULT_TYPES;
+        if (raw == null || raw.isBlank()){ raw = DEFAULT_TYPES; }
         for (String t : raw.split(",")) {
-            if (t.trim().equalsIgnoreCase(type)) return true;
+            if (t.trim().equalsIgnoreCase(type)){ return true; }
         }
         return false;
     }
@@ -248,9 +248,9 @@ public class MailDispatchService {
         try {
             UserConfig row = userConfigMapper.selectOne(new LambdaQueryWrapper<UserConfig>()
                     .eq(UserConfig::getUid, uid).eq(UserConfig::getConfigKey, MAIL_TYPES_KEY));
-            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()) return false;
+            if (row == null || row.getConfigValue() == null || row.getConfigValue().isBlank()){ return false; }
             for (String t : row.getConfigValue().split(",")) {
-                if (t.trim().equalsIgnoreCase(type)) return true;
+                if (t.trim().equalsIgnoreCase(type)){ return true; }
             }
         } catch (Exception ignored) {
         }
@@ -259,7 +259,7 @@ public class MailDispatchService {
 
     private boolean withinAggregateWindow(String uid, String type, String dedup) {
         int min = Math.max(0, ConfigDefaults.NOTIFY_MAIL_MIN_INTERVAL_MS);
-        if (min <= 0) return false;
+        if (min <= 0){ return false; }
         LocalDateTime since = LocalDateTime.now().minusNanos(min * 1_000_000L);
         try {
             Long n = deliveryMapper.selectCount(new LambdaQueryWrapper<MailDelivery>()
@@ -347,11 +347,11 @@ public class MailDispatchService {
     private void notifyAdmin(MailDelivery d, String err) {
         try {
             NotificationService ns = notificationProvider.getIfAvailable();
-            if (ns == null) return;
+            if (ns == null){ return; }
             List<String> admins = com.wenqu.ai.util.TenantContext.asPlatform(() -> {
                 List<String> out = new ArrayList<>();
                 for (User u : userMapper.selectList(null)) {
-                    if (userRoleService.isAdmin(u.getUid())) out.add(u.getUid());
+                    if (userRoleService.isAdmin(u.getUid())){ out.add(u.getUid()); }
                 }
                 return out;
             });
@@ -408,7 +408,7 @@ public class MailDispatchService {
         }
         MimeMessageHelper msg = new MimeMessageHelper(sender.createMimeMessage(), false, StandardCharsets.UTF_8.name());
         String from = cfg.from == null || cfg.from.isBlank() ? cfg.username : cfg.from;
-        if (from == null || from.isBlank()) throw new IllegalStateException("发件人地址还没填");
+        if (from == null || from.isBlank()){ throw new IllegalStateException("发件人地址还没填"); }
         String name = cfg.fromName == null || cfg.fromName.isBlank() ? "问渠" : cfg.fromName;
         msg.setFrom(from, name);
         msg.setTo(to);
@@ -424,7 +424,7 @@ public class MailDispatchService {
         try {
             if (d.getNotificationId() != null && !d.getNotificationId().isBlank()) {
                 Notification n = notificationMapper.selectById(d.getNotificationId());
-                if (n != null && n.getContent() != null) content = n.getContent();
+                if (n != null && n.getContent() != null){ content = n.getContent(); }
             }
         } catch (Exception ignored) {
         }
@@ -452,14 +452,14 @@ public class MailDispatchService {
 
     private String deepLink(MailDelivery d) {
         String base = configService.get("notify.mail.webBaseUrl");
-        if (base == null || base.isBlank()) return null;
+        if (base == null || base.isBlank()){ return null; }
         base = base.trim().replaceAll("/+$", "");
         String type = d.getNotifyType() == null ? "" : d.getNotifyType();
         String path;
-        if (type.startsWith("tool.") || type.startsWith("plan.") || type.startsWith("workflow.")) path = "/notifications";
-        else if (type.startsWith("parse.")) path = "/knowledge";
-        else if (type.startsWith("model.") || type.equals("quota")) path = "/agents?tab=providers";
-        else path = "/notifications";
+        if (type.startsWith("tool.") || type.startsWith("plan.") || type.startsWith("workflow.")){ path = "/notifications"; }
+        else if (type.startsWith("parse.")){ path = "/knowledge"; }
+        else if (type.startsWith("model.") || type.equals("quota")){ path = "/agents?tab=providers"; }
+        else { path = "/notifications"; }
         return base + path;
     }
 
@@ -474,7 +474,7 @@ public class MailDispatchService {
 
     private String subjectOf(String type, String title) {
         String t = title == null ? "通知" : title;
-        if (type == null) return t;
+        if (type == null){ return t; }
         if (type.equals("tool.approval") || type.equals("tool.ask") || type.equals("plan.approval")
                 || type.equals("workflow.approval") || type.equals("tenant.request")) {
             return hasPrefix(t) ? t : "待处理：" + t;
@@ -493,18 +493,18 @@ public class MailDispatchService {
     }
 
     private static String stripPrefix(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.replaceFirst("^(待处理：|失败：|额度：)", "");
     }
 
     private int[] retryDelays() {
         String raw = ConfigDefaults.NOTIFY_MAIL_RETRY_DELAYS_SECONDS;
-        if (raw == null || raw.isBlank()) raw = "60,300,900";
+        if (raw == null || raw.isBlank()){ raw = "60,300,900"; }
         List<Integer> out = new ArrayList<>();
         for (String s : raw.split(",")) {
             try {
                 int v = Integer.parseInt(s.trim());
-                if (v > 0) out.add(v);
+                if (v > 0){ out.add(v); }
             } catch (Exception ignored) {
             }
         }
@@ -513,17 +513,17 @@ public class MailDispatchService {
 
     private static String rootMessage(Throwable e) {
         Throwable t = e;
-        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+        while (t.getCause() != null && t.getCause() != t){ t = t.getCause(); }
         return t.getMessage() == null ? t.toString() : t.getMessage();
     }
 
     private static String trunc(String s, int max) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.length() <= max ? s : s.substring(0, max);
     }
 
     private static String escape(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }

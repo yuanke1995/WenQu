@@ -33,7 +33,7 @@ public class AgentxTurnPrelude {
         // 附件/@/#历史引用随用户消息一并持久化，刷新后回显不丢
         String userMessageId = cmd.isRegenerate() || cmd.isFromSteer() ? null
                 : turnSupport.appendQuestion(cmd, turnId, userImgUrls);
-        if (!tools.stopRequested(cmd)) return new Result(turnId, userMessageId, false);
+        if (!tools.stopRequested(cmd)){ return new Result(turnId, userMessageId, false); }
         log.info("[agentx] 本轮在装配前已被用户停止，跳过实例与模型调用: session={} turn={}",
                 cmd.getSessionId(), turnId);
         // 目标态的收尾照常走：onRoundSettled(stopped=true) 会把目标轮结算并转暂停，

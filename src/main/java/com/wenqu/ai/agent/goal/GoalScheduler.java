@@ -70,7 +70,7 @@ public class GoalScheduler {
 
     @EventListener(ApplicationReadyEvent.class)
     public void start() {
-        if (!started.compareAndSet(false, true)) return;
+        if (!started.compareAndSet(false, true)){ return; }
         long tickMs = settings.tickMs();
         ticker.scheduleWithFixedDelay(this::tick, settings.initialTickDelayMs(), tickMs, TimeUnit.MILLISECONDS);
         log.info("[GOAL] 调度器已启动：owner={} tick={}ms workers={} claimBatch={}",

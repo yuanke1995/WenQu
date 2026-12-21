@@ -37,7 +37,7 @@ public record DocumentRowVo(
         @Schema(description = "下次自动刷新时刻") LocalDateTime nextRefreshAt) {
 
     public static DocumentRowVo from(AiDocument d) {
-        if (d == null) return null;
+        if (d == null){ return null; }
         return new DocumentRowVo(d.getId(), d.getTenantId(), d.getFileName(), d.getFileType(),
                 d.getChunkCount(), d.getStatus(), d.getFailReason(), d.getParseProgress(), d.getParseDesc(),
                 d.getFileSize(), d.getDescription(), d.getSourceUrl(), d.getSourceHash(), d.getContentSha256(),

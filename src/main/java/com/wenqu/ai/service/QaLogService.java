@@ -106,12 +106,12 @@ public class QaLogService {
      */
     public Map<String, Integer> loadFeedbackRatings(java.util.Collection<String> messageIds) {
         Map<String, Integer> result = new HashMap<>();
-        if (messageIds == null || messageIds.isEmpty()) return result;
+        if (messageIds == null || messageIds.isEmpty()){ return result; }
         List<String> ids = messageIds.stream()
                 .filter(id -> id != null && !id.isBlank())
                 .distinct()
                 .collect(Collectors.toList());
-        if (ids.isEmpty()) return result;
+        if (ids.isEmpty()){ return result; }
         try {
             List<QaFeedback> list = feedbackMapper.selectList(new LambdaQueryWrapper<QaFeedback>()
                     .in(QaFeedback::getMessageId, ids));
@@ -138,7 +138,7 @@ public class QaLogService {
                 .eq(QaFeedback::getRating, 0)
                 .orderByDesc(QaFeedback::getCreatedAt)
                 .last("LIMIT " + n));
-        if (dislikes.isEmpty()) return List.of();
+        if (dislikes.isEmpty()){ return List.of(); }
 
         List<String> mids = dislikes.stream().map(QaFeedback::getMessageId).toList();
         Map<String, Message> msgById = new HashMap<>();
@@ -157,7 +157,7 @@ public class QaLogService {
         List<QaBadCaseRowVo> rows = new ArrayList<>();
         for (QaFeedback f : dislikes) {
             Message answer = msgById.get(f.getMessageId());
-            if (answer == null) continue; // 消息已随对话组删除
+            if (answer == null){ continue; }// 消息已随对话组删除// 消息已随对话组删除
             Message user = userMsgsBySession.getOrDefault(answer.getSessionId(), List.of()).stream()
                     .filter(u -> u.getSequence() < answer.getSequence())
                     .max(Comparator.comparingInt(Message::getSequence)).orElse(null);
@@ -178,10 +178,10 @@ public class QaLogService {
         List<String> ids = new ArrayList<>();
         try {
             com.alibaba.fastjson2.JSONArray arr = com.alibaba.fastjson2.JSON.parseArray(sourcesJson);
-            if (arr == null) return ids;
+            if (arr == null){ return ids; }
             for (int i = 0; i < arr.size(); i++) {
                 com.alibaba.fastjson2.JSONObject o = arr.getJSONObject(i);
-                if (o != null && o.getString("knowledgeId") != null) ids.add(o.getString("knowledgeId"));
+                if (o != null && o.getString("knowledgeId") != null){ ids.add(o.getString("knowledgeId")); }
             }
         } catch (Exception ignored) {
         }
@@ -189,7 +189,7 @@ public class QaLogService {
     }
 
     private String trim(String s, int n) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() > n ? t.substring(0, n) + "…" : t;
     }
@@ -260,7 +260,7 @@ public class QaLogService {
     }
 
     private String summary(String answer) {
-        if (answer == null) return "";
+        if (answer == null){ return ""; }
         String s = answer.replaceAll("<related>[\\s\\S]*?</related>", "").replaceAll("\\[图片[^\\]]*\\]", " ").trim();
         return s.length() > 500 ? s.substring(0, 500) : s;
     }

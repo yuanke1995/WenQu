@@ -73,14 +73,14 @@ final class ModelViews {
 
     private static ModelSummary modelSummary(Provider p, ProviderViewDeps deps) {
         Map<String, Integer> typeCounts = new LinkedHashMap<>();
-        for (String t : deps.types()) typeCounts.put(t, 0);
+        for (String t : deps.types()){ typeCounts.put(t, 0); }
         int total = 0;
         // 上限 12 防单家几百模型撑爆列表载荷，超出部分前端折叠为「+N」进矩阵看全量
         List<ProviderModelBriefVo> briefs = new ArrayList<>();
         for (ModelInfo mi : deps.modelsOf(p.getId())) {
             total++;
             typeCounts.merge(mi.getModelType() == null ? deps.otherType() : mi.getModelType(), 1, Integer::sum);
-            if (Integer.valueOf(0).equals(mi.getEnabled()) || briefs.size() >= 12) continue;
+            if (Integer.valueOf(0).equals(mi.getEnabled()) || briefs.size() >= 12){ continue; }
             briefs.add(new ProviderModelBriefVo(
                     mi.getModelId(),
                     mi.getDisplayName(),
@@ -127,15 +127,15 @@ final class ModelViews {
      * 期望 chat 时放行 omni（全模态本质是对话模型，与 WorkflowEngine 的 chat 闸门同口径）。
      */
     static boolean typeMatches(ModelInfo mi, String type, ModelViewDeps deps) {
-        if (type == null || type.isBlank()) return true;
+        if (type == null || type.isBlank()){ return true; }
         java.util.Set<String> wanted = new java.util.HashSet<>();
         for (String t : type.split(",")) {
             String s = t.trim();
-            if (!s.isEmpty()) wanted.add(s);
+            if (!s.isEmpty()){ wanted.add(s); }
         }
-        if (wanted.isEmpty()) return true;
-        if (wanted.contains(mi.getModelType())) return true;
-        if (wanted.contains(ModelRegistryService.TYPE_VISION) && deps.visionCapable(mi)) return true;
+        if (wanted.isEmpty()){ return true; }
+        if (wanted.contains(mi.getModelType())){ return true; }
+        if (wanted.contains(ModelRegistryService.TYPE_VISION) && deps.visionCapable(mi)){ return true; }
         return wanted.contains(ModelRegistryService.TYPE_CHAT)
                 && ModelRegistryService.TYPE_OMNI.equals(mi.getModelType());
     }

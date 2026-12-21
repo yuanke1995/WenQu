@@ -49,7 +49,7 @@ public class ApiKeyWebService {
             for (Map<String, Object> r : usageLogMapper.statApiKeyUsage(
                     RequestUser.uid(), LocalDateTime.now().minusDays(30))) {
                 Object k = r.get("k");
-                if (k != null) usage.put(String.valueOf(k), r);
+                if (k != null){ usage.put(String.valueOf(k), r); }
             }
         } catch (Exception e) {
             log.warn("[API-KEY] 用量小计聚合失败（列表照常返回）: {}", e.getMessage());
@@ -91,7 +91,7 @@ public class ApiKeyWebService {
 
     public ResultJson<ApiKeyUpdateVo> update(String id, ApiKeyUpdateRequest body) {
         String name = body == null ? null : body.getName();
-        if (name == null || name.isBlank()) throw new BizException("名称不能为空");
+        if (name == null || name.isBlank()){ throw new BizException("名称不能为空"); }
         apiKeyService.updateInfo(id, name.trim(), parseExpire(body.getExpireAt()));
         return ResultJson.ok(new ApiKeyUpdateVo(id, name.trim()));
     }
@@ -126,10 +126,10 @@ public class ApiKeyWebService {
     }
 
     private static LocalDateTime parseExpire(String s) {
-        if (s == null || s.isBlank()) return null;
+        if (s == null || s.isBlank()){ return null; }
         String v = s.trim();
         try {
-            if (v.length() == 10) return LocalDate.parse(v).atTime(23, 59, 59);
+            if (v.length() == 10){ return LocalDate.parse(v).atTime(23, 59, 59); }
             return LocalDateTime.parse(v.length() == 16 ? v + ":00" : v);
         } catch (Exception e) {
             throw new BizException("过期时间格式应为 yyyy-MM-dd 或 yyyy-MM-ddTHH:mm");

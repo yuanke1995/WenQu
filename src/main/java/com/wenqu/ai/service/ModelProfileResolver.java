@@ -30,7 +30,11 @@ public final class ModelProfileResolver {
     /** 上下文窗口建议（仅预填）；未命中返回 null（表单保持空白，由用户填）。 */
     public static Integer suggestedContextWindow(String modelId) {
         String m = lower(modelId);
-        for (String t : WINDOW_1M_TOKENS) if (m.contains(t)) return WINDOW_1M;
+        for (String t : WINDOW_1M_TOKENS) {
+            if (m.contains(t)){
+                return WINDOW_1M;
+                }
+        }
         return null;
     }
 
@@ -38,7 +42,7 @@ public final class ModelProfileResolver {
     public static Integer suggestedMaxOutput(String modelId) {
         String m = lower(modelId);
         for (Map.Entry<String, Integer> e : MAX_OUTPUT_HINTS.entrySet()) {
-            if (m.contains(e.getKey())) return e.getValue();
+            if (m.contains(e.getKey())){ return e.getValue(); }
         }
         return null;
     }

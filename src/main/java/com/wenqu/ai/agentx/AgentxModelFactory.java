@@ -44,7 +44,7 @@ public class AgentxModelFactory {
         // 窗口拿得到登记值才交给模型：没拿到时一次都不调，让框架按模型名查它自己的内置表。
         // 显式传 0 会被框架当成「这条模型的窗口是 0」，输入上限掉到 64000 兜底值。
         int contextWindow = binding.contextWindow();
-        if (contextWindow > 0) modelBuilder.contextWindowSize(contextWindow);
+        if (contextWindow > 0){ modelBuilder.contextWindowSize(contextWindow); }
         io.agentscope.core.model.Model baseModel = modelBuilder.build();
         // 辅助调用那一份：同一个 builder 换参数再 build（build() 只读字段、不复用实例）
         io.agentscope.core.model.Model auxModel = modelBuilder

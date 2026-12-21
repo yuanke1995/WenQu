@@ -28,7 +28,7 @@ public final class BodyReconcile {
     public static Verdict classify(String streamedText, String finalBody) {
         String stream = streamedText == null ? "" : streamedText;
         String body = finalBody == null ? "" : finalBody;
-        if (stream.equals(body)) return Verdict.UNCHANGED;
+        if (stream.equals(body)){ return Verdict.UNCHANGED; }
         return body.startsWith(stream) ? Verdict.APPENDED : Verdict.REPLACED;
     }
 

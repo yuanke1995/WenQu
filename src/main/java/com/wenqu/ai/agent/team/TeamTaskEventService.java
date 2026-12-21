@@ -39,7 +39,7 @@ public class TeamTaskEventService {
 
     /** 记一条任务事件。best-effort：异常吞掉（时间线少一行不能拖垮任务板）。 */
     public void record(String rootSessionId, String taskId, String kind, String detail) {
-        if (rootSessionId == null || rootSessionId.isBlank() || taskId == null || kind == null) return;
+        if (rootSessionId == null || rootSessionId.isBlank() || taskId == null || kind == null){ return; }
         try {
             String d = detail == null ? null : (detail.length() > 600 ? detail.substring(0, 600) : detail);
             jdbc.update("INSERT INTO c_ai_team_task_event (tenant_id, root_session_id, task_id, kind, detail) "
@@ -53,7 +53,7 @@ public class TeamTaskEventService {
     /** 某任务的事件序列（旧→新），形状对齐前端 {kind,detail,at}。 */
     public List<TeamTaskEventVo> list(String rootSessionId, String taskId) {
         List<TeamTaskEventVo> out = new ArrayList<>();
-        if (rootSessionId == null || rootSessionId.isBlank() || taskId == null || taskId.isBlank()) return out;
+        if (rootSessionId == null || rootSessionId.isBlank() || taskId == null || taskId.isBlank()){ return out; }
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(
                     "SELECT kind, detail, created_at FROM c_ai_team_task_event "

@@ -162,21 +162,21 @@ public final class ModelReasoningCatalog {
             return ModelRegistryService.ReasoningDialect.OPENAI;
         }
         for (Map.Entry<String, ModelRegistryService.ReasoningDialect> e : DIALECT_TOKENS.entrySet()) {
-            if (m.contains(e.getKey())) return e.getValue();
+            if (m.contains(e.getKey())){ return e.getValue(); }
         }
         return ModelRegistryService.ReasoningDialect.NONE;
     }
 
     private static boolean startsWithAny(String m, List<String> prefixes) {
         for (String p : prefixes) {
-            if (m.startsWith(p)) return true;
+            if (m.startsWith(p)){ return true; }
         }
         return false;
     }
 
     /** 该模型的思考参数覆盖（{@code reasoning_params}）；未登记或解析不出=无覆盖段，与未填同口径 */
     static com.alibaba.fastjson2.JSONObject reasoningParamsOf(ModelInfo mi) {
-        if (mi == null || mi.getReasoningParams() == null || mi.getReasoningParams().isBlank()) return null;
+        if (mi == null || mi.getReasoningParams() == null || mi.getReasoningParams().isBlank()){ return null; }
         try {
             return JSON.parseObject(mi.getReasoningParams());
         } catch (Exception e) {
@@ -194,7 +194,7 @@ public final class ModelReasoningCatalog {
      * <p>点名值不在方言枚举里按没点名处理（保存时已拦一道，这里防手改库把整轮问答复现成「不发参数」）。
      */
     public static ModelRegistryService.ReasoningDialect dialectOf(ModelInfo mi) {
-        if (mi == null) return ModelRegistryService.ReasoningDialect.NONE;
+        if (mi == null){ return ModelRegistryService.ReasoningDialect.NONE; }
         com.alibaba.fastjson2.JSONObject p = reasoningParamsOf(mi);
         String d = p == null ? null : p.getString("dialect");
         if (d != null && !d.isBlank()) {
@@ -210,7 +210,7 @@ public final class ModelReasoningCatalog {
     /** 该档位的 {@code reasoning_effort} 覆盖值（没覆盖返回 null=走内置收敛表） */
     private static String effortOverride(ModelInfo mi, String level) {
         com.alibaba.fastjson2.JSONObject e = paramsSection(mi, "effort");
-        if (e == null) return null;
+        if (e == null){ return null; }
         String v = e.getString(level);
         return v == null || v.isBlank() ? null : v.trim();
     }
@@ -220,7 +220,7 @@ public final class ModelReasoningCatalog {
         com.alibaba.fastjson2.JSONObject b = paramsSection(mi, "budget");
         if (b != null) {
             Integer over = b.getInteger(level);
-            if (over != null && over > 0) return over;
+            if (over != null && over > 0){ return over; }
         }
         return switch (d) {
             case QWEN -> LEVEL_TOKEN_BUDGET.get(level);
@@ -301,12 +301,12 @@ public final class ModelReasoningCatalog {
      * </ul>
      */
     public Map<String, Object> reasoningExtraBody(Host host, String ref, String level, boolean thinkingOn) {
-        if (level == null || level.isBlank()) return Map.of();
+        if (level == null || level.isBlank()){ return Map.of(); }
         ModelInfo mi = host.modelInfoOf(ref);
-        if (mi == null) return Map.of();
+        if (mi == null){ return Map.of(); }
         String lv = level.trim().toLowerCase();
-        if (!REASONING_LEVEL_LIST.contains(lv)) return Map.of();
-        if (!host.reasoningLevelsOf(mi).contains(lv)) return Map.of();
+        if (!REASONING_LEVEL_LIST.contains(lv)){ return Map.of(); }
+        if (!host.reasoningLevelsOf(mi).contains(lv)){ return Map.of(); }
         Map<String, Object> body = new java.util.LinkedHashMap<>();
         ModelRegistryService.ReasoningDialect dialect = dialectOf(mi);
         switch (dialect) {
@@ -346,9 +346,9 @@ public final class ModelReasoningCatalog {
      */
     public Map<String, Object> reasoningOffBody(Host host, String ref) {
         ModelInfo mi = host.modelInfoOf(ref);
-        if (mi == null) return Map.of();
+        if (mi == null){ return Map.of(); }
         // 只有登记为「可开关思考」的模型才存在"关"这个动作
-        if (!THINK_SWITCHABLE.equals(resolveThinking(mi))) return Map.of();
+        if (!THINK_SWITCHABLE.equals(resolveThinking(mi))){ return Map.of(); }
         return switch (dialectOf(mi)) {
             case QWEN -> Map.of("enable_thinking", false);
             // GLM（Ark，如 glm-5-3-flash-260828）不接受 thinking.type=disabled：
@@ -367,14 +367,14 @@ public final class ModelReasoningCatalog {
      * 调用方此时不应设置该字段。
      */
     public String reasoningEffortValue(Host host, String ref, String level, boolean thinkingOn) {
-        if (!thinkingOn || level == null || level.isBlank()) return null;
+        if (!thinkingOn || level == null || level.isBlank()){ return null; }
         ModelInfo mi = host.modelInfoOf(ref);
-        if (mi == null) return null;
+        if (mi == null){ return null; }
         String lv = level.trim().toLowerCase();
-        if (!REASONING_LEVEL_LIST.contains(lv)) return null;
-        if (!host.reasoningLevelsOf(mi).contains(lv)) return null;
+        if (!REASONING_LEVEL_LIST.contains(lv)){ return null; }
+        if (!host.reasoningLevelsOf(mi).contains(lv)){ return null; }
         String over = effortOverride(mi, lv);
-        if (over != null) return over;
+        if (over != null){ return over; }
         Map<String, String> table = effortTable(dialectOf(mi));
         return table == null ? null : table.getOrDefault(lv, "high");
     }
@@ -386,9 +386,21 @@ public final class ModelReasoningCatalog {
      */
     public static String guessThinking(String modelId) {
         String m = (modelId == null ? "" : modelId).toLowerCase();
-        for (String t : ALWAYS_THINK_TOKENS) if (m.contains(t)) return THINK_ALWAYS;
-        for (String p : ALWAYS_THINK_PREFIXES) if (m.startsWith(p)) return THINK_ALWAYS;
-        for (String t : SWITCHABLE_THINK_TOKENS) if (m.contains(t)) return THINK_SWITCHABLE;
+        for (String t : ALWAYS_THINK_TOKENS) {
+            if (m.contains(t)){
+                return THINK_ALWAYS;
+                }
+        }
+        for (String p : ALWAYS_THINK_PREFIXES) {
+            if (m.startsWith(p)){
+                return THINK_ALWAYS;
+                }
+        }
+        for (String t : SWITCHABLE_THINK_TOKENS) {
+            if (m.contains(t)){
+                return THINK_SWITCHABLE;
+                }
+        }
         return THINK_NONE;
     }
 
@@ -405,7 +417,7 @@ public final class ModelReasoningCatalog {
      */
     public String referenceThinking(Host host, String modelValue) {
         ModelRegistryService.ModelRoute r = host.resolveReference(modelValue);
-        if (r == null) return THINK_SWITCHABLE;
+        if (r == null){ return THINK_SWITCHABLE; }
         ModelInfo mi = host.modelByRef(r);
         return mi == null ? THINK_SWITCHABLE : resolveThinking(mi);
     }

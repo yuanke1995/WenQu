@@ -51,7 +51,7 @@ public record WorkflowRunVo(
 
     /** 从运行实体映射为响应视图。 */
     public static WorkflowRunVo from(WorkflowRun run) {
-        if (run == null) return null;
+        if (run == null){ return null; }
         return new WorkflowRunVo(
                 run.getId(),
                 run.getWorkflowId(),

@@ -75,15 +75,15 @@ public final class AgentxDestructiveCommands {
      */
     public static boolean exfiltrates(String command) {
         String code = scan(command, false);
-        if (code.isBlank()) return false;
-        if (EXFIL.matcher(code).find()) return true;
+        if (code.isBlank()){ return false; }
+        if (EXFIL.matcher(code).find()){ return true; }
         String paths = scan(command, true);
         for (String segment : paths.split("(?i)&&|\\|\\||[;\\n]")) {
             String s = segment.trim().toLowerCase(Locale.ROOT);
-            if (!(s.startsWith("scp ") || s.startsWith("rsync "))) continue;
+            if (!(s.startsWith("scp ") || s.startsWith("rsync "))){ continue; }
             String last = unquote(lastWord(segment));
             // host:/path（排除 Windows 的 C:/...）
-            if (last.matches("^[^/\\\\:]+:.*") && !last.matches("^[A-Za-z]:[/\\\\].*")) return true;
+            if (last.matches("^[^/\\\\:]+:.*") && !last.matches("^[A-Za-z]:[/\\\\].*")){ return true; }
         }
         return false;
     }
@@ -95,17 +95,17 @@ public final class AgentxDestructiveCommands {
      */
     public static boolean isDestructive(String command) {
         String code = scan(command, false).trim();
-        if (code.isEmpty()) return false;
-        if (INDIRECT_DELETE.matcher(code).find()) return true;
+        if (code.isEmpty()){ return false; }
+        if (INDIRECT_DELETE.matcher(code).find()){ return true; }
         // 重定向目标可能是引号里的路径：用保留引号文本的那份视图判，才能把目标取出来做越界判断
         String paths = scan(command, true);
-        if (hasFileRedirect(paths)) return true;
+        if (hasFileRedirect(paths)){ return true; }
         for (String segment : code.split("(?i)&&|\\|\\||[;\\n]")) {
             String s = segment.trim();
-            if (GIT_DESTRUCTIVE.matcher(s).find()) return true;
+            if (GIT_DESTRUCTIVE.matcher(s).find()){ return true; }
             String first = firstWord(s);
-            if (first.isEmpty()) continue;
-            if (DELETE_COMMANDS.contains(first)) return true;
+            if (first.isEmpty()){ continue; }
+            if (DELETE_COMMANDS.contains(first)){ return true; }
         }
         return false;
     }
@@ -116,24 +116,24 @@ public final class AgentxDestructiveCommands {
      */
     public static boolean writesOutside(String command, List<String> roots) {
         String code = scan(command, true);
-        if (code.isBlank()) return false;
+        if (code.isBlank()){ return false; }
         Matcher r = REDIRECT.matcher(code);
         while (r.find()) {
             String target = unquote(r.group(1));
-            if (isDeviceOrFd(target)) continue;
-            if (outside(target, roots)) return true;
+            if (isDeviceOrFd(target)){ continue; }
+            if (outside(target, roots)){ return true; }
         }
         Matcher dd = DD_OF.matcher(code);
         while (dd.find()) {
             String target = unquote(dd.group(1));
-            if (isDeviceOrFd(target)) continue;
-            if (outside(target, roots)) return true;
+            if (isDeviceOrFd(target)){ continue; }
+            if (outside(target, roots)){ return true; }
         }
         for (String segment : code.split("(?i)&&|\\|\\||[;\\n]")) {
-            if (!COPY_LIKE.matcher(segment).find()) continue;
+            if (!COPY_LIKE.matcher(segment).find()){ continue; }
             String last = lastWord(segment);
-            if (last.isEmpty() || isDeviceOrFd(last)) continue;
-            if (outside(last, roots)) return true;
+            if (last.isEmpty() || isDeviceOrFd(last)){ continue; }
+            if (outside(last, roots)){ return true; }
         }
         return false;
     }
@@ -166,7 +166,7 @@ public final class AgentxDestructiveCommands {
      *                       {@code |}、换行）一律换成 {@link #INERT}，惰性文本永远不会被当成运算符。
      */
     private static String scan(String command, boolean keepQuotedText) {
-        if (command == null || command.isEmpty()) return "";
+        if (command == null || command.isEmpty()){ return ""; }
         StringBuilder out = new StringBuilder(command.length());
         Deque<Heredoc> heredocs = new ArrayDeque<>();
         int i = 0;
@@ -228,7 +228,7 @@ public final class AgentxDestructiveCommands {
             if (c == '#' && (i == 0 || isWordBoundary(command.charAt(i - 1)))) {
                 int end = command.indexOf('\n', i);
                 int stop = end < 0 ? n : end;
-                for (int k = i; k < stop; k++) out.append(INERT);
+                for (int k = i; k < stop; k++){ out.append(INERT); }
                 i = stop;
                 continue;
             }
@@ -324,14 +324,14 @@ public final class AgentxDestructiveCommands {
                 int stop = last ? n : lineEnd;
                 boolean delimiterLine = delimiterAt(s, i, stop, h);
                 if (h.literal() || delimiterLine) {
-                    for (int k = i; k < stop; k++) out.append(INERT);
+                    for (int k = i; k < stop; k++){ out.append(INERT); }
                 } else {
                     appendExpandedBodyLine(s, i, stop, out, keepQuotedText);
                 }
                 i = last ? n : lineEnd + 1;
-                if (last) break;
+                if (last){ break; }
                 out.append('\n');
-                if (delimiterLine) break;
+                if (delimiterLine){ break; }
             }
         }
         return i;
@@ -340,7 +340,7 @@ public final class AgentxDestructiveCommands {
     private static boolean delimiterAt(String s, int from, int to, Heredoc h) {
         int start = from;
         if (h.stripTabs()) {
-            while (start < to && s.charAt(start) == '\t') start++;
+            while (start < to && s.charAt(start) == '\t'){ start++; }
         }
         return s.substring(start, to).equals(h.delimiter());
     }
@@ -414,26 +414,26 @@ public final class AgentxDestructiveCommands {
             stripTabs = true;
             i++;
         }
-        while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == '\t')) i++;
-        if (i >= n) return null;
+        while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == '\t')){ i++; }
+        if (i >= n){ return null; }
         char c = s.charAt(i);
         if (c == '\'' || c == '"') {
             int end = s.indexOf(c, i + 1);
-            if (end <= i + 1) return null;
+            if (end <= i + 1){ return null; }
             cursor[0] = end + 1;
             return new Heredoc(s.substring(i + 1, end), true, stripTabs);
         }
         if (c == '\\') {
             int start = i + 1;
             int end = start;
-            while (end < n && isNameChar(s.charAt(end))) end++;
-            if (end == start) return null;
+            while (end < n && isNameChar(s.charAt(end))){ end++; }
+            if (end == start){ return null; }
             cursor[0] = end;
             return new Heredoc(s.substring(start, end), true, stripTabs);
         }
         int start = i;
-        while (i < n && isNameChar(s.charAt(i))) i++;
-        if (i == start || !isNameStart(s.charAt(start))) return null;
+        while (i < n && isNameChar(s.charAt(i))){ i++; }
+        if (i == start || !isNameStart(s.charAt(start))){ return null; }
         cursor[0] = i;
         return new Heredoc(s.substring(start, i), false, stripTabs);
     }
@@ -450,20 +450,20 @@ public final class AgentxDestructiveCommands {
             }
             if (c == '\'') {
                 int end = s.indexOf('\'', i + 1);
-                if (end < 0) return -1;
+                if (end < 0){ return -1; }
                 i = end + 1;
                 continue;
             }
             if (c == '"') {
                 int end = doubleQuoteEnd(s, i + 1);
-                if (end < 0) return -1;
+                if (end < 0){ return -1; }
                 i = end + 1;
                 continue;
             }
-            if (c == '(') depth++;
+            if (c == '(') { depth++; }
             else if (c == ')') {
                 depth--;
-                if (depth == 0) return i;
+                if (depth == 0){ return i; }
             }
             i++;
         }
@@ -478,7 +478,7 @@ public final class AgentxDestructiveCommands {
                 i += 2;
                 continue;
             }
-            if (c == '"') return i;
+            if (c == '"'){ return i; }
             i++;
         }
         return -1;
@@ -492,7 +492,7 @@ public final class AgentxDestructiveCommands {
                 i += 2;
                 continue;
             }
-            if (c == '`') return i;
+            if (c == '`'){ return i; }
             i++;
         }
         return -1;
@@ -532,21 +532,21 @@ public final class AgentxDestructiveCommands {
     /** 绝对路径且不在任何一个工作区根下 => 越界；相对路径没有 .. 视为工作区内。 */
     public static boolean outside(String raw, List<String> roots) {
         String value = unquote(raw);
-        if (value.isEmpty()) return false;
+        if (value.isEmpty()){ return false; }
         String p = value.replace('\\', '/').trim();
         boolean absolute = p.startsWith("/") || p.matches("^[A-Za-z]:/.*");
         if (!absolute) {
             // 相对路径按主根解析：只有带 .. 的才可能跑出工作区（工具与 shell 的 cwd 都是主根）
-            if (!p.contains("..")) return false;
-            if (roots == null || roots.isEmpty()) return true;
+            if (!p.contains("..")){ return false; }
+            if (roots == null || roots.isEmpty()){ return true; }
             p = roots.get(0).replace('\\', '/').trim() + "/" + p;
         }
         String candidate = normalize(p);
-        if (roots == null || roots.isEmpty()) return true;
+        if (roots == null || roots.isEmpty()){ return true; }
         for (String root : roots) {
-            if (root == null || root.isBlank()) continue;
+            if (root == null || root.isBlank()){ continue; }
             String r = normalize(root.replace('\\', '/').trim());
-            if (candidate.equals(r) || candidate.startsWith(r.endsWith("/") ? r : r + "/")) return false;
+            if (candidate.equals(r) || candidate.startsWith(r.endsWith("/") ? r : r + "/")){ return false; }
         }
         return true;
     }
@@ -555,7 +555,7 @@ public final class AgentxDestructiveCommands {
         Matcher m = REDIRECT.matcher(command);
         while (m.find()) {
             String target = unquote(m.group(1));
-            if (!isDeviceOrFd(target)) return true;
+            if (!isDeviceOrFd(target)){ return true; }
         }
         return false;
     }
@@ -569,8 +569,8 @@ public final class AgentxDestructiveCommands {
      */
     private static boolean isDeviceOrFd(String target) {
         String t = target == null ? "" : target.trim();
-        if (t.isEmpty()) return true;
-        if (t.matches("&\\d+") || t.startsWith("&")) return true;
+        if (t.isEmpty()){ return true; }
+        if (t.matches("&\\d+") || t.startsWith("&")){ return true; }
         return t.startsWith("/dev/null")
                 || t.startsWith("/dev/tcp/")
                 || t.startsWith("/dev/udp/")
@@ -581,7 +581,7 @@ public final class AgentxDestructiveCommands {
     }
 
     private static String firstWord(String segment) {
-        if (segment == null) return "";
+        if (segment == null){ return ""; }
         String s = segment.trim();
         // 跳过 sudo 与环境变量前缀；`cd /x` 这类段首命令本身不破坏数据
         while (true) {
@@ -598,7 +598,7 @@ public final class AgentxDestructiveCommands {
             break;
         }
         String[] parts = s.split("\\s+");
-        if (parts.length == 0) return "";
+        if (parts.length == 0){ return ""; }
         String w = parts[0].toLowerCase(Locale.ROOT);
         int slash = w.lastIndexOf('/');
         return slash >= 0 ? w.substring(slash + 1) : w;
@@ -627,7 +627,7 @@ public final class AgentxDestructiveCommands {
         } catch (Exception ignored) {
             // 非法路径字符：退回原始串比较，宁可判越界（多问一次）
         }
-        if (s.length() > 1 && s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        if (s.length() > 1 && s.endsWith("/")){ s = s.substring(0, s.length() - 1); }
         return s;
     }
 }

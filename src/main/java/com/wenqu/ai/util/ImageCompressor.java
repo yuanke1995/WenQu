@@ -37,7 +37,7 @@ public final class ImageCompressor {
     public static CompressedImage compress(byte[] original, String ext, int maxWidth, float quality) {
         try {
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(original));
-            if (img == null) return new CompressedImage(original, ext);
+            if (img == null){ return new CompressedImage(original, ext); }
             // 按最长边缩放（宽或高超限都等比缩小，竖长图不再绕过）
             int longest = Math.max(img.getWidth(), img.getHeight());
             if (maxWidth > 0 && longest > maxWidth) {

@@ -73,10 +73,10 @@ public enum PermissionPreset {
 
     /** 严格解析：认不出返回 null，由调用方决定回落哪一档（绝不默认到最高档） */
     public static PermissionPreset fromCode(String code) {
-        if (code == null || code.isBlank()) return null;
+        if (code == null || code.isBlank()){ return null; }
         String t = code.trim();
         for (PermissionPreset p : values()) {
-            if (p.code.equalsIgnoreCase(t)) return p;
+            if (p.code.equalsIgnoreCase(t)){ return p; }
         }
         return null;
     }

@@ -64,7 +64,7 @@ public class ChatTurnAdmission {
             sessionService.assertOwned(requested, userId);
             return requested;
         } catch (BizException e) {
-            if (e.getCode() == 404) return sessionService.ensureSession(requested, userId);
+            if (e.getCode() == 404){ return sessionService.ensureSession(requested, userId); }
             throw e;
         }
     }
@@ -102,7 +102,7 @@ public class ChatTurnAdmission {
      * 那不是「用户改了一次选择」——写下去会覆盖掉别的端刚选的那一份。
      */
     private void persistModelOverride(ChatRequest request, String userId, String sessionId) {
-        if (request.getModel() == null || request.getModel().isBlank()) return;
+        if (request.getModel() == null || request.getModel().isBlank()){ return; }
         String modelRef = request.getModel().trim();
         // 已停用的引用不再写进会话：界面只列可用项，走到这里的只有停留在旧选择上的页签与重发，
         // 让它落库就是「A 端切成 X、B 端一句重发又盖回停用模型」。

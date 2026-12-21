@@ -98,7 +98,7 @@ public class ChatAttachmentService {
      * 与 {@link #metasJson} 同口径，空列表返回空列表。
      */
     public List<Map<String, Object>> metas(List<ChatRequest.Attachment> attachments, String uid) {
-        if (attachments == null || attachments.isEmpty()) return List.of();
+        if (attachments == null || attachments.isEmpty()){ return List.of(); }
         List<Map<String, Object>> metas = new ArrayList<>(attachments.size());
         for (ChatRequest.Attachment a : attachments) {
             // stat 读不到（已过期/不存在）时体积记 0：气泡仍如实显示文件名，不因为体积取不到就不显示附件
@@ -121,7 +121,7 @@ public class ChatAttachmentService {
      */
     public List<PreparedAttachment> prepare(List<ChatRequest.Attachment> attachments, String uid) {
         List<PreparedAttachment> out = new ArrayList<>();
-        if (attachments == null || attachments.isEmpty()) return out;
+        if (attachments == null || attachments.isEmpty()){ return out; }
         int maxChars = Math.max(500, configService.getInt(ConfigKeys.CHAT_ATTACHMENT_MAX_CHARS, 8000));
         for (ChatRequest.Attachment a : attachments) {
             String name = sanitizeName(a.getName());
@@ -143,7 +143,7 @@ public class ChatAttachmentService {
      * 总量按 chat.attachmentTotalChars 截断，超限时尾部附件整段舍弃并注明。
      */
     public String buildContextText(List<PreparedAttachment> prepared) {
-        if (prepared == null || prepared.isEmpty()) return "";
+        if (prepared == null || prepared.isEmpty()){ return ""; }
         int totalMax = Math.max(1000, configService.getInt(ConfigKeys.CHAT_ATTACHMENT_TOTAL_CHARS, 24000));
         StringBuilder sb = new StringBuilder();
         int used = 0;
@@ -216,10 +216,10 @@ public class ChatAttachmentService {
                     for (int c = 0; c < row.getLastCellNum(); c++) {
                         Cell cell = row.getCell(c);
                         String v = cell == null ? "" : cellText(cell);
-                        if (c > 0) line.append(" | ");
+                        if (c > 0){ line.append(" | "); }
                         line.append(v);
                     }
-                    if (!line.isEmpty()) sb.append(line).append('\n');
+                    if (!line.isEmpty()){ sb.append(line).append('\n'); }
                 }
             }
             return sb.toString();
@@ -246,7 +246,7 @@ public class ChatAttachmentService {
                 for (XSLFShape shape : slide.getShapes()) {
                     if (shape instanceof XSLFTextShape ts) {
                         String t = ts.getText();
-                        if (t != null && !t.isBlank()) sb.append(t.strip()).append('\n');
+                        if (t != null && !t.isBlank()){ sb.append(t.strip()).append('\n'); }
                     }
                 }
             }
@@ -255,9 +255,9 @@ public class ChatAttachmentService {
     }
 
     private static String extOf(String name) {
-        if (name == null) return null;
+        if (name == null){ return null; }
         int dot = name.lastIndexOf('.');
-        if (dot < 0 || dot == name.length() - 1) return null;
+        if (dot < 0 || dot == name.length() - 1){ return null; }
         String ext = name.substring(dot + 1).toLowerCase(Locale.ROOT);
         if (TEXT_EXTS.contains(ext) || ext.equals("pdf") || ext.equals("docx")
                 || ext.equals("xls") || ext.equals("xlsx") || ext.equals("pptx")) {

@@ -92,7 +92,7 @@ public class DocumentParsePipeline {
      */
     private void processUpload(String docId, String fileName, Path source, DocumentParser parser) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) return;
+        if (doc == null){ return; }
         List<Document> aiDocs = new ArrayList<>();
         // 重解析场景（diff 前已有旧知识块）：解析失败时保留旧块回退生效，不整表清空（先建后删容错）
         boolean hadExistingContent = false;
@@ -119,7 +119,7 @@ public class DocumentParsePipeline {
             String ft = doc.getFileType() == null ? "" : doc.getFileType().toLowerCase();
             boolean table = "xlsx".equals(ft) || "csv".equals(ft);
             // 表格按行成块，100+ 行很常见：给表格一个更高地板，避免被全局 maxChunks 截在前面几行
-            if (table) maxChunks = Math.max(maxChunks, 5000);
+            if (table){ maxChunks = Math.max(maxChunks, 5000); }
             int truncatedChunks = 0;
             if (maxChunks > 0 && chunks.size() > maxChunks) {
                 // fail-loud：截断不再静默——计数入终态 desc（"截断保留前N/共M块"）
@@ -175,7 +175,7 @@ public class DocumentParsePipeline {
                 List<Knowledge> bucket = oldByHash.get(hash);
                 if (bucket != null && !bucket.isEmpty()) {
                     match = bucket.remove(bucket.size() - 1);
-                    if (bucket.isEmpty()) oldByHash.remove(hash);
+                    if (bucket.isEmpty()){ oldByHash.remove(hash); }
                 }
                 if (match != null) {
                     // 内容未变：保留 knowledgeId + 向量；仅更新 chunkIndex
@@ -329,12 +329,12 @@ public class DocumentParsePipeline {
             // fail-loud：截断/跳过统计聚合进终态 desc（chunk.maxChunks 截断 + DocxParser 图片统计），前端状态列可见
             String doneDesc = "解析完成(保留 " + reused + " 新增 " + added + " 清理 " + staleOld.size() + ")";
             String statsDesc = parseStatsDesc(docId, truncatedChunks, parser);
-            if (!statsDesc.isEmpty()) doneDesc += "；" + statsDesc;
-            if (qaCount > 0) doneDesc += "；QA " + qaCount;
-            if (qaFailed) doneDesc += "；QA生成失败";
-            if (childCount > 0) doneDesc += "；子块 " + childCount;
-            if (childFailed) doneDesc += "；子块索引失败";
-            if (!swept) doneDesc += "；孤儿清扫失败";
+            if (!statsDesc.isEmpty()){ doneDesc += "；" + statsDesc; }
+            if (qaCount > 0){ doneDesc += "；QA " + qaCount; }
+            if (qaFailed){ doneDesc += "；QA生成失败"; }
+            if (childCount > 0){ doneDesc += "；子块 " + childCount; }
+            if (childFailed){ doneDesc += "；子块索引失败"; }
+            if (!swept){ doneDesc += "；孤儿清扫失败"; }
             updateProgress(docId, 100, doneDesc, true);
             // 终态回写只写该写的列。**不能用 updateById(doc)**：doc 是解析开始前读的那一行，
             // 全列回写会把刚由 updateProgress 落库的 parse_progress/parse_desc 覆盖回陈旧值
@@ -384,7 +384,7 @@ public class DocumentParsePipeline {
             // 补偿清理：只清理本次新增的 aiDocs（删向量 + 物理删行），保留 diff 复用/已存在的旧块
             try {
                 List<String> vectorIds = aiDocs.stream().map(Document::getId).toList();
-                if (!vectorIds.isEmpty()) vectorOps.storeOf(docId).delete(vectorIds);
+                if (!vectorIds.isEmpty()){ vectorOps.storeOf(docId).delete(vectorIds); }
             } catch (Exception ex) {
                 log.warn("[{}] 补偿删除向量失败: {}", docId, ex.getMessage());
             }
@@ -432,7 +432,7 @@ public class DocumentParsePipeline {
             updateProgress(docId, parseState.lastProgressOrZero(docId), failDesc, true);
             // 上抛给队列层：任务状态（retryable/dead）与终态通知由它统一收口。
             // ParseFatalException 原样上抛（队列按它判终态不重试）；其余包成 RuntimeException 走退避重试。
-            if (e instanceof ParseFatalException) throw (ParseFatalException) e;
+            if (e instanceof ParseFatalException){ throw (ParseFatalException) e; }
             throw new RuntimeException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
         } finally {
             // 清理解析线程引用与删除标志（delete() 的 DB 物理删除仍可兜底 isDocAlive）
@@ -451,7 +451,7 @@ public class DocumentParsePipeline {
      * （内嵌图描述与扫描页 OCR）生效；留空 = 双槽位各按库配置。
      */
     private void applyParseParams(com.wenqu.ai.model.KnowledgeBase kb, AiDocument doc) {
-        if (kb == null) return;
+        if (kb == null){ return; }
         String raw = kb.getParseParams();
         if (raw != null && !raw.isBlank()) {
             try {
@@ -522,7 +522,7 @@ public class DocumentParsePipeline {
     /** parse_params JSON 取引用键（空/解析失败返回 ""） */
     private String parseParamRef(com.wenqu.ai.model.KnowledgeBase kb, String key) {
         String raw = kb.getParseParams();
-        if (raw == null || raw.isBlank()) return "";
+        if (raw == null || raw.isBlank()){ return ""; }
         try {
             com.alibaba.fastjson2.JSONObject p = com.alibaba.fastjson2.JSON.parseObject(raw);
             Object v = p == null ? null : p.get(key);
@@ -585,7 +585,7 @@ public class DocumentParsePipeline {
     public void markParseFailed(String docId, String msg) {
         try {
             AiDocument doc = documentMapper.selectById(docId);
-            if (doc == null) return;
+            if (doc == null){ return; }
             boolean hasOldChunks = knowledgeMapper.selectCount(
                     new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId)) > 0;
             documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
@@ -610,7 +610,7 @@ public class DocumentParsePipeline {
      */
     private boolean isFatalParseError(Throwable e) {
         for (Throwable c = e; c != null; c = c.getCause()) {
-            if (c instanceof ParseFatalException) return true;
+            if (c instanceof ParseFatalException){ return true; }
         }
         return false;
     }
@@ -621,13 +621,13 @@ public class DocumentParsePipeline {
      */
     private String parseStatsDesc(String docId, int truncatedChunks, DocumentParser parser) {
         List<String> parts = new ArrayList<>();
-        if (truncatedChunks > 0) parts.add("块截断" + truncatedChunks + "块");
+        if (truncatedChunks > 0){ parts.add("块截断" + truncatedChunks + "块"); }
         if (parser instanceof DocxParser dp) {
             try {
                 Map<String, Integer> ps = dp.statsOf(docId);
-                if (ps.getOrDefault("truncated", 0) > 0) parts.add("图片截断" + ps.get("truncated") + "张");
-                if (ps.getOrDefault("typeSkipped", 0) > 0) parts.add("跳过不支持的图片" + ps.get("typeSkipped") + "张");
-                if (ps.getOrDefault("persistFailed", 0) > 0) parts.add("图片落盘失败" + ps.get("persistFailed") + "张");
+                if (ps.getOrDefault("truncated", 0) > 0){ parts.add("图片截断" + ps.get("truncated") + "张"); }
+                if (ps.getOrDefault("typeSkipped", 0) > 0){ parts.add("跳过不支持的图片" + ps.get("typeSkipped") + "张"); }
+                if (ps.getOrDefault("persistFailed", 0) > 0){ parts.add("图片落盘失败" + ps.get("persistFailed") + "张"); }
             } finally {
                 dp.clearStats(docId);
             }
@@ -641,8 +641,8 @@ public class DocumentParsePipeline {
      * 保证图片语义最终全部进入 RAG。仍失败的图保留裸占位（下次触发/重解析再补），全程不阻断主流程。
      */
     public void backfillImageDescriptions(String docId) {
-        if (docId == null || docId.isBlank()) return;
-        if (descBackfillRunning.putIfAbsent(docId, Boolean.TRUE) != null) return; // 防重入
+        if (docId == null || docId.isBlank()){ return; }
+        if (descBackfillRunning.putIfAbsent(docId, Boolean.TRUE) != null){ return; }// 防重入// 防重入
         boolean submitted = ThreadPoolManager.execute(() -> {
             try {
                 // 补描述跑在共享池线程（非解析线程）：图片描述属"描述"槽位——文档级覆盖优先，其次库级 visionRef
@@ -653,24 +653,24 @@ public class DocumentParsePipeline {
                 String vRef = d != null && d.getVisionRef() != null && !d.getVisionRef().isBlank()
                         ? d.getVisionRef().trim()
                         : (kb == null ? "" : parseVisionRef(kb));
-                if (!vRef.isBlank()) visionService.startParseScope(vRef);
+                if (!vRef.isBlank()){ visionService.startParseScope(vRef); }
                 List<Knowledge> blocks = knowledgeMapper.selectList(
                         new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId)
                                 .orderByAsc(Knowledge::getChunkIndex));
-                if (blocks.isEmpty()) return;
+                if (blocks.isEmpty()){ return; }
                 // 1. 收集全部无描述图 URL（块内裸 [图片] 占位按序对应 images 列表）
                 Set<String> missing = new LinkedHashSet<>();
                 for (Knowledge k : blocks) {
                     collectMissingImages(k.getContent(), DocumentTextUtils.parseImages(k.getImages()), missing);
                 }
-                if (missing.isEmpty()) return;
+                if (missing.isEmpty()){ return; }
                 // 2. 逐图补描述（串行：视觉模型是本机共享资源，不与解析/问答抢占并发）
                 Map<String, String> descByUrl = new HashMap<>();
                 for (String url : missing) {
                     String desc = docxParser.describeImageUrl(url);
-                    if (desc != null && !desc.isBlank()) descByUrl.put(url, desc);
+                    if (desc != null && !desc.isBlank()){ descByUrl.put(url, desc); }
                 }
-                if (descByUrl.isEmpty()) return;
+                if (descByUrl.isEmpty()){ return; }
                 // 3. 回写命中块（裸占位替换；复用 updateKnowledge 重新向量化 + 索引同步）
                 int written = 0;
                 for (Knowledge k : blocks) {
@@ -719,13 +719,13 @@ public class DocumentParsePipeline {
 
     /** 收集块内"无描述图"URL：content 中裸 [图片]（后无冒号）按序对应 images 列表 */
     private void collectMissingImages(String content, List<String> images, Set<String> missing) {
-        if (content == null || content.isBlank() || images == null || images.isEmpty()) return;
+        if (content == null || content.isBlank() || images == null || images.isEmpty()){ return; }
         Matcher m = IMG_PH.matcher(content);
         int idx = 0;
         while (m.find()) {
             String url = images.get(Math.min(idx, images.size() - 1));
             idx++;
-            if ("[图片]".equals(m.group()) && url != null && !url.isBlank()) missing.add(url);
+            if ("[图片]".equals(m.group()) && url != null && !url.isBlank()){ missing.add(url); }
         }
     }
 
@@ -738,7 +738,7 @@ public class DocumentParsePipeline {
         int remain = 0;
         for (String url : missing) {
             String desc = descByUrl.get(url);
-            if (desc == null || desc.isBlank()) remain++;
+            if (desc == null || desc.isBlank()){ remain++; }
         }
         return remain;
     }
@@ -776,7 +776,7 @@ public class DocumentParsePipeline {
      * 删除感知：内存删除标志优先（delete() 立即置位）；兜底查 DB（物理删除后 selectById 为 null）
      */
     private boolean isDocAlive(String docId) {
-        if (parseState.isDeleted(docId)) return false;
+        if (parseState.isDeleted(docId)){ return false; }
         return documentMapper.selectById(docId) != null;
     }
 

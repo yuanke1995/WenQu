@@ -74,15 +74,15 @@ public final class TenantContext {
      */
     public static String current() {
         String bound = CURRENT.get();
-        if (bound != null) return bound;
-        if (Boolean.TRUE.equals(RESOLVING.get())) return null;
+        if (bound != null){ return bound; }
+        if (Boolean.TRUE.equals(RESOLVING.get())){ return null; }
         java.util.function.Function<String, String> r = resolver;
         String uid = RequestUser.uid();
-        if (r == null || uid == null || RequestUser.SYSTEM.equals(uid)) return null;
+        if (r == null || uid == null || RequestUser.SYSTEM.equals(uid)){ return null; }
         RESOLVING.set(Boolean.TRUE);
         try {
             String t = r.apply(uid);
-            if (t != null && !t.isBlank()) CURRENT.set(t);   // 解析结果留在本线程：一条 SQL 要问两次
+            if (t != null && !t.isBlank()){ CURRENT.set(t); }// 解析结果留在本线程：一条 SQL 要问两次// 解析结果留在本线程：一条 SQL 要问两次
             return t;
         } finally {
             RESOLVING.remove();
@@ -97,9 +97,9 @@ public final class TenantContext {
      */
     public static String resolveFor(String uid) {
         String bound = CURRENT.get();
-        if (bound != null) return bound;
+        if (bound != null){ return bound; }
         java.util.function.Function<String, String> r = resolver;
-        if (r == null || uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) return null;
+        if (r == null || uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)){ return null; }
         RESOLVING.set(Boolean.TRUE);
         try {
             return r.apply(uid);
@@ -167,8 +167,8 @@ public final class TenantContext {
         try {
             return body.get();
         } finally {
-            if (prevPlatform == null) PLATFORM.remove();
-            else PLATFORM.set(prevPlatform);
+            if (prevPlatform == null){ PLATFORM.remove(); }
+            else { PLATFORM.set(prevPlatform); }
             bind(prevTenant);
         }
     }

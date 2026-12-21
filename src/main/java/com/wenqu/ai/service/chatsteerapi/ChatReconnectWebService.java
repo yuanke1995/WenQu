@@ -19,7 +19,7 @@ public class ChatReconnectWebService {
     private final ChatRequestValidator validator;
 
     public ResultJson<ChatRunStatusVo> chatRunStatus(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
+        if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
         return ResultJson.ok(runtime.runStatus(sessionId.trim(), RequestUser.uid()));
     }
 

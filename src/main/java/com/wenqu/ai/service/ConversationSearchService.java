@@ -49,7 +49,7 @@ public class ConversationSearchService {
      * @param limit 最多返回多少个会话（1..30）
      */
     public Map<String, Object> search(String uid, String keyword, Integer days, Integer limit) {
-        if (uid == null || uid.isBlank()) throw new IllegalArgumentException("需要用户上下文");
+        if (uid == null || uid.isBlank()){ throw new IllegalArgumentException("需要用户上下文"); }
         String kw = keyword == null ? "" : keyword.trim();
         int n = limit == null ? 8 : Math.max(1, Math.min(MAX_LIMIT, limit));
         LocalDateTime since = (days != null && days > 0) ? LocalDateTime.now().minusDays(days) : null;
@@ -61,10 +61,10 @@ public class ConversationSearchService {
         Map<String, Map<String, Object>> bySession = new LinkedHashMap<>();
         for (Map<String, Object> row : hits) {
             String sid = str(row.get("sessionId"));
-            if (sid == null) continue;
+            if (sid == null){ continue; }
             Map<String, Object> s = bySession.get(sid);
             if (s == null) {
-                if (bySession.size() >= n) continue;
+                if (bySession.size() >= n){ continue; }
                 s = new LinkedHashMap<>();
                 s.put("sessionId", sid);
                 s.put("title", str(row.get("title")));
@@ -114,10 +114,10 @@ public class ConversationSearchService {
 
     /** 读取一个会话的往来；会话不属于当前用户时返回 null（调用方回「找不到」，不泄露存在性）。 */
     public Map<String, Object> readConversation(String uid, String sessionId, Integer limit) {
-        if (uid == null || uid.isBlank()) throw new IllegalArgumentException("需要用户上下文");
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (uid == null || uid.isBlank()){ throw new IllegalArgumentException("需要用户上下文"); }
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         Session s = sessionMapper.selectById(sessionId);
-        if (s == null || !uid.equals(s.getUserId()) || "temp".equals(s.getKind()) || "team".equals(s.getKind())) return null;
+        if (s == null || !uid.equals(s.getUserId()) || "temp".equals(s.getKind()) || "team".equals(s.getKind())){ return null; }
         int n = limit == null ? 40 : Math.max(1, Math.min(200, limit));
         List<Map<String, Object>> msgs = messageMapper.readConversationMessages(sessionId, n);
         List<Map<String, Object>> out = new ArrayList<>();
@@ -144,9 +144,9 @@ public class ConversationSearchService {
 
     /** 命中词附近摘一段：优先以关键词为中心，避免只显示消息开头而看不到命中处。 */
     static String excerpt(String content, String keyword) {
-        if (content == null) return "";
+        if (content == null){ return ""; }
         String text = content.replaceAll("\\s+", " ").trim();
-        if (text.length() <= SNIPPET_CHARS) return text;
+        if (text.length() <= SNIPPET_CHARS){ return text; }
         int idx = keyword == null || keyword.isBlank() ? -1
                 : text.toLowerCase().indexOf(keyword.toLowerCase());
         int from = idx < 0 ? 0 : Math.max(0, idx - SNIPPET_CHARS / 3);

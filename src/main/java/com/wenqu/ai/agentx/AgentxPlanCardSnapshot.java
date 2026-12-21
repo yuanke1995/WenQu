@@ -24,7 +24,7 @@ public class AgentxPlanCardSnapshot {
     private final ConfigService configService;
 
     public Map<String, Object> build(ChatCommand cmd, AgentxTurnRecording recording) {
-        if (recording == null || !recording.hasPlanActivity()) return null;
+        if (recording == null || !recording.hasPlanActivity()){ return null; }
         String sessionKey = sessions.key(cmd);
         String outcome = sessions.peekPlanOutcome(sessionKey);
         String revisionFeedback = sessions.peekPlanFeedback(sessionKey);
@@ -36,7 +36,7 @@ public class AgentxPlanCardSnapshot {
         Map<String, Object> card = baseCard(recording, timeoutMs);
         boolean ok = "approve".equals(outcome) || "supersede".equals(outcome) || "reject".equals(outcome);
         if (ok) {
-            if (!fillFinal(card, outcome, all)) return null;
+            if (!fillFinal(card, outcome, all)){ return null; }
         } else if (!draft.isEmpty()) {
             fillDraft(card, draft, all, revising, revisionFeedback);
         } else if (recording.planPendingNow() && !all.isEmpty()) {
@@ -66,10 +66,10 @@ public class AgentxPlanCardSnapshot {
 
     /** 终态：最后一条版本是结果，前面的进 prior。版本链空 = 这条卡已经没有可展示内容。 */
     private boolean fillFinal(Map<String, Object> card, String outcome, java.util.List<Map<String, Object>> all) {
-        if (all.isEmpty()) return false;
+        if (all.isEmpty()){ return false; }
         Map<String, Object> last = all.get(all.size() - 1);
         java.util.List<Map<String, Object>> prior = new java.util.ArrayList<>();
-        for (int i = 0; i < all.size() - 1; i++) prior.add(AgentxPlanSteerUtil.planVersionOut(all.get(i)));
+        for (int i = 0; i < all.size() - 1; i++){ prior.add(AgentxPlanSteerUtil.planVersionOut(all.get(i))); }
         card.put("status", "approve".equals(outcome) ? "approved"
                 : "supersede".equals(outcome) ? "superseded" : "rejected");
         card.put("plan", str(last.get("plan")));
@@ -82,12 +82,12 @@ public class AgentxPlanCardSnapshot {
     private void fillDraft(Map<String, Object> card, String draft, java.util.List<Map<String, Object>> all,
                            boolean revising, String revisionFeedback) {
         java.util.List<Map<String, Object>> prior = new java.util.ArrayList<>();
-        for (Map<String, Object> v : all) prior.add(AgentxPlanSteerUtil.planVersionOut(v));
+        for (Map<String, Object> v : all){ prior.add(AgentxPlanSteerUtil.planVersionOut(v)); }
         card.put("status", "drafting");
         card.put("plan", draft);
         card.put("feedback", revising ? (revisionFeedback == null ? "" : revisionFeedback) : "");
         card.put("versions", prior);
-        if (revising) markRevising(card, true, revisionFeedback);
+        if (revising){ markRevising(card, true, revisionFeedback); }
     }
 
     /** 待确认态：最后一条版本是待批稿；有退回意见时保留「重出中」标记，否则给倒计时。 */
@@ -96,7 +96,7 @@ public class AgentxPlanCardSnapshot {
                              AgentxTurnRecording recording, long timeoutMs) {
         Map<String, Object> last = all.get(all.size() - 1);
         java.util.List<Map<String, Object>> prior = new java.util.ArrayList<>();
-        for (int i = 0; i < all.size() - 1; i++) prior.add(AgentxPlanSteerUtil.planVersionOut(all.get(i)));
+        for (int i = 0; i < all.size() - 1; i++){ prior.add(AgentxPlanSteerUtil.planVersionOut(all.get(i))); }
         card.put("status", "pending");
         card.put("plan", str(last.get("plan")));
         card.put("feedback", str(last.get("feedback")));
@@ -119,7 +119,7 @@ public class AgentxPlanCardSnapshot {
 
     /** 重新计划的血缘：只在请求显式带了 planBaseId 时写入。 */
     private void addLineage(Map<String, Object> card, ChatCommand cmd) {
-        if (cmd.getPlanBaseId() == null || cmd.getPlanBaseId().isBlank()) return;
+        if (cmd.getPlanBaseId() == null || cmd.getPlanBaseId().isBlank()){ return; }
         Map<String, Object> from = new java.util.LinkedHashMap<>();
         from.put("cardId", cmd.getPlanBaseId());
         from.put("version", cmd.getPlanBaseVersion());

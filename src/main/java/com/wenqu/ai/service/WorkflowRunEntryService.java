@@ -121,7 +121,7 @@ final class WorkflowRunEntryService {
     /** 按可见性取工作流（不存在与不可见都按 404，不泄露存在性） */
     private static Workflow loadVisible(Host host, String workflowId, WorkflowService.Principal p) {
         Workflow row = host.workflowMapper().selectById(workflowId);
-        if (row == null) throw new BizException(404, "工作流不存在");
+        if (row == null){ throw new BizException(404, "工作流不存在"); }
         if (!host.visibility().canRead(vp(p), row.getUid())) {
             throw new BizException(404, "工作流不存在");
         }
@@ -143,7 +143,7 @@ final class WorkflowRunEntryService {
                     + " 层）截断，请检查相关配置");
         }
         Workflow row = host.workflowMapper().selectById(workflowId);
-        if (row == null) throw new BizException(404, "工作流不存在");
+        if (row == null){ throw new BizException(404, "工作流不存在"); }
         requirePublished(row, "请先在画布发布后再使用该智能体");
         if (!host.visibility().canRead(vp(p), row.getUid())) {
             throw new BizException(404, "工作流不存在");
@@ -225,7 +225,7 @@ final class WorkflowRunEntryService {
 
     /** 人工审核节点在无审批交互面的触发方式下 fail-loud（不静默自动放行）。 */
     static void assertNoApprovalNode(WorkflowDsl dsl, String triggerName) {
-        if (dsl.getNodes() == null) return;
+        if (dsl.getNodes() == null){ return; }
         for (WorkflowDsl.Node n : dsl.getNodes()) {
             if ("approval".equals(n.getType())) {
                 throw new BizException(triggerName + "不支持人工审核节点（节点「" + n.getId()

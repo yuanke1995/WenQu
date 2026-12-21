@@ -116,7 +116,7 @@ public class SubAgentBranchRuntime {
      */
     public static int spawnSyncTimeoutSeconds(ConfigService configService) {
         int configured = ConfigDefaults.AGENT_SPAWN_SYNC_TIMEOUT_SECONDS;
-        if (configured > 0) return Math.min(600, Math.max(30, configured));
+        if (configured > 0){ return Math.min(600, Math.max(30, configured)); }
         long budget = Math.max((long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS,
                 configService.getLong("chat.approvalTimeoutMs", 600_000L));
         return (int) Math.min(600L, Math.max(60L, budget / 1000L + 60L));
@@ -215,11 +215,11 @@ public class SubAgentBranchRuntime {
                             if (seenStepKeys.add(stepKey)) {
                                 Map<String, Object> one = new LinkedHashMap<>();
                                 one.put("n", tc.getString("name"));
-                                if (tc.getString("label") != null) one.put("l", tc.getString("label"));
+                                if (tc.getString("label") != null){ one.put("l", tc.getString("label")); }
                                 long ms = tc.getLongValue("elapsedMs");
-                                if (ms > 0) one.put("ms", ms);
+                                if (ms > 0){ one.put("ms", ms); }
                                 // 被挡下是独立一格：时间线上显示「被挡下」，不与「跑成了」混在一起
-                                if (tc.getBooleanValue("denied") || "denied".equals(st)) one.put("d", true);
+                                if (tc.getBooleanValue("denied") || "denied".equals(st)){ one.put("d", true); }
                                 one.put("s", "error".equals(st) ? "error" : "done");
                                 workSteps.add(one);
                             }
@@ -235,7 +235,7 @@ public class SubAgentBranchRuntime {
             com.wenqu.ai.agentx.team.TeamMemberLiveFeed live = liveFeed;
             try {
                 childSession = childSessionFor(req);
-                if (req.conversation() != null) req.conversation().childSessionId(childSession);
+                if (req.conversation() != null){ req.conversation().childSessionId(childSession); }
                 if (req.teamMode() && teamService() != null) {
                     teamService().markRunning(childSession);
                 }
@@ -267,12 +267,12 @@ public class SubAgentBranchRuntime {
                         try {
                             com.wenqu.ai.engine.RunEventType kind =
                                     com.wenqu.ai.engine.RunEventType.bySseName(type);
-                            if (kind == null) return;
+                            if (kind == null){ return; }
                             int at = raw == null ? -1 : raw.indexOf("data:");
-                            if (at < 0) return;
+                            if (at < 0){ return; }
                             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(
                                     raw.substring(at + 5).trim());
-                            if (o == null) return;
+                            if (o == null){ return; }
                             live.relay(liveSession, com.wenqu.ai.engine.RunEvent.of(kind, o.getString("content"), false));
                         } catch (RuntimeException ignored) {
                             // 单帧抄送失败不影响这一轮：观众少一帧，落库与收尾一切照旧
@@ -375,14 +375,14 @@ public class SubAgentBranchRuntime {
                     // done 的 content 在 runtime.sendSseEvent 里是被当**字符串**再序列化一次的（外层 {"content":"{...}"}），
                     // 所以这里要解两层：直接 parseObject 会在内层引号处报 illegal input。
                     Object parsed = sink.donePayload() == null ? null : com.alibaba.fastjson2.JSON.parse(sink.donePayload());
-                    if (parsed instanceof String s) parsed = com.alibaba.fastjson2.JSON.parse(s);
+                    if (parsed instanceof String s){ parsed = com.alibaba.fastjson2.JSON.parse(s); }
                     com.alibaba.fastjson2.JSONObject done = parsed instanceof com.alibaba.fastjson2.JSONObject o ? o : null;
                     if (done != null) {
                         com.alibaba.fastjson2.JSONArray ss = done.getJSONArray("sources");
                         if (ss != null) {
                             for (int i = 0; i < ss.size(); i++) {
                                 com.alibaba.fastjson2.JSONObject o = ss.getJSONObject(i);
-                                if (o == null) continue;
+                                if (o == null){ continue; }
                                 Map<String, Object> m = new LinkedHashMap<>(o);
                                 m.put("images", rawUrlsOf(o.getList("images", String.class)));
                                 childSources.add(m);
@@ -395,7 +395,7 @@ public class SubAgentBranchRuntime {
                         if (tc != null) {
                             for (int i = 0; i < tc.size(); i++) {
                                 com.alibaba.fastjson2.JSONObject o = tc.getJSONObject(i);
-                                if (o != null && !o.getBooleanValue("denied")) steps++;
+                                if (o != null && !o.getBooleanValue("denied")){ steps++; }
                             }
                             alignDeniedFlags(tc, workSteps);
                         }
@@ -411,7 +411,7 @@ public class SubAgentBranchRuntime {
                 try {
                     for (com.wenqu.ai.vo.artifact.ArtifactRowVo a
                             : artifactService.adoptFromSession(childSession, parentSessionId)) {
-                        if (a.filename() != null) artifactFiles.add(a.filename());
+                        if (a.filename() != null){ artifactFiles.add(a.filename()); }
                         Map<String, Object> d = new LinkedHashMap<>();
                         d.put("f", a.filename());
                         // url 剥掉签名参数再存——落库的必须是稳定地址，带时效签名过期就是死链
@@ -420,8 +420,8 @@ public class SubAgentBranchRuntime {
                             int q = us.indexOf('?');
                             d.put("u", q > 0 ? us.substring(0, q) : us);
                         }
-                        if (a.size() != null) d.put("s", a.size().longValue());
-                        if (a.ext() != null && !a.ext().isBlank()) d.put("e", a.ext());
+                        if (a.size() != null){ d.put("s", a.size().longValue()); }
+                        if (a.ext() != null && !a.ext().isBlank()){ d.put("e", a.ext()); }
                         artifactDetail.add(d);
                     }
                 } catch (Exception e) {
@@ -444,12 +444,12 @@ public class SubAgentBranchRuntime {
                 writeRunLedger(req, rep, runFrames);
                 return rep;
             } finally {
-                if (handle != null) unregisterBranch(parentSessionId, handle);
+                if (handle != null){ unregisterBranch(parentSessionId, handle); }
                 if (untap != null) {
                     try { untap.run(); } catch (RuntimeException ignored) { /* 订阅已摘 */ }
                 }
                 // 直播收台：无论成功/失败/超时/异常，观众都要收到终帧，否则父轮卡片会一直转圈
-                if (live != null && liveSid != null) live.finish(liveSid, "子助手这一支已结束");
+                if (live != null && liveSid != null){ live.finish(liveSid, "子助手这一支已结束"); }
                 // 子轮结束（正常/异常/被叫停）时还挂着的待办一律落 STOPPED：
                 // 临时会话马上要删，PENDING 留着只会在父会话刷新时被重建出一张点了没反应的卡
                 if (childSession != null) {
@@ -464,7 +464,7 @@ public class SubAgentBranchRuntime {
                 if (childSession != null && req.teamMode()) {
                     // 团队成员会话持久：不删，只回到 IDLE，等待下一次 team_send 唤醒
                     com.wenqu.ai.agent.team.AgentTeamService svc = teamService();
-                    if (svc != null) svc.markIdle(childSession);
+                    if (svc != null){ svc.markIdle(childSession); }
                 }
                 // 临时子会话不在分支结束时删：同一轮的 agent_send 要续用它的上下文，
                 // 审批放行也按根会话生效。统一在父轮收尾时由 cleanupChildSessions 回收。
@@ -492,20 +492,20 @@ public class SubAgentBranchRuntime {
      */
     private void writeRunLedger(BranchRequest req, BranchReport report, List<Map<String, Object>> frames) {
         try {
-            if (BranchReport.DONE.equals(report.status()) && frames.isEmpty()) return;
+            if (BranchReport.DONE.equals(report.status()) && frames.isEmpty()){ return; }
             List<Map<String, Object>> kept = new ArrayList<>(frames);
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("agentId", req.childAgentId());
             payload.put("agentName", req.childAgentName());
             payload.put("question", req.question() == null ? "" : req.question());
             payload.put("status", report.status());
-            if (report.error() != null && !report.error().isBlank()) payload.put("error", report.error());
+            if (report.error() != null && !report.error().isBlank()){ payload.put("error", report.error()); }
             payload.put("elapsedMs", report.elapsedMs());
             String json;
             while (true) {
                 payload.put("frames", kept);
                 json = JSON.toJSONString(payload);
-                if (json.length() <= 190_000 || kept.size() <= 20) break;
+                if (json.length() <= 190_000 || kept.size() <= 20){ break; }
                 // 兜底截断：帧缓冲本就有 240 条的上限，走到这里说明 JSON 转义膨胀超了——
                 // 砍较早的一半，最近的步骤对排障最有价值
                 kept.subList(0, kept.size() / 2).clear();
@@ -523,16 +523,16 @@ public class SubAgentBranchRuntime {
 
     private void unregisterBranch(String parentSessionId, BranchHandle h) {
         java.util.Set<BranchHandle> set = branches.get(parentSessionId);
-        if (set == null) return;
+        if (set == null){ return; }
         set.remove(h);
-        if (set.isEmpty()) branches.remove(parentSessionId, set);
+        if (set.isEmpty()){ branches.remove(parentSessionId, set); }
     }
 
     /** 父轮结束（正常/停止/异常）：这一轮派出去、还在跑的分支全部收口。 */
     public void cancelAll(String parentSessionId) {
         java.util.Set<BranchHandle> set = branches.get(parentSessionId);
-        if (set == null) return;
-        for (BranchHandle h : List.copyOf(set)) cancelHandle(h, "父轮已结束");
+        if (set == null){ return; }
+        for (BranchHandle h : List.copyOf(set)){ cancelHandle(h, "父轮已结束"); }
     }
 
     private void cancelHandle(BranchHandle h, String reason) {
@@ -555,10 +555,10 @@ public class SubAgentBranchRuntime {
 
     /** 展示层签名 URL → 原始 URL（与库内/上下文里存的那份同源，才能与主链路的编号表对上） */
     private static List<String> rawUrlsOf(List<String> urls) {
-        if (urls == null) return List.of();
+        if (urls == null){ return List.of(); }
         List<String> out = new ArrayList<>();
         for (String u : urls) {
-            if (u == null || u.isBlank()) continue;
+            if (u == null || u.isBlank()){ continue; }
             int q = u.indexOf('?');
             out.add(q > 0 ? u.substring(0, q) : u);
         }
@@ -571,17 +571,17 @@ public class SubAgentBranchRuntime {
      */
     private static void alignDeniedFlags(com.alibaba.fastjson2.JSONArray toolCalls,
                                          List<Map<String, Object>> workSteps) {
-        if (toolCalls == null || toolCalls.isEmpty()) return;
+        if (toolCalls == null || toolCalls.isEmpty()){ return; }
         synchronized (workSteps) {
             for (int i = 0; i < toolCalls.size(); i++) {
                 com.alibaba.fastjson2.JSONObject o = toolCalls.getJSONObject(i);
-                if (o == null || o.getString("name") == null) continue;
+                if (o == null || o.getString("name") == null){ continue; }
                 String name = o.getString("name");
                 boolean denied = o.getBooleanValue("denied");
                 boolean matched = false;
                 for (Map<String, Object> s : workSteps) {
                     if (name.equals(s.get("n")) && !s.containsKey("d")) {
-                        if (denied) s.put("d", true);
+                        if (denied){ s.put("d", true); }
                         matched = true;
                         break;
                     }
@@ -656,7 +656,7 @@ public class SubAgentBranchRuntime {
     }
 
     private void trackChild(BranchRequest req, String childSession) {
-        if (childSession == null || childSession.isBlank()) return;
+        if (childSession == null || childSession.isBlank()){ return; }
         childSessions.computeIfAbsent(req.parentSessionId(), k -> java.util.concurrent.ConcurrentHashMap.newKeySet())
                 .add(new ChildSession(childSession, req.userId(), req.teamMode()));
     }
@@ -667,14 +667,14 @@ public class SubAgentBranchRuntime {
      */
     public void cleanupChildSessions(String parentSessionId) {
         java.util.Set<ChildSession> set = parentSessionId == null ? null : childSessions.remove(parentSessionId);
-        if (set == null || set.isEmpty()) return;
+        if (set == null || set.isEmpty()){ return; }
         java.util.List<ChildSession> temp = set.stream().filter(c -> !c.teamMode()).toList();
-        if (temp.isEmpty()) return;
+        if (temp.isEmpty()){ return; }
         java.util.concurrent.CompletableFuture.delayedExecutor(5, java.util.concurrent.TimeUnit.SECONDS)
                 .execute(() -> {
                     for (ChildSession c : temp) {
                         // 5 秒内已经开启了新一轮（同一轮续问/紧接着的"继续"）：这一条还在用，留给下一次收尾。
-                        if (runtime.turnIdOf(c.sessionId()) != null) continue;
+                        if (runtime.turnIdOf(c.sessionId()) != null){ continue; }
                         try {
                             frameworkSessions.evictSession(c.userId(), c.sessionId());
                         } catch (RuntimeException ignored) {
@@ -697,7 +697,7 @@ public class SubAgentBranchRuntime {
         try {
             com.alibaba.fastjson2.JSONObject card =
                     com.alibaba.fastjson2.JSON.parseObject(content == null ? "" : content);
-            if (card == null) return content;
+            if (card == null){ return content; }
             String name = agentName == null || agentName.isBlank() ? "子助手" : agentName;
             Map<String, Object> src = new LinkedHashMap<>();
             src.put("kind", "subagent");

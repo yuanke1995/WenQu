@@ -62,14 +62,14 @@ public class McpToolLabelService {
      *                 也可以就是裸名；先按原样查、再剥前缀查
      */
     public String label(String uid, String toolName) {
-        if (uid == null || uid.isBlank() || toolName == null || toolName.isBlank()) return null;
+        if (uid == null || uid.isBlank() || toolName == null || toolName.isBlank()){ return null; }
         Cached c = cache.get(uid);
         if (c == null || System.currentTimeMillis() - c.loadedAt() > CACHE_TTL_MS) {
             c = new Cached(loadAll(uid), System.currentTimeMillis());
             cache.put(uid, c);
         }
         String hit = c.labels().get(toolName);
-        if (hit != null) return hit;
+        if (hit != null){ return hit; }
         String bare = stripPrefix(toolName);
         return bare == null ? null : c.labels().get(bare);
     }
@@ -99,13 +99,13 @@ public class McpToolLabelService {
     /** 解析 items 段；只认字符串值，坏 JSON / 旧格式（对象值）按空处理 */
     static Map<String, String> parseItems(String json) {
         Map<String, String> out = new LinkedHashMap<>();
-        if (json == null || json.isBlank()) return out;
+        if (json == null || json.isBlank()){ return out; }
         try {
             Map<String, Object> root = JSON.parseObject(json);
             Object items = root.get("items");
-            if (!(items instanceof Map<?, ?> map)) return out;
+            if (!(items instanceof Map<?, ?> map)){ return out; }
             for (Map.Entry<?, ?> e : map.entrySet()) {
-                if (e.getKey() == null || !(e.getValue() instanceof String v) || v.isBlank()) continue;
+                if (e.getKey() == null || !(e.getValue() instanceof String v) || v.isBlank()){ continue; }
                 out.put(String.valueOf(e.getKey()), v);
             }
         } catch (Exception ignore) {
@@ -123,17 +123,17 @@ public class McpToolLabelService {
      * @return 落库后的中文名（清除时为 null）
      */
     public String save(UserMcp row, String toolName, String label) {
-        if (row == null) throw new BizException("MCP 服务不存在");
+        if (row == null){ throw new BizException("MCP 服务不存在"); }
         String tool = toolName == null ? "" : toolName.strip();
-        if (tool.isEmpty() || tool.length() > 128) throw new BizException("工具名不合法");
+        if (tool.isEmpty() || tool.length() > 128){ throw new BizException("工具名不合法"); }
         String value = label == null ? "" : label.strip().replaceAll("\\s+", " ");
         if (value.length() > MAX_LABEL_CHARS) {
             throw new BizException("中文名最多 " + MAX_LABEL_CHARS + " 个字");
         }
         String bare = stripPrefix(tool) == null ? tool : stripPrefix(tool);
         Map<String, String> items = parseItems(row.getToolLabels());
-        if (value.isEmpty()) items.remove(bare);
-        else items.put(bare, value);
+        if (value.isEmpty()){ items.remove(bare); }
+        else { items.put(bare, value); }
 
         UserMcp patch = new UserMcp();
         patch.setId(row.getId());
@@ -156,7 +156,7 @@ public class McpToolLabelService {
      * 与前端 {@code projections.js#bareToolName} 同一条规则。
      */
     static String stripPrefix(String name) {
-        if (name.startsWith("w_q_")) return name.substring(4);
+        if (name.startsWith("w_q_")){ return name.substring(4); }
         return null;
     }
 }

@@ -107,7 +107,7 @@ public class ScimController {
         return handle(request, p -> {
             List<Map<String, Object>> resources = new java.util.ArrayList<>();
             User hit = scimService.findByFilter(p, filter);
-            if (hit != null) resources.add(scimService.toScimUser(hit));
+            if (hit != null){ resources.add(scimService.toScimUser(hit)); }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("schemas", List.of(ScimService.SCIM_LIST_SCHEMA));
             out.put("startIndex", startIndex);
@@ -283,7 +283,7 @@ public class ScimController {
 
     private static User require(ScimService s, IdentityProvider p, String id) {
         User u = id == null ? null : s.findUserById(id);
-        if (u == null) throw new ScimService.ScimException(404, "用户不存在: " + id);
+        if (u == null){ throw new ScimService.ScimException(404, "用户不存在: " + id); }
         return u;
     }
 

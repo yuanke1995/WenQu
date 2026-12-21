@@ -185,13 +185,13 @@ public class OrphanTurnRunner {
                         + " and a.role = 'assistant' and a.create_time >= c_ai_message.create_time")
                 .orderByDesc(Message::getCreateTime)
                 .last("limit " + BATCH));
-        if (asks.isEmpty()) return List.of();
+        if (asks.isEmpty()){ return List.of(); }
         Map<String, Message> byTurn = new LinkedHashMap<>();
         for (Message m : asks) {
-            if (m.getSessionId() == null || m.getSessionId().isBlank()) continue;
+            if (m.getSessionId() == null || m.getSessionId().isBlank()){ continue; }
             byTurn.putIfAbsent(m.getTurnId(), m);
         }
-        if (byTurn.isEmpty()) return List.of();
+        if (byTurn.isEmpty()){ return List.of(); }
         List<String> turns = new ArrayList<>(byTurn.keySet());
 
         // 待办还开着的轮是在等人，不是断了：那条路由卡片答复接回（FrameworkSessions#ensureFollowing）
@@ -204,7 +204,7 @@ public class OrphanTurnRunner {
         }
         List<Message> out = new ArrayList<>();
         for (Map.Entry<String, Message> e : byTurn.entrySet()) {
-            if (parked.contains(e.getKey())) continue;
+            if (parked.contains(e.getKey())){ continue; }
             out.add(e.getValue());
         }
         return out;
@@ -220,17 +220,17 @@ public class OrphanTurnRunner {
     private Owner ownerOf(String sessionId) {
         Session s = sessionMapper.selectOne(new LambdaQueryWrapper<Session>()
                 .select(Session::getUserId, Session::getAgentId).eq(Session::getId, sessionId));
-        if (s == null) return null;
+        if (s == null){ return null; }
         String uid = s.getUserId();
         if (uid == null || !uid.startsWith(com.wenqu.ai.service.AgentShareService.VISITOR_UID_PREFIX)) {
             return new Owner(uid, null);
         }
-        if (s.getAgentId() == null || s.getAgentId().isBlank()) return null;
+        if (s.getAgentId() == null || s.getAgentId().isBlank()){ return null; }
         com.wenqu.ai.model.AgentShare share = shareMapper.selectOne(new LambdaQueryWrapper<com.wenqu.ai.model.AgentShare>()
                 .select(com.wenqu.ai.model.AgentShare::getCreatedBy)
                 .eq(com.wenqu.ai.model.AgentShare::getAgentId, s.getAgentId())
                 .last("LIMIT 1"));
-        if (share == null || share.getCreatedBy() == null || share.getCreatedBy().isBlank()) return null;
+        if (share == null || share.getCreatedBy() == null || share.getCreatedBy().isBlank()){ return null; }
         return new Owner(share.getCreatedBy(), uid);
     }
 

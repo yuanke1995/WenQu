@@ -56,7 +56,7 @@ public class SandboxPoolWarmer {
     @jakarta.annotation.PostConstruct
     void registerWarmHotReload() {
         configService.addChangeListener(changed -> {
-            if (changed != null && changed.contains("sandbox.poolWarmUsers")) warm();
+            if (changed != null && changed.contains("sandbox.poolWarmUsers")){ warm(); }
         });
     }
 }

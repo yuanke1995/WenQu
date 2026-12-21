@@ -61,7 +61,7 @@ public class ChatUploadService {
             throw new BizException("附件内容为空");
         }
         String name = file.getOriginalFilename();
-        if (name == null || name.isBlank()) name = "未命名附件";
+        if (name == null || name.isBlank()){ name = "未命名附件"; }
         if (!ChatAttachmentService.supportedExt(name)) {
             throw new BizException("暂不支持的附件类型：" + name + "（支持 PDF / Word / Excel / PPT / 文本与代码文件）");
         }
@@ -95,9 +95,9 @@ public class ChatUploadService {
 
     /** 元信息（存在性 + 归属校验用；不属于该用户或不存在返回 null） */
     public Uploaded stat(String fileId, String uid) {
-        if (fileId == null || !FILE_ID.matcher(fileId).matches()) return null;
+        if (fileId == null || !FILE_ID.matcher(fileId).matches()){ return null; }
         Path meta = dirOf(uid).resolve(fileId + ".json");
-        if (!Files.isRegularFile(meta)) return null;
+        if (!Files.isRegularFile(meta)){ return null; }
         try {
             JSONObject m = JSON.parseObject(Files.readString(meta, StandardCharsets.UTF_8));
             return new Uploaded(fileId, m.getString("name"), m.getString("mime"), m.getLongValue("size"));
@@ -131,11 +131,11 @@ public class ChatUploadService {
      */
     public java.util.Set<String> liveIds(java.util.Collection<String> fileIds, String uid) {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        if (fileIds == null || fileIds.isEmpty()) return out;
+        if (fileIds == null || fileIds.isEmpty()){ return out; }
         Path dir = dirOf(uid);
         for (String id : fileIds) {
-            if (id == null || !FILE_ID.matcher(id).matches()) continue;
-            if (Files.isRegularFile(dir.resolve(id))) out.add(id);
+            if (id == null || !FILE_ID.matcher(id).matches()){ continue; }
+            if (Files.isRegularFile(dir.resolve(id))){ out.add(id); }
         }
         return out;
     }
@@ -144,18 +144,18 @@ public class ChatUploadService {
     public int cleanupExpired() {
         int days = configService.getInt("cleanup.tempFileRetentionDays",
                 ConfigDefaults.CLEANUP_TEMP_FILE_RETENTION_DAYS);
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         long deadline = System.currentTimeMillis() - days * 24L * 3600_000L;
         Path root = Paths.get(properties.getImages().getDir(), SUB_DIR);
-        if (!Files.isDirectory(root)) return 0;
+        if (!Files.isDirectory(root)){ return 0; }
         int removed = 0;
         try (var dirs = Files.list(root)) {
             for (Path userDir : dirs.filter(Files::isDirectory).toList()) {
                 try (var files = Files.list(userDir)) {
                     for (Path f : files.toList()) {
                         String fn = f.getFileName().toString();
-                        if (fn.endsWith(".json")) continue; // 元信息随数据文件一起删，避免先删 meta 留下孤儿
-                        if (Files.getLastModifiedTime(f).toMillis() > deadline) continue;
+                        if (fn.endsWith(".json")){ continue; }// 元信息随数据文件一起删，避免先删 meta 留下孤儿// 元信息随数据文件一起删，避免先删 meta 留下孤儿
+                        if (Files.getLastModifiedTime(f).toMillis() > deadline){ continue; }
                         Files.deleteIfExists(f);
                         Files.deleteIfExists(userDir.resolve(fn + ".json"));
                         removed++;
@@ -165,7 +165,7 @@ public class ChatUploadService {
         } catch (Exception e) {
             log.warn("[ATTACH] 过期附件清理失败（下轮重试）: {}", e.getMessage());
         }
-        if (removed > 0) log.info("[ATTACH] 已清理过期聊天附件 {} 件（保留 {} 天）", removed, days);
+        if (removed > 0){ log.info("[ATTACH] 已清理过期聊天附件 {} 件（保留 {} 天）", removed, days); }
         return removed;
     }
 

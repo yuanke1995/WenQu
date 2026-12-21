@@ -71,14 +71,14 @@ public class ProjectItemService {
                 .eq(ProjectItem::getId, item.getId())
                 .eq(ProjectItem::getProjectId, projectId)
                 .eq(ProjectItem::getUid, uid);
-        if (title != null) w.set(ProjectItem::getTitle, trimTitle(title));
-        if (note != null) w.set(ProjectItem::getNote, trimNote(note));
+        if (title != null){ w.set(ProjectItem::getTitle, trimTitle(title)); }
+        if (note != null){ w.set(ProjectItem::getNote, trimNote(note)); }
         if (status != null) {
             String s = status.trim().toLowerCase();
-            if (!STATUSES.contains(s)) throw new IllegalArgumentException("状态只能是 open / doing / done");
+            if (!STATUSES.contains(s)){ throw new IllegalArgumentException("状态只能是 open / doing / done"); }
             w.set(ProjectItem::getStatus, s);
         }
-        if (sessionId != null) w.set(ProjectItem::getSessionId, blankToNull(sessionId));
+        if (sessionId != null){ w.set(ProjectItem::getSessionId, blankToNull(sessionId)); }
         w.set(ProjectItem::getUpdateTime, LocalDateTime.now());
         itemMapper.update(null, w);
         return ownedItem(uid, projectId, itemId);
@@ -140,16 +140,16 @@ public class ProjectItemService {
 
     private static String trimTitle(String title) {
         String t = title == null ? "" : title.trim();
-        if (t.isEmpty()) throw new IllegalArgumentException("事项标题不能为空");
-        if (t.length() > MAX_TITLE) throw new IllegalArgumentException("事项标题过长（最多 " + MAX_TITLE + " 字）");
+        if (t.isEmpty()){ throw new IllegalArgumentException("事项标题不能为空"); }
+        if (t.length() > MAX_TITLE){ throw new IllegalArgumentException("事项标题过长（最多 " + MAX_TITLE + " 字）"); }
         return t;
     }
 
     private static String trimNote(String note) {
-        if (note == null) return null;
+        if (note == null){ return null; }
         String n = note.trim();
-        if (n.isEmpty()) return null;
-        if (n.length() > MAX_NOTE) throw new IllegalArgumentException("事项说明过长（最多 " + MAX_NOTE + " 字）");
+        if (n.isEmpty()){ return null; }
+        if (n.length() > MAX_NOTE){ throw new IllegalArgumentException("事项说明过长（最多 " + MAX_NOTE + " 字）"); }
         return n;
     }
 

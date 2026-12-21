@@ -75,7 +75,7 @@ public class SessionListQuery {
         List<SessionInfo> items = new ArrayList<>();
         List<Session> rows = pageRows(uid, kw, cursor, pageSize, projectId, noSpaceImplicitId, items);
         boolean hasMore = rows.size() > pageSize;
-        if (hasMore) rows = rows.subList(0, pageSize);
+        if (hasMore){ rows = rows.subList(0, pageSize); }
         rows.forEach(s -> items.add(toInfo(s)));
         markShared(items);
         fillLastMessage(items);
@@ -90,14 +90,14 @@ public class SessionListQuery {
         LocalDateTime weekStart = startOfToday.minusDays(6);
         long pinned = 0, today = 0, week = 0, earlier = 0;
         for (Session s : sessionMapper.selectList(countQ)) {
-            if (s.getMessageCount() == null || s.getMessageCount() <= 0) continue;
+            if (s.getMessageCount() == null || s.getMessageCount() <= 0){ continue; }
             if (s.getIsPinned() != null && s.getIsPinned() == 1) { pinned++;
             continue;
             }
             LocalDateTime t = s.getUpdateTime();
-            if (t != null && !t.isBefore(startOfToday)) today++;
-            else if (t != null && !t.isBefore(weekStart)) week++;
-            else earlier++;
+            if (t != null && !t.isBefore(startOfToday)){ today++; }
+            else if (t != null && !t.isBefore(weekStart)){ week++; }
+            else { earlier++; }
         }
         Map<String, Long> groupCounts = new LinkedHashMap<>();
         groupCounts.put("pinned", pinned);
@@ -198,7 +198,7 @@ public class SessionListQuery {
      * 反向注入会构成循环依赖。查询失败按"无标记"处理：标记是辅助信息，不该让整个列表打不开。
      */
     private void markShared(List<SessionInfo> items) {
-        if (items == null || items.isEmpty()) return;
+        if (items == null || items.isEmpty()){ return; }
         try {
             Set<String> active = sessionShareMapper.selectList(
                             new LambdaQueryWrapper<SessionShare>()
@@ -224,14 +224,14 @@ public class SessionListQuery {
      * 失败按无预览处理：辅助信息，不该让整个列表打不开。
      */
     private void fillLastMessage(List<SessionInfo> items) {
-        if (items == null || items.isEmpty()) return;
+        if (items == null || items.isEmpty()){ return; }
         try {
             List<String> ids = items.stream().map(SessionInfo::getId).filter(Objects::nonNull).toList();
-            if (ids.isEmpty()) return;
+            if (ids.isEmpty()){ return; }
             Map<String, Object> lastSeq = lastSequenceOf(ids);
-            if (lastSeq.isEmpty()) return;
+            if (lastSeq.isEmpty()){ return; }
             Map<String, String> preview = previewOf(lastSeq);
-            for (SessionInfo info : items) info.setLastMessage(preview.get(info.getId()));
+            for (SessionInfo info : items){ info.setLastMessage(preview.get(info.getId())); }
         } catch (Exception e) {
             log.warn("会话列表「最后一句」预览填充失败（按无预览处理）: {}", e.getMessage());
         }
@@ -247,7 +247,7 @@ public class SessionListQuery {
         for (Map<String, Object> row : messageMapper.selectMaps(seqQ)) {
             Object sid = row.get("session_id");
             Object seq = row.get("seq");
-            if (sid != null && seq != null) lastSeq.put(String.valueOf(sid), seq);
+            if (sid != null && seq != null){ lastSeq.put(String.valueOf(sid), seq); }
         }
         return lastSeq;
     }
@@ -263,7 +263,7 @@ public class SessionListQuery {
         });
         Map<String, String> preview = new HashMap<>();
         for (Message m : messageMapper.selectList(contentQ)) {
-            if (m.getContent() == null || m.getContent().isBlank()) continue;
+            if (m.getContent() == null || m.getContent().isBlank()){ continue; }
             preview.put(m.getSessionId(), excerptOf(m.getContent()));
         }
         return preview;
@@ -320,7 +320,7 @@ public class SessionListQuery {
      * 内部临时会话同样排除：访客那一侧也会咨询其他助手，那条分支的提问不该出现在他的历史里。
      */
     public List<SessionInfo> listSessionsForAgent(String userId, String agentId, int limit) {
-        if (agentId == null || agentId.isBlank()) return List.of();
+        if (agentId == null || agentId.isBlank()){ return List.of(); }
         LambdaQueryWrapper<Session> q = new LambdaQueryWrapper<>();
         q.eq(Session::getUserId, requireUser(userId))
                 .eq(Session::getAgentId, agentId)
@@ -342,7 +342,7 @@ public class SessionListQuery {
         try {
             String raw = new String(CURSOR_DEC.decode(cursor), StandardCharsets.UTF_8);
             int sep = raw.indexOf('|');
-            if (sep <= 0) throw new IllegalArgumentException("cursor 缺少分隔符");
+            if (sep <= 0){ throw new IllegalArgumentException("cursor 缺少分隔符"); }
             long millis = Long.parseLong(raw.substring(0, sep));
             LocalDateTime time = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault());
             return new PageCursor(time, raw.substring(sep + 1));
@@ -353,7 +353,7 @@ public class SessionListQuery {
 
 
     public String encodeCursor(Session s) {
-        if (s == null || s.getUpdateTime() == null) return null;
+        if (s == null || s.getUpdateTime() == null){ return null; }
         long millis = s.getUpdateTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
         return CURSOR_ENC.encodeToString((millis + "|" + s.getId()).getBytes(StandardCharsets.UTF_8));
     }

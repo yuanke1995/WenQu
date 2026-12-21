@@ -90,7 +90,7 @@ public class AgentxAgentBinding {
     }
 
     public String agentNameOf(ChatCommand cmd) {
-        if (cmd.getAgentId() == null || cmd.getAgentId().isBlank()) return null;
+        if (cmd.getAgentId() == null || cmd.getAgentId().isBlank()){ return null; }
         try {
             com.wenqu.ai.model.Agent a = tools.agentOf(cmd);
             return a == null ? null : a.getName();

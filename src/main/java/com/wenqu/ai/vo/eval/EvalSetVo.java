@@ -35,7 +35,7 @@ public record EvalSetVo(
 
     /** 从实体映射。 */
     public static EvalSetVo from(RetrievalEvalSet s) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return new EvalSetVo(
                 s.getId(),
                 s.getName(),

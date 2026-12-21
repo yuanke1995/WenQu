@@ -85,13 +85,13 @@ public final class ModelQuotaGuard {
      */
     public static boolean isQuotaExhausted(Throwable throwable) {
         String text = allTextOf(throwable);
-        if (text.isEmpty()) return false;
+        if (text.isEmpty()){ return false; }
 
         // 先按错误码与额度文案认——这两者语义最硬
-        if (containsAny(text, QUOTA_CODES) || containsAny(text, QUOTA_TEXTS)) return true;
+        if (containsAny(text, QUOTA_CODES) || containsAny(text, QUOTA_TEXTS)){ return true; }
 
         // 裸 402（Payment Required）就是账务语义，不需要文案佐证
-        if (statusCodeOf(throwable) == 402) return true;
+        if (statusCodeOf(throwable) == 402){ return true; }
 
         // 到这里说明没有任何额度语义：哪怕是 429 也只是限流，等一会就好，不能登记成额度不足
         return false;
@@ -102,9 +102,9 @@ public final class ModelQuotaGuard {
      * 用于给用户不同的文案指引：限流是「稍后重试」，额度不足是「去充值或换模型」。
      */
     public static boolean isRateLimited(Throwable throwable) {
-        if (isQuotaExhausted(throwable)) return false;
+        if (isQuotaExhausted(throwable)){ return false; }
         String text = allTextOf(throwable);
-        if (statusCodeOf(throwable) == 429) return true;
+        if (statusCodeOf(throwable) == 429){ return true; }
         return containsAny(text, RATE_LIMIT_TEXTS);
     }
 
@@ -115,7 +115,7 @@ public final class ModelQuotaGuard {
      * 就是同一件 402 在一边是人话、在另一边是原文。
      */
     public static boolean isQuotaText(String text) {
-        if (text == null || text.isBlank()) return false;
+        if (text == null || text.isBlank()){ return false; }
         String lower = text.toLowerCase(java.util.Locale.ROOT);
         return containsAny(lower, QUOTA_CODES) || containsAny(lower, QUOTA_TEXTS)
                 || lower.contains("status 402") || lower.contains(" 402 ");
@@ -123,7 +123,7 @@ public final class ModelQuotaGuard {
 
     /** 按文案判「瞬时限流」（与上一条共用两张表，语义仍互斥）。 */
     public static boolean isRateLimitedText(String text) {
-        if (text == null || text.isBlank() || isQuotaText(text)) return false;
+        if (text == null || text.isBlank() || isQuotaText(text)){ return false; }
         String lower = text.toLowerCase(java.util.Locale.ROOT);
         return containsAny(lower, RATE_LIMIT_TEXTS) || lower.contains("status 429");
     }
@@ -146,13 +146,13 @@ public final class ModelQuotaGuard {
      * 往往留在中间层或原始响应体里，只看根因会漏判。
      */
     private static String allTextOf(Throwable t) {
-        if (t == null) return "";
+        if (t == null){ return ""; }
         StringBuilder sb = new StringBuilder(256);
         Throwable cur = t;
         int depth = 0;
         while (cur != null && depth++ < 12) {
             String msg = cur.getMessage();
-            if (msg != null && !msg.isBlank()) sb.append(msg).append('\n');
+            if (msg != null && !msg.isBlank()){ sb.append(msg).append('\n'); }
             sb.append(cur.getClass().getSimpleName()).append('\n');
             cur = cur.getCause() == cur ? null : cur.getCause();
         }
@@ -180,7 +180,7 @@ public final class ModelQuotaGuard {
             String msg = cur.getMessage();
             if (msg != null) {
                 int v = statusFromMessage(msg);
-                if (v > 0) return v;
+                if (v > 0){ return v; }
             }
             cur = cur.getCause() == cur ? null : cur.getCause();
         }
@@ -195,7 +195,7 @@ public final class ModelQuotaGuard {
                     "statuscode " + code, "statuscode=" + code, "statuscode:" + code,
                     "code " + code, "http " + code};
             for (String p : patterns) {
-                if (lower.contains(p)) return code;
+                if (lower.contains(p)){ return code; }
             }
         }
         return -1;
@@ -203,7 +203,7 @@ public final class ModelQuotaGuard {
 
     private static boolean containsAny(String text, String[] needles) {
         for (String n : needles) {
-            if (!n.isEmpty() && text.contains(n)) return true;
+            if (!n.isEmpty() && text.contains(n)){ return true; }
         }
         return false;
     }

@@ -48,14 +48,14 @@ public final class AgentBindingCodec {
     /** Agent 行 → 绑定列表。只产出「有值」的能力行，NULL 保持「未配置」语义。 */
     public static List<AgentBinding> fromAgent(Agent a) {
         List<AgentBinding> out = new ArrayList<>();
-        if (a == null || a.getId() == null) return out;
+        if (a == null || a.getId() == null){ return out; }
 
         JSONObject knowledge = new JSONObject();
         putIfPresent(knowledge, "knowledgeBaseIds", a.getKnowledgeBaseIds());
         putIfPresent(knowledge, "knowledgeTags", a.getKnowledgeTags());
         putIfPresent(knowledge, "knowledgeFilter", a.getKnowledgeFilter());
         putIfPresent(knowledge, "knowledgeScope", a.getKnowledgeScope());
-        if (a.getKnowledgeDisabled() != null) knowledge.put("knowledgeDisabled", a.getKnowledgeDisabled());
+        if (a.getKnowledgeDisabled() != null){ knowledge.put("knowledgeDisabled", a.getKnowledgeDisabled()); }
         if (a.getToolKnowledge() != null || !knowledge.isEmpty()) {
             out.add(row(a.getId(), CAP_KNOWLEDGE, a.getToolKnowledge(), null,
                     knowledge.isEmpty() ? null : knowledge.toJSONString()));
@@ -76,11 +76,11 @@ public final class AgentBindingCodec {
 
     /** 绑定列表 → 写回 Agent 视图（读侧切表后用；缺某个能力即视为未配置）。 */
     public static void applyTo(Agent a, List<AgentBinding> bindings) {
-        if (a == null || bindings == null) return;
+        if (a == null || bindings == null){ return; }
         // 先清空，避免同一 Agent 对象被复用（resolveForTurn 的副本）时残留旧值
         clearCapabilities(a);
         for (AgentBinding b : bindings) {
-            if (b == null || b.getCapability() == null) continue;
+            if (b == null || b.getCapability() == null){ continue; }
             switch (b.getCapability()) {
                 case CAP_KNOWLEDGE -> {
                     a.setToolKnowledge(b.getFlag());
@@ -151,7 +151,7 @@ public final class AgentBindingCodec {
     }
 
     private static void add(Agent a, List<AgentBinding> out, String capability, Integer flag, String selection) {
-        if (flag == null && selection == null) return;
+        if (flag == null && selection == null){ return; }
         out.add(row(a.getId(), capability, flag, selection, null));
     }
 
@@ -167,14 +167,14 @@ public final class AgentBindingCodec {
     }
 
     private static void putIfPresent(JSONObject o, String key, String value) {
-        if (value != null) o.put(key, value);
+        if (value != null){ o.put(key, value); }
     }
 
     private static void applyKnowledgeConfig(Agent a, String config) {
-        if (config == null || config.isBlank()) return;
+        if (config == null || config.isBlank()){ return; }
         try {
             JSONObject o = JSON.parseObject(config);
-            if (o == null) return;
+            if (o == null){ return; }
             a.setKnowledgeBaseIds(o.getString("knowledgeBaseIds"));
             a.setKnowledgeTags(o.getString("knowledgeTags"));
             a.setKnowledgeFilter(o.getString("knowledgeFilter"));

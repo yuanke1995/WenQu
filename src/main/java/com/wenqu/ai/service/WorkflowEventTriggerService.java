@@ -42,7 +42,7 @@ public class WorkflowEventTriggerService {
     /** 文档解析完成（kb.docIndexed）：按订阅派发。监听侧全兜——发布线程是解析收尾，一行都不许炸 */
     @EventListener
     public void onDocIndexed(DocIndexedEvent event) {
-        if (event == null || event.docId() == null) return;
+        if (event == null || event.docId() == null){ return; }
         try {
             // 链深：kb_write 写入的文档有登记（= 写入 run 深度 + 1）；外部上传按 1 层起算。
             // 超上限直接放弃——这一代文档不再产生任何触发
@@ -62,7 +62,7 @@ public class WorkflowEventTriggerService {
                         "kb.docIndexed".equals(sub.type())
                                 && (sub.kbId() == null || sub.kbId().isBlank()
                                 || event.kbId() != null && event.kbId().equals(sub.kbId())));
-                if (!hit) continue;
+                if (!hit){ continue; }
                 dispatch(w, event, depth);
             }
         } catch (Exception e) {

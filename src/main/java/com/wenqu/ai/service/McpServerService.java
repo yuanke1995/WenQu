@@ -276,7 +276,7 @@ public class McpServerService {
     private McpSchema.CallToolResult searchKnowledgeBody(ApiKey key, McpSchema.CallToolRequest call) {
         Map<String, Object> args = argsOf(call);
         String query = text(args.get("query"));
-        if (query.isEmpty()) return toolError("参数 query 不能为空");
+        if (query.isEmpty()){ return toolError("参数 query 不能为空"); }
         Integer topK = args.get("topK") == null ? null : toInt(args.get("topK"));
         String kbId = text(args.get("kbId"));
         return withIdentity(key, () -> {
@@ -303,7 +303,7 @@ public class McpServerService {
     private McpSchema.CallToolResult askPlatformBody(ApiKey key, McpTransportContext ctx, McpSchema.CallToolRequest call) {
         Map<String, Object> args = argsOf(call);
         String question = text(args.get("question"));
-        if (question.isEmpty()) return toolError("参数 question 不能为空");
+        if (question.isEmpty()){ return toolError("参数 question 不能为空"); }
         if (question.length() > MAX_QUESTION_CHARS) {
             return toolError("单条内容过长（最多 " + MAX_QUESTION_CHARS + " 字）");
         }
@@ -350,7 +350,7 @@ public class McpServerService {
                     return toolError(sink.lastError());
                 }
                 String answer = sink.answer();
-                if (answer.isBlank()) return toolError("本轮未产生回答内容");
+                if (answer.isBlank()){ return toolError("本轮未产生回答内容"); }
                 // 与 per-agent 端点同一口径：文本附可读来源清单，结构化输出带 sources
                 return answerWithSources(sink, sid, null);
             } finally {
@@ -369,7 +369,7 @@ public class McpServerService {
                     List<Map<String, Object>> out = new ArrayList<>();
                     for (KnowledgeBase kb : knowledgeBaseService.list()) {
                         // 消费侧库门：官方内置库（手册）登录即可读；其余谁建归谁
-                        if (!visibility.canReadBuiltinKb(p, kb.getBuiltin(), kb.getCreatedBy())) continue;
+                        if (!visibility.canReadBuiltinKb(p, kb.getBuiltin(), kb.getCreatedBy())){ continue; }
                         Map<String, Object> m = new LinkedHashMap<>();
                         m.put("id", kb.getId());
                         m.put("name", kb.getName() == null ? "" : kb.getName());
@@ -577,7 +577,7 @@ public class McpServerService {
         try {
             res = body.get();
             success = !Boolean.TRUE.equals(res.isError());
-            if (!success) error = firstText(res);
+            if (!success){ error = firstText(res); }
         } catch (RuntimeException e) {
             success = false;
             error = e.getMessage() == null || e.getMessage().isBlank()
@@ -610,9 +610,9 @@ public class McpServerService {
     /** isError 结果里的首段文本（审计记录失败原因用） */
     private static String firstText(McpSchema.CallToolResult res) {
         try {
-            if (res.content() == null || res.content().isEmpty()) return "工具返回错误（无文本详情）";
+            if (res.content() == null || res.content().isEmpty()){ return "工具返回错误（无文本详情）"; }
             Object c = res.content().get(0);
-            if (c instanceof McpSchema.TextContent tc) return tc.text();
+            if (c instanceof McpSchema.TextContent tc){ return tc.text(); }
             return String.valueOf(c);
         } catch (Exception e) {
             return "工具返回错误（详情解析失败）";
@@ -647,12 +647,12 @@ public class McpServerService {
                 break;
             }
         }
-        if (origin == null || origin.isBlank()) return; // 非浏览器客户端
+        if (origin == null || origin.isBlank()){ return; }// 非浏览器客户端// 非浏览器客户端
         String raw = configService.get("mcp.server.allowedOrigins");
         if (raw != null && !raw.isBlank()) {
             for (String allowed : raw.split(",")) {
                 String a = allowed.trim();
-                if (!a.isEmpty() && a.equals(origin)) return;
+                if (!a.isEmpty() && a.equals(origin)){ return; }
             }
             throw new ServerTransportSecurityException(403, "Origin 不在允许列表内: " + origin);
         }
@@ -667,13 +667,13 @@ public class McpServerService {
     private static String originHost(String origin) {
         String s = origin.trim();
         int scheme = s.indexOf("://");
-        if (scheme >= 0) s = s.substring(scheme + 3);
+        if (scheme >= 0){ s = s.substring(scheme + 3); }
         int slash = s.indexOf('/');
-        if (slash >= 0) s = s.substring(0, slash);
+        if (slash >= 0){ s = s.substring(0, slash); }
         int at = s.indexOf('@');
-        if (at >= 0) s = s.substring(at + 1);
+        if (at >= 0){ s = s.substring(at + 1); }
         int colon = s.lastIndexOf(':');
-        if (colon > 0 && !s.startsWith("[")) s = s.substring(0, colon);
+        if (colon > 0 && !s.startsWith("[")){ s = s.substring(0, colon); }
         return s.toLowerCase(Locale.ROOT);
     }
 
@@ -715,7 +715,7 @@ public class McpServerService {
             return toolError("凭据缺失或 Key 无归属用户");
         }
         User u = userMapper.selectById(key.getCreatedBy());
-        if (u == null) return toolError("Key 所属用户不存在");
+        if (u == null){ return toolError("Key 所属用户不存在"); }
         RequestUser.set(u.getUid(), u.getDepartmentId(), userRoleService.rolesOf(u.getUid()));
         try {
             return body.get();
@@ -741,7 +741,7 @@ public class McpServerService {
     private java.util.Set<String> visibleAgentIds() {
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (AgentAvailableVo a : agentService.available()) {
-            if (a.id() != null) ids.add(a.id());
+            if (a.id() != null){ ids.add(a.id()); }
         }
         return ids;
     }
@@ -776,8 +776,8 @@ public class McpServerService {
         StringBuilder out = new StringBuilder(msg.length() + 16);
         for (int i = 0; i < msg.length(); i++) {
             char c = msg.charAt(i);
-            if (c < 0x20 || c == 0x7f) out.append(String.format("U+%04X", (int) c));
-            else out.append(c);
+            if (c < 0x20 || c == 0x7f){ out.append(String.format("U+%04X", (int) c)); }
+            else { out.append(c); }
         }
         return out.toString();
     }
@@ -795,11 +795,11 @@ public class McpServerService {
      * 不合法就照旧返回空（宁缺勿错）。
      */
     private static JSONArray extractSourcesArray(String payload) {
-        if (payload == null) return null;
+        if (payload == null){ return null; }
         int at = payload.indexOf("\"sources\":");
-        if (at < 0) return null;
+        if (at < 0){ return null; }
         int start = payload.indexOf('[', at + "\"sources\":".length());
-        if (start < 0) return null;
+        if (start < 0){ return null; }
         int depth = 0;
         boolean inStr = false;
         for (int i = start; i < payload.length(); i++) {
@@ -808,13 +808,13 @@ public class McpServerService {
                 if (c == '\\') { i++;
                 continue;
                 }   // 跳过被转义的字符
-                if (c == '"') inStr = false;
+                if (c == '"'){ inStr = false; }
                 continue;
             }
             if (c == '"') { inStr = true;
             continue;
             }
-            if (c == '[' || c == '{') depth++;
+            if (c == '[' || c == '{'){ depth++; }
             else if (c == ']' || c == '}') {
                 depth--;
                 if (depth == 0) {
@@ -847,7 +847,7 @@ public class McpServerService {
      */
     private static List<Map<String, Object>> sourcesOf(String donePayload) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (donePayload == null || donePayload.isBlank()) return out;
+        if (donePayload == null || donePayload.isBlank()){ return out; }
         JSONArray arr = null;
         Exception firstError = null;
         // 三个入口依次试。为什么不是一个：fastjson2 的 parseObject 会对**完全合法**的载荷在 EOF 处
@@ -855,10 +855,10 @@ public class McpServerService {
         for (int attempt = 0; attempt < 2 && arr == null; attempt++) {
             try {
                 Object parsed = attempt == 0 ? JSON.parseObject(donePayload) : JSON.parse(donePayload);
-                if (parsed instanceof JSONObject o) arr = o.getJSONArray("sources");
-                else if (parsed instanceof java.util.Map<?, ?> m && m.get("sources") instanceof JSONArray a) arr = a;
+                if (parsed instanceof JSONObject o){ arr = o.getJSONArray("sources"); }
+                else if (parsed instanceof java.util.Map<?, ?> m && m.get("sources") instanceof JSONArray a){ arr = a; }
             } catch (Exception ex) {
-                if (firstError == null) firstError = ex;
+                if (firstError == null){ firstError = ex; }
             }
         }
         if (arr == null) {
@@ -874,11 +874,11 @@ public class McpServerService {
             // 二级：整包解析不了 ≠ sources 取不出来。载荷是拼接出来的，某处漏转义会让整包非法，
             // 但 sources 那一段本身仍是良构 JSON 数组——用括号配平把它单独切出来。
             arr = extractSourcesArray(donePayload);
-            if (arr == null) return out;
+            if (arr == null){ return out; }
         }
         for (int i = 0; i < arr.size() && out.size() < MAX_SOURCES_OUT; i++) {
             JSONObject s = arr.getJSONObject(i);
-            if (s == null) continue;
+            if (s == null){ continue; }
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("ref", s.get("ref"));
             r.put("origin", s.get("origin"));
@@ -889,7 +889,7 @@ public class McpServerService {
             r.put("title", s.get("title"));
             // 与分享页同一档位：有重排分用重排分，否则融合分
             Object score = s.get("rerankScore") != null ? s.get("rerankScore") : s.get("score");
-            if (score != null) r.put("score", score);
+            if (score != null){ r.put("score", score); }
             out.add(r);
         }
         return out;
@@ -912,7 +912,7 @@ public class McpServerService {
      * 而「[1] 是哪份文档」这件事必须对最笨的客户端也成立。超出的条数如实交代，不静默截断。
      */
     private static String appendSourcesBlock(String answer, List<Map<String, Object>> sources, int total) {
-        if (sources.isEmpty()) return answer;
+        if (sources.isEmpty()){ return answer; }
         StringBuilder sb = new StringBuilder(answer);
         sb.append("\n\n---\n来源：\n");
         for (Map<String, Object> s : sources) {
@@ -927,10 +927,10 @@ public class McpServerService {
             }
             String title = text(s.get("title"));
             String type = sourceTypeLabel(text(s.get("sourceType")));
-            if (!type.isEmpty()) where += " · " + type;
+            if (!type.isEmpty()){ where += " · " + type; }
             String score = s.get("score") == null ? "" : " · 相关度 " + s.get("score");
             sb.append("[").append(text(s.get("ref"))).append("] ").append(where);
-            if (!title.isEmpty()) sb.append(" · ").append(title);
+            if (!title.isEmpty()){ sb.append(" · ").append(title); }
             sb.append(score).append("\n");
         }
         if (total > sources.size()) {
@@ -979,7 +979,7 @@ public class McpServerService {
         }
         String text = appendSourcesBlock(sink.answer(), sources, total);
         Map<String, Object> structured = new LinkedHashMap<>();
-        if (extraFields != null) structured.putAll(extraFields);
+        if (extraFields != null){ structured.putAll(extraFields); }
         // 正文必须在这份里也有一份：只认 structuredContent 的客户端读不到 content 文本时，
         // 拿到的就是「只有 sessionId 和空 sources」——服务端明明答了，客户端看起来像没答。
         structured.put("answer", text);
@@ -999,7 +999,7 @@ public class McpServerService {
      * 不额外信任任何外部输入。
      */
     private List<Map<String, Object>> sourcesFromSession(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return List.of();
+        if (sessionId == null || sessionId.isBlank()){ return List.of(); }
         try {
             Message msg = messageMapper.selectOne(new LambdaQueryWrapper<Message>()
                     .eq(Message::getSessionId, sessionId)
@@ -1007,7 +1007,7 @@ public class McpServerService {
                     .eq(Message::getDeleted, 0)
                     .orderByDesc(Message::getCreateTime)
                     .last("LIMIT 1"));
-            if (msg == null || msg.getSources() == null || msg.getSources().isBlank()) return List.of();
+            if (msg == null || msg.getSources() == null || msg.getSources().isBlank()){ return List.of(); }
             return sourcesOf("{\"sources\":" + msg.getSources() + "}");
         } catch (Exception e) {
             log.warn("[MCP] 回退按会话取来源也失败（session={}）: {}", sessionId, e.getMessage());
@@ -1038,7 +1038,7 @@ public class McpServerService {
         String remote = "";
         try {
             var sr = req.servletRequest();
-            if (sr != null) remote = sr.getRemoteAddr();
+            if (sr != null){ remote = sr.getRemoteAddr(); }
         } catch (Exception ignore) {
             // 拿不到直连地址就按不可信处理：resolve 会拒绝 XFF、落 "unknown"
         }

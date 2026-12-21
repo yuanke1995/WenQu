@@ -79,22 +79,22 @@ public class GoalViewAssembler {
         if (!GoalService.PAUSED.equals(goal.getStatus()) && !GoalService.FAILED.equals(goal.getStatus())) {
             return null;
         }
-        if ("blocked".equals(goal.getEndReason()) || "round-limit".equals(goal.getEndReason())) return null;
+        if ("blocked".equals(goal.getEndReason()) || "round-limit".equals(goal.getEndReason())){ return null; }
         return GoalCopy.pausedHint(goal.getEndReason());
     }
 
     private boolean isLive(Goal goal) {
-        if (!GoalService.ACTIVE.contains(goal.getStatus())) return false;
-        if (isStale(goal)) return false;
+        if (!GoalService.ACTIVE.contains(goal.getStatus())){ return false; }
+        if (isStale(goal)){ return false; }
         return sessions.peek(goal.getUserId(), goal.getSessionId()) != null;
     }
 
     /** 进程还在但心跳停了 / 队列排太久：让 UI 说「待恢复」，而不是永远「进行中」。 */
     boolean isStale(Goal goal) {
-        if (!GoalService.ACTIVE.contains(goal.getStatus())) return false;
+        if (!GoalService.ACTIVE.contains(goal.getStatus())){ return false; }
         // 本进程里还有这条会话的常驻实例 = 这一轮有人跟，不判 stale（长轮次里内存里的
         // heartbeatAt 可能早就旧了，拿它判会把正常在跑的目标显示成「待恢复」）。
-        if (sessions.peek(goal.getUserId(), goal.getSessionId()) != null) return false;
+        if (sessions.peek(goal.getUserId(), goal.getSessionId()) != null){ return false; }
         LocalDateTime now = LocalDateTime.now();
         if (isExecutingPhase(goal.getPhase())) {
             LocalDateTime beat = goal.getHeartbeatAt();
@@ -130,7 +130,7 @@ public class GoalViewAssembler {
 
     private GoalOutcomeVo outcomeOf(Goal goal) {
         GoalOutcome o = GoalOutcome.fromJson(goal.getOutcomeJson());
-        if (o == null) return null;
+        if (o == null){ return null; }
         return new GoalOutcomeVo(
                 o.getState(),
                 o.getCode(),
@@ -162,7 +162,7 @@ public class GoalViewAssembler {
 
     /** 当前/最近一条目标（右栏与目标条回显，读 DB 不读框架）。 */
     public Goal latestGoal(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         try {
             Goal goal = goalMapper.selectOne(new LambdaQueryWrapper<Goal>()
                     .eq(Goal::getSessionId, sessionId)

@@ -121,7 +121,7 @@ final class WorkflowRecoveryService {
             return host.finish(run, ctx, "恢复执行超时（" + host.timeoutSecondsOf(e)
                     + " 秒未跑完，workflow.runTimeoutSeconds，0=不限制）");
         }
-        if (e instanceof BizException biz) return host.finish(run, ctx, biz.getMessage());
+        if (e instanceof BizException biz){ return host.finish(run, ctx, biz.getMessage()); }
         return host.finish(run, ctx, messageOf(e));
     }
 
@@ -171,7 +171,7 @@ final class WorkflowRecoveryService {
             return finishResumeFailure(host, run, ctx, e);
         } catch (Exception e) {
             WorkflowSuspendException suspend = host.findSuspend(e);
-            if (suspend != null) return suspendAgain(host, run, ctx, suspend);
+            if (suspend != null){ return suspendAgain(host, run, ctx, suspend); }
             host.writeCheckpoint(run, ctx);
             return host.finish(run, ctx, messageOf(e));
         }
@@ -185,9 +185,9 @@ final class WorkflowRecoveryService {
                     + " 秒未跑完，workflow.runTimeoutSeconds，0=不限制）");
         }
         WorkflowSuspendException suspend = host.findSuspend(e);
-        if (suspend != null) return suspendAgain(host, run, ctx, suspend);
+        if (suspend != null){ return suspendAgain(host, run, ctx, suspend); }
         host.writeCheckpoint(run, ctx);
-        if (e instanceof BizException biz) return host.finish(run, ctx, biz.getMessage());
+        if (e instanceof BizException biz){ return host.finish(run, ctx, biz.getMessage()); }
         return host.finish(run, ctx, messageOf(e));
     }
 
@@ -205,14 +205,14 @@ final class WorkflowRecoveryService {
     /** 快照里的节点输出 → resumeOutputs（续跑时同时进 fullOutputs，保证新检查点完整）。 */
     private static void restoreOutputs(Map<String, Object> snapshot, WorkflowRunCtx ctx, boolean alsoFull) {
         Object raw = snapshot.get("outputs");
-        if (!(raw instanceof Map<?, ?> outputs)) return;
+        if (!(raw instanceof Map<?, ?> outputs)){ return; }
         for (Map.Entry<?, ?> e : outputs.entrySet()) {
             Map<String, Object> nodeOut = new LinkedHashMap<>();
             if (e.getValue() instanceof Map<?, ?> m) {
-                for (Map.Entry<?, ?> en : m.entrySet()) nodeOut.put(String.valueOf(en.getKey()), en.getValue());
+                for (Map.Entry<?, ?> en : m.entrySet()){ nodeOut.put(String.valueOf(en.getKey()), en.getValue()); }
             }
             ctx.resumeOutputs.put(String.valueOf(e.getKey()), nodeOut);
-            if (alsoFull) ctx.fullOutputs.put(String.valueOf(e.getKey()), nodeOut);
+            if (alsoFull){ ctx.fullOutputs.put(String.valueOf(e.getKey()), nodeOut); }
         }
     }
 

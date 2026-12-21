@@ -157,9 +157,9 @@ public class SandboxProcService {
                         return;
                     }
                     for (String line : lines) {
-                        if (!line.startsWith("WQPROC|")) continue;
+                        if (!line.startsWith("WQPROC|")){ continue; }
                         String[] parts = line.split("\\|", -1);
-                        if (parts.length < 6) continue;
+                        if (parts.length < 6){ continue; }
                         String owner = ProvisionerSandboxBackend.sessionOfProcTag(parts[4].strip());
                         if (owner != null) {
                             tagsBySession.computeIfAbsent(owner, k -> ConcurrentHashMap.newKeySet()).add(parts[4].strip());
@@ -178,7 +178,7 @@ public class SandboxProcService {
         }
         Map<String, Integer> sessions = new LinkedHashMap<>();
         for (Map.Entry<String, Set<String>> e : tagsBySession.entrySet()) {
-            if (!e.getValue().isEmpty()) sessions.put(e.getKey(), e.getValue().size());
+            if (!e.getValue().isEmpty()){ sessions.put(e.getKey(), e.getValue().size()); }
         }
         if (partial) {
             log.warn("[SANDBOX] 后台进程标记本轮不完整 (uid={} 扫了 {} 个容器，读不到 {} 个)",
@@ -204,7 +204,7 @@ public class SandboxProcService {
             String[] parts = line.split("\\|", -1);
             if (line.startsWith("WQPROC|") && parts.length >= 6) {
                 String pid = parts[1].strip();
-                if (pid.isEmpty()) continue;
+                if (pid.isEmpty()){ continue; }
                 allPids.add(pid);
                 byTag.computeIfAbsent(parts[4], t -> new ArrayList<>())
                         .add(new String[]{pid, parts[2].strip(), parts[3].strip(), parts[5].strip()});
@@ -215,29 +215,29 @@ public class SandboxProcService {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map.Entry<String, List<String[]>> e : byTag.entrySet()) {
             Set<String> tree = new LinkedHashSet<>();
-            for (String[] row : e.getValue()) tree.add(row[0]);
+            for (String[] row : e.getValue()){ tree.add(row[0]); }
             List<String[]> roots = new ArrayList<>();
             for (String[] row : e.getValue()) {
-                if (row[1].isEmpty() || !tree.contains(row[1])) roots.add(row);
+                if (row[1].isEmpty() || !tree.contains(row[1])){ roots.add(row); }
             }
             // 一个根都没有 = 父进程也在这一棵树里且互相指（不该发生）：退回按最早启动的那个当根，
             // 宁可展示得不完美，也不把一棵真实存在的进程树整棵藏掉
-            if (roots.isEmpty()) roots = java.util.Collections.singletonList(e.getValue().get(0));
+            if (roots.isEmpty()){ roots = java.util.Collections.singletonList(e.getValue().get(0)); }
             long oldestSec = Long.MAX_VALUE;
             Set<String> ports = new LinkedHashSet<>();
             for (String[] row : e.getValue()) {
                 long sec = parseLong(row[2], 0);
-                if (sec < oldestSec) oldestSec = sec;
+                if (sec < oldestSec){ oldestSec = sec; }
                 ports.addAll(portsByPid.getOrDefault(row[0], Set.of()));
             }
             // 一次命令可以同时起走两棵互不相干的树（前端 + 后端各一个 dev server），
             // 只露第一根就会让用户以为「卡上说的不是我起的那个」——多根就都列出来。
             StringBuilder cmd = new StringBuilder();
             for (int i = 0; i < roots.size() && i < 3; i++) {
-                if (i > 0) cmd.append(" ─┬─ ");
+                if (i > 0){ cmd.append(" ─┬─ "); }
                 cmd.append(roots.get(i)[3].strip());
             }
-            if (roots.size() > 3) cmd.append(" ── …其余 ").append(roots.size() - 3).append(" 棵");
+            if (roots.size() > 3){ cmd.append(" ── …其余 ").append(roots.size() - 3).append(" 棵"); }
             String owner = ProvisionerSandboxBackend.sessionOfProcTag(e.getKey());
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("tag", e.getKey());
@@ -260,7 +260,7 @@ public class SandboxProcService {
     }
 
     private static long parseLong(String s, long def) {
-        if (s == null || s.isBlank()) return def;
+        if (s == null || s.isBlank()){ return def; }
         try {
             return Long.parseLong(s.strip());
         } catch (NumberFormatException e) {

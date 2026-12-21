@@ -17,7 +17,7 @@ public class AgentxTeamMode {
 
     public void apply(HarnessAgent.Builder agentBuilder, ChatCommand cmd,
                       com.wenqu.ai.agentx.team.WenquTeamGateway teamGateway) {
-        if (teamGateway == null) return;
+        if (teamGateway == null){ return; }
         String root = cmd.getTeamRootSessionId() != null && !cmd.getTeamRootSessionId().isBlank()
                 ? cmd.getTeamRootSessionId() : cmd.getSessionId();
         boolean isLead = cmd.getMemberSessionId() == null || cmd.getMemberSessionId().isBlank();

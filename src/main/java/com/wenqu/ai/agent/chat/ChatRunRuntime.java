@@ -80,7 +80,7 @@ public class ChatRunRuntime {
      * @return true=占到了；false=上一轮还在跑（调用方按「上一轮还在回答中」回错）
      */
     public boolean tryBeginTurn(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return false;
+        if (sessionId == null || sessionId.isBlank()){ return false; }
         try {
             return turnStateStore.tryAcquire(sessionId);
         } catch (Exception e) {
@@ -91,7 +91,7 @@ public class ChatRunRuntime {
 
     /** 放开会话互斥（流水线线程走到底时调；被拒的请求没占到坑，也就不调） */
     public void endTurnMutex(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         try {
             turnStateStore.release(sessionId);
         } catch (Exception e) {
@@ -125,7 +125,7 @@ public class ChatRunRuntime {
      */
     public void addDegradation(List<Map<String, String>> list, Set<String> codes, String code, String msg) {
         synchronized (codes) {
-            if (!codes.add(code)) return;
+            if (!codes.add(code)){ return; }
             if (configService.getBoolean("chat.retrievalDebugEnabled")) {
                 list.add(Map.of("code", code, "msg", msg, "level", "debug"));
             }
@@ -164,7 +164,7 @@ public class ChatRunRuntime {
             }
             return false;
         }
-        if (userId == null || !userId.equals(h.userId())) return false;
+        if (userId == null || !userId.equals(h.userId())){ return false; }
         h.stopped().set(true);
         STOP_MARKS.put(sessionId, h.turnId());
         sessionEventService.append(sessionId, h.userId(), h.turnId(), "stop", "用户停止本轮");
@@ -194,7 +194,7 @@ public class ChatRunRuntime {
 
     /** 提前收轮的那几条支路共用的兜底关流：到点仍没被引擎关掉才关，重复 complete 是无害的。 */
     private void scheduleEmitterClose(SseEmitter emitter) {
-        if (emitter == null) return;
+        if (emitter == null){ return; }
         STOP_CLOSE_POOL.schedule(() -> completeEmitter(emitter),
                 STOP_CLOSE_GRACE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
@@ -239,7 +239,7 @@ public class ChatRunRuntime {
             } catch (Exception e) {
                 log.debug("[RUN-HEARTBEAT] {}心跳下发失败（客户端可能已断开），心跳自停: {}", phase, e.getMessage());
                 java.util.concurrent.ScheduledFuture<?> s = self.get();
-                if (s != null) s.cancel(false);
+                if (s != null){ s.cancel(false); }
             }
         }, TOOL_HEARTBEAT_INTERVAL_MS, TOOL_HEARTBEAT_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
         self.set(f);
@@ -264,7 +264,7 @@ public class ChatRunRuntime {
      */
     public long turnMachineBudgetMs() {
         String raw = configService.get("chat.sseTimeoutMs");
-        if (raw == null || raw.isBlank()) return 300_000L;
+        if (raw == null || raw.isBlank()){ return 300_000L; }
         try {
             long t = Long.parseLong(raw.trim());
             return t > 0 ? t : Long.MAX_VALUE;
@@ -291,8 +291,8 @@ public class ChatRunRuntime {
                 return;
             }
             long machineMs = d.machineMs();
-            if (machineMs <= d.budgetMs) return;
-            if (!d.fired.compareAndSet(false, true)) return;
+            if (machineMs <= d.budgetMs){ return; }
+            if (!d.fired.compareAndSet(false, true)){ return; }
             log.warn("[FAIL-LOUD] 本轮问答超时截断: session={} 机器耗时 {}ms / 预算 {}ms（人工等待 {}ms 不计入）",
                     sessionId, machineMs, d.budgetMs, d.humanWaitMs.get());
             try {
@@ -419,11 +419,11 @@ public class ChatRunRuntime {
                                           List<String> images,
                                           List<com.wenqu.ai.dto.ChatRequest.Attachment> attachments) {
         SteerActor actor = steerActor(sessionId, userId);
-        if (actor == null || text == null || text.isBlank()) return null;
+        if (actor == null || text == null || text.isBlank()){ return null; }
         String clean = text.strip();
         String capped = clean.length() > STEER_MAX_CHARS ? clean.substring(0, STEER_MAX_CHARS) + "…" : clean;
         SteerDelivery d = steerDelivery;
-        if (d == null) return null;
+        if (d == null){ return null; }
         List<String> dataUrls = images == null ? List.of()
                 : images.stream().filter(u -> u != null && u.startsWith("data:")).toList();
         // 附件正文随这句话一起交给框架：与本轮提问同一条注入口径（抽文本、总量截断、外部内容套信封）。
@@ -450,7 +450,7 @@ public class ChatRunRuntime {
             List<String> urls = userImages.processDisplay(dataUrls).stream()
                     .map(com.wenqu.ai.service.UserImageService.UserImage::url)
                     .filter(u -> u != null && !u.isBlank()).toList();
-            if (!urls.isEmpty()) imageUrls = urls;
+            if (!urls.isEmpty()){ imageUrls = urls; }
         }
         List<java.util.Map<String, Object>> attMetas = chatAttachments.metas(atts, userId);
         String messageId = sessionService.appendMessage(MessageWrite.builder()
@@ -479,9 +479,9 @@ public class ChatRunRuntime {
      * @return null=没有在跑的轮
      */
     public String activeTurnOwner(String sessionId) {
-        if (sessionId == null) return null;
+        if (sessionId == null){ return null; }
         ChatRunBus.Run run = chatRunBus.running(sessionId);
-        if (run != null) return run.userId();
+        if (run != null){ return run.userId(); }
         TurnHandle h = TurnRegistry.handle(sessionId);
         return h == null ? null : h.userId();
     }
@@ -495,7 +495,7 @@ public class ChatRunRuntime {
      * @return null=没有在跑的轮 / 不是本人的轮 / 这一轮已被叫停
      */
     private SteerActor steerActor(String sessionId, String userId) {
-        if (sessionId == null || userId == null) return null;
+        if (sessionId == null || userId == null){ return null; }
         TurnHandle h = TurnRegistry.handle(sessionId);
         ChatRunBus.Run run = chatRunBus.running(sessionId);
         return resolveSteerActor(userId, h, run == null ? null : run.turnId(),
@@ -510,7 +510,7 @@ public class ChatRunRuntime {
      */
     static SteerActor resolveSteerActor(String userId, TurnHandle h,
                                         String runTurnId, String runUserId) {
-        if (userId == null) return null;
+        if (userId == null){ return null; }
         if (runTurnId != null) {
             if (!userId.equals(runUserId)) {
                 log.warn("[FAIL-LOUD] 插话被拒（非本人轮次）: turn={} uid={}", runTurnId, userId);
@@ -520,7 +520,7 @@ public class ChatRunRuntime {
             boolean stopped = h != null && runTurnId.equals(h.turnId()) && h.stopped().get();
             return stopped ? null : new SteerActor(runTurnId, runUserId);
         }
-        if (h == null) return null;
+        if (h == null){ return null; }
         if (!userId.equals(h.userId())) {
             log.warn("[FAIL-LOUD] 插话被拒（非本人轮次）: turn={} uid={}", h.turnId(), userId);
             return null;
@@ -592,7 +592,7 @@ public class ChatRunRuntime {
      * <p>返回 null 表示这一帧不该入账（start/preparing，或载荷不可解析）。
      */
     private static String toolLedgerPayload(String content) {
-        if (content == null || content.isBlank()) return null;
+        if (content == null || content.isBlank()){ return null; }
         try {
             com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
             String status = o.getString("status");
@@ -604,14 +604,14 @@ public class ChatRunRuntime {
             for (String k : new String[]{"name", "label", "hint", "status", "elapsedMs",
                     "stepId", "startedAtMs", "waitedMs"}) {
                 Object v = o.get(k);
-                if (v != null) out.put(k, v);
+                if (v != null){ out.put(k, v); }
             }
             // 入参只在够短时整份带走：截断后的半截 JSON 前端解析不了，参数摘要反而消失。
             // 长入参的完整原文在消息表的工具卡里，账本不重复存。
             String args = o.getString("args");
-            if (args != null && !args.isBlank() && args.length() <= 200) out.put("args", args);
+            if (args != null && !args.isBlank() && args.length() <= 200){ out.put("args", args); }
             String result = o.getString("result");
-            if (result != null && !result.isBlank()) out.put("result", clipForLedger(result, 240));
+            if (result != null && !result.isBlank()){ out.put("result", clipForLedger(result, 240)); }
             return out.toJSONString();
         } catch (Exception e) {
             // 载荷不是 JSON（历史行或被截断）：宁可不记这一行，也不往账本写半截垃圾
@@ -703,7 +703,7 @@ public class ChatRunRuntime {
             return true;
         }
         java.util.concurrent.atomic.AtomicBoolean dead = ACTIVE_SSE.get(emitter);
-        if (dead != null && dead.get()) return false;
+        if (dead != null && dead.get()){ return false; }
         try {
             emitter.send(SseEmitter.event()
                     .name(type)
@@ -730,7 +730,7 @@ public class ChatRunRuntime {
         // 不能再插回去——插回去就再没有回调会移除它，静态表从此慢性漏水。没登记 = 它的断开状态
         // 已经没有读者（互斥拒绝那条短命通道同理，本来就没注册过生命周期回调）。
         java.util.concurrent.atomic.AtomicBoolean flag = ACTIVE_SSE.get(emitter);
-        if (flag != null) flag.set(true);
+        if (flag != null){ flag.set(true); }
     }
 
     /**
@@ -758,7 +758,7 @@ public class ChatRunRuntime {
      */
     public void persistTurnError(SseEmitter emitter) {
         TurnError err = emitter == null ? null : TURN_ERRORS.remove(emitter);
-        if (err == null || err.sessionId() == null) return;
+        if (err == null || err.sessionId() == null){ return; }
         sessionService.saveTurnFailure(err.sessionId(), err.turnId(), err.text());
     }
 
@@ -786,7 +786,7 @@ public class ChatRunRuntime {
             // 本副本没登记，问注册表：轮在别的副本上跑也是「在跑」，否则换副本刷新就查无此轮
             Map<String, String> remote = chatRunBus.remoteRunInfo(sessionId);
             boolean remoteMine = remote != null && userId != null && userId.equals(remote.get("userId"));
-            if (!remoteMine) return new ChatRunStatusVo(false, null, null, null, null);
+            if (!remoteMine){ return new ChatRunStatusVo(false, null, null, null, null); }
             return new ChatRunStatusVo(true,
                     remote.get("turnId"),
                     Long.parseLong(remote.getOrDefault("began", "0")),
@@ -800,7 +800,7 @@ public class ChatRunRuntime {
             TurnHandle h = TurnRegistry.handle(sessionId);
             mine = h == null || !run.turnId().equals(h.turnId()) || !h.stopped().get();
         }
-        if (!mine) return new ChatRunStatusVo(false, null, null, null, null);
+        if (!mine){ return new ChatRunStatusVo(false, null, null, null, null); }
         return new ChatRunStatusVo(true, run.turnId(), run.beganAt(), run.viewers(), null);
     }
 
@@ -860,7 +860,7 @@ public class ChatRunRuntime {
      */
     public boolean abortTurnWithoutViewer(String sessionId) {
         TurnHandle h = TurnRegistry.handle(sessionId);
-        if (h == null) return true;   // 本轮早没了，总线直接关
+        if (h == null){ return true; }// 本轮早没了，总线直接关// 本轮早没了，总线直接关
         // 记一笔，让流水线线程走到到底时写「已中断」而不是「已停止」
         BARE_ABORTS.put(sessionId, h.turnId());
         h.stopped().set(true);
@@ -879,7 +879,7 @@ public class ChatRunRuntime {
             sb.append("{\"type\":").append(JSON.toJSONString(type))
                     .append(",\"content\":").append(JSON.toJSONString(content == null ? "" : content))
                     .append(",\"sessionId\":").append(JSON.toJSONString(sessionId == null ? "" : sessionId));
-            if (seq instanceof Number n) sb.append(",\"seq\":").append(n.longValue());
+            if (seq instanceof Number n){ sb.append(",\"seq\":").append(n.longValue()); }
             sb.append('}');
             emitter.send(SseEmitter.event().name(type).data(sb.toString()));
             return true;

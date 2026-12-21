@@ -39,7 +39,7 @@ public class KnowledgeChunkWriteService {
      * @param k 已确认存在且调用者有权管理的知识块（Controller 传入）
      */
     public void updateStatus(Knowledge k, int status) {
-        if (status != 0 && status != 1) throw new BizException("非法状态（0=生效, 1=停用）");
+        if (status != 0 && status != 1){ throw new BizException("非法状态（0=生效, 1=停用）"); }
         if (k.getDocId() != null && !k.getDocId().isBlank()) {
             AiDocument doc = documentMapper.selectById(k.getDocId());
             if (doc != null && doc.getStatus() != null && doc.getStatus() == 2) {
@@ -52,8 +52,8 @@ public class KnowledgeChunkWriteService {
         knowledgeMapper.updateById(upd);
         // 关键词索引同步：停用移除、恢复回写（best-effort；MySQL LIKE 路由 SQL 过滤兜底）
         try {
-            if (status == 1) keywordIndexService.deleteChunks(List.of(k.getId()));
-            else keywordIndexService.indexChunks(List.of(k));
+            if (status == 1){ keywordIndexService.deleteChunks(List.of(k.getId())); }
+            else { keywordIndexService.indexChunks(List.of(k)); }
         } catch (Exception e) {
             log.warn("[FAIL-LOUD] 知识块 {} 状态切换索引同步失败: {}", k.getId(), e.getMessage());
         }
@@ -67,14 +67,14 @@ public class KnowledgeChunkWriteService {
      * @return 新建的知识块（id 已回填）与是否向量化成功
      */
     public CreateResult create(String title, String content, String docId) {
-        if (title == null || title.isBlank()) throw new BizException("标题不能为空");
-        if (title.length() > 200) throw new BizException("标题过长（最多200字）");
-        if (content == null || content.isBlank()) throw new BizException("内容不能为空");
+        if (title == null || title.isBlank()){ throw new BizException("标题不能为空"); }
+        if (title.length() > 200){ throw new BizException("标题过长（最多200字）"); }
+        if (content == null || content.isBlank()){ throw new BizException("内容不能为空"); }
         // docId 存在性校验（填了无效 docId 会导致检索 inSql 排除、知识块入死区）
         if (docId != null && !docId.isBlank()) {
             Long cnt = documentMapper.selectCount(new LambdaQueryWrapper<AiDocument>()
                     .eq(AiDocument::getId, docId).eq(AiDocument::getStatus, 0));
-            if (cnt == null || cnt == 0) throw new BizException("关联文档不存在或已停用");
+            if (cnt == null || cnt == 0){ throw new BizException("关联文档不存在或已停用"); }
         }
         Knowledge k = new Knowledge();
         k.setTitle(title);

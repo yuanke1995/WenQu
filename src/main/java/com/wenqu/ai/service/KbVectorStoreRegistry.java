@@ -73,7 +73,7 @@ public class KbVectorStoreRegistry {
         }
         String effective = kbId.trim();
         RedisVectorStore custom = byKb.get(effective);
-        if (custom != null) return custom;
+        if (custom != null){ return custom; }
         KnowledgeBase kb = (effective == null || effective.isBlank()) ? null : kbMapper.selectById(effective);
         if (kb == null || kb.getEmbeddingRef() == null || kb.getEmbeddingRef().isBlank()) {
             // 历史空绑定不再自动回填；走到这里说明向量模型未绑定，fail-loud 暴露而不是悄悄写错索引
@@ -185,17 +185,17 @@ public class KbVectorStoreRegistry {
                 redis.clients.jedis.resps.ScanResult<String> res = sharedJedis().scan(cursor,
                         new redis.clients.jedis.params.ScanParams().match(prefix + "*").count(200));
                 for (String k : res.getResult()) {
-                    if (sampled++ >= SAMPLE_LIMIT) return tagged;
+                    if (sampled++ >= SAMPLE_LIMIT){ return tagged; }
                     try {
                         Object v = sharedJedis().jsonGet(k,
                                 redis.clients.jedis.json.Path2.of("$." + DocumentAclTags.FIELD_KB_ID));
-                        if (v != null) tagged++;
+                        if (v != null){ tagged++; }
                     } catch (Exception ignored) {
                         // 单条读失败跳过
                     }
                 }
                 cursor = res.getCursor();
-                if (res.isCompleteIteration()) break;
+                if (res.isCompleteIteration()){ break; }
             } while (sampled < SAMPLE_LIMIT);
         } catch (Exception e) {
             return -1L;
@@ -208,7 +208,7 @@ public class KbVectorStoreRegistry {
 
     /** DROP 该 KB 的独立索引（连数据删除——旧模型向量全部作废，用于按库重嵌/清空绑定）；索引不存在时忽略 */
     public void dropKbIndex(String kbId) {
-        if (kbId == null || kbId.isBlank()) return;
+        if (kbId == null || kbId.isBlank()){ return; }
         remove(kbId);
         try {
             sharedJedis().ftDropIndexDD(kbIndexName(kbId));
@@ -267,7 +267,7 @@ public class KbVectorStoreRegistry {
     private int registeredDimension(String kbId) {
         try {
             KnowledgeBase row = kbMapper.selectById(kbId);
-            if (row == null || row.getEmbeddingDimensions() == null || row.getEmbeddingDimensions() <= 0) return -1;
+            if (row == null || row.getEmbeddingDimensions() == null || row.getEmbeddingDimensions() <= 0){ return -1; }
             return row.getEmbeddingDimensions();
         } catch (Exception e) {
             return -1;
@@ -282,9 +282,9 @@ public class KbVectorStoreRegistry {
      */
     private int resolveDimension(String kbId, String index, String ref) {
         int registered = registeredDimension(kbId);
-        if (registered > 0) return registered;
+        if (registered > 0){ return registered; }
         int local = indexDimension(index);
-        if (local > 0) return local;
+        if (local > 0){ return local; }
         return embeddingModel.forRef(ref).dimensions();
     }
 
@@ -302,14 +302,14 @@ public class KbVectorStoreRegistry {
     private int indexDimension(String index) {
         try {
             Map<String, Object> info = sharedJedis().ftInfo(index);
-            if (info == null || !(info.get("attributes") instanceof List<?> attrs)) return -1;
+            if (info == null || !(info.get("attributes") instanceof List<?> attrs)){ return -1; }
             for (Object o : attrs) {
-                if (!(o instanceof List<?> pairs)) continue;
+                if (!(o instanceof List<?> pairs)){ continue; }
                 boolean isVectorField = false;
                 Integer dim = null;
                 for (int i = 0; i + 1 < pairs.size(); i += 2) {
                     String key = String.valueOf(pairs.get(i));
-                    if ("attribute".equals(key)) isVectorField = "embedding".equals(String.valueOf(pairs.get(i + 1)));
+                    if ("attribute".equals(key)){ isVectorField = "embedding".equals(String.valueOf(pairs.get(i + 1))); }
                     else if ("dim".equals(key)) {
                         try {
                             dim = Integer.parseInt(String.valueOf(pairs.get(i + 1)));
@@ -318,7 +318,7 @@ public class KbVectorStoreRegistry {
                         }
                     }
                 }
-                if (isVectorField && dim != null) return dim;
+                if (isVectorField && dim != null){ return dim; }
             }
             return -1;
         } catch (Exception e) {
@@ -358,19 +358,19 @@ public class KbVectorStoreRegistry {
         String index = kbIndexName(kbId);
         try {
             // 先查字段是否齐备：已齐备直接返回，避免每次访问都打一次 ALTER（ALTER 会触发索引重建，代价不小）
-            if (hasAllGateFields(index)) return;
+            if (hasAllGateFields(index)){ return; }
             Set<String> existing = existingGateFieldNames(index);
             // 分支1：字段已存在但 SEPARATOR 不对 —— ftAlter 改不了已有字段属性（报 Duplicate 无效果），
             //        只能 DROP 后由本类用带 SEPARATOR 的 schema 重建（JSON 数据不丢）
             boolean separatorWrong = !existing.isEmpty() && !gateSeparatorOk(index);
             if (separatorWrong) {
                 log.warn("[KB-VEC] 索引 {} 的库门字段缺 SEPARATOR（Spring AI 建索引时不会设置）→ 重建 schema", index);
-                if (recreateIndexWithGateSchema(kbId, index)) return;
+                if (recreateIndexWithGateSchema(kbId, index)){ return; }
                 // 重建失败：继续走补字段（至少让字段存在，单值标签可用）
             }
             // 分支2：字段缺失 —— ftAlter 遇到已存在字段会整条失败，必须逐个补
             for (RedisVectorStore.MetadataField mf : DocumentAclTags.METADATA_FIELDS) {
-                if (existing.contains(mf.name())) continue;
+                if (existing.contains(mf.name())){ continue; }
                 try {
                     sharedJedis().ftAlter(index, List.of(gateTagField(mf.name())));
                     log.info("[KB-VEC] 索引 {} 已热补库门字段 {}", index, mf.name());
@@ -470,24 +470,24 @@ public class KbVectorStoreRegistry {
     private boolean gateSeparatorOk(String index) {
         try {
             Map<String, Object> info = sharedJedis().ftInfo(index);
-            if (info == null || !(info.get("attributes") instanceof List<?> attrs)) return true;
+            if (info == null || !(info.get("attributes") instanceof List<?> attrs)){ return true; }
             for (Object o : attrs) {
-                if (!(o instanceof List<?> pairs)) continue;
+                if (!(o instanceof List<?> pairs)){ continue; }
                 String attrName = null;
                 String separator = null;
                 for (int i = 0; i + 1 < pairs.size(); i += 2) {
                     String key = String.valueOf(pairs.get(i));
-                    if ("attribute".equals(key)) attrName = String.valueOf(pairs.get(i + 1));
-                    else if ("SEPARATOR".equals(key)) separator = String.valueOf(pairs.get(i + 1));
+                    if ("attribute".equals(key)){ attrName = String.valueOf(pairs.get(i + 1)); }
+                    else if ("SEPARATOR".equals(key)){ separator = String.valueOf(pairs.get(i + 1)); }
                 }
-                if (attrName == null) continue;
+                if (attrName == null){ continue; }
                 boolean isGateField = false;
                 for (RedisVectorStore.MetadataField mf : DocumentAclTags.METADATA_FIELDS) {
                     if (mf.name().equals(attrName)) { isGateField = true;
                     break;
                     }
                 }
-                if (isGateField && !DocumentAclTags.MULTI_VALUE_SEPARATOR.equals(separator)) return false;
+                if (isGateField && !DocumentAclTags.MULTI_VALUE_SEPARATOR.equals(separator)){ return false; }
             }
             return true;
         } catch (Exception e) {
@@ -500,9 +500,9 @@ public class KbVectorStoreRegistry {
         Set<String> names = new HashSet<>();
         try {
             Map<String, Object> info = sharedJedis().ftInfo(index);
-            if (info == null || !(info.get("attributes") instanceof List<?> attrs)) return names;
+            if (info == null || !(info.get("attributes") instanceof List<?> attrs)){ return names; }
             for (Object o : attrs) {
-                if (!(o instanceof List<?> pairs)) continue;
+                if (!(o instanceof List<?> pairs)){ continue; }
                 for (int i = 0; i + 1 < pairs.size(); i += 2) {
                     if ("attribute".equals(String.valueOf(pairs.get(i)))) {
                         names.add(String.valueOf(pairs.get(i + 1)));
@@ -528,24 +528,24 @@ public class KbVectorStoreRegistry {
     private boolean hasAllGateFields(String index) {
         try {
             Map<String, Object> info = sharedJedis().ftInfo(index);
-            if (info == null || !(info.get("attributes") instanceof List<?> attrs)) return false;
+            if (info == null || !(info.get("attributes") instanceof List<?> attrs)){ return false; }
             // 字段名 → 该字段的 SEPARATOR（未声明时 Redis 返回字符串 "N/A"）
             Map<String, String> separators = new HashMap<>();
             for (Object o : attrs) {
-                if (!(o instanceof List<?> pairs)) continue;
+                if (!(o instanceof List<?> pairs)){ continue; }
                 String attrName = null;
                 String separator = null;
                 for (int i = 0; i + 1 < pairs.size(); i += 2) {
                     String key = String.valueOf(pairs.get(i));
-                    if ("attribute".equals(key)) attrName = String.valueOf(pairs.get(i + 1));
-                    else if ("SEPARATOR".equals(key)) separator = String.valueOf(pairs.get(i + 1));
+                    if ("attribute".equals(key)){ attrName = String.valueOf(pairs.get(i + 1)); }
+                    else if ("SEPARATOR".equals(key)){ separator = String.valueOf(pairs.get(i + 1)); }
                 }
-                if (attrName != null) separators.put(attrName, separator);
+                if (attrName != null){ separators.put(attrName, separator); }
             }
             for (RedisVectorStore.MetadataField mf : DocumentAclTags.METADATA_FIELDS) {
                 // 字段缺失 → 需补；SEPARATOR 不是逗号 → 多值标签无法按值命中，同样视为需补
                 //（注：已存在字段的 SEPARATOR 改不了，只能 DROP 重建索引，见 ensureKbGateSchema 注释）
-                if (!DocumentAclTags.MULTI_VALUE_SEPARATOR.equals(separators.get(mf.name()))) return false;
+                if (!DocumentAclTags.MULTI_VALUE_SEPARATOR.equals(separators.get(mf.name()))){ return false; }
             }
             return true;
         } catch (Exception e) {

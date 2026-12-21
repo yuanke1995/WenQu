@@ -82,11 +82,11 @@ public record ExecutionPolicy(
 
     /** 逗号串 → 不可变名单（用 LinkedHashSet 保序，日志里能逐字对账） */
     private static java.util.Set<String> parseDeny(String csv) {
-        if (csv == null || csv.isBlank()) return java.util.Set.of();
+        if (csv == null || csv.isBlank()){ return java.util.Set.of(); }
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
         for (String part : csv.split(",")) {
             String t = part == null ? "" : part.trim();
-            if (!t.isEmpty()) out.add(t);
+            if (!t.isEmpty()){ out.add(t); }
         }
         return java.util.Set.copyOf(out);
     }
@@ -101,11 +101,11 @@ public record ExecutionPolicy(
      * 永远不命中（等于是 fail-open），只认本名则前缀一变就失效。
      */
     public boolean denies(String toolName) {
-        if (toolName == null || deny.isEmpty()) return false;
-        if (deny.contains(toolName)) return true;
-        if (!toolName.startsWith(MCP_TOOL_PREFIX)) return false;
+        if (toolName == null || deny.isEmpty()){ return false; }
+        if (deny.contains(toolName)){ return true; }
+        if (!toolName.startsWith(MCP_TOOL_PREFIX)){ return false; }
         String bare = toolName.substring(MCP_TOOL_PREFIX.length());
-        if (bare.startsWith("_")) bare = bare.substring(1);
+        if (bare.startsWith("_")){ bare = bare.substring(1); }
         return deny.contains(bare);
     }
 
@@ -118,12 +118,12 @@ public record ExecutionPolicy(
      * 因为平台无从知道一个外部工具的哪一次调用会写什么。要精确到"只禁其中某个外部工具"就走 deny。
      */
     public boolean allowsTool(ToolDescriptor d) {
-        if (d == null) return true;
-        if (denies(d.name())) return false;
+        if (d == null){ return true; }
+        if (denies(d.name())){ return false; }
         // 真在外部世界动手的族按副作用等级裁剪：沙盒/SSH 跑命令，桌面操作控制用户电脑，
         // 文档处理写文件。只读档下这些变更类工具不进模型工具表（不是调了被拒）。
         if (d.family() != ToolFamily.SANDBOX && d.family() != ToolFamily.SSH
-                && d.family() != ToolFamily.COMPUTER_USE && d.family() != ToolFamily.OFFICE) return true;
+                && d.family() != ToolFamily.COMPUTER_USE && d.family() != ToolFamily.OFFICE) { return true; }
         if (sandboxMode == SandboxMode.READ_ONLY) {
             return d.sideEffect() == SideEffect.READ;
         }
@@ -145,9 +145,9 @@ public record ExecutionPolicy(
      * <p>可写根为空时按拒绝处理：这是「受限策略下拿不到约束依据」，此时放行就等于静默透传。
      */
     public boolean permitsWritePath(String path) {
-        if (!sandboxMode.writable()) return false;
-        if (sandboxMode == SandboxMode.DANGER_FULL_ACCESS) return true;
-        if (writableRoot == null || writableRoot.isBlank()) return false;
+        if (!sandboxMode.writable()){ return false; }
+        if (sandboxMode == SandboxMode.DANGER_FULL_ACCESS){ return true; }
+        if (writableRoot == null || writableRoot.isBlank()){ return false; }
         return SandboxPaths.isSameOrChild(path, writableRoot);
     }
 

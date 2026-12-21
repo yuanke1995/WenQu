@@ -81,7 +81,7 @@ public class HitlWebService {
     /** 把「框架侧唤醒句柄还在」的卡片升级成 live=true（与本地内存句柄判定取并集）。 */
     public static List<HitlToolApprovalVo> withFrameworkLiveApprovals(List<HitlToolApprovalVo> items,
                                                              FrameworkSessions frameworkSessions) {
-        if (items == null) return List.of();
+        if (items == null){ return List.of(); }
         return items.stream()
                 .map(v -> !v.live() && frameworkSessions.isLive(v.approvalId())
                         ? new HitlToolApprovalVo(v.approvalId(), v.turnId(), v.parentSessionId(), v.tool(),
@@ -94,7 +94,7 @@ public class HitlWebService {
     /** 提问卡的同上口径。 */
     public static List<HitlAskCardVo> withFrameworkLiveAsks(List<HitlAskCardVo> items,
                                                         FrameworkSessions frameworkSessions) {
-        if (items == null) return List.of();
+        if (items == null){ return List.of(); }
         return items.stream()
                 .map(v -> !v.live() && frameworkSessions.isLive(v.askId())
                         ? new HitlAskCardVo(v.askId(), v.turnId(), v.questions(), v.timeoutMs(),
@@ -106,7 +106,7 @@ public class HitlWebService {
     /** 计划卡的同上口径。 */
     public static List<HitlPlanCardVo> withFrameworkLivePlans(List<HitlPlanCardVo> items,
                                                          FrameworkSessions frameworkSessions) {
-        if (items == null) return List.of();
+        if (items == null){ return List.of(); }
         return items.stream()
                 .map(v -> !v.live() && frameworkSessions.isLive(v.planApprovalId())
                         ? new HitlPlanCardVo(v.planApprovalId(), v.turnId(), v.plan(), v.versions(),

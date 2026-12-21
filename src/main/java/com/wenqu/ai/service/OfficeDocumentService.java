@@ -78,7 +78,7 @@ public class OfficeDocumentService {
 
     /** 扩展名（小写、不含点）；识别不出返回空串。 */
     public static String extOf(String filename) {
-        if (filename == null) return "";
+        if (filename == null){ return ""; }
         int slash = Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\'));
         int dot = filename.lastIndexOf('.');
         return dot <= slash ? "" : filename.substring(dot + 1).toLowerCase(Locale.ROOT);
@@ -103,12 +103,12 @@ public class OfficeDocumentService {
         requireInput(input);
         String target = targetFormat == null ? "" : targetFormat.trim().toLowerCase(Locale.ROOT);
         String src = srcExt == null ? "" : srcExt.toLowerCase(Locale.ROOT);
-        if (!supported(src)) throw new IllegalArgumentException("不支持的源格式：" + src);
-        if (target.isEmpty()) throw new IllegalArgumentException("缺少目标格式（txt/csv/html/pdf）");
-        if (target.equals(src)) return input;
+        if (!supported(src)){ throw new IllegalArgumentException("不支持的源格式：" + src); }
+        if (target.isEmpty()){ throw new IllegalArgumentException("缺少目标格式（txt/csv/html/pdf）"); }
+        if (target.equals(src)){ return input; }
 
         if ("pdf".equals(target)) {
-            if ("pdf".equals(src)) return input;
+            if ("pdf".equals(src)){ return input; }
             return toPdf(input, src);
         }
         if ("png".equals(target)) {
@@ -146,7 +146,7 @@ public class OfficeDocumentService {
     }
 
     private static void requireInput(byte[] input) {
-        if (input == null || input.length == 0) throw new IllegalArgumentException("文件内容为空");
+        if (input == null || input.length == 0){ throw new IllegalArgumentException("文件内容为空"); }
         if (input.length > MAX_INPUT_BYTES) {
             throw new IllegalArgumentException("文件过大（" + (input.length / 1024 / 1024) + "MB），上限 "
                     + (MAX_INPUT_BYTES / 1024 / 1024) + "MB");
@@ -160,12 +160,12 @@ public class OfficeDocumentService {
             StringBuilder sb = new StringBuilder();
             for (XWPFParagraph p : doc.getParagraphs()) {
                 String t = p.getText();
-                if (t != null && !t.isBlank()) sb.append(t).append('\n');
+                if (t != null && !t.isBlank()){ sb.append(t).append('\n'); }
             }
             for (XWPFTable table : doc.getTables()) {
                 for (XWPFTableRow row : table.getRows()) {
                     List<String> cells = new ArrayList<>();
-                    for (XWPFTableCell c : row.getTableCells()) cells.add(c.getText());
+                    for (XWPFTableCell c : row.getTableCells()){ cells.add(c.getText()); }
                     sb.append(String.join("\t", cells)).append('\n');
                 }
             }
@@ -178,7 +178,7 @@ public class OfficeDocumentService {
             StringBuilder sb = new StringBuilder("<article>");
             for (XWPFParagraph p : doc.getParagraphs()) {
                 String t = p.getText();
-                if (t == null || t.isBlank()) continue;
+                if (t == null || t.isBlank()){ continue; }
                 sb.append("<p>").append(escapeHtml(t)).append("</p>");
             }
             for (XWPFTable table : doc.getTables()) {
@@ -208,7 +208,7 @@ public class OfficeDocumentService {
                 sb.append("### ").append(sheet.getSheetName()).append('\n');
                 for (Row row : sheet) {
                     List<String> cells = new ArrayList<>();
-                    for (Cell cell : row) cells.add(fmt.formatCellValue(cell));
+                    for (Cell cell : row){ cells.add(fmt.formatCellValue(cell)); }
                     sb.append(String.join("\t", cells)).append('\n');
                 }
                 sb.append('\n');
@@ -224,11 +224,11 @@ public class OfficeDocumentService {
             StringBuilder sb = new StringBuilder();
             for (Row row : sheet) {
                 List<String> cells = new ArrayList<>();
-                for (Cell cell : row) cells.add(csvCell(fmt.formatCellValue(cell)));
+                for (Cell cell : row){ cells.add(csvCell(fmt.formatCellValue(cell))); }
                 while (!cells.isEmpty() && cells.get(cells.size() - 1).isEmpty()) {
                     cells.remove(cells.size() - 1);
                 }
-                if (cells.isEmpty()) continue;
+                if (cells.isEmpty()){ continue; }
                 sb.append(String.join(",", cells)).append('\n');
             }
             return sb.toString();
@@ -275,7 +275,7 @@ public class OfficeDocumentService {
                 for (XSLFShape shape : slide.getShapes()) {
                     if (shape instanceof XSLFTextShape t) {
                         String text = t.getText();
-                        if (text != null && !text.isBlank()) sb.append(text).append('\n');
+                        if (text != null && !text.isBlank()){ sb.append(text).append('\n'); }
                     }
                 }
                 sb.append('\n');
@@ -293,7 +293,7 @@ public class OfficeDocumentService {
                 for (XSLFShape shape : slide.getShapes()) {
                     if (shape instanceof XSLFTextShape t) {
                         String text = t.getText();
-                        if (text == null || text.isBlank()) continue;
+                        if (text == null || text.isBlank()){ continue; }
                         for (String line : text.split("\\r?\\n")) {
                             sb.append("<p>").append(escapeHtml(line)).append("</p>");
                         }
@@ -331,7 +331,7 @@ public class OfficeDocumentService {
                 Sheet sheet = wb.getSheetAt(si);
                 for (Row row : sheet) {
                     for (Cell cell : row) {
-                        if (cell.getCellType() != CellType.FORMULA) continue;
+                        if (cell.getCellType() != CellType.FORMULA){ continue; }
                         formulaCells++;
                         String ref = sheet.getSheetName() + "!" + cell.getAddress();
                         try {
@@ -376,7 +376,7 @@ public class OfficeDocumentService {
         String fmt = format == null ? "png" : format.trim().toLowerCase(Locale.ROOT);
         String src = srcExt == null ? "" : srcExt.toLowerCase(Locale.ROOT);
         byte[] pdf;
-        if ("pdf".equals(src)) pdf = input;
+        if ("pdf".equals(src)){ pdf = input; }
         else if ("txt".equals(src) || "md".equals(src) || "csv".equals(src) || "html".equals(src) || "htm".equals(src)) {
             throw new IllegalArgumentException("文本类文件没有版面可渲染（可直接读取内容）");
         } else {
@@ -385,14 +385,14 @@ public class OfficeDocumentService {
         if ("pdf".equals(fmt)) {
             return new RenderResult(List.of(pdf), "pdf");
         }
-        if (!"png".equals(fmt)) throw new IllegalArgumentException("渲染格式只支持 pdf / png");
+        if (!"png".equals(fmt)){ throw new IllegalArgumentException("渲染格式只支持 pdf / png"); }
         try (PDDocument doc = Loader.loadPDF(pdf)) {
             PDFRenderer renderer = new PDFRenderer(doc);
             int total = doc.getNumberOfPages();
             List<Integer> wanted = (pages == null || pages.isEmpty())
                     ? List.of(1) : pages.stream().filter(p -> p != null && p >= 1 && p <= total)
                     .distinct().limit(MAX_RENDER_PAGES).toList();
-            if (wanted.isEmpty()) throw new IllegalArgumentException("页码超出范围（共 " + total + " 页）");
+            if (wanted.isEmpty()){ throw new IllegalArgumentException("页码超出范围（共 " + total + " 页）"); }
             float d = dpi == null ? 144f : Math.max(72f, Math.min(300f, dpi));
             List<byte[]> out = new ArrayList<>();
             for (int p : wanted) {
@@ -454,9 +454,9 @@ public class OfficeDocumentService {
      */
     public String findSoffice() {
         String env = System.getenv("WENQU_SOFFICE");
-        if (env != null && !env.isBlank() && new File(env).canExecute()) return env;
+        if (env != null && !env.isBlank() && new File(env).canExecute()){ return env; }
         String sys = System.getProperty("office.sofficePath");
-        if (sys != null && !sys.isBlank() && new File(sys).canExecute()) return sys;
+        if (sys != null && !sys.isBlank() && new File(sys).canExecute()){ return sys; }
         List<String> candidates = List.of(
                 "/Applications/LibreOffice.app/Contents/MacOS/soffice",
                 "/usr/bin/soffice",
@@ -464,19 +464,19 @@ public class OfficeDocumentService {
                 "/opt/homebrew/bin/soffice",
                 "C:\\Program Files\\LibreOffice\\program\\soffice.exe");
         for (String c : candidates) {
-            if (new File(c).canExecute()) return c;
+            if (new File(c).canExecute()){ return c; }
         }
         // PATH 兜底
         for (String dir : String.valueOf(System.getenv("PATH")).split(File.pathSeparator)) {
             File f = new File(dir, "soffice");
-            if (f.canExecute()) return f.getAbsolutePath();
+            if (f.canExecute()){ return f.getAbsolutePath(); }
         }
         return null;
     }
 
     private static void deleteQuietly(Path dir) {
         try {
-            if (dir == null || !Files.exists(dir)) return;
+            if (dir == null || !Files.exists(dir)){ return; }
             try (var walk = Files.walk(dir)) {
                 walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
                     try { Files.deleteIfExists(p); } catch (IOException ignored) { }
@@ -488,7 +488,7 @@ public class OfficeDocumentService {
     }
 
     private static String tail(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.strip();
         return t.length() <= 500 ? t : t.substring(t.length() - 500);
     }
@@ -504,7 +504,7 @@ public class OfficeDocumentService {
     }
 
     static String escapeHtml(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\"", "&quot;");
     }

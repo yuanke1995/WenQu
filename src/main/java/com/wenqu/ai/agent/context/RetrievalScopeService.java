@@ -72,7 +72,7 @@ public class RetrievalScopeService {
                             types.add(v.trim().toLowerCase(java.util.Locale.ROOT));
                         }
                     }
-                    if (!types.isEmpty()) fileTypes = types;
+                    if (!types.isEmpty()){ fileTypes = types; }
                 }
                 Integer days = o == null ? null : o.getInteger("updatedWithinDays");
                 if (days != null && days > 0) {
@@ -87,7 +87,7 @@ public class RetrievalScopeService {
 
     /** 智能体级标签收窄（knowledgeTags 逗号分隔）：空=不过滤。文档打标见 c_ai_document.tags */
     private Set<String> tagFilterOf(Agent agent) {
-        if (agent == null || agent.getKnowledgeTags() == null || agent.getKnowledgeTags().isBlank()) return null;
+        if (agent == null || agent.getKnowledgeTags() == null || agent.getKnowledgeTags().isBlank()){ return null; }
         Set<String> tags = Arrays.stream(agent.getKnowledgeTags().split(","))
                 .map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
         return tags.isEmpty() ? null : tags;
@@ -99,7 +99,7 @@ public class RetrievalScopeService {
         // 判在闸后就是「配置页写着不可改、运行时按可见库放开」——配了没生效。
         Set<String> builtinScope = builtinScopeKbIds(agent, userId);
         if (builtinScope != null) {
-            if (parentScopeKbIds == null || parentScopeKbIds.isEmpty()) return builtinScope;
+            if (parentScopeKbIds == null || parentScopeKbIds.isEmpty()){ return builtinScope; }
             Set<String> union = new java.util.LinkedHashSet<>(builtinScope);
             union.addAll(parentScopeKbIds);
             return union;
@@ -113,7 +113,7 @@ public class RetrievalScopeService {
             }
             return union;
         }
-        if (!walled) return null;
+        if (!walled){ return null; }
         return (agent == null || agent.getKnowledgeBaseIds() == null || agent.getKnowledgeBaseIds().isBlank())
                 ? null : KnowledgeBaseService.splitIds(agent.getKnowledgeBaseIds());
     }
@@ -127,7 +127,7 @@ public class RetrievalScopeService {
      */
     private Set<String> builtinScopeKbIds(Agent agent, String userId) {
         String defaultKb = builtinDefaultKbId(agent, userId);
-        if (defaultKb == null) return null;
+        if (defaultKb == null){ return null; }
         Set<String> out = new java.util.LinkedHashSet<>();
         out.add(defaultKb);
         KnowledgeBase manual = knowledgeBaseService.builtinKb();
@@ -144,8 +144,8 @@ public class RetrievalScopeService {
      * 系统轮（SYSTEM/无身份）没有「个人默认库」概念，维持返回 null = 无墙，不误伤内部任务。
      */
     private String builtinDefaultKbId(Agent agent, String userId) {
-        if (agent == null || !Integer.valueOf(1).equals(agent.getIsBuiltin())) return null;
-        if (userId == null || userId.isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(userId)) return null;
+        if (agent == null || !Integer.valueOf(1).equals(agent.getIsBuiltin())){ return null; }
+        if (userId == null || userId.isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(userId)){ return null; }
         try {
             String id = knowledgeBaseService.defaultId(userId);
             if (id == null || id.isBlank()) {
@@ -170,10 +170,10 @@ public class RetrievalScopeService {
     private Set<String> resolveScopeDocIds(Agent agent, String userId, boolean walled,
                                            Collection<String> resolvedKbIds,
                                            Collection<String> parentScopeKbIds) {
-        if (agent == null) return null;
+        if (agent == null){ return null; }
         // 与 scopeKbIdsOf 同一条口径：内置「问渠」的固定范围判在 walled 闸之前，登录轮同样收口
         if (builtinScopeKbIds(agent, userId) != null || parentScopeKbIds != null) {
-            if (resolvedKbIds == null || resolvedKbIds.isEmpty()) return null;
+            if (resolvedKbIds == null || resolvedKbIds.isEmpty()){ return null; }
             // 内置范围含官方手册库（平台全局行、tenant_id=default），文档行同样带 default 租户；
             // 非 default 租户的请求线程里租户闸会把它滤掉，导致手册块从范围里静默消失。
             // 此处 kbIds 已由 builtinScopeKbIds 收口（默认库+手册库）或由父轮墙给定，
@@ -181,12 +181,12 @@ public class RetrievalScopeService {
             return com.wenqu.ai.util.TenantContext.asPlatform(
                     () -> knowledgeBaseService.docIdsOf(resolvedKbIds));
         }
-        if (!walled) return null;
+        if (!walled){ return null; }
         Set<String> byKb = null;
         String kbIds = agent.getKnowledgeBaseIds();
         if (kbIds != null && !kbIds.isBlank()) {
             Set<String> ids = KnowledgeBaseService.splitIds(kbIds);
-            if (!ids.isEmpty()) byKb = knowledgeBaseService.docIdsOf(ids);
+            if (!ids.isEmpty()){ byKb = knowledgeBaseService.docIdsOf(ids); }
         }
         Set<String> fine = null;
         String scope = agent.getKnowledgeScope();

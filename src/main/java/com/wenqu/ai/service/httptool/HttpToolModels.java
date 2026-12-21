@@ -93,7 +93,7 @@ public final class HttpToolModels {
 
     /** 工具集名/操作名共用的清洗：对话工具名只允许 [a-zA-Z0-9_-]（与 OpenAI 侧约定同口径） */
     public static String sanitizeNamePart(String raw) {
-        if (raw == null) return "";
+        if (raw == null){ return ""; }
         StringBuilder sb = new StringBuilder(raw.length());
         for (char c : raw.toCharArray()) {
             if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
@@ -103,8 +103,8 @@ public final class HttpToolModels {
             }
         }
         String s = sb.toString();
-        while (s.startsWith("_")) s = s.substring(1);
-        while (s.endsWith("_")) s = s.substring(0, s.length() - 1);
+        while (s.startsWith("_")){ s = s.substring(1); }
+        while (s.endsWith("_")){ s = s.substring(0, s.length() - 1); }
         return s;
     }
 
@@ -112,11 +112,11 @@ public final class HttpToolModels {
     public static String toolName(String setName, String operationId, int fallbackIndex) {
         String s = sanitizeNamePart(setName);
         String o = sanitizeNamePart(operationId);
-        if (o.isEmpty()) o = "op" + Math.max(1, fallbackIndex);
-        if (s.isEmpty()) s = "api";
+        if (o.isEmpty()){ o = "op" + Math.max(1, fallbackIndex); }
+        if (s.isEmpty()){ s = "api"; }
         String name = (s + "_" + o);
-        if (name.length() > 64) name = name.substring(0, 64);
-        if (name.startsWith("wen_qu")) name = "api_" + name;
+        if (name.length() > 64){ name = name.substring(0, 64); }
+        if (name.startsWith("wen_qu")){ name = "api_" + name; }
         return name;
     }
 
@@ -127,10 +127,10 @@ public final class HttpToolModels {
      * 空/NULL 入参 = 显式清空配置（返回 null）。校验 fail-loud：坏配置保存成功只会变成运行期静默不挂。
      */
     public static String normalizeFromSave(Object raw, String existingJson, ConfigCrypto cf) {
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         // 兼容两种入口形态：网页保存传数组；市场模板安装走快照 JSON（httpTools 是嵌套字符串）
         if (raw instanceof String s) {
-            if (s.isBlank()) return null;
+            if (s.isBlank()){ return null; }
             try {
                 raw = JSON.parse(s);
             } catch (Exception e) {
@@ -140,7 +140,7 @@ public final class HttpToolModels {
         if (!(raw instanceof List<?> list)) {
             throw new BizException("httpTools 须为工具集数组");
         }
-        if (list.isEmpty()) return null;
+        if (list.isEmpty()){ return null; }
         if (list.size() > MAX_TOOLSETS) {
             throw new BizException("HTTP 工具集最多 " + MAX_TOOLSETS + " 个");
         }
@@ -183,16 +183,16 @@ public final class HttpToolModels {
                                            Set<String> setNames, Set<String> toolNames, ConfigCrypto cf) {
         JSONObject t = new JSONObject((Map<String, Object>) m);
         String name = sanitizeNamePart(t.getString("name"));
-        if (name.isEmpty()) throw new BizException("HTTP 工具集名称不能为空（字母/数字/_/-）");
-        if (name.length() > 40) name = name.substring(0, 40);
-        if (!setNames.add(name)) throw new BizException("HTTP 工具集名称重复：" + name);
+        if (name.isEmpty()){ throw new BizException("HTTP 工具集名称不能为空（字母/数字/_/-）"); }
+        if (name.length() > 40){ name = name.substring(0, 40); }
+        if (!setNames.add(name)){ throw new BizException("HTTP 工具集名称重复：" + name); }
         String baseUrl = t.getString("baseUrl") == null ? "" : t.getString("baseUrl").trim();
         if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
             throw new BizException("工具集「" + name + "」的接口地址须以 http(s):// 开头");
         }
-        if (baseUrl.length() > 512) throw new BizException("工具集「" + name + "」的接口地址过长");
+        if (baseUrl.length() > 512){ throw new BizException("工具集「" + name + "」的接口地址过长"); }
         String id = t.getString("id");
-        if (id == null || id.isBlank()) id = UUID.randomUUID().toString().replace("-", "");
+        if (id == null || id.isBlank()){ id = UUID.randomUUID().toString().replace("-", ""); }
 
         JSONObject auth = t.getJSONObject("auth");
         JSONObject authOut = new JSONObject();
@@ -209,7 +209,7 @@ public final class HttpToolModels {
             authOut.put("value", prev);
             authOut.put("hasValue", prev != null && !prev.isBlank());
         } else {
-            if (value.length() > 4096) throw new BizException("工具集「" + name + "」的鉴权凭据过长");
+            if (value.length() > 4096){ throw new BizException("工具集「" + name + "」的鉴权凭据过长"); }
             authOut.put("value", cf.encrypt(value));
             authOut.put("hasValue", true);
         }
@@ -236,7 +236,7 @@ public final class HttpToolModels {
         outSet.put("name", name);
         outSet.put("baseUrl", baseUrl);
         Integer timeout = toInt(t.get("timeoutMs"));
-        if (timeout == null || timeout < TIMEOUT_MIN_MS || timeout > TIMEOUT_MAX_MS) timeout = TIMEOUT_DEFAULT_MS;
+        if (timeout == null || timeout < TIMEOUT_MIN_MS || timeout > TIMEOUT_MAX_MS){ timeout = TIMEOUT_DEFAULT_MS; }
         outSet.put("timeoutMs", timeout);
         Object enabled = t.get("enabled");
         outSet.put("enabled", !(enabled instanceof Boolean b) || b);
@@ -253,8 +253,8 @@ public final class HttpToolModels {
             throw new BizException("操作方法不支持：" + method + "（允许 GET/POST/PUT/PATCH/DELETE/HEAD）");
         }
         String path = op.getString("path") == null ? "" : op.getString("path").trim();
-        if (!path.startsWith("/")) throw new BizException("操作路径须以 / 开头：" + path);
-        if (path.length() > 512) throw new BizException("操作路径过长");
+        if (!path.startsWith("/")){ throw new BizException("操作路径须以 / 开头：" + path); }
+        if (path.length() > 512){ throw new BizException("操作路径过长"); }
         String tool = toolName(setName,
                 op.getString("operationId") == null ? path : op.getString("operationId"), index + 1);
         if (!toolNames.add(tool)) {
@@ -270,11 +270,11 @@ public final class HttpToolModels {
         List<Map<String, Object>> params = new ArrayList<>();
         if (rawParams instanceof List<?> pl) {
             for (Object p : pl) {
-                if (!(p instanceof Map<?, ?> pm)) continue;
+                if (!(p instanceof Map<?, ?> pm)){ continue; }
                 String in = String.valueOf(pm.get("in"));
-                if (!in.equals("path") && !in.equals("query") && !in.equals("header")) continue;
+                if (!in.equals("path") && !in.equals("query") && !in.equals("header")){ continue; }
                 String pn = pm.get("name") == null ? "" : String.valueOf(pm.get("name"));
-                if (pn.isBlank() || "body".equals(pn)) continue;
+                if (pn.isBlank() || "body".equals(pn)){ continue; }
                 params.add(Map.of("name", pn, "in", in,
                         "required", Boolean.TRUE.equals(pm.get("required"))));
             }
@@ -294,7 +294,7 @@ public final class HttpToolModels {
      * 保存期已经校验过，这里的容错只兜「外部改库/旧版本格式」。
      */
     public static List<HttpToolset> parseStored(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             List<HttpToolset> out = new ArrayList<>();
             for (HttpToolset t : JSON.parseArray(json, HttpToolset.class)) {
@@ -310,13 +310,13 @@ public final class HttpToolModels {
 
     /** 回显脱敏：value 清空、只留 hasValue；解析失败返回 null（宁可不回显，不回显密文） */
     public static String mask(String json) {
-        if (json == null || json.isBlank()) return json;
+        if (json == null || json.isBlank()){ return json; }
         try {
             JSONArray arr = JSON.parseArray(json);
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject t = arr.getJSONObject(i);
                 JSONObject auth = t == null ? null : t.getJSONObject("auth");
-                if (auth == null) continue;
+                if (auth == null){ continue; }
                 String v = auth.getString("value");
                 auth.put("hasValue", v != null && !v.isBlank());
                 auth.put("value", "");
@@ -331,17 +331,17 @@ public final class HttpToolModels {
     public static Set<String> opNames(String json) {
         List<HttpToolset> sets = parseStored(json);
         Set<String> out = new HashSet<>();
-        if (sets == null) return out;
+        if (sets == null){ return out; }
         for (HttpToolset t : sets) {
             for (HttpOp op : t.getOps()) {
-                if (op.getName() != null) out.add(op.getName());
+                if (op.getName() != null){ out.add(op.getName()); }
             }
         }
         return out;
     }
 
     private static Integer toInt(Object v) {
-        if (v instanceof Number n) return n.intValue();
+        if (v instanceof Number n){ return n.intValue(); }
         try {
             return v == null ? null : Integer.valueOf(String.valueOf(v).trim());
         } catch (NumberFormatException e) {

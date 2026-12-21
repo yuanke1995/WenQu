@@ -120,16 +120,16 @@ public class DynamicOpenAiChatModel implements ChatModel {
             return delegate.stream(rewritten)
                     .doOnEach(signal -> {
                         // 归属只能从上 ContextView 取（ThreadLocal 在 netty 线程不可见）
-                        if (holder[0] == null) holder[0] = UsageAttr.resolve(signal.getContextView());
-                        if (!signal.isOnNext()) return;
+                        if (holder[0] == null){ holder[0] = UsageAttr.resolve(signal.getContextView()); }
+                        if (!signal.isOnNext()){ return; }
                         ChatResponse r = signal.get();
-                        if (r == null) return;
+                        if (r == null){ return; }
                         if (r.getResult() != null && r.getResult().getOutput() != null
                                 && r.getResult().getOutput().getText() != null) {
                             received.append(r.getResult().getOutput().getText());
                             gotOutput[0] = true;
                         }
-                        if (r.getMetadata() == null) return;
+                        if (r.getMetadata() == null){ return; }
                         acc.accept(r.getMetadata().getId(), r.getMetadata().getUsage());
                     })
                     .doOnError(err -> {
@@ -139,7 +139,7 @@ public class DynamicOpenAiChatModel implements ChatModel {
                     })
                     .doOnComplete(() -> {
                         // 正常收尾 = 该供应商可用，清除可能残留的额度标记
-                        if (gotOutput[0]) quotaService.markRecovered(route.providerId());
+                        if (gotOutput[0]){ quotaService.markRecovered(route.providerId()); }
                     })
                     .doFinally(sig -> {
                         try {
@@ -211,7 +211,7 @@ public class DynamicOpenAiChatModel implements ChatModel {
         String last = null;
         int depth = 0;
         while (cur != null && depth++ < 12) {
-            if (cur.getMessage() != null && !cur.getMessage().isBlank()) last = cur.getMessage();
+            if (cur.getMessage() != null && !cur.getMessage().isBlank()){ last = cur.getMessage(); }
             cur = cur.getCause() == cur ? null : cur.getCause();
         }
         return last;
@@ -274,7 +274,7 @@ public class DynamicOpenAiChatModel implements ChatModel {
         }
         com.wenqu.ai.model.ModelInfo mi = registry.modelInfoOf(modelRef);
         Integer max = mi == null ? null : mi.getMaxOutput();
-        if (max == null || max <= 0) return prompt;
+        if (max == null || max <= 0){ return prompt; }
         OpenAiChatOptions copy = OpenAiChatOptions.fromOptions(o);
         copy.setMaxTokens(max);
         return new Prompt(prompt.getInstructions(), copy);

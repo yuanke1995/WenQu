@@ -41,15 +41,15 @@ public class AgentBindingBackfill implements ApplicationRunner {
             List<Agent> agents = TenantContext.asPlatform(() -> agentMapper.selectList(null));
             int filled = 0;
             for (Agent a : agents) {
-                if (a == null || a.getId() == null) continue;
+                if (a == null || a.getId() == null){ continue; }
                 Long exists = TenantContext.asPlatform(
                         () -> bindingMapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<AgentBinding>()
                                 .eq(AgentBinding::getAgentId, a.getId())));
-                if (exists != null && exists > 0) continue;
+                if (exists != null && exists > 0){ continue; }
                 List<AgentBinding> rows = AgentBindingCodec.fromAgent(a);
-                if (rows.isEmpty()) continue;
+                if (rows.isEmpty()){ continue; }
                 TenantContext.asPlatform(() -> {
-                    for (AgentBinding b : rows) bindingMapper.insert(b);
+                    for (AgentBinding b : rows){ bindingMapper.insert(b); }
                     return null;
                 });
                 filled++;

@@ -164,7 +164,9 @@ public class ToolStubRenderer {
             function _free() {
               _active -= 1;
               const next = _queue.shift();
-              if (next) next();
+              if (next){
+                  next();
+                  }
             }
 
             async function _post(tool, args) {
@@ -229,7 +231,7 @@ public class ToolStubRenderer {
         }
         out.append("module.exports = { callTool, callsUsed");
         for (String n : defined) {
-            if ("callTool".equals(n) || "callsUsed".equals(n)) continue;
+            if ("callTool".equals(n) || "callsUsed".equals(n)){ continue; }
             out.append(", ").append(n);
         }
         out.append(" };\n");
@@ -243,9 +245,9 @@ public class ToolStubRenderer {
      * <p>必填项只写进注释：漏传交给工具自己报（与 Python 那份同一个理由）。
      */
     private void appendJsFunction(StringBuilder out, RunCodeBridge.Spec s, Set<String> defined) {
-        if (s == null || s.name() == null || s.name().isBlank()) return;
+        if (s == null || s.name() == null || s.name().isBlank()){ return; }
         String fn = jsIdent(s.name());
-        if (JS_RESERVED.contains(fn)) fn = fn + "_";
+        if (JS_RESERVED.contains(fn)){ fn = fn + "_"; }
         if (!defined.add(fn)) {
             out.append("// 跳过 ").append(s.name()).append("：与已导出的函数同名，请用 callTool(\"")
                     .append(s.name()).append("\", { ... })\n\n");
@@ -260,7 +262,7 @@ public class ToolStubRenderer {
 
     /** JS 标识符（数字不能作为首字符，其余与 Python 同规矩） */
     static String jsIdent(String name) {
-        if (name == null || name.isBlank()) return "_";
+        if (name == null || name.isBlank()){ return "_"; }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
@@ -321,9 +323,9 @@ public class ToolStubRenderer {
 
         /** 认不出按 Python（默认语言），不猜第二种 */
         public static Lang of(String v) {
-            if (v == null) return PYTHON;
+            if (v == null){ return PYTHON; }
             String t = v.trim().toLowerCase(java.util.Locale.ROOT);
-            if (t.startsWith("js") || t.startsWith("node") || t.startsWith("javascript")) return JAVASCRIPT;
+            if (t.startsWith("js") || t.startsWith("node") || t.startsWith("javascript")){ return JAVASCRIPT; }
             return PYTHON;
         }
     }
@@ -362,11 +364,11 @@ public class ToolStubRenderer {
      * 失败信息始终是工具那一层的话，模型不会只看到"脚本没输出"。
      */
     private void appendToolFunction(StringBuilder out, RunCodeBridge.Spec s, Set<String> defined) {
-        if (s == null || s.name() == null || s.name().isBlank()) return;
+        if (s == null || s.name() == null || s.name().isBlank()){ return; }
         // 形参名 → 工具真实键名（关键字参数改名，其余一一对应）
         Map<String, String> localToKey = new java.util.LinkedHashMap<>();
         for (String p : s.params()) {
-            if (p == null || p.isBlank()) continue;
+            if (p == null || p.isBlank()){ continue; }
             String local = pyIdent(p) + (PY_KEYWORDS.contains(p) ? "_" : "");
             if (!local.equals(pyIdent(local))) {
                 out.append("# 跳过 ").append(s.name())
@@ -379,7 +381,7 @@ public class ToolStubRenderer {
         }
         List<String> required = s.required() == null ? List.of() : s.required();
         String fn = pyIdent(s.name());
-        if (PY_KEYWORDS.contains(fn)) fn = fn + "_";
+        if (PY_KEYWORDS.contains(fn)){ fn = fn + "_"; }
         if (!defined.add(fn)) {
             out.append("# 跳过 ").append(s.name()).append("：与已生成的函数同名，请用 call_tool(\"")
                     .append(s.name()).append("\", ...)\n\n");
@@ -399,7 +401,7 @@ public class ToolStubRenderer {
         });
         StringBuilder sig = new StringBuilder();
         for (int i = 0; i < locals.size(); i++) {
-            if (i > 0) sig.append(", ");
+            if (i > 0){ sig.append(", "); }
             // 全部可选（见本方法注释）：漏传必填项交给工具自己报，报错才有"缺哪个参数"这句话
             sig.append(locals.get(i)).append("=None");
         }
@@ -420,21 +422,21 @@ public class ToolStubRenderer {
     /** 参数说明写进 docstring：必填的标出来（签名里都可选，但工具会自己校验，模型得知道该传哪些） */
     private static String paramDoc(RunCodeBridge.Spec s, List<String> required) {
         Map<String, String> docs = s.docs() == null ? Map.of() : s.docs();
-        if (s.params() == null || s.params().isEmpty()) return "无需入参";
+        if (s.params() == null || s.params().isEmpty()){ return "无需入参"; }
         StringBuilder sb = new StringBuilder("入参 ");
         for (int i = 0; i < s.params().size(); i++) {
             String p = s.params().get(i);
-            if (i > 0) sb.append("、");
+            if (i > 0){ sb.append("、"); }
             sb.append(p).append(required != null && required.contains(p) ? "(必填)" : "");
             String d = docs.get(p);
-            if (d != null && !d.isBlank()) sb.append('(').append(doc(truncate(d, 60))).append(')');
+            if (d != null && !d.isBlank()){ sb.append('(').append(doc(truncate(d, 60))).append(')'); }
         }
         return sb.toString();
     }
 
     /** Python 标识符化：不合规矩的字符换成下划线（工具名里出现 '-' 或点分时才用得到） */
     static String pyIdent(String name) {
-        if (name == null || name.isBlank()) return "_";
+        if (name == null || name.isBlank()){ return "_"; }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
@@ -452,7 +454,7 @@ public class ToolStubRenderer {
 
     /** 折进一行并去掉引号：docstring 里留着换行或引号会让整个模块语法错，而那看起来像网络问题 */
     private static String doc(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.replace("\\", "\\\\").replace("'''", "'").replace("'", "").replace("\"", "'")
                 .replaceAll("\\s+", " ").trim();
     }

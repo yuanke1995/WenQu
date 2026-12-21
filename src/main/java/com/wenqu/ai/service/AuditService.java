@@ -87,7 +87,7 @@ public class AuditService {
         try {
             seq = mapper.maxSeqOfReplica(coord.replicaId());
             headHash = mapper.tailHash(coord.replicaId());
-            if (headHash == null || headHash.isBlank()) headHash = GENESIS;
+            if (headHash == null || headHash.isBlank()){ headHash = GENESIS; }
         } catch (Exception e) {
             seq = 0;
             headHash = GENESIS;
@@ -148,9 +148,9 @@ public class AuditService {
         while (m.find()) {
             String key = m.group(1);
             int argIndex = countPlaceholders(pattern.substring(0, m.start()));
-            if (argIndex >= safe.length) break;
+            if (argIndex >= safe.length){ break; }
             detail.put(key, safe[argIndex]);
-            if (firstKeyStart < 0) firstKeyStart = m.start();
+            if (firstKeyStart < 0){ firstKeyStart = m.start(); }
         }
         // 动作名：第一个带名键之前的那段（其中的 {} 已按实参渲染，如 "{}技能" → "停用技能"）
         String actionPart = firstKeyStart < 0 ? rendered : rendered.substring(0, Math.max(0, actionCut(rendered)));
@@ -158,7 +158,7 @@ public class AuditService {
         if (action.startsWith(AUDIT_PREFIX)) {
             action = action.substring(AUDIT_PREFIX.length()).trim();
         }
-        if (action.isEmpty()) action = "未命名动作";
+        if (action.isEmpty()){ action = "未命名动作"; }
 
         AuditEvent row = new AuditEvent();
         // 时间戳先截到毫秒再入队：链里的 ts 参与哈希，而列是 DATETIME(3)、MySQL 存时四舍五入、
@@ -187,7 +187,7 @@ public class AuditService {
         if (request != null) {
             row.setActorIp(clientIp(request));
             Object session = request.getAttribute("wenqu.auditSessionId");
-            if (session != null) row.setSessionId(String.valueOf(session));
+            if (session != null){ row.setSessionId(String.valueOf(session)); }
         }
         applyTarget(row, detail);
         logLine(level, rendered);
@@ -203,7 +203,7 @@ public class AuditService {
 
     /** 与 SLF4J 同形的 {@code {}} 逐位替换（多给的实参忽略，少给的原样留着） */
     private static String render(String pattern, Object[] args) {
-        if (pattern == null) return "";
+        if (pattern == null){ return ""; }
         StringBuilder sb = new StringBuilder(pattern.length() + 32);
         int argIndex = 0;
         for (int i = 0; i < pattern.length(); i++) {
@@ -240,8 +240,8 @@ public class AuditService {
     }
 
     private void logLine(String level, String rendered) {
-        if ("warn".equals(level)) log.warn(rendered);
-        else log.info(rendered);
+        if ("warn".equals(level)){ log.warn(rendered); }
+        else { log.info(rendered); }
     }
 
     /** 常见对象键归一化到 target_type/target_id 列，便于按对象查（其余留在 detail） */
@@ -277,8 +277,8 @@ public class AuditService {
     private void log(String level, String action, Map<String, Object> detail) {
         StringBuilder sb = new StringBuilder("[AUDIT] ").append(action);
         detail.forEach((k, v) -> sb.append(' ').append(k).append('=').append(v));
-        if ("warn".equals(level)) log.warn(sb.toString());
-        else log.info(sb.toString());
+        if ("warn".equals(level)){ log.warn(sb.toString()); }
+        else { log.info(sb.toString()); }
     }
 
     // ==================== 写线程 ====================
@@ -287,7 +287,7 @@ public class AuditService {
         while (running) {
             try {
                 AuditEvent first = queue.poll(500, TimeUnit.MILLISECONDS);
-                if (first == null) continue;
+                if (first == null){ continue; }
                 List<AuditEvent> batch = new ArrayList<>(BATCH_SIZE);
                 batch.add(first);
                 queue.drainTo(batch, BATCH_SIZE - 1);
@@ -304,7 +304,7 @@ public class AuditService {
     private void drainOnce(boolean flushAll) {
         List<AuditEvent> rest = new ArrayList<>();
         queue.drainTo(rest);
-        if (!rest.isEmpty()) persist(rest);
+        if (!rest.isEmpty()){ persist(rest); }
     }
 
     private synchronized void persist(List<AuditEvent> batch) {
@@ -357,7 +357,7 @@ public class AuditService {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder(64);
-            for (byte b : d) hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            for (byte b : d){ hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16)); }
             return hex.toString();
         } catch (Exception e) {
             return "HASH_ERROR";
@@ -425,13 +425,13 @@ public class AuditService {
         while (page <= 500) {   // 上限 10 万行：合规导出要的是可预期，不是把库拖去 OOM
             List<Map<String, Object>> rows = mapper.query(from, to, actor, null, action, blankToNull(keyword),
                     t, (page - 1) * 200, 200);
-            if (rows.isEmpty()) break;
+            if (rows.isEmpty()){ break; }
             for (Map<String, Object> r : rows) {
                 StringBuilder line = new StringBuilder(256);
                 String[] keys = {"ts", "level", "action", "actor_uid", "actor_ip", "target_type",
                         "target_id", "session_id", "replica", "seq", "tenantId", "detail"};
                 for (int i = 0; i < keys.length; i++) {
-                    if (i > 0) line.append(',');
+                    if (i > 0){ line.append(','); }
                     line.append(csv(r.get(keys[i])));
                 }
                 w.write(line.toString());
@@ -439,7 +439,7 @@ public class AuditService {
                 written++;
             }
             w.flush();
-            if (rows.size() < 200) break;
+            if (rows.size() < 200){ break; }
             page++;
         }
         return written;
@@ -474,7 +474,7 @@ public class AuditService {
             long scanned = 0;
             while (true) {
                 List<AuditEvent> rows = mapper.chainAfter(replica, after, Math.min(2000, limit));
-                if (rows.isEmpty()) break;
+                if (rows.isEmpty()){ break; }
                 for (AuditEvent row : rows) {
                     scanned++;
                     String tenant = row.getTenantId() == null ? "" : row.getTenantId();
@@ -493,7 +493,7 @@ public class AuditService {
                     prev = row.getRowHash();
                     after = row.getSeq();
                 }
-                if (rows.size() < 2000 || scanned >= limit) break;
+                if (rows.size() < 2000 || scanned >= limit){ break; }
             }
         }
         return problems;
@@ -503,14 +503,14 @@ public class AuditService {
     public int purgeExpired() {
         // 保留期是平台常量（ConfigDefaults.CLEANUP_AUDIT_RETENTION_DAYS），≤0 时不清理（永久保留）
         int days = ConfigDefaults.CLEANUP_AUDIT_RETENTION_DAYS;
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         LocalDateTime cutoff = LocalDateTime.now().minusDays(days);
         int total = 0;
         while (true) {
             int n = mapper.purgeBefore(cutoff, 5000);
             total += n;
-            if (n < 5000) break;
-            if (total > 5_000_000) break;   // 单次上限：真清不完说明留存期设得过短，交下次调度继续
+            if (n < 5000){ break; }
+            if (total > 5_000_000){ break; }// 单次上限：真清不完说明留存期设得过短，交下次调度继续// 单次上限：真清不完说明留存期设得过短，交下次调度继续
         }
         if (total > 0) {
             log.info("[AUDIT] 留存清理：删除 {} 条早于 {} 的审计事件（保留期 {} 天）", total, cutoff, days);
@@ -543,7 +543,7 @@ public class AuditService {
     }
 
     private static String csv(Object v) {
-        if (v == null) return "";
+        if (v == null){ return ""; }
         String s = String.valueOf(v);
         boolean needQuote = s.indexOf(',') >= 0 || s.indexOf('"') >= 0 || s.indexOf('\n') >= 0;
         return needQuote ? '"' + s.replace("\"", "\"\"") + '"' : s;

@@ -61,7 +61,7 @@ public class SessionMaintenanceService {
      * @return 删除的会话数
      */
     public int deleteSessionsOfVisitor(String userId, String agentId) {
-        if (agentId == null || agentId.isBlank()) return 0;
+        if (agentId == null || agentId.isBlank()){ return 0; }
         final String uid = SessionUsers.require(userId);
         LambdaQueryWrapper<Session> q = new LambdaQueryWrapper<>();
         q.select(Session::getId)
@@ -152,7 +152,7 @@ public class SessionMaintenanceService {
      */
     public Map<String, Object> purgeExpired(int retentionDays) {
         Map<String, Object> stat = new HashMap<>();
-        if (retentionDays <= 0) return stat;
+        if (retentionDays <= 0){ return stat; }
         LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
         try {
             stat.put("sessions", sessionMapper.purgeDeletedOlderThan(cutoff));
@@ -205,16 +205,16 @@ public class SessionMaintenanceService {
      * @return 回收的会话数
      */
     public int purgeStaleVisitorSessions(int idleDays) {
-        if (idleDays <= 0) return 0;
+        if (idleDays <= 0){ return 0; }
         LocalDateTime cutoff = LocalDateTime.now().minusDays(idleDays);
         int total = 0;
         for (int round = 0; round < VISITOR_SWEEP_ROUNDS; round++) {
             List<String> ids = nextVisitorBatch(cutoff);
-            if (ids.isEmpty()) break;
-            if (!softDeleteBatch(ids)) break;
+            if (ids.isEmpty()){ break; }
+            if (!softDeleteBatch(ids)){ break; }
             clearCache(ids);
             total += ids.size();
-            if (ids.size() < VISITOR_SWEEP_BATCH) break;
+            if (ids.size() < VISITOR_SWEEP_BATCH){ break; }
         }
         if (total > 0) {
             log.info("[CLEANUP] 游客会话闲置回收 {} 段（闲置超过 {} 天，截止 {}）", total, idleDays, cutoff);

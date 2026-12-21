@@ -74,7 +74,7 @@ public class AgentxChatPrologue {
         com.wenqu.ai.agentx.team.TeamMemberLiveFeed feed = memberLiveFeed.get();
         boolean live = feed != null && cmd.getSessionId() != null && !cmd.getSessionId().isBlank()
                 && (Boolean.TRUE.equals(isTeamMemberSession.apply(cmd)) || cmd.getSubagentDepth() > 0);
-        if (!live) return channel;
+        if (!live){ return channel; }
         // 幂等：唤醒/分支那两处可能已经开过台（含更早的积压帧），这里只是确保有
         feed.open(cmd.getSessionId());
         return new com.wenqu.ai.agentx.team.TeamMemberLiveChannel(channel, feed, cmd.getSessionId());

@@ -72,15 +72,15 @@ public class GoalRoundSettler {
     public void settle(Host host, String sessionId, String userId, String turnId, long machineMs,
                        int toolCalls, RunChannel channel, String answer, boolean healthy,
                        boolean stopped, String failure) {
-        if (turnId == null || turnId.isBlank()) return;
+        if (turnId == null || turnId.isBlank()){ return; }
         GoalRound round = roundMapper.byTurnId(turnId);
         if (round == null) {
             // 用户自己的轮：只处理「让位后自动接上」，不碰目标轮次。
-            if (!GoalTexts.isGoalTurn(turnId)) host.onUserTurnEnd(sessionId, userId, turnId);
+            if (!GoalTexts.isGoalTurn(turnId)){ host.onUserTurnEnd(sessionId, userId, turnId); }
             return;
         }
         Goal goal = host.get(round.getGoalId());
-        if (goal == null) return;
+        if (goal == null){ return; }
         synchronized (host.lockFor(goal.getId())) {
             settleLocked(host, sessionId, turnId, machineMs, toolCalls, channel, answer,
                     healthy, stopped, failure, goal);
@@ -93,9 +93,9 @@ public class GoalRoundSettler {
                               String failure, Goal goal) {
         goal = reload(goal.getId());
         GoalRound round = roundMapper.byTurnId(turnId);
-        if (round == null || !GoalRound.RUNNING.equals(round.getStatus())) return;
+        if (round == null || !GoalRound.RUNNING.equals(round.getStatus())){ return; }
         // fencing：租约被新实例接管后，旧实例迟到的回调不能把状态写回去。
-        if (isStaleOwner(round, goal)) return;
+        if (isStaleOwner(round, goal)){ return; }
         // 用户删除/预算终止/核验完成之后，迟到的轮终回调不得把终态覆盖回去。
         if (GoalService.TERMINAL.contains(goal.getStatus())) {
             closeRound(round, LocalDateTime.now(), null);
@@ -135,7 +135,7 @@ public class GoalRoundSettler {
         GoalProposal proposal = proposalOf(goal, round, c, answer);
         if (proposal != null && proposal.isBlocked()) {
             roundMapper.updateById(round);
-            if (proposal.getRemaining() != null) c.getGaps().addAll(proposal.getRemaining());
+            if (proposal.getRemaining() != null){ c.getGaps().addAll(proposal.getRemaining()); }
             goal.setContinuationJson(c.toJson());
             terminalWriter.pauseBlocked(goal, proposal.getBlockedReason(), channel, host.fx());
             return;
@@ -150,8 +150,8 @@ public class GoalRoundSettler {
 
     /** 旧实例迟到的回调：轮次行的租约主已换人。 */
     private static boolean isStaleOwner(GoalRound round, Goal goal) {
-        if (round.getLeaseOwner() == null || goal.getLeaseOwner() == null) return false;
-        if (round.getLeaseOwner().equals(goal.getLeaseOwner())) return false;
+        if (round.getLeaseOwner() == null || goal.getLeaseOwner() == null){ return false; }
+        if (round.getLeaseOwner().equals(goal.getLeaseOwner())){ return false; }
         log.warn("[GOAL] 忽略过期执行者的轮终回调: goal={} roundOwner={} currentOwner={}",
                 goal.getId(), round.getLeaseOwner(), goal.getLeaseOwner());
         return true;
@@ -181,7 +181,7 @@ public class GoalRoundSettler {
     private void closeRound(GoalRound round, LocalDateTime at, String summary) {
         round.setStatus(GoalRound.SETTLED);
         round.setEndedAt(at);
-        if (summary != null) round.setSummary(summary);
+        if (summary != null){ round.setSummary(summary); }
         roundMapper.updateById(round);
     }
 
@@ -201,13 +201,13 @@ public class GoalRoundSettler {
         round.setUsedMs(ms);
         round.setUsedToolCalls(tools);
         round.setSummary(GoalTexts.clip(answer, MAX_SUMMARY_CHARS));
-        if (!healthy) round.setErrorClass(GoalErrorClass.of(failure).name());
+        if (!healthy){ round.setErrorClass(GoalErrorClass.of(failure).name()); }
         goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
         goal.setUsedMs(GoalTexts.nz(goal.getUsedMs()) + ms);
         goal.setUsedToolCalls((int) GoalTexts.nz(goal.getUsedToolCalls()) + tools);
         goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + tokens);
         goal.setLastTurnId(turnId);
-        if (goal.getFirstTurnId() == null) goal.setFirstTurnId(turnId);
+        if (goal.getFirstTurnId() == null){ goal.setFirstTurnId(turnId); }
     }
 
     /** 用户叫停：轮次收尾、目标转暂停（ACTIVE 才动，已被用户改过的状态不覆盖）。 */
@@ -233,7 +233,7 @@ public class GoalRoundSettler {
      */
     private GoalProposal proposalOf(Goal goal, GoalRound round, GoalContinuation c, String answer) {
         GoalProposal proposal = GoalProposal.fromJson(round.getProposalJson());
-        if (proposal != null) return proposal;
+        if (proposal != null){ return proposal; }
         String blocked = GoalTexts.declaresBlocked(answer);
         if (blocked != null) {
             GoalProposal p = new GoalProposal();
@@ -241,7 +241,7 @@ public class GoalRoundSettler {
             p.setBlockedReason(blocked);
             return p;
         }
-        if (!GoalTexts.declaresDone(answer)) return null;
+        if (!GoalTexts.declaresDone(answer)){ return null; }
         GoalProposal p = new GoalProposal();
         p.setSummary(GoalTexts.stripMarkers(answer));
         collectArtifacts(goal, c);
@@ -272,7 +272,7 @@ public class GoalRoundSettler {
         GoalContinuation c = GoalTexts.continuationOf(goal);
         c.getGaps().clear();
         c.getGaps().addAll(verdict.gaps());
-        if (proposal.getRemaining() != null) c.getGaps().addAll(proposal.getRemaining());
+        if (proposal.getRemaining() != null){ c.getGaps().addAll(proposal.getRemaining()); }
         c.setForceReplan(false);
         c.setCompletionCheck(false);
         c.setCompletionCheckCount(0);
@@ -315,7 +315,7 @@ public class GoalRoundSettler {
         // 与搬迁前同一形状的 if / else-if：完成检查轮收尾后若判为「未完成」，直接进补缺口，
         // 不再评估「交付未提交」那一支（那是另一条触发路径，不能叠加）。
         if (c.isCompletionCheck()) {
-            if (afterCompletionCheck(host, goal, c, now, channel)) return;
+            if (afterCompletionCheck(host, goal, c, now, channel)){ return; }
         } else if (scheduleCompletionCheck(host, goal, c, now, newArtifacts, answer, channel)) {
             return;
         }
@@ -424,7 +424,7 @@ public class GoalRoundSettler {
         String after = GoalTexts.progressHash(c);
         c.setProgressHash(after);
         boolean changed = before == null || !before.equals(after);
-        if (artifactsAdded > 0) changed = true;
+        if (artifactsAdded > 0){ changed = true; }
         return changed;
     }
 
@@ -433,7 +433,7 @@ public class GoalRoundSettler {
             var artifacts = artifactService.listBySession(goal.getUserId(), goal.getSessionId(),
                     goal.getStartedAt());
             for (var a : artifacts) {
-                if (a.getFilename() != null) c.getArtifacts().add(a.getFilename());
+                if (a.getFilename() != null){ c.getArtifacts().add(a.getFilename()); }
             }
             c.normalized();
         } catch (Exception e) {
@@ -450,7 +450,7 @@ public class GoalRoundSettler {
 
     private Goal reload(String goalId) {
         Goal fresh = GoalTexts.normalize(goalMapper.selectById(goalId));
-        if (fresh == null) throw new IllegalArgumentException("目标不存在");
+        if (fresh == null){ throw new IllegalArgumentException("目标不存在"); }
         return fresh;
     }
 

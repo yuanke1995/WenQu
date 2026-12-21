@@ -50,7 +50,7 @@ public class WorkflowApiWebService {
     }
 
     private WorkflowApiRunVo publicView(WorkflowRun run) {
-        if (run == null) return null;
+        if (run == null){ return null; }
         return new WorkflowApiRunVo(
                 run.getId(),
                 run.getWorkflowId(),
@@ -67,7 +67,7 @@ public class WorkflowApiWebService {
     }
 
     private Object asJson(String raw, boolean array) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         try {
             return array ? com.alibaba.fastjson2.JSON.parseArray(raw) : com.alibaba.fastjson2.JSON.parse(raw);
         } catch (RuntimeException e) {

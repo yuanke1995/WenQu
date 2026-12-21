@@ -51,7 +51,7 @@ public class TenantService {
 
     /** 默认租户永远在：单租户部署也占这一行，行为与加列前一致（谓词恒为 tenant_id='default'） */
     public void ensureDefault() {
-        if (tenantMapper.selectById(TenantContext.DEFAULT_TENANT) != null) return;
+        if (tenantMapper.selectById(TenantContext.DEFAULT_TENANT) != null){ return; }
         Tenant t = new Tenant();
         t.setId(TenantContext.DEFAULT_TENANT);
         t.setName("默认租户");
@@ -72,8 +72,8 @@ public class TenantService {
         if (!ID.matcher(tid).matches()) {
             throw new BizException("租户标识要用 2-32 位小写字母、数字、- 或 _（它直接作为数据归属的标识）");
         }
-        if (tenantMapper.selectById(tid) != null) throw new BizException("租户「" + tid + "」已存在");
-        if (name == null || name.isBlank()) throw new BizException("要给租户起个显示名");
+        if (tenantMapper.selectById(tid) != null){ throw new BizException("租户「" + tid + "」已存在"); }
+        if (name == null || name.isBlank()){ throw new BizException("要给租户起个显示名"); }
         Tenant t = new Tenant();
         t.setId(tid);
         t.setName(name.trim());
@@ -100,7 +100,7 @@ public class TenantService {
             throw new BizException("默认租户不能停用：单租户部署的全部数据都挂在它名下，停了等于停掉整个平台");
         }
         Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
+        if (t == null){ throw new BizException("租户不存在：" + id); }
         t.setStatus(enabled ? 1 : 0);
         tenantMapper.updateById(t);
         statusCache.remove(id);   // 本平台刚按下的那一下要立刻生效；别的副本最迟一分钟后跟上
@@ -117,7 +117,7 @@ public class TenantService {
             throw new BizException("默认租户不能归档：单租户部署的全部数据都挂在它名下");
         }
         Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
+        if (t == null){ throw new BizException("租户不存在：" + id); }
         // updateById 默认跳过 null 字段：恢复时必须显式 set null，否则 archive_time/archive_by 永远留着
         tenantMapper.update(null, new LambdaUpdateWrapper<Tenant>()
                 .eq(Tenant::getId, id)
@@ -138,10 +138,10 @@ public class TenantService {
      */
     public boolean isActive(String tenantId) {
         String t = tenantId == null || tenantId.isBlank() ? TenantContext.DEFAULT_TENANT : tenantId.trim();
-        if (TenantContext.DEFAULT_TENANT.equals(t)) return true;
+        if (TenantContext.DEFAULT_TENANT.equals(t)){ return true; }
         CachedStatus hit = statusCache.get(t);
         long now = System.currentTimeMillis();
-        if (hit != null && hit.expireAt() > now) return hit.active();
+        if (hit != null && hit.expireAt() > now){ return hit.active(); }
         Tenant row = tenantMapper.selectById(t);
         boolean active = row != null && row.getStatus() != null && row.getStatus() == 1;
         statusCache.put(t, new CachedStatus(active, now + CACHE_TTL_MS));
@@ -170,12 +170,12 @@ public class TenantService {
     public String requireAssignable(String tenantId, String currentOwner) {
         if (tenantId == null || tenantId.isBlank()) {
             String bound = TenantContext.current();
-            if (bound != null) return bound;
+            if (bound != null){ return bound; }
             return currentOwner == null || currentOwner.isBlank()
                     ? TenantContext.DEFAULT_TENANT : currentOwner;
         }
         String t = tenantId.trim();
-        if (tenantMapper.selectById(t) == null) throw new BizException("租户不存在：" + t);
+        if (tenantMapper.selectById(t) == null){ throw new BizException("租户不存在：" + t); }
         String bound = TenantContext.current();
         if (bound != null && !bound.equals(t) && !com.wenqu.ai.util.RequestUser.superadmin()) {
             throw new BizException("把资源归属到其它租户仅平台级管理员可执行");
@@ -198,14 +198,14 @@ public class TenantService {
      * <p>只改账号归属，不动他已产出的资源——理由见类注释。
      */
     public void moveMember(String uid, String tenantId) {
-        if (uid == null || uid.isBlank()) throw new BizException("要给一位成员改归属");
-        if (tenantMapper.selectById(tenantId) == null) throw new BizException("租户不存在：" + tenantId);
+        if (uid == null || uid.isBlank()){ throw new BizException("要给一位成员改归属"); }
+        if (tenantMapper.selectById(tenantId) == null){ throw new BizException("租户不存在：" + tenantId); }
         TenantContext.asPlatform(() -> {
             User u = userMapper.selectById(uid);
-            if (u == null) throw new BizException("成员不存在：" + uid);
+            if (u == null){ throw new BizException("成员不存在：" + uid); }
             String from = u.getTenantId() == null || u.getTenantId().isBlank()
                     ? TenantContext.DEFAULT_TENANT : u.getTenantId();
-            if (tenantId.equals(from)) return null;
+            if (tenantId.equals(from)){ return null; }
             u.setTenantId(tenantId);
             userMapper.updateById(u);
             invalidate(uid);
@@ -228,7 +228,7 @@ public class TenantService {
      * 换来整条请求跨租户读写；账号确实不存在时同样不缓存负结果，让下一次请求重新判定。
      */
     public String tenantOf(String uid) {
-        if (uid == null || uid.isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(uid)) return null;
+        if (uid == null || uid.isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(uid)){ return null; }
         Cached hit = userTenantCache.get(uid);
         if (hit != null && hit.expireAt() > System.currentTimeMillis()) {
             return hit.tenantId();
@@ -262,7 +262,7 @@ public class TenantService {
 
     /** 租户显示名（界面上一句「你现在看的是哪个租户的数据」）；查不到时回标识本身 */
     public String nameOf(String id) {
-        if (id == null || id.isBlank()) return TenantContext.DEFAULT_TENANT;
+        if (id == null || id.isBlank()){ return TenantContext.DEFAULT_TENANT; }
         Tenant t = tenantMapper.selectById(id);
         return t == null || t.getName() == null || t.getName().isBlank() ? id : t.getName();
     }
@@ -293,7 +293,7 @@ public class TenantService {
     /** 更新租户品牌（平台级管理员；空串=恢复默认） */
     public void updateBrand(String id, String brandName, String brandLogo, String brandColor, String loginHint) {
         Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
+        if (t == null){ throw new BizException("租户不存在：" + id); }
         // 显式 set null：updateById 会跳过 null，空串就清不掉旧品牌，登录页会一直挂着上一次的配置
         tenantMapper.update(null, new LambdaUpdateWrapper<Tenant>()
                 .eq(Tenant::getId, id)
@@ -310,13 +310,13 @@ public class TenantService {
 
     /** 归属变更或成员不存在时清缓存，避免改完一分钟看不到 */
     public void invalidate(String uid) {
-        if (uid != null) userTenantCache.remove(uid);
+        if (uid != null){ userTenantCache.remove(uid); }
     }
 
     /** 开通时标记「需要单点登录」，详情页据此提示去认证源配置 */
     public void markSsoRequested(String tenantId) {
         Tenant t = tenantMapper.selectById(tenantId);
-        if (t == null) return;
+        if (t == null){ return; }
         t.setSsoRequested(1);
         tenantMapper.updateById(t);
     }
@@ -324,7 +324,7 @@ public class TenantService {
     /** 套餐与企业域名（P2） */
     public void updatePlan(String id, String plan, String domain) {
         Tenant t = tenantMapper.selectById(id);
-        if (t == null) throw new BizException("租户不存在：" + id);
+        if (t == null){ throw new BizException("租户不存在：" + id); }
         String p = normalizePlan(plan);
         tenantMapper.update(null, new LambdaUpdateWrapper<Tenant>()
                 .eq(Tenant::getId, id)

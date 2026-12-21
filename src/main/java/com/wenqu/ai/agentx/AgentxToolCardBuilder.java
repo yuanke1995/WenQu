@@ -40,7 +40,7 @@ public class AgentxToolCardBuilder {
         flags(sb, status, stepId, startedAtMs, waitedMs);
         preparing(sb, preparing, chars, brief);
         payload(sb, args, result, subChat);
-        if (askContinued) sb.append(",\"askContinued\":true");
+        if (askContinued){ sb.append(",\"askContinued\":true"); }
         return sb.append("}").toString();
     }
 
@@ -48,26 +48,26 @@ public class AgentxToolCardBuilder {
     private StringBuilder head(String uid, String name, String status, long elapsedMs) {
         StringBuilder sb = new StringBuilder("{\"name\":\"").append(esc(name)).append("\"");
         String label = displayNames.label(uid, name);
-        if (label != null) sb.append(",\"label\":\"").append(esc(label)).append("\"");
+        if (label != null){ sb.append(",\"label\":\"").append(esc(label)).append("\""); }
         String hint = displayNames.hint(uid, name);
-        if (hint != null) sb.append(",\"hint\":\"").append(esc(hint)).append("\"");
+        if (hint != null){ sb.append(",\"hint\":\"").append(esc(hint)).append("\""); }
         return sb.append(",\"status\":\"").append(status).append("\",\"elapsedMs\":").append(elapsedMs);
     }
 
     /** 终态/步骤/计时标志位：只在真有意义时写，缺字段=不显示而不是谎报 0。 */
     private void flags(StringBuilder sb, String status, int stepId, long startedAtMs, long waitedMs) {
-        if ("denied".equals(status)) sb.append(",\"denied\":true");
-        if (stepId >= 0) sb.append(",\"stepId\":").append(stepId);
-        if (startedAtMs > 0L) sb.append(",\"startedAtMs\":").append(startedAtMs);
-        if (waitedMs > 0L) sb.append(",\"waitedMs\":").append(waitedMs);
+        if ("denied".equals(status)){ sb.append(",\"denied\":true"); }
+        if (stepId >= 0){ sb.append(",\"stepId\":").append(stepId); }
+        if (startedAtMs > 0L){ sb.append(",\"startedAtMs\":").append(startedAtMs); }
+        if (waitedMs > 0L){ sb.append(",\"waitedMs\":").append(waitedMs); }
     }
 
     /** 早产卡：还在生成入参时标记 preparing 与字数/摘要。 */
     private void preparing(StringBuilder sb, boolean preparing, long chars, String brief) {
-        if (!preparing) return;
+        if (!preparing){ return; }
         sb.append(",\"preparing\":true");
-        if (chars > 0L) sb.append(",\"chars\":").append(chars);
-        if (brief != null && !brief.isBlank()) sb.append(",\"brief\":\"").append(esc(brief)).append("\"");
+        if (chars > 0L){ sb.append(",\"chars\":").append(chars); }
+        if (brief != null && !brief.isBlank()){ sb.append(",\"brief\":\"").append(esc(brief)).append("\""); }
     }
 
     /** 入参/输出/子问答：按字符串下发（与落库同形），超长折预览。 */
@@ -75,7 +75,7 @@ public class AgentxToolCardBuilder {
         if (args != null && !args.isBlank()) {
             sb.append(",\"args\":").append(com.alibaba.fastjson2.JSON.toJSONString(AgentxTurnRecording.toolArgsForDisplay(args)));
         }
-        if (result != null && !result.isBlank()) sb.append(",\"result\":").append(com.alibaba.fastjson2.JSON.toJSONString(result));
-        if (subChat != null && !subChat.isEmpty()) sb.append(",\"subChat\":").append(com.alibaba.fastjson2.JSON.toJSONString(subChat));
+        if (result != null && !result.isBlank()){ sb.append(",\"result\":").append(com.alibaba.fastjson2.JSON.toJSONString(result)); }
+        if (subChat != null && !subChat.isEmpty()){ sb.append(",\"subChat\":").append(com.alibaba.fastjson2.JSON.toJSONString(subChat)); }
     }
 }

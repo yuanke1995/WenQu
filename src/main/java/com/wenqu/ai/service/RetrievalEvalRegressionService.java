@@ -75,13 +75,13 @@ public class RetrievalEvalRegressionService {
 
     private static String requireRunId(JSONObject body) {
         String runId = body == null ? null : body.getString("runId");
-        if (runId == null || runId.isBlank()) throw new BizException(400, "runId 不能为空");
+        if (runId == null || runId.isBlank()){ throw new BizException(400, "runId 不能为空"); }
         return runId;
     }
 
     private RetrievalEvalRun requireRun(String runId) {
         RetrievalEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         return run;
     }
 
@@ -90,13 +90,13 @@ public class RetrievalEvalRegressionService {
                 .eq(RetrievalEvalResult::getRunId, ctx.runId())
                 .eq(ctx.group() != null, RetrievalEvalResult::getGroupName, ctx.group())
                 .orderByAsc(RetrievalEvalResult::getCreateTime));
-        if (rows.isEmpty()) throw new BizException("该运行还没有逐题结果，无法回流失败样本");
+        if (rows.isEmpty()){ throw new BizException("该运行还没有逐题结果，无法回流失败样本"); }
         List<Candidate> items = new ArrayList<>();
         for (RetrievalEvalResult row : rows) {
-            if (!include(row, requested)) continue;
+            if (!include(row, requested)){ continue; }
             Candidate candidate = candidate(row, ctx.byQuestion());
-            if (candidate == null) continue;
-            if (items.size() >= MAX_ITEMS) return new Scan(items, true);
+            if (candidate == null){ continue; }
+            if (items.size() >= MAX_ITEMS){ return new Scan(items, true); }
             items.add(candidate);
         }
         return new Scan(items, false);
@@ -108,9 +108,9 @@ public class RetrievalEvalRegressionService {
 
     private Candidate candidate(RetrievalEvalResult row, Map<String, RetrievalEvalCase> byQuestion) {
         String kind = failureKind(row);
-        if (kind == null) return null;
+        if (kind == null){ return null; }
         String question = questionOf(row);
-        if (question.isEmpty()) return null;
+        if (question.isEmpty()){ return null; }
         String type = typeOf(row.getAnswerability());
         Labels labels = labelsOf(row);
         RetrievalEvalCase existing = byQuestion.get(question);
@@ -134,10 +134,10 @@ public class RetrievalEvalRegressionService {
 
     private static Set<String> idsOf(List<String> expected, JSONArray qrels) {
         Set<String> ids = new LinkedHashSet<>(expected);
-        if (qrels == null) return ids;
+        if (qrels == null){ return ids; }
         for (int i = 0; i < qrels.size(); i++) {
             JSONObject qrel = qrels.getJSONObject(i);
-            if (qrel != null && qrel.getString("knowledgeId") != null) ids.add(qrel.getString("knowledgeId"));
+            if (qrel != null && qrel.getString("knowledgeId") != null){ ids.add(qrel.getString("knowledgeId")); }
         }
         return ids;
     }
@@ -148,14 +148,14 @@ public class RetrievalEvalRegressionService {
     }
 
     private String statusOf(String type, boolean hasGold, RetrievalEvalCase existing) {
-        if (needsGold(type) && !hasGold) return "blocked";
-        if (forbidsGold(type) && hasGold) return "blocked";
-        if (existing == null) return "create";
+        if (needsGold(type) && !hasGold){ return "blocked"; }
+        if (forbidsGold(type) && hasGold){ return "blocked"; }
+        if (existing == null){ return "create"; }
         return isRegressionCase(existing) ? "tagged" : "tag";
     }
 
     private static String warningOf(String type, Labels labels, String status) {
-        if (!"blocked".equals(status)) return labels.warning();
+        if (!"blocked".equals(status)){ return labels.warning(); }
         return needsGold(type) ? "期望块已失效，需先人工重新标注" : "原用例标签与题目类型冲突，需先修复";
     }
 
@@ -184,7 +184,7 @@ public class RetrievalEvalRegressionService {
     }
 
     private String persist(String scope, Candidate c) {
-        if (!processable(c.status())) return c.status();
+        if (!processable(c.status())){ return c.status(); }
         EvalRegressionItemVo saved = catalog.appendRegressionCase(scope,
                 new RetrievalEvalCatalogService.RegressionCaseDraft(
                         c.question(), c.expectedIds(), c.answerability(), c.expectedAction(),
@@ -198,7 +198,7 @@ public class RetrievalEvalRegressionService {
 
     private static Applied countOnly(List<Candidate> candidates) {
         Counts counts = new Counts();
-        for (Candidate c : candidates) counts.add(c.status());
+        for (Candidate c : candidates){ counts.add(c.status()); }
         return new Applied(counts, Map.of());
     }
 
@@ -247,18 +247,18 @@ public class RetrievalEvalRegressionService {
      * 非有答案题只要有检索证据（hits 或 firstRank）就算误答候选。
      */
     static String failureKind(RetrievalEvalResult r) {
-        if (r == null || (r.getError() != null && !r.getError().isBlank())) return null;
+        if (r == null || (r.getError() != null && !r.getError().isBlank())){ return null; }
         String type = typeOf(r.getAnswerability());
         if ("answerable_in_scope".equals(type)) {
             Double recall = recall5(r);
-            if (recall == null || recall >= 0.5) return null;
+            if (recall == null || recall >= 0.5){ return null; }
             return rankOf(r) > 0 ? "low" : "miss";
         }
         return hitCount(r.getHitsJson()) > 0 || rankOf(r) > 0 ? "false_answer" : null;
     }
 
     static Double recall5(RetrievalEvalResult r) {
-        if (r == null || r.getRecallJson() == null || r.getRecallJson().isBlank()) return null;
+        if (r == null || r.getRecallJson() == null || r.getRecallJson().isBlank()){ return null; }
         try {
             JSONObject recall = JSON.parseObject(r.getRecallJson());
             return recall == null ? null : recall.getDouble("recall@5");
@@ -268,7 +268,7 @@ public class RetrievalEvalRegressionService {
     }
 
     static int hitCount(String hitsJson) {
-        if (hitsJson == null || hitsJson.isBlank()) return 0;
+        if (hitsJson == null || hitsJson.isBlank()){ return 0; }
         try {
             JSONArray arr = JSON.parseArray(hitsJson);
             return arr == null ? 0 : arr.size();
@@ -306,31 +306,31 @@ public class RetrievalEvalRegressionService {
     }
 
     private static boolean hasGold(JSONArray qrels, List<String> expected) {
-        if (explicitGold(qrels)) return true;
+        if (explicitGold(qrels)){ return true; }
         return (qrels == null || qrels.isEmpty()) && !expected.isEmpty();
     }
 
     private static boolean explicitGold(JSONArray qrels) {
-        if (qrels == null) return false;
+        if (qrels == null){ return false; }
         for (int i = 0; i < qrels.size(); i++) {
             JSONObject qrel = qrels.getJSONObject(i);
-            if (qrel != null && "gold".equals(qrel.getString("role"))) return true;
+            if (qrel != null && "gold".equals(qrel.getString("role"))){ return true; }
         }
         return false;
     }
 
     private static JSONArray filterQrels(JSONArray qrels, Set<String> live) {
-        if (qrels == null) return null;
+        if (qrels == null){ return null; }
         JSONArray out = new JSONArray();
         for (int i = 0; i < qrels.size(); i++) {
             JSONObject qrel = qrels.getJSONObject(i);
-            if (qrel != null && live.contains(qrel.getString("knowledgeId"))) out.add(qrel);
+            if (qrel != null && live.contains(qrel.getString("knowledgeId"))){ out.add(qrel); }
         }
         return out;
     }
 
     private static JSONArray parseQrels(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseArray(json);
         } catch (Exception e) {
@@ -348,7 +348,7 @@ public class RetrievalEvalRegressionService {
     }
 
     private static String resolveGroup(RetrievalEvalRun run, String requested) {
-        if (requested != null && !requested.isBlank()) return requested.trim();
+        if (requested != null && !requested.isBlank()){ return requested.trim(); }
         try {
             JSONArray groups = JSON.parseArray(run.getGroupsJson());
             if (groups != null && !groups.isEmpty()) {
@@ -365,18 +365,18 @@ public class RetrievalEvalRegressionService {
 
     private Map<String, RetrievalEvalCase> casesByQuestion(RetrievalEvalSet set) {
         Map<String, RetrievalEvalCase> out = new LinkedHashMap<>();
-        if (set == null) return out;
-        for (RetrievalEvalCase c : catalog.casesOf(set.getId(), null)) out.put(c.getQuestion(), c);
+        if (set == null){ return out; }
+        for (RetrievalEvalCase c : catalog.casesOf(set.getId(), null)){ out.put(c.getQuestion(), c); }
         return out;
     }
 
     private static List<String> caseIds(JSONObject body) {
-        if (body == null || !(body.get("caseIds") instanceof List<?> list)) return List.of();
+        if (body == null || !(body.get("caseIds") instanceof List<?> list)){ return List.of(); }
         return list.stream().map(String::valueOf).toList();
     }
 
     private static String shortId(String id) {
-        if (id == null) return "—";
+        if (id == null){ return "—"; }
         return id.length() > 8 ? id.substring(0, 8) : id;
     }
 

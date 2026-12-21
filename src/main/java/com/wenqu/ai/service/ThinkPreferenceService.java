@@ -50,13 +50,13 @@ public class ThinkPreferenceService {
      * 本人按模型的思考档位：{模型引用 → off|on|auto|档位}。未设置的模型不在表里（调用方按默认档位回落）。
      */
     public Map<String, String> levelsOf(String uid) {
-        if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) return Map.of();
+        if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)){ return Map.of(); }
         List<UserModelThink> rows = mapper.selectList(new LambdaQueryWrapper<UserModelThink>()
                 .eq(UserModelThink::getUid, uid));
         Map<String, String> out = new LinkedHashMap<>();
         for (UserModelThink row : rows) {
-            if (row.getModelRef() == null || row.getModelRef().isBlank()) continue;
-            if (row.getThinkLevel() == null || row.getThinkLevel().isBlank()) continue;
+            if (row.getModelRef() == null || row.getModelRef().isBlank()){ continue; }
+            if (row.getThinkLevel() == null || row.getThinkLevel().isBlank()){ continue; }
             out.put(row.getModelRef(), row.getThinkLevel());
         }
         return out;
@@ -75,8 +75,8 @@ public class ThinkPreferenceService {
             throw new BizException(401, "未登录：思考档位只保存到本人名下");
         }
         String ref = modelRef == null ? "" : modelRef.trim();
-        if (ref.isEmpty()) throw new BizException("缺少模型引用（providerId/modelId）");
-        if (ref.length() > MAX_REF_LEN) throw new BizException("模型引用过长");
+        if (ref.isEmpty()){ throw new BizException("缺少模型引用（providerId/modelId）"); }
+        if (ref.length() > MAX_REF_LEN){ throw new BizException("模型引用过长"); }
         String value = level == null ? "" : level.trim().toLowerCase();
         if (value.isEmpty()) {
             mapper.delete(new LambdaQueryWrapper<UserModelThink>()
@@ -113,7 +113,7 @@ public class ThinkPreferenceService {
         if (ModelRegistryService.THINK_ALWAYS.equals(caps)) {
             throw new BizException("该模型恒思考，强度由管理员在模型库登记，不能按人调整");
         }
-        if (OFF.equals(value) || ON.equals(value) || AUTO.equals(value)) return;
+        if (OFF.equals(value) || ON.equals(value) || AUTO.equals(value)){ return; }
         List<String> levels = modelRegistry.reasoningLevelsOf(ref);
         if (!levels.contains(value)) {
             throw new BizException("该模型不支持「" + value + "」思考档位"

@@ -72,17 +72,17 @@ final class SandboxProcTracker {
      * @return null=没有会话上下文（SYSTEM/空 id），这一路起的进程不进「后台进程」清单
      */
     static String procTagFor(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String sid = sessionId.strip().replaceAll("[^A-Za-z0-9_-]", "");
-        if (sid.length() > 64) sid = sid.substring(0, 64);
-        if (sid.isEmpty()) return null;
+        if (sid.length() > 64){ sid = sid.substring(0, 64); }
+        if (sid.isEmpty()){ return null; }
         String nonce = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         return "wq1." + sid + "." + nonce;
     }
 
     /** 标记里编的会话 id；形状不对返回 null（别人手工塞的标记不当会话用）。 */
     static String sessionOfProcTag(String tag) {
-        if (tag == null) return null;
+        if (tag == null){ return null; }
         Matcher m = PROC_TAG_PATTERN.matcher(tag);
         return m.matches() ? m.group(1) : null;
     }
@@ -105,7 +105,7 @@ final class SandboxProcTracker {
         List<String> lines = new ArrayList<>();
         for (String line : out.split("\n")) {
             String s = line.strip();
-            if (s.startsWith("WQPROC|") || s.startsWith("WQPORT|")) lines.add(s);
+            if (s.startsWith("WQPROC|") || s.startsWith("WQPORT|")){ lines.add(s); }
         }
         return lines;
     }
@@ -117,9 +117,9 @@ final class SandboxProcTracker {
      *         （<b>没做成不等于杀干净了</b>，调用方要如实报「停止命令没发出去」）
      */
     int[] killByProcTag(String tag) {
-        if (sessionOfProcTag(tag) == null) return null;
+        if (sessionOfProcTag(tag) == null){ return null; }
         ProvisionerSandboxBackend.ExecuteResponse r = backend.executeUntracked(procKillScript(tag), 40);
-        if (r.output() == null) return null;
+        if (r.output() == null){ return null; }
         String targets = null;
         String still = null;
         for (String line : r.output().split("\n")) {
@@ -130,14 +130,14 @@ final class SandboxProcTracker {
                 still = parts.length > 2 ? parts[2].strip() : "";
             }
         }
-        if (targets == null) return null;   // 脚本没跑到结算那一行：读不到，不猜
+        if (targets == null){ return null; }// 脚本没跑到结算那一行：读不到，不猜// 脚本没跑到结算那一行：读不到，不猜
         Set<String> alive = new HashSet<>();
         for (String p : still.split(" ")) {
-            if (!p.isBlank()) alive.add(p.strip());
+            if (!p.isBlank()){ alive.add(p.strip()); }
         }
         int killed = 0;
         for (String p : targets.split(" ")) {
-            if (!p.isBlank() && !alive.contains(p.strip())) killed++;
+            if (!p.isBlank() && !alive.contains(p.strip())){ killed++; }
         }
         return new int[]{killed, alive.size()};
     }
@@ -149,21 +149,21 @@ final class SandboxProcTracker {
      */
     String survivorNote() {
         List<String> lines = scanProcs();
-        if (lines == null) return null;
+        if (lines == null){ return null; }
         List<String> mine = new ArrayList<>();
         for (String line : lines) {
-            if (!line.startsWith("WQPROC|")) continue;
+            if (!line.startsWith("WQPROC|")){ continue; }
             String[] parts = line.split("\\|", 6);
-            if (parts.length < 6 || !backend.procTag().equals(parts[4])) continue;
+            if (parts.length < 6 || !backend.procTag().equals(parts[4])){ continue; }
             mine.add("pid=" + parts[1] + " " + parts[5]);
         }
-        if (mine.isEmpty()) return null;
+        if (mine.isEmpty()){ return null; }
         StringBuilder sb = new StringBuilder("【这条命令留下的进程还在容器里跑，没被杀】共 ")
                 .append(mine.size()).append(" 个：\n");
         for (int i = 0; i < Math.min(5, mine.size()); i++) {
             sb.append("  ").append(mine.get(i)).append('\n');
         }
-        if (mine.size() > 5) sb.append("  …其余 ").append(mine.size() - 5).append(" 个略\n");
+        if (mine.size() > 5){ sb.append("  …其余 ").append(mine.size() - 5).append(" 个略\n"); }
         sb.append("端口/文件锁仍被它占着，原样重跑会撞「address already in use」或互相覆盖。")
                 .append("要继续调试：先杀掉它（用户可在对话右侧「后台进程」里停，你也可以让它换个端口重起）。");
         return sb.toString();

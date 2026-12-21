@@ -36,7 +36,7 @@ public final class CompactionViews {
     public static String summaryPromptWith(String instruction) {
         String base = CompactionConfig.DEFAULT_SUMMARY_PROMPT;
         String req = instruction == null ? "" : instruction.trim();
-        if (req.isEmpty()) return base;
+        if (req.isEmpty()){ return base; }
         if (!base.contains(SUMMARY_MESSAGES_SLOT)) {
             log.warn("[agentx] 框架摘要提示词里没有 {} 占位符，本次摘要要求无法带入（框架改过模板？）",
                     SUMMARY_MESSAGES_SLOT);
@@ -67,11 +67,11 @@ public final class CompactionViews {
      * @return null=首位不是摘要消息（这条会话没压过 / 上下文头被别的路径改写了）
      */
     public static CompactionSummary summaryOf(List<Msg> messages) {
-        if (messages == null || messages.isEmpty()) return null;
+        if (messages == null || messages.isEmpty()){ return null; }
         Msg head = messages.get(0);
-        if (head == null || !ConversationCompactor.SUMMARY_MSG_NAME.equals(head.getName())) return null;
+        if (head == null || !ConversationCompactor.SUMMARY_MSG_NAME.equals(head.getName())){ return null; }
         String raw = head.getTextContent();
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         int from = raw.indexOf(SUMMARY_OPEN);
         int to = raw.lastIndexOf(SUMMARY_CLOSE);
         String text = from >= 0 && to > from

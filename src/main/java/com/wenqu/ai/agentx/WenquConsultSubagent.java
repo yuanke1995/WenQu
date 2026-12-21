@@ -125,7 +125,7 @@ final class WenquConsultSubagent implements Agent {
 
     /** 取派遣任务：框架把 task 作为最后一条用户消息交进来；没有消息就当空问（咨询服务自己会回一句「question 不能为空」） */
     private static String questionOf(List<Msg> msgs) {
-        if (msgs == null || msgs.isEmpty()) return "";
+        if (msgs == null || msgs.isEmpty()){ return ""; }
         Msg last = msgs.get(msgs.size() - 1);
         String text = last == null ? null : last.getTextContent();
         return text == null ? "" : text;

@@ -107,7 +107,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
 
     /** 检索工具线程回调：登记本轮收敛出的重排模型（重复登记以首次为准，一轮只收敛一次） */
     public void registerRoundRerankModel(String modelRef) {
-        if (modelRef == null || modelRef.isBlank() || roundRerankModel != null) return;
+        if (modelRef == null || modelRef.isBlank() || roundRerankModel != null){ return; }
         this.roundRerankModel = modelRef.trim();
     }
 
@@ -159,13 +159,13 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      */
     public List<com.wenqu.ai.agent.subagent.SubAgentConsultService.SourceSink.Registered>
     registerConsultedSources(List<Map<String, Object>> childSources) {
-        if (childSources == null || childSources.isEmpty()) return List.of();
+        if (childSources == null || childSources.isEmpty()){ return List.of(); }
         List<HybridRetrievalService.Hit> candidates = new ArrayList<>();
         for (Map<String, Object> src : childSources) {
             HybridRetrievalService.Hit h = hitFromChildSource(src);
-            if (h != null && h.knowledgeId() != null) candidates.add(h);
+            if (h != null && h.knowledgeId() != null){ candidates.add(h); }
         }
-        if (candidates.isEmpty()) return List.of();
+        if (candidates.isEmpty()){ return List.of(); }
 
         // 1. 按父轮问题批量重排（与主管线 subHits 并入前同口径）。
         // 模型用轮级登记（检索工具收敛后回填）：此处跑在检索工具线程之外，rerank.model
@@ -202,7 +202,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
                 Set<String> docIds = new HashSet<>();
                 for (Map<String, Object> s : sources) {
                     Object d = s.get("docId");
-                    if (d != null && !String.valueOf(d).isBlank()) docIds.add(String.valueOf(d));
+                    if (d != null && !String.valueOf(d).isBlank()){ docIds.add(String.valueOf(d)); }
                 }
                 if (!docIds.isEmpty() && docMetaCache != null) {
                     for (Map.Entry<String, String> e : docMetaCache.getKbIds(docIds).entrySet()) {
@@ -211,7 +211,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
                 }
                 for (Map<String, Object> s : sources) {
                     Object d = s.get("docId");
-                    if (d != null && !String.valueOf(d).isBlank()) docCount.merge(String.valueOf(d), 1, Integer::sum);
+                    if (d != null && !String.valueOf(d).isBlank()){ docCount.merge(String.valueOf(d), 1, Integer::sum); }
                 }
             }
         }
@@ -240,7 +240,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
             String kbId = docId == null ? null : candKbIds.get(docId);
             if (maxBlocksPerKb > 0 && kbId != null && kbCount.merge(kbId, 1, Integer::sum) > maxBlocksPerKb) {
                 kbCount.merge(kbId, -1, Integer::sum);
-                if (docId != null && !docId.isBlank()) docCount.merge(docId, -1, Integer::sum);
+                if (docId != null && !docId.isBlank()){ docCount.merge(docId, -1, Integer::sum); }
                 filtered++;
                 continue;
             }
@@ -335,13 +335,13 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
     /** 按图片编号取本轮视觉描述（调用方须持 sources 锁；无描述的旧文档给空串） */
     private Map<Integer, String> descsOf(List<Integer> seqs) {
         Map<Integer, String> out = new LinkedHashMap<>();
-        for (Integer seq : seqs) out.put(seq, imgDescIndex.getOrDefault(seq, ""));
+        for (Integer seq : seqs){ out.put(seq, imgDescIndex.getOrDefault(seq, "")); }
         return out;
     }
 
     /** 已注册过同一知识块 → 返回既有引用编号（未注册返回 null） */
     private Integer findExistingSourceRef(HybridRetrievalService.Hit h) {
-        if (h.knowledgeId() == null) return null;
+        if (h.knowledgeId() == null){ return null; }
         synchronized (sources) {
             for (Map<String, Object> s : sources) {
                 if (h.knowledgeId().equals(s.get("knowledgeId"))) {
@@ -363,7 +363,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      */
     private ImageAssignment assignToolImages(HybridRetrievalService.Hit h) {
         List<String> urls = h.images();
-        if (urls == null || urls.isEmpty()) return new ImageAssignment(List.of(), false);
+        if (urls == null || urls.isEmpty()){ return new ImageAssignment(List.of(), false); }
         String[] descs = extractImgDescs(h);
         boolean added = false;
         List<Integer> seqs = new ArrayList<>();
@@ -437,7 +437,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      * （如 Context7 文档片段的「Source: https://…」行）。
      */
     public String registerMcpCitations(String toolName, String result) {
-        if (result == null || result.isBlank()) return result;
+        if (result == null || result.isBlank()){ return result; }
         // MCP 结果常是 JSON 转义文本（换行为字面 \n 两字符序列）：先还原成真实空白再做
         // URL/标题/摘要提取——否则摘要把 "\n\n\n" 原样带进引用弹窗、标题按行切分失效（title 全空）。
         // 只用于提取；返回给模型的仍是原结果（转义文本可能含代码示例里的合法 \n，还原会改坏样例）。
@@ -449,7 +449,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
         Set<String> seenRaw = new HashSet<>();
         while (um.find() && fresh.size() < 3) {
             String url = trimUrlTail(um.group());
-            if (url.length() < 12 || !seenRaw.add(url)) continue;
+            if (url.length() < 12 || !seenRaw.add(url)){ continue; }
             String key = WebSearchService.normalizeUrl(url);
             String title = mcpTitleNear(text, um.start(), um.end(), url);
             String snippet = mcpSnippetAfter(text, um.end());
@@ -461,7 +461,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
             }
             fresh.add(new String[]{url, title, snippet});
         }
-        if (fresh.isEmpty() && footnotes.isEmpty()) return result;
+        if (fresh.isEmpty() && footnotes.isEmpty()){ return result; }
         // 批量重排：给每条片段一个对用户问题的真实相关度（重排分 0~1，与库内来源同域透出）——
         // 否则 MCP 来源无分数（WEB 的分来自搜索引擎，MCP 没有现成分）。不可用/失败时无分注册
         // （前端不显示分数行），不阻塞引用注册本身。rankForced 返回按分排序，用 content 映射回候选。
@@ -473,7 +473,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
                         List.of(), 0d, null, null, null, null));
             }
             for (HybridRetrievalService.Hit h : rerankService.rankForced(toRank, question, roundRerankModel)) {
-                if (h.rerankScore() != null) scoreBySnippet.put(h.content(), h.rerankScore());
+                if (h.rerankScore() != null){ scoreBySnippet.put(h.content(), h.rerankScore()); }
             }
         }
         for (String[] f : fresh) {
@@ -507,7 +507,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
             }
             footnotes.add("[" + ref + "] " + f[1] + "（" + mcpHostOf(f[0]) + "）");
         }
-        if (footnotes.isEmpty()) return result;
+        if (footnotes.isEmpty()){ return result; }
         log.info("[MCP] 工具 {} 注册 {} 条引用来源", toolName, footnotes.size());
         return result + "\n\n" + CitationConvention.mcp(String.join("；", footnotes));
     }
@@ -532,12 +532,12 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
             String line = raw.trim();
             if (line.startsWith("#")) {
                 String t = line.replaceFirst("^#+\\s*", "").trim();
-                if (!t.isEmpty()) return capMcpTitle(t);
+                if (!t.isEmpty()){ return capMcpTitle(t); }
             }
         }
         for (String raw : text.substring(Math.min(text.length(), end)).split("\n")) {
             String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("---") || line.startsWith("![")) continue;
+            if (line.isEmpty() || line.startsWith("---") || line.startsWith("![")){ continue; }
             return capMcpTitle(line);
         }
         return mcpSlugOf(url);
@@ -545,7 +545,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
 
     /** 标题截 80 字符（回退到词边界），避免截半个词 */
     private static String capMcpTitle(String t) {
-        if (t.length() <= 80) return t;
+        if (t.length() <= 80){ return t; }
         int cut = t.lastIndexOf(' ', 80);
         return (cut > 40 ? t.substring(0, cut) : t.substring(0, 80)) + "…";
     }
@@ -556,7 +556,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
         int slash = u.lastIndexOf('/');
         String seg = slash >= 0 ? u.substring(slash + 1) : u;
         int dot = seg.lastIndexOf('.');
-        if (dot > 0) seg = seg.substring(0, dot);
+        if (dot > 0){ seg = seg.substring(0, dot); }
         seg = seg.replace('-', ' ').replace('_', ' ').trim();
         return seg.isEmpty() ? "" : Character.toUpperCase(seg.charAt(0)) + seg.substring(1);
     }
@@ -572,7 +572,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
     private static String mcpHostOf(String url) {
         try {
             String host = java.net.URI.create(url.trim()).getHost();
-            if (host == null) return url.length() > 40 ? url.substring(0, 40) : url;
+            if (host == null){ return url.length() > 40 ? url.substring(0, 40) : url; }
             return host.startsWith("www.") ? host.substring(4) : host;
         } catch (Exception e) {
             return url.length() > 40 ? url.substring(0, 40) : url;
@@ -588,7 +588,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
     @Override
     public boolean tryConsumeQuota() {
         int max = configService.getInt("webSearch.maxCallsPerTurn", 0);
-        if (max <= 0) return true; // 0=不限制
+        if (max <= 0){ return true; }// 0=不限制// 0=不限制
         return webSearchCalls.incrementAndGet() <= max;
     }
 
@@ -630,7 +630,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
         String key = WebSearchService.normalizeUrl(r.url());
         synchronized (sources) {
             Integer existing = webRefByUrl.get(key);
-            if (existing != null) return existing;
+            if (existing != null){ return existing; }
             int ref = sources.size() + 1;
             Map<String, Object> src = new LinkedHashMap<>();
             src.put("ref", ref);
@@ -670,9 +670,9 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      * @return 命中块；{@code knowledgeId} 缺失时返回 null（没有知识块身份的来源无法进引用编号体系）
      */
     static HybridRetrievalService.Hit hitFromChildSource(Map<String, Object> src) {
-        if (src == null) return null;
+        if (src == null){ return null; }
         String kid = str(src.get("knowledgeId"));
-        if (kid == null || kid.isBlank()) return null;
+        if (kid == null || kid.isBlank()){ return null; }
         List<String> images = src.get("images") instanceof List<?> l
                 ? l.stream().map(String::valueOf).toList() : List.of();
         double score = num(src.get("score"), 0.0);
@@ -687,7 +687,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
     }
 
     private static double num(Object v, double fallback) {
-        if (v == null) return fallback;
+        if (v == null){ return fallback; }
         try {
             return Double.parseDouble(String.valueOf(v));
         } catch (NumberFormatException e) {

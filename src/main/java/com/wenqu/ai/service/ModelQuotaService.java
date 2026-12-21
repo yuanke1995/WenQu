@@ -88,7 +88,7 @@ public class ModelQuotaService {
                     new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Provider>()
                             .eq(Provider::getQuotaStatus, QUOTA_EXHAUSTED));
             for (Provider p : rows) {
-                if (!isStale(p.getQuotaCheckedAt())) flagged.add(p.getId());
+                if (!isStale(p.getQuotaCheckedAt())){ flagged.add(p.getId()); }
             }
             if (!flagged.isEmpty()) {
                 log.info("[Quota] 启动载入额度标记供应商 {} 个（过期项已忽略）", flagged.size());
@@ -106,10 +106,10 @@ public class ModelQuotaService {
      * @param cause       网关返回的原因摘要（可空）
      */
     public void markExhausted(String providerId, String modelRef, String cause) {
-        if (providerId == null || providerId.isBlank()) return;
+        if (providerId == null || providerId.isBlank()){ return; }
         try {
             Provider p = providerMapper.selectById(providerId);
-            if (p == null) return;
+            if (p == null){ return; }
 
             // 已在标记中且不是新模型触发的：不重复刷库与刷通知（问答会连续多次失败，
             // 每次都发一条通知等于用同一件事把用户的铃铛刷爆）
@@ -153,7 +153,7 @@ public class ModelQuotaService {
         String summary = ModelReferenceScanner.summarize(refs, 6);
         StringBuilder sb = new StringBuilder();
         sb.append("请充值或改用其他模型。");
-        if (modelId != null) sb.append("触发模型：").append(modelId).append('。');
+        if (modelId != null){ sb.append("触发模型：").append(modelId).append('。'); }
         if (!summary.isEmpty()) {
             sb.append("当前引用它的位置：").append(summary).append('。');
         } else {
@@ -181,8 +181,8 @@ public class ModelQuotaService {
      * @param providerId 供应商 ID（可空：调用方未必有路由信息）
      */
     public void markRecovered(String providerId) {
-        if (providerId == null || providerId.isBlank()) return;
-        if (!flagged.contains(providerId)) return;   // 快路径：绝大多数调用停在这里
+        if (providerId == null || providerId.isBlank()){ return; }
+        if (!flagged.contains(providerId)){ return; }// 快路径：绝大多数调用停在这里// 快路径：绝大多数调用停在这里
         try {
             Provider p = providerMapper.selectById(providerId);
             if (p == null || !QUOTA_EXHAUSTED.equals(p.getQuotaStatus())) {
@@ -204,7 +204,7 @@ public class ModelQuotaService {
 
     /** 标记是否已超过时效（视为已自愈：用于避免对同一问题反复发通知） */
     public static boolean isStale(LocalDateTime checkedAt) {
-        if (checkedAt == null) return true;
+        if (checkedAt == null){ return true; }
         return checkedAt.plusHours(STALE_HOURS).isBefore(LocalDateTime.now());
     }
 
@@ -227,10 +227,10 @@ public class ModelQuotaService {
 
     /** {@code {providerId}/{modelId}} → 裸模型名（引用可空） */
     private static String modelIdOf(String modelRef) {
-        if (modelRef == null) return null;
+        if (modelRef == null){ return null; }
         String v = modelRef.trim();
         int i = v.indexOf('/');
-        if (i < 0 || i == v.length() - 1) return v.isEmpty() ? null : v;
+        if (i < 0 || i == v.length() - 1){ return v.isEmpty() ? null : v; }
         return v.substring(i + 1);
     }
 
@@ -244,7 +244,7 @@ public class ModelQuotaService {
     }
 
     private static String trim(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() <= max ? t : t.substring(0, max) + "…";
     }

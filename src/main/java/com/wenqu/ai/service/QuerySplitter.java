@@ -26,13 +26,13 @@ public class QuerySplitter {
         for (String sep : List.of("和", "与", "、", "及", "，", ",")) {
             if (question.contains(sep)) {
                 List<String> parts = splitOn(question, List.of(sep));
-                if (parts.size() > 1) return new SplitResult(parts, true);
+                if (parts.size() > 1){ return new SplitResult(parts, true); }
             }
         }
         long marks = question.chars().filter(c -> c == '?' || c == '？').count();
         if (marks >= 2) {
             List<String> parts = splitOn(question, List.of("?", "？"));
-            if (parts.size() > 1) return new SplitResult(parts, true);
+            if (parts.size() > 1){ return new SplitResult(parts, true); }
         }
         return new SplitResult(List.of(question), false);
     }
@@ -40,7 +40,7 @@ public class QuerySplitter {
     /** 评测近似：多问直接拆；单问补一个关键词组合路（原 RetrievalEvaluationService 口径）。 */
     public List<String> split(String question) {
         SplitResult analyzed = analyze(question);
-        if (analyzed.multiQuestion()) return analyzed.queries();
+        if (analyzed.multiQuestion()){ return analyzed.queries(); }
         List<String> parts = new ArrayList<>();
         parts.add(question);
         List<String> terms = keywordExtractor.extract(question);
@@ -54,7 +54,7 @@ public class QuerySplitter {
         String regex = String.join("|", separators.stream().map(java.util.regex.Pattern::quote).toList());
         List<String> parts = new ArrayList<>();
         for (String p : text.split(regex)) {
-            if (!p.isBlank()) parts.add(p.trim());
+            if (!p.isBlank()){ parts.add(p.trim()); }
         }
         return parts.stream().distinct().toList();
     }

@@ -66,20 +66,20 @@ public final class PreviewTypes {
      * <p>只给列表的图标、颜色与筛选用；预览用 {@link #kindOf}。
      */
     public static String artifactKindOf(String ext) {
-        if (ext == null || ext.isBlank()) return "other";
+        if (ext == null || ext.isBlank()){ return "other"; }
         String e = ext.toLowerCase(java.util.Locale.ROOT);
-        if (PAGE_EXTS.contains(e)) return "page";
-        if (IMAGE_EXTS.contains(e)) return "image";
-        if (SHEET_KIND_EXTS.contains(e)) return "sheet";
-        if (ARCHIVE_KIND_EXTS.contains(e)) return "archive";
-        if (DOC_KIND_EXTS.contains(e)) return "doc";
-        if (CODE_KIND_EXTS.contains(e)) return "code";
+        if (PAGE_EXTS.contains(e)){ return "page"; }
+        if (IMAGE_EXTS.contains(e)){ return "image"; }
+        if (SHEET_KIND_EXTS.contains(e)){ return "sheet"; }
+        if (ARCHIVE_KIND_EXTS.contains(e)){ return "archive"; }
+        if (DOC_KIND_EXTS.contains(e)){ return "doc"; }
+        if (CODE_KIND_EXTS.contains(e)){ return "code"; }
         return "other";
     }
 
     /** 某个 kind 对应的扩展名集合；空集 = 未知类型（调用方按「无结果」处理） */
     public static Set<String> extsOfKind(String kind) {
-        if (kind == null) return Set.of();
+        if (kind == null){ return Set.of(); }
         return switch (kind.toLowerCase(java.util.Locale.ROOT)) {
             case "page" -> PAGE_EXTS;
             case "doc" -> DOC_KIND_EXTS;
@@ -115,11 +115,11 @@ public final class PreviewTypes {
      * 顶层导航与预览台的 iframe 都落进不透明源——脚本照跑，但碰不到本域的登录令牌与存储。
      */
     public static String viewContentType(String ext) {
-        if (ext == null) return null;
-        if (PAGE_EXTS.contains(ext)) return "text/html; charset=UTF-8";
-        if (IMAGE_EXTS.contains(ext)) return sniffImageType(ext);
-        if (PDF_EXTS.contains(ext)) return "application/pdf";
-        if (READABLE_EXTS.contains(ext)) return "text/plain; charset=UTF-8";
+        if (ext == null){ return null; }
+        if (PAGE_EXTS.contains(ext)){ return "text/html; charset=UTF-8"; }
+        if (IMAGE_EXTS.contains(ext)){ return sniffImageType(ext); }
+        if (PDF_EXTS.contains(ext)){ return "application/pdf"; }
+        if (READABLE_EXTS.contains(ext)){ return "text/plain; charset=UTF-8"; }
         return null;
     }
 
@@ -135,14 +135,14 @@ public final class PreviewTypes {
      * 别再摆一个点开是白页的「预览」按钮。
      */
     public static String kindOf(String ext) {
-        if (ext == null || ext.isBlank()) return "none";
+        if (ext == null || ext.isBlank()){ return "none"; }
         String e = ext.toLowerCase(java.util.Locale.ROOT);
-        if (PAGE_EXTS.contains(e)) return "page";
-        if (IMAGE_EXTS.contains(e)) return "image";
-        if (PDF_EXTS.contains(e)) return "pdf";
-        if ("md".equals(e) || "markdown".equals(e)) return "md";
-        if ("csv".equals(e) || "tsv".equals(e)) return "table";
-        if (READABLE_EXTS.contains(e)) return "text";
+        if (PAGE_EXTS.contains(e)){ return "page"; }
+        if (IMAGE_EXTS.contains(e)){ return "image"; }
+        if (PDF_EXTS.contains(e)){ return "pdf"; }
+        if ("md".equals(e) || "markdown".equals(e)){ return "md"; }
+        if ("csv".equals(e) || "tsv".equals(e)){ return "table"; }
+        if (READABLE_EXTS.contains(e)){ return "text"; }
         return "none";
     }
 
@@ -161,7 +161,7 @@ public final class PreviewTypes {
     @SafeVarargs
     private static Set<String> union(Set<String>... groups) {
         java.util.Set<String> all = new java.util.HashSet<>();
-        for (Set<String> g : groups) all.addAll(g);
+        for (Set<String> g : groups){ all.addAll(g); }
         return Set.copyOf(all);
     }
 
@@ -172,19 +172,19 @@ public final class PreviewTypes {
 
     /** 体积上限：超限返回一句可读原因，没超限返回 {@code null} */
     public static String viewCapError(String ext, long size) {
-        if (ext == null) return "该文件类型不支持预览，请下载后查看";
+        if (ext == null){ return "该文件类型不支持预览，请下载后查看"; }
         long cap = isDoc(ext) ? MAX_DOC_PREVIEW : MAX_TEXT_PREVIEW;
-        if (size <= cap) return null;
+        if (size <= cap){ return null; }
         return (isDoc(ext) ? "图片/页面" : "文件") + "太大（" + (size / 1024 / 1024) + "MB），超过 "
                 + (cap / 1024 / 1024) + "MB 预览上限，请下载后查看";
     }
 
     /** 扩展名（小写、不带点） */
     public static String extOf(String name) {
-        if (name == null) return "";
+        if (name == null){ return ""; }
         String n = name;
         int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
-        if (slash >= 0) n = n.substring(slash + 1);
+        if (slash >= 0){ n = n.substring(slash + 1); }
         int dot = n.lastIndexOf('.');
         return dot > 0 ? n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
     }

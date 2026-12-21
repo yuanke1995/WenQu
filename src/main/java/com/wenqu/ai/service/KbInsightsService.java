@@ -103,9 +103,9 @@ public class KbInsightsService {
         Map<String, LocalDateTime> lastByKb = new HashMap<>();
         hits.forEach((docId, st) -> {
             String kbId = docKb.get(docId);
-            if (kbId == null || kbId.isBlank()) return;
+            if (kbId == null || kbId.isBlank()){ return; }
             hitByKb.merge(kbId, st.count(), Long::sum);
-            if (st.lastAt() != null) lastByKb.merge(kbId, st.lastAt(), (a, b) -> a.isAfter(b) ? a : b);
+            if (st.lastAt() != null){ lastByKb.merge(kbId, st.lastAt(), (a, b) -> a.isAfter(b) ? a : b); }
         });
         Map<String, Integer> agentRefs = agentRefsByKb(kbs);
 
@@ -135,7 +135,7 @@ public class KbInsightsService {
             totalDocs += lng(h.get("docTotal"));
             totalChunks += chunkTotal;
             totalHits += hit90d;
-            if (needAttentionRow) needAttention++;
+            if (needAttentionRow){ needAttention++; }
         }
 
         return new KbOverviewVo(
@@ -184,7 +184,7 @@ public class KbInsightsService {
         Map<String, long[]> docHits = new HashMap<>();
         Map<String, Map<String, Object>> unmatched = new LinkedHashMap<>();
         for (QaLog log : logs) {
-            if (log.getCreatedAt() == null) continue;
+            if (log.getCreatedAt() == null){ continue; }
             boolean any = false;
             if (log.getHitDocIds() != null && !log.getHitDocIds().isBlank()) {
                 for (String raw : log.getHitDocIds().split(",")) {
@@ -198,15 +198,15 @@ public class KbInsightsService {
             // 库归属：本轮检索范围明确包含本库，才算本库的一次问答（命中/未命中都算）。
             // 存量日志没有库范围，只能靠命中反推——零命中无法归属任何库，不能算成本库的未命中，
             // 否则新建库会凭空继承其他库的历史未命中问题。
-            if (!kbScopeContains(log.getKbIds(), kbId) && !any) continue;
+            if (!kbScopeContains(log.getKbIds(), kbId) && !any){ continue; }
             long[] arr = trend.get(log.getCreatedAt().toLocalDate().toString());
             if (arr != null) {
-                if (any) arr[0]++;
-                else arr[1]++;
+                if (any){ arr[0]++; }
+                else { arr[1]++; }
             }
             if (!any) {
                 String q = log.getQuestion() == null ? "" : log.getQuestion().trim();
-                if (q.isEmpty()) continue;
+                if (q.isEmpty()){ continue; }
                 Map<String, Object> u = unmatched.computeIfAbsent(q, k -> {
                     Map<String, Object> init = new LinkedHashMap<>();
                     init.put("question", k);
@@ -217,7 +217,7 @@ public class KbInsightsService {
                 });
                 u.put("count", lng(u.get("count")) + 1);
                 LocalDateTime last = (LocalDateTime) u.get("lastAt");
-                if (log.getCreatedAt().isAfter(last)) u.put("lastAt", log.getCreatedAt());
+                if (log.getCreatedAt().isAfter(last)){ u.put("lastAt", log.getCreatedAt()); }
             }
         }
 
@@ -263,7 +263,7 @@ public class KbInsightsService {
         unmatchedRows.sort(Comparator
                 .comparingLong((Map<String, Object> x) -> lng(x.get("count"))).reversed()
                 .thenComparing(x -> (LocalDateTime) x.get("lastAt"), Comparator.nullsLast(Comparator.reverseOrder())));
-        if (unmatchedRows.size() > 20) unmatchedRows = new ArrayList<>(unmatchedRows.subList(0, 20));
+        if (unmatchedRows.size() > 20){ unmatchedRows = new ArrayList<>(unmatchedRows.subList(0, 20)); }
         List<KbUnmatchedVo> unmatchedVos = unmatchedRows.stream()
                 .map(x -> new KbUnmatchedVo(
                         String.valueOf(x.get("question")),
@@ -307,7 +307,7 @@ public class KbInsightsService {
         List<KbAgentRefVo> out = new ArrayList<>();
         for (Agent a : agentService.list()) {
             String kind = bindingKind(a, kb);
-            if (kind == null) continue;
+            if (kind == null){ continue; }
             out.add(new KbAgentRefVo(a.getId(), a.getName(), a.getIcon(), a.getDescription(),
                     a.getIsBuiltin(), kind));
         }
@@ -323,8 +323,8 @@ public class KbInsightsService {
     public KbProbeVo probe(String kbId, Map<String, Object> body) {
         requireReadable(kbId);
         String query = body.get("query") == null ? "" : String.valueOf(body.get("query")).trim();
-        if (query.isEmpty()) throw new BizException("请输入检索问题");
-        if (query.length() > 2000) throw new BizException("问题过长（上限 2000 字）");
+        if (query.isEmpty()){ throw new BizException("请输入检索问题"); }
+        if (query.length() > 2000){ throw new BizException("问题过长（上限 2000 字）"); }
         int topK = clampInt(body.get("topK"), 8, 1, 20);
         boolean wantRerank = body.get("rerank") == null
                 || !("false".equalsIgnoreCase(String.valueOf(body.get("rerank")))
@@ -349,7 +349,7 @@ public class KbInsightsService {
             Map<String, Double> keywordScores = new HashMap<>();
             try {
                 for (Knowledge k : hybridRetrievalService.keywordSearch(query)) {
-                    if (k.getId() != null) keywordScores.put(String.valueOf(k.getId()), k.getKwScore());
+                    if (k.getId() != null){ keywordScores.put(String.valueOf(k.getId()), k.getKwScore()); }
                 }
             } catch (Exception e) {
                 log.debug("[KB-PROBE] 取关键词分量失败（不影响主结果）: {}", e.getMessage());
@@ -366,7 +366,7 @@ public class KbInsightsService {
                     try {
                         reranked = kbRetrievalParams.withRerankModel(List.of(kbId), Set.of(kbId), () -> {
                             List<HybridRetrievalService.Hit> r = rerankService.rank(merged, query);
-                            if (r.stream().anyMatch(h -> h.rerankScore() != null)) return r;
+                            if (r.stream().anyMatch(h -> h.rerankScore() != null)){ return r; }
                             // 未生效时取精确原因（须在覆盖作用域内取：此时路由=本库绑定的模型）
                             String un = rerankService.debugUnavailableReason();
                             skipRef.set(un != null ? un : "重排未生效（候选不足触发下限或服务不可用）");
@@ -399,7 +399,7 @@ public class KbInsightsService {
                     dropped++;
                     continue;
                 }
-                if (hits.size() >= topK) continue;
+                if (hits.size() >= topK){ continue; }
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("knowledgeId", h.knowledgeId());
                 row.put("docId", h.docId());
@@ -435,11 +435,11 @@ public class KbInsightsService {
             params.put("configured", kb != null && kb.getQueryParams() != null && !kb.getQueryParams().isBlank());
 
             List<String> warnings = new ArrayList<>();
-            if (diag.isVectorPartialFailed()) warnings.add("向量检索部分失败，结果可能不完整");
-            if (diag.isKeywordFailed()) warnings.add("关键词检索失败，仅返回向量结果");
-            if (diag.isKeywordFallback()) warnings.add("关键词引擎降级为数据库匹配");
-            if (diag.isKeywordBusy()) warnings.add("关键词检索繁忙，本轮跳过关键词路");
-            if (diag.aclPushdownError() != null) warnings.add("库权限下推失败，已退回事后过滤");
+            if (diag.isVectorPartialFailed()){ warnings.add("向量检索部分失败，结果可能不完整"); }
+            if (diag.isKeywordFailed()){ warnings.add("关键词检索失败，仅返回向量结果"); }
+            if (diag.isKeywordFallback()){ warnings.add("关键词引擎降级为数据库匹配"); }
+            if (diag.isKeywordBusy()){ warnings.add("关键词检索繁忙，本轮跳过关键词路"); }
+            if (diag.aclPushdownError() != null){ warnings.add("库权限下推失败，已退回事后过滤"); }
 
             return new KbProbeVo(
                     query,
@@ -466,9 +466,9 @@ public class KbInsightsService {
     /** 归档/恢复：归档时从全部智能体的知识库绑定中摘除该库（保留文档与向量，可恢复） */
     public KbArchiveVo archive(String kbId, boolean archived) {
         KnowledgeBase kb = kbService.get(kbId);
-        if (kb == null || Integer.valueOf(1).equals(kb.getDeleted())) throw new BizException("知识库不存在");
-        if (Integer.valueOf(1).equals(kb.getIsDefault())) throw new BizException("默认知识库不可归档");
-        if (Integer.valueOf(1).equals(kb.getBuiltin())) throw new BizException("官方内置知识库不可归档");
+        if (kb == null || Integer.valueOf(1).equals(kb.getDeleted())){ throw new BizException("知识库不存在"); }
+        if (Integer.valueOf(1).equals(kb.getIsDefault())){ throw new BizException("默认知识库不可归档"); }
+        if (Integer.valueOf(1).equals(kb.getBuiltin())){ throw new BizException("官方内置知识库不可归档"); }
         kbService.setArchived(kbId, archived);
         int detached = archived ? detachFromAgents(kbId) : 0;
         return new KbArchiveVo(kbId, archived ? 1 : 0, detached);
@@ -485,11 +485,11 @@ public class KbInsightsService {
                 || Integer.valueOf(0).equals(body.get("useful")));
         if (!knowledgeId.isBlank()) {
             Knowledge k = knowledgeMapper.selectById(knowledgeId);
-            if (k == null) throw new BizException("知识块不存在");
-            if (docId.isBlank() && k.getDocId() != null) docId = String.valueOf(k.getDocId());
+            if (k == null){ throw new BizException("知识块不存在"); }
+            if (docId.isBlank() && k.getDocId() != null){ docId = String.valueOf(k.getDocId()); }
         }
         String question = body.get("question") == null ? null : String.valueOf(body.get("question")).trim();
-        if (question != null && question.length() > 500) question = question.substring(0, 500);
+        if (question != null && question.length() > 500){ question = question.substring(0, 500); }
         KbFeedback f = new KbFeedback();
         f.setKbId(kbId);
         f.setKnowledgeId(knowledgeId.isBlank() ? null : knowledgeId);
@@ -509,19 +509,19 @@ public class KbInsightsService {
     public KbFeedbackVo feedbackByChunk(Map<String, Object> body) {
         String knowledgeId = body.get("knowledgeId") == null ? "" : String.valueOf(body.get("knowledgeId"));
         String docId = body.get("docId") == null ? "" : String.valueOf(body.get("docId"));
-        if (knowledgeId.isBlank() && docId.isBlank()) throw new BizException("缺少引用信息");
+        if (knowledgeId.isBlank() && docId.isBlank()){ throw new BizException("缺少引用信息"); }
         if (docId.isBlank() && !knowledgeId.isBlank()) {
             Knowledge k = knowledgeMapper.selectById(knowledgeId);
-            if (k == null) throw new BizException("知识块不存在");
-            if (k.getDocId() != null) docId = String.valueOf(k.getDocId());
+            if (k == null){ throw new BizException("知识块不存在"); }
+            if (k.getDocId() != null){ docId = String.valueOf(k.getDocId()); }
         }
         String kbId = null;
         if (!docId.isBlank()) {
             AiDocument doc = documentMapper.selectById(docId);
-            if (doc != null && doc.getKbId() != null && !doc.getKbId().isBlank()) kbId = doc.getKbId();
+            if (doc != null && doc.getKbId() != null && !doc.getKbId().isBlank()){ kbId = doc.getKbId(); }
         }
-        if (kbId == null || kbId.isBlank()) kbId = kbService.defaultId(RequestUser.uid());
-        if (kbId == null || kbId.isBlank()) throw new BizException("无法定位引用所属知识库");
+        if (kbId == null || kbId.isBlank()){ kbId = kbService.defaultId(RequestUser.uid()); }
+        if (kbId == null || kbId.isBlank()){ throw new BizException("无法定位引用所属知识库"); }
         return feedback(kbId, body);
     }
 
@@ -532,8 +532,8 @@ public class KbInsightsService {
     public KbMissVo recordMiss(String kbId, Map<String, Object> body) {
         requireReadable(kbId);
         String question = body.get("question") == null ? "" : String.valueOf(body.get("question")).trim();
-        if (question.isEmpty()) throw new BizException("缺少问题");
-        if (question.length() > 500) question = question.substring(0, 500);
+        if (question.isEmpty()){ throw new BizException("缺少问题"); }
+        if (question.length() > 500){ question = question.substring(0, 500); }
         KbFeedback f = new KbFeedback();
         f.setKbId(kbId);
         f.setQuestion(question);
@@ -561,7 +561,7 @@ public class KbInsightsService {
 
     private KnowledgeBase requireReadable(String kbId) {
         KnowledgeBase kb = kbService.get(kbId);
-        if (kb == null || Integer.valueOf(1).equals(kb.getDeleted())) throw new BizException("知识库不存在");
+        if (kb == null || Integer.valueOf(1).equals(kb.getDeleted())){ throw new BizException("知识库不存在"); }
         if (!visibility.canReadKbManagement(principal(), kb.getBuiltin(), kb.getCreatedBy(), admin())) {
             throw new BizException("知识库不存在");
         }
@@ -571,7 +571,7 @@ public class KbInsightsService {
     private Map<String, Map<String, Object>> healthByKb() {
         Map<String, Map<String, Object>> out = new HashMap<>();
         for (DocumentHealthRowVo row : documentService.healthReport().kbs()) {
-            if (row.kbId() == null) continue;
+            if (row.kbId() == null){ continue; }
             // 下游按 Map 键取数（docActive/docParsing/...）：这里保留 Map 形态，只把 VO 摊平回来
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("kbId", row.kbId());
@@ -612,16 +612,16 @@ public class KbInsightsService {
         try {
             for (Agent a : agentMapper.selectList(new LambdaQueryWrapper<Agent>())) {
                 bindingService.applyTo(a);   // 切读：能力列以绑定表为准
-                if (WenquAgentxTools.blocksKnowledge(a)) continue;
+                if (WenquAgentxTools.blocksKnowledge(a)){ continue; }
                 if (Integer.valueOf(1).equals(a.getIsBuiltin())) {
-                    for (String kbId : builtinScoped) out.merge(kbId, 1, Integer::sum);
+                    for (String kbId : builtinScoped){ out.merge(kbId, 1, Integer::sum); }
                     continue;
                 }
                 String csv = a.getKnowledgeBaseIds();
-                if (csv == null || csv.isBlank()) continue;
+                if (csv == null || csv.isBlank()){ continue; }
                 for (String id : csv.split(",")) {
                     String kbId = id.trim();
-                    if (!kbId.isEmpty()) out.merge(kbId, 1, Integer::sum);
+                    if (!kbId.isEmpty()){ out.merge(kbId, 1, Integer::sum); }
                 }
             }
         } catch (Exception e) {
@@ -639,7 +639,7 @@ public class KbInsightsService {
      * <p>静态纯判据（同 {@code WenquAgentxTools.blocksKnowledge}）：让这条口径可被单测钉住。
      */
     static String bindingKind(Agent a, KnowledgeBase kb) {
-        if (WenquAgentxTools.blocksKnowledge(a)) return null;
+        if (WenquAgentxTools.blocksKnowledge(a)){ return null; }
         if (Integer.valueOf(1).equals(a.getIsBuiltin())) {
             return Integer.valueOf(1).equals(kb.getBuiltin())
                     || Integer.valueOf(1).equals(kb.getIsDefault()) ? "default" : null;
@@ -649,9 +649,9 @@ public class KbInsightsService {
 
     private static boolean binds(Agent a, String kbId) {
         String csv = a.getKnowledgeBaseIds();
-        if (csv == null || csv.isBlank()) return false;
+        if (csv == null || csv.isBlank()){ return false; }
         for (String id : csv.split(",")) {
-            if (kbId.equals(id.trim())) return true;
+            if (kbId.equals(id.trim())){ return true; }
         }
         return false;
     }
@@ -662,16 +662,16 @@ public class KbInsightsService {
             for (Agent a : agentMapper.selectList(new LambdaQueryWrapper<Agent>())) {
                 bindingService.applyTo(a);   // 切读：能力列以绑定表为准
                 String csv = a.getKnowledgeBaseIds();
-                if (csv == null || csv.isBlank()) continue;
+                if (csv == null || csv.isBlank()){ continue; }
                 List<String> kept = new ArrayList<>();
                 boolean hit = false;
                 for (String id : csv.split(",")) {
                     String t = id.trim();
-                    if (t.isEmpty()) continue;
-                    if (t.equals(kbId)) hit = true;
-                    else kept.add(t);
+                    if (t.isEmpty()){ continue; }
+                    if (t.equals(kbId)){ hit = true; }
+                    else { kept.add(t); }
                 }
-                if (!hit) continue;
+                if (!hit){ continue; }
                 a.setKnowledgeBaseIds(String.join(",", new LinkedHashSet<>(kept)));
                 agentMapper.updateById(a);
                 bindingService.syncFromAgent(a);   // 双写：绑定表同步
@@ -690,7 +690,7 @@ public class KbInsightsService {
 
     private static int clampInt(Object v, int def, int min, int max) {
         int n = def;
-        if (v instanceof Number num) n = num.intValue();
+        if (v instanceof Number num){ n = num.intValue(); }
         else if (v != null) {
             try { n = Integer.parseInt(String.valueOf(v)); } catch (Exception ignored) { }
         }
@@ -707,15 +707,15 @@ public class KbInsightsService {
 
     /** 问答日志里的库范围（逗号分隔）是否包含指定库；空范围=存量/未限定，返回 false。 */
     private static boolean kbScopeContains(String kbIds, String kbId) {
-        if (kbIds == null || kbIds.isBlank() || kbId == null || kbId.isBlank()) return false;
+        if (kbIds == null || kbIds.isBlank() || kbId == null || kbId.isBlank()){ return false; }
         for (String id : kbIds.split(",")) {
-            if (kbId.equals(id.trim())) return true;
+            if (kbId.equals(id.trim())){ return true; }
         }
         return false;
     }
 
     private static String snippet(String content, int max) {
-        if (content == null) return "";
+        if (content == null){ return ""; }
         String s = content.replaceAll("\\s+", " ").trim();
         return s.length() > max ? s.substring(0, max) + "…" : s;
     }

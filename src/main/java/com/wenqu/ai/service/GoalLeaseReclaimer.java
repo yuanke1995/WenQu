@@ -68,8 +68,8 @@ public class GoalLeaseReclaimer {
      */
     public void recoverExpiredLeases(Host host, String owner) {
         for (Goal g : goalMapper.expiredLeases(50)) {
-            if (owner.equals(g.getLeaseOwner())) continue;
-            if (goalMapper.claimExpired(g.getId(), owner, settings.leaseSeconds()) != 1) continue;
+            if (owner.equals(g.getLeaseOwner())){ continue; }
+            if (goalMapper.claimExpired(g.getId(), owner, settings.leaseSeconds()) != 1){ continue; }
             try {
                 recoverOne(host, g.getId());
             } catch (Exception e) {
@@ -85,7 +85,7 @@ public class GoalLeaseReclaimer {
         for (Goal g : goalMapper.stranded(50)) {
             synchronized (host.lockFor(g.getId())) {
                 Goal fresh = host.reload(g.getId());
-                if (!GoalService.ACTIVE.contains(fresh.getStatus()) || fresh.getNextRunAt() != null) continue;
+                if (!GoalService.ACTIVE.contains(fresh.getStatus()) || fresh.getNextRunAt() != null){ continue; }
                 if (isMissingContinuation(fresh)) {
                     // 缺续跑上下文时不能自动重跑：那等于让模型从零再猜一遍。
                     // 如实转「待恢复」，用户点继续时再从 objective 建 Continuation。
@@ -125,8 +125,8 @@ public class GoalLeaseReclaimer {
             }
             GoalRound running = roundMapper.runningOf(goalId);
             if (isExecuting(goal.getPhase()) || running != null) {
-                if (running != null) recordInterrupted(goal, running);
-                if (!advanceRecovery(host, goal)) return;
+                if (running != null){ recordInterrupted(goal, running); }
+                if (!advanceRecovery(host, goal)){ return; }
             } else {
                 goal.setNextRunAt(LocalDateTime.now());
                 goalMapper.updateById(goal);
@@ -156,7 +156,7 @@ public class GoalLeaseReclaimer {
         goal.setUsedTokens(GoalTexts.nz(goal.getUsedTokens()) + interruptedTokens);
         goal.setUsedTurns((int) GoalTexts.nz(goal.getUsedTurns()) + 1);
         goal.setLastTurnId(running.getTurnId());
-        if (goal.getFirstTurnId() == null) goal.setFirstTurnId(running.getTurnId());
+        if (goal.getFirstTurnId() == null){ goal.setFirstTurnId(running.getTurnId()); }
         if (interruptedTokens > 0) {
             log.info("[GOAL] 中断轮补记 token: goal={} round={} tokens={}",
                     goal.getId(), running.getN(), interruptedTokens);

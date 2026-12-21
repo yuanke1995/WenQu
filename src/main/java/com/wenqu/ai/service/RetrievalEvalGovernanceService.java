@@ -108,11 +108,11 @@ public class RetrievalEvalGovernanceService {
             List<RetrievalEvalCase> cases = catalog.casesOf(set.getId(), null);
             RetrievalEvalRun latestRun = latestSuccessfulRun(set.getId());
             setRefs.add(setRef(set, latestRun, cases.size()));
-            if (cases.isEmpty()) continue;
+            if (cases.isEmpty()){ continue; }
             caseCount += cases.size();
             staleBlocks += addStaleRows(stale, set, cases);
             addUnverifiedRows(unverified, set, cases);
-            if (latestRun != null) addFalseAnswerRows(falseAnswer, set, latestRun, cases);
+            if (latestRun != null){ addFalseAnswerRows(falseAnswer, set, latestRun, cases); }
         }
         JSONObject report = new JSONObject();
         report.put("scopeKbId", scope);
@@ -149,15 +149,15 @@ public class RetrievalEvalGovernanceService {
 
     private int addStaleRows(JSONArray out, RetrievalEvalSet set, List<RetrievalEvalCase> cases) {
         Set<String> expected = new LinkedHashSet<>();
-        for (RetrievalEvalCase c : cases) expected.addAll(catalog.parseIds(c.getExpectedKnowledgeIds()));
+        for (RetrievalEvalCase c : cases){ expected.addAll(catalog.parseIds(c.getExpectedKnowledgeIds())); }
         Set<String> existing = catalog.loadExistingKnowledgeIds(expected);
         int blocks = 0;
         for (RetrievalEvalCase c : cases) {
             List<String> missing = new ArrayList<>();
             for (String id : catalog.parseIds(c.getExpectedKnowledgeIds())) {
-                if (!existing.contains(id) && !missing.contains(id)) missing.add(id);
+                if (!existing.contains(id) && !missing.contains(id)){ missing.add(id); }
             }
-            if (missing.isEmpty()) continue;
+            if (missing.isEmpty()){ continue; }
             Map<String, Object> row = baseRow(set, c);
             row.put("staleIds", missing);
             out.add(row);
@@ -168,7 +168,7 @@ public class RetrievalEvalGovernanceService {
 
     private void addUnverifiedRows(JSONArray out, RetrievalEvalSet set, List<RetrievalEvalCase> cases) {
         for (RetrievalEvalCase c : cases) {
-            if (!enabled(c) || !needsReview(c)) continue;
+            if (!enabled(c) || !needsReview(c)){ continue; }
             Map<String, Object> row = baseRow(set, c);
             row.put("source", c.getSource());
             row.put("note", c.getNote());
@@ -180,13 +180,13 @@ public class RetrievalEvalGovernanceService {
     private void addFalseAnswerRows(JSONArray out, RetrievalEvalSet set,
                                     RetrievalEvalRun run, List<RetrievalEvalCase> cases) {
         Map<String, RetrievalEvalCase> byId = new LinkedHashMap<>();
-        for (RetrievalEvalCase c : cases) byId.put(c.getId(), c);
+        for (RetrievalEvalCase c : cases){ byId.put(c.getId(), c); }
         String group = firstGroupName(run.getGroupsJson());
         LambdaQueryWrapper<RetrievalEvalResult> qw = new LambdaQueryWrapper<RetrievalEvalResult>()
                 .eq(RetrievalEvalResult::getRunId, run.getId())
                 .eq(group != null, RetrievalEvalResult::getGroupName, group);
         for (RetrievalEvalResult r : resultMapper.selectList(qw)) {
-            if (!isFalseAnswerCandidate(r)) continue;
+            if (!isFalseAnswerCandidate(r)){ continue; }
             RetrievalEvalCase c = byId.get(r.getCaseId());
             Map<String, Object> row = baseRow(set, c);
             row.put("caseId", r.getCaseId());
@@ -208,15 +208,15 @@ public class RetrievalEvalGovernanceService {
      * 精确口径需要落库 gateKept，当前逐题结果只存 hits/recall/firstRank，故先按证据存在判定。
      */
     static boolean isFalseAnswerCandidate(RetrievalEvalResult r) {
-        if (r == null) return false;
+        if (r == null){ return false; }
         String type = normalizeAnswerability(r.getAnswerability());
-        if ("answerable_in_scope".equals(type)) return false;
+        if ("answerable_in_scope".equals(type)){ return false; }
         int rank = r.getFirstRank() == null ? 0 : r.getFirstRank();
         return hitCount(r.getHitsJson()) > 0 || rank > 0;
     }
 
     static int hitCount(String hitsJson) {
-        if (hitsJson == null || hitsJson.isBlank()) return 0;
+        if (hitsJson == null || hitsJson.isBlank()){ return 0; }
         try {
             JSONArray arr = JSON.parseArray(hitsJson);
             return arr == null ? 0 : arr.size();
@@ -235,7 +235,7 @@ public class RetrievalEvalGovernanceService {
     }
 
     private String firstGroupName(String groupsJson) {
-        if (groupsJson == null || groupsJson.isBlank()) return null;
+        if (groupsJson == null || groupsJson.isBlank()){ return null; }
         try {
             JSONArray groups = JSON.parseArray(groupsJson);
             return groups == null || groups.isEmpty() ? null : groups.getJSONObject(0).getString("name");
@@ -324,7 +324,7 @@ public class RetrievalEvalGovernanceService {
     }
 
     private Object parseReport(String json) {
-        if (json == null || json.isBlank()) return new JSONObject();
+        if (json == null || json.isBlank()){ return new JSONObject(); }
         try {
             return JSON.parseObject(json);
         } catch (Exception e) {

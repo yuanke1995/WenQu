@@ -92,9 +92,9 @@ public final class AgentxStepBudget implements MiddlewareBase {
     public Flux<AgentEvent> onActing(Agent agent, RuntimeContext ctx, ActingInput input,
                                      Function<ActingInput, Flux<AgentEvent>> next) {
         List<ToolUseBlock> calls = input == null ? null : input.toolCalls();
-        if (calls == null || calls.isEmpty()) return next.apply(input);
+        if (calls == null || calls.isEmpty()){ return next.apply(input); }
         Allocation allocation = allocate(calls, this.max);
-        if (allocation.denied().isEmpty()) return next.apply(input);
+        if (allocation.denied().isEmpty()){ return next.apply(input); }
         String message = String.format(DENY_MESSAGE, this.max);
 
         AgentState state = RuntimeContext.resolveAgentState(ctx, agent);
@@ -118,7 +118,7 @@ public final class AgentxStepBudget implements MiddlewareBase {
             }
             return Flux.fromIterable(events);
         });
-        if (allocation.allowed().isEmpty()) return deniedFlux;
+        if (allocation.allowed().isEmpty()){ return deniedFlux; }
         return deniedFlux.concatWith(next.apply(new ActingInput(allocation.allowed())));
     }
 

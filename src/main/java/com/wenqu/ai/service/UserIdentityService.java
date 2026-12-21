@@ -70,9 +70,9 @@ public class UserIdentityService {
 
     /** 用户身份快照；SYSTEM/空 uid/查无此人返回 null。 */
     public RequestUser.Snapshot snapshot(String uid) {
-        if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) return null;
+        if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)){ return null; }
         User u = userMapper.selectById(uid);
-        if (u == null) return null;
+        if (u == null){ return null; }
         List<String> roles = userRoleService.rolesOf(u.getUid());
         String role = roles == null || roles.isEmpty() ? RequestUser.SYSTEM : roles.get(0);
         return new RequestUser.Snapshot(u.getUid(), u.getDepartmentId(), role, roles);

@@ -127,7 +127,7 @@ public class UserSkillStore {
 
     /** 某个用户的技能目录（路径安全化后的 uid；不存在也算合法路径）。 */
     public Path userDir(String uid) {
-        if (uid == null || uid.isBlank()) throw new BizException("缺少用户身份");
+        if (uid == null || uid.isBlank()){ throw new BizException("缺少用户身份"); }
         return root.resolve(SandboxPaths.uidDirname(uid));
     }
 
@@ -147,15 +147,15 @@ public class UserSkillStore {
     /** 列出某用户安装的全部技能（目录坏了只跳过该条，不让整页报错）。 */
     public List<InstalledSkill> list(String uid) {
         Path dir = userDir(uid);
-        if (!Files.isDirectory(dir)) return List.of();
+        if (!Files.isDirectory(dir)){ return List.of(); }
         Set<String> disabled = disabledNames(uid);
         List<InstalledSkill> out = new ArrayList<>();
         try (Stream<Path> sub = Files.list(dir)) {
             for (Path p : (Iterable<Path>) sub::iterator) {
                 String dirName = p.getFileName().toString();
-                if (dirName.startsWith(".") || !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (dirName.startsWith(".") || !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)){ continue; }
                 Path md = p.resolve(SKILL_FILE);
-                if (!Files.isRegularFile(md, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (!Files.isRegularFile(md, LinkOption.NOFOLLOW_LINKS)){ continue; }
                 try {
                     SkillMarkdown.Doc doc = readDoc(md, dirName, false);
                     long size = Files.size(md);
@@ -179,9 +179,9 @@ public class UserSkillStore {
 
     /** 按技能名或目录名找一条（新装技能两者相同；历史手工目录可能不一致）。 */
     public InstalledSkill find(String uid, String key) {
-        if (key == null || key.isBlank()) return null;
+        if (key == null || key.isBlank()){ return null; }
         Path dir = findDir(uid, key);
-        if (dir == null) return null;
+        if (dir == null){ return null; }
         String dirName = dir.getFileName().toString();
         SkillMarkdown.Doc doc = readDoc(dir.resolve(SKILL_FILE), dirName, false);
         boolean disabled = disabledNames(uid).contains(dirName.toLowerCase(Locale.ROOT));
@@ -197,9 +197,9 @@ public class UserSkillStore {
 
     public SkillDetail detail(String uid, String key) {
         Path dir = findDir(uid, key);
-        if (dir == null) return null;
+        if (dir == null){ return null; }
         InstalledSkill meta = find(uid, key);
-        if (meta == null) return null;
+        if (meta == null){ return null; }
         String content = readContent(uid, key);
         List<SkillFile> files = listFiles(dir);
         return new SkillDetail(meta, content, files);
@@ -208,14 +208,14 @@ public class UserSkillStore {
     /** 读 SKILL.md 原文（含 frontmatter；与模型看到的正文同源同字节）。 */
     public String readContent(String uid, String key) {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在：" + key);
+        if (dir == null){ throw new BizException("技能不存在：" + key); }
         return readText(dir.resolve(SKILL_FILE), MAX_SKILL_BYTES);
     }
 
     /** 技能 frontmatter 里的 version（没有则空串）——市场上架时登记版本号用。 */
     public String versionOf(String uid, String key) {
         Path dir = findDir(uid, key);
-        if (dir == null) return "";
+        if (dir == null){ return ""; }
         try {
             SkillMarkdown.Doc doc = readDoc(dir.resolve(SKILL_FILE), "", false);
             return doc.version() == null ? "" : doc.version().trim();
@@ -227,9 +227,9 @@ public class UserSkillStore {
     /** 读技能目录下的任意文本文件（路径穿越/超限/二进制一律拒绝）。 */
     public String readFile(String uid, String key, String relativePath) {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在：" + key);
+        if (dir == null){ throw new BizException("技能不存在：" + key); }
         String rel = normalizeRelative(relativePath, false);
-        if (rel == null || rel.isBlank()) throw new BizException("缺少文件路径");
+        if (rel == null || rel.isBlank()){ throw new BizException("缺少文件路径"); }
         Path file = dir.resolve(rel).normalize();
         if (!file.startsWith(dir) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new BizException("文件不存在：" + rel);
@@ -287,7 +287,7 @@ public class UserSkillStore {
     /** 同 {@link #update(String, String, String, String)}，但允许调用方覆盖 category。 */
     public InstalledSkill update(String uid, String key, String description, String content, String category) {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在，或不是你安装的技能：" + key);
+        if (dir == null){ throw new BizException("技能不存在，或不是你安装的技能：" + key); }
         String dirName = dir.getFileName().toString();
         SkillMarkdown.Doc doc = parseContent(content, dirName, description, category);
         // 调用方与内容都没给分类时沿用磁盘上现存的：编辑正文不该把已设的分类洗掉
@@ -325,7 +325,7 @@ public class UserSkillStore {
     private void snapshotVersion(String uid, String dirName) {
         try {
             Path md = skillDir(uid, dirName).resolve(SKILL_FILE);
-            if (!Files.isRegularFile(md, LinkOption.NOFOLLOW_LINKS)) return;
+            if (!Files.isRegularFile(md, LinkOption.NOFOLLOW_LINKS)){ return; }
             Path vdir = versionsDir(uid, dirName);
             Files.createDirectories(vdir);
             Files.copy(md, vdir.resolve(System.currentTimeMillis() + ".md"),
@@ -346,10 +346,10 @@ public class UserSkillStore {
     /** 版本列表（新→旧）：ts / size / updatedAt / description（来自那份快照的 frontmatter）。 */
     public List<Map<String, Object>> listVersions(String uid, String key) {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在，或不是你安装的技能：" + key);
+        if (dir == null){ throw new BizException("技能不存在，或不是你安装的技能：" + key); }
         String dirName = dir.getFileName().toString();
         Path vdir = versionsDir(uid, dirName);
-        if (!Files.isDirectory(vdir)) return List.of();
+        if (!Files.isDirectory(vdir)){ return List.of(); }
         List<Map<String, Object>> out = new ArrayList<>();
         try (Stream<Path> s = Files.list(vdir)) {
             List<Path> files = s.filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList();
@@ -392,7 +392,7 @@ public class UserSkillStore {
      */
     public InstalledSkill rollback(String uid, String key, long ts) {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在，或不是你安装的技能：" + key);
+        if (dir == null){ throw new BizException("技能不存在，或不是你安装的技能：" + key); }
         String dirName = dir.getFileName().toString();
         Path target = versionsDir(uid, dirName).resolve(ts + ".md");
         if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
@@ -413,7 +413,7 @@ public class UserSkillStore {
     /** 删除自己安装的技能（先移到 .trash 再删，避免半删状态）。 */
     public void delete(String uid, String key) {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在，或不是你安装的技能：" + key);
+        if (dir == null){ throw new BizException("技能不存在，或不是你安装的技能：" + key); }
         String dirName = dir.getFileName().toString();
         try {
             Path trash = userDir(uid).resolve(TRASH_DIR).resolve(dirName + "-" + System.currentTimeMillis());
@@ -463,7 +463,7 @@ public class UserSkillStore {
      */
     public InstalledSkill installZip(String uid, MultipartFile file, String nameOverride,
                                      boolean overwrite, Set<String> reserved) {
-        if (file == null || file.isEmpty()) throw new BizException("请选择要上传的 zip 文件");
+        if (file == null || file.isEmpty()){ throw new BizException("请选择要上传的 zip 文件"); }
         if (file.getSize() > MAX_ZIP_BYTES) {
             throw new BizException("技能包过大（上限 " + (MAX_ZIP_BYTES / 1024 / 1024) + "MB）");
         }
@@ -548,7 +548,7 @@ public class UserSkillStore {
     /** 从 URL 安装单个 SKILL.md 文本（带保留名）。 */
     public InstalledSkill installUrl(String uid, String url, String nameOverride,
                                      boolean overwrite, Set<String> reserved) {
-        if (url == null || url.isBlank()) throw new BizException("请填写技能文件地址");
+        if (url == null || url.isBlank()){ throw new BizException("请填写技能文件地址"); }
         URI uri;
         try {
             uri = URI.create(url.trim());
@@ -584,7 +584,7 @@ public class UserSkillStore {
         String n = normalizeName(name).toLowerCase(Locale.ROOT);
         Set<String> names = new LinkedHashSet<>(disabledNames(uid));
         if (disabled) {
-            if (names.size() >= MAX_DISABLED) throw new BizException("个人停用清单已达上限（" + MAX_DISABLED + " 条）");
+            if (names.size() >= MAX_DISABLED){ throw new BizException("个人停用清单已达上限（" + MAX_DISABLED + " 条）"); }
             names.add(n);
         } else {
             names.remove(n);
@@ -596,14 +596,14 @@ public class UserSkillStore {
     /** 个人停用清单（读不到按空处理）。 */
     public Set<String> disabledNames(String uid) {
         Path file = userDir(uid).resolve(DISABLED_FILE);
-        if (!Files.isRegularFile(file)) return Set.of();
+        if (!Files.isRegularFile(file)){ return Set.of(); }
         try {
             Set<String> out = new LinkedHashSet<>();
             for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 String v = line == null ? "" : line.trim();
-                if (v.isEmpty() || v.startsWith("#")) continue;
+                if (v.isEmpty() || v.startsWith("#")){ continue; }
                 out.add(v.toLowerCase(Locale.ROOT));
-                if (out.size() >= MAX_DISABLED) break;
+                if (out.size() >= MAX_DISABLED){ break; }
             }
             return out;
         } catch (IOException e) {
@@ -617,7 +617,7 @@ public class UserSkillStore {
     /** 把一条技能打成 zip 流（备份/分享用）。 */
     public void writeZip(String uid, String key, OutputStream out) throws IOException {
         Path dir = findDir(uid, key);
-        if (dir == null) throw new BizException("技能不存在，或不是你安装的技能：" + key);
+        if (dir == null){ throw new BizException("技能不存在，或不是你安装的技能：" + key); }
         String dirName = dir.getFileName().toString();
         try (ZipOutputStream zos = new ZipOutputStream(out)) {
             List<Path> files;
@@ -643,12 +643,12 @@ public class UserSkillStore {
     private Path skillDir(String uid, String name) {
         Path base = userDir(uid);
         Path dir = base.resolve(name).normalize();
-        if (!dir.startsWith(base)) throw new BizException("技能名不合法");
+        if (!dir.startsWith(base)){ throw new BizException("技能名不合法"); }
         return dir;
     }
 
     private Path findDir(String uid, String key) {
-        if (key == null || key.isBlank()) return null;
+        if (key == null || key.isBlank()){ return null; }
         String k = key.trim();
         if (NAME_OK.matcher(k).matches()) {
             Path direct = skillDir(uid, k);
@@ -659,7 +659,7 @@ public class UserSkillStore {
         }
         // 兼容 frontmatter name 与目录名不一致的历史目录：按展示名再找一遍
         for (InstalledSkill s : list(uid)) {
-            if (s.name().equals(k) || s.dirName().equals(k)) return skillDir(uid, s.dirName());
+            if (s.name().equals(k) || s.dirName().equals(k)){ return skillDir(uid, s.dirName()); }
         }
         return null;
     }
@@ -716,7 +716,7 @@ public class UserSkillStore {
         Files.createDirectories(target.getParent());
         Path trash = null;
         if (Files.exists(target)) {
-            if (!overwrite) throw new BizException("已存在同名技能（" + target.getFileName() + "），请换个名字或勾选覆盖");
+            if (!overwrite){ throw new BizException("已存在同名技能（" + target.getFileName() + "），请换个名字或勾选覆盖"); }
             trash = target.getParent().resolve(TRASH_DIR)
                     .resolve(target.getFileName() + "-" + System.currentTimeMillis());
             Files.createDirectories(trash.getParent());
@@ -735,12 +735,12 @@ public class UserSkillStore {
             restoreTrash(trash, target);
             throw e;
         }
-        if (trash != null) deleteRecursively(trash);
+        if (trash != null){ deleteRecursively(trash); }
     }
 
     /** 覆盖失败时把旧技能搬回去：宁可回到覆盖前，也不能「新内容没落位、旧内容也没了」。 */
     private static void restoreTrash(Path trash, Path target) {
-        if (trash == null || Files.exists(target)) return;
+        if (trash == null || Files.exists(target)){ return; }
         try {
             Files.move(trash, target, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException ignored) {
@@ -779,8 +779,8 @@ public class UserSkillStore {
         }
         SkillMarkdown.Doc parsed = SkillMarkdown.readDocFromString(content, expectedName, true);
         String desc = description == null ? "" : description.trim();
-        if (desc.isEmpty()) desc = parsed.description();
-        if (desc.isEmpty()) desc = SkillMarkdown.firstLine(parsed.body());
+        if (desc.isEmpty()){ desc = parsed.description(); }
+        if (desc.isEmpty()){ desc = SkillMarkdown.firstLine(parsed.body()); }
         if (desc.isEmpty()) {
             throw new BizException("请填写技能描述——模型靠这一句判断什么时候该用这条技能");
         }
@@ -797,7 +797,7 @@ public class UserSkillStore {
     /** 同 {@link #parseContent(String, String, String)}，但允许调用方覆盖 category（空串=沿用内容里的）。 */
     private SkillMarkdown.Doc parseContent(String content, String expectedName, String description, String categoryOverride) {
         SkillMarkdown.Doc doc = parseContent(content, expectedName, description);
-        if (categoryOverride == null || categoryOverride.isBlank()) return doc;
+        if (categoryOverride == null || categoryOverride.isBlank()){ return doc; }
         return new SkillMarkdown.Doc(doc.name(), doc.description(), doc.body(), doc.version(),
                 categoryOverride.trim(), doc.tags());
     }
@@ -813,21 +813,21 @@ public class UserSkillStore {
             ZipEntry e;
             while ((e = zis.getNextEntry()) != null) {
                 entries++;
-                if (entries > MAX_ZIP_ENTRIES) throw new BizException("技能包条目过多（上限 " + MAX_ZIP_ENTRIES + "）");
-                if (e.isDirectory()) continue;
+                if (entries > MAX_ZIP_ENTRIES){ throw new BizException("技能包条目过多（上限 " + MAX_ZIP_ENTRIES + "）"); }
+                if (e.isDirectory()){ continue; }
                 String rel = normalizeRelative(e.getName(), true);
-                if (rel == null) continue;
-                if (++files > MAX_FILES) throw new BizException("技能包文件过多（上限 " + MAX_FILES + "）");
+                if (rel == null){ continue; }
+                if (++files > MAX_FILES){ throw new BizException("技能包文件过多（上限 " + MAX_FILES + "）"); }
                 Path out = tmp.resolve(rel).normalize();
-                if (!out.startsWith(tmp)) throw new BizException("技能包里有非法路径：" + e.getName());
+                if (!out.startsWith(tmp)){ throw new BizException("技能包里有非法路径：" + e.getName()); }
                 Files.createDirectories(out.getParent());
                 long written = copyLimited(zis, out, MAX_RESOURCE_BYTES);
                 total += written;
-                if (total > MAX_TOTAL_BYTES) throw new BizException("技能包解压后过大（上限 " + (MAX_TOTAL_BYTES / 1024 / 1024) + "MB）");
+                if (total > MAX_TOTAL_BYTES){ throw new BizException("技能包解压后过大（上限 " + (MAX_TOTAL_BYTES / 1024 / 1024) + "MB）"); }
                 restoreExecBit(out);
             }
         }
-        if (files == 0) throw new BizException("技能包里没有文件");
+        if (files == 0){ throw new BizException("技能包里没有文件"); }
     }
 
     private static long copyLimited(InputStream in, Path out, long limit) throws IOException {
@@ -837,7 +837,7 @@ public class UserSkillStore {
             int n;
             while ((n = in.read(buf)) >= 0) {
                 total += n;
-                if (total > limit) throw new BizException("技能包里的单个文件过大（上限 " + (limit / 1024) + "KB）");
+                if (total > limit){ throw new BizException("技能包里的单个文件过大（上限 " + (limit / 1024) + "KB）"); }
                 os.write(buf, 0, n);
             }
         }
@@ -846,26 +846,26 @@ public class UserSkillStore {
 
     /** 相对路径规范化：拒绝绝对路径、..、盘符、反斜杠；隐藏文件返回 null（跳过）。 */
     private static String normalizeRelative(String raw, boolean forZip) {
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         String p = raw.trim();
-        if (p.isEmpty()) return null;
-        if (p.indexOf('\\') >= 0) throw new BizException("非法路径（不允许反斜杠）：" + raw);
-        if (p.startsWith("/") || p.matches("^[A-Za-z]:.*")) throw new BizException("非法路径（不允许绝对路径）：" + raw);
+        if (p.isEmpty()){ return null; }
+        if (p.indexOf('\\') >= 0){ throw new BizException("非法路径（不允许反斜杠）：" + raw); }
+        if (p.startsWith("/") || p.matches("^[A-Za-z]:.*")){ throw new BizException("非法路径（不允许绝对路径）：" + raw); }
         List<String> kept = new ArrayList<>();
         for (String part : p.split("/", -1)) {
-            if (part.isEmpty() || ".".equals(part)) continue;
-            if ("..".equals(part)) throw new BizException("非法路径（不允许 ..）：" + raw);
-            if (part.startsWith(".")) return null;
-            if (part.length() > 128) throw new BizException("路径片段过长：" + part);
+            if (part.isEmpty() || ".".equals(part)){ continue; }
+            if ("..".equals(part)){ throw new BizException("非法路径（不允许 ..）：" + raw); }
+            if (part.startsWith(".")){ return null; }
+            if (part.length() > 128){ throw new BizException("路径片段过长：" + part); }
             kept.add(part);
         }
-        if (kept.isEmpty()) return null;
-        if (kept.size() > MAX_DEPTH) throw new BizException("目录层级过深：" + raw);
+        if (kept.isEmpty()){ return null; }
+        if (kept.size() > MAX_DEPTH){ throw new BizException("目录层级过深：" + raw); }
         return String.join("/", kept);
     }
 
     private static Path locateSkillRoot(Path tmp) {
-        if (Files.isRegularFile(tmp.resolve(SKILL_FILE))) return tmp;
+        if (Files.isRegularFile(tmp.resolve(SKILL_FILE))){ return tmp; }
         List<Path> dirs = new ArrayList<>();
         try (Stream<Path> s = Files.list(tmp)) {
             s.filter(p -> Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS))
@@ -886,7 +886,7 @@ public class UserSkillStore {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         boolean script = name.endsWith(".sh") || name.endsWith(".bash") || name.endsWith(".py")
                 || name.endsWith(".rb") || name.endsWith(".pl") || name.endsWith(".js") || name.endsWith(".mjs");
-        if (!script) return;
+        if (!script){ return; }
         try {
             Set<PosixFilePermission> perms = EnumSet.noneOf(PosixFilePermission.class);
             perms.addAll(Files.getPosixFilePermissions(file));
@@ -920,11 +920,11 @@ public class UserSkillStore {
             try (InputStream body = resp.body()) {
                 if (code >= 300 && code < 400) {
                     String loc = resp.headers().firstValue("Location").orElse(null);
-                    if (loc == null || loc.isBlank()) throw new BizException("下载失败：重定向没有 Location");
+                    if (loc == null || loc.isBlank()){ throw new BizException("下载失败：重定向没有 Location"); }
                     current = current.resolve(loc.trim());
                     continue;
                 }
-                if (code != 200) throw new BizException("下载失败：HTTP " + code);
+                if (code != 200){ throw new BizException("下载失败：HTTP " + code); }
                 byte[] bytes = readLimited(body, MAX_URL_BYTES);
                 return new String(bytes, StandardCharsets.UTF_8);
             } catch (BizException e) {
@@ -945,7 +945,7 @@ public class UserSkillStore {
         int n;
         while ((n = in.read(buf)) >= 0) {
             total += n;
-            if (total > limit) throw new BizException("技能文件过大（上限 " + (limit / 1024) + "KB）");
+            if (total > limit){ throw new BizException("技能文件过大（上限 " + (limit / 1024) + "KB）"); }
             out.write(buf, 0, n);
         }
         return out.toByteArray();
@@ -954,10 +954,10 @@ public class UserSkillStore {
     private static String readText(Path file, int limit) {
         try {
             long size = Files.size(file);
-            if (size > limit) throw new BizException("文件过大，不能在线查看（上限 " + (limit / 1024) + "KB）");
+            if (size > limit){ throw new BizException("文件过大，不能在线查看（上限 " + (limit / 1024) + "KB）"); }
             byte[] bytes = Files.readAllBytes(file);
             for (int i = 0; i < Math.min(bytes.length, 512); i++) {
-                if (bytes[i] == 0) throw new BizException("二进制文件不支持预览");
+                if (bytes[i] == 0){ throw new BizException("二进制文件不支持预览"); }
             }
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -997,7 +997,7 @@ public class UserSkillStore {
 
     private static boolean isBinary(String path) {
         int dot = path.lastIndexOf('.');
-        if (dot < 0 || dot == path.length() - 1) return false;
+        if (dot < 0 || dot == path.length() - 1){ return false; }
         return BINARY_EXT.contains(path.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
@@ -1020,7 +1020,7 @@ public class UserSkillStore {
     }
 
     private static void deleteRecursively(Path dir) throws IOException {
-        if (dir == null || !Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) return;
+        if (dir == null || !Files.exists(dir, LinkOption.NOFOLLOW_LINKS)){ return; }
         try (Stream<Path> walk = Files.walk(dir)) {
             for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(p);

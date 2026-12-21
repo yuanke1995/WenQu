@@ -47,7 +47,7 @@ public class AgentxImageIntake {
     /** 模型读不了图时的说明与降级登记；能读或没传图则返回空串。 */
     private String noteOf(ChatCommand cmd, String ref, List<UserImageService.UserImage> userImgs,
                           boolean chatSeesImages, WenquSourcePool pool) {
-        if (userImgs.isEmpty()) return "";
+        if (userImgs.isEmpty()){ return ""; }
         if (chatSeesImages) {
             log.info("[IMAGE] 聊天模型自带图片理解，图片直发模型: session={} model={} count={}",
                     cmd.getSessionId(), ref, userImgs.size());

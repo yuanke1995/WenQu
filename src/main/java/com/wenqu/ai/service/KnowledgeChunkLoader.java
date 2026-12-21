@@ -44,13 +44,13 @@ public class KnowledgeChunkLoader {
      * 丢弃，以表为准不依赖 metadata）
      */
     public Map<String, Knowledge> loadKnowledgeBatch(List<Document> vectorDocs) {
-        if (vectorDocs == null || vectorDocs.isEmpty()) return Map.of();
+        if (vectorDocs == null || vectorDocs.isEmpty()){ return Map.of(); }
         List<String> ids = vectorDocs.stream()
                 .map(d -> String.valueOf(d.getId()))
                 .filter(id -> id != null && !id.isBlank())
                 .distinct()
                 .toList();
-        if (ids.isEmpty()) return Map.of();
+        if (ids.isEmpty()){ return Map.of(); }
         try {
             // 平台视图载回：向量命中已过库门，官方手册块是 tenant_id=default，需跨租户载回正文
             Map<String, Knowledge> out = loadByIds(ids);
@@ -79,20 +79,20 @@ public class KnowledgeChunkLoader {
     private void resolveAugmentedHits(List<String> missing, Map<String, Knowledge> out) {
         Set<String> kids = new LinkedHashSet<>();
         for (KnowledgeQa qa : queryQa(missing)) {
-            if (qa.getKnowledgeId() != null) kids.add(qa.getKnowledgeId());
+            if (qa.getKnowledgeId() != null){ kids.add(qa.getKnowledgeId()); }
         }
         for (KnowledgeChild c : queryChild(missing)) {
-            if (c.getKnowledgeId() != null) kids.add(c.getKnowledgeId());
+            if (c.getKnowledgeId() != null){ kids.add(c.getKnowledgeId()); }
         }
-        if (kids.isEmpty()) return;
+        if (kids.isEmpty()){ return; }
         Map<String, Knowledge> chunkById = loadByIds(kids);
         for (KnowledgeQa qa : queryQa(missing)) {
             Knowledge chunk = chunkById.get(qa.getKnowledgeId());
-            if (chunk != null) out.put(String.valueOf(qa.getId()), chunk);
+            if (chunk != null){ out.put(String.valueOf(qa.getId()), chunk); }
         }
         for (KnowledgeChild c : queryChild(missing)) {
             Knowledge chunk = chunkById.get(c.getKnowledgeId());
-            if (chunk != null) out.put(String.valueOf(c.getId()), chunk);
+            if (chunk != null){ out.put(String.valueOf(c.getId()), chunk); }
         }
     }
 
@@ -133,7 +133,7 @@ public class KnowledgeChunkLoader {
                 .map(String::valueOf)
                 .filter(id -> !id.isBlank())
                 .collect(Collectors.toSet());
-        if (docIds.isEmpty()) return Set.of();
+        if (docIds.isEmpty()){ return Set.of(); }
         try {
             List<AiDocument> blocked = documentMapper.selectList(
                     new QueryWrapper<AiDocument>()

@@ -68,7 +68,7 @@ public class WenquRedisMessageBus implements MessageBus {
             int cap = maxCount <= 0 ? 100 : maxCount;
             for (int i = 0; i < cap; i++) {
                 String raw = redisUtil.listLeftPop(key);
-                if (raw == null) break;
+                if (raw == null){ break; }
                 out.add(new BusEntry(UUID.randomUUID().toString(), parse(raw)));
             }
             return out;
@@ -111,17 +111,17 @@ public class WenquRedisMessageBus implements MessageBus {
     public Mono<List<BusEntry>> logRead(String key, String since, int maxCount) {
         return Mono.fromCallable(() -> {
             List<String> raw = redisUtil.listRange(key);
-            if (raw == null) return List.of();
+            if (raw == null){ return List.of(); }
             long cursor = parseLong(since, 0L);
             int cap = maxCount <= 0 ? 100 : maxCount;
             List<BusEntry> out = new ArrayList<>();
             for (String one : raw) {
                 Map<String, Object> env = parse(one);
                 String id = String.valueOf(env.get("id"));
-                if (parseLong(id, 0L) <= cursor) continue;
+                if (parseLong(id, 0L) <= cursor){ continue; }
                 Object p = env.get("p");
                 out.add(new BusEntry(id, p instanceof Map<?, ?> m ? cast(m) : Map.of()));
-                if (out.size() >= cap) break;
+                if (out.size() >= cap){ break; }
             }
             return out;
         });
@@ -165,7 +165,7 @@ public class WenquRedisMessageBus implements MessageBus {
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(String json) {
-        if (json == null || json.isBlank()) return Map.of();
+        if (json == null || json.isBlank()){ return Map.of(); }
         Object o = JSON.parseObject(json);
         return o instanceof Map<?, ?> m ? cast(m) : Map.of();
     }
@@ -176,7 +176,7 @@ public class WenquRedisMessageBus implements MessageBus {
     }
 
     private static long parseLong(String s, long dft) {
-        if (s == null) return dft;
+        if (s == null){ return dft; }
         try {
             return Long.parseLong(s);
         } catch (NumberFormatException e) {

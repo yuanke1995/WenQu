@@ -44,8 +44,8 @@ public final class OpenApiCallAttr {
     /** 打标记（首个原因生效，重复调用不改写）；不在 Web 请求里时静默忽略 */
     public static void mark(String reason) {
         HttpServletRequest req = current();
-        if (req == null || reason == null || reason.isBlank()) return;
-        if (req.getAttribute(ATTR) == null) req.setAttribute(ATTR, reason);
+        if (req == null || reason == null || reason.isBlank()){ return; }
+        if (req.getAttribute(ATTR) == null){ req.setAttribute(ATTR, reason); }
     }
 
     /** 缺 scope 的专用标记：把「缺哪一个」写进原因，否则看板上所有 403 长得一样 */

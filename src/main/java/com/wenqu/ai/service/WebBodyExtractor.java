@@ -56,7 +56,7 @@ public final class WebBodyExtractor {
 
     /** 抓取结果直接用这个：charset 交给 jsoup 按 BOM / meta 自动探测 */
     public static String extract(byte[] bytes, int maxChars) {
-        if (bytes == null || bytes.length == 0) return "";
+        if (bytes == null || bytes.length == 0){ return ""; }
         Document doc;
         try {
             doc = Jsoup.parse(new ByteArrayInputStream(bytes), null, "");
@@ -68,7 +68,7 @@ public final class WebBodyExtractor {
 
     /** 字符串入口（测试与已有 HTML 文本复用）；上限非正数时取默认值 */
     public static String extract(String html, int maxChars) {
-        if (html == null || html.isBlank()) return "";
+        if (html == null || html.isBlank()){ return ""; }
         return extractFrom(Jsoup.parse(html), maxChars > 0 ? maxChars : DEFAULT_MAX_CHARS);
     }
 
@@ -86,7 +86,7 @@ public final class WebBodyExtractor {
             text = renderText(doc.body());
         }
         text = normalize(text);
-        if (text.length() <= cap) return text;
+        if (text.length() <= cap){ return text; }
         return text.substring(0, cap) + "\n…（正文已截断，未抓取完整内容）";
     }
 
@@ -95,7 +95,7 @@ public final class WebBodyExtractor {
         doc.select(NOISE_SELECTOR).remove();
         for (Element el : doc.select("*")) {
             for (Node child : new ArrayList<>(el.childNodes())) {
-                if (child instanceof Comment) child.remove();
+                if (child instanceof Comment){ child.remove(); }
             }
         }
     }
@@ -116,7 +116,7 @@ public final class WebBodyExtractor {
                     bestLen = len;
                 }
             }
-            if (best != null && bestLen >= MIN_CONTENT_CHARS) return best;
+            if (best != null && bestLen >= MIN_CONTENT_CHARS){ return best; }
         }
         return doc.body();
     }
@@ -133,16 +133,16 @@ public final class WebBodyExtractor {
             sb.append(text.getWholeText());
             return;
         }
-        if (node instanceof Comment) return;
-        if (!(node instanceof Element el)) return;
+        if (node instanceof Comment){ return; }
+        if (!(node instanceof Element el)){ return; }
         // jsoup 的 br 不算 block，显式当换行处理，否则「第二行<br>第三行」会粘成一行
         if ("br".equals(el.tagName())) {
             sb.append('\n');
             return;
         }
-        if (el.isBlock()) sb.append('\n');
-        for (Node child : el.childNodes()) render(child, sb);
-        if (el.isBlock()) sb.append('\n');
+        if (el.isBlock()){ sb.append('\n'); }
+        for (Node child : el.childNodes()){ render(child, sb); }
+        if (el.isBlock()){ sb.append('\n'); }
     }
 
     /** 每行内空白折叠、空行丢弃，段与段之间保留一个换行 */
@@ -150,7 +150,7 @@ public final class WebBodyExtractor {
         List<String> lines = new ArrayList<>();
         for (String line : raw.split("\\r?\\n")) {
             String clean = line.replaceAll("\\s+", " ").trim();
-            if (!clean.isEmpty()) lines.add(clean);
+            if (!clean.isEmpty()){ lines.add(clean); }
         }
         return String.join("\n", lines);
     }

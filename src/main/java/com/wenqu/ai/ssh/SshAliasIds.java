@@ -29,14 +29,14 @@ public final class SshAliasIds {
     }
 
     public static Parsed parse(String virtualId) {
-        if (virtualId == null || !virtualId.startsWith(PREFIX)) return null;
+        if (virtualId == null || !virtualId.startsWith(PREFIX)){ return null; }
         String rest = virtualId.substring(PREFIX.length());
         int i = rest.indexOf(':');
-        if (i <= 0 || i == rest.length() - 1) return null;
+        if (i <= 0 || i == rest.length() - 1){ return null; }
         String executorId = rest.substring(0, i);
         try {
             String alias = new String(Base64.getUrlDecoder().decode(rest.substring(i + 1)), StandardCharsets.UTF_8);
-            if (alias.isBlank()) return null;
+            if (alias.isBlank()){ return null; }
             return new Parsed(executorId, alias);
         } catch (IllegalArgumentException e) {
             return null;

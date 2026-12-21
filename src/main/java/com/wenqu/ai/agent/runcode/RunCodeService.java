@@ -58,8 +58,8 @@ public class RunCodeService {
      */
     public Outcome run(RunCodeBridge bridge, ProvisionerSandboxBackend backend, String script,
                        ToolStubRenderer.Lang lang, Consumer<String> outputSink) {
-        if (backend == null) return Outcome.infra("沙盒不可用：本轮没能拿到沙盒执行环境，run_code 未执行。");
-        if (script == null || script.isBlank()) return Outcome.text("脚本不能为空。");
+        if (backend == null){ return Outcome.infra("沙盒不可用：本轮没能拿到沙盒执行环境，run_code 未执行。"); }
+        if (script == null || script.isBlank()){ return Outcome.text("脚本不能为空。"); }
         if (script.length() > MAX_SCRIPT_CHARS) {
             return Outcome.text("脚本过长（" + script.length() + " 字 > " + MAX_SCRIPT_CHARS
                     + "）。请拆成几段依次运行，或先把处理逻辑写成文件再执行那个文件。");
@@ -87,10 +87,10 @@ public class RunCodeService {
                     : stubs.render(bridge.callableSpecs(), base, token, maxCalls, maxParallel,
                     bridge.subCallTimeoutMs());
             ProvisionerSandboxBackend.WriteResult w1 = backend.write(dir + "/" + lang.stubFile(), stub);
-            if (w1.error != null) return Outcome.text("写入工具客户端失败：" + w1.error + "（run_code 未执行）");
+            if (w1.error != null){ return Outcome.text("写入工具客户端失败：" + w1.error + "（run_code 未执行）"); }
             ProvisionerSandboxBackend.WriteResult w2 =
                     backend.write(dir + "/" + lang.scriptFile(), script + "\n");
-            if (w2.error != null) return Outcome.text("写入脚本失败：" + w2.error + "（run_code 未执行）");
+            if (w2.error != null){ return Outcome.text("写入脚本失败：" + w2.error + "（run_code 未执行）"); }
 
             String command = "cd " + dir + " && " + lang.command();
             long t0 = System.currentTimeMillis();
@@ -112,8 +112,8 @@ public class RunCodeService {
                     ? "(脚本没有任何输出——只有 print/console.log 到标准输出的内容才会回到对话里，"
                       + (lang == ToolStubRenderer.Lang.JAVASCRIPT ? "注意不是 return" : "注意不是函数返回值") + ")"
                     : stdout);
-            if (resp.truncated) out.append("\n…（输出过长已截断）");
-            if (timedOut) out.append("\n…（追踪超时，命令可能仍在沙盒里跑）");
+            if (resp.truncated){ out.append("\n…（输出过长已截断）"); }
+            if (timedOut){ out.append("\n…（追踪超时，命令可能仍在沙盒里跑）"); }
             out.append("\n[运行 ] 耗时 ").append(ms).append("ms，子调用 ").append(bridge.callsUsed())
                     .append("/").append(maxCalls).append(" 次");
             if (resp.infraError) {
@@ -152,9 +152,9 @@ public class RunCodeService {
      */
     private String callbackBase() {
         String v = configService.get("sandbox.callbackBaseUrl");
-        if (v == null || v.isBlank()) return null;
+        if (v == null || v.isBlank()){ return null; }
         String t = v.trim();
-        while (t.endsWith("/")) t = t.substring(0, t.length() - 1);
+        while (t.endsWith("/")){ t = t.substring(0, t.length() - 1); }
         return t;
     }
 
@@ -166,7 +166,7 @@ public class RunCodeService {
     public String workDir() {
         String root = configService.get("sandbox.virtualPathPrefix");
         String r = root == null || root.isBlank() ? "/home/gem/user-data" : root.trim();
-        while (r.endsWith("/")) r = r.substring(0, r.length() - 1);
+        while (r.endsWith("/")){ r = r.substring(0, r.length() - 1); }
         return r + "/.wenqu-run";
     }
 
@@ -192,11 +192,11 @@ public class RunCodeService {
             java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
             m.put("kind", infra ? "infra" : timedOut ? "timeout"
                     : exit != null && exit != 0 ? "exit" : "ok");
-            if (exit != null) m.put("exit", exit);
+            if (exit != null){ m.put("exit", exit); }
             m.put("ms", ms);
             m.put("calls", calls);
-            if (maxCalls > 0) m.put("maxCalls", maxCalls);
-            if (truncated) m.put("truncated", true);
+            if (maxCalls > 0){ m.put("maxCalls", maxCalls); }
+            if (truncated){ m.put("truncated", true); }
             return m;
         }
     }

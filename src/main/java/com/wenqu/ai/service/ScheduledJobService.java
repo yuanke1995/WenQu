@@ -202,7 +202,7 @@ public class ScheduledJobService {
         int attention = 0;
         LocalDateTime next = null;
         for (ScheduledJob job : jobs) {
-            if (runningJobs.contains(job.getId())) running++;
+            if (runningJobs.contains(job.getId())){ running++; }
             if (Integer.valueOf(1).equals(job.getEnabled())) {
                 enabled++;
                 if (job.getNextRunAt() != null && job.getNextRunAt().isBefore(dayEnd)) {
@@ -235,15 +235,15 @@ public class ScheduledJobService {
         for (List<ScheduledRun> runs : runsByJob.values()) {
             for (ScheduledRun run : runs) {
                 LocalDateTime at = run.getCreateTime() == null ? run.getStartedAt() : run.getCreateTime();
-                if (at == null || at.isBefore(cutoff)) continue;
+                if (at == null || at.isBefore(cutoff)){ continue; }
                 runs7d++;
-                if ("failed".equals(run.getStatus())) failed7d++;
-                else if ("succeeded".equals(run.getStatus())) succeeded7d++;
+                if ("failed".equals(run.getStatus())){ failed7d++; }
+                else if ("succeeded".equals(run.getStatus())){ succeeded7d++; }
             }
         }
         int rate = 0;
         int finished = succeeded7d + failed7d;
-        if (finished > 0) rate = Math.round(succeeded7d * 100f / finished);
+        if (finished > 0){ rate = Math.round(succeeded7d * 100f / finished); }
 
         return new ScheduledJobOverviewVo(jobs.size(), enabled, running, todayRuns, todayDue,
                 runs7d, failed7d, finished == 0 ? null : rate, attention, ts(next));
@@ -257,7 +257,7 @@ public class ScheduledJobService {
         LocalDateTime cursor = LocalDateTime.now();
         for (int i = 0; i < n; i++) {
             LocalDateTime at = nextRunAt(cron, timezone, cursor);
-            if (at == null) break;
+            if (at == null){ break; }
             out.add(at.toString());
             cursor = at;
         }
@@ -303,14 +303,14 @@ public class ScheduledJobService {
     public int purgeRuns() {
         int days = configService.getInt("scheduled.runRetentionDays",
                 com.wenqu.ai.config.ConfigDefaults.SCHEDULED_RUN_RETENTION_DAYS);
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         LocalDateTime cutoff = LocalDateTime.now().minusDays(days);
         int total = 0;
         while (true) {
             int n = runMapper.purgeExpired(cutoff, RUN_KEEP_PER_JOB, RUN_PURGE_BATCH);
             total += n;
-            if (n < RUN_PURGE_BATCH) break;
-            if (total > 1_000_000) break;
+            if (n < RUN_PURGE_BATCH){ break; }
+            if (total > 1_000_000){ break; }
         }
         if (total > 0) {
             log.info("[SCHEDULED] 执行记录清理：删除 {} 条（早于 {} 或超出每任务最近 {} 条）",
@@ -392,7 +392,7 @@ public class ScheduledJobService {
      * 不会把用户特意停掉的任务擅自放跑。
      */
     public void pauseByArchive(String projectId) {
-        if (projectId == null || projectId.isBlank()) return;
+        if (projectId == null || projectId.isBlank()){ return; }
         List<ScheduledJob> jobs = jobMapper.selectList(new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getProjectId, projectId)
                 .eq(ScheduledJob::getDeleted, 0)
@@ -415,7 +415,7 @@ public class ScheduledJobService {
      * <p>下次执行时刻从「现在」重算——归档期间错过的轮次不补跑（与手动启停同口径）。
      */
     public void resumeByArchive(String projectId) {
-        if (projectId == null || projectId.isBlank()) return;
+        if (projectId == null || projectId.isBlank()){ return; }
         List<ScheduledJob> jobs = jobMapper.selectList(new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getProjectId, projectId)
                 .eq(ScheduledJob::getDeleted, 0)
@@ -435,7 +435,7 @@ public class ScheduledJobService {
 
     /** 用户态校验：工作区已归档则抛可读错误（请求线程里用，身份取登录用户） */
     private void assertProjectActive(String uid, String projectId) {
-        if (projectId == null || projectId.isBlank()) return;
+        if (projectId == null || projectId.isBlank()){ return; }
         Project p = projectService.ownedOrNull(uid, projectId);
         if (p != null && Project.STATUS_ARCHIVED.equals(p.getStatus())) {
             throw new BizException("工作区已归档：恢复后才能新建/启用归属它的任务");
@@ -444,7 +444,7 @@ public class ScheduledJobService {
 
     /** 服务端态判定：调度线程里没有登录身份，按 id 直查（归档时 pauseByArchive 已停用，这里是防御网） */
     private boolean isProjectArchived(String projectId) {
-        if (projectId == null || projectId.isBlank()) return false;
+        if (projectId == null || projectId.isBlank()){ return false; }
         Project p = projectService.byId(projectId);
         return p != null && Project.STATUS_ARCHIVED.equals(p.getStatus());
     }
@@ -604,11 +604,11 @@ public class ScheduledJobService {
                     log.warn("[SCHEDULED] 任务「{}」重试调度被拒，按最终失败收口：{}", fresh.getName(), e.getMessage());
                 }
             }
-            if (!handedOff) notifyRunOutcome(fresh, run);
+            if (!handedOff){ notifyRunOutcome(fresh, run); }
         } catch (Exception e) {
             log.error("[SCHEDULED] 任务「{}」执行链异常：{}", job.getName(), e.getMessage(), e);
         } finally {
-            if (!handedOff) runningJobs.remove(job.getId());
+            if (!handedOff){ runningJobs.remove(job.getId()); }
         }
     }
 
@@ -699,12 +699,12 @@ public class ScheduledJobService {
      */
     private void notifyRunOutcome(ScheduledJob job, ScheduledRun run) {
         String pref = job.getNotifyOn() == null ? NOTIFY_ALL : job.getNotifyOn();
-        if (NOTIFY_NONE.equals(pref)) return;
+        if (NOTIFY_NONE.equals(pref)){ return; }
         String status = run.getStatus();
         String sid = run.getSessionId();
         int attempt = run.getAttempt() == null ? 1 : run.getAttempt();
         if ("succeeded".equals(status)) {
-            if (NOTIFY_FAILURE.equals(pref)) return;
+            if (NOTIFY_FAILURE.equals(pref)){ return; }
             String title = attempt > 1
                     ? "定时任务「" + job.getName() + "」重试后完成"
                     : "定时任务「" + job.getName() + "」执行完成";
@@ -715,7 +715,7 @@ public class ScheduledJobService {
                     title, body, sid == null ? null : "session", sid);
         } else if ("failed".equals(status)) {
             String reason = run.getError() == null ? "执行异常，详情见执行历史。" : run.getError();
-            if (attempt > 1) reason = reason + "（已尝试 " + attempt + " 次）";
+            if (attempt > 1){ reason = reason + "（已尝试 " + attempt + " 次）"; }
             notificationService.create(job.getUid(), Notification.TYPE_SCHEDULE_FAILED,
                     "定时任务「" + job.getName() + "」执行失败",
                     reason,
@@ -726,7 +726,7 @@ public class ScheduledJobService {
     /** 任务到期停用通知：只在不是「不通知」时发；到期是生命周期事件，不是失败 */
     private void notifyExpired(ScheduledJob job) {
         String pref = job.getNotifyOn() == null ? NOTIFY_ALL : job.getNotifyOn();
-        if (NOTIFY_NONE.equals(pref)) return;
+        if (NOTIFY_NONE.equals(pref)){ return; }
         notificationService.create(job.getUid(), Notification.TYPE_SCHEDULE_EXPIRED,
                 "定时任务「" + job.getName() + "」已到期停用",
                 "已到达设定的到期时间，任务自动停用；需要继续运行请修改到期时间并重新启用。",
@@ -740,7 +740,7 @@ public class ScheduledJobService {
     /** 校验 cron 与 timezone：**必须 5 段**（分 时 日 月 周）——与平台版口径一致（不接受含秒写法） */
     public static void validateCron(String cron, String timezone) {
         String c = normalizeCron(cron);
-        if (c.isEmpty()) throw new BizException("定时规则不能为空");
+        if (c.isEmpty()){ throw new BizException("定时规则不能为空"); }
         if (c.split(" ").length != 5) {
             throw new BizException("定时规则需为 5 段（分 时 日 月 周），如 0 9 * * 1-5 表示工作日 9 点");
         }
@@ -780,23 +780,23 @@ public class ScheduledJobService {
 
     private ScheduledJob mustOwn(String uid, String id) {
         ScheduledJob job = id == null ? null : jobMapper.selectById(id);
-        if (job == null || Integer.valueOf(1).equals(job.getDeleted())) throw new BizException("定时任务不存在");
-        if (!job.getUid().equals(uid)) throw new BizException("无权操作他人的定时任务");
+        if (job == null || Integer.valueOf(1).equals(job.getDeleted())){ throw new BizException("定时任务不存在"); }
+        if (!job.getUid().equals(uid)){ throw new BizException("无权操作他人的定时任务"); }
         return job;
     }
 
     private void applyBody(ScheduledJob job, Map<String, Object> body, boolean creating) {
-        if (body == null) body = Map.of();
+        if (body == null){ body = Map.of(); }
         Object name = body.get("name");
         if (creating || name != null) {
             String n = str(name);
-            if (n.isEmpty()) throw new BizException("请填写任务名称");
+            if (n.isEmpty()){ throw new BizException("请填写任务名称"); }
             job.setName(trimTo(n, MAX_NAME));
         }
         Object prompt = body.get("prompt");
         if (creating || prompt != null) {
             String p = str(prompt);
-            if (p.isEmpty()) throw new BizException("请填写每轮发送给智能体的指令");
+            if (p.isEmpty()){ throw new BizException("请填写每轮发送给智能体的指令"); }
             job.setPrompt(trimTo(p, MAX_PROMPT));
         }
         Object projectId = body.get("projectId");
@@ -838,7 +838,7 @@ public class ScheduledJobService {
         Object notifyOn = body.get("notifyOn");
         if (creating || notifyOn != null) {
             String n = str(notifyOn).toLowerCase();
-            if (n.isEmpty()) n = NOTIFY_ALL;
+            if (n.isEmpty()){ n = NOTIFY_ALL; }
             if (!Set.of(NOTIFY_ALL, NOTIFY_FAILURE, NOTIFY_NONE).contains(n)) {
                 throw new BizException("通知偏好只能是 all / failure / none");
             }
@@ -889,15 +889,15 @@ public class ScheduledJobService {
             job.setEnabled(1);
         }
         if (creating) {
-            if (job.getNotifyOn() == null) job.setNotifyOn(NOTIFY_ALL);
-            if (job.getMaxRetries() == null) job.setMaxRetries(0);
-            if (job.getRetryIntervalSec() == null) job.setRetryIntervalSec(60);
+            if (job.getNotifyOn() == null){ job.setNotifyOn(NOTIFY_ALL); }
+            if (job.getMaxRetries() == null){ job.setMaxRetries(0); }
+            if (job.getRetryIntervalSec() == null){ job.setRetryIntervalSec(60); }
         }
     }
 
     /** 一次拉取本用户所有任务的最近执行记录，按任务分组；避免列表逐卡查一次（N+1） */
     private Map<String, List<ScheduledRun>> recentRuns(String uid, List<ScheduledJob> jobs) {
-        if (jobs == null || jobs.isEmpty()) return Map.of();
+        if (jobs == null || jobs.isEmpty()){ return Map.of(); }
         List<String> ids = jobs.stream().map(ScheduledJob::getId).toList();
         List<ScheduledRun> runs = runMapper.selectList(new LambdaQueryWrapper<ScheduledRun>()
                 .eq(ScheduledRun::getUid, uid)
@@ -916,7 +916,7 @@ public class ScheduledJobService {
         Map<String, String> out = new HashMap<>();
         for (ScheduledJob job : jobs) {
             String pid = job.getProjectId();
-            if (pid == null || pid.isBlank() || out.containsKey(pid)) continue;
+            if (pid == null || pid.isBlank() || out.containsKey(pid)){ continue; }
             Project p = projectService.byId(pid);
             out.put(pid, p == null ? null : p.getName());
         }
@@ -935,18 +935,18 @@ public class ScheduledJobService {
         for (ScheduledRun run : runs) {
             String status = run.getStatus();
             // 没有活线程兜着的 running 视为失败：与卡片上「上次失败」的口径一致
-            if (!live && "running".equals(status)) status = "failed";
-            if (recent.size() < 7) recent.add(status);
+            if (!live && "running".equals(status)){ status = "failed"; }
+            if (recent.size() < 7){ recent.add(status); }
             LocalDateTime at = run.getCreateTime() == null ? run.getStartedAt() : run.getCreateTime();
             if (at != null && !at.isBefore(cutoff)) {
                 runs7d++;
-                if ("failed".equals(status)) failed7d++;
+                if ("failed".equals(status)){ failed7d++; }
             }
-            if ("succeeded".equals(status)) succeeded++;
-            else if ("failed".equals(status)) failed++;
+            if ("succeeded".equals(status)){ succeeded++; }
+            else if ("failed".equals(status)){ failed++; }
             if (counting && !"running".equals(status)) {
-                if ("failed".equals(status)) consecutive++;
-                else counting = false;
+                if ("failed".equals(status)){ consecutive++; }
+                else { counting = false; }
             }
         }
         int finished = succeeded + failed;
@@ -991,7 +991,7 @@ public class ScheduledJobService {
 
     /** 解析任务绑定的智能体：本租户优先，平台共享单行（网页操作助手）在保留租户里，单独补取 */
     private Agent resolveAgent(String agentId) {
-        if (agentId == null || agentId.isBlank()) return null;
+        if (agentId == null || agentId.isBlank()){ return null; }
         Agent a = agentMapper.selectById(agentId);
         return a != null ? a : platformAgentLookup.find(agentId);
     }
@@ -1032,7 +1032,7 @@ public class ScheduledJobService {
     /** 上次执行明细（重启残留的 running 行按失败呈现，不改库）。 */
     private ScheduledRunVo lastRunVo(ScheduledJob job, List<ScheduledRun> runs) {
         ScheduledRun last = runs.isEmpty() ? null : runs.get(0);
-        if (last == null) return null;
+        if (last == null){ return null; }
         boolean live = runningJobs.contains(job.getId());
         boolean stale = !live && "running".equals(last.getStatus());
         return new ScheduledRunVo(
@@ -1061,7 +1061,7 @@ public class ScheduledJobService {
     }
 
     private static int intOr(Object o, int def) {
-        if (o == null) return def;
+        if (o == null){ return def; }
         try {
             return Integer.parseInt(String.valueOf(o).trim());
         } catch (Exception e) {
@@ -1071,7 +1071,7 @@ public class ScheduledJobService {
 
     private static Integer nullableInt(Object o) {
         String s = str(o);
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         try {
             return Integer.parseInt(s);
         } catch (Exception e) {
@@ -1081,7 +1081,7 @@ public class ScheduledJobService {
 
     private static LocalDateTime parseDateTime(Object o) {
         String s = str(o);
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         try {
             return LocalDateTime.parse(s.replace(' ', 'T'));
         } catch (Exception e) {
@@ -1098,13 +1098,13 @@ public class ScheduledJobService {
     }
 
     private static boolean bool(Object o) {
-        if (o == null) return false;
-        if (o instanceof Boolean b) return b;
+        if (o == null){ return false; }
+        if (o instanceof Boolean b){ return b; }
         return "true".equalsIgnoreCase(String.valueOf(o)) || "1".equals(String.valueOf(o));
     }
 
     private static String trimTo(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.trim();
         return t.length() <= max ? t : t.substring(0, max);
     }

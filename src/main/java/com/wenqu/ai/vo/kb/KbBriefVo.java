@@ -30,7 +30,7 @@ public record KbBriefVo(
         LocalDateTime updateTime) {
 
     public static KbBriefVo of(KnowledgeBase kb) {
-        if (kb == null) return null;
+        if (kb == null){ return null; }
         return new KbBriefVo(kb.getId(), kb.getName(), kb.getDescription(), kb.getIcon(),
                 kb.getIsDefault(), kb.getBuiltin(), kb.getArchived() == null ? 0 : kb.getArchived(),
                 kb.getEmbeddingRef(), kb.getGraphEnabled(), kb.getUpdateTime());

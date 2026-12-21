@@ -199,7 +199,7 @@ public class McpClientService {
         if (onlyServers != null && onlyServers.isEmpty()) {
             return List.of(); // 智能体显式"不使用任何 MCP"：连接都不必建立
         }
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         UserPool pool = ensureConnections(uid);
         // 连接是后台任务。问答链路只等一个有界窗口：连接没收敛就用已有连接/缓存工具先答，
         // 后台继续连，下一轮自然拿到新工具。若无限等待，一个不可达的 MCP 服务
@@ -223,23 +223,23 @@ public class McpClientService {
         // 否则同名工具在模型工具表里出现两次，说明与审批属性都不可控。
         // BrowserTools 走 invokeTool(uid, "浏览器操作", ...) 直调，不受本过滤影响。
         for (Map.Entry<String, McpSyncClient> entry : snap.entrySet()) {
-            if (onlyServers != null && !onlyServers.contains(entry.getKey())) continue;
-            if (!internalBrowser && BrowserTools.PLATFORM_BROWSER_SERVER.equals(entry.getKey())) continue;
+            if (onlyServers != null && !onlyServers.contains(entry.getKey())){ continue; }
+            if (!internalBrowser && BrowserTools.PLATFORM_BROWSER_SERVER.equals(entry.getKey())){ continue; }
             McpSyncClient client = entry.getValue();
             CachedTools cached = cacheSnap.get(entry.getKey());
             if (cached != null && cached.fresh(now)) {
-                for (McpSchema.Tool tool : cached.tools) callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId));
+                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId)); }
                 continue;
             }
             if (cached != null) {
                 // 过期：旧清单先照常返回（问答不被远程列表拖住），后台单飞刷新，下一轮拿新的
-                for (McpSchema.Tool tool : cached.tools) callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId));
+                for (McpSchema.Tool tool : cached.tools){ callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId)); }
                 refreshToolsAsync(pool, uid, entry.getKey(), client);
                 continue;
             }
             try {
                 List<McpSchema.Tool> tools = client.listTools().tools();
-                for (McpSchema.Tool tool : tools) callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId));
+                for (McpSchema.Tool tool : tools){ callbacks.add(auditCallback(client, tool, uid, entry.getKey(), agentId)); }
                 putCacheIfCurrent(pool, entry.getKey(), client, tools);
             } catch (Exception e) {
                 log.warn("[MCP] uid={} 拉取 server {} 工具列表失败（跳过该 server）: {}",
@@ -251,7 +251,7 @@ public class McpClientService {
         if (!failed.isEmpty()) {
             synchronized (pool) {
                 failed.forEach((name, st) -> {
-                    if (pool.clients.get(name) == snap.get(name)) pool.states.put(name, st);
+                    if (pool.clients.get(name) == snap.get(name)){ pool.states.put(name, st); }
                 });
             }
         }
@@ -268,7 +268,7 @@ public class McpClientService {
     private static void putCacheIfCurrent(UserPool pool, String name, McpSyncClient client,
                                           List<McpSchema.Tool> tools) {
         synchronized (pool) {
-            if (pool.clients.get(name) != client) return;
+            if (pool.clients.get(name) != client){ return; }
             pool.toolsCache.put(name, new CachedTools(List.copyOf(tools), System.currentTimeMillis()));
         }
     }
@@ -276,7 +276,7 @@ public class McpClientService {
     /** 过期清单的后台刷新（每服务单飞）：失败继续用旧清单，下一轮再试 */
     private void refreshToolsAsync(UserPool pool, String uid, String name, McpSyncClient client) {
         synchronized (pool) {
-            if (!pool.toolsRefreshing.add(name)) return; // 已有刷新在跑，别堆任务
+            if (!pool.toolsRefreshing.add(name)){ return; }// 已有刷新在跑，别堆任务// 已有刷新在跑，别堆任务
         }
         try {
             connectExecutor.submit(() -> {
@@ -324,7 +324,7 @@ public class McpClientService {
     }
 
     public List<McpServerRowVo> serverStatuses(String uid, boolean verifyOnline, boolean withTools) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         UserPool pool = ensureConnections(uid);
 
         // 锁内只做本地快照（清单/状态/客户端引用），立即放锁。在线校验的 listTools 是秒级远程
@@ -347,14 +347,14 @@ public class McpClientService {
         Map<String, List<McpToolVo>> toolsOk = new LinkedHashMap<>();
         Map<String, String> flip = new LinkedHashMap<>();
         for (UserMcp row : rowsSnap) {
-            if (!Integer.valueOf(1).equals(row.getEnabled())) continue;
-            if (!"connected".equals(statesSnap.get(row.getName()))) continue;
+            if (!Integer.valueOf(1).equals(row.getEnabled())){ continue; }
+            if (!"connected".equals(statesSnap.get(row.getName()))){ continue; }
             boolean online = verifyOnline;
             // withTools 档：与在线校验同一段远程 IO，但不把失败翻成 failed（见方法注释第三档）
-            if (!online && !withTools) continue;
+            if (!online && !withTools){ continue; }
             McpSyncClient c = clientsSnap.get(row.getName());
             if (c == null) {
-                if (online) flip.put(row.getName(), "failed:连接已失效");
+                if (online){ flip.put(row.getName(), "failed:连接已失效"); }
                 continue;
             }
             try {
@@ -381,7 +381,7 @@ public class McpClientService {
             if (!flip.isEmpty()) {
                 synchronized (pool) {
                     flip.forEach((name, st) -> {
-                        if (pool.clients.get(name) == clientsSnap.get(name)) pool.states.put(name, st);
+                        if (pool.clients.get(name) == clientsSnap.get(name)){ pool.states.put(name, st); }
                     });
                 }
             }
@@ -404,7 +404,7 @@ public class McpClientService {
      * 复用已建立的连接（不额外建连）。
      */
     public java.util.Set<String> serverNames(String uid) {
-        if (uid == null || uid.isBlank()) return java.util.Set.of();
+        if (uid == null || uid.isBlank()){ return java.util.Set.of(); }
         UserPool pool = ensureConnections(uid);
         List<UserMcp> rows;
         synchronized (pool) {
@@ -436,15 +436,15 @@ public class McpClientService {
         } catch (Exception e) {
             return;
         }
-        if (interval <= 0) return;
+        if (interval <= 0){ return; }
         long now = System.currentTimeMillis();
         synchronized (this) {
-            if (now - lastPatrolAt < interval) return;
+            if (now - lastPatrolAt < interval){ return; }
             lastPatrolAt = now;
         }
         for (Map.Entry<String, UserPool> e : pools.entrySet()) {
             UserPool pool = e.getValue();
-            if (pool == null || now - pool.lastAccess >= IDLE_EVICT_MILLIS) continue;
+            if (pool == null || now - pool.lastAccess >= IDLE_EVICT_MILLIS){ continue; }
             try {
                 patrolPool(e.getKey(), pool);
             } catch (Exception ex) {
@@ -467,7 +467,7 @@ public class McpClientService {
             synchronized (pool) {
                 client = pool.clients.get(name);
             }
-            if (client == null) continue;
+            if (client == null){ continue; }
             try {
                 List<McpSchema.Tool> tools = client.listTools().tools();
                 putCacheIfCurrent(pool, name, client, tools);
@@ -475,7 +475,7 @@ public class McpClientService {
                 UserMcp row = null;
                 int token = 0;
                 synchronized (pool) {
-                    if (pool.clients.get(name) != client) continue;
+                    if (pool.clients.get(name) != client){ continue; }
                     pool.clients.remove(name);
                     pool.states.put(name, "failed:" + McpCodecs.rootMessage(e));
                     for (UserMcp r : pool.rows) {
@@ -488,13 +488,13 @@ public class McpClientService {
                 }
                 log.info("[MCP] uid={} server {} 巡检失败，已翻红并进入退避重试: {}", uid, name, McpCodecs.rootMessage(e));
                 McpCodecs.closeQuietly(List.of(client));
-                if (row != null) scheduleRetry(uid, pool, new ConnectTarget(row, token), 1);
+                if (row != null){ scheduleRetry(uid, pool, new ConnectTarget(row, token), 1); }
             }
         }
     }
 
     public void retryBroken(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         UserPool pool = ensureConnections(uid);
 
         // 锁内只做三件事：挑出要重连的目标、摘掉旧连接、置 connecting。connect+initialize 是
@@ -504,11 +504,11 @@ public class McpClientService {
         List<McpSyncClient> stale = new ArrayList<>();
         synchronized (pool) {
             for (UserMcp row : pool.rows) {
-                if (!Integer.valueOf(1).equals(row.getEnabled())) continue;
+                if (!Integer.valueOf(1).equals(row.getEnabled())){ continue; }
                 String name = row.getName();
-                if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()) continue;
-                if ("connected".equals(pool.states.get(name)) && pool.clients.get(name) != null) continue;
-                if ("connecting".equals(pool.states.get(name))) continue; // 后台任务正在连，别重复建连（会互踩+泄漏连接）
+                if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()){ continue; }
+                if ("connected".equals(pool.states.get(name)) && pool.clients.get(name) != null){ continue; }
+                if ("connecting".equals(pool.states.get(name))){ continue; }// 后台任务正在连，别重复建连（会互踩+泄漏连接）// 后台任务正在连，别重复建连（会互踩+泄漏连接）
                 stale.addAll(detachServer(pool, name));
                 pool.states.put(name, "connecting");
                 pool.specs.put(name, McpCodecs.specOf(row));
@@ -550,7 +550,7 @@ public class McpClientService {
                 String name = target.row().getName();
                 if (!tokenCurrent(pool, name, target.token())) {
                     McpSyncClient c = ok.remove(name);
-                    if (c != null) discard.add(c);
+                    if (c != null){ discard.add(c); }
                     bad.remove(name);
                     continue;
                 }
@@ -571,7 +571,7 @@ public class McpClientService {
      * 立即返回，新建连在后台进行，最终状态由 /status 轮询看到。
      */
     public void refresh(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         ensureConnections(uid);
     }
 
@@ -580,7 +580,7 @@ public class McpClientService {
      * 立即返回——期间各服务状态为 connecting，由轮询看到最终结果。
      */
     public void reload(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         UserPool pool = pools.computeIfAbsent(uid, k -> new UserPool());
         List<McpSyncClient> stale;
         synchronized (pool) {
@@ -600,15 +600,15 @@ public class McpClientService {
      * @param row 已校验归属与启停的服务记录（地址/类型/请求头拿最新配置建连）
      */
     public void reconnect(String uid, UserMcp row) {
-        if (uid == null || uid.isBlank()) return;
-        if (!Integer.valueOf(1).equals(row.getEnabled())) return; // 停用态不建连（启用=自动重连）
+        if (uid == null || uid.isBlank()){ return; }
+        if (!Integer.valueOf(1).equals(row.getEnabled())){ return; }// 停用态不建连（启用=自动重连）// 停用态不建连（启用=自动重连）
         String name = row.getName();
-        if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()) return;
+        if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()){ return; }
         // 先确保池与配置已对齐（含本服务最新配置），指纹未变时只是更新 lastAccess 立即返回
         UserPool pool = ensureConnections(uid);
         List<McpSyncClient> stale;
         synchronized (pool) {
-            if ("connecting".equals(pool.states.get(name))) return; // 已有在途建连，避免重复互踩+泄漏连接
+            if ("connecting".equals(pool.states.get(name))){ return; }// 已有在途建连，避免重复互踩+泄漏连接// 已有在途建连，避免重复互踩+泄漏连接
             // 保证池清单含本服务（状态展示顺序一致），不存在则补一条
             if (!pool.rows.stream().anyMatch(r -> name.equals(r.getName()))) {
                 pool.rows = new ArrayList<>(pool.rows);
@@ -654,7 +654,7 @@ public class McpClientService {
         synchronized (pool) {
             client = pool.clients.get(serverName);
             CachedTools cached = pool.toolsCache.get(serverName);
-            if (cached != null) cachedTools = cached.tools();
+            if (cached != null){ cachedTools = cached.tools(); }
         }
         if (client == null) {
             throw new BizException("服务「" + serverName + "」当前未连接，拿不到入参说明");
@@ -671,7 +671,7 @@ public class McpClientService {
         McpSchema.Tool target = tools.stream()
                 .filter(t -> toolName.equals(t.name()))
                 .findFirst().orElse(null);
-        if (target == null) throw new BizException("找不到工具「" + toolName + "」");
+        if (target == null){ throw new BizException("找不到工具「" + toolName + "」"); }
 
         McpSchema.JsonSchema js = target.inputSchema();
         Map<String, Object> schema = new LinkedHashMap<>();
@@ -681,10 +681,10 @@ public class McpClientService {
         } else {
             schema.put("type", js.type() == null ? "object" : js.type());
             schema.put("properties", js.properties() == null ? Map.of() : js.properties());
-            if (js.required() != null) schema.put("required", js.required());
-            if (js.additionalProperties() != null) schema.put("additionalProperties", js.additionalProperties());
-            if (js.defs() != null) schema.put("$defs", js.defs());
-            if (js.definitions() != null) schema.put("definitions", js.definitions());
+            if (js.required() != null){ schema.put("required", js.required()); }
+            if (js.additionalProperties() != null){ schema.put("additionalProperties", js.additionalProperties()); }
+            if (js.defs() != null){ schema.put("$defs", js.defs()); }
+            if (js.definitions() != null){ schema.put("definitions", js.definitions()); }
         }
         return new McpToolSchemaVo(
                 target.name(),
@@ -711,7 +711,7 @@ public class McpClientService {
      */
     public String callBrowserTool(String uid, String toolName, Map<String, Object> args) {
         McpInvokeVo r = invokeTool(uid, BrowserTools.PLATFORM_BROWSER_SERVER, toolName, args, true);
-        if (r == null) return "云端浏览器调用失败：无返回结果";
+        if (r == null){ return "云端浏览器调用失败：无返回结果"; }
         if (r.ok()) {
             return r.resultText() == null ? "" : r.resultText();
         }
@@ -750,7 +750,7 @@ public class McpClientService {
     private Map<String, String> headersOf(UserMcp row) {
         String stored = row.getHeaders();
         Map<String, String> headers = McpTransports.headersOf(stored, cryptoService);
-        if (!headers.isEmpty() || stored == null || stored.isBlank()) return headers;
+        if (!headers.isEmpty() || stored == null || stored.isBlank()){ return headers; }
         log.warn("[MCP] uid={} server {} 的请求头无法解密或格式非法，本次按无凭据连接",
                 row.getUid(), row.getName());
         return headers;
@@ -822,12 +822,12 @@ public class McpClientService {
     private List<UserMcp> withPlatformServers(List<UserMcp> personal) {
         List<UserMcp> platform = userMcpMapper.selectList(new LambdaQueryWrapper<UserMcp>()
                 .eq(UserMcp::getScope, UserMcp.SCOPE_PLATFORM).orderByAsc(UserMcp::getCreateTime));
-        if (platform.isEmpty()) return personal;
+        if (platform.isEmpty()){ return personal; }
         java.util.Set<String> taken = new java.util.HashSet<>();
-        for (UserMcp r : personal) taken.add(r.getName());
+        for (UserMcp r : personal){ taken.add(r.getName()); }
         List<UserMcp> out = new ArrayList<>(personal);
         for (UserMcp r : platform) {
-            if (!taken.add(r.getName())) continue;
+            if (!taken.add(r.getName())){ continue; }
             out.add(r);
         }
         return out;
@@ -845,7 +845,7 @@ public class McpClientService {
         Set<String> alive = new LinkedHashSet<>();
         for (UserMcp row : rows) {
             String name = row.getName();
-            if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()) continue;
+            if (name == null || name.isBlank() || row.getUrl() == null || row.getUrl().isBlank()){ continue; }
             alive.add(name);
             String spec = McpCodecs.specOf(row);
             if (!Integer.valueOf(1).equals(row.getEnabled())) {
@@ -856,7 +856,7 @@ public class McpClientService {
             if (pool.clients.containsKey(name) && spec.equals(pool.specs.get(name))) {
                 // 失败态不在这一步「复活」：在线校验判死的连接还挂在池里，改别的服务不能把它刷回绿点
                 String st = pool.states.get(name);
-                if (st == null || !st.startsWith("failed")) pool.states.put(name, "connected");
+                if (st == null || !st.startsWith("failed")){ pool.states.put(name, "connected"); }
                 continue;
             }
             if ("connecting".equals(pool.states.get(name)) && spec.equals(pool.specs.get(name))) {
@@ -872,7 +872,7 @@ public class McpClientService {
         known.addAll(pool.clients.keySet());
         known.addAll(pool.specs.keySet());
         for (String name : known) {
-            if (alive.contains(name)) continue;
+            if (alive.contains(name)){ continue; }
             stale.addAll(detachServer(pool, name));
             pool.states.remove(name);
         }
@@ -911,7 +911,7 @@ public class McpClientService {
      */
     private void connectAsync(String uid, UserPool pool, List<ConnectTarget> targets) {
         for (ConnectTarget target : targets) {
-            if (Thread.currentThread().isInterrupted()) return;
+            if (Thread.currentThread().isInterrupted()){ return; }
             connectOne(uid, pool, target, 0);
         }
     }
@@ -944,7 +944,7 @@ public class McpClientService {
                 }
             }
             synchronized (pool) {
-                if (!tokenCurrent(pool, name, target.token())) return; // 该服务已停用/删除/改配置，本轮作废
+                if (!tokenCurrent(pool, name, target.token())){ return; }// 该服务已停用/删除/改配置，本轮作废// 该服务已停用/删除/改配置，本轮作废
                 pool.states.put(name, "failed:" + McpCodecs.rootMessage(e));
             }
             log.warn("[MCP] uid={} server {} ({}) 连接失败（跳过，不影响问答）: {}",
@@ -985,15 +985,15 @@ public class McpClientService {
      * 改配置（代次前进）或手动「刷新」（置 connecting）已接管的不碰，避免互踩建连。
      */
     private void scheduleRetry(String uid, UserPool pool, ConnectTarget target, int attempt) {
-        if (attempt > RETRY_DELAYS_SECONDS.length) return;
+        if (attempt > RETRY_DELAYS_SECONDS.length){ return; }
         long delay = RETRY_DELAYS_SECONDS[attempt - 1];
         String name = target.row().getName();
         try {
             retryScheduler.schedule(() -> {
                 synchronized (pool) {
-                    if (!tokenCurrent(pool, name, target.token())) return;
+                    if (!tokenCurrent(pool, name, target.token())){ return; }
                     String st = pool.states.get(name);
-                    if (st == null || !st.startsWith("failed")) return;
+                    if (st == null || !st.startsWith("failed")){ return; }
                     pool.states.put(name, "connecting");
                 }
                 log.info("[MCP] uid={} server {} 第 {} 次后台重试", uid, name, attempt);
@@ -1014,7 +1014,7 @@ public class McpClientService {
             pool.tasks.removeIf(Future::isDone); // 已完成的任务不必再等，也顺带清掉引用
             pending = new ArrayList<>(pool.tasks);
         }
-        if (pending.isEmpty()) return;
+        if (pending.isEmpty()){ return; }
         long deadline = System.currentTimeMillis() + Math.max(0L, waitMs);
         for (Future<?> t : pending) {
             try {
@@ -1049,9 +1049,9 @@ public class McpClientService {
         List<McpSyncClient> stale = new ArrayList<>();
         for (Map.Entry<String, UserPool> e : pools.entrySet()) {
             UserPool pool = e.getValue();
-            if (System.currentTimeMillis() - pool.lastAccess < IDLE_EVICT_MILLIS) continue;
+            if (System.currentTimeMillis() - pool.lastAccess < IDLE_EVICT_MILLIS){ continue; }
             synchronized (pool) {
-                if (System.currentTimeMillis() - pool.lastAccess < IDLE_EVICT_MILLIS) continue;
+                if (System.currentTimeMillis() - pool.lastAccess < IDLE_EVICT_MILLIS){ continue; }
                 stale.addAll(pool.detachAll());
                 log.info("[MCP] 用户 {} 的 MCP 连接池空闲超时已回收", e.getKey());
             }
@@ -1099,7 +1099,7 @@ public class McpClientService {
 
     /** 列出某用户已连接 server 的资源或资源模板（实现见 {@link McpResourceBrowser#list}）。 */
     public List<Map<String, Object>> listResources(String uid, Set<String> onlyServers, boolean templates) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         UserPool pool = ensureConnections(uid);
         awaitConnect(pool, Math.max(0, configService.getInt("mcp.turnWaitMs", 1500)));
         Map<String, McpSyncClient> snap;
@@ -1111,9 +1111,9 @@ public class McpClientService {
 
     /** 读取一个具体资源（实现见 {@link McpResourceBrowser#read}；blob 只回前 64KB）。 */
     public List<Map<String, Object>> readResource(String uid, String server, String uri) {
-        if (uid == null || uid.isBlank()) throw new BizException("需要用户上下文");
-        if (server == null || server.isBlank()) throw new BizException("缺少 server 名");
-        if (uri == null || uri.isBlank()) throw new BizException("缺少资源 uri");
+        if (uid == null || uid.isBlank()){ throw new BizException("需要用户上下文"); }
+        if (server == null || server.isBlank()){ throw new BizException("缺少 server 名"); }
+        if (uri == null || uri.isBlank()){ throw new BizException("缺少资源 uri"); }
         UserPool pool = ensureConnections(uid);
         awaitConnect(pool, Math.max(0, configService.getInt("mcp.turnWaitMs", 1500)));
         return resourceBrowser.read(uid, server, uri, () -> {

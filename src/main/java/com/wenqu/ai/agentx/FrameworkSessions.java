@@ -196,18 +196,18 @@ public class FrameworkSessions {
      */
     public void requestFollow(String sessionId, String userId, String turnId, boolean recover, String guestUid) {
         ResumeHandler h = resumeHandler;
-        if (h == null || turnId == null) return;
+        if (h == null || turnId == null){ return; }
         h.follow(sessionId, userId, turnId, recover, guestUid);
     }
 
     AgentSession.Task resume(String requestId, String kind, boolean approved, String reason, String answer) {
         ResumeHandler h = resumeHandler;
-        if (h == null || requestId == null) return null;
+        if (h == null || requestId == null){ return null; }
         var row = hitl.findApproval(requestId);
-        if (row == null) return null;
+        if (row == null){ return null; }
         AgentSession.Task task = h.resume(row.getSessionId(), row.getUserId(), row.getTurnId(), requestId,
                 kind, approved, reason, answer);
-        if (task == null) return null;
+        if (task == null){ return null; }
         // 接回来之后这条待办又回到「进程内有主」的状态：归属、终态都在这一处落，三条通道不各写一遍
         pendingOwner.put(requestId, (row.getUserId() == null || row.getUserId().isBlank()
                 ? "guest" : row.getUserId()) + "|" + row.getSessionId());
@@ -235,7 +235,7 @@ public class FrameworkSessions {
      */
     public boolean recordPending(ChatCommand cmd, String sessionKey, String turnId, String requestId,
                                  String toolName, String requestArgs, String reason) {
-        if (requestId == null || requestId.isBlank()) return false;
+        if (requestId == null || requestId.isBlank()){ return false; }
         pendingOwner.put(requestId, sessionKey);
         // 归集父会话：分支轮用直接的 parent，团队成员轮用根（成员轮 parent 为空，但审批必须归到根，
         // 否则「本会话都允许」与同工具待办的批量放行找不到它）。
@@ -256,7 +256,7 @@ public class FrameworkSessions {
      */
     private static final Object[] OPEN_LOCKS = new Object[64];
     static {
-        for (int i = 0; i < OPEN_LOCKS.length; i++) OPEN_LOCKS[i] = new Object();
+        for (int i = 0; i < OPEN_LOCKS.length; i++){ OPEN_LOCKS[i] = new Object(); }
     }
 
     public AgentSession open(ChatCommand cmd, String modelRef, String bindingKey,
@@ -387,7 +387,7 @@ public class FrameworkSessions {
      * @return null=这条会话当前没有进程内实例
      */
     public AgentSession peek(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String uid = (userId == null || userId.isBlank()) ? "guest" : userId;
         Held h = held.get(uid + "|" + sessionId);
         return h == null ? null : h.session();
@@ -403,7 +403,7 @@ public class FrameworkSessions {
      *         再同步」处理，不报错——框架侧写本来就是每轮覆盖写，不缺这一笔
      */
     public HarnessAgent agentOf(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String uid = (userId == null || userId.isBlank()) ? "guest" : userId;
         Held h = held.get(uid + "|" + sessionId);
         return h == null ? null : h.agent();
@@ -422,11 +422,11 @@ public class FrameworkSessions {
      * 答复打到没有跑过这一轮的副本上，也能靠这里找回会话。
      */
     private String ownerOf(String requestId) {
-        if (requestId == null) return null;
+        if (requestId == null){ return null; }
         String local = pendingOwner.get(requestId);
-        if (local != null) return local;
+        if (local != null){ return local; }
         var row = hitl.findApproval(requestId);
-        if (row == null || row.getSessionId() == null) return null;
+        if (row == null || row.getSessionId() == null){ return null; }
         String uid = (row.getUserId() == null || row.getUserId().isBlank()) ? "guest" : row.getUserId();
         String sessionKey = uid + "|" + row.getSessionId();
         pendingOwner.put(requestId, sessionKey);
@@ -438,9 +438,9 @@ public class FrameworkSessions {
      * 那会各落一条助手消息）。
      */
     public boolean reserveFollower(String sessionKey) {
-        if (sessionKey == null) return false;
-        if (followers.putIfAbsent(sessionKey, Boolean.TRUE) != null) return false;   // 本副本已有人在跟
-        if (cluster.acquireFollow(sessionKey)) return true;
+        if (sessionKey == null){ return false; }
+        if (followers.putIfAbsent(sessionKey, Boolean.TRUE) != null){ return false; }// 本副本已有人在跟// 本副本已有人在跟
+        if (cluster.acquireFollow(sessionKey)){ return true; }
         followers.remove(sessionKey);   // 别的副本占着这个位置，让位并撤销本地那格
         return false;
     }
@@ -450,14 +450,14 @@ public class FrameworkSessions {
      * 不能因为上一轮的续跑还没让位就不跟。
      */
     public void claimFollower(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         followers.put(sessionKey, Boolean.TRUE);
         cluster.claimFollow(sessionKey);   // 新一轮的提问者权威：跨副本也照样占住
     }
 
     /** 跟随循环退出（正常收尾、超时、叫停都算）：让位，之后再有答复就补起一个新的。 */
     public void releaseFollower(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         followers.remove(sessionKey);
         cluster.releaseFollow(sessionKey);
     }
@@ -475,7 +475,7 @@ public class FrameworkSessions {
     public java.util.List<io.agentscope.core.tool.Toolkit> liveToolkits() {
         java.util.List<io.agentscope.core.tool.Toolkit> out = new java.util.ArrayList<>();
         for (Held h : held.values()) {
-            if (h.agent() != null && h.agent().getToolkit() != null) out.add(h.agent().getToolkit());
+            if (h.agent() != null && h.agent().getToolkit() != null){ out.add(h.agent().getToolkit()); }
         }
         return out;
     }
@@ -487,9 +487,9 @@ public class FrameworkSessions {
      */
     private void ensureFollowing(String requestId) {
         ResumeHandler h = resumeHandler;
-        if (h == null || requestId == null) return;
+        if (h == null || requestId == null){ return; }
         var row = hitl.findApproval(requestId);
-        if (row == null) return;
+        if (row == null){ return; }
         // 该不该起、能不能起（同一条会话不许两个循环对着跟）由引擎那侧的原子占坑决定，这里只负责问一声
         h.follow(row.getSessionId(), row.getUserId(), row.getTurnId(), false, null);
     }
@@ -501,7 +501,7 @@ public class FrameworkSessions {
      * @return false = 这个审批号不属于框架引擎的任何会话（交回人在回路的旧通道处理）
      */
     public boolean respond(String approvalId, boolean approved, String reason, String scope) {
-        if (routeAnswerElsewhere(approvalId, "approval", approved, reason, null, null, scope)) return true;
+        if (routeAnswerElsewhere(approvalId, "approval", approved, reason, null, null, scope)){ return true; }
         return respondLocal(approvalId, approved, reason, "session".equals(scope));
     }
 
@@ -515,16 +515,16 @@ public class FrameworkSessions {
      */
     public java.util.List<String> resolveSiblingsAfterSessionGrant(String approvalId) {
         var row = hitl.findApproval(approvalId);
-        if (row == null) return java.util.List.of();
+        if (row == null){ return java.util.List.of(); }
         String root = sessionToolGrants.rootSessionIdForApproval(row);
         var others = hitl.pendingSameToolUnderRoot(root, row.getToolName(), row.getUserId(), approvalId);
-        if (others.isEmpty()) return java.util.List.of();
+        if (others.isEmpty()){ return java.util.List.of(); }
         java.util.List<String> resolved = new java.util.ArrayList<>();
         for (var other : others) {
             String id = other.getId();
-            if (id == null || id.isBlank()) continue;
+            if (id == null || id.isBlank()){ continue; }
             try {
-                if (respond(id, true, null, null)) resolved.add(id);
+                if (respond(id, true, null, null)){ resolved.add(id); }
             } catch (RuntimeException e) {
                 log.warn("[agentx] 会话放行后一并批准失败（保留原卡） id={} tool={}: {}",
                         id, row.getToolName(), e.toString());
@@ -546,8 +546,8 @@ public class FrameworkSessions {
     private boolean routeAnswerElsewhere(String requestId, String kind, boolean approved,
                                          String reason, String answer, String outcome, String scope) {
         String sessionKey = ownerOf(requestId);
-        if (sessionKey == null || held.containsKey(sessionKey)) return false;
-        if (!cluster.heldElsewhere(sessionKey)) return false;
+        if (sessionKey == null || held.containsKey(sessionKey)){ return false; }
+        if (!cluster.heldElsewhere(sessionKey)){ return false; }
         boolean ok = cluster.forwardAnswer(sessionKey, kind, requestId, approved, reason, answer, outcome, scope);
         if (ok) {
             pendingOwner.remove(requestId);
@@ -565,9 +565,9 @@ public class FrameworkSessions {
      */
     private void allowToolForSession(String approvalId, String sessionKey) {
         var row = hitl.findApproval(approvalId);
-        if (row == null) return;
+        if (row == null){ return; }
         String tool = row.getToolName();
-        if (tool == null || tool.isBlank()) return;
+        if (tool == null || tool.isBlank()){ return; }
         String scope = sessionToolGrants.scopeKeyForApproval(row);
         if (scope == null) {
             // 审批行缺会话归属时保留旧行为：至少让当前执行会话下一次不再问
@@ -584,7 +584,7 @@ public class FrameworkSessions {
         Held h = sessionKey == null ? null : held.get(sessionKey);
         if (h == null) {
             boolean ok = resume(approvalId, "approval", approved, reason, null) != null;
-            if (ok && forSession && approved) allowToolForSession(approvalId, sessionKey);
+            if (ok && forSession && approved){ allowToolForSession(approvalId, sessionKey); }
             return ok;
         }
         // 框架自己找回待办所属的原任务与工具调用并安排接续执行，这里不拼工具 ID、也不再调 resume
@@ -601,7 +601,7 @@ public class FrameworkSessions {
         pendingOwner.remove(approvalId);
         hitl.resolveFrameworkPending(approvalId, approved ? "APPROVED" : "REJECTED", null, reason);
         // 只在裁决真的投递进去之后登记会话级放行：投递失败时卡片仍挂着，用户还可能改点拒绝
-        if (forSession && approved) allowToolForSession(approvalId, sessionKey);
+        if (forSession && approved){ allowToolForSession(approvalId, sessionKey); }
         log.info("[agentx] 待办已答复 requestId={} approved={} → 接续任务={}",
                 approvalId, approved, resumed == null ? "无" : resumed.commandId());
         ensureFollowing(approvalId);
@@ -625,7 +625,7 @@ public class FrameworkSessions {
             } catch (IllegalStateException busy) {
                 String m = busy.getMessage();
                 boolean idleGuard = m != null && m.contains("current execution to stop");
-                if (!idleGuard || System.currentTimeMillis() >= deadline) throw busy;
+                if (!idleGuard || System.currentTimeMillis() >= deadline){ throw busy; }
                 try {
                     Thread.sleep(waitMs);
                 } catch (InterruptedException ie) {
@@ -643,14 +643,14 @@ public class FrameworkSessions {
      * @return false = 该 askId 不属于框架会话（交回人在回路的旧通道）
      */
     public boolean respondAsk(String askId, String answerText) {
-        if (routeAnswerElsewhere(askId, "ask", true, null, answerText, null, null)) return true;
+        if (routeAnswerElsewhere(askId, "ask", true, null, answerText, null, null)){ return true; }
         return respondAskLocal(askId, answerText);
     }
 
     private boolean respondAskLocal(String askId, String answerText) {
         String sessionKey = pendingOwner.get(askId);
         Held h = sessionKey == null ? null : held.get(sessionKey);
-        if (h == null) return resume(askId, "ask", true, null, answerText) != null;
+        if (h == null){ return resume(askId, "ask", true, null, answerText) != null; }
         AgentSession.Task resumed;
         try {
             resumed = respondWhenIdle(() -> h.session().respond(askId,
@@ -680,7 +680,7 @@ public class FrameworkSessions {
      * @param outcome 界面终态：approve / revise（退回重出）/ supersede（继续对话、本版作废）/ reject（取消本轮）
      */
     public boolean respondPlanApproval(String planApprovalId, boolean approved, String reason, String outcome) {
-        if (routeAnswerElsewhere(planApprovalId, "plan", approved, reason, null, outcome, null)) return true;
+        if (routeAnswerElsewhere(planApprovalId, "plan", approved, reason, null, outcome, null)){ return true; }
         return respondPlanLocal(planApprovalId, approved, reason, outcome);
     }
 
@@ -692,7 +692,7 @@ public class FrameworkSessions {
             // 重启后接回：续跑起来才算裁决送达；界面终态按这条会话的归属键留下
             // （原写法在 remove 之后再回查 pendingOwner，取到的永远是空串——终态存进空键，
             //  引擎按会话键取不到，卡片就在「已拒绝」之后仍挂着「等待中」）
-            if (sessionKey == null || resume(planApprovalId, "plan", approved, why, null) == null) return false;
+            if (sessionKey == null || resume(planApprovalId, "plan", approved, why, null) == null){ return false; }
             pendingOwner.remove(planApprovalId);
             transientState.putPlanOutcome(sessionKey, outcome);
             notePlanOutcomeState(sessionKey, outcome, why);
@@ -720,7 +720,7 @@ public class FrameworkSessions {
 
     /** 记下界面计划状态：退回重出期间 planRevising=true，意见留给下一版的 feedback。 */
     private void notePlanOutcomeState(String sessionKey, String outcome, String reason) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         if ("revise".equals(outcome)) {
             transientState.planRevising(sessionKey, true, reason);
         } else {
@@ -730,7 +730,7 @@ public class FrameworkSessions {
 
     /** 新的 deep_plan_approval 已落地：退回重出状态结束，等待用户裁决这一版。 */
     public void markPlanPending(String sessionKey) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         transientState.clearPlanRevision(sessionKey);
     }
 
@@ -761,7 +761,7 @@ public class FrameworkSessions {
      */
     public boolean isLive(String requestId) {
         String sessionKey = ownerOf(requestId);
-        if (sessionKey == null) return false;
+        if (sessionKey == null){ return false; }
         // 「答了有没有人接着跑」要跨副本答：实例在别的副本上也一样能唤醒这张卡
         return held.containsKey(sessionKey) || cluster.heldBy(sessionKey) != null;
     }
@@ -772,7 +772,7 @@ public class FrameworkSessions {
      * <p>摘掉归属：框架那条待办已经结算，本轮收尾的「一锅端」不该再碰它。
      */
     public void markAskContinued(String requestId, String notice) {
-        if (requestId == null) return;
+        if (requestId == null){ return; }
         pendingOwner.remove(requestId);
         hitl.markAskContinued(requestId, notice);
     }
@@ -782,10 +782,10 @@ public class FrameworkSessions {
      * team_wait 挂起后，后来的成员消息要据此 respond 恢复那一轮。没有待办返回 null。
      */
     public String pendingRequestIdOf(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String key = (userId == null || userId.isBlank() ? "guest" : userId) + "|" + sessionId;
         for (Map.Entry<String, String> e : pendingOwner.entrySet()) {
-            if (key.equals(e.getValue())) return e.getKey();
+            if (key.equals(e.getValue())){ return e.getKey(); }
         }
         return null;
     }
@@ -799,14 +799,14 @@ public class FrameworkSessions {
      *               {@code HitlDecisionService.terminateSessionWaits} 同一组词）
      */
     public void markPendingTerminal(String userId, String sessionId, String status) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         markPendingTerminal((userId == null || userId.isBlank() ? "guest" : userId) + "|" + sessionId, status);
     }
 
     public void markPendingTerminal(String sessionKey, String status) {
-        if (sessionKey == null) return;
+        if (sessionKey == null){ return; }
         for (Map.Entry<String, String> e : new java.util.LinkedHashMap<>(pendingOwner).entrySet()) {
-            if (!sessionKey.equals(e.getValue())) continue;
+            if (!sessionKey.equals(e.getValue())){ continue; }
             hitl.resolveFrameworkPending(e.getKey(), status, null, null);
             pendingOwner.remove(e.getKey());
         }
@@ -818,10 +818,10 @@ public class FrameworkSessions {
      * 所以非 PENDING 就等于这张卡不会再有人答——框架那一轮不该继续占着会话。见 {@code abandoned} 的调用方。
      */
     public boolean abandoned(java.util.Collection<String> requestIds) {
-        if (requestIds == null || requestIds.isEmpty()) return true;
+        if (requestIds == null || requestIds.isEmpty()){ return true; }
         for (String id : requestIds) {
             var rec = hitl.findApproval(id);
-            if (rec != null && "PENDING".equals(rec.getStatus())) return false;
+            if (rec != null && "PENDING".equals(rec.getStatus())){ return false; }
         }
         return true;
     }
@@ -858,10 +858,10 @@ public class FrameworkSessions {
      * @return null=本进程没有这条会话的活实例，或它当前没有摘要
      */
     public CompactionViews.CompactionSummary liveCompactionSummary(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String uid = (userId == null || userId.isBlank()) ? "guest" : userId;
         Held h = held.get(uid + "|" + sessionId);
-        if (h == null || h.agent() == null) return null;
+        if (h == null || h.agent() == null){ return null; }
         try {
             RuntimeContext ctx = RuntimeContext.builder().userId(uid).sessionId(sessionId).build();
             AgentState state = h.agent().getDelegate().getAgentState(ctx);
@@ -879,7 +879,7 @@ public class FrameworkSessions {
      * 否则新工具永远挂不上、模型永远看不到。
      */
     public void evictSession(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         String key = (userId == null || userId.isBlank() ? "guest" : userId) + "|" + sessionId;
         Held h = held.remove(key);
         if (h != null) {
@@ -932,10 +932,10 @@ public class FrameworkSessions {
     private final java.util.Set<String> staleConfigKeys = ConcurrentHashMap.newKeySet();
 
     public void markConfigStale(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         String prefix = uid + "|";
         for (String key : held.keySet()) {
-            if (key.startsWith(prefix)) staleConfigKeys.add(key);
+            if (key.startsWith(prefix)){ staleConfigKeys.add(key); }
         }
     }
 
@@ -956,11 +956,11 @@ public class FrameworkSessions {
      * @return 关掉的实例数
      */
     public int evictUser(String uid) {
-        if (uid == null || uid.isBlank()) return 0;
+        if (uid == null || uid.isBlank()){ return 0; }
         String prefix = uid + "|";
         int closed = 0;
         for (String key : new java.util.ArrayList<>(held.keySet())) {
-            if (!key.startsWith(prefix)) continue;
+            if (!key.startsWith(prefix)){ continue; }
             Held h = held.remove(key);
             cluster.releaseHeld(key);
             order.remove(key);
@@ -982,7 +982,7 @@ public class FrameworkSessions {
 
     /** 建实例时登记这一路会话的步数预算闸（引擎在 {@code buildAgent} 里回调）。 */
     public void noteStepBudget(String sessionKey, AgentxStepBudget budget) {
-        if (sessionKey != null && budget != null) stepBudgets.put(sessionKey, budget);
+        if (sessionKey != null && budget != null){ stepBudgets.put(sessionKey, budget); }
     }
 
     /** 取这一轮所属实例的步数预算闸；实例还没建出来时返回 null（开轮即会建，不该长期为空）。 */
@@ -992,7 +992,7 @@ public class FrameworkSessions {
 
     /** 建实例时登记这一路会话的重复调用闸（与 {@link #noteStepBudget} 同一套登记口）。 */
     public void noteRepeatGuard(String sessionKey, AgentxRepeatGuard guard) {
-        if (sessionKey != null && guard != null) repeatGuards.put(sessionKey, guard);
+        if (sessionKey != null && guard != null){ repeatGuards.put(sessionKey, guard); }
     }
 
     /** 取这一轮所属实例的重复调用闸；实例还没建出来时返回 null。 */
@@ -1002,7 +1002,7 @@ public class FrameworkSessions {
 
     /** 建实例时登记这一路会话的主链模型包装器（引擎在 {@code buildAgent} 里回调）。 */
     public void noteChatModel(String sessionKey, MeteredModel model) {
-        if (sessionKey != null && model != null) chatModels.put(sessionKey, model);
+        if (sessionKey != null && model != null){ chatModels.put(sessionKey, model); }
     }
 
     /** 这一路会话的主链模型包装器；实例没建出来时返回 null（本轮没有模型调用，也就没有断流可判）。 */
@@ -1017,7 +1017,7 @@ public class FrameworkSessions {
      * 而闸的状态（当前轮标签）要按轮更新，所以实例随会话常驻、这里只做登记。
      */
     public void noteFrameworkToolGate(String sessionKey, AgentxFrameworkToolGate gate) {
-        if (sessionKey != null && gate != null) frameworkToolGates.put(sessionKey, gate);
+        if (sessionKey != null && gate != null){ frameworkToolGates.put(sessionKey, gate); }
     }
 
     /** 取这一轮所属实例的框架工具档位闸；实例还没建出来时返回 null。 */
@@ -1033,7 +1033,7 @@ public class FrameworkSessions {
     public AgentSession.Task respondRaw(String sessionKey, String requestId, String kind,
                                         boolean approved, String reason, String answer) {
         Held h = sessionKey == null ? null : held.get(sessionKey);
-        if (h == null || requestId == null) return null;
+        if (h == null || requestId == null){ return null; }
         io.agentscope.harness.agent.session.SessionAnswer a = switch (kind == null ? "approval" : kind) {
             case "ask" -> io.agentscope.harness.agent.session.SessionAnswer.text(answer == null ? "" : answer);
             default -> approved ? io.agentscope.harness.agent.session.SessionAnswer.approve()
@@ -1070,7 +1070,7 @@ public class FrameworkSessions {
     public String steer(String userId, String sessionId, String modelText,
                         java.util.List<String> imageDataUrls, boolean visionCapable) {
         AgentSession session = peek(userId, sessionId);
-        if (session == null) return null;
+        if (session == null){ return null; }
         try {
             io.agentscope.core.message.Msg multimodal =
                     (visionCapable && imageDataUrls != null && !imageDataUrls.isEmpty())
@@ -1092,7 +1092,7 @@ public class FrameworkSessions {
      * @return null=这条会话当前没有进程内实例（插话本来也会被框架拒绝）
      */
     public String modelRefOf(String userId, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         String uid = (userId == null || userId.isBlank()) ? "guest" : userId;
         Held h = held.get(uid + "|" + sessionId);
         return h == null ? null : h.modelRef();
@@ -1100,7 +1100,7 @@ public class FrameworkSessions {
 
     public void interrupt(ChatCommand cmd) {
         Held h = held.get(key(cmd));
-        if (h != null) h.session().interrupt();
+        if (h != null){ h.session().interrupt(); }
     }
 
     public String key(ChatCommand cmd) {

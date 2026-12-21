@@ -27,7 +27,7 @@ public enum GoalErrorClass {
 
     /** 按异常/失败文案做关键词分类；宁可 UNKNOWN，不把配置错误当瞬时错误重试。 */
     public static GoalErrorClass of(String failure) {
-        if (failure == null || failure.isBlank()) return UNKNOWN;
+        if (failure == null || failure.isBlank()){ return UNKNOWN; }
         String s = failure.toLowerCase(Locale.ROOT);
         if (containsAny(s, "rate limit", "429", "timeout", "timed out", "502", "503", "504",
                 "connection reset", "connection refused", "temporarily unavailable", "overloaded")) {
@@ -57,7 +57,7 @@ public enum GoalErrorClass {
 
     private static boolean containsAny(String s, String... keys) {
         for (String k : keys) {
-            if (s.contains(k)) return true;
+            if (s.contains(k)){ return true; }
         }
         return false;
     }

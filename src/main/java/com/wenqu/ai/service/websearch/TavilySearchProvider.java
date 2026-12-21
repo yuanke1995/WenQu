@@ -59,15 +59,15 @@ public class TavilySearchProvider implements WebSearchProvider {
         JSONObject obj = JSON.parseObject(resp);
         JSONArray arr = obj.getJSONArray("results");
         List<WebSearchResult> out = new ArrayList<>();
-        if (arr == null) return out;
+        if (arr == null){ return out; }
         for (int i = 0; i < arr.size(); i++) {
             JSONObject it = arr.getJSONObject(i);
-            if (it == null) continue;
+            if (it == null){ continue; }
             String u = it.getString("url");
-            if (u == null || u.isBlank()) continue; // 没有链接的结果无法溯源，直接丢弃
+            if (u == null || u.isBlank()){ continue; }// 没有链接的结果无法溯源，直接丢弃// 没有链接的结果无法溯源，直接丢弃
             Double score = null;
             Object sv = it.get("score");
-            if (sv instanceof Number n) score = n.doubleValue();
+            if (sv instanceof Number n){ score = n.doubleValue(); }
             out.add(new WebSearchResult(
                     it.getString("title"),
                     u.trim(),

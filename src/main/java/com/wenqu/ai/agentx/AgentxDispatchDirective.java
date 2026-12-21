@@ -40,11 +40,11 @@ final class AgentxDispatchDirective {
      * 分支轮不派（防乘数扇出）、游客不派、审批 off 不派、只读档不派、按名黑名单不派。
      */
     boolean allowed(ChatCommand cmd, ExecutionPolicy policy, Deps deps) {
-        if (cmd.isGuestMode()) return false;
+        if (cmd.isGuestMode()){ return false; }
         boolean teamMember = isTeamMember(cmd);
         // 非团队的子轮不许再派（防乘数扇出）；团队成员允许继续派，受深度上限约束（框架 agent_spawn 硬上限 3）。
-        if (cmd.branchTurn() && !teamMember) return false;
-        if (teamMember && cmd.getSubagentDepth() >= TEAM_MAX_DEPTH) return false;
+        if (cmd.branchTurn() && !teamMember){ return false; }
+        if (teamMember && cmd.getSubagentDepth() >= TEAM_MAX_DEPTH){ return false; }
         return policyAllowsDispatch(deps.mountContext(cmd, policy), teamMember);
     }
 
@@ -55,11 +55,11 @@ final class AgentxDispatchDirective {
     /** 工具面判据：总开关、审批档、只读档、按名黑名单。 */
     private static boolean policyAllowsDispatch(com.wenqu.ai.agent.tool.ToolMountContext mc,
                                                 boolean teamMember) {
-        if (!mc.masterOn() || mc.approvalOff()) return false;
+        if (!mc.masterOn() || mc.approvalOff()){ return false; }
         // 成员的审批档是 ask 时不因此禁止其继续派：团队里有人在看面板，不能按“没人答”处理。
-        if (mc.branchTurn() && mc.approvalAsk() && !teamMember) return false;
+        if (mc.branchTurn() && mc.approvalAsk() && !teamMember){ return false; }
         var p = mc.permissionPolicy();
-        if (p != null && p.sandboxMode() == com.wenqu.ai.agent.permission.SandboxMode.READ_ONLY) return false;
+        if (p != null && p.sandboxMode() == com.wenqu.ai.agent.permission.SandboxMode.READ_ONLY){ return false; }
         return !mc.deniesTool(FRAMEWORK_SPAWN_TOOL);
     }
 
@@ -71,18 +71,18 @@ final class AgentxDispatchDirective {
     String mentionDirective(ChatCommand cmd, ExecutionPolicy policy, boolean allowed,
                             AgentService agentService) {
         ChatRequest.Mention m = firstAgentMention(cmd);
-        if (m == null || !allowed) return "";
+        if (m == null || !allowed){ return ""; }
         String shown = m.getName() == null || m.getName().isBlank() ? m.getId() : m.getName();
-        if (!isConsultable(cmd, m.getId(), agentService)) return notAuthorized(shown, agentService, m.getId());
+        if (!isConsultable(cmd, m.getId(), agentService)){ return notAuthorized(shown, agentService, m.getId()); }
         return directive(m.getId(), shown);
     }
 
     /** 多个 @ 取第一个，与轮级委派同一口径。 */
     private static ChatRequest.Mention firstAgentMention(ChatCommand cmd) {
         List<ChatRequest.Mention> ms = cmd.getMentions();
-        if (ms == null) return null;
+        if (ms == null){ return null; }
         for (ChatRequest.Mention m : ms) {
-            if (m != null && "agent".equals(m.getType()) && m.getId() != null && !m.getId().isBlank()) return m;
+            if (m != null && "agent".equals(m.getType()) && m.getId() != null && !m.getId().isBlank()){ return m; }
         }
         return null;
     }
@@ -94,7 +94,7 @@ final class AgentxDispatchDirective {
 
     /** 助手存在但不在委派清单里：用户点了名，不能一声不响；助手根本不存在则不注入任何指令。 */
     private static String notAuthorized(String shown, AgentService agentService, String id) {
-        if (agentService.resolveForTurn(id, null) == null) return "";
+        if (agentService.resolveForTurn(id, null) == null){ return ""; }
         return "\n（用户点名要求本轮先咨询助手「" + shown + "」，但当前智能体的委派清单里没有这一位："
                 + "请如实告诉用户它未被授权委派，不要假装咨询过它。）";
     }

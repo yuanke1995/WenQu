@@ -129,7 +129,7 @@ public class ThreadPoolManager {
             RequestUser.clear();
             TenantContext.clear();
             try {
-                if (ctx.tenant() != null) TenantContext.bind(ctx.tenant());
+                if (ctx.tenant() != null){ TenantContext.bind(ctx.tenant()); }
                 try (AutoCloseable ignored = RequestUser.restore(ctx.user())) {
                     task.run();
                 }
@@ -150,7 +150,7 @@ public class ThreadPoolManager {
             RequestUser.clear();
             TenantContext.clear();
             try {
-                if (ctx.tenant() != null) TenantContext.bind(ctx.tenant());
+                if (ctx.tenant() != null){ TenantContext.bind(ctx.tenant()); }
                 try (AutoCloseable ignored = RequestUser.restore(ctx.user())) {
                     return task.call();
                 }

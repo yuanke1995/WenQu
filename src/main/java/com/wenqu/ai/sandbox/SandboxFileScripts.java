@@ -20,7 +20,7 @@ final class SandboxFileScripts {
     private static String partsTuple(String[] parts) {
         StringBuilder sb = new StringBuilder("(");
         for (int i = 0; i < parts.length; i++) {
-            if (i > 0) sb.append(", ");
+            if (i > 0){ sb.append(", "); }
             sb.append("'").append(parts[i]).append("'");
         }
         return sb.append(")").toString();
@@ -266,9 +266,9 @@ final class SandboxFileScripts {
     }
 
     private static String firstLineWithPrefix(String output, String prefix) {
-        if (output == null) return null;
+        if (output == null){ return null; }
         for (String line : output.split("\n")) {
-            if (line.startsWith(prefix)) return line.substring(prefix.length());
+            if (line.startsWith(prefix)){ return line.substring(prefix.length()); }
         }
         return null;
     }

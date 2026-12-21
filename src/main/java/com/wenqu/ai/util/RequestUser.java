@@ -41,8 +41,8 @@ public final class RequestUser {
         this.uid = u;
         this.departmentId = departmentId;
         List<String> rs = com.wenqu.ai.service.UserRoleService.distinct(roles);
-        if (SYSTEM.equals(u)) rs = List.of();
-        else if (rs.isEmpty()) rs = List.of("user");
+        if (SYSTEM.equals(u)){ rs = List.of(); }
+        else if (rs.isEmpty()){ rs = List.of("user"); }
         this.roles = rs;
         this.role = rs.isEmpty() ? SYSTEM : rs.get(0);
     }
@@ -114,12 +114,12 @@ public final class RequestUser {
 
     /** 在<b>新线程里</b>恢复身份；返回的 AutoCloseable 用于 finally 复原，避免污染线程池里后续复用该线程的任务 */
     public static AutoCloseable restore(Snapshot s) {
-        if (s == null) return () -> { };
+        if (s == null){ return () -> { }; }
         RequestUser prev = CURRENT.get();
         CURRENT.set(new RequestUser(s.uid(), s.departmentId(), s.roles()));
         return () -> {
-            if (prev == null) CURRENT.remove();
-            else CURRENT.set(prev);
+            if (prev == null){ CURRENT.remove(); }
+            else { CURRENT.set(prev); }
         };
     }
 

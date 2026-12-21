@@ -80,7 +80,7 @@ public class DirectorySyncService {
             }
             long intervalMs = Math.max(5, c.syncIntervalMinutes()) * 60_000L;
             long last = lastRunAt.getOrDefault(p.getId(), 0L);
-            if (System.currentTimeMillis() - last < intervalMs) continue;
+            if (System.currentTimeMillis() - last < intervalMs){ continue; }
             lastRunAt.put(p.getId(), System.currentTimeMillis());
             try {
                 syncProvider(p);
@@ -143,9 +143,9 @@ public class DirectorySyncService {
 
         // 本地启用但目录里已消失 → 禁用（D4 disable；防自锁：最后管理员跳过并记明细）
         for (var binding : identityBindingsOf(p.getId())) {
-            if (seenExternalIds.contains(binding.getExternalId())) continue;
+            if (seenExternalIds.contains(binding.getExternalId())){ continue; }
             User u = userMapper.selectById(binding.getUid());
-            if (u == null || (u.getStatus() != null && u.getStatus() == 0)) continue;
+            if (u == null || (u.getStatus() != null && u.getStatus() == 0)){ continue; }
             if (userRoleService.isAdmin(u.getUid()) && userRoleService.isLastAdminAccount()) {
                 errors.add("离员禁用跳过（最后管理员防自锁）: " + u.getUid());
                 continue;
@@ -175,7 +175,7 @@ public class DirectorySyncService {
         }
         if (groups != null) {
             for (String gn : groups) {
-                if (current.contains(gn)) continue;
+                if (current.contains(gn)){ continue; }
                 GroupMember gm = new GroupMember();
                 gm.setId(UUID.randomUUID().toString());
                 gm.setProviderId(providerId);
@@ -203,7 +203,7 @@ public class DirectorySyncService {
         }
         for (var rule : mappingService.listByProvider(providerId)) {
             String rc = rule.roleCode();
-            if (rc == null || rc.isBlank() || keep.contains(rc.toLowerCase())) continue;
+            if (rc == null || rc.isBlank() || keep.contains(rc.toLowerCase())){ continue; }
             userRoleService.revokeIdpRole(uid, rc);
         }
     }

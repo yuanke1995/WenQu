@@ -71,7 +71,7 @@ public final class UntrustedContent {
      * 只用于落库/推流的展示文本，模型上下文仍拿 {@link #toolResult} 包好的那一份。
      */
     public static String displayText(String text) {
-        if (text == null || text.isEmpty()) return text;
+        if (text == null || text.isEmpty()){ return text; }
         String s = text;
         int ruleAt = s.indexOf(TOOL_RULE);
         if (ruleAt >= 0 && s.substring(0, ruleAt).isBlank()) {
@@ -98,20 +98,20 @@ public final class UntrustedContent {
      * </ul>
      */
     public static String sanitize(String s) {
-        if (s == null || s.isEmpty()) return s;
+        if (s == null || s.isEmpty()){ return s; }
         StringBuilder out = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); ) {
             int cp = s.codePointAt(i);
-            if (!isInvisible(cp)) out.appendCodePoint(cp);
+            if (!isInvisible(cp)){ out.appendCodePoint(cp); }
             i += Character.charCount(cp);
         }
         return out.toString();
     }
 
     private static boolean isInvisible(int cp) {
-        if (cp == '\n' || cp == '\t') return false;
-        if (cp >= 0xE0000 && cp <= 0xE00FF) return true;
-        if (cp == 0x180E) return true;
+        if (cp == '\n' || cp == '\t'){ return false; }
+        if (cp >= 0xE0000 && cp <= 0xE00FF){ return true; }
+        if (cp == 0x180E){ return true; }
         int type = Character.getType(cp);
         return type == Character.CONTROL
                 || type == Character.FORMAT

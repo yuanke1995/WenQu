@@ -55,7 +55,7 @@ public class AgentxAgentScaffold {
         List<Object> holders = tools.frameworkTools(cmd, policy, slot, (code, message) -> {
             log.info("[agentx] 降级 {}: {}", code, message);
             AgentxTurnSlot.Turn t = slot.current();
-            if (t != null) t.channel().emit(RunEventType.WARN, message);
+            if (t != null){ t.channel().emit(RunEventType.WARN, message); }
         }, interactive, sandboxReady, sandboxEnabled);
         // 目标模式的控制工具常驻注册：实例按会话常驻，目标可能在建实例之后才建立，
         // 不能等到目标建立再往 Toolkit 里加工具（那需要重建实例）。非目标轮调用会落空返回。
@@ -76,7 +76,7 @@ public class AgentxAgentScaffold {
     /** 状态目录：相对路径按 user.dir 解析；空/缺失退回默认。 */
     private Path stateDir() {
         String raw = configService.get("chat.agentscopeStateDir");
-        if (raw == null || raw.isBlank()) raw = "user-data/agentscope";
+        if (raw == null || raw.isBlank()){ raw = "user-data/agentscope"; }
         return Path.of(raw);
     }
 }

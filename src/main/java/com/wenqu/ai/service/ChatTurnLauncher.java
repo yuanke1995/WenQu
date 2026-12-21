@@ -103,7 +103,7 @@ public class ChatTurnLauncher {
     /** 编辑重发（消息分支）：校验被编辑消息并完成分支手术；返回贯穿本轮的变体组键。 */
     private String prepareEditBranch(ChatRequest request, String sessionId) {
         String editId = request.getEditMessageId();
-        if (editId == null || editId.isBlank()) return null;
+        if (editId == null || editId.isBlank()){ return null; }
         String trimmed = editId.trim();
         if (!trimmed.matches("[0-9a-fA-F]{32}")) {
             throw new BizException("被编辑消息标识无效");

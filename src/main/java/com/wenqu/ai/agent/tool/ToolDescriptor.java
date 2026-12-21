@@ -66,8 +66,8 @@ public record ToolDescriptor(
 
     /** 卡片展示名：卡片名缺省时退到术语名，两者都缺省退到工具名本身（绝不返回空串给前端） */
     public String displayLabel() {
-        if (cardLabel != null && !cardLabel.isBlank()) return cardLabel;
-        if (label != null && !label.isBlank()) return label;
+        if (cardLabel != null && !cardLabel.isBlank()){ return cardLabel; }
+        if (label != null && !label.isBlank()){ return label; }
         return name;
     }
 }

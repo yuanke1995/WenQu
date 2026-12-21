@@ -83,7 +83,7 @@ public class OpenRunWebService {
     }
 
     private static long parseSeq(String raw) {
-        if (raw == null || raw.isBlank()) return 0L;
+        if (raw == null || raw.isBlank()){ return 0L; }
         try {
             long v = Long.parseLong(raw.trim());
             return Math.max(0L, v);

@@ -18,7 +18,7 @@ public class ChatRunWebService {
 
     public ResultJson<ChatStopTurnVo> stopChatTurn(ChatStopRequest body) {
         String sessionId = body == null ? null : body.getSessionId();
-        if (sessionId == null || sessionId.isBlank()) return ResultJson.error("缺少会话 ID");
+        if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
         boolean stopped = runtime.stopTurn(sessionId.trim(), RequestUser.uid());
         return ResultJson.ok(new ChatStopTurnVo(stopped));
     }

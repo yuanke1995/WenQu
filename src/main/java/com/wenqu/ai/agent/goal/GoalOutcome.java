@@ -53,7 +53,7 @@ public class GoalOutcome {
     }
 
     public static GoalOutcome fromJson(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseObject(json, GoalOutcome.class);
         } catch (Exception e) {

@@ -29,17 +29,17 @@ public final class TurnSessionGateway {
         AgentSession.Task last = null;
         for (AgentSession.Task t : session.tasks()) {
             last = t;
-            if (turnId != null && turnId.equals(t.turnId())) return t;
+            if (turnId != null && turnId.equals(t.turnId())){ return t; }
         }
         return last;
     }
 
     /** 同一轮里最后出现的那条任务：{@code respond} 接续出来的是新任务（同 turnId、新 runId）。 */
     public static AgentSession.Task latestTaskInTurn(AgentSession session, AgentSession.Task known) {
-        if (known == null) return null;
+        if (known == null){ return null; }
         AgentSession.Task latest = null;
         for (AgentSession.Task t : session.tasks()) {
-            if (known.turnId().equals(t.turnId())) latest = t;
+            if (known.turnId().equals(t.turnId())){ latest = t; }
         }
         return latest;
     }
@@ -92,7 +92,7 @@ public final class TurnSessionGateway {
         SessionProjection view;
         try {
             latest = SessionTurns.read(journal).latest();
-            if (latest == null || latest.ended()) return;
+            if (latest == null || latest.ended()){ return; }
             view = session.inspect();
         } catch (RuntimeException unreadable) {
             log.warn("[agentx] 读会话轮次台账失败 session={}: {}", sessionId, unreadable.toString());
@@ -122,8 +122,8 @@ public final class TurnSessionGateway {
     /** 遗留轮归档的纯守卫：给回归测试单独钉住，不依赖框架会话。 */
     static boolean needsStalledReconcile(boolean latestEnded, boolean activeRuns, boolean uncertainTools,
                                          boolean hasPending, boolean pendingAbandoned) {
-        if (latestEnded) return false;
-        if (activeRuns || uncertainTools) return false;
+        if (latestEnded){ return false; }
+        if (activeRuns || uncertainTools){ return false; }
         return !hasPending || pendingAbandoned;
     }
 
@@ -139,7 +139,7 @@ public final class TurnSessionGateway {
                 Set<String> started = SessionTurns.read(journal).started();
                 for (SessionInbox.Command command : snapshot.commands()) {
                     if (!"submit".equals(command.kind()) || started.contains(command.id())
-                            || snapshot.rejected().containsKey(command.id())) continue;
+                            || snapshot.rejected().containsKey(command.id())) { continue; }
                     tx.reject(command, "上一轮遗留、从未启动，已作废");
                     log.warn("[FAIL-LOUD] 作废一条从未启动的积压提问 turn={} session={}",
                             command.turnId(), sessionId);

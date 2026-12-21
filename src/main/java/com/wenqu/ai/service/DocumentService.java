@@ -209,7 +209,7 @@ public class DocumentService {
         try {
             List<AiDocument> stuck = documentMapper.selectList(
                     new LambdaQueryWrapper<AiDocument>().eq(AiDocument::getStatus, 2));
-            if (stuck.isEmpty()) return;
+            if (stuck.isEmpty()){ return; }
             int recovered = 0, handed = 0;
             for (AiDocument d : stuck) {
                 if (parseQueue.hasActiveTask(d.getId())) {
@@ -407,7 +407,7 @@ public class DocumentService {
      */
     public void reparse(String docId) {
         AiDocument doc = documentMapper.selectById(docId);
-        if (doc == null) throw new BizException("文档不存在");
+        if (doc == null){ throw new BizException("文档不存在"); }
         // 背压先判：CAS 会先把文档置"解析中"，判晚了回滚也会留下脏状态
         if (parseQueue.isBackpressured()) {
             throw new BizException("解析队列已满（" + parseQueue.queuedCount() + "/" + parseQueue.capacity()
@@ -474,7 +474,7 @@ public class DocumentService {
      * 默认库口径与 {@link #list(String)} 一致：并上 kb_id 为空的历史文档任务。
      */
     public ParseQueueStatsVo queueStats(String kbId) {
-        if (kbId == null || kbId.isBlank()) return parseQueue.queueStats();
+        if (kbId == null || kbId.isBlank()){ return parseQueue.queueStats(); }
         com.wenqu.ai.model.KnowledgeBase kb = kbMapper.selectById(kbId);
         boolean includeNullKb = kb != null && Integer.valueOf(1).equals(kb.getIsDefault());
         return parseQueue.queueStats(kbId, includeNullKb);
@@ -485,7 +485,7 @@ public class DocumentService {
      * 默认库口径与 {@link #list(String)} 一致：并上 kb_id 为空的历史任务。
      */
     public List<ParseDeadTaskVo> deadTasks(String kbId) {
-        if (kbId == null || kbId.isBlank()) return parseQueue.deadTasks(null, false);
+        if (kbId == null || kbId.isBlank()){ return parseQueue.deadTasks(null, false); }
         com.wenqu.ai.model.KnowledgeBase kb = kbMapper.selectById(kbId);
         boolean includeNullKb = kb != null && Integer.valueOf(1).equals(kb.getIsDefault());
         return parseQueue.deadTasks(kbId, includeNullKb);
@@ -503,7 +503,7 @@ public class DocumentService {
     public AiDocument getDocByTask(String taskId) {
         try {
             String docId = parseQueue.getTaskDocId(taskId);
-            if (docId == null) return null;
+            if (docId == null){ return null; }
             return documentMapper.selectById(docId);
         } catch (Exception e) {
             log.warn("[DOC] 按任务查文档失败 task={}: {}", taskId, e.getMessage());

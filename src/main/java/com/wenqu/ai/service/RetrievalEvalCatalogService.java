@@ -91,11 +91,11 @@ public class RetrievalEvalCatalogService {
     }
 
     public List<RetrievalEvalCase> casesOf(String setId, Integer enabled) {
-        if (setId == null || setId.isBlank()) return List.of();
+        if (setId == null || setId.isBlank()){ return List.of(); }
         LambdaQueryWrapper<RetrievalEvalCase> qw = new LambdaQueryWrapper<RetrievalEvalCase>()
                 .eq(RetrievalEvalCase::getSetId, setId)
                 .orderByAsc(RetrievalEvalCase::getCreateTime);
-        if (enabled != null) qw.eq(RetrievalEvalCase::getEnabled, enabled);
+        if (enabled != null){ qw.eq(RetrievalEvalCase::getEnabled, enabled); }
         return caseMapper.selectList(qw);
     }
 
@@ -106,7 +106,7 @@ public class RetrievalEvalCatalogService {
         }
         List<RetrievalEvalCase> cases = casesOf(set.getId(), null);
         Set<String> allExpected = new HashSet<>();
-        for (RetrievalEvalCase c : cases) allExpected.addAll(parseIds(c.getExpectedKnowledgeIds()));
+        for (RetrievalEvalCase c : cases){ allExpected.addAll(parseIds(c.getExpectedKnowledgeIds())); }
         Set<String> existing = loadExistingKnowledgeIds(allExpected);
         int stale = 0;
         int verified = 0;
@@ -115,12 +115,12 @@ public class RetrievalEvalCatalogService {
         int evaluable = 0;
         int withExpected = 0;
         for (RetrievalEvalCase c : cases) {
-            if (c.getHumanVerified() != null && c.getHumanVerified() == 1) verified++;
-            if (isConfirmed(c)) confirmed++;
-            if (RetrievalEvalCasePolicy.isRunnable(c)) runnable++;
-            if (RetrievalEvalCasePolicy.isEvaluable(c)) evaluable++;
+            if (c.getHumanVerified() != null && c.getHumanVerified() == 1){ verified++; }
+            if (isConfirmed(c)){ confirmed++; }
+            if (RetrievalEvalCasePolicy.isRunnable(c)){ runnable++; }
+            if (RetrievalEvalCasePolicy.isEvaluable(c)){ evaluable++; }
             List<String> ids = parseIds(c.getExpectedKnowledgeIds());
-            if (!ids.isEmpty()) withExpected++;
+            if (!ids.isEmpty()){ withExpected++; }
             stale += (int) ids.stream().filter(id -> !existing.contains(id)).count();
         }
         return new EvalSetDetailVo(
@@ -243,7 +243,7 @@ public class RetrievalEvalCatalogService {
                 .stream().collect(Collectors.groupingBy(Message::getSessionId));
 
         Set<String> candidateIds = new HashSet<>();
-        for (Message a : assistants) candidateIds.addAll(extractKnowledgeIds(a.getSources()));
+        for (Message a : assistants){ candidateIds.addAll(extractKnowledgeIds(a.getSources())); }
         Set<String> existing = loadExistingKnowledgeIds(candidateIds);
         Set<String> inScope = scopeKbId == null || scopeKbId.isBlank() ? existing : knowledgeIdsOfKb(existing, scopeKbId);
 
@@ -257,7 +257,7 @@ public class RetrievalEvalCatalogService {
                     prevUser = u;
                 }
             }
-            if (prevUser == null || prevUser.getContent() == null || prevUser.getContent().isBlank()) continue;
+            if (prevUser == null || prevUser.getContent() == null || prevUser.getContent().isBlank()){ continue; }
             String question = prevUser.getContent().trim();
             List<String> expected = extractKnowledgeIds(a.getSources());
             // stale 只统计「已失效」；作用域外的块是刻意排除，不算标签失效
@@ -266,7 +266,7 @@ public class RetrievalEvalCatalogService {
                     .filter(existing::contains)
                     .filter(inScope::contains)
                     .distinct().toList();
-            if (valid.isEmpty() || !seen.add(question)) continue;
+            if (valid.isEmpty() || !seen.add(question)){ continue; }
             cases.add(newCase(null, truncate(question, 200), valid, List.of(), "", List.of(),
                     "session", 0));
         }
@@ -287,10 +287,10 @@ public class RetrievalEvalCatalogService {
     /** 差评回流：追加单条用例（按问题去重）。 */
     public synchronized EvalCaseMutationVo addCase(String question, List<String> knowledgeIds) {
         String q = question == null ? "" : question.trim();
-        if (q.isEmpty()) throw new BizException("问题不能为空");
-        if (q.length() > 200) q = q.substring(0, 200);
+        if (q.isEmpty()){ throw new BizException("问题不能为空"); }
+        if (q.length() > 200){ q = q.substring(0, 200); }
         RetrievalEvalSet set = activeSet(null);
-        if (set == null) set = createSet(1, null, "manual", 0);
+        if (set == null){ set = createSet(1, null, "manual", 0); }
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
             if (q.equals(c.getQuestion())) {
                 return new EvalCaseMutationVo(null, null, false, "评估集已存在相同问题", null, null, null);
@@ -314,14 +314,14 @@ public class RetrievalEvalCatalogService {
     public synchronized EvalRegressionItemVo appendRegressionCase(String scopeKbId, RegressionCaseDraft draft) {
         String scope = scopeKbId == null || scopeKbId.isBlank() ? null : scopeKbId.trim();
         String question = draft == null || draft.question() == null ? "" : draft.question().trim();
-        if (question.isEmpty()) throw new BizException("问题不能为空");
+        if (question.isEmpty()){ throw new BizException("问题不能为空"); }
         question = truncate(question, 200);
 
         RetrievalEvalSet set = activeSet(scope);
-        if (set == null) set = createSet(nextVersion(scope), scope, "regression", 0);
+        if (set == null){ set = createSet(nextVersion(scope), scope, "regression", 0); }
 
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
-            if (!question.equals(c.getQuestion())) continue;
+            if (!question.equals(c.getQuestion())){ continue; }
             Set<String> tags = new LinkedHashSet<>(parseIds(c.getTags()));
             boolean tagged = tags.add(REGRESSION_TAG);
             if (tagged) {
@@ -337,7 +337,7 @@ public class RetrievalEvalCatalogService {
         if (rawQrels != null) {
             for (int i = 0; i < rawQrels.size(); i++) {
                 JSONObject qrel = rawQrels.getJSONObject(i);
-                if (qrel != null && qrel.getString("knowledgeId") != null) ids.add(qrel.getString("knowledgeId"));
+                if (qrel != null && qrel.getString("knowledgeId") != null){ ids.add(qrel.getString("knowledgeId")); }
             }
         }
         Set<String> existing = loadExistingKnowledgeIds(ids);
@@ -371,9 +371,9 @@ public class RetrievalEvalCatalogService {
     public EvalCaseMutationVo createCase(JSONObject body) {
         RetrievalEvalSet set = resolveMutationSet(body);
         String q = body == null ? null : body.getString("question");
-        if (q == null || q.isBlank()) throw new BizException("问题不能为空");
+        if (q == null || q.isBlank()){ throw new BizException("问题不能为空"); }
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
-            if (q.trim().equals(c.getQuestion())) throw new BizException("评估集已存在相同问题");
+            if (q.trim().equals(c.getQuestion())){ throw new BizException("评估集已存在相同问题"); }
         }
         List<String> expected = validIds(body.getJSONArray("expectedKnowledgeIds"));
         List<String> docs = body.getJSONArray("expectedDocIds") == null ? List.of()
@@ -391,11 +391,11 @@ public class RetrievalEvalCatalogService {
 
     public EvalCaseMutationVo updateCase(String id, JSONObject body) {
         RetrievalEvalCase c = caseMapper.selectById(id);
-        if (c == null) throw new BizException(404, "用例不存在");
+        if (c == null){ throw new BizException(404, "用例不存在"); }
         if (body != null) {
             if (body.containsKey("question")) {
                 String q = body.getString("question");
-                if (q == null || q.isBlank()) throw new BizException("问题不能为空");
+                if (q == null || q.isBlank()){ throw new BizException("问题不能为空"); }
                 c.setQuestion(truncate(q.trim(), 200));
             }
             if (body.containsKey("expectedKnowledgeIds")) {
@@ -405,17 +405,17 @@ public class RetrievalEvalCatalogService {
                 c.setExpectedDocIds(JSON.toJSONString(body.getJSONArray("expectedDocIds") == null ? List.of()
                         : body.getJSONArray("expectedDocIds").toJavaList(String.class)));
             }
-            if (body.containsKey("note")) c.setNote(body.getString("note"));
+            if (body.containsKey("note")){ c.setNote(body.getString("note")); }
             if (body.containsKey("tags")) {
                 c.setTags(JSON.toJSONString(body.getJSONArray("tags") == null ? List.of()
                         : body.getJSONArray("tags").toJavaList(String.class)));
             }
-            if (body.containsKey("humanVerified")) c.setHumanVerified(body.getIntValue("humanVerified", 0));
+            if (body.containsKey("humanVerified")){ c.setHumanVerified(body.getIntValue("humanVerified", 0)); }
             if (hasGoldenFields(body)) {
                 RetrievalEvalGoldenValidator.apply(c, body, parseIds(c.getExpectedKnowledgeIds()));
             }
-            if (body.containsKey("enabled")) c.setEnabled(body.getIntValue("enabled", 1));
-            if (body.containsKey("source")) c.setSource(body.getString("source"));
+            if (body.containsKey("enabled")){ c.setEnabled(body.getIntValue("enabled", 1)); }
+            if (body.containsKey("source")){ c.setSource(body.getString("source")); }
         }
         RetrievalEvalGoldenValidator.validate(c);
         if (isConfirmed(c)) {
@@ -428,7 +428,7 @@ public class RetrievalEvalCatalogService {
 
     public EvalCaseMutationVo deleteCase(String id) {
         RetrievalEvalCase c = caseMapper.selectById(id);
-        if (c == null) throw new BizException(404, "用例不存在");
+        if (c == null){ throw new BizException(404, "用例不存在"); }
         caseMapper.deleteById(id);
         return new EvalCaseMutationVo(null, true, null, null, null, null, null);
     }
@@ -436,7 +436,7 @@ public class RetrievalEvalCatalogService {
     public EvalCaseMutationVo importCases(JSONObject body) {
         RetrievalEvalSet set = resolveMutationSet(body);
         JSONArray arr = body == null ? null : body.getJSONArray("cases");
-        if (arr == null || arr.isEmpty()) throw new BizException("导入内容为空");
+        if (arr == null || arr.isEmpty()){ throw new BizException("导入内容为空"); }
         Set<String> existingQuestions = casesOf(set.getId(), null).stream()
                 .map(RetrievalEvalCase::getQuestion).collect(Collectors.toSet());
         int added = 0;
@@ -467,7 +467,7 @@ public class RetrievalEvalCatalogService {
     /** 导出为可再导入的 JSON。 */
     public EvalExportCasesVo exportCases(String setId) {
         RetrievalEvalSet set = setId == null || setId.isBlank() ? requireActiveSet() : setMapper.selectById(setId);
-        if (set == null) throw new BizException(404, "评估集不存在");
+        if (set == null){ throw new BizException(404, "评估集不存在"); }
         List<EvalExportCaseVo> rows = new ArrayList<>();
         for (RetrievalEvalCase c : casesOf(set.getId(), null)) {
             rows.add(new EvalExportCaseVo(
@@ -492,7 +492,7 @@ public class RetrievalEvalCatalogService {
 
     public RetrievalEvalSet requireActiveSet() {
         RetrievalEvalSet set = activeSet(null);
-        if (set == null) throw new BizException("评估集为空，请先生成评估集");
+        if (set == null){ throw new BizException("评估集为空，请先生成评估集"); }
         return set;
     }
 
@@ -503,10 +503,10 @@ public class RetrievalEvalCatalogService {
      */
     private RetrievalEvalSet resolveMutationSet(JSONObject body) {
         MutationScope scope = mutationScope(body);
-        if (scope.setId() != null) return requireSet(scope.setId());
+        if (scope.setId() != null){ return requireSet(scope.setId()); }
         if (scope.scopeKbId() != null) {
             RetrievalEvalSet set = activeSet(scope.scopeKbId());
-            if (set == null) throw new BizException("该知识库还没有评估集，请先在当前范围点「重新生成评估集」");
+            if (set == null){ throw new BizException("该知识库还没有评估集，请先在当前范围点「重新生成评估集」"); }
             return set;
         }
         return requireActiveSet();
@@ -517,7 +517,7 @@ public class RetrievalEvalCatalogService {
     }
 
     static MutationScope mutationScope(JSONObject body) {
-        if (body == null) return new MutationScope(null, null);
+        if (body == null){ return new MutationScope(null, null); }
         return new MutationScope(blankToNull(body.getString("setId")),
                 blankToNull(body.getString("scopeKbId")));
     }
@@ -528,20 +528,20 @@ public class RetrievalEvalCatalogService {
 
     public RetrievalEvalSet requireSet(String setId) {
         RetrievalEvalSet set = setId == null || setId.isBlank() ? activeSet(null) : setMapper.selectById(setId);
-        if (set == null) throw new BizException(404, "评估集不存在");
+        if (set == null){ throw new BizException(404, "评估集不存在"); }
         return set;
     }
 
     public Set<String> staleIds(RetrievalEvalCase c) {
         List<String> expected = parseIds(c.getExpectedKnowledgeIds());
-        if (expected.isEmpty()) return Set.of();
+        if (expected.isEmpty()){ return Set.of(); }
         Set<String> existing = loadExistingKnowledgeIds(new HashSet<>(expected));
         return expected.stream().filter(id -> !existing.contains(id)).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     public Set<String> loadExistingKnowledgeIds(Set<String> ids) {
         Set<String> existing = new HashSet<>();
-        if (ids == null || ids.isEmpty()) return existing;
+        if (ids == null || ids.isEmpty()){ return existing; }
         List<String> all = new ArrayList<>(ids);
         for (int i = 0; i < all.size(); i += 500) {
             List<String> batch = all.subList(i, Math.min(i + 500, all.size()));
@@ -556,11 +556,11 @@ public class RetrievalEvalCatalogService {
 
     /** 把知识块 ID 映射回知识库范围（生成按库评估集时过滤）。 */
     protected Set<String> knowledgeIdsOfKb(Set<String> knowledgeIds, String kbId) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()) return Set.of();
+        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return Set.of(); }
         try {
             List<Knowledge> ks = knowledgeMapper.selectBatchIds(knowledgeIds);
             Set<String> docIds = ks.stream().map(Knowledge::getDocId).filter(x -> x != null).collect(Collectors.toSet());
-            if (docIds.isEmpty()) return Set.of();
+            if (docIds.isEmpty()){ return Set.of(); }
             Map<String, String> docToKb = documentMapper.selectBatchIds(docIds).stream()
                     .filter(d -> d.getKbId() != null)
                     .collect(Collectors.toMap(AiDocument::getId, AiDocument::getKbId, (a, b) -> a));
@@ -577,12 +577,12 @@ public class RetrievalEvalCatalogService {
     /** 找出引用了目标知识库的 assistant 消息 ID（用于单库生成时先筛消息再选 Top N）。 */
     protected Set<String> messageIdsOfKb(List<Message> assistants, String kbId) {
         Set<String> allKnowledgeIds = new HashSet<>();
-        for (Message m : assistants) allKnowledgeIds.addAll(extractKnowledgeIds(m.getSources()));
+        for (Message m : assistants){ allKnowledgeIds.addAll(extractKnowledgeIds(m.getSources())); }
         Set<String> inScope = knowledgeIdsOfKb(allKnowledgeIds, kbId);
-        if (inScope.isEmpty()) return Set.of();
+        if (inScope.isEmpty()){ return Set.of(); }
         Set<String> out = new HashSet<>();
         for (Message m : assistants) {
-            if (extractKnowledgeIds(m.getSources()).stream().anyMatch(inScope::contains)) out.add(m.getId());
+            if (extractKnowledgeIds(m.getSources()).stream().anyMatch(inScope::contains)){ out.add(m.getId()); }
         }
         return out;
     }
@@ -676,14 +676,14 @@ public class RetrievalEvalCatalogService {
     }
 
     private List<Map<String, Object>> parseObjects(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             JSONArray arr = JSON.parseArray(json);
-            if (arr == null) return List.of();
+            if (arr == null){ return List.of(); }
             List<Map<String, Object>> out = new ArrayList<>();
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject obj = arr.getJSONObject(i);
-                if (obj != null) out.add(obj);
+                if (obj != null){ out.add(obj); }
             }
             return out;
         } catch (Exception e) {
@@ -693,7 +693,7 @@ public class RetrievalEvalCatalogService {
 
     /** 逗号串/JSON 数组 → id 列表（供视图组装复用，避免第二份解析）。 */
     static List<String> parseIdsStatic(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             if (json.trim().startsWith("[")) {
                 return JSON.parseArray(json).toJavaList(String.class);
@@ -707,13 +707,13 @@ public class RetrievalEvalCatalogService {
 
     /** JSON 数组 → Map 列表（坏数据返回空列表）。 */
     static List<Map<String, Object>> parseObjectsStatic(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             JSONArray arr = JSON.parseArray(json);
             List<Map<String, Object>> out = new ArrayList<>();
             for (int i = 0; i < arr.size(); i++) {
                 var o = arr.getJSONObject(i);
-                if (o != null) out.add(o);
+                if (o != null){ out.add(o); }
             }
             return out;
         } catch (Exception e) {
@@ -722,7 +722,7 @@ public class RetrievalEvalCatalogService {
     }
 
     public List<String> parseIds(String json) {
-        if (json == null || json.isBlank()) return new ArrayList<>();
+        if (json == null || json.isBlank()){ return new ArrayList<>(); }
         try {
             JSONArray arr = JSON.parseArray(json);
             return arr == null ? new ArrayList<>() : arr.toJavaList(String.class);
@@ -732,7 +732,7 @@ public class RetrievalEvalCatalogService {
     }
 
     private List<String> validIds(JSONArray arr) {
-        if (arr == null) return List.of();
+        if (arr == null){ return List.of(); }
         Set<String> ids = new HashSet<>(arr.toJavaList(String.class));
         Set<String> existing = loadExistingKnowledgeIds(ids);
         return ids.stream().filter(existing::contains).distinct().toList();
@@ -742,10 +742,10 @@ public class RetrievalEvalCatalogService {
         List<String> ids = new ArrayList<>();
         try {
             JSONArray arr = JSON.parseArray(sourcesJson);
-            if (arr == null) return ids;
+            if (arr == null){ return ids; }
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject o = arr.getJSONObject(i);
-                if (o != null && o.getString("knowledgeId") != null) ids.add(o.getString("knowledgeId"));
+                if (o != null && o.getString("knowledgeId") != null){ ids.add(o.getString("knowledgeId")); }
             }
         } catch (Exception ignored) {
         }
@@ -753,12 +753,12 @@ public class RetrievalEvalCatalogService {
     }
 
     private static String truncate(String s, int max) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         return s.length() <= max ? s : s.substring(0, max);
     }
 
     private static JSONArray parseArray(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             return JSON.parseArray(json);
         } catch (Exception e) {
@@ -769,11 +769,11 @@ public class RetrievalEvalCatalogService {
     /** 只保留仍存在的知识块 qrel；失效块不进入新用例，避免一出生就是 stale。 */
     private static String filterQrels(String qrelsJson, Set<String> existing) {
         JSONArray arr = parseArray(qrelsJson);
-        if (arr == null) return "[]";
+        if (arr == null){ return "[]"; }
         JSONArray out = new JSONArray();
         for (int i = 0; i < arr.size(); i++) {
             JSONObject qrel = arr.getJSONObject(i);
-            if (qrel != null && existing.contains(qrel.getString("knowledgeId"))) out.add(qrel);
+            if (qrel != null && existing.contains(qrel.getString("knowledgeId"))){ out.add(qrel); }
         }
         return out.toJSONString();
     }

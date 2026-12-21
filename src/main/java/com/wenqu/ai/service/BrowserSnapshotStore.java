@@ -42,7 +42,7 @@ public class BrowserSnapshotStore {
 
     /** 记一条快照并推送给本轮 SSE（推送失败只记 debug，不影响工具结果）。 */
     public void record(String uid, String sessionId, String url, String title, String text, String runtime) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         Map<String, Object> snap = new java.util.LinkedHashMap<>();
         snap.put("sessionId", sessionId);
         snap.put("url", url == null ? "" : url);
@@ -53,7 +53,7 @@ public class BrowserSnapshotStore {
         Deque<Map<String, Object>> q = bySession.computeIfAbsent(sessionId, k -> new ArrayDeque<>());
         synchronized (q) {
             q.addFirst(snap);
-            while (q.size() > MAX_PER_SESSION) q.removeLast();
+            while (q.size() > MAX_PER_SESSION){ q.removeLast(); }
         }
         TurnHandle handle = TurnRegistry.handle(sessionId);
         if (handle != null && handle.emitter() != null) {
@@ -68,13 +68,13 @@ public class BrowserSnapshotStore {
 
     /** 新轮开始时清空上一轮的镜像（前端也监听 turn_start 清，两边同源双保险）。 */
     public void clear(String sessionId) {
-        if (sessionId != null) bySession.remove(sessionId);
+        if (sessionId != null){ bySession.remove(sessionId); }
     }
 
     /** 供调试/回放读取（当前无 HTTP 端点；前端从 SSE 事件拿，不走轮询）。 */
     public List<Map<String, Object>> recent(String sessionId) {
         Deque<Map<String, Object>> q = bySession.get(sessionId);
-        if (q == null) return List.of();
+        if (q == null){ return List.of(); }
         synchronized (q) { return new ArrayList<>(q); }
     }
 }

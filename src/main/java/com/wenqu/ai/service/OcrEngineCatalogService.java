@@ -42,19 +42,19 @@ public class OcrEngineCatalogService {
 
     public OcrEngineCatalogService(List<OcrEngine> engineList) {
         for (OcrEngine e : engineList) {
-            if (LABELS.containsKey(e.id())) engines.put(e.id(), e);
+            if (LABELS.containsKey(e.id())){ engines.put(e.id(), e); }
         }
     }
 
     /** @param refresh true = 跳过缓存（用户点「重新检测」） */
     public List<EngineView> layoutEngines(boolean refresh) {
         Cache c = cache;
-        if (!refresh && c != null && System.currentTimeMillis() - c.at() < CACHE_MS) return c.views();
+        if (!refresh && c != null && System.currentTimeMillis() - c.at() < CACHE_MS){ return c.views(); }
 
         Map<String, CompletableFuture<OcrEngine.EngineHealth>> futures = new LinkedHashMap<>();
         for (String id : LABELS.keySet()) {
             OcrEngine e = engines.get(id);
-            if (e != null) futures.put(id, CompletableFuture.supplyAsync(e::probe));
+            if (e != null){ futures.put(id, CompletableFuture.supplyAsync(e::probe)); }
         }
 
         List<EngineView> views = new ArrayList<>();

@@ -125,7 +125,7 @@ public class MarketWebService {
     }
 
     private static boolean flag(Object o) {
-        if (o instanceof Boolean b) return b;
+        if (o instanceof Boolean b){ return b; }
         return o != null && "true".equalsIgnoreCase(String.valueOf(o).trim());
     }
 

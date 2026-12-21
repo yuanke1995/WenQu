@@ -87,7 +87,7 @@ public class AgentEvalWebService {
     public ResultJson<AgentEvalBaselineVo> setBaseline(String agentId, AgentEvalBaselineRequest body) {
         return safe(() -> {
             String runId = body == null || body.getRunId() == null ? null : String.valueOf(body.getRunId());
-            if (runId == null || runId.isBlank()) throw new BizException("缺少 runId");
+            if (runId == null || runId.isBlank()){ throw new BizException("缺少 runId"); }
             return agentEvalService.setBaseline(agentId, runId);
         });
     }
@@ -113,8 +113,8 @@ public class AgentEvalWebService {
     }
 
     private static Integer parseInteger(Object v) {
-        if (v == null) return null;
-        if (v instanceof Number n) return n.intValue();
+        if (v == null){ return null; }
+        if (v instanceof Number n){ return n.intValue(); }
         try {
             return Integer.parseInt(String.valueOf(v).trim());
         } catch (NumberFormatException e) {

@@ -169,15 +169,15 @@ public class WorkflowEngine {
 
             // ---- 真实节点（end 也是真实节点：渲染 outputs 进 state）----
             Map<String, WorkflowDsl.Node> byId = new LinkedHashMap<>();
-            for (WorkflowDsl.Node n : dsl.getNodes()) byId.put(n.getId(), n);
+            for (WorkflowDsl.Node n : dsl.getNodes()){ byId.put(n.getId(), n); }
             for (WorkflowDsl.Node n : dsl.getNodes()) {
-                if ("start".equals(n.getType())) continue;   // 虚拟：出边改从 START 出发
+                if ("start".equals(n.getType())){ continue; }// 虚拟：出边改从 START 出发// 虚拟：出边改从 START 出发
                 graph.addNode(n.getId(), wrap(n, ctx, bodyOf(n, ctx)));
             }
 
             // ---- 边翻译：start 虚拟（出边从 START 出发）；end 是真实节点，end→END 终止边统一补 ----
             for (WorkflowDsl.Node n : dsl.getNodes()) {
-                if (!"end".equals(n.getType())) continue;
+                if (!"end".equals(n.getType())){ continue; }
                 graph.addEdge(n.getId(), StateGraph.END);
             }
             Set<String> translated = new LinkedHashSet<>();
@@ -246,7 +246,7 @@ public class WorkflowEngine {
             }
             long t0 = System.currentTimeMillis();
             // 并发可视化：节点开始事件（重试不重复回调；挂起/短路重放的节点不回调——它们不是"开始"）
-            if (ctx != null) ctx.nodeStart(n.getId(), n.getType());
+            if (ctx != null){ ctx.nodeStart(n.getId(), n.getType()); }
             Map<String, Object> inputSnapshot = ctx == null ? Map.of() : inputSnapshot(n, ctx, state);
             int attempts = WorkflowNodeConfig.cfgInt(n, "retries", 0, 0, 3) + 1;
             Exception last = null;
@@ -297,7 +297,7 @@ public class WorkflowEngine {
     private static Map<String, Object> namespace(String nodeId, Map<String, Object> out) {
         Map<String, Object> namespaced = new LinkedHashMap<>();
         for (Map.Entry<String, Object> e : out.entrySet()) {
-            if (e.getValue() != null) namespaced.put(nsKey(nodeId, e.getKey()), e.getValue());
+            if (e.getValue() != null){ namespaced.put(nsKey(nodeId, e.getKey()), e.getValue()); }
         }
         return namespaced;
     }
@@ -398,14 +398,14 @@ public class WorkflowEngine {
      * 两侧阈值都 ≤0 且重排未执行时原样返回（公开纯函数，供用例直接验证）。
      */
     public static List<Hit> filterByMinScore(List<Hit> hits, double rerankGate, double fusionGate, boolean rerankActive) {
-        if (hits == null || hits.isEmpty()) return hits;
-        if (rerankGate <= 0 && fusionGate <= 0 && !rerankActive) return hits;
+        if (hits == null || hits.isEmpty()){ return hits; }
+        if (rerankGate <= 0 && fusionGate <= 0 && !rerankActive){ return hits; }
         List<Hit> out = new ArrayList<>(hits.size());
         for (Hit h : hits) {
-            if (rerankActive && h.rerankScore() == null) continue;
+            if (rerankActive && h.rerankScore() == null){ continue; }
             double rankScore = h.rerankScore() != null ? h.rerankScore() : h.score();
             double gate = h.rerankScore() != null ? rerankGate : fusionGate;
-            if (gate <= 0 || rankScore >= gate) out.add(h);
+            if (gate <= 0 || rankScore >= gate){ out.add(h); }
         }
         return out;
     }
@@ -430,7 +430,7 @@ public class WorkflowEngine {
                 int count = 1;
                 try {
                     Object prev = state.value(nsKey(n.getId(), "loopCount")).orElse(null);
-                    if (prev instanceof Number num) count = num.intValue() + 1;
+                    if (prev instanceof Number num){ count = num.intValue() + 1; }
                 } catch (Exception ignored) {
                 }
                 if (count > maxLoops) {
@@ -449,7 +449,7 @@ public class WorkflowEngine {
                     output.put("route", key);
                     return routeOut(n, output, key, "兜底分支");
                 }
-                for (String ref : refsOf(b.get("expr"))) refs.put(ref, resolveRef(ref, ctx, state));
+                for (String ref : refsOf(b.get("expr"))){ refs.put(ref, resolveRef(ref, ctx, state)); }
                 boolean hit;
                 try {
                     hit = WorkflowExpr.eval(expr, refs);
@@ -479,7 +479,7 @@ public class WorkflowEngine {
         List<Map<String, Object>> out = new ArrayList<>();
         if (v instanceof List<?> list) {
             for (Object o : list) {
-                if (o instanceof Map<?, ?> m) out.add((Map<String, Object>) m);
+                if (o instanceof Map<?, ?> m){ out.add((Map<String, Object>) m); }
             }
         }
         return out;
@@ -551,9 +551,9 @@ public class WorkflowEngine {
             // 上游数据注入：开始节点入参（裸键，如 question）+ 各节点输出（wf:<id>.<key>）序列化成 JSON，
             // 代码读 CODE_INPUTS_PATH；键口径与 {{}} 解析一致（start 取 ctx.inputs，其余取 state）。
             Map<String, Object> upstream = new LinkedHashMap<>();
-            if (ctx != null && ctx.inputs != null) upstream.putAll(ctx.inputs);
+            if (ctx != null && ctx.inputs != null){ upstream.putAll(ctx.inputs); }
             for (Map.Entry<String, Object> e : state.data().entrySet()) {
-                if (e.getKey() != null && e.getKey().startsWith("wf:")) upstream.put(e.getKey(), e.getValue());
+                if (e.getKey() != null && e.getKey().startsWith("wf:")){ upstream.put(e.getKey(), e.getValue()); }
             }
             String inputsJson;
             try {
@@ -738,7 +738,7 @@ public class WorkflowEngine {
             Map<String, Object> trace = new LinkedHashMap<>();
             trace.put("kbId", kbId);
             trace.put("mode", update ? "update" : "create");
-            if (update) trace.put("docId", doc.getId());
+            if (update){ trace.put("docId", doc.getId()); }
             return new NodeOut(Map.of("docId", doc.getId(),
                             "fileName", doc.getFileName() == null ? "" : doc.getFileName(),
                             "status", "submitted"),
@@ -749,8 +749,8 @@ public class WorkflowEngine {
     /** 本 run 的链深（事件触发派发时注入 inputs._wfChainDepth；手动/API/定时/智能体触发 = 0） */
     static int chainDepthOf(WorkflowRunCtx ctx) {
         Object v = ctx == null || ctx.inputs == null ? null : ctx.inputs.get("_wfChainDepth");
-        if (v instanceof Number num) return Math.max(0, num.intValue());
-        if (v instanceof String s && s.matches("\\d+")) return Math.max(0, Integer.parseInt(s));
+        if (v instanceof Number num){ return Math.max(0, num.intValue()); }
+        if (v instanceof String s && s.matches("\\d+")){ return Math.max(0, Integer.parseInt(s)); }
         return 0;
     }
 
@@ -842,7 +842,7 @@ public class WorkflowEngine {
                 throw new BizException("节点「" + n.getId() + "」调用 MCP 工具「" + tool + "」失败："
                         + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             }
-            if (result == null) result = "";
+            if (result == null){ result = ""; }
             Map<String, Object> trace = new LinkedHashMap<>();
             trace.put("server", server);
             trace.put("tool", tool);
@@ -876,7 +876,7 @@ public class WorkflowEngine {
         Map<String, Object> out = new LinkedHashMap<>();
         if (raw instanceof Map<?, ?> m) {
             for (Map.Entry<?, ?> e : m.entrySet()) {
-                if (e.getKey() == null) continue;
+                if (e.getKey() == null){ continue; }
                 out.put(String.valueOf(e.getKey()), renderValue(e.getValue(), ctx, state));
             }
         } else if (raw instanceof List<?> list) {
@@ -891,7 +891,7 @@ public class WorkflowEngine {
 
     /** 参数值渲染：字符串做 {{node.key}} 替换；数字/布尔原样保留（JSON 类型不丢） */
     private static Object renderValue(Object v, WorkflowRunCtx ctx, OverAllState state) {
-        if (v instanceof String s) return render(s, ref -> resolveRef(ref, ctx, state));
+        if (v instanceof String s){ return render(s, ref -> resolveRef(ref, ctx, state)); }
         return v;
     }
 
@@ -902,12 +902,12 @@ public class WorkflowEngine {
         if (v instanceof List<?> list) {
             for (Object o : list) {
                 String s = o == null ? "" : String.valueOf(o).trim();
-                if (!s.isEmpty() && !out.contains(s)) out.add(s);
+                if (!s.isEmpty() && !out.contains(s)){ out.add(s); }
             }
         } else if (v != null) {
             for (String part : String.valueOf(v).split(",")) {
                 String s = part.trim();
-                if (!s.isEmpty() && !out.contains(s)) out.add(s);
+                if (!s.isEmpty() && !out.contains(s)){ out.add(s); }
             }
         }
         return out;
@@ -939,7 +939,7 @@ public class WorkflowEngine {
      * 参数覆盖先存线程现状、finally 原样恢复——不吞触发线程已有的覆盖。
      */
     private <T> T withReplay(WorkflowRunCtx ctx, java.util.function.Supplier<T> body) {
-        if (ctx == null) return body.get();
+        if (ctx == null){ return body.get(); }
         boolean foreignIdentity = !ctx.uid.equals(com.wenqu.ai.util.RequestUser.uid());
         if (foreignIdentity) {
             com.wenqu.ai.util.RequestUser.set(ctx.uid, ctx.departmentId, ctx.role);
@@ -959,7 +959,7 @@ public class WorkflowEngine {
             configService.putOverrides(prev);
             configService.clearUserOverrides();
             configService.putUserOverrides(prevUv);
-            if (foreignIdentity) com.wenqu.ai.util.RequestUser.clear();
+            if (foreignIdentity){ com.wenqu.ai.util.RequestUser.clear(); }
         }
     }
 
@@ -980,7 +980,7 @@ public class WorkflowEngine {
 
     /** 模板渲染（节点体共用）：{{nodeId.key}} → 引用值（null → 空串） */
     static String render(String template, Function<String, Object> lookup) {
-        if (template == null || template.isEmpty()) return template;
+        if (template == null || template.isEmpty()){ return template; }
         java.util.regex.Matcher m = VAR_REF.matcher(template);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
@@ -1003,12 +1003,12 @@ public class WorkflowEngine {
             java.util.regex.Matcher m = VAR_REF.matcher(s);
             while (m.find()) {
                 String ref = m.group(1) + "." + m.group(2);
-                if (!out.contains(ref)) out.add(ref);
+                if (!out.contains(ref)){ out.add(ref); }
             }
         } else if (v instanceof Map<?, ?> map) {
-            for (Object o : map.values()) collectRefs(o, out);
+            for (Object o : map.values()){ collectRefs(o, out); }
         } else if (v instanceof List<?> list) {
-            for (Object o : list) collectRefs(o, out);
+            for (Object o : list){ collectRefs(o, out); }
         }
     }
 
@@ -1027,9 +1027,9 @@ public class WorkflowEngine {
      */
     public Map<String, Object> extractOutputs(WorkflowDsl dsl, OverAllState finalState) {
         Map<String, Object> outputs = new LinkedHashMap<>();
-        if (finalState == null) return outputs;
+        if (finalState == null){ return outputs; }
         for (WorkflowDsl.Node n : dsl.getNodes()) {
-            if (!"end".equals(n.getType())) continue;
+            if (!"end".equals(n.getType())){ continue; }
             Object outputsCfg = n.getConfig() == null ? null : n.getConfig().get("outputs");
             if (outputsCfg instanceof Map<?, ?> m) {
                 for (Object k : m.keySet()) {
@@ -1052,7 +1052,7 @@ public class WorkflowEngine {
      */
     public void resolveModels(WorkflowDsl dsl, WorkflowRunCtx ctx) {
         for (WorkflowDsl.Node n : dsl.getNodes()) {
-            if (!"llm".equals(n.getType())) continue;
+            if (!"llm".equals(n.getType())){ continue; }
             Object v = n.getConfig() == null ? null : n.getConfig().get("modelRef");
             String ref = v == null ? "" : String.valueOf(v).trim();
             if (ref.isEmpty()) {
@@ -1079,13 +1079,13 @@ public class WorkflowEngine {
     public static void checkStartInputs(WorkflowDsl dsl, Map<String, Object> inputs) {
         Map<String, Object> provided = inputs == null ? Map.of() : inputs;
         for (WorkflowDsl.Node n : dsl.getNodes()) {
-            if (!"start".equals(n.getType())) continue;
+            if (!"start".equals(n.getType())){ continue; }
             Object cfg = n.getConfig() == null ? null : n.getConfig().get("inputs");
-            if (!(cfg instanceof List<?> list)) continue;
+            if (!(cfg instanceof List<?> list)){ continue; }
             for (Object o : list) {
-                if (!(o instanceof Map<?, ?> m)) continue;
+                if (!(o instanceof Map<?, ?> m)){ continue; }
                 Object key = m.get("key");
-                if (key == null) continue;
+                if (key == null){ continue; }
                 boolean required = Boolean.TRUE.equals(m.get("required"));
                 Object val = provided.get(String.valueOf(key));
                 if (required && (val == null || (val instanceof String s && s.isBlank()))) {

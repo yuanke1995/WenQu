@@ -56,12 +56,12 @@ public class GoalProposal {
     }
 
     public static GoalProposal fromJson(String json) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             GoalProposal p = JSON.parseObject(json, GoalProposal.class);
-            if (p == null) return null;
-            if (p.evidence == null) p.evidence = new ArrayList<>();
-            if (p.remaining == null) p.remaining = new ArrayList<>();
+            if (p == null){ return null; }
+            if (p.evidence == null){ p.evidence = new ArrayList<>(); }
+            if (p.remaining == null){ p.remaining = new ArrayList<>(); }
             return p;
         } catch (Exception e) {
             return null;

@@ -179,8 +179,8 @@ public class QaIndexService {
     /** 单块 LLM 生成：只输出 JSON 数组，容忍 ```json 围栏；问法超长截断（列宽 500） */
     private List<String[]> generate(Knowledge k, int n, String model) {
         String content = k.getContent() == null ? "" : k.getContent();
-        if (content.length() < MIN_CONTENT_CHARS) return List.of();
-        if (content.length() > MAX_CONTENT_CHARS) content = content.substring(0, MAX_CONTENT_CHARS);
+        if (content.length() < MIN_CONTENT_CHARS){ return List.of(); }
+        if (content.length() > MAX_CONTENT_CHARS){ content = content.substring(0, MAX_CONTENT_CHARS); }
         String sys = "你是知识库数据加工助手。根据给定文本片段生成 " + n
                 + " 个用户最可能提问的问题及对应答案，问法要口语化、贴近真实用户提问。"
                 + "只输出 JSON 数组，格式：[{\"q\":\"问题\",\"a\":\"答案\"}]，不要输出任何其他内容。";
@@ -191,12 +191,12 @@ public class QaIndexService {
         String json = out == null ? "" : out.trim().replaceAll("^```(json)?\\s*|\\s*```$", "");
         JSONArray arr = JSON.parseArray(json);
         List<String[]> pairs = new ArrayList<>();
-        if (arr == null) return pairs;
+        if (arr == null){ return pairs; }
         for (int i = 0; i < arr.size() && pairs.size() < n; i++) {
             JSONObject o = arr.getJSONObject(i);
-            if (o == null) continue;
+            if (o == null){ continue; }
             String q = o.getString("q");
-            if (q == null || q.isBlank()) continue;
+            if (q == null || q.isBlank()){ continue; }
             q = q.trim();
             String a = o.getString("a") == null ? "" : o.getString("a").trim();
             pairs.add(new String[]{q.length() > 500 ? q.substring(0, 500) : q, a});
@@ -211,7 +211,7 @@ public class QaIndexService {
 
     /** 文档级问答对计数（knowledgeId → 条数）：知识块列表角标与统计用 */
     public Map<String, Integer> countByDoc(String docId) {
-        if (docId == null || docId.isBlank()) return Map.of();
+        if (docId == null || docId.isBlank()){ return Map.of(); }
         List<Map<String, Object>> rows = qaMapper.selectMaps(new QueryWrapper<KnowledgeQa>()
                 .select("knowledge_id AS knowledgeId", "COUNT(*) AS cnt")
                 .eq("doc_id", docId)
@@ -220,14 +220,14 @@ public class QaIndexService {
         for (Map<String, Object> row : rows) {
             Object knowledgeId = row.get("knowledgeId");
             Object cnt = row.get("cnt");
-            if (knowledgeId != null && cnt instanceof Number n) out.put(knowledgeId.toString(), n.intValue());
+            if (knowledgeId != null && cnt instanceof Number n){ out.put(knowledgeId.toString(), n.intValue()); }
         }
         return out;
     }
 
     /** 单块问答对（只读排查展示；答案不参与召回） */
     public List<KnowledgeQa> listByKnowledge(String knowledgeId) {
-        if (knowledgeId == null || knowledgeId.isBlank()) return List.of();
+        if (knowledgeId == null || knowledgeId.isBlank()){ return List.of(); }
         return qaMapper.selectList(new LambdaQueryWrapper<KnowledgeQa>()
                 .eq(KnowledgeQa::getKnowledgeId, knowledgeId)
                 .orderByAsc(KnowledgeQa::getCreateTime)
@@ -236,7 +236,7 @@ public class QaIndexService {
 
     /** 按文档取全部问答对向量 id */
     public List<String> vectorIdsByDoc(String docId) {
-        if (docId == null || docId.isBlank()) return List.of();
+        if (docId == null || docId.isBlank()){ return List.of(); }
         return qaMapper.selectList(new LambdaQueryWrapper<KnowledgeQa>()
                         .eq(KnowledgeQa::getDocId, docId).select(KnowledgeQa::getId))
                 .stream().map(KnowledgeQa::getId).toList();
@@ -244,7 +244,7 @@ public class QaIndexService {
 
     /** 按来源知识块取问答对向量 id */
     public List<String> vectorIdsByKnowledge(Collection<String> knowledgeIds) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()) return List.of();
+        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return List.of(); }
         return qaMapper.selectList(new LambdaQueryWrapper<KnowledgeQa>()
                         .in(KnowledgeQa::getKnowledgeId, knowledgeIds).select(KnowledgeQa::getId))
                 .stream().map(KnowledgeQa::getId).toList();
@@ -252,13 +252,13 @@ public class QaIndexService {
 
     /** 物理删行（按文档；删除文档/回滚用） */
     public void deleteByDocPhysical(String docId) {
-        if (docId == null || docId.isBlank()) return;
+        if (docId == null || docId.isBlank()){ return; }
         qaMapper.delete(new LambdaQueryWrapper<KnowledgeQa>().eq(KnowledgeQa::getDocId, docId));
     }
 
     /** 物理删行（按来源块；增量清理 staleOld/块删除/块编辑用） */
     public void deleteByKnowledgePhysical(Collection<String> knowledgeIds) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()) return;
+        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return; }
         qaMapper.delete(new LambdaQueryWrapper<KnowledgeQa>().in(KnowledgeQa::getKnowledgeId, knowledgeIds));
     }
 
@@ -269,10 +269,10 @@ public class QaIndexService {
      * @return 恢复的向量条数
      */
     public int reembedForDocs(Collection<String> docIds, VectorStore target) {
-        if (docIds == null || docIds.isEmpty()) return 0;
+        if (docIds == null || docIds.isEmpty()){ return 0; }
         List<KnowledgeQa> rows = qaMapper.selectList(new LambdaQueryWrapper<KnowledgeQa>()
                 .in(KnowledgeQa::getDocId, docIds));
-        if (rows.isEmpty()) return 0;
+        if (rows.isEmpty()){ return 0; }
         List<Document> vectors = new ArrayList<>();
         for (KnowledgeQa qa : rows) {
             Map<String, Object> md = new HashMap<>();

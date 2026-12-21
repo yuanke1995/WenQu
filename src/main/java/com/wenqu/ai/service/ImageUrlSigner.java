@@ -65,16 +65,16 @@ public class ImageUrlSigner {
 
     /** 剥掉 URL 上的签名参数（expire/sig），其余业务查询参数原样保留；null/空原样返回 */
     private String stripAuthParams(String url) {
-        if (url == null) return null;
+        if (url == null){ return null; }
         int q = url.indexOf('?');
-        if (q < 0) return url;
+        if (q < 0){ return url; }
         StringBuilder sb = new StringBuilder(url.substring(0, q));
         for (String part : url.substring(q + 1).split("&")) {
-            if (part.isEmpty()) continue;
+            if (part.isEmpty()){ continue; }
             int eq = part.indexOf('=');
             String k = eq > 0 ? part.substring(0, eq) : part;
             // 对齐拦截器 getParameter("expire"/"sig") 的取参语义：只认真这两个键
-            if ("expire".equals(k) || "sig".equals(k)) continue;
+            if ("expire".equals(k) || "sig".equals(k)){ continue; }
             sb.append(sb.indexOf("?") >= 0 ? '&' : '?').append(part);
         }
         return sb.toString();
@@ -102,7 +102,7 @@ public class ImageUrlSigner {
         }
         List<Map<String, Object>> out = new ArrayList<>(sources.size());
         for (Map<String, Object> src : sources) {
-            if (src == null) continue;
+            if (src == null){ continue; }
             Object imgs = src.get("images");
             if (imgs instanceof List<?> list && !list.isEmpty()) {
                 Map<String, Object> copy = new LinkedHashMap<>(src);
@@ -127,7 +127,7 @@ public class ImageUrlSigner {
             return;
         }
         for (Map<String, Object> msg : messages) {
-            if (msg == null) continue;
+            if (msg == null){ continue; }
             Object imgs = msg.get("images");
             if (imgs instanceof List<?> list && !list.isEmpty()) {
                 msg.put("images", list.stream().map(String::valueOf).map(this::signUrl).toList());
@@ -144,7 +144,7 @@ public class ImageUrlSigner {
                 List<Map<String, Object>> typedArts = (List<Map<String, Object>>) artList;
                 for (Map<String, Object> a : typedArts) {
                     Object u = a.get("url");
-                    if (u != null) a.put("url", signUrl(String.valueOf(u)));
+                    if (u != null){ a.put("url", signUrl(String.valueOf(u))); }
                 }
             }
         }

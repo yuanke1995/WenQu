@@ -135,16 +135,16 @@ public class AgentEvalService {
             suite.setCreatedBy(RequestUser.uid());
         }
         if (body != null) {
-            if (body.containsKey("name")) suite.setName(trimStr(body.get("name"), 100));
-            if (body.containsKey("thresholdRate")) suite.setThresholdRate(clampRate(body.get("thresholdRate"), 80));
-            if (body.containsKey("passScore")) suite.setPassScore(clampRate(body.get("passScore"), 60));
-            if (body.containsKey("enabled")) suite.setEnabled(triInt(body.get("enabled"), 1));
+            if (body.containsKey("name")){ suite.setName(trimStr(body.get("name"), 100)); }
+            if (body.containsKey("thresholdRate")){ suite.setThresholdRate(clampRate(body.get("thresholdRate"), 80)); }
+            if (body.containsKey("passScore")){ suite.setPassScore(clampRate(body.get("passScore"), 60)); }
+            if (body.containsKey("enabled")){ suite.setEnabled(triInt(body.get("enabled"), 1)); }
         }
-        if (suite.getThresholdRate() == null) suite.setThresholdRate(80.0);
-        if (suite.getPassScore() == null) suite.setPassScore(60.0);
-        if (suite.getEnabled() == null) suite.setEnabled(1);
-        if (create) suiteMapper.insert(suite);
-        else suiteMapper.updateById(suite);
+        if (suite.getThresholdRate() == null){ suite.setThresholdRate(80.0); }
+        if (suite.getPassScore() == null){ suite.setPassScore(60.0); }
+        if (suite.getEnabled() == null){ suite.setEnabled(1); }
+        if (create){ suiteMapper.insert(suite); }
+        else { suiteMapper.updateById(suite); }
         return suite;
     }
 
@@ -157,7 +157,7 @@ public class AgentEvalService {
                 .orderByAsc(AgentEvalCase::getCreateTime);
         if (enabledFilter != null) {
             qw.eq(AgentEvalCase::getEnabled, enabledFilter);
-            if (enabledFilter == 1) qw.eq(AgentEvalCase::getReviewStatus, "approved");
+            if (enabledFilter == 1){ qw.eq(AgentEvalCase::getReviewStatus, "approved"); }
         }
         return caseMapper.selectList(qw);
     }
@@ -243,9 +243,17 @@ public class AgentEvalService {
             }
         }
         List<Message> ordered = new ArrayList<>();
-        for (Message m : answers) if (badMessageIds.contains(m.getId())) ordered.add(m);
+        for (Message m : answers) {
+            if (badMessageIds.contains(m.getId())){
+                ordered.add(m);
+                }
+        }
         if (!onlyBad) {
-            for (Message m : answers) if (!badMessageIds.contains(m.getId())) ordered.add(m);
+            for (Message m : answers) {
+                if (!badMessageIds.contains(m.getId())){
+                    ordered.add(m);
+                    }
+            }
         }
 
         Set<String> existingQuestions = new HashSet<>();
@@ -254,18 +262,18 @@ public class AgentEvalService {
         }
         int added = 0;
         for (Message m : ordered) {
-            if (added >= count) break;
+            if (added >= count){ break; }
             // 只采真正含知识块/文档引用的轮次：sources 非空不等于有期望引用（空数组、纯网页/工具
             // 来源都过得了 isNotNull），无锚点用例只剩评判模型主观定忠实度，会系统性误杀正确回答
             Set<String> kb = new LinkedHashSet<>();
             Set<String> doc = new LinkedHashSet<>();
             collectExpected(m.getSources(), kb, doc, 5);
-            if (kb.isEmpty() && doc.isEmpty()) continue;
+            if (kb.isEmpty() && doc.isEmpty()){ continue; }
             Message q = precedingQuestion(m);
-            if (q == null || q.getContent() == null || q.getContent().isBlank()) continue;
+            if (q == null || q.getContent() == null || q.getContent().isBlank()){ continue; }
             String question = trimStr(q.getContent(), 2000);
             String norm = normalizeQuestion(question);
-            if (norm.isEmpty() || existingQuestions.contains(norm)) continue;
+            if (norm.isEmpty() || existingQuestions.contains(norm)){ continue; }
             AgentEvalCase entity = new AgentEvalCase();
             entity.setSuiteId(suite.getId());
             entity.setAgentId(agentId);
@@ -280,7 +288,7 @@ public class AgentEvalService {
             origin.put("messageId", m.getId());
             origin.put("answer", trimStr(m.getContent(), 2000));
             JSONArray prefix = prefixOf(q);
-            if (!prefix.isEmpty()) origin.put("prefix", prefix);
+            if (!prefix.isEmpty()){ origin.put("prefix", prefix); }
             entity.setOrigin(origin.toJSONString());
             entity.setEnabled(1);
             caseMapper.insert(entity);
@@ -333,7 +341,7 @@ public class AgentEvalService {
         } else {
             cases = casesOf(suite.getId(), 1);
         }
-        if (cases.isEmpty()) throw new BizException("评测集没有可运行的用例，先添加、采纳或启用用例");
+        if (cases.isEmpty()){ throw new BizException("评测集没有可运行的用例，先添加、采纳或启用用例"); }
         int maxCases = ConfigDefaults.AGENT_EVAL_MAX_CASES;
         if (cases.size() > maxCases) {
             throw new BizException("单次最多跑 " + maxCases + " 条（当前勾选 " + cases.size() + " 条），请减少勾选");
@@ -388,7 +396,7 @@ public class AgentEvalService {
     /** 单次运行详情（逐条结果 + 期望引用标题对照，供失败展开直接看「为什么」） */
     public AgentEvalRunDetailVo runDetail(String runId) {
         AgentEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
+        if (run == null){ throw new BizException(404, "运行不存在"); }
         mustReadable(run.getAgentId());
         List<AgentEvalResult> results = resultMapper.selectList(new LambdaQueryWrapper<AgentEvalResult>()
                 .eq(AgentEvalResult::getRunId, runId).orderByAsc(AgentEvalResult::getCreateTime));
@@ -429,8 +437,8 @@ public class AgentEvalService {
     /** 取消运行：置标记 + 叫停在跑题；运行不在本实例时把残留 running 行就地收口 */
     public AgentEvalCancelVo cancelRun(String runId) {
         AgentEvalRun run = runMapper.selectById(runId);
-        if (run == null) throw new BizException(404, "运行不存在");
-        if (!RequestUser.uid().equals(run.getCreatedBy())) mustManageable(run.getAgentId());
+        if (run == null){ throw new BizException(404, "运行不存在"); }
+        if (!RequestUser.uid().equals(run.getCreatedBy())){ mustManageable(run.getAgentId()); }
         if (!"running".equals(run.getStatus())) {
             throw new BizException("该运行已结束（" + run.getStatus() + "），无需取消");
         }
@@ -451,7 +459,7 @@ public class AgentEvalService {
         mustReadable(agentId);
         AgentEvalRun a = runMapper.selectById(runAId);
         AgentEvalRun b = runMapper.selectById(runBId);
-        if (a == null || b == null) throw new BizException(404, "要对比的运行不存在");
+        if (a == null || b == null){ throw new BizException(404, "要对比的运行不存在"); }
         if (!agentId.equals(a.getAgentId()) || !agentId.equals(b.getAgentId())) {
             throw new BizException("只能对比同一智能体的两次运行");
         }
@@ -491,7 +499,7 @@ public class AgentEvalService {
             } else {
                 verdict = "flat";
             }
-            if (!"flat".equals(verdict) && !"removed".equals(verdict)) changed++;
+            if (!"flat".equals(verdict) && !"removed".equals(verdict)){ changed++; }
             rows.add(new AgentEvalCompareRowVo(
                     cid,
                     (y != null ? y : x).getQuestion(),
@@ -513,10 +521,10 @@ public class AgentEvalService {
         Double raRate = a.getPassRate();
         Double rbRate = b.getPassRate();
         String conclusion;
-        if (raRate == null || rbRate == null) conclusion = "两次运行有未完成的一方，结论不可比";
-        else if (rbRate < raRate - 0.01) conclusion = "本版整体变差，不建议直接发布";
-        else if (rbRate > raRate + 0.01) conclusion = "本版整体变好";
-        else conclusion = "整体持平";
+        if (raRate == null || rbRate == null){ conclusion = "两次运行有未完成的一方，结论不可比"; }
+        else if (rbRate < raRate - 0.01){ conclusion = "本版整体变差，不建议直接发布"; }
+        else if (rbRate > raRate + 0.01){ conclusion = "本版整体变好"; }
+        else { conclusion = "整体持平"; }
 
         // 指标可空（评判不可用的运行没有综合分、失败运行没有耗时）
         AgentEvalCompareMetricsVo metrics = new AgentEvalCompareMetricsVo(
@@ -541,7 +549,7 @@ public class AgentEvalService {
             throw new BizException("基线必须是一次已完成的成功运行");
         }
         AgentEvalRun latest = latestRun(agentId, "succeeded");
-        if (latest == null) throw new BizException("该智能体还没有成功运行，无法设基线");
+        if (latest == null){ throw new BizException("该智能体还没有成功运行，无法设基线"); }
         latest.setBaselineRunId(runId);
         runMapper.updateById(latest);
         return new AgentEvalBaselineVo(runId, latest.getId());
@@ -611,7 +619,7 @@ public class AgentEvalService {
 
         List<AgentEvalSummaryRowVo> rows = new ArrayList<>();
         Map<String, Integer> dist = new LinkedHashMap<>();
-        for (String k : new String[]{"pass", "changed", "below", "none", "unevaluated", "running"}) dist.put(k, 0);
+        for (String k : new String[]{"pass", "changed", "below", "none", "unevaluated", "running"}){ dist.put(k, 0); }
         int belowCount = 0;
         double rateSum = 0;
         int rateCount = 0;
@@ -693,7 +701,7 @@ public class AgentEvalService {
         List<AgentEvalTrendPointVo> trend = weeklyTrend(recentAll, 6);
         List<AgentEvalRecentRunVo> recent = new ArrayList<>();
         for (AgentEvalRun r : recentAll) {
-            if (recent.size() >= 3) break;
+            if (recent.size() >= 3){ break; }
             recent.add(recentRunBrief(r, agentNameOf(agents, r.getAgentId())));
         }
 
@@ -726,7 +734,7 @@ public class AgentEvalService {
             runMapper.updateById(r);
             n++;
         }
-        if (n > 0) log.warn("[AGENT-EVAL] 启动清理：{} 条残留 running 运行已置 failed", n);
+        if (n > 0){ log.warn("[AGENT-EVAL] 启动清理：{} 条残留 running 运行已置 failed", n); }
         return n;
     }
 
@@ -735,7 +743,7 @@ public class AgentEvalService {
     private Agent mustReadable(String agentId) {
         // 评测不改智能体，能读就能评；停用的智能体仍要能建评测集/跑回归（验证后再启用），故不看启停
         Agent a = agentService.findReadable(agentId);
-        if (a == null) throw new BizException(404, "智能体不存在或对当前用户不可见");
+        if (a == null){ throw new BizException(404, "智能体不存在或对当前用户不可见"); }
         return a;
     }
 
@@ -749,7 +757,7 @@ public class AgentEvalService {
 
     private AgentEvalSuite mustSuite(String agentId) {
         AgentEvalSuite s = suiteOf(agentId);
-        if (s == null) throw new BizException("尚未建立评测集，先创建评测集再继续");
+        if (s == null){ throw new BizException("尚未建立评测集，先创建评测集再继续"); }
         return s;
     }
 
@@ -761,7 +769,7 @@ public class AgentEvalService {
     private Map<String, AgentEvalResult> resultsByCase(String runId) {
         Map<String, AgentEvalResult> out = new LinkedHashMap<>();
         for (AgentEvalResult r : resultsOf(runId)) {
-            if (r.getCaseId() != null) out.putIfAbsent(r.getCaseId(), r);
+            if (r.getCaseId() != null){ out.putIfAbsent(r.getCaseId(), r); }
         }
         return out;
     }
@@ -827,7 +835,7 @@ public class AgentEvalService {
             double sum = 0;
             int n = 0;
             for (AgentEvalRun r : runs) {
-                if (r.getCreateTime() == null || r.getPassRate() == null) continue;
+                if (r.getCreateTime() == null || r.getPassRate() == null){ continue; }
                 if (!r.getCreateTime().isBefore(start) && r.getCreateTime().isBefore(end)) {
                     sum += r.getPassRate();
                     n++;
@@ -841,12 +849,16 @@ public class AgentEvalService {
     }
 
     private String agentNameOf(List<Agent> agents, String agentId) {
-        for (Agent a : agents) if (a.getId().equals(agentId)) return a.getName();
+        for (Agent a : agents) {
+            if (a.getId().equals(agentId)){
+                return a.getName();
+                }
+        }
         return agentId;
     }
 
     private double perCaseTokens(AgentEvalRun r) {
-        if (r.getTotalTokens() == null || r.getTotal() == null || r.getTotal() == 0) return 0;
+        if (r.getTotalTokens() == null || r.getTotal() == null || r.getTotal() == 0){ return 0; }
         return round2(r.getTotalTokens() / (double) r.getTotal());
     }
 
@@ -868,7 +880,7 @@ public class AgentEvalService {
      */
     private JSONArray prefixOf(Message question) {
         JSONArray out = new JSONArray();
-        if (question.getSequence() == null) return out;
+        if (question.getSequence() == null){ return out; }
         List<Message> prior = messageMapper.selectList(new LambdaQueryWrapper<Message>()
                 .eq(Message::getSessionId, question.getSessionId())
                 .in(Message::getRole, List.of("user", "assistant"))
@@ -880,7 +892,7 @@ public class AgentEvalService {
         List<JSONObject> picked = new ArrayList<>();
         for (Message p : prior) {
             String content = trimStr(p.getContent(), "user".equals(p.getRole()) ? 400 : 600);
-            if (content == null || content.length() > budget) continue;
+            if (content == null || content.length() > budget){ continue; }
             budget -= content.length();
             JSONObject t = new JSONObject();
             t.put("role", p.getRole());
@@ -888,21 +900,21 @@ public class AgentEvalService {
             picked.add(t);
         }
         // 查询按新→旧取（就近优先），落快照还原时间序
-        for (int i = picked.size() - 1; i >= 0; i--) out.add(picked.get(i));
+        for (int i = picked.size() - 1; i >= 0; i--){ out.add(picked.get(i)); }
         return out;
     }
 
     private void collectExpected(String sourcesJson, Set<String> kb, Set<String> doc, int capEach) {
         try {
             JSONArray arr = JSON.parseArray(sourcesJson);
-            if (arr == null) return;
+            if (arr == null){ return; }
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject s = arr.getJSONObject(i);
-                if (s == null) continue;
+                if (s == null){ continue; }
                 String k = s.getString("knowledgeId");
                 String d = s.getString("docId");
-                if (k != null && !k.isBlank() && kb.size() < capEach) kb.add(k.trim());
-                if (d != null && !d.isBlank() && doc.size() < capEach) doc.add(d.trim());
+                if (k != null && !k.isBlank() && kb.size() < capEach){ kb.add(k.trim()); }
+                if (d != null && !d.isBlank() && doc.size() < capEach){ doc.add(d.trim()); }
             }
         } catch (Exception ignored) {
             // 坏 sources JSON 按无期望处理
@@ -912,31 +924,31 @@ public class AgentEvalService {
     private void collectIds(String json, Set<String> out) {
         try {
             JSONArray arr = JSON.parseArray(json);
-            if (arr == null) return;
+            if (arr == null){ return; }
             for (int i = 0; i < arr.size(); i++) {
                 String v = arr.getString(i);
-                if (v != null && !v.isBlank()) out.add(v.trim());
+                if (v != null && !v.isBlank()){ out.add(v.trim()); }
             }
         } catch (Exception ignored) {
         }
     }
 
     private void applyCaseFields(AgentEvalCase entity, JSONObject c, boolean create) {
-        if (c == null) return;
-        if (c.containsKey("question")) entity.setQuestion(trimStr(c.get("question"), 2000));
+        if (c == null){ return; }
+        if (c.containsKey("question")){ entity.setQuestion(trimStr(c.get("question"), 2000)); }
         if (c.containsKey("expectedKnowledgeIds")) {
             entity.setExpectedKnowledgeIds(idsToJson(c.get("expectedKnowledgeIds")));
         }
-        if (c.containsKey("expectedDocIds")) entity.setExpectedDocIds(idsToJson(c.get("expectedDocIds")));
-        if (c.containsKey("expectedTools")) entity.setExpectedTools(idsToJson(c.get("expectedTools")));
+        if (c.containsKey("expectedDocIds")){ entity.setExpectedDocIds(idsToJson(c.get("expectedDocIds"))); }
+        if (c.containsKey("expectedTools")){ entity.setExpectedTools(idsToJson(c.get("expectedTools"))); }
         if (c.containsKey("judgeMode")) {
             String jm = c.getString("judgeMode");
             // 非 strict/open 一律归 NULL=自动推导：期望引用后来增删时自动档要跟着变，不能固化
             entity.setJudgeMode("strict".equals(jm) || "open".equals(jm) ? jm : null);
         }
-        if (c.containsKey("note")) entity.setNote(trimStr(c.get("note"), 500));
-        if (c.containsKey("tags")) entity.setTags(idsToJson(c.get("tags")));
-        if (c.containsKey("source") && create) entity.setSource(trimStr(c.get("source"), 16));
+        if (c.containsKey("note")){ entity.setNote(trimStr(c.get("note"), 500)); }
+        if (c.containsKey("tags")){ entity.setTags(idsToJson(c.get("tags"))); }
+        if (c.containsKey("source") && create){ entity.setSource(trimStr(c.get("source"), 16)); }
         if (c.containsKey("reviewStatus")) {
             String rs = c.getString("reviewStatus");
             if (!"approved".equals(rs) && !"pending".equals(rs)) {
@@ -959,7 +971,7 @@ public class AgentEvalService {
                         throw new BizException("前文轮次角色只能是 user 或 assistant");
                     }
                     String content = trimStr(t.getString("content"), 1000);
-                    if (content == null || content.length() > budget) continue;
+                    if (content == null || content.length() > budget){ continue; }
                     budget -= content.length();
                     JSONObject pt = new JSONObject();
                     pt.put("role", role);
@@ -970,16 +982,16 @@ public class AgentEvalService {
             o.put("prefix", prefix);
             entity.setOrigin(o.toJSONString());
         }
-        if (c.containsKey("enabled")) entity.setEnabled(triInt(c.get("enabled"), 1));
-        if (create && entity.getSource() == null) entity.setSource("manual");
-        if (entity.getEnabled() == null) entity.setEnabled(1);
+        if (c.containsKey("enabled")){ entity.setEnabled(triInt(c.get("enabled"), 1)); }
+        if (create && entity.getSource() == null){ entity.setSource("manual"); }
+        if (entity.getEnabled() == null){ entity.setEnabled(1); }
     }
 
     private String idsToJson(Object v) {
-        if (v == null) return null;
-        if (v instanceof String s) return s.isBlank() ? null : s;
-        if (v instanceof JSONArray arr) return arr.isEmpty() ? null : arr.toJSONString();
-        if (v instanceof List<?> list) return list.isEmpty() ? null : JSON.toJSONString(list);
+        if (v == null){ return null; }
+        if (v instanceof String s){ return s.isBlank() ? null : s; }
+        if (v instanceof JSONArray arr){ return arr.isEmpty() ? null : arr.toJSONString(); }
+        if (v instanceof List<?> list){ return list.isEmpty() ? null : JSON.toJSONString(list); }
         return String.valueOf(v);
     }
 
@@ -988,16 +1000,16 @@ public class AgentEvalService {
     }
 
     private static String trimStr(Object v, int max) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? null : (s.length() > max ? s.substring(0, max) : s);
     }
 
     private static Double clampRate(Object v, double def) {
-        if (v == null) return def;
+        if (v == null){ return def; }
         try {
             double d = Double.parseDouble(String.valueOf(v));
-            if (Double.isNaN(d) || Double.isInfinite(d)) return def;
+            if (Double.isNaN(d) || Double.isInfinite(d)){ return def; }
             return Math.round(Math.min(100, Math.max(0, d)) * 100.0) / 100.0;
         } catch (NumberFormatException e) {
             return def;
@@ -1005,8 +1017,8 @@ public class AgentEvalService {
     }
 
     private static Integer triInt(Object v, int def) {
-        if (v == null) return def;
-        if (v instanceof Boolean b) return b ? 1 : 0;
+        if (v == null){ return def; }
+        if (v instanceof Boolean b){ return b ? 1 : 0; }
         try {
             return Integer.parseInt(String.valueOf(v));
         } catch (NumberFormatException e) {

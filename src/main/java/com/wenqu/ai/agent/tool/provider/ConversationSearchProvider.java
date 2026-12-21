@@ -66,7 +66,7 @@ public class ConversationSearchProvider implements ToolFamilyProvider {
 
     @Override
     public List<ToolCallback> callbacks(com.wenqu.ai.agent.tool.ToolMountContext mc) {
-        if (mc == null || !mc.masterOn()) return List.of();
+        if (mc == null || !mc.masterOn()){ return List.of(); }
         return mountFiltered(mc, d -> true);
     }
 }

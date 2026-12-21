@@ -87,8 +87,8 @@ public class WorkflowValidator {
                 continue;
             }
             byId.put(n.getId(), n);
-            if ("start".equals(n.getType())) startIds.add(n.getId());
-            if (END_TYPE.equals(n.getType())) endIds.add(n.getId());
+            if ("start".equals(n.getType())){ startIds.add(n.getId()); }
+            if (END_TYPE.equals(n.getType())){ endIds.add(n.getId()); }
         }
         if (startIds.size() != 1) {
             errors.add("必须有且只有一个开始（start）节点（当前 " + startIds.size() + " 个）");
@@ -142,7 +142,7 @@ public class WorkflowValidator {
         // 路由节点专项：声明了分支但没有出边 → 显式报（否则运行到该节点会"无路可走"静默卡死）；
         // approval 必须声明 approve/reject 两条分支；loop 必须声明 maxLoops（1~100）
         for (WorkflowDsl.Node n : byId.values()) {
-            if (!ROUTER_TYPES.contains(n.getType())) continue;
+            if (!ROUTER_TYPES.contains(n.getType())){ continue; }
             Set<String> declared = declaredBranches(n);
             if (declared.isEmpty()) {
                 errors.add("路由节点「" + n.getId() + "」（" + n.getType() + "）未声明任何分支（config.branches）");
@@ -162,7 +162,7 @@ public class WorkflowValidator {
             }
             Set<String> wired = new HashSet<>();
             for (WorkflowDsl.Edge e : edges) {
-                if (n.getId().equals(e.getFrom()) && e.getBranch() != null) wired.add(e.getBranch());
+                if (n.getId().equals(e.getFrom()) && e.getBranch() != null){ wired.add(e.getBranch()); }
             }
             for (String b : declared) {
                 if (!wired.contains(b)) {
@@ -191,7 +191,7 @@ public class WorkflowValidator {
         for (WorkflowDsl.Node n : byId.values()) {
             for (String ref : collectVarRefs(n.getConfig())) {
                 String owner = ref.substring(0, ref.indexOf('.'));
-                if (START_SEMANTIC.equals(owner)) continue;
+                if (START_SEMANTIC.equals(owner)){ continue; }
                 if (!byId.containsKey(owner)) {
                     errors.add("节点「" + n.getId() + "」的配置里引用了不存在的节点 {{" + ref + "}}");
                 }
@@ -207,8 +207,8 @@ public class WorkflowValidator {
         Object branches = n.getConfig() == null ? null : n.getConfig().get("branches");
         if (branches instanceof List<?> list) {
             for (Object o : list) {
-                if (o instanceof Map<?, ?> m && m.get("key") != null) out.add(String.valueOf(m.get("key")));
-                else if (o instanceof String s && !s.isBlank()) out.add(s.trim());
+                if (o instanceof Map<?, ?> m && m.get("key") != null){ out.add(String.valueOf(m.get("key"))); }
+                else if (o instanceof String s && !s.isBlank()){ out.add(s.trim()); }
             }
         }
         return out;
@@ -224,7 +224,7 @@ public class WorkflowValidator {
         while (!stack.isEmpty()) {
             String cur = stack.pop();
             for (String next : adj.getOrDefault(cur, List.of())) {
-                if (byId.containsKey(next) && visited.add(next)) stack.push(next);
+                if (byId.containsKey(next) && visited.add(next)){ stack.push(next); }
             }
         }
         Set<String> unreachable = new HashSet<>(byId.keySet());
@@ -265,7 +265,7 @@ public class WorkflowValidator {
     private static Map<String, List<String>> adjacency(List<WorkflowDsl.Edge> edges) {
         Map<String, List<String>> adj = new LinkedHashMap<>();
         for (WorkflowDsl.Edge e : edges) {
-            if (e.getFrom() == null || e.getTo() == null) continue;
+            if (e.getFrom() == null || e.getTo() == null){ continue; }
             adj.computeIfAbsent(e.getFrom(), k -> new ArrayList<>()).add(e.getTo());
         }
         return adj;
@@ -281,11 +281,11 @@ public class WorkflowValidator {
     private static void collect(Object v, Set<String> out) {
         if (v instanceof String s) {
             Matcher m = VAR_REF.matcher(s);
-            while (m.find()) out.add(m.group(1) + "." + m.group(2));
+            while (m.find()){ out.add(m.group(1) + "." + m.group(2)); }
         } else if (v instanceof Map<?, ?> map) {
-            for (Object o : map.values()) collect(o, out);
+            for (Object o : map.values()){ collect(o, out); }
         } else if (v instanceof List<?> list) {
-            for (Object o : list) collect(o, out);
+            for (Object o : list){ collect(o, out); }
         }
     }
 

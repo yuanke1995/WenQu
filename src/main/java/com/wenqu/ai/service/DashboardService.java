@@ -163,7 +163,7 @@ public class DashboardService {
     private String checkupStatus() {
         try {
             Map<String, Object> report = evalService.lastAutoReport();
-            if (report == null || report.isEmpty()) return "empty";
+            if (report == null || report.isEmpty()){ return "empty"; }
             Object st = report.get("status");
             return st == null ? "empty" : String.valueOf(st);
         } catch (Exception e) {
@@ -207,7 +207,7 @@ public class DashboardService {
 
     private List<Map<String, Object>> questions(List<Map<String, Object>> rows) {
         List<Map<String, Object>> out = new ArrayList<>();
-        if (rows == null) return out;
+        if (rows == null){ return out; }
         for (Map<String, Object> row : rows) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("question", String.valueOf(row.get("question")));
@@ -233,7 +233,7 @@ public class DashboardService {
         List<QaBadCaseRowVo> badCases = qaLogService.listBadCases(100);
         for (QaBadCaseRowVo bc : badCases) {
             LocalDateTime at = bc.time() == null ? null : LocalDateTime.parse(bc.time());
-            if (from != null && at != null && at.isBefore(from)) continue;
+            if (from != null && at != null && at.isBefore(from)){ continue; }
             Map<String, Object> row = actionRow("bad", bc.question(), at);
             row.put("meta", (bc.feedbackText() == null || bc.feedbackText().isBlank()
                     ? "差评未填原因" : bc.feedbackText()) + " · 命中 "
@@ -259,7 +259,7 @@ public class DashboardService {
         Map<String, QaLog> logs = new HashMap<>();
         List<String> logIds = samples.stream().map(TraceSample::getQaLogId).filter(Objects::nonNull).distinct().toList();
         if (!logIds.isEmpty()) {
-            for (QaLog l : qaLogMapper.selectBatchIds(logIds)) logs.put(l.getId(), l);
+            for (QaLog l : qaLogMapper.selectBatchIds(logIds)){ logs.put(l.getId(), l); }
         }
         for (TraceSample s : samples) {
             QaLog l = logs.get(s.getQaLogId());
@@ -391,7 +391,7 @@ public class DashboardService {
     }
 
     private long p95(List<Integer> desc) {
-        if (desc == null || desc.isEmpty()) return 0;
+        if (desc == null || desc.isEmpty()){ return 0; }
         int idx = Math.min(desc.size() - 1, (int) Math.floor(desc.size() * 0.05));
         return desc.get(idx) == null ? 0 : desc.get(idx);
     }
@@ -446,7 +446,7 @@ public class DashboardService {
                 String key = item.key();
                 // 体检下滑已由 RetrievalEvaluationService 在体检收口时通知管理员，这里不再重复推一条；
                 // 页面横幅仍会展示（alerts() 的 items 不过滤）
-                if ("checkup".equals(key)) continue;
+                if ("checkup".equals(key)){ continue; }
                 notificationService.createForAdmins(Notification.TYPE_DASHBOARD_ALERT,
                         "看板预警 · " + item.title(), item.detail(),
                         "dashboard", key, "dashboard:alert:" + key);
@@ -468,7 +468,7 @@ public class DashboardService {
         try {
             QaSummaryVo s = summary(7);
             long total = s.total();
-            if (total <= 0) return 0;
+            if (total <= 0){ return 0; }
             Map<String, Long> counts = actions(7).counts();
             Map<String, Object> health = s.health();
             Map<String, Object> fb = s.feedback();
@@ -497,9 +497,9 @@ public class DashboardService {
      */
     public int sendWeeklyReportIfDue() {
         LocalDate today = LocalDate.now();
-        if (today.getDayOfWeek() != java.time.DayOfWeek.MONDAY) return 0;
+        if (today.getDayOfWeek() != java.time.DayOfWeek.MONDAY){ return 0; }
         String key = "dashboard.weeklyReportLastSent";
-        if (today.format(DAY).equals(configService.get(key))) return 0;
+        if (today.format(DAY).equals(configService.get(key))){ return 0; }
         int sent = sendWeeklyReport();
         if (sent > 0) {
             try {
@@ -544,8 +544,8 @@ public class DashboardService {
     }
 
     private static LocalDateTime timeOf(Object o) {
-        if (o instanceof LocalDateTime t) return t;
-        if (o instanceof java.sql.Timestamp t) return t.toLocalDateTime();
+        if (o instanceof LocalDateTime t){ return t; }
+        if (o instanceof java.sql.Timestamp t){ return t.toLocalDateTime(); }
         return null;
     }
 }

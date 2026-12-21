@@ -78,7 +78,7 @@ public class DocumentParseState {
      */
     public void update(String docId, int progress, String desc, boolean terminal) {
         Integer last = progressGuard.get(docId);
-        if (last != null && last.equals(progress) && !terminal) return;
+        if (last != null && last.equals(progress) && !terminal){ return; }
         progressGuard.put(docId, progress);
         documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
                 .eq(AiDocument::getId, docId)

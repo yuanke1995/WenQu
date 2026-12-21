@@ -81,8 +81,10 @@ public class AgentxTurnSettler {
                 c.failure = c.failure + " | " + detail;
             }
         }
-        if (c.answer.isBlank() && c.failure == null) c.answer = AgentxHistoryText.stripFallbackBody(
-                c.recording, AgentxHistoryText.lastAssistantText(c.session, c.historyBefore));
+        if (c.answer.isBlank() && c.failure == null) {
+            c.answer = AgentxHistoryText.stripFallbackBody(
+                    c.recording, AgentxHistoryText.lastAssistantText(c.session, c.historyBefore));
+        }
         // 框架那一跑本身失败（上游 402 额度、网关异常、运行被拒……）必须说出来：它只发一条
         // 「done + 空正文」，用户看到的是「它答了个空」，而不是「这次没答出来，原因是额度不足」。
         // 失败判据用框架自己留的 executionError / 任务终态。
@@ -148,7 +150,7 @@ public class AgentxTurnSettler {
         // 写【目标受阻】则以受阻原因停住——没有验收标准，也没有让人逐条核验的中间态。
         int goalToolCalls = 0;
         AgentxStepBudget turnBudget = sessions.stepBudget(sessions.key(c.cmd));
-        if (turnBudget != null) goalToolCalls = turnBudget.taken();
+        if (turnBudget != null){ goalToolCalls = turnBudget.taken(); }
         // 没正常跑完的轮（额度/网关/没启动）不进目标续跑链：否则一次失败会被滚成无限重试。
         // 用户按了停止同理：停止就是「这一轮到此为止」的意思，不能自动再起一轮把停止撤销掉。
         boolean goalTurnHealthy = c.failure == null && !c.loop.neverLaunched();
@@ -195,7 +197,7 @@ public class AgentxTurnSettler {
         TurnInteractionCoordinator.PlanOutcome planOutcome =
                 TurnInteractionCoordinator.planOutcome(c.planOutcomeRaw);
         c.superseded = planOutcome == TurnInteractionCoordinator.PlanOutcome.SUPERSEDED;
-        if (c.superseded) c.channel.emit(RunEventType.DEEP_PLAN_SUPERSEDED, "{}");
+        if (c.superseded){ c.channel.emit(RunEventType.DEEP_PLAN_SUPERSEDED, "{}"); }
         else if (planOutcome == TurnInteractionCoordinator.PlanOutcome.CANCELLED) {
             c.channel.emit(RunEventType.DEEP_PLAN_CANCELLED, "{}");
         }
@@ -238,7 +240,7 @@ public class AgentxTurnSettler {
             c.planRecord.put("versions", planVersionList);
             // 计划血缘：这一版自己的稳定 id + 它基于哪一版旧计划（旧计划那一轮的执行统计也落库，
             // 刷新/换设备后新卡仍能显示「调整自 v1 · 已执行 2/5」，不必再依赖本机内存）。
-            if (c.recording.planApprovalIdValue() != null) c.planRecord.put("id", c.recording.planApprovalIdValue());
+            if (c.recording.planApprovalIdValue() != null){ c.planRecord.put("id", c.recording.planApprovalIdValue()); }
             if (c.cmd.getPlanBaseId() != null && !c.cmd.getPlanBaseId().isBlank()) {
                 c.planRecord.put("planBaseId", c.cmd.getPlanBaseId());
                 c.planRecord.put("planBaseVersion", c.cmd.getPlanBaseVersion());
@@ -273,7 +275,7 @@ public class AgentxTurnSettler {
         }
         // 这一轮到此不再有人跟随：还挂在人身上的待办当场收口（框架结算 + 卡片终态 + 待办行落库）。
         // neverLaunched 那一支不碰——那些待办属于**上一轮**，卡片可能正等用户答，本轮没启动不是它的错。
-        if (!c.loop.neverLaunched()) pendingAbandoner.abandon(c.session, c.cmd, c.channel, c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose);
+        if (!c.loop.neverLaunched()){ pendingAbandoner.abandon(c.session, c.cmd, c.channel, c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose); }
         sessions.setPlanMode(c.cmd, false);
     }
 }

@@ -81,7 +81,7 @@ public class PdfParser implements DocumentParser {
         DocumentParser.ParseProgress cb = progress != null ? progress : (p, d) -> { };
         int maxSize = configService.getInt("chunk.maxSize", properties.getChunk().getMaxSize());
         String engineId = configService.get("parse.ocrEngine");
-        if (engineId == null || engineId.isBlank()) engineId = "none";
+        if (engineId == null || engineId.isBlank()){ engineId = "none"; }
 
         List<Chunk> chunks;
         if ("none".equals(engineId)) {
@@ -139,11 +139,11 @@ public class PdfParser implements DocumentParser {
         String last = null;
         for (String line : piece.split("\n")) {
             String t = line.trim();
-            if (!SECTION_TITLE.matcher(t).matches()) continue;
+            if (!SECTION_TITLE.matcher(t).matches()){ continue; }
             java.util.regex.Matcher m = SECTION_TOKEN.matcher(t);
             int tokens = 0;
-            while (m.find()) tokens++;
-            if (tokens > 1) continue;   // 版面横排把两节挤成一行：宁可退回页码，也不给用户一个看不懂的引用标题
+            while (m.find()){ tokens++; }
+            if (tokens > 1){ continue; }// 版面横排把两节挤成一行：宁可退回页码，也不给用户一个看不懂的引用标题// 版面横排把两节挤成一行：宁可退回页码，也不给用户一个看不懂的引用标题
             last = t;
         }
         return last;
@@ -166,7 +166,7 @@ public class PdfParser implements DocumentParser {
                 stripper.setStartPage(page);
                 stripper.setEndPage(page);
                 String text = stripper.getText(doc).trim();
-                if (text.isEmpty()) continue;
+                if (text.isEmpty()){ continue; }
 
                 // 按页累积，超长切分（保证 chunk 粒度与 docx 一致）；单页本身超限的稠密页
                 // 按段落→句→字符硬切（兜底 embedding token 上限，与版面路径同一套边界语义）
@@ -177,12 +177,12 @@ public class PdfParser implements DocumentParser {
                         pageBuffer.setLength(0);
                     }
                     String seen = sectionTitleOf(piece);
-                    if (seen != null) sectionTitle = seen;
+                    if (seen != null){ sectionTitle = seen; }
                     if (pageBuffer.length() == 0) {
                         // 新开一块才重定标题：延续中的块保持它自己的归属
                         bufferTitle = sectionTitle != null ? sectionTitle : "第 " + page + " 页";
                     }
-                    if (pageBuffer.length() > 0) pageBuffer.append("\n");
+                    if (pageBuffer.length() > 0){ pageBuffer.append("\n"); }
                     pageBuffer.append(piece);
                 }
             }
@@ -254,7 +254,7 @@ public class PdfParser implements DocumentParser {
 
         for (PageMarkdown pm : pages) {
             String md = pm.markdown() == null ? "" : pm.markdown().trim();
-            if (md.isEmpty()) continue;
+            if (md.isEmpty()){ continue; }
             for (MdSection sec : splitSections(md, pm.page())) {
                 for (String block : blocksOf(sec.body())) {
                     for (String piece : fitBlock(block, maxSize)) {
@@ -267,7 +267,7 @@ public class PdfParser implements DocumentParser {
                             bufTitle = sec.title() != null ? sec.title() : "第 " + sec.page() + " 页";
                             bufPath = sec.titlePath();
                         }
-                        if (buf.length() > 0) buf.append("\n\n");
+                        if (buf.length() > 0){ buf.append("\n\n"); }
                         buf.append(piece);
                     }
                 }
@@ -294,16 +294,20 @@ public class PdfParser implements DocumentParser {
                 }
                 int depth = m.group(1).length();
                 stack[depth - 1] = m.group(2).trim();
-                for (int i = depth; i < 6; i++) stack[i] = null;
+                for (int i = depth; i < 6; i++){ stack[i] = null; }
                 List<String> levels = new ArrayList<>();
-                for (String s : stack) if (s != null) levels.add(s);
+                for (String s : stack) {
+                    if (s != null){
+                        levels.add(s);
+                        }
+                }
                 title = levels.get(levels.size() - 1);
                 path = levels.size() >= 2 ? String.join(" > ", levels) : null;
             } else {
                 body.append(line).append('\n');
             }
         }
-        if (body.length() > 0) out.add(new MdSection(page, title, path, body.toString().trim()));
+        if (body.length() > 0){ out.add(new MdSection(page, title, path, body.toString().trim())); }
         return out;
     }
 
@@ -312,7 +316,7 @@ public class PdfParser implements DocumentParser {
         List<String> out = new ArrayList<>();
         for (String p : body.split("\\n\\s*\\n")) {
             String t = p.strip();
-            if (!t.isEmpty()) out.add(t);
+            if (!t.isEmpty()){ out.add(t); }
         }
         return out;
     }
@@ -323,7 +327,7 @@ public class PdfParser implements DocumentParser {
      * 走 splitByBoundaries。均复用 DocxParser 同一套边界语义。
      */
     private static List<String> fitBlock(String block, int maxSize) {
-        if (block.length() <= maxSize) return List.of(block);
+        if (block.length() <= maxSize){ return List.of(block); }
         boolean table = block.lines().allMatch(l -> {
             String t = l.trim();
             return t.isEmpty() || t.startsWith("|");

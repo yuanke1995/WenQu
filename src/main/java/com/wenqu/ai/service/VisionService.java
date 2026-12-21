@@ -71,7 +71,7 @@ public class VisionService {
      * 未命中调 VLM，成功写缓存。失败自动重试 retryCount 次（Ollama 偶发 500/超时）
      */
     private String describe(byte[] imageBytes, String ext, String prompt, String ref) {
-        if (imageBytes == null || imageBytes.length == 0) return "";
+        if (imageBytes == null || imageBytes.length == 0){ return ""; }
         ModelRegistryService.ModelRoute route = routeFor(ref);
         if (route == null) {
             log.info("[Vision] 未指定视觉模型（{}），跳过图片描述（本图不参与向量召回，解析继续）",
@@ -94,9 +94,9 @@ public class VisionService {
      * （跟随语义，与其他知识库解析参数一致——单槽老配置行为不变）。
      */
     public String describeOcr(byte[] imageBytes, String ext, String prompt) {
-        if (imageBytes == null || imageBytes.length == 0) return "";
+        if (imageBytes == null || imageBytes.length == 0){ return ""; }
         String ocrRef = OCR_REF.get();
-        if (ocrRef == null || ocrRef.isBlank()) ocrRef = DESC_REF.get();
+        if (ocrRef == null || ocrRef.isBlank()){ ocrRef = DESC_REF.get(); }
         ModelRegistryService.ModelRoute route = routeFor(ocrRef);
         if (route == null) {
             throw new IllegalStateException("所属知识库未绑定图片理解模型（知识库编辑 → 解析参数 → 图片描述模型/扫描件 OCR 模型），扫描件无法 OCR");
@@ -107,7 +107,7 @@ public class VisionService {
     /** 扫描件 OCR 前置检查：OCR 槽位（未配置回落图片描述槽位）是否可解析；未就绪直接失败避免白渲染 */
     public boolean parseVisionAvailable() {
         String ref = OCR_REF.get();
-        if (ref == null || ref.isBlank()) ref = DESC_REF.get();
+        if (ref == null || ref.isBlank()){ ref = DESC_REF.get(); }
         return ref != null && !ref.isBlank() && modelRegistryService.resolveReference(ref.trim()) != null;
     }
 
@@ -138,10 +138,10 @@ public class VisionService {
                     break;
                 }
                 // 空响应：模型偶发空输出，重试一次
-                if (attempt < retry) log.warn("图片描述为空，第 {} 次重试", attempt + 1);
+                if (attempt < retry){ log.warn("图片描述为空，第 {} 次重试", attempt + 1); }
             } catch (Exception e) {
                 lastErr = e;
-                if (attempt < retry) log.warn("图片描述失败(第 {} 次)，重试: {}", attempt + 1, causeChain(e));
+                if (attempt < retry){ log.warn("图片描述失败(第 {} 次)，重试: {}", attempt + 1, causeChain(e)); }
             }
         }
         if (result.isBlank()) {
@@ -161,7 +161,7 @@ public class VisionService {
      * 不再回落到全局兜底）。
      */
     private ModelRegistryService.ModelRoute routeFor(String refOverride) {
-        if (refOverride == null || refOverride.isBlank()) return null;
+        if (refOverride == null || refOverride.isBlank()){ return null; }
         ModelRegistryService.ModelRoute r = modelRegistryService.resolveReference(refOverride.trim());
         if (r == null) {
             log.warn("[Vision] 视觉模型引用解析失败，跳过图片描述: {}", refOverride);
@@ -181,15 +181,15 @@ public class VisionService {
 
     /** 设置当前线程的「图片描述」槽位（单槽：文档内嵌图描述与补齐；不影响 OCR 槽位） */
     public void startParseScope(String ref) {
-        if (ref != null && !ref.isBlank()) DESC_REF.set(ref.trim());
+        if (ref != null && !ref.isBlank()){ DESC_REF.set(ref.trim()); }
     }
 
     /** 设置当前线程双槽位：descRef=图片描述模型、ocrRef=扫描件 OCR 模型（空=清该槽位，OCR 空时回落 desc） */
     public void startParseScope(String descRef, String ocrRef) {
-        if (descRef != null && !descRef.isBlank()) DESC_REF.set(descRef.trim());
-        else DESC_REF.remove();
-        if (ocrRef != null && !ocrRef.isBlank()) OCR_REF.set(ocrRef.trim());
-        else OCR_REF.remove();
+        if (descRef != null && !descRef.isBlank()){ DESC_REF.set(descRef.trim()); }
+        else { DESC_REF.remove(); }
+        if (ocrRef != null && !ocrRef.isBlank()){ OCR_REF.set(ocrRef.trim()); }
+        else { OCR_REF.remove(); }
     }
 
     /** 清除解析期视觉模型引用（解析任务结束必须调用） */
@@ -234,7 +234,7 @@ public class VisionService {
      * （图片描述文本会进分块、嵌入和引用），统一剥离。
      */
     private String parseContent(String resp) {
-        if (resp == null || resp.isBlank()) return "";
+        if (resp == null || resp.isBlank()){ return ""; }
         try {
             JSONObject root = JSON.parseObject(resp);
             // 1) 标准 OpenAI：choices[0].message.content（String 或 分段数组）
@@ -243,7 +243,7 @@ public class VisionService {
                 JSONObject msg = choices.getJSONObject(0).getJSONObject("message");
                 if (msg != null) {
                     Object content = msg.get("content");
-                    if (content instanceof String s) return stripLayoutTokens(s);
+                    if (content instanceof String s){ return stripLayoutTokens(s); }
                     if (content instanceof JSONArray arr) {
                         StringBuilder sb = new StringBuilder();
                         for (Object o : arr) {
@@ -257,11 +257,11 @@ public class VisionService {
             }
             // 2) DashScope 原生：{"text": "..."} 或 {"output":{"text":"..."}}
             String text = root.getString("text");
-            if (text != null && !text.isBlank()) return stripLayoutTokens(text);
+            if (text != null && !text.isBlank()){ return stripLayoutTokens(text); }
             JSONObject output = root.getJSONObject("output");
             if (output != null) {
                 String t = output.getString("text");
-                if (t != null) return stripLayoutTokens(t);
+                if (t != null){ return stripLayoutTokens(t); }
             }
         } catch (Exception e) {
             log.warn("解析图片描述响应失败: {}", e.getMessage());
@@ -271,7 +271,7 @@ public class VisionService {
 
     /** 剥离 OCR 模型输出里的版面坐标标记（<|LOC_487|> 等，大小写不敏感），并压掉剥离后产生的连续空行 */
     private static String stripLayoutTokens(String s) {
-        if (s == null || s.indexOf("LOC_") < 0 && s.indexOf("loc_") < 0) return s == null ? "" : s.trim();
+        if (s == null || s.indexOf("LOC_") < 0 && s.indexOf("loc_") < 0){ return s == null ? "" : s.trim(); }
         return s.replaceAll("(?i)<\\|loc_\\d+\\|>", "")
                 .replaceAll("\\n{3,}", "\n\n")
                 .trim();
@@ -295,9 +295,9 @@ public class VisionService {
     private static String causeChain(Throwable t) {
         StringBuilder sb = new StringBuilder();
         for (Throwable c = t; c != null && sb.length() < 600; c = c.getCause() == c ? null : c.getCause()) {
-            if (sb.length() > 0) sb.append(" ← ");
+            if (sb.length() > 0){ sb.append(" ← "); }
             sb.append(c.getClass().getSimpleName());
-            if (c.getMessage() != null) sb.append(": ").append(c.getMessage());
+            if (c.getMessage() != null){ sb.append(": ").append(c.getMessage()); }
         }
         return sb.toString();
     }

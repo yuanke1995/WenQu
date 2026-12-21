@@ -71,9 +71,9 @@ public class ChildChunkService {
                 progress.accept(i * 100 / Math.max(1, blocks.size()), "子块索引 " + (i + 1) + "/" + blocks.size());
             }
             String content = k.getContent() == null ? "" : k.getContent();
-            if (content.length() <= size) continue; // 父块本身粒度已合适，块向量足够
+            if (content.length() <= size){ continue; }// 父块本身粒度已合适，块向量足够// 父块本身粒度已合适，块向量足够
             List<String> slices = split(content, size);
-            if (slices.size() <= 1) continue; // 切不开（单段落刚好超限被硬切为一整段）无意义
+            if (slices.size() <= 1){ continue; }// 切不开（单段落刚好超限被硬切为一整段）无意义// 切不开（单段落刚好超限被硬切为一整段）无意义
             for (int s = 0; s < slices.size(); s++) {
                 KnowledgeChild row = new KnowledgeChild();
                 row.setDocId(docId);
@@ -119,27 +119,27 @@ public class ChildChunkService {
         StringBuilder buf = new StringBuilder();
         for (String para : content.split("\\n")) {
             String p = para.trim();
-            if (p.isEmpty()) continue;
+            if (p.isEmpty()){ continue; }
             // 单段超限：句读边界优先硬切（避免整段一坨塞进同一子块）
             while (p.length() > size) {
                 int cut = sentenceBoundary(p, size);
                 flushSlice(slices, buf, p.substring(0, cut), size);
                 p = p.substring(cut).trim();
             }
-            if (p.isEmpty()) continue;
+            if (p.isEmpty()){ continue; }
             if (buf.length() > 0 && buf.length() + p.length() > size) {
                 slices.add(buf.toString().trim());
                 buf.setLength(0);
             }
             buf.append(p).append('\n');
         }
-        if (buf.length() > 0) flushSlice(slices, buf, "", size);
+        if (buf.length() > 0){ flushSlice(slices, buf, "", size); }
         return slices;
     }
 
     /** 把一段（可能超限的）文本入缓冲；缓冲已超限时先落盘 */
     private void flushSlice(List<String> slices, StringBuilder buf, String extra, int size) {
-        if (!extra.isEmpty()) buf.append(extra).append('\n');
+        if (!extra.isEmpty()){ buf.append(extra).append('\n'); }
         if (buf.length() >= size) {
             slices.add(buf.toString().trim());
             buf.setLength(0);
@@ -161,8 +161,8 @@ public class ChildChunkService {
     /** 子块 embedding 文本：标题 + 章节路径前缀（与父块 buildEmbedText 同构，补足子块上下文） */
     private String embedText(String title, String titlePath, String slice) {
         StringBuilder sb = new StringBuilder();
-        if (title != null && !title.isBlank()) sb.append(title).append('\n');
-        if (titlePath != null && !titlePath.isBlank()) sb.append("【上下文】").append(titlePath).append("\n\n");
+        if (title != null && !title.isBlank()){ sb.append(title).append('\n'); }
+        if (titlePath != null && !titlePath.isBlank()){ sb.append("【上下文】").append(titlePath).append("\n\n"); }
         sb.append(slice);
         return sb.toString();
     }
@@ -171,7 +171,7 @@ public class ChildChunkService {
 
     /** 按文档取全部子块向量 id */
     public List<String> vectorIdsByDoc(String docId) {
-        if (docId == null || docId.isBlank()) return List.of();
+        if (docId == null || docId.isBlank()){ return List.of(); }
         return childMapper.selectList(new LambdaQueryWrapper<KnowledgeChild>()
                         .eq(KnowledgeChild::getDocId, docId).select(KnowledgeChild::getId))
                 .stream().map(KnowledgeChild::getId).toList();
@@ -179,7 +179,7 @@ public class ChildChunkService {
 
     /** 按父块取子块向量 id */
     public List<String> vectorIdsByKnowledge(Collection<String> knowledgeIds) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()) return List.of();
+        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return List.of(); }
         return childMapper.selectList(new LambdaQueryWrapper<KnowledgeChild>()
                         .in(KnowledgeChild::getKnowledgeId, knowledgeIds).select(KnowledgeChild::getId))
                 .stream().map(KnowledgeChild::getId).toList();
@@ -187,13 +187,13 @@ public class ChildChunkService {
 
     /** 物理删行（按文档；删除文档/回滚用） */
     public void deleteByDocPhysical(String docId) {
-        if (docId == null || docId.isBlank()) return;
+        if (docId == null || docId.isBlank()){ return; }
         childMapper.delete(new LambdaQueryWrapper<KnowledgeChild>().eq(KnowledgeChild::getDocId, docId));
     }
 
     /** 物理删行（按父块；增量清理 staleOld/块删除/块编辑用） */
     public void deleteByKnowledgePhysical(Collection<String> knowledgeIds) {
-        if (knowledgeIds == null || knowledgeIds.isEmpty()) return;
+        if (knowledgeIds == null || knowledgeIds.isEmpty()){ return; }
         childMapper.delete(new LambdaQueryWrapper<KnowledgeChild>().in(KnowledgeChild::getKnowledgeId, knowledgeIds));
     }
 
@@ -204,10 +204,10 @@ public class ChildChunkService {
      * @return 恢复的向量条数
      */
     public int reembedForDocs(Collection<String> docIds, VectorStore target) {
-        if (docIds == null || docIds.isEmpty()) return 0;
+        if (docIds == null || docIds.isEmpty()){ return 0; }
         List<KnowledgeChild> rows = childMapper.selectList(new LambdaQueryWrapper<KnowledgeChild>()
                 .in(KnowledgeChild::getDocId, docIds));
-        if (rows.isEmpty()) return 0;
+        if (rows.isEmpty()){ return 0; }
         java.util.Set<String> kidIds = rows.stream().map(KnowledgeChild::getKnowledgeId)
                 .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
         Map<String, Knowledge> parents = kidIds.isEmpty() ? Map.of()

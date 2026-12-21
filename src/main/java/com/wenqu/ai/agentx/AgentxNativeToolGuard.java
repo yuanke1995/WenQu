@@ -123,7 +123,7 @@ public final class AgentxNativeToolGuard extends ToolBase {
     @Override
     public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
         return inner.callAsync(param).map(block -> {
-            if (block == null || kind == Kind.WRITE || kind == Kind.EDIT) return block;
+            if (block == null || kind == Kind.WRITE || kind == Kind.EDIT){ return block; }
             markTainted();
             return envelope(block, sourceOf(param));
         });
@@ -137,11 +137,11 @@ public final class AgentxNativeToolGuard extends ToolBase {
     private PermissionDecision forcedConfirmation(Map<String, Object> input) {
         AgentxTurnSlot.Turn turn = slot == null ? null : slot.current();
         // 根会话已对这把工具选过「本次会话都允许」：不再问人（按工具名放行，别的工具照问）
-        if (sessionApproved != null && sessionApproved.getAsBoolean()) return null;
+        if (sessionApproved != null && sessionApproved.getAsBoolean()){ return null; }
         ExecutionPolicy policy = turn == null ? null : turn.policy();
         AgentxTaint taint = turn == null ? null : turn.taint();
         String note = forcedAskNote(kind, input, policy, taint, roots);
-        if (note == null) return null;
+        if (note == null){ return null; }
         if (kind == Kind.EXEC) {
             String command = input == null ? "" : String.valueOf(input.get("command"));
             return ask(note + "请先确认：\n" + abbreviate(command));
@@ -160,17 +160,17 @@ public final class AgentxNativeToolGuard extends ToolBase {
      */
     static String forcedAskNote(Kind kind, Map<String, Object> input, ExecutionPolicy policy,
                                 AgentxTaint taint, List<String> roots) {
-        if (taint == null || !taint.tainted()) return null;
+        if (taint == null || !taint.tainted()){ return null; }
         if (kind == Kind.EXEC) {
             String command = input == null ? null : String.valueOf(input.get("command"));
-            if (command == null || command.isBlank() || "null".equals(command)) return null;
+            if (command == null || command.isBlank() || "null".equals(command)){ return null; }
             boolean destructive = AgentxDestructiveCommands.isDestructive(command);
             // 工作区内修改档下越界写会被执行器/OS 沙箱直接拒绝，问了也批不了；只有完全权限档才值得确认。
             boolean outside = policy != null
                     && policy.sandboxMode() == SandboxMode.DANGER_FULL_ACCESS
                     && AgentxDestructiveCommands.writesOutside(command, roots);
             boolean exfil = AgentxDestructiveCommands.exfiltrates(command);
-            if (!destructive && !outside && !exfil) return null;
+            if (!destructive && !outside && !exfil){ return null; }
             String what = destructive ? "删除或覆盖数据"
                     : outside ? "写到工作区之外" : "把本地数据发到外部";
             return "本轮已读取过外部内容（" + sources(taint) + "）。这条命令会" + what
@@ -179,10 +179,10 @@ public final class AgentxNativeToolGuard extends ToolBase {
         if (kind == Kind.WRITE || kind == Kind.EDIT) {
             // 工作区内修改档下越界写本来就会被执行器拒绝；这里只管「完全权限」这一档——
             // 那是唯一放行越界写的地方，必须在读过外部内容后回到人面前确认一次。
-            if (policy == null || policy.sandboxMode() != SandboxMode.DANGER_FULL_ACCESS) return null;
+            if (policy == null || policy.sandboxMode() != SandboxMode.DANGER_FULL_ACCESS){ return null; }
             String path = input == null ? null : String.valueOf(input.get("path"));
-            if (path == null || path.isBlank() || "null".equals(path)) return null;
-            if (!AgentxDestructiveCommands.outside(path, roots)) return null;
+            if (path == null || path.isBlank() || "null".equals(path)){ return null; }
+            if (!AgentxDestructiveCommands.outside(path, roots)){ return null; }
             return "本轮已读取过外部内容（" + sources(taint) + "）。这一步要写到工作区之外：" + path + "。";
         }
         return null;
@@ -206,14 +206,14 @@ public final class AgentxNativeToolGuard extends ToolBase {
 
     private void markTainted() {
         AgentxTurnSlot.Turn turn = slot == null ? null : slot.current();
-        if (turn != null) turn.taint().mark(getName());
+        if (turn != null){ turn.taint().mark(getName()); }
     }
 
     /** 信封来源：工具名 + 这次读的文件/命令（让模型知道这段数据从哪来）。 */
     private String sourceOf(ToolCallParam param) {
         Map<String, Object> input = param == null ? null : param.getInput();
         Object path = input == null ? null : input.get("path");
-        if (path == null && input != null) path = input.get("file_path");
+        if (path == null && input != null){ path = input.get("file_path"); }
         String p = path == null ? "" : String.valueOf(path);
         return p.isBlank() || "null".equals(p) ? getName() : getName() + " " + p;
     }
@@ -224,7 +224,7 @@ public final class AgentxNativeToolGuard extends ToolBase {
      */
     private ToolResultBlock envelope(ToolResultBlock block, String source) {
         List<ContentBlock> output = block.getOutput();
-        if (output == null || output.isEmpty()) return block;
+        if (output == null || output.isEmpty()){ return block; }
         List<ContentBlock> wrapped = new ArrayList<>(output.size());
         boolean first = true;
         for (ContentBlock c : output) {
@@ -240,8 +240,8 @@ public final class AgentxNativeToolGuard extends ToolBase {
         }
         ToolResultBlock out = ToolResultBlock.of(block.getId(), block.getName(), wrapped,
                 block.getMetadata() == null ? Map.of() : block.getMetadata());
-        if (block.getState() != null) out = out.withState(block.getState());
-        if (block.getExecutionDetails() != null) out = out.withExecutionDetails(block.getExecutionDetails());
+        if (block.getState() != null){ out = out.withState(block.getState()); }
+        if (block.getExecutionDetails() != null){ out = out.withExecutionDetails(block.getExecutionDetails()); }
         return out;
     }
 

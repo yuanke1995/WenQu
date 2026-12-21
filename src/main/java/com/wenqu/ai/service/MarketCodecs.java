@@ -48,10 +48,10 @@ public final class MarketCodecs {
     }
 
     public static boolean hasUpdate(MarketItem item, MarketInstall rec) {
-        if (rec == null) return false;
+        if (rec == null){ return false; }
         String curHash = normalizeHash(item.getContentHash());
         String insHash = normalizeHash(rec.getContentHash());
-        if (curHash != null && insHash != null) return !curHash.equals(insHash);
+        if (curHash != null && insHash != null){ return !curHash.equals(insHash); }
         return !Objects.equals(item.getVersion(), rec.getVersion());
     }
 
@@ -69,8 +69,8 @@ public final class MarketCodecs {
 
     public static String mcpState(String name, String url, Map<String, String> mineUrlByName, int mineCount) {
         String owned = mineUrlByName.get(name);
-        if (owned != null) return url.equals(owned) ? "installed" : "name_conflict";
-        if (mineCount >= McpServerRules.MAX_SERVERS_PER_USER) return "quota_full";
+        if (owned != null){ return url.equals(owned) ? "installed" : "name_conflict"; }
+        if (mineCount >= McpServerRules.MAX_SERVERS_PER_USER){ return "quota_full"; }
         return "installable";
     }
 
@@ -85,45 +85,45 @@ public final class MarketCodecs {
     }
 
     public static List<String> splitCsv(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()){ return List.of(); }
         List<String> out = new ArrayList<>();
         for (String part : raw.split("[,，\\s]+")) {
             String v = part.trim();
-            if (!v.isEmpty()) out.add(v);
+            if (!v.isEmpty()){ out.add(v); }
         }
         return out;
     }
 
     public static String str(JSONObject o, String key) {
-        if (o == null) return null;
+        if (o == null){ return null; }
         Object v = o.get(key);
         return v == null ? null : String.valueOf(v);
     }
 
     public static String str(Map<String, Object> body, String key) {
-        if (body == null) return null;
+        if (body == null){ return null; }
         Object v = body.get(key);
         return v == null ? null : String.valueOf(v);
     }
 
     public static String normalizeTags(String raw) {
-        if (raw == null || raw.isBlank()) return "";
+        if (raw == null || raw.isBlank()){ return ""; }
         Set<String> out = new LinkedHashSet<>();
         for (String part : raw.split("[,，、\\s]+")) {
             String t = part.trim();
-            if (t.isEmpty()) continue;
-            if (t.length() > 32) throw new BizException("单个标签过长（最多 32 字）：" + t);
+            if (t.isEmpty()){ continue; }
+            if (t.length() > 32){ throw new BizException("单个标签过长（最多 32 字）：" + t); }
             out.add(t);
         }
         String joined = String.join(",", out);
-        if (joined.length() > 256) throw new BizException("标签过多（总计最多 256 字）");
+        if (joined.length() > 256){ throw new BizException("标签过多（总计最多 256 字）"); }
         return joined;
     }
 
     public static String clean(String raw, int max, String label) {
         String v = raw == null ? "" : raw.trim();
-        if (v.isEmpty()) throw new BizException("缺少" + label);
-        if (v.length() > max) throw new BizException(label + "过长（最多 " + max + " 字）");
+        if (v.isEmpty()){ throw new BizException("缺少" + label); }
+        if (v.length() > max){ throw new BizException(label + "过长（最多 " + max + " 字）"); }
         return v;
     }
 

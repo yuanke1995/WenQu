@@ -46,8 +46,8 @@ public class AgentxFailLoud {
      * 谈不上「这个模型读不读得懂图」，但用户贴的图该跟着他的问题一起留在对话里。
      */
     private void appendQuestionOnFailure(ChatCommand cmd) {
-        if (cmd.isRegenerate() || cmd.isFromSteer()) return;   // 提问在上一句请求里已经落过
-        if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()) return;
+        if (cmd.isRegenerate() || cmd.isFromSteer()){ return; }// 提问在上一句请求里已经落过// 提问在上一句请求里已经落过
+        if (cmd.getQuestion() == null || cmd.getQuestion().isBlank()){ return; }
         try {
             List<String> urls = userImages.processDisplay(cmd.getUserImages()).stream()
                     .map(UserImageService.UserImage::url).toList();

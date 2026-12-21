@@ -72,12 +72,12 @@ public class ExcelParser implements DocumentParser {
             FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
             for (int s = 0; s < workbook.getNumberOfSheets(); s++) {
                 Sheet sheet = workbook.getSheetAt(s);
-                if (sheet == null) continue;
+                if (sheet == null){ continue; }
                 String sheetName = sheet.getSheetName();
                 Map<Integer, String> headers = null;
                 for (Row row : sheet) {
                     Map<Integer, String> cells = rowCells(row, evaluator);
-                    if (cells.isEmpty()) continue;
+                    if (cells.isEmpty()){ continue; }
                     if (headers == null) {
                         headers = cells;
                         continue;
@@ -86,11 +86,11 @@ public class ExcelParser implements DocumentParser {
                     StringBuilder line = new StringBuilder("第").append(rowNo).append("行：");
                     for (Map.Entry<Integer, String> e : cells.entrySet()) {
                         String name = headers.getOrDefault(e.getKey(), "列" + (e.getKey() + 1));
-                        if (line.length() > 9) line.append(" | ");
+                        if (line.length() > 9){ line.append(" | "); }
                         line.append(name).append(": ").append(e.getValue());
                     }
                     String text = line.toString();
-                    if (text.length() > maxSize) text = text.substring(0, maxSize) + "…（已截断）";
+                    if (text.length() > maxSize){ text = text.substring(0, maxSize) + "…（已截断）"; }
                     // 坐标走 titlePath：前端引用已支持章节路径，零 schema 改动即可定位到行
                     chunks.add(new Chunk(sheetName + " 第" + rowNo + "行", text, List.of(),
                             sheetName + "/第" + rowNo + "行"));
@@ -106,13 +106,13 @@ public class ExcelParser implements DocumentParser {
         Map<Integer, String> cells = new java.util.LinkedHashMap<>();
         for (Cell cell : row) {
             String v = cellValue(cell, evaluator);
-            if (!v.isEmpty()) cells.put(cell.getColumnIndex(), v);
+            if (!v.isEmpty()){ cells.put(cell.getColumnIndex(), v); }
         }
         return cells;
     }
 
     private String cellValue(Cell cell, FormulaEvaluator evaluator) {
-        if (cell == null) return "";
+        if (cell == null){ return ""; }
         return switch (cell.getCellType()) {
             case STRING -> cell.getStringCellValue().trim();
             case NUMERIC -> DateUtil.isCellDateFormatted(cell)
@@ -129,7 +129,7 @@ public class ExcelParser implements DocumentParser {
      * 保证"能取到值就不输出公式串"——公式原文对问答无信息量。
      */
     private String formulaValue(Cell cell, FormulaEvaluator evaluator) {
-        if (evaluator == null) return cell.getCellFormula();
+        if (evaluator == null){ return cell.getCellFormula(); }
         try {
             CellValue cv = evaluator.evaluate(cell);
             return switch (cv.getCellType()) {
@@ -148,16 +148,16 @@ public class ExcelParser implements DocumentParser {
 
     /** 数值去显示噪声：整数按 long；小数做 15 位有效数字舍入（消二进制误差）后去尾零；NaN/Inf 原样 */
     private String formatNumber(double d) {
-        if (Double.isNaN(d) || Double.isInfinite(d)) return String.valueOf(d);
-        if (d == Math.floor(d) && Math.abs(d) < 1e15) return String.valueOf((long) d);
+        if (Double.isNaN(d) || Double.isInfinite(d)){ return String.valueOf(d); }
+        if (d == Math.floor(d) && Math.abs(d) < 1e15){ return String.valueOf((long) d); }
         BigDecimal bd = BigDecimal.valueOf(d).round(new MathContext(15));
-        if (bd.signum() == 0) return "0";
+        if (bd.signum() == 0){ return "0"; }
         return bd.stripTrailingZeros().toPlainString();
     }
 
     /** 日期：整天输出 yyyy-MM-dd，带时刻输出到秒（xlsx 无时区，纯展示语义） */
     private String formatDate(LocalDateTime dt) {
-        if (dt == null) return "";
+        if (dt == null){ return ""; }
         return dt.toLocalTime().equals(java.time.LocalTime.MIDNIGHT)
                 ? dt.toLocalDate().toString()
                 : dt.format(DATETIME_FMT);

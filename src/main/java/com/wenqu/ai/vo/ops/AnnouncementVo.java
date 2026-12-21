@@ -45,7 +45,7 @@ public record AnnouncementVo(
 
     /** 从实体映射为响应 VO（不改实体语义）。 */
     public static AnnouncementVo from(Announcement a) {
-        if (a == null) return null;
+        if (a == null){ return null; }
         return new AnnouncementVo(
                 a.getId(),
                 a.getTenantId(),

@@ -37,12 +37,12 @@ public class AgentxTurnSnapshot {
         snap.put("turnId", turnId);
         // 计划卡：草稿/待确认/退回重出/已批准都按运行时状态重建；落库的 planRecord 只在收尾有
         Map<String, Object> planCard = planCardSnapshot.build(cmd, recording);
-        if (planCard != null) snap.put("planCard", planCard);
+        if (planCard != null){ snap.put("planCard", planCard); }
         // 游客接流同样只给答案块；完整 blocks 留在服务端与登录态历史里
         if (cmd.isGuestMode() && snap.get("blocks") != null) {
             Map<String, Object> minimal = TurnBlocks.answerOnly(snap.get("blocks"));
-            if (minimal == null) snap.remove("blocks");
-            else snap.put("blocks", minimal);
+            if (minimal == null){ snap.remove("blocks"); }
+            else { snap.put("blocks", minimal); }
         }
         // 到此刻已经跑掉的毫秒（每次 attach 现算）：接流那端的秒表是从接上那一刻起表的，不给这个数，
         // 刷新一下「正在溯源，用时 N 秒」就从 0 重新跳一遍——已经跑掉的那段在用户眼里不算数了。
@@ -58,7 +58,7 @@ public class AgentxTurnSnapshot {
         if (cmd.getAgentId() != null && !cmd.getAgentId().isBlank()) {
             snap.put("agentId", cmd.getAgentId());
             String name = agentBinding.agentNameOf(cmd);
-            if (name != null) snap.put("agentName", name);
+            if (name != null){ snap.put("agentName", name); }
         }
         return snap;
     }

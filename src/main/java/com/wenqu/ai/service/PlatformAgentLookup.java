@@ -32,7 +32,7 @@ public class PlatformAgentLookup {
 
     /** 按固定 id 取平台共享行；不是这个 id 或行缺失时返回 null */
     public Agent find(String id) {
-        if (!isShared(id)) return null;
+        if (!isShared(id)){ return null; }
         return TenantContext.as(PLATFORM_TENANT, () -> agentMapper.selectById(id));
     }
 }

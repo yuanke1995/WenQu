@@ -27,14 +27,14 @@ final class ConfigSnapshotAssembler {
         Set<String> groups = new LinkedHashSet<>();
         for (String k : defs.keySet()) {
             // 个人专属键没有全局槽位：回显出来只会得到 editable=true 的空槽位，而保存必被 update() 拒绝
-            if (schema.isPersonalOnly(k)) continue;
+            if (schema.isPersonalOnly(k)){ continue; }
             int dot = k.indexOf('.');
-            if (dot > 0) groups.add(k.substring(0, dot));
+            if (dot > 0){ groups.add(k.substring(0, dot)); }
         }
         for (String g : groups) {
             Map<String, Object> items = new LinkedHashMap<>();
             for (Map.Entry<String, String> d : defs.entrySet()) {
-                if (!d.getKey().startsWith(g + ".") || schema.isPersonalOnly(d.getKey())) continue;
+                if (!d.getKey().startsWith(g + ".") || schema.isPersonalOnly(d.getKey())){ continue; }
                 String shortKey = d.getKey().substring(g.length() + 1);
                 ConfigService.Resolution r = resolve.apply(d.getKey());
                 String value = r.value();

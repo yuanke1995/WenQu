@@ -206,7 +206,7 @@ public class MemoryService {
 
     private List<MemoryDailyRowVo> listDaily(Path root) {
         Path dir = root.resolve(MemoryPaths.MEMORY_DIR);
-        if (!Files.isDirectory(dir)) return List.of();
+        if (!Files.isDirectory(dir)){ return List.of(); }
         List<MemoryDailyRowVo> out = new ArrayList<>();
         try (Stream<Path> files = Files.list(dir)) {
             files.filter(Files::isRegularFile)
@@ -259,10 +259,10 @@ public class MemoryService {
     }
 
     private static void deleteRecursively(Path dir) throws IOException {
-        if (!Files.exists(dir)) return;
+        if (!Files.exists(dir)){ return; }
         try (Stream<Path> walk = Files.walk(dir)) {
             List<Path> paths = walk.sorted(Comparator.reverseOrder()).toList();
-            for (Path p : paths) Files.deleteIfExists(p);
+            for (Path p : paths){ Files.deleteIfExists(p); }
         }
     }
 }

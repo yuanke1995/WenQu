@@ -45,7 +45,7 @@ public record KbRowVo(
 
     /** 从实体 + 文档数映射。 */
     public static KbRowVo of(KnowledgeBase kb, int docCount) {
-        if (kb == null) return null;
+        if (kb == null){ return null; }
         return new KbRowVo(
                 kb.getId(), kb.getName(), kb.getDescription(), kb.getIcon(),
                 kb.getQueryParams(), kb.getParseParams(), kb.getEmbeddingRef(), kb.getEmbeddingDimensions(),

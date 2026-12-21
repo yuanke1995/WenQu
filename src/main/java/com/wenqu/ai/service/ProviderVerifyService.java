@@ -94,7 +94,7 @@ public class ProviderVerifyService {
      */
     public ProviderVerifyVo verify(String providerId) {
         Provider p = providerMapper.selectById(providerId);
-        if (p == null) return null;
+        if (p == null){ return null; }
         return verifyOne(p);
     }
 
@@ -111,12 +111,12 @@ public class ProviderVerifyService {
         for (Future<ProviderVerifyVo> f : futures) {
             try {
                 ProviderVerifyVo r = f.get();
-                if (r != null) out.add(r);
+                if (r != null){ out.add(r); }
             } catch (Exception e) {
                 log.warn("[Verify] 批量核验单家失败: {}", e.getMessage());
             }
         }
-        if (!out.isEmpty()) registry.refreshProviderCache();
+        if (!out.isEmpty()){ registry.refreshProviderCache(); }
         return out;
     }
 
@@ -128,8 +128,8 @@ public class ProviderVerifyService {
     public List<ProviderVerifyVo> verifyStaleFor(String uid, String role) {
         List<String> stale = new ArrayList<>();
         for (Provider p : registry.visibleProviders(uid, role)) {
-            if (Integer.valueOf(0).equals(p.getEnabled())) continue;
-            if (isStale(p.getLastVerifiedAt())) stale.add(p.getId());
+            if (Integer.valueOf(0).equals(p.getEnabled())){ continue; }
+            if (isStale(p.getLastVerifiedAt())){ stale.add(p.getId()); }
         }
         return verifyBatch(stale);
     }
@@ -150,14 +150,14 @@ public class ProviderVerifyService {
         List<Provider> enabled = providerMapper.selectList(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Provider>()
                         .eq(Provider::getEnabled, 1));
-        if (enabled.isEmpty()) return;
+        if (enabled.isEmpty()){ return; }
         long t0 = System.currentTimeMillis();
         int ok = 0, bad = 0;
         for (Provider p : enabled) {
             try {
                 ProviderVerifyVo r = verifyOne(p);
-                if (r != null && OK.equals(r.verifyStatus())) ok++;
-                else bad++;
+                if (r != null && OK.equals(r.verifyStatus())){ ok++; }
+                else { bad++; }
             } catch (Exception e) {
                 bad++;
                 log.warn("[Verify] 每日核验「{}」异常: {}", p.getName(), e.getMessage());
@@ -189,7 +189,7 @@ public class ProviderVerifyService {
             try {
                 RestClient client = RestClient.builder().requestFactory(f).build();
                 RestClient.RequestHeadersSpec<?> spec = client.get().uri(np[0] + np[1]);
-                if (key != null && !key.isBlank()) spec = spec.header("Authorization", "Bearer " + key);
+                if (key != null && !key.isBlank()){ spec = spec.header("Authorization", "Bearer " + key); }
                 spec.retrieve().toEntity(String.class);
                 status = OK;
             } catch (RestClientResponseException e) {
@@ -236,20 +236,20 @@ public class ProviderVerifyService {
     }
 
     private static String cut(String s) {
-        if (s == null) return "";
+        if (s == null){ return ""; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() > 200 ? t.substring(0, 200) + "…" : t;
     }
 
     private static String trim(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() <= max ? t : t.substring(0, max) + "…";
     }
 
     private static String rootMessage(Throwable e) {
         Throwable t = e;
-        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+        while (t.getCause() != null && t.getCause() != t){ t = t.getCause(); }
         String m = t.getMessage();
         return m == null || m.isBlank() ? t.getClass().getSimpleName() : m;
     }

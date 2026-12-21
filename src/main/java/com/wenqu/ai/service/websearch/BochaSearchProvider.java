@@ -55,14 +55,14 @@ public class BochaSearchProvider implements WebSearchProvider {
                 : (obj.getJSONObject("data").getJSONObject("webPages") == null ? null
                 : obj.getJSONObject("data").getJSONObject("webPages").getJSONArray("value")));
         List<WebSearchResult> out = new ArrayList<>();
-        if (arr == null) return out;
+        if (arr == null){ return out; }
         for (int i = 0; i < arr.size(); i++) {
             JSONObject it = arr.getJSONObject(i);
-            if (it == null) continue;
+            if (it == null){ continue; }
             String u = it.getString("url");
-            if (u == null || u.isBlank()) continue;
+            if (u == null || u.isBlank()){ continue; }
             String snippet = it.getString("snippet");
-            if (snippet == null || snippet.isBlank()) snippet = it.getString("summary");
+            if (snippet == null || snippet.isBlank()){ snippet = it.getString("summary"); }
             out.add(new WebSearchResult(
                     it.getString("name"),
                     u.trim(),

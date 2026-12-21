@@ -123,13 +123,13 @@ public class ChatRunBus {
          * 必须在这里按工具名/帧序列攒起来。任何解析失败都只是这一帧不参与快照，不影响扇出。
          */
         void observe(String type, String content) {
-            if (type == null || content == null) return;
+            if (type == null || content == null){ return; }
             try {
                 if ("tool_output".equals(type)) {
                     com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
                     String name = o == null ? null : o.getString("name");
                     String delta = o == null ? null : o.getString("delta");
-                    if (name == null || delta == null) return;
+                    if (name == null || delta == null){ return; }
                     StringBuilder buf = toolOutputs.computeIfAbsent(name, k -> new StringBuilder());
                     buf.append(delta);
                     if (buf.length() > TOOL_OUTPUT_KEEP) {
@@ -141,7 +141,7 @@ public class ChatRunBus {
                 if ("tool_status".equals(type)) {
                     com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
                     String name = o == null ? null : o.getString("name");
-                    if (name == null || name.isBlank()) return;
+                    if (name == null || name.isBlank()){ return; }
                     boolean preparingFrame = Boolean.TRUE.equals(o.get("preparing"));
                     String status = o.getString("status");
                     if (preparingFrame) {
@@ -162,8 +162,8 @@ public class ChatRunBus {
                     return;
                 }
                 if ("subagent_step".equals(type)) {
-                    if (content.length() > SUBAGENT_FRAME_CHARS) return;
-                    if (subagentSteps.size() >= SUBAGENT_FRAME_MAX) subagentSteps.remove(0);
+                    if (content.length() > SUBAGENT_FRAME_CHARS){ return; }
+                    if (subagentSteps.size() >= SUBAGENT_FRAME_MAX){ subagentSteps.remove(0); }
                     subagentSteps.add(content);
                 }
             } catch (Exception e) {
@@ -225,7 +225,7 @@ public class ChatRunBus {
          * 换供给与取快照都在 {@code run} 这把锁里（见 {@link #attach}），不会读到半新半旧那一份。
          */
         void offerSnapshot(Supplier<Map<String, Object>> src) {
-            if (src != null) this.snapshotSource = src;
+            if (src != null){ this.snapshotSource = src; }
         }
 
         /** 当前观众数（日志与「别人也在看」的提示用） */
@@ -271,7 +271,7 @@ public class ChatRunBus {
 
     @PreDestroy
     void stop() {
-        if (sweeper != null) sweeper.shutdownNow();
+        if (sweeper != null){ sweeper.shutdownNow(); }
     }
 
     /** 总开关：关掉即完全不登记（行为回到「断开即中止、刷新看不到在跑的轮」） */
@@ -297,9 +297,9 @@ public class ChatRunBus {
     public void open(String sessionId, String turnId, String userId, SseEmitter emitter,
                      Supplier<Map<String, Object>> snapshotSource,
                      BooleanSupplier onGraceExpired, BooleanSupplier turnAlive) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         Run prev = runs.remove(sessionId);
-        if (prev != null) close(prev);   // 上一轮残留（会话互斥下不该出现，兜住引用不放）
+        if (prev != null){ close(prev); }// 上一轮残留（会话互斥下不该出现，兜住引用不放）// 上一轮残留（会话互斥下不该出现，兜住引用不放）
         Run run = new Run(sessionId, turnId, userId, snapshotSource, onGraceExpired, turnAlive);
         runs.put(sessionId, run);
         if (emitter != null) {
@@ -334,7 +334,7 @@ public class ChatRunBus {
      */
     public void offerSnapshot(String sessionId, Supplier<Map<String, Object>> snapshotSource) {
         Run run = running(sessionId);
-        if (run != null) run.offerSnapshot(snapshotSource);
+        if (run != null){ run.offerSnapshot(snapshotSource); }
     }
 
     /**
@@ -355,9 +355,9 @@ public class ChatRunBus {
      */
     public boolean publish(SseEmitter emitter, String type, String content, String sessionId, Integer pos) {
         Run run = owned(emitter);
-        if (run == null) return false;
+        if (run == null){ return false; }
         long seq = bump(run, type, content);
-        if (seq < 0) return false;
+        if (seq < 0){ return false; }
         return fan(run, seq, frame(type, content, sessionId, seq, pos), type);
     }
 
@@ -368,9 +368,9 @@ public class ChatRunBus {
      */
     public boolean publishRaw(SseEmitter emitter, String type, String rawJson, String sessionId) {
         Run run = owned(emitter);
-        if (run == null) return false;
+        if (run == null){ return false; }
         long seq = bump(run, type, rawJson);
-        if (seq < 0) return false;
+        if (seq < 0){ return false; }
         return fan(run, seq, rawFrame(type, rawJson, sessionId, seq), type);
     }
 
@@ -384,9 +384,9 @@ public class ChatRunBus {
         // 走的是「工具线程按 sessionId 发一条」这条路，不在这里镜像的话它的产物事件永远收不到。
         emitToTaps(sessionId, type, rawJson);
         Run run = running(sessionId);
-        if (run == null) return false;
+        if (run == null){ return false; }
         long seq = bump(run, type, rawJson);
-        if (seq < 0) return false;
+        if (seq < 0){ return false; }
         return fan(run, seq, rawFrame(type, rawJson, sessionId, seq), type);
     }
 
@@ -402,18 +402,18 @@ public class ChatRunBus {
      * @return 取消订阅句柄（调用方终结时必须调，否则该会话的帧会一直复制给已结束的 run）
      */
     public Runnable tap(String sessionId, BiConsumer<String, String> sink) {
-        if (sessionId == null || sink == null) return () -> { };
+        if (sessionId == null || sink == null){ return () -> { }; }
         List<BiConsumer<String, String>> list = taps.computeIfAbsent(sessionId, k -> new CopyOnWriteArrayList<>());
         list.add(sink);
         return () -> {
             list.remove(sink);
-            if (list.isEmpty()) taps.remove(sessionId, list);
+            if (list.isEmpty()){ taps.remove(sessionId, list); }
         };
     }
 
     private void emitToTaps(String sessionId, String type, String rawJson) {
         List<BiConsumer<String, String>> list = sessionId == null ? null : taps.get(sessionId);
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty()){ return; }
         for (BiConsumer<String, String> t : list) {
             try {
                 t.accept(type, rawJson);
@@ -432,9 +432,9 @@ public class ChatRunBus {
      */
     public boolean publishMirrorToSession(String sessionId, String type, String content) {
         Run run = running(sessionId);
-        if (run == null) return false;
+        if (run == null){ return false; }
         long seq = bump(run, type, content);
-        if (seq < 0) return false;
+        if (seq < 0){ return false; }
         return fan(run, seq, frame(type, content, sessionId, seq, null), type);
     }
 
@@ -448,7 +448,7 @@ public class ChatRunBus {
      *  这样「快照之后收到快照已含的事件」只剩一条可能，且由文本增量的 pos 兜住 */
     private long bump(Run run, String type, String mirrorValue) {
         synchronized (run) {
-            if (run.closed) return -1;
+            if (run.closed){ return -1; }
             long seq = ++run.seq;
             if (mirrorValue != null && MIRROR_TYPES.contains(type)) {
                 run.mirror.put(type, mirrorValue);
@@ -469,7 +469,7 @@ public class ChatRunBus {
 
     private boolean fan(Run run, long seq, String frame, String type) {
         for (Sub sub : run.subs) {
-            if (sub.fromSeq >= seq) continue;   // 快照已覆盖到它
+            if (sub.fromSeq >= seq){ continue; }// 快照已覆盖到它// 快照已覆盖到它
             if (sub.dead.get()) {
                 removeSub(run, sub);
                 continue;
@@ -513,7 +513,7 @@ public class ChatRunBus {
         Map<String, Object> snap = new LinkedHashMap<>();
         try {
             Map<String, Object> src = run.snapshotSource.get();
-            if (src != null) snap.putAll(src);
+            if (src != null){ snap.putAll(src); }
         } catch (Exception e) {
             // 快照失败就不接流：宁可让用户按历史回显，也不要一个「接上了却什么都没有」的空气泡
             log.warn("[RUN] 快照构建失败: session={} {}", run.sessionId, e.getMessage());
@@ -529,7 +529,7 @@ public class ChatRunBus {
         Map<String, String> events = new LinkedHashMap<>();
         for (String type : MIRROR_TYPES) {
             String v = run.mirror.get(type);
-            if (v != null) events.put(type, v);
+            if (v != null){ events.put(type, v); }
         }
         snap.put("events", events);
         return snap;
@@ -543,11 +543,11 @@ public class ChatRunBus {
      * 路由随本轮关闭一起回收（见 {@link #close}）。
      */
     public void drop(SseEmitter emitter) {
-        if (emitter == null) return;
+        if (emitter == null){ return; }
         Run run = channels.get(emitter);
-        if (run == null) return;
+        if (run == null){ return; }
         for (Sub sub : run.subs) {
-            if (sub.emitter == emitter) removeSub(run, sub);
+            if (sub.emitter == emitter){ removeSub(run, sub); }
         }
     }
 
@@ -557,7 +557,7 @@ public class ChatRunBus {
         }
         if (run.subs.isEmpty() && !run.closed) {
             synchronized (run) {
-                if (run.subs.isEmpty() && run.bareSince == 0) run.bareSince = System.currentTimeMillis();
+                if (run.subs.isEmpty() && run.bareSince == 0){ run.bareSince = System.currentTimeMillis(); }
             }
         }
     }
@@ -575,7 +575,7 @@ public class ChatRunBus {
      */
     public void finish(String sessionId, SseEmitter keepOpen) {
         Run run = sessionId == null ? null : runs.get(sessionId);
-        if (run != null) close(run, keepOpen);
+        if (run != null){ close(run, keepOpen); }
     }
 
     private void close(Run run) {
@@ -584,7 +584,7 @@ public class ChatRunBus {
 
     private void close(Run run, SseEmitter keepOpen) {
         synchronized (run) {
-            if (run.closed) return;
+            if (run.closed){ return; }
             run.closed = true;
         }
         runs.remove(run.sessionId, run);
@@ -595,7 +595,7 @@ public class ChatRunBus {
         // 每个观众的连接都要关掉：本轮结束而通道留着不 complete，那个异步请求会一直挂着
         // （emitter 不带容器超时，接流方自己也只会转圈到空闲看门狗超时）
         for (Sub sub : run.subs) {
-            if (keepOpen != null && sub.emitter == keepOpen) continue;
+            if (keepOpen != null && sub.emitter == keepOpen){ continue; }
             try {
                 sub.emitter.complete();
             } catch (Exception ignored) {
@@ -628,7 +628,7 @@ public class ChatRunBus {
                 cluster.refreshRun(run.sessionId, run.seq);
                 // 「没人看」必须连同别的副本上的观众一起判，否则 A 副本一刷新就会把 B 副本正在看的轮掐掉
                 if (run.subs.isEmpty() && cluster.remoteViewerCount(run.sessionId) == 0) {
-                    if (run.bareSince == 0) run.bareSince = now;
+                    if (run.bareSince == 0){ run.bareSince = now; }
                     if (grace >= 0 && now - run.bareSince >= grace) {
                         boolean aborted = false;
                         try {
@@ -661,7 +661,7 @@ public class ChatRunBus {
             }
             // 本副本不主持、却在替别的副本服务观众的那些会话：续存在性 + 心跳，否则它们的通道会静默失联
             for (String session : cluster.sessionsWithRemoteSubs()) {
-                if (running(session) != null) continue;
+                if (running(session) != null){ continue; }
                 cluster.reportViewerCount(session, cluster.remoteSubCountHere(session));
                 cluster.keepaliveRemote(session);
             }
@@ -682,7 +682,7 @@ public class ChatRunBus {
     /** 只取快照不登记观众：供别的副本上的接流方使用（它们要的是「此刻为止看得见的东西」） */
     private Map<String, Object> snapshotForRemote(String sessionId) {
         Run run = running(sessionId);
-        if (run == null) return null;
+        if (run == null){ return null; }
         synchronized (run) {
             return safeSnapshot(run);
         }
@@ -707,11 +707,11 @@ public class ChatRunBus {
 
     /** 本副本没有这一轮、但别的副本有：向宿主要快照并把这条通道代管起来 */
     public Map<String, Object> attachRemote(String sessionId, String userId, SseEmitter emitter) {
-        if (!enabled() || sessionId == null) return null;
-        if (!cluster.hostedElsewhere(sessionId)) return null;
+        if (!enabled() || sessionId == null){ return null; }
+        if (!cluster.hostedElsewhere(sessionId)){ return null; }
         Map<String, String> host = cluster.lookupRun(sessionId);
         Map<String, Object> snapshot = cluster.requestSnapshot(sessionId);
-        if (snapshot == null || !Boolean.TRUE.equals(snapshot.get("running"))) return null;
+        if (snapshot == null || !Boolean.TRUE.equals(snapshot.get("running"))){ return null; }
         if (userId == null || !userId.equals(String.valueOf(snapshot.get("uid")))) {
             // 快照里没有归属就不代管：宁可接不上，也不能让任何人接走别人的流
             log.warn("[RUN] 远端快照缺归属信息，拒绝代管: session={}", sessionId);
@@ -726,7 +726,7 @@ public class ChatRunBus {
 
     /** 通道走完：本地订阅与本副本代管的远端订阅都要摘 */
     public void dropRemote(SseEmitter emitter, String sessionId) {
-        if (emitter == null) return;
+        if (emitter == null){ return; }
         if (sessionId != null) {
             cluster.removeRemoteSub(sessionId, emitter);
         }
@@ -758,7 +758,7 @@ public class ChatRunBus {
      * 只能清 Redis 那一份，否则接流方还会一直向那个不存在的宿主要快照。
      */
     public void unregisterStale(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return;
+        if (sessionId == null || sessionId.isBlank()){ return; }
         cluster.unregisterRun(sessionId);
     }
 
@@ -773,7 +773,7 @@ public class ChatRunBus {
                 .append(",\"content\":").append(JSON.toJSONString(content == null ? "" : content))
                 .append(",\"sessionId\":").append(JSON.toJSONString(sessionId == null ? "" : sessionId))
                 .append(",\"seq\":").append(seq);
-        if (pos != null) sb.append(",\"pos\":").append(pos);
+        if (pos != null){ sb.append(",\"pos\":").append(pos); }
         sb.append('}');
         return sb.toString();
     }

@@ -208,8 +208,8 @@ public class GoalService {
     /** 已释放的会话轮锁：正常路径由跟随循环收尾释放，起轮阶段的早退分支也走这里。 */
     public void releaseSession(String sessionId) {
         SessionGate gate = this.sessionGate;
-        if (gate == null || sessionId == null || sessionId.isBlank()) return;
-        if (!gateHeld.remove(sessionId)) return;   // 幂等：本进程没握着这把锁就不动它
+        if (gate == null || sessionId == null || sessionId.isBlank()){ return; }
+        if (!gateHeld.remove(sessionId)){ return; }// 幂等：本进程没握着这把锁就不动它// 幂等：本进程没握着这把锁就不动它
         try {
             gate.release(sessionId);
         } catch (RuntimeException e) {
@@ -257,7 +257,7 @@ public class GoalService {
             goal.setAgentId(agentId);
             // 作答方钉到会话上：目标轮按「目标行 → 会话列 → 平台默认」解析，会话列空着就会
             // 掉回平台默认档（用户轮 auto、目标轮逐次确认）。只在未绑定时写，不覆盖用户已选。
-            if (agentId != null && !agentId.isBlank()) sessionService.pinAgentIfAbsent(sessionId, agentId);
+            if (agentId != null && !agentId.isBlank()){ sessionService.pinAgentIfAbsent(sessionId, agentId); }
             goal.setObjective(text);
             goal.setStatus(RUNNING);
             goal.setPhase(GoalPhase.QUEUED);
@@ -310,7 +310,7 @@ public class GoalService {
         Goal goal = own(goalId, uid);
         synchronized (lockFor(goalId)) {
             goal = reload(goalId);
-            if (PAUSED.equals(goal.getStatus())) return goal;
+            if (PAUSED.equals(goal.getStatus())){ return goal; }
             if (!ACTIVE.contains(goal.getStatus())) {
                 throw new IllegalStateException("只有进行中的目标可以停止");
             }
@@ -344,7 +344,7 @@ public class GoalService {
                 if (roundMapper.runningOf(goalId) == null) {
                     // 只在「确实没人跟」时放租约：进程重启/心跳停了才放；租约还新鲜时别把
                     // 正在装配实例的 worker 踢掉（那会让它抢跟随位失败、白等 30 秒）。
-                    if (isStale(goal)) releaseLease(goal);
+                    if (isStale(goal)){ releaseLease(goal); }
                     goal.setNextRunAt(LocalDateTime.now());
                     goalMapper.updateById(goal);
                     emitState(goal, channel);
@@ -546,7 +546,7 @@ public class GoalService {
             releaseLease(claimed.getId(), owner);
             return;
         }
-        if (goal == null || !owner.equals(goal.getLeaseOwner())) return;
+        if (goal == null || !owner.equals(goal.getLeaseOwner())){ return; }
         if (!ACTIVE.contains(goal.getStatus())) {
             releaseLease(goalId(goal), owner);
             return;
@@ -657,10 +657,10 @@ public class GoalService {
     /** 抢会话轮锁；未绑定（单测/降级）时保持旧行为——不拦。 */
     private boolean acquireSession(String sessionId) {
         SessionGate gate = this.sessionGate;
-        if (gate == null || sessionId == null || sessionId.isBlank()) return true;
+        if (gate == null || sessionId == null || sessionId.isBlank()){ return true; }
         try {
             boolean ok = gate.acquire(sessionId);
-            if (ok) gateHeld.add(sessionId);
+            if (ok){ gateHeld.add(sessionId); }
             return ok;
         } catch (RuntimeException e) {
             log.warn("[GOAL] 抢占会话轮锁失败 session={}: {}", sessionId, e.toString());
@@ -730,11 +730,11 @@ public class GoalService {
      */
     public boolean noteUserTurn(String sessionId, String uid, RunChannel channel) {
         Goal goal = currentGoal(sessionId);
-        if (goal == null || !ACTIVE.contains(goal.getStatus())) return false;
-        if (roundMapper.runningOf(goal.getId()) == null) return false;
+        if (goal == null || !ACTIVE.contains(goal.getStatus())){ return false; }
+        if (roundMapper.runningOf(goal.getId()) == null){ return false; }
         synchronized (lockFor(goal.getId())) {
             goal = reload(goal.getId());
-            if (!ACTIVE.contains(goal.getStatus())) return false;
+            if (!ACTIVE.contains(goal.getStatus())){ return false; }
             // 先落「叫停」标记再喊 interrupt：interrupt 是协作式的，轮挂在一张审批卡上时
             // 框架那边没有活着的 run 可打断；跟随循环靠这个标记在下一拍退出。
             markRunningRoundAborted(goal);
@@ -757,10 +757,10 @@ public class GoalService {
      */
     public void onUserTurnEnd(String sessionId, String uid, String endedTurnId) {
         Goal goal = currentGoal(sessionId);
-        if (goal == null) return;
+        if (goal == null){ return; }
         synchronized (lockFor(goal.getId())) {
             goal = reload(goal.getId());
-            if (goal == null) return;
+            if (goal == null){ return; }
             boolean preempted = PAUSED.equals(goal.getStatus()) && "preempted".equals(goal.getEndReason());
             if (preempted) {
                 goal.setStatus(RUNNING);
@@ -770,7 +770,7 @@ public class GoalService {
             }
             // 只有「在跑/已入队」的目标才接下一轮；用户自己停的、受阻的、无进展停下的都不许被
             // 一次普通聊天悄悄恢复——那会把用户的刹车撤销掉。
-            if (!RUNNING.equals(goal.getStatus()) && !QUEUED.equals(goal.getStatus())) return;
+            if (!RUNNING.equals(goal.getStatus()) && !QUEUED.equals(goal.getStatus())){ return; }
             if (goal.getNextRunAt() == null && roundMapper.runningOf(goal.getId()) == null) {
                 goal.setNextRunAt(LocalDateTime.now());
             }
@@ -782,7 +782,7 @@ public class GoalService {
 
     /** 后台轮被用户打断/自行失败：目标转 PAUSED（不是终态——回来可续）。 */
     public void markContinueFailed(Goal goal, String reason) {
-        if (goal == null) return;
+        if (goal == null){ return; }
         synchronized (lockFor(goal.getId())) {
             Goal fresh;
             try {
@@ -790,9 +790,9 @@ public class GoalService {
             } catch (IllegalArgumentException e) {
                 return;
             }
-            if (TERMINAL.contains(fresh.getStatus())) return;
+            if (TERMINAL.contains(fresh.getStatus())){ return; }
             // 用户已经先一步停止/删除：不要用「后台轮没起来」把用户的动作覆盖掉。
-            if (PAUSED.equals(fresh.getStatus()) && !"turn-failed".equals(fresh.getEndReason())) return;
+            if (PAUSED.equals(fresh.getStatus()) && !"turn-failed".equals(fresh.getEndReason())){ return; }
             GoalRound running = roundMapper.runningOf(fresh.getId());
             if (running != null) {
                 running.setStatus(GoalRound.FAILED);
@@ -818,16 +818,16 @@ public class GoalService {
 
     /** 这个轮号是不是「完成检查轮」（引擎据此收窄工具面）。 */
     public boolean isCompletionCheck(String turnId) {
-        if (!GoalTexts.isGoalTurn(turnId)) return false;
+        if (!GoalTexts.isGoalTurn(turnId)){ return false; }
         Goal goal = get(GoalTexts.goalIdOfTurn(turnId));
-        if (goal == null) return false;
+        if (goal == null){ return false; }
         GoalContinuation c = continuation(goal);
         return c != null && c.isCompletionCheck();
     }
 
     /** 目标轮是否还能提交（提交前复查：目标可能刚被用户删掉/停掉）。 */
     public boolean runnable(Goal goal) {
-        if (goal == null) return false;
+        if (goal == null){ return false; }
         Goal fresh = goalMapper.selectById(goal.getId());
         return fresh != null && ACTIVE.contains(fresh.getStatus())
                 && (GoalPhase.EXECUTING.equals(fresh.getPhase())
@@ -844,7 +844,7 @@ public class GoalService {
     public String recordProposal(String turnId, String summary, String evidenceJson,
                                  String remainingJson, Boolean blocked, String blockedReason) {
         GoalRound round = turnId == null ? null : roundMapper.byTurnId(turnId);
-        if (round == null) return "当前没有进行中的目标轮次，目标申请未记录。";
+        if (round == null){ return "当前没有进行中的目标轮次，目标申请未记录。"; }
         // 执行期鉴权（对齐 DSH 的 authority-at-execution）：只认「还在跑的目标 + 还在跑的这一轮」。
         // 少了这两道，用户取消/停止之后，在飞的那一轮仍能把「已完成」写进来——线上就出现过
         // 取消 4 秒后目标照跑、17:50 照收完成申请、17:52 照发交付正文。
@@ -894,9 +894,9 @@ public class GoalService {
     public String recordNote(String turnId, String planJson, String factsJson, String artifactsJson,
                              String stage, String summary, String remainingJson) {
         GoalRound round = turnId == null ? null : roundMapper.byTurnId(turnId);
-        if (round == null) return "当前没有进行中的目标轮次，记录未保存。";
+        if (round == null){ return "当前没有进行中的目标轮次，记录未保存。"; }
         Goal goal = get(round.getGoalId());
-        if (goal == null) return "当前没有进行中的目标轮次，记录未保存。";
+        if (goal == null){ return "当前没有进行中的目标轮次，记录未保存。"; }
         // 与 goal_submit 同一道执行期鉴权：终态目标的轮不得再改跨轮续跑状态
         if (!ACTIVE.contains(goal.getStatus()) || !GoalRound.RUNNING.equals(round.getStatus())) {
             return "目标已结束，记录未保存。";
@@ -939,7 +939,7 @@ public class GoalService {
     // ==================== 查询 ====================
 
     public Goal currentGoal(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         try {
             Goal goal = goalMapper.selectOne(new LambdaQueryWrapper<Goal>()
                     .eq(Goal::getSessionId, sessionId)
@@ -1111,7 +1111,7 @@ public class GoalService {
     // ==================== 内部：租约/锁 ====================
 
     private void releaseLease(Goal goal) {
-        if (goal == null || goal.getLeaseOwner() == null) return;
+        if (goal == null || goal.getLeaseOwner() == null){ return; }
         releaseLease(goal.getId(), goal.getLeaseOwner());
         goal.setLeaseOwner(null);
         goal.setLeaseUntil(null);
@@ -1135,13 +1135,13 @@ public class GoalService {
 
     private Goal reload(String goalId) {
         Goal fresh = GoalTexts.normalize(goalMapper.selectById(goalId));
-        if (fresh == null) throw new IllegalArgumentException("目标不存在");
+        if (fresh == null){ throw new IllegalArgumentException("目标不存在"); }
         return fresh;
     }
 
     private Goal own(String goalId, String uid) {
         Goal goal = get(goalId);
-        if (goal == null) throw new IllegalArgumentException("目标不存在");
+        if (goal == null){ throw new IllegalArgumentException("目标不存在"); }
         if (uid != null && !uid.isBlank() && goal.getUserId() != null
                 && !goal.getUserId().equals(uid)) {
             throw new IllegalStateException("只有发起人可以操作这条目标");

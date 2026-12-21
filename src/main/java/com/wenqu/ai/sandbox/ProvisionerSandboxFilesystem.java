@@ -286,7 +286,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 for (byte[] chunk : backend.getClient().downloadFile(
                         backend.workspaceAbsolutePath(path), DOWNLOAD_TIMEOUT)) {
-                    if (chunk == null || chunk.length == 0) continue;
+                    if (chunk == null || chunk.length == 0){ continue; }
                     if (buf.size() + chunk.length > MAX_DOWNLOAD_BYTES) {
                         results.add(FileDownloadResponse.fail(path,
                                 "文件超过可下载上限（" + MAX_DOWNLOAD_BYTES + " 字节），请改用分段读取或命令处理"));
@@ -335,7 +335,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
     public LsResult ls(RuntimeContext runtimeContext, String path) {
         String target = backend.workspaceAbsolutePath(path);
         String denied = backend.guardList(target);
-        if (denied != null) return LsResult.fail(denied);
+        if (denied != null){ return LsResult.fail(denied); }
         try {
             List<FileInfo> entries = new ArrayList<>();
             for (SandboxRuntimeClient.SandboxFileEntry entry
@@ -399,7 +399,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
                            String newString, boolean replaceAll) {
         String target = backend.workspaceAbsolutePath(path);
         String denied = backend.guardWrite(target);
-        if (denied != null) return EditResult.fail(denied);
+        if (denied != null){ return EditResult.fail(denied); }
         return super.edit(runtimeContext, target, oldString, newString, replaceAll);
     }
 
@@ -408,7 +408,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
     public GrepResult grep(RuntimeContext runtimeContext, String pattern, String path, String filePattern) {
         String target = backend.workspaceAbsolutePath(path);
         String denied = backend.guardList(target);
-        if (denied != null) return GrepResult.fail(denied);
+        if (denied != null){ return GrepResult.fail(denied); }
         return super.grep(runtimeContext, pattern, target, filePattern);
     }
 
@@ -427,7 +427,7 @@ public class ProvisionerSandboxFilesystem extends BaseSandboxFilesystem {
     public GlobResult glob(RuntimeContext runtimeContext, String pattern, String path) {
         String target = backend.workspaceAbsolutePath(path);
         String denied = backend.guardList(target);
-        if (denied != null) return GlobResult.fail(denied);
+        if (denied != null){ return GlobResult.fail(denied); }
         String namePattern = pattern != null && pattern.startsWith("**/")
                 ? pattern.substring(3) : pattern;
         // 0 命中 / 路径不存在的探测（沙盒技能清单、子智能体声明这类框架固定扫描，多数工作区是空的）

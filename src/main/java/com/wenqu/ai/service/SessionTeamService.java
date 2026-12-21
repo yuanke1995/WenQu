@@ -49,7 +49,7 @@ public class SessionTeamService {
         row.setParentSessionId(parentSessionId);
         row.setMemberName(memberName);
         row.setMemberState("RUNNING");
-        if (agentId != null && !agentId.isBlank()) row.setAgentId(agentId);
+        if (agentId != null && !agentId.isBlank()){ row.setAgentId(agentId); }
         sessionMapper.updateById(row);
         return id;
     }
@@ -64,7 +64,7 @@ public class SessionTeamService {
 
     /** 会话是否开启团队模式（读会话行，无缓存——开关改动立即生效）。 */
     public boolean isTeamEnabled(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return false;
+        if (sessionId == null || sessionId.isBlank()){ return false; }
         Session s = sessionMapper.selectById(sessionId);
         return s != null && Integer.valueOf(1).equals(s.getTeamEnabled());
     }
@@ -75,7 +75,7 @@ public class SessionTeamService {
      * 返回空串表示不带（无历史）。
      */
     public String parentBriefOf(String parentSessionId, int maxChars) {
-        if (parentSessionId == null || parentSessionId.isBlank()) return "";
+        if (parentSessionId == null || parentSessionId.isBlank()){ return ""; }
         List<Message> rows = messageMapper.selectList(
                 new LambdaQueryWrapper<Message>()
                         .eq(Message::getSessionId, parentSessionId)
@@ -86,10 +86,10 @@ public class SessionTeamService {
         int budget = Math.max(200, maxChars);
         for (Message m : rows) {
             String text = m.getContent();
-            if (text == null || text.isBlank()) continue;
-            if (text.length() > 600) text = text.substring(0, 600) + "…";
+            if (text == null || text.isBlank()){ continue; }
+            if (text.length() > 600){ text = text.substring(0, 600) + "…"; }
             String line = ("user".equals(m.getRole()) ? "用户：" : "助手：") + text + "\n";
-            if (sb.length() + line.length() > budget) break;
+            if (sb.length() + line.length() > budget){ break; }
             sb.append(line);
         }
         return sb.toString().stripTrailing();
@@ -97,7 +97,7 @@ public class SessionTeamService {
 
     /** 一棵团队树的所有成员会话（按创建顺序），不含根会话本身；归属校验由调用方做。 */
     public List<Session> listTeamMembers(String rootSessionId) {
-        if (rootSessionId == null || rootSessionId.isBlank()) return List.of();
+        if (rootSessionId == null || rootSessionId.isBlank()){ return List.of(); }
         return sessionMapper.selectList(new LambdaQueryWrapper<Session>()
                 .eq(Session::getRootSessionId, rootSessionId)
                 .eq(Session::getKind, SessionService.KIND_TEAM)
@@ -107,9 +107,9 @@ public class SessionTeamService {
 
     /** 按名字或 id 找团队成员（限定同一棵树）；找不到返回 null。 */
     public Session findTeamMember(String rootSessionId, String nameOrId) {
-        if (nameOrId == null || nameOrId.isBlank()) return null;
+        if (nameOrId == null || nameOrId.isBlank()){ return null; }
         for (Session s : listTeamMembers(rootSessionId)) {
-            if (nameOrId.equals(s.getId()) || nameOrId.equals(s.getMemberName())) return s;
+            if (nameOrId.equals(s.getId()) || nameOrId.equals(s.getMemberName())){ return s; }
         }
         return null;
     }
@@ -124,17 +124,17 @@ public class SessionTeamService {
 
     /** 记下临时子会话的父链（审批放行按根会话归集、嵌套派遣按链回溯都读它）。 */
     public void bindBranchLineage(String childSessionId, String parentSessionId, String rootSessionId) {
-        if (childSessionId == null || childSessionId.isBlank()) return;
+        if (childSessionId == null || childSessionId.isBlank()){ return; }
         Session patch = new Session();
         patch.setId(childSessionId);
-        if (parentSessionId != null && !parentSessionId.isBlank()) patch.setParentSessionId(parentSessionId);
-        if (rootSessionId != null && !rootSessionId.isBlank()) patch.setRootSessionId(rootSessionId);
+        if (parentSessionId != null && !parentSessionId.isBlank()){ patch.setParentSessionId(parentSessionId); }
+        if (rootSessionId != null && !rootSessionId.isBlank()){ patch.setRootSessionId(rootSessionId); }
         sessionMapper.updateById(patch);
     }
 
     /** 修正成员绑定的智能体（历史上有成员因身份缺失落成 agent=null，重派时按显式 agent_ref 补上）。 */
     public void updateMemberAgent(String memberSessionId, String agentId) {
-        if (memberSessionId == null || agentId == null || agentId.isBlank()) return;
+        if (memberSessionId == null || agentId == null || agentId.isBlank()){ return; }
         Session patch = new Session();
         patch.setId(memberSessionId);
         patch.setAgentId(agentId);

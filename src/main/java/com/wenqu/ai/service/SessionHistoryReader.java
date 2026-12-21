@@ -37,7 +37,7 @@ public class SessionHistoryReader {
             wrapper.eq(Message::getSessionId, sessionId)
                     .orderByAsc(Message::getSequence);
             List<Message> messages = messageMapper.selectList(wrapper);
-            if (messages.isEmpty()) return Collections.emptyList();
+            if (messages.isEmpty()){ return Collections.emptyList(); }
             return messages.stream().map(this::toMessageMap).collect(Collectors.toList());
         } catch (Exception e) {
             log.error("[ALERT][MSG] MySQL 读取会话历史失败 session={}", sessionId, e);
@@ -57,7 +57,7 @@ public class SessionHistoryReader {
                     .orderByDesc(Message::getSequence)
                     .last("LIMIT " + limit);
             List<Message> messages = messageMapper.selectList(wrapper);
-            if (messages.isEmpty()) return Collections.emptyList();
+            if (messages.isEmpty()){ return Collections.emptyList(); }
             Collections.reverse(messages); // 恢复时间正序（最新在后）
             return messages.stream().map(this::toMessageMap).collect(Collectors.toList());
         } catch (Exception e) {
@@ -101,12 +101,12 @@ public class SessionHistoryReader {
 
     /** 非空文本才写入；空白视为无值（与搬迁前逐字一致）。 */
     private static void putText(Map<String, Object> map, String key, String value) {
-        if (value != null && !value.isBlank()) map.put(key, value);
+        if (value != null && !value.isBlank()){ map.put(key, value); }
     }
 
     /** JSON 对象字段：解析失败忽略（历史行可能是旧格式）。 */
     private static void putJson(Map<String, Object> map, String key, String json) {
-        if (json == null || json.isBlank()) return;
+        if (json == null || json.isBlank()){ return; }
         try {
             map.put(key, JSON.parse(json));
         } catch (Exception ignored) {
@@ -116,7 +116,7 @@ public class SessionHistoryReader {
 
     /** JSON 数组字段：解析失败忽略。 */
     private static void putJsonArray(Map<String, Object> map, String key, String json, Class<?> itemType) {
-        if (json == null || json.isBlank()) return;
+        if (json == null || json.isBlank()){ return; }
         try {
             map.put(key, JSON.parseArray(json, itemType));
         } catch (Exception ignored) {
@@ -169,14 +169,14 @@ public class SessionHistoryReader {
 
     /** 产物卡片：老清单缺 preview 字段，按 ext/文件名补齐预览判据（服务端统一口径）。 */
     private static void fillArtifacts(Map<String, Object> map, String json) {
-        if (json == null || json.isBlank()) return;
+        if (json == null || json.isBlank()){ return; }
         try {
             List<com.alibaba.fastjson2.JSONObject> arts =
                     JSON.parseArray(json, com.alibaba.fastjson2.JSONObject.class);
             for (com.alibaba.fastjson2.JSONObject a : arts) {
-                if (a == null || a.containsKey("preview")) continue;
+                if (a == null || a.containsKey("preview")){ continue; }
                 String ext = a.get("ext") == null ? "" : String.valueOf(a.get("ext"));
-                if (ext.isBlank()) ext = PreviewTypes.extOf(String.valueOf(a.get("filename")));
+                if (ext.isBlank()){ ext = PreviewTypes.extOf(String.valueOf(a.get("filename"))); }
                 a.put("preview", PreviewTypes.kindOf(ext));
             }
             map.put("artifacts", arts);

@@ -118,7 +118,7 @@ final class WorkflowHttpNode {
     /** 方法归一：缺省 GET；只放行四种（其余静默变成 GET 会让用户以为发了别的语义）。 */
     private static String methodOf(WorkflowDsl.Node n) {
         String method = WorkflowNodeConfig.cfgStr(n, "method", false).toUpperCase(Locale.ROOT);
-        if (method.isEmpty()) return "GET";
+        if (method.isEmpty()){ return "GET"; }
         if (!List.of("GET", "POST", "PUT", "DELETE").contains(method)) {
             throw new BizException("节点「" + n.getId() + "」不支持的 HTTP 方法：" + method);
         }
@@ -132,7 +132,7 @@ final class WorkflowHttpNode {
         Object hCfg = n.getConfig() == null ? null : n.getConfig().get("headers");
         if (hCfg instanceof Map<?, ?> m) {
             for (Map.Entry<?, ?> e : m.entrySet()) {
-                if (e.getKey() == null) continue;
+                if (e.getKey() == null){ continue; }
                 headers.put(String.valueOf(e.getKey()), secrets.resolve(render(host,
                         String.valueOf(e.getValue() == null ? "" : e.getValue()), ctx, state), n.getId()));
             }
@@ -215,7 +215,7 @@ final class WorkflowHttpNode {
 
         /** 把 {{credential:名称}} 替换为明文（按归属人取；未配置 → fail-loud） */
         String resolve(String template, String nodeId) {
-            if (template == null || template.isEmpty()) return template;
+            if (template == null || template.isEmpty()){ return template; }
             java.util.regex.Matcher m = CRED_REF.matcher(template);
             StringBuilder sb = new StringBuilder();
             while (m.find()) {
@@ -225,7 +225,7 @@ final class WorkflowHttpNode {
                     throw new BizException("节点「" + nodeId + "」引用了未配置的凭据「" + name
                             + "」：请先在画布的「凭据」里添加（值加密保存，不会写进 DSL）");
                 }
-                if (!plain.isEmpty() && !values.contains(plain)) values.add(plain);
+                if (!plain.isEmpty() && !values.contains(plain)){ values.add(plain); }
                 m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(plain));
             }
             m.appendTail(sb);
@@ -234,9 +234,9 @@ final class WorkflowHttpNode {
 
         /** 脱敏：把本次用到的明文替换为 ****（trace 与报错出口专用） */
         String redact(String s) {
-            if (s == null || values.isEmpty()) return s;
+            if (s == null || values.isEmpty()){ return s; }
             String out = s;
-            for (String v : values) out = out.replace(v, "****");
+            for (String v : values){ out = out.replace(v, "****"); }
             return out;
         }
     }

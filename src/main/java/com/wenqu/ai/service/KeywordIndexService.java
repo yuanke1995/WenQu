@@ -152,9 +152,9 @@ public class KeywordIndexService {
             List<String> changes = List.of();
             if (!first) {
                 List<String> items = new ArrayList<>(3);
-                if (!url.equals(oldUrl)) items.add("地址 " + oldUrl + " → " + url);
-                if (t != oldT) items.add("超时 " + oldT + "ms → " + t + "ms");
-                if (!key.equals(oldKey)) items.add("Key " + maskSecret(oldKey) + " → " + maskSecret(key));
+                if (!url.equals(oldUrl)){ items.add("地址 " + oldUrl + " → " + url); }
+                if (t != oldT){ items.add("超时 " + oldT + "ms → " + t + "ms"); }
+                if (!key.equals(oldKey)){ items.add("Key " + maskSecret(oldKey) + " → " + maskSecret(key)); }
                 changes = items;
             }
             // 注意：不能用 SimpleClientHttpRequestFactory（HttpURLConnection 不支持 PATCH，settings 校准会抛
@@ -192,8 +192,8 @@ public class KeywordIndexService {
 
     /** 密钥展示掩码（与 ConfigService 快照同一口径：****后4位） */
     private static String maskSecret(String secret) {
-        if (secret == null || secret.isBlank()) return "未配置";
-        if (secret.length() <= 4) return "****";
+        if (secret == null || secret.isBlank()){ return "未配置"; }
+        if (secret.length() <= 4){ return "****"; }
         return "****" + secret.substring(secret.length() - 4);
     }
 
@@ -203,18 +203,18 @@ public class KeywordIndexService {
      * 引擎是否可用于本次检索：未启用直接 false；探测结果缓存，失败冷却期内不重试
      */
     public boolean isAvailable() {
-        if (!enabled()) return false;
+        if (!enabled()){ return false; }
         return checkSupport();
     }
 
     private boolean checkSupport() {
         if (supportChecked.get()) {
-            if (available) return true;
-            if (System.currentTimeMillis() - lastFailTs < failCooldownMs()) return false;
+            if (available){ return true; }
+            if (System.currentTimeMillis() - lastFailTs < failCooldownMs()){ return false; }
             supportChecked.set(false); // 冷却结束，允许重新探测
         }
         synchronized (this) {
-            if (supportChecked.get()) return available;
+            if (supportChecked.get()){ return available; }
             try {
                 // 探测受保护端点 /indexes（/health 是公开端点不校验 key）：
                 // 服务端设了 master key 而客户端未配/配错 → 401 → 这里即失败，避免"探测通过但实际 401 降级"
@@ -295,13 +295,13 @@ public class KeywordIndexService {
     /** 沿异常链取根因消息（Spring 包装异常时 getMessage 常只有状态码，真实原因在 cause 里） */
     private static String rootMessage(Throwable e) {
         Throwable t = e;
-        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+        while (t.getCause() != null && t.getCause() != t){ t = t.getCause(); }
         return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
     }
 
     /** 不可用原因（可用时返回 null），供检索调试与运维接口展示 */
     public String debugUnavailableReason() {
-        if (!enabled()) return "未启用（keyword.engine=" + engine() + "）";
+        if (!enabled()){ return "未启用（keyword.engine=" + engine() + "）"; }
         if (supportChecked.get() && !available) {
             long left = failCooldownMs() - (System.currentTimeMillis() - lastFailTs);
             return left > 0
@@ -313,9 +313,9 @@ public class KeywordIndexService {
 
     /** 惰性创建索引并设置可搜索/可过滤字段（幂等；失败仅告警） */
     private void ensureIndex() {
-        if (indexReady) return;
+        if (indexReady){ return; }
         synchronized (this) {
-            if (indexReady) return;
+            if (indexReady){ return; }
             try {
                 // 创建索引（已存在时 Meilisearch 返回 index_already_exists，忽略）
                 try {
@@ -351,8 +351,8 @@ public class KeywordIndexService {
      * 关键词召回：返回按相关度降序的知识块 id + 分数；失败返回空列表（调用方降级）
      */
     public List<ScoredId> search(String query, int limit) {
-        if (query == null || query.isBlank() || limit <= 0) return List.of();
-        if (!isAvailable()) return List.of();
+        if (query == null || query.isBlank() || limit <= 0){ return List.of(); }
+        if (!isAvailable()){ return List.of(); }
         ensureIndex();
         try {
             Map<String, Object> body = new LinkedHashMap<>();
@@ -364,14 +364,14 @@ public class KeywordIndexService {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve().body(String.class);
-            if (resp == null) return List.of();
+            if (resp == null){ return List.of(); }
             JSONArray hits = JSON.parseObject(resp).getJSONArray("hits");
-            if (hits == null || hits.isEmpty()) return List.of();
+            if (hits == null || hits.isEmpty()){ return List.of(); }
             List<ScoredId> out = new ArrayList<>(hits.size());
             for (int i = 0; i < hits.size(); i++) {
                 JSONObject h = hits.getJSONObject(i);
                 String id = h.getString("id");
-                if (id == null || id.isBlank()) continue;
+                if (id == null || id.isBlank()){ continue; }
                 Double s = h.getDouble("_rankingScore");
                 out.add(new ScoredId(id, s == null ? 0 : s));
             }
@@ -386,13 +386,13 @@ public class KeywordIndexService {
 
     /** upsert 知识块（按 primaryKey=id 覆盖） */
     public void indexChunks(List<Knowledge> blocks) {
-        if (!enabled() || blocks == null || blocks.isEmpty()) return;
-        if (!isAvailable()) return;
+        if (!enabled() || blocks == null || blocks.isEmpty()){ return; }
+        if (!isAvailable()){ return; }
         ensureIndex();
         try {
             List<Map<String, Object>> docs = new ArrayList<>(blocks.size());
             for (Knowledge k : blocks) {
-                if (k == null || k.getId() == null) continue;
+                if (k == null || k.getId() == null){ continue; }
                 Map<String, Object> d = new LinkedHashMap<>();
                 d.put("id", k.getId());
                 d.put("docId", k.getDocId() == null ? "" : k.getDocId());
@@ -401,7 +401,7 @@ public class KeywordIndexService {
                 d.put("content", k.getContent() == null ? "" : k.getContent());
                 docs.add(d);
             }
-            if (docs.isEmpty()) return;
+            if (docs.isEmpty()){ return; }
             client().post().uri("/indexes/" + index() + "/documents")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(docs)
@@ -414,8 +414,8 @@ public class KeywordIndexService {
 
     /** 按知识块 id 批量删除 */
     public void deleteChunks(List<String> ids) {
-        if (!enabled() || ids == null || ids.isEmpty()) return;
-        if (!isAvailable()) return;
+        if (!enabled() || ids == null || ids.isEmpty()){ return; }
+        if (!isAvailable()){ return; }
         try {
             client().post().uri("/indexes/" + index() + "/documents/delete-batch")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -429,8 +429,8 @@ public class KeywordIndexService {
 
     /** 按文档删除该文档下所有块（filter=docId） */
     public void deleteByDoc(String docId) {
-        if (!enabled() || docId == null || docId.isBlank()) return;
-        if (!isAvailable()) return;
+        if (!enabled() || docId == null || docId.isBlank()){ return; }
+        if (!isAvailable()){ return; }
         ensureIndex();
         try {
             client().post().uri("/indexes/" + index() + "/documents/delete")
@@ -445,8 +445,8 @@ public class KeywordIndexService {
 
     /** 清空索引全部文档（运维：重建前使用） */
     public void clearAll() {
-        if (!enabled()) return;
-        if (!isAvailable()) return;
+        if (!enabled()){ return; }
+        if (!isAvailable()){ return; }
         try {
             client().delete().uri("/indexes/" + index() + "/documents").retrieve().body(String.class);
             log.info("[Keyword] 索引已清空");
@@ -489,12 +489,12 @@ public class KeywordIndexService {
                                     .gt(Knowledge::getId, lastId) // UUID 字符串升序游标
                                     .orderByAsc(Knowledge::getId)
                                     .last("LIMIT 1000"));
-                    if (batch.isEmpty()) break;
+                    if (batch.isEmpty()){ break; }
                     indexChunks(batch);
                     lastId = batch.get(batch.size() - 1).getId();
                     total += batch.size();
                     log.info("[Reindex] 已重建 {} 块", total);
-                    if (batch.size() < 1000) break;
+                    if (batch.size() < 1000){ break; }
                 }
                 log.info("[Reindex] 全量重建完成，共 {} 块", total);
             } catch (Exception e) {
@@ -524,10 +524,10 @@ public class KeywordIndexService {
 
     /** 索引内文档数（探测失败或未启用返回 -1；索引尚未创建返回 0） */
     public long indexedCount() {
-        if (!isAvailable()) return -1;
+        if (!isAvailable()){ return -1; }
         try {
             String resp = client().get().uri("/indexes/" + index() + "/stats").retrieve().body(String.class);
-            if (resp == null) return -1;
+            if (resp == null){ return -1; }
             Long n = JSON.parseObject(resp).getLong("numberOfDocuments");
             return n == null ? -1 : n;
         } catch (Exception e) {

@@ -73,7 +73,7 @@ public class CollectingSseEmitter extends SseEmitter {
         StringBuilder raw = new StringBuilder();
         for (ResponseBodyEmitter.DataWithMediaType part : builder.build()) {
             Object data = part.getData();
-            if (data instanceof String s) raw.append(s);
+            if (data instanceof String s){ raw.append(s); }
         }
         String text = raw.toString();
         frames.add(text);
@@ -100,7 +100,7 @@ public class CollectingSseEmitter extends SseEmitter {
      * <p>只负责解除等待，真正叫停子轮由分支执行器调 {@code ChatRunRuntime.stopTurn}。
      */
     public void cancel(String reason) {
-        if (lastError == null || lastError.isBlank()) lastError = reason == null ? "父轮已结束" : reason;
+        if (lastError == null || lastError.isBlank()){ lastError = reason == null ? "父轮已结束" : reason; }
         settle();
     }
 
@@ -108,11 +108,11 @@ public class CollectingSseEmitter extends SseEmitter {
     private void consume(String raw) {
         try {
             int at = raw.indexOf("data:");
-            if (at < 0) return;
+            if (at < 0){ return; }
             JSONObject o = JSON.parseObject(raw.substring(at + 5).trim());
-            if (o == null) return;
+            if (o == null){ return; }
             String type = o.getString("type");
-            if (type == null) return;
+            if (type == null){ return; }
             // 旁路转发：投影失败不能掐断用户正在跑的这轮问答。单独 catch 并留痕，
             // 不是把错误吞掉——投影层自己会把异常写进 run.error 让集成方看得见。
             java.util.function.BiConsumer<String, String> all = allFrameForwarder;

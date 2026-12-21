@@ -58,7 +58,7 @@ public class AgentxContinuationSession {
     public void warm(ChatCommand cmd, AgentSession session, String turnId, boolean recover,
                      WenquAgentxTools tools) {
         if (turnId != null && turnId.startsWith("goal:")) {
-            if (recover) sessionGateway.recoverInterruptedSession(session, turnId);
+            if (recover){ sessionGateway.recoverInterruptedSession(session, turnId); }
             sessionGateway.reconcileStalledTurn(session, cmd.getSessionId(), sessions::abandoned);
         }
         String key = sessions.key(cmd);
@@ -68,7 +68,7 @@ public class AgentxContinuationSession {
             }, text -> sessions.steer(cmd.getUserId(), cmd.getSessionId(), text));
         }
         AgentxRepeatGuard repeatGuard = sessions.repeatGuard(key);
-        if (repeatGuard != null) repeatGuard.beginTurn(null);
+        if (repeatGuard != null){ repeatGuard.beginTurn(null); }
         AgentxFrameworkToolGate toolGate = sessions.frameworkToolGate(key);
         if (toolGate != null) {
             toolGate.beginTurn(turnId);
@@ -85,7 +85,7 @@ public class AgentxContinuationSession {
 
     /** 深度执行第 1 轮：进计划位（与手动计划模式同一道 plan 门禁）。 */
     public void engagePlan(ChatCommand cmd, boolean planFirst, com.wenqu.ai.engine.RunChannel channel) {
-        if (!planFirst) return;
+        if (!planFirst){ return; }
         boolean engaged = sessions.setPlanMode(cmd, true);
         log.info("[GOAL] 第 1 轮进入计划位: session={} engaged={}", cmd.getSessionId(), engaged);
         if (!engaged) {

@@ -107,30 +107,30 @@ public class KeywordRecallService {
      */
     public List<Knowledge> keywordSearch(String query, Diagnostics diag, int limit, RetrievalFilter filter) {
         List<String> terms = keywordExtractor.extract(query);
-        if (terms.isEmpty()) return List.of();
+        if (terms.isEmpty()){ return List.of(); }
         // LIMIT 必须在调用线程求值：supplyAsync 内跑在 commonPool 线程，ThreadLocal 参数覆盖（评估扫参）传不进去
         int lim = limit > 0 ? limit : keywordLimit();
         RetrievalFilter f = filter == null ? RetrievalFilter.NONE : filter;
         if (f.requiresDocument()) {
-            if (diag != null) diag.keywordEngine("mysql(filter)");
+            if (diag != null){ diag.keywordEngine("mysql(filter)"); }
             return keywordSearchMysql(terms, lim, diag, f);
         }
         if (keywordIndexService.isAvailable()) {
             List<Knowledge> hits = keywordSearchMeili(query, terms, lim);
             if (!hits.isEmpty()) {
-                if (diag != null) diag.keywordEngine("meili");
+                if (diag != null){ diag.keywordEngine("meili"); }
                 return hits;
             }
             // 索引空/未重建时不静默返回空，回退 MySQL 保证召回（首次切换引擎未 reindex 的常见场景）
             // 仅调试展示，不扰用户
-            if (diag != null) diag.keywordFallback();
+            if (diag != null){ diag.keywordFallback(); }
             log.debug("[Keyword] Meilisearch 无命中，回退 MySQL 关键词召回");
         } else {
             // fail-loud：Meili 不可用（探测失败/401/冷却期）→ 降级 MySQL 要标记
-            if (diag != null) diag.keywordFailed();
+            if (diag != null){ diag.keywordFailed(); }
             log.warn("[FAIL-LOUD] Meilisearch 不可用，关键词降级 MySQL LIKE（{}）", keywordIndexService.debugUnavailableReason());
         }
-        if (diag != null) diag.keywordEngine("mysql");
+        if (diag != null){ diag.keywordEngine("mysql"); }
         return keywordSearchMysql(terms, lim, diag, f);
     }
 
@@ -146,11 +146,11 @@ public class KeywordRecallService {
         // 词元以空格分隔可形成正确 token 边界；词元为空时回退原句。
         String meiliQuery = (terms == null || terms.isEmpty()) ? query : String.join(" ", terms);
         List<KeywordIndexService.ScoredId> scored = keywordIndexService.search(meiliQuery, Math.max(limit * 2, limit));
-        if (scored.isEmpty()) return List.of();
+        if (scored.isEmpty()){ return List.of(); }
         Map<String, Double> scoreById = new LinkedHashMap<>();
-        for (KeywordIndexService.ScoredId s : scored) scoreById.put(s.id(), s.score());
+        for (KeywordIndexService.ScoredId s : scored){ scoreById.put(s.id(), s.score()); }
         Map<String, Knowledge> byId = loadByIds(scoreById.keySet());
-        if (byId.isEmpty()) return List.of();
+        if (byId.isEmpty()){ return List.of(); }
         Set<String> blockedDocIds = chunkLoader.loadNonRetrievableDocIds(byId);
         return keepScoredHits(scoreById, byId, blockedDocIds, terms, limit);
     }
@@ -170,12 +170,12 @@ public class KeywordRecallService {
                                            Set<String> blockedDocIds, List<String> terms, int limit) {
         List<Knowledge> result = new ArrayList<>();
         for (Map.Entry<String, Double> e : scoreById.entrySet()) {
-            if (result.size() >= limit) break;
+            if (result.size() >= limit){ break; }
             Knowledge k = byId.get(e.getKey());
-            if (k == null) continue; // 索引有、库已删（漂移）：跳过，reindex 可修正
-            if (k.getStatus() != null && k.getStatus() == 1) continue; // 块级停用
+            if (k == null){ continue; }// 索引有、库已删（漂移）：跳过，reindex 可修正// 索引有、库已删（漂移）：跳过，reindex 可修正
+            if (k.getStatus() != null && k.getStatus() == 1){ continue; }// 块级停用// 块级停用
             String docId = k.getDocId() == null ? null : String.valueOf(k.getDocId());
-            if (docId != null && !docId.isBlank() && blockedDocIds.contains(docId)) continue;
+            if (docId != null && !docId.isBlank() && blockedDocIds.contains(docId)){ continue; }
             k.setKwScore(e.getValue());   // Meilisearch _rankingScore 已是 0~1 绝对分，直接进融合
             fillTermStats(k, terms);
             result.add(k);
@@ -187,7 +187,7 @@ public class KeywordRecallService {
     private void fillTermStats(Knowledge k, List<String> terms) {
         int hit = 0;
         for (String term : terms) {
-            if (countOccurrences(k.getContent(), term) > 0 || countOccurrences(k.getTitle(), term) > 0) hit++;
+            if (countOccurrences(k.getContent(), term) > 0 || countOccurrences(k.getTitle(), term) > 0){ hit++; }
         }
         k.setHitTerms(hit);
         k.setTotalTerms(terms.size());
@@ -223,7 +223,7 @@ public class KeywordRecallService {
                 wrapper.eq("status", 0);
                 if (f.requiresDocument()) {
                     SqlFragment docPredicate = buildDocumentPredicate(f);
-                    if (docPredicate == null) return List.of();
+                    if (docPredicate == null){ return List.of(); }
                     wrapper.apply(docPredicate.sql(), docPredicate.values().toArray());
                 } else {
                     // WHERE doc_id IN (生效文档) AND ((content LIKE ? OR title LIKE ?) OR ...)
@@ -247,12 +247,12 @@ public class KeywordRecallService {
                 // 平台视图查询：可见性已由 doc_id IN (生效/可见文档) 谓词在 SQL 里强制，
                 // 租户闸不能再按当前租户滤掉 tenant_id=default 的官方手册块。
                 List<Knowledge> hits = chunkLoader.selectKnowledge(wrapper);
-                if (hits.isEmpty()) return hits;
+                if (hits.isEmpty()){ return hits; }
                 return scoreKeywordHits(hits, terms);
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {
             // 队列已满（LIKE 查询积压）或已停机：跳过关键词路，向量路结果照常返回（fail-loud 标记）
-            if (diag != null) diag.keywordBusy();
+            if (diag != null){ diag.keywordBusy(); }
             log.warn("[FAIL-LOUD] 关键词降级检索繁忙，本次跳过关键词召回");
             return List.of();
         }
@@ -262,7 +262,7 @@ public class KeywordRecallService {
             // 取消：未开始的任务直接出队，避免超时后仍堆积无人取用的慢 LIKE 查询
             future.cancel(true);
             // fail-loud：关键词路失败/超时不再静默空
-            if (diag != null) diag.keywordBusy();
+            if (diag != null){ diag.keywordBusy(); }
             log.warn("[FAIL-LOUD] 关键词检索失败/超时: {}", e.getMessage());
             return List.of();
         }
@@ -274,8 +274,8 @@ public class KeywordRecallService {
      * 不能直接用 {@code FIND_IN_SET}——分隔符后的空格会让值对不上。
      */
     private SqlFragment buildDocumentPredicate(RetrievalFilter f) {
-        if (f.docIds() != null && f.docIds().isEmpty()) return null;
-        if (f.kbIds() != null && f.kbIds().isEmpty()) return null;
+        if (f.docIds() != null && f.docIds().isEmpty()){ return null; }
+        if (f.kbIds() != null && f.kbIds().isEmpty()){ return null; }
         StringBuilder sb = new StringBuilder("doc_id IN (SELECT d.id FROM c_ai_document d WHERE d.deleted = 0 AND d.status = 0");
         List<Object> values = new ArrayList<>();
         appendInFilters(sb, values, f);
@@ -311,11 +311,11 @@ public class KeywordRecallService {
 
     /** 标签条件：归一化后 LIKE 做等值匹配（保留标签内部空格，不能 FIND_IN_SET）。 */
     private static void appendTagFilter(StringBuilder sb, List<Object> values, RetrievalFilter f) {
-        if (f.tags() == null || f.tags().isEmpty()) return;
+        if (f.tags() == null || f.tags().isEmpty()){ return; }
         sb.append(" AND (");
         int i = 0;
         for (String tag : f.tags()) {
-            if (i++ > 0) sb.append(" OR ");
+            if (i++ > 0){ sb.append(" OR "); }
             sb.append("CONCAT(',', REGEXP_REPLACE(REGEXP_REPLACE(d.tags,'，',','), '\\s*,\\s*', ','), ',') LIKE {")
                     .append(values.size()).append('}');
             values.add(RetrievalEligibilityService.tagLikePattern(tag));
@@ -327,7 +327,7 @@ public class KeywordRecallService {
         sb.append(" AND ").append(field).append(" IN (");
         int i = 0;
         for (String v : vals) {
-            if (i++ > 0) sb.append(", ");
+            if (i++ > 0){ sb.append(", "); }
             sb.append('{').append(values.size()).append('}');
             values.add(v);
         }
@@ -353,7 +353,7 @@ public class KeywordRecallService {
             double score = 0;
             for (String term : terms) {
                 int tf = countOccurrences(k.getContent(), term) + 2 * countOccurrences(k.getTitle(), term);
-                if (tf == 0) continue;
+                if (tf == 0){ continue; }
                 hitTermCount++;
                 double idf = Math.log(1 + (double) hits.size() / Math.max(1, df.getOrDefault(term, 1)));
                 score += Math.min(tf, 3) * idf;
@@ -375,7 +375,7 @@ public class KeywordRecallService {
      * 统计子串出现次数（不重叠）
      */
     private int countOccurrences(String text, String term) {
-        if (text == null || text.isEmpty() || term == null || term.isEmpty()) return 0;
+        if (text == null || text.isEmpty() || term == null || term.isEmpty()){ return 0; }
         int count = 0, idx = 0;
         while ((idx = text.indexOf(term, idx)) >= 0) {
             count++;

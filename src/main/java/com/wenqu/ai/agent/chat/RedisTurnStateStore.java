@@ -44,7 +44,7 @@ public class RedisTurnStateStore implements TurnStateStore {
     void clearStaleOnStartup() {
         try {
             Collection<String> keys = redisUtil.keys(PREFIX + "*");
-            if (keys == null || keys.isEmpty()) return;
+            if (keys == null || keys.isEmpty()){ return; }
             int removed = 0;
             for (String key : keys) {
                 String holder = redisUtil.getString(key);

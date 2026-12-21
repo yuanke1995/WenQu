@@ -70,7 +70,7 @@ final class WorkflowAutomationService {
             throw new BizException("启用定时触发前请填写定时规则");
         }
         String tz = timezoneOf(row, body);
-        if (cron != null && !cron.isBlank()) ScheduledJobService.validateCron(cron, tz);
+        if (cron != null && !cron.isBlank()){ ScheduledJobService.validateCron(cron, tz); }
         LocalDateTime next = enabled ? ScheduledJobService.nextRunAt(cron, tz, LocalDateTime.now()) : null;
         up.set(Workflow::getScheduleEnabled, enabled ? 1 : 0)
                 .set(Workflow::getScheduleCron, cron == null || cron.isBlank() ? null : cron.trim())
@@ -81,7 +81,7 @@ final class WorkflowAutomationService {
     /** 时区：请求值 → 行上已存 → 默认值，逐级兜底。 */
     private static String timezoneOf(Workflow row, Map<String, Object> body) {
         String timezone = body.containsKey("timezone") ? asStr(body.get("timezone")) : null;
-        if (timezone != null && !timezone.isBlank()) return timezone.trim();
+        if (timezone != null && !timezone.isBlank()){ return timezone.trim(); }
         return row.getScheduleTimezone() == null ? DEFAULT_SCHEDULE_ZONE : row.getScheduleTimezone();
     }
 
@@ -89,13 +89,13 @@ final class WorkflowAutomationService {
     private static void applyCallback(Map<String, Object> body, LambdaUpdateWrapper<Workflow> up) {
         boolean setUrl = body.containsKey("callbackUrl");
         String callbackUrl = setUrl ? asStr(body.get("callbackUrl")) : null;
-        if (setUrl && callbackUrl != null && callbackUrl.isBlank()) callbackUrl = null;
-        if (callbackUrl != null) com.wenqu.ai.util.OutboundWebhook.assertUrl(callbackUrl);
+        if (setUrl && callbackUrl != null && callbackUrl.isBlank()){ callbackUrl = null; }
+        if (callbackUrl != null){ com.wenqu.ai.util.OutboundWebhook.assertUrl(callbackUrl); }
         boolean setSecret = body.containsKey("callbackSecret");
         String secret = setSecret ? asStr(body.get("callbackSecret")) : null;
-        if (setSecret && secret != null && secret.isBlank()) secret = null;
-        if (setUrl) up.set(Workflow::getCallbackUrl, callbackUrl);
-        if (setSecret) up.set(Workflow::getCallbackSecret, secret);
+        if (setSecret && secret != null && secret.isBlank()){ secret = null; }
+        if (setUrl){ up.set(Workflow::getCallbackUrl, callbackUrl); }
+        if (setSecret){ up.set(Workflow::getCallbackSecret, secret); }
     }
 
     /**
@@ -114,12 +114,12 @@ final class WorkflowAutomationService {
 
     /** 事件订阅：未知类型 fail-loud（静默丢弃等于订阅了但永不触发）。 */
     private static void applyEventTriggers(Map<String, Object> body, LambdaUpdateWrapper<Workflow> up) {
-        if (!body.containsKey("eventTriggers")) return;
+        if (!body.containsKey("eventTriggers")){ return; }
         Object v = body.get("eventTriggers");
         List<Map<String, Object>> subs = new ArrayList<>();
         if (v instanceof List<?> list) {
             for (Object o : list) {
-                if (!(o instanceof Map<?, ?> m)) continue;
+                if (!(o instanceof Map<?, ?> m)){ continue; }
                 String type = m.get("type") == null ? "" : String.valueOf(m.get("type")).trim();
                 if (!EVENT_TYPES.contains(type)) {
                     throw new BizException("不支持的事件类型：" + type + "（可用：" + String.join(", ", EVENT_TYPES) + "）");
@@ -127,7 +127,7 @@ final class WorkflowAutomationService {
                 Map<String, Object> sub = new LinkedHashMap<>();
                 sub.put("type", type);
                 String kbId = m.get("kbId") == null ? "" : String.valueOf(m.get("kbId")).trim();
-                if (!kbId.isEmpty()) sub.put("kbId", kbId);
+                if (!kbId.isEmpty()){ sub.put("kbId", kbId); }
                 subs.add(sub);
             }
         }
@@ -160,7 +160,7 @@ final class WorkflowAutomationService {
 
     /** 解析 event_triggers JSON 列（坏数据按未订阅处理，不炸读取路径） */
     static List<WorkflowEventTriggerVo> parseEventTriggers(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             List<WorkflowEventTriggerVo> out = new ArrayList<>();
             for (Object o : com.alibaba.fastjson2.JSON.parseArray(json)) {
@@ -181,8 +181,8 @@ final class WorkflowAutomationService {
     }
 
     static boolean asBool(Object o) {
-        if (o == null) return false;
-        if (o instanceof Boolean b) return b;
+        if (o == null){ return false; }
+        if (o instanceof Boolean b){ return b; }
         return "true".equalsIgnoreCase(String.valueOf(o)) || "1".equals(String.valueOf(o));
     }
 }

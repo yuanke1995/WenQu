@@ -108,7 +108,7 @@ public class AgentVersionService {
      */
     public List<AgentVersionVo> listVersions(Host host, String id) {
         Agent agent = host.agentById(id);
-        if (agent == null) throw new BizException(404, "智能体不存在");
+        if (agent == null){ throw new BizException(404, "智能体不存在"); }
         List<AgentVersion> rows = versionMapper.selectList(new LambdaQueryWrapper<AgentVersion>()
                 .eq(AgentVersion::getAgentId, id)
                 .orderByDesc(AgentVersion::getVersion));
@@ -147,15 +147,15 @@ public class AgentVersionService {
     /** 回滚到指定历史版本：把该版配置重新应用并落一版新快照，返回新版本号。 */
     public AgentRollbackVo rollback(Host host, String id, int targetVersion) {
         Agent agent = host.agentById(id);
-        if (agent == null) throw new BizException(404, "智能体不存在");
+        if (agent == null){ throw new BizException(404, "智能体不存在"); }
         host.ensureManageable(agent);
         AgentVersion target = versionMapper.selectOne(new LambdaQueryWrapper<AgentVersion>()
                 .eq(AgentVersion::getAgentId, id)
                 .eq(AgentVersion::getVersion, targetVersion));
-        if (target == null) throw new BizException(404, "版本 v" + targetVersion + " 不存在");
+        if (target == null){ throw new BizException(404, "版本 v" + targetVersion + " 不存在"); }
         host.applyConfig(id, parseConfig(target.getConfig()), Integer.valueOf(1).equals(agent.getIsBuiltin()));
         Agent updated = host.agentById(id);
-        if (updated != null) agentBindingService.syncFromAgent(updated);
+        if (updated != null){ agentBindingService.syncFromAgent(updated); }
         // 版本记录 best-effort：配置已应用，快照写失败不应把回滚报成失败（否则用户以为没回滚、实际已回滚）
         recordVersion(id, snapshotJson(updated), "回滚自 v" + targetVersion);
         host.maskHttpTools(updated);
@@ -182,7 +182,7 @@ public class AgentVersionService {
     /** 插入版本行：内容与最新一版相同则跳过（避免重复保存刷版本）；插入后按保留份数裁剪。 */
     private void insertVersion(String agentId, String json, String reason) {
         AgentVersion latest = latestVersion(agentId);
-        if (latest != null && json != null && json.equals(latest.getConfig())) return;
+        if (latest != null && json != null && json.equals(latest.getConfig())){ return; }
         AgentVersion row = new AgentVersion();
         row.setAgentId(agentId);
         row.setVersion(latest == null ? 1 : latest.getVersion() + 1);
@@ -214,10 +214,10 @@ public class AgentVersionService {
 
     /** 智能体行 → 快照串（只取白名单字段；显式写出 null，否则"改回空"这一变更在 diff 里看不见）。 */
     String snapshotJson(Agent a) {
-        if (a == null) return null;
+        if (a == null){ return null; }
         JSONObject all = (JSONObject) JSON.toJSON(a);
         JSONObject o = new JSONObject();
-        for (String f : VERSION_FIELDS.keySet()) o.put(f, all.get(f));
+        for (String f : VERSION_FIELDS.keySet()){ o.put(f, all.get(f)); }
         return o.toJSONString(JSONWriter.Feature.WriteMapNullValue);
     }
 
@@ -228,14 +228,14 @@ public class AgentVersionService {
 
     /** 版本快照展示的脱敏（config 里的 httpTools 是 JSON 字符串；与实体出参同一口径）。 */
     void maskCfgHttpTools(Map<String, Object> cfg) {
-        if (cfg == null || cfg.get("httpTools") == null) return;
+        if (cfg == null || cfg.get("httpTools") == null){ return; }
         Object v = cfg.get("httpTools");
         String s = v instanceof String str ? str : JSON.toJSONString(v);
         cfg.put("httpTools", httpToolService.mask(s));
     }
 
     Map<String, Object> parseConfig(String json) {
-        if (json == null || json.isBlank()) return new LinkedHashMap<>();
+        if (json == null || json.isBlank()){ return new LinkedHashMap<>(); }
         try {
             JSONObject o = JSON.parseObject(json);
             return new LinkedHashMap<>(o);
@@ -252,7 +252,7 @@ public class AgentVersionService {
             String f = e.getKey();
             String a = AgentCodecs.norm(from == null ? null : from.get(f));
             String b = AgentCodecs.norm(to == null ? null : to.get(f));
-            if (a.equals(b)) continue;
+            if (a.equals(b)){ continue; }
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("field", f);
             c.put("label", e.getValue());

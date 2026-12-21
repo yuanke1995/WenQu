@@ -106,7 +106,7 @@ public class ReplicaCoordination {
 
     @PreDestroy
     void stop() {
-        if (replicaHeartbeat != null) replicaHeartbeat.shutdownNow();
+        if (replicaHeartbeat != null){ replicaHeartbeat.shutdownNow(); }
         try {
             releaseReplicaAlive();
             container.stop();
@@ -237,9 +237,9 @@ public class ReplicaCoordination {
         }
         container.addMessageListener((message, pattern) -> {
             JSONObject obj = parse(message);
-            if (obj == null) return;
+            if (obj == null){ return; }
             String from = obj.getString("_from");
-            if (replicaId.equals(from)) return;
+            if (replicaId.equals(from)){ return; }
             try {
                 handler.accept(obj, from);
             } catch (Exception e) {
@@ -292,7 +292,7 @@ public class ReplicaCoordination {
     public void respond(JSONObject request, Map<String, Object> payload) {
         String requestId = request.getString("_reqId");
         String replyChannel = request.getString("_replyTo");
-        if (requestId == null || replyChannel == null) return;
+        if (requestId == null || replyChannel == null){ return; }
         Map<String, Object> envelope = new LinkedHashMap<>(payload);
         envelope.put("_reqId", requestId);
         broadcast(replyChannel, envelope);
@@ -306,7 +306,7 @@ public class ReplicaCoordination {
         String channel = prefix + replicaId;
         listen(channel, (payload, from) -> {
             Wait wait = pending.get(payload.getString("_reqId"));
-            if (wait == null) return;
+            if (wait == null){ return; }
             wait.reply = payload;
             wait.latch.countDown();
         });

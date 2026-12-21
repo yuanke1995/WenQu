@@ -124,7 +124,7 @@ public class ModelReferenceScanner {
      */
     public List<Reference> referencesOf(String providerId) {
         List<Reference> refs = new ArrayList<>();
-        if (providerId == null || providerId.isBlank()) return refs;
+        if (providerId == null || providerId.isBlank()){ return refs; }
         String prefix = providerId + "/";
 
         refs.addAll(kbReferences(prefix));
@@ -145,7 +145,7 @@ public class ModelReferenceScanner {
      * 而启用中的行每次开页都扫一遍全部引用表纯属浪费。
      */
     public int countOf(String providerId, String uid) {
-        if (providerId == null || providerId.isBlank()) return 0;
+        if (providerId == null || providerId.isBlank()){ return 0; }
         int n = referencesOf(providerId).size();
         if (uid != null && !uid.isBlank()) {
             n += Math.max(sessionService.countModelOverridesOf(uid, providerId), 0);
@@ -216,7 +216,7 @@ public class ModelReferenceScanner {
         Map<String, Integer> seen = new LinkedHashMap<>();
         List<Reference> out = new ArrayList<>();
         for (Reference r : refs) {
-            if (seen.merge(r.kind(), 1, Integer::sum) <= max) out.add(r);
+            if (seen.merge(r.kind(), 1, Integer::sum) <= max){ out.add(r); }
         }
         return out;
     }
@@ -262,7 +262,7 @@ public class ModelReferenceScanner {
         String needle = jsonQuote(prefix);
         for (Workflow w : workflowMapper.selectList(new QueryWrapper<Workflow>()
                 .and(q -> q.like("dsl", needle).or().like("published_dsl", needle)))) {
-            if (out.size() >= PER_KIND_MAX) break;
+            if (out.size() >= PER_KIND_MAX){ break; }
             out.add(new Reference(KIND_WORKFLOW, "工作流节点", w.getName(), w.getId(),
                     "该工作流有节点用它，运行会失败（草稿与已发布版本都算）", true));
         }
@@ -380,7 +380,7 @@ public class ModelReferenceScanner {
         int editable = 0;
         for (Reference r : refs) {
             byKind.merge(r.kind(), 1, Integer::sum);
-            if (r.editable()) editable++;
+            if (r.editable()){ editable++; }
         }
         return new ProviderReferencesVo(
                 refs.size(),
@@ -398,9 +398,9 @@ public class ModelReferenceScanner {
 
     /** 用户显示名（username 为空时退回 uid 前 8 位，至少能认出是谁） */
     private static String displayName(User u) {
-        if (u.getUsername() != null && !u.getUsername().isBlank()) return u.getUsername();
+        if (u.getUsername() != null && !u.getUsername().isBlank()){ return u.getUsername(); }
         String uid = u.getUid();
-        if (uid == null) return "(未知用户)";
+        if (uid == null){ return "(未知用户)"; }
         return uid.length() > 8 ? uid.substring(0, 8) : uid;
     }
 
@@ -415,7 +415,7 @@ public class ModelReferenceScanner {
 
     /** JSON 文本里的一个字符串槽位（解析失败/缺失返回 null，与 KnowledgeBaseService 同口径） */
     private static String jsonStr(String json, String attr) {
-        if (json == null || json.isBlank()) return null;
+        if (json == null || json.isBlank()){ return null; }
         try {
             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(json);
             return o == null ? null : o.getString(attr);
@@ -431,7 +431,7 @@ public class ModelReferenceScanner {
 
     /** 分享令牌只展示头尾（避免把完整可用令牌抄进通知文案） */
     private static String shortToken(String token) {
-        if (token == null || token.isBlank()) return "(无)";
+        if (token == null || token.isBlank()){ return "(无)"; }
         return token.length() <= 10 ? token : token.substring(0, 4) + "…" + token.substring(token.length() - 4);
     }
 
@@ -440,7 +440,7 @@ public class ModelReferenceScanner {
      * 只说「某供应商额度不足」用户依然不知道该改哪里）。
      */
     public static String summarize(List<Reference> refs, int maxItems) {
-        if (refs == null || refs.isEmpty()) return "";
+        if (refs == null || refs.isEmpty()){ return ""; }
         Map<String, List<Reference>> grouped = new LinkedHashMap<>();
         for (Reference r : refs) {
             grouped.computeIfAbsent(r.label(), k -> new ArrayList<>()).add(r);
@@ -456,8 +456,8 @@ public class ModelReferenceScanner {
             }
             StringBuilder names = new StringBuilder();
             for (Reference r : items) {
-                if (shown >= maxItems) break;
-                if (names.length() > 0) names.append('、');
+                if (shown >= maxItems){ break; }
+                if (names.length() > 0){ names.append('、'); }
                 names.append(r.name());
                 shown++;
             }

@@ -56,9 +56,9 @@ public final class SkillViewAssembler {
     }
 
     private static Map<String, Object> statOf(String name, Map<String, Map<String, Object>> statsMap) {
-        if (statsMap == null) return Map.of();
+        if (statsMap == null){ return Map.of(); }
         Map<String, Object> st = statsMap.get(name);
-        if (st == null) st = statsMap.get(name.toLowerCase(Locale.ROOT));
+        if (st == null){ st = statsMap.get(name.toLowerCase(Locale.ROOT)); }
         return st == null ? Map.of() : st;
     }
 

@@ -38,10 +38,10 @@ public final class AgentxSkillFilter {
     /** 技能引用串列表 → 裸名集合（与只读清单、点名注入同一套剥法）。 */
     public static Set<String> names(String raw) {
         Set<String> out = new LinkedHashSet<>();
-        if (raw == null || raw.isBlank()) return out;
+        if (raw == null || raw.isBlank()){ return out; }
         for (String line : raw.split("[\r\n,，;；]+")) {
             String ref = line.trim();
-            if (ref.isEmpty()) continue;
+            if (ref.isEmpty()){ continue; }
             try {
                 out.add(SkillRef.parse(ref).filterName());
             } catch (RuntimeException e) {

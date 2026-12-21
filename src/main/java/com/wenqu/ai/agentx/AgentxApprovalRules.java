@@ -46,7 +46,7 @@ final class AgentxApprovalRules {
 
     /** 从一条会话帧的原始 JSON 里取 content（tap 拿到的是整帧文本）。取不出就是 null，调用方跳过。 */
     static Object frameContentOf(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         try {
             com.alibaba.fastjson2.JSONObject o = com.alibaba.fastjson2.JSON.parseObject(raw);
             return o == null ? null : o.get("content");

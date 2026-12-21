@@ -37,7 +37,7 @@ public class WebSearchService {
 
     /** 搜索能力是否可用（总开关 + 工具总闸 + 服务商可解析）。不检查 key——缺 key 要在调用时报得更具体 */
     public boolean enabled() {
-        if (!configService.getBoolean("tool.enabled")) return false;
+        if (!configService.getBoolean("tool.enabled")){ return false; }
         return configService.getBoolean("webSearch.enabled");
     }
 
@@ -51,7 +51,7 @@ public class WebSearchService {
      */
     public String configuredBaseUrl(String providerId) {
         String base = configService.get("webSearch.baseUrl");
-        if (base == null || base.isBlank()) return "";
+        if (base == null || base.isBlank()){ return ""; }
         if (configService.layerOf("webSearch.baseUrl") == ConfigService.Layer.USER_OVERRIDE) {
             return base;
         }
@@ -63,7 +63,7 @@ public class WebSearchService {
      * 未设置按内置 10，并夹在服务商通用上限 50 内。
      */
     private int maxResultsPerSearch(String providerId) {
-        if ("generic".equalsIgnoreCase(providerId)) return ConfigDefaults.WEB_SEARCH_MAX_RESULTS;
+        if ("generic".equalsIgnoreCase(providerId)){ return ConfigDefaults.WEB_SEARCH_MAX_RESULTS; }
         int v = configService.getInt("webSearch.maxResults", ConfigDefaults.WEB_SEARCH_MAX_RESULTS);
         return Math.max(1, Math.min(v, ConfigDefaults.WEB_SEARCH_MAX_RESULTS_LIMIT));
     }
@@ -79,7 +79,7 @@ public class WebSearchService {
      */
     public int effectiveLimit(Integer requested) {
         String providerId = configService.get("webSearch.provider");
-        if (providerId == null || providerId.isBlank()) providerId = "generic";
+        if (providerId == null || providerId.isBlank()){ providerId = "generic"; }
         return limitFor(providerId.trim(), requested);
     }
 
@@ -101,7 +101,7 @@ public class WebSearchService {
         String providerId = configService.get("webSearch.provider");
         // 个人层口径：服务商/Key/模板是个人专属键（无全局层），个人未设置一律回落平台内置 SearXNG（免费）——
         // 平台层存过的计费 Key（tavily/bocha/custom）绝不替个人买单，所以默认不是平台 def 而是 generic
-        if (providerId == null || providerId.isBlank()) providerId = "generic";
+        if (providerId == null || providerId.isBlank()){ providerId = "generic"; }
         WebSearchProvider provider = null;
         for (WebSearchProvider p : providers) {
             if (p.id().equalsIgnoreCase(providerId.trim())) {
@@ -138,12 +138,12 @@ public class WebSearchService {
             // 带异常类名：NPE 这类无消息异常裸给 message 会变成「联网搜索失败：null」，排障没方向
             throw new WebSearchException("联网搜索失败：" + e);
         }
-        if (raw == null || raw.isEmpty()) return List.of();
+        if (raw == null || raw.isEmpty()){ return List.of(); }
 
         List<WebSearchResult> out = new ArrayList<>(raw.size());
         for (WebSearchResult r : raw) {
-            if (r.url() == null || r.url().isBlank()) continue; // 无链接无法溯源
-            if (out.size() >= limit) break;
+            if (r.url() == null || r.url().isBlank()){ continue; }// 无链接无法溯源// 无链接无法溯源
+            if (out.size() >= limit){ break; }
             String snippet = r.snippet() == null || r.snippet().isBlank() ? EMPTY_SNIPPET : r.snippet().trim();
             String siteName = (r.siteName() == null || r.siteName().isBlank()) ? hostOf(r.url()) : r.siteName().trim();
             out.add(new WebSearchResult(
@@ -163,19 +163,19 @@ public class WebSearchService {
      * 解析失败时原样返回（宁可少去重，也不能把合法链接判成不可用）。
      */
     public static String normalizeUrl(String u) {
-        if (u == null || u.isBlank()) return "";
+        if (u == null || u.isBlank()){ return ""; }
         String s = u.trim();
         try {
             URI uri = URI.create(s);
             String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-            if (host.startsWith("www.")) host = host.substring(4);
+            if (host.startsWith("www.")){ host = host.substring(4); }
             String path = uri.getRawPath() == null ? "" : uri.getRawPath();
             String query = uri.getRawQuery();
             String kept = "";
             if (query != null && !query.isBlank()) {
                 StringBuilder sb = new StringBuilder();
                 for (String pair : query.split("&")) {
-                    if (pair.isBlank()) continue;
+                    if (pair.isBlank()){ continue; }
                     String name = pair.contains("=") ? pair.substring(0, pair.indexOf('=')) : pair;
                     boolean drop = false;
                     String lower = name.toLowerCase(Locale.ROOT);
@@ -185,19 +185,19 @@ public class WebSearchService {
                             break;
                         }
                     }
-                    if (drop) continue;
-                    if (sb.length() > 0) sb.append('&');
+                    if (drop){ continue; }
+                    if (sb.length() > 0){ sb.append('&'); }
                     sb.append(pair);
                 }
                 kept = sb.toString();
             }
-            while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+            while (path.endsWith("/")){ path = path.substring(0, path.length() - 1); }
             StringBuilder out = new StringBuilder();
-            if (uri.getScheme() != null) out.append(uri.getScheme().toLowerCase(Locale.ROOT)).append("://");
+            if (uri.getScheme() != null){ out.append(uri.getScheme().toLowerCase(Locale.ROOT)).append("://"); }
             out.append(host);
-            if (uri.getPort() != -1) out.append(':').append(uri.getPort());
+            if (uri.getPort() != -1){ out.append(':').append(uri.getPort()); }
             out.append(path);
-            if (!kept.isEmpty()) out.append('?').append(kept);
+            if (!kept.isEmpty()){ out.append('?').append(kept); }
             String r = out.toString();
             return r.isEmpty() ? s : r;
         } catch (Exception e) {
@@ -209,8 +209,8 @@ public class WebSearchService {
     private static String hostOf(String url) {
         try {
             String host = URI.create(url.trim()).getHost();
-            if (host == null) return url;
-            if (host.startsWith("www.")) host = host.substring(4);
+            if (host == null){ return url; }
+            if (host.startsWith("www.")){ host = host.substring(4); }
             return host;
         } catch (Exception e) {
             return url.length() > 40 ? url.substring(0, 40) : url;

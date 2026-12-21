@@ -83,7 +83,7 @@ public class SshChatTool {
             Set<String> aliases = new LinkedHashSet<>();
             for (Map<String, Object> row : executorService.list(uid)) {
                 String id = String.valueOf(row.get("id"));
-                if (!registry.online(id)) continue;
+                if (!registry.online(id)){ continue; }
                 online.add(id);
                 aliases.addAll(aliasesOf(id));
             }
@@ -136,18 +136,18 @@ public class SshChatTool {
         boolean anyOnline = false;
         for (Map<String, Object> row : executorService.list(uid)) {
             String id = String.valueOf(row.get("id"));
-            if (!registry.online(id)) continue;
+            if (!registry.online(id)){ continue; }
             anyOnline = true;
             Map<String, Object> device = new LinkedHashMap<>();
             device.put("executorId", id);
-            if (row.get("name") != null) device.put("name", row.get("name"));
+            if (row.get("name") != null){ device.put("name", row.get("name")); }
             try {
                 ExecutorRegistry.Result r = registry.call(id, "sshAliases", Map.of(), ALIAS_LOOKUP_TIMEOUT_MS);
                 if (r.ok() && r.data() != null) {
                     List<String> names = new ArrayList<>();
                     if (r.data().get("aliases") instanceof Collection<?> list) {
                         for (Object o : list) {
-                            if (o != null) names.add(String.valueOf(o));
+                            if (o != null){ names.add(String.valueOf(o)); }
                         }
                     }
                     merged.addAll(names);
@@ -181,8 +181,8 @@ public class SshChatTool {
     private String pickExecutor(String uid, String alias) {
         for (Map<String, Object> row : executorService.list(uid)) {
             String id = String.valueOf(row.get("id"));
-            if (!registry.online(id)) continue;
-            if (aliasesOf(id).stream().anyMatch(alias::equalsIgnoreCase)) return id;
+            if (!registry.online(id)){ continue; }
+            if (aliasesOf(id).stream().anyMatch(alias::equalsIgnoreCase)){ return id; }
         }
         return null;
     }
@@ -193,7 +193,7 @@ public class SshChatTool {
             ExecutorRegistry.Result r = registry.call(deviceId, "sshAliases", Map.of(), ALIAS_LOOKUP_TIMEOUT_MS);
             if (r.ok() && r.data() != null && r.data().get("aliases") instanceof Collection<?> list) {
                 for (Object o : list) {
-                    if (o != null) out.add(String.valueOf(o));
+                    if (o != null){ out.add(String.valueOf(o)); }
                 }
             }
         } catch (Exception e) {
@@ -209,7 +209,7 @@ public class SshChatTool {
     private static String resolveUid(ToolContext toolContext) {
         if (toolContext != null && toolContext.getContext() != null) {
             Object v = toolContext.getContext().get(PresentArtifactTool.CTX_USER_ID);
-            if (v != null && !String.valueOf(v).isBlank()) return String.valueOf(v);
+            if (v != null && !String.valueOf(v).isBlank()){ return String.valueOf(v); }
         }
         return RequestUser.uid();
     }

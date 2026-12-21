@@ -102,7 +102,7 @@ public class BrowserTools {
             return dispatch(ctx, "browser_snapshot", Map.of());
         }
         Map<String, Object> args = new LinkedHashMap<>();
-        if (instruction != null && !instruction.isBlank()) args.put("instruction", instruction.trim());
+        if (instruction != null && !instruction.isBlank()){ args.put("instruction", instruction.trim()); }
         return dispatch(ctx, "browser_observe", args);
     }
 
@@ -118,7 +118,7 @@ public class BrowserTools {
         if (mode(ctx) == BrowserModeResolver.Mode.CLOUD) {
             // 云端只有 browser_evaluate：把 selector 折成取值函数；只有 instruction 时如实说明限制。
             String fn = function != null && !function.isBlank() ? function : null;
-            if (fn == null && selector != null && !selector.isBlank()) fn = extractFn(selector.trim());
+            if (fn == null && selector != null && !selector.isBlank()){ fn = extractFn(selector.trim()); }
             if (fn == null) {
                 return "云端浏览器按结构抽取需要 selector 或 function。"
                         + "按自然语言 instruction 自动抽取需要本机执行器 + stagehand 引擎。";
@@ -127,10 +127,10 @@ public class BrowserTools {
         }
         // 本机：交给执行器（stagehand 引擎或 browser_evaluate 兜底，见 wenqu-agent.mjs 的 extractOp）。
         Map<String, Object> args = new LinkedHashMap<>();
-        if (instruction != null && !instruction.isBlank()) args.put("instruction", instruction.trim());
-        if (selector != null && !selector.isBlank()) args.put("selector", selector.trim());
-        if (function != null && !function.isBlank()) args.put("function", function);
-        if (schema != null && !schema.isBlank()) args.put("schema", schema);
+        if (instruction != null && !instruction.isBlank()){ args.put("instruction", instruction.trim()); }
+        if (selector != null && !selector.isBlank()){ args.put("selector", selector.trim()); }
+        if (function != null && !function.isBlank()){ args.put("function", function); }
+        if (schema != null && !schema.isBlank()){ args.put("schema", schema); }
         return dispatch(ctx, "browser_extract", args);
     }
 
@@ -143,8 +143,8 @@ public class BrowserTools {
             ToolContext ctx) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("action", action == null ? "" : action.trim());
-        if (index != null) args.put("index", index);
-        if (url != null && !url.isBlank()) args.put("url", url.trim());
+        if (index != null){ args.put("index", index); }
+        if (url != null && !url.isBlank()){ args.put("url", url.trim()); }
         // browser_tabs 是 @playwright/mcp 的真工具，本机与云端同名，直接透传。
         return dispatch(ctx, "browser_tabs", args);
     }
@@ -200,21 +200,21 @@ public class BrowserTools {
 
     private void recordSnapshot(String uid, String sid, String tool, Map<String, Object> args,
                                 String output, String runtime) {
-        if (sid == null || sid.isBlank()) return;
+        if (sid == null || sid.isBlank()){ return; }
         // 离线失败不产生页面，不记快照
-        if ("offline".equals(runtime)) return;
+        if ("offline".equals(runtime)){ return; }
         // 只在读页面的工具后记快照：click/type 的结果也是快照文本，但避免一条交互产生两条重复镜像
-        if (!"browser_navigate".equals(tool) && !"browser_snapshot".equals(tool)) return;
+        if (!"browser_navigate".equals(tool) && !"browser_snapshot".equals(tool)){ return; }
         String url = "browser_navigate".equals(tool) ? str(args.get("url")) : "";
         snapshots.record(uid, sid, url, titleOf(output), output, runtime);
     }
 
     private static String titleOf(String text) {
-        if (text == null) return "";
+        if (text == null){ return ""; }
         for (String line : text.split("\\r?\\n")) {
             String s = line.trim();
-            if (s.toLowerCase().startsWith("# ")) return s.substring(2).trim();
-            if (s.toLowerCase().startsWith("title:")) return s.substring(6).trim();
+            if (s.toLowerCase().startsWith("# ")){ return s.substring(2).trim(); }
+            if (s.toLowerCase().startsWith("title:")){ return s.substring(6).trim(); }
         }
         return "";
     }

@@ -98,11 +98,11 @@ public class KbRetrievalParamService {
      * 或本轮已有显式覆盖（评估/调用方指定，优先级更高）。
      */
     public RerankConf rerankConfFor(Collection<String> kbIds, Collection<String> hitKbIds) {
-        if (hitKbIds == null || hitKbIds.isEmpty()) return null;
-        if (configService.currentOverrides().containsKey(KbParamCodec.RERANK_MODEL)) return null;
+        if (hitKbIds == null || hitKbIds.isEmpty()){ return null; }
+        if (configService.currentOverrides().containsKey(KbParamCodec.RERANK_MODEL)){ return null; }
         Set<String> hit = new LinkedHashSet<>(hitKbIds);
         for (KnowledgeBase kb : scope(kbIds)) {
-            if (!hit.contains(kb.getId())) continue;
+            if (!hit.contains(kb.getId())){ continue; }
             Map<String, String> p = KbParamCodec.parse(kb.getQueryParams());
             String ref = p.get(KbParamCodec.RERANK_MODEL);
             if (ref != null && !ref.isBlank()) {
@@ -130,18 +130,18 @@ public class KbRetrievalParamService {
      * rerank.model 覆盖，如评估扫参/工作流重放）。覆盖装/卸口径同 {@link #withRerankModel}。
      */
     public <T> T withRerankConf(RerankConf conf, Supplier<T> call) {
-        if (conf == null) return call.get();
+        if (conf == null){ return call.get(); }
         Map<String, String> ov = new LinkedHashMap<>();
         ov.put(KbParamCodec.RERANK_MODEL, conf.ref());
-        if (conf.minHits() != null) ov.put(KbParamCodec.RERANK_MIN_HITS, String.valueOf(conf.minHits()));
-        if (conf.maxHits() != null) ov.put(KbParamCodec.RERANK_MAX_HITS, String.valueOf(conf.maxHits()));
+        if (conf.minHits() != null){ ov.put(KbParamCodec.RERANK_MIN_HITS, String.valueOf(conf.minHits())); }
+        if (conf.maxHits() != null){ ov.put(KbParamCodec.RERANK_MAX_HITS, String.valueOf(conf.maxHits())); }
         Map<String, String> prev = configService.currentOverrides();
         configService.putOverrides(ov);
         try {
             return call.get();
         } finally {
             configService.clearOverride();
-            if (!prev.isEmpty()) configService.putOverrides(prev);
+            if (!prev.isEmpty()){ configService.putOverrides(prev); }
         }
     }
 
@@ -182,10 +182,10 @@ public class KbRetrievalParamService {
     private Integer hitCount(Map<String, String> kbParams, String key, int max) {
         Map<String, String> explicit = configService.currentOverrides();
         String raw = explicit.containsKey(key) ? explicit.get(key) : kbParams.get(key);
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         try {
             int v = Integer.parseInt(raw.trim());
-            if (v < 2 || v > max) return null;
+            if (v < 2 || v > max){ return null; }
             return v;
         } catch (NumberFormatException e) {
             return null;
@@ -205,7 +205,7 @@ public class KbRetrievalParamService {
         Map<String, String> explicit = configService.currentOverrides();
         String raw = explicit.containsKey(key) ? explicit.get(key) : kbParams.get(key);
         Double v = parseDouble(raw);
-        if (v == null || v < min || v > max) return def;
+        if (v == null || v < min || v > max){ return def; }
         return (int) Math.rint(v);
     }
 
@@ -214,14 +214,14 @@ public class KbRetrievalParamService {
         Map<String, String> explicit = configService.currentOverrides();
         String raw = explicit.containsKey(KbParamCodec.LOW_CONFIDENCE_POLICY)
                 ? explicit.get(KbParamCodec.LOW_CONFIDENCE_POLICY) : kbParams.get(KbParamCodec.LOW_CONFIDENCE_POLICY);
-        if (raw == null) return ConfigDefaults.RETRIEVAL_LOW_CONFIDENCE_POLICY;
+        if (raw == null){ return ConfigDefaults.RETRIEVAL_LOW_CONFIDENCE_POLICY; }
         String v = raw.trim();
         return "top1".equalsIgnoreCase(v) || "off".equalsIgnoreCase(v)
                 ? v.toLowerCase() : ConfigDefaults.RETRIEVAL_LOW_CONFIDENCE_POLICY;
     }
 
     private static Double parseDouble(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+        if (raw == null || raw.isBlank()){ return null; }
         try {
             return Double.parseDouble(raw.trim());
         } catch (NumberFormatException e) {
@@ -235,12 +235,12 @@ public class KbRetrievalParamService {
 
     /** 本轮涉及的库：kbIds 非空按给定顺序（智能体绑定顺序），为空取全部未删除库（默认库优先） */
     private List<KnowledgeBase> scope(Collection<String> kbIds) {
-        if (kbIds == null || kbIds.isEmpty()) return knowledgeBaseService.list();
+        if (kbIds == null || kbIds.isEmpty()){ return knowledgeBaseService.list(); }
         List<KnowledgeBase> out = new ArrayList<>(kbIds.size());
         for (String id : kbIds) {
-            if (id == null || id.isBlank()) continue;
+            if (id == null || id.isBlank()){ continue; }
             KnowledgeBase kb = knowledgeBaseService.get(id);
-            if (kb != null) out.add(kb);
+            if (kb != null){ out.add(kb); }
         }
         return out;
     }

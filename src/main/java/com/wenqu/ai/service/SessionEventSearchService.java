@@ -100,7 +100,7 @@ public class SessionEventSearchService {
     public Map<String, Object> read(String uid, String sessionId, String turnId, Integer limit) {
         requireUid(uid);
         Session s = ownedSession(uid, sessionId);
-        if (s == null) return null;
+        if (s == null){ return null; }
         int n = limit == null ? 100 : Math.max(1, Math.min(500, limit));
         List<SessionEvent> rows = (turnId != null && !turnId.isBlank())
                 ? eventService.listByTurn(sessionId, uid, turnId, n)
@@ -134,10 +134,10 @@ public class SessionEventSearchService {
      */
     public String trace(String uid, String sessionId, String turnId) {
         requireUid(uid);
-        if (sessionId == null || sessionId.isBlank()) return "缺少会话 id。";
+        if (sessionId == null || sessionId.isBlank()){ return "缺少会话 id。"; }
         Session s = ownedSession(uid, sessionId);
-        if (s == null) return "找不到这个会话（不存在，或不属于你）。";
-        if (turnId == null || turnId.isBlank()) return "缺少轮次 id（先用 session_event_read 或 session_search 拿到 turnId）。";
+        if (s == null){ return "找不到这个会话（不存在，或不属于你）。"; }
+        if (turnId == null || turnId.isBlank()){ return "缺少轮次 id（先用 session_event_read 或 session_search 拿到 turnId）。"; }
         List<SessionEvent> rows = eventService.listByTurn(sessionId, uid, turnId, 500);
         if (rows.isEmpty()) {
             return "这一轮没有可回放的过程事件（可能是旧数据，或该轮没触发任何结构性事件）。";
@@ -164,7 +164,7 @@ public class SessionEventSearchService {
     static String toolLine(String payload) {
         try {
             JSONObject o = JSON.parseObject(payload);
-            if (o == null) return abbreviate(payload, TRACE_PAYLOAD_CHARS);
+            if (o == null){ return abbreviate(payload, TRACE_PAYLOAD_CHARS); }
             StringBuilder sb = new StringBuilder();
             String label = o.getString("label");
             String name = o.getString("name");
@@ -173,15 +173,15 @@ public class SessionEventSearchService {
                 sb.append('(').append(name).append(')');
             }
             String status = o.getString("status");
-            if (status != null) sb.append(" · ").append(status);
+            if (status != null){ sb.append(" · ").append(status); }
             Object elapsed = o.get("elapsedMs");
-            if (elapsed != null) sb.append(" · ").append(elapsed).append("ms");
+            if (elapsed != null){ sb.append(" · ").append(elapsed).append("ms"); }
             String args = o.getString("args");
-            if (args != null && !args.isBlank()) sb.append(" · 入参=").append(abbreviate(args, 160));
+            if (args != null && !args.isBlank()){ sb.append(" · 入参=").append(abbreviate(args, 160)); }
             String result = o.getString("result");
-            if (result != null && !result.isBlank()) sb.append(" · 结果=").append(abbreviate(result, 200));
+            if (result != null && !result.isBlank()){ sb.append(" · 结果=").append(abbreviate(result, 200)); }
             String error = o.getString("error");
-            if (error != null && !error.isBlank()) sb.append(" · 错误=").append(abbreviate(error, 200));
+            if (error != null && !error.isBlank()){ sb.append(" · 错误=").append(abbreviate(error, 200)); }
             return sb.toString();
         } catch (Exception ignore) {
             return abbreviate(payload, TRACE_PAYLOAD_CHARS);
@@ -190,21 +190,21 @@ public class SessionEventSearchService {
 
     /** 只认「属于当前用户、非临时」的真实会话；否则 null（不泄露存在性）。 */
     private Session ownedSession(String uid, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         Session s = sessionMapper.selectById(sessionId);
-        if (s == null || !uid.equals(s.getUserId()) || "temp".equals(s.getKind()) || "team".equals(s.getKind())) return null;
+        if (s == null || !uid.equals(s.getUserId()) || "temp".equals(s.getKind()) || "team".equals(s.getKind())){ return null; }
         return s;
     }
 
     private static void requireUid(String uid) {
-        if (uid == null || uid.isBlank()) throw new IllegalArgumentException("需要用户上下文");
+        if (uid == null || uid.isBlank()){ throw new IllegalArgumentException("需要用户上下文"); }
     }
 
     /** 命中词附近摘一段（与 ConversationSearchService 同口径，避免只显示开头看不到命中处）。 */
     static String excerpt(String text, String keyword) {
-        if (text == null) return "";
+        if (text == null){ return ""; }
         String flat = text.replaceAll("\\s+", " ").trim();
-        if (flat.length() <= SNIPPET_CHARS) return flat;
+        if (flat.length() <= SNIPPET_CHARS){ return flat; }
         int idx = keyword == null || keyword.isBlank() ? -1 : flat.toLowerCase().indexOf(keyword.toLowerCase());
         int from = idx < 0 ? 0 : Math.max(0, idx - SNIPPET_CHARS / 3);
         int to = Math.min(flat.length(), from + SNIPPET_CHARS);
@@ -212,7 +212,7 @@ public class SessionEventSearchService {
     }
 
     private static String abbreviate(String text, int max) {
-        if (text == null) return "";
+        if (text == null){ return ""; }
         String flat = text.replaceAll("\\s+", " ").trim();
         return flat.length() <= max ? flat : flat.substring(0, max) + "…";
     }

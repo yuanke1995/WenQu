@@ -206,9 +206,9 @@ public class HitlDecisionService {
     public boolean recordFrameworkPending(String id, String sessionId, String userId, String turnId,
                                           String toolName, String requestArgs,
                                           String parentSessionId, String parentTurnId, String reason) {
-        if (id == null || id.isBlank()) return false;
+        if (id == null || id.isBlank()){ return false; }
         try {
-            if (toolApprovalMapper.selectById(id) != null) return false;
+            if (toolApprovalMapper.selectById(id) != null){ return false; }
             ToolApproval rec = new ToolApproval();
             rec.setId(id);
             rec.setSessionId(sessionId);
@@ -222,7 +222,7 @@ public class HitlDecisionService {
             // 与血缘字段一起截掉。列本身已是 TEXT，这里给计划一张更宽的额度，其余审批仍按 2000。
             int argCap = "planApproval".equals(toolName) ? 16000 : 2000;
             String stored = requestArgs == null ? "" : requestArgs;
-            if (stored.length() > argCap) stored = stored.substring(0, argCap);
+            if (stored.length() > argCap){ stored = stored.substring(0, argCap); }
             // 先截 args 再包外壳：从中间截断 JSON 会让恢复侧的解析直接失败
             if (reason != null && !reason.isBlank()) {
                 JSONObject wrapped = new JSONObject();
@@ -252,7 +252,7 @@ public class HitlDecisionService {
      */
     static String[] splitApprovalRequestArgs(String stored) {
         String args = stored == null ? "" : stored;
-        if (!args.stripLeading().startsWith("{")) return new String[]{args, ""};
+        if (!args.stripLeading().startsWith("{")){ return new String[]{args, ""}; }
         try {
             JSONObject obj = JSON.parseObject(args);
             if (obj != null && obj.containsKey("approvalReason")) {
@@ -268,7 +268,7 @@ public class HitlDecisionService {
 
     /** 按 ID 取那条待办记录（框架恢复路径要用：归属会话/用户/轮次都只在这张表里）。不存在返回 null。 */
     public com.wenqu.ai.model.ToolApproval findApproval(String id) {
-        if (id == null || id.isBlank()) return null;
+        if (id == null || id.isBlank()){ return null; }
         try {
             return toolApprovalMapper.selectById(id);
         } catch (Exception e) {
@@ -296,7 +296,7 @@ public class HitlDecisionService {
                             .orderByAsc(ToolApproval::getCreatedAt)
                             .orderByAsc(ToolApproval::getId));
             for (int i = 0; i < rows.size(); i++) {
-                if (planApprovalId.equals(rows.get(i).getId())) return i + 1;
+                if (planApprovalId.equals(rows.get(i).getId())){ return i + 1; }
             }
         } catch (Exception e) {
             log.debug("[PLAN] 统计计划版本失败: {}", e.getMessage());
@@ -308,9 +308,9 @@ public class HitlDecisionService {
     public void resolveFrameworkPending(String id, String status, String uid, String answer) {
         try {
             ToolApproval rec = id == null ? null : toolApprovalMapper.selectById(id);
-            if (rec == null || uid != null && !uid.equals(rec.getUserId())) return;
+            if (rec == null || uid != null && !uid.equals(rec.getUserId())){ return; }
             rec.setStatus(status);
-            if (answer != null && !answer.isBlank()) rec.setAnswer(answer);
+            if (answer != null && !answer.isBlank()){ rec.setAnswer(answer); }
             rec.setResolvedAt(java.time.LocalDateTime.now());
             toolApprovalMapper.updateById(rec);
         } catch (Exception e) {
@@ -321,13 +321,13 @@ public class HitlDecisionService {
     /** 这条待办是否属于框架引擎且仍在等（恢复端点据此标 live，避免「卡片取回却没人能答」）。 */
     public java.util.Set<String> pendingIdsOf(String sessionId, String uid) {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        if (sessionId == null) return out;
+        if (sessionId == null){ return out; }
         try {
             for (ToolApproval rec : toolApprovalMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ToolApproval>()
                     .eq(ToolApproval::getSessionId, sessionId)
                     .eq(ToolApproval::getUserId, uid)
                     .eq(ToolApproval::getStatus, "PENDING"))) {
-                if (rec.getId() != null) out.add(rec.getId());
+                if (rec.getId() != null){ out.add(rec.getId()); }
             }
         } catch (Exception e) {
             log.debug("[AGENTX] 列待办失败（按空集处理）: {}", e.getMessage());
@@ -343,7 +343,7 @@ public class HitlDecisionService {
     public List<ToolApproval> pendingSameToolUnderRoot(String rootSessionId, String toolName,
                                                        String uid, String excludeId) {
         if (rootSessionId == null || rootSessionId.isBlank()
-                || toolName == null || toolName.isBlank()) return List.of();
+                || toolName == null || toolName.isBlank()) { return List.of(); }
         try {
             return toolApprovalMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ToolApproval>()
                     .eq(ToolApproval::getStatus, "PENDING")
@@ -418,7 +418,7 @@ public class HitlDecisionService {
      * @param endReason {@code STOPPED}=用户叫停，{@code INTERRUPTED}=无观众宽限到点中止（审计要分得开这两种）
      */
     public void terminateSessionWaits(String sessionId, String endReason) {
-        if (sessionId == null) return;
+        if (sessionId == null){ return; }
         markSessionWaitsTerminal(sessionId, endReason);
         releaseSessionWaits(sessionId, endReason);
     }
@@ -444,16 +444,16 @@ public class HitlDecisionService {
     private void markSessionWaitsTerminal(String sessionId, String endReason) {
         int written = 0;
         for (var e : pendingApprovals.entrySet()) {
-            if (!sessionId.equals(e.getValue().sessionId())) continue;
-            if (markApprovalResolved(e.getKey(), endReason, e.getValue().userId())) written++;
+            if (!sessionId.equals(e.getValue().sessionId())){ continue; }
+            if (markApprovalResolved(e.getKey(), endReason, e.getValue().userId())){ written++; }
         }
         for (var e : pendingAsks.entrySet()) {
-            if (!sessionId.equals(e.getValue().sessionId())) continue;
-            if (markAskResolved(e.getKey(), endReason, null, e.getValue().userId())) written++;
+            if (!sessionId.equals(e.getValue().sessionId())){ continue; }
+            if (markAskResolved(e.getKey(), endReason, null, e.getValue().userId())){ written++; }
         }
         for (var e : pendingPlans.entrySet()) {
-            if (!sessionId.equals(e.getValue().sessionId())) continue;
-            if (markApprovalResolved(e.getKey(), endReason, e.getValue().userId())) written++;
+            if (!sessionId.equals(e.getValue().sessionId())){ continue; }
+            if (markApprovalResolved(e.getKey(), endReason, e.getValue().userId())){ written++; }
         }
         if (written > 0) {
             log.info("[HITL] 人在回路卡片随本轮收尾落终态: session={} status={} 共 {} 条", sessionId, endReason, written);
@@ -489,10 +489,10 @@ public class HitlDecisionService {
      * 用于用户点开 tool.approval 通知后，在会话内重建审批卡——刷新丢失的 SSE 卡据此补回。
      */
     public ToolApproval getApproval(String approvalId, String uid) {
-        if (approvalId == null || approvalId.isBlank()) return null;
+        if (approvalId == null || approvalId.isBlank()){ return null; }
         try {
             ToolApproval rec = toolApprovalMapper.selectById(approvalId);
-            if (rec == null || rec.getUserId() == null || !rec.getUserId().equals(uid)) return null;
+            if (rec == null || rec.getUserId() == null || !rec.getUserId().equals(uid)){ return null; }
             return rec;
         } catch (Exception e) {
             log.warn("[TOOL] 恢复审批查询失败 approvalId={}: {}", approvalId, e.getMessage());
@@ -503,7 +503,7 @@ public class HitlDecisionService {
     /** 同 {@link #getApproval} 的对外视图（深链恢复端点用，不把实体交给 Controller）。 */
     public HitlApprovalRecordVo getApprovalView(String approvalId, String uid) {
         ToolApproval rec = getApproval(approvalId, uid);
-        if (rec == null) return null;
+        if (rec == null){ return null; }
         return new HitlApprovalRecordVo(rec.getId(), rec.getSessionId(), rec.getUserId(), rec.getTurnId(),
                 rec.getParentSessionId(), rec.getParentTurnId(), rec.getToolName(), rec.getStatus(),
                 rec.getRequestArgs(), rec.getAnswer(), rec.getCreatedAt(), rec.getResolvedAt());
@@ -514,7 +514,7 @@ public class HitlDecisionService {
      * 内存态丢失（进程重启/已超时）时仍可更新 DB 审计记录（幂等），但无法唤醒已死的工具线程。
      */
     public boolean resolveApproval(String approvalId, boolean approved, String uid) {
-        if (approvalId == null || approvalId.isBlank()) return false;
+        if (approvalId == null || approvalId.isBlank()){ return false; }
         String status = approved ? "APPROVED" : "REJECTED";
         boolean dbOk = markApprovalResolved(approvalId, status, uid);
         PendingApproval p = pendingApprovals.get(approvalId);
@@ -533,12 +533,12 @@ public class HitlDecisionService {
     public boolean markApprovalResolved(String approvalId, String status, String uid) {
         try {
             ToolApproval rec = toolApprovalMapper.selectById(approvalId);
-            if (rec == null) return false;
+            if (rec == null){ return false; }
             if (uid != null && !uid.equals(rec.getUserId())) {
                 log.warn("[TOOL] 审批人非本轮用户（DB），拒绝: approvalId={} by={}", approvalId, uid);
                 return false;
             }
-            if (!"PENDING".equals(rec.getStatus())) return false; // 已裁决，幂等
+            if (!"PENDING".equals(rec.getStatus())){ return false; }// 已裁决，幂等// 已裁决，幂等
             toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
                     .eq(ToolApproval::getId, approvalId)
                     .set(ToolApproval::getStatus, status)
@@ -561,7 +561,7 @@ public class HitlDecisionService {
      */
     public List<HitlToolApprovalVo> listPendingApprovals(String sessionId, String uid) {
         List<HitlToolApprovalVo> out = new ArrayList<>();
-        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) return out;
+        if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()){ return out; }
         long window = approvalTimeoutMs();
         try {
             List<ToolApproval> rows = toolApprovalMapper.selectList(
@@ -578,7 +578,7 @@ public class HitlDecisionService {
                         : rec.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
                 // 审批窗口只有 120s（比提问/计划短得多）：过期就别再重建一张点了没反应的卡
                 long remaining = createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window;
-                if (remaining <= 0) continue;
+                if (remaining <= 0){ continue; }
                 // request_args 可能是「args + 为什么问」的包装（见 recordFrameworkPending），
                 // 两种形状都认：旧记录是裸 args，恢复出来的卡与实时卡同文案
                 String[] parts = splitApprovalRequestArgs(rec.getRequestArgs());
@@ -603,7 +603,7 @@ public class HitlDecisionService {
                         remaining,
                         createdMs,
                         pendingApprovals.containsKey(rec.getId())));
-                if (out.size() >= 5) break;   // 一步只挂一张卡，5 条纯属防御
+                if (out.size() >= 5){ break; }// 一步只挂一张卡，5 条纯属防御// 一步只挂一张卡，5 条纯属防御
             }
         } catch (Exception e) {
             log.warn("[TOOL] 待批准审批查询失败 session={}: {}", sessionId, e.getMessage());
@@ -617,7 +617,7 @@ public class HitlDecisionService {
      * 三类卡窗口不同，按工具名分别取。
      */
     public long pendingInteractionRemainingMs(String sessionId, String uid) {
-        if (sessionId == null || sessionId.isBlank()) return 0L;
+        if (sessionId == null || sessionId.isBlank()){ return 0L; }
         long now = System.currentTimeMillis();
         long max = 0L;
         try {
@@ -625,7 +625,7 @@ public class HitlDecisionService {
                     new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ToolApproval>()
                             .eq(ToolApproval::getSessionId, sessionId)
                             .eq(ToolApproval::getStatus, "PENDING");
-            if (uid != null && !uid.isBlank()) q.eq(ToolApproval::getUserId, uid);
+            if (uid != null && !uid.isBlank()){ q.eq(ToolApproval::getUserId, uid); }
             for (ToolApproval rec : toolApprovalMapper.selectList(q)) {
                 long window = switch (rec.getToolName() == null ? "" : rec.getToolName()) {
                     case "askUser" -> askTimeoutMs();
@@ -635,7 +635,7 @@ public class HitlDecisionService {
                 long created = rec.getCreatedAt() == null ? 0L
                         : rec.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
                 long remain = created > 0 ? Math.max(0L, created + window - now) : window;
-                if (remain > max) max = remain;
+                if (remain > max){ max = remain; }
             }
         } catch (Exception e) {
             log.warn("[TOOL] 查询会话待交互剩余预算失败 session={}: {}", sessionId, e.getMessage());
@@ -696,16 +696,16 @@ public class HitlDecisionService {
      * 非本人/已收尾，或唤醒句柄已随进程重启消失），调用方据此提示用户。
      */
     public boolean resolveAsk(String askId, List<String> answers, String uid) {
-        if (askId == null || askId.isBlank()) return false;
+        if (askId == null || askId.isBlank()){ return false; }
         ToolApproval rec = toolApprovalMapper.selectById(askId);
-        if (rec == null || !"askUser".equals(rec.getToolName())) return false;
+        if (rec == null || !"askUser".equals(rec.getToolName())){ return false; }
         if (uid == null || !uid.equals(rec.getUserId())) {
             log.warn("[ASK] 答题人非本轮用户，拒绝: askId={} by={}", askId, uid);
             return false;
         }
-        if (!"PENDING".equals(rec.getStatus())) return false; // 已处理，幂等
+        if (!"PENDING".equals(rec.getStatus())){ return false; }// 已处理，幂等// 已处理，幂等
         List<QItem> qs = parseQuestions(rec.getRequestArgs());
-        if (qs.isEmpty()) return false;
+        if (qs.isEmpty()){ return false; }
         List<String> norm = answers == null ? List.of() : answers;
         PendingAsk p = pendingAsks.get(askId);
         if (p == null) {
@@ -728,24 +728,24 @@ public class HitlDecisionService {
      * ——与超时同一语义的提前触发，都不替用户选答案。审计记 TIMEOUT + 空答案（用户确实做了「跳过」动作）。
      */
     public boolean resolveAskIgnore(String askId, String uid) {
-        if (askId == null || askId.isBlank()) return false;
+        if (askId == null || askId.isBlank()){ return false; }
         // 问题列表从落库 args 还原（DB 是权威源：内存 future 只负责唤醒）
         ToolApproval rec = toolApprovalMapper.selectById(askId);
-        if (rec == null || !"askUser".equals(rec.getToolName())) return false;
+        if (rec == null || !"askUser".equals(rec.getToolName())){ return false; }
         if (uid == null || !uid.equals(rec.getUserId())) {
             log.warn("[ASK] 忽略人非本轮用户，拒绝: askId={} by={}", askId, uid);
             return false;
         }
-        if (!"PENDING".equals(rec.getStatus())) return false; // 已处理，幂等
+        if (!"PENDING".equals(rec.getStatus())){ return false; }// 已处理，幂等// 已处理，幂等
         List<QItem> qs = parseQuestions(rec.getRequestArgs());
-        if (qs.isEmpty()) return false;
+        if (qs.isEmpty()){ return false; }
         PendingAsk p = pendingAsks.get(askId);
         if (p == null) {
             markAskResolved(askId, "TIMEOUT", null, uid);
             log.info("[ASK] 唤醒句柄已不在，忽略动作无处生效: askId={} session={}", askId, rec.getSessionId());
             return false;
         }
-        if (uid == null || !uid.equals(p.userId())) return false;
+        if (uid == null || !uid.equals(p.userId())){ return false; }
         String combined = buildCombinedAnswer(askId, uid, qs, null, "IGNORE");
         return p.future().complete(combined);
     }
@@ -758,7 +758,7 @@ public class HitlDecisionService {
      * 倒计时以 DB 的 {@code createdAt} + 当前窗口换算，与后端阻塞超时同源。
      */
     public List<HitlAskCardVo> listPendingAsks(String sessionId, String uid) {
-        if (uid == null || uid.isBlank()) return new ArrayList<>();
+        if (uid == null || uid.isBlank()){ return new ArrayList<>(); }
         return queryPendingAsks(sessionId, uid);
     }
 
@@ -777,7 +777,7 @@ public class HitlDecisionService {
     /** uid 传 null = 只按会话查（游客侧用），非 null = 叠加归属比对（登录侧用） */
     private List<HitlAskCardVo> queryPendingAsks(String sessionId, String uid) {
         List<HitlAskCardVo> out = new ArrayList<>();
-        if (sessionId == null || sessionId.isBlank()) return out;
+        if (sessionId == null || sessionId.isBlank()){ return out; }
         long window = askTimeoutMs();
         try {
             LambdaQueryWrapper<ToolApproval> q = new LambdaQueryWrapper<ToolApproval>()
@@ -792,7 +792,7 @@ public class HitlDecisionService {
             List<ToolApproval> rows = toolApprovalMapper.selectList(q);
             for (ToolApproval rec : rows) {
                 List<QItem> qs = parseQuestions(rec.getRequestArgs());
-                if (qs.isEmpty()) continue;
+                if (qs.isEmpty()){ continue; }
                 boolean continued = "CONTINUED".equals(rec.getStatus());
                 long createdMs = rec.getCreatedAt() == null ? 0L
                         : rec.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -811,7 +811,7 @@ public class HitlDecisionService {
                         continued,
                         // CONTINUED 卡答了照样有人接：答案作为一条用户消息 steer 进会话，不依赖那次工具调用的句柄
                         continued || pendingAsks.containsKey(rec.getId())));
-                if (out.size() >= 10) break; // 一卡最多 6 问、一轮最多 3 卡，10 条封顶纯属防御
+                if (out.size() >= 10){ break; }// 一卡最多 6 问、一轮最多 3 卡，10 条封顶纯属防御// 一卡最多 6 问、一轮最多 3 卡，10 条封顶纯属防御
             }
         } catch (Exception e) {
             log.warn("[ASK] 待答提问查询失败 session={}: {}", sessionId, e.getMessage());
@@ -823,12 +823,12 @@ public class HitlDecisionService {
     public boolean markAskResolved(String askId, String status, String answer, String uid) {
         try {
             ToolApproval rec = toolApprovalMapper.selectById(askId);
-            if (rec == null) return false;
+            if (rec == null){ return false; }
             if (uid != null && !uid.equals(rec.getUserId())) {
                 log.warn("[ASK] 答题人非本轮用户（DB），拒绝: askId={} by={}", askId, uid);
                 return false;
             }
-            if (!"PENDING".equals(rec.getStatus())) return false; // 已处理，幂等
+            if (!"PENDING".equals(rec.getStatus())){ return false; }// 已处理，幂等// 已处理，幂等
             toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
                     .eq(ToolApproval::getId, askId)
                     .set(ToolApproval::getStatus, status)
@@ -922,7 +922,7 @@ public class HitlDecisionService {
         String answerJson = JSON.toJSONString(finalAnswers);
         String status = "APPROVED".equals(mode) ? "APPROVED" : "TIMEOUT";
         markAskResolved(askId, status, answerJson, uid);
-        if (qs.size() == 1) return finalAnswers.get(0);
+        if (qs.size() == 1){ return finalAnswers.get(0); }
         return answerJson;
     }
 
@@ -932,14 +932,14 @@ public class HitlDecisionService {
         List<QItem> out = new ArrayList<>();
         try {
             JSONObject args = JSON.parseObject(argsJson);
-            if (args == null) return out;
+            if (args == null){ return out; }
             JSONArray arr = args.getJSONArray("questions");
-            if (arr == null) return out;
+            if (arr == null){ return out; }
             for (int i = 0; i < arr.size(); i++) {
                 JSONObject o = arr.getJSONObject(i);
-                if (o == null) continue;
+                if (o == null){ continue; }
                 String q = o.getString("question");
-                if (q == null || q.isEmpty()) continue;
+                if (q == null || q.isEmpty()){ continue; }
                 JSONArray opts = o.getJSONArray("options");
                 List<String> os = opts == null ? List.of() : opts.toJavaList(String.class);
                 out.add(new QItem(o.getString("topic") == null ? "" : o.getString("topic"),
@@ -968,10 +968,10 @@ public class HitlDecisionService {
     /** 单题 → Map（topic 可空省略；multi 只在为真时写，与引擎 {@code askCard} 那份同形） */
     private Map<String, Object> askQuestionToMap(QItem x) {
         Map<String, Object> m = new LinkedHashMap<>();
-        if (!x.topic().isEmpty()) m.put("topic", x.topic());
+        if (!x.topic().isEmpty()){ m.put("topic", x.topic()); }
         m.put("question", x.question());
         m.put("options", x.options());
-        if (x.multi()) m.put("multi", true);
+        if (x.multi()){ m.put("multi", true); }
         return m;
     }
 
@@ -996,14 +996,14 @@ public class HitlDecisionService {
      */
     public boolean resolvePlanApproval(String planApprovalId, boolean approved, String plan, boolean revise,
                                        boolean supersede, String uid) {
-        if (planApprovalId == null || planApprovalId.isBlank()) return false;
+        if (planApprovalId == null || planApprovalId.isBlank()){ return false; }
         ToolApproval rec = toolApprovalMapper.selectById(planApprovalId);
-        if (rec == null || !"planApproval".equals(rec.getToolName())) return false;
+        if (rec == null || !"planApproval".equals(rec.getToolName())){ return false; }
         if (uid == null || !uid.equals(rec.getUserId())) {
             log.warn("[PLAN] 裁决人非本轮用户，拒绝: id={} by={}", planApprovalId, uid);
             return false;
         }
-        if (!"PENDING".equals(rec.getStatus())) return false; // 已处理，幂等
+        if (!"PENDING".equals(rec.getStatus())){ return false; }// 已处理，幂等// 已处理，幂等
         PendingPlan p = pendingPlans.get(planApprovalId);
         if (p == null) {
             // 唤醒句柄已不在（进程重启/多副本下那轮挂在别的实例）：终态照落，本轮无法续跑
@@ -1011,7 +1011,7 @@ public class HitlDecisionService {
             log.info("[PLAN] 唤醒句柄已不在，本轮无法续跑: id={} session={}", planApprovalId, rec.getSessionId());
             return false;
         }
-        if (!uid.equals(p.userId())) return false;
+        if (!uid.equals(p.userId())){ return false; }
         if (supersede) {
             // 用户带着修改意见继续对话：本版作废（不是「未批准」——内容没被否定，是提出了修改）。
             // 前端随后把那条意见作为用户消息发出，新一轮按意见产出修改后的计划
@@ -1021,7 +1021,7 @@ public class HitlDecisionService {
         }
         if (revise) {
             String feedback = plan == null ? "" : plan.trim();
-            if (feedback.isBlank()) return false;   // 空意见不能退回（前端也会拦）
+            if (feedback.isBlank()){ return false; }// 空意见不能退回（前端也会拦）// 空意见不能退回（前端也会拦）
             // 本版被用户的修改意见取代：意见留审计（answer 列与 askUser 同语义），状态记 REVISED
             try {
                 toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
@@ -1066,7 +1066,7 @@ public class HitlDecisionService {
      * （进程重启/多副本），批准送不到模型，前端按「本轮已结束」提示。
      */
     public List<HitlPlanCardVo> listPendingPlans(String sessionId, String uid) {
-        if (uid == null || uid.isBlank()) return new ArrayList<>();
+        if (uid == null || uid.isBlank()){ return new ArrayList<>(); }
         return queryPendingPlans(sessionId, uid);
     }
 
@@ -1081,7 +1081,7 @@ public class HitlDecisionService {
 
     private List<HitlPlanCardVo> queryPendingPlans(String sessionId, String uid) {
         List<HitlPlanCardVo> out = new ArrayList<>();
-        if (sessionId == null || sessionId.isBlank()) return out;
+        if (sessionId == null || sessionId.isBlank()){ return out; }
         long window = planTimeoutMs();
         try {
             LambdaQueryWrapper<ToolApproval> q = new LambdaQueryWrapper<ToolApproval>()
@@ -1093,7 +1093,7 @@ public class HitlDecisionService {
                 q.eq(ToolApproval::getUserId, uid);
             }
             List<ToolApproval> rows = toolApprovalMapper.selectList(q);
-            if (rows.isEmpty()) return out;
+            if (rows.isEmpty()){ return out; }
             // 自最新往前收集本轮版本链（PENDING/REVISED 继续、遇到终态即止）。
             // 最近一条已是终态（批准/取代/拒绝/超时，绝大多数会话进来看的就是这种情况）⇒ 链为空，
             // 没有待批计划可重建——必须先判空再取 last：getLast() 对空链抛 NoSuchElementException
@@ -1101,28 +1101,28 @@ public class HitlDecisionService {
             LinkedList<ToolApproval> chain = new LinkedList<>();
             for (ToolApproval rec : rows) {
                 String s = rec.getStatus();
-                if ("PENDING".equals(s) || "REVISED".equals(s)) chain.addFirst(rec);
-                else break;
+                if ("PENDING".equals(s) || "REVISED".equals(s)){ chain.addFirst(rec); }
+                else { break; }
             }
-            if (chain.isEmpty()) return out;
+            if (chain.isEmpty()){ return out; }
             ToolApproval last = chain.getLast();
             // 链尾必须是 PENDING（可裁决）才重建；还是 REVISED = 正在按意见重出下一页，等它生成完再取
-            if (!"PENDING".equals(last.getStatus())) return out;
+            if (!"PENDING".equals(last.getStatus())){ return out; }
             long createdMs = last.getCreatedAt() == null ? 0L
                     : last.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
             long remaining = createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window;
             // 已过期但还没被超时路径收尾（收尾需要流水线线程醒一次）：不再当作可批卡片重建
-            if (remaining <= 0) return out;
+            if (remaining <= 0){ return out; }
             // 各版 = 该版计划文本 + 产出该版的用户意见（前一版被 REVISED 时记在它的 answer 列；v1 无意见）
             List<HitlPlanVersionVo> versions = new ArrayList<>();
             String producedBy = "";
             for (ToolApproval rec : chain) {
                 String plan = parsePlanDraft(rec.getRequestArgs());
-                if (plan.isBlank()) continue;
+                if (plan.isBlank()){ continue; }
                 versions.add(new HitlPlanVersionVo(plan, producedBy));
                 producedBy = "REVISED".equals(rec.getStatus()) && rec.getAnswer() != null ? rec.getAnswer() : "";
             }
-            if (versions.isEmpty()) return out;
+            if (versions.isEmpty()){ return out; }
             // 重新计划血缘：待批准的新计划也带来源，刷新后卡头的「调整自 vN」不必等批准落库才出现
             String baseId = null;
             Integer baseVersion = null;

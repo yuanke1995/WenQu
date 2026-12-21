@@ -126,7 +126,7 @@ public class SchemaMigrator implements ApplicationRunner {
         int addedCols = 0, addedIdx = 0, missing = 0;
         for (Map.Entry<String, TableDef> e : tables.entrySet()) {
             String table = e.getKey();
-            if (RETIRED_TABLES.contains(table)) continue;
+            if (RETIRED_TABLES.contains(table)){ continue; }
             // 表结构由 Flyway 独管（见 application.yml 迁移治理说明）：本类只补列/补索引，不建表。
             // 整表缺失意味着该库没走过 Flyway 基线，属部署问题，告警交运维，不在此重放 V1 建表语句
             // ——V1 是历史基线，重放会把 V2+ 已 DROP 的结构一并带回。
@@ -142,9 +142,9 @@ public class SchemaMigrator implements ApplicationRunner {
                 continue;
             }
             for (Map.Entry<String, String> col : e.getValue().columns().entrySet()) {
-                if (RETIRED_COLUMNS.contains(table + "." + col.getKey())) continue;
+                if (RETIRED_COLUMNS.contains(table + "." + col.getKey())){ continue; }
                 if (!existingCols.contains(col.getKey())) {
-                    if (addColumn(table, col.getKey(), col.getValue())) addedCols++;
+                    if (addColumn(table, col.getKey(), col.getValue())){ addedCols++; }
                 }
             }
             if (autoIndex) {
@@ -155,7 +155,7 @@ public class SchemaMigrator implements ApplicationRunner {
                 }
                 for (IndexDef idx : e.getValue().indexes()) {
                     if (!existingIdx.contains(idx.name())) {
-                        if (addIndex(table, idx)) addedIdx++;
+                        if (addIndex(table, idx)){ addedIdx++; }
                     }
                 }
             }
@@ -242,7 +242,7 @@ public class SchemaMigrator implements ApplicationRunner {
     Map<String, TableDef> parseSchema() {
         Map<String, TableDef> tables = new LinkedHashMap<>();
         String content = readSchemaFile();
-        if (content == null) return tables;
+        if (content == null){ return tables; }
         Matcher mt = CREATE_TABLE.matcher(content);
         while (mt.find()) {
             String table = mt.group(1);
@@ -251,13 +251,13 @@ public class SchemaMigrator implements ApplicationRunner {
             List<IndexDef> indexes = new ArrayList<>();
             for (String line : body.split("\n")) {
                 String l = line.trim();
-                if (l.isEmpty()) continue;
+                if (l.isEmpty()){ continue; }
                 Matcher im = INDEX_LINE.matcher(l);
                 if (im.matches()) {
                     indexes.add(new IndexDef(im.group(2), im.group(3).trim(), im.group(1) != null));
                     continue;
                 }
-                if (NON_COLUMN_PREFIX.stream().anyMatch(p -> l.toUpperCase().startsWith(p))) continue;
+                if (NON_COLUMN_PREFIX.stream().anyMatch(p -> l.toUpperCase().startsWith(p))){ continue; }
                 Matcher cm = COLUMN_LINE.matcher(l);
                 if (cm.matches()) {
                     cols.put(cm.group(1), cm.group(2).trim());
@@ -270,11 +270,11 @@ public class SchemaMigrator implements ApplicationRunner {
 
     private String readSchemaFile() {
         try (InputStream in = getClass().getClassLoader().getResourceAsStream(SCHEMA_RESOURCE)) {
-            if (in == null) return null;
+            if (in == null){ return null; }
             BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
             String line;
-            while ((line = r.readLine()) != null) sb.append(line).append("\n");
+            while ((line = r.readLine()) != null){ sb.append(line).append("\n"); }
             return sb.toString();
         } catch (Exception e) {
             log.warn("[SchemaMigrator] V1 基线读取失败: {}", e.getMessage());

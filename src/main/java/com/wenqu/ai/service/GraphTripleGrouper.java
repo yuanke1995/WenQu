@@ -101,7 +101,7 @@ final class GraphTripleGrouper {
     private static Map<String, List<Map<String, Object>>> bucketize(
             List<Map<String, Object>> rows, java.util.function.Function<Map<String, Object>, String> keyOf) {
         Map<String, List<Map<String, Object>>> buckets = new LinkedHashMap<>();
-        if (rows == null) return buckets;
+        if (rows == null){ return buckets; }
         for (Map<String, Object> r : rows) {
             buckets.computeIfAbsent(keyOf.apply(r), k -> new ArrayList<>()).add(r);
         }

@@ -36,7 +36,7 @@ public class MemoryCappedFilesystem extends LocalFilesystem {
     @Override
     public List<FileUploadResponse> uploadFiles(
             RuntimeContext runtimeContext, List<Map.Entry<String, byte[]>> files) {
-        if (files == null) return List.of();
+        if (files == null){ return List.of(); }
         if (maxChars <= 0 || files.isEmpty()) {
             return super.uploadFiles(runtimeContext, files);
         }

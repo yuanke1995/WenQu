@@ -83,7 +83,7 @@ public class RetrievalEvalRunner {
 
     static java.util.Collection<String> scopeKbIds(RetrievalEvalRun run) {
         String scope = run == null ? null : run.getScopeKbId();
-        if (scope == null || scope.isBlank()) return null;
+        if (scope == null || scope.isBlank()){ return null; }
         String trimmed = scope.trim();
         return trimmed.isEmpty() ? null : List.of(trimmed);
     }
@@ -139,7 +139,7 @@ public class RetrievalEvalRunner {
     /** 取消：置标记，runGroup 在每题之间检查并停止。 */
     public boolean cancel(String runId) {
         Ctx ctx = active.get(runId);
-        if (ctx == null) return false;
+        if (ctx == null){ return false; }
         ctx.cancelled.set(true);
         return true;
     }
@@ -147,9 +147,9 @@ public class RetrievalEvalRunner {
     /** 自动体检补落逐题结果：体检只产报告，没走异步运行管线，运行行落库后补写才能参与前后对比。 */
     public void persistAutoResults(RetrievalEvalRun run, List<RetrievalEvalCase> cases,
                                    RetrievalEvaluationService.GroupResult group) {
-        if (run == null || group == null || cases == null || cases.isEmpty()) return;
+        if (run == null || group == null || cases == null || cases.isEmpty()){ return; }
         Map<String, RetrievalEvalCase> caseById = new HashMap<>();
-        for (RetrievalEvalCase c : cases) caseById.put(c.getId(), c);
+        for (RetrievalEvalCase c : cases){ caseById.put(c.getId(), c); }
         Ctx ctx = new Ctx(run.getCreatedBy() == null ? RequestUser.SYSTEM : run.getCreatedBy());
         for (RetrievalEvaluationService.CaseResult c : group.cases()) {
             persistCase(run, group.params(), c, ctx, caseById);
@@ -184,7 +184,7 @@ public class RetrievalEvalRunner {
         String dept = u == null ? null : u.getDepartmentId();
         String role = u == null ? "user" : userRoleService.primaryRole(uid);
         Map<String, RetrievalEvalCase> caseById = new HashMap<>();
-        for (RetrievalEvalCase c : caseEntities) caseById.put(c.getId(), c);
+        for (RetrievalEvalCase c : caseEntities){ caseById.put(c.getId(), c); }
 
         List<RetrievalEvaluationService.EvalCase> cases = caseEntities.stream()
                 .filter(RetrievalEvalCasePolicy::isEvaluable)
@@ -312,7 +312,7 @@ public class RetrievalEvalRunner {
         boolean cancelled = ctx.cancelled.get();
 
         RetrievalEvalRun update = runMapper.selectById(run.getId());
-        if (update == null) return;
+        if (update == null){ return; }
         update.setStatus(cancelled ? "cancelled" : (anySuccess ? (timedOut.isEmpty() ? "succeeded" : "partial") : "failed"));
         update.setDone(ctx.done.get());
         update.setTotal(ctx.total);
@@ -323,7 +323,7 @@ public class RetrievalEvalRunner {
         update.setGroupsJson(JSON.toJSONString(summaries));
         update.setMetricsJson(JSON.toJSONString(bestMetrics));
         update.setSegmentsJson(JSON.toJSONString(allSegments));
-        if (cancelled) update.setWarning("已取消：已完成 " + ctx.done.get() + "/" + ctx.total + " 条，结果保留");
+        if (cancelled){ update.setWarning("已取消：已完成 " + ctx.done.get() + "/" + ctx.total + " 条，结果保留"); }
         else if (revalidated.stale() > 0 || revalidated.skipped() > 0) {
             update.setWarning("失效期望块 " + revalidated.stale() + " 个已剔除"
                     + (revalidated.skipped() > 0 ? "，" + revalidated.skipped() + " 条用例因期望块全失效跳过" : ""));
@@ -385,7 +385,7 @@ public class RetrievalEvalRunner {
     private void updateRunProgress(String runId, int total) {
         try {
             RetrievalEvalRun run = runMapper.selectById(runId);
-            if (run == null) return;
+            if (run == null){ return; }
             run.setTotal(total);
             run.setDone(0);
             runMapper.updateById(run);
@@ -396,7 +396,7 @@ public class RetrievalEvalRunner {
     private void failRun(String runId, String error) {
         try {
             RetrievalEvalRun run = runMapper.selectById(runId);
-            if (run == null) return;
+            if (run == null){ return; }
             run.setStatus("failed");
             run.setError(trim(error, 900));
             run.setFinishedAt(LocalDateTime.now());
@@ -464,14 +464,14 @@ public class RetrievalEvalRunner {
         Map<String, String> typeOut = new HashMap<>();
         try {
             Set<String> knowledgeIds = new LinkedHashSet<>();
-            for (RetrievalEvalCase c : cases) knowledgeIds.addAll(parseIds(c.getExpectedKnowledgeIds()));
-            if (knowledgeIds.isEmpty()) return new CaseSegments(kbOut, typeOut);
+            for (RetrievalEvalCase c : cases){ knowledgeIds.addAll(parseIds(c.getExpectedKnowledgeIds())); }
+            if (knowledgeIds.isEmpty()){ return new CaseSegments(kbOut, typeOut); }
             List<Knowledge> ks = knowledgeMapper.selectBatchIds(knowledgeIds);
             Map<String, String> kidToDoc = ks.stream()
                     .filter(k -> k.getDocId() != null)
                     .collect(Collectors.toMap(Knowledge::getId, Knowledge::getDocId, (a, b) -> a));
             Set<String> docIds = new LinkedHashSet<>(kidToDoc.values());
-            if (docIds.isEmpty()) return new CaseSegments(kbOut, typeOut);
+            if (docIds.isEmpty()){ return new CaseSegments(kbOut, typeOut); }
             List<AiDocument> docs = documentMapper.selectBatchIds(docIds);
             Map<String, String> docToKb = docs.stream()
                     .filter(d -> d.getKbId() != null)
@@ -503,7 +503,7 @@ public class RetrievalEvalRunner {
     }
 
     private static Map<String, Object> paramsMap(RetrievalEvaluationService.EvalParams p) {
-        if (p == null) return Map.of();
+        if (p == null){ return Map.of(); }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("vectorWeight", p.vectorWeight());
         m.put("keywordWeight", p.keywordWeight());
@@ -518,7 +518,7 @@ public class RetrievalEvalRunner {
 
     private List<String> officialExpected(RetrievalEvalCase c) {
         JSONArray qrels = JSON.parseArray(c.getQrelsJson());
-        if (qrels == null || qrels.isEmpty()) return parseIds(c.getExpectedKnowledgeIds());
+        if (qrels == null || qrels.isEmpty()){ return parseIds(c.getExpectedKnowledgeIds()); }
         List<String> gold = new ArrayList<>();
         for (int i = 0; i < qrels.size(); i++) {
             JSONObject qrel = qrels.getJSONObject(i);
@@ -531,7 +531,7 @@ public class RetrievalEvalRunner {
     }
 
     public static List<String> parseIds(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             return JSON.parseArray(json).toJavaList(String.class);
         } catch (Exception e) {
@@ -540,7 +540,7 @@ public class RetrievalEvalRunner {
     }
 
     private static String trim(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         return s.length() <= max ? s : s.substring(0, max);
     }
 

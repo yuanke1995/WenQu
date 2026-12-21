@@ -51,7 +51,7 @@ public class ProviderUsageService {
             for (Map<String, Object> row : usageLogMapper.statModelUsageSince(
                     LocalDateTime.now().minusDays(WINDOW_DAYS))) {
                 String model = row.get("model") == null ? "" : String.valueOf(row.get("model"));
-                if (model.isBlank()) continue;
+                if (model.isBlank()){ continue; }
                 out.put(model, new RefUsage(num(row.get("calls")), num(row.get("p")), num(row.get("c"))));
             }
         } catch (Exception e) {
@@ -66,7 +66,7 @@ public class ProviderUsageService {
         Map<String, Long> out = new LinkedHashMap<>();
         for (Map.Entry<String, RefUsage> e : usage.entrySet()) {
             int slash = e.getKey().indexOf('/');
-            if (slash <= 0) continue;
+            if (slash <= 0){ continue; }
             out.merge(e.getKey().substring(0, slash), e.getValue().calls(), Long::sum);
         }
         return out;
@@ -79,7 +79,7 @@ public class ProviderUsageService {
             String pid = String.valueOf(row.get("id"));
             long calls = 0;
             for (Map.Entry<String, RefUsage> e : usage.entrySet()) {
-                if (!e.getKey().startsWith(pid + "/")) continue;
+                if (!e.getKey().startsWith(pid + "/")){ continue; }
                 calls += e.getValue().calls();
             }
             Map<String, Object> m = new LinkedHashMap<>();

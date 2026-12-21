@@ -19,10 +19,10 @@ public final class WorkflowDslCodecs {
 
     public static List<String> splitCsv(String csv) {
         List<String> out = new ArrayList<>();
-        if (csv == null || csv.isBlank()) return out;
+        if (csv == null || csv.isBlank()){ return out; }
         for (String part : csv.split(",")) {
             String t = part == null ? "" : part.trim();
-            if (!t.isEmpty()) out.add(t);
+            if (!t.isEmpty()){ out.add(t); }
         }
         return out;
     }
@@ -42,7 +42,7 @@ public final class WorkflowDslCodecs {
     }
 
     public static Map<String, Object> parseJsonObject(String s) {
-        if (s == null || s.isBlank()) return new LinkedHashMap<>();
+        if (s == null || s.isBlank()){ return new LinkedHashMap<>(); }
         try {
             return JSON.parseObject(s);
         } catch (Exception e) {
@@ -51,7 +51,7 @@ public final class WorkflowDslCodecs {
     }
 
     public static List<Map<String, Object>> parseTraceList(String s) {
-        if (s == null || s.isBlank()) return new ArrayList<>();
+        if (s == null || s.isBlank()){ return new ArrayList<>(); }
         try {
             JSONArray arr = JSON.parseArray(s);
             List<Map<String, Object>> out = new ArrayList<>();
@@ -59,7 +59,7 @@ public final class WorkflowDslCodecs {
                 for (Object o : arr) {
                     if (o instanceof Map<?, ?> m) {
                         Map<String, Object> t = new LinkedHashMap<>();
-                        for (Map.Entry<?, ?> e : m.entrySet()) t.put(String.valueOf(e.getKey()), e.getValue());
+                        for (Map.Entry<?, ?> e : m.entrySet()){ t.put(String.valueOf(e.getKey()), e.getValue()); }
                         out.add(t);
                     }
                 }

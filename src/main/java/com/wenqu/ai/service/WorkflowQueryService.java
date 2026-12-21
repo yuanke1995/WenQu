@@ -45,20 +45,20 @@ final class WorkflowQueryService {
                 .eq(Workflow::getUid, p.uid())
                 .orderByDesc(Workflow::getUpdateTime));
         fillLastRun(host, mine);
-        for (Workflow w : mine) decorate(host, w, p, true);
+        for (Workflow w : mine){ decorate(host, w, p, true); }
         return new WorkflowListVo(mine.stream().map(WorkflowVo::from).toList());
     }
 
     /** 批量回填最近一次运行状态与时刻（列表页展示；派生信息不落库） */
     private static void fillLastRun(Host host, List<Workflow> rows) {
-        if (rows.isEmpty()) return;
+        if (rows.isEmpty()){ return; }
         List<String> ids = rows.stream().map(Workflow::getId).toList();
         List<WorkflowRun> recent = host.runMapper().selectList(new LambdaQueryWrapper<WorkflowRun>()
                 .in(WorkflowRun::getWorkflowId, ids)
                 .orderByDesc(WorkflowRun::getStartedAt)
                 .last("LIMIT 500"));
         Map<String, WorkflowRun> last = new LinkedHashMap<>();
-        for (WorkflowRun r : recent) last.putIfAbsent(r.getWorkflowId(), r);   // 已按时间倒序，首条即最近
+        for (WorkflowRun r : recent){ last.putIfAbsent(r.getWorkflowId(), r); }// 已按时间倒序，首条即最近// 已按时间倒序，首条即最近
         for (Workflow w : rows) {
             WorkflowRun r = last.get(w.getId());
             if (r != null) {
@@ -89,7 +89,7 @@ final class WorkflowQueryService {
     Workflow requireManage(Host host, String id) {
         WorkflowService.Principal p = WorkflowService.Principal.current();
         Workflow row = host.workflowMapper().selectById(id);
-        if (row == null) throw new BizException(404, "工作流不存在");
+        if (row == null){ throw new BizException(404, "工作流不存在"); }
         if (!host.visibility().canManage(host.principal(p), row.getUid())) {
             throw new BizException(404, "工作流不存在");
         }
@@ -104,7 +104,7 @@ final class WorkflowQueryService {
     /** 读取权校验后取行（共享只读者可见）。 */
     Workflow loadVisible(Host host, String workflowId, WorkflowService.Principal p) {
         Workflow row = host.workflowMapper().selectById(workflowId);
-        if (row == null) throw new BizException(404, "工作流不存在");
+        if (row == null){ throw new BizException(404, "工作流不存在"); }
         // canRead 自含「创建者=管理」一档，不必再叠 canManage
         if (!host.visibility().canRead(host.principal(p), row.getUid())) {
             throw new BizException(404, "工作流不存在");
@@ -114,7 +114,7 @@ final class WorkflowQueryService {
 
     /** 归属本人可管的工作流（不存在 / 无管理权返回 null）——市场上架附带绑定工作流用，不 fail-loud */
     Workflow getOwnOrNull(Host host, String id) {
-        if (id == null || id.isBlank()) return null;
+        if (id == null || id.isBlank()){ return null; }
         try {
             return requireManage(host, id);
         } catch (BizException e) {

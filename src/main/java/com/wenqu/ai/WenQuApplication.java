@@ -22,8 +22,8 @@ public class WenQuApplication {
      */
     static {
         String zone = System.getenv("WENQU_TIMEZONE");
-        if (zone == null || zone.isBlank()) zone = System.getenv("TZ");
-        if (zone == null || zone.isBlank()) zone = "Asia/Shanghai";
+        if (zone == null || zone.isBlank()){ zone = System.getenv("TZ"); }
+        if (zone == null || zone.isBlank()){ zone = "Asia/Shanghai"; }
         TimeZone.setDefault(TimeZone.getTimeZone(zone));
         System.setProperty("user.timezone", zone);
     }

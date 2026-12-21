@@ -43,7 +43,7 @@ final class ModelEntryMapper {
     static ModelInfo of(String providerId, Map<String, Object> item, Deps deps) {
         String modelId = str(item.get("modelId")).trim();
         String type = str(item.get("modelType"));
-        if (!ModelRegistryService.TYPES.contains(type)) type = ModelRegistryService.TYPE_CHAT;
+        if (!ModelRegistryService.TYPES.contains(type)){ type = ModelRegistryService.TYPE_CHAT; }
         ModelInfo mi = new ModelInfo();
         mi.setProviderId(providerId);
         mi.setModelId(modelId);
@@ -92,7 +92,7 @@ final class ModelEntryMapper {
             throw new IllegalArgumentException("模型 " + modelId + " 未声明上下文窗口（对话类模型必填，"
                     + "窗口决定这一轮的输入总容量与折上下文的时机）；向量/重排/OCR/语音等能力型类型可留空");
         }
-        if (mi.getContextWindow() == null || mi.getMaxOutput() == null) return;
+        if (mi.getContextWindow() == null || mi.getMaxOutput() == null){ return; }
         double safety = ModelRegistryService.CONTEXT_SAFETY_FACTOR;
         long windowBudget = (long) (mi.getContextWindow() * safety);
         if (mi.getMaxOutput() >= windowBudget) {
@@ -104,9 +104,9 @@ final class ModelEntryMapper {
 
     /** 图片理解能力入参三态归一：1/true→1，0/false→0；null/"auto"/""→null（按类型与模型名自动判定） */
     private static Integer visionTriState(Object v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim().toLowerCase();
-        if (s.isEmpty() || "auto".equals(s) || "null".equals(s)) return null;
+        if (s.isEmpty() || "auto".equals(s) || "null".equals(s)){ return null; }
         return ("1".equals(s) || "true".equals(s)) ? 1 : 0;
     }
 
@@ -118,14 +118,14 @@ final class ModelEntryMapper {
      */
     private static String normalizeReasoningParams(Object v, List<String> levels, String modelId) {
         com.alibaba.fastjson2.JSONObject in = reasoningParamsInput(v, modelId);
-        if (in == null) return null;
+        if (in == null){ return null; }
         Map<String, Object> out = new LinkedHashMap<>();
         ModelRegistryService.ReasoningDialect dialect = dialectOf(in, modelId, out);
         Map<String, String> effort = effortOf(in, levels, modelId);
         Map<String, Integer> budget = budgetOf(in, levels, modelId);
-        if (!effort.isEmpty()) out.put("effort", effort);
-        if (!budget.isEmpty()) out.put("budget", budget);
-        if (out.isEmpty()) return null;
+        if (!effort.isEmpty()){ out.put("effort", effort); }
+        if (!budget.isEmpty()){ out.put("budget", budget); }
+        if (out.isEmpty()){ return null; }
         // 无强度语义这一家什么都不发，存着覆盖值等于骗自己「改了会生效」
         if (dialect == ModelRegistryService.ReasoningDialect.NONE && (!effort.isEmpty() || !budget.isEmpty())) {
             throw new IllegalArgumentException("模型 " + modelId + " 点名方言为「无强度语义」，"
@@ -136,9 +136,9 @@ final class ModelEntryMapper {
 
     /** 入参（JSON 串或对象）→ JSONObject；空白=无覆盖（null），非法格式显式拒绝。 */
     private static com.alibaba.fastjson2.JSONObject reasoningParamsInput(Object v, String modelId) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         if (v instanceof CharSequence cs) {
-            if (cs.toString().isBlank()) return null;
+            if (cs.toString().isBlank()){ return null; }
             try {
                 return JSON.parseObject(cs.toString());
             } catch (Exception e) {
@@ -156,7 +156,7 @@ final class ModelEntryMapper {
     private static ModelRegistryService.ReasoningDialect dialectOf(com.alibaba.fastjson2.JSONObject in,
                                                                   String modelId, Map<String, Object> out) {
         String d = in.getString("dialect");
-        if (d == null || d.isBlank()) return null;
+        if (d == null || d.isBlank()){ return null; }
         ModelRegistryService.ReasoningDialect dialect;
         try {
             dialect = ModelRegistryService.ReasoningDialect.valueOf(d.trim().toUpperCase());
@@ -172,10 +172,10 @@ final class ModelEntryMapper {
                                                 String modelId) {
         Map<String, String> effort = new LinkedHashMap<>();
         com.alibaba.fastjson2.JSONObject eo = in.getJSONObject("effort");
-        if (eo == null) return effort;
+        if (eo == null){ return effort; }
         for (String lv : ModelReasoningCatalog.REASONING_LEVEL_LIST) {
             String val = eo.getString(lv);
-            if (val == null || val.isBlank() || !levels.contains(lv)) continue;
+            if (val == null || val.isBlank() || !levels.contains(lv)){ continue; }
             String trimmed = val.trim();
             if (trimmed.length() > 32) {
                 throw new IllegalArgumentException("模型 " + modelId + " 的「" + lv + "」档 reasoning_effort 值过长（"
@@ -190,10 +190,10 @@ final class ModelEntryMapper {
                                                  String modelId) {
         Map<String, Integer> budget = new LinkedHashMap<>();
         com.alibaba.fastjson2.JSONObject bo = in.getJSONObject("budget");
-        if (bo == null) return budget;
+        if (bo == null){ return budget; }
         for (String lv : ModelReasoningCatalog.REASONING_LEVEL_LIST) {
             Integer val = bo.getInteger(lv);
-            if (val == null || val <= 0 || !levels.contains(lv)) continue;
+            if (val == null || val <= 0 || !levels.contains(lv)){ continue; }
             if (val > 1_000_000) {
                 throw new IllegalArgumentException("模型 " + modelId + " 的「" + lv + "」档思考预算（" + val
                         + "）超过 1000000 token，明显不是预算值");
@@ -210,14 +210,22 @@ final class ModelEntryMapper {
     private static String normalizeReasoningLevels(Object v) {
         List<String> raw = new ArrayList<>();
         if (v instanceof Collection<?> c) {
-            for (Object o : c) if (o != null) raw.add(String.valueOf(o));
+            for (Object o : c) {
+                if (o != null){
+                    raw.add(String.valueOf(o));
+                    }
+            }
         } else if (v != null) {
-            for (String s : String.valueOf(v).split(",")) if (!s.isBlank()) raw.add(s);
+            for (String s : String.valueOf(v).split(",")) {
+                if (!s.isBlank()){
+                    raw.add(s);
+                    }
+            }
         }
         List<String> out = new ArrayList<>(5);
         for (String lv : ModelReasoningCatalog.REASONING_LEVEL_LIST) { // 遍历合法档位天然有序
             for (String s : raw) {
-                if (lv.equals(s.trim().toLowerCase()) && !out.contains(lv)) out.add(lv);
+                if (lv.equals(s.trim().toLowerCase()) && !out.contains(lv)){ out.add(lv); }
             }
         }
         return out.isEmpty() ? null : String.join(",", out);
@@ -229,9 +237,9 @@ final class ModelEntryMapper {
 
     /** 前端表单值 → Integer（空串/null/非数字 → null=未声明；负数视为未声明） */
     private static Integer intOrNull(Object o) {
-        if (o == null) return null;
+        if (o == null){ return null; }
         String s = String.valueOf(o).trim();
-        if (s.isEmpty()) return null;
+        if (s.isEmpty()){ return null; }
         try {
             int v = Integer.parseInt(s);
             return v > 0 ? v : null;

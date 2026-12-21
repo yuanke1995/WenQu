@@ -50,7 +50,7 @@ public class WorkflowDsl {
 
         /** 配置写入便捷方法（map 惰性初始化）——模板构造与编排转换用，免去各处判 null */
         public void configPut(String key, Object value) {
-            if (config == null) config = new java.util.LinkedHashMap<>();
+            if (config == null){ config = new java.util.LinkedHashMap<>(); }
             config.put(key, value);
         }
     }

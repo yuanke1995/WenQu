@@ -58,9 +58,9 @@ public final class WenquSourcePool {
     /** 标记本轮调用过知识检索（由检索工具入口调用，零命中也算调过），并记下检索的库范围。 */
     public void markRetrievalAttempted(java.util.Collection<String> kbIds) {
         retrievalAttempted.set(true);
-        if (kbIds == null) return;
+        if (kbIds == null){ return; }
         for (String kbId : kbIds) {
-            if (kbId != null && !kbId.isBlank()) retrievalKbIds.add(kbId);
+            if (kbId != null && !kbId.isBlank()){ retrievalKbIds.add(kbId); }
         }
     }
 
@@ -165,7 +165,7 @@ public final class WenquSourcePool {
      * 池必须换成那一份，否则正文角标与引用面板错位（面板显示 [3]、正文指的是 [2]）。
      */
     public void applyCitationOutcome(com.wenqu.ai.agent.context.CitationIntegrityService.Outcome outcome) {
-        if (outcome == null || outcome.sources() == null) return;
+        if (outcome == null || outcome.sources() == null){ return; }
         // 先拷一份再换：自检没裁剪来源时 {@code outcome.sources()} 就是本池这一个 List（同一对象原样返回），
         // 直接 clear() 再 addAll(自己) 得到的是空表，引用面板会全空、
         // 正文角标没有出处。

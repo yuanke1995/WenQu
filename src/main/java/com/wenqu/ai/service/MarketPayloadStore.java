@@ -57,7 +57,7 @@ public class MarketPayloadStore {
     public Path payloadOf(MarketItem item) {
         Path root = payloadRoot;
         Path zip = root.resolve(item.getPayloadPath()).normalize();
-        if (!zip.startsWith(root)) throw new BizException("物品包路径不合法");
+        if (!zip.startsWith(root)){ throw new BizException("物品包路径不合法"); }
         if (!Files.isRegularFile(zip)) {
             throw new BizException("物品包缺失，请联系作者重新上架（已安装的副本不受影响）");
         }
@@ -68,7 +68,7 @@ public class MarketPayloadStore {
     public void writePayloadBytes(byte[] bytes, String rel) {
         Path root = payloadRoot;
         Path target = root.resolve(rel).normalize();
-        if (!target.startsWith(root)) throw new BizException("物品包路径不合法");
+        if (!target.startsWith(root)){ throw new BizException("物品包路径不合法"); }
         try {
             Files.createDirectories(target.getParent());
             Files.write(target, bytes);
@@ -112,9 +112,9 @@ public class MarketPayloadStore {
         Path file = payloadOf(item);
         try {
             long size = Files.size(file);
-            if (size > MAX_PAYLOAD_JSON_BYTES) throw new BizException("物品包过大（上限 512KB）");
+            if (size > MAX_PAYLOAD_JSON_BYTES){ throw new BizException("物品包过大（上限 512KB）"); }
             JSONObject o = JSON.parseObject(Files.readString(file, StandardCharsets.UTF_8));
-            if (o == null) throw new BizException("物品包内容为空");
+            if (o == null){ throw new BizException("物品包内容为空"); }
             return o;
         } catch (BizException e) {
             throw e;
@@ -138,15 +138,15 @@ public class MarketPayloadStore {
 
     /** 从快照 zip 里读 SKILL.md（详情页预览，让装的人在装前看到模型将读到的正文）。 */
     public String readSkillMd(MarketItem item) {
-        if (!MarketItem.TYPE_SKILL.equals(item.getItemType())) return "";
+        if (!MarketItem.TYPE_SKILL.equals(item.getItemType())){ return ""; }
         try {
             Path zip = payloadOf(item);
             try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zip), StandardCharsets.UTF_8)) {
                 ZipEntry e;
                 while ((e = zis.getNextEntry()) != null) {
-                    if (e.isDirectory()) continue;
+                    if (e.isDirectory()){ continue; }
                     String n = e.getName();
-                    if (!"SKILL.md".equals(n) && !n.endsWith("/SKILL.md")) continue;
+                    if (!"SKILL.md".equals(n) && !n.endsWith("/SKILL.md")){ continue; }
                     return readCapped(zis);
                 }
             }
@@ -165,7 +165,7 @@ public class MarketPayloadStore {
         int r;
         while ((r = zis.read(buf)) >= 0) {
             read += r;
-            if (read > MAX_SKILL_MD_BYTES) return "";
+            if (read > MAX_SKILL_MD_BYTES){ return ""; }
             out.write(buf, 0, r);
         }
         return out.toString(StandardCharsets.UTF_8);
@@ -173,17 +173,17 @@ public class MarketPayloadStore {
 
     /** 技能包内文件清单（详情页展示附件数量与名字；最多 50 条，不含目录）。 */
     public List<Map<String, Object>> skillFiles(MarketItem item) {
-        if (!MarketItem.TYPE_SKILL.equals(item.getItemType())) return List.of();
+        if (!MarketItem.TYPE_SKILL.equals(item.getItemType())){ return List.of(); }
         List<Map<String, Object>> out = new ArrayList<>();
         try {
             Path zip = payloadOf(item);
             try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zip), StandardCharsets.UTF_8)) {
                 ZipEntry e;
                 while ((e = zis.getNextEntry()) != null && out.size() < MAX_SKILL_FILES) {
-                    if (e.isDirectory()) continue;
+                    if (e.isDirectory()){ continue; }
                     String name = e.getName();
                     // SKILL.md 是正文本身，不算「附带文件」
-                    if ("SKILL.md".equals(name) || name.endsWith("/SKILL.md")) continue;
+                    if ("SKILL.md".equals(name) || name.endsWith("/SKILL.md")){ continue; }
                     Map<String, Object> f = new LinkedHashMap<>();
                     f.put("name", name);
                     f.put("size", e.getSize() < 0 ? 0 : e.getSize());

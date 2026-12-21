@@ -82,20 +82,20 @@ public class AgentWebhookService {
                                String finalContent, String messageId, Map<String, Object> tokens,
                                List<Map<String, Object>> artifacts, long elapsedMs) {
         try {
-            if (cmd == null) return;
+            if (cmd == null){ return; }
             // A 期 run 原语：v1 轮由 OpenRunEmitter.finish 单点发 run.finished（payload 带 runId）。
             // 这里必须跳过，否则同一轮会同时收到 agent.turn.finished 与 run.finished 两种终态。
-            if ("open-run".equals(cmd.getSourceName())) return;
+            if ("open-run".equals(cmd.getSourceName())){ return; }
             // 发起方过滤与 TurnNotifyService.turnUid 同口径：null/空=老调用方没登记（按用户轮放行），
             // 只有显式的非 user 来源（定时/工作流子轮/咨询子轮）不发
             String src = cmd.getSource();
-            if (src != null && !src.isBlank() && !TurnSource.USER.equals(src)) return;
-            if (cmd.getParentSessionId() != null && !cmd.getParentSessionId().isBlank()) return;
-            if (cmd.isGuestMode()) return;   // 免登录分享轮不发（与工具游客口径一致）
+            if (src != null && !src.isBlank() && !TurnSource.USER.equals(src)){ return; }
+            if (cmd.getParentSessionId() != null && !cmd.getParentSessionId().isBlank()){ return; }
+            if (cmd.isGuestMode()){ return; }// 免登录分享轮不发（与工具游客口径一致）// 免登录分享轮不发（与工具游客口径一致）
             String uid = cmd.getUserId();
-            if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)) return;
-            if (uid.startsWith(AgentShareService.VISITOR_UID_PREFIX)) return;
-            if (cmd.getAgentId() == null || cmd.getAgentId().isBlank()) return;
+            if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)){ return; }
+            if (uid.startsWith(AgentShareService.VISITOR_UID_PREFIX)){ return; }
+            if (cmd.getAgentId() == null || cmd.getAgentId().isBlank()){ return; }
             final String agentId = cmd.getAgentId();
             final String sessionId = cmd.getSessionId();
             final String apiKeyId = cmd.getApiKeyId();   // 接入方分流用：同一 URL 下按 Key 区分调用来源
@@ -142,10 +142,10 @@ public class AgentWebhookService {
     public void onRunFinished(String runId, String uid, String agentId, String apiKeyId,
                               String sessionId, String status, String errorCode,
                               String errorMessage, String finalContent, long elapsedMs) {
-        if (runId == null || runId.isBlank()) return;
+        if (runId == null || runId.isBlank()){ return; }
         try {
             if (!deliveryMapper.selectList(new LambdaQueryWrapper<WebhookDelivery>()
-                    .eq(WebhookDelivery::getRunId, runId).last("LIMIT 1")).isEmpty()) return;
+                    .eq(WebhookDelivery::getRunId, runId).last("LIMIT 1")).isEmpty()) { return; }
             boolean submitted = com.wenqu.ai.thread.ThreadPoolManager.execute(() -> {
                 try {
                     deliverRun(runId, uid, agentId, apiKeyId, sessionId, status, errorCode,
@@ -170,10 +170,10 @@ public class AgentWebhookService {
                             String sessionId, String status, String errorCode,
                             String errorMessage, String content, long elapsedMs, boolean immediate) {
         Agent agent = agentId == null || agentId.isBlank() ? null : agentMapper.selectById(agentId);
-        if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()) return;
+        if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()){ return; }
         // 并发兜底：两层查之间可能已经有别的线程落了行，唯一键会挡下来
         if (!deliveryMapper.selectList(new LambdaQueryWrapper<WebhookDelivery>()
-                .eq(WebhookDelivery::getRunId, runId).last("LIMIT 1")).isEmpty()) return;
+                .eq(WebhookDelivery::getRunId, runId).last("LIMIT 1")).isEmpty()) { return; }
         String secret = decryptSecret(agent.getCallbackSecret());
         WebhookDelivery row = new WebhookDelivery();
         row.setId(UUID.randomUUID().toString());
@@ -195,7 +195,7 @@ public class AgentWebhookService {
             log.debug("[WEBHOOK] run.finished 幂等命中，跳过重复投递: run={}", runId);
             return;
         }
-        if (immediate) attempt(row, secret);
+        if (immediate){ attempt(row, secret); }
     }
 
     /** run.finished 出站载荷：幂等键 runId；与 GET /runs/{id} 同口径，不含堆栈 */
@@ -208,10 +208,10 @@ public class AgentWebhookService {
         p.put("sessionId", sessionId);
         p.put("agentId", agent.getId());
         p.put("agentName", agent.getName() == null ? "" : agent.getName());
-        if (apiKeyId != null && !apiKeyId.isBlank()) p.put("apiKeyId", apiKeyId);
+        if (apiKeyId != null && !apiKeyId.isBlank()){ p.put("apiKeyId", apiKeyId); }
         p.put("status", status);
-        if (errorCode != null && !errorCode.isBlank()) p.put("errorCode", errorCode);
-        if (errorMessage != null && !errorMessage.isBlank()) p.put("errorMessage", clip(errorMessage, 500));
+        if (errorCode != null && !errorCode.isBlank()){ p.put("errorCode", errorCode); }
+        if (errorMessage != null && !errorMessage.isBlank()){ p.put("errorMessage", clip(errorMessage, 500)); }
         p.put("finalContent", content.length() > CONTENT_MAX_CHARS
                 ? content.substring(0, CONTENT_MAX_CHARS) + "\n…（超长截断，完整正文请按 runId 回查）"
                 : content);
@@ -227,7 +227,7 @@ public class AgentWebhookService {
                          String failure, String content, String messageId,
                          Map<String, Object> tokens, List<Map<String, Object>> artifacts, long elapsedMs) {
         Agent agent = agentMapper.selectById(agentId);
-        if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()) return;
+        if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()){ return; }
         String url = agent.getCallbackUrl().trim();
         String secret = decryptSecret(agent.getCallbackSecret());
         String payload = JSON.toJSONString(buildPayload(turnId, sessionId, agentId, apiKeyId, agent.getName(),
@@ -322,7 +322,7 @@ public class AgentWebhookService {
                                         long elapsedMs) {
         try {
             Agent agent = agentMapper.selectById(agentId);
-            if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()) return;
+            if (agent == null || agent.getCallbackUrl() == null || agent.getCallbackUrl().isBlank()){ return; }
             String secret = decryptSecret(agent.getCallbackSecret());
             String payload = JSON.toJSONString(buildPayload(turnId, sessionId, agentId, apiKeyId, agent.getName(),
                     status, failure, content, messageId, tokens, artifacts, elapsedMs));
@@ -359,9 +359,9 @@ public class AgentWebhookService {
         payload.put("agentId", agentId);
         payload.put("agentName", agentName == null ? "" : agentName);
         // 接入方分流：同一回调地址被多个外部系统共用时，按 Key 归属区分（网页端轮无 Key，省略）
-        if (apiKeyId != null && !apiKeyId.isBlank()) payload.put("apiKeyId", apiKeyId);
+        if (apiKeyId != null && !apiKeyId.isBlank()){ payload.put("apiKeyId", apiKeyId); }
         payload.put("status", status);
-        if (failure != null && !failure.isBlank()) payload.put("failure", failure);
+        if (failure != null && !failure.isBlank()){ payload.put("failure", failure); }
         payload.put("finalContent", content.length() > CONTENT_MAX_CHARS
                 ? content.substring(0, CONTENT_MAX_CHARS) + "\n…（超长截断，完整正文请按 messageId 回查）"
                 : content);
@@ -388,7 +388,7 @@ public class AgentWebhookService {
 
     /** 签名密钥解密（null/空=不签名；解不开按无签名出站，与 HTTP 工具鉴权同一兜底口径） */
     private String decryptSecret(String stored) {
-        if (stored == null || stored.isBlank()) return null;
+        if (stored == null || stored.isBlank()){ return null; }
         try {
             String plain = cryptoService.decrypt(stored);
             return plain == null || plain.isBlank() ? null : plain;
@@ -403,7 +403,7 @@ public class AgentWebhookService {
     }
 
     private static String clip(String s, int max) {
-        if (s == null) return null;
+        if (s == null){ return null; }
         String t = s.strip();
         return t.length() <= max ? t : t.substring(0, max) + "…";
     }

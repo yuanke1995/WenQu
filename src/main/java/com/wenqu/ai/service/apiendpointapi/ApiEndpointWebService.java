@@ -42,7 +42,7 @@ public class ApiEndpointWebService {
     }
 
     private static String str(Object v) {
-        if (v == null) return null;
+        if (v == null){ return null; }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? null : s;
     }

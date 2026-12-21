@@ -80,7 +80,7 @@ public class ProjectService {
             return null;
         }
         Project existing = findImplicit(uid);
-        if (existing != null) return existing;
+        if (existing != null){ return existing; }
 
         Project p = new Project();
         // 必须先自己生成 id 再拼 workdir：@TableId(ASSIGN_UUID) 是**insert 时**才回填 id 的，
@@ -119,7 +119,7 @@ public class ProjectService {
      * 返回 null 让调用方只按 {@code project_id IS NULL} 过滤即可。
      */
     public String implicitIdOf(String uid) {
-        if (uid == null || uid.isBlank()) return null;
+        if (uid == null || uid.isBlank()){ return null; }
         Project p = findImplicit(uid);
         return p == null ? null : p.getId();
     }
@@ -151,7 +151,7 @@ public class ProjectService {
      * @return 归属 uid；会话不存在或查询失败一律 null
      */
     public String uidOfSession(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         try {
             Session s = sessionMapper.selectById(sessionId);
             return s == null ? null : s.getUserId();
@@ -167,11 +167,11 @@ public class ProjectService {
      * @return 工作区；会话不存在/没挂工作区/工作区已删/查询失败一律 null
      */
     public Project projectOfSession(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return null;
+        if (sessionId == null || sessionId.isBlank()){ return null; }
         try {
             Session s = sessionMapper.selectById(sessionId);
             String projectId = s == null ? null : s.getProjectId();
-            if (projectId == null || projectId.isBlank()) return null;
+            if (projectId == null || projectId.isBlank()){ return null; }
             return projectMapper.selectById(projectId);
         } catch (Exception e) {
             log.warn("[PROJECT] 会话归属解析失败（按无工作区处理）session={}: {}", sessionId, e.getMessage());
@@ -185,7 +185,7 @@ public class ProjectService {
      * 工作区是否已归档），没有登录身份可校验。
      */
     public Project byId(String projectId) {
-        if (projectId == null || projectId.isBlank()) return null;
+        if (projectId == null || projectId.isBlank()){ return null; }
         return projectMapper.selectById(projectId);
     }
 
@@ -198,7 +198,7 @@ public class ProjectService {
      * <p>{@code __none__} 常量直接复用 {@link SessionService#NO_PROJECT}（同包同值，避免两处各写一份漂移）。
      */
     public String resolveMoveTarget(String uid, String projectId) {
-        if (projectId == null || projectId.isBlank() || SessionService.NO_PROJECT.equals(projectId)) return null;
+        if (projectId == null || projectId.isBlank() || SessionService.NO_PROJECT.equals(projectId)){ return null; }
         Project p = ownedOrNull(uid, projectId);
         if (p == null) {
             throw new IllegalArgumentException("工作区不存在或不属于你：" + projectId);
@@ -211,7 +211,7 @@ public class ProjectService {
      * <p>不返回已逻辑删除的行（MyBatis-Plus {@code @TableLogic} 自动过滤）。
      */
     public List<Project> listOf(String uid) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         List<Project> all = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                 .eq(Project::getUid, uid)
                 .orderByAsc(Project::getSelectionStatus)   // implicit < selectable（字典序 i < s，恰好是想要的顺序）
@@ -276,8 +276,8 @@ public class ProjectService {
             throw new IllegalArgumentException("请先登录后再新建工作区");
         }
         String trimmed = name == null ? "" : name.trim();
-        if (trimmed.isEmpty()) throw new IllegalArgumentException("工作区名不能为空");
-        if (trimmed.length() > MAX_NAME_LEN) throw new IllegalArgumentException("工作区名过长（最多 " + MAX_NAME_LEN + " 字）");
+        if (trimmed.isEmpty()){ throw new IllegalArgumentException("工作区名不能为空"); }
+        if (trimmed.length() > MAX_NAME_LEN){ throw new IllegalArgumentException("工作区名过长（最多 " + MAX_NAME_LEN + " 字）"); }
         if (executorId == null || executorId.isBlank()) {
             throw new IllegalArgumentException("本机 OpenSSH 别名工作区必须绑定一台本机执行器");
         }
@@ -329,7 +329,7 @@ public class ProjectService {
 
     private static String normalizeAlias(String sshAlias) {
         String alias = sshAlias == null ? "" : sshAlias.trim();
-        if (alias.isEmpty()) throw new IllegalArgumentException("请填写本机 OpenSSH 别名（~/.ssh/config 里的 Host）");
+        if (alias.isEmpty()){ throw new IllegalArgumentException("请填写本机 OpenSSH 别名（~/.ssh/config 里的 Host）"); }
         if (!alias.matches("[A-Za-z0-9._@-]+")) {
             throw new IllegalArgumentException("SSH 别名只允许字母数字和 . _ @ -：" + alias);
         }
@@ -385,7 +385,7 @@ public class ProjectService {
      * 「新建对话时带了个过期工作区 id」变成整轮失败。
      */
     public Project ownedOrNull(String uid, String projectId) {
-        if (uid == null || uid.isBlank() || projectId == null || projectId.isBlank()) return null;
+        if (uid == null || uid.isBlank() || projectId == null || projectId.isBlank()){ return null; }
         Project p = projectMapper.selectById(projectId);
         return (p != null && uid.equals(p.getUid())) ? p : null;
     }
@@ -447,7 +447,7 @@ public class ProjectService {
      * 界面据此显示「未绑定目录」，不做任何猜路径的兜底。
      */
     public List<ProjectRoot> rootsOf(Project p) {
-        if (p == null || p.getId() == null) return List.of();
+        if (p == null || p.getId() == null){ return List.of(); }
         List<ProjectRoot> rows = projectRootMapper.selectList(new LambdaQueryWrapper<ProjectRoot>()
                 .eq(ProjectRoot::getProjectId, p.getId())
                 .orderByAsc(ProjectRoot::getSortNo));
@@ -462,7 +462,7 @@ public class ProjectService {
     public ProjectRoot primaryRootOf(Project p) {
         List<ProjectRoot> roots = rootsOf(p);
         for (ProjectRoot r : roots) {
-            if (r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY) return r;
+            if (r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY){ return r; }
         }
         return roots.isEmpty() ? null : roots.get(0);
     }
@@ -494,8 +494,8 @@ public class ProjectService {
      * <p>这是“工作区 → 执行器”的唯一折算口径，路由层不要各写一份。
      */
     public String executorIdOf(Project p) {
-        if (isLocal(p)) return p.getExecutorId();
-        if (isSshAlias(p)) return com.wenqu.ai.ssh.SshAliasIds.virtualId(p.getExecutorId(), p.getSshAlias());
+        if (isLocal(p)){ return p.getExecutorId(); }
+        if (isSshAlias(p)){ return com.wenqu.ai.ssh.SshAliasIds.virtualId(p.getExecutorId(), p.getSshAlias()); }
         return null;
     }
 
@@ -529,8 +529,8 @@ public class ProjectService {
                 throw new IllegalArgumentException("同一个文件夹不能重复添加：" + path);
             }
             String alias = raw.alias() == null ? "" : raw.alias().trim();
-            if (alias.isEmpty()) alias = baseName(path);
-            if (alias.length() > 60) alias = alias.substring(0, 60);
+            if (alias.isEmpty()){ alias = baseName(path); }
+            if (alias.length() > 60){ alias = alias.substring(0, 60); }
             if (alias.isEmpty() || ".".equals(alias) || "..".equals(alias)
                     || alias.indexOf('/') >= 0 || alias.indexOf('\\') >= 0) {
                 throw new IllegalArgumentException("文件夹名称不合法：" + alias);
@@ -546,7 +546,7 @@ public class ProjectService {
     }
 
     private static boolean isAbsolutePath(String path) {
-        if (path.startsWith("/")) return true;
+        if (path.startsWith("/")){ return true; }
         return path.length() >= 3 && Character.isLetter(path.charAt(0))
                 && path.charAt(1) == ':' && (path.charAt(2) == '/' || path.charAt(2) == '\\');
     }
@@ -649,7 +649,7 @@ public class ProjectService {
         } else if (Project.STATUS_ARCHIVED.equals(p.getStatus())) {
             // 仅「已归档 → 恢复」时还原；本来就是 active 的重复置位不动作
             ScheduledJobService jobs = scheduledJobProvider.getIfAvailable();
-            if (jobs != null) jobs.resumeByArchive(p.getId());
+            if (jobs != null){ jobs.resumeByArchive(p.getId()); }
         }
         p.setStatus(status);
         p.setUpdateTime(java.time.LocalDateTime.now());

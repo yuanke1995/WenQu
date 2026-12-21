@@ -53,7 +53,7 @@ public final class SkillRef {
     }
 
     public static SkillRef parse(String raw) {
-        if (raw == null || raw.isBlank()) throw new BizException("技能引用不能为空");
+        if (raw == null || raw.isBlank()){ throw new BizException("技能引用不能为空"); }
         String ref = raw.trim();
         if (ref.startsWith(WenquSkillRepository.SOURCE_BUILTIN + ":")) {
             return new SkillRef(WenquSkillRepository.SOURCE_BUILTIN, null, name(ref.substring("builtin:".length())), true);
@@ -67,7 +67,7 @@ public final class SkillRef {
         int slash = ref.indexOf('/');
         if (slash > 0) {
             String uid = ref.substring(0, slash).trim();
-            if (uid.isEmpty()) throw new BizException("技能引用缺少归属人: " + ref);
+            if (uid.isEmpty()){ throw new BizException("技能引用缺少归属人: " + ref); }
             return new SkillRef(WenquSkillRepository.SOURCE_USER, uid, name(ref.substring(slash + 1)), false);
         }
         return new SkillRef(null, null, name(ref), false);
@@ -75,9 +75,9 @@ public final class SkillRef {
 
     private static SkillRef colonScoped(String source, String rest, boolean canonical) {
         int split = rest.lastIndexOf(':');
-        if (split <= 0) throw new BizException("技能引用格式应为 " + source + ":<归属>:<名称>: " + rest);
+        if (split <= 0){ throw new BizException("技能引用格式应为 " + source + ":<归属>:<名称>: " + rest); }
         String owner = rest.substring(0, split).trim();
-        if (owner.isEmpty()) throw new BizException("技能引用缺少归属: " + rest);
+        if (owner.isEmpty()){ throw new BizException("技能引用缺少归属: " + rest); }
         return new SkillRef(source, owner, name(rest.substring(split + 1)), canonical);
     }
 
@@ -92,7 +92,7 @@ public final class SkillRef {
     /** 输出稳定引用：裸名保留为裸名（当前用户优先），其余写规范格式。 */
     public String canonicalText() {
         if (!canonical) {
-            if (source == null) return name;
+            if (source == null){ return name; }
             return source + ":" + owner + ":" + name;   // legacy {uid}/{name} 归一
         }
         return source + ":" + (owner == null ? "" : owner + ":") + name;

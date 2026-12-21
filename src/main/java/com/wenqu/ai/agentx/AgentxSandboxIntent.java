@@ -90,7 +90,7 @@ public class AgentxSandboxIntent {
 
     /** 续跑轮（无正文）：建过实例的会话沿用当前档，否则默认工作区档。 */
     private boolean keyedDownstream(String key, ChatCommand cmd) {
-        if (!sessions.hasHeld(key)) return true;
+        if (!sessions.hasHeld(key)){ return true; }
         return sessions.sandboxAttached(key) || pinnedLocal(cmd);
     }
 
@@ -101,7 +101,7 @@ public class AgentxSandboxIntent {
             return "intent-en";
         }
         for (String word : SANDBOX_INTENT_ZH) {
-            if (q.contains(word)) return "intent-zh:" + word;
+            if (q.contains(word)){ return "intent-zh:" + word; }
         }
         return null;
     }

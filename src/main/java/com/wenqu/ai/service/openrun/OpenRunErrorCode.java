@@ -32,13 +32,13 @@ public final class OpenRunErrorCode {
 
     /** native 失败文案 → 稳定码。判据刻意保守：拿不准就 internal_error，不按子串乱猜。 */
     public static String classify(String nativeMessage) {
-        if (nativeMessage == null || nativeMessage.isBlank()) return INTERNAL_ERROR;
+        if (nativeMessage == null || nativeMessage.isBlank()){ return INTERNAL_ERROR; }
         String m = nativeMessage.toLowerCase();
         if (m.contains("限流") || m.contains("请求过于频繁") || m.contains("频率")
                 || m.contains("too many") || m.contains("rate limit") || m.contains("429")) {
             return RATE_LIMITED;
         }
-        if (m.contains("智能体不存在") || m.contains("agent not found")) return AGENT_NOT_FOUND;
+        if (m.contains("智能体不存在") || m.contains("agent not found")){ return AGENT_NOT_FOUND; }
         return INTERNAL_ERROR;
     }
 
@@ -49,7 +49,7 @@ public final class OpenRunErrorCode {
      * 「提问前台等待结束，本轮先继续」——那是继续不是超时，必须排除，否则会把正常轮标成超时。</p>
      */
     public static boolean isApprovalTimeoutWarn(String text) {
-        if (text == null || text.isBlank()) return false;
+        if (text == null || text.isBlank()){ return false; }
         return text.contains("等待超时") && text.contains("未继续执行");
     }
 }

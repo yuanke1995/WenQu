@@ -113,8 +113,8 @@ public class ProjectFileService {
             List<Map<String, Object>> files = new ArrayList<>();
             for (Map<String, Object> one : raw) {
                 String name = str(one.get("name"));
-                if (!shownName(name)) continue;
-                if (Boolean.TRUE.equals(one.get("isSymlink"))) continue;
+                if (!shownName(name)){ continue; }
+                if (Boolean.TRUE.equals(one.get("isSymlink"))){ continue; }
                 boolean isDir = Boolean.TRUE.equals(one.get("isDir"));
                 Map<String, Object> e = new LinkedHashMap<>();
                 String rel = at.rel.isEmpty() ? name : at.rel + "/" + name;
@@ -123,7 +123,7 @@ public class ProjectFileService {
                 e.put("path", at.root.getAlias() + "/" + rel);
                 e.put("size", isDir ? 0L : asLong(one.get("size")));
                 e.put("mtime", asLong(one.get("mtimeMs")));
-                if (!isDir) addViewUrl(e, p.getId(), at.root.getAlias() + "/" + rel, asLong(one.get("size")));
+                if (!isDir){ addViewUrl(e, p.getId(), at.root.getAlias() + "/" + rel, asLong(one.get("size"))); }
                 (isDir ? dirs : files).add(e);
             }
             dirs.sort(Comparator.comparing(x -> str(x.get("name")).toLowerCase(Locale.ROOT)));
@@ -142,9 +142,9 @@ public class ProjectFileService {
     public String promptBriefOfSession(String sessionId) {
         try {
             Project project = projectService.projectOfSession(sessionId);
-            if (project == null || !projectService.isDirect(project)) return null;
+            if (project == null || !projectService.isDirect(project)){ return null; }
             List<ProjectRoot> roots = projectService.rootsOf(project);
-            if (roots.isEmpty()) return null;
+            if (roots.isEmpty()){ return null; }
             StringBuilder sb = new StringBuilder(projectService.isSshAlias(project)
                     ? "\n\n【远程工作区】这个工作区绑定的是远端 SSH 主机上的真实目录，文件与命令工具直接读写/执行在远端："
                     : "\n\n【本机工作区】这个工作区绑定的是你电脑上的真实目录，文件工具直接读写它们：");
@@ -156,9 +156,9 @@ public class ProjectFileService {
                     List<Map<String, Object>> raw = executorFiles.list(executorId(project), roots, r.getPath());
                     for (Map<String, Object> e : raw) {
                         String name = str(e.get("name"));
-                        if (name.isBlank() || !shownName(name)) continue;
+                        if (name.isBlank() || !shownName(name)){ continue; }
                         names.add(Boolean.TRUE.equals(e.get("isDir")) ? name + "/" : name);
-                        if (names.size() >= BRIEF_MAX_ENTRIES) break;
+                        if (names.size() >= BRIEF_MAX_ENTRIES){ break; }
                     }
                 } catch (Exception ignore) {
                     // 单个源读不到不影响其他源；这一条只报目录本身
@@ -200,7 +200,7 @@ public class ProjectFileService {
      * 列表会带 {@code localOffline} 标记，界面要说明「本机文件暂时看不到」。
      */
     private SessionWorkspaceService.Workspace sessionLocal(String sessionId) {
-        if (sessionWorkspace == null || !sessionWorkspace.localOnline(sessionId)) return null;
+        if (sessionWorkspace == null || !sessionWorkspace.localOnline(sessionId)){ return null; }
         return sessionWorkspace.existingLocal(sessionId);
     }
 
@@ -228,10 +228,10 @@ public class ProjectFileService {
         if (SESSION_VIEW_MARK.equals(parts[0])) {
             String rest = parts[1];
             int sep = rest.indexOf(TOKEN_SEP);
-            if (sep <= 0 || sep == rest.length() - 1) throw new IllegalArgumentException("预览地址无效");
+            if (sep <= 0 || sep == rest.length() - 1){ throw new IllegalArgumentException("预览地址无效"); }
             String sessionId = rest.substring(0, sep);
             String owner = projectService.uidOfSession(sessionId);
-            if (owner == null || owner.isBlank()) throw new IllegalArgumentException("会话不存在或已删除");
+            if (owner == null || owner.isBlank()){ throw new IllegalArgumentException("会话不存在或已删除"); }
             Project p = projectService.projectOfSession(sessionId);
             if (p != null && projectService.isDirect(p)) {
                 return viewFromLocal(p, rest.substring(sep + 1));
@@ -244,7 +244,7 @@ public class ProjectFileService {
             return viewFromServer(file);
         }
         Project p = projectService.byId(parts[0]);
-        if (p == null || !projectService.isDirect(p)) throw new IllegalArgumentException("工作区不存在或已删除");
+        if (p == null || !projectService.isDirect(p)){ throw new IllegalArgumentException("工作区不存在或已删除"); }
         return viewFromLocal(p, parts[1]);
     }
 
@@ -253,15 +253,15 @@ public class ProjectFileService {
         Target t = target(p, roots, virtualPath, false);
         String abs = abs(t.root, t.rel);
         Map<String, Object> st = executorFiles.stat(executorId(p), roots, abs);
-        if (Boolean.TRUE.equals(st.get("isDir"))) throw new IllegalArgumentException("这是一个文件夹，不能预览");
+        if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹，不能预览"); }
         String name = str(st.get("name"));
         long size = asLong(st.get("size"));
         String ext = PreviewTypes.extOf(name);
         String contentType = PreviewTypes.viewContentType(ext);
-        if (contentType == null) throw new IllegalArgumentException("该文件类型不支持预览，请下载后查看");
+        if (contentType == null){ throw new IllegalArgumentException("该文件类型不支持预览，请下载后查看"); }
         String capError = PreviewTypes.viewCapError(ext, size);
-        if (capError != null) throw new IllegalArgumentException(capError);
-        if (size > 10L * 1024 * 1024) throw new IllegalArgumentException("文件太大，不能在这里预览，请下载后查看");
+        if (capError != null){ throw new IllegalArgumentException(capError); }
+        if (size > 10L * 1024 * 1024){ throw new IllegalArgumentException("文件太大，不能在这里预览，请下载后查看"); }
         ExecutorFiles.ReadBytes bytes = executorFiles.readRange(
                 executorId(p), roots, abs, 0, (int) size);
         return new ViewFile(contentType, bytes.bytes(), name);
@@ -271,20 +271,20 @@ public class ProjectFileService {
     private ViewFile viewFromSessionRoot(SessionWorkspaceService.Workspace ws, String virtualPath) {
         List<ProjectRoot> roots = List.of(sessionRoot(ws));
         String rel = virtualPath == null ? "" : virtualPath.trim().replace('\\', '/');
-        while (rel.startsWith("/")) rel = rel.substring(1);
-        if (rel.startsWith("workspace/")) rel = rel.substring("workspace/".length());
+        while (rel.startsWith("/")){ rel = rel.substring(1); }
+        if (rel.startsWith("workspace/")){ rel = rel.substring("workspace/".length()); }
         parseRel(rel, false);
         String abs = abs(roots.get(0), rel);
         Map<String, Object> st = executorFiles.stat(ws.executorId(), roots, abs);
-        if (Boolean.TRUE.equals(st.get("isDir"))) throw new IllegalArgumentException("这是一个文件夹，不能预览");
+        if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹，不能预览"); }
         String name = str(st.get("name"));
         long size = asLong(st.get("size"));
         String ext = PreviewTypes.extOf(name);
         String contentType = PreviewTypes.viewContentType(ext);
-        if (contentType == null) throw new IllegalArgumentException("该文件类型不支持预览，请下载后查看");
+        if (contentType == null){ throw new IllegalArgumentException("该文件类型不支持预览，请下载后查看"); }
         String capError = PreviewTypes.viewCapError(ext, size);
-        if (capError != null) throw new IllegalArgumentException(capError);
-        if (size > 10L * 1024 * 1024) throw new IllegalArgumentException("文件太大，不能在这里预览，请下载后查看");
+        if (capError != null){ throw new IllegalArgumentException(capError); }
+        if (size > 10L * 1024 * 1024){ throw new IllegalArgumentException("文件太大，不能在这里预览，请下载后查看"); }
         ExecutorFiles.ReadBytes bytes = executorFiles.readRange(ws.executorId(), roots, abs, 0, (int) size);
         return new ViewFile(contentType, bytes.bytes(), name);
     }
@@ -293,9 +293,9 @@ public class ProjectFileService {
         String name = file.getFileName().toString();
         String ext = PreviewTypes.extOf(name);
         String contentType = PreviewTypes.viewContentType(ext);
-        if (contentType == null) throw new IllegalArgumentException("该文件类型不支持预览，请下载后查看");
+        if (contentType == null){ throw new IllegalArgumentException("该文件类型不支持预览，请下载后查看"); }
         String capError = PreviewTypes.viewCapError(ext, sizeOf(file));
-        if (capError != null) throw new IllegalArgumentException(capError);
+        if (capError != null){ throw new IllegalArgumentException(capError); }
         try {
             return new ViewFile(contentType, Files.readAllBytes(file), name);
         } catch (IOException e) {
@@ -310,7 +310,7 @@ public class ProjectFileService {
         Target t = target(p, roots, relPath, false);
         String abs = abs(t.root, t.rel);
         Map<String, Object> st = executorFiles.stat(executorId(p), roots, abs);
-        if (Boolean.TRUE.equals(st.get("isDir"))) throw new IllegalArgumentException("这是一个文件夹，不能按文本预览");
+        if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹，不能按文本预览"); }
         String name = str(st.get("name"));
         String ext = PreviewTypes.extOf(name);
         if (!PreviewTypes.isReadable(ext)) {
@@ -357,11 +357,11 @@ public class ProjectFileService {
     public String readWorkspaceMemory(String uid, String projectId) {
         try {
             Project p = projectService.detail(uid, projectId);
-            if (!projectService.isDirect(p)) return "";
+            if (!projectService.isDirect(p)){ return ""; }
             List<ProjectRoot> roots = requireRoots(p);
             String abs = memoryAbs(roots);
-            if (!executorFiles.online(executorId(p))) return "";
-            if (!executorFiles.exists(executorId(p), roots, abs)) return "";
+            if (!executorFiles.online(executorId(p))){ return ""; }
+            if (!executorFiles.exists(executorId(p), roots, abs)){ return ""; }
             return executorFiles.readText(executorId(p), roots, abs, WORKSPACE_MEMORY_READ_CAP);
         } catch (Exception e) {
             log.warn("读取工作区记忆失败（视为空）：{}", e.getMessage());
@@ -372,7 +372,7 @@ public class ProjectFileService {
     /** 写回工作区级记忆（{@code 主根/.wenqu/MEMORY.md}），经执行器原子写。 */
     public void saveWorkspaceMemory(String uid, String projectId, String content) {
         Project p = writableProject(uid, projectId);
-        if (!projectService.isDirect(p)) throw new IllegalArgumentException("这个工作区还没有绑定执行后端或源文件夹");
+        if (!projectService.isDirect(p)){ throw new IllegalArgumentException("这个工作区还没有绑定执行后端或源文件夹"); }
         List<ProjectRoot> roots = requireRoots(p);
         String abs = memoryAbs(roots);
         executorFiles.writeText(executorId(p), roots, abs, content == null ? "" : content);
@@ -381,7 +381,7 @@ public class ProjectFileService {
     private static String memoryAbs(List<ProjectRoot> roots) {
         ProjectRoot r = primary(roots);
         String base = r.getPath().replace('\\', '/');
-        while (base.length() > 1 && base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        while (base.length() > 1 && base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
         return base + "/" + WORKSPACE_MEMORY_FILE;
     }
 
@@ -430,7 +430,7 @@ public class ProjectFileService {
         Target t = target(p, roots, relPath, false);
         String abs = abs(t.root, t.rel);
         Map<String, Object> st = executorFiles.stat(executorId(p), roots, abs);
-        if (Boolean.TRUE.equals(st.get("isDir"))) throw new IllegalArgumentException("这是一个文件夹");
+        if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹"); }
         String name = str(st.get("name"));
         long size = asLong(st.get("size"));
         return new Download(name, size, out -> {
@@ -438,7 +438,7 @@ public class ProjectFileService {
             while (offset < size) {
                 int want = (int) Math.min(DOWNLOAD_CHUNK, size - offset);
                 ExecutorFiles.ReadBytes chunk = executorFiles.readRange(executorId(p), roots, abs, offset, want);
-                if (chunk.bytes().length == 0) break;
+                if (chunk.bytes().length == 0){ break; }
                 out.write(chunk.bytes());
                 offset += chunk.bytes().length;
             }
@@ -449,12 +449,12 @@ public class ProjectFileService {
     private Download downloadFromSessionRoot(SessionWorkspaceService.Workspace ws, String relPath) {
         List<ProjectRoot> roots = List.of(sessionRoot(ws));
         String rel = relPath == null ? "" : relPath.trim().replace('\\', '/');
-        while (rel.startsWith("/")) rel = rel.substring(1);
-        if (rel.startsWith("workspace/")) rel = rel.substring("workspace/".length());
+        while (rel.startsWith("/")){ rel = rel.substring(1); }
+        if (rel.startsWith("workspace/")){ rel = rel.substring("workspace/".length()); }
         parseRel(rel, false);
         String abs = abs(roots.get(0), rel);
         Map<String, Object> st = executorFiles.stat(ws.executorId(), roots, abs);
-        if (Boolean.TRUE.equals(st.get("isDir"))) throw new IllegalArgumentException("这是一个文件夹");
+        if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹"); }
         String name = str(st.get("name"));
         long size = asLong(st.get("size"));
         return new Download(name, size, out -> {
@@ -463,7 +463,7 @@ public class ProjectFileService {
                 int want = (int) Math.min(DOWNLOAD_CHUNK, size - offset);
                 ExecutorFiles.ReadBytes chunk = executorFiles.readRange(
                         ws.executorId(), roots, abs, offset, want);
-                if (chunk.bytes().length == 0) break;
+                if (chunk.bytes().length == 0){ break; }
                 out.write(chunk.bytes());
                 offset += chunk.bytes().length;
             }
@@ -502,7 +502,7 @@ public class ProjectFileService {
         for (ProjectRoot r : roots) {
             for (Map<String, Object> row : executorFiles.tree(executorId, roots, r.getPath(),
                     MAX_ENTRIES, MAX_TREE_DEPTH)) {
-                if (Boolean.TRUE.equals(row.get("isDir"))) continue;
+                if (Boolean.TRUE.equals(row.get("isDir"))){ continue; }
                 String virtualPath = r.getAlias() + "/" + str(row.get("path"));
                 String ext = PreviewTypes.extOf(str(row.get("name")));
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -556,13 +556,13 @@ public class ProjectFileService {
             throw new IllegalArgumentException("这个工作区还没有绑定执行后端或源文件夹");
         }
         List<ProjectRoot> roots = projectService.rootsOf(p);
-        if (roots.isEmpty()) throw new IllegalArgumentException("这个工作区还没有绑定执行后端或源文件夹");
+        if (roots.isEmpty()){ throw new IllegalArgumentException("这个工作区还没有绑定执行后端或源文件夹"); }
         return roots;
     }
 
     private static ProjectRoot primary(List<ProjectRoot> roots) {
         for (ProjectRoot r : roots) {
-            if (r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY) return r;
+            if (r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY){ return r; }
         }
         return roots.get(0);
     }
@@ -575,10 +575,10 @@ public class ProjectFileService {
      */
     private static Target target(Project p, List<ProjectRoot> roots, String path, boolean rootAllowed) {
         String raw = path == null ? "" : path.trim().replace('\\', '/');
-        while (raw.startsWith("/")) raw = raw.substring(1);
-        while (raw.length() > 1 && raw.endsWith("/")) raw = raw.substring(0, raw.length() - 1);
+        while (raw.startsWith("/")){ raw = raw.substring(1); }
+        while (raw.length() > 1 && raw.endsWith("/")){ raw = raw.substring(0, raw.length() - 1); }
         if (raw.isEmpty() || ".".equals(raw)) {
-            if (!rootAllowed) throw new IllegalArgumentException("缺少文件路径");
+            if (!rootAllowed){ throw new IllegalArgumentException("缺少文件路径"); }
             ProjectRoot r = primary(roots);
             return new Target(r, "", r.getAlias());
         }
@@ -592,22 +592,22 @@ public class ProjectFileService {
                 break;
             }
         }
-        if (root == null) throw new IllegalArgumentException("不认识这个源文件夹：" + alias);
-        if (!rel.isEmpty()) parseRel(rel, false);
+        if (root == null){ throw new IllegalArgumentException("不认识这个源文件夹：" + alias); }
+        if (!rel.isEmpty()){ parseRel(rel, false); }
         return new Target(root, rel, rel.isEmpty() ? alias : alias + "/" + rel);
     }
 
     private static String abs(ProjectRoot root, String rel) {
         String base = root.getPath().replace('\\', '/');
-        while (base.length() > 1 && base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        while (base.length() > 1 && base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
         return rel == null || rel.isEmpty() ? base : base + "/" + rel;
     }
 
     private static void parseRel(String rel, boolean rootAllowed) {
         String raw = rel == null ? "" : rel.trim().replace('\\', '/');
-        while (raw.endsWith("/")) raw = raw.substring(0, raw.length() - 1);
+        while (raw.endsWith("/")){ raw = raw.substring(0, raw.length() - 1); }
         if (raw.isEmpty()) {
-            if (rootAllowed) return;
+            if (rootAllowed){ return; }
             throw new IllegalArgumentException("缺少文件路径");
         }
         for (String seg : raw.split("/")) {
@@ -648,17 +648,17 @@ public class ProjectFileService {
             throw new IllegalArgumentException("预览地址无效");
         }
         int sep = raw.indexOf(TOKEN_SEP);
-        if (sep <= 0 || sep == raw.length() - 1) throw new IllegalArgumentException("预览地址无效");
+        if (sep <= 0 || sep == raw.length() - 1){ throw new IllegalArgumentException("预览地址无效"); }
         return new String[]{raw.substring(0, sep), raw.substring(sep + 1)};
     }
 
     private Path sessionBase(String uid, String sessionId) {
         Path workspaceRoot = workspaceRootOf(uid);
         String id = sessionId == null ? "" : sessionId.strip();
-        if (id.isEmpty()) throw new IllegalArgumentException("缺少会话标识");
-        if (!SESSION_ID_RE.matcher(id).matches()) throw new IllegalArgumentException("非法会话标识");
+        if (id.isEmpty()){ throw new IllegalArgumentException("缺少会话标识"); }
+        if (!SESSION_ID_RE.matcher(id).matches()){ throw new IllegalArgumentException("非法会话标识"); }
         Path base = workspaceRoot.resolve("sessions").resolve(id).toAbsolutePath().normalize();
-        if (!base.startsWith(workspaceRoot)) throw new IllegalArgumentException("非法会话标识");
+        if (!base.startsWith(workspaceRoot)){ throw new IllegalArgumentException("非法会话标识"); }
         return base;
     }
 
@@ -724,8 +724,8 @@ public class ProjectFileService {
             java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
 
     private static Path resolveIn(Path baseDir, String relPath) {
-        if (relPath == null || relPath.isBlank()) throw new IllegalArgumentException("缺少文件路径");
-        if (relPath.contains("\u0000")) throw new IllegalArgumentException("非法文件路径");
+        if (relPath == null || relPath.isBlank()){ throw new IllegalArgumentException("缺少文件路径"); }
+        if (relPath.contains("\u0000")){ throw new IllegalArgumentException("非法文件路径"); }
         Path base = baseDir.toAbsolutePath().normalize();
         Path target;
         try {
@@ -733,9 +733,9 @@ public class ProjectFileService {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("非法文件路径");
         }
-        if (!target.startsWith(base)) throw new IllegalArgumentException("非法文件路径");
+        if (!target.startsWith(base)){ throw new IllegalArgumentException("非法文件路径"); }
         try {
-            if (!target.toRealPath().startsWith(base.toRealPath())) throw new IllegalArgumentException("非法文件路径");
+            if (!target.toRealPath().startsWith(base.toRealPath())){ throw new IllegalArgumentException("非法文件路径"); }
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (java.nio.file.NoSuchFileException e) {
@@ -743,7 +743,7 @@ public class ProjectFileService {
         } catch (IOException e) {
             throw new IllegalArgumentException("读不到这个文件");
         }
-        if (!Files.isRegularFile(target)) throw new IllegalArgumentException("文件不存在");
+        if (!Files.isRegularFile(target)){ throw new IllegalArgumentException("文件不存在"); }
         return target;
     }
 
@@ -751,7 +751,7 @@ public class ProjectFileService {
         Path rel = base.relativize(file);
         for (Path seg : rel) {
             String s = seg.toString();
-            if (s.startsWith(".") || s.equals("node_modules") || s.equals("__pycache__")) return true;
+            if (s.startsWith(".") || s.equals("node_modules") || s.equals("__pycache__")){ return true; }
         }
         return false;
     }

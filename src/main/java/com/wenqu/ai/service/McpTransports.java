@@ -31,7 +31,7 @@ public final class McpTransports {
         // 0.18.3 的签名是 (builder, method, uri, body, ctx)——第 4 参是请求体，不是 userAgent
         McpSyncHttpClientRequestCustomizer customizer = headers == null || headers.isEmpty() ? null
                 : (reqBuilder, method, uri, body, ctx) -> headers.forEach(reqBuilder::header);
-        if ("sse".equalsIgnoreCase(type)) return buildSse(url, customizer);
+        if ("sse".equalsIgnoreCase(type)){ return buildSse(url, customizer); }
         return buildStreamable(url, customizer);
     }
 
@@ -48,7 +48,7 @@ public final class McpTransports {
         }
         HttpClientSseClientTransport.Builder builder =
                 HttpClientSseClientTransport.builder(base).sseEndpoint(ssePath);
-        if (c != null) builder.httpRequestCustomizer(c);
+        if (c != null){ builder.httpRequestCustomizer(c); }
         return builder.build();
     }
 
@@ -67,7 +67,7 @@ public final class McpTransports {
                 .endpoint(endpoint)
                 .resumableStreams(false)
                 .openConnectionOnStartup(false);
-        if (c != null) builder.httpRequestCustomizer(c);
+        if (c != null){ builder.httpRequestCustomizer(c); }
         return builder.build();
     }
 
@@ -78,7 +78,7 @@ public final class McpTransports {
      * @return 解析出的头；无保存/解密失败返回空表
      */
     public static Map<String, String> headersOf(String stored, ConfigCryptoService cryptoService) {
-        if (stored == null || stored.isBlank()) return Map.of();
+        if (stored == null || stored.isBlank()){ return Map.of(); }
         try {
             return McpHeaders.parse(cryptoService.decrypt(stored));
         } catch (Exception e) {

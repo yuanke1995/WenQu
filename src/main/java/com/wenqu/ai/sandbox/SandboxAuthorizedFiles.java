@@ -36,9 +36,9 @@ final class SandboxAuthorizedFiles {
     /** 授权根下的普通文件是否存在（只认真正拿到的 0；没拿到退出码不等于「这文件在」）。 */
     boolean regularFileExists(String path) {
         String normalized = ProvisionerSandboxBackend.normalizePath(path);
-        if (!backend.canReadPathForAuthorized(normalized)) return false;
+        if (!backend.canReadPathForAuthorized(normalized)){ return false; }
         String root = firstChildRoot(normalized);
-        if (root == null) return false;
+        if (root == null){ return false; }
         String pathB64 = b64(normalized);
         String rootB64 = b64(root);
         String command = "python3 -c \"import base64, os, stat; "
@@ -76,7 +76,7 @@ final class SandboxAuthorizedFiles {
     }
 
     private int downloadScoped(String normalized, String root, String targetPath, int maxBytes) {
-        if (maxBytes < 0) throw new IllegalArgumentException("file download limit must be non-negative");
+        if (maxBytes < 0){ throw new IllegalArgumentException("file download limit must be non-negative"); }
         String[] relativeParts = normalized.substring(root.length() + 1).split("/");
         String exportPath = "/tmp/.yuxi-file-snapshot-" + UUID.randomUUID().toString().replace("-", "");
         String command = SandboxFileScripts.snapshotCommand(root, relativeParts, exportPath, maxBytes);
@@ -128,7 +128,7 @@ final class SandboxAuthorizedFiles {
         try (FileOutputStream out = new FileOutputStream(targetPath)) {
             for (byte[] chunk : client.downloadFile(exportPath, Duration.ofSeconds(backend.commandTimeoutSecondsForAuthorized()))) {
                 actualSize += chunk.length;
-                if (actualSize > maxBytes) throw new FileTransferLimitError("file exceeds transfer limit: " + normalized);
+                if (actualSize > maxBytes){ throw new FileTransferLimitError("file exceeds transfer limit: " + normalized); }
                 digest.update(chunk);
                 out.write(chunk);
             }
@@ -198,7 +198,7 @@ final class SandboxAuthorizedFiles {
             throw new FileNotFoundError(normalized);
         }
         String payload = SandboxFileScripts.firstSafeListLine(result.output());
-        if (payload == null) throw new RuntimeException("sandbox directory listing did not return a safe payload");
+        if (payload == null){ throw new RuntimeException("sandbox directory listing did not return a safe payload"); }
         return SandboxFileScripts.parseSafeList(payload);
     }
 
@@ -234,7 +234,7 @@ final class SandboxAuthorizedFiles {
         }
         String[] parts = normalized.substring(normalizedRoot.length() + 1).split("/");
         ProvisionerSandboxBackend.ExecuteResponse result = backend.execute(SandboxFileScripts.deleteCommand(normalizedRoot, parts));
-        if (result.exitCode() != null && result.exitCode() != 0) throw new FileNotFoundError(normalized);
+        if (result.exitCode() != null && result.exitCode() != 0){ throw new FileNotFoundError(normalized); }
     }
 
     /** 相对授权根的子路径段（等于根时为空数组）。 */

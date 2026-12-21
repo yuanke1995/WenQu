@@ -32,7 +32,7 @@ final class AgentxTodoWriter {
     TodoService.WriteFn of(RunChannel channel, WenquAgentxTools.TurnHooks hooks) {
         return (items, state) -> {
             var n = todoService.normalize(items);
-            if (!n.ok()) return "错误：清单没有有效条目，每项都要写一句可验收的动作。";
+            if (!n.ok()){ return "错误：清单没有有效条目，每项都要写一句可验收的动作。"; }
             String turnId = hooks.turnId().get();
             // 存储：框架这一轮活着的 AgentState（框架自己 todo_write 的同一份 tasksContext）。
             // 写不进去就不往下走——宁可这轮没有清单，也不能出现「右栏有清单、框架那边没有」
@@ -44,7 +44,7 @@ final class AgentxTodoWriter {
                 return "错误：清单写入失败（" + written.reason() + "），本轮未能更新任务清单。";
             }
             String doc = todoBridge.docJson(state, n.items(), turnId);
-            if (doc == null) return "错误：清单写入后读不出条目，本轮未能同步任务清单。";
+            if (doc == null){ return "错误：清单写入后读不出条目，本轮未能同步任务清单。"; }
             // 当前步骤：清单里唯一 doing 的那一项（归一后至多一项）。工具卡按它打 stepId，
             // 执行详情据此把工具与产物归到具体步骤；没有 doing 就归 -1（还没进到某一步）
             hooks.step().index(activeIndex(n));
@@ -52,7 +52,7 @@ final class AgentxTodoWriter {
             sessionEventService.append(hooks.sessionId(), hooks.userId(), turnId, "todo", doc);
             // 会话表那一份只是重启后的回显兜底（权威真源是框架 state；见 TodoBridge 类注释）
             todoService.save(hooks.sessionId(), doc);
-            if (channel != null) channel.emit(RunEventType.TODO, doc);
+            if (channel != null){ channel.emit(RunEventType.TODO, doc); }
             return todoService.describe(n);
         };
     }
@@ -60,7 +60,7 @@ final class AgentxTodoWriter {
     /** 清单里唯一 doing 那项的下标（没有则 -1）。 */
     private static int activeIndex(TodoService.Normalized n) {
         for (int i = 0; i < n.items().size(); i++) {
-            if ("doing".equals(n.items().get(i).status())) return i;
+            if ("doing".equals(n.items().get(i).status())){ return i; }
         }
         return -1;
     }

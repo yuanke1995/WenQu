@@ -34,19 +34,19 @@ public final class UsageAccumulator {
      * 无 native 者要么是空用量（中间块），要么是已被 Spring AI 累加过的值（混入会重复计数）。
      */
     public void accept(String respId, Usage usage) {
-        if (usage == null) return;
+        if (usage == null){ return; }
         Integer prompt = usage.getPromptTokens();
         Integer completion = usage.getCompletionTokens();
         long p = prompt == null ? 0 : prompt;
         long c = completion == null ? 0 : completion;
-        if (p <= 0 && c <= 0) return;
+        if (p <= 0 && c <= 0){ return; }
         Object nativeUsage;
         try {
             nativeUsage = usage.getNativeUsage();
         } catch (Exception e) {
             return;
         }
-        if (nativeUsage == null) return;
+        if (nativeUsage == null){ return; }
         String key = (respId == null || respId.isBlank() || "NO_ID".equals(respId))
                 ? "#anon-" + anonSeq.incrementAndGet() : respId;
         long cached = cachedTokensOf(usage);
@@ -107,24 +107,24 @@ public final class UsageAccumulator {
         } catch (Exception e) {
             return 0;
         }
-        if (nativeUsage == null) return 0;
+        if (nativeUsage == null){ return 0; }
         try {
             // ① 强类型记录：promptTokensDetails.cachedTokens（反射免硬编码，兼容不同 Spring AI 版本）
             Object details = invokeNoArg(nativeUsage, "promptTokensDetails");
             Integer typed = intOf(invokeNoArg(details, "cachedTokens"));
-            if (typed != null && typed > 0) return typed;
+            if (typed != null && typed > 0){ return typed; }
             // ②/③ 方言字段：native 转成 JSON Map 后查找
             Map<String, Object> map = com.alibaba.fastjson2.JSON.parseObject(
                     com.alibaba.fastjson2.JSON.toJSONString(nativeUsage), Map.class);
             if (map != null) {
                 for (String k : new String[]{"cached_tokens", "prompt_cache_hit_tokens"}) {
                     Integer v = intOf(map.get(k));
-                    if (v != null && v > 0) return v;
+                    if (v != null && v > 0){ return v; }
                 }
                 Object d = map.get("prompt_tokens_details");
                 if (d instanceof Map<?, ?> dm) {
                     Integer v = intOf(dm.get("cached_tokens"));
-                    if (v != null && v > 0) return v;
+                    if (v != null && v > 0){ return v; }
                 }
             }
             return 0;
@@ -134,7 +134,7 @@ public final class UsageAccumulator {
     }
 
     private static Object invokeNoArg(Object target, String method) {
-        if (target == null) return null;
+        if (target == null){ return null; }
         try {
             return target.getClass().getMethod(method).invoke(target);
         } catch (Exception e) {
@@ -143,7 +143,7 @@ public final class UsageAccumulator {
     }
 
     private static Integer intOf(Object v) {
-        if (v instanceof Number n) return n.intValue();
+        if (v instanceof Number n){ return n.intValue(); }
         try {
             return v == null ? null : Integer.parseInt(String.valueOf(v));
         } catch (Exception e) {

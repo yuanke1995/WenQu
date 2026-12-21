@@ -59,20 +59,10 @@ public class ConfigSchemaService {
             throw new IllegalStateException("配置字段定义 config-schema.json 加载失败: " + e.getMessage(), e);
         }
 
-        List<JSONObject> ps = new ArrayList<>();
-        JSONArray pa = root.getJSONArray("panels");
-        if (pa != null) for (Object o : pa) ps.add((JSONObject) o);
-        this.panels = List.copyOf(ps);
-
-        Map<String, String> h = new LinkedHashMap<>();
-        JSONObject ej = root.getJSONObject("editable");
-        if (ej != null) for (String k : ej.keySet()) h.put(k, ej.getString(k));
+        this.panels = parsePanels(root);
+        this.tips = parseStringTable(root, "tips");
+        Map<String, String> h = parseStringTable(root, "editable");
         this.help = Map.copyOf(h);
-
-        Map<String, String> t = new LinkedHashMap<>();
-        JSONObject tj = root.getJSONObject("tips");
-        if (tj != null) for (String k : tj.keySet()) t.put(k, tj.getString(k));
-        this.tips = Map.copyOf(t);
 
         List<JSONObject> raws = new ArrayList<>();
         List<Field> fs = new ArrayList<>();
@@ -90,7 +80,7 @@ public class ConfigSchemaService {
                 if (oa != null) {
                     for (Object oo : oa) {
                         Object v = (oo instanceof JSONObject jo) ? jo.get("value") : oo;
-                        if (v != null) opts.add(String.valueOf(v));
+                        if (v != null){ opts.add(String.valueOf(v)); }
                     }
                 }
                 // 声明了 tips 就必须在 tips 表里有文案：否则前端按 tips 键查不到 ⇒ 问号图标静默不渲染
@@ -112,7 +102,7 @@ public class ConfigSchemaService {
                 // 拼不齐时该字段的保存会被 isEditable 静默丢弃——界面提示「已保存」但值没变、
                 // 后端不报错、日志无痕（parse.queue.* 曾因此写成 parse.queueScanIntervalMs，暂停开关点了没反应）
                 String shortKey = j.getString("submitKey");
-                if (shortKey == null || shortKey.isBlank()) shortKey = j.getString("key");
+                if (shortKey == null || shortKey.isBlank()){ shortKey = j.getString("key"); }
                 String group = j.getString("group");
                 if (group != null && !group.isBlank() && shortKey != null && !shortKey.isBlank()
                         && !(group + "." + shortKey).equals(key)) {
@@ -147,6 +137,24 @@ public class ConfigSchemaService {
                 panels.size(), fields.size(), byKey.size(), ons.size());
     }
 
+    /** panels 数组 → 不可变列表；缺失按空处理。 */
+    private static List<JSONObject> parsePanels(JSONObject root) {
+        JSONArray pa = root.getJSONArray("panels");
+        if (pa == null) { return List.of(); }
+        List<JSONObject> ps = new ArrayList<>();
+        for (Object o : pa) { ps.add((JSONObject) o); }
+        return List.copyOf(ps);
+    }
+
+    /** 字符串表（editable/tips）→ 不可变 Map；缺失按空处理。 */
+    private static Map<String, String> parseStringTable(JSONObject root, String name) {
+        JSONObject j = root.getJSONObject(name);
+        if (j == null) { return Map.of(); }
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String k : j.keySet()) { out.put(k, j.getString(k)); }
+        return Map.copyOf(out);
+    }
+
     private static Double dbl(JSONObject j, String k) {
         Object v = j.get(k);
         return v == null ? null : j.getDouble(k);
@@ -172,7 +180,7 @@ public class ConfigSchemaService {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (JSONObject j : rawFields) {
             String p = j.getString("panel");
-            if (p != null && !p.isBlank()) out.add(p);
+            if (p != null && !p.isBlank()){ out.add(p); }
         }
         return out;
     }
@@ -180,11 +188,11 @@ public class ConfigSchemaService {
     /** 指定面板下登记的全部 backendKey（含 hidden；面板不存在返回空表） */
     public java.util.List<String> keysOfPanel(String panel) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (panel == null) return out;
+        if (panel == null){ return out; }
         for (JSONObject j : rawFields) {
             if (panel.equals(j.getString("panel"))) {
                 String bk = j.getString("backendKey");
-                if (bk != null && !bk.isBlank()) out.add(bk);
+                if (bk != null && !bk.isBlank()){ out.add(bk); }
             }
         }
         return out;
@@ -199,7 +207,7 @@ public class ConfigSchemaService {
         Map<String, String> out = new LinkedHashMap<>();
         for (JSONObject j : rawFields) {
             String key = j.getString("backendKey");
-            if (key == null || key.isBlank()) continue;
+            if (key == null || key.isBlank()){ continue; }
             String type = j.getString("type");
             String val = null;
             if ("switch".equals(type)) {
@@ -216,9 +224,9 @@ public class ConfigSchemaService {
                 }
             } else {
                 Object raw = j.get("def");
-                if (raw instanceof String s) val = s;
+                if (raw instanceof String s){ val = s; }
             }
-            if (val != null) out.put(key, val);
+            if (val != null){ out.put(key, val); }
         }
         return out;
     }
@@ -231,15 +239,15 @@ public class ConfigSchemaService {
      */
     public String defStoredValue(String key) {
         for (JSONObject j : rawFields) {
-            if (!key.equals(j.getString("backendKey"))) continue;
+            if (!key.equals(j.getString("backendKey"))){ continue; }
             String type = j.getString("type");
             if ("switch".equals(type)) {
                 Boolean d = j.getBoolean("def");
                 return d == null ? null : String.valueOf(d);
             }
-            if (!"number".equals(type)) return null;
+            if (!"number".equals(type)){ return null; }
             java.math.BigDecimal d = j.getBigDecimal("def");
-            if (d == null) return null;
+            if (d == null){ return null; }
             java.math.BigDecimal factor = j.getBigDecimal("factor");
             if (factor != null && factor.compareTo(java.math.BigDecimal.ZERO) != 0) {
                 d = d.multiply(factor);
@@ -321,12 +329,12 @@ public class ConfigSchemaService {
      * 故保存前统一经此归一；未匹配原样返回（由 isPersonal 白名单判定拒绝）。
      */
     public String backendKeyOf(String pathOrKey) {
-        if (pathOrKey == null) return null;
-        if (byKey.containsKey(pathOrKey)) return pathOrKey;
+        if (pathOrKey == null){ return null; }
+        if (byKey.containsKey(pathOrKey)){ return pathOrKey; }
         for (JSONObject j : rawFields) {
             if (pathOrKey.equals(j.getString("path"))) {
                 String bk = j.getString("backendKey");
-                if (bk != null && !bk.isBlank()) return bk;
+                if (bk != null && !bk.isBlank()){ return bk; }
             }
         }
         return pathOrKey;
@@ -334,7 +342,7 @@ public class ConfigSchemaService {
 
     /** backendKey → 表单 path（个人设置页 values/globals 按 path 回显；未知键原样返回） */
     public String pathOf(String backendKey) {
-        if (backendKey == null) return null;
+        if (backendKey == null){ return null; }
         for (JSONObject j : rawFields) {
             if (backendKey.equals(j.getString("backendKey"))) {
                 String p = j.getString("path");
@@ -348,7 +356,7 @@ public class ConfigSchemaService {
     public List<JSONObject> personalFields() {
         List<JSONObject> out = new ArrayList<>();
         for (JSONObject j : rawFields) {
-            if (j.getBooleanValue("personal", false)) out.add(j);
+            if (j.getBooleanValue("personal", false)){ out.add(j); }
         }
         return out;
     }
@@ -358,7 +366,7 @@ public class ConfigSchemaService {
         Map<String, String> out = new LinkedHashMap<>();
         for (String k : tipsKeys) {
             String v = tips.get(k);
-            if (v != null) out.put(k, v);
+            if (v != null){ out.put(k, v); }
         }
         return out;
     }
@@ -372,17 +380,17 @@ public class ConfigSchemaService {
         Map<String, String> out = new LinkedHashMap<>();
         for (JSONObject j : rawFields) {
             String key = j.getString("backendKey");
-            if (key == null || !wanted.contains(key)) continue;
+            if (key == null || !wanted.contains(key)){ continue; }
             String tipsKey = j.getString("tips");
             String text = tipsKey == null ? null : tips.get(tipsKey);
-            if (text != null && !text.isBlank()) out.put(key, text);
+            if (text != null && !text.isBlank()){ out.put(key, text); }
         }
         // 不在设置页字段面里的键（如库级 rerank.minHits/maxHits——已下放知识库，设置页无字段）：
         // 回落 keyDescriptions 同源说明，弹窗问号不因键不在设置页而断文案
         for (String key : wanted) {
-            if (out.containsKey(key)) continue;
+            if (out.containsKey(key)){ continue; }
             String text = help.get(key);
-            if (text != null && !text.isBlank()) out.put(key, text);
+            if (text != null && !text.isBlank()){ out.put(key, text); }
         }
         return out;
     }
@@ -404,7 +412,7 @@ public class ConfigSchemaService {
         // 渲染出来只会诱导管理员把个人模型配成"全平台默认"（真正的消费方都不再读全局层）
         List<JSONObject> adminFields = new ArrayList<>(rawFields.size());
         for (JSONObject j : rawFields) {
-            if (!j.getBooleanValue("personalOnly", false)) adminFields.add(j);
+            if (!j.getBooleanValue("personalOnly", false)){ adminFields.add(j); }
         }
         m.put("fields", adminFields);
         m.put("tips", tips);
@@ -417,8 +425,8 @@ public class ConfigSchemaService {
      */
     public String validate(String key, String raw) {
         Field f = byKey.get(key);
-        if (f == null) return "未知配置项：" + key;
-        if (raw == null || raw.isBlank()) return null;
+        if (f == null){ return "未知配置项：" + key; }
+        if (raw == null || raw.isBlank()){ return null; }
         String v = raw.trim();
         String type = f.type() == null ? "" : f.type();
         switch (type) {
@@ -444,8 +452,8 @@ public class ConfigSchemaService {
                 }
                 // factor：表单值 × factor = 落库值（如上传上限表单用 MB、落库存字节）⇒ 范围按表单单位提示
                 double factor = f.factor() == null || f.factor() == 0 ? 1 : f.factor();
-                if (f.min() != null && n < f.min() * factor) return key + " 需 ≥ " + num(f.min());
-                if (f.max() != null && n > f.max() * factor) return key + " 需 ≤ " + num(f.max());
+                if (f.min() != null && n < f.min() * factor){ return key + " 需 ≥ " + num(f.min()); }
+                if (f.max() != null && n > f.max() * factor){ return key + " 需 ≤ " + num(f.max()); }
             }
             default -> {
                 // text / textarea / password：无通用约束（敏感项另走掩码保护与加密）

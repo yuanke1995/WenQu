@@ -372,7 +372,7 @@ public class ProvisionerSandboxProvider {
         } finally {
             lock.unlock();
             // 这次「建/取」已经落地（成功或失败）：装配超时标记的作用到此为止，下一轮照常重试。
-            if (createIfMissing) assemblyPending.remove(cacheKey);
+            if (createIfMissing){ assemblyPending.remove(cacheKey); }
         }
     }
 
@@ -447,10 +447,10 @@ public class ProvisionerSandboxProvider {
 
     /** 这个用户在本副本当前持有的沙盒连接（租约核算用；只读快照）。 */
     public List<SandboxConnection> connectionsOf(String uid) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         List<SandboxConnection> out = new ArrayList<>();
         for (SandboxConnection c : connections.values()) {
-            if (uid.equals(c.getUid())) out.add(c);
+            if (uid.equals(c.getUid())){ out.add(c); }
         }
         return out;
     }
@@ -460,25 +460,25 @@ public class ProvisionerSandboxProvider {
      * 用于每用户租约上限：优先动最久未用的一条；删除失败也摘缓存，避免每次重试撞同一堵墙。
      */
     public boolean evictOldestForUser(String uid, String keepThreadId) {
-        if (uid == null || uid.isBlank()) return false;
+        if (uid == null || uid.isBlank()){ return false; }
         String keepKey = keepThreadId == null ? null : sandboxKey(uid, keepThreadId);
         String oldestKey = null;
         double oldestAt = Double.MAX_VALUE;
         for (Map.Entry<String, SandboxConnection> e : connections.entrySet()) {
-            if (!uid.equals(e.getValue().getUid())) continue;
-            if (keepKey != null && keepKey.equals(e.getKey())) continue;
+            if (!uid.equals(e.getValue().getUid())){ continue; }
+            if (keepKey != null && keepKey.equals(e.getKey())){ continue; }
             double at = lastTouchAt.getOrDefault(e.getKey(), 0d);
             if (oldestKey == null || at < oldestAt) {
                 oldestKey = e.getKey();
                 oldestAt = at;
             }
         }
-        if (oldestKey == null) return false;
+        if (oldestKey == null){ return false; }
         ReentrantLock lock = threadLock(oldestKey);
         lock.lock();
         try {
             SandboxConnection current = connections.get(oldestKey);
-            if (current == null) return false;
+            if (current == null){ return false; }
             try {
                 client().delete(current.getSandboxId(), current.getGeneration());
             } catch (RuntimeException exc) {

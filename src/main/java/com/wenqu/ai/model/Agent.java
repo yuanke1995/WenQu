@@ -270,11 +270,11 @@ public class Agent {
      * 子智能体编排需要按各自的范围过滤命中，故与字段放在一起，免得调用方各写一遍解析。
      */
     public java.util.Set<String> scopeDocIds() {
-        if (knowledgeScope == null || knowledgeScope.isBlank()) return null;
+        if (knowledgeScope == null || knowledgeScope.isBlank()){ return null; }
         java.util.Set<String> ids = new java.util.LinkedHashSet<>();
         for (String part : knowledgeScope.split(",")) {
             String t = part == null ? "" : part.trim();
-            if (!t.isEmpty()) ids.add(t);
+            if (!t.isEmpty()){ ids.add(t); }
         }
         return ids.isEmpty() ? null : ids;
     }

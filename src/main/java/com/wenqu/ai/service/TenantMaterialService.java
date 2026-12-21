@@ -39,14 +39,14 @@ public class TenantMaterialService {
 
     /** 保存一份材料，返回 {name, path, url, size}；path 入库，url 是当前可访问地址 */
     public TenantMaterialVo save(MultipartFile file) {
-        if (file == null || file.isEmpty()) throw new BizException("材料文件为空");
+        if (file == null || file.isEmpty()){ throw new BizException("材料文件为空"); }
         String name = file.getOriginalFilename();
-        if (name == null || name.isBlank()) name = "材料";
+        if (name == null || name.isBlank()){ name = "材料"; }
         String ext = extOf(name);
         if (!ALLOWED.contains(ext)) {
             throw new BizException("材料仅支持 PDF / PNG / JPG / WEBP：" + name);
         }
-        if (file.getSize() > MAX_BYTES) throw new BizException("单个材料不能超过 8MB");
+        if (file.getSize() > MAX_BYTES){ throw new BizException("单个材料不能超过 8MB"); }
         String month = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
         String stored = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {

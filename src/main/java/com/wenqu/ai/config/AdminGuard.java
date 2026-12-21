@@ -30,7 +30,7 @@ public class AdminGuard {
 
     /** 是否为管理员级请求（判定不抛异常、不落日志噪音，纯布尔；仅展示语义用，鉴权用 requirePermission） */
     public boolean isAdmin(HttpServletRequest request) {
-        if (request == null) return false;
+        if (request == null){ return false; }
         return roleService.isAdminAny(RequestUser.roles());
     }
 
@@ -40,10 +40,10 @@ public class AdminGuard {
      * 全局 deny 压过一切，管理员级展开为全量 allow（仍受 deny）。
      */
     public boolean requirePermission(HttpServletRequest request, String... permissions) {
-        if (request == null || permissions == null || permissions.length == 0) return false;
+        if (request == null || permissions == null || permissions.length == 0){ return false; }
         var roles = RequestUser.roles();
         for (String perm : permissions) {
-            if (roleService.hasPermission(roles, perm)) return true;
+            if (roleService.hasPermission(roles, perm)){ return true; }
         }
         return false;
     }

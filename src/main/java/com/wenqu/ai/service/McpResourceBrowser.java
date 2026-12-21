@@ -37,12 +37,12 @@ public class McpResourceBrowser {
      */
     public List<Map<String, Object>> list(String uid, Set<String> onlyServers, boolean templates,
                                           Map<String, McpSyncClient> clients) {
-        if (uid == null || uid.isBlank()) return List.of();
+        if (uid == null || uid.isBlank()){ return List.of(); }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map.Entry<String, McpSyncClient> e : clients.entrySet()) {
             String server = e.getKey();
-            if (onlyServers != null && !onlyServers.contains(server)) continue;
-            if (BrowserTools.PLATFORM_BROWSER_SERVER.equals(server)) continue;
+            if (onlyServers != null && !onlyServers.contains(server)){ continue; }
+            if (BrowserTools.PLATFORM_BROWSER_SERVER.equals(server)){ continue; }
             try {
                 collect(server, e.getValue(), templates, out);
             } catch (Exception ex) {
@@ -57,13 +57,13 @@ public class McpResourceBrowser {
                          List<Map<String, Object>> out) {
         if (templates) {
             McpSchema.ListResourceTemplatesResult r = client.listResourceTemplates();
-            if (r == null || r.resourceTemplates() == null) return;
-            for (McpSchema.ResourceTemplate t : r.resourceTemplates()) out.add(templateRow(server, t));
+            if (r == null || r.resourceTemplates() == null){ return; }
+            for (McpSchema.ResourceTemplate t : r.resourceTemplates()){ out.add(templateRow(server, t)); }
             return;
         }
         McpSchema.ListResourcesResult r = client.listResources();
-        if (r == null || r.resources() == null) return;
-        for (McpSchema.Resource res : r.resources()) out.add(resourceRow(server, res));
+        if (r == null || r.resources() == null){ return; }
+        for (McpSchema.Resource res : r.resources()){ out.add(resourceRow(server, res)); }
     }
 
     /**
@@ -74,14 +74,14 @@ public class McpResourceBrowser {
      */
     public List<Map<String, Object>> read(String uid, String server, String uri,
                                           Supplier<McpSyncClient> clientLookup) {
-        if (uid == null || uid.isBlank()) throw new BizException("需要用户上下文");
-        if (server == null || server.isBlank()) throw new BizException("缺少 server 名");
-        if (uri == null || uri.isBlank()) throw new BizException("缺少资源 uri");
+        if (uid == null || uid.isBlank()){ throw new BizException("需要用户上下文"); }
+        if (server == null || server.isBlank()){ throw new BizException("缺少 server 名"); }
+        if (uri == null || uri.isBlank()){ throw new BizException("缺少资源 uri"); }
         McpSyncClient client = clientLookup.get();
-        if (client == null) throw new BizException("MCP 服务未连接或不存在：" + server);
+        if (client == null){ throw new BizException("MCP 服务未连接或不存在：" + server); }
         McpSchema.ReadResourceResult res = client.readResource(new McpSchema.ReadResourceRequest(uri));
         List<Map<String, Object>> out = new ArrayList<>();
-        if (res == null || res.contents() == null) return out;
+        if (res == null || res.contents() == null){ return out; }
         for (McpSchema.ResourceContents c : res.contents()) {
             out.add(contentRow(server, c));
         }

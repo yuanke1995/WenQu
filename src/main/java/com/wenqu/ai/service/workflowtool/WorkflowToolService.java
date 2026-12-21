@@ -94,15 +94,15 @@ public class WorkflowToolService {
      * 人工审核、子智能体、技能注入的一律不挂；执行入口还会再校验一次（fail-closed）。
      */
     public Mount mount(String agentId, String userId, int wfDepth, boolean guest) {
-        if (agentId == null || agentId.isBlank()) return new Mount(List.of(), null);
-        if (wfDepth >= MAX_WF_DEPTH) return new Mount(List.of(), null);   // 防环：到顶不再挂（见类注释）
+        if (agentId == null || agentId.isBlank()){ return new Mount(List.of(), null); }
+        if (wfDepth >= MAX_WF_DEPTH){ return new Mount(List.of(), null); }// 防环：到顶不再挂（见类注释）// 防环：到顶不再挂（见类注释）
         Agent agent = mountVisibility.agentForMount(agentId, userId, guest);
-        if (agent == null) return new Mount(List.of(), null);
+        if (agent == null){ return new Mount(List.of(), null); }
         List<String> ids = parseStored(agent.getWorkflowTools());
         if (ids == null) {
             return new Mount(List.of(), "智能体的工作流工具配置解析失败，本轮未挂载（请重新编辑保存一次）");
         }
-        if (ids.isEmpty()) return new Mount(List.of(), null);
+        if (ids.isEmpty()){ return new Mount(List.of(), null); }
         // 嵌套深度随调用逐层 +1：本层调工作流，工作流内部的子智能体轮会带着 ctx.wfDepth 继续计数
         int nextDepth = wfDepth + 1;
         WorkflowService.Principal principal = principalOf(userId);
@@ -137,15 +137,15 @@ public class WorkflowToolService {
      * <p>解析失败按不安全处理（fail-closed）；空节点表也按不安全（没有 start/end 的图本就不该发布）。
      */
     public static boolean isGuestSafe(Workflow row) {
-        if (row == null || row.getPublishedDsl() == null || row.getPublishedDsl().isBlank()) return false;
+        if (row == null || row.getPublishedDsl() == null || row.getPublishedDsl().isBlank()){ return false; }
         try {
             com.alibaba.fastjson2.JSONObject root = JSON.parseObject(row.getPublishedDsl());
             com.alibaba.fastjson2.JSONArray nodes = root == null ? null : root.getJSONArray("nodes");
-            if (nodes == null || nodes.isEmpty()) return false;
+            if (nodes == null || nodes.isEmpty()){ return false; }
             for (int i = 0; i < nodes.size(); i++) {
                 com.alibaba.fastjson2.JSONObject n = nodes.getJSONObject(i);
                 String type = n == null ? null : n.getString("type");
-                if (type == null || !GUEST_SAFE_NODES.contains(type)) return false;
+                if (type == null || !GUEST_SAFE_NODES.contains(type)){ return false; }
             }
             return true;
         } catch (Exception e) {
@@ -172,16 +172,16 @@ public class WorkflowToolService {
         List<String> ids = new ArrayList<>();
         if (raw instanceof Iterable<?> it) {
             for (Object o : it) {
-                if (o == null) continue;
+                if (o == null){ continue; }
                 String s = String.valueOf(o).trim();
-                if (!s.isEmpty()) ids.add(s);
+                if (!s.isEmpty()){ ids.add(s); }
             }
         } else if (raw instanceof String s && !s.isBlank()) {
             // 容错：前端偶发直接传 JSON 字符串
             try {
                 Object parsed = JSON.parse(s);
                 if (parsed instanceof Iterable<?> it) {
-                    for (Object o : it) ids.add(String.valueOf(o).trim());
+                    for (Object o : it){ ids.add(String.valueOf(o).trim()); }
                 } else {
                     ids.add(s.trim());
                 }
@@ -195,7 +195,7 @@ public class WorkflowToolService {
         }
         for (String id : dedup) {
             Workflow row = workflowMapper.selectById(id);
-            if (row == null) throw new com.wenqu.ai.common.BizException("工作流不存在：" + id);
+            if (row == null){ throw new com.wenqu.ai.common.BizException("工作流不存在：" + id); }
             if (!"published".equals(row.getStatus())) {
                 throw new com.wenqu.ai.common.BizException(
                         "工作流「" + row.getName() + "」尚未发布：请先在画布发布后再挂为工具");
@@ -216,11 +216,11 @@ public class WorkflowToolService {
      */
     public String bindingFingerprint(Agent agent) {
         List<String> ids = parseStored(agent == null ? null : agent.getWorkflowTools());
-        if (ids == null || ids.isEmpty()) return "";
+        if (ids == null || ids.isEmpty()){ return ""; }
         List<Workflow> rows = workflowMapper.selectList(new LambdaQueryWrapper<Workflow>()
                 .in(Workflow::getId, ids));
         Map<String, Workflow> byId = new LinkedHashMap<>();
-        for (Workflow row : rows) byId.put(row.getId(), row);
+        for (Workflow row : rows){ byId.put(row.getId(), row); }
         StringBuilder out = new StringBuilder("|wf=");
         for (String id : ids) {
             Workflow row = byId.get(id);
@@ -243,10 +243,10 @@ public class WorkflowToolService {
     public Set<String> opNames(String json) {
         Set<String> out = new LinkedHashSet<>();
         List<String> ids = parseStored(json);
-        if (ids == null || ids.isEmpty()) return out;
+        if (ids == null || ids.isEmpty()){ return out; }
         List<Workflow> rows = workflowMapper.selectList(new LambdaQueryWrapper<Workflow>()
                 .in(Workflow::getId, ids));
-        for (Workflow row : rows) out.add(toolName(row));
+        for (Workflow row : rows){ out.add(toolName(row)); }
         return out;
     }
 
@@ -259,12 +259,12 @@ public class WorkflowToolService {
      * 空/未配置 = 空表（该族无工具可挂）。
      */
     private static List<String> parseStored(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()){ return List.of(); }
         try {
             List<String> out = new ArrayList<>();
             for (Object o : JSON.parseArray(json)) {
                 String s = o == null ? null : String.valueOf(o).trim();
-                if (s != null && !s.isEmpty()) out.add(s);
+                if (s != null && !s.isEmpty()){ out.add(s); }
             }
             return out;
         } catch (Exception e) {
@@ -278,10 +278,10 @@ public class WorkflowToolService {
                 .toLowerCase()
                 .replaceAll("[^a-z0-9\\-_]+", "_");
         slug = slug.replaceAll("^_+|_+$", "");
-        if (slug.length() > 40) slug = slug.substring(0, 40);
-        if (slug.isEmpty()) slug = "flow";
+        if (slug.length() > 40){ slug = slug.substring(0, 40); }
+        if (slug.isEmpty()){ slug = "flow"; }
         String idShort = row.getId() == null ? "" : row.getId().replaceAll("[^a-zA-Z0-9]", "");
-        if (idShort.length() > 8) idShort = idShort.substring(0, 8);
+        if (idShort.length() > 8){ idShort = idShort.substring(0, 8); }
         return NAME_PREFIX + slug + "_" + idShort;
     }
 
@@ -294,40 +294,40 @@ public class WorkflowToolService {
             WorkflowDslView dsl = parseDslView(row.getPublishedDsl());
             for (Map<String, Object> p : dsl.startInputs()) {
                 String key = String.valueOf(p.get("key"));
-                if (key == null || key.isBlank() || "null".equals(key)) continue;
+                if (key == null || key.isBlank() || "null".equals(key)){ continue; }
                 Map<String, Object> prop = new LinkedHashMap<>();
                 Object type = p.get("type");
                 prop.put("type", type == null || String.valueOf(type).isBlank() ? "string" : String.valueOf(type));
                 Object desc = p.get("desc");
-                if (desc != null && !String.valueOf(desc).isBlank()) prop.put("description", String.valueOf(desc));
+                if (desc != null && !String.valueOf(desc).isBlank()){ prop.put("description", String.valueOf(desc)); }
                 properties.put(key, prop);
-                if (Boolean.TRUE.equals(p.get("required"))) required.add(key);
+                if (Boolean.TRUE.equals(p.get("required"))){ required.add(key); }
             }
         } catch (Exception e) {
             log.warn("[WF-TOOL] 工作流入参 schema 解析失败，按无参工具挂载: {}: {}", row.getId(), e.getMessage());
         }
         schema.put("type", "object");
         schema.put("properties", properties);
-        if (!required.isEmpty()) schema.put("required", required);
+        if (!required.isEmpty()){ schema.put("required", required); }
         return JSON.toJSONString(schema);
     }
 
     /** publishedDsl 的最小视图（只取 start 节点的 inputs 列表；解析失败抛 BizException 由调用方兜） */
     private static WorkflowDslView parseDslView(String dslText) {
         com.alibaba.fastjson2.JSONObject root = JSON.parseObject(dslText);
-        if (root == null) throw new com.wenqu.ai.common.BizException("工作流定义为空");
+        if (root == null){ throw new com.wenqu.ai.common.BizException("工作流定义为空"); }
         com.alibaba.fastjson2.JSONArray nodes = root.getJSONArray("nodes");
         List<Map<String, Object>> inputs = new ArrayList<>();
         if (nodes != null) {
             for (int i = 0; i < nodes.size(); i++) {
                 com.alibaba.fastjson2.JSONObject n = nodes.getJSONObject(i);
-                if (n == null || !"start".equals(n.getString("type"))) continue;
+                if (n == null || !"start".equals(n.getString("type"))){ continue; }
                 com.alibaba.fastjson2.JSONObject cfg = n.getJSONObject("config");
                 com.alibaba.fastjson2.JSONArray arr = cfg == null ? null : cfg.getJSONArray("inputs");
                 if (arr != null) {
                     for (int j = 0; j < arr.size(); j++) {
                         Map<String, Object> m = arr.getJSONObject(j);
-                        if (m != null) inputs.add(m);
+                        if (m != null){ inputs.add(m); }
                     }
                 }
                 break;   // start 节点唯一
@@ -409,7 +409,7 @@ public class WorkflowToolService {
         }
 
         private String cap(String s) {
-            if (s.length() <= MODEL_RESULT_CHARS) return s;
+            if (s.length() <= MODEL_RESULT_CHARS){ return s; }
             return s.substring(0, MODEL_RESULT_CHARS) + "\n…（结果过长已截断）";
         }
     }

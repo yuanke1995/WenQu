@@ -207,7 +207,7 @@ public final class TurnFollowLoop {
     public LoopResult run(RunContext ctx, Hooks hooks) {
         AgentSession.Task current = ctx.current();
         while (!budgetExhausted(hooks.machineMs(), ctx.machineBudgetMs())) {
-            if (!launched && current != null && !"queued".equals(current.status())) launch();
+            if (!launched && current != null && !"queued".equals(current.status())){ launch(); }
             cursor = hooks.drain(cursor, emitFrom);
             boolean pendingChanged = hooks.takePendingChanged();
             boolean taskChanged = hooks.takeTaskChanged();
@@ -270,7 +270,7 @@ public final class TurnFollowLoop {
             if (taskChanged || hooks.now() - lastStateProbeAt >= ctx.stateRecheckMs()) {
                 lastStateProbeAt = hooks.now();
                 AgentSession.Task latest = hooks.latestTask(current);
-                if (latest != null) current = latest;
+                if (latest != null){ current = latest; }
             }
             if (current == null || current.settled()) {
                 SettledResult settled = afterSettled(new SettledHooks() {
@@ -310,7 +310,7 @@ public final class TurnFollowLoop {
                     }
                 }, current);
                 current = settled.current();
-                if (settled.breakLoop()) break;
+                if (settled.breakLoop()){ break; }
                 continue;
             }
             hooks.pause(200);
@@ -335,7 +335,7 @@ public final class TurnFollowLoop {
         if (newer != null && !newer.settled()) {
             return new SettledResult(false, newer);
         }
-        if (newer != null) current = newer;
+        if (newer != null){ current = newer; }
         // 迟到的待办：任务判「结算」与待办出现之间没有原子边界，只复查一次会漏。
         // 这一次改走增量 drain + 镜像；等下去也有预算封顶，不会无限挂着。
         hooks.drain();

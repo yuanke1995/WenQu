@@ -69,7 +69,7 @@ public class UserRoleService {
         try {
             replicaCoordination.listen(CHANNEL_USER_ROLE_INVALIDATE, (payload, from) -> {
                 String uid = payload == null ? null : payload.getString("uid");
-                if (uid == null || uid.isBlank()) return;
+                if (uid == null || uid.isBlank()){ return; }
                 cache.remove(uid);
                 log.debug("[USER-ROLE] 收到副本 {} 的角色失效广播 uid={}，本地缓存已逐出", from, uid);
             });
@@ -85,12 +85,12 @@ public class UserRoleService {
      */
     public java.util.Map<String, List<com.wenqu.ai.model.UserRole>> roleRowsOfUids(java.util.Collection<String> uids) {
         java.util.Map<String, List<com.wenqu.ai.model.UserRole>> out = new java.util.LinkedHashMap<>();
-        if (uids == null || uids.isEmpty()) return out;
+        if (uids == null || uids.isEmpty()){ return out; }
         List<com.wenqu.ai.model.UserRole> rows = mapper.selectList(
                 new LambdaQueryWrapper<com.wenqu.ai.model.UserRole>().in(com.wenqu.ai.model.UserRole::getUid, uids));
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         for (com.wenqu.ai.model.UserRole r : rows) {
-            if (r.getExpireAt() != null && r.getExpireAt().isBefore(now)) continue;
+            if (r.getExpireAt() != null && r.getExpireAt().isBefore(now)){ continue; }
             out.computeIfAbsent(r.getUid(), k -> new java.util.ArrayList<>()).add(r);
         }
         return out;
@@ -102,7 +102,7 @@ public class UserRoleService {
             return List.of();
         }
         Cached c = cache.get(uid);
-        if (c != null && c.expireAt() > System.currentTimeMillis()) return c.roles();
+        if (c != null && c.expireAt() > System.currentTimeMillis()){ return c.roles(); }
         List<String> roles = loadRoles(uid);
         cache.put(uid, new Cached(roles, System.currentTimeMillis() + TTL_MS));
         return roles;
@@ -114,7 +114,7 @@ public class UserRoleService {
                     .eq(UserRole::getUid, uid));
             // C1：过期行当场不认（定时回收是 5 分钟粒度的清理，判定必须即刻生效——回收窗口内不给僵尸角色续命）
             rows.removeIf(r -> r.getExpireAt() != null && r.getExpireAt().isBefore(java.time.LocalDateTime.now()));
-            if (rows.isEmpty()) return List.of("user");
+            if (rows.isEmpty()){ return List.of("user"); }
             // 稳定序：管理员级在前（主角色裁决），同级按授予时间
             Map<Boolean, Set<String>> split = new LinkedHashMap<>();
             split.put(Boolean.TRUE, new LinkedHashSet<>());
@@ -135,7 +135,7 @@ public class UserRoleService {
     /** 是否管理员级（任一角色命中） */
     public boolean isAdmin(String uid) {
         for (String r : rolesOf(uid)) {
-            if (roleService.isAdminCode(r)) return true;
+            if (roleService.isAdminCode(r)){ return true; }
         }
         return false;
     }
@@ -165,11 +165,11 @@ public class UserRoleService {
      */
     @Transactional
     public void setManualRoles(String uid, Collection<String> codes, Map<String, java.time.LocalDateTime> expires) {
-        if (uid == null || uid.isBlank()) throw new BizException("用户不能为空");
+        if (uid == null || uid.isBlank()){ throw new BizException("用户不能为空"); }
         Set<String> normalized = new LinkedHashSet<>();
         if (codes != null) {
             for (String c : codes) {
-                if (c == null || c.isBlank()) continue;
+                if (c == null || c.isBlank()){ continue; }
                 String code = c.trim().toLowerCase();
                 if (!roleService.existsActive(code)) {
                     throw new BizException("角色「" + code + "」不存在或已停用，请在权限管理中创建或改用其它角色");
@@ -185,7 +185,7 @@ public class UserRoleService {
             r.setRoleCode(code);
             r.setGrantedBy("manual");
             java.time.LocalDateTime expireAt = expires.get(code);
-            if (expireAt != null) r.setExpireAt(expireAt);
+            if (expireAt != null){ r.setExpireAt(expireAt); }
             try {
                 mapper.insert(r);
             } catch (org.springframework.dao.DuplicateKeyException e) {
@@ -208,7 +208,7 @@ public class UserRoleService {
      */
     @Transactional
     public void grant(String uid, String roleCode, String grantedBy) {
-        if (roleCode == null || roleCode.isBlank()) return;
+        if (roleCode == null || roleCode.isBlank()){ return; }
         String src = grantedBy == null || grantedBy.isBlank() ? "manual" : grantedBy.trim().toLowerCase();
         mapper.delete(new LambdaQueryWrapper<UserRole>()
                 .eq(UserRole::getUid, uid)
@@ -235,7 +235,7 @@ public class UserRoleService {
      */
     @Transactional
     public void revokeIdpRole(String uid, String roleCode) {
-        if (uid == null || uid.isBlank() || roleCode == null || roleCode.isBlank()) return;
+        if (uid == null || uid.isBlank() || roleCode == null || roleCode.isBlank()){ return; }
         mapper.delete(new LambdaQueryWrapper<UserRole>()
                 .eq(UserRole::getUid, uid)
                 .eq(UserRole::getRoleCode, roleCode.trim().toLowerCase())
@@ -247,7 +247,7 @@ public class UserRoleService {
 
     /** 删除用户的全部角色行（账号删除/离职回收时级联清理） */
     public void removeAll(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         mapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUid, uid));
         invalidateAndBroadcast(uid);
     }
@@ -264,12 +264,12 @@ public class UserRoleService {
 
     /** 持有任一给定角色的 uid 清单（按角色圈定收件人等场景；去重；过期行不算） */
     public List<String> uidsWithAnyRole(Collection<String> roleCodes) {
-        if (roleCodes == null || roleCodes.isEmpty()) return List.of();
+        if (roleCodes == null || roleCodes.isEmpty()){ return List.of(); }
         List<UserRole> rows = mapper.selectList(RoleService.activeRoleRows()
                 .in(UserRole::getRoleCode, roleCodes));
-        if (rows.isEmpty()) return List.of();
+        if (rows.isEmpty()){ return List.of(); }
         Set<String> uids = new LinkedHashSet<>();
-        for (UserRole r : rows) uids.add(r.getUid());
+        for (UserRole r : rows){ uids.add(r.getUid()); }
         return List.copyOf(uids);
     }
 
@@ -281,7 +281,7 @@ public class UserRoleService {
      */
     public boolean isLastAdminAccount() {
         List<String> adminCodes = roleService.adminCodes();
-        if (adminCodes.isEmpty()) return false;
+        if (adminCodes.isEmpty()){ return false; }
         Long n = mapper.selectCount(RoleService.activeRoleRows()
                 .in(UserRole::getRoleCode, adminCodes));
         return n != null && n <= 1;
@@ -298,12 +298,12 @@ public class UserRoleService {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         List<UserRole> expired = mapper.selectList(new LambdaQueryWrapper<UserRole>()
                 .isNotNull(UserRole::getExpireAt).lt(UserRole::getExpireAt, now));
-        if (expired.isEmpty()) return 0;
+        if (expired.isEmpty()){ return 0; }
         Set<String> uids = new LinkedHashSet<>();
-        for (UserRole r : expired) uids.add(r.getUid());
+        for (UserRole r : expired){ uids.add(r.getUid()); }
         mapper.delete(new LambdaQueryWrapper<UserRole>()
                 .isNotNull(UserRole::getExpireAt).lt(UserRole::getExpireAt, now));
-        for (String uid : uids) invalidateAndBroadcast(uid);
+        for (String uid : uids){ invalidateAndBroadcast(uid); }
         audit.record("[AUDIT] 临时授权到期回收 rows={} uids={}", expired.size(), uids);
         return expired.size();
     }
@@ -319,7 +319,7 @@ public class UserRoleService {
 
     /** 某用户角色变更后失效缓存（仅本地；跨副本写路径请走 {@link #invalidateAndBroadcast}） */
     public void invalidate(String uid) {
-        if (uid != null) cache.remove(uid);
+        if (uid != null){ cache.remove(uid); }
     }
 
     /**
@@ -329,7 +329,7 @@ public class UserRoleService {
      */
     private void invalidateAndBroadcast(String uid) {
         invalidate(uid);
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         try {
             com.wenqu.ai.config.UserContextInterceptor.evict(uid);
         } catch (Exception ignored) {
@@ -349,19 +349,19 @@ public class UserRoleService {
 
     /** 供判定工具使用：角色集合中任一为管理员级 */
     public boolean anyAdmin(Collection<String> roles) {
-        if (roles == null || roles.isEmpty()) return false;
+        if (roles == null || roles.isEmpty()){ return false; }
         for (String r : roles) {
-            if (roleService.isAdminCode(r)) return true;
+            if (roleService.isAdminCode(r)){ return true; }
         }
         return false;
     }
 
     /** 去重工具（保持顺序） */
     public static List<String> distinct(Collection<String> roles) {
-        if (roles == null || roles.isEmpty()) return List.of();
+        if (roles == null || roles.isEmpty()){ return List.of(); }
         Set<String> s = new LinkedHashSet<>();
         for (String r : roles) {
-            if (r != null && !r.isBlank()) s.add(r);
+            if (r != null && !r.isBlank()){ s.add(r); }
         }
         return List.copyOf(s);
     }

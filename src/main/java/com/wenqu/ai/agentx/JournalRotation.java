@@ -103,7 +103,7 @@ public class JournalRotation {
             log.warn("[FAIL-LOUD] 会话事件日志读头失败，本轮不做轮转 session={}: {}", sessionId, e.toString());
             return;
         }
-        if (seq < threshold) return;
+        if (seq < threshold){ return; }
         if (owner != null) {
             log.info("[ROTATE] 会话事件日志已有写者（上一轮还没撒手），本轮不轮转: session={} seq={}", sessionId, seq);
             return;
@@ -175,19 +175,19 @@ public class JournalRotation {
     public int cleanupRotated() {
         int days = configService.getInt("cleanup.recordRetentionDays",
                 ConfigDefaults.CLEANUP_RECORD_RETENTION_DAYS);
-        if (days <= 0) return 0;
+        if (days <= 0){ return 0; }
         long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days);
         int cleaned = 0;
         for (String which : new String[]{ROTATED_DIR, STAGING_DIR}) {
             Path root = LocalJournalStorage.defaultRoot().resolve(which);
-            if (!Files.isDirectory(root)) continue;
+            if (!Files.isDirectory(root)){ continue; }
             try (Stream<Path> leaves = Files.walk(root)) {
                 // 结构固定是 {rotated|staging}/agents/<agent>/sessions/<user>/<session>/<时间戳>：只认带时间戳的叶子
                 for (Path dir : leaves.filter(Files::isDirectory)
                         .filter(p -> p.getFileName().toString().matches("\\d{13}"))
                         .sorted(Comparator.comparingInt(p -> -p.getNameCount()))
                         .toList()) {
-                    if (Files.getLastModifiedTime(dir).toMillis() >= cutoff) continue;
+                    if (Files.getLastModifiedTime(dir).toMillis() >= cutoff){ continue; }
                     deleteTree(dir);
                     cleaned++;
                 }
@@ -195,7 +195,7 @@ public class JournalRotation {
                 log.warn("[ROTATE] {} 清理扫描失败（下轮重试）: {}", which, e.toString());
             }
         }
-        if (cleaned > 0) log.info("[ROTATE] 已清理 {} 个过期的会话事件日志代次（含换代残渣）", cleaned);
+        if (cleaned > 0){ log.info("[ROTATE] 已清理 {} 个过期的会话事件日志代次（含换代残渣）", cleaned); }
         return cleaned;
     }
 

@@ -43,13 +43,13 @@ public final class TurnDeadline {
     }
 
     public void beginWait() {
-        if (openWaits.getAndIncrement() == 0) waitBegin = System.currentTimeMillis();
+        if (openWaits.getAndIncrement() == 0){ waitBegin = System.currentTimeMillis(); }
     }
 
     public void endWait() {
         if (openWaits.decrementAndGet() <= 0) {
             long b = waitBegin;
-            if (b > 0) humanWaitMs.addAndGet(System.currentTimeMillis() - b);
+            if (b > 0){ humanWaitMs.addAndGet(System.currentTimeMillis() - b); }
             waitBegin = 0;
         }
     }
@@ -58,7 +58,7 @@ public final class TurnDeadline {
     public long machineMs() {
         long w = humanWaitMs.get();
         long b = waitBegin;
-        if (b > 0) w += System.currentTimeMillis() - b;
+        if (b > 0){ w += System.currentTimeMillis() - b; }
         return System.currentTimeMillis() - startMs - w;
     }
 }

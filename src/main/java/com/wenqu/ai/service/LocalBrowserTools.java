@@ -37,10 +37,10 @@ public class LocalBrowserTools {
 
     /** 该用户当前在线的执行器 id（没有= null），供 BrowserModeResolver 判定用。 */
     public String onlineExecutor(String uid) {
-        if (uid == null || uid.isBlank()) return null;
+        if (uid == null || uid.isBlank()){ return null; }
         for (Map<String, Object> row : executorService.list(uid)) {
             String id = String.valueOf(row.get("id"));
-            if (executorRegistry.online(id)) return id;
+            if (executorRegistry.online(id)){ return id; }
         }
         return null;
     }
@@ -56,16 +56,16 @@ public class LocalBrowserTools {
         ExecutorRegistry.Result r = executorRegistry.call(executorId, "browser",
                 Map.of("tool", tool, "args", args == null ? Map.of() : args, "headless", headless),
                 CALL_TIMEOUT_MS);
-        if (!r.ok()) return "本机浏览器执行失败[" + r.code() + "]：" + r.message();
+        if (!r.ok()){ return "本机浏览器执行失败[" + r.code() + "]：" + r.message(); }
         Object text = r.data() == null ? null : r.data().get("text");
         return text == null ? "" : String.valueOf(text);
     }
 
     /** 尽力而为地收掉该用户的本机浏览器：没开、执行器离线、上游不认这一调用都当成功，不抛。 */
     public void closeQuietly(String uid) {
-        if (uid == null || uid.isBlank()) return;
+        if (uid == null || uid.isBlank()){ return; }
         String executorId = onlineExecutor(uid);
-        if (executorId == null) return;
+        if (executorId == null){ return; }
         try {
             executorRegistry.call(executorId, "browser",
                     Map.of("tool", "browser_close", "args", Map.of()), 15_000L);

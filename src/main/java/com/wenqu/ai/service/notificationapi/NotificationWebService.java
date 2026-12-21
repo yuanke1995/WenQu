@@ -95,14 +95,14 @@ public class NotificationWebService {
     }
 
     private static String parseKeyword(String raw) {
-        if (raw == null) return null;
+        if (raw == null){ return null; }
         String v = raw.trim();
-        if (v.isEmpty()) return null;
+        if (v.isEmpty()){ return null; }
         return v.length() > 60 ? v.substring(0, 60) : v;
     }
 
     private static List<String> parseTypes(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()){ return List.of(); }
         return Arrays.stream(raw.split(","))
                 .map(String::trim).filter(t -> !t.isBlank()).distinct().limit(30).toList();
     }

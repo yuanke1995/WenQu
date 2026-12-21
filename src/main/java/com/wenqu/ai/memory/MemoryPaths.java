@@ -34,7 +34,7 @@ public final class MemoryPaths {
     /** 状态根目录（框架 workspace 根）。 */
     public static Path stateDir(ConfigService configService) {
         String raw = configService == null ? null : configService.get(STATE_DIR_KEY);
-        if (raw == null || raw.isBlank()) raw = STATE_DIR_DEFAULT;
+        if (raw == null || raw.isBlank()){ raw = STATE_DIR_DEFAULT; }
         return Path.of(raw);
     }
 
@@ -54,7 +54,7 @@ public final class MemoryPaths {
      * agentId 与 uid 同一白名单口径（都是平台生成的标识串），防 {@code ../} 穿越。
      */
     public static Path agentRoot(ConfigService configService, String uid, String agentId) {
-        if (agentId == null || agentId.isBlank()) return root(configService, uid);
+        if (agentId == null || agentId.isBlank()){ return root(configService, uid); }
         Path base = root(configService, uid);
         Path root = base.resolve("agents").resolve(requireUid(agentId)).normalize();
         if (!root.startsWith(base.normalize())) {
@@ -76,7 +76,7 @@ public final class MemoryPaths {
 
     /** 是否是 {@code MEMORY.md}（路由后端收到的路径可能带前导斜杠）。 */
     public static boolean isMemoryMd(String path) {
-        if (path == null) return false;
+        if (path == null){ return false; }
         String p = path.replace('\\', '/');
         return MEMORY_MD.equals(p) || p.endsWith("/" + MEMORY_MD);
     }
@@ -94,12 +94,12 @@ public final class MemoryPaths {
     public static Path resolveContent(ConfigService configService, String uid, String agentId, String relativePath) {
         Path root = agentRoot(configService, uid, agentId);
         String raw = relativePath == null ? "" : relativePath.replace('\\', '/').trim();
-        while (raw.startsWith("/")) raw = raw.substring(1);
-        if (raw.isEmpty()) throw new BizException("路径不能为空");
-        if (MEMORY_MD.equals(raw)) return root.resolve(MEMORY_MD);
+        while (raw.startsWith("/")){ raw = raw.substring(1); }
+        if (raw.isEmpty()){ throw new BizException("路径不能为空"); }
+        if (MEMORY_MD.equals(raw)){ return root.resolve(MEMORY_MD); }
         if (raw.matches(DAILY_PATTERN)) {
             Path target = root.resolve(raw).normalize();
-            if (!target.startsWith(root)) throw new BizException("非法的记忆路径");
+            if (!target.startsWith(root)){ throw new BizException("非法的记忆路径"); }
             return target;
         }
         throw new BizException("不支持的记忆文件");

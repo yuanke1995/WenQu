@@ -73,20 +73,20 @@ public class RunCodeSubCallRuntime {
         boolean runCodeMounted = rawTools.stream().anyMatch(
                 cb -> cb.getToolDefinition() != null
                         && SandboxTools.RUN_CODE_TOOL_NAME.equals(cb.getToolDefinition().name()));
-        if (!runCodeMounted) return;
+        if (!runCodeMounted){ return; }
         java.util.List<org.springframework.ai.tool.ToolCallback> subRaw = new ArrayList<>();
         for (org.springframework.ai.tool.ToolCallback cb : rawTools) {
             String n = cb.getToolDefinition() == null ? null : cb.getToolDefinition().name();
-            if (n == null || SandboxTools.RUN_CODE_TOOL_NAME.equals(n)) continue;
+            if (n == null || SandboxTools.RUN_CODE_TOOL_NAME.equals(n)){ continue; }
             // 脚本里不给 execute（嵌套命令行）：四路并发时平台把四条响应都组装好并写回，
             // 容器里的脚本只收到部分，剩下的连接永远等不到返回（丢在容器→宿主这条回程上，
             // 本机环境无法从平台侧修好）。所以切断入口：命令行请用工具本身（模型直调，
             // 看得见且走平台自己的流式通道）。文件类（读写列目录交付）走文件 API、不碰那条会话。
-            if (SandboxTools.STREAMING_TOOL_NAME.equals(n)) continue;
+            if (SandboxTools.STREAMING_TOOL_NAME.equals(n)){ continue; }
             // 「要有人在场」的工具不给脚本：askUser 在脚本里既没人答、又会把整段运行挂住——
             // 判据与本轮装配同一条（描述符 viewerRequired），不在这里再抄一份名字表
             com.wenqu.ai.agent.tool.ToolDescriptor d = toolRegistry.find(n).orElse(null);
-            if (d != null && d.viewerRequired()) continue;
+            if (d != null && d.viewerRequired()){ continue; }
             subRaw.add(cb);
         }
         if (subRaw.isEmpty()) {
@@ -97,7 +97,7 @@ public class RunCodeSubCallRuntime {
         turn.subCallTools().clear();
         for (org.springframework.ai.tool.ToolCallback cb : toolPipeline.wrap(subRaw, subCallTurnContext(turn))) {
             String n = cb.getToolDefinition() == null ? null : cb.getToolDefinition().name();
-            if (n != null) turn.subCallTools().put(n, cb);
+            if (n != null){ turn.subCallTools().put(n, cb); }
         }
         log.info("[P3B] 本轮子调用通道就绪：{} 个工具，上限 {} 次",
                 turn.subCallTools().size(), configService.getInt("tool.runcode.maxSubCalls", 50));
@@ -124,7 +124,7 @@ public class RunCodeSubCallRuntime {
             @Override
             public java.util.List<com.wenqu.ai.agent.runcode.RunCodeBridge.Spec> callableSpecs() {
                 java.util.Map<String, org.springframework.ai.tool.ToolCallback> map = turn.subCallTools();
-                if (map == null) return List.of();
+                if (map == null){ return List.of(); }
                 List<Spec> out = new ArrayList<>();
                 for (org.springframework.ai.tool.ToolCallback cb : map.values()) {
                     out.add(specOf(cb));
@@ -191,11 +191,17 @@ public class RunCodeSubCallRuntime {
                 for (String k : props.keySet()) {
                     params.add(k);
                     JSONObject p = props.getJSONObject(k);
-                    if (p != null && p.getString("description") != null) docs.put(k, p.getString("description"));
+                    if (p != null && p.getString("description") != null){ docs.put(k, p.getString("description")); }
                 }
             }
             JSONArray req = schema == null ? null : schema.getJSONArray("required");
-            if (req != null) for (Object o : req) if (o != null) required.add(String.valueOf(o));
+            if (req != null) {
+                for (Object o : req){
+                    if (o != null){
+                        required.add(String.valueOf(o));
+                        }
+                    }
+            }
         } catch (Exception e) {
             // schema 解析失败不影响这次子调用能用什么：退化成"只给 call_tool，参数由模型自己按工具说明传"
             log.warn("[P3B] 工具 {} 的入参 schema 解析失败（脚本侧只走 call_tool）: {}", name, e.getMessage());
@@ -382,7 +388,7 @@ public class RunCodeSubCallRuntime {
                     stopRunBoardTicker(turn);
                     return;
                 }
-                if (turn.board().subCallDirty.compareAndSet(true, false)) publishRunProgress(turn);
+                if (turn.board().subCallDirty.compareAndSet(true, false)){ publishRunProgress(turn); }
             } catch (Exception e) {
                 log.debug("[P3B] 进度帧生成失败（不影响脚本执行）: {}", e.getMessage());
             }
@@ -415,7 +421,7 @@ public class RunCodeSubCallRuntime {
             turn.board().subCallInFlight.decrementAndGet();
             String name = tool == null ? "?" : tool;
             Integer left = turn.board().subCallRunning.merge(name, -1, Integer::sum);
-            if (left == null || left <= 0) turn.board().subCallRunning.remove(name);
+            if (left == null || left <= 0){ turn.board().subCallRunning.remove(name); }
         }
     }
 
@@ -429,9 +435,9 @@ public class RunCodeSubCallRuntime {
         int delivered = 0;
         synchronized (turn.board().subCallLog) {
             for (Map<String, Object> row : turn.board().subCallLog) {
-                if (row == null) continue;
+                if (row == null){ continue; }
                 done.add(row);
-                if (DELIVER_TOOL_NAME.equals(row.get("name")) && "done".equals(row.get("status"))) delivered++;
+                if (DELIVER_TOOL_NAME.equals(row.get("name")) && "done".equals(row.get("status"))){ delivered++; }
             }
         }
         List<Map<String, Object>> items = new ArrayList<>(done.size() + turn.board().subCallRunning.size());
@@ -459,7 +465,7 @@ public class RunCodeSubCallRuntime {
         fan.put("used", turn.board().subCallCount.get());
         fan.put("max", Math.max(1, configService.getInt("tool.runcode.maxSubCalls", 50)));
         fan.put("parallel", Math.max(1, ConfigDefaults.TOOL_RUNCODE_MAX_PARALLEL));
-        if (delivered > 0) fan.put("delivered", delivered);
+        if (delivered > 0){ fan.put("delivered", delivered); }
         return fan;
     }
 
@@ -479,7 +485,7 @@ public class RunCodeSubCallRuntime {
         } catch (Exception e) {
             log.debug("[P3B] 进度帧走总线失败，改直发: {}", e.getMessage());
         }
-        if (sent) return;
+        if (sent){ return; }
         try {
             turn.emitter().send(SseEmitter.event().name("runcode_progress")
                     .data("{\"type\":\"runcode_progress\",\"content\":" + json

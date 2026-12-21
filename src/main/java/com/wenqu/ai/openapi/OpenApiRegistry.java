@@ -55,7 +55,7 @@ public class OpenApiRegistry {
     /** 上下文刷新完成后扫描：此时 Spring MVC 的 handler mapping 已经装配完毕 */
     @EventListener(ContextRefreshedEvent.class)
     public void onContextRefreshed() {
-        if (initialized) return;
+        if (initialized){ return; }
         initialized = true;
         // 按名称取：actuator 在场时容器里还有第二个同类型 bean（controllerEndpointHandlerMapping），
         // 按类型取会 NoUniqueBeanDefinitionException 直接炸启动（实机启动抓到的，MockMvc 测试不启全上下文抓不到）
@@ -70,11 +70,11 @@ public class OpenApiRegistry {
             RequestMappingInfo info = e.getKey();
             var handler = e.getValue();
             Set<String> paths = patternsOf(info);
-            if (paths.isEmpty()) continue;
+            if (paths.isEmpty()){ continue; }
             Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
             OpenApi ann = handler.getMethodAnnotation(OpenApi.class);
             for (String p : paths) {
-                if (!p.startsWith(PREFIX)) continue;
+                if (!p.startsWith(PREFIX)){ continue; }
                 if (ann == null) {
                     unannotated.add(p);
                     continue;
@@ -118,7 +118,7 @@ public class OpenApiRegistry {
 
     private static Set<String> patternsOf(RequestMappingInfo info) {
         PathPatternsRequestCondition pp = info.getPathPatternsCondition();
-        if (pp != null && !pp.getPatternValues().isEmpty()) return pp.getPatternValues();
+        if (pp != null && !pp.getPatternValues().isEmpty()){ return pp.getPatternValues(); }
         // 兼容 ant_path_matcher 策略（Boot 3 默认 PathPatternParser，此分支只是兜住显式切换的部署）
         var legacy = info.getPatternsCondition();
         return legacy == null ? Set.of() : legacy.getPatterns();
@@ -127,7 +127,7 @@ public class OpenApiRegistry {
     private static String operationId(String method, String path) {
         StringBuilder sb = new StringBuilder(method.toLowerCase());
         for (String seg : path.substring(PREFIX.length()).split("/")) {
-            if (seg.isBlank()) continue;
+            if (seg.isBlank()){ continue; }
             if (seg.startsWith("{") && seg.endsWith("}")) {
                 sb.append("By").append(cap(seg.substring(1, seg.length() - 1)));
             } else {
@@ -138,7 +138,7 @@ public class OpenApiRegistry {
     }
 
     private static String cap(String s) {
-        if (s.isBlank()) return "";
+        if (s.isBlank()){ return ""; }
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
@@ -149,7 +149,7 @@ public class OpenApiRegistry {
 
     /** Key 通道的放行判定：只有标注了 keyAccessible 的 method+path 才可达，其余默认拒绝 */
     public Optional<Endpoint> match(String method, String path) {
-        if (method == null || path == null || !path.startsWith(PREFIX)) return Optional.empty();
+        if (method == null || path == null || !path.startsWith(PREFIX)){ return Optional.empty(); }
         return endpoints.stream()
                 .filter(ep -> ep.keyAccessible() && ep.method().equalsIgnoreCase(method)
                         && matcher.match(ep.path(), path))
@@ -159,9 +159,9 @@ public class OpenApiRegistry {
     /** 某条路径上登记的 HTTP 方法（CORS 预检据此回 Allow-Methods，GET 端点不再被漏掉） */
     public Set<String> methodsFor(String path) {
         Set<String> out = new LinkedHashSet<>();
-        if (path == null) return out;
+        if (path == null){ return out; }
         for (Endpoint ep : endpoints) {
-            if (matcher.match(ep.path(), path)) out.add(ep.method());
+            if (matcher.match(ep.path(), path)){ out.add(ep.method()); }
         }
         return out;
     }
@@ -211,7 +211,7 @@ public class OpenApiRegistry {
                         : "API Key 需开通 scope: " + ep.scope());
             }
             List<Map<String, Object>> params = pathParams(ep.path());
-            if (!params.isEmpty()) op.put("parameters", params);
+            if (!params.isEmpty()){ op.put("parameters", params); }
             if (!"GET".equals(ep.method())) {
                 op.put("requestBody", Map.of("required", true, "content",
                         Map.of("application/json", Map.of("schema", Map.of("type", "object")))));

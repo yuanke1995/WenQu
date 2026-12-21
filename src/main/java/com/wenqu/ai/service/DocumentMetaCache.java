@@ -91,11 +91,11 @@ public class DocumentMetaCache {
      */
     public Map<String, String> getFileNames(Collection<String> docIds) {
         Map<String, String> result = new HashMap<>();
-        if (docIds == null || docIds.isEmpty()) return result;
+        if (docIds == null || docIds.isEmpty()){ return result; }
         long now = System.currentTimeMillis();
         List<String> missing = new ArrayList<>();
         for (String docId : docIds) {
-            if (docId == null || docId.isBlank()) continue;
+            if (docId == null || docId.isBlank()){ continue; }
             Entry entry = fileNameCache.get(docId);
             if (entry != null && entry.fresh()) {
                 entry.expireAt = now + entryTtlMs();
@@ -104,7 +104,7 @@ public class DocumentMetaCache {
                 missing.add(docId);
             }
         }
-        if (missing.isEmpty()) return result;
+        if (missing.isEmpty()){ return result; }
         try {
             List<AiDocument> docs = documentMapper.selectBatchIds(missing);
             for (AiDocument doc : docs) {
@@ -132,23 +132,23 @@ public class DocumentMetaCache {
      */
     public Map<String, String> getKbIds(Collection<String> docIds) {
         Map<String, String> result = new HashMap<>();
-        if (docIds == null || docIds.isEmpty()) return result;
+        if (docIds == null || docIds.isEmpty()){ return result; }
         long now = System.currentTimeMillis();
         List<String> missing = new ArrayList<>();
         for (String docId : docIds) {
-            if (docId == null || docId.isBlank()) continue;
+            if (docId == null || docId.isBlank()){ continue; }
             Entry entry = fileNameCache.get(docId);
             if (entry != null && entry.fresh()) {
                 entry.expireAt = now + entryTtlMs();
-                if (entry.kbId != null && !entry.kbId.isBlank()) result.put(docId, entry.kbId);
+                if (entry.kbId != null && !entry.kbId.isBlank()){ result.put(docId, entry.kbId); }
             } else {
                 missing.add(docId);
             }
         }
-        if (missing.isEmpty()) return result;
+        if (missing.isEmpty()){ return result; }
         try {
             for (AiDocument doc : documentMapper.selectBatchIds(missing)) {
-                if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()) continue;
+                if (doc == null || doc.getKbId() == null || doc.getKbId().isBlank()){ continue; }
                 String name = doc.getFileName() == null ? "" : doc.getFileName();
                 fileNameCache.put(doc.getId(), new Entry(name, doc.getKbId(), now + entryTtlMs()));
                 result.put(doc.getId(), doc.getKbId());
@@ -163,7 +163,7 @@ public class DocumentMetaCache {
      * 失效缓存（文档新增/删除/状态变更后调用；仅需清本实例——其它实例由 TTL 自愈）
      */
     public void invalidate(String docId) {
-        if (docId != null) fileNameCache.remove(docId);
+        if (docId != null){ fileNameCache.remove(docId); }
     }
 
     /**
