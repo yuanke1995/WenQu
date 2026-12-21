@@ -26,11 +26,22 @@ final class WorkflowHttpFetcher {
     record Result(int status, String contentType, String body) {
     }
 
+    /** HTTP 取数请求包：节点/目标地址/方法/头/请求体/超时/报错脱敏器。 */
+    record FetchReq(String nodeId, URI uri, String method, Map<String, String> headers, String reqBody,
+                    int timeoutMs, java.util.function.UnaryOperator<String> redact) {
+    }
+
     /**
      * @param redact 报错脱敏（调用方的凭据解析器；这里不持有凭据）
      */
-    Result fetch(String nodeId, URI uri, String method, Map<String, String> headers, String reqBody,
-                 int timeoutMs, java.util.function.UnaryOperator<String> redact) {
+    Result fetch(FetchReq req) {
+        String nodeId = req.nodeId();
+        URI uri = req.uri();
+        String method = req.method();
+        Map<String, String> headers = req.headers();
+        String reqBody = req.reqBody();
+        int timeoutMs = req.timeoutMs();
+        java.util.function.UnaryOperator<String> redact = req.redact();
         HttpClient client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)   // 明文 http 的 h2c 升级坑，钉死 HTTP/1.1
                 .connectTimeout(Duration.ofMillis(timeoutMs))
@@ -39,7 +50,7 @@ final class WorkflowHttpFetcher {
         URI current = uri;
         for (int hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
             SsrfGuard.requirePublicHost(current);
-            HttpResponse<byte[]> resp = send(client, nodeId, current, method, headers, reqBody, timeoutMs, redact);
+            HttpResponse<byte[]> resp = send(client, req, current);
             int status = resp.statusCode();
             if (status >= 300 && status < 400) {
                 String location = resp.headers().firstValue("Location").orElse(null);
@@ -59,11 +70,12 @@ final class WorkflowHttpFetcher {
         throw new BizException("节点「" + nodeId + "」重定向超过 " + MAX_REDIRECT_HOPS + " 次，已停止跟进");
     }
 
-    private static HttpResponse<byte[]> send(HttpClient client, String nodeId, URI target, String method,
-                                             Map<String, String> headers, String reqBody, int timeoutMs,
-                                             java.util.function.UnaryOperator<String> redact) {
-        HttpRequest.Builder rb = HttpRequest.newBuilder(target).timeout(Duration.ofMillis(timeoutMs));
-        headers.forEach(rb::header);
+    private static HttpResponse<byte[]> send(HttpClient client, FetchReq spec, URI target) {
+        String nodeId = spec.nodeId();
+        String method = spec.method();
+        String reqBody = spec.reqBody();
+        HttpRequest.Builder rb = HttpRequest.newBuilder(target).timeout(Duration.ofMillis(spec.timeoutMs()));
+        spec.headers().forEach(rb::header);
         HttpRequest req = ("GET".equals(method) || reqBody == null)
                 ? rb.method(method, HttpRequest.BodyPublishers.noBody()).build()
                 : rb.method(method, HttpRequest.BodyPublishers.ofString(reqBody)).build();
@@ -73,7 +85,7 @@ final class WorkflowHttpFetcher {
             Thread.currentThread().interrupt();
             throw new BizException("节点「" + nodeId + "」HTTP 请求被中断");
         } catch (java.io.IOException e) {
-            throw new BizException("节点「" + nodeId + "」HTTP 请求失败：" + redact.apply(e.getMessage()));
+            throw new BizException("节点「" + nodeId + "」HTTP 请求失败：" + spec.redact().apply(e.getMessage()));
         }
     }
 }

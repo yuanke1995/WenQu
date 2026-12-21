@@ -110,8 +110,8 @@ final class WorkflowHttpNode {
             Map<String, String> headers = headersOf(host, n, ctx, state, secrets);
             String reqBody = "GET".equals(method) ? null
                     : secrets.resolve(render(host, WorkflowNodeConfig.cfgStr(n, "body", false), ctx, state), n.getId());
-            WorkflowHttpFetcher.Result r = fetcher.fetch(n.getId(), uri, method, headers, reqBody,
-                    timeoutMs, secrets::redact);
+            WorkflowHttpFetcher.Result r = fetcher.fetch(new WorkflowHttpFetcher.FetchReq(
+                    n.getId(), uri, method, headers, reqBody, timeoutMs, secrets::redact));
             return nodeOut(n, r, secrets);
         };
     }

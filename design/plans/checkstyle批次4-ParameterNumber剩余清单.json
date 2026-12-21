@@ -80,16 +80,6 @@
   "msg": "参数共： 8个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/webhook/AgentWebhookService.java",
-  "line": 93,
-  "msg": "参数共： 9个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/webhook/AgentWebhookService.java",
-  "line": 145,
-  "msg": "参数共： 10个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/OrgService.java",
   "line": 344,
   "msg": "参数共： 6个，最多：5个。"
