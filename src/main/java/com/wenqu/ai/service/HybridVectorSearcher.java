@@ -42,17 +42,8 @@ public class HybridVectorSearcher {
     /** 带诊断的向量召回（严格按配置 topK 取一次，不补采） */
     public List<Document> vectorSearch(String query, HybridRetrievalService.RetrievalDiag diag,
                                        Collection<String> kbIds, RetrievalFilter filter) {
-        return vectorSearch(query, diag, kbIds, 0, kbRetrievalParams.forScope(kbIds),
-                filter == null ? RetrievalFilter.NONE : filter);
-    }
-
-    /** 带库级参数与补采目标的向量召回（主检索路径） */
-    public List<Document> vectorSearch(String query, HybridRetrievalService.RetrievalDiag diag,
-                                       Collection<String> kbIds, int minWantedHits,
-                                       Map<String, KbRetrievalParamService.Params> params,
-                                       RetrievalFilter filter) {
-        VectorSpec s = new VectorSpec(query, diag, kbIds, minWantedHits, params, filter);
-        return vectorSearch(s);
+        return vectorSearch(new VectorSpec(query, diag, kbIds, 0, kbRetrievalParams.forScope(kbIds),
+                filter == null ? RetrievalFilter.NONE : filter));
     }
 
     /**
@@ -77,12 +68,13 @@ public class HybridVectorSearcher {
     }
 
     /** 向量检索参数包：查询/诊断/库范围/补采目标/库级参数/过滤条件。 */
-    private record VectorSpec(String query, HybridRetrievalService.RetrievalDiag diag, Collection<String> kbIds,
-                              int minWantedHits, Map<String, KbRetrievalParamService.Params> params,
-                              RetrievalFilter filter) {
+    public record VectorSpec(String query, HybridRetrievalService.RetrievalDiag diag, Collection<String> kbIds,
+                             int minWantedHits, Map<String, KbRetrievalParamService.Params> params,
+                             RetrievalFilter filter) {
     }
 
-    private List<Document> vectorSearch(VectorSpec s) {
+    /** 带库级参数与补采目标的向量召回（主检索路径） */
+    public List<Document> vectorSearch(VectorSpec s) {
         String query = s.query();
         HybridRetrievalService.RetrievalDiag diag = s.diag();
         Collection<String> kbIds = s.kbIds();
@@ -107,7 +99,7 @@ public class HybridVectorSearcher {
         // 可见范围 + 文档范围过滤条件下推（检索时过滤）：必须在 similaritySearch 之前求值。
         String aclFilter = eligibility.buildAclFilter(kbIds, pushdownDocIds, diag);
         try {
-            return searchWithSupplement(stores, query, aclFilter, f, minWantedHits, diag, params);
+            return searchWithSupplement(s, stores, aclFilter);
         } catch (Exception e) {
             // fail-loud：向量路失败不再静默空
             if (diag != null){ diag.vectorFailed(e.getMessage()); }
@@ -117,10 +109,13 @@ public class HybridVectorSearcher {
     }
 
     /** 初召回 + 权限有效召回补采（最多一次） */
-    private List<Document> searchWithSupplement(Map<String, VectorStore> stores, String query, String aclFilter,
-                                               RetrievalFilter f, int minWantedHits,
-                                               HybridRetrievalService.RetrievalDiag diag,
-                                               Map<String, KbRetrievalParamService.Params> params) {
+    private List<Document> searchWithSupplement(VectorSpec s, Map<String, VectorStore> stores,
+                                               String aclFilter) {
+        String query = s.query();
+        RetrievalFilter f = s.filter() == null ? RetrievalFilter.NONE : s.filter();
+        int minWantedHits = s.minWantedHits();
+        HybridRetrievalService.RetrievalDiag diag = s.diag();
+        Map<String, KbRetrievalParamService.Params> params = s.params();
         // 初召回各库用各自的库级 topK；补采放大基准取参与库最大值（见 roundVectorTopK）
         int baseTopK = roundVectorTopK(params);
         List<Document> first = similaritySearchAcross(

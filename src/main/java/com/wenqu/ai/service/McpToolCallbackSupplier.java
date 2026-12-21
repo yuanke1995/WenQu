@@ -52,6 +52,7 @@ class McpToolCallbackSupplier {
         }
         List<ToolCallback> callbacks = new ArrayList<>();
         Map<String, String> failed = new LinkedHashMap<>();
+        EntryContext entryCtx = new EntryContext(pool, uid, agentId, callbacks, failed);
         long now = System.currentTimeMillis();
         // 平台「浏览器操作」的工具已被 BROWSER 族（BrowserProvider/BrowserTools）统一接管：
         // 模型侧只挂那一套 browser_*，这里无论是否点名都不得把同一批工具直接挂进 MCP 工具表，
@@ -64,8 +65,7 @@ class McpToolCallbackSupplier {
             if (!internalBrowser && BrowserTools.PLATFORM_BROWSER_SERVER.equals(entry.getKey())) {
                 continue;
             }
-            processEntry(pool, uid, entry.getKey(), entry.getValue(), cacheSnap.get(entry.getKey()),
-                    now, agentId, callbacks, failed);
+            processEntry(entryCtx, entry.getKey(), entry.getValue(), cacheSnap.get(entry.getKey()), now);
         }
         // 失败状态回写锁内做，且仅当池里仍是快照到的那个连接——期间配置重建换了新 client 就不覆盖
         if (!failed.isEmpty()) {
@@ -80,40 +80,45 @@ class McpToolCallbackSupplier {
         return callbacks;
     }
 
-    private void processEntry(McpUserPool pool, String uid, String serverName, McpSyncClient client,
-                              McpUserPool.CachedTools cached, long now, String agentId,
-                              List<ToolCallback> callbacks, Map<String, String> failed) {
+    /** 一次装配过程的共享上下文（池、归属、回调收集与失败表）。 */
+    private record EntryContext(McpUserPool pool, String uid, String agentId,
+                                List<ToolCallback> callbacks, Map<String, String> failed) {
+    }
+
+    private void processEntry(EntryContext ctx, String serverName, McpSyncClient client,
+                              McpUserPool.CachedTools cached, long now) {
         if (cached != null && cached.fresh(now)) {
-            addCallbacks(callbacks, client, cached.tools(), uid, serverName, agentId);
+            addCallbacks(ctx, client, cached.tools(), serverName);
             return;
         }
         if (cached != null) {
             // 过期：旧清单先照常返回（问答不被远程列表拖住），后台单飞刷新，下一轮拿新的
-            addCallbacks(callbacks, client, cached.tools(), uid, serverName, agentId);
-            core.refreshToolsAsync(pool, uid, serverName, client);
+            addCallbacks(ctx, client, cached.tools(), serverName);
+            core.refreshToolsAsync(ctx.pool(), ctx.uid(), serverName, client);
             return;
         }
         try {
             List<McpSchema.Tool> tools = client.listTools().tools();
-            addCallbacks(callbacks, client, tools, uid, serverName, agentId);
-            core.putCacheIfCurrent(pool, serverName, client, tools);
+            addCallbacks(ctx, client, tools, serverName);
+            core.putCacheIfCurrent(ctx.pool(), serverName, client, tools);
         } catch (Exception e) {
             log.warn("[MCP] uid={} 拉取 server {} 工具列表失败（跳过该 server）: {}",
-                    uid, serverName, e.getMessage());
-            failed.put(serverName, "failed:" + e.getMessage());
+                    ctx.uid(), serverName, e.getMessage());
+            ctx.failed().put(serverName, "failed:" + e.getMessage());
         }
     }
 
-    private void addCallbacks(List<ToolCallback> callbacks, McpSyncClient client,
-                              List<McpSchema.Tool> tools, String uid, String serverName, String agentId) {
+    private void addCallbacks(EntryContext ctx, McpSyncClient client, List<McpSchema.Tool> tools,
+                              String serverName) {
         for (McpSchema.Tool tool : tools) {
-            callbacks.add(auditCallback(client, tool, uid, serverName, agentId));
+            ctx.callbacks().add(auditCallback(ctx, client, tool, serverName));
         }
     }
 
     /** 回调统一走审计包装（SyncMcpToolCallback 子类：保留裸名，工作流按裸名找工具不受影响） */
-    private ToolCallback auditCallback(McpSyncClient client, McpSchema.Tool tool, String uid, String server,
-                                       String agentId) {
-        return new McpOutboundAuditCallback(client, tool, mcpCallLogMapper, uid, server, agentId);
+    private ToolCallback auditCallback(EntryContext ctx, McpSyncClient client, McpSchema.Tool tool,
+                                       String serverName) {
+        return new McpOutboundAuditCallback(client, tool, mcpCallLogMapper, ctx.uid(), serverName,
+                ctx.agentId());
     }
 }

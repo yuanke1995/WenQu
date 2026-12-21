@@ -39,9 +39,9 @@ public class RetrievalEvalNotifier {
                     + (metrics.isEmpty() ? "无有效指标" : "基线 recall@5 " + metrics.getOrDefault("recall@5", "—")
                     + " / MRR " + metrics.getOrDefault("MRR", "—"))
                     + "。点击查看逐题结果。";
-            notificationService.create(run.getCreatedBy(),
+            notificationService.create(new NotificationService.NotifyCmd(run.getCreatedBy(),
                     "failed".equals(run.getStatus()) ? Notification.TYPE_EVAL_FAILED : Notification.TYPE_EVAL_DONE,
-                    title, content, "eval", run.getId());
+                    title, content, "eval", run.getId()));
         } catch (Exception e) {
             log.debug("[Eval] 站内通知发送失败（不影响收口）: {}", e.getMessage());
         }
@@ -58,10 +58,10 @@ public class RetrievalEvalNotifier {
             String version = set == null || set.getVersion() == null ? "—" : "v" + set.getVersion();
             String content = "知识库：" + scope + " · 评估集 " + version + " · "
                     + report.get("message") + "。点击查看本次运行。";
-            notificationService.createForAdmins(Notification.TYPE_EVAL_DECLINE,
+            notificationService.createForAdmins(new NotificationService.AdminNotice(Notification.TYPE_EVAL_DECLINE,
                     "检索质量下滑预警", content,
                     run == null ? null : "eval", run == null ? null : run.getId(),
-                    set == null ? null : "eval:decline:" + set.getId());
+                    set == null ? null : "eval:decline:" + set.getId()));
         } catch (Exception e) {
             log.debug("[Eval] 下滑通知发送失败（不影响体检收口）: {}", e.getMessage());
         }

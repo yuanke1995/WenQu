@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.model.AgentShare;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
 import com.wenqu.ai.vo.provider.ProviderReplaceItemVo;
 import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
@@ -83,7 +82,8 @@ public class ProviderReferenceReplaceService {
         replaceKbs(prefix, target, uid, replaced, failed);
         replaceDocs(prefix, target, uid, replaced, failed);
         replaceScheduledJobs(prefix, target, uid, replaced, failed);
-        workflowReplacer.replaceWorkflows(prefix, target, uid, replaced, failed, this::mapRef);
+        workflowReplacer.replaceWorkflows(new WorkflowRefReplacer.ReplaceContext(
+                prefix, target, uid, replaced, failed, this::mapRef));
         replaceUserDefault(prefix, target, uid, replaced, failed);
         replaceAgentShares(prefix, target, uid, replaced, failed);
 
@@ -234,7 +234,7 @@ public class ProviderReferenceReplaceService {
     private String mapRef(String oldRef, Provider target) {
         String modelId = modelIdOf(oldRef);
         if (modelId == null || modelId.isBlank()){ return null; }
-        for (ModelInfo mi : registry.modelsOf(target.getId())) {
+        for (var mi : registry.modelsOf(target.getId())) {
             if (mi.getModelId().equals(modelId) && !Integer.valueOf(0).equals(mi.getEnabled())) {
                 return target.getId() + "/" + modelId;
             }

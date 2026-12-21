@@ -26,23 +26,27 @@ class WorkflowRefReplacer {
 
     private final WorkflowMapper workflowMapper;
 
+    /** 批量替换的上下文：前缀、目标供应商、发起人、结果收集与引用映射函数。 */
+    record ReplaceContext(String prefix, Provider target, String uid,
+                          List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed,
+                          BiFunction<String, Provider, String> mapper) {
+    }
+
     /**
      * 工作流 DSL 里的 modelRef（草稿 + 已发布两份都换——只换草稿的话，下一次发布又把旧值带回来）。
      * DSL 是整段 JSON，节点模型没有独立列；按 {@code "providerId/modelId"} 全串正则替换，
      * 每个不同模型名各算一处。
      */
-    void replaceWorkflows(String prefix, Provider target, String uid,
-                          List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed,
-                          BiFunction<String, Provider, String> mapper) {
-        Pattern pat = Pattern.compile("\"" + Pattern.quote(prefix) + "([^\"\\\\]+)\"");
-        for (Workflow w : workflowMapper.selectList(new LambdaQueryWrapper<Workflow>().eq(Workflow::getUid, uid))) {
-            replaceWorkflow(pat, w, prefix, target, replaced, failed, mapper);
+    void replaceWorkflows(ReplaceContext ctx) {
+        Pattern pat = Pattern.compile("\"" + Pattern.quote(ctx.prefix()) + "([^\"\\\\]+)\"");
+        for (Workflow w : workflowMapper.selectList(new LambdaQueryWrapper<Workflow>()
+                .eq(Workflow::getUid, ctx.uid()))) {
+            replaceWorkflow(pat, w, ctx);
         }
     }
 
-    private void replaceWorkflow(Pattern pat, Workflow w, String prefix, Provider target,
-                                 List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed,
-                                 BiFunction<String, Provider, String> mapper) {
+    private void replaceWorkflow(Pattern pat, Workflow w, ReplaceContext ctx) {
+        String prefix = ctx.prefix();
         String dsl = w.getDsl();
         String pub = w.getPublishedDsl();
         boolean dslHit = dsl != null && dsl.contains("\"" + prefix);
@@ -51,22 +55,20 @@ class WorkflowRefReplacer {
         List<String> names = distinctRefs(pat, dslHit ? dsl : "", pubHit ? pub : "");
         RewriteState state = new RewriteState(dsl, pub, dslHit, pubHit);
         for (String oldRef : names) {
-            applyRef(w, oldRef, target, state, replaced, mapper);
+            applyRef(w, oldRef, state, ctx);
         }
         if (state.any) {
             updateWorkflow(w, state);
         }
         if (state.anyFail) {
-            failed.add(new ProviderReplaceItemVo("工作流节点", w.getName(), null,
-                    "目标供应商「" + target.getName() + "」未登记同名启用模型，该处保持不变；"
+            ctx.failed().add(new ProviderReplaceItemVo("工作流节点", w.getName(), null,
+                    "目标供应商「" + ctx.target().getName() + "」未登记同名启用模型，该处保持不变；"
                             + "可在「查看引用」里逐处改选"));
         }
     }
 
-    private static void applyRef(Workflow w, String oldRef, Provider target, RewriteState state,
-                                 List<ProviderReplaceItemVo> replaced,
-                                 BiFunction<String, Provider, String> mapper) {
-        String nr = mapper.apply(oldRef, target);
+    private static void applyRef(Workflow w, String oldRef, RewriteState state, ReplaceContext ctx) {
+        String nr = ctx.mapper().apply(oldRef, ctx.target());
         if (nr == null) {
             state.anyFail = true;
             return;
@@ -74,7 +76,8 @@ class WorkflowRefReplacer {
         if (state.dslHit){ state.dsl = state.dsl.replace("\"" + oldRef + "\"", "\"" + nr + "\""); }
         if (state.pubHit){ state.pub = state.pub.replace("\"" + oldRef + "\"", "\"" + nr + "\""); }
         state.any = true;
-        replaced.add(new ProviderReplaceItemVo("workflow", w.getName() + "·" + modelIdOf(oldRef), nr, null));
+        ctx.replaced().add(new ProviderReplaceItemVo("workflow", w.getName() + "·" + modelIdOf(oldRef),
+                nr, null));
     }
 
     private void updateWorkflow(Workflow w, RewriteState state) {

@@ -156,8 +156,8 @@ class RetrievalFollowupEvalService {
         EvalCase c = item.evalCase();
         List<HitInfo> baseHits = engine.searchHits(c.question(), "normal", null);
         CaseResult br = engine.computeCase(c, baseHits, ks);
-        FollowUpQueryRewriter.Result r = queryRewriter.rewrite(
-                modelRef, c.question(), c.question(), item.prefix(), uid, sessionId);
+        FollowUpQueryRewriter.Result r = queryRewriter.rewrite(new FollowUpQueryRewriter.RewriteRequest(
+                modelRef, c.question(), c.question(), item.prefix(), uid, sessionId));
         boolean applied = r.applied();
         List<HitInfo> rwHits = baseHits;
         if (applied) {

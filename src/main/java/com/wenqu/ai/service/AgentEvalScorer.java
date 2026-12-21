@@ -121,17 +121,30 @@ public class AgentEvalScorer {
     // ==================== 评判模型打分 ====================
 
     /**
+     * 一次评判请求：问题 + 本轮实际引用片段 + 工具结果 + 回答 + 模型/JudgeMode/前文转录。
+     * prefixTranscript = 前文对话转录（P2-b）：追问类用例的问题离开前文不成题，评判必须同语境，
+     * 否则「切题回答」会被判成答非所问。
+     */
+    public record JudgeRequest(String question, List<Map<String, Object>> sources,
+                               List<Map<String, Object>> toolCalls, String answer, String model,
+                               String judgeMode, String prefixTranscript) {
+    }
+
+    /**
      * 评判一次调用打两维分，返回 [faithfulness0-100, relevance0-100, issue]。
      * 输入 = 问题 + 本轮实际引用片段 + 工具结果 + 回答；解析失败 fail-loud 抛给上层按「单条评判失败」处理
      * （静默给 0 分会把模型输出抖动算成质量坍塌——检索评估同一条教训）。
      * 工具结果必须一并喂入：统计/查询类回答的数字出自工具而非知识库，不喂等于把正确回答判成编造。
      * 忠实度按 judgeMode 分档：strict 要求事实断言有据可依；open 只判矛盾与明显错误，常识不要求出处。
-     * prefixTranscript = 前文对话转录（P2-b）：追问类用例的问题离开前文不成题，评判必须同语境，
-     * 否则「切题回答」会被判成答非所问。
      */
-    public Object[] judge(String question, List<Map<String, Object>> sources,
-                          List<Map<String, Object>> toolCalls, String answer, String model,
-                          String judgeMode, String prefixTranscript) {
+    public Object[] judge(JudgeRequest request) {
+        String question = request.question();
+        List<Map<String, Object>> sources = request.sources();
+        List<Map<String, Object>> toolCalls = request.toolCalls();
+        String answer = request.answer();
+        String model = request.model();
+        String judgeMode = request.judgeMode();
+        String prefixTranscript = request.prefixTranscript();
         String cited = formatSources(sources);
         String tools = formatTools(toolCalls);
         OpenAiChatOptions opts = buildJudgeOptions(model);

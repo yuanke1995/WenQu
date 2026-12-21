@@ -91,7 +91,8 @@ class McpStatusReader {
             if (!online && !withTools) {
                 continue;
             }
-            validateServer(uid, row.getName(), clientsSnap.get(row.getName()), online, pool, toolsOk, flip);
+            validateServer(new ValidationScope(uid, row.getName(), clientsSnap.get(row.getName()), online,
+                    pool, toolsOk, flip));
         }
         if (verifyOnline) {
             applyFlips(pool, clientsSnap, flip);
@@ -99,25 +100,27 @@ class McpStatusReader {
         return buildRows(rowsSnap, statesSnap, toolsOk, flip);
     }
 
-    private void validateServer(String uid, String serverName, McpSyncClient c, boolean online,
-                                McpUserPool pool, Map<String, List<McpToolVo>> toolsOk,
-                                Map<String, String> flip) {
+    private void validateServer(ValidationScope scope) {
+        String uid = scope.uid();
+        String serverName = scope.serverName();
+        McpSyncClient c = scope.client();
+        boolean online = scope.online();
         if (c == null) {
             if (online) {
-                flip.put(serverName, "failed:连接已失效");
+                scope.flip().put(serverName, "failed:连接已失效");
             }
             return;
         }
         try {
             List<McpSchema.Tool> fresh = c.listTools().tools();
             // 管理页/画布这一档本来就是实时远程，顺手回填缓存（下一次问答不用再等）
-            core.putCacheIfCurrent(pool, serverName, c, fresh);
-            toolsOk.put(serverName, McpServerViews.toolRows(fresh,
+            core.putCacheIfCurrent(scope.pool(), serverName, c, fresh);
+            scope.toolsOk().put(serverName, McpServerViews.toolRows(fresh,
                     (ignored, toolName) -> labelService.label(uid, toolName)));
         } catch (Exception e) {
             String msg = e.getMessage() == null ? "连接已断开" : e.getMessage();
             if (online) {
-                flip.put(serverName, "failed:" + msg);
+                scope.flip().put(serverName, "failed:" + msg);
                 log.info("[MCP] uid={} server {} 在线校验未通过，状态翻为断开: {}", uid, serverName, msg);
             } else {
                 // 只补工具这一档：取不到就当「本轮没取到」，状态维持粘性 connected 不翻转
@@ -125,6 +128,12 @@ class McpStatusReader {
                         uid, serverName, msg);
             }
         }
+    }
+
+    /** 单个服务的在线校验上下文。 */
+    private record ValidationScope(String uid, String serverName, McpSyncClient client, boolean online,
+                                   McpUserPool pool, Map<String, List<McpToolVo>> toolsOk,
+                                   Map<String, String> flip) {
     }
 
     private void applyFlips(McpUserPool pool, Map<String, McpSyncClient> clientsSnap,

@@ -112,8 +112,8 @@ class RetrievalEvalRunOrchestrator {
                 try {
                     RequestUser.set(evalUid, identity.dept(), identity.role());
                     configService.putOverrides(g.toOverrides());
-                    return engine.runGroup(g, liveCases, ks, deprecatedIds, violations,
-                            () -> false, null, scopeKbIds);
+                    return engine.runGroup(new RetrievalEvalEngine.RunSpec(g, liveCases, ks,
+                            deprecatedIds, violations, () -> false, null, scopeKbIds));
                 } finally {
                     configService.clearOverride();
                     RequestUser.clear();

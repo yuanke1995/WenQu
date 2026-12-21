@@ -90,8 +90,9 @@ class MarketStatsService {
                         .orderByDesc("create_time"));
         Map<String, Map<String, Integer>> dayCounts = new LinkedHashMap<>();
         Set<String> recentUids = new LinkedHashSet<>();
+        AccumState state = new AccumState(count30, series, recents, dayCounts, recentUids);
         for (MarketInstallLog row : logs) {
-            accumulateOne(row, count30, series, recents, dayCounts, recentUids);
+            accumulateOne(row, state);
         }
         for (Map.Entry<String, List<MarketStatPointVo>> e : series.entrySet()) {
             Map<String, Integer> counts = dayCounts.getOrDefault(e.getKey(), Map.of());
@@ -104,21 +105,25 @@ class MarketStatsService {
         return viewAssembler.authorNames(recentUids);
     }
 
-    private static void accumulateOne(MarketInstallLog row, Map<String, Integer> count30,
-                                      Map<String, List<MarketStatPointVo>> series,
-                                      Map<String, List<MarketRecentInstallerVo>> recents,
-                                      Map<String, Map<String, Integer>> dayCounts,
-                                      Set<String> recentUids) {
-        List<MarketStatPointVo> points = series.get(row.getItemId());
+    /** 流水聚合的共享缓冲区（计数、逐日分布、最近安装人与去重集合）。 */
+    private record AccumState(Map<String, Integer> count30,
+                              Map<String, List<MarketStatPointVo>> series,
+                              Map<String, List<MarketRecentInstallerVo>> recents,
+                              Map<String, Map<String, Integer>> dayCounts,
+                              Set<String> recentUids) {
+    }
+
+    private static void accumulateOne(MarketInstallLog row, AccumState state) {
+        List<MarketStatPointVo> points = state.series().get(row.getItemId());
         if (points == null || row.getCreateTime() == null){ return; }
-        count30.merge(row.getItemId(), 1, Integer::sum);
-        dayCounts.computeIfAbsent(row.getItemId(), k -> new LinkedHashMap<>())
+        state.count30().merge(row.getItemId(), 1, Integer::sum);
+        state.dayCounts().computeIfAbsent(row.getItemId(), k -> new LinkedHashMap<>())
                 .merge(row.getCreateTime().toLocalDate().toString(), 1, Integer::sum);
-        List<MarketRecentInstallerVo> recent = recents.get(row.getItemId());
+        List<MarketRecentInstallerVo> recent = state.recents().get(row.getItemId());
         boolean seen = recent.stream().anyMatch(r -> row.getUid().equals(r.uid()));
         if (!seen && recent.size() < 5) {
             recent.add(new MarketRecentInstallerVo(row.getUid(), row.getCreateTime().toString(), null));
-            recentUids.add(row.getUid());
+            state.recentUids().add(row.getUid());
         }
     }
 

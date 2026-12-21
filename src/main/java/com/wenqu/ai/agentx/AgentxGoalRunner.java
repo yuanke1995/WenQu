@@ -148,8 +148,8 @@ public class AgentxGoalRunner {
             return alive;
         }
         Map<String, Object> pending = Map.of("running", true);
-        chatRunBus.open(sessionId, turnId, uid, f.channel().emitter(), () -> pending,
-                () -> false, alive::get);
+        chatRunBus.open(new ChatRunBus.OpenSpec(sessionId, turnId, uid, f.channel().emitter(),
+                () -> pending, () -> false, alive::get));
         return alive;
     }
 }

@@ -157,7 +157,8 @@ public class RetrievalEvaluationService {
                                 BooleanSupplier cancelled,
                                 Consumer<CaseResult> onCase,
                                 Collection<String> scopeKbIds) {
-        return engine.runGroup(params, cases, ks, deprecatedIds, violations, cancelled, onCase, scopeKbIds);
+        return engine.runGroup(new RetrievalEvalEngine.RunSpec(
+                params, cases, ks, deprecatedIds, violations, cancelled, onCase, scopeKbIds));
     }
 
     /**

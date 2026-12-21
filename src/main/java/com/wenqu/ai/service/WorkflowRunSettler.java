@@ -63,18 +63,19 @@ final class WorkflowRunSettler {
     private void notifyRunOutcome(WorkflowRun run) {
         String status = run.getStatus();
         if ("waiting_approval".equals(status)) {
-            notificationService.create(run.getTriggeredBy(), Notification.TYPE_WORKFLOW_APPROVAL,
+            notificationService.create(new NotificationService.NotifyCmd(run.getTriggeredBy(),
+                    Notification.TYPE_WORKFLOW_APPROVAL,
                     "工作流「" + workflowName(run.getWorkflowId()) + "」运行挂起待审核",
                     "运行已在人工审核节点暂停，前往工作流画布查看并裁决。",
-                    "workflow", run.getWorkflowId(), "approve:" + run.getId(), run.getId());
+                    "workflow", run.getWorkflowId(), "approve:" + run.getId(), run.getId()));
         } else if (("failed".equals(status) || "timeout".equals(status))
                 && !"manual".equals(run.getTriggerType())) {
             String type = "timeout".equals(status)
                     ? Notification.TYPE_WORKFLOW_TIMEOUT : Notification.TYPE_WORKFLOW_FAILED;
-            notificationService.create(run.getTriggeredBy(), type,
+            notificationService.create(new NotificationService.NotifyCmd(run.getTriggeredBy(), type,
                     "工作流「" + workflowName(run.getWorkflowId()) + "」运行" + ("timeout".equals(status) ? "超时" : "失败"),
                     (run.getError() == null || run.getError().isBlank()) ? null : run.getError(),
-                    "workflow", run.getWorkflowId(), "wf:" + run.getWorkflowId(), null);
+                    "workflow", run.getWorkflowId(), "wf:" + run.getWorkflowId(), null));
         }
     }
 

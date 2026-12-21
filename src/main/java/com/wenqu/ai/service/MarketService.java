@@ -57,8 +57,7 @@ public class MarketService {
     @Autowired
     public MarketService(MarketDeps deps) {
         MarketAccessGuard accessGuard = new MarketAccessGuard(deps.itemMapper, deps.installMapper, deps.roleService);
-        MarketViewAssembler viewAssembler = new MarketViewAssembler(
-                deps.userMapper, deps.userMcpMapper, deps.payloadStore);
+        var viewAssembler = deps.newViewAssembler();
         MarketPublishPayloadBuilder payloadBuilder = new MarketPublishPayloadBuilder(
                 deps.skillStore, deps.agentService, deps.workflowService, deps.payloadStore);
         this.guard = accessGuard;
@@ -91,9 +90,9 @@ public class MarketService {
                   Object kbMapper, Object userMcpMapper, Object mcpClientService,
                   Object visibility, Object userRoleService, Object payloadStore,
                   Object audit, Object txManager) {
-        this(MarketDeps.of(itemMapper, installMapper, versionMapper, installLogMapper,
-                skillStore, userMapper, roleService, agentService, workflowService, kbMapper,
-                userMcpMapper, mcpClientService, visibility, userRoleService, payloadStore, audit, txManager));
+        this(MarketDeps.of(new MarketDeps.LegacyArgs(itemMapper, installMapper, versionMapper,
+                installLogMapper, skillStore, userMapper, roleService, agentService, workflowService, kbMapper,
+                userMcpMapper, mcpClientService, visibility, userRoleService, payloadStore, audit, txManager)));
     }
 
     // ==================== 读：列表 / 详情 ====================

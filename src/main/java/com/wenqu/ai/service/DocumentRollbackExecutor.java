@@ -93,13 +93,23 @@ public class DocumentRollbackExecutor {
             int end = Math.min(i + batchSize, aiDocs.size());
             List<Document> batch = aiDocs.subList(i, end);
             batch.forEach(d -> written.add(d.getId()));
-            storeBatchWithRetry(docId, batch, i, end, currentRows, written);
+            storeBatchWithRetry(new BatchWrite(docId, batch, i, end, currentRows, written));
         }
     }
 
+    /** 单批向量写入的上下文。 */
+    private record BatchWrite(String docId, List<Document> batch, int fromIndex, int endIndex,
+                              List<Knowledge> currentRows, Set<String> written) {
+    }
+
     /** 单批写入向量，失败重试一次，仍失败则恢复原向量并抛业务异常 */
-    private void storeBatchWithRetry(String docId, List<Document> batch, int i, int end,
-            List<Knowledge> currentRows, Set<String> written) {
+    private void storeBatchWithRetry(BatchWrite write) {
+        String docId = write.docId();
+        List<Document> batch = write.batch();
+        int i = write.fromIndex();
+        int end = write.endIndex();
+        List<Knowledge> currentRows = write.currentRows();
+        Set<String> written = write.written();
         try {
             vectorOps.storeOf(docId).add(batch);
         } catch (Exception e) {

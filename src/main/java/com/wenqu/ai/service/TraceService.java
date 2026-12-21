@@ -61,8 +61,9 @@ public class TraceService {
         if ("workflow".equals(query.getKind())) {
             return workflowRunQueryService.listWorkflowRuns(p, s, query.getKeyword(), query.getDays());
         }
-        return chatLogQueryService.listChat(p, s, query.getKeyword(), query.getHasCitation(),
-                query.getRating(), query.getDays(), query.getAgentId());
+        return chatLogQueryService.listChat(new TraceChatLogQueryService.ChatListQuery(
+                p, s, query.getKeyword(), query.getHasCitation(),
+                query.getRating(), query.getDays(), query.getAgentId()));
     }
 
     /** 对话型详情：日志 + 回答消息全过程（sources/toolCalls/tokens/timeline）+ 反馈 + 采样状态 */

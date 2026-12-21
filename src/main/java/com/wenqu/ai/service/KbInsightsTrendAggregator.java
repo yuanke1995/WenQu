@@ -42,8 +42,9 @@ public class KbInsightsTrendAggregator {
         Map<String, long[]> trend = initTrend(d);
         Map<String, long[]> docHits = new HashMap<>();
         Map<String, Map<String, Object>> unmatched = new LinkedHashMap<>();
+        LogAggregate aggregate = new LogAggregate(kbId, docIds, trend, docHits, unmatched);
         for (QaLog log : logs) {
-            processLog(log, kbId, docIds, trend, docHits, unmatched);
+            processLog(log, aggregate);
         }
         // 用户「引用没用」反馈并入未命中（对话侧反馈可能没有 question，用占位文案）
         for (KbFeedback f : loadBadFeedback(kbId, cutoff)) {
@@ -76,17 +77,21 @@ public class KbInsightsTrendAggregator {
         return trend;
     }
 
-    private void processLog(QaLog log, String kbId, Set<String> docIds, Map<String, long[]> trend,
-                            Map<String, long[]> docHits, Map<String, Map<String, Object>> unmatched) {
+    /** 聚合过程中的共享状态。 */
+    private record LogAggregate(String kbId, Set<String> docIds, Map<String, long[]> trend,
+                                Map<String, long[]> docHits, Map<String, Map<String, Object>> unmatched) {
+    }
+
+    private void processLog(QaLog log, LogAggregate aggregate) {
         if (log.getCreatedAt() == null){ return; }
-        boolean any = recordDocHits(log, docIds, docHits);
+        boolean any = recordDocHits(log, aggregate.docIds(), aggregate.docHits());
         // 库归属：本轮检索范围明确包含本库，才算本库的一次问答（命中/未命中都算）。
         // 存量日志没有库范围，只能靠命中反推——零命中无法归属任何库，不能算成本库的未命中，
         // 否则新建库会凭空继承其他库的历史未命中问题。
-        if (!kbScopeContains(log.getKbIds(), kbId) && !any){ return; }
-        recordTrend(log, trend, any);
+        if (!kbScopeContains(log.getKbIds(), aggregate.kbId()) && !any){ return; }
+        recordTrend(log, aggregate.trend(), any);
         if (!any) {
-            recordUnmatched(log, unmatched);
+            recordUnmatched(log, aggregate.unmatched());
         }
     }
 

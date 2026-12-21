@@ -52,9 +52,10 @@ class WenquAgentxToolSurfaceService {
      * 按<b>老装配判据</b>算出本轮允许的注册名——这是组激活集的输入。
      */
     public Set<String> turnGroupedNames(ChatCommand cmd, ExecutionPolicy policy) {
-        var mc = toolAssembly.mountContext(policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
+        var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
+                policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                 cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {
-                }, policy, cmd.getGuestMcpServers());
+                }, policy, cmd.getGuestMcpServers(), true));
         Set<String> out = new LinkedHashSet<>();
         for (var family : AgentxToolSurface.GROUPED_FAMILIES) {
             for (var d : toolRegistry.ofFamily(family)) {

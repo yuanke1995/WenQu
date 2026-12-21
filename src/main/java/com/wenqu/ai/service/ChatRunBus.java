@@ -301,17 +301,26 @@ public class ChatRunBus {
     }
 
     /**
-     * 开一轮：登记总线并把发起时那条通道挂上。
-     *
-     * @param emitter 本轮一开始那条 SSE 通道（此后事件按它路由回这一轮，观众换了也照样送）
+     * 开轮参数：会话/轮次/发起人、本轮一开始那条 SSE 通道、快照供给、宽限到期回调与存活判据。
      */
-    public void open(String sessionId, String turnId, String userId, SseEmitter emitter,
-                     Supplier<Map<String, Object>> snapshotSource,
-                     BooleanSupplier onGraceExpired, BooleanSupplier turnAlive) {
+    public record OpenSpec(String sessionId, String turnId, String userId, SseEmitter emitter,
+                           Supplier<Map<String, Object>> snapshotSource,
+                           BooleanSupplier onGraceExpired, BooleanSupplier turnAlive) {
+    }
+
+    /**
+     * 开一轮：登记总线并把发起时那条通道挂上。
+     */
+    public void open(OpenSpec spec) {
+        String sessionId = spec.sessionId();
+        String turnId = spec.turnId();
+        String userId = spec.userId();
+        SseEmitter emitter = spec.emitter();
         if (sessionId == null || sessionId.isBlank()){ return; }
         Run prev = runs.remove(sessionId);
         if (prev != null){ close(prev); }// 上一轮残留（会话互斥下不该出现，兜住引用不放）// 上一轮残留（会话互斥下不该出现，兜住引用不放）
-        Run run = new Run(sessionId, turnId, userId, snapshotSource, onGraceExpired, turnAlive);
+        Run run = new Run(sessionId, turnId, userId, spec.snapshotSource(), spec.onGraceExpired(),
+                spec.turnAlive());
         runs.put(sessionId, run);
         if (emitter != null) {
             channels.put(emitter, run);

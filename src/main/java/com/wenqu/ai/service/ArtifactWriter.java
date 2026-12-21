@@ -92,11 +92,13 @@ public class ArtifactWriter {
         persistBytes(objectKey, bytes, sessionId, safeName);
 
         String ext = ArtifactViewMapper.extOf(safeName);
-        Artifact row = buildArtifactRow(id, uid, sessionId, safeName, ext, bytes.length, objectKey, description);
+        ArtifactDraft draft = new ArtifactDraft(id, uid, sessionId, safeName, ext, bytes.length,
+                objectKey, description);
+        Artifact row = buildArtifactRow(draft);
         artifactMapper.insert(row);
 
         String rawUrl = "/ai/" + objectKey;
-        Map<String, Object> info = buildArtifactInfo(id, rawUrl, safeName, ext, bytes.length, row.getDescription());
+        Map<String, Object> info = buildArtifactInfo(id, rawUrl, draft, row.getDescription());
         registerSessionEntry(sessionId, info, rawUrl, safeName);
         return info;
     }
@@ -131,37 +133,41 @@ public class ArtifactWriter {
         }
     }
 
+    /** 一次产物落盘/落库所需字段（id、归属、会话、文件名、扩展名、大小、对象键与描述）。 */
+    private record ArtifactDraft(String id, String uid, String sessionId, String safeName, String ext,
+                                 int size, String objectKey, String description) {
+    }
+
     /** 构造产物库表行（归属取会话用户、工作区由会话反推）。 */
-    private Artifact buildArtifactRow(String id, String uid, String sessionId, String safeName, String ext,
-                                      int size, String objectKey, String description) {
+    private Artifact buildArtifactRow(ArtifactDraft draft) {
         Artifact row = new Artifact();
-        row.setId(id);
-        row.setUid(uid);
-        row.setSessionId(sessionId);
+        row.setId(draft.id());
+        row.setUid(draft.uid());
+        row.setSessionId(draft.sessionId());
         // 工作区归属：由会话反推（sessionId 这里已在手，不需要改任何方法签名）。
         // 解析不到 = 没挂工作区（null 是一等状态），不影响落库与下载。
-        row.setProjectId(projectService.projectIdOfSession(sessionId));
-        row.setFilename(safeName);
-        row.setExt(ext);
-        row.setSize(size);
-        row.setObjectKey(objectKey);
-        row.setDescription(description == null || description.isBlank() ? null
-                : ArtifactViewMapper.trimTo(description, MAX_DESC_LEN));
+        row.setProjectId(projectService.projectIdOfSession(draft.sessionId()));
+        row.setFilename(draft.safeName());
+        row.setExt(draft.ext());
+        row.setSize(draft.size());
+        row.setObjectKey(draft.objectKey());
+        row.setDescription(draft.description() == null || draft.description().isBlank() ? null
+                : ArtifactViewMapper.trimTo(draft.description(), MAX_DESC_LEN));
         row.setDeleted(0);
         row.setCreateTime(LocalDateTime.now());
         return row;
     }
 
     /** 构造下发用产物信息（url 已签名）。 */
-    private Map<String, Object> buildArtifactInfo(String id, String rawUrl, String safeName, String ext,
-                                                  int size, String description) {
+    private Map<String, Object> buildArtifactInfo(String id, String rawUrl, ArtifactDraft draft,
+                                                  String description) {
         Map<String, Object> info = new LinkedHashMap<>();
         info.put("id", id);
         info.put("url", imageUrlSigner.signUrl(rawUrl));
-        info.put("filename", safeName);
-        info.put("ext", ext);
-        info.put("preview", PreviewTypes.kindOf(ext));
-        info.put("size", size);
+        info.put("filename", draft.safeName());
+        info.put("ext", draft.ext());
+        info.put("preview", PreviewTypes.kindOf(draft.ext()));
+        info.put("size", draft.size());
         info.put("description", description == null ? "" : description);
         return info;
     }

@@ -18,8 +18,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -60,7 +58,7 @@ public class NotificationService {
     private static final int LIST_MAX_LIMIT = 200;
 
     /**
-     * 产生一条通知（旁路语义：内部全捕获，失败只记 WARN 不向上抛）。
+     * 一条通知的载荷。
      *
      * @param uid      接收人（必填，空/SYSTEM 直接跳过——没有归属人的事件没有通知对象）
      * @param type     类型常量（Notification.TYPE_*）
@@ -68,21 +66,31 @@ public class NotificationService {
      * @param content  详情（可空；超 990 字符截断，与列宽 1000 留余量）
      * @param refType  跳转目标类型（可空）
      * @param refId    跳转目标 ID（可空）
-     */
-    public void create(String uid, String type, String title, String content, String refType, String refId) {
-        create(uid, type, title, content, refType, refId, null, null);
-    }
-
-    /**
-     * 带去重键与二级跳转目标的重载（其余参数同上）。
-     *
      * @param dedupKey 去重键：同 (uid,type,dedupKey) 在 {@link #dedupWindowMin()} 窗口内且仍<b>未读</b>的，
      *                合并到已有那条（hitCount+1、刷新文案与跳转、置顶），而非新增行——同一工作流反复失败
      *                不会被刷屏。传 null = 不去重（如解析成功这类希望逐条可见的事件）。
      * @param refSub   二级跳转目标（工作流审批=runId；工具审批=approvalId），供前端直达可裁决位置。
      */
-    public void create(String uid, String type, String title, String content, String refType,
-                        String refId, String dedupKey, String refSub) {
+    public record NotifyCmd(String uid, String type, String title, String content, String refType,
+                            String refId, String dedupKey, String refSub) {
+        /** 不带去重键与二级跳转目标的 6 参构造。 */
+        public NotifyCmd(String uid, String type, String title, String content, String refType, String refId) {
+            this(uid, type, title, content, refType, refId, null, null);
+        }
+    }
+
+    /**
+     * 产生一条通知（旁路语义：内部全捕获，失败只记 WARN 不向上抛）。
+     */
+    public void create(NotifyCmd notify) {
+        String uid = notify.uid();
+        String type = notify.type();
+        String title = notify.title();
+        String content = notify.content();
+        String refType = notify.refType();
+        String refId = notify.refId();
+        String dedupKey = notify.dedupKey();
+        String refSub = notify.refSub();
         try {
             if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) {
                 log.debug("[NOTIFY] 跳过无归属通知 type={} title={}", type, title);
@@ -102,8 +110,8 @@ public class NotificationService {
                         .last("LIMIT 1"));
                 if (exist != null) {
                     exist.setHitCount((exist.getHitCount() == null ? 1 : exist.getHitCount()) + 1);
-                    exist.setTitle(clean(title, 190));
-                    exist.setContent(clean(content, 990));
+                    exist.setTitle(NotificationTextCleaner.clean(title, 190));
+                    exist.setContent(NotificationTextCleaner.clean(content, 990));
                     exist.setRefType(refType);
                     exist.setRefId(refId);
                     exist.setRefSub(refSub);
@@ -117,8 +125,8 @@ public class NotificationService {
             Notification n = new Notification();
             n.setUid(uid);
             n.setType(type);
-            n.setTitle(clean(title, 190));
-            n.setContent(clean(content, 990));
+            n.setTitle(NotificationTextCleaner.clean(title, 190));
+            n.setContent(NotificationTextCleaner.clean(content, 990));
             n.setRefType(refType);
             n.setRefId(refId);
             n.setRefSub(refSub);
@@ -211,17 +219,26 @@ public class NotificationService {
      * 同样是旁路语义：解析收件人失败/无管理员时静默跳过，绝不上抛。
      */
     public void createForAdmins(String type, String title, String content, String refType, String refId) {
-        createForAdmins(type, title, content, refType, refId, null);
+        createForAdmins(new AdminNotice(type, title, content, refType, refId, null));
     }
 
     /**
-     * 带合并键的管理员预警：同一巡检项反复失败时只累加未读那一行，避免把铃铛刷爆。
+     * 带合并键的管理员预警载荷。
      * <p>去重键由调用方给（如 {@code ops:checkup:disk}）；null = 不去重。
      */
-    public void createForAdmins(String type, String title, String content, String refType, String refId,
-                                String dedupKey) {
-        for (String uid : recipientResolver.adminUids(type, title)) {
-            create(uid, type, title, content, refType, refId, dedupKey, null);
+    public record AdminNotice(String type, String title, String content, String refType, String refId,
+                              String dedupKey) {
+        /** 不带去重键的 5 参构造。 */
+        public AdminNotice(String type, String title, String content, String refType, String refId) {
+            this(type, title, content, refType, refId, null);
+        }
+    }
+
+    /** 带合并键的管理员预警：同一巡检项反复失败时只累加未读那一行，避免把铃铛刷爆。 */
+    public void createForAdmins(AdminNotice notice) {
+        for (String uid : recipientResolver.adminUids(notice.type(), notice.title())) {
+            create(new NotifyCmd(uid, notice.type(), notice.title(), notice.content(), notice.refType(),
+                    notice.refId(), notice.dedupKey(), null));
         }
     }
 
@@ -231,7 +248,7 @@ public class NotificationService {
      */
     public void createForSuperadmins(String type, String title, String content, String refType, String refId) {
         for (String uid : recipientResolver.superadminUids(type, title)) {
-            create(uid, type, title, content, refType, refId);
+            create(new NotifyCmd(uid, type, title, content, refType, refId));
         }
     }
 
@@ -254,18 +271,33 @@ public class NotificationService {
     }
 
     /**
-     * 某用户的通知列表（新→旧，支持类型集合/关键词/仅未读/游标分页）。
+     * 通知列表查询条件。
      *
+     * @param uid        接收人
      * @param limit      单页条数（默认 50，上限 {@value #LIST_MAX_LIMIT}）
      * @param type       单类型筛选（历史参数；types 非空时被忽略）
      * @param types      类型集合（可空；如「待处理」桶一次筛多个类型）
      * @param unreadOnly 仅未读（可空 = 全部）
      * @param q          关键词（标题/正文 LIKE；可空）
      * @param cursor     游标（已加载条数 offset；首屏传 0）
+     */
+    public record ListQuery(String uid, int limit, String type, List<String> types,
+                            Boolean unreadOnly, String q, long cursor) {
+    }
+
+    /**
+     * 某用户的通知列表（新→旧，支持类型集合/关键词/仅未读/游标分页）。
+     *
      * @return {items, nextCursor, hasMore, total, unreadCount}；unreadCount 为该用户总未读（不受筛选影响）
      */
-    public NotificationListVo list(String uid, int limit, String type, List<String> types,
-                                   Boolean unreadOnly, String q, long cursor) {
+    public NotificationListVo list(ListQuery query) {
+        String uid = query.uid();
+        int limit = query.limit();
+        String type = query.type();
+        List<String> types = query.types();
+        Boolean unreadOnly = query.unreadOnly();
+        String q = query.q();
+        long cursor = query.cursor();
         int n = Math.max(1, Math.min(limit <= 0 ? 50 : limit, LIST_MAX_LIMIT));
         // 多取 1 条判断是否还有下一页
         LambdaQueryWrapper<Notification> w = baseWrap(uid, type, types, unreadOnly, q);
@@ -369,41 +401,5 @@ public class NotificationService {
         LocalDateTime threshold = LocalDateTime.now().minusDays(retentionDays);
         return notificationMapper.delete(new LambdaQueryWrapper<Notification>()
                 .lt(Notification::getCreateTime, threshold));
-    }
-
-    /**
-     * 通知文案清洗：折叠空白 → 去 URL 的 query/fragment → 长 URL 只留 host/… → 截断。
-     * <p>URL 正则刻意在中文标点/括号处收口，避免把正文里的「」」一并吃掉。
-     * 历史脏数据由前端渲染层用同一规则再洗一遍，新数据在这里落库前就干净。
-     */
-    private static final Pattern URL_PATTERN =
-            Pattern.compile("https?://[^\\s，。；、）)】」》]+");
-
-    private static String clean(String s, int max) {
-        if (s == null){ return null; }
-        String t = s.trim().replaceAll("\\s+", " ");
-        Matcher m = URL_PATTERN.matcher(t);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String url = m.group();
-            String base = url.split("[?#]", 2)[0].replaceFirst("^https?://", "");
-            String replacement;
-            if (base.length() > 48) {
-                String host = base.split("/", 2)[0];
-                replacement = host + "/…";
-            } else {
-                replacement = base;
-            }
-            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
-        }
-        m.appendTail(sb);
-        return abbreviate(sb.toString(), max);
-    }
-
-    /** 截断（appendOnly 简版：超长截 + 省略号） */
-    private static String abbreviate(String s, int max) {
-        if (s == null){ return null; }
-        String t = s.trim();
-        return t.length() <= max ? t : t.substring(0, max) + "…";
     }
 }

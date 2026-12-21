@@ -37,14 +37,22 @@ class DocumentParseCompleter {
     private final ApplicationEventPublisher eventPublisher;
     private final DocumentImageBackfill imageBackfill;
 
-    void complete(String docId, AiDocument doc, int chunkCount, DocumentParser parser, int truncatedChunks,
-                  int reused, int added, List<Knowledge> staleOld,
-                  DocumentParseEnricher.EnrichResult enrich) {
+    /** 解析成功收口所需的全部输入。 */
+    record CompleteSpec(String docId, AiDocument doc, int chunkCount, DocumentParser parser,
+                        int truncatedChunks, int reused, int added, List<Knowledge> staleOld,
+                        DocumentParseEnricher.EnrichResult enrich) {
+    }
+
+    void complete(CompleteSpec spec) {
+        String docId = spec.docId();
+        AiDocument doc = spec.doc();
+        int chunkCount = spec.chunkCount();
+        List<Knowledge> staleOld = spec.staleOld();
         cleanupStale(docId, staleOld);
         // 孤儿图片清扫：删除未被任何剩余知识块引用的图片文件（被删图/变更图的旧文件；未变图保留供复用块引用）
         boolean swept = fileStore.sweepOrphanImages(docId);
         // fail-loud：截断/跳过统计聚合进终态 desc（chunk.maxChunks 截断 + DocxParser 图片统计），前端状态列可见
-        String doneDesc = doneDescription(docId, reused, added, staleOld, truncatedChunks, parser, swept, enrich);
+        String doneDesc = doneDescription(spec, swept);
         parseState.update(docId, 100, doneDesc, true);
         // 终态回写只写该写的列。**不能用 updateById(doc)**：doc 是解析开始前读的那一行，
         // 全列回写会把刚由 updateProgress 落库的 parse_progress/parse_desc 覆盖回陈旧值
@@ -100,11 +108,11 @@ class DocumentParseCompleter {
         log.info("[{}] 增量清理旧块 {} 个（内容变更/删除）", docId, staleOld.size());
     }
 
-    private String doneDescription(String docId, int reused, int added, List<Knowledge> staleOld,
-                                   int truncatedChunks, DocumentParser parser, boolean swept,
-                                   DocumentParseEnricher.EnrichResult enrich) {
-        String doneDesc = "解析完成(保留 " + reused + " 新增 " + added + " 清理 " + staleOld.size() + ")";
-        String statsDesc = parseStatsDesc(docId, truncatedChunks, parser);
+    private String doneDescription(CompleteSpec spec, boolean swept) {
+        String doneDesc = "解析完成(保留 " + spec.reused() + " 新增 " + spec.added()
+                + " 清理 " + spec.staleOld().size() + ")";
+        String statsDesc = parseStatsDesc(spec.docId(), spec.truncatedChunks(), spec.parser());
+        DocumentParseEnricher.EnrichResult enrich = spec.enrich();
         if (!statsDesc.isEmpty()) {
             doneDesc += "；" + statsDesc;
         }

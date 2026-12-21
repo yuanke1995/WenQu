@@ -30,9 +30,10 @@ class WenquAgentxSubagentService {
     private final AgentxDispatchDirective.Deps dispatchDeps = new AgentxDispatchDirective.Deps() {
         @Override
         public ToolMountContext mountContext(ChatCommand cmd, ExecutionPolicy policy) {
-            return toolAssembly.mountContext(policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
+            return toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
+                    policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                     cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {
-                    }, policy, cmd.getGuestMcpServers());
+                    }, policy, cmd.getGuestMcpServers(), true));
         }
 
         @Override

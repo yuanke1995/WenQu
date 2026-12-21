@@ -311,7 +311,7 @@ public class SessionEventService {
         LocalDateTime to = e.getValue()[1].plus(AFTER_LAST_EVENT);
         List<Message> asks = new ArrayList<>();
         List<Message> answers = new ArrayList<>();
-        collectWindowMessages(nulls, claimed, from, to, asks, answers);
+        collectWindowMessages(new WindowScan(nulls, claimed, from, to), asks, answers);
         if (asks.size() != 1 || answers.size() > 1) {
             counters.skipped++;   // 二义：这一窗对不上唯一的一问
             return;
@@ -328,12 +328,15 @@ public class SessionEventService {
         if (writeTurnId(asks.get(0).getId(), e.getKey())){ counters.filled++; }
     }
 
-    private static void collectWindowMessages(List<Message> nulls, Set<String> claimed,
-                                              LocalDateTime from, LocalDateTime to,
-                                              List<Message> asks, List<Message> answers) {
-        for (Message m : nulls) {
-            if (claimed.contains(m.getId()) || m.getCreateTime() == null){ continue; }
-            if (m.getCreateTime().isBefore(from) || m.getCreateTime().isAfter(to)){ continue; }
+    /** 时间窗扫描范围：待补消息、已认领集合与起止时间。 */
+    private record WindowScan(List<Message> nulls, Set<String> claimed,
+                              LocalDateTime from, LocalDateTime to) {
+    }
+
+    private static void collectWindowMessages(WindowScan scan, List<Message> asks, List<Message> answers) {
+        for (Message m : scan.nulls()) {
+            if (scan.claimed().contains(m.getId()) || m.getCreateTime() == null){ continue; }
+            if (m.getCreateTime().isBefore(scan.from()) || m.getCreateTime().isAfter(scan.to())){ continue; }
             if ("user".equals(m.getRole())){ asks.add(m); }
             else if ("assistant".equals(m.getRole()) || "ai".equals(m.getRole())){ answers.add(m); }
         }

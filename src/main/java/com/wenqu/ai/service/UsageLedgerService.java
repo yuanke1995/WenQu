@@ -50,7 +50,8 @@ public class UsageLedgerService {
         long prompt = usage.getPromptTokens() == null ? 0 : usage.getPromptTokens();
         long completion = usage.getCompletionTokens() == null ? 0 : usage.getCompletionTokens();
         if (prompt <= 0 && completion <= 0){ return; }
-        record(attr, modelRef, prompt, completion, UsageAccumulator.cachedTokensOf(usage), false);
+        record(new UsageEntry(attr, modelRef, prompt, completion,
+                UsageAccumulator.cachedTokensOf(usage), false));
     }
 
     /**
@@ -59,7 +60,8 @@ public class UsageLedgerService {
      */
     public void recordStream(UsageAttr.Attr attr, String modelRef, UsageAccumulator acc) {
         if (acc == null || acc.isEmpty()){ return; }
-        record(attr, modelRef, acc.promptTotal(), acc.completionTotal(), acc.cachedTotal(), false);
+        record(new UsageEntry(attr, modelRef, acc.promptTotal(), acc.completionTotal(),
+                acc.cachedTotal(), false));
     }
 
     /**
@@ -70,7 +72,7 @@ public class UsageLedgerService {
     public void recordFramework(UsageAttr.Attr attr, String modelRef,
                                 int prompt, int completion, int cached) {
         if (prompt <= 0 && completion <= 0){ return; }
-        record(attr, modelRef, prompt, completion, cached, false);
+        record(new UsageEntry(attr, modelRef, prompt, completion, cached, false));
     }
 
     /**
@@ -81,14 +83,18 @@ public class UsageLedgerService {
      */
     public void recordEstimated(UsageAttr.Attr attr, String modelRef, long prompt, long completion) {
         if (prompt <= 0 && completion <= 0){ return; }
-        record(attr, modelRef, prompt, completion, 0, true);
+        record(new UsageEntry(attr, modelRef, prompt, completion, 0, true));
     }
 
-    private void record(UsageAttr.Attr attr, String modelRef, long prompt, long completion, long cached,
-                        boolean estimated) {
-        String uid = resolveUid(attr);
-        UsageLog row = buildRow(attr, modelRef, prompt, completion, cached, estimated, uid);
-        persist(row, attr, uid, modelRef, prompt, completion);
+    /** 一次记账的原始用量。 */
+    private record UsageEntry(UsageAttr.Attr attr, String modelRef, long prompt, long completion,
+                              long cached, boolean estimated) {
+    }
+
+    private void record(UsageEntry entry) {
+        String uid = resolveUid(entry.attr());
+        UsageLog row = buildRow(entry, uid);
+        persist(row, entry, uid);
     }
 
     private static String resolveUid(UsageAttr.Attr attr) {
@@ -104,8 +110,10 @@ public class UsageLedgerService {
         return uid;
     }
 
-    private static UsageLog buildRow(UsageAttr.Attr attr, String modelRef, long prompt, long completion,
-                                     long cached, boolean estimated, String uid) {
+    private static UsageLog buildRow(UsageEntry entry, String uid) {
+        UsageAttr.Attr attr = entry.attr();
+        long prompt = entry.prompt();
+        long completion = entry.completion();
         UsageLog row = new UsageLog();
         // 租户归属在记账线程就地定（未绑定按默认租户）：见 UsageLog#tenantId 的注释。
         // 线程没有身份时（模型框架的弹性线程）按这笔用量的归属 uid 反查租户——
@@ -114,14 +122,14 @@ public class UsageLedgerService {
         row.setUid(uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) ? null : uid);
         row.setSessionId(attr == null ? null : attr.sessionId());
         row.setMessageId(attr == null ? null : attr.messageId());
-        row.setModel(modelRef);
+        row.setModel(entry.modelRef());
         row.setKind(attr == null || attr.kind() == null ? "chat" : attr.kind());
         row.setApiKeyId(attr == null ? null : attr.apiKeyId());
         row.setPromptTokens(prompt);
         row.setCompletionTokens(completion);
-        row.setCachedTokens(cached);
+        row.setCachedTokens(entry.cached());
         row.setTotalTokens(prompt + completion);
-        row.setEstimated(estimated);
+        row.setEstimated(entry.estimated());
         return row;
     }
 
@@ -132,16 +140,16 @@ public class UsageLedgerService {
                 ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : tenant;
     }
 
-    private void persist(UsageLog row, UsageAttr.Attr attr, String uid, String modelRef,
-                         long prompt, long completion) {
+    private void persist(UsageLog row, UsageEntry entry, String uid) {
+        long totalTokens = entry.prompt() + entry.completion();
         try {
             usageLogMapper.insert(row);
             // 游客轮：把本笔 token 累加到分享的当日额度（best-effort，不影响记账与问答）
-            addShareTokens(attr, prompt + completion);
+            addShareTokens(entry.attr(), totalTokens);
         } catch (Exception e) {
             // 记账失败不能拖垮问答（该花的钱已花），但必须显形——静默失败会让台账与账单对不上却无从察觉
             log.error("[UsageLedger] 用量台账写入失败（该笔用量不会进入统计）: uid={}, model={}, tokens={}, err={}",
-                    uid, modelRef, prompt + completion, e.getMessage());
+                    uid, entry.modelRef(), totalTokens, e.getMessage());
         }
     }
 

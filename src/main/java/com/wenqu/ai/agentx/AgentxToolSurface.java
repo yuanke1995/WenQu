@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import com.wenqu.ai.service.ToolAssemblyService;
+
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxEnforcement;
 import com.wenqu.ai.agent.permission.SandboxMode;
@@ -137,8 +139,9 @@ final class AgentxToolSurface {
             com.wenqu.ai.agent.chat.ChatCommand cmd,
             com.wenqu.ai.agent.permission.ExecutionPolicy policy,
             java.util.Collection<String> registeredNames) {
-        var mc = toolAssembly.mountContext(agent, cmd.getUserId(), cmd.isGuestMode(),
-                cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {}, policy, cmd.getGuestMcpServers());
+        var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(agent, cmd.getUserId(),
+                cmd.isGuestMode(), cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {},
+                policy, cmd.getGuestMcpServers(), true));
         Set<String> allow = new LinkedHashSet<>();
         if (registeredNames != null) {
             for (String name : registeredNames) {

@@ -46,7 +46,7 @@ class AgentEvalCaseExecutor {
         result.setQuestion(trim(c.getQuestion(), 2000));
         long tokens = 0;
         try {
-            ChatAttempt attempt = executeChat(run, c, ctx.agentName, sessionId, uid, timeoutMs);
+            ChatAttempt attempt = executeChat(run, c, ctx, sessionId, timeoutMs);
             if (ctx.cancelled.get()) {
                 return new CaseTurn(result, 0, 0);
             }
@@ -59,7 +59,8 @@ class AgentEvalCaseExecutor {
             }
             AnswerData data = extractAnswer(attempt.sink());
             tokens = data.tokens();
-            evaluateAndStore(run, c, result, attempt, data, sessionId, uid, t0);
+            CaseContext caseCtx = new CaseContext(run, c, result, sessionId, uid, t0);
+            evaluateAndStore(caseCtx, attempt, data);
             return new CaseTurn(result, result.getLatencyMs(), tokens);
         } catch (Exception e) {
             log.warn("[FAIL-LOUD] 用例执行失败 run={} case={}: {}", run.getId(), c.getId(), e.getMessage(), e);
@@ -74,19 +75,19 @@ class AgentEvalCaseExecutor {
         }
     }
 
-    private ChatAttempt executeChat(AgentEvalRun run, AgentEvalCase c, String agentName,
-                                    String sessionId, String uid, long timeoutMs) {
+    private ChatAttempt executeChat(AgentEvalRun run, AgentEvalCase c, AgentEvalRunner.RunCtx ctx,
+                                    String sessionId, long timeoutMs) {
         String replayPrefix = replayPrefixOf(c);
         CollectingSseEmitter sink = new CollectingSseEmitter();
         AgentTurnOverride override = run.getAgentRevision() == null ? null
                 : AgentTurnOverride.revision(run.getAgentRevision());
         try {
-            chatService.chat(ChatCommand.of(sessionId, c.getQuestion(), uid)
+            chatService.chat(ChatCommand.of(sessionId, c.getQuestion(), run.getCreatedBy())
                     .userImages(List.of()).attachments(List.of()).skills(List.of())
                     .agentId(run.getAgentId())
                     .agentConfigOverride(override)
                     .replayPrefix(replayPrefix)
-                    .source(TurnSource.EVAL).sourceName("评测 · " + agentName)
+                    .source(TurnSource.EVAL).sourceName("评测 · " + ctx.agentName)
                     .build(), sink);
             boolean timeout = !sink.awaitDone(timeoutMs);
             return new ChatAttempt(sink, replayPrefix, timeout);
@@ -113,17 +114,17 @@ class AgentEvalCaseExecutor {
         return new AnswerData(answer, tokens, done);
     }
 
-    private void evaluateAndStore(AgentEvalRun run, AgentEvalCase c, AgentEvalResult result,
-                                  ChatAttempt attempt, AnswerData data, String sessionId,
-                                  String uid, long t0) {
+    private void evaluateAndStore(CaseContext caseCtx, ChatAttempt attempt, AnswerData data) {
+        AgentEvalRun run = caseCtx.run();
+        AgentEvalCase c = caseCtx.c();
+        AgentEvalResult result = caseCtx.result();
         List<Map<String, Object>> sources = mapList(data.done(), "sources");
         List<Map<String, Object>> toolCallList = mapList(data.done(), "toolCalls");
         JSONArray toolCalls = data.done() == null ? null : data.done().getJSONArray("toolCalls");
         // 引用召回 → 评判 → 综合分（评判在 UsageAttr kind=eval 下同步调用，费用单列「评测」）
-        AgentEvalScorer.RecallOutcome rec = scorer.recall(c, sources);
-        Object[] faithRel = judgeIfConfigured(run, c, sessionId, uid, sources, toolCallList,
-                data.answer(), attempt.replayPrefix(), result);
-        AgentEvalScorer.ScoreOutcome so = scorer.score(c, rec, faithRel,
+        var rec = scorer.recall(c, sources);
+        Object[] faithRel = judgeIfConfigured(caseCtx, sources, toolCallList, data, attempt);
+        var so = scorer.score(c, rec, faithRel,
                 run.getPassScore() == null ? 60 : run.getPassScore());
         result.setSources(trim(JSON.toJSONString(sources == null ? List.of() : sources), 32 * 1024));
         result.setToolCalls(toolCalls == null ? null : trim(toolCalls.toJSONString(), 8 * 1024));
@@ -136,23 +137,24 @@ class AgentEvalCaseExecutor {
         result.setPassed(so.passed() ? 1 : 0);
         result.setFailureReason(so.failureReason());
         result.setTokens(data.tokens());
-        result.setLatencyMs(System.currentTimeMillis() - t0);
+        result.setLatencyMs(System.currentTimeMillis() - caseCtx.t0());
         insertResult(result);
     }
 
-    private Object[] judgeIfConfigured(AgentEvalRun run, AgentEvalCase c, String sessionId, String uid,
-                                       List<Map<String, Object>> sources,
-                                       List<Map<String, Object>> toolCallList, String answer,
-                                       String replayPrefix, AgentEvalResult result) {
+    private Object[] judgeIfConfigured(CaseContext caseCtx, List<Map<String, Object>> sources,
+                                       List<Map<String, Object>> toolCallList, AnswerData data,
+                                       ChatAttempt attempt) {
+        AgentEvalRun run = caseCtx.run();
         if (run.getJudgeModel() == null || run.getJudgeModel().isBlank()) {
             return null;
         }
+        AgentEvalCase c = caseCtx.c();
         String judgeMode = scorer.judgeModeOf(c);
-        UsageAttr.hold(new UsageAttr.Attr(uid, sessionId, null, "eval"));
+        UsageAttr.hold(new UsageAttr.Attr(caseCtx.uid(), caseCtx.sessionId(), null, "eval"));
         try {
-            Object[] faithRel = scorer.judge(c.getQuestion(), sources, toolCallList, answer,
-                    run.getJudgeModel(), judgeMode, replayPrefix);
-            result.setJudgeMode(judgeMode);
+            Object[] faithRel = scorer.judge(new AgentEvalScorer.JudgeRequest(c.getQuestion(), sources,
+                    toolCallList, data.answer(), run.getJudgeModel(), judgeMode, attempt.replayPrefix()));
+            caseCtx.result().setJudgeMode(judgeMode);
             return faithRel;
         } catch (Exception e) {
             log.warn("[AGENT-EVAL] 用例评判失败（按引用召回单独计分）run={} case={}: {}",
@@ -259,6 +261,10 @@ class AgentEvalCaseExecutor {
     }
 
     private record ChatAttempt(CollectingSseEmitter sink, String replayPrefix, boolean timeout) {
+    }
+
+    private record CaseContext(AgentEvalRun run, AgentEvalCase c, AgentEvalResult result, String sessionId,
+                               String uid, long t0) {
     }
 
     private record AnswerData(String answer, long tokens, JSONObject done) {

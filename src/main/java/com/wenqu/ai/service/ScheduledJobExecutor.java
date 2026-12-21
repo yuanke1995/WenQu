@@ -233,8 +233,8 @@ class ScheduledJobExecutor {
         String body = attempt > 1
                 ? "第 " + attempt + " 次尝试成功，本轮结果已写入结果会话，点击查看。"
                 : "本轮结果已写入结果会话，点击查看。";
-        notificationService.create(job.getUid(), Notification.TYPE_SCHEDULE_DONE,
-                title, body, sid == null ? null : "session", sid);
+        notificationService.create(new NotificationService.NotifyCmd(job.getUid(),
+                Notification.TYPE_SCHEDULE_DONE, title, body, sid == null ? null : "session", sid));
     }
 
     private void notifyFailed(ScheduledJob job, ScheduledRun run, String sid, int attempt) {
@@ -242,10 +242,11 @@ class ScheduledJobExecutor {
         if (attempt > 1) {
             reason = reason + "（已尝试 " + attempt + " 次）";
         }
-        notificationService.create(job.getUid(), Notification.TYPE_SCHEDULE_FAILED,
+        notificationService.create(new NotificationService.NotifyCmd(job.getUid(),
+                Notification.TYPE_SCHEDULE_FAILED,
                 "定时任务「" + job.getName() + "」执行失败",
                 reason,
-                sid == null ? null : "session", sid, "job:" + job.getId(), null);
+                sid == null ? null : "session", sid, "job:" + job.getId(), null));
     }
 
     /** 任务到期停用通知：只在不是「不通知」时发；到期是生命周期事件，不是失败 */
@@ -254,12 +255,13 @@ class ScheduledJobExecutor {
         if (NOTIFY_NONE.equals(pref)) {
             return;
         }
-        notificationService.create(job.getUid(), Notification.TYPE_SCHEDULE_EXPIRED,
+        notificationService.create(new NotificationService.NotifyCmd(job.getUid(),
+                Notification.TYPE_SCHEDULE_EXPIRED,
                 "定时任务「" + job.getName() + "」已到期停用",
                 "已到达设定的到期时间，任务自动停用；需要继续运行请修改到期时间并重新启用。",
                 job.getSessionId() == null ? null : "session", job.getSessionId(),
                 // 与失败通知分开去重：同一任务「失败过」和「到期停用」是两件事，合并会只剩一条错类型
-                "job-expired:" + job.getId(), null);
+                "job-expired:" + job.getId(), null));
     }
 
     ScheduledRun insertRun(ScheduledJob job, String trigger, String status,

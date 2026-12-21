@@ -41,15 +41,30 @@ public class QaLogService {
     private final QaFeedbackMapper feedbackMapper;
     private final MessageMapper messageMapper;
 
+    /** 一次问答日志写入的载荷。 */
+    public record LogEntry(String sessionId, String question, String answer,
+                           List<String> hitDocIds, boolean hasCitation, boolean retrievalAttempted,
+                           long elapsedMs, boolean deepThink, String messageId, String agentId,
+                           java.util.Collection<String> kbIds) {
+    }
+
     /**
      * 异步落问答日志（不阻塞主流程）。
      * messageId/agentId 随行落库——messageId 是 trace 详情还原全过程（toolCalls/sources/tokens）
      * 的关联键，agentId 支撑按智能体筛选。存量行为 NULL，详情按摘要视图降级展示。
      */
-    public void logAsync(String sessionId, String question, String answer,
-                         List<String> hitDocIds, boolean hasCitation, boolean retrievalAttempted,
-                         long elapsedMs, boolean deepThink, String messageId, String agentId,
-                         java.util.Collection<String> kbIds) {
+    public void logAsync(LogEntry entry) {
+        String sessionId = entry.sessionId();
+        String question = entry.question();
+        String answer = entry.answer();
+        List<String> hitDocIds = entry.hitDocIds();
+        boolean hasCitation = entry.hasCitation();
+        boolean retrievalAttempted = entry.retrievalAttempted();
+        long elapsedMs = entry.elapsedMs();
+        boolean deepThink = entry.deepThink();
+        String messageId = entry.messageId();
+        String agentId = entry.agentId();
+        java.util.Collection<String> kbIds = entry.kbIds();
         ThreadPoolManager.execute(() -> {
             try {
                 QaLog log = new QaLog();

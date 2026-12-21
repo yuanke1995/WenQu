@@ -44,9 +44,10 @@ class WenquAgentxToolCatalog {
     public List<Object> frameworkTools(ChatCommand cmd, ExecutionPolicy policy, AgentxTurnSlot slot,
                                        BiConsumer<String, String> onDegrade, boolean approvalCanAsk,
                                        boolean sandboxEnabled, boolean mcpEnabled) {
-        var mc = toolAssembly.mountContext(policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
+        var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
+                policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                 cmd.branchTurn(), cmd.getWfDepth(), onDegrade, policy, cmd.getGuestMcpServers(),
-                approvalCanAsk);
+                approvalCanAsk));
         // 根会话级放行：子轮/团队成员读到的是用户在父轮那张卡上点的「本次会话都允许」。
         // 在装配期取一次（根 id 在开轮前已落库），工具判定时现读 Redis——中途放行也能立刻生效。
         String grantScope = bindings.toolGrantScope(cmd);

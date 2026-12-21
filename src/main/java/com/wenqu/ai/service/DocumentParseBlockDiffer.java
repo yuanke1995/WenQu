@@ -51,6 +51,7 @@ class DocumentParseBlockDiffer {
         }
         List<Knowledge> staleOld = new ArrayList<>(oldList);  // 未被新块匹配的旧块（内容变更的旧版/被删段落）→ 清理
         List<Knowledge> newBlocks = new ArrayList<>();        // 本次新增/变更块（向量化成功后同步关键词索引）
+        BlockSink blockSink = new BlockSink(docId, kbIdOfDoc, newBlocks, aiDocs);
         int reused = 0;
         int added = 0;
         int total = chunks.size();
@@ -73,7 +74,7 @@ class DocumentParseBlockDiffer {
                 continue;
             }
             // 新块/变更块：入库 + 待向量化
-            addNewBlock(docId, chunk, hash, i, overlapPrefix, kbIdOfDoc, newBlocks, aiDocs);
+            addNewBlock(blockSink, chunk, hash, i, overlapPrefix);
             added++;
             // 入库进度：30 → 50（每 10 块上报一次）
             if ((i + 1) % 10 == 0 || i == total - 1) {
@@ -92,14 +93,17 @@ class DocumentParseBlockDiffer {
         return new DiffResult(newBlocks, staleOld, hadExistingContent, reused, added, false);
     }
 
-    private void addNewBlock(String docId, Chunk chunk, String hash, int index, String overlapPrefix,
-                             String kbIdOfDoc, List<Knowledge> newBlocks, List<Document> aiDocs) {
-        Knowledge knowledge = newBlock(docId, chunk, hash, index);
+    /** 新块落库/待向量化收集所需的上下文。 */
+    private record BlockSink(String docId, String kbIdOfDoc, List<Knowledge> newBlocks, List<Document> aiDocs) {
+    }
+
+    private void addNewBlock(BlockSink sink, Chunk chunk, String hash, int index, String overlapPrefix) {
+        Knowledge knowledge = newBlock(sink.docId(), chunk, hash, index);
         knowledgeMapper.insert(knowledge);
         knowledge.setVectorId(knowledge.getId());
         knowledgeMapper.updateById(knowledge);
-        aiDocs.add(buildVectorDocument(knowledge, chunk, overlapPrefix, kbIdOfDoc));
-        newBlocks.add(knowledge);
+        sink.aiDocs().add(buildVectorDocument(knowledge, chunk, overlapPrefix, sink.kbIdOfDoc()));
+        sink.newBlocks().add(knowledge);
     }
 
     private String overlapPrefix(List<Chunk> chunks, int index, int overlap) {

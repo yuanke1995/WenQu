@@ -40,14 +40,26 @@ class RetrievalEvalEngine {
     private final RerankService rerankService;
     private final KbRetrievalParamService kbRetrievalParams;
 
+    /** 一个参数组的执行输入。 */
+    record RunSpec(EvalParams params, List<EvalCase> cases, List<Integer> ks,
+                   Set<String> deprecatedIds, List<String> violations,
+                   BooleanSupplier cancelled, Consumer<CaseResult> onCase,
+                   Collection<String> scopeKbIds) {
+    }
+
     /**
      * 跑一个参数组。cancelled 在每个 case 之间检查（异步运行取消用）；
      * onCase 用于逐题落库/推进度，传 null 表示只聚合结果。
      */
-    GroupResult runGroup(EvalParams params, List<EvalCase> cases, List<Integer> ks,
-                         Set<String> deprecatedIds, List<String> violations,
-                         BooleanSupplier cancelled, Consumer<CaseResult> onCase,
-                         Collection<String> scopeKbIds) {
+    GroupResult runGroup(RunSpec spec) {
+        EvalParams params = spec.params();
+        List<EvalCase> cases = spec.cases();
+        List<Integer> ks = spec.ks();
+        Set<String> deprecatedIds = spec.deprecatedIds();
+        List<String> violations = spec.violations();
+        BooleanSupplier cancelled = spec.cancelled();
+        Consumer<CaseResult> onCase = spec.onCase();
+        Collection<String> scopeKbIds = spec.scopeKbIds();
         List<CaseResult> caseResults = new ArrayList<>();
         for (EvalCase c : cases) {
             if ((cancelled != null && cancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()){ break; }

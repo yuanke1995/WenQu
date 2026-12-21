@@ -55,7 +55,8 @@ final class WorkflowRunEntryFacade {
     /** 智能体对话触发（带嵌套深度，防环上限见 {@link WorkflowRunEntryService#runForAgent}）。 */
     WorkflowRun runForAgent(String workflowId, Map<String, Object> inputs, WorkflowService.Principal p,
                             Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
-        return service.runForAgent(host, workflowId, inputs, p, tokenSink, imageSink, wfDepth);
+        return service.runForAgent(host, new WorkflowRunEntryService.AgentRunSpec(
+                workflowId, inputs, p, tokenSink, imageSink, wfDepth));
     }
 
     /** 同步调试运行：失败不抛（返回 status=failed 的 run，error 带原因）。 */

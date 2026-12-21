@@ -39,8 +39,19 @@ public class TraceChatLogQueryService {
     /** 平台共享单行（网页操作助手）跨租户解析：本租户的 in 查询扫不到它 */
     private final PlatformAgentLookup platformAgentLookup;
 
-    TracePageVo listChat(int page, int size, String keyword,
+    /** 对话型 trace 列表查询条件。 */
+    record ChatListQuery(int page, int size, String keyword,
                          Integer hasCitation, Integer rating, Integer days, String agentId) {
+    }
+
+    TracePageVo listChat(ChatListQuery query) {
+        int page = query.page();
+        int size = query.size();
+        String keyword = query.keyword();
+        Integer hasCitation = query.hasCitation();
+        Integer rating = query.rating();
+        Integer days = query.days();
+        String agentId = query.agentId();
         LambdaQueryWrapper<QaLog> qw = new LambdaQueryWrapper<QaLog>();
         if (keyword != null && !keyword.isBlank()){ qw.like(QaLog::getQuestion, keyword.trim()); }
         if (hasCitation != null){ qw.eq(QaLog::getHasCitation, hasCitation); }

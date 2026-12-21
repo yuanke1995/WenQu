@@ -150,7 +150,8 @@ public class OrgService {
     public UserBatchVo batchUsers(String action, List<String> uids,
                                   String departmentId, List<String> addRoles, Integer status,
                                   boolean onlyIfBlank) {
-        return writeService.batchUsers(action, uids, departmentId, addRoles, status, onlyIfBlank);
+        return writeService.batchUsers(uids,
+                new BatchOp(action, departmentId, addRoles, status, onlyIfBlank));
     }
 
     /**

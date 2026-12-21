@@ -172,8 +172,13 @@ public class AgentEvalRunner {
             log.warn("[FAIL-LOUD] 评测运行 {} 执行异常: {}", run.getId(), e.getMessage(), e);
             fatal = "执行异常：" + trim(String.valueOf(e.getMessage()), 300);
         }
-        finalizeRun(run, suite, ctx.agentName, cases.size(), executed, passed, scored, scoreSum,
-                latencySum, tokensSum, ctx.cancelled.get(), fatal);
+        finalizeRun(run, suite, ctx.agentName, new RunStats(cases.size(), executed, passed, scored,
+                scoreSum, latencySum, tokensSum, ctx.cancelled.get(), fatal));
+    }
+
+    /** 一轮运行收口所需的聚合指标与终态。 */
+    private record RunStats(int total, int executed, int passed, int scored, double scoreSum,
+                            long latencySum, long tokensSum, boolean cancelled, String fatal) {
     }
 
     /** 单题：临时会话 → 完整问答一轮 → 评分 → 写 result。会话清理在 finally，异常也不泄漏 */
@@ -183,9 +188,11 @@ public class AgentEvalRunner {
     }
 
     /** 运行收口：聚合指标 + 终态 + 站内通知（通知旁路语义，失败不影响收口） */
-    private void finalizeRun(AgentEvalRun run, AgentEvalSuite suite, String agentName, int total, int executed,
-                             int passed, int scored, double scoreSum, long latencySum, long tokensSum,
-                             boolean cancelled, String fatal) {
+private void finalizeRun(AgentEvalRun run, AgentEvalSuite suite, String agentName, RunStats stats) {
+        int total = stats.total();
+        int executed = stats.executed();
+        int passed = stats.passed();
+        int scored = stats.scored();
         try {
             AgentEvalRun update = runMapper.selectById(run.getId());
             if (update == null){ return; }
@@ -193,18 +200,18 @@ public class AgentEvalRunner {
             update.setPassed(passed);
             if (executed > 0) {
                 update.setPassRate(round2(passed * 100.0 / executed));
-                update.setAvgLatencyMs(latencySum / executed);
+                update.setAvgLatencyMs(stats.latencySum() / executed);
             } else {
                 update.setPassRate(null);
                 update.setAvgLatencyMs(null);
             }
-            update.setAvgScore(scored == 0 ? null : round2(scoreSum / scored));
-            update.setTotalTokens(tokensSum);
+            update.setAvgScore(scored == 0 ? null : round2(stats.scoreSum() / scored));
+            update.setTotalTokens(stats.tokensSum());
             update.setFinishedAt(LocalDateTime.now());
-            if (fatal != null) {
+            if (stats.fatal() != null) {
                 update.setStatus("failed");
-                update.setError(fatal);
-            } else if (cancelled) {
+                update.setError(stats.fatal());
+            } else if (stats.cancelled()) {
                 update.setStatus("cancelled");
                 update.setError("已取消：已完成 " + executed + "/" + total + " 条，结果保留");
             } else {
@@ -215,7 +222,7 @@ public class AgentEvalRunner {
             log.info("[AGENT-EVAL] 运行 {} 结束：status={} {}/{} 通过率={} 平均分={}",
                     run.getId(), update.getStatus(), passed, executed, update.getPassRate(), update.getAvgScore());
         } catch (Exception e) {
-            log.warn("[FAIL-LOUD] 评测运行收口失败 run={}: {}", run.getId(), e.getMessage(), e);
+            log.warn("[FAIL-LOUD] 评测运行收口失败 run={}: {}", run.getId(), e.getMessage());
         }
     }
 
@@ -235,10 +242,10 @@ public class AgentEvalRunner {
                 title = "评测失败：" + name;
                 content = run.getError() == null ? "本轮回归未完成，详情见运行历史。" : run.getError();
             }
-            notificationService.create(run.getCreatedBy(),
+            notificationService.create(new NotificationService.NotifyCmd(run.getCreatedBy(),
                     "failed".equals(run.getStatus()) ? Notification.TYPE_AGENT_EVAL_FAILED
                             : Notification.TYPE_AGENT_EVAL_DONE,
-                    title, content, "agentEval", run.getAgentId());
+                    title, content, "agentEval", run.getAgentId()));
         } catch (Exception e) {
             log.debug("[AGENT-EVAL] 站内通知发送失败（不影响收口）: {}", e.getMessage());
         }

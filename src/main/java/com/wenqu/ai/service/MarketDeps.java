@@ -42,29 +42,38 @@ public class MarketDeps {
      * 旧版 {@link MarketService} 构造签名（17 参与方）→ {@link MarketDeps} 的装配适配器，
      * 仅用于保留测试直接构造的兼容入口；Spring 注入路径不经过本方法。
      */
-    static MarketDeps of(Object itemMapper, Object installMapper, Object versionMapper,
-                         Object installLogMapper, Object skillStore, Object userMapper,
-                         Object roleService, Object agentService, Object workflowService,
-                         Object kbMapper, Object userMcpMapper, Object mcpClientService,
-                         Object visibility, Object userRoleService, Object payloadStore,
-                         Object audit, Object txManager) {
+    /** 旧构造签名的参数包（17 个历史参与方按原顺序传入）。 */
+    record LegacyArgs(Object itemMapper, Object installMapper, Object versionMapper,
+                      Object installLogMapper, Object skillStore, Object userMapper,
+                      Object roleService, Object agentService, Object workflowService,
+                      Object kbMapper, Object userMcpMapper, Object mcpClientService,
+                      Object visibility, Object userRoleService, Object payloadStore,
+                      Object audit, Object txManager) {
+    }
+
+    /** 装配供应商/模型的前端视图拼装器（构造由依赖聚合类承担，门面不直接耦合该类型）。 */
+    MarketViewAssembler newViewAssembler() {
+        return new MarketViewAssembler(userMapper, userMcpMapper, payloadStore);
+    }
+
+    static MarketDeps of(LegacyArgs args) {
         return new MarketDeps(
-                (MarketItemMapper) itemMapper,
-                (MarketInstallMapper) installMapper,
-                (MarketVersionMapper) versionMapper,
-                (MarketInstallLogMapper) installLogMapper,
-                (UserSkillStore) skillStore,
-                (UserMapper) userMapper,
-                (RoleService) roleService,
-                (AgentService) agentService,
-                (WorkflowService) workflowService,
-                (KnowledgeBaseMapper) kbMapper,
-                (UserMcpMapper) userMcpMapper,
-                (McpClientService) mcpClientService,
-                (ResourceVisibilityService) visibility,
-                (UserRoleService) userRoleService,
-                (MarketPayloadStore) payloadStore,
-                (AuditService) audit,
-                (PlatformTransactionManager) txManager);
+                (MarketItemMapper) args.itemMapper(),
+                (MarketInstallMapper) args.installMapper(),
+                (MarketVersionMapper) args.versionMapper(),
+                (MarketInstallLogMapper) args.installLogMapper(),
+                (UserSkillStore) args.skillStore(),
+                (UserMapper) args.userMapper(),
+                (RoleService) args.roleService(),
+                (AgentService) args.agentService(),
+                (WorkflowService) args.workflowService(),
+                (KnowledgeBaseMapper) args.kbMapper(),
+                (UserMcpMapper) args.userMcpMapper(),
+                (McpClientService) args.mcpClientService(),
+                (ResourceVisibilityService) args.visibility(),
+                (UserRoleService) args.userRoleService(),
+                (MarketPayloadStore) args.payloadStore(),
+                (AuditService) args.audit(),
+                (PlatformTransactionManager) args.txManager());
     }
 }

@@ -32,9 +32,9 @@ public class NotificationWebService {
     private final UserMapper userMapper;
 
     public ResultJson<NotificationListVo> list(NotificationQuery query) {
-        return ResultJson.ok(notificationService.list(RequestUser.uid(), query.getLimit(), query.getType(),
-                parseTypes(query.getTypes()), query.getUnreadOnly(), parseKeyword(query.getQ()),
-                query.getCursor()));
+        return ResultJson.ok(notificationService.list(new NotificationService.ListQuery(RequestUser.uid(),
+                query.getLimit(), query.getType(), parseTypes(query.getTypes()),
+                query.getUnreadOnly(), parseKeyword(query.getQ()), query.getCursor())));
     }
 
     public ResultJson<NotificationUnreadVo> unreadCount() {

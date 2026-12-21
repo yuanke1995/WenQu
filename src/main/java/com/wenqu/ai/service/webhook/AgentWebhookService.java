@@ -433,13 +433,14 @@ public class AgentWebhookService {
     private void notifyExhausted(WebhookDelivery row, int attempts, OutboundWebhook.Receipt r) {
         try {
             String why = r.error() != null ? clip(r.error(), 120) : "HTTP " + r.status();
-            notifications.create(row.getUid(), Notification.TYPE_AGENT_WEBHOOK_FAILED,
+            notifications.create(new NotificationService.NotifyCmd(row.getUid(),
+                    Notification.TYPE_AGENT_WEBHOOK_FAILED,
                     "轮终回调一直送不出去",
                     "智能体回调 " + clip(row.getUrl(), 80) + " 重试 " + attempts + " 次仍失败（"
                             + why + "）；本轮结果未送达，请检查接收方服务",
                     "agent", row.getAgentId(),
                     "webhook:" + row.getId(),
-                    row.getRunId() == null || row.getRunId().isBlank() ? row.getTurnId() : row.getRunId());
+                    row.getRunId() == null || row.getRunId().isBlank() ? row.getTurnId() : row.getRunId()));
         } catch (Exception e) {
             log.warn("[WEBHOOK] 耗尽通知发送失败: {}", e.getMessage());
         }

@@ -144,9 +144,12 @@ public class OrgMemberWriteService {
     }
 
     /** 批量操作成员（成员管理页批量条用）。 */
-    public UserBatchVo batchUsers(String action, List<String> uids,
-                                  String departmentId, List<String> addRoles, Integer status,
-                                  boolean onlyIfBlank) {
+    public UserBatchVo batchUsers(List<String> uids, OrgService.BatchOp op) {
+        String action = op.action();
+        String departmentId = op.departmentId();
+        List<String> addRoles = op.addRoles();
+        Integer status = op.status();
+        boolean onlyIfBlank = op.onlyIfBlank();
         List<String> succeeded = new ArrayList<>();
         List<UserBatchFailureVo> failed = new ArrayList<>();
         if (uids == null || uids.isEmpty()) {
@@ -157,7 +160,7 @@ public class OrgMemberWriteService {
         for (String uid : uids) {
             if (uid == null || uid.isBlank()){ continue; }
             try {
-                applyBatchOne(uid.trim(), new OrgService.BatchOp(action, departmentId, addRoles, status, onlyIfBlank));
+                applyBatchOne(uid.trim(), op);
                 succeeded.add(uid.trim());
             } catch (Exception e) {
                 failed.add(new UserBatchFailureVo(uid.trim(),

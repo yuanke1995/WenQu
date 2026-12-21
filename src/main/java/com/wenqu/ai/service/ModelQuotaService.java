@@ -164,9 +164,9 @@ public class ModelQuotaService {
             sb.append("在模型供应商页点「查看引用」可逐处跳转修改。");
         }
         sb.append(causeSuffix(modelId, cause));
-        notificationService.create(owner, Notification.TYPE_MODEL_QUOTA,
+        notificationService.create(new NotificationService.NotifyCmd(owner, Notification.TYPE_MODEL_QUOTA,
                 "模型供应商「" + p.getName() + "」额度不足",
-                trim(sb.toString(), 990), "provider", p.getId(), dedupKey(p.getId()), null);
+                trim(sb.toString(), 990), "provider", p.getId(), dedupKey(p.getId()), null));
     }
 
     // ==================== 恢复 ====================

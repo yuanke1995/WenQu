@@ -19,7 +19,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * 模型供应商注册中心：供应商（OpenAI 兼容网关档案）+ 模型库（按类型分类登记）的统一管理入口。
@@ -656,17 +655,22 @@ public class ModelRegistryService {
 
     // ==================== 供应商 / 模型 CRUD ====================
 
+    /** 新建/更新供应商的载荷。 */
+    public record ProviderSaveCmd(String id, String name, String icon, String baseUrl, String rawApiKey,
+                                  String completionsPath, String embeddingsPath, String apiType,
+                                  Boolean enabled, String remark, Integer sortOrder, String operator) {
+    }
+
     /**
      * 新建/更新供应商。rawApiKey 为空或 **** 掩码时保留库中已存密钥（编辑场景未重输 Key）。
      * <p>
      * 归属：谁建归谁——新建一律 ownerUid = 创建人（管理员建的也归管理员本人，不共享给他人）。
      * 编辑不改归属（谁登记的永远属于谁）。
      */
-    public Provider saveProvider(String id, String name, String icon, String baseUrl, String rawApiKey,
-                                 String completionsPath, String embeddingsPath, String apiType,
-                                 Boolean enabled, String remark, Integer sortOrder, String operator) {
-        Provider p = crudService.saveProvider(id, name, icon, baseUrl, rawApiKey, completionsPath,
-                embeddingsPath, apiType, enabled, remark, sortOrder, operator);
+    public Provider saveProvider(ProviderSaveCmd cmd) {
+        Provider p = crudService.saveProvider(cmd.id(), cmd.name(), cmd.icon(), cmd.baseUrl(),
+                cmd.rawApiKey(), cmd.completionsPath(), cmd.embeddingsPath(), cmd.apiType(),
+                cmd.enabled(), cmd.remark(), cmd.sortOrder(), cmd.operator());
         sync.changed();
         return p;
     }
@@ -739,8 +743,7 @@ public class ModelRegistryService {
     }
 
     private static boolean isVisionName(String m) {
-        return m.contains("vision") || m.contains("llava") || m.contains("internvl") || m.contains("qvq")
-                || VL_TOKEN.matcher(m).find();
+        return ModelViews.isVisionName(m);
     }
 
     private static boolean isAudioName(String m) {
@@ -754,9 +757,6 @@ public class ModelRegistryService {
                 || m.contains("davinci") || m.contains("babbage") || m.contains("stable-diffusion")
                 || m.contains("flux") || m.contains("sora") || m.contains("video");
     }
-
-    /** 视觉模型名里的 vl 词元（前后非小写字母界定，如 qwen2-vl-72b / 4vl? 避免误伤普通词） */
-    private static final Pattern VL_TOKEN = Pattern.compile(".*(^|[^a-z])vl([^a-z]|$).*");
 
     /**
      * 「聊天+图片理解」一体模型家族词元（登记/拉取时预填「图片理解=支持」，界面可改）：

@@ -25,9 +25,19 @@ final class SamlLoginIssuer {
     private final SsoLoginCodeService loginCodeService;
     private final ExternalUserService externalUserService;
 
+    /** 一次 SAML 登录收口所需的外部输入。 */
+    record LoginSpec(IdentityProvider provider, JsonNode config, ExternalUserService.ExternalProfile profile,
+                     String nameId, String redirectPath, String redirectPrefix) {
+    }
+
     /** 落位用户 → 更新最近登录 → 签发 JWT → 一次性 code → 回调 URL。 */
-    String completeLogin(IdentityProvider p, JsonNode c, ExternalUserService.ExternalProfile profile,
-                         String nameId, String redirectPath, String redirectPrefix) {
+    String completeLogin(LoginSpec spec) {
+        IdentityProvider p = spec.provider();
+        JsonNode c = spec.config();
+        ExternalUserService.ExternalProfile profile = spec.profile();
+        String nameId = spec.nameId();
+        String redirectPath = spec.redirectPath();
+        String redirectPrefix = spec.redirectPrefix();
         User user = externalUserService.resolveUser("SAML", "saml", p.getId(), profile,
                 new ExternalUserService.ProvisionSpec(
                         bool(c, "useRawUsername", false),

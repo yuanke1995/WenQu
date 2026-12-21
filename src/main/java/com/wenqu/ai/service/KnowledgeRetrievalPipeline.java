@@ -47,7 +47,7 @@ public class KnowledgeRetrievalPipeline {
         // 多问诊断：拆的是本轮用户原问题（不是工具 query）；单问严格短路，diag 里只留一个子问题。
         String questionForSplit = turnQuery == null || turnQuery.question() == null
                 ? originalQuery : turnQuery.question();
-        QuerySplitter.SplitResult split = querySplitter.analyze(questionForSplit);
+        var split = querySplitter.analyze(questionForSplit);
         diag.subQueries(split.queries());
         FollowUpQueryRewriter.Result rewrite = rewriteOf(turnQuery, originalQuery, diag);
         if (split.multiQuestion()) {
@@ -133,8 +133,9 @@ public class KnowledgeRetrievalPipeline {
             log.warn("[RAG-REWRITE] 读取最近会话历史失败，本轮按原词检索: session={} err={}",
                     turnQuery.sessionId(), e.toString());
         }
-        FollowUpQueryRewriter.Result rewrite = queryRewriter.rewrite(turnQuery.modelRef(), turnQuery.question(),
-                originalQuery, history, turnQuery.uid(), turnQuery.sessionId());
+        var rewrite = queryRewriter.rewrite(new FollowUpQueryRewriter.RewriteRequest(
+                turnQuery.modelRef(), turnQuery.question(), originalQuery, history,
+                turnQuery.uid(), turnQuery.sessionId()));
         if (rewrite.applied()) {
             diag.rewriteApplied(rewrite.query(), rewrite.elapsedMs());
         } else {

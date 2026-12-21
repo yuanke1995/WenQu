@@ -85,9 +85,9 @@ final class WorkflowRunEntryHost implements WorkflowRunEntryService.Host {
     }
 
     @Override
-    public WorkflowRun newRun(Workflow row, String dslText, String triggerType, String triggeredBy,
-                              String apiKeyId, Integer version, String dslSource, Map<String, Object> inputs) {
-        return assembler.newRun(row, dslText, triggerType, triggeredBy, apiKeyId, version, dslSource, inputs);
+    public WorkflowRun newRun(WorkflowRunEntryService.NewRunSpec spec) {
+        return assembler.newRun(spec.row(), spec.dslText(), spec.triggerType(), spec.triggeredBy(),
+                spec.apiKeyId(), spec.version(), spec.dslSource(), spec.inputs());
     }
 
     @Override
@@ -117,11 +117,9 @@ final class WorkflowRunEntryHost implements WorkflowRunEntryService.Host {
     }
 
     @Override
-    public WorkflowRun execute(Workflow row, String dslText, String triggerType, String triggeredBy,
-                               String apiKeyId, Integer version, String dslSource,
-                               Map<String, Object> inputs, Consumer<String> tokenSink,
-                               Consumer<List<String>> imageSink, WorkflowService.Principal p, int wfDepth) {
-        return executor.execute(row, dslText, triggerType, triggeredBy, apiKeyId, version, dslSource,
-                inputs, tokenSink, imageSink, p, wfDepth);
+    public WorkflowRun execute(WorkflowRunEntryService.ExecuteSpec spec) {
+        return executor.execute(spec.row(), spec.dslText(), spec.triggerType(), spec.triggeredBy(),
+                spec.apiKeyId(), spec.version(), spec.dslSource(), spec.inputs(), spec.tokenSink(),
+                spec.imageSink(), spec.p(), spec.wfDepth());
     }
 }

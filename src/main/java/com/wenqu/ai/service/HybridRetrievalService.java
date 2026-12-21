@@ -287,8 +287,8 @@ public class HybridRetrievalService {
         //    adaptiveTopK=true 时按「权限有效召回目标」补采（生产问答）；false 时严格按库级 topK 一次（评估/调试）
         //    补采还受总闸约束（RETRIEVAL_ACL_TOPK_SUPPLANT，平台固定默认开）：补采顶掉尾部为平台固定行为（见下方 KNN 成本说明）
         boolean supplement = adaptiveTopK && ConfigDefaults.RETRIEVAL_ACL_TOPK_SUPPLANT;
-        List<Document> vectorDocs = vectorSearcher.vectorSearch(query, diag, scopeKbIds,
-                supplement ? roundVectorTopK(params) : 0, params, ef);
+        List<Document> vectorDocs = vectorSearcher.vectorSearch(new HybridVectorSearcher.VectorSpec(query,
+                diag, scopeKbIds, supplement ? roundVectorTopK(params) : 0, params, ef));
 
         // 2. 关键词召回（并行，超时兜底）。库界已并进 filter（关键词路同样受约束），
         //    召回上限按轮取参与库最大值（单库轮即该库值；显式覆盖已在 Params 解析时折进各库值）

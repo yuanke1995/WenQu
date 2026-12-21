@@ -60,7 +60,8 @@ final class WorkflowRetrievalNode {
             List<Hit> kept = gate.kept();
             Assembled a = assemble(kept, topK, ctx, gate.lowConfidence());
             if (ctx != null && ctx.imageSink != null && !ctx.imageUrls.isEmpty()){ pushImages(ctx); }
-            Map<String, Object> trace = trace(query, kbIds, topK, nodeGate, hits.size() - kept.size(), ctx);
+            Map<String, Object> trace = trace(new TraceSpec(query, kbIds, topK, nodeGate,
+                    hits.size() - kept.size(), ctx));
             return new WorkflowEngine.NodeOut(
                     Map.of("chunks", a.chunks(), "text", a.text(), "count", a.count()), null, null, trace);
         };
@@ -134,14 +135,19 @@ final class WorkflowRetrievalNode {
         }
     }
 
-    private static Map<String, Object> trace(String query, Collection<String> kbIds, int topK,
-                                             Double nodeGate, int skipped, WorkflowRunCtx ctx) {
+    /** 检索节点 trace 的组装输入。 */
+    private record TraceSpec(String query, Collection<String> kbIds, int topK, Double nodeGate,
+                             int skipped, WorkflowRunCtx ctx) {
+    }
+
+    private static Map<String, Object> trace(TraceSpec spec) {
         Map<String, Object> trace = new LinkedHashMap<>();
-        trace.put("query", query);
-        trace.put("kbIds", kbIds == null ? "全部知识库" : kbIds);
-        trace.put("topK", topK);
-        if (nodeGate != null && nodeGate > 0){ trace.put("minScore", nodeGate); }
-        if (skipped > 0){ trace.put("lowScoreSkipped", skipped); }
+        trace.put("query", spec.query());
+        trace.put("kbIds", spec.kbIds() == null ? "全部知识库" : spec.kbIds());
+        trace.put("topK", spec.topK());
+        if (spec.nodeGate() != null && spec.nodeGate() > 0){ trace.put("minScore", spec.nodeGate()); }
+        if (spec.skipped() > 0){ trace.put("lowScoreSkipped", spec.skipped()); }
+        WorkflowRunCtx ctx = spec.ctx();
         if (ctx != null && !ctx.imageUrls.isEmpty()){ trace.put("images", ctx.imageUrls.size()); }
         return trace;
     }

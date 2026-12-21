@@ -63,8 +63,9 @@ class DocumentParseUploadRunner {
                 return;
             }
             var enrich = enricher.enrich(docId, diff.newBlocks());
-            completer.complete(docId, doc, chunks.size(), parser, parsed.truncatedChunks(),
-                    diff.reused(), diff.added(), diff.staleOld(), enrich);
+            completer.complete(new DocumentParseCompleter.CompleteSpec(docId, doc, chunks.size(),
+                    parser, parsed.truncatedChunks(), diff.reused(), diff.added(),
+                    diff.staleOld(), enrich));
         } catch (Exception e) {
             failureHandler.handleFailure(docId, doc, aiDocs, hadExistingContent[0], e);
         } finally {
