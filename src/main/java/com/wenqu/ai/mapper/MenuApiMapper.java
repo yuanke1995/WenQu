@@ -37,6 +37,17 @@ public interface MenuApiMapper {
     @Insert("INSERT IGNORE INTO c_ai_menu_api(menu_id, api_id) VALUES(#{menuId}, #{apiId})")
     int bind(@Param("menuId") String menuId, @Param("apiId") String apiId);
 
+    /**
+     * 批量建立归属（启动期扫描用）：只绑定 c_ai_api 中真实存在的接口 id，避免并发登记时
+     * 产生悬空归属行；已存在的绑定由 INSERT IGNORE 幂等跳过。返回实际插入行数。
+     */
+    @Insert("<script>"
+            + "INSERT IGNORE INTO c_ai_menu_api(menu_id, api_id) "
+            + "SELECT #{menuId}, id FROM c_ai_api WHERE id IN "
+            + "<foreach collection='apiIds' item='apiId' open='(' separator=',' close=')'>#{apiId}</foreach>"
+            + "</script>")
+    int bindExistingBatch(@Param("menuId") String menuId, @Param("apiIds") List<String> apiIds);
+
     /** 菜单删除时清理引用 */
     @Delete("DELETE FROM c_ai_menu_api WHERE menu_id = #{menuId}")
     int unbindByMenu(@Param("menuId") String menuId);

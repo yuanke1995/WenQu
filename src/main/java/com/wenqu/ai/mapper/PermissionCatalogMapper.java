@@ -23,6 +23,24 @@ public interface PermissionCatalogMapper {
     int register(@Param("code") String code, @Param("name") String name, @Param("module") String module);
 
     /**
+     * 批量登记授权点（启动期扫描用）：一条 INSERT 完成登记 + 存量中文名回填。
+     * <ul>
+     *   <li>新 code → 插入 (code, name, module)；</li>
+     *   <li>已存在且库里 name 仍等于 code（未被管理员改名）→ 回填为中文展示名；</li>
+     *   <li>已存在且管理员改过名 → name 保持不动，module 也不覆盖。</li>
+     * </ul>
+     * entries 的键：code / name / module。返回 MySQL 受影响行数（新增 1、改名 2）。
+     */
+    @Insert("<script>"
+            + "INSERT INTO c_ai_permission(code, name, module) VALUES "
+            + "<foreach collection='entries' item='e' separator=','>"
+            + "(#{e.code}, #{e.name}, #{e.module})"
+            + "</foreach>"
+            + " ON DUPLICATE KEY UPDATE name = IF(name = code, VALUES(name), name)"
+            + "</script>")
+    int registerBatch(@Param("entries") List<Map<String, String>> entries);
+
+    /**
      * 全部授权点（权限页展示）。
      * <p>{@code readonly}：该授权点名下端点是否全为 GET/ALL（或 {@code self:*} 个人资产点）。
      * 与 {@code RbacSeedRunner} 建「只读管理员」预设的口径一致，权限页的「只读管理员」模板直接用它，
