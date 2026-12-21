@@ -34,11 +34,20 @@ public class AgentxPendingAbandoner {
     private final FrameworkSessions sessions;
     private final AgentxToolCardBuilder toolCardBuilder;
 
-    public void abandon(AgentSession session, ChatCommand cmd, RunChannel channel,
-                        AgentxTurnRecording recording, boolean stopped,
-                        Map<String, SessionEvent> pendingAtClose) {
+    /** 收口仍挂着待办所需的入参：会话、本轮命令、通道、录制器、停止判据与收尾快照。 */
+    public record AbandonSpec(AgentSession session, ChatCommand cmd, RunChannel channel,
+                              AgentxTurnRecording recording, boolean stopped,
+                              Map<String, SessionEvent> pendingAtClose) {
+    }
+
+    public void abandon(AbandonSpec spec) {
+        AgentSession session = spec.session();
+        ChatCommand cmd = spec.cmd();
+        RunChannel channel = spec.channel();
+        AgentxTurnRecording recording = spec.recording();
+        boolean stopped = spec.stopped();
         // 用收尾那份权威快照，不再自己读一遍（pending() 全量回放在万级事件日志上要十几秒）
-        Map<String, SessionEvent> pending = new LinkedHashMap<>(pendingAtClose);
+        Map<String, SessionEvent> pending = new LinkedHashMap<>(spec.pendingAtClose());
         if (pending.isEmpty()){ return; }
         String why = stopped ? "本轮已停止" : "等待超时";
         // 结构性收口排在发帧之前：通道可能已经被停止/断开收掉了，那一帧发不出去是小事，
@@ -92,7 +101,8 @@ public class AgentxPendingAbandoner {
         String status = TurnInteractionCoordinator.abandonStatus(ask);
         String result = TurnInteractionCoordinator.abandonResult(ask, why);
         // 落库那份先写、无条件：刷新读的就是它（那句解释也要一起落，刷新后卡片才说得出为什么没跑）
-        recording.toolCall(name, status, args, elapsed, beganAt, charged, result);
+        recording.toolCall(new AgentxTurnRecording.ToolCallInput(
+                name, status, args, elapsed, beganAt, charged, result));
         try {
             AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
                     toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(

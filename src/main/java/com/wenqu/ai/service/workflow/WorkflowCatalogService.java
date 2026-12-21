@@ -84,8 +84,16 @@ final class WorkflowCatalogService {
         return row;
     }
 
+    /** 更新工作流的参数包：只改传了的字段。 */
+    record UpdateCmd(String name, String description, String dslText, String projectId) {
+    }
+
     /** 更新：只改传了的字段；dsl 有变更时重新校验 */
-    Workflow update(Host host, String id, String name, String description, String dslText, String projectId) {
+    Workflow update(Host host, String id, UpdateCmd cmd) {
+        String name = cmd.name();
+        String description = cmd.description();
+        String dslText = cmd.dslText();
+        String projectId = cmd.projectId();
         Workflow row = host.requireManage(id);
         if (projectId != null){ row.setProjectId(host.resolveProjectId(projectId)); }
         if (name != null) {

@@ -95,10 +95,11 @@ public class ProjectCommandService {
     public ResultJson<ProjectItemVo> updateItem(String id, String itemId, ProjectItemUpdateRequest body) {
         try {
             var updated = projectItemService.update(RequestUser.uid(), id, itemId,
-                    body == null ? null : body.getTitle(),
-                    body == null ? null : body.getNote(),
-                    body == null ? null : body.getStatus(),
-                    body == null ? null : body.getSessionId());
+                    new ProjectItemService.UpdateCmd(
+                            body == null ? null : body.getTitle(),
+                            body == null ? null : body.getNote(),
+                            body == null ? null : body.getStatus(),
+                            body == null ? null : body.getSessionId()));
             return ResultJson.ok(view.toItemDto(updated), "已保存");
         } catch (IllegalArgumentException e) {
             return ResultJson.error(400, e.getMessage());

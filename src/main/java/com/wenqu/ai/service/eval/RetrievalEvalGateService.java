@@ -295,8 +295,8 @@ public class RetrievalEvalGateService {
             String version = set.getVersion() == null ? "—" : "v" + set.getVersion();
             String content = "知识库：" + scope + " · 评估集 " + version + " · "
                     + gate.get("summary") + "。点击查看运行并处理人工豁免。";
-            notificationService.createForAdmins(Notification.TYPE_EVAL_DECLINE,
-                    "检索质量门禁未通过", content, "eval", run.getId(), "eval:gate:" + run.getId());
+            notificationService.createForAdmins(new NotificationService.AdminNotice(Notification.TYPE_EVAL_DECLINE,
+                    "检索质量门禁未通过", content, "eval", run.getId(), "eval:gate:" + run.getId()));
         } catch (Exception e) {
             log.debug("[Eval] 门禁通知发送失败（不影响判定）: {}", e.getMessage());
         }

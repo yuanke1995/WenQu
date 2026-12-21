@@ -42,19 +42,23 @@ public class ExecutorFiles {
      */
     public ExecutorRegistry.Result call(String executorId, List<ProjectRoot> roots, String op,
                                         Map<String, Object> args, boolean userInitiated) {
-        return callWithTimeout(executorId, roots, op, args, userInitiated, TIMEOUT_MS);
+        return callWithTimeout(new FileOp(executorId, roots, op, args, userInitiated), TIMEOUT_MS);
     }
 
-    private ExecutorRegistry.Result callWithTimeout(String executorId, List<ProjectRoot> roots, String op,
-                                                    Map<String, Object> args, boolean userInitiated, long timeoutMs) {
-        if (!online(executorId)) {
+    /** 一次执行器文件调用的参数包。 */
+    private record FileOp(String executorId, List<ProjectRoot> roots, String op,
+                          Map<String, Object> args, boolean userInitiated) {
+    }
+
+    private ExecutorRegistry.Result callWithTimeout(FileOp op, long timeoutMs) {
+        if (!online(op.executorId())) {
             throw new IllegalStateException("本机执行器不在线：先在那台电脑上启动 wenqu-agent 再试");
         }
-        Map<String, Object> payload = new LinkedHashMap<>(args);
-        payload.put("roots", rootPayload(roots));
+        Map<String, Object> payload = new LinkedHashMap<>(op.args());
+        payload.put("roots", rootPayload(op.roots()));
         payload.put("policy", "workspace-write");
-        if (userInitiated){ payload.put("userInitiated", true); }
-        ExecutorRegistry.Result r = registry.call(executorId, op, payload, timeoutMs);
+        if (op.userInitiated()){ payload.put("userInitiated", true); }
+        ExecutorRegistry.Result r = registry.call(op.executorId(), op.op(), payload, timeoutMs);
         if (r.ok()){ return r; }
         String code = r.code() == null ? "E_IO" : r.code();
         String msg = r.message() == null ? "执行器返回失败" : r.message();
@@ -210,13 +214,14 @@ public class ExecutorFiles {
     /** 轮前快照：对工作区每个源文件夹定位 git 仓库并写一棵快照树（不在仓库里的源文件夹走捕获兜底）。
      *  对账基线由执行器按同一批源文件夹最近一轮收口状态自行选取，随快照一并返回。 */
     public Map<String, Object> turnStart(String executorId, List<ProjectRoot> roots, String turnId) {
-        return callWithTimeout(executorId, roots, "turnStart", Map.of("turnId", turnId), false,
+        return callWithTimeout(new FileOp(executorId, roots, "turnStart", Map.of("turnId", turnId), false),
                 TURN_TIMEOUT_MS).data();
     }
 
     /** 轮末对比：再拍一次快照并 diff，返回 {supported, files, total, added, deleted}。 */
     public Map<String, Object> turnEnd(String executorId, List<ProjectRoot> roots, String turnId) {
-        return callWithTimeout(executorId, roots, "turnEnd", Map.of("turnId", turnId), false, TURN_TIMEOUT_MS).data();
+        return callWithTimeout(new FileOp(executorId, roots, "turnEnd", Map.of("turnId", turnId), false),
+                TURN_TIMEOUT_MS).data();
     }
 
     /** 取轮内某个文件的差异（执行器现算 hunk；快照数据过期回 E_NOT_FOUND → 400）。 */
@@ -224,7 +229,7 @@ public class ExecutorFiles {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("turnId", turnId);
         args.put("path", path);
-        return callWithTimeout(executorId, roots, "turnDiff", args, false, TURN_TIMEOUT_MS).data();
+        return callWithTimeout(new FileOp(executorId, roots, "turnDiff", args, false), TURN_TIMEOUT_MS).data();
     }
 
     @SuppressWarnings("unchecked")

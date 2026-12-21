@@ -1,12 +1,14 @@
 package com.wenqu.ai.service.agents;
 
-import java.util.function.BiConsumer;
-import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.PermissionPolicyResolver;
 import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Agent;
+import org.springframework.stereotype.Service;
+
+import java.util.Set;
+import java.util.function.BiConsumer;
 import com.wenqu.ai.service.config.ConfigService;
 
 /**
@@ -53,90 +55,57 @@ public class ToolAssemblyService {
     }
 
     /**
-     * 本轮的工具装配判据。
+     * 本轮工具装配判据的输入。
      *
      * @param turnPolicy         本轮已解析的权限档位（问答侧传 {@code st.tools.permissionPolicy}，与守卫读同一份）；
      *                           null = 现算（没有本轮状态对象的调用路径，如提示词侧与框架引擎）
      * @param branchTurn         本轮是否为子智能体分支：分支里「要有人在场」的工具不进工具表
      * @param degradationSink    本轮可见降级的出口（fail-loud：要说清「为什么这个能力没生效」）
      */
-    public ToolMountContext mountContext(Agent agent, String userId, boolean guestMode,
-                                         boolean branchTurn, BiConsumer<String, String> degradationSink,
-                                         ExecutionPolicy turnPolicy) {
-        return mountContext(agent, userId, guestMode, branchTurn, 0, degradationSink, turnPolicy, null);
+    public record MountRequest(Agent agent, String userId, boolean guestMode, boolean branchTurn,
+                               int wfDepth, BiConsumer<String, String> degradationSink,
+                               ExecutionPolicy turnPolicy, Set<String> guestMcpServers,
+                               boolean approvalCapable) {
     }
 
     /**
-     * 带工作流嵌套深度的重载（防环判据随 cmd 下传）：旧签名保留——非嵌套路径与
-     * 提示词侧的判据逐字不变。
-     */
-    public ToolMountContext mountContext(Agent agent, String userId, boolean guestMode,
-                                         boolean branchTurn, int wfDepth,
-                                         BiConsumer<String, String> degradationSink,
-                                         ExecutionPolicy turnPolicy) {
-        return mountContext(agent, userId, guestMode, branchTurn, wfDepth, degradationSink, turnPolicy, null);
-    }
-
-    /**
-     * 带游客 MCP 授权名单的重载（分享链路用）：名单非空时游客轮按它挂 MCP 并预批。
-     * 不带名单的旧签名保留——非游客路径与提示词侧的判据逐字不变。
-     */
-    public ToolMountContext mountContext(Agent agent, String userId, boolean guestMode,
-                                         boolean branchTurn, BiConsumer<String, String> degradationSink,
-                                         ExecutionPolicy turnPolicy, java.util.Set<String> guestMcpServers) {
-        return mountContext(agent, userId, guestMode, branchTurn, 0, degradationSink, turnPolicy, guestMcpServers);
-    }
-
-    /** 全量重载：wfDepth 为本轮工作流嵌套深度（0=顶层；工作流工具族的防环判据）。 */
-    public ToolMountContext mountContext(Agent agent, String userId, boolean guestMode,
-                                         boolean branchTurn, int wfDepth,
-                                         BiConsumer<String, String> degradationSink,
-                                         ExecutionPolicy turnPolicy, java.util.Set<String> guestMcpServers) {
-        return mountContext(agent, userId, guestMode, branchTurn, wfDepth, degradationSink,
-                turnPolicy, guestMcpServers, true);
-    }
-
-    /**
-     * 带「本轮有没有可应答的人」的全量重载：装配期据此决定需要确认的能力挂不挂。
+     * 本轮的工具装配判据。
      * <p>与 {@code SpringAiToolAdapter} 的 {@code approvalCanAsk} 同一份判据，避免
      * 「装配说能问、执行说没人」或反过来——两条口径分家时，前者会白挂一个调不动的工具。
      */
-    public ToolMountContext mountContext(Agent agent, String userId, boolean guestMode,
-                                         boolean branchTurn, int wfDepth,
-                                         BiConsumer<String, String> degradationSink,
-                                         ExecutionPolicy turnPolicy, java.util.Set<String> guestMcpServers,
-                                         boolean approvalCapable) {
-        java.util.Set<String> guestAllow = guestMode && guestMcpServers != null
-                ? guestMcpServers : java.util.Set.of();
+    public ToolMountContext mountContext(MountRequest request) {
+        Set<String> guestAllow = request.guestMode() && request.guestMcpServers() != null
+                ? request.guestMcpServers() : Set.of();
         return new ToolMountContext() {
             @Override
             public String userId() {
-                return userId == null ? "" : userId;
+                return request.userId() == null ? "" : request.userId();
             }
 
             @Override
             public String agentId() {
-                return agent == null || agent.getId() == null ? "" : agent.getId();
+                return request.agent() == null || request.agent().getId() == null
+                        ? "" : request.agent().getId();
             }
 
             @Override
             public boolean guestMode() {
-                return guestMode;
+                return request.guestMode();
             }
 
             @Override
-            public java.util.Set<String> guestMcpServers() {
+            public Set<String> guestMcpServers() {
                 return guestAllow;
             }
 
             @Override
             public boolean branchTurn() {
-                return branchTurn;
+                return request.branchTurn();
             }
 
             @Override
             public int turnWfDepth() {
-                return wfDepth;
+                return request.wfDepth();
             }
 
             @Override
@@ -151,7 +120,7 @@ public class ToolAssemblyService {
 
             @Override
             public com.wenqu.ai.agent.tool.ToolSelection selection() {
-                return AgentToolSelectionAdapter.from(agent);
+                return AgentToolSelectionAdapter.from(request.agent());
             }
 
             @Override
@@ -169,27 +138,29 @@ public class ToolAssemblyService {
 
             @Override
             public boolean approvalCapable() {
-                return approvalCapable;
+                return request.approvalCapable();
             }
 
             private String effectiveApprovalMode() {
+                ExecutionPolicy turnPolicy = request.turnPolicy();
                 if (turnPolicy != null && turnPolicy.approvalMode() != null
                         && !turnPolicy.approvalMode().isBlank()) {
                     return turnPolicy.approvalMode().trim();
                 }
+                Agent agent = request.agent();
                 return agent == null || agent.getToolApprovalMode() == null
                         ? "auto" : agent.getToolApprovalMode().trim();
             }
 
             @Override
             public ExecutionPolicy permissionPolicy() {
-                if (turnPolicy != null){ return turnPolicy; }
-                return resolvePermissionPolicy(agent, guestMode);
+                if (request.turnPolicy() != null){ return request.turnPolicy(); }
+                return resolvePermissionPolicy(request.agent(), request.guestMode());
             }
 
             @Override
             public void degrade(String code, String message) {
-                degradationSink.accept(code, message);
+                request.degradationSink().accept(code, message);
             }
         };
     }

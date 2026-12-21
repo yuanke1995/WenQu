@@ -65,11 +65,12 @@ public class SshAliasVirtualExecutor implements ExecutorRegistry.VirtualExecutor
         if (uid.isBlank()){ uid = argStr(args, "_uid"); }
         String tenant = argStr(args, "_tenantId");
         Object path = args == null ? null : args.get("path");
-        audit.record(tenant.isBlank() ? null : tenant, uid, "ssh_alias", deviceId, null, null,
+        audit.record(new SshAuditService.AuditRecord(tenant.isBlank() ? null : tenant, uid,
+                "ssh_alias", deviceId, null, null,
                 argStr(args, "sessionId"),
                 argStr(args, "turnId"),
                 op, path == null ? null : String.valueOf(path), r.ok(), r.code(),
-                System.currentTimeMillis() - began, 0, 0);
+                System.currentTimeMillis() - began, 0, 0));
     }
 
     private static String argStr(Map<String, Object> args, String key) {

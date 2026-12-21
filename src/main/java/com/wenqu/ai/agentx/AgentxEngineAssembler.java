@@ -10,22 +10,14 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AgentxEngineAssembler {
 
-    private final AgentxEngineDepsA depsA;
-    private final AgentxEngineDepsB depsB;
-    private final AgentxEngineDepsC depsC;
+    private final AgentxEngineState state;
+    private final AgentxEngineCoreShared shared;
+    private final AgentxTurnDefaults defaults;
+    private final AgentxChatFlowService chatFlow;
+    private final AgentxFollowService followService;
+    private final AgentxBuildService buildService;
 
     public AgentscopeChatEngine build() {
-        return new AgentscopeChatEngine(
-                depsA.modelRegistry(), depsA.configService(), depsA.properties(), depsA.tools(),
-                depsA.sessions(), depsA.sessionService(), depsA.teamService(), depsA.attachments(),
-                depsA.userImages(), depsA.keywordExtractor(), depsA.artifactService(), depsA.sandboxService(),
-                depsB.consultService(), depsB.citations(), depsB.redisProperties(), depsB.qaLog(),
-                depsB.toolRegistry(), depsB.projectService(), depsB.projectFileService(),
-                depsB.turnChangeService(), depsB.skillRepository(), depsB.skillStatsStore(),
-                depsB.orgService(), depsB.userConfigService(), depsC.usageLedger(),
-                depsC.goalService(), depsC.turnNotify(), depsC.agentWebhookService(),
-                depsC.chatRunBus(), depsC.mcpToolLabelService(),
-                depsC.journalRotation(), depsC.knowledgeMapper(), depsC.documentMapper(),
-                depsC.chatService()::resolveTurnModel);
+        return new AgentscopeChatEngine(state, shared, defaults, chatFlow, followService, buildService);
     }
 }

@@ -1,21 +1,17 @@
 package com.wenqu.ai.service.knowledge;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.FollowUpQueryRewriter;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.QuerySplitter;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.retrieval.RetrievalFilter;
-import com.wenqu.ai.service.retrieval.RetrievalGate;
-import lombok.extern.slf4j.Slf4j;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 
 /**
  * 知识库精确检索工具（Function Calling / Tool Calling）。
@@ -31,11 +27,6 @@ import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 @Slf4j
 @Component
 public class KnowledgeRetrievalTool {
-
-    /** 单块 content 截断字符数（控制工具结果 token 量） */
-    private static final int MAX_CONTENT_CHARS = 600;
-    /** 悬浮/弹窗溯源摘要截断长度（注册进 sources 的 snippet） */
-    private static final int SNIPPET_CHARS = 120;
 
     /** 引用来源注册器：流式问答期间由 ChatService 注入（instrumentTools 包装层），把工具命中注册进当前回答的来源列表并分配引用编号 */
     public interface SourceRegistrar {
@@ -129,56 +120,13 @@ public class KnowledgeRetrievalTool {
         return v instanceof TurnQueryContext t ? t : null;
     }
 
-    /**
-     * 诊断用：读取 RequestUser 的身份属性（ThreadLocal）。
-     *工具跑在 boundedElastic 弹性线程上，若身份上下文未随轮次传播过来，这里会是 null/异常，
-     * 而 {@code HybridRetrievalService.loadVisibleKbIds()} 恰好依赖同一ThreadLocal，
-     * 取空后会 fail-closed 直接返回「不发起任何向量检索」——正是「工具恒空且耗时仅十几毫秒」的成因。
-     */
-    private static Object safeUserAttr(String attr) {
-        try {
-            return switch (attr) {
-                case "uid" -> com.wenqu.ai.util.RequestUser.uid();
-                case "dept" -> com.wenqu.ai.util.RequestUser.departmentId();
-                case "role" -> com.wenqu.ai.util.RequestUser.role();
-                default -> null;
-            };
-        } catch (Exception e) {
-            return "<" + attr + "读取异常>";
-        }
-    }
-
-    private final HybridRetrievalService hybridRetrievalService;
-    private final ConfigService configService;
-    private final RerankService rerankService;
-    /** 库级检索参数：重排模型按“本轮范围的第一个配了模型的库”收敛（一轮只有一个重排器） */
-    private final KbRetrievalParamService kbRetrievalParams;
-    /** 本轮原问题的确定性多问切分（只用于诊断与可选分解，不调 LLM） */
-    private final QuerySplitter querySplitter;
-    /** 追问改写：短词/指代词改写成独立检索词，与原词两路并行召回 */
-    private final FollowUpQueryRewriter queryRewriter;
+    private final KnowledgeRetrievalPipeline pipeline;
 
     public KnowledgeRetrievalTool(HybridRetrievalService hybridRetrievalService, ConfigService configService,
                                   RerankService rerankService, KbRetrievalParamService kbRetrievalParams,
                                   FollowUpQueryRewriter queryRewriter, QuerySplitter querySplitter) {
-        this.hybridRetrievalService = hybridRetrievalService;
-        this.configService = configService;
-        this.rerankService = rerankService;
-        this.kbRetrievalParams = kbRetrievalParams;
-        this.queryRewriter = queryRewriter;
-        this.querySplitter = querySplitter;
-    }
-
-    /** 诊断日志用的过滤条件摘要（不打印具体标签值之外的用户数据） */
-    private static String filterSummary(RetrievalFilter f) {
-        if (f == null || f.isEmpty()){ return "none"; }
-        return "{kb=" + (f.kbIds() == null ? "*" : f.kbIds().size())
-                + ", doc=" + (f.docIds() == null ? "*" : f.docIds().size())
-                + ", tags=" + (f.tags() == null ? "*" : f.tags())
-                + ", types=" + (f.fileTypes() == null ? "*" : f.fileTypes())
-                + ", after=" + f.updatedAfter()
-                + ", before=" + f.updatedBefore()
-                + ", by=" + f.createdBy() + '}';
+        this.pipeline = new KnowledgeRetrievalPipeline(hybridRetrievalService, configService, rerankService,
+                kbRetrievalParams, querySplitter, queryRewriter, new KnowledgeRetrievalGate(kbRetrievalParams));
     }
 
     /**
@@ -210,228 +158,19 @@ public class KnowledgeRetrievalTool {
      */
     public String searchKnowledge(String query, Integer topK, KbScope scope,
                                   SourceRegistrar registrar, TurnQueryContext turnQuery) {
-
         if (query == null || query.isBlank()) {
             return "查询关键词不能为空";
         }
         // 上限固定 5（TOOL_KNOWLEDGE_RETRIEVAL_MAX_HITS）：与工具给模型的参数说明（1~5）一致
         int cap = Math.max(1, ConfigDefaults.TOOL_KNOWLEDGE_RETRIEVAL_MAX_HITS);
         int limit = topK == null ? cap : Math.max(1, Math.min(topK, cap));
-        // 范围与主链路对齐：向量路按库界检索（kbIds），命中再按文档范围后过滤（docIds，含空集合 fail-closed）
-        // 透传诊断：此前工具传 null，向量/关键词路失败与库门下推失败完全不可见，
-        // 排查「工具空结果但主链路 @ 引用能拿到」时只能盲猜。现在把诊断带进来并打各阶段计数日志。
-        HybridRetrievalService.RetrievalDiag diag = new HybridRetrievalService.RetrievalDiag();
-        List<Hit> hits;
-        // 检索耗时一并记录：融合召回恒为 0 且耗时只有十几毫秒，说明根本没发起embedding 网络调用，
-        // 疑似工具线程（boundedElastic-*）丢失 RequestUser ThreadLocal → loadVisibleKbIds() 取空
-        // → resolveVectorStores() fail-closed 返回 List.of()。这两个值用来一眼区分「召回不到」
-        // 与「压根没查」（uid=null / 耗时极短 / 有失败标记）。
-        long t0 = System.currentTimeMillis();
-        Object uid = safeUserAttr("uid");
-        // 文档级条件直接下传检索层：标签/范围/类型不再召回后回表削薄，而是参与配额计算。
-        // @ 知识库收窄编译进同一份 filter（只收窄、不放宽）。
-        RetrievalFilter filter = scope == null ? RetrievalFilter.NONE : scope.filter();
-        if (scope != null && scope.kbFilter() != null && !scope.kbFilter().isEmpty()) {
-            filter = filter.withKbIds(scope.kbFilter());
+        // 本轮的落点（引用注册器 / 检索范围 / 追问改写上下文）全部来自本次调用的上下文，
+        // 由问答侧的 ToolEnrichment 按次注入——工具不再读任何跨调用的静态状态。
+        // 检索耗时、诊断计数与分域门由 pipeline 统一收口；文本渲染由 renderer 负责。
+        KnowledgeRetrievalPipeline.Outcome outcome = pipeline.retrieve(query, scope, registrar, turnQuery);
+        if (outcome.earlyResult() != null) {
+            return outcome.earlyResult();
         }
-        String originalQuery = query.trim();
-        // 多问诊断：拆的是本轮用户原问题（不是工具 query）；单问严格短路，diag 里只留一个子问题。
-        String questionForSplit = turnQuery == null || turnQuery.question() == null
-                ? originalQuery : turnQuery.question();
-        QuerySplitter.SplitResult split = querySplitter.analyze(questionForSplit);
-        diag.subQueries(split.queries());
-        // 追问改写：只在本轮有会话上下文且改写开关打开时启用；改写成功走「改写词 + 原词」两路并行，原词路永远保留。
-        FollowUpQueryRewriter.Result rewrite = null;
-        if (turnQuery != null && turnQuery.rewriteEnabled()) {
-            List<Map<String, Object>> history;
-            try {
-                history = turnQuery.history() == null ? null : turnQuery.history().get();
-            } catch (Exception e) {
-                history = null;
-                log.warn("[RAG-REWRITE] 读取最近会话历史失败，本轮按原词检索: session={} err={}",
-                        turnQuery.sessionId(), e.toString());
-            }
-            rewrite = queryRewriter.rewrite(turnQuery.modelRef(), turnQuery.question(), originalQuery,
-                    history, turnQuery.uid(), turnQuery.sessionId());
-            if (rewrite.applied()) {
-                diag.rewriteApplied(rewrite.query(), rewrite.elapsedMs());
-            } else {
-                diag.rewriteSkipped(rewrite.skipReason(), rewrite.elapsedMs());
-            }
-        }
-        // 明确多问且改写未生效时，在工具内拆多路召回；单问/非知识库轮严格走原 search。
-        // D1 前置检查判定模型已会自行逐问检索，本档降级为只记 subQueries 诊断，检索路径保持单路。
-        if (split.multiQuestion()) {
-            log.info("[RAG-SPLIT] applied=false original=\"{}\" subQueries={} reason=diag-only",
-                    questionForSplit, split.queries());
-        }
-        try {
-            // adaptiveTopK=true：与主链路同口径，权限/元数据条件剔掉的名额由补采补回（工具结果直接进模型上下文，
-            // 召回不足会表现为「知识库里明明有却答不出来」）
-            if (rewrite != null && rewrite.applied()) {
-                hits = hybridRetrievalService.searchMulti(
-                        List.of(rewrite.query(), originalQuery), diag,
-                        scope == null ? null : scope.kbIds(), true, filter);
-            } else {
-                hits = hybridRetrievalService.search(originalQuery, diag,
-                        scope == null ? null : scope.kbIds(), true, filter);
-            }
-        } catch (Exception e) {
-            return "知识库检索失败：" + e.getMessage();
-        }
-                        log.info("[TOOL-DIAG] searchKnowledge query=\"{}\" 融合召回 {} 条耗时"
-                                + " {}ms；uid={} dept={} role={} thread={}"
-                                        + " 向量路失败={}({}) 关键词路失败={} 库门下推失败={} scopeKbIds={} scopeKbFilter={}"
-                                                + " filter={} 元数据剔除={} 下推={} 关键词引擎={} 追问改写={}({}) 改写耗时={}ms",
-                originalQuery, hits == null ? 0 : hits.size(), System.currentTimeMillis() - t0,
-                uid, safeUserAttr("dept"), safeUserAttr("role"),
-                Thread.currentThread().getName(),
-                diag.isVectorFailed(), diag.lastError(),
-                diag.isKeywordFailed(), diag.aclPushdownError(),
-                scope == null ? null : scope.kbIds(),
-                scope == null ? null : scope.kbFilter(),
-                filterSummary(filter), diag.getMetaFiltered(), diag.filterPushdown(), diag.keywordEngine(),
-                rewrite == null ? "off" : (rewrite.applied() ? rewrite.query() : rewrite.skipReason()),
-                rewrite == null ? "-" : String.valueOf(rewrite.applied()),
-                diag.getRewriteElapsedMs());
-        // 补重排（强制窗口）：search() 只出融合分，不重排的话相关分门发生在两个分值域上——
-        // 与查询仅词面重叠的无关块（如"框架/使用"命中操作手册章节）融合分可达 0.6+，而真实重排分 ~0.000x，
-        // 全部混进工具结果并注册进引用面板。rankForced 不受 minHits 窗口限制（工具候选可能不足 6 条），
-        // 失败时回退融合分序（rerankScore=null，走下方融合门），与主链路降级语义一致。
-        // 重排模型归知识库（库主付费）：在**本轮实际命中**的库里，按范围顺序取第一个绑了模型的库；
-        // 都没绑则本轮不重排（平台兜底已退役，选了才重排）。withRerankModel 只在有库级模型时临时覆盖，
-        // 收敛出的引用同步登记进轮级注册器——咨询来源并入/MCP 来源评分在工具线程之外，
-        // 线程覆盖已撤，它们凭轮级登记复用同一模型。
-        final List<Hit> candidates = hits;
-        final List<String> hitKbIds = candidates.stream().map(Hit::kbId).toList();
-        KbRetrievalParamService.RerankConf conf = kbRetrievalParams.rerankConfFor(
-                scope == null ? null : scope.kbIds(), hitKbIds);
-        String roundRef = conf != null ? conf.ref()
-                : configService.get("rerank.model"); // 覆盖层显式指定（评估/工作流重放）优先级更高，见 rerankConfFor
-        if (roundRef != null && !roundRef.isBlank() && registrar != null) {
-            registrar.registerRoundRerankModel(roundRef.trim());
-        }
-        final KbRetrievalParamService.RerankConf finalConf = conf;
-        // 重排始终用「用户原问题」：改写只负责扩大召回，不参与相关性判定——
-        // 评估实测用改写词重排会把原词能命中的正确块挤出 top5（recall@5 0.5→0），改用原问题后回归消失。
-        final String rankQuery = originalQuery;
-        hits = kbRetrievalParams.withRerankConf(finalConf,
-                () -> rerankService.rankForced(candidates, rankQuery));
-        // 最低相关分门（分域双门，与主链路上下文填充同款语义）：重排分走 retrieval.minContextScore（0.6），
-        // 未重排（关闭/失败回退）的融合分走 retrieval.minFusionScore（0.5）——两个分值域分布不同，一个绝对门
-        // 不可能同时对两者成立；重排本轮实际执行过时，未重排候选不得借融合门入场（单侧约束）。
-        // 工具命中会注册进本轮引用来源，弱相关块同样不得借工具链路回流到引用面板。0=关闭对应域的门。
-        boolean rerankActive = hits != null && hits.stream().anyMatch(h -> h.rerankScore() != null);
-        // 分域门逐库生效（库级检索参数，显式覆盖>库级 JSON>内置默认）：按命中块所属库取各自的门与保底策略，
-        // 统一收口在 RetrievalGate.applyPerKb，工具/咨询来源/试检索/工作流节点共用一份判据。0=关闭对应域的门。
-        Map<String, KbRetrievalParamService.Params> gateKbParams = kbRetrievalParams.forScope(
-                hits == null ? List.of() : hits.stream().map(Hit::kbId)
-                        .filter(k -> k != null && !k.isBlank()).distinct().toList());
-        KbRetrievalParamService.Params defParams = kbRetrievalParams.defaults();
-        RetrievalGate.Result gate = RetrievalGate.applyPerKb(hits, rerankActive,
-                kbId -> gateKbParams.getOrDefault(kbId, defParams));
-        int before = hits == null ? 0 : hits.size();
-        hits = gate.kept();
-        boolean lowConfidence = gate.lowConfidence();
-        if (before > 0) {
-            log.info("[TOOL-DIAG] 分域门（逐库 rerankActive={} lowConfidence={}）：{} → {} 条",
-                    rerankActive, lowConfidence, before, hits.size());
-        }
-        if (hits == null || hits.isEmpty()) {
-            // 透出诊断原因，避免「工具空结果」只能盲猜：向量/关键词路是否失败、库门下推是否失败
-            StringBuilder why = new StringBuilder("未在知识库中检索到相关内容");
-            List<String> reasons = new ArrayList<>();
-            if (diag.isVectorFailed()){ reasons.add("向量路失败" + (diag.lastError() != null ? "(" + diag.lastError()
-                + ")" : "")); }
-            if (diag.isKeywordFailed()){ reasons.add("关键词路降级/失败"); }
-            if (diag.aclPushdownError() != null){ reasons.add("库门下推失败(" + diag.aclPushdownError() + ")"); }
-            if (!reasons.isEmpty()){ why.append("（").append(String.join("；", reasons)).append("）"); }
-            return why.toString();
-        }
-        // 注册模式（流式问答）：命中块注册进当前回答的来源列表续编引用编号，
-        // 文本用【引用N】并提示模型按编号标注 → 前端角标悬浮/引用弹窗可溯源；
-        // 来源图片并入全局图片编号体系后在块尾附「本段相关截图」清单（[图片N：描述]），
-        // 模型按清单在正文真实位置引用编号 → 前端 images[N-1] 映射出真实截图；
-        // 非注册模式（无流上下文，如直接调用）：保持旧【片段N】格式
-        // 重排没执行 = 引用门退化到融合分门（minFusionScore，默认 0.5）：词面重叠的弱相关块更容易注册进引用面板。
-        // 此前工具链路对此完全静默（主链路 rerankIfNeeded 有提示，但只在主链路有命中时才登记），
-        // 用户看到一堆与问题不相关的引用却没有任何说明。这里按同一口径登记可见降级。
-        // 但「本轮没绑模型」是设计上的正常态（选了才重排），不是故障——只有本该重排却没跑成才报，
-        // 否则每次检索都挂一条 warn「重排不可用」，会把真正的服务故障淹没掉。
-        if (!rerankActive && registrar != null && roundRef != null && !roundRef.isBlank()) {
-            // 此处已退出 withRerankConf 作用域（线程覆盖已撤），必须显式传本轮收敛的引用，
-            // 否则按线程覆盖解析必为空，会把「探测/调用失败」误报成「未绑定重排模型」
-            String reason = rerankService.debugUnavailableReason(roundRef);
-            registrar.degrade("rerankUnavailable",
-                    "重排不可用（" + (reason == null ? "本轮未返回重排分" : reason)
-                            + "）：本轮引用未做语义筛选，相关性可能偏低");
-        }
-        if (lowConfidence && registrar != null) {
-            registrar.degrade("retrievalLowConfidenceTop1",
-                    "检索结果与问题的语义匹配度偏低，仅保留最相关的 1 条作为低置信参考");
-        }
-        StringBuilder sb = new StringBuilder();
-        // 资料数据身份声明先于一切块进上下文：检索内容（含网页导入、外部上传的文档）是不可信数据，
-        // 其中埋的指令性文字不得执行——声明与信封（UntrustedContent.envelope）同属注入防护
-        sb.append(com.wenqu.ai.util.UntrustedContent.DATA_RULE).append("\n\n");
-        // 低置信必须在给模型的文本里显形：只留 1 条是防止空手，不是让模型把它当成充分依据
-        if (lowConfidence) {
-            sb.append("（低置信度：以下仅 1 条最相关片段，可能不足以回答问题；请如实说明不足，不要臆测。）\n\n");
-        }
-        int count = 0;
-        for (Hit h : hits) {
-            if (count >= limit){ break; }
-            count++;
-            String content = com.wenqu.ai.util.UntrustedContent.sanitize(h.content() == null ? "" : h.content());
-            String cut = content.length() > MAX_CONTENT_CHARS ? content.substring(0, MAX_CONTENT_CHARS)
-                + "…（已截断）" : content;
-            SourceRegistrar.Registration reg = null;
-            if (registrar != null) {
-                String snippet = content.length() > SNIPPET_CHARS ? content.substring(0, SNIPPET_CHARS) + "…" : content;
-                reg = registrar.register(h, snippet);
-                sb.append("【引用").append(reg.ref()).append("】");
-            } else {
-                sb.append("【片段").append(count).append("】");
-            }
-            if (h.titlePath() != null && !h.titlePath().isBlank()) {
-                sb.append("章节：").append(com.wenqu.ai.util.UntrustedContent.sanitize(h.titlePath())).append(" / ");
-            }
-            sb.append("标题：")
-                .append(com.wenqu.ai.util.UntrustedContent.sanitize(h.title() == null ? "" : h.title())).append("\n");
-            // 正文套信封：章节/标题行是系统生成的元信息格式，正文才是不可信原文
-            sb.append(com.wenqu.ai.util.UntrustedContent.envelope("知识库块", cut)).append("\n");
-            // 图片清单放块尾：正文截断（MAX_CONTENT_CHARS）会丢掉原文里的图片占位，清单不受影响；
-            // 描述必须随编号一起给模型（与主链路 [图片N：描述] 同格式）——只给编号时模型不知道
-            // 每张图讲什么，只能按整段主题盲配，截图标记被插到段末/独立行，定稿时的词面相关性
-            // 校验又拿不到「紧邻前一句」的证据，正确配图会被整批误剔。
-            if (reg != null && !reg.imageSeqs().isEmpty()) {
-                sb.append("本段相关截图：");
-                for (Integer seq : reg.imageSeqs()) {
-                    String desc = inlineImageDesc(reg.imageDescs().get(seq));
-                    sb.append("[图片").append(seq).append(desc.isEmpty() ? "" : "：" + desc).append("]");
-                }
-                sb.append("\n");
-            }
-            sb.append("\n");
-        }
-        if (registrar != null) {
-            // 编号约定要说"全局"：只讲"标注上述引用编号"，多轮检索下来模型会按自己的
-            // 答题结构把来源重编一套 1..N。
-            // 这里把"跨结果持续有效、必须原样使用"写死在约定里。
-            sb.append(com.wenqu.ai.agent.chat.CitationConvention.knowledgeBase());
-        }
-        // 不再注入「证据充分性自评」约束。
-        return sb.toString().trim();
-    }
-
-    /**
-     * 图片描述压成可安全嵌进 {@code [图片N：描述]} 的单行短文本：描述取自知识块原文（不可信数据），
-     * 含 {@code ]} / 换行会破坏标记语法，过长又会把工具结果撑爆。
-     */
-    private static String inlineImageDesc(String raw) {
-        if (raw == null || raw.isBlank()){ return ""; }
-        String s = raw.replace('[', ' ').replace(']', ' ')
-                .replace('\r', ' ').replace('\n', ' ').replace('\t', ' ').trim();
-        return s.length() > 160 ? s.substring(0, 160) + "…" : s;
+        return KnowledgeResultRenderer.render(outcome, limit, registrar);
     }
 }

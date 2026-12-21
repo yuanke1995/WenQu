@@ -47,18 +47,22 @@ public class AgentxTurnFinisher {
 
 
 
-    public void finish(ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
-                       ModelRegistryService.ModelRoute route, String modelRef, int contextWindow, String answer,
-                       AgentxTurnRecording recording, String userMessageId,
-                       boolean stopped, boolean timedOut, boolean budget, boolean stalled, boolean awaiting,
-                       long startedAtMs, long humanWaitMs, long prepMs,
-                       AgentSession session, int historyBefore, String turnId,
-                       Map<String, Object> planRecord, String recoveredNote) {
-        AgentxTurnDraft c = new AgentxTurnDraft(cmd, channel, pool, route, modelRef, contextWindow,
-            answer,
-                recording, userMessageId,
-                stopped, timedOut, budget, stalled, awaiting, startedAtMs, humanWaitMs, prepMs, session,
-                historyBefore, turnId, planRecord, recoveredNote);
+    /** 一轮收尾所需的全部输入（把二十二个参数收成一个对象）。 */
+    public record FinishSpec(ChatCommand cmd, RunChannel channel, WenquSourcePool pool,
+                             ModelRegistryService.ModelRoute route, String modelRef, int contextWindow,
+                             String answer, AgentxTurnRecording recording, String userMessageId,
+                             boolean stopped, boolean timedOut, boolean budget, boolean stalled,
+                             boolean awaiting, long startedAtMs, long humanWaitMs, long prepMs,
+                             AgentSession session, int historyBefore, String turnId,
+                             Map<String, Object> planRecord, String recoveredNote) {
+    }
+
+    public void finish(FinishSpec spec) {
+        AgentxTurnDraft c = new AgentxTurnDraft(spec.cmd(), spec.channel(), spec.pool(), spec.route(),
+                spec.modelRef(), spec.contextWindow(), spec.answer(), spec.recording(), spec.userMessageId(),
+                spec.stopped(), spec.timedOut(), spec.budget(), spec.stalled(), spec.awaiting(),
+                spec.startedAtMs(), spec.humanWaitMs(), spec.prepMs(), spec.session(), spec.historyBefore(),
+                spec.turnId(), spec.planRecord(), spec.recoveredNote());
         settleBody(c);
         runCitations(c);
         computeTokens(c);

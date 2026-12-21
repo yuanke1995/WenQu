@@ -87,7 +87,7 @@ public Map<String, Object> migrateDocGraph(String docId, String fromKbId) {
     }
     Set<String> stillReferenced = stillReferencedElsewhere(docId, entityIds);
     Map<String, String> remap = remapEntities(toKbId, entityIds, refsFromDoc, stillReferenced, out);
-    migrateTriples(docId, fromKbId, toKbId, triples, remap, out);
+    migrateTriples(new TripleMigration(docId, fromKbId, toKbId, triples, remap, out));
     return out;
 }
 
@@ -169,10 +169,19 @@ public Map<String, Object> migrateDocGraph(String docId, String fromKbId) {
         out.merge(key, 1, (a, b) -> (Integer) a + (Integer) b);
     }
 
+    private record TripleMigration(String docId, String fromKbId, String toKbId,
+                                   List<GraphTriple> triples, Map<String, String> remap,
+                                   Map<String, Object> out) {
+    }
+
     /** 三元组随迁：目标库（或本批）已有同边则删重复行，其余改挂目标库与新实体 id。 */
-    private void migrateTriples(String docId, String fromKbId, String toKbId,
-                                List<GraphTriple> triples, Map<String, String> remap,
-                                Map<String, Object> out) {
+    private void migrateTriples(TripleMigration in) {
+    String docId = in.docId();
+    String fromKbId = in.fromKbId();
+    String toKbId = in.toKbId();
+    List<GraphTriple> triples = in.triples();
+    Map<String, String> remap = in.remap();
+    Map<String, Object> out = in.out();
     // 目标库现存边键一次载入（只按迁入实体的目标 id 过滤，量有界），避免逐条 count
     Set<String> targetKeys = new HashSet<>();
     Set<String> targetSubjectIds = new HashSet<>(remap.values());

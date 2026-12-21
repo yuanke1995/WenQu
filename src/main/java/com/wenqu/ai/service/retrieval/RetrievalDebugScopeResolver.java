@@ -69,8 +69,8 @@ public class RetrievalDebugScopeResolver {
     /** 给 sessionId 就按最近 3 轮历史真实跑一次改写，并把 rewrite 诊断回填响应 Map。 */
     private RewriteState applyRewrite(RetrievalDebugRequest req, Map<String, Object> result) {
         List<Map<String, Object>> history = sessionService.getRecentHistory(req.sessionId(), 3);
-        var rewrite = queryRewriter.rewrite(req.modelRef(), req.question(), req.question(), history,
-                RequestUser.uid(), req.sessionId());
+        var rewrite = queryRewriter.rewrite(new FollowUpQueryRewriter.RewriteRequest(req.modelRef(),
+                req.question(), req.question(), history, RequestUser.uid(), req.sessionId()));
         Map<String, Object> rw = new LinkedHashMap<>();
         rw.put("applied", rewrite.applied());
         rw.put("original", req.question());

@@ -47,19 +47,11 @@ public class AuditController {
                     + "接收方能判断这份材料是否完整可信")
     @Permission("audit:read")
     @GetMapping("/export")
-    public void export(@RequestParam(value = "days", defaultValue = "30") int days,
-                       @RequestParam(value = "actor", required = false) String actor,
-                       @RequestParam(value = "action", required = false) String action,
-                       @RequestParam(value = "keyword", required = false) String keyword,
-                       @RequestParam(value = "tenant", required = false) String tenant,
+    public void export(AuditQuery query,
+                       @RequestParam(value = "days", defaultValue = "30") int days,
                        HttpServletRequest request,
                        HttpServletResponse response) throws IOException {
-        AuditQuery query = new AuditQuery();
         query.setDays(days);
-        query.setActor(actor);
-        query.setAction(action);
-        query.setKeyword(keyword);
-        query.setTenant(tenant);
         webService.export(query, request, response);
     }
 

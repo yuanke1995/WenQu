@@ -40,15 +40,20 @@ public class BrowserSnapshotStore {
     private final ChatRunRuntime chatRunRuntime;
     private final Map<String, Deque<Map<String, Object>>> bySession = new ConcurrentHashMap<>();
 
+    /** 一次快照的载荷（会话、地址、标题、正文与运行时）。 */
+    public record Snapshot(String uid, String sessionId, String url, String title, String text, String runtime) {
+    }
+
     /** 记一条快照并推送给本轮 SSE（推送失败只记 debug，不影响工具结果）。 */
-    public void record(String uid, String sessionId, String url, String title, String text, String runtime) {
+    public void record(Snapshot snapshot) {
+        String sessionId = snapshot.sessionId();
         if (sessionId == null || sessionId.isBlank()){ return; }
         Map<String, Object> snap = new java.util.LinkedHashMap<>();
         snap.put("sessionId", sessionId);
-        snap.put("url", url == null ? "" : url);
-        snap.put("title", title == null ? "" : title);
-        snap.put("text", text == null ? "" : text);
-        snap.put("runtime", runtime == null ? "" : runtime);
+        snap.put("url", snapshot.url() == null ? "" : snapshot.url());
+        snap.put("title", snapshot.title() == null ? "" : snapshot.title());
+        snap.put("text", snapshot.text() == null ? "" : snapshot.text());
+        snap.put("runtime", snapshot.runtime() == null ? "" : snapshot.runtime());
         snap.put("ts", System.currentTimeMillis());
         Deque<Map<String, Object>> q = bySession.computeIfAbsent(sessionId, k -> new ArrayDeque<>());
         synchronized (q) {
@@ -60,7 +65,7 @@ public class BrowserSnapshotStore {
             try {
                 chatRunRuntime.sendSseEvent(new ChatRunRuntime.SseEvent(handle.emitter(),
                         RunEventType.BROWSER_SNAPSHOT.sseName(), JSON.toJSONString(snap),
-                        sessionId, uid, handle.turnId(), false));
+                        sessionId, snapshot.uid(), handle.turnId(), false));
             } catch (Exception e) {
                 log.debug("[BROWSER_SNAPSHOT] 推送失败（忽略） sid={}: {}", sessionId, e.toString());
             }

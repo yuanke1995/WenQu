@@ -6,10 +6,8 @@ import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import lombok.RequiredArgsConstructor;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Function;
 
 /**
@@ -37,7 +35,6 @@ public class AgentxContinuationPrep {
     private final Function<ChatCommand, ChatService.TurnModel> modelResolver;
     /** 工作区解析（引擎侧能力，注入成函数以减少本类引用的类型数） */
     private final Function<ChatCommand, EffectiveWorkspace> workspaceResolver;
-    private final SubAgentConsultService consultService;
 
     /** 开跑前问清楚的前提：本轮身份、档位、路由、引用池与槽位。 */
     public record Prepared(ChatCommand cmd, String ref, RunChannel channel, WenquSourcePool pool,
@@ -46,8 +43,18 @@ public class AgentxContinuationPrep {
                            boolean sandboxWanted, EffectiveWorkspace ew) {
     }
 
-    public Prepared prepare(String sessionId, String userId, String turnId, String guestUid,
-                            boolean planFirst, String agentOverride) {
+    /** 续跑轮的开跑入参：会话归属、轮号、是否恢复、游客身份、计划开关与智能体覆盖。 */
+    public record Request(String sessionId, String userId, String turnId, boolean recover,
+                          String guestUid, boolean planFirst, String agentOverride) {
+    }
+
+    public Prepared prepare(Request req) {
+        String sessionId = req.sessionId();
+        String userId = req.userId();
+        String turnId = req.turnId();
+        String guestUid = req.guestUid();
+        boolean planFirst = req.planFirst();
+        String agentOverride = req.agentOverride();
         if (sessionId == null || sessionId.isBlank()){ return null; }
         ChatCommand cmd = resumeCommand.build(sessionId, userId, guestUid, planFirst, agentOverride);
         ChatService.TurnModel turn = modelResolver.apply(cmd);
@@ -58,8 +65,7 @@ public class AgentxContinuationPrep {
         RunChannel channel = resumeCommand.channel(sessionId);
         ExecutionPolicy policy = tools.policyFor(cmd);
         WenquSourcePool pool = tools.newPool(cmd, channel.emitter());
-        WenquAgentxTools.TurnHooks hooks = tools.newHooks(cmd, ref, () -> turnId,
-                new ConcurrentLinkedQueue<>(), consultService.newLedger());
+        WenquAgentxTools.TurnHooks hooks = tools.newHooks(cmd, ref, () -> turnId);
         AgentBinding binding = agentBinding.build(cmd, policy, ref);
         boolean sandboxWanted = sandboxIntent.wants(cmd, policy);
         AgentxTurnSlot slot = sessions.turnSlot(cmd);

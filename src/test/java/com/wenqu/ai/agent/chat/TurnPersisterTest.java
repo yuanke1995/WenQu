@@ -10,8 +10,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -50,8 +48,8 @@ class TurnPersisterTest {
         assertThat(w.getTurnId()).isEqualTo("t1");
         assertThat(w.getVariantGroup()).isEqualTo("g1");
         assertThat(w.getImages()).containsExactly("img");
-        verify(qaLog).logAsync(eq("s1"), eq("问题"), eq("正文"), eq(List.of("d1")),
-                eq(true), eq(true), eq(1234L), eq(true), eq("mid-1"), eq("a1"), eq(List.of("kb1")));
+        verify(qaLog).logAsync(eq(new QaLogService.LogEntry("s1", "问题", "正文", List.of("d1"),
+                true, true, 1234L, true, "mid-1", "a1", List.of("kb1"))));
     }
 
     @Test
@@ -59,15 +57,13 @@ class TurnPersisterTest {
         when(sessions.appendMessage(any())).thenReturn("mid-2");
         persister.persist(base().persist(true).realAnswer(false).build());
         verify(sessions).appendMessage(any());
-        verify(qaLog, never()).logAsync(any(), any(), any(), any(), anyBoolean(), anyBoolean(),
-                anyLong(), anyBoolean(), any(), any(), any());
+        verify(qaLog, never()).logAsync(any());
     }
 
     @Test
     void skipsBothWhenNotPersisting() {
         assertThat(persister.persist(base().persist(false).realAnswer(true).build())).isNull();
         verify(sessions, never()).appendMessage(any());
-        verify(qaLog, never()).logAsync(any(), any(), any(), any(), anyBoolean(), anyBoolean(),
-                anyLong(), anyBoolean(), any(), any(), any());
+        verify(qaLog, never()).logAsync(any());
     }
 }

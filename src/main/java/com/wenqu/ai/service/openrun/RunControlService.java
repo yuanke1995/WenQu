@@ -79,6 +79,28 @@ public class RunControlService {
         String tool = card.getToolName() == null ? "" : card.getToolName();
         boolean plan = "planApproval".equals(tool);
         boolean ask = "askUser".equals(tool);
+        validateDecision(decision, plan, ask);
+
+        boolean ok = resolveDecision(b, approvalId, decision, uid, new DecisionKind(plan, ask));
+        if (!ok) {
+            throwNotResolved(approvalId, uid);
+        }
+        String kind = kindOf(plan, ask);
+        log.info("[OPEN-RUN] 审批 run={} card={} kind={} decision={}", runId, approvalId,
+                kind, decision);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("runId", runId);
+        out.put("approvalId", approvalId);
+        out.put("kind", kind);
+        out.put("decision", decision);
+        out.put("accepted", true);
+        if (!ask && !plan && "approve".equals(decision) && "session".equals(str(b.get("scope")))) {
+            out.put("autoResolved", frameworkSessions.resolveSiblingsAfterSessionGrant(approvalId));
+        }
+        return out;
+    }
+
+    private static void validateDecision(String decision, boolean plan, boolean ask) {
         if (ask && !Set.of("answer", "ignore").contains(decision)) {
             throw new BizException(400, "提问卡只支持 decision=answer（带 answers[]）或 ignore");
         }
@@ -88,62 +110,72 @@ public class RunControlService {
         if (!plan && !ask && !Set.of("approve", "reject").contains(decision)) {
             throw new BizException(400, "工具审批卡只支持 approve / reject");
         }
+    }
 
-        boolean ok;
-        if (ask) {
-            List<String> answers = com.wenqu.ai.agent.hitl.AskAnswerText.answersFromBody(b);
-            if ("ignore".equals(decision)) {
-                ok = hitl.resolveAskIgnore(approvalId, uid);
-            } else {
-                // 与 ChatHitlController.answerAgentAsk 同口径：框架先收，旧通道回退，CONTINUED 卡收尾
-                ok = frameworkRespond(() -> frameworkSessions.respondAsk(approvalId,
-                        com.wenqu.ai.agent.hitl.AskAnswerText.toModelText(answers)),
-                        "ask", approvalId)
-                        || hitl.resolveAsk(approvalId, answers, uid)
-                        || hitl.closeContinuedAsk(approvalId, uid, answers);
-            }
-        } else if (plan) {
-            boolean approved = "approve".equals(decision);
-            boolean revise = "revise".equals(decision);
-            boolean supersede = "supersede".equals(decision);
-            String planText = str(b.get("plan"));
-            String supersedeReason = planText.isBlank() ? "用户带着意见继续对话，本版计划作废" : planText;
-            String reason = revise ? planText
-                    : (supersede ? supersedeReason : (approved ? null : "用户拒绝了这版计划"));
-            String outcome = approved ? "approve"
-                    : (supersede ? "supersede" : (revise ? "revise" : "reject"));
-            ok = frameworkRespond(() -> frameworkSessions.respondPlanApproval(approvalId, approved, reason, outcome),
-                    "plan", approvalId)
-                    || hitl.resolvePlanApproval(new HitlDecisionService.PlanDecisionInput(
-                            approvalId, approved, planText, revise, supersede, uid));
-        } else {
-            boolean approved = "approve".equals(decision);
-            String reason = str(b.get("reason"));
-            String scope = str(b.get("scope"));
-            ok = frameworkRespond(() -> frameworkSessions.respond(approvalId, approved,
-                    approved ? null : reason, scope), "approval", approvalId)
-                    || hitl.resolveApproval(approvalId, approved, uid);
+    /** 审批卡类型标记（计划卡 / 提问卡）。 */
+    private record DecisionKind(boolean plan, boolean ask) {
+    }
+
+    private boolean resolveDecision(Map<String, Object> b, String approvalId, String decision,
+                                    String uid, DecisionKind kind) {
+        if (kind.ask()) {
+            return resolveAsk(b, approvalId, decision, uid);
         }
-        if (!ok) {
-            // 行仍 PENDING 说明只是这次没投递进去（上一步还在执行），别报「已失效」让用户以为白点了
-            ToolApproval again = hitl.getApproval(approvalId, uid);
-            if (again != null && "PENDING".equals(again.getStatus())) {
-                throw new BizException(409, "这一步还在执行上一步，卡片仍有效，请稍后重试");
-            }
-            throw new BizException(409, "审批卡已处理或已失效（可能已超时）");
+        if (kind.plan()) {
+            return resolvePlan(b, approvalId, decision, uid);
         }
-        log.info("[OPEN-RUN] 审批 run={} card={} kind={} decision={}", runId, approvalId,
-                plan ? "plan_approval" : (ask ? "ask_user" : "tool_approval"), decision);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", runId);
-        out.put("approvalId", approvalId);
-        out.put("kind", plan ? "plan_approval" : (ask ? "ask_user" : "tool_approval"));
-        out.put("decision", decision);
-        out.put("accepted", true);
-        if (!ask && !plan && "approve".equals(decision) && "session".equals(str(b.get("scope")))) {
-            out.put("autoResolved", frameworkSessions.resolveSiblingsAfterSessionGrant(approvalId));
+        return resolveTool(b, approvalId, decision, uid);
+    }
+
+    private boolean resolveAsk(Map<String, Object> b, String approvalId, String decision, String uid) {
+        List<String> answers = com.wenqu.ai.agent.hitl.AskAnswerText.answersFromBody(b);
+        if ("ignore".equals(decision)) {
+            return hitl.resolveAskIgnore(approvalId, uid);
         }
-        return out;
+        // 与 ChatHitlController.answerAgentAsk 同口径：框架先收，旧通道回退，CONTINUED 卡收尾
+        return frameworkRespond(() -> frameworkSessions.respondAsk(approvalId,
+                com.wenqu.ai.agent.hitl.AskAnswerText.toModelText(answers)),
+                "ask", approvalId)
+                || hitl.resolveAsk(approvalId, answers, uid)
+                || hitl.closeContinuedAsk(approvalId, uid, answers);
+    }
+
+    private boolean resolvePlan(Map<String, Object> b, String approvalId, String decision, String uid) {
+        boolean approved = "approve".equals(decision);
+        boolean revise = "revise".equals(decision);
+        boolean supersede = "supersede".equals(decision);
+        String planText = str(b.get("plan"));
+        String supersedeReason = planText.isBlank() ? "用户带着意见继续对话，本版计划作废" : planText;
+        String reason = revise ? planText
+                : (supersede ? supersedeReason : (approved ? null : "用户拒绝了这版计划"));
+        String outcome = approved ? "approve"
+                : (supersede ? "supersede" : (revise ? "revise" : "reject"));
+        return frameworkRespond(() -> frameworkSessions.respondPlanApproval(approvalId, approved, reason, outcome),
+                "plan", approvalId)
+                || hitl.resolvePlanApproval(new HitlDecisionService.PlanDecisionInput(
+                        approvalId, approved, planText, revise, supersede, uid));
+    }
+
+    private boolean resolveTool(Map<String, Object> b, String approvalId, String decision, String uid) {
+        boolean approved = "approve".equals(decision);
+        String reason = str(b.get("reason"));
+        String scope = str(b.get("scope"));
+        return frameworkRespond(() -> frameworkSessions.respond(approvalId, approved,
+                approved ? null : reason, scope), "approval", approvalId)
+                || hitl.resolveApproval(approvalId, approved, uid);
+    }
+
+    private void throwNotResolved(String approvalId, String uid) {
+        // 行仍 PENDING 说明只是这次没投递进去（上一步还在执行），别报「已失效」让用户以为白点了
+        ToolApproval again = hitl.getApproval(approvalId, uid);
+        if (again != null && "PENDING".equals(again.getStatus())) {
+            throw new BizException(409, "这一步还在执行上一步，卡片仍有效，请稍后重试");
+        }
+        throw new BizException(409, "审批卡已处理或已失效（可能已超时）");
+    }
+
+    private static String kindOf(boolean plan, boolean ask) {
+        return plan ? "plan_approval" : (ask ? "ask_user" : "tool_approval");
     }
 
     /**

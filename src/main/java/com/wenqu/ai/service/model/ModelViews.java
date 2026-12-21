@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 供应商/模型的前端行视图（从 {@link ModelRegistryService} 抽出的纯拼装）。
@@ -30,7 +31,16 @@ import java.util.Map;
  */
 final class ModelViews {
 
+    /** 视觉模型名里的 vl 词元（前后非小写字母界定，如 qwen2-vl-72b / 4vl? 避免误伤普通词） */
+    private static final Pattern VL_TOKEN = Pattern.compile(".*(^|[^a-z])vl([^a-z]|$).*");
+
     private ModelViews() {}
+
+    /** 模型名是否带有视觉词元（vision/llava/internvl/qvq/vl）。 */
+    static boolean isVisionName(String m) {
+        return m.contains("vision") || m.contains("llava") || m.contains("internvl") || m.contains("qvq")
+                || VL_TOKEN.matcher(m).find();
+    }
 
     /** 供应商列表行（管理界面；每行带 manageable 与额度/核验状态）。 */
     static ProviderRowVo providerRow(Provider p, String role, ProviderViewDeps deps) {

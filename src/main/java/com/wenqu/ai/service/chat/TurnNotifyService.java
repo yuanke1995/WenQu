@@ -140,18 +140,20 @@ public class TurnNotifyService {
         String turn = s.turnId() == null ? "" : s.turnId();
         String dedup = turn.isBlank() ? null : "turn:" + turn;
         if (s.early()) {
-            notifications.create(s.uid(), Notification.TYPE_CHAT_TURN_FAILED,
+            notifications.create(new NotificationService.NotifyCmd(s.uid(),
+                    Notification.TYPE_CHAT_TURN_FAILED,
                     s.hasBody() ? "这一轮提前停了" : "这一轮没跑成",
                     describe(title) + " · " + clip(s.text()),
-                    REF_SESSION, s.sessionId(), dedup, turn);
+                    REF_SESSION, s.sessionId(), dedup, turn));
             return;
         }
         if (s.machineMs() < turnMinMs()){ return; }
-        notifications.create(s.uid(), Notification.TYPE_CHAT_TURN_DONE,
+        notifications.create(new NotificationService.NotifyCmd(s.uid(),
+                Notification.TYPE_CHAT_TURN_DONE,
                 "这一轮跑完了",
                 describe(title) + " · 用时 " + durationMs(s.machineMs())
                         + (s.steps() > 0 ? " · 走了 " + s.steps() + " 步" : ""),
-                REF_SESSION, s.sessionId(), dedup, turn);
+                REF_SESSION, s.sessionId(), dedup, turn));
     }
 
     // ==================== 人在回路待决 ====================
@@ -163,11 +165,12 @@ public class TurnNotifyService {
         String uid = pendingUid(cmd);
         if (uid == null){ return; }
         String sessionId = cmd.getSessionId();
-        submit("提问待决通知", () -> notifications.create(uid, Notification.TYPE_TOOL_ASK,
+        submit("提问待决通知", () -> notifications.create(new NotificationService.NotifyCmd(
+                uid, Notification.TYPE_TOOL_ASK,
                 "智能体在等你回答",
                 describe(sessionService.titleOf(sessionId))
                         + (askText == null || askText.isBlank() ? "" : " · " + clip(askText)),
-                REF_SESSION, sessionId, "ask:" + askId, askId));
+                REF_SESSION, sessionId, "ask:" + askId, askId)));
     }
 
     /** 工具审批卡挂起。{@code label} 必须走与工具卡同源的展示名，不许印裸工具名。 */
@@ -185,11 +188,12 @@ public class TurnNotifyService {
         }
         final String sessionId = sid;
         final String uid = resolvedUid;
-        submit("审批待决通知", () -> notifications.create(uid, Notification.TYPE_TOOL_APPROVAL,
+        submit("审批待决通知", () -> notifications.create(new NotificationService.NotifyCmd(
+                uid, Notification.TYPE_TOOL_APPROVAL,
                 "有一个操作等你批准",
                 describe(sessionService.titleOf(sessionId))
                         + (label == null || label.isBlank() ? "" : " · " + clip(label)),
-                REF_SESSION, sessionId, "approval:" + approvalId, approvalId));
+                REF_SESSION, sessionId, "approval:" + approvalId, approvalId)));
     }
 
     /** 计划确认卡挂起：确认后这一轮才动手，不确认会超时并停止本轮。 */
@@ -198,10 +202,11 @@ public class TurnNotifyService {
         String uid = pendingUid(cmd);
         if (uid == null){ return; }
         String sessionId = cmd.getSessionId();
-        submit("计划待确认通知", () -> notifications.create(uid, Notification.TYPE_PLAN_APPROVAL,
+        submit("计划待确认通知", () -> notifications.create(new NotificationService.NotifyCmd(
+                uid, Notification.TYPE_PLAN_APPROVAL,
                 "有一份计划等你确认",
                 describe(sessionService.titleOf(sessionId)) + " · 确认后才开始执行",
-                REF_SESSION, sessionId, "plan:" + planApprovalId, planApprovalId));
+                REF_SESSION, sessionId, "plan:" + planApprovalId, planApprovalId)));
     }
 
     // ==================== 目标终态 ====================
@@ -231,7 +236,7 @@ public class TurnNotifyService {
             String content = (objective.isBlank()
                     ? describe(sessionService.titleOf(sessionId)) : objective) + " · " + meta
                     + (!achieved && !why.isBlank() ? " · " + why : "");
-            notifications.create(uid,
+            notifications.create(new NotificationService.NotifyCmd(uid,
                     achieved ? Notification.TYPE_GOAL_ACHIEVED : Notification.TYPE_GOAL_FAILED,
                     achieved ? "目标完成了" : "目标停住了",
                     content, REF_SESSION, sessionId,
@@ -239,7 +244,7 @@ public class TurnNotifyService {
                     // 不该刷屏），不同档是两个结论，不许并成一条
                     goalId + ":" + (achieved ? "achieved"
                             : (endReason == null || endReason.isBlank() ? "stopped" : endReason)),
-                    lastTurnId);
+                    lastTurnId));
         });
     }
 

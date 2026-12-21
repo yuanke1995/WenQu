@@ -50,92 +50,135 @@ public class ConfigSchemaService {
     private final Map<String, String> help;
 
     public ConfigSchemaService() {
-        JSONObject root;
+        JSONObject root = loadRoot();
+        this.panels = parsePanels(root);
+        this.tips = parseStringTable(root, "tips");
+        Map<String, String> h = parseStringTable(root, "editable");
+        this.help = Map.copyOf(h);
+        ParsedFields parsed = parseFields(root, this.tips, this.help);
+        this.rawFields = parsed.raws();
+        this.fields = parsed.fields();
+        this.byKey.putAll(parsed.byKey());
+        // 「默认开」的开关清单（type=switch 且 def=true）：供 ConfigService 启动自检比对。
+        // 从原始字段定义取而非 Field 记录——def 是表单默认值属性，没有进 Field。
+        this.defaultOnSwitches = parseDefaultOnSwitches(this.rawFields);
+        log.info("[Config] 配置字段定义已加载：{} 面板 / {} 字段（可编辑 {} 项，默认开的开关 {} 个）",
+                panels.size(), fields.size(), byKey.size(), defaultOnSwitches.size());
+    }
+
+    private static JSONObject loadRoot() {
         try (InputStream in = new ClassPathResource("config-schema.json").getInputStream()) {
-            root = JSON.parseObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return JSON.parseObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (Exception e) {
             // 定义文件随应用分发：缺失/损坏就是部署错误。此处**不做降级**——静默成"零字段"会让
             // 设置页空白、且所有保存被当成"未知配置项"拒绝，比启动即失败更难排查
             throw new IllegalStateException("配置字段定义 config-schema.json 加载失败: " + e.getMessage(), e);
         }
+    }
 
-        this.panels = parsePanels(root);
-        this.tips = parseStringTable(root, "tips");
-        Map<String, String> h = parseStringTable(root, "editable");
-        this.help = Map.copyOf(h);
-
+    private static ParsedFields parseFields(JSONObject root, Map<String, String> tips,
+                                            Map<String, String> help) {
         List<JSONObject> raws = new ArrayList<>();
         List<Field> fs = new ArrayList<>();
+        Map<String, Field> byKey = new LinkedHashMap<>();
         JSONArray fa = root.getJSONArray("fields");
         if (fa != null) {
             for (Object o : fa) {
                 JSONObject j = (JSONObject) o;
                 raws.add(j);
-                String key = j.getString("backendKey");
-                if (key == null || key.isBlank()) {
-                    throw new IllegalStateException("config-schema.json 字段缺少 backendKey: " + j);
-                }
-                List<String> opts = new ArrayList<>();
-                JSONArray oa = j.getJSONArray("options");
-                if (oa != null) {
-                    for (Object oo : oa) {
-                        Object v = (oo instanceof JSONObject jo) ? jo.get("value") : oo;
-                        if (v != null){ opts.add(String.valueOf(v)); }
-                    }
-                }
-                // 声明了 tips 就必须在 tips 表里有文案：否则前端按 tips 键查不到 ⇒ 问号图标静默不渲染
-                // （配置项"没有 tip"最难自查——定义为空即失败，不让它悄悄少一个提示）
-                String tipsKey = j.getString("tips");
-                if (tipsKey != null && !tipsKey.isBlank() && !this.tips.containsKey(tipsKey)) {
-                    throw new IllegalStateException("config-schema.json 字段 " + key
-                        + " 的 tips 键不存在于 tips 表: " + tipsKey);
-                }
-                Field f = new Field(key, j.getString("panel"), j.getString("label"), j.getString("type"),
-                        dbl(j, "min"), dbl(j, "max"), dbl(j, "step"), dbl(j, "factor"),
-                        j.getIntValue("tier", 2), List.copyOf(opts), h.get(key),
-                        j.getBooleanValue("personal", false),
-                        j.getBooleanValue("personalOnly", false), j.getString("modelType"));
+                String key = requireBackendKey(j);
+                List<String> opts = parseOptions(j);
+                validateTipsKey(j, key, tips);
+                Field f = toField(j, key, opts, help);
                 if (byKey.put(key, f) != null) {
                     throw new IllegalStateException("config-schema.json 字段 backendKey 重复: " + key);
                 }
-                // group + 短键(submitKey||key) 必须拼回 backendKey：设置页读写是两段式
-                // （ConfigService.update 用 group 前缀拼全键查白名单、snapshot 按首点拆组回显），
-                // 拼不齐时该字段的保存会被 isEditable 静默丢弃——界面提示「已保存」但值没变、
-                // 后端不报错、日志无痕（parse.queue.* 曾因此写成 parse.queueScanIntervalMs，暂停开关点了没反应）
-                String shortKey = j.getString("submitKey");
-                if (shortKey == null || shortKey.isBlank()){ shortKey = j.getString("key"); }
-                String group = j.getString("group");
-                if (group != null && !group.isBlank() && shortKey != null && !shortKey.isBlank()
-                        && !(group + "." + shortKey).equals(key)) {
-                    throw new IllegalStateException("config-schema.json 字段 " + key
-                            + " 的 group + 短键拼接不等于 backendKey（实际拼出 " + group + "." + shortKey + "）");
-                }
-                // group 还必须正好是 backendKey 首点前的那一段：snapshot() 回显时按**首个**点拆组，
-                // 拼出的是 group="chat" / 短键="goalMode.enabled"。写成 group="chat.goalMode" + key="enabled"
-                // 上面那条拼接照样成立（保存能落库），但回显查的是 data["chat.goalMode"]["enabled"]——
-                // 取不到值，开关一律显示成关、数字显示成 schema 默认，改完保存「生效了却看不到」。
-                int firstDot = key.indexOf('.');
-                if (group != null && !group.isBlank() && firstDot > 0 && !key.substring(0, firstDot).equals(group)) {
-                    throw new IllegalStateException("config-schema.json 字段 " + key
-                            + " 的 group 必须是 backendKey 首点前的那一段（应为 " + key.substring(0, firstDot)
-                            + "，实际 " + group + "）：设置页回显按首点拆组，深一层的 group 永远读不到值");
-                }
+                validateSubmitKey(j, key);
+                validateGroupPrefix(j, key);
                 fs.add(f);
             }
         }
-        this.rawFields = List.copyOf(raws);
-        this.fields = List.copyOf(fs);
-        // 「默认开」的开关清单（type=switch 且 def=true）：供 ConfigService 启动自检比对。
-        // 从原始字段定义取而非 Field 记录——def 是表单默认值属性，没有进 Field。
+        return new ParsedFields(List.copyOf(raws), List.copyOf(fs), byKey);
+    }
+
+    private static String requireBackendKey(JSONObject j) {
+        String key = j.getString("backendKey");
+        if (key == null || key.isBlank()) {
+            throw new IllegalStateException("config-schema.json 字段缺少 backendKey: " + j);
+        }
+        return key;
+    }
+
+    private static List<String> parseOptions(JSONObject j) {
+        List<String> opts = new ArrayList<>();
+        JSONArray oa = j.getJSONArray("options");
+        if (oa != null) {
+            for (Object oo : oa) {
+                Object v = (oo instanceof JSONObject jo) ? jo.get("value") : oo;
+                if (v != null){ opts.add(String.valueOf(v)); }
+            }
+        }
+        return opts;
+    }
+
+    private static void validateTipsKey(JSONObject j, String key, Map<String, String> tips) {
+        // 声明了 tips 就必须在 tips 表里有文案：否则前端按 tips 键查不到 ⇒ 问号图标静默不渲染
+        // （配置项"没有 tip"最难自查——定义为空即失败，不让它悄悄少一个提示）
+        String tipsKey = j.getString("tips");
+        if (tipsKey != null && !tipsKey.isBlank() && !tips.containsKey(tipsKey)) {
+            throw new IllegalStateException("config-schema.json 字段 " + key
+                + " 的 tips 键不存在于 tips 表: " + tipsKey);
+        }
+    }
+
+    private static Field toField(JSONObject j, String key, List<String> opts, Map<String, String> help) {
+        return new Field(key, j.getString("panel"), j.getString("label"), j.getString("type"),
+                dbl(j, "min"), dbl(j, "max"), dbl(j, "step"), dbl(j, "factor"),
+                j.getIntValue("tier", 2), List.copyOf(opts), help.get(key),
+                j.getBooleanValue("personal", false),
+                j.getBooleanValue("personalOnly", false), j.getString("modelType"));
+    }
+
+    private static void validateSubmitKey(JSONObject j, String key) {
+        // group + 短键(submitKey||key) 必须拼回 backendKey：设置页读写是两段式
+        // （ConfigService.update 用 group 前缀拼全键查白名单、snapshot 按首点拆组回显），
+        // 拼不齐时该字段的保存会被 isEditable 静默丢弃——界面提示「已保存」但值没变、
+        // 后端不报错、日志无痕（parse.queue.* 曾因此写成 parse.queueScanIntervalMs，暂停开关点了没反应）
+        String shortKey = j.getString("submitKey");
+        if (shortKey == null || shortKey.isBlank()){ shortKey = j.getString("key"); }
+        String group = j.getString("group");
+        if (group != null && !group.isBlank() && shortKey != null && !shortKey.isBlank()
+                && !(group + "." + shortKey).equals(key)) {
+            throw new IllegalStateException("config-schema.json 字段 " + key
+                    + " 的 group + 短键拼接不等于 backendKey（实际拼出 " + group + "." + shortKey + "）");
+        }
+    }
+
+    private static void validateGroupPrefix(JSONObject j, String key) {
+        // group 还必须正好是 backendKey 首点前的那一段：snapshot() 回显时按**首个**点拆组，
+        // 拼出的是 group="chat" / 短键="goalMode.enabled"。写成 group="chat.goalMode" + key="enabled"
+        // 上面那条拼接照样成立（保存能落库），但回显查的是 data["chat.goalMode"]["enabled"]——
+        // 取不到值，开关一律显示成关、数字显示成 schema 默认，改完保存「生效了却看不到」。
+        String group = j.getString("group");
+        int firstDot = key.indexOf('.');
+        if (group != null && !group.isBlank() && firstDot > 0 && !key.substring(0, firstDot).equals(group)) {
+            throw new IllegalStateException("config-schema.json 字段 " + key
+                    + " 的 group 必须是 backendKey 首点前的那一段（应为 " + key.substring(0, firstDot)
+                    + "，实际 " + group + "）：设置页回显按首点拆组，深一层的 group 永远读不到值");
+        }
+    }
+
+    private static List<String> parseDefaultOnSwitches(List<JSONObject> raws) {
         List<String> ons = new ArrayList<>();
         for (JSONObject j : raws) {
             if ("switch".equals(j.getString("type")) && Boolean.TRUE.equals(j.getBoolean("def"))) {
                 ons.add(j.getString("backendKey"));
             }
         }
-        this.defaultOnSwitches = List.copyOf(ons);
-        log.info("[Config] 配置字段定义已加载：{} 面板 / {} 字段（可编辑 {} 项，默认开的开关 {} 个）",
-                panels.size(), fields.size(), byKey.size(), ons.size());
+        return List.copyOf(ons);
+    }
+
+    private record ParsedFields(List<JSONObject> raws, List<Field> fields, Map<String, Field> byKey) {
     }
 
     /** panels 数组 → 不可变列表；缺失按空处理。 */
@@ -432,34 +475,49 @@ public class ConfigSchemaService {
         String type = f.type() == null ? "" : f.type();
         switch (type) {
             case "switch" -> {
-                if (!"true".equalsIgnoreCase(v) && !"false".equalsIgnoreCase(v)) {
-                    return key + " 仅允许 true / false";
-                }
+                return validateSwitch(key, v);
             }
             case "select" -> {
-                if (!f.options().contains(v)) {
-                    return key + " 仅允许 " + String.join(" / ", f.options());
-                }
+                return validateSelect(f, key, v);
             }
             case "number" -> {
-                double n;
-                try {
-                    n = Double.parseDouble(v);
-                } catch (NumberFormatException e) {
-                    return key + " 必须是数字";
-                }
-                if (isIntStep(f.step()) && n != Math.floor(n)) {
-                    return key + " 必须是整数";
-                }
-                // factor：表单值 × factor = 落库值（如上传上限表单用 MB、落库存字节）⇒ 范围按表单单位提示
-                double factor = f.factor() == null || f.factor() == 0 ? 1 : f.factor();
-                if (f.min() != null && n < f.min() * factor){ return key + " 需 ≥ " + num(f.min()); }
-                if (f.max() != null && n > f.max() * factor){ return key + " 需 ≤ " + num(f.max()); }
+                return validateNumber(f, key, v);
             }
             default -> {
                 // text / textarea / password：无通用约束（敏感项另走掩码保护与加密）
             }
         }
+        return null;
+    }
+
+    private static String validateSwitch(String key, String v) {
+        if (!"true".equalsIgnoreCase(v) && !"false".equalsIgnoreCase(v)) {
+            return key + " 仅允许 true / false";
+        }
+        return null;
+    }
+
+    private static String validateSelect(Field f, String key, String v) {
+        if (!f.options().contains(v)) {
+            return key + " 仅允许 " + String.join(" / ", f.options());
+        }
+        return null;
+    }
+
+    private static String validateNumber(Field f, String key, String v) {
+        double n;
+        try {
+            n = Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return key + " 必须是数字";
+        }
+        if (isIntStep(f.step()) && n != Math.floor(n)) {
+            return key + " 必须是整数";
+        }
+        // factor：表单值 × factor = 落库值（如上传上限表单用 MB、落库存字节）⇒ 范围按表单单位提示
+        double factor = f.factor() == null || f.factor() == 0 ? 1 : f.factor();
+        if (f.min() != null && n < f.min() * factor){ return key + " 需 ≥ " + num(f.min()); }
+        if (f.max() != null && n > f.max() * factor){ return key + " 需 ≤ " + num(f.max()); }
         return null;
     }
 

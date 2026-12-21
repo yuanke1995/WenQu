@@ -96,7 +96,7 @@ class ProjectItemControllerTest {
     @Test
     @DisplayName("PUT 勾掉事项：状态透传")
     void updatesItemStatus() throws Exception {
-        when(itemService.update("u1", "p1", "i1", null, null, "done", null))
+        when(itemService.update("u1", "p1", "i1", new ProjectItemService.UpdateCmd(null, null, "done", null)))
                 .thenReturn(item("i1", "done"));
         mvc.perform(put("/api/ai/project/p1/items/i1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"done\"}"))

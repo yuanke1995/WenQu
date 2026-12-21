@@ -211,7 +211,7 @@ public class SubAgentConsultService {
             log.info("[CONSULT] 本轮咨询助手数已达上限 {}，拒绝对 {} 的咨询", cap, a.getName());
             return "本轮最多咨询 " + cap + " 位助手，额度已用完。请基于已拿到的资料作答。";
         }
-        return runAndRender(req, ledger, ctx, a, id, question);
+        return runAndRender(new ConsultCall(req, ledger, ctx, a, id, question));
     }
 
     /** 请求必填项校验；全部通过返回 null，否则返回给模型的错误文本。 */
@@ -253,8 +253,22 @@ public class SubAgentConsultService {
         return new Resolution(a, null);
     }
 
+    /** 一次咨询执行的输入包：请求、台账、父轮上下文与已解析的目标助手。 */
+    private record ConsultCall(ConsultReq req, Ledger ledger, Ctx ctx, Agent a, String id, String question) {
+    }
+
+    /** 分支未产出可用结论时的收尾输入。 */
+    private record FailedOutcome(Agent a, String id, String question, BranchReport report, long ms) {
+    }
+
     /** 跑分支并落账、生成回报文本。 */
-    private String runAndRender(ConsultReq req, Ledger ledger, Ctx ctx, Agent a, String id, String question) {
+    private String runAndRender(ConsultCall call) {
+        ConsultReq req = call.req();
+        Ledger ledger = call.ledger();
+        Ctx ctx = call.ctx();
+        Agent a = call.a();
+        String id = call.id();
+        String question = call.question();
         long timeoutMs = Math.max(5_000, (long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS);
         long t0 = System.currentTimeMillis();
         BranchReport report;
@@ -273,14 +287,18 @@ public class SubAgentConsultService {
         }
         long ms = System.currentTimeMillis() - t0;
         if (!report.usable()) {
-            return recordUnusable(ledger, a, id, question, report, ms);
+            return recordUnusable(ledger, new FailedOutcome(a, id, question, report, ms));
         }
-        return recordUsable(req, ledger, ctx, a, id, question, report, ms);
+        return recordUsable(call, report, ms);
     }
 
     /** 分支没产出可用结论：留一份失败子对话并回文本。 */
-    private static String recordUnusable(Ledger ledger, Agent a, String id, String question,
-                                         BranchReport report, long ms) {
+    private static String recordUnusable(Ledger ledger, FailedOutcome outcome) {
+        Agent a = outcome.a();
+        String id = outcome.id();
+        String question = outcome.question();
+        BranchReport report = outcome.report();
+        long ms = outcome.ms();
         String why = report.error() == null || report.error().isBlank() ? "未产出可用结论" : report.error();
         String text = "咨询「" + a.getName() + "」没有拿到结果（" + why + "，用时 " + ms / 1000 + " 秒）。"
                 + "换一位助手或换个问法再试，也可以基于现有资料作答并说明这一部分没查到。";
@@ -290,8 +308,13 @@ public class SubAgentConsultService {
     }
 
     /** 分支可用：渲染回报、落账、通知可见回调并回文本。 */
-    private String recordUsable(ConsultReq req, Ledger ledger, Ctx ctx, Agent a,
-                                String id, String question, BranchReport report, long ms) {
+    private String recordUsable(ConsultCall call, BranchReport report, long ms) {
+        ConsultReq req = call.req();
+        Ledger ledger = call.ledger();
+        Ctx ctx = call.ctx();
+        Agent a = call.a();
+        String id = call.id();
+        String question = call.question();
         Rendered r = render(a, question, report, req.sink(), ms);
         ledger.remember(id, question, r.text());
         ledger.report(id, r.chat());

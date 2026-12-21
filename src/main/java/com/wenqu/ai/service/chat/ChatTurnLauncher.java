@@ -66,9 +66,16 @@ public class ChatTurnLauncher {
         // 人在回路的提问卡/审批等待会被算进去，用户在第二张卡上选完答案整轮已被掐断。
         // 整轮截断改由 ChatRunRuntime 的存活看门狗按「机器耗时」判定（chat.sseTimeoutMs，人工等待不计入）。
         SseEmitter emitter = new SseEmitter(0L);
-        chatService.chat(buildCommand(request, prepared, httpRequest, userId, sessionId,
-                receivedAtMs, question, images, attachments, variables), emitter);
+        chatService.chat(buildCommand(new LaunchCommand(request, prepared, httpRequest, userId, sessionId,
+                receivedAtMs, question, images, attachments, variables)), emitter);
         return emitter;
+    }
+
+    /** 组装一轮命令所需的输入。 */
+    private record LaunchCommand(ChatRequest request, PreparedTurn prepared, HttpServletRequest httpRequest,
+                                 String userId, String sessionId, long receivedAtMs, String question,
+                                 List<String> images, List<ChatRequest.Attachment> attachments,
+                                 Map<String, String> variables) {
     }
 
     /** 同步段校验的产物：后续组装 ChatCommand 时要用的那几个字段。 */
@@ -113,10 +120,17 @@ public class ChatTurnLauncher {
     }
 
     /** 组装上报给引擎的一轮命令（只做字段拼装，不含任何校验）。 */
-    private ChatCommand buildCommand(ChatRequest request, PreparedTurn prepared, HttpServletRequest httpRequest,
-                                     String userId, String sessionId, long receivedAtMs, String question,
-                                     List<String> images, List<ChatRequest.Attachment> attachments,
-                                     Map<String, String> variables) {
+    private ChatCommand buildCommand(LaunchCommand command) {
+        ChatRequest request = command.request();
+        PreparedTurn prepared = command.prepared();
+        HttpServletRequest httpRequest = command.httpRequest();
+        String userId = command.userId();
+        String sessionId = command.sessionId();
+        long receivedAtMs = command.receivedAtMs();
+        String question = command.question();
+        List<String> images = command.images();
+        List<ChatRequest.Attachment> attachments = command.attachments();
+        Map<String, String> variables = command.variables();
         // 团队成员会话的普通问答：在成员页/面板发消息时，这一轮必须仍按「团队成员轮」跑
         // （挂框架 team 工具、成员权限封顶、团队上下文），否则成员页发出的指令会丢团队能力。
         Session teamSess = sessionService.sessionById(sessionId);

@@ -98,50 +98,63 @@ public class AgentWebhookService {
     }
 
     public void onTurnFinished(TurnFinishReq req) {
-        ChatCommand cmd = req.cmd();
-        String turnId = req.turnId();
-        String status = req.status();
-        String failure = req.failure();
-        String finalContent = req.finalContent();
-        String messageId = req.messageId();
-        Map<String, Object> tokens = req.tokens();
-        List<Map<String, Object>> artifacts = req.artifacts();
-        long elapsedMs = req.elapsedMs();
         try {
-            if (cmd == null){ return; }
-            // A 期 run 原语：v1 轮由 OpenRunEmitter.finish 单点发 run.finished（payload 带 runId）。
-            // 这里必须跳过，否则同一轮会同时收到 agent.turn.finished 与 run.finished 两种终态。
-            if ("open-run".equals(cmd.getSourceName())){ return; }
-            // 发起方过滤与 TurnNotifyService.turnUid 同口径：null/空=老调用方没登记（按用户轮放行），
-            // 只有显式的非 user 来源（定时/工作流子轮/咨询子轮）不发
-            String src = cmd.getSource();
-            if (src != null && !src.isBlank() && !TurnSource.USER.equals(src)){ return; }
-            if (cmd.getParentSessionId() != null && !cmd.getParentSessionId().isBlank()){ return; }
-            if (cmd.isGuestMode()){ return; }// 免登录分享轮不发（与工具游客口径一致）// 免登录分享轮不发（与工具游客口径一致）
-            String uid = cmd.getUserId();
-            if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)){ return; }
-            if (uid.startsWith(AgentShareService.VISITOR_UID_PREFIX)){ return; }
-            if (cmd.getAgentId() == null || cmd.getAgentId().isBlank()){ return; }
-            TurnEvent ev = new TurnEvent(uid, cmd.getAgentId(), cmd.getApiKeyId(),
-                    cmd.getSessionId(), turnId, status, failure,
-                    finalContent == null ? "" : finalContent, messageId,
-                    tokens == null ? Map.of() : tokens,
-                    artifacts == null ? List.of() : artifacts, elapsedMs);
-            boolean submitted = com.wenqu.ai.thread.ThreadPoolManager.execute(() -> {
-                try {
-                    deliver(ev);
-                } catch (Exception e) {
-                    log.warn("[WEBHOOK] 轮终投递失败（旁路，不影响问答）: session={} : {}",
-                            ev.sessionId(), e.getMessage());
-                }
-            });
-            if (!submitted) {
-                // 拒投：显式出路——把这一轮记成到期 pending，扫描任务下一拍补发（不丢）
-                log.warn("[WEBHOOK] 线程池拒投，转扫描补发: session={}", ev.sessionId());
-                scheduleImmediateRetry(ev);
-            }
+            if (!isDeliverable(req.cmd())){ return; }
+            TurnEvent ev = toTurnEvent(req);
+            dispatchTurnEvent(ev);
         } catch (Exception e) {
             log.warn("[WEBHOOK] 轮终出站入口异常（旁路）: {}", e.getMessage());
+        }
+    }
+
+    /** 是否该发轮终 webhook：只发用户发起的顶层轮（定时/工作流子轮/访客/字面量兜底身份一律不发）。 */
+    private static boolean isDeliverable(ChatCommand cmd) {
+        if (cmd == null){ return false; }
+        // A 期 run 原语：v1 轮由 OpenRunEmitter.finish 单点发 run.finished（payload 带 runId）。
+        // 这里必须跳过，否则同一轮会同时收到 agent.turn.finished 与 run.finished 两种终态。
+        if ("open-run".equals(cmd.getSourceName())){ return false; }
+        if (!isTopLevelUserTurn(cmd)){ return false; }
+        if (!isDeliverableUid(cmd.getUserId())){ return false; }
+        return cmd.getAgentId() != null && !cmd.getAgentId().isBlank();
+    }
+
+    private static boolean isTopLevelUserTurn(ChatCommand cmd) {
+        // 发起方过滤与 TurnNotifyService.turnUid 同口径：null/空=老调用方没登记（按用户轮放行），
+        // 只有显式的非 user 来源（定时/工作流子轮/咨询子轮）不发
+        String src = cmd.getSource();
+        if (src != null && !src.isBlank() && !TurnSource.USER.equals(src)){ return false; }
+        if (cmd.getParentSessionId() != null && !cmd.getParentSessionId().isBlank()){ return false; }
+        return !cmd.isGuestMode();   // 免登录分享轮不发（与工具游客口径一致）
+    }
+
+    private static boolean isDeliverableUid(String uid) {
+        if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid) || "guest".equals(uid)){ return false; }
+        return !uid.startsWith(AgentShareService.VISITOR_UID_PREFIX);
+    }
+
+    private static TurnEvent toTurnEvent(TurnFinishReq req) {
+        return new TurnEvent(req.cmd().getUserId(), req.cmd().getAgentId(), req.cmd().getApiKeyId(),
+                req.cmd().getSessionId(), req.turnId(), req.status(), req.failure(),
+                req.finalContent() == null ? "" : req.finalContent(), req.messageId(),
+                req.tokens() == null ? Map.of() : req.tokens(),
+                req.artifacts() == null ? List.of() : req.artifacts(), req.elapsedMs());
+    }
+
+    private void dispatchTurnEvent(TurnEvent ev) {
+        boolean submitted = com.wenqu.ai.thread.ThreadPoolManager.execute(() -> deliverQuietly(ev));
+        if (!submitted) {
+            // 拒投：显式出路——把这一轮记成到期 pending，扫描任务下一拍补发（不丢）
+            log.warn("[WEBHOOK] 线程池拒投，转扫描补发: session={}", ev.sessionId());
+            scheduleImmediateRetry(ev);
+        }
+    }
+
+    private void deliverQuietly(TurnEvent ev) {
+        try {
+            deliver(ev);
+        } catch (Exception e) {
+            log.warn("[WEBHOOK] 轮终投递失败（旁路，不影响问答）: session={} : {}",
+                    ev.sessionId(), e.getMessage());
         }
     }
 
@@ -420,13 +433,14 @@ public class AgentWebhookService {
     private void notifyExhausted(WebhookDelivery row, int attempts, OutboundWebhook.Receipt r) {
         try {
             String why = r.error() != null ? clip(r.error(), 120) : "HTTP " + r.status();
-            notifications.create(row.getUid(), Notification.TYPE_AGENT_WEBHOOK_FAILED,
+            notifications.create(new NotificationService.NotifyCmd(row.getUid(),
+                    Notification.TYPE_AGENT_WEBHOOK_FAILED,
                     "轮终回调一直送不出去",
                     "智能体回调 " + clip(row.getUrl(), 80) + " 重试 " + attempts + " 次仍失败（"
                             + why + "）；本轮结果未送达，请检查接收方服务",
                     "agent", row.getAgentId(),
                     "webhook:" + row.getId(),
-                    row.getRunId() == null || row.getRunId().isBlank() ? row.getTurnId() : row.getRunId());
+                    row.getRunId() == null || row.getRunId().isBlank() ? row.getTurnId() : row.getRunId()));
         } catch (Exception e) {
             log.warn("[WEBHOOK] 耗尽通知发送失败: {}", e.getMessage());
         }

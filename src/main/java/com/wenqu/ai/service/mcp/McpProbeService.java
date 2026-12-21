@@ -32,6 +32,11 @@ public class McpProbeService {
     private final UserMcpMapper userMcp;
     private final ConfigCryptoService cryptoService;
 
+    /** 临时连接测试的参数包：地址、类型、显式请求头与归属/编辑态回显服务。 */
+    public record ProbeArgs(String url, String type, String headersJson, boolean headersExplicit,
+                            String uid, String serverId) {
+    }
+
     /**
      * 临时连接测试：连上取工具清单即关闭。
      *
@@ -39,16 +44,17 @@ public class McpProbeService {
      *                    {@code serverId} 则取该服务已保存的凭据——编辑态回显只有键名、拿不到明文，
      *                    不这样「测试连接」会对已存凭据的服务必然失败
      */
-    public McpProbeVo probe(String url, String type, String headersJson, boolean headersExplicit,
-                            String uid, String serverId,
+    public McpProbeVo probe(ProbeArgs args,
                             java.util.function.BiFunction<String, Map<String, String>, McpSyncClient> connector) {
+        String url = args.url();
         if (url == null || url.isBlank()) {
             return new McpProbeVo(false, null, null, "地址为空");
         }
-        String t = (type == null || type.isBlank()) ? "streamable" : type;
+        String t = (args.type() == null || args.type().isBlank()) ? "streamable" : args.type();
         McpSyncClient client = null;
         try {
-            client = connector.apply(url.trim(), resolveHeaders(headersJson, headersExplicit, uid, serverId));
+            client = connector.apply(url.trim(),
+                    resolveHeaders(args.headersJson(), args.headersExplicit(), args.uid(), args.serverId()));
             client.initialize();
             List<McpProbeToolVo> tools = new ArrayList<>();
             for (McpSchema.Tool tool : client.listTools().tools()) {

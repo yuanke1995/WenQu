@@ -167,72 +167,125 @@ public final class AgentxDestructiveCommands {
      */
     private static String scan(String command, boolean keepQuotedText) {
         if (command == null || command.isEmpty()){ return ""; }
-        StringBuilder out = new StringBuilder(command.length());
-        Deque<Heredoc> heredocs = new ArrayDeque<>();
-        int i = 0;
-        int n = command.length();
-        while (i < n) {
+        ScanContext ctx = new ScanContext(command, keepQuotedText);
+        while (ctx.i < ctx.n) {
+            ctx.step();
+        }
+        return ctx.out.toString();
+    }
+
+    /** 扫描状态：命令原文、输出缓冲、当前游标与待消费的 heredoc 队列。 */
+    private static final class ScanContext {
+        private final String command;
+        private final boolean keepQuotedText;
+        private final StringBuilder out;
+        private final Deque<Heredoc> heredocs = new ArrayDeque<>();
+        private int i;
+        private final int n;
+
+        private ScanContext(String command, boolean keepQuotedText) {
+            this.command = command;
+            this.keepQuotedText = keepQuotedText;
+            this.out = new StringBuilder(command.length());
+            this.n = command.length();
+        }
+
+        /** 按当前字符分派到对应词法处理；每个分支推进 {@link #i}。 */
+        private void step() {
             char c = command.charAt(i);
-            if (c == '\n' && !heredocs.isEmpty()) {
-                out.append('\n');
+            switch (c) {
+                case '\n' -> handleNewline();
+                case '\'' -> copySingleQuoted();
+                case '"' -> i = copyDoubleQuoted(command, i, out, keepQuotedText);
+                case '\\' -> handleBackslash();
+                case '$' -> handleDollar();
+                case '`' -> handleBacktick();
+                case '#' -> handleComment();
+                case '(' -> handleDoubleParen();
+                case '[' -> handleDoubleBracket();
+                case '<' -> handleHeredocStart();
+                default -> {
+                    out.append(c);
+                    i++;
+                }
+            }
+        }
+
+        private void handleNewline() {
+            out.append('\n');
+            if (heredocs.isEmpty()) {
+                i++;
+            } else {
                 i = consumeHeredocBodies(command, i + 1, heredocs, out, keepQuotedText);
-                continue;
             }
-            if (c == '\'') {
-                int end = command.indexOf('\'', i + 1);
-                int stop = end < 0 ? n : end;
+        }
+
+        private void copySingleQuoted() {
+            int end = command.indexOf('\'', i + 1);
+            int stop = end < 0 ? n : end;
+            out.append('\'');
+            for (int k = i + 1; k < stop; k++) {
+                out.append(keepQuotedText ? inertInSingleQuote(command.charAt(k)) : INERT);
+            }
+            if (end >= 0) {
                 out.append('\'');
-                for (int k = i + 1; k < stop; k++) {
-                    out.append(keepQuotedText ? inertInSingleQuote(command.charAt(k)) : INERT);
-                }
-                if (end >= 0) {
-                    out.append('\'');
-                    i = end + 1;
-                } else {
-                    i = n;
-                }
-                continue;
+                i = end + 1;
+            } else {
+                i = n;
             }
-            if (c == '"') {
-                i = copyDoubleQuoted(command, i, out, keepQuotedText);
-                continue;
-            }
-            if (c == '\\' && i + 1 < n) {
+        }
+
+        private void handleBackslash() {
+            if (i + 1 < n) {
                 char next = command.charAt(i + 1);
                 out.append('\\').append(isOperatorChar(next) ? INERT : next);
                 i += 2;
-                continue;
+            } else {
+                out.append('\\');
+                i++;
             }
-            if (c == '$' && i + 1 < n && command.charAt(i + 1) == '(') {
+        }
+
+        private void handleDollar() {
+            if (i + 1 < n && command.charAt(i + 1) == '(') {
                 int end = matchingParen(command, i + 1);
                 if (end > 0) {
                     out.append("$(").append(scan(command.substring(i + 2, end), keepQuotedText)).append(')');
                     i = end + 1;
-                    continue;
+                    return;
                 }
-                out.append(c);
-                i++;
-                continue;
             }
-            if (c == '`') {
+            out.append('$');
+            i++;
+        }
+
+        private void handleBacktick() {
+            if (i + 1 < n) {
                 int end = matchingBacktick(command, i + 1);
                 if (end > 0) {
                     out.append('`').append(scan(command.substring(i + 1, end), keepQuotedText)).append('`');
                     i = end + 1;
-                    continue;
+                    return;
                 }
-                out.append(c);
-                i++;
-                continue;
             }
-            if (c == '#' && (i == 0 || isWordBoundary(command.charAt(i - 1)))) {
+            out.append('`');
+            i++;
+        }
+
+        private void handleComment() {
+            if (i == 0 || isWordBoundary(command.charAt(i - 1))) {
                 int end = command.indexOf('\n', i);
                 int stop = end < 0 ? n : end;
                 for (int k = i; k < stop; k++){ out.append(INERT); }
                 i = stop;
-                continue;
+            } else {
+                out.append('#');
+                i++;
             }
-            if (c == '(' && i + 1 < n && command.charAt(i + 1) == '(') {
+        }
+
+        private void handleDoubleParen() {
+            if (i + 1 < n && command.charAt(i + 1) == '(') {
                 // 算术命令 ((…))：里面没有重定向/命令，`>` 是比大小、`<<` 是移位
                 int end = matchingParen(command, i);
                 if (end > 0) {
@@ -240,10 +293,15 @@ public final class AgentxDestructiveCommands {
                     appendOperatorLiteralBody(command, i + 2, Math.max(i + 2, end - 1), out, keepQuotedText);
                     out.append("))");
                     i = end + 1;
-                    continue;
+                    return;
                 }
             }
-            if (c == '[' && i + 1 < n && command.charAt(i + 1) == '['
+            out.append('(');
+            i++;
+        }
+
+        private void handleDoubleBracket() {
+            if (i + 1 < n && command.charAt(i + 1) == '['
                     && !(i + 2 < n && command.charAt(i + 2) == '[')) {
                 // bash 的 [[ … ]]：里面的 > 是字符串比较，不是重定向
                 int end = command.indexOf("]]", i + 2);
@@ -252,10 +310,15 @@ public final class AgentxDestructiveCommands {
                     appendOperatorLiteralBody(command, i + 2, end, out, keepQuotedText);
                     out.append("]]");
                     i = end + 2;
-                    continue;
+                    return;
                 }
             }
-            if (c == '<' && i + 1 < n && command.charAt(i + 1) == '<'
+            out.append('[');
+            i++;
+        }
+
+        private void handleHeredocStart() {
+            if (i + 1 < n && command.charAt(i + 1) == '<'
                     && (i + 2 >= n || command.charAt(i + 2) != '<')) {
                 int[] cursor = { i + 2 };
                 Heredoc heredoc = heredocAt(command, cursor);
@@ -263,13 +326,12 @@ public final class AgentxDestructiveCommands {
                     out.append(command, i, cursor[0]);
                     heredocs.add(heredoc);
                     i = cursor[0];
-                    continue;
+                    return;
                 }
             }
-            out.append(c);
+            out.append('<');
             i++;
         }
-        return out.toString();
     }
 
     /** 双引号串：字面段按视图处理；`$(...)`/反引号仍会执行，递归按代码保留。 */
@@ -414,24 +476,40 @@ public final class AgentxDestructiveCommands {
             stripTabs = true;
             i++;
         }
-        while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == '\t')){ i++; }
+        i = skipHeredocSpaces(s, i);
         if (i >= n){ return null; }
         char c = s.charAt(i);
-        if (c == '\'' || c == '"') {
-            int end = s.indexOf(c, i + 1);
-            if (end <= i + 1){ return null; }
-            cursor[0] = end + 1;
-            return new Heredoc(s.substring(i + 1, end), true, stripTabs);
-        }
-        if (c == '\\') {
-            int start = i + 1;
-            int end = start;
-            while (end < n && isNameChar(s.charAt(end))){ end++; }
-            if (end == start){ return null; }
-            cursor[0] = end;
-            return new Heredoc(s.substring(start, end), true, stripTabs);
-        }
-        int start = i;
+        if (c == '\'' || c == '"'){ return quotedHeredoc(s, i, c, stripTabs, cursor); }
+        if (c == '\\'){ return escapedHeredoc(s, i, stripTabs, cursor); }
+        return bareHeredoc(s, i, stripTabs, cursor);
+    }
+
+    private static int skipHeredocSpaces(String s, int i) {
+        int n = s.length();
+        while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == '\t')){ i++; }
+        return i;
+    }
+
+    private static Heredoc quotedHeredoc(String s, int i, char quote, boolean stripTabs, int[] cursor) {
+        int end = s.indexOf(quote, i + 1);
+        if (end <= i + 1){ return null; }
+        cursor[0] = end + 1;
+        return new Heredoc(s.substring(i + 1, end), true, stripTabs);
+    }
+
+    private static Heredoc escapedHeredoc(String s, int i, boolean stripTabs, int[] cursor) {
+        int n = s.length();
+        int start = i + 1;
+        int end = start;
+        while (end < n && isNameChar(s.charAt(end))){ end++; }
+        if (end == start){ return null; }
+        cursor[0] = end;
+        return new Heredoc(s.substring(start, end), true, stripTabs);
+    }
+
+    private static Heredoc bareHeredoc(String s, int start, boolean stripTabs, int[] cursor) {
+        int n = s.length();
+        int i = start;
         while (i < n && isNameChar(s.charAt(i))){ i++; }
         if (i == start || !isNameStart(s.charAt(start))){ return null; }
         cursor[0] = i;

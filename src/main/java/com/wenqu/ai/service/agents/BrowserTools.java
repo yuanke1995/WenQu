@@ -220,7 +220,8 @@ public class BrowserTools {
         // 只在读页面的工具后记快照：click/type 的结果也是快照文本，但避免一条交互产生两条重复镜像
         if (!"browser_navigate".equals(tool) && !"browser_snapshot".equals(tool)){ return; }
         String url = "browser_navigate".equals(tool) ? str(args.get("url")) : "";
-        snapshots.record(caller.uid(), caller.sid(), url, titleOf(output), output, runtime);
+        snapshots.record(new BrowserSnapshotStore.Snapshot(
+                caller.uid(), caller.sid(), url, titleOf(output), output, runtime));
     }
 
     private static String titleOf(String text) {

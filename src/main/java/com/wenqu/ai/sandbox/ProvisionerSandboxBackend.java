@@ -1,13 +1,8 @@
 package com.wenqu.ai.sandbox;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -157,7 +152,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
 
 
-    private List<String> readableRoots() {
+    List<String> readableRoots() {
         return List.of(userDataRoot);
     }
 
@@ -167,7 +162,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return unrestrictedWrites ? List.of("/") : List.of(userDataRoot);
     }
 
-    private boolean canReadPath(String path) {
+    boolean canReadPath(String path) {
         for (String root : readableRoots()) {
             if (isSameOrChild(path, root)) {
                 return true;
@@ -176,7 +171,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return false;
     }
 
-    private boolean canListPath(String path) {
+    boolean canListPath(String path) {
         for (String root : readableRoots()) {
             if (pathOverlapsRoot(path, root)) {
                 return true;
@@ -185,7 +180,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return false;
     }
 
-    private boolean canWritePath(String path) {
+    boolean canWritePath(String path) {
         for (String root : writableRoots()) {
             if (isSameOrChild(path, root)) {
                 return true;
@@ -232,7 +227,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return canWritePath(normalized) ? null : "Error: " + SandboxPathRules.permissionError("write", normalized);
     }
 
-    private List<String> readableSearchPaths(String path) {
+    List<String> readableSearchPaths(String path) {
         if (canReadPath(path)) {
             return List.of(path);
         }
@@ -258,48 +253,30 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return ProvisionerSandboxProvider.sandboxIdForThread(threadId, uid);
     }
 
+    private ProvisionerSandboxClientFactory.ConnectionSpec connectionSpec() {
+        return new ProvisionerSandboxClientFactory.ConnectionSpec(overrideConnection, provider,
+                threadId, uid, createIfMissing, inheritEnv, workdirPath);
+    }
+
     SandboxConnection getConnection() {
-        if (overrideConnection != null) {
-            return overrideConnection;
-        }
-        SandboxConnection connection = provider.get(threadId, uid, createIfMissing, inheritEnv, workdirPath);
-        if (connection == null) {
-            throw new RuntimeException("sandbox is unavailable for thread " + threadId);
-        }
-        return connection;
+        return ProvisionerSandboxClientFactory.getConnection(connectionSpec());
     }
 
     SandboxRuntimeClient getClient() {
-        if (overrideClient != null) {
-            return overrideClient;
-        }
-        // 包一层自愈：容器被带外删除（docker rm / provisioner 重启）时，缓存里的 URL 已死，
-        // 正常空闲回收会摘缓存但带外删除绕过那条路 → 当场摘缓存重建并重试一次，
-        // 而不是让用户看到「404 sandbox not found」。收口在这一处，所有文件/shell 操作自动受益。
-        return new SelfHealingRuntimeClient(
-                provider,
-                threadId,
-                uid,
-                buildClient(getConnection().getSandboxUrl()),
-                () -> buildClient(this.getConnectionFresh().getSandboxUrl()));
-    }
-
-    /** 自愈重建用：强制丢掉本作用域缓存再取一次连接（否则又拿到同一个死 URL） */
-    private SandboxConnection getConnectionFresh() {
-        provider.invalidate(threadId, uid);
-        SandboxConnection connection = getConnection();
-        if (connection == null) {
-            throw new RuntimeException("sandbox is unavailable for thread " + threadId);
-        }
-        return connection;
+        return ProvisionerSandboxClientFactory.getClient(overrideClient, connectionSpec(), commandTimeoutSeconds);
     }
 
     /** 构造沙盒 runtime 远程 client（对应 _build_client / _build_async_client）。 */
     SandboxRuntimeClient buildClient(String sandboxUrl) {
-        return new AgentSandboxRuntimeClient(
-                sandboxUrl,
-                provider.token(),
-                Duration.ofSeconds(commandTimeoutSeconds));
+        return ProvisionerSandboxClientFactory.buildClient(sandboxUrl, provider.token(), commandTimeoutSeconds);
+    }
+
+    String userDataRoot() {
+        return userDataRoot;
+    }
+
+    String threadId() {
+        return threadId;
     }
 
     /** 显式确保本实例 sandbox 已创建并返回稳定 ID（对应 ensure_available）。 */
@@ -322,32 +299,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
         return fileReader.read(filePath, offset, limit);
     }
 
-    /** 读原始字节（整体）。 */
-    private byte[] readBinary(String path) {
-        return readBinary(path, 0, null);
-    }
-
-    private byte[] readBinary(String path, int offset, Integer limit) {
-        int[] window = SandboxPathRules.readWindow(offset, limit);
-        SandboxRuntimeClient client = getClient();
-        SandboxRuntimeClient.SandboxReadFileResult result = client.readFile(
-                path, window[0], limit == null ? null : window[1]);
-        return normalizeReadContent(result);
-    }
-
-    private static byte[] normalizeReadContent(SandboxRuntimeClient.SandboxReadFileResult result) {
-        if (result.content() == null){ return new byte[0]; }
-        if ("base64".equalsIgnoreCase(result.encoding())){ return java.util.Base64.getDecoder()
-            .decode(result.content()); }
-        return result.content();
-    }
-
     // ==================== 执行 ====================
 
-    /**
-     * 交给上层留存的全文上限（字符）：留存侧本身落盘只留前 4M 字，再大拿着也只是把整块老生代占在这一轮上。
-     */
-    private static final int MAX_FULL_OUTPUT_CHARS = 6 * 1024 * 1024;
     /**
      * 沙盒里「工作目录」的容器内路径。
      *
@@ -412,7 +365,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
      * 前者出不了子 shell、不会污染常驻 shell 后续命令；后者 bash 直接报
      * {@code syntax error near unexpected token '('}（赋值前缀只允许配简单命令）。
      */
-    private static String inWorkspace(String command, String tag) {
+    static String inWorkspace(String command, String tag) {
         if (command == null || command.isBlank()){ return command; }
         String head = tag == null ? "" : "export " + PROC_TAG_VAR + "=" + tag + "\n";
         return "cd " + WORKSPACE_ROOT + " && ( " + head + command + "\n)";
@@ -462,65 +415,12 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     }
 
     private ExecuteResponse execute(String command, Integer timeout, String tag) {
-        try {
-            SandboxRuntimeClient client = getClient();
-            Duration t = timeout == null ? null : Duration.ofSeconds(timeout);
-            SandboxRuntimeClient.SandboxExecResult result = client.execCommand(inWorkspace(command, tag), t, false);
-            if (result.notCompleted()) {
-                // runtime 到点说的是「这一趟没等到结果」：命令仍在容器里活着，
-                // 只是它不再等了。所以这句话必须同时
-                // 劝住「当成失败重跑」：重跑等于把同一件事做两遍，还会和活着的那条互相覆盖产物。
-                return new ExecuteResponse(notCompletedText(timeout, result.status()), null, false);
-            }
-
-            String output = result.output() == null ? "" : result.output();
-            Integer exitCode = result.exitCode();
-            boolean truncated = false;
-            String fullOutput = null;
-            byte[] encoded = output.getBytes(StandardCharsets.UTF_8);
-            if (encoded.length > maxOutputBytes) {
-                fullOutput = output.length() <= MAX_FULL_OUTPUT_CHARS ? output : null;
-                output = new String(encoded, 0, maxOutputBytes, StandardCharsets.UTF_8);
-                truncated = true;
-            }
-            return new ExecuteResponse(output, exitCode, truncated, false, fullOutput);
-        } catch (RuntimeException exc) {
-            // infraError=true：异常来自「连不上/调用沙盒失败」这层，而非命令本身跑失败
-            // 退出码留 null（这一步根本没执行，报 1 会被读成「命令跑了、返回 1」）；
-            // 语义由下面这句话承担，工具层把 null 统一记成「没跑完」。
-            log.warn("[SANDBOX] 执行失败 thread={}: {}", threadId, exc.toString());
-            return new ExecuteResponse("沙盒不可达，这条命令没有真正执行（不是命令本身失败，重试这条命令也没用）："
-                    + exc, null, false, true);
-        }
+        return ProvisionerSandboxCommandOps.execute(this, command, timeout, tag);
     }
 
     /** 等价 {@code execute(command)}（对应框架文件工具那批不带超时的调用：读文件、列目录等）。 */
     public ExecuteResponse execute(String command) {
         return execute(command, null);
-    }
-
-    /**
-     * 「这一趟没等到结果」这句话（给模型看的，也是工具卡上唯一的解释）。
-     *
-     * <p>按 runtime 的原词分档：两种到点的原因不同、下一步该怎么走也不同。合成一句
-     * 「命令没跑完」的话，模型只能猜，可能把跑成功的命令当成失败重跑。
-     */
-    private String notCompletedText(Integer timeout, String status) {
-        if ("no_change_timeout".equalsIgnoreCase(status)) {
-            // timeout 为 null 时是框架文件工具那批不带超时的调用，此时生效的是 runtime 缺省的 120 秒。
-            return "命令静默了 " + (timeout == null ? "120" : timeout)
-                    + " 秒（一个新字节都没吐），沙盒放弃了等待；这一步没拿到退出码。"
-                    + "命令本身仍在容器里继续跑，不是失败、也没被杀掉——别整条重跑，重跑会和还活着的那条互相覆盖产物。"
-                    + "要拿到结果：让它边跑边吐进度（python 加 -u、print 后 flush，别用 `| tail`、`| grep` 这类把输出攒到进程结束才吐的管道），"
-                    + "或者放到后台跑、再轮询它落盘的产物。";
-        }
-        if ("running".equalsIgnoreCase(status)) {
-            return "命令未在 " + (timeout == null ? "追踪窗口" : timeout + " 秒")
-                    + "内跑完，这一步没拿到退出码。命令仍在容器里继续跑（没被杀），别整条重跑。"
-                    + "要么把 timeout 传大一点再等它，要么放到后台跑、再轮询它落盘的产物。";
-        }
-        return "沙盒没等到这条命令的结果（status=" + status + "），这一步没拿到退出码。"
-                + "命令可能仍在容器里跑，先查它已经落盘的产物，别急着重跑整条。";
     }
 
     // ==================== 沙盒内的后台进程（「后台进程」卡的取数口） ====================
@@ -601,46 +501,10 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
 
     @Override
     public LsResult ls(String dir) {
-        String normalized;
-        try {
-            normalized = normalizePath(dir);
-        } catch (RuntimeException exc) {
-            return new LsResult("Invalid path '" + dir + "': " + exc.getMessage(), null);
-        }
-        if (!canListPath(normalized)) {
-            return new LsResult(SandboxPathRules.permissionError("read", normalized), null);
-        }
-        try {
-            SandboxRuntimeClient client = getClient();
-            SandboxRuntimeClient.SandboxListPathResult result = client.listPath(normalized, false, true);
-            List<SandboxRuntimeClient.SandboxFileEntry> entries =
-                    result.files() == null ? List.of() : result.files();
-            List<FsEntry> infos = new ArrayList<>();
-            for (SandboxRuntimeClient.SandboxFileEntry entry : entries) {
-                infos.add(new FsEntry(entry.path(), entry.isDirectory(), entry.size()));
-            }
-            return new LsResult(null, SandboxPathRules.filterReadableInfos(infos, this::canListPath));
-        } catch (RuntimeException exc) {
-            String message = exc.getMessage() == null ? "Failed to list '" + dir + "'" : exc.getMessage();
-            return new LsResult(message, null);
-        }
+        return ProvisionerSandboxFileTransfer.ls(this, dir);
     }
 
     // ==================== 写 / 编辑 ====================
-
-    private void ensureParentDirectory(String filePath) {
-        String rel = filePath.substring(userDataRoot.length()).replaceAll("^/+", "");
-        String[] allParts = rel.split("/");
-        if (allParts.length <= 1) {
-            return;
-        }
-        String[] parentParts = java.util.Arrays.copyOf(allParts, allParts.length - 1);
-        ExecuteResponse result = execute(SandboxFileScripts.ensureParentCommand(userDataRoot, parentParts));
-        if (result.exitCode() != null && result.exitCode() != 0) {
-            throw new PermissionError(result.output() == null || result.output().isEmpty()
-                    ? filePath : result.output());
-        }
-    }
 
     /**
      * 写入文本文件：不存在则创建，已存在则<b>整体替换</b>（create-or-overwrite）。
@@ -652,33 +516,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
      * {@link #edit}。
      */
     public WriteResult write(String filePath, String content) {
-        String normalized;
-        try {
-            normalized = normalizePath(filePath);
-        } catch (RuntimeException exc) {
-            return new WriteResult("Error: Invalid path '" + filePath + "': " + exc.getMessage(), null);
-        }
-        if (!canWritePath(normalized)) {
-            return new WriteResult("Error: " + SandboxPathRules.permissionError("write", normalized), null);
-        }
-        if (content == null || !(content instanceof String)) {
-            return new WriteResult(
-                    "Error: write() only supports text content; use upload_files() for binary data", null);
-        }
-        try {
-            ensureParentDirectory(normalized);
-            SandboxRuntimeClient client = getClient();
-            SandboxRuntimeClient.SandboxWriteResult result = client.writeFile(normalized, content);
-            if (!result.success()) {
-                return new WriteResult(
-                        result.message() != null ? result.message() : "Failed to write file '" + filePath + "'",
-                        null);
-            }
-        } catch (RuntimeException exc) {
-            return new WriteResult(
-                    exc.getMessage() != null ? exc.getMessage() : "Failed to write file '" + filePath + "'", null);
-        }
-        return new WriteResult(null, normalized);
+        return ProvisionerSandboxFileEditor.write(this, filePath, content);
     }
 
     /**
@@ -693,248 +531,37 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
      * 排查成本远高于在写入点报错。
      */
     public void putFile(String file, String content) {
-        String normalized = normalizePath(file);
-        ensureParentDirectory(normalized);
-        SandboxRuntimeClient client = getClient();
-        SandboxRuntimeClient.SandboxWriteResult result = client.writeFile(normalized, content);
-        if (!result.success()) {
-            throw new RuntimeException("putFile failed for '" + file + "': "
-                    + (result.message() == null ? "unknown error" : result.message()));
-        }
+        ProvisionerSandboxFileEditor.putFile(this, file, content);
     }
 
     public EditResult edit(String filePath, String oldString, String newString, boolean replaceAll) {
-        String normalized;
-        try {
-            normalized = normalizePath(filePath);
-        } catch (RuntimeException exc) {
-            return new EditResult("Error: Invalid path '" + filePath + "': " + exc.getMessage(), null, null);
-        }
-        if (!canWritePath(normalized)) {
-            return new EditResult("Error: " + SandboxPathRules.permissionError("write", normalized), null, null);
-        }
-        String text;
-        try {
-            text = new String(readBinary(normalized), StandardCharsets.UTF_8);
-        } catch (RuntimeException ignore) {
-            return new EditResult("Error: File '" + filePath + "' not found", null, null);
-        }
-        int count = countOccurrences(text, oldString);
-        if (count == 0) {
-            return new EditResult("Error: String not found in file: '" + oldString + "'", null, null);
-        }
-        if (count > 1 && !replaceAll) {
-            return new EditResult(
-                    "Error: String '" + oldString + "' appears multiple times. "
-                            + "Use replace_all=True to replace all occurrences.",
-                    null, null);
-        }
-        String replaceMode = replaceAll ? "ALL" : "FIRST";
-        try {
-            SandboxRuntimeClient client = getClient();
-            SandboxRuntimeClient.SandboxWriteResult result = client.strReplaceEditor(
-                    "str_replace", normalized, oldString, newString, replaceMode);
-            if (!result.success()) {
-                return new EditResult(
-                        result.message() != null ? result.message() : "Error editing file '" + filePath + "'",
-                        null, null);
-            }
-        } catch (RuntimeException exc) {
-            return new EditResult("Error editing file: " + exc, null, null);
-        }
-        return new EditResult(null, normalized, replaceAll ? count : 1);
-    }
-
-    private static int countOccurrences(String text, String needle) {
-        if (needle.isEmpty()) {
-            return 0;
-        }
-        int count = 0;
-        int idx = 0;
-        while ((idx = text.indexOf(needle, idx)) >= 0) {
-            count++;
-            idx += needle.length();
-        }
-        return count;
+        return ProvisionerSandboxFileEditor.edit(this, filePath, oldString, newString, replaceAll);
     }
 
     // ==================== grep / glob ====================
 
     public GrepResult grep(String pattern, String path, String glob, Integer maxCount) {
-        String normalized;
-        try {
-            normalized = normalizePath(path == null ? "/" : path);
-        } catch (RuntimeException exc) {
-            return new GrepResult(null, "Invalid path '" + (path == null ? "/" : path)
-                + "': " + exc.getMessage(), false);
-        }
-        List<String> searchPaths = readableSearchPaths(normalized);
-        if (searchPaths.isEmpty()) {
-            return new GrepResult(null, SandboxPathRules.permissionError("read", normalized), false);
-        }
-        List<GrepMatch> matches = new ArrayList<>();
-        boolean truncated = false;
-        for (String searchPath : searchPaths) {
-            Integer remaining = null;
-            if (maxCount != null) {
-                remaining = Math.max(maxCount - matches.size(), 0);
-                if (remaining == 0) {
-                    truncated = true;
-                    break;
-                }
-            }
-            GrepResult part = superGrep(pattern, searchPath, glob, remaining);
-            if (part.error() != null) {
-                return part;
-            }
-            matches.addAll(part.matches());
-            truncated = truncated || part.truncated();
-        }
-        if (maxCount != null && matches.size() > maxCount) {
-            matches = matches.subList(0, maxCount);
-            truncated = true;
-        }
-        return new GrepResult(SandboxPathRules.filterReadableMatches(matches, this::canReadPath), null, truncated);
+        return ProvisionerSandboxSearch.grep(this, pattern, path, glob, maxCount);
     }
 
     /** 进程内 grep 实现（对应 deepagents 基类 grep；能力差异见类注释）。测试可覆写。 */
     protected GrepResult superGrep(String pattern, String path, String glob, Integer maxCount) {
-        SandboxRuntimeClient client = getClient();
-        String g = glob != null && !glob.isEmpty() ? glob : "**/*";
-        SandboxRuntimeClient.SandboxFindFilesResult fr = client.findFiles(path, g);
-        List<String> files = fr.files() == null ? List.of() : fr.files();
-        List<GrepMatch> matches = new ArrayList<>();
-        Pattern p = Pattern.compile(Pattern.quote(pattern));
-        int count = 0;
-        boolean truncated = false;
-        for (String f : files) {
-            if (maxCount != null && count >= maxCount) {
-                truncated = true;
-                break;
-            }
-            byte[] content;
-            try {
-                content = readBinary(f, 0, null);
-            } catch (RuntimeException ignore) {
-                continue;
-            }
-            String text;
-            try {
-                text = new String(content, StandardCharsets.UTF_8);
-            } catch (RuntimeException ignore) {
-                continue;
-            }
-            String[] lines = text.split("\n", -1);
-            for (int i = 0; i < lines.length; i++) {
-                if (maxCount != null && count >= maxCount) {
-                    truncated = true;
-                    break;
-                }
-                if (p.matcher(lines[i]).find()) {
-                    matches.add(new GrepMatch(f, i + 1, lines[i]));
-                    count++;
-                }
-            }
-        }
-        return new GrepResult(matches, null, truncated);
+        return ProvisionerSandboxSearch.superGrep(this, pattern, path, glob, maxCount);
     }
 
     public GlobResult glob(String pattern, String path) {
-        String normalized;
-        try {
-            normalized = normalizePath(path);
-        } catch (RuntimeException exc) {
-            return new GlobResult(null, "Invalid path '" + path + "': " + exc.getMessage());
-        }
-        if (SandboxPathRules.containsTraversal(pattern)) {
-            return new GlobResult(null, "Invalid glob pattern: path traversal is not allowed");
-        }
-        List<String> searchPaths = readableSearchPaths(normalized);
-        if (searchPaths.isEmpty()) {
-            return new GlobResult(null, SandboxPathRules.permissionError("read", normalized));
-        }
-        List<FsEntry> infos = new ArrayList<>();
-        for (String searchPath : searchPaths) {
-            SandboxRuntimeClient client = getClient();
-            SandboxRuntimeClient.SandboxFindFilesResult result =
-                    client.findFiles(searchPath, SandboxPathRules.globForSearchRoot(pattern, searchPath));
-            if (result.files() != null) {
-                for (String file : result.files()) {
-                    infos.add(new FsEntry(file, false, null));
-                }
-            }
-        }
-        infos = SandboxPathRules.filterReadableInfos(infos, this::canListPath);
-        infos.sort((a, b) -> a.path.compareTo(b.path));
-        List<GlobMatch> matches = new ArrayList<>();
-        for (FsEntry e : infos) {
-            matches.add(new GlobMatch(e.path));
-        }
-        return new GlobResult(matches, null);
+        return ProvisionerSandboxSearch.glob(this, pattern, path);
     }
-
 
     // ==================== 上传 / 下载 ====================
 
     public List<FileUploadResponse> uploadFiles(List<Map.Entry<String, byte[]>> files) {
-        List<FileUploadResponse> responses = new ArrayList<>();
-        for (Map.Entry<String, byte[]> entry : files) {
-            String path = entry.getKey();
-            byte[] content = entry.getValue();
-            try {
-                String normalized = normalizePath(path);
-                if (!canWritePath(normalized)) {
-                    responses.add(new FileUploadResponse(normalized, "permission_denied"));
-                    continue;
-                }
-                ensureParentDirectory(normalized);
-                SandboxRuntimeClient client = getClient();
-                SandboxRuntimeClient.SandboxWriteResult result = client.writeFile(
-                        normalized, Base64.getEncoder().encodeToString(content), "base64");
-                if (!result.success()) {
-                    throw new RuntimeException(result.message() != null ? result.message() : "Upload failed");
-                }
-                responses.add(new FileUploadResponse(normalized, null));
-            } catch (PermissionError exc) {
-                responses.add(new FileUploadResponse(path, "permission_denied"));
-            } catch (IsADirectoryError exc) {
-                responses.add(new FileUploadResponse(path, "is_directory"));
-            } catch (FileNotFoundError exc) {
-                responses.add(new FileUploadResponse(path, "file_not_found"));
-            } catch (RuntimeException exc) {
-                responses.add(new FileUploadResponse(path, "invalid_path"));
-            }
-        }
-        return responses;
+        return ProvisionerSandboxFileTransfer.uploadFiles(this, files);
     }
 
     @Override
     public List<DownloadResult> downloadFiles(List<String> paths) {
-        List<DownloadResult> responses = new ArrayList<>();
-        for (String path : paths) {
-            try {
-                String normalized = normalizePath(path);
-                if (!canReadPath(normalized)) {
-                    responses.add(new DownloadResult("permission_denied", null));
-                    continue;
-                }
-                SandboxRuntimeClient client = getClient();
-                ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                for (byte[] chunk : client.downloadFile(normalized, Duration.ofSeconds(commandTimeoutSeconds))) {
-                    buf.writeBytes(chunk);
-                }
-                responses.add(new DownloadResult(null, buf.toByteArray()));
-            } catch (IllegalArgumentException exc) {
-                responses.add(new DownloadResult("invalid_path", null));
-            } catch (RuntimeException exc) {
-                if (SandboxPathRules.isMissingFileError(exc)) {
-                    responses.add(new DownloadResult("file_not_found", null));
-                } else {
-                    responses.add(new DownloadResult("read_failed: " + exc, null));
-                }
-            }
-        }
-        return responses;
+        return ProvisionerSandboxFileTransfer.downloadFiles(this, paths);
     }
 
     // ==================== 授权路径安全操作 ====================

@@ -27,17 +27,17 @@ public class AgentxContinuationOpener {
     private final WenquAgentxTools tools;
     private final AgentxContinuationSession.BuildFn buildAgent;
 
-    public AgentxFollowing open(String sessionId, String userId, String turnId, boolean recover,
-                                String guestUid, boolean planFirst, String agentOverride) {
-        AgentxContinuationPrep.Prepared p = prep.prepare(sessionId, userId, turnId, guestUid, planFirst, agentOverride);
+    public AgentxFollowing open(AgentxContinuationPrep.Request req) {
+        boolean recover = req.recover();
+        AgentxContinuationPrep.Prepared p = prep.prepare(req);
         if (p == null){ return null; }
         AgentSession session = continuationSession.open(new AgentxContinuationSession.OpenSpec(
                 p.cmd(), p.ref(), p.route(), p.policy(), p.hooks(), p.binding(), p.slot(),
                 p.sandboxWanted(), p.ew(), buildAgent));
         if (session == null){ return null; }
         continuationSession.warnSurface(p.cmd(), p.policy(), p.channel());
-        continuationSession.engagePlan(p.cmd(), planFirst, p.channel());
-        continuationSession.warm(p.cmd(), session, turnId, recover, tools);
+        continuationSession.engagePlan(p.cmd(), req.planFirst(), p.channel());
+        continuationSession.warm(p.cmd(), session, req.turnId(), recover, tools);
         AgentxTurnRecordingFactory.Created created = recordingFactory.create(p.cmd(), session, p.hooks(),
                 new ConcurrentLinkedQueue<>());
         return new AgentxFollowing(p.cmd(), p.channel(), p.pool(), p.route(), p.hooks(), p.policy(), session,

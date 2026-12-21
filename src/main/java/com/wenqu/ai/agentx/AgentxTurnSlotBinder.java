@@ -32,13 +32,27 @@ public class AgentxTurnSlotBinder {
                         ConcurrentLinkedQueue<String> spills, ProjectTurnChangesService.Start changes) {
     }
 
-    public Bound bind(ChatCommand cmd, RunChannel channel, WenquSourcePool pool, ExecutionPolicy policy,
-                      String ref, String turnId,
-                      java.util.function.Supplier<com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger> ledger) {
+    /** 槽位换装与轮前快照的入参。 */
+    public record BindSpec(ChatCommand cmd, RunChannel channel, WenquSourcePool pool, ExecutionPolicy policy,
+                           String ref, String turnId,
+                           java.util.function.Supplier<
+                                   com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger> ledger) {
+    }
+
+    public Bound bind(BindSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        RunChannel channel = spec.channel();
+        WenquSourcePool pool = spec.pool();
+        ExecutionPolicy policy = spec.policy();
+        String ref = spec.ref();
+        String turnId = spec.turnId();
+        java.util.function.Supplier<com.wenqu.ai.agent.subagent.SubAgentConsultService.Ledger> ledger =
+                spec.ledger();
         ConcurrentLinkedQueue<String> spills = new ConcurrentLinkedQueue<>();
         WenquAgentxTools.TurnHooks hooks = tools.newHooks(cmd, ref, () -> turnId, spills, ledger.get());
         AgentxTurnSlot slot = sessions.turnSlot(cmd);
-        slot.begin(tools.newTurn(cmd, pool, channel, policy, hooks, slot.workspaceMemoryTainted()));
+        slot.begin(tools.newTurn(new WenquAgentxToolsApiB.TurnSpec(
+                cmd, pool, channel, policy, hooks, slot.workspaceMemoryTainted())));
         ProjectTurnChangesService.Start changes =
                 cmd.isApiKey() ? null : turnChangeService.start(cmd.getSessionId(), turnId);
         return new Bound(slot, hooks, spills, changes);

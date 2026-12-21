@@ -209,8 +209,8 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
         }
         // 拒绝理由一并落库（只发帧不落库的话，刷新后这张红叉卡就说不清为什么红）
         for (ToolUseBlock call : denied) {
-            rec.toolCall(call.getName(), "error", argsOf(call), 0L, System.currentTimeMillis(), 0L,
-                    denyMessage(policy, call.getName()));
+            rec.toolCall(new AgentxTurnRecording.ToolCallInput(call.getName(), "error", argsOf(call), 0L,
+                    System.currentTimeMillis(), 0L, denyMessage(policy, call.getName())));
         }
     }
 

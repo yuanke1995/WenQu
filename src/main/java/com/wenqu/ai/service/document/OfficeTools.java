@@ -38,6 +38,9 @@ public class OfficeTools {
 
     static final long ARTIFACT_MAX_BYTES = 1024 * 1024;
 
+    /** 工具管线桥接的本轮 ToolContext（officeRender 因参数上限不直接接收，由 OfficeToolProvider 包装回调注入）。 */
+    private static final ThreadLocal<Map<String, Object>> CURRENT_TOOL_CONTEXT = new ThreadLocal<>();
+
     private final SandboxService sandboxService;
     private final OfficeDocumentService office;
     private final ArtifactService artifactService;
@@ -130,8 +133,8 @@ public class OfficeTools {
             @ToolParam(description = "输出格式：png（默认）或 pdf", required = false) String format,
             @ToolParam(description = "要渲染的页码，逗号分隔（1-based）；省略=第 1 页（pdf 输出时为全部）", required = false) String pages,
             @ToolParam(description = "PNG 清晰度 DPI（72~300，默认 144）", required = false) Integer dpi,
-            @ToolParam(description = "输出文件路径前缀；省略=与输入同目录同名", required = false) String outputPath,
-            ToolContext ctx) {
+            @ToolParam(description = "输出文件路径前缀；省略=与输入同目录同名", required = false) String outputPath) {
+        ToolContext ctx = currentToolContext();
         String uid = uid(ctx), sid = sid(ctx);
         if (uid == null || sid == null){ return "无法定位当前会话，渲染失败"; }
         String srcExt = OfficeDocumentService.extOf(filePath);
@@ -281,6 +284,19 @@ public class OfficeTools {
 
     private static String norm(String v) {
         return v == null ? "" : v.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    public static void bindToolContext(Map<String, Object> context) {
+        CURRENT_TOOL_CONTEXT.set(context);
+    }
+
+    public static void clearToolContext() {
+        CURRENT_TOOL_CONTEXT.remove();
+    }
+
+    private static ToolContext currentToolContext() {
+        Map<String, Object> context = CURRENT_TOOL_CONTEXT.get();
+        return context == null ? null : new ToolContext(context);
     }
 
     private static String uid(ToolContext ctx) {

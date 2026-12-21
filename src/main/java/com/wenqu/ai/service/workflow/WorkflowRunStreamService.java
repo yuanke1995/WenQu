@@ -136,10 +136,10 @@ public class WorkflowRunStreamService {
         String k = key(runId);
         buffers.computeIfAbsent(k, x -> new Buffer());
         if (bus.running(k) != null){ return; }
-        bus.open(k, runId, ownerUid, null,
+        bus.open(new ChatRunBus.OpenSpec(k, runId, ownerUid, null,
                 () -> snapshot(k),
                 () -> false,                                  // 观众走光不中止：任务要跑完
-                () -> buffers.containsKey(k));                // 缓冲随收口清掉，巡检据此回收残留
+                () -> buffers.containsKey(k)));               // 缓冲随收口清掉，巡检据此回收残留
     }
 
     /** 接流者的快照：此刻为止的状态、已产出的每个节点、以及收口那份（若已结束） */

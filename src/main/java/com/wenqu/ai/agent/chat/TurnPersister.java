@@ -59,10 +59,10 @@ public class TurnPersister {
                 .build()) : null;
         // 台账与消息同一处时机：半程轮不落台账（那是中断轮的收尾语义）
         if (in.persist && in.realAnswer) {
-            qaLog.logAsync(in.sessionId, in.question, in.body,
+            qaLog.logAsync(new QaLogService.LogEntry(in.sessionId, in.question, in.body,
                     in.hitDocIds == null ? List.of() : in.hitDocIds,
                     in.hasCitation, in.retrievalAttempted, in.elapsedMs, in.deepThink,
-                    messageId, in.agentId, in.kbIds == null ? List.of() : in.kbIds);
+                    messageId, in.agentId, in.kbIds == null ? List.of() : in.kbIds));
         }
         return messageId;
     }

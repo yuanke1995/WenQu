@@ -33,8 +33,19 @@ public class AgentxBuildPrep {
                            String workspaceMemory, String userMemoryReadonly) {
     }
 
-    public Prepared prepare(ChatCommand cmd, ExecutionPolicy policy, ModelRegistryService.ModelRoute route,
-                            AgentBinding binding, WenquAgentxTools.TurnHooks hooks, AgentxTurnSlot slot) {
+    /** 建实例前准备的入参：命令、档位、模型路由、绑定、本轮钩子与槽位。 */
+    public record PrepareSpec(ChatCommand cmd, ExecutionPolicy policy,
+                              ModelRegistryService.ModelRoute route, AgentBinding binding,
+                              WenquAgentxTools.TurnHooks hooks, AgentxTurnSlot slot) {
+    }
+
+    public Prepared prepare(PrepareSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        ExecutionPolicy policy = spec.policy();
+        ModelRegistryService.ModelRoute route = spec.route();
+        AgentBinding binding = spec.binding();
+        WenquAgentxTools.TurnHooks hooks = spec.hooks();
+        AgentxTurnSlot slot = spec.slot();
         String key = sessions.key(cmd);
         AgentxStepBudget stepBudget = new AgentxStepBudget();
         sessions.noteStepBudget(key, stepBudget);

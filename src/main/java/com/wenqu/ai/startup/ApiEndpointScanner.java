@@ -14,7 +14,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.condition.PatternsRequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -56,7 +58,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@org.springframework.core.annotation.Order(10)
+@Order(10)
 public class ApiEndpointScanner implements ApplicationRunner {
 
     private final RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -324,97 +326,149 @@ public class ApiEndpointScanner implements ApplicationRunner {
         Set<String> boundApiIds = new HashSet<>(menuApiMapper.boundApiIds());
 
         Map<RequestMappingInfo, HandlerMethod> handlerMethods = requestMappingHandlerMapping.getHandlerMethods();
-        int added = 0, total = 0;
-        // 幂等参照：(method, path) → 已登记接口
-        Map<String, ApiEndpoint> existing = new ConcurrentHashMap<>();
-        for (ApiEndpoint a : apiEndpointMapper.selectList(null)) {
-            existing.put(a.getMethod().toUpperCase() + " " + a.getPath(), a);
-        }
-
-        List<ApiEndpoint> toInsert = new ArrayList<>();
-        // 本轮扫描命中的 (method path) 全集，用于收尾清理已退役端点
-        Set<String> liveKeys = new java.util.HashSet<>();
-        // 默认菜单归属：按菜单聚合接口 id，循环结束后逐菜单批量绑定（新登记接口与零归属存量接口共用）
-        Map<String, List<String>> newApiIdsByMenu = new LinkedHashMap<>();
-        Map<String, List<String>> backfillApiIdsByMenu = new LinkedHashMap<>();
-        // 授权点：注解读取结果回写存量行 + 目录表登记
-        Map<String, ApiEndpoint> permissionUpdates = new LinkedHashMap<>();
-        Map<String, String> permissionCatalog = new LinkedHashMap<>();
-        List<String> unannotated = new ArrayList<>();
+        ScanContext ctx = createContext(validMenuIds, boundApiIds);
         for (Map.Entry<RequestMappingInfo, HandlerMethod> e : handlerMethods.entrySet()) {
-            RequestMappingInfo info = e.getKey();
-            HandlerMethod hm = e.getValue();
-            List<String> defMenus = resolveDefaultMenus(hm, validMenuIds);
-            String perm = resolvePermission(hm);
-            if (perm != null){ permissionCatalog.put(perm, resolveModule(hm)); }
-
-            Set<String> patterns = extractPatterns(info);
-            Set<org.springframework.web.bind.annotation.RequestMethod> methods =
-                    info.getMethodsCondition().getMethods();
-            for (String pattern : patterns) {
-                if (pattern == null || !pattern.startsWith("/api/")){ continue; }
-                List<String> ms = methods.isEmpty() ? List.of("ALL")
-                        : methods.stream().map(Enum::name).sorted().toList();
-                for (String m : ms) {
-                    total++;
-                    String key = m + " " + pattern;
-                    liveKeys.add(key);
-                    ApiEndpoint existed = existing.get(key);
-                    if (existed != null) {
-                        // 幂等补齐：内置接口、当前零归属、命中默认对照 → 待绑定（已有任一归属则不动，尊重管理员调整）
-                        if (!defMenus.isEmpty() && isBuiltin(existed) && !boundApiIds.contains(existed.getId())) {
-                            for (String menuId : defMenus) {
-                                backfillApiIdsByMenu.computeIfAbsent(menuId, k -> new ArrayList<>())
-                                        .add(existed.getId());
-                            }
-                        }
-                        // 授权点回写：仅内置行（扫描器所有物）；注解变了或此前未标注 → 幂等更新。
-                        // 方法级注解对同方法多路径只可能给出一个值，注解冲突在编译期/映射期已不存在
-                        if (perm != null && isBuiltin(existed) && !perm.equals(existed.getPermissionCode())) {
-                            permissionUpdates.put(existed.getId(), existed);
-                            existed.setPermissionCode(perm);
-                        }
-                        if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
-                            unannotated.add(m + " " + pattern);
-                        }
-                        continue;
-                    }
-                    ApiEndpoint api = new ApiEndpoint();
-                    api.setId(UUID.randomUUID().toString().replace("-", ""));
-                    api.setMethod(m);
-                    api.setPath(pattern);
-                    api.setName(resolveName(hm));
-                    api.setModule(resolveModule(hm));
-                    api.setPermissionCode(perm);
-                    api.setBuiltin(1);
-                    toInsert.add(api);
-                    existing.put(key, api);
-                    for (String menuId : defMenus) {
-                        newApiIdsByMenu.computeIfAbsent(menuId, k -> new ArrayList<>()).add(api.getId());
-                    }
-                    if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
-                        unannotated.add(m + " " + pattern);
-                    }
-                }
-            }
+            processHandler(ctx, e.getKey(), e.getValue());
         }
-        added += insertEndpointsInBatch(toInsert);
+        int added = insertEndpointsInBatch(ctx.toInsert);
         // 新登记接口的默认归属：按菜单批量 INSERT ... SELECT，只绑定库里真实存在的接口行
+        int bound = bindMenuEntries(ctx.newApiIdsByMenu);
+        BackfillResult backfill = bindBackfillMenus(ctx.backfillApiIdsByMenu);
+        if (added > 0){ roleService.invalidateEndpointCache(); }
+        if (backfill.bound > 0){ log.info("[ApiScan] 默认菜单归属补齐：{} 个存量接口（此前零归属）", backfill.apis); }
+        // 授权点：注解回写存量行 + 目录表登记。两者都幂等：注解未变则零写
+        int permUpdated = applyPermissionUpdates(ctx);
+        int catalogCount = registerPermissionsInBatch(ctx.permissionCatalog);
+        if (permUpdated > 0 || catalogCount > 0) {
+            log.info("[ApiScan] 授权点回写 {} 个端点，授权点目录同步 {} 个",
+                    permUpdated, catalogCount);
+        }
+        // 标注覆盖自检：受控端点未标注 → WARN 逐条列出。判定侧对未标注端点只放管理员级，
+        // 所以漏标不会造成越权，但会让普通角色突然 403——启动日志必须点名。
+        if (!ctx.unannotated.isEmpty()) {
+            log.warn("[ApiScan] 存在未标注 @Permission 的受控端点（{} 个，非管理员角色将 403）：{}",
+                    ctx.unannotated.size(), ctx.unannotated);
+        }
+        // 已退役端点清理：本次扫描没再命中的**内置登记**行（builtin=1）说明控制器或方法已删。
+        // 不删就是权限页上的僵尸条目——接口清单里还列着、角色还能勾，实际打过去 404。
+        // 手工登记的行（builtin=0，非 Spring 端点或管理员自建的修正）一律不动。
+        // 与 RbacSeedRunner 的 RETIRED_MENUS 同一口径：机制退场后归属数据跟着退场，不留旧副本。
+        int pruned = pruneRetiredEndpoints(ctx);
+        if (pruned > 0) {
+            roleService.invalidateEndpointCache();
+            log.info("[ApiScan] 清理已退役端点：{} 个（扫描不再命中，行与菜单/角色归属一并删除）", pruned);
+        }
+        log.info("[ApiScan] 接口扫描完成：命中 {} 个端点，新登记 {} 个，默认菜单归属 {} 条", ctx.total, added, bound);
+    }
+
+    /** 初始化扫描上下文：载入已登记接口（(method, path) → 接口）作为幂等参照 */
+    private ScanContext createContext(Set<String> validMenuIds, Set<String> boundApiIds) {
+        ScanContext ctx = new ScanContext(validMenuIds, boundApiIds);
+        for (ApiEndpoint a : apiEndpointMapper.selectList(null)) {
+            ctx.existing.put(a.getMethod().toUpperCase() + " " + a.getPath(), a);
+        }
+        return ctx;
+    }
+
+    /** 处理一个 HandlerMethod：解析默认归属与授权点，并展开其全部路径×方法组合 */
+    private void processHandler(ScanContext ctx, RequestMappingInfo info, HandlerMethod hm) {
+        List<String> defMenus = resolveDefaultMenus(hm, ctx.validMenuIds);
+        String perm = resolvePermission(hm);
+        if (perm != null){ ctx.permissionCatalog.put(perm, resolveModule(hm)); }
+        ctx.hm = hm;
+        ctx.defMenus = defMenus;
+        ctx.perm = perm;
+
+        Set<String> patterns = extractPatterns(info);
+        Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+        for (String pattern : patterns) {
+            processPattern(ctx, pattern, methods);
+        }
+    }
+
+    private void processPattern(ScanContext ctx, String pattern, Set<RequestMethod> methods) {
+        if (pattern == null || !pattern.startsWith("/api/")){ return; }
+        List<String> ms = methods.isEmpty() ? List.of("ALL")
+                : methods.stream().map(Enum::name).sorted().toList();
+        for (String m : ms) {
+            processEndpoint(ctx, pattern, m);
+        }
+    }
+
+    private void processEndpoint(ScanContext ctx, String pattern, String m) {
+        HandlerMethod hm = ctx.hm;
+        List<String> defMenus = ctx.defMenus;
+        String perm = ctx.perm;
+        ctx.total++;
+        String key = m + " " + pattern;
+        ctx.liveKeys.add(key);
+        ApiEndpoint existed = ctx.existing.get(key);
+        if (existed != null) {
+            handleExistingEndpoint(ctx, pattern, m, existed);
+            return;
+        }
+        ApiEndpoint api = new ApiEndpoint();
+        api.setId(UUID.randomUUID().toString().replace("-", ""));
+        api.setMethod(m);
+        api.setPath(pattern);
+        api.setName(resolveName(hm));
+        api.setModule(resolveModule(hm));
+        api.setPermissionCode(perm);
+        api.setBuiltin(1);
+        ctx.toInsert.add(api);
+        ctx.existing.put(key, api);
+        addMenuBindings(ctx.newApiIdsByMenu, defMenus, api.getId());
+        if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
+            ctx.unannotated.add(m + " " + pattern);
+        }
+    }
+
+    private void handleExistingEndpoint(ScanContext ctx, String pattern, String m, ApiEndpoint existed) {
+        HandlerMethod hm = ctx.hm;
+        List<String> defMenus = ctx.defMenus;
+        String perm = ctx.perm;
+        // 幂等补齐：内置接口、当前零归属、命中默认对照 → 待绑定（已有任一归属则不动，尊重管理员调整）
+        if (!defMenus.isEmpty() && isBuiltin(existed) && !ctx.boundApiIds.contains(existed.getId())) {
+            addMenuBindings(ctx.backfillApiIdsByMenu, defMenus, existed.getId());
+        }
+        // 授权点回写：仅内置行（扫描器所有物）；注解变了或此前未标注 → 幂等更新。
+        // 方法级注解对同方法多路径只可能给出一个值，注解冲突在编译期/映射期已不存在
+        if (perm != null && isBuiltin(existed) && !perm.equals(existed.getPermissionCode())) {
+            ctx.permissionUpdates.put(existed.getId(), existed);
+            existed.setPermissionCode(perm);
+        }
+        if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
+            ctx.unannotated.add(m + " " + pattern);
+        }
+    }
+
+    private void addMenuBindings(Map<String, List<String>> byMenu, List<String> defMenus, String apiId) {
+        for (String menuId : defMenus) {
+            byMenu.computeIfAbsent(menuId, k -> new ArrayList<>()).add(apiId);
+        }
+    }
+
+    private int bindMenuEntries(Map<String, List<String>> apiIdsByMenu) {
         int bound = 0;
-        for (Map.Entry<String, List<String>> e : newApiIdsByMenu.entrySet()) {
+        for (Map.Entry<String, List<String>> e : apiIdsByMenu.entrySet()) {
             bound += bindMenuInBatch(e.getKey(), e.getValue());
         }
+        return bound;
+    }
+
+    private BackfillResult bindBackfillMenus(Map<String, List<String>> apiIdsByMenu) {
         int backfilled = 0;
         int backfillApis = 0;
-        for (Map.Entry<String, List<String>> e : backfillApiIdsByMenu.entrySet()) {
+        for (Map.Entry<String, List<String>> e : apiIdsByMenu.entrySet()) {
             backfillApis += e.getValue().size();
             backfilled += bindMenuInBatch(e.getKey(), e.getValue());
         }
-        if (added > 0){ roleService.invalidateEndpointCache(); }
-        if (backfilled > 0){ log.info("[ApiScan] 默认菜单归属补齐：{} 个存量接口（此前零归属）", backfillApis); }
-        // 授权点：注解回写存量行 + 目录表登记。两者都幂等：注解未变则零写
+        return new BackfillResult(backfilled, backfillApis);
+    }
+
+    private int applyPermissionUpdates(ScanContext ctx) {
         int permUpdated = 0;
-        for (ApiEndpoint api : permissionUpdates.values()) {
+        for (ApiEndpoint api : ctx.permissionUpdates.values()) {
             try {
                 ApiEndpoint patch = new ApiEndpoint();
                 patch.setId(api.getId());
@@ -425,34 +479,51 @@ public class ApiEndpointScanner implements ApplicationRunner {
                 log.debug("[ApiScan] 授权点回写跳过 {} {}: {}", api.getMethod(), api.getPath(), ex.getMessage());
             }
         }
-        int catalogCount = registerPermissionsInBatch(permissionCatalog);
-        if (permUpdated > 0 || catalogCount > 0) {
-            log.info("[ApiScan] 授权点回写 {} 个端点，授权点目录同步 {} 个",
-                    permUpdated, catalogCount);
-        }
-        // 标注覆盖自检：受控端点未标注 → WARN 逐条列出。判定侧对未标注端点只放管理员级，
-        // 所以漏标不会造成越权，但会让普通角色突然 403——启动日志必须点名。
-        if (!unannotated.isEmpty()) {
-            log.warn("[ApiScan] 存在未标注 @Permission 的受控端点（{} 个，非管理员角色将 403）：{}",
-                    unannotated.size(), unannotated);
-        }
-        // 已退役端点清理：本次扫描没再命中的**内置登记**行（builtin=1）说明控制器或方法已删。
-        // 不删就是权限页上的僵尸条目——接口清单里还列着、角色还能勾，实际打过去 404。
-        // 手工登记的行（builtin=0，非 Spring 端点或管理员自建的修正）一律不动。
-        // 与 RbacSeedRunner 的 RETIRED_MENUS 同一口径：机制退场后归属数据跟着退场，不留旧副本。
+        return permUpdated;
+    }
+
+    private int pruneRetiredEndpoints(ScanContext ctx) {
         int pruned = 0;
-        for (ApiEndpoint a : existing.values()) {
+        for (ApiEndpoint a : ctx.existing.values()) {
             if (!isBuiltin(a)){ continue; }
-            if (liveKeys.contains(a.getMethod().toUpperCase() + " " + a.getPath())){ continue; }
+            if (ctx.liveKeys.contains(a.getMethod().toUpperCase() + " " + a.getPath())){ continue; }
             menuApiMapper.unbindByApi(a.getId());
             apiEndpointMapper.deleteById(a.getId());
             pruned++;
         }
-        if (pruned > 0) {
-            roleService.invalidateEndpointCache();
-            log.info("[ApiScan] 清理已退役端点：{} 个（扫描不再命中，行与菜单/角色归属一并删除）", pruned);
+        return pruned;
+    }
+
+    /** 扫描累积状态：幂等参照、待插入行、菜单绑定与授权点回写队列 */
+    private static final class ScanContext {
+        private final Set<String> validMenuIds;
+        private final Set<String> boundApiIds;
+        /** 幂等参照：(method, path) → 已登记接口 */
+        private final Map<String, ApiEndpoint> existing = new ConcurrentHashMap<>();
+        /** 本轮扫描命中的 (method path) 全集，用于收尾清理已退役端点 */
+        private final Set<String> liveKeys = new HashSet<>();
+        private final List<ApiEndpoint> toInsert = new ArrayList<>();
+        /** 默认菜单归属：按菜单聚合接口 id，循环结束后逐菜单批量绑定（新登记接口与零归属存量接口共用） */
+        private final Map<String, List<String>> newApiIdsByMenu = new LinkedHashMap<>();
+        private final Map<String, List<String>> backfillApiIdsByMenu = new LinkedHashMap<>();
+        /** 授权点：注解读取结果回写存量行 + 目录表登记 */
+        private final Map<String, ApiEndpoint> permissionUpdates = new LinkedHashMap<>();
+        private final Map<String, String> permissionCatalog = new LinkedHashMap<>();
+        private final List<String> unannotated = new ArrayList<>();
+        /** 当前处理的 HandlerMethod 及其默认菜单归属、授权点（逐个 HandlerMethod 顺序覆盖） */
+        private HandlerMethod hm;
+        private List<String> defMenus;
+        private String perm;
+        private int total;
+
+        private ScanContext(Set<String> validMenuIds, Set<String> boundApiIds) {
+            this.validMenuIds = validMenuIds;
+            this.boundApiIds = boundApiIds;
         }
-        log.info("[ApiScan] 接口扫描完成：命中 {} 个端点，新登记 {} 个，默认菜单归属 {} 条", total, added, bound);
+    }
+
+    /** 存量接口默认归属补齐结果：绑定条数与涉及的接口数 */
+    private record BackfillResult(int bound, int apis) {
     }
 
     /** 单条批量 INSERT 的行数上限：96 表空库首次启动时把 600+ 条逐条 autocommit 压成几条批量语句 */

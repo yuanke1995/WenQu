@@ -220,7 +220,8 @@ public class AgentxEventTranslator {
                     }
                 }
                 long beganAt = recording.markToolStart(callKey);
-                recording.toolCall(recording.lastToolName, "start", recording.lastToolInput, 0L, beganAt, 0L, null);
+                recording.toolCall(new AgentxTurnRecording.ToolCallInput(
+                        recording.lastToolName, "start", recording.lastToolInput, 0L, beganAt, 0L, null));
                 // 进行中必须是 "start"（不是 "running"）：前端 onToolStatus 只认 status==='start' 才建/合并
                 // 实时工具卡。发 "running" 会让前端把这张当终态卡 push 出去，随后的 done 又找不到可合并的
                 // start 卡再 push 一张——一次调用渲染成两张，其中停在 "running" 的那张显示为失败(❌)。
@@ -268,8 +269,9 @@ public class AgentxEventTranslator {
                 long elapsed = beganAt <= 0L ? 0L
                         : Math.max(0L, System.currentTimeMillis() - beganAt - covered);
                 String terminal = failed ? "error" : (denied ? "denied" : "done");
-                java.util.Map<String, Object> subChat = recording.toolCall(name, terminal, args, elapsed, beganAt,
-                        charged, resultText);
+                java.util.Map<String, Object> subChat = recording.toolCall(
+                        new AgentxTurnRecording.ToolCallInput(name, terminal, args, elapsed, beganAt,
+                                charged, resultText));
                 // 前台等待到点的提问：这一帧不是「问完了」，卡片仍可答（答案稍后作为新发言送达）
                 AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
                         toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(

@@ -33,22 +33,41 @@ public class MarketOfficialSeeder {
     /** 官方工作流模板种入市场：DSL 变化时刷新内容与指纹。 */
     public void seedOfficialWorkflow(String key, String name, String description, String dsl) {
         byte[] bytes = payloadStore.workflowPayloadJson(name, description, dsl).getBytes(StandardCharsets.UTF_8);
-        upsertOfficial(MarketItem.TYPE_WORKFLOW, key, name, description, description, "", "1", bytes, "平台模板");
+        upsertOfficial(new OfficialItem(MarketItem.TYPE_WORKFLOW, key, name, description, description, "", "1",
+                bytes, "平台模板"));
+    }
+
+    /** 官方内置技能种入市场的入参包。 */
+    public record SkillSeed(String key, String name, String summary, String description, String version,
+                            byte[] zipBytes) {
     }
 
     /**
      * 官方内置技能种入市场：classpath 里的内置技能不再常驻个人技能目录，
      * 而是以 {@code item_type=skill、author_uid=system} 的官方条目供用户按需安装。
      */
-    public void seedOfficialSkill(String key, String name, String summary, String description,
-                                  String version, byte[] zipBytes) {
-        upsertOfficial(MarketItem.TYPE_SKILL, key, name, summary, description, "官方",
-                version == null || version.isBlank() ? "1" : version, zipBytes, "平台内置技能");
+    public void seedOfficialSkill(SkillSeed seed) {
+        upsertOfficial(new OfficialItem(MarketItem.TYPE_SKILL, seed.key(), seed.name(), seed.summary(),
+                seed.description(), "官方",
+                seed.version() == null || seed.version().isBlank() ? "1" : seed.version(),
+                seed.zipBytes(), "平台内置技能"));
+    }
+
+    private record OfficialItem(String type, String key, String name, String summary, String description,
+                                String tags, String version, byte[] bytes, String note) {
     }
 
     /** 按（类型、key、system 作者）幂等建或刷新；内容指纹变化才更新元数据并记版本。 */
-    private void upsertOfficial(String type, String key, String name, String summary, String description,
-                                String tags, String version, byte[] bytes, String note) {
+    private void upsertOfficial(OfficialItem in) {
+        String type = in.type();
+        String key = in.key();
+        String name = in.name();
+        String summary = in.summary();
+        String description = in.description();
+        String tags = in.tags();
+        String version = in.version();
+        byte[] bytes = in.bytes();
+        String note = in.note();
         MarketItem item = itemMapper.selectOne(new QueryWrapper<MarketItem>()
                 .eq("item_type", type)
                 .eq("item_key", key)

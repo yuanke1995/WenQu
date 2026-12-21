@@ -1,40 +1,27 @@
 package com.wenqu.ai.service.org;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.NotificationMapper;
-import com.wenqu.ai.mapper.TenantRequestMapper;
-import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.UserConfigMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Notification;
-import com.wenqu.ai.model.TenantRequest;
-import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.UserConfig;
-import com.wenqu.ai.model.WorkflowRun;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.ops.MailDispatchService;
-import com.wenqu.ai.service.ops.WebPushNotifier;
-import com.wenqu.ai.service.user.UserRoleService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.notify.NotificationListVo;
 import com.wenqu.ai.vo.notify.NotificationRowVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.ops.MailDispatchService;
+import com.wenqu.ai.service.ops.WebPushNotifier;
 
 /**
  * 站内通知服务：异步事件终态的用户可感知面。
@@ -61,26 +48,20 @@ public class NotificationService {
     private final NotificationMapper notificationMapper;
     private final UserConfigMapper userConfigMapper;
     private final ConfigService configService;
-    /** 判定「待处理」是否还真的待处理：审批 / 工作流运行 / 租户申请三张底层表的实时状态 */
-    private final ToolApprovalMapper toolApprovalMapper;
-    private final WorkflowRunMapper workflowRunMapper;
-    private final TenantRequestMapper tenantRequestMapper;
-    /** 管理员判定（eval.decline 这类平台级预警的收件人范围） */
-    private final RoleService roleService;
-    /** 用户表（createForAdmins 解析管理员级账号清单） */
-    private final UserMapper userMapper;
-    /** 多角色表服务（createForAdmins 按角色圈定收件人） */
-    private final UserRoleService userRoleService;
     /** Web Push：一条<b>新</b>通知落库后推给本人已订阅的设备（旁路，失败只记日志） */
     private final WebPushNotifier webPush;
     /** 邮件外发：落库后判规则并写投递台账；SMTP 发送由后台任务承担 */
     private final MailDispatchService mailDispatch;
+    /** 待处理类通知的实时状态补全与自动归档 */
+    private final NotificationActionableEnricher actionableEnricher;
+    /** 管理员/平台级通知收件人解析 */
+    private final NotificationRecipientResolver recipientResolver;
 
     /** 列表单次上限（防止一次拉爆；前端铃铛面板一屏足够） */
     private static final int LIST_MAX_LIMIT = 200;
 
     /**
-     * 产生一条通知（旁路语义：内部全捕获，失败只记 WARN 不向上抛）。
+     * 一条通知的载荷。
      *
      * @param uid      接收人（必填，空/SYSTEM 直接跳过——没有归属人的事件没有通知对象）
      * @param type     类型常量（Notification.TYPE_*）
@@ -88,21 +69,31 @@ public class NotificationService {
      * @param content  详情（可空；超 990 字符截断，与列宽 1000 留余量）
      * @param refType  跳转目标类型（可空）
      * @param refId    跳转目标 ID（可空）
-     */
-    public void create(String uid, String type, String title, String content, String refType, String refId) {
-        create(uid, type, title, content, refType, refId, null, null);
-    }
-
-    /**
-     * 带去重键与二级跳转目标的重载（其余参数同上）。
-     *
      * @param dedupKey 去重键：同 (uid,type,dedupKey) 在 {@link #dedupWindowMin()} 窗口内且仍<b>未读</b>的，
      *                合并到已有那条（hitCount+1、刷新文案与跳转、置顶），而非新增行——同一工作流反复失败
      *                不会被刷屏。传 null = 不去重（如解析成功这类希望逐条可见的事件）。
      * @param refSub   二级跳转目标（工作流审批=runId；工具审批=approvalId），供前端直达可裁决位置。
      */
-    public void create(String uid, String type, String title, String content, String refType,
-                        String refId, String dedupKey, String refSub) {
+    public record NotifyCmd(String uid, String type, String title, String content, String refType,
+                            String refId, String dedupKey, String refSub) {
+        /** 不带去重键与二级跳转目标的 6 参构造。 */
+        public NotifyCmd(String uid, String type, String title, String content, String refType, String refId) {
+            this(uid, type, title, content, refType, refId, null, null);
+        }
+    }
+
+    /**
+     * 产生一条通知（旁路语义：内部全捕获，失败只记 WARN 不向上抛）。
+     */
+    public void create(NotifyCmd notify) {
+        String uid = notify.uid();
+        String type = notify.type();
+        String title = notify.title();
+        String content = notify.content();
+        String refType = notify.refType();
+        String refId = notify.refId();
+        String dedupKey = notify.dedupKey();
+        String refSub = notify.refSub();
         try {
             if (uid == null || uid.isBlank() || RequestUser.SYSTEM.equals(uid)) {
                 log.debug("[NOTIFY] 跳过无归属通知 type={} title={}", type, title);
@@ -122,8 +113,8 @@ public class NotificationService {
                         .last("LIMIT 1"));
                 if (exist != null) {
                     exist.setHitCount((exist.getHitCount() == null ? 1 : exist.getHitCount()) + 1);
-                    exist.setTitle(clean(title, 190));
-                    exist.setContent(clean(content, 990));
+                    exist.setTitle(NotificationTextCleaner.clean(title, 190));
+                    exist.setContent(NotificationTextCleaner.clean(content, 990));
                     exist.setRefType(refType);
                     exist.setRefId(refId);
                     exist.setRefSub(refSub);
@@ -137,8 +128,8 @@ public class NotificationService {
             Notification n = new Notification();
             n.setUid(uid);
             n.setType(type);
-            n.setTitle(clean(title, 190));
-            n.setContent(clean(content, 990));
+            n.setTitle(NotificationTextCleaner.clean(title, 190));
+            n.setContent(NotificationTextCleaner.clean(content, 990));
             n.setRefType(refType);
             n.setRefId(refId);
             n.setRefSub(refSub);
@@ -231,35 +222,26 @@ public class NotificationService {
      * 同样是旁路语义：解析收件人失败/无管理员时静默跳过，绝不上抛。
      */
     public void createForAdmins(String type, String title, String content, String refType, String refId) {
-        createForAdmins(type, title, content, refType, refId, null);
+        createForAdmins(new AdminNotice(type, title, content, refType, refId, null));
     }
 
     /**
-     * 带合并键的管理员预警：同一巡检项反复失败时只累加未读那一行，避免把铃铛刷爆。
+     * 带合并键的管理员预警载荷。
      * <p>去重键由调用方给（如 {@code ops:checkup:disk}）；null = 不去重。
      */
-    public void createForAdmins(String type, String title, String content, String refType, String refId,
-                                String dedupKey) {
-        try {
-            List<String> codes = roleService.adminCodes();
-            if (codes.isEmpty()){ return; }
-            // 收件人按多角色表圈定（c_ai_user_role；任一管理员级角色即收件人）
-            List<String> adminUids = userRoleService.uidsWithAnyRole(codes);
-            if (adminUids.isEmpty()){ return; }
-            List<com.wenqu.ai.model.User> admins = userMapper.selectList(
-                    new LambdaQueryWrapper<com.wenqu.ai.model.User>()
-                            .in(com.wenqu.ai.model.User::getUid, adminUids));
-            for (com.wenqu.ai.model.User u : admins) {
-                if (u.getStatus() == null || u.getStatus() != 1){ continue; }
-                // 收件人限定在本租户：A 家的事件不该去敲 B 家管理员的铃铛。
-                // 未绑定线程（系统任务）保持原语义——它本来就在跨租户做事，此时过滤会把所有通知都吞掉
-                String bound = com.wenqu.ai.util.TenantContext.current();
-                if (bound != null && !bound.equals(u.getTenantId() == null || u.getTenantId().isBlank()
-                        ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : u.getTenantId())) { continue; }
-                create(u.getUid(), type, title, content, refType, refId, dedupKey, null);
-            }
-        } catch (Exception e) {
-            log.warn("[NOTIFY] 管理员通知组装失败（不影响主链路）type={} title={} err={}", type, title, e.getMessage());
+    public record AdminNotice(String type, String title, String content, String refType, String refId,
+                              String dedupKey) {
+        /** 不带去重键的 5 参构造。 */
+        public AdminNotice(String type, String title, String content, String refType, String refId) {
+            this(type, title, content, refType, refId, null);
+        }
+    }
+
+    /** 带合并键的管理员预警：同一巡检项反复失败时只累加未读那一行，避免把铃铛刷爆。 */
+    public void createForAdmins(AdminNotice notice) {
+        for (String uid : recipientResolver.adminUids(notice.type(), notice.title())) {
+            create(new NotifyCmd(uid, notice.type(), notice.title(), notice.content(), notice.refType(),
+                    notice.refId(), notice.dedupKey(), null));
         }
     }
 
@@ -268,19 +250,8 @@ public class NotificationService {
      * <p>典型是租户开通申请的批准提醒——租户管理员既看不到也不该批，发给他们只是噪音。
      */
     public void createForSuperadmins(String type, String title, String content, String refType, String refId) {
-        try {
-            List<String> uids = userRoleService.uidsWithAnyRole(List.of("superadmin"));
-            if (uids.isEmpty()) {
-                log.warn("[NOTIFY] 没有任何平台级账号，这类事件无人可处理 type={} title={}", type, title);
-                return;
-            }
-            for (com.wenqu.ai.model.User u : userMapper.selectList(new LambdaQueryWrapper<com.wenqu.ai.model.User>()
-                    .in(com.wenqu.ai.model.User::getUid, uids))) {
-                if (u.getStatus() == null || u.getStatus() != 1){ continue; }
-                create(u.getUid(), type, title, content, refType, refId);
-            }
-        } catch (Exception e) {
-            log.warn("[NOTIFY] 平台级通知组装失败（不影响主链路）type={} title={} err={}", type, title, e.getMessage());
+        for (String uid : recipientResolver.superadminUids(type, title)) {
+            create(new NotifyCmd(uid, type, title, content, refType, refId));
         }
     }
 
@@ -303,107 +274,33 @@ public class NotificationService {
     }
 
     /**
-     * 给「待处理」类条目补 actionable：查底层表的实时状态。
-     * <p>记录已不存在（过保留期/被清理）也按已处理处理，避免一直挂着「去处理」——
-     * 这类历史行不需要回填，列表返回时自动纠正。
-     * <p>只有本页最多 50 条，按三类各做一次 selectBatchIds，不做逐条 N+1。
-     */
-    private void enrichActionable(List<Notification> rows) {
-        if (rows == null || rows.isEmpty()){ return; }
-        Set<String> toolIds = new HashSet<>();
-        Set<String> runIds = new HashSet<>();
-        Set<String> requestIds = new HashSet<>();
-        for (Notification n : rows) {
-            if (n == null){ continue; }
-            String type = n.getType();
-            if (Notification.TYPE_TOOL_APPROVAL.equals(type)
-                    || Notification.TYPE_TOOL_ASK.equals(type)
-                    || Notification.TYPE_PLAN_APPROVAL.equals(type)) {
-                if (n.getRefSub() != null && !n.getRefSub().isBlank()){ toolIds.add(n.getRefSub()); }
-            } else if (Notification.TYPE_WORKFLOW_APPROVAL.equals(type)) {
-                if (n.getRefSub() != null && !n.getRefSub().isBlank()){ runIds.add(n.getRefSub()); }
-            } else if (Notification.TYPE_TENANT_REQUEST.equals(type)) {
-                if (n.getRefId() != null && !n.getRefId().isBlank()){ requestIds.add(n.getRefId()); }
-            }
-        }
-
-        Map<String, String> toolStatus = new HashMap<>();
-        if (!toolIds.isEmpty()) {
-            for (ToolApproval t : toolApprovalMapper.selectBatchIds(toolIds)) {
-                if (t != null){ toolStatus.put(t.getId(), t.getStatus()); }
-            }
-        }
-        Map<String, String> runStatus = new HashMap<>();
-        if (!runIds.isEmpty()) {
-            for (WorkflowRun r : workflowRunMapper.selectBatchIds(runIds)) {
-                if (r != null){ runStatus.put(r.getId(), r.getStatus()); }
-            }
-        }
-        Map<String, String> requestStatus = new HashMap<>();
-        if (!requestIds.isEmpty()) {
-            for (TenantRequest t : tenantRequestMapper.selectBatchIds(requestIds)) {
-                if (t != null){ requestStatus.put(t.getId(), t.getStatus()); }
-            }
-        }
-
-        List<String> autoReadIds = new ArrayList<>();
-        for (Notification n : rows) {
-            if (n == null){ continue; }
-            String type = n.getType();
-            boolean resolvedAction = false;
-            if (Notification.TYPE_TOOL_APPROVAL.equals(type)
-                    || Notification.TYPE_TOOL_ASK.equals(type)
-                    || Notification.TYPE_PLAN_APPROVAL.equals(type)) {
-                // 找不到记录 = 已被清理/不存在，同样不再让人「去处理」
-                boolean act = "PENDING".equals(toolStatus.get(n.getRefSub()));
-                n.setActionable(act);
-                resolvedAction = !act;
-            } else if (Notification.TYPE_WORKFLOW_APPROVAL.equals(type)) {
-                boolean act = "waiting_approval".equals(runStatus.get(n.getRefSub()));
-                n.setActionable(act);
-                resolvedAction = !act;
-            } else if (Notification.TYPE_TENANT_REQUEST.equals(type)) {
-                boolean act = "pending".equals(requestStatus.get(n.getRefId()));
-                n.setActionable(act);
-                resolvedAction = !act;
-            } else if (Notification.TYPE_MODEL_QUOTA.equals(type)) {
-                // 额度类没有可查的「已处理」表：保留到用户手动清理
-                n.setActionable(true);
-            }
-            // 已经处理完的待办不再需要「未读」提醒：顺手置已读，未读角标与待处理桶一起收敛
-            if (resolvedAction && (n.getReadFlag() == null || n.getReadFlag() == 0)) {
-                n.setReadFlag(1);
-                n.setReadTime(LocalDateTime.now());
-                autoReadIds.add(n.getId());
-            }
-        }
-        if (!autoReadIds.isEmpty()) {
-            try {
-                notificationMapper.update(null, new LambdaUpdateWrapper<Notification>()
-                        .in(Notification::getId, autoReadIds)
-                        .eq(Notification::getReadFlag, 0)
-                        .set(Notification::getReadFlag, 1)
-                        .set(Notification::getReadTime, LocalDateTime.now()));
-            } catch (Exception e) {
-                // 自动归档失败不影响列表本身：本次返回仍按已处理展示，下次再试
-                log.warn("[NOTIFY] 已处理通知自动置已读失败 count={}: {}", autoReadIds.size(), e.getMessage());
-            }
-        }
-    }
-
-    /**
-     * 某用户的通知列表（新→旧，支持类型集合/关键词/仅未读/游标分页）。
+     * 通知列表查询条件。
      *
+     * @param uid        接收人
      * @param limit      单页条数（默认 50，上限 {@value #LIST_MAX_LIMIT}）
      * @param type       单类型筛选（历史参数；types 非空时被忽略）
      * @param types      类型集合（可空；如「待处理」桶一次筛多个类型）
      * @param unreadOnly 仅未读（可空 = 全部）
      * @param q          关键词（标题/正文 LIKE；可空）
      * @param cursor     游标（已加载条数 offset；首屏传 0）
+     */
+    public record ListQuery(String uid, int limit, String type, List<String> types,
+                            Boolean unreadOnly, String q, long cursor) {
+    }
+
+    /**
+     * 某用户的通知列表（新→旧，支持类型集合/关键词/仅未读/游标分页）。
+     *
      * @return {items, nextCursor, hasMore, total, unreadCount}；unreadCount 为该用户总未读（不受筛选影响）
      */
-    public NotificationListVo list(String uid, int limit, String type, List<String> types,
-                                   Boolean unreadOnly, String q, long cursor) {
+    public NotificationListVo list(ListQuery query) {
+        String uid = query.uid();
+        int limit = query.limit();
+        String type = query.type();
+        List<String> types = query.types();
+        Boolean unreadOnly = query.unreadOnly();
+        String q = query.q();
+        long cursor = query.cursor();
         int n = Math.max(1, Math.min(limit <= 0 ? 50 : limit, LIST_MAX_LIMIT));
         // 多取 1 条判断是否还有下一页
         LambdaQueryWrapper<Notification> w = baseWrap(uid, type, types, unreadOnly, q);
@@ -412,7 +309,7 @@ public class NotificationService {
         List<Notification> rows = notificationMapper.selectList(w);
         boolean hasMore = rows.size() > n;
         if (hasMore){ rows = rows.subList(0, n); }
-        enrichActionable(rows);
+        actionableEnricher.enrich(rows);
         long total = notificationMapper.selectCount(baseWrap(uid, type, types, unreadOnly, q));
         return new NotificationListVo(
                 rows.stream().map(NotificationService::rowVo).toList(),
@@ -432,7 +329,7 @@ public class NotificationService {
 
     /** 各类型未读计数（铃铛/通知中心的筛选角标用）；返回 {类型: 未读数} */
     public Map<String, Long> countsByType(String uid) {
-        autoReadResolvedPending(uid);
+        actionableEnricher.autoReadResolvedPending(uid);
         Map<String, Long> out = new java.util.LinkedHashMap<>();
         List<Notification> rows = notificationMapper.selectList(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUid, uid).eq(Notification::getReadFlag, 0));
@@ -456,32 +353,9 @@ public class NotificationService {
         return notificationMapper.delete(w);
     }
 
-    /** 待处理类通知：底层记录裁决后自动收敛为已读的类型（与 {@link #enrichActionable} 同一批） */
-    private static final List<String> PENDING_AUTO_READ_TYPES = List.of(
-            Notification.TYPE_TOOL_APPROVAL, Notification.TYPE_TOOL_ASK, Notification.TYPE_PLAN_APPROVAL,
-            Notification.TYPE_WORKFLOW_APPROVAL, Notification.TYPE_TENANT_REQUEST);
-
-    /**
-     * 把「底层已处理但仍未读」的待办通知置已读（与列表的 {@link #enrichActionable} 同一口径）。
-     * <p>未读数轮询必须先过这一道：否则批准/答复/驳回之后，红标要等用户点开通知列表才消失——
-     * 角标与待处理状态各说各话，就是「通知红标不联动」的报法。待处理未读通常只有几条，代价可控。
-     */
-    private void autoReadResolvedPending(String uid) {
-        try {
-            List<Notification> rows = notificationMapper.selectList(new LambdaQueryWrapper<Notification>()
-                    .eq(Notification::getUid, uid)
-                    .eq(Notification::getReadFlag, 0)
-                    .in(Notification::getType, PENDING_AUTO_READ_TYPES));
-            if (!rows.isEmpty()){ enrichActionable(rows); }
-        } catch (Exception e) {
-            // 收敛失败不影响计数本身：本次按原样返回，下次轮询再试
-            log.warn("[NOTIFY] 待处理通知自动收敛失败 uid={}: {}", uid, e.getMessage());
-        }
-    }
-
     /** 未读数（铃铛 Badge 轮询用；只数自己的） */
     public long unreadCount(String uid) {
-        autoReadResolvedPending(uid);
+        actionableEnricher.autoReadResolvedPending(uid);
         return notificationMapper.selectCount(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUid, uid)
                 .eq(Notification::getReadFlag, 0));
@@ -530,41 +404,5 @@ public class NotificationService {
         LocalDateTime threshold = LocalDateTime.now().minusDays(retentionDays);
         return notificationMapper.delete(new LambdaQueryWrapper<Notification>()
                 .lt(Notification::getCreateTime, threshold));
-    }
-
-    /**
-     * 通知文案清洗：折叠空白 → 去 URL 的 query/fragment → 长 URL 只留 host/… → 截断。
-     * <p>URL 正则刻意在中文标点/括号处收口，避免把正文里的「」」一并吃掉。
-     * 历史脏数据由前端渲染层用同一规则再洗一遍，新数据在这里落库前就干净。
-     */
-    private static final Pattern URL_PATTERN =
-            Pattern.compile("https?://[^\\s，。；、）)】」》]+");
-
-    private static String clean(String s, int max) {
-        if (s == null){ return null; }
-        String t = s.trim().replaceAll("\\s+", " ");
-        Matcher m = URL_PATTERN.matcher(t);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String url = m.group();
-            String base = url.split("[?#]", 2)[0].replaceFirst("^https?://", "");
-            String replacement;
-            if (base.length() > 48) {
-                String host = base.split("/", 2)[0];
-                replacement = host + "/…";
-            } else {
-                replacement = base;
-            }
-            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
-        }
-        m.appendTail(sb);
-        return abbreviate(sb.toString(), max);
-    }
-
-    /** 截断（appendOnly 简版：超长截 + 省略号） */
-    private static String abbreviate(String s, int max) {
-        if (s == null){ return null; }
-        String t = s.trim();
-        return t.length() <= max ? t : t.substring(0, max) + "…";
     }
 }

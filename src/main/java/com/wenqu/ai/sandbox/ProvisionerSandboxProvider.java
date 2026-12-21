@@ -373,13 +373,13 @@ public class ProvisionerSandboxProvider {
                                            boolean inheritEnv, String normalizedWorkdir) {
         String sandboxId = sandboxIdForThread(threadId, uid);
         if (createIfMissing) {
-            SandboxRecord record = client().create(
+            SandboxRecord record = client().create(new SandboxProvisionerClient.CreateRequest(
                     sandboxId,
                     threadId,
                     SandboxPaths.uidDirname(uid),
                     loadUserAgentEnv(uid),
                     normalizedWorkdir,
-                    inheritEnv);
+                    inheritEnv));
             if (!java.util.Objects.equals(record.getWorkdirPath(), normalizedWorkdir)) {
                 throw new RuntimeException("created sandbox Workdir does not match requested scope");
             }

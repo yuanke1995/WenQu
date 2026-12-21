@@ -1,16 +1,17 @@
 package com.wenqu.ai.agentx;
 
-import java.util.Map;
 import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agentx.output.ModelOutputParser;
+import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
-import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.chat.TurnNotifyService;
+import com.wenqu.ai.service.goal.GoalRoundSettler;
 import com.wenqu.ai.service.goal.GoalService;
-import com.wenqu.ai.service.goal.GoalTexts;
 import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.service.chat.TurnNotifyService;
 import lombok.RequiredArgsConstructor;
+
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -156,11 +157,12 @@ public class AgentxTurnSettler {
         // 没正常跑完的轮（额度/网关/没启动）不进目标续跑链：否则一次失败会被滚成无限重试。
         // 用户按了停止同理：停止就是「这一轮到此为止」的意思，不能自动再起一轮把停止撤销掉。
         boolean goalTurnHealthy = c.failure == null && !c.loop.neverLaunched();
-        goalService.onRoundSettled(c.cmd.getSessionId(), c.cmd.getUserId(), c.turnId, c.machineMs, goalToolCalls,
-                c.channel, c.answer, goalTurnHealthy, c.loop.stopped() || c.loop.stalled(), c.failure);
+        goalService.onRoundSettled(new GoalRoundSettler.SettleInput(c.cmd.getSessionId(), c.cmd.getUserId(),
+                c.turnId, c.machineMs, goalToolCalls, c.channel, c.answer, goalTurnHealthy,
+                c.loop.stopped() || c.loop.stalled(), c.failure));
         // 收尾标记（【目标完成】/【目标受阻】…）是平台控制信号，落库与下发的正文里不出现：
         // 摘在 onTurnEnd 之后、finish 之前，用户读到的最后一条就是干净的交付说明。
-        c.answer = GoalTexts.stripMarkers(c.answer);
+        c.answer = com.wenqu.ai.service.goal.GoalTexts.stripMarkers(c.answer);
         // 重启接续的轮：旧进程干到哪一步，新实例这边没有记录（AgentxTurnRecording 是新的一份），框架侧也没有
         // 待跑步骤——正文与过程两头空时，收尾判据会把整轮静默丢掉，历史里只剩提问、清单卡还写着已完成。
         // 这种轮必须落一句话交代清楚；本轮真跑出过东西（正文/工具/思考）就不算「空转」，交给正常收尾。
@@ -172,12 +174,11 @@ public class AgentxTurnSettler {
     }
 
     public void close(AgentxFollowCtx c, ModelRegistryService.ModelRoute route, String userMessageId) {
-        finisher.finish(c.cmd, c.channel, c.pool, route, c.hooks.modelRef(), c.contextWindow, c.answer, c.recording,
-                userMessageId, c.loop.stopped(),
-                c.loop.timedOut(), c.ranOutBudget, c.loop.stalled(), c.awaiting, c.startedAt,
-                    c.interactions.humanWaitMs(),
-                    c.prepMs,
-                c.session, c.historyBefore, c.turnId, c.planRecord, c.recoveredNote);
+        finisher.finish(new AgentxTurnFinisher.FinishSpec(
+                c.cmd, c.channel, c.pool, route, c.hooks.modelRef(), c.contextWindow, c.answer,
+                c.recording, userMessageId, c.loop.stopped(), c.loop.timedOut(), c.ranOutBudget,
+                c.loop.stalled(), c.awaiting, c.startedAt, c.interactions.humanWaitMs(), c.prepMs,
+                c.session, c.historyBefore, c.turnId, c.planRecord, c.recoveredNote));
         // 站内通知（旁路：内部全捕获，写不进去只记 WARN，绝不影响这一轮收口）：长轮跑完时
         // 人多半已经切走或锁屏，只靠屏幕看得见等于「跑完没人知道」。
         // 「提前停了」与「没跑成」分两句说：已经写出一半正文的那一轮，用户真读到了东西，
@@ -194,7 +195,7 @@ public class AgentxTurnSettler {
         turnNotify.onTurnSettled(new TurnNotifyService.TurnSettledEvent(c.cmd, c.turnId, c.machineMs,
                 c.recording.toolCallList().size(), c.loop.stopped() || c.loop.stalled(), c.awaiting,
                 earlyExit, !c.answer.isBlank(),
-                c.turnId != null && c.turnId.startsWith(GoalService.GOAL_TURN_ID_PREFIX)));
+                c.turnId != null && c.turnId.startsWith(com.wenqu.ai.service.goal.GoalService.GOAL_TURN_ID_PREFIX)));
     }
 
     public void settlePlan(AgentxFollowCtx c) {
@@ -287,8 +288,8 @@ public class AgentxTurnSettler {
         // 这一轮到此不再有人跟随：还挂在人身上的待办当场收口（框架结算 + 卡片终态 + 待办行落库）。
         // neverLaunched 那一支不碰——那些待办属于**上一轮**，卡片可能正等用户答，本轮没启动不是它的错。
         if (!c.loop.neverLaunched()) {
-            pendingAbandoner.abandon(c.session, c.cmd, c.channel, c.recording,
-                    c.loop.stopped() || c.loop.stalled(), c.pendingAtClose);
+            pendingAbandoner.abandon(new AgentxPendingAbandoner.AbandonSpec(c.session, c.cmd, c.channel,
+                    c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose));
         }
         sessions.setPlanMode(c.cmd, false);
     }

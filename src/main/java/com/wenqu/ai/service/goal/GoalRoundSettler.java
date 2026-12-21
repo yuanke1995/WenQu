@@ -63,6 +63,12 @@ public class GoalRoundSettler {
         java.util.concurrent.locks.ReentrantLock lockFor(String id);
     }
 
+    /** 一轮收尾的入口参数包（不含收尾协作者内部重读的轮次行/目标）。 */
+    public record SettleInput(String sessionId, String userId, String turnId, long machineMs,
+                              int toolCalls, RunChannel channel, String answer,
+                              boolean healthy, boolean stopped, String failure) {
+    }
+
     /** 一轮收尾的上下文包：settle 入口的全部入参 + 持锁后重读的轮次行/目标，收尾各档共用。 */
     public record SettleCtx(Host host, String sessionId, String userId, String turnId,
                              long machineMs, int toolCalls, RunChannel channel, String answer,
@@ -342,7 +348,7 @@ public class GoalRoundSettler {
         // 与搬迁前同一形状的 if / else-if：完成检查轮收尾后若判为「未完成」，直接进补缺口，
         // 不再评估「交付未提交」那一支（那是另一条触发路径，不能叠加）。
         if (c.isCompletionCheck()) {
-            if (afterCompletionCheck(host, goal, c, now, channel)){ return; }
+            if (afterCompletionCheck(ctx, c, now)){ return; }
         } else if (scheduleCompletionCheck(ctx, c, now, newArtifacts, channel)) {
             return;
         }
@@ -354,8 +360,10 @@ public class GoalRoundSettler {
      *
      * @return true=已经处理并返回（调用方不再往下走）
      */
-    private boolean afterCompletionCheck(Host host, Goal goal, GoalContinuation c,
-                                         LocalDateTime now, RunChannel channel) {
+    private boolean afterCompletionCheck(SettleCtx ctx, GoalContinuation c, LocalDateTime now) {
+        Host host = ctx.host();
+        Goal goal = ctx.goal();
+        RunChannel channel = ctx.channel();
         int checks = c.getCompletionCheckCount() + 1;
         c.setCompletionCheckCount(checks);
         // 触发检查时 gaps 一定为空；所以检查轮收尾只要 gaps 非空，就是模型通过
@@ -375,7 +383,7 @@ public class GoalRoundSettler {
             return true;
         }
         c.setCompletionCheck(true);
-        requeue(host, goal, c, now, GoalPhase.COMPLETION_CHECK, channel);
+        requeue(ctx, c, now, GoalPhase.COMPLETION_CHECK);
         log.info("[GOAL] 完成检查未得到提交/缺口，再检查一次: goal={} {}/{}",
                 goal.getId(), checks, maxChecks);
         return true;
@@ -394,7 +402,7 @@ public class GoalRoundSettler {
         }
         c.setCompletionCheck(true);
         c.setCompletionCheckCount(0);
-        requeue(ctx.host(), ctx.goal(), c, now, GoalPhase.COMPLETION_CHECK, channel);
+        requeue(ctx, c, now, GoalPhase.COMPLETION_CHECK);
         log.info("[GOAL] 交付未提交，排完成检查轮: goal={} artifacts={}",
                 ctx.goal().getId(), newArtifacts.size());
         return true;
@@ -426,14 +434,16 @@ public class GoalRoundSettler {
             }
         }
         c.setCompletionCheck(false);
-        requeue(host, goal, c, now, GoalPhase.QUEUED, channel);
+        requeue(ctx, c, now, GoalPhase.QUEUED);
         log.info("[GOAL] 第 {} 轮收尾，排下一轮: goal={} progress={}",
                 round.getN(), goal.getId(), progressed);
     }
 
     /** 排下一轮：写续跑上下文、状态回 RUNNING/QUEUED、释放租约并告知界面。 */
-    private void requeue(Host host, Goal goal, GoalContinuation c, LocalDateTime now,
-                         String phase, RunChannel channel) {
+    private void requeue(SettleCtx ctx, GoalContinuation c, LocalDateTime now, String phase) {
+        Host host = ctx.host();
+        Goal goal = ctx.goal();
+        RunChannel channel = ctx.channel();
         c.setUpdatedAt(now);
         goal.setContinuationJson(c.toJson());
         goal.setStatus(GoalService.RUNNING);

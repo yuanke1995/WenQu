@@ -22,6 +22,8 @@ import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.QuerySplitter;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.user.UserRoleService;
+import com.wenqu.ai.service.eval.RetrievalEvalCatalogSupport;
+import com.wenqu.ai.service.eval.RetrievalEvalEngine;
 
 class RetrievalEvaluationScopeTest {
 
@@ -38,13 +40,13 @@ class RetrievalEvaluationScopeTest {
         };
         RerankService rerankService = new RerankService(configService, null);
         KbRetrievalParamService kbRetrievalParams = new KbRetrievalParamService(null, configService);
-        RetrievalEvaluationService service = new RetrievalEvaluationService(
-                retrievalService, configService, querySplitter, rerankService, kbRetrievalParams,
-                proxy(MessageMapper.class), proxy(KnowledgeMapper.class), proxy(AiDocumentMapper.class),
-                proxy(UserMapper.class), new AppProperties(), proxy(ChatClient.class),
-                new UserRoleService(null, null, null, null, null),
+        RetrievalEvalCatalogSupport catalogSupport = new RetrievalEvalCatalogSupport(
                 new RetrievalEvalCatalogService(null, null, null, null, null),
-                new FollowUpQueryRewriter(proxy(ChatClient.class), null));
+                proxy(KnowledgeMapper.class), proxy(AiDocumentMapper.class));
+        RetrievalEvalEngine engine = new RetrievalEvalEngine(
+                retrievalService, querySplitter, rerankService, kbRetrievalParams);
+        RetrievalEvaluationService service = new RetrievalEvaluationService(
+                catalogSupport, engine, null, null, null, null);
 
         RetrievalEvaluationService.EvalParams normal = new RetrievalEvaluationService.EvalParams(
                 "normal", "normal", null, null, null, null, 5, null, null, null);
@@ -54,8 +56,10 @@ class RetrievalEvaluationScopeTest {
                 new RetrievalEvaluationService.EvalCase("c1", "普通问题", List.of("k1"), ""),
                 new RetrievalEvaluationService.EvalCase("c2", "复杂问题", List.of("k2"), ""));
 
-        service.runGroup(normal, cases, List.of(5), Set.of(), List.of(), null, null, List.of("kb_hr"));
-        service.runGroup(multi, cases, List.of(5), Set.of(), List.of(), null, null, List.of("kb_hr"));
+        service.runGroup(new RetrievalEvaluationService.GroupRunRequest(normal, cases, List.of(5),
+                Set.of(), List.of(), null, null, List.of("kb_hr")));
+        service.runGroup(new RetrievalEvaluationService.GroupRunRequest(multi, cases, List.of(5),
+                Set.of(), List.of(), null, null, List.of("kb_hr")));
 
         assertEquals(List.of("普通问题", "复杂问题", "子问题", "子问题"), recorder.queries);
         recorder.scopedCalls.forEach(scope -> assertEquals(List.of("kb_hr"), List.copyOf(scope)));

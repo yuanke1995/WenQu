@@ -57,7 +57,6 @@ public class GoalVerifier {
      * @param roundN   轮次
      */
     public GoalVerdict verify(Goal goal, GoalProposal proposal, int roundN) {
-        List<String> gaps = new ArrayList<>();
         if (proposal == null) {
             return GoalVerdict.fail(List.of("没有提交完成申请（goal_submit）"), "缺少完成申请", VERIFIER_ID);
         }
@@ -66,23 +65,9 @@ public class GoalVerifier {
             return GoalVerdict.fail(List.of(reason == null || reason.isBlank()
                     ? "模型报告目标受阻" : reason), "模型自报受阻", VERIFIER_ID);
         }
-        if (proposal.getSummary() == null || proposal.getSummary().isBlank()) {
-            gaps.add("缺少交付说明（goal_submit.summary）");
-        }
-        if (!proposal.hasEvidence()) {
-            gaps.add("没有提供任何可核验的证据（goal_submit.evidence）");
-        }
-
-        int passed = 0;
-        for (GoalProposal.Item item : proposal.getEvidence()) {
-            String kind = normalizeKind(item.getKind());
-            String check = checkOne(goal, item, kind);
-            boolean ok = check == null;
-            if (ok){ passed++; }
-            else { gaps.add(check); }
-            persist(new EvidenceDraft(goal, roundN, kind, item,
-                    ok ? GoalEvidence.PASSED : GoalEvidence.FAILED, check));
-        }
+        List<String> gaps = new ArrayList<>();
+        addProposalGaps(proposal, gaps);
+        int passed = verifyEvidence(goal, proposal, roundN, gaps);
 
         if (passed == 0 && !proposal.getEvidence().isEmpty()) {
             gaps.add("所有证据都未通过核验");
@@ -95,51 +80,87 @@ public class GoalVerifier {
         return GoalVerdict.pass("证据核验通过（" + passed + " 条）", VERIFIER_ID);
     }
 
+    private static void addProposalGaps(GoalProposal proposal, List<String> gaps) {
+        if (proposal.getSummary() == null || proposal.getSummary().isBlank()) {
+            gaps.add("缺少交付说明（goal_submit.summary）");
+        }
+        if (!proposal.hasEvidence()) {
+            gaps.add("没有提供任何可核验的证据（goal_submit.evidence）");
+        }
+    }
+
+    private int verifyEvidence(Goal goal, GoalProposal proposal, int roundN, List<String> gaps) {
+        int passed = 0;
+        for (GoalProposal.Item item : proposal.getEvidence()) {
+            String kind = normalizeKind(item.getKind());
+            String check = checkOne(goal, item, kind);
+            boolean ok = check == null;
+            if (ok){ passed++; }
+            else { gaps.add(check); }
+            persist(new EvidenceDraft(goal, roundN, kind, item,
+                    ok ? GoalEvidence.PASSED : GoalEvidence.FAILED, check));
+        }
+        return passed;
+    }
+
     /** @return null=通过；否则是一句可执行的缺口描述 */
     private String checkOne(Goal goal, GoalProposal.Item item, String kind) {
         if (item == null){ return "证据项为空"; }
         String ref = item.getRef() == null ? "" : item.getRef().strip();
-        switch (kind) {
-            case GoalEvidence.KIND_ARTIFACT:
-                if (ref.isEmpty()){ return "产物证据缺少 ref（产物ID或文件名）"; }
-                if (!artifactExists(goal.getUserId(), ref)) {
-                    return "产物不存在或不属于当前用户：" + ref;
-                }
-                return null;
-            case GoalEvidence.KIND_FILE:
-                if (ref.isEmpty()){ return "文件证据缺少 ref（工作区路径）"; }
-                // 沙盒文件在容器里，宿主侧默认查不到；开了严格开关才要求宿主可见。
-                if (settings.verifyLocalFiles()) {
-                    try {
-                        if (!Files.exists(Path.of(ref))){ return "文件不存在：" + ref; }
-                    } catch (Exception e) {
-                        return "文件路径无法解析：" + ref;
-                    }
-                }
-                return null;
-            case GoalEvidence.KIND_COMMAND:
-            case GoalEvidence.KIND_TEST:
-                if (ref.isEmpty()){ return "命令/测试证据缺少 ref"; }
-                if (item.getExitCode() == null){ return "命令/测试证据缺少 exitCode，无法核验：" + ref; }
-                if (item.getExitCode() != 0){ return "命令/测试未通过（exitCode=" + item.getExitCode() + "）：" + ref; }
-                return null;
-            case GoalEvidence.KIND_URL:
-                if (ref.isEmpty()){ return "URL 证据缺少 ref"; }
-                try {
-                    URI uri = URI.create(ref);
-                    if (uri.getScheme() == null || uri.getHost() == null){ return "URL 格式不合法：" + ref; }
-                } catch (Exception e) {
-                    return "URL 格式不合法：" + ref;
-                }
-                return null;
-            case GoalEvidence.KIND_TEXT:
-                if ((item.getNote() == null || item.getNote().isBlank()) && ref.isEmpty()) {
-                    return "文本证据缺少说明";
-                }
-                return null;
-            default:
-                return "未知证据类型：" + item.getKind();
+        return switch (kind) {
+            case GoalEvidence.KIND_ARTIFACT -> checkArtifact(goal, ref);
+            case GoalEvidence.KIND_FILE -> checkFile(ref);
+            case GoalEvidence.KIND_COMMAND, GoalEvidence.KIND_TEST -> checkCommandOrTest(item, ref);
+            case GoalEvidence.KIND_URL -> checkUrl(ref);
+            case GoalEvidence.KIND_TEXT -> checkText(item, ref);
+            default -> "未知证据类型：" + item.getKind();
+        };
+    }
+
+    private String checkArtifact(Goal goal, String ref) {
+        if (ref.isEmpty()){ return "产物证据缺少 ref（产物ID或文件名）"; }
+        if (!artifactExists(goal.getUserId(), ref)) {
+            return "产物不存在或不属于当前用户：" + ref;
         }
+        return null;
+    }
+
+    private String checkFile(String ref) {
+        if (ref.isEmpty()){ return "文件证据缺少 ref（工作区路径）"; }
+        // 沙盒文件在容器里，宿主侧默认查不到；开了严格开关才要求宿主可见。
+        if (settings.verifyLocalFiles()) {
+            try {
+                if (!Files.exists(Path.of(ref))){ return "文件不存在：" + ref; }
+            } catch (Exception e) {
+                return "文件路径无法解析：" + ref;
+            }
+        }
+        return null;
+    }
+
+    private static String checkCommandOrTest(GoalProposal.Item item, String ref) {
+        if (ref.isEmpty()){ return "命令/测试证据缺少 ref"; }
+        if (item.getExitCode() == null){ return "命令/测试证据缺少 exitCode，无法核验：" + ref; }
+        if (item.getExitCode() != 0){ return "命令/测试未通过（exitCode=" + item.getExitCode() + "）：" + ref; }
+        return null;
+    }
+
+    private static String checkUrl(String ref) {
+        if (ref.isEmpty()){ return "URL 证据缺少 ref"; }
+        try {
+            URI uri = URI.create(ref);
+            if (uri.getScheme() == null || uri.getHost() == null){ return "URL 格式不合法：" + ref; }
+        } catch (Exception e) {
+            return "URL 格式不合法：" + ref;
+        }
+        return null;
+    }
+
+    private static String checkText(GoalProposal.Item item, String ref) {
+        if ((item.getNote() == null || item.getNote().isBlank()) && ref.isEmpty()) {
+            return "文本证据缺少说明";
+        }
+        return null;
     }
 
     private boolean artifactExists(String uid, String ref) {

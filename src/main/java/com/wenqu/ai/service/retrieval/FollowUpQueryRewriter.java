@@ -111,17 +111,27 @@ public class FollowUpQueryRewriter {
     }
 
     /**
-     * 改写检索词。
+     * 一次改写请求。
      *
-     * @param modelRef 本轮对话模型引用（{@code providerId/modelId}）
-     * @param question 本轮用户原始问题
-     * @param query    模型给出的检索词
-     * @param history  会话最近若干条消息（role/content），由调用方按轮裁剪
-     * @param uid      归属用户（用量台账）
+     * @param modelRef  本轮对话模型引用（{@code providerId/modelId}）
+     * @param question  本轮用户原始问题
+     * @param query     模型给出的检索词
+     * @param history   会话最近若干条消息（role/content），由调用方按轮裁剪
+     * @param uid       归属用户（用量台账）
      * @param sessionId 归属会话（用量台账）
      */
-    public Result rewrite(String modelRef, String question, String query,
-                          List<Map<String, Object>> history, String uid, String sessionId) {
+    public record RewriteRequest(String modelRef, String question, String query,
+                                 List<Map<String, Object>> history, String uid, String sessionId) {
+    }
+
+    /** 改写检索词。 */
+    public Result rewrite(RewriteRequest request) {
+        String modelRef = request.modelRef();
+        String question = request.question();
+        String query = request.query();
+        List<Map<String, Object>> history = request.history();
+        String uid = request.uid();
+        String sessionId = request.sessionId();
         long t0 = System.currentTimeMillis();
         String skip = gate(query, history);
         if (skip != null){ return Result.keep(query == null ? "" : query.trim(), skip, 0L); }

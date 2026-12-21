@@ -118,6 +118,11 @@ public class ParseQueueService {
         settings.releaseEmbedPermission();
     }
 
+    /** 并发闸配置热调整（测试经反射调用；实现委托到 {@link ParseQueueSettings}）。 */
+    private void syncEmbedGate() {
+        settings.syncEmbedGate();
+    }
+
     // ===== 配置与统计 =====
 
     public int concurrency() {

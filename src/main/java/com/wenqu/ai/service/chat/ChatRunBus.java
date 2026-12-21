@@ -127,50 +127,61 @@ public class ChatRunBus {
             if (type == null || content == null){ return; }
             try {
                 if ("tool_output".equals(type)) {
-                    com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
-                    String name = o == null ? null : o.getString("name");
-                    String delta = o == null ? null : o.getString("delta");
-                    if (name == null || delta == null){ return; }
-                    StringBuilder buf = toolOutputs.computeIfAbsent(name, k -> new StringBuilder());
-                    buf.append(delta);
-                    if (buf.length() > TOOL_OUTPUT_KEEP) {
-                        buf.delete(0, buf.length() - TOOL_OUTPUT_KEEP);
-                        toolOutputTruncated.put(name, true);
-                    }
-                    return;
-                }
-                if ("tool_status".equals(type)) {
-                    com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
-                    String name = o == null ? null : o.getString("name");
-                    if (name == null || name.isBlank()){ return; }
-                    boolean preparingFrame = Boolean.TRUE.equals(o.get("preparing"));
-                    String status = o.getString("status");
-                    if (preparingFrame) {
-                        preparing.put(name, content);
-                    } else {
-                        preparing.remove(name);
-                        // 正式 start / 终态都意味着上一段输出到此为止：清掉同名缓冲，
-                        // 免得下一次同名调用接上来时快照把上一跑的输出挂到新卡上
-                        if ("start".equals(status) || "done".equals(status) || "error".equals(status)) {
-                            toolOutputs.remove(name);
-                            toolOutputTruncated.remove(name);
-                        }
-                    }
-                    if (RUN_CODE_TOOL.equals(name) && ("start".equals(status) || "done".equals(status)
-                            || "error".equals(status))) {
-                        mirror.remove("runcode_progress");
-                    }
-                    return;
-                }
-                if ("subagent_step".equals(type)) {
-                    if (content.length() > SUBAGENT_FRAME_CHARS){ return; }
-                    if (subagentSteps.size() >= SUBAGENT_FRAME_MAX){ subagentSteps.remove(0); }
-                    subagentSteps.add(content);
+                    observeToolOutput(content);
+                } else if ("tool_status".equals(type)) {
+                    observeToolStatus(content);
+                } else if ("subagent_step".equals(type)) {
+                    observeSubagentStep(content);
                 }
             } catch (Exception e) {
                 // 帧形状变了：这一帧不进快照，实时扇出照常进行
                 log.debug("[RUN] 快照缓冲跳过异常帧: type={} {}", type, e.getMessage());
             }
+        }
+
+        private void observeToolOutput(String content) {
+            com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
+            String name = o == null ? null : o.getString("name");
+            String delta = o == null ? null : o.getString("delta");
+            if (name == null || delta == null){ return; }
+            StringBuilder buf = toolOutputs.computeIfAbsent(name, k -> new StringBuilder());
+            buf.append(delta);
+            if (buf.length() > TOOL_OUTPUT_KEEP) {
+                buf.delete(0, buf.length() - TOOL_OUTPUT_KEEP);
+                toolOutputTruncated.put(name, true);
+            }
+        }
+
+        private void observeToolStatus(String content) {
+            com.alibaba.fastjson2.JSONObject o = JSON.parseObject(content);
+            String name = o == null ? null : o.getString("name");
+            if (name == null || name.isBlank()){ return; }
+            boolean preparingFrame = Boolean.TRUE.equals(o.get("preparing"));
+            String status = o.getString("status");
+            if (preparingFrame) {
+                preparing.put(name, content);
+            } else {
+                preparing.remove(name);
+                // 正式 start / 终态都意味着上一段输出到此为止：清掉同名缓冲，
+                // 免得下一次同名调用接上来时快照把上一跑的输出挂到新卡上
+                if (isToolTerminalStatus(status)) {
+                    toolOutputs.remove(name);
+                    toolOutputTruncated.remove(name);
+                }
+            }
+            if (RUN_CODE_TOOL.equals(name) && isToolTerminalStatus(status)) {
+                mirror.remove("runcode_progress");
+            }
+        }
+
+        private static boolean isToolTerminalStatus(String status) {
+            return "start".equals(status) || "done".equals(status) || "error".equals(status);
+        }
+
+        private void observeSubagentStep(String content) {
+            if (content.length() > SUBAGENT_FRAME_CHARS){ return; }
+            if (subagentSteps.size() >= SUBAGENT_FRAME_MAX){ subagentSteps.remove(0); }
+            subagentSteps.add(content);
         }
 
         /** 快照读取（调用方须持有 run 锁）：把运行期缓冲转成下发副本 */
@@ -291,17 +302,26 @@ public class ChatRunBus {
     }
 
     /**
-     * 开一轮：登记总线并把发起时那条通道挂上。
-     *
-     * @param emitter 本轮一开始那条 SSE 通道（此后事件按它路由回这一轮，观众换了也照样送）
+     * 开轮参数：会话/轮次/发起人、本轮一开始那条 SSE 通道、快照供给、宽限到期回调与存活判据。
      */
-    public void open(String sessionId, String turnId, String userId, SseEmitter emitter,
-                     Supplier<Map<String, Object>> snapshotSource,
-                     BooleanSupplier onGraceExpired, BooleanSupplier turnAlive) {
+    public record OpenSpec(String sessionId, String turnId, String userId, SseEmitter emitter,
+                           Supplier<Map<String, Object>> snapshotSource,
+                           BooleanSupplier onGraceExpired, BooleanSupplier turnAlive) {
+    }
+
+    /**
+     * 开一轮：登记总线并把发起时那条通道挂上。
+     */
+    public void open(OpenSpec spec) {
+        String sessionId = spec.sessionId();
+        String turnId = spec.turnId();
+        String userId = spec.userId();
+        SseEmitter emitter = spec.emitter();
         if (sessionId == null || sessionId.isBlank()){ return; }
         Run prev = runs.remove(sessionId);
         if (prev != null){ close(prev); }// 上一轮残留（会话互斥下不该出现，兜住引用不放）// 上一轮残留（会话互斥下不该出现，兜住引用不放）
-        Run run = new Run(sessionId, turnId, userId, snapshotSource, onGraceExpired, turnAlive);
+        Run run = new Run(sessionId, turnId, userId, spec.snapshotSource(), spec.onGraceExpired(),
+                spec.turnAlive());
         runs.put(sessionId, run);
         if (emitter != null) {
             channels.put(emitter, run);

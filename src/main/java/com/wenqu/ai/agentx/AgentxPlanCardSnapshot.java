@@ -40,7 +40,7 @@ public class AgentxPlanCardSnapshot {
         } else if (!draft.isEmpty()) {
             fillDraft(card, draft, all, revising, revisionFeedback);
         } else if (recording.planPendingNow() && !all.isEmpty()) {
-            fillPending(card, all, revising, revisionFeedback, recording, timeoutMs);
+            fillPending(card, all, new RevisionState(revising, revisionFeedback), recording, timeoutMs);
         } else {
             return null;
         }
@@ -90,10 +90,15 @@ public class AgentxPlanCardSnapshot {
         if (revising){ markRevising(card, true, revisionFeedback); }
     }
 
+    /** 退回重出状态：是否正在重出与上一次退回意见。 */
+    private record RevisionState(boolean revising, String revisionFeedback) {
+    }
+
     /** 待确认态：最后一条版本是待批稿；有退回意见时保留「重出中」标记，否则给倒计时。 */
     private void fillPending(Map<String, Object> card, java.util.List<Map<String, Object>> all,
-                             boolean revising, String revisionFeedback,
-                             AgentxTurnRecording recording, long timeoutMs) {
+                             RevisionState revision, AgentxTurnRecording recording, long timeoutMs) {
+        boolean revising = revision.revising();
+        String revisionFeedback = revision.revisionFeedback();
         Map<String, Object> last = all.get(all.size() - 1);
         java.util.List<Map<String, Object>> prior = new java.util.ArrayList<>();
         for (int i = 0; i < all.size() - 1; i++){ prior.add(AgentxPlanSteerUtil.planVersionOut(all.get(i))); }

@@ -27,8 +27,19 @@ public class AgentxTurnSubmit {
     private final FrameworkSessions sessions;
     private final WenquAgentxTools tools;
 
-    public AgentSession.Task submit(ChatCommand cmd, AgentSession session, RunChannel channel,
-                                    ExecutionPolicy policy, String turnId, String modelInput, Msg multimodal) {
+    /** 提交本轮的入参。 */
+    public record SubmitSpec(ChatCommand cmd, AgentSession session, RunChannel channel,
+                             ExecutionPolicy policy, String turnId, String modelInput, Msg multimodal) {
+    }
+
+    public AgentSession.Task submit(SubmitSpec spec) {
+        ChatCommand cmd = spec.cmd();
+        AgentSession session = spec.session();
+        RunChannel channel = spec.channel();
+        ExecutionPolicy policy = spec.policy();
+        String turnId = spec.turnId();
+        String modelInput = spec.modelInput();
+        Msg multimodal = spec.multimodal();
         for (String surfaceProblem : sessions.applyToolSurface(cmd, tools.turnGroupedNames(cmd, policy), policy)) {
             channel.emit(RunEventType.WARN, surfaceProblem);
         }

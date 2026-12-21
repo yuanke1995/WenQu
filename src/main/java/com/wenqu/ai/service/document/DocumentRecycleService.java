@@ -1,25 +1,22 @@
 package com.wenqu.ai.service.document;
 
-import java.util.List;
-import java.util.Objects;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.AiDocumentVersionMapper;
-import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.util.RequestUser;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import java.util.List;
+import com.wenqu.ai.mapper.AiDocumentVersionMapper;
 import com.wenqu.ai.service.knowledge.GraphRagService;
 import com.wenqu.ai.service.knowledge.KeywordIndexService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.service.ops.AuditService;
-import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 文档回收站与物理清除：软删、恢复、彻底删除、按库级联清除。
@@ -105,31 +102,7 @@ public class DocumentRecycleService {
      * 与启停用恢复同口径），向量未动、检索即时可用。
      */
     public void restore(String docId) {
-        AiDocument doc = documentMapper.selectRecycledById(docId);
-        if (doc == null){ throw new BizException("回收站中没有该文档（可能已被彻底删除）"); }
-        String effectiveKb = doc.getKbId() == null || doc.getKbId()
-            .isBlank() ? kbResolver.defaultKbId() : doc.getKbId();
-        com.wenqu.ai.model.KnowledgeBase kb = effectiveKb == null ? null : kbMapper.selectById(effectiveKb);
-        if (kb == null || (kb.getDeleted() != null && kb.getDeleted() == 1)) {
-            throw new BizException("该文档所属知识库已删除，无法恢复；可先确认知识库，或直接彻底删除该文档");
-        }
-        if (documentMapper.countActiveSameName(effectiveKb, doc.getFileName()) > 0) {
-            throw new BizException("已存在同名生效文档（" + doc.getFileName() + "），无法恢复；请先处理同名文档");
-        }
-        if (documentMapper.restore(docId) == 0) {
-            throw new BizException("恢复失败：文档状态已变化，请刷新后重试");
-        }
-        if (doc.getStatus() != null && doc.getStatus() == 0) {
-            try {
-                List<Knowledge> blocks = knowledgeMapper.selectList(
-                        new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
-                if (!blocks.isEmpty()){ keywordIndexService.indexChunks(blocks); }
-            } catch (Exception e) {
-                log.warn("[{}] 恢复后关键词索引灌回失败（可稍后 /reindex 修复）: {}", docId, e.getMessage());
-            }
-        }
-        documentMetaCache.invalidate(docId);
-        audit.record("[AUDIT] 文档已从回收站恢复 operator={} docId={} file={}", RequestUser.uid(), docId, doc.getFileName());
+        DocumentRestoreOps.restore(this, docId);
     }
 
     /**
@@ -138,56 +111,59 @@ public class DocumentRecycleService {
      * 删除顺序保证失败可重试不产生不可追溯孤儿；解析中断逻辑保留（parsing 路入口）。
      */
     public void purge(String docId) {
-        // 立即标记删除 + 中断解析线程（图片 join 等待立即响应，不再等阶段检查点）
-        // 多实例语义：deletedFlags/parseThreads 为进程内存态——本实例解析的任务可立即中断；
-        // 其他实例上运行的解析任务由 isDocAlive 的 DB 兜底感知（删除后 selectById 为 null），
-        // 在阶段检查点（入库每 10 块/向量化每批）秒级停止并清理产物，保证跨实例不产生孤儿数据。
-        parseState.markDeleted(docId);
-        Thread parseThread = parseState.threadOf(docId);
-        if (parseThread != null && parseThread.isAlive()) {
-            parseThread.interrupt();
-            log.info("[{}] 删除时中断解析线程", docId);
-        }
-        List<Knowledge> chunks = knowledgeMapper.selectList(
-                new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
-        // 删除顺序：先删向量，成功后再删 MySQL 行。
-        // 反序会产生"MySQL 已删、向量残留"的不可见孤儿（无 knowledgeId 可追溯，只能整库重建）；
-        // 本序若向量删除失败则保留 MySQL 行并抛错，用户可重试删除，不产生不可追溯残留。
-        if (!chunks.isEmpty()) {
-            List<String> vectorIds = chunks.stream().map(Knowledge::getVectorId)
-                    .filter(Objects::nonNull).filter(s -> !s.isBlank()).toList();
-            if (!vectorIds.isEmpty()) {
-                try {
-                    vectorOps.storeOf(docId).delete(vectorIds);
-                } catch (Exception e) {
-                    parseState.clearDeleted(docId); // 删除未完成，撤销删除标志避免误停后续解析
-                    log.error("[{}] 删除向量失败，已中止删除（MySQL 记录保留，可重试）: {}", docId, e.getMessage());
-                    throw new BizException("删除向量失败，文档未删除，请稍后重试");
-                }
-            }
-        }
-        // QA/子块附加索引随文档删除（向量失败不中止删除，行删除兜底；向量残留可整库重建清理）
-        vectorOps.deleteExtrasByDoc(docId);
-        // GraphRAG：该文档的三元组与抽取记录随删（实体保留——无三元组引用的实体不参与图扩展，无害）
-        try {
-            graphRagService.onDocDeleted(docId);
-        } catch (Exception e) {
-            log.warn("[{}] GraphRAG 清理失败（不影响删除）: {}", docId, e.getMessage());
-        }
-        // 核心 DB 删除收进一个事务：知识块 / 版本快照 / 文档行要么一起消失，要么一起保留等重试。
-        // 向量与文件不可事务化，仍按「先向量后 DB」；失败可重试，不会留下不可追溯的孤儿。
-        new TransactionTemplate(txManager).executeWithoutResult(status -> {
-            knowledgeMapper.delete(new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
-            versionMapper.delete(new LambdaQueryWrapper<com.wenqu.ai.model.AiDocumentVersion>()
-                    .eq(com.wenqu.ai.model.AiDocumentVersion::getDocId, docId));
-            documentMapper.hardDelete(docId);
-        });
-        keywordIndexService.deleteByDoc(docId); // 关键词索引同步（best-effort）
-        documentMetaCache.invalidate(docId);
-        // 引用关系清理（纯派生数据，随文档删除）
-        fileStore.cleanupImages(docId);
-        fileStore.cleanupSourceFile(docId);
-        audit.record("[AUDIT] 文档已彻底删除 operator={} docId={}", RequestUser.uid(), docId);
+        DocumentPurgeOps.purge(this, docId);
+    }
+
+    AiDocumentMapper documentMapper() {
+        return documentMapper;
+    }
+
+    KnowledgeMapper knowledgeMapper() {
+        return knowledgeMapper;
+    }
+
+    KnowledgeBaseMapper kbMapper() {
+        return kbMapper;
+    }
+
+    DocumentKbResolver kbResolver() {
+        return kbResolver;
+    }
+
+    AiDocumentVersionMapper versionMapper() {
+        return versionMapper;
+    }
+
+    PlatformTransactionManager txManager() {
+        return txManager;
+    }
+
+    KeywordIndexService keywordIndexService() {
+        return keywordIndexService;
+    }
+
+    GraphRagService graphRagService() {
+        return graphRagService;
+    }
+
+    DocumentMetaCache documentMetaCache() {
+        return documentMetaCache;
+    }
+
+    DocumentFileStore fileStore() {
+        return fileStore;
+    }
+
+    DocumentVectorOps vectorOps() {
+        return vectorOps;
+    }
+
+    DocumentParseState parseState() {
+        return parseState;
+    }
+
+    AuditService audit() {
+        return audit;
     }
 
     /**

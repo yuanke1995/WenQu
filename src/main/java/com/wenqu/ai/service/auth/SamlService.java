@@ -123,8 +123,8 @@ public class SamlService {
             if (profile.externalId() == null || profile.externalId().isBlank()) {
                 return loginErrorRedirect("SAML 断言缺少 NameID，无法确定用户身份");
             }
-            return loginIssuer.completeLogin(p, c, profile, nameId, redirectPath,
-                    frontBaseUrl(p) + FRONTEND_CALLBACK_PATH + "?code=");
+            return loginIssuer.completeLogin(new SamlLoginIssuer.LoginSpec(p, c, profile, nameId,
+                    redirectPath, frontBaseUrl(p) + FRONTEND_CALLBACK_PATH + "?code="));
         } catch (BizException e) {
             return loginErrorRedirect(e.getMessage());
         } catch (Exception e) {

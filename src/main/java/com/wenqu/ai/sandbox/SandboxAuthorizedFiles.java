@@ -88,7 +88,8 @@ final class SandboxAuthorizedFiles {
             String[] meta = snapshotMeta(normalized, exportPath, command);
             int expectedSize = Integer.parseInt(meta[0]);
             String expectedDigest = meta[1];
-            return transfer(normalized, exportPath, targetPath, maxBytes, expectedSize, expectedDigest);
+            return transfer(new TransferSpec(normalized, exportPath, targetPath, maxBytes,
+                    expectedSize, expectedDigest));
         } catch (RuntimeException exc) {
             operationError = exc;
             deleteQuietly(targetPath);
@@ -122,19 +123,23 @@ final class SandboxAuthorizedFiles {
         return new String[]{tokens[tokens.length - 2], tokens[tokens.length - 1]};
     }
 
+    /** 一次快照下载的路径与完整性期望。 */
+    private record TransferSpec(String normalized, String exportPath, String targetPath,
+                                int maxBytes, int expectedSize, String expectedDigest) {
+    }
+
     /** 流式取回快照并逐字节校验（大小 + SHA-256）。 */
-    private int transfer(String normalized, String exportPath, String targetPath, int maxBytes,
-                         int expectedSize, String expectedDigest) {
+    private int transfer(TransferSpec spec) {
         SandboxRuntimeClient client = backend.getClient();
         MessageDigest digest = Hashes.newDigest();
         int actualSize = 0;
-        try (FileOutputStream out = new FileOutputStream(targetPath)) {
-            var dl = client.downloadFile(exportPath,
+        try (FileOutputStream out = new FileOutputStream(spec.targetPath())) {
+            var dl = client.downloadFile(spec.exportPath(),
                     Duration.ofSeconds(backend.commandTimeoutSecondsForAuthorized()));
             for (byte[] chunk : dl) {
                 actualSize += chunk.length;
-                if (actualSize > maxBytes) {
-                    throw new FileTransferLimitError("file exceeds transfer limit: " + normalized);
+                if (actualSize > spec.maxBytes()) {
+                    throw new FileTransferLimitError("file exceeds transfer limit: " + spec.normalized());
                 }
                 digest.update(chunk);
                 out.write(chunk);
@@ -142,8 +147,9 @@ final class SandboxAuthorizedFiles {
         } catch (java.io.IOException exc) {
             throw new RuntimeException(exc);
         }
-        if (actualSize != expectedSize || !Hashes.toHex(digest.digest()).equals(expectedDigest)) {
-            throw new IllegalArgumentException("file changed during transfer: " + normalized);
+        if (actualSize != spec.expectedSize()
+                || !Hashes.toHex(digest.digest()).equals(spec.expectedDigest())) {
+            throw new IllegalArgumentException("file changed during transfer: " + spec.normalized());
         }
         return actualSize;
     }

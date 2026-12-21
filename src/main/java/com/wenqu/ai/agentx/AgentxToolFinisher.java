@@ -23,9 +23,12 @@ public class AgentxToolFinisher {
     private final AgentxToolGuard toolGuard;
     private final BiFunction<ChatCommand, EffectiveWorkspace, List<String>> workspaceRoots;
 
-    public void finish(HarnessAgent agent, ChatCommand cmd, AgentxTurnSlot slot,
-                       WenquAgentxTools.TurnHooks hooks, AbstractFilesystem frameworkFs,
-                       EffectiveWorkspace ew) {
+    public void finish(AgentxAgentFinalize.Input in, HarnessAgent agent) {
+        ChatCommand cmd = in.cmd();
+        AgentxTurnSlot slot = in.slot();
+        WenquAgentxTools.TurnHooks hooks = in.hooks();
+        AbstractFilesystem frameworkFs = in.frameworkFs();
+        EffectiveWorkspace ew = in.ew();
         AgentxToolDescription.alignWriteFileDescription(agent);
         AgentxToolDescription.alignExecuteDescription(agent);
         toolGuard.apply(agent, slot, cmd, workspaceRoots.apply(cmd, ew));

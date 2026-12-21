@@ -139,10 +139,10 @@ class GoalTurnGuardLocalTest {
             assertThat(service.goalTurnAborted(turnId)).isTrue();
 
             // ---- 2. 取消之后：完成申请与目标进展都写不进去 ----
-            assertThat(service.recordProposal(turnId, "完成了", "[]", "[]", false, null))
+            assertThat(service.recordProposal(new GoalService.Proposal(turnId, "完成了", "[]", "[]", false, null)))
                     .contains("未记录");
             assertThat(roundMapper.byTurnId(turnId).getProposalJson()).isNull();
-            assertThat(service.recordNote(turnId, "[\"a\"]", "[]", "[]", "DELIVER", "写完了", "[]"))
+            assertThat(service.recordNote(new GoalService.NoteRecord(turnId, "[\"a\"]", "[]", "[]", "DELIVER", "写完了", "[]")))
                     .contains("目标已结束");
 
             // ---- 3. 用户插话让位：目标转暂停，且这一轮立刻判为叫停 ----

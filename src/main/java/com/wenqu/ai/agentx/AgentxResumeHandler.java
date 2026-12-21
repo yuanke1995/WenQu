@@ -35,7 +35,8 @@ public class AgentxResumeHandler {
         String reason = req.reason();
         String answer = req.answer();
         if (requestId == null){ return null; }
-        AgentxFollowing f = continuationOpener.open(sessionId, userId, turnId, false, null, false, null);
+        AgentxFollowing f = continuationOpener.open(new AgentxContinuationPrep.Request(
+                sessionId, userId, turnId, false, null, false, null));
         if (f == null){ return null; }
         AgentSession.Task task;
         try {
@@ -59,7 +60,8 @@ public class AgentxResumeHandler {
                     sessionId, turnId);
             return;
         }
-        AgentxFollowing f = continuationOpener.open(sessionId, userId, turnId, recover, guestUid, false, null);
+        AgentxFollowing f = continuationOpener.open(new AgentxContinuationPrep.Request(
+                sessionId, userId, turnId, recover, guestUid, false, null));
         if (f == null) {
             // 接不动必须说：扫描器报「已交给引擎接续 N 条」而这里悄悄返回 null，
             // 用户看到的就是「扫到了、也交接了、什么都没发生」。

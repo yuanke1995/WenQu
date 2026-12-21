@@ -216,10 +216,10 @@ public class OpsCheckupService {
             if (failed.isEmpty()){ return; }
             String names = failed.stream().map(OpsCheckupCheckVo::name).collect(Collectors.joining("、"));
             String keys = failed.stream().map(OpsCheckupCheckVo::key).sorted().collect(Collectors.joining(","));
-            notificationService.createForAdmins(Notification.TYPE_OPS_ALERT,
+            notificationService.createForAdmins(new NotificationService.AdminNotice(Notification.TYPE_OPS_ALERT,
                     "系统巡检发现必须处理的问题",
                     "巡检项：" + names + "。打开「安全与运维 → 系统巡检」查看详情与处置建议。",
-                    "ops", reportId, "ops:checkup:" + keys);
+                    "ops", reportId, "ops:checkup:" + keys));
         } catch (Exception e) {
             log.warn("[OPS] 巡检告警发送失败（不影响巡检本身）：{}", e.getMessage());
         }

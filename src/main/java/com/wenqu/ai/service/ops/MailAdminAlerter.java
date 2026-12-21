@@ -38,9 +38,10 @@ public final class MailAdminAlerter {
                 return out;
             });
             for (String uid : admins) {
-                ns.create(uid, Notification.TYPE_OPS_ALERT, "邮件外发失败：重试已耗尽",
+                ns.create(new NotificationService.NotifyCmd(uid, Notification.TYPE_OPS_ALERT,
+                        "邮件外发失败：重试已耗尽",
                         "收件人 " + d.getToAddr() + " · " + MailDispatchService.trunc(err, 200),
-                        "settings", "notify-mail", null, null);
+                        "settings", "notify-mail", null, null));
             }
         } catch (Exception e) {
             log.debug("[MAIL] 耗尽通知管理员失败: {}", e.toString());

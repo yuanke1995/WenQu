@@ -16,9 +16,21 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AgentxMiddlewareSet {
 
-    public void apply(HarnessAgent.Builder agentBuilder, ChatCommand cmd, ExecutionPolicy policy,
-                      AgentxTurnSlot slot, AgentxStepBudget stepBudget, AgentxRepeatGuard repeatGuard,
-                      AgentxFrameworkToolGate toolGate, boolean hasSubagents) {
+    /** 建实例期中间件装配的入参。 */
+    public record ApplySpec(HarnessAgent.Builder agentBuilder, ChatCommand cmd, ExecutionPolicy policy,
+                            AgentxTurnSlot slot, AgentxStepBudget stepBudget, AgentxRepeatGuard repeatGuard,
+                            AgentxFrameworkToolGate toolGate, boolean hasSubagents) {
+    }
+
+    public void apply(ApplySpec spec) {
+        HarnessAgent.Builder agentBuilder = spec.agentBuilder();
+        ChatCommand cmd = spec.cmd();
+        ExecutionPolicy policy = spec.policy();
+        AgentxTurnSlot slot = spec.slot();
+        AgentxStepBudget stepBudget = spec.stepBudget();
+        AgentxRepeatGuard repeatGuard = spec.repeatGuard();
+        AgentxFrameworkToolGate toolGate = spec.toolGate();
+        boolean hasSubagents = spec.hasSubagents();
         agentBuilder
                 // 权限由框架持有：档位→模式、按名黑名单→deny 规则；游客 MCP 授权名单一并传入
                 .permissionContext(AgentxPermissions.contextOf(policy, cmd.getGuestMcpServers()))

@@ -1,5 +1,17 @@
 package com.wenqu.ai.service.eval;
 
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.mapper.AgentEvalRunMapper;
+import com.wenqu.ai.model.AgentEvalCase;
+import com.wenqu.ai.model.AgentEvalRun;
+import com.wenqu.ai.model.AgentEvalSuite;
+import com.wenqu.ai.model.Notification;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.util.TenantContext;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -8,29 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import org.springframework.stereotype.Service;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.mapper.AgentEvalResultMapper;
-import com.wenqu.ai.mapper.AgentEvalRunMapper;
-import com.wenqu.ai.model.AgentEvalCase;
-import com.wenqu.ai.model.AgentEvalResult;
-import com.wenqu.ai.model.AgentEvalRun;
-import com.wenqu.ai.model.AgentEvalSuite;
-import com.wenqu.ai.model.Notification;
-import com.wenqu.ai.service.chat.ChatService;
-import com.wenqu.ai.service.chat.CollectingSseEmitter;
-import com.wenqu.ai.service.chat.TurnSource;
 import com.wenqu.ai.service.org.NotificationService;
-import com.wenqu.ai.service.session.SessionService;
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.util.TenantContext;
-import com.wenqu.ai.util.UsageAttr;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 智能体评测执行器：一题一轮走<b>真实问答流水线</b>（检索/人设/工具/引用与网页问答完全一致，
@@ -53,17 +43,15 @@ import lombok.extern.slf4j.Slf4j;
 public class AgentEvalRunner {
 
     private final AgentEvalRunMapper runMapper;
-    private final AgentEvalResultMapper resultMapper;
-    private final SessionService sessionService;
-    private final ChatService chatService;
     private final ChatRunRuntime chatRunRuntime;
     private final AgentEvalScorer scorer;
     private final NotificationService notificationService;
+    private final AgentEvalCaseExecutor caseExecutor;
 
     /** 运行注册表：runId → 取消标记 / 在跑会话 / 展示名（取消入口与执行体两端共用） */
     private final Map<String, RunCtx> active = new ConcurrentHashMap<>();
 
-    private static final class RunCtx {
+    static final class RunCtx {
         final String uid;
         final String agentName;
         final AtomicBoolean cancelled = new AtomicBoolean(false);
@@ -82,17 +70,15 @@ public class AgentEvalRunner {
         return t;
     });
 
-    public AgentEvalRunner(AgentEvalRunMapper runMapper, AgentEvalResultMapper resultMapper,
-                           SessionService sessionService, ChatService chatService,
+    public AgentEvalRunner(AgentEvalRunMapper runMapper,
                            ChatRunRuntime chatRunRuntime, AgentEvalScorer scorer,
-                           NotificationService notificationService) {
+                           NotificationService notificationService,
+                           AgentEvalCaseExecutor caseExecutor) {
         this.runMapper = runMapper;
-        this.resultMapper = resultMapper;
-        this.sessionService = sessionService;
-        this.chatService = chatService;
         this.chatRunRuntime = chatRunRuntime;
         this.scorer = scorer;
         this.notificationService = notificationService;
+        this.caseExecutor = caseExecutor;
     }
 
     // ==================== 对外 ====================
@@ -172,7 +158,8 @@ public class AgentEvalRunner {
                     fatal = "总预算用尽（" + (runTimeoutMs / 60_000) + " 分钟），剩余用例未执行";
                     break;
                 }
-                CaseTurn turn = runCase(run, c, ctx, Math.min(perCaseTimeoutMs, deadline - caseStart));
+                AgentEvalCaseExecutor.CaseTurn turn =
+                        runCase(run, c, ctx, Math.min(perCaseTimeoutMs, deadline - caseStart));
                 executed++;
                 latencySum += turn.latencyMs();
                 tokensSum += turn.tokens();
@@ -186,122 +173,27 @@ public class AgentEvalRunner {
             log.warn("[FAIL-LOUD] 评测运行 {} 执行异常: {}", run.getId(), e.getMessage(), e);
             fatal = "执行异常：" + trim(String.valueOf(e.getMessage()), 300);
         }
-        finalizeRun(run, suite, ctx.agentName, cases.size(), executed, passed, scored, scoreSum,
-                latencySum, tokensSum, ctx.cancelled.get(), fatal);
+        finalizeRun(run, suite, ctx.agentName, new RunStats(cases.size(), executed, passed, scored,
+                scoreSum, latencySum, tokensSum, ctx.cancelled.get(), fatal));
+    }
+
+    /** 一轮运行收口所需的聚合指标与终态。 */
+    private record RunStats(int total, int executed, int passed, int scored, double scoreSum,
+                            long latencySum, long tokensSum, boolean cancelled, String fatal) {
     }
 
     /** 单题：临时会话 → 完整问答一轮 → 评分 → 写 result。会话清理在 finally，异常也不泄漏 */
-    private CaseTurn runCase(AgentEvalRun run, AgentEvalCase c, RunCtx ctx, long timeoutMs) {
-        String uid = run.getCreatedBy();
-        long t0 = System.currentTimeMillis();
-        String sessionId = sessionService.createTempSession(uid);
-        ctx.currentSession.set(sessionId);
-        AgentEvalResult result = new AgentEvalResult();
-        result.setRunId(run.getId());
-        result.setCaseId(c.getId());
-        result.setQuestion(trim(c.getQuestion(), 2000));
-        long tokens = 0;
-        try {
-            String replayPrefix = replayPrefixOf(c);
-            CollectingSseEmitter sink = new CollectingSseEmitter();
-            com.wenqu.ai.agent.chat.AgentTurnOverride override =
-                    run.getAgentRevision() == null ? null
-                            : com.wenqu.ai.agent.chat.AgentTurnOverride.revision(run.getAgentRevision());
-            boolean timeout;
-            try {
-                chatService.chat(ChatCommand.of(sessionId, c.getQuestion(), uid)
-                        .userImages(List.of()).attachments(List.of()).skills(List.of())
-                        .agentId(run.getAgentId())
-                        .agentConfigOverride(override)
-                        .replayPrefix(replayPrefix)
-                        .source(TurnSource.EVAL).sourceName("评测 · " + ctx.agentName)
-                        .build(), sink);
-                timeout = !sink.awaitDone(timeoutMs);
-            } finally {
-                // 收集型通道不触发 onCompletion，必须主动清登记，否则 ChatRunRuntime 的 ACTIVE_SSE 残留
-                ChatRunRuntime.forgetSseChannel(sink);
-            }
-            if (ctx.cancelled.get()){ return new CaseTurn(result, 0, 0); }// 已取消：不写失败行，外层收口// 已取消：不写失败行，外层收口
-
-            if (timeout) {
-                fail(result, "单题超时（" + (timeoutMs / 1000) + " 秒）未收到完整回答");
-                result.setLatencyMs(System.currentTimeMillis() - t0);
-                insertResult(result);
-                return new CaseTurn(result, result.getLatencyMs(), 0);
-            }
-            if (sink.lastError() != null && !sink.lastError().isBlank()) {
-                fail(result, "执行失败：" + trim(sink.lastError(), 300));
-                result.setLatencyMs(System.currentTimeMillis() - t0);
-                insertResult(result);
-                return new CaseTurn(result, result.getLatencyMs(), 0);
-            }
-
-            String answer = sink.answer();
-            JSONObject done = parseDone(sink.donePayload());
-            if (done != null) {
-                String fc = done.getString("finalContent");
-                if (fc != null && !fc.isBlank()){ answer = fc; }
-                JSONObject tk = done.getJSONObject("tokens");
-                if (tk != null && tk.getLong("total") != null){ tokens = tk.getLong("total"); }
-            }
-            List<Map<String, Object>> sources = mapList(done, "sources");
-            List<Map<String, Object>> toolCallList = mapList(done, "toolCalls");
-            JSONArray toolCalls = done == null ? null : done.getJSONArray("toolCalls");
-
-            // 引用召回 → 评判 → 综合分（评判在 UsageAttr kind=eval 下同步调用，费用单列「评测」）
-            AgentEvalScorer.RecallOutcome rec = scorer.recall(c, sources);
-            Object[] faithRel = null;
-            if (run.getJudgeModel() != null && !run.getJudgeModel().isBlank()) {
-                String judgeMode = scorer.judgeModeOf(c);
-                UsageAttr.hold(new UsageAttr.Attr(uid, sessionId, null, "eval"));
-                try {
-                    faithRel = scorer.judge(c.getQuestion(), sources, toolCallList, answer, run.getJudgeModel(),
-                            judgeMode, replayPrefix);
-                    result.setJudgeMode(judgeMode);
-                } catch (Exception e) {
-                    log.warn("[AGENT-EVAL] 用例评判失败（按引用召回单独计分）run={} case={}: {}",
-                            run.getId(), c.getId(), e.getMessage());
-                } finally {
-                    UsageAttr.clear();
-                }
-            }
-            AgentEvalScorer.ScoreOutcome so = scorer.score(c, rec, faithRel,
-                    run.getPassScore() == null ? 60 : run.getPassScore());
-
-            result.setSources(trim(JSON.toJSONString(sources == null ? List.of() : sources), 32 * 1024));
-            result.setToolCalls(toolCalls == null ? null : trim(toolCalls.toJSONString(), 8 * 1024));
-            result.setAnswer(trim(answer, 8000));
-            result.setRecall(so.recall());
-            result.setFaithfulness(so.faithfulness());
-            result.setRelevance(so.relevance());
-            result.setJudgeNote(so.judgeNote());
-            result.setScore(so.score());
-            result.setPassed(so.passed() ? 1 : 0);
-            result.setFailureReason(so.failureReason());
-            result.setTokens(tokens);
-            result.setLatencyMs(System.currentTimeMillis() - t0);
-            insertResult(result);
-            return new CaseTurn(result, result.getLatencyMs(), tokens);
-        } catch (Exception e) {
-            log.warn("[FAIL-LOUD] 用例执行失败 run={} case={}: {}", run.getId(), c.getId(), e.getMessage(), e);
-            fail(result, "执行失败：" + trim(String.valueOf(e.getMessage()), 300));
-            result.setLatencyMs(System.currentTimeMillis() - t0);
-            insertResult(result);
-            return new CaseTurn(result, result.getLatencyMs(), tokens);
-        } finally {
-            ctx.currentSession.set(null);
-            try {
-                sessionService.deleteSession(uid, sessionId);
-            } catch (Exception ignored) {
-                // 临时会话删除失败不炸主流程（kind=temp 不进会话列表，残留由会话清理兜底）
-            }
-        }
+    private AgentEvalCaseExecutor.CaseTurn runCase(AgentEvalRun run, AgentEvalCase c, RunCtx ctx,
+                                                   long timeoutMs) {
+        return caseExecutor.runCase(run, c, ctx, timeoutMs);
     }
 
     /** 运行收口：聚合指标 + 终态 + 站内通知（通知旁路语义，失败不影响收口） */
-    private void finalizeRun(AgentEvalRun run, AgentEvalSuite suite, String agentName, int total, int executed,
-                             int passed, int scored, double scoreSum, long latencySum, long tokensSum,
-                             boolean cancelled, String fatal) {
+private void finalizeRun(AgentEvalRun run, AgentEvalSuite suite, String agentName, RunStats stats) {
+        int total = stats.total();
+        int executed = stats.executed();
+        int passed = stats.passed();
+        int scored = stats.scored();
         try {
             AgentEvalRun update = runMapper.selectById(run.getId());
             if (update == null){ return; }
@@ -309,18 +201,18 @@ public class AgentEvalRunner {
             update.setPassed(passed);
             if (executed > 0) {
                 update.setPassRate(round2(passed * 100.0 / executed));
-                update.setAvgLatencyMs(latencySum / executed);
+                update.setAvgLatencyMs(stats.latencySum() / executed);
             } else {
                 update.setPassRate(null);
                 update.setAvgLatencyMs(null);
             }
-            update.setAvgScore(scored == 0 ? null : round2(scoreSum / scored));
-            update.setTotalTokens(tokensSum);
+            update.setAvgScore(scored == 0 ? null : round2(stats.scoreSum() / scored));
+            update.setTotalTokens(stats.tokensSum());
             update.setFinishedAt(LocalDateTime.now());
-            if (fatal != null) {
+            if (stats.fatal() != null) {
                 update.setStatus("failed");
-                update.setError(fatal);
-            } else if (cancelled) {
+                update.setError(stats.fatal());
+            } else if (stats.cancelled()) {
                 update.setStatus("cancelled");
                 update.setError("已取消：已完成 " + executed + "/" + total + " 条，结果保留");
             } else {
@@ -331,7 +223,7 @@ public class AgentEvalRunner {
             log.info("[AGENT-EVAL] 运行 {} 结束：status={} {}/{} 通过率={} 平均分={}",
                     run.getId(), update.getStatus(), passed, executed, update.getPassRate(), update.getAvgScore());
         } catch (Exception e) {
-            log.warn("[FAIL-LOUD] 评测运行收口失败 run={}: {}", run.getId(), e.getMessage(), e);
+            log.warn("[FAIL-LOUD] 评测运行收口失败 run={}: {}", run.getId(), e.getMessage());
         }
     }
 
@@ -351,10 +243,10 @@ public class AgentEvalRunner {
                 title = "评测失败：" + name;
                 content = run.getError() == null ? "本轮回归未完成，详情见运行历史。" : run.getError();
             }
-            notificationService.create(run.getCreatedBy(),
+            notificationService.create(new NotificationService.NotifyCmd(run.getCreatedBy(),
                     "failed".equals(run.getStatus()) ? Notification.TYPE_AGENT_EVAL_FAILED
                             : Notification.TYPE_AGENT_EVAL_DONE,
-                    title, content, "agentEval", run.getAgentId());
+                    title, content, "agentEval", run.getAgentId()));
         } catch (Exception e) {
             log.debug("[AGENT-EVAL] 站内通知发送失败（不影响收口）: {}", e.getMessage());
         }
@@ -370,80 +262,14 @@ public class AgentEvalRunner {
 
     // ==================== 小工具 ====================
 
-    private void insertResult(AgentEvalResult r) {
-        try {
-            resultMapper.insert(r);
-        } catch (Exception e) {
-            log.warn("[FAIL-LOUD] 评测结果落库失败 run={} case={}: {}", r.getRunId(), r.getCaseId(), e.getMessage());
-        }
-    }
-
-    /** 失败行公共填充：问题快照调用方已设，这里补失败语义 */
-    private void fail(AgentEvalResult r, String reason) {
-        r.setPassed(0);
-        r.setFailureReason(reason);
-    }
-
-    /**
-     * 解析 done 载荷。坑账：{@code CollectingSseEmitter} 把 done 帧的 content（本身就是一份 JSON 串）
-     * 再 {@code toJSONString} 了一次——落进来的是「字符串里套 JSON」的双层形态，直接 parseObject 会拿到
-     * 一个字符串而不是对象，sources/toolCalls/tokens 会整体静默丢失。这里先 parse 成通用对象，
-     * 是字符串就再剥一层。
-     */
-    private JSONObject parseDone(String payload) {
-        if (payload == null || payload.isBlank()){ return null; }
-        try {
-            Object o = JSON.parse(payload);
-            if (o instanceof JSONObject jo){ return jo; }
-            if (o instanceof String s && !s.isBlank()) {
-                Object inner = JSON.parse(s);
-                if (inner instanceof JSONObject jo2){ return jo2; }
-            }
-        } catch (Exception ignored) {
-            // 坏载荷按无 sources/tokens 处理（回答正文仍取自 token 流累积，不受影响）
-        }
-        return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> mapList(JSONObject done, String key) {
-        if (done == null){ return List.of(); }
-        JSONArray arr = done.getJSONArray(key);
-        return arr == null ? List.of() : (List<Map<String, Object>>) (List<?>) arr.toJavaList(Map.class);
-    }
-
-    /** 用例前文快照 → 转录文本（用户：…/助手：…）；无前缀返回 null。作答与评判共用同一份渲染 */
-    private String replayPrefixOf(AgentEvalCase c) {
-        if (c.getOrigin() == null || c.getOrigin().isBlank()){ return null; }
-        try {
-            JSONObject o = JSON.parseObject(c.getOrigin());
-            JSONArray prefix = o == null ? null : o.getJSONArray("prefix");
-            if (prefix == null || prefix.isEmpty()){ return null; }
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < prefix.size(); i++) {
-                JSONObject t = prefix.getJSONObject(i);
-                if (t == null){ continue; }
-                String content = t.getString("content");
-                if (content == null || content.isBlank()){ continue; }
-                sb.append("user".equals(t.getString("role")) ? "用户" : "助手")
-                        .append("：").append(content).append('\n');
-            }
-            return sb.isEmpty() ? null : sb.toString();
-        } catch (Exception e) {
-            // 坏快照按无前缀处理：前文是增强语境，不该让整条用例炸掉
+    private static String trim(String s, int max) {
+        if (s == null) {
             return null;
         }
-    }
-
-    private static String trim(String s, int max) {
-        if (s == null){ return null; }
         return s.length() > max ? s.substring(0, max) : s;
     }
 
     private static double round2(double v) {
         return Math.round(v * 100.0) / 100.0;
-    }
-
-    private record CaseTurn(AgentEvalResult result, long latencyMs, long tokens) {
     }
 }

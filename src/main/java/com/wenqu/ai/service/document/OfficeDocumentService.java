@@ -1,45 +1,13 @@
 package com.wenqu.ai.service.document;
 
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.rendering.PDFRenderer;
-import org.apache.pdfbox.text.PDFTextStripper;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.CellValue;
-import org.apache.poi.ss.usermodel.DataFormatter;
-import org.apache.poi.ss.usermodel.FormulaEvaluator;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
-import org.apache.poi.xslf.usermodel.XMLSlideShow;
-import org.apache.poi.xslf.usermodel.XSLFShape;
-import org.apache.poi.xslf.usermodel.XSLFSlide;
-import org.apache.poi.xslf.usermodel.XSLFTextShape;
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.poi.xwpf.usermodel.XWPFParagraph;
-import org.apache.poi.xwpf.usermodel.XWPFTable;
-import org.apache.poi.xwpf.usermodel.XWPFTableCell;
-import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.springframework.stereotype.Service;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Office 文档处理内核：格式转换、公式重算、渲染预览。
@@ -114,35 +82,57 @@ public class OfficeDocumentService {
         if ("png".equals(target)) {
             throw new IllegalArgumentException("png 请用 officeRender（可指定页码与清晰度）");
         }
+        return convertBySource(input, src, target);
+    }
+
+    private byte[] convertBySource(byte[] input, String src, String target) throws IOException {
         return switch (src) {
-            case "docx" -> switch (target) {
-                case "txt" -> docxToText(input).getBytes(StandardCharsets.UTF_8);
-                case "html" -> docxToHtml(input).getBytes(StandardCharsets.UTF_8);
-                default -> throw new IllegalArgumentException("docx 不能直接转 " + target + "（可用 txt/html/pdf）");
-            };
-            case "xlsx" -> switch (target) {
-                case "txt" -> xlsxToText(input).getBytes(StandardCharsets.UTF_8);
-                case "csv" -> xlsxToCsv(input).getBytes(StandardCharsets.UTF_8);
-                case "html" -> xlsxToHtml(input).getBytes(StandardCharsets.UTF_8);
-                default -> throw new IllegalArgumentException("xlsx 不能直接转 " + target + "（可用 txt/csv/html/pdf）");
-            };
-            case "pptx" -> switch (target) {
-                case "txt" -> pptxToText(input).getBytes(StandardCharsets.UTF_8);
-                case "html" -> pptxToHtml(input).getBytes(StandardCharsets.UTF_8);
-                default -> throw new IllegalArgumentException("pptx 不能直接转 " + target + "（可用 txt/html/pdf）");
-            };
-            case "pdf" -> switch (target) {
-                case "txt" -> pdfToText(input).getBytes(StandardCharsets.UTF_8);
-                default -> throw new IllegalArgumentException("pdf 不能直接转 " + target + "（可用 txt/png）");
-            };
-            case "txt", "md", "csv", "html", "htm" -> {
-                String text = new String(input, StandardCharsets.UTF_8);
-                yield "html".equals(target) || "htm".equals(target)
-                        ? textToHtml(text).getBytes(StandardCharsets.UTF_8)
-                        : text.getBytes(StandardCharsets.UTF_8);
-            }
+            case "docx" -> convertDocx(input, target);
+            case "xlsx" -> convertXlsx(input, target);
+            case "pptx" -> convertPptx(input, target);
+            case "pdf" -> convertPdf(input, target);
+            case "txt", "md", "csv", "html", "htm" -> convertText(input, target);
             default -> throw new IllegalArgumentException("不支持的转换：" + src + " → " + target);
         };
+    }
+
+    private byte[] convertDocx(byte[] input, String target) throws IOException {
+        return switch (target) {
+            case "txt" -> docxToText(input).getBytes(StandardCharsets.UTF_8);
+            case "html" -> docxToHtml(input).getBytes(StandardCharsets.UTF_8);
+            default -> throw new IllegalArgumentException("docx 不能直接转 " + target + "（可用 txt/html/pdf）");
+        };
+    }
+
+    private byte[] convertXlsx(byte[] input, String target) throws IOException {
+        return switch (target) {
+            case "txt" -> xlsxToText(input).getBytes(StandardCharsets.UTF_8);
+            case "csv" -> xlsxToCsv(input).getBytes(StandardCharsets.UTF_8);
+            case "html" -> xlsxToHtml(input).getBytes(StandardCharsets.UTF_8);
+            default -> throw new IllegalArgumentException("xlsx 不能直接转 " + target + "（可用 txt/csv/html/pdf）");
+        };
+    }
+
+    private byte[] convertPptx(byte[] input, String target) throws IOException {
+        return switch (target) {
+            case "txt" -> pptxToText(input).getBytes(StandardCharsets.UTF_8);
+            case "html" -> pptxToHtml(input).getBytes(StandardCharsets.UTF_8);
+            default -> throw new IllegalArgumentException("pptx 不能直接转 " + target + "（可用 txt/html/pdf）");
+        };
+    }
+
+    private byte[] convertPdf(byte[] input, String target) throws IOException {
+        return switch (target) {
+            case "txt" -> pdfToText(input).getBytes(StandardCharsets.UTF_8);
+            default -> throw new IllegalArgumentException("pdf 不能直接转 " + target + "（可用 txt/png）");
+        };
+    }
+
+    private byte[] convertText(byte[] input, String target) {
+        String text = new String(input, StandardCharsets.UTF_8);
+        return "html".equals(target) || "htm".equals(target)
+                ? textToHtml(text).getBytes(StandardCharsets.UTF_8)
+                : text.getBytes(StandardCharsets.UTF_8);
     }
 
     private static void requireInput(byte[] input) {
@@ -156,161 +146,41 @@ public class OfficeDocumentService {
     // -------- docx --------
 
     String docxToText(byte[] input) throws IOException {
-        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(input))) {
-            StringBuilder sb = new StringBuilder();
-            for (XWPFParagraph p : doc.getParagraphs()) {
-                String t = p.getText();
-                if (t != null && !t.isBlank()){ sb.append(t).append('\n'); }
-            }
-            for (XWPFTable table : doc.getTables()) {
-                for (XWPFTableRow row : table.getRows()) {
-                    List<String> cells = new ArrayList<>();
-                    for (XWPFTableCell c : row.getTableCells()){ cells.add(c.getText()); }
-                    sb.append(String.join("\t", cells)).append('\n');
-                }
-            }
-            return sb.toString();
-        }
+        return OfficeWordConverter.toText(input);
     }
 
     String docxToHtml(byte[] input) throws IOException {
-        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(input))) {
-            StringBuilder sb = new StringBuilder("<article>");
-            for (XWPFParagraph p : doc.getParagraphs()) {
-                String t = p.getText();
-                if (t == null || t.isBlank()){ continue; }
-                sb.append("<p>").append(escapeHtml(t)).append("</p>");
-            }
-            for (XWPFTable table : doc.getTables()) {
-                sb.append("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">");
-                for (XWPFTableRow row : table.getRows()) {
-                    sb.append("<tr>");
-                    for (XWPFTableCell c : row.getTableCells()) {
-                        sb.append("<td>").append(escapeHtml(c.getText())).append("</td>");
-                    }
-                    sb.append("</tr>");
-                }
-                sb.append("</table>");
-            }
-            sb.append("</article>");
-            return page(sb.toString());
-        }
+        return OfficeWordConverter.toHtml(input);
     }
 
     // -------- xlsx --------
 
     String xlsxToText(byte[] input) throws IOException {
-        DataFormatter fmt = new DataFormatter();
-        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(input))) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-                Sheet sheet = wb.getSheetAt(i);
-                sb.append("### ").append(sheet.getSheetName()).append('\n');
-                for (Row row : sheet) {
-                    List<String> cells = new ArrayList<>();
-                    for (Cell cell : row){ cells.add(fmt.formatCellValue(cell)); }
-                    sb.append(String.join("\t", cells)).append('\n');
-                }
-                sb.append('\n');
-            }
-            return sb.toString();
-        }
+        return OfficeSpreadsheetConverter.toText(input);
     }
 
     String xlsxToCsv(byte[] input) throws IOException {
-        DataFormatter fmt = new DataFormatter();
-        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(input))) {
-            Sheet sheet = wb.getSheetAt(0);
-            StringBuilder sb = new StringBuilder();
-            for (Row row : sheet) {
-                List<String> cells = new ArrayList<>();
-                for (Cell cell : row){ cells.add(csvCell(fmt.formatCellValue(cell))); }
-                while (!cells.isEmpty() && cells.get(cells.size() - 1).isEmpty()) {
-                    cells.remove(cells.size() - 1);
-                }
-                if (cells.isEmpty()){ continue; }
-                sb.append(String.join(",", cells)).append('\n');
-            }
-            return sb.toString();
-        }
+        return OfficeSpreadsheetConverter.toCsv(input);
     }
 
     String xlsxToHtml(byte[] input) throws IOException {
-        DataFormatter fmt = new DataFormatter();
-        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(input))) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-                Sheet sheet = wb.getSheetAt(i);
-                sb.append("<h3>").append(escapeHtml(sheet.getSheetName())).append("</h3>");
-                sb.append("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">");
-                for (Row row : sheet) {
-                    sb.append("<tr>");
-                    for (Cell cell : row) {
-                        sb.append("<td>").append(escapeHtml(fmt.formatCellValue(cell))).append("</td>");
-                    }
-                    sb.append("</tr>");
-                }
-                sb.append("</table>");
-            }
-            return page(sb.toString());
-        }
-    }
-
-    private static String csvCell(String v) {
-        String s = v == null ? "" : v;
-        if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
-            return "\"" + s.replace("\"", "\"\"") + "\"";
-        }
-        return s;
+        return OfficeSpreadsheetConverter.toHtml(input);
     }
 
     // -------- pptx --------
 
     String pptxToText(byte[] input) throws IOException {
-        try (XMLSlideShow slideShow = new XMLSlideShow(new ByteArrayInputStream(input))) {
-            StringBuilder sb = new StringBuilder();
-            int idx = 1;
-            for (XSLFSlide slide : slideShow.getSlides()) {
-                sb.append("### 第 ").append(idx++).append(" 页\n");
-                for (XSLFShape shape : slide.getShapes()) {
-                    if (shape instanceof XSLFTextShape t) {
-                        String text = t.getText();
-                        if (text != null && !text.isBlank()){ sb.append(text).append('\n'); }
-                    }
-                }
-                sb.append('\n');
-            }
-            return sb.toString();
-        }
+        return OfficeSlidesConverter.toText(input);
     }
 
     String pptxToHtml(byte[] input) throws IOException {
-        try (XMLSlideShow slideShow = new XMLSlideShow(new ByteArrayInputStream(input))) {
-            StringBuilder sb = new StringBuilder();
-            int idx = 1;
-            for (XSLFSlide slide : slideShow.getSlides()) {
-                sb.append("<section><h3>第 ").append(idx++).append(" 页</h3>");
-                for (XSLFShape shape : slide.getShapes()) {
-                    if (shape instanceof XSLFTextShape t) {
-                        String text = t.getText();
-                        if (text == null || text.isBlank()){ continue; }
-                        for (String line : text.split("\\r?\\n")) {
-                            sb.append("<p>").append(escapeHtml(line)).append("</p>");
-                        }
-                    }
-                }
-                sb.append("</section>");
-            }
-            return page(sb.toString());
-        }
+        return OfficeSlidesConverter.toHtml(input);
     }
 
     // -------- pdf --------
 
     String pdfToText(byte[] input) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input)) {
-            return new PDFTextStripper().getText(doc);
-        }
+        return OfficePdfSupport.toText(input);
     }
 
     // ==================== 公式重算 ====================
@@ -322,43 +192,7 @@ public class OfficeDocumentService {
      */
     public RecalcResult recalculateXlsx(byte[] input) throws IOException {
         requireInput(input);
-        List<String> failed = new ArrayList<>();
-        int formulaCells = 0;
-        int errors = 0;
-        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(input))) {
-            FormulaEvaluator evaluator = wb.getCreationHelper().createFormulaEvaluator();
-            for (int si = 0; si < wb.getNumberOfSheets(); si++) {
-                Sheet sheet = wb.getSheetAt(si);
-                for (Row row : sheet) {
-                    for (Cell cell : row) {
-                        if (cell.getCellType() != CellType.FORMULA){ continue; }
-                        formulaCells++;
-                        String ref = sheet.getSheetName() + "!" + cell.getAddress();
-                        try {
-                            CellValue v = evaluator.evaluate(cell);
-                            if (v != null && v.getCellType() == CellType.ERROR) {
-                                errors++;
-                                failed.add(ref + " → " + v.getErrorValue());
-                            }
-                        } catch (RuntimeException ex) {
-                            errors++;
-                            failed.add(ref + " → " + ex.getClass().getSimpleName()
-                                    + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
-                        }
-                    }
-                }
-            }
-            // 让 Excel/WPS 打开时也强制重算一次（缓存值只是本次结果）
-            wb.setForceFormulaRecalculation(true);
-            try {
-                evaluator.evaluateAll();
-            } catch (RuntimeException ignore) {
-                // 个别不受支持的函数已在逐格统计里计入 failedCells；evaluateAll 再抛不能把整份文件判失败
-            }
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            wb.write(out);
-            return new RecalcResult(out.toByteArray(), formulaCells, errors, failed);
-        }
+        return OfficeSpreadsheetConverter.recalculate(input);
     }
 
     // ==================== 渲染 ====================
@@ -375,77 +209,28 @@ public class OfficeDocumentService {
         requireInput(input);
         String fmt = format == null ? "png" : format.trim().toLowerCase(Locale.ROOT);
         String src = srcExt == null ? "" : srcExt.toLowerCase(Locale.ROOT);
-        byte[] pdf;
-        if ("pdf".equals(src)){ pdf = input; }
-        else if ("txt".equals(src) || "md".equals(src) || "csv".equals(src) || "html".equals(src) || "htm"
-            .equals(src)) {
-            throw new IllegalArgumentException("文本类文件没有版面可渲染（可直接读取内容）");
-        } else {
-            pdf = toPdf(input, src);
-        }
+        byte[] pdf = toPdfSource(input, src);
         if ("pdf".equals(fmt)) {
             return new RenderResult(List.of(pdf), "pdf");
         }
         if (!"png".equals(fmt)){ throw new IllegalArgumentException("渲染格式只支持 pdf / png"); }
-        try (PDDocument doc = Loader.loadPDF(pdf)) {
-            PDFRenderer renderer = new PDFRenderer(doc);
-            int total = doc.getNumberOfPages();
-            List<Integer> wanted = (pages == null || pages.isEmpty())
-                    ? List.of(1) : pages.stream().filter(p -> p != null && p >= 1 && p <= total)
-                    .distinct().limit(MAX_RENDER_PAGES).toList();
-            if (wanted.isEmpty()){ throw new IllegalArgumentException("页码超出范围（共 " + total + " 页）"); }
-            float d = dpi == null ? 144f : Math.max(72f, Math.min(300f, dpi));
-            List<byte[]> out = new ArrayList<>();
-            for (int p : wanted) {
-                BufferedImage img = renderer.renderImageWithDPI(p - 1, d);
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                ImageIO.write(img, "png", bos);
-                out.add(bos.toByteArray());
-            }
-            return new RenderResult(out, "png");
+        return new RenderResult(OfficePdfSupport.renderPng(pdf, pages, dpi, MAX_RENDER_PAGES), "png");
+    }
+
+    private byte[] toPdfSource(byte[] input, String src) throws IOException {
+        if ("pdf".equals(src)){ return input; }
+        if ("txt".equals(src) || "md".equals(src) || "csv".equals(src) || "html".equals(src) || "htm"
+            .equals(src)) {
+            throw new IllegalArgumentException("文本类文件没有版面可渲染（可直接读取内容）");
         }
+        return toPdf(input, src);
     }
 
     // ==================== LibreOffice ====================
 
     /** 任意受支持格式 → pdf，依赖 LibreOffice（soffice）。 */
     private byte[] toPdf(byte[] input, String srcExt) throws IOException {
-        String soffice = findSoffice();
-        if (soffice == null) {
-            throw new IllegalStateException("未找到 LibreOffice（soffice）：转 PDF / 渲染 PNG 需要它。"
-                    + "请安装 LibreOffice（Docker 镜像默认已装），或用环境变量 WENQU_SOFFICE 指向 soffice 可执行文件。");
-        }
-        Path dir = Files.createTempDirectory("wenqu-office-");
-        try {
-            Path in = dir.resolve("input." + srcExt);
-            Files.write(in, input);
-            Path profile = dir.resolve("lo-profile");
-            List<String> cmd = new ArrayList<>(List.of(soffice, "--headless", "--norestore", "--nolockcheck",
-                    "-env:UserInstallation=" + profile.toUri(),
-                    "--convert-to", "pdf", "--outdir", dir.toString(), in.toString()));
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            String log;
-            try (InputStream is = p.getInputStream()) {
-                log = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-            }
-            if (!p.waitFor(120, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
-                throw new IllegalStateException("LibreOffice 转换超时（120s）");
-            }
-            if (p.exitValue() != 0) {
-                throw new IllegalStateException("LibreOffice 转换失败（exit=" + p.exitValue() + "）：" + tail(log));
-            }
-            Path pdf = dir.resolve("input.pdf");
-            if (!Files.exists(pdf) || Files.size(pdf) == 0) {
-                throw new IllegalStateException("LibreOffice 未产出 PDF：" + tail(log));
-            }
-            return Files.readAllBytes(pdf);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("LibreOffice 转换被中断");
-        } finally {
-            deleteQuietly(dir);
-        }
+        return OfficePdfSupport.toPdf(input, srcExt);
     }
 
     /**
@@ -454,60 +239,17 @@ public class OfficeDocumentService {
      * 不是每次对话要调的行为参数，多一个设置项就多一处要维护的面。
      */
     public String findSoffice() {
-        String env = System.getenv("WENQU_SOFFICE");
-        if (env != null && !env.isBlank() && new File(env).canExecute()){ return env; }
-        String sys = System.getProperty("office.sofficePath");
-        if (sys != null && !sys.isBlank() && new File(sys).canExecute()){ return sys; }
-        List<String> candidates = List.of(
-                "/Applications/LibreOffice.app/Contents/MacOS/soffice",
-                "/usr/bin/soffice",
-                "/usr/local/bin/soffice",
-                "/opt/homebrew/bin/soffice",
-                "C:\\Program Files\\LibreOffice\\program\\soffice.exe");
-        for (String c : candidates) {
-            if (new File(c).canExecute()){ return c; }
-        }
-        // PATH 兜底
-        for (String dir : String.valueOf(System.getenv("PATH")).split(File.pathSeparator)) {
-            File f = new File(dir, "soffice");
-            if (f.canExecute()){ return f.getAbsolutePath(); }
-        }
-        return null;
-    }
-
-    private static void deleteQuietly(Path dir) {
-        try {
-            if (dir == null || !Files.exists(dir)){ return; }
-            try (var walk = Files.walk(dir)) {
-                walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
-                    try { Files.deleteIfExists(p); } catch (IOException ignored) { }
-                });
-            }
-        } catch (IOException ignored) {
-            // 临时目录清理失败不影响业务结果
-        }
-    }
-
-    private static String tail(String s) {
-        if (s == null){ return ""; }
-        String t = s.strip();
-        return t.length() <= 500 ? t : t.substring(t.length() - 500);
+        return OfficePdfSupport.findSoffice();
     }
 
     // ==================== 小工具 ====================
 
-    private static String page(String body) {
-        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>" + body + "</body></html>";
-    }
-
     private static String textToHtml(String text) {
-        return page("<pre>" + escapeHtml(text) + "</pre>");
+        return OfficeHtmlUtils.textToHtml(text);
     }
 
     static String escapeHtml(String s) {
-        if (s == null){ return ""; }
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;");
+        return OfficeHtmlUtils.escapeHtml(s);
     }
 
     /** 供工具层复用的转换摘要（不改变行为）。 */

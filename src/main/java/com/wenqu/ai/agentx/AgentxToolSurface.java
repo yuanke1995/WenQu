@@ -1,18 +1,20 @@
 package com.wenqu.ai.agentx;
 
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import com.wenqu.ai.service.agents.ToolAssemblyService;
+
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxEnforcement;
 import com.wenqu.ai.agent.permission.SandboxMode;
 import com.wenqu.ai.agent.tool.ToolFamily;
-import com.wenqu.ai.service.agents.ToolAssemblyService;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolGroupScope;
 import io.agentscope.core.tool.Toolkit;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 框架工具面的静态口径（从 {@link WenquAgentxTools} 抽出）：哪些族进组管理、哪些框架自带工具要纳入
@@ -130,15 +132,25 @@ final class AgentxToolSurface {
      * 都从那里读；这里不复制 if，只把结果并成 allow 名单。框架自己的平台工具（team/subagent/plan 等）
      * 不在名单里，由框架的 platform 白名单放行。
      */
-    static io.agentscope.harness.agent.tools.ToolsConfig toolsConfig(
-            ToolAssemblyService toolAssembly,
-            com.wenqu.ai.agent.tool.ToolRegistry toolRegistry,
-            com.wenqu.ai.model.Agent agent,
-            com.wenqu.ai.agent.chat.ChatCommand cmd,
-            com.wenqu.ai.agent.permission.ExecutionPolicy policy,
-            java.util.Collection<String> registeredNames) {
-        var mc = toolAssembly.mountContext(agent, cmd.getUserId(), cmd.isGuestMode(),
-                cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {}, policy, cmd.getGuestMcpServers());
+    /** 本轮 ToolsConfig 装配的入参：装配服务、工具登记处、智能体、命令、档位与已注册名。 */
+    record ToolsConfigSpec(com.wenqu.ai.service.agents.ToolAssemblyService toolAssembly,
+                           com.wenqu.ai.agent.tool.ToolRegistry toolRegistry,
+                           com.wenqu.ai.model.Agent agent,
+                           com.wenqu.ai.agent.chat.ChatCommand cmd,
+                           com.wenqu.ai.agent.permission.ExecutionPolicy policy,
+                           java.util.Collection<String> registeredNames) {
+    }
+
+    static io.agentscope.harness.agent.tools.ToolsConfig toolsConfig(ToolsConfigSpec spec) {
+        var toolAssembly = spec.toolAssembly();
+        var toolRegistry = spec.toolRegistry();
+        var agent = spec.agent();
+        var cmd = spec.cmd();
+        var policy = spec.policy();
+        var registeredNames = spec.registeredNames();
+        var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
+                agent, cmd.getUserId(), cmd.isGuestMode(), cmd.branchTurn(), cmd.getWfDepth(),
+                (code, message) -> {}, policy, cmd.getGuestMcpServers(), true));
         Set<String> allow = new LinkedHashSet<>();
         if (registeredNames != null) {
             for (String name : registeredNames) {

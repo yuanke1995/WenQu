@@ -61,9 +61,29 @@ private final GoalService goalService;
             AgentxToolCardCodec.sleep(millis);
         }
 
+        AgentSession session() {
+            return session;
+        }
+
+        RunChannel channel() {
+            return channel;
+        }
+
+        String turnId() {
+            return turnId;
+        }
+
+        AgentxTurnMirror mirror() {
+            return mirror;
+        }
+
+        AgentxTurnRecording recording() {
+            return recording;
+        }
+
         @Override
         public long drain(long cursor, long emitFrom) {
-            return logDrain.drain(session, cursor, emitFrom, turnId, channel, recording, mirror);
+            return logDrain.drain(this, cursor, emitFrom);
         }
 
         @Override
@@ -83,8 +103,8 @@ private final GoalService goalService;
 
         @Override
         public void emitLiveUsage(long[] usageStamp, boolean messageChanged) {
-            turnUsage.emitLiveUsage(session, cmd, pool, channel, historyBefore,
-                    usageStamp, messageChanged, contextWindow);
+            turnUsage.emitLiveUsage(new AgentxTurnUsage.LiveUsageSpec(
+                    session, cmd, pool, channel, historyBefore, usageStamp, messageChanged, contextWindow));
         }
 
         @Override
@@ -104,8 +124,8 @@ private final GoalService goalService;
 
         @Override
         public void announcePending(Map<String, SessionEvent> pending) {
-            pendingAnnouncer.announce(pending, cmd, channel,
-                    loop.announcedApprovals(), turnId, recording);
+            pendingAnnouncer.announce(new AgentxPendingAnnouncer.AnnounceSpec(
+                    pending, cmd, channel, loop.announcedApprovals(), turnId, recording));
         }
 
         @Override

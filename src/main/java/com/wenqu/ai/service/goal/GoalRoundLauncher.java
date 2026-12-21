@@ -41,6 +41,12 @@ public class GoalRoundLauncher {
     private final GoalPromptBuilder promptBuilder;
     private final GoalSettings settings;
 
+    /** 一轮收口的结果参数包（供 Host.onRoundSettled 传递）。 */
+    public record RoundSettled(String sessionId, String userId, String turnId, long machineMs,
+                               int toolCalls, com.wenqu.ai.engine.RunChannel channel, String answer,
+                               boolean healthy, boolean stopped, String failure) {
+    }
+
     /** 起跑需要 GoalService 提供的动作（锁、驱动、收尾、预算提示）。 */
     public interface Host {
         /** 续跑驱动（volatile 字段，每次起轮现取；null=尚未绑定）。 */
@@ -57,9 +63,7 @@ public class GoalRoundLauncher {
         void fail(Goal goal, String status, String reason, String detail,
                   com.wenqu.ai.engine.RunChannel channel);
 
-        void onRoundSettled(String sessionId, String userId, String turnId, long machineMs,
-                            int toolCalls, com.wenqu.ai.engine.RunChannel channel, String answer,
-                            boolean healthy, boolean stopped, String failure);
+        void onRoundSettled(RoundSettled settled);
 
         String budgetNote(Goal goal);
 
@@ -95,11 +99,12 @@ public class GoalRoundLauncher {
         boolean handedOff = false;
         boolean recovery = GoalPhase.RECOVERING.equals(goal.getPhase());
         boolean completionCheck = c.isCompletionCheck();
-        String input = prepareContext(goal, c, n, max, recovery, completionCheck, host);
+        RoundPlan plan = new RoundPlan(goal, c, n, max, recovery, completionCheck);
+        String input = prepareContext(plan, host);
         String turnId = GoalService.GOAL_TURN_ID_PREFIX + goal.getId() + ":" + n;
         LocalDateTime now = LocalDateTime.now();
-        insertRound(goal, n, turnId, input, now);
-        markGoalRunning(goal, n, turnId, c, now, completionCheck, host);
+        insertRound(plan, turnId, input, now);
+        markGoalRunning(plan, turnId, now, host);
         log.info("[GOAL] 起第 {} 轮: goal={} recovery={} completionCheck={}",
                 n, goal.getId(), recovery, completionCheck);
         try {
@@ -115,29 +120,36 @@ public class GoalRoundLauncher {
                 round.setErrorClass(GoalErrorClass.UNKNOWN.name());
                 round.setSummary(e.getMessage());
             }
-            host.onRoundSettled(goal.getSessionId(), goal.getUserId(), turnId, 0, 0, null,
-                    "", false, false, e.getMessage());
+            host.onRoundSettled(new RoundSettled(goal.getSessionId(), goal.getUserId(), turnId,
+                    0, 0, null, "", false, false, e.getMessage()));
         } finally {
             if (!handedOff){ host.releaseSession(goal.getSessionId()); }
         }
     }
 
+    /** 本轮起跑计划：目标、续跑状态、轮号/预算与恢复/完成检查标记。 */
+    private record RoundPlan(Goal goal, GoalContinuation c, int n, int max,
+                             boolean recovery, boolean completionCheck) {
+    }
+
     /** 进展指纹落一次、算提示词（完成检查轮走另一份模板）。 */
-    private String prepareContext(Goal goal, GoalContinuation c, int n, int max, boolean recovery,
-                                  boolean completionCheck, Host host) {
+    private String prepareContext(RoundPlan plan, Host host) {
+        Goal goal = plan.goal();
+        GoalContinuation c = plan.c();
         c.setProgressHash(GoalTexts.progressHash(c));
         c.setNoProgressRounds(GoalTexts.ni(goal.getNoProgressRounds()));
         c.setUpdatedAt(LocalDateTime.now());
-        return completionCheck
-                ? promptBuilder.completionCheckPrompt(goal, c, n, max)
+        return plan.completionCheck()
+                ? promptBuilder.completionCheckPrompt(goal, c, plan.n(), plan.max())
                 : promptBuilder.roundPrompt(new com.wenqu.ai.agent.goal.GoalPromptBuilder.RoundInput(
-                        goal, c, n, max, host.budgetNote(goal), recovery));
+                        goal, c, plan.n(), plan.max(), host.budgetNote(goal), plan.recovery()));
     }
 
-    private void insertRound(Goal goal, int n, String turnId, String input, LocalDateTime now) {
+    private void insertRound(RoundPlan plan, String turnId, String input, LocalDateTime now) {
+        Goal goal = plan.goal();
         GoalRound round = new GoalRound();
         round.setGoalId(goal.getId());
-        round.setN(n);
+        round.setN(plan.n());
         round.setStatus(GoalRound.RUNNING);
         round.setTurnId(turnId);
         round.setLeaseOwner(goal.getLeaseOwner());
@@ -151,18 +163,18 @@ public class GoalRoundLauncher {
         roundMapper.insert(round);
     }
 
-    private void markGoalRunning(Goal goal, int n, String turnId, GoalContinuation c,
-                                 LocalDateTime now, boolean completionCheck, Host host) {
-        goal.setTurnCounter(n);
+    private void markGoalRunning(RoundPlan plan, String turnId, LocalDateTime now, Host host) {
+        Goal goal = plan.goal();
+        goal.setTurnCounter(plan.n());
         goal.setStatus(GoalService.RUNNING);
-        goal.setPhase(completionCheck ? GoalPhase.COMPLETION_CHECK : GoalPhase.EXECUTING);
+        goal.setPhase(plan.completionCheck() ? GoalPhase.COMPLETION_CHECK : GoalPhase.EXECUTING);
         goal.setNextRunAt(null);
         goal.setEndReason(null);
         goal.setWaitingReason(null);
         goal.setLastTurnId(turnId);
         if (goal.getFirstTurnId() == null){ goal.setFirstTurnId(turnId); }
         if (goal.getStartedAt() == null){ goal.setStartedAt(now); }
-        goal.setContinuationJson(c.toJson());
+        goal.setContinuationJson(plan.c().toJson());
         goal.setLeaseUntil(now.plusSeconds(host.leaseSeconds()));
         goal.setHeartbeatAt(now);
         goalMapper.updateById(goal);

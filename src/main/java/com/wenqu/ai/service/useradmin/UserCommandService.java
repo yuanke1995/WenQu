@@ -47,8 +47,8 @@ public class UserCommandService {
         Integer status = body == null || body.getStatus() == null ? null
                 : Integer.parseInt(String.valueOf(body.getStatus()));
         boolean onlyIfBlank = Boolean.parseBoolean(String.valueOf(body == null ? null : body.getOnlyIfBlank()));
-        return ResultJson.ok(orgService.batchUsers(action, uids, str(body == null ? null : body.getDepartmentId()),
-                roles, status, onlyIfBlank));
+        return ResultJson.ok(orgService.batchUsers(new OrgService.BatchOp(action,
+                str(body == null ? null : body.getDepartmentId()), roles, status, onlyIfBlank), uids));
     }
 
     public ResultJson<UserCreatedVo> create(UserCreateRequest body) {

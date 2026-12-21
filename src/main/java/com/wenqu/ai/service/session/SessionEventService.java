@@ -269,53 +269,77 @@ public class SessionEventService {
     public Map<String, Object> backfillTurnIds(boolean dryRun, int sessionLimit) {
         int cap = sessionLimit <= 0 ? 500 : Math.min(sessionLimit, 5000);
         Map<String, Object> out = new LinkedHashMap<>();
-        int sessions = 0, windows = 0, filled = 0, skipped = 0;
+        BackfillCounters counters = new BackfillCounters();
         try {
-            List<String> sessionIds = distinctSessionsWithTurns(cap);
-            for (String sessionId : sessionIds) {
-                sessions++;
-                Map<String, LocalDateTime[]> byTurn = turnWindows(sessionId);
-                if (byTurn.isEmpty()){ continue; }
-                List<Message> nulls = messagesWithoutTurn(sessionId);
-                if (nulls.isEmpty()){ continue; }
-                Set<String> claimed = new LinkedHashSet<>();
-                for (Map.Entry<String, LocalDateTime[]> e : byTurn.entrySet()) {
-                    windows++;
-                    LocalDateTime from = e.getValue()[0].minus(BEFORE_FIRST_EVENT);
-                    LocalDateTime to = e.getValue()[1].plus(AFTER_LAST_EVENT);
-                    List<Message> asks = new ArrayList<>();
-                    List<Message> answers = new ArrayList<>();
-                    for (Message m : nulls) {
-                        if (claimed.contains(m.getId()) || m.getCreateTime() == null){ continue; }
-                        if (m.getCreateTime().isBefore(from) || m.getCreateTime().isAfter(to)){ continue; }
-                        if ("user".equals(m.getRole())){ asks.add(m); }
-                        else if ("assistant".equals(m.getRole()) || "ai".equals(m.getRole())){ answers.add(m); }
-                    }
-                    if (asks.size() != 1 || answers.size() > 1) {
-                        skipped++;   // 二义：这一窗对不上唯一的一问
-                        continue;
-                    }
-                    claimed.add(asks.get(0).getId());
-                    if (!answers.isEmpty()){ claimed.add(answers.get(0).getId()); }
-                    if (dryRun) {
-                        filled += 1 + answers.size();
-                        continue;
-                    }
-                    for (Message m : answers) {
-                        if (writeTurnId(m.getId(), e.getKey())){ filled++; }
-                    }
-                    if (writeTurnId(asks.get(0).getId(), e.getKey())){ filled++; }
-                }
+            for (String sessionId : distinctSessionsWithTurns(cap)) {
+                counters.sessions++;
+                backfillSession(sessionId, dryRun, counters);
             }
         } catch (Exception e) {
-            log.warn("[回填] 存量轮身份补写中断（已补 {} 行）: {}", filled, e.getMessage());
+            log.warn("[回填] 存量轮身份补写中断（已补 {} 行）: {}", counters.filled, e.getMessage());
         }
-        out.put("sessions", sessions);
-        out.put("windows", windows);
-        out.put("filled", filled);
-        out.put("skipped", skipped);
+        out.put("sessions", counters.sessions);
+        out.put("windows", counters.windows);
+        out.put("filled", counters.filled);
+        out.put("skipped", counters.skipped);
         out.put("dryRun", dryRun);
         return out;
+    }
+
+    private static final class BackfillCounters {
+        int sessions;
+        int windows;
+        int filled;
+        int skipped;
+    }
+
+    private void backfillSession(String sessionId, boolean dryRun, BackfillCounters counters) {
+        Map<String, LocalDateTime[]> byTurn = turnWindows(sessionId);
+        if (byTurn.isEmpty()){ return; }
+        List<Message> nulls = messagesWithoutTurn(sessionId);
+        if (nulls.isEmpty()){ return; }
+        Set<String> claimed = new LinkedHashSet<>();
+        for (Map.Entry<String, LocalDateTime[]> e : byTurn.entrySet()) {
+            counters.windows++;
+            backfillWindow(e, nulls, claimed, dryRun, counters);
+        }
+    }
+
+    private void backfillWindow(Map.Entry<String, LocalDateTime[]> e, List<Message> nulls,
+                                Set<String> claimed, boolean dryRun, BackfillCounters counters) {
+        LocalDateTime from = e.getValue()[0].minus(BEFORE_FIRST_EVENT);
+        LocalDateTime to = e.getValue()[1].plus(AFTER_LAST_EVENT);
+        List<Message> asks = new ArrayList<>();
+        List<Message> answers = new ArrayList<>();
+        collectWindowMessages(new WindowScan(nulls, claimed, from, to), asks, answers);
+        if (asks.size() != 1 || answers.size() > 1) {
+            counters.skipped++;   // 二义：这一窗对不上唯一的一问
+            return;
+        }
+        claimed.add(asks.get(0).getId());
+        if (!answers.isEmpty()){ claimed.add(answers.get(0).getId()); }
+        if (dryRun) {
+            counters.filled += 1 + answers.size();
+            return;
+        }
+        for (Message m : answers) {
+            if (writeTurnId(m.getId(), e.getKey())){ counters.filled++; }
+        }
+        if (writeTurnId(asks.get(0).getId(), e.getKey())){ counters.filled++; }
+    }
+
+    /** 时间窗扫描范围：待补消息、已认领集合与起止时间。 */
+    private record WindowScan(List<Message> nulls, Set<String> claimed,
+                              LocalDateTime from, LocalDateTime to) {
+    }
+
+    private static void collectWindowMessages(WindowScan scan, List<Message> asks, List<Message> answers) {
+        for (Message m : scan.nulls()) {
+            if (scan.claimed().contains(m.getId()) || m.getCreateTime() == null){ continue; }
+            if (m.getCreateTime().isBefore(scan.from()) || m.getCreateTime().isAfter(scan.to())){ continue; }
+            if ("user".equals(m.getRole())){ asks.add(m); }
+            else if ("assistant".equals(m.getRole()) || "ai".equals(m.getRole())){ answers.add(m); }
+        }
     }
 
     /** 有账本事件的会话（按会话去重，最多取 cap 个） */

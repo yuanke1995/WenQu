@@ -481,9 +481,10 @@ public class DashboardService {
                 // 体检下滑已由 RetrievalEvaluationService 在体检收口时通知管理员，这里不再重复推一条；
                 // 页面横幅仍会展示（alerts() 的 items 不过滤）
                 if ("checkup".equals(key)){ continue; }
-                notificationService.createForAdmins(Notification.TYPE_DASHBOARD_ALERT,
+                notificationService.createForAdmins(new NotificationService.AdminNotice(
+                        Notification.TYPE_DASHBOARD_ALERT,
                         "看板预警 · " + item.title(), item.detail(),
-                        "dashboard", key, "dashboard:alert:" + key);
+                        "dashboard", key, "dashboard:alert:" + key));
             }
             return a.items().size();
         } catch (Exception e) {
@@ -514,8 +515,10 @@ public class DashboardService {
                     + "待办：" + (counts == null ? "—" : "差评 " + counts.get("bad") + " / 知识缺口 "
                     + counts.get("gap") + " / 待标注 " + counts.get("pool"))
                     + "，本周已闭环 " + (counts == null ? 0 : counts.get("closedThisWeek")) + "。";
-            notificationService.createForAdmins(Notification.TYPE_DASHBOARD_WEEKLY,
-                    "数据看板周报", content, "dashboard", "overview", "dashboard:weekly:" + LocalDate.now().format(DAY));
+            notificationService.createForAdmins(new NotificationService.AdminNotice(
+                    Notification.TYPE_DASHBOARD_WEEKLY,
+                    "数据看板周报", content, "dashboard", "overview",
+                    "dashboard:weekly:" + LocalDate.now().format(DAY)));
             return 1;
         } catch (Exception e) {
             log.warn("[DASH] 周报生成失败: {}", e.getMessage());

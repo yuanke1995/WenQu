@@ -49,37 +49,10 @@ public final class OpenApiSpecParser {
     }
 
     /** 解析（fail-loud：规格问题当场报，别让用户到运行期才发现导出了个空工具集） */
-    @SuppressWarnings("unchecked")
     public static ParseResult parse(String specText) {
-        if (specText == null || specText.isBlank()) {
-            throw new BizException("请粘贴 OpenAPI 规格内容");
-        }
-        if (specText.length() > HttpToolModels.MAX_SPEC_CHARS) {
-            throw new BizException("规格过大（上限 " + (HttpToolModels.MAX_SPEC_CHARS / 1024) + "KB），"
-                    + "请拆分工具集或只保留需要的接口");
-        }
-        String trimmed = specText.trim();
-        Object loaded;
-        try {
-            if (trimmed.startsWith("{")) {
-                loaded = JSON.parse(trimmed);
-            } else {
-                loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(trimmed);
-            }
-        } catch (Exception e) {
-            throw new BizException("规格解析失败：" + e.getMessage());
-        }
-        if (!(loaded instanceof Map)) {
-            throw new BizException("规格内容不是合法的 OpenAPI 文档（顶层须为对象）");
-        }
-        Map<String, Object> root = (Map<String, Object>) loaded;
-        Object version = root.get("openapi");
-        if (version == null || !String.valueOf(version).startsWith("3")) {
-            throw new BizException("仅支持 OpenAPI 3.x 规格（检测到 "
-                    + (version == null ? root.containsKey("swagger") ? "swagger " + root.get("swagger") : "未知版本"
-                    : String.valueOf(version)) + "）；"
-                    + "swagger 2.0 文档请先用工具转换为 OpenAPI 3");
-        }
+        validateSpecText(specText);
+        Map<String, Object> root = loadRoot(specText.trim());
+        validateOpenApiVersion(root);
         List<String> warnings = new ArrayList<>();
 
         String suggestedName = HttpToolModels.sanitizeNamePart(titleOf(root));
@@ -94,34 +67,111 @@ public final class OpenApiSpecParser {
         }
         List<ParsedOp> ops = new ArrayList<>();
         Set<String> usedOpIds = new LinkedHashSet<>();
-        int pathCount = 0;
-        for (Map.Entry<String, Object> p : paths.entrySet()) {
-            if (++pathCount > MAX_PATHS || ops.size() >= MAX_OPS){ break; }
-            String path = p.getKey();
-            Map<String, Object> pathItem = asMap(p.getValue());
-            // 路径级参数（对该路径全部操作生效）与操作级参数合并，操作级优先
-            List<Map<String, Object>> pathLevelParams = paramsOf(pathItem.get("parameters"), root);
-            for (Map.Entry<String, Object> m : pathItem.entrySet()) {
-                String method = m.getKey().toUpperCase();
-                if (!HTTP_METHODS.contains(method)){ continue; }
-                if (ops.size() >= MAX_OPS) {
-                    warnings.add("操作数达到 " + MAX_OPS + " 上限，其余未解析");
-                    break;
-                }
-                Map<String, Object> op = asMap(m.getValue());
-                if (op.isEmpty()){ continue; }
-                ops.add(buildOp(op, method, path, pathLevelParams, root, usedOpIds, warnings));
-            }
-        }
+        collectOps(paths, new ParseCtx(root, ops, usedOpIds, warnings));
         if (ops.isEmpty()) {
             throw new BizException("规格里没有可导出的 HTTP 操作（仅支持 GET/POST/PUT/PATCH/DELETE/HEAD）");
         }
         return new ParseResult(suggestedName, suggestedBaseUrl, ops, warnings);
     }
 
+    private static void validateSpecText(String specText) {
+        if (specText == null || specText.isBlank()) {
+            throw new BizException("请粘贴 OpenAPI 规格内容");
+        }
+        if (specText.length() > HttpToolModels.MAX_SPEC_CHARS) {
+            throw new BizException("规格过大（上限 " + (HttpToolModels.MAX_SPEC_CHARS / 1024) + "KB），"
+                    + "请拆分工具集或只保留需要的接口");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> loadRoot(String trimmed) {
+        Object loaded;
+        try {
+            if (trimmed.startsWith("{")) {
+                loaded = JSON.parse(trimmed);
+            } else {
+                loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(trimmed);
+            }
+        } catch (Exception e) {
+            throw new BizException("规格解析失败：" + e.getMessage());
+        }
+        if (!(loaded instanceof Map)) {
+            throw new BizException("规格内容不是合法的 OpenAPI 文档（顶层须为对象）");
+        }
+        return (Map<String, Object>) loaded;
+    }
+
+    private static void validateOpenApiVersion(Map<String, Object> root) {
+        Object version = root.get("openapi");
+        if (version == null || !String.valueOf(version).startsWith("3")) {
+            throw new BizException("仅支持 OpenAPI 3.x 规格（检测到 "
+                    + (version == null ? root.containsKey("swagger") ? "swagger " + root.get("swagger") : "未知版本"
+                    : String.valueOf(version)) + "）；"
+                    + "swagger 2.0 文档请先用工具转换为 OpenAPI 3");
+        }
+    }
+
+    /** 一次规格解析的共享上下文（根文档、已产出操作、去重集合、告警）。 */
+    private record ParseCtx(Map<String, Object> root, List<ParsedOp> ops, Set<String> usedOpIds,
+                            List<String> warnings) {
+    }
+
+    /** 参数 schema 装配目标。 */
+    private record SchemaProps(Map<String, Object> properties, List<String> required) {
+    }
+
+    private static void collectOps(Map<String, Object> paths, ParseCtx ctx) {
+        int pathCount = 0;
+        for (Map.Entry<String, Object> p : paths.entrySet()) {
+            if (++pathCount > MAX_PATHS || ctx.ops().size() >= MAX_OPS){ break; }
+            String path = p.getKey();
+            Map<String, Object> pathItem = asMap(p.getValue());
+            // 路径级参数（对该路径全部操作生效）与操作级参数合并，操作级优先
+            List<Map<String, Object>> pathLevelParams = paramsOf(pathItem.get("parameters"), ctx.root());
+            if (!collectPathOps(path, pathItem, pathLevelParams, ctx)) {
+                break;
+            }
+        }
+    }
+
+    private static boolean collectPathOps(String path, Map<String, Object> pathItem,
+                                          List<Map<String, Object>> pathLevelParams, ParseCtx ctx) {
+        for (Map.Entry<String, Object> m : pathItem.entrySet()) {
+            String method = m.getKey().toUpperCase();
+            if (!HTTP_METHODS.contains(method)){ continue; }
+            if (ctx.ops().size() >= MAX_OPS) {
+                ctx.warnings().add("操作数达到 " + MAX_OPS + " 上限，其余未解析");
+                return false;
+            }
+            Map<String, Object> op = asMap(m.getValue());
+            if (op.isEmpty()){ continue; }
+            ctx.ops().add(buildOp(op, method, path, pathLevelParams, ctx));
+        }
+        return true;
+    }
+
     private static ParsedOp buildOp(Map<String, Object> op, String method, String path,
-                                    List<Map<String, Object>> pathLevelParams, Map<String, Object> root,
-                                    Set<String> usedOpIds, List<String> warnings) {
+                                    List<Map<String, Object>> pathLevelParams, ParseCtx ctx) {
+        String unique = uniqueOperationId(op, method, path, ctx.usedOpIds());
+        String summary = resolveSummary(op);
+
+        // 参数：路径级 + 操作级（同名操作级优先）；body 相关在这里不出现（requestBody 单独走）
+        Map<String, Map<String, Object>> paramByName = collectParams(op, pathLevelParams, ctx.root());
+
+        SchemaProps sp = new SchemaProps(new LinkedHashMap<>(), new ArrayList<>());
+        addParamProperties(paramByName, ctx.root(), sp.properties(), sp.required());
+
+        // requestBody：application/json 的 schema 解析后收进单个 body 属性
+        boolean hasBody = addRequestBody(op, method, path, ctx, sp);
+
+        Map<String, Object> inputSchema = buildInputSchema(sp.properties(), sp.required());
+        List<HttpToolModels.HttpParam> params = toHttpParams(paramByName);
+        return new ParsedOp(unique, method, path, summary, params, hasBody, inputSchema);
+    }
+
+    private static String uniqueOperationId(Map<String, Object> op, String method, String path,
+                                            Set<String> usedOpIds) {
         String operationId = op.get("operationId") == null ? "" : String.valueOf(op.get("operationId")).trim();
         if (operationId.isEmpty()) {
             operationId = HttpToolModels.sanitizeNamePart(
@@ -133,27 +183,35 @@ public final class OpenApiSpecParser {
         String unique = base;
         int n = 2;
         while (!usedOpIds.add(unique)){ unique = base + "_" + n++; }
+        return unique;
+    }
 
+    private static String resolveSummary(Map<String, Object> op) {
         String summary = op.get("summary") == null ? "" : String.valueOf(op.get("summary")).trim();
         if (summary.isEmpty() && op.get("description") != null) {
             String d = String.valueOf(op.get("description")).trim();
             summary = d.length() > 120 ? d.substring(0, 120) : d;
         }
+        return summary;
+    }
 
-        // 参数：路径级 + 操作级（同名操作级优先）；body 相关在这里不出现（requestBody 单独走）
+    private static Map<String, Map<String, Object>> collectParams(Map<String, Object> op,
+                                                                  List<Map<String, Object>> pathLevelParams,
+                                                                  Map<String, Object> root) {
         Map<String, Map<String, Object>> paramByName = new LinkedHashMap<>();
         List<Map<String, Object>> allParams = new ArrayList<>(pathLevelParams);
         allParams.addAll(paramsOf(op.get("parameters"), root));
-        boolean pathHasBody = false;
         for (Map<String, Object> pm : allParams) {
             String name = pm.get("name") == null ? "" : String.valueOf(pm.get("name"));
             String in = pm.get("in") == null ? "" : String.valueOf(pm.get("in"));
             if (name.isEmpty() || in.equals("cookie") || in.equals("body")){ continue; }
             paramByName.put(name, pm);
         }
+        return paramByName;
+    }
 
-        Map<String, Object> properties = new LinkedHashMap<>();
-        List<String> required = new ArrayList<>();
+    private static void addParamProperties(Map<String, Map<String, Object>> paramByName, Map<String, Object> root,
+                                           Map<String, Object> properties, List<String> required) {
         for (Map.Entry<String, Map<String, Object>> e : paramByName.entrySet()) {
             Map<String, Object> pm = e.getValue();
             Map<String, Object> schema = asMap(resolve(pm.get("schema"), root, 0, new ArrayDeque<>()));
@@ -165,31 +223,40 @@ public final class OpenApiSpecParser {
             properties.put(e.getKey(), prop);
             if (Boolean.TRUE.equals(pm.get("required")) || "path".equals(pm.get("in"))){ required.add(e.getKey()); }
         }
+    }
 
-        // requestBody：application/json 的 schema 解析后收进单个 body 属性
-        boolean hasBody = false;
+    private static boolean addRequestBody(Map<String, Object> op, String method, String path,
+                                          ParseCtx ctx, SchemaProps sp) {
+        Map<String, Object> root = ctx.root();
+        List<String> warnings = ctx.warnings();
+        Map<String, Object> properties = sp.properties();
+        List<String> required = sp.required();
         Map<String, Object> rb = asMap(resolve(op.get("requestBody"), root, 0, new ArrayDeque<>()));
         Map<String, Object> content = asMap(rb.get("content"));
         Map<String, Object> bodySchema = asMap(content.get("application/json")).isEmpty()
                 ? asMap(content.get("*/*")) : asMap(content.get("application/json"));
-        if (!bodySchema.isEmpty()) {
-            Map<String, Object> resolved = asMap(resolve(bodySchema.get("schema"), root, 0, new ArrayDeque<>()));
-            String flat = JSON.toJSONString(resolved);
-            if (flat.length() > SCHEMA_MAX_CHARS) {
-                warnings.add("「" + method + " " + path + "」请求体 schema 过复杂，已降级为自由对象");
-                resolved = new LinkedHashMap<>(Map.of("type", "object"));
-            }
-            properties.put("body", resolved);
-            if (Boolean.TRUE.equals(rb.get("required"))){ required.add("body"); }
-            hasBody = true;
+        if (bodySchema.isEmpty()){ return false; }
+        Map<String, Object> resolved = asMap(resolve(bodySchema.get("schema"), root, 0, new ArrayDeque<>()));
+        String flat = JSON.toJSONString(resolved);
+        if (flat.length() > SCHEMA_MAX_CHARS) {
+            warnings.add("「" + method + " " + path + "」请求体 schema 过复杂，已降级为自由对象");
+            resolved = new LinkedHashMap<>(Map.of("type", "object"));
         }
+        properties.put("body", resolved);
+        if (Boolean.TRUE.equals(rb.get("required"))){ required.add("body"); }
+        return true;
+    }
 
+    private static Map<String, Object> buildInputSchema(Map<String, Object> properties, List<String> required) {
         Map<String, Object> inputSchema = new LinkedHashMap<>();
         inputSchema.put("type", "object");
         inputSchema.put("properties", properties);
         if (!required.isEmpty()){ inputSchema.put("required", required); }
         inputSchema.put("additionalProperties", false);
+        return inputSchema;
+    }
 
+    private static List<HttpToolModels.HttpParam> toHttpParams(Map<String, Map<String, Object>> paramByName) {
         List<HttpToolModels.HttpParam> params = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> e : paramByName.entrySet()) {
             HttpToolModels.HttpParam hp = new HttpToolModels.HttpParam();
@@ -198,7 +265,7 @@ public final class OpenApiSpecParser {
             hp.setRequired(Boolean.TRUE.equals(e.getValue().get("required")) || "path".equals(e.getValue().get("in")));
             params.add(hp);
         }
-        return new ParsedOp(unique, method, path, summary, params, hasBody, inputSchema);
+        return params;
     }
 
     private static List<Map<String, Object>> paramsOf(Object raw, Map<String, Object> root) {

@@ -1,32 +1,25 @@
 package com.wenqu.ai.agent.chat;
 
-import java.util.ArrayList;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.document.SourceTypeResolver;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.websearch.WebSearchResult;
+import com.wenqu.ai.service.websearch.WebSearchService;
+import com.wenqu.ai.service.websearch.WebSearchTools;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.document.DocumentMetaCache;
-import com.wenqu.ai.service.document.SourceTypeResolver;
-import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
-import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService;
-import com.wenqu.ai.service.retrieval.ImageUrlSigner;
-import com.wenqu.ai.service.retrieval.RerankService;
-import com.wenqu.ai.service.retrieval.RetrievalGate;
-import com.wenqu.ai.service.websearch.WebSearchResult;
-import com.wenqu.ai.service.websearch.WebSearchService;
-import com.wenqu.ai.service.websearch.WebSearchTools;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 本轮的<b>引用池</b>：一条编号空间（[1..N]）+ 与之绑定的来源清单、图片编号与注册入口。
@@ -55,9 +48,6 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
-
-    /** 入库原文里的图片占位：[图片] 或 [图片：描述]（尚未编号；填充上下文时替换成编号形态） */
-    public static final Pattern IMG_PLACEHOLDER_PATTERN = Pattern.compile("\\[图片(：.*?)?\\]");
 
     private final ConfigService configService;
     private final RerankService rerankService;
@@ -93,7 +83,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      * 文档元数据缓存：主链路的 docFileNames 只覆盖「初始检索命中的文档」，
      * 而精确检索工具可能命中本轮首次出现的文档（映射里没有）→ 用它按需补查，避免引用显示成"未知文档"。
      */
-    public volatile DocumentMetaCache docMetaCache;
+    public volatile com.wenqu.ai.service.document.DocumentMetaCache docMetaCache;
     /** 本轮已注册的 MCP 引用条数（上限 tool.mcpCiteMaxRefs，防引用面板被单轮刷屏） */
     public final AtomicInteger mcpCiteCount = new AtomicInteger();
     /** 本轮联网搜索已执行次数（按工具调用计，一次调用可带 1~4 个查询；配额 webSearch.maxCallsPerTurn；<=0 不限制） */
@@ -135,125 +125,17 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
         this.degradedCodes = degradedCodes;
     }
 
-    /** 结果文本里的 http(s) 链接（MCP 结果常是 JSON 转义文本，换行为字面 \n 序列——字符类显式排除反斜杠，防 URL 粘上后续正文） */
-    private static final Pattern MCP_URL_PATTERN = Pattern.compile("https?://[^\\s\"'<>\\\\]+");
-
     // ==================== 库内 / 子智能体来源注册 ====================
 
-    /**
-     * 被咨询方交回的资料<b>整批</b>登记进父轮引用表。
-     * <p>子轮那份来源转成命中块后走与精确检索工具同一条注册路径续编号，于是父轮正文里的 [N]
-     * 指得到真身、卡片也标得出来路。转不成命中块（缺 knowledgeId）的丢弃——调用方据此不提这一条，
-     * 而不是给模型一个点开是空的角标。
-     * <p><b>为什么必须在这里加门</b>：子轮的门是<b>子轮问题</b>的门（它的检索工具按它自己的提问
-     * 过滤过），父轮引用面板的门必须是<b>父轮问题</b>的门。若直接全量搬入，子轮按自己问题筛出的
-     * 资料会原样进父轮面板，与父轮问题无关；同批块在主管线按用户问题重排后会被门掉，
-     * 两条路标准不一。
-     * <p>门与配额和主管线上下文填充逐条同口径：按父轮问题批量重排（{@code rankForced}），
-     * 重排分走 {@code retrieval.minContextScore}、未重排的融合分走 {@code retrieval.minFusionScore}，
-     * 重排实际执行过则窗口外尾部不借融合门入场；再叠单文档块数配额（CONTEXT_MAX_BLOCKS_PER_DOC，
-     * 平台常量默认 0=不限制）、单库块数配额（CONTEXT_MAX_BLOCKS_PER_KB，同口径；面板已有来源也占配额）与单次咨询总量
-     * {@code context.maxContextHits}（个人专属键：取本人个人设置值，未设置回落内置默认 8）。重排不可用时不臆造分数，按融合门 + 配额兜底（与主管线
-     * 「重排不可用」同语义），并留 info 日志说明本轮未做相关度重排。
-     *
-     * @return 实际登记（或复用既有编号）的条目，供回报文本列给模型；被门/配额滤掉的不出现在内
-     */
     public List<com.wenqu.ai.agent.subagent.SubAgentConsultService.SourceSink.Registered>
     registerConsultedSources(List<Map<String, Object>> childSources) {
-        if (childSources == null || childSources.isEmpty()){ return List.of(); }
-        List<HybridRetrievalService.Hit> candidates = new ArrayList<>();
-        for (Map<String, Object> src : childSources) {
-            HybridRetrievalService.Hit h = hitFromChildSource(src);
-            if (h != null && h.knowledgeId() != null){ candidates.add(h); }
-        }
-        if (candidates.isEmpty()){ return List.of(); }
+        return new ConsultSourceRegistrar(this, configService, rerankService, kbRetrievalParams)
+                .registerConsultedSources(childSources);
+    }
 
-        // 1. 按父轮问题批量重排（与主管线 subHits 并入前同口径）。
-        // 模型用轮级登记（检索工具收敛后回填）：此处跑在检索工具线程之外，rerank.model
-        // 的线程覆盖已撤，读不到覆盖层；本轮没收敛出模型（或智能体强制关）则按融合分门登记。
-        boolean rerankActive = false;
-        if (question != null && !question.isBlank() && roundRerankModel != null) {
-            candidates = rerankService.rankForced(candidates, question, roundRerankModel);
-            rerankActive = candidates.stream().anyMatch(h -> h.rerankScore() != null);
-        } else {
-            log.info("[CONSULT] 重排不可用（本轮无重排模型或已强制关），咨询来源按融合分门 + 配额登记（{} 条候选）",
-                    candidates.size());
-        }
-
-        // 2. 分域门 + 配额（口径与主管线上下文填充一致：一个面板一把尺）。门值逐库生效——
-        //    按候选块所属库取各自的库级门与保底策略（显式覆盖>库级 JSON>内置默认），统一走 RetrievalGate.applyPerKb
-        Map<String, KbRetrievalParamService.Params> gateKbParams = kbRetrievalParams.forScope(
-                candidates.stream().map(HybridRetrievalService.Hit::kbId)
-                        .filter(k -> k != null && !k.isBlank()).distinct().toList());
-        KbRetrievalParamService.Params defGateParams = kbRetrievalParams.defaults();
-        RetrievalGate.Result gateResult = RetrievalGate.applyPerKb(candidates, rerankActive,
-                kbId -> gateKbParams.getOrDefault(kbId, defGateParams));
-        candidates = gateResult.kept();
-        if (gateResult.lowConfidence()) {
-            log.info("[CONSULT] 父轮问题与咨询来源语义匹配偏低，按 top-1 保底登记 1 条（问题=\"{}\"）", question);
-        }
-        int maxBlocksPerDoc = ConfigDefaults.CONTEXT_MAX_BLOCKS_PER_DOC;
-        int maxBlocksPerKb = ConfigDefaults.CONTEXT_MAX_BLOCKS_PER_KB;
-        int maxPerConsult = Math.max(1, configService.getInt("context.maxContextHits", 8));
-        Map<String, Integer> docCount = new HashMap<>();
-        Map<String, Integer> kbCount = new HashMap<>();
-        // 面板已有来源也占配额：不清零计数，按现有 sources 播种（否则"检索占满 + 咨询再补"同库仍会刷屏）
-        if (maxBlocksPerDoc > 0 || maxBlocksPerKb > 0) {
-            synchronized (sources) {
-                Set<String> docIds = new HashSet<>();
-                for (Map<String, Object> s : sources) {
-                    Object d = s.get("docId");
-                    if (d != null && !String.valueOf(d).isBlank()){ docIds.add(String.valueOf(d)); }
-                }
-                if (!docIds.isEmpty() && docMetaCache != null) {
-                    for (Map.Entry<String, String> e : docMetaCache.getKbIds(docIds).entrySet()) {
-                        kbCount.merge(e.getValue(), 1, Integer::sum);
-                    }
-                }
-                for (Map<String, Object> s : sources) {
-                    Object d = s.get("docId");
-                    if (d != null && !String.valueOf(d)
-                        .isBlank()){ docCount.merge(String.valueOf(d), 1, Integer::sum); }
-                }
-            }
-        }
-        // 候选的 kbId 一次批量取（逐条查缓存也是一人一次 IO，批量是一轮一次）
-        Map<String, String> candKbIds = docMetaCache != null
-                ? docMetaCache.getKbIds(candidates.stream()
-                        .map(HybridRetrievalService.Hit::docId)
-                        .filter(d -> d != null && !d.isBlank())
-                        .collect(Collectors.toSet()))
-                : Map.of();
-
-        List<com.wenqu.ai.agent.subagent.SubAgentConsultService.SourceSink.Registered> out = new ArrayList<>();
-        int filtered = gateResult.dropped();
-        for (HybridRetrievalService.Hit h : candidates) {
-            if (out.size() >= maxPerConsult) {
-                log.info("[CONSULT] 单次咨询引用达上限 {}，剩余不再登记", maxPerConsult);
-                break;
-            }
-            String docId = h.docId();
-            if (maxBlocksPerDoc > 0 && docId != null && !docId.isBlank()
-                    && docCount.merge(docId, 1, Integer::sum) > maxBlocksPerDoc) {
-                docCount.merge(docId, -1, Integer::sum);
-                filtered++;
-                continue;
-            }
-            String kbId = docId == null ? null : candKbIds.get(docId);
-            if (maxBlocksPerKb > 0 && kbId != null && kbCount.merge(kbId, 1, Integer::sum) > maxBlocksPerKb) {
-                kbCount.merge(kbId, -1, Integer::sum);
-                if (docId != null && !docId.isBlank()){ docCount.merge(docId, -1, Integer::sum); }
-                filtered++;
-                continue;
-            }
-            KnowledgeRetrievalTool.SourceRegistrar.Registration reg =
-                    registerToolSource(h, h.content() == null ? "" : h.content());
-            out.add(new com.wenqu.ai.agent.subagent.SubAgentConsultService.SourceSink.Registered(
-                    reg.ref(), h.title() == null ? "资料" : h.title()));
-        }
-        log.info("[CONSULT] 咨询来源按父轮问题过滤：候选 {} → 登记 {}（滤掉 {}，rerankActive={}，问题=\"{}\"）",
-                candidates.size(), out.size(), filtered, rerankActive, question);
-        return out;
+    /** 供协作者以本类 logger 输出咨询路径日志（保持日志来源不变）。 */
+    void logInfo(String format, Object... args) {
+        log.info(format, args);
     }
 
     /**
@@ -318,7 +200,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
             // 图片编号与来源编号在同一把锁内落定：assignToolImages 要遍历 imgIndex（LinkedHashMap），
             // 而并行工具调用会同时往 imgIndex 写图 —— 在锁外遍历会抛
             // ConcurrentModificationException，整路工具结果变成错误。
-            ImageAssignment imgs = assignToolImages(h);
+            ToolImageAssigner.Assignment imgs = assignToolImages(h);
             imgSeqs = imgs.seqs();
             // 描述与编号同锁取出：工具文本要把 [图片N：描述] 给模型，模型才知道每张图该插在哪一步
             imgDescs = descsOf(imgSeqs);
@@ -364,35 +246,9 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      *
      * @return 本次命中的图片编号，以及是否真的新增了图片（决定要不要重发 image 事件）
      */
-    private ImageAssignment assignToolImages(HybridRetrievalService.Hit h) {
-        List<String> urls = h.images();
-        if (urls == null || urls.isEmpty()){ return new ImageAssignment(List.of(), false); }
-        String[] descs = extractImgDescs(h);
-        boolean added = false;
-        List<Integer> seqs = new ArrayList<>();
-        synchronized (sources) {
-            for (int i = 0; i < urls.size(); i++) {
-                String url = urls.get(i);
-                int seq = -1;
-                for (Map.Entry<Integer, String> e : imgIndex.entrySet()) {
-                    if (url.equals(e.getValue())) { seq = e.getKey();
-                    break;
-                    }
-                }
-                if (seq < 0) {
-                    seq = imgIndex.size() + 1;
-                    imgIndex.put(seq, url);
-                    imgDescIndex.put(seq, i < descs.length && descs[i] != null ? descs[i] : "");
-                    added = true;
-                }
-                seqs.add(seq);
-            }
-        }
-        return new ImageAssignment(seqs, added);
+    private ToolImageAssigner.Assignment assignToolImages(HybridRetrievalService.Hit h) {
+        return new ToolImageAssigner(sources, imgIndex, imgDescIndex).assign(h);
     }
-
-    /** 一次图片并入的结果：编号清单 + 是否新增（新增才需要重发全量 image 事件）。 */
-    private record ImageAssignment(List<Integer> seqs, boolean added) {}
 
     /**
      * 重发全量图片清单。image 帧是「整体替换」语义，所以发送必须串行：
@@ -410,25 +266,6 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
         }
     }
 
-    /** 从块原文按占位出现顺序提取图片描述（第 i 个 [图片：desc] ↔ 第 i 张图；占位多于图片数时多余描述丢弃） */
-    private String[] extractImgDescs(HybridRetrievalService.Hit h) {
-        List<String> urls = h.images();
-        String[] descs = new String[urls == null ? 0 : urls.size()];
-        String content = h.content() == null ? "" : h.content();
-        Matcher pm = IMG_PLACEHOLDER_PATTERN.matcher(content);
-        int di = 0;
-        while (pm.find() && di < descs.length) {
-            String raw = pm.group();
-            String d = "";
-            int ci = raw.indexOf('：');
-            if (ci >= 0 && raw.length() > ci + 2) {
-                d = raw.substring(ci + 1, raw.length() - 1).trim();
-            }
-            descs[di++] = d;
-        }
-        return descs;
-    }
-
     // ==================== MCP 工具结果：引用注册（origin=MCP） ====================
 
     /**
@@ -440,146 +277,13 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
      * （如 Context7 文档片段的「Source: https://…」行）。
      */
     public String registerMcpCitations(String toolName, String result) {
-        if (result == null || result.isBlank()){ return result; }
-        // MCP 结果常是 JSON 转义文本（换行为字面 \n 两字符序列）：先还原成真实空白再做
-        // URL/标题/摘要提取——否则摘要把 "\n\n\n" 原样带进引用弹窗、标题按行切分失效（title 全空）。
-        // 只用于提取；返回给模型的仍是原结果（转义文本可能含代码示例里的合法 \n，还原会改坏样例）。
-        int perAnswerCap = configService.getInt("tool.mcpCiteMaxRefs", 10);
-        String text = result.replace("\\n", "\n").replace("\\r", "\n").replace("\\t", " ");
-        Matcher um = MCP_URL_PATTERN.matcher(text);
-        List<String> footnotes = new ArrayList<>();
-        List<String[]> fresh = new ArrayList<>();   // [url, title, snippet]
-        Set<String> seenRaw = new HashSet<>();
-        while (um.find() && fresh.size() < 3) {
-            String url = trimUrlTail(um.group());
-            if (url.length() < 12 || !seenRaw.add(url)){ continue; }
-            String key = WebSearchService.normalizeUrl(url);
-            String title = mcpTitleNear(text, um.start(), um.end(), url);
-            String snippet = mcpSnippetAfter(text, um.end());
-            Integer existing;
-            synchronized (sources) { existing = webRefByUrl.get(key); }
-            if (existing != null) {
-                footnotes.add("[" + existing + "] " + title + "（" + mcpHostOf(url) + "）"); // 同源（含联网已注册的）复用原编号
-                continue;
-            }
-            fresh.add(new String[]{url, title, snippet});
-        }
-        if (fresh.isEmpty() && footnotes.isEmpty()){ return result; }
-        // 批量重排：给每条片段一个对用户问题的真实相关度（重排分 0~1，与库内来源同域透出）——
-        // 否则 MCP 来源无分数（WEB 的分来自搜索引擎，MCP 没有现成分）。不可用/失败时无分注册
-        // （前端不显示分数行），不阻塞引用注册本身。rankForced 返回按分排序，用 content 映射回候选。
-        Map<String, Double> scoreBySnippet = new HashMap<>();
-        if (!fresh.isEmpty()) {
-            List<HybridRetrievalService.Hit> toRank = new ArrayList<>();
-            for (String[] f : fresh) {
-                toRank.add(new HybridRetrievalService.Hit(null, "", f[1], f[2],
-                        List.of(), 0d, null, null, null, null));
-            }
-            for (HybridRetrievalService.Hit h : rerankService.rankForced(toRank, question, roundRerankModel)) {
-                if (h.rerankScore() != null){ scoreBySnippet.put(h.content(), h.rerankScore()); }
-            }
-        }
-        for (String[] f : fresh) {
-            if (mcpCiteCount.incrementAndGet() > perAnswerCap) {
-                mcpCiteCount.decrementAndGet();
-                break; // 本轮配额用尽：后续 URL 不再注册
-            }
-            String key = WebSearchService.normalizeUrl(f[0]);
-            Double score = scoreBySnippet.get(f[2]);
-            int ref;
-            synchronized (sources) {
-                Integer existing = webRefByUrl.get(key); // 双检（重排耗时窗口内可能并发注册同源）
-                if (existing != null) {
-                    ref = existing; // 同一来源（含联网搜索已注册的）复用原编号
-                } else {
-                    ref = sources.size() + 1;
-                    Map<String, Object> src = new LinkedHashMap<>();
-                    src.put("ref", ref);
-                    src.put("origin", "MCP");
-                    src.put("url", f[0]);
-                    src.put("siteName", mcpHostOf(f[0]));
-                    src.put("title", f[1]);
-                    // snippet 即引用自检的证据（citationConsistencyCheck 取 sources[n-1].snippet）
-                    src.put("snippet", f[2]);
-                    if (score != null) {
-                        src.put("rerankScore", Math.round(score * 1000) / 1000.0);
-                    }
-                    sources.add(src);
-                    webRefByUrl.put(key, ref);
-                }
-            }
-            footnotes.add("[" + ref + "] " + f[1] + "（" + mcpHostOf(f[0]) + "）");
-        }
-        if (footnotes.isEmpty()){ return result; }
-        log.info("[MCP] 工具 {} 注册 {} 条引用来源", toolName, footnotes.size());
-        return result + "\n\n" + CitationConvention.mcp(String.join("；", footnotes));
+        return new McpCitationRegistrar(configService, rerankService, this)
+                .registerMcpCitations(toolName, result);
     }
 
-    /** 剔除 URL 匹配尾部粘连的标点/括号/引号（markdown 链接与句尾标点会粘进 \S+ 匹配） */
-    private static String trimUrlTail(String raw) {
-        String u = raw;
-        while (!u.isEmpty() && "\"',<>)\\]}.;:!?".indexOf(u.charAt(u.length() - 1)) >= 0) {
-            u = u.substring(0, u.length() - 1);
-        }
-        return u;
-    }
-
-    /**
-     * 标题三级兜底：① URL 前方最近的「# …」标题行（Context7 片段的章节标题）；
-     * ② URL 后首行正文（片段第一句——并非所有片段的 Source: 行前都有邻近标题）；
-     * ③ URL 路径尾段（openai-chat.html → "Openai chat"）。保证每个来源都有名称可显示。
-     */
-    private static String mcpTitleNear(String text, int start, int end, String url) {
-        String before = text.substring(Math.max(0, start - 300), start);
-        for (String raw : before.split("\n")) {
-            String line = raw.trim();
-            if (line.startsWith("#")) {
-                String t = line.replaceFirst("^#+\\s*", "").trim();
-                if (!t.isEmpty()){ return capMcpTitle(t); }
-            }
-        }
-        for (String raw : text.substring(Math.min(text.length(), end)).split("\n")) {
-            String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("---") || line.startsWith("![")){ continue; }
-            return capMcpTitle(line);
-        }
-        return mcpSlugOf(url);
-    }
-
-    /** 标题截 80 字符（回退到词边界），避免截半个词 */
-    private static String capMcpTitle(String t) {
-        if (t.length() <= 80){ return t; }
-        int cut = t.lastIndexOf(' ', 80);
-        return (cut > 40 ? t.substring(0, cut) : t.substring(0, 80)) + "…";
-    }
-
-    /** URL 路径尾段转可读名：openai-chat.html → "Openai chat" */
-    private static String mcpSlugOf(String url) {
-        String u = url.split("\\?")[0];
-        int slash = u.lastIndexOf('/');
-        String seg = slash >= 0 ? u.substring(slash + 1) : u;
-        int dot = seg.lastIndexOf('.');
-        if (dot > 0){ seg = seg.substring(0, dot); }
-        seg = seg.replace('-', ' ').replace('_', ' ').trim();
-        return seg.isEmpty() ? "" : Character.toUpperCase(seg.charAt(0)) + seg.substring(1);
-    }
-
-    /** 摘要取 URL 之后的一段正文（折叠空白），供引用弹窗与引用自检当证据 */
-    private static String mcpSnippetAfter(String text, int pos) {
-        String rest = text.substring(Math.min(text.length(), pos));
-        rest = rest.replaceAll("\\s+", " ").trim();
-        return rest.length() > 200 ? rest.substring(0, 200) + "…" : rest;
-    }
-
-    /** 主机名（去 www.）；解析失败回落原串前 40 字符 */
-    private static String mcpHostOf(String url) {
-        try {
-            String host = java.net.URI.create(url.trim()).getHost();
-            if (host == null){ return url.length() > 40 ? url.substring(0, 40) : url; }
-            return host.startsWith("www.") ? host.substring(4) : host;
-        } catch (Exception e) {
-            return url.length() > 40 ? url.substring(0, 40) : url;
-        }
+    /** MCP 引用注册完成的日志（保留在本类 logger 下输出）。 */
+    void logMcpRegistered(String toolName, int count) {
+        log.info("[MCP] 工具 {} 注册 {} 条引用来源", toolName, count);
     }
 
     // ==================== 联网搜索：引用注册 / 配额 / 降级（WebSearchTools.WebSearchSink） ====================

@@ -42,30 +42,27 @@ final class WorkflowRunExecutor {
         this.settler = settler;
     }
 
+    /** 同步执行内核的参数包（wfDepth 为本次运行所处的嵌套层，0=顶层；防环链深随 ctx 贯穿到子智能体节点） */
+    record RunCmd(Workflow row, String dslText, String triggerType, String triggeredBy,
+                  String apiKeyId, Integer version, String dslSource,
+                  Map<String, Object> inputs, Consumer<String> tokenSink,
+                  Consumer<List<String>> imageSink, WorkflowService.Principal p, int wfDepth) {
+    }
+
     /**
      * 同步执行内核（调试运行 / API / 智能体 / 定时共用）：建 ctx + run 记录 → 图执行 → 收口。
      * 失败不抛（返回 status=failed 的 run，error 带原因）——调试入口要让用户拿到 trace。
-     *
-     * @param dslText    本次运行锁定的 DSL（草稿或已发布版本）
-     * @param tokenSink  非空时 llm 节点改走流式并把文本块即时交给它（对话型接入）
      */
-    WorkflowRun execute(Workflow row, String dslText, String triggerType, String triggeredBy,
-                        String apiKeyId, Integer version, String dslSource,
-                        Map<String, Object> inputs, Consumer<String> tokenSink,
-                        Consumer<List<String>> imageSink, WorkflowService.Principal p) {
-        return execute(row, dslText, triggerType, triggeredBy, apiKeyId, version, dslSource,
-                inputs, tokenSink, imageSink, p, 0);
-    }
-
-    /** 全量重载：wfDepth 为本次运行所处的嵌套层（0=顶层；防环链深随 ctx 贯穿到子智能体节点，见 runForAgent） */
-    WorkflowRun execute(Workflow row, String dslText, String triggerType, String triggeredBy,
-                        String apiKeyId, Integer version, String dslSource,
-                        Map<String, Object> inputs, Consumer<String> tokenSink,
-                        Consumer<List<String>> imageSink, WorkflowService.Principal p, int wfDepth) {
+    WorkflowRun execute(RunCmd cmd) {
+        Workflow row = cmd.row();
+        String dslText = cmd.dslText();
+        Map<String, Object> inputs = cmd.inputs();
         WorkflowDsl dsl = assembler.parseDsl(dslText);
-        WorkflowRun run = assembler.newRun(row, dslText, triggerType, triggeredBy, apiKeyId, version,
-                dslSource, inputs);
-        WorkflowRunCtx ctx = assembler.newCtx(run.getId(), p, inputs, tokenSink, imageSink, wfDepth);
+        WorkflowRun run = assembler.newRun(new WorkflowRunAssembler.NewRunCmd(
+                row, dslText, cmd.triggerType(), cmd.triggeredBy(), cmd.apiKeyId(), cmd.version(),
+                cmd.dslSource(), inputs));
+        WorkflowRunCtx ctx = assembler.newCtx(new WorkflowRunAssembler.NewCtxCmd(
+                run.getId(), cmd.p(), inputs, cmd.tokenSink(), cmd.imageSink(), cmd.wfDepth()));
         runMapper.insert(run);
         return runGraph(run, ctx, row, dsl);
     }

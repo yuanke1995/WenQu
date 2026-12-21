@@ -51,12 +51,27 @@ public final class MemoryBudget {
         if (budget <= 0){ return notice.substring(0, Math.min(notice.length(), maxChars)); }
 
         List<String> lines = new ArrayList<>(text.lines().toList());
+        int firstSection = firstSectionIndex(lines);
+        String header = String.join("\n", lines.subList(0, firstSection)).stripTrailing();
+        List<Section> sections = parseSections(lines, firstSection);
+
+        if (sections.isEmpty()) {
+            return trimHeaderOnly(header, lines, budget, notice);
+        }
+
+        header = shrinkToBudget(header, sections, budget);
+        return clampOutput(render(header, sections) + notice, maxChars, notice);
+    }
+
+    private static int firstSectionIndex(List<String> lines) {
         int firstSection = 0;
         while (firstSection < lines.size() && !lines.get(firstSection).startsWith("## ")) {
             firstSection++;
         }
-        String header = String.join("\n", lines.subList(0, firstSection)).stripTrailing();
+        return firstSection;
+    }
 
+    private static List<Section> parseSections(List<String> lines, int firstSection) {
         List<Section> sections = new ArrayList<>();
         for (int i = firstSection; i < lines.size(); ) {
             String line = lines.get(i);
@@ -72,25 +87,23 @@ public final class MemoryBudget {
             }
             sections.add(section);
         }
+        return sections;
+    }
 
-        if (sections.isEmpty()) {
-            // 没有小节结构：按行边界硬截断，保留文档头
-            String head = header.isEmpty() ? String.join("\n", lines) : header;
-            int keep = Math.max(0, budget);
-            if (head.length() > keep) {
-                int cut = head.lastIndexOf('\n', keep);
-                head = head.substring(0, cut > 0 ? cut : keep).stripTrailing();
-            }
-            return head + notice;
+    private static String trimHeaderOnly(String header, List<String> lines, int budget, String notice) {
+        // 没有小节结构：按行边界硬截断，保留文档头
+        String head = header.isEmpty() ? String.join("\n", lines) : header;
+        int keep = Math.max(0, budget);
+        if (head.length() > keep) {
+            int cut = head.lastIndexOf('\n', keep);
+            head = head.substring(0, cut > 0 ? cut : keep).stripTrailing();
         }
+        return head + notice;
+    }
 
+    private static String shrinkToBudget(String header, List<Section> sections, int budget) {
         while (render(header, sections).length() > budget) {
-            Section largest = null;
-            for (Section s : sections) {
-                if (!s.body.isEmpty() && (largest == null || s.bodyChars() > largest.bodyChars())) {
-                    largest = s;
-                }
-            }
+            Section largest = largestSection(sections);
             if (largest != null) {
                 largest.body.remove(largest.body.size() - 1);
                 continue;
@@ -107,12 +120,24 @@ public final class MemoryBudget {
             }
             break;
         }
+        return header;
+    }
 
-        String out = render(header, sections) + notice;
+    private static Section largestSection(List<Section> sections) {
+        Section largest = null;
+        for (Section s : sections) {
+            if (!s.body.isEmpty() && (largest == null || s.bodyChars() > largest.bodyChars())) {
+                largest = s;
+            }
+        }
+        return largest;
+    }
+
+    private static String clampOutput(String out, int maxChars, String notice) {
         if (out.length() > maxChars) {
             int cut = Math.max(0, maxChars - notice.length());
             String base = out.substring(0, Math.min(cut, out.length())).stripTrailing();
-            out = base + notice;
+            return base + notice;
         }
         return out;
     }

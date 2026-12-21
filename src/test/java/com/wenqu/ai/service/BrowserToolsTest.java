@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -66,7 +67,8 @@ class BrowserToolsTest {
         assertThat(out).contains("body");
         verify(local).call(any(), eq("browser_navigate"), anyMap(), eq(false));
         verify(mcp, never()).callBrowserTool(anyString(), anyString(), anyMap());
-        verify(snapshots).record(eq(UID), eq(SID), eq("https://example.com"), any(), any(), eq("local-headed"));
+        verify(snapshots).record(argThat(s -> UID.equals(s.uid()) && SID.equals(s.sessionId())
+                && "https://example.com".equals(s.url()) && "local-headed".equals(s.runtime())));
     }
 
     @Test
@@ -78,7 +80,8 @@ class BrowserToolsTest {
         tools.browserSnapshot(ctx());
 
         verify(local).call(any(), eq("browser_snapshot"), anyMap(), eq(true));
-        verify(snapshots).record(eq(UID), eq(SID), eq(""), any(), any(), eq("local-headless"));
+        verify(snapshots).record(argThat(s -> UID.equals(s.uid()) && SID.equals(s.sessionId())
+                && "".equals(s.url()) && "local-headless".equals(s.runtime())));
     }
 
     @Test
@@ -93,7 +96,8 @@ class BrowserToolsTest {
         assertThat(out).contains("body");
         verify(local, never()).call(any(), anyString(), anyMap(), anyBoolean());
         verify(mcp).callBrowserTool(UID, "browser_navigate", Map.of("url", "https://x.test"));
-        verify(snapshots).record(eq(UID), eq(SID), eq("https://x.test"), any(), any(), eq("cloud"));
+        verify(snapshots).record(argThat(s -> UID.equals(s.uid()) && SID.equals(s.sessionId())
+                && "https://x.test".equals(s.url()) && "cloud".equals(s.runtime())));
     }
 
     @Test
@@ -106,7 +110,7 @@ class BrowserToolsTest {
         assertThat(out).contains("不可用").contains("本机执行器");
         verify(local, never()).call(any(), anyString(), anyMap(), anyBoolean());
         verify(mcp, never()).callBrowserTool(anyString(), anyString(), anyMap());
-        verify(snapshots, never()).record(any(), any(), any(), any(), any(), any());
+        verify(snapshots, never()).record(any());
     }
 
     @Test
@@ -118,7 +122,7 @@ class BrowserToolsTest {
         tools.browserClick("按钮", "e12", ctx());
         tools.browserType("输入框", "e5", "hi", ctx());
 
-        verify(snapshots, never()).record(any(), any(), any(), any(), any(), any());
+        verify(snapshots, never()).record(any());
     }
 
     // ---------- 浏览器增强：observe / extract / tabs（对照 DSH） ----------

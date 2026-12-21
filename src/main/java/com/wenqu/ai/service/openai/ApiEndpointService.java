@@ -90,9 +90,18 @@ public class ApiEndpointService {
         return api;
     }
 
+    /** 编辑接口的入参包（未传字段为 null 表示不改）。 */
+    public record UpdateCmd(String method, String path, String name, String module, List<String> menuIds) {
+    }
+
     /** 编辑接口：builtin 仅可改名称/模块/菜单归属（method/path 以代码扫描为准）；手工的可全改 */
     @Transactional
-    public void update(String id, String method, String path, String name, String module, List<String> menuIds) {
+    public void update(String id, UpdateCmd cmd) {
+        String method = cmd.method();
+        String path = cmd.path();
+        String name = cmd.name();
+        String module = cmd.module();
+        List<String> menuIds = cmd.menuIds();
         ApiEndpoint api = apiEndpointMapper.selectById(id);
         if (api == null){ throw new BizException("接口不存在"); }
         boolean builtin = api.getBuiltin() != null && api.getBuiltin() == 1;

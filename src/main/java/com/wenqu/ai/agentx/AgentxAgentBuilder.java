@@ -60,11 +60,13 @@ public class AgentxAgentBuilder {
                 // 用户口径那条（正文/计划/清单不写沙盒路径与工具名）也要跟着挂：框架这一路没人再说第二遍，
                 // 而框架的 PLAN banner 与沙盒工具说明反而主动把路径喂给模型——不挂，
                 // 计划卡就变成「它打算在沙盒里怎么写文件」的说明书
-                .sysPrompt(promptCtx.sysPromptOf(cmd, binding.row(), workspaceMemory, userMemoryReadonly,
-                        localEnv, subagentTargets.isEmpty() ? "" : tools.dispatchDiscipline(),
+                .sysPrompt(promptCtx.sysPromptOf(new AgentxPromptContext.SysPromptSpec(
+                        cmd, binding.row(), workspaceMemory, userMemoryReadonly, localEnv,
+                        subagentTargets.isEmpty() ? "" : tools.dispatchDiscipline(),
                         promptCtx.teamGuidance(cmd), turnSupport.mountedToolNames(cmd, policy, slot),
-                        agentBinding.relatedSuggestionsEnabled(cmd.getUserId())));
-        modelWiring.apply(agentBuilder, chatModel, auxModel, hooks, cmd, toolkit, binding, stateDir);
+                        agentBinding.relatedSuggestionsEnabled(cmd.getUserId()))));
+        modelWiring.apply(new AgentxModelWiring.ModelSpec(
+                agentBuilder, chatModel, auxModel, hooks, cmd, toolkit, binding, stateDir));
         agentBuilder
                 // 会话状态恒存 Redis，没有本地文件兜底（容器重建即丢，会让多轮对话退化成每轮独立问答）。
                 // Redis 连不上时应用起不来——宁可启动失败，也不要带着「每轮失忆」对外服务。
@@ -136,8 +138,8 @@ public class AgentxAgentBuilder {
                 .abstractFilesystem(frameworkFs)
                 .artifactDeliveryTarget(new com.wenqu.ai.sandbox.WenquArtifactDeliveryTarget(artifactService))
                 .disableWebTools();
-        middlewareSet.apply(agentBuilder, cmd, policy, slot, stepBudget, repeatGuard, toolGate,
-                !subagentTargets.isEmpty());
+        middlewareSet.apply(new AgentxMiddlewareSet.ApplySpec(agentBuilder, cmd, policy, slot,
+                stepBudget, repeatGuard, toolGate, !subagentTargets.isEmpty()));
         return agentBuilder;
     }
 

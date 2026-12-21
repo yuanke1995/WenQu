@@ -34,35 +34,26 @@ public class AgentxToolGuard {
         boolean canAsk = !cmd.isGuestMode() && !cmd.isApiKey() && AgentxTextUtil.interactiveTurn(cmd);
         // 根会话级放行：用户在父轮点过「本会话都允许」的工具，这一支的污点确认不再问
         String grantScope = tools.toolGrantScope(cmd);
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.READ_FILE,
-                AgentxNativeToolGuard.Kind.DATA, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.READ_FILE));
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.GREP_FILES,
-                AgentxNativeToolGuard.Kind.DATA, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.GREP_FILES));
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.GLOB_FILES,
-                AgentxNativeToolGuard.Kind.DATA, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.GLOB_FILES));
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.LIST_FILES,
-                AgentxNativeToolGuard.Kind.DATA, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.LIST_FILES));
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.EXECUTE,
-                AgentxNativeToolGuard.Kind.EXEC, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.EXECUTE));
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.WRITE_FILE,
-                AgentxNativeToolGuard.Kind.WRITE, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.WRITE_FILE));
-        wrap(toolkit, slot, roots, canAsk, FrameworkToolLabels.FilesystemToolNames.EDIT_FILE,
-                AgentxNativeToolGuard.Kind.EDIT, () -> tools.toolGranted(grantScope,
-                        FrameworkToolLabels.FilesystemToolNames.EDIT_FILE));
+        WrapCtx ctx = new WrapCtx(toolkit, slot, roots, canAsk, grantScope);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.READ_FILE, AgentxNativeToolGuard.Kind.DATA);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.GREP_FILES, AgentxNativeToolGuard.Kind.DATA);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.GLOB_FILES, AgentxNativeToolGuard.Kind.DATA);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.LIST_FILES, AgentxNativeToolGuard.Kind.DATA);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.EXECUTE, AgentxNativeToolGuard.Kind.EXEC);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.WRITE_FILE, AgentxNativeToolGuard.Kind.WRITE);
+        wrap(ctx, FrameworkToolLabels.FilesystemToolNames.EDIT_FILE, AgentxNativeToolGuard.Kind.EDIT);
     }
 
-    private static void wrap(Toolkit toolkit, AgentxTurnSlot slot, List<String> roots,
-                                   boolean canAsk, String name, AgentxNativeToolGuard.Kind kind,
-                                   java.util.function.BooleanSupplier sessionApproved) {
-        AgentTool tool = toolkit.getTool(name);
+    /** 原生工具包装的公共上下文（工具表、槽位、允许根、是否可问人与会话级放行范围）。 */
+    private record WrapCtx(Toolkit toolkit, AgentxTurnSlot slot, List<String> roots,
+                           boolean canAsk, String grantScope) {
+    }
+
+    private void wrap(WrapCtx ctx, String name, AgentxNativeToolGuard.Kind kind) {
+        AgentTool tool = ctx.toolkit().getTool(name);
         if (tool == null || tool instanceof AgentxNativeToolGuard){ return; }
-        toolkit.registerAgentTool(new AgentxNativeToolGuard(tool, kind, slot, roots, canAsk, sessionApproved));
+        ctx.toolkit().registerAgentTool(new AgentxNativeToolGuard(tool, kind, ctx.slot(), ctx.roots(),
+                ctx.canAsk(), () -> tools.toolGranted(ctx.grantScope(), name)));
     }
 
     public void registerReadImage(HarnessAgent agent, WenquAgentxTools.TurnHooks hooks,

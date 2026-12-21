@@ -75,7 +75,8 @@ public class SessionListQuery {
                 ? projectService.implicitIdOf(uid) : null;
         Map<String, Long> groupCounts = countGroups(uid, kw, projectId, noSpaceImplicitId);
         List<SessionInfo> items = new ArrayList<>();
-        List<Session> rows = pageRows(uid, kw, cursor, pageSize, projectId, noSpaceImplicitId, items);
+        List<Session> rows = pageRows(new PageInput(uid, kw, cursor, pageSize, projectId, noSpaceImplicitId,
+                items));
         boolean hasMore = rows.size() > pageSize;
         if (hasMore){ rows = rows.subList(0, pageSize); }
         rows.forEach(s -> items.add(toInfo(s)));
@@ -109,9 +110,19 @@ public class SessionListQuery {
         return groupCounts;
     }
 
+    private record PageInput(String uid, String kw, String cursor, int pageSize, String projectId,
+                             String noSpaceImplicitId, List<SessionInfo> items) {
+    }
+
     /** 本页条目：置顶（仅首页）先塞进 items，返回非置顶游标页的原始行（多取一条探测 hasMore）。 */
-    private List<Session> pageRows(String uid, String kw, String cursor, int pageSize, String projectId,
-                                   String noSpaceImplicitId, List<SessionInfo> items) {
+    private List<Session> pageRows(PageInput in) {
+        String uid = in.uid();
+        String kw = in.kw();
+        String cursor = in.cursor();
+        int pageSize = in.pageSize();
+        String projectId = in.projectId();
+        String noSpaceImplicitId = in.noSpaceImplicitId();
+        List<SessionInfo> items = in.items();
         if (cursor == null || cursor.isBlank()) {
             LambdaQueryWrapper<Session> pinnedQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
             pinnedQ.eq(Session::getIsPinned, 1)

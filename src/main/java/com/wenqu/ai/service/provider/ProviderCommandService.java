@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.provider;
 
+import com.wenqu.ai.vo.provider.ProviderSaveCmd;
 import com.wenqu.ai.dto.ProviderBatchRequest;
 import com.wenqu.ai.dto.ProviderEnabledRequest;
 import com.wenqu.ai.dto.ProviderFetchRequest;
@@ -55,17 +56,17 @@ public class ProviderCommandService {
 
     public ResultJson<ProviderSavedVo> create(ProviderSaveRequest body) {
         return ResultJson.ok(ProviderSavedVo.from(modelRegistryService.saveProvider(
-                null, body == null ? null : body.getName(),
-                body == null ? null : body.getIcon(),
-                body == null ? null : body.getBaseUrl(),
-                body == null ? null : body.getApiKey(),
-                body == null ? null : body.getCompletionsPath(),
-                body == null ? null : body.getEmbeddingsPath(),
-                body == null ? null : body.getApiType(),
-                bool(body == null ? null : body.getEnabled()),
-                body == null ? null : body.getRemark(),
-                intOrNull(body == null ? null : body.getSortOrder()),
-                RequestUser.uid())), "已创建");
+                new ProviderSaveCmd(null, body == null ? null : body.getName(),
+                        body == null ? null : body.getIcon(),
+                        body == null ? null : body.getBaseUrl(),
+                        body == null ? null : body.getApiKey(),
+                        body == null ? null : body.getCompletionsPath(),
+                        body == null ? null : body.getEmbeddingsPath(),
+                        body == null ? null : body.getApiType(),
+                        bool(body == null ? null : body.getEnabled()),
+                        body == null ? null : body.getRemark(),
+                        intOrNull(body == null ? null : body.getSortOrder()),
+                        RequestUser.uid()))), "已创建");
     }
 
     public ResultJson<ProviderSavedVo> update(String id, ProviderSaveRequest body) {
@@ -74,17 +75,17 @@ public class ProviderCommandService {
             return denied;
         }
         return ResultJson.ok(ProviderSavedVo.from(modelRegistryService.saveProvider(
-                id, body == null ? null : body.getName(),
-                body == null ? null : body.getIcon(),
-                body == null ? null : body.getBaseUrl(),
-                body == null ? null : body.getApiKey(),
-                body == null ? null : body.getCompletionsPath(),
-                body == null ? null : body.getEmbeddingsPath(),
-                body == null ? null : body.getApiType(),
-                bool(body == null ? null : body.getEnabled()),
-                body == null ? null : body.getRemark(),
-                intOrNull(body == null ? null : body.getSortOrder()),
-                RequestUser.uid())), "已保存");
+                new ProviderSaveCmd(id, body == null ? null : body.getName(),
+                        body == null ? null : body.getIcon(),
+                        body == null ? null : body.getBaseUrl(),
+                        body == null ? null : body.getApiKey(),
+                        body == null ? null : body.getCompletionsPath(),
+                        body == null ? null : body.getEmbeddingsPath(),
+                        body == null ? null : body.getApiType(),
+                        bool(body == null ? null : body.getEnabled()),
+                        body == null ? null : body.getRemark(),
+                        intOrNull(body == null ? null : body.getSortOrder()),
+                        RequestUser.uid()))), "已保存");
     }
 
     public ResultJson<String> setEnabled(String id, ProviderEnabledRequest body) {

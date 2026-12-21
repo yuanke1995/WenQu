@@ -55,7 +55,7 @@ class RerankProbeAuthTest {
         server.start();
 
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-        ModelRegistryService registry = new ModelRegistryService(null, null, null, null, null, null, null) {
+        ModelRegistryService registry = new ModelRegistryService(null, null, null, null, null, null) {
             @Override
             public ModelRoute resolveReference(String value) {
                 return new ModelRoute("p1", baseUrl, KEY, null, null, "BAAI/bge-reranker-v2-m3", "rerank");

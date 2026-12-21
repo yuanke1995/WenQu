@@ -1,33 +1,27 @@
-package com.wenqu.ai.service;
+package com.wenqu.ai.service.agents;
 
-import java.util.List;
-import org.apache.ibatis.builder.MapperBuilderAssistant;
-import static org.assertj.core.api.Assertions.assertThat;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.AgentVersionMapper;
 import com.wenqu.ai.mapper.TenantMapper;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.agents.AgentBindingService;
-import com.wenqu.ai.service.agents.AgentFieldMapper;
-import com.wenqu.ai.service.agents.AgentService;
-import com.wenqu.ai.service.agents.AgentVersionService;
-import com.wenqu.ai.service.agents.PlatformAgentLookup;
-import com.wenqu.ai.service.config.ConfigCryptoService;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
-import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.service.httptool.HttpToolService;
-import com.wenqu.ai.service.workflowtool.WorkflowToolService;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.org.RoleService;
 
 /**
  * 派遣候选清单判据单测：{@code subAgentIds} 是运行时的派遣白名单，不是只给编排图看的声明。
@@ -53,21 +47,18 @@ class AgentConsultCandidatesTest {
         visibility = mock(ResourceVisibilityService.class);
         platformAgentLookup = mock(PlatformAgentLookup.class);
         when(visibility.canRead(any(), any())).thenReturn(true);
-        agentService = new AgentService(
-                platformAgentLookup,
-                mapper,
-                mock(AgentVersionMapper.class),
-                mock(TenantMapper.class),
-                mock(ConfigService.class),
-                visibility,
-                mock(RoleService.class),
-                mock(com.wenqu.ai.agent.tool.ToolRegistry.class),
-                mock(HttpToolService.class),
-                mock(WorkflowToolService.class),
-                mock(ConfigCryptoService.class),
-                mock(AgentBindingService.class),
-                mock(AgentVersionService.class), mock(AgentFieldMapper.class),
-                mock(com.wenqu.ai.mapper.AgentBindingMapper.class));
+        com.wenqu.ai.service.httptool.HttpToolService httpToolService =
+                mock(com.wenqu.ai.service.httptool.HttpToolService.class);
+        AgentBindingService bindingService = mock(AgentBindingService.class);
+        AgentAccessGuard accessGuard = new AgentAccessGuard(visibility, mock(RoleService.class));
+        AgentVersionFacade versionFacade = new AgentVersionFacade(mapper,
+                mock(AgentVersionMapper.class), mock(AgentVersionService.class), httpToolService,
+                accessGuard, platformAgentLookup, bindingService);
+        AgentWriteService writeService = new AgentWriteService(mapper,
+                mock(com.wenqu.ai.mapper.AgentBindingMapper.class), bindingService,
+                mock(AgentFieldMapper.class), versionFacade, httpToolService, accessGuard);
+        agentService = new AgentService(platformAgentLookup, mapper, mock(ConfigService.class),
+                httpToolService, bindingService, accessGuard, versionFacade, writeService);
     }
 
     private static Agent agent(String id, Integer isSubagent, String subAgentIds) {

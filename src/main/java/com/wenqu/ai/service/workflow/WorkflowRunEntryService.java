@@ -53,8 +53,7 @@ final class WorkflowRunEntryService {
         void assertProjectActive(Workflow row);
 
         /** 建 run 记录（未落库）。 */
-        WorkflowRun newRun(Workflow row, String dslText, String triggerType, String triggeredBy,
-                           String apiKeyId, Integer version, String dslSource, Map<String, Object> inputs);
+        WorkflowRun newRun(NewRunSpec spec);
 
         WorkflowRunCtx newCtx(String runId, WorkflowService.Principal p, Map<String, Object> inputs,
                               Consumer<String> tokenSink, Consumer<List<String>> imageSink);
@@ -70,10 +69,32 @@ final class WorkflowRunEntryService {
         void publishDone(String runId, WorkflowRun run);
 
         /** 同步执行（语义见 WorkflowService#execute）。 */
-        WorkflowRun execute(Workflow row, String dslText, String triggerType, String triggeredBy,
-                            String apiKeyId, Integer version, String dslSource,
-                            Map<String, Object> inputs, Consumer<String> tokenSink,
-                            Consumer<List<String>> imageSink, WorkflowService.Principal p, int wfDepth);
+        WorkflowRun execute(ExecuteSpec spec);
+    }
+
+    /** 建 run 记录的输入。 */
+    record NewRunSpec(Workflow row, String dslText, String triggerType, String triggeredBy,
+                      String apiKeyId, Integer version, String dslSource, Map<String, Object> inputs) {
+        WorkflowRunAssembler.NewRunCmd toCmd() {
+            return new WorkflowRunAssembler.NewRunCmd(row, dslText, triggerType, triggeredBy,
+                    apiKeyId, version, dslSource, inputs);
+        }
+    }
+
+    /** 同步执行的输入。 */
+    record ExecuteSpec(Workflow row, String dslText, String triggerType, String triggeredBy,
+                       String apiKeyId, Integer version, String dslSource,
+                       Map<String, Object> inputs, Consumer<String> tokenSink,
+                       Consumer<List<String>> imageSink, WorkflowService.Principal p, int wfDepth) {
+        WorkflowRunExecutor.RunCmd toCmd() {
+            return new WorkflowRunExecutor.RunCmd(row, dslText, triggerType, triggeredBy,
+                    apiKeyId, version, dslSource, inputs, tokenSink, imageSink, p, wfDepth);
+        }
+    }
+
+    /** 智能体对话触发的输入。 */
+    record AgentRunSpec(String workflowId, Map<String, Object> inputs, WorkflowService.Principal p,
+                        Consumer<String> tokenSink, Consumer<List<String>> imageSink, int wfDepth) {
     }
 
     /** 本次运行要跑哪份 DSL。 */
@@ -89,8 +110,8 @@ final class WorkflowRunEntryService {
         Workflow row = loadVisible(host, workflowId, p);
         requirePublished(row, "API 触发只跑已发布版本（请先在画布发布）");
         assertNoApprovalNode(host.parseDsl(row.getPublishedDsl()), "API 触发");
-        return host.execute(row, row.getPublishedDsl(), "api", p.uid(), apiKeyId, row.getPublishedVersion(),
-                "published", inputs, null, null, p, 0);
+        return host.execute(new ExecuteSpec(row, row.getPublishedDsl(), "api", p.uid(), apiKeyId,
+                row.getPublishedVersion(), "published", inputs, null, null, p, 0));
     }
 
     /** 外部调用方查运行记录（补查/回溯用）：可见性口径与触发一致（不可见一律 404） */
@@ -134,9 +155,13 @@ final class WorkflowRunEntryService {
      * <p>{@code wfDepth} 是本轮已处于的嵌套层数（0=顶层轮），超过防环上限直接拒绝——
      * 工作流的子智能体节点会再起完整一轮问答，那轮若再调工作流就形成递归。
      */
-    WorkflowRun runForAgent(Host host, String workflowId, Map<String, Object> inputs,
-                            WorkflowService.Principal p, Consumer<String> tokenSink,
-                            Consumer<List<String>> imageSink, int wfDepth) {
+    WorkflowRun runForAgent(Host host, AgentRunSpec spec) {
+        String workflowId = spec.workflowId();
+        Map<String, Object> inputs = spec.inputs();
+        WorkflowService.Principal p = spec.p();
+        Consumer<String> tokenSink = spec.tokenSink();
+        Consumer<List<String>> imageSink = spec.imageSink();
+        int wfDepth = spec.wfDepth();
         if (wfDepth > WorkflowToolService.MAX_WF_DEPTH) {
             throw new BizException("工作流嵌套过深（已连续 " + (wfDepth - 1) + " 层）：工作流的子智能体节点"
                     + "与智能体的工作流工具/工作流绑定相互调用会形成递归，已按防环上限（"
@@ -150,8 +175,8 @@ final class WorkflowRunEntryService {
             throw new BizException(404, "工作流不存在");
         }
         assertNoApprovalNode(host.parseDsl(row.getPublishedDsl()), "智能体对话");
-        return host.execute(row, row.getPublishedDsl(), "agent", p.uid(), null, row.getPublishedVersion(),
-                "published", inputs, tokenSink, imageSink, p, wfDepth);
+        return host.execute(new ExecuteSpec(row, row.getPublishedDsl(), "agent", p.uid(), null,
+                row.getPublishedVersion(), "published", inputs, tokenSink, imageSink, p, wfDepth));
     }
 
     /**
@@ -162,8 +187,8 @@ final class WorkflowRunEntryService {
         Workflow row = loadVisible(host, id, p);
         host.assertProjectActive(row);
         RunTarget t = resolveRunTarget(host, row, p);
-        return host.execute(row, t.dslText(), "manual", p.uid(), null, t.version(), t.dslSource(), inputs,
-                null, null, p, 0);
+        return host.execute(new ExecuteSpec(row, t.dslText(), "manual", p.uid(), null, t.version(),
+                t.dslSource(), inputs, null, null, p, 0));
     }
 
     /**
@@ -176,7 +201,8 @@ final class WorkflowRunEntryService {
         host.assertProjectActive(row);
         RunTarget t = resolveRunTarget(host, row, p);
         WorkflowDsl dsl = host.parseDsl(t.dslText());   // 入队前解析：坏 DSL 立即报错，不占用队列
-        WorkflowRun run = host.newRun(row, t.dslText(), "manual", p.uid(), null, t.version(), t.dslSource(), inputs);
+        WorkflowRun run = host.newRun(new NewRunSpec(row, t.dslText(), "manual", p.uid(), null,
+                t.version(), t.dslSource(), inputs));
         run.setStatus("queued");
         WorkflowRunCtx ctx = host.newCtx(run.getId(), p, inputs, null, null);
         host.beginStream(run.getId(), p.uid());   // 排队期就能订阅，中途刷新也接得回时间线
