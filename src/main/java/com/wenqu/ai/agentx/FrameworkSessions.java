@@ -81,7 +81,6 @@ public class FrameworkSessions {
      */
     private final Map<String, AgentxFrameworkToolGate> frameworkToolGates = new ConcurrentHashMap<>();
 
-
     /**
      * 每条常驻会话的「当前轮」槽位。
      * <p>实例与工具表按会话常驻，而引用池/通道/轮号/咨询台账是<b>一轮</b>的——
@@ -171,14 +170,17 @@ public class FrameworkSessions {
     private final com.wenqu.ai.service.ConfigService configService;
 
     /**
-     * 进程重启后的续跑入口（由引擎在装配期登记）。
-     * <p>为什么要它：待办的唤醒句柄在 {@code AgentSession} 上，进程一重启就没了。此时若只回一句
-     * 「已批准」，用户看到的是一次成功的操作加上一件什么都没发生的事；而框架的会话状态本来就持久化在
-     * {@code stateStore} 里，完全可以从表里取回归属、把这条待办重新接上跑完并落库。
+     * 进程重启后的续跑入口（由引擎在装配期登记）。唤醒句柄在 {@code AgentSession} 上，进程一重启就没了；
+     * 若只回一句「已批准」，用户看到的是一次成功的操作加上一件什么都没发生的事——框架的会话状态本就
+     * 持久化在 {@code stateStore} 里，完全可以从表里取回归属、把这条待办重新接上跑完并落库。
      */
+    /** 待办裁决接续请求包：会话归属 + 裁决内容（askUser 回答 / 工具审批）。 */
+    public record ResumeReq(String sessionId, String userId, String turnId, String requestId,
+                            String kind, boolean approved, String reason, String answer) {
+    }
+
     public interface ResumeHandler {
-        AgentSession.Task resume(String sessionId, String userId, String turnId, String requestId,
-                                 String kind, boolean approved, String reason, String answer);
+        AgentSession.Task resume(ResumeReq req);
 
         void follow(String sessionId, String userId, String turnId, boolean recover, String guestUid);
     }
@@ -205,8 +207,8 @@ public class FrameworkSessions {
         if (h == null || requestId == null){ return null; }
         var row = hitl.findApproval(requestId);
         if (row == null){ return null; }
-        AgentSession.Task task = h.resume(row.getSessionId(), row.getUserId(), row.getTurnId(), requestId,
-                kind, approved, reason, answer);
+        AgentSession.Task task = h.resume(new ResumeReq(row.getSessionId(), row.getUserId(),
+                row.getTurnId(), requestId, kind, approved, reason, answer));
         if (task == null){ return null; }
         // 接回来之后这条待办又回到「进程内有主」的状态：归属、终态都在这一处落，三条通道不各写一遍
         pendingOwner.put(requestId, (row.getUserId() == null || row.getUserId().isBlank()
@@ -219,42 +221,40 @@ public class FrameworkSessions {
     }
 
     /**
-     * 框架待办出现时登记归属并落库。
-     *
-     * @param toolName 确认类填真实工具名；提问卡填 {@code askUser}；计划卡填 {@code planApproval}（与手写侧同词，
-     *                 恢复端点就是按这两个名字分流的）
+     * 框架待办出现时登记归属并落库。toolName：确认类填真实工具名；提问卡填 {@code askUser}；
+     * 计划卡填 {@code planApproval}（与手写侧同词，恢复端点就是按这两个名字分流的）。
      */
+    /** 挂起待办登记请求包：归属轮次 + 工具名与题面（reason 为「为什么问」，审批卡用）。 */
+    public record PendingReq(ChatCommand cmd, String sessionKey, String turnId, String requestId,
+                             String toolName, String requestArgs, String reason) {
+    }
+
     public boolean recordPending(ChatCommand cmd, String sessionKey, String turnId, String requestId,
                                  String toolName, String requestArgs) {
-        return recordPending(cmd, sessionKey, turnId, requestId, toolName, requestArgs, "");
+        return recordPending(new PendingReq(cmd, sessionKey, turnId, requestId, toolName, requestArgs, ""));
     }
 
     /**
-     * 带「为什么问」的版本（审批卡）：reason 一并落库，刷新/换设备恢复出来的卡与实时卡同文案。
-     * <p>空 reason 与旧口径逐字一致（request_args 原样存），存量记录不需要迁移。
+     * 带「为什么问」的版本（审批卡）：reason 一并落库（空 reason 与旧口径逐字一致）。
      */
-    public boolean recordPending(ChatCommand cmd, String sessionKey, String turnId, String requestId,
-                                 String toolName, String requestArgs, String reason) {
-        if (requestId == null || requestId.isBlank()){ return false; }
-        pendingOwner.put(requestId, sessionKey);
+    public boolean recordPending(PendingReq req) {
+        if (req.requestId() == null || req.requestId().isBlank()){ return false; }
+        pendingOwner.put(req.requestId(), req.sessionKey());
         // 归集父会话：分支轮用直接的 parent，团队成员轮用根（成员轮 parent 为空，但审批必须归到根，
         // 否则「本会话都允许」与同工具待办的批量放行找不到它）。
+        ChatCommand cmd = req.cmd();
         String approvalParent = cmd.getRootSessionId() != null && !cmd.getRootSessionId().isBlank()
                 ? cmd.getRootSessionId() : cmd.getParentSessionId();
-        return hitl.recordFrameworkPending(requestId, cmd.getSessionId(), cmd.getUserId(), turnId,
-            toolName,
-                requestArgs,
-                approvalParent, cmd.getParentTurnId(), reason);
+        return hitl.recordFrameworkPending(req.requestId(), cmd.getSessionId(), cmd.getUserId(), req.turnId(),
+                req.toolName(), req.requestArgs(), approvalParent, cmd.getParentTurnId(), req.reason());
     }
 
-
     /**
-     * open 的按会话分片串行锁（固定 64 片）：open 本体是 check-then-act（held.get → 建实例 → held.put），
-     * 用户问答轮有轮级互斥挡着，但<b>目标续跑、接回待办、答完补跟随</b>三条旁路不经过它——
-     * 两路同时 open 同一个 (uid, sessionId) 会各建一个 HarnessAgent 且都 session.start()，
-     * 后写者覆盖 held，前一个泄漏且握着会话写租约（后续轮撞 "Session already has an active writer"）。
-     * 冷启动建实例可达数十秒，同一会话的并发 open 本就该串行等；不同会话落在不同分片，互不牵连。
-     * 用固定分片而不按 key 建锁对象，免掉锁表清理与「取引用-移除-再取」的竞争移除麻烦。
+     * open 的按会话分片串行锁（固定 64 片）：open 本体是 check-then-act（held.get → 建实例 → held.put）。
+     * 用户问答轮有轮级互斥挡着，但目标续跑/接回待办/答完补跟随三条旁路不经过它——两路同时 open 同一个
+     * (uid, sessionId) 会各建一个 HarnessAgent 且都 session.start()，后写者覆盖 held，前一个泄漏且握着
+     * 会话写租约（后续轮撞 "Session already has an active writer"）。冷启动建实例可达数十秒，同一会话的
+     * 并发 open 本就该串行等；不同会话落在不同分片，互不牵连。固定分片免掉锁表清理与竞争移除麻烦。
      */
     private static final Object[] OPEN_LOCKS = new Object[64];
     static {
@@ -275,48 +275,52 @@ public class FrameworkSessions {
                              boolean attachSandbox) {
         String key = key(cmd);
         synchronized (OPEN_LOCKS[Math.floorMod(key.hashCode(), OPEN_LOCKS.length)]) {
-            return openLocked(cmd, modelRef, bindingKey, agentFactory, key, attachSandbox);
+            return openLocked(new OpenSpec(cmd, modelRef, bindingKey, agentFactory, key, attachSandbox));
         }
     }
 
-    private AgentSession openLocked(ChatCommand cmd, String modelRef, String bindingKey,
-                                    Function<RuntimeContext, HarnessAgent> agentFactory, String key,
-                                    boolean attachSandbox) {
-        String wantBinding = bindingKey == null ? "" : bindingKey;
-        Held current = held.get(key);
+    /** 实例开启请求包：open 的全部参数 + 预算的会话键（openLocked 在锁内复用）。 */
+    private record OpenSpec(ChatCommand cmd, String modelRef, String bindingKey,
+                            Function<RuntimeContext, HarnessAgent> agentFactory, String key,
+                            boolean attachSandbox) {
+    }
+
+    private AgentSession openLocked(OpenSpec spec) {
+        String wantBinding = spec.bindingKey() == null ? "" : spec.bindingKey();
+        Held current = held.get(spec.key());
         // /compact 强制压缩那一实例的 triggerMessages(1) 只应作用一轮：下次开轮丢掉它、用默认配置重建。
         // 两个标记都要取走（用 | 而不是 ||，否则第二个 remove 被短路、标记永久留着）。
-        boolean stale = transientState.consumeRebuildAfterCompact(key) | staleConfigKeys.remove(key);
+        boolean stale = transientState.consumeRebuildAfterCompact(spec.key()) | staleConfigKeys.remove(spec.key());
         if (stale && current != null) {
-            closeQuietly(key, current);
-            held.remove(key);
+            closeQuietly(spec.key(), current);
+            held.remove(spec.key());
             current = null;
         }
-        if (current != null && current.modelRef().equals(modelRef)
+        if (current != null && current.modelRef().equals(spec.modelRef())
                 && current.bindingKey().equals(wantBinding)) {
-            touch(key);
+            touch(spec.key());
             return current.session();
         }
         if (current != null) {
             // 旧实例不再能用：模型、人设、工具表、技能范围都只能在 build 期定。关掉并接管同一条会话
             // ——会话状态在 stateStore 里，重建不丢历史（与换模型同一套依据）。
-            boolean modelChanged = !current.modelRef().equals(modelRef);
-            closeQuietly(key, current);
-            held.remove(key);
+            boolean modelChanged = !current.modelRef().equals(spec.modelRef());
+            closeQuietly(spec.key(), current);
+            held.remove(spec.key());
             if (modelChanged) {
-                log.info("[agentx] 会话 {} 模型切换 {}→{}，重建实例并接管同一会话", key, current.modelRef(), modelRef);
+                log.info("[agentx] 会话 {} 模型切换 {}→{}，重建实例并接管同一会话", spec.key(), current.modelRef(), spec.modelRef());
             } else {
-                // bindingKey 现在含本机绝对路径（显式工作区的 root、隐式会话的 wsRoot），不落日志原文：
+                // spec.bindingKey() 现在含本机绝对路径（显式工作区的 root、隐式会话的 wsRoot），不落日志原文：
                 // 只打短哈希供「这次是不是同一份键」排障，完整串仅内存比较。
                 log.info("[agentx] 会话 {} 智能体换绑/改配置（binding {}→{}），重建实例并接管同一会话",
-                        key, FrameworkKeys.bindingFingerprint(current.bindingKey()),
+                        spec.key(), FrameworkKeys.bindingFingerprint(current.bindingKey()),
                             FrameworkKeys.bindingFingerprint(wantBinding));
             }
         }
-        String ctxUid = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
+        String ctxUid = spec.cmd().getUserId() == null || spec.cmd().getUserId().isBlank() ? "guest" : spec.cmd().getUserId();
         RuntimeContext.Builder ctxBuilder = RuntimeContext.builder()
                 .userId(ctxUid)
-                .sessionId(cmd.getSessionId());
+                .sessionId(spec.cmd().getSessionId());
         // 子助手强制同步等待：父轮要等到人的审批答复，而不是模型填的 30s 就转异步、结果没人接。
         // 超时时框架会调 WenquConsultSubagent.interrupt()，那一支会被真正 stopTurn 收口。
         if (ConfigDefaults.AGENT_SPAWN_FORCE_SYNC) {
@@ -324,15 +328,15 @@ public class FrameworkSessions {
             ctxBuilder.put("agentscope.subagent.force_sync", Boolean.TRUE);
             ctxBuilder.put("agentscope.subagent.force_sync_timeout_seconds", syncSeconds);
             log.info("[agentx] 子助手强制同步等待：{}s（session={}；超时后由 interrupt 真停分支）",
-                    syncSeconds, cmd.getSessionId());
+                    syncSeconds, spec.cmd().getSessionId());
         }
         // 沙盒上下文：挂上后框架的文件工具与 ShellExecuteTool 才有沙箱可用。
         // 取不到时返回 null（沙盒不可用 / 无会话），此时本轮不挂框架沙箱，
         // 模型退回无沙箱工具，而不是整轮失败。
         boolean sandboxOk = false;
-        if (attachSandbox && sandboxService != null) {
-            String uid = cmd.getUserId();
-            String sessionId = cmd.getSessionId();
+        if (spec.attachSandbox() && sandboxService != null) {
+            String uid = spec.cmd().getUserId();
+            String sessionId = spec.cmd().getSessionId();
             if (uid != null && !uid.isBlank() && sessionId != null && !sessionId.isBlank()) {
                 try {
                     // 有界装配：只等 10 秒。沙盒装配（建容器）挂在开轮路径上，基础设施一慢
@@ -357,29 +361,27 @@ public class FrameworkSessions {
                 }
             }
         }
-        sandboxAttached.put(key, sandboxOk);
+        sandboxAttached.put(spec.key(), sandboxOk);
         // 本轮落点槽位必须进 RuntimeContext：重建实例时 buildAgent 里的工具闭包要捕获它，
         // 而工具调用发生在框架的弹性线程上，只有 ctx 里的这一份能保证「同一个会话同一个槽位」。
-        ctxBuilder.put(AgentxTurnSlot.class, turnSlot(key));
+        ctxBuilder.put(AgentxTurnSlot.class, turnSlot(spec.key()));
         // 事件日志归档（框架的导出 outbox）：sink 挂在 RuntimeContext 上，框架建 SessionRecorder 时
         // 从这一份取（ReActAgent 认 SessionExportSink.CONTEXT_KEY），此后每轮心跳按持久游标增量送。
         // 按会话各挂一个 sink：事件本身不带会话号，写哪个文件只能由 sink 自己带着归属。
         if (archive != null && archive.enabled()) {
             ctxBuilder.put(io.agentscope.core.session.SessionExportSink.CONTEXT_KEY,
-                    archive.sinkFor(ctxUid, cmd.getSessionId()));
+                    archive.sinkFor(ctxUid, spec.cmd().getSessionId()));
         }
         RuntimeContext ctx = ctxBuilder.build();
-        HarnessAgent agent = agentFactory.apply(ctx);
+        HarnessAgent agent = spec.agentFactory().apply(ctx);
         AgentSession session = agent.session(ctx);
         session.start();
-        held.put(key, new Held(agent, session, modelRef, wantBinding));
-        cluster.claimHeld(key);   // 实例归本副本：别的副本据此把人在回路的答复转投过来，而不是本地重建第二个
-        touch(key);
+        held.put(spec.key(), new Held(agent, session, spec.modelRef(), wantBinding));
+        cluster.claimHeld(spec.key());   // 实例归本副本：别的副本据此把人在回路的答复转投过来，而不是本地重建第二个
+        touch(spec.key());
         evictOverflow();
         return session;
     }
-
-
 
     /**
      * 按「谁 + 哪条会话」取<b>当前进程内</b>的框架会话实例（只读，不新建、不建实例）。
@@ -505,7 +507,9 @@ public class FrameworkSessions {
      * @return false = 这个审批号不属于框架引擎的任何会话（交回人在回路的旧通道处理）
      */
     public boolean respond(String approvalId, boolean approved, String reason, String scope) {
-        if (routeAnswerElsewhere(approvalId, "approval", approved, reason, null, null, scope)){ return true; }
+        if (routeAnswerElsewhere(new AnswerRoute(approvalId, "approval", approved, reason, null, null, scope))) {
+            return true;
+        }
         return respondLocal(approvalId, approved, reason, "session".equals(scope));
     }
 
@@ -547,12 +551,19 @@ public class FrameworkSessions {
      * （"Session already has an active writer"），而且两边都会各落一条助手消息。
      * 只有<b>确实没人持有</b>时才走下面的接续重建路径（与进程重启后接回同一套）。
      */
-    private boolean routeAnswerElsewhere(String requestId, String kind, boolean approved,
-                                         String reason, String answer, String outcome, String scope) {
+    /** 裁决转投包：本机没有该待办的实例时，整包转给持有副本。 */
+    private record AnswerRoute(String requestId, String kind, boolean approved, String reason,
+                               String answer, String outcome, String scope) {
+    }
+
+    private boolean routeAnswerElsewhere(AnswerRoute route) {
+        String requestId = route.requestId();
+        String kind = route.kind();
         String sessionKey = ownerOf(requestId);
         if (sessionKey == null || held.containsKey(sessionKey)){ return false; }
         if (!cluster.heldElsewhere(sessionKey)){ return false; }
-        boolean ok = cluster.forwardAnswer(sessionKey, kind, requestId, approved, reason, answer, outcome, scope);
+        boolean ok = cluster.forwardAnswer(sessionKey, kind, requestId, route.approved(), route.reason(),
+                route.answer(), route.outcome(), route.scope());
         if (ok) {
             pendingOwner.remove(requestId);
             log.info("[agentx] 答复已转投持有副本: kind={} id={} host={}", kind, requestId, cluster.heldBy(sessionKey));
@@ -647,7 +658,9 @@ public class FrameworkSessions {
      * @return false = 该 askId 不属于框架会话（交回人在回路的旧通道）
      */
     public boolean respondAsk(String askId, String answerText) {
-        if (routeAnswerElsewhere(askId, "ask", true, null, answerText, null, null)){ return true; }
+        if (routeAnswerElsewhere(new AnswerRoute(askId, "ask", true, null, answerText, null, null))) {
+            return true;
+        }
         return respondAskLocal(askId, answerText);
     }
 
@@ -684,7 +697,9 @@ public class FrameworkSessions {
      * @param outcome 界面终态：approve / revise（退回重出）/ supersede（继续对话、本版作废）/ reject（取消本轮）
      */
     public boolean respondPlanApproval(String planApprovalId, boolean approved, String reason, String outcome) {
-        if (routeAnswerElsewhere(planApprovalId, "plan", approved, reason, null, outcome, null)){ return true; }
+        if (routeAnswerElsewhere(new AnswerRoute(planApprovalId, "plan", approved, reason, null, outcome, null))) {
+            return true;
+        }
         return respondPlanLocal(planApprovalId, approved, reason, outcome);
     }
 
@@ -850,7 +865,6 @@ public class FrameworkSessions {
      * 取走即清，不会串到之后的轮次（{@link #markRebuildAfterCompact} 保证强制配置只作用一次）。
      */
     // 强制压缩的「下一次提问生效」指令：同样落 TransientSessionState（Redis），取走即清。
-
 
     /**
      * 这条会话<b>当前生效</b>的那份框架摘要：只读进程内活实例的框架状态，绝不新建实例。
@@ -1034,17 +1048,17 @@ public class FrameworkSessions {
      * <p>恢复路径自己要用这个口：那条路是先查表、重建实例、再 respond，若再走回带兜底的入口，
      * 就会自己绕回重启分支。
      */
-    public AgentSession.Task respondRaw(String sessionKey, String requestId, String kind,
-                                        boolean approved, String reason, String answer) {
+    public AgentSession.Task respondRaw(String sessionKey, ResumeReq req) {
         Held h = sessionKey == null ? null : held.get(sessionKey);
-        if (h == null || requestId == null){ return null; }
-        io.agentscope.harness.agent.session.SessionAnswer a = switch (kind == null ? "approval" : kind) {
-            case "ask" -> io.agentscope.harness.agent.session.SessionAnswer.text(answer == null ? "" : answer);
-            default -> approved ? io.agentscope.harness.agent.session.SessionAnswer.approve()
+        if (h == null || req.requestId() == null){ return null; }
+        io.agentscope.harness.agent.session.SessionAnswer a = switch (req.kind() == null ? "approval" : req.kind()) {
+            case "ask" -> io.agentscope.harness.agent.session.SessionAnswer.text(
+                    req.answer() == null ? "" : req.answer());
+            default -> req.approved() ? io.agentscope.harness.agent.session.SessionAnswer.approve()
                     : io.agentscope.harness.agent.session.SessionAnswer.reject(
-                            reason == null || reason.isBlank() ? "用户未批准" : reason);
+                            req.reason() == null || req.reason().isBlank() ? "用户未批准" : req.reason());
         };
-        return h.session().respond(requestId, a);
+        return h.session().respond(req.requestId(), a);
     }
 
     /**

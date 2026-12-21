@@ -25,14 +25,21 @@ public class AgentxResumeHandler {
     private final AgentxResumeStarter resumeStarter;
 
     /** 重启后接回一条待办并把它跑完；返回接续出来的任务（null = 接不动）。 */
-    public AgentSession.Task resume(String sessionId, String userId, String turnId, String requestId,
-                                    String kind, boolean approved, String reason, String answer) {
+    public AgentSession.Task resume(FrameworkSessions.ResumeReq req) {
+        String sessionId = req.sessionId();
+        String userId = req.userId();
+        String turnId = req.turnId();
+        String requestId = req.requestId();
+        String kind = req.kind();
+        boolean approved = req.approved();
+        String reason = req.reason();
+        String answer = req.answer();
         if (requestId == null){ return null; }
         AgentxFollowing f = continuationOpener.open(sessionId, userId, turnId, false, null, false, null);
         if (f == null){ return null; }
         AgentSession.Task task;
         try {
-            task = sessions.respondRaw(sessions.key(f.cmd()), requestId, kind, approved, reason, answer);
+            task = sessions.respondRaw(sessions.key(f.cmd()), req);
         } catch (Exception e) {
             log.warn("[agentx] 重启后 respond 失败 {} session={}: {}", requestId, sessionId, e.toString());
             return null;

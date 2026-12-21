@@ -65,7 +65,8 @@ public class AgentxTurnSupport {
             if ("confirmation".equals(str(data.get("kind")))){ continue; }
             String notice = TurnInteractionCoordinator.ASK_PENDING_NOTICE;
             try {
-                if (sessions.respondRaw(sessionKey, e.getKey(), "ask", true, null, notice) == null) {
+                if (sessions.respondRaw(sessionKey, new FrameworkSessions.ResumeReq(
+                        null, null, null, e.getKey(), "ask", true, null, notice)) == null) {
                     continue;   // 这条待办接不动，试下一条
                 }
             } catch (Exception ex) {

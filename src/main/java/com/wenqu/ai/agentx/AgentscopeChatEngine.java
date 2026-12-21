@@ -755,9 +755,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
      * 续跑<b>异步</b>做（可能跑几分钟，不能占住那次 HTTP 请求）。
      */
     @Override
-    public AgentSession.Task resume(String sessionId, String userId, String turnId, String requestId,
-                                    String kind, boolean approved, String reason, String answer) {
-        return resumeHandler.resume(sessionId, userId, turnId, requestId, kind, approved, reason, answer);
+    public AgentSession.Task resume(FrameworkSessions.ResumeReq req) {
+        return resumeHandler.resume(req);
     }
 
     @Override
