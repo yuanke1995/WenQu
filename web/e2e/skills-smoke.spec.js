@@ -102,6 +102,18 @@ test('技能页能开：统计条 + 筛选行 + 卡片网格 + 新建弹窗', as
   await expect(page.locator('.ant-modal-wrap')).toBeVisible()
   await expect(page.getByText('创建方式')).toBeVisible()
   await expect(page.getByText('SKILL.md 实时预览')).toBeVisible()
+  await page.locator('.ant-modal-wrap .key-modal-foot .ghost').click()
+  await expect(page.locator('.ant-modal-wrap')).toBeHidden()
+
+  // 6) ⋯ 菜单 → 删除：装配层必须把 onCardMenu 提供进来，否则点击只抛 TypeError、确认框不出现
+  await page.locator('.skill-card', { hasText: 'report-helper' }).locator('.dots-btn').click()
+  const delItem = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item',
+    { hasText: '删除' })
+  await expect(delItem).toBeVisible()
+  await delItem.click()
+  await expect(page.locator('.ant-modal-confirm-title')).toContainText('删除技能「report-helper」？')
+  await page.locator('.ant-modal-confirm-btns .ant-btn').first().click()
+  await expect(page.locator('.ant-modal-confirm')).toBeHidden()
 
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

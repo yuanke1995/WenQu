@@ -96,11 +96,19 @@ const editor = useSkillsEditor({
   limits: list.limits, load: list.load,
   drawerOpen, drawerSkill, publishOpen, publishName
 })
-const { openCreate, openInstall } = editor
+const { openCreate, openInstall, openEdit, openCopy, download, openPublish, confirmDelete } = editor
 
 const onCardClick = s => {
   if (batchMode.value) list.toggleSelect(s)
   else openDetail(s)
+}
+const onCardMenu = (key, s) => {
+  if (key === 'edit') openEdit(s)
+  else if (key === 'copy') openCopy(s)
+  else if (key === 'versions') openDetail(s, 'versions')
+  else if (key === 'download') download(s)
+  else if (key === 'publish') openPublish(s)
+  else if (key === 'remove') confirmDelete(s)
 }
 
 onMounted(list.load)
@@ -113,7 +121,7 @@ provide('skCtx', {
   catKey, catIcon, isZero, isAttention, pillCls, pillText, descText, sparkPoints,
   sourceLabel, fmtSize, relTime, mdTheme, MD_TOOLBARS,
   // 页面级
-  drawerOpen, drawerSkill, drawerTab, openDetail, publishOpen, publishName, onCardClick,
+  drawerOpen, drawerSkill, drawerTab, openDetail, publishOpen, publishName, onCardClick, onCardMenu,
   // 两域
   ...list, ...editor
 })
