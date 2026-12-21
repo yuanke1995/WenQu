@@ -66,7 +66,7 @@ final class ParseQueueSettings {
      * 并发闸按配置热调整。
      * <p><b>必须按「许可总量」比较，不能按 availablePermits()</b>。
      */
-    private synchronized void syncEmbedGate() {
+    synchronized void syncEmbedGate() {
         int want = embedConcurrency();
         if (want > embedPermits) {
             embedGate.release(want - embedPermits);

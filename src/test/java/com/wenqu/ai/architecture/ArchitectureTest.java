@@ -83,19 +83,15 @@ class ArchitectureTest {
                 Set.of(
                         "AgentService",
                         "ChatService",
-                        "DocumentIngestService",
                         "DocumentRecycleService",
                         "DocumentService",
-                        "GoalService",
                         "HybridRetrievalService",
                         "KbInsightsService",
                         "MarketService",
                         "McpServerService",
-                        "OpsCheckupService",
                         "OrgService",
                         "RetrievalEvaluationService",
-                        "RoleService",
-                        "WorkflowService"));
+                        "RoleService"));
     }
 
     @Test

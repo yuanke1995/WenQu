@@ -18,6 +18,8 @@ class SandboxFenceContractTest {
             "service", "SandboxService.java");
     private static final Path FS = Path.of("src", "main", "java", "com", "wenqu", "ai",
             "sandbox", "ProvisionerSandboxFilesystem.java");
+    private static final Path TRANSFER = Path.of("src", "main", "java", "com", "wenqu", "ai",
+            "sandbox", "SandboxFileTransfer.java");
     private static final Path BACKEND = Path.of("src", "main", "java", "com", "wenqu", "ai",
             "sandbox", "ProvisionerSandboxBackend.java");
 
@@ -38,9 +40,13 @@ class SandboxFenceContractTest {
     @Test
     void everyStructuredIoOverridePassesGuard() throws Exception {
         String fs = Files.readString(FS);
-        // 五条主链路 override 各自先过 guard，不许直连 client 漏判
-        assertMethodGuards(fs, "public List<FileUploadResponse> uploadFiles(", "backend.guardWrite(");
-        assertMethodGuards(fs, "public List<FileDownloadResponse> downloadFiles(", "backend.guardRead(");
+        String transfer = Files.readString(TRANSFER);
+        // 五条主链路 override 各自先过 guard，不许直连 client 漏判；
+        // 字节搬运（上传/下载）下沉到 SandboxFileTransfer，guard 随之迁入，两处一起断言。
+        assertThat(fs).contains("fileTransfer.upload(");
+        assertThat(fs).contains("fileTransfer.download(");
+        assertThat(transfer).contains("backend.guardWrite(");
+        assertThat(transfer).contains("backend.guardRead(");
         assertMethodGuards(fs, "public LsResult ls(", "backend.guardList(");
         assertMethodGuards(fs, "public GlobResult glob(", "backend.guardList(");
         assertMethodGuards(fs, "public ReadResult read(", "backend.read("); // read 经 backend.read 内部 guard
