@@ -1074,7 +1074,8 @@ public class GoalService {
 
     private void complete(Goal goal, GoalRound round, GoalProposal proposal, GoalVerdict verdict,
                           RunChannel channel) {
-        terminalWriter.complete(goal, round, proposal, verdict, channel, terminalFx);
+        terminalWriter.complete(new GoalTerminalWriter.CompleteCtx(
+                goal, round, proposal, verdict, channel, terminalFx));
     }
 
     private void pauseBlocked(Goal goal, GoalRound round, String reason, RunChannel channel) {
@@ -1090,7 +1091,7 @@ public class GoalService {
     }
 
     private void fail(Goal goal, String status, String reason, String detail, RunChannel channel) {
-        terminalWriter.fail(goal, status, reason, detail, channel, terminalFx);
+        terminalWriter.fail(new GoalTerminalWriter.FailCtx(goal, status, reason, detail, channel, terminalFx));
     }
 
     private void handleFailure(Goal goal, GoalRound round, String failure, RunChannel channel) {

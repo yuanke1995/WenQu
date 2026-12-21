@@ -295,16 +295,6 @@
   "msg": "参数共： 6个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/WebPushNotifier.java",
-  "line": 258,
-  "msg": "参数共： 8个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/WebPushNotifier.java",
-  "line": 362,
-  "msg": "参数共： 7个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/GoalRoundLauncher.java",
   "line": 60,
   "msg": "参数共： 10个，最多：5个。"
@@ -356,12 +346,12 @@
  },
  {
   "file": "src/main/java/com/wenqu/ai/service/NotificationService.java",
-  "line": 236,
+  "line": 237,
   "msg": "参数共： 6个，最多：5个。"
  },
  {
   "file": "src/main/java/com/wenqu/ai/service/NotificationService.java",
-  "line": 400,
+  "line": 401,
   "msg": "参数共： 7个，最多：5个。"
  },
  {

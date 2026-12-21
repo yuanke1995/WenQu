@@ -286,7 +286,8 @@ public class GoalRoundSettler {
                     "verifier-error", "wenqu-goal-verifier-v1");
         }
         if (verdict.passed()) {
-            terminalWriter.complete(goal, round, proposal, verdict, channel, host.fx());
+            terminalWriter.complete(new GoalTerminalWriter.CompleteCtx(
+                    goal, round, proposal, verdict, channel, host.fx()));
             return;
         }
         // 验证失败不是结束，是新的 Observation：缺口写回续跑上下文，下一轮修。
@@ -306,8 +307,8 @@ public class GoalRoundSettler {
         int verifyAttempts = GoalTexts.ni(goal.getAttempt()) + 1;
         goal.setAttempt(verifyAttempts);
         if (verifyAttempts >= settings.maxVerifyFailures()) {
-            terminalWriter.fail(goal, GoalService.FAILED, "verification-failed",
-                    "连续 " + verifyAttempts + " 次完成申请未通过证据核验", channel, host.fx());
+            terminalWriter.fail(new GoalTerminalWriter.FailCtx(goal, GoalService.FAILED, "verification-failed",
+                    "连续 " + verifyAttempts + " 次完成申请未通过证据核验", channel, host.fx()));
             return;
         }
         goal.setNextRunAt(LocalDateTime.now().plusSeconds(settings.nextRoundDelaySeconds()));
@@ -334,7 +335,8 @@ public class GoalRoundSettler {
 
         String budget = hardBudgetExceeded(goal);
         if (budget != null) {
-            terminalWriter.fail(goal, GoalService.FAILED, "budget", budget, channel, host.fx());
+            terminalWriter.fail(new GoalTerminalWriter.FailCtx(
+                    goal, GoalService.FAILED, "budget", budget, channel, host.fx()));
             return;
         }
         // 与搬迁前同一形状的 if / else-if：完成检查轮收尾后若判为「未完成」，直接进补缺口，

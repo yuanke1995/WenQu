@@ -52,9 +52,24 @@ public class GoalTerminalWriter {
         void releaseLease(Goal goal);
     }
 
+    /** 核验通过的收尾载荷：目标/轮次/申请/核验结果 + 通道与副作用出口。 */
+    public record CompleteCtx(Goal goal, GoalRound round, GoalProposal proposal, GoalVerdict verdict,
+                              com.wenqu.ai.engine.RunChannel channel, SideEffects fx) {
+    }
+
+    /** 硬失败的收尾载荷：目标/状态/原因/详情 + 通道与副作用出口。 */
+    public record FailCtx(Goal goal, String status, String reason, String detail,
+                          com.wenqu.ai.engine.RunChannel channel, SideEffects fx) {
+    }
+
     /** 证据核验通过：落 ACHIEVED 终态并通知（目标往往跑了几十分钟，人已不在屏幕前）。 */
-    public void complete(Goal goal, GoalRound round, GoalProposal proposal, GoalVerdict verdict,
-                         com.wenqu.ai.engine.RunChannel channel, SideEffects fx) {
+    public void complete(CompleteCtx ctx) {
+        Goal goal = ctx.goal();
+        GoalRound round = ctx.round();
+        GoalProposal proposal = ctx.proposal();
+        GoalVerdict verdict = ctx.verdict();
+        com.wenqu.ai.engine.RunChannel channel = ctx.channel();
+        SideEffects fx = ctx.fx();
         LocalDateTime now = LocalDateTime.now();
         round.setStatus(GoalRound.SETTLED);
         round.setEndedAt(now);
@@ -144,8 +159,13 @@ public class GoalTerminalWriter {
     }
 
     /** 预算/核验类硬失败：落终态、写 Outcome、通知。 */
-    public void fail(Goal goal, String status, String reason, String detail,
-                     com.wenqu.ai.engine.RunChannel channel, SideEffects fx) {
+    public void fail(FailCtx ctx) {
+        Goal goal = ctx.goal();
+        String status = ctx.status();
+        String reason = ctx.reason();
+        String detail = ctx.detail();
+        com.wenqu.ai.engine.RunChannel channel = ctx.channel();
+        SideEffects fx = ctx.fx();
         GoalContinuation c = GoalTexts.continuationOf(goal);
         GoalOutcome outcome = GoalOutcome.of("FAILED", reason, detail);
         outcome.setRemaining(c == null ? List.of() : (c.getGaps().isEmpty() ? c.getPlan() : c.getGaps()));
