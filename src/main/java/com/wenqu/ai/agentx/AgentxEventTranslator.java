@@ -125,6 +125,7 @@ public class AgentxEventTranslator {
             log.debug("[SKILL] skill_hit 帧没发出去（通道已收）: skill={}", name);
         }
     }
+
     /** translate 的 case "model/chunk" 分支。 */
     private void onModelChunk(Map<String, Object> data, RunChannel channel, String turnId, AgentxTurnRecording recording) {
                 // 辅助模型调用（记忆提炼 / 压缩摘要，payload.purpose=SUMMARY）与主推理走同一条

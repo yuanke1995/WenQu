@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** Web Push 退订本机请求。 */
 @Schema(description = "Web Push 退订请求")
 @Data

@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 用例批量维护结果。 */
 @Schema(description = "用例批量维护结果")
 public record AgentEvalCaseMutationVo(

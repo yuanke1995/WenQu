@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 单库洞察的 Top 命中文档。 */
 @Schema(description = "单库洞察的 Top 命中文档")
 public record KbTopDocVo(

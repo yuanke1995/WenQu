@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 接受租户邀请并注册请求。 */
 @Data
 @Schema(description = "接受租户邀请请求")

@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 图谱视图边（同一主体/谓词/客体合并带计数）。 */
 @Schema(description = "图谱视图边")
 public record GraphViewEdgeVo(

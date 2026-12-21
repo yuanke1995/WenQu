@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /**
  * 工具清单（管理员视角：本平台注册了哪些 @Tool、各自开关状态）。
  * <p>

@@ -930,14 +930,20 @@ public class OrgService {
         byte[] bytes = readUploadBytes(file);
         if (!isImageBytes(bytes)) throw new BizException("文件不是有效图片");
         Path dir = Paths.get(properties.getImages().getDir(), "images", "avatar");
-        try { Files.createDirectories(dir); } catch (IOException e) { throw new BizException("头像存储目录创建失败"); }
+        try { Files.createDirectories(dir);
+        } catch (IOException e) { throw new BizException("头像存储目录创建失败");
+        }
         String name = UUID.randomUUID().toString().replace("-", "") + "." + ext;
-        try { Files.write(dir.resolve(name), bytes); } catch (IOException e) { throw new BizException("头像保存失败"); }
+        try { Files.write(dir.resolve(name), bytes);
+        } catch (IOException e) { throw new BizException("头像保存失败");
+        }
         return setAvatar(uid, AVATAR_URL_PREFIX + name);
     }
 
     private byte[] readUploadBytes(MultipartFile f) {
-        try { return f.getBytes(); } catch (IOException e) { throw new BizException("读取上传文件失败"); }
+        try { return f.getBytes();
+        } catch (IOException e) { throw new BizException("读取上传文件失败");
+        }
     }
 
     /** 魔数校验：仅接受常见图片格式（防把非图片当图片存） */

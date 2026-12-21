@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 租户用量视图。 */
 @Schema(description = "租户用量视图")
 public record TenantUsageVo(

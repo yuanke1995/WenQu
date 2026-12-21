@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 实体搜索命中。 */
 @Schema(description = "实体搜索命中")
 public record GraphSearchHitVo(

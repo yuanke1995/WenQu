@@ -36,6 +36,7 @@ import com.wenqu.ai.vo.mcp.McpProbeVo;
 import com.wenqu.ai.vo.mcp.McpServerRowVo;
 import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
 import com.wenqu.ai.vo.mcp.McpToolVo;
+
 /**
  * MCP（Model Context Protocol）客户端管理：把用户登记的 MCP Server 的工具动态接入 Function Calling
  * 链路（"工具生态层"——用户可自行添加外部工具，无需改代码）。
@@ -478,7 +479,9 @@ public class McpClientService {
                     pool.clients.remove(name);
                     pool.states.put(name, "failed:" + McpCodecs.rootMessage(e));
                     for (UserMcp r : pool.rows) {
-                        if (name.equals(r.getName())) { row = r; break; }
+                        if (name.equals(r.getName())) { row = r;
+                        break;
+                        }
                     }
                     Integer t = pool.tokens.get(name);
                     token = t == null ? 0 : t;

@@ -100,6 +100,7 @@ public class FrameworkSessions {
     public AgentxTurnSlot turnSlot(String sessionKey) {
         return turnSlots.computeIfAbsent(sessionKey, k -> new AgentxTurnSlot());
     }
+
     /**
      * 哪几条会话此刻有「把这一轮跟到收尾」的循环。
      * <p>这不是实例存活判据（那是 {@link #held}）：循环有墙钟上限、也会因超时退出，退了实例还在。

@@ -3,6 +3,7 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.util.List;
+
 /** 启动答案级评测请求。 */
 @Schema(description = "启动答案级评测请求")
 @Data

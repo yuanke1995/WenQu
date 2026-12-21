@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 部门新建/编辑请求。 */
 @Data
 @Schema(description = "部门新增/更新请求")

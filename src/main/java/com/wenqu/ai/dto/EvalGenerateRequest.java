@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 生成评估集请求。 */
 @Schema(description = "生成评估集请求")
 @Data

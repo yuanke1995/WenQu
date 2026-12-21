@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 批准开通申请的结果（初始口令只出现一次）。 */
 @Schema(description = "批准开通申请的结果（初始口令只出现一次）")
 public record TenantApproveResultVo(

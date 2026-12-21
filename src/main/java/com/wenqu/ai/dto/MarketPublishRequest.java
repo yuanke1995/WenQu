@@ -22,14 +22,24 @@ public class MarketPublishRequest {
     }
 
     public void setType(Object v) { values.put("type", v); }
+
     public void setRef(Object v) { values.put("ref", v); }
+
     public void setSummary(Object v) { values.put("summary", v); }
+
     public void setDescription(Object v) { values.put("description", v); }
+
     public void setTags(Object v) { values.put("tags", v); }
+
     public void setVersion(Object v) { values.put("version", v); }
+
     public void setReleaseNote(Object v) { values.put("releaseNote", v); }
+
     public void setName(Object v) { values.put("name", v); }
+
     public void setUrl(Object v) { values.put("url", v); }
+
     public void setMcpType(Object v) { values.put("mcpType", v); }
+
     public void setRequiresAuth(Object v) { values.put("requiresAuth", v); }
 }

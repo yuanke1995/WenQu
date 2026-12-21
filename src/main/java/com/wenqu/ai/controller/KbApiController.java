@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
+
 /**
  * 知识库对外 API（v1 命名空间）：检索（只读）+ 库管理（读/写按 scope 分层）。
  * <p>

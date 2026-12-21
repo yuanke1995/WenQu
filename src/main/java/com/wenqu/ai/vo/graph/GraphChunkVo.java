@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 图谱溯源的知识块（超长时截断）。 */
 @Schema(description = "图谱溯源的知识块")
 public record GraphChunkVo(

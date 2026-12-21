@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 追问改写评估的单题明细。 */
 @Schema(description = "追问改写评估的单题明细")
 public record EvalFollowupCaseVo(

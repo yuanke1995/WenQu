@@ -197,6 +197,7 @@ public class ChatRunBus {
         public long beganAt() {
             return beganAt;
         }
+
         /** 权威快照供给（正文/工具/时间线这些仍归本轮状态所有，由跑出这一轮的引擎提供） */
         private volatile Supplier<Map<String, Object>> snapshotSource;
         /** 宽限到点：由 ChatService 掐本轮并走半程落库。返回 false=本轮不归宽限管（例如正等人工裁决），顺延 */

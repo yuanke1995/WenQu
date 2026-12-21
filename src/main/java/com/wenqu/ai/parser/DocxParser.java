@@ -364,7 +364,9 @@ public class DocxParser implements DocumentParser {
         boolean vMergeAvailable = false;
         for (List<Boolean> row : flags) {
             for (Boolean b : row) {
-                if (b != null) { vMergeAvailable = true; break; }
+                if (b != null) { vMergeAvailable = true;
+                break;
+                }
             }
             if (vMergeAvailable) break;
         }
@@ -753,7 +755,9 @@ public class DocxParser implements DocumentParser {
         if (lines.length < 2) return List.of(tableText);
         int headerIdx = -1;
         for (int i = 0; i < Math.min(3, lines.length); i++) {
-            if (lines[i].trim().startsWith("|")) { headerIdx = i; break; }
+            if (lines[i].trim().startsWith("|")) { headerIdx = i;
+            break;
+            }
         }
         // 防御：找不到表头行，或表头下一行不是分隔行（正常不会发生——buildMarkdownTable 保证输出分隔行），原样返回不拆
         if (headerIdx < 0 || headerIdx + 1 >= lines.length

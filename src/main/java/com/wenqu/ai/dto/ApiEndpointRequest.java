@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 接口清单手工登记/编辑请求。 */
 @Data
 @Schema(description = "接口授权点更新请求")

@@ -22,7 +22,10 @@ public class AgentEvalSuiteRequest {
     }
 
     public void setName(Object v) { values.put("name", v); }
+
     public void setThresholdRate(Object v) { values.put("thresholdRate", v); }
+
     public void setPassScore(Object v) { values.put("passScore", v); }
+
     public void setEnabled(Object v) { values.put("enabled", v); }
 }

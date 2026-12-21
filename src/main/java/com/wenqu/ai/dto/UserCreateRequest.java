@@ -3,6 +3,7 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.util.List;
+
 /** 新建用户请求。 */
 @Data
 @Schema(description = "新建成员请求")

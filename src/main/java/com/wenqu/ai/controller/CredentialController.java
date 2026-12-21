@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /** 工作流凭据管理接口：本类只做 HTTP 路由与 DTO 绑定；逻辑在 service.credentialapi.CredentialWebService。 */
 @RestController
 @RequestMapping("/api/ai/credential")

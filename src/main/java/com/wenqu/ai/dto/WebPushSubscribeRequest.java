@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** Web Push 订阅本机请求。 */
 @Data
 @Schema(description = "Web Push 订阅请求")

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 重置密码请求。 */
 @Schema(description = "重置成员密码请求")
 @Data

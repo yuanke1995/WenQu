@@ -111,13 +111,19 @@ public class ProviderReferenceReplaceService {
             if (usesPrefix(oldRef, prefix)) {
                 String nr = mapRef(oldRef, target);
                 if (nr == null) fail(failed, "知识库向量模型", kb.getName(), target);
-                else { upd.set(KnowledgeBase::getEmbeddingRef, nr); ok(replaced, "kbEmbedding", kb.getName(), nr); touched = true; }
+                else { upd.set(KnowledgeBase::getEmbeddingRef, nr);
+                ok(replaced, "kbEmbedding", kb.getName(), nr);
+                touched = true;
+                }
             }
             oldRef = kb.getGraphModelRef();
             if (usesPrefix(oldRef, prefix)) {
                 String nr = mapRef(oldRef, target);
                 if (nr == null) fail(failed, "知识库图谱模型", kb.getName(), target);
-                else { upd.set(KnowledgeBase::getGraphModelRef, nr); ok(replaced, "kbGraph", kb.getName(), nr); touched = true; }
+                else { upd.set(KnowledgeBase::getGraphModelRef, nr);
+                ok(replaced, "kbGraph", kb.getName(), nr);
+                touched = true;
+                }
             }
             JSONObject qp = parse(kb.getQueryParams());
             if (qp != null && usesPrefix(qp.getString("rerank.model"), prefix)) {
@@ -157,7 +163,9 @@ public class ProviderReferenceReplaceService {
                 .eq(AiDocument::getCreatedBy, uid)
                 .likeRight(AiDocument::getVisionRef, prefix))) {
             String nr = mapRef(d.getVisionRef(), target);
-            if (nr == null) { fail(failed, "文档图片理解模型", d.getFileName(), target); continue; }
+            if (nr == null) { fail(failed, "文档图片理解模型", d.getFileName(), target);
+            continue;
+            }
             documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
                     .eq(AiDocument::getId, d.getId()).set(AiDocument::getVisionRef, nr));
             ok(replaced, "docVision", d.getFileName(), nr);
@@ -172,7 +180,9 @@ public class ProviderReferenceReplaceService {
                 .eq(ScheduledJob::getUid, uid)
                 .likeRight(ScheduledJob::getModelRef, prefix))) {
             String nr = mapRef(j.getModelRef(), target);
-            if (nr == null) { fail(failed, "定时任务", j.getName(), target); continue; }
+            if (nr == null) { fail(failed, "定时任务", j.getName(), target);
+            continue;
+            }
             scheduledJobMapper.update(null, new LambdaUpdateWrapper<ScheduledJob>()
                     .eq(ScheduledJob::getId, j.getId()).set(ScheduledJob::getModelRef, nr));
             ok(replaced, "scheduledJob", j.getName(), nr);
@@ -198,7 +208,9 @@ public class ProviderReferenceReplaceService {
             LambdaUpdateWrapper<Workflow> upd = new LambdaUpdateWrapper<Workflow>().eq(Workflow::getId, w.getId());
             for (String oldRef : names) {
                 String nr = mapRef(oldRef, target);
-                if (nr == null) { anyFail = true; continue; }
+                if (nr == null) { anyFail = true;
+                continue;
+                }
                 if (dslHit) dsl = dsl.replace("\"" + oldRef + "\"", "\"" + nr + "\"");
                 if (pubHit) pub = pub.replace("\"" + oldRef + "\"", "\"" + nr + "\"");
                 any = true;
@@ -223,7 +235,9 @@ public class ProviderReferenceReplaceService {
                 continue;
             }
             String nr = mapRef(u.getDefaultModel(), target);
-            if (nr == null) { fail(failed, "个人默认模型", u.getUid(), target); continue; }
+            if (nr == null) { fail(failed, "个人默认模型", u.getUid(), target);
+            continue;
+            }
             userMapper.update(null, new LambdaUpdateWrapper<User>()
                     .eq(User::getUid, u.getUid()).set(User::getDefaultModel, nr));
             ok(replaced, "userDefault", "本人默认模型", nr);
@@ -237,7 +251,9 @@ public class ProviderReferenceReplaceService {
                 .eq(AgentShare::getCreatedBy, uid)
                 .likeRight(AgentShare::getModelRef, prefix))) {
             String nr = mapRef(s.getModelRef(), target);
-            if (nr == null) { fail(failed, "游客对话模型", "分享链接", target); continue; }
+            if (nr == null) { fail(failed, "游客对话模型", "分享链接", target);
+            continue;
+            }
             agentShareMapper.update(null, new LambdaUpdateWrapper<AgentShare>()
                     .eq(AgentShare::getId, s.getId()).set(AgentShare::getModelRef, nr));
             ok(replaced, "agentShare", "分享链接 " + s.getAgentId(), nr);

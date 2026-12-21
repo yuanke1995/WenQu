@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /**
  * 服务账号管理接口（批次 C3）：非人类身份的 CRUD / 令牌签发与轮换 / 角色绑定。
  * <p>本类只做 HTTP 路由与请求 DTO 绑定；逻辑在 service.serviceaccountapi.ServiceAccountWebService。

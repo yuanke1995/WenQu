@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import com.wenqu.ai.vo.config.ConfigDriftVo;
+
 /**
  * 模型配置服务：DB（c_ai_config）存储 + 内存缓存
  * <p>
@@ -558,22 +559,30 @@ public class ConfigService {
      * 注：个别在构造期一次性读取的值（如 VisionService 的 RestClient 读超时）需重启才生效。
      */
     private int pInt(String k, int def) {
-        try { String v = get(k); return v == null || v.isBlank() ? def : Integer.parseInt(v.trim()); }
+        try { String v = get(k);
+        return v == null || v.isBlank() ? def : Integer.parseInt(v.trim());
+        }
         catch (Exception e) { return def; }
     }
 
     private long pLong(String k, long def) {
-        try { String v = get(k); return v == null || v.isBlank() ? def : Long.parseLong(v.trim()); }
+        try { String v = get(k);
+        return v == null || v.isBlank() ? def : Long.parseLong(v.trim());
+        }
         catch (Exception e) { return def; }
     }
 
     private double pDouble(String k, double def) {
-        try { String v = get(k); return v == null || v.isBlank() ? def : Double.parseDouble(v.trim()); }
+        try { String v = get(k);
+        return v == null || v.isBlank() ? def : Double.parseDouble(v.trim());
+        }
         catch (Exception e) { return def; }
     }
 
     private boolean pBool(String k, boolean def) {
-        try { String v = get(k); return v == null || v.isBlank() ? def : Boolean.parseBoolean(v.trim()); }
+        try { String v = get(k);
+        return v == null || v.isBlank() ? def : Boolean.parseBoolean(v.trim());
+        }
         catch (Exception e) { return def; }
     }
 

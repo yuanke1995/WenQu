@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 供应商卡片上的模型速览（最多 12 条，超出折叠为「+N」）。 */
 @Schema(description = "供应商卡片上的模型速览")
 public record ProviderModelBriefVo(

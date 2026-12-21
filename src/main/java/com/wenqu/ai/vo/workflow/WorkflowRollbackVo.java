@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 回滚结果（回滚=以历史版本 DSL 再发一版）。 */
 @Schema(description = "回滚结果（回滚=以历史版本 DSL 再发一版）")
 public record WorkflowRollbackVo(

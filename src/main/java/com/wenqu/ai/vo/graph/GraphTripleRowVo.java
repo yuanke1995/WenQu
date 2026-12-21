@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 三元组清单行。 */
 @Schema(description = "三元组清单行（带来源文档）")
 public record GraphTripleRowVo(

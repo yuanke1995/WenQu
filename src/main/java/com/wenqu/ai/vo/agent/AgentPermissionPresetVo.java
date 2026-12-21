@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agent;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 权限档位名册条目。 */
 @Schema(description = "权限档位名册条目")
 public record AgentPermissionPresetVo(

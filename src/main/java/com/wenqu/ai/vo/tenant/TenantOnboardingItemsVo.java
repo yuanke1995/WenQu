@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 新租户首登引导五项状态。 */
 @Schema(description = "首登引导五项完成状态")
 public record TenantOnboardingItemsVo(

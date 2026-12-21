@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 两次运行逐用例对比行。 */
 @Schema(description = "两次运行逐用例对比行")
 public record AgentEvalCompareRowVo(

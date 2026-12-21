@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** Webhook 入站触发结果（异步执行，立即返回）。 */
 @Schema(description = "Webhook 入站触发结果（异步执行，立即返回）")
 public record WorkflowWebhookVo(

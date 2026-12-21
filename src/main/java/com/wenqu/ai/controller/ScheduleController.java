@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /** 定时任务管理（ScheduleCenter 运行快照 / 执行日志 / 手动触发）：本类只做 HTTP 路由，逻辑在 service.scheduleapi。 */
 @RestController
 @RequestMapping("/api/ai/schedule")

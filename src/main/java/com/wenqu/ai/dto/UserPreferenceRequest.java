@@ -17,6 +17,11 @@ public class UserPreferenceRequest {
     @Schema(description = "请求体中是否显式出现 memoryEnabled 键")
     private boolean memoryEnabledPresent;
 
-    public void setDefaultModel(Object v) { this.defaultModel = v; this.defaultModelPresent = true; }
-    public void setMemoryEnabled(Object v) { this.memoryEnabled = v; this.memoryEnabledPresent = true; }
+    public void setDefaultModel(Object v) { this.defaultModel = v;
+    this.defaultModelPresent = true;
+    }
+
+    public void setMemoryEnabled(Object v) { this.memoryEnabled = v;
+    this.memoryEnabledPresent = true;
+    }
 }

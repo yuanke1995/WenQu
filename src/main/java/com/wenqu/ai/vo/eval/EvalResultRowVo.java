@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 逐题结果行（明细与对比共用；JSON 列已解析为结构）。 */
 @Schema(description = "逐题结果行（明细与对比共用）")
 public record EvalResultRowVo(

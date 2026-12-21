@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.util.List;
 import java.util.Map;
+
 /** 同步运行评估请求（兼容旧接口）。 */
 @Data
 @Schema(description = "同步运行检索评估请求（旧版兼容接口）")

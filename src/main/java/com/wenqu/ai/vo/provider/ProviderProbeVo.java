@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 连通性探测结果（先测后存）。 */
 @Schema(description = "连通性探测结果（先测后存）")
 public record ProviderProbeVo(

@@ -3,6 +3,7 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.util.List;
+
 /** 追加单条评估用例请求。 */
 @Schema(description = "追加单条评估用例请求（差评回流）")
 @Data

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 市场物品展示信息修改请求。 */
 @Data
 @Schema(description = "编辑市场物品展示信息请求（不动内容与版本）")

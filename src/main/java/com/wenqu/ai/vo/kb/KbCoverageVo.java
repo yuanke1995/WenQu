@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 单库洞察的问答覆盖率。 */
 @Schema(description = "单库洞察的问答覆盖率")
 public record KbCoverageVo(

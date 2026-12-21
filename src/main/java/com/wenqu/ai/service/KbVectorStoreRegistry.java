@@ -483,7 +483,9 @@ public class KbVectorStoreRegistry {
                 if (attrName == null) continue;
                 boolean isGateField = false;
                 for (RedisVectorStore.MetadataField mf : DocumentAclTags.METADATA_FIELDS) {
-                    if (mf.name().equals(attrName)) { isGateField = true; break; }
+                    if (mf.name().equals(attrName)) { isGateField = true;
+                    break;
+                    }
                 }
                 if (isGateField && !DocumentAclTags.MULTI_VALUE_SEPARATOR.equals(separator)) return false;
             }

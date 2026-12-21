@@ -3,6 +3,7 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.util.List;
+
 /** 回答智能体提问请求。 */
 @Schema(description = "人在回路提问的作答请求")
 @Data

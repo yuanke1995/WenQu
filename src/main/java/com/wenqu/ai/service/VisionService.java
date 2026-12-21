@@ -186,8 +186,10 @@ public class VisionService {
 
     /** 设置当前线程双槽位：descRef=图片描述模型、ocrRef=扫描件 OCR 模型（空=清该槽位，OCR 空时回落 desc） */
     public void startParseScope(String descRef, String ocrRef) {
-        if (descRef != null && !descRef.isBlank()) DESC_REF.set(descRef.trim()); else DESC_REF.remove();
-        if (ocrRef != null && !ocrRef.isBlank()) OCR_REF.set(ocrRef.trim()); else OCR_REF.remove();
+        if (descRef != null && !descRef.isBlank()) DESC_REF.set(descRef.trim());
+        else DESC_REF.remove();
+        if (ocrRef != null && !ocrRef.isBlank()) OCR_REF.set(ocrRef.trim());
+        else OCR_REF.remove();
     }
 
     /** 清除解析期视觉模型引用（解析任务结束必须调用） */

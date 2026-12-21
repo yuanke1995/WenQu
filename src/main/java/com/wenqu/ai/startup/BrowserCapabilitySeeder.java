@@ -261,13 +261,27 @@ public class BrowserCapabilitySeeder implements ApplicationRunner {
                     // 产品身份：固定名称/图标/用途（子智能体）/非内置/非默认/系统归属
                     // 工具族迁移（MCP→BROWSER）：一次性修正，由 V29 迁移脚本改存量行的 toolBrowser/toolMcp/mcps。
                     // 这里不每轮强制归一运行配置——播种注释承诺「运行配置留给管理员改」，不能自相矛盾。
-                    if (Integer.valueOf(1).equals(existing.getIsBuiltin())) { fix.set(Agent::getIsBuiltin, 0); dirty = true; }
-                    if (!"网页操作助手".equals(existing.getName())) { fix.set(Agent::getName, "网页操作助手"); dirty = true; }
-                    if (!"🌐".equals(existing.getIcon())) { fix.set(Agent::getIcon, "🌐"); dirty = true; }
-                    if (!Integer.valueOf(1).equals(existing.getIsSubagent())) { fix.set(Agent::getIsSubagent, 1); dirty = true; }
-                    if (Integer.valueOf(1).equals(existing.getIsBuiltin())) { fix.set(Agent::getIsBuiltin, 0); dirty = true; }
-                    if (Integer.valueOf(1).equals(existing.getIsDefault())) { fix.set(Agent::getIsDefault, 0); dirty = true; }
-                    if (!"system".equals(existing.getCreatedBy())) { fix.set(Agent::getCreatedBy, "system"); dirty = true; }
+                    if (Integer.valueOf(1).equals(existing.getIsBuiltin())) { fix.set(Agent::getIsBuiltin, 0);
+                    dirty = true;
+                    }
+                    if (!"网页操作助手".equals(existing.getName())) { fix.set(Agent::getName, "网页操作助手");
+                    dirty = true;
+                    }
+                    if (!"🌐".equals(existing.getIcon())) { fix.set(Agent::getIcon, "🌐");
+                    dirty = true;
+                    }
+                    if (!Integer.valueOf(1).equals(existing.getIsSubagent())) { fix.set(Agent::getIsSubagent, 1);
+                    dirty = true;
+                    }
+                    if (Integer.valueOf(1).equals(existing.getIsBuiltin())) { fix.set(Agent::getIsBuiltin, 0);
+                    dirty = true;
+                    }
+                    if (Integer.valueOf(1).equals(existing.getIsDefault())) { fix.set(Agent::getIsDefault, 0);
+                    dirty = true;
+                    }
+                    if (!"system".equals(existing.getCreatedBy())) { fix.set(Agent::getCreatedBy, "system");
+                    dirty = true;
+                    }
                     if (dirty) {
                         fix.set(Agent::getUpdateTime, LocalDateTime.now());
                         agentMapper.update(null, fix);

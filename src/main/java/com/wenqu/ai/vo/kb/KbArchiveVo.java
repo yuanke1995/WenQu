@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 归档/恢复结果。 */
 @Schema(description = "知识库归档/恢复结果")
 public record KbArchiveVo(

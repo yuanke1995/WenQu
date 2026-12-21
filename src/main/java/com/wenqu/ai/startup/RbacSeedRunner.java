@@ -343,12 +343,24 @@ public class RbacSeedRunner implements ApplicationRunner {
         if (m == null) return false;
         int sort = Integer.parseInt(d[3]);
         boolean changed = false;
-        if (!java.util.Objects.equals(m.getName(), d[1])) { m.setName(d[1]); changed = true; }
-        if (!java.util.Objects.equals(m.getPath(), d[2])) { m.setPath(d[2]); changed = true; }
-        if (!java.util.Objects.equals(m.getParentId(), d[4])) { m.setParentId(d[4]); changed = true; }
-        if (!"tab".equals(m.getRenderAs())) { m.setRenderAs("tab"); changed = true; }
-        if (!java.util.Objects.equals(m.getSortOrder(), sort)) { m.setSortOrder(sort); changed = true; }
-        if (turnVisibleOn && !Integer.valueOf(1).equals(m.getVisible())) { m.setVisible(1); changed = true; }
+        if (!java.util.Objects.equals(m.getName(), d[1])) { m.setName(d[1]);
+        changed = true;
+        }
+        if (!java.util.Objects.equals(m.getPath(), d[2])) { m.setPath(d[2]);
+        changed = true;
+        }
+        if (!java.util.Objects.equals(m.getParentId(), d[4])) { m.setParentId(d[4]);
+        changed = true;
+        }
+        if (!"tab".equals(m.getRenderAs())) { m.setRenderAs("tab");
+        changed = true;
+        }
+        if (!java.util.Objects.equals(m.getSortOrder(), sort)) { m.setSortOrder(sort);
+        changed = true;
+        }
+        if (turnVisibleOn && !Integer.valueOf(1).equals(m.getVisible())) { m.setVisible(1);
+        changed = true;
+        }
         if (!changed) return false;
         menuMapper.updateById(m);
         log.info("[RbacSeed] 已同步质量页签菜单 {} -> {}（父 {}）", d[0], d[2], d[4]);

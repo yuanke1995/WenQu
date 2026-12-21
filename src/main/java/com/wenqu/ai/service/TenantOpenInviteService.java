@@ -208,7 +208,7 @@ public class TenantOpenInviteService {
         if (i == null) throw new BizException("邀请链接无效或已被撤销");
         String status = statusOf(i);
         if (!"active".equals(status)) {
-            throw new BizException(switch (status) {
+            throw new BizException( switch (status) {
                 case "expired" -> "邀请已过期，请联系平台管理员重新发送";
                 case "exhausted" -> "邀请已被使用，请联系平台管理员";
                 case "revoked" -> "邀请已被撤销，请联系平台管理员";

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 角色 deny 规则保存请求。 */
 @Schema(description = "角色显式拒绝清单请求")
 @Data

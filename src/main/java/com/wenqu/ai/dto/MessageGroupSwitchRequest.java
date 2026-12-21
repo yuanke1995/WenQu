@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 消息分支切换请求。 */
 @Data
 @Schema(description = "消息分组切换请求")

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 开放运行创建请求。 */
 @Data
 @Schema(description = "创建一次智能体运行请求")

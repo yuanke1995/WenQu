@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 远程拉取的模型候选（不入库，供导入预填）。 */
 @Schema(description = "远程拉取的模型候选（不入库）")
 public record ProviderRemoteModelVo(

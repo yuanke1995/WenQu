@@ -264,6 +264,7 @@ public final class AgentxTurnRecording {
             preparingShown = false;
             preparingHead.setLength(0);
         }
+
         /**
          * 每次调用的入参，按 {@link #toolCallKey} 配回<b>它自己那一次</b>调用。
          * <p>为什么不能共用 {@link #lastToolInput} 那一个字段：模型一步里可以同时点两把工具（框架并发派发），
@@ -403,7 +404,9 @@ public final class AgentxTurnRecording {
             for (String key : inflight) toolWaitDeduct.merge(key, wait, Long::sum);
             String chargeKey = null;
             for (String key : toolWaitKeys) {
-                if (toolStartMs.containsKey(key)) { chargeKey = key; break; }
+                if (toolStartMs.containsKey(key)) { chargeKey = key;
+                break;
+                }
             }
             if (chargeKey == null) chargeKey = inflight.get(0);   // 归属认不出来（字段形状变了）才兜底
             toolWaitCharge.merge(chargeKey, wait, Long::sum);
@@ -428,6 +431,7 @@ public final class AgentxTurnRecording {
             if (key != null) toolWaitCharge.remove(key);
             return wait;
         }
+
         /**
          * 回答时间线（与 {@code TurnRecorder} 同一套段格式：正文区间段 / 工具下标段 / 思考区间段）。
          * <p>不落库的后果：刷新后前端拿不到交错点，{@code hasTimelineBlocks} 为假，工具卡掉进

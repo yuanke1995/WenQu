@@ -17,6 +17,11 @@ public class UserProfileRequest {
     @Schema(description = "请求体中是否显式出现 avatar 键")
     private boolean avatarPresent;
 
-    public void setUsername(Object v) { this.username = v; this.usernamePresent = true; }
-    public void setAvatar(Object v) { this.avatar = v; this.avatarPresent = true; }
+    public void setUsername(Object v) { this.username = v;
+    this.usernamePresent = true;
+    }
+
+    public void setAvatar(Object v) { this.avatar = v;
+    this.avatarPresent = true;
+    }
 }

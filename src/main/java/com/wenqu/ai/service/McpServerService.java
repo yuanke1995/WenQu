@@ -805,11 +805,15 @@ public class McpServerService {
         for (int i = start; i < payload.length(); i++) {
             char c = payload.charAt(i);
             if (inStr) {
-                if (c == '\\') { i++; continue; }   // 跳过被转义的字符
+                if (c == '\\') { i++;
+                continue;
+                }   // 跳过被转义的字符
                 if (c == '"') inStr = false;
                 continue;
             }
-            if (c == '"') { inStr = true; continue; }
+            if (c == '"') { inStr = true;
+            continue;
+            }
             if (c == '[' || c == '{') depth++;
             else if (c == ']' || c == '}') {
                 depth--;

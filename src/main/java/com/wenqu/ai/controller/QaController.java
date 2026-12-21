@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /**
  * 问答反馈与数据看板。
  * <p>本类只做 HTTP 路由与请求 DTO 绑定；逻辑在 service.qaapi.QaWebService。

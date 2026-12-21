@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 公告发布/更新请求。 */
 @Data
 @Schema(description = "平台公告发布/更新请求（字段为 Object 以兼容表单与 JSON 两种提交形态）")

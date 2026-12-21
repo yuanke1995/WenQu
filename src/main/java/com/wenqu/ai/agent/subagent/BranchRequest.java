@@ -61,6 +61,7 @@ public record BranchRequest(String parentSessionId, String parentTurnId, String 
                 userId, modelRef, guestMode, parentScopeKbIds, timeoutMs, branchIndex,
                 teamMode, teamRootSessionId, memberName, null);
     }
+
     /** 日志与异常信息里的一行身份（哪个父会话的第几层哪一支） */
     public String describe() {
         return "branch[" + childAgentName + " @" + depth + "] parent=" + parentSessionId;

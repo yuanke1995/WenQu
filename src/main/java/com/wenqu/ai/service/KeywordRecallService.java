@@ -32,8 +32,11 @@ public class KeywordRecallService {
     /** 关键词路诊断回调（解耦 RetrievalDiag 的具体类型，只暴露关键词需要的四个信号）。 */
     public interface Diagnostics {
         void keywordEngine(String engine);
+
         void keywordFailed();
+
         void keywordBusy();
+
         void keywordFallback();
     }
 
@@ -43,6 +46,7 @@ public class KeywordRecallService {
     private final ConfigService configService;
 
     private long keywordTimeoutMs() { return configService.getInt("retrieval.keywordTimeoutMs", 800); }
+
     private int keywordLimit() { return configService.getInt("retrieval.keywordLimit", 20); }
 
     /** 关键词 SQL 里显式 docId 列表的绑定上限：更大范围是非选择性的，交给资格判定与补采 */

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 智能体评测启动回归请求。 */
 @Data
 @Schema(description = "启动智能体评测回归请求")

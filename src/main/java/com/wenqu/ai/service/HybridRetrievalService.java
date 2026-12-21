@@ -48,6 +48,7 @@ public class HybridRetrievalService {
 
     /** 全局默认（超时）：召回量两键已归库级（见 {@link KbParamCodec}），关键词路按轮取参与库最大值 */
     private long keywordTimeoutMs() { return configService.getInt(ConfigKeys.RETRIEVAL_KEYWORD_TIMEOUT_MS, 800); }
+
     private int keywordLimit() { return configService.getInt(KbParamCodec.KEYWORD_LIMIT, ConfigDefaults.RETRIEVAL_KEYWORD_LIMIT); }
 
     private final KbVectorStoreRegistry kbVectorStores;
@@ -145,24 +146,40 @@ public class HybridRetrievalService {
         private long rewriteElapsedMs;   // 改写耗时
         private List<String> subQueries = List.of(); // 本轮原问题拆出的子问题（只诊断，不改变检索路径）
 
-        void vectorFailed(String err) { this.vectorFailed = true; this.lastError = err; }
-        void vectorPartialFailed(String err) { this.vectorPartialFailed = true; if (this.lastError == null) this.lastError = err; }
+        void vectorFailed(String err) { this.vectorFailed = true;
+        this.lastError = err;
+        }
+
+        void vectorPartialFailed(String err) { this.vectorPartialFailed = true;
+        if (this.lastError == null) this.lastError = err;
+        }
+
         void keywordFailed() { this.keywordFailed = true; }
+
         void keywordBusy() { this.keywordBusy = true; }
+
         void keywordFallback() { this.keywordFallback = true; }
+
         void multiTimeout() { this.multiTimeout = true; }
+
         /** 库门下推失败（记 error 而非布尔：既要让调试面板看到原因，也避免多字段互相覆盖）。字段名沿用 acl* 前缀，属既有 API 契约不更名 */
         void aclPushdownFailed(String err) { this.aclPushdownError = err; }
+
         void addMetaFiltered(int n) { if (n > 0) this.metaFiltered.addAndGet(n); }
+
         void filterPushdown(String mode) { this.filterPushdown = mode; }
+
         void keywordEngine(String engine) { this.keywordEngine = engine; }
+
         public void subQueries(List<String> qs) { this.subQueries = qs == null ? List.of() : List.copyOf(qs); }
+
         void rewriteApplied(String query, long ms) {
             this.rewriteApplied = true;
             this.rewrittenQuery = query;
             this.rewriteSkipReason = null;
             this.rewriteElapsedMs = Math.max(0, ms);
         }
+
         void rewriteSkipped(String reason, long ms) {
             this.rewriteApplied = false;
             this.rewrittenQuery = null;
@@ -191,26 +208,44 @@ public class HybridRetrievalService {
         }
 
         public boolean isVectorFailed() { return vectorFailed; }
+
         public boolean isVectorPartialFailed() { return vectorPartialFailed; }
+
         public boolean isKeywordFailed() { return keywordFailed; }
+
         public boolean isKeywordBusy() { return keywordBusy; }
+
         public boolean isKeywordFallback() { return keywordFallback; }
+
         public boolean isMultiTimeout() { return multiTimeout; }
+
         public String lastError() { return lastError; }
+
         public int getGraphExpanded() { return graphExpanded; }
+
         void addGraphExpanded(int n) { this.graphExpanded += n; }
+
         public int getMetaFiltered() { return metaFiltered.get(); }
+
         public String filterPushdown() { return filterPushdown; }
+
         public String keywordEngine() { return keywordEngine; }
+
         public boolean isRewriteApplied() { return rewriteApplied; }
+
         public String rewrittenQuery() { return rewrittenQuery; }
+
         public String rewriteSkipReason() { return rewriteSkipReason; }
+
         public long getRewriteElapsedMs() { return rewriteElapsedMs; }
+
         public List<String> subQueries() { return subQueries; }
+
         /** 改写是否属于异常降级（超时/失败）；no-history/standalone 等是正常跳过 */
         public boolean isRewriteFailed() {
             return "timeout".equals(rewriteSkipReason) || "failed".equals(rewriteSkipReason);
         }
+
         /** 库门下推失败原因（null=本次下推正常）。字段名沿用 acl* 前缀，属既有 API 契约不更名 */
         public String aclPushdownError() { return aclPushdownError; }
     }
@@ -912,9 +947,14 @@ public class HybridRetrievalService {
     private static KeywordRecallService.Diagnostics adapter(RetrievalDiag diag) {
         if (diag == null) return null;
         return new KeywordRecallService.Diagnostics() {
+
+
             @Override public void keywordEngine(String engine) { diag.keywordEngine(engine); }
+
             @Override public void keywordFailed() { diag.keywordFailed(); }
+
             @Override public void keywordBusy() { diag.keywordBusy(); }
+
             @Override public void keywordFallback() { diag.keywordFallback(); }
         };
     }

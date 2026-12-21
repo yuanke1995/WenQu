@@ -305,7 +305,9 @@ public class RoleService {
                 String m = api.getMethod() == null ? "ALL" : api.getMethod().toUpperCase();
                 ApiPermEntry e = new ApiPermEntry(m, api.getPath(), api.getPermissionCode());
                 if (api.getPath() != null && api.getPath().indexOf('{') >= 0) patterns.add(e);
-                else { exact.put(m + " " + api.getPath(), api.getPermissionCode()); exact.put("ALL " + api.getPath(), api.getPermissionCode()); }
+                else { exact.put(m + " " + api.getPath(), api.getPermissionCode());
+                exact.put("ALL " + api.getPath(), api.getPermissionCode());
+                }
             }
             apiPermExact = exact;
             apiPermPatterns = List.copyOf(patterns);

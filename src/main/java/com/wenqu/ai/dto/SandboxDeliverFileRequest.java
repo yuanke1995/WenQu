@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 沙盒文件取回为产物请求。 */
 @Schema(description = "把沙盒文件交付为产物的请求")
 @Data

@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 租户详情视图（注册信息 + 品牌 + 用量 + 套餐上限）。 */
 @Schema(description = "租户详情（注册信息 + 品牌 + 用量 + 套餐上限）")
 public record TenantDetailVo(

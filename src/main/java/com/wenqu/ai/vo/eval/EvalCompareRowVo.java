@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 两次运行逐题对比行。 */
 @Schema(description = "两次运行逐题对比行")
 public record EvalCompareRowVo(

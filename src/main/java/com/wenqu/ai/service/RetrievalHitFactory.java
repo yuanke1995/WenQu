@@ -32,6 +32,7 @@ public final class RetrievalHitFactory {
         return new HybridRetrievalService.Hit(kid, docId, k.getTitle(), k.getContent(), images, score, k.getChunkIndex(),
                 k.getTitlePath(), null, kbId);
     }
+
     public static HybridRetrievalService.Hit buildHit(Document doc, Knowledge k, String kid, double score, String kbId) {
         Map<String, Object> md = doc.getMetadata();
         String docId = RetrievalEligibilityService.metadataDocId(doc);
@@ -70,6 +71,7 @@ public final class RetrievalHitFactory {
         Object v = doc.getMetadata().get("kbId");
         return v == null ? null : String.valueOf(v);
     }
+
     /**
      * 阈值归一化：低于该库阈值记 0，1.0 为满分。
      * <p>{@code vt} 由参数解析层钳在 0~0.99，分母不会为 0；包级可见便于单测直接钉住口径。
@@ -77,6 +79,7 @@ public final class RetrievalHitFactory {
     public static double normalizeScore(double score, double vt) {
         return Math.max(0, (score - vt) / (1.0 - vt));
     }
+
     /** 关键词命中并入已有向量命中：保留向量侧标题/正文/图片，补 docId 与章节路径（双命中叠加） */
     public static HybridRetrievalService.Hit mergeHit(HybridRetrievalService.Hit oldHit, HybridRetrievalService.Hit newHit) {
         return new HybridRetrievalService.Hit(oldHit.knowledgeId(),
@@ -88,6 +91,7 @@ public final class RetrievalHitFactory {
                 null,
                 oldHit.kbId() == null || oldHit.kbId().isBlank() ? newHit.kbId() : oldHit.kbId());
     }
+
     public static HybridRetrievalService.Hit buildHit(Knowledge k, double score, String kbId) {
         List<String> images = new ArrayList<>();
         if (k.getImages() != null && !k.getImages().isBlank()) {
@@ -100,6 +104,7 @@ public final class RetrievalHitFactory {
         return new HybridRetrievalService.Hit(String.valueOf(k.getId()), String.valueOf(k.getDocId()),
                 k.getTitle(), k.getContent(), images, score, k.getChunkIndex(), k.getTitlePath(), null, kbId);
     }
+
     private static List<String> imagesFromMd(Map<String, Object> md) {
         Object v = md.get("images");
         if (v == null) return List.of();

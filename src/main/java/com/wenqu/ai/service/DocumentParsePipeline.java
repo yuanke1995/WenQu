@@ -132,7 +132,9 @@ public class DocumentParsePipeline {
                 throw new ParseFatalException("文档未解析出任何内容");
             }
             // 删除感知：解析过程中文档被删除则立即停止并清理本次产物（避免孤儿数据/白耗资源）
-            if (!isDocAlive(docId)) { ingestService.cleanupPartial(docId, aiDocs); return; }
+            if (!isDocAlive(docId)) { ingestService.cleanupPartial(docId, aiDocs);
+            return;
+            }
             updateProgress(docId, 30, "分块完成,准备入库");
 
             // ===== 增量更新：对比式重建 =====
@@ -226,7 +228,9 @@ public class DocumentParsePipeline {
                 }
             }
             // 删除感知：入库后、向量化前再查一次
-            if (!isDocAlive(docId)) { ingestService.cleanupPartial(docId, aiDocs); return; }
+            if (!isDocAlive(docId)) { ingestService.cleanupPartial(docId, aiDocs);
+            return;
+            }
 
             // 写入向量库（embedding 接口单次请求有条数上限，需分批；每批失败自动重试 embedRetry 次）
             if (!aiDocs.isEmpty()) {
@@ -251,7 +255,9 @@ public class DocumentParsePipeline {
             }
 
             // 删除感知：向量化后、回写状态前最后确认
-            if (!isDocAlive(docId)) { ingestService.cleanupPartial(docId, aiDocs); return; }
+            if (!isDocAlive(docId)) { ingestService.cleanupPartial(docId, aiDocs);
+            return;
+            }
 
             // 关键词索引同步：向量化成功后写入本次新增/变更块（best-effort，失败可用 /search-index/reindex 修复）
             keywordIndexService.indexChunks(newBlocks);

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 工作流新建/导入/编辑请求。 */
 @Data
 @Schema(description = "工作流新建/更新请求")

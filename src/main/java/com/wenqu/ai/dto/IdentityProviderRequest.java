@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 认证源新建/编辑请求。 */
 @Data
 @Schema(description = "认证源新增/更新请求")

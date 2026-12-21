@@ -91,7 +91,9 @@ public class SessionListQuery {
         long pinned = 0, today = 0, week = 0, earlier = 0;
         for (Session s : sessionMapper.selectList(countQ)) {
             if (s.getMessageCount() == null || s.getMessageCount() <= 0) continue;
-            if (s.getIsPinned() != null && s.getIsPinned() == 1) { pinned++; continue; }
+            if (s.getIsPinned() != null && s.getIsPinned() == 1) { pinned++;
+            continue;
+            }
             LocalDateTime t = s.getUpdateTime();
             if (t != null && !t.isBefore(startOfToday)) today++;
             else if (t != null && !t.isBefore(weekStart)) week++;

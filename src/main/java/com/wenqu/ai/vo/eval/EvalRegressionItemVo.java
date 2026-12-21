@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 失败样本回归条目（预览与执行共用）。 */
 @Schema(description = "失败样本回归条目（预览与执行共用）")
 public record EvalRegressionItemVo(

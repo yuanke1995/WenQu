@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 总览待办（低于门槛 / 未建评测集 / 有变更未评测）。 */
 @Schema(description = "总览待办项")
 public record AgentEvalTodoVo(

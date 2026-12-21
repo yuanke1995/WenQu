@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 自动化配置中的事件订阅项。 */
 @Schema(description = "自动化配置中的事件订阅项")
 public record WorkflowEventTriggerVo(

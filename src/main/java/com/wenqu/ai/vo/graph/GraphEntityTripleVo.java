@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 实体详情里的三元组行（含对端与溯源字段，与改造前逐键一致）。 */
 @Schema(description = "实体详情里的三元组行")
 public record GraphEntityTripleVo(

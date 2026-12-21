@@ -848,7 +848,9 @@ public class RetrievalEvaluationService {
         for (EvalCase c : cases) {
             try {
                 List<HybridRetrievalService.Hit> hits = retrievalService.search(c.question());
-                if (hits.isEmpty()) { judged++; continue; } // 无命中 = 不足以回答
+                if (hits.isEmpty()) { judged++;
+                continue;
+                } // 无命中 = 不足以回答
                 StringBuilder prompt = new StringBuilder();
                 prompt.append("判断下面的资料片段是否足以直接回答用户问题。\n");
                 prompt.append("资料中能找到答案要点（操作步骤/定义/规则/数值）就算\"足以\"；资料完全不相关或只有只言片语算\"不足以\"。\n");

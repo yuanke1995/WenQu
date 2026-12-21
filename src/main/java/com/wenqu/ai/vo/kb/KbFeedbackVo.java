@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 引用反馈写入结果。 */
 @Schema(description = "引用反馈写入结果")
 public record KbFeedbackVo(

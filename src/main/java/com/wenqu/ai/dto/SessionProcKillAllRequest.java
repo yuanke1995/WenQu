@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 停止会话全部后台进程请求。 */
 @Data
 @Schema(description = "停止会话全部进程请求")

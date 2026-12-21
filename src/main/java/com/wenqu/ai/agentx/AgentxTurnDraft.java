@@ -63,11 +63,27 @@ public final class AgentxTurnDraft {
           boolean stopped, boolean timedOut, boolean budget, boolean stalled, boolean awaiting,
           long startedAtMs, long humanWaitMs, long prepMs, AgentSession session, int historyBefore,
           String turnId, Map<String, Object> planRecord, String recoveredNote) {
-        this.cmd = cmd; this.channel = channel; this.pool = pool; this.route = route; this.modelRef = modelRef;
-        this.contextWindow = contextWindow; this.recording = recording; this.userMessageId = userMessageId;
-        this.stopped = stopped; this.timedOut = timedOut; this.budget = budget; this.stalled = stalled;
-        this.awaiting = awaiting; this.startedAtMs = startedAtMs; this.humanWaitMs = humanWaitMs;
-        this.prepMs = prepMs; this.session = session; this.historyBefore = historyBefore; this.turnId = turnId;
-        this.planRecord = planRecord; this.recoveredNote = recoveredNote; this.body = answer == null ? "" : answer;
+        this.cmd = cmd;
+        this.channel = channel;
+        this.pool = pool;
+        this.route = route;
+        this.modelRef = modelRef;
+        this.contextWindow = contextWindow;
+        this.recording = recording;
+        this.userMessageId = userMessageId;
+        this.stopped = stopped;
+        this.timedOut = timedOut;
+        this.budget = budget;
+        this.stalled = stalled;
+        this.awaiting = awaiting;
+        this.startedAtMs = startedAtMs;
+        this.humanWaitMs = humanWaitMs;
+        this.prepMs = prepMs;
+        this.session = session;
+        this.historyBefore = historyBefore;
+        this.turnId = turnId;
+        this.planRecord = planRecord;
+        this.recoveredNote = recoveredNote;
+        this.body = answer == null ? "" : answer;
     }
 }

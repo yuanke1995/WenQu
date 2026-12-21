@@ -20,8 +20,11 @@ public class ServiceAccountUpdateRequest {
     private boolean expireAtPresent;
 
     public void setName(Object name) { this.name = name; }
+
     public void setDescription(Object description) { this.description = description; }
+
     public void setStatus(Object status) { this.status = status; }
+
     public void setExpireAt(Object expireAt) {
         this.expireAt = expireAt;
         this.expireAtPresent = true;

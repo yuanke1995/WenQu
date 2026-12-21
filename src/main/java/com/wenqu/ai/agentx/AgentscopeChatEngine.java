@@ -125,12 +125,14 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
             return cmd.isTeamMode();
         }
     }
+
     /** 框架团队门面接入（AgentxConfiguration 在 new 完引擎后调用，避开 60 参构造器继续膨胀）。 */
     public void bindTeamFramework(com.wenqu.ai.agentx.team.WenquTeamGateway gateway,
                                   com.wenqu.ai.agentx.team.WenquRedisMessageBus bus) {
         this.teamGateway = gateway;
         this.teamBus = bus;
     }
+
     /** 附件元信息落库的共用口径（与工作流路径同一个方法，见 metasJson 的类注释）。 */
     private final ChatAttachmentService attachments;
     private final TurnPromptAssembler promptAssembler;

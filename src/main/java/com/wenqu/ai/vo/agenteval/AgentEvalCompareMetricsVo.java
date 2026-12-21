@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 对比指标（全部可空：评判不可用/失败运行没有对应值）。 */
 @Schema(description = "对比指标（全部可空：评判不可用/失败运行没有对应值）")
 public record AgentEvalCompareMetricsVo(

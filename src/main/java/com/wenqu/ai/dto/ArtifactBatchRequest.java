@@ -3,6 +3,7 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.util.List;
+
 /** 产物批量操作请求（批量移动带 projectId；删除/下载/换签仅用 ids）。 */
 @Data
 @Schema(description = "产物批量操作请求")

@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agent;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 能力名册条目（工具 family/name/label/cardLabel）。 */
 @Schema(description = "能力名册条目（工具 family/name/label/cardLabel）")
 public record AgentToolCatalogVo(

@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * 供应商主动核验结果。
  * <p>在途跳过分支只回 providerId/name/verifyStatus + {@code skipped=true}，

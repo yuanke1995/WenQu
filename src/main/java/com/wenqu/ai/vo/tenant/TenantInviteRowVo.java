@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 租户邀请清单行（不返回 token 明文）。 */
 @Schema(description = "租户邀请清单行（不返回 token 明文）")
 public record TenantInviteRowVo(

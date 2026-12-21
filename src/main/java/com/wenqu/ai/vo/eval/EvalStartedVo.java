@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 启动异步任务的通用结果（答案评测等）。 */
 @Schema(description = "启动异步任务的通用结果")
 public record EvalStartedVo(

@@ -22,8 +22,12 @@ public class WorkflowAutomationRequest {
     }
 
     public void setScheduleEnabled(Object v) { values.put("scheduleEnabled", v); }
+
     public void setCron(Object v) { values.put("cron", v); }
+
     public void setTimezone(Object v) { values.put("timezone", v); }
+
     public void setCallbackUrl(Object v) { values.put("callbackUrl", v); }
+
     public void setCallbackSecret(Object v) { values.put("callbackSecret", v); }
 }

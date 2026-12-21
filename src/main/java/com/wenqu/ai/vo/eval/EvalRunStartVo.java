@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 启动异步运行的结果。 */
 @Schema(description = "启动异步运行的结果")
 public record EvalRunStartVo(

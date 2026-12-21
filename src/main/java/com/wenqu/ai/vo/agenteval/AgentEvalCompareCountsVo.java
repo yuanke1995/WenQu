@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 对比计数。 */
 @Schema(description = "对比计数")
 public record AgentEvalCompareCountsVo(

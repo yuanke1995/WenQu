@@ -372,7 +372,9 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
                 String url = urls.get(i);
                 int seq = -1;
                 for (Map.Entry<Integer, String> e : imgIndex.entrySet()) {
-                    if (url.equals(e.getValue())) { seq = e.getKey(); break; }
+                    if (url.equals(e.getValue())) { seq = e.getKey();
+                    break;
+                    }
                 }
                 if (seq < 0) {
                     seq = imgIndex.size() + 1;

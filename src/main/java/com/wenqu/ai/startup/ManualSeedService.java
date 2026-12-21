@@ -197,7 +197,8 @@ public class ManualSeedService {
             }
             boolean ok = rebuildDoc(kb, mf, doc);
             if (ok) {
-                if (doc == null) added++; else rebuilt++;
+                if (doc == null) added++;
+                else rebuilt++;
             } else {
                 failed++;
             }

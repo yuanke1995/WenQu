@@ -208,7 +208,9 @@ public class SkillStatsStore {
             // 保留近 60 天
             LocalDate cutoff = LocalDate.now().minusDays(RETENTION_DAYS);
             daysMap.keySet().removeIf(k -> {
-                try { return LocalDate.parse(k).isBefore(cutoff); } catch (Exception ignored) { return false; }
+                try { return LocalDate.parse(k).isBefore(cutoff);
+                } catch (Exception ignored) { return false;
+                }
             });
             m.put("days", daysMap);
         }

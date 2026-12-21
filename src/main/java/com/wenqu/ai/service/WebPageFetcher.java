@@ -122,13 +122,21 @@ public class WebPageFetcher {
 
     /** 网页导入用：把抓取到的 HTML 字节包装成 MultipartFile，完整复用上传链路（同名替换/落盘/异步解析） */
     public record InMemoryPage(byte[] bytes, String fileName) implements MultipartFile {
+
         @Override public String getName() { return "file"; }
+
         @Override public String getOriginalFilename() { return fileName; }
+
         @Override public String getContentType() { return "text/html"; }
+
         @Override public boolean isEmpty() { return bytes.length == 0; }
+
         @Override public long getSize() { return bytes.length; }
+
         @Override public byte[] getBytes() { return bytes; }
+
         @Override public InputStream getInputStream() { return new ByteArrayInputStream(bytes); }
+
         @Override public void transferTo(File dest) throws IOException {
             java.nio.file.Files.write(dest.toPath(), bytes);
         }

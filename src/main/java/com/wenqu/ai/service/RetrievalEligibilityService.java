@@ -57,6 +57,7 @@ public class RetrievalEligibilityService {
         sb.append(",%");
         return sb.toString();
     }
+
     /**
      * 统计本轮向量命中里<b>通过「可见 + 元数据条件」判定</b>的条数（只计数，不做任何权限决策）。
      * 可见性唯一出口 = {@code ResourceVisibilityService}，元数据唯一出口 = {@link RetrievalFilter}；
@@ -146,6 +147,7 @@ public class RetrievalEligibilityService {
             return null;
         }
     }
+
     /**
      * 当前用户可读的知识库 id 集合（<b>库门下推的唯一来源，每次实时计算</b>）。
      *
@@ -180,6 +182,7 @@ public class RetrievalEligibilityService {
             return null;
         }
     }
+
     /**
      * <b>检索期可见范围判定（晚绑定，唯一入口）</b>：返回<b>本轮命中块涉及</b>的文档里，当前用户可见的 docId 集合。
      *

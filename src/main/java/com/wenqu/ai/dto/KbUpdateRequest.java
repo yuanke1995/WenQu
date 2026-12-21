@@ -32,14 +32,37 @@ public class KbUpdateRequest {
     @Schema(description = "请求体中实际出现的字段名（用于区分「未传」与「传空清除」，由 setter 收集）")
     private final Set<String> presentKeys = new HashSet<>();
 
-    public void setName(String name) { this.name = name; presentKeys.add("name"); }
-    public void setDescription(String description) { this.description = description; presentKeys.add("description"); }
-    public void setIcon(String icon) { this.icon = icon; presentKeys.add("icon"); }
-    public void setQueryParams(String queryParams) { this.queryParams = queryParams; presentKeys.add("queryParams"); }
-    public void setParseParams(String parseParams) { this.parseParams = parseParams; presentKeys.add("parseParams"); }
-    public void setEmbeddingRef(String embeddingRef) { this.embeddingRef = embeddingRef; presentKeys.add("embeddingRef"); }
-    public void setGraphEnabled(Object graphEnabled) { this.graphEnabled = graphEnabled; presentKeys.add("graphEnabled"); }
-    public void setGraphModelRef(String graphModelRef) { this.graphModelRef = graphModelRef; presentKeys.add("graphModelRef"); }
+    public void setName(String name) { this.name = name;
+    presentKeys.add("name");
+    }
+
+    public void setDescription(String description) { this.description = description;
+    presentKeys.add("description");
+    }
+
+    public void setIcon(String icon) { this.icon = icon;
+    presentKeys.add("icon");
+    }
+
+    public void setQueryParams(String queryParams) { this.queryParams = queryParams;
+    presentKeys.add("queryParams");
+    }
+
+    public void setParseParams(String parseParams) { this.parseParams = parseParams;
+    presentKeys.add("parseParams");
+    }
+
+    public void setEmbeddingRef(String embeddingRef) { this.embeddingRef = embeddingRef;
+    presentKeys.add("embeddingRef");
+    }
+
+    public void setGraphEnabled(Object graphEnabled) { this.graphEnabled = graphEnabled;
+    presentKeys.add("graphEnabled");
+    }
+
+    public void setGraphModelRef(String graphModelRef) { this.graphModelRef = graphModelRef;
+    presentKeys.add("graphModelRef");
+    }
 
     /** 还原为服务层 Map：只包含请求中真正出现的键，保持「传才改 / 显式 null 清空」语义。 */
     public Map<String, Object> toMap() {

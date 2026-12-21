@@ -333,6 +333,7 @@ public class WenquTeamGateway {
             return false;
         }
     }
+
     /** 团队已存在（名册非空）判定，供引擎决定是否种名册。 */
     public boolean teamExists(String rootSessionId) {
         try {

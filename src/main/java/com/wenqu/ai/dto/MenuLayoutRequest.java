@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 个人侧栏布局保存请求。 */
 @Data
 @Schema(description = "个人侧栏布局请求")

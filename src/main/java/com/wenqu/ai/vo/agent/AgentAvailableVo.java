@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agent;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 对话页可选智能体（下拉项）。 */
 @Schema(description = "对话页可选智能体（下拉项）")
 public record AgentAvailableVo(

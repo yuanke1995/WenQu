@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 接受开通邀请的结果。 */
 @Schema(description = "接受开通邀请的结果")
 public record TenantOpenInviteAcceptVo(

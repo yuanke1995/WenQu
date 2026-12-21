@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 角色权限绑定保存请求。 */
 @Data
 @Schema(description = "角色授权请求")

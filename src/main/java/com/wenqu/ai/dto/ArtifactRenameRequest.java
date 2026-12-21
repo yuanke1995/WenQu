@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 产物显示名重命名请求。 */
 @Schema(description = "产物重命名请求")
 @Data

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 保存某模型思考档位请求。 */
 @Data
 @Schema(description = "设置模型思考强度请求")

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 深度执行动作请求。 */
 @Schema(description = "深度执行动作请求")
 @Data

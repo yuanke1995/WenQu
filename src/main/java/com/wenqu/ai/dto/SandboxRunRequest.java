@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 沙盒内执行代码请求。 */
 @Schema(description = "沙盒内运行代码请求")
 @Data

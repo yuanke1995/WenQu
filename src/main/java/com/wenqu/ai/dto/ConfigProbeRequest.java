@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 通用连通性探测请求。 */
 @Schema(description = "配置连通性探测请求")
 @Data

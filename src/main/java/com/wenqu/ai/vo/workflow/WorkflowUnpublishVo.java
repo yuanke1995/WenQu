@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 下线结果。 */
 @Schema(description = "下线结果")
 public record WorkflowUnpublishVo(

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 追问改写评估请求。 */
 @Schema(description = "追问改写评估请求")
 @Data

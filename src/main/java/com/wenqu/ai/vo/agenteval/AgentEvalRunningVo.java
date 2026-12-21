@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 运行中进度（id/done/total）。 */
 @Schema(description = "运行中进度")
 public record AgentEvalRunningVo(

@@ -23,6 +23,8 @@ public class AgentEvalCasesRequest {
     }
 
     public void setAdd(Object v) { values.put("add", v); }
+
     public void setUpdate(Object v) { values.put("update", v); }
+
     public void setDelete(Object v) { values.put("delete", v); }
 }

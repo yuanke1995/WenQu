@@ -156,7 +156,8 @@ public class ProviderVerifyService {
         for (Provider p : enabled) {
             try {
                 ProviderVerifyVo r = verifyOne(p);
-                if (r != null && OK.equals(r.verifyStatus())) ok++; else bad++;
+                if (r != null && OK.equals(r.verifyStatus())) ok++;
+                else bad++;
             } catch (Exception e) {
                 bad++;
                 log.warn("[Verify] 每日核验「{}」异常: {}", p.getName(), e.getMessage());

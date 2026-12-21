@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.ops;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 巡检历史摘要行（不含逐项 checks）。 */
 @Schema(description = "巡检历史摘要行（不含逐项 checks）")
 public record OpsCheckupHistoryRowVo(

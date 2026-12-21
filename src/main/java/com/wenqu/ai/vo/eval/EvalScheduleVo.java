@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 自动体检排期设置（间隔与下滑阈值）。 */
 @Schema(description = "自动体检排期设置")
 public record EvalScheduleVo(

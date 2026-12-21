@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** API Key 启停/授权 MCP 入口请求。 */
 @Data
 @Schema(description = "API Key 启停/MCP 开关请求")

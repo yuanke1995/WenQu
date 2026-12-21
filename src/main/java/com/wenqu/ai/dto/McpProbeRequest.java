@@ -22,9 +22,14 @@ public class McpProbeRequest {
     }
 
     public void setUrl(Object v) { values.put("url", v); }
+
     public void setType(Object v) { values.put("type", v); }
+
     public void setServerId(Object v) { values.put("serverId", v); }
+
     public void setHeaders(Object v) { values.put("headers", v); }
+
     public void setMergeHeaders(Object v) { values.put("mergeHeaders", v); }
+
     public void setRemovedHeaderKeys(Object v) { values.put("removedHeaderKeys", v); }
 }

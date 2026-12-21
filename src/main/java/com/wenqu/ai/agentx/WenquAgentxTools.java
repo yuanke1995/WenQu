@@ -1060,7 +1060,9 @@ public class WenquAgentxTools {
                         () -> withBaseContext(slot.require(), java.util.Map.of()),
                         () -> policyOf(slot, policy),
                         false, approvalCanAsk, false,
-                        () -> { AgentxTurnSlot.Turn t = slot.current(); return t == null ? null : t.taint(); },
+                        () -> { AgentxTurnSlot.Turn t = slot.current();
+                        return t == null ? null : t.taint();
+                        },
                         () -> false));
             }
         }

@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.ops;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 系统巡检单项结果。 */
 @Schema(description = "系统巡检单项结果")
 public record OpsCheckupCheckVo(

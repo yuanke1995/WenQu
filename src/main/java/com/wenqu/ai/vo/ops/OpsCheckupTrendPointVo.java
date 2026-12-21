@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.ops;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 巡检趋势按天聚合点。 */
 @Schema(description = "巡检趋势按天聚合点")
 public record OpsCheckupTrendPointVo(

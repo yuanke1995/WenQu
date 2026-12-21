@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 开通邀请公开预览。 */
 @Schema(description = "开通邀请公开预览（只回预填信息，不含 token）")
 public record TenantOpenInvitePreviewVo(

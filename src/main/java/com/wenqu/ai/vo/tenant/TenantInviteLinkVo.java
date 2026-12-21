@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 开通邀请 / 租户邀请的创建结果（明文 token 只出现一次）。 */
 @Schema(description = "邀请链接生成结果（明文 token 只出现一次）")
 public record TenantInviteLinkVo(

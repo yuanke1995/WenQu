@@ -23,5 +23,6 @@ public class AgentEvalGenerateRequest {
     }
 
     public void setCount(Object v) { values.put("count", v); }
+
     public void setOnlyBad(Object v) { values.put("onlyBad", v); }
 }

@@ -48,10 +48,19 @@ public class AgentxFollowRunner {
 
     public void followTurn(AgentxTurnRun run) {
         AgentxFollowCtx c = new AgentxFollowCtx();
-        c.session = run.session(); c.cmd = run.cmd(); c.channel = run.channel(); c.pool = run.pool();
-        c.hooks = run.hooks(); c.turnId = run.turnId(); c.historyBefore = run.historyBefore();
-        c.contextWindow = run.contextWindow(); c.current = run.current(); c.recording = run.recording();
-        c.startedAt = run.startedAt(); c.prepMs = run.prepMs(); c.recovered = run.recovered();
+        c.session = run.session();
+        c.cmd = run.cmd();
+        c.channel = run.channel();
+        c.pool = run.pool();
+        c.hooks = run.hooks();
+        c.turnId = run.turnId();
+        c.historyBefore = run.historyBefore();
+        c.contextWindow = run.contextWindow();
+        c.current = run.current();
+        c.recording = run.recording();
+        c.startedAt = run.startedAt();
+        c.prepMs = run.prepMs();
+        c.recovered = run.recovered();
         runLoop(c, run.route(), run.startCursor());
         turnSettler.settlePlan(c);
         turnSettler.settlePending(c);

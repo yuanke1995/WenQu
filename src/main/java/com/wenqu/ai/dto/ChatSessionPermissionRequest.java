@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 会话权限档设置请求。 */
 @Schema(description = "会话级权限档位请求")
 @Data

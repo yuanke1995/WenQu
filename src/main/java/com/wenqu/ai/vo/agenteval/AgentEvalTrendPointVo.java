@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 近 6 周通过率趋势点。 */
 @Schema(description = "近 6 周通过率趋势点")
 public record AgentEvalTrendPointVo(

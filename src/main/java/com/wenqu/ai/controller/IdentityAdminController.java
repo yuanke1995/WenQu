@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /**
  * 认证源与身份同步管理（管理员端点，RBAC fail-closed）：统一认证源 CRUD、组映射规则、手动同步、同步日志。
  * <p>本类只做 HTTP 路由与请求 DTO 绑定；逻辑在 service.identityapi.IdentityAdminWebService。

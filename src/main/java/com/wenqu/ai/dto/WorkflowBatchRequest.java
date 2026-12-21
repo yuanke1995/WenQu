@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 工作流批量操作请求。 */
 @Data
 @Schema(description = "工作流批量操作请求")

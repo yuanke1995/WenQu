@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** MCP 工具中文名设置请求。 */
 @Data
 @Schema(description = "MCP 工具中文名请求")

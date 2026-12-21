@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 首次初始化管理员请求。 */
 @Data
 @Schema(description = "首次运行初始化管理员请求")

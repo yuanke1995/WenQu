@@ -201,7 +201,8 @@ public class KbInsightsService {
             if (!kbScopeContains(log.getKbIds(), kbId) && !any) continue;
             long[] arr = trend.get(log.getCreatedAt().toLocalDate().toString());
             if (arr != null) {
-                if (any) arr[0]++; else arr[1]++;
+                if (any) arr[0]++;
+                else arr[1]++;
             }
             if (!any) {
                 String q = log.getQuestion() == null ? "" : log.getQuestion().trim();
@@ -667,7 +668,8 @@ public class KbInsightsService {
                 for (String id : csv.split(",")) {
                     String t = id.trim();
                     if (t.isEmpty()) continue;
-                    if (t.equals(kbId)) hit = true; else kept.add(t);
+                    if (t.equals(kbId)) hit = true;
+                    else kept.add(t);
                 }
                 if (!hit) continue;
                 a.setKnowledgeBaseIds(String.join(",", new LinkedHashSet<>(kept)));

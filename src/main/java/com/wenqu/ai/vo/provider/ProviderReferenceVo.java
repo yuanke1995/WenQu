@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 引用位置（知识库/文档/定时任务/工作流/个人默认/游客分享/会话覆盖）。 */
 @Schema(description = "供应商被引用的单个位置")
 public record ProviderReferenceVo(

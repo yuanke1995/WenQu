@@ -134,8 +134,11 @@ public class HitlDecisionService {
      *  supersede=用户带着修改意见继续对话（本版作废，新一轮会产出修改后的计划） */
     public record PlanDecision(boolean approved, String plan, String reviseFeedback, boolean superseded) {
         static PlanDecision approve(String plan) { return new PlanDecision(true, plan, null, false); }
+
         static PlanDecision reject() { return new PlanDecision(false, null, null, false); }
+
         static PlanDecision revise(String feedback) { return new PlanDecision(false, null, feedback, false); }
+
         static PlanDecision supersede() { return new PlanDecision(false, null, null, true); }
     }
 
@@ -186,6 +189,7 @@ public class HitlDecisionService {
                                        String toolName, String requestArgs) {
         recordFrameworkPending(id, sessionId, userId, turnId, toolName, requestArgs, null, null);
     }
+
     /** 带父链的版本（子助手分支）：父会话/父轮用于审批卡上翻后的恢复与通知。 */
     public boolean recordFrameworkPending(String id, String sessionId, String userId, String turnId,
                                           String toolName, String requestArgs,
@@ -903,7 +907,9 @@ public class HitlDecisionService {
         List<String> finalAnswers = new ArrayList<>();
         for (int i = 0; i < qs.size(); i++) {
             String ua = (userAnswers != null && i < userAnswers.size()) ? userAnswers.get(i) : null;
-            if (ua != null && !ua.trim().isEmpty()) { finalAnswers.add(ua.trim()); continue; }
+            if (ua != null && !ua.trim().isEmpty()) { finalAnswers.add(ua.trim());
+            continue;
+            }
             // 统一前缀「（用户未回答这一题」：前端问答记录据此渲染成「未作答」，
             // 不把给模型看的处置指令原样摊给用户（见 web/src/chat/projections.js askUserView）
             String lead = switch (mode) {

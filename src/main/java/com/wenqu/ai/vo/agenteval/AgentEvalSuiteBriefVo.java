@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 总览行的套件摘要（三设置字段做兜底，与改造前一致）。 */
 @Schema(description = "总览行的套件摘要（三设置字段已兜底）")
 public record AgentEvalSuiteBriefVo(

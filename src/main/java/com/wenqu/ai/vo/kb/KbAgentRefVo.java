@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 绑定了该知识库的智能体（bindingKind=绑定方式）。 */
 @Schema(description = "绑定了该知识库的智能体")
 public record KbAgentRefVo(

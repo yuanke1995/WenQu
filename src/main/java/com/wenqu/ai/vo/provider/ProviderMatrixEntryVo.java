@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 模型矩阵的逐家对比行。 */
 @Schema(description = "模型矩阵的逐家对比行")
 public record ProviderMatrixEntryVo(

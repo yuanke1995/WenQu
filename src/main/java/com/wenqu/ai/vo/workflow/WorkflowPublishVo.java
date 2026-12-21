@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 发布结果。 */
 @Schema(description = "发布结果")
 public record WorkflowPublishVo(

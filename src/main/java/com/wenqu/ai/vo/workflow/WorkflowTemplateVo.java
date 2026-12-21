@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 内置工作流模板。 */
 @Schema(description = "内置工作流模板")
 public record WorkflowTemplateVo(

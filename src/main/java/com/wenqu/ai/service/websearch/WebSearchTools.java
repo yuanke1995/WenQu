@@ -305,7 +305,9 @@ public class WebSearchTools {
                 for (WebSearchResult r : results) {
                     Double rr = scoreBySnippet.get(r.snippet());
                     if (rr == null || rr < floor) continue;
-                    if (bestScore == null || rr > bestScore) { best = r; bestScore = rr; }
+                    if (bestScore == null || rr > bestScore) { best = r;
+                    bestScore = rr;
+                    }
                 }
                 if (best != null) {
                     kept = List.of(new WebSearchResult(best.title(), best.url(), best.snippet(), best.siteName(),

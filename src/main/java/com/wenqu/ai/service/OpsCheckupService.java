@@ -96,7 +96,9 @@ public class OpsCheckupService {
         String overall = "ok";
         long fail = 0, warn = 0;
         for (OpsCheckupCheckVo c : checks) {
-            if ("fail".equals(c.level())) { overall = "fail"; fail++; }
+            if ("fail".equals(c.level())) { overall = "fail";
+            fail++;
+            }
             else if ("warn".equals(c.level()) && !"fail".equals(overall)) overall = "warn";
             if ("warn".equals(c.level())) warn++;
         }
@@ -194,7 +196,9 @@ public class OpsCheckupService {
             String overall = "ok";
             long failRuns = 0, warnRuns = 0, took = 0;
             for (OpsCheckupReport r : list) {
-                if ("fail".equals(r.getOverall())) { overall = "fail"; failRuns++; }
+                if ("fail".equals(r.getOverall())) { overall = "fail";
+                failRuns++;
+                }
                 else if ("warn".equals(r.getOverall()) && !"fail".equals(overall)) overall = "warn";
                 if ("warn".equals(r.getOverall())) warnRuns++;
                 took += r.getTookMs() == null ? 0 : r.getTookMs();

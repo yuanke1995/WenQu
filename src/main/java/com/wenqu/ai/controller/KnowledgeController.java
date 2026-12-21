@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 import java.util.List;/**
+
  * 知识块管理（预览/搜索/编辑/删除）以及无命中问题查询。
  * <p>
  * 归属口径（谁建归谁）：知识块随文档——文档<b>可读</b>（未配置共享跟随所属库）才能列块与

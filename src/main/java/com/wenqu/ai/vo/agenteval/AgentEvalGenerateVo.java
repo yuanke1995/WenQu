@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 从会话采样生成用例结果。 */
 @Schema(description = "从会话采样生成用例结果")
 public record AgentEvalGenerateVo(

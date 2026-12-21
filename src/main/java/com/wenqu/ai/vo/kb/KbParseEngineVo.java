@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 解析引擎可用状态。 */
 @Schema(description = "版面解析引擎可用状态")
 public record KbParseEngineVo(

@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 签发 API Key 请求。 */
 @Data
 @Schema(description = "创建 API Key 请求")

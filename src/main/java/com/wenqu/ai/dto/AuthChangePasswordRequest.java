@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 修改本人密码请求。 */
 @Data
 @Schema(description = "修改本人密码请求")

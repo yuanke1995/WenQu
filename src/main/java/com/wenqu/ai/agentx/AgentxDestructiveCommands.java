@@ -397,7 +397,7 @@ public final class AgentxDestructiveCommands {
                     continue;
                 }
             }
-            out.append(switch (c) {
+            out.append( switch (c) {
                 case '>', '<', ';', '&', '|', '\n', '\r' -> INERT;
                 default -> c;
             });

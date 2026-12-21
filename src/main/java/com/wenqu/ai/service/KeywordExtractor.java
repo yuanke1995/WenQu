@@ -56,6 +56,7 @@ public class KeywordExtractor {
 
     /** 原词最大数 / 原词+子词元总上限（控制 LIKE OR 数量与 SQL 开销）；retrieval.keywordMax* 可调 */
     private int maxTerms() { return configService.getInt(ConfigKeys.RETRIEVAL_KEYWORD_MAX_TERMS, 6); }
+
     private int maxTotal() { return configService.getInt(ConfigKeys.RETRIEVAL_KEYWORD_MAX_TOTAL, 12); }
 
     /**

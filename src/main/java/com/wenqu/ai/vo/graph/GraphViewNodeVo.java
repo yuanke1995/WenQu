@@ -1,6 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 /** 图谱视图节点。 */
 @Schema(description = "图谱视图节点")
 public record GraphViewNodeVo(

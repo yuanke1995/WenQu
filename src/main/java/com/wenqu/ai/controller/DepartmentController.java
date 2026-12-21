@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+
 /** 部门管理：本类只做 HTTP 路由与 DTO 绑定；逻辑在 service.orgapi.DepartmentWebService。 */
 @RestController
 @RequestMapping("/api/ai/department")

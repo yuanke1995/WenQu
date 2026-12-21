@@ -2,6 +2,7 @@ package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 /** 设置评测基线请求。 */
 @Schema(description = "设置评测基线请求")
 @Data
