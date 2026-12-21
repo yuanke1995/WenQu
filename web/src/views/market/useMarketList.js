@@ -4,13 +4,13 @@
 //
 // 抽出理由：约 300 行，只关心「这一页显示哪些条目、怎么筛」；与安装、详情、上架无关。
 
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { listMarketItems, listMarketInstalled, getMyMarketStats } from '../../api'
 import { ensureAuth } from '../../utils/auth'
 import { refreshMarketUpdates } from '../../utils/marketUpdates'
-import { TYPE_TABS, TABS, PAGE_SIZE, SEARCH_PAGE_SIZE, TAB_KEY, errText } from './marketFormat'
+import { TYPE_TABS, TABS, PAGE_SIZE, SEARCH_PAGE_SIZE, errText } from './marketFormat'
 
 /**
  * @param {object} deps
@@ -82,38 +82,14 @@ function createPager(deps) {
   return { fetchPage, reload, loadMore, refresh, hasMore }
 }
 
-/** 首个可用页签：URL ?tab= 或本地存的页签，只认已知值 */
+/** 已知页签：URL ?tab= 只认已知值 */
 const tabOf = v => (typeof v === 'string' && TABS.includes(v) ? v : '')
 
-/** 首次挂载：URL 页签 > 本地存的页签 > 第一个有内容的类型页签 */
-async function bootstrapMarket(deps) {
-  const { isAdmin, tab, inited, fetchPage, route } = deps
+/** 首次挂载：URL 页签优先，缺省固定「技能」 */
+function bootstrapMarket(deps) {
+  const { isAdmin, inited, fetchPage } = deps
   ensureAuth().then(info => { isAdmin.value = !!info?.admin }).catch(() => { /* 登录态由路由守卫负责 */ })
   refreshMarketUpdates()
-  const storedTab = () => {
-    try { return tabOf(localStorage.getItem(TAB_KEY)) } catch (e) { return '' }
-  }
-  const fromRoute = tabOf(route.query.tab)
-  if (fromRoute) {
-    inited.value = true
-    fetchPage(true)
-    return
-  }
-  const stored = storedTab()
-  if (stored) {
-    tab.value = stored
-    await nextTick() // 让上面的页签变化先被 watch 消费掉（inited 仍为 false），避免重复请求
-    inited.value = true
-    fetchPage(true)
-    return
-  }
-  // 首次进入：落第一个有内容的类型页签（计数失败就保留默认「技能」）
-  try {
-    const r = await listMarketItems({ page: 1, pageSize: 1 })
-    const first = TYPE_TABS.find(t => Number(r?.data?.counts?.byType?.[t.key] || 0) > 0)
-    if (first) tab.value = first.key
-  } catch (e) { /* 降级到默认页签，不阻塞页面 */ }
-  await nextTick()
   inited.value = true
   fetchPage(true)
 }
@@ -144,10 +120,7 @@ export function useMarketList({ isAdmin }) {
 
   const tab = computed({
     get: () => tabOf(route.query.tab) || 'skill',
-    set: v => {
-      try { localStorage.setItem(TAB_KEY, v) } catch (e) { /* 隐私模式忽略 */ }
-      router.replace({ path: '/market', query: v === 'skill' ? {} : { tab: v } })
-    }
+    set: v => { router.replace({ path: '/market', query: v === 'skill' ? {} : { tab: v } }) }
   })
 
   const searching = computed(() => appliedKeyword.value !== '')
@@ -257,7 +230,7 @@ export function useMarketList({ isAdmin }) {
     reload(true)
   })
 
-  onMounted(() => bootstrapMarket({ isAdmin, tab, inited, fetchPage, route }))
+  onMounted(() => bootstrapMarket({ isAdmin, inited, fetchPage }))
 
   return {
     items, loading, loadingMore, keyword, appliedKeyword, drill, sort, tag, tagPool,

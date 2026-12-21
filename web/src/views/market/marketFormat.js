@@ -26,7 +26,6 @@ export const SORT_OPTIONS = [
 ]
 export const PAGE_SIZE = 24
 export const SEARCH_PAGE_SIZE = 60
-export const TAB_KEY = 'market_tab'
 
 export const typeIcon = t => TYPE_ICON[t] || BookOutlined
 export const tabLabel = t => (t === 'mine' ? '我的上架' : (t === 'installed' ? '我安装的' : (TYPE_LABEL[t] || '内容')))
