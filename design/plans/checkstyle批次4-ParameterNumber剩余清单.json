@@ -110,16 +110,6 @@
   "msg": "参数共： 7个，最多：5个。"
  },
  {
-  "file": "src/main/java/com/wenqu/ai/service/TenantRequestService.java",
-  "line": 74,
-  "msg": "参数共： 6个，最多：5个。"
- },
- {
-  "file": "src/main/java/com/wenqu/ai/service/TenantRequestService.java",
-  "line": 81,
-  "msg": "参数共： 11个，最多：5个。"
- },
- {
   "file": "src/main/java/com/wenqu/ai/service/ScheduledJobService.java",
   "line": 970,
   "msg": "参数共： 7个，最多：5个。"

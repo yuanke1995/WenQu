@@ -31,17 +31,17 @@ public class MenuWebService {
 
     public ResultJson create(MenuSaveRequest body) {
         MenuSaveRequest b = body == null ? new MenuSaveRequest() : body;
-        Menu m = menuService.create(str(b.getParentId()), str(b.getName()), str(b.getIcon()),
-                str(b.getPath()), intOrNull(b.getSortOrder(), "sortOrder"),
-                intOrNull(b.getVisible(), "visible"), str(b.getRenderAs()));
+        Menu m = menuService.create(new MenuService.MenuFields(str(b.getParentId()), str(b.getName()),
+                str(b.getIcon()), str(b.getPath()), intOrNull(b.getSortOrder(), "sortOrder"),
+                intOrNull(b.getVisible(), "visible"), str(b.getRenderAs())));
         return ResultJson.ok(m, "已创建");
     }
 
     public ResultJson update(String id, MenuSaveRequest body) {
         MenuSaveRequest b = body == null ? new MenuSaveRequest() : body;
-        menuService.update(id, str(b.getParentId()), str(b.getName()), str(b.getIcon()),
-                str(b.getPath()), intOrNull(b.getSortOrder(), "sortOrder"),
-                intOrNull(b.getVisible(), "visible"), str(b.getRenderAs()));
+        menuService.update(id, new MenuService.MenuFields(str(b.getParentId()), str(b.getName()),
+                str(b.getIcon()), str(b.getPath()), intOrNull(b.getSortOrder(), "sortOrder"),
+                intOrNull(b.getVisible(), "visible"), str(b.getRenderAs())));
         return ResultJson.ok("已保存");
     }
 

@@ -351,9 +351,20 @@ public class MenuService {
         return menuMapper.selectById(id);
     }
 
+    /** 菜单保存载荷：父级/名称/图标/路径/排序/显隐/渲染形态（create 与 update 共用）。 */
+    public record MenuFields(String parentId, String name, String icon, String path, Integer sortOrder,
+                             Integer visible, String renderAs) {
+    }
+
     @Transactional
-    public Menu create(String parentId, String name, String icon, String path, Integer sortOrder, Integer visible,
-        String renderAs) {
+    public Menu create(MenuFields f) {
+        String parentId = f.parentId();
+        String name = f.name();
+        String icon = f.icon();
+        String path = f.path();
+        Integer sortOrder = f.sortOrder();
+        Integer visible = f.visible();
+        String renderAs = f.renderAs();
         String n = normalizeName(name);
         String ra = normalizeRenderAs(renderAs);
         // tab 必须有宿主：没有父菜单的 tab 无处渲染，属于配置错误而非「顶级 tab」
@@ -381,8 +392,14 @@ public class MenuService {
     }
 
     @Transactional
-    public void update(String id, String parentId, String name, String icon, String path,
-                       Integer sortOrder, Integer visible, String renderAs) {
+    public void update(String id, MenuFields f) {
+        String parentId = f.parentId();
+        String name = f.name();
+        String icon = f.icon();
+        String path = f.path();
+        Integer sortOrder = f.sortOrder();
+        Integer visible = f.visible();
+        String renderAs = f.renderAs();
         Menu m = menuMapper.selectById(id);
         if (m == null){ throw new BizException("菜单不存在"); }
         if (name != null){ m.setName(normalizeName(name)); }
