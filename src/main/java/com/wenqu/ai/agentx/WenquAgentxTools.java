@@ -1,6 +1,11 @@
 package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.subagent.SubAgentConsultService;
+import com.wenqu.ai.agent.subagent.SubagentConversation;
+import com.wenqu.ai.agent.runcode.FrameworkToolCallback;
+import com.wenqu.ai.agent.chat.TurnRunBoard;
+import com.wenqu.ai.agent.runcode.RunCodeTurn.FrameworkInput;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.context.RetrievalScopeService;
@@ -573,8 +578,8 @@ public class WenquAgentxTools {
         AgentxTurnSlot.Surface surface = slot.surface();
         if (t == null || !surface.runCodeMounted()){ return; }
         var turn = com.wenqu.ai.agent.runcode.RunCodeTurn.ofFramework(
-                new com.wenqu.ai.agent.runcode.RunCodeTurn.FrameworkInput(cmd.getSessionId(), t.turnId(),
-                        cmd.getUserId(), new com.wenqu.ai.agent.chat.TurnRunBoard(), new java.util.LinkedHashMap<>(),
+                new FrameworkInput(cmd.getSessionId(), t.turnId(),
+                        cmd.getUserId(), new TurnRunBoard(), new java.util.LinkedHashMap<>(),
                         t.channel()::emitter, new AgentxToolTurnContext(this, t, cmd, surface)));
         t.hooks().runCode().turn(turn);
         // 「会不会问人」认的是问渠那条审批档（auto/ask/off），不是框架的 PermissionMode：
@@ -606,7 +611,7 @@ public class WenquAgentxTools {
                 // 只读位要问得来路才算：MCP 那批是远端自己报的，不当问渠的判据（同 tierAllows）
                 if (fwTool instanceof io.agentscope.core.tool.ToolBase base && base.isMcp()){ continue; }
                 if (t.policy() != null && t.policy().denies(fwName)){ continue; }
-                forScript.add(new com.wenqu.ai.agent.runcode.FrameworkToolCallback(
+                forScript.add(new FrameworkToolCallback(
                         fwTool, () -> rc, subCallTimeoutMs));
             }
         }
@@ -638,7 +643,7 @@ public class WenquAgentxTools {
         // （AgentxFrameworkToolGate.permits）读的是同一份 deny，框架原生工具也拦得住。
         Set<String> deny = new LinkedHashSet<>(policy.deny());
         deny.addAll(API_KEY_DENIED_TOOLS);
-        return new com.wenqu.ai.agent.permission.ExecutionPolicy(
+        return new ExecutionPolicy(
                 policy.preset(), policy.sandboxMode(), policy.approvalMode(),
                 policy.enforcement(), policy.writableRoot(), Set.copyOf(deny));
     }
@@ -717,10 +722,6 @@ public class WenquAgentxTools {
     static boolean rootHasNoPolicy(com.wenqu.ai.model.Agent rootAgent, String rootPreset) {
         return AgentxApprovalRules.rootHasNoPolicy(rootAgent, rootPreset);
     }
-
-
-
-
 
     public int maxToolSteps(ChatCommand cmd) {
         return toolAssembly.maxToolSteps(agentOf(cmd), cmd.getSubagentDepth());
@@ -842,7 +843,7 @@ public class WenquAgentxTools {
             out.add(new SubagentTarget(a.getId(), agentService.consultLine(a),
                     ignored -> {
                         com.wenqu.ai.agent.subagent.SubagentConversation conversation =
-                                new com.wenqu.ai.agent.subagent.SubagentConversation();
+                                new SubagentConversation();
                         return new WenquConsultSubagent(a.getId(), name,
                                 consultRun(a.getId(), conversation, cmd, slot));
                     }));
@@ -904,7 +905,7 @@ public class WenquAgentxTools {
                 memberName = cmd.getMemberName() + "/" + memberName;
             }
             com.wenqu.ai.agent.subagent.SubAgentConsultService.Ctx ctx =
-                    new com.wenqu.ai.agent.subagent.SubAgentConsultService.Ctx(
+                    new SubAgentConsultService.Ctx(
                             parentSession, t.turnId(), cmd.getUserId(), hooks.modelRef(),
                             cmd.isGuestMode(), cmd.getSubagentDepth(),
                             cmd.getAgentId() == null ? "" : cmd.getAgentId(),
@@ -956,7 +957,7 @@ public class WenquAgentxTools {
             // runner=null 时咨询服务自己回一句「通道未就绪」给模型（可见降级），不 NPE 也不静默。
             // asCaller 罩住整次咨询：子轮是在这条弹性线程上「再起一整轮」的，身份与覆盖得跟着进去
             return asCaller(hooks,
-                    () -> consultService.consult(new com.wenqu.ai.agent.subagent.SubAgentConsultService.ConsultReq(
+                    () -> consultService.consult(new SubAgentConsultService.ConsultReq(
                             hooks.consultLedger(), ctx, runner, t.pool()::registerConsultedSources,
                             childAgentId, question, conversation)));
         };
@@ -1079,7 +1080,6 @@ public class WenquAgentxTools {
             return "";
         }
     }
-
 
     /** 调用期的档位：优先当轮那份（管理员中途改审批档也能立刻生效），轮间空档才回落到建实例那份。 */
     private static com.wenqu.ai.agent.permission.ExecutionPolicy policyOf(

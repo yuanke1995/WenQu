@@ -44,7 +44,7 @@ public class GoalTools {
                     description = "这一轮的交付说明（一句话）") String summary,
             @ToolParam(name = "remaining", required = false,
                     description = "尚未完成/还差的缺口（JSON 字符串数组）；完成检查轮里用它回答“未完成”") String remaining) {
-        return goals.recordNote(new com.wenqu.ai.service.GoalService.NoteRecord(
+        return goals.recordNote(new GoalService.NoteRecord(
                 turnId(), plan, facts, artifacts, stage, summary, remaining));
     }
 
@@ -65,7 +65,7 @@ public class GoalTools {
                     description = "true=受阻，false/不传=申请完成") Boolean blocked,
             @ToolParam(name = "blockedReason", required = false,
                     description = "受阻原因（blocked=true 时）") String blockedReason) {
-        return goals.recordProposal(new com.wenqu.ai.service.GoalService.Proposal(
+        return goals.recordProposal(new GoalService.Proposal(
                 turnId(), summary, evidence, remaining, blocked, blockedReason));
     }
 

@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.ConfigDefaults;
 import lombok.extern.slf4j.Slf4j;
@@ -234,9 +235,7 @@ public class FrameworkSessions {
         return recordPending(new PendingReq(cmd, sessionKey, turnId, requestId, toolName, requestArgs, ""));
     }
 
-    /**
-     * 带「为什么问」的版本（审批卡）：reason 一并落库（空 reason 与旧口径逐字一致）。
-     */
+    /** 带「为什么问」的版本（审批卡）：reason 一并落库（空 reason 与旧口径逐字一致）。 */
     public boolean recordPending(PendingReq req) {
         if (req.requestId() == null || req.requestId().isBlank()){ return false; }
         pendingOwner.put(req.requestId(), req.sessionKey());
@@ -245,7 +244,7 @@ public class FrameworkSessions {
         ChatCommand cmd = req.cmd();
         String approvalParent = cmd.getRootSessionId() != null && !cmd.getRootSessionId().isBlank()
                 ? cmd.getRootSessionId() : cmd.getParentSessionId();
-        return hitl.recordFrameworkPending(new com.wenqu.ai.agent.hitl.HitlDecisionService.FrameworkPending(
+        return hitl.recordFrameworkPending(new HitlDecisionService.FrameworkPending(
                 req.requestId(), cmd.getSessionId(), cmd.getUserId(), req.turnId(),
                 req.toolName(), req.requestArgs(), approvalParent, cmd.getParentTurnId(), req.reason()));
     }
