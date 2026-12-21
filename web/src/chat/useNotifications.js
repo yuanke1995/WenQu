@@ -191,13 +191,13 @@ export const notifBucketLabel = bucket => NOTIF_BUCKETS[bucket]?.label || ''
 
 // ==================== 谁收得到哪些类 ====================
 // 与后端触发点一一对应：adminOnly 由 createForAdmins 发出、superadminOnly 由 createForSuperadmins 发出，
-// 普通用户永远收不到；enterpriseOnly 的落点（租户与开通 / 安全与运维）在 standard 档位整体不存在。
+// 普通用户永远收不到；enterpriseOnly 的落点（租户与开通）在 standard 档位整体不存在。
 // 个人设置的「收哪些类」与通知中心的「类型筛选」都按这份口径收敛——否则普通用户会面对一排
 // 永远不亮的开关。新增通知类型时若触发点只发给管理员，必须同步登记在这里。
 const NOTIF_AUDIENCE = {
   'tenant.request': { superadmin: true, enterprise: true },
   'tenant.approved': { admin: true, enterprise: true },
-  'ops.alert': { admin: true, enterprise: true },
+  'ops.alert': { admin: true },
   'eval.decline': { admin: true },
   'dashboard.alert': { admin: true },
   'dashboard.weekly': { admin: true }

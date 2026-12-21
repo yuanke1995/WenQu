@@ -141,11 +141,13 @@ public class RbacSeedRunner implements ApplicationRunner {
     );
 
     /**
-     * 企业面专属菜单：standard 档不下发、也不出现在菜单管理页（V3 列 enterprise_only）。
-     * 判据与后端 {@code @EnterpriseOnly} 对齐：多租户（/tenants）、安全运维（审计）、服务账号。
+     * 企业面专属菜单：standard 档不下发、也不出现在菜单管理页（菜单表 enterprise_only 列）。
+     * 判据与后端 {@code @EnterpriseOnly} 对齐：多租户（/tenants）、服务账号。
+     * <p>「安全与运维」与「审计事件」是运维操作记录，所有档位都要看，不在此列；
+     * 安全与运维内的审计页签按菜单授权显隐（{@link #AUDIT_TAB_MENU}）。</p>
      */
     private static final Set<String> ENTERPRISE_MENUS = Set.of(
-            "menu-tenants", "menu-security", "menu-audit-events", "menu-service-accounts");
+            "menu-tenants", "menu-service-accounts");
 
     /** user 角色默认可见的内置菜单 id（个人资产类与问答类一致，默认对所有人开放） */
     private static final List<String> USER_MENUS =

@@ -1,7 +1,7 @@
 <script setup>
 /**
  * 统一审计事件：查「谁在什么时候对什么做了什么」，
- * 一键导出 CSV 交合规，并校验哈希链有没有被改过。挂在「权限管理 → 审计事件」页签下。
+ * 一键导出 CSV 交合规，并校验哈希链有没有被改过。挂在「安全与运维 → 审计事件」页签下。
  */
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'

@@ -56,8 +56,10 @@ class MenuEnterpriseScopeTest {
     private void givenMenus() {
         when(menuMapper.selectList(any())).thenReturn(List.of(
                 menu("menu-agents", 0),
+                menu("menu-security", 0),
+                menu("menu-audit-events", 0),
                 menu("menu-tenants", 1),
-                menu("menu-security", 1)));
+                menu("menu-service-accounts", 1)));
         when(roleService.isAdminAny(any())).thenReturn(true);
     }
 
@@ -72,7 +74,7 @@ class MenuEnterpriseScopeTest {
         givenMenus();
         List<com.wenqu.ai.vo.identity.MenuNodeVo> tree =
                 service("standard").visibleMenusFor(List.of("admin"));
-        assertThat(idsOf(tree)).containsExactly("menu-agents");
+        assertThat(idsOf(tree)).containsExactlyInAnyOrder("menu-agents", "menu-security", "menu-audit-events");
     }
 
     @Test
@@ -81,7 +83,8 @@ class MenuEnterpriseScopeTest {
         givenMenus();
         List<com.wenqu.ai.vo.identity.MenuNodeVo> tree =
                 service("enterprise").visibleMenusFor(List.of("admin"));
-        assertThat(idsOf(tree)).containsExactlyInAnyOrder("menu-agents", "menu-tenants", "menu-security");
+        assertThat(idsOf(tree)).containsExactlyInAnyOrder("menu-agents", "menu-security", "menu-audit-events",
+                "menu-tenants", "menu-service-accounts");
     }
 
     @Test
@@ -90,7 +93,7 @@ class MenuEnterpriseScopeTest {
         givenMenus();
         assertThat(service("standard").list())
                 .extracting(Menu::getId)
-                .containsExactly("menu-agents");
+                .containsExactlyInAnyOrder("menu-agents", "menu-security", "menu-audit-events");
         assertThat(idsOf(service("standard").visibleMenusFor(List.of("admin")))).doesNotContain("menu-tenants");
     }
 
@@ -99,8 +102,9 @@ class MenuEnterpriseScopeTest {
     void visibleMenuIdsFollowProfile() {
         givenMenus();
         assertThat(service("standard").visibleMenuIdsOf(List.of("admin")))
-                .containsExactly("menu-agents");
+                .containsExactlyInAnyOrder("menu-agents", "menu-security", "menu-audit-events");
         assertThat(service("enterprise").visibleMenuIdsOf(List.of("admin")))
-                .containsExactlyInAnyOrder("menu-agents", "menu-tenants", "menu-security");
+                .containsExactlyInAnyOrder("menu-agents", "menu-security", "menu-audit-events",
+                        "menu-tenants", "menu-service-accounts");
     }
 }

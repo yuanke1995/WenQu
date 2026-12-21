@@ -1,6 +1,5 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.config.EnterpriseOnly;
 import com.wenqu.ai.dto.AuditQuery;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
@@ -25,7 +24,6 @@ import java.io.IOException;
  *
  * @author yuanke
  */
-@EnterpriseOnly
 @RestController
 @RequestMapping("/api/ai/audit")
 @RequiredArgsConstructor

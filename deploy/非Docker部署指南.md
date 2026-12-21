@@ -249,7 +249,7 @@ JAVA_OPTS=-Xms512m -Xmx6g -Dreactor.schedulers.defaultBoundedElasticSize=128
 
 # —— 其它 ——
 # SPRINGDOC_ENABLED=false        # Swagger/OpenAPI，生产默认关
-# WENQU_DEPLOYMENT_PROFILE=standard   # standard=标准档；enterprise=多租户/SSO/审计全开
+# WENQU_DEPLOYMENT_PROFILE=standard   # standard=标准档；enterprise=多租户/SSO全开
 # UPLOAD_MAX_FILE_SIZE=256MB
 # UPLOAD_MAX_REQUEST_SIZE=260MB
 ```

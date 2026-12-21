@@ -119,9 +119,9 @@ router.beforeEach(async to => {
     message.info('工作区请用电脑访问')
     return { path: '/m/chat', replace: true }
   }
-  // 标准档：企业面整体不出现（多租户/安全运维）。后端管理端点仍由 RBAC 兜底，
+  // 标准档：企业面整体不出现（多租户）。后端管理端点仍由 RBAC 兜底，
   // 这里先保证用户不会从一个可见入口走进去。
-  if (profileSync() === 'standard' && (to.path === '/tenants' || to.path === '/security')) {
+  if (profileSync() === 'standard' && to.path === '/tenants') {
     message.info('当前部署为标准档，企业级功能未启用')
     return { path: '/chat', replace: true }
   }

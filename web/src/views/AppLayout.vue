@@ -393,7 +393,7 @@ const navMenus = ref([])
  * 某一项占不占侧栏位是菜单表的数据：visible=0 的行服务端不下发，tab/hidden 型在此处不渲染。
  * 刻意不为某个路径开前端例外 —— 那样管理员在「权限管理」里把菜单改回显示也没用，只能改代码。
  */
-const ENTERPRISE_NAV_PATHS = new Set(['/tenants', '/security'])
+const ENTERPRISE_NAV_PATHS = new Set(['/tenants'])
 
 const sidebarMenusOf = menus => (menus || [])
   .filter(m => m && (m.renderAs === 'group' || (m.renderAs !== 'tab' && m.renderAs !== 'hidden' && m.path)))

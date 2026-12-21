@@ -65,7 +65,7 @@
   ├─ 智能体编排：按需委派、计划模式、目标模式（证据核验 + 轮数上限）、人在回路审批
   ├─ 工作流引擎：DSL → StateGraph 翻译执行 + 节点级 trace
   ├─ 开放接入：OpenAI 兼容端点 · 外部工作流 API/Webhook · 智能体轮终回调 · MCP 双向
-  ├─ 企业治理：多租户 · OIDC/SAML/SCIM/LDAP · 服务账号 · 哈希链审计
+  ├─ 企业治理：多租户 · OIDC/SAML/SCIM/LDAP · 服务账号
   ├─ 沙盒调度 · 目标调度 · 定时调度 · 站内通知 · 邮件外发 · Web Push · 系统巡检 · 市场分发 · 配置中心 · RBAC · 限流
   │
   ├─ MySQL …… 业务数据（96 张 c_ai_* 表，Flyway 基线建表）
@@ -159,7 +159,7 @@ export AI_SECRETS_DIR=./data/secret       # 密钥目录（默认 {AI_IMAGES_DIR
 
 # ===== 部署形态（当前版本只支持单副本）=====
 export WENQU_DEPLOYMENT_MODE=single       # 只接受 single；multi 启动即 fail-fast
-export WENQU_DEPLOYMENT_PROFILE=standard  # standard=企业面隐藏；enterprise=多租户/SSO/SCIM/审计全开
+export WENQU_DEPLOYMENT_PROFILE=standard  # standard=企业面隐藏；enterprise=多租户/SSO/SCIM全开
 
 # ===== 仅 env/yml（不进设置页）=====
 export AI_AGENTSCOPE_STATE_DIR=./user-data/agentscope   # 框架工作区（个人记忆 MEMORY.md 与日账、plans、会话事件日志归档）；容器部署需指向挂载卷，多副本需共享
@@ -429,7 +429,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 
 当前版本只支持单副本部署：`wenqu.deployment.mode` 默认 `single`，设为 `multi` 会在启动时 fail-fast（`DeploymentGuard`）。轮级互斥使用 Redis 租约，启动时清理上次进程遗留锁；会话事件日志与框架会话日志仍依赖单副本语义。
 
-`wenqu.deployment.profile` 默认 `standard`，决定企业面是否出现：`standard` 下侧栏不显示 `/tenants`、`/security`，直链被路由守卫拦回；服务端 `@EnterpriseOnly` 端点（多租户管理、SCIM、服务账号、审计）直接 404。`enterprise` 全开。切换只改启动配置，不做运行中切换。
+`wenqu.deployment.profile` 默认 `standard`，决定企业面是否出现：`standard` 下侧栏不显示 `/tenants`，直链被路由守卫拦回；服务端 `@EnterpriseOnly` 端点（多租户管理、SCIM、服务账号）直接 404。`enterprise` 全开。安全与运维（巡检 / 会话治理 / 公告 / 审计事件）两档都可用。切换只改启动配置，不做运行中切换。
 
 下面 1–12 条是代码中已存在的**多副本预留机制**；业务态已具备重启恢复（S2-2），但共享卷与分布式协调仍未完成，**不作为当前版本的部署承诺**：
 
