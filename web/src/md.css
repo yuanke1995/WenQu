@@ -5,6 +5,8 @@
 .md img { max-width: 100%; max-height: 320px; border: 1px solid var(--app-border); border-radius: var(--app-radius-sm); display: block; margin: 8px 0; cursor: zoom-in; }
 /* 手册正文的随包插图（/manual/*）：按行内小标使用，不套文档图片的外框与放大光标 */
 .md img[src^="/manual/"] { display: inline-block; width: 20px; height: 20px; border: 0; border-radius: 5px; vertical-align: -4px; margin: 0 4px; cursor: default; }
+/* 标题里的品牌标随标题字号放大 */
+.md h1 img[src^="/manual/"] { width: 26px; height: 26px; border-radius: 6px; vertical-align: -4px; }
 /* 引用角标 [N] */
 .md .ref-sup { color: var(--app-accent); font-size: 12px; cursor: pointer; user-select: none; }
 /* Markdown 完整渲染样式 */
