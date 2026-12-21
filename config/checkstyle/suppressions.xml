@@ -30,7 +30,6 @@
      这些是本仓库最该重构的地方；每拆完一个就删掉它那一行，删到空为止。 -->
 
     <!-- agent/chat -->
-    <suppress files="[\\/]agent[\\/]chat[\\/]TurnSourceRegistry\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
 
     <!-- agent/context -->
 
@@ -60,7 +59,6 @@
       彻底解法是引入「装配配置类」并把 AgentxConfiguration 的调用面改掉，
       属独立工程且动主链路，需配实机验证。拆完即可删除本条。
     -->
-    <suppress files="[\\/]agentx[\\/]AgentscopeChatEngine\.java\z" checks="MethodLength|ClassFanOutComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]agentx[\\/]FrameworkSessions\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]agentx[\\/]WenquAgentxTools\.java\z" checks="ClassFanOutComplexity|NPathComplexity"/>
 
@@ -78,7 +76,6 @@
     <!-- openapi -->
 
     <!-- parser -->
-    <suppress files="[\\/]parser[\\/]DocxParser\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
 
     <!-- parser/ocr -->
 
@@ -88,18 +85,11 @@
 
     <!-- service -->
     <suppress files="[\\/]service[\\/]AgentEvalRunner\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]ArtifactService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]ChatService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]DocumentParsePipeline\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
-    <suppress files="[\\/]service[\\/]GraphRagService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]McpClientService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]QaIndexService\.java\z" checks="MethodLength|ClassFanOutComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]RetrievalEvalRunner\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]SandboxService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
     <suppress files="[\\/]service[\\/]ScheduledJobService\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
     <suppress files="[\\/]service[\\/]ScimService\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]WorkflowEngine\.java\z" checks="ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity"/>
-    <suppress files="[\\/]service[\\/]WorkflowValidator\.java\z" checks="MethodLength|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
 
     <!-- service/httptool -->
 
@@ -110,7 +100,6 @@
     <!-- service/webhook -->
 
     <!-- service/websearch -->
-    <suppress files="[\\/]service[\\/]websearch[\\/]WebSearchTools\.java\z" checks="MethodLength|ClassFanOutComplexity|CyclomaticComplexity|NPathComplexity|ExecutableStatementCount"/>
 
     <!-- service/workflowtool -->
 
