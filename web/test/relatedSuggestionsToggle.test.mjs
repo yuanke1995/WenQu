@@ -71,5 +71,5 @@ test('后端生成：关掉即不注入推荐提示词、并进实例指纹、�
   // 开关并进常驻实例指纹：拨动后下一轮重建才生效
   assert.match(binding, /key = key \+ "\|rel=" \+ relatedSuggestionsEnabled\(cmd\.getUserId\(\)\)/)
   // 关掉时不把 related 写进消息（即使模型偶发吐了也不会存）
-  assert.match(persister, /relatedChips\.isEmpty\(\) \|\| !agentBinding\.relatedSuggestionsEnabled\(c\.cmd\.getUserId\(\)\)/)
+  assert.match(persister, /relatedChips\.isEmpty\(\)\s*\|\|\s*!agentBinding\.relatedSuggestionsEnabled\(c\.cmd\.getUserId\(\)\)/)
 })
