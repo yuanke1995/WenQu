@@ -58,11 +58,11 @@ export default [
       'no-debugger': 'error',
       // 禁 debugger 之外的隐式全局
       'no-implicit-globals': 'error',
-      // no-shadow 降为警告：存量 39 处里绝大多数是回调参数同名（e/err/item/name），
-      // 只影响可读性、不影响正确性，不值得阻塞提交。真正要拦的是规模与复杂度。
-      'no-shadow': ['warn', { builtinGlobals: false }],
-      'no-return-await': 'warn',
-      'require-await': 'warn',
+      // 存量清零后（2026-12-22）下列规则统一升为 error：曾经 323 条 warning 已全部改掉，
+      // 此后新增的遮蔽/多余 await/缺失 await/模板属性乱序/未审 v-html 都直接挡提交。
+      'no-shadow': ['error', { builtinGlobals: false }],
+      'no-return-await': 'error',
+      'require-await': 'error',
 
       // ===== Vue 约定 =====
       'vue/multi-word-component-names': 'off',
@@ -75,7 +75,9 @@ export default [
       'vue/html-closing-bracket-newline': 'off',
       'vue/multiline-html-element-content-newline': 'off',
       'vue/max-len': 'off',
-      'vue/attributes-order': 'warn',
+      'vue/attributes-order': 'error',
+      // 受控 Markdown/公告 HTML 必须逐处确认来源并在行内写理由豁免；新增未审 v-html 直接挡提交
+      'vue/no-v-html': 'error',
       'vue/no-unused-components': 'error',
       'vue/no-unused-vars': 'error',
       'vue/require-v-for-key': 'error',
