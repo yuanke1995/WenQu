@@ -1,14 +1,12 @@
 package com.wenqu.ai.agent.tool;
 
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.tools.ToolFilter;
 import io.agentscope.harness.agent.tools.ToolsConfig;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 集成级验证：{@code ToolsConfig.allow} 在真实 Toolkit 上只裁问渠业务工具，
@@ -48,7 +46,8 @@ class ToolConfigAllowIntegrationTest {
     @Test
     @DisplayName("allow 只保留名单内业务工具，平台工具按框架规则放行")
     void allowKeepsPlatformTools() {
-        Toolkit toolkit = toolkitWith("searchKnowledge", "officeConvert", "read_file", "memory_save", "agent_spawn", "skill_manage");
+        Toolkit toolkit = toolkitWith(
+                "searchKnowledge", "officeConvert", "read_file", "memory_save", "agent_spawn", "skill_manage");
         ToolsConfig config = ToolConfigFactory.fromPolicyAndAllow(null, List.of("searchKnowledge"));
         ToolFilter.apply(toolkit, config);
 

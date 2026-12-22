@@ -1,5 +1,13 @@
 package com.wenqu.ai.architecture;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -8,16 +16,6 @@ import com.tngtech.archunit.core.domain.JavaParameterizedType;
 import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 返回值形状闸门（清单 R19）。
@@ -117,7 +115,7 @@ class ControllerReturnTypeTest {
 
     @Test
     @DisplayName("Controller 端点返回类型只能是 ResultJson / SSE / 文件流 / 协议白名单")
-    void 端点返回类型白名单() {
+    void endpointReturnTypeWhitelist() {
         Set<String> violations = new TreeSet<>();
         for (JavaClass c : controllers()) {
             if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) {
@@ -140,7 +138,7 @@ class ControllerReturnTypeTest {
 
     @Test
     @DisplayName("ResultJson 必须带具体泛型（禁止裸 ResultJson）")
-    void 禁止裸泛型() {
+    void noRawResultJson() {
         Set<String> violations = new TreeSet<>();
         for (JavaClass c : controllers()) {
             if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) {
@@ -166,7 +164,7 @@ class ControllerReturnTypeTest {
 
     @Test
     @DisplayName("Map 承载 payload 的端点冻结清单只减不增")
-    void map响应棘轮() {
+    void mapPayloadResponseRatchet() {
         Set<String> actual = new TreeSet<>();
         for (JavaClass c : controllers()) {
             if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) {

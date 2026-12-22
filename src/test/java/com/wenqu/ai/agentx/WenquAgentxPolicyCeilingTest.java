@@ -1,15 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.PermissionPreset;
 import com.wenqu.ai.agent.permission.SandboxEnforcement;
 import com.wenqu.ai.agent.permission.SandboxMode;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * P0-3「委派不放大权限」纯逻辑验证：成员策略 ∩ 根策略 = 取更严沙盒/审批、deny 并集。

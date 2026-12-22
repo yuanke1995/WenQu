@@ -1,16 +1,14 @@
 package com.wenqu.ai.agentx.turn;
 
-import io.agentscope.core.session.SessionEvent;
-import io.agentscope.harness.agent.session.AgentSession;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import io.agentscope.core.session.SessionEvent;
+import io.agentscope.harness.agent.session.AgentSession;
 
 /** 任务结算后的复查顺序：迟到待办 → 新任务 → 增量 drain + 镜像 → 退出。 */
 class TurnFollowLoopSettledTest {

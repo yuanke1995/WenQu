@@ -1,5 +1,14 @@
 package com.wenqu.ai.architecture;
 
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -7,17 +16,6 @@ import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 分层与解耦闸门。
@@ -48,19 +46,19 @@ class ArchitectureTest {
 
     @Test
     @DisplayName("service 不得依赖 controller")
-    void service_不得依赖_controller() {
+    void serviceMustNotDependOnController() {
         assertRatchet(dependentsOn("..service..", "..controller.."), Set.of());
     }
 
     @Test
     @DisplayName("agentx 不得依赖 controller")
-    void agentx_不得依赖_controller() {
+    void agentxMustNotDependOnController() {
         assertRatchet(dependentsOn("..agentx..", "..controller.."), Set.of());
     }
 
     @Test
     @DisplayName("Controller 不得依赖 Mapper")
-    void controller_不得依赖_mapper() {
+    void controllerMustNotDependOnMapper() {
         assertRatchet(
                 dependentsOn("..controller..", "..mapper..", c -> c.getSimpleName().endsWith("Controller")),
                 Set.of());
@@ -68,7 +66,7 @@ class ArchitectureTest {
 
     @Test
     @DisplayName("Controller 依赖字段不超过 8")
-    void controller_依赖字段不超过8个() {
+    void controllerDependenciesAtMostEight() {
         assertRatchet(
                 classesWithMoreThan(8, c -> c.getSimpleName().endsWith("Controller")),
                 Set.of());
@@ -76,7 +74,7 @@ class ArchitectureTest {
 
     @Test
     @DisplayName("Service 依赖字段不超过 12")
-    void service_依赖字段不超过12个() {
+    void serviceDependenciesAtMostTwelve() {
         assertRatchet(
                 classesWithMoreThan(12, c -> c.getPackageName().contains(".service")
                         && c.getSimpleName().endsWith("Service")),
@@ -89,7 +87,7 @@ class ArchitectureTest {
 
     @Test
     @DisplayName("禁止 @Autowired / @Resource 字段注入")
-    void 禁止字段注入() {
+    void noFieldInjection() {
         assertRatchet(fieldInjectedClasses(), Set.of(
                 "UsageLedgerService"));
     }

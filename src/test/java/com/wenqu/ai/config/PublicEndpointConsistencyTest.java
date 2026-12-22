@@ -1,13 +1,11 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.startup.ApiEndpointScanner;
-import org.junit.jupiter.api.Test;
-
 import java.lang.reflect.Field;
 import java.util.Set;
-
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.wenqu.ai.startup.ApiEndpointScanner;
 
 /**
  * 公开端点清单的一致性守卫（单向蕴含）。

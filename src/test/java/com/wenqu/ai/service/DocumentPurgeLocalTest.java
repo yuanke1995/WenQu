@@ -77,8 +77,10 @@ class DocumentPurgeLocalTest {
             newDocumentService(docMapper, knowledgeMapper, versionMapper, dataDir, txManager)
                     .purge("doc-ok");
             assertThat(count(dbUrl, "select count(*) from c_ai_document where id='doc-ok' and deleted=0")).isZero();
-            assertThat(count(dbUrl, "select count(*) from c_ai_knowledge where doc_id='doc-ok' and deleted=0")).isZero();
-            assertThat(count(dbUrl, "select count(*) from c_ai_document_version where doc_id='doc-ok' and deleted=0")).isZero();
+            assertThat(count(dbUrl,
+                    "select count(*) from c_ai_knowledge where doc_id='doc-ok' and deleted=0")).isZero();
+            assertThat(count(dbUrl,
+                    "select count(*) from c_ai_document_version where doc_id='doc-ok' and deleted=0")).isZero();
 
             seed(dbUrl, "doc-rb");
             AiDocumentVersionMapper failing = spy(versionMapper);
@@ -102,7 +104,8 @@ class DocumentPurgeLocalTest {
         try (Connection c = DriverManager.getConnection(dbUrl, USER, PASSWORD);
              Statement st = c.createStatement()) {
             st.execute("INSERT INTO c_ai_document(id, file_name) VALUES('" + docId + "','a.md')");
-            st.execute("INSERT INTO c_ai_knowledge(id, doc_id, title, content) VALUES('k-" + docId + "','" + docId + "','t','c')");
+            st.execute("INSERT INTO c_ai_knowledge(id, doc_id, title, content) VALUES('k-"
+                    + docId + "','" + docId + "','t','c')");
             st.execute("INSERT INTO c_ai_document_version(id, doc_id) VALUES('v-" + docId + "','" + docId + "')");
         }
     }
@@ -115,7 +118,8 @@ class DocumentPurgeLocalTest {
         }
     }
 
-    private static DocumentRecycleService newDocumentService(AiDocumentMapper docMapper, KnowledgeMapper knowledgeMapper,
+    private static DocumentRecycleService newDocumentService(AiDocumentMapper docMapper,
+                                                      KnowledgeMapper knowledgeMapper,
                                                       AiDocumentVersionMapper versionMapper, Path dataDir,
                                                       DataSourceTransactionManager txManager) {
         AppProperties properties = new AppProperties();

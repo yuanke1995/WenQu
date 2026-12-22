@@ -1,16 +1,14 @@
 package com.wenqu.ai.agentx.turn;
 
-import io.agentscope.core.session.SessionEvent;
-import io.agentscope.harness.agent.session.AgentSession;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import io.agentscope.core.session.SessionEvent;
+import io.agentscope.harness.agent.session.AgentSession;
 
 /** 跟随循环骨架的分支顺序：状态迁移与退出判定。 */
 class TurnFollowLoopRunTest {

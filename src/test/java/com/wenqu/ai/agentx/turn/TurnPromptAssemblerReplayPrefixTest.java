@@ -1,12 +1,10 @@
 package com.wenqu.ai.agentx.turn;
 
-import com.wenqu.ai.agent.chat.ChatCommand;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.wenqu.ai.agent.chat.ChatCommand;
 
 /**
  * P2-b 评测前文回放的装配口径：前缀套信封前置进模型输入；不带前缀的调用逐字节不变。

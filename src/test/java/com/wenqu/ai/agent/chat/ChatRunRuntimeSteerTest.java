@@ -1,5 +1,15 @@
 package com.wenqu.ai.agent.chat;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import com.wenqu.ai.service.chat.ChatAttachmentService;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.config.ConfigService;
@@ -7,17 +17,6 @@ import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserImageService;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 /**
  * 目标轮（{@code goal:…} 后台续跑轮）插话：没有 TurnHandle，但运行总线上有活 run。

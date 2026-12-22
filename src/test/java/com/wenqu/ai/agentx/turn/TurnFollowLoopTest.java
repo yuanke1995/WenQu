@@ -2,7 +2,6 @@ package com.wenqu.ai.agentx.turn;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 跟随循环状态：迁移只置位、不互相覆盖；两个退出守卫与循环判据同源。 */

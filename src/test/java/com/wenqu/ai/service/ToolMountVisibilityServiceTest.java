@@ -35,7 +35,8 @@ class ToolMountVisibilityServiceTest {
     @Mock AgentBindingService bindingService;
 
     private ToolMountVisibilityService service() {
-        return new ToolMountVisibilityService(agentMapper, platformAgentLookup, visibility, userMapper, userRoleService, bindingService);
+        return new ToolMountVisibilityService(agentMapper, platformAgentLookup, visibility,
+                userMapper, userRoleService, bindingService);
     }
 
     @Test

@@ -1,11 +1,9 @@
 package com.wenqu.ai.agent.chat;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Set;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 插话收据台账：按 turnId 分桶，目标轮（无把手）也要能按同一份查到。 */
@@ -14,7 +12,8 @@ class SteerReceiptsTest {
     @Test
     @DisplayName("按 turnId 隔离：两条轮各自的收据互不可见")
     void isolatedByTurn() {
-        SteerReceipts.add("turn-a", new SteerReceipts.SteerAck("r1", "先看 A", "m1", List.of("https://img/a.png"), List.of()));
+        SteerReceipts.add("turn-a",
+                new SteerReceipts.SteerAck("r1", "先看 A", "m1", List.of("https://img/a.png"), List.of()));
         SteerReceipts.add("turn-b", new SteerReceipts.SteerAck("r2", "先看 B", "m2", List.of(), List.of()));
 
         assertThat(SteerReceipts.find("turn-a", "r1").text()).isEqualTo("先看 A");

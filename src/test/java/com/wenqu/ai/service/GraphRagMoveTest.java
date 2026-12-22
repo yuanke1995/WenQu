@@ -58,14 +58,18 @@ class GraphRagMoveTest {
         svc = new GraphDocMigration(entityMapper, tripleMapper, docMapper);
     }
 
-    private static GraphTriple triple(String id, String kb, String s, String p, String o, String docId) {
+    private record TripleSpec(String id, String kb, String subjectId, String predicate,
+                              String objectId, String docId) {
+    }
+
+    private static GraphTriple triple(TripleSpec spec) {
         GraphTriple t = new GraphTriple();
-        t.setId(id);
-        t.setKbId(kb);
-        t.setSubjectId(s);
-        t.setPredicate(p);
-        t.setObjectId(o);
-        t.setDocId(docId);
+        t.setId(spec.id());
+        t.setKbId(spec.kb());
+        t.setSubjectId(spec.subjectId());
+        t.setPredicate(spec.predicate());
+        t.setObjectId(spec.objectId());
+        t.setDocId(spec.docId());
         return t;
     }
 
@@ -90,8 +94,8 @@ class GraphRagMoveTest {
     @DisplayName("独占实体随文档整行迁入目标库，三元组改挂目标库")
     void moveExclusiveEntities() {
         when(docMapper.selectById("D1")).thenReturn(doc("D1", "B"));
-        GraphTriple t1 = triple("T1", "A", "E1", "位于", "E2", "D1");
-        GraphTriple t2 = triple("T2", "A", "E1", "包含", "E3", "D1");
+        GraphTriple t1 = triple(new TripleSpec("T1", "A", "E1", "位于", "E2", "D1"));
+        GraphTriple t2 = triple(new TripleSpec("T2", "A", "E1", "包含", "E3", "D1"));
         when(tripleMapper.selectList(any())).thenReturn(List.of(t1, t2), List.of(), List.of());
         when(entityMapper.selectBatchIds(any())).thenReturn(
                 List.of(entity("E1", "A", "智报", "智报", 2),
@@ -119,10 +123,10 @@ class GraphRagMoveTest {
     @DisplayName("目标库已有同归一名实体：复用并累加提及；同边已存在则作重复删除")
     void reuseTargetEntitiesAndDedup() {
         when(docMapper.selectById("D1")).thenReturn(doc("D1", "B"));
-        GraphTriple t1 = triple("T1", "A", "E1", "位于", "E2", "D1");
+        GraphTriple t1 = triple(new TripleSpec("T1", "A", "E1", "位于", "E2", "D1"));
         when(tripleMapper.selectList(any())).thenReturn(
                 List.of(t1), List.of(),
-                List.of(triple("TB", "B", "E1T", "位于", "E2T", "D9")));
+                List.of(triple(new TripleSpec("TB", "B", "E1T", "位于", "E2T", "D9"))));
         when(entityMapper.selectBatchIds(any())).thenReturn(
                 List.of(entity("E1", "A", "智报", "智报", 1), entity("E2", "A", "云端", "云端", 1)));
         when(entityMapper.selectOne(any())).thenReturn(
@@ -146,11 +150,11 @@ class GraphRagMoveTest {
     @DisplayName("源库共享实体：目标库复制一份，三元组指向副本；独占实体仍整行迁入")
     void copySharedEntity() {
         when(docMapper.selectById("D1")).thenReturn(doc("D1", "B"));
-        GraphTriple t1 = triple("T1", "A", "E1", "位于", "E2", "D1");
+        GraphTriple t1 = triple(new TripleSpec("T1", "A", "E1", "位于", "E2", "D1"));
         when(tripleMapper.selectList(any())).thenReturn(
                 List.of(t1),
                 // E1 还被 D2 文档的三元组引用 → 共享；E2 无 → 独占
-                List.of(triple("T9", "A", "E1", "包含", "EX", "D2")),
+                List.of(triple(new TripleSpec("T9", "A", "E1", "包含", "EX", "D2"))),
                 List.of());
         when(entityMapper.selectBatchIds(any())).thenReturn(
                 List.of(entity("E1", "A", "智报", "智报", 5), entity("E2", "A", "云端", "云端", 1)));
@@ -190,7 +194,7 @@ class GraphRagMoveTest {
         when(tripleMapper.mismatchedDocKbPairs()).thenReturn(
                 List.of(Map.of("docId", "D1", "fromKbId", "A")));
         when(docMapper.selectById("D1")).thenReturn(doc("D1", "B"));
-        GraphTriple t1 = triple("T1", "A", "E1", "位于", "E2", "D1");
+        GraphTriple t1 = triple(new TripleSpec("T1", "A", "E1", "位于", "E2", "D1"));
         when(tripleMapper.selectList(any())).thenReturn(List.of(t1), List.of(), List.of());
         when(entityMapper.selectBatchIds(any())).thenReturn(
                 List.of(entity("E1", "A", "智报", "智报", 1), entity("E2", "A", "云端", "云端", 1)));

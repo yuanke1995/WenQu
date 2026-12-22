@@ -1,12 +1,7 @@
 package com.wenqu.ai.service.agents;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.agent.chat.AgentTurnOverride;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.mapper.AgentMapper;
-import com.wenqu.ai.mapper.AgentVersionMapper;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.AgentVersion;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,10 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
-import java.util.List;
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,6 +16,13 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.agent.chat.AgentTurnOverride;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.mapper.AgentMapper;
+import com.wenqu.ai.mapper.AgentVersionMapper;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.AgentVersion;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.org.RoleService;
 
@@ -104,7 +102,8 @@ class AgentServiceResolveForTurnTest {
         assertThat(current.getKnowledgeBaseIds()).isEqualTo("current-kb");
         // 原行未被改写：只有 selectById，没有 update/insert
         verify(agentMapper).selectById("a1");
-        verify(agentMapper, org.mockito.Mockito.never()).update(any(), any(com.baomidou.mybatisplus.core.conditions.Wrapper.class));
+        verify(agentMapper, org.mockito.Mockito.never()).update(
+                any(), any(com.baomidou.mybatisplus.core.conditions.Wrapper.class));
     }
 
     @Test

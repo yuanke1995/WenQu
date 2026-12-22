@@ -1,19 +1,17 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.session.ReplicaCoordination;
-import com.wenqu.ai.util.RedisUtil;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.jedis.JedisConnectionFactory;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
-
-import java.net.InetSocketAddress;
-import java.net.Socket;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import com.wenqu.ai.service.session.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 
 /**
  * 本地 Redis 集成测试（隔离 DB 15）：轮锁互斥、释放、启动清理。

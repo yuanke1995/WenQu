@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
-import io.agentscope.core.message.ToolUseBlock;
-import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import io.agentscope.core.message.ToolUseBlock;
 
 /**
  * 重复调用闸的计数口径：连续第 3 次相同才拒，换个调用或换一轮重开。
@@ -24,7 +23,8 @@ class AgentxRepeatGuardTest {
     }
 
     @Test
-    void 同一工具同一参数连续第3次起被拒() {
+    @DisplayName("同一工具同一参数连续第3次起被拒")
+    void sameCallDeniedFromThirdAttempt() {
         AgentxRepeatGuard guard = new AgentxRepeatGuard();
         guard.beginTurn(null);
         ToolUseBlock ls = call("execute", args("ls -la /tmp"));
@@ -36,7 +36,8 @@ class AgentxRepeatGuardTest {
     }
 
     @Test
-    void 中间插进别的调用就重新计数() {
+    @DisplayName("中间插进别的调用就重新计数")
+    void interleavedCallResetsCount() {
         AgentxRepeatGuard guard = new AgentxRepeatGuard();
         guard.beginTurn(null);
         ToolUseBlock a = call("execute", args("ls -la /tmp"));
@@ -51,7 +52,8 @@ class AgentxRepeatGuardTest {
     }
 
     @Test
-    void 工具名不同不算重复() {
+    @DisplayName("工具名不同不算重复")
+    void differentToolNotDuplicate() {
         AgentxRepeatGuard guard = new AgentxRepeatGuard();
         guard.beginTurn(null);
         ToolUseBlock a = call("execute", args("ls"));
@@ -64,7 +66,8 @@ class AgentxRepeatGuardTest {
     }
 
     @Test
-    void 参数键序不同视为同一次调用() {
+    @DisplayName("参数键序不同视为同一次调用")
+    void argumentOrderIgnored() {
         AgentxRepeatGuard guard = new AgentxRepeatGuard();
         guard.beginTurn(null);
         Map<String, Object> first = new LinkedHashMap<>();
@@ -80,7 +83,8 @@ class AgentxRepeatGuardTest {
     }
 
     @Test
-    void 新的一轮把计数归零() {
+    @DisplayName("新的一轮把计数归零")
+    void newTurnResetsCount() {
         AgentxRepeatGuard guard = new AgentxRepeatGuard();
         guard.beginTurn(null);
         ToolUseBlock ls = call("execute", args("ls"));

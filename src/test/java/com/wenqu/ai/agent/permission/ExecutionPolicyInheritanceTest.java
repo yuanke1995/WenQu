@@ -1,7 +1,7 @@
 package com.wenqu.ai.agent.permission;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -15,7 +15,8 @@ class ExecutionPolicyInheritanceTest {
     }
 
     @Test
-    void 显式设置优先于父轮继承() {
+    @DisplayName("显式设置优先于父轮继承")
+    void explicitSettingOverridesInherited() {
         // 父轮 ask，子助手显式 auto/off：尊重子助手，不被父轮覆盖
         assertThat(approval(PermissionPreset.STANDARD, "auto", "ask")).isEqualTo("auto");
         assertThat(approval(PermissionPreset.STANDARD, "off", "ask")).isEqualTo("off");
@@ -24,13 +25,15 @@ class ExecutionPolicyInheritanceTest {
     }
 
     @Test
-    void 未设置时继承父轮() {
+    @DisplayName("未设置时继承父轮")
+    void inheritsFromParentWhenUnset() {
         assertThat(approval(PermissionPreset.STANDARD, null, "auto")).isEqualTo("auto");
         assertThat(approval(PermissionPreset.STANDARD, "  ", "ask")).isEqualTo("ask");
     }
 
     @Test
-    void 未设置且父轮也没有时落预设默认() {
+    @DisplayName("未设置且父轮也没有时落预设默认")
+    void fallsBackToPresetDefault() {
         assertThat(approval(PermissionPreset.STANDARD, null, null)).isEqualTo("ask");
         assertThat(approval(PermissionPreset.STANDARD, null, "  ")).isEqualTo("ask");
         assertThat(approval(PermissionPreset.AUTONOMOUS, null, null)).isEqualTo("auto");

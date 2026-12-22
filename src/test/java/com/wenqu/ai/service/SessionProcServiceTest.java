@@ -86,7 +86,8 @@ class SessionProcServiceTest {
     void localOnlineMerges() {
         when(registry.online("ex1")).thenReturn(true);
         when(registry.call(eq("ex1"), eq("procs"), anyMap(), anyLong()))
-                .thenReturn(new ExecutorRegistry.Result(true, Map.of("procs", List.of(proc("wq1.sessA.abcdef12", SID, 42))), null, null));
+                .thenReturn(new ExecutorRegistry.Result(true,
+                        Map.of("procs", List.of(proc("wq1.sessA.abcdef12", SID, 42))), null, null));
 
         SessionProcListVo out = service.list(SID, UID);
         assertThat(out.procs()).hasSize(1);
@@ -137,7 +138,8 @@ class SessionProcServiceTest {
     void killLocalRoutes() {
         when(registry.online("ex1")).thenReturn(true);
         when(registry.call(eq("ex1"), eq("killProc"), anyMap(), anyLong()))
-                .thenReturn(new ExecutorRegistry.Result(true, Map.of("found", true, "killed", 2, "remaining", 0), null, null));
+                .thenReturn(new ExecutorRegistry.Result(true,
+                        Map.of("found", true, "killed", 2, "remaining", 0), null, null));
 
         SessionProcKillVo out = service.kill(SID, UID, "local", "wq1.sessA.abcdef12");
         assertThat(out.killed()).isEqualTo(2);
@@ -186,7 +188,8 @@ class SessionProcServiceTest {
         when(executorService.list(UID)).thenReturn(List.of(Map.of("id", "ex1")));
         when(registry.online("ex1")).thenReturn(true);
         when(registry.call(eq("ex1"), eq("liveProcs"), anyMap(), anyLong()))
-                .thenReturn(new ExecutorRegistry.Result(true, Map.of("sessions", Map.of(SID, 2), "partial", false), null, null));
+                .thenReturn(new ExecutorRegistry.Result(true,
+                        Map.of("sessions", Map.of(SID, 2), "partial", false), null, null));
 
         SessionProcLiveVo out = service.live(UID);
         assertThat(out.sessions().get(SID)).isEqualTo(3);

@@ -1,23 +1,21 @@
 package com.wenqu.ai.agentx.team;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.List;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import io.agentscope.harness.agent.team.LocalTeamClient;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamCreateSpec;
 import io.agentscope.harness.agent.team.TeamMemberSpec;
 import io.agentscope.harness.agent.team.TeamTask;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * 验证 {@link WenquTeamClient} 的任务事件旁听：框架 {@code LocalTeamClient} 的

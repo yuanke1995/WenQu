@@ -1,14 +1,12 @@
 package com.wenqu.ai.agentx.team;
 
-import com.wenqu.ai.engine.RunEvent;
-import com.wenqu.ai.engine.RunEventType;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.engine.RunEvent;
+import com.wenqu.ai.engine.RunEventType;
 
 /**
  * 成员轮直播台：三条不能破的性质——

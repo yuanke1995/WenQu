@@ -1,5 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.PermissionPreset;
 import io.agentscope.core.message.ToolResultBlock;
@@ -9,13 +13,7 @@ import io.agentscope.core.permission.PermissionDecision;
 import io.agentscope.core.permission.PermissionEngine;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
-
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 锁住一条关键前提：{@code SpringAiToolAdapter} 里删掉重复的 deny 判断，
@@ -55,7 +53,8 @@ class PermissionEngineDenyOrderTest {
     @Test
     @DisplayName("MCP 动态工具名同样被 DENY 规则拦住")
     void denyRuleCoversDynamicNames() {
-        ExecutionPolicy policy = ExecutionPolicy.of(PermissionPreset.STANDARD, "auto", "/workspace", "wen_qugithub_search");
+        ExecutionPolicy policy = ExecutionPolicy.of(
+                PermissionPreset.STANDARD, "auto", "/workspace", "wen_qugithub_search");
         PermissionEngine engine = new PermissionEngine(AgentxPermissions.contextOf(policy));
 
         assertThat(engine.checkPermission(tool("wen_qugithub_search", true), Map.of()).block().getBehavior())

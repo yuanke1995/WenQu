@@ -1,18 +1,16 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.market.MarketOfficialSeeder;
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.DefaultApplicationArguments;
-
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.DefaultApplicationArguments;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import com.wenqu.ai.service.market.MarketOfficialSeeder;
 
 /** 内置技能改为官方市场条目：启动种子把 classpath:skills 打成确定性 zip 种入市场。 */
 class MarketSkillSeederTest {

@@ -2,7 +2,6 @@ package com.wenqu.ai.agentx;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -23,7 +22,8 @@ class ReadImageToolTest {
     @Test
     @DisplayName("JPEG / GIF / WebP / BMP 魔数识别")
     void otherMagic() {
-        assertThat(ReadImageTool.mimeOf("x", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF})).isEqualTo("image/jpeg");
+        assertThat(ReadImageTool.mimeOf("x", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}))
+                .isEqualTo("image/jpeg");
         assertThat(ReadImageTool.mimeOf("x", "GIF89a".getBytes())).isEqualTo("image/gif");
         assertThat(ReadImageTool.mimeOf("x", "RIFFxxxxWEBP".getBytes())).isEqualTo("image/webp");
         assertThat(ReadImageTool.mimeOf("x", "BM....".getBytes())).isEqualTo("image/bmp");

@@ -1,13 +1,11 @@
 package com.wenqu.ai.agentx.turn;
 
-import com.alibaba.fastjson2.JSONObject;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * done 终态载荷：键位、条件键与 BrowserCompatible 序列化特性。

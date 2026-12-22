@@ -1,14 +1,6 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.model.ProjectItem;
-import com.wenqu.ai.service.project.ProjectFileService;
-import com.wenqu.ai.service.project.ProjectCommandService;
-import com.wenqu.ai.service.project.ProjectDownloadService;
-import com.wenqu.ai.service.project.ProjectQueryService;
-import com.wenqu.ai.service.project.ProjectViewAssembler;
-import com.wenqu.ai.service.project.ProjectItemService;
-import com.wenqu.ai.service.project.ProjectService;
-import com.wenqu.ai.util.RequestUser;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,9 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.util.List;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -30,6 +19,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.wenqu.ai.model.ProjectItem;
+import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.project.ProjectCommandService;
+import com.wenqu.ai.service.project.ProjectDownloadService;
+import com.wenqu.ai.service.project.ProjectQueryService;
+import com.wenqu.ai.service.project.ProjectViewAssembler;
+import com.wenqu.ai.service.project.ProjectItemService;
+import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.util.RequestUser;
 
 /**
  * 工作区事项接口契约：路由、字段名与状态码（standalone MockMvc，不起 Spring 上下文）。

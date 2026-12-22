@@ -1,13 +1,10 @@
 package com.wenqu.ai.ssh;
 
-import com.wenqu.ai.executor.ExecutorRegistry;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -15,6 +12,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.executor.ExecutorRegistry;
 
 /** 本机 OpenSSH 别名执行器：只做协议转发，连接发生在用户电脑上。 */
 class SshAliasVirtualExecutorTest {

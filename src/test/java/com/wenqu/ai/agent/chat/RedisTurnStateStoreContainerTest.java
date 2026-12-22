@@ -1,7 +1,5 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.session.ReplicaCoordination;
-import com.wenqu.ai.util.RedisUtil;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -11,8 +9,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.service.session.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 
 /**
  * S1-1 起点：在真 Redis 上验证轮锁租约与单副本启动清理。

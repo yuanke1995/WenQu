@@ -2,7 +2,6 @@ package com.wenqu.ai.agentx;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 按轮进度：前进看「结果有没有新信息」，不看调用签名是否相同。 */

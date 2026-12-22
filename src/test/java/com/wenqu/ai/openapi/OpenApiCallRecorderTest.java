@@ -1,7 +1,7 @@
 package com.wenqu.ai.openapi;
 
-import com.wenqu.ai.config.SecurityConfig;
-import com.wenqu.ai.mapper.OpenApiCallStatMapper;
+import java.time.LocalDate;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,10 +9,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
-import java.time.LocalDate;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,6 +21,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.config.SecurityConfig;
+import com.wenqu.ai.mapper.OpenApiCallStatMapper;
 
 /**
  * 调用台账落库口径：端点折叠成契约模板、归因取自现场标记、埋点失败不影响请求。
@@ -54,7 +52,8 @@ class OpenApiCallRecorderTest {
     @DisplayName("已登记端点写契约模板：不同 runId 折叠成同一行")
     void foldsRegisteredEndpointToTemplate() {
         when(registry.match(eq("GET"), anyString())).thenReturn(Optional.of(
-                new OpenApiRegistry.Endpoint("/api/ai/v1/runs/{id}", "GET", "runs.read", "查询 run", true, "getRunsById")));
+                new OpenApiRegistry.Endpoint("/api/ai/v1/runs/{id}", "GET", "runs.read", "查询 run",
+                        true, "getRunsById")));
         MockHttpServletRequest req = request("GET", "/api/ai/v1/runs/abc123");
         req.setAttribute(SecurityConfig.ATTR_API_KEY_ID, "key-1");
         OpenApiCallAttr.mark(OpenApiCallAttr.OK);

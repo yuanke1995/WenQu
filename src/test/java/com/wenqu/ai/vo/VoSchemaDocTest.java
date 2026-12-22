@@ -1,9 +1,5 @@
 package com.wenqu.ai.vo;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
@@ -12,8 +8,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 响应 VO 必须带 Swagger 字段说明（棘轮：只许变好，不许变坏）。

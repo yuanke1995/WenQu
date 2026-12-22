@@ -1,17 +1,15 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.service.ops.AuditService;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
-
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.service.ops.AuditService;
 
 /** 技能版本快照 / 回滚 / 分类 frontmatter。 */
 class UserSkillStoreVersionTest {

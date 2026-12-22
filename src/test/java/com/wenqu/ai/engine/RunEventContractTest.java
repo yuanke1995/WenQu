@@ -1,8 +1,5 @@
 package com.wenqu.ai.engine;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,7 +9,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -99,11 +97,12 @@ class RunEventContractTest {
 
         List<String> offenders = new ArrayList<>();
         List<String> literals = new ArrayList<>();
+        LiteralScan scan = new LiteralScan(declared, literals, offenders);
         try (var files = Files.walk(SRC_ROOT)) {
             for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String src = Files.readString(f);
-                collect(f, src, SEND_LITERAL, declared, literals, offenders);
-                collect(f, src, BUILDER_LITERAL, declared, literals, offenders);
+                collect(f, src, SEND_LITERAL, scan);
+                collect(f, src, BUILDER_LITERAL, scan);
             }
         }
 
@@ -114,13 +113,15 @@ class RunEventContractTest {
         assertThat(offenders).as("未在 RunEventType 里声明的字面量事件名").isEmpty();
     }
 
-    private static void collect(Path file, String src, Pattern pattern, Set<String> declared,
-                                List<String> literals, List<String> offenders) {
+    private record LiteralScan(Set<String> declared, List<String> literals, List<String> offenders) {
+    }
+
+    private static void collect(Path file, String src, Pattern pattern, LiteralScan scan) {
         Matcher m = pattern.matcher(src);
         while (m.find()) {
-            literals.add(m.group(1));
-            if (!declared.contains(m.group(1))) {
-                offenders.add(file.getFileName() + " → " + m.group(1));
+            scan.literals().add(m.group(1));
+            if (!scan.declared().contains(m.group(1))) {
+                scan.offenders().add(file.getFileName() + " → " + m.group(1));
             }
         }
     }

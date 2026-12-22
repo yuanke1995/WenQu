@@ -1,15 +1,9 @@
 package com.wenqu.ai.service.workflowtool;
 
-import com.alibaba.fastjson2.JSON;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.mapper.AgentMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.mapper.WorkflowMapper;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.Workflow;
-import com.wenqu.ai.service.agents.ToolMountVisibilityService;
-import com.wenqu.ai.service.user.UserRoleService;
-import com.wenqu.ai.service.workflow.WorkflowService;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -22,12 +16,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.ai.tool.ToolCallback;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -39,6 +27,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import com.alibaba.fastjson2.JSON;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.mapper.AgentMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.mapper.WorkflowMapper;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.Workflow;
+import com.wenqu.ai.service.agents.ToolMountVisibilityService;
+import com.wenqu.ai.service.user.UserRoleService;
+import com.wenqu.ai.service.workflow.WorkflowService;
 
 /**
  * WorkflowToolService 挂载判据测试（agent-as-tool · 工作流工具族）。

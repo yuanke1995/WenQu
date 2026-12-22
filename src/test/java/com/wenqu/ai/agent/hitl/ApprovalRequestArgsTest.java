@@ -2,7 +2,6 @@ package com.wenqu.ai.agent.hitl;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 审批卡 request_args 的两种形状：带理由的包装与存量裸 args，恢复时都要还原对。 */

@@ -1,27 +1,25 @@
 package com.wenqu.ai.agent.hitl;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.wenqu.ai.mapper.ToolApprovalMapper;
-import com.wenqu.ai.model.ToolApproval;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
-
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.mapper.ToolApprovalMapper;
+import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 
 /**
  * 本地 MySQL 审批恢复集成测试：模拟进程重启后从 c_ai_tool_approval 恢复 PENDING 卡。

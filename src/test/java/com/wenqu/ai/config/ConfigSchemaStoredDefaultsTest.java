@@ -1,9 +1,7 @@
 package com.wenqu.ai.config;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.Map;
-
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**

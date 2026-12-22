@@ -1,11 +1,5 @@
 package com.wenqu.ai.service.websearch;
 
-import com.sun.net.httpserver.HttpServer;
-import com.wenqu.ai.service.config.ConfigService;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -14,9 +8,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.sun.net.httpserver.HttpServer;
+import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * 自定义 HTTP 搜索适配器（custom 服务商）契约：请求模板渲染、响应点路径解析、鉴权与 fail-loud。
@@ -62,7 +60,8 @@ class CustomSearchProviderTest {
             lastUri.set(ex.getRequestURI().toString());
             String prefix = ex.getRequestURI().getPath();
             String configured = pathResponses.getOrDefault(prefix, """
-                    {"search_result":[{"title":"智谱结果","link":"https://z.example.com/1","content":"智谱摘要","media":"zhihu","publish_date":"2026-11-14"}]}
+                    {"search_result":[{"title":"智谱结果","link":"https://z.example.com/1",\
+                    "content":"智谱摘要","media":"zhihu","publish_date":"2026-11-14"}]}
                     """);
             byte[] resp = configured.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
@@ -124,11 +123,14 @@ class CustomSearchProviderTest {
     @Test
     void dashscopeShapeDeepPath() throws Exception {
         pathResponses.put("/dash", """
-                {"output":{"search_info":{"search_results":[{"title":"百炼结果","url":"https://d.example.com/1"}]}},"usage":{}}
+                {"output":{"search_info":{"search_results":[{"title":"百炼结果",\
+                "url":"https://d.example.com/1"}]}},"usage":{}}
                 """);
         Map<String, String> cfg = new HashMap<>();
         cfg.put("webSearch.customMethod", "POST");
-        cfg.put("webSearch.customBody", "{\"model\":\"{{model}}\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"{{query}}\"}]},\"parameters\":{\"enable_search\":true}}");
+        cfg.put("webSearch.customBody",
+                "{\"model\":\"{{model}}\",\"input\":{\"messages\":[{\"role\":\"user\","
+                        + "\"content\":\"{{query}}\"}]},\"parameters\":{\"enable_search\":true}}");
         cfg.put("webSearch.customResultsPath", "output.search_info.search_results");
         cfg.put("webSearch.model", "qwen-max");
         List<WebSearchResult> out = provider(cfg).search(

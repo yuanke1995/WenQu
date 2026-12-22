@@ -17,7 +17,8 @@ class RetrievalEvalLayerMetricsTest {
     private static RetrievalEvaluationService.CaseResult result(String id, List<String> expected,
                                                                 List<String> hitIds, int gateKept,
                                                                 boolean lowConfidence) {
-        List<RetrievalEvaluationService.HitInfo> hits = hitIds.stream().map(RetrievalEvalLayerMetricsTest::hit).toList();
+        List<RetrievalEvaluationService.HitInfo> hits =
+                hitIds.stream().map(RetrievalEvalLayerMetricsTest::hit).toList();
         Map<String, Double> recall = new LinkedHashMap<>();
         recall.put("recall@5", expected.isEmpty() ? 1.0
                 : hits.stream().anyMatch(h -> expected.contains(h.knowledgeId())) ? 1.0 : 0.0);

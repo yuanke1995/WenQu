@@ -1,13 +1,11 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.common.BizException;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.wenqu.ai.common.BizException;
 
 /** AgentTurnOverride 的纯值对象契约：稳定指纹、空集合语义、非法输入 fail-loud。 */
 class AgentTurnOverrideTest {

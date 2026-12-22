@@ -1,21 +1,19 @@
 package com.wenqu.ai.agentx;
 
+import java.time.Duration;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RedisUtil;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.time.Duration;
-import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class SessionToolGrantsTest {
 

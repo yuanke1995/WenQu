@@ -1,13 +1,8 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.chat.MessageWrite;
-import com.wenqu.ai.service.knowledge.QaLogService;
-import com.wenqu.ai.service.session.SessionService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -15,6 +10,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.chat.MessageWrite;
+import com.wenqu.ai.service.knowledge.QaLogService;
+import com.wenqu.ai.service.session.SessionService;
 
 class TurnPersisterTest {
 

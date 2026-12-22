@@ -1,13 +1,9 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.session.ReplicaCoordination;
-import com.wenqu.ai.util.RedisUtil;
-import org.junit.jupiter.api.Test;
-
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Set;
-
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +13,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.service.session.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
 
 class RedisTurnStateStoreTest {
 

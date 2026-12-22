@@ -1,7 +1,6 @@
 package com.wenqu.ai.ssh;
 
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 「本机 OpenSSH 别名」虚拟执行器 id 编解码。 */

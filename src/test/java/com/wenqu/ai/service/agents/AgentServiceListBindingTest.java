@@ -1,8 +1,7 @@
 package com.wenqu.ai.service.agents;
 
-import com.wenqu.ai.mapper.AgentMapper;
-import com.wenqu.ai.mapper.AgentVersionMapper;
-import com.wenqu.ai.model.Agent;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,16 +9,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.mapper.AgentMapper;
+import com.wenqu.ai.mapper.AgentVersionMapper;
+import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.org.RoleService;

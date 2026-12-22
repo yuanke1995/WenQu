@@ -28,7 +28,8 @@ class ModelProfileResolverTest {
     @DisplayName("档位建议按方言：DeepSeek/Kimi 三档、OpenAI 三档、Qwen 四档、GLM 五档、未知为空")
     void reasoningLevelHintsFollowDialect() {
         assertThat(ModelProfileResolver.suggestedReasoningLevels("deepseek-v4")).containsExactly("low", "high", "max");
-        assertThat(ModelProfileResolver.suggestedReasoningLevels("kimi-k3.1-pro")).containsExactly("low", "high", "max");
+        assertThat(ModelProfileResolver.suggestedReasoningLevels("kimi-k3.1-pro"))
+                .containsExactly("low", "high", "max");
         assertThat(ModelProfileResolver.suggestedReasoningLevels("gpt-5")).containsExactly("low", "medium", "high");
         assertThat(ModelProfileResolver.suggestedReasoningLevels("qwen3.8-max"))
                 .containsExactly("low", "medium", "high", "max");

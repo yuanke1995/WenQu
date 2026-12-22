@@ -1,15 +1,13 @@
 package com.wenqu.ai.agent.tool;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.ai.tool.annotation.Tool;
-
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.tool.annotation.Tool;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -73,7 +71,7 @@ class ToolCopyDisciplineTest {
                 Class<?> c;
                 try {
                     c = Class.forName(name, false, cl);
-                } catch (Throwable ignored) {
+                } catch (Exception ignored) {
                     continue;   // 桥接类/过期类：与工具说明无关
                 }
                 try {
@@ -82,7 +80,7 @@ class ToolCopyDisciplineTest {
                             out.add(m);
                         }
                     }
-                } catch (Throwable ignored) {
+                } catch (Exception ignored) {
                     // 注解解析依赖的类缺失时跳过这个类，不让一条脏类挡住整张工具表的护栏
                 }
             }

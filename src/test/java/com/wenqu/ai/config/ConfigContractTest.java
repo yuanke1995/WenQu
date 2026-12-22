@@ -25,9 +25,11 @@ import com.wenqu.ai.service.knowledge.KbParamCodec;
 class ConfigContractTest {
 
     private static final Path SCHEMA = Path.of("src", "main", "resources", "config-schema.json");
-    private static final Path CONFIG_SERVICE = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "config", "ConfigService.java");
+    private static final Path CONFIG_SERVICE = Path.of("src", "main", "java", "com", "wenqu", "ai",
+            "service", "config", "ConfigService.java");
     /** 默认值种子表已从 ConfigService.defaults() 抽到独立协作者，契约测试随源码位置同步。 */
-    private static final Path CONFIG_DEFAULTS_SEEDER = Path.of("src", "main", "java", "com", "wenqu", "ai", "service", "config", "ConfigDefaultsSeeder.java");
+    private static final Path CONFIG_DEFAULTS_SEEDER = Path.of("src", "main", "java", "com", "wenqu", "ai",
+            "service", "config", "ConfigDefaultsSeeder.java");
 
     /** 设置页不可见、但仍是运行时默认值的键（隐藏调参 / env 部署项）。新增必须在这里登记。 */
     private static final Set<String> HIDDEN_DEFAULTS = Set.of(
@@ -39,7 +41,8 @@ class ConfigContractTest {
             "parse.embedBatchSize", "parse.embedRetryCount", "parse.ocrMineruBackend",
             "parse.ocrMineruUri", "parse.ocrPpUri", "parse.ocrTimeoutMs", "parse.recoverStuckOnStartup",
             // 限流、会话、分享配额：部署侧参数
-            "ratelimit.chatPerMinute", "ratelimit.embeddingPerMinute", "ratelimit.uploadPerMinute", "ratelimit.windowSeconds",
+            "ratelimit.chatPerMinute", "ratelimit.embeddingPerMinute",
+            "ratelimit.uploadPerMinute", "ratelimit.windowSeconds",
             "session.expireMinutes", "session.maxHistory",
             "share.guestDailyTokens", "share.guestDailyTurns", "share.guestDailyTurnsPerVisitor",
             // 沙盒 / 检索连接项：随部署环境走（重排平台层已退役：rerank.baseUrl 直连回落一并下线）
@@ -297,120 +300,78 @@ class ConfigContractTest {
     private static String methodBlock(String src, String sig) {
         int decl = src.indexOf(sig);
         assertThat(decl).as("找不到方法 " + sig).isGreaterThanOrEqualTo(0);
-        int open = src.indexOf('{', decl);
-        int depth = 0;
-        boolean inStr = false, inChar = false, inLine = false, inBlock = false;
-        for (int i = open; i < src.length(); i++) {
-            char c = src.charAt(i);
-            char n = i + 1 < src.length() ? src.charAt(i + 1) : '\0';
-            if (inLine) {
-                if (c == '\n') {
-                    inLine = false;
-                }
-                continue;
-            }
-            if (inBlock) {
-                if (c == '*' && n == '/') {
-                    inBlock = false;
-                    i++;
-                }
-                continue;
-            }
-            if (inStr) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '"') {
-                    inStr = false;
-                }
-                continue;
-            }
-            if (inChar) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '\'') {
-                    inChar = false;
-                }
-                continue;
-            }
-            if (c == '/' && n == '/') {
-                inLine = true;
-                i++;
-            } else if (c == '/' && n == '*') {
-                inBlock = true;
-                i++;
-            } else if (c == '"') {
-                inStr = true;
-            } else if (c == '\'') {
-                inChar = true;
-            } else if (c == '{') {
-                depth++;
-            } else if (c == '}') {
-                depth--;
-                if (depth == 0) {
-                    return src.substring(open, i + 1);
-                }
-            }
-        }
-        throw new IllegalStateException("方法未闭合: " + sig);
+        return braceBlock(src, src.indexOf('{', decl), "方法未闭合: " + sig);
     }
 
     private static String defaultsBlock(String src) {
         int decl = src.indexOf("private Map<String, String> defaults() {");
         assertThat(decl).as("ConfigService 里找不到 defaults()").isGreaterThanOrEqualTo(0);
-        int open = src.indexOf('{', decl);
+        return braceBlock(src, src.indexOf('{', decl), "defaults() 没有闭合");
+    }
+
+    /** 从 open 处的 { 开始截取到匹配的 }（跳过字符串、字符字面量与注释）。 */
+    private static String braceBlock(String src, int open, String unclosedMessage) {
         int depth = 0;
-        boolean inStr = false, inChar = false, inLine = false, inBlock = false;
-        for (int i = open; i < src.length(); i++) {
+        int i = open;
+        while (i < src.length()) {
             char c = src.charAt(i);
             char n = i + 1 < src.length() ? src.charAt(i + 1) : '\0';
-            if (inLine) {
-                if (c == '\n') {
-                    inLine = false;
-                }
-                continue;
-            }
-            if (inBlock) {
-                if (c == '*' && n == '/') {
-                    inBlock = false;
-                    i++;
-                }
-                continue;
-            }
-            if (inStr) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '"') {
-                    inStr = false;
-                }
-                continue;
-            }
-            if (inChar) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '\'') {
-                    inChar = false;
-                }
-                continue;
-            }
             if (c == '/' && n == '/') {
-                inLine = true;
-                i++;
+                i = skipLineComment(src, i + 2);
             } else if (c == '/' && n == '*') {
-                inBlock = true;
-                i++;
-            } else if (c == '"') {
-                inStr = true;
-            } else if (c == '\'') {
-                inChar = true;
+                i = skipBlockComment(src, i + 2);
+            } else if (c == '"' || c == '\'') {
+                i = skipQuoted(src, i + 1, c);
             } else if (c == '{') {
                 depth++;
+                i++;
             } else if (c == '}') {
                 depth--;
                 if (depth == 0) {
                     return src.substring(open, i + 1);
                 }
+                i++;
+            } else {
+                i++;
             }
         }
-        throw new IllegalStateException("defaults() 没有闭合");
+        throw new IllegalStateException(unclosedMessage);
+    }
+
+    private static int skipLineComment(String src, int from) {
+        int i = from;
+        while (i < src.length()) {
+            if (src.charAt(i) == '\n') {
+                return i + 1;
+            }
+            i++;
+        }
+        return i;
+    }
+
+    private static int skipBlockComment(String src, int from) {
+        int i = from;
+        while (i + 1 < src.length()) {
+            if (src.charAt(i) == '*' && src.charAt(i + 1) == '/') {
+                return i + 2;
+            }
+            i++;
+        }
+        return src.length();
+    }
+
+    private static int skipQuoted(String src, int from, char quote) {
+        int i = from;
+        while (i < src.length()) {
+            char c = src.charAt(i);
+            if (c == '\\') {
+                i += 2;
+            } else if (c == quote) {
+                return i + 1;
+            } else {
+                i++;
+            }
+        }
+        return i;
     }
 }

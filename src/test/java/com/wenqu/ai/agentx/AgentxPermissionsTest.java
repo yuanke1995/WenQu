@@ -1,14 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.PermissionPreset;
 import io.agentscope.core.permission.PermissionBehavior;
 import io.agentscope.core.permission.PermissionContextState;
 import io.agentscope.core.permission.PermissionMode;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** 问渠档位 → 框架 PermissionContextState 的契约：模式与按名 deny 不各自漂移。 */
 class AgentxPermissionsTest {
@@ -22,13 +21,15 @@ class AgentxPermissionsTest {
     void modes() {
         assertThat(AgentxPermissions.modeOf(policy(PermissionPreset.RESEARCH, null))).isEqualTo(PermissionMode.EXPLORE);
         assertThat(AgentxPermissions.modeOf(policy(PermissionPreset.STANDARD, null))).isEqualTo(PermissionMode.DEFAULT);
-        assertThat(AgentxPermissions.modeOf(policy(PermissionPreset.AUTONOMOUS, null))).isEqualTo(PermissionMode.DONT_ASK);
+        assertThat(AgentxPermissions.modeOf(policy(PermissionPreset.AUTONOMOUS, null)))
+                .isEqualTo(PermissionMode.DONT_ASK);
     }
 
     @Test
     @DisplayName("toolDeny 落成框架 DENY 规则，不在执行侧另抄名单")
     void denyRules() {
-        PermissionContextState ctx = AgentxPermissions.contextOf(policy(PermissionPreset.STANDARD, "grep_files,wen_qugithub_search"));
+        PermissionContextState ctx = AgentxPermissions.contextOf(
+                policy(PermissionPreset.STANDARD, "grep_files,wen_qugithub_search"));
         assertThat(ctx.getDenyRules()).containsKeys("grep_files", "wen_qugithub_search");
         assertThat(ctx.getDenyRules().get("grep_files"))
                 .allSatisfy(rule -> assertThat(rule.behavior()).isEqualTo(PermissionBehavior.DENY));

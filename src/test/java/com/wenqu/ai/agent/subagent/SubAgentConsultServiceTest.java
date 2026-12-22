@@ -1,10 +1,10 @@
 package com.wenqu.ai.agent.subagent;
 
-import com.wenqu.ai.agent.subagent.SubAgentConsultService.ConsultReq;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.agents.AgentService;
-import com.wenqu.ai.service.config.ConfigService;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -14,13 +14,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -35,6 +28,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.agent.subagent.SubAgentConsultService.ConsultReq;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * agent-as-tool 核心服务的单元测试：SubAgentConsultService。
@@ -105,7 +103,8 @@ class SubAgentConsultServiceTest {
         @Test
         @DisplayName("question 为空 → 返回错误文本")
         void emptyQuestion() {
-            String r = service.consult(new ConsultReq(newLedger(), ctx(), mock(BranchRunner.class), null, "agent-zhibao", "  "));
+            String r = service.consult(new ConsultReq(newLedger(), ctx(), mock(BranchRunner.class), null,
+                    "agent-zhibao", "  "));
             assertTrue(r.contains("question 不能为空"), "实际: " + r);
         }
 

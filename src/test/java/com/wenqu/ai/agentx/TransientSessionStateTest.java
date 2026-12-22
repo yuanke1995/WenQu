@@ -1,15 +1,13 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.util.RedisUtil;
-import org.junit.jupiter.api.Test;
-
 import java.time.Duration;
 import java.util.List;
-
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.util.RedisUtil;
 
 class TransientSessionStateTest {
 

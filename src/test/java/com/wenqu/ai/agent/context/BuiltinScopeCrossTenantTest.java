@@ -1,19 +1,17 @@
 package com.wenqu.ai.agent.context;
 
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
-import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
-import com.wenqu.ai.util.TenantContext;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.util.TenantContext;
 
 /**
  * 内置「问渠」的文档级范围必须包含官方手册库的文档（tenant_id=default）。

@@ -2,7 +2,6 @@ package com.wenqu.ai.agentx.turn;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 遗留轮归档守卫：只归档「不会再动」的上一轮。 */

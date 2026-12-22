@@ -1,16 +1,14 @@
 package com.wenqu.ai.service.websearch;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.retrieval.WebPageFetcher;
-import org.junit.jupiter.api.Test;
-
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.service.retrieval.WebPageFetcher;
 
 /**
  * webFetch 的契约：同族同闸同配额、正文进不可信信封、注册引用、失败直说。

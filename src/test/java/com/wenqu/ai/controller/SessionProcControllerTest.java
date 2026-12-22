@@ -1,23 +1,13 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.service.session.SessionProcService;
-import com.wenqu.ai.vo.session.SessionProcKillVo;
-import com.wenqu.ai.vo.session.SessionProcListVo;
-import com.wenqu.ai.vo.session.SessionProcLiveVo;
-import com.wenqu.ai.vo.session.SessionProcSideVo;
-import com.wenqu.ai.vo.session.SessionProcSidesVo;
-import com.wenqu.ai.service.sessionprocapi.SessionProcWebService;
-import com.wenqu.ai.util.RequestUser;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.util.List;
-import java.util.Map;
-
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -26,6 +16,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.wenqu.ai.service.session.SessionProcService;
+import com.wenqu.ai.vo.session.SessionProcKillVo;
+import com.wenqu.ai.vo.session.SessionProcListVo;
+import com.wenqu.ai.vo.session.SessionProcLiveVo;
+import com.wenqu.ai.vo.session.SessionProcSideVo;
+import com.wenqu.ai.vo.session.SessionProcSidesVo;
+import com.wenqu.ai.service.sessionprocapi.SessionProcWebService;
+import com.wenqu.ai.util.RequestUser;
 
 /**
  * 路由与载荷：清单/计数/停止三个口子的映射、缺参与 400 的口径。
@@ -39,7 +37,8 @@ class SessionProcControllerTest {
     @BeforeEach
     void setUp() {
         procService = mock(SessionProcService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new SessionProcController(new SessionProcWebService(procService))).build();
+        mvc = MockMvcBuilders.standaloneSetup(
+                new SessionProcController(new SessionProcWebService(procService))).build();
         RequestUser.set("u1", null, "user");
     }
 

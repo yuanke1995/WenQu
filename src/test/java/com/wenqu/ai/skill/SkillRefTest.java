@@ -1,11 +1,10 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.common.BizException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.wenqu.ai.common.BizException;
 
 /** 技能引用解析：规范格式、历史格式、非法输入。 */
 class SkillRefTest {

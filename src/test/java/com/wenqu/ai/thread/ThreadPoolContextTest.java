@@ -1,16 +1,14 @@
 package com.wenqu.ai.thread;
 
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.util.TenantContext;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.util.TenantContext;
 
 class ThreadPoolContextTest {
 

@@ -1,13 +1,11 @@
 package com.wenqu.ai.agentx.turn;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -33,9 +31,12 @@ class TurnInteractionCoordinatorTest {
     @Test
     @DisplayName("形态判定：计划/审批/提问/混合/未知")
     void classifiesCards() {
-        assertThat(TurnInteractionCoordinator.kindOf(List.of(planData()))).isEqualTo(TurnInteractionCoordinator.PendingKind.PLAN);
-        assertThat(TurnInteractionCoordinator.kindOf(List.of(approvalData()))).isEqualTo(TurnInteractionCoordinator.PendingKind.APPROVAL);
-        assertThat(TurnInteractionCoordinator.kindOf(List.of(askData()))).isEqualTo(TurnInteractionCoordinator.PendingKind.ASK);
+        assertThat(TurnInteractionCoordinator.kindOf(List.of(planData())))
+                .isEqualTo(TurnInteractionCoordinator.PendingKind.PLAN);
+        assertThat(TurnInteractionCoordinator.kindOf(List.of(approvalData())))
+                .isEqualTo(TurnInteractionCoordinator.PendingKind.APPROVAL);
+        assertThat(TurnInteractionCoordinator.kindOf(List.of(askData())))
+                .isEqualTo(TurnInteractionCoordinator.PendingKind.ASK);
         assertThat(TurnInteractionCoordinator.kindOf(List.of(approvalData(), askData())))
                 .isEqualTo(TurnInteractionCoordinator.PendingKind.ASK);
         assertThat(TurnInteractionCoordinator.kindOf(List.of(Map.of())))
@@ -58,7 +59,8 @@ class TurnInteractionCoordinatorTest {
     void approvalTimeoutStops() {
         c.tick(List.of(approvalData()), null, null);
         now.set(APPROVAL_MS + 1);
-        assertThat(c.tick(List.of(approvalData()), null, null)).isEqualTo(TurnInteractionCoordinator.Decision.STOP_TIMEOUT);
+        assertThat(c.tick(List.of(approvalData()), null, null))
+                .isEqualTo(TurnInteractionCoordinator.Decision.STOP_TIMEOUT);
     }
 
     @Test
@@ -67,7 +69,8 @@ class TurnInteractionCoordinatorTest {
         c.tick(List.of(askData()), this::begin, this::end);
         now.set(ASK_MS + 1);
 
-        assertThat(c.tick(List.of(askData()), this::begin, this::end)).isEqualTo(TurnInteractionCoordinator.Decision.ASK_TIMEOUT);
+        assertThat(c.tick(List.of(askData()), this::begin, this::end))
+                .isEqualTo(TurnInteractionCoordinator.Decision.ASK_TIMEOUT);
         assertThat(c.waitingOnHuman()).isTrue();
 
         c.askTimeoutAccepted(this::end);

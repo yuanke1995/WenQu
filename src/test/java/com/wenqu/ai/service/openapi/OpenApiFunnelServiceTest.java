@@ -1,18 +1,13 @@
 package com.wenqu.ai.service.openapi;
 
-import com.wenqu.ai.mapper.OpenApiCallStatMapper;
-import com.wenqu.ai.service.auth.ApiKeyService;
-import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +18,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.mapper.OpenApiCallStatMapper;
+import com.wenqu.ai.service.auth.ApiKeyService;
+import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
 
 /**
  * 接入漏斗口径：签发 / 首调 / 7 日留存 / 成功率。
@@ -123,7 +121,8 @@ class OpenApiFunnelServiceTest {
     void zeroFillsDailySeries() {
         when(apiKeyService.listForInsights()).thenReturn(new ArrayList<>(List.of(key("k1", 40))));
         when(mapper.daily(anyList(), any())).thenReturn(List.of(row("d", LocalDate.now(), "calls", 2L, "ok", 1L)));
-        when(mapper.statuses(anyList(), any())).thenReturn(List.of(row("s", 200, "calls", 1L), row("s", 403, "calls", 1L)));
+        when(mapper.statuses(anyList(), any())).thenReturn(List.of(
+                row("s", 200, "calls", 1L), row("s", 403, "calls", 1L)));
         when(mapper.reasons(anyList(), any(), anyBoolean())).thenReturn(List.of());
         when(mapper.endpoints(anyList(), any())).thenReturn(List.of());
         when(mapper.keyDaily(anyList(), any())).thenReturn(List.of());

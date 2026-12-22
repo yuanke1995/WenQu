@@ -1,5 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.PermissionPreset;
 import io.agentscope.core.message.ToolResultBlock;
@@ -8,14 +13,7 @@ import io.agentscope.core.permission.PermissionContextState;
 import io.agentscope.core.permission.PermissionMode;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
-
-import java.util.List;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** 原生工具护栏：污点后破坏性命令/越界写必须 ask；未标脏时不能把每把工具都变成卡。 */
 class AgentxNativeToolGuardTest {

@@ -1,14 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import io.agentscope.core.permission.PermissionBehavior;
 import io.agentscope.core.permission.PermissionContextState;
 import io.agentscope.core.permission.PermissionMode;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** 提问工具不走「执行前确认」：默认 passthrough 会被权限引擎判成确认，提问就变成一张恢复不了的审批卡。 */
 class AskUserToolPermissionTest {

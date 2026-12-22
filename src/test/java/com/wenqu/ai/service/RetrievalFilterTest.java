@@ -16,15 +16,18 @@ import com.wenqu.ai.service.retrieval.RetrievalFilter;
  */
 class RetrievalFilterTest {
 
-    private static AiDocument doc(String id, String kbId, String tags, String fileType, String by,
-                                  LocalDateTime updateTime) {
+    private record DocSpec(String id, String kbId, String tags, String fileType,
+                           String createdBy, LocalDateTime updateTime) {
+    }
+
+    private static AiDocument doc(DocSpec spec) {
         AiDocument d = new AiDocument();
-        d.setId(id);
-        d.setKbId(kbId);
-        d.setTags(tags);
-        d.setFileType(fileType);
-        d.setCreatedBy(by);
-        d.setUpdateTime(updateTime);
+        d.setId(spec.id());
+        d.setKbId(spec.kbId());
+        d.setTags(spec.tags());
+        d.setFileType(spec.fileType());
+        d.setCreatedBy(spec.createdBy());
+        d.setUpdateTime(spec.updateTime());
         return d;
     }
 
@@ -33,7 +36,8 @@ class RetrievalFilterTest {
     void noneAcceptsEverything() {
         assertThat(RetrievalFilter.NONE.isEmpty()).isTrue();
         assertThat(RetrievalFilter.NONE.accepts(null, null)).isTrue();
-        assertThat(RetrievalFilter.NONE.accepts(doc("d1", "kb", "合同", "pdf", "u", LocalDateTime.now()))).isTrue();
+        assertThat(RetrievalFilter.NONE.accepts(
+                doc(new DocSpec("d1", "kb", "合同", "pdf", "u", LocalDateTime.now())))).isTrue();
     }
 
     @Test
@@ -41,7 +45,7 @@ class RetrievalFilterTest {
     void emptySetsFailClosed() {
         RetrievalFilter f = new RetrievalFilter(Set.of(), Set.of(), null, null, null, null, null);
         assertThat(f.isEmpty()).isFalse();
-        assertThat(f.accepts(doc("d1", "kb", null, "pdf", "u", LocalDateTime.now()))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d1", "kb", null, "pdf", "u", LocalDateTime.now())))).isFalse();
         assertThat(f.requiresDocument()).isTrue();
     }
 
@@ -51,11 +55,11 @@ class RetrievalFilterTest {
         LocalDateTime now = LocalDateTime.now();
         RetrievalFilter f = new RetrievalFilter(null, null, Set.of("合同"), null, null, null, null);
         // 存量数据常见「部门A, 合同」：空格不能导致漏命中
-        assertThat(f.accepts(doc("d1", "kb", "部门A, 合同", "pdf", "u", now))).isTrue();
-        assertThat(f.accepts(doc("d2", "kb", "部门A，合同", "pdf", "u", now))).isTrue();
+        assertThat(f.accepts(doc(new DocSpec("d1", "kb", "部门A, 合同", "pdf", "u", now)))).isTrue();
+        assertThat(f.accepts(doc(new DocSpec("d2", "kb", "部门A，合同", "pdf", "u", now)))).isTrue();
         // 子串不算标签命中
-        assertThat(f.accepts(doc("d3", "kb", "劳动合同", "pdf", "u", now))).isFalse();
-        assertThat(f.accepts(doc("d4", "kb", null, "pdf", "u", now))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d3", "kb", "劳动合同", "pdf", "u", now)))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d4", "kb", null, "pdf", "u", now)))).isFalse();
     }
 
     @Test
@@ -63,9 +67,9 @@ class RetrievalFilterTest {
     void fileTypes() {
         LocalDateTime now = LocalDateTime.now();
         RetrievalFilter f = new RetrievalFilter(null, null, null, Set.of("pdf", "DOCX"), null, null, null);
-        assertThat(f.accepts(doc("d1", "kb", null, "PDF", "u", now))).isTrue();
-        assertThat(f.accepts(doc("d2", "kb", null, "docx", "u", now))).isTrue();
-        assertThat(f.accepts(doc("d3", "kb", null, "xlsx", "u", now))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d1", "kb", null, "PDF", "u", now)))).isTrue();
+        assertThat(f.accepts(doc(new DocSpec("d2", "kb", null, "docx", "u", now)))).isTrue();
+        assertThat(f.accepts(doc(new DocSpec("d3", "kb", null, "xlsx", "u", now)))).isFalse();
     }
 
     @Test
@@ -74,9 +78,9 @@ class RetrievalFilterTest {
         LocalDateTime after = LocalDateTime.of(2026, 1, 1, 0, 0);
         LocalDateTime before = LocalDateTime.of(2026, 2, 1, 0, 0);
         RetrievalFilter f = new RetrievalFilter(null, null, null, null, after, before, null);
-        assertThat(f.accepts(doc("d1", "kb", null, "pdf", "u", after))).isTrue();
-        assertThat(f.accepts(doc("d2", "kb", null, "pdf", "u", before))).isFalse();
-        assertThat(f.accepts(doc("d3", "kb", null, "pdf", "u", after.minusSeconds(1)))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d1", "kb", null, "pdf", "u", after)))).isTrue();
+        assertThat(f.accepts(doc(new DocSpec("d2", "kb", null, "pdf", "u", before)))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d3", "kb", null, "pdf", "u", after.minusSeconds(1))))).isFalse();
     }
 
     @Test
@@ -84,9 +88,9 @@ class RetrievalFilterTest {
     void scopeAndManualBlocks() {
         LocalDateTime now = LocalDateTime.now();
         RetrievalFilter f = new RetrievalFilter(Set.of("kb1"), Set.of("d1"), null, null, null, null, null);
-        assertThat(f.accepts(doc("d1", "kb1", null, "pdf", "u", now))).isTrue();
-        assertThat(f.accepts(doc("d2", "kb1", null, "pdf", "u", now))).isFalse();
-        assertThat(f.accepts(doc("d1", "kb2", null, "pdf", "u", now))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d1", "kb1", null, "pdf", "u", now)))).isTrue();
+        assertThat(f.accepts(doc(new DocSpec("d2", "kb1", null, "pdf", "u", now)))).isFalse();
+        assertThat(f.accepts(doc(new DocSpec("d1", "kb2", null, "pdf", "u", now)))).isFalse();
         assertThat(f.accepts(null, null)).isFalse();
     }
 

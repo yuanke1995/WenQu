@@ -1,23 +1,21 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.model.Chunk;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.model.Chunk;
 
 class ExcelParserTest {
 

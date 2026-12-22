@@ -79,19 +79,18 @@ class MarketPublishLocalTest {
             RoleService roleService = mock(RoleService.class);
             when(roleService.isAdminAny(anyList())).thenReturn(true);
 
-            MarketService service = newMarketService(payloadDir, itemMapper, versionMapper, template,
-                    roleService, new DataSourceTransactionManager(ds));
+            MarketService service = newMarketService(payloadDir, itemMapper, versionMapper, ds, roleService);
 
             MarketItemVo ok = tx.execute(s -> service.publishMcp("admin", body("原子测试目录")));
             assertThat(ok.name()).isEqualTo("原子测试目录");
-            assertThat(count(dbUrl, "select count(*) from c_ai_market_item where item_type='mcp' and item_key='原子测试目录'"))
+            assertThat(count(dbUrl,
+                    "select count(*) from c_ai_market_item where item_type='mcp' and item_key='原子测试目录'"))
                     .isEqualTo(1);
             assertThat(count(dbUrl, "select count(*) from c_ai_market_version")).isEqualTo(1);
 
             MarketVersionMapper failing = spy(versionMapper);
             doThrow(new RuntimeException("版本行写失败")).when(failing).insert(any(com.wenqu.ai.model.MarketVersion.class));
-            MarketService broken = newMarketService(payloadDir, itemMapper, failing, template,
-                    roleService, new DataSourceTransactionManager(ds));
+            MarketService broken = newMarketService(payloadDir, itemMapper, failing, ds, roleService);
             assertThatThrownBy(() -> tx.execute(s -> broken.publishMcp("admin", body("回滚测试目录"))))
                     .hasMessageContaining("版本行写失败");
             assertThat(count(dbUrl, "select count(*) from c_ai_market_item where item_key='回滚测试目录'"))
@@ -108,9 +107,10 @@ class MarketPublishLocalTest {
     }
 
     private static MarketService newMarketService(Path payloadDir, MarketItemMapper itemMapper,
-                                                  MarketVersionMapper versionMapper, SqlSessionTemplate template,
-                                                  RoleService roleService,
-                                                  DataSourceTransactionManager txManager) {
+                                                  MarketVersionMapper versionMapper, DriverManagerDataSource ds,
+                                                  RoleService roleService) throws Exception {
+        SqlSessionTemplate template = new SqlSessionTemplate(sqlSessionFactory(ds));
+        DataSourceTransactionManager txManager = new DataSourceTransactionManager(ds);
         return new MarketService(itemMapper,
                 template.getMapper(MarketInstallMapper.class), versionMapper,
                 template.getMapper(MarketInstallLogMapper.class),

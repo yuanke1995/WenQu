@@ -1,28 +1,26 @@
 package com.wenqu.ai.agent.hitl;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.wenqu.ai.mapper.ToolApprovalMapper;
-import com.wenqu.ai.model.ToolApproval;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.vo.hitl.HitlAskCardVo;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
-
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.mapper.ToolApprovalMapper;
+import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 
 /**
  * 提问卡超时＝pending（DSH 口径）：前台等待结束后那一行落 LATE 而不是终态，

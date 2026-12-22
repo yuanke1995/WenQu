@@ -1,17 +1,5 @@
 package com.wenqu.ai.startup;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import com.wenqu.ai.mapper.ApiEndpointMapper;
-import com.wenqu.ai.mapper.MenuApiMapper;
-import com.wenqu.ai.mapper.PermissionCatalogMapper;
-import com.wenqu.ai.model.ApiEndpoint;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
-import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -19,9 +7,19 @@ import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.mapper.ApiEndpointMapper;
+import com.wenqu.ai.mapper.MenuApiMapper;
+import com.wenqu.ai.mapper.PermissionCatalogMapper;
+import com.wenqu.ai.model.ApiEndpoint;
 
 /**
  * 启动扫描器批量写入 SQL 的本地 MySQL 集成测试：幂等冲突、只绑真实接口、授权点中文名回填口径。

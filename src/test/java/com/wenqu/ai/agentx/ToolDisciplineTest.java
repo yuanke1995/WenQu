@@ -1,9 +1,7 @@
 package com.wenqu.ai.agentx;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.Set;
-
+import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**

@@ -1,17 +1,12 @@
 package com.wenqu.ai.ssh;
 
-import com.wenqu.ai.executor.ExecutorRegistry;
-import com.wenqu.ai.executor.ExecutorService;
-import com.wenqu.ai.util.RequestUser;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.tool.annotation.Tool;
-
-import java.util.List;
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -20,6 +15,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.executor.ExecutorRegistry;
+import com.wenqu.ai.executor.ExecutorService;
+import com.wenqu.ai.util.RequestUser;
 
 class SshChatToolTest {
 

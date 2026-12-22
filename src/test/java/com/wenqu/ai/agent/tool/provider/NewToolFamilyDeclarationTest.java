@@ -1,20 +1,18 @@
 package com.wenqu.ai.agent.tool.provider;
 
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.support.ToolCallbacks;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.service.agents.ComputerUseTools;
 import com.wenqu.ai.service.knowledge.ConversationSearchTools;
 import com.wenqu.ai.service.mcp.McpResourceTools;
 import com.wenqu.ai.service.document.OfficeTools;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.ai.support.ToolCallbacks;
-
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 新增工具族的「声明名 = @Tool 名」核对：ToolRegistry 启动期会做同一件事，

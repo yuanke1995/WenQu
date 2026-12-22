@@ -1,11 +1,6 @@
 package com.wenqu.ai.agent.context;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
-import com.wenqu.ai.util.RequestUser;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,6 +9,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.util.RequestUser;
 
 /**
  * 内置「问渠」默认库解析失败的 fail-closed 回归：

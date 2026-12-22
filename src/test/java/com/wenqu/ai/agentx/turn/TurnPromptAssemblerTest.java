@@ -1,16 +1,14 @@
 package com.wenqu.ai.agentx.turn;
 
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.service.user.UserImageService;
 import io.agentscope.core.message.ImageBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.TextBlock;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** 提示词装配的纯部分：引用标注 JSON 与多模态消息形态。 */
 class TurnPromptAssemblerTest {
