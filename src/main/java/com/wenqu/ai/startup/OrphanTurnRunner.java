@@ -1,6 +1,7 @@
 package com.wenqu.ai.startup;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -52,6 +53,8 @@ import lombok.extern.slf4j.Slf4j;
 public class OrphanTurnRunner {
     /** 单轮最多接这么多条（按最晚的问题排），剩下的下一轮再看。 */
     private static final int BATCH = 20;
+    /** 对外展示的扫描时刻（巡检详情里给人看，不用 ISO 的 T 与纳秒）。 */
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final MessageMapper messageMapper;
     private final ToolApprovalMapper approvalMapper;
@@ -104,7 +107,7 @@ public class OrphanTurnRunner {
             log.warn("[RECOVER] 孤儿轮扫描失败（下一轮再试）: {}", e.toString());
             return 0;
         }
-        lastSweepAt = LocalDateTime.now().toString();
+        lastSweepAt = LocalDateTime.now().format(TIME_FMT);
         lastFound = orphans.size();
         if (orphans.isEmpty()) {
             lastTaken = 0;
