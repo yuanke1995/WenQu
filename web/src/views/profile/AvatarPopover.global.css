@@ -1,0 +1,39 @@
+/* 头像浮层：a-popover 内容 teleport 到 body，scoped 样式不生效，故走全局样式块。
+   由 ProfilePage.vue 非 scoped 引入；类名统一 av-pop- 前缀避免与站内其他浮层串样式。 */
+.avatar-popover .ant-popover-inner { border-radius: 12px; }
+.avatar-popover .ant-popover-inner-content { padding: 0; }
+.av-pop { width: 360px; padding: 14px; }
+.av-pop-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.av-pop-title { font-size: 13px; font-weight: 600; color: var(--app-text); }
+.av-pop-close {
+  border: 0; background: none; padding: 0 2px; line-height: 1;
+  font-size: 17px; color: var(--app-text3); cursor: pointer;
+}
+.av-pop-close:hover { color: var(--app-text); }
+.av-pop-ops { display: flex; gap: 8px; }
+.av-pop-op {
+  flex: 1; min-width: 0; height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--app-border-strong); border-radius: 7px; background: var(--app-panel);
+  color: var(--app-text2); font-size: 12px; cursor: pointer; transition: background .15s, color .15s;
+}
+.av-pop-op:hover:not(:disabled) { background: var(--app-panel-2); color: var(--app-text); }
+.av-pop-op:disabled { cursor: not-allowed; opacity: .5; }
+.av-pop-letter {
+  width: 18px; height: 18px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--app-accent-weak); color: var(--app-accent);
+  font-size: 10px; font-weight: 600;
+}
+.av-pop-sep { height: 1px; background: var(--app-border); margin: 13px 0 11px; }
+.av-pop-hint { margin: 0 0 8px; font-size: 11px; color: var(--app-text3); }
+.av-pop-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+.av-pop-emoji {
+  height: 32px; min-width: 0; padding: 0; border: 1px solid transparent; border-radius: 7px;
+  background: var(--app-panel-2); color: inherit; font-size: 17px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background .15s, box-shadow .15s, transform .12s;
+}
+.av-pop-emoji:hover:not(:disabled) { background: var(--app-accent-weak); transform: scale(1.06); }
+.av-pop-emoji:active:not(:disabled) { transform: scale(.92); }
+.av-pop-emoji.on { border-color: var(--app-accent); background: var(--app-accent-weak); box-shadow: inset 0 0 0 1px var(--app-accent); }
+.av-pop-emoji:disabled { cursor: not-allowed; opacity: .5; }
+.av-pop-emoji.on:disabled { opacity: 1; }

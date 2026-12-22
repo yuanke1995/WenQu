@@ -138,3 +138,5 @@ provide('pfPageCtx', pageCtx)
 </script>
 
 <style scoped src="./profile/ProfilePage.css"></style>
+<!-- 头像浮层 teleport 到 body，scoped 样式不生效，走单独的非 scoped 样式块 -->
+<style src="./profile/AvatarPopover.global.css"></style>

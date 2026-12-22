@@ -50,6 +50,7 @@ export function useProfileIdentity({ router }) {
   const avatarPreview = ref('')
   const avatarSaving = ref(false)
   const avatarFileEl = ref(/** @type {any} */ (null))
+  const avatarPopOpen = ref(false) // 头像浮层：点头像弹出，点选/关闭后收起
   const avatarIsImage = computed(() => (avatarPreview.value || '').trim().startsWith('/'))
   const avatarStateText = computed(() => {
     const a = (avatarPreview.value || '').trim()
@@ -62,15 +63,19 @@ export function useProfileIdentity({ router }) {
 
   // 头像操作只动 avatar 列：昵称传「已保存值」而非输入框草稿，避免换头像时把未保存的昵称一起提交
   const savedNickname = () => originalNickname.value || nickForm.value.username
-  const pickAvatar = () => { if (!avatarSaving.value) avatarFileEl.value?.click() }
+  // 上传图片是浮层里的一项：关掉浮层再打开文件框（头像按钮本身由 a-popover 的 click 触发弹层）
+  const pickAvatar = () => { if (!avatarSaving.value) avatarPopOpen.value = false; avatarFileEl.value?.click() }
 
   async function pickEmoji(e) {
-    if (avatarSaving.value || avatarPreview.value === e) return
+    if (avatarSaving.value) return
+    if (avatarPreview.value === e) { avatarPopOpen.value = false; return }
     avatarSaving.value = true
     try {
       const r = await updateMyProfile(savedNickname(), e)
-      if (r && r.success !== false) { avatarPreview.value = e; await ensureAuth(true); message.success('头像已更新') }
-      else message.error(r?.msg || '保存失败')
+      if (r && r.success !== false) {
+        avatarPreview.value = e; avatarPopOpen.value = false
+        await ensureAuth(true); message.success('头像已更新')
+      } else message.error(r?.msg || '保存失败')
     } catch (err) { message.error(err.message || '保存失败') }
     finally { avatarSaving.value = false }
   }
@@ -92,8 +97,10 @@ export function useProfileIdentity({ router }) {
     try {
       const r = await uploadAvatarApi(file)
       const url = r && r.data && r.data.url
-      if (url) { avatarPreview.value = url; await ensureAuth(true); message.success('头像已上传') }
-      else message.error('上传失败')
+      if (url) {
+        avatarPreview.value = url; avatarPopOpen.value = false
+        await ensureAuth(true); message.success('头像已上传')
+      } else message.error('上传失败')
     } catch (err) { message.error(err.message || '上传失败') }
     finally { avatarSaving.value = false }
   }
@@ -106,6 +113,7 @@ export function useProfileIdentity({ router }) {
       const r = await updateMyProfile(savedNickname(), '')
       if (r && r.success !== false) {
         avatarPreview.value = ''
+        avatarPopOpen.value = false
         await ensureAuth(true)
         message.success(wasImage ? '已清除上传图片' : '已恢复昵称首字')
       } else message.error(r?.msg || '操作失败')
@@ -149,7 +157,7 @@ export function useProfileIdentity({ router }) {
   return {
     AVATAR_EMOJIS,
     nickSaving, nickForm, originalNickname, authAccount, nickDirty, saveNickname,
-    avatarPreview, avatarSaving, avatarFileEl, avatarIsImage, avatarStateText, emojiHint,
+    avatarPreview, avatarSaving, avatarFileEl, avatarPopOpen, avatarIsImage, avatarStateText, emojiHint,
     pickAvatar, pickEmoji, onAvatarFile, clearAvatar,
     pwdSaving, pwdError, pwdForm, submitPwd, seedIdentity
   }

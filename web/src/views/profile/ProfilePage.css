@@ -123,14 +123,12 @@
 .pf-row { display: flex; align-items: center; gap: 10px; }
 /* 即时保存的进行中提示：选择器在 PUT 期间只是变灰，不写一句看不出「在等什么」 */
 .pf-saving-tip { margin: 0; white-space: nowrap; }
-/* 昵称输入框：PC 定宽 280（与保存按钮并排）；窄屏改全宽（见下方 768 块） */
-.pf-nick-input { width: 280px; }
 /* 表单最大宽度：PC 上限避免长行难读；窄屏取消（见下方 768 块） */
 .pf-form { max-width: 360px; }
 .pf-err { color: var(--app-danger); font-size: 12px; margin: 0 0 8px; }
 
-/* 头像区：左预览（可直接点击换图）+ 右侧身份、按钮与说明 */
-.pf-identity { display: flex; align-items: flex-start; gap: 18px; padding-bottom: 18px; }
+/* 头像区：左头像（点头像弹浮层）+ 右侧昵称就地编辑、状态与账号副信息 */
+.pf-identity { display: flex; align-items: flex-start; gap: 18px; padding-bottom: 4px; }
 .pf-avatar-btn {
   position: relative; flex: none; padding: 0; border: none; border-radius: 50%;
   background: transparent; cursor: pointer; line-height: 0;
@@ -145,37 +143,19 @@
 }
 .pf-avatar-btn:hover .pf-avatar-mask,
 .pf-avatar-btn:focus-visible .pf-avatar-mask { opacity: 1; }
-.pf-identity-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
-.pf-identity-name {
-  font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--app-text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
+.pf-identity-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 2px; }
+/* 昵称就地编辑：输入框 + 保存按钮同行，占位即昵称本身 */
+.pf-nick-line { display: flex; align-items: center; gap: 8px; }
+.pf-nick-inline { max-width: 320px; }
 .pf-identity-state { font-size: 12px; color: var(--app-text3); }
+.pf-identity-account { font-size: 11px; color: var(--app-text3); }
 .pf-identity-main .pf-sub-hint { margin: 0; }
-.pf-op-row { display: flex; align-items: center; gap: 8px; }
-/* ghost 按钮 disabled 时全局样式不降透明度，这里补上，避免「恢复昵称首字」看着仍可点 */
-.pf-identity-main .app-btn.ghost:disabled { opacity: .45; color: var(--app-text3); }
 
-/* 分区：图标 / 昵称 / 账号信息各自成块，用分隔线分层级 */
+/* 分区：其它面板沿用，用分隔线分层级 */
 .pf-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--app-border); }
 .pf-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .pf-section-head .pf-sub-hint { margin: 2px 0 0; }
 .pf-label { font-size: 12px; font-weight: 500; color: var(--app-text); }
-.pf-count { flex: none; font-size: 11px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
-.pf-meta-right { flex: none; display: inline-flex; align-items: center; gap: 8px; }
-.pf-dirty {
-  font-size: 11px; line-height: 1; color: var(--app-warn-text); background: var(--app-warn-weak);
-  border: 1px solid var(--app-warn-border); border-radius: 4px; padding: 3px 6px;
-}
-.pf-account-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pf-account-value {
-  min-width: 0; max-width: 100%;
-  font-family: var(--app-font-mono, ui-monospace, monospace); font-size: 12px;
-  color: var(--app-text2); background: var(--app-panel-2);
-  border: 1px solid var(--app-border); border-radius: 4px; padding: 2px 7px;
-  overflow-wrap: anywhere;
-}
-.pf-account-row .pf-sub-hint { margin: 0; }
 
 /* 分区间距（通知面板沿用旧类名） */
 .pf-field { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--app-border); }
@@ -258,19 +238,6 @@
 .pf-pref-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .pf-autosave { flex: none; font-size: 11px; color: var(--app-text3); white-space: nowrap; }
 
-/* 图标集：10 列定宽网格（30 个正好三行、不留残行）；去掉逐格边框与白底，只靠 hover / 选中环表达状态 */
-.pf-emoji-pick { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
-.pf-emoji-opt {
-  aspect-ratio: 1 / 1; min-width: 0; padding: 0; font-size: 20px; line-height: 1;
-  border: none; border-radius: 9px; background: transparent; cursor: pointer; color: inherit;
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: background .15s, box-shadow .15s, transform .12s;
-}
-.pf-emoji-opt:hover { background: var(--app-accent-weak); }
-.pf-emoji-opt:active { transform: scale(.92); }
-.pf-emoji-opt.on { background: var(--app-accent-weak); box-shadow: inset 0 0 0 1.5px var(--app-accent); }
-.pf-emoji-opt:disabled { cursor: not-allowed; opacity: .5; }
-.pf-emoji-opt.on:disabled { opacity: 1; }
 /* 长期记忆：卡片比其他面板略宽（长句记忆要完整换行展示，640 略挤） */
 .mem-card { max-width: 720px; }
 /* 标题旁条数胶囊 */
@@ -427,24 +394,20 @@
   /* 高级配置的单行点路径在窄屏两列会截断，回落单列 */
   .pf-fld-grid { grid-template-columns: 1fr; }
 
-  /* 表单行换行：昵称输入 + 保存按钮并排会挤压（保存两字被压成竖排） */
+  /* 表单行换行 */
   .pf-row { flex-wrap: wrap; }
-  .pf-nick-input { width: 100%; }
   .pf-form { max-width: none; }
 
-  /* 头像区纵向居中：84px 头像 + 按钮行 + 说明横向放不下（「恢复昵称首字」会被挤出视口） */
+  /* 头像区纵向居中：84px 头像 + 昵称就地编辑，窄屏横向放不下 */
   .pf-identity { flex-direction: column; align-items: center; gap: 12px; }
   .pf-identity-main { align-items: center; width: 100%; text-align: center; padding-top: 0; }
-  .pf-op-row { flex-wrap: wrap; justify-content: center; }
+  .pf-nick-line { width: 100%; justify-content: center; }
+  .pf-nick-inline { max-width: none; flex: 1; }
   .pf-identity-main .pf-sub-hint { text-align: center; }
   .pf-section-head { align-items: flex-start; }
 
-  /* emoji 网格 8 列：10 列时每格约 35px，手指容易点偏 */
-  .pf-emoji-pick { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
-  .pf-emoji-opt { font-size: 20px; }
-
   /* 触控热区下限 */
-  .pf-nav-item, .pf-emoji-opt, .app-btn { min-height: 34px; }
+  .pf-nav-item, .app-btn { min-height: 34px; }
   /* 通知开关是「小号」控件：44px 热区把 16px 高的开关撑成一块蓝色色块。
      热区交给整行（.np-item 撑高），开关本体保持原尺寸 */
   .np-item { min-height: 40px; }
@@ -480,5 +443,5 @@
 
 /* H5 P2：≤1024 触屏/窄桌面统一主操作热区 44px */
 @media (max-width: 1024px) {
-  button, .pf-nav-item, .pf-emoji-opt, .app-btn, .app-link-btn { min-width: 44px; min-height: 44px; }
+  button, .pf-nav-item, .app-btn, .app-link-btn { min-width: 44px; min-height: 44px; }
 }

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 · 个人头像图标选择器弹层化 效果图</title>
+<style>
+/* 令牌与 web/src/views/app.css 完全一致（浅色档），保证效果图与真机同色 */
+:root {
+  --app-bg: #f7f8fa; --app-panel: #ffffff; --app-panel-2: #fafbfc;
+  --app-border: #e6e9ed; --app-border-strong: #d8dde3;
+  --app-text: #1f2329; --app-text2: #5f6570; --app-text3: #98a0aa;
+  --app-accent: #2e6be6; --app-accent-weak: #eef2f7; --app-accent-border: #bcd0f7;
+  --app-danger: #d4552e; --app-ok: #3b8f4e; --app-ok-weak: #eaf5ec; --app-warn: #c77c14;
+  --app-shadow-lg: 0 12px 32px rgba(16,24,40,.12);
+  --pop-shadow: 0 6px 24px rgba(16,24,40,.16), 0 0 0 1px rgba(16,24,40,.04);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); background: var(--app-bg); color: var(--app-text);
+  font-size: 13px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+button { font-family: var(--font); }
+.emoji { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+
+/* ============ 报告外壳 ============ */
+.report { max-width: 1120px; margin: 26px auto 60px; background: var(--app-panel);
+  border: 1px solid var(--app-border); border-radius: 16px; box-shadow: var(--app-shadow-lg); overflow: hidden; }
+.cover { padding: 38px 44px 28px; border-bottom: 1px solid var(--app-border);
+  background: linear-gradient(180deg, #fbfcff, #fff); }
+.eyebrow { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; color: var(--app-accent); text-transform: uppercase; }
+.cover h1 { margin: 11px 0 0; font-size: 26px; line-height: 1.3; letter-spacing: -.01em; font-weight: 700; }
+.lede { max-width: 860px; margin: 11px 0 0; color: var(--app-text2); font-size: 12.5px; line-height: 1.85; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
+.meta-chip { font-size: 11px; color: var(--app-text2); border: 1px solid var(--app-border);
+  background: var(--app-panel); border-radius: 999px; padding: 3px 11px; }
+.meta-chip b { color: var(--app-text); font-weight: 600; }
+
+.scene { padding: 26px 44px 30px; border-bottom: 1px solid var(--app-border); }
+.scene:last-child { border-bottom: 0; }
+.scene-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+.scene-no { font-family: var(--mono); font-size: 10.5px; color: var(--app-accent); letter-spacing: .08em; }
+.scene-title { font-size: 15.5px; font-weight: 650; }
+.scene-desc { color: var(--app-text2); font-size: 12.5px; margin: 2px 0 16px; max-width: 920px; }
+.badge { display: inline-block; font-size: 10px; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  vertical-align: middle; margin-left: 6px; font-weight: 500; }
+.badge.before { background: #f2f3f5; color: var(--app-text2); border: 1px solid var(--app-border); }
+.badge.after { background: var(--app-accent-weak); color: var(--app-accent); border: 1px solid var(--app-accent-border); }
+
+/* ============ 舞台：还原个人设置页骨架 ============ */
+.stage { display: flex; gap: 0; background: var(--app-bg); border: 1px solid var(--app-border);
+  border-radius: 10px; overflow: hidden; min-height: 300px; }
+.stage-nav { width: 168px; flex: none; background: var(--app-panel); border-right: 1px solid var(--app-border);
+  padding: 12px 10px; display: flex; flex-direction: column; gap: 12px; }
+.stage-nav .grp-t { padding: 0 10px 4px; font-size: 10.5px; color: var(--app-text3); }
+.stage-nav .ni { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 12px;
+  border-radius: 8px; font-size: 12.5px; color: var(--app-text2); }
+.stage-nav .ni .ic { width: 14px; text-align: center; color: var(--app-text3); font-size: 13px; }
+.stage-nav .ni.on { position: relative; background: var(--app-accent-weak); color: var(--app-accent); font-weight: 500; }
+.stage-nav .ni.on::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--app-accent); }
+.stage-nav .ni.on .ic { color: var(--app-accent); }
+.stage-main { flex: 1; min-width: 0; padding: 16px 18px; position: relative; }
+
+/* ============ 个人资料卡（与真机同构） ============ */
+.pf-card { max-width: 620px; background: var(--app-panel); border: 1px solid var(--app-border);
+  border-radius: 10px; padding: 18px 20px; }
+.pf-panel-head { margin-bottom: 16px; }
+.pf-panel-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.pf-identity { display: flex; align-items: flex-start; gap: 16px; }
+.pf-avatar-btn { position: relative; width: 84px; height: 84px; flex: none; padding: 0; border: none;
+  background: none; border-radius: 50%; }
+.pf-avatar { width: 84px; height: 84px; border-radius: 50%; background: var(--app-accent-weak);
+  color: var(--app-accent); display: flex; align-items: center; justify-content: center;
+  font-size: 34px; font-weight: 600; overflow: hidden; }
+.pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pf-avatar-mask { position: absolute; right: -2px; bottom: -2px; width: 26px; height: 26px;
+  border-radius: 50%; background: var(--app-panel); border: 1px solid var(--app-border);
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(16,24,40,.12); }
+.pf-avatar-mask svg { width: 14px; height: 14px; stroke: var(--app-text2); }
+.pf-identity-main { min-width: 0; padding-top: 3px; }
+.pf-identity-name { font-size: 15px; font-weight: 650; }
+.pf-identity-state { margin-top: 3px; font-size: 11.5px; color: var(--app-text3); }
+.pf-identity-account { margin-top: 2px; font-size: 10.5px; color: var(--app-text3); }
+.pf-nick-line { display: flex; gap: 8px; align-items: center; }
+.pf-op-row { display: flex; gap: 8px; margin-top: 12px; }
+.app-btn { height: 30px; padding: 0 12px; border: 1px solid var(--app-accent); border-radius: 6px;
+  background: var(--app-accent); color: #fff; font-size: 12px; }
+.app-btn.ghost { background: var(--app-panel); color: var(--app-text2); border-color: var(--app-border-strong); }
+.pf-sub-hint { margin: 9px 0 0; font-size: 11px; color: var(--app-text3); }
+.pf-divider { height: 1px; background: var(--app-border); margin: 18px 0; }
+.pf-label { font-size: 12.5px; font-weight: 600; }
+.pf-section + .pf-section { margin-top: 18px; }
+.pf-row { display: flex; gap: 8px; margin-top: 8px; }
+.pf-input { flex: 1; height: 32px; border: 1px solid var(--app-border-strong); border-radius: 6px;
+  display: flex; align-items: center; padding: 0 10px; color: var(--app-text2); font-size: 12px; background: var(--app-panel); }
+
+/* 常驻网格（改动前） */
+.pf-emoji-pick { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 10px; }
+.pf-emoji-opt { height: 38px; border: 1px solid transparent; border-radius: 8px; background: var(--app-panel-2);
+  font-size: 19px; display: flex; align-items: center; justify-content: center; }
+.pf-emoji-opt.on { border-color: var(--app-accent-border); background: var(--app-accent-weak); box-shadow: 0 0 0 1px var(--app-accent-border) inset; }
+
+/* ============ 弹层（核心） ============ */
+.pop { position: absolute; z-index: 20; width: 392px; background: var(--app-panel);
+  border: 1px solid var(--app-border); border-radius: 12px; box-shadow: var(--pop-shadow);
+  padding: 14px; animation: popIn .16s ease-out; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.pop::before { content: ''; position: absolute; top: -6px; left: 52px; width: 11px; height: 11px;
+  background: var(--app-panel); border-left: 1px solid var(--app-border); border-top: 1px solid var(--app-border);
+  transform: rotate(45deg); }
+.pop-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.pop-title { font-size: 13px; font-weight: 650; }
+.pop-close { border: none; background: none; color: var(--app-text3); font-size: 16px; line-height: 1; padding: 0 2px; }
+.pop-close:hover { color: var(--app-text); }
+.pop-ops { display: flex; gap: 8px; }
+.pop-op { flex: 1; height: 34px; border: 1px solid var(--app-border-strong); border-radius: 7px;
+  background: var(--app-panel); color: var(--app-text2); font-size: 12px; display: flex; align-items: center;
+  justify-content: center; gap: 6px; }
+.pop-op:hover { background: var(--app-panel-2); color: var(--app-text); }
+.pop-op .mini-letter { width: 18px; height: 18px; border-radius: 50%; background: var(--app-accent-weak);
+  color: var(--app-accent); font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.pop-sep { height: 1px; background: var(--app-border); margin: 13px 0 11px; }
+.pop-grid-label { font-size: 11px; color: var(--app-text3); margin-bottom: 8px; }
+.pop-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.pop-emoji { height: 32px; border: 1px solid transparent; border-radius: 7px; background: var(--app-panel-2);
+  font-size: 17px; display: flex; align-items: center; justify-content: center; padding: 0; transition: transform .1s; }
+.pop-emoji:hover { background: var(--app-accent-weak); transform: scale(1.06); }
+.pop-emoji.on { border-color: var(--app-accent); background: var(--app-accent-weak); box-shadow: 0 0 0 1px var(--app-accent) inset; }
+.pop-tip { margin: 11px 0 0; font-size: 10.5px; color: var(--app-text3); }
+
+/* 可交互 demo：默认弹层隐藏 */
+#livePop { display: none; top: 118px; left: 22px; }
+#livePop.open { display: block; }
+.pf-avatar-btn.pickable { cursor: pointer; }
+.pf-avatar-btn.pickable:hover .pf-avatar-mask { border-color: var(--app-accent-border); background: var(--app-accent-weak); }
+
+/* toast */
+.toast { position: fixed; left: 50%; top: 30px; transform: translateX(-50%) translateY(-12px);
+  background: #fff; border: 1px solid var(--app-border); border-radius: 8px; box-shadow: var(--pop-shadow);
+  padding: 9px 16px; font-size: 12.5px; color: var(--app-text); display: flex; align-items: center; gap: 8px;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 99; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast .tick { color: var(--app-ok); font-weight: 700; }
+
+/* 静态展开态场景里的弹层定位 */
+.static-pop { position: relative; width: 392px; margin: 0 auto; }
+
+/* ============ 方案对比 ============ */
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.opt { border: 1px solid var(--app-border); border-radius: 10px; padding: 15px 16px; background: var(--app-panel); }
+.opt.rec { border-color: var(--app-accent-border); background: linear-gradient(180deg, #fbfdff, #fff); }
+.opt-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+.opt-tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--app-accent-weak);
+  color: var(--app-accent); border: 1px solid var(--app-accent-border); font-weight: 500; }
+.opt p { margin: 9px 0 0; font-size: 12px; color: var(--app-text2); line-height: 1.8; }
+.opt .ref { font-family: var(--mono); font-size: 10.5px; color: var(--app-text3); }
+
+.notes { margin: 0; padding-left: 20px; font-size: 12px; color: var(--app-text2); line-height: 1.9; }
+.notes li { margin: 2px 0; }
+.notes code { font-family: var(--mono); font-size: 11px; background: var(--app-panel-2);
+  border: 1px solid var(--app-border); border-radius: 4px; padding: 1px 5px; color: var(--app-text); }
+.foot { padding: 18px 44px 26px; font-size: 11px; color: var(--app-text3); }
+.hint-inline { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--app-text3);
+  background: var(--app-panel-2); border: 1px dashed var(--app-border-strong); border-radius: 6px;
+  padding: 5px 9px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="report">
+
+  <header class="cover">
+    <div class="eyebrow">WENQU / PROFILE UX / MOCKUP</div>
+    <h1>个人头像图标选择器 · 不常驻展示</h1>
+    <p class="lede">把「或选择一个图标」下常驻的 30 个 emoji 收进「点头像弹出的浮层」：头像区只留头像与昵称，上传图片 / 恢复昵称首字一并收进浮层。点选即生效并自动关闭，全端头像联动。下方「改动后」场景可直接点击体验。</p>
+    <div class="meta-row">
+      <span class="meta-chip">推荐方案 <b>点头像弹层</b></span>
+      <span class="meta-chip">落点 <b>ProfileProfilePane.vue / useProfileIdentity.js / ProfilePage.css</b></span>
+      <span class="meta-chip">后端 <b>零改动</b></span>
+      <span class="meta-chip">日期 <b>2026-12-22</b></span>
+    </div>
+  </header>
+
+  <!-- ========== 场景 1：改动前 ========== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">01</span><span class="scene-title">改动前<span class="badge before">现状</span></span></div>
+    <p class="scene-desc">30 个图标常驻铺满整块，加一行操作按钮，头像区被撑得很高。往下翻才能看到昵称输入框。</p>
+    <div class="stage">
+      <div class="stage-nav">
+        <div class="grp-t">账号</div>
+        <div class="ni on"><span class="ic">◉</span>个人资料</div>
+        <div class="ni"><span class="ic">◇</span>账号安全</div>
+        <div class="grp-t">偏好</div>
+        <div class="ni"><span class="ic">⚙</span>问答偏好</div>
+        <div class="ni"><span class="ic">♢</span>通知与推送</div>
+        <div class="grp-t">数据与应用</div>
+        <div class="ni"><span class="ic">▦</span>我的记忆</div>
+      </div>
+      <div class="stage-main">
+        <div class="pf-card">
+          <div class="pf-panel-head"><h2>个人资料</h2></div>
+          <div class="pf-identity">
+            <div class="pf-avatar-btn"><div class="pf-avatar">A</div><span class="pf-avatar-mask"></span></div>
+            <div class="pf-identity-main">
+              <div class="pf-identity-name">admin</div>
+              <div class="pf-identity-state">当前显示昵称首字</div>
+              <div class="pf-op-row">
+                <button class="app-btn">上传图片</button>
+                <button class="app-btn ghost">恢复昵称首字</button>
+              </div>
+              <p class="pf-sub-hint">PNG / JPEG / GIF / WebP，≤2MB</p>
+            </div>
+          </div>
+          <div class="pf-divider"></div>
+          <div class="pf-section">
+            <div class="pf-label">或选择一个图标</div>
+            <p class="pf-sub-hint" style="margin-top:2px">点选即生效；不选则显示昵称首字</p>
+            <div class="pf-emoji-pick">
+              <button class="pf-emoji-opt on">🤖</button><button class="pf-emoji-opt">🧠</button><button class="pf-emoji-opt">💡</button><button class="pf-emoji-opt">📚</button><button class="pf-emoji-opt">⚖️</button><button class="pf-emoji-opt">📊</button><button class="pf-emoji-opt">✍️</button><button class="pf-emoji-opt">🔍</button><button class="pf-emoji-opt">🛠️</button><button class="pf-emoji-opt">💬</button>
+              <button class="pf-emoji-opt">🎯</button><button class="pf-emoji-opt">🧭</button><button class="pf-emoji-opt">📝</button><button class="pf-emoji-opt">🌐</button><button class="pf-emoji-opt">⚡</button><button class="pf-emoji-opt">🌟</button><button class="pf-emoji-opt">🍀</button><button class="pf-emoji-opt">🔥</button><button class="pf-emoji-opt">🌈</button><button class="pf-emoji-opt">🐱</button>
+              <button class="pf-emoji-opt">🐶</button><button class="pf-emoji-opt">🦊</button><button class="pf-emoji-opt">🐼</button><button class="pf-emoji-opt">🌸</button><button class="pf-emoji-opt">⚓</button><button class="pf-emoji-opt">🎨</button><button class="pf-emoji-opt">🚀</button><button class="pf-emoji-opt">💎</button><button class="pf-emoji-opt">☕</button><button class="pf-emoji-opt">🍎</button>
+            </div>
+          </div>
+          <div class="pf-divider"></div>
+          <div class="pf-section">
+            <div class="pf-label">昵称</div><p class="pf-sub-hint" style="margin-top:2px">仅展示用，最多 100 字</p>
+            <div class="pf-row"><div class="pf-input">admin</div><button class="app-btn">保存</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 场景 2：改动后·可交互 ========== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">02</span><span class="scene-title">改动后 · 点头像弹出（可交互）<span class="badge after">推荐</span></span></div>
+    <p class="scene-desc">头像区收敛到两行；点头像弹出浮层，里面是 30 宫格 + 上传图片 / 恢复昵称首字。试着点下面的头像 → 选一个图标。</p>
+    <div class="stage" id="liveStage">
+      <div class="stage-nav">
+        <div class="grp-t">账号</div>
+        <div class="ni on"><span class="ic">◉</span>个人资料</div>
+        <div class="ni"><span class="ic">◇</span>账号安全</div>
+        <div class="grp-t">偏好</div>
+        <div class="ni"><span class="ic">⚙</span>问答偏好</div>
+        <div class="ni"><span class="ic">♢</span>通知与推送</div>
+        <div class="grp-t">数据与应用</div>
+        <div class="ni"><span class="ic">▦</span>我的记忆</div>
+      </div>
+      <div class="stage-main">
+        <div class="pf-card">
+          <div class="pf-panel-head"><h2>个人资料</h2></div>
+          <div class="pf-identity">
+            <button class="pf-avatar-btn pickable" id="liveAvatar" aria-label="更换头像">
+              <div class="pf-avatar" id="liveAvatarInner">A</div>
+              <span class="pf-avatar-mask" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </span>
+            </button>
+            <div class="pf-identity-main">
+              <div class="pf-nick-line"><div class="pf-input" style="flex:1">admin</div><button class="app-btn">保存</button></div>
+              <div class="pf-identity-state" id="liveState">当前显示昵称首字</div>
+              <div class="pf-identity-account">登录账号 yuanke · 不可修改</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 浮层 -->
+        <div class="pop" id="livePop">
+          <div class="pop-head">
+            <span class="pop-title">更换头像</span>
+            <button class="pop-close" id="popClose" aria-label="关闭">×</button>
+          </div>
+          <div class="pop-ops">
+            <button class="pop-op" id="opUpload">▣ 上传图片</button>
+            <button class="pop-op" id="opReset"><span class="mini-letter">A</span> 恢复昵称首字</button>
+          </div>
+          <p class="pop-tip" style="margin:10px 0 0">PNG / JPEG / GIF / WebP，≤2MB</p>
+          <div class="pop-sep"></div>
+          <div class="pop-grid-label">或选一个图标</div>
+          <div class="pop-grid" id="liveGrid"></div>
+        </div>
+      </div>
+    </div>
+    <div class="hint-inline">☝ 点头像展开 / 再点或点空白处收起 · 选图标即生效并关闭 · 全端头像同步更新</div>
+  </section>
+
+  <!-- ========== 场景 3：展开态细节 ========== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">03</span><span class="scene-title">展开态细节</span></div>
+    <p class="scene-desc">浮层复用现有网格与数据源，选中项高亮；上传图片与恢复昵称首字从头像下方挪进浮层顶部，头像区不再堆按钮。</p>
+    <div class="stage">
+      <div class="stage-main" style="display:flex; align-items:flex-start; justify-content:center; padding:22px 18px">
+        <div class="static-pop">
+          <div class="pop" style="position:relative; top:auto; left:auto; display:block; animation:none">
+            <div class="pop-head">
+              <span class="pop-title">更换头像</span>
+              <button class="pop-close" aria-label="关闭">×</button>
+            </div>
+            <div class="pop-ops">
+              <button class="pop-op">▣ 上传图片</button>
+              <button class="pop-op"><span class="mini-letter">A</span> 恢复昵称首字</button>
+            </div>
+            <p class="pop-tip" style="margin:10px 0 0">PNG / JPEG / GIF / WebP，≤2MB</p>
+            <div class="pop-sep"></div>
+            <div class="pop-grid-label">或选一个图标</div>
+            <div class="pop-grid">
+              <button class="pop-emoji">🤖</button><button class="pop-emoji">🧠</button><button class="pop-emoji">💡</button><button class="pop-emoji">📚</button><button class="pop-emoji">⚖️</button><button class="pop-emoji">📊</button><button class="pop-emoji">✍️</button><button class="pop-emoji">🔍</button><button class="pop-emoji">🛠️</button><button class="pop-emoji">💬</button>
+              <button class="pop-emoji">🎯</button><button class="pop-emoji">🧭</button><button class="pop-emoji">📝</button><button class="pop-emoji">🌐</button><button class="pop-emoji">⚡</button><button class="pop-emoji">🌟</button><button class="pop-emoji on">🍀</button><button class="pop-emoji">🔥</button><button class="pop-emoji">🌈</button><button class="pop-emoji">🐱</button>
+              <button class="pop-emoji">🐶</button><button class="pop-emoji">🦊</button><button class="pop-emoji">🐼</button><button class="pop-emoji">🌸</button><button class="pop-emoji">⚓</button><button class="pop-emoji">🎨</button><button class="pop-emoji">🚀</button><button class="pop-emoji">💎</button><button class="pop-emoji">☕</button><button class="pop-emoji">🍎</button>
+            </div>
+            <p class="pop-tip">选中 🍀 时格子高亮 · 点选后立即生效并自动收起</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 场景 4：选中后 ========== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">04</span><span class="scene-title">选中后 · 头像更新</span></div>
+    <p class="scene-desc">头像变 emoji、状态文案随之更新；侧栏、成员列表、移动端等所有头像展示点同步变化，无需刷新页面。</p>
+    <div class="stage">
+      <div class="stage-nav">
+        <div class="grp-t">账号</div>
+        <div class="ni"><span class="ic">●</span><span class="pf-avatar" style="width:24px;height:24px;font-size:13px;background:var(--app-accent-weak)">🍀</span></div>
+        <div class="ni on"><span class="ic">◉</span>个人资料</div>
+        <div class="grp-t">偏好</div>
+        <div class="ni"><span class="ic">⚙</span>问答偏好</div>
+      </div>
+      <div class="stage-main">
+        <div class="pf-card">
+          <div class="pf-panel-head"><h2>个人资料</h2></div>
+          <div class="pf-identity">
+            <div class="pf-avatar-btn"><div class="pf-avatar">🍀</div><span class="pf-avatar-mask" style="background:var(--app-accent-weak);border-color:var(--app-accent-border)"></span></div>
+            <div class="pf-identity-main">
+              <div class="pf-nick-line"><div class="pf-input" style="flex:1">admin</div><button class="app-btn">保存</button></div>
+              <div class="pf-identity-state">当前使用图标</div>
+              <div class="pf-identity-account">登录账号 yuanke · 不可修改</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 方案对比 ========== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">05</span><span class="scene-title">备选方案对比</span></div>
+    <p class="scene-desc">两种不常驻形态都能达到收起网格的目的，差别在入口位置与占用空间。</p>
+    <div class="opts">
+      <div class="opt rec">
+        <div class="opt-head">① 点头像弹层 <span class="opt-tag">推荐</span></div>
+        <p>头像即入口，不额外占控件；上传 / 恢复一并收进浮层，头像区最清爽。仓里已有现成范式 <span class="ref">AgentConfigView.vue</span> 可直接套用。</p>
+      </div>
+      <div class="opt">
+        <div class="opt-head">② 幽灵胶囊 + 下拉</div>
+        <p>头像旁放一个无边框灰字胶囊「换图标」，点开下拉网格。入口更显式，但多占一个控件，头像下方那排按钮仍需保留上传 / 恢复。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 落地说明 ========== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">06</span><span class="scene-title">改动边界与落点</span></div>
+    <ul class="notes">
+      <li>纯前端改动，三处：<code>ProfileProfilePane.vue</code>（模板结构）、<code>useProfileIdentity.js</code>（图标常量 / 点选 / 恢复逻辑复用）、<code>ProfilePage.css</code>（网格样式移入浮层）。</li>
+      <li>后端字段、接口零改动；<code>UserAvatar.vue</code> 及侧栏 / 成员列表 / 移动端等全部头像消费方零改动。</li>
+      <li>浮层用 <code>a-popover trigger="click"</code> + <code>v-model:open</code>，选中后关浮层；浮层内容 teleport 到 body，自定义样式须用 <code>overlay-class-name</code> + 非 scoped 样式块。</li>
+      <li>交互 / 存储语义不变：emoji 与上传图片互斥，空值回落昵称首字，点选后 <code>ensureAuth(true)</code> 刷新全端头像。</li>
+    </ul>
+  </section>
+
+  <div class="foot">问渠 · 个人头像图标选择器弹层化 · 效果图（非最终实现，确认后再动代码）</div>
+</div>
+
+<div class="toast" id="toast"><span class="tick">✓</span><span id="toastText">头像已更新</span></div>
+
+<script>
+// 30 个头像 emoji，与 useProfileIdentity.js 的 AVATAR_EMOJIS 一致
+const EMOJIS = ['🤖','🧠','💡','📚','⚖️','📊','✍️','🔍','🛠️','💬',
+  '🎯','🧭','📝','🌐','⚡','🌟','🍀','🔥','🌈','🐱',
+  '🐶','🦊','🐼','🌸','⚓','🎨','🚀','💎','☕','🍎'];
+
+const avatarBtn = document.getElementById('liveAvatar');
+const avatarInner = document.getElementById('liveAvatarInner');
+const liveState = document.getElementById('liveState');
+const pop = document.getElementById('livePop');
+const grid = document.getElementById('liveGrid');
+let current = ''; // '' = 昵称首字
+
+EMOJIS.forEach(e => {
+  const b = document.createElement('button');
+  b.className = 'pop-emoji' + (e === current ? ' on' : '');
+  b.textContent = e;
+  b.addEventListener('click', ev => { ev.stopPropagation(); choose(e); });
+  grid.appendChild(b);
+});
+
+function openPop(e) { e.stopPropagation(); pop.classList.toggle('open'); }
+function closePop() { pop.classList.remove('open'); }
+
+function syncGrid() {
+  [...grid.children].forEach((b, i) => b.classList.toggle('on', EMOJIS[i] === current));
+}
+function setAvatar(val) {
+  current = val;
+  avatarInner.textContent = val || 'A';
+  liveState.textContent = val ? '当前使用图标' : '当前显示昵称首字';
+  syncGrid();
+  closePop();
+  showToast(val ? '头像已更新' : '已恢复昵称首字');
+}
+function choose(e) { setAvatar(e); }
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastText').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+avatarBtn.addEventListener('click', openPop);
+document.getElementById('popClose').addEventListener('click', e => { e.stopPropagation(); closePop(); });
+document.getElementById('opReset').addEventListener('click', e => { e.stopPropagation(); setAvatar(''); });
+document.getElementById('opUpload').addEventListener('click', e => { e.stopPropagation(); closePop(); showToast('打开文件选择框（模拟）'); });
+pop.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', closePop);
+</script>
+</body>
+</html>
