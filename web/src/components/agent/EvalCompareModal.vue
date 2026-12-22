@@ -67,7 +67,7 @@
                 <span :class="scoreClass(record.bScore, record.bPassed)">{{ scoreText(record.bScore) }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="变化" :width="100" key="delta">
+            <a-table-column key="delta" title="变化" :width="100">
               <template #default="{ record }">
                 <span v-if="record.verdict === 'new'" class="delta-badge flat">新增</span>
                 <span v-else-if="record.verdict === 'removed'" class="delta-badge flat">已删</span>
@@ -77,7 +77,7 @@
                 <span v-else class="delta-badge flat">±{{ Math.abs(record.delta) }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="说明" :ellipsis="true" key="note">
+            <a-table-column key="note" title="说明" :ellipsis="true">
               <template #default="{ record }">
                 <span class="note">{{ record.note || verdictText(record.verdict) }}</span>
               </template>

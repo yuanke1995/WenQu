@@ -1,8 +1,8 @@
 <template>
-  <a-modal :open="open" @update:open="v => emit('update:open', v)"
-           :title="`知识图谱 · ${kb?.name || ''}`" :footer="null" width="96vw"
-           wrap-class-name="kb-graph-workspace"
-           :body-style="{ padding: '12px 16px', height: 'calc(100vh - 150px)', overflow: 'hidden' }">
+  <a-modal :open="open" :title="`知识图谱 · ${kb?.name || ''}`"
+           :footer="null" width="96vw" wrap-class-name="kb-graph-workspace"
+           :body-style="{ padding: '12px 16px', height: 'calc(100vh - 150px)', overflow: 'hidden' }"
+           @update:open="v => emit('update:open', v)">
     <div class="gx-shell">
       <div class="gx-body">
         <GraphLeftPanel />

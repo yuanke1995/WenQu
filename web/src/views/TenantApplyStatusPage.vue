@@ -12,10 +12,10 @@
       <a-form layout="vertical" class="ts-form" @submit.prevent="query">
         <div class="ts-two">
           <a-form-item label="申请编号" required>
-            <a-input v-model:value="form.id" placeholder="提交后拿到的编号" @pressEnter="query" />
+            <a-input v-model:value="form.id" placeholder="提交后拿到的编号" @press-enter="query" />
           </a-form-item>
           <a-form-item label="提交时的邮箱" required>
-            <a-input v-model:value="form.email" placeholder="name@company.com" @pressEnter="query" />
+            <a-input v-model:value="form.email" placeholder="name@company.com" @press-enter="query" />
           </a-form-item>
         </div>
         <a-button type="primary" :loading="loading" @click="query">查询</a-button>

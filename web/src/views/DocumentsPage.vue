@@ -230,10 +230,10 @@
     <a-modal v-model:open="verVisible" :title="'版本历史 · ' + verDocName" :footer="null" :width="560">
       <a-spin :spinning="verLoading">
         <a-table :data-source="verList" size="small" row-key="version" :pagination="false" :locale="{ emptyText: '暂无版本记录' }">
-          <a-table-column title="版本" dataIndex="version" key="version" width="80" />
-          <a-table-column title="知识块数" dataIndex="chunkCount" key="chunkCount" width="100" />
-          <a-table-column title="创建时间" dataIndex="createTime" key="createTime" />
-          <a-table-column title="操作" key="action" width="100">
+          <a-table-column key="version" title="版本" data-index="version" width="80" />
+          <a-table-column key="chunkCount" title="知识块数" data-index="chunkCount" width="100" />
+          <a-table-column key="createTime" title="创建时间" data-index="createTime" />
+          <a-table-column key="action" title="操作" width="100">
             <template #default="{ record }">
               <a-popconfirm v-if="canManageDoc(currentDoc)" :title="`确定回滚到 v${record.version}？当前版本将被覆盖`" ok-text="回滚" cancel-text="取消" @confirm="doRollback(record.version)">
                 <button class="app-link-btn">回滚</button>

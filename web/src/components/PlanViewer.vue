@@ -228,7 +228,7 @@
                   <button type="button" class="pv-btn ghost" :disabled="busy || !opinion.trim()"
                           title="本版作废，意见作为一条新消息发出"
                           @click="submitSupersede">转到对话修改</button>
-                  <button type="button" class="pv-btn primary" v-if="!restored" :disabled="busy || !opinion.trim()"
+                  <button v-if="!restored" type="button" class="pv-btn primary" :disabled="busy || !opinion.trim()"
                           @click="submitRevise">提交修改</button>
                 </div>
               </div>

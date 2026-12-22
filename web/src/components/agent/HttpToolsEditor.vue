@@ -25,7 +25,7 @@
     <!-- 导入预览弹窗：粘贴 spec → 服务端解析 → 勾选操作 -->
     <a-modal v-model:open="importOpen" title="导入 OpenAPI 规格" width="680px" :mask-closable="false"
              :confirm-loading="importing" ok-text="下一步：配置工具集" cancel-text="取消" @ok="confirmImport">
-      <a-textarea v-model:value="importSpec" :rows="8" placeholder='粘贴 OpenAPI 3.x 的 JSON 或 YAML 文本，例如：
+      <a-textarea v-model:value="importSpec" :rows="8" placeholder="粘贴 OpenAPI 3.x 的 JSON 或 YAML 文本，例如：
 openapi: 3.0.3
 info:
   title: crm
@@ -33,7 +33,7 @@ servers:
   - url: https://crm.example.com/api
 paths:
   /orders/{id}:
-    get: …'
+    get: …"
                   class="hte-spec" />
       <div class="hte-import-act">
         <button type="button" class="app-btn ghost small" :disabled="!importSpec.trim() || parsing" @click="doParse">

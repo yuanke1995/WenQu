@@ -184,8 +184,8 @@ watch([rows, chain, dropped], () => nextTick(measureTableY))
     <section class="app-card al-card">
       <!-- 筛选栏与系统列表工具栏同一风格（app-list-bar 全局类）：控件 small、搜索输入带前缀图标 -->
       <div class="app-list-bar in-card al-toolbar">
-        <a-select v-model:value="filters.days" style="width:110px" size="small" @change="search"
-                  :options="[{ value: 1, label: '今天' }, { value: 7, label: '近 7 天' }, { value: 30, label: '近 30 天' }, { value: 90, label: '近 90 天' }, { value: 365, label: '近一年' }]" />
+        <a-select v-model:value="filters.days" style="width:110px" size="small" :options="[{ value: 1, label: '今天' }, { value: 7, label: '近 7 天' }, { value: 30, label: '近 30 天' }, { value: 90, label: '近 90 天' }, { value: 365, label: '近一年' }]"
+                  @change="search" />
         <a-input v-model:value="filters.actor" placeholder="操作人 uid" style="width:150px" size="small" allow-clear @press-enter="search" />
         <a-select v-model:value="filters.action" placeholder="动作" style="width:180px" size="small" allow-clear show-search
                   :options="actions.map(a => ({ value: a, label: a }))" @change="search" />

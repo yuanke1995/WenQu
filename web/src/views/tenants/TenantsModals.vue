@@ -181,8 +181,8 @@
   <div class="tx-delivery-actions">
     <a-button type="primary" @click="copyText(deliveryText)">复制全部</a-button>
     <a-button @click="downloadDelivery">下载凭据</a-button>
-    <a-button @click="resendDelivery({ id: delivery.requestId }, false)" :loading="deliveryBusy">重发邮件</a-button>
-    <a-button danger ghost @click="resetDelivery({ id: delivery.requestId })" :loading="deliveryBusy">重置口令</a-button>
+    <a-button :loading="deliveryBusy" @click="resendDelivery({ id: delivery.requestId }, false)">重发邮件</a-button>
+    <a-button danger ghost :loading="deliveryBusy" @click="resetDelivery({ id: delivery.requestId })">重置口令</a-button>
     <span class="tx-spacer"></span>
     <a-button @click="deliveryOpen = false">完成</a-button>
   </div>
@@ -208,7 +208,7 @@
         <div class="inv-cell"><div class="stat-num">{{ inventory.kbCount ?? '—' }}</div><div class="stat-label">知识库</div></div>
         <div class="inv-cell"><div class="stat-num">{{ inventory.rows }}</div><div class="stat-label">库内行数</div></div>
         <div class="inv-cell"><div class="stat-num">{{ fmtBytes(inventory.filesBytes) }}</div><div class="stat-label">磁盘占用</div></div>
-        <div class="inv-cell" v-if="inventory.filesMissing"><div class="stat-num" style="color:#d4380d">{{ inventory.filesMissing }}</div><div class="stat-label">目录缺失</div></div>
+        <div v-if="inventory.filesMissing" class="inv-cell"><div class="stat-num" style="color:#d4380d">{{ inventory.filesMissing }}</div><div class="stat-label">目录缺失</div></div>
       </div>
       <a-divider orientation="left" class="inv-divider">库内落点（{{ inventory.tables.length }} 张表）</a-divider>
       <div class="inv-tables">

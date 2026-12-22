@@ -93,7 +93,7 @@
           <div class="wf-timeline">
             <div v-for="(g, gi) in traceGroups" :key="gi" class="wf-tl-group" :class="{ 'wf-tl-par': g.parallel }">
               <div v-if="g.parallel" class="wf-tl-par-label">⫴ 并行 ×{{ g.items.length }} · 重叠 {{ fmtMs(g.overlap) }}</div>
-              <div v-for="w in g.items" :key="w.i" class="wf-tl-item" :id="'tl-' + w.i">
+              <div v-for="w in g.items" :id="'tl-' + w.i" :key="w.i" class="wf-tl-item">
                 <div class="wf-tl-rail">
                   <span class="wf-tl-dot" :class="'td-' + w.t.status" />
                   <span v-if="w.i < traces.length - 1" class="wf-tl-line" />

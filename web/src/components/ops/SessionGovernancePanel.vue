@@ -47,7 +47,7 @@
       <a-table class="session-table" :columns="columns" :data-source="rows" row-key="uid" size="small"
                table-layout="fixed" :loading="loading" :scroll="{ x: 1120 }"
                :row-selection="{ selectedRowKeys: selectedUids, onChange: onSelectChange }"
-               :customRow="rowProps"
+               :custom-row="rowProps"
                :pagination="{ current: page, pageSize: size, total, onChange: onPage, showSizeChanger: false, showTotal: t => `共 ${t} 人` }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'member'">

@@ -2,7 +2,7 @@
   <div class="app-page">
     <div class="app-page-head">
       <h1 class="app-page-title">租户与开通</h1>
-      <span class="head-count" v-if="superadmin">共 <b>{{ tenants.length }}</b> 个租户</span>
+      <span v-if="superadmin" class="head-count">共 <b>{{ tenants.length }}</b> 个租户</span>
       <button v-if="superadmin" class="app-btn" style="margin-left:auto" @click="openCreate">
         <plus-outlined /> 新租户
       </button>

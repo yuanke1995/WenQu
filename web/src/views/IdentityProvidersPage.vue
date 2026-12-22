@@ -52,7 +52,7 @@
 
     <!-- 认证源抽屉 -->
     <a-drawer :open="drawerOpen" :title="editingId ? '编辑认证源' : '新建认证源'" width="640"
-              @close="drawerOpen = false" :mask-closable="false">
+              :mask-closable="false" @close="drawerOpen = false">
       <a-form layout="vertical" autocomplete="off">
         <a-form-item label="类型" :extra="editingId ? '类型创建后不可改' : '决定协议与所需配置'">
           <a-select v-model:value="form.type" :disabled="!!editingId" :options="typeOptions" style="width:220px" />
@@ -165,7 +165,7 @@
 
     <!-- 组映射抽屉 -->
     <a-drawer :open="mappingOpen" :title="`组映射规则 — ${mappingProvider ? mappingProvider.name : ''}`" width="680"
-              @close="mappingOpen = false" :mask-closable="false">
+              :mask-closable="false" @close="mappingOpen = false">
       <div class="form-tip" style="margin-top:0">
         IdP 组命中规则时按 priority（大者优先）授予角色/部门，唯一胜者；手动授予的角色永不被覆盖。
         组名须与 IdP 侧一致（SCIM displayName / LDAP cn）。

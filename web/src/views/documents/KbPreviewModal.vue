@@ -51,33 +51,33 @@
                :locale="{ emptyText: kbEmptyText }"
                :expand-row-by-click="true"
                :expanded-row-keys="kbExpandedKeys"
-               @expand="onKbExpand"
-               style="cursor:pointer">
-        <a-table-column title="#" dataIndex="chunkIndex" key="chunkIndex" width="40" />
-        <a-table-column title="状态" key="status" width="76">
+               style="cursor:pointer"
+               @expand="onKbExpand">
+        <a-table-column key="chunkIndex" title="#" data-index="chunkIndex" width="40" />
+        <a-table-column key="status" title="状态" width="76">
           <template #default="{ record }">
             <span v-if="(record.status ?? 0) === 0" class="app-pill ok">生效</span>
             <span v-else class="app-pill warn">已停用</span>
           </template>
         </a-table-column>
-        <a-table-column title="标题" key="title" ellipsis>
+        <a-table-column key="title" title="标题" ellipsis>
           <template #default="{ record }">
             <span><template v-for="(p, pi) in kbHighlightParts(record.title)" :key="pi"><mark v-if="p.hit" class="kb-hl">{{ p.t }}</mark><template v-else>{{ p.t }}</template></template></span>
             <span v-if="record.qaCount" class="kb-qa-tag" :title="`已生成 ${record.qaCount} 条问答对，展开本行查看`">QA {{ record.qaCount }}</span>
             <a-tag v-if="!record.vectorId" color="orange" style="margin-left:6px;font-size:11px">未向量化</a-tag>
           </template>
         </a-table-column>
-        <a-table-column title="Token" key="tokens" width="64" align="right">
+        <a-table-column key="tokens" title="Token" width="64" align="right">
           <template #default="{ record }">
             <span class="kb-tok" :title="'估算值（前端量级参考）：标题+正文'">{{ estimateTokens((record.title || '') + (record.content || '')) }}</span>
           </template>
         </a-table-column>
-        <a-table-column title="内容摘要" key="snippet">
+        <a-table-column key="snippet" title="内容摘要">
           <template #default="{ record }">
             <div class="kb-snippet"><template v-for="(p, pi) in kbHighlightParts(kbCollapseWs(record.content))" :key="pi"><mark v-if="p.hit" class="kb-hl">{{ p.t }}</mark><template v-else>{{ p.t }}</template></template></div>
           </template>
         </a-table-column>
-        <a-table-column title="操作" key="action" width="130">
+        <a-table-column key="action" title="操作" width="130">
           <template #default="{ record }">
             <!-- 知识块编辑/停用/删除是文档管理动作：仅对文档有管理权的人可见 -->
             <template v-if="canManage">
@@ -129,8 +129,8 @@
                   <div class="kb-qa-line">
                     <span class="kb-qa-k a">答</span>
                     <span class="kb-qa-a-wrap">
-                      <span class="kb-qa-a" :class="{ open: kbQaOpenAnswers.has(qa.id) }"
-                            :ref="el => setKbQaAnswerRef(qa.id, el)">{{ qa.answer || '（无答案）' }}</span>
+                      <span :ref="el => setKbQaAnswerRef(qa.id, el)" class="kb-qa-a"
+                            :class="{ open: kbQaOpenAnswers.has(qa.id) }">{{ qa.answer || '（无答案）' }}</span>
                       <button v-if="kbQaOverflow.has(qa.id)" class="kb-qa-more"
                               @click.stop="toggleKbQaAnswer(qa.id)">{{ kbQaOpenAnswers.has(qa.id) ? '收起' : '展开' }}</button>
                     </span>
@@ -220,11 +220,11 @@
              :pagination="{ pageSize: 10, size: 'small', hideOnSinglePage: true, showTotal: t => `共 ${t} 条` }"
              :locale="{ emptyText: '输入关键词后搜索' }"
              :custom-row="r => ({ onClick: () => openKbDetail(r) })" style="cursor:pointer">
-      <a-table-column title="文档" dataIndex="docName" key="docName" width="160" ellipsis />
-      <a-table-column title="标题" key="title" width="150" ellipsis>
+      <a-table-column key="docName" title="文档" data-index="docName" width="160" ellipsis />
+      <a-table-column key="title" title="标题" width="150" ellipsis>
         <template #default="{ record }">{{ record.title || '（无标题）' }}</template>
       </a-table-column>
-      <a-table-column title="内容摘要" key="snippet" ellipsis>
+      <a-table-column key="snippet" title="内容摘要" ellipsis>
         <template #default="{ record }">{{ record.snippet }}</template>
       </a-table-column>
     </a-table>
@@ -244,8 +244,8 @@
 
   <!-- 图片灯箱（知识块内容里的图片点击放大）：多图切换 / 滚轮缩放 / 拖动平移 / ESC 关闭 -->
   <div v-if="kbImgUrl" class="lightbox" @click="closeKbImg" @wheel.prevent="onKbImgWheel">
-    <img :src="kbImgUrl" alt="大图预览" @click.stop @error="onImgError" class="lightbox-img"
-         :style="{ transform: 'translate(' + kbImgOffset.x + 'px,' + kbImgOffset.y + 'px) scale(' + kbImgZoom + ')' }"
+    <img :src="kbImgUrl" alt="大图预览" class="lightbox-img" :style="{ transform: 'translate(' + kbImgOffset.x + 'px,' + kbImgOffset.y + 'px) scale(' + kbImgZoom + ')' }" @click.stop
+         @error="onImgError"
          @mousedown="onKbImgMouseDown" @mousemove="onKbImgMouseMove" @mouseup="onKbImgMouseUp" @mouseleave="onKbImgMouseUp" @dblclick="resetKbImgView" />
     <button v-if="kbImgList.length > 1" class="lightbox-prev" :disabled="kbImgIndex === 0" @click.stop="kbImgPrev">‹</button>
     <button v-if="kbImgList.length > 1" class="lightbox-next" :disabled="kbImgIndex === kbImgList.length - 1" @click.stop="kbImgNext">›</button>

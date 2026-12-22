@@ -579,8 +579,8 @@
                  （随行内容播种自原消息；深度思考/技能/# 历史引用沿用原轮不展示）。
                  确认后从这一轮整段重新生成，旧分支软删留档可切回 -->
             <div v-if="m.role === 'user' && store.editingIdx === i" class="msg-inline-edit">
-              <textarea :ref="el => store.setEditingRef(el)" :value="store.editingText" @update:value="v => set('editingText', v)" class="msg-inline-edit-input" rows="1"
-                        placeholder="编辑这一问题…" @input="store.autosizeEditing" @paste="store.onEditPaste" @keydown="store.onEditKeydown" />
+              <textarea :ref="el => store.setEditingRef(el)" :value="store.editingText" class="msg-inline-edit-input" rows="1" placeholder="编辑这一问题…"
+                        @update:value="v => set('editingText', v)" @input="store.autosizeEditing" @paste="store.onEditPaste" @keydown="store.onEditKeydown" />
               <div v-if="store.editImgs.length" class="pending-imgs">
                 <div v-for="(u, pi) in store.editImgs" :key="pi" class="pending-img">
                   <img :src="store.resolveImg(u.dataUrl)" alt="待发送图片" @click="store.previewEditImage(pi)" />

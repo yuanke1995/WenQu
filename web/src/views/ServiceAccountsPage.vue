@@ -25,18 +25,18 @@
       <div class="app-card" style="padding:0;overflow:hidden">
         <a-spin :spinning="loading">
           <a-table :data-source="accounts" :row-key="r => r.id" size="middle" :pagination="false">
-            <a-table-column title="名称" key="name">
+            <a-table-column key="name" title="名称">
               <template #default="{ record }">
                 <span class="sa-name">{{ record.name }}</span>
                 <div v-if="record.description" class="form-tip">{{ record.description }}</div>
               </template>
             </a-table-column>
-            <a-table-column title="令牌" key="token" width="120">
+            <a-table-column key="token" title="令牌" width="120">
               <template #default>
                 <code class="sa-mask">••••••••</code>
               </template>
             </a-table-column>
-            <a-table-column title="角色" key="roles" width="200">
+            <a-table-column key="roles" title="角色" width="200">
               <template #default="{ record }">
                 <span v-if="(rolesMap[record.id] || []).length" class="sa-roles">
                   <code v-for="c in rolesMap[record.id]" :key="c" class="sa-role">{{ c }}</code>
@@ -44,22 +44,22 @@
                 <span v-else class="form-tip">没有任何角色</span>
               </template>
             </a-table-column>
-            <a-table-column title="状态" key="status" width="90">
+            <a-table-column key="status" title="状态" width="90">
               <template #default="{ record }">
                 <a-switch :checked="record.status === 1" size="small" :loading="busyId === record.id"
                           checked-children="启用" un-checked-children="停用" @change="v => toggleStatus(record, v)" />
               </template>
             </a-table-column>
-            <a-table-column title="到期" key="expire" width="140">
+            <a-table-column key="expire" title="到期" width="140">
               <template #default="{ record }">
                 <span v-if="!record.expireAt" class="form-tip">永久</span>
                 <span v-else :class="{ 'sa-expired': isPast(record.expireAt) }">{{ fmt(record.expireAt) }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="创建人" key="creator" width="120">
+            <a-table-column key="creator" title="创建人" width="120">
               <template #default="{ record }">{{ record.createdBy || '—' }}</template>
             </a-table-column>
-            <a-table-column title="操作" key="action" width="190">
+            <a-table-column key="action" title="操作" width="190">
               <template #default="{ record }">
                 <span class="app-row-actions">
                   <button class="app-link-btn" @click="openEdit(record)">编辑</button>
@@ -103,7 +103,7 @@
         <a-form-item label="到期时间">
           <a-date-picker v-model:value="form.expireAt" show-time value-format="YYYY-MM-DDTHH:mm:ss"
                          style="width:100%" placeholder="留空 = 永久" />
-          <div class="form-tip" v-if="form.id && originalExpire">
+          <div v-if="form.id && originalExpire" class="form-tip">
             原本是 <b>{{ originalExpire === '永久' ? '永久' : fmt(originalExpire) }}</b>；清空这一栏并保存即改回永久。
           </div>
         </a-form-item>
@@ -111,7 +111,7 @@
     </a-modal>
 
     <!-- 明文令牌：只此一次 -->
-    <a-modal v-model:open="tokenModal" title="令牌（只显示这一次）" :width="520" :closable="false" :maskClosable="false">
+    <a-modal v-model:open="tokenModal" title="令牌（只显示这一次）" :width="520" :closable="false" :mask-closable="false">
       <p class="form-tip" style="margin-top:0">
         现在复制走。关掉之后库里只剩哈希，只能轮换重发——轮换会让旧令牌立刻失效。
       </p>

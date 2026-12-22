@@ -4,10 +4,10 @@
       <svg class="dag-edges" :width="layout.width" :height="layout.height">
         <defs>
           <marker id="dag-ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-            <path d="M0,0 L7,3 L0,6" fill="none" stroke="#b9c0c9" stroke-width="1.4"/>
+            <path d="M0,0 L7,3 L0,6" fill="none" stroke="#b9c0c9" stroke-width="1.4" />
           </marker>
           <marker id="dag-ar-dark" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-            <path d="M0,0 L7,3 L0,6" fill="none" stroke="#8f98a3" stroke-width="1.4"/>
+            <path d="M0,0 L7,3 L0,6" fill="none" stroke="#8f98a3" stroke-width="1.4" />
           </marker>
         </defs>
         <path

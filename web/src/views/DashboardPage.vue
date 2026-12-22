@@ -44,7 +44,7 @@
         <button class="app-link-btn" @click="alertsClosed = true">忽略本次</button>
       </div>
 
-      <a-tabs v-model:activeKey="tab" @change="onTabChange">
+      <a-tabs v-model:active-key="tab" @change="onTabChange">
         <!-- ============================================================ 总览 ============================================================ -->
         <a-tab-pane key="overview" tab="总览">
           <DashboardOverview />

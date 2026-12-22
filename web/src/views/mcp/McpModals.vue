@@ -99,7 +99,7 @@
   <a-form layout="vertical">
     <a-form-item label="mcpServers 片段" extra="只导入 http(s) 地址型条目；本地进程（command / stdio）型会跳过并说明原因">
       <a-textarea v-model:value="importText" :rows="7"
-                  placeholder='{"mcpServers":{"github":{"url":"https://api.githubcopilot.com/mcp/","headers":{"Authorization":"Bearer xxx"}}}}' />
+                  placeholder="{&quot;mcpServers&quot;:{&quot;github&quot;:{&quot;url&quot;:&quot;https://api.githubcopilot.com/mcp/&quot;,&quot;headers&quot;:{&quot;Authorization&quot;:&quot;Bearer xxx&quot;}}}}" />
     </a-form-item>
   </a-form>
   <div class="import-actions">

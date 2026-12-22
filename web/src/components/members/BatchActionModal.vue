@@ -40,7 +40,7 @@
         <div v-if="!diffRows.length" class="bm-empty">没有可变更的成员</div>
       </div>
 
-      <div class="bm-warn" v-if="idpHits.length">
+      <div v-if="idpHits.length" class="bm-warn">
         <span>!</span>
         <div>
           {{ idpHits.length }} 名成员持有 IdP 组映射授予的角色，批量追加不会覆盖它们（IdP 权威）。

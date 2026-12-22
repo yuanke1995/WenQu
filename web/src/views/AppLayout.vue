@@ -51,10 +51,10 @@
       <!-- 长按菜单区 0.5s = 直接进编辑态（入口平时隐身，触屏更没有 hover，手势是常驻通道）。
            pointerdown 挂在 nav 这一层而不是逐项绑：菜单项/分组标题/引导入口全覆盖，
            将来加菜单也不用记得补。click.capture 是给长按后那次抬手点击兜底的（必须吞掉）。 -->
-      <nav class="side-nav" ref="navEl" @transitionend="onFlipEnd"
+      <nav ref="navEl" class="side-nav" @transitionend="onFlipEnd"
            @pointerdown="onNavPressStart" @contextmenu="onNavContextMenu"
            @click.capture="onNavClickCapture">
-        <button class="nav-item" :class="{ active: isActive('/chat') && !route.query.sid }" @click="navEditing ? null : newChat()" title="新建对话">
+        <button class="nav-item" :class="{ active: isActive('/chat') && !route.query.sid }" title="新建对话" @click="navEditing ? null : newChat()">
           <plus-outlined />
           <span v-if="!collapsed">新建对话</span>
         </button>
@@ -81,7 +81,7 @@
           </div>
           <div v-else-if="m.renderAs === 'group'" class="nav-group">{{ m.name }}</div>
           <button v-else class="nav-item"
-                  :class="{ active: isActive(m.path) }" @click="router.push(m.path)" :title="menuTitle(m)">
+                  :class="{ active: isActive(m.path) }" :title="menuTitle(m)" @click="router.push(m.path)">
             <component :is="iconOf(m.icon)" />
             <span v-if="!collapsed">{{ m.name }}</span>
             <span v-if="!collapsed && m.path === '/tenants' && tenantPending > 0" class="nav-pending-badge">{{ tenantPending }}</span>
@@ -99,7 +99,7 @@
              不进入这条计数，避免只聊天的用户永远看到一条消不掉的待办。
              聊天就绪即消失，对已配好的存量用户零打扰 -->
         <button v-if="guideVisible" class="nav-item guide-entry"
-                @click="guideOpen = true" :title="guideEntryTitle">
+                :title="guideEntryTitle" @click="guideOpen = true">
           <compass-outlined />
           <span v-if="!collapsed" class="guide-entry-text">配置引导</span>
           <span v-if="!collapsed" class="guide-count">{{ chatDoneCount }} / 2</span>

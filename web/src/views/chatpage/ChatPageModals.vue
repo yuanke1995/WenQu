@@ -126,8 +126,8 @@
       </div>
       <!-- 这一次摘要要保留什么、忽略什么：交给后端并进框架的摘要提示词，只作用这一次压缩，不留到之后的轮 -->
       <div v-if="store.csumInstrOpen" class="csum-instr">
-        <input :value="store.csumInstr" @update:value="v => set('csumInstr', v)" class="csum-instr-input" maxlength="200"
-               placeholder="这次摘要要保留什么、忽略什么" @keyup.enter="store.applyRecompact" />
+        <input :value="store.csumInstr" class="csum-instr-input" maxlength="200" placeholder="这次摘要要保留什么、忽略什么"
+               @update:value="v => set('csumInstr', v)" @keyup.enter="store.applyRecompact" />
         <button class="app-btn small" type="button" :disabled="store.compacting" @click="store.applyRecompact">
           {{ store.compacting ? '压缩中…' : '重新压缩' }}
         </button>

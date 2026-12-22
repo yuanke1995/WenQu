@@ -24,12 +24,12 @@
   <a-spin :spinning="apisLoading">
     <a-table :data-source="pagedApis" :row-key="r => r.id" size="middle" :pagination="false"
              :row-selection="{ selectedRowKeys: selectedApiIds, onChange: onSelectApis }">
-      <a-table-column title="方法" key="method" width="78">
+      <a-table-column key="method" title="方法" width="78">
         <template #default="{ record }">
           <span class="method-pill" :class="'m-' + (record.method || 'ALL').toLowerCase()">{{ record.method }}</span>
         </template>
       </a-table-column>
-      <a-table-column title="接口" key="iface">
+      <a-table-column key="iface" title="接口">
         <template #default="{ record }">
           <div class="pg-iface">
             <code class="pg-path" :title="record.path">{{ record.path }}</code>
@@ -38,7 +38,7 @@
           <div v-if="record.name" class="pg-iface-sub">{{ record.name }}</div>
         </template>
       </a-table-column>
-      <a-table-column title="授权点" key="perm" width="156">
+      <a-table-column key="perm" title="授权点" width="156">
         <template #default="{ record }">
           <template v-if="record.permissionCode">
             <a-tooltip :title="record.permissionCode">
@@ -63,7 +63,7 @@
           <span v-else class="app-pill warn">未标注</span>
         </template>
       </a-table-column>
-      <a-table-column title="治理状态" key="health" width="102">
+      <a-table-column key="health" title="治理状态" width="102">
         <template #default="{ record }">
           <a-tooltip :title="governanceOf(record).tip">
             <span class="app-pill" :class="governanceOf(record).tone">{{ governanceOf(record).label }}</span>
@@ -71,7 +71,7 @@
           <span v-if="governanceOf(record).more" class="pg-more">+{{ governanceOf(record).more }}</span>
         </template>
       </a-table-column>
-      <a-table-column title="操作" key="action" width="92">
+      <a-table-column key="action" title="操作" width="92">
         <template #default="{ record }">
           <span class="pg-inline">
             <button class="app-link-btn" @click="openApiEdit(record)">编辑</button>

@@ -13,7 +13,7 @@
     <a-empty v-else-if="!tabs.length" description="没有可用的功能 Tab（请联系管理员授权）"
              style="margin-top:64px" />
     <template v-else>
-      <a-tabs v-model:activeKey="active" class="quality-tabs" @change="onTab">
+      <a-tabs v-model:active-key="active" class="quality-tabs" @change="onTab">
         <a-tab-pane v-for="t in tabs" :key="t.key" :tab="t.name" />
       </a-tabs>
 

@@ -12,7 +12,7 @@
     <a-spin v-if="loading" style="display:block;margin:48px auto" />
     <a-empty v-else-if="!tabs.length" description="没有可用的功能 Tab（请联系管理员授权）"
              style="margin-top:64px" />
-    <a-tabs v-else v-model:activeKey="active" class="hub-tabs" destroy-inactive-tab-pane>
+    <a-tabs v-else v-model:active-key="active" class="hub-tabs" destroy-inactive-tab-pane>
       <a-tab-pane v-for="t in tabs" :key="t.key" :tab="t.name">
         <component :is="TAB_COMPONENTS[t.key]" />
       </a-tab-pane>

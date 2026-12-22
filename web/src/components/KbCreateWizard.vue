@@ -74,7 +74,7 @@
           <span>「{{ seededParams ? '复制原库' : currentTpl.name }}」会预置</span>
           <a-tag color="blue" style="margin:0">可修改</a-tag>
         </div>
-        <div class="preset-row" v-for="p in presetRows" :key="p.k"><span>{{ p.k }}</span><b>{{ p.v }}</b></div>
+        <div v-for="p in presetRows" :key="p.k" class="preset-row"><span>{{ p.k }}</span><b>{{ p.v }}</b></div>
         <div class="preset-tip">
           创建后可在「编辑设置 → 高级参数」逐项调整；模板不会写入文档内容。
         </div>

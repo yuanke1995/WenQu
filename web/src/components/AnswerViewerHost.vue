@@ -27,8 +27,8 @@
 
   <!-- 图片灯箱：多图切换 / 滚轮缩放 / 拖动平移 / ESC 关闭 -->
   <div v-if="previewUrl" class="lightbox" @click="closeLightbox" @wheel.prevent="onWheel">
-    <img :src="previewUrl" alt="大图预览" @click.stop @error="onImgError" class="lightbox-img"
-         :style="{ transform: 'translate(' + offset.x + 'px,' + offset.y + 'px) scale(' + zoom + ')' }"
+    <img :src="previewUrl" alt="大图预览" class="lightbox-img" :style="{ transform: 'translate(' + offset.x + 'px,' + offset.y + 'px) scale(' + zoom + ')' }" @click.stop
+         @error="onImgError"
          @mousedown="onImgMouseDown" @mousemove="onImgMouseMove" @mouseup="onImgMouseUp" @mouseleave="onImgMouseUp" @dblclick="resetView" />
     <button v-if="previewList.length > 1" class="lightbox-prev" :disabled="previewIndex === 0" @click.stop="prevImg">‹</button>
     <button v-if="previewList.length > 1" class="lightbox-next" :disabled="previewIndex === previewList.length - 1" @click.stop="nextImg">›</button>

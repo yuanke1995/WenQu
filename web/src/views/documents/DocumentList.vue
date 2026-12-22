@@ -15,7 +15,7 @@
       <a-spin :spinning="loading">
         <template v-for="d in docs" :key="d.id">
           <div :class="['doc-row', { 'row-open': expandedDocId === d.id }]" @click="onRowClick(d, $event)">
-            <span class="col-check" v-if="canManage"><a-checkbox :checked="selectedKeys.includes(d.id)" @change="e => emit('toggle-select', d.id, e)" /></span>
+            <span v-if="canManage" class="col-check"><a-checkbox :checked="selectedKeys.includes(d.id)" @change="e => emit('toggle-select', d.id, e)" /></span>
             <span v-else class="col-check"></span>
             <span class="col-name">
               <button class="doc-toggle" :title="expandedDocId === d.id ? '收起详情' : '展开详情'" @click.stop="emit('toggle-doc', d)">

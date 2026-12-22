@@ -35,7 +35,7 @@
         <button class="app-icon-btn" aria-label="关闭" @click="close"><close-outlined /></button>
       </div>
 
-      <a-tabs v-model:activeKey="tab" class="dr-tabs">
+      <a-tabs v-model:active-key="tab" class="dr-tabs">
         <!-- 正文 -->
         <a-tab-pane key="content" tab="正文">
           <div class="dr-view-tabs">

@@ -157,8 +157,8 @@
         </div>
         <template v-for="row in sandboxRows" :key="row.key">
           <button v-if="row.type === 'dir'" type="button" class="rs-sb-dir"
-                  @click="toggleSandboxDir(row.dir.path)"
-                  :title="(row.open ? '收起 ' : '展开 ') + row.dir.path + '/（' + row.dir.count + ' 个文件）'">
+                  :title="(row.open ? '收起 ' : '展开 ') + row.dir.path + '/（' + row.dir.count + ' 个文件）'"
+                  @click="toggleSandboxDir(row.dir.path)">
             <span v-for="i in row.depth" :key="i" class="rs-sb-ind" />
             <caret-right-outlined class="rs-caret" :class="{ open: row.open }" />
             <folder-open-outlined v-if="row.open" class="rs-ic" />

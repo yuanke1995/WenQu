@@ -64,7 +64,7 @@
                     title="在模型矩阵中查看全部" @click="emit('open-matrix')">+{{ (p.modelBriefs || []).length - 3 }}</button>
             <span v-if="!p.modelCount" class="pv-none">未登记模型</span>
           </div>
-          <div class="pv-remark" v-if="p.remark">{{ p.remark }}</div>
+          <div v-if="p.remark" class="pv-remark">{{ p.remark }}</div>
           <!-- meta 行：核验新鲜度 + 近 7 天用量，回答「这家现在能不能用、用得多不多」 -->
           <div class="pv-meta">
             <span>上次核验 {{ p.lastVerifiedAt ? relTime(p.lastVerifiedAt) : '从未' }}<template v-if="p.lastVerifiedAt && p.lastVerifyMs != null"> · {{ p.lastVerifyMs }}ms</template></span>

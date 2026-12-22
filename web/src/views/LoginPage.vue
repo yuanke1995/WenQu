@@ -64,15 +64,15 @@
               </a-form-item>
             </template>
             <a-form-item v-else label="登录账号">
-              <a-input v-model:value="form.identifier" placeholder="请输入登录账号" autocomplete="username" @pressEnter="submit" />
+              <a-input v-model:value="form.identifier" placeholder="请输入登录账号" autocomplete="username" @press-enter="submit" />
             </a-form-item>
 
             <a-form-item label="密码">
               <a-input-password v-model:value="form.password" placeholder="请输入密码"
-                                :autocomplete="isInit ? 'new-password' : 'current-password'" @pressEnter="submit" />
+                                :autocomplete="isInit ? 'new-password' : 'current-password'" @press-enter="submit" />
             </a-form-item>
             <a-form-item v-if="isInit" label="确认密码">
-              <a-input-password v-model:value="form.confirm" placeholder="再次输入密码" autocomplete="new-password" @pressEnter="submit" />
+              <a-input-password v-model:value="form.confirm" placeholder="再次输入密码" autocomplete="new-password" @press-enter="submit" />
             </a-form-item>
 
             <button class="app-btn login-btn" :disabled="loading" @click="submit">

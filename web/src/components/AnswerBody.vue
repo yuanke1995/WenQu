@@ -4,7 +4,7 @@
        外部传入的 class（如时间线段的 tl-text）由 Vue 的属性透传落到本根元素上，不用另开入口。 -->
   <div ref="rootEl" class="md"
        :data-msg-index="msgIndex >= 0 ? msgIndex : undefined"
-       v-html="html" @click="onClick" @mouseover="onHover" @mouseleave="scheduleCloseRefTip" />
+       @click="onClick" @mouseover="onHover" @mouseleave="scheduleCloseRefTip" v-html="html" />
 </template>
 
 <script setup>

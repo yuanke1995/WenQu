@@ -49,7 +49,7 @@
 
       <!-- 高级参数：默认收起（小白不改就能用），每个字段的问号里有"这是什么/什么时候才需要调" -->
       <a-divider class="kb-divider" plain>高级参数（可选）</a-divider>
-      <a-collapse v-model:activeKey="advActive" ghost class="kb-adv">
+      <a-collapse v-model:active-key="advActive" ghost class="kb-adv">
         <a-collapse-panel key="q">
           <template #header>
             <span>检索参数</span>

@@ -13,7 +13,7 @@
           <div>
             <div class="iv-label">入参（JSON）</div>
             <a-textarea v-model:value="argsText" class="iv-json" :rows="7" spellcheck="false"
-                        placeholder='{ "metric": "dau" }' />
+                        placeholder="{ &quot;metric&quot;: &quot;dau&quot; }" />
             <div class="iv-hint">本地校验 JSON，不合法不发请求</div>
           </div>
           <div>

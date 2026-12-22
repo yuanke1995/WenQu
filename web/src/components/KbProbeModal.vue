@@ -96,14 +96,14 @@
             <div class="kv"><span>重排</span><b>{{ result.rerankApplied ? '已执行' : (result.rerankSkipReason || '未执行') }}</b></div>
           </div>
 
-          <div class="diag-sec" v-if="result.params">
+          <div v-if="result.params" class="diag-sec">
             <div class="diag-t">本库生效参数</div>
             <div class="kv"><span>向量权重</span><b>{{ result.params.vectorWeight }}</b></div>
             <div class="kv"><span>关键词权重</span><b>{{ result.params.keywordWeight }}</b></div>
             <div class="kv"><span>向量阈值</span><b>{{ result.params.vecThreshold }}</b></div>
             <div class="kv"><span>重排模型</span><b>{{ friendlyModel(result.params.rerankModel) }}</b></div>
-            <div class="kv" v-if="result.params.rerankMinHits != null"><span>重排触发下限</span><b>{{ result.params.rerankMinHits }} 块</b></div>
-            <div class="kv" v-if="result.params.rerankMaxHits != null"><span>重排窗口</span><b>{{ result.params.rerankMaxHits }} 块</b></div>
+            <div v-if="result.params.rerankMinHits != null" class="kv"><span>重排触发下限</span><b>{{ result.params.rerankMinHits }} 块</b></div>
+            <div v-if="result.params.rerankMaxHits != null" class="kv"><span>重排窗口</span><b>{{ result.params.rerankMaxHits }} 块</b></div>
           </div>
 
           <div class="diag-sec">
@@ -118,7 +118,7 @@
             <div class="diag-note">「没用」会进入该库的未命中列表，并带上这次的问题与来源。</div>
           </div>
 
-          <div class="diag-sec" v-if="suggestions.length">
+          <div v-if="suggestions.length" class="diag-sec">
             <div class="diag-t">建议动作</div>
             <div v-for="(s, i) in suggestions" :key="i" class="sug-row">
               <i :class="['sug-dot', s.type]"></i>
@@ -126,7 +126,7 @@
             </div>
           </div>
 
-          <div class="diag-sec" v-if="result.warnings?.length">
+          <div v-if="result.warnings?.length" class="diag-sec">
             <div class="diag-t">降级提示</div>
             <div v-for="w in result.warnings" :key="w" class="diag-warn">{{ w }}</div>
           </div>

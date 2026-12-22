@@ -39,18 +39,18 @@
         <a-form layout="vertical" class="join-form" @submit.prevent="submit">
           <a-form-item label="登录账号" required>
             <a-input v-model:value="form.uid" :maxlength="64" autocomplete="off"
-                     placeholder="字母、数字、点、下划线或短横线" @pressEnter="submit" />
+                     placeholder="字母、数字、点、下划线或短横线" @press-enter="submit" />
           </a-form-item>
           <a-form-item label="设置密码" required>
             <a-input-password v-model:value="form.password" :maxlength="128" autocomplete="new-password"
-                              placeholder="至少 6 位" @pressEnter="submit" />
+                              placeholder="至少 6 位" @press-enter="submit" />
           </a-form-item>
           <a-form-item label="姓名" extra="选填，用于成员列表展示">
-            <a-input v-model:value="form.username" :maxlength="100" autocomplete="off" @pressEnter="submit" />
+            <a-input v-model:value="form.username" :maxlength="100" autocomplete="off" @press-enter="submit" />
           </a-form-item>
           <a-form-item label="通知邮箱" extra="选填。用于接收待处理与失败类邮件提醒">
             <a-input v-model:value="form.email" :maxlength="160" autocomplete="off"
-                     placeholder="name@company.com" @pressEnter="submit" />
+                     placeholder="name@company.com" @press-enter="submit" />
           </a-form-item>
           <button class="join-submit" type="button" :disabled="busy" @click="submit">
             {{ busy ? '创建中…' : '创建账号并加入' }}

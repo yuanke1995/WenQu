@@ -129,9 +129,9 @@ function questionFor (i) {
         <DegradationBar v-if="m.role === 'ai'" :items="degradationItems(m)" :warn="degradationWarn(m)" />
 
         <slot name="sources" :m="m" :i="i">
-          <SourceList v-if="m.role === 'ai' && hasSources(m)" :sources="m.sources"
-                      :title="sourceTitle(m)" :question="questionFor(i)" :can-feedback="!!sessionId"
-                      v-model:open="m.srcOpen" />
+          <SourceList v-if="m.role === 'ai' && hasSources(m)" v-model:open="m.srcOpen"
+                      :sources="m.sources" :title="sourceTitle(m)" :question="questionFor(i)"
+                      :can-feedback="!!sessionId" />
         </slot>
 
         <slot name="sources-after" :m="m" :i="i" />

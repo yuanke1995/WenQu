@@ -82,7 +82,7 @@
         </div>
 
         <!-- 高级配置：默认折叠（默认全部自动）；能力位 + 思考 -->
-        <a-collapse v-model:activeKey="advKeys" ghost class="pm-advanced">
+        <a-collapse v-model:active-key="advKeys" ghost class="pm-advanced">
           <a-collapse-panel key="adv" header="高级配置（默认自动，异常时再改）">
             <template v-if="editCapApplies">
               <div class="pm-field">

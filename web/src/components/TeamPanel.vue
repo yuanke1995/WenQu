@@ -5,7 +5,7 @@
       <div class="tp-head-l">
         <span class="tp-ic">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20"/>
+            <circle cx="9" cy="8" r="3" /><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5" /><circle cx="17" cy="9" r="2" /><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20" />
           </svg>
         </span>
         <div>
@@ -68,10 +68,10 @@
               </div>
               <div class="mem-acts" @click.stop>
                 <button class="iact" type="button" title="进入会话发消息" @click="openMember(row.m)">
-                  <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+                  <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M8 9h8M8 13h5" /></svg>
                 </button>
                 <button v-if="busy(row.m.state)" class="iact danger" type="button" title="叫停该成员当前轮" @click="interrupt(row.m)">
-                  <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                  <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
                 </button>
               </div>
             </div>

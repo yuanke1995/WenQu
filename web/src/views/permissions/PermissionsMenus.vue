@@ -18,14 +18,14 @@
 
   <a-spin :spinning="menusLoading">
     <a-table :data-source="menuRows" :row-key="r => r.id" size="middle" :pagination="false" :scroll="{ x: 1040 }">
-      <a-table-column title="" key="drag" width="34">
+      <a-table-column key="drag" title="" width="34">
         <template #default="{ record }">
           <span class="pg-drag" draggable="true" title="拖拽到同级另一行上可调整顺序"
                 @dragstart="onDragStart(record)" @dragend="dragId = ''"
                 @dragover.prevent @drop.prevent="dropOn(record)">⠿</span>
         </template>
       </a-table-column>
-      <a-table-column title="菜单" key="name">
+      <a-table-column key="name" title="菜单">
         <template #default="{ record }">
           <span class="pg-menu" @dragover.prevent @drop.prevent="dropOn(record)">
             <span class="pg-indent" :style="{ width: Math.max(0, (record.__depth || 0)) * 16 + 'px' }"></span>
@@ -38,23 +38,23 @@
           </span>
         </template>
       </a-table-column>
-      <a-table-column title="路径" key="path">
+      <a-table-column key="path" title="路径">
         <template #default="{ record }">
           <code v-if="record.path" class="pg-path">{{ record.path }}</code>
           <span v-else class="pg-none">—</span>
         </template>
       </a-table-column>
-      <a-table-column title="渲染位置" key="renderAs" width="100">
+      <a-table-column key="renderAs" title="渲染位置" width="100">
         <template #default="{ record }">
           <span class="app-pill" :class="record.renderAs === 'tab' ? 'violet' : 'muted'">
             {{ renderLabel(record.renderAs) }}
           </span>
         </template>
       </a-table-column>
-      <a-table-column title="排序" key="sort" width="70">
+      <a-table-column key="sort" title="排序" width="70">
         <template #default="{ record }"><span class="pg-none">{{ record.sortOrder ?? 0 }}</span></template>
       </a-table-column>
-      <a-table-column title="可见角色" key="roles" width="200">
+      <a-table-column key="roles" title="可见角色" width="200">
         <template #default="{ record }">
           <template v-if="menuRolesFailed">
             <button class="app-link-btn" @click="loadMenuRoles">取数失败 · 重试</button>
@@ -68,13 +68,13 @@
           </template>
         </template>
       </a-table-column>
-      <a-table-column title="可见" key="visible" width="80">
+      <a-table-column key="visible" title="可见" width="80">
         <template #default="{ record }">
           <a-switch size="small" :checked="record.visible !== 0" :loading="visibleSaving === record.id"
                     @change="v => toggleMenuVisible(record, v)" />
         </template>
       </a-table-column>
-      <a-table-column title="操作" key="action" width="120">
+      <a-table-column key="action" title="操作" width="120">
         <template #default="{ record }">
           <span class="pg-inline">
             <button class="app-link-btn" @click="openMenuEdit(record)">编辑</button>

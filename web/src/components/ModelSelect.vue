@@ -66,7 +66,7 @@
     <template v-if="!loading && !groups.length" #notFoundContent>
       <div class="ms-empty">
         暂无可用模型
-        <div class="ms-empty-tip" v-if="adminTipVisible">请先到「模型供应商」新建供应商并登记模型</div>
+        <div v-if="adminTipVisible" class="ms-empty-tip">请先到「模型供应商」新建供应商并登记模型</div>
       </div>
     </template>
     <!-- 运行设置：模型列表与思考/上下文/检索收在同一张下拉里。

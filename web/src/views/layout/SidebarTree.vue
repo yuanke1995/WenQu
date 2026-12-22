@@ -15,8 +15,8 @@
             <!-- single（只剩一个真实工作区）时分区头整行隐去：「工作区 (1)」与空间头是两行
                  几乎相同的信息。它承载的「新建工作区 / 这台电脑」并入空间头 ⋯ 菜单；
                  「一键展开/折叠全部」在 N=1 下没有意义，折叠开关由空间头自己的箭头承担。 -->
-            <div v-if="!sec.single" class="side-sec-head clickable" role="button" :tabindex="0"
-                 :ref="el => setSecHeadEl(sec.key, el)"
+            <div v-if="!sec.single" :ref="el => setSecHeadEl(sec.key, el)" class="side-sec-head clickable" role="button"
+                 :tabindex="0"
                  :class="{ dragging: sectionDragging.armed && sectionDragging.key === sec.key }"
                  :aria-expanded="String(!secHidden(sec))"
                  :title="(secHidden(sec) ? '展开：' : '收起：') + sec.title"

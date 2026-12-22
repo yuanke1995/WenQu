@@ -9,8 +9,8 @@
     <button class="m-ch-btn" title="在本会话中查找" aria-label="在本会话中查找" @click="$emit('search')">
       <search-outlined />
     </button>
-    <button class="m-ch-btn" :class="{ 'share-on': shareActive }" @click="$emit('share')"
-            :title="shareActive ? '这段对话正在对外分享（只读链接生效中）' : '分享这段对话（只读链接）'">
+    <button class="m-ch-btn" :class="{ 'share-on': shareActive }" :title="shareActive ? '这段对话正在对外分享（只读链接生效中）' : '分享这段对话（只读链接）'"
+            @click="$emit('share')">
       <share-alt-outlined />
     </button>
     <!-- 状态面板：窄屏是覆盖式 sheet，点开即用；文案用图标，语义靠 title 提示 -->

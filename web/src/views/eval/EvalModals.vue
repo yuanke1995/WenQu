@@ -27,7 +27,7 @@
       </div>
       <div class="ev-form-row"><label>qrels</label>
         <a-textarea v-model:value="caseModal.form.qrelsText" :rows="4"
-                    placeholder='[{"knowledgeId":"...","role":"gold","relevance":2}]' />
+                    placeholder="[{&quot;knowledgeId&quot;:&quot;...&quot;,&quot;role&quot;:&quot;gold&quot;,&quot;relevance&quot;:2}]" />
         <div class="ev-muted">role：gold / supporting / distractor / forbidden；留空时按期望知识块生成 gold。</div>
       </div>
       <div class="ev-form-row"><label>事实点</label>

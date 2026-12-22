@@ -11,7 +11,7 @@
     </button>
     <div v-if="open" class="rpc-body">
       <div v-if="!steps.length" class="rpc-tip">{{ running ? '正在准备…' : '这一轮没有调用工具，直接作答。' }}</div>
-      <div v-else class="rpc-list" :class="{ 'has-err': shownFailedOpen }" ref="listEl">
+      <div v-else ref="listEl" class="rpc-list" :class="{ 'has-err': shownFailedOpen }">
         <div v-for="(t, ti) in shown" :key="ti" class="rpc-step"
              :class="{ run: isRun(t), err: t.status === 'error', off: t.denied, open: t.status === 'error' && t._open }"
              @click="t.status === 'error' && (t._open = !t._open)">

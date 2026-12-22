@@ -165,10 +165,10 @@ const showStop = computed(() => props.sending && !(props.steerable && props.canS
     <slot name="above" />
     <!-- 顶替态（挂起提问卡 / 待批计划卡）：页面给整块面板，卡片样式仍由本组件提供 -->
     <slot v-if="replaceBox" name="replace" />
-    <div v-else class="ci-box" ref="boxRef" :class="{ 'ci-resized': boxHeight != null }" :style="boxStyle">
+    <div v-else ref="boxRef" class="ci-box" :class="{ 'ci-resized': boxHeight != null }" :style="boxStyle">
       <!-- 顶部拖拽热区：不画图标，光标到卡片上沿变 ns-resize 即是入口；按住向上拖放大、向下拖缩小（上沿跟着鼠标走）；双击还原自适应。窄屏隐藏（触屏不需要拖拽） -->
-      <div class="ci-grip" @mousedown.prevent="onResizeStart" @dblclick="resetHeight"
-           title="拖动调整输入框高度 · 双击还原"></div>
+      <div class="ci-grip" title="拖动调整输入框高度 · 双击还原" @mousedown.prevent="onResizeStart"
+           @dblclick="resetHeight"></div>
       <slot />
       <div class="ci-composer-wrap">
         <Composer ref="composerRef" :model-value="modelValue" :resolve="resolve" :placeholder="placeholder"
