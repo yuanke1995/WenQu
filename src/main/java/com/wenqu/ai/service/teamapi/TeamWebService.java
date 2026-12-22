@@ -1,9 +1,12 @@
 package com.wenqu.ai.service.teamapi;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
@@ -13,11 +16,15 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 import com.wenqu.ai.vo.team.TeamDrainVo;
 import com.wenqu.ai.vo.team.TeamEnabledVo;
+import com.wenqu.ai.vo.team.TeamFeedVo;
 import com.wenqu.ai.vo.team.TeamInterruptVo;
 import com.wenqu.ai.vo.team.TeamMemberVo;
 import com.wenqu.ai.vo.team.TeamMessageVo;
+import com.wenqu.ai.vo.team.TeamPendingItemVo;
+import com.wenqu.ai.vo.team.TeamPendingVo;
 import com.wenqu.ai.vo.team.TeamSendVo;
 import com.wenqu.ai.vo.team.TeamTaskEventVo;
 import com.wenqu.ai.vo.team.TeamTasksVo;
@@ -33,6 +40,8 @@ public class TeamWebService {
     private final WenquTeamGateway teamGateway;
     private final TeamTaskEventService taskEventService;
     private final TeamMemberLiveFeed liveFeed;
+    private final HitlDecisionService hitlDecisionService;
+    private final TeamFeedService teamFeedService;
 
     public ResultJson<TeamEnabledVo> isEnabled(String sessionId) {
         String uid = RequestUser.uid();
@@ -67,14 +76,21 @@ public class TeamWebService {
     public ResultJson<TeamSendVo> send(String rootId, String member, String message) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
-        boolean ok = teamGateway.send(rootId, "lead", member, message);
+        Session target = sessionService.findTeamMember(rootId, member);
+        if (target == null) {
+            throw new BizException(404, "成员不存在：" + member);
+        }
+        String to = target.getMemberName() == null || target.getMemberName().isBlank()
+                ? member : target.getMemberName();
+        boolean ok = teamGateway.send(rootId, "lead", to, message);
         return ResultJson.ok(new TeamSendVo(ok));
     }
 
     public ResultJson<TeamInterruptVo> interrupt(String rootId, String memberSessionId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
-        boolean ok = teamService.interruptMember(uid, memberSessionId);
+        requireMember(rootId, memberSessionId, uid);
+        boolean ok = teamService.interruptMember(uid, rootId, memberSessionId);
         return ResultJson.ok(new TeamInterruptVo(ok));
     }
 
@@ -87,11 +103,7 @@ public class TeamWebService {
     public ResultJson<List<Map<String, Object>>> memberHistory(String rootId, String memberId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
-        Session member = sessionService.sessionById(memberId);
-        if (member == null || !SessionService.KIND_TEAM.equals(member.getKind())
-                || !rootId.equals(member.getRootSessionId()) || !uid.equals(member.getUserId())) {
-            throw new BizException(403, "该会话不是本团队的成员");
-        }
+        requireMember(rootId, memberId, uid);
         return ResultJson.ok(sessionService.getHistory(memberId));
     }
 
@@ -121,5 +133,36 @@ public class TeamWebService {
         String uid = RequestUser.uid();
         sessionService.assertOwned(rootId, uid);
         return ResultJson.ok(taskEventService.list(rootId, taskId));
+    }
+
+    /** 团队动态时间轴：最近消息 + 任务事件按时间倒序合并（替代前端逐任务拉事件）。 */
+    public ResultJson<TeamFeedVo> feed(String rootId, int limit) {
+        String uid = RequestUser.uid();
+        sessionService.assertOwned(rootId, uid);
+        return ResultJson.ok(teamFeedService.feed(rootId, limit));
+    }
+
+    /** 待确认聚合：根会话下所有成员当前挂起的工具审批卡。 */
+    public ResultJson<TeamPendingVo> pending(String rootId) {
+        String uid = RequestUser.uid();
+        sessionService.assertOwned(rootId, uid);
+        List<TeamPendingItemVo> items = new ArrayList<>();
+        for (AgentTeamService.Member m : teamService.listMembers(rootId, uid)) {
+            for (HitlToolApprovalVo v : hitlDecisionService.listPendingApprovals(m.sessionId(), uid)) {
+                items.add(new TeamPendingItemVo(v.approvalId(), m.sessionId(), m.name(), v.tool(),
+                        v.label(), v.hint(), v.args(), v.reason(), v.createdAt(), v.remainingMs(), v.live()));
+            }
+        }
+        items.sort(Comparator.comparingLong(TeamPendingItemVo::createdAt).reversed());
+        return ResultJson.ok(new TeamPendingVo(items));
+    }
+
+    private Session requireMember(String rootId, String memberId, String uid) {
+        Session member = sessionService.sessionById(memberId);
+        if (member == null || !SessionService.KIND_TEAM.equals(member.getKind())
+                || !rootId.equals(member.getRootSessionId()) || !uid.equals(member.getUserId())) {
+            throw new BizException(403, "该成员不属于此团队");
+        }
+        return member;
     }
 }

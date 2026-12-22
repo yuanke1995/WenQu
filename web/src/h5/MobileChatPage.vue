@@ -30,6 +30,9 @@
     <!-- 连通性：本机断网与服务器不通分开说一行（/m/chat 不经工作台外壳，这里自己挂一份） -->
     <NetBanner />
 
+    <!-- 团队任务条：会话开启团队且有名册时显示，点开全高团队 sheet -->
+    <MobileTeamBar :sid="currentSessionId || ''" @open="teamOpen = true" />
+
     <!-- 新版本已就绪：Service Worker 装好新资源后提示一次（见 h5/pwa.js）。
          不自动刷新——生成中的回答会被打断；用户自己决定什么时候换到新版 -->
     <div v-if="swUpdateReady" class="m-update" role="status">
@@ -170,6 +173,11 @@
 
     <MobileComposer />
     <MobileOverlays />
+    <MobileTeamSheet :open="teamOpen" :sid="currentSessionId || ''" :session-title="currentSessionTitle"
+                     :agent-name="currentAgentName || (currentAgent && currentAgent.name) || ''"
+                     :agent="currentAgent || null" :agents="agentList || []" :msg="panelAi"
+                     @close="teamOpen = false" />
+    <TeamMemberDrawer :agents="agentList || []" :root-title="currentSessionTitle" />
   </div>
 </template>
 
@@ -193,6 +201,9 @@ import { useMobileGoalPlan } from './mobilechat/useMobileGoalPlan'
 import { useMobileLightbox } from './mobilechat/useMobileLightbox'
 import MobileComposer from './mobilechat/MobileComposer.vue'
 import MobileOverlays from './mobilechat/MobileOverlays.vue'
+import MobileTeamBar from './MobileTeamBar.vue'
+import MobileTeamSheet from './MobileTeamSheet.vue'
+import TeamMemberDrawer from '../components/team/TeamMemberDrawer.vue'
 import { useNotifications } from '../chat/useNotifications'
 import { submitFeedback as apiSubmitFeedback, getKnowledgeDetail } from '../api'
 import { renderMd, prepKnowledgeContent, enhanceDiagrams } from '../utils/markdown'
@@ -230,6 +241,7 @@ import MsgDivider from '../components/MsgDivider.vue'
 import { chatDone, guideSnoozed, refreshSetupGuide, setupGuide } from '../utils/setupGuide'
 
 const router = useRouter()
+const teamOpen = ref(false)
 
 // ==================== 滚动（引擎 hooks 的落点） ====================
 const box = ref(null)
@@ -317,7 +329,7 @@ const engine = useChatEngine({
 provide('wqChat', engine)
 const {
   text, canSend, send, stop, streamAnswer, messages, loading, currentSessionId, currentSessionTitle,
-  panelAi,
+  panelAi, currentAgent, currentAgentName, agentList,
   // 运行中插话：发送键与 PC 同一个出口（引擎的 send 在生成中当场送进本轮），
   // 队列条目上那颗主按钮留作「没送达的再送一次」——触屏不引入长按之类的隐藏手势
   steerQueue, sendSteer, editSteer, dropSteer,

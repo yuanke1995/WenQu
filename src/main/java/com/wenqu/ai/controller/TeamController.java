@@ -14,9 +14,11 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.teamapi.TeamWebService;
 import com.wenqu.ai.vo.team.TeamDrainVo;
 import com.wenqu.ai.vo.team.TeamEnabledVo;
+import com.wenqu.ai.vo.team.TeamFeedVo;
 import com.wenqu.ai.vo.team.TeamInterruptVo;
 import com.wenqu.ai.vo.team.TeamMemberVo;
 import com.wenqu.ai.vo.team.TeamMessageVo;
+import com.wenqu.ai.vo.team.TeamPendingVo;
 import com.wenqu.ai.vo.team.TeamSendVo;
 import com.wenqu.ai.vo.team.TeamTaskEventVo;
 import com.wenqu.ai.vo.team.TeamTasksVo;
@@ -104,5 +106,18 @@ public class TeamController {
     public ResultJson<List<TeamTaskEventVo>> taskEvents(@PathVariable String rootId,
                                                         @PathVariable String taskId) {
         return teamWebService.taskEvents(rootId, taskId);
+    }
+
+    @Operation(summary = "团队动态时间轴", description = "最近成员消息与任务事件按时间倒序合并")
+    @GetMapping("/{rootId}/feed")
+    public ResultJson<TeamFeedVo> feed(@PathVariable String rootId,
+                                       @RequestParam(defaultValue = "50") int limit) {
+        return teamWebService.feed(rootId, limit);
+    }
+
+    @Operation(summary = "团队成员待确认项", description = "根会话下所有成员当前挂起的工具审批")
+    @GetMapping("/{rootId}/pending")
+    public ResultJson<TeamPendingVo> pending(@PathVariable String rootId) {
+        return teamWebService.pending(rootId);
     }
 }

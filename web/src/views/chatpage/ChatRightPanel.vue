@@ -18,6 +18,7 @@
               <component :is="t.icon" class="rp-tab-ic" />
               {{ t.label }}<span v-if="tabCount(t.key)" class="rp-tab-n">{{ tabCount(t.key) }}</span>
               <span v-if="t.key === 'process' && store.processFailCount" class="rp-tab-badge">{{ store.processFailCount }}</span>
+              <span v-if="t.key === 'team' && teamPending" class="rp-tab-badge">{{ teamPending }}</span>
             </button>
             <button type="button" class="rp-tab-close" :title="'关闭' + t.label + '页签'"
                     :aria-label="'关闭' + t.label + '页签'" @click.stop="store.closeTab(t.id)">
@@ -256,6 +257,7 @@ import TeamPanel from '../../components/TeamPanel.vue'
 import { ApiOutlined, CaretRightOutlined, CheckOutlined, CloseOutlined, DownloadOutlined, ExportOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined, FolderOutlined, GlobalOutlined, OrderedListOutlined, PlusOutlined, SaveOutlined, TeamOutlined } from '@ant-design/icons-vue'
 import { computed, inject, ref } from 'vue'
 import { RAIL_TABS } from '../../chat/useHeadStatus'
+import { teamStateOf } from '../../chat/teamStore'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）
 const store = inject('chatCtx')
 const set = (k, v) => { store[k] = v }
@@ -275,11 +277,17 @@ const tabDefs = computed(() => RAIL_TABS
 const openTabDefs = computed(() => store.openTabs
   .filter(t => !(t.key === 'team' && store.memberViewRoot))
   .map(t => ({ id: t.id, key: t.key, ...(TAB_META[t.key] || { label: t.key }) })))
+const teamState = computed(() => (store.currentSessionId ? teamStateOf(store.currentSessionId) : null))
+const teamPending = computed(() => {
+  const st = teamState.value
+  return st && st.enabled && st.ready ? (st.pending || []).length : 0
+})
 const tabCount = key => ({
   process: store.processSteps.length,
   sources: store.groupedSources.length,
   files: store.fileTabCount,
-  browser: store.browserSnapshots.length
+  browser: store.browserSnapshots.length,
+  team: teamState.value && teamState.value.enabled ? (teamState.value.members || []).length : 0
 }[key] || 0)
 const addOpen = ref(false)
 const onOpenTab = ({ key }) => {

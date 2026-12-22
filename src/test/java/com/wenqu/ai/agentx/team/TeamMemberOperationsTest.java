@@ -1,6 +1,7 @@
 package com.wenqu.ai.agentx.team;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserIdentityService;
+import io.agentscope.harness.agent.filesystem.remote.store.StoreItem;
 import io.agentscope.harness.agent.team.TeamClient;
 
 /**
@@ -126,5 +128,44 @@ class TeamMemberOperationsTest {
         ops.spawnMemberSession("root-1", "reviewer", null);
 
         verify(sessionService).createTeamSession("u1", "root-1", "root-1", "reviewer", "lead-a");
+    }
+
+    @Test
+    @DisplayName("spawn 前任务已指派给成员 → 建好后补唤醒，避免成员停在 IDLE")
+    void assignedBeforeSpawnWakesMember() {
+        Agent lead = agent("lead-a", "主助手");
+        Agent sub = agent("sub-a", "智报助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.resolveForTurn("sub-a", null)).thenReturn(sub);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of(sub));
+        when(store.search(eq(List.of("teams", "default", "root-1", "tasks")), eq(100), eq(0)))
+                .thenReturn(List.of(new StoreItem("task-1",
+                        Map.of("owner", "reviewer", "state", "pending"), 1L)));
+
+        ops.spawnMemberSession("root-1", "reviewer", "sub-a");
+
+        verify(teamWakeService).wake(eq("u1"), eq("child-1"), eq("sub-a"), anyString());
+    }
+
+    @Test
+    @DisplayName("spawn 时名下任务仍被阻塞 → 不叫醒，留在 IDLE")
+    void blockedTaskDoesNotWakeMember() {
+        Agent lead = agent("lead-a", "主助手");
+        Agent sub = agent("sub-a", "智报助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.resolveForTurn("sub-a", null)).thenReturn(sub);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of(sub));
+        when(store.search(eq(List.of("teams", "default", "root-1", "tasks")), eq(100), eq(0)))
+                .thenReturn(List.of(
+                        new StoreItem("task-1", Map.of("taskId", "task-1", "state", "pending",
+                                "owner", "other", "blockedBy", List.of()), 1L),
+                        new StoreItem("task-2", Map.of("taskId", "task-2", "state", "pending",
+                                "owner", "reviewer", "blockedBy", List.of("task-1")), 2L)));
+
+        ops.spawnMemberSession("root-1", "reviewer", "sub-a");
+
+        verify(teamWakeService, never()).wake(anyString(), anyString(), anyString(), anyString());
     }
 }

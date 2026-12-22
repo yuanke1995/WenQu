@@ -146,8 +146,6 @@ import ToolSpillButton from '../components/ToolSpillButton.vue'
 import SessionEventsPanel from '../components/SessionEventsPanel.vue'
 // 右栏「过程」卡：跑轮时实时滚动工具步（数据就是引擎那份消息对象，不另取数）
 import RightProcessCard from '../components/RightProcessCard.vue'
-import TeamPanel from '../components/TeamPanel.vue'
-import TeamPill from '../components/TeamPill.vue'
 // 右栏「浏览」卡：助手本轮浏览器操作的只读快照镜像（唯一出口是「在新窗口打开」）
 import BrowserPanel from '../components/BrowserPanel.vue'
 // 顶栏「子智能体」药丸：派遣在跑时给一个不随正文滚走的位置（PC 浮层 / 触屏底部 sheet 同一份组件）

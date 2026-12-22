@@ -22,7 +22,9 @@ public class AgentxTeamMode {
                 ? cmd.getTeamRootSessionId() : cmd.getSessionId();
         boolean isLead = cmd.getMemberSessionId() == null || cmd.getMemberSessionId().isBlank();
         String role = isLead ? com.wenqu.ai.agentx.team.WenquTeamGateway.LEAD : cmd.getMemberName();
-        teamGateway.ensureTeam(root, cmd.getAgentId());
+        // 只有 lead 轮才更新 lead 身份：成员轮也跑 ensureTeam，若把成员的 agentId 传进去，
+        // 会把 leadAgentByRoot/meta.leadRef 覆盖成成员助手，后续 spawnMember 的委派清单校验全部失败。
+        teamGateway.ensureTeam(root, isLead ? cmd.getAgentId() : null);
         agentBuilder.teamsMode(teamGateway.client(), teamGateway.contextFor(root, role, isLead), cmd.getSessionId());
     }
 }

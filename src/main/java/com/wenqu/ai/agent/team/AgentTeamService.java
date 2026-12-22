@@ -4,11 +4,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.session.SessionService;
-import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.session.SessionService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -39,9 +40,9 @@ public class AgentTeamService {
     private final ChatRunRuntime chatRunRuntime;
 
     public AgentTeamService(SessionService sessionService,
-                            com.wenqu.ai.agentx.FrameworkSessions frameworkSessions,
+                            FrameworkSessions frameworkSessions,
                             ChatRunBus chatRunBus,
-                            com.wenqu.ai.agent.chat.ChatRunRuntime chatRunRuntime) {
+                            ChatRunRuntime chatRunRuntime) {
         this.sessionService = sessionService;
         this.frameworkSessions = frameworkSessions;
         this.chatRunBus = chatRunBus;
@@ -56,19 +57,49 @@ public class AgentTeamService {
     /**
      * 设置会话团队开关，并强制重建该会话的常驻实例——团队工具与团队提示词都是在 build 期
      * 装配的，开关一变不重建，新工具永远挂不上。
-     * <p>关闭时整棵树都要在下一步失去团队工具面：叫停并逐出全部在飞成员实例；成员会话与任务板保留
-     * （对齐 DSH「关掉只隐藏工具、保留数据」）。
+     * <p>关闭时整棵树挂起（停轮 + 逐出实例 + 落 SUSPENDED）；成员会话与任务板保留
+     * （对齐 DSH「关掉只隐藏工具、保留数据」）。重新开启把挂起/停止的成员恢复为空闲。
      */
     public void setEnabled(String uid, String sessionId, boolean enabled) {
         sessionService.setTeamEnabled(uid, sessionId, enabled);
-        try { frameworkSessions.evictSession(uid, sessionId); } catch (Exception ignored) { }
-        if (!enabled) {
+        try {
+            frameworkSessions.evictSession(uid, sessionId);
+        } catch (Exception e) {
+            log.warn("[TEAM] 根实例逐出失败 root={}: {}", sessionId, e.toString());
+        }
+        if (enabled) {
+            resumeTree(uid, sessionId);
+        } else {
+            suspendTree(uid, sessionId);
+        }
+    }
+
+    /** 关闭团队：停轮 + 逐出实例 + 落 SUSPENDED（不是用户叫停的 STOPPED）。 */
+    private void suspendTree(String uid, String rootSessionId) {
+        for (Member m : listMembers(rootSessionId, uid)) {
+            if ("SUSPENDED".equals(m.state())){ continue; }
             try {
-                for (Member m : listMembers(sessionId, uid)) {
-                    interruptMember(uid, m.sessionId());
-                    try { frameworkSessions.evictSession(uid, m.sessionId()); } catch (Exception ignored) { }
-                }
-            } catch (Exception ignored) { }
+                chatRunRuntime.stopTurn(m.sessionId(), uid);
+                frameworkSessions.markPendingTerminal(uid, m.sessionId(), "STOPPED");
+                frameworkSessions.evictSession(uid, m.sessionId());
+                sessionService.updateMemberState(m.sessionId(), "SUSPENDED");
+                emitMemberState(m.sessionId(), "SUSPENDED");
+            } catch (Exception e) {
+                log.warn("[TEAM] 成员挂起失败 root={} member={}: {}", rootSessionId, m.sessionId(), e.toString());
+            }
+        }
+    }
+
+    /** 打开团队：把挂起/停止的成员恢复成可唤醒的 IDLE。 */
+    private void resumeTree(String uid, String rootSessionId) {
+        for (Member m : listMembers(rootSessionId, uid)) {
+            if (!"SUSPENDED".equals(m.state()) && !"STOPPED".equals(m.state())){ continue; }
+            try {
+                sessionService.updateMemberState(m.sessionId(), "IDLE");
+                emitMemberState(m.sessionId(), "IDLE");
+            } catch (Exception e) {
+                log.warn("[TEAM] 成员恢复失败 root={} member={}: {}", rootSessionId, m.sessionId(), e.toString());
+            }
         }
     }
 
@@ -89,8 +120,8 @@ public class AgentTeamService {
             boolean warm = frameworkSessions.peek(uid, s.getId()) != null;
             if (running) {
                 state = "RUNNING";
-            } else if ("STOPPED".equals(state)) {
-                // 显式终态保留
+            } else if ("STOPPED".equals(state) || "SUSPENDED".equals(state)) {
+                // 显式状态保留：STOPPED=用户叫停 / SUSPENDED=团队开关关闭
             } else if (warm) {
                 state = "IDLE";
             } else if ("RUNNING".equals(state)) {
@@ -140,12 +171,25 @@ public class AgentTeamService {
         }
     }
 
-    /** 祖先叫停一名成员当前轮：只停本轮，排队消息保留，状态落 STOPPED。 */
+    /** 祖先叫停一名成员当前轮（兼容旧签名；不校验根归属，调用方负责）。 */
     public boolean interruptMember(String uid, String memberSessionId) {
+        return interruptMember(uid, null, memberSessionId);
+    }
+
+    /** 祖先叫停一名成员当前轮：校验成员属于 root（可选），只停本轮、逐出实例、状态落 STOPPED。 */
+    public boolean interruptMember(String uid, String rootSessionId, String memberSessionId) {
         Session s = sessionService.sessionById(memberSessionId);
         if (s == null || !SessionService.KIND_TEAM.equals(s.getKind())){ return false; }
+        if (rootSessionId != null && !rootSessionId.equals(s.getRootSessionId())) {
+            throw new BizException(403, "该成员不属于此团队");
+        }
         chatRunRuntime.stopTurn(memberSessionId, uid);
         frameworkSessions.markPendingTerminal(uid, memberSessionId, "STOPPED");
+        try {
+            frameworkSessions.evictSession(uid, memberSessionId);
+        } catch (Exception e) {
+            log.warn("[TEAM] 成员实例逐出失败 member={}: {}", memberSessionId, e.toString());
+        }
         sessionService.updateMemberState(memberSessionId, "STOPPED");
         emitMemberState(memberSessionId, "STOPPED");
         return true;
@@ -156,7 +200,7 @@ public class AgentTeamService {
         int n = 0;
         for (Member m : listMembers(rootSessionId, uid)) {
             if (!"OFFLINE".equals(m.state()) && !"STOPPED".equals(m.state())) {
-                if (interruptMember(uid, m.sessionId())){ n++; }
+                if (interruptMember(uid, rootSessionId, m.sessionId())){ n++; }
             }
         }
         return n;

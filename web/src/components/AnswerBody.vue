@@ -58,7 +58,12 @@ const rootEl = ref(null)
 // preview 写死为真、不做成 prop：这个组件覆盖的就是「回答正文」这一族界面（主聊天页、H5、
 // 分享页、子智能体卡、事件面板），而知识块原文/技能正文那些直接调 renderMd 的地方默认不给预览
 // ——那儿的 html 围栏是别人上传的内容，不该由看的人点一下就在我们域上跑起来
-const html = computed(() => renderMd(props.content, props.images,
+// 团队唤醒轮的收件箱提示会被模型原样带回正文开头（<system-notification>…</system-notification>）；
+// 团队动态已有协作台完整呈现，正文里只保留模型真正的回复，避免聊天区出现原始协议块。
+const visibleContent = computed(() => String(props.content || '')
+  .replace(/<system-notification>[\s\S]*?<\/system-notification>\s*/g, ''))
+
+const html = computed(() => renderMd(visibleContent.value, props.images,
   { runnable: props.runnable, preview: true, literal: props.literal }))
 
 // citations=false 时按「本轮没有可点的来源」处理：传空数组，角标点击自然落空（不弹空窗）

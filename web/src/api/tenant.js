@@ -186,3 +186,13 @@ export const getTeamTaskEvents = (rootId, taskId) =>
 export const getTeamMessages = rootId =>
   request(`/team/${encodeURIComponent(rootId)}/messages?limit=20`)
     .then(r => (r && Array.isArray(r.data) ? r.data : []))
+
+/** 智能体团队：统一动态时间轴（最近消息 + 任务事件，时间倒序） */
+export const getTeamFeed = (rootId, limit = 50) =>
+  request(`/team/${encodeURIComponent(rootId)}/feed?limit=${encodeURIComponent(limit)}`)
+    .then(r => (r && r.data && Array.isArray(r.data.items) ? r.data.items : []))
+
+/** 智能体团队：成员待确认聚合（挂起的工具审批） */
+export const getTeamPending = rootId =>
+  request(`/team/${encodeURIComponent(rootId)}/pending`)
+    .then(r => (r && r.data && Array.isArray(r.data.items) ? r.data.items : []))

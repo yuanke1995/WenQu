@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 · 智能体团队 UI/UX 升级原型 v2</title>
+<style>
+/* 令牌与 web/src/views/app.css 一致（浅色档），效果图与真机同色 */
+:root {
+  --app-bg: #f7f8fa; --app-panel: #ffffff; --app-panel-2: #fafbfc;
+  --app-panel-3: #f2f4f7;
+  --app-border: #e6e9ed; --app-border-strong: #d8dde3;
+  --app-text: #1f2329; --app-text2: #5f6570; --app-text3: #98a0aa;
+  --app-accent: #2e6be6; --app-accent-weak: #eef2f7; --app-accent-border: #bcd0f7;
+  --app-danger: #d4552e; --app-danger-text: #cf1322; --app-danger-weak: #fff2f0; --app-danger-border: #ffccc7;
+  --app-ok: #3b8f4e; --app-ok-weak: #eaf5ec;
+  --app-warn: #c77c14; --app-warn-weak: #faf3e6; --app-warn-border: #f0dfb6; --app-warn-text: #a3691b;
+  --app-shadow-sm: 0 1px 2px rgba(16,24,40,.04);
+  --app-shadow: 0 3px 12px rgba(16,24,40,.07);
+  --app-shadow-lg: 0 12px 32px rgba(16,24,40,.12);
+  --pop-shadow: 0 6px 24px rgba(16,24,40,.16), 0 0 0 1px rgba(16,24,40,.04);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --team-grad: linear-gradient(135deg, #8B7CF6, #6D28D9);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--font); background: #eef0f3; color: var(--app-text); font-size: 13px;
+  line-height: 1.65; -webkit-font-smoothing: antialiased; }
+button { font-family: var(--font); cursor: pointer; }
+svg { display: block; }
+
+/* ============ 报告外壳 ============ */
+.report { max-width: 1360px; margin: 26px auto 60px; background: var(--app-panel);
+  border: 1px solid var(--app-border); border-radius: 16px; box-shadow: var(--app-shadow-lg); overflow: hidden; }
+.cover { padding: 36px 44px 26px; border-bottom: 1px solid var(--app-border);
+  background: linear-gradient(180deg, #fbfcff, #fff); }
+.eyebrow { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; color: var(--app-accent); text-transform: uppercase; }
+.cover h1 { margin: 10px 0 0; font-size: 25px; line-height: 1.3; letter-spacing: -.01em; font-weight: 700; }
+.lede { max-width: 1000px; margin: 10px 0 0; color: var(--app-text2); font-size: 12.5px; line-height: 1.85; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.meta-chip { font-size: 11px; color: var(--app-text2); border: 1px solid var(--app-border);
+  background: var(--app-panel); border-radius: 999px; padding: 3px 11px; }
+.meta-chip b { color: var(--app-text); font-weight: 600; }
+.v2-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 26px; margin-top: 16px; padding: 14px 16px;
+  background: #faf9ff; border: 1px solid #e9e6fa; border-radius: 12px; }
+.v2-item { display: flex; gap: 8px; font-size: 12px; color: var(--app-text2); line-height: 1.65; }
+.v2-item b { color: #4c3bb8; flex: none; font-weight: 650; }
+.v2-item span b { color: var(--app-text); }
+
+.scene { padding: 26px 40px 30px; border-bottom: 1px solid var(--app-border); }
+.scene:last-child { border-bottom: 0; }
+.scene-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+.scene-no { font-family: var(--mono); font-size: 10.5px; color: var(--app-accent); letter-spacing: .08em; }
+.scene-title { font-size: 15.5px; font-weight: 650; }
+.scene-desc { color: var(--app-text2); font-size: 12.5px; margin: 2px 0 16px; max-width: 1080px; }
+.hint-inline { margin-top: 10px; font-size: 11px; color: var(--app-text3); }
+
+/* ============ 应用骨架（1280 宽） ============ */
+.app-frame { width: 1280px; height: 860px; margin: 0 auto; background: var(--app-bg);
+  border: 1px solid var(--app-border-strong); border-radius: 14px; overflow: hidden; display: flex;
+  position: relative; box-shadow: var(--app-shadow-lg); font-size: 12.5px; color: var(--app-text); }
+.app-frame.tall { height: 1060px; }
+.app-side { width: 200px; flex: none; background: var(--app-panel); border-right: 1px solid var(--app-border);
+  display: flex; flex-direction: column; padding: 12px 10px 10px; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; }
+.brand-ic { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, #5B8DEF, #2E6BE6);
+  color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.brand-name { font-size: 14.5px; font-weight: 700; letter-spacing: .01em; }
+.side-nav { display: flex; flex-direction: column; gap: 1px; }
+.side-ni { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 8px;
+  color: var(--app-text2); font-size: 12.5px; }
+.side-ni .ni-ic { width: 15px; height: 15px; color: var(--app-text3); flex: none; }
+.side-ni.on { background: var(--app-accent-weak); color: var(--app-accent); font-weight: 600; }
+.side-ni.on .ni-ic { color: var(--app-accent); }
+.side-sec { margin: 16px 10px 6px; font-size: 10.5px; color: var(--app-text3); letter-spacing: .02em; }
+.side-item { height: 31px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center;
+  font-size: 12px; color: var(--app-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-item.on { background: var(--app-panel-3); color: var(--app-text); font-weight: 550; }
+.side-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 2px;
+  border-top: 1px solid var(--app-border); font-size: 12px; color: var(--app-text2); }
+.side-foot .uav { width: 26px; height: 26px; border-radius: 50%; background: #e8ecf5; color: #3a4660;
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 650; }
+
+.app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat-head { height: 48px; flex: none; border-bottom: 1px solid var(--app-border); background: var(--app-panel);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+.chat-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head-actions { margin-left: auto; display: flex; align-items: center; gap: 3px; }
+.head-ic { width: 28px; height: 28px; border: none; border-radius: 7px; background: transparent;
+  color: var(--app-text3); display: inline-flex; align-items: center; justify-content: center; }
+.head-ic:hover { background: var(--app-panel-3); color: var(--app-text2); }
+.head-ic svg { width: 15px; height: 15px; }
+
+.chat-body { flex: 1; min-height: 0; display: flex; }
+.chat-col { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--app-bg); position: relative; }
+.msgs { flex: 1; min-height: 0; overflow: hidden; padding: 18px 26px 8px; display: flex; flex-direction: column; gap: 18px; }
+.msg-user { align-self: flex-end; max-width: 78%; background: #e9f0fd; color: #1d2b45; border: 1px solid #d6e2fb;
+  border-radius: 12px 12px 4px 12px; padding: 9px 13px; font-size: 12.5px; line-height: 1.7; }
+.msg-ai { display: flex; gap: 10px; align-items: flex-start; }
+.ai-av { width: 28px; height: 28px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #5B8DEF, #2A5FE0);
+  color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.ai-body { min-width: 0; max-width: 86%; }
+.ai-name { font-size: 11.5px; color: var(--app-text3); margin-bottom: 3px; }
+.ai-text { font-size: 13px; line-height: 1.78; color: var(--app-text); }
+.ai-text p { margin: 0 0 8px; }
+.ai-text p:last-child { margin-bottom: 0; }
+.dispatch-strip { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 10px;
+  border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-panel); font-size: 11.5px; color: var(--app-text2); }
+.dispatch-strip .mini { display: inline-flex; align-items: center; gap: 4px; }
+.dispatch-strip .mini i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.stream-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--app-ok);
+  margin-right: 6px; box-shadow: 0 0 0 3px rgba(59,143,78,.14); }
+.composer-wrap { padding: 10px 26px 18px; }
+.composer { background: var(--app-panel); border: 1px solid var(--app-border-strong); border-radius: 13px;
+  box-shadow: var(--app-shadow-sm); padding: 10px 12px 8px; }
+.composer .ph { color: var(--app-text3); font-size: 12.5px; padding: 2px 2px 10px; }
+.composer-bar { display: flex; align-items: center; gap: 6px; }
+.pill { height: 24px; padding: 0 9px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel);
+  color: var(--app-text2); font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.pill svg { width: 12px; height: 12px; }
+.send-btn { margin-left: auto; width: 28px; height: 28px; border: none; border-radius: 8px; background: var(--app-accent);
+  color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.send-btn svg { width: 14px; height: 14px; }
+
+/* ============ 主会话顶部「团队任务条」（v2 新增） ============ */
+.team-strip { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 18px;
+  background: linear-gradient(90deg, #fbfaff, #f5f8ff); border-bottom: 1px solid #e9e6fa; min-height: 44px; }
+.ts-avatars { display: flex; align-items: center; flex: none; }
+.ts-avatars .avatar { width: 24px; height: 24px; border-radius: 7px; margin-left: -6px; border: 2px solid #fff;
+  box-shadow: none; font-size: 10px; }
+.ts-avatars .avatar:first-child { margin-left: 0; }
+.ts-text { min-width: 0; }
+.ts-t { font-size: 12px; font-weight: 650; color: #322a63; white-space: nowrap; }
+.ts-s { font-size: 10px; color: #7a7496; white-space: nowrap; margin-top: -1px; }
+.ts-progress { display: flex; align-items: center; gap: 6px; margin-left: 4px; }
+.ts-bars { display: flex; gap: 2px; }
+.ts-bars i { width: 14px; height: 5px; border-radius: 3px; background: #dcdfe8; }
+.ts-bars i.done { background: #3b8f4e; }
+.ts-bars i.prog { background: #2e6be6; }
+.ts-bars i.ready { background: #c77c14; }
+.ts-progress .num { font-size: 10px; color: #7a7496; font-variant-numeric: tabular-nums; }
+.ts-right { margin-left: auto; display: flex; align-items: center; gap: 7px; flex: none; }
+.ts-pending { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px;
+  background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); color: var(--app-warn-text); font-size: 10.5px; font-weight: 600; }
+.ts-pending i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-warn); }
+.ts-open { height: 26px; padding: 0 9px; border: 1px solid #ddd6fe; border-radius: 7px; background: #fff; color: #6d3fd4;
+  font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.ts-open:hover { background: #f5f3ff; }
+
+/* ============ 右栏 ============ */
+.right-panel { width: 420px; flex: none; border-left: 1px solid var(--app-border); background: var(--app-panel-2);
+  padding: 12px 10px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; position: relative; }
+.rp-tabs { display: flex; align-items: center; gap: 1px; flex: none; padding-bottom: 6px; border-bottom: 1px solid var(--app-border); }
+.rp-tab { height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--app-text2);
+  font-size: 12px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rp-tab .n { font-size: 10px; color: var(--app-text3); }
+.rp-tab.on { background: var(--app-panel-3); color: var(--app-text); font-weight: 600; }
+.rp-tab.on .n { color: var(--app-accent); }
+.rp-tab .red { width: 6px; height: 6px; border-radius: 50%; background: #e5484d; margin-left: 1px; }
+.rp-tab-add { width: 22px; height: 28px; border: none; border-radius: 7px; background: transparent; color: var(--app-text2); font-size: 15px; }
+
+.team-panel { display: flex; flex-direction: column; gap: 9px; min-height: 0; flex: 1; }
+.tp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; flex: none; }
+.tp-head-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tp-ic { width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+  background: var(--team-grad); color: #fff; box-shadow: 0 2px 6px rgba(109,40,217,.28); }
+.tp-ic svg { width: 18px; height: 18px; }
+.tp-title { font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+.tp-switch { width: 36px; height: 20px; border-radius: 10px; background: #2e6be6; position: relative; flex: none; border: none; padding: 0; }
+.tp-switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+.tp-switch.off { background: #c9ced6; }
+.tp-switch.off::after { right: auto; left: 2px; }
+
+/* 任务指挥台 hero */
+.mission-card { flex: none; border-radius: 12px; padding: 10px 12px; background: linear-gradient(135deg, #f8f6ff, #eff4ff);
+  border: 1px solid #e3ddfb; }
+.mission-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mission-title { font-size: 12px; font-weight: 650; color: #302a5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mission-count { font-size: 10.5px; color: #6a6488; flex: none; }
+.mission-count b { font-size: 14px; color: #4c3bb8; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mission-bar { display: flex; gap: 3px; margin: 7px 0 6px; }
+.mission-bar i { flex: 1; height: 5px; border-radius: 3px; background: #d9dce6; }
+.mission-bar i.done { background: #3b8f4e; }
+.mission-bar i.prog { background: #2e6be6; }
+.mission-bar i.ready { background: #c77c14; }
+.mission-foot { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #615b7f; }
+.mission-foot .dot { width: 5px; height: 5px; border-radius: 50%; background: #3b8f4e; }
+.mission-foot .live { margin-left: auto; color: #3b8f4e; display: inline-flex; align-items: center; gap: 4px; }
+.mission-foot .live i { width: 6px; height: 6px; border-radius: 50%; background: #3b8f4e; box-shadow: 0 0 0 2px rgba(59,143,78,.16); }
+
+/* 待确认横幅 */
+.approval-card { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px;
+  background: #fffaf0; border: 1px solid #f0dfb6; }
+.ap-ic { width: 24px; height: 24px; border-radius: 7px; background: #fdf1d8; color: #a3691b; display: flex; align-items: center;
+  justify-content: center; font-weight: 800; font-size: 12px; flex: none; }
+.ap-t { font-size: 11.5px; font-weight: 650; color: #6b4b14; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-s { font-size: 10px; color: #a38650; margin-top: 1px; }
+.ap-btn { margin-left: auto; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid #e9c67a; background: #fff;
+  color: #a3691b; font-size: 10.5px; font-weight: 650; flex: none; }
+
+/* 内嵌页签 */
+.itabs { flex: none; display: flex; gap: 2px; background: var(--app-panel-3); border-radius: 9px; padding: 2px; }
+.itab { flex: 1; height: 26px; border: none; background: transparent; border-radius: 7px; font-size: 11.5px; color: var(--app-text2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.itab .n { font-size: 10px; color: var(--app-text3); }
+.itab.on { background: #fff; color: var(--app-text); font-weight: 650; box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+.itab.on .n { color: #7c3aed; }
+
+.tab-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.sec-hd { display: flex; align-items: center; gap: 6px; margin: 2px 2px 0; flex: none; }
+.sec-t { font-size: 11px; font-weight: 700; color: var(--app-text2); letter-spacing: .02em; }
+.sec-n { font-size: 10px; color: var(--app-text3); }
+.sec-link { margin-left: auto; font-size: 10.5px; color: #7c3aed; font-weight: 600; cursor: pointer; }
+
+/* 正在发生 */
+.wk-card { flex: none; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-panel);
+  padding: 8px 10px 9px 12px; position: relative; overflow: hidden; cursor: pointer; }
+.wk-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #c8ced6; }
+.wk-card.run::before { background: #3b8f4e; }
+.wk-card.wait::before { background: #c77c14; }
+.wk-card:hover { box-shadow: var(--app-shadow-sm); }
+.wk-top { display: flex; align-items: center; gap: 6px; }
+.wk-top .avatar { width: 24px; height: 24px; border-radius: 7px; font-size: 10px; flex: none; }
+.wk-top .avatar svg { width: 12px; height: 12px; }
+.wk-name { font-size: 12px; font-weight: 650; }
+.wk-state { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 0 6px; height: 18px;
+  border-radius: 5px; font-weight: 600; flex: none; }
+.wk-state.run { background: #f0fbf3; color: #2f7d42; border: 1px solid #c9ebd2; }
+.wk-state.wait { background: #fffaf0; color: #a3691b; border: 1px solid #f0dfb6; }
+.wk-task { margin-top: 5px; font-size: 11.5px; font-weight: 600; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-live { margin-top: 2px; display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--app-text2); }
+.wk-live .pulse { width: 6px; height: 6px; border-radius: 50%; background: #3b8f4e; box-shadow: 0 0 0 3px rgba(59,143,78,.14); flex: none; }
+.wk-live .pulse.amber { background: #c77c14; box-shadow: 0 0 0 3px rgba(199,124,20,.14); }
+.wk-live .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wk-live .tm { margin-left: auto; font-size: 9.5px; color: var(--app-text3); font-variant-numeric: tabular-nums; flex: none; }
+.wk-acts { margin-top: 6px; display: flex; gap: 5px; }
+.wk-btn { height: 23px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--app-border); background: #fff; color: var(--app-text2);
+  font-size: 10.5px; display: inline-flex; align-items: center; gap: 3px; }
+.wk-btn.warn { border-color: #e9c67a; color: #a3691b; background: #fffaf0; font-weight: 600; }
+.wk-btn.danger { border-color: #ffccc7; color: #cf1322; background: #fff5f4; }
+.wk-btn svg { width: 11px; height: 11px; }
+
+/* 任务流程 */
+.flow { flex: none; display: flex; flex-direction: column; }
+.flow-row { display: flex; gap: 7px; padding: 5px 4px 5px 0; cursor: pointer; border-radius: 8px; }
+.flow-row:hover { background: var(--app-panel-2); }
+.flow-rail { width: 12px; flex: none; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+.flow-dot { width: 9px; height: 9px; border-radius: 50%; background: #cfd5dc; flex: none; border: 2px solid #fff; box-shadow: 0 0 0 1px #cfd5dc; }
+.flow-row.prog .flow-dot { background: #2e6be6; box-shadow: 0 0 0 1px #2e6be6, 0 0 0 3px rgba(46,107,230,.12); }
+.flow-row.done .flow-dot { background: #3b8f4e; box-shadow: 0 0 0 1px #3b8f4e; }
+.flow-row.ready .flow-dot { background: #a3691b; box-shadow: 0 0 0 1px #a3691b; }
+.flow-row.fail .flow-dot { background: #cf1322; box-shadow: 0 0 0 1px #cf1322; }
+.flow-line { flex: 1; width: 1px; background: #e6e9ed; margin: 2px 0 -2px; }
+.flow-main { flex: 1; min-width: 0; padding-bottom: 2px; }
+.flow-title-line { display: flex; align-items: center; gap: 6px; }
+.flow-title { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-owner { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--app-text3); max-width: 88px; }
+.flow-owner .mini-av { width: 16px; height: 16px; border-radius: 5px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 8px; font-weight: 700; }
+.flow-state { flex: none; font-size: 9.5px; height: 17px; padding: 0 5px; border-radius: 4px; display: inline-flex; align-items: center;
+  background: #f2f4f7; color: #98a0aa; }
+.flow-state.done { background: #eaf5ec; color: #3b8f4e; }
+.flow-state.prog { background: #eef4ff; color: #2e6be6; }
+.flow-state.ready { background: #faf3e6; color: #a3691b; }
+.flow-state.fail { background: #fff2f0; color: #cf1322; }
+.flow-result { margin-top: 4px; font-size: 10.5px; color: var(--app-text2); background: var(--app-panel-2); border: 1px solid var(--app-border);
+  border-radius: 6px; padding: 4px 7px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 最近动态 */
+.mini-feed { flex: none; display: flex; flex-direction: column; gap: 1px; }
+.mf-row { display: flex; align-items: flex-start; gap: 6px; padding: 4px 4px; border-radius: 7px; }
+.mf-row:hover { background: var(--app-panel-2); }
+.mf-tag { flex: none; height: 15px; padding: 0 5px; border-radius: 4px; font-size: 9px; font-weight: 650; display: inline-flex; align-items: center; margin-top: 1px; }
+.mf-tag.msg { background: #f5f3ff; color: #7c3aed; }
+.mf-tag.task { background: #eef4ff; color: #2e6be6; }
+.mf-text { flex: 1; min-width: 0; font-size: 11px; color: var(--app-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mf-text b { color: var(--app-text); font-weight: 600; }
+.mf-time { flex: none; font-size: 9.5px; color: var(--app-text3); margin-top: 1px; }
+
+/* 常驻快捷发送 */
+.quick-send { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--app-border);
+  border-radius: 10px; background: var(--app-panel); margin-top: auto; }
+.fs-sel { flex: none; height: 26px; max-width: 112px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel-2);
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 5px; font-size: 10.5px; color: var(--app-text2); }
+.fs-sel .mini-av { width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 8px; font-weight: 700; flex: none; }
+.fs-sel .caret { margin-left: auto; font-size: 9px; color: var(--app-text3); }
+.fs-inp { flex: 1; min-width: 0; height: 26px; border: 1px solid var(--app-border); border-radius: 7px; padding: 0 8px; font-size: 11px;
+  background: var(--app-panel); color: var(--app-text); outline: none; }
+.fs-inp::placeholder { color: var(--app-text3); }
+.fs-btn { flex: none; height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid #ddd6fe; background: #f5f3ff; color: #7c3aed; font-size: 11px; font-weight: 650; }
+
+/* 成员行（成员 tab / 三视图） */
+.card { border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel); overflow: hidden; flex: none; }
+.card-hd { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid #eef0f3; background: var(--app-panel-2); }
+.card-t { font-size: 11.5px; font-weight: 650; }
+.card-meta { font-size: 10px; color: var(--app-text3); }
+.card-link { margin-left: auto; font-size: 10.5px; color: #7c3aed; font-weight: 600; cursor: pointer; }
+.mem-list { padding: 4px; }
+.mem-row { display: flex; align-items: center; gap: 8px; padding: 7px 7px; border-radius: 9px; position: relative; }
+.mem-row.clickable { cursor: pointer; }
+.mem-row.clickable:hover { background: var(--app-panel-2); }
+.mem-tree { margin-left: 11px; padding-left: 6px; border-left: 1px dashed #e6e9ed; display: flex; flex-direction: column; gap: 1px; }
+.mem-row.nested { position: relative; }
+.mem-row.nested::before { content: ''; position: absolute; left: -6px; top: 50%; width: 8px; height: 1px; background: #e6e9ed; }
+.avatar { width: 30px; height: 30px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 1px 3px rgba(16,24,40,.12); }
+.avatar svg { width: 15px; height: 15px; }
+.avatar.lead { background: linear-gradient(135deg, #5E93F5, #2A5FE0); }
+.av-purple { background: linear-gradient(135deg, #8B7CF6, #6D28D9); }
+.av-orange { background: linear-gradient(135deg, #F5A442, #C2761B); }
+.av-blue { background: linear-gradient(135deg, #5E93F5, #2A5FE0); }
+.av-pink { background: linear-gradient(135deg, #EC6F9E, #B02A5B); }
+.av-teal { background: linear-gradient(135deg, #22B8A6, #0E7490); }
+.mini-av { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
+.mem-main { min-width: 0; flex: 1; }
+.mem-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.mem-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.tag { flex: none; height: 15px; padding: 0 5px; border-radius: 4px; font-size: 9px; font-weight: 650; display: inline-flex; align-items: center; }
+.tag-root { background: #eef4ff; color: #2e6be6; border: 1px solid #c9dbfb; }
+.tag-round { background: var(--app-panel-2); color: var(--app-text2); border: 1px solid var(--app-border); }
+.tag-round.run { background: #f0fbf3; color: #2f7d42; border-color: #c9ebd2; }
+.tag-pending { background: var(--app-warn-weak); color: var(--app-warn-text); border: 1px solid var(--app-warn-border); }
+.mem-sub { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; font-size: 10px; color: var(--app-text3); }
+.ms-txt { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mem-state { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; color: var(--app-text2); white-space: nowrap; }
+.mem-state .d { width: 6px; height: 6px; border-radius: 50%; background: #c8ced6; }
+.mem-state.run { color: #3b8f4e; } .mem-state.run .d { background: #3b8f4e; box-shadow: 0 0 0 3px rgba(59,143,78,.15); }
+.mem-state.wait { color: #a3691b; } .mem-state.wait .d { background: #a3691b; }
+.mem-state.stop { color: #cf1322; } .mem-state.stop .d { background: #cf1322; }
+.mem-state.susp { color: #6b7a90; } .mem-state.susp .d { background: #6b7a90; }
+.mem-state.off { color: #98a0aa; } .mem-state.off .d { background: #b8c0ca; }
+.mem-acts { flex: none; display: flex; gap: 4px; margin-left: auto; align-self: center; }
+.iact { width: 28px; height: 28px; border: 1px solid var(--app-border); background: var(--app-panel); border-radius: 7px;
+  color: var(--app-text3); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.iact svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.iact:hover { background: var(--app-panel-3); color: var(--app-accent); }
+.iact.danger { border-color: #ffccc7; background: #fff1f0; color: #cf1322; }
+
+/* 任务行（任务 tab） */
+.task-list { padding: 5px; display: flex; flex-direction: column; gap: 4px; }
+.task-row { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 9px; border: 1px solid var(--app-border); background: var(--app-panel); cursor: pointer; position: relative; }
+.task-row:hover { border-color: #d5dff5; box-shadow: var(--app-shadow-sm); }
+.task-row::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: #d8dde3; }
+.task-row.prog::before { background: #2e6be6; }
+.task-row.done::before { background: #3b8f4e; }
+.task-row.ready::before { background: #a3691b; }
+.task-row.fail::before { background: #cf1322; }
+.tbox { width: 16px; height: 16px; border-radius: 5px; flex: none; display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 800; border: 1px solid #d8dde3; color: #98a0aa; background: #f2f4f7; }
+.tbox.done { background: #eaf5ec; border-color: #cfe4d3; color: #3b8f4e; }
+.tbox.prog { background: #eef4ff; border-color: #c9dbfb; color: #2e6be6; }
+.tbox.ready { background: #faf3e6; border-color: #f0dfb6; color: #a3691b; }
+.task-main { flex: 1; min-width: 0; }
+.task-name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.task-owner { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--app-text3); margin-top: 2px; max-width: 100%; }
+.task-owner .mini-av { width: 15px; height: 15px; border-radius: 4px; font-size: 8px; }
+.task-state { flex: none; font-size: 9.5px; padding: 0 6px; height: 17px; border-radius: 4px; display: inline-flex; align-items: center;
+  background: #f2f4f7; color: #98a0aa; }
+.task-state.done { background: #eaf5ec; color: #3b8f4e; }
+.task-state.prog { background: #eef4ff; color: #2e6be6; }
+.task-state.ready { background: #faf3e6; color: #a3691b; }
+.task-state.fail { background: #fff2f0; color: #cf1322; }
+.task-result-line { margin-top: 4px; font-size: 10px; color: var(--app-text2); background: var(--app-panel-2); border: 1px solid var(--app-border);
+  border-radius: 5px; padding: 3px 6px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.seg-filter { display: flex; gap: 4px; padding: 6px 8px 2px; flex-wrap: wrap; }
+.seg-filter button { height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--app-border); background: #fff; font-size: 10px; color: var(--app-text2); }
+.seg-filter button.on { background: #f5f3ff; border-color: #ddd6fe; color: #7c3aed; font-weight: 600; }
+.card-ft { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-top: 1px solid #eef0f3; background: var(--app-panel-2); font-size: 10px; color: var(--app-text3); }
+.card-ft .link { margin-left: auto; color: #7c3aed; font-weight: 600; cursor: pointer; }
+
+/* 动态 tab */
+.feed-filter { margin-left: auto; display: inline-flex; gap: 1px; background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 6px; padding: 1px; }
+.feed-filter button { border: none; background: transparent; height: 18px; padding: 0 6px; border-radius: 4px; font-size: 9.5px; color: var(--app-text3); }
+.feed-filter button.on { background: var(--app-panel-3); color: var(--app-text); font-weight: 600; }
+.feed-list { padding: 5px 6px 5px; display: flex; flex-direction: column; gap: 1px; }
+.feed { display: flex; gap: 7px; padding: 7px 6px; border-radius: 8px; }
+.feed:hover { background: var(--app-panel-2); }
+.feed-tag { flex: none; height: 16px; margin-top: 1px; padding: 0 5px; border-radius: 4px; font-size: 9px; font-weight: 650; display: inline-flex; align-items: center; }
+.feed-tag.msg { background: #f5f3ff; color: #7c3aed; }
+.feed-tag.task { background: #eef4ff; color: #2e6be6; }
+.feed-body { min-width: 0; flex: 1; }
+.feed-line { display: flex; align-items: center; gap: 6px; }
+.feed-line b { font-size: 11px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-time { margin-left: auto; flex: none; font-size: 9.5px; color: var(--app-text3); }
+.feed-text { font-size: 11px; color: var(--app-text2); margin-top: 1px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 空态 */
+.tp-off { border: 1px dashed var(--app-border); border-radius: 12px; padding: 24px 16px; text-align: center; background: var(--app-panel); }
+.tp-off-ic { font-size: 22px; color: #c7b7f5; }
+.tp-off-t { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.tp-off-btn { margin-top: 12px; height: 30px; padding: 0 14px; border-radius: 8px; border: 1px solid #ddd6fe; background: #f5f3ff; color: #7c3aed; font-size: 12px; font-weight: 600; }
+
+/* ============ 三视图展示（场景 02） ============ */
+.panels { width: 1280px; margin: 0 auto; display: flex; gap: 20px; justify-content: center; align-items: flex-start; }
+.show-panel { width: 400px; flex: none; height: 800px; background: var(--app-panel-2); border: 1px solid var(--app-border);
+  border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 9px; overflow: hidden; box-shadow: var(--app-shadow); }
+.show-cap { text-align: center; font-size: 11.5px; color: var(--app-text2); font-weight: 600; margin-bottom: 6px; }
+.show-cap span { color: var(--app-text3); font-weight: 400; margin-left: 4px; }
+
+/* ============ 弹层 / 模态 ============ */
+.overlay { position: absolute; inset: 0; z-index: 40; background: rgba(16,24,40,.45); display: flex; align-items: center; justify-content: center; }
+.overlay.hidden { display: none; }
+.modal { background: var(--app-panel); border-radius: 12px; box-shadow: 0 24px 60px rgba(16,24,40,.28); overflow: hidden;
+  display: flex; flex-direction: column; max-height: 94%; }
+.modal-hd { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-bottom: 1px solid var(--app-border); flex: none; }
+.modal-title { font-size: 14px; font-weight: 650; }
+.modal-x { margin-left: auto; width: 26px; height: 26px; border: none; border-radius: 7px; background: transparent; color: var(--app-text3); font-size: 16px; }
+.modal-x:hover { background: var(--app-panel-3); color: var(--app-text); }
+.modal-bd { padding: 16px; overflow: auto; }
+
+.task-detail { width: 560px; }
+.td-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.td-owner { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--app-text2); }
+.td-owner .mini-av, .ds-owner-link .mini-av { width: 18px; height: 18px; border-radius: 5px; font-size: 9px; }
+.td-desc { font-size: 12.5px; color: var(--app-text2); line-height: 1.7; }
+.td-sec { font-size: 11px; font-weight: 700; color: var(--app-text3); margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+.td-result { background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 9px; padding: 10px 12px;
+  font-size: 12px; color: var(--app-text); line-height: 1.7; white-space: pre-wrap; }
+.td-result .rt-link { color: #7c3aed; font-weight: 600; }
+.td-tl { display: flex; flex-direction: column; gap: 9px; border-left: 1px solid var(--app-border); padding-left: 14px; margin-left: 3px; }
+.td-ev { position: relative; }
+.td-dot { position: absolute; left: -19px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #7c3aed; border: 2px solid var(--app-panel); box-sizing: content-box; }
+.td-kind { font-size: 12px; font-weight: 650; }
+.td-at { font-size: 10.5px; color: var(--app-text3); }
+.td-detail { font-size: 11.5px; color: var(--app-text2); margin-top: 1px; }
+.modal-ft { display: flex; gap: 8px; justify-content: flex-end; padding: 11px 16px; border-top: 1px solid var(--app-border); background: var(--app-panel-2); }
+.btn { height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--app-border-strong); background: var(--app-panel); color: var(--app-text2); font-size: 12px; }
+.btn.primary { border-color: #ddd6fe; background: #f5f3ff; color: #7c3aed; font-weight: 600; }
+.btn.danger { border-color: var(--app-danger-border); background: var(--app-danger-weak); color: var(--app-danger-text); }
+
+/* DAG */
+.dag-modal { width: 1120px; height: 650px; }
+.dag-modal .modal-bd { padding: 0; display: flex; min-height: 0; flex: 1; }
+.dag-left { flex: 1; min-width: 0; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.dag-tools { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--app-text3); }
+.legend { display: inline-flex; align-items: center; gap: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend i { width: 8px; height: 8px; border-radius: 3px; }
+.lg-prog { background: #2e6be6; } .lg-ready { background: #a3691b; } .lg-done { background: #3b8f4e; } .lg-wait { background: #c8ced6; } .lg-fail { background: #cf1322; }
+.zoom { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.zoom button { width: 24px; height: 24px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-panel); color: var(--app-text2); font-size: 12px; padding: 0; }
+.zoom .pct { padding: 0 5px; font-variant-numeric: tabular-nums; }
+.dag-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 12px;
+  background: radial-gradient(circle at 1px 1px, #eceef1 1px, transparent 0) 0 0 / 18px 18px, var(--app-panel); }
+.dag-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: top left; }
+.dag-nodev { position: absolute; width: 178px; height: 62px; border-radius: 11px; background: var(--app-panel); border: 1px solid var(--app-border);
+  box-shadow: 0 1px 2px rgba(16,24,40,.04); padding: 8px 10px 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 3px; cursor: pointer; }
+.dag-nodev:hover { box-shadow: 0 4px 14px rgba(16,24,40,.10); }
+.dag-nodev::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: #d8dde3; }
+.dag-nodev.done::before { background: #3b8f4e; } .dag-nodev.prog::before { background: #2e6be6; }
+.dag-nodev.ready::before { background: #a3691b; } .dag-nodev.fail::before { background: #cf1322; }
+.dag-nodev.sel { box-shadow: 0 0 0 2px #ddd6fe, 0 4px 14px rgba(124,58,237,.16); }
+.dn-chip2 { position: absolute; top: 7px; right: 7px; height: 16px; padding: 0 5px; border-radius: 4px; font-size: 9px; font-weight: 650;
+  display: inline-flex; align-items: center; background: #f2f4f7; color: #98a0aa; }
+.dn-chip2.done { background: #eaf5ec; color: #3b8f4e; } .dn-chip2.prog { background: #eef4ff; color: #2e6be6; }
+.dn-chip2.ready { background: #faf3e6; color: #a3691b; }
+.dn-title2 { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 44px; }
+.dn-meta2 { display: flex; gap: 7px; font-size: 9.5px; color: #98a0aa; align-items: center; }
+.dn-meta2 .mini-av { width: 14px; height: 14px; border-radius: 4px; font-size: 8px; }
+.dag-side { width: 300px; flex: none; border-left: 1px solid var(--app-border); background: var(--app-panel); padding: 14px; overflow: auto; }
+.ds-head { border-bottom: 1px solid #eef0f3; padding-bottom: 11px; margin-bottom: 11px; }
+.ds-title { font-size: 14px; font-weight: 700; line-height: 1.4; }
+.ds-desc { font-size: 11.5px; color: var(--app-text2); margin-top: 5px; line-height: 1.65; }
+.ds-meta { display: flex; gap: 8px; align-items: center; margin-top: 9px; font-size: 11px; color: var(--app-text3); flex-wrap: wrap; }
+.ds-owner-link { display: inline-flex; align-items: center; gap: 4px; color: #7c3aed; font-weight: 600; cursor: pointer; }
+.ds-sec { font-size: 10.5px; font-weight: 700; color: var(--app-text3); margin: 12px 0 6px; letter-spacing: .03em; }
+.ds-result { background: var(--app-panel-2); border: 1px solid var(--app-border); border-radius: 8px; padding: 8px 10px; font-size: 11.5px; line-height: 1.65; color: var(--app-text); white-space: pre-wrap; }
+.ds-tl { display: flex; flex-direction: column; gap: 10px; border-left: 1px solid #eef0f3; padding-left: 13px; margin-left: 3px; }
+.ds-ev { position: relative; }
+.ds-dot { position: absolute; left: -18px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #7c3aed; border: 2px solid var(--app-panel); box-sizing: content-box; }
+.ds-kind { font-size: 11.5px; font-weight: 650; }
+.ds-at { font-size: 10px; color: #98a0aa; }
+.ds-detail { font-size: 11px; color: #5f6570; margin-top: 1px; }
+
+/* toast */
+.toast { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 60; background: rgba(31,35,41,.92);
+  color: #fff; font-size: 12px; padding: 7px 14px; border-radius: 8px; box-shadow: var(--app-shadow); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+
+/* ============ 成员抽屉（场景 05） ============ */
+.drawer-mask { position: absolute; inset: 0; z-index: 25; background: rgba(16,24,40,.18); }
+.member-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; z-index: 30; background: var(--app-panel);
+  border-left: 1px solid var(--app-border); box-shadow: -12px 0 32px rgba(16,24,40,.12); display: flex; flex-direction: column; }
+.md-head { flex: none; padding: 12px 14px 10px; border-bottom: 1px solid var(--app-border); background: var(--app-panel); }
+.md-head-top { display: flex; align-items: center; gap: 9px; }
+.md-head-top .avatar { width: 34px; height: 34px; border-radius: 10px; font-size: 13px; }
+.md-name { font-size: 14px; font-weight: 650; }
+.md-role { font-size: 10.5px; color: var(--app-text3); margin-top: 1px; }
+.md-acts { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+.md-btn { height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--app-border); background: #fff; color: var(--app-text2);
+  font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.md-btn.danger { border-color: #ffccc7; color: #cf1322; background: #fff5f4; }
+.md-btn.primary { border-color: #ddd6fe; color: #7c3aed; background: #f5f3ff; font-weight: 600; }
+.md-x { width: 26px; height: 26px; border: none; border-radius: 7px; background: transparent; color: var(--app-text3); font-size: 16px; padding: 0; }
+.md-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.md-tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--app-panel-2);
+  border: 1px solid var(--app-border); font-size: 10px; color: var(--app-text2); }
+.md-tag svg { width: 10px; height: 10px; color: var(--app-text3); }
+.md-tag.live { background: #f0fbf3; border-color: #c9ebd2; color: #2f7d42; }
+.md-tag.live i { width: 6px; height: 6px; border-radius: 50%; background: #3b8f4e; }
+.md-switcher { display: flex; align-items: center; gap: 4px; padding: 8px 14px; border-bottom: 1px solid #eef0f3; flex: none; overflow: hidden; }
+.md-switcher .sw { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--app-border);
+  background: #fff; font-size: 10.5px; color: var(--app-text2); flex: none; white-space: nowrap; }
+.md-switcher .sw.on { border-color: #ddd6fe; background: #f5f3ff; color: #6d3fd4; font-weight: 650; }
+.md-switcher .sw .mini-av { width: 16px; height: 16px; border-radius: 4px; font-size: 8px; }
+.md-switcher .sw .sd { width: 5px; height: 5px; border-radius: 50%; background: #c8ced6; }
+.md-switcher .sw .sd.run { background: #3b8f4e; }
+.md-switcher .sw .sd.wait { background: #c77c14; }
+.md-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--app-bg); }
+.md-task-card { flex: none; background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px; padding: 9px 11px; }
+.md-task-top { display: flex; align-items: center; gap: 6px; }
+.md-task-t { font-size: 11.5px; font-weight: 650; }
+.md-task-res { margin-top: 5px; font-size: 10.5px; color: var(--app-text2); line-height: 1.55; }
+.md-chat { flex: 1; min-height: 0; background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+.md-msgs { flex: 1; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.md-u { align-self: flex-end; max-width: 88%; background: #e9f0fd; border: 1px solid #d6e2fb; border-radius: 10px 10px 4px 10px; padding: 7px 9px; font-size: 11.5px; line-height: 1.65; }
+.md-a-name { font-size: 10px; color: var(--app-text3); margin-bottom: 2px; }
+.md-a-text { font-size: 11.5px; line-height: 1.7; }
+.md-a-text p { margin: 0 0 6px; } .md-a-text p:last-child { margin: 0; }
+.tool-card { display: inline-flex; align-items: center; gap: 6px; margin: 3px 0 6px; padding: 5px 8px; border: 1px solid var(--app-border);
+  border-radius: 7px; background: var(--app-panel-2); font-size: 10.5px; color: var(--app-text2); }
+.tool-card .ok { color: #3b8f4e; font-weight: 700; }
+.cursor { display: inline-block; width: 2px; height: 12px; background: var(--app-accent); vertical-align: -2px; margin-left: 1px; animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.md-input { flex: none; border-top: 1px solid #eef0f3; padding: 8px; }
+.md-input-box { display: flex; align-items: center; gap: 6px; }
+.md-input-box input { flex: 1; height: 30px; border: 1px solid var(--app-border-strong); border-radius: 8px; padding: 0 9px; font-size: 11.5px; outline: none; }
+.md-input-box input:focus { border-color: #b9a6f7; box-shadow: 0 0 0 2px rgba(124,58,237,.1); }
+.md-send { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #ddd6fe; background: #f5f3ff; color: #7c3aed; font-size: 11.5px; font-weight: 650; }
+.md-foot { flex: none; padding: 8px 14px 12px; background: var(--app-panel); border-top: 1px solid var(--app-border); display: flex; justify-content: center; }
+.md-foot button { border: none; background: transparent; color: #7c3aed; font-size: 11px; font-weight: 600; }
+
+/* ============ 移动端 ============ */
+.phones { display: flex; gap: 40px; justify-content: center; align-items: flex-start; padding: 6px 0 4px; }
+.phone { width: 390px; height: 844px; border-radius: 38px; background: #101418; padding: 9px; box-shadow: 0 18px 40px rgba(16,24,40,.18); position: relative; flex: none; }
+.phone-screen { width: 100%; height: 100%; border-radius: 30px; overflow: hidden; background: var(--app-bg); position: relative; display: flex; flex-direction: column; }
+.statusbar { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 11px; font-weight: 600; color: var(--app-text); background: var(--app-panel); }
+.statusbar .sig { font-size: 9px; color: var(--app-text3); letter-spacing: 1px; }
+.m-topbar { height: 46px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--app-panel); border-bottom: 1px solid var(--app-border); }
+.m-icbtn { width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: var(--app-text2); display: inline-flex; align-items: center; justify-content: center; position: relative; }
+.m-icbtn svg { width: 17px; height: 17px; }
+.m-icbtn .cnt { position: absolute; top: 2px; right: 1px; min-width: 14px; height: 14px; border-radius: 7px; background: #7c3aed; color: #fff; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 1.5px solid var(--app-panel); }
+.m-title { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-team-strip { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: linear-gradient(90deg, #fbfaff, #f5f8ff); border-bottom: 1px solid #e9e6fa; }
+.m-team-strip .ts-avatars .avatar { width: 22px; height: 22px; border-radius: 6px; font-size: 9px; margin-left: -7px; }
+.m-team-strip .ts-avatars .avatar:first-child { margin-left: 0; }
+.m-team-strip .mt { font-size: 11px; font-weight: 650; color: #322a63; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-team-strip .mt span { font-weight: 400; color: #7a7496; font-size: 10px; }
+.m-team-strip .arrow { color: #a59cc9; font-size: 12px; }
+.m-msgs { flex: 1; min-height: 0; padding: 14px 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.m-user { align-self: flex-end; max-width: 82%; background: #e9f0fd; border: 1px solid #d6e2fb; border-radius: 12px 12px 4px 12px; padding: 8px 10px; font-size: 12px; line-height: 1.65; }
+.m-ai { display: flex; gap: 8px; align-items: flex-start; }
+.m-ai .ai-av { width: 24px; height: 24px; border-radius: 7px; font-size: 10px; }
+.m-ai .m-ai-body { font-size: 12px; line-height: 1.7; min-width: 0; }
+.m-composer { flex: none; padding: 8px 10px 16px; background: var(--app-panel); border-top: 1px solid var(--app-border); }
+.m-composer .mc-box { border: 1px solid var(--app-border-strong); border-radius: 12px; padding: 8px 10px 6px; }
+.m-composer .ph { font-size: 12px; color: var(--app-text3); padding-bottom: 8px; }
+.m-composer .mc-bar { display: flex; align-items: center; gap: 5px; }
+.m-sheet-mask { position: absolute; inset: 0; background: rgba(16,24,40,.35); z-index: 10; }
+.m-sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 56px; background: var(--app-panel-2); border-radius: 16px 16px 0 0; z-index: 11;
+  display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -10px 30px rgba(16,24,40,.16); }
+.m-sheet-grip { width: 34px; height: 4px; border-radius: 2px; background: #d8dde3; margin: 7px auto 2px; flex: none; }
+.m-sheet-hd { display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; flex: none; }
+.m-sheet-hd .tp-ic { width: 28px; height: 28px; border-radius: 8px; }
+.m-sheet-hd .tp-title { font-size: 13.5px; }
+.m-sheet-bd { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+.m-sheet .mission-card { padding: 8px 10px; }
+.m-sheet .wk-card { padding: 7px 9px 8px 11px; }
+.m-sheet .wk-task { margin-top: 3px; }
+.m-sheet .flow-row { padding: 4px 3px 4px 0; }
+.phone-tag { text-align: center; font-size: 11.5px; color: var(--app-text3); margin-top: 12px; }
+
+/* ============ 状态矩阵 ============ */
+.states-grid { width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.state-card { background: var(--app-bg); border: 1px solid var(--app-border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.state-card h3 { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--app-text); }
+.state-panel { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 12px; padding: 14px; }
+.state-rows { display: flex; flex-direction: column; gap: 8px; }
+.state-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.state-row .lbl { width: 76px; font-weight: 600; }
+.state-row .note { color: var(--app-text3); font-size: 11px; }
+.mini-modal { width: 100%; max-width: none; }
+.mini-modal .modal-hd { padding: 12px 14px; }
+.mini-modal .modal-bd { padding: 14px; font-size: 12px; color: var(--app-text2); line-height: 1.7; }
+.mini-modal .modal-ft { padding: 10px 14px; }
+.toast-row { display: flex; flex-direction: column; gap: 8px; }
+.static-toast { display: inline-flex; align-self: flex-start; background: rgba(31,35,41,.92); color: #fff; font-size: 11.5px; padding: 7px 12px; border-radius: 8px; }
+
+@media (max-width: 1360px) {
+  .report { margin: 0 auto; border-radius: 0; }
+  .scene { overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="report">
+  <!-- ===================== 封面 ===================== -->
+  <header class="cover">
+    <div class="eyebrow">WENQU · AGENT TEAM · MISSION CONTROL · PROTOTYPE V2</div>
+    <h1>智能体团队 · 任务指挥台 UI/UX 升级原型 <span style="font-size:13px;font-weight:500;color:#7c3aed;border:1px solid #ddd6fe;background:#f5f3ff;border-radius:999px;padding:3px 10px;vertical-align:4px">结构重做 · v2</span></h1>
+    <p class="lede">
+      不再往旧的三张卡上叠细节：右栏「团队」改成<b>任务指挥台</b>（进度 + 待确认头条 + 总览/成员/任务/动态四个页签），
+      主会话顶部加<b>团队任务条</b>，成员从整页跳转改为<b>右侧成员抽屉</b>就地看直播与发消息。
+    </p>
+    <div class="v2-list">
+      <div class="v2-item"><b>01</b><span><b>右栏不再堆三张卡</b>：任务进度 hero + 待确认横幅置顶；默认「总览」只看正在发生与任务流程</span></div>
+      <div class="v2-item"><b>02</b><span><b>主会话顶部「团队任务条」</b>：头像簇 + 5 段进度 + 待确认角标 + 打开协作台，不打开右栏也能感知</span></div>
+      <div class="v2-item"><b>03</b><span><b>成员一栏看「在做什么」</b>：工作卡展示当前任务、当前步骤、耗时与操作；待确认直接把审批顶到面前</span></div>
+      <div class="v2-item"><b>04</b><span><b>任务从平铺列表改流程带</b>：状态圆点连成流程，完成项直接带结果预览，点击看详情与时间线</span></div>
+      <div class="v2-item"><b>05</b><span><b>成员就地抽屉</b>：右侧 480 抽屉直接看成员直播、当前任务、发消息；可切换成员或展开整页</span></div>
+      <div class="v2-item"><b>06</b><span><b>移动端同步改版</b>：顶栏团队入口 + 对话页团队任务条 + 全高团队 sheet（任务指挥台同构）</span></div>
+    </div>
+    <div class="meta-row">
+      <span class="meta-chip">日期 <b>2026-12-22</b></span>
+      <span class="meta-chip">基线 <b>b776827e</b></span>
+      <span class="meta-chip">令牌 <b>与 app.css 一致</b></span>
+      <span class="meta-chip">可交互：<b>任务行 / 画布 / DAG 节点 / 发消息 / 开关 / 成员切换</b></span>
+    </div>
+  </header>
+
+  <!-- ===================== 场景 01：协作台总览 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">01</span><span class="scene-title">任务指挥台总览（PC 1280）</span></div>
+    <p class="scene-desc">
+      主会话顶部新增团队任务条；右栏「团队」页签是任务指挥台：进度 hero、待确认横幅、总览页签（正在发生 + 任务流程 + 最近动态），底部常驻快捷发送。
+    </p>
+
+    <div class="app-frame tall" id="scene1-frame">
+      <aside class="app-side">
+        <div class="brand"><span class="brand-ic">渠</span><span class="brand-name">问渠</span></div>
+        <div class="side-nav">
+          <div class="side-ni on"><svg class="ni-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>对话</div>
+          <div class="side-ni"><svg class="ni-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 14h.01M16 14h.01"/></svg>智能体</div>
+          <div class="side-ni"><svg class="ni-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></svg>知识库</div>
+          <div class="side-ni"><svg class="ni-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7 8l4 7.5M17 8l-4 7.5"/></svg>工作流</div>
+          <div class="side-ni"><svg class="ni-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>产物</div>
+          <div class="side-ni"><svg class="ni-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l-1.2 12H5.2z"/><path d="M8 8V5a4 4 0 0 1 8 0v3"/></svg>市场</div>
+        </div>
+        <div class="side-sec">最近会话</div>
+        <div class="side-item on">周销售数据复盘</div>
+        <div class="side-item">报销制度核对</div>
+        <div class="side-item">10 月经营分析</div>
+        <div class="side-item">部署清单整理</div>
+        <div class="side-item">合同风险对照</div>
+        <div class="side-foot"><span class="uav">Y</span><span>yuanke</span></div>
+      </aside>
+
+      <div class="app-main">
+        <div class="chat-head">
+          <span class="chat-title">周销售数据复盘</span>
+          <div class="head-actions">
+            <button class="head-ic" title="在本会话中查找"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg></button>
+            <button class="head-ic" title="分享这段对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg></button>
+            <button class="head-ic" title="展开状态栏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
+          </div>
+        </div>
+
+        <div class="chat-body">
+          <div class="chat-col">
+            <!-- 团队任务条（v2 新增） -->
+            <div class="team-strip" id="teamStrip">
+              <div class="ts-avatars">
+                <span class="avatar av-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+                <span class="avatar av-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l2 2 4-5"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span>
+                <span class="avatar av-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+                <span class="avatar av-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 6l3 3"/></svg></span>
+              </div>
+              <div class="ts-text">
+                <div class="ts-t">团队协作中</div>
+                <div class="ts-s">2 执行中 · 1 待确认</div>
+              </div>
+              <div class="ts-progress">
+                <div class="ts-bars"><i class="prog"></i><i class="ready"></i><i class="done"></i><i></i><i></i></div>
+                <span class="num">1 / 5</span>
+              </div>
+              <div class="ts-right">
+                <span class="ts-pending"><i></i>待确认 1</span>
+                <button class="ts-open" type="button">打开协作台</button>
+              </div>
+            </div>
+
+            <div class="msgs">
+              <div class="msg-user">帮我核对上周销售数据，出一份周报初稿；口径有争议的地方标出来。</div>
+              <div class="msg-ai">
+                <span class="ai-av">问</span>
+                <div class="ai-body">
+                  <div class="ai-name">问渠 · lead</div>
+                  <div class="ai-text">
+                    <p>我先把这件事拆成三步并行：<b>取数</b>、<b>口径核对</b>、<b>渠道归因</b>；周报初稿等前置任务完成后再生成。</p>
+                    <div class="dispatch-strip">
+                      <span class="mini"><i class="av-purple"></i>取数助手</span>
+                      <span class="mini"><i class="av-orange"></i>数据核对助手</span>
+                      <span class="mini"><i class="av-blue"></i>分析师</span>
+                      <span style="color:var(--app-text3)">已收进团队名册</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="msg-ai">
+                <span class="ai-av">问</span>
+                <div class="ai-body">
+                  <div class="ai-name">问渠 · lead</div>
+                  <div class="ai-text"><p><span class="stream-dot"></span>正在等取数助手完成 SQL 汇总，数据核对助手的查询审批待确认…</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-wrap">
+              <div class="composer">
+                <div class="ph">继续给 lead 发消息…</div>
+                <div class="composer-bar">
+                  <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 14h.01M16 14h.01"/></svg>GLM-5.4</span>
+                  <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>工作区内修改</span>
+                  <button class="send-btn" title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右栏：任务指挥台 -->
+          <aside class="right-panel">
+            <div class="rp-tabs">
+              <button class="rp-tab">过程<span class="n">12</span></button>
+              <button class="rp-tab">来源<span class="n">6</span></button>
+              <button class="rp-tab">文件<span class="n">2</span></button>
+              <button class="rp-tab on">团队<span class="n">4</span><span class="red"></span></button>
+              <button class="rp-tab-add">＋</button>
+            </div>
+
+            <div class="team-panel" id="teamMain">
+              <div class="tp-head">
+                <div class="tp-head-l">
+                  <span class="tp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20"/></svg></span>
+                  <div class="tp-title">智能体团队</div>
+                </div>
+                <button class="tp-switch" id="teamSwitch" title="关闭智能体团队"></button>
+              </div>
+
+              <!-- 任务进度 hero -->
+              <div class="mission-card">
+                <div class="mission-top">
+                  <span class="mission-title">周销售数据复盘</span>
+                  <span class="mission-count"><b>1</b> / 5 完成</span>
+                </div>
+                <div class="mission-bar"><i class="prog"></i><i class="ready"></i><i class="done"></i><i></i><i></i></div>
+                <div class="mission-foot">
+                  <span class="dot"></span>2 执行中
+                  <span style="color:#c8ced6">·</span>1 空闲
+                  <span style="color:#c8ced6">·</span>1 已停止
+                  <span class="live"><i></i>实时</span>
+                </div>
+              </div>
+
+              <!-- 待确认横幅 -->
+              <div class="approval-card">
+                <span class="ap-ic">!</span>
+                <div style="min-width:0;flex:1">
+                  <div class="ap-t">数据核对助手 · 等待确认</div>
+                  <div class="ap-s">SQL 只读查询 · 3 分钟前</div>
+                </div>
+                <button class="ap-btn" type="button">去确认</button>
+              </div>
+
+              <!-- 内嵌页签 -->
+              <div class="itabs">
+                <button class="itab on" type="button">总览</button>
+                <button class="itab" type="button">成员<span class="n">4</span></button>
+                <button class="itab" type="button">任务<span class="n">5</span></button>
+                <button class="itab" type="button">动态</button>
+              </div>
+
+              <div class="tab-scroll">
+                <div class="sec-hd"><span class="sec-t">正在发生</span><span class="sec-n">2</span></div>
+
+                <div class="wk-card run" id="wkCardRun">
+                  <div class="wk-top">
+                    <span class="avatar av-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+                    <span class="wk-name">取数助手</span>
+                    <span class="wk-state run">执行中</span>
+                  </div>
+                  <div class="wk-task">周销售 SQL 汇总</div>
+                  <div class="wk-live"><span class="pulse"></span><span class="sub">读取 sales_order.csv · 第 2 步</span><span class="tm">02:14</span></div>
+                  <div class="wk-acts">
+                    <button class="wk-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>发消息</button>
+                    <button class="wk-btn danger" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>叫停</button>
+                  </div>
+                </div>
+
+                <div class="wk-card wait" id="wkCardWait">
+                  <div class="wk-top">
+                    <span class="avatar av-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l2 2 4-5"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span>
+                    <span class="wk-name">数据核对助手</span>
+                    <span class="wk-state wait">待确认 1</span>
+                  </div>
+                  <div class="wk-task">口径核对与冲突标注</div>
+                  <div class="wk-live"><span class="pulse amber"></span><span class="sub">等待确认：SQL 只读查询</span><span class="tm">03:05</span></div>
+                  <div class="wk-acts">
+                    <button class="wk-btn warn" type="button">去确认</button>
+                    <button class="wk-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>发消息</button>
+                  </div>
+                </div>
+
+                <div class="sec-hd"><span class="sec-t">任务流程</span><span class="sec-n">5</span><span class="sec-link" id="openDag1">展开画布</span></div>
+
+                <div class="flow">
+                  <div class="flow-row prog" data-task="sql">
+                    <div class="flow-rail"><span class="flow-dot"></span><span class="flow-line"></span></div>
+                    <div class="flow-main">
+                      <div class="flow-title-line"><span class="flow-title">周销售 SQL 汇总</span><span class="flow-owner"><span class="mini-av av-purple">取</span>取数助手</span><span class="flow-state prog">执行中</span></div>
+                    </div>
+                  </div>
+                  <div class="flow-row ready" data-task="check">
+                    <div class="flow-rail"><span class="flow-dot"></span><span class="flow-line"></span></div>
+                    <div class="flow-main">
+                      <div class="flow-title-line"><span class="flow-title">口径核对与冲突标注</span><span class="flow-owner"><span class="mini-av av-orange">数</span>数据核对助手</span><span class="flow-state ready">可认领</span></div>
+                    </div>
+                  </div>
+                  <div class="flow-row done" data-task="attr">
+                    <div class="flow-rail"><span class="flow-dot"></span><span class="flow-line"></span></div>
+                    <div class="flow-main">
+                      <div class="flow-title-line"><span class="flow-title">渠道异常归因</span><span class="flow-owner"><span class="mini-av av-blue">分</span>分析师</span><span class="flow-state done">完成</span></div>
+                      <div class="flow-result">渠道 A 近 7 天环比下滑 18.4%：退款口径差异 -11.2pt（主因）…</div>
+                    </div>
+                  </div>
+                  <div class="flow-row" data-task="draft">
+                    <div class="flow-rail"><span class="flow-dot"></span><span class="flow-line"></span></div>
+                    <div class="flow-main">
+                      <div class="flow-title-line"><span class="flow-title">生成周报初稿</span><span class="flow-owner"><span class="mini-av av-pink">写</span>写手</span><span class="flow-state">待前置</span></div>
+                    </div>
+                  </div>
+                  <div class="flow-row" data-task="final">
+                    <div class="flow-rail"><span class="flow-dot"></span></div>
+                    <div class="flow-main">
+                      <div class="flow-title-line"><span class="flow-title">终稿校对</span><span class="flow-owner">未认领</span><span class="flow-state">待前置</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sec-hd"><span class="sec-t">最近动态</span><span class="sec-link">全部动态</span></div>
+                <div class="mini-feed">
+                  <div class="mf-row"><span class="mf-tag msg">消息</span><span class="mf-text"><b>取数助手 → 数据核对助手</b> 上周销售明细已拉到…</span><span class="mf-time">2 分钟前</span></div>
+                  <div class="mf-row"><span class="mf-tag task">任务</span><span class="mf-text"><b>渠道异常归因 · 完成</b> 退款口径差异占 -11.2pt…</span><span class="mf-time">8 分钟前</span></div>
+                </div>
+              </div>
+
+              <div class="quick-send">
+                <span class="fs-sel"><span class="mini-av av-purple">取</span>取数助手<span class="caret">▾</span></span>
+                <input class="fs-inp" placeholder="发给成员…" />
+                <button class="fs-btn" type="button" id="quickSend">发送</button>
+              </div>
+            </div>
+
+            <!-- 关闭态空态 -->
+            <div class="team-panel" id="teamOff" style="display:none">
+              <div class="tp-head">
+                <div class="tp-head-l">
+                  <span class="tp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20"/></svg></span>
+                  <div class="tp-title">智能体团队</div>
+                </div>
+                <button class="tp-switch off" id="teamSwitch2" title="开启智能体团队"></button>
+              </div>
+              <div class="tp-off">
+                <div class="tp-off-ic">◎</div>
+                <div class="tp-off-t">团队未开启</div>
+                <button class="tp-off-btn" type="button" id="teamOnBtn">开启智能体团队</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 任务详情弹层（场景 1 可点开） -->
+      <div class="overlay hidden" id="s1TaskModal">
+        <div class="modal task-detail">
+          <div class="modal-hd"><span class="modal-title" id="s1TaskTitle">周销售 SQL 汇总</span><button class="modal-x" data-close="s1TaskModal">×</button></div>
+          <div class="modal-bd">
+            <div class="td-top" id="s1TaskTop"></div>
+            <div class="td-desc" id="s1TaskDesc"></div>
+            <div class="td-sec">结果</div>
+            <div class="td-result" id="s1TaskResult"></div>
+            <div class="td-sec">事件时间线</div>
+            <div class="td-tl" id="s1TaskTl"></div>
+          </div>
+          <div class="modal-ft">
+            <button class="btn primary" type="button">查看负责人会话</button>
+            <button class="btn" type="button">催办</button>
+            <button class="btn" type="button" data-close="s1TaskModal">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 画布弹层（场景 1 可点开） -->
+      <div class="overlay hidden" id="s1DagModal">
+        <div class="modal dag-modal">
+          <div class="modal-hd"><span class="modal-title">任务图 · 本会话</span><button class="modal-x" data-close="s1DagModal">×</button></div>
+          <div class="modal-bd">
+            <div class="dag-left">
+              <div class="dag-tools">
+                <span class="legend"><span><i class="lg-prog"></i>执行中</span><span><i class="lg-ready"></i>可认领</span><span><i class="lg-done"></i>完成</span><span><i class="lg-wait"></i>待前置</span></span>
+                <span class="zoom"><button type="button">−</button><span class="pct">100%</span><button type="button">＋</button><button type="button" style="width:auto;padding:0 7px;font-size:10.5px">适应</button></span>
+              </div>
+              <div class="dag-canvas">
+                <div class="dag-stage">
+                  <svg width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none">
+                    <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="#b9c0c9" stroke-width="1.4"/></marker></defs>
+                    <path d="M192,95 C200,95 199,61 208,61" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+                    <path d="M192,95 C200,95 199,165 208,165" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+                    <path d="M386,61 C394,61 393,105 402,105" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+                    <path d="M386,165 C394,165 393,105 402,105" fill="none" stroke="#8f98a3" stroke-width="1.7" marker-end="url(#ar)"/>
+                    <path d="M580,105 L590,105" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+                  </svg>
+                  <div class="dag-nodev prog" style="left:14px; top:64px"><span class="dn-chip2 prog">执行中</span><span class="dn-title2">周销售 SQL 汇总</span><span class="dn-meta2"><span class="mini-av av-purple">取</span>取数助手</span></div>
+                  <div class="dag-nodev ready" style="left:208px; top:30px"><span class="dn-chip2 ready">可认领</span><span class="dn-title2">口径核对与冲突标注</span><span class="dn-meta2"><span class="mini-av av-orange">数</span>数据核对助手</span></div>
+                  <div class="dag-nodev done" style="left:208px; top:134px"><span class="dn-chip2 done">完成</span><span class="dn-title2">渠道异常归因</span><span class="dn-meta2"><span class="mini-av av-blue">分</span>分析师</span></div>
+                  <div class="dag-nodev" style="left:402px; top:74px"><span class="dn-chip2">待前置</span><span class="dn-title2">生成周报初稿</span><span class="dn-meta2"><span class="mini-av av-pink">写</span>写手 · 待前置 2</span></div>
+                  <div class="dag-nodev" style="left:590px; top:74px"><span class="dn-chip2">待前置</span><span class="dn-title2">终稿校对</span><span class="dn-meta2">未认领 · 待前置 1</span></div>
+                </div>
+              </div>
+            </div>
+            <aside class="dag-side">
+              <div class="ds-head">
+                <div class="ds-title">渠道异常归因</div>
+                <div class="ds-desc">按渠道拆分近 7 天环比变化，定位下滑主因并给出数据支撑。</div>
+                <div class="ds-meta"><span class="task-state done">完成</span><span>负责人</span><span class="ds-owner-link"><span class="mini-av av-blue">分</span>分析师 ›</span></div>
+              </div>
+              <div class="ds-sec">结果</div>
+              <div class="ds-result">渠道 A 近 7 天环比下滑 18.4%：
+· 退款口径差异 -11.2pt（主因）
+· 华东区新客成交 -7.2pt
+建议周报单列口径说明。</div>
+              <div class="ds-sec">事件时间线</div>
+              <div class="ds-tl">
+                <div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">创建任务</div><div class="ds-at">10:24:08</div></div>
+                <div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">指派给 分析师</div><div class="ds-at">10:24:31</div></div>
+                <div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">完成</div><div class="ds-at">10:31:52</div><div class="ds-detail">渠道 A 近 7 天环比下滑 18.4%…</div></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast1">已进入收件箱，本轮结束后处理</div>
+    </div>
+  </section>
+
+  <!-- ===================== 场景 02：面板三视图 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">02</span><span class="scene-title">指挥台的另外三个页签（成员 / 任务 / 动态）</span></div>
+    <p class="scene-desc">一个面板四个页签，各自只做一件事：总览看「正在发生」，成员看名册与状态，任务看结果与负责人，动态看时间轴与发消息。</p>
+    <div class="panels">
+      <!-- 成员 tab -->
+      <div>
+        <div class="show-cap">成员 <span>名册 · 状态 · 当前任务 · 动作</span></div>
+        <div class="show-panel">
+          <div class="itabs"><button class="itab">总览</button><button class="itab on">成员<span class="n">4</span></button><button class="itab">任务<span class="n">5</span></button><button class="itab">动态</button></div>
+          <div class="card">
+            <div class="card-hd"><span class="card-t">团队成员</span><span class="card-meta">4 人</span><span class="card-link">给 lead 派活</span></div>
+            <div class="mem-list">
+              <div class="mem-row">
+                <span class="avatar lead">问</span>
+                <div class="mem-main"><div class="mem-top"><span class="mem-name">问渠</span><span class="tag tag-root">主</span></div><div class="mem-sub"><span class="ms-txt">周销售数据复盘</span></div></div>
+              </div>
+              <div class="mem-tree">
+                <div class="mem-row clickable nested">
+                  <span class="avatar av-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+                  <div class="mem-main">
+                    <div class="mem-top"><span class="mem-name">取数助手</span><span class="tag tag-round run">本轮在跑</span></div>
+                    <div class="mem-sub"><span class="ms-txt">当前任务：周销售 SQL 汇总</span><span class="mem-state run"><i class="d"></i>执行中</span></div>
+                  </div>
+                  <div class="mem-acts"><button class="iact" type="button"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="iact danger" type="button"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
+                </div>
+                <div class="mem-row clickable nested">
+                  <span class="avatar av-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l2 2 4-5"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span>
+                  <div class="mem-main">
+                    <div class="mem-top"><span class="mem-name">数据核对助手</span><span class="tag tag-pending">待确认 1</span></div>
+                    <div class="mem-sub"><span class="ms-txt">待确认：SQL 只读查询（审批）</span><span class="mem-state wait"><i class="d"></i>执行中</span></div>
+                  </div>
+                  <div class="mem-acts"><button class="iact" type="button"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                </div>
+                <div class="mem-row clickable nested">
+                  <span class="avatar av-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+                  <div class="mem-main">
+                    <div class="mem-top"><span class="mem-name">分析师</span></div>
+                    <div class="mem-sub"><span class="ms-txt">刚完成：渠道异常归因</span><span class="mem-state"><i class="d"></i>空闲</span></div>
+                  </div>
+                  <div class="mem-acts"><button class="iact" type="button"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="iact" type="button"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                </div>
+                <div class="mem-row clickable nested">
+                  <span class="avatar av-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 6l3 3"/></svg></span>
+                  <div class="mem-main">
+                    <div class="mem-top"><span class="mem-name">写手</span></div>
+                    <div class="mem-sub"><span class="ms-txt">本轮已叫停</span><span class="mem-state stop"><i class="d"></i>已停止</span></div>
+                  </div>
+                  <div class="mem-acts"><button class="iact" type="button"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="iact" type="button"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="sec-hd"><span class="sec-t">状态汇总</span></div>
+          <div class="state-panel" style="padding:10px 12px">
+            <div class="state-rows">
+              <div class="state-row"><span class="mem-state run"><i class="d"></i>执行中</span><span class="note">有真实在跑的轮（行内可叫停）</span></div>
+              <div class="state-row"><span class="mem-state"><i class="d"></i>空闲</span><span class="note">在册、可唤醒</span></div>
+              <div class="state-row"><span class="mem-state susp"><i class="d"></i>已暂停</span><span class="note">团队开关关闭；重开回空闲</span></div>
+              <div class="state-row"><span class="mem-state stop"><i class="d"></i>已停止</span><span class="note">用户显式叫停；唤醒后恢复</span></div>
+              <div class="state-row"><span class="mem-state off"><i class="d"></i>离线</span><span class="note">实例不在内存；发消息将唤醒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 任务 tab -->
+      <div>
+        <div class="show-cap">任务 <span>按状态分组 · 结果预览 · 负责人</span></div>
+        <div class="show-panel">
+          <div class="itabs"><button class="itab">总览</button><button class="itab">成员<span class="n">4</span></button><button class="itab on">任务<span class="n">5</span></button><button class="itab">动态</button></div>
+          <div class="card">
+            <div class="card-hd"><span class="card-t">任务</span><span class="card-meta">5 项</span><span class="card-link">＋ 新建任务</span></div>
+            <div class="seg-filter"><button class="on" type="button">全部 5</button><button type="button">进行中 1</button><button type="button">可认领 1</button><button type="button">待前置 2</button><button type="button">完成 1</button></div>
+            <div class="task-list">
+              <div class="task-row prog">
+                <span class="tbox prog">…</span>
+                <div class="task-main"><span class="task-name">周销售 SQL 汇总</span><span class="task-owner"><span class="mini-av av-purple">取</span>取数助手</span></div>
+                <span class="task-state prog">执行中</span>
+              </div>
+              <div class="task-row ready">
+                <span class="tbox ready">·</span>
+                <div class="task-main"><span class="task-name">口径核对与冲突标注</span><span class="task-owner"><span class="mini-av av-orange">数</span>数据核对助手</span></div>
+                <span class="task-state ready">可认领</span>
+              </div>
+              <div class="task-row done">
+                <span class="tbox done">✓</span>
+                <div class="task-main">
+                  <span class="task-name">渠道异常归因</span>
+                  <span class="task-owner"><span class="mini-av av-blue">分</span>分析师</span>
+                  <div class="task-result-line">渠道 A 近 7 天环比下滑 18.4%：退款口径差异 -11.2pt（主因）…</div>
+                </div>
+                <span class="task-state done">完成</span>
+              </div>
+              <div class="task-row">
+                <span class="tbox">·</span>
+                <div class="task-main"><span class="task-name">生成周报初稿</span><span class="task-owner"><span class="mini-av av-pink">写</span>写手 · 前置 2</span></div>
+                <span class="task-state">待前置</span>
+              </div>
+              <div class="task-row">
+                <span class="tbox">·</span>
+                <div class="task-main"><span class="task-name">终稿校对</span><span class="task-owner">未认领 · 前置 1</span></div>
+                <span class="task-state">待前置</span>
+              </div>
+            </div>
+            <div class="card-ft"><span>点任务看说明、结果与时间线</span><span class="link">展开画布</span></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><span class="card-t">已选任务</span><span class="card-meta">渠道异常归因</span></div>
+            <div style="padding:10px 11px">
+              <div class="td-top" style="margin-bottom:8px"><span class="task-state done">完成</span><span class="td-owner"><span class="mini-av av-blue">分</span>分析师 · 查看会话 ›</span></div>
+              <div class="td-result" style="padding:8px 10px;font-size:11.5px">渠道 A 近 7 天环比下滑 18.4%：
+· 退款口径差异 -11.2pt（主因）
+· 华东区新客成交 -7.2pt
+建议周报单列口径说明。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 动态 tab -->
+      <div>
+        <div class="show-cap">动态 <span>时间轴 · 筛选 · 未读 · 快捷发送</span></div>
+        <div class="show-panel">
+          <div class="itabs"><button class="itab">总览</button><button class="itab">成员<span class="n">4</span></button><button class="itab">任务<span class="n">5</span></button><button class="itab on">动态</button></div>
+          <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+            <div class="card-hd"><span class="card-t">团队动态</span><span class="feed-filter"><button class="on" type="button">全部</button><button type="button">消息</button><button type="button">任务</button></span></div>
+            <div class="feed-list" style="flex:1">
+              <div class="feed"><span class="feed-tag msg">消息</span><div class="feed-body"><div class="feed-line"><b>取数助手 → 数据核对助手</b><span class="feed-time">2 分钟前</span></div><div class="feed-text">上周销售明细已拉到，口径按订单支付时间，共 2,431 行。</div></div></div>
+              <div class="feed"><span class="feed-tag task">任务</span><div class="feed-body"><div class="feed-line"><b>取数助手 认领 周销售 SQL 汇总</b><span class="feed-time">3 分钟前</span></div><div class="feed-text">由 取数助手 认领</div></div></div>
+              <div class="feed"><span class="feed-tag msg">消息</span><div class="feed-body"><div class="feed-line"><b>分析师 → 问渠</b><span class="feed-time">5 分钟前</span></div><div class="feed-text">渠道 A 环比下滑 18%，疑似退款口径差异，结论已写到任务结果。</div></div></div>
+              <div class="feed"><span class="feed-tag task">任务</span><div class="feed-body"><div class="feed-line"><b>渠道异常归因 · 完成</b><span class="feed-time">8 分钟前</span></div><div class="feed-text">退款口径差异占 -11.2pt，华东区新客下降占 -7.2pt。</div></div></div>
+              <div class="feed"><span class="feed-tag msg">消息</span><div class="feed-body"><div class="feed-line"><b>问渠 → 分析师</b><span class="feed-time">11 分钟前</span></div><div class="feed-text">渠道 A 的结论请贴到任务结果里，并在周报里单列口径说明。</div></div></div>
+            </div>
+            <div class="quick-send" style="margin:8px;flex:none">
+              <span class="fs-sel"><span class="mini-av av-blue">分</span>分析师<span class="caret">▾</span></span>
+              <input class="fs-inp" placeholder="发给成员…" />
+              <button class="fs-btn" type="button">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 场景 03：任务画布 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">03</span><span class="scene-title">任务画布（DAG）</span></div>
+    <p class="scene-desc">全画布带图例与缩放；节点选中后右栏直接看到负责人（可跳成员会话）、结果与时间线。点不同节点右栏跟着切。</p>
+    <div class="app-frame" id="scene2-frame">
+      <aside class="app-side">
+        <div class="brand"><span class="brand-ic">渠</span><span class="brand-name">问渠</span></div>
+        <div class="side-nav"><div class="side-ni on">对话</div><div class="side-ni">智能体</div><div class="side-ni">知识库</div><div class="side-ni">工作流</div><div class="side-ni">产物</div><div class="side-ni">市场</div></div>
+        <div class="side-sec">最近会话</div>
+        <div class="side-item on">周销售数据复盘</div>
+        <div class="side-item">报销制度核对</div>
+        <div class="side-item">10 月经营分析</div>
+        <div class="side-foot"><span class="uav">Y</span><span>yuanke</span></div>
+      </aside>
+      <div class="app-main">
+        <div class="chat-head"><span class="chat-title">周销售数据复盘</span></div>
+        <div class="chat-body"><div class="chat-col">
+          <div class="msgs">
+            <div class="msg-user">帮我核对上周销售数据，出一份周报初稿；口径有争议的地方标出来。</div>
+            <div class="msg-ai"><span class="ai-av">问</span><div class="ai-body"><div class="ai-name">问渠 · lead</div><div class="ai-text"><p>我先把这件事拆成三步并行：取数、口径核对、渠道归因；周报初稿等前置任务完成后再生成。</p></div></div></div>
+          </div>
+          <div class="composer-wrap"><div class="composer"><div class="ph">继续给 lead 发消息…</div><div class="composer-bar"><span class="pill">GLM-5.4</span><button class="send-btn" title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div></div>
+        </div></div>
+      </div>
+      <div class="overlay">
+        <div class="modal dag-modal">
+          <div class="modal-hd"><span class="modal-title">任务图 · 本会话</span><button class="modal-x">×</button></div>
+          <div class="modal-bd">
+            <div class="dag-left">
+              <div class="dag-tools">
+                <span class="legend"><span><i class="lg-prog"></i>执行中</span><span><i class="lg-ready"></i>可认领</span><span><i class="lg-done"></i>完成</span><span><i class="lg-wait"></i>待前置</span><span><i class="lg-fail"></i>失败</span></span>
+                <span class="zoom"><button type="button">−</button><span class="pct">100%</span><button type="button">＋</button><button type="button" style="width:auto;padding:0 7px;font-size:10.5px">适应</button></span>
+              </div>
+              <div class="dag-canvas">
+                <div class="dag-stage">
+                  <svg width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none">
+                    <defs><marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="#b9c0c9" stroke-width="1.4"/></marker></defs>
+                    <path d="M192,113 C200,113 199,73 208,73" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+                    <path d="M192,113 C200,113 199,183 208,183" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+                    <path d="M386,73 C394,73 393,117 402,117" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+                    <path d="M386,183 C394,183 393,117 402,117" fill="none" stroke="#8f98a3" stroke-width="1.7" marker-end="url(#ar2)"/>
+                    <path d="M580,117 L590,117" fill="none" stroke="#cfd5dc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+                  </svg>
+                  <div class="dag-nodev prog" data-dag="sql" style="left:14px; top:82px"><span class="dn-chip2 prog">执行中</span><span class="dn-title2">周销售 SQL 汇总</span><span class="dn-meta2"><span class="mini-av av-purple">取</span>取数助手</span></div>
+                  <div class="dag-nodev ready" data-dag="check" style="left:208px; top:42px"><span class="dn-chip2 ready">可认领</span><span class="dn-title2">口径核对与冲突标注</span><span class="dn-meta2"><span class="mini-av av-orange">数</span>数据核对助手</span></div>
+                  <div class="dag-nodev done sel" data-dag="attr" style="left:208px; top:152px"><span class="dn-chip2 done">完成</span><span class="dn-title2">渠道异常归因</span><span class="dn-meta2"><span class="mini-av av-blue">分</span>分析师</span></div>
+                  <div class="dag-nodev" data-dag="draft" style="left:402px; top:86px"><span class="dn-chip2">待前置</span><span class="dn-title2">生成周报初稿</span><span class="dn-meta2"><span class="mini-av av-pink">写</span>写手 · 待前置 2</span></div>
+                  <div class="dag-nodev" data-dag="final" style="left:590px; top:86px"><span class="dn-chip2">待前置</span><span class="dn-title2">终稿校对</span><span class="dn-meta2">未认领 · 待前置 1</span></div>
+                </div>
+              </div>
+            </div>
+            <aside class="dag-side" id="dagSide">
+              <div class="ds-head">
+                <div class="ds-title" id="dsTitle">渠道异常归因</div>
+                <div class="ds-desc" id="dsDesc">按渠道拆分近 7 天环比变化，定位下滑主因并给出数据支撑。</div>
+                <div class="ds-meta" id="dsMeta"><span class="task-state done">完成</span><span>负责人</span><span class="ds-owner-link"><span class="mini-av av-blue">分</span>分析师 ›</span></div>
+              </div>
+              <div class="ds-sec">结果</div>
+              <div class="ds-result" id="dsResult">渠道 A 近 7 天环比下滑 18.4%：
+· 退款口径差异 -11.2pt（主因）
+· 华东区新客成交 -7.2pt
+建议周报单列口径说明。</div>
+              <div class="ds-sec">事件时间线</div>
+              <div class="ds-tl" id="dsTl">
+                <div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">创建任务</div><div class="ds-at">10:24:08</div></div>
+                <div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">指派给 分析师</div><div class="ds-at">10:24:31</div></div>
+                <div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">完成</div><div class="ds-at">10:31:52</div><div class="ds-detail">渠道 A 近 7 天环比下滑 18.4%…</div></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hint-inline">可交互：点画布上的任务节点，右栏切换说明 / 结果 / 负责人</div>
+  </section>
+
+  <!-- ===================== 场景 04：任务详情弹层 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">04</span><span class="scene-title">任务详情弹层（结果露出）</span></div>
+    <p class="scene-desc">任务详情补「结果」段与负责人跳转；时间线带真实时刻。</p>
+    <div class="app-frame" id="scene3-frame" style="height:760px">
+      <aside class="app-side">
+        <div class="brand"><span class="brand-ic">渠</span><span class="brand-name">问渠</span></div>
+        <div class="side-nav"><div class="side-ni on">对话</div><div class="side-ni">智能体</div><div class="side-ni">知识库</div><div class="side-ni">工作流</div><div class="side-ni">产物</div><div class="side-ni">市场</div></div>
+        <div class="side-sec">最近会话</div>
+        <div class="side-item on">周销售数据复盘</div>
+        <div class="side-item">报销制度核对</div>
+        <div class="side-foot"><span class="uav">Y</span><span>yuanke</span></div>
+      </aside>
+      <div class="app-main">
+        <div class="chat-head"><span class="chat-title">周销售数据复盘</span></div>
+        <div class="chat-body"><div class="chat-col">
+          <div class="msgs">
+            <div class="msg-user">帮我核对上周销售数据，出一份周报初稿；口径有争议的地方标出来。</div>
+            <div class="msg-ai"><span class="ai-av">问</span><div class="ai-body"><div class="ai-name">问渠 · lead</div><div class="ai-text"><p>周报初稿已交给写手生成，完成后我会汇总给你。</p></div></div></div>
+          </div>
+          <div class="composer-wrap"><div class="composer"><div class="ph">继续给 lead 发消息…</div><div class="composer-bar"><span class="pill">GLM-5.4</span><button class="send-btn" title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div></div>
+        </div></div>
+      </div>
+      <div class="overlay">
+        <div class="modal task-detail">
+          <div class="modal-hd"><span class="modal-title">生成周报初稿</span><button class="modal-x">×</button></div>
+          <div class="modal-bd">
+            <div class="td-top"><span class="task-state done">完成</span><span class="td-owner"><span class="mini-av av-pink">写</span>写手</span></div>
+            <div class="td-desc">基于周销售 SQL 汇总与渠道异常归因，生成周报初稿（含口径说明与风险标注）。</div>
+            <div class="td-sec">结果</div>
+            <div class="td-result">周报初稿已生成：<span class="rt-link">周销售数据复盘-初稿.md</span>
+· 上周销售额 1,284.6 万元，环比 -6.8%
+· 主因：渠道 A 退款口径差异（口径说明已单列）
+· 风险项：华东区新客成交下滑，建议下周跟进</div>
+            <div class="td-sec">事件时间线</div>
+            <div class="td-tl">
+              <div class="td-ev"><i class="td-dot"></i><div class="td-kind">创建任务</div><div class="td-at">10:24:05</div><div class="td-detail">创建任务：生成周报初稿</div></div>
+              <div class="td-ev"><i class="td-dot"></i><div class="td-kind">登记依赖</div><div class="td-at">10:24:12</div><div class="td-detail">前置：口径核对与冲突标注 → 后继：生成周报初稿</div></div>
+              <div class="td-ev"><i class="td-dot"></i><div class="td-kind">指派给 写手</div><div class="td-at">10:32:10</div></div>
+              <div class="td-ev"><i class="td-dot"></i><div class="td-kind">认领</div><div class="td-at">10:32:44</div><div class="td-detail">由 写手 认领</div></div>
+              <div class="td-ev"><i class="td-dot"></i><div class="td-kind">完成</div><div class="td-at">10:36:21</div><div class="td-detail">周报初稿已生成：周销售数据复盘-初稿.md…</div></div>
+            </div>
+          </div>
+          <div class="modal-ft">
+            <button class="btn primary" type="button">查看负责人会话</button>
+            <button class="btn" type="button">催办</button>
+            <button class="btn" type="button">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 场景 05：成员抽屉 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">05</span><span class="scene-title">成员抽屉（就地看直播、发消息，不再整页跳走）</span></div>
+    <p class="scene-desc">
+      点成员从「整页跳转」改为右侧 480 抽屉：顶部成员身份 + 叫停 + 展开整页；成员切换条；当前任务与结果；成员轮直播回答 + 直接发消息。
+    </p>
+    <div class="app-frame" id="scene4-frame">
+      <aside class="app-side">
+        <div class="brand"><span class="brand-ic">渠</span><span class="brand-name">问渠</span></div>
+        <div class="side-nav"><div class="side-ni on">对话</div><div class="side-ni">智能体</div><div class="side-ni">知识库</div><div class="side-ni">工作流</div><div class="side-ni">产物</div><div class="side-ni">市场</div></div>
+        <div class="side-sec">最近会话</div>
+        <div class="side-item on">周销售数据复盘</div>
+        <div class="side-item">报销制度核对</div>
+        <div class="side-item">10 月经营分析</div>
+        <div class="side-foot"><span class="uav">Y</span><span>yuanke</span></div>
+      </aside>
+      <div class="app-main">
+        <div class="chat-head"><span class="chat-title">周销售数据复盘</span></div>
+        <div class="chat-body">
+          <div class="chat-col">
+            <div class="team-strip">
+              <div class="ts-avatars">
+                <span class="avatar av-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+                <span class="avatar av-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l2 2 4-5"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span>
+                <span class="avatar av-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+                <span class="avatar av-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 6l3 3"/></svg></span>
+              </div>
+              <div class="ts-text"><div class="ts-t">团队协作中</div><div class="ts-s">2 执行中 · 1 待确认</div></div>
+              <div class="ts-progress"><div class="ts-bars"><i class="prog"></i><i class="ready"></i><i class="done"></i><i></i><i></i></div><span class="num">1 / 5</span></div>
+              <div class="ts-right"><span class="ts-pending"><i></i>待确认 1</span><button class="ts-open" type="button">打开协作台</button></div>
+            </div>
+            <div class="msgs">
+              <div class="msg-user">帮我核对上周销售数据，出一份周报初稿；口径有争议的地方标出来。</div>
+              <div class="msg-ai"><span class="ai-av">问</span><div class="ai-body"><div class="ai-name">问渠 · lead</div><div class="ai-text"><p>我先把这件事拆成三步并行：取数、口径核对、渠道归因；周报初稿等前置任务完成后再生成。</p></div></div></div>
+              <div class="msg-ai"><span class="ai-av">问</span><div class="ai-body"><div class="ai-name">问渠 · lead</div><div class="ai-text"><p><span class="stream-dot"></span>正在等取数助手完成 SQL 汇总…</p></div></div></div>
+            </div>
+            <div class="composer-wrap"><div class="composer"><div class="ph">继续给 lead 发消息…</div><div class="composer-bar"><span class="pill">GLM-5.4</span><button class="send-btn" title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-mask"></div>
+      <aside class="member-drawer">
+        <div class="md-head">
+          <div class="md-head-top">
+            <span class="avatar av-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+            <div style="min-width:0">
+              <div class="md-name">分析师</div>
+              <div class="md-role">周销售数据复盘 · 团队成员</div>
+            </div>
+            <div class="md-acts">
+              <button class="md-btn danger" type="button">叫停</button>
+              <button class="md-btn primary" type="button">展开整页 ↗</button>
+              <button class="md-x" type="button">×</button>
+            </div>
+          </div>
+          <div class="md-tags">
+            <span class="md-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 14h.01M16 14h.01"/></svg>智能体 · 分析师</span>
+            <span class="md-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>工作区内修改</span>
+            <span class="md-tag live"><i></i>直播中</span>
+          </div>
+        </div>
+        <div class="md-switcher">
+          <button class="sw" type="button"><span class="mini-av av-purple">取</span>取数助手<span class="sd run"></span></button>
+          <button class="sw" type="button"><span class="mini-av av-orange">数</span>数据核对<span class="sd wait"></span></button>
+          <button class="sw on" type="button"><span class="mini-av av-blue">分</span>分析师<span class="sd"></span></button>
+          <button class="sw" type="button"><span class="mini-av av-pink">写</span>写手<span class="sd"></span></button>
+        </div>
+        <div class="md-body">
+          <div class="md-task-card">
+            <div class="md-task-top"><span class="task-state prog">执行中</span><span class="md-task-t">当前任务 · 渠道异常归因</span></div>
+            <div class="md-task-res">已读取 周销售明细.csv（2,431 行）· 正在计算渠道环比…</div>
+          </div>
+          <div class="md-chat">
+            <div class="md-msgs">
+              <div class="md-u">请分析渠道 A 最近一周下滑原因，给出数据支撑。</div>
+              <div>
+                <div class="md-a-name">分析师 · 成员会话</div>
+                <div class="tool-card"><span class="ok">✓</span>读取 周销售明细.csv <span style="color:var(--app-text3)">· 1.2s</span></div>
+                <div class="md-a-text">
+                  <p>渠道 A 最近一周环比下滑 <b>18.4%</b>，主要由两部分构成：</p>
+                  <p>· 退款口径差异约 <b>-11.2pt</b>（订单支付时间与退款入账时间跨周）<br/>· 华东区新客成交下降约 <b>-7.2pt</b></p>
+                  <p>建议在周报中单列口径说明，避免与上周直接同比。<span class="cursor"></span></p>
+                </div>
+              </div>
+            </div>
+            <div class="md-input">
+              <div class="md-input-box"><input placeholder="给分析师发消息…" /><button class="md-send" type="button">发送</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="md-foot"><button type="button">在主会话中展开整页 ↗</button></div>
+      </aside>
+    </div>
+    <div class="hint-inline">可交互：点成员切换条切换成员；发送框与叫停保留；展开整页继续走现有成员会话页。</div>
+  </section>
+
+  <!-- ===================== 场景 06：移动端 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">06</span><span class="scene-title">移动端（390×844）</span></div>
+    <p class="scene-desc">移动壳补最小闭环：顶栏团队入口 + 对话页团队任务条 + 全高团队 sheet（任务指挥台同构：进度、待确认、正在发生、任务流程、快捷发送）。</p>
+    <div class="phones" id="scene5-phones">
+      <div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="statusbar"><span>9:41</span><span class="sig">▮▮▮ ▮ ▰</span></div>
+            <div class="m-topbar">
+              <button class="m-icbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+              <span class="m-title">周销售数据复盘</span>
+              <button class="m-icbtn" type="button" style="background:#f5f3ff;color:#7c3aed">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20"/></svg>
+                <span class="cnt">4</span>
+              </button>
+              <button class="m-icbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+            </div>
+            <div class="m-team-strip">
+              <div class="ts-avatars">
+                <span class="avatar av-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+                <span class="avatar av-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l2 2 4-5"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span>
+                <span class="avatar av-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+              </div>
+              <div class="mt">团队协作中 <span>· 2 执行中 · 待确认 1</span></div>
+              <span style="display:flex;gap:2px"><i style="width:10px;height:4px;border-radius:2px;background:#2e6be6;display:inline-block"></i><i style="width:10px;height:4px;border-radius:2px;background:#c77c14;display:inline-block"></i><i style="width:10px;height:4px;border-radius:2px;background:#3b8f4e;display:inline-block"></i><i style="width:10px;height:4px;border-radius:2px;background:#dcdfe8;display:inline-block"></i><i style="width:10px;height:4px;border-radius:2px;background:#dcdfe8;display:inline-block"></i></span>
+              <span class="arrow">›</span>
+            </div>
+            <div class="m-msgs">
+              <div class="m-user">帮我核对上周销售数据，出一份周报初稿；口径有争议的地方标出来。</div>
+              <div class="m-ai"><span class="ai-av">问</span><div class="m-ai-body">我先把这件事拆成三步并行：取数、口径核对、渠道归因；周报初稿等前置任务完成后再生成。</div></div>
+              <div class="m-ai"><span class="ai-av">问</span><div class="m-ai-body"><span class="stream-dot"></span>正在等取数助手完成 SQL 汇总…</div></div>
+            </div>
+            <div class="m-composer"><div class="mc-box"><div class="ph">继续给 lead 发消息…</div><div class="mc-bar"><span class="pill">GLM-5.4</span><button class="send-btn" style="margin-left:auto" title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div></div>
+          </div>
+        </div>
+        <div class="phone-tag">对话页：顶栏团队入口 + 团队任务条（进度 / 待确认）</div>
+      </div>
+
+      <div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="statusbar"><span>9:41</span><span class="sig">▮▮▮ ▮ ▰</span></div>
+            <div class="m-topbar"><button class="m-icbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span class="m-title">周销售数据复盘</span></div>
+            <div class="m-msgs" style="filter:blur(1px)"></div>
+            <div class="m-sheet-mask"></div>
+            <div class="m-sheet">
+              <div class="m-sheet-grip"></div>
+              <div class="m-sheet-hd">
+                <span class="tp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20"/></svg></span>
+                <div class="tp-title">智能体团队</div>
+                <button class="tp-switch" style="margin-left:auto" type="button"></button>
+              </div>
+              <div class="m-sheet-bd">
+                <div class="mission-card">
+                  <div class="mission-top"><span class="mission-title">周销售数据复盘</span><span class="mission-count"><b>1</b> / 5 完成</span></div>
+                  <div class="mission-bar"><i class="prog"></i><i class="ready"></i><i class="done"></i><i></i><i></i></div>
+                  <div class="mission-foot"><span class="dot"></span>2 执行中 · 1 空闲 · 1 已停止<span class="live"><i></i>实时</span></div>
+                </div>
+                <div class="approval-card">
+                  <span class="ap-ic">!</span>
+                  <div style="min-width:0;flex:1"><div class="ap-t">数据核对助手 · 等待确认</div><div class="ap-s">SQL 只读查询 · 3 分钟前</div></div>
+                  <button class="ap-btn" type="button">去确认</button>
+                </div>
+                <div class="sec-hd" style="margin-top:2px"><span class="sec-t">正在发生</span><span class="sec-n">2</span></div>
+                <div class="wk-card run">
+                  <div class="wk-top">
+                    <span class="avatar av-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+                    <span class="wk-name">取数助手</span><span class="wk-state run">执行中</span>
+                  </div>
+                  <div class="wk-task">周销售 SQL 汇总</div>
+                  <div class="wk-live"><span class="pulse"></span><span class="sub">读取 sales_order.csv · 第 2 步</span><span class="tm">02:14</span></div>
+                  <div class="wk-acts"><button class="wk-btn" type="button">发消息</button><button class="wk-btn danger" type="button">叫停</button></div>
+                </div>
+                <div class="wk-card wait">
+                  <div class="wk-top">
+                    <span class="avatar av-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l2 2 4-5"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span>
+                    <span class="wk-name">数据核对助手</span><span class="wk-state wait">待确认 1</span>
+                  </div>
+                  <div class="wk-task">口径核对与冲突标注</div>
+                  <div class="wk-live"><span class="pulse amber"></span><span class="sub">等待确认：SQL 只读查询</span><span class="tm">03:05</span></div>
+                </div>
+                <div class="sec-hd"><span class="sec-t">任务流程</span><span class="sec-n">5</span><span class="sec-link">展开画布</span></div>
+                <div class="flow">
+                  <div class="flow-row prog"><div class="flow-rail"><span class="flow-dot"></span><span class="flow-line"></span></div><div class="flow-main"><div class="flow-title-line"><span class="flow-title">周销售 SQL 汇总</span><span class="flow-owner"><span class="mini-av av-purple">取</span>取数助手</span><span class="flow-state prog">执行中</span></div></div></div>
+                  <div class="flow-row done"><div class="flow-rail"><span class="flow-dot"></span><span class="flow-line"></span></div><div class="flow-main"><div class="flow-title-line"><span class="flow-title">渠道异常归因</span><span class="flow-owner"><span class="mini-av av-blue">分</span>分析师</span><span class="flow-state done">完成</span></div></div></div>
+                  <div class="flow-row"><div class="flow-rail"><span class="flow-dot"></span></div><div class="flow-main"><div class="flow-title-line"><span class="flow-title">生成周报初稿</span><span class="flow-owner"><span class="mini-av av-pink">写</span>写手</span><span class="flow-state">待前置</span></div></div></div>
+                </div>
+                <div class="quick-send" style="margin-top:auto">
+                  <span class="fs-sel"><span class="mini-av av-purple">取</span>取数助手<span class="caret">▾</span></span>
+                  <input class="fs-inp" placeholder="发给成员…" />
+                  <button class="fs-btn" type="button">发送</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-tag">团队 sheet：任务指挥台同构（进度 / 待确认 / 正在发生 / 任务流程）</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 场景 07：状态与边界 ===================== -->
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">07</span><span class="scene-title">状态与边界</span></div>
+    <p class="scene-desc">未开启空态、成员状态词、关闭确认、发送反馈——补齐边界，不靠解释文案。</p>
+    <div class="states-grid" id="scene6-grid">
+      <div class="state-card">
+        <h3>未开启空态</h3>
+        <div class="state-panel">
+          <div class="tp-head">
+            <div class="tp-head-l">
+              <span class="tp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M16 20c0-2 1.5-3.5 3.5-3.5S23 18 23 20"/></svg></span>
+              <div class="tp-title">智能体团队</div>
+            </div>
+            <button class="tp-switch off" type="button"></button>
+          </div>
+          <div class="tp-off" style="margin-top:12px">
+            <div class="tp-off-ic">◎</div>
+            <div class="tp-off-t">团队未开启</div>
+            <button class="tp-off-btn" type="button">开启智能体团队</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-card">
+        <h3>成员状态（单一真源 · 五态 + 待确认）</h3>
+        <div class="state-panel">
+          <div class="state-rows">
+            <div class="state-row"><span class="mem-state run"><i class="d"></i>执行中</span><span class="lbl">RUNNING</span><span class="note">有真实在跑的轮（点击可叫停）</span></div>
+            <div class="state-row"><span class="mem-state"><i class="d"></i>空闲</span><span class="lbl">IDLE</span><span class="note">在册、可唤醒</span></div>
+            <div class="state-row"><span class="mem-state susp"><i class="d"></i>已暂停</span><span class="lbl">SUSPENDED</span><span class="note">团队开关关闭；重新开启回空闲</span></div>
+            <div class="state-row"><span class="mem-state stop"><i class="d"></i>已停止</span><span class="lbl">STOPPED</span><span class="note">用户显式叫停；唤醒后恢复</span></div>
+            <div class="state-row"><span class="mem-state off"><i class="d"></i>离线</span><span class="lbl">OFFLINE</span><span class="note">实例不在内存；发消息将唤醒</span></div>
+            <div class="state-row"><span class="tag tag-pending">待确认 1</span><span class="note">成员有待审批/待回答，点击进成员抽屉</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-card">
+        <h3>关闭团队确认（有成员在跑时）</h3>
+        <div class="state-panel" style="padding:0;overflow:hidden">
+          <div class="modal mini-modal" style="box-shadow:none;border-radius:0">
+            <div class="modal-hd"><span class="modal-title">关闭智能体团队？</span></div>
+            <div class="modal-bd">当前有 <b style="color:var(--app-text)">2 位成员</b>在执行。<br/>已派成员与任务会保留，可随时重新开启。</div>
+            <div class="modal-ft"><button class="btn" type="button">取消</button><button class="btn danger" type="button">关闭团队</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-card">
+        <h3>发送反馈</h3>
+        <div class="state-panel">
+          <div class="toast-row">
+            <span class="static-toast">已进入收件箱，本轮结束后处理</span>
+            <span class="static-toast" style="background:#2f7d42">已唤醒成员</span>
+            <span class="static-toast" style="background:#b42318">发送失败：成员不在团队中</span>
+            <div style="display:flex;gap:6px;padding-top:4px">
+              <span class="fs-sel"><span class="mini-av av-blue">分</span>分析师<span class="caret">▾</span></span>
+              <input class="fs-inp" placeholder="发给成员…" />
+              <button class="fs-btn" type="button">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="cover" style="border-top:1px solid var(--app-border);border-bottom:0;background:#fff">
+    <div class="eyebrow" style="color:var(--app-text3)">SOURCE OF TRUTH</div>
+    <p class="lede" style="margin-top:8px">
+      方案：<code>design/plans/智能体团队-UIUX与功能升级方案.md</code>　·　原型：<code>design/mockups/智能体团队-UIUX升级/智能体团队-UIUX升级.html</code><br/>
+      v2 重构了信息架构（指挥台页签 / 团队任务条 / 成员抽屉），交互与截图一一对应；P0 地基修复与 P2 用户写操作见方案。
+    </p>
+  </footer>
+</div>
+
+<script>
+// ====== 任务数据 ======
+const TASKS = {
+  sql: {
+    title: '周销售 SQL 汇总', state: '执行中', cls: 'prog', owner: '取数助手', av: 'av-purple', initial: '取',
+    desc: '汇总上周各渠道销售明细，按订单支付时间口径统计，并输出行数与校验摘要。',
+    result: '（任务执行中，暂无结果）',
+    tl: [['创建任务', '10:24:02', '创建任务：周销售 SQL 汇总'], ['指派给 取数助手', '10:24:18', ''], ['认领', '10:24:40', '由 取数助手 认领']]
+  },
+  check: {
+    title: '口径核对与冲突标注', state: '可认领', cls: 'ready', owner: '数据核对助手', av: 'av-orange', initial: '数',
+    desc: '核对订单支付时间与退款入账时间两种口径的差异，标出冲突项。',
+    result: '（等待认领）',
+    tl: [['创建任务', '10:24:06', '创建任务：口径核对与冲突标注'], ['登记依赖', '10:24:12', '前置：周销售 SQL 汇总 → 后继：口径核对与冲突标注']]
+  },
+  attr: {
+    title: '渠道异常归因', state: '完成', cls: 'done', owner: '分析师', av: 'av-blue', initial: '分',
+    desc: '按渠道拆分近 7 天环比变化，定位下滑主因并给出数据支撑。',
+    result: '渠道 A 近 7 天环比下滑 18.4%：\n· 退款口径差异 -11.2pt（主因）\n· 华东区新客成交 -7.2pt\n建议周报单列口径说明。',
+    tl: [['创建任务', '10:24:08', '创建任务：渠道异常归因'], ['指派给 分析师', '10:24:31', ''], ['完成', '10:31:52', '渠道 A 近 7 天环比下滑 18.4%…']]
+  },
+  draft: {
+    title: '生成周报初稿', state: '待前置', cls: '', owner: '写手', av: 'av-pink', initial: '写',
+    desc: '基于周销售 SQL 汇总与渠道异常归因，生成周报初稿（含口径说明与风险标注）。',
+    result: '（等待前置任务完成）',
+    tl: [['创建任务', '10:24:09', '创建任务：生成周报初稿'], ['登记依赖', '10:24:15', '前置：口径核对与冲突标注 → 后继：生成周报初稿'], ['登记依赖', '10:24:16', '前置：渠道异常归因 → 后继：生成周报初稿']]
+  },
+  final: {
+    title: '终稿校对', state: '待前置', cls: '', owner: '', av: '', initial: '',
+    desc: '校对周报初稿的数据与措辞，输出终稿。',
+    result: '（等待前置任务完成）',
+    tl: [['创建任务', '10:24:11', '创建任务：终稿校对'], ['登记依赖', '10:24:20', '前置：生成周报初稿 → 后继：终稿校对']]
+  }
+};
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+function openTaskModal(key) {
+  const t = TASKS[key]; if (!t) return;
+  document.getElementById('s1TaskTitle').textContent = t.title;
+  document.getElementById('s1TaskTop').innerHTML =
+    `<span class="task-state ${t.cls}">${t.state}</span>` +
+    (t.owner ? `<span class="td-owner"><span class="mini-av ${t.av}">${t.initial}</span>${t.owner}</span>` : '<span class="td-owner">未认领</span>');
+  document.getElementById('s1TaskDesc').textContent = t.desc;
+  document.getElementById('s1TaskResult').textContent = t.result;
+  document.getElementById('s1TaskTl').innerHTML = t.tl.map(([k, at, d]) =>
+    `<div class="td-ev"><i class="td-dot"></i><div class="td-kind">${esc(k)}</div><div class="td-at">${esc(at)}</div>${d ? `<div class="td-detail">${esc(d)}</div>` : ''}</div>`
+  ).join('');
+  document.getElementById('s1TaskModal').classList.remove('hidden');
+}
+
+document.querySelectorAll('#scene1-frame .flow-row').forEach(row => {
+  row.addEventListener('click', () => openTaskModal(row.dataset.task));
+});
+document.getElementById('openDag1').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('s1DagModal').classList.remove('hidden');
+});
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
+});
+document.querySelectorAll('.overlay').forEach(ov => {
+  ov.addEventListener('click', e => {
+    if (e.target === ov && ov.id !== '') ov.classList.add('hidden');
+  });
+});
+
+// 场景 1：快捷发送
+let toastTimer = null;
+function showToast(text) {
+  const t = document.getElementById('toast1');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1900);
+}
+document.getElementById('quickSend').addEventListener('click', () => {
+  const inp = document.querySelector('#scene1-frame .quick-send .fs-inp');
+  if (inp.value.trim()) { inp.value = ''; showToast('已进入收件箱，本轮结束后处理'); }
+});
+
+// 场景 1：开关切换
+function setTeamOff(off) {
+  document.getElementById('teamMain').style.display = off ? 'none' : '';
+  document.getElementById('teamOff').style.display = off ? '' : 'none';
+  document.getElementById('teamStrip').style.opacity = off ? '.35' : '';
+}
+document.getElementById('teamSwitch').addEventListener('click', () => setTeamOff(true));
+document.getElementById('teamSwitch2').addEventListener('click', () => setTeamOff(false));
+document.getElementById('teamOnBtn').addEventListener('click', () => setTeamOff(false));
+
+// ====== 场景 3：DAG 节点切换右栏 ======
+document.querySelectorAll('#scene2-frame .dag-nodev').forEach(node => {
+  node.addEventListener('click', () => {
+    document.querySelectorAll('#scene2-frame .dag-nodev').forEach(n => n.classList.toggle('sel', n === node));
+    const t = TASKS[node.dataset.dag];
+    const side = document.getElementById('dagSide');
+    const ownerHtml = t.owner
+      ? `<span>负责人</span><span class="ds-owner-link"><span class="mini-av ${t.av}">${t.initial}</span>${t.owner} ›</span>`
+      : '<span>未认领</span>';
+    side.querySelector('.ds-head').innerHTML =
+      `<div class="ds-title">${esc(t.title)}</div><div class="ds-desc">${esc(t.desc)}</div>` +
+      `<div class="ds-meta"><span class="task-state ${t.cls}">${t.state}</span>${ownerHtml}</div>`;
+    side.querySelector('.ds-result').textContent = t.result;
+    side.querySelector('.ds-tl').innerHTML = t.tl.map(([k, at, d]) =>
+      `<div class="ds-ev"><i class="ds-dot"></i><div class="ds-kind">${esc(k)}</div><div class="ds-at">${esc(at)}</div>${d ? `<div class="ds-detail">${esc(d)}</div>` : ''}</div>`
+    ).join('');
+  });
+});
+
+// 场景 5：成员切换
+document.querySelectorAll('#scene4-frame .md-switcher .sw').forEach(sw => {
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('#scene4-frame .md-switcher .sw').forEach(x => x.classList.toggle('on', x === sw));
+  });
+});
+</script>
+</body>
+</html>

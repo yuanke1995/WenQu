@@ -14,6 +14,7 @@ import { listSessions, listProjects, listScheduledJobs, getNewSessionProject, se
 import { announce, onAnnounce } from '../utils/tabSync'
 import { getToken } from '../utils/auth'
 import { resetTeamPanelCache } from '../chat/teamPanelCache'
+import { resetTeamStore } from '../chat/teamStore'
 import { projectOnThisComputer } from '../utils/localExecutor'
 
 // 每个工作区首屏铺几条。4 条与基准稿（任务/工作区各 4 条后接「查看更多」）一致：
@@ -773,6 +774,7 @@ export function resetSessionStore ({ broadcast = true } = {}) {
   })
   setNewSessionProject('')
   resetTeamPanelCache()
+  resetTeamStore()
   // 同浏览器的其它页签共享 localStorage 令牌：这边换了身份，它们那份模块级缓存同样作废。
   // 广播给别的页签复位；接收方走 broadcast=false 复位，不再转发（防页签间乒乓）。
   if (broadcast) announce({ k: 'auth' })

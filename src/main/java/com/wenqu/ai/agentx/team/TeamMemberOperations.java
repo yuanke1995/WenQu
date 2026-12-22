@@ -11,6 +11,7 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserIdentityService;
+import io.agentscope.harness.agent.filesystem.remote.store.StoreItem;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamConflictException;
 import io.agentscope.harness.agent.team.TeamContext;
@@ -102,6 +103,7 @@ class TeamMemberOperations {
         }
         // 框架团队工具跑在它自己的线程上：不重放身份，agentService.resolveForTurn 会把用户自己的智能体
         // 判成不可读，成员就静默变成「无 agent」——随后落到平台默认档，MCP 等需要确认的能力全部不可用。
+        String[] spawned = new String[2];
         userIdentityService.asUser(uid, () -> {
             String agentId = resolveMemberAgent(root, agentRef);
             // 成员名是团队内唯一可寻址的身份：已存在就复用/修正，不再新建一条同名会话
@@ -115,9 +117,51 @@ class TeamMemberOperations {
             // 刚建出来还没跑：置 IDLE 等 lead 发消息唤醒（createTeamSession 默认 RUNNING 只适用于首轮即跑的分支）
             sessionService.updateMemberState(child, "IDLE");
             addMember(rootSessionId, memberName, agentId, child);
+            spawned[0] = child;
+            spawned[1] = agentId;
             log.info("[TEAM] spawnMember root={} member={} agent={} session={}",
                     rootSessionId, memberName, agentId, child);
         });
+        // lead 若在 spawn 之前就 assignTask（自然顺序：建板 → 指派 → 派人），唤醒会因成员尚未创建而落空；
+        // 成员建好后这里补叫一轮。只在它名下的任务当下真的可认领时才叫醒：被前置阻塞的成员先留在 IDLE，
+        // 等 lead 收到上游完成通知后再叫起，避免一建出来就去认领阻塞任务刷一串 conflict。
+        if (spawned[0] != null && hasClaimableTask(rootSessionId, memberName)) {
+            teamWakeService.wake(uid, spawned[0], spawned[1],
+                    "你已被加入团队，任务板已有可认领的任务，请查看任务板并认领执行。");
+        }
+    }
+
+    private boolean hasClaimableTask(String rootSessionId, String memberName) {
+        try {
+            List<StoreItem> tasks = store.search(List.of("teams", WenquTeamGateway.namespace(),
+                    WenquTeamGateway.teamName(rootSessionId), "tasks"), 100, 0);
+            java.util.Set<String> completed = new java.util.HashSet<>();
+            for (StoreItem item : tasks) {
+                if ("completed".equals(item.value().get("state"))) {
+                    completed.add(String.valueOf(item.value().get("taskId")));
+                }
+            }
+            for (StoreItem item : tasks) {
+                Map<String, Object> v = item.value();
+                if (!memberName.equals(v.get("owner"))){ continue; }
+                Object state = v.get("state");
+                if (!"pending".equals(state) && !"ready".equals(state)){ continue; }
+                Object blockedBy = v.get("blockedBy");
+                boolean blocked = false;
+                if (blockedBy instanceof List<?> list) {
+                    for (Object dep : list) {
+                        if (!completed.contains(String.valueOf(dep))) {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                }
+                if (!blocked){ return true; }
+            }
+        } catch (Exception e) {
+            log.warn("[TEAM] 读取成员任务失败 root={} member={}: {}", rootSessionId, memberName, e.toString());
+        }
+        return false;
     }
 
     private void reuseOrRejectExisting(String rootSessionId, String memberName, Session existing, String agentId) {

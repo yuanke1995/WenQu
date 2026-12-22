@@ -13,6 +13,7 @@ import io.agentscope.harness.agent.team.TeamMemberInfo;
 import io.agentscope.harness.agent.team.TeamMessage;
 import io.agentscope.harness.agent.team.TeamTask;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 /**
  * 框架 {@link TeamClient} 的薄装饰器：<b>不改变任何团队语义</b>，只把任务/消息的每次变更
@@ -97,7 +98,16 @@ public class WenquTeamClient implements TeamClient {
     @Override
     public Mono<TeamTask> createTask(String namespace, String teamName, String subject,
                                      String description, List<String> blockedBy, String createdBy) {
-        return delegate.createTask(namespace, teamName, subject, description, blockedBy, createdBy)
+        // LocalTeamClient 用「现有最大 task-N + 1」生成任务号：模型并行发多个 createTask 时
+        // 两个调用会读到同一份列表、撞出相同 task-1，后到的 putIfVersion(0) 报 create cas failed。
+        // 这里按团队串行化创建（框架行为不动），让并行工具调用顺序拿到 task-1/task-2/...
+        return Mono.fromCallable(() -> {
+                    synchronized (teamName.intern()) {
+                        return delegate.createTask(namespace, teamName, subject, description, blockedBy, createdBy)
+                                .block();
+                    }
+                })
+                .subscribeOn(Schedulers.boundedElastic())
                 .doOnNext(t -> taskEvent(teamName, t, "created", subject == null ? null : "创建任务：" + subject));
     }
 

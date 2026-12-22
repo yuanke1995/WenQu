@@ -1,0 +1,180 @@
+// @ts-check
+// 智能体团队前端数据层：按会话缓存 enabled/members/tasks/pending/feed，统一加载、轮询、
+// wq:team-event 去抖重拉与成员抽屉状态；团队任务条、右栏指挥台、成员抽屉共用这一份。
+import { reactive, watch, onMounted, onUnmounted, unref } from 'vue'
+import * as api from '../api'
+import { uidSync } from '../utils/auth'
+import { setEnabled as cacheEnabled } from './teamPanelCache'
+
+const states = reactive({})
+const watchers = new Map()
+const loadingPromises = new Map()
+let reloadTimer = null
+let listenersBound = false
+
+/** @param {string} sid */
+export function teamStateOf (sid) {
+  if (!sid) return null
+  if (!states[sid]) {
+    states[sid] = {
+      enabled: false, ready: false, loading: false, loaded: false, at: 0,
+      members: [], tasks: { nodes: [], edges: [] }, pending: [], feed: [], error: ''
+    }
+  }
+  return states[sid]
+}
+
+/** 成员抽屉（全局单例）：rootId + 当前成员会话。 */
+export const teamDrawer = reactive({
+  open: false, rootId: '', memberSessionId: ''
+})
+
+/** @param {string} sid */
+export async function loadTeam (sid, { force = false } = {}) {
+  if (!sid) return null
+  const st = teamStateOf(sid)
+  const now = Date.now()
+  if (!force && st.loaded && now - st.at < 1500) return st
+  if (loadingPromises.has(sid)) return loadingPromises.get(sid)
+  const p = (async () => {
+    st.loading = true
+    try {
+      const on = await api.getTeamEnabled(sid)
+      st.enabled = !!(on && on.enabled)
+      st.ready = true
+      cacheEnabled(uidSync(), sid, st.enabled)
+      if (!st.enabled) {
+        st.members = []
+        st.tasks = { nodes: [], edges: [] }
+        st.pending = []
+        st.feed = []
+        st.loaded = true
+        st.at = Date.now()
+        return st
+      }
+      const [members, tasks, pending, feed] = await Promise.all([
+        api.getTeamMembers(sid).catch(() => st.members || []),
+        api.getTeamTasks(sid).catch(() => st.tasks || { nodes: [], edges: [] }),
+        api.getTeamPending(sid).catch(() => st.pending || []),
+        api.getTeamFeed(sid).catch(() => st.feed || [])
+      ])
+      st.members = Array.isArray(members) ? members : []
+      st.tasks = tasks && Array.isArray(tasks.nodes) ? tasks : { nodes: [], edges: [] }
+      st.pending = Array.isArray(pending) ? pending : []
+      st.feed = Array.isArray(feed) ? feed : []
+      st.loaded = true
+      st.at = Date.now()
+      st.error = ''
+    } catch (e) {
+      st.error = e && e.message ? e.message : '团队信息加载失败'
+    } finally {
+      st.loading = false
+    }
+    return st
+  })()
+  loadingPromises.set(sid, p)
+  try {
+    return await p
+  } finally {
+    loadingPromises.delete(sid)
+  }
+}
+
+/** 打开/关闭团队开关（乐观更新 + 重拉）。 */
+export async function toggleTeam (sid, enabled) {
+  await api.setTeamEnabled(sid, enabled)
+  const st = teamStateOf(sid)
+  if (st) {
+    st.enabled = enabled
+    st.ready = true
+    cacheEnabled(uidSync(), sid, enabled)
+  }
+  await loadTeam(sid, { force: true })
+}
+
+/** @param {string} rootId @param {any} member @param {string} text */
+export async function sendTeamMsg (rootId, member, text) {
+  const to = (member && (member.memberName || member.name)) || ''
+  if (!rootId || !to || !text || !String(text).trim()) return false
+  const res = await api.sendTeamMessage(rootId, to, String(text).trim())
+  await loadTeam(rootId, { force: true })
+  return !!(res && res.delivered !== false)
+}
+
+/** @param {string} rootId @param {string} memberSessionId */
+export async function interruptTeamMember (rootId, memberSessionId) {
+  await api.interruptTeamMember(rootId, memberSessionId)
+  await loadTeam(rootId, { force: true })
+}
+
+/** @param {string} rootId @param {string} memberSessionId */
+export function openMemberDrawer (rootId, memberSessionId) {
+  if (!rootId || !memberSessionId) return
+  teamDrawer.rootId = rootId
+  teamDrawer.memberSessionId = memberSessionId
+  teamDrawer.open = true
+  loadTeam(rootId)
+}
+
+export function closeMemberDrawer () {
+  teamDrawer.open = false
+}
+
+/** 账号切换时清空（store.js 的 resetSessionStore 调用）。 */
+export function resetTeamStore () {
+  Object.keys(states).forEach(k => { delete states[k] })
+  teamDrawer.open = false
+  teamDrawer.rootId = ''
+  teamDrawer.memberSessionId = ''
+  watchers.clear()
+}
+
+function scheduleReloadAll () {
+  if (reloadTimer) return
+  reloadTimer = setTimeout(() => {
+    reloadTimer = null
+    for (const sid of watchers.keys()) loadTeam(sid, { force: true })
+  }, 400)
+}
+
+function ensureListeners () {
+  if (listenersBound || typeof window === 'undefined') return
+  listenersBound = true
+  window.addEventListener('wq:team-event', scheduleReloadAll)
+  window.addEventListener('focus', scheduleReloadAll)
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') scheduleReloadAll()
+    })
+  }
+  setInterval(() => {
+    if (!watchers.size) return
+    for (const sid of watchers.keys()) loadTeam(sid, { force: true })
+  }, 15000)
+}
+
+/**
+ * 组件订阅某会话的团队状态：首挂加载 + 15s 兜底轮询 + 团队事件去抖刷新。
+ * @param {import('vue').Ref<string>|import('vue').ComputedRef<string>} sidRef
+ */
+export function useTeamSync (sidRef) {
+  let watched = ''
+  const attach = sid => {
+    if (watched === sid) return
+    if (watched && watchers.has(watched)) {
+      const n = (watchers.get(watched) || 1) - 1
+      if (n <= 0) watchers.delete(watched)
+      else watchers.set(watched, n)
+    }
+    watched = sid || ''
+    if (watched) {
+      watchers.set(watched, (watchers.get(watched) || 0) + 1)
+      ensureListeners()
+      loadTeam(watched)
+    }
+  }
+  watch(sidRef, v => attach(v || ''), { immediate: true })
+  onMounted(() => { if (!watched && unref(sidRef)) attach(unref(sidRef)) })
+  onUnmounted(() => { attach('') })
+  return { teamStateOf, loadTeam }
+}

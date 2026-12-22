@@ -31,12 +31,7 @@
         <!-- 免责声明从标题栏下沉到每条回答的脚注（见 msg-disclaimer）：它该出现在读结论的现场 -->
         <!-- 头部动作区：右对齐一组，图标按钮无框安静 -->
         <div class="head-actions">
-          <!-- 顶栏这组「派了谁」两颗药丸口径互斥，别读成重复：
-               · 团队 · N（TeamPill）——名册，只在会话开了智能体团队时出现（关着时它无事可做，开关在右栏团队的未开启空态里）；
-               · N 位助手 / N 位在跑（SubagentPill）——本轮派遣卡，只在团队关闭或仍有派遣在跑时出现。
-               「开着团队且本轮没人在跑」时只剩团队 · N：派遣结果已经收进名册，再挂一颗只会让人问「这是不是同一件事」。
-               两边的显隐都由各自组件内部按数据判定（TeamPill 读团队开关，SubagentPill 读 runs），这里只传消息。 -->
-          <TeamPill v-if="!store.memberViewRoot" :session-id="store.currentSessionId || ''" :msg="store.processMsg" @open="store.openTeamPanel" />
+          <!-- 团队状态与入口已收到聊天区顶部的团队任务条（TeamStrip）；顶栏只留子智能体派遣药丸。 -->
           <button class="app-icon-btn" title="在本会话中查找（Ctrl/⌘ + F）" @click="store.openSearch">
             <search-outlined />
           </button>
@@ -134,9 +129,13 @@
       <!-- 智能体提问不走顶部横幅：卡片已落库、等待期间断线不中止本轮，恢复由引擎在会话加载时
            按待答记录重建底部答题面板（hydratePendingAsk），与实时卡同一处、同一套交互。 -->
 
+      <!-- 团队任务条：仅在团队开启且有名册时显示（头像簇 / 进度 / 待确认 / 打开协作台） -->
+      <TeamStrip v-if="!store.memberViewRoot" />
       <!-- 消息流（历史错误卡 / 欢迎页 / 逐轮气泡 / 回到底部）：DOM 与 scoped 样式见
            chatpage/ChatMessageList.vue；父页通过 provide('chatCtx') 交出上下文 -->
       <ChatMessageList />
+      <!-- 成员抽屉：就地看直播、当前任务、发消息（不跳整页；展开整页仍走成员会话页） -->
+      <TeamMemberDrawer v-if="!store.memberViewRoot" :agents="store.agentList" :root-title="store.currentSessionTitle" />
 
       <!-- 输入区：卡片外壳 / 正文与 chip 同流 / 工具条 / 拖拽落点全在 chat/ChatInput.vue，
            与公开分享页共用同一份实现（改一次两页同时生效）。这里只往插槽里填本页自己的东西：
@@ -177,7 +176,8 @@ import GoalViewer from '../../components/GoalViewer.vue'
 import SessionEventsPanel from '../../components/SessionEventsPanel.vue'
 import SkillContentModal from '../../components/SkillContentModal.vue'
 import SubagentPill from '../../components/SubagentPill.vue'
-import TeamPill from '../../components/TeamPill.vue'
+import TeamStrip from '../../components/team/TeamStrip.vue'
+import TeamMemberDrawer from '../../components/team/TeamMemberDrawer.vue'
 import { CloseOutlined, DownOutlined, FolderOpenOutlined, InfoCircleOutlined, SearchOutlined, ShareAltOutlined, UpOutlined } from '@ant-design/icons-vue'
 import { inject } from 'vue'
 import MobileChatHead from '../../h5/MobileChatHead.vue'

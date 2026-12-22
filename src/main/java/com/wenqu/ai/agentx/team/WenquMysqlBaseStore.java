@@ -1,6 +1,7 @@
 package com.wenqu.ai.agentx.team;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -114,6 +115,33 @@ public class WenquMysqlBaseStore implements BaseStore {
     @Override
     public void delete(List<String> namespace, String key) {
         jdbc.update("DELETE FROM c_ai_team_store WHERE namespace=? AND item_key=?", ns(namespace), key);
+    }
+
+    /**
+     * 批量取命名空间内若干 key 的写入时刻（消息时间用：框架 TeamMessage 不带时间，落库行的 updated_at 是权威）。
+     * 返回 item_key → yyyy-MM-dd HH:mm:ss；查不到的行不下发。
+     */
+    public Map<String, String> updatedTimes(List<String> namespace, List<String> keys) {
+        Map<String, String> out = new HashMap<>();
+        if (keys == null || keys.isEmpty()){ return out; }
+        String ns = ns(namespace);
+        StringBuilder placeholders = new StringBuilder();
+        List<Object> args = new ArrayList<>();
+        args.add(ns);
+        for (String key : keys) {
+            if (placeholders.length() > 0){ placeholders.append(','); }
+            placeholders.append('?');
+            args.add(key);
+        }
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT item_key, DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS at "
+                        + "FROM c_ai_team_store WHERE namespace=? AND item_key IN (" + placeholders + ")",
+                args.toArray());
+        for (Map<String, Object> row : rows) {
+            Object at = row.get("at");
+            out.put(String.valueOf(row.get("item_key")), at == null ? "" : String.valueOf(at));
+        }
+        return out;
     }
 
     private static String ns(List<String> namespace) {

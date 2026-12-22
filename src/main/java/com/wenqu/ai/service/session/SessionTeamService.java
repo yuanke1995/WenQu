@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Message;
@@ -113,12 +115,15 @@ public class SessionTeamService {
         return null;
     }
 
-    /** 更新成员在线状态快照。 */
+    /** 更新成员在线状态快照；写 0 行是错（会话不存在或租户不符），必须响亮失败。 */
     public void updateMemberState(String memberSessionId, String state) {
-        Session patch = new Session();
-        patch.setId(memberSessionId);
-        patch.setMemberState(state);
-        sessionMapper.updateById(patch);
+        if (memberSessionId == null || memberSessionId.isBlank()){ return; }
+        int rows = sessionMapper.update(null, new LambdaUpdateWrapper<Session>()
+                .eq(Session::getId, memberSessionId)
+                .set(Session::getMemberState, state));
+        if (rows == 0) {
+            throw new BizException(500, "成员状态写入失败（会话不存在或租户不符）：" + memberSessionId);
+        }
     }
 
     /** 记下临时子会话的父链（审批放行按根会话归集、嵌套派遣按链回溯都读它）。 */

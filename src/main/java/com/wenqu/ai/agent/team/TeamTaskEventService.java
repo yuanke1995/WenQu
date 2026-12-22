@@ -25,6 +25,10 @@ public class TeamTaskEventService {
 
     private static final DateTimeFormatter AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    /** 跨任务事件行（时间轴 / 动态读模型用）。 */
+    public record EventRow(String taskId, String kind, String detail, String at) {
+    }
+
     private final JdbcTemplate jdbc;
 
     public TeamTaskEventService(JdbcTemplate jdbc) {
@@ -47,6 +51,31 @@ public class TeamTaskEventService {
         } catch (Exception ignored) {
             // 账本非权威，写失败不影响任务
         }
+    }
+
+    /** 根会话下全部任务的最近事件（新→旧），供团队动态时间轴合并。 */
+    public List<EventRow> listByRoot(String rootSessionId, int limit) {
+        List<EventRow> out = new ArrayList<>();
+        if (rootSessionId == null || rootSessionId.isBlank()){ return out; }
+        int cap = Math.min(Math.max(1, limit), 200);
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    "SELECT task_id, kind, detail, created_at FROM c_ai_team_task_event "
+                            + "WHERE tenant_id=? AND root_session_id=? ORDER BY id DESC LIMIT ?",
+                    tenant(), rootSessionId, cap);
+            for (Map<String, Object> r : rows) {
+                Object at = r.get("created_at");
+                out.add(new EventRow(
+                        r.get("task_id") == null ? null : String.valueOf(r.get("task_id")),
+                        r.get("kind") == null ? null : String.valueOf(r.get("kind")),
+                        r.get("detail") == null ? null : String.valueOf(r.get("detail")),
+                        at instanceof LocalDateTime ldt ? ldt.format(AT)
+                                : (at == null ? "" : String.valueOf(at))));
+            }
+        } catch (Exception ignored) {
+            // 读失败按空时间线处理
+        }
+        return out;
     }
 
     /** 某任务的事件序列（旧→新），形状对齐前端 {kind,detail,at}。 */

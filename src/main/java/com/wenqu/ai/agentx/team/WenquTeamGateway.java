@@ -47,7 +47,7 @@ public class WenquTeamGateway {
         this.memberOps = new TeamMemberOperations(store, sessionService, agentService, teamWakeService,
                 userIdentityService, client);
         this.taskBoard = new TeamTaskBoard(store, client, taskEvents, chatRunBus);
-        this.messaging = new TeamMessagingOperations(client);
+        this.messaging = new TeamMessagingOperations(client, store);
     }
 
     public TeamClient client() {

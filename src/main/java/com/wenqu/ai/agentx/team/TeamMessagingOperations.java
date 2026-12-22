@@ -2,6 +2,7 @@ package com.wenqu.ai.agentx.team;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.vo.team.TeamMessageVo;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamConflictException;
@@ -20,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 class TeamMessagingOperations {
 
     private final TeamClient client;
+    private final WenquMysqlBaseStore store;
 
     /** 最近邮箱消息（跨成员聚合，给面板消息卡）。 */
     List<TeamMessageVo> messages(String rootSessionId, int limit) {
@@ -32,8 +34,13 @@ class TeamMessagingOperations {
         }
         List<TeamMessageVo> out = new ArrayList<>();
         if (msgs == null){ return out; }
+        Map<String, String> ats = store == null ? Map.of()
+                : store.updatedTimes(List.of("teams", WenquTeamGateway.namespace(),
+                        WenquTeamGateway.teamName(rootSessionId), "messages"),
+                        msgs.stream().map(m -> String.valueOf(m.id())).toList());
         for (TeamMessage m : msgs) {
-            out.add(new TeamMessageVo(m.id(), m.from(), m.to(), m.content(), ""));
+            out.add(new TeamMessageVo(m.id(), m.from(), m.to(), m.content(),
+                    ats.getOrDefault(String.valueOf(m.id()), "")));
         }
         return out;
     }

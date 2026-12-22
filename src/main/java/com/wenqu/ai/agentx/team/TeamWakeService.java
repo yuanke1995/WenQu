@@ -1,13 +1,17 @@
 package com.wenqu.ai.agentx.team;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.user.UserIdentityService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.chat.TurnSource;
 import com.wenqu.ai.service.session.SessionService;
@@ -30,6 +34,10 @@ public class TeamWakeService {
     private final ChatRunRuntime runtime;
     /** 成员轮直播台：唤醒起的这一轮在无请求线程上跑，帧经它抄送给成员会话页里的观众。 */
     private final TeamMemberLiveFeed liveFeed;
+    private final AgentTeamService teamService;
+    private final UserIdentityService userIdentityService;
+    private final TeamWakeDeferrer wakeDeferrer;
+    private final TeamLeadResolver leadResolver;
     private volatile BiConsumer<ChatCommand, org.springframework.web.servlet.mvc.method.annotation.SseEmitter> runner;
 
     /**
@@ -41,11 +49,18 @@ public class TeamWakeService {
     private final java.util.concurrent.ThreadPoolExecutor executor;
     /** 同时在跑的唤醒数量上限：与池的峰值一致，超出的直接放弃（同上：消息不丢，只少一次自动唤醒）。 */
     private final Semaphore inFlight = new Semaphore(16);
-
-    public TeamWakeService(SessionService sessionService, ChatRunRuntime runtime, TeamMemberLiveFeed liveFeed) {
+    /** 已受理、尚未跑完的会话（占坑防并发重复起轮：运行时 turnId 登记前有窗口）。 */
+    private final Set<String> waking = ConcurrentHashMap.newKeySet();
+    public TeamWakeService(SessionService sessionService, ChatRunRuntime runtime, TeamMemberLiveFeed liveFeed,
+                           AgentTeamService teamService, UserIdentityService userIdentityService,
+                           TeamWakeDeferrer wakeDeferrer, TeamLeadResolver leadResolver) {
         this.sessionService = sessionService;
         this.runtime = runtime;
         this.liveFeed = liveFeed;
+        this.teamService = teamService;
+        this.userIdentityService = userIdentityService;
+        this.wakeDeferrer = wakeDeferrer;
+        this.leadResolver = leadResolver;
         java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
         this.executor = new java.util.concurrent.ThreadPoolExecutor(4, 16, 60L, TimeUnit.SECONDS,
                 new java.util.concurrent.LinkedBlockingQueue<>(256),
@@ -71,12 +86,19 @@ public class TeamWakeService {
     private void runWake(BiConsumer<ChatCommand, org.springframework.web.servlet.mvc.method.annotation.SseEmitter> r,
                          ChatCommand cmd, String sessionId) {
         if (!inFlight.tryAcquire()) {
+            waking.remove(sessionId);
             log.warn("[TEAM] 同时唤醒的成员已达上限，放弃一次自动唤醒（消息仍在收件箱）session={}", sessionId);
             return;
         }
         // 开台与起跑必须在同一个任务里、并且紧挨着：在提交线程上开台的话，
         // 排队期间进页面的观众会拿到一份空快照然后干等；在这里开，快照里至少已经有这一轮的开头帧。
+        String cmdUid = cmd.getUserId();
+        Session memberRow = lookupSession(cmdUid, sessionId);
+        boolean member = memberRow != null && SessionService.KIND_TEAM.equals(memberRow.getKind());
+        String ownerUid = cmdUid != null && !cmdUid.isBlank() ? cmdUid
+                : (memberRow != null && memberRow.getUserId() != null ? memberRow.getUserId() : "");
         liveFeed.open(sessionId);
+        if (member) { markMemberRunning(ownerUid, sessionId); }
         CollectingSseEmitter sink = new CollectingSseEmitter();
         String ending = "这一轮已结束";
         try {
@@ -88,7 +110,53 @@ public class TeamWakeService {
             log.warn("[TEAM] 唤醒失败 session={}: {}", sessionId, e.toString());
         } finally {
             inFlight.release();
+            waking.remove(sessionId);
             liveFeed.finish(sessionId, ending);
+            if (member) { finishMemberTurn(ownerUid, sessionId); }
+        }
+    }
+
+    /** 后台线程取会话行：按 command 的 uid 重放身份/租户，避免非 default 租户下查不到行。 */
+    private Session lookupSession(String uid, String sessionId) {
+        try {
+            if (uid != null && !uid.isBlank()) {
+                return userIdentityService.asUser(uid, () -> sessionService.sessionById(sessionId));
+            }
+            return sessionService.sessionById(sessionId);
+        } catch (Exception e) {
+            log.warn("[TEAM] 读取成员会话失败 session={}: {}", sessionId, e.toString());
+            return null;
+        }
+    }
+
+    /** 唤醒起轮时标 RUNNING（成员状态与团队面板同步）；身份/租户在后台线程上重放。 */
+    private void markMemberRunning(String uid, String sessionId) {
+        try {
+            if (uid != null && !uid.isBlank()) {
+                userIdentityService.asUser(uid, () -> teamService.markRunning(sessionId));
+            } else {
+                teamService.markRunning(sessionId);
+            }
+        } catch (Exception e) {
+            log.warn("[TEAM] 成员 RUNNING 状态写入失败 session={}: {}", sessionId, e.toString());
+        }
+    }
+
+    /** 一轮结束回到 IDLE；但用户叫停（STOPPED）或开关挂起（SUSPENDED）时保留显式状态。 */
+    private void finishMemberTurn(String uid, String sessionId) {
+        Runnable body = () -> {
+            Session cur = sessionService.sessionById(sessionId);
+            if (cur != null && !"RUNNING".equals(cur.getMemberState())) { return; }
+            teamService.markIdle(sessionId);
+        };
+        try {
+            if (uid != null && !uid.isBlank()) {
+                userIdentityService.asUser(uid, body);
+            } else {
+                body.run();
+            }
+        } catch (Exception e) {
+            log.warn("[TEAM] 成员 IDLE 状态写入失败 session={}: {}", sessionId, e.toString());
         }
     }
 
@@ -109,14 +177,24 @@ public class TeamWakeService {
         if (r == null){ return; }
         Session s = sessionService.sessionById(sessionId);
         if (s == null){ return; }
+        // 框架总线回调里 userId 可能为空（尤其是 lead 根会话）：从会话行回填，否则唤醒轮会以无身份执行，
+        // 挂不到用户自己的 MCP/知识库，还会落一条「没有登记任何 MCP 服务」的假降级。
+        String effectiveUid = (uid == null || uid.isBlank()) && s.getUserId() != null ? s.getUserId() : uid;
         boolean member = SessionService.KIND_TEAM.equals(s.getKind());
         // 成员轮唤醒成员；lead 会话唤醒根（成员完成任务后要能让 lead 接着汇总）。
         if (!member && !sessionService.isTeamEnabled(sessionId)){ return; }
         if (runtime.turnIdOf(sessionId) != null) {
-            // 已经有活轮在跑：消息已入收件箱，活轮下一步会读到，不另起一轮
+            // 已经有活轮在跑：消息已入收件箱，活轮下一步会读到，不另起一轮；
+            // 但若消息是在活轮最后一步之后才到的，活轮会直接收尾、来不及再读——记下来等收尾后补唤醒。
+            wakeDeferrer.defer(effectiveUid, sessionId, agentIdHint, question,
+                    (u, sid, aid, q) -> wake(u, sid, aid, q));
             return;
         }
-        ChatCommand cmd = buildTeamCommand(uid, sessionId, agentIdHint, question, s);
+        if (!waking.add(sessionId)) {
+            // 坑位已被占：同一会话的唤醒在排队/刚起跑（turnId 还没登记），这次消息留在收件箱即可
+            return;
+        }
+        ChatCommand cmd = buildTeamCommand(effectiveUid, sessionId, agentIdHint, question, s);
         // 直播：先开台再起跑。前端成员会话页订阅 /team/member/{sid}/live，拿到的就是这一轮
         // 逐字长出来的正文与逐步追加的工具卡——与主问答同一套事件契约，只换了出口。
         dispatchWake(r, cmd, sessionId);
@@ -125,7 +203,9 @@ public class TeamWakeService {
     private ChatCommand buildTeamCommand(String uid, String sessionId, String agentIdHint,
                                          String question, Session s) {
         boolean member = SessionService.KIND_TEAM.equals(s.getKind());
-        String agent = s.getAgentId() == null || s.getAgentId().isBlank() ? agentIdHint : s.getAgentId();
+        String agent = member ? s.getAgentId() : leadResolver.resolve(uid, sessionId);
+        if (agent == null || agent.isBlank()){ agent = s.getAgentId(); }
+        if (agent == null || agent.isBlank()){ agent = agentIdHint; }
         String root = member ? s.getRootSessionId() : sessionId;
         String q = (question != null && !question.isBlank()) ? question
                 : (member
@@ -157,6 +237,7 @@ public class TeamWakeService {
             executor.execute(() -> runWake(r, cmd, sessionId));
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             // 池已关（进程收尾）或队列已满：这一轮没起跑，也就不开台——成员页照旧读历史
+            waking.remove(sessionId);
             log.warn("[TEAM] 唤醒被拒绝 session={}: {}", sessionId, rejected.toString());
         }
     }

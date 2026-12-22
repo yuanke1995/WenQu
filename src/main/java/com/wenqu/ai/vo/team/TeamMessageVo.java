@@ -9,5 +9,5 @@ public record TeamMessageVo(
         @Schema(description = "发送方（成员名；lead 表示主成员）") String from,
         @Schema(description = "接收方（成员名）") String to,
         @Schema(description = "消息正文") String text,
-        @Schema(description = "发送时间（框架未提供该字段，恒为空串）") String at) {
+        @Schema(description = "发送时间（yyyy-MM-dd HH:mm:ss；取不到时为空串）") String at) {
 }
