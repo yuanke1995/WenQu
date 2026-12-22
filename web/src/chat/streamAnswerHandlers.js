@@ -87,8 +87,12 @@ export const createFrameHandlers = turn => {
       // 新一轮开始：通知页面清掉上一轮的只读浏览器快照镜像
       hooks.onTurnStart?.(payload, msg)
     },
-    // 浏览器只读快照：新事件经 CHAT_EVENT_CB 映射到这里，转给页面自己的镜像状态（不进账本）
-    onBrowserSnapshot: (payload, ev) => hooks.onBrowserSnapshot?.(payload, ev),
+    // 浏览器只读快照：新事件经 CHAT_EVENT_CB 映射到这里，转给页面自己的镜像状态（不进账本）；
+    // 同时通知页面静默把「浏览」页签加入右栏（智能体自主打开页签，不抢焦点）
+    onBrowserSnapshot: (payload, ev) => {
+      hooks.onBrowserSnapshot?.(payload, ev)
+      hooks.onAgentTab?.('browser')
+    },
     onTeamMember: () => dispatchTeamEvent(),
     onTeamMessage: () => dispatchTeamEvent(),
     onTeamTask: () => dispatchTeamEvent(),
@@ -112,7 +116,11 @@ export const createFrameHandlers = turn => {
     onDeepState: payload => applyGoalState(sid, payload, setGoal),
     onDeepTurn: payload => applyGoalTurn(payload, { currentSid: () => currentSessionId.value, sid, onNewTurn: () => { attachRunningTurn(sid).catch(() => {}) } }),
     onUsage: payload => applyUsageFrame(msg, payload),
-    onRetrieved: payload => applyRetrievedFrame(msg, payload, liveScroll),
+    onRetrieved: payload => {
+      applyRetrievedFrame(msg, payload, liveScroll)
+      // 确实检索到引用时才静默加入「来源」页签（空检索不占页签栏）
+      if (msg.retrieved && msg.retrieved.refs > 0) hooks.onAgentTab?.('sources')
+    },
     onSkillHit: payload => applySkillHitFrame(msg, payload, liveScroll),
     onApprovalRequired: payload => applyApprovalCardFrame(msg, payload, liveScroll),
     onAskUser: payload => {
@@ -133,7 +141,11 @@ export const createFrameHandlers = turn => {
     onDeepPlanSuperseded: () => applyPlanSuperseded(msg, { onScroll: liveScroll }),
     // 配图全量替换、非法帧不动状态：合并语义在 streamMerge.applyImageFrame 单源，与分享页共用
     onImage: imgs2 => applyImageFrame(msg, imgs2),
-    onArtifact: payload => applyArtifact(payload, snapDeps),
+    onArtifact: payload => {
+      applyArtifact(payload, snapDeps)
+      // 智能体产出产物时静默把「文件」页签加入右栏
+      hooks.onAgentTab?.('files')
+    },
     // 插话帧到达时先把 120ms 节流里攒着的正文落屏并封口：位置锚点是「模型听到这句之前
     // 已经写出的全部正文」，少算这一段 token，气泡就会落在真实插入点前面一点。
     onSteer: payload => { flushNow(false); applySteerFrame(payload, msg); liveScroll() },

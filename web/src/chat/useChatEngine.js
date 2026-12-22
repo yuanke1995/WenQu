@@ -113,6 +113,8 @@ const text = ref('')
 // 用 window 自定义事件通知旁侧的团队面板/胶囊去抖重拉。帧本身不进正文时间线。
 function dispatchTeamEvent () {
   try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ }
+  // 智能体团队有动作时静默把「团队」页签加入右栏（不抢焦点）
+  hooks.onAgentTab?.('team')
 }
 
 const planModeEnabled = hooks.planModeEnabled === true
