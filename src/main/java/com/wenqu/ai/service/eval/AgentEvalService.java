@@ -36,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 public class AgentEvalService {
 
     private final AgentEvalCaseService caseService;
+    private final AgentEvalSessionSampler sessionSampler;
     private final AgentEvalRunFacade runFacade;
     private final AgentEvalQualityFacade qualityFacade;
     private final AgentEvalSummaryService summaryService;
@@ -76,7 +77,7 @@ public class AgentEvalService {
      * 依赖上文的半截话题与长任务题由人工在复核时丢弃，不做词表启发式。
      */
     public AgentEvalGenerateVo generateFromSessions(String agentId, JSONObject body) {
-        return caseService.generateFromSessions(agentId, body);
+        return sessionSampler.generateFromSessions(agentId, body);
     }
 
     // ==================== 运行 ====================

@@ -21,7 +21,6 @@ import com.wenqu.ai.model.AgentEvalSuite;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.agenteval.AgentEvalCaseMutationVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalCaseVo;
-import com.wenqu.ai.vo.agenteval.AgentEvalGenerateVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteDetailVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteVo;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +38,6 @@ class AgentEvalCaseService {
     private final KnowledgeMapper knowledgeMapper;
     private final AiDocumentMapper documentMapper;
     private final AgentEvalAccess access;
-    private final AgentEvalSessionSampler sessionSampler;
 
     /** 套件（可空）：无套件 = 该智能体「未评测」 */
     AgentEvalSuite suiteOf(String agentId) {
@@ -162,11 +160,6 @@ class AgentEvalCaseService {
             }
         }
         return deleted;
-    }
-
-    /** 从会话采样生成用例（入口委托给独立采样协作者） */
-    AgentEvalGenerateVo generateFromSessions(String agentId, JSONObject body) {
-        return sessionSampler.generateFromSessions(agentId, body);
     }
 
     /** 期望引用 ID→标题对照（运行详情与评测集复核视图共用）；拿不到标题回落裸 ID */
