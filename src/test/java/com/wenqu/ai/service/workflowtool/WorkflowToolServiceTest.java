@@ -1,9 +1,7 @@
 package com.wenqu.ai.service.workflowtool;
 
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.mapper.WorkflowMapper;
@@ -30,10 +28,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.when;
 
 /**
  * WorkflowToolService 挂载判据测试（agent-as-tool · 工作流工具族）。
@@ -68,7 +73,9 @@ class WorkflowToolServiceTest {
         // 既有 mount 用例只测装配判据（发布态/深度/游客安全），可见性单独用新用例覆盖。
         when(mountVisibility.agentForMount(anyString(), any(), anyBoolean())).thenAnswer(i -> {
             String id = i.getArgument(0);
-            if ("agent-demo".equals(id)) return agent;
+            if ("agent-demo".equals(id)) {
+                return agent;
+            }
             return agentMapper.selectById(id);   // 保留 mapper mock 对额外 agent 的既有用法（如命名冲突用例）
         });
         when(mountVisibility.canReadWorkflow(any(), any())).thenReturn(true);

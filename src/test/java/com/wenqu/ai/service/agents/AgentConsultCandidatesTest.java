@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.AgentVersionMapper;
-import com.wenqu.ai.mapper.TenantMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.util.RequestUser;
 import org.apache.ibatis.builder.MapperBuilderAssistant;

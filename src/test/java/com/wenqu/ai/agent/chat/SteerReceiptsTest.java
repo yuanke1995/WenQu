@@ -49,6 +49,8 @@ class SteerReceiptsTest {
         assertThat(SteerReceipts.turnCount()).isLessThanOrEqualTo(512);
         assertThat(SteerReceipts.find("turn-0", "r0")).isNull();
         assertThat(SteerReceipts.find("turn-599", "r599")).isNotNull();
-        for (int i = 0; i < 600; i++) SteerReceipts.clear("turn-" + i);
+        for (int i = 0; i < 600; i++) {
+            SteerReceipts.clear("turn-" + i);
+        }
     }
 }

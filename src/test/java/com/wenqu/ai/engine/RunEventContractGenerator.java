@@ -43,21 +43,27 @@ class RunEventContractGenerator {
 
         js.append("export const CHAT_EVENT_CB = Object.freeze({\n");
         for (RunEventType t : RunEventType.values()) {
-            if (t.callback() == null) continue;
+            if (t.callback() == null) {
+                continue;
+            }
             js.append("  ").append(t.sseName()).append(": '").append(js(t.callback())).append("',\n");
         }
         js.append("})\n\n");
 
         js.append("export const SSE_LABELS = Object.freeze({\n");
         for (RunEventType t : RunEventType.values()) {
-            if (t.label() == null) continue;
+            if (t.label() == null) {
+                continue;
+            }
             js.append("  ").append(t.sseName()).append(": '").append(js(t.label())).append("',\n");
         }
         js.append("})\n\n");
 
         js.append("export const SSE_TONES = Object.freeze({\n");
         for (RunEventType t : RunEventType.values()) {
-            if (t.tone() == null) continue;
+            if (t.tone() == null) {
+                continue;
+            }
             js.append("  ").append(t.sseName()).append(": '").append(js(t.tone())).append("',\n");
         }
         js.append("})\n\n");

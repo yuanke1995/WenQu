@@ -107,7 +107,9 @@ class FlywayFreshDatabaseTest {
              Statement s = c.createStatement();
              ResultSet rs = s.executeQuery(
                      "select table_name from information_schema.tables where table_schema = database()")) {
-            while (rs.next()) out.add(rs.getString(1).toLowerCase());
+            while (rs.next()) {
+                out.add(rs.getString(1).toLowerCase());
+            }
         }
         return out;
     }
@@ -119,7 +121,9 @@ class FlywayFreshDatabaseTest {
              ResultSet rs = s.executeQuery(
                      "select column_name from information_schema.columns "
                              + "where table_schema = database() and table_name = '" + table + "'")) {
-            while (rs.next()) out.add(rs.getString(1).toLowerCase());
+            while (rs.next()) {
+                out.add(rs.getString(1).toLowerCase());
+            }
         }
         return out;
     }

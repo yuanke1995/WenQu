@@ -35,7 +35,9 @@ class RetrievalEvalMetricsTest {
         for (int k : List.of(5, 10)) {
             int hit = 0;
             for (int i = 0; i < Math.min(k, hits.size()); i++) {
-                if (expected.contains(hits.get(i).knowledgeId())) hit++;
+                if (expected.contains(hits.get(i).knowledgeId())) {
+                    hit++;
+                }
             }
             recall.put("recall@" + k, expected.isEmpty() ? 1.0 : (double) hit / expected.size());
         }

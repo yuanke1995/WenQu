@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.RetrievalGate;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 

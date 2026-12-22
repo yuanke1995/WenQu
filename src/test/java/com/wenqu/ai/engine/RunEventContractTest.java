@@ -93,7 +93,9 @@ class RunEventContractTest {
     @DisplayName("服务端字面量事件名必须来自枚举：契约第三腿")
     void literalEventNamesAreDeclared() throws IOException {
         Set<String> declared = new LinkedHashSet<>();
-        for (RunEventType type : RunEventType.values()) declared.add(type.sseName());
+        for (RunEventType type : RunEventType.values()) {
+            declared.add(type.sseName());
+        }
 
         List<String> offenders = new ArrayList<>();
         List<String> literals = new ArrayList<>();

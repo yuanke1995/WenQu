@@ -120,9 +120,13 @@ class ControllerReturnTypeTest {
     void 端点返回类型白名单() {
         Set<String> violations = new TreeSet<>();
         for (JavaClass c : controllers()) {
-            if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) continue;
+            if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) {
+                continue;
+            }
             for (JavaMethod m : c.getMethods()) {
-                if (m.getModifiers().contains(JavaModifier.STATIC)) continue;
+                if (m.getModifiers().contains(JavaModifier.STATIC)) {
+                    continue;
+                }
                 String rt = m.getRawReturnType().getSimpleName();
                 if (!ALLOWED_RETURN_TYPES.contains(rt)) {
                     violations.add(c.getSimpleName() + "." + m.getName() + " -> " + rt);
@@ -139,11 +143,17 @@ class ControllerReturnTypeTest {
     void 禁止裸泛型() {
         Set<String> violations = new TreeSet<>();
         for (JavaClass c : controllers()) {
-            if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) continue;
+            if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) {
+                continue;
+            }
             for (JavaMethod m : c.getMethods()) {
-                if (m.getModifiers().contains(JavaModifier.STATIC)) continue;
+                if (m.getModifiers().contains(JavaModifier.STATIC)) {
+                    continue;
+                }
                 JavaClass rt = m.getRawReturnType();
-                if (!"ResultJson".equals(rt.getSimpleName())) continue;
+                if (!"ResultJson".equals(rt.getSimpleName())) {
+                    continue;
+                }
                 // ArchUnit 的 getReturnType() 对泛型返回 JavaParameterizedType，裸返回 JavaClass
                 if (!(m.getReturnType() instanceof JavaParameterizedType)) {
                     violations.add(c.getSimpleName() + "." + m.getName());
@@ -159,10 +169,16 @@ class ControllerReturnTypeTest {
     void map响应棘轮() {
         Set<String> actual = new TreeSet<>();
         for (JavaClass c : controllers()) {
-            if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) continue;
+            if (PROTOCOL_CONTROLLERS.contains(c.getSimpleName())) {
+                continue;
+            }
             for (JavaMethod m : c.getMethods()) {
-                if (m.getModifiers().contains(JavaModifier.STATIC)) continue;
-                if (!"ResultJson".equals(m.getRawReturnType().getSimpleName())) continue;
+                if (m.getModifiers().contains(JavaModifier.STATIC)) {
+                    continue;
+                }
+                if (!"ResultJson".equals(m.getRawReturnType().getSimpleName())) {
+                    continue;
+                }
                 if (usesMapPayload(m.getReturnType())) {
                     actual.add(c.getSimpleName() + "." + m.getName());
                 }
@@ -187,10 +203,16 @@ class ControllerReturnTypeTest {
 
     /** 泛型实参里出现 Map（含 List&lt;Map&gt;、Map&lt;String,Long&gt; 等）。 */
     private static boolean usesMapPayload(JavaType returnType) {
-        if (!(returnType instanceof JavaParameterizedType p)) return false;
+        if (!(returnType instanceof JavaParameterizedType p)) {
+            return false;
+        }
         for (JavaType arg : p.getActualTypeArguments()) {
-            if ("Map".equals(arg.toErasure().getSimpleName())) return true;
-            if (arg instanceof JavaParameterizedType nested && usesMapPayload(nested)) return true;
+            if ("Map".equals(arg.toErasure().getSimpleName())) {
+                return true;
+            }
+            if (arg instanceof JavaParameterizedType nested && usesMapPayload(nested)) {
+                return true;
+            }
         }
         return false;
     }
@@ -198,8 +220,12 @@ class ControllerReturnTypeTest {
     private static List<JavaClass> controllers() {
         List<JavaClass> out = new ArrayList<>();
         for (JavaClass c : classes) {
-            if (!c.getPackageName().equals("com.wenqu.ai.controller")) continue;
-            if (c.getSimpleName().endsWith("Controller")) out.add(c);
+            if (!c.getPackageName().equals("com.wenqu.ai.controller")) {
+                continue;
+            }
+            if (c.getSimpleName().endsWith("Controller")) {
+                out.add(c);
+            }
         }
         return out;
     }

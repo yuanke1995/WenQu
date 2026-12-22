@@ -1,7 +1,6 @@
 package com.wenqu.ai.service.org;
 
 import java.lang.reflect.Field;
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,14 +79,18 @@ class RoleServicePermissionTest {
     /** record 分量反射读（Snap 是 private record；构造器 newInstance 需要按分量顺序取旧值） */
     private static Object getRecordComponent(Object record, String name, Class<?> snapClass) throws Exception {
         for (java.lang.reflect.RecordComponent rc : snapClass.getRecordComponents()) {
-            if (rc.getName().equals(name)) return rc.getAccessor().invoke(record);
+            if (rc.getName().equals(name)) {
+                return rc.getAccessor().invoke(record);
+            }
         }
         throw new NoSuchFieldException(name);
     }
 
     private void givenRoles(Role... roles) {
         Map<String, Role> m = new LinkedHashMap<>();
-        for (Role r : roles) m.put(r.getCode(), r);
+        for (Role r : roles) {
+            m.put(r.getCode(), r);
+        }
         when(roleMapper.selectList(any())).thenReturn(List.of(roles));
     }
 

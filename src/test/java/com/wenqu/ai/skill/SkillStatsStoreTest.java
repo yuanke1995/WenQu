@@ -22,7 +22,9 @@ class SkillStatsStoreTest {
     /** 收尾关掉后台落盘线程：目录还在，close 会把内存数据同步刷完，不留给 @TempDir 清理后的残留写。 */
     @AfterEach
     void closeStore() {
-        if (store != null) store.close();
+        if (store != null) {
+            store.close();
+        }
     }
 
     @Test

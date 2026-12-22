@@ -54,7 +54,9 @@ class TeamMemberLiveFeedTest {
     void backlogPreservesOrderAndCount() {
         TeamMemberLiveFeed feed = new TeamMemberLiveFeed();
         feed.open("sid-2");
-        for (int i = 0; i < 5; i++) feed.relay("sid-2", RunEvent.of(RunEventType.TOKEN, String.valueOf(i)));
+        for (int i = 0; i < 5; i++) {
+            feed.relay("sid-2", RunEvent.of(RunEventType.TOKEN, String.valueOf(i)));
+        }
         assertThat(feed.backlogOf("sid-2")).extracting(TeamMemberLiveFeed.Frame::data)
                 .containsExactly("0", "1", "2", "3", "4");
         assertThat(feed.backlogOf("sid-2")).extracting(TeamMemberLiveFeed.Frame::seq)

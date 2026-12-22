@@ -39,11 +39,15 @@ class VoSchemaDocTest {
     void voFieldsDocumented() throws IOException {
         List<String> violations = new ArrayList<>();
         for (Class<?> type : voClasses()) {
-            if (GRANDFATHERED.contains(type.getName())) continue;
+            if (GRANDFATHERED.contains(type.getName())) {
+                continue;
+            }
             if (type.getAnnotation(Schema.class) == null) {
                 violations.add(type.getName() + "：类上缺 @Schema 说明");
             }
-            if (!type.isRecord()) continue;
+            if (!type.isRecord()) {
+                continue;
+            }
             for (RecordComponent rc : type.getRecordComponents()) {
                 try {
                     Field f = type.getDeclaredField(rc.getName());
@@ -73,15 +77,23 @@ class VoSchemaDocTest {
     void dtoFieldsDocumented() throws IOException {
         List<String> violations = new ArrayList<>();
         for (Class<?> type : dtoClasses()) {
-            if (type.getName().equals("com.wenqu.ai.dto.ResultJson")) continue;   // 统一响应壳，已在别处说明
-            if (DTO_GRANDFATHERED.contains(type.getName())) continue;
+            if (type.getName().equals("com.wenqu.ai.dto.ResultJson")) {
+                continue;   // 统一响应壳，已在别处说明
+            }
+            if (DTO_GRANDFATHERED.contains(type.getName())) {
+                continue;
+            }
             if (type.getAnnotation(Schema.class) == null) {
                 violations.add(type.getName() + "：类上缺 @Schema 说明");
             }
             for (Field f : type.getDeclaredFields()) {
-                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                    continue;
+                }
                 // values/groups 是「按出现字段收集」的内部容器（非请求字段本身），不要求说明
-                if (f.getName().equals("values") || f.getName().equals("groups")) continue;
+                if (f.getName().equals("values") || f.getName().equals("groups")) {
+                    continue;
+                }
                 if (f.getAnnotation(Schema.class) == null) {
                     violations.add(type.getName() + "." + f.getName() + "：字段缺 @Schema 说明");
                 }

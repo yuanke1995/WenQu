@@ -119,7 +119,9 @@ class ConfigContractTest {
     private static int personalOnlyCount() throws Exception {
         int n = 0;
         for (JsonNode f : new ObjectMapper().readTree(Files.readString(SCHEMA)).path("fields")) {
-            if (f.path("personalOnly").asBoolean(false)) n++;
+            if (f.path("personalOnly").asBoolean(false)) {
+                n++;
+            }
         }
         return n;
     }
@@ -157,13 +159,19 @@ class ConfigContractTest {
                 while (m.find()) {
                     String key = m.group(1);
                     // ratelimit. 是拼接用的前缀，不是完整键
-                    if ("ratelimit.".equals(key)) continue;
-                    if (!known.contains(key)) unknown.add(key);
+                    if ("ratelimit.".equals(key)) {
+                        continue;
+                    }
+                    if (!known.contains(key)) {
+                        unknown.add(key);
+                    }
                 }
                 Matcher c = constantRead.matcher(src);
                 while (c.find()) {
                     String key = keyConstants.get(c.group(1));
-                    if (key != null && !known.contains(key)) unknown.add(key);
+                    if (key != null && !known.contains(key)) {
+                        unknown.add(key);
+                    }
                 }
             }
         }
@@ -188,7 +196,9 @@ class ConfigContractTest {
         String src = body.toString();
         Set<String> dead = new java.util.TreeSet<>();
         for (String key : schemaKeys()) {
-            if (!src.contains("\"" + key + "\"")) dead.add(key);
+            if (!src.contains("\"" + key + "\"")) {
+                dead.add(key);
+            }
         }
         assertThat(dead)
                 .as("schema 字段零读取点：退役参数必须从 config-schema.json 一起删除")
@@ -221,7 +231,9 @@ class ConfigContractTest {
         Set<String> keys = new LinkedHashSet<>();
         for (JsonNode f : new ObjectMapper().readTree(Files.readString(SCHEMA)).path("fields")) {
             String key = f.path("backendKey").asText(null);
-            if (key != null && !key.isBlank()) keys.add(key);
+            if (key != null && !key.isBlank()) {
+                keys.add(key);
+            }
         }
         return keys;
     }
@@ -237,7 +249,9 @@ class ConfigContractTest {
         Matcher m = Pattern.compile("d\\.put\\(\\s*\"([^\"]+)\"")
                 .matcher(seederDefaultsBlock(Files.readString(CONFIG_DEFAULTS_SEEDER)));
         Set<String> keys = new LinkedHashSet<>();
-        while (m.find()) keys.add(m.group(1));
+        while (m.find()) {
+            keys.add(m.group(1));
+        }
         return keys;
     }
 
@@ -246,7 +260,9 @@ class ConfigContractTest {
         for (JsonNode f : new ObjectMapper().readTree(Files.readString(SCHEMA)).path("fields")) {
             String key = f.path("backendKey").asText(null);
             JsonNode def = f.get("def");
-            if (key == null || def == null || def.isNull() || def.isContainerNode()) continue;
+            if (key == null || def == null || def.isNull() || def.isContainerNode()) {
+                continue;
+            }
             out.put(key, def.isBoolean() ? String.valueOf(def.asBoolean()) : def.asText());
         }
         return out;
@@ -256,7 +272,9 @@ class ConfigContractTest {
         Matcher m = Pattern.compile("d\\.put\\(\\s*\"([^\"]+)\"\\s*,\\s*\"([^\"]*)\"\\s*\\)")
                 .matcher(seederDefaultsBlock(Files.readString(CONFIG_DEFAULTS_SEEDER)));
         Map<String, String> out = new LinkedHashMap<>();
-        while (m.find()) out.put(m.group(1), m.group(2));
+        while (m.find()) {
+            out.put(m.group(1), m.group(2));
+        }
         return out;
     }
 
@@ -268,7 +286,9 @@ class ConfigContractTest {
         }
         for (int i = 1; i <= 9; i++) {
             String sig = "private void seedPart" + i + "(Map<String, String> d) {";
-            if (src.contains(sig)) sb.append(methodBlock(src, sig));
+            if (src.contains(sig)) {
+                sb.append(methodBlock(src, sig));
+            }
         }
         return sb.toString();
     }
@@ -283,31 +303,10 @@ class ConfigContractTest {
         for (int i = open; i < src.length(); i++) {
             char c = src.charAt(i);
             char n = i + 1 < src.length() ? src.charAt(i + 1) : '\0';
-            if (inLine) { if (c == '\n') inLine = false; continue; }
-            if (inBlock) { if (c == '*' && n == '/') { inBlock = false; i++; } continue; }
-            if (inStr) { if (c == '\\') i++; else if (c == '"') inStr = false; continue; }
-            if (inChar) { if (c == '\\') i++; else if (c == '\'') inChar = false; continue; }
-            if (c == '/' && n == '/') { inLine = true; i++; }
-            else if (c == '/' && n == '*') { inBlock = true; i++; }
-            else if (c == '"') inStr = true;
-            else if (c == '\'') inChar = true;
-            else if (c == '{') depth++;
-            else if (c == '}') { depth--; if (depth == 0) return src.substring(open, i + 1); }
-        }
-        throw new IllegalStateException("方法未闭合: " + sig);
-    }
-
-    private static String defaultsBlock(String src) {
-        int decl = src.indexOf("private Map<String, String> defaults() {");
-        assertThat(decl).as("ConfigService 里找不到 defaults()").isGreaterThanOrEqualTo(0);
-        int open = src.indexOf('{', decl);
-        int depth = 0;
-        boolean inStr = false, inChar = false, inLine = false, inBlock = false;
-        for (int i = open; i < src.length(); i++) {
-            char c = src.charAt(i);
-            char n = i + 1 < src.length() ? src.charAt(i + 1) : '\0';
             if (inLine) {
-                if (c == '\n') inLine = false;
+                if (c == '\n') {
+                    inLine = false;
+                }
                 continue;
             }
             if (inBlock) {
@@ -318,13 +317,19 @@ class ConfigContractTest {
                 continue;
             }
             if (inStr) {
-                if (c == '\\') i++;
-                else if (c == '"') inStr = false;
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    inStr = false;
+                }
                 continue;
             }
             if (inChar) {
-                if (c == '\\') i++;
-                else if (c == '\'') inChar = false;
+                if (c == '\\') {
+                    i++;
+                } else if (c == '\'') {
+                    inChar = false;
+                }
                 continue;
             }
             if (c == '/' && n == '/') {
@@ -341,7 +346,69 @@ class ConfigContractTest {
                 depth++;
             } else if (c == '}') {
                 depth--;
-                if (depth == 0) return src.substring(open, i + 1);
+                if (depth == 0) {
+                    return src.substring(open, i + 1);
+                }
+            }
+        }
+        throw new IllegalStateException("方法未闭合: " + sig);
+    }
+
+    private static String defaultsBlock(String src) {
+        int decl = src.indexOf("private Map<String, String> defaults() {");
+        assertThat(decl).as("ConfigService 里找不到 defaults()").isGreaterThanOrEqualTo(0);
+        int open = src.indexOf('{', decl);
+        int depth = 0;
+        boolean inStr = false, inChar = false, inLine = false, inBlock = false;
+        for (int i = open; i < src.length(); i++) {
+            char c = src.charAt(i);
+            char n = i + 1 < src.length() ? src.charAt(i + 1) : '\0';
+            if (inLine) {
+                if (c == '\n') {
+                    inLine = false;
+                }
+                continue;
+            }
+            if (inBlock) {
+                if (c == '*' && n == '/') {
+                    inBlock = false;
+                    i++;
+                }
+                continue;
+            }
+            if (inStr) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    inStr = false;
+                }
+                continue;
+            }
+            if (inChar) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '\'') {
+                    inChar = false;
+                }
+                continue;
+            }
+            if (c == '/' && n == '/') {
+                inLine = true;
+                i++;
+            } else if (c == '/' && n == '*') {
+                inBlock = true;
+                i++;
+            } else if (c == '"') {
+                inStr = true;
+            } else if (c == '\'') {
+                inChar = true;
+            } else if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) {
+                    return src.substring(open, i + 1);
+                }
             }
         }
         throw new IllegalStateException("defaults() 没有闭合");

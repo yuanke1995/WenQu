@@ -31,7 +31,6 @@ import com.wenqu.ai.mapper.MarketInstallMapper;
 import com.wenqu.ai.mapper.MarketItemMapper;
 import com.wenqu.ai.mapper.MarketVersionMapper;
 import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.market.MarketPayloadStore;
@@ -42,7 +41,6 @@ import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.service.user.UserRoleService;
 import com.wenqu.ai.service.workflow.WorkflowService;
 import com.wenqu.ai.skill.UserSkillStore;
-import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.market.MarketItemVo;
 

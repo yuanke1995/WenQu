@@ -21,7 +21,6 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.mapper.SessionShareMapper;
-import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.model.ModelRegistryService;

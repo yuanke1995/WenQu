@@ -101,7 +101,9 @@ class RetrievalEvalGateServiceTest {
 
     /** 纯函数只读 abstention.falseAnswerRate；这里给同一值搭最小 layers 结构。 */
     private static Map<String, Object> layers(Double falseAnswerRate) {
-        if (falseAnswerRate == null) return Map.of();
+        if (falseAnswerRate == null) {
+            return Map.of();
+        }
         return Map.of("abstention", Map.of("metrics", Map.of("falseAnswerRate", falseAnswerRate)));
     }
 

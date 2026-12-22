@@ -110,7 +110,9 @@ class AgentxNativeToolGuardTest {
 
     private static AgentxTaint taint(boolean marked) {
         AgentxTaint t = new AgentxTaint();
-        if (marked) t.mark("read_file");
+        if (marked) {
+            t.mark("read_file");
+        }
         return t;
     }
 

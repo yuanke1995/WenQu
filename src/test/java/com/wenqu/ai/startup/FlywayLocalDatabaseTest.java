@@ -130,7 +130,9 @@ class FlywayLocalDatabaseTest {
         try (Connection c = DriverManager.getConnection(url, USER, PASSWORD);
              Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("show tables")) {
-            while (rs.next()) out.add(rs.getString(1).toLowerCase());
+            while (rs.next()) {
+                out.add(rs.getString(1).toLowerCase());
+            }
         }
         return out;
     }
@@ -142,7 +144,9 @@ class FlywayLocalDatabaseTest {
              ResultSet rs = s.executeQuery(
                      "select column_name from information_schema.columns "
                              + "where table_schema = database() and table_name = '" + table + "'")) {
-            while (rs.next()) out.add(rs.getString(1).toLowerCase());
+            while (rs.next()) {
+                out.add(rs.getString(1).toLowerCase());
+            }
         }
         return out;
     }

@@ -65,7 +65,9 @@ class SandboxFenceContractTest {
         int start = source.indexOf(signature);
         assertThat(start).as("缺少方法 " + signature).isGreaterThan(0);
         int end = source.indexOf("\n    @Override", start + signature.length());
-        if (end < 0) end = source.length();
+        if (end < 0) {
+            end = source.length();
+        }
         assertThat(source.substring(start, end)).as(signature + " 未过 " + guardCall).contains(guardCall);
     }
 }

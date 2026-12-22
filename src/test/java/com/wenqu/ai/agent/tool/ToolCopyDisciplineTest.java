@@ -78,7 +78,9 @@ class ToolCopyDisciplineTest {
                 }
                 try {
                     for (Method m : c.getDeclaredMethods()) {
-                        if (m.isAnnotationPresent(Tool.class)) out.add(m);
+                        if (m.isAnnotationPresent(Tool.class)) {
+                            out.add(m);
+                        }
                     }
                 } catch (Throwable ignored) {
                     // 注解解析依赖的类缺失时跳过这个类，不让一条脏类挡住整张工具表的护栏

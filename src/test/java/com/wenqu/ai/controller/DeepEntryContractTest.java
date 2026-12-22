@@ -29,7 +29,9 @@ class DeepEntryContractTest {
             for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String src = Files.readString(file, StandardCharsets.UTF_8);
                 Matcher m = MAPPING.matcher(src);
-                while (m.find()) paths.add(m.group(2));
+                while (m.find()) {
+                    paths.add(m.group(2));
+                }
             }
         }
         assertThat(paths)

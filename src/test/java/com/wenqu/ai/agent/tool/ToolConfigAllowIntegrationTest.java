@@ -39,7 +39,9 @@ class ToolConfigAllowIntegrationTest {
 
     private static Toolkit toolkitWith(String... names) {
         Toolkit toolkit = new Toolkit();
-        for (String n : names) toolkit.registerAgentTool(new StubTool(n));
+        for (String n : names) {
+            toolkit.registerAgentTool(new StubTool(n));
+        }
         return toolkit;
     }
 

@@ -2,14 +2,11 @@ package com.wenqu.ai.agent.context;
 
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
-import com.wenqu.ai.service.retrieval.RetrievalFilter;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import com.wenqu.ai.util.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.Collection;
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 

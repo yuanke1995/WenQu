@@ -15,7 +15,6 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -142,8 +141,13 @@ class WenquTeamClientEventTest {
         final String[] woken = new String[2];
         WenquTeamClient.MemberController controller = new WenquTeamClient.MemberController() {
             public void spawn(String root, String memberName, String agentRef) { }
+
             public void shutdown(String root, String memberName) { }
-            public void wake(String root, String memberName, String message) { woken[0] = root; woken[1] = memberName; }
+
+            public void wake(String root, String memberName, String message) {
+                woken[0] = root;
+                woken[1] = memberName;
+            }
         };
         WenquTeamClient client = new WenquTeamClient(delegate, null, null, controller);
         client.sendMessage("default", "root-1", "lead", "reviewer", "干活了").block();

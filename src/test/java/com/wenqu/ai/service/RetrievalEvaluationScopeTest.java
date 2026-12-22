@@ -7,21 +7,15 @@ import java.util.List;
 import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.client.ChatClient;
-import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.eval.RetrievalEvalCatalogService;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
-import com.wenqu.ai.service.retrieval.FollowUpQueryRewriter;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.QuerySplitter;
 import com.wenqu.ai.service.retrieval.RerankService;
-import com.wenqu.ai.service.user.UserRoleService;
 import com.wenqu.ai.service.eval.RetrievalEvalCatalogSupport;
 import com.wenqu.ai.service.eval.RetrievalEvalEngine;
 
@@ -81,12 +75,24 @@ class RetrievalEvaluationScopeTest {
     }
 
     private static Object defaultValue(Class<?> type) {
-        if (type == boolean.class) return false;
-        if (type == int.class) return 0;
-        if (type == long.class) return 0L;
-        if (type == double.class) return 0D;
-        if (type == List.class) return List.of();
-        if (type == Set.class) return Set.of();
+        if (type == boolean.class) {
+            return false;
+        }
+        if (type == int.class) {
+            return 0;
+        }
+        if (type == long.class) {
+            return 0L;
+        }
+        if (type == double.class) {
+            return 0D;
+        }
+        if (type == List.class) {
+            return List.of();
+        }
+        if (type == Set.class) {
+            return Set.of();
+        }
         return null;
     }
 
@@ -140,7 +146,9 @@ class RetrievalEvaluationScopeTest {
 
         @Override
         protected Set<String> knowledgeIdsOfKb(Set<String> knowledgeIds, String kbId) {
-            if ("kb_legal".equals(kbId)) return Set.of("k2", "k4");
+            if ("kb_legal".equals(kbId)) {
+                return Set.of("k2", "k4");
+            }
             return new HashSet<>();
         }
     }

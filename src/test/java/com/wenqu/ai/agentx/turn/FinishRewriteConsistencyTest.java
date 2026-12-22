@@ -78,7 +78,9 @@ class FinishRewriteConsistencyTest {
         JSONArray blocks = out.getJSONArray("blocks");
         for (int i = 0; i < blocks.size(); i++) {
             JSONObject b = blocks.getJSONObject(i);
-            if ("text".equals(b.getString("kind"))) sb.append(b.getString("text"));
+            if ("text".equals(b.getString("kind"))) {
+                sb.append(b.getString("text"));
+            }
         }
         return sb.toString();
     }
@@ -87,7 +89,9 @@ class FinishRewriteConsistencyTest {
         JSONArray blocks = out.getJSONArray("blocks");
         int n = 0;
         for (int i = 0; i < blocks.size(); i++) {
-            if ("tool".equals(blocks.getJSONObject(i).getString("kind"))) n++;
+            if ("tool".equals(blocks.getJSONObject(i).getString("kind"))) {
+                n++;
+            }
         }
         return n;
     }

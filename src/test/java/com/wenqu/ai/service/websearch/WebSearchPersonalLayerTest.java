@@ -55,9 +55,13 @@ class WebSearchPersonalLayerTest {
                 Map<String, String> ov = currentUserOverrides();
                 if (ov != null) {
                     String u = ov.get(key);
-                    if (u != null && !u.isBlank()) return u;
+                    if (u != null && !u.isBlank()) {
+                        return u;
+                    }
                 }
-                if (PERSONAL_ONLY.contains(key)) return "";   // 个人专属键无全局层
+                if (PERSONAL_ONLY.contains(key)) {
+                    return "";   // 个人专属键无全局层
+                }
                 String v = platform.get(key);
                 return v == null ? "" : v;
             }
@@ -72,7 +76,9 @@ class WebSearchPersonalLayerTest {
             public Layer layerOf(String key) {
                 // 运行时靠这一层区分「部署方配的平台内置地址」与「用户自己填的服务地址」
                 Map<String, String> ov = currentUserOverrides();
-                if (ov != null && ov.get(key) != null && !ov.get(key).isBlank()) return Layer.USER_OVERRIDE;
+                if (ov != null && ov.get(key) != null && !ov.get(key).isBlank()) {
+                    return Layer.USER_OVERRIDE;
+                }
                 return platform.containsKey(key) ? Layer.PLATFORM_DB : Layer.CODE_DEFAULT;
             }
         };
@@ -270,10 +276,15 @@ class WebSearchPersonalLayerTest {
         String out = tools.webSearch(List.of("x"), 1, new ToolContext(Map.of(
                 WebSearchTools.CTX_SINK, (WebSearchTools.WebSearchSink) new WebSearchTools.WebSearchSink() {
                     public boolean tryConsumeQuota() { return true; }
+
                     public String question() { return null; }
+
                     public int register(WebSearchResult r) { return 1; }
+
                     public int register(WebSearchResult r, Double s) { return 1; }
+
                     public void degrade(String c, String m) { }
+
                     public String roundRerankModel() { return null; }
                 },
                 WebSearchTools.CTX_HOOKS, new TurnHooks(null, "u1", null, null, null, null,
@@ -315,10 +326,15 @@ class WebSearchPersonalLayerTest {
         WebSearchTools tools = new WebSearchTools(service(cfg), cfg, fake, null);
         tools.webSearch(List.of("问渠"), 1, new WebSearchTools.WebSearchSink() {
             public boolean tryConsumeQuota() { return true; }
+
             public String question() { return "问渠"; }
+
             public int register(WebSearchResult r) { return 1; }
+
             public int register(WebSearchResult r, Double s) { return 1; }
+
             public void degrade(String c, String m) { }
+
             public String roundRerankModel() { return "vendor:rerank-x"; }
         });
         assertThat(seenRef.get()).isEqualTo("vendor:rerank-x");

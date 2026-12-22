@@ -27,7 +27,9 @@ class RedisTurnStateStoreLocalTest {
 
     @AfterAll
     static void stop() {
-        if (factory != null) factory.destroy();
+        if (factory != null) {
+            factory.destroy();
+        }
     }
 
     @Test

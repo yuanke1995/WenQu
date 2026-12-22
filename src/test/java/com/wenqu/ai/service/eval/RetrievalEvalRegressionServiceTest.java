@@ -63,10 +63,14 @@ class RetrievalEvalRegressionServiceTest {
     }
 
     private static String hits(int count) {
-        if (count <= 0) return "[]";
+        if (count <= 0) {
+            return "[]";
+        }
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < count; i++) {
-            if (i > 0) sb.append(',');
+            if (i > 0) {
+                sb.append(',');
+            }
             sb.append("{\"title\":\"h").append(i).append("\"}");
         }
         return sb.append(']').toString();

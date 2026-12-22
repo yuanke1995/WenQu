@@ -41,13 +41,18 @@ class WebFetchToolTest {
         final AtomicReference<WebSearchResult> registered = new AtomicReference<>();
 
         @Override public boolean tryConsumeQuota() { return quota.getAndDecrement() > 0; }
+
         @Override public String question() { return null; }
+
         @Override public int register(WebSearchResult result) {
             registered.set(result);
             return 7;
         }
+
         @Override public int register(WebSearchResult result, Double score) { return register(result); }
+
         @Override public void degrade(String code, String message) { }
+
         @Override public String roundRerankModel() { return null; }
     }
 

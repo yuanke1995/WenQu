@@ -197,7 +197,9 @@ class TurnFollowLoopRunTest {
         @Override
         public void pause(long millis) {
             pauses.add(millis);
-            if (pauses.size() > 200) throw new IllegalStateException("loop guard: 空转不止血，pauses=" + pauses.size());
+            if (pauses.size() > 200) {
+                throw new IllegalStateException("loop guard: 空转不止血，pauses=" + pauses.size());
+            }
             now += millis;
             onPause.run();
         }
