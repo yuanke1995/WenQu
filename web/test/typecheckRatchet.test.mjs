@@ -46,6 +46,14 @@ test('事故现场与核心流式模块必须一直留在类型检查里', () =>
   assert.deepEqual(missing, [], `这些文件丢了文件头 // @ts-check：${missing.join(', ')}`)
 })
 
+test('src 下所有 JS 模块（生成文件除外）都必须开 @ts-check', () => {
+  // 2026-12-22 全量收口后不再有未标记存量；新增 JS 模块从第一天就必须带 @ts-check
+  const untagged = files
+    .filter(f => !f.endsWith('.generated.js'))
+    .filter(f => !readFileSync(f, 'utf8').startsWith('// @ts-check'))
+  assert.deepEqual(untagged, [], `这些模块没有开类型检查：${untagged.join(', ')}`)
+})
+
 test('src/chat 下的每个模块都必须开 @ts-check（2026-11 起整目录收口）', () => {
   // 生成文件（*.generated.js）由生成器整份覆盖，标不了 @ts-check，按扩展名豁免
   const untagged = readdirSync('src/chat')
