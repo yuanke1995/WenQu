@@ -5,30 +5,34 @@
       <button v-if="store.isNarrow" class="rp-sheet-close" type="button" title="关闭" @click="set('mPanelOpen', false)">
         <close-outlined />
       </button>
-      <!-- 右栏分段：过程 / 来源 / 文件 / 浏览。原先所有卡竖排，本轮最该看的过程会被后面的卡顶出首屏；
-           分段把三件事分开，计数与失败数直接标在页签上 -->
+      <!-- 右栏页签栏：只有「过程」默认打开，其余页签按需加入（用户点加号 / 既有入口 / 智能体事件），
+           每个页签可单独关闭；关闭最后一个页签时整栏收起（见 useHeadStatus.closeTab）。
+           计数与失败数直接标在页签上；关闭的页签收进末尾「+」菜单 -->
       <div class="rp-tabs" role="tablist" aria-label="右栏内容">
-        <button type="button" class="rp-tab" :class="{ on: store.railTab === 'process' }" role="tab"
-                :aria-selected="store.railTab === 'process'" @click="set('railTab', 'process')">
-          过程<span class="rp-tab-n">{{ store.processSteps.length }}</span>
-          <span v-if="store.processFailCount" class="rp-tab-badge">{{ store.processFailCount }}</span>
-        </button>
-        <button type="button" class="rp-tab" :class="{ on: store.railTab === 'sources' }" role="tab"
-                :aria-selected="store.railTab === 'sources'" @click="set('railTab', 'sources')">
-          来源<span class="rp-tab-n">{{ store.groupedSources.length }}</span>
-        </button>
-        <button type="button" class="rp-tab" :class="{ on: store.railTab === 'files' }" role="tab"
-                :aria-selected="store.railTab === 'files'" @click="set('railTab', 'files')">
-          文件<span class="rp-tab-n">{{ store.fileTabCount }}</span>
-        </button>
-        <button type="button" class="rp-tab" :class="{ on: store.railTab === 'browser' }" role="tab"
-                :aria-selected="store.railTab === 'browser'" @click="set('railTab', 'browser')">
-          浏览<span v-if="store.browserSnapshots.length" class="rp-tab-n">{{ store.browserSnapshots.length }}</span>
-        </button>
-        <button v-if="!store.memberViewRoot" type="button" class="rp-tab" :class="{ on: store.railTab === 'team' }" role="tab"
-                :aria-selected="store.railTab === 'team'" @click="set('railTab', 'team')">
-          团队
-        </button>
+        <div v-for="t in openTabDefs" :key="t.key" class="rp-tab-wrap" :class="{ on: store.railTab === t.key }">
+          <button type="button" class="rp-tab" role="tab"
+                  :aria-selected="store.railTab === t.key" @click="store.activateTab(t.key)">
+            <component :is="t.icon" class="rp-tab-ic" />
+            {{ t.label }}<span v-if="tabCount(t.key)" class="rp-tab-n">{{ tabCount(t.key) }}</span>
+            <span v-if="t.key === 'process' && store.processFailCount" class="rp-tab-badge">{{ store.processFailCount }}</span>
+          </button>
+          <button type="button" class="rp-tab-close" :title="'关闭' + t.label + '页签'"
+                  :aria-label="'关闭' + t.label + '页签'" @click.stop="store.closeTab(t.key)">
+            <close-outlined />
+          </button>
+        </div>
+        <a-dropdown v-if="closedTabDefs.length" v-model:visible="addOpen" :trigger="['click']" placement="bottomRight">
+          <button type="button" class="rp-tab-add" title="打开页签" aria-label="打开页签"><plus-outlined /></button>
+          <template #overlay>
+            <a-menu @click="onOpenTab">
+              <a-menu-item v-for="t in closedTabDefs" :key="t.key">
+                <component :is="t.icon" class="rp-tab-ic" />
+                <span class="rp-tab-menu-t">{{ t.label }}</span>
+                <span v-if="tabCount(t.key)" class="rp-tab-menu-n">{{ tabCount(t.key) }}</span>
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
       </div>
       <!-- 用 v-show 保留实例：在「浏览」与过程/来源/文件之间来回切时，侧栏 iframe 的地址与
            已加载页面不会被卸载重建（v-if 会让正在看的页面消失）。整栏关闭仍由上面的 aside v-if 控制。 -->
@@ -238,12 +242,38 @@
 import BrowserPanel from '../../components/BrowserPanel.vue'
 import RightProcessCard from '../../components/RightProcessCard.vue'
 import TeamPanel from '../../components/TeamPanel.vue'
-import { ApiOutlined, CaretRightOutlined, CheckOutlined, CloseOutlined, DownloadOutlined, ExportOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined, FolderOutlined, GlobalOutlined, SaveOutlined } from '@ant-design/icons-vue'
-import { inject } from 'vue'
+import { ApiOutlined, CaretRightOutlined, CheckOutlined, CloseOutlined, DownloadOutlined, ExportOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined, FolderOutlined, GlobalOutlined, OrderedListOutlined, PlusOutlined, SaveOutlined, TeamOutlined } from '@ant-design/icons-vue'
+import { computed, inject, ref } from 'vue'
+import { RAIL_TABS } from '../../chat/useHeadStatus'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）
 const store = inject('chatCtx')
 const set = (k, v) => { store[k] = v }
 const setRef = (k, el) => { store[k] = el }
+
+const TAB_META = {
+  process: { label: '过程', icon: OrderedListOutlined },
+  sources: { label: '来源', icon: FileTextOutlined },
+  files: { label: '文件', icon: FolderOutlined },
+  browser: { label: '浏览', icon: GlobalOutlined },
+  team: { label: '团队', icon: TeamOutlined }
+}
+// 成员会话页没有「团队」页签（团队是根会话的概念）
+const tabDefs = computed(() => RAIL_TABS
+  .filter(key => !(key === 'team' && store.memberViewRoot))
+  .map(key => ({ key, ...(TAB_META[key] || { label: key }) })))
+const openTabDefs = computed(() => tabDefs.value.filter(t => store.openTabs.includes(t.key)))
+const closedTabDefs = computed(() => tabDefs.value.filter(t => !store.openTabs.includes(t.key)))
+const tabCount = key => ({
+  process: store.processSteps.length,
+  sources: store.groupedSources.length,
+  files: store.fileTabCount,
+  browser: store.browserSnapshots.length
+}[key] || 0)
+const addOpen = ref(false)
+const onOpenTab = ({ key }) => {
+  store.openTab(key)
+  addOpen.value = false
+}
 </script>
 
 <style scoped src="./ChatRightPanel.css"></style>

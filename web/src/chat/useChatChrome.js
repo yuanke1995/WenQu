@@ -115,10 +115,14 @@ const createBaseState = (ctx, env, tools) => {
   const panelStored = ref(panelStoredOf(panelStoredRaw, env.win.innerWidth || 0))
   const panelOpen = computed(() => panelOpenOf(!!read(ctx.isNarrow), panelStored.value))
   const mPanelOpen = ref(false)
+  const setPanelOpen = v => {
+    if (read(ctx.isNarrow)) { mPanelOpen.value = !!v; return }
+    panelStored.value = !!v
+    try { env.storage.setItem('app_panel', panelStored.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
+  }
   const togglePanel = () => {
     if (read(ctx.isNarrow)) { mPanelOpen.value = !mPanelOpen.value; return }
-    panelStored.value = !panelStored.value
-    try { env.storage.setItem('app_panel', panelStored.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
+    setPanelOpen(!panelStored.value)
   }
 
   const processMsg = computed(() => processMsgOf(read(ctx.messages)))
@@ -131,7 +135,7 @@ const createBaseState = (ctx, env, tools) => {
   return {
     router, route, goalArmed, goalStarting, composerRef, inlineKeys, box,
     clusterIconOf, questionFor, goManageAgents,
-    panelStoredRaw, panelStored, panelOpen, mPanelOpen, togglePanel,
+    panelStoredRaw, panelStored, panelOpen, mPanelOpen, togglePanel, setPanelOpen,
     processMsg, qaAnchors, anchorQ, anchorA, sessionPlans
   }
 }
@@ -616,7 +620,7 @@ export const useChatChrome = ctx => {
     railHoverAnchor: hooks.railHoverAnchor, showAnchor: hooks.showAnchor, gotoAnchor: hooks.gotoAnchor,
     railActiveIdx: hooks.railActiveIdx, updateRailActive: hooks.updateRailActive,
     panelStoredRaw: base.panelStoredRaw, panelStored: base.panelStored, panelOpen: base.panelOpen,
-    mPanelOpen: base.mPanelOpen, togglePanel: base.togglePanel, processMsg: base.processMsg,
+    mPanelOpen: base.mPanelOpen, togglePanel: base.togglePanel, setPanelOpen: base.setPanelOpen, processMsg: base.processMsg,
     focusSpawn: actions.focusSpawn, focusHitl: actions.focusHitl, revealApprovalCard: actions.revealApprovalCard,
     eventsOpen: hooks.eventsOpen, eventsTurn: hooks.eventsTurn, eventsMsg: hooks.eventsMsg,
     eventsQuestion: hooks.eventsQuestion, eventsTitle: hooks.eventsTitle, openEvents: hooks.openEvents,

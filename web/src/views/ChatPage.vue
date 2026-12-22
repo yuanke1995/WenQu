@@ -217,6 +217,9 @@ import { usePlanPanels } from '../chat/usePlanPanels'
 import { useDeepAsk } from '../chat/useDeepAsk'
 
 const page = {}
+// 智能体事件驱动右栏页签：引擎在 setup 期就装配，ensureTab 在下方 useHeadStatus 里才定义，
+// 用晚绑定槽位避开先后依赖（回调只在流式帧到达时调用）。
+const agentTabSink = { ensureTab: null }
 const router = useRouter()
 const route = useRoute()
 // 团队成员会话视图：从「团队」面板点成员打开，顶部提供返回主会话
@@ -250,6 +253,8 @@ const engine = useChatEngine({
   chatPath: '/chat',
   planModeEnabled: true,
   onBrowserSnapshot,
+  // 智能体事件驱动静默打开右栏页签（回调只在流式帧到达时调用）
+  onAgentTab: tab => agentTabSink.ensureTab?.(tab),
   onTurnStart: () => clearBrowserSnapshots(),
   scrollFollow: () => nextTick(() => { page.chrome?.updateTailSpacer?.(); page.chrome?.scroll?.() }),
   scrollForce: () => nextTick(() => { page.chrome?.updateTailSpacer?.(); page.chrome?.scrollForce?.() }),
@@ -335,16 +340,18 @@ watch(currentSessionId, () => clearBrowserSnapshots())
 // 目标条文本口径已抽到 useGoalBarText.js
 const { goalElapsedText, goalRoundsCount, goalNextVersionLabel } = useGoalBarText({ sessionGoal })
 
-// 顶栏状态胶囊 + 右栏分段（见 ../chat/useHeadStatus）
+// 顶栏状态胶囊 + 右栏页签（见 ../chat/useHeadStatus）
 const {
   processSteps, processFailCount, headStatusClass, headStatusText, headStatusTitle,
-  railTab, fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
+  railTab, openTabs, openTab, activateTab, closeTab, ensureTab,
+  fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
 } = useHeadStatus({
   processMsg: () => processMsg.value, roundSteps,
   panelOpen: () => panelOpen.value, mPanelOpen: () => mPanelOpen.value,
   isNarrow: () => isNarrow.value, togglePanel: (...a) => togglePanel(...a),
   deliveryPackages, sandboxCount, procs, sandboxErr, sandboxLoading, procCardVisible, messages
 })
+agentTabSink.ensureTab = ensureTab
 
 
 // 成员轮直播：订阅/收台逻辑已抽到 useMemberLiveView.js（与主问答同一条事件契约，只换出口）。
@@ -546,7 +553,7 @@ const {
   updateTailSpacer, railVis, railHoverIdx, railPopStyle,
   railHoverAnchor, showAnchor, gotoAnchor, railActiveIdx,
   updateRailActive, panelStoredRaw, panelStored, panelOpen,
-  mPanelOpen, togglePanel, processMsg, focusSpawn,
+  mPanelOpen, togglePanel, setPanelOpen, processMsg, focusSpawn,
   focusHitl, revealApprovalCard, eventsOpen, eventsTurn,
   eventsMsg, eventsQuestion, eventsTitle, openEvents,
   srcOpenOf, toggleSrc, ctxCapOpen, ctxCapPos,
@@ -657,7 +664,7 @@ const {
 // 目标条折叠：收起时只留身份行（原文/版本/状态），进度与动作键藏起来；
 // 视图导航与目标条折叠已抽到 useChatPageView / useGoalBarCollapse（此处依赖均已就绪）
 const { backToRootSession, openTeamPanel } = useChatPageView({
-  router, memberViewRoot, railTab, isNarrow, mPanelOpen, panelOpen
+  router, memberViewRoot, railTab, openTab, setPanelOpen
 })
 const { toggleGoalBar } = useGoalBarCollapse({
   goalOpen, goalCancelArmed, goalEditing, sessionGoal
@@ -745,15 +752,15 @@ const {
 // 聊天页子组件共享的上下文：键清单与取数在 ./chatpage/chatCtx.js（400+ 键，摊在本文件会顶过阈值）。
 // reactive 会自动解包 ref，子组件模板里读写与写在父页时完全一致（含 v-model 那几处）。
 const chatCtx = reactive(pickChatCtx({
-  ADD_TITLES, DISCLAIMER_TEXT, EDIT_ADD_MOUNT, REF_SUB_TABS, addCmdList, addFootHint, addHi, addHistCandidates, addHistPool, addOnEdit, addOpen, addQuery, addRefList, addRootRows, addSearchHint, addSearchable, addTab, agentBadgeOf, agentList, agentPickerOpen, applyRecompact, approvalArgsText, approvalLeftSecOf, armGoalCancel, artifactPendingOf, ask, askAnsweredCount, askCountdownText, askCustomPicked, askCustomPlaceholder, askExpired, askHi, askOptionParts, askOptionPicked, askPage, askPanelHint,
-  askQueueCount, askSubmitAll, autosizeEditing, backToRoot, backToRootSession, browserSnapshots, canSend, canSwitchNext, canSwitchPrev, cancelEdit, chatDone, chipLabelOf, chipOf, closeAddPanel, closeHistPanel, closeSearch, closeSlashPanel, clusterHasError, clusterIconOf, clusterLiveRows, clusterLiveText, clusterOpen, clusterReading, clusterRunning, clusterTitle, commitCustomAt, compactContext, compactDividerAt, compactNotice, compactSummary, compactSummaryLoading, compactSummaryOpen, compacting, composerPlaceholder, confirmDanger, confirmEdit,
+  ADD_TITLES, DISCLAIMER_TEXT, EDIT_ADD_MOUNT, REF_SUB_TABS, addCmdList, addFootHint, addHi, addHistCandidates, addHistPool, addOnEdit, addOpen, addQuery, addRefList, addRootRows, addSearchHint, addSearchable, addTab, agentBadgeOf, agentList, agentPickerOpen, activateTab, applyRecompact, approvalArgsText, approvalLeftSecOf, armGoalCancel, artifactPendingOf, ask, askAnsweredCount, askCountdownText, askCustomPicked, askCustomPlaceholder, askExpired, askHi, askOptionParts, askOptionPicked, askPage, askPanelHint,
+  askQueueCount, askSubmitAll, autosizeEditing, backToRoot, backToRootSession, browserSnapshots, canSend, canSwitchNext, canSwitchPrev, cancelEdit, chatDone, chipLabelOf, chipOf, closeAddPanel, closeHistPanel, closeSearch, closeSlashPanel, closeTab, clusterHasError, clusterIconOf, clusterLiveRows, clusterLiveText, clusterOpen, clusterReading, clusterRunning, clusterTitle, commitCustomAt, compactContext, compactDividerAt, compactNotice, compactSummary, compactSummaryLoading, compactSummaryOpen, compacting, composerPlaceholder, confirmDanger, confirmEdit,
   confirmGoalCancel, confirmRefRow, continuePlanConversation, copyShareLink, copyText, copyUserMessage, csumInstr, csumInstrOpen, ctxCapData, ctxCapOpen, ctxCapPos, ctxPctText, ctxRingDash, ctxRingLevel, ctxTokens, curAsk, curPlanCard, currentAgent, currentAgentId, currentAgentName, currentOverrideModel, currentSessionId, currentSessionTitle, dangerAck, dangerOpen, dangerSaving, debugDisplayVisible, debugEntryVisible, debugLoading, debugQuestion, debugResult, debugStages, debugVisible, deepThinkOn, deliveryCardOfMessage, deliveryOpen,
   deliveryPackages, deliveryTarget, disclaimerVisible, doDisableShare, doEnableShare, doSubmitFeedback, downloadDeliveryZip, dropSteer, editAddCount, editAtts, editHistRefs, editImgs, editMentions, editMessage, editSkills, editSteer, editingBusy, editingIdx, editingText, effectiveModel, effectiveModelIssue, effectiveModelLabel, effectivePermission, errorBrief, escArmed, eventsMsg, eventsOpen, eventsQuestion, eventsTitle, eventsTurn, executedCount, fanBudget, fanHasBoard, fanHead, fanRowState, fanRun,
   fanTitle, feedbackSubmitting, feedbackText, feedbackVisible, fileTabCount, filesTabEmpty, fmtMsgTime, fmtSize, fmtSourceScore, fmtTokens, fmtWindow, focusHitl, focusSpawn, freshDeliveryOf, goBindWorkspace, goManageAgents, goalBarError, goalBarMeta, goalBarTitle, goalBarVisible, goalCanCancel, goalCanEdit, goalCanPause, goalCanResume, goalCancelArmed, goalDelivery, goalEdit, goalEditBusy, goalEditSaveable, goalEditing, goalElapsedText, goalNextVersionLabel, goalOpen, goalPreempted, goalProgressPercent, goalRoundLine,
   goalRoundsCount, goalStateClass, goalStateLabel, goalTerminalCard, goalTerminalNote, goalTerminalTitle, goalTurnStreaming, goalVersionLabel, goalViewerOpen, gotoMatch, groupHasBar, groupHasError, groupRunning, groupedSources, guideSnoozed, hasDefaultAgent, headStatusClass, headStatusClick, headStatusText, headStatusTitle, hideCtxCap, histCandidates, histHi, histItemTitle, histOpen, histPool, histQuery, historyError, historyRefPreview, hitsNote, hoverSource, hoveredRef, ignoreAsk, isAddHistPicked, isAddMentioned, isAddSkillOn,
   isAdmin, isCoarse, isDispatchTool, isHistPicked, isNarrow, jumpToGoalTurn, kbScopeText, killAllProcs, killProc, killingAll, killingTag, liveCompactAt, liveOutput, loadSandboxFiles, loadSandboxProcs, loading, locatePlanSource, locateReplanned, locateSource, mPanelOpen, manualCompacting, matchedIdxs, memberLiveStatus, memberViewName, memberViewRoot, mentionAgents, mentionDocStatus, mentionDocs, mentionKbs, mentionLoading, mentionNames, mentionTab, messages, modelLabelOf, modelSwitchInfo,
   onKeys, onAskCustomKeydown, onAskPanelKeydown, onAttachChange, onChipClick, onComposerPaste, onCtxCapEnter, onCtxCapLeave, onDropFiles, onEditAttachChange, onEditKeydown, onEditPaste, onGoalEditKeydown, onGoalViewerAction, onInputKeydown, onMessagesScroll, onMoreAction, onPanelNavKeydown, onPick, onPlanPanelKeydown, onSteerDragEnd, onSteerDragOver, onSteerDragStart, onSteerDrop, onThinkPanelEnter, onThinkPanelLeave, openCompactSummary, openDelivery, openEvents, openFeedback, openGoalViewer, openImages, openLocalFolder, openPasteView, openPlanAdjust, openPlanFromRail, openPlanViewer,
-  openSearch, openShare, openSharedPage, openSource, openTeamPanel, panelAi, panelOpen, pasteSub, pasteTitle, pasteView, pendingAnswerText, pendingAsk, pendingFiles, pendingImages, pendingPlan, permissionLabel, permissionPresets, pickAgent, pickHistoryRefByClick, pickPermission, pickedSkills, pillLevelBadge, pillLevelTitle, planAdjustsOfMsg, planCountdownText, planExecDetailOf, planExecProgressOf, planExpired, planHeadText, planOpen, planStateText, prettyIo, previewEditImage, procAge, procCardVisible, procErr,
+  openSearch, openShare, openSharedPage, openSource, openTab, openTabs, openTeamPanel, panelAi, panelOpen, pasteSub, pasteTitle, pasteView, pendingAnswerText, pendingAsk, pendingFiles, pendingImages, pendingPlan, permissionLabel, permissionPresets, pickAgent, pickHistoryRefByClick, pickPermission, pickedSkills, pillLevelBadge, pillLevelTitle, planAdjustsOfMsg, planCountdownText, planExecDetailOf, planExecProgressOf, planExpired, planHeadText, planOpen, planStateText, prettyIo, previewEditImage, procAge, procCardVisible, procErr,
   procLoading, procNotices, procOpen, procSlice, processFailCount, processMsg, processMsgIndex, processSteps, procs, questionFor, railTab, ref, refreshSessionWorkspace, regenerate, regenerateShareLink, removeEditAtt, removeEditHistRef, removeEditImage, removeEditMention, removeEditSkill, removePendingFile, removePendingImage, renderMd, resolveApproval, resolveImg, retrievalLineTitle, retryHistory, revisePlanInPlace, rewriteSkipText, router, runBoardText, runCmdFromAddPanel, runDebug, runGoalAction, runSettingsCaps, runSettingsHint,
   runSettingsLevel, runSettingsLevels, runSettingsModel, runSettingsUsage, runSettingsWindow, runSlashCommand, sandboxBytes, sandboxCount, sandboxDownload, sandboxErr, sandboxFiles, sandboxLoading, sandboxLocalOffline, sandboxRest, sandboxRows, sandboxTake, sandboxTaken, saveGoalEdit, sbSize, scoreTitle, scrollForce, searchOpen, searchPosShown, searchQuery, sendNow, sendSteer, sessionGoal, sessionPermission, sessionPlans, sessionTodos, sessionWorkspace, setThinkLevel, setupGuide, shareActive,
   shareInfo, shareLoading, shareUrl, shareVisible, showCtxCap, showRelatedSuggestions, skillAvaStyle, skillDoc, skillDocEntry, skillList, slashFiltered, slashHi, slashOpen, slashQuery, solidifyBusy, solidifyForm, solidifyOpen, spawnAnchorOf, srcCardOpen, srcOpenOf, startGoal, startGoalInlineEdit, steerDragIdx, steerExtras, steerQueue, stickToBottom, stopNow, submitPlanApproval, submitSolidify, switchBranch, switchRefTab, syncChips, syncPanelQuery, tailNotesGrowing, tailNotesPeek, tailNotesTag,

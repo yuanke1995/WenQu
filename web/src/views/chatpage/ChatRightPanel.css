@@ -16,22 +16,44 @@
 .right-panel.browser-wide { width: var(--rp-w); }
 .rp-card { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px; padding: 10px 12px; }
 .rp-tabs {
-  display: flex; gap: 2px; padding: 3px; flex: none;
-  background: var(--app-panel-3, #f2f4f7); border-radius: 9px;
+  display: flex; align-items: center; gap: 1px; flex: none;
+  padding-bottom: 6px; border-bottom: 1px solid var(--app-border);
 }
+.rp-tab-wrap {
+  flex: 0 1 auto; min-width: 0; height: 28px; display: flex; align-items: center;
+  border-radius: 7px; background: transparent;
+}
+.rp-tab-wrap:hover { background: var(--app-panel-3, #f2f4f7); }
+.rp-tab-wrap.on { background: var(--app-panel-3, #eef0f3); }
 .rp-tab {
-  flex: 1; min-width: 0; height: 27px; padding: 0 5px; border: 0; border-radius: 7px;
-  background: transparent; color: var(--app-text2); font: inherit; font-size: 11.5px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  white-space: nowrap; cursor: pointer;
+  flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 2px 0 8px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--app-text2); font: inherit; font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  white-space: nowrap; cursor: pointer; overflow: hidden; text-overflow: ellipsis;
 }
 .rp-tab:hover { color: var(--app-text); }
-.rp-tab.on { background: var(--app-panel); color: var(--app-text); font-weight: 600; box-shadow: var(--app-shadow-sm); }
+.rp-tab-wrap.on .rp-tab { color: var(--app-text); font-weight: 600; }
+.rp-tab-ic { flex: none; font-size: 12px; color: var(--app-text3); }
+.rp-tab-wrap.on .rp-tab-ic { color: var(--app-text2); }
 .rp-tab-n {
   font-size: 10px; line-height: 1; color: var(--app-text3); font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.rp-tab.on .rp-tab-n { color: var(--app-accent); }
+.rp-tab-wrap.on .rp-tab-n { color: var(--app-accent); }
+.rp-tab-close {
+  flex: none; width: 18px; height: 18px; margin-right: 2px; padding: 0; border: 0; border-radius: 5px;
+  background: transparent; color: var(--app-text3); font-size: 9px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.rp-tab-close:hover { color: var(--app-text); }
+.rp-tab-add {
+  flex: none; width: 22px; height: 28px; padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: var(--app-text2); font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.rp-tab-add:hover { color: var(--app-text); background: var(--app-panel-3, #f2f4f7); }
+.rp-tab-menu-t { margin-left: 8px; margin-right: 12px; }
+.rp-tab-menu-n { font-size: 10px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
 .rp-tab-badge {
   min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
   background: var(--app-danger-weak); color: var(--app-danger);

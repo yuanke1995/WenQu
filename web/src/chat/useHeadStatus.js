@@ -1,6 +1,9 @@
 // @ts-check
 import { computed, ref } from 'vue'
 
+// 右栏页签的固定顺序：页签栏与「+」菜单都按这个顺序渲染
+export const RAIL_TABS = ['process', 'sources', 'files', 'browser', 'team']
+
 /**
  * ChatPage 顶栏状态胶囊 + 右栏分段计数：只读最后一条 AI 消息算过程步，
  * 不另起一套判据。从 ChatPage.vue 搬出，逻辑逐字不变。
@@ -34,8 +37,38 @@ export function useHeadStatus ({
     if (processMsg() && processMsg().loading) return '本轮正在执行，点开右栏看过程'
     return panelOpen() ? '收起状态栏' : '展开状态栏'
   })
-  // 右栏分段与计数：过程 / 来源 / 文件各一份，失败数只压在过程页签上
+  // 右栏页签：openedTabs 只有「过程」默认打开，其余按需（用户点加号 / 既有入口 / 智能体事件）加入；
+  // railTab 是当前激活页签。关闭最后一个页签时整栏收起（与顶栏状态胶囊同一套开合状态）。
   const railTab = ref('process')
+  const openTabs = ref(['process'])
+  const hasTab = key => openTabs.value.includes(key)
+  // 按固定顺序维护已打开页签，避免页签栏随着打开先后乱跳
+  const addTab = key => {
+    if (!RAIL_TABS.includes(key) || hasTab(key)) return
+    openTabs.value = RAIL_TABS.filter(k => k === key || hasTab(k))
+  }
+  // 用户主动打开：加入页签栏并切过去
+  const openTab = key => {
+    addTab(key)
+    if (hasTab(key)) railTab.value = key
+  }
+  // 智能体事件驱动：静默加入页签栏，不切当前页签、不自动展开右栏
+  const ensureTab = key => addTab(key)
+  const activateTab = key => { if (hasTab(key)) railTab.value = key }
+  const closeTab = key => {
+    if (!hasTab(key)) return
+    const idx = openTabs.value.indexOf(key)
+    const rest = openTabs.value.filter(k => k !== key)
+    openTabs.value = rest
+    if (railTab.value !== key) return
+    if (rest.length) {
+      // 关闭当前页签后先靠右再靠左，保持位置直觉
+      railTab.value = rest[idx] || rest[idx - 1]
+      return
+    }
+    railTab.value = ''
+    if (isNarrow() ? mPanelOpen() : panelOpen()) togglePanel()
+  }
   const fileTabCount = computed(() => (deliveryPackages.value?.length || 0)
     + (Number(sandboxCount.value) || 0) + (procs.value?.length || 0))
   // 文件页签的空态不能只看计数：读取失败/正在读时 count 可能是 0，但下面确实有错误卡要显示
@@ -52,12 +85,13 @@ export function useHeadStatus ({
   const headStatusClick = () => {
     const openNow = isNarrow() ? mPanelOpen() : panelOpen()
     if (openNow) { togglePanel(); return }
-    railTab.value = 'process'
+    openTab('process')
     togglePanel()
   }
 
   return {
     processSteps, processFailCount, headStatusClass, headStatusText, headStatusTitle,
-    railTab, fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
+    railTab, openTabs, openTab, activateTab, closeTab, ensureTab,
+    fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
   }
 }
