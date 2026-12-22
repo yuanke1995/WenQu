@@ -13,25 +13,58 @@
 .ctx-ring-val { stroke: var(--app-accent); transition: stroke-dasharray .25s; }
 .ctx-ring.warn .ctx-ring-val { stroke: var(--app-warn); }
 .ctx-ring.danger .ctx-ring-val { stroke: var(--app-danger); }
-.rs-panel { padding: 1px 0 0; }
-.rs-sec { padding: 2px 0 6px; }
-.rs-label { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--app-text2); }
-.rs-seg { display: flex; gap: 3px; margin-top: 6px; padding: 3px; border-radius: 8px; background: var(--app-bg-layer-3); }
-.rs-chip {
-  flex: 1; height: 25px; border: 0; border-radius: 6px; background: transparent;
-  color: var(--app-text2); font: inherit; font-size: 11px; cursor: pointer;
+.rs-panel { padding: 2px 0 0; }
+.rs-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; }
+.rs-label { font-size: 11px; color: var(--app-text2); white-space: nowrap; }
+.rs-cur { min-width: 0; font-size: 11px; color: var(--app-text3); }
+.rs-fold {
+  margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--app-bg-layer-3); color: var(--app-text3); cursor: pointer;
 }
-.rs-chip.on { background: var(--app-panel); color: var(--app-accent); font-weight: 600; box-shadow: var(--app-shadow-sm); }
-.rs-chip:disabled { opacity: .55; cursor: default; }
-.rs-hint { font-size: 10px; line-height: 1.5; color: var(--app-text3); }
-.rs-row {
-  display: flex; align-items: center; gap: 8px; padding: 6px 0;
-  border-top: 1px solid var(--app-border); font-size: 11px;
+.rs-fold:hover { color: var(--app-text); }
+.rs-fold > * { transition: transform .15s; }
+.rs-fold.open > * { transform: rotate(180deg); }
+.rs-slider-wrap { position: relative; padding: 4px 4px 0; }
+.rs-range {
+  position: relative; z-index: 2; display: block; width: 100%; height: 30px; margin: 0;
+  padding: 0; background: transparent; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
 }
-.rs-k { color: var(--app-text2); white-space: nowrap; }
-.rs-v {
-  margin-left: auto; min-width: 0; max-width: 230px; color: var(--app-text3);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.rs-range:disabled { opacity: .45; cursor: default; }
+.rs-range::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 999px;
+  background: linear-gradient(to right,
+    var(--app-accent) 0, var(--app-accent) var(--rs-pct, 0%),
+    var(--app-border) var(--rs-pct, 0%), var(--app-border) 100%);
+}
+.rs-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px;
+  border: 2px solid var(--app-accent); border-radius: 50%; background: var(--app-panel);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18); box-sizing: border-box;
+}
+.rs-range::-moz-range-track { height: 5px; border-radius: 999px; background: var(--app-border); }
+.rs-range::-moz-range-progress { height: 5px; border-radius: 999px; background: var(--app-accent); }
+.rs-range::-moz-range-thumb {
+  width: 16px; height: 16px; border: 2px solid var(--app-accent); border-radius: 50%;
+  background: var(--app-panel); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); box-sizing: border-box;
+}
+/* 档位刻度文字：每个档位一个可点标签，点标签也能直接选，不必只靠拖 */
+.rs-ticks {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: -4px; padding: 0 1px;
+}
+.rs-tick {
+  padding: 3px 4px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--app-text3); font: inherit; font-size: 10.5px; line-height: 1.2;
+  cursor: pointer; white-space: nowrap;
+}
+.rs-tick:hover { color: var(--app-text); }
+.rs-tick.on { color: var(--app-accent); font-weight: 600; }
+.rs-tick:disabled { opacity: .45; cursor: default; }
+.rs-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 9px 2px 2px;
+  font-size: 10.5px; color: var(--app-text3);
 }
 .chat-hints {
   width: 100%; max-width: var(--chat-col);

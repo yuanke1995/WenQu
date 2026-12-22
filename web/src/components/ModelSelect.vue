@@ -16,7 +16,7 @@
     :show-search="search"
     option-filter-prop="label"
     @change="onChange"
-    @dropdown-visible-change="v => emit('open-change', v)"
+    @dropdown-visible-change="onOpenChange"
   >
     <template #suffixIcon>
       <loading-outlined v-if="loading" spin class="ms-caret" />
@@ -74,38 +74,19 @@
     <template #dropdownRender="{ menuNode }">
       <div class="ms-run-panel" :class="{ 'has-settings': runSettings }">
         <!-- 运行设置面板不显示标题头：下拉胶囊上已写明当前模型，卡头是重复信息 -->
-        <!-- 运行设置模式：面板内自定义单选列表。用原生 option 会一点就收起下拉，
-             用户就没法接着调下面的思考强度；这里点模型只更新值，不关面板。 -->
-        <div v-if="runSettings" class="ms-run-models ms-run-models-custom">
-          <template v-if="groups.length || orphanRef">
-            <!-- 当前引用已不在可用清单：把它摆出来并标灰，用户才知道「我选的那个不是凭空丢了」 -->
-            <div v-if="orphanRef" class="ms-run-group">
-              <div class="ms-run-group-name">当前</div>
-              <button type="button" class="ms-run-model" :class="{ on: orphanRef === modelValue }" disabled>
-                <span class="ms-run-radio" :class="{ on: orphanRef === modelValue }" aria-hidden="true"></span>
-                <ProviderIcon :icon="iconOf(orphanRef)" :name="providerNameOf(orphanRef)" :size="16" />
-                <span class="ms-run-model-name">{{ orphanLabel }}</span>
-                <span class="ms-run-flag">{{ issue || '已不可用' }}</span>
-              </button>
-            </div>
-            <div v-for="g in groups" :key="g.providerId" class="ms-run-group">
-              <div class="ms-run-group-name">{{ g.name }}</div>
-              <button v-for="m in g.models" :key="m.ref" type="button" class="ms-run-model"
-                      :class="{ on: m.ref === modelValue, blocked: m.quotaBlocked }"
-                      :disabled="m.quotaBlocked" @mousedown.stop @click.stop="pickRunModel(m)">
-                <span class="ms-run-radio" :class="{ on: m.ref === modelValue }" aria-hidden="true"></span>
-                <ProviderIcon :icon="iconOf(m.ref)" :name="providerNameOf(m.ref)" :size="16" />
-                <span class="ms-run-model-name">{{ m.displayName }}</span>
-                <span v-if="m.quotaBlocked" class="ms-run-flag" :title="blockedTip(m.ref)">额度不足</span>
-              </button>
-            </div>
-          </template>
-          <div v-else class="ms-empty">{{ loading ? '加载中…' : '暂无可用模型' }}</div>
-        </div>
+        <!-- 运行设置模式：面板内自定义单选面板（左模型、右供应商）。
+             用原生 option 会一点就收起下拉，用户就没法接着调下面的思考强度；
+             这里点模型只更新值，不关面板。 -->
+        <ModelPickerPanel v-if="runSettings"
+          :groups="groups" :active-ref="activeRef" :open="panelOpen"
+          :loading="loading" :orphan-ref="orphanRef" :orphan-label="orphanLabel"
+          :issue="issue" :admin-tip-visible="adminTipVisible"
+          @pick="pickRunModel" @manage="emit('manage-models')">
+          <div v-if="$slots.runSettings" class="ms-run-settings">
+            <slot name="runSettings" />
+          </div>
+        </ModelPickerPanel>
         <div v-else class="ms-run-models"><VNodeHost :node="menuNode" /></div>
-        <div v-if="runSettings && $slots.runSettings" class="ms-run-settings">
-          <slot name="runSettings" />
-        </div>
       </div>
     </template>
   </a-select>
@@ -123,6 +104,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { DownOutlined, LoadingOutlined } from '@ant-design/icons-vue'
 import { listAvailableModels, getUserPreference } from '../api.js'
 import ProviderIcon from './ProviderIcon.vue'
+import ModelPickerPanel from './ModelPickerPanel.vue'
 
 /**
  * 模型选择器（复用组件）：数据来自 /provider/available，按供应商分组、选项带品牌图标，
@@ -182,10 +164,11 @@ const props = defineProps({
   /** 空数据时是否提示管理员去「模型供应商」页登记（非管理员界面可不提示） */
   adminTipVisible: { type: Boolean, default: false },
 })
-const emit = defineEmits(['update:modelValue', 'change', 'option-hover', 'open-change'])
+const emit = defineEmits(['update:modelValue', 'change', 'option-hover', 'open-change', 'manage-models'])
 
 const groups = ref([])
 const loading = ref(false)
+const panelOpen = ref(false)
 // dropdownRender 的 menuNode 是 VNode，不能插值（会被 JSON 序列化）；用函数组件原样渲染
 const VNodeHost = vnodeProps => vnodeProps.node
 VNodeHost.props = { node: { type: [Object, Array], required: true } }
@@ -231,6 +214,10 @@ function onChange(v) {
   // 清空时 antd 返回 undefined，统一归一为 ''（=未指定/继承）
   emit('update:modelValue', v || '')
   emit('change', v || '')
+}
+function onOpenChange(v) {
+  panelOpen.value = !!v
+  emit('open-change', v)
 }
 /** 运行设置里的模型单选：只更新值，不关下拉，好让用户接着调思考强度 */
 function pickRunModel(m) {
@@ -279,10 +266,16 @@ function emitOptionHover(value, e) {
   emit('option-hover', value, e && e.currentTarget ? e.currentTarget : null)
 }
 
-// 引用失配检测：值解析不到任何选项时为真（ref = providerId/modelId，providerId 不含斜杠，
+/**
+ * 当前生效引用：显式值优先，留空（跟随）时用上层点名的生效模型（displayRef，如个人默认模型）。
+ * 面板勾选与失效判定都按它走——对话页常态是留空跟随，只看 modelValue 会造成「触发器写着模型名，
+ * 面板里一个勾都没有」。
+ */
+const activeRef = computed(() => (props.modelValue || '').trim() || (props.displayRef || '').trim())
+// 引用失配检测：生效引用解析不到任何选项时为真（ref = providerId/modelId，providerId 不含斜杠，
 // 取第一个 / 之后作为展示文案）
 const orphanRef = computed(() => {
-  const v = (props.modelValue || '').trim()
+  const v = activeRef.value
   if (!v) return ''
   return groups.value.some(g => g.models.some(m => m.ref === v)) ? '' : v
 })
@@ -348,7 +341,7 @@ function blockedTip(r) {
 
 // ==================== 胶囊触发器覆盖层（品牌图标 + 档位标记） ====================
 /** 触发器此刻显示的是哪个模型：有值=值本身，留空=上层点名的生效模型 */
-const triggerRef = computed(() => (props.modelValue || '').trim() || (props.displayRef || '').trim())
+const triggerRef = computed(() => activeRef.value)
 /** 图标只在胶囊宽屏形态出：窄屏 compact 只有 104px，塞图标会把模型名挤成省略号 */
 const pillIcon = computed(() => {
   if (!props.pill || props.compact) return null
@@ -391,6 +384,9 @@ const pillWidth = ref(props.width)
 const PILL_MAX = 300      // 极端长名兜底，防挤爆工具栏
 async function measurePill() {
   if (!props.pill) return
+  // 下拉展开期间冻结胶囊宽度：拖动思考强度滑杆/切模型会立刻改写胶囊上的档位标记或模型名，
+  // 跟着重算宽度会让触发器尺寸变化，anchored 在这些坐标上的弹窗就会跟着飘。收起后再按新文案量一次。
+  if (panelOpen.value) return
   await nextTick()
   const root = rootRef.value && rootRef.value.$el
   const item = root && (root.querySelector('.ant-select-selection-item')
@@ -410,6 +406,8 @@ async function measurePill() {
 watch([() => props.modelValue, () => groups.value, inheritText,
        () => props.placeholder, () => props.pill, () => props.width,
        () => props.badge, () => props.displayRef, pillIcon], measurePill, { immediate: true })
+// 下拉收起后补量一次：展开期间被冻结的宽度此时才按最新文案更新
+watch(panelOpen, open => { if (!open) measurePill() })
 </script>
 
 <style scoped>
@@ -589,40 +587,15 @@ watch([() => props.modelValue, () => groups.value, inheritText,
   padding: 6px !important;
   border-radius: 12px !important;
 }
-/* 运行设置：同一张下拉里的模型列表 + 设置尾栏 */
+/* 运行设置：左模型右供应商的双列面板 + 底部设置尾栏，比普通下拉宽 */
+.ms-dropdown:has(.ms-run-panel.has-settings) {
+  max-width: min(92vw, 520px) !important;
+}
 .ms-dropdown .ms-run-panel.has-settings {
-  min-width: 380px; max-height: min(72vh, 620px); overflow-y: auto;
+  min-width: 460px;
 }
 .ms-dropdown .ms-run-settings {
-  margin: 3px 4px 2px; padding: 2px 6px 0;
-  border-top: 1px solid var(--app-border);
-}
-/* 面板内模型单选：常开列表，点模型只换值、不收起下拉 */
-.ms-dropdown .ms-run-models-custom { max-height: 260px; overflow-y: auto; }
-.ms-dropdown .ms-run-group-name {
-  padding: 8px 10px 3px; font-size: 10.5px; color: var(--app-text3);
-}
-.ms-dropdown .ms-run-model {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px;
-  padding: 5px 10px; border: 0; border-radius: 8px; background: transparent;
-  color: var(--app-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-}
-.ms-dropdown .ms-run-model:hover { background: var(--app-bg-layer-3); }
-.ms-dropdown .ms-run-model.on { background: var(--app-accent-weak); color: var(--app-accent); font-weight: 500; }
-.ms-dropdown .ms-run-model:disabled { opacity: .5; cursor: default; }
-.ms-dropdown .ms-run-model-name {
-  min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.ms-dropdown .ms-run-flag {
-  flex: none; font-size: 10px; color: var(--app-warn-text); white-space: nowrap;
-}
-.ms-dropdown .ms-run-radio {
-  flex: none; width: 14px; height: 14px; border-radius: 50%; position: relative;
-  border: 1.5px solid var(--app-border-strong, #d8dde3);
-}
-.ms-dropdown .ms-run-model.on .ms-run-radio { border-color: var(--app-accent); }
-.ms-dropdown .ms-run-model.on .ms-run-radio::after {
-  content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--app-accent);
+  margin: 0; padding: 6px 6px 2px;
 }
 .ms-dropdown .ant-select-item-group {
   font-size: 11px !important;
@@ -665,6 +638,7 @@ watch([() => props.modelValue, () => groups.value, inheritText,
 @media (max-width: 768px) {
   /* 72vw 在 375px 屏上只有 270px，供应商分组标题与模型名会被截断 —— 窄屏放开到接近全屏 */
   .ms-dropdown { max-width: calc(100vw - 16px) !important; }
+  .ms-dropdown .ms-run-panel.has-settings { min-width: 0; }
   /* 触控热区：30px 的行在手指上偏小 */
   .ms-dropdown .ant-select-item-option { min-height: 40px !important; line-height: 24px !important; }
 }

@@ -570,32 +570,45 @@
           <ModelSelect v-model="store.currentOverrideModel" type="chat" pill
           :issue="store.effectiveModelIssue"
           :placeholder="store.effectiveModelLabel || '选择模型'"
-          :display-:ref="el => setRef('effectiveModel', el)"
+          :display-ref="store.effectiveModel"
           :badge="store.pillLevelBadge" :badge-title="store.pillLevelTitle"
           :search="false"
           :compact="store.isNarrow"
           :width="190"
-          :run-settings="!store.isCoarse">
-            <!-- 运行设置尾栏：与模型列表同一张下拉。设计稿要的就是「模型 + 思考 + 上下文 + 检索」一次改完，
-                 不再另开一层悬浮面板 -->
+          :run-settings="!store.isCoarse"
+          @manage-models="manageModels">
+            <!-- 运行设置尾栏：与模型/供应商双列面板同一张下拉，思考强度用滑杆（对齐 ZCode 模型选择器），
+                 上下文窗口与本轮占用收成一行弱文本 -->
             <template #runSettings>
               <div class="rs-panel" @mousedown.stop @click.stop>
-                <div class="rs-sec">
-                  <div class="rs-label">思考强度<span class="rs-hint">{{ store.runSettingsHint }}</span></div>
-                  <div class="rs-seg">
-                    <button v-for="opt in store.runSettingsLevels" :key="opt.value" type="button" class="rs-chip"
-                            :class="{ on: opt.value === store.runSettingsLevel }"
-                            :disabled="store.runSettingsCaps.locked || store.loading"
-                            :title="opt.label" @click="store.setThinkLevel(opt.value, store.runSettingsModel)">
+                <div class="rs-head">
+                  <span class="rs-label">思考强度</span>
+                  <span class="rs-cur">{{ store.chipLabelOf(store.runSettingsLevel) }}</span>
+                  <button type="button" class="rs-fold" :class="{ open: !thinkCollapsed }"
+                          :title="thinkCollapsed ? '展开思考强度' : '收起思考强度'"
+                          :aria-expanded="!thinkCollapsed ? 'true' : 'false'" aria-label="思考强度"
+                          @click="thinkCollapsed = !thinkCollapsed">
+                    <DownOutlined />
+                  </button>
+                </div>
+                <div v-if="!thinkCollapsed" class="rs-slider-wrap">
+                  <input class="rs-range" type="range" min="0" :max="Math.max(0, thinkLevelCount - 1)" step="1"
+                         :value="thinkIndex" :disabled="thinkDisabled"
+                         :style="{ '--rs-pct': thinkPct + '%' }"
+                         :title="store.runSettingsHint"
+                         :aria-label="'思考强度：' + store.chipLabelOf(store.runSettingsLevel)"
+                         @input="onThinkSlide">
+                  <div class="rs-ticks">
+                    <button v-for="opt in store.runSettingsLevels" :key="opt.value" type="button"
+                            class="rs-tick" :class="{ on: opt.value === store.runSettingsLevel }"
+                            :disabled="thinkDisabled" @click="pickThinkLevel(opt.value)">
                       {{ store.chipLabelOf(opt.value) }}
                     </button>
                   </div>
                 </div>
-                <div v-if="store.runSettingsWindow" class="rs-row">
-                  <span class="rs-k">上下文窗口</span><span class="rs-v">{{ store.runSettingsWindow }}</span>
-                </div>
-                <div v-if="store.runSettingsUsage" class="rs-row">
-                  <span class="rs-k">本轮占用</span><span class="rs-v">{{ store.runSettingsUsage }}</span>
+                <div v-if="!thinkCollapsed && (store.runSettingsWindow || store.runSettingsUsage)" class="rs-meta">
+                  <span v-if="store.runSettingsWindow">上下文 {{ store.runSettingsWindow }}</span>
+                  <span v-if="store.runSettingsUsage">本轮占用 {{ store.runSettingsUsage }}</span>
                 </div>
               </div>
             </template>
@@ -624,11 +637,37 @@ import ChatInput from '../../chat/ChatInput.vue'
 import ModelSelect from '../../components/ModelSelect.vue'
 import PendingAtts from '../../chat/PendingAtts.vue'
 import { AimOutlined, CaretRightOutlined, CheckOutlined, ClockCircleOutlined, CloseOutlined, DatabaseOutlined, DeleteOutlined, DownOutlined, EditOutlined, ExclamationCircleOutlined, FileTextOutlined, InfoCircleOutlined, LeftOutlined, LoadingOutlined, OrderedListOutlined, RobotOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
-import { inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）
 const store = inject('chatCtx')
 const set = (k, v) => { store[k] = v }
 const setRef = (k, el) => { store[k] = el }
+
+// 思考强度滑杆：档位数即步数（通常 2~7 档），当前档位在 options 里的下标就是滑块位置
+const thinkCollapsed = ref(false)
+const thinkLevelCount = computed(() => (store.runSettingsLevels || []).length)
+const thinkIndex = computed(() => {
+  const opts = store.runSettingsLevels || []
+  const i = opts.findIndex(o => o.value === store.runSettingsLevel)
+  return i < 0 ? 0 : i
+})
+const thinkDisabled = computed(() => store.runSettingsCaps.locked || store.loading || thinkLevelCount.value <= 1)
+const thinkPct = computed(() => thinkLevelCount.value > 1
+  ? (thinkIndex.value / (thinkLevelCount.value - 1)) * 100
+  : 0)
+function onThinkSlide (e) {
+  const opts = store.runSettingsLevels || []
+  const opt = opts[Number(e.target.value)]
+  if (!opt || opt.value === store.runSettingsLevel) return
+  store.setThinkLevel(opt.value, store.runSettingsModel)
+}
+function pickThinkLevel (v) {
+  if (thinkDisabled.value || v === store.runSettingsLevel) return
+  store.setThinkLevel(v, store.runSettingsModel)
+}
+function manageModels () {
+  if (store.router && store.router.push) store.router.push({ path: '/agents', query: { tab: 'providers' } })
+}
 </script>
 
 <style scoped src="./ChatComposerArea.css"></style>
