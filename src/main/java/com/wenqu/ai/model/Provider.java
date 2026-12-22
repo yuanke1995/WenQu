@@ -88,7 +88,7 @@ public class Provider {
     private Integer lastVerifyMs;
 
     /**
-     * 核验结果：ok=可达 unreachable=网络不通 rejected=网关拒绝（鉴权/路径）expired=额度不足；
+     * 核验结果：ok=可达 unreachable=网络不通 rejected=网关拒绝（鉴权/路径）expired=额度不足 unsupported=网关不提供 /v1/models；
      * NULL=从未核验。与 {@code quotaStatus} 独立——后者纯被动，这里主动体检的结论。
      */
     private String verifyStatus;

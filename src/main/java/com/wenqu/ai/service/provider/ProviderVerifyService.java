@@ -41,9 +41,10 @@ import lombok.extern.slf4j.Slf4j;
  * 反过来，核验检出额度问题时照样走 {@link ModelQuotaService#markExhausted}
  * 登记并通知归属人——这正是「预警前置」：不用等问答打脸。
  *
- * <b>② 只用 /models，不做付费探测。</b>网关不实现 /models 时如实记
- * {@code rejected}（附原因），不退回「发一次最小补全」——核验会高频跑，
- * 让体检本身烧钱是本末倒置。个别模型级验证仍在「管理模型」里手动点。
+ * <b>② 只用 /models，不做付费探测。</b>网关不实现 /models（HTTP 404，常见于自部署网关）
+ * 时记 {@code unsupported}（中性态：网关可达但无法自动核验），不当作拒绝，也不退回
+ * 「发一次最小补全」——核验会高频跑，让体检本身烧钱是本末倒置。个别模型级验证仍在
+ * 「管理模型」里手动点。
  *
  * <b>③ 并发去重。</b>同一供应商的核验在途时，后来者直接跳过（不排队重复打）；
  * 批量核验并行执行（4 线程），单次调用 2s 连接 / 5s 读超时封顶。
@@ -58,10 +59,12 @@ public class ProviderVerifyService {
     public static final String OK = "ok";
     /** 核验结果：网络不通（DNS/连接拒绝/超时） */
     public static final String UNREACHABLE = "unreachable";
-    /** 核验结果：网关有响应但拒绝（鉴权失败/路径不存在/5xx） */
+    /** 核验结果：网关有响应但拒绝（鉴权失败/其他 4xx/5xx） */
     public static final String REJECTED = "rejected";
     /** 核验结果：额度不足（402 或网关报欠费） */
     public static final String EXPIRED = "expired";
+    /** 核验结果：网关可达但不提供 /v1/models（HTTP 404），无法自动核验 */
+    public static final String UNSUPPORTED = "unsupported";
 
     /** 页面打开时视为「够新」的窗口：距上次核验不足该时长的供应商不再重复探测 */
     private static final int FRESH_MINUTES = 10;
@@ -206,8 +209,10 @@ public class ProviderVerifyService {
                     status = REJECTED;
                     message = "API Key 可能已失效或被吊销（HTTP " + code + "）";
                 } else if (code == 404) {
-                    status = REJECTED;
-                    message = "网关未提供 /v1/models（HTTP 404）：可达性未知，模型级验证请在「管理模型」内点测试";
+                    // 自部署网关常不实现 /v1/models：HTTP 已响应说明网络可达，只是无法自动核验，
+                    // 不记 rejected（那会把可用网关标成红色故障）；模型级验证引导到「管理模型」内点测试。
+                    status = UNSUPPORTED;
+                    message = "网关未提供 /v1/models（HTTP 404），无法自动核验；请在「管理模型」内点测试验证";
                 } else {
                     status = REJECTED;
                     message = "网关返回 HTTP " + code + "：" + cut(body);

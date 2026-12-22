@@ -14,7 +14,7 @@ public record ProviderVerifyVo(
         String providerId,
         @Schema(description = "供应商名称")
         String name,
-        @Schema(description = "核验结果：ok=可达 unreachable=网络不通 rejected=网关拒绝 expired=额度不足")
+        @Schema(description = "核验结果：ok=可达 unreachable=网络不通 rejected=网关拒绝 expired=额度不足 unsupported=网关不提供 /v1/models")
         String verifyStatus,
         @Schema(description = "核验往返耗时（毫秒；跳过分支不返回）")
         Integer lastVerifyMs,

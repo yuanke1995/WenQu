@@ -11,7 +11,8 @@ import { ref, computed } from 'vue'
  * 单一判定函数：卡片状态点、表格状态列、矩阵行、分段筛选都读它，避免四处口径漂移。
  * 优先级：停用 > 额度 > 核验——额度不足是被动撞错定性的「模型用不了」，
  * 一次免费的 /models 可达核验不能把它抹掉（后端同取舍，见 ProviderVerifyService）。
- * cls 三分：bad=红（异常）、ok=绿、idle=灰（停用/未核验），筛选按 cls 归类。
+ * cls 三分：bad=红（异常）、ok=绿、idle=灰（停用/未核验/网关不提供 /models 无法核验），筛选按 cls 归类。
+ * unsupported 是中性的「无法核验」而非故障：自部署网关常不实现 /v1/models，404 只说明探测接口缺失。
  */
 export function health(p) {
   if (!p.enabled) return { key: 'idle', cls: 'idle', label: '已停用', tip: '已停用：它的模型不再可选' }
@@ -19,9 +20,28 @@ export function health(p) {
   const s = p.verifyStatus
   if (s === 'expired') return { key: 'expired', cls: 'bad', label: '额度不足', tip: p.verifyMessage || '核验检出额度耗尽' }
   if (s === 'unreachable') return { key: 'unreachable', cls: 'bad', label: '不可达', tip: p.verifyMessage || '无法连接网关' }
+  if (s === 'unsupported') return { key: 'unsupported', cls: 'idle', label: '无法核验', tip: p.verifyMessage || '网关未提供 /v1/models，无法自动核验' }
   if (s === 'rejected') return { key: 'rejected', cls: 'bad', label: '网关拒绝', tip: p.verifyMessage || 'API Key 可能已失效或被吊销' }
   if (s === 'ok') return { key: 'ok', cls: 'ok', label: '可达', tip: `上次核验 ${p.lastVerifyMs ?? '—'}ms` }
   return { key: 'never', cls: 'idle', label: '未核验', tip: '打开页面时会自动核验陈旧项；也可在卡片「⋯」里立即核验' }
+}
+
+/** 批量核验里要报「异常」的状态：unsupported 只是网关不提供 /v1/models，算中性不算故障 */
+const needsAttention = (s) => Boolean(s) && s !== 'ok' && s !== 'unsupported'
+
+/** 批量核验结果分档：全部可达 / 仅无法核验 / 含异常，避免两个入口各写一套口径 */
+function verifyOutcome(rows) {
+  const bad = rows.filter((x) => needsAttention(x.verifyStatus))
+  const unsupported = rows.filter((x) => x.verifyStatus === 'unsupported')
+  const names = (arr) => arr.map((b) => b.name).join('、')
+  if (!bad.length && !unsupported.length) return { allOk: true }
+  if (!bad.length) {
+    return { allOk: false, bad, unsupported,
+      info: `已核验 ${rows.length} 家：${unsupported.length} 家无法核验（${names(unsupported)}）` }
+  }
+  return { allOk: false, bad, unsupported,
+    warn: `已核验 ${rows.length} 家：${bad.length} 家异常（${names(bad)}）`
+      + (unsupported.length ? `，${unsupported.length} 家无法核验` : '') }
 }
 
 /** 相对时间：核验时间要一眼读出「新不新」，超过 7 天回落成日期 */
@@ -139,6 +159,7 @@ export function useProviderList({ api, message, Modal, list, selected, batchBusy
       }
       const h = health(p)
       if (h.cls === 'ok') message.success(`「${p.name}」可达（${p.lastVerifyMs ?? '—'}ms）`)
+      else if (h.key === 'unsupported') message.info(`「${p.name}」无法核验：${h.tip}`)
       else message.warning(`「${p.name}」${h.label}：${h.tip}`)
     } catch (e) {
       message.error(`核验失败：${e?.message || '请稍后重试'}`)
@@ -156,9 +177,10 @@ export function useProviderList({ api, message, Modal, list, selected, batchBusy
       const r = await api.verifyProvidersBatch(targets.map((p) => p.id))
       const rows = (r && r.data) || []
       await reload()
-      const bad = rows.filter((x) => x.verifyStatus && x.verifyStatus !== 'ok')
-      if (!bad.length) message.success(`已核验 ${rows.length} 家，全部可达`)
-      else message.warning(`已核验 ${rows.length} 家：${bad.length} 家异常（${bad.map((b) => b.name).join('、')}）`)
+      const o = verifyOutcome(rows)
+      if (o.allOk) message.success(`已核验 ${rows.length} 家，全部可达`)
+      else if (o.info) message.info(o.info)
+      else message.warning(o.warn)
     } catch (e) {
       message.error(`核验失败：${e?.message || '请稍后重试'}`)
     } finally {
@@ -174,11 +196,13 @@ export function useProviderList({ api, message, Modal, list, selected, batchBusy
       const r = await api.verifyProvidersBatch([...selected.value])
       const rows = (r && r.data) || []
       await reload()
-      const bad = rows.filter((x) => x.verifyStatus && x.verifyStatus !== 'ok')
-      if (!bad.length) message.success(`已核验 ${rows.length} 家，全部可达`)
+      const o = verifyOutcome(rows)
+      if (o.allOk) message.success(`已核验 ${rows.length} 家，全部可达`)
+      else if (o.info) message.info(o.info)
       else Modal.warning({
-        title: `核验完成：${rows.length} 家中 ${bad.length} 家异常`,
-        content: bad.map((b) => `「${b.name}」：${b.verifyMessage || b.verifyStatus}`).join('；'),
+        title: `核验完成：${rows.length} 家中 ${o.bad.length} 家异常`,
+        content: o.bad.map((b) => `「${b.name}」：${b.verifyMessage || b.verifyStatus}`).join('；')
+          + (o.unsupported.length ? `；另有 ${o.unsupported.length} 家无法核验（${o.unsupported.map((b) => b.name).join('、')}）` : ''),
         okText: '知道了'
       })
     } catch (e) {

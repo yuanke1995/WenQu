@@ -82,7 +82,8 @@ public class ProviderController {
     }
 
     @Operation(summary = "主动核验单个供应商", description = "GET {baseUrl}/v1/models 免费探测并写回核验结果"
-            + "（verify_status/last_verify_ms/last_verified_at）。检出额度问题时同步登记并通知归属人；"
+            + "（verify_status/last_verify_ms/last_verified_at；网关不提供 /v1/models 返回 404 记 unsupported，不记拒绝）。"
+            + "检出额度问题时同步登记并通知归属人；"
             + "核验成功不清额度标记（/models 不花 token，不能当作已充值的证据）。返回 {verifyStatus,lastVerifyMs,verifyMessage}")
     @Permission("provider:write")
     @PostMapping("/{id}/verify")
