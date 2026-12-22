@@ -1,6 +1,5 @@
 /* 从 ChatPage.css 按 class 提取（父页仍保留同一份，重叠不丢样式） */
 .qa-item.on .qa-tick { background: var(--app-text3); }
-.head-status.on { background: var(--app-panel-2); color: var(--app-text); }
 .head-actions .app-icon-btn { font-size: 15px; }
 .head-actions .app-icon-btn.share-on { color: var(--app-warn); }
 .tl-caret { flex: none; font-size: 10px; color: var(--app-text3); transition: transform .15s; line-height: 1; }

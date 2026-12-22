@@ -66,24 +66,7 @@
 .head-ws-archived .head-ws-name { text-decoration: line-through; }
 .head-tip { font-size: 11px; color: var(--app-text3); cursor: pointer; user-select: none; }
 .head-tip:hover { color: var(--app-accent); }
-/* 顶栏状态胶囊：把「本轮跑成什么样」从右栏搬到一直看得见的地方。
-   失败变红、跑动蓝点脉冲、展开状态栏时加深；点它开合右栏 */
-.head-status {
-  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; flex: none;
-  border: 1px solid var(--app-border); border-radius: 999px; background: transparent;
-  color: var(--app-text2); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer;
-  transition: background .15s, border-color .15s, color .15s;
-}
-.head-status:hover { background: var(--app-panel-2); color: var(--app-text); }
-.head-status.on { background: var(--app-panel-2); color: var(--app-text); }
-.head-status.bad { color: var(--app-danger); border-color: var(--app-danger-border); background: var(--app-danger-weak); }
-.head-status.bad:hover { background: var(--app-danger-weak); border-color: var(--app-danger); }
-.hs-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--app-text3); flex: none; }
-.head-status.run .hs-dot { background: var(--app-accent); animation: hs-pulse 1.2s ease-in-out infinite; }
-/* 失败优先于「跑动」：同一时刻既在跑又有失败步时，红点必须压过蓝点 */
-.head-status.bad .hs-dot { background: var(--app-danger); animation: none; }
-@keyframes hs-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .head-status.run .hs-dot { animation: none; } }
+/* 顶栏面板入口样式在 chatpage/ChatHeaderBar.css（组件内 scoped），此处不再保留副本 */
 /* 会话内查找条：标题栏与消息流之间的一条，随查找开关出现/消失 */
 .chat-search {
   display: flex; align-items: center; gap: 6px; flex: none;

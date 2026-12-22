@@ -52,14 +52,16 @@
                派遣一跑就是两三分钟，而正文在这期间一直在往下长——跟在正文里的东西要滚到
                最新那一段才看得见，等它跑完才出现的东西等于没给。 -->
           <SubagentPill :msg="store.processMsg" :session-id="store.currentSessionId || ''" @focus="store.focusSpawn" />
-          <!-- 过程账本入口收成图标：过程本身已经挂到回答头上，顶栏只留「事后回看」这条路 -->
-          <button class="app-icon-btn" title="看这个会话是怎么跑出来的：工具步与耗时、三张卡、产物、停止与失败"
-                  @click="store.openEvents()"><history-outlined /></button>
-          <!-- 状态胶囊：把「本轮跑成什么样」放回顶栏；失败时变红，点它开合右栏 -->
-          <button class="head-status" :class="store.headStatusClass" :title="store.headStatusTitle"
-                  @click="store.headStatusClick">
-            <span class="hs-dot" aria-hidden="true"></span>
-            <span>{{ store.headStatusText }}</span>
+          <!-- 过程账本入口收进右栏「过程」卡（查看全部步骤），顶栏不再单挂时钟图标 -->
+          <!-- 面板入口：与左侧动作同一套无框图标（窄屏也是 info-circle）；
+               常态只有图标，执行中/失败时在图标左侧露出文字并挂状态点，点它开合右栏 -->
+          <button class="head-panel" :class="store.headStatusClass" :title="store.headStatusTitle"
+                  :aria-label="store.headStatusTitle" @click="store.headStatusClick">
+            <span v-if="store.headStatusText" class="hp-text">{{ store.headStatusText }}</span>
+            <span class="hp-ic">
+              <info-circle-outlined />
+              <i v-if="store.headStatusClass.run || store.headStatusClass.bad" class="hp-dot" aria-hidden="true"></i>
+            </span>
           </button>
         </div>
       </div>
@@ -178,7 +180,7 @@ import SessionEventsPanel from '../../components/SessionEventsPanel.vue'
 import SkillContentModal from '../../components/SkillContentModal.vue'
 import SubagentPill from '../../components/SubagentPill.vue'
 import TeamPill from '../../components/TeamPill.vue'
-import { CloseOutlined, DownOutlined, FolderOpenOutlined, HistoryOutlined, SearchOutlined, ShareAltOutlined, UpOutlined } from '@ant-design/icons-vue'
+import { CloseOutlined, DownOutlined, FolderOpenOutlined, InfoCircleOutlined, SearchOutlined, ShareAltOutlined, UpOutlined } from '@ant-design/icons-vue'
 import { inject } from 'vue'
 import MobileChatHead from '../../h5/MobileChatHead.vue'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）

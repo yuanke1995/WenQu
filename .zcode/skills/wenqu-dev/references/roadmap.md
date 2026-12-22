@@ -260,6 +260,8 @@
 
 ### 其他已完成流
 
+- **聊天顶栏状态入口收成图标（A+B）**（2026-12-22）：用户反馈顶栏「● 状态」药丸与左侧三颗无框图标形态不一致、时钟与状态语义重叠。方案 A 把面板入口改为与左侧同质的无框 `info-circle` 图标（与窄屏移动壳一致）：常态纯图标，仅执行中/失败时在图标左侧露出文字（「正在执行」/「N 步失败」）并挂右上状态点；右栏展开用 `--app-accent-weak` 弱底；gap 2→4。方案 B 删除主顶栏时钟按钮，事件账本保留右栏「过程」卡的「查看全部步骤」入口。`useHeadStatus.headStatusText` 常态返回空串；清理 `ChatPage.css` / `ChatComposerArea.css` 里残留的 `.head-status` 副本。效果图 `design/mockups/聊天顶栏状态入口/`。验证：lint/typecheck/746 测/vite build/e2e 24 全绿。
+
 - **知识库导入通用化**（2026-12-06，46edebc2）：原「导入文档包」只认问渠自己导出的 zip（必须带 `manifest.json`），换个来源就用不上——用户指出「文档包是问渠自己的概念，不通用」。拍板走「任意 zip + 多选散文件」：新增 `KbArchiveExpander` 负责摊平（散文件原样、压缩包解包展平子目录、`__MACOSX`/`.DS_Store`/`._*` 静默丢弃、压缩包内嵌套 zip 不展开、不支持的扩展名作为「跳过 + 原因」返回而不是静默少几篇、单次 500 篇/单篇 200MB/解压总量 400MB 三道限额），格式准入直接问 `DocumentParser.supports`（解析器增删自动跟随，不另存白名单）；`KbTransferService` 改为 `importFiles/previewFiles`，问渠导出包走原 manifest 路径（额外还原标签/描述/url 源），其余走通用展开，冲突策略（replace/skip/keepBoth）收编一处。端点 `POST /kb/{id}/import`、`/import/preview` 改收 `MultipartFile[]`。前端弹窗/新建向导改多选 + 拖入即列文件清单 + 跳过项显示原因，文案统一「导入资料」；**顺带修真 bug**：多选时 before-upload 逐个触发多个预览请求并发，先发后到的响应把清单覆盖成旧快照（只显示 1 篇），加请求序号只认最后一次。应用内手册 05 同步。验证：`KbArchiveExpanderTest` 9 测绿、`mvn verify` 533 测全绿、前端 681 测 + typecheck + e2e 3/3；隔离库 8090+5802 真机走通散文件/混合 zip/导出包回灌/三种冲突策略/向导第三步。Dify 格式兼容未做（其自身不支持 zip 导入、无公开稳定契约，逆向易漂）。
 
 - **子智能体运行视角**（2026-11-07，41142f14）：实时直播+事后回放落地——收集通道转发白名单加宽（retrieved/artifact/warn/ask_user）、分支收束统一写一条 `type=subagent` 账本事件（挂父会话+父轮，关键帧 ≤240×2000 字，`appendLarge` 200k 上限、payload 列升 MEDIUMTEXT 已 ALTER）、前端 `SubAgentRunFrames.vue` 共用渲染（派遣卡「完整过程」抽屉直播吃 `_frames`/终态账本懒取 + 事件面板 subagent 聚合块）。四轮真机 E2E 全过（直播帧/刷新回放/账本聚合/老消息优雅空态）；**顺带修复**：DSH 平铺行路径原本不挂 SubAgentChatCard，subChat（问它/它的回答）在新口径下不可见——已在平铺行详情挂载，两条路径同构。遗留债：BranchMode(digest/full) 在框架通路未按档分流。
