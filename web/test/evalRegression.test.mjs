@@ -59,10 +59,10 @@ test('前后端回流端点与页面接线完整', () => {
   assert.match(catalogFacade, /regressionService\.preview/)
   assert.match(catalogFacade, /regressionService\.create/)
 
-  const catalog = readRepo('src/main/java/com/wenqu/ai/service/RetrievalEvalCatalogService.java')
+  const catalog = readRepo('src/main/java/com/wenqu/ai/service/eval/RetrievalEvalCatalogService.java')
   assert.match(catalog, /REGRESSION_TAG/)
   assert.match(catalog, /appendRegressionCase/)
 
-  const runService = readRepo('src/main/java/com/wenqu/ai/service/RetrievalEvalRunService.java')
+  const runService = readRepo('src/main/java/com/wenqu/ai/service/eval/RetrievalEvalRunService.java')
   assert.match(runService, /case "regression"/)
 })

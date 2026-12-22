@@ -67,7 +67,7 @@ test('后端生成：关掉即不注入推荐提示词、并进实例指纹、�
   const binding = read('../src/main/java/com/wenqu/ai/agentx/AgentxAgentBinding.java')
   const persister = read('../src/main/java/com/wenqu/ai/agentx/AgentxTurnPersister.java')
   // 提示词按用户开关决定挂不挂 RelatedPrompt
-  assert.match(prompt, /relatedSuggestions\s*\?\s*com\.wenqu\.ai\.agent\.chat\.RelatedPrompt\.line\(\)/)
+  assert.match(prompt, /relatedSuggestions(?:\(\))?\s*\?\s*com\.wenqu\.ai\.agent\.chat\.RelatedPrompt\.line\(\)/)
   // 开关并进常驻实例指纹：拨动后下一轮重建才生效
   assert.match(binding, /key = key \+ "\|rel=" \+ relatedSuggestionsEnabled\(cmd\.getUserId\(\)\)/)
   // 关掉时不把 related 写进消息（即使模型偶发吐了也不会存）
