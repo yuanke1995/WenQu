@@ -1,8 +1,8 @@
 package com.wenqu.ai.dto;
 
+import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import java.util.List;
 
 /** 批量操作成员请求。 */
 @Data

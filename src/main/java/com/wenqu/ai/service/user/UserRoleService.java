@@ -1,19 +1,18 @@
 package com.wenqu.ai.service.user;
 
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.mapper.UserRoleMapper;
-import com.wenqu.ai.model.UserRole;
-import jakarta.annotation.PostConstruct;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import jakarta.annotation.PostConstruct;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.mapper.UserRoleMapper;
+import com.wenqu.ai.model.UserRole;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.service.session.ReplicaCoordination;

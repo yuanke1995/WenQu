@@ -1,5 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.context.RetrievalScopeService;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
@@ -10,14 +17,6 @@ import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Supplier;
 
 /**
  * 本轮落点与快照装配：TurnHooks、Turn、记忆历史懒加载与 @ 知识库提及解析。

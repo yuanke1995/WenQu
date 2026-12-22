@@ -1,5 +1,14 @@
 package com.wenqu.ai.parser;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
@@ -9,18 +18,8 @@ import com.wenqu.ai.parser.ocr.OcrEngine;
 import com.wenqu.ai.parser.ocr.PageMarkdown;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.agents.VisionService;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.text.PDFTextStripper;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import com.wenqu.ai.parser.ocr.OcrEngineGate;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * PDF 解析器（PDFBox 文本抽取 + 可插拔深度解析引擎）

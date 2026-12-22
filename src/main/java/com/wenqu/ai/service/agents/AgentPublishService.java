@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.AgentPublishRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.AgentShare;
@@ -8,11 +12,6 @@ import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.agent.AgentPublishVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 智能体公开分享：查询发布配置、发布/更新（能力位归一、游客 MCP 名单归属校验、模型可用性校验）、撤销。

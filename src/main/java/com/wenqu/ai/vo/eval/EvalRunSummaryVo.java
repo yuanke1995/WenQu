@@ -1,9 +1,9 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 运行摘要（历史行 / 对比两端 / 总览最近一次共用）。 */
 @Schema(description = "运行摘要（历史行 / 对比两端 / 总览最近一次共用）")

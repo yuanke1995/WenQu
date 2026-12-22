@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 一次收尾的共享状态（从 AgentxTurnFinisher 的内部类抽出）。

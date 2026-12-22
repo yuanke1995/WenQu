@@ -1,12 +1,11 @@
 package com.wenqu.ai.vo.eval;
 
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.service.eval.RetrievalEvalGroupExecutor;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.List;
-import java.util.Map;
 
 /** 检索评估汇总收口的输入参数包：运行标识、起止/进度、分组结果与用例索引。 */
 @Schema(description = "检索评估运行收口参数包（内部参数包）")

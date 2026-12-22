@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.joinapi;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.JoinAcceptRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ops.RateLimitService;
@@ -7,9 +9,7 @@ import com.wenqu.ai.service.tenant.TenantInviteService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.vo.auth.LoginVo;
 import com.wenqu.ai.vo.join.JoinPreviewVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 
 /** 租户邀请预览与自助注册编排（IP 限流）。 */

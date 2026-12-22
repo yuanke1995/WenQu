@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentShareMapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -14,12 +17,8 @@ import com.wenqu.ai.model.Config;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.UserConfig;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 模型引用的各类数据源扫描（每个引用源一段查询 + 槽位解析）。

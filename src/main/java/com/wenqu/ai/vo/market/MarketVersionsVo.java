@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.market;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 版本历史 + 装后新增说明。 */
 @Schema(description = "市场条目的版本历史")

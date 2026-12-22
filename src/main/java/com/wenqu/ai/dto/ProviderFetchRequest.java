@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Data;
 
 /** 远程拉取模型列表请求。 */

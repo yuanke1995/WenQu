@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.retrieval;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.ai.document.Document;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.document.DocumentMetaCache;
-import org.springframework.ai.document.Document;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 检索调试响应条目组装：关键词命中、向量命中、合并/重排/最终上下文统一的 hitMap 与摘要截断。

@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agentx.WenquAgentxTools;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
@@ -14,13 +18,8 @@ import com.wenqu.ai.vo.kb.KbOverviewVo;
 import com.wenqu.ai.vo.kb.KbProbeVo;
 import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.vo.kb.KbUnmatchedVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import com.wenqu.ai.service.org.RoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 知识库洞察：概览聚合、30 天趋势、未命中问题、绑定智能体、试检索、引用反馈与归档。

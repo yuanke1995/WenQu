@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.util.List;
-import java.util.function.Function;
 
 /**
  * FrameworkSessions 公共 API 第二层：打开实例、待办登记与答复。

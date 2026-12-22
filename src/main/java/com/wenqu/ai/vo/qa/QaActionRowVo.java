@@ -1,10 +1,9 @@
 package com.wenqu.ai.vo.qa;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 待办队列的一行（差评 / 知识缺口 / 待标注三源合一）。

@@ -1,5 +1,10 @@
 package com.wenqu.ai.startup;
 
+import java.util.List;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentBindingMapper;
 import com.wenqu.ai.mapper.AgentMapper;
@@ -9,12 +14,6 @@ import com.wenqu.ai.service.agents.AgentBindingCodec;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 能力绑定表的补充回填（幂等兜底）：把 {@code c_ai_agent} 现有能力列搬进 {@code c_ai_agent_binding}。

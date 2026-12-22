@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.auth;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,19 +15,11 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.GroupRoleMapping;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.config.ConfigCryptoService;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * SCIM 2.0 入站（RFC 7644）：Entra/Okta 等 IdP 把用户与组**推**进来，本系统是被管侧。

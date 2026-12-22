@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.config;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 配置三处登记的对账结果（schema 定义 / defaults 出厂值 / 库里那行）。 */
 @Schema(description = "配置对账结果（schema / defaults / 库行 三处比对）")

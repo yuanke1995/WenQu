@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -18,14 +25,6 @@ import com.wenqu.ai.vo.agenteval.AgentEvalGenerateVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteDetailVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 智能体评测的套件与用例维护：CRUD、批量增删改、会话采样入口与期望引用标题对照。

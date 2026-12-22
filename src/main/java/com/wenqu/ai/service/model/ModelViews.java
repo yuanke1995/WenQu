@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.model;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
 import com.wenqu.ai.vo.provider.ProviderGroupVo;
@@ -7,13 +13,6 @@ import com.wenqu.ai.vo.provider.ProviderModelBriefVo;
 import com.wenqu.ai.vo.provider.ProviderModelOptionVo;
 import com.wenqu.ai.vo.provider.ProviderRowVo;
 import com.wenqu.ai.vo.provider.ProviderUsageVo;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * 供应商/模型的前端行视图（从 {@link ModelRegistryService} 抽出的纯拼装）。

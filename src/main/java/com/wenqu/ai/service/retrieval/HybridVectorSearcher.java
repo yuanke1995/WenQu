@@ -1,15 +1,5 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.util.RedisUtil;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -18,9 +8,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
 import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
 import com.wenqu.ai.service.document.DocumentService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 混合检索的向量召回协作者：可见库收窄 → 文档级过滤下推 → 逐库 KNN（可补采一次）→ 合并排序。

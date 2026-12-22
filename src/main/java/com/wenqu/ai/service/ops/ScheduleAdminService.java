@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.ops;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wenqu.ai.mapper.ScheduleRunLogMapper;
@@ -8,10 +11,6 @@ import com.wenqu.ai.vo.schedule.ScheduleRunLogVo;
 import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
 import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 定时任务执行日志查询（设置页「定时任务」面板）。

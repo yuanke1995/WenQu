@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.shareapi;
 
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatRequest;
@@ -13,13 +18,7 @@ import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.ShareBudgetService;
 import com.wenqu.ai.service.user.UserRoleService;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
-import java.util.Map;
 
 /** 游客免登录流式对话：限流、发布者模型复核、预算/多模态校验、临时会话与 guestMode 问答。 */
 @Service

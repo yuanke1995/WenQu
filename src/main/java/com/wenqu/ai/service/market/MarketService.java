@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.market;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.vo.market.MarketCountsVo;
 import com.wenqu.ai.vo.market.MarketDetailVo;
@@ -9,13 +15,6 @@ import com.wenqu.ai.vo.market.MarketItemVo;
 import com.wenqu.ai.vo.market.MarketStatsVo;
 import com.wenqu.ai.vo.market.MarketUpdatesVo;
 import com.wenqu.ai.vo.market.MarketVersionsVo;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 市场：上架 → 发现 → 一键安装。物品类型（{@code item_type}）：

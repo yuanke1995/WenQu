@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.notify;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 通知偏好（免打扰类型 + 邮件类型 + 邮件通道状态）。 */
 @Schema(description = "通知偏好")

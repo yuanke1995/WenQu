@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.workflow;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.config.ConfigDefaults;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 工作流异步运行的派发池（从 {@link WorkflowService} 抽出）。

@@ -1,18 +1,16 @@
 package com.wenqu.ai.service.project;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectItem;
 import com.wenqu.ai.model.ProjectRoot;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import com.wenqu.ai.vo.project.ProjectItemVo;
 import com.wenqu.ai.vo.project.ProjectRootVo;
 import com.wenqu.ai.vo.project.ProjectRowVo;
-
-import java.util.ArrayList;
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工作区响应装配：Project 行 → 前端 DTO Map（含执行器在线、根目录列表），事项行 → 事项 Map。

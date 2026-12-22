@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.agents;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.JSONWriter;
@@ -16,14 +23,6 @@ import com.wenqu.ai.vo.agent.AgentVersionVo;
 import com.wenqu.ai.vo.agent.AgentVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 智能体配置版本管理（从 {@link AgentService} 抽出）：每次保存落一版快照，可看字段级 diff、可回滚。

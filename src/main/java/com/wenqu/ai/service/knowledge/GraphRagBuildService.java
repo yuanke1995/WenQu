@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.wenqu.ai.common.BizException;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -19,13 +25,6 @@ import com.wenqu.ai.vo.graph.GraphClearVo;
 import com.wenqu.ai.vo.graph.GraphRebuildTypesVo;
 import com.wenqu.ai.vo.graph.GraphStatusVo;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * GraphRAG 构建/状态/清理协作者：解析完成异步抽取、手动存量构建与进度、补全类型重建、清图与删除钩子。

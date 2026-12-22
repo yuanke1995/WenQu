@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.market;
 
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.MarketInstallLogMapper;
 import com.wenqu.ai.mapper.MarketInstallMapper;
@@ -8,9 +10,6 @@ import com.wenqu.ai.mapper.MarketVersionMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.skill.UserSkillStore;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.mcp.McpClientService;
@@ -18,6 +17,7 @@ import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.service.user.UserRoleService;
 import com.wenqu.ai.service.workflow.WorkflowService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 市场服务的依赖聚合：17 个既有协作者集中由本组件承载，再分批装配给市场的读写/安装/统计等子协作者。

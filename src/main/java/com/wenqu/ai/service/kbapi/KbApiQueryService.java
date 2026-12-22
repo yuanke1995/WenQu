@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.kbapi;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.KbRetrievalRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -11,12 +16,6 @@ import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 知识库对外 API 只读：混合检索直通、知识库列表/详情、库内文档列表（含解析进度）。

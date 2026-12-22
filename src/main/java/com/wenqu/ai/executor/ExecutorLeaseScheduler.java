@@ -1,12 +1,11 @@
 package com.wenqu.ai.executor;
 
-import com.wenqu.ai.util.RedisUtil;
-import lombok.extern.slf4j.Slf4j;
-
 import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.util.RedisUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 执行器副本的生命周期定时任务：副本租约续期、结果回投泵、投递租约扫描。

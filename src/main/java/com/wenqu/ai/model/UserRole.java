@@ -1,9 +1,8 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * 用户-角色多对多（取代 {@code c_ai_user.role} 单值列）：一个用户可持多个角色，

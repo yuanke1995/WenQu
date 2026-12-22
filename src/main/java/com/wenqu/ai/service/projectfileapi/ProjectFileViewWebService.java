@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.projectfileapi;
 
-import com.wenqu.ai.service.retrieval.ImageUrlSigner;
-import com.wenqu.ai.service.project.ProjectFileService;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.service.project.ProjectFileService;
+import lombok.RequiredArgsConstructor;
 
 /** 工作区文件签名地址校验与预览响应组装。 */
 @Service

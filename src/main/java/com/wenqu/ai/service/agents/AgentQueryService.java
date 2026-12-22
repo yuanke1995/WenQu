@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentShare;
@@ -12,11 +16,6 @@ import com.wenqu.ai.vo.agent.AgentSubAgentVo;
 import com.wenqu.ai.vo.agent.AgentToolCatalogVo;
 import com.wenqu.ai.vo.agent.AgentVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 智能体只读查询：列表（可管理/已发布/停用可见性）、可用/可咨询/可委派清单、

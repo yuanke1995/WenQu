@@ -1,13 +1,12 @@
 package com.wenqu.ai.agent.tool;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 工具调用管线：把模型侧的一次工具调用过一遍「守卫链 → 上下文注入 → 执行 → 观测 → 结果加工」。

@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 用例写入结果：新增/更新/删除/导入/差评回流共用（按分支省略无关键）。 */
 @JsonInclude(JsonInclude.Include.NON_NULL)

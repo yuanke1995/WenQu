@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.kbadmin;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.config.ConfigSchemaService;
 import com.wenqu.ai.dto.ResultJson;
@@ -10,13 +16,6 @@ import com.wenqu.ai.service.document.OcrEngineCatalogService;
 import com.wenqu.ai.vo.kb.KbParseEngineVo;
 import com.wenqu.ai.vo.kb.KbParseEnginesVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 知识库参数元信息：库级参数默认值（新建预填/占位符）、参数说明文案、版面解析引擎目录。

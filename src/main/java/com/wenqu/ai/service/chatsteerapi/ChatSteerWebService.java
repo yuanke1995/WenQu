@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.chatsteerapi;
 
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.chat.ChatRequestValidator;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.common.BizException;
@@ -13,11 +16,7 @@ import com.wenqu.ai.vo.chat.SteerAcceptedVo;
 import com.wenqu.ai.vo.chat.SteerDropVo;
 import com.wenqu.ai.vo.chat.SteerItemVo;
 import com.wenqu.ai.vo.chat.SteerNowVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 运行中插话直送与插话队列编排。 */
 @Service

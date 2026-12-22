@@ -1,13 +1,5 @@
 package com.wenqu.ai.service.openapi;
 
-import com.wenqu.ai.mapper.OpenApiCallStatMapper;
-import com.wenqu.ai.openapi.OpenApiCallAttr;
-import com.wenqu.ai.service.auth.ApiKeyService;
-import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -15,6 +7,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.mapper.OpenApiCallStatMapper;
+import com.wenqu.ai.openapi.OpenApiCallAttr;
+import com.wenqu.ai.service.auth.ApiKeyService;
+import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 接入漏斗（B5）：回答「签发的 Key 有没有被真正用起来、卡在哪一步」。

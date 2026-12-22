@@ -1,18 +1,17 @@
 package com.wenqu.ai.schedule;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntSupplier;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.ConfigSchemaService;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
 import com.wenqu.ai.vo.schedule.ScheduleTriggerVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.function.IntSupplier;
-import java.util.stream.Collectors;
 
 /**
  * 周期任务注册表与执行：任务参数表、手动触发、运行统计与快照。

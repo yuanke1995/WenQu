@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.notify;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 通知列表（游标式分页；{@code nextCursor} 没有更多时为 null 但键照出）。 */
 @Schema(description = "通知列表（游标式分页）")

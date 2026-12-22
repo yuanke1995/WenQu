@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.authapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.AuthChangePasswordRequest;
 import com.wenqu.ai.dto.AuthInitializeRequest;
 import com.wenqu.ai.dto.AuthLoginRequest;
@@ -11,7 +12,6 @@ import com.wenqu.ai.vo.auth.BrandVo;
 import com.wenqu.ai.vo.auth.FirstRunVo;
 import com.wenqu.ai.vo.auth.LoginVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 
 /** 登录鉴权接口编排：品牌、首次运行、初始化、登录、退出、本人改密。 */

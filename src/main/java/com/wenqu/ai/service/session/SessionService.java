@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.session;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.SessionInfo;
 import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.mapper.MessageMapper;
@@ -7,15 +10,11 @@ import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.vo.session.SessionWorkspaceVo;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 import com.wenqu.ai.util.RedisUtil;
-
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.project.ProjectService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 会话管理。

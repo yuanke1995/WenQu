@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.org;
 
+import java.io.IOException;
+import java.io.Writer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wenqu.ai.mapper.DepartmentMapper;
@@ -13,19 +20,11 @@ import com.wenqu.ai.vo.user.IdentityBindingVo;
 import com.wenqu.ai.vo.user.MemberOverviewVo;
 import com.wenqu.ai.vo.user.UserPageVo;
 import com.wenqu.ai.vo.user.UserRowVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.io.IOException;
-import java.io.Writer;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.auth.IdentityService;
 import com.wenqu.ai.service.tenant.TenantInviteService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 成员管理的查询、分页、CSV 导出与概览统计。

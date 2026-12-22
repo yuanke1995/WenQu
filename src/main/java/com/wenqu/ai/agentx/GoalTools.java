@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.service.goal.GoalService;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.tool.DefaultToolResultConverter;
@@ -8,10 +11,6 @@ import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
 import io.agentscope.core.tool.ToolParam;
 import reactor.core.publisher.Mono;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 目标模式的两把控制工具：{@code goal_note} 记录权威状态，{@code goal_submit} 提交完成/受阻申请。

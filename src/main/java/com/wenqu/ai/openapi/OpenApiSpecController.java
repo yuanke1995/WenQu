@@ -1,11 +1,10 @@
 package com.wenqu.ai.openapi;
 
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 机器可读的开放契约：{@code GET /api/ai/v1/openapi.json}。

@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.service.agents.AgentService;
-
-import java.util.List;
 
 /**
  * 「@ 提及某位助手」的派遣指令拼装（从 {@link WenquAgentxTools} 抽出）。

@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Data;
 
 /** 编辑技能请求体：description/content/category（技能名不可改）。 */

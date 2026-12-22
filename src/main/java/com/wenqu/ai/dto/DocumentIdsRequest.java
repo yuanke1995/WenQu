@@ -1,10 +1,8 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import lombok.Data;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
 
 /** 文档批量操作请求体：ids 为空/缺省时按空列表处理。 */
 @Data

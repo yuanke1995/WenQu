@@ -1,15 +1,14 @@
 package com.wenqu.ai.agent.subagent;
 
+import java.util.function.Function;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Component;
-
-import java.util.function.Function;
 
 /**
  * 子智能体分支的直播台与团队名册桥接：团队会话的运行/空闲状态、成员登记、正文直播抄送。

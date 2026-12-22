@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 总览视图组装参数：评估集/详情/判定模型/自动报告/指纹与档位/调度/运行摘要/趋势/待处理/指标/门禁/在跑。 */
 @Schema(description = "评估总览组装参数")

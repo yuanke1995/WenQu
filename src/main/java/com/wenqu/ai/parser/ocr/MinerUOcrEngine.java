@@ -1,14 +1,5 @@
 package com.wenqu.ai.parser.ocr;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.parser.DocumentParser;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
@@ -19,6 +10,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.parser.DocumentParser;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * MinerU 版面解析引擎（parse.ocrEngine = mineru）。

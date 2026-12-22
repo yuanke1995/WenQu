@@ -1,14 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.SandboxMode;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 框架引擎建实例协作者：组装 HarnessAgent 构建参数并收尾（文件系统、本机执行器环境与工作区根）。

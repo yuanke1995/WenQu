@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.ChatCommand;
-
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import com.wenqu.ai.agent.chat.ChatCommand;
 
 /**
  * 框架会话常驻状态容器：连接实例、沙盒标记、待办归属、各类按会话登记的闸与槽位。

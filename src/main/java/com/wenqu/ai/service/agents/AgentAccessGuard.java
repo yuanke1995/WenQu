@@ -1,13 +1,13 @@
 package com.wenqu.ai.service.agents;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService.Principal;
 import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.org.RoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 智能体可读/可管判定与请求者身份组装。

@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.tenant;
 
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AuditEventMapper;
 import com.wenqu.ai.mapper.DepartmentMapper;
@@ -13,7 +14,6 @@ import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.tenant.TenantOnboardingItemsVo;
 import com.wenqu.ai.vo.tenant.TenantOnboardingVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 
 /**

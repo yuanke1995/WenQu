@@ -1,17 +1,16 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.agents.VisionService;
-import com.wenqu.ai.util.ImageCompressor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.agents.VisionService;
+import com.wenqu.ai.util.ImageCompressor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Docx 图片落盘与压缩协作者：内容寻址保存原图、生成压缩识别图，并支持按 URL 回填视觉描述。

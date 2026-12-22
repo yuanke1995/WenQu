@@ -1,12 +1,11 @@
 package com.wenqu.ai.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.wenqu.ai.model.SteerItem;
+import java.util.List;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-
-import java.util.List;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.wenqu.ai.model.SteerItem;
 
 /**
  * 插话待发队列的数据访问。状态流转全部用 CAS（{@code WHERE status=…}）：

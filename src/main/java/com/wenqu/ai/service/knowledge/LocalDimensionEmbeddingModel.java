@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntSupplier;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
-
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.IntSupplier;
 
 /**
  * 带<b>本地维度来源</b>的向量模型视图：{@link #dimensions()} 优先读本地（索引 schema），

@@ -1,16 +1,5 @@
 package com.wenqu.ai.service.config;
 
-import com.wenqu.ai.vo.config.ConfigParseRequest;
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.config.ConfigSchemaService;
-import com.wenqu.ai.mapper.ConfigMapper;
-import com.wenqu.ai.util.RedisUtil;
-import com.wenqu.ai.vo.config.ConfigDriftVo;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
-import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -20,7 +9,17 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.vo.config.ConfigParseRequest;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.config.ConfigSchemaService;
+import com.wenqu.ai.mapper.ConfigMapper;
+import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.vo.config.ConfigDriftVo;
 import com.wenqu.ai.service.knowledge.KeywordIndexService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 模型配置服务：DB（c_ai_config）存储 + 内存缓存

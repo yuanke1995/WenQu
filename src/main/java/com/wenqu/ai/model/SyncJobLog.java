@@ -1,11 +1,10 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * 身份同步作业日志（SCIM 推送 / LDAP 目录同步 / 销户回收的可追溯记录）。

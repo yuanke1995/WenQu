@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工作流节点「留空」时展示的内置默认值。 */
 @Schema(description = "工作流节点「留空」时展示的内置默认值")

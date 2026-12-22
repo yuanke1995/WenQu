@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.market;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.MarketInstallLogMapper;
@@ -9,11 +11,8 @@ import com.wenqu.ai.mapper.MarketVersionMapper;
 import com.wenqu.ai.model.MarketInstall;
 import com.wenqu.ai.model.MarketInstallLog;
 import com.wenqu.ai.model.MarketItem;
-import lombok.extern.slf4j.Slf4j;
-
-import java.io.IOException;
-import java.nio.file.Files;
 import com.wenqu.ai.service.ops.AuditService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 市场条目删除：连快照、安装记录、版本历史与安装流水一并清理。

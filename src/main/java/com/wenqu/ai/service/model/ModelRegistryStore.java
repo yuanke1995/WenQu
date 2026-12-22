@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.model;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.ModelInfoMapper;
 import com.wenqu.ai.mapper.ProviderMapper;
@@ -7,12 +12,6 @@ import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 供应商与模型库的内存快照存储：一次构建、单次 volatile 发布，读方拿到同版本数据。

@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.market;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.mapper.MarketVersionMapper;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.model.MarketVersion;
 import lombok.RequiredArgsConstructor;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 /**
  * 市场版本历史写入与裁剪（保留最近 20 条），从 {@link MarketService} 拆出。

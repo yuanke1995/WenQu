@@ -1,8 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.TurnPersister;
 import com.wenqu.ai.agentx.turn.TurnSessionGateway;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎共享协作者核心：装配展示名/卡片/事件翻译/日志读取/沙盒意图/智能体绑定/待办收口与基础设施。

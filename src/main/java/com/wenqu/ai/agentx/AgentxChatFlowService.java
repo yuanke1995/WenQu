@@ -1,9 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎一轮问答的启动流程协作者：开场解析、图片落盘、问题前置、槽位绑定、会话打开、

@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.manualapi;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
@@ -14,15 +22,6 @@ import com.wenqu.ai.vo.document.ManualContentVo;
 import com.wenqu.ai.vo.document.ManualDocVo;
 import com.wenqu.ai.vo.document.ManualSyncVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.stereotype.Service;
-
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /** 帮助中心只读手册查询与官方手册同步。 */
 @Service

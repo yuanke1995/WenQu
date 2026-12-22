@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 图谱状态（构建中时带进度，否则只有 building/entities/triples）。 */
 @JsonInclude(JsonInclude.Include.NON_NULL)

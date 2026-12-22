@@ -1,13 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
-import jakarta.annotation.PostConstruct;
-import org.springframework.stereotype.Component;
 
 /**
  * 按 {@code (userId, sessionId)} 持有框架会话（由 AgentSession 原生接管轮次）。

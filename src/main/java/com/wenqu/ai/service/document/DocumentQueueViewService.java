@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.document;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.AiDocument;
@@ -8,9 +10,6 @@ import com.wenqu.ai.vo.document.ParseDeadTaskVo;
 import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * 解析队列的读入口：单库统计、作废任务清单与按任务查文档。

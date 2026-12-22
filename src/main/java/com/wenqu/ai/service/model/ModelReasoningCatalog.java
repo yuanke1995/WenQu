@@ -1,9 +1,5 @@
 package com.wenqu.ai.service.model;
 
-import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.model.ModelInfo;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -11,6 +7,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.model.ModelInfo;
 
 /**
  * 思考档位与推理参数的下发口径（从 {@link ModelRegistryService} 抽出的纯映射集合）。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.evalapi;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -7,10 +10,6 @@ import com.wenqu.ai.dto.EvalRunRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 旧版同步运行评估（兼容接口）：组装 EvalParams 参数组与 kList、校验上限后同步执行。

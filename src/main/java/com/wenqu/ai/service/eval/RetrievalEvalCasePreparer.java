@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 检索评估用例准备协作者：筛选可评估用例、计算官方期望块、装载黄金标注并复核期望块是否仍有效。

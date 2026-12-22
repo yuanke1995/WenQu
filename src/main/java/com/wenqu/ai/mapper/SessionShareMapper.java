@@ -1,11 +1,10 @@
 package com.wenqu.ai.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.wenqu.ai.model.SessionShare;
+import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
-
-import java.time.LocalDateTime;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.wenqu.ai.model.SessionShare;
 
 /**
  * 会话只读分享 Mapper

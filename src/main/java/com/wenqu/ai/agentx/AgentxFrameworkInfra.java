@@ -1,12 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import com.wenqu.ai.service.config.ConfigService;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.model.transport.OkHttpTransport;
 import io.agentscope.extensions.redis.state.RedisAgentStateStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.UnifiedJedis;

@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 总览趋势点（按运行时间正序）。 */
 @Schema(description = "总览趋势点（按运行时间正序）")

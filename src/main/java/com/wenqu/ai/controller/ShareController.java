@@ -1,22 +1,8 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.dto.HitlAskRequest;
-import com.wenqu.ai.dto.HitlPlanApprovalRequest;
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.dto.ShareChatRequest;
-import com.wenqu.ai.dto.ShareFeedbackRequest;
-import com.wenqu.ai.service.shareapi.ShareAttachmentFeedbackService;
-import com.wenqu.ai.service.shareapi.ShareChatWebService;
-import com.wenqu.ai.service.shareapi.SharePortalService;
-import com.wenqu.ai.service.shareapi.ShareTurnControlService;
-import com.wenqu.ai.service.shareapi.ShareVisitorHistoryService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,7 +15,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
+import com.wenqu.ai.dto.HitlAskRequest;
+import com.wenqu.ai.dto.HitlPlanApprovalRequest;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.ShareChatRequest;
+import com.wenqu.ai.dto.ShareFeedbackRequest;
+import com.wenqu.ai.service.shareapi.ShareAttachmentFeedbackService;
+import com.wenqu.ai.service.shareapi.ShareChatWebService;
+import com.wenqu.ai.service.shareapi.SharePortalService;
+import com.wenqu.ai.service.shareapi.ShareTurnControlService;
+import com.wenqu.ai.service.shareapi.ShareVisitorHistoryService;
 import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import com.wenqu.ai.vo.chat.ChatUploadedVo;
 import com.wenqu.ai.vo.hitl.HitlAskCardsVo;
@@ -38,8 +33,12 @@ import com.wenqu.ai.vo.share.AgentShareInfoVo;
 import com.wenqu.ai.vo.share.ShareSessionPageVo;
 import com.wenqu.ai.vo.share.ShareVisitorClearedVo;
 import com.wenqu.ai.vo.share.ShareVisitorSessionsVo;
-import java.util.List;
-import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 智能体公开分享（游客通道，免登录）：/s/{token} 前端页面的后端 API。

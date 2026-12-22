@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.document;
 
+import java.util.List;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -7,13 +11,6 @@ import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
 import com.wenqu.ai.service.config.ConfigService;
@@ -21,6 +18,8 @@ import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
 import com.wenqu.ai.service.knowledge.KnowledgeChunkIndexer;
 import com.wenqu.ai.service.knowledge.KnowledgeExtrasIndex;
 import com.wenqu.ai.service.knowledge.KnowledgeVectorDocs;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 向量写入与生命周期：单块向量化、按库重嵌入/重建、跨库迁移、附加索引（QA/子块）向量同步。

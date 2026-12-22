@@ -1,5 +1,14 @@
 package com.wenqu.ai.controller;
 
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ConfigProbeRequest;
 import com.wenqu.ai.dto.ConfigResetRequest;
 import com.wenqu.ai.dto.ConfigUpdateRequest;
@@ -8,23 +17,12 @@ import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.configapi.ConfigAdminFacade;
 import com.wenqu.ai.vo.config.ConfigTraceVo;
 import com.wenqu.ai.service.configapi.ConfigPublicService;
+import com.wenqu.ai.vo.config.ConfigKeywordVo;
+import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
-
-import com.wenqu.ai.vo.config.ConfigKeywordVo;
-import com.wenqu.ai.vo.provider.ProviderProbeVo;
 
 /**
  * 模型配置接口（配置界面）。

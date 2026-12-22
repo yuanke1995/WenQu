@@ -1,13 +1,13 @@
 package com.wenqu.ai.agent.tool.guard;
 
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolGuard;
 import com.wenqu.ai.agent.tool.ToolInvocation;
 import com.wenqu.ai.agent.tool.ToolTurnContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 /**
  * 权限档位闸（守卫链第三条：叫停闸 → 步数闸 → <b>本闸</b> → 审批闸）。

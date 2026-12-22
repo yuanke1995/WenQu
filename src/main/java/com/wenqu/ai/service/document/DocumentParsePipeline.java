@@ -1,9 +1,8 @@
 package com.wenqu.ai.service.document;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.util.Map;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 文档解析执行链路：解析 → 分块 → diff 式增量重建 → 向量化 → 附加索引（QA/子块）→ 版本快照 → 收口。

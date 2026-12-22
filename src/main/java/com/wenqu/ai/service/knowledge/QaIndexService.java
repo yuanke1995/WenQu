@@ -1,22 +1,21 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.wenqu.ai.mapper.KnowledgeQaMapper;
-import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.model.KnowledgeQa;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.stereotype.Service;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.wenqu.ai.mapper.KnowledgeQaMapper;
+import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.model.KnowledgeQa;
 import com.wenqu.ai.service.document.DocumentAclTags;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * QA 增强检索索引服务（对标 FastGPT 问答对模式）

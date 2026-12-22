@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.workflowapi;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.WorkflowApprovalRequest;
 import com.wenqu.ai.dto.WorkflowAutomationRequest;
@@ -27,11 +31,6 @@ import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
 import com.wenqu.ai.vo.workflow.WorkflowVo;
 import com.wenqu.ai.service.workflow.WorkflowService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
-import java.util.Map;
 
 /** 工作流管理接口编排：请求解包与统一响应。 */
 @Service

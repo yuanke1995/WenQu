@@ -1,12 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import lombok.RequiredArgsConstructor;
-
-import java.util.Map;
-
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 计划卡快照的构建（从 AgentscopeChatEngine 抽出）。

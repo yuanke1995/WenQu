@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.skill;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SkillBatchRequest;
@@ -16,12 +21,6 @@ import com.wenqu.ai.vo.skill.SkillDeleteVo;
 import com.wenqu.ai.vo.skill.SkillDisabledVo;
 import com.wenqu.ai.vo.skill.SkillRowVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 技能写操作编排：新建/URL 安装/zip 安装/编辑/回滚/批量/删除/个人启停。

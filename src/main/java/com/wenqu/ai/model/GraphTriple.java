@@ -1,11 +1,10 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * GraphRAG 三元组：LLM 从知识块抽取的「主体-关系-客体」，仅收原文明确陈述；

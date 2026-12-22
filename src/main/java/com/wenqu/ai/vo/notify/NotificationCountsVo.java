@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.notify;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 按类型的未读计数。 */
 @Schema(description = "按类型的未读通知计数")

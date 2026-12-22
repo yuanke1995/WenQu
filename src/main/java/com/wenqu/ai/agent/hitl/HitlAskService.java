@@ -1,5 +1,12 @@
 package com.wenqu.ai.agent.hitl;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -10,14 +17,6 @@ import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 import com.wenqu.ai.vo.hitl.HitlAskQuestionVo;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * askUser 提问卡的挂起/恢复/裁决：落 DB、唤醒句柄登记、答案组装与待答列表。

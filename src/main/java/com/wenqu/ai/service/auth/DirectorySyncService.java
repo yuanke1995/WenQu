@@ -1,18 +1,5 @@
 package com.wenqu.ai.service.auth;
 
-import com.wenqu.ai.mapper.IdentityProviderMapper;
-import com.wenqu.ai.mapper.SyncJobLogMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.IdentityProvider;
-import com.wenqu.ai.model.SyncJobLog;
-import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -20,8 +7,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.mapper.IdentityProviderMapper;
+import com.wenqu.ai.mapper.SyncJobLogMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.model.SyncJobLog;
+import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * LDAP/AD 目录定时同步（diff → 建/禁/映射联动），SCIM 推送之外的另一条目录数据源。

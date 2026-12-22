@@ -1,12 +1,11 @@
 package com.wenqu.ai.mapper;
 
-import org.apache.ibatis.annotations.Insert;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
-
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 /**
  * 开放 API 调用台账（B5 接入漏斗）：写入一次 = 一次 upsert 计数，查询全是按日聚合。

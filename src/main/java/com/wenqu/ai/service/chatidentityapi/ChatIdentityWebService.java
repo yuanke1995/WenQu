@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.chatidentityapi;
 
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.config.DeploymentGuard;
 import com.wenqu.ai.dto.ResultJson;
@@ -10,11 +13,7 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.identity.MeVo;
 import com.wenqu.ai.vo.identity.MenuNodeVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 当前身份、权限、租户与可见菜单树聚合。 */
 @Service

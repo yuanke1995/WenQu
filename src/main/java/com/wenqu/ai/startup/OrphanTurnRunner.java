@@ -1,11 +1,5 @@
 package com.wenqu.ai.startup;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.agentx.FrameworkSessions;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.ToolApprovalMapper;
-import com.wenqu.ai.model.Message;
-import com.wenqu.ai.model.ToolApproval;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -13,10 +7,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.mapper.MessageMapper;
+import com.wenqu.ai.mapper.ToolApprovalMapper;
+import com.wenqu.ai.model.Message;
+import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 孤儿轮接续：把「发出去了、却没有任何人在跑」的那一轮重新跟到收尾。

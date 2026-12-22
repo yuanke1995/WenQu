@@ -1,16 +1,15 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * FrameworkSessions 公共 API 第一层：状态查询、能力面、生命周期、待办与跟随位。

@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.document;
 
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 解析任务看门狗：记录运行句柄，定时巡检超过 taskTimeoutMs 仍在跑的任务并中断线程。

@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Getter;
 
 /** 设置个人偏好请求（保留字段出现语义：缺省=不修改，空串=清除）。 */

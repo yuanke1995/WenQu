@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.goal;
 
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.goal.GoalPromptBuilder;
 import com.wenqu.ai.agent.goal.GoalSettings;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
-import org.springframework.stereotype.Service;
-
-import java.util.Set;
 import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.session.SessionEventService;

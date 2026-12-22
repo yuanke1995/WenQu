@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.document;
 
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.vo.document.DocumentHealthVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.Map;
 
 /**
  * 文档运维端点编排（仅管理员）：命中统计、知识库健康度、向量索引诊断、同模型重建库向量。

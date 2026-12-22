@@ -1,5 +1,9 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
@@ -11,11 +15,6 @@ import io.agentscope.harness.agent.team.TeamCreateSpec;
 import io.agentscope.harness.agent.team.TeamMemberInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 框架团队门面的成员侧操作：建团队 / 名册 / 成员会话生命周期 / TeamContext。

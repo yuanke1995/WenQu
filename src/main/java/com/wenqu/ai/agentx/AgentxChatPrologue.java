@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Set;
+import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
@@ -7,9 +9,6 @@ import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import lombok.RequiredArgsConstructor;
-
-import java.util.Set;
-import java.util.function.Function;
 
 /**
  * 开轮序章（从 AgentscopeChatEngine 抽出）：成员轮直播包装、模型与路由解析、目标让位。

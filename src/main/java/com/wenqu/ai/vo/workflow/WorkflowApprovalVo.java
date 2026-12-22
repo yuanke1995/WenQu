@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.workflow;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.ToolApproval;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.ToolApproval;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工作流人工审核待审批信息（审批卡内容）。 */
 @Schema(description = "工作流人工审核待审批信息（审批卡内容）")

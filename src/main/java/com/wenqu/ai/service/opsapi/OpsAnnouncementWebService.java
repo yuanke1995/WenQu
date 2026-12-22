@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.opsapi;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.OpsAnnouncementRequest;
@@ -8,14 +14,7 @@ import com.wenqu.ai.model.Announcement;
 import com.wenqu.ai.service.org.AnnouncementService;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.ops.AnnouncementVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 /** 平台公告管理与当前用户公告读取。 */
 @Service

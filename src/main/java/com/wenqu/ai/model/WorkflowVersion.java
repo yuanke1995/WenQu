@@ -1,11 +1,10 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * 工作流发布版本（M4）：每次发布落一行——DSL 快照 + 版本号 + 发布说明。

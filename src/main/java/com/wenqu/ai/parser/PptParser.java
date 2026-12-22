@@ -1,10 +1,8 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.model.Chunk;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import org.apache.poi.sl.usermodel.GroupShape;
 import org.apache.poi.sl.usermodel.Notes;
 import org.apache.poi.sl.usermodel.Shape;
@@ -14,10 +12,11 @@ import org.apache.poi.sl.usermodel.SlideShowFactory;
 import org.apache.poi.sl.usermodel.TableShape;
 import org.apache.poi.sl.usermodel.TextShape;
 import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.model.Chunk;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * PPT 解析器（POI SlideShowFactory 按文件内容自动识别 .ppt(HSLF)/.pptx(XSLF)，扩展名改名不影响解析）

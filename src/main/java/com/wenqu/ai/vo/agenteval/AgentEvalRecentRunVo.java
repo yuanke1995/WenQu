@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 总览「最近回归」行：运行摘要 + 智能体名。 */
 @Schema(description = "总览「最近回归」行（运行摘要 + 智能体名）")

@@ -1,11 +1,5 @@
 package com.wenqu.ai.executor;
 
-import com.wenqu.ai.util.RedisUtil;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +9,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.util.RedisUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 本机执行器的连接登记表（Redis 版）。

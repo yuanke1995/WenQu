@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.tenant;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigKeys;
 import com.wenqu.ai.mapper.TenantRequestMapper;
@@ -10,19 +15,13 @@ import com.wenqu.ai.vo.tenant.TenantApplyResultVo;
 import com.wenqu.ai.vo.tenant.TenantApproveResultVo;
 import com.wenqu.ai.vo.tenant.TenantDeliverResultVo;
 import com.wenqu.ai.vo.user.UserCreatedVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.security.SecureRandom;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.regex.Pattern;
 import com.wenqu.ai.service.auth.AuthService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.org.NotificationService;
 import com.wenqu.ai.service.org.OrgService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 租户开通申请的生命周期操作：批准、交付、自动开通与转待审。

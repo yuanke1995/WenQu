@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.workflow;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.WorkflowRun;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.WorkflowRun;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 工作流运行记录视图（管理端运行历史/详情）。

@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.kbadmin;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
@@ -8,7 +9,6 @@ import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 知识库管理侧访问门槛：管理员判定、库可读/可管理（内置库对管理员放行）、文档可管理。

@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.org;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 目录同步任务日志行。 */
 @Schema(description = "目录同步任务日志行")

@@ -1,11 +1,10 @@
 package com.wenqu.ai.parser;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Docx 图片占位符回填协作者：把正文里的 [图片] 占位按序替换为 [图片：描述]（join 并发描述结果）。

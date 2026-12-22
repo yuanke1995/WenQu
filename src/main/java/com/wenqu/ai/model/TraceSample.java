@@ -1,11 +1,10 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * Trace 采样池：线上对话按规则自动入池（差评必采 / 无引用 / 随机），

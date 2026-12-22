@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.executor;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ExecutorRequest;
 import com.wenqu.ai.executor.ExecutorPairingService;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /** 执行器授权码配对：申请、轮询兑换、查看待确认、确认授权。 */
 @Service

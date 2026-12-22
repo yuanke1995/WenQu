@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.function.Function;
 
 /**
  * 打开/重建框架会话实例：按会话分片串行、模型与绑定键变化时接管同一会话。

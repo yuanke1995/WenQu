@@ -1,7 +1,7 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 清空通知请求（未提供 scope 时按 all 处理，保留显式 null 的原语义）。 */
 @Schema(description = "清空通知请求")

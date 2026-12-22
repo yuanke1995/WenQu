@@ -1,19 +1,18 @@
 package com.wenqu.ai.service.eval;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
-import com.wenqu.ai.model.RetrievalEvalCase;
-import com.wenqu.ai.model.RetrievalEvalRun;
-import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
+import com.wenqu.ai.model.RetrievalEvalCase;
+import com.wenqu.ai.model.RetrievalEvalRun;
+import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 检索评估结果汇总协作者：把各参数组结果组装成摘要/分段/基线指标，并回填运行终态字段。

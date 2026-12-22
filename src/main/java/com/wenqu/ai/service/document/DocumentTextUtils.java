@@ -1,8 +1,7 @@
 package com.wenqu.ai.service.document;
 
-import com.alibaba.fastjson2.JSON;
-
 import java.util.List;
+import com.alibaba.fastjson2.JSON;
 
 /**
  * 文档文本处理纯函数：内容指纹、embedding 文本拼装、images 字段解析。

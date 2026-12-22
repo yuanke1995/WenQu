@@ -1,12 +1,11 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.retrieval.HybridRetrievalService;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 
 /**
  * 工具命中来源的图片编号协作者：把命中块的图片 URL 并入本轮全局图片编号体系，

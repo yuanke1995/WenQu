@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.apikey;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 新建 API Key 的返回（明文只此一次）。 */
 @Schema(description = "新建 API Key 的返回（明文只此一次）")

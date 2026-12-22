@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.org;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.model.Role;
 import com.wenqu.ai.model.RoleDataScope;
 import com.wenqu.ai.model.User;
@@ -9,14 +14,7 @@ import com.wenqu.ai.vo.rbac.RoleDataScopeVo;
 import com.wenqu.ai.vo.rbac.RoleMemberVo;
 import com.wenqu.ai.vo.rbac.RoleOptionVo;
 import com.wenqu.ai.vo.rbac.RoleVo;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 角色列表、成员与数据范围的只读查询（从 {@link RoleService} 抽出）。

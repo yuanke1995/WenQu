@@ -1,18 +1,17 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.model.Message;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import com.wenqu.ai.service.chat.CollectingSseEmitter;
 
 /**
  * MCP 回答来源投影与排版（从 {@link McpServerService} 抽出）。

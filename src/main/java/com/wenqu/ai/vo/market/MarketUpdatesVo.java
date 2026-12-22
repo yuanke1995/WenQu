@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.market;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 可更新清单。 */
 @Schema(description = "已装条目的可更新清单")

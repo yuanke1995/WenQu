@@ -1,5 +1,17 @@
 package com.wenqu.ai.controller;
 
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ChatSessionBatchDeleteRequest;
 import com.wenqu.ai.dto.ChatSessionFlagRequest;
 import com.wenqu.ai.dto.ChatSessionProjectRequest;
@@ -12,19 +24,7 @@ import com.wenqu.ai.vo.session.SessionNewVo;
 import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import java.util.List;
-import java.util.Map;
 
 /** 会话的组织：列表、增删改、置顶/收藏/重命名、项目与工作区绑定、批量删除。 */
 @RestController

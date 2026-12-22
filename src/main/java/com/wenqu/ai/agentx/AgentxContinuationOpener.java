@@ -1,10 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import java.util.concurrent.ConcurrentLinkedQueue;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 为一轮续跑装配上下文（从 AgentscopeChatEngine 抽出）：按归属重建或复用常驻会话实例、

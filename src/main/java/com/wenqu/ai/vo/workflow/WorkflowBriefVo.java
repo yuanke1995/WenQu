@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 新建/更新/导入/删除/委派转换后的工作流摘要（删除只带 id，name 省略）。 */
 @JsonInclude(JsonInclude.Include.NON_NULL)

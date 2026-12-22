@@ -1,5 +1,9 @@
 package com.wenqu.ai.startup;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
@@ -10,11 +14,6 @@ import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.parser.TextParser;
 import com.wenqu.ai.service.document.DocumentService;
 import lombok.extern.slf4j.Slf4j;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 官方内置手册单篇重建：删旧 → 建新 → 分块 → 逐块向量化与关键词索引。

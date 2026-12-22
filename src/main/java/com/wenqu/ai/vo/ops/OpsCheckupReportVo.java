@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.ops;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 一次系统巡检的完整报告。 */
 @Schema(description = "一次系统巡检的完整报告")

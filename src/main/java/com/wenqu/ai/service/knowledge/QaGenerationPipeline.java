@@ -1,16 +1,5 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.wenqu.ai.mapper.KnowledgeQaMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.model.KnowledgeQa;
-import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,8 +10,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BiConsumer;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.mapper.KnowledgeQaMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.model.KnowledgeQa;
+import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.document.DocumentAclTags;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 问答对生成管线协作者：按块并发调 LLM 生成问答对 → 按块序落库 → 攒批向量化，

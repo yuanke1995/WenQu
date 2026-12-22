@@ -1,12 +1,5 @@
 package com.wenqu.ai.service.eval;
 
-import com.wenqu.ai.model.RetrievalEvalCase;
-import com.wenqu.ai.model.RetrievalEvalRun;
-import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +11,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.RetrievalEvalCase;
+import com.wenqu.ai.model.RetrievalEvalRun;
+import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 检索评估参数组并发执行协作者：固定大小线程池跑各参数组，带超时回收、取消检查与逐题落库回调。

@@ -1,11 +1,11 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.servlet.HandlerInterceptor;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
  * 图片静态资源鉴权拦截器

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SandboxRunRequest;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
@@ -7,10 +10,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.sandbox.SandboxRunResultVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.Locale;
-import java.util.Map;
 
 /** 沙盒内执行代码（回答内代码块「在沙盒中运行」）。 */
 @Slf4j

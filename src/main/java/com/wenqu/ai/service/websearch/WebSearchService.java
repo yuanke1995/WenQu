@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.websearch;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 联网搜索服务：按配置选服务商、执行搜索、把结果收敛成统一模型。

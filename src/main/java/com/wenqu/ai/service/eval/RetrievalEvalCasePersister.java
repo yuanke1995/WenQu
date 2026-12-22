@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.mapper.RetrievalEvalResultMapper;
 import com.wenqu.ai.model.RetrievalEvalCase;
@@ -7,11 +11,6 @@ import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 检索评估逐题结果落库协作者：单题成功与否都推进完成计数。

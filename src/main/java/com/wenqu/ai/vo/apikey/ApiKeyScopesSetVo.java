@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.apikey;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 修改能力范围的结果。 */
 @Schema(description = "修改 API Key 能力范围的结果")

@@ -1,12 +1,12 @@
 package com.wenqu.ai.sandbox;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.util.Objects;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.sandbox.ExecResult;
 import io.agentscope.harness.agent.sandbox.Sandbox;
 import io.agentscope.harness.agent.sandbox.SandboxState;
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.util.Objects;
 
 /**
  * 框架 {@link Sandbox} 的问渠实现 —— 把「问渠 provisioner 管理的沙盒」包装成框架认识的自管沙箱。

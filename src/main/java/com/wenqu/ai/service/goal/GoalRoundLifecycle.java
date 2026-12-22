@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import java.util.concurrent.locks.ReentrantLock;
 import com.wenqu.ai.agent.goal.GoalPhase;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 目标轮收尾、用户轮插话与自动接上（从 {@link GoalService} 抽出）。

@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 运行详情（运行行 + 逐条结果 + 进度 + 期望引用标题对照）。 */
 @Schema(description = "运行详情（运行行 + 逐条结果 + 进度 + 期望引用标题对照）")

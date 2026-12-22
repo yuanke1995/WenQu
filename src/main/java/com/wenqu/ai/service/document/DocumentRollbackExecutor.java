@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.document;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -10,16 +16,9 @@ import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.AiDocumentVersion;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.document.DocumentRollbackBlockBuilder.RollbackBlocks;
+import com.wenqu.ai.service.knowledge.KeywordIndexService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.stereotype.Component;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import com.wenqu.ai.service.knowledge.KeywordIndexService;
 
 /**
  * 文档版本回滚的执行器：承接 {@link DocumentVersionService#rollback(String, int)} 的快照重建、

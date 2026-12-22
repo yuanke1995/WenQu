@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.function.Function;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.Event;
@@ -10,9 +12,6 @@ import io.agentscope.core.message.Msg;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
-
-import java.util.List;
-import java.util.function.Function;
 
 /**
  * 一位「可咨询助手」在框架派遣体系里的登记形态（派遣改由框架 {@code agent_spawn} 驱使）。

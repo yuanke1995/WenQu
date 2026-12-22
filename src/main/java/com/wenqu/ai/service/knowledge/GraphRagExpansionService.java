@@ -1,5 +1,15 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.ConfigDefaults;
@@ -11,20 +21,9 @@ import com.wenqu.ai.model.GraphEntity;
 import com.wenqu.ai.model.GraphTriple;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.model.KnowledgeBase;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import com.wenqu.ai.service.retrieval.RetrievalFilter;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * GraphRAG 检索扩展协作者（一跳）：命中块内容匹配实体 → 取三元组 → 反查真实知识块以衰减分并入结果。

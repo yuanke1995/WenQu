@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.knowledge;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.KnowledgeCreateRequest;
 import com.wenqu.ai.dto.KnowledgeStatusRequest;
@@ -8,7 +9,6 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.document.DocumentService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /**
  * 知识块写入口编排：新增（自动向量化）/启停/编辑/删除，先走块与文档归属门槛再调用领域写服务。

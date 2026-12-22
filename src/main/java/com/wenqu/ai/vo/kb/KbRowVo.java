@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.KnowledgeBase;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.KnowledgeBase;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 知识库列表行（含文档数；卡片与编辑弹窗共用）。 */
 @Schema(description = "知识库列表行（含文档数；卡片与编辑弹窗共用）")

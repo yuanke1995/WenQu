@@ -1,11 +1,5 @@
 package com.wenqu.ai.service.workflow;
 
-import com.alibaba.cloud.ai.graph.CompiledGraph;
-import com.alibaba.cloud.ai.graph.OverAllState;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +7,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+import com.alibaba.cloud.ai.graph.CompiledGraph;
+import com.alibaba.cloud.ai.graph.OverAllState;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 
 /**
  * 工作流执行引擎：DSL → StateGraph 的<b>唯一翻译层</b>（上游 API 变动只改这里）。

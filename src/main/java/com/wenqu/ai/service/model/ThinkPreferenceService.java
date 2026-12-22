@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.model;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.UserModelThinkMapper;
@@ -7,11 +11,6 @@ import com.wenqu.ai.model.UserModelThink;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 个人「按模型」的思考档位记忆（{@code c_ai_user_model_think}）。

@@ -1,7 +1,5 @@
 package com.wenqu.ai.service.workflow;
 
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -13,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 
 /**
  * 工作流 DSL 结构校验器：节点注册表、引用完整性、分支键对账、成环检测、可达性、变量引用检查。

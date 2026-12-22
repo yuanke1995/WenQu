@@ -1,5 +1,10 @@
 package com.wenqu.ai.controller;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.openapi.OpenApi;
 import com.wenqu.ai.openapi.OpenApiScopes;
@@ -7,11 +12,6 @@ import com.wenqu.ai.service.openai.OpenAiEmbeddingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * OpenAI 兼容 Embeddings 端点：{@code POST /api/ai/v1/embeddings} 与可用向量模型清单。

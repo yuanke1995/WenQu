@@ -1,14 +1,12 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.RequiredArgsConstructor;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import com.wenqu.ai.service.config.ConfigService;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.boolOf;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 提问卡载荷构建（从 AgentscopeChatEngine 抽出）：前端认的 {askId, questions, timeoutMs}。

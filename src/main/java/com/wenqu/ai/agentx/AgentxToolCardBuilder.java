@@ -1,9 +1,7 @@
 package com.wenqu.ai.agentx;
 
-import lombok.RequiredArgsConstructor;
-
-
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.esc;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工具卡载荷（SSE {@code tool_status} 帧的 JSON）构建（从 AgentscopeChatEngine 抽出）。

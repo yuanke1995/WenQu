@@ -1,23 +1,22 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.model.Chunk;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.nodes.Node;
-import org.jsoup.nodes.TextNode;
-import org.springframework.stereotype.Component;
-
 import java.io.ByteArrayInputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Set;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.model.Chunk;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 网页解析器（网页 URL 导入知识库；file_type=url，源文件为抓取时的 HTML 快照）

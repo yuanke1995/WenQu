@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.org;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 部门行（实体全字段）。 */
 @Schema(description = "部门行")

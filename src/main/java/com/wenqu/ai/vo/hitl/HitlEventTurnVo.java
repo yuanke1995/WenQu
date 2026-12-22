@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.hitl;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 一轮的过程事件组。 */
 @Schema(description = "一轮的过程事件组（组内按发生顺序）")

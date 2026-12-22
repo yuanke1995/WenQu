@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.mcp;
 
-import com.wenqu.ai.common.BizException;
-import io.modelcontextprotocol.client.McpSyncClient;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.config.ConfigService;
+import io.modelcontextprotocol.client.McpSyncClient;
+import lombok.RequiredArgsConstructor;
 
 /**
  * MCP Resources 读取入口。

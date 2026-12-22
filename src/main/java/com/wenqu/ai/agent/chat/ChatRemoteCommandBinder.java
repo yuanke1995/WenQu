@@ -1,9 +1,9 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.chat.ChatRunBus;
 import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 别的副本转过来的叫停要在本副本（宿主）落地：动作与本地停止同一条路径，不另写一份。

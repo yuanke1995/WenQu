@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.eval;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.RetrievalEvalCase;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.RetrievalEvalCase;
 
 /** 检索评估 P1：answerability / expectedAction / qrels 的互斥校验与 JSON 归一化。 */
 public final class RetrievalEvalGoldenValidator {

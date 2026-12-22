@@ -1,18 +1,17 @@
 package com.wenqu.ai.startup;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.RetrievalEvalResultMapper;
 import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 检索评估启动收尾：重启残留 running 运行收口、超期运行清理。

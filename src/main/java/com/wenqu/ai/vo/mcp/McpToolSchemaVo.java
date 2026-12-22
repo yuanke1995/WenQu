@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.mcp;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 单个工具的入参 schema（管理页「试调用」右侧参数说明）。

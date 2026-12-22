@@ -1,8 +1,8 @@
 package com.wenqu.ai.agent.goal;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.goal.GoalCopy;
-import org.springframework.stereotype.Component;
 
 /**
  * 目标续跑提示词的唯一出口。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.time.LocalDateTime;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KbFeedbackMapper;
@@ -11,10 +14,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.kb.KbFeedbackVo;
 import com.wenqu.ai.vo.kb.KbMissVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.Map;
 
 /**
  * 知识库引用反馈写入：新知识库引用反馈、对话引用反馈（反查 kbId）与「试检索无命中」记录。

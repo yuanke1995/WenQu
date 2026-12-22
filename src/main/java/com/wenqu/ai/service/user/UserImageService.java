@@ -1,10 +1,5 @@
 package com.wenqu.ai.service.user;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.config.ConfigDefaults;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +13,10 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.config.ConfigDefaults;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 用户上传图片处理：data URL 保存到本地（并行），图片是否进模型只看当前聊天模型的能力位——

@@ -1,15 +1,14 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import com.wenqu.ai.util.RequestUser;
 import io.agentscope.core.tool.Tool;
 import io.agentscope.core.tool.ToolParam;
-import jakarta.annotation.PostConstruct;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 问渠领域能力 → 框架工具的挂载点。

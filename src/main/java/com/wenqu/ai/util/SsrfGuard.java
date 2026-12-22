@@ -1,10 +1,9 @@
 package com.wenqu.ai.util;
 
-import com.wenqu.ai.common.BizException;
-
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import com.wenqu.ai.common.BizException;
 
 /**
  * SSRF 防护（服务端发起 HTTP 请求的唯一出口校验）：仅 http/https；主机解析出的所有地址

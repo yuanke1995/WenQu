@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.parser.DocumentParser;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.stereotype.Component;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.parser.DocumentParser;
 import com.wenqu.ai.service.agents.VisionService;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 解析执行编排：解析 → 差异重建 → 向量化 → 附加索引 → 成功收口 / 失败补偿。

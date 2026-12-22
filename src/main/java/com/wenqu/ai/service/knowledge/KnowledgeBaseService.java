@@ -1,5 +1,15 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.AgentMapper;
@@ -10,24 +20,13 @@ import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.util.TenantContext;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.service.agents.AgentBindingService;
 import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.org.RoleService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 知识库服务：文档的容器、检索的作用域、检索参数的归属。

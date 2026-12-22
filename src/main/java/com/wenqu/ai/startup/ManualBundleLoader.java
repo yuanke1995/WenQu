@@ -1,12 +1,11 @@
 package com.wenqu.ai.startup;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 读取随包分发的 classpath:manual/*.md 手册文件。

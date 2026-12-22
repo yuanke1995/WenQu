@@ -1,14 +1,5 @@
 package com.wenqu.ai.service.openai;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.config.SecurityConfig;
-import com.wenqu.ai.openapi.RequestIdFilter;
-import com.wenqu.ai.util.UntrustedContent;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -17,6 +8,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.config.SecurityConfig;
+import com.wenqu.ai.openapi.RequestIdFilter;
+import com.wenqu.ai.util.UntrustedContent;
 
 /**
  * OpenAI 兼容协议编解码：请求校验、messages/input 解析、usage/tool_calls 映射与 OpenAI 形状响应。

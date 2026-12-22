@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.ops;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.Announcement;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.Announcement;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 平台公告视图（管理清单、发布返回与成员横幅共用；字段与 Announcement 对外序列化一致）。 */
 @Schema(description = "平台公告（管理清单、发布返回与成员横幅共用）")

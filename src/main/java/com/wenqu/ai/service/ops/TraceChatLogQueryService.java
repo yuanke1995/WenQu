@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.ops;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wenqu.ai.mapper.AgentMapper;
@@ -10,18 +18,9 @@ import com.wenqu.ai.model.QaFeedback;
 import com.wenqu.ai.model.QaLog;
 import com.wenqu.ai.vo.trace.TracePageVo;
 import com.wenqu.ai.vo.trace.TraceRowVo;
+import com.wenqu.ai.service.agents.PlatformAgentLookup;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
-import com.wenqu.ai.service.agents.PlatformAgentLookup;
 
 /**
  * 统一执行 trace 的对话型列表查询（{@link TraceService#list} 的 chat 分支）。

@@ -1,5 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.TurnRunBoard;
 import com.wenqu.ai.agent.runcode.FrameworkToolCallback;
@@ -13,13 +19,6 @@ import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.Toolkit;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * run_code 子调用通道装配与运行面板生命周期。

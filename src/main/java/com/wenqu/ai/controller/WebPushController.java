@@ -1,5 +1,11 @@
 package com.wenqu.ai.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.WebPushSubscribeRequest;
 import com.wenqu.ai.dto.WebPushUnsubscribeRequest;
@@ -12,13 +18,7 @@ import com.wenqu.ai.vo.notify.WebPushTestVo;
 import com.wenqu.ai.vo.notify.WebPushUnsubscribeVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /** Web Push 订阅接口：本类只做 HTTP 路由与 DTO 绑定；逻辑在 service.webpushapi.WebPushWebService。 */
 @RestController

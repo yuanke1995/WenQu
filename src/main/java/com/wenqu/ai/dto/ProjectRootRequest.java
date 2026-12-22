@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Data;
 
 /** 工作区源文件夹项：绝对路径 + 可选显示别名。 */

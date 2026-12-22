@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.TeamWakeService;
@@ -11,7 +12,6 @@ import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.chat.SteerQueueService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎装配后的接线：直播、团队框架、插话队列、目标续跑、轮锁与启动自检。

@@ -1,10 +1,5 @@
 package com.wenqu.ai.thread;
 
-import lombok.extern.slf4j.Slf4j;
-
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.util.TenantContext;
-
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
@@ -15,6 +10,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.util.TenantContext;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 共享后台线程池：承接"无返回值、可丢弃、短小"的 fire-and-forget 任务

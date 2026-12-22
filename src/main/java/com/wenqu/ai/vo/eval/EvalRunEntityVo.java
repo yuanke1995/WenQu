@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.RetrievalEvalRun;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.RetrievalEvalRun;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 运行实体视图（详情内嵌 run 字段，与实体序列化逐键一致）。 */
 @Schema(description = "运行实体视图（与实体序列化逐键一致）")

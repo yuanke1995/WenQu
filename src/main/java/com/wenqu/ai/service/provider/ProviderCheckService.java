@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.provider;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ProviderBatchRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.provider.ProviderVerifyVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 供应商主动核验：单家核验、批量核验（逐条判权）、陈旧项核验。

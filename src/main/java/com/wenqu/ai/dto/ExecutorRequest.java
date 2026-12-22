@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Data;
 
 /** 执行器各端点请求体（按端点取所需字段：配对/确认/ack/pickDir/SSH 测试共用）。 */

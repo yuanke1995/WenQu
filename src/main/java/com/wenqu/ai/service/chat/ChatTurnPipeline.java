@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.chat;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.agents.AskUserTools;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 问答流水线线程池协作者：线程池创建/动态扩缩/提交与拒绝兜底，以及启动期工具 schema 预热。

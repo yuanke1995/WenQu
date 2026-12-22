@@ -1,9 +1,8 @@
 package com.wenqu.ai.service.config;
 
+import java.util.function.Function;
 import com.wenqu.ai.config.AppProperties;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.function.Function;
 
 /**
  * 把配置缓存回写到 {@link AppProperties}，让直接读 bean 的消费方支持 DB/设置页热生效。

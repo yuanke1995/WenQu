@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.project;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.ProjectItemMapper;
 import com.wenqu.ai.model.ProjectItem;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 工作区事项清单（C2）：记下 → 去聊 → 勾掉的最短闭环。

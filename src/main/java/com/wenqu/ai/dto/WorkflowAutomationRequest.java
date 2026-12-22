@@ -1,11 +1,9 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工作流自动化配置保存请求（保留字段出现语义）。 */
 @Schema(description = "工作流自动化配置请求（原始 JSON，按出现字段更新）")

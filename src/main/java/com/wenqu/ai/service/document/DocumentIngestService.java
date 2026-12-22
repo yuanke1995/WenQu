@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.model.AiDocument;
-import lombok.RequiredArgsConstructor;
+import java.util.List;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.List;
+import com.wenqu.ai.model.AiDocument;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 文档入库链路：上传、网页导入、文本写入、同名替换、网页源定时刷新。

@@ -1,10 +1,9 @@
 package com.wenqu.ai.agent.goal;
 
-import com.alibaba.fastjson2.JSON;
-import lombok.Data;
-
 import java.util.ArrayList;
 import java.util.List;
+import com.alibaba.fastjson2.JSON;
+import lombok.Data;
 
 /**
  * 模型的一轮「完成申请」（{@code goal_submit} 的落点）。

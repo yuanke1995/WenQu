@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 实体摘要（详情/邻域中心）。 */
 @Schema(description = "实体摘要（详情/邻域中心）")

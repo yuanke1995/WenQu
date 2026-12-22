@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.agents;
 
-import lombok.extern.slf4j.Slf4j;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import io.agentscope.core.session.SessionProjection;
 import io.agentscope.core.state.AgentState;
 import io.agentscope.core.state.Task;
 import io.agentscope.core.state.TaskContextState;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 任务清单的存储桥：<b>问渠的护栏 + 框架的 state</b>。

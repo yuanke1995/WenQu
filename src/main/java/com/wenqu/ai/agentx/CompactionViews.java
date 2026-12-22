@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
 import io.agentscope.core.message.Msg;
 import io.agentscope.harness.agent.memory.compaction.CompactionConfig;
 import io.agentscope.harness.agent.memory.compaction.ConversationCompactor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 框架滚动摘要的提示词拼装与解析（从 {@link FrameworkSessions} 抽出的纯函数）。

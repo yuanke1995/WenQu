@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 失败样本回归预览/执行结果。 */
 @Schema(description = "失败样本回归预览/执行结果")

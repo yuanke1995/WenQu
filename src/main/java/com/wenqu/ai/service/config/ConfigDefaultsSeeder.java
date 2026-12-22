@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.config;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.config.ConfigSchemaService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 配置默认值种子表（从 {@link ConfigService#defaults()} 抽出的装配协作者）。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.shareapi;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ShareFeedbackRequest;
@@ -12,10 +15,7 @@ import com.wenqu.ai.service.knowledge.QaLogService;
 import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.chat.ChatUploadedVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 /** 游客附件上传与回答反馈。 */
 @Service

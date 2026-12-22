@@ -1,19 +1,18 @@
 package com.wenqu.ai.service.goal;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.model.Goal;
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 目标状态帧与共享运行时资源（从 {@link GoalService} 抽出）。

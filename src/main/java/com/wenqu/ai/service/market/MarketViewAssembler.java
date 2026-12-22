@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.market;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.UserMapper;
@@ -11,13 +17,6 @@ import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.util.McpServerRules;
 import com.wenqu.ai.vo.market.MarketItemVo;
 import lombok.RequiredArgsConstructor;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 市场条目视图装配：作者显示名、mine/installed/hasUpdate 徽标与 MCP 四态增强。

@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.project;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Service;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.util.RequestUser;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工作区文件流式下载（HTTP 响应适配：文件名编码、响应头、409/400 JSON 错误体）。

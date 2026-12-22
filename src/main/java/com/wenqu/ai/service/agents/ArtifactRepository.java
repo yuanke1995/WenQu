@@ -1,17 +1,5 @@
 package com.wenqu.ai.service.agents;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.wenqu.ai.mapper.ArtifactMapper;
-import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.model.Artifact;
-import com.wenqu.ai.model.Session;
-import com.wenqu.ai.util.PreviewTypes;
-import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -19,7 +7,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.wenqu.ai.mapper.ArtifactMapper;
+import com.wenqu.ai.mapper.SessionMapper;
+import com.wenqu.ai.model.Artifact;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.util.PreviewTypes;
 import com.wenqu.ai.service.project.ProjectService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 产物数据访问协作者：列表查询/筛选/排序、会话标题批量读取、归属迁移与删除等落库操作。

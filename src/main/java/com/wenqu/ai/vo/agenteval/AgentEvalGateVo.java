@@ -1,10 +1,9 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 import java.util.List;
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 门禁状态（五态 + 上下文；gateCheck 时追加 changes）。

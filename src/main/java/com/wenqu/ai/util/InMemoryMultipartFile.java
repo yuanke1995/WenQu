@@ -1,13 +1,12 @@
 package com.wenqu.ai.util;
 
-import org.springframework.lang.Nullable;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import org.springframework.lang.Nullable;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 内存字节 → MultipartFile 的最小桥接（知识库导入把 zip 内源文件递交上传管线用）。

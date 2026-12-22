@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.document;
 
+import java.util.ArrayList;
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.common.DuplicateUploadException;
 import com.wenqu.ai.dto.DocumentUploadRequest;
@@ -9,13 +14,7 @@ import com.wenqu.ai.vo.document.DocumentRowVo;
 import com.wenqu.ai.vo.document.RecycleBatchItemVo;
 import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 文档上传入口编排：限流、大小/描述/目标库校验、单/批上传与网页导入、审计记录。

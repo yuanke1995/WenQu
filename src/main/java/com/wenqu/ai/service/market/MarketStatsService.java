@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.market;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.mapper.MarketInstallLogMapper;
 import com.wenqu.ai.mapper.MarketItemMapper;
@@ -11,15 +19,6 @@ import com.wenqu.ai.vo.market.MarketStatPointVo;
 import com.wenqu.ai.vo.market.MarketStatsVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 市场作者统计：近 N 天安装趋势、最近安装人与安装流水保留期清理。

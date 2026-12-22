@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.chat;
 
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.Set;
 import com.wenqu.ai.service.session.SessionService;
 
 /**

@@ -1,5 +1,14 @@
 package com.wenqu.ai.service.openrun;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import com.wenqu.ai.agentx.FrameworkSessions;
@@ -13,16 +22,6 @@ import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import com.wenqu.ai.util.PreviewTypes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 /**
  * v1 run 的控制面：审批 / 产物 / 插话 / 停止（A1 第二批）。

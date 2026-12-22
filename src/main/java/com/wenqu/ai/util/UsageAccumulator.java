@@ -1,11 +1,10 @@
 package com.wenqu.ai.util;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.metadata.Usage;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.ai.chat.metadata.Usage;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 一次问答/一次请求链路内的 usage 逐轮累加器。

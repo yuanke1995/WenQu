@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.trace;
 
+import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.time.LocalDateTime;
 
 /**
  * 执行追踪列表行（对话型与工作流型共用基字段，各自追加专属字段）。

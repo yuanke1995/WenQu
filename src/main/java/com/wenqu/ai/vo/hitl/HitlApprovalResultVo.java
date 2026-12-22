@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.hitl;
 
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.List;
 
 /**
  * 工具审批裁决结果。

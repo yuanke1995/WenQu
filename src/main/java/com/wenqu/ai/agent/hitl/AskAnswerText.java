@@ -1,10 +1,9 @@
 package com.wenqu.ai.agent.hitl;
 
-import com.alibaba.fastjson2.JSON;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
 
 /**
  * 提问卡「作答 → 送模型的文本」的单一真源。

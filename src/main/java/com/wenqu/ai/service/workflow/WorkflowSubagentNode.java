@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.workflow;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.agent.chat.ChatCommand;
@@ -8,19 +13,13 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Session;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.TurnSource;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工作流子智能体节点体：复用 ChatService.chat 全管线，经 CollectingSseEmitter 收集回答并清理临时会话。

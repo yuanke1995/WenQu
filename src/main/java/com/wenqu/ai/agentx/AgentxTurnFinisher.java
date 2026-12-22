@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.RelatedPrompt;
@@ -16,10 +19,6 @@ import com.wenqu.ai.service.project.ProjectTurnChangesService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 一轮的收尾（从 AgentscopeChatEngine 抽出）：落库、下发 done 帧、进问答台账、目标轮终拍、webhook。

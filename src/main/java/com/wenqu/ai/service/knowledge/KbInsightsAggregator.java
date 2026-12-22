@@ -1,5 +1,15 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.model.AiDocument;
@@ -16,20 +26,9 @@ import com.wenqu.ai.vo.kb.KbRecentVo;
 import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.vo.kb.KbTopDocVo;
 import com.wenqu.ai.service.knowledge.KbInsightsTrendAggregator.TrendData;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import com.wenqu.ai.service.document.DocumentService;
 import com.wenqu.ai.service.document.DocumentStatsService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 知识库概览与单库洞察的聚合装配：把文档健康分布、命中统计、趋势聚合与最近活动组装成 VO。

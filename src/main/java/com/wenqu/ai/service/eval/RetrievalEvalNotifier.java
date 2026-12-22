@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.service.org.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
-import com.wenqu.ai.service.org.NotificationService;
 
 /**
  * 检索评估通知与配置指纹协作者：运行结束通知、下滑预警通知、库级配置指纹查询。

@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.market;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
@@ -10,13 +14,8 @@ import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.vo.market.MarketInstallVo;
 import com.wenqu.ai.vo.market.MarketItemVo;
-import lombok.RequiredArgsConstructor;
-
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 import com.wenqu.ai.service.workflow.WorkflowService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 市场一键安装（安装即复制）：按物品类型分派到技能安装、工作流/智能体 fork 或 MCP 接入。

@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.parser.ocr.OcrEngine;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.parser.ocr.OcrEngine;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 版面解析引擎目录（知识库编辑页「版面还原」二级选择用）。

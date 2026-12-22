@@ -1,5 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.tool.ToolFamily;
@@ -7,13 +13,6 @@ import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 
 /**
  * 把工具族 provider 的回调包装成本轮工具持有对象，并生成调用期落点。

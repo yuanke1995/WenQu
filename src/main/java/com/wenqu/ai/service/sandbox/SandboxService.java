@@ -1,19 +1,18 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.util.List;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
-import io.agentscope.harness.agent.sandbox.SandboxContext;
-import jakarta.annotation.PreDestroy;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.project.ProjectTurnChangesService;
 import com.wenqu.ai.service.session.SessionWorkspaceService;
+import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
+import io.agentscope.harness.agent.sandbox.SandboxContext;
 
 /**
  * 沙盒生命周期与 backend 装配（本工程特有的那一层薄壳）。

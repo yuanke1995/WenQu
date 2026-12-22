@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.SteerQueueHooks;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
@@ -11,8 +12,6 @@ import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.util.List;
 
 /**
  * 框架引擎：这一轮的<b>控制流完全由 AgentScope 持有</b>——推理循环、工具派发、权限判定、会话状态、

@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.join;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 邀请加入页预览。 */
 @Schema(description = "邀请加入页预览（品牌 + 邀请约束）")

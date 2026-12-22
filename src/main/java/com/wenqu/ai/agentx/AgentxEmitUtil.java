@@ -1,16 +1,14 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.TurnRegistry;
-import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.engine.RunEventType;
-import io.agentscope.core.session.SessionEvent;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
+import com.wenqu.ai.agent.chat.TurnRegistry;
+import com.wenqu.ai.engine.RunChannel;
+import com.wenqu.ai.engine.RunEventType;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolNameOf;
+import io.agentscope.core.session.SessionEvent;
 
 /**
  * SSE 帧发射与人工等待记账的小工具（从 AgentscopeChatEngine 抽出）。

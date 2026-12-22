@@ -1,21 +1,20 @@
 package com.wenqu.ai.service.mcp;
 
-import com.wenqu.ai.model.UserMcp;
-import com.wenqu.ai.vo.mcp.McpServerRowVo;
-import com.wenqu.ai.vo.mcp.McpToolVo;
-import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.spec.McpSchema;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.UserMcp;
+import com.wenqu.ai.vo.mcp.McpServerRowVo;
+import com.wenqu.ai.vo.mcp.McpToolVo;
 import com.wenqu.ai.service.config.ConfigCryptoService;
 import com.wenqu.ai.service.config.ConfigService;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * MCP 服务状态读取：在线校验、工具清单补齐与服务名枚举。

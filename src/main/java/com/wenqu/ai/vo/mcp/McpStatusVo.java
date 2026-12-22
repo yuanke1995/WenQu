@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.mcp;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** MCP 面板状态（工具总闸 + 服务清单）。 */
 @Schema(description = "MCP 面板状态")

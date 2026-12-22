@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.auth;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 登录返回里的用户画像。 */
 @Schema(description = "登录返回的用户画像")

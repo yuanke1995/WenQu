@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.document;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -9,13 +15,6 @@ import com.wenqu.ai.model.Chunk;
 import com.wenqu.ai.model.Knowledge;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 解析增量重建：旧块按指纹匹配复用，新增/变更块入库并生成待向量化文档。

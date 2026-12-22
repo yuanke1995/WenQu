@@ -1,12 +1,12 @@
 package com.wenqu.ai.agent.tool.guard;
 
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.ToolApprover;
 import com.wenqu.ai.agent.tool.ToolGuard;
 import com.wenqu.ai.agent.tool.ToolInvocation;
 import com.wenqu.ai.agent.tool.ToolTurnContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 /**
  * 审批闸（守卫链第三条，排在预算闸之后：与迁移前「过预算闸记账、再进审批等待」的时序一致，

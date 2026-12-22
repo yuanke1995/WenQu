@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.model.ModelRegistryService;
@@ -7,8 +8,6 @@ import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.RequiredArgsConstructor;
-
-import java.util.List;
 
 /**
  * 框架原生文件/命令工具的护栏 + 读图工具挂载（从 AgentscopeChatEngine 抽出）。

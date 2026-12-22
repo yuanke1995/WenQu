@@ -1,9 +1,8 @@
 package com.wenqu.ai.dto;
 
+import java.time.LocalDateTime;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * 会话列表项 DTO

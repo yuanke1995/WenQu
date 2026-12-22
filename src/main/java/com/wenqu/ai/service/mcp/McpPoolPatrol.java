@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.UserMcp;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * MCP 连接定时健康巡检：把「远端挂掉却还显示已连接」的窗口收掉。

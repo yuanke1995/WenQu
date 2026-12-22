@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.audit;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 审计哈希链校验结果。 */
 @Schema(description = "审计哈希链校验结果")

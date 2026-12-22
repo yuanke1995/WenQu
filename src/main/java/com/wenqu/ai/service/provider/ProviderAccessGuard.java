@@ -1,11 +1,11 @@
 package com.wenqu.ai.service.provider;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Provider;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 供应商写操作管理权门槛：归属人本人；管理员级可管全部（运维视角）。

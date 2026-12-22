@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.org;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -11,19 +17,12 @@ import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.UserRole;
 import com.wenqu.ai.vo.user.UserBatchFailureVo;
 import com.wenqu.ai.vo.user.UserBatchVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.auth.AuthService;
 import com.wenqu.ai.service.auth.IdentityService;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 成员管理的写路径：新建/编辑/删除用户、批量操作、邮箱与身份解绑。

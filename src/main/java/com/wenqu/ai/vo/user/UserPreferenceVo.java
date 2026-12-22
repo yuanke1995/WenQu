@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.user;
 
+import java.util.List;
 import com.wenqu.ai.vo.provider.ProviderGroupVo;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.List;
 
 /** 个人偏好（默认模型与长期记忆开关）。 */
 @Schema(description = "个人偏好")

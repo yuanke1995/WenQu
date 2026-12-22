@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.auth;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.vo.auth.SsoExchangeVo;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.vo.auth.SsoExchangeVo;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * SSO 一次性登录 code 存储：OIDC 回调与 SAML ACS 成功后，把「token + user + redirectPath」

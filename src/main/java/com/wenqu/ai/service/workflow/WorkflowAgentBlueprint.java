@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.workflow;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.Agent;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Agent;
 
 /**
  * 「智能体委派编排 → 工作流 DSL」的一键转换（从 {@link WorkflowService#createFromAgent} 抽出）。

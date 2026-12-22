@@ -1,5 +1,12 @@
 package com.wenqu.ai.agent.chat;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.config.ConfigService;
@@ -8,14 +15,6 @@ import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.retrieval.RetrievalGate;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 被咨询子智能体交回资料的登记协作者：按父轮问题重排、过门、按配额筛除后

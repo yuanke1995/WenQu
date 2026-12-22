@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.serviceaccountapi;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ServiceAccountCreateRequest;
@@ -11,10 +14,6 @@ import com.wenqu.ai.vo.serviceaccount.ServiceAccountCreatedVo;
 import com.wenqu.ai.vo.serviceaccount.ServiceAccountTokenVo;
 import com.wenqu.ai.vo.serviceaccount.ServiceAccountVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /** 服务账号 CRUD、令牌签发/轮换与角色查询编排。 */
 @Service

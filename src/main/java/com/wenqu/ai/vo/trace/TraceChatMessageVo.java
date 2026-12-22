@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.trace;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 对话型详情里的回答消息（全过程视图）。 */
 @Schema(description = "对话型详情里的回答消息（全过程视图）")

@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.user;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 批量操作成员的结果。 */
 @Schema(description = "批量操作成员的结果（逐条独立成败）")

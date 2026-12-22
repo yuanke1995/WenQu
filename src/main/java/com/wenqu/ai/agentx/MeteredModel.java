@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.service.ops.UsageLedgerService;
 import com.wenqu.ai.util.UsageAttr;
 import io.agentscope.core.message.Msg;
@@ -10,8 +11,6 @@ import io.agentscope.core.model.Model;
 import io.agentscope.core.model.ToolSchema;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.SignalType;
-
-import java.util.List;
 
 /**
  * 框架模型出口的记账装饰器：一次 {@code stream} 订阅记一行用量台账。

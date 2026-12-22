@@ -1,11 +1,5 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.agents.VisionService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -13,6 +7,11 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.agents.VisionService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Docx 图片视觉描述并发协作者：有界线程池 + 动态并发信号量，负责提交描述任务与降级兜底。

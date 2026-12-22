@@ -1,12 +1,5 @@
 package com.wenqu.ai.service.user;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.mapper.UserRoleMapper;
-import com.wenqu.ai.model.UserRole;
-import com.wenqu.ai.util.RequestUser;
-import lombok.extern.slf4j.Slf4j;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,10 +8,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.mapper.UserRoleMapper;
+import com.wenqu.ai.model.UserRole;
+import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.service.session.ReplicaCoordination;
 import com.wenqu.ai.service.org.RoleCommandSupport;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 用户-角色数据访问与判定核心（从 {@link UserRoleService} 抽出）。

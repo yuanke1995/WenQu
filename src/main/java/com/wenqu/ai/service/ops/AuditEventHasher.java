@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.ops;
 
-import com.wenqu.ai.model.AuditEvent;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import com.wenqu.ai.model.AuditEvent;
 
 /**
  * 审计事件行哈希：把一行业务字段按固定顺序拼成规范串后取 SHA-256。

@@ -1,5 +1,11 @@
 package com.wenqu.ai.config;
 
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.ApiKey;
@@ -8,13 +14,6 @@ import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.auth.AuthService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.HandlerInterceptor;
-
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.chat.OnlinePresenceService;
 import com.wenqu.ai.service.org.ServiceAccountService;

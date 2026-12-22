@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
+import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 解析向量化批次：分批写入向量库并做删除感知。

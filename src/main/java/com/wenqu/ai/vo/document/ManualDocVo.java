@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.document;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 官方手册篇目。 */
 @Schema(description = "官方手册篇目（随版本分发，同步后入库）")

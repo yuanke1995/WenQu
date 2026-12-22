@@ -1,5 +1,8 @@
 package com.wenqu.ai.config;
 
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.wenqu.ai.common.TenantResolutionException;
 import com.wenqu.ai.util.RequestUser;
@@ -7,10 +10,6 @@ import com.wenqu.ai.util.TenantContext;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.schema.Column;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Set;
 
 /**
  * 租户行级过滤判据，交给 MyBatis-Plus 的 {@code TenantLineInnerInterceptor} 用——

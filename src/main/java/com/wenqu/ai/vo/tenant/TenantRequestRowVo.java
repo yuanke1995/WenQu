@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.tenant;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 租户开通申请单行（管理端清单 / 驳回返回）。 */
 @Schema(description = "租户开通申请单行（管理端清单 / 驳回返回）")

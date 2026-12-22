@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.openrunapi;
 
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.config.SecurityConfig;
 import com.wenqu.ai.dto.OpenRunApprovalRequest;
 import com.wenqu.ai.dto.OpenRunCreateRequest;
@@ -11,12 +15,7 @@ import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.openrun.OpenRunService;
 import com.wenqu.ai.service.openrun.RunControlService;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.Map;
 
 /** v1 run 原语的 Key scope 校验、限流与请求解包编排。 */
 @Service

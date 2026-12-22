@@ -1,11 +1,9 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 智能体评测套件设置请求（保留字段出现语义）。 */
 @Schema(description = "评测套件设置请求（原始 JSON，按出现字段更新）")

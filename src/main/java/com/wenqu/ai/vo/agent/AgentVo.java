@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.agent;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.Agent;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.Agent;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 智能体视图（列表 / 详情 / 创建 / 编辑 / 回滚返回共用）。

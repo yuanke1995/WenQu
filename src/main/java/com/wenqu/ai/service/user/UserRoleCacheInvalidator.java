@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.user;
 
-import com.wenqu.ai.config.UserContextInterceptor;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import com.wenqu.ai.config.UserContextInterceptor;
 import com.wenqu.ai.service.session.ReplicaCoordination;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 用户角色缓存与跨副本失效（从 {@link UserRoleService} 抽出）。

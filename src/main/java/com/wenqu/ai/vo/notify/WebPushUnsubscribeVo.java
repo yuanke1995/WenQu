@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.notify;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 退订推送的结果。 */
 @Schema(description = "退订推送的结果")

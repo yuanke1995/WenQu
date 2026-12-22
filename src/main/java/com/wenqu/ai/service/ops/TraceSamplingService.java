@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.ops;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wenqu.ai.common.BizException;
@@ -16,17 +22,10 @@ import com.wenqu.ai.vo.trace.TracePoolPageVo;
 import com.wenqu.ai.vo.trace.TracePoolRowVo;
 import com.wenqu.ai.vo.trace.TraceSampleResultVo;
 import com.wenqu.ai.vo.trace.TraceStatsVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Trace 采样池（线上自动采样 → 标注 → 回流评测集）。

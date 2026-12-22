@@ -2,9 +2,8 @@ package com.wenqu.ai.agent.chat;
 
 // 问渠轮次台账 / 个性化提示词 —— AgentScope 框架不提供等价能力，框架引擎(agentx)与共享服务仍依赖此文件。
 
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * 本轮身份把手：turnId + userId + 通道，外加一个跨线程标志（叫停）。

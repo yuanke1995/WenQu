@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.notificationapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.NotificationQuery;
 import com.wenqu.ai.dto.NotificationClearRequest;
 import com.wenqu.ai.dto.NotificationIdsRequest;
@@ -18,9 +20,6 @@ import com.wenqu.ai.vo.notify.NotificationPreferencesVo;
 import com.wenqu.ai.vo.notify.NotificationUnreadVo;
 import com.wenqu.ai.vo.notify.NotificationUpdatedVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 站内通知与通知偏好编排。 */
 @Service

@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.model.Knowledge;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
+import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.QaIndexService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 回滚后的 QA / 子块附加索引重建：块内容已变化（且块 id 可能换），旧索引全量作废后按回滚内容重建。

@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.chat;
 
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
-import org.springframework.stereotype.Component;
-
-import java.util.function.Function;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.session.SessionService;
 

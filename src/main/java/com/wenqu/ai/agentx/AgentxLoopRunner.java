@@ -1,11 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.service.goal.GoalService;
-import java.util.function.IntSupplier;
-import java.util.function.LongSupplier;
 import lombok.RequiredArgsConstructor;
 
 /**

@@ -1,13 +1,12 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * AI 接口表（RBAC 鉴权数据源）。

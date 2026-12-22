@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.goal;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 目标收尾结论。 */
 @Schema(description = "目标收尾结论（完成/未完成的判定与证据）")

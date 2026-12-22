@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.tenant;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.vo.tenant.TenantMaterialVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 租户开通申请的材料信息归一化与出参签名。

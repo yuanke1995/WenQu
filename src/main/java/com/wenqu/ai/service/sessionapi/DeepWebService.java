@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.sessionapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.DeepActionRequest;
 import com.wenqu.ai.dto.DeepStartRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -11,9 +13,6 @@ import com.wenqu.ai.vo.goal.GoalEventVo;
 import com.wenqu.ai.vo.goal.GoalPendingVo;
 import com.wenqu.ai.vo.goal.GoalVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 深度执行 REST：开始/动作/当前目标/会话目标/事件账本。 */
 @Service

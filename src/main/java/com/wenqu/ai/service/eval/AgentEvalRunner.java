@@ -1,5 +1,14 @@
 package com.wenqu.ai.service.eval;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AgentEvalRunMapper;
@@ -9,18 +18,8 @@ import com.wenqu.ai.model.AgentEvalSuite;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import com.wenqu.ai.service.org.NotificationService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 智能体评测执行器：一题一轮走<b>真实问答流水线</b>（检索/人设/工具/引用与网页问答完全一致，

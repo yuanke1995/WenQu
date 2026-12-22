@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.artifact;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 批量移动产物到同一工作区的结果。 */
 @Schema(description = "批量移动产物的结果")

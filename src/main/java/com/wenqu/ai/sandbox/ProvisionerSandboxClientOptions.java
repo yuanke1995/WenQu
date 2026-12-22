@@ -1,8 +1,8 @@
 package com.wenqu.ai.sandbox;
 
+import java.util.function.Supplier;
 import io.agentscope.harness.agent.sandbox.SandboxClient;
 import io.agentscope.harness.agent.sandbox.SandboxClientOptions;
-import java.util.function.Supplier;
 
 /**
  * 框架 {@link SandboxClientOptions} 的问渠实现 —— 承载「这一轮沙盒是谁」的信息。

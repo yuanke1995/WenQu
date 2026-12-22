@@ -1,15 +1,14 @@
 package com.wenqu.ai.agentx;
 
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.service.session.ReplicaCoordination;
-import jakarta.annotation.PostConstruct;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.service.session.ReplicaCoordination;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 框架会话的<b>跨副本协调</b>：三件事外置，实例本体不动。

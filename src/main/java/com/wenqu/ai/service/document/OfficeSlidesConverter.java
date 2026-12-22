@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.document;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.apache.poi.xslf.usermodel.XSLFShape;
 import org.apache.poi.xslf.usermodel.XSLFSlide;
 import org.apache.poi.xslf.usermodel.XSLFTextShape;
-
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 
 /** pptx 纯 POI 转换：逐页文本提取与 HTML 渲染。 */
 final class OfficeSlidesConverter {

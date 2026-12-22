@@ -1,9 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.util.Map;
 
 /**
  * 跟随循环的轻量状态镜像（从 AgentscopeChatEngine 抽出）。

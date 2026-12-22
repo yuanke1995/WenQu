@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.document;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -9,9 +11,6 @@ import com.wenqu.ai.model.ParseTask;
 import com.wenqu.ai.vo.document.ParseDeadTaskVo;
 import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 解析任务表与文档行的读写访问（入队、清理、作废清单、队列统计）。

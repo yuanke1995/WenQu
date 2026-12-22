@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.provider;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ProviderTestRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ops.ConnectivityProbeService;
@@ -8,7 +9,6 @@ import com.wenqu.ai.service.model.ModelQuotaService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.vo.provider.ProviderProbeVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 
 /**

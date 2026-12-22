@@ -1,13 +1,5 @@
 package com.wenqu.ai.agent.goal;
 
-import com.wenqu.ai.model.Goal;
-import com.wenqu.ai.service.goal.GoalService;
-import jakarta.annotation.PreDestroy;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.stereotype.Component;
-
 import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
 import java.util.List;
@@ -17,6 +9,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import jakarta.annotation.PreDestroy;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.Goal;
+import com.wenqu.ai.service.goal.GoalService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 目标调度器：任务运行时的「心跳」。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
@@ -11,10 +14,6 @@ import com.wenqu.ai.service.agents.ToolAssemblyService;
 import com.wenqu.ai.service.workflowtool.WorkflowToolService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashSet;
-import java.util.Set;
 
 /**
  * 本轮权限档位、智能体解析与工具步数/停止判据。

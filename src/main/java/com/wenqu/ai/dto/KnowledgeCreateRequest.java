@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Data;
 
 /** 手动新增知识块请求：标题/正文必填由领域服务校验，docId 可选关联已有文档。 */

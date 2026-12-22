@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.graph;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 修复搬迁文档图谱的结果（逐文档明细为动态块）。 */
 @Schema(description = "修复搬迁文档图谱的结果")

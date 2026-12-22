@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.config;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 配置来源追踪（对账结果 + 逐键明细）。 */
 @Schema(description = "配置来源追踪")

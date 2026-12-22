@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 选择器用的模型行（ref = providerId/modelId，不暴露 baseUrl/apiKey）。 */
 @Schema(description = "选择器用的模型行（不暴露 baseUrl/apiKey）")

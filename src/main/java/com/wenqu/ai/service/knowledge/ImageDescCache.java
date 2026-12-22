@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.ImageDescMapper;
 import com.wenqu.ai.model.ImageDesc;
-import lombok.extern.slf4j.Slf4j;
 import com.wenqu.ai.vo.ops.DescCacheStatsVo;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 图片描述缓存（内容寻址，MySQL 持久化）

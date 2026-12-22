@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.context.CitationIntegrityService;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.agent.tool.ToolRegistry;
@@ -12,8 +14,6 @@ import com.wenqu.ai.service.user.UserConfigService;
 import com.wenqu.ai.skill.SkillStatsStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎构造依赖（第二组）：咨询/引用、项目与技能、组织与用户配置。

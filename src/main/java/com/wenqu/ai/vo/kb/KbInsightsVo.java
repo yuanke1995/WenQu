@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 单库洞察。 */
 @Schema(description = "单库洞察（健康、覆盖、趋势、Top 文档、未命中、最近活动）")

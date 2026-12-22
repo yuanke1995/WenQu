@@ -1,5 +1,12 @@
 package com.wenqu.ai.controller;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.vo.chat.KnowledgeDetailVo;
 import com.wenqu.ai.vo.chat.MessageGroupMutationVo;
 import com.wenqu.ai.dto.MessageGroupSwitchRequest;
@@ -9,13 +16,6 @@ import com.wenqu.ai.service.chatmsgapi.ChatMessageGroupWebService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 引用溯源要的知识块详情，以及编辑重发产生的消息分支（切换/撤销）。

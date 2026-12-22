@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 驳回后重新申请预填视图。 */
 @Schema(description = "驳回后重新申请预填视图")

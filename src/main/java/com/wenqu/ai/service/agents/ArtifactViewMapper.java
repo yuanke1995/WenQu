@@ -1,18 +1,17 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.util.FileNameSanitizer;
 import com.wenqu.ai.util.PreviewTypes;
 import com.wenqu.ai.vo.artifact.ArtifactRowVo;
-import org.springframework.stereotype.Component;
-
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 

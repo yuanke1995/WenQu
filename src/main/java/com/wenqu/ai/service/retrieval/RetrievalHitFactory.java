@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.model.Knowledge;
-import org.springframework.ai.document.Document;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.ai.document.Document;
+import com.wenqu.ai.model.Knowledge;
 
 /**
  * 检索命中对象的构建与归一（从 {@link HybridRetrievalService} 抽出的纯函数）。

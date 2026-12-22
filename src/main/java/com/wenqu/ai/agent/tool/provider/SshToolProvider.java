@@ -1,15 +1,14 @@
 package com.wenqu.ai.agent.tool.provider;
 
+import java.util.List;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.SideEffect;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.ssh.SshChatTool;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * SSH 远程命令族：普通会话里说「ssh wenqu 上去看看」时用的那把工具。

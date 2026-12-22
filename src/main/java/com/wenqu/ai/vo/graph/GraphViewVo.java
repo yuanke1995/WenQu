@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 图谱视图（画图数据）。 */
 @Schema(description = "图谱视图（画图数据）")

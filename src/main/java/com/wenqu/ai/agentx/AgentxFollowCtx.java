@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.engine.RunChannel;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
-
-import java.util.Map;
 
 /**
  * 一轮跟随的共享状态（从 AgentxFollowRunner 的内部类抽出）。

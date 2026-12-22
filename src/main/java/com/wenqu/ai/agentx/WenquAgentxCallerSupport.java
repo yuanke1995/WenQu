@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 在工具线程上复原「这一轮是谁、这一轮显式改过哪些检索参数」，用完复原回去。

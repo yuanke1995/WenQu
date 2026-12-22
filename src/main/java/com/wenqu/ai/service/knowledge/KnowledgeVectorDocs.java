@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.wenqu.ai.model.Knowledge;
-import org.springframework.ai.document.Document;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.ai.document.Document;
+import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.document.DocumentAclTags;
 import com.wenqu.ai.service.document.DocumentTextUtils;
 

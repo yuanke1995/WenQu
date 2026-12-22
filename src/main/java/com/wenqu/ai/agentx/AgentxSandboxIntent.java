@@ -1,14 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Locale;
+import java.util.regex.Pattern;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * 聊天档 / 工作区档的判档（从 AgentscopeChatEngine 抽出）。

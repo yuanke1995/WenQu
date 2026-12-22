@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.skill.SkillRef;
 import io.agentscope.core.skill.SkillFilter;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.LinkedHashSet;
-import java.util.Set;
 
 /**
  * 智能体的技能过滤口径（从 AgentscopeChatEngine 抽出）。

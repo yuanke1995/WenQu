@@ -1,18 +1,17 @@
 package com.wenqu.ai.service.chat;
 
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.dto.ChatRequest;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
-import java.util.UUID;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserImageService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 被挡下提问的收束协作者：提问落库、错误帧下发、消息行失败原因与账本留痕。

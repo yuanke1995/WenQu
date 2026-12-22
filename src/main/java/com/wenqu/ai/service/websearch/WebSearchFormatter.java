@@ -1,10 +1,9 @@
 package com.wenqu.ai.service.websearch;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.CitationConvention;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.util.UntrustedContent;
-
-import java.util.List;
 
 /**
  * 联网搜索/抓取结果的文本编排协作者：把保留结果拼成模型可见的回答片段

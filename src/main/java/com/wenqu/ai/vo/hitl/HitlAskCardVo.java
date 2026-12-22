@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.hitl;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 待答提问卡。 */
 @Schema(description = "待答提问卡（刷新/换设备后重建用）")

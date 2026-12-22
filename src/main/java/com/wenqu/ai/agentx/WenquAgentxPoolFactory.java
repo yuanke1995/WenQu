@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.service.config.ConfigService;
@@ -8,9 +10,7 @@ import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.document.SourceTypeResolver;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 本轮的引用池装配。

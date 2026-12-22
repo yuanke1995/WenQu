@@ -1,14 +1,12 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.SteerReceipts;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import com.wenqu.ai.agent.chat.SteerReceipts;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 计划版本输出与未送达插话的投影（从 AgentscopeChatEngine 抽出）。

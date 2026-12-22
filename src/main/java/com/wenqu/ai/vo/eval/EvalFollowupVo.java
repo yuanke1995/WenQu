@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 追问改写评估结果（基线 vs 改写 两组指标）。 */
 @Schema(description = "追问改写评估结果（基线 vs 改写）")

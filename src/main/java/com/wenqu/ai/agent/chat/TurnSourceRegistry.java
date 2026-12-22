@@ -1,5 +1,12 @@
 package com.wenqu.ai.agent.chat;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
@@ -12,14 +19,6 @@ import com.wenqu.ai.service.websearch.WebSearchResult;
 import com.wenqu.ai.service.websearch.WebSearchService;
 import com.wenqu.ai.service.websearch.WebSearchTools;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 本轮的<b>引用池</b>：一条编号空间（[1..N]）+ 与之绑定的来源清单、图片编号与注册入口。

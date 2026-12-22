@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -14,14 +21,6 @@ import com.wenqu.ai.model.RetrievalEvalSet;
 import com.wenqu.ai.vo.eval.EvalRegressionItemVo;
 import com.wenqu.ai.vo.eval.EvalRegressionVo;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 检索评估 P3-6：把一次运行里的失败样本纳入回归集。

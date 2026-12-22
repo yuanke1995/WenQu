@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.artifact;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 批量删除产物的结果。 */
 @Schema(description = "批量删除产物的结果")

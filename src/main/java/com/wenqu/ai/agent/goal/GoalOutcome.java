@@ -1,11 +1,10 @@
 package com.wenqu.ai.agent.goal;
 
-import com.alibaba.fastjson2.JSON;
-import lombok.Data;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import com.alibaba.fastjson2.JSON;
+import lombok.Data;
 
 /**
  * 结构化 Outcome：目标结束（完成/失败/受阻）时写进 {@code c_ai_goal.outcome_json}。

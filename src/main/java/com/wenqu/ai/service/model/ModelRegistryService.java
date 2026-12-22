@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
 import com.wenqu.ai.vo.provider.ProviderSaveCmd;
@@ -10,20 +18,11 @@ import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
 import com.wenqu.ai.vo.provider.ProviderRemoteModelVo;
 import com.wenqu.ai.vo.provider.ProviderRowVo;
 import com.wenqu.ai.util.RequestUser;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import com.wenqu.ai.service.config.ConfigCryptoService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
 import com.wenqu.ai.service.openai.DynamicOpenAiChatModel;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 模型供应商注册中心：供应商（OpenAI 兼容网关档案）+ 模型库（按类型分类登记）的统一管理入口。

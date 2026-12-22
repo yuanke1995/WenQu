@@ -1,9 +1,8 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.common.BizException;
-
 import java.util.Locale;
 import java.util.regex.Pattern;
+import com.wenqu.ai.common.BizException;
 
 /**
  * 技能引用：让「谁的那把技能」可精确表达，同时兼容历史裸名与 {@code {uid}/{name}}。

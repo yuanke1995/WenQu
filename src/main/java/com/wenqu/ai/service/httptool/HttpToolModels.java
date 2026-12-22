@@ -1,11 +1,5 @@
 package com.wenqu.ai.service.httptool;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.common.BizException;
-import lombok.Data;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -13,6 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.common.BizException;
+import lombok.Data;
 
 /**
  * HTTP 工具集的归一化模型、上限与凭据口径（智能体自有配置，存 {@code c_ai_agent.http_tools} JSON 列）。

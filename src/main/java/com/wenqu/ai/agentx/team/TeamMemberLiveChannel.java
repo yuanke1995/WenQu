@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEvent;
 import com.wenqu.ai.engine.RunEventType;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 成员轮的直播出口：包住那条收集型通道，<b>只加一条抄送</b>，其余语义逐字不变。

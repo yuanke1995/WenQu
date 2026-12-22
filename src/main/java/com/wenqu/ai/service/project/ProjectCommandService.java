@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.project;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ProjectBindExecutorRequest;
 import com.wenqu.ai.dto.ProjectBindSshAliasRequest;
 import com.wenqu.ai.dto.ProjectCreateRequest;
@@ -16,9 +18,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.project.ProjectItemVo;
 import com.wenqu.ai.vo.project.ProjectRowVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * 工作区写操作编排：设置/归档、记忆与文件保存、事项增删改、新建（本机/SSH 别名/模板复制）、

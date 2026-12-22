@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.chat;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 附件仍在有效期内的校验结果。 */
 @Schema(description = "附件仍在有效期内的校验结果")

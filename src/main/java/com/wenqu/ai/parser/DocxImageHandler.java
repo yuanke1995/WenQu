@@ -1,16 +1,15 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.config.ConfigKeys;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.xwpf.usermodel.XWPFPictureData;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apache.poi.xwpf.usermodel.XWPFPictureData;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.config.ConfigKeys;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Docx 图片解析协作者：类型过滤 → 数量上限 → 去重 → 压缩落盘 → 异步并发视觉描述，

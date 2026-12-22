@@ -1,20 +1,19 @@
 package com.wenqu.ai.service.websearch;
 
-import com.wenqu.ai.agentx.WenquAgentxTools;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.retrieval.RerankService;
-import com.wenqu.ai.service.retrieval.WebPageFetcher;
-import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.tool.annotation.Tool;
-import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.agentx.WenquAgentxTools;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.retrieval.WebPageFetcher;
 
 /**
  * 联网搜索工具（Function Calling / Tool Calling）。

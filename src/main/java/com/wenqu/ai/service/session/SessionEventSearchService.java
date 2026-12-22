@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.session;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.mapper.SessionEventMapper;
@@ -7,13 +13,6 @@ import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.SessionEvent;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 历史对话「回溯」：在<b>当前用户自己</b>的会话事件账本（{@code c_ai_session_event}）里

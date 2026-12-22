@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.apikey;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 开放 API 漏斗洞察（签发 → 首调 → 留存）。

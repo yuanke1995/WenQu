@@ -1,7 +1,5 @@
 package com.wenqu.ai.service.auth;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -11,6 +9,7 @@ import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * SAML 证书 / 私钥 / 配置指纹工具（从 {@link SamlService} 抽出）。

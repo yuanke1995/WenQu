@@ -1,25 +1,24 @@
 package com.wenqu.ai.service.workflow;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.cloud.ai.graph.OverAllState;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.skill.SkillRef;
-import com.wenqu.ai.skill.WenquSkillRepository;
-import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.skill.AgentSkill;
-import lombok.RequiredArgsConstructor;
-import org.springframework.ai.mcp.SyncMcpToolCallback;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import org.springframework.ai.mcp.SyncMcpToolCallback;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.cloud.ai.graph.OverAllState;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.skill.SkillRef;
+import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.service.mcp.McpClientService;
+import io.agentscope.core.agent.RuntimeContext;
+import io.agentscope.core.skill.AgentSkill;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工作流生态节点体：skill（注入技能全文）与 mcp（直调 MCP 工具，走聊天守卫链之外的旁路）。

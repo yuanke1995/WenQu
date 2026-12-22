@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.traceapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TraceQuery;
 import com.wenqu.ai.dto.TraceLabelRequest;
@@ -15,9 +17,6 @@ import com.wenqu.ai.vo.trace.TraceSampleResultVo;
 import com.wenqu.ai.vo.trace.TraceStatsVo;
 import com.wenqu.ai.vo.trace.TraceWorkflowDetailVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 执行 Trace 与运营闭环接口编排。 */
 @Service

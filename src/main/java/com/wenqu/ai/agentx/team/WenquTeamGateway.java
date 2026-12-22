@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.chat.ChatRunBus;
@@ -12,10 +15,6 @@ import io.agentscope.harness.agent.team.LocalTeamClient;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 框架团队底座的问渠门面：把 {@link LocalTeamClient}（框架自带任务板/邮箱/名册）与

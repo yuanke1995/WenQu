@@ -1,5 +1,12 @@
 package com.wenqu.ai.agent.hitl;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -9,14 +16,6 @@ import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.vo.hitl.HitlPlanCardVo;
 import com.wenqu.ai.vo.hitl.HitlPlanVersionVo;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * 执行计划批准卡：挂起/裁决/待批计划卡恢复（含版本链与血缘重建）。

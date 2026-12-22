@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.roleapi;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.RoleDataScopeRequest;
 import com.wenqu.ai.dto.RoleDeniesRequest;
@@ -20,12 +25,6 @@ import com.wenqu.ai.vo.rbac.RoleOverviewVo;
 import com.wenqu.ai.vo.rbac.RolePermissionVo;
 import com.wenqu.ai.vo.rbac.RoleVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /** 角色 CRUD、权限绑定、数据范围与成员/授权点聚合编排。 */
 @Service

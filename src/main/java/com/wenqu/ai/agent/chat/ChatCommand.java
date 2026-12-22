@@ -2,11 +2,10 @@ package com.wenqu.ai.agent.chat;
 
 // 问渠轮次台账 / 个性化提示词 —— AgentScope 框架不提供等价能力，框架引擎(agentx)与共享服务仍依赖此文件。
 
+import java.util.List;
 import com.wenqu.ai.dto.ChatRequest;
 import lombok.Builder;
 import lombok.Getter;
-
-import java.util.List;
 
 /**
  * 一轮问答的入参对象（把 {@code ChatService.chat(...)} 的十个 telescoping 重载收成这一个）。

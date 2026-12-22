@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.SteerReceipts;
@@ -10,8 +11,6 @@ import com.wenqu.ai.service.model.ModelRegistryService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Map;
 
 /**
  * 提交本轮并起跟随（从 AgentscopeChatEngine 抽出）：起表基准早帧、技能命中帧、跟随循环，

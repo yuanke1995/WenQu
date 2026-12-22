@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.rbac;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 用户的有效授权点视图。 */
 @Schema(description = "用户的有效授权点视图")

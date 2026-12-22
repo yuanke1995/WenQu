@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.artifactapi;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ArtifactQuery;
 import com.wenqu.ai.dto.ArtifactBatchRequest;
 import com.wenqu.ai.dto.ArtifactProjectRequest;
@@ -15,14 +22,6 @@ import com.wenqu.ai.vo.artifact.ArtifactRowVo;
 import com.wenqu.ai.vo.artifact.ArtifactSignVo;
 import com.wenqu.ai.vo.artifact.ArtifactStatsVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.io.IOException;
-import java.io.OutputStream;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 
 /** 产物接口编排：归属取当前登录人，批量/下载打包/错误包络在这里统一处理。 */
 @Service

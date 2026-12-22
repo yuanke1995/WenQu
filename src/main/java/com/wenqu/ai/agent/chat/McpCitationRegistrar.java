@@ -1,10 +1,5 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService;
-import com.wenqu.ai.service.retrieval.RerankService;
-import com.wenqu.ai.service.websearch.WebSearchService;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +10,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.websearch.WebSearchService;
 
 /**
  * MCP 工具结果引用注册协作者：扫描结果文本里的 http(s) URL 逐个注册来源

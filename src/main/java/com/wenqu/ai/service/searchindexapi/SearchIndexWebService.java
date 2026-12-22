@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.searchindexapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.knowledge.KeywordIndexService;
@@ -8,7 +9,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.ops.SearchIndexStatsVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 
 /** 关键词索引运维：管理员守卫、状态聚合、重建与清空。 */

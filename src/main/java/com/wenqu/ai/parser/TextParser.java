@@ -1,16 +1,15 @@
 package com.wenqu.ai.parser;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Chunk;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 纯文本类解析器（txt / md / markdown / csv）

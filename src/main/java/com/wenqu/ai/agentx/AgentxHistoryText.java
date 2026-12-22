@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import com.wenqu.ai.agentx.output.ModelOutputParser;
 import io.agentscope.core.message.GenerateReason;
 import io.agentscope.core.message.Msg;
 import io.agentscope.harness.agent.session.AgentSession;
-import com.wenqu.ai.agentx.output.ModelOutputParser;
-
-import java.util.List;
 
 /**
  * 从框架 transcript 里取「本轮正文」的几个纯函数（从 AgentscopeChatEngine 抽出）。

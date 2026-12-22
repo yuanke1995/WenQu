@@ -1,10 +1,9 @@
 package com.wenqu.ai.mapper;
 
+import java.util.List;
+import org.apache.ibatis.annotations.Select;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.wenqu.ai.model.TenantRequest;
-import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
 
 /** 租户开通申请：CRUD（BaseMapper）+ 待审计数（铃铛角标用） */
 public interface TenantRequestMapper extends BaseMapper<TenantRequest> {

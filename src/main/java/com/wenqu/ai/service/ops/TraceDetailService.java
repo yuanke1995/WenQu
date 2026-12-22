@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.ops;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
@@ -21,10 +24,6 @@ import com.wenqu.ai.vo.trace.TraceFeedbackVo;
 import com.wenqu.ai.vo.trace.TraceWorkflowDetailVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 统一执行 trace 的详情查询：对话型（日志 + 回答消息全过程 + 反馈 + 采样状态）与工作流型（run 全量）。

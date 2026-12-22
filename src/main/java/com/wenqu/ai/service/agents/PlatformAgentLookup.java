@@ -1,10 +1,10 @@
 package com.wenqu.ai.service.agents;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 平台共享单行智能体的只读取口。

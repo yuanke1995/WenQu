@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.eval;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentEvalRunMapper;
 import com.wenqu.ai.model.Agent;
@@ -13,16 +20,8 @@ import com.wenqu.ai.vo.agenteval.AgentEvalSummaryRowVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSummaryVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalTodoVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalTrendPointVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.agents.AgentService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 评测总览：可见智能体逐行门禁状态 + 汇总统计 + 近 6 周趋势 + 最近回归。

@@ -1,7 +1,7 @@
 package com.wenqu.ai.ssh;
 
-import com.wenqu.ai.executor.ExecutorRegistry;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.executor.ExecutorRegistry;
 
 /**
  * 虚拟执行器按需装配：把 {@code ssh-alias:<deviceId>:<alias>} 解析成

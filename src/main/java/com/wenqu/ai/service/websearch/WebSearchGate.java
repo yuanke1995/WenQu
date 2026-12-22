@@ -1,13 +1,5 @@
 package com.wenqu.ai.service.websearch;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService;
-import com.wenqu.ai.service.retrieval.RerankService;
-import com.wenqu.ai.service.retrieval.RetrievalGate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,6 +7,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService;
+import com.wenqu.ai.service.retrieval.RerankService;
+import com.wenqu.ai.service.retrieval.RetrievalGate;
 
 /**
  * 联网搜索结果的相关度门协作者：按本轮问题重排，低于阈值的结果不注册、不列给模型；

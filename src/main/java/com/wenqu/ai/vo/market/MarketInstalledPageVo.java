@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.market;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 我安装的（分页 + 页签计数）。 */
 @Schema(description = "我安装的市场条目分页结果")

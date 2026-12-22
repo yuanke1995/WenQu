@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.shareapi;
 
+import java.util.function.Supplier;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.tenant.TenantService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.TenantContext;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.function.Supplier;
 
 /** 分享链路租户归属绑定（按发布者租户执行，归属缺失 fail-closed）与客户端 IP 收口。 */
 @Component

@@ -1,17 +1,15 @@
 package com.wenqu.ai.service.executor;
 
-import com.wenqu.ai.executor.ExecutorRegistry;
-import com.wenqu.ai.executor.ExecutorService;
-
-import com.wenqu.ai.dto.ExecutorRequest;
-import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.executor.ExecutorRegistry;
+import com.wenqu.ai.executor.ExecutorService;
+import com.wenqu.ai.dto.ExecutorRequest;
+import com.wenqu.ai.util.RequestUser;
+import lombok.RequiredArgsConstructor;
 
 /** 登录态执行器自助：设备清单、目录/SSH 别名浏览、弹目录框、撤销设备。 */
 @Service

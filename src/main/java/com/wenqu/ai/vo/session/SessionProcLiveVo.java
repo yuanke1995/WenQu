@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.session;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 侧栏会话行标记用的进程实况（会话→进程树数）。 */
 @Schema(description = "各会话运行中的进程树数量（侧栏标记用）")

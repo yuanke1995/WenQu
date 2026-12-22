@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 按装配顺序构造 {@link AgentscopeChatEngine}：依赖由三组持有类提供，本类只负责组装。

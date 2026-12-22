@@ -1,8 +1,7 @@
 package com.wenqu.ai.agent.tool;
 
-import org.springframework.ai.tool.ToolCallback;
-
 import java.util.Map;
+import org.springframework.ai.tool.ToolCallback;
 
 /**
  * 一轮问答交给工具执行层的契约（Consumer 侧）。

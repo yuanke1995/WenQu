@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.config;
 
-import com.wenqu.ai.util.RedisUtil;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
-import redis.clients.jedis.Jedis;
-import redis.clients.jedis.JedisPubSub;
-
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import com.wenqu.ai.util.RedisUtil;
+import lombok.extern.slf4j.Slf4j;
+import redis.clients.jedis.Jedis;
+import redis.clients.jedis.JedisPubSub;
 
 /**
  * 配置变更的本地监听与 Redis 多实例广播/订阅。

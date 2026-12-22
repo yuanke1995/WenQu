@@ -1,5 +1,12 @@
 package com.wenqu.ai.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.JoinAcceptRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.joinapi.JoinWebService;
@@ -7,14 +14,7 @@ import com.wenqu.ai.vo.auth.LoginVo;
 import com.wenqu.ai.vo.join.JoinPreviewVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 
 /** 租户邀请落地页：本类只做 HTTP 路由与 DTO 绑定；限流与邀请逻辑在 service.joinapi.JoinWebService。 */

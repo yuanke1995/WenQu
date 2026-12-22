@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.marketapi;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.MarketQuery;
 import com.wenqu.ai.dto.MarketInstallRequest;
@@ -20,12 +25,6 @@ import com.wenqu.ai.vo.market.MarketStatsVo;
 import com.wenqu.ai.vo.market.MarketUpdatesVo;
 import com.wenqu.ai.vo.market.MarketVersionsVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.util.Map;
 
 /** 市场接口编排：登录身份守卫、列表/已装聚合、发布分派与下载元信息准备。 */
 @Service

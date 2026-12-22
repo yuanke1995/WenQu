@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 租户落点清单中的成员行。 */
 @Schema(description = "租户落点清单中的成员行")

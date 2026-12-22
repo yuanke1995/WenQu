@@ -1,15 +1,14 @@
 package com.wenqu.ai.agent.runcode;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.tool.ToolPipelineFactory;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * run_code 的子调用通道与实时面板。

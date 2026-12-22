@@ -1,14 +1,13 @@
 package com.wenqu.ai.openapi;
 
-import com.wenqu.ai.config.SecurityConfig;
-import com.wenqu.ai.mapper.OpenApiCallStatMapper;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDate;
 import java.util.Optional;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.SecurityConfig;
+import com.wenqu.ai.mapper.OpenApiCallStatMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 调用台账落库（B5 接入漏斗）：把一次外部调用折叠成「按日聚合的一行」。

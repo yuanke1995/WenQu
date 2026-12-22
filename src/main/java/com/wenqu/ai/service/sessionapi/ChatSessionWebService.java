@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.sessionapi;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatSessionBatchDeleteRequest;
 import com.wenqu.ai.dto.ChatSessionFlagRequest;
@@ -15,10 +18,6 @@ import com.wenqu.ai.vo.session.SessionBatchDeleteVo;
 import com.wenqu.ai.vo.session.SessionNewVo;
 import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /** 会话组织：列表、置顶/收藏/重命名、工作区绑定、历史装配、批量删除与新建。 */
 @Service

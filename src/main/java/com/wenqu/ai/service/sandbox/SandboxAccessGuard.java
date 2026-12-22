@@ -1,9 +1,9 @@
 package com.wenqu.ai.service.sandbox;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.SessionWorkspaceService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /** 沙盒开关与文件栏可用性判定。 */
 @Component

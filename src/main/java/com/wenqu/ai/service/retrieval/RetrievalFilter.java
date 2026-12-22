@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.model.AiDocument;
-
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
+import com.wenqu.ai.model.AiDocument;
 
 /**
  * 检索期元数据过滤（文档级收窄）：知识库、文档范围、标签、文件类型、更新时间、上传人。

@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.chat;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 回答引用里点开的知识块详情（只给正文与块内图，不外发文档元数据）。 */
 @Schema(description = "引用来源的知识块详情")

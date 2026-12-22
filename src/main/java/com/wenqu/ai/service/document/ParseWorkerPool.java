@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.document;
 
-import lombok.extern.slf4j.Slf4j;
-
 import java.net.InetAddress;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 解析 worker 线程池：创建/热调并发/提交/停机。

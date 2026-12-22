@@ -1,12 +1,12 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.mcp.McpServerService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.function.RequestPredicates;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerResponse;
+import com.wenqu.ai.service.mcp.McpServerService;
 
 /**
  * MCP Server 端点路由：把 {@code /mcp/{token}}（叠加 context-path 后为 {@code /ai/mcp/{token}}）

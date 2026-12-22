@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 供应商管理页「管理模型」的登记行（含三态原值与解析结果，供编辑回显）。 */
 @Schema(description = "供应商管理页「管理模型」的登记行")

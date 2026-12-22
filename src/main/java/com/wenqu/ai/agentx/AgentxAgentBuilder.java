@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx;
 
-import io.agentscope.harness.agent.HarnessAgent;
+import java.util.List;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.service.agents.ArtifactService;
+import io.agentscope.harness.agent.HarnessAgent;
 import lombok.RequiredArgsConstructor;
-
-import java.util.List;
 
 /**
  * 建实例的 builder 链（从 AgentscopeChatEngine 的 buildAgent 抽出）。

@@ -1,16 +1,15 @@
 package com.wenqu.ai.schedule;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntSupplier;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 周期任务注册处：把所有定时任务的任务体、间隔键与说明集中登记到 {@link ScheduleTaskRegistry}。

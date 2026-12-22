@@ -1,15 +1,14 @@
 package com.wenqu.ai.config;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.openapi.OpenApiRegistry;
 import com.wenqu.ai.openapi.RequestIdFilter;
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 鉴权层的 401 响应出口：平台端点回平台包络，v1 端点回 OpenAI 形状的错误体。

@@ -1,10 +1,10 @@
 package com.wenqu.ai.agent.tool.guard;
 
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.ToolGuard;
 import com.wenqu.ai.agent.tool.ToolInvocation;
 import com.wenqu.ai.agent.tool.ToolTurnContext;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 /**
  * 叫停闸（守卫链第一条）：用户已经喊停本轮，就一步工具都不再执行。

@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.shareapi;
 
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.hitl.AskAnswerText;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
@@ -15,12 +19,7 @@ import com.wenqu.ai.service.hitlapi.HitlWebService;
 import com.wenqu.ai.vo.chat.ChatRunStatusVo;
 import com.wenqu.ai.vo.hitl.HitlAskCardsVo;
 import com.wenqu.ai.vo.hitl.HitlPlanCardsVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
 
 /** 游客轮次控制与人在回路：运行状态、接流/停止、提问作答/恢复、计划裁决/恢复。 */
 @Service

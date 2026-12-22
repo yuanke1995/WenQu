@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.config;
 
-import com.wenqu.ai.config.ConfigSchemaService;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.config.ConfigSchemaService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 配置表启动期存量迁移：同义键收敛、放宽默认值改写。

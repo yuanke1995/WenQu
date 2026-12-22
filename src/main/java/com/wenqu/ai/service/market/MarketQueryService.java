@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.market;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -20,15 +28,6 @@ import com.wenqu.ai.vo.market.MarketUpdatesVo;
 import com.wenqu.ai.vo.market.MarketVersionVo;
 import com.wenqu.ai.vo.market.MarketVersionsVo;
 import lombok.RequiredArgsConstructor;
-
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 市场读侧查询：列表/总数/我安装的/可更新/版本历史/详情/页签计数。

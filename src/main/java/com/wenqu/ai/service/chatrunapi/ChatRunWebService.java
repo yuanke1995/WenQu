@@ -1,12 +1,12 @@
 package com.wenqu.ai.service.chatrunapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.dto.ChatStopRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.chat.ChatStopTurnVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 
 /** 问答运行控制：停止本轮。 */

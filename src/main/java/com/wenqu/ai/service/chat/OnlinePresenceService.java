@@ -1,11 +1,5 @@
 package com.wenqu.ai.service.chat;
 
-import com.wenqu.ai.util.Hashes;
-import com.wenqu.ai.util.RedisUtil;
-import com.wenqu.ai.vo.ops.OpsPresenceVo;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -14,6 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.util.Hashes;
+import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.vo.ops.OpsPresenceVo;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 在线会话登记（Redis）：令牌无状态，但「最近一次请求」要有个共享落点，

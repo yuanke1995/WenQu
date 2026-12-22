@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.skill;
 
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.List;
 
 /**
  * 技能详情（行视图 + 正文 + 文件清单）。

@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.mapper.DepartmentMapper;
 import com.wenqu.ai.mapper.RoleDataScopeMapper;
 import com.wenqu.ai.mapper.UserMapper;
@@ -7,11 +11,6 @@ import com.wenqu.ai.model.Department;
 import com.wenqu.ai.model.RoleDataScope;
 import com.wenqu.ai.model.User;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 资源可见性 / 权限解析器。

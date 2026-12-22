@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.auth;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.GroupMemberMapper;
 import com.wenqu.ai.mapper.IdentityProviderMapper;
@@ -7,14 +12,8 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.GroupMember;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * LDAP 目录同步的组变更裁决与成员事实源对齐（从 {@link DirectorySyncService#applyGroups} 抽出）。

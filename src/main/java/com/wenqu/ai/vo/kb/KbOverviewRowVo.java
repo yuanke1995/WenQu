@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 知识库概览行（列表行 + 健康/回收/命中/智能体引用/图谱）。 */
 @Schema(description = "知识库概览行（列表行 + 健康/回收/命中/智能体引用/图谱）")

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.mailapi;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.MailDeliveryMapper;
@@ -11,10 +14,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.notify.MailDeliveryRowVo;
 import com.wenqu.ai.vo.notify.MailTestVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /** 邮件通道测试与投递台账查询。 */
 @Service

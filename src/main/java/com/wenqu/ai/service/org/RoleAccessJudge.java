@@ -1,7 +1,5 @@
 package com.wenqu.ai.service.org;
 
-import com.wenqu.ai.model.Role;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -9,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.model.Role;
 
 /**
  * 角色授权点判定（从 {@link RoleService} 抽出）：全局 deny 压过一切、管理员级展开、allow 并集。

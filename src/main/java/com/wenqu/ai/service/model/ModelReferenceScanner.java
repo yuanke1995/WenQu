@@ -1,18 +1,17 @@
 package com.wenqu.ai.service.model;
 
-import com.wenqu.ai.vo.provider.ProviderReferenceVo;
-import com.wenqu.ai.vo.provider.ProviderReferencesVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.vo.provider.ProviderReferenceVo;
+import com.wenqu.ai.vo.provider.ProviderReferencesVo;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseReferenceFinder;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.workflow.WorkflowReferenceFinder;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 模型引用扫描器：回答「这个供应商/模型到底被谁在用」。

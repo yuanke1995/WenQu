@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.Set;
+import java.util.function.BiConsumer;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.PermissionPolicyResolver;
 import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Agent;
-import org.springframework.stereotype.Service;
-
-import java.util.Set;
-import java.util.function.BiConsumer;
 import com.wenqu.ai.service.config.ConfigService;
 
 /**

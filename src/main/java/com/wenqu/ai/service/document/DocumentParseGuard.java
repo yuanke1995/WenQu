@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import lombok.RequiredArgsConstructor;
+import java.util.List;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 解析删除感知：检查文档是否仍存活，已删除则清理本次产物。

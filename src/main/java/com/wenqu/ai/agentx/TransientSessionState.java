@@ -1,10 +1,9 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.util.RedisUtil;
-import org.springframework.stereotype.Component;
-
 import java.time.Duration;
 import java.util.List;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.util.RedisUtil;
 
 /**
  * 跨轮瞬时状态的 Redis 落点（单副本可恢复语义）。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.sessionapi;
 
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agentx.FrameworkSessions;
@@ -14,11 +17,7 @@ import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionCompactVo;
 import com.wenqu.ai.vo.session.SessionTodosVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.Map;
 
 /** 会话运行态：待办清单与上下文压缩。 */
 @Service

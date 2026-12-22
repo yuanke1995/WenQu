@@ -1,15 +1,14 @@
 package com.wenqu.ai.agent.team;
 
-import com.wenqu.ai.util.TenantContext;
-import com.wenqu.ai.vo.team.TeamTaskEventVo;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.team.TeamTaskEventVo;
 
 /**
  * 团队任务事件账本：框架 {@code LocalTeamClient} 只存任务的当前状态（无逐条事件），

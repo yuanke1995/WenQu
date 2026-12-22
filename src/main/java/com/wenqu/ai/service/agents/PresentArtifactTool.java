@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.agents;
 
-import com.alibaba.fastjson2.JSON;
-import lombok.extern.slf4j.Slf4j;
+import java.util.regex.Pattern;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-
-import java.util.regex.Pattern;
+import com.alibaba.fastjson2.JSON;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 产物交付工具（present_artifacts 模式）：模型在回答中调用本工具，把结构化的文本内容

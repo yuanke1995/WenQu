@@ -1,14 +1,13 @@
 package com.wenqu.ai.parser;
 
+import java.util.HashSet;
+import java.util.Set;
 import org.apache.poi.xwpf.usermodel.BodyElementType;
 import org.apache.poi.xwpf.usermodel.IBodyElement;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFPicture;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * Docx 图片预扫描协作者：统计段落内嵌图片总数（类型过滤→去重→maxImages 截断），供图片进度上报。

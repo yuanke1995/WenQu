@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.configapi;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.parser.DocumentParser;
@@ -7,13 +13,6 @@ import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.user.UserConfigService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeSet;
 
 /** 前端运行时公开配置（上传限制、排障显示开关、个人推荐追问开关）。 */
 @Service

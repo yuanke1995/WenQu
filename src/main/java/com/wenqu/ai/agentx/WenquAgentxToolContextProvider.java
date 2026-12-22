@@ -1,11 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.runcode.RunCodeSubCallRuntime;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.agents.TodoBridge;
 import com.wenqu.ai.service.agents.TodoService;
 import com.wenqu.ai.service.agents.ToolSpillService;
-import org.springframework.stereotype.Component;
 
 /**
  * 本轮工具落点袋（AgentxToolContexts）的装配持有者。

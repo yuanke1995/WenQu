@@ -1,5 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import com.wenqu.ai.agent.runcode.RunCodeSubCallRuntime;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.agents.PresentArtifactTool;
@@ -7,12 +12,6 @@ import com.wenqu.ai.service.sandbox.SandboxTools;
 import com.wenqu.ai.service.agents.TodoService;
 import com.wenqu.ai.service.agents.ToolSpillService;
 import com.alibaba.fastjson2.JSON;
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
 
 /**
  * 工具调用的「本轮落点」上下文拼装（从 {@link WenquAgentxTools} 抽出）。

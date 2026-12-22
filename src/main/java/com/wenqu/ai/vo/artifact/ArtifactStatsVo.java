@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.artifact;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 「我的产物」概览统计（全局口径，不随列表筛选变化）。 */
 @Schema(description = "我的产物概览统计")

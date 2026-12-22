@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.project;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.wenqu.ai.dto.ProjectRootRequest;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /** 工作区目录请求与领域对象之间的映射。 */
 final class ProjectRoots {

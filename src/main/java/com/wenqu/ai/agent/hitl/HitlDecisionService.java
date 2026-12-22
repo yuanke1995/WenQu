@@ -1,5 +1,11 @@
 package com.wenqu.ai.agent.hitl;
 
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentMap;
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
@@ -9,14 +15,7 @@ import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 import com.wenqu.ai.vo.hitl.HitlAskQuestionVo;
 import com.wenqu.ai.vo.hitl.HitlPlanCardVo;
 import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * 人在回路裁决服务。

@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.httptool;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.vo.agent.AgentPreviewHttpToolsVo;
 import com.wenqu.ai.vo.agent.AgentPreviewOpVo;
 import com.alibaba.fastjson2.JSON;
@@ -10,15 +18,6 @@ import com.wenqu.ai.service.config.ConfigCryptoService;
 import com.wenqu.ai.service.agents.ToolMountVisibilityService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.ai.tool.definition.ToolDefinition;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * HTTP 工具服务：保存期归一化、导入预览、每轮装配（Agent 配置 → 对话工具回调）。

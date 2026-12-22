@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.service.agents.ArtifactService;
@@ -11,7 +12,6 @@ import com.wenqu.ai.service.sandbox.SandboxService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserImageService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎构造依赖（第一组）：基础模型配置、会话与附件、产物与沙盒。

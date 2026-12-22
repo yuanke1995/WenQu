@@ -1,18 +1,17 @@
 package com.wenqu.ai.agent.subagent;
 
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 子智能体分支的会话与句柄登记：派发/续用子会话、收口取消与临时会话回收。

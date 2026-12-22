@@ -1,10 +1,9 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.permission.ExecutionPolicy;
-
 import java.util.List;
 import java.util.Set;
+import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.permission.ExecutionPolicy;
 
 /**
  * 会话相关能力面：工具组激活集、计划模式与计划裁决瞬时状态、手动压缩。

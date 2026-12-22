@@ -1,16 +1,5 @@
 package com.wenqu.ai.service.eval;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.RetrievalEvalCase;
-import com.wenqu.ai.model.RetrievalEvalRun;
-import com.wenqu.ai.model.RetrievalEvalSet;
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,7 +11,17 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.stereotype.Service;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.mapper.RetrievalEvalRunMapper;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.RetrievalEvalCase;
+import com.wenqu.ai.model.RetrievalEvalRun;
+import com.wenqu.ai.model.RetrievalEvalSet;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.eval.RetrievalEvalFinishInput;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 检索评估异步执行器：每组一个任务，逐题落库并推进度，可取消。

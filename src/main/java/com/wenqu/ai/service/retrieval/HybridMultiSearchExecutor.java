@@ -1,12 +1,5 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.util.RequestUser;
-import jakarta.annotation.PreDestroy;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -18,7 +11,13 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 多路并行检索执行器：子查询并行调用检索入口、按 knowledgeId 合并去重并做多路共识加分。

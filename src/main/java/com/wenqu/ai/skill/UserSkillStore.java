@@ -1,13 +1,5 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.ops.AuditService;
-import com.wenqu.ai.sandbox.SandboxPaths;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -29,6 +21,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.service.ops.AuditService;
+import com.wenqu.ai.sandbox.SandboxPaths;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 用户级技能仓库（宿主文件系统）：{@code user-data/skills-users/{uid}/{技能名}/SKILL.md}。

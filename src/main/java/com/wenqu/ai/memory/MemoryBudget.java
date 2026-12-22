@@ -1,10 +1,9 @@
 package com.wenqu.ai.memory;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.config.ConfigService;
-
 import java.util.ArrayList;
 import java.util.List;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * {@code MEMORY.md} 的 token 预算与确定性裁剪。

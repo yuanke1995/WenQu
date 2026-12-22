@@ -1,11 +1,9 @@
 package com.wenqu.ai.dto;
 
+import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Getter;
 import lombok.Setter;
-
-import java.util.List;
 
 /** 运行中插话的请求体：一句话 + 可选图片/附件（与正常提问同一套校验与注入口径）。 */
 @Getter

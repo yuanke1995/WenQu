@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 用例分页视图（无评估集时 set/counts 为空形态）。 */
 @Schema(description = "用例分页视图（无评估集时 set 为 null、counts 为空对象）")

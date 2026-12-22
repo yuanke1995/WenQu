@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AgentEvalResultMapper;
@@ -13,14 +20,6 @@ import com.wenqu.ai.vo.agenteval.AgentEvalCompareRowVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalCompareVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalRunVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 评测运行对比与基线：逐用例对比两次运行、结论推导与基线锚点设置。

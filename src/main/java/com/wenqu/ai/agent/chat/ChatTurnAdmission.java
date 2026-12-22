@@ -1,5 +1,7 @@
 package com.wenqu.ai.agent.chat;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.dto.ChatRequest;
@@ -9,9 +11,7 @@ import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 问答开轮之前「能不能问、问进哪个会话、用哪个智能体」这一段准入逻辑。

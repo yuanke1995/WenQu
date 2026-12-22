@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.shareapi;
 
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.agents.AgentShareService;
@@ -10,12 +14,7 @@ import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.share.ShareVisitorClearedVo;
 import com.wenqu.ai.vo.share.ShareVisitorSessionsVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /** 游客历史会话查询与清除。 */
 @Service

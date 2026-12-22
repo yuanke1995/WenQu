@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.market;
 
+import java.util.List;
+import java.util.UUID;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
@@ -7,12 +9,9 @@ import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.util.McpServerRules;
-import lombok.RequiredArgsConstructor;
-
-import java.util.List;
-import java.util.UUID;
 import com.wenqu.ai.service.mcp.McpClientService;
 import com.wenqu.ai.service.ops.AuditService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * MCP 目录安装：落安装人自己的 {@code c_ai_user_mcp}（安装即复制）并后台连接。

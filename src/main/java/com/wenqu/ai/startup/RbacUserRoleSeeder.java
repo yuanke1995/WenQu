@@ -1,22 +1,21 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.config.SecurityConfig;
-import com.wenqu.ai.mapper.ApiEndpointMapper;
-import com.wenqu.ai.mapper.RolePermissionMapper;
-import com.wenqu.ai.model.ApiEndpoint;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.SecurityConfig;
+import com.wenqu.ai.mapper.ApiEndpointMapper;
+import com.wenqu.ai.mapper.RolePermissionMapper;
+import com.wenqu.ai.model.ApiEndpoint;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 普通用户角色（{@code user}）的授权点种子——新库开箱即用，不依赖历史 dump。

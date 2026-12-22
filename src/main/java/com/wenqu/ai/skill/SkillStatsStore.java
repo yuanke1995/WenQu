@@ -1,12 +1,5 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.sandbox.SandboxPaths;
-import com.wenqu.ai.util.TextIo;
-import jakarta.annotation.PreDestroy;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -24,6 +17,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.sandbox.SandboxPaths;
+import com.wenqu.ai.util.TextIo;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 技能使用统计（按 uid 落盘到 {@code user-data/skill-stats}）。

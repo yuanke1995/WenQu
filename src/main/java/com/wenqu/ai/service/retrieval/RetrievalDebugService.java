@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.dto.RetrievalDebugRequestBody;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.dto.RetrievalDebugRequestBody;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 检索调试编排：解析入参 → 范围/改写解析 → 检索 → 重排与相关性门，四步写入同一响应 Map。

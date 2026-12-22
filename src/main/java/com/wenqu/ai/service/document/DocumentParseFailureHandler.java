@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.document;
 
+import java.util.List;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.ParseFatalException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.service.knowledge.KeywordIndexService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import com.wenqu.ai.service.knowledge.KeywordIndexService;
 
 /**
  * 解析失败收口：删除感知短路、补偿清理、状态分流与异常上抛。

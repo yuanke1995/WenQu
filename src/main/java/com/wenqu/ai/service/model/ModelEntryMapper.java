@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.model;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.model.ModelInfo;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.model.ModelInfo;
 
 /**
  * 「前端模型登记表单 → {@link ModelInfo}」的归一（从 {@link ModelRegistryService#saveModels} 抽出）。

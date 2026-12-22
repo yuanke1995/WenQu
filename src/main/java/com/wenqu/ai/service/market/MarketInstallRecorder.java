@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.market;
 
+import java.time.LocalDateTime;
+import java.util.Map;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.wenqu.ai.mapper.MarketInstallLogMapper;
@@ -9,12 +11,9 @@ import com.wenqu.ai.model.MarketInstall;
 import com.wenqu.ai.model.MarketInstallLog;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.vo.market.MarketItemVo;
+import com.wenqu.ai.service.ops.AuditService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.util.Map;
-import com.wenqu.ai.service.ops.AuditService;
 
 /**
  * 安装收尾写入：安装记录、安装计数、安装流水与安装后视图。

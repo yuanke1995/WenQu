@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 标签治理扫描结果（最近一次 / 立即扫描共用）。 */
 @Schema(description = "标签治理扫描结果（最近一次 / 立即扫描共用）")

@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.graph;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 实体邻域子图。 */
 @Schema(description = "实体邻域子图（与视图同构）")

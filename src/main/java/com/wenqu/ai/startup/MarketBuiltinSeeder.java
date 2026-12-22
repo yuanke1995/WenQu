@@ -1,13 +1,13 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.market.MarketOfficialSeeder;
-import com.wenqu.ai.service.workflow.WorkflowTemplates;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.market.MarketOfficialSeeder;
+import com.wenqu.ai.service.workflow.WorkflowTemplates;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 官方工作流模板种入市场（幂等）：{@link WorkflowTemplates} 的内置模板以

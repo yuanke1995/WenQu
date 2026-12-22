@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.agents;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agent.chat.AgentTurnOverride;
@@ -13,13 +19,6 @@ import com.wenqu.ai.vo.agent.AgentRollbackVo;
 import com.wenqu.ai.vo.agent.AgentVersionVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 智能体版本管理、快照、配置回放与差异门禁。

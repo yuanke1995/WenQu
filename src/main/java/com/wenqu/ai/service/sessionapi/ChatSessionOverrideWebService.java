@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.sessionapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agentx.SessionToolGrants;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatSessionModelRequest;
@@ -11,7 +12,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionModelVo;
 import com.wenqu.ai.vo.session.SessionPermissionVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /** 会话级覆盖项：模型选择与权限档。 */
 @Service

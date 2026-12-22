@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.hitl;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工具外溢原文的服务端关键字检索结果。 */
 @Schema(description = "工具外溢原文的关键字检索结果")

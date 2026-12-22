@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.user;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 成员分页结果。 */
 @Schema(description = "成员分页结果")

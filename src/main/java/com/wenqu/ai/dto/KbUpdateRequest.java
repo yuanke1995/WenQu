@@ -1,13 +1,11 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import lombok.Getter;
-
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Getter;
 
 /** 编辑知识库请求：仅更新出现的字段（显式 null/空串也视为出现，用于清空恢复继承）。 */
 @Getter

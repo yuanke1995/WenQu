@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.util.TurnBlocks;
 import lombok.RequiredArgsConstructor;
-
-import java.util.Map;
 
 /**
  * 接流快照：本轮到此刻已产出的东西，一次交全给总线（从 AgentscopeChatEngine 抽出）。

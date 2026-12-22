@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import com.wenqu.ai.service.goal.GoalRoundSettler;
 import com.wenqu.ai.service.goal.GoalService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Set;
-import java.util.concurrent.ExecutorService;
 
 /**
  * 起「续跑跟随」（从 AgentscopeChatEngine 抽出）：抢跟随位、占槽位、在单线程池里跑完跟随循环，

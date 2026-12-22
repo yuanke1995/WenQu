@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.schedule;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 定时任务近 7 天健康度。 */
 @Schema(description = "定时任务近 7 天健康度")

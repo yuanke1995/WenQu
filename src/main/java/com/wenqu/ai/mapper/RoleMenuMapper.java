@@ -1,12 +1,11 @@
 package com.wenqu.ai.mapper;
 
+import java.util.List;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
 
 /**
  * 角色-菜单绑定 Mapper（纯关系表，无实体：MyBatis-Plus 不便处理复合主键，直接注解 SQL）

@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.mapper.ConfigMapper;
-import com.wenqu.ai.model.Config;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.mapper.ConfigMapper;
+import com.wenqu.ai.model.Config;
 
 /**
  * c_ai_config 表的行级读写封装。

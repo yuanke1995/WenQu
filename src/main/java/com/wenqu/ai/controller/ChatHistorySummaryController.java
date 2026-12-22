@@ -1,18 +1,18 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.service.session.SessionService;
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
 import com.wenqu.ai.agent.context.HistoryCompactionService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 对话历史的只读摘要（存量会话分隔线展示）。

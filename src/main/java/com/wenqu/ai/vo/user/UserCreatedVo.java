@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.user;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 新建用户的返回（用户实体全字段）。

@@ -1,12 +1,11 @@
 package com.wenqu.ai.agent.chat;
 
+import java.util.Collection;
+import java.util.List;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.knowledge.QaLogService;
 import com.wenqu.ai.service.session.SessionService;
 import lombok.Builder;
-
-import java.util.Collection;
-import java.util.List;
 
 /**
  * 一轮收尾的持久化 I/O：助手消息落库 + 问答台账。

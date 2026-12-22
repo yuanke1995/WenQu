@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.knowledge;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.document.ChildChunkService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 附加索引（QA / 子块）向量的清理、恢复与迁移。

@@ -1,5 +1,15 @@
 package com.wenqu.ai.service.model;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -7,21 +17,10 @@ import com.wenqu.ai.mapper.ProviderMapper;
 import com.wenqu.ai.model.ModelInfo;
 import com.wenqu.ai.model.Provider;
 import com.wenqu.ai.vo.provider.ProviderRemoteModelVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.function.Function;
 import com.wenqu.ai.service.config.ConfigCryptoService;
 import com.wenqu.ai.service.openai.DynamicOpenAiChatModel;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 远程拉取供应商网关的模型列表（GET {baseUrl}/v1/models），返回候选清单（不入库）。

@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.session;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -12,15 +17,9 @@ import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
-import lombok.extern.slf4j.Slf4j;
-
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.project.ProjectService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 会话行读写支撑：创建、归属校验、空会话复用，以及模型覆盖/权限档位/停用标记等元数据写入

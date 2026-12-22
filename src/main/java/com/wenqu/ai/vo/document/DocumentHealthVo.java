@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.document;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 文档健康度报告。 */
 @Schema(description = "文档健康度报告")

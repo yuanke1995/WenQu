@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import lombok.RequiredArgsConstructor;
-
-import java.util.List;
 
 /**
  * 建实例前的准备（从 AgentscopeChatEngine 的 buildAgent 抽出）：三道按实例闸、两份模型、

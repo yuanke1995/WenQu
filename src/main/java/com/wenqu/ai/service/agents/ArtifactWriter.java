@@ -1,13 +1,5 @@
 package com.wenqu.ai.service.agents;
 
-import com.wenqu.ai.mapper.ArtifactMapper;
-import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.model.Artifact;
-import com.wenqu.ai.model.Session;
-import com.wenqu.ai.util.PreviewTypes;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -17,8 +9,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.mapper.ArtifactMapper;
+import com.wenqu.ai.mapper.SessionMapper;
+import com.wenqu.ai.model.Artifact;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.util.PreviewTypes;
 import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 产物写入协作者：校验文件名/内容/大小，落盘、落库、登记会话清单并通知时间线监听。

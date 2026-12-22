@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Supplier;
 import com.wenqu.ai.model.ApiKey;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.agent.AgentAvailableVo;
-import io.modelcontextprotocol.spec.McpSchema;
-
-import java.util.HashSet;
-import java.util.Set;
-import java.util.function.Supplier;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
+import io.modelcontextprotocol.spec.McpSchema;
 
 /**
  * 平台级 MCP 入口的身份装载与可见范围（从 {@link McpServerService} 抽出）。

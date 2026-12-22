@@ -1,22 +1,21 @@
 package com.wenqu.ai.service.eval;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.AutoCheckOutcome;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalResult;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalSet;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.GroupResult;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.AutoCheckOutcome;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalResult;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalSet;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.GroupResult;
 import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 检索评估自动体检：用当前线上参数跑全量评估集，与上期报告对比并落盘。

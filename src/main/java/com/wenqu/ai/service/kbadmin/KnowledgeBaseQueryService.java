@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.kbadmin;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.KbFeedbackRequest;
 import com.wenqu.ai.dto.KbProbeRequest;
 import com.wenqu.ai.dto.KbRecordMissRequest;
@@ -17,10 +20,6 @@ import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.vo.kb.KbUnmatchedVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 知识库只读查询：列表/详情（管理侧可见性）、概览/洞察/未命中/绑定智能体、试检索与反馈入口。

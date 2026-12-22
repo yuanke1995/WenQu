@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.Map;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.executor.ExecutorService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
 
 /**
  * 本机浏览器调用：把裸 {@code browser_*} 调用经「本机执行器」下发到用户电脑上的浏览器。

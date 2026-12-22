@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 套件与用例视图（无套件时 suite=null）。 */
 @Schema(description = "套件与用例视图（无套件时 suite=null）")

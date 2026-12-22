@@ -1,12 +1,12 @@
 package com.wenqu.ai.service.thinkapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ThinkLevelRequest;
 import com.wenqu.ai.service.model.ThinkPreferenceService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.ops.ThinkLevelsVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 
 /** 个人按模型思考档位读写编排。 */

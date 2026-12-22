@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.ops;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 在线快照：窗口小时数、在线人数与指定成员的最近活跃时间（Redis 不可用时 count=null 并带 warning）。 */
 @Schema(description = "在线快照（Redis 不可用时 count=null 并带 warning）")

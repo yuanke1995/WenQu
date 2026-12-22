@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.goal.GoalErrorClass;
 import com.wenqu.ai.agent.goal.GoalOutcome;
 import com.wenqu.ai.agent.goal.GoalPhase;
@@ -11,11 +15,6 @@ import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalRound;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 目标租约的抢占、续租与崩溃恢复（从 {@link GoalService} 抽出）。

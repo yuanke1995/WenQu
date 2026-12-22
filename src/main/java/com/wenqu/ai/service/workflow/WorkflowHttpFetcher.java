@@ -1,8 +1,5 @@
 package com.wenqu.ai.service.workflow;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.util.SsrfGuard;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,6 +7,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.util.SsrfGuard;
 
 /**
  * HTTP 出站（从 {@link WorkflowHttpNode} 抽出）：手动逐跳重定向 + 每跳 SSRF 校验 + 体积上限。

@@ -1,21 +1,20 @@
 package com.wenqu.ai.service.mcp;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.model.ApiKey;
-import com.wenqu.ai.util.Hashes;
-import io.modelcontextprotocol.common.McpTransportContext;
-import io.modelcontextprotocol.server.transport.ServerTransportSecurityException;
-import io.modelcontextprotocol.spec.McpSchema;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.web.servlet.function.ServerRequest;
-import org.springframework.web.servlet.function.ServerResponse;
-
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.servlet.function.ServerRequest;
+import org.springframework.web.servlet.function.ServerResponse;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.model.ApiKey;
+import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.service.config.ConfigService;
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.server.transport.ServerTransportSecurityException;
+import io.modelcontextprotocol.spec.McpSchema;
 
 /**
  * MCP 端点的请求辅助（请求头校验、凭据提取、结果塑形；从 {@link McpServerService} 抽出）。

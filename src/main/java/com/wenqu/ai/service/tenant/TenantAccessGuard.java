@@ -1,13 +1,13 @@
 package com.wenqu.ai.service.tenant;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 租户域访问守卫：权限点判断、平台级/超级管理员门槛、本租户可读判据与客户端 IP 取用。

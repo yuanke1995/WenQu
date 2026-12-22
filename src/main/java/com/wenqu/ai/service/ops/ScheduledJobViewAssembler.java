@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.ops;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.ScheduledRunMapper;
 import com.wenqu.ai.model.Agent;
@@ -9,16 +16,8 @@ import com.wenqu.ai.model.ScheduledRun;
 import com.wenqu.ai.vo.schedule.ScheduledJobHealthVo;
 import com.wenqu.ai.vo.schedule.ScheduledJobVo;
 import com.wenqu.ai.vo.schedule.ScheduledRunVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import com.wenqu.ai.service.project.ProjectService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 定时任务视图装配：最近执行、工作区名、健康度与 VO 映射。

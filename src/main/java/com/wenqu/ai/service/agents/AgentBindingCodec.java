@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.agents;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.AgentBinding;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.AgentBinding;
 
 /**
  * {@code c_ai_agent} 能力列 ↔ {@link AgentBinding} 的唯一转换点。

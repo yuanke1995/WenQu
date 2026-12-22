@@ -1,13 +1,12 @@
 package com.wenqu.ai.config;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.data.redis.serializer.SerializationException;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONReader;
 import com.alibaba.fastjson2.JSONWriter;
 import com.alibaba.fastjson2.filter.Filter;
-import org.springframework.data.redis.serializer.RedisSerializer;
-import org.springframework.data.redis.serializer.SerializationException;
-
-import java.nio.charset.StandardCharsets;
 
 /**
  * Redis 使用 fastjson2 序列化（移植自 RuoYi-Vue，反序列化白名单改为 {@code com.wenqu}）。

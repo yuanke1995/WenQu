@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.market;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 单个条目的安装统计。 */
 @Schema(description = "单个市场条目的安装统计")

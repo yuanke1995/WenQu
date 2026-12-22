@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.org;
 
+import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.Map;
 
 /**
  * 认证源视图（配置里的敏感字段已掩码）。

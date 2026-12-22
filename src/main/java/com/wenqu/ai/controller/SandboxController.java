@@ -1,5 +1,12 @@
 package com.wenqu.ai.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SandboxDeliverFileRequest;
 import com.wenqu.ai.dto.SandboxRunRequest;
@@ -15,14 +22,7 @@ import com.wenqu.ai.service.sandbox.SandboxRunService;
 import com.wenqu.ai.service.sandbox.SandboxTransferService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 沙盒目录浏览 + 回答内代码执行（右栏「沙盒」卡 / 代码块「在沙盒中运行」）。

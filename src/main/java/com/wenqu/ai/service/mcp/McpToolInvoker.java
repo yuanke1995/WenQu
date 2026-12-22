@@ -1,24 +1,23 @@
 package com.wenqu.ai.service.mcp;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.vo.mcp.McpInvokeVo;
-import com.wenqu.ai.vo.mcp.McpProbeVo;
-import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
-import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.spec.McpSchema;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.vo.mcp.McpInvokeVo;
+import com.wenqu.ai.vo.mcp.McpProbeVo;
+import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.agents.BrowserTools;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * MCP 工具探测、schema 查询与试调用。

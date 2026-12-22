@@ -1,10 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
-
-import java.util.Map;
 import com.wenqu.ai.service.websearch.WebSearchTools;
 
 /**

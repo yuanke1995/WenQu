@@ -1,13 +1,12 @@
 package com.wenqu.ai.mapper;
 
+import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 授权点目录 Mapper（c_ai_permission，纯目录表：扫描器从 {@code @Permission} 注解自动登记，

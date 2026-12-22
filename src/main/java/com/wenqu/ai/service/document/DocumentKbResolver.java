@@ -1,10 +1,10 @@
 package com.wenqu.ai.service.document;
 
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.KnowledgeBase;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 文档与知识库的归属口径：默认库识别、空 kbId 归一。

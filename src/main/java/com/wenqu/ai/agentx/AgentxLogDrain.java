@@ -1,15 +1,14 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEvent;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionLog;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
-
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 按游标读增量事件并翻译（从 AgentscopeChatEngine 抽出）。

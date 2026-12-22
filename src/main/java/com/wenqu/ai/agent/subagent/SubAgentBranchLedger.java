@@ -1,14 +1,13 @@
 package com.wenqu.ai.agent.subagent;
 
-import com.wenqu.ai.service.session.SessionEventService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.session.SessionEventService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 子智能体分支的运行过程落账：关键帧流随收束写一条 {@code type=subagent} 账本事件。

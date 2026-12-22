@@ -1,10 +1,9 @@
 package com.wenqu.ai.service.eval;
 
-import jakarta.annotation.PreDestroy;
-import org.springframework.stereotype.Component;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Component;
 
 /**
  * 检索评估执行线程池（daemon；每组参数/答案评测一个任务，线程局部 override 不污染主线程）。

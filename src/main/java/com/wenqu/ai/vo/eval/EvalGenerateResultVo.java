@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 生成评估集的结果（详情 + 本次生成统计 + 版本信息）。 */
 @Schema(description = "生成评估集的结果（详情 + 本次生成统计）")

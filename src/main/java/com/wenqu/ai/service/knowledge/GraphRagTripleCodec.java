@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.alibaba.fastjson2.JSON;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.alibaba.fastjson2.JSON;
 
 /**
  * GraphRAG 三元组编解码协作者：实体归一、类型白名单收敛、LLM 输出 JSON 解析与字段截断。

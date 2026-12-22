@@ -1,9 +1,8 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.model.Chunk;
-
 import java.util.List;
 import java.util.Set;
+import com.wenqu.ai.model.Chunk;
 
 /**
  * 文档解析器接口

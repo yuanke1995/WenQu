@@ -1,5 +1,9 @@
 package com.wenqu.ai.controller;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.openapi.OpenApi;
 import com.wenqu.ai.openapi.OpenApiScopes;
@@ -7,10 +11,6 @@ import com.wenqu.ai.service.openai.OpenAiCompatService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * OpenAI 兼容端点（对外能力第二批·管道层）：{@code POST /api/ai/v1/chat/completions} 与

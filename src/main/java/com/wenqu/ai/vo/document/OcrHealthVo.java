@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.document;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** OCR 引擎健康总览。 */
 @Schema(description = "OCR 引擎健康总览")

@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.model.ModelQuotaGuard;
 import com.wenqu.ai.service.model.ModelQuotaService;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import lombok.extern.slf4j.Slf4j;
 import com.wenqu.ai.service.openai.DynamicOpenAiChatModel;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 向量模型引用路由器：按知识库绑定（{@code kb.embedding_ref = {providerId}/{modelId}}）解析并缓存

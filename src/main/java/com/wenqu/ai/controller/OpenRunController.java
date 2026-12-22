@@ -1,13 +1,7 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.dto.OpenRunApprovalRequest;
-import com.wenqu.ai.dto.OpenRunCreateRequest;
-import com.wenqu.ai.dto.OpenRunSteerRequest;
-import com.wenqu.ai.openapi.OpenApi;
-import com.wenqu.ai.openapi.OpenApiScopes;
-import com.wenqu.ai.service.openrunapi.OpenRunWebService;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,8 +10,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.Map;
+import com.wenqu.ai.dto.OpenRunApprovalRequest;
+import com.wenqu.ai.dto.OpenRunCreateRequest;
+import com.wenqu.ai.dto.OpenRunSteerRequest;
+import com.wenqu.ai.openapi.OpenApi;
+import com.wenqu.ai.openapi.OpenApiScopes;
+import com.wenqu.ai.service.openrunapi.OpenRunWebService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * A 期 run 原语：建轮 / 状态 / 事件流 / 审批 / 产物 / 插话 / 停止。

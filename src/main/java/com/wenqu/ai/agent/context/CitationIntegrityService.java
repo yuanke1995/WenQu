@@ -2,16 +2,6 @@ package com.wenqu.ai.agent.context;
 
 // [保留] 问渠检索 / 上下文个性化 —— 框架引擎与共享服务仍依赖，勿删。
 
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.agent.chat.CitationConvention;
-import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.thread.ThreadPoolManager;
-import com.wenqu.ai.util.UsageAttr;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,6 +15,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.agent.chat.CitationConvention;
+import com.wenqu.ai.service.model.ModelRegistryService;
+import com.wenqu.ai.thread.ThreadPoolManager;
+import com.wenqu.ai.util.UsageAttr;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 回答定稿前的<b>引用面校验</b>。

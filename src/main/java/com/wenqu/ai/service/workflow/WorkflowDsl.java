@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.workflow;
 
-import com.alibaba.fastjson2.JSON;
-import lombok.Data;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
+import lombok.Data;
 
 /**
  * 工作流 DSL（唯一真源）：节点/边/变量引用/画布坐标全在这份 JSON 里，

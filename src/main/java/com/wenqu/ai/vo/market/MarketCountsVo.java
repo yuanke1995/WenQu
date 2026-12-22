@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.market;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 市场页签计数与 MCP 配额。 */
 @Schema(description = "市场页签计数与 MCP 配额")

@@ -1,10 +1,5 @@
 package com.wenqu.ai.util;
 
-import com.wenqu.ai.common.BizException;
-import lombok.extern.slf4j.Slf4j;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,6 +9,10 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import com.wenqu.ai.common.BizException;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 出站 webhook 投递的<b>唯一出口</b>（收编自 WorkflowService.postCallback，智能体轮终回调共用同一份）：

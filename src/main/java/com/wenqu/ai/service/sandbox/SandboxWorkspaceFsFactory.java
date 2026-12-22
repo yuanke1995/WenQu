@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
@@ -7,15 +9,12 @@ import com.wenqu.ai.sandbox.ExecutorFilesystem;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxFilesystem;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.List;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 框架侧文件系统装配：显式/隐式本机工作区、聊天档与云端沙盒。

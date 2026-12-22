@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
@@ -7,8 +8,6 @@ import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import lombok.RequiredArgsConstructor;
-
-import java.util.function.Function;
 
 /**
  * 续跑轮的「开跑前事实」装配（从 AgentxContinuationOpener 抽出）：重建命令、选模型路由、

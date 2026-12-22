@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.qaapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.QaFeedbackRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -13,10 +15,7 @@ import com.wenqu.ai.vo.qa.QaActionsVo;
 import com.wenqu.ai.vo.qa.QaAlertsVo;
 import com.wenqu.ai.vo.qa.QaBadCaseRowVo;
 import com.wenqu.ai.vo.qa.QaSummaryVo;
-
-import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /** 回答反馈与数据看板编排。 */
 @Service

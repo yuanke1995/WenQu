@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
-import io.modelcontextprotocol.common.McpTransportContext;
-import io.modelcontextprotocol.spec.McpSchema;
-
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.agents.AgentShareService;
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.spec.McpSchema;
 
 /**
  * per-agent MCP 工具执行（从 {@link McpServerService} 抽出）：

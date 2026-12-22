@@ -1,16 +1,5 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.mapper.KbFeedbackMapper;
-import com.wenqu.ai.mapper.QaLogMapper;
-import com.wenqu.ai.model.KbFeedback;
-import com.wenqu.ai.model.QaLog;
-import com.wenqu.ai.vo.kb.KbCoverageVo;
-import com.wenqu.ai.vo.kb.KbTrendPointVo;
-import com.wenqu.ai.vo.kb.KbUnmatchedVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,6 +9,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.mapper.KbFeedbackMapper;
+import com.wenqu.ai.mapper.QaLogMapper;
+import com.wenqu.ai.model.KbFeedback;
+import com.wenqu.ai.model.QaLog;
+import com.wenqu.ai.vo.kb.KbCoverageVo;
+import com.wenqu.ai.vo.kb.KbTrendPointVo;
+import com.wenqu.ai.vo.kb.KbUnmatchedVo;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 知识库洞察的问答日志聚合：近 N 天命中趋势、文档命中计数、未命中问题（含引用差评反馈）。

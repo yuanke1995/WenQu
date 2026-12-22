@@ -1,9 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.service.mcp.McpToolLabelService;
-
-import java.util.Map;
 
 /**
  * 工具卡的展示名与悬停说明的解析入口（框架引擎这一侧）。

@@ -1,10 +1,9 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 import java.time.LocalDateTime;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 用例表格行（联表标题、失效标记、质量标记、最近一次运行指标）。 */
 @JsonInclude(JsonInclude.Include.NON_NULL)

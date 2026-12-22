@@ -1,17 +1,5 @@
 package com.wenqu.ai.service.eval;
 
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.User;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalParams;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalResult;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.GroupResult;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.Revalidated;
-import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -21,8 +9,19 @@ import java.util.Set;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.User;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalParams;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalResult;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.GroupResult;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.Revalidated;
+import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 批量检索评估的运行编排：评测身份装载、并发参数组、超时收口与结果汇总。

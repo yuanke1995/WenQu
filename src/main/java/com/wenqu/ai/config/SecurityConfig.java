@@ -1,21 +1,20 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.openapi.OpenApiRegistry;
-import com.wenqu.ai.openapi.RequestIdFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.context.annotation.Configuration;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.openapi.OpenApiRegistry;
+import com.wenqu.ai.openapi.RequestIdFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.org.RoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 内部鉴权拦截器：三层控制

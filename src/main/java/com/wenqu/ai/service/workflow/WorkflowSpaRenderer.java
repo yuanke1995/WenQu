@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.workflow;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
-import com.wenqu.ai.util.SsrfGuard;
-
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
+import com.wenqu.ai.util.SsrfGuard;
 
 /**
  * SPA 渲染抓取（从 {@link WorkflowHttpNode} 抽出）：把 Playwright 脚本放进沙盒，用无头 Chromium

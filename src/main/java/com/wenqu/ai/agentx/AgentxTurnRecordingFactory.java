@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.BiConsumer;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
-
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.BiConsumer;
 
 /**
  * 本轮录制器与事件游标的建立（从 AgentscopeChatEngine 抽出）。

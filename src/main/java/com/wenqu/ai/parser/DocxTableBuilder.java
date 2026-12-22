@@ -1,15 +1,14 @@
 package com.wenqu.ai.parser;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 /**
  * Docx 表格转 Markdown 协作者：识别修订记录表、抽取单元格网格、前向回填合并单元格、

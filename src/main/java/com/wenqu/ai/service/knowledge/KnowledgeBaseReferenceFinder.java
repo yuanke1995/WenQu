@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.wenqu.ai.mapper.KnowledgeBaseMapper;
-import com.wenqu.ai.model.KnowledgeBase;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.wenqu.ai.mapper.KnowledgeBaseMapper;
+import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.service.model.ModelReferenceScanner;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 知识库上的模型引用扫描（向量模型/图谱模型列 + 检索/解析参数槽位）。

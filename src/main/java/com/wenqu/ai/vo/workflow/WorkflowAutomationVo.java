@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.workflow;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工作流自动化配置（定时 / 回调 / webhook / 事件订阅；回调密钥只回是否已设）。 */
 @Schema(description = "工作流自动化配置（定时 / 回调 / webhook / 事件订阅）")

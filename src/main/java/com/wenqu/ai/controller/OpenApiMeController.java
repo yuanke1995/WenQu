@@ -1,13 +1,12 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.openapi.OpenApi;
-import com.wenqu.ai.service.openapime.OpenApiMeWebService;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
+import com.wenqu.ai.openapi.OpenApi;
+import com.wenqu.ai.service.openapime.OpenApiMeWebService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 集成方自检：{@code GET /api/ai/v1/me}——一把 Key 到底能干什么、代表谁、被限到多少、跑了多少。

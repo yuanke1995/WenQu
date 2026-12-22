@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.goal.GoalContinuation;
 import com.wenqu.ai.agent.goal.GoalErrorClass;
 import com.wenqu.ai.agent.goal.GoalPhase;
@@ -11,9 +13,6 @@ import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalRound;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
 
 /**
  * 目标轮的起跑（从 {@link GoalService} 抽出）。

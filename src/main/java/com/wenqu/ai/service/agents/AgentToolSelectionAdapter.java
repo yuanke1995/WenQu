@@ -1,9 +1,5 @@
 package com.wenqu.ai.service.agents;
 
-import com.wenqu.ai.agent.tool.ToolFamily;
-import com.wenqu.ai.agent.tool.ToolSelection;
-import com.wenqu.ai.model.Agent;
-
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -11,6 +7,9 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.wenqu.ai.agent.tool.ToolFamily;
+import com.wenqu.ai.agent.tool.ToolSelection;
+import com.wenqu.ai.model.Agent;
 
 /**
  * Agent 列 → {@link ToolSelection} 的<strong>业务适配器</strong>。

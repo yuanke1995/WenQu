@@ -1,21 +1,20 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.vo.document.ParseDeadTaskVo;
-import com.wenqu.ai.vo.document.DocumentVersionVo;
-import com.wenqu.ai.vo.document.ParseQueueStatsVo;
-import lombok.RequiredArgsConstructor;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.vo.document.ParseDeadTaskVo;
+import com.wenqu.ai.vo.document.DocumentVersionVo;
+import com.wenqu.ai.vo.document.ParseQueueStatsVo;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 文档只读查询：列表可见性过滤、回收站可见过滤、源文件下载响应构造、版本列表。

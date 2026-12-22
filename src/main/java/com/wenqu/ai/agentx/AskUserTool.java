@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.permission.PermissionContextState;
@@ -8,8 +9,6 @@ import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
 import io.agentscope.core.tool.ToolSuspendException;
 import reactor.core.publisher.Mono;
-
-import java.util.Map;
 
 /**
  * 提问卡（人在回路）的框架原生实现：工具主动挂起，由框架记成待办（实测 {@code kind=external_execution}），

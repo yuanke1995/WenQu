@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.teamapi;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
@@ -19,11 +23,6 @@ import com.wenqu.ai.vo.team.TeamTaskEventVo;
 import com.wenqu.ai.vo.team.TeamTasksVo;
 import com.wenqu.ai.vo.team.TeamToggleVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
-import java.util.Map;
 
 /** 智能体团队：会话级开关、成员/消息/任务事件查询、发消息/中断/收起、成员回放与直播流。 */
 @Service

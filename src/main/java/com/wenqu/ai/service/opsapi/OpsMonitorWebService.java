@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.opsapi;
 
+import java.util.ArrayList;
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.OpsBatchLogoutRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -13,12 +17,7 @@ import com.wenqu.ai.vo.ops.OpsCheckupHistoryRowVo;
 import com.wenqu.ai.vo.ops.OpsCheckupReportVo;
 import com.wenqu.ai.vo.ops.OpsCheckupTrendPointVo;
 import com.wenqu.ai.vo.ops.OpsPresenceVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /** 运维监控：巡检、强制下线与在线快照。 */
 @Service

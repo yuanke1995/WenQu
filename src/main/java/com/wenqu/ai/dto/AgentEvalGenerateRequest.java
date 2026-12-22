@@ -1,12 +1,10 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import com.alibaba.fastjson2.JSONObject;
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.alibaba.fastjson2.JSONObject;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 从会话采样生成评测用例请求。 */
 @Schema(description = "从会话采样生成评测用例请求（原始 JSON）")

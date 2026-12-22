@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.document;
 
+import java.time.Duration;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.time.Duration;
 
 /**
  * 全量重嵌入的分布式锁（Redis setIfAbsent + TTL）：按库重嵌与全量重嵌互斥。

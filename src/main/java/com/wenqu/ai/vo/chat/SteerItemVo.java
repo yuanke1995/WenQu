@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.chat;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 排队中的插话条目。

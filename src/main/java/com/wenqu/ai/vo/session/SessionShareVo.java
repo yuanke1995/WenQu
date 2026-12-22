@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.session;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 会话对外分享状态。 */
 @Schema(description = "会话对外分享状态（只读链接）")

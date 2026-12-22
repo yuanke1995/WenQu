@@ -1,17 +1,17 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.FollowUpQueryRewriter;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.QuerySplitter;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.retrieval.RetrievalFilter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 知识库精确检索工具（Function Calling / Tool Calling）。

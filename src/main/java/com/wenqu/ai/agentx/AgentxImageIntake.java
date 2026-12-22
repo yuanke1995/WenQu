@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.user.UserImageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
 
 /**
  * 本轮用户图片的落盘与「原图要不要进模型」的分叉（从 AgentscopeChatEngine 抽出）。

@@ -1,8 +1,8 @@
 package com.wenqu.ai.engine;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 /**
  * 单一引擎分派：终态只保留 AgentScope 框架引擎。

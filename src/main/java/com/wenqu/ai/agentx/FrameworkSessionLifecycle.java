@@ -1,9 +1,8 @@
 package com.wenqu.ai.agentx;
 
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.ArrayList;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 会话实例生命周期：淘汰、关闭、配置失效标记、强制压缩与整用户/整会话清理。

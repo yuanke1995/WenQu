@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.chat.TurnHandle;
@@ -7,14 +14,6 @@ import com.wenqu.ai.agent.chat.TurnRegistry;
 import com.wenqu.ai.engine.RunEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 浏览器操作快照的本轮暂存与前端推送。

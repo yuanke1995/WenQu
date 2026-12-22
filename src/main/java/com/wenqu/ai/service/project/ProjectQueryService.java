@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.project;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.util.RequestUser;
@@ -9,10 +12,6 @@ import com.wenqu.ai.vo.project.ProjectItemVo;
 import com.wenqu.ai.vo.project.ProjectMemoryVo;
 import com.wenqu.ai.vo.project.ProjectRowVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 工作区只读查询：列表（懒创建 implicit 兜底）、详情、工作区记忆、目录/文本/事项列表。

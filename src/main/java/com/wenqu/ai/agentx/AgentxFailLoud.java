@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
@@ -8,9 +10,6 @@ import com.wenqu.ai.service.user.UserImageService;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 开局即败的统一出口（从 AgentscopeChatEngine 抽出）：落问题、error+done 帧、通知、webhook。

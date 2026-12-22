@@ -1,18 +1,17 @@
 package com.wenqu.ai.agent.subagent;
 
-import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.agents.AgentService;
-import com.wenqu.ai.service.config.ConfigService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 智能体咨询的执行侧（agent-as-tool）：预算、去重、跑分支、把回报转成给模型的文本。

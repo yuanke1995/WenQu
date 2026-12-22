@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.org;
 
+import java.io.IOException;
+import java.io.Writer;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -14,18 +21,10 @@ import com.wenqu.ai.vo.user.UserCreatedVo;
 import com.wenqu.ai.vo.user.UserPageVo;
 import com.wenqu.ai.vo.user.UserPreferenceVo;
 import com.wenqu.ai.vo.user.UserRowVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.io.Writer;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 组织管理：部门与用户的增删改查（供「成员管理」页与「共享范围」选择器使用）。

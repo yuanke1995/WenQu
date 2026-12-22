@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
@@ -11,8 +12,6 @@ import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Map;
 
 /**
  * 跟随循环与本轮上下文之间的适配层（从 AgentxFollowRunner 的内部类抽出）。

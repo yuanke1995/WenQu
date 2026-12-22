@@ -1,5 +1,8 @@
 package com.wenqu.ai.agent.tool.provider;
 
+import java.util.List;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
@@ -7,10 +10,6 @@ import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.service.workflowtool.WorkflowToolService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 工作流工具族（已发布工作流挂载为对话工具）。

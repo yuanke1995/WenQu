@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.identity;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 当前登录身份与可见菜单（{@code /auth/me}）。

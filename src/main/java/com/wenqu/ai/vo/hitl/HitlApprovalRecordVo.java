@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.hitl;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 单张审批/提问/计划卡记录（深链恢复时按 ID 取一次）。

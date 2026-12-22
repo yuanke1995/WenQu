@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.openrun;
 
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agent.chat.ChatCommand;
@@ -11,14 +18,6 @@ import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.TurnSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiConsumer;
 
 /**
  * 对外开放运行的建轮侧：幂等命中查询、落 OpenRun 行、写 run.started、挂总线旁路并调起问答流水线。

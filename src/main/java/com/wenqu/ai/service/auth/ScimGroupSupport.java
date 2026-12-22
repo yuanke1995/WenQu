@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.auth;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wenqu.ai.mapper.GroupMemberMapper;
@@ -9,17 +15,10 @@ import com.wenqu.ai.model.GroupMember;
 import com.wenqu.ai.model.GroupRoleMapping;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * SCIM 组的映射维护与成员联动。

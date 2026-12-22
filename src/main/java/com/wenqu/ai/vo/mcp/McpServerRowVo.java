@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.mcp;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** MCP 服务一览行。 */
 @Schema(description = "MCP 服务一览行")

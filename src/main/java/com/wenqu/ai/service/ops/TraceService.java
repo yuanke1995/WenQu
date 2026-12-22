@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.ops;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.TraceQuery;
 import com.wenqu.ai.vo.trace.TraceChatDetailVo;
 import com.wenqu.ai.vo.trace.TraceDismissVo;
@@ -11,9 +13,6 @@ import com.wenqu.ai.vo.trace.TraceStatsVo;
 import com.wenqu.ai.vo.trace.TraceWorkflowDetailVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * Trace 与运营闭环（Coze Loop 模式）：

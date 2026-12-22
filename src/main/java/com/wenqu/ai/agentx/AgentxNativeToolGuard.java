@@ -1,5 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxMode;
 import com.wenqu.ai.util.UntrustedContent;
@@ -12,11 +16,6 @@ import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
 import reactor.core.publisher.Mono;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * 框架原生文件/命令工具的「外部数据 + 污点」护栏（间接提示词注入防护的另一半）。

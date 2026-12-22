@@ -2,11 +2,10 @@ package com.wenqu.ai.engine;
 
 // [保留] 引擎抽象与前端事件契约 —— AgentScope 框架引擎经 RunChannel/RunEvent 向问渠前端发事件，前端只认这套事件名与契约，不是死代码，勿删。
 
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.util.Map;
 import java.util.function.Supplier;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
 
 /**
  * 把 {@link RunEvent} 落到既有 SSE 出口。

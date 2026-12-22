@@ -1,14 +1,13 @@
 package com.wenqu.ai.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.wenqu.ai.model.ParseTask;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.annotations.Delete;
-
-import java.util.List;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.wenqu.ai.model.ParseTask;
 
 /**
  * 文档解析任务队列 Mapper

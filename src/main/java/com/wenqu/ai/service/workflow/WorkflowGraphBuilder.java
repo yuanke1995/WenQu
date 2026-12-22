@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.workflow;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.graph.CompileConfig;
 import com.alibaba.cloud.ai.graph.CompiledGraph;
 import com.alibaba.cloud.ai.graph.KeyStrategyFactory;
@@ -10,15 +18,6 @@ import com.alibaba.cloud.ai.graph.action.AsyncNodeAction;
 import com.wenqu.ai.common.BizException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 
 /**
  * 工作流 DSL → StateGraph 翻译协作者：校验门、节点/边翻译、条件边映射与节点包装（恢复短路/重试/trace）。

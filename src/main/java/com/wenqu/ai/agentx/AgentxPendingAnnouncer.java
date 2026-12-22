@@ -1,16 +1,5 @@
 package com.wenqu.ai.agentx;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.plan.PlanCopy;
-import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.chat.TurnNotifyService;
-import io.agentscope.core.session.SessionEvent;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,12 +7,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.plan.PlanCopy;
+import com.wenqu.ai.engine.RunChannel;
+import com.wenqu.ai.engine.RunEventType;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.chat.TurnNotifyService;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolInputOf;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolNameOf;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.nativeGuardKind;
+import io.agentscope.core.session.SessionEvent;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 框架待办（一等公民）→ 问渠各类确认卡（从 AgentscopeChatEngine 抽出）。

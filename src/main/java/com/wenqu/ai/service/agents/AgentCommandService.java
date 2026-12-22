@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.AgentBatchDeleteRequest;
 import com.wenqu.ai.dto.AgentPreviewHttpToolsRequest;
 import com.wenqu.ai.dto.AgentRollbackRequest;
@@ -17,11 +21,6 @@ import com.wenqu.ai.vo.agent.AgentVo;
 import com.wenqu.ai.vo.common.BatchFailureVo;
 import com.wenqu.ai.vo.common.BatchResultVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 智能体配置写操作：HTTP 工具预览、新建/编辑/删除、版本列表/回滚、批量删除、设为默认。

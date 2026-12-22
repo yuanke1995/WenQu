@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.agent;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 智能体配置页「跟随默认」背后的当前生效默认值。 */
 @Schema(description = "智能体配置页「跟随默认」背后的当前生效默认值")

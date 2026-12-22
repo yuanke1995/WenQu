@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 知识库概览（汇总 + 逐库行）。 */
 @Schema(description = "知识库概览（汇总 + 逐库行）")

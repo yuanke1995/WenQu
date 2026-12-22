@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 选择器里的供应商分组（供应商级额度标记供只读分组头）。 */
 @Schema(description = "选择器里的供应商分组")

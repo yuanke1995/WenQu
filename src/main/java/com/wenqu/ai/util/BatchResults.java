@@ -1,13 +1,12 @@
 package com.wenqu.ai.util;
 
-import com.wenqu.ai.vo.common.BatchFailureVo;
-import com.wenqu.ai.vo.common.BatchResultVo;
-
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.wenqu.ai.vo.common.BatchFailureVo;
+import com.wenqu.ai.vo.common.BatchResultVo;
 
 /**
  * 批量操作的结果收集器（各控制器/服务共用）。

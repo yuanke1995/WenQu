@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.eval;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AgentEvalResultMapper;
@@ -14,10 +17,6 @@ import com.wenqu.ai.vo.agenteval.AgentEvalRunPageVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalRunVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 评测运行查询与收口：运行历史分页、单次详情、取消运行与启动残留清理。

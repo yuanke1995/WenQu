@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.openrun;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
 
 /**
  * 对外 run 的投影出口：继承收集型通道，把 native 事件逐帧翻译成冻结的 v1 事件并写回放缓冲。

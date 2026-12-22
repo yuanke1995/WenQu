@@ -1,14 +1,14 @@
 package com.wenqu.ai.service.chatsteerapi;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatRequestValidator;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.chat.ChatRunStatusVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 断线重连探测与接流编排。 */
 @Service

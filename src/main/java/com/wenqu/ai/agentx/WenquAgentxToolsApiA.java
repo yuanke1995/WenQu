@@ -1,12 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.model.Agent;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * WenquAgentxTools 公共 API 第一层：绑定、权限策略、智能体解析与引用池。

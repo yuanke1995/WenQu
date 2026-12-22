@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.sessionapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.session.SessionService;
@@ -9,9 +11,6 @@ import com.wenqu.ai.vo.session.SessionShareEnabledVo;
 import com.wenqu.ai.vo.session.SessionShareRecordVo;
 import com.wenqu.ai.vo.session.SessionShareVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 会话分享：列表、按会话停用/清除记录、查询/开启/停止。 */
 @Service

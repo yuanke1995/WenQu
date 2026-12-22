@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.skill;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 技能使用统计。

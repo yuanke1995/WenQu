@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.service.chat.ChatRunBus;
-import io.agentscope.harness.agent.session.AgentSession;
-import com.wenqu.ai.service.goal.GoalService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
+import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.goal.GoalService;
+import io.agentscope.harness.agent.session.AgentSession;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 目标轮续跑（从 AgentscopeChatEngine 抽出）：抢会话锁、复查目标是否还该跑、装配上下文、

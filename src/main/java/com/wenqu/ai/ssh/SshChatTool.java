@@ -1,15 +1,5 @@
 package com.wenqu.ai.ssh;
 
-import com.wenqu.ai.executor.ExecutorRegistry;
-import com.wenqu.ai.executor.ExecutorService;
-import com.wenqu.ai.service.agents.PresentArtifactTool;
-import com.wenqu.ai.util.RequestUser;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.tool.annotation.Tool;
-import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -17,6 +7,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.executor.ExecutorRegistry;
+import com.wenqu.ai.executor.ExecutorService;
+import com.wenqu.ai.service.agents.PresentArtifactTool;
+import com.wenqu.ai.util.RequestUser;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 普通会话里可直接调用的 SSH 工具：连接走<b>用户本机的 OpenSSH</b>，不在服务端存凭据。

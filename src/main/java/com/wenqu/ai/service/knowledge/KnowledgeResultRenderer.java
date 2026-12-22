@@ -1,9 +1,8 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.List;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool.SourceRegistrar;
-
-import java.util.List;
 
 /**
  * 知识库工具命中结果的文本渲染：引用编号/片段编号、标题、正文信封与图片清单。

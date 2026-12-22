@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.model.AgentEvalRun;
 import com.wenqu.ai.vo.agenteval.AgentEvalCancelVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalRunDetailVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalRunPageVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /** 运行域门面：把启动与查询两个子协作者收束为一层，供 {@link AgentEvalService} 单一引用。 */
 @Component

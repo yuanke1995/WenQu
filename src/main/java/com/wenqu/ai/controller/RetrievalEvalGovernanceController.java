@@ -1,5 +1,11 @@
 package com.wenqu.ai.controller;
 
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.RetrievalEvalGovernanceScanRequest;
 import com.wenqu.ai.security.Permission;
@@ -8,12 +14,6 @@ import com.wenqu.ai.vo.eval.EvalGovernanceVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 
 /** 检索评估标签治理：本类只做 HTTP 路由与 DTO 绑定；逻辑在 service.evalgovapi。 */
 @Tag(name = "检索评估标签治理", description = "失效 gold、弱监督未确认、无答案误答的月度清单")

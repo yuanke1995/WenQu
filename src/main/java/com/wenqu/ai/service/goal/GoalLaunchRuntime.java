@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import com.wenqu.ai.agent.goal.GoalErrorClass;
 import com.wenqu.ai.agent.goal.GoalOutcome;
 import com.wenqu.ai.agent.goal.GoalPhase;
@@ -10,10 +13,6 @@ import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalRound;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 目标轮的调度起跑、会话轮锁与后台续跑失败收口（从 {@link GoalService} 抽出）。

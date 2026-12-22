@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.config;
 
-import com.wenqu.ai.config.AppProperties;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
-
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import com.wenqu.ai.config.AppProperties;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 登录令牌签名密钥解析：配置值优先，仅 local profile 允许临时随机密钥，其余 profile 缺失即失败。

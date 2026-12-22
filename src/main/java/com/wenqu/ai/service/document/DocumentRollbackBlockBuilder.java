@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.document;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.TypeReference;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Knowledge;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.document.Document;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 回滚快照解析与块重建：把版本快照 JSON 还原为知识块行与待写入向量库的文档（仅内存）。

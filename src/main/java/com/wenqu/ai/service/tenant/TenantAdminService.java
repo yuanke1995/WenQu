@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.tenant;
 
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.ConfigKeys;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TenantManageRequest;
@@ -11,11 +14,7 @@ import com.wenqu.ai.vo.tenant.TenantInventoryVo;
 import com.wenqu.ai.vo.tenant.TenantOverviewVo;
 import com.wenqu.ai.vo.tenant.TenantRowVo;
 import com.wenqu.ai.vo.tenant.TenantUsageVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * 平台级租户管理：清单/开通/启停/成员归属、概览/详情/用量、套餐/品牌/自动开通配置、归档恢复与落点清单。

@@ -1,7 +1,7 @@
 package com.wenqu.ai.agent.goal;
 
-import com.wenqu.ai.config.ConfigDefaults;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.config.ConfigDefaults;
 
 /**
  * 目标模式的运营参数（唯一出口）。

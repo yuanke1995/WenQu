@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.auth;
 
+import java.util.UUID;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.SyncJobLogMapper;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.SyncJobLog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.UUID;
 
 /**
  * SCIM 同步日志落库。

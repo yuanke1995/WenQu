@@ -1,9 +1,9 @@
 package com.wenqu.ai.service.workflow;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.WorkflowRun;
-import org.springframework.stereotype.Component;
 
 /**
  * 恢复侧门面（从 {@link WorkflowService} 抽出）：

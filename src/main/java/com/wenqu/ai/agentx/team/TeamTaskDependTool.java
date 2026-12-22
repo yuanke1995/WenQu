@@ -1,9 +1,9 @@
 package com.wenqu.ai.agentx.team;
 
-import com.wenqu.ai.agentx.AgentxTurnSlot;
-import com.wenqu.ai.service.session.SessionService;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import com.wenqu.ai.agentx.AgentxTurnSlot;
+import com.wenqu.ai.service.session.SessionService;
 
 /**
  * 团队任务依赖工具（唯一为框架缺口补的一把薄 shim）。

@@ -1,8 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.model.Goal;
 import io.agentscope.harness.agent.session.AgentSession;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎续跑/目标门面：重启后接续、补跟入口与目标续跑发起。

@@ -21,9 +21,9 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRotatedVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRowVo;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService.Principal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import com.wenqu.ai.service.knowledge.ResourceVisibilityService.Principal;
 
 /**
  * API Key 服务：签发 / 列表 / 吊销 / 校验。

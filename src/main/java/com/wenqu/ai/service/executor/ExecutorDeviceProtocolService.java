@@ -1,18 +1,16 @@
 package com.wenqu.ai.service.executor;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.executor.ExecutorService;
-
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.dto.ExecutorRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /** 执行器设备令牌协议：ack、心跳、长轮询、结果回传。 */
 @Service

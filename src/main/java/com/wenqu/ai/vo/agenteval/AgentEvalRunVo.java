@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.AgentEvalRun;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.AgentEvalRun;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 评测运行视图（全字段，与实体序列化一致）。 */
 @Schema(description = "评测运行视图（全字段，与实体序列化一致）")

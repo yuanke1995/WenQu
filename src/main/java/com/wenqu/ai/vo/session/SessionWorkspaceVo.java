@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.session;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 当前会话所属工作区摘要（聊天页头部标识用）。 */
 @Schema(description = "会话所属工作区摘要（聊天页头部标识与档位选择器数据源）")

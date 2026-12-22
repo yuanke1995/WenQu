@@ -1,18 +1,17 @@
 package com.wenqu.ai.service.mcp;
 
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.util.McpHeaders;
+import com.wenqu.ai.service.config.ConfigCryptoService;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpClientTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.util.Map;
-import com.wenqu.ai.service.config.ConfigCryptoService;
 
 /**
  * MCP 连接底层：传输层构建、鉴权头解析与配置指纹。

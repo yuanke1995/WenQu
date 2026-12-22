@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.chat;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
@@ -10,15 +15,9 @@ import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
 import com.wenqu.ai.engine.ChatEngineFactory;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.engine.SseRunEventChannel;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.session.SessionService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 一轮问答的外壳执行协作者：会话轮级互斥、断线续跑总线、看门狗、流水线提交与收尾清理。

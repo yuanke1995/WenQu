@@ -1,16 +1,5 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.agentx.WenquAgentxTools;
-import com.wenqu.ai.mapper.AgentMapper;
-import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.vo.kb.KbAgentRefVo;
-import com.wenqu.ai.vo.kb.KbRowVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -18,8 +7,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.agentx.WenquAgentxTools;
+import com.wenqu.ai.mapper.AgentMapper;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.vo.kb.KbAgentRefVo;
+import com.wenqu.ai.vo.kb.KbRowVo;
 import com.wenqu.ai.service.agents.AgentBindingService;
 import com.wenqu.ai.service.agents.AgentService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 知识库洞察里的智能体维度：绑定该库的智能体列表、各库引用数统计与归档时的绑定摘除。

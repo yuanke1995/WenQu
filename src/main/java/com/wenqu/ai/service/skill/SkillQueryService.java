@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.skill;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.skill.SkillStatsStore;
 import com.wenqu.ai.skill.UserSkillStore;
@@ -13,12 +18,6 @@ import com.wenqu.ai.vo.skill.SkillRowVo;
 import com.wenqu.ai.vo.skill.SkillStatsVo;
 import com.wenqu.ai.vo.skill.SkillVersionsVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 技能只读查询：可用清单、管理清单、使用统计、详情、正文、文件预览与版本历史。

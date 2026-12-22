@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.model;
 
-import com.wenqu.ai.model.ModelInfo;
-import com.wenqu.ai.service.model.ModelRegistryService.ModelRoute;
-import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
-
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import com.wenqu.ai.model.ModelInfo;
+import com.wenqu.ai.service.model.ModelRegistryService.ModelRoute;
+import com.wenqu.ai.vo.provider.ProviderReasoningDialectVo;
 
 /**
  * 思考档位与推理参数的转发门面：把推理映射表与宿主读取口接起来。

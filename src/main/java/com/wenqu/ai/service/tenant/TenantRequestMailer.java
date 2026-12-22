@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.tenant;
 
-import com.wenqu.ai.model.TenantRequest;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.concurrent.CompletableFuture;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.TenantRequest;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.ops.MailDispatchService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 租户开通流程相关的邮件渲染与发送。

@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.market;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
@@ -11,16 +16,10 @@ import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.skill.UserSkillStore;
-import lombok.RequiredArgsConstructor;
-
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 应用模板安装时的智能体 fork：按安装人权限裁剪知识库/MCP/技能引用并逐项写 warnings。

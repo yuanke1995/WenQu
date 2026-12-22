@@ -1,13 +1,12 @@
 package com.wenqu.ai.agent.chat;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.common.BizException;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.common.BizException;
 
 /**
  * 本轮智能体配置覆盖：只读、白名单、可复现。

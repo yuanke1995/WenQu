@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.provider;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -12,12 +15,6 @@ import com.wenqu.ai.vo.provider.ProviderReplaceItemVo;
 import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 import com.wenqu.ai.mapper.AgentShareMapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
@@ -26,6 +23,8 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.service.model.ModelReferenceScanner;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.workflow.WorkflowRefReplacer;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 引用批量替换：把「停用后仍有 N 处在用它的模型」从 N 次跳页压成 1 次操作。

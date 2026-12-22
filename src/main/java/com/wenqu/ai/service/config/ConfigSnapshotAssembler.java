@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.config;
 
-import com.wenqu.ai.config.ConfigSchemaService;
-
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import com.wenqu.ai.config.ConfigSchemaService;
 
 /**
  * 设置页快照的视图组装（从 {@link ConfigService#snapshot()} 抽出的纯函数）。

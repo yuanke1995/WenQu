@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.useradmin;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.UserBatchRequest;
 import com.wenqu.ai.dto.UserCreateRequest;
@@ -17,13 +23,6 @@ import com.wenqu.ai.vo.user.AvatarUploadVo;
 import com.wenqu.ai.vo.user.UserBatchVo;
 import com.wenqu.ai.vo.user.UserCreatedVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 用户写操作：批量改归属/角色/状态、新建、重置密码、改邮箱、更新资料/角色有效期、删除、解绑身份、

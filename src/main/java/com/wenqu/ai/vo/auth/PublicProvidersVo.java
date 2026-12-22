@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.auth;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 登录页可见的认证源清单（只给 id 与名称）。 */
 @Schema(description = "登录页可见的认证源清单")

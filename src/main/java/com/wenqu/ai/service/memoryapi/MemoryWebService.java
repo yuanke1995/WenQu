@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.memoryapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.MemorySaveRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.memory.MemoryService;
@@ -7,7 +8,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.memory.MemoryFileVo;
 import com.wenqu.ai.vo.memory.MemoryOverviewVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /** 个人长期记忆面板编排。 */
 @Service

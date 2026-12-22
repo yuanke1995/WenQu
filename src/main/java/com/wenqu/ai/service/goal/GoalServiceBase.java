@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.goal;
 
+import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.vo.goal.GoalEventVo;
 import com.wenqu.ai.vo.goal.GoalPendingVo;
 import com.wenqu.ai.vo.goal.GoalVo;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 /**
  * 目标模式对外服务的方法门面（从 {@link GoalService} 抽出，保留原 public 签名）。

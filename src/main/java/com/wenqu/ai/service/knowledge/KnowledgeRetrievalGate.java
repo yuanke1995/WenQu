@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 import com.wenqu.ai.service.retrieval.RetrievalGate;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 知识库检索的分域相关分门：按命中块所属库逐库取门与保底策略并统一收口。

@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.market;
 
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.List;
 
 /**
  * 市场条目行（列表/详情/安装/上下架共用）。

@@ -1,20 +1,19 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.openapi.OpenApiRegistry;
-import com.wenqu.ai.openapi.RequestIdFilter;
-import com.wenqu.ai.service.config.ConfigService;
-import jakarta.servlet.Filter;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import com.wenqu.ai.openapi.OpenApiRegistry;
+import com.wenqu.ai.openapi.RequestIdFilter;
+import com.wenqu.ai.service.config.ConfigService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 开放 API 的跨域 Filter：只作用于 {@code /api/ai/v1/**}，

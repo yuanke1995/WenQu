@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.document;
 
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 
 /**
  * Office 文档处理内核：格式转换、公式重算、渲染预览。

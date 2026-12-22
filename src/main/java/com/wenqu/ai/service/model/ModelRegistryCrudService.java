@@ -1,15 +1,5 @@
 package com.wenqu.ai.service.model;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.mapper.ModelInfoMapper;
-import com.wenqu.ai.mapper.ProviderMapper;
-import com.wenqu.ai.model.ModelInfo;
-import com.wenqu.ai.model.Provider;
-import com.wenqu.ai.vo.provider.ProviderSaveCmd;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,7 +7,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.mapper.ModelInfoMapper;
+import com.wenqu.ai.mapper.ProviderMapper;
+import com.wenqu.ai.model.ModelInfo;
+import com.wenqu.ai.model.Provider;
+import com.wenqu.ai.vo.provider.ProviderSaveCmd;
 import com.wenqu.ai.service.config.ConfigCryptoService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 供应商与模型登记的写路径：供应商增改删、启停、模型库全量同步。

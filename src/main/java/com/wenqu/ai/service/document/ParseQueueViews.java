@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.vo.document.ParseDeadTaskVo;
-import com.wenqu.ai.vo.document.ParseQueueStatsVo;
-
 import java.time.LocalDateTime;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Map;
+import com.wenqu.ai.vo.document.ParseDeadTaskVo;
+import com.wenqu.ai.vo.document.ParseQueueStatsVo;
 
 /**
  * 解析队列查询结果到响应体的映射（作废任务清单 / 队列统计）。

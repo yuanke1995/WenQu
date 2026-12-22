@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.config;
 
+import org.springframework.stereotype.Service;
 import com.nimbusds.jose.EncryptionMethod;
 import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWEHeader;
@@ -8,7 +9,6 @@ import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.RSADecrypter;
 import com.nimbusds.jose.crypto.RSAEncrypter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 /**
  * 敏感数据加密（模型 API Key、凭据、认证源 config、MCP 请求头、设置页密钥项）。

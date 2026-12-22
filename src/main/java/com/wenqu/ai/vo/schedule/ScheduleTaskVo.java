@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.schedule;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 调度中心内置周期任务的状态行。 */
 @Schema(description = "调度中心内置周期任务状态")

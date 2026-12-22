@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.oidcapi;
 
+import java.net.URI;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.OidcExchangeCodeRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.auth.OidcService;
@@ -7,13 +12,7 @@ import com.wenqu.ai.service.auth.SsoLoginCodeService;
 import com.wenqu.ai.vo.auth.SsoExchangeVo;
 import com.wenqu.ai.vo.auth.OidcLoginUrlVo;
 import com.wenqu.ai.vo.auth.PublicProvidersVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.net.URI;
 
 /** OIDC 授权/回调/code 兑换编排。 */
 @Service

@@ -1,10 +1,9 @@
 package com.wenqu.ai.util;
 
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-
-import java.util.Map;
 
 /**
  * 分享视图的 blocks 裁剪：只保留 answer 文本块。

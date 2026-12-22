@@ -1,13 +1,12 @@
 package com.wenqu.ai.model;
 
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.Data;
-
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
-import java.time.LocalDateTime;
+import lombok.Data;
 
 /**
  * AI 用户表（画像/归属 + 登录凭据：密码以 PBKDF2 加盐哈希存储，不明文落库）。

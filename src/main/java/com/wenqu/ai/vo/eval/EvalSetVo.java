@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.RetrievalEvalSet;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.RetrievalEvalSet;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 评估集视图（列表 / 当前集 / 详情内嵌共用）。 */
 @Schema(description = "评估集视图（列表 / 当前集 / 详情内嵌共用）")

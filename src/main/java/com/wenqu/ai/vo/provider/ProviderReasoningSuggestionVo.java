@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 按模型名判定的思考方言与登记建议（编辑弹窗预填）。 */
 @Schema(description = "按模型名判定的思考方言与登记建议")

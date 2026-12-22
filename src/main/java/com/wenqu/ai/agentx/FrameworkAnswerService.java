@@ -1,14 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import io.agentscope.harness.agent.session.AgentSession;
 import io.agentscope.harness.agent.session.SessionAnswer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * 框架待办答复：确认卡/提问卡/计划卡、同工具批量放行、跨副本转投与重启接回。

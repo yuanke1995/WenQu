@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.trace;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 采样池分页结果。 */
 @Schema(description = "采样池分页结果")

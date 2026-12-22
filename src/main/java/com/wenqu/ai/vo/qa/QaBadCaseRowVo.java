@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.qa;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 差评样本行（可一键回流评测集）。 */
 @Schema(description = "差评样本行")

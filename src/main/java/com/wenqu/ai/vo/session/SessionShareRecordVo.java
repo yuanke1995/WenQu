@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.session;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 我的会话分享记录（列表行）。 */
 @Schema(description = "会话分享记录")

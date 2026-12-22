@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.agent;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** HTTP 工具集导入预览里的单个操作。 */
 @Schema(description = "HTTP 工具集导入预览里的单个操作")

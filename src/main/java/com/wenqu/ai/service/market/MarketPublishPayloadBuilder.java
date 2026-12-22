@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.market;
 
+import java.nio.charset.StandardCharsets;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.skill.UserSkillStore;
-import lombok.RequiredArgsConstructor;
-
-import java.nio.charset.StandardCharsets;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.workflow.WorkflowService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 市场上架载荷构建与版本号解析：按物品类型取出快照字节与默认展示信息。

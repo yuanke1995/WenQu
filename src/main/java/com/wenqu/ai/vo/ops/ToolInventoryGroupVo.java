@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.ops;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工具族（工具清单分组）。 */
 @Schema(description = "工具族（按族分组的工具清单）")

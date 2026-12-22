@@ -1,5 +1,15 @@
 package com.wenqu.ai.service.kbadmin;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.KbCreateRequest;
 import com.wenqu.ai.dto.KbMoveDocRequest;
@@ -17,18 +27,7 @@ import com.wenqu.ai.service.knowledge.KbTransferService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.util.FileNameSanitizer;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 知识库写操作与导入导出：新建/编辑（含换向量模型触发重嵌）/删除（级联清文档与图谱）、

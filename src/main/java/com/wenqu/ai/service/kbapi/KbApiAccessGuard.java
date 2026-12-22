@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.kbapi;
 
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 import com.wenqu.ai.config.SecurityConfig;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
@@ -8,9 +11,6 @@ import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * 知识库对外 API 访问门槛：API Key scope 校验、Key id 读取与资源可见性判定。

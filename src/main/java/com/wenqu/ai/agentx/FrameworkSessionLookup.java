@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.message.Msg;
@@ -9,9 +11,6 @@ import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 会话实例查询与插话/活摘要读取。

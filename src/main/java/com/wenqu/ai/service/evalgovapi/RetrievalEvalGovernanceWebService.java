@@ -1,11 +1,11 @@
 package com.wenqu.ai.service.evalgovapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.RetrievalEvalGovernanceScanRequest;
 import com.wenqu.ai.service.eval.RetrievalEvalGovernanceService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /** 检索评估标签治理查询与扫描编排。 */
 @Service

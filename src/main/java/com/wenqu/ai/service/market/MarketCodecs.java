@@ -1,12 +1,5 @@
 package com.wenqu.ai.service.market;
 
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.MarketInstall;
-import com.wenqu.ai.model.MarketItem;
-import com.wenqu.ai.model.MarketVersion;
-import com.wenqu.ai.util.McpServerRules;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,6 +8,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.MarketInstall;
+import com.wenqu.ai.model.MarketItem;
+import com.wenqu.ai.model.MarketVersion;
+import com.wenqu.ai.util.McpServerRules;
 
 /**
  * 市场条目的纯编解码/判定工具（从 {@link MarketService} 抽出）。

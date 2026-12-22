@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.document;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.AiDocument;
@@ -8,13 +13,7 @@ import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.LinkedHashSet;
-import java.util.Set;
 
 /**
  * 文档域访问门槛与请求辅助：文档可读/可管理、回收站管理权、目标库管理权、上传大小与限流身份。

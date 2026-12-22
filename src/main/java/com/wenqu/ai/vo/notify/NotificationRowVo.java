@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.notify;
 
+import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.time.LocalDateTime;
 
 /**
  * 通知列表行（实体全字段 + 可处理标记）。

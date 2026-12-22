@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.eval;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agent.chat.AgentTurnOverride;
 import com.wenqu.ai.common.BizException;
@@ -10,14 +14,9 @@ import com.wenqu.ai.model.AgentEvalCase;
 import com.wenqu.ai.model.AgentEvalRun;
 import com.wenqu.ai.model.AgentEvalSuite;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.service.agents.AgentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import com.wenqu.ai.service.agents.AgentService;
 
 /**
  * 评测运行启动：闸门校验（套件/用例数/每智能体 1 个/全局并发）、用例解析、运行行落库并提交跑批。

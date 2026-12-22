@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.chat;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.AgentTurnOverride;
 import com.wenqu.ai.mapper.UserMapper;
@@ -7,15 +10,11 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.user.UserConfigService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 问答轮身份/偏好/配置覆盖装载协作者：租户绑定、用户身份装载、个人配置覆盖与智能体检索开关覆盖。

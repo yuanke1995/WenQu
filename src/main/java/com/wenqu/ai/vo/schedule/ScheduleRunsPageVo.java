@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.schedule;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 内置任务执行日志分页。 */
 @Schema(description = "内置任务执行日志分页")

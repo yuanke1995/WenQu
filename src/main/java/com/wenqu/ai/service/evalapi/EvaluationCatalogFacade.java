@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.evalapi;
 
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.EvalAddCaseRequest;
@@ -20,11 +24,6 @@ import com.wenqu.ai.service.eval.RetrievalEvalRegressionService;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 评估集与用例管理编排：评估集列表/读取/生成、追问评估、追加用例、用例 CRUD/导入导出、

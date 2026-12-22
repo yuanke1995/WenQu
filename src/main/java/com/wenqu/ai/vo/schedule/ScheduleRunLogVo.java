@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.schedule;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 调度中心内置任务的执行日志行。 */
 @Schema(description = "内置任务执行日志行")

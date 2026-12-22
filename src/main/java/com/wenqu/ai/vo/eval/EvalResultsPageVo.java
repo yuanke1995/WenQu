@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 逐题结果分页（含该组名与期望块标题对照）。 */
 @Schema(description = "逐题结果分页（含该组名与期望块标题对照）")

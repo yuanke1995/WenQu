@@ -1,11 +1,5 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.common.BizException;
-import lombok.extern.slf4j.Slf4j;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
-
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -15,6 +9,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import com.wenqu.ai.common.BizException;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * SKILL.md 的<b>格式层</b>：frontmatter 解析、渲染与 YAML 标量转义。

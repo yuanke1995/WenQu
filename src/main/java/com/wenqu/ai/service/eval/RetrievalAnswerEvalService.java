@@ -1,5 +1,16 @@
 package com.wenqu.ai.service.eval;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -10,23 +21,11 @@ import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalSet;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.eval.EvalAnswerStatusVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.user.UserRoleService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 答案级评测与检索充分性评判：异步答案生成/评判、进度报告、历史落盘。

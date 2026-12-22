@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 门禁判定输入包：本次/基线指标与分层、样本量与库范围、门禁阈值。 */
 @Schema(description = "门禁判定输入")

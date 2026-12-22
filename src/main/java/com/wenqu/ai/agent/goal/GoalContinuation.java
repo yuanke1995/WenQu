@@ -1,13 +1,12 @@
 package com.wenqu.ai.agent.goal;
 
-import com.alibaba.fastjson2.JSON;
-import lombok.Data;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import com.alibaba.fastjson2.JSON;
+import lombok.Data;
 
 /**
  * 续跑上下文：跨轮、跨进程、跨上下文窗口的权威任务视图。

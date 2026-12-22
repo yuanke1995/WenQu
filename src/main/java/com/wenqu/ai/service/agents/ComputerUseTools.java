@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.agents;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.executor.ExecutorRegistry;
-import com.wenqu.ai.executor.ExecutorService;
-import lombok.extern.slf4j.Slf4j;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.executor.ExecutorRegistry;
+import com.wenqu.ai.executor.ExecutorService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 桌面操作（Computer Use）工具：经用户本机执行器在 macOS 上列应用/窗口、打开应用、截图、点击、输入。

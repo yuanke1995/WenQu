@@ -1,10 +1,5 @@
 package com.wenqu.ai.agent.subagent;
 
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.service.chat.CollectingSseEmitter;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -12,6 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 单支子智能体运行的帧采集：过程帧上翻给父轮、运行视角关键帧缓冲、工具步时间线摘要。

@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.menuapi;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.MenuLayoutRequest;
 import com.wenqu.ai.dto.MenuSaveRequest;
@@ -10,12 +15,6 @@ import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.org.MenuService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /** 菜单管理与个人侧栏布局编排。 */
 @Service

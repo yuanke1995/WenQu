@@ -1,14 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Supplier;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.engine.RunChannel;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Supplier;
 
 /**
  * WenquAgentxTools 公共 API 第二层：本轮落点、run_code 通道与调用方上下文。

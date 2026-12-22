@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.document;
 
+import java.time.LocalDateTime;
 import com.wenqu.ai.model.AiDocument;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.time.LocalDateTime;
 
 /** 文档列表行（与实体序列化逐键一致）。 */
 @Schema(description = "文档行：解析状态、分块数与归属知识库")

@@ -1,14 +1,7 @@
 package com.wenqu.ai.executor;
 
-import com.wenqu.ai.dto.ExecutorRequest;
-import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.service.executor.ExecutorDeviceProtocolService;
-import com.wenqu.ai.service.executor.ExecutorPairingFacade;
-import com.wenqu.ai.service.executor.ExecutorSelfService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,8 +12,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
+import com.wenqu.ai.dto.ExecutorRequest;
+import com.wenqu.ai.security.Permission;
+import com.wenqu.ai.service.executor.ExecutorDeviceProtocolService;
+import com.wenqu.ai.service.executor.ExecutorPairingFacade;
+import com.wenqu.ai.service.executor.ExecutorSelfService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 本机执行器通道：设备授权码配对 + 轮询/回传（设备令牌）。

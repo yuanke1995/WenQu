@@ -1,10 +1,9 @@
 package com.wenqu.ai.parser;
 
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 
 /**
  * Docx 文档打开协作者：统一从路径创建 POI XWPFDocument。

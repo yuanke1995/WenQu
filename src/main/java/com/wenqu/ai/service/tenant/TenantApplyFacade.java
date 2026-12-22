@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.tenant;
 
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.TenantApplyRequest;
 import com.wenqu.ai.dto.TenantApproveRequest;
@@ -16,13 +20,8 @@ import com.wenqu.ai.vo.tenant.TenantPendingCountVo;
 import com.wenqu.ai.vo.tenant.TenantRequestRowVo;
 import com.wenqu.ai.vo.tenant.TenantRequestStatusVo;
 import com.wenqu.ai.vo.tenant.TenantResubmitPreviewVo;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.List;
 import com.wenqu.ai.service.tenant.TenantRequestService.ApplyReq;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 租户开通申请链路：公开申请/进度/重提预填、平台待审数/清单/批准/驳回/送达、申请材料上传。

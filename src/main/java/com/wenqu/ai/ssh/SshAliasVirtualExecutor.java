@@ -1,9 +1,8 @@
 package com.wenqu.ai.ssh;
 
-import com.wenqu.ai.executor.ExecutorRegistry;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.wenqu.ai.executor.ExecutorRegistry;
 
 /**
  * 「本机 OpenSSH 别名」虚拟执行器：把标准 op 协议转发给用户本机执行器的 {@code ssh} op。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -18,10 +21,6 @@ import com.wenqu.ai.vo.eval.EvalRunSummaryVo;
 import com.wenqu.ai.vo.eval.EvalSetDetailVo;
 import com.wenqu.ai.vo.eval.EvalSetVo;
 import com.wenqu.ai.vo.eval.EvalTrendPointVo;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 检索评估运行侧的视图组装（从 {@code RetrievalEvalRunService} 抽出的纯拼装）。

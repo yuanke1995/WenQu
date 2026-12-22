@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentEvalResultMapper;
 import com.wenqu.ai.mapper.AgentEvalRunMapper;
@@ -10,11 +12,8 @@ import com.wenqu.ai.vo.agenteval.AgentEvalGateVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalRunBriefVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalRunningVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteBriefVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
 import com.wenqu.ai.service.agents.AgentService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 评测门禁推导：五态判据（none/unevaluated/changed/running/pass/below）、保存前检查与运行中进度。

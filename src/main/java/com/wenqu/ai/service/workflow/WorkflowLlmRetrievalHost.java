@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.workflow;
 
-import com.alibaba.cloud.ai.graph.OverAllState;
-import lombok.RequiredArgsConstructor;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.stereotype.Component;
-
 import java.util.function.Function;
 import java.util.function.Supplier;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.stereotype.Component;
+import com.alibaba.cloud.ai.graph.OverAllState;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.RerankService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工作流内置 LLM / 检索节点的宿主实现：把引擎依赖适配为节点所需的最小回调。

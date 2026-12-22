@@ -1,9 +1,5 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.common.BizException;
-import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -12,6 +8,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
+import com.wenqu.ai.common.BizException;
 
 /**
  * 网页抓取：手动逐跳重定向（每一跳都做内网地址校验，防 SSRF）+ 封顶读取。

@@ -1,13 +1,12 @@
 package com.wenqu.ai.agent.subagent;
 
+import java.util.function.Function;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.function.Function;
 
 /**
  * 子智能体分支的簿记：派一支、收一支的回报、

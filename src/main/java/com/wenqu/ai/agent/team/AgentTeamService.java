@@ -1,16 +1,15 @@
 package com.wenqu.ai.agent.team;
 
-import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.session.SessionService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agentx.FrameworkSessions;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 智能体团队的「成员生命周期」薄服务：成员树读取、在线状态、叫停、整树收束与会话级开关。

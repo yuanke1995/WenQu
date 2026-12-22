@@ -1,6 +1,5 @@
 package com.wenqu.ai.sandbox;
 
-import com.alibaba.fastjson2.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -14,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.UUID;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 沙盒 runtime 的 HTTP 传输层（从 {@link AgentSandboxRuntimeClient} 抽出）。

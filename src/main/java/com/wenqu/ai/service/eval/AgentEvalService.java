@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.model.AgentEvalCase;
 import com.wenqu.ai.model.AgentEvalRun;
@@ -15,10 +18,6 @@ import com.wenqu.ai.vo.agenteval.AgentEvalRunPageVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSummaryVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteDetailVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 智能体评测编排：套件/用例 CRUD、会话采样、运行启动与闸门、门禁状态、运行对比、保存前检查。

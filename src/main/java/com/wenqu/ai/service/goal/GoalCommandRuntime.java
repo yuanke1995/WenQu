@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
 import com.wenqu.ai.agent.goal.GoalContinuation;
 import com.wenqu.ai.agent.goal.GoalPhase;
 import com.wenqu.ai.agent.goal.GoalSettings;
@@ -7,13 +10,9 @@ import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.UUID;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.MessageWrite;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 目标用户动作（设为目标/停止/继续/改订/取消/删除，从 {@link GoalService} 抽出）。

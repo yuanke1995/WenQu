@@ -1,9 +1,9 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Data;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
 
 /** 同步运行评估请求（兼容旧接口）。 */
 @Data

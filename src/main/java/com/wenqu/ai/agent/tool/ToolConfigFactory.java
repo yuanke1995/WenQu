@@ -1,9 +1,8 @@
 package com.wenqu.ai.agent.tool;
 
-import io.agentscope.harness.agent.tools.ToolsConfig;
-
 import java.util.ArrayList;
 import java.util.Collection;
+import io.agentscope.harness.agent.tools.ToolsConfig;
 
 /**
  * 问渠业务策略 → 框架 {@link ToolsConfig} 的薄适配器。

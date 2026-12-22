@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.market;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.mapper.MarketItemMapper;
 import com.wenqu.ai.model.MarketItem;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
-import java.util.UUID;
 
 /**
  * 官方条目（{@code author_uid=system}）种入市场：工作流模板与内置技能。

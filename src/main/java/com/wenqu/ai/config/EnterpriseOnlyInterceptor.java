@@ -1,11 +1,10 @@
 package com.wenqu.ai.config;
 
+import java.io.IOException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-
-import java.io.IOException;
 
 /**
  * 标准档企业端点闸：{@link EnterpriseOnly} 标到方法或类上，profile=standard 时返回 404。

@@ -1,9 +1,6 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.service.retrieval.ImageUrlSigner;
-import com.wenqu.ai.util.PreviewTypes;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.nio.file.Paths;
 import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -11,8 +8,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-
-import java.nio.file.Paths;
+import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.util.PreviewTypes;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 文档图片静态资源映射 + 鉴权拦截

@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.KnowledgeBase;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.KnowledgeBase;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 知识库摘要（洞察/API brief 共用）。 */
 @Schema(description = "知识库摘要（洞察/对外 API 共用）")

@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.market;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.MarketInstallMapper;
@@ -7,13 +11,8 @@ import com.wenqu.ai.mapper.MarketItemMapper;
 import com.wenqu.ai.model.MarketInstall;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import com.wenqu.ai.service.org.RoleService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 市场条目的可见性/可管理性判定与安装记录查询。

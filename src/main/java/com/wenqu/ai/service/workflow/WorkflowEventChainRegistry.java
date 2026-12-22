@@ -1,10 +1,9 @@
 package com.wenqu.ai.service.workflow;
 
-import org.springframework.stereotype.Component;
-
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Component;
 
 /**
  * 工作流事件链深登记（kb_write 防环）：记录「某文档由哪个链深的工作流 run 写入」，

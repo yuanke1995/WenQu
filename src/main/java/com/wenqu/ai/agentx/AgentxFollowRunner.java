@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.chat.TurnNotifyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.function.IntSupplier;
-import java.util.function.LongSupplier;
 
 /**
  * 跟着一轮跑到收尾（从 AgentscopeChatEngine 抽出）：有待办就等人答复，没待办就跟到最后一条任务，

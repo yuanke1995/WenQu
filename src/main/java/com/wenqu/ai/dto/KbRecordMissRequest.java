@@ -1,11 +1,9 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import lombok.Data;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
 
 /** 记录试检索未命中请求。 */
 @Data

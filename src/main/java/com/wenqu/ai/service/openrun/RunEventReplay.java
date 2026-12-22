@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.openrun;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.util.RedisUtil;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.util.RedisUtil;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 对外 run 的事件回放缓冲（方案 J2）。

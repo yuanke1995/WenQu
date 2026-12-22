@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Getter;
 
 /** 编辑服务账号请求（记录 expireAt 是否出现以区分“不改”与“清空为永久”）。 */

@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.document;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 作废（终态失败）解析任务行。 */
 @Schema(description = "作废解析任务行（重试耗尽后只能清理）")

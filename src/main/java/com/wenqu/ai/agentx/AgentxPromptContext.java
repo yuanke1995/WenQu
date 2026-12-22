@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Set;
+import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Agent;
@@ -10,9 +12,6 @@ import com.wenqu.ai.util.TextIo;
 import com.wenqu.ai.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.Set;
-import java.util.function.Function;
 
 /**
  * 一轮的 system prompt 上下文装配（从 AgentscopeChatEngine 抽出）：人设、团队纪律、

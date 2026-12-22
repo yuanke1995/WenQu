@@ -1,16 +1,15 @@
 package com.wenqu.ai.controller;
 
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.vo.ops.ToolInventoryGroupVo;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.agents.ToolInventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /**
  * 工具清单（管理员视角：本平台注册了哪些 @Tool、各自开关状态）。

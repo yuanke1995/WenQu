@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 解析引擎清单。 */
 @Schema(description = "版面解析引擎清单")

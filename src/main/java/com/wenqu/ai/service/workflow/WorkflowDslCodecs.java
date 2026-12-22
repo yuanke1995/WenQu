@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.workflow;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
 
 /**
  * 工作流 DSL 生成与运行记录的 JSON 解析工具（从 {@link WorkflowService} 抽出）。

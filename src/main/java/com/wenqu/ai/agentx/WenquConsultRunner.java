@@ -1,5 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
@@ -10,12 +15,6 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
 
 /**
  * 子助手咨询执行：上下文构造、团队/直播桥接与咨询调用。

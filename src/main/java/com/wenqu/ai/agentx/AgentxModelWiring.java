@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.nio.file.Path;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import io.agentscope.core.model.Model;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.RequiredArgsConstructor;
-
-import java.nio.file.Path;
 
 /**
  * 建实例期的模型与执行配置（从 AgentxAgentBuilder 抽出）：主链/辅助模型、工具超时、推理轮上限、

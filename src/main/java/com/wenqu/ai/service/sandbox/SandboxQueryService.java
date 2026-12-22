@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.SandboxFsBackend;
@@ -12,10 +15,6 @@ import com.wenqu.ai.vo.sandbox.SandboxStateVo;
 import com.wenqu.ai.vo.sandbox.SandboxTreeVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /** 沙盒只读浏览：状态、列目录（容器内）、会话目录文件清单（宿主侧读口）。 */
 @Slf4j

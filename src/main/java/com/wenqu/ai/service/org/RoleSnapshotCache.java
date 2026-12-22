@@ -1,9 +1,5 @@
 package com.wenqu.ai.service.org;
 
-import com.wenqu.ai.model.ApiEndpoint;
-import com.wenqu.ai.model.Role;
-import org.springframework.util.AntPathMatcher;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.util.AntPathMatcher;
+import com.wenqu.ai.model.ApiEndpoint;
+import com.wenqu.ai.model.Role;
 
 /**
  * 角色快照与接口授权点缓存的读写（从 {@link RoleService} 抽出）。

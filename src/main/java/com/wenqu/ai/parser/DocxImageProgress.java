@@ -1,8 +1,7 @@
 package com.wenqu.ai.parser;
 
-import com.wenqu.ai.parser.DocumentParser.ParseProgress;
-
 import java.util.concurrent.atomic.AtomicInteger;
+import com.wenqu.ai.parser.DocumentParser.ParseProgress;
 
 /**
  * 图片识别进度计数器（每张描述完成上报一次；跨线程安全）

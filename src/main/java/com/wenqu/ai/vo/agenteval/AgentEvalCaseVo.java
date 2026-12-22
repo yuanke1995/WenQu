@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.AgentEvalCase;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.AgentEvalCase;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 评测用例视图。 */
 @Schema(description = "评测用例视图")

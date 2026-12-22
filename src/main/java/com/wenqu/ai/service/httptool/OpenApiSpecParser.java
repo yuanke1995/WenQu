@@ -1,11 +1,5 @@
 package com.wenqu.ai.service.httptool;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.common.BizException;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -14,6 +8,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.common.BizException;
 
 /**
  * OpenAPI 3 规格的子集解析器（手写，不引入 swagger-parser 依赖——仓库取向是能不加依赖就不加）。

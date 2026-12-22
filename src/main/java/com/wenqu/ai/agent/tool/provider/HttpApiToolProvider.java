@@ -1,5 +1,8 @@
 package com.wenqu.ai.agent.tool.provider;
 
+import java.util.List;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
@@ -7,10 +10,6 @@ import com.wenqu.ai.agent.tool.ToolMountContext;
 import com.wenqu.ai.service.httptool.HttpToolService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * HTTP 工具族（OpenAPI 导入的宿主 API 工具集）。

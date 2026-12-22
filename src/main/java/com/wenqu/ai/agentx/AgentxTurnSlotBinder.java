@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.concurrent.ConcurrentLinkedQueue;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.service.project.ProjectTurnChangesService;
 import lombok.RequiredArgsConstructor;
-
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 本轮槽位换装与轮前改动快照（从 AgentscopeChatEngine 抽出）。

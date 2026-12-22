@@ -1,5 +1,6 @@
 package com.wenqu.ai.schedule;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agentx.JournalRotation;
 import com.wenqu.ai.agentx.SessionLogArchive;
 import com.wenqu.ai.service.agents.ArtifactService;
@@ -16,7 +17,6 @@ import com.wenqu.ai.service.agents.ToolSpillService;
 import com.wenqu.ai.service.user.UserImageService;
 import com.wenqu.ai.service.workflow.WorkflowService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 清理/回收/合规类周期任务依赖的服务集合。

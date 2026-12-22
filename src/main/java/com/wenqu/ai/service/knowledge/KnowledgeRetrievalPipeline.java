@@ -1,21 +1,20 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool.KbScope;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool.SourceRegistrar;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool.TurnQueryContext;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.FollowUpQueryRewriter;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.QuerySplitter;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.retrieval.RetrievalFilter;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 知识库工具的检索流水线：范围解析、追问改写、混合召回、重排与分域门。

@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.agent;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 智能体配置版本历史行（config/changes 是动态键值，保持 Map）。 */
 @Schema(description = "智能体配置版本历史行")

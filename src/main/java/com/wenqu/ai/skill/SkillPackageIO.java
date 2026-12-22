@@ -1,8 +1,5 @@
 package com.wenqu.ai.skill;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.util.SsrfGuard;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,6 +23,8 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.util.SsrfGuard;
 
 /**
  * 技能包 IO：zip 导出/解压、URL 下载、路径相对化与脚本执行位修复。

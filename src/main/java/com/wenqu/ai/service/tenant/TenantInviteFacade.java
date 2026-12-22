@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.tenant;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.TenantInviteCreateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.vo.tenant.TenantInviteLinkVo;
@@ -7,9 +9,6 @@ import com.wenqu.ai.vo.tenant.TenantInviteRowVo;
 import com.wenqu.ai.vo.tenant.TenantOnboardingVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * 租户级邀请与首登引导：生成/列出/撤销邀请（租户管理员）、首登引导状态。

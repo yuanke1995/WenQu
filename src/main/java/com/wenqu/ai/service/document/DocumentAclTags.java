@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.model.AiDocument;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.model.AiDocument;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 检索期<b>库级</b>可见性下推（<b>刻意只管库门，文档级 ACL 不在此</b>）。

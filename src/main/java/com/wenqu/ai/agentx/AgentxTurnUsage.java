@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEvent;
@@ -9,10 +12,6 @@ import io.agentscope.core.message.Msg;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 一轮的用量统计与检索状态行（从 AgentscopeChatEngine 抽出）。

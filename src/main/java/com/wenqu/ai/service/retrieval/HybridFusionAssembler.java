@@ -1,19 +1,18 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.model.Knowledge;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.knowledge.GraphRagService;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 混合检索的融合装配：向量与关键词两路分量按块所属库的权重加权合成、排序并做 GraphRAG 扩展。

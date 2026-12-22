@@ -1,16 +1,8 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.config.EnterpriseOnly;
-
-import com.fasterxml.jackson.databind.JsonNode;
-import com.wenqu.ai.model.GroupRoleMapping;
-import com.wenqu.ai.model.IdentityProvider;
-import com.wenqu.ai.model.User;
-import com.wenqu.ai.service.auth.ScimService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,11 +15,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import com.wenqu.ai.config.EnterpriseOnly;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.wenqu.ai.model.GroupRoleMapping;
+import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.model.User;
+import com.wenqu.ai.service.auth.ScimService;
 import com.wenqu.ai.service.tenant.TenantService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * SCIM 2.0 入站端点（RFC 7644，供 Entra/Okta 等 IdP 推送用户与组）。

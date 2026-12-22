@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.function.BiFunction;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import lombok.RequiredArgsConstructor;
-
-import java.util.List;
-import java.util.function.BiFunction;
 
 /**
  * build 之后的工具收尾（从 AgentxAgentFinalize 抽出）：说明对齐、原生工具护栏、读图工具挂载。

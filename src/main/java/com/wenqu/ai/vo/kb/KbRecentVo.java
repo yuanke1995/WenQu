@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 单库洞察的最近活动（文档或图谱构建）。 */
 @Schema(description = "单库洞察的最近活动项")

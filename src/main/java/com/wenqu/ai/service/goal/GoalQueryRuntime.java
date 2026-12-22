@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.goal;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agent.goal.GoalContinuation;
 import com.wenqu.ai.agent.goal.GoalPromptBuilder;
@@ -9,11 +11,8 @@ import com.wenqu.ai.model.SessionEvent;
 import com.wenqu.ai.vo.goal.GoalEventVo;
 import com.wenqu.ai.vo.goal.GoalPendingVo;
 import com.wenqu.ai.vo.goal.GoalVo;
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.List;
 import com.wenqu.ai.service.session.SessionEventService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 目标的只读查询与上下文装配（从 {@link GoalService} 抽出）。

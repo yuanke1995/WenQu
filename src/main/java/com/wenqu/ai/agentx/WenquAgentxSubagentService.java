@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.subagent.SubagentConversation;
@@ -8,10 +11,6 @@ import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.agents.ToolAssemblyService;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 可派遣助手清单、派遣纪律与 @ 提及指令。

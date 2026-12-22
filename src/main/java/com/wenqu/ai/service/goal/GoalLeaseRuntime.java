@@ -1,9 +1,9 @@
 package com.wenqu.ai.service.goal;
 
-import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.model.Goal;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
+import com.wenqu.ai.engine.RunChannel;
+import com.wenqu.ai.model.Goal;
 
 /**
  * 目标租约的抢占、续租与崩溃恢复委托（从 {@link GoalService} 抽出）。

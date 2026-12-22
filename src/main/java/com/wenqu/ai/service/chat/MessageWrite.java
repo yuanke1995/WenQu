@@ -1,9 +1,8 @@
 package com.wenqu.ai.service.chat;
 
+import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
-
-import java.util.List;
 
 /**
  * 一条消息的写入参数对象。

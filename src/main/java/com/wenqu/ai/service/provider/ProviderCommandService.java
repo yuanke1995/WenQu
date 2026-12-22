@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.provider;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.vo.provider.ProviderSaveCmd;
 import com.wenqu.ai.dto.ProviderBatchRequest;
 import com.wenqu.ai.dto.ProviderEnabledRequest;
@@ -20,11 +24,6 @@ import com.wenqu.ai.vo.provider.ProviderReplaceResultVo;
 import com.wenqu.ai.vo.provider.ProviderSavedVo;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 供应商写操作编排：新建/更新/启停/删除、引用替换、清会话模型、批量删/启停、批量保存模型、

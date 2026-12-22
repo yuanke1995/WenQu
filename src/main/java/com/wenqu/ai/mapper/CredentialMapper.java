@@ -1,8 +1,8 @@
 package com.wenqu.ai.mapper;
 
+import org.apache.ibatis.annotations.Mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.wenqu.ai.model.Credential;
-import org.apache.ibatis.annotations.Mapper;
 
 /**
  * 工作流凭据 Mapper（第 3 期）。

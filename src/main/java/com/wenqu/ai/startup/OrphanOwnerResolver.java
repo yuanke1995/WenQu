@@ -1,5 +1,6 @@
 package com.wenqu.ai.startup;
 
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentShareMapper;
 import com.wenqu.ai.mapper.SessionMapper;
@@ -7,7 +8,6 @@ import com.wenqu.ai.model.AgentShare;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentShareService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 孤儿轮扫描的会话归属解析：以谁的名义跑（uid）+ 原本是不是访客轮（guestUid，非访客为 null）。

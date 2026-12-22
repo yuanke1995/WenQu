@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.openapime;
 
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.SecurityConfig;
 import com.wenqu.ai.mapper.ApiKeyMapper;
@@ -8,15 +14,8 @@ import com.wenqu.ai.model.ApiKey;
 import com.wenqu.ai.openapi.OpenApiRegistry;
 import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.config.ConfigService;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /** API Key 自检视图：能力范围、发问身份、限流与近 30 天用量。 */
 @Slf4j

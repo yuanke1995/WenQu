@@ -1,20 +1,19 @@
 package com.wenqu.ai.service.mcp;
 
-import com.wenqu.ai.mapper.McpCallLogMapper;
-import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.spec.McpSchema;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.mapper.McpCallLogMapper;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.agents.BrowserTools;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 按用户当前连接池装配 MCP 工具回调（含审计包装与缓存刷新）。

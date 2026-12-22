@@ -1,21 +1,20 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.model.AgentShare;
 import com.wenqu.ai.model.ApiKey;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.agent.AgentAvailableVo;
+import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
-import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 
 /**
  * 平台级 MCP 入口的固定工具集（从 {@link McpServerService} 抽出）。

@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 框架引擎工作区/文件系统支持协作者：prompt 上下文装配、工作区根解析、本机执行器环境说明与文件系统解析。

@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.kbapi;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.vo.kb.KbRowVo;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 知识库对外 API 精简视图装配（只给集成需要的字段）。

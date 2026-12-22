@@ -1,10 +1,10 @@
 package com.wenqu.ai.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.wenqu.ai.model.IdentityProvider;
-import com.wenqu.ai.service.auth.SamlService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.cert.X509Certificate;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -22,12 +22,11 @@ import org.springframework.security.saml2.provider.service.registration.RelyingP
 import org.springframework.security.saml2.provider.service.registration.Saml2MessageBinding;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-import java.security.interfaces.RSAPrivateKey;
-import java.security.cert.X509Certificate;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.wenqu.ai.model.IdentityProvider;
+import com.wenqu.ai.service.auth.SamlService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * SAML 2.0 过滤链（企业级身份治理）：

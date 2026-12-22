@@ -1,5 +1,14 @@
 package com.wenqu.ai.service.shareapi;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.config.ConfigKeys;
@@ -9,19 +18,9 @@ import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.chat.SessionShareService;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import com.wenqu.ai.vo.share.AgentShareInfoVo;
 import com.wenqu.ai.vo.share.ShareSessionPageVo;
+import lombok.RequiredArgsConstructor;
 
 /** 分享页公开信息、会话只读分享与分享产物下载。 */
 @Service

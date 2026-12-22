@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.document;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AiDocumentVersionMapper;
@@ -9,11 +13,6 @@ import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.vo.document.DocumentVersionVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 文档版本快照与回滚。

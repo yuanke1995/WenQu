@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 用例导出（可再导入的 JSON 内容）。 */
 @Schema(description = "用例导出（可再导入的 JSON 内容）")

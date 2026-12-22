@@ -1,5 +1,12 @@
 package com.wenqu.ai.service.retrieval;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.mapper.MessageMapper;
@@ -10,17 +17,9 @@ import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService.HitInfo;
 import com.wenqu.ai.vo.eval.EvalFollowupCaseVo;
 import com.wenqu.ai.vo.eval.EvalFollowupVo;
+import com.wenqu.ai.service.eval.RetrievalEvalEngine;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import com.wenqu.ai.service.eval.RetrievalEvalEngine;
 
 /**
  * 追问改写评估：从指定会话回放「前文 + 用户问题」，对比改写开/关的检索指标。

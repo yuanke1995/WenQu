@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.attachmentapi;
 
+import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.chat.ChatUploadService;
@@ -8,12 +12,7 @@ import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.chat.ChatLiveAttachmentsVo;
 import com.wenqu.ai.vo.chat.ChatUploadedVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.List;
 
 /** 聊天附件上传限流与有效性批量校验。 */
 @Service

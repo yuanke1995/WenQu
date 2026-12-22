@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.workflow;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.model.Provider;
@@ -8,13 +14,6 @@ import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.vo.provider.ProviderReplaceItemVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.BiFunction;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 工作流 DSL 的模型引用批量替换（草稿 + 已发布两份都换）。

@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.kbapi;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.KbCreateRequest;
 import com.wenqu.ai.dto.ResultJson;
@@ -11,11 +15,6 @@ import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 知识库对外 API 写操作：创建知识库（kb.write）、上传文档到可管知识库（kb.write）。

@@ -1,10 +1,5 @@
 package com.wenqu.ai.service.eval;
 
-import com.wenqu.ai.vo.eval.EvalCaseMutationVo;
-import com.wenqu.ai.vo.eval.EvalFollowupVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +7,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.vo.eval.EvalCaseMutationVo;
+import com.wenqu.ai.vo.eval.EvalFollowupVo;
 import com.wenqu.ai.service.retrieval.RetrievalFollowupEvalService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 检索量化评估：评估集（问题→期望知识块）→ 批量参数组对比 → recall@k/MRR/命中率

@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentBindingMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentBinding;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * 能力绑定的读写门面（双写期与切读期共用）。

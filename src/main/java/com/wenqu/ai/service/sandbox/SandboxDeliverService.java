@@ -1,5 +1,9 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
@@ -11,11 +15,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.sandbox.SandboxDeliverResultVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.Map;
 
 /** 沙盒文件取回为产物：落盘 + 登记 + 实时下发产物卡片。 */
 @Slf4j

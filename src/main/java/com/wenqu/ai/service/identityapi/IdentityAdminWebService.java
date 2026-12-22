@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.identityapi;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.IdentityMappingRequest;
@@ -17,12 +20,8 @@ import com.wenqu.ai.vo.org.IdentityMappingVo;
 import com.wenqu.ai.vo.org.IdentityProviderVo;
 import com.wenqu.ai.vo.org.IdentityTestVo;
 import com.wenqu.ai.vo.org.SyncLogVo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.auth.IdentityProviderService.ProviderMutation;
+import lombok.RequiredArgsConstructor;
 
 /** 认证源、组映射与目录同步管理编排。 */
 @Service

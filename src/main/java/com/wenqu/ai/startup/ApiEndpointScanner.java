@@ -1,27 +1,5 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.mapper.ApiEndpointMapper;
-import com.wenqu.ai.mapper.MenuApiMapper;
-import com.wenqu.ai.mapper.MenuMapper;
-import com.wenqu.ai.mapper.PermissionCatalogMapper;
-import com.wenqu.ai.model.ApiEndpoint;
-import com.wenqu.ai.model.Menu;
-import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.service.org.RoleService;
-import io.swagger.v3.oas.annotations.Operation;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.method.HandlerMethod;
-import org.springframework.web.servlet.mvc.condition.PatternsRequestCondition;
-import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,6 +11,27 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.condition.PatternsRequestCondition;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import com.wenqu.ai.mapper.ApiEndpointMapper;
+import com.wenqu.ai.mapper.MenuApiMapper;
+import com.wenqu.ai.mapper.MenuMapper;
+import com.wenqu.ai.mapper.PermissionCatalogMapper;
+import com.wenqu.ai.model.ApiEndpoint;
+import com.wenqu.ai.model.Menu;
+import com.wenqu.ai.security.Permission;
+import com.wenqu.ai.service.org.RoleService;
+import io.swagger.v3.oas.annotations.Operation;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 启动期接口扫描：把 Spring MVC 端点自动登记进 c_ai_api（RBAC 鉴权数据源）。

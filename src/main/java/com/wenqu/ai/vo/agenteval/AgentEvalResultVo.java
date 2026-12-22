@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.AgentEvalResult;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.AgentEvalResult;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 逐条评测结果视图（answer/sources/toolCalls 保持原 JSON 文本）。 */
 @Schema(description = "逐条评测结果视图")

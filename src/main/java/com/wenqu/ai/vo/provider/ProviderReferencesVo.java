@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 供应商被引用清单（停用/删除前定位「该去改哪几处」）。 */
 @Schema(description = "供应商被引用清单")

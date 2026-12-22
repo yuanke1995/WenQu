@@ -1,14 +1,13 @@
 package com.wenqu.ai.agentx;
 
+import java.nio.file.Path;
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import io.agentscope.core.model.Model;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
-
-import java.nio.file.Path;
-import java.util.List;
 
 /**
  * 建实例所需的全部输入（从 AgentxAgentBuilder 的内嵌 record 提出为顶层类型）。

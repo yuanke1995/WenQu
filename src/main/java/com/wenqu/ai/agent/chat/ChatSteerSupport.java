@@ -1,5 +1,7 @@
 package com.wenqu.ai.agent.chat;
 
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.service.chat.ChatAttachmentService;
@@ -7,9 +9,6 @@ import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserImageService;
 import com.wenqu.ai.util.UntrustedContent;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 运行中插话（steer）的随行部分：附件正文注入、图片落盘、消息落库与收据登记。

@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.evalapi;
 
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.EvalCaseQuery;
@@ -19,10 +22,6 @@ import com.wenqu.ai.vo.eval.EvalRunDetailVo;
 import com.wenqu.ai.vo.eval.EvalRunPageVo;
 import com.wenqu.ai.vo.eval.EvalRunStartVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 评估运行与历史查询编排：总览、用例列表、运行启动/历史/明细/结果/取消/基线/对比/导出、

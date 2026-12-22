@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.org;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.service.user.UserRoleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import com.wenqu.ai.service.user.UserRoleService;
 
 /**
  * 平台级/管理员级通知收件人解析。

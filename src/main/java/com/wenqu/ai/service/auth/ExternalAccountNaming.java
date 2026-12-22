@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.auth;
 
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.UserMapper;
@@ -8,9 +10,6 @@ import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.regex.Pattern;
 
 /**
  * 外部账号标识与昵称的生成、合法化与平台级唯一化。

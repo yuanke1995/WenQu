@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentShare;
 import com.wenqu.ai.model.User;
 import io.modelcontextprotocol.spec.McpSchema;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * per-agent MCP 端点的解析与工具定义（从 {@link McpServerService} 抽出）。

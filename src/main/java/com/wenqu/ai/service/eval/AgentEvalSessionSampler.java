@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -13,13 +19,6 @@ import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.QaFeedback;
 import com.wenqu.ai.vo.agenteval.AgentEvalGenerateVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 会话采样生成评测用例：挑含知识块/文档引用的问答轮次，差评优先、同问题去重，落 pending 待复核。

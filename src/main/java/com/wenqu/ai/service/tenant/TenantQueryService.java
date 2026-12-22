@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.tenant;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.TenantMapper;
 import com.wenqu.ai.mapper.TenantStatsMapper;
@@ -12,12 +17,6 @@ import com.wenqu.ai.vo.tenant.TenantRowVo;
 import com.wenqu.ai.vo.tenant.TenantUsageVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 租户管理端只读视图：清单（含成员数/本月用量）、平台概览、详情、用量与套餐上限。

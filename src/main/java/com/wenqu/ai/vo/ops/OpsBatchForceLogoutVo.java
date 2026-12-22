@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.ops;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 批量强制下线结果。 */
 @Schema(description = "批量强制下线结果")

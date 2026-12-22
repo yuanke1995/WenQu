@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agent.chat.ChatCommand;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import com.wenqu.ai.agent.chat.ChatCommand;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 会话工具面的组激活集管理（从 {@link FrameworkSessions} 抽出的协作者）。

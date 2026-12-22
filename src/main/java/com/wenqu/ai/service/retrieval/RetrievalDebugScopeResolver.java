@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.retrieval;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
@@ -7,12 +12,6 @@ import com.wenqu.ai.service.knowledge.KeywordExtractor;
 import com.wenqu.ai.agent.context.RetrievalScopeService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 检索调试的范围解析：构造诊断容器、按智能体复现资料范围与文档条件、抽关键词、

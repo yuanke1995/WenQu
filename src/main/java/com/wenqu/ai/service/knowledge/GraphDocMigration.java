@@ -1,18 +1,5 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.wenqu.ai.mapper.AiDocumentMapper;
-import com.wenqu.ai.mapper.GraphEntityMapper;
-import com.wenqu.ai.mapper.GraphTripleMapper;
-import com.wenqu.ai.model.AiDocument;
-import com.wenqu.ai.model.GraphEntity;
-import com.wenqu.ai.model.GraphTriple;
-import com.wenqu.ai.vo.graph.GraphRepairVo;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,6 +10,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.wenqu.ai.mapper.AiDocumentMapper;
+import com.wenqu.ai.mapper.GraphEntityMapper;
+import com.wenqu.ai.mapper.GraphTripleMapper;
+import com.wenqu.ai.model.AiDocument;
+import com.wenqu.ai.model.GraphEntity;
+import com.wenqu.ai.model.GraphTriple;
+import com.wenqu.ai.vo.graph.GraphRepairVo;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 图谱的<b>归属迁移</b>：文档跨库移动时三元组/实体跟着走，以及上线前被移动过的存量数据修复。

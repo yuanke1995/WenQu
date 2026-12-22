@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.rbac;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 某角色的权限绑定（菜单 + allow 授权点 + deny 规则）。 */
 @Schema(description = "角色的权限绑定")

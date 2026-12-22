@@ -1,10 +1,9 @@
 package com.wenqu.ai.vo.apikey;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 能力范围目录。 */
 @Schema(description = "能力范围目录")

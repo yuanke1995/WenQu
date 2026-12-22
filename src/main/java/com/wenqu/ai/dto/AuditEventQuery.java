@@ -1,9 +1,8 @@
 package com.wenqu.ai.dto;
 
+import java.time.LocalDateTime;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 /**
  * 审计事件查询参数（MyBatis 单对象参数：字段名与 SQL 的 #{xxx} 绑定名一一对应）。

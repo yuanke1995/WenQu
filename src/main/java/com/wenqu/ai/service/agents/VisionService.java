@@ -14,8 +14,8 @@ import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.knowledge.ImageDescCache;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import lombok.extern.slf4j.Slf4j;
 import com.wenqu.ai.service.openai.DynamicOpenAiChatModel;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 视觉模型服务（OpenAI 兼容协议，裸 HTTP 调用）

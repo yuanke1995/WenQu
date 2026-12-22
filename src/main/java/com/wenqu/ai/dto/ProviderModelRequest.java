@@ -1,11 +1,9 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import lombok.Data;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
 
 /** 批量保存供应商模型条目（全量同步语义；字段透传给 ModelEntryMapper）。 */
 @Data

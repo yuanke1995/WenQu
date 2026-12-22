@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.workflowapi;
 
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.SecurityConfig;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.WorkflowRunApiRequest;
@@ -9,11 +12,7 @@ import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.workflow.WorkflowService;
 import com.wenqu.ai.vo.workflow.WorkflowApiRunVo;
 import com.wenqu.ai.vo.workflow.WorkflowWebhookVo;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.Map;
 
 /** 对外工作流 API：Key scope 校验、inputs 解包与 run 公共视图拼装。 */
 @Service

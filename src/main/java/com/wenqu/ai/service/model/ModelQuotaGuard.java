@@ -1,8 +1,7 @@
 package com.wenqu.ai.service.model;
 
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.Locale;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 模型额度不足识别（<b>单一判定出口</b>）：把「这个模型/供应商没钱了」这件事从一堆异常里认出来。

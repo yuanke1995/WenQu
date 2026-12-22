@@ -1,13 +1,6 @@
 package com.wenqu.ai.controller;
 
-import com.wenqu.ai.dto.ApiEndpointRequest;
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.security.Permission;
-import com.wenqu.ai.service.apiendpointapi.ApiEndpointWebService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
+import java.util.Map;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,8 +10,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
+import com.wenqu.ai.dto.ApiEndpointRequest;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.security.Permission;
+import com.wenqu.ai.service.apiendpointapi.ApiEndpointWebService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 接口管理接口（权限管理页）：RBAC 鉴权数据源的维护。

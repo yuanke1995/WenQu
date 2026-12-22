@@ -1,11 +1,10 @@
 package com.wenqu.ai.agentx.turn;
 
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import lombok.Builder;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 一轮 done 载荷的唯一构造点：键位、条件键与序列化特性都在这里，引擎收尾只负责填输入。

@@ -1,15 +1,5 @@
 package com.wenqu.ai.service.eval;
 
-import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.CaseResult;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalParams;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.GroupResult;
-import com.wenqu.ai.service.eval.RetrievalEvaluationService.HitInfo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -20,11 +10,20 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.retrieval.HybridRetrievalService.Hit;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.CaseResult;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalCase;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.EvalParams;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.GroupResult;
+import com.wenqu.ai.service.eval.RetrievalEvaluationService.HitInfo;
 import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.QuerySplitter;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.retrieval.RetrievalGate;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 检索评估的执行引擎：单题检索/重排/分域门、逐题命中计算与组内聚合。

@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.skill;
 
-import com.wenqu.ai.skill.UserSkillStore;
-import com.wenqu.ai.skill.WenquSkillRepository;
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.skill.UserSkillStore;
+import com.wenqu.ai.skill.WenquSkillRepository;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 技能包下载（HTTP 适配在服务内完成：内容类型/文件名编码/zip 流写出）。

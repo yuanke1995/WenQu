@@ -1,9 +1,9 @@
 package com.wenqu.ai.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.wenqu.ai.model.Knowledge;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.wenqu.ai.model.Knowledge;
 
 /**
  * AI 知识片段 Mapper

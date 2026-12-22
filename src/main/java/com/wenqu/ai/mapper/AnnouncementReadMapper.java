@@ -1,13 +1,12 @@
 package com.wenqu.ai.mapper;
 
+import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 公告已读回执 Mapper（纯关系表，复合主键 ann_id+uid，无实体：直接注解 SQL）。

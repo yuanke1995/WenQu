@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.workflow;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.mapper.WorkflowVersionMapper;
 import com.wenqu.ai.model.Workflow;
@@ -7,9 +9,6 @@ import com.wenqu.ai.vo.workflow.WorkflowPublishVo;
 import com.wenqu.ai.vo.workflow.WorkflowRollbackVo;
 import com.wenqu.ai.vo.workflow.WorkflowUnpublishVo;
 import com.wenqu.ai.vo.workflow.WorkflowVersionVo;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 发布与版本历史门面（从 {@link WorkflowService} 抽出）：

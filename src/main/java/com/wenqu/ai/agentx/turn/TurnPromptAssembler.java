@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx.turn;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.dto.ChatRequest;
@@ -9,7 +11,6 @@ import com.wenqu.ai.service.chat.ChatAttachmentService;
 import com.wenqu.ai.service.user.UserImageService;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.util.UntrustedContent;
-import lombok.extern.slf4j.Slf4j;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.message.Base64Source;
 import io.agentscope.core.message.ContentBlock;
@@ -19,9 +20,7 @@ import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.skill.AgentSkill;
 import io.agentscope.core.skill.SkillFilter;
-
-import java.util.ArrayList;
-import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 本轮送进模型之前的提示词/上下文装配：附件正文、@ 引用、# 历史引用、指定技能、多模态消息。

@@ -1,19 +1,18 @@
 package com.wenqu.ai.agent.goal;
 
-import com.wenqu.ai.mapper.GoalEvidenceMapper;
-import com.wenqu.ai.model.Artifact;
-import com.wenqu.ai.model.Goal;
-import com.wenqu.ai.model.GoalEvidence;
-import com.wenqu.ai.service.agents.ArtifactService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.mapper.GoalEvidenceMapper;
+import com.wenqu.ai.model.Artifact;
+import com.wenqu.ai.model.Goal;
+import com.wenqu.ai.model.GoalEvidence;
+import com.wenqu.ai.service.agents.ArtifactService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 目标完成校验器：模型只能提交「完成申请」，这里按证据决定是否允许 COMPLETED。

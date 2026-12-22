@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.user;
 
+import java.util.List;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * 在<b>后台线程</b>上按某个真实用户执行一段逻辑（身份 + 租户）。

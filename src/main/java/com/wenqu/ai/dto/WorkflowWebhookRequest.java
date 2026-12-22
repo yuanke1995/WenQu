@@ -1,11 +1,9 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Webhook 入站请求（请求体整体作为开始节点入参）。 */
 @Schema(description = "Webhook 入站触发请求（请求体整体作为开始节点入参）")

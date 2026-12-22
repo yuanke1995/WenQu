@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 运行摘要（门禁 lastRun / 总览最近回归；可追加 agentName）。 */
 @Schema(description = "运行摘要（门禁 lastRun / 总览最近回归用）")

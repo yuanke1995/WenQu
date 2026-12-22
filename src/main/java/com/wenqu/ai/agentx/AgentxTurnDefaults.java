@@ -1,12 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.TurnHandle;
 import com.wenqu.ai.agent.chat.TurnRegistry;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator.PendingKind;
 import com.wenqu.ai.config.ConfigDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎的轮级默认值与小判定：超时/迭代上限/等待预算、轮身份与成员会话判定、工具闸绑定与生命周期注册。

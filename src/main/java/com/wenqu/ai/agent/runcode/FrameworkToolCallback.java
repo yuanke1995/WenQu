@@ -1,5 +1,9 @@
 package com.wenqu.ai.agent.runcode;
 
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import com.alibaba.fastjson2.JSON;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.message.ContentBlock;
@@ -7,10 +11,6 @@ import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.ToolCallParam;
-import java.util.Map;
-import java.util.function.Supplier;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.ai.tool.definition.ToolDefinition;
 
 /**
  * 框架原生工具 → Spring AI {@link ToolCallback} 的反向适配（脚本子调用只认这一种形状）。

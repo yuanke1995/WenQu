@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.websearch;
 
+import java.net.URI;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.retrieval.WebBodyExtractor;
 import com.wenqu.ai.service.retrieval.WebPageFetcher;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.net.URI;
 
 /**
  * 网页正文抓取协作者：校验地址、扣配额、抓取并抽取正文，最后交格式化器编排输出。

@@ -1,5 +1,7 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.wenqu.ai.vo.team.TeamMessageVo;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamConflictException;
@@ -7,9 +9,6 @@ import io.agentscope.harness.agent.team.TeamMemberInfo;
 import io.agentscope.harness.agent.team.TeamMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 框架团队门面的邮箱侧操作：最近消息、发消息与团队存在性判定。

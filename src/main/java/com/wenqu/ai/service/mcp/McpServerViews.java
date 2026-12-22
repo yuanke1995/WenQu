@@ -1,14 +1,12 @@
 package com.wenqu.ai.service.mcp;
 
-import com.wenqu.ai.model.UserMcp;
-import com.wenqu.ai.util.McpHeaders;
-
-import com.wenqu.ai.vo.mcp.McpServerRowVo;
-import com.wenqu.ai.vo.mcp.McpToolVo;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import com.wenqu.ai.model.UserMcp;
+import com.wenqu.ai.util.McpHeaders;
+import com.wenqu.ai.vo.mcp.McpServerRowVo;
+import com.wenqu.ai.vo.mcp.McpToolVo;
 
 /**
  * MCP 服务一览的行视图（从 {@link McpClientService#serverStatuses} 抽出的纯拼装）。

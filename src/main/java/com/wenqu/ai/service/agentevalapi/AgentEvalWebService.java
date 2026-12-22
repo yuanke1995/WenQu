@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.agentevalapi;
 
+import java.util.List;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.AgentEvalBaselineRequest;
 import com.wenqu.ai.dto.AgentEvalCasesRequest;
@@ -23,10 +26,6 @@ import com.wenqu.ai.vo.agenteval.AgentEvalSuiteDetailVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSuiteVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalSummaryVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.function.Supplier;
 
 /** 智能体评测与发布门禁接口编排：DTO 解包与 BizException 统一包络。 */
 @Service

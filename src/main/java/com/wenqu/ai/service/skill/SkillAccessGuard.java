@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.skill;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.util.RequestUser;
 import io.agentscope.core.agent.RuntimeContext;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 技能域访问门槛与公共查询：登录身份校验、技能解析（含可见性）、归属（本人可改）、

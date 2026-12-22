@@ -1,18 +1,17 @@
 package com.wenqu.ai.agentx.team;
 
-import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.util.RedisUtil;
-import io.agentscope.harness.agent.bus.BusEntry;
-import io.agentscope.harness.agent.bus.MessageBus;
-import org.springframework.stereotype.Component;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.util.RedisUtil;
+import io.agentscope.harness.agent.bus.BusEntry;
+import io.agentscope.harness.agent.bus.MessageBus;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * AgentScope 框架 {@code MessageBus} 的 Redis 实现：让 {@code TeamsMiddleware} 的 wakeup、

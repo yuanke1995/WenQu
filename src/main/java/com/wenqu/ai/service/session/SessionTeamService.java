@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.session;
 
+import java.util.List;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
@@ -7,10 +10,6 @@ import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * 智能体团队/委派分支的会话行维护（从 {@link SessionService} 抽出）。

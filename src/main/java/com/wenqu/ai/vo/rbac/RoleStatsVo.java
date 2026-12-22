@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.rbac;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 单个角色的统计行。 */
 @Schema(description = "单个角色的统计行")

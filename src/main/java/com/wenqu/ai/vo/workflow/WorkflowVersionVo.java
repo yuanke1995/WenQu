@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.workflow;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工作流版本历史行。 */
 @Schema(description = "工作流版本历史行")

@@ -1,21 +1,20 @@
 package com.wenqu.ai.service.org;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.config.AppProperties;
-import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.model.User;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.config.AppProperties;
+import com.wenqu.ai.mapper.UserMapper;
+import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.ops.AuditService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 用户头像的设置与上传：取值校验、落盘、旧文件清理。

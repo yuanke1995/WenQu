@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 运行详情（运行行 + 组摘要 + 分群 + 进度 + 门禁 + 期望块标题对照）。 */
 @Schema(description = "运行详情（运行行 + 组摘要 + 分群 + 进度 + 门禁）")

@@ -1,12 +1,10 @@
 package com.wenqu.ai.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import com.alibaba.fastjson2.JSONObject;
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.alibaba.fastjson2.JSONObject;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 智能体评测用例批量维护请求（动态 payload 保留原 JSON 形状）。 */
 @Schema(description = "批量维护评测用例请求（原始 JSON，按 add/update/delete 三段处理）")

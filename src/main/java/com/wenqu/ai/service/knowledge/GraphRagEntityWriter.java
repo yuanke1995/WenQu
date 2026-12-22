@@ -1,5 +1,13 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -8,15 +16,6 @@ import com.wenqu.ai.mapper.GraphTripleMapper;
 import com.wenqu.ai.model.GraphEntity;
 import com.wenqu.ai.model.GraphTriple;
 import com.wenqu.ai.model.Knowledge;
-import org.springframework.dao.DuplicateKeyException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * GraphRAG 实体/三元组写入协作者：三元组入库、实体 upsert 与别名维护。

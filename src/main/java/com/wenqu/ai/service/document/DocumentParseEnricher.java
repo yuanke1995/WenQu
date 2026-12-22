@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.document;
 
-import com.wenqu.ai.model.Knowledge;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KeywordIndexService;
 import com.wenqu.ai.service.knowledge.QaIndexService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 解析附加索引：关键词索引、QA 增强索引与父子分块。

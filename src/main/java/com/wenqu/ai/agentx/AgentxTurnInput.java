@@ -1,15 +1,14 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.user.UserImageService;
-import io.agentscope.core.message.Msg;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
+import io.agentscope.core.message.Msg;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
 
 /**
  * 本轮送模型的输入拼装（从 AgentscopeChatEngine 抽出）：目标上下文、重新计划血缘、多模态快照。

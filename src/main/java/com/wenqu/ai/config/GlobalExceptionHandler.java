@@ -1,13 +1,9 @@
 package com.wenqu.ai.config;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.common.TenantResolutionException;
-import com.wenqu.ai.dto.ResultJson;
-import com.wenqu.ai.openapi.OpenApiRegistry;
-import com.wenqu.ai.openapi.RequestIdFilter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -17,9 +13,12 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.common.TenantResolutionException;
+import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.openapi.OpenApiRegistry;
+import com.wenqu.ai.openapi.RequestIdFilter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 全局异常处理：统一转换为 JSON 响应。

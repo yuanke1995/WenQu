@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.eval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 用例导出条目（与导入格式同形，可再次导入）。 */
 @Schema(description = "用例导出条目（与导入格式同形，可再次导入）")

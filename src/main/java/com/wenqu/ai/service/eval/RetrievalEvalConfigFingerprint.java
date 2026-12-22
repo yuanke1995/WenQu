@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.util.Hashes;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 /**
  * 检索评估的「配置指纹」（P3）：把影响召回结果的库级配置压成一个短哈希。

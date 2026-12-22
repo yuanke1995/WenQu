@@ -1,11 +1,10 @@
 package com.wenqu.ai.executor;
 
-import com.wenqu.ai.util.Hashes;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.util.Hashes;
 
 /** 执行器设备的登记与令牌校验（令牌只存 SHA-256）。 */
 @Service

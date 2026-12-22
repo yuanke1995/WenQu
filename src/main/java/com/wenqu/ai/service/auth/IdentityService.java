@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.auth;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.UserIdentityMapper;
 import com.wenqu.ai.model.UserIdentity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * 统一身份服务：本地账号 ↔ 外部身份（OIDC sub / SAML NameID / SCIM id / LDAP dn）的绑定关系维护。

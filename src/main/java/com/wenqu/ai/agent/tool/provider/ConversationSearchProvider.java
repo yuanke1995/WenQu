@@ -1,14 +1,13 @@
 package com.wenqu.ai.agent.tool.provider;
 
+import java.util.List;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.SideEffect;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.service.knowledge.ConversationSearchTools;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 历史对话检索族：正文检索（{@code searchConversations} / {@code readConversation}）

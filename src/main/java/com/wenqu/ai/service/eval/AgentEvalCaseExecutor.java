@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.eval;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -11,16 +14,12 @@ import com.wenqu.ai.model.AgentEvalCase;
 import com.wenqu.ai.model.AgentEvalResult;
 import com.wenqu.ai.model.AgentEvalRun;
 import com.wenqu.ai.util.UsageAttr;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.TurnSource;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 智能体评测单题执行：临时会话 → 完整问答一轮 → 评分 → 写 result。

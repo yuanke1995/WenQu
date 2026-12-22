@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.SideEffect;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 团队依赖 shim 的描述符（工具清单/卡片中文名的单一真源）。

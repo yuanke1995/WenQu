@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.mapper.KnowledgeMapper;
-import com.wenqu.ai.service.document.DocumentMetaCache;
-import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.mapper.KnowledgeMapper;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 检索调试的检索阶段：关键词命中 → 向量命中 → 合并（改写两路可并行）与诊断信息，

@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.sessionprocapi;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionProcKillAllRequest;
 import com.wenqu.ai.dto.SessionProcKillRequest;
@@ -9,7 +10,6 @@ import com.wenqu.ai.vo.session.SessionProcKillVo;
 import com.wenqu.ai.vo.session.SessionProcListVo;
 import com.wenqu.ai.vo.session.SessionProcLiveVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /** 会话后台进程清单与停止动作编排。 */
 @Service

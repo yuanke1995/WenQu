@@ -1,8 +1,7 @@
 package com.wenqu.ai.service.org;
 
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 角色权限缓存的跨副本失效广播与订阅（从 {@link RoleService} 抽出）。

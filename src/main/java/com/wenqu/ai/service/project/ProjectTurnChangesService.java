@@ -1,15 +1,5 @@
 package com.wenqu.ai.service.project;
 
-import com.wenqu.ai.executor.ExecutorFiles;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.model.Message;
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
-import com.wenqu.ai.model.Session;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +9,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.executor.ExecutorFiles;
+import com.wenqu.ai.mapper.MessageMapper;
+import com.wenqu.ai.mapper.SessionMapper;
+import com.wenqu.ai.model.Message;
+import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.model.Session;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 每轮文件改动（DSH workspace-changes 口径）：轮前让本机执行器给工作区拍 git 快照、

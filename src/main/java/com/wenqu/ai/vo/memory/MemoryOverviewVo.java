@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.memory;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 长期记忆概览（正文 + 预算 + 日账清单）。 */
 @Schema(description = "长期记忆概览")

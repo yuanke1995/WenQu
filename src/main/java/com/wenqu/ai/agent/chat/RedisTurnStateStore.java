@@ -1,13 +1,12 @@
 package com.wenqu.ai.agent.chat;
 
-import com.wenqu.ai.service.session.ReplicaCoordination;
-import com.wenqu.ai.util.RedisUtil;
-import jakarta.annotation.PostConstruct;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.util.Collection;
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Service;
+import com.wenqu.ai.service.session.ReplicaCoordination;
+import com.wenqu.ai.util.RedisUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 轮级互斥的存储实现：Redis 租约 + 启动清理遗留锁。

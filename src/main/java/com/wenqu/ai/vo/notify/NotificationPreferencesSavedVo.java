@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.notify;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 保存通知偏好后的回显（只回两类清单）。 */
 @Schema(description = "保存通知偏好后的回显")

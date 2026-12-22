@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.tenant;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 开通申请进度公开视图（按编号 + 邮箱查询）。 */
 @Schema(description = "开通申请进度公开视图（按编号 + 邮箱查询）")

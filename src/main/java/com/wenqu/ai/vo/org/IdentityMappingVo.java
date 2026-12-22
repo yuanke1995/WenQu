@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.org;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 组映射规则（外部组 → 角色/部门）。 */
 @Schema(description = "组映射规则")

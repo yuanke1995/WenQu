@@ -1,9 +1,5 @@
 package com.wenqu.ai.service.mcp;
 
-import com.wenqu.ai.model.UserMcp;
-import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.spec.McpSchema;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Future;
+import com.wenqu.ai.model.UserMcp;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema;
 
 /**
  * 单个用户的 MCP 连接池：连接、状态与本次对齐的配置快照。

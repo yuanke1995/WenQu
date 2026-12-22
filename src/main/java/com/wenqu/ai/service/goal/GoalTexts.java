@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.agent.goal.GoalContinuation;
 import com.wenqu.ai.agent.goal.GoalPhase;
 import com.wenqu.ai.agent.goal.GoalProposal;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 目标模式的文本判定、解析与数值工具（从 {@link GoalService} 抽出的纯函数集合）。

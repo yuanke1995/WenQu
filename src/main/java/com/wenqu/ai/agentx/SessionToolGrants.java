@@ -1,5 +1,9 @@
 package com.wenqu.ai.agentx;
 
+import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
@@ -7,11 +11,6 @@ import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.util.LinkedHashSet;
-import java.util.Set;
 
 /**
  * 「本次会话都允许」的根会话作用域登记处。

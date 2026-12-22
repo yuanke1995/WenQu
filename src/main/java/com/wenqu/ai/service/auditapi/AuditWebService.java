@@ -1,5 +1,16 @@
 package com.wenqu.ai.service.auditapi;
 
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.AdminGuard;
 import com.wenqu.ai.dto.AuditQuery;
@@ -9,20 +20,8 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.audit.AuditPageVo;
 import com.wenqu.ai.vo.audit.AuditVerifyVo;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.io.IOException;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
 import com.wenqu.ai.service.ops.AuditService.TimeRange;
+import lombok.RequiredArgsConstructor;
 
 /** 统一审计事件查询、CSV 导出与哈希链校验编排。 */
 @Service

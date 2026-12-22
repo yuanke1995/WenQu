@@ -1,12 +1,5 @@
 package com.wenqu.ai.service.org;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.Role;
-import com.wenqu.ai.model.RoleDataScope;
-import com.wenqu.ai.model.UserRole;
-import com.wenqu.ai.vo.rbac.DenyRuleVo;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -15,6 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Role;
+import com.wenqu.ai.model.RoleDataScope;
+import com.wenqu.ai.model.UserRole;
+import com.wenqu.ai.vo.rbac.DenyRuleVo;
 
 /**
  * 角色 CRUD 与菜单/授权点绑定的写入（从 {@link RoleService} 抽出）。

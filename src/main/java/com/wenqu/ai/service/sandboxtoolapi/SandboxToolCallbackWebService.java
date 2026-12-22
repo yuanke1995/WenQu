@@ -1,5 +1,8 @@
 package com.wenqu.ai.service.sandboxtoolapi;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.runcode.RunCodeBridge;
 import com.wenqu.ai.agent.runcode.RunLimitException;
 import com.wenqu.ai.agent.runcode.RunTokenRegistry;
@@ -8,10 +11,6 @@ import com.wenqu.ai.dto.SandboxToolCallRequest;
 import com.wenqu.ai.vo.ops.SandboxToolCallVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /** 沙盒脚本回调：运行令牌解析、本轮工具名册校验与守卫调用。 */
 @Slf4j

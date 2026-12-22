@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.goal;
 
+import java.time.LocalDateTime;
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.agent.goal.GoalContinuation;
 import com.wenqu.ai.agent.goal.GoalOutcome;
@@ -17,9 +19,6 @@ import com.wenqu.ai.vo.goal.GoalPendingVo;
 import com.wenqu.ai.vo.goal.GoalVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
 
 /**
  * 目标的只读视图模型（从 {@link GoalService} 抽出）。

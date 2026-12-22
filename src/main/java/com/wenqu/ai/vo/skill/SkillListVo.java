@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.skill;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 技能管理清单（行 + 配额 + 页头统计）。 */
 @Schema(description = "技能管理清单")

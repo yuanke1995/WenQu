@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx.turn;
 
-import com.alibaba.fastjson2.JSON;
-
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
 
 /**
  * 一轮的显示投影：把正文、思考、过程、工具、插话、产物压成有序、自包含的 blocks。

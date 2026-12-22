@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.knowledge;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.Knowledge;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 import com.wenqu.ai.service.document.DocumentAclTags;
 import com.wenqu.ai.service.document.DocumentVectorOps;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 单知识块的向量化入库（供手动新增知识块复用）：写入向量库 + 回写 vector_id + 同步关键词索引。

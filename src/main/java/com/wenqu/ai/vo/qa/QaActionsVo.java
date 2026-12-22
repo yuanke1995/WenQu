@@ -1,10 +1,9 @@
 package com.wenqu.ai.vo.qa;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 待办队列（三源合一 + 计数）。

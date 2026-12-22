@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.workflow;
 
-import com.alibaba.cloud.ai.graph.OverAllState;
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.AiDocument;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
+import org.springframework.stereotype.Component;
+import com.alibaba.cloud.ai.graph.OverAllState;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.service.document.DocumentService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 工作流知识写入节点体：把上游文本提交进知识库（走 {@link DocumentService#ingestText} 全套入库管线）。

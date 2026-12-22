@@ -1,12 +1,11 @@
 package com.wenqu.ai.service.apiendpointapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ApiEndpointRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.openai.ApiEndpointService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 接口清单查询与手工维护编排。 */
 @Service

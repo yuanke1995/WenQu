@@ -1,14 +1,5 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.model.Knowledge;
-import com.wenqu.ai.model.KnowledgeBase;
-import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.vo.kb.KbProbeVo;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -16,11 +7,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Knowledge;
+import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.kb.KbProbeVo;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.document.DocumentMetaCache;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.RerankService;
 import com.wenqu.ai.service.user.UserConfigService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 知识库试检索：只走检索/重排链路，不调用聊天模型，不产生回答费用。

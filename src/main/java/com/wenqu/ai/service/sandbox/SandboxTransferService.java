@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
@@ -7,15 +13,8 @@ import com.wenqu.ai.sandbox.SandboxFsBackend;
 import com.wenqu.ai.service.project.ProjectFileService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 
 /** 沙盒与宿主文件下载（字节流响应适配）。 */
 @Slf4j

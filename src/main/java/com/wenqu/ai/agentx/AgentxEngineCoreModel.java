@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx;
 
-import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 
 /**
  * 框架引擎模型/用量/轮快照核心：提示词装配、模型配置、用量、计划卡快照、轮快照、轮支持、落库与收尾器、录制工厂。

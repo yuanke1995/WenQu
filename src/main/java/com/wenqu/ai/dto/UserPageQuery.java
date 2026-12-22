@@ -1,7 +1,6 @@
 package com.wenqu.ai.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import lombok.Data;
 
 /** 成员分页/导出共用查询条件（@ModelAttribute 绑定 query 参数）。 */

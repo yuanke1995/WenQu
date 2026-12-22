@@ -1,11 +1,11 @@
 package com.wenqu.ai.config;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 /**
  * 管理员判定（管理端点访问控制）。

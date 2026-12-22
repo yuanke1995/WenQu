@@ -1,11 +1,10 @@
 package com.wenqu.ai.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.wenqu.ai.model.Tenant;
-import org.apache.ibatis.annotations.Select;
-
 import java.util.List;
 import java.util.Map;
+import org.apache.ibatis.annotations.Select;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.wenqu.ai.model.Tenant;
 
 /** 租户注册表：只有 CRUD（行级过滤由 {@code WenquTenantLineHandler} 负责，本表自身豁免） */
 public interface TenantMapper extends BaseMapper<Tenant> {

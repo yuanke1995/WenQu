@@ -1,5 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.ToolCallback;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.util.UntrustedContent;
@@ -11,15 +17,8 @@ import io.agentscope.core.permission.PermissionMode;
 import io.agentscope.core.state.AgentState;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
-import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.tool.ToolCallback;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
-
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * Spring AI 的 {@link ToolCallback} → AgentScope 一等工具的适配器。

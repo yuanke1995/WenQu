@@ -1,8 +1,8 @@
 package com.wenqu.ai.vo.kb;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 知识库试检索结果（不调聊天模型；命中结构与参数为动态块）。 */
 @Schema(description = "知识库试检索结果（不调聊天模型）")

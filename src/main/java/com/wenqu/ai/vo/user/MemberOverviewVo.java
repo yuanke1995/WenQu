@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.user;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 成员域概览（成员管理页首屏统计条）。 */
 @Schema(description = "成员域概览")

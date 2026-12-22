@@ -1,13 +1,12 @@
 package com.wenqu.ai.service.orgapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.DepartmentRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.org.OrgService;
 import com.wenqu.ai.vo.org.DepartmentVo;
-
-import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /** 部门增删改查编排。 */
 @Service

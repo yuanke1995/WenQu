@@ -1,14 +1,16 @@
 package com.wenqu.ai.service.eval;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
-import lombok.RequiredArgsConstructor;
 import com.wenqu.ai.service.agents.AgentService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 智能体评测的访问控制：可读/可管理校验。评测不改智能体，能读就能评；只有保存前检查走 manageable。
  * 从 {@link AgentEvalService} 拆出，供各评测子协作者共用同一套 404/403 口径。
  */
+@Component
 @RequiredArgsConstructor
 class AgentEvalAccess {
 

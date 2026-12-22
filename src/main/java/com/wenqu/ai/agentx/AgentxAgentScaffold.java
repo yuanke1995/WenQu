@@ -1,19 +1,18 @@
 package com.wenqu.ai.agentx;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.engine.RunEventType;
-import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.tool.Toolkit;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.session.SessionService;
+import io.agentscope.core.agent.RuntimeContext;
+import io.agentscope.core.tool.Toolkit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.nio.file.Path;
-import java.util.List;
-import java.util.function.BooleanSupplier;
 
 /**
  * 建实例的脚手架（从 AgentscopeChatEngine 的 buildAgent 抽出）：状态目录、RuntimeContext、

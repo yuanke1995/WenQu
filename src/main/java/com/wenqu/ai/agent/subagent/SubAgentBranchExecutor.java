@@ -1,5 +1,7 @@
 package com.wenqu.ai.agent.subagent;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
@@ -8,9 +10,6 @@ import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * 子智能体分支的单支运行编排：跑子轮、帧采集、超时收口、回报组装与落账。

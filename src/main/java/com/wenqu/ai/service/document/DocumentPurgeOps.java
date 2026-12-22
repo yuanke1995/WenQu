@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.document;
 
+import java.util.List;
+import java.util.Objects;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.AiDocumentVersion;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.util.RequestUser;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.transaction.support.TransactionTemplate;
-
-import java.util.List;
-import java.util.Objects;
 
 /**
  * 文档彻底删除的物理清除路径（从 {@link DocumentRecycleService#purge(String)} 抽出）：

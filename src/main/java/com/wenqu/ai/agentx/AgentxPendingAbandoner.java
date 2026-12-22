@@ -1,22 +1,20 @@
 package com.wenqu.ai.agentx;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
+import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolNameOf;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionRecovery;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-
-import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
-import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolNameOf;
 
 /**
  * 收尾时把仍挂着的待办卡收口（从 AgentscopeChatEngine 抽出）。

@@ -1,10 +1,9 @@
 package com.wenqu.ai.memory;
 
+import java.nio.file.Path;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.util.RequestUser;
-
-import java.nio.file.Path;
 
 /**
  * 长期记忆的磁盘路径口径：{@code chat.agentscopeStateDir/{uid}}。

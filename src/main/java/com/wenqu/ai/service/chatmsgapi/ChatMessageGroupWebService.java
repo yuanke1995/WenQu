@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.chatmsgapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.MessageGroupSwitchRequest;
@@ -15,9 +17,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.chat.KnowledgeDetailVo;
 import com.wenqu.ai.vo.chat.MessageGroupMutationVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 知识块引用详情与消息分支切换/撤销。 */
 @Service

@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.market;
 
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -8,13 +14,6 @@ import com.wenqu.ai.mapper.MarketVersionMapper;
 import com.wenqu.ai.model.MarketItem;
 import com.wenqu.ai.vo.market.MarketItemVo;
 import com.wenqu.ai.service.market.MarketPublishPayloadBuilder.PublishPayload;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
 import com.wenqu.ai.service.ops.AuditService;
 
 /**

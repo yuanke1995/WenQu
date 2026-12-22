@@ -1,5 +1,8 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.chat.ChatRunBus;
@@ -10,10 +13,6 @@ import io.agentscope.harness.agent.team.TeamMemberInfo;
 import io.agentscope.harness.agent.team.TeamMessage;
 import io.agentscope.harness.agent.team.TeamTask;
 import reactor.core.publisher.Mono;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 框架 {@link TeamClient} 的薄装饰器：<b>不改变任何团队语义</b>，只把任务/消息的每次变更

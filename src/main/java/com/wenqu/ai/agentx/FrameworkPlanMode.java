@@ -1,9 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.function.Function;
 
 /**
  * 框架计划模式的进出（从 {@link FrameworkSessions} 抽出的协作者）。

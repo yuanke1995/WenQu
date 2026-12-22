@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.agents;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.AgentMapper;
@@ -11,15 +16,9 @@ import com.wenqu.ai.vo.agent.AgentConfigDefaultsVo;
 import com.wenqu.ai.vo.agent.AgentRollbackVo;
 import com.wenqu.ai.vo.agent.AgentSubAgentVo;
 import com.wenqu.ai.vo.agent.AgentVersionVo;
+import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * 智能体配置服务（模型/知识库/工具/提示词）。

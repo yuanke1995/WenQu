@@ -1,11 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.service.agents.LocalBrowserTools;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 工具服务的运行期绑定：会话级放行、本机浏览器收口、后台轮直播台与分支执行入口。

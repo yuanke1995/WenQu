@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import com.wenqu.ai.model.Provider;
-
 import java.time.LocalDateTime;
+import com.wenqu.ai.model.Provider;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 新建 / 更新供应商的返回（实体全量，含密文 apiKey 字段位）。

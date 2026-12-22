@@ -1,9 +1,15 @@
 package com.wenqu.ai.startup;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.service.document.DocumentService;
 import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
 import com.wenqu.ai.service.model.ModelRegistryService;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
@@ -14,14 +20,6 @@ import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.parser.TextParser;
 import com.wenqu.ai.util.TenantContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 官方内置知识库种子同步（问渠使用手册）。

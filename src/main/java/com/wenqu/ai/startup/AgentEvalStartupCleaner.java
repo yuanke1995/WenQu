@@ -1,11 +1,11 @@
 package com.wenqu.ai.startup;
 
-import com.wenqu.ai.service.eval.AgentEvalService;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.eval.AgentEvalService;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 智能体评测启动清理：进程重启后，上一进程的 running 运行既没有执行线程也没有取消入口，

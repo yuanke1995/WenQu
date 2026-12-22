@@ -1,5 +1,10 @@
 package com.wenqu.ai.service.document;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.DocumentBatchReparseRequest;
 import com.wenqu.ai.dto.DocumentBatchStatusRequest;
 import com.wenqu.ai.dto.DocumentIdsRequest;
@@ -8,12 +13,6 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 文档批量操作编排：回收站批量恢复/彻底删除/清空、批量删除、批量重解析、批量启停。

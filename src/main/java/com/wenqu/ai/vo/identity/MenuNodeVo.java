@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.identity;
 
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
-import java.util.List;
 
 /**
  * 侧栏菜单树节点（按角色授权 + 个人偏好裁剪后的结果）。

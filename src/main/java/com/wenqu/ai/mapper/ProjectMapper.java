@@ -1,8 +1,8 @@
 package com.wenqu.ai.mapper;
 
+import org.apache.ibatis.annotations.Mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.wenqu.ai.model.Project;
-import org.apache.ibatis.annotations.Mapper;
 
 /**
  * 工作区容器 Mapper

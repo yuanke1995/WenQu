@@ -1,12 +1,11 @@
 package com.wenqu.ai.agent.context;
 
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.TokenCounter;
 import com.wenqu.ai.vo.session.SessionHistorySummaryVo;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 历史文本共享读取面。

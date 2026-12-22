@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.graphapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.KnowledgeBase;
@@ -21,9 +23,6 @@ import com.wenqu.ai.vo.graph.GraphStatusVo;
 import com.wenqu.ai.vo.graph.GraphTriplesVo;
 import com.wenqu.ai.vo.graph.GraphViewVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** GraphRAG 管理端点权限守卫与操作编排。 */
 @Service

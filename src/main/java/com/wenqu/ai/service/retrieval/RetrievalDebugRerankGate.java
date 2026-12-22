@@ -1,11 +1,5 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.service.document.DocumentMetaCache;
-import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
-import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -14,6 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.service.document.DocumentMetaCache;
+import com.wenqu.ai.service.knowledge.KbRetrievalParamService;
+import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 检索调试的后半段：每库生效参数、重排（与生产同一入口）与相关性门/最终上下文/被排除候选。

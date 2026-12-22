@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.goal;
 
+import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.goal.GoalContinuation;
 import com.wenqu.ai.agent.goal.GoalPhase;
@@ -8,8 +9,6 @@ import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.model.GoalRound;
-
-import java.util.Map;
 import com.wenqu.ai.service.session.SessionEventService;
 
 /**

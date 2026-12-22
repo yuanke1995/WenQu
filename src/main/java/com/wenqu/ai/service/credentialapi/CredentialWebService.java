@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.credentialapi;
 
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.CredentialRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.auth.CredentialService;
@@ -7,9 +9,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.credential.CredentialIdVo;
 import com.wenqu.ai.vo.credential.CredentialVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /** 工作流凭据接口编排。 */
 @Service

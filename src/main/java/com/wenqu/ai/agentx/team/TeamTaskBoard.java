@@ -1,5 +1,12 @@
 package com.wenqu.ai.agentx.team;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.chat.ChatRunBus;
@@ -10,14 +17,6 @@ import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamTask;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * 框架团队门面的任务板侧操作：任务图 DTO、依赖 CAS 追加与成环检测。

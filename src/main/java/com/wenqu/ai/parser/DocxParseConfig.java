@@ -1,8 +1,8 @@
 package com.wenqu.ai.parser;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.service.config.ConfigService;
-import org.springframework.stereotype.Component;
 
 /**
  * Docx 解析配置解析协作者：读取 chunk.maxSize / headingDepth / structural / structuralRatio 并计算边界阈值。

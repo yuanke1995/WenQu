@@ -1,12 +1,11 @@
 package com.wenqu.ai.agentx;
 
+import java.util.List;
+import java.util.Set;
+import org.springframework.ai.tool.ToolCallback;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
-import org.springframework.ai.tool.ToolCallback;
-
-import java.util.List;
-import java.util.Set;
 
 /**
  * 一条会话的「当前轮」槽位（会话级上下文）。

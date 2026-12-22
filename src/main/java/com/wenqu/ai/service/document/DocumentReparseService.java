@@ -1,12 +1,12 @@
 package com.wenqu.ai.service.document;
 
+import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.model.AiDocument;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 /**
  * 文档重解析入口：背压检查、CAS 抢占、版本快照与任务入队。

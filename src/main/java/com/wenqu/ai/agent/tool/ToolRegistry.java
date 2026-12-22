@@ -1,10 +1,5 @@
 package com.wenqu.ai.agent.tool;
 
-import jakarta.annotation.PostConstruct;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.support.ToolCallbacks;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -12,6 +7,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import jakarta.annotation.PostConstruct;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.stereotype.Component;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 工具注册中心：所有族声明的 {@link ToolDescriptor} 在这里汇总成一份，供挂载决策、审批判定、

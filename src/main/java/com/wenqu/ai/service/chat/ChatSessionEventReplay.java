@@ -1,19 +1,18 @@
 package com.wenqu.ai.service.chat;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.model.SessionEvent;
-import com.wenqu.ai.vo.hitl.HitlEventItemVo;
-import com.wenqu.ai.vo.hitl.HitlEventTurnVo;
-import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
-import org.springframework.stereotype.Component;
-
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.model.SessionEvent;
+import com.wenqu.ai.vo.hitl.HitlEventItemVo;
+import com.wenqu.ai.vo.hitl.HitlEventTurnVo;
+import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
 import com.wenqu.ai.service.session.SessionEventService;
 
 /**

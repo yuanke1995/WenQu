@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.team;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 团队任务看板。 */
 @Schema(description = "团队任务看板（节点 + 依赖边）")

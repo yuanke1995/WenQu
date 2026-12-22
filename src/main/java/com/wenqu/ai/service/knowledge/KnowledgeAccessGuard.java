@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.knowledge;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
@@ -8,7 +9,6 @@ import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 知识块访问门槛：文档可读/可管理判定、按 id 取块（404 统一文案）与块→文档解析。

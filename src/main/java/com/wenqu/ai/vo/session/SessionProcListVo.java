@@ -1,9 +1,8 @@
 package com.wenqu.ai.vo.session;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 会话进程清单。

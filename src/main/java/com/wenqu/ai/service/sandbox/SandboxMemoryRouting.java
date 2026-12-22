@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.sandbox;
 
+import java.nio.file.Path;
+import java.util.Map;
 import com.wenqu.ai.memory.MemoryBudget;
 import com.wenqu.ai.memory.MemoryCappedFilesystem;
+import com.wenqu.ai.service.config.ConfigService;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import io.agentscope.harness.agent.filesystem.RoutedSandboxFilesystem;
 import io.agentscope.harness.agent.filesystem.local.LocalFilesystem;
 import io.agentscope.harness.agent.filesystem.sandbox.AbstractSandboxFilesystem;
 import lombok.extern.slf4j.Slf4j;
-
-import java.nio.file.Path;
-import java.util.Map;
-import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * 把记忆从沙箱文件系统里摘出来，钉回 uid 级。

@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.skill;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 技能批量操作汇总。 */
 @Schema(description = "技能批量操作汇总")

@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.openai;
 
-import com.alibaba.fastjson2.JSON;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.alibaba.fastjson2.JSON;
 
 /**
  * OpenAI 兼容端点的 SSE 帧写出：只负责把协议对象序列化并写入 {@link SseEmitter}，

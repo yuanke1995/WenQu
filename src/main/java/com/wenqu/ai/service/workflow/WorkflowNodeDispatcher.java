@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.workflow;
 
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.wenqu.ai.common.BizException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-
-import java.util.function.Function;
 
 /**
  * 工作流节点体分派协作者：按节点类型选择对应节点体实现。

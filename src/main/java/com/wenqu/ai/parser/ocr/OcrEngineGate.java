@@ -1,14 +1,13 @@
 package com.wenqu.ai.parser.ocr;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.parser.DocumentParser;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Semaphore;
 
 /**
  * 版面解析引擎并发闸：同一引擎同一时刻只放行一个解析任务，其余排队而非失败。

@@ -1,9 +1,8 @@
 package com.wenqu.ai.dto;
 
+import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-
-import java.util.List;
 
 /** 通知列表查询参数（GET /notification 的 query 参数对象：Spring 按名字绑定，HTTP 契约不变）。 */
 @Data

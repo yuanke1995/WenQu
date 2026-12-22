@@ -1,14 +1,13 @@
 package com.wenqu.ai.service.retrieval;
 
-import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.dto.RetrievalDebugRequestBody;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.stereotype.Component;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.dto.RetrievalDebugRequestBody;
 
 /**
  * 检索调试入参解析：DTO → 内部上下文请求（question 校验兜底、kbIds 归一、filter 转换）。

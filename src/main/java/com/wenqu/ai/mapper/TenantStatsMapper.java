@@ -1,11 +1,10 @@
 package com.wenqu.ai.mapper;
 
+import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * 平台级跨租户统计 Mapper（无实体，注解 SQL）。

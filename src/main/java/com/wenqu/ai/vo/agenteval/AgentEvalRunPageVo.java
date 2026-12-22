@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.agenteval;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 运行历史分页。 */
 @Schema(description = "运行历史分页")

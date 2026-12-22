@@ -1,18 +1,17 @@
 package com.wenqu.ai.service.mcp;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import jakarta.annotation.PreDestroy;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.model.UserMcp;
 import com.wenqu.ai.vo.mcp.McpInvokeVo;
 import com.wenqu.ai.vo.mcp.McpProbeVo;
 import com.wenqu.ai.vo.mcp.McpServerRowVo;
 import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
-import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * MCP（Model Context Protocol）客户端管理：把用户登记的 MCP Server 的工具动态接入 Function Calling

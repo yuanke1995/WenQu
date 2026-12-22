@@ -1,11 +1,11 @@
 package com.wenqu.ai.agent.tool.guard;
 
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.ToolGuard;
 import com.wenqu.ai.agent.tool.ToolInvocation;
 import com.wenqu.ai.agent.tool.ToolTurnContext;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 /**
  * 步数预算闸（守卫链第二条）：防模型陷入「调工具 → 不满意 → 再调」的失控循环烧 token。

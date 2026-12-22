@@ -1,22 +1,21 @@
 package com.wenqu.ai.service.document;
 
+import java.util.List;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.util.RequestUser;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-
-import java.util.List;
 import com.wenqu.ai.mapper.AiDocumentVersionMapper;
 import com.wenqu.ai.service.knowledge.GraphRagService;
 import com.wenqu.ai.service.knowledge.KeywordIndexService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.service.ops.AuditService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 文档回收站与物理清除：软删、恢复、彻底删除、按库级联清除。

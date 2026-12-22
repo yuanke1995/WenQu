@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.serviceaccount;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 服务账号行（实体全字段）。

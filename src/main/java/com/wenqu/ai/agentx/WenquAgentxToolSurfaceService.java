@@ -1,5 +1,10 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.tool.ToolRegistry;
@@ -8,12 +13,6 @@ import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.tools.ToolsConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 工具面裁剪与分组注册：ToolsConfig、组激活集与注册建组。

@@ -1,12 +1,12 @@
 package com.wenqu.ai.service.document;
 
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.DocumentRollbackRequest;
 import com.wenqu.ai.dto.DocumentStatusRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 /**
  * 单文档生命周期操作编排：删除/恢复/彻底删除/启停/重解析/刷新配置/图片描述补齐/标签/版本回滚与任务清理。

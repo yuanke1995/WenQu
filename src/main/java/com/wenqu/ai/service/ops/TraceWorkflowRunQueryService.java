@@ -1,5 +1,11 @@
 package com.wenqu.ai.service.ops;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -11,13 +17,6 @@ import com.wenqu.ai.vo.trace.TracePageVo;
 import com.wenqu.ai.vo.trace.TraceRowVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 统一执行 trace 的工作流型列表查询（{@link TraceService#list} 的 workflow 分支）。

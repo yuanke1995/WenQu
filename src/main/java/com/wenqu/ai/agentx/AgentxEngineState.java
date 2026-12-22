@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.SteerQueueHooks;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.WenquRedisMessageBus;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
-import org.springframework.stereotype.Component;
-
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 框架引擎可变装配状态：成员轮直播台、插话队列唤醒口、团队框架门面与后台目标轮集合。

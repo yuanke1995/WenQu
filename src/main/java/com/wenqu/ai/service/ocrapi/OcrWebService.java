@@ -1,15 +1,14 @@
 package com.wenqu.ai.service.ocrapi;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.parser.ocr.OcrEngine;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.document.OcrEngineHealthVo;
 import com.wenqu.ai.vo.document.OcrHealthVo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /** OCR 引擎健康检查聚合。 */
 @Service

@@ -1,5 +1,6 @@
 package com.wenqu.ai.agentx;
 
+import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
@@ -10,7 +11,6 @@ import com.wenqu.ai.service.mcp.McpToolLabelService;
 import com.wenqu.ai.service.chat.TurnNotifyService;
 import com.wenqu.ai.service.ops.UsageLedgerService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 /**
  * 框架引擎构造依赖（第三组）：目标与通知、审计用量、轮模型解析。

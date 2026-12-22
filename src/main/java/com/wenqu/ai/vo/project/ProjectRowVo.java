@@ -1,8 +1,7 @@
 package com.wenqu.ai.vo.project;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 工作区行（列表与详情共用）。 */
 @Schema(description = "工作区行")

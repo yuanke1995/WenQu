@@ -1,17 +1,16 @@
 package com.wenqu.ai.service.knowledge;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wenqu.ai.mapper.MessageMapper;
-import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.model.Session;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenqu.ai.mapper.MessageMapper;
+import com.wenqu.ai.mapper.SessionMapper;
+import com.wenqu.ai.model.Session;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 历史对话检索：在<b>当前用户自己的问渠问答记录</b>里按关键词找消息，或读取某次会话的往来。

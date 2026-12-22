@@ -1,5 +1,13 @@
 package com.wenqu.ai.controller;
 
+import java.util.List;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
 import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
 import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
@@ -11,15 +19,6 @@ import com.wenqu.ai.service.scheduleapi.ScheduleWebService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /** 定时任务管理（ScheduleCenter 运行快照 / 执行日志 / 手动触发）：本类只做 HTTP 路由，逻辑在 service.scheduleapi。 */
 @RestController

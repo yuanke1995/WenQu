@@ -1,13 +1,12 @@
 package com.wenqu.ai.agentx;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.hitl.HitlDecisionService;
 import io.agentscope.core.session.SessionEvent;
 import lombok.RequiredArgsConstructor;
-
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 框架待办登记/归属查询、跟随位与本进程存活判定。

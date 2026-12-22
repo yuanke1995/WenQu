@@ -1,16 +1,15 @@
 package com.wenqu.ai.service.skill;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import com.wenqu.ai.skill.UserSkillStore;
 import com.wenqu.ai.skill.WenquSkillRepository;
 import com.wenqu.ai.vo.skill.SkillFileVo;
 import com.wenqu.ai.vo.skill.SkillRowVo;
 import com.wenqu.ai.vo.skill.SkillSummaryVo;
 import io.agentscope.core.skill.AgentSkill;
-
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * 技能响应装配：行视图、页头统计、文件视图、正文摘录与分类推断（无状态静态方法）。

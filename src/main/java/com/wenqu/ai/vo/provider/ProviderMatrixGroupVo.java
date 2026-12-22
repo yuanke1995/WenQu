@@ -1,7 +1,7 @@
 package com.wenqu.ai.vo.provider;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** 模型矩阵分组（同一裸模型名跨供应商的同源登记）。 */
 @Schema(description = "模型矩阵分组（同一裸模型名跨供应商的同源登记）")
