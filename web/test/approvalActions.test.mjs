@@ -13,7 +13,7 @@ const make = (over = {}) => {
     emitNotifChanged: w => calls.notif.push(w),
     pollRestoredAnswer: sid => calls.poll.push(sid),
     scrollSoft: () => { calls.scroll++ },
-    approveApi: async () => ({ success: true }),
+    approveApi: () => ({ success: true }),
     approvalLeftSec: () => 30,
     ...over
   }
@@ -52,12 +52,12 @@ test('审批：恢复态且本机无流 → 轮询取回后台答案', async () 
 })
 
 test('审批：失败提示并解锁；异常同理', async () => {
-  const a = make({ approveApi: async () => ({ success: false, msg: '已失效' }) })
+  const a = make({ approveApi: () => ({ success: false, msg: '已失效' }) })
   await resolveApproval(a.m, a.card, true, a.ctx)
   assert.deepEqual(a.calls.warn, ['已失效'])
   assert.equal(a.card.busy, false)
 
-  const b = make({ approveApi: async () => { throw new Error('网络断了') } })
+  const b = make({ approveApi: () => Promise.reject(new Error('网络断了')) })
   await resolveApproval(b.m, b.card, true, b.ctx)
   assert.deepEqual(b.calls.err, ['网络断了'])
   assert.equal(b.card.busy, false)

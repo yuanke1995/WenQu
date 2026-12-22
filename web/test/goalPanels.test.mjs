@@ -43,7 +43,7 @@ const makeCtx = () => {
     goal: () => ({ goalId: 'g1', status: 'RUNNING' }),
     currentSessionId: ref('s1'),
     messages: () => [{ role: 'user' }, { role: 'ai', turnId: 't1' }],
-    runGoalAction: async a => calls.push(a),
+    runGoalAction: a => calls.push(a),
     startGoalInlineEdit: () => calls.push('inlineEdit'),
     scrollToRow: i => scrolls.push(i)
   }

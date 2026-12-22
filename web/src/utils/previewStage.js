@@ -106,7 +106,7 @@ const fenceFor = code => {
 
 const docClasses = ['ps-doc', 'md']
 
-const renderInto = async (host, html, kind) => {
+const renderInto = (host, html, kind) => {
   host.innerHTML = html
   if (kind === PV.MD || kind === PV.TEXT) {
     // mermaid 图与代码块的外框都靠这一步补（与回答正文同一条管线）；失败已在容器内就地提示

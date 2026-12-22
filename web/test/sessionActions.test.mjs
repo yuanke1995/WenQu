@@ -20,15 +20,15 @@ const setup = ({ list = [], streams = new Set(), sid = 's1', loggedIn = true,
     list: () => state.list,
     streams,
     settleSteer: () => { calls.settle++ },
-    switchSession: async s => { calls.switch.push(s) },
+    switchSession: s => { calls.switch.push(s) },
     clearView: () => { calls.clear++ },
     setAgentMemory: (s, id) => { calls.agent.push([s, id]) },
     replaceRoute: s => { calls.route.push(s) },
     replaceHome: () => { calls.home++ },
     focusInput: () => { calls.focus++ },
-    createApi: async () => { calls.create++; if (createRet instanceof Error) throw createRet; return createRet },
-    deleteApi: async s => { calls.del.push(s) },
-    reloadSessions: async () => { calls.reload++ },
+    createApi: () => { calls.create++; if (createRet instanceof Error) return Promise.reject(createRet); return createRet },
+    deleteApi: s => { calls.del.push(s) },
+    reloadSessions: () => { calls.reload++ },
     isLoggedIn: () => loggedIn,
     notifyError: m => { calls.err.push(m) },
     notifySuccess: m => { calls.ok.push(m) }
@@ -112,10 +112,10 @@ test('删除失败：提示且不刷新列表', async () => {
   // 用注入点的替换验证异常路径
   const fail = createSessionActions({
     creating: ref(false), workspaceEpoch: ref(0), currentSid: () => 's1', setCurrentSid: () => {},
-    list: () => [], streams: new Set(), settleSteer: () => {}, switchSession: async () => {},
+    list: () => [], streams: new Set(), settleSteer: () => {}, switchSession: () => {},
     clearView: () => {}, setAgentMemory: () => {}, replaceRoute: () => {}, replaceHome: () => {},
-    focusInput: () => {}, createApi: async () => ({}), deleteApi: async () => { throw new Error('403') },
-    reloadSessions: async () => {}, notifyError: m => { s.calls.err.push(m) }, notifySuccess: () => {}
+    focusInput: () => {}, createApi: () => ({}), deleteApi: () => Promise.reject(new Error('403')),
+    reloadSessions: () => {}, notifyError: m => { s.calls.err.push(m) }, notifySuccess: () => {}
   })
   await fail.deleteSession('s1')
   assert.match(s.calls.err[0], /403/)

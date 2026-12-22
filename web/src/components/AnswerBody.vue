@@ -2,9 +2,8 @@
   <!-- 一段回答正文。class="md" 与 data-msg-index 都留在这里：
        md.css 靠 .md 命中排版，页面的「右栏来源 ↔ 正文角标」联动靠 data-msg-index 反查 DOM。
        外部传入的 class（如时间线段的 tl-text）由 Vue 的属性透传落到本根元素上，不用另开入口。 -->
-  <div ref="rootEl" class="md"
-       :data-msg-index="msgIndex >= 0 ? msgIndex : undefined"
-       @click="onClick" @mouseover="onHover" @mouseleave="scheduleCloseRefTip" v-html="html" />
+  <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+  <div ref="rootEl" class="md" :data-msg-index="msgIndex >= 0 ? msgIndex : undefined" @click="onClick" @mouseover="onHover" @mouseleave="scheduleCloseRefTip" v-html="html" />
 </template>
 
 <script setup>

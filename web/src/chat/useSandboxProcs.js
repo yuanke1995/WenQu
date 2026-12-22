@@ -130,7 +130,7 @@ export const useSandboxProcs = ({ currentSessionId, loading, messages,
     }
   }
   /** 停掉本会话起的全部进程树（按当前清单里出现过的来源分别停） */
-  async function killAllProcs () {
+  function killAllProcs () {
     const sid = currentSessionId.value
     if (!sid || killingTag.value || killingAll.value) return
     const sides = [...new Set(procs.value.map(p => p.side || 'sandbox'))]

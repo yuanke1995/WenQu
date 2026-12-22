@@ -21,18 +21,18 @@ const setup = ({ sid = 's1', stream = null, goalPlaceholder = null, deep = '',
     dropGoalPlaceholderIfOther: v => { state.ph = null; calls.phDropped = v },
     goalPlaceholderFor: () => goalPlaceholder,
     modelMap,
-    getSessionModel: async s => { calls.models.push(s); return { success: true, data: { model: 'v/m' } } },
+    getSessionModel: s => { calls.models.push(s); return Promise.resolve({ success: true, data: { model: 'v/m' } }) },
     todosMap,
-    getSessionTodos: async s => { calls.todos.push(s); return { success: true, data: { todos: [{ content: 't' }] } } },
+    getSessionTodos: s => { calls.todos.push(s); return Promise.resolve({ success: true, data: { todos: [{ content: 't' }] } }) },
     setTodos: (s, t) => { calls.ensTodos.push([s, t]) },
     goalsMap,
-    loadGoalFor: async s => { calls.goals.push(s); return { plan: 1 } },
+    loadGoalFor: s => { calls.goals.push(s); return Promise.resolve({ plan: 1 }) },
     setGoal: () => {},
     syncUrl: s => { calls.urls.push(s) },
     replaceHome: () => { calls.home++ },
     urlSid: () => 's1',
     deepApprovalOf: () => deep,
-    getHistory: async (s, o) => { calls.hist = [s, o]; return history },
+    getHistory: (s, o) => { calls.hist = [s, o]; return history },
     buildList: rows => rows.map(r => ({ ...r })),
     dropSteered: l => l,
     historyError,
@@ -41,14 +41,14 @@ const setup = ({ sid = 's1', stream = null, goalPlaceholder = null, deep = '',
     linkPlanLineage: () => { calls.lineage++ },
     ensureTurnTodos: (s, l) => { calls.ensTodos.push([s, l.length]) },
     refreshArtifactSigns: () => { calls.signs++ },
-    attachRunningTurn: async s => { calls.attach.push(s) },
+    attachRunningTurn: s => { calls.attach.push(s) },
     hydrateAsk: s => { calls.hydrates.push(['ask', s]) },
     hydratePlans: s => { calls.hydrates.push(['plans', s]) },
     hydrateApprovals: (s, id) => { calls.hydrates.push(['approvals', s, id]) },
     handleDeepLink: (s, id) => { calls.deep.push([s, id]) },
     scrollForce: () => { calls.scroll++ },
-    loadSessions: async () => { calls.loads++ },
-    autoPick: async () => { calls.picks++ }
+    loadSessions: () => { calls.loads++ },
+    autoPick: () => { calls.picks++ }
   })
   return { sw, calls, state, modelMap, todosMap, goalsMap, historyError, messages, chatStreams }
 }
@@ -96,14 +96,14 @@ test('在途加载复用：同一会话只发一次历史请求', async () => {
   a.sw = createSessionSwitch({
     currentSid: () => 's1', setCurrentSid: () => {},
     settleSteer: () => {}, dropGoalPlaceholderIfOther: () => {}, goalPlaceholderFor: () => null,
-    modelMap: ref({}), getSessionModel: async () => ({}), todosMap: ref({}), getSessionTodos: async () => ({}),
-    setTodos: () => {}, goalsMap: ref({}), loadGoalFor: async () => ({}), setGoal: () => {},
+    modelMap: ref({}), getSessionModel: () => Promise.resolve({}), todosMap: ref({}), getSessionTodos: () => Promise.resolve({}),
+    setTodos: () => {}, goalsMap: ref({}), loadGoalFor: () => Promise.resolve({}), setGoal: () => {},
     syncUrl: () => {}, replaceHome: () => {}, urlSid: () => 's1', deepApprovalOf: () => '',
     getHistory: async () => { a.calls.hist = (a.calls.hist || 0) + 1; await gate; return { success: true, data: [] } },
     buildList: r => r, dropSteered: l => l, historyError: ref(''), chatStreams: new Map(), messages: ref([]),
     linkPlanLineage: () => {}, ensureTurnTodos: () => {}, refreshArtifactSigns: () => {},
     attachRunningTurn: async () => {}, hydrateAsk: () => {}, hydratePlans: () => {}, hydrateApprovals: () => {},
-    handleDeepLink: () => {}, scrollForce: () => {}, loadSessions: async () => {}, autoPick: async () => {}
+    handleDeepLink: () => {}, scrollForce: () => {}, loadSessions: () => {}, autoPick: () => {}
   })
   const p1 = a.sw.switchSession('s1')
   const p2 = a.sw.switchSession('s1')
@@ -142,14 +142,14 @@ test('403/404：静默回退到最近会话或新建，不显示失败卡', asyn
   a.sw = createSessionSwitch({
     currentSid: () => 's1', setCurrentSid: v => { a.state.sid = v },
     settleSteer: () => {}, dropGoalPlaceholderIfOther: () => {}, goalPlaceholderFor: () => null,
-    modelMap: ref({}), getSessionModel: async () => ({}), todosMap: ref({}), getSessionTodos: async () => ({}),
-    setTodos: () => {}, goalsMap: ref({}), loadGoalFor: async () => ({}), setGoal: () => {},
+    modelMap: ref({}), getSessionModel: () => Promise.resolve({}), todosMap: ref({}), getSessionTodos: () => Promise.resolve({}),
+    setTodos: () => {}, goalsMap: ref({}), loadGoalFor: () => Promise.resolve({}), setGoal: () => {},
     syncUrl: () => {}, replaceHome: () => { a.calls.home++ }, urlSid: () => 's1', deepApprovalOf: () => '',
-    getHistory: async () => { const e = new Error('gone'); e.status = 404; throw e },
+    getHistory: () => { const e = new Error('gone'); e.status = 404; return Promise.reject(e) },
     buildList: r => r, dropSteered: l => l, historyError: a.historyError, chatStreams: new Map(), messages: a.messages,
     linkPlanLineage: () => {}, ensureTurnTodos: () => {}, refreshArtifactSigns: () => {},
     attachRunningTurn: async () => {}, hydrateAsk: () => {}, hydratePlans: () => {}, hydrateApprovals: () => {},
-    handleDeepLink: () => {}, scrollForce: () => {}, loadSessions: async () => { a.calls.loads++ }, autoPick: async () => { a.calls.picks++ }
+    handleDeepLink: () => {}, scrollForce: () => {}, loadSessions: () => { a.calls.loads++ }, autoPick: () => { a.calls.picks++ }
   })
   await a.sw.switchSession('s1')
   assert.equal(a.state.sid, null)
@@ -163,14 +163,14 @@ test('普通错误：清空视图并显示失败文案，不触发回退', async
   const a = setup()
   a.sw = createSessionSwitch({
     currentSid: () => 's1', setCurrentSid: () => {}, settleSteer: () => {}, dropGoalPlaceholderIfOther: () => {},
-    goalPlaceholderFor: () => null, modelMap: ref({}), getSessionModel: async () => ({}), todosMap: ref({}),
-    getSessionTodos: async () => ({}), setTodos: () => {}, goalsMap: ref({}), loadGoalFor: async () => ({}), setGoal: () => {},
+    goalPlaceholderFor: () => null, modelMap: ref({}), getSessionModel: () => Promise.resolve({}), todosMap: ref({}),
+    getSessionTodos: () => Promise.resolve({}), setTodos: () => {}, goalsMap: ref({}), loadGoalFor: () => Promise.resolve({}), setGoal: () => {},
     syncUrl: () => {}, replaceHome: () => { a.calls.home++ }, urlSid: () => 's1', deepApprovalOf: () => '',
-    getHistory: async () => { const e = new Error('500'); e.status = 500; throw e },
+    getHistory: () => { const e = new Error('500'); e.status = 500; return Promise.reject(e) },
     buildList: r => r, dropSteered: l => l, historyError: a.historyError, chatStreams: new Map(), messages: a.messages,
     linkPlanLineage: () => {}, ensureTurnTodos: () => {}, refreshArtifactSigns: () => {},
     attachRunningTurn: async () => {}, hydrateAsk: () => {}, hydratePlans: () => {}, hydrateApprovals: () => {},
-    handleDeepLink: () => {}, scrollForce: () => {}, loadSessions: async () => {}, autoPick: async () => {}
+    handleDeepLink: () => {}, scrollForce: () => {}, loadSessions: () => {}, autoPick: () => {}
   })
   await a.sw.switchSession('s1')
   assert.deepEqual(a.messages.value, [])

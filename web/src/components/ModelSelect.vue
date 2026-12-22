@@ -187,7 +187,7 @@ const emit = defineEmits(['update:modelValue', 'change', 'option-hover', 'open-c
 const groups = ref([])
 const loading = ref(false)
 // dropdownRender 的 menuNode 是 VNode，不能插值（会被 JSON 序列化）；用函数组件原样渲染
-const VNodeHost = props => props.node
+const VNodeHost = vnodeProps => vnodeProps.node
 VNodeHost.props = { node: { type: [Object, Array], required: true } }
 
 // 模块级缓存（10s TTL）：同一页面多个选择器（设置页四组/聊天页）共享一次请求
@@ -295,8 +295,8 @@ const orphanLabel = computed(() => {
 /** 失效态的触发器文案：模型名后面直接带原因，用户不点开面板也知道这一轮发不出去 */
 const orphanLabelWithIssue = computed(() => orphanLabel.value + (props.issue ? ' ' + props.issue : ''))
 /** 这一项是不是「当前钉着但已经不能用」的那一行 */
-function deadOf(ref) {
-  return !!props.issue && !!orphanRef.value && ref === orphanRef.value
+function deadOf(r) {
+  return !!props.issue && !!orphanRef.value && r === orphanRef.value
 }
 const issueTip = computed(() => props.issue
   ? `这个模型${props.issue}。换一个就能继续问。`
@@ -315,15 +315,15 @@ const displayPlaceholder = computed(() => {
 })
 
 /** 下拉自绘行用：按引用反查所属供应商的图标 / 名称 */
-function iconOf(ref) {
+function iconOf(r) {
   for (const g of groups.value) {
-    if (g.models.some(x => x.ref === ref)) return g.icon
+    if (g.models.some(x => x.ref === r)) return g.icon
   }
   return ''
 }
-function providerNameOf(ref) {
+function providerNameOf(r) {
   for (const g of groups.value) {
-    if (g.models.some(x => x.ref === ref)) return g.name
+    if (g.models.some(x => x.ref === r)) return g.name
   }
   return ''
 }
@@ -334,13 +334,13 @@ function providerNameOf(ref) {
  * 后端按供应商级打标（余额/配额是网关账户级的事，一个模型欠费意味着同一 Key 下全部模型都调不通），
  * 因此这里查分组头即可，不必逐模型找。
  */
-function blockedOf(ref) {
-  const g = groups.value.find(x => x.models.some(m => m.ref === ref))
+function blockedOf(r) {
+  const g = groups.value.find(x => x.models.some(m => m.ref === r))
   return !!(g && g.quotaBlocked)
 }
 /** 悬浮说明：为什么选不了 + 怎么恢复（不写「联系管理员」——供应商是本人登记的，只能自己处理） */
-function blockedTip(ref) {
-  const g = groups.value.find(x => x.models.some(m => m.ref === ref))
+function blockedTip(r) {
+  const g = groups.value.find(x => x.models.some(m => m.ref === r))
   const why = (g && g.quotaMessage) ? `（${g.quotaMessage}）` : ''
   return `${(g && g.name) || '该供应商'}额度不足或套餐已到期${why}。充值或换用其他供应商后即可重新选择；`
     + '若已充值，点该供应商的「测试连接」验证一下就会恢复可选。'

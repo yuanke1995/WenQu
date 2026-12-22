@@ -153,10 +153,10 @@ const makeCtx = (over = {}) => {
     notify: { warning: t => warnings.push(t), error: t => warnings.push(t) },
     isPastedText: deps.isPastedText,
     histItemDigest: deps.histItemDigest,
-    splitAtts: async () => ({ dead: [] }),
+    splitAtts: () => ({ dead: [] }),
     resolveImg: u => u,
     openImages: () => {},
-    toDataUrl: async () => 'data:image/png;base64,ZZ',
+    toDataUrl: () => Promise.resolve('data:image/png;base64,ZZ'),
     addFiles: () => {},
     takePastedFiles: () => false,
     takePastedText: () => false,
@@ -168,8 +168,8 @@ const makeCtx = (over = {}) => {
 
 test('编辑卡：播种后探测失效附件；异步抓图只在仍编辑同一轮时回填', async () => {
   const c = makeCtx({
-    splitAtts: async () => ({ dead: [{ fileId: 'f1' }] }),
-    toDataUrl: async () => 'data:image/png;base64,ZZ'
+    splitAtts: () => ({ dead: [{ fileId: 'f1' }] }),
+    toDataUrl: () => Promise.resolve('data:image/png;base64,ZZ')
   })
   c.ctx.messages = () => [{ role: 'user', content: '原问', messageId: 'u1',
                             attachData: [{ name: 'a', mime: 't', fileId: 'f1' }],

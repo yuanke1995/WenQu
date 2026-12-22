@@ -6,8 +6,8 @@ const make = (over = {}) => {
   const calls = { warn: [], err: [], notif: [], retire: 0, stop: 0, poll: [], switch: [], scroll: 0 }
   const a = { id: 'a1', questions: [{ options: ['A', 'B'] }], picks: [[0]], customs: [''], customOn: [false], busy: false, answered: false }
   const ctx = {
-    answerApi: async () => ({ success: true }),
-    ignoreApi: async () => ({ success: true }),
+    answerApi: () => ({ success: true }),
+    ignoreApi: () => ({ success: true }),
     notify: { warning: m => calls.warn.push(m), error: m => calls.err.push(m) },
     emitNotifChanged: what => calls.notif.push(what),
     retireAskCard: () => { calls.retire++ },
@@ -58,12 +58,12 @@ test('提交：还有排队的卡时不本地撤，仍按终态帧一张一张�
 })
 
 test('提交：失败提示并解锁；恢复态失败撤卡重载', async () => {
-  const a1 = make({ answerApi: async () => ({ success: false, msg: '提交失败' }) })
+  const a1 = make({ answerApi: () => ({ success: false, msg: '提交失败' }) })
   await submitAsk(a1.m, a1.ctx)
   assert.deepEqual(a1.calls.warn, ['提交失败'])
   assert.equal(a1.a.busy, false)
 
-  const a2 = make({ answerApi: async () => ({ success: false, msg: '失效' }) })
+  const a2 = make({ answerApi: () => ({ success: false, msg: '失效' }) })
   a2.a.restored = true
   await submitAsk(a2.m, a2.ctx)
   assert.equal(a2.calls.retire, 1)
@@ -85,7 +85,7 @@ test('忽略：正常标记已忽略；异常提示并解锁', async () => {
   assert.equal(a.answered, '（已忽略）')
   assert.equal(calls.scroll, 1)
 
-  const bad = make({ ignoreApi: async () => { throw new Error('网络断了') } })
+  const bad = make({ ignoreApi: () => Promise.reject(new Error('网络断了')) })
   await ignoreAsk(bad.m, bad.ctx)
   assert.deepEqual(bad.calls.err, ['网络断了'])
   assert.equal(bad.a.busy, false)

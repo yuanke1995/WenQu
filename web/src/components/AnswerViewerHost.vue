@@ -3,8 +3,8 @@
   <a-modal v-model:open="sourceVisible" :title="sourceTitle" :footer="null" :width="sourceImages.length ? 720 : 560"
            wrap-class-name="source-modal" :keyboard="!previewUrl" :mask-closable="!previewUrl">
     <a-spin v-if="sourceLoading" style="display:block;margin:40px auto" />
-    <div v-else class="md src-content" @click="onSourceBodyClick"
-         v-html="renderMd(prepKnowledgeContent(sourceContent || sourceSnippet, sourceImages), sourceImages, rich)"></div>
+    <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+    <div v-else class="md src-content" @click="onSourceBodyClick" v-html="renderMd(prepKnowledgeContent(sourceContent || sourceSnippet, sourceImages), sourceImages, rich)"></div>
     <a v-if="sourceUrl" class="src-origin-link" :href="sourceUrl" target="_blank" rel="noopener">打开原网页</a>
   </a-modal>
 

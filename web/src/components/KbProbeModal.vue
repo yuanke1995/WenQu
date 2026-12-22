@@ -185,9 +185,9 @@ const minHitScore = computed(() => {
   return Math.min(...hits.map(h => Number(h.score || 0))).toFixed(2)
 })
 const embeddingLabel = computed(() => {
-  const ref = props.kb?.embeddingRef || ''
-  if (!ref) return '未绑定'
-  return modelRefInfo(ref)?.displayName || String(ref).split('/').pop() || ref
+  const modelRef = props.kb?.embeddingRef || ''
+  if (!modelRef) return '未绑定'
+  return modelRefInfo(modelRef)?.displayName || String(modelRef).split('/').pop() || modelRef
 })
 
 /** 命中档位：首条且明显高于阈值=命中；贴近阈值=弱相关；其余=相关 */
@@ -247,9 +247,9 @@ async function copyResult () {
   else message.error('复制失败，请手动选中结果复制')
 }
 
-function friendlyModel (ref) {
-  if (!ref) return '跟随默认'
-  return modelRefInfo(ref)?.displayName || String(ref).split('/').pop() || ref
+function friendlyModel (modelRef) {
+  if (!modelRef) return '跟随默认'
+  return modelRefInfo(modelRef)?.displayName || String(modelRef).split('/').pop() || modelRef
 }
 
 function pct (v) {

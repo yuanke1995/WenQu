@@ -146,8 +146,8 @@ const makeCtx = (over = {}) => {
     planAdjustsOfMsg: () => [{ text: '调整1' }],
     submitPlanApproval: (...a) => calls.approvals.push(a),
     revisePlanInPlace: (...a) => calls.revises.push(a),
-    continuePlanConversation: async (...a) => { calls.continues.push(a) },
-    adjustPlanAfterApproval: async (m, text, mode) => { calls.adjusts.push([m, text, mode]); return { ok: true } },
+    continuePlanConversation: (...a) => { calls.continues.push(a) },
+    adjustPlanAfterApproval: (m, text, mode) => { calls.adjusts.push([m, text, mode]); return { ok: true } },
     jumpToPlan: mi => calls.jumps.push(mi),
     stopNow: () => calls.stops.push(1),
     notify: { info: t => calls.infos.push(t) },
@@ -314,7 +314,7 @@ test('提交调整成功：收口、fromViewer 关抽屉、按 mode/running 提�
 test('提交调整失败：按 reason 给文案，ended 建议重新计划，异常兜底，busy 复位', async () => {
   for (const reason of ['ended', 'stop-failed', 'busy', 'restored', 'model', 'empty', 'weird']) {
     const c = makeCtx()
-    c.ctx.adjustPlanAfterApproval = async () => ({ ok: false, reason })
+    c.ctx.adjustPlanAfterApproval = () => ({ ok: false, reason })
     const p = usePlanPanels(c.ctx)
     p.openPlanAdjust(c.planMsg)
     await p.submitPlanAdjust({ text: 'x', mode: 'steer' })
@@ -324,7 +324,7 @@ test('提交调整失败：按 reason 给文案，ended 建议重新计划，异
     if (reason === 'ended') assert.match(p.planAdjust.error, /停止并重新计划/)
   }
   const c = makeCtx()
-  c.ctx.adjustPlanAfterApproval = async () => { throw new Error('boom') }
+  c.ctx.adjustPlanAfterApproval = () => Promise.reject(new Error('boom'))
   const p = usePlanPanels(c.ctx)
   p.openPlanAdjust(c.planMsg)
   await p.submitPlanAdjust({ text: 'x', mode: 'steer' })

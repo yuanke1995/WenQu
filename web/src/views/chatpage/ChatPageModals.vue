@@ -40,6 +40,7 @@
     <!-- 免责声明 -->
     <a-modal :open="store.disclaimerVisible" title="免责声明" :footer="null" :width="560"
              @cancel="set('disclaimerVisible', false)">
+      <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
       <div class="md" style="max-height:60vh;overflow-y:auto" v-html="store.renderMd(store.DISCLAIMER_TEXT, [])"></div>
     </a-modal>
 
@@ -112,6 +113,7 @@
         </div>
       </div>
       <!-- 摘要正文本身是模型给的条目化 Markdown：按 Markdown 渲染，别用 pre 把 - 和 # 原样摊出来 -->
+      <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
       <div class="md csum-md" v-html="store.renderMd(store.compactSummary ? store.compactSummary.text : '')"></div>
       <div class="csum-foot">
         <span class="csum-tip">完整问答仍保留，可往上回看</span>

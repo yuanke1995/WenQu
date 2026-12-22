@@ -431,8 +431,8 @@ const afterEdit = () => {
   syncEmpty()          // 顺带扫掉 Chrome 的空行占位 <br>：先扫再序列化，t 才是真正文
   parkCaretPastChips()
   const t = serialize()
-  const empty = !t && !chipNodes().length
-  if (empty && el.firstChild) el.innerHTML = ''   // 清干净，否则 :empty 兜不住浏览器留下的结构，占位文案不出来
+  const isEmpty = !t && !chipNodes().length
+  if (isEmpty && el.firstChild) el.innerHTML = ''   // 清干净，否则 :empty 兜不住浏览器留下的结构，占位文案不出来
   if (t !== lastEmit) { lastEmit = t; emit('update:modelValue', t) }
   emit('update:keys', domKeys())
   emit('input')

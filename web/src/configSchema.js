@@ -57,7 +57,7 @@ export function blocksOf (panel, form = null, showEngine = false) {
     blocks.push({ type: 'sub', title: p.sections[i] })
     for (const f of fs) blocks.push({ type: 'field', field: f })
   }
-  for (const f of FIELDS.filter(f => f.panel === panel && f.section === -1 && !f.groupedUnder && keep(f))) blocks.unshift({ type: 'field', field: f })
+  for (const f of FIELDS.filter(x => x.panel === panel && x.section === -1 && !x.groupedUnder && keep(x))) blocks.unshift({ type: 'field', field: f })
   return blocks
 }
 

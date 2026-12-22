@@ -165,10 +165,10 @@ export function useAgentPublish ({ agents, route, router }) {
   }
 
   /** 大动作（总开关 / 端点开关 / 模型 / 游客输入开关）保存后给一句确认 */
-  async function savePublish () { return doSave(true) }
+  function savePublish () { return doSave(true) }
   /** 勾选名单的细粒度改动走静默保存：勾三个服务弹三个「已发布」，toast 就成了噪音，
    *  勾选框本身已是反馈。全选/清空也走这里 */
-  async function saveMcpChecks () { return doSave(false) }
+  function saveMcpChecks () { return doSave(false) }
 
   async function doSave (toast) {
     // MCP 端点是分享的附加形态：分享停用后链接与端点一并失效，前端同步关掉避免发布出无效组合

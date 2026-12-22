@@ -294,9 +294,9 @@
                       <template v-if="store.fanHasBoard(t.fanOut)">
                         <div class="tl-io-label">{{ store.fanTitle(t.fanOut) }}</div>
                         <div class="fan-list">
-                          <div v-for="(s, si) in t.fanOut.items" :key="si" class="fan-row"
+                          <div v-for="(s, idx) in t.fanOut.items" :key="idx" class="fan-row"
                                :class="{ err: s.status === 'error', run: s.status === 'start' }">
-                            <span class="fan-idx">{{ si + 1 }}</span>
+                            <span class="fan-idx">{{ idx + 1 }}</span>
                             <span class="fan-name">{{ store.toolLabel(s.name, s.label) }}</span>
                             <span class="fan-dur">{{ store.fanRowState(s) }}</span>
                             <span class="fan-brief">{{ s.brief }}</span>

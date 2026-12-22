@@ -9,7 +9,7 @@ const makeCtx = (over = {}) => {
     calls,
     chatStreams: new Map(),
     lifecycle: createStreamLifecycle(),
-    getChatRun: async () => ({ data: { running: true, turnId: 't1' } }),
+    getChatRun: () => ({ data: { running: true, turnId: 't1' } }),
     ensureGoalPlaceholder: () => { calls.placeholder++ },
     takeGoalPlaceholder: sid => { calls.taken.push(sid); return { placeholderOf: sid } },
     currentSid: () => 's1',
@@ -39,7 +39,7 @@ test('接流：探到在跑 → 开 resume 流并沿用占位/残影气泡', asy
 })
 
 test('接流：没在跑 → 用占位气泡顶上，不开流', async () => {
-  const c = makeCtx({ getChatRun: async () => ({ data: { running: false } }) })
+  const c = makeCtx({ getChatRun: () => ({ data: { running: false } }) })
   assert.deepEqual(await attachRunningTurn('s1', null, c), { status: 'idle' })
   assert.equal(c.calls.placeholder, 1)
   assert.equal(c.calls.stream.length, 0)
@@ -58,7 +58,7 @@ test('接流：已收场的轮不接（防旧答案重播）；非当前会话�
 })
 
 test('接流：探测失败与「没在跑」必须分开（前者网还没回来，不能当收场）', async () => {
-  const c = makeCtx({ getChatRun: async () => { throw new Error('net') } })
+  const c = makeCtx({ getChatRun: () => Promise.reject(new Error('net')) })
   assert.deepEqual(await attachRunningTurn('s1', null, c), { status: 'unknown' })
   assert.equal(c.calls.stream.length, 0)
   assert.equal(c.calls.placeholder, 0)

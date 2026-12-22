@@ -30,9 +30,9 @@ const readMap = (storage, key) => {
 export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = () => false,
   storage = globalThis.localStorage, remote = null }) => {
   /** 按模型引用取思考能力 / 支持档位（悬浮面板与发送链路共用同一套口径） */
-  const thinkCapsOf = ref => THINK_CAPS[modelIndexOf()[ref]?.thinking || 'switchable'] || THINK_CAPS.switchable
-  const reasoningLevelsOf = ref => {
-    const raw = modelIndexOf()[ref]?.reasoningLevels
+  const thinkCapsOf = modelRef => THINK_CAPS[modelIndexOf()[modelRef]?.thinking || 'switchable'] || THINK_CAPS.switchable
+  const reasoningLevelsOf = modelRef => {
+    const raw = modelIndexOf()[modelRef]?.reasoningLevels
     return Array.isArray(raw) ? raw : []
   }
   /** 思考开关的按模型记忆：{ref: 0|1}（可带 __default 作未单独选择时的默认）。 */
@@ -49,10 +49,10 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
   }
 
   /** 服务端记忆写穿透：失败不阻塞面板（本机 localStorage 已是立即可用的值） */
-  const saveRemote = (ref, v) => {
+  const saveRemote = (modelRef, v) => {
     if (!remote || !remote.save) return
     try {
-      Promise.resolve(remote.save(ref, toServerLevel(v))).catch(() => {})
+      Promise.resolve(remote.save(modelRef, toServerLevel(v))).catch(() => {})
     } catch (e) { /* 忽略：下一轮仍按本机值 */ }
   }
 
@@ -61,33 +61,33 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
     const srv = (serverLevels && typeof serverLevels === 'object') ? serverLevels : {}
     const nextOn = { ...deepThinkMap.value }
     const nextLevel = { ...levelMap.value }
-    for (const ref of Object.keys(srv)) {
-      const raw = srv[ref]
-      if (!ref || ref === '__default' || typeof raw !== 'string' || !raw) continue
+    for (const modelRef of Object.keys(srv)) {
+      const raw = srv[modelRef]
+      if (!modelRef || modelRef === '__default' || typeof raw !== 'string' || !raw) continue
       const v = fromServerLevel(raw)
-      nextOn[ref] = (v === 'off' || v === 'auto') ? 0 : 1
-      nextLevel[ref] = v
+      nextOn[modelRef] = (v === 'off' || v === 'auto') ? 0 : 1
+      nextLevel[modelRef] = v
     }
     deepThinkMap.value = nextOn
     levelMap.value = nextLevel
     writeLocal()
     if (!remote || !remote.save) return
     const known = modelIndexOf() || {}
-    for (const ref of Object.keys(nextLevel)) {
-      if (ref === '__default' || ref in srv) continue
+    for (const modelRef of Object.keys(nextLevel)) {
+      if (modelRef === '__default' || modelRef in srv) continue
       // 只搬仍然存在的模型：本机记忆里可能留着已失效的引用（换过后端、模型库重建后的旧 key），
       // 服务端按设计不给不可用模型写记忆，搬过去每次进页面都会撞一次 400 且永远不会成功。
       // 这类 key 留在本机不清（模型回来时它仍是用户的旧选择），只是不再上行。
-      if (!nextLevel[ref] || !known[ref]) continue
-      saveRemote(ref, nextLevel[ref])
+      if (!nextLevel[modelRef] || !known[modelRef]) continue
+      saveRemote(modelRef, nextLevel[modelRef])
     }
   }
 
   /** 某模型本轮是否思考：恒思考强制开；否则按模型记忆（「关闭」「默认」写 0，选档位/开启写 1）
    *  注意「默认」是关思考 + 档位 auto：本轮不发思考字段，但不代表网关不会思考。 */
-  const deepOnOf = ref => {
-    if (thinkCapsOf(ref).locked) return true
-    const explicit = deepThinkMap.value[ref]
+  const deepOnOf = modelRef => {
+    if (thinkCapsOf(modelRef).locked) return true
+    const explicit = deepThinkMap.value[modelRef]
     if (explicit !== undefined) return explicit === 1
     return deepThinkMap.value.__default === true
   }
@@ -97,9 +97,9 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
   /** 等级下拉可选项：恒思考锁定为开；可开关模型给「默认（不发送）」+「关闭思考」+ 其支持档位；
    *  未登记档位时给「开启思考 / 关闭思考」两项（强度不可选但思考可开，不留死角）。
    *  默认与关闭的区别：默认=思考字段整段不发（交网关）；关闭=按方言发 disabled（网关得真关掉）。 */
-  const levelOptionsOf = ref => {
-    const caps = thinkCapsOf(ref)
-    const levels = reasoningLevelsOf(ref)
+  const levelOptionsOf = modelRef => {
+    const caps = thinkCapsOf(modelRef)
+    const levels = reasoningLevelsOf(modelRef)
     if (caps.locked) return [{ value: levels[0] || THINK_LEVEL_ON, label: '恒思考 · ' + levelLabel(levels[0]) }]
     if (!levels.length) {
       // 模型未登记强度档位：只给开关，强度交网关默认（此时「开启」本身就是不发思考字段）
@@ -115,14 +115,14 @@ export const createThinkingLevels = ({ modelIndexOf, effectiveModelOf, isBusy = 
     return opts
   }
   /** 某模型当前选中：auto=不发送；off=不思考；档位/ON=思考；恒思考模型恒为开（其首个支持档位） */
-  const currentLevelOf = ref => {
-    const levels = reasoningLevelsOf(ref)
-    if (thinkCapsOf(ref).locked) return levels[0] || THINK_LEVEL_ON
-    const explicit = levelMap.value[ref]
+  const currentLevelOf = modelRef => {
+    const levels = reasoningLevelsOf(modelRef)
+    if (thinkCapsOf(modelRef).locked) return levels[0] || THINK_LEVEL_ON
+    const explicit = levelMap.value[modelRef]
     if (explicit === 'auto') return 'auto'
-    if (!deepOnOf(ref)) return 'off'
-    if (explicit && levelOptionsOf(ref).some(o => o.value === explicit)) return explicit
-    const modelDefault = modelIndexOf()[ref]?.defaultReasoningLevel
+    if (!deepOnOf(modelRef)) return 'off'
+    if (explicit && levelOptionsOf(modelRef).some(o => o.value === explicit)) return explicit
+    const modelDefault = modelIndexOf()[modelRef]?.defaultReasoningLevel
     if (modelDefault && levels.includes(modelDefault)) return modelDefault
     return levels[0] || THINK_LEVEL_ON
   }

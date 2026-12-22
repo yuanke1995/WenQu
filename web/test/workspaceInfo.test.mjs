@@ -57,10 +57,10 @@ const makeCtx = (over = {}) => {
     skillDoc: () => '技能甲',
     localExecutorId: () => 'pc-a',
     api: {
-      getSessionWorkspace: async sid => { calls.push(['workspace', sid]); return { data: ws() } },
-      getPermissionPresets: async () => ({ success: true, data: presets }),
-      setSessionPermission: async (sid, code) => { calls.push(['perm', sid, code]) },
-      openProjectFolder: async (pid, path) => { calls.push(['open', pid, path]) }
+      getSessionWorkspace: sid => { calls.push(['workspace', sid]); return { data: ws() } },
+      getPermissionPresets: () => ({ success: true, data: presets }),
+      setSessionPermission: (sid, code) => { calls.push(['perm', sid, code]) },
+      openProjectFolder: (pid, path) => { calls.push(['open', pid, path]) }
     },
     notify: {
       success: t => notices.success.push(t),
@@ -98,8 +98,8 @@ test('会话工作区：立即加载、恢复档位、换会话与工作区纪�
 test('会话工作区：取数失败置空；异机提示按本地执行器判定', async () => {
   const c = makeCtx({
     api: {
-      getSessionWorkspace: async () => ({ data: ws({ executorId: 'pc-b' }) }),
-      getPermissionPresets: async () => ({ success: true, data: presets })
+      getSessionWorkspace: () => ({ data: ws({ executorId: 'pc-b' }) }),
+      getPermissionPresets: () => ({ success: true, data: presets })
     }
   })
   const w = useSessionWorkspace(c.ctx)
@@ -108,8 +108,8 @@ test('会话工作区：取数失败置空；异机提示按本地执行器判�
   assert.match(w.workspaceSetupHint.value, /另一台电脑/)
 
   const failed = makeCtx({
-    api: { getSessionWorkspace: async () => { throw new Error('网络错') },
-           getPermissionPresets: async () => { throw new Error('网络错') } }
+    api: { getSessionWorkspace: () => Promise.reject(new Error('网络错')),
+           getPermissionPresets: () => Promise.reject(new Error('网络错')) }
   })
   const f = useSessionWorkspace(failed.ctx)
   await tick()
@@ -121,11 +121,11 @@ test('会话工作区：取数失败置空；异机提示按本地执行器判�
 test('档位：不再按平台上限回落；完全权限需勾选确认；失败复位保存态', async () => {
   const { ctx, calls, notices } = makeCtx({
     api: {
-      getSessionWorkspace: async () => ({ data: ws() }),
+      getSessionWorkspace: () => ({ data: ws() }),
       // 平台档位上限已退役：名册里的 available 不再参与钳制
-      getPermissionPresets: async () => ({ success: true, data: presets.map(p =>
+      getPermissionPresets: () => ({ success: true, data: presets.map(p =>
         p.code === 'autonomous' ? { ...p, available: false } : p) }),
-      setSessionPermission: async (sid, code) => { calls.push(['perm', sid, code]) }
+      setSessionPermission: (sid, code) => { calls.push(['perm', sid, code]) }
     }
   })
   const w = useSessionWorkspace(ctx)
@@ -150,9 +150,9 @@ test('档位：不再按平台上限回落；完全权限需勾选确认；失�
   assert.equal(w.dangerSaving.value, false)
 
   const failing = makeCtx({
-    api: { getSessionWorkspace: async () => ({ data: ws() }),
-           getPermissionPresets: async () => ({ success: true, data: presets }),
-           setSessionPermission: async () => { throw new Error('写失败') } }
+    api: { getSessionWorkspace: () => ({ data: ws() }),
+           getPermissionPresets: () => ({ success: true, data: presets }),
+           setSessionPermission: () => Promise.reject(new Error('写失败')) }
   })
   const f = useSessionWorkspace(failing.ctx)
   await tick()
@@ -170,11 +170,11 @@ test('刷新与目录：连上/未连上/失败各有提示；跳转与打开按
   await w.refreshSessionWorkspace()
   assert.match(c.notices.success.at(-1), /执行器已连上/)
 
-  c.ctx.api.getSessionWorkspace = async () => ({ data: ws({ executorOnline: false }) })
+  c.ctx.api.getSessionWorkspace = () => ({ data: ws({ executorOnline: false }) })
   await w.refreshSessionWorkspace()
   assert.match(c.notices.warning.at(-1), /还没连上/)
 
-  c.ctx.api.getSessionWorkspace = async () => { throw new Error('超时') }
+  c.ctx.api.getSessionWorkspace = () => Promise.reject(new Error('超时'))
   await w.refreshSessionWorkspace()
   assert.match(c.notices.warning.at(-1), /检查失败/)
   assert.equal(w.workspaceRefreshing.value, false)
@@ -183,7 +183,7 @@ test('刷新与目录：连上/未连上/失败各有提示；跳转与打开按
   assert.deepEqual(c.routes, ['/project/p1'])
   await w.openLocalFolder('src')
   assert.deepEqual(c.calls.at(-1), ['open', 'p1', 'src'])
-  c.ctx.api.openProjectFolder = async () => { throw new Error('离线') }
+  c.ctx.api.openProjectFolder = () => Promise.reject(new Error('离线'))
   await w.openLocalFolder('')
   assert.match(c.notices.warning.at(-1), /离线/)
 })

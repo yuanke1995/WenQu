@@ -16,7 +16,7 @@ const setup = ({ hasStream = true, resp = { data: { stopped: true } } } = {}) =>
   const stop = createStopTurn({
     currentSid: () => 's1',
     streams,
-    stopApi: async sid => { calls.stop.push(sid); if (resp instanceof Error) throw resp; return resp },
+    stopApi: sid => { calls.stop.push(sid); if (resp instanceof Error) return Promise.reject(resp); return Promise.resolve(resp) },
     notifyWarning: w => calls.warns.push(w)
   })
   return { stop, calls, st }

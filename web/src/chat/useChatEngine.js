@@ -192,7 +192,7 @@ const { modelMap, modelIssueMap, currentOverrideModel, seedSessionModels,
   sessionList: () => sessionStore.list,
   updateSessionApi: updateSessionModelApi,
   notifyError: msg => message.error(msg),
-  labelOf: ref => modelLabelOf(ref)
+  labelOf: modelRef => modelLabelOf(modelRef)
 })
 // 监听列表本身，而不是在挂载流程里调一次：会话列表由侧栏（AppLayout）与聊天页各自触发加载，
 // 并发时 loadSessions 的加载代次守卫会丢弃较早的一次（列表还没写入），挂载时点读到的可能是空列表。

@@ -54,7 +54,7 @@ function createCandidateOps({ api, message, models, candidates, candidateKeyword
     message.success(added ? `已加入 ${added} 个待保存模型` : '没有可导入的新模型')
   }
 
-  const removeRow = async record => {
+  const removeRow = record => {
     // 未点「保存」前移除都可恢复（关闭弹窗即放弃改动），无需确认
     models.value = models.value.filter((m) => m.rowKey !== record.rowKey)
   }

@@ -23,6 +23,7 @@
       </div>
       <a-spin v-else :spinning="previewLoading">
         <div v-if="previewEditing" class="pj-pv-editor">
+          <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
           <pre ref="previewEditHlEl" class="pj-pv-edit-hl" aria-hidden="true"><code class="hljs" v-html="previewDraftHtml"></code></pre>
           <textarea ref="previewEditEl" v-model="previewDraft" class="pj-pv-edit"
                     spellcheck="false" wrap="off" @scroll="syncEditScroll"></textarea>
@@ -37,8 +38,10 @@
         <iframe v-else-if="previewKind === PV.PAGE || previewKind === PV.PDF"
                 class="pj-pv-frame" :src="previewUrl" :title="previewEntry.name"></iframe>
         <div v-else-if="previewKind === PV.MD" class="pj-pv-md">
+          <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
           <div class="md" v-html="previewHtml"></div>
         </div>
+        <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
         <pre v-else-if="previewKind === PV.TEXT || previewKind === PV.TABLE" class="pj-pv-text"><code class="hljs" v-html="previewCodeHtml"></code></pre>
         <div v-else class="pj-pv-none">
           <p>这个类型暂不支持预览</p>

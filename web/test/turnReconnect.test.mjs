@@ -18,7 +18,7 @@ const makeHarness = (over = {}) => {
     isViewing: sid => ctx.viewing === sid,
     hasStream: () => ctx.stream,
     online: () => ctx.isOnline,
-    attach: async (sid, msg) => { calls.attach.push([sid, msg]); return ctx.status },
+    attach: (sid, msg) => { calls.attach.push([sid, msg]); return ctx.status },
     settleByHistory: (msg, sid) => calls.settle.push([sid, msg]),
     setTimer: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t },
     clearTimer: t => { t.cleared = true },

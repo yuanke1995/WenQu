@@ -36,8 +36,8 @@
       <div v-if="src.snippet" class="m-src-snippet">{{ src.snippet }}</div>
       <!-- 原文配图按 PC 同口径内联回正文：先给无编号的 [图片] 补上序号，再让 renderMd 按下标还原，
            让配图与正文里的编号对得上。 -->
-      <div v-if="src.content" class="md m-src-content"
-           v-html="renderMd(prepKnowledgeContent(src.content, src.images), src.images)" />
+      <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+      <div v-if="src.content" class="md m-src-content" v-html="renderMd(prepKnowledgeContent(src.content, src.images), src.images)" />
       <div v-if="!src.loading && !src.content && !src.snippet" class="m-src-tip">该来源没有可展示的内容</div>
     </div>
   </BottomSheet>
@@ -86,6 +86,7 @@
       </div>
     </div>
     <!-- 摘要正文本身是模型给的条目化 Markdown：按 Markdown 渲染，别用 pre 把 - 和 # 原样摊出来 -->
+    <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
     <div class="md m-csum-md" v-html="renderMd(compactSummary ? compactSummary.text : '')"></div>
     <div class="m-csum-tip">完整问答仍保留，可往上回看</div>
     <div class="m-csum-acts">

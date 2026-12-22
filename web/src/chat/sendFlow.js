@@ -8,7 +8,7 @@ export const createSend = ({
   hasUploadingFile, loading, goalTurnStreaming, surrenderGoalStream, stageSteer, sendSteer,
   setPlanMode, planModeOn, effectiveModel, compactNotice, liveCompactedSid, deepThinkOn,
   closePanels, messages, streamAnswer, notifyWarning
-}) => async () => {
+}) => () => {
   const q = text.value.trim()
   const imgs = pendingImages.value.map(p => p.dataUrl)
   // 附件只带 fileId（内容已先上传落盘）；未传完的不带走，并明确拦下这次发送——

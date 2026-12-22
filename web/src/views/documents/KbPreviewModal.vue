@@ -100,6 +100,7 @@
               <span v-if="imgCountOf(record)">{{ imgCountOf(record) }} 图</span>
               <button class="app-link-btn kb-expand-copy" @click.stop="copyKbContent(record)">复制内容</button>
             </div>
+            <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
             <div class="md kb-expand-md" @click="openKbImgPreview" v-html="kbChunkHtml(record)"></div>
 
             <!-- 问答对：解析期按块生成。问法参与召回，答案仅排查展示；展开行才按块拉取 -->
@@ -200,6 +201,7 @@
           <a-textarea ref="kbTaRef" v-model:value="kbEditForm.content" class="kb-edit-ta"
                       placeholder="支持 Markdown 语法，可用上方工具栏快捷插入；右侧为实时预览"
                       @keydown="onTaKeydown" />
+          <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
           <div class="kb-edit-preview md" @click="openKbImgPreview" v-html="kbEditPreviewHtml"></div>
         </div>
       </a-form-item>
@@ -237,8 +239,8 @@
         {{ kbDetailErr }}
         <button class="app-link-btn" @click="openKbDetail(kbDetailRow)">重试</button>
       </div>
-      <div v-else class="md" style="max-height:60vh;overflow-y:auto;font-size:14px;line-height:1.7;min-height:80px"
-           @click="openKbImgPreview" v-html="kbDetailHtml"></div>
+      <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+      <div v-else class="md" style="max-height:60vh;overflow-y:auto;font-size:14px;line-height:1.7;min-height:80px" @click="openKbImgPreview" v-html="kbDetailHtml"></div>
     </a-spin>
   </a-modal>
 
@@ -287,7 +289,7 @@ const props = defineProps({
   canManage: { type: Boolean, default: false },
   kbAvailable: { type: Boolean, default: false }
 })
-const emit = defineEmits(['update:open', 'update:searchOpen', 'probe', 'refresh-docs'])
+const emit = defineEmits(['update:open', 'update:searchOpen', 'probe', 'refresh-docs', 'reparse-doc'])
 
 /** 图片数（images 列可能是 JSON 串或数组；坏数据按 0 计） */
 const imgCountOf = r => {

@@ -45,7 +45,7 @@
 
         <!-- 版本轨：当前版在最后；点历史版只读回看 -->
         <div v-if="tab === 'plan'" class="pv-vers">
-          <button v-for="(v, vi) in chain" :key="vi" type="button" class="pv-vbtn"
+          <button v-for="(ver, vi) in chain" :key="vi" type="button" class="pv-vbtn"
                   :class="{ on: vi === sel }" :title="'第 ' + (vi + 1) + ' 版'"
                   @click="pick(vi)">
             <b>v{{ vi + 1 }}</b>
@@ -70,6 +70,7 @@
               <span class="pv-raw-lab">原始计划 · v{{ sel + 1 }}</span>
               <button type="button" class="pv-mode-btn" @click="toggleRaw(false)">返回结构视图</button>
             </div>
+            <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
             <div class="md pv-fullmd pv-raw-doc" v-html="renderMd(planText(v.plan), [])"></div>
           </template>
 
@@ -118,8 +119,8 @@
             已删除：<span v-for="(t, ti) in diff.removed" :key="ti"><s>{{ t }}</s><span v-if="ti < diff.removed.length - 1">、</span></span>
           </div>
 
-          <div v-if="!outline.steps.length" class="md pv-fullmd"
-               v-html="renderMd(planText(v.plan) || '（计划为空）', [])"></div>
+          <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+          <div v-if="!outline.steps.length" class="md pv-fullmd" v-html="renderMd(planText(v.plan) || '（计划为空）', [])"></div>
           </template>
           </template>
 
@@ -366,10 +367,10 @@ const readOnlyHint = computed(() => {
 const lineageLabel = computed(() => {
   const f = props.card && props.card.adjustFrom
   if (!f || !f.cardId) return ''
-  const v = Number(f.version) || 1
+  const ver = Number(f.version) || 1
   const total = Number(f.total) || 0
   const done = Number(f.done) || 0
-  return total > 0 ? `调整自 v${v} · 已执行 ${done}/${total}` : `调整自 v${v}`
+  return total > 0 ? `调整自 v${ver} · 已执行 ${done}/${total}` : `调整自 v${ver}`
 })
 
 // ==================== 执行页签 ====================

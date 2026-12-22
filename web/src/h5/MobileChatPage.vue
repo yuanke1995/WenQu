@@ -444,7 +444,7 @@ const startGoalNowM = async () => {
 }
 /** 「+」→ 本轮模式里那颗「定为目标」：先把 sheet 收掉再走同一条创建口——
  *  接下来要看的是消息流和输入卡上方那条目标条，sheet 压在上面正好挡住。 */
-const onGoalFromSheet = async () => {
+const onGoalFromSheet = () => {
   attachOpen.value = false
   return startGoalNowM()
 }

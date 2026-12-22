@@ -27,6 +27,7 @@
         </span>
         <span v-if="detail.createTime" class="ann-detail-time">{{ fmtTime(detail.createTime) }}</span>
       </div>
+      <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
       <div class="ann-detail-body" v-html="htmlOf(detail)"></div>
     </div>
   </a-modal>

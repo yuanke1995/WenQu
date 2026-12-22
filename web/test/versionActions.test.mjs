@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { switchVersion, regenerate, createBranchSwitcher } from '../src/chat/versionActions.js'
 
-const regenSetup = ({ busy = false, msgs = [], split = async a => ({ ok: a, dead: [] }) } = {}) => {
+const regenSetup = ({ busy = false, msgs = [], split = a => ({ ok: a, dead: [] }) } = {}) => {
   const calls = { stream: [], warns: [] }
   const ctx = {
     loading: () => busy,
@@ -60,12 +60,12 @@ test('重新生成：已有 versions 不再重复快照', async () => {
 test('重新生成：附件过期/查询失败降级重发并提示', async () => {
   const user = { role: 'user', content: 'q', attachData: [{ id: 'dead' }] }
   const ai = { role: 'ai', content: 'a' }
-  const expired = regenSetup({ msgs: [user, ai], split: async () => ({ ok: [], dead: [1, 2] }) })
+  const expired = regenSetup({ msgs: [user, ai], split: () => ({ ok: [], dead: [1, 2] }) })
   await regenerate(1, expired.ctx)
   assert.deepEqual(expired.calls.stream[0][6], [])
   assert.match(expired.calls.warns[0], /2 个附件已过保留期/)
 
-  const boom = regenSetup({ msgs: [user, ai], split: async () => { throw new Error('x') } })
+  const boom = regenSetup({ msgs: [user, ai], split: () => Promise.reject(new Error('x')) })
   await regenerate(1, boom.ctx)
   assert.deepEqual(boom.calls.stream[0][6], [])
   assert.match(boom.calls.warns[0], /附件状态没查到/)
@@ -109,7 +109,7 @@ test('分支切换：本地版本优先，不走接口；跑动中拒绝', async
   const m = { messageId: 'm1', variantCount: 2, versions: [{ content: 'a' }, { content: 'b' }] }
   const busy = createBranchSwitcher({
     messages: () => [m], isLoading: () => true, switchVersion: () => {},
-    switchApi: async () => { calls.api++; return {} }, reload: async () => {}, notifyWarning: w => calls.warns.push(w)
+    switchApi: () => { calls.api++; return {} }, reload: () => {}, notifyWarning: w => calls.warns.push(w)
   })
   await busy.switchBranch(0, 1)
   assert.equal(calls.api, 0)
@@ -118,7 +118,7 @@ test('分支切换：本地版本优先，不走接口；跑动中拒绝', async
   let local = 0
   const idle = createBranchSwitcher({
     messages: () => [m], isLoading: () => false, switchVersion: () => { local++ },
-    switchApi: async () => { calls.api++; return {} }, reload: async () => {}, notifyWarning: () => {}
+    switchApi: () => { calls.api++; return {} }, reload: () => {}, notifyWarning: () => {}
   })
   await idle.switchBranch(0, 1)
   assert.equal(local, 1)
@@ -130,8 +130,8 @@ test('分支切换：持久分支成功重拉历史，失败/异常提示并复�
   const calls = { api: [], reload: 0, warns: [] }
   const ok = createBranchSwitcher({
     messages: () => [m], isLoading: () => false, switchVersion: () => {},
-    switchApi: async (id, d) => { calls.api.push([id, d]); return { success: true } },
-    reload: async () => { calls.reload++ }, notifyWarning: w => calls.warns.push(w)
+    switchApi: (id, d) => { calls.api.push([id, d]); return { success: true } },
+    reload: () => { calls.reload++ }, notifyWarning: w => calls.warns.push(w)
   })
   await ok.switchBranch(0, -1)
   assert.deepEqual(calls.api, [['m1', -1]])
@@ -140,16 +140,16 @@ test('分支切换：持久分支成功重拉历史，失败/异常提示并复�
 
   const bad = createBranchSwitcher({
     messages: () => [m], isLoading: () => false, switchVersion: () => {},
-    switchApi: async () => ({ success: false, msg: '不行' }),
-    reload: async () => {}, notifyWarning: w => calls.warns.push(w)
+    switchApi: () => ({ success: false, msg: '不行' }),
+    reload: () => {}, notifyWarning: w => calls.warns.push(w)
   })
   await bad.switchBranch(0, 1)
   assert.deepEqual(calls.warns, ['不行'])
 
   const boom = createBranchSwitcher({
     messages: () => [m], isLoading: () => false, switchVersion: () => {},
-    switchApi: async () => { throw new Error('net') },
-    reload: async () => {}, notifyWarning: w => calls.warns.push(w)
+    switchApi: () => Promise.reject(new Error('net')),
+    reload: () => {}, notifyWarning: w => calls.warns.push(w)
   })
   await boom.switchBranch(0, 1)
   assert.equal(calls.warns[1], 'net')
@@ -160,7 +160,7 @@ test('分支切换：无持久分支信息时静默', async () => {
   let api = 0
   const s = createBranchSwitcher({
     messages: () => [{ variantCount: 0 }], isLoading: () => false, switchVersion: () => {},
-    switchApi: async () => { api++; return {} }, reload: async () => {}, notifyWarning: () => {}
+    switchApi: () => { api++; return {} }, reload: () => {}, notifyWarning: () => {}
   })
   await s.switchBranch(0, 1)
   assert.equal(api, 0)

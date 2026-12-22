@@ -272,7 +272,7 @@ const makeCtx = (over = {}) => {
     clearTimeout: fakeCancel,
     notify: { warning: t => notices.warning.push(t), info: t => notices.info.push(t),
               success: t => notices.success.push(t), error: t => notices.error.push(t) },
-    apiSubmitFeedback: async (...a) => { calls.feedback.push(a); return { success: true } },
+    apiSubmitFeedback: (...a) => { calls.feedback.push(a); return { success: true } },
     oneLine: (s, n) => String(s || '').slice(0, n),
     MAX_FILES: 5,
     CLUSTER_ICONS: { search: 'S' },
@@ -492,11 +492,11 @@ test('反馈：同一回答改评价拦截；提交成功写回 fb 并收起；�
   assert.match(notices.success.at(-1), /感谢反馈/)
   assert.equal(api.feedbackSubmitting.value, false)
 
-  ctx.apiSubmitFeedback = async () => ({ success: false, msg: '后端拒绝' })
+  ctx.apiSubmitFeedback = () => ({ success: false, msg: '后端拒绝' })
   api.openFeedback({ messageId: 'a3' }, 0)
   await api.doSubmitFeedback()
   assert.equal(notices.error.at(-1), '后端拒绝')
-  ctx.apiSubmitFeedback = async () => { throw new Error('网络错误') }
+  ctx.apiSubmitFeedback = () => Promise.reject(new Error('网络错误'))
   api.openFeedback({ messageId: 'a4' }, 0)
   await api.doSubmitFeedback()
   assert.equal(notices.error.at(-1), '网络错误')

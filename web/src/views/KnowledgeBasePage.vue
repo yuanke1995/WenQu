@@ -470,7 +470,7 @@ function onImported () {
   load()
 }
 
-async function onCardMenu (key, kb) {
+function onCardMenu (key, kb) {
   if (key === 'probe') openProbe(kb)
   else if (key === 'edit') openEdit(kb)
   else if (key === 'graph') openGraph(kb)
@@ -481,7 +481,7 @@ async function onCardMenu (key, kb) {
   else if (key === 'sync') doManualSync(kb)
 }
 
-async function doManualSync (kb) {
+function doManualSync (kb) {
   confirmManualSync(async () => {
     await load()
     if (drawerOpen.value && drawerKb.value?.id === kb?.id) {
@@ -570,8 +570,8 @@ function kbState (kb) {
   return { text: '' }
 }
 
-function modelName (ref) {
-  return modelRefInfo(ref)?.displayName || (ref ? String(ref).split('/').pop() : '')
+function modelName (modelRef) {
+  return modelRefInfo(modelRef)?.displayName || (modelRef ? String(modelRef).split('/').pop() : '')
 }
 
 function fmtNum (n) {

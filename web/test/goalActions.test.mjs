@@ -10,7 +10,7 @@ const make = (over = {}) => {
     goalOf: () => goal,
     setGoal: (sid, v) => calls.set.push({ sid, v }),
     currentSid: () => 's1',
-    action: async () => ({ success: true, data: { goalId: 'g1', status: 'RUNNING' } }),
+    action: () => ({ success: true, data: { goalId: 'g1', status: 'RUNNING' } }),
     watchGoalTurn: sid => calls.watch.push(sid),
     barVisible: () => true,
     notify: { warning: m => calls.warn.push(m), error: m => calls.err.push(m) },
@@ -35,7 +35,7 @@ test('目标动作：成功写回目标视图；delete 清空；resume 触发接
   assert.equal(a.calls.watch.length, 0)
   assert.equal(a.goal.busy, false)
 
-  const b = make({ action: async () => ({ success: true, data: null }) })
+  const b = make({ action: () => ({ success: true, data: null }) })
   await goalAct('delete', {}, b.ctx)
   assert.equal(b.calls.set[0].v, null)
 
@@ -49,18 +49,18 @@ test('目标动作：edit 后仍在跑也触发接流；失败落在 actionError
   await goalAct('edit', { objective: 'x' }, a.ctx)
   assert.deepEqual(a.calls.watch, ['s1'])
 
-  const b = make({ action: async () => ({ success: false, msg: '不让改' }), barVisible: () => false })
+  const b = make({ action: () => ({ success: false, msg: '不让改' }), barVisible: () => false })
   assert.equal(await goalAct('edit', {}, b.ctx), null)
   assert.equal(b.goal.actionError, '不让改')
   assert.deepEqual(b.calls.warn, ['不让改'])
 
-  const c = make({ action: async () => ({ success: false, msg: '不让改' }), barVisible: () => true })
+  const c = make({ action: () => ({ success: false, msg: '不让改' }), barVisible: () => true })
   await goalAct('edit', {}, c.ctx)
   assert.equal(c.calls.warn.length, 0)
 })
 
 test('目标动作：异常也内联错误并解除 busy', async () => {
-  const a = make({ action: async () => { throw new Error('网络断了') }, barVisible: () => false })
+  const a = make({ action: () => Promise.reject(new Error('网络断了')), barVisible: () => false })
   assert.equal(await goalAct('pause', {}, a.ctx), null)
   assert.equal(a.goal.actionError, '网络断了')
   assert.deepEqual(a.calls.err, ['网络断了'])

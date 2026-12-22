@@ -80,7 +80,7 @@ if (typeof window !== 'undefined') {
     const top = stack.value[stack.value.length - 1]
     if (!top) return
     // 只关栈顶那一层：它的 open 翻假后会走 removeSheet → sync，栈里还有上层就重新武装
-    try { top.close() } catch (e) { /* 持有方已卸载：交给它的 onUnmounted 清栈 */ }
+    try { top.close() } catch (err) { /* 持有方已卸载：交给它的 onUnmounted 清栈 */ }
   })
 }
 

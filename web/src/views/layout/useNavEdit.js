@@ -80,7 +80,7 @@ export function useNavEdit({ message, collapsed, toggleFold, navMenus, reloadMen
     if (Array.isArray(data.order) && data.order.length) {
       const rank = new Map(data.order.map((id, i) => [id, i]))
       navEditRows.value = navEditRows.value
-        .map((r, i) => ({ r, k: rank.has(r.id) ? rank.get(r.id) : Number.MAX_SAFE_INTEGER - (navEditRows.value.length - i) }))
+        .map((row, i) => ({ r: row, k: rank.has(row.id) ? rank.get(row.id) : Number.MAX_SAFE_INTEGER - (navEditRows.value.length - i) }))
         .sort((a, b) => a.k - b.k)
         .map((x) => x.r)
     }

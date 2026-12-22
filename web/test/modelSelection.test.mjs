@@ -9,7 +9,7 @@ const setup = ({ sid = 's1', list = [], labelOf = r => `名:${r}` } = {}) => {
   const m = createModelSelection({
     currentSid: () => sidNow.value,
     sessionList: () => list,
-    updateSessionApi: async (sid, val) => { calls.updates.push([sid, val]) },
+    updateSessionApi: (id, val) => { calls.updates.push([id, val]); return Promise.resolve() },
     notifyError: msg => calls.errors.push(msg),
     labelOf
   })
@@ -44,7 +44,7 @@ test('落库失败给出提醒', async () => {
   const m = createModelSelection({
     currentSid: () => sidNow.value,
     sessionList: () => [],
-    updateSessionApi: async () => { throw new Error('500') },
+    updateSessionApi: () => Promise.reject(new Error('500')),
     notifyError: msg => errors.push(msg),
     labelOf: r => r
   })

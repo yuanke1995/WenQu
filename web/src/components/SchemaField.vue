@@ -250,7 +250,7 @@ const msUnits = computed(() => {
   const hi = Number.isFinite(props.field.max) ? props.field.max : Math.max(...vals) * 4
   return MS_UNIT_CATALOG
     .filter(([u]) => u >= lo && u <= hi)
-    .map(([value, label]) => ({ value, label }))
+    .map(([val, label]) => ({ value: val, label }))
 })
 
 /** 未手动选单位时按当前值挑：优先能整除的最大单位（7 天而不是 604800000 毫秒），否则够得上 1 的最大单位 */

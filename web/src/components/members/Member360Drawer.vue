@@ -222,7 +222,7 @@ const props = defineProps({
   expiring: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['update:open', 'edit', 'reset-password', 'toggle-status', 'remove', 'more',
-  'goto-department', 'adjust-expiry', 'open-audit'])
+  'goto-department', 'adjust-expiry', 'open-audit', 'reload'])
 
 const visible = computed({
   get: () => props.open,

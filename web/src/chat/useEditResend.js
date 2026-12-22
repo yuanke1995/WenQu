@@ -10,7 +10,7 @@ const imageUrlToDataUrl = async url => {
   const r = await fetch(url)
   if (!r.ok) throw new Error('HTTP ' + r.status)
   const b = await r.blob()
-  return await new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const fr = new FileReader()
     fr.onload = () => resolve(fr.result)
     fr.onerror = () => reject(new Error('读取失败'))

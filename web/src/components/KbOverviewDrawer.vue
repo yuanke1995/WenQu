@@ -313,9 +313,9 @@ const attention = computed(() => {
   return Number(h.docFailed || 0) > 0 || Number(h.docParsing || 0) > 0 || !props.kb?.embeddingRef
 })
 const modelLabel = computed(() => {
-  const ref = props.kb?.embeddingRef || ''
-  if (!ref) return ''
-  return modelRefInfo(ref)?.displayName || ref.split('/').pop() || ref
+  const modelRef = props.kb?.embeddingRef || ''
+  if (!modelRef) return ''
+  return modelRefInfo(modelRef)?.displayName || modelRef.split('/').pop() || modelRef
 })
 const unmatchedCount = computed(() => data.value?.unmatched?.length || 0)
 const hitTotal = computed(() => (data.value?.trend || []).reduce((n, t) => n + Number(t.hit || 0), 0))

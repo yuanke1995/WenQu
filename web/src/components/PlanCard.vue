@@ -104,8 +104,8 @@
           </div>
         </template>
         <!-- 解析不出列表：退回两行摘要（不为了结构去改模型输出） -->
-        <div v-else-if="card.plan && card.plan.trim()" class="md pc-fallback"
-             v-html="renderMd(fallbackText, [])"></div>
+        <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+        <div v-else-if="card.plan && card.plan.trim()" class="md pc-fallback" v-html="renderMd(fallbackText, [])"></div>
       </div>
 
       <div v-else class="pc-rejected">

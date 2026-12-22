@@ -193,7 +193,7 @@ const makeCtx = (over = {}) => {
     notify: { info: t => log.info.push(t), warning: t => log.warning.push(t) },
     focusInput: () => { log.focusInput++ },
     setPlanMode: v => log.setPlanMode.push(v),
-    startGoal: async obj => { log.startGoal.push(obj); return { id: 'g1' } },
+    startGoal: obj => { log.startGoal.push(obj); return { id: 'g1' } },
     saveGoalEdit: () => { log.saveGoalEdit++ },
     askHintText: (a, p) => { log.askHintText.push([a, p]); return '提示' + p },
     pickAskOption: (m, p, oi) => log.pickAskOption.push([m, p, oi]),
@@ -202,7 +202,7 @@ const makeCtx = (over = {}) => {
     askNextUnanswered: (a, p) => { log.askNextUnanswered.push([a, p]); return -1 },
     askAutoSubmittable: a => { log.askAutoSubmittable.push(a); return false },
     askSubmitAll: m => log.askSubmitAll.push(m),
-    recompactWith: async s => { log.recompactWith.push(s); return true },
+    recompactWith: s => { log.recompactWith.push(s); return true },
     hideThinkPanel: () => { log.hideThinkPanel++ },
     disarmEsc: () => { log.disarmEsc++ },
     paintSearchHighlight: () => { log.paintSearchHighlight++ },
@@ -212,15 +212,15 @@ const makeCtx = (over = {}) => {
     onWindowResize: () => {}, onOrientationChange: () => {}, onDocPointerDown: () => {},
     refreshSetupGuide: () => { log.refreshSetupGuide++ },
     loadPermissionPresets: () => { log.loadPermissionPresets++ },
-    ready: async () => { log.ready++ },
-    loadSkills: async () => { log.loadSkills++; state.skillList = [{ name: 'S' }] },
+    ready: () => { log.ready++ },
+    loadSkills: () => { log.loadSkills++; state.skillList = [{ name: 'S' }] },
     toggleSkill: n => log.toggleSkill.push(n),
-    loadAgents: async () => { log.loadAgents++; state.agentList = [{ id: 'a1' }] },
+    loadAgents: () => { log.loadAgents++; state.agentList = [{ id: 'a1' }] },
     pickAgent: id => log.pickAgent.push(id),
-    updateProjectItem: async (p, i, patch) => { log.updateProjectItem.push([p, i, patch]); return {} },
+    updateProjectItem: (p, i, patch) => { log.updateProjectItem.push([p, i, patch]); return Promise.resolve({}) },
     syncScrollbarGutter: () => { log.syncScrollbarGutter++ },
     route: { query: {} },
-    router: { replace: async v => { log.routerReplace.push(v); return {} } },
+    router: { replace: v => { log.routerReplace.push(v); return Promise.resolve({}) } },
     window: { addEventListener: (t, fn) => log.windowEvents.push([t, fn]) },
     document: { querySelector: () => null, activeElement: null,
                 addEventListener: (t, fn) => log.docEvents.push([t, fn]) },
@@ -282,12 +282,12 @@ test('一句话创建：清框、收计划标记、发起请求并翻转 startin
 })
 
 test('一句话创建：失败归还正文、用户已打字不覆盖、prefill 不清框', async () => {
-  const c1 = build({ startGoal: async () => null })
+  const c1 = build({ startGoal: () => null })
   c1.refs.text.value = '原句'
   await c1.e.startGoalNow()
   assert.equal(c1.refs.text.value, '原句')
 
-  const c2 = build({ startGoal: async () => { c2.refs.text.value = '用户新写的'; return null } })
+  const c2 = build({ startGoal: () => { c2.refs.text.value = '用户新写的'; return null } })
   c2.refs.text.value = '原句'
   await c2.e.startGoalNow()
   assert.equal(c2.refs.text.value, '用户新写的')
@@ -450,7 +450,7 @@ test('重新压缩：成功收起输入行，失败保留原文', async () => {
   assert.deepEqual(c1.log.recompactWith, ['重点保留'])
   assert.equal(c1.e.csumInstrOpen.value, false)
 
-  const c2 = build({ recompactWith: async () => false })
+  const c2 = build({ recompactWith: () => false })
   c2.e.csumInstrOpen.value = true
   c2.e.csumInstr.value = '再试'
   await c2.e.applyRecompact()

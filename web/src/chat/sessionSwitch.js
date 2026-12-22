@@ -185,18 +185,22 @@ export const createSessionSwitch = (ctx) => {
   // 症状是「正在回答时刷一下，正在跑的那一条连同它上面的提问一起没了」。
   const state = { historyLoads: new Map(), recovering: false }
 
-  const switchSession = async sid => {
-    prepareSessionSwitch(sid, ctx)
-    loadSessionExtras(sid, ctx)
-    // 同步 URL query：侧边栏高亮与刷新恢复都依赖 sid 在地址上。必须保留兄弟参数：
-    // ?approval=<id>（工具审批通知深链）直接写 query:{sid} 会被抹掉
-    ctx.syncUrl(sid)
-    // 同一会话已在加载：复用它的结果，别再发一次请求、也别让两份快照互相覆盖
-    if (state.historyLoads.has(sid)) return state.historyLoads.get(sid)
-    ctx.historyError.value = ''
-    const task = loadHistoryTask(sid, ctx, state)
-    state.historyLoads.set(sid, task)
-    return task
+  const switchSession = sid => {
+    try {
+      prepareSessionSwitch(sid, ctx)
+      loadSessionExtras(sid, ctx)
+      // 同步 URL query：侧边栏高亮与刷新恢复都依赖 sid 在地址上。必须保留兄弟参数：
+      // ?approval=<id>（工具审批通知深链）直接写 query:{sid} 会被抹掉
+      ctx.syncUrl(sid)
+      // 同一会话已在加载：复用它的结果，别再发一次请求、也别让两份快照互相覆盖
+      if (state.historyLoads.has(sid)) return state.historyLoads.get(sid)
+      ctx.historyError.value = ''
+      const task = loadHistoryTask(sid, ctx, state)
+      state.historyLoads.set(sid, task)
+      return task
+    } catch (e) {
+      return Promise.reject(e)
+    }
   }
   return { switchSession, historyLoads: state.historyLoads }
 }

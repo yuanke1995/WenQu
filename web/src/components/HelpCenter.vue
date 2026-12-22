@@ -30,6 +30,7 @@
           </template>
           <a-button v-if="canSync" type="primary" :loading="syncing" @click="doSync">立即同步</a-button>
         </a-empty>
+        <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
         <div v-else-if="activeHtml" class="help-article md" v-html="activeHtml"></div>
         <a-spin v-else-if="contentLoading" style="display:block;margin:60px auto" />
       </article>

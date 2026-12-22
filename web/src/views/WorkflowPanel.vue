@@ -474,7 +474,7 @@ const openVersions = async row => {
 }
 
 /** 回滚 = 以该版本 DSL 再发一版（历史不被改写，可再次回滚） */
-const doRollback = async v => {
+const doRollback = v => {
   const row = versionRow.value
   Modal.confirm({
     title: `回滚到 v${v.version}？`,

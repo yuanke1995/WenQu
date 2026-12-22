@@ -98,9 +98,9 @@ test('接流气泡收场：只摘自己那条流，按需重显', () => {
   const st = { id: 1 }
   const streams = new Map([['s1', st]])
   let switched = ''
-  const ctx = { chatStreams: streams, currentSid: () => 's1', switchSession: sid => { switched = sid } }
+  const streamCtx = { chatStreams: streams, currentSid: () => 's1', switchSession: sid => { switched = sid } }
   const msg = { loading: true, retrying: true }
-  finishResumedShell(msg, st, 's1', true, ctx)
+  finishResumedShell(msg, st, 's1', true, streamCtx)
   assert.equal(streams.has('s1'), false)
   assert.equal(msg.loading, false)
   assert.equal(msg.retrying, false)

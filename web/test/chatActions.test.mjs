@@ -23,20 +23,20 @@ const makeCtx = (over = {}) => {
   }
 
   const api = {
-    addEvalCase: async (q, kids) => {
+    addEvalCase: (q, kids) => {
       apiCalls.addEvalCase.push([q, kids])
       return over.addEvalCaseResult || { success: true, data: { added: true } }
     },
-    createSkill: async p => { apiCalls.createSkill.push(p); return { success: true } },
-    deleteMessageGroup: async mid => {
+    createSkill: p => { apiCalls.createSkill.push(p); return { success: true } },
+    deleteMessageGroup: mid => {
       apiCalls.deleteMessageGroup.push(mid)
       return over.deleteMessageGroupResult || { success: true }
     },
-    debugRetrieval: async q => {
+    debugRetrieval: q => {
       apiCalls.debugRetrieval.push(q)
       return over.debugRetrievalResult || { success: true, data: { keywordHits: [{ title: '文档', hitRate: 0.5 }] } }
     },
-    submitFeedback: async () => ({ success: true })
+    submitFeedback: () => ({ success: true })
   }
 
   const useChatSearch = () => {
@@ -83,7 +83,7 @@ const makeCtx = (over = {}) => {
     closeAllPanels: () => log.push(['closeAllPanels']),
     closeAddPanel: () => log.push(['closeAddPanel']),
     setPlanMode: v => log.push(['setPlanMode', v]),
-    startGoalNow: async task => {
+    startGoalNow: task => {
       log.push(['startGoalNow', task])
       return over.goalResult !== undefined ? over.goalResult : { id: 'g1' }
     },

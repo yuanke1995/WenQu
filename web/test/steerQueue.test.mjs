@@ -16,23 +16,23 @@ const setup = ({
   const q = createSteerQueue({
     currentSid: () => sidNow.value,
     hasLiveStream: () => live,
-    steerApi: async (s, t, imgs = []) => {
+    steerApi: (s, t, imgs = []) => {
       calls.api.push([s, t, imgs])
-      if (steerRet instanceof Error) throw steerRet
+      if (steerRet instanceof Error) return Promise.reject(steerRet)
       return steerRet
     },
-    enqueueApi: async (s, t, imgs = [], atts = []) => {
-      if (enqueueThrows) throw new Error('queue down')
+    enqueueApi: (s, t, imgs = [], atts = []) => {
+      if (enqueueThrows) return Promise.reject(new Error('queue down'))
       calls.enq.push([s, t, imgs, atts])
       return { data: { id: 'q1', status: 'PENDING' } }
     },
-    listApi: async s => { calls.list.push(s); return { data: rows } },
-    steerItemApi: async (s, id) => {
+    listApi: s => { calls.list.push(s); return { data: rows } },
+    steerItemApi: (s, id) => {
       calls.steerItem.push([s, id])
-      if (steerItemRet instanceof Error) throw steerItemRet
+      if (steerItemRet instanceof Error) return Promise.reject(steerItemRet)
       return steerItemRet
     },
-    dropApi: async (s, id) => { calls.drop.push([s, id]); return { data: { ok: true } } },
+    dropApi: (s, id) => { calls.drop.push([s, id]); return Promise.resolve({ data: { ok: true } }) },
     notify: (m, level) => calls.notes.push([level || 'warning', m]),
     textOf: () => text.value,
     setText: v => { text.value = v }

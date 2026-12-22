@@ -24,9 +24,8 @@
       <button class="app-link-btn" :class="{ on: detailTab === 'content' }" @click="detailTab = 'content'">内容</button>
       <button class="app-link-btn" :class="{ on: detailTab === 'versions' }" @click="detailTab = 'versions'">版本历史</button>
     </div>
-    <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-if="detailTab === 'desc'" class="md mk-view-body"
-         v-html="renderMd(detail.description || detail.summary || '暂无介绍')" />
+    <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
+    <div v-if="detailTab === 'desc'" class="md mk-view-body" v-html="renderMd(detail.description || detail.summary || '暂无介绍')" />
     <!-- 内容页签：按类型给结构化预览（技能正文/能力摘要/只读流程/参数表），原始配置折叠可查 -->
     <MarketItemContentView v-else-if="detailTab === 'content'" :item="detail" :quota="mcpQuota" />
     <div v-else class="mk-versions">

@@ -125,8 +125,8 @@ watch(() => props.open, v => { if (v) load() })
 // ==================== 额度不足（供应商级，与 PC ModelSelect 同一后端打标） ====================
 // 触屏没有 hover，PC 的 title 提示在这里无效——被欠费拦下的行保持可点，
 // 点了弹 toast 说明原因与恢复路径，而不是 disabled 死行让用户对「灰的」一头雾水。
-const blockedGroupOf = ref => {
-  const g = groups.value.find(x => (x.models || []).some(m => m.ref === ref))
+const blockedGroupOf = modelRef => {
+  const g = groups.value.find(x => (x.models || []).some(m => m.ref === modelRef))
   return (g && g.quotaBlocked) ? g : null
 }
 const blockedTipOf = g => {

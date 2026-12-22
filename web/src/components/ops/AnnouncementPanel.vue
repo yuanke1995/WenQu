@@ -64,6 +64,7 @@
             <span class="ann-preview-ic">{{ form.level === 'info' ? 'i' : '!' }}</span>
             <div class="ann-preview-main">
               <div class="ann-preview-title">{{ form.title || '公告标题' }}</div>
+              <!-- eslint-disable-next-line vue/no-v-html -- 内容经 sanitize 的受控 Markdown/公告 HTML -->
               <div class="ann-preview-body" v-html="previewHtml"></div>
             </div>
           </div>

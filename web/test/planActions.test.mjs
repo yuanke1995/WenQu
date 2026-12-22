@@ -7,8 +7,8 @@ const make = (over = {}) => {
   const c = { id: 'p1', status: 'pending', busy: false }
   const m = { planCard: c }
   const ctx = {
-    resolveApi: async () => ({ success: true }),
-    reviseApi: async () => ({ success: true }),
+    resolveApi: () => ({ success: true }),
+    reviseApi: () => ({ success: true }),
     notify: { warning: x => calls.warn.push(x), error: x => calls.err.push(x) },
     emitNotifChanged: w => calls.notif.push(w),
     stopRestoredPoll: () => { calls.stop++ },
@@ -49,12 +49,12 @@ test('拒绝：正常落 rejected；恢复态撤卡并重载', async () => {
 })
 
 test('裁决失败：解锁；恢复态撤卡重载', async () => {
-  const a = make({ resolveApi: async () => ({ success: false, msg: '已失效' }) })
+  const a = make({ resolveApi: () => ({ success: false, msg: '已失效' }) })
   await submitPlanApproval(a.m, 'approve', a.ctx)
   assert.deepEqual(a.calls.warn, ['已失效'])
   assert.equal(a.c.busy, false)
 
-  const b = make({ resolveApi: async () => ({ success: false, msg: '失效' }) })
+  const b = make({ resolveApi: () => ({ success: false, msg: '失效' }) })
   b.c.restored = true
   await submitPlanApproval(b.m, 'approve', b.ctx)
   assert.equal(b.m.planCard, null)
@@ -79,7 +79,7 @@ test('退回重出：空意见/恢复态拒绝；成功进入 revising 并清倒
 })
 
 test('退回重出失败：提示、解锁并清意见', async () => {
-  const a = make({ reviseApi: async () => ({ success: false, msg: '提交失败' }) })
+  const a = make({ reviseApi: () => ({ success: false, msg: '提交失败' }) })
   assert.equal(await revisePlanInPlace(a.m, '改', a.ctx), false)
   assert.deepEqual(a.calls.warn, ['提交失败'])
   assert.equal(a.c.busy, false)
@@ -89,7 +89,7 @@ test('退回重出失败：提示、解锁并清意见', async () => {
 
 test('插话调整：空/状态/忙/结束四类拒绝与成功', async () => {
   const m = { planCard: { status: 'approved' }, loading: true }
-  const ctx = { messages: () => [m], loading: () => true, steer: async () => 'id1' }
+  const ctx = { messages: () => [m], loading: () => true, steer: () => 'id1' }
   assert.equal((await steerPlanAdjustment(m, '  ', ctx)).reason, 'empty')
 
   const bad = { ...m, planCard: { status: 'pending' } }
@@ -104,14 +104,14 @@ test('插话调整：空/状态/忙/结束四类拒绝与成功', async () => {
   const ended = { ...m, loading: false }
   assert.equal((await steerPlanAdjustment(ended, '改', { ...ctx, messages: () => [ended], loading: () => false })).reason, 'ended')
 
-  assert.equal((await steerPlanAdjustment(m, '改', { ...ctx, steer: async () => '' })).reason, 'ended')
+  assert.equal((await steerPlanAdjustment(m, '改', { ...ctx, steer: () => '' })).reason, 'ended')
   assert.deepEqual(await steerPlanAdjustment(m, '改', ctx), { ok: true })
 })
 
 test('调整入口：replan 走重新计划，否则走插话', async () => {
   const m = { planCard: { status: 'approved' }, loading: true }
   let replanned = ''
-  const ctx = { replan: (mm, t) => { replanned = t; return { ok: true } }, messages: () => [m], loading: () => true, steer: async () => 'id' }
+  const ctx = { replan: (mm, t) => { replanned = t; return { ok: true } }, messages: () => [m], loading: () => true, steer: () => 'id' }
   await adjustPlanAfterApproval(m, '新方向', 'replan', ctx)
   assert.equal(replanned, '新方向')
   assert.deepEqual(await adjustPlanAfterApproval(m, '改', 'steer', ctx), { ok: true })
@@ -120,7 +120,7 @@ test('调整入口：replan 走重新计划，否则走插话', async () => {
 test('插话调整送不进去：能排队就排队，排不了才把原因交回面板', async () => {
   const m = { planCard: { status: 'approved' }, loading: true }
   const queued = []
-  const base = { messages: () => [m], loading: () => true, steer: async () => '' }
+  const base = { messages: () => [m], loading: () => true, steer: () => '' }
   const r = await adjustPlanAfterApproval(m, ' 改方向 ', 'steer',
     { ...base, queuePlanAdjust: t => { queued.push(t); return { text: t } } })
   assert.deepEqual(r, { ok: true, queued: true })
@@ -142,8 +142,8 @@ const replanMake = ({ loading = true, hasStream = true, stopRet = true, settleCl
     loading: () => loading,
     progressOf: mm => ({ items: mm.todos, done: mm.todoDone, total: mm.todoTotal, failed: mm.todoFailed }),
     hasLocalStream: () => hasStream,
-    stop: async () => { calls.stop++; return stopRet },
-    settle: async mm => { calls.settle++; if (settleClears) mm.loading = false },
+    stop: () => { calls.stop++; return stopRet },
+    settle: mm => { calls.settle++; if (settleClears) mm.loading = false },
     markReplanned: (sid, id, at) => calls.mark.push([sid, id, at]),
     versionOf: () => 3,
     stepCount: () => 5,

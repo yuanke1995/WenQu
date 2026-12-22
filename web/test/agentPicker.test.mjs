@@ -10,8 +10,8 @@ const setup = ({ list = [{ id: 'a1', name: '助手一', isDefault: 0 }, { id: 'a
   const p = createAgentPicker({
     currentSid: () => sidNow.value,
     messages: () => msgs,
-    listAgentsApi: async () => ({ success: true, data: list }),
-    listConsultableApi: async () => ({ success: true, data: consult }),
+    listAgentsApi: () => ({ success: true, data: list }),
+    listConsultableApi: () => ({ success: true, data: consult }),
     remember: l => calls.remembered.push(l),
     onPick: () => { calls.picked++ }
   })
@@ -36,15 +36,15 @@ test('无默认时用列表第一个；接口异常静默回落', async () => {
 
   const boom = createAgentPicker({
     currentSid: () => 's1', messages: () => [],
-    listAgentsApi: async () => { throw new Error('net') },
-    listConsultableApi: async () => ({ success: false })
+    listAgentsApi: () => Promise.reject(new Error('net')),
+    listConsultableApi: () => ({ success: false })
   })
   await boom.loadAgents()
   assert.deepEqual(boom.agentList.value, [])
   assert.equal(boom.currentAgentId.value, '')
 })
 
-test('待选优先级：显式选择 > 上一问作答者 > 平台默认', async () => {
+test('待选优先级：显式选择 > 上一问作答者 > 平台默认', () => {
   const { p, msgs, setSid } = setup()
   msgs.push({ role: 'user', content: '问' }, { role: 'ai', agentId: 'a1', agentName: '助手一' })
   assert.equal(p.currentAgentId.value, 'a1')
