@@ -9,7 +9,7 @@
     {{ err }}
     <button class="ev-retry" type="button" @click="load">重试</button>
   </div>
-  <div v-else-if="!turns.length" class="ev-tip">
+  <div v-else-if="!turnList.length" class="ev-tip">
     <template v-if="turnId">这一轮没有过程记录：账本按天保留，超期会被清理；
       更早的轮次（账本上线之前跑的）本来也没有留痕。</template>
     <template v-else>这个会话还没有过程记录（账本按天保留，超期会被清理）。</template>
@@ -17,8 +17,8 @@
   <div v-else ref="rootEl">
     <div class="ev-bar">
       <span class="ev-tip">
-        <template v-if="turnId">这一轮共 {{ turns[0].count }} 条事件，归并为 {{ turns[0].view.count }} 个节点，按发生顺序。</template>
-        <template v-else>共 {{ turns.length }} 轮 · 只列最近若干轮，按发生顺序。用量与检索按最新快照合并。点开每一轮看它跑了哪些步。</template>
+        <template v-if="turnId">这一轮共 {{ turnList[0].count }} 条事件，归并为 {{ turnList[0].view.count }} 个节点，按发生顺序。</template>
+        <template v-else>共 {{ turnList.length }} 轮 · 只列最近若干轮，按发生顺序。用量与检索按最新快照合并。点开每一轮看它跑了哪些步。</template>
       </span>
       <div class="ev-actions">
         <!-- 对照正文只在「看这一轮」时才有意义：会话级列表对着哪一条回答？ -->
@@ -64,7 +64,7 @@
       </section>
 
       <section class="ev-ledger">
-        <div v-for="t in turns" :key="t.turnId" class="ev-turn">
+        <div v-for="t in turnList" :key="t.turnId" class="ev-turn">
           <button class="ev-head" type="button" @click="toggleTurn(t)">
             <caret-right-outlined class="ev-caret" :class="{ open: t._open }" />
             <span class="ev-time">{{ fmtEvTime(t.startedAt) }}</span>
@@ -199,7 +199,7 @@ const props = defineProps({
 
 const loading = ref(false)
 const err = ref('')
-const turns = ref([])
+const turnList = ref([])
 const compare = ref(false)
 const active = ref(-1)          // 对照视图里当前联动的第 N 步（两侧同一个编号）
 const thinkOpen = ref(false)
@@ -235,14 +235,14 @@ async function focus (i) {
 async function load () {
   const sid = props.sessionId
   const turn = props.turnId || ''
-  if (!sid) { err.value = '还没有选中会话'; turns.value = []; return }
+  if (!sid) { err.value = '还没有选中会话'; turnList.value = []; return }
   const my = ++seq
   loading.value = true
   err.value = ''
   filter.value = 'all'
   search.value = ''
   summary.value = null
-  turns.value = []
+  turnList.value = []
   try {
     const r = await getSessionEvents(sid, props.turns, turn)
     if (my !== seq) return
@@ -266,7 +266,7 @@ async function load () {
       return a
     }, { tools: 0, wait: 0, errors: 0, ms: 0, words: 0, refs: 0 })
     summary.value = { ...agg, turns: list.length, msText: agg.ms ? toolDuration(agg.ms) : '—' }
-    turns.value = list
+    turnList.value = list
     compare.value = !!turn && !!props.message   // 从气泡点进来的默认就是对照：那才是「为什么这么答」
   } catch (e) {
     if (my !== seq) return
@@ -330,7 +330,7 @@ function visibleNodes (t) {
 // ---------- 复制 Markdown / 导出原始 JSON ----------
 function processMarkdown () {
   const lines = []
-  for (const t of turns.value) {
+  for (const t of turnList.value) {
     const v = t.view
     const head = [fmtEvTime(t.startedAt), v.durationText, describeTurn(v)].filter(Boolean).join(' · ')
     lines.push(`## 执行过程 · ${head}`)
@@ -352,7 +352,7 @@ function copyMarkdown () {
   copyText(processMarkdown(), '过程已复制为 Markdown')
 }
 function downloadJson () {
-  const raw = turns.value.map(t => ({
+  const raw = turnList.value.map(t => ({
     turnId: t.turnId,
     startedAt: t.startedAt,
     endedAt: t.endedAt,

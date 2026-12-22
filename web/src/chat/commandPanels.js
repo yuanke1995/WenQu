@@ -86,20 +86,20 @@ export const addSearchHintOf = tab => ({
 export const addFootHintOf = (tab, edit, mentionTab) => {
   if (tab === 'root') {
     const nav = '↑↓ 选择 · Enter 进入 · Tab 进/退层 · Esc 关闭'
-    return nav + (edit ? '　|　文件图片也可以直接粘贴进来'
-      : '　|　输入框可直接敲 @ 引用、# 历史、/ 命令；文件也可直接拖进来')
+    return nav + (edit ? '\u3000|\u3000文件图片也可以直接粘贴进来'
+      : '\u3000|\u3000输入框可直接敲 @ 引用、# 历史、/ 命令；文件也可直接拖进来')
   }
   const nav = '↑↓ 选择 · Enter 确认 · Tab 返回 · Esc 关闭'
   const scope = edit ? '这一问' : '本轮'
   if (tab === 'ref') {
     if (mentionTab === 'skill') {
-      return nav + `　|　选用的技能随${scope}带上`
+      return nav + `\u3000|\u3000选用的技能随${scope}带上`
         + (edit ? '（一次最多 3 个）' : '，下一轮自动取消（一次最多 3 个）')
     }
-    return nav + `　|　引用只对${scope}生效：知识库 = 检索只在这些库里找；文档 = 内容直接带入上下文；智能体 = 强制咨询它（它带自己的知识库查一遍，回答仍由当前助手汇总）`
+    return nav + `\u3000|\u3000引用只对${scope}生效：知识库 = 检索只在这些库里找；文档 = 内容直接带入上下文；智能体 = 强制咨询它（它带自己的知识库查一遍，回答仍由当前助手汇总）`
   }
-  if (tab === 'hist') return nav + `　|　勾选的历史问答作为${scope}上下文带给模型（最多 10 条）`
-  return nav + '　|　命令立即执行，计划、目标可跟一句任务'
+  if (tab === 'hist') return nav + `\u3000|\u3000勾选的历史问答作为${scope}上下文带给模型（最多 10 条）`
+  return nav + '\u3000|\u3000命令立即执行，计划、目标可跟一句任务'
 }
 
 /** 引用页当前子页签的候选投影；未知页签回落到文档列表。 */

@@ -170,7 +170,7 @@ const makeCtx = (over = {}) => {
     loadAgents: 0, pickAgent: [], updateProjectItem: [], syncScrollbarGutter: 0,
     windowEvents: [], docEvents: [], routerReplace: [], tickers: [], cleared: []
   }
-  let clock = 0
+  const clock = 0
   let tickerId = 0
   const ctx = {
     messages: () => state.msgs,

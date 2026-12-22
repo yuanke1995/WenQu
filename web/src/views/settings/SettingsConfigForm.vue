@@ -38,7 +38,7 @@
       <template v-if="isFoldOpen(g.title)">
         <template v-for="(blk, i) in g.blocks" :key="i">
           <!-- 超时档位：一次写齐四个超时，避免单项调整配出自相矛盾的组合 -->
-          <TimeoutPreset v-if="blk.type === 'timeoutPreset'" :form="form" />
+          <TimeoutPreset v-if="blk.type === 'timeoutPreset'" :form="form" @apply="applyTimeoutTier" />
 
           <!-- 常规字段（SchemaField 全量复用：类型控件/条件显隐/参数说明）。
                MCP 的管理界面在「智能体」页的个人 Tab -->
@@ -78,6 +78,11 @@ const {
   TIPS, sources, secretHints, probeKey, probeStates,
   doProbe
 } = inject('setPageCtx')
+
+/** 耐心档位控件不直接改 prop，由父级把档位值写回表单 */
+const applyTimeoutTier = values => {
+  if (form?.chat) Object.assign(form.chat, values)
+}
 </script>
 
 <style scoped src="./SettingsPage.css"></style>

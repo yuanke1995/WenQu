@@ -28,8 +28,7 @@ const GRANDFATHERED = [
   'src/chat/approvalActions.js',
   'src/chat/blocks.js',
   'src/chat/chatChrome.js',
-  'src/chat/commandPanels.js',
-  'src/chat/deepAsk.js',
+    'src/chat/deepAsk.js',
   'src/chat/deliveries.js',
   'src/chat/goalActions.js',
   'src/chat/historyRows.js',
@@ -57,11 +56,9 @@ const GRANDFATHERED = [
   'src/components/GoalViewer.vue',
   'src/components/KnowledgeBaseEditModal.vue',
   'src/components/MarketPublishModal.vue',
-  'src/components/SessionEventsPanel.vue',
-  'src/components/SubAgentRunFrames.vue',
+    'src/components/SubAgentRunFrames.vue',
   'src/components/TeamPanel.vue',
-  'src/components/TimeoutPreset.vue',
-  'src/components/ops/AnnouncementPanel.vue',
+    'src/components/ops/AnnouncementPanel.vue',
   'src/components/permissions/PermissionEditor.vue',
   'src/router.js',
   'src/utils/auth.js',
@@ -72,8 +69,7 @@ const GRANDFATHERED = [
   'src/views/KnowledgeBasePage.vue',
   'src/views/exportMd.js',
   'src/views/store.js',
-  'test/deepAsk.test.mjs',
-]
+  ]
 
 export default [
   // 构建产物与依赖不参与检查

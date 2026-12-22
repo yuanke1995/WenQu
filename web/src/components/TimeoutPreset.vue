@@ -27,6 +27,7 @@ import { computed } from 'vue'
 const props = defineProps({
   form: { type: Object, required: true }
 })
+const emit = defineEmits(['apply'])
 
 /** 档位覆盖的四个键：短键 → 中文单字（用于「当前组合」摘要） */
 const FIELDS = [
@@ -80,7 +81,7 @@ const customHint = computed(() => `当前是自定义组合：${nowText.value}�
 const onPick = e => {
   const tier = TIERS.find(t => t.key === e?.target?.value)
   if (!tier || !props.form?.chat) return
-  for (const [k, ms] of Object.entries(tier.v)) props.form.chat[k] = ms
+  emit('apply', tier.v)
 }
 </script>
 
