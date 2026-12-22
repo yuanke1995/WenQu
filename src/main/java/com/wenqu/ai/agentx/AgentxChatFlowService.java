@@ -76,6 +76,9 @@ public class AgentxChatFlowService {
                 cmd, ref, route, policy, hooks, slot, turnId, pool, turnChannel, buildService::buildAgent));
         var session = opened.session();
         var binding = opened.binding();
+        // 权限上下文按本轮档位同步到框架活状态：builder 的 permissionContext 只在首次建态生效，
+        // 改档位重建实例或部署新规则后，AgentState 里仍是旧的那份，会让「自动执行」继续弹卡。
+        chatCore.permissionContextSync().sync(cmd, policy);
         // 暖场（事件日志换代 + 归档失败残留）与三道按轮闸归零由 turnContext.assemble 统一做。
         var assembled = chatCore.turnContext().assemble(new AgentxTurnContext.AssembleSpec(
                 cmd, session, turnChannel, hooks, bound.spills(), binding, turnId, intake.imgNote(),

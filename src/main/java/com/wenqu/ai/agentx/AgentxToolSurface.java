@@ -159,12 +159,22 @@ final class AgentxToolSurface {
                 allow.add(name);
             }
         }
-        // 框架在 build 期后挂的工具没有问渠描述符：文件/记忆/会话/产物/读图按既有名单纳入。
-        allow.addAll(FRAMEWORK_SURFACE_TOOLS);
-        // 平台工具（team/subagent/plan/skill_manage 等）与按路径加载技能的工具不在问渠登记处。
-        allow.addAll(io.agentscope.harness.agent.tools.HarnessPlatformTools.NAMES);
-        allow.add("load_skill_through_path");
+        // 框架在 build 期后挂的工具没有问渠描述符：文件/记忆/会话/产物/读图/平台工具按同一份名单纳入。
+        allow.addAll(frameworkSurfaceNames());
         return com.wenqu.ai.agent.tool.ToolConfigFactory.fromPolicyAndAllow(policy, allow);
+    }
+
+    /**
+     * 框架在 build 期挂进 Toolkit、没有问渠描述符的那批工具名（文件/记忆/会话/产物/读图/平台/平台技能加载）。
+     * <p>这只决定「哪些工具挂给模型」（工具面），与权限判定无关——免确认 ALLOW 由
+     * {@link AgentxPermissions#contextOf} 按每把工具自己的 {@code checkPermissions} 声明决定，
+     * 不再依赖这里的名单，也就不会出现「新增一把恒 ASK 工具就得回来补名单」的补丁。
+     */
+    static Set<String> frameworkSurfaceNames() {
+        Set<String> names = new LinkedHashSet<>(FRAMEWORK_SURFACE_TOOLS);
+        names.addAll(io.agentscope.harness.agent.tools.HarnessPlatformTools.NAMES);
+        names.add("load_skill_through_path");
+        return names;
     }
 
     /** 封顶用的执行强度（写类沙盒且可执行 → PARTIAL，否则 FULL）。 */

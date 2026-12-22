@@ -25,6 +25,7 @@ public class AgentxContinuationOpener {
     private final AgentxTurnRecordingFactory recordingFactory;
     private final WenquAgentxTools tools;
     private final AgentxContinuationSession.BuildFn buildAgent;
+    private final AgentxPermissionContextSync permissionContextSync;
 
     public AgentxFollowing open(AgentxContinuationPrep.Request req) {
         boolean recover = req.recover();
@@ -34,6 +35,7 @@ public class AgentxContinuationOpener {
                 p.cmd(), p.ref(), p.route(), p.policy(), p.hooks(), p.binding(), p.slot(),
                 p.sandboxWanted(), p.ew(), buildAgent));
         if (session == null){ return null; }
+        permissionContextSync.sync(p.cmd(), p.policy());
         continuationSession.warnSurface(p.cmd(), p.policy(), p.channel());
         continuationSession.engagePlan(p.cmd(), req.planFirst(), p.channel());
         continuationSession.warm(p.cmd(), session, req.turnId(), recover, tools);

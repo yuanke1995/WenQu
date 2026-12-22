@@ -21,7 +21,8 @@ public class AgentxContinuationCore {
                         c2 -> depsA.sandboxService().resolveWorkspace(c2.getSessionId(), c2.getUserId(), true)),
                 new AgentxContinuationSession(depsA.sessions(), depsA.tools(), depsC.goalService(),
                         shared.sessionGateway()),
-                modelCore.recordingFactory(), depsA.tools(), buildService::buildAgent);
+                modelCore.recordingFactory(), depsA.tools(), buildService::buildAgent,
+                new AgentxPermissionContextSync(depsA.sessions()));
     }
 
     AgentxContinuationOpener continuationOpener() {

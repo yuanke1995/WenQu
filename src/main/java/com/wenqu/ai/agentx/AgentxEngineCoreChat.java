@@ -15,6 +15,7 @@ public class AgentxEngineCoreChat {
     private final AgentxSessionOpener sessionOpener;
     private final AgentxSessionWarmup sessionWarmup;
     private final AgentxTurnGateReset gateReset;
+    private final AgentxPermissionContextSync permissionContextSync;
     private final AgentxTurnInput turnInput;
     private final AgentxTurnContext turnContext;
     private final AgentxTurnSubmit turnSubmit;
@@ -31,6 +32,7 @@ public class AgentxEngineCoreChat {
                 shared.sandboxIntent(), shared.agentBinding());
         this.sessionWarmup = new AgentxSessionWarmup(depsC.journalRotation(), shared.sessionGateway());
         this.gateReset = new AgentxTurnGateReset(depsA.sessions());
+        this.permissionContextSync = new AgentxPermissionContextSync(depsA.sessions());
         this.turnInput = new AgentxTurnInput(depsC.goalService(), modelCore.promptAssembler(),
                 c -> depsA.tools().agentMentionDirective(c, depsA.tools().policyFor(c)));
         this.turnContext = new AgentxTurnContext(modelCore.recordingFactory(), turnInput, depsA.sessions(),
@@ -52,6 +54,8 @@ public class AgentxEngineCoreChat {
     AgentxSessionOpener sessionOpener() { return sessionOpener; }
 
     AgentxTurnContext turnContext() { return turnContext; }
+
+    AgentxPermissionContextSync permissionContextSync() { return permissionContextSync; }
 
     AgentxTurnSubmit turnSubmit() { return turnSubmit; }
 

@@ -32,7 +32,9 @@ public class AgentxMiddlewareSet {
         AgentxFrameworkToolGate toolGate = spec.toolGate();
         boolean hasSubagents = spec.hasSubagents();
         agentBuilder
-                // 权限由框架持有：档位→模式、按名黑名单→deny 规则；游客 MCP 授权名单一并传入
+                // 权限由框架持有：档位→模式、按名黑名单→deny 规则；游客 MCP 授权名单一并传入。
+                // 免确认 ALLOW 规则由 AgentxPermissionContextSync 在每轮实例就绪后按工具自身声明补齐——
+                // 框架原生工具在 build 之后才进 Toolkit，此刻探测不到。
                 .permissionContext(AgentxPermissions.contextOf(policy, cmd.getGuestMcpServers()))
                 // 待办持久化 + 答复后自动接续原任务，是这套执行形态的立身之处
                 .enablePendingToolRecovery(true)
