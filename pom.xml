@@ -370,7 +370,7 @@
                 <configuration>
                     <configLocation>${project.basedir}/config/checkstyle/checkstyle.xml</configLocation>
                     <suppressionsLocation>${project.basedir}/config/checkstyle/suppressions.xml</suppressionsLocation>
-                    <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
                     <consoleOutput>true</consoleOutput>
                     <failOnViolation>true</failOnViolation>
                     <violationSeverity>error</violationSeverity>

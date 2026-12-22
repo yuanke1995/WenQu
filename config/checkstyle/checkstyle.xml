@@ -175,7 +175,6 @@
             <property name="ordered" value="false"/>
             <property name="separated" value="false"/>
             <property name="option" value="under"/>
-            <property name="severity" value="warning"/>
         </module>
 
         <!-- ================== 异常与日志（阿里 M 组） ================== -->
@@ -202,9 +201,7 @@
             <property name="exceptionVariableName" value="expected|ignored"/>
         </module>
         <module name="MissingSwitchDefault"/>
-        <module name="FallThrough">
-            <property name="severity" value="warning"/>
-        </module>
+        <module name="FallThrough"/>
 
         <!-- ================== 其他阿里条款 ================== -->
 
