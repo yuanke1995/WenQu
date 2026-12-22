@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -304,6 +305,8 @@ public class RerankService {
      * 服务可用性探测（每条路由独立缓存；失败进入冷却，冷却结束自动重新探测）：
      * GET /v1/models 确认 OpenAI 兼容服务在线。必须带该路由的 Bearer——OpenAI 兼容网关
      * （硅基流动等）对 /v1/models 同样要求鉴权，不带 Key 会稳定 401 把可用路由误判成故障。
+     * 自部署网关（川能数科等）常不实现 /v1/models：HTTP 404/405 只说明探测接口缺失、
+     * 网关可达，不能据此判死——放行让真实 POST /v1/rerank 调用去验证，调用失败自会进冷却。
      */
     private boolean checkSupport(RouteState st, ModelRegistryService.ModelRoute r) {
         // 已探测过：成功直接返回；失败且冷却未过 → 仍不可用；冷却已过 → 重新探测（瞬时故障自动恢复）
@@ -321,6 +324,17 @@ public class RerankService {
                 if (!st.supported) {
                     st.lastFailTs = System.currentTimeMillis();
                     log.warn("[Rerank] /v1/models 无有效响应，重排不可用（回退融合分排序）");
+                }
+            } catch (RestClientResponseException e) {
+                int code = e.getStatusCode().value();
+                if (code == 404 || code == 405) {
+                    st.supported = true;
+                    log.info("[Rerank] 网关未提供 /v1/models（HTTP {}），跳过探测直接尝试重排调用", code);
+                } else {
+                    st.supported = false;
+                    st.lastFailTs = System.currentTimeMillis();
+                    log.warn("[Rerank] 服务探测失败（回退融合分排序）key={}: HTTP {} {}",
+                            st.maskedKey, code, e.getStatusText());
                 }
             } catch (Exception e) {
                 st.supported = false;

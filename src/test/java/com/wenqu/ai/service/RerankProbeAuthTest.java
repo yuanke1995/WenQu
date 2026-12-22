@@ -6,6 +6,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import org.junit.jupiter.api.Test;
 import com.sun.net.httpserver.HttpServer;
 import com.wenqu.ai.service.config.ConfigService;
@@ -57,6 +58,82 @@ class RerankProbeAuthTest {
         server.start();
 
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        RerankService service = newService(baseUrl);
+        List<HybridRetrievalService.Hit> hits = List.of(
+                hit("a", "低相关", 0.8),
+                hit("b", "高相关", 0.5));
+        List<HybridRetrievalService.Hit> ranked = service.rankForced(hits, "问题", "p1/BAAI/bge-reranker-v2-m3");
+
+        assertEquals("b", ranked.get(0).knowledgeId());
+        assertNotNull(ranked.get(0).rerankScore());
+        assertEquals(0.9, ranked.get(0).rerankScore());
+    }
+
+    /**
+     * 自部署网关（川能数科等）不实现 /v1/models：404 只说明探测接口缺失，
+     * 不能把可达的重排路由判死，应放行给真实 /v1/rerank 调用验证。
+     */
+    @Test
+    void models404StillReranks() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/models", ex -> {
+            byte[] body = "{\"message\":\"no Route matched with those values\"}".getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(404, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.createContext("/v1/rerank", ex -> {
+            byte[] body = ("{\"results\":[{\"index\":0,\"relevance_score\":0.2},"
+                    + "{\"index\":1,\"relevance_score\":0.9}]}").getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        RerankService service = newService(baseUrl);
+        List<HybridRetrievalService.Hit> hits = List.of(
+                hit("a", "低相关", 0.8),
+                hit("b", "高相关", 0.5));
+        List<HybridRetrievalService.Hit> ranked = service.rankForced(hits, "问题", "p1/BAAI/bge-reranker-v2-m3");
+
+        assertEquals("b", ranked.get(0).knowledgeId());
+        assertEquals(0.9, ranked.get(0).rerankScore());
+        assertNull(service.debugUnavailableReason("p1/BAAI/bge-reranker-v2-m3"));
+    }
+
+    /** /v1/models 404 但真实重排调用失败：回退融合分序并进入冷却，诊断如实报调用失败 */
+    @Test
+    void models404ButRerankFailsFallsBackToCooldown() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/models", ex -> {
+            byte[] body = "{\"message\":\"no Route matched with those values\"}".getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(404, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.createContext("/v1/rerank", ex -> {
+            byte[] body = "{\"message\":\"Unauthorized\"}".getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(401, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        RerankService service = newService(baseUrl);
+        List<HybridRetrievalService.Hit> hits = List.of(
+                hit("a", "低相关", 0.8),
+                hit("b", "高相关", 0.5));
+        List<HybridRetrievalService.Hit> ranked = service.rankForced(hits, "问题", "p1/BAAI/bge-reranker-v2-m3");
+
+        assertEquals("a", ranked.get(0).knowledgeId());
+        assertNull(ranked.get(0).rerankScore());
+        assertNotNull(service.debugUnavailableReason("p1/BAAI/bge-reranker-v2-m3"));
+    }
+
+    private static RerankService newService(String baseUrl) {
         ModelRegistryService registry = new ModelRegistryService(null, null, null, null, null, null) {
             @Override
             public ModelRoute resolveReference(String value) {
@@ -79,16 +156,7 @@ class RerankProbeAuthTest {
                 return def;
             }
         };
-
-        RerankService service = new RerankService(config, registry);
-        List<HybridRetrievalService.Hit> hits = List.of(
-                hit("a", "低相关", 0.8),
-                hit("b", "高相关", 0.5));
-        List<HybridRetrievalService.Hit> ranked = service.rankForced(hits, "问题", "p1/BAAI/bge-reranker-v2-m3");
-
-        assertEquals("b", ranked.get(0).knowledgeId());
-        assertNotNull(ranked.get(0).rerankScore());
-        assertEquals(0.9, ranked.get(0).rerankScore());
+        return new RerankService(config, registry);
     }
 
     private static HybridRetrievalService.Hit hit(String id, String title, double score) {
