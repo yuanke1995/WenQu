@@ -27,47 +27,86 @@ export function useHeadStatus ({
     run: !!(processMsg() && processMsg().loading),
     on: panelOpen()
   }))
+  // 常态留空：顶栏只留图标，执行中/失败才在图标左侧露出文字
   const headStatusText = computed(() => {
-    if (processFailCount.value) return `本轮 ${processFailCount.value} 步失败`
+    if (processFailCount.value) return `${processFailCount.value} 步失败`
     if (processMsg() && processMsg().loading) return '正在执行'
-    return '状态'
+    return ''
   })
   const headStatusTitle = computed(() => {
     if (processFailCount.value) return `本轮有 ${processFailCount.value} 步失败，点开右栏看过程`
     if (processMsg() && processMsg().loading) return '本轮正在执行，点开右栏看过程'
     return panelOpen() ? '收起状态栏' : '展开状态栏'
   })
-  // 右栏页签：openedTabs 只有「过程」默认打开，其余按需（用户点加号 / 既有入口 / 智能体事件）加入；
-  // railTab 是当前激活页签。关闭最后一个页签时整栏收起（与顶栏状态胶囊同一套开合状态）。
+  // 右栏页签：openTabs 是实例列表（{id, key}），同类型可重复打开（如多个「文件」）；
+  // 默认只开一个「过程」。railTab 是当前激活实例的类型（内容区按类型渲染），
+  // activeId 标记页签栏里哪个实例亮着。关闭最后一个页签时整栏收起。
   const railTab = ref('process')
-  const openTabs = ref(['process'])
-  const hasTab = key => openTabs.value.includes(key)
-  // 按固定顺序维护已打开页签，避免页签栏随着打开先后乱跳
-  const addTab = key => {
-    if (!RAIL_TABS.includes(key) || hasTab(key)) return
-    openTabs.value = RAIL_TABS.filter(k => k === key || hasTab(k))
+  const openTabs = ref([{ id: 1, key: 'process' }])
+  const activeId = ref(1)
+  let nextTabId = 2
+  const findTab = id => openTabs.value.find(t => t.id === id)
+  const tabsOfKey = key => openTabs.value.filter(t => t.key === key)
+  const activateInstance = tab => {
+    activeId.value = tab.id
+    railTab.value = tab.key
   }
-  // 用户主动打开：加入页签栏并切过去
-  const openTab = key => {
-    addTab(key)
-    if (hasTab(key)) railTab.value = key
+  const addInstance = (key, activate = true) => {
+    if (!RAIL_TABS.includes(key)) return null
+    const tab = { id: nextTabId++, key }
+    openTabs.value = [...openTabs.value, tab]
+    if (activate) activateInstance(tab)
+    return tab
   }
-  // 智能体事件驱动：静默加入页签栏，不切当前页签、不自动展开右栏
-  const ensureTab = key => addTab(key)
-  const activateTab = key => { if (hasTab(key)) railTab.value = key }
-  const closeTab = key => {
-    if (!hasTab(key)) return
-    const idx = openTabs.value.indexOf(key)
-    const rest = openTabs.value.filter(k => k !== key)
+  // 用户从 + 菜单点开：每次新建一个实例并切过去（同类型可重复打开）
+  const openTab = key => addInstance(key, true)
+  // 既有入口（顶栏状态 / 团队胶囊）：同类型已有实例就激活第一个，没有才新建
+  const openOrActivateTab = key => {
+    const existing = tabsOfKey(key)[0]
+    if (existing) activateInstance(existing)
+    else addInstance(key, true)
+  }
+  // 智能体事件驱动：静默加入页签栏（同类型已有实例就不重复加），不切当前页签、不自动展开右栏
+  const ensureTab = key => {
+    if (!RAIL_TABS.includes(key) || tabsOfKey(key).length) return
+    addInstance(key, false)
+  }
+  const activateTab = id => {
+    const tab = findTab(id)
+    if (tab) activateInstance(tab)
+  }
+  // 页签全关光了就收起整栏（宽屏占位列 / 窄屏 sheet 同一判定）
+  const collapseIfEmpty = () => {
+    railTab.value = ''
+    activeId.value = 0
+    if (isNarrow() ? mPanelOpen() : panelOpen()) togglePanel()
+  }
+  const closeTab = id => {
+    const tab = findTab(id)
+    if (!tab) return
+    const idx = openTabs.value.indexOf(tab)
+    const rest = openTabs.value.filter(t => t.id !== id)
     openTabs.value = rest
-    if (railTab.value !== key) return
+    if (activeId.value !== id) return
     if (rest.length) {
       // 关闭当前页签后先靠右再靠左，保持位置直觉
-      railTab.value = rest[idx] || rest[idx - 1]
+      activateInstance(rest[idx] || rest[idx - 1])
       return
     }
-    railTab.value = ''
-    if (isNarrow() ? mPanelOpen() : panelOpen()) togglePanel()
+    collapseIfEmpty()
+  }
+  // 右键菜单：只留这一个实例并切过去
+  const closeOtherTabs = id => {
+    const tab = findTab(id)
+    if (!tab) return
+    openTabs.value = [tab]
+    activateInstance(tab)
+  }
+  // 右键菜单：全关并收起整栏
+  const closeAllTabs = () => {
+    if (!openTabs.value.length) return
+    openTabs.value = []
+    collapseIfEmpty()
   }
   const fileTabCount = computed(() => (deliveryPackages.value?.length || 0)
     + (Number(sandboxCount.value) || 0) + (procs.value?.length || 0))
@@ -85,13 +124,14 @@ export function useHeadStatus ({
   const headStatusClick = () => {
     const openNow = isNarrow() ? mPanelOpen() : panelOpen()
     if (openNow) { togglePanel(); return }
-    openTab('process')
+    openOrActivateTab('process')
     togglePanel()
   }
 
   return {
     processSteps, processFailCount, headStatusClass, headStatusText, headStatusTitle,
-    railTab, openTabs, openTab, activateTab, closeTab, ensureTab,
+    railTab, openTabs, activeId, openTab, openOrActivateTab, activateTab,
+    closeTab, closeOtherTabs, closeAllTabs, ensureTab,
     fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
   }
 }

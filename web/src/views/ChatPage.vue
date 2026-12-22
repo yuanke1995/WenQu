@@ -343,7 +343,7 @@ const { goalElapsedText, goalRoundsCount, goalNextVersionLabel } = useGoalBarTex
 // 顶栏状态胶囊 + 右栏页签（见 ../chat/useHeadStatus）
 const {
   processSteps, processFailCount, headStatusClass, headStatusText, headStatusTitle,
-  railTab, openTabs, openTab, activateTab, closeTab, ensureTab,
+  railTab, openTabs, activeId, openTab, openOrActivateTab, activateTab, closeTab, closeOtherTabs, closeAllTabs, ensureTab,
   fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
 } = useHeadStatus({
   processMsg: () => processMsg.value, roundSteps,
@@ -664,7 +664,7 @@ const {
 // 目标条折叠：收起时只留身份行（原文/版本/状态），进度与动作键藏起来；
 // 视图导航与目标条折叠已抽到 useChatPageView / useGoalBarCollapse（此处依赖均已就绪）
 const { backToRootSession, openTeamPanel } = useChatPageView({
-  router, memberViewRoot, railTab, openTab, setPanelOpen
+  router, memberViewRoot, railTab, openOrActivateTab, setPanelOpen
 })
 const { toggleGoalBar } = useGoalBarCollapse({
   goalOpen, goalCancelArmed, goalEditing, sessionGoal
@@ -752,8 +752,8 @@ const {
 // 聊天页子组件共享的上下文：键清单与取数在 ./chatpage/chatCtx.js（400+ 键，摊在本文件会顶过阈值）。
 // reactive 会自动解包 ref，子组件模板里读写与写在父页时完全一致（含 v-model 那几处）。
 const chatCtx = reactive(pickChatCtx({
-  ADD_TITLES, DISCLAIMER_TEXT, EDIT_ADD_MOUNT, REF_SUB_TABS, addCmdList, addFootHint, addHi, addHistCandidates, addHistPool, addOnEdit, addOpen, addQuery, addRefList, addRootRows, addSearchHint, addSearchable, addTab, agentBadgeOf, agentList, agentPickerOpen, activateTab, applyRecompact, approvalArgsText, approvalLeftSecOf, armGoalCancel, artifactPendingOf, ask, askAnsweredCount, askCountdownText, askCustomPicked, askCustomPlaceholder, askExpired, askHi, askOptionParts, askOptionPicked, askPage, askPanelHint,
-  askQueueCount, askSubmitAll, autosizeEditing, backToRoot, backToRootSession, browserSnapshots, canSend, canSwitchNext, canSwitchPrev, cancelEdit, chatDone, chipLabelOf, chipOf, closeAddPanel, closeHistPanel, closeSearch, closeSlashPanel, closeTab, clusterHasError, clusterIconOf, clusterLiveRows, clusterLiveText, clusterOpen, clusterReading, clusterRunning, clusterTitle, commitCustomAt, compactContext, compactDividerAt, compactNotice, compactSummary, compactSummaryLoading, compactSummaryOpen, compacting, composerPlaceholder, confirmDanger, confirmEdit,
+  ADD_TITLES, DISCLAIMER_TEXT, EDIT_ADD_MOUNT, REF_SUB_TABS, addCmdList, addFootHint, addHi, addHistCandidates, addHistPool, addOnEdit, addOpen, addQuery, addRefList, addRootRows, addSearchHint, addSearchable, addTab, activeId, agentBadgeOf, agentList, agentPickerOpen, activateTab, applyRecompact, approvalArgsText, approvalLeftSecOf, armGoalCancel, artifactPendingOf, ask, askAnsweredCount, askCountdownText, askCustomPicked, askCustomPlaceholder, askExpired, askHi, askOptionParts, askOptionPicked, askPage, askPanelHint,
+  askQueueCount, askSubmitAll, autosizeEditing, backToRoot, backToRootSession, browserSnapshots, canSend, canSwitchNext, canSwitchPrev, cancelEdit, chatDone, chipLabelOf, chipOf, closeAddPanel, closeHistPanel, closeSearch, closeSlashPanel, closeOtherTabs, closeAllTabs, closeTab, clusterHasError, clusterIconOf, clusterLiveRows, clusterLiveText, clusterOpen, clusterReading, clusterRunning, clusterTitle, commitCustomAt, compactContext, compactDividerAt, compactNotice, compactSummary, compactSummaryLoading, compactSummaryOpen, compacting, composerPlaceholder, confirmDanger, confirmEdit,
   confirmGoalCancel, confirmRefRow, continuePlanConversation, copyShareLink, copyText, copyUserMessage, csumInstr, csumInstrOpen, ctxCapData, ctxCapOpen, ctxCapPos, ctxPctText, ctxRingDash, ctxRingLevel, ctxTokens, curAsk, curPlanCard, currentAgent, currentAgentId, currentAgentName, currentOverrideModel, currentSessionId, currentSessionTitle, dangerAck, dangerOpen, dangerSaving, debugDisplayVisible, debugEntryVisible, debugLoading, debugQuestion, debugResult, debugStages, debugVisible, deepThinkOn, deliveryCardOfMessage, deliveryOpen,
   deliveryPackages, deliveryTarget, disclaimerVisible, doDisableShare, doEnableShare, doSubmitFeedback, downloadDeliveryZip, dropSteer, editAddCount, editAtts, editHistRefs, editImgs, editMentions, editMessage, editSkills, editSteer, editingBusy, editingIdx, editingText, effectiveModel, effectiveModelIssue, effectiveModelLabel, effectivePermission, errorBrief, escArmed, eventsMsg, eventsOpen, eventsQuestion, eventsTitle, eventsTurn, executedCount, fanBudget, fanHasBoard, fanHead, fanRowState, fanRun,
   fanTitle, feedbackSubmitting, feedbackText, feedbackVisible, fileTabCount, filesTabEmpty, fmtMsgTime, fmtSize, fmtSourceScore, fmtTokens, fmtWindow, focusHitl, focusSpawn, freshDeliveryOf, goBindWorkspace, goManageAgents, goalBarError, goalBarMeta, goalBarTitle, goalBarVisible, goalCanCancel, goalCanEdit, goalCanPause, goalCanResume, goalCancelArmed, goalDelivery, goalEdit, goalEditBusy, goalEditSaveable, goalEditing, goalElapsedText, goalNextVersionLabel, goalOpen, goalPreempted, goalProgressPercent, goalRoundLine,

@@ -5,27 +5,38 @@
       <button v-if="store.isNarrow" class="rp-sheet-close" type="button" title="关闭" @click="set('mPanelOpen', false)">
         <close-outlined />
       </button>
-      <!-- 右栏页签栏：只有「过程」默认打开，其余页签按需加入（用户点加号 / 既有入口 / 智能体事件），
-           每个页签可单独关闭；关闭最后一个页签时整栏收起（见 useHeadStatus.closeTab）。
-           计数与失败数直接标在页签上；关闭的页签收进末尾「+」菜单 -->
+      <!-- 右栏页签栏：只有「过程」默认打开，其余按需加入（用户点加号 / 既有入口 / 智能体事件）；
+           页签是实例列表，同类型可重复打开（如多个「文件」），每个实例可单独关闭；
+           关闭最后一个页签时整栏收起（见 useHeadStatus.closeTab）。「+」菜单始终列出全部类型 -->
       <div class="rp-tabs" role="tablist" aria-label="右栏内容">
-        <div v-for="t in openTabDefs" :key="t.key" class="rp-tab-wrap" :class="{ on: store.railTab === t.key }">
-          <button type="button" class="rp-tab" role="tab"
-                  :aria-selected="store.railTab === t.key" @click="store.activateTab(t.key)">
-            <component :is="t.icon" class="rp-tab-ic" />
-            {{ t.label }}<span v-if="tabCount(t.key)" class="rp-tab-n">{{ tabCount(t.key) }}</span>
-            <span v-if="t.key === 'process' && store.processFailCount" class="rp-tab-badge">{{ store.processFailCount }}</span>
-          </button>
-          <button type="button" class="rp-tab-close" :title="'关闭' + t.label + '页签'"
-                  :aria-label="'关闭' + t.label + '页签'" @click.stop="store.closeTab(t.key)">
-            <close-outlined />
-          </button>
-        </div>
-        <a-dropdown v-if="closedTabDefs.length" v-model:visible="addOpen" :trigger="['click']" placement="bottomRight">
+        <a-dropdown v-for="t in openTabDefs" :key="t.id" :visible="ctxMenuKey === t.id"
+                    :trigger="['contextmenu']" placement="bottomLeft"
+                    @visible-change="v => onCtxVisible(t.id, v)">
+          <div class="rp-tab-wrap" :class="{ on: store.activeId === t.id }">
+            <button type="button" class="rp-tab" role="tab"
+                    :aria-selected="store.activeId === t.id" @click="store.activateTab(t.id)">
+              <component :is="t.icon" class="rp-tab-ic" />
+              {{ t.label }}<span v-if="tabCount(t.key)" class="rp-tab-n">{{ tabCount(t.key) }}</span>
+              <span v-if="t.key === 'process' && store.processFailCount" class="rp-tab-badge">{{ store.processFailCount }}</span>
+            </button>
+            <button type="button" class="rp-tab-close" :title="'关闭' + t.label + '页签'"
+                    :aria-label="'关闭' + t.label + '页签'" @click.stop="store.closeTab(t.id)">
+              <close-outlined />
+            </button>
+          </div>
+          <template #overlay>
+            <a-menu @click="e => onTabMenu(e, t.id)">
+              <a-menu-item key="close">关闭页签</a-menu-item>
+              <a-menu-item key="closeOther" :disabled="openTabDefs.length <= 1">关闭其他页签</a-menu-item>
+              <a-menu-item key="closeAll">关闭所有页签</a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
+        <a-dropdown v-model:visible="addOpen" :trigger="['click']" placement="bottomRight">
           <button type="button" class="rp-tab-add" title="打开页签" aria-label="打开页签"><plus-outlined /></button>
           <template #overlay>
             <a-menu @click="onOpenTab">
-              <a-menu-item v-for="t in closedTabDefs" :key="t.key">
+              <a-menu-item v-for="t in tabDefs" :key="t.key">
                 <component :is="t.icon" class="rp-tab-ic" />
                 <span class="rp-tab-menu-t">{{ t.label }}</span>
                 <span v-if="tabCount(t.key)" class="rp-tab-menu-n">{{ tabCount(t.key) }}</span>
@@ -257,12 +268,13 @@ const TAB_META = {
   browser: { label: '浏览', icon: GlobalOutlined },
   team: { label: '团队', icon: TeamOutlined }
 }
-// 成员会话页没有「团队」页签（团队是根会话的概念）
+// 成员会话页没有「团队」页签（团队是根会话的概念）；tabDefs 是「+」菜单里的全部可选类型
 const tabDefs = computed(() => RAIL_TABS
   .filter(key => !(key === 'team' && store.memberViewRoot))
   .map(key => ({ key, ...(TAB_META[key] || { label: key }) })))
-const openTabDefs = computed(() => tabDefs.value.filter(t => store.openTabs.includes(t.key)))
-const closedTabDefs = computed(() => tabDefs.value.filter(t => !store.openTabs.includes(t.key)))
+const openTabDefs = computed(() => store.openTabs
+  .filter(t => !(t.key === 'team' && store.memberViewRoot))
+  .map(t => ({ id: t.id, key: t.key, ...(TAB_META[t.key] || { label: t.key }) })))
 const tabCount = key => ({
   process: store.processSteps.length,
   sources: store.groupedSources.length,
@@ -273,6 +285,18 @@ const addOpen = ref(false)
 const onOpenTab = ({ key }) => {
   store.openTab(key)
   addOpen.value = false
+}
+// 页签右键菜单：一次只开一个，按页签实例 id 定位（同类型可多开）
+const ctxMenuKey = ref(0)
+const onCtxVisible = (id, visible) => {
+  if (visible) ctxMenuKey.value = id
+  else if (ctxMenuKey.value === id) ctxMenuKey.value = 0
+}
+const onTabMenu = ({ key }, tabId) => {
+  ctxMenuKey.value = 0
+  if (key === 'close') store.closeTab(tabId)
+  else if (key === 'closeOther') store.closeOtherTabs(tabId)
+  else if (key === 'closeAll') store.closeAllTabs()
 }
 </script>
 

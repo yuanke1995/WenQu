@@ -75,47 +75,74 @@ test('状态胶囊：tooltip 与开合态一致', () => {
   assert.equal(closed.p.headStatusTitle.value, '展开状态栏')
 })
 
-test('页签：默认只开「过程」，其余按需加入并按固定顺序排列', () => {
+test('页签：默认只有一个「过程」实例', () => {
   const { p } = setup()
-  assert.deepEqual(p.openTabs.value, ['process'])
-  p.openTab('files')
-  p.openTab('sources')
-  assert.deepEqual(p.openTabs.value, ['process', 'sources', 'files'])
-  assert.equal(p.railTab.value, 'sources')
-  p.activateTab('files')
-  assert.equal(p.railTab.value, 'files')
+  assert.deepEqual(p.openTabs.value, [{ id: 1, key: 'process' }])
+  assert.equal(p.activeId.value, 1)
+  assert.equal(p.railTab.value, 'process')
 })
 
-test('页签：智能体事件静默加页签，不切当前页签、不展开右栏', () => {
+test('页签：加号每次新建实例，同类型可重复打开并切过去', () => {
+  const { p } = setup()
+  p.openTab('files')
+  p.openTab('sources')
+  p.openTab('files')
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['process', 'files', 'sources', 'files'])
+  assert.equal(p.openTabs.value.length, 4)
+  assert.equal(p.railTab.value, 'files')
+  const lastId = p.openTabs.value[3].id
+  assert.equal(p.activeId.value, lastId)
+  // 激活第一个实例
+  p.activateTab(2)
+  assert.equal(p.railTab.value, 'files')
+  assert.equal(p.activeId.value, 2)
+})
+
+test('页签：智能体事件静默加页签（同类型不重复），不切当前页签、不展开右栏', () => {
   const { p, panelOpenRef, toggles } = setup({ open: false })
   p.ensureTab('browser')
   p.ensureTab('browser')
-  assert.deepEqual(p.openTabs.value, ['process', 'browser'])
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['process', 'browser'])
   assert.equal(p.railTab.value, 'process')
+  assert.equal(p.activeId.value, 1)
   assert.equal(panelOpenRef.value, false)
   assert.equal(toggles.length, 0)
 })
 
-test('页签：关闭当前页签切到相邻页签，关闭非当前页签不动当前页签', () => {
+test('页签：关闭当前页签切到相邻实例，关闭非当前页签不动当前页签', () => {
   const { p } = setup()
   p.openTab('sources')
   p.openTab('files')
   p.openTab('browser')
-  p.activateTab('files')
-  p.closeTab('sources')
+  const ids = p.openTabs.value.map(t => t.id)
+  p.activateTab(ids[2])   // files
+  p.closeTab(ids[1])      // 关闭非当前的 sources
   assert.equal(p.railTab.value, 'files')
-  p.closeTab('files')
-  assert.equal(p.railTab.value, 'browser')   // 先靠右
-  p.closeTab('browser')
+  assert.equal(p.activeId.value, ids[2])
+  p.closeTab(ids[2])      // 关闭当前 files → 先靠右 browser
+  assert.equal(p.railTab.value, 'browser')
+  p.closeTab(ids[3])
   assert.equal(p.railTab.value, 'process')   // 没有右边就靠左
-  assert.deepEqual(p.openTabs.value, ['process'])
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['process'])
+})
+
+test('状态胶囊：默认只开一个「过程」实例，重复点不重复加', () => {
+  const { p, panelOpenRef } = setup({ open: false })
+  p.headStatusClick()
+  assert.equal(panelOpenRef.value, true)
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['process'])
+  p.headStatusClick()   // 收起
+  p.headStatusClick()   // 再展开：过程实例仍在，激活它而不是再建一个
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['process'])
+  assert.equal(p.railTab.value, 'process')
 })
 
 test('页签：关闭最后一个页签时整栏收起', () => {
   const { p, panelOpenRef, toggles } = setup({ open: true })
-  p.closeTab('process')
+  p.closeTab(1)
   assert.deepEqual(p.openTabs.value, [])
   assert.equal(p.railTab.value, '')
+  assert.equal(p.activeId.value, 0)
   assert.equal(panelOpenRef.value, false)
   assert.equal(toggles.length, 1)
 })
@@ -123,7 +150,30 @@ test('页签：关闭最后一个页签时整栏收起', () => {
 test('页签：窄屏 sheet 关闭最后一个页签同样收起', () => {
   const { p, mPanelOpenRef, toggles } = setup({ narrow: true, open: false })
   mPanelOpenRef.value = true
-  p.closeTab('process')
+  p.closeTab(1)
   assert.equal(mPanelOpenRef.value, false)
+  assert.equal(toggles.length, 1)
+})
+
+test('页签：右键关闭其他页签只留目标实例并切过去', () => {
+  const { p } = setup()
+  p.openTab('files')
+  p.openTab('files')
+  const files2 = p.openTabs.value[2].id
+  p.activateTab(1)
+  p.closeOtherTabs(files2)
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['files'])
+  assert.equal(p.activeId.value, files2)
+  assert.equal(p.railTab.value, 'files')
+})
+
+test('页签：右键关闭所有页签清空并收起整栏', () => {
+  const { p, panelOpenRef, toggles } = setup({ open: true })
+  p.openTab('sources')
+  p.openTab('files')
+  p.closeAllTabs()
+  assert.deepEqual(p.openTabs.value, [])
+  assert.equal(p.railTab.value, '')
+  assert.equal(panelOpenRef.value, false)
   assert.equal(toggles.length, 1)
 })
