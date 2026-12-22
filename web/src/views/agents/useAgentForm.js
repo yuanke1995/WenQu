@@ -256,11 +256,10 @@ function createKbTagWatch({ scopeMode, form }) {
  * @param {any} deps.editingUpdatedAt 最近保存时间 ref
  * @param {any} deps.scopeMode 资料范围模式 ref
  * @param {any} deps.runMode 运行方式 ref
- * @param {any} deps.advOpen 高级设置是否展开 ref
  * @param {any} deps.iconOpen 图标下拉是否展开 ref
  */
 function createEditor(deps) {
-  const { route, router, agents, form, editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, advOpen, iconOpen } = deps
+  const { route, router, agents, form, editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, iconOpen } = deps
 
   const openCreate = () => {
     editingId.value = ''
@@ -269,7 +268,6 @@ function createEditor(deps) {
     form.value = blankAgentForm()
     scopeMode.value = 'all'
     runMode.value = 'main'
-    advOpen.value = false
     iconOpen.value = false
     editing.value = true
   }
@@ -281,7 +279,6 @@ function createEditor(deps) {
     editingUpdatedAt.value = a.updateTime || a.createTime || ''
     const sub = a.isSubagent === 1 || a.isSubagent === true
     runMode.value = sub ? 'sub' : 'main'
-    advOpen.value = false
     iconOpen.value = false
     const kbs = splitList(a.knowledgeBaseIds)
     const kf = parseFilter(a.knowledgeFilter)
@@ -305,7 +302,7 @@ function createEditor(deps) {
 
   /**
    * ?agentId=&config=1 深链：轮终回调一直送不出去的通知落点——直接打开该智能体的配置，
-   * 展开高级设置并亮出「轮终回调」那一项；停在列表上等于让人自己找卡片再找入口。
+   * 亮出「轮终回调」那一项；停在列表上等于让人自己找卡片再找入口。
    */
   const applyConfigDeepLink = () => {
     const id = typeof route.query.agentId === 'string' ? route.query.agentId : ''
@@ -314,7 +311,6 @@ function createEditor(deps) {
     const a = agents.value.find(x => x.id === id)
     if (!a) { message.warning('这位智能体不在你的列表里（可能已删除，或你没有管理权）'); return }
     openEdit(a)
-    advOpen.value = true
     locateField('agentCallback')
   }
 
@@ -514,7 +510,6 @@ export function useAgentForm({ route, router, agents, reload, refreshAgentsQuiet
   const scopeMode = ref('all')
   // 编辑视图的运行方式：main=问答助手 / sub=可被委派。它只影响「哪些配置参与」与保存时写回 isSubagent。
   const runMode = ref('main')
-  const advOpen = ref(false)
   const iconOpen = ref(false)
   const saving = ref(false)
   const disabledBusy = ref(false)
@@ -548,7 +543,7 @@ export function useAgentForm({ route, router, agents, reload, refreshAgentsQuiet
 
   const { kbTagOptions, kbTagFetchFailed } = createKbTagWatch({ scopeMode, form })
   const { openCreate, openEdit, closeEdit, applyConfigDeepLink } = createEditor({
-    route, router, agents, form, editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, advOpen, iconOpen
+    route, router, agents, form, editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, iconOpen
   })
   const { gateOpen, gateInfo, onGateConfirm, openEvalTab, save, buildSavePayload } = createSaveGate({
     form, editing, editingId, saving, scopeMode, runMode, reload, router
@@ -558,7 +553,7 @@ export function useAgentForm({ route, router, agents, reload, refreshAgentsQuiet
   })
 
   return {
-    editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, advOpen, iconOpen,
+    editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, iconOpen,
     saving, disabledBusy, form, identityLocked, runModeOptions, runModeHint, modeChip, onRunModeChange,
     canShowStar, kbTagOptions, kbTagFetchFailed,
     openCreate, openEdit, closeEdit, save, gateOpen, gateInfo, onGateConfirm, openEvalTab,

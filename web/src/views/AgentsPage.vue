@@ -74,7 +74,7 @@ const isAdmin = ref(isAdminSync())
 
 // ==================== 各域组合 ====================
 const {
-  editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, advOpen, iconOpen,
+  editing, editingId, editingPreset, editingUpdatedAt, scopeMode, runMode, iconOpen,
   saving, disabledBusy, form, identityLocked, runModeOptions, runModeHint, modeChip, onRunModeChange,
   canShowStar, kbTagOptions, kbTagFetchFailed,
   openCreate, openEdit, closeEdit, save, gateOpen, gateInfo, onGateConfirm, openEvalTab,
@@ -334,7 +334,7 @@ provide('agentPageCtx', {
   needsPick, optionsOf, setCapState, skillRefName, openSkillDoc,
   presetOptions, presetPlaceholder, presetError, presetHint, loadPermissionPresets,
   approvalOptions, memoryModeOptions, visibleSubOptions, subOptions, toWorkflow, toWfLoading,
-  advOpen, denyOptions, toolCatalogError, loadToolCatalog, maxToolStepsPh, rerankOptions,
+  denyOptions, toolCatalogError, loadToolCatalog, maxToolStepsPh, rerankOptions,
   agentDefaultsError, loadAgentDefaults,
   summaryCapsList, summaryExecution, summaryDelegation, overrideCount, recentSavedText,
   // 版本抽屉

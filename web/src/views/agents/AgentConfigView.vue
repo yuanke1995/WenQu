@@ -246,13 +246,12 @@
               </div>
             </section>
 
-            <!-- 高级设置：与能力平级的独立卡片；常用治理常显，专家选项折叠 -->
+            <!-- 高级设置：与能力平级的独立卡片；全部配置项平铺 -->
             <section class="app-card">
               <div class="ap-sec-head">
                 <h2 class="app-card-title"><setting-outlined class="ap-sec-ic" />高级设置</h2>
                 <span class="ap-hint">治理与执行策略{{ advOverriddenCount ? ` · ${advOverriddenCount} 处与系统默认不同` : ' · 全部跟随系统默认' }}</span>
               </div>
-              <div class="ap-adv-zone-h">常用治理</div>
               <div class="ap-adv-grid">
                 <div class="ap-adv-field">
                   <label class="ap-field-label">权限档位</label>
@@ -286,51 +285,41 @@
                   </div>
                   <div v-else class="ap-hint">不选则不限制可派遣的助手；选了就只派遣勾选的这几位。</div>
                 </div>
-              </div>
-              <details class="ap-adv-more" :open="advOpen" @toggle="advOpen = $event.target.open">
-                <summary class="ap-adv-more-h">
-                  专家选项 <span class="ap-adv-count">4 项</span>
-                  <down-outlined class="ap-adv-caret" />
-                </summary>
-                <div class="ap-adv-more-body">
-                  <div class="ap-adv-grid">
-                    <div class="ap-adv-field ap-adv-full">
-                      <label class="ap-field-label">工具黑名单</label>
-                      <a-select v-model:value="form.toolDeny" mode="tags" :options="denyOptions" allow-clear
-                                size="small" style="width:100%" :max-tag-count="6"
-                                placeholder="不禁用任何工具（可下拉选，或直接输入外部工具名）" />
-                      <div v-if="toolCatalogError" class="ap-pick-empty">工具名册加载失败 —— <button type="button" class="app-btn ghost small" @click="loadToolCatalog">重试</button></div>
-                      <div v-else class="ap-hint">只写要禁用的工具名，其余照旧。</div>
-                    </div>
-                    <div class="ap-adv-field">
-                      <label class="ap-field-label">单轮工具步数</label>
-                      <a-input-number v-model:value="form.maxToolSteps" :min="0" :max="1000" :step="1" size="small"
-                                      style="width:100%" :placeholder="maxToolStepsPh" />
-                      <div class="ap-hint">留空跟随默认，0 = 不限</div>
-                    </div>
-                    <div class="ap-adv-field">
-                      <label class="ap-field-label">检索重排</label>
-                      <a-select v-model:value="form.qpRerank" :options="rerankOptions" size="small" style="width:100%" />
-                      <div class="ap-hint">重排由知识库绑定的重排模型决定（选了才重排）；低延迟可在此强制关</div>
-                    </div>
-                    <div class="ap-adv-field ap-adv-full" data-fix="agentCallback">
-                      <label class="ap-field-label">轮终回调</label>
-                      <template v-if="form.isBuiltin !== 1">
-                        <a-input v-model:value="form.callbackUrl" size="small" allow-clear autocomplete="off"
-                                 placeholder="https://宿主系统.example.com/wenqu/callback（每轮结束 POST 结果）" />
-                        <a-input-password v-model:value="form.callbackSecret" size="small" class="ap-cb-secret" autocomplete="new-password"
-                                          :placeholder="form.callbackSecretSet ? '已配置（重新填写可更换，留空沿用）' : '签名密钥（可选，留空则不带签名头）'" />
-                        <div class="ap-hint">每轮结束 POST 签名结果；失败自动重试，内网地址会被拒绝</div>
-                      </template>
-                      <div v-else class="ap-hint" style="margin-top:4px">内置问渠不提供轮终回调。</div>
-                    </div>
-                    <div v-if="agentDefaultsError" class="ap-pick-empty ap-adv-full">
-                      系统默认值加载失败 —— 上面的「跟随系统」没点名当前值 ——
-                      <button type="button" class="app-btn ghost small" @click="loadAgentDefaults">重试</button>
-                    </div>
-                  </div>
+                <div class="ap-adv-field ap-adv-full">
+                  <label class="ap-field-label">工具黑名单</label>
+                  <a-select v-model:value="form.toolDeny" mode="tags" :options="denyOptions" allow-clear
+                            size="small" style="width:100%" :max-tag-count="6"
+                            placeholder="不禁用任何工具（可下拉选，或直接输入外部工具名）" />
+                  <div v-if="toolCatalogError" class="ap-pick-empty">工具名册加载失败 —— <button type="button" class="app-btn ghost small" @click="loadToolCatalog">重试</button></div>
+                  <div v-else class="ap-hint">只写要禁用的工具名，其余照旧。</div>
                 </div>
-              </details>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">单轮工具步数</label>
+                  <a-input-number v-model:value="form.maxToolSteps" :min="0" :max="1000" :step="1" size="small"
+                                  style="width:100%" :placeholder="maxToolStepsPh" />
+                  <div class="ap-hint">留空跟随默认，0 = 不限</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">检索重排</label>
+                  <a-select v-model:value="form.qpRerank" :options="rerankOptions" size="small" style="width:100%" />
+                  <div class="ap-hint">重排由知识库绑定的重排模型决定（选了才重排）；低延迟可在此强制关</div>
+                </div>
+                <div class="ap-adv-field ap-adv-full" data-fix="agentCallback">
+                  <label class="ap-field-label">轮终回调</label>
+                  <template v-if="form.isBuiltin !== 1">
+                    <a-input v-model:value="form.callbackUrl" size="small" allow-clear autocomplete="off"
+                             placeholder="https://宿主系统.example.com/wenqu/callback（每轮结束 POST 结果）" />
+                    <a-input-password v-model:value="form.callbackSecret" size="small" class="ap-cb-secret" autocomplete="new-password"
+                                      :placeholder="form.callbackSecretSet ? '已配置（重新填写可更换，留空沿用）' : '签名密钥（可选，留空则不带签名头）'" />
+                    <div class="ap-hint">每轮结束 POST 签名结果；失败自动重试，内网地址会被拒绝</div>
+                  </template>
+                  <div v-else class="ap-hint" style="margin-top:4px">内置问渠不提供轮终回调。</div>
+                </div>
+                <div v-if="agentDefaultsError" class="ap-pick-empty ap-adv-full">
+                  系统默认值加载失败 —— 上面的「跟随系统」没点名当前值 ——
+                  <button type="button" class="app-btn ghost small" @click="loadAgentDefaults">重试</button>
+                </div>
+              </div>
             </section>
           </a-form>
 
@@ -370,7 +359,7 @@ import { inject } from 'vue'
 import {
   ArrowLeftOutlined, ApartmentOutlined, IdcardOutlined, DatabaseOutlined, ControlOutlined,
   StarOutlined, ExperimentOutlined, HistoryOutlined, AimOutlined, SettingOutlined, EditOutlined,
-  DownOutlined, LockOutlined, PartitionOutlined
+  LockOutlined, PartitionOutlined
 } from '@ant-design/icons-vue'
 import { MdEditor, MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
@@ -389,7 +378,7 @@ const {
   needsPick, optionsOf, setCapState, skillRefName, openSkillDoc,
   presetOptions, presetPlaceholder, presetError, presetHint, loadPermissionPresets,
   approvalOptions, memoryModeOptions, visibleSubOptions, subOptions, toWorkflow, toWfLoading,
-  advOpen, denyOptions, toolCatalogError, loadToolCatalog, maxToolStepsPh, rerankOptions,
+  denyOptions, toolCatalogError, loadToolCatalog, maxToolStepsPh, rerankOptions,
   agentDefaultsError, loadAgentDefaults,
   summaryCapsList, summaryExecution, summaryDelegation, overrideCount, recentSavedText
 } = ctx

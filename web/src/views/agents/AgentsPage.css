@@ -292,23 +292,11 @@
 .ap-pick-docs { margin-top: 5px; font-size: 11px; color: var(--app-text3); }
 .ap-pick-docs .app-link-btn { font-size: 11px; margin-right: 6px; }
 
-/* 高级设置：独立卡片；常用治理常显，专家选项折叠（原生 details，caret 随 open 旋转） */
-.ap-adv-zone-h { font-size: 11px; font-weight: 600; color: var(--app-text3); letter-spacing: .05em; margin: 0 0 8px; }
+/* 高级设置：独立卡片；全部配置项平铺在一个两列网格里 */
 .ap-adv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 12px; }
 .ap-adv-field { min-width: 0; }
 .ap-adv-full { grid-column: 1 / -1; }
 .ap-adv-field .ap-hint { margin-top: 3px; }
-.ap-adv-more { margin-top: 12px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2); }
-.ap-adv-more-h { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; font-size: 12px; font-weight: 500; color: var(--app-text2); list-style: none; user-select: none; }
-.ap-adv-more-h::-webkit-details-marker { display: none; }
-.ap-adv-more-h:hover { color: var(--app-text); }
-.ap-adv-count {
-  font-size: 10px; line-height: 1; color: var(--app-text2); background: var(--app-panel);
-  border: 1px solid var(--app-border); border-radius: 999px; padding: 3px 7px; flex: none;
-}
-.ap-adv-caret { margin-left: auto; flex: none; color: var(--app-text3); transition: transform .15s; }
-.ap-adv-more[open] .ap-adv-caret { transform: rotate(180deg); }
-.ap-adv-more-body { padding: 2px 12px 12px; }
 
 /* 右栏：生效摘要 + 说明（宽屏吸附在顶部） */
 .ap-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
