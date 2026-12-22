@@ -2,7 +2,7 @@
       <!-- 团队成员会话：宽屏并入标题栏；窄屏此细条提示 -->
       <div v-if="store.memberViewRoot && store.isNarrow" style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid #e6e9ed;background:#f5f3ff;flex:none;">
         <button style="border:1px solid #ddd6fe;background:#fff;color:#7c3aed;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;" @click="store.backToRootSession">← 返回主会话</button>
-        <span style="font-size:11px;font-weight:650;color:#7c3aed;background:#fff;border:1px solid #ddd6fe;border-radius:5px;padding:1px 7px;">团队成员会话</span>
+        <span class="member-origin-tag">团队成员会话</span>
         <span v-if="store.memberViewName" style="font-size:12px;color:#5f6570;">{{ store.memberViewName }}</span>
       </div>
       <!-- PC 标题栏：窄屏隐藏（与移动顶栏形成双顶栏，图里很明显），
@@ -10,7 +10,7 @@
       <div v-if="!store.isNarrow" class="chat-head">
         <template v-if="store.memberViewRoot">
           <button style="border:1px solid #ddd6fe;background:#fff;color:#7c3aed;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;flex:none;" @click="store.backToRootSession">← 返回主会话</button>
-          <span style="font-size:11px;font-weight:650;color:#7c3aed;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:5px;padding:1px 7px;flex:none;">团队成员会话</span>
+          <span class="member-origin-tag">团队成员会话</span>
         </template>
         <span class="chat-title">{{ store.memberViewRoot ? (store.memberViewName || '成员会话') : store.currentSessionTitle }}</span>
         <span v-if="store.memberViewRoot && store.memberLiveStatus === 'live'" class="member-live-tag" title="正在直播这一轮：正文与工具步骤实时更新">
@@ -37,8 +37,6 @@
                「开着团队且本轮没人在跑」时只剩团队 · N：派遣结果已经收进名册，再挂一颗只会让人问「这是不是同一件事」。
                两边的显隐都由各自组件内部按数据判定（TeamPill 读团队开关，SubagentPill 读 runs），这里只传消息。 -->
           <TeamPill v-if="!store.memberViewRoot" :session-id="store.currentSessionId || ''" :msg="store.processMsg" @open="store.openTeamPanel" />
-          <button v-if="store.memberViewRoot" type="button" title="停止该成员当前轮" style="height:26px;padding:0 10px;border:1px solid #f3c9c9;background:#fff2f0;color:#cf1322;border-radius:7px;font-size:12px;cursor:pointer;margin-right:4px;"
-                  @click="store.stopNow">停止</button>
           <button class="app-icon-btn" title="在本会话中查找（Ctrl/⌘ + F）" @click="store.openSearch">
             <search-outlined />
           </button>

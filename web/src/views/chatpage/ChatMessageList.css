@@ -245,16 +245,19 @@
 .msg-disclaimer:hover { color: var(--app-text2); }
 .msg-disclaimer :deep(svg) { width: 11px; height: 11px; }
 .ver-switch {
-  display: inline-flex; align-items: center; gap: 1px; margin-right: 10px;
-  font-size: 12px; color: var(--app-text3); user-select: none;
+  display: inline-flex; align-items: center; height: 27px; margin-right: 6px;
+  font-size: 11.5px; color: var(--app-text2); user-select: none;
 }
 .ver-btn {
-  border: none; background: transparent; cursor: pointer; color: var(--app-text2);
-  font-size: 15px; line-height: 1; padding: 0 5px; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 27px; padding: 0; border: none; border-radius: 7px;
+  background: transparent; color: var(--app-text2); cursor: pointer;
+  transition: background .12s, color .12s;
 }
-.ver-btn:hover:not(:disabled) { background: var(--app-panel-2); color: var(--app-accent); }
-.ver-btn:disabled { opacity: .45; cursor: not-allowed; }
-.ver-idx { font-variant-numeric: tabular-nums; }
+.ver-btn:hover:not(:disabled) { background: var(--app-panel-2); color: var(--app-text); }
+.ver-btn:disabled { opacity: .35; cursor: default; }
+.ver-btn :deep(svg) { width: 11px; height: 11px; }
+.ver-idx { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
 .msg-stopped {
   display: flex; align-items: center; gap: 4px; justify-content: flex-end;
   margin-top: 2px; font-size: 11px; color: var(--app-text3); user-select: none;

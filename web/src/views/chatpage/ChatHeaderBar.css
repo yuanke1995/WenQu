@@ -67,6 +67,12 @@
 .sf-label { font-size: 12px; font-weight: 500; color: var(--app-text); margin-bottom: 5px; }
 .sf-sub { margin-left: 8px; font-weight: 400; color: var(--app-text3); font-size: 11px; }
 .sf-content { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.6; }
+/* 来源标签：中性淡底，不抢返回按钮与成员名的视线；深色主题由 token 自动跟随 */
+.member-origin-tag {
+  display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 6px;
+  border-radius: 4px; background: var(--app-bg-layer-3); color: var(--app-text2);
+  font-size: 11px; font-weight: 500; line-height: 1;
+}
 .member-live-tag { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11px;
   font-weight: 600; color: var(--app-accent, #4f6ef7); background: rgba(79,110,247,.08);
   border: 1px solid rgba(79,110,247,.22); border-radius: 999px; padding: 1px 8px; line-height: 17px; }

@@ -490,9 +490,9 @@
                        刷新后/编辑重发用持久分支（variantCount）走后端切换，旧版本按保留期留存 -->
                   <div v-if="(m.versions && m.versions.length > 1) || m.variantCount > 1" class="ver-switch"
                        title="这一回答有多个版本，可来回切换（旧版本按保留期清理）">
-                    <button class="ver-btn" :disabled="!store.canSwitchPrev(m)" @click="store.switchBranch(i, -1)">‹</button>
+                    <button class="ver-btn" type="button" aria-label="上一版本" :disabled="!store.canSwitchPrev(m)" @click="store.switchBranch(i, -1)"><left-outlined /></button>
                     <span class="ver-idx">{{ store.verLabel(m) }}</span>
-                    <button class="ver-btn" :disabled="!store.canSwitchNext(m)" @click="store.switchBranch(i, 1)">›</button>
+                    <button class="ver-btn" type="button" aria-label="下一版本" :disabled="!store.canSwitchNext(m)" @click="store.switchBranch(i, 1)"><right-outlined /></button>
                   </div>
           </template>
           <template #actions-more="{ m, i }">
@@ -562,9 +562,9 @@
                 <!-- 编辑重发的分支切换器：这一问有多个版本（历史编辑留下的旧分支）可来回切 -->
                 <div v-if="m.variantCount > 1" class="ver-switch"
                      title="这个问题编辑过多个版本，可来回切换（旧版本按保留期清理）">
-                  <button class="ver-btn" :disabled="(m.variantIndex || 1) <= 1 || store.variantSwitching" @click="store.switchBranch(i, -1)">‹</button>
+                  <button class="ver-btn" type="button" aria-label="上一版本" :disabled="(m.variantIndex || 1) <= 1 || store.variantSwitching" @click="store.switchBranch(i, -1)"><left-outlined /></button>
                   <span class="ver-idx">{{ m.variantIndex || 1 }}/{{ m.variantCount }}</span>
-                  <button class="ver-btn" :disabled="(m.variantIndex || 1) >= m.variantCount || store.variantSwitching" @click="store.switchBranch(i, 1)">›</button>
+                  <button class="ver-btn" type="button" aria-label="下一版本" :disabled="(m.variantIndex || 1) >= m.variantCount || store.variantSwitching" @click="store.switchBranch(i, 1)"><right-outlined /></button>
                 </div>
                 <a-tooltip title="复制问题" placement="top">
                   <copy-outlined class="app-icon-btn" @click="store.copyUserMessage(m)" />
@@ -713,7 +713,7 @@ import SubAgentChatCard from '../../components/SubAgentChatCard.vue'
 import ToolSpillButton from '../../components/ToolSpillButton.vue'
 import TurnChangesCard from '../../components/TurnChangesCard.vue'
 import WelcomeCopy from '../../components/WelcomeCopy.vue'
-import { ArrowRightOutlined, BugOutlined, BulbOutlined, CaretRightOutlined, CheckOutlined, ClockCircleOutlined, CloseCircleOutlined, CompressOutlined, CopyOutlined, DatabaseOutlined, DeleteOutlined, DislikeOutlined, DownOutlined, DownloadOutlined, EditOutlined, ExclamationCircleOutlined, FileTextOutlined, HistoryOutlined, InfoCircleOutlined, LoadingOutlined, MoreOutlined, PauseCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, RobotOutlined, ScheduleOutlined, SwapOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
+import { ArrowRightOutlined, BugOutlined, BulbOutlined, CaretRightOutlined, CheckOutlined, ClockCircleOutlined, CloseCircleOutlined, CompressOutlined, CopyOutlined, DatabaseOutlined, DeleteOutlined, DislikeOutlined, DownOutlined, DownloadOutlined, EditOutlined, ExclamationCircleOutlined, FileTextOutlined, HistoryOutlined, InfoCircleOutlined, LeftOutlined, LoadingOutlined, MoreOutlined, PauseCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, RightOutlined, RobotOutlined, ScheduleOutlined, SwapOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import { inject } from 'vue'
 import { vFollowBottom, vEdgeFade } from '../../chat/followBottom'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）。

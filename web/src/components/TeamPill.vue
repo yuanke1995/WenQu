@@ -90,12 +90,13 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.tp-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:650;line-height:1;transition:background .15s,border-color .15s,color .15s;cursor:pointer}
-.tp-pill.on{border:1px solid #ddd6fe;background:#f5f3ff;color:#7c3aed}
-.tp-pill.on:hover{background:#ede9fe}
-.tp-dot{width:6px;height:6px;border-radius:50%;flex:none;background:#c8ced6}
-.tp-pill.on .tp-dot{background:#3b8f4e}
-.tp-dot.run{background:#3b8f4e;box-shadow:0 0 0 3px rgba(59,143,78,.16)}
-.tp-ico{width:13px;height:13px;flex:none}
+/* 顶栏安静入口：与查找/分享/状态同属无框图标语言，常态纯灰、悬停才显弱底；
+   有成员在跑时才用绿点报状态，不再挂紫色药丸底 */
+.tp-pill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 5px;border:none;border-radius:6px;background:transparent;color:var(--app-text3);font-size:12px;font-weight:500;line-height:1;transition:background .15s,color .15s;cursor:pointer}
+.tp-pill:hover{background:var(--app-accent-weak);color:var(--app-accent)}
+.tp-dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--app-text3);opacity:.55}
+.tp-pill.on .tp-dot{background:var(--app-ok)}
+.tp-dot.run{opacity:1;box-shadow:0 0 0 3px rgba(59,143,78,.16)}
+.tp-ico{width:14px;height:14px;flex:none}
 .tp-txt{white-space:nowrap}
 </style>
