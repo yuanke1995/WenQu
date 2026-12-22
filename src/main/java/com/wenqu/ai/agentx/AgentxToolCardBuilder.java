@@ -47,13 +47,15 @@ public class AgentxToolCardBuilder {
         return sb.append("}").toString();
     }
 
-    /** 头段：name + 展示名 + 提示 + 状态 + 耗时。 */
+    /** 头段：name + 展示名 + 提示 + 工具族 + 状态 + 耗时。 */
     private StringBuilder head(String uid, String name, String status, long elapsedMs) {
         StringBuilder sb = new StringBuilder("{\"name\":\"").append(esc(name)).append("\"");
         String label = displayNames.label(uid, name);
         if (label != null){ sb.append(",\"label\":\"").append(esc(label)).append("\""); }
         String hint = displayNames.hint(uid, name);
         if (hint != null){ sb.append(",\"hint\":\"").append(esc(hint)).append("\""); }
+        String family = displayNames.family(name);
+        if (family != null){ sb.append(",\"family\":\"").append(esc(family)).append("\""); }
         return sb.append(",\"status\":\"").append(status).append("\",\"elapsedMs\":").append(elapsedMs);
     }
 

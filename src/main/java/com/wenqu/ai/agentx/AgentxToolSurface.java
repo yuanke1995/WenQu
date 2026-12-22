@@ -86,6 +86,15 @@ final class AgentxToolSurface {
         return GROUPED_NAME_ALIASES.getOrDefault(descriptorName, descriptorName);
     }
 
+    /** 与 {@link #registeredName} 反向：框架 Toolkit 里的真实注册名 → 注册中心登记的描述符名。 */
+    static String descriptorNameOf(String frameworkName) {
+        if (frameworkName == null){ return null; }
+        for (Map.Entry<String, String> e : GROUPED_NAME_ALIASES.entrySet()) {
+            if (e.getValue().equals(frameworkName)){ return e.getKey(); }
+        }
+        return frameworkName;
+    }
+
     /**
      * 给那批框架沙盒工具补建「一把一组」的 EXTERNAL 组（幂等，可在每轮调）。
      *

@@ -63,15 +63,14 @@ export const clusterProcCount = cl => (cl?.segs || []).filter(s => s && (s.kind 
 // ---- 簇头标题（DSH 的 processTitle 文案法则，问渠词表）----
 /* 折叠簇头不再报「已执行 N 个操作」：数字要展开数一遍才有感，而罗列**做过什么**一眼就读完
  * （「已检索知识库并调用工具」「已完成分析，已检索知识库等」）。簇内的事归四类：
- * 检索（kb/检索词类工具）、联网（webSearch 一类出网搜索）、调用工具（其余工具）、分析（思考与过程独白）。 */
+ * 检索（知识库族）、联网（联网搜索族）、调用工具（其余族与无族工具）、分析（思考与过程独白）。 */
 export const CLUSTER_KIND_DONE = { search: '已检索知识库', web: '已联网搜索', tools: '已调用工具', thinking: '已完成分析' }
 export const CLUSTER_KIND_LIVE = { search: '正在检索知识库', web: '正在联网搜索', tools: '正在调用工具', thinking: '正在分析' }
-export const clusterKindOfTool = t => {
-  const s = String((t && (t.name || t.label)) || '')
-  // 联网工具的内部名是 webSearch / webFetch：不先认出来会落进下面的 search 分支，簇头误报成「检索知识库」
-  if (/web_?search|web_?fetch|联网|上网搜索|抓取网页|网页正文/i.test(s)) return 'web'
-  return /search|kb|检索|知识库|知识/i.test(s) ? 'search' : 'tools'
-}
+/** 簇头类别由后端随工具卡下发的工具族（ToolFamily.code）投影而来，不在前端按工具名猜——
+ *  名字不可靠：session_search（检索历史会话）、memory_search（检索长期记忆）、grep_files（检索内容）
+ *  都带 search/检索 却与知识库无关。无族（框架原生工具、MCP 动态工具）归「调用工具」，不冒领。 */
+export const CLUSTER_KIND_BY_FAMILY = { knowledge: 'search', websearch: 'web' }
+export const clusterKindOfTool = t => CLUSTER_KIND_BY_FAMILY[(t && t.family) || ''] || 'tools'
 /** 簇内按发生顺序去重的类别表：罗列与簇头图标都按这个顺序取。 */
 export const clusterKinds = cl => {
   const seen = []

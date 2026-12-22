@@ -1,11 +1,12 @@
 package com.wenqu.ai.agentx;
 
 import java.util.Map;
+import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.service.mcp.McpToolLabelService;
 
 /**
- * 工具卡的展示名与悬停说明的解析入口（框架引擎这一侧）。
+ * 工具卡随帧下发属性（展示名、悬停说明、工具族）的解析入口（框架引擎这一侧）。
  *
  * <p><b>为什么要有它</b>：同一张工具卡要显示中文名，而工具来源不同：
  * 手写侧的工具全部由 {@link ToolRegistry} 声明，框架引擎除了那批问渠工具，还挂着框架自己
@@ -64,7 +65,19 @@ final class ToolDisplayNames {
     }
 
     /**
-     * 展示字段写入（{@code label} / {@code hint}），取不到的字段<b>不写</b>。
+     * 工具族（{@link ToolFamily#code()}）：工具类别的事实来源，随工具卡下发，前端按它归类（簇头/图标）。
+     * <p>注册中心查不到（框架原生工具、MCP 动态工具）返回 {@code null} —— 不猜、不造。
+     * 框架侧知识库工具对模型叫 {@code search_knowledge}，先经别名回注册名 {@code searchKnowledge} 再查。
+     */
+    String family(String toolName) {
+        if (toolName == null || toolName.isBlank() || registry == null){ return null; }
+        ToolFamily family = registry.familyOf(toolName);
+        if (family == null){ family = registry.familyOf(AgentxToolSurface.descriptorNameOf(toolName)); }
+        return family == null ? null : family.code();
+    }
+
+    /**
+     * 展示字段写入（{@code label} / {@code hint} / {@code family}），取不到的字段<b>不写</b>。
      *
      * <p>与 {@code ToolRegistry#putDisplayFields} 同名同语义。刻意收在这里而不是让各调用处
      * 各写一遍 {@code if (label != null) put(...)}：手抄的失败方式正是「同一张卡刷新前后换了个名字」。
@@ -78,5 +91,7 @@ final class ToolDisplayNames {
         if (label != null){ payload.put("label", label); }
         String hint = hint(uid, toolName);
         if (hint != null){ payload.put("hint", hint); }
+        String family = family(toolName);
+        if (family != null){ payload.put("family", family); }
     }
 }
