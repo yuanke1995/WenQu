@@ -347,6 +347,22 @@ const summary = computed(() => {
   return parts.join(' · ') || '暂无成员'
 })
 
+// 成员头像需要子智能体的 icon：/agent/list（管理端，含全部+icon）；失败回退可咨询列表
+async function loadExtraAgentsIfNeeded() {
+  if (extraAgents.value.length) return
+  try {
+    const r = await api.listAgents()
+    const arr = Array.isArray(r && r.data) ? r.data : (Array.isArray(r) ? r : [])
+    if (arr.length) extraAgents.value = arr
+  } catch (e) {
+    try {
+      const r2 = await api.listConsultableAgents()
+      const arr2 = Array.isArray(r2 && r2.data) ? r2.data : (Array.isArray(r2) ? r2 : [])
+      if (arr2.length) extraAgents.value = arr2
+    } catch (e2) { /* 无权限则回退机器人图标 */ }
+  }
+}
+
 async function load() {
   if (!props.sessionId) return
   loading.value = true
@@ -367,20 +383,7 @@ async function load() {
     const msgs = await api.getTeamMessages(props.sessionId)
     messages.value = Array.isArray(msgs) ? msgs : []
   } catch (e) { /* 忽略 */ }
-  // 成员头像需要子智能体的 icon：/agent/list（管理端，含全部+icon）；失败回退可咨询列表
-  if (!extraAgents.value.length) {
-    try {
-      const r = await api.listAgents()
-      const arr = Array.isArray(r && r.data) ? r.data : (Array.isArray(r) ? r : [])
-      if (arr.length) extraAgents.value = arr
-    } catch (e) {
-      try {
-        const r2 = await api.listConsultableAgents()
-        const arr2 = Array.isArray(r2 && r2.data) ? r2.data : (Array.isArray(r2) ? r2 : [])
-        if (arr2.length) extraAgents.value = arr2
-      } catch (e2) { /* 无权限则回退机器人图标 */ }
-    }
-  }
+  await loadExtraAgentsIfNeeded()
   await buildFeed()
 }
 

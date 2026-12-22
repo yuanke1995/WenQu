@@ -18,6 +18,41 @@ const imageUrlToDataUrl = async url => {
   })
 }
 
+const probeEditAttsWith = async ({ editAtts, splitAtts, notify }) => {
+  const at = editAtts.value
+  const withId = at.filter(f => f.fileId && !f.probed)
+  if (!withId.length) return
+  let split
+  try {
+    split = await splitAtts(withId.map(f => ({ name: f.name, mime: f.mime, size: f.size, fileId: f.fileId })))
+  } catch (e) {
+    notify.warning(`附件状态没查到（${e.message || '请求失败'}），重发时若文件已过期会明确报错`)
+    return
+  }
+  if (editAtts.value !== at) return
+  const deadIds = new Set(split.dead.map(d => d.fileId))
+  at.forEach(f => {
+    if (!f.fileId) return
+    f.probed = true
+    if (deadIds.has(f.fileId)) f.expired = true
+  })
+}
+
+const hydrateEditImgs = ({ seedImgs, mi, editImgs, editingIdx, toDataUrl, resolveImg }) => {
+  seedImgs.forEach((it, i) => {
+    if (String(it.dataUrl || '').startsWith('data:')) return
+    const before = it.dataUrl
+    toDataUrl(resolveImg(it.dataUrl))
+      .then(d => {
+        // 写回响应式行（ref 里的元素是代理，不能拿播种时的原对象比较身份），
+        // 且只在仍是同一张卡、同一位置仍是当初那个 URL 时回填。
+        const row = editImgs.value[i]
+        if (editingIdx.value === mi && row && row.dataUrl === before) row.dataUrl = d
+      })
+      .catch(() => {})
+  })
+}
+
 export const useEditResend = ctx => {
   const notify = ctx.notify
   const isPastedText = ctx.isPastedText
@@ -47,25 +82,7 @@ export const useEditResend = ctx => {
   }
 
   /** 带凭据的附件问一次服务端还在不在；期间切了消息就作废这份结果。查不到时不改界面。 */
-  const probeEditAtts = async () => {
-    const at = editAtts.value
-    const withId = at.filter(f => f.fileId && !f.probed)
-    if (!withId.length) return
-    let split
-    try {
-      split = await ctx.splitAtts(withId.map(f => ({ name: f.name, mime: f.mime, size: f.size, fileId: f.fileId })))
-    } catch (e) {
-      notify.warning(`附件状态没查到（${e.message || '请求失败'}），重发时若文件已过期会明确报错`)
-      return
-    }
-    if (editAtts.value !== at) return
-    const deadIds = new Set(split.dead.map(d => d.fileId))
-    at.forEach(f => {
-      if (!f.fileId) return
-      f.probed = true
-      if (deadIds.has(f.fileId)) f.expired = true
-    })
-  }
+  const probeEditAtts = () => probeEditAttsWith({ editAtts, splitAtts: ctx.splitAtts, notify })
 
   const editMessage = mi => {
     if (ctx.loading() || editingBusy.value) return
@@ -84,18 +101,7 @@ export const useEditResend = ctx => {
     // 历史回放的图片只有签名 URL，抓回字节才能随重发带走；抓不回来就保留 URL 供灯箱查看。
     const seedImgs = seed.imgs
     editImgs.value = seedImgs
-    seedImgs.forEach((it, i) => {
-      if (String(it.dataUrl || '').startsWith('data:')) return
-      const before = it.dataUrl
-      toDataUrl(ctx.resolveImg(it.dataUrl))
-        .then(d => {
-          // 写回响应式行（ref 里的元素是代理，不能拿播种时的原对象比较身份），
-          // 且只在仍是同一张卡、同一位置仍是当初那个 URL 时回填。
-          const row = editImgs.value[i]
-          if (editingIdx.value === mi && row && row.dataUrl === before) row.dataUrl = d
-        })
-        .catch(() => {})
-    })
+    hydrateEditImgs({ seedImgs, mi, editImgs, editingIdx, toDataUrl, resolveImg: ctx.resolveImg })
     nextTick(() => { autosizeEditing(); editingRef.value?.focus() })
   }
 

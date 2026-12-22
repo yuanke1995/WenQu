@@ -11,6 +11,81 @@ export const steerNeedsNextRound = s =>
   !!(s && (s.skills?.length
         || s.mentions?.length || s.historyRefs?.length || s.planMode))
 
+/** 服务端一行 → 界面一条。PENDING=排队中，STEERED=已送出等这一轮听到。
+ *  附件按元信息（name/mime/size/fileId）还原成与本地草稿同一形状：取回重发、随行材料计数都认它。 */
+const fromServerRow = (row, sidNow) => {
+  const attsMeta = (row.attachments || []).map(a => ({
+    name: a.name, mime: a.mime || '', size: Number(a.size) || 0, fileId: a.fileId
+  })).filter(a => a.fileId)
+  return reactive({
+    id: row.id, text: String(row.text || ''), images: row.images || [],
+    atts: attsMeta, attsMeta,
+    server: true, local: false, sid: sidNow,
+    queued: row.status === 'PENDING',
+    awaiting: row.status === 'STEERED',
+    sending: false, deferred: false, attempts: Number(row.attempts) || 0,
+    lastError: row.lastError || '', at: Number(row.createdAt) || Date.now()
+  })
+}
+
+const restoreFromServer = async (sidNow, steerQueue, currentSid, listApi) => {
+  try {
+    const r = await listApi(sidNow)
+    if (sidNow !== currentSid()) return   // 期间切走了：这份属于旧会话，不往新会话上盖
+    const rows = (r && r.data) || []
+    const localKept = steerQueue.value.filter(i => i.local && i.sid === sidNow)
+    steerQueue.value = [...rows.map(row => fromServerRow(row, sidNow)), ...localKept]
+  } catch (e) {
+    // 恢复失败不清空当前队列：宁可少恢复，也不能把用户眼前的话抹掉
+  }
+}
+
+const syncEnqueueItem = async (item, enqueueApi) => {
+  if (!enqueueApi || !item || !item.local) return
+  try {
+    const r = await enqueueApi(item.sid, item.text, item.images || [], item.atts || [])
+    const d = r && r.data
+    if (d && d.id) {
+      item.id = d.id
+      item.local = false
+      item.server = true
+      item.queued = d.status === 'PENDING'
+    }
+  } catch (e) {
+    item.lastError = e?.message || '入队失败'
+  }
+}
+
+const deliverServerPlanAdjust = async (item, steerItemApi) => {
+  item.sending = true
+  try {
+    const r = await steerItemApi(item.sid, item.id)
+    const d = r && r.data
+    item.sending = false
+    if (!d || !d.accepted) { item.queued = true; return false }
+    item.queued = false
+    item.awaiting = true
+    return true
+  } catch (e) {
+    item.sending = false
+    item.lastError = e?.message || '送达失败'
+    return false
+  }
+}
+
+const deliverPlanAdjustItem = async (item, steerItemApi, steer) => {
+  if (!item || !item.planAdjust || item.sending) return false
+  if (item.server && item.id && steerItemApi) {
+    return deliverServerPlanAdjust(item, steerItemApi)
+  }
+  const id = await steer(item.text, item.sid)
+  if (!id) { item.queued = true; return false }
+  item.queued = false
+  item.awaiting = true
+  item.messageId = id
+  return true
+}
+
 /**
  * @param enqueueApi  入队（服务端落库）
  * @param listApi     队列投影（刷新/换会话恢复）
@@ -24,23 +99,6 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
   /** 后端交回的「已经说过、模型却没收到」那几条：排在本地队列前面，本轮一空出来就补发 */
   const steerResend = ref([])
 
-  /** 服务端一行 → 界面一条。PENDING=排队中，STEERED=已送出等这一轮听到。
-   *  附件按元信息（name/mime/size/fileId）还原成与本地草稿同一形状：取回重发、随行材料计数都认它。 */
-  const fromServer = (row, sidNow) => {
-    const attsMeta = (row.attachments || []).map(a => ({
-      name: a.name, mime: a.mime || '', size: Number(a.size) || 0, fileId: a.fileId
-    })).filter(a => a.fileId)
-    return reactive({
-      id: row.id, text: String(row.text || ''), images: row.images || [],
-      atts: attsMeta, attsMeta,
-      server: true, local: false, sid: sidNow,
-      queued: row.status === 'PENDING',
-      awaiting: row.status === 'STEERED',
-      sending: false, deferred: false, attempts: Number(row.attempts) || 0,
-      lastError: row.lastError || '', at: Number(row.createdAt) || Date.now()
-    })
-  }
-
   /**
    * 从服务端恢复这个会话的队列。**只替换服务端那一段**：本地还没同步上去的
    * （刚打完、网络还没回）必须留着——恢复是补上跨刷新的那段，不是抹掉眼前的话。
@@ -48,15 +106,7 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
   const restoreSteerQueue = async (sidArg = '') => {
     const sidNow = sidArg || currentSid()
     if (!sidNow || !listApi) return
-    try {
-      const r = await listApi(sidNow)
-      if (sidNow !== currentSid()) return   // 期间切走了：这份属于旧会话，不往新会话上盖
-      const rows = (r && r.data) || []
-      const localKept = steerQueue.value.filter(i => i.local && i.sid === sidNow)
-      steerQueue.value = [...rows.map(row => fromServer(row, sidNow)), ...localKept]
-    } catch (e) {
-      // 恢复失败不清空当前队列：宁可少恢复，也不能把用户眼前的话抹掉
-    }
+    await restoreFromServer(sidNow, steerQueue, currentSid, listApi)
   }
 
   /**
@@ -81,21 +131,7 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
 
   /** 把一条本地草稿同步到服务端（失败只记在行上，不弹提示——用户还没点发送）。
    *  附件只带引用（fileId）：正文由服务端按号现读，队列行也不能塞文件本体。 */
-  const syncEnqueue = async item => {
-    if (!enqueueApi || !item || !item.local) return
-    try {
-      const r = await enqueueApi(item.sid, item.text, item.images || [], item.atts || [])
-      const d = r && r.data
-      if (d && d.id) {
-        item.id = d.id
-        item.local = false
-        item.server = true
-        item.queued = d.status === 'PENDING'
-      }
-    } catch (e) {
-      item.lastError = e?.message || '入队失败'
-    }
-  }
+  const syncEnqueue = item => syncEnqueueItem(item, enqueueApi)
 
   /**
    * 计划「调整计划」的排队：A 档提交时这一轮暂时收不下（目标轮刚收尾/轮间间隙），
@@ -117,31 +153,7 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
    * 把排队的调整送进正在跑的那一轮：成功转「已送出，等这一轮听到」，失败留在队列里等下一次轮开跑
    * （服务端在每轮 inbox/opened 时自动 drain，前端不再自己起重试定时器）。
    */
-  const deliverPlanAdjust = async item => {
-    if (!item || !item.planAdjust || item.sending) return false
-    if (item.server && item.id && steerItemApi) {
-      item.sending = true
-      try {
-        const r = await steerItemApi(item.sid, item.id)
-        const d = r && r.data
-        item.sending = false
-        if (!d || !d.accepted) { item.queued = true; return false }
-        item.queued = false
-        item.awaiting = true
-        return true
-      } catch (e) {
-        item.sending = false
-        item.lastError = e?.message || '送达失败'
-        return false
-      }
-    }
-    const id = await steer(item.text, item.sid)
-    if (!id) { item.queued = true; return false }
-    item.queued = false
-    item.awaiting = true
-    item.messageId = id
-    return true
-  }
+  const deliverPlanAdjust = item => deliverPlanAdjustItem(item, steerItemApi, steer)
 
   /**
    * 生成中按发送：先落服务端队列，紧接着立刻送进正在跑的这一轮（DSH 同口径：按发送就送）。

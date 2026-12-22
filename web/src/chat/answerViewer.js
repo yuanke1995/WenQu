@@ -85,22 +85,32 @@ const sourceImages = ref([])
 /** 联网来源（origin=WEB）的原网页地址：库内来源为空，此时弹窗不显示「打开原网页」 */
 const sourceUrl = ref('')
 
+const externalTitleOf = s => (s.siteName || (s.origin === 'MCP' ? 'MCP 来源' : '联网来源')) + (s.title ? ' §' + s.title : '')
+const docTitleOf = (s, title) => (s.fileName || (s.docId ? '来源文档不可用' : '手动补充的知识')) + (title ? ' §' + title : '')
+
+const openExternalSource = s => {
+  sourceTitle.value = externalTitleOf(s)
+  sourceSnippet.value = s.snippet || '（该来源未提供摘要）'
+  sourceImages.value = []
+  sourceContent.value = ''
+  sourceLoading.value = false
+  sourceVisible.value = true
+  sourceUrl.value = s.url || ''
+}
+
+const applySourceDetail = (s, data) => {
+  sourceContent.value = data.content || ''
+  if (Array.isArray(data.images)) sourceImages.value = data.images
+  if (data.title) sourceTitle.value = docTitleOf(s, data.title)
+}
+
 const openSource = async s => {
   if (!s) return
   sourceUrl.value = ''
   // 外部来源（联网/MCP）没有库内文档可打开：getKnowledgeDetail(knowledgeId) 必然失败，
   // 走这里展示站点/标题/摘要并给出原网页链接（否则用户点角标得到空白弹窗）
-  if (externalOrigin(s)) {
-    sourceTitle.value = (s.siteName || (s.origin === 'MCP' ? 'MCP 来源' : '联网来源')) + (s.title ? ' §' + s.title : '')
-    sourceSnippet.value = s.snippet || '（该来源未提供摘要）'
-    sourceImages.value = []
-    sourceContent.value = ''
-    sourceLoading.value = false
-    sourceVisible.value = true
-    sourceUrl.value = s.url || ''
-    return
-  }
-  sourceTitle.value = (s.fileName || (s.docId ? '来源文档不可用' : '手动补充的知识')) + (s.title ? ' §' + s.title : '')
+  if (externalOrigin(s)) { openExternalSource(s); return }
+  sourceTitle.value = docTitleOf(s, s.title)
   sourceSnippet.value = s.snippet || '（无原文片段）'
   sourceImages.value = Array.isArray(s.images) ? s.images : []
   sourceContent.value = ''
@@ -114,11 +124,7 @@ const openSource = async s => {
   sourceLoading.value = true
   try {
     const r = await getKnowledgeDetail(s.knowledgeId)
-    if (r.success && r.data) {
-      sourceContent.value = r.data.content || ''
-      if (Array.isArray(r.data.images)) sourceImages.value = r.data.images
-      if (r.data.title) sourceTitle.value = (s.fileName || (s.docId ? '来源文档不可用' : '手动补充的知识')) + ' §' + r.data.title
-    }
+    if (r.success && r.data) applySourceDetail(s, r.data)
   } catch (e) { /* 接口失败回退 snippet */ }
   finally { sourceLoading.value = false }
 }
@@ -204,15 +210,35 @@ const refTipOpenSource = () => {
  * onCitation / onImages 是留给页面的出口：移动壳用的是底部抽屉与简化灯箱，不套 PC 浮层；
  * 不传就走本模块共用的来源弹窗与灯箱（PC 聊天页与两个分享页）。
  */
+const handleBodyActionClick = (t, ctx) => {
+  if (!t || !t.closest) return false
+  const copyBtn = t.closest('.code-copy')
+  if (copyBtn) { copyCode(copyBtn); return true }
+  // 沙盒运行按钮：紧跟复制按钮判定，命中即消费
+  const mdAct = t.closest('.md-act')
+  return !!(mdAct && handleMdAction(mdAct, { sessionId: ctx.sessionId || '' }))
+}
+
+const handleBodyImageClick = (e, t, ctx) => {
+  const imgs = ctx.images || []
+  const seq = Number(t.dataset.seq || 0)
+  // 灯箱只翻「这条正文真正渲染出来的图」：后端 images 是本轮全部命中块配图的编号池，
+  // 正文 [图片N] 往往只引用其中几张；把整表给灯箱会翻出正文里没有的图（4 张 ↔ 17 张）。
+  // 按 DOM 顺序取全部正文图，并用被点节点在 DOM 里的下标定位——原生 markdown 图没有
+  // data-seq，旧代码回落到 0，点最后一张却显示 1/17。
+  const root = e.currentTarget || (t.closest ? t.closest('.md') : null)
+  const nodes = root && root.querySelectorAll ? Array.from(root.querySelectorAll('img')) : []
+  const entries = nodes.map(el => ({ seq: Number(el.dataset.seq || 0), src: el.getAttribute('src') || '' }))
+  const clicked = entries[nodes.indexOf(t)] || { seq, src: t.getAttribute('src') || '' }
+  const { urls, index } = galleryFromRendered(entries, imgs, clicked, resolveImg)
+  if (!urls.length) return
+  if (ctx.onImages) ctx.onImages(urls, index)
+  else openImages(urls, index)
+}
+
 const handleBodyClick = (e, ctx = {}) => {
   const t = e.target
-  if (t && t.closest) {
-    const copyBtn = t.closest('.code-copy')
-    if (copyBtn) { copyCode(copyBtn); return }
-    // 沙盒运行按钮：紧跟复制按钮判定，命中即消费
-    const mdAct = t.closest('.md-act')
-    if (mdAct && handleMdAction(mdAct, { sessionId: ctx.sessionId || '' })) return
-  }
+  if (handleBodyActionClick(t, ctx)) return
   if (t && t.classList && t.classList.contains('ref-sup')) {
     const src = (ctx.sources || [])[Number(t.dataset.ref) - 1]
     if (!src) return
@@ -220,22 +246,7 @@ const handleBodyClick = (e, ctx = {}) => {
     else openSource(src)
     return
   }
-  if (t && t.tagName && t.tagName.toLowerCase() === 'img') {
-    const imgs = ctx.images || []
-    const seq = Number(t.dataset.seq || 0)
-    // 灯箱只翻「这条正文真正渲染出来的图」：后端 images 是本轮全部命中块配图的编号池，
-    // 正文 [图片N] 往往只引用其中几张；把整表给灯箱会翻出正文里没有的图（4 张 ↔ 17 张）。
-    // 按 DOM 顺序取全部正文图，并用被点节点在 DOM 里的下标定位——原生 markdown 图没有
-    // data-seq，旧代码回落到 0，点最后一张却显示 1/17。
-    const root = e.currentTarget || (t.closest ? t.closest('.md') : null)
-    const nodes = root && root.querySelectorAll ? Array.from(root.querySelectorAll('img')) : []
-    const entries = nodes.map(el => ({ seq: Number(el.dataset.seq || 0), src: el.getAttribute('src') || '' }))
-    const clicked = entries[nodes.indexOf(t)] || { seq, src: t.getAttribute('src') || '' }
-    const { urls, index } = galleryFromRendered(entries, imgs, clicked, resolveImg)
-    if (!urls.length) return
-    if (ctx.onImages) ctx.onImages(urls, index)
-    else openImages(urls, index)
-  }
+  if (t && t.tagName && t.tagName.toLowerCase() === 'img') handleBodyImageClick(e, t, ctx)
 }
 
 /** 正文悬浮：命中角标则出悬浮卡并联动右栏，离开角标即延迟收起 */

@@ -146,67 +146,93 @@ function nodeFilters (e) {
   }
 }
 
+function artifactNode (data, base) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const name = oneLine(data.filename || data.name || data.path)
+  const meta = [data.ext || data.preview, sizeText(data.size), oneLine(data.description)]
+    .filter(Boolean).join(' · ')
+  return { kind: 'event', ...base, title: name || '产物', summary: meta }
+}
+
+function askUserNode (data, base) {
+  const qs = (data && Array.isArray(data.questions)) ? data.questions : []
+  const first = qs[0] || {}
+  const q = oneLine(first.question || first.text || (data && data.question))
+  return {
+    kind: 'event', ...base,
+    title: oneLine(first.topic) || '向你提问',
+    summary: q + (qs.length > 1 ? ' · 共 ' + qs.length + ' 题' : '')
+  }
+}
+
+function approvalNode (data, base) {
+  const who = oneLine((data && (data.label || data.tool)) || '')
+  return { kind: 'event', ...base, title: '等待你批准', summary: who }
+}
+
+function todoNode (data, base) {
+  const items = Array.isArray(data && data.items) ? data.items : (Array.isArray(data) ? data : [])
+  return { kind: 'event', ...base, title: '任务清单', summary: items.length ? items.length + ' 项' : '' }
+}
+
+function agentDelegatedNode (data, base) {
+  const who = oneLine((data && (data.name || data.agentName || data.label)) || '')
+  return { kind: 'event', ...base, title: who || base.label, summary: '' }
+}
+
+function skillHitNode (data, base) {
+  // 技能命中帧 {name, source}：与气泡上的芯片同一口径（picked=点名注入，model=按需读取）。
+  // 芯片本身只活在实时流里（技能命中不落消息行），刷新后的逐轮回看就看这一行
+  const name = oneLine((data && data.name) || '')
+  return {
+    kind: 'event', ...base,
+    title: name ? '已按技能「' + name + '」执行' : base.label,
+    summary: data && data.source === 'picked' ? '正文已随本轮注入' : '模型按需读取了正文'
+  }
+}
+
+function kindEventNode (type, data, base) {
+  switch (type) {
+    case 'artifact': return artifactNode(data, base)
+    case 'ask_user': return askUserNode(data, base)
+    case 'approval_required':
+    case 'approval': return approvalNode(data, base)
+    case 'plan': return Array.isArray(data)
+      ? { kind: 'event', ...base, title: '计划 ' + data.length + ' 步', summary: humanize(data) }
+      : null
+    case 'deep_plan_approval':
+      return { kind: 'event', ...base, title: '计划待你批准', summary: '等待你的裁决' }
+    case 'deep_plan_cancelled':
+    case 'deep_plan_superseded':
+      return { kind: 'event', ...base, title: base.label, summary: '' }
+    case 'todo': return todoNode(data, base)
+    case 'agent_delegated':
+    case 'agent_consulted':
+    case 'subagent_route': return agentDelegatedNode(data, base)
+    case 'skill_hit': return skillHitNode(data, base)
+    case 'done': return { kind: 'event', ...base, title: '本轮结束', summary: '' }
+    default: return null
+  }
+}
+
 function eventNode (e) {
   const type = e.type || ''
-  const tone = TONES[type] || 'done'
-  const label = LABELS[type] || type
-  const at = num(e.at)
+  const base = {
+    tone: TONES[type] || 'done',
+    label: LABELS[type] || type,
+    at: num(e.at)
+  }
   if (type === 'subagent') {
-    return { kind: 'subagent', tone, label, at, title: '', summary: oneLine(e.summary), event: e }
+    return {
+      kind: 'subagent', ...base, title: '',
+      summary: oneLine(e.summary), event: e
+    }
   }
   const data = parse(e.data) || parse(e.summary)
-  if (type === 'artifact' && data && typeof data === 'object' && !Array.isArray(data)) {
-    const name = oneLine(data.filename || data.name || data.path)
-    const meta = [data.ext || data.preview, sizeText(data.size), oneLine(data.description)]
-      .filter(Boolean).join(' · ')
-    return { kind: 'event', tone, label, at, title: name || '产物', summary: meta }
-  }
-  if (type === 'ask_user') {
-    const qs = (data && Array.isArray(data.questions)) ? data.questions : []
-    const first = qs[0] || {}
-    const q = oneLine(first.question || first.text || (data && data.question))
-    return {
-      kind: 'event', tone, label, at,
-      title: oneLine(first.topic) || '向你提问',
-      summary: q + (qs.length > 1 ? ' · 共 ' + qs.length + ' 题' : '')
-    }
-  }
-  if (type === 'approval_required' || type === 'approval') {
-    const who = oneLine((data && (data.label || data.tool)) || '')
-    return { kind: 'event', tone, label, at, title: '等待你批准', summary: who }
-  }
-  if (type === 'plan' && Array.isArray(data)) {
-    return { kind: 'event', tone, label, at, title: '计划 ' + data.length + ' 步', summary: humanize(data) }
-  }
-  if (type === 'deep_plan_approval') {
-    return { kind: 'event', tone, label, at, title: '计划待你批准', summary: '等待你的裁决' }
-  }
-  if (type === 'deep_plan_cancelled' || type === 'deep_plan_superseded') {
-    return { kind: 'event', tone, label, at, title: label, summary: '' }
-  }
-  if (type === 'todo') {
-    const items = Array.isArray(data && data.items) ? data.items : (Array.isArray(data) ? data : [])
-    return { kind: 'event', tone, label, at, title: '任务清单', summary: items.length ? items.length + ' 项' : '' }
-  }
-  if (type === 'agent_delegated' || type === 'agent_consulted' || type === 'subagent_route') {
-    const who = oneLine((data && (data.name || data.agentName || data.label)) || '')
-    return { kind: 'event', tone, label, at, title: who || label, summary: '' }
-  }
-  if (type === 'skill_hit') {
-    // 技能命中帧 {name, source}：与气泡上的芯片同一口径（picked=点名注入，model=按需读取）。
-    // 芯片本身只活在实时流里（技能命中不落消息行），刷新后的逐轮回看就看这一行
-    const name = oneLine((data && data.name) || '')
-    return {
-      kind: 'event', tone, label, at,
-      title: name ? '已按技能「' + name + '」执行' : label,
-      summary: data && data.source === 'picked' ? '正文已随本轮注入' : '模型按需读取了正文'
-    }
-  }
-  if (type === 'done') {
-    return { kind: 'event', tone, label, at, title: '本轮结束', summary: '' }
-  }
+  const special = kindEventNode(type, data, base)
+  if (special) return special
   const text = isJsonLike(e.summary) ? humanize(data || e.summary) : oneLine(e.summary)
-  return { kind: 'event', tone, label, at, title: label, summary: text }
+  return { kind: 'event', ...base, title: base.label, summary: text }
 }
 
 function usageNode (events) {
@@ -260,23 +286,11 @@ function retrievalNode (events) {
   }
 }
 
-/**
- * 一轮事件 → 展示节点。
- * - usage / retrieved 全局合并成一个节点（同一轮的累计快照，不是多次调用）
- * - tool 按发生顺序编号，编号就是「对照正文」的锚点
- * - 其余事件各占一个节点，保持时间顺序
- */
-/**
- * @param {any} turn 一轮事件
- * @param {{message?: any}} [opts]
- */
-export function buildTurnView (turn, { message } = {}) {
-  const events = Array.isArray(turn && turn.events) ? turn.events : []
+function collectViewNodes (events) {
   const usageEvents = []
   const retrievalEvents = []
   const nodes = []
   let toolStep = 0
-
   for (const e of events) {
     if (SNAPSHOT_TYPES.has(e.type)) {
       if (e.type === 'usage') usageEvents.push(e)
@@ -290,16 +304,21 @@ export function buildTurnView (turn, { message } = {}) {
     n.filters = nodeFilters(e)
     nodes.push(n)
   }
-  if (retrievalEvents.length) nodes.push(retrievalNode(retrievalEvents))
-  if (usageEvents.length) nodes.push(usageNode(usageEvents))
+  return { nodes, usageEvents, retrievalEvents }
+}
 
-  const toolEvents = events.filter(e => e.type === 'tool' && (!e.status || e.status !== 'start'))
+function terminalToolEventsOf (events) {
+  return events.filter(e => e.type === 'tool' && (!e.status || e.status !== 'start'))
+}
+
+function waitNodesOf (toolEvents) {
+  const out = []
   // 等人不是工具耗时：waitedMs 只挂在触发卡片的那一把工具上，单独成一个高亮节点，
   // 时间轴上才能看出「慢在等你」而不是「慢在跑工具」。
   for (const e of toolEvents) {
     const waitMs = num(e.waitedMs)
     if (!waitMs) continue
-    nodes.push({
+    out.push({
       kind: 'wait', tone: 'warn', label: '等待',
       at: num(e.startedAtMs) || num(e.at),
       title: '等你作答/批准',
@@ -309,27 +328,48 @@ export function buildTurnView (turn, { message } = {}) {
       waitMs
     })
   }
+  return out
+}
 
+function sortAndKeyNodes (nodes) {
   nodes.sort((a, b) => (a.at || 0) - (b.at || 0))
   nodes.forEach((n, i) => {
     n.key = (n.kind || 'n') + '-' + i
     n.open = false
   })
+}
 
+function countFilters (nodes) {
   const counts = { tool: 0, retr: 0, card: 0, art: 0, err: 0, wait: 0, use: 0, other: 0 }
   for (const n of nodes) {
     for (const f of (n.filters || [])) {
       if (counts[f] != null) counts[f]++
     }
   }
-  const errorCount = counts.err
-  const subagentCount = events.filter(e => e.type === 'subagent').length
+  return counts
+}
+
+function latestUsageOf (usageEvents) {
   const lastUsage = usageEvents.length ? usageOf(usageEvents[usageEvents.length - 1]) : null
-  const latestUsage = (lastUsage && (lastUsage.prompt || lastUsage.output || lastUsage.total)) ? lastUsage : null
+  return (lastUsage && (lastUsage.prompt || lastUsage.output || lastUsage.total)) ? lastUsage : null
+}
+
+function latestRetrievalOf (retrievalEvents) {
   const lastRetrieval = retrievalEvents.length
     ? retrievalOf(retrievalEvents[retrievalEvents.length - 1]) : null
-  const latestRetrieval = (lastRetrieval && (lastRetrieval.keywords || lastRetrieval.refs)) ? lastRetrieval : null
+  return (lastRetrieval && (lastRetrieval.keywords || lastRetrieval.refs)) ? lastRetrieval : null
+}
 
+function phasesOf (prepMs, workMs, waitMs, tailMs) {
+  const phases = []
+  if (prepMs) phases.push({ key: 'prep', label: '准备', ms: prepMs, text: toolDuration(prepMs) })
+  if (workMs) phases.push({ key: 'gen', label: '执行', ms: workMs, text: toolDuration(workMs) })
+  if (waitMs) phases.push({ key: 'wait', label: '等待', ms: waitMs, text: toolDuration(waitMs) })
+  if (tailMs) phases.push({ key: 'tail', label: '收尾', ms: tailMs, text: toolDuration(tailMs) })
+  return phases
+}
+
+function timingOf (turn, nodes, toolEvents, counts) {
   const totalMs = Math.max(0, num(turn && turn.endedAt) - num(turn && turn.startedAt))
   const waitMs = counts.wait ? toolEvents.reduce((s, e) => s + num(e.waitedMs), 0) : 0
   const times = nodes.map(n => num(n.at)).filter(t => t > 0)
@@ -338,18 +378,47 @@ export function buildTurnView (turn, { message } = {}) {
   const prepMs = Math.max(0, firstAt - num(turn && turn.startedAt))
   const tailMs = Math.max(0, num(turn && turn.endedAt) - lastAt)
   const workMs = Math.max(0, totalMs - prepMs - tailMs - waitMs)
-  const phases = []
-  if (prepMs) phases.push({ key: 'prep', label: '准备', ms: prepMs, text: toolDuration(prepMs) })
-  if (workMs) phases.push({ key: 'gen', label: '执行', ms: workMs, text: toolDuration(workMs) })
-  if (waitMs) phases.push({ key: 'wait', label: '等待', ms: waitMs, text: toolDuration(waitMs) })
-  if (tailMs) phases.push({ key: 'tail', label: '收尾', ms: tailMs, text: toolDuration(tailMs) })
+  return { totalMs, waitMs, prepMs, tailMs, workMs, phases: phasesOf(prepMs, workMs, waitMs, tailMs) }
+}
 
+function toolsMissingOf (message, toolEvents) {
   // 单轮对照：消息里有几步工具，账本就应当有几条 tool 行。少的是旧账本（工具步还没入账），
   // 明确说出来，不让用户对着两个对不上的编号猜。
   const messageSteps = message && Array.isArray(message.toolCalls)
     ? message.toolCalls.filter(t => t && t.status !== 'start').length
     : 0
-  const toolsMissing = message ? Math.max(0, messageSteps - toolEvents.length) : 0
+  return message ? Math.max(0, messageSteps - toolEvents.length) : 0
+}
+
+/**
+ * 一轮事件 → 展示节点。
+ * - usage / retrieved 全局合并成一个节点（同一轮的累计快照，不是多次调用）
+ * - tool 按发生顺序编号，编号就是「对照正文」的锚点
+ * - 其余事件各占一个节点，保持时间顺序
+ */
+/**
+ * @param {any} turn 一轮事件
+ * @param {{message?: any}} [opts]
+ */
+export function buildTurnView (turn, { message } = {}) {
+  const events = Array.isArray(turn && turn.events) ? turn.events : []
+  const { nodes, usageEvents, retrievalEvents } = collectViewNodes(events)
+  if (retrievalEvents.length) nodes.push(retrievalNode(retrievalEvents))
+  if (usageEvents.length) nodes.push(usageNode(usageEvents))
+
+  const toolEvents = terminalToolEventsOf(events)
+  for (const n of waitNodesOf(toolEvents)) nodes.push(n)
+
+  sortAndKeyNodes(nodes)
+
+  const counts = countFilters(nodes)
+  const errorCount = counts.err
+  const subagentCount = events.filter(e => e.type === 'subagent').length
+  const latestUsage = latestUsageOf(usageEvents)
+  const latestRetrieval = latestRetrievalOf(retrievalEvents)
+
+  const { totalMs, waitMs, phases } = timingOf(turn, nodes, toolEvents, counts)
+  const toolsMissing = toolsMissingOf(message, toolEvents)
 
   return {
     nodes,

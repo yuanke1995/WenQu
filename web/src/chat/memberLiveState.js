@@ -31,6 +31,70 @@ const freshLiveMsg = (sid, name) => reactive({
   approvals: [], retrieved: null, tokensPreview: null, _turnOpen: true
 })
 
+const handleThinkFrame = (state, content) => {
+  const { msg, buf, scroll } = state
+  // 思考帧是增量：先 flush 节流中的正文，避免思考落到正文之前（与主问答 appendThinking 同口径）
+  buf.flushNow(false)
+  msg.thinkLoading = true
+  msg.thinking = (msg.thinking || '') + content
+  scroll()
+}
+
+const handleToolStatusFrame = (state, content) => {
+  const { msg, scroll } = state
+  applyToolStatus(msg, content, {
+    thinkRoundEnd: () => { msg.thinkLoading = false },
+    ensureTick: () => {},
+    liveScroll: scroll,
+    isDispatchTool: () => false,
+    pushTimelineTool: (m, card) => pushTimelineTool(m, card),
+    retireAskCard: () => {}
+  })
+}
+
+const handleAskUserFrame = (state, content) => {
+  const { msg, scroll } = state
+  const j = parse(content)
+  if (j) { attachAskCard(msg, j, j.timeoutMs); scroll() }
+}
+
+const handleArtifactFrame = (state, content) => {
+  const { msg } = state
+  const a = parse(content)
+  if (a && (a.name || a.f)) msg.artifacts = [...(msg.artifacts || []), a]
+}
+
+const FRAME_HANDLERS = {
+  onToken: (state, content) => {
+    const { msg, buf, scroll } = state
+    buf.appendToken(content); msg.thinkLoading = false; scroll()
+  },
+  onProcess: (state, content) => { state.buf.appendProcess(content) },
+  // 思考：成员轮的帧与主问答同形；这里按纯文本累积，不写时间线思考段——
+  // 直播态气泡只活到收尾，收尾后由历史那份带全量时间线的消息接管
+  onThinking: handleThinkFrame,
+  onThinkingDone: state => { state.msg.thinkLoading = false },
+  onToolStatus: handleToolStatusFrame,
+  onApprovalRequired: (state, content) => applyApprovalCardFrame(state.msg, content, state.scroll),
+  // 提问卡：成员会向人发问，这条卡在成员页必须能就地作答——否则观众只能干看着它卡住。
+  // 卡片挂在同一个直播态气泡上，作答面板复用主问答那份（pendingAsk 取的就是最近一条带 ask 的消息）。
+  onAskUser: handleAskUserFrame,
+  onRetrieved: (state, content) => applyRetrievedFrame(state.msg, content, state.scroll),
+  onSkillHit: (state, content) => applySkillHitFrame(state.msg, content, state.scroll),
+  onUsage: (state, content) => applyUsageFrame(state.msg, content),
+  onTodo: (state, content) => applyTodoFrame(state.sid, content, state.setTodos),
+  onAgentDelegated: (state, content) => applyAgentDelegated(state.msg, content, state.scroll),
+  onRunCodeProgress: (state, content) => applyRunCodeProgress(state.msg, content),
+  onWarn: (state, content) => { state.msg.warnMsg = content; state.scroll() },
+  onArtifact: handleArtifactFrame,
+  onPlan: (state, content) => { state.msg.plan = content; state.scroll() },
+  onSteer: (state, content) => { state.msg.warnMsg = content; state.scroll() },
+  onCompactState: () => {}
+}
+
+const pickFrameHandler = cb =>
+  Object.prototype.hasOwnProperty.call(FRAME_HANDLERS, cb) ? FRAME_HANDLERS[cb] : null
+
 /**
  * @param {object} ctx 注入项（含下面这些回调）
  * @param ctx.appendMessage (msg) => void   直播气泡进视图（未在列表里才追加）
@@ -81,55 +145,8 @@ export const createMemberLiveState = ctx => {
   const onFrame = (cb, content) => {
     if (!msg) return
     try {
-      switch (cb) {
-        case 'onToken': buf.appendToken(content); msg.thinkLoading = false; scroll(); break
-        case 'onProcess': buf.appendProcess(content); break
-        // 思考：成员轮的帧与主问答同形；这里按纯文本累积，不写时间线思考段——
-        // 直播态气泡只活到收尾，收尾后由历史那份带全量时间线的消息接管
-        case 'onThinking': {
-          // 思考帧是增量：先 flush 节流中的正文，避免思考落到正文之前（与主问答 appendThinking 同口径）
-          buf.flushNow(false)
-          msg.thinkLoading = true
-          msg.thinking = (msg.thinking || '') + content
-          scroll()
-          break
-        }
-        case 'onThinkingDone': msg.thinkLoading = false; break
-        case 'onToolStatus':
-          applyToolStatus(msg, content, {
-            thinkRoundEnd: () => { msg.thinkLoading = false },
-            ensureTick: () => {},
-            liveScroll: scroll,
-            isDispatchTool: () => false,
-            pushTimelineTool: (m, card) => pushTimelineTool(m, card),
-            retireAskCard: () => {}
-          })
-          break
-        case 'onApprovalRequired': applyApprovalCardFrame(msg, content, scroll); break
-        // 提问卡：成员会向人发问，这条卡在成员页必须能就地作答——否则观众只能干看着它卡住。
-        // 卡片挂在同一个直播态气泡上，作答面板复用主问答那份（pendingAsk 取的就是最近一条带 ask 的消息）。
-        case 'onAskUser': {
-          const j = parse(content)
-          if (j) { attachAskCard(msg, j, j.timeoutMs); scroll() }
-          break
-        }
-        case 'onRetrieved': applyRetrievedFrame(msg, content, scroll); break
-        case 'onSkillHit': applySkillHitFrame(msg, content, scroll); break
-        case 'onUsage': applyUsageFrame(msg, content); break
-        case 'onTodo': applyTodoFrame(sid, content, ctx.setTodos); break
-        case 'onAgentDelegated': applyAgentDelegated(msg, content, scroll); break
-        case 'onRunCodeProgress': applyRunCodeProgress(msg, content); break
-        case 'onWarn': msg.warnMsg = content; scroll(); break
-        case 'onArtifact': {
-          const a = parse(content)
-          if (a && (a.name || a.f) ) msg.artifacts = [...(msg.artifacts || []), a]
-          break
-        }
-        case 'onPlan': msg.plan = content; scroll(); break
-        case 'onSteer': msg.warnMsg = content; scroll(); break
-        case 'onCompactState': break
-        default: break
-      }
+      const handler = pickFrameHandler(cb)
+      if (handler) handler({ msg, buf, sid, setTodos: ctx.setTodos, scroll }, content)
     } catch (e) {
       // 单帧渲染失败不拖死整条直播：这一帧丢了，后面照样收
       if (typeof console !== 'undefined') console.warn('[MEMBER-LIVE] 帧处理失败', cb, e && e.message)

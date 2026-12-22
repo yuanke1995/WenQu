@@ -10,15 +10,7 @@ import {
   panelNavIntent, panelTriggerChar, projectDebugStages, deepCommandIntent
 } from './chatActions.js'
 
-export const useChatActions = ctx => {
-  const notify = ctx.notify || { info() {}, warning() {}, success() {}, error() {} }
-  const api = ctx.api || ctx
-  const hitsOverlay = ctx.hitsOverlay || (() => false)
-  const domDocument = ctx.document || (typeof document !== 'undefined' ? document : undefined)
-  const domWindow = ctx.window || (typeof window !== 'undefined' ? window : undefined)
-  const HTMLElementCtor = ctx.HTMLElement || (typeof HTMLElement !== 'undefined' ? HTMLElement : class {})
-
-  // ==================== 深度执行入口 ====================
+const createGoalEntry = (ctx, notify) => {
   /** 上膛统一出口：开启时收掉计划标记，关闭不涉及冲突。 */
   const armGoal = v => {
     ctx.setGoalArmed(!!v)
@@ -55,6 +47,166 @@ export const useChatActions = ctx => {
     // 生成中的「发一句」由 sendFlow 自己判定：插话当场送达，不在这里再分两档
     ctx.send()
   }
+
+  return { armGoal, inlineSlash, sendNow }
+}
+
+const createShare = (ctx, { notify, domWindow }) => {
+  const shareVisible = ref(false)
+  const {
+    loading: shareLoading, info: shareInfo, url: shareUrl,
+    load: loadShare, enable: enableShare, disable: stopShare, copyLink: copyShareLink
+  } = ctx.useSessionShare({ sessionId: () => ctx.currentSessionId() })
+  const shareActive = computed(() => isSessionShared(ctx.sessionStore.list, ctx.currentSessionId()))
+  const openShare = async () => {
+    if (!ctx.messages().length) { notify.info('当前会话还没有内容可分享'); return }
+    shareVisible.value = true
+    await loadShare()
+  }
+  const consumeShareOpen = async () => {
+    for (let i = 0; i < 40 && !ctx.messages().length; i++) await new Promise(r => setTimeout(r, 50))
+    await openShare()
+  }
+  watch(() => ctx.sessionStore.shareOpenTick, () => { if (ctx.route.path === '/chat') consumeShareOpen() })
+  const doEnableShare = () => enableShare(false)
+  const regenerateShareLink = () => enableShare(true)
+  const doDisableShare = () => stopShare()
+  const openSharedPage = () => { if (shareUrl.value) domWindow?.open?.(shareUrl.value, '_blank', 'noopener') }
+
+  return {
+    shareVisible, shareLoading, shareInfo, shareUrl, loadShare, enableShare, stopShare, copyShareLink,
+    shareActive, openShare, consumeShareOpen, doEnableShare, regenerateShareLink, doDisableShare, openSharedPage
+  }
+}
+
+const createPanelKeyHandlers = (ctx, sendNow) => {
+  const onPanelNavKeydown = e => {
+    const plan = panelNavIntent(e, {
+      addOpen: ctx.addOpen(), addTab: ctx.addTab(), addFromRoot: ctx.addFromRoot(), addHi: ctx.addHi()
+    })
+    if (!plan) return false
+    if (plan.kind === 'move') { e.preventDefault(); ctx.movePanelHi(plan.delta); return true }
+    if (plan.kind === 'back') { e.preventDefault(); ctx.backToRoot(); return true }
+    if (plan.kind === 'close') { e.preventDefault(); ctx.closeAllPanels(); ctx.focusPanelOwner(); return true }
+    if (plan.kind === 'confirmAdd') { e.preventDefault(); ctx.confirmAddHi(plan.hi); return true }
+    if (plan.kind === 'confirmHi') {
+      if (ctx.confirmPanelHi()) { e.preventDefault(); return true }
+      return false
+    }
+    return false
+  }
+
+  const onInputKeydown = e => {
+    if (e.isComposing || e.keyCode === 229) return
+    if (ctx.slashOpen() || ctx.histOpen() || ctx.addOpen()) {
+      // 面板导航可由调用方注入唯一实现；未注入时用本 composable 的等价版本。
+      const nav = ctx.onPanelNavKeydown || onPanelNavKeydown
+      if (nav(e)) return
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault(); sendNow(); return
+    }
+    if (e.key === '@' || e.key === '#' || e.key === '/') {
+      const pos = ctx.composerCaret()
+      const before = ctx.text().slice(0, pos)
+      const ch = panelTriggerChar(e, before)
+      if (ch) {
+        ctx.setPanelTrigger(pos, ch)
+        if (ch === '@') ctx.openMentionPanel()
+        else if (ch === '#') ctx.openHistPanel()
+        else ctx.openSlashPanel()
+      }
+    }
+  }
+
+  return { onPanelNavKeydown, onInputKeydown }
+}
+
+const createSolidify = (ctx, { notify, api }) => {
+  const solidifyOpen = ref(false)
+  const solidifyBusy = ref(false)
+  const solidifyForm = reactive({ name: '', description: '', content: '' })
+  const gotoSkillsPage = () => ctx.router.push({ path: '/agents', query: { tab: 'skills' } })
+  const solidifySlug = makeSlug
+  const openSolidify = mi => {
+    const m = ctx.messages()[mi]
+    if (!m || !m.content) { notify.warning('这一轮还没有可固化的回答'); return }
+    const question = findQuestion(ctx.messages(), mi)
+    const seed = seedSolidifyForm(String(question?.content || ''))
+    solidifyForm.name = seed.name
+    solidifyForm.description = seed.description
+    solidifyForm.content = seed.content
+    solidifyOpen.value = true
+  }
+  const submitSolidify = async () => {
+    const name = String(solidifyForm.name || '').trim()
+    if (!solidifyNameValid(name)) { notify.warning('给技能起个名字'); return }
+    if (solidifyBusy.value) return
+    solidifyBusy.value = true
+    try {
+      await api.createSkill(solidifyPayload(solidifyForm))
+      solidifyOpen.value = false
+      ctx.loadSkills()
+      notify.success(h('span', null, ['已创建技能「' + name + '」，',
+        h('a', { onClick: gotoSkillsPage }, '去技能页查看')]), 5)
+    } catch (e) {
+      notify.error(e.message || '创建技能失败')
+    } finally {
+      solidifyBusy.value = false
+    }
+  }
+  return { solidifyOpen, solidifyBusy, solidifyForm, gotoSkillsPage, solidifySlug, openSolidify, submitSolidify }
+}
+
+const createDebug = (ctx, { notify, api }) => {
+  const debugVisible = ref(false)
+  const debugLoading = ref(false)
+  const debugQuestion = ref('')
+  const debugResult = ref(null)
+  // 追问改写复现：带上会话与当轮模型，后端才能真实跑一次「短词/指代词 → 独立检索词」
+  const debugSessionId = ref('')
+  const debugModelRef = ref('')
+  const openDebug = mi => {
+    const q = findQuestion(ctx.messages(), mi, false)
+    if (q) debugQuestion.value = q.content
+    debugSessionId.value = ctx.currentSessionId ? ctx.currentSessionId() : ''
+    const rows = ctx.messages ? ctx.messages() : []
+    const row = rows && rows[mi]
+    debugModelRef.value = row && row.model
+      ? row.model
+      : ((rows || []).slice(mi).find(x => x && x.role === 'assistant' && x.model) || {}).model || ''
+    debugVisible.value = true
+    runDebug()
+  }
+  const runDebug = async () => {
+    const q = String(debugQuestion.value || '').trim()
+    if (!q) { notify.warning('请输入问题'); return }
+    debugLoading.value = true
+    debugResult.value = null
+    try {
+      const r = await api.debugRetrieval(q, {
+        sessionId: debugSessionId.value,
+        modelRef: debugModelRef.value
+      })
+      if (r.success) debugResult.value = r.data
+      else notify.error(r.msg || '调试失败')
+    } catch (e) { notify.error(e.message || '调试失败') }
+    finally { debugLoading.value = false }
+  }
+  const debugStages = computed(() => projectDebugStages(debugResult.value))
+  return { debugVisible, debugLoading, debugQuestion, debugResult, openDebug, runDebug, debugStages }
+}
+
+export const useChatActions = ctx => {
+  const notify = ctx.notify || { info() {}, warning() {}, success() {}, error() {} }
+  const api = ctx.api || ctx
+  const hitsOverlay = ctx.hitsOverlay || (() => false)
+  const domDocument = ctx.document || (typeof document !== 'undefined' ? document : undefined)
+  const domWindow = ctx.window || (typeof window !== 'undefined' ? window : undefined)
+  const HTMLElementCtor = ctx.HTMLElement || (typeof HTMLElement !== 'undefined' ? HTMLElement : class {})
+
+  // ==================== 深度执行入口 ====================
+  const { armGoal, inlineSlash, sendNow } = createGoalEntry(ctx, notify)
 
   // ==================== 插话队列拖动排序 ====================
   const steerDragIdx = ref(-1)
@@ -111,66 +263,13 @@ export const useChatActions = ctx => {
   }
 
   // ==================== 会话分享 ====================
-  const shareVisible = ref(false)
   const {
-    loading: shareLoading, info: shareInfo, url: shareUrl,
-    load: loadShare, enable: enableShare, disable: stopShare, copyLink: copyShareLink
-  } = ctx.useSessionShare({ sessionId: () => ctx.currentSessionId() })
-  const shareActive = computed(() => isSessionShared(ctx.sessionStore.list, ctx.currentSessionId()))
-  const openShare = async () => {
-    if (!ctx.messages().length) { notify.info('当前会话还没有内容可分享'); return }
-    shareVisible.value = true
-    await loadShare()
-  }
-  const consumeShareOpen = async () => {
-    for (let i = 0; i < 40 && !ctx.messages().length; i++) await new Promise(r => setTimeout(r, 50))
-    await openShare()
-  }
-  watch(() => ctx.sessionStore.shareOpenTick, () => { if (ctx.route.path === '/chat') consumeShareOpen() })
-  const doEnableShare = () => enableShare(false)
-  const regenerateShareLink = () => enableShare(true)
-  const doDisableShare = () => stopShare()
-  const openSharedPage = () => { if (shareUrl.value) domWindow?.open?.(shareUrl.value, '_blank', 'noopener') }
+    shareVisible, shareLoading, shareInfo, shareUrl, loadShare, enableShare, stopShare, copyShareLink,
+    shareActive, openShare, consumeShareOpen, doEnableShare, regenerateShareLink, doDisableShare, openSharedPage
+  } = createShare(ctx, { notify, domWindow })
 
   // ==================== 面板与输入框键盘 ====================
-  const onPanelNavKeydown = e => {
-    const plan = panelNavIntent(e, {
-      addOpen: ctx.addOpen(), addTab: ctx.addTab(), addFromRoot: ctx.addFromRoot(), addHi: ctx.addHi()
-    })
-    if (!plan) return false
-    if (plan.kind === 'move') { e.preventDefault(); ctx.movePanelHi(plan.delta); return true }
-    if (plan.kind === 'back') { e.preventDefault(); ctx.backToRoot(); return true }
-    if (plan.kind === 'close') { e.preventDefault(); ctx.closeAllPanels(); ctx.focusPanelOwner(); return true }
-    if (plan.kind === 'confirmAdd') { e.preventDefault(); ctx.confirmAddHi(plan.hi); return true }
-    if (plan.kind === 'confirmHi') {
-      if (ctx.confirmPanelHi()) { e.preventDefault(); return true }
-      return false
-    }
-    return false
-  }
-
-  const onInputKeydown = e => {
-    if (e.isComposing || e.keyCode === 229) return
-    if (ctx.slashOpen() || ctx.histOpen() || ctx.addOpen()) {
-      // 面板导航可由调用方注入唯一实现；未注入时用本 composable 的等价版本。
-      const nav = ctx.onPanelNavKeydown || onPanelNavKeydown
-      if (nav(e)) return
-    }
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault(); sendNow(); return
-    }
-    if (e.key === '@' || e.key === '#' || e.key === '/') {
-      const pos = ctx.composerCaret()
-      const before = ctx.text().slice(0, pos)
-      const ch = panelTriggerChar(e, before)
-      if (ch) {
-        ctx.setPanelTrigger(pos, ch)
-        if (ch === '@') ctx.openMentionPanel()
-        else if (ch === '#') ctx.openHistPanel()
-        else ctx.openSlashPanel()
-      }
-    }
-  }
+  const { onPanelNavKeydown, onInputKeydown } = createPanelKeyHandlers(ctx, sendNow)
 
   const hitsNote = m => hitsNoteText(m)
 
@@ -227,38 +326,9 @@ export const useChatActions = ctx => {
   }
 
   // ==================== 固化为技能 ====================
-  const solidifyOpen = ref(false)
-  const solidifyBusy = ref(false)
-  const solidifyForm = reactive({ name: '', description: '', content: '' })
-  const gotoSkillsPage = () => ctx.router.push({ path: '/agents', query: { tab: 'skills' } })
-  const solidifySlug = makeSlug
-  const openSolidify = mi => {
-    const m = ctx.messages()[mi]
-    if (!m || !m.content) { notify.warning('这一轮还没有可固化的回答'); return }
-    const question = findQuestion(ctx.messages(), mi)
-    const seed = seedSolidifyForm(String(question?.content || ''))
-    solidifyForm.name = seed.name
-    solidifyForm.description = seed.description
-    solidifyForm.content = seed.content
-    solidifyOpen.value = true
-  }
-  const submitSolidify = async () => {
-    const name = String(solidifyForm.name || '').trim()
-    if (!solidifyNameValid(name)) { notify.warning('给技能起个名字'); return }
-    if (solidifyBusy.value) return
-    solidifyBusy.value = true
-    try {
-      await api.createSkill(solidifyPayload(solidifyForm))
-      solidifyOpen.value = false
-      ctx.loadSkills()
-      notify.success(h('span', null, ['已创建技能「' + name + '」，',
-        h('a', { onClick: gotoSkillsPage }, '去技能页查看')]), 5)
-    } catch (e) {
-      notify.error(e.message || '创建技能失败')
-    } finally {
-      solidifyBusy.value = false
-    }
-  }
+  const {
+    solidifyOpen, solidifyBusy, solidifyForm, gotoSkillsPage, solidifySlug, openSolidify, submitSolidify
+  } = createSolidify(ctx, { notify, api })
 
   // ==================== 单轮导出与删除 ====================
   const exportRound = mi => {
@@ -283,41 +353,9 @@ export const useChatActions = ctx => {
   }
 
   // ==================== 检索调试 ====================
-  const debugVisible = ref(false)
-  const debugLoading = ref(false)
-  const debugQuestion = ref('')
-  const debugResult = ref(null)
-  // 追问改写复现：带上会话与当轮模型，后端才能真实跑一次「短词/指代词 → 独立检索词」
-  const debugSessionId = ref('')
-  const debugModelRef = ref('')
-  const openDebug = mi => {
-    const q = findQuestion(ctx.messages(), mi, false)
-    if (q) debugQuestion.value = q.content
-    debugSessionId.value = ctx.currentSessionId ? ctx.currentSessionId() : ''
-    const rows = ctx.messages ? ctx.messages() : []
-    const row = rows && rows[mi]
-    debugModelRef.value = row && row.model
-      ? row.model
-      : ((rows || []).slice(mi).find(x => x && x.role === 'assistant' && x.model) || {}).model || ''
-    debugVisible.value = true
-    runDebug()
-  }
-  const runDebug = async () => {
-    const q = String(debugQuestion.value || '').trim()
-    if (!q) { notify.warning('请输入问题'); return }
-    debugLoading.value = true
-    debugResult.value = null
-    try {
-      const r = await api.debugRetrieval(q, {
-        sessionId: debugSessionId.value,
-        modelRef: debugModelRef.value
-      })
-      if (r.success) debugResult.value = r.data
-      else notify.error(r.msg || '调试失败')
-    } catch (e) { notify.error(e.message || '调试失败') }
-    finally { debugLoading.value = false }
-  }
-  const debugStages = computed(() => projectDebugStages(debugResult.value))
+  const {
+    debugVisible, debugLoading, debugQuestion, debugResult, openDebug, runDebug, debugStages
+  } = createDebug(ctx, { notify, api })
 
   return {
     armGoal, inlineSlash, sendNow,

@@ -301,15 +301,20 @@ const previewHtml = computed(() => {
   return escapeHtml(text).replace(/\n/g, '<br>')
 })
 
-async function save () {
-  if (!form.title || !form.title.trim()) { message.error('要给公告起个标题'); return }
+function validateForm () {
+  if (!form.title || !form.title.trim()) { message.error('要给公告起个标题'); return false }
   if (form.audienceType !== 'all' && !form.audienceIds.length) {
     message.error(form.audienceType === 'department' ? '请选择至少一个部门' : '请选择至少一个角色')
-    return
+    return false
   }
   const start = form.startTime ? timeMs(form.startTime) : null
   const end = form.endTime ? timeMs(form.endTime) : null
-  if (start && end && end <= start) { message.error('结束时间必须晚于开始时间'); return }
+  if (start && end && end <= start) { message.error('结束时间必须晚于开始时间'); return false }
+  return true
+}
+
+async function save () {
+  if (!validateForm()) return
   saving.value = true
   try {
     const r = await saveAnnouncement({

@@ -60,36 +60,45 @@ export const pushTimelineSteer = (m, text, messageId, images = [], attachments =
   tl.push(seg)
 }
 
+const spanOf = s => ({ from: Number(s.from) || 0, to: Number(s.to) || 0 })
+
+const restoreSegment = (s, m) => {
+  if (s.kind === 'text') return { kind: 'text', ...spanOf(s) }
+  if (s.kind === 'think') return { kind: 'think', ...spanOf(s) }
+  if (s.kind === 'artifact') return { kind: 'artifact', i: Number(s.i) || 0 }
+  if (s.kind === 'tool') {
+    const i = Number(s.i) || 0
+    const t = (m.toolCalls || [])[i]
+    return t ? { kind: 'tool', i, tool: t } : null
+  }
+  if (s.kind === 'steer') {
+    const t = String(s.text || '')
+    if (!t) return null
+    const seg = { kind: 'steer', text: t, messageId: String(s.messageId || '') }
+    if (Array.isArray(s.images) && s.images.length) seg.images = s.images
+    if (Array.isArray(s.attachments) && s.attachments.length) seg.attachments = s.attachments
+    return seg
+  }
+  return null
+}
+
 /** 用后端落库/下发的段数组重建时间线：文本/思考段用区间，工具/产物按索引取回对象；缺数据跳过。 */
 export const restoreTimeline = (m, segs) => {
   /** @type {any[]} */
   const out = []
   for (const s of segs || []) {
     if (!s || !s.kind) continue
-    if (s.kind === 'text') {
-      out.push({ kind: 'text', from: Number(s.from) || 0, to: Number(s.to) || 0 })
-    } else if (s.kind === 'think') {
-      out.push({ kind: 'think', from: Number(s.from) || 0, to: Number(s.to) || 0 })
-    } else if (s.kind === 'process') {
+    if (s.kind === 'process') {
       const from = Number(s.from) || 0
       const to = Number(s.to) || 0
       const last = out[out.length - 1]
       // 相邻过程段无损合并（早期落库把一段独白切成上百碎片）
       if (last && last.kind === 'process' && last.to === from) last.to = to
       else out.push({ kind: 'process', from, to })
-    } else if (s.kind === 'tool') {
-      const t = (m.toolCalls || [])[Number(s.i) || 0]
-      if (t) out.push({ kind: 'tool', i: Number(s.i) || 0, tool: t })
-    } else if (s.kind === 'artifact') {
-      out.push({ kind: 'artifact', i: Number(s.i) || 0 })
-    } else if (s.kind === 'steer') {
-      const t = String(s.text || '')
-      if (!t) continue
-      const seg = { kind: 'steer', text: t, messageId: String(s.messageId || '') }
-      if (Array.isArray(s.images) && s.images.length) seg.images = s.images
-      if (Array.isArray(s.attachments) && s.attachments.length) seg.attachments = s.attachments
-      out.push(seg)
+      continue
     }
+    const seg = restoreSegment(s, m)
+    if (seg) out.push(seg)
   }
   return out
 }

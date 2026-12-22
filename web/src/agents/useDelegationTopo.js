@@ -4,6 +4,47 @@ import { createWorkflowFromAgent } from '../api'
 import { topoWindow, focusedGraph } from '../utils/topoLayout'
 import { isSub, splitList } from './agentBasics'
 
+function buildTopoRows (mains, subs) {
+  const subById = new Map(subs.map(a => [String(a.id), a]))
+  return mains.map(a => {
+    const declared = splitList(a.subAgentIds)
+    const resolved = []
+    const missingIds = []
+    for (const id of declared) {
+      const s = subById.get(String(id))
+      if (s) resolved.push(s)
+      else missingIds.push(String(id))
+    }
+    return { agent: a, configured: declared.length > 0, subs: resolved, missingIds }
+  })
+}
+
+/**
+ * 按显示宽度截断：全角 = 1 字宽、半角 ≈ 0.55。
+ * 纯字数截断不可靠——中文按字号折算一行只装得下十几字，超宽文本会溢出节点矩形、
+ * 被 SVG 视口右缘裁掉（首版"显示不全"的根因）。maxFull = 该行可容纳的全角字数。
+ */
+function truncText (s, maxFull) {
+  const t = String(s == null ? '' : s)
+  let w = 0
+  for (let i = 0; i < t.length; i++) {
+    w += t.charCodeAt(i) > 255 ? 1 : 0.55
+    if (w > maxFull) return t.slice(0, i) + '…'
+  }
+  return t
+}
+
+function edgeClassOf (hover, key) {
+  if (!hover) return ''
+  if (hover === 'm') return 'on'
+  return hover === key ? 'on' : 'dim'
+}
+
+function nodeClassOf (hover, key) {
+  if (!hover || hover === 'm' || hover === key) return ''
+  return 'dim'
+}
+
 /**
  * 智能体「委派编排视图」的全部状态与动作：列表承载规模（搜索/筛选/窗口化滚动），
  * 拓扑只画一位主智能体的链路；另含把已保存委派关系一键转工作流。
@@ -27,20 +68,7 @@ export function useDelegationTopo ({ agents, editingId, route, router }) {
   const topoSubs = computed(() => agents.value.filter(isSub))
 
   /** 一行 = 一位主智能体：解析出来的子智能体（按清单顺序）与悬空 id（失效引用） */
-  const topoRows = computed(() => {
-    const subById = new Map(topoSubs.value.map(a => [String(a.id), a]))
-    return topoMains.value.map(a => {
-      const declared = splitList(a.subAgentIds)
-      const subs = []
-      const missingIds = []
-      for (const id of declared) {
-        const s = subById.get(String(id))
-        if (s) subs.push(s)
-        else missingIds.push(String(id))
-      }
-      return { agent: a, configured: declared.length > 0, subs, missingIds }
-    })
-  })
+  const topoRows = computed(() => buildTopoRows(topoMains.value, topoSubs.value))
 
   const topoParentCount = computed(() => {
     const map = {}
@@ -152,20 +180,7 @@ export function useDelegationTopo ({ agents, editingId, route, router }) {
     return n ? `被 ${n} 个主智能体委派` : '暂无人委派'
   }
 
-  /**
-   * 按显示宽度截断：全角 = 1 字宽、半角 ≈ 0.55。
-   * 纯字数截断不可靠——中文按字号折算一行只装得下十几字，超宽文本会溢出节点矩形、
-   * 被 SVG 视口右缘裁掉（首版"显示不全"的根因）。maxFull = 该行可容纳的全角字数。
-   */
-  const trunc = (s, maxFull) => {
-    const t = String(s == null ? '' : s)
-    let w = 0
-    for (let i = 0; i < t.length; i++) {
-      w += t.charCodeAt(i) > 255 ? 1 : 0.55
-      if (w > maxFull) return t.slice(0, i) + '…'
-    }
-    return t
-  }
+  const trunc = truncText
   // 每行可容纳的全角字数（节点宽 - 左右内边距 12×2，按字号折算：名称 13px / 描述与元信息 11px）
   const MAIN_NAME = Math.floor((TOPO.nodeW - 24) / 13)
   const MAIN_LINE = Math.floor((TOPO.nodeW - 24) / 11)
@@ -201,17 +216,8 @@ export function useDelegationTopo ({ agents, editingId, route, router }) {
   }
 
   /** 悬停高亮：主节点悬停 = 整条链路；子节点悬停 = 它那一条边（其余淡化） */
-  const edgeCls = e => {
-    const h = topoHover.value
-    if (!h) return ''
-    if (h === 'm') return 'on'
-    return h === e.key ? 'on' : 'dim'
-  }
-  const nodeCls = key => {
-    const h = topoHover.value
-    if (!h || h === 'm' || h === key) return ''
-    return 'dim'
-  }
+  const edgeCls = e => edgeClassOf(topoHover.value, e.key)
+  const nodeCls = key => nodeClassOf(topoHover.value, key)
 
   return {
     topoOpen, topoMode, topoQuery, topoFilter, topoFocusId, topoHover, topoListEl, topoScrollTop, TOPO,

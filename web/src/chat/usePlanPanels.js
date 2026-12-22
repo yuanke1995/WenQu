@@ -7,6 +7,107 @@ import { historyRefPreviewText, mentionNamesOf, planHeadTextOf, shouldAutoExpand
          adjustFailureText, planPanelKeydownIntent } from './planPanels.js'
 
 /**
+ * 批准后调整面板（从 usePlanPanels 抽出，保持原行为）。
+ * @param {object} deps 依赖集合
+ * @param {any} deps.currentSessionId 当前会话 id
+ * @param {Function} deps.planExecProgressOf 计划执行进度
+ * @param {Function} deps.adjustPlanAfterApproval 批准后调整
+ * @param {Function} deps.closePlanViewer 关闭完整计划抽屉
+ * @param {Function} deps.locatePlanCardById 按计划卡 id 定位
+ * @param {any} deps.notify 通知对象
+ */
+const createPlanAdjust = ({
+  currentSessionId, planExecProgressOf, adjustPlanAfterApproval, closePlanViewer, locatePlanCardById, notify
+}) => {
+  // 批准后调整面板：按当前状态算默认档与代价，提交交给引擎，成功收口、失败留在面板给下一步。
+  const planAdjust = reactive({
+    open: false, m: null, fromViewer: false,
+    running: false, done: 0, doing: 0, total: 0, failed: 0, stepLabel: '',
+    busy: false, error: '', suggestReplan: false
+  })
+  // 面板打开期间本轮结束/新清单到达：running 跟着消息对象走，选项与二次确认不撒谎。
+  watch(() => planAdjust.m && planAdjust.m.loading, v => {
+    if (!planAdjust.open) return
+    planAdjust.running = !!v
+  })
+  // 切会话：面板与它挂的那条消息一起作废，避免把意见发到新会话。
+  watch(currentSessionId, () => {
+    planAdjust.open = false
+    planAdjust.m = null
+    planAdjust.error = ''
+    planAdjust.suggestReplan = false
+  })
+  const openPlanAdjust = (m, fromViewer = false) => {
+    const c = m && m.planCard
+    if (!canOpenPlanAdjust(c)) return
+    const proj = projectPlanProgress(planExecProgressOf(m))
+    planAdjust.m = m
+    planAdjust.fromViewer = !!fromViewer
+    planAdjust.running = !!m.loading
+    planAdjust.done = proj.done
+    planAdjust.doing = proj.doing
+    planAdjust.total = proj.total
+    planAdjust.failed = proj.failed
+    planAdjust.stepLabel = proj.stepLabel
+    planAdjust.busy = false
+    planAdjust.error = ''
+    planAdjust.suggestReplan = false
+    planAdjust.open = true
+  }
+  const closePlanAdjust = () => {
+    if (planAdjust.busy) return
+    planAdjust.open = false
+    planAdjust.m = null
+    planAdjust.error = ''
+    planAdjust.suggestReplan = false
+  }
+  const submitPlanAdjust = async ({ text, mode }) => {
+    if (planAdjust.busy) return
+    const m = planAdjust.m
+    if (!m) return
+    planAdjust.busy = true
+    planAdjust.error = ''
+    planAdjust.suggestReplan = false
+    let r
+    try {
+      r = await adjustPlanAfterApproval(m, text, mode)
+    } catch (e) {
+      r = { ok: false, reason: 'error' }
+    }
+    planAdjust.busy = false
+    if (!r || !r.ok) {
+      const failure = adjustFailureText(r && r.reason)
+      planAdjust.error = failure.error
+      planAdjust.suggestReplan = failure.suggestReplan
+      return
+    }
+    const wasRunning = planAdjust.running
+    const fromViewer = planAdjust.fromViewer
+    planAdjust.open = false
+    planAdjust.m = null
+    planAdjust.error = ''
+    planAdjust.suggestReplan = false
+    if (fromViewer) closePlanViewer()
+    notify.info(mode === 'replan'
+      ? (wasRunning ? '已停止本轮，正在按新意见重新计划' : '正在按新意见重新计划')
+      : (r.queued
+        ? '这一轮暂时收不下，已排队：目标轮下一次开跑时自动送达'
+        : '已送到正在执行的一轮，下一步开始前生效'))
+  }
+  const locateReplanned = m => {
+    const id = m && m.planCard && m.planCard.replannedBy && m.planCard.replannedBy.cardId
+    locatePlanCardById(id)
+  }
+  const locatePlanSource = m => {
+    const id = m && m.planCard && m.planCard.adjustFrom && m.planCard.adjustFrom.cardId
+    locatePlanCardById(id)
+  }
+  return {
+    planAdjust, openPlanAdjust, closePlanAdjust, submitPlanAdjust, locateReplanned, locatePlanSource
+  }
+}
+
+/**
  * @param {object} ctx 注入项
  * @param ctx.messages () => 消息数组（引擎取值函数）
  * @param {any} ctx.currentSessionId 当前会话 id
@@ -137,89 +238,11 @@ export const usePlanPanels = ctx => {
     if (mi >= 0) jumpToPlan(mi)
   }
 
-  // 批准后调整面板：按当前状态算默认档与代价，提交交给引擎，成功收口、失败留在面板给下一步。
-  const planAdjust = reactive({
-    open: false, m: null, fromViewer: false,
-    running: false, done: 0, doing: 0, total: 0, failed: 0, stepLabel: '',
-    busy: false, error: '', suggestReplan: false
+  const {
+    planAdjust, openPlanAdjust, closePlanAdjust, submitPlanAdjust, locateReplanned, locatePlanSource
+  } = createPlanAdjust({
+    currentSessionId, planExecProgressOf, adjustPlanAfterApproval, closePlanViewer, locatePlanCardById, notify
   })
-  // 面板打开期间本轮结束/新清单到达：running 跟着消息对象走，选项与二次确认不撒谎。
-  watch(() => planAdjust.m && planAdjust.m.loading, v => {
-    if (!planAdjust.open) return
-    planAdjust.running = !!v
-  })
-  // 切会话：面板与它挂的那条消息一起作废，避免把意见发到新会话。
-  watch(currentSessionId, () => {
-    planAdjust.open = false
-    planAdjust.m = null
-    planAdjust.error = ''
-    planAdjust.suggestReplan = false
-  })
-  const openPlanAdjust = (m, fromViewer = false) => {
-    const c = m && m.planCard
-    if (!canOpenPlanAdjust(c)) return
-    const proj = projectPlanProgress(planExecProgressOf(m))
-    planAdjust.m = m
-    planAdjust.fromViewer = !!fromViewer
-    planAdjust.running = !!m.loading
-    planAdjust.done = proj.done
-    planAdjust.doing = proj.doing
-    planAdjust.total = proj.total
-    planAdjust.failed = proj.failed
-    planAdjust.stepLabel = proj.stepLabel
-    planAdjust.busy = false
-    planAdjust.error = ''
-    planAdjust.suggestReplan = false
-    planAdjust.open = true
-  }
-  const closePlanAdjust = () => {
-    if (planAdjust.busy) return
-    planAdjust.open = false
-    planAdjust.m = null
-    planAdjust.error = ''
-    planAdjust.suggestReplan = false
-  }
-  const submitPlanAdjust = async ({ text, mode }) => {
-    if (planAdjust.busy) return
-    const m = planAdjust.m
-    if (!m) return
-    planAdjust.busy = true
-    planAdjust.error = ''
-    planAdjust.suggestReplan = false
-    let r
-    try {
-      r = await adjustPlanAfterApproval(m, text, mode)
-    } catch (e) {
-      r = { ok: false, reason: 'error' }
-    }
-    planAdjust.busy = false
-    if (!r || !r.ok) {
-      const failure = adjustFailureText(r && r.reason)
-      planAdjust.error = failure.error
-      planAdjust.suggestReplan = failure.suggestReplan
-      return
-    }
-    const wasRunning = planAdjust.running
-    const fromViewer = planAdjust.fromViewer
-    planAdjust.open = false
-    planAdjust.m = null
-    planAdjust.error = ''
-    planAdjust.suggestReplan = false
-    if (fromViewer) closePlanViewer()
-    notify.info(mode === 'replan'
-      ? (wasRunning ? '已停止本轮，正在按新意见重新计划' : '正在按新意见重新计划')
-      : (r.queued
-        ? '这一轮暂时收不下，已排队：目标轮下一次开跑时自动送达'
-        : '已送到正在执行的一轮，下一步开始前生效'))
-  }
-  const locateReplanned = m => {
-    const id = m && m.planCard && m.planCard.replannedBy && m.planCard.replannedBy.cardId
-    locatePlanCardById(id)
-  }
-  const locatePlanSource = m => {
-    const id = m && m.planCard && m.planCard.adjustFrom && m.planCard.adjustFrom.cardId
-    locatePlanCardById(id)
-  }
 
   // 卡片本体收在共用组件；这里只剩 PC 特有的意见框文案与键盘直达。
   const planEditPlaceholder = computed(() => isNarrow.value

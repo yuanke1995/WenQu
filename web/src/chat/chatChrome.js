@@ -91,63 +91,75 @@ export const desiredChipKeys = ({ goalModeOn, goalArmed, hasSessionGoal,
   ...histRefs.map(histKeyOf)
 ].filter(Boolean)
 
+const goalChipDescriptor = () => ({
+  kind: 'goal', icon: 'aim', name: '深度执行', head: true,
+  title: '深度执行：写下任务，回车开始（跨轮自动推进，直到完成）',
+  delTitle: '退出深度执行'
+})
+
+const fileChipDescriptor = (key, files, { isPastedText, pasteTitle, pasteSub, fmtSize }) => {
+  const f = files.find(x => fileKeyOf(x) === key)
+  if (!f) return null
+  const paste = isPastedText(f)
+  return {
+    kind: 'file', icon: 'file', paste,
+    name: paste ? pasteTitle(f.name) : f.name,
+    sub: paste ? pasteSub(f) : (f.uploading ? '上传中…' : (f.error ? '上传失败' : fmtSize(f.size))),
+    state: f.uploading ? 'uploading' : (f.error ? 'err' : (f.expired ? 'expired' : '')),
+    title: f.error || (paste ? '点击查看粘贴的全文' : f.name),
+    delTitle: '移除该附件',
+    fileId: f.fileId || '', mime: f.mime || '', size: f.size || 0
+  }
+}
+
+const imageChipDescriptor = (key, images) => {
+  const p = images.find(x => imgKeyOf(x) === key)
+  if (!p) return null
+  return { kind: 'img', icon: 'img', name: '', thumb: p.dataUrl,
+           title: '待发送图片（悬浮可看大图）', delTitle: '移除该图片' }
+}
+
+const mentionChipDescriptor = (key, mentions) => {
+  const mm = mentions.find(x => menKeyOf(x) === key)
+  if (!mm) return null
+  return {
+    kind: 'mention', mod: mm.type, icon: mm.type === 'doc' ? 'mention' : mm.type,
+    name: mm.name || mm.id,
+    title: MENTION_TIP[mm.type] || '该引用只对本轮生效', delTitle: '移除该引用',
+    mtype: mm.type, id: mm.id
+  }
+}
+
+const skillChipDescriptor = (key, skills) => {
+  const n = key.slice(2)
+  if (!skills.includes(n)) return null
+  return { kind: 'skill', name: n, avatar: n.slice(0, 1),
+           title: '本轮带上这个技能', delTitle: '移除该技能' }
+}
+
+const histChipDescriptor = (key, histRefs, histChipLabel) => {
+  const h = histRefs.find(x => histKeyOf(x) === key)
+  if (!h) return null
+  return {
+    kind: 'hist', icon: 'hist', name: histChipLabel(h) || h.messageId,
+    title: '作为本轮上下文带给模型', delTitle: '移除该引用', messageId: h.messageId
+  }
+}
+
 /** key → 画一颗 chip 所需的全部信息；随行数组与格式化口径以参数注入。 */
 export const chipDescriptorOf = (key, state, deps = {}) => {
   const { isPastedText = () => false, pasteTitle = (n => n), pasteSub = () => '',
           fmtSize = () => '', histChipLabel = () => '' } = deps
   const { files = [], images = [], mentions = [], skills = [], histRefs = [] } = state
   if (!key) return null
-  if (key === GOAL_KEY) {
-    return {
-      kind: 'goal', icon: 'aim', name: '深度执行', head: true,
-      title: '深度执行：写下任务，回车开始（跨轮自动推进，直到完成）',
-      delTitle: '退出深度执行'
-    }
-  }
+  if (key === GOAL_KEY) return goalChipDescriptor()
   if (/^f\d+$/.test(key)) {
-    const f = files.find(x => fileKeyOf(x) === key)
-    if (!f) return null
-    const paste = isPastedText(f)
-    return {
-      kind: 'file', icon: 'file', paste,
-      name: paste ? pasteTitle(f.name) : f.name,
-      sub: paste ? pasteSub(f) : (f.uploading ? '上传中…' : (f.error ? '上传失败' : fmtSize(f.size))),
-      state: f.uploading ? 'uploading' : (f.error ? 'err' : (f.expired ? 'expired' : '')),
-      title: f.error || (paste ? '点击查看粘贴的全文' : f.name),
-      delTitle: '移除该附件',
-      fileId: f.fileId || '', mime: f.mime || '', size: f.size || 0
-    }
+    return fileChipDescriptor(key, files, { isPastedText, pasteTitle, pasteSub, fmtSize })
   }
-  if (/^p\d+$/.test(key)) {
-    const p = images.find(x => imgKeyOf(x) === key)
-    if (!p) return null
-    return { kind: 'img', icon: 'img', name: '', thumb: p.dataUrl,
-             title: '待发送图片（悬浮可看大图）', delTitle: '移除该图片' }
-  }
-  if (key.startsWith('m:')) {
-    const mm = mentions.find(x => menKeyOf(x) === key)
-    if (!mm) return null
-    return {
-      kind: 'mention', mod: mm.type, icon: mm.type === 'doc' ? 'mention' : mm.type,
-      name: mm.name || mm.id,
-      title: MENTION_TIP[mm.type] || '该引用只对本轮生效', delTitle: '移除该引用',
-      mtype: mm.type, id: mm.id
-    }
-  }
-  if (key.startsWith('s:')) {
-    const n = key.slice(2)
-    if (!skills.includes(n)) return null
-    return { kind: 'skill', name: n, avatar: n.slice(0, 1),
-             title: '本轮带上这个技能', delTitle: '移除该技能' }
-  }
-  if (key.startsWith('h:')) {
-    const h = histRefs.find(x => histKeyOf(x) === key)
-    if (!h) return null
-    return {
-      kind: 'hist', icon: 'hist', name: histChipLabel(h) || h.messageId,
-      title: '作为本轮上下文带给模型', delTitle: '移除该引用', messageId: h.messageId
-    }
-  }
+  if (/^p\d+$/.test(key)) return imageChipDescriptor(key, images)
+  if (key.startsWith('m:')) return mentionChipDescriptor(key, mentions)
+  if (key.startsWith('s:')) return skillChipDescriptor(key, skills)
+  if (key.startsWith('h:')) return histChipDescriptor(key, histRefs, histChipLabel)
   return null
 }
 

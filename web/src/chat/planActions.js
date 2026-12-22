@@ -92,12 +92,7 @@ export const adjustPlanAfterApproval = async (m, text, mode, ctx) => {
   return r
 }
 
-/**
- * 批准后调整：停止并重新计划。旧卡冻结当前进度后保留记录，意见作为新一轮问题发出；
- * 新一轮强制计划模式，并带 planBaseId，服务端据此把旧计划与进度拼进提示词、给新卡落血缘。
- * @returns {Promise<{ok:boolean, reason?:string}>}
- */
-export const replanAfterApproval = async (m, raw, ctx) => {
+const validateReplanInput = (m, raw, ctx) => {
   const q = String(raw || '').trim()
   if (!q) return { ok: false, reason: 'empty' }
   const c = m && m.planCard
@@ -109,42 +104,62 @@ export const replanAfterApproval = async (m, raw, ctx) => {
   if (!ctx.model()) return { ok: false, reason: 'model' }
   // 同一会话同时只能跑一轮：别把「另一轮在跑」当成可停止的那一轮
   if (ctx.loading() && !m.loading) return { ok: false, reason: 'busy' }
+  return { ok: true, q, c, sid }
+}
 
+const freezePlanProgress = (m, c, ctx) => {
   // 1. 冻结旧卡进度：新一轮一写 todo，实时清单就不属于旧轮了；先留一份，界面在历史清单到达前也不闪空
   const prog = ctx.progressOf(m)
-  if (prog) {
-    c.execSnapshot = {
-      items: prog.items.map(it => ({ text: it.text, status: it.status })),
-      done: prog.done,
-      total: prog.total,
-      failed: prog.failed
-    }
+  if (!prog) return
+  c.execSnapshot = {
+    items: prog.items.map(it => ({ text: it.text, status: it.status })),
+    done: prog.done,
+    total: prog.total,
+    failed: prog.failed
   }
+}
 
+const stopRunningTurnForReplan = async (m, sid, ctx) => {
   // 2. 执行中的轮次：等「本地收尾 + 服务端确认停止」两件事都完成，再发新一轮（否则会撞会话互斥）
-  if (m.loading) {
-    if (ctx.hasLocalStream(sid)) {
-      const serverAnswered = await ctx.stop()
-      await ctx.settle(m)
-      if (!serverAnswered || m.loading) return { ok: false, reason: 'stop-failed' }
-    } else {
-      await ctx.settle(m)
-      if (m.loading) return { ok: false, reason: 'stop-failed' }
-    }
+  if (!m.loading) return true
+  if (ctx.hasLocalStream(sid)) {
+    const serverAnswered = await ctx.stop()
+    await ctx.settle(m)
+    return !!(serverAnswered && !m.loading)
   }
+  await ctx.settle(m)
+  return !m.loading
+}
 
-  // 3. 旧卡定格「已重新规划」：不是作废，执行记录与产物都留着。
-  // 同时写一条本机标记：新计划落库前刷新/换页，旧卡也不会退回「已批准」并重新露出调整入口
-  c.replannedAt = Date.now()
-  if (c.id) ctx.markReplanned(sid, c.id, c.replannedAt)
+const buildReplanFrom = (c, ctx) => {
   const snap = c.execSnapshot
-  const from = {
+  return {
     cardId: c.id || '',
     version: ctx.versionOf(c),
     done: snap ? snap.done : 0,
     total: snap ? snap.total : (ctx.stepCount(c.plan) || 0),
     failed: snap ? snap.failed : 0
   }
+}
+
+/**
+ * 批准后调整：停止并重新计划。旧卡冻结当前进度后保留记录，意见作为新一轮问题发出；
+ * 新一轮强制计划模式，并带 planBaseId，服务端据此把旧计划与进度拼进提示词、给新卡落血缘。
+ * @returns {Promise<{ok:boolean, reason?:string}>}
+ */
+export const replanAfterApproval = async (m, raw, ctx) => {
+  const v = validateReplanInput(m, raw, ctx)
+  if (!v.ok) return { ok: false, reason: v.reason }
+  const { q, c, sid } = v
+
+  freezePlanProgress(m, c, ctx)
+  if (!(await stopRunningTurnForReplan(m, sid, ctx))) return { ok: false, reason: 'stop-failed' }
+
+  // 3. 旧卡定格「已重新规划」：不是作废，执行记录与产物都留着。
+  // 同时写一条本机标记：新计划落库前刷新/换页，旧卡也不会退回「已批准」并重新露出调整入口
+  c.replannedAt = Date.now()
+  if (c.id) ctx.markReplanned(sid, c.id, c.replannedAt)
+  const from = buildReplanFrom(c, ctx)
   ctx.launch(q, from)
   return { ok: true }
 }

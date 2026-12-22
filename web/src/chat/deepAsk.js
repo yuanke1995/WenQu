@@ -66,13 +66,23 @@ export const askPickGuard = (m, expired) =>
 export const shouldAdvanceCustom = (q, doAdvance, answered) =>
   !!(doAdvance && q && !q.multi && (typeof answered === 'function' ? answered() : answered))
 
+const askInitialHi = (customOn, picks, total) =>
+  customOn ? total - 1 : (picks.length ? picks[picks.length - 1] : -1)
+
+const askEnterIntent = (hi, optionsCount) => {
+  if (hi == null) return { type: 'noop', prevent: true }
+  return hi < optionsCount
+    ? { type: 'pick', index: hi, prevent: true }
+    : { type: 'custom', prevent: true }
+}
+
 /** 提问面板键盘意图：移动高亮行、确认选项/自定义行，或 null 放行。 */
 export const askPanelKeydownIntent = (e, state) => {
   const { busy, answered, expired, optionsCount, inInput,
           picks = [], customOn = false, hi = null } = state
   if (busy || answered || expired) return null
   const total = optionsCount + 1
-  const last = customOn ? total - 1 : (picks.length ? picks[picks.length - 1] : -1)
+  const last = askInitialHi(customOn, picks, total)
   const cur = hi == null ? last : hi
   if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
     return { type: 'move', hi: (cur + 1) % total, prevent: true }
@@ -81,10 +91,7 @@ export const askPanelKeydownIntent = (e, state) => {
     return { type: 'move', hi: (cur - 1 + total) % total, prevent: true }
   }
   if (!inInput && (e.key === 'Enter' || e.key === ' ')) {
-    if (hi == null) return { type: 'noop', prevent: true }
-    return hi < optionsCount
-      ? { type: 'pick', index: hi, prevent: true }
-      : { type: 'custom', prevent: true }
+    return askEnterIntent(hi, optionsCount)
   }
   return null
 }

@@ -3,60 +3,14 @@
 // 和后端 config/checkstyle/checkstyle.xml 同一套思路：只挑「AI 生成代码最容易退化、
 // 且能被机器判定」的规则，尤其是文件规模与函数规模——它们直接对应「没解耦」。
 //
-// 存量违规用 eslint.config.js 里的 ignores 白名单放过；新文件从第一天起必须合规
-// （棘轮策略：只许变好，不许变坏）。每拆完一个白名单文件就删掉它那一行。
+// 存量白名单已于 2026-12-22 全部清零（GRANDFATHERED 槽位删除），即日起全量文件按同一套规则执行，
+// 新增代码必须一次合规（棘轮策略：只许变好，不许变坏）。
 //
 // 跑法：cd web && npm run lint        只看错误
 //       cd web && npm run lint:report 输出每个文件的行数超标清单
 import js from '@eslint/js'
 import globals from 'globals'
 import pluginVue from 'eslint-plugin-vue'
-
-/**
- * 存量超大文件白名单。
- * 只允许放「本次改动之前就已超限」的文件，且必须在 commit message 里写理由。
- * 目标是把这份名单清空——它就是前端解耦进度的度量。
- */
-const GRANDFATHERED = [
-  // 超大文件（只超行数，没有其它错误）
-
-  // 由 `eslint . -f json` 实测生成：本次引入规则前就已存在违规的 96 个文件。
-  // 这些文件只豁免本次引入的规则，其它规则照常生效；重构后逐个删除对应行。
-  'src/agents/useDelegationTopo.js',
-  'src/chat/answerViewer.js',
-  'src/chat/applyDonePayload.js',
-  'src/chat/approvalActions.js',
-  'src/chat/blocks.js',
-  'src/chat/chatChrome.js',
-    'src/chat/deepAsk.js',
-  'src/chat/deliveries.js',
-  'src/chat/goalActions.js',
-  'src/chat/historyRows.js',
-  'src/chat/memberLiveState.js',
-  'src/chat/planActions.js',
-  'src/chat/processEvents.js',
-  'src/chat/roundSummary.js',
-  'src/chat/sessionSwitch.js',
-  'src/chat/steerQueue.js',
-  'src/chat/streamPlanFrames.js',
-  'src/chat/streamReducer.js',
-  'src/chat/streamSubagentFrames.js',
-  'src/chat/streamToolFrames.js',
-  'src/chat/timelineWrite.js',
-  'src/chat/toolBrief.js',
-  'src/chat/turnBody.js',
-  'src/chat/turnProcess.js',
-  'src/chat/useChatActions.js',
-  'src/chat/useChatChrome.js',
-  'src/chat/useCommandPanels.js',
-  'src/chat/useDeepAsk.js',
-  'src/chat/useEditResend.js',
-  'src/chat/useNotifications.js',
-  'src/chat/usePlanPanels.js',
-    'src/components/TeamPanel.vue',
-    'src/components/ops/AnnouncementPanel.vue',
-  'src/components/permissions/PermissionEditor.vue',
-  ]
 
 export default [
   // 构建产物与依赖不参与检查
@@ -136,27 +90,6 @@ export default [
     files: ['**/*.vue'],
     rules: {
       'no-unused-vars': 'off',
-    },
-  },
-
-  // 存量超大文件：只豁免「规模」两条，其余缺陷类规则照常生效。
-  // 这样这些文件在重构过程中仍然会被抓出真实 bug，只是不再因为行数报警。
-  {
-    files: GRANDFATHERED,
-    rules: {
-      // 存量文件只豁免规模类规则；不豁免缺陷类（no-debugger/eqeqeq 等始终生效）
-      'max-lines': 'off',
-      'max-lines-per-function': 'off',
-      'complexity': 'off',
-      'max-depth': 'off',
-      'max-params': 'off',
-      'prefer-const': 'off',
-      'vue/no-use-v-if-with-v-for': 'off',
-      'vue/no-unused-vars': 'off',
-      'vue/no-mutating-props': 'off',
-      'vue/no-dupe-keys': 'off',
-      // 中文 UI 文案里用全角空格排版（如「全角竖线」两侧），是有意的排版而非误输入
-      'no-irregular-whitespace': 'off',
     },
   },
 

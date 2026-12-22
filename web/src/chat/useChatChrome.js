@@ -17,15 +17,35 @@ import { useChatScroll as _useChatScroll } from './useChatScroll.js'
 import { useChatPanels as _useChatPanels } from './useChatPanels.js'
 import { useSourceFocus as _useSourceFocus } from './useSourceFocus.js'
 
-export const useChatChrome = ctx => {
-  const isRef = v => !!v && typeof v === 'object' && 'value' in v
-  const read = v => isRef(v) ? v.value : (typeof v === 'function' ? v() : v)
-  const write = (v, next) => { if (isRef(v)) v.value = next }
-  // 只读引擎值允许 getter 或 ref；watch 源两种形状都能直接用。
-  const asRef = (v, fallback) => isRef(v) ? v
-    : (typeof v === 'function' ? computed(v) : ref(v === undefined ? fallback : v))
-  const asSource = v => isRef(v) ? v : (typeof v === 'function' ? v : ref(v))
+const DISCLAIMER_TEXT = `
+### 一、内容生成方式
 
+本系统的回答由人工智能模型基于知识库检索结果**自动生成**，仅供学习与工作参考，不构成任何形式的专业建议（包括但不限于法律、医疗、财务、投资建议），亦不代表系统开发方与运营方的官方立场。
+
+### 二、准确性不作保证
+
+AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**之处。知识库内容可能更新滞后，回答引用的资料版本可能与最新版本存在差异。重要信息（如操作规范、数据口径、流程要求、审批条件等）请以**官方文档、正式通知或相关业务部门的确认为准**。
+
+### 三、引用来源说明
+
+回答中标注的引用来源仅用于帮助定位参考资料。受文档分块与摘要机制影响，展示的片段可能与原文存在出入，完整含义请以知识块原文及原始文档为准。
+
+### 四、使用限制
+
+请勿仅依赖本系统的回答做出对个人或组织有重大影响的决策。因使用或依赖本系统内容而产生的任何直接或间接损失，系统提供方不承担责任。请遵守信息安全相关规定，**不要在提问中输入密码、密钥、客户隐私等敏感信息**。
+
+### 五、反馈与改进
+
+如发现回答有误或内容不当，可通过回答下方的反馈按钮告知我们，帮助我们持续改进。`
+
+const resolveHooks = ctx => ({
+  useThinkPanel: ctx.useThinkPanel || _useThinkPanel,
+  useChatScroll: ctx.useChatScroll || _useChatScroll,
+  useChatPanels: ctx.useChatPanels || _useChatPanels,
+  useSourceFocus: ctx.useSourceFocus || _useSourceFocus
+})
+
+const createDomEnv = ctx => {
   const win = ctx.win || (typeof window !== 'undefined' ? window
     : { innerWidth: 0, innerHeight: 0, addEventListener () {}, removeEventListener () {} })
   const doc = ctx.doc || (typeof document !== 'undefined' ? document
@@ -36,7 +56,17 @@ export const useChatChrome = ctx => {
     : { getItem: () => null, setItem: () => {} })
   const schedule = ctx.setTimeout || setTimeout
   const cancel = ctx.clearTimeout || clearTimeout
+  return { win, doc, storage, schedule, cancel }
+}
 
+const createValueTools = (ctx, env) => {
+  const isRef = v => !!v && typeof v === 'object' && 'value' in v
+  const read = v => isRef(v) ? v.value : (typeof v === 'function' ? v() : v)
+  const write = (v, next) => { if (isRef(v)) v.value = next }
+  // 只读引擎值允许 getter 或 ref；watch 源两种形状都能直接用。
+  const asRef = (v, fallback) => isRef(v) ? v
+    : (typeof v === 'function' ? computed(v) : ref(v === undefined ? fallback : v))
+  const asSource = v => isRef(v) ? v : (typeof v === 'function' ? v : ref(v))
   // 提示入口：优先取带分级方法的对象；ctx 只给一个函数时四级共用它。
   const rawNotify = ctx.message || ctx.notify
   const notify = typeof rawNotify === 'function'
@@ -48,16 +78,14 @@ export const useChatChrome = ctx => {
   }
   const oneLine = ctx.oneLine || ((s, n) => String(s || '').replace(/\s+/g, ' ').slice(0, n))
   const maxFiles = read(ctx.MAX_FILES) ?? MAX_FILES
-  const viewport = () => ({ w: win.innerWidth || 0, h: win.innerHeight || 0 })
+  const viewport = () => ({ w: env.win.innerWidth || 0, h: env.win.innerHeight || 0 })
   const styleOf = ctx.styleOf || (typeof getComputedStyle === 'function'
     ? (el => getComputedStyle(el)) : (() => ({ paddingTop: '0px' })))
+  return { isRef, read, write, asRef, asSource, notify, submitFeedback, oneLine, maxFiles, viewport, styleOf }
+}
 
-  // 现成 hook 可由 ctx 覆盖；无覆盖时用同目录实现。
-  const useThinkPanel = ctx.useThinkPanel || _useThinkPanel
-  const useChatScroll = ctx.useChatScroll || _useChatScroll
-  const useChatPanels = ctx.useChatPanels || _useChatPanels
-  const useSourceFocus = ctx.useSourceFocus || _useSourceFocus
-
+const createBaseState = (ctx, env, tools) => {
+  const { read, write, isRef } = tools
   const router = ctx.router
   const route = ctx.route
 
@@ -83,30 +111,42 @@ export const useChatChrome = ctx => {
     router?.push('/agents')
   }
 
-  const panelStoredRaw = (() => { try { return storage.getItem('app_panel') } catch (e) { return null } })()
-  const panelStored = ref(panelStoredOf(panelStoredRaw, win.innerWidth || 0))
+  const panelStoredRaw = (() => { try { return env.storage.getItem('app_panel') } catch (e) { return null } })()
+  const panelStored = ref(panelStoredOf(panelStoredRaw, env.win.innerWidth || 0))
   const panelOpen = computed(() => panelOpenOf(!!read(ctx.isNarrow), panelStored.value))
   const mPanelOpen = ref(false)
   const togglePanel = () => {
     if (read(ctx.isNarrow)) { mPanelOpen.value = !mPanelOpen.value; return }
     panelStored.value = !panelStored.value
-    try { storage.setItem('app_panel', panelStored.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
+    try { env.storage.setItem('app_panel', panelStored.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
   }
 
   const processMsg = computed(() => processMsgOf(read(ctx.messages)))
   const qaAnchors = computed(() => (ctx.buildQaAnchors || buildQaAnchors)(read(ctx.messages) || []))
-  const anchorQ = a => anchorQOf(a, oneLine)
-  const anchorA = a => anchorAOf(a, oneLine)
+  const anchorQ = a => anchorQOf(a, tools.oneLine)
+  const anchorA = a => anchorAOf(a, tools.oneLine)
   const sessionPlans = computed(() => (ctx.buildSessionPlans || buildSessionPlans)(
     read(ctx.messages) || [], ctx.planStepCount || planStepCount))
 
+  return {
+    router, route, goalArmed, goalStarting, composerRef, inlineKeys, box,
+    clusterIconOf, questionFor, goManageAgents,
+    panelStoredRaw, panelStored, panelOpen, mPanelOpen, togglePanel,
+    processMsg, qaAnchors, anchorQ, anchorA, sessionPlans
+  }
+}
+
+const createPanelHooks = (ctx, env, tools, base, hooksImpl) => {
+  const { asRef } = tools
+  const { read } = tools
+  const { box, qaAnchors } = base
   const {
     thinkHoverRef, thinkPanelPos, thinkPanelEl, mThinkOpen, thinkHoverModel, thinkPanelVisible,
     toggleThinkSheet, onDocPointerDown, thinkPanelCaps, thinkPanelLevelOptions, thinkPanelCurrentLevel,
     thinkPanelStrengthText, thinkPanelFoot, pillLevelRef, pillLevelBadge, pillLevelTitle, thinkPanelCtxText,
     onModelOptionHover, scheduleThinkHide, onThinkPanelEnter, onThinkPanelLeave, onModelSelectOpenChange,
     hideThinkPanel
-  } = useThinkPanel({
+  } = hooksImpl.useThinkPanel({
     isCoarse: asRef(ctx.isCoarse, false),
     effectiveModel: asRef(ctx.effectiveModel, ''),
     currentOverrideModel: asRef(ctx.currentOverrideModel, ''),
@@ -116,33 +156,52 @@ export const useChatChrome = ctx => {
     currentLevelOf: ctx.currentLevelOf || (() => ''),
     deepOnOf: ctx.deepOnOf || (() => false),
     fmtWindow: ctx.fmtWindow || (() => ''),
-    viewport, schedule, cancel
+    viewport: tools.viewport, schedule: env.schedule, cancel: env.cancel
   })
 
   const {
     stickToBottom, tailSpacer, onMessagesScroll, scroll, scrollForce, updateTailSpacer,
     railVis, railHoverIdx, railPopStyle, railHoverAnchor, showAnchor, gotoAnchor, railActiveIdx, updateRailActive
-  } = useChatScroll({
+  } = hooksImpl.useChatScroll({
     box,
     messagesOf: () => read(ctx.messages),
     qaAnchorsOf: () => qaAnchors.value,
-    styleOf
+    styleOf: tools.styleOf
   })
 
   const {
     eventsOpen, eventsTurn, eventsMsg, eventsQuestion, eventsTitle, openEvents,
     srcOpenOf, toggleSrc, ctxCapOpen, ctxCapPos, ctxCapEl,
     showCtxCap, hideCtxCap, onCtxCapEnter, onCtxCapLeave
-  } = useChatPanels({ viewport, schedule, cancel })
+  } = hooksImpl.useChatPanels({ viewport: tools.viewport, schedule: env.schedule, cancel: env.cancel })
 
-  const { hoverSource, unhoverSource, locateSource, jumpToPlanRow } = useSourceFocus({
+  const { hoverSource, unhoverSource, locateSource, jumpToPlanRow } = hooksImpl.useSourceFocus({
     hoveredRef: asRef(ctx.hoveredRef, null),
-    doc, schedule,
+    doc: env.doc, schedule: env.schedule,
     messagesOf: () => read(ctx.messages),
     lastAiOf: () => read(ctx.lastAi)
   })
 
-  const jumpToPlan = mi => jumpToPlanRow(mi)
+  return {
+    thinkHoverRef, thinkPanelPos, thinkPanelEl, mThinkOpen, thinkHoverModel, thinkPanelVisible,
+    toggleThinkSheet, onDocPointerDown, thinkPanelCaps, thinkPanelLevelOptions, thinkPanelCurrentLevel,
+    thinkPanelStrengthText, thinkPanelFoot, pillLevelRef, pillLevelBadge, pillLevelTitle, thinkPanelCtxText,
+    onModelOptionHover, scheduleThinkHide, onThinkPanelEnter, onThinkPanelLeave, onModelSelectOpenChange,
+    hideThinkPanel,
+    stickToBottom, tailSpacer, onMessagesScroll, scroll, scrollForce, updateTailSpacer,
+    railVis, railHoverIdx, railPopStyle, railHoverAnchor, showAnchor, gotoAnchor, railActiveIdx, updateRailActive,
+    eventsOpen, eventsTurn, eventsMsg, eventsQuestion, eventsTitle, openEvents,
+    srcOpenOf, toggleSrc, ctxCapOpen, ctxCapPos, ctxCapEl, showCtxCap, hideCtxCap, onCtxCapEnter, onCtxCapLeave,
+    hoverSource, unhoverSource, locateSource, jumpToPlanRow
+  }
+}
+
+const createOverlayActions = (ctx, env, tools, base, hooks) => {
+  const { read, notify, submitFeedback } = tools
+  const { doc, schedule, cancel } = env
+  const { box } = base
+
+  const jumpToPlan = mi => hooks.jumpToPlanRow(mi)
   const openPlanFromRail = p => {
     const m = (read(ctx.messages) || [])[p.mi]
     if (!m || !m.planCard) return
@@ -155,7 +214,7 @@ export const useChatChrome = ctx => {
     ctx.openDispatchCard?.(msg, t)
     const anchor = ctx.spawnAnchorOf ? ctx.spawnAnchorOf(t) : t
     // 人是奔着那张卡去的：先解开贴底，别让随后的流式帧把视口又拽回底部
-    stickToBottom.value = false
+    hooks.stickToBottom.value = false
     // 四层折叠是刚改的状态，卡片要等这一拍渲染完才在 DOM 里；同步查会查空、白点一下
     nextTick(() => {
       const el = box.value && box.value.querySelector('[data-spawn="' + anchor + '"]')
@@ -191,26 +250,6 @@ export const useChatChrome = ctx => {
   }
 
   const disclaimerVisible = ref(false)
-  const DISCLAIMER_TEXT = `
-### 一、内容生成方式
-
-本系统的回答由人工智能模型基于知识库检索结果**自动生成**，仅供学习与工作参考，不构成任何形式的专业建议（包括但不限于法律、医疗、财务、投资建议），亦不代表系统开发方与运营方的官方立场。
-
-### 二、准确性不作保证
-
-AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**之处。知识库内容可能更新滞后，回答引用的资料版本可能与最新版本存在差异。重要信息（如操作规范、数据口径、流程要求、审批条件等）请以**官方文档、正式通知或相关业务部门的确认为准**。
-
-### 三、引用来源说明
-
-回答中标注的引用来源仅用于帮助定位参考资料。受文档分块与摘要机制影响，展示的片段可能与原文存在出入，完整含义请以知识块原文及原始文档为准。
-
-### 四、使用限制
-
-请勿仅依赖本系统的回答做出对个人或组织有重大影响的决策。因使用或依赖本系统内容而产生的任何直接或间接损失，系统提供方不承担责任。请遵守信息安全相关规定，**不要在提问中输入密码、密钥、客户隐私等敏感信息**。
-
-### 五、反馈与改进
-
-如发现回答有误或内容不当，可通过回答下方的反馈按钮告知我们，帮助我们持续改进。`
 
   const feedbackVisible = ref(false)
   const feedbackSubmitting = ref(false)
@@ -250,6 +289,86 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
     cancel(escArmTimer)
   }
   const stopNow = () => { disarmEsc(); ctx.stop?.() }
+  const cancelEscTimer = () => cancel(escArmTimer)
+
+  return {
+    jumpToPlan, openPlanFromRail, focusSpawn, focusHitl, revealApprovalCard,
+    disclaimerVisible,
+    feedbackVisible, feedbackSubmitting, feedbackText, feedbackTarget, openFeedback, doSubmitFeedback,
+    escArmed, escArmTimer, armEsc, disarmEsc, stopNow, cancelEscTimer
+  }
+}
+
+const restoreMentionNode = (el, ctx) => {
+  const type = el.getAttribute('data-wenqu-mtype')
+  const id = el.getAttribute('data-wenqu-id')
+  const name = el.getAttribute('data-wenqu-name')
+  if (type && id && !ctx.isMentioned?.(type, id)) {
+    ctx.toggleMention?.(type, { id, name, fileName: name })
+    return true
+  }
+  return false
+}
+
+const restoreSkillNode = (el, ctx, read) => {
+  const name = el.getAttribute('data-wenqu-name')
+  if (name && !(read(ctx.pickedSkills) || []).includes(name)) {
+    ctx.toggleSkill?.(name)
+    return true
+  }
+  return false
+}
+
+const restoreHistNode = (el, ctx, read) => {
+  const id = el.getAttribute('data-wenqu-id')
+  const hit = id && (read(ctx.histPool) || []).find(m => String(m.messageId) === String(id))
+  if (hit && !ctx.isHistPicked?.(hit.messageId)) {
+    ctx.toggleHistoryRef?.(hit)
+    return true
+  }
+  return false
+}
+
+const restoreChipNode = (el, k, ctx, read) => {
+  switch (k) {
+    case 'file':
+      return !!ctx.attachUploaded?.({
+        name: el.getAttribute('data-wenqu-name'), mime: el.getAttribute('data-wenqu-mime'),
+        size: Number(el.getAttribute('data-wenqu-size') || 0), fileId: el.getAttribute('data-wenqu-file-id')
+      })
+    case 'img':
+      return !!ctx.attachImage?.(el.getAttribute('data-wenqu-dataurl'))
+    case 'mention': return restoreMentionNode(el, ctx)
+    case 'skill': return restoreSkillNode(el, ctx, read)
+    case 'hist': return restoreHistNode(el, ctx, read)
+    default: return false
+  }
+}
+
+const createWenquChipsRestore = (ctx, tools) => {
+  const { read } = tools
+  // 粘回自己复制出去的一轮：只认 data-wenqu-* 属性，正文仍取 text/plain。
+  return html => {
+    const Parser = ctx.DOMParser || (typeof DOMParser !== 'undefined' ? DOMParser : null)
+    if (!Parser) return false
+    let pasted = null
+    try { pasted = new Parser().parseFromString(html, 'text/html') } catch (e) { return false }
+    const nodes = Array.from(pasted.querySelectorAll('[data-wenqu-kind]'))
+    if (!nodes.length) return false
+    let n = 0
+    for (const el of nodes) {
+      const k = el.getAttribute('data-wenqu-kind')
+      if (restoreChipNode(el, k, ctx, read)) n++
+    }
+    return n > 0
+  }
+}
+
+const createInputActions = (ctx, deps) => {
+  const { env, tools, base, hooks, actions, restoreWenquChips } = deps
+  const { read, write, notify, maxFiles } = tools
+  const { doc, schedule } = env
+  const { composerRef, box, goalArmed } = base
 
   const composerPlaceholder = computed(() => composerPlaceholderOf({
     loading: !!read(ctx.loading),
@@ -266,12 +385,12 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
     const intent = globalKeydownIntent(e, {
       loading: !!read(ctx.loading),
       previewOpen: !!read(ctx.previewUrl),
-      escArmed: escArmed.value,
+      escArmed: actions.escArmed.value,
       composerFocused: composerFocused(),
       hasText: !!read(ctx.text)
     })
-    if (intent === 'stop') stopNow()
-    else if (intent === 'arm') armEsc()
+    if (intent === 'stop') actions.stopNow()
+    else if (intent === 'arm') actions.armEsc()
     else if (intent === 'clear') write(ctx.text, '')
     else if (intent === 'blur') doc.activeElement?.blur?.()
   }
@@ -287,8 +406,8 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
     if (host.style.getPropertyValue('--chat-sbw') !== next) host.style.setProperty('--chat-sbw', next)
   }
   const onWindowResize = () => {
-    updateTailSpacer()
-    if (stickToBottom.value) scroll()
+    hooks.updateTailSpacer()
+    if (hooks.stickToBottom.value) hooks.scroll()
     syncScrollbarGutter()
   }
   const onOrientationChange = () => { schedule(onWindowResize, 120) }
@@ -357,9 +476,23 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
     ctx.closeAllPanels?.()
   }
 
+  return {
+    composerPlaceholder, composerFocused, onGlobalKeydown, onGlobalPaste,
+    syncScrollbarGutter, onWindowResize, onOrientationChange,
+    focusInput, openPreviewFromMsg, onDropFiles, onComposerPaste,
+    pasteView, openPasteView, attachInput, pickAttachments, onAttachChange,
+    openMentionPanel, hitsOverlay, onDocClickForMention
+  }
+}
+
+const createChipActions = (ctx, tools, base, input) => {
+  const { read } = tools
+  const { composerRef, inlineKeys } = base
+  const { focusInput, openPasteView } = input
+
   const desiredKeys = () => desiredChipKeys({
     goalModeOn: !!read(ctx.goalModeOn),
-    goalArmed: goalArmed.value,
+    goalArmed: base.goalArmed.value,
     hasSessionGoal: !!read(ctx.sessionGoal),
     files: read(ctx.pendingFiles) || [],
     images: read(ctx.pendingImages) || [],
@@ -385,14 +518,14 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
     const gone = new Set(removed)
     const hit = k => gone.has(k)
     const prune = (r, keyOf) => {
-      if (isRef(r) && r.value.some(x => hit(keyOf(x)))) r.value = r.value.filter(x => !hit(keyOf(x)))
+      if (tools.isRef(r) && r.value.some(x => hit(keyOf(x)))) r.value = r.value.filter(x => !hit(keyOf(x)))
     }
     prune(ctx.pendingFiles, fileKeyOf)
     prune(ctx.pendingImages, imgKeyOf)
     prune(ctx.pendingMentions, menKeyOf)
     prune(ctx.pendingHistoryRefs, histKeyOf)
     prune(ctx.pickedSkills, skillKeyOf)
-    if (goalOff) goalArmed.value = false
+    if (goalOff) base.goalArmed.value = false
   }
   const syncChips = () => {
     const cp = composerRef.value
@@ -408,39 +541,13 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
       openPasteView((read(ctx.pendingFiles) || []).find(x => fileKeyOf(x) === key))
     }
   }
-  // 粘回自己复制出去的一轮：只认 data-wenqu-* 属性，正文仍取 text/plain。
-  const restoreWenquChips = html => {
-    const Parser = ctx.DOMParser || (typeof DOMParser !== 'undefined' ? DOMParser : null)
-    if (!Parser) return false
-    let pasted = null
-    try { pasted = new Parser().parseFromString(html, 'text/html') } catch (e) { return false }
-    const nodes = Array.from(pasted.querySelectorAll('[data-wenqu-kind]'))
-    if (!nodes.length) return false
-    let n = 0
-    for (const el of nodes) {
-      const k = el.getAttribute('data-wenqu-kind')
-      if (k === 'file' && ctx.attachUploaded?.({
-        name: el.getAttribute('data-wenqu-name'), mime: el.getAttribute('data-wenqu-mime'),
-        size: Number(el.getAttribute('data-wenqu-size') || 0), fileId: el.getAttribute('data-wenqu-file-id')
-      })) n++
-      else if (k === 'img' && ctx.attachImage?.(el.getAttribute('data-wenqu-dataurl'))) n++
-      else if (k === 'mention') {
-        const type = el.getAttribute('data-wenqu-mtype')
-        const id = el.getAttribute('data-wenqu-id')
-        const name = el.getAttribute('data-wenqu-name')
-        if (type && id && !ctx.isMentioned?.(type, id)) { ctx.toggleMention?.(type, { id, name, fileName: name }); n++ }
-      } else if (k === 'skill') {
-        const name = el.getAttribute('data-wenqu-name')
-        if (name && !(read(ctx.pickedSkills) || []).includes(name)) { ctx.toggleSkill?.(name); n++ }
-      } else if (k === 'hist') {
-        const id = el.getAttribute('data-wenqu-id')
-        const hit = id && (read(ctx.histPool) || []).find(m => String(m.messageId) === String(id))
-        if (hit && !ctx.isHistPicked?.(hit.messageId)) { ctx.toggleHistoryRef?.(hit); n++ }
-      }
-    }
-    return n > 0
-  }
 
+  return { desiredKeys, chipOf, onKeys, syncChips, onChipClick }
+}
+
+const createLifecycle = (ctx, deps) => {
+  const { env, tools, base, hooks, actions, input, chips } = deps
+  const { read, asSource } = tools
   const todoOpen = ref(false)
   const srcCardOpen = ref(true)
   const goalOpen = ref(true)
@@ -450,54 +557,94 @@ AI 生成内容可能存在**错误、遗漏、过时或与实际情况不符**�
   const onMount = inSetup ? onMounted : () => {}
   const onUnmount = inSetup ? onUnmounted : () => {}
 
-  watch(qaAnchors, () => nextTick(updateRailActive), { deep: false })
-  watch(() => read(ctx.messages), () => nextTick(() => { updateTailSpacer(); scrollForce() }))
+  watch(base.qaAnchors, () => nextTick(hooks.updateRailActive), { deep: false })
+  watch(() => read(ctx.messages), () => nextTick(() => { hooks.updateTailSpacer(); hooks.scrollForce() }))
   watch([
     asSource(ctx.pendingFiles), asSource(ctx.pendingImages), asSource(ctx.pendingMentions),
     asSource(ctx.pickedSkills), asSource(ctx.pendingHistoryRefs), asSource(ctx.planModeOn),
-    asSource(ctx.goalModeOn), goalArmed, asSource(ctx.goalBarVisible),
+    asSource(ctx.goalModeOn), base.goalArmed, asSource(ctx.goalBarVisible),
     () => read(ctx.sessionGoal)?.status
-  ], syncChips, { deep: true })
-  onMount(() => doc.addEventListener('click', onDocClickForMention))
+  ], chips.syncChips, { deep: true })
+  onMount(() => env.doc.addEventListener('click', input.onDocClickForMention))
   onUnmount(() => {
-    win.removeEventListener('keydown', onGlobalKeydown)
-    win.removeEventListener('paste', onGlobalPaste)
-    win.removeEventListener('resize', onWindowResize)
-    win.removeEventListener('orientationchange', onOrientationChange)
-    doc.removeEventListener('pointerdown', onDocPointerDown)
-    cancel(escArmTimer)
+    env.win.removeEventListener('keydown', input.onGlobalKeydown)
+    env.win.removeEventListener('paste', input.onGlobalPaste)
+    env.win.removeEventListener('resize', input.onWindowResize)
+    env.win.removeEventListener('orientationchange', input.onOrientationChange)
+    env.doc.removeEventListener('pointerdown', hooks.onDocPointerDown)
+    actions.cancelEscTimer()
     ctx.stopTick?.()
   })
-  onUnmount(() => doc.removeEventListener('click', onDocClickForMention))
+  onUnmount(() => env.doc.removeEventListener('click', input.onDocClickForMention))
+
+  return { todoOpen, srcCardOpen, goalOpen }
+}
+
+export const useChatChrome = ctx => {
+  const env = createDomEnv(ctx)
+  const tools = createValueTools(ctx, env)
+  const hooksImpl = resolveHooks(ctx)
+  const base = createBaseState(ctx, env, tools)
+  const hooks = createPanelHooks(ctx, env, tools, base, hooksImpl)
+  const actions = createOverlayActions(ctx, env, tools, base, hooks)
+  const restoreWenquChips = createWenquChipsRestore(ctx, tools)
+  const input = createInputActions(ctx, { env, tools, base, hooks, actions, restoreWenquChips })
+  const chips = createChipActions(ctx, tools, base, input)
+  const lifecycle = createLifecycle(ctx, { env, tools, base, hooks, actions, input, chips })
 
   return {
-    router, route,
-    clusterIconOf, questionFor,
-    goalArmed, goalStarting, composerRef, inlineKeys, box,
-    thinkHoverRef, thinkPanelPos, thinkPanelEl, mThinkOpen, thinkHoverModel, thinkPanelVisible,
-    toggleThinkSheet, onDocPointerDown, thinkPanelCaps, thinkPanelLevelOptions, thinkPanelCurrentLevel,
-    thinkPanelStrengthText, thinkPanelFoot, pillLevelRef, pillLevelBadge, pillLevelTitle, thinkPanelCtxText,
-    onModelOptionHover, scheduleThinkHide, onThinkPanelEnter, onThinkPanelLeave, onModelSelectOpenChange,
-    hideThinkPanel,
-    goManageAgents,
-    stickToBottom, tailSpacer, onMessagesScroll, scroll, scrollForce, updateTailSpacer,
-    railVis, railHoverIdx, railPopStyle, railHoverAnchor, showAnchor, gotoAnchor, railActiveIdx, updateRailActive,
-    panelStoredRaw, panelStored, panelOpen, mPanelOpen, togglePanel, processMsg,
-    focusSpawn, focusHitl, revealApprovalCard,
-    eventsOpen, eventsTurn, eventsMsg, eventsQuestion, eventsTitle, openEvents,
-    srcOpenOf, toggleSrc, ctxCapOpen, ctxCapPos, ctxCapEl, showCtxCap, hideCtxCap, onCtxCapEnter, onCtxCapLeave,
-    sessionPlans, jumpToPlan, openPlanFromRail,
-    disclaimerVisible, DISCLAIMER_TEXT,
-    hoverSource, unhoverSource, locateSource, jumpToPlanRow,
-    feedbackVisible, feedbackSubmitting, feedbackText, feedbackTarget, openFeedback, doSubmitFeedback,
-    escArmed, escArmTimer, armEsc, disarmEsc, stopNow, composerPlaceholder,
-    onGlobalKeydown, onGlobalPaste, syncScrollbarGutter, onWindowResize, onOrientationChange,
-    focusInput, openPreviewFromMsg, onDropFiles, onComposerPaste,
-    pasteView, openPasteView, attachInput, pickAttachments, onAttachChange,
-    openMentionPanel, OVERLAY_ROOT_CLASSES, hitsOverlay, onDocClickForMention,
-    qaAnchors, anchorQ, anchorA,
+    router: base.router, route: base.route,
+    clusterIconOf: base.clusterIconOf, questionFor: base.questionFor,
+    goalArmed: base.goalArmed, goalStarting: base.goalStarting, composerRef: base.composerRef,
+    inlineKeys: base.inlineKeys, box: base.box,
+    thinkHoverRef: hooks.thinkHoverRef, thinkPanelPos: hooks.thinkPanelPos, thinkPanelEl: hooks.thinkPanelEl,
+    mThinkOpen: hooks.mThinkOpen, thinkHoverModel: hooks.thinkHoverModel, thinkPanelVisible: hooks.thinkPanelVisible,
+    toggleThinkSheet: hooks.toggleThinkSheet, onDocPointerDown: hooks.onDocPointerDown,
+    thinkPanelCaps: hooks.thinkPanelCaps, thinkPanelLevelOptions: hooks.thinkPanelLevelOptions,
+    thinkPanelCurrentLevel: hooks.thinkPanelCurrentLevel,
+    thinkPanelStrengthText: hooks.thinkPanelStrengthText, thinkPanelFoot: hooks.thinkPanelFoot,
+    pillLevelRef: hooks.pillLevelRef, pillLevelBadge: hooks.pillLevelBadge, pillLevelTitle: hooks.pillLevelTitle,
+    thinkPanelCtxText: hooks.thinkPanelCtxText,
+    onModelOptionHover: hooks.onModelOptionHover, scheduleThinkHide: hooks.scheduleThinkHide,
+    onThinkPanelEnter: hooks.onThinkPanelEnter, onThinkPanelLeave: hooks.onThinkPanelLeave,
+    onModelSelectOpenChange: hooks.onModelSelectOpenChange,
+    hideThinkPanel: hooks.hideThinkPanel,
+    goManageAgents: base.goManageAgents,
+    stickToBottom: hooks.stickToBottom, tailSpacer: hooks.tailSpacer, onMessagesScroll: hooks.onMessagesScroll,
+    scroll: hooks.scroll, scrollForce: hooks.scrollForce, updateTailSpacer: hooks.updateTailSpacer,
+    railVis: hooks.railVis, railHoverIdx: hooks.railHoverIdx, railPopStyle: hooks.railPopStyle,
+    railHoverAnchor: hooks.railHoverAnchor, showAnchor: hooks.showAnchor, gotoAnchor: hooks.gotoAnchor,
+    railActiveIdx: hooks.railActiveIdx, updateRailActive: hooks.updateRailActive,
+    panelStoredRaw: base.panelStoredRaw, panelStored: base.panelStored, panelOpen: base.panelOpen,
+    mPanelOpen: base.mPanelOpen, togglePanel: base.togglePanel, processMsg: base.processMsg,
+    focusSpawn: actions.focusSpawn, focusHitl: actions.focusHitl, revealApprovalCard: actions.revealApprovalCard,
+    eventsOpen: hooks.eventsOpen, eventsTurn: hooks.eventsTurn, eventsMsg: hooks.eventsMsg,
+    eventsQuestion: hooks.eventsQuestion, eventsTitle: hooks.eventsTitle, openEvents: hooks.openEvents,
+    srcOpenOf: hooks.srcOpenOf, toggleSrc: hooks.toggleSrc, ctxCapOpen: hooks.ctxCapOpen,
+    ctxCapPos: hooks.ctxCapPos, ctxCapEl: hooks.ctxCapEl, showCtxCap: hooks.showCtxCap,
+    hideCtxCap: hooks.hideCtxCap, onCtxCapEnter: hooks.onCtxCapEnter, onCtxCapLeave: hooks.onCtxCapLeave,
+    sessionPlans: base.sessionPlans, jumpToPlan: actions.jumpToPlan, openPlanFromRail: actions.openPlanFromRail,
+    disclaimerVisible: actions.disclaimerVisible, DISCLAIMER_TEXT,
+    hoverSource: hooks.hoverSource, unhoverSource: hooks.unhoverSource, locateSource: hooks.locateSource,
+    jumpToPlanRow: hooks.jumpToPlanRow,
+    feedbackVisible: actions.feedbackVisible, feedbackSubmitting: actions.feedbackSubmitting,
+    feedbackText: actions.feedbackText, feedbackTarget: actions.feedbackTarget,
+    openFeedback: actions.openFeedback, doSubmitFeedback: actions.doSubmitFeedback,
+    escArmed: actions.escArmed, escArmTimer: actions.escArmTimer, armEsc: actions.armEsc,
+    disarmEsc: actions.disarmEsc, stopNow: actions.stopNow, composerPlaceholder: input.composerPlaceholder,
+    onGlobalKeydown: input.onGlobalKeydown, onGlobalPaste: input.onGlobalPaste,
+    syncScrollbarGutter: input.syncScrollbarGutter, onWindowResize: input.onWindowResize,
+    onOrientationChange: input.onOrientationChange,
+    focusInput: input.focusInput, openPreviewFromMsg: input.openPreviewFromMsg,
+    onDropFiles: input.onDropFiles, onComposerPaste: input.onComposerPaste,
+    pasteView: input.pasteView, openPasteView: input.openPasteView, attachInput: input.attachInput,
+    pickAttachments: input.pickAttachments, onAttachChange: input.onAttachChange,
+    openMentionPanel: input.openMentionPanel, OVERLAY_ROOT_CLASSES,
+    hitsOverlay: input.hitsOverlay, onDocClickForMention: input.onDocClickForMention,
+    qaAnchors: base.qaAnchors, anchorQ: base.anchorQ, anchorA: base.anchorA,
     GOAL_KEY, fileKeyOf, imgKeyOf, menKeyOf, skillKeyOf, histKeyOf, MENTION_TIP,
-    desiredKeys, chipOf, onKeys, syncChips, onChipClick, restoreWenquChips,
-    todoOpen, srcCardOpen, goalOpen
+    desiredKeys: chips.desiredKeys, chipOf: chips.chipOf, onKeys: chips.onKeys,
+    syncChips: chips.syncChips, onChipClick: chips.onChipClick, restoreWenquChips,
+    todoOpen: lifecycle.todoOpen, srcCardOpen: lifecycle.srcCardOpen, goalOpen: lifecycle.goalOpen
   }
 }

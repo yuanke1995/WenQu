@@ -5,6 +5,20 @@ import { clusterize, markGrowingCluster } from './processCluster.js'
 
 const toolCallsView = list => Array.isArray(list) ? list : []
 
+const clampSpanRow = (seg, kind, src) => {
+  const len = String(src || '').length
+  const f = Math.min(Number(seg.from) || 0, len)
+  const t = Math.min(Number(seg.to) || 0, len)
+  return t > f ? { kind, from: f, to: t } : null
+}
+
+const fallbackToolGroup = m => {
+  if (!(m && Array.isArray(m.toolCalls) && m.toolCalls.length)) return null
+  // 正文重建回退：没有时间线可依，工具按终态清单成组展示
+  const tools = toolCallsView(m.toolCalls)
+  return tools.length ? { kind: 'group', tools } : null
+}
+
 /** 过程块：时间线里的全部思考/过程/工具段，按发生顺序聚簇。
  *  text 段一律属于正文流，不进过程块；不做任何句子推断。 */
 export const turnProcessRows = m => {
@@ -14,7 +28,6 @@ export const turnProcessRows = m => {
   const flushGroup = () => { if (group) { out.push(group); group = null } }
   for (const seg of tl) {
     if (!seg) continue
-    if (seg.kind === 'text' || seg.kind === 'artifact') continue
     if (seg.kind === 'tool') {
       if (!seg.tool) continue
       if (!group) group = { kind: 'group', tools: [] }
@@ -23,26 +36,20 @@ export const turnProcessRows = m => {
     }
     if (seg.kind === 'think') {
       flushGroup()
-      const tlen = String((m && m.thinking) || '').length
-      const f = Math.min(Number(seg.from) || 0, tlen)
-      const t = Math.min(Number(seg.to) || 0, tlen)
-      if (t > f) out.push({ kind: 'think', from: f, to: t })
+      const row = clampSpanRow(seg, 'think', m && m.thinking)
+      if (row) out.push(row)
       continue
     }
     if (seg.kind === 'process') {
       flushGroup()
-      const plen = String((m && m.processText) || '').length
-      const f = Math.min(Number(seg.from) || 0, plen)
-      const t = Math.min(Number(seg.to) || 0, plen)
-      if (t > f) out.push({ kind: 'process', from: f, to: t })
-      continue
+      const row = clampSpanRow(seg, 'process', m && m.processText)
+      if (row) out.push(row)
     }
   }
   flushGroup()
-  if (!out.length && m && Array.isArray(m.toolCalls) && m.toolCalls.length) {
-    // 正文重建回退：没有时间线可依，工具按终态清单成组展示
-    const tools = toolCallsView(m.toolCalls)
-    if (tools.length) out.push({ kind: 'group', tools })
+  if (!out.length) {
+    const fallback = fallbackToolGroup(m)
+    if (fallback) out.push(fallback)
   }
   return markGrowingCluster(clusterize(out))
 }

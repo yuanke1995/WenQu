@@ -1,9 +1,23 @@
 // @ts-check
 // 工具执行审批动作（actions 层）：批准/拒绝，后端以结果回给模型继续回答。
 // scope='session' = 本次会话都允许（同一工具后续不再弹卡），其余情况只批这一步。
-export const resolveApproval = async (m, card, approved, ctx, scope) => {
+const resolveApprovalTarget = (m, card) =>
   // 多卡：调用方传具体那张；兼容只传 (m, approved) 的旧调用点（取第一张）
-  const a = card && card.id ? card : (m && (m.approvals || [])[0])
+  card && card.id ? card : (m && (m.approvals || [])[0])
+
+const autoResolvedOf = r =>
+  r && r.data && Array.isArray(r.data.autoResolved) ? r.data.autoResolved : []
+
+const applySessionScopeResult = (r, approved, scope, a, ctx) => {
+  if (!(approved && scope === 'session')) return
+  ctx.notify.success(`已设为本次会话都允许：「${a.label || a.tool}」后续不再询问`)
+  // 后端把同根会话下同工具已挂着的卡一并批了：把这些卡一起收掉，别留可点的僵尸卡
+  const auto = autoResolvedOf(r)
+  if (auto.length && ctx.dropApprovals) ctx.dropApprovals(auto)
+}
+
+export const resolveApproval = async (m, card, approved, ctx, scope) => {
+  const a = resolveApprovalTarget(m, card)
   if (!a || a.busy) return
   // 倒计时已到点：后端马上按拒绝收尾，不再发必然失败的请求
   if (a.deadline && ctx.approvalLeftSec(a) <= 0) {
@@ -20,12 +34,7 @@ export const resolveApproval = async (m, card, approved, ctx, scope) => {
       a.busy = false
       return
     }
-    if (approved && scope === 'session') {
-      ctx.notify.success(`已设为本次会话都允许：「${a.label || a.tool}」后续不再询问`)
-      // 后端把同根会话下同工具已挂着的卡一并批了：把这些卡一起收掉，别留可点的僵尸卡
-      const auto = r && r.data && Array.isArray(r.data.autoResolved) ? r.data.autoResolved : []
-      if (auto.length && ctx.dropApprovals) ctx.dropApprovals(auto)
-    }
+    applySessionScopeResult(r, approved, scope, a, ctx)
     ctx.emitNotifChanged('chat')
     if (m && Array.isArray(m.approvals)) m.approvals = m.approvals.filter(x => x.id !== a.id)
     if (background) ctx.pollRestoredAnswer(ctx.currentSid())

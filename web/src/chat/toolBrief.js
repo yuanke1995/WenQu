@@ -35,47 +35,71 @@ const teamActionDetail = obj => {
   return ''
 }
 
-export const toolBrief = t => {
-  // 早产卡：入参还在生成，只能报「正在生成多少字」；后端边生成边捞出的 brief 优先
-  if (t && t.preparing) {
-    const n = Number(t.chars) || 0
-    const state = n > 0 ? '正在生成 ' + n.toLocaleString() + ' 字' : '正在生成内容'
-    return t.brief ? oneLine(t.brief, 40) + ' · ' + state : state
-  }
-  if (!t?.args) return ''
-  let obj = null
-  try { obj = JSON.parse(t.args) } catch (e) { return oneLine(t.args, 56) } // 非 JSON（MCP 兼容）：纯文本截断
-  // 派遣助手：标题行亮出「问的是谁」
-  if (isDispatchTool(t.name)) {
-    const who = consultNameOf(t)
-    if (who) return oneLine(who, 56)
-  }
-  if (!obj || typeof obj !== 'object') return oneLine(t.args, 56)
-  // 统一入口 team(action=…)：动作名是 camelCase 英文，卡片上要换成对应的中文动作名，
-  // 再拼上这次动作的关键入参（发给谁 / 任务标题）。只靠下面那张白名单的话，
-  // team(action=listTasks) 这类无入参的调用会退化成「第一个非空字符串字段」= 英文 action。
-  if (t.name === 'team' && typeof obj.action === 'string' && obj.action.trim()) {
-    const act = toolLabel(obj.action.trim())
-    const detail = teamActionDetail(obj)
-    return oneLine(detail ? act + ' · ' + detail : act, 56)
-  }
-  if (SKILL_READ_TOOL_NAMES.has(t.name)) {
-    const nm = bareSkillNameOf(obj.skillId || obj.skill_id || obj.skill_name || obj.skillName || obj.name)
-    if (nm) return oneLine(nm, 56)
-  }
+const preparingBrief = t => {
+  const n = Number(t.chars) || 0
+  const state = n > 0 ? '正在生成 ' + n.toLocaleString() + ' 字' : '正在生成内容'
+  return t.brief ? oneLine(t.brief, 40) + ' · ' + state : state
+}
+
+const dispatchBrief = t => {
+  if (!isDispatchTool(t.name)) return ''
+  const who = consultNameOf(t)
+  return who ? oneLine(who, 56) : ''
+}
+
+const teamBriefOf = (t, obj) => {
+  if (t.name !== 'team' || typeof obj.action !== 'string' || !obj.action.trim()) return ''
+  const act = toolLabel(obj.action.trim())
+  const detail = teamActionDetail(obj)
+  return oneLine(detail ? act + ' · ' + detail : act, 56)
+}
+
+const skillBriefOf = (t, obj) => {
+  if (!SKILL_READ_TOOL_NAMES.has(t.name)) return ''
+  const nm = bareSkillNameOf(obj.skillId || obj.skill_id || obj.skill_name || obj.skillName || obj.name)
+  return nm ? oneLine(nm, 56) : ''
+}
+
+const firstBriefValue = obj => {
   for (const k of TOOL_BRIEF_KEYS) {
     const v = obj[k]
     if (typeof v === 'string' && v.trim()) return oneLine(v, 56)
     if (Array.isArray(v) && v.length) return oneLine(JSON.stringify(v), 56)
   }
+  return ''
+}
+
+const fallbackBriefOf = obj => {
   for (const k of Object.keys(obj)) { // 兜底：第一个非空字符串字段（跳过 content/newString 等大文本）
     if (k === 'content' || k === 'newString' || ID_BRIEF_KEYS.has(k)) continue
     const v = obj[k]
     if (typeof v === 'string' && v.trim()) return oneLine(v, 56)
   }
+  return ''
+}
+
+export const toolBrief = t => {
+  // 早产卡：入参还在生成，只能报「正在生成多少字」；后端边生成边捞出的 brief 优先
+  if (t && t.preparing) return preparingBrief(t)
+  if (!t?.args) return ''
+  let obj = null
+  try { obj = JSON.parse(t.args) } catch (e) { return oneLine(t.args, 56) } // 非 JSON（MCP 兼容）：纯文本截断
+  // 派遣助手：标题行亮出「问的是谁」
+  const dispatch = dispatchBrief(t)
+  if (dispatch) return dispatch
+  if (!obj || typeof obj !== 'object') return oneLine(t.args, 56)
+  // 统一入口 team(action=…)：动作名是 camelCase 英文，卡片上要换成对应的中文动作名，
+  // 再拼上这次动作的关键入参（发给谁 / 任务标题）。只靠下面那张白名单的话，
+  // team(action=listTasks) 这类无入参的调用会退化成「第一个非空字符串字段」= 英文 action。
+  const team = teamBriefOf(t, obj)
+  if (team) return team
+  const skill = skillBriefOf(t, obj)
+  if (skill) return skill
+  const brief = firstBriefValue(obj)
+  if (brief) return brief
   // 所有字段都被跳过（如 readConversation 只传了 sessionId）时，绝不能退回整串 args——
   // 那等于把刚跳过的 UUID 又原样吐出来。
-  return ''
+  return fallbackBriefOf(obj)
 }
 
 export const prettyIo = s => {

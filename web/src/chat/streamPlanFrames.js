@@ -32,49 +32,61 @@ export const applyPlanDelta = (msg, t, { userMsg = null, onScroll = () => {} } =
   onScroll()
 }
 
+const planFrameAdjustFrom = j => {
+  if (typeof j.planBaseId !== 'string' || !j.planBaseId) return null
+  return {
+    cardId: j.planBaseId,
+    version: Number(j.planBaseVersion) || 1,
+    done: Number(j.planBaseDone) || 0,
+    total: Number(j.planBaseTotal) || 0,
+    failed: Number(j.planBaseFailed) || 0
+  }
+}
+
+const archiveRevisingDraft = c => {
+  // 没有增量、直接出终稿：这里补一次旧版归档（旧版带走它自己的 feedback，新意见挂到新版）
+  if (c.revising && !c.revisingStarted && planText(c.plan)) {
+    c.versions.push({ plan: c.plan, feedback: c.feedback || '' })
+    c.feedback = c.pendingFeedback || ''
+    c.plan = ''
+    c.revisingStarted = true
+  }
+}
+
+const linkOldPlanCard = (messages, c) => {
+  if (!c.adjustFrom || !c.adjustFrom.cardId || !c.id) return
+  const old = messages.find(x => x && x.planCard && x.planCard.id === c.adjustFrom.cardId)
+  if (old && !old.planCard.replannedBy) {
+    old.planCard.replannedBy = { cardId: c.id, version: planVersionOf(c) }
+  }
+}
+
+const finishApprovedRevising = c => {
+  if (!c.revising) return
+  // 这一版对应的意见写进版本链（当前版 feedback；不改 feedback 会串到旧版说明上）
+  c.feedback = c.pendingFeedback || ''
+  c.revising = false
+  c.revisingStarted = false
+  c.pendingFeedback = ''
+}
+
 export const applyPlanApproval = (msg, raw, { userMsg = null, messages = [], onScroll = () => {} } = {}) => {
   // 计划生成完毕：卡片转「待确认」，挂上裁决句柄与倒计时；确认/继续对话/取消见 submitPlanApproval 一族
   try {
     const j = typeof raw === 'string' ? JSON.parse(raw) : raw
     if (!j || !j.planApprovalId) return
     const c = ensureCard(msg)
-    // 没有增量、直接出终稿：这里补一次旧版归档（旧版带走它自己的 feedback，新意见挂到新版）
-    if (c.revising && !c.revisingStarted && planText(c.plan)) {
-      c.versions.push({ plan: c.plan, feedback: c.feedback || '' })
-      c.feedback = c.pendingFeedback || ''
-      c.plan = ''
-      c.revisingStarted = true
-    }
+    archiveRevisingDraft(c)
     c.id = j.planApprovalId
     // 重新计划：来源优先取本轮的 userMsg；断线接流/换设备时 userMsg 不存在，
     // 改从 plan_approval 帧自带的血缘字段恢复（后端同一份数据，两个入口不各写一套）
-    const frameFrom = (typeof j.planBaseId === 'string' && j.planBaseId)
-      ? {
-          cardId: j.planBaseId,
-          version: Number(j.planBaseVersion) || 1,
-          done: Number(j.planBaseDone) || 0,
-          total: Number(j.planBaseTotal) || 0,
-          failed: Number(j.planBaseFailed) || 0
-        }
-      : null
-    const applyFrom = (userMsg && userMsg.planAdjustFrom) || c.adjustFrom || frameFrom
+    const applyFrom = (userMsg && userMsg.planAdjustFrom) || c.adjustFrom || planFrameAdjustFrom(j)
     if (applyFrom && !c.adjustFrom) c.adjustFrom = { ...applyFrom }
-    if (c.adjustFrom && c.adjustFrom.cardId && c.id) {
-      const old = messages.find(x => x && x.planCard && x.planCard.id === c.adjustFrom.cardId)
-      if (old && !old.planCard.replannedBy) {
-        old.planCard.replannedBy = { cardId: c.id, version: planVersionOf(c) }
-      }
-    }
+    linkOldPlanCard(messages, c)
     // 后端权威稿（已剥标签/护栏截断）覆盖流式累积；过 planText 归一化，
     // 非字符串直接透传会让卡片渲染成 [object Object]
     c.plan = planText(j.plan) || c.plan
-    if (c.revising) {
-      // 这一版对应的意见写进版本链（当前版 feedback；不改 feedback 会串到旧版说明上）
-      c.feedback = c.pendingFeedback || ''
-      c.revising = false
-      c.revisingStarted = false
-      c.pendingFeedback = ''
-    }
+    finishApprovedRevising(c)
     c.timeoutMs = Number(j.timeoutMs) || 0
     c.deadline = c.timeoutMs > 0 ? Date.now() + c.timeoutMs : 0
     c.status = 'pending'

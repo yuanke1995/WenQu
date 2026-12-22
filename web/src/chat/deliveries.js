@@ -9,9 +9,7 @@ const artifactFilesOf = m => (Array.isArray(m?.artifacts) ? m.artifacts.filter(a
  * 当前目标的交付包：目标第一轮可能沿用用户触发那一轮的普通 turnId，其余轮带 goal:{id}: 前缀。
  * 不按「从第一轮往后全收」——用户插话轮也可能产出文件，但那不是目标的交付物。
  */
-export const goalDeliveryOf = (messages, goal) => {
-  const g = goal
-  if (!g || !g.goalId) return null
+const collectGoalDeliveries = (messages, g) => {
   const prefix = 'goal:' + g.goalId + ':'
   const firstTurn = String(g.firstTurnId || '')
   const files = []
@@ -36,14 +34,26 @@ export const goalDeliveryOf = (messages, goal) => {
       anchorMsg = m
     }
   }
-  if (!files.length) return null
-  const stateLabel = g.status === 'ACHIEVED' ? '已完成'
-    : g.status === 'FAILED' ? '未完成'
-      : g.status === 'CANCELLED' ? '已取消'
+  return { files, turnIds, anchorKey, anchorMsg }
+}
+
+const goalStateOf = status => {
+  const stateLabel = status === 'ACHIEVED' ? '已完成'
+    : status === 'FAILED' ? '未完成'
+      : status === 'CANCELLED' ? '已取消'
         : '正在产出'
-  const badgeTone = g.status === 'ACHIEVED' ? 'ok'
-    : g.status === 'FAILED' ? 'warn'
-      : g.status === 'CANCELLED' ? 'muted' : 'live'
+  const badgeTone = status === 'ACHIEVED' ? 'ok'
+    : status === 'FAILED' ? 'warn'
+      : status === 'CANCELLED' ? 'muted' : 'live'
+  return { stateLabel, badgeTone }
+}
+
+export const goalDeliveryOf = (messages, goal) => {
+  const g = goal
+  if (!g || !g.goalId) return null
+  const { files, turnIds, anchorKey, anchorMsg } = collectGoalDeliveries(messages, g)
+  if (!files.length) return null
+  const { stateLabel, badgeTone } = goalStateOf(g.status)
   const pkg = /** @type {Record<string, any> | null} */ (deliveryOf(files, {
     name: (deliverySubjectOf(g.objective) || '本次交付') + ' · 交付包',
     versionLabel: 'v' + ((Number(g.objectiveVersion) || 0) + 1),
@@ -75,10 +85,17 @@ const turnSubjectOf = (messages, aiIndex) => {
  * 各轮交付包：普通问答按轮聚合，旧目标（goal: 前缀）按 goalId 聚回一个包。
  * 当前目标的产物已进 goalDelivery，这里跳过它，避免同一批文件出两张卡。
  */
-export const turnDeliveriesOf = (messages, { currentGoalId = '', currentTurns = [] } = {}) => {
-  const out = []
+const addToTurnGroup = (g, m, tid) => {
+  for (const a of artifactFilesOf(m)) {
+    if (!g.files.some(f => f.id === a.id)) g.files.push(a)
+  }
+  if (tid && !g.turnIds.includes(tid)) g.turnIds.push(tid)
+  g.anchorKey = m.messageId || tid
+  g.anchorMsg = m
+}
+
+const collectTurnGroups = (list, currentGoalId, currentTurns) => {
   const groups = new Map()
-  const list = messages || []
   for (let i = 0; i < list.length; i++) {
     const m = list[i]
     if (!m || m.role !== 'ai' || !Array.isArray(m.artifacts) || !m.artifacts.length) continue
@@ -92,13 +109,15 @@ export const turnDeliveriesOf = (messages, { currentGoalId = '', currentTurns = 
       g = { files: [], turnIds: [], anchorKey: '', anchorMsg: null, firstIndex: i }
       groups.set(key, g)
     }
-    for (const a of artifactFilesOf(m)) {
-      if (!g.files.some(f => f.id === a.id)) g.files.push(a)
-    }
-    if (tid && !g.turnIds.includes(tid)) g.turnIds.push(tid)
-    g.anchorKey = m.messageId || tid
-    g.anchorMsg = m
+    addToTurnGroup(g, m, tid)
   }
+  return groups
+}
+
+export const turnDeliveriesOf = (messages, { currentGoalId = '', currentTurns = [] } = {}) => {
+  const out = []
+  const list = messages || []
+  const groups = collectTurnGroups(list, currentGoalId, currentTurns)
   for (const g of groups.values()) {
     const pkg = /** @type {Record<string, any> | null} */ (deliveryOf(g.files, {
       name: (turnSubjectOf(list, g.firstIndex) || '本次交付') + ' · 交付',

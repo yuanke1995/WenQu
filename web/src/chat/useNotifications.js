@@ -258,15 +258,17 @@ export function notifDetail (n) {
 
 // ==================== 深链：三端唯一事实源 ====================
 // PC 与移动壳只差 /chat ↔ /m/chat 前缀；审批类带 refSub 直达可裁决位置。
-export function notifTarget (n, { mobile = false } = {}) {
-  if (!n) return null
-  const chatPath = mobile ? '/m/chat' : '/chat'
+const notifTargetApproval = (n, chatPath) => {
   if (n.type === 'workflow.approval' && n.refId && n.refSub) {
     return { path: '/agents', query: { tab: 'workflow', wf: n.refId, run: n.refSub } }
   }
   if (n.type === 'tool.approval' && n.refId && n.refSub) {
     return { path: chatPath, query: { sid: n.refId, approval: n.refSub } }
   }
+  return null
+}
+
+const notifTargetByRef = (n, chatPath) => {
   if (n.refType === 'kb' && n.refId) return `/knowledge/${n.refId}/docs`
   if (n.refType === 'workflow' && n.refId) return { path: '/agents', query: { tab: 'workflow', wf: n.refId } }
   if (n.refType === 'session' && n.refId) return { path: chatPath, query: { sid: n.refId } }
@@ -279,6 +281,10 @@ export function notifTarget (n, { mobile = false } = {}) {
   if (n.refType === 'dashboard') return { path: '/quality', query: { view: 'dashboard', tab: 'overview' } }
   // 智能体评测：refId 是 agentId，AgentEvalPage 按 agent 参数还原详情并自动打开最近一轮逐条结果
   if (n.refType === 'agentEval' && n.refId) return { path: '/quality', query: { view: 'agent', agent: n.refId } }
+  return null
+}
+
+const notifTargetByType = n => {
   // 检索评估：refId 是 runId，评估页支持 ?run= 直接打开该次运行的逐题明细；下滑预警不带 ref 落到页本身
   if (n.refType === 'eval' || n.type === 'eval.decline') {
     return n.refType === 'eval' && n.refId
@@ -292,6 +298,12 @@ export function notifTarget (n, { mobile = false } = {}) {
     return { path: '/tenants', query: { tab: 'tenants' } }
   }
   return null
+}
+
+export function notifTarget (n, { mobile = false } = {}) {
+  if (!n) return null
+  const chatPath = mobile ? '/m/chat' : '/chat'
+  return notifTargetApproval(n, chatPath) || notifTargetByRef(n, chatPath) || notifTargetByType(n)
 }
 
 // ==================== 展示层聚合：只折叠，不合并数据 ====================

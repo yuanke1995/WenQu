@@ -17,9 +17,7 @@ export const turnSteerRows = m => {
  * 所以 text 段的 to 就是「这句话被听到前模型已写出多少正文」，遇到 steer 就在这个下标下刀。
  * 没有插话只返回一整片；切片拼起来仍等于 content。key 用切点下标，流式最后一片起点不变。
  */
-export const turnBodyRows = m => {
-  const content = String((m && m.content) || '')
-  const tl = Array.isArray(m && m.timeline) ? m.timeline : []
+const collectBodyCuts = (tl, content) => {
   const cuts = []
   let read = 0
   for (const seg of tl) {
@@ -33,7 +31,10 @@ export const turnBodyRows = m => {
                   attachments: Array.isArray(seg.attachments) ? seg.attachments : [] })
     }
   }
-  if (!cuts.length) return content ? [{ kind: 'text', key: 't0', content, last: true }] : []
+  return cuts
+}
+
+const buildBodyRows = (content, cuts) => {
   /** @type {any[]} */
   const rows = []
   let pos = 0
@@ -49,4 +50,12 @@ export const turnBodyRows = m => {
     if (rows[i].kind === 'text') { rows[i].last = true; break }
   }
   return rows
+}
+
+export const turnBodyRows = m => {
+  const content = String((m && m.content) || '')
+  const tl = Array.isArray(m && m.timeline) ? m.timeline : []
+  const cuts = collectBodyCuts(tl, content)
+  if (!cuts.length) return content ? [{ kind: 'text', key: 't0', content, last: true }] : []
+  return buildBodyRows(content, cuts)
 }

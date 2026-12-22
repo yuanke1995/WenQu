@@ -215,6 +215,21 @@ function snapshot () {
   }
 }
 
+function parseRolePermissionData (d, validMenus, validPerms) {
+  const menuIds = (d.menuIds || []).filter(id => validMenus.has(id))
+  const state = {}
+  for (const code of (d.permissions || [])) {
+    if (validPerms.has(code)) state[code] = 'allow'
+  }
+  const exempt = {}
+  for (const row of (d.denies || [])) {
+    if (!row || !validPerms.has(row.permissionCode)) continue
+    state[row.permissionCode] = 'deny'
+    exempt[row.permissionCode] = Number(row.exempt) === 1 ? 1 : 0
+  }
+  return { menuIds, state, exempt }
+}
+
 async function load () {
   if (!props.role || !props.role.code || !props.menus.length || !props.catalog.length) return
   loading.value = true
@@ -225,19 +240,10 @@ async function load () {
     const d = (r && r.data) || {}
     const validMenus = new Set(props.menus.map(m => m.id))
     const validPerms = new Set(props.catalog.map(p => p.code))
-    checkedMenuIds.value = (d.menuIds || []).filter(id => validMenus.has(id))
-    const state = {}
-    for (const code of (d.permissions || [])) {
-      if (validPerms.has(code)) state[code] = 'allow'
-    }
-    const exempt = {}
-    for (const row of (d.denies || [])) {
-      if (!row || !validPerms.has(row.permissionCode)) continue
-      state[row.permissionCode] = 'deny'
-      exempt[row.permissionCode] = Number(row.exempt) === 1 ? 1 : 0
-    }
-    permState.value = state
-    exemptMap.value = exempt
+    const parsed = parseRolePermissionData(d, validMenus, validPerms)
+    checkedMenuIds.value = parsed.menuIds
+    permState.value = parsed.state
+    exemptMap.value = parsed.exempt
     baseline.value = snapshot()
   } catch (e) {
     loadFailed.value = e.message || '加载角色权限失败'
