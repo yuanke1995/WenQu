@@ -191,6 +191,70 @@ const bodyHint = (total, shown, truncated, cap) => {
 
 const MAX_DIFF_LINES = 5000
 
+const isStale = seq => !layer || seq !== layer.reqSeq
+
+const appendLoadError = (body, message, onRetry) => {
+  body.textContent = ''
+  const err = el('div', 'ps-error')
+  err.appendChild(el('p', null, message))
+  const acts = el('div', 'ps-error-acts')
+  const retry = el('button', 'ps-btn', '重试')
+  retry.type = 'button'
+  retry.addEventListener('click', onRetry)
+  acts.appendChild(retry)
+  body.appendChild(err)
+  body.appendChild(acts)
+}
+
+const errorMessage = e => (e && e.message ? e.message : '未知错误')
+
+const specialDiffNote = kind => {
+  if (kind === 'binary') return '这是二进制文件，不显示差异'
+  if (kind === 'oversized') return '文件过大，不显示差异'
+  return ''
+}
+
+const appendDiffLine = (host, line, oldNo, newNo) => {
+  const added = line.startsWith('+')
+  const deleted = line.startsWith('-')
+  const kind = added ? 'ps-diff-add' : (deleted ? 'ps-diff-del' : 'ps-diff-ctx')
+  const row = el('div', 'ps-diff-line ' + kind)
+  // 双列行号：删除行只占旧列、新增行只占新列、上下文两边都占——与 git 客户端同一读法
+  const no = el('span', 'ps-diff-no')
+  no.appendChild(el('span', 'ps-diff-no-col', added ? '' : String(oldNo)))
+  no.appendChild(el('span', 'ps-diff-no-col', deleted ? '' : String(newNo)))
+  row.appendChild(no)
+  row.appendChild(el('span', 'ps-diff-text', line.slice(1)))
+  host.appendChild(row)
+}
+
+const appendDiffHunk = (host, h, remaining) => {
+  if (remaining <= 0) return 0
+  const oldStart = Number(h.oldStart) || 1
+  const newStart = Number(h.newStart) || 1
+  host.appendChild(el('div', 'ps-diff-hunk-head',
+    `@@ -${oldStart},${Number(h.oldLines) || 0} +${newStart},${Number(h.newLines) || 0} @@`))
+  let oldNo = oldStart
+  let newNo = newStart
+  let rendered = 0
+  for (const line of (Array.isArray(h.lines) ? h.lines : [])) {
+    if (rendered >= remaining) break
+    appendDiffLine(host, line, oldNo, newNo)
+    if (line.startsWith('+')) newNo++
+    else if (line.startsWith('-')) oldNo++
+    else { oldNo++; newNo++ }
+    rendered++
+  }
+  return rendered
+}
+
+const appendDiffFoot = (body, file, rendered) => {
+  if (file.coarse) body.appendChild(el('div', 'ps-note', '这份差异是整文件替换的粗略对比（改动过密，细比对超出预算）'))
+  if (rendered >= MAX_DIFF_LINES) body.appendChild(el('div', 'ps-note', `差异太长，只显示前 ${MAX_DIFF_LINES} 行`))
+  if (file.before === false) body.appendChild(el('div', 'ps-note ps-note-foot', '这个文件是本轮新建的'))
+  else if (file.after === false) body.appendChild(el('div', 'ps-note ps-note-foot', '这个文件在本轮被删除'))
+}
+
 const showDiffBody = async src => {
   const { body } = layer
   const seq = ++layer.reqSeq
@@ -200,28 +264,15 @@ const showDiffBody = async src => {
   try {
     data = await turnChangesDiff(src.messageId, src.index)
   } catch (e) {
-    if (!layer || seq !== layer.reqSeq) return
-    body.textContent = ''
-    const err = el('div', 'ps-error')
-    err.appendChild(el('p', null, '差异读取失败：' + (e && e.message ? e.message : '未知错误')))
-    const acts = el('div', 'ps-error-acts')
-    const retry = el('button', 'ps-btn', '重试')
-    retry.type = 'button'
-    retry.addEventListener('click', () => showDiffBody(src))
-    acts.appendChild(retry)
-    body.appendChild(err)
-    body.appendChild(acts)
+    if (!isStale(seq)) appendLoadError(body, '差异读取失败：' + errorMessage(e), () => showDiffBody(src))
     return
   }
-  if (!layer || seq !== layer.reqSeq) return
+  if (isStale(seq)) return
   body.textContent = ''
   const file = (data && data.data) || {}
-  if (file.kind === 'binary') {
-    body.appendChild(el('div', 'ps-note', '这是二进制文件，不显示差异'))
-    return
-  }
-  if (file.kind === 'oversized') {
-    body.appendChild(el('div', 'ps-note', '文件过大，不显示差异'))
+  const note = specialDiffNote(file.kind)
+  if (note) {
+    body.appendChild(el('div', 'ps-note', note))
     return
   }
   const host = el('div', 'ps-diff')
@@ -229,63 +280,60 @@ const showDiffBody = async src => {
   let rendered = 0
   for (const h of hunks) {
     if (rendered >= MAX_DIFF_LINES) break
-    const oldStart = Number(h.oldStart) || 1
-    const newStart = Number(h.newStart) || 1
-    host.appendChild(el('div', 'ps-diff-hunk-head',
-      `@@ -${oldStart},${Number(h.oldLines) || 0} +${newStart},${Number(h.newLines) || 0} @@`))
-    let oldNo = oldStart
-    let newNo = newStart
-    for (const line of (Array.isArray(h.lines) ? h.lines : [])) {
-      if (rendered >= MAX_DIFF_LINES) break
-      const kind = line.startsWith('+') ? 'ps-diff-add' : line.startsWith('-') ? 'ps-diff-del' : 'ps-diff-ctx'
-      const row = el('div', 'ps-diff-line ' + kind)
-      // 双列行号：删除行只占旧列、新增行只占新列、上下文两边都占——与 git 客户端同一读法
-      const no = el('span', 'ps-diff-no')
-      no.appendChild(el('span', 'ps-diff-no-col', line.startsWith('+') ? '' : String(oldNo)))
-      no.appendChild(el('span', 'ps-diff-no-col', line.startsWith('-') ? '' : String(newNo)))
-      if (line.startsWith('+')) newNo++
-      else if (line.startsWith('-')) oldNo++
-      else { oldNo++; newNo++ }
-      row.appendChild(no)
-      row.appendChild(el('span', 'ps-diff-text', line.slice(1)))
-      host.appendChild(row)
-      rendered++
-    }
+    rendered += appendDiffHunk(host, h, MAX_DIFF_LINES - rendered)
   }
   if (!hunks.length) host.appendChild(el('div', 'ps-note', '两个版本的内容一致'))
   body.appendChild(host)
-  if (file.coarse) body.appendChild(el('div', 'ps-note', '这份差异是整文件替换的粗略对比（改动过密，细比对超出预算）'))
-  if (rendered >= MAX_DIFF_LINES) body.appendChild(el('div', 'ps-note', `差异太长，只显示前 ${MAX_DIFF_LINES} 行`))
-  if (file.before === false) body.appendChild(el('div', 'ps-note ps-note-foot', '这个文件是本轮新建的'))
-  else if (file.after === false) body.appendChild(el('div', 'ps-note ps-note-foot', '这个文件在本轮被删除'))
+  appendDiffFoot(body, file, rendered)
 }
+
+const appendTablePreview = (host, content, file, truncated) => {
+  const rows = parseDelimited(content, artifactExt({ ext: file.ext, filename: file.filename }) === 'tsv' ? '\t' : ',')
+  const total = Math.max(0, rows.length - 1)
+  const shown = Math.min(total, TABLE_ROWS_SHOWN)
+  if (!rows.length) host.appendChild(el('div', 'ps-note', '这份文件没有内容'))
+  else if (rows.length === 1) host.appendChild(el('div', 'ps-note', '这份表只有表头，没有数据行'))
+  else host.appendChild(buildTable(rows, shown))
+  // 「首行按表头」这句必须说：模型产出的 csv 常没表头，不说用户会以为第一行数据被吞了
+  const tip = [bodyHint(total, shown, truncated, file.cap), total ? '首行按表头显示' : '']
+    .filter(Boolean).join(' · ')
+  if (tip) host.appendChild(el('div', 'ps-note', tip))
+}
+
+const appendTextPreview = async (host, content, kind, file, truncated) => {
+  if (kind === PV.MD) {
+    // literal：产物正文里的 [图片1]、[2] 是文件自己的字，不许按聊天消息那套角标规则改写
+    await renderInto(host, renderMd(content, [], { runnable: false, preview: false, literal: true }), PV.MD)
+    return
+  }
+  if (kind === PV.TABLE) {
+    appendTablePreview(host, content, file, truncated)
+    return
+  }
+  const ext = artifactExt({ ext: file.ext, filename: file.filename })
+  const lang = LANG_BY_EXT[ext] || ext || 'text'
+  const f = fenceFor(content)
+  await renderInto(host, renderMd(`${f}${lang}\n${content}\n${f}`,
+    [], { runnable: false, preview: false, literal: true }), PV.TEXT)
+}
+
+const isTableKind = kind => kind === PV.TABLE
 
 const showTextBody = async (src, kind) => {
   const { body } = layer
   const seq = ++layer.reqSeq
   body.textContent = ''
-  const hint = el('div', 'ps-note', '正在读取内容…')
-  body.appendChild(hint)
+  body.appendChild(el('div', 'ps-note', '正在读取内容…'))
   let data
   try {
     data = src.artifactId ? await artifactContent(src.artifactId)
       : await projectFileContent(src.projectId, src.path)
   } catch (e) {
-    if (!layer || seq !== layer.reqSeq) return
     // 读不到就明说并给出出口，别留一张白页让用户以为是文件本身坏了
-    body.textContent = ''
-    const err = el('div', 'ps-error')
-    err.appendChild(el('p', null, '内容读取失败：' + (e && e.message ? e.message : '未知错误')))
-    const acts = el('div', 'ps-error-acts')
-    const retry = el('button', 'ps-btn', '重试')
-    retry.type = 'button'
-    retry.addEventListener('click', () => showTextBody(src, kind))
-    acts.appendChild(retry)
-    body.appendChild(err)
-    body.appendChild(acts)
+    if (!isStale(seq)) appendLoadError(body, '内容读取失败：' + errorMessage(e), () => showTextBody(src, kind))
     return
   }
-  if (!layer || seq !== layer.reqSeq) return
+  if (isStale(seq)) return
   body.textContent = ''
   // request() 回的是整个信封 {success,msg,data}，载荷在 data.data 里——直接读 data.content
   // 得到 undefined，三档读字全部静默变成「空白预览」，看着像文件本身是空的
@@ -293,29 +341,9 @@ const showTextBody = async (src, kind) => {
   const content = String(file.content ?? '')
   const truncated = !!file.truncated
   const host = el('div', docClasses.join(' '))
-  const fileExt = { ext: file.ext, filename: file.filename }
-  if (kind === PV.MD) {
-    // literal：产物正文里的 [图片1]、[2] 是文件自己的字，不许按聊天消息那套角标规则改写
-    await renderInto(host, renderMd(content, [], { runnable: false, preview: false, literal: true }), PV.MD)
-  } else if (kind === PV.TABLE) {
-    const rows = parseDelimited(content, artifactExt(fileExt) === 'tsv' ? '\t' : ',')
-    const total = Math.max(0, rows.length - 1)
-    if (!rows.length) host.appendChild(el('div', 'ps-note', '这份文件没有内容'))
-    else if (rows.length === 1) host.appendChild(el('div', 'ps-note', '这份表只有表头，没有数据行'))
-    else host.appendChild(buildTable(rows, Math.min(total, TABLE_ROWS_SHOWN)))
-    // 「首行按表头」这句必须说：模型产出的 csv 常没表头，不说用户会以为第一行数据被吞了
-    const tip = [bodyHint(total, Math.min(total, TABLE_ROWS_SHOWN), truncated, file.cap),
-      total ? '首行按表头显示' : ''].filter(Boolean).join(' · ')
-    if (tip) host.appendChild(el('div', 'ps-note', tip))
-  } else {
-    const ext = artifactExt(fileExt)
-    const lang = LANG_BY_EXT[ext] || ext || 'text'
-    const f = fenceFor(content)
-    await renderInto(host, renderMd(`${f}${lang}\n${content}\n${f}`,
-      [], { runnable: false, preview: false, literal: true }), PV.TEXT)
-  }
+  await appendTextPreview(host, content, kind, file, truncated)
   body.appendChild(host)
-  const foot = kind === PV.TABLE ? '' : bodyHint(null, 0, truncated, file.cap)
+  const foot = isTableKind(kind) ? '' : bodyHint(null, 0, truncated, file.cap)
   if (foot) body.appendChild(el('div', 'ps-note ps-note-foot', foot))
 }
 
@@ -496,11 +524,15 @@ const openStage = (anchor, src, kind) => {
 // 且焦点留在锚点上把 hover 态按钮钉成常驻。捕获相在 stop 生效前跑，
 // 页面侧的 @click.stop 语义原样保留。
 if (typeof document !== 'undefined') {
-  document.addEventListener('click', e => {
-    if (e.defaultPrevented || e.button !== 0) return
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    const a = e.target && e.target.closest ? e.target.closest('a[data-pv]') : null
-    if (!a) return
+  const previewableKind = kind => !!kind && kind !== PV.NONE && Object.values(PV).includes(kind)
+  const previewSrcOf = d => ({
+    name: d.pvName || 'preview',
+    size: d.pvSize || '',
+    artifactId: d.pvId || '',
+    projectId: d.pvProject || '',
+    path: d.pvPath || ''
+  })
+  const openAnchorPreview = (e, a) => {
     const d = a.dataset
     // 每轮文件改动的差异：messageId+index 寻址，不走扩展名判据
     if (d.pvChanges) {
@@ -513,19 +545,18 @@ if (typeof document !== 'undefined') {
       }, PV.DIFF)
       return
     }
-    const src = {
-      name: d.pvName || 'preview',
-      size: d.pvSize || '',
-      artifactId: d.pvId || '',
-      projectId: d.pvProject || '',
-      path: d.pvPath || ''
-    }
     // 锚点上带的就是服务端判据；六个入口面都显式写 data-pv-kind，不再按扩展名回落
     const kind = d.pvKind
     // 判据与按钮是同一次调用：v-if 说能预览、这里说不能，就是同一份东西两个页面不同表现
-    if (!kind || !Object.values(PV).includes(kind) || kind === PV.NONE) return
+    if (!previewableKind(kind)) return
     e.preventDefault()
-    openStage(a, src, kind)
+    openStage(a, previewSrcOf(d), kind)
+  }
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0) return
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = e.target && e.target.closest ? e.target.closest('a[data-pv]') : null
+    if (a) openAnchorPreview(e, a)
   }, true)
   // 读字档里的代码块复制按钮：正文点击委托归各页面自己（它要带来源/图片上下文），
   // 预览台这份在 document 级补一次，只认 .code-copy 且不碰别的类名。

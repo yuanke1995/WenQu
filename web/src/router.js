@@ -87,13 +87,48 @@ const router = createRouter({ history: createWebHistory(), routes })
 const isLoginSide = r => r.path === '/login' || r.path === '/auth/oidc/callback'
 let veilTimer = 0
 
-router.beforeEach(async to => {
-  const from = router.currentRoute.value
+const authBoundaryCrossing = (from, to) => {
   const toLogin = to.path === '/login'
   const fromLogin = isLoginSide(from)
   // from.matched 为空 = 首次进入（START_LOCATION），没有可衔接的上一页
   const crossing = from.matched.length > 0 &&
     ((fromLogin && !toLogin && !to.meta.public) || (toLogin && !fromLogin))
+  return { toLogin, crossing }
+}
+
+// 设备形态重定向（登录态之后）：手机（触屏且宽 ≤1024）把 /chat 交给移动原生壳 /m/chat，
+// 查询串（?sid=）原样透传；桌面与「鼠标用户拖窄窗口」preferMobileShell 恒 false，行为零变化。
+// 反向同判：在 /m/chat 上放大窗口/接上鼠标后回到 PC 布局。
+const mobileShellRedirect = to => {
+  if (to.path === '/chat' && preferMobileShell()) return { path: '/m/chat', query: to.query, replace: true }
+  if (to.path === '/m/chat' && !preferMobileShell()) return { path: '/chat', query: to.query, replace: true }
+  return null
+}
+
+// 工作区在 H5 暂不开放：目录绑定与文件管理操作的是电脑上的执行器目录，手机上只剩浏览/下载，
+// 入口已收（会话 sheet 的工作区头只作分组）。触屏设备直达 /project/:id 一并送回移动壳；
+// 鼠标用户拖窄窗口不命中此判据，仍按原样进工作区页。
+const projectMobileRedirect = to => {
+  if ((to.path === '/project' || to.path.startsWith('/project/')) && preferMobileShell()) {
+    message.info('工作区请用电脑访问')
+    return { path: '/m/chat', replace: true }
+  }
+  return null
+}
+
+// 标准档：企业面整体不出现（多租户）。后端管理端点仍由 RBAC 兜底，
+// 这里先保证用户不会从一个可见入口走进去。
+const standardTenantRedirect = to => {
+  if (profileSync() === 'standard' && to.path === '/tenants') {
+    message.info('当前部署为标准档，企业级功能未启用')
+    return { path: '/chat', replace: true }
+  }
+  return null
+}
+
+router.beforeEach(async to => {
+  const from = router.currentRoute.value
+  const { toLogin, crossing } = authBoundaryCrossing(from, to)
   // 登录页 → 工作台时若还没有令牌，守卫会把人踢回登录页，这趟不该铺遮罩
   if (crossing && !authVeil.visible && (toLogin || isLoggedIn())) {
     await coverAuthVeil(toLogin ? 'out' : 'in')
@@ -107,24 +142,12 @@ router.beforeEach(async to => {
   // 还没有令牌、不会预拉身份，登录后首次进入布局页会在渲染期读到 null 而报错。
   // 缓存命中时此处瞬时返回，仅首次登录真正发一次 /auth/me。
   await ensureAuth()
-  // 设备形态重定向（登录态之后）：手机（触屏且宽 ≤1024）把 /chat 交给移动原生壳 /m/chat，
-  // 查询串（?sid=）原样透传；桌面与「鼠标用户拖窄窗口」preferMobileShell 恒 false，行为零变化。
-  // 反向同判：在 /m/chat 上放大窗口/接上鼠标后回到 PC 布局。
-  if (to.path === '/chat' && preferMobileShell()) return { path: '/m/chat', query: to.query, replace: true }
-  if (to.path === '/m/chat' && !preferMobileShell()) return { path: '/chat', query: to.query, replace: true }
-  // 工作区在 H5 暂不开放：目录绑定与文件管理操作的是电脑上的执行器目录，手机上只剩浏览/下载，
-  // 入口已收（会话 sheet 的工作区头只作分组）。触屏设备直达 /project/:id 一并送回移动壳；
-  // 鼠标用户拖窄窗口不命中此判据，仍按原样进工作区页。
-  if ((to.path === '/project' || to.path.startsWith('/project/')) && preferMobileShell()) {
-    message.info('工作区请用电脑访问')
-    return { path: '/m/chat', replace: true }
-  }
-  // 标准档：企业面整体不出现（多租户）。后端管理端点仍由 RBAC 兜底，
-  // 这里先保证用户不会从一个可见入口走进去。
-  if (profileSync() === 'standard' && to.path === '/tenants') {
-    message.info('当前部署为标准档，企业级功能未启用')
-    return { path: '/chat', replace: true }
-  }
+  const mobile = mobileShellRedirect(to)
+  if (mobile) return mobile
+  const projectMobile = projectMobileRedirect(to)
+  if (projectMobile) return projectMobile
+  const standardTenant = standardTenantRedirect(to)
+  if (standardTenant) return standardTenant
   if (!to.meta.requiresAdmin) return true
   if (isAdminSync() || menuHasPath(to.path)) return true
   message.warning('暂无该功能的访问权限（可联系管理员在权限管理中为角色授权）')

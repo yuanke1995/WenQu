@@ -136,59 +136,78 @@ const roundNoOf = turnId => {
   const m = /^goal:.+:(\d+)$/.exec(String(turnId || ''))
   return m ? Number(m[1]) : 0
 }
-/** 时间线只认两件事：后台轮开跑（goal_turn）与轮内留痕（goal_note）；其余状态帧不进时间线 */
-const rounds = computed(() => {
+const MOVING_GOAL_STATES = ['RUNNING', 'QUEUED', 'VERIFYING', 'WAITING_APPROVAL', 'WAITING_EVENT']
+
+function applyTurnEvent (row, e) {
+  const p = parsePayload(e.payload)
+  row.n = Number(p.n) || row.n
+  if (p.startedAt) row.at = new Date(Number(p.startedAt)).toISOString()
+}
+function noteBadgesOf (p) {
+  const badges = []
+  if (p.plan) badges.push(`计划 ${p.plan}`)
+  if (p.facts) badges.push(`事实 ${p.facts}`)
+  if (p.artifacts) badges.push(`产物 ${p.artifacts}`)
+  if (p.remaining) badges.push(`剩余 ${p.remaining}`)
+  if (p.completionCheck) badges.push('完成检查')
+  return badges
+}
+function applyNoteEvent (row, e) {
+  const p = parsePayload(e.payload)
+  row.badges = noteBadgesOf(p)
+  if (p.summary) row.summary = String(p.summary)
+}
+function buildRoundsFromEvents (rawEvents) {
   const byTurn = new Map()
-  for (const e of events.value || []) {
-    const turnId = e.turnId || ''
+  for (const e of rawEvents || []) {
     const type = e.type || ''
     if (type !== 'deep_turn' && type !== 'deep_note') continue
+    const turnId = e.turnId || ''
     const key = turnId || ('evt-' + e.id)
     let row = byTurn.get(key)
     if (!row) {
       row = { turnId, n: roundNoOf(turnId), at: e.at || '', summary: '', badges: [] }
       byTurn.set(key, row)
     }
-    if (type === 'deep_turn') {
-      const p = parsePayload(e.payload)
-      row.n = Number(p.n) || row.n
-      row.at = p.startedAt ? new Date(Number(p.startedAt)).toISOString() : row.at
-    } else {
-      const p = parsePayload(e.payload)
-      row.badges = []
-      if (p.summary) row.summary = String(p.summary)
-      if (p.plan) row.badges.push(`计划 ${p.plan}`)
-      if (p.facts) row.badges.push(`事实 ${p.facts}`)
-      if (p.artifacts) row.badges.push(`产物 ${p.artifacts}`)
-      if (p.remaining) row.badges.push(`剩余 ${p.remaining}`)
-      if (p.completionCheck) row.badges.push('完成检查')
-    }
+    if (type === 'deep_turn') applyTurnEvent(row, e)
+    else applyNoteEvent(row, e)
   }
-  const out = [...byTurn.values()]
+  return [...byTurn.values()]
+}
+function compareRounds (a, b) {
+  const na = Number(a.n) || 0
+  const nb = Number(b.n) || 0
+  if (na && nb) return na - nb
+  if (na) return -1
+  if (nb) return 1
+  return 0
+}
+function normalizeRoundNumbers (out) {
   // 有轮次号的按编号排；取不到号的（旧账本/断线只留下 goal_note）排到最后，
   // 再按最大号依次补编号——否则时间线上会出现「第 0 轮」这种东西
-  out.sort((a, b) => {
-    const na = Number(a.n) || 0
-    const nb = Number(b.n) || 0
-    if (na && nb) return na - nb
-    if (na) return -1
-    if (nb) return 1
-    return 0
-  })
+  out.sort(compareRounds)
   let next = out.reduce((max, r) => Math.max(max, Number(r.n) || 0), 0) + 1
   for (const r of out) if (!Number(r.n)) r.n = next++
+}
+function roundToneOf (r, cur, preempted, moving, terminal) {
+  if (terminal) return 'ok'
+  if (cur && r.n < cur) return 'ok'
+  if (cur && r.n === cur) return preempted ? 'warn' : (moving ? 'run' : 'warn')
+  return ''
+}
+function applyRoundTones (out, g, terminal) {
   // 轮次行状态：跑过的打绿点，当前轮转圈/让位；失败目标的最后一轮标警示
-  const g = props.goal || {}
   const cur = Number(g.round) || 0
   const preempted = g.status === 'PAUSED' && g.endReason === 'preempted'
-  const moving = ['RUNNING', 'QUEUED', 'VERIFYING', 'WAITING_APPROVAL', 'WAITING_EVENT'].includes(g.status)
-  for (const r of out) {
-    if (goalTerminal.value) r.tone = 'ok'
-    else if (cur && r.n < cur) r.tone = 'ok'
-    else if (cur && r.n === cur) r.tone = preempted ? 'warn' : (moving ? 'run' : 'warn')
-    else r.tone = ''
-  }
+  const moving = MOVING_GOAL_STATES.includes(g.status)
+  for (const r of out) r.tone = roundToneOf(r, cur, preempted, moving, terminal)
   if (g.status === 'FAILED' && out.length) out[out.length - 1].tone = 'warn'
+}
+/** 时间线只认两件事：后台轮开跑（goal_turn）与轮内留痕（goal_note）；其余状态帧不进时间线 */
+const rounds = computed(() => {
+  const out = buildRoundsFromEvents(events.value)
+  normalizeRoundNumbers(out)
+  applyRoundTones(out, props.goal || {}, goalTerminal.value)
   return out
 })
 

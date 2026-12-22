@@ -154,50 +154,69 @@ export const exportAnswerMd = async opts => {
   if (built) downloadMd(built.md, built.fileName)
 }
 
+const userImagesOf = m => (Array.isArray(m.images) ? m.images : [])
+
+const appendUserTurn = async (parts, m, qn) => {
+  parts.push(`## ${qn}. 问题`, '')
+  if (m.content && m.content.trim()) parts.push(m.content.trim(), '')
+  const uims = userImagesOf(m)
+  for (let k = 0; k < uims.length; k++) {
+    const uri = await imgToDataUri(uims[k])
+    if (uri) parts.push(`![用户图片${k + 1}](${uri})`, '')
+  }
+  // @ 引用 / # 历史问答（用户消息携带，消息级常驻）
+  parts.push(...refBlock(m))
+}
+
+const answerTime = m => fmtTime(m.createTime ? new Date(m.createTime).getTime() : (m.time || null))
+
+const answerFeedback = m => {
+  // 保留评价状态，便于回顾哪些回答被认可
+  if (!(m.messageId || m.id)) return ''
+  if (m.fb === 1) return '> 评价：有帮助 👍'
+  if (m.fb === 0) return '> 评价：没帮助 👎'
+  return ''
+}
+
+const appendAnswerTurn = async (parts, m, charts) => {
+  const withImgs = await embedMdImages((m.content || '').trim(), userImagesOf(m))
+  parts.push('**回答**', '', await embedMdCharts(withImgs, charts), '')
+  if (m.sources && m.sources.length) {
+    parts.push('**引用来源**', m.sources.map((s, si) => sourceLine(s, si + 1)).join('\n'), '')
+  }
+  const fb = answerFeedback(m)
+  if (fb) parts.push(fb, '')
+  const t = answerTime(m)
+  if (t) parts.push(`> ${t}`, '')
+}
+
+const hasExportableContent = m => !!m && ((!!m.content && !!m.content.trim()) || userImagesOf(m).length > 0)
+
 /** 拼装整个会话的 Markdown：返回 { md, fileName }，无可导出内容返回 null（含图片抓取转码，可能较慢） */
 export const buildSessionMd = async (sid, title) => {
   if (!sid) return null
   const r = await getHistory(sid)
   if (!r.success) { message.error(r.msg || '获取会话历史失败'); return null }
-  const list = r.data || []
-    const rows = list.filter(m => m && ((m.content && m.content.trim()) || (Array.isArray(m.images) && m.images.length)))
-    const now = new Date()
-    const roundCount = rows.filter(m => m.role !== 'user').length
-    const parts = [`# ${title || 'AI对话'}`, '', `> 导出时间：${now.toLocaleString('zh-CN', { hour12: false })} · 共 ${roundCount} 轮问答`, '']
-    let qn = 0
-    let first = true
-    const charts = newChartCtx()
-    for (const m of rows) {
-      if (!first) parts.push('---', '')
-      first = false
-      if (m.role === 'user') {
-        qn++
-        parts.push(`## ${qn}. 问题`, '')
-        if (m.content && m.content.trim()) parts.push(m.content.trim(), '')
-        const uims = Array.isArray(m.images) ? m.images : []
-        for (let k = 0; k < uims.length; k++) {
-          const uri = await imgToDataUri(uims[k])
-          if (uri) parts.push(`![用户图片${k + 1}](${uri})`, '')
-        }
-        // @ 引用 / # 历史问答（用户消息携带，消息级常驻）
-        parts.push(...refBlock(m))
-      } else {
-        const withImgs = await embedMdImages((m.content || '').trim(), Array.isArray(m.images) ? m.images : [])
-        parts.push('**回答**', '', await embedMdCharts(withImgs, charts), '')
-        if (m.sources && m.sources.length) {
-          parts.push('**引用来源**', m.sources.map((s, si) => sourceLine(s, si + 1)).join('\n'), '')
-        }
-        if ((m.messageId || m.id) && (m.fb === 0 || m.fb === 1)) {
-          // 保留评价状态，便于回顾哪些回答被认可
-          parts.push(`> 评价：${m.fb === 1 ? '有帮助 👍' : '没帮助 👎'}`, '')
-        }
-        const t = fmtTime(m.createTime ? new Date(m.createTime).getTime() : (m.time || null))
-        if (t) parts.push(`> ${t}`, '')
-      }
+  const rows = (r.data || []).filter(hasExportableContent)
+  const now = new Date()
+  const roundCount = rows.filter(m => m.role !== 'user').length
+  const parts = [`# ${title || 'AI对话'}`, '', `> 导出时间：${now.toLocaleString('zh-CN', { hour12: false })} · 共 ${roundCount} 轮问答`, '']
+  let qn = 0
+  let first = true
+  const charts = newChartCtx()
+  for (const m of rows) {
+    if (!first) parts.push('---', '')
+    first = false
+    if (m.role === 'user') {
+      qn++
+      await appendUserTurn(parts, m, qn)
+    } else {
+      await appendAnswerTurn(parts, m, charts)
     }
-    if (parts.length <= 3) { message.warning('会话为空，无可导出内容'); return null }
-    parts.push(...chartAppendix(charts))
-    return { md: parts.join('\n'), fileName: safeFileName(title) + '.md' }
+  }
+  if (parts.length <= 3) { message.warning('会话为空，无可导出内容'); return null }
+  parts.push(...chartAppendix(charts))
+  return { md: parts.join('\n'), fileName: safeFileName(title) + '.md' }
 }
 
 /** 导出整个会话为 .md（按轮次：问题（含用户图）→ 回答（含引用图与图表快照）→ 引用来源，文末统一挂图表源码）；无需先打开会话 */

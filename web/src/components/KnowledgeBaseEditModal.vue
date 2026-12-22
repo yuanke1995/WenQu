@@ -332,6 +332,23 @@ const PARSE_KEYS = {
   ocrEngine: 'parse.ocrEngine', ocrMinText: 'parse.ocrMinText', ocrDpi: 'parse.ocrDpi'
 }
 
+const QUERY_STRING_FIELDS = new Set(['rerankModel', 'lowConfidencePolicy'])
+const PARSE_STRING_FIELDS = new Set(['structural', 'qaEnabled', 'childEnabled', 'ocrEngine'])
+
+function parseJsonObject (raw) {
+  if (!raw) return {}
+  try { return JSON.parse(raw) } catch { return {} }
+}
+
+function hydrateParamGroup (target, source, keyMap, stringFields) {
+  for (const [field, key] of Object.entries(keyMap)) {
+    const v = source[key]
+    if (v === undefined || v === '') continue
+    // 重排模型（可解析引用串）、低分保底策略（top1/off）与开关/枚举是字符串，不能走 Number（会得 NaN）
+    target[field] = stringFields.has(field) ? String(v) : Number(v)
+  }
+}
+
 function hydrateForm (row) {
   const f = blank()
   f.name = row?.name || ''
@@ -341,21 +358,10 @@ function hydrateForm (row) {
   f.embeddingRef = row?.embeddingRef || ''
   f.graphEnabled = row?.graphEnabled === 1
   f.graphModelRef = row?.graphModelRef || ''
-  let q = {}
-  let p = {}
-  try { q = row?.queryParams ? JSON.parse(row.queryParams) : {} } catch { q = {} }
-  try { p = row?.parseParams ? JSON.parse(row.parseParams) : {} } catch { p = {} }
-  for (const [field, key] of Object.entries(QUERY_KEYS)) {
-    const v = q[key]
-    if (v === undefined || v === '') continue
-    // 重排模型（可解析引用串）与低分保底策略（top1/off）是字符串，不能走 Number（会得 NaN）
-    f.q[field] = (field === 'rerankModel' || field === 'lowConfidencePolicy') ? String(v) : Number(v)
-  }
-  for (const [field, key] of Object.entries(PARSE_KEYS)) {
-    const v = p[key]
-    if (v === undefined || v === '') continue
-    f.p[field] = (field === 'structural' || field === 'qaEnabled' || field === 'childEnabled' || field === 'ocrEngine') ? String(v) : Number(v)
-  }
+  const q = parseJsonObject(row?.queryParams)
+  const p = parseJsonObject(row?.parseParams)
+  hydrateParamGroup(f.q, q, QUERY_KEYS, QUERY_STRING_FIELDS)
+  hydrateParamGroup(f.p, p, PARSE_KEYS, PARSE_STRING_FIELDS)
   if (p.visionRef) f.p.visionRef = p.visionRef
   if (p.ocrRef) f.p.ocrRef = p.ocrRef
   return f

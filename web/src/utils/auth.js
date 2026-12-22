@@ -79,31 +79,50 @@ export function menuHasPath (path) {
   return walk(menus)
 }
 
+// api.js request() 返回整个 ResultJson（success/code/msg/data）——身份在 data 里
+const authInfoOf = body => (body && typeof body === 'object' && body.data) || body || {}
+
+const buildAuthCache = info => ({
+  user: info.user || '',
+  username: info.username || '',
+  avatar: info.avatar || '',
+  role: info.role || 'user',
+  admin: Boolean(info.admin),
+  superadmin: Boolean(info.superadmin),
+  tenant: info.tenant || 'default',
+  tenantName: info.tenantName || info.tenant || 'default',
+  profile: info.profile || 'standard',
+  menus: Array.isArray(info.menus) ? info.menus : []
+})
+
+const emptyAuthCache = () => ({
+  user: '',
+  username: '',
+  role: '',
+  admin: false,
+  superadmin: false,
+  tenant: '',
+  tenantName: '',
+  profile: 'standard',
+  menus: []
+})
+
+const persistAuthCache = cache => {
+  try {
+    localStorage.setItem('ai_role', cache.admin ? 'admin' : 'user')
+    if (cache.user) localStorage.setItem('ai_uid', cache.user)
+  } catch (e) { /* ignore */ }
+}
+
 /** 拉取/复用身份信息（含 admin 角色与菜单树）；失败按未登录处理 */
 export async function ensureAuth (force = false) {
   if (cached && !force) { authUser.value = cached; return cached }
   try {
     const body = await getAuthMe()
-    // api.js request() 返回整个 ResultJson（success/code/msg/data）——身份在 data 里
-    const info = (body && typeof body === 'object' && body.data) || body || {}
-    cached = {
-      user: info.user || '',
-      username: info.username || '',
-      avatar: info.avatar || '',
-      role: info.role || 'user',
-      admin: Boolean(info.admin),
-      superadmin: Boolean(info.superadmin),
-      tenant: info.tenant || 'default',
-      tenantName: info.tenantName || info.tenant || 'default',
-      profile: info.profile || 'standard',
-      menus: Array.isArray(info.menus) ? info.menus : []
-    }
-    try {
-      localStorage.setItem('ai_role', cached.admin ? 'admin' : 'user')
-      if (cached.user) localStorage.setItem('ai_uid', cached.user)
-    } catch (e) { /* ignore */ }
+    cached = buildAuthCache(authInfoOf(body))
+    persistAuthCache(cached)
   } catch (e) {
-    cached = { user: '', username: '', role: '', admin: false, superadmin: false, tenant: '', tenantName: '', profile: 'standard', menus: [] }
+    cached = emptyAuthCache()
   }
   authUser.value = cached
   return cached

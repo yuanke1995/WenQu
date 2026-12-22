@@ -151,6 +151,34 @@ const optLabel = (name, desc, pub) => h('span', { style: 'display:flex;align-ite
   }, pub.online ? '已上架' : '已下架') : null
 ])
 
+function parseSkillOptions (res) {
+  if (!res || !res.success) throw new Error((res && res.msg) || '读取失败')
+  return (res.data?.skills || []).filter(s => s.source === 'user' && !s.disabled)
+}
+
+function parseAgentOptions (res) {
+  // 已停用的智能体不可上架：后端同样按「不可用」拒绝（agentService.get 过滤停用），列出来只会点了报错
+  return (res?.data || []).filter(a => a.manageable === 1 && a.isBuiltin !== 1 && a.disabled !== 1)
+}
+
+function parseWorkflowOptions (res) {
+  // /workflow/list 返回 {mine:[], shared:[]}：可上架=本人的或共享管理命中（与后端 requireManage 同口径）
+  const wfAll = [...(res?.data?.mine || []), ...(res?.data?.shared || [])]
+  return wfAll.filter(w => w.mine === true || w.myPermission === 'MANAGE')
+}
+
+function buildTypeOptions (list, type, idOf, mineIndex) {
+  return list.map(x => {
+    const name = x.name
+    const existing = mineIndex[type + ':' + name] || null
+    return {
+      value: idOf(x), name, existing,
+      search: name + ' ' + (x.description || ''),
+      label: optLabel(name, x.description, existing)
+    }
+  })
+}
+
 watch(() => props.open, async open => {
   if (!open) return
   form.value = {
@@ -162,28 +190,15 @@ watch(() => props.open, async open => {
     const [skillRes, agentRes, wfRes, mineRes] = await Promise.all([
       listSkills(), listAgents(), listWorkflows(), listMarketItems({ mine: true, pageSize: 100 })
     ])
-    if (!skillRes || !skillRes.success) throw new Error((skillRes && skillRes.msg) || '读取失败')
-    const skills = (skillRes.data?.skills || []).filter(s => s.source === 'user' && !s.disabled)
-    // 已停用的智能体不可上架：后端同样按「不可用」拒绝（agentService.get 过滤停用），列出来只会点了报错
-    const agents = (agentRes?.data || []).filter(a => a.manageable === 1 && a.isBuiltin !== 1 && a.disabled !== 1)
-    // /workflow/list 返回 {mine:[], shared:[]}：可上架=本人的或共享管理命中（与后端 requireManage 同口径）
-    const wfAll = [...(wfRes?.data?.mine || []), ...(wfRes?.data?.shared || [])]
-    const workflows = wfAll.filter(w => w.mine === true || w.myPermission === 'MANAGE')
+    const skills = parseSkillOptions(skillRes)
+    const agents = parseAgentOptions(agentRes)
+    const workflows = parseWorkflowOptions(wfRes)
     // 先落 mineItems（已上架标注依赖它），再构建选项
     mineItems.value = mineRes?.data?.items || []
-    const build = (list, type, nameOf, descOf, idOf) => list.map(x => {
-      const name = nameOf(x)
-      const existing = mineByKey.value[type + ':' + name] || null
-      return {
-        value: idOf(x), name, existing,
-        search: name + ' ' + (descOf(x) || ''),
-        label: optLabel(name, descOf(x), existing)
-      }
-    })
     optionsByType.value = {
-      skill: build(skills, 'skill', s => s.name, s => s.description, s => s.name),
-      agent: build(agents, 'agent', a => a.name, a => a.description, a => a.id),
-      workflow: build(workflows, 'workflow', w => w.name, w => w.description, w => w.id)
+      skill: buildTypeOptions(skills, 'skill', s => s.name, mineByKey.value),
+      agent: buildTypeOptions(agents, 'agent', a => a.id, mineByKey.value),
+      workflow: buildTypeOptions(workflows, 'workflow', w => w.id, mineByKey.value)
     }
     if (form.value.ref) await prefillFromSelection(++prefillSeq)
   } catch (e) {

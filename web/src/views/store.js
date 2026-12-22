@@ -518,44 +518,52 @@ function carryLocalRows (space, prevItems) {
   space.count = (space.count || 0) + missing.length
 }
 
-/**
- * 别的页签改了一行：只改它喊出来的那几个字段。
- * 「只改带了的那几个」是重点——重命名的喊话不带置顶标记，照单全收等于把别人的置顶抹了。
- */
-function applyRemoteRow (p) {
-  const sid = String(p.sid || '')
-  if (!sid) return
-  const hit = locateRow(sid)
-  if (hit) {
-    const patch = {}
-    for (const k of ['title', 'updateTime', 'isPinned', 'isFavorite', 'shared', 'messageCount']) {
-      if (p[k] !== undefined) patch[k] = p[k]
-    }
-    Object.assign(hit.space.items[hit.idx], patch)
-    const snap = hit.space.firstItems.find(s => s.id === sid)
-    if (snap) Object.assign(snap, patch)
-    if (p.projectId !== undefined && (hit.space.id || '') !== (p.projectId || '')) {
-      // 换了归属：从旧区摘掉、插进新区头部。新区还没加载出来（例如归档区折着）就只摘不插，
-      // 下次整表刷新会把它放回该在的地方——比凭空造一个计数不对的工作区诚实。
-      const row = hit.space.items[hit.idx]
-      detachRow(hit.space, sid)
-      const to = findSpace(p.projectId)
-      if (to) {
-        row.projectId = to.id || ''
-        to.items.unshift(row)
-        to.firstItems.unshift(row)
-        to.count = (to.count || 0) + 1
-      }
-    } else if (patch.updateTime !== undefined || patch.isPinned !== undefined) {
-      hit.space.items.sort(rowOrder)
-      hit.space.firstItems.sort(rowOrder)
-    }
-    rebuildFlat()
-    return
+const ROW_PATCH_KEYS = ['title', 'updateTime', 'isPinned', 'isFavorite', 'shared', 'messageCount']
+
+const buildRowPatch = p => {
+  const patch = {}
+  for (const k of ROW_PATCH_KEYS) {
+    if (p[k] !== undefined) patch[k] = p[k]
   }
+  return patch
+}
+
+const isProjectChanged = (space, p) =>
+  p.projectId !== undefined && (space.id || '') !== (p.projectId || '')
+
+const moveRowToSpace = (hit, sid, projectId) => {
+  // 换了归属：从旧区摘掉、插进新区头部。新区还没加载出来（例如归档区折着）就只摘不插，
+  // 下次整表刷新会把它放回该在的地方——比凭空造一个计数不对的工作区诚实。
+  const row = hit.space.items[hit.idx]
+  detachRow(hit.space, sid)
+  const to = findSpace(projectId)
+  if (!to) return
+  row.projectId = to.id || ''
+  to.items.unshift(row)
+  to.firstItems.unshift(row)
+  to.count = (to.count || 0) + 1
+}
+
+const updateExistingRow = (hit, sid, p) => {
+  const patch = buildRowPatch(p)
+  Object.assign(hit.space.items[hit.idx], patch)
+  const snap = hit.space.firstItems.find(s => s.id === sid)
+  if (snap) Object.assign(snap, patch)
+  if (isProjectChanged(hit.space, p)) {
+    moveRowToSpace(hit, sid, p.projectId)
+  } else if (patch.updateTime !== undefined || patch.isPinned !== undefined) {
+    hit.space.items.sort(rowOrder)
+    hit.space.firstItems.sort(rowOrder)
+  }
+}
+
+const canInsertRemoteRow = p =>
+  p.title !== undefined && p.projectId !== undefined && !sessionStore.keyword
+
+const insertRemoteRow = (p, sid) => {
   // 本地还没有这一行。只有「新会话抬进列表」那种喊话补得出来——标题和归属得到齐一样，
   // 缺一样就不知道该插进哪个区、显示什么，宁可等静默对齐去服务端取权威的那一份。
-  if (p.title === undefined || p.projectId === undefined || sessionStore.keyword) return
+  if (!canInsertRemoteRow(p)) return
   const space = findSpace(p.projectId)
   if (!space) return
   const row = {
@@ -573,6 +581,22 @@ function applyRemoteRow (p) {
   space.count = (space.count || 0) + 1
   localRows.add(sid)
   rebuildFlat()
+}
+
+/**
+ * 别的页签改了一行：只改它喊出来的那几个字段。
+ * 「只改带了的那几个」是重点——重命名的喊话不带置顶标记，照单全收等于把别人的置顶抹了。
+ */
+function applyRemoteRow (p) {
+  const sid = String(p.sid || '')
+  if (!sid) return
+  const hit = locateRow(sid)
+  if (hit) {
+    updateExistingRow(hit, sid, p)
+    rebuildFlat()
+    return
+  }
+  insertRemoteRow(p, sid)
 }
 
 /** 别的页签删了会话：按 id 摘行，段首计数与摊平视图一起结算，不留「行没了但 (N) 还是旧的」 */

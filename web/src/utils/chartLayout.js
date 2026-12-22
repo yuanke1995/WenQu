@@ -41,6 +41,36 @@ const legendBlockHeight = l =>
 
 const nonTop = v => v === 'middle' || v === 'center' || v === 'bottom'
 
+const pxValue = (v, height) => {
+  if (typeof v === 'number' && isFinite(v)) return v
+  if (typeof v === 'string' && v.trim().endsWith('%')) {
+    const p = parseFloat(v)
+    return isFinite(p) ? height * p / 100 : null
+  }
+  return null
+}
+
+// 标题/图例的样式与定位是否属于「顶部标题 + 横排图例」布局
+const isTopHeaderLayout = (t, l) => {
+  if (Array.isArray(t) || Array.isArray(l)) return false
+  if (t.show === false || l.show === false) return false
+  // 沉底锚定、竖排图例都不是「顶部标题 + 横排图例」的布局，原样保留
+  if (t.bottom != null || l.bottom != null || l.orient === 'vertical') return false
+  if (nonTop(t.top) || nonTop(l.top)) return false
+  return true
+}
+
+const canFixHeader = (opt, height) => {
+  if (!opt || typeof opt !== 'object' || Array.isArray(opt)) return false
+  const t = opt.title
+  const l = opt.legend
+  if (!t || !l) return false
+  if (!(height > 0)) return false
+  return isTopHeaderLayout(t, l)
+}
+
+const isPercentTop = v => typeof v === 'string' && v.trim().endsWith('%')
+
 /**
  * 就地修正 option 的顶部排版，返回同一个对象。
  *
@@ -48,30 +78,15 @@ const nonTop = v => v === 'middle' || v === 'center' || v === 'bottom'
  * @param {number} height 画布像素高度（百分比定位要靠它换算；拿不到就整体不动）
  */
 export const fixChartHeader = (opt, height) => {
-  if (!opt || typeof opt !== 'object' || Array.isArray(opt)) return opt
+  if (!canFixHeader(opt, height)) return opt
   const t = opt.title
   const l = opt.legend
-  if (!t || !l || Array.isArray(t) || Array.isArray(l)) return opt
-  if (t.show === false || l.show === false) return opt
-  // 沉底锚定、竖排图例都不是「顶部标题 + 横排图例」的布局，原样保留
-  if (t.bottom != null || l.bottom != null || l.orient === 'vertical') return opt
-  if (nonTop(t.top) || nonTop(l.top)) return opt
-  if (!(height > 0)) return opt
 
-  const px = v => {
-    if (typeof v === 'number' && isFinite(v)) return v
-    if (typeof v === 'string' && v.trim().endsWith('%')) {
-      const p = parseFloat(v)
-      return isFinite(p) ? height * p / 100 : null
-    }
-    return null
-  }
-
-  let titleTop = px(t.top)
+  let titleTop = pxValue(t.top, height)
   const autoTitleTop = titleTop == null
   if (autoTitleTop) titleTop = DEFAULT_TITLE_TOP
   const blockBottom = titleTop + paddingTop(t.padding) + titleBlockHeight(t)
-  let legendTop = numOr(px(l.top), 0)
+  let legendTop = numOr(pxValue(l.top, height), 0)
 
   if (legendTop >= blockBottom) return opt   // 图例本来就在标题块下方，一字不动
   if (autoTitleTop) {
@@ -87,10 +102,10 @@ export const fixChartHeader = (opt, height) => {
   if (!opt.grid && !opt.xAxis) return opt   // 饼图/日历图这类没有绘图区，图例让开标题就够了
   if (Array.isArray(opt.grid)) return opt   // 多绘图区各自摆位，交给模型自己负责
   const g = opt.grid || (opt.grid = {})
-  const gridTop = numOr(px(g.top), DEFAULT_GRID_TOP)
+  const gridTop = numOr(pxValue(g.top, height), DEFAULT_GRID_TOP)
   if (gridTop >= legendBottom) return opt
   const next = Math.round(legendBottom)
   // 原本按百分比摆的绘图区继续按百分比给，换端改高度时跟着缩放
-  g.top = typeof g.top === 'string' && g.top.trim().endsWith('%') ? +(next / height * 100).toFixed(2) + '%' : next
+  g.top = isPercentTop(g.top) ? +(next / height * 100).toFixed(2) + '%' : next
   return opt
 }

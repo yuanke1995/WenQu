@@ -53,22 +53,9 @@ const GRANDFATHERED = [
   'src/chat/useEditResend.js',
   'src/chat/useNotifications.js',
   'src/chat/usePlanPanels.js',
-  'src/components/GoalViewer.vue',
-  'src/components/KnowledgeBaseEditModal.vue',
-  'src/components/MarketPublishModal.vue',
-    'src/components/SubAgentRunFrames.vue',
-  'src/components/TeamPanel.vue',
+    'src/components/TeamPanel.vue',
     'src/components/ops/AnnouncementPanel.vue',
   'src/components/permissions/PermissionEditor.vue',
-  'src/router.js',
-  'src/utils/auth.js',
-  'src/utils/chartLayout.js',
-  'src/utils/memoryDoc.js',
-  'src/utils/previewStage.js',
-  'src/utils/setupGuide.js',
-  'src/views/KnowledgeBasePage.vue',
-  'src/views/exportMd.js',
-  'src/views/store.js',
   ]
 
 export default [

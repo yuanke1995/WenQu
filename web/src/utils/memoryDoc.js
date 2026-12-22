@@ -63,6 +63,33 @@ export function parseMemoryDoc(text) {
   return doc
 }
 
+const pushSubEntry = (out, e) => {
+  const items = (e.items || []).filter(it => (it.text || '').trim())
+  if (!items.length && !(e.title || '').trim()) return
+  out.push('')
+  out.push('### ' + ((e.title || '').trim() || '未命名小节'))
+  for (const it of items) out.push('- ' + it.text)
+}
+
+const pushEntry = (out, e) => {
+  if (e.kind === 'item') {
+    if ((e.text || '').trim()) out.push('- ' + e.text) // 空条目丢弃
+  } else if (e.kind === 'raw') {
+    if ((e.text || '').trim()) out.push(e.text)
+  } else if (e.kind === 'sub') {
+    pushSubEntry(out, e)
+  }
+}
+
+const pushSection = (out, sec) => {
+  const entries = sec.entries || []
+  const title = (sec.title || '').trim()
+  if (!title && !entries.length) return // 空分类直接丢弃
+  out.push('')
+  out.push('## ' + (title || '未命名分类'))
+  for (const e of entries) pushEntry(out, e)
+}
+
 /** 序列化回 MEMORY.md 文本。格式与框架生成的口径一致：
  *  文档头 → 空行 → '## 小节' → 条目（无空行）→ 空行 → '### 子题' → 条目…… */
 export function serializeMemoryDoc(doc) {
@@ -70,24 +97,6 @@ export function serializeMemoryDoc(doc) {
   const out = []
   const header = (doc.header || '').replace(/\s+$/, '')
   if (header) out.push(header)
-  for (const sec of doc.sections || []) {
-    const entries = sec.entries || []
-    if (!(sec.title || '').trim() && !entries.length) continue // 空分类直接丢弃
-    out.push('')
-    out.push('## ' + ((sec.title || '').trim() || '未命名分类'))
-    for (const e of entries) {
-      if (e.kind === 'item') {
-        if ((e.text || '').trim()) out.push('- ' + e.text) // 空条目丢弃
-      } else if (e.kind === 'raw') {
-        if ((e.text || '').trim()) out.push(e.text)
-      } else if (e.kind === 'sub') {
-        const items = (e.items || []).filter(it => (it.text || '').trim())
-        if (!items.length && !(e.title || '').trim()) continue
-        out.push('')
-        out.push('### ' + ((e.title || '').trim() || '未命名小节'))
-        for (const it of items) out.push('- ' + it.text)
-      }
-    }
-  }
+  for (const sec of doc.sections || []) pushSection(out, sec)
   return out.join('\n')
 }

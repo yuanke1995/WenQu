@@ -354,30 +354,34 @@ const statsView = computed(() => {
 const defaultKbId = computed(() => (raw.value.find(k => k.isDefault === 1) || {}).id || '')
 
 const filtered = computed(() => {
-  let arr = raw.value.filter(k => {
-    if (!showArchived.value && k.archived === 1) return false
-    if (search.value) {
-      const q = search.value.toLowerCase()
-      if (!String(k.name || '').toLowerCase().includes(q) &&
-          !String(k.description || '').toLowerCase().includes(q)) return false
-    }
-    if (owner.value === 'mine' && !(k.createdBy === myUid.value && k.builtin !== 1)) return false
-    if (owner.value === 'official' && k.builtin !== 1) return false
-    if (owner.value === 'shared' && (k.createdBy === myUid.value || k.builtin === 1)) return false
-    if (healthFilter.value === 'attention' && !k.needAttention) return false
-    if (healthFilter.value === 'parsing' && !(Number(k.docParsing) > 0)) return false
-    if (healthFilter.value === 'noEmbedding' && (k.embeddingRef || isUnsyncedOfficial(k))) return false
+  const query = search.value ? search.value.toLowerCase() : ''
+  const matchesSearch = k => !query ||
+    String(k.name || '').toLowerCase().includes(query) ||
+    String(k.description || '').toLowerCase().includes(query)
+  const matchesOwner = k => {
+    if (owner.value === 'mine') return k.createdBy === myUid.value && k.builtin !== 1
+    if (owner.value === 'official') return k.builtin === 1
+    if (owner.value === 'shared') return k.createdBy !== myUid.value && k.builtin !== 1
     return true
+  }
+  const matchesHealth = k => {
+    if (healthFilter.value === 'attention') return !!k.needAttention
+    if (healthFilter.value === 'parsing') return Number(k.docParsing) > 0
+    if (healthFilter.value === 'noEmbedding') return !k.embeddingRef && !isUnsyncedOfficial(k)
+    return true
+  }
+  const arr = raw.value.filter(k => {
+    if (!showArchived.value && k.archived === 1) return false
+    return matchesSearch(k) && matchesOwner(k) && matchesHealth(k)
   })
   const t = v => (v ? new Date(String(v).replace(' ', 'T')).getTime() || 0 : 0)
-  arr = [...arr].sort((a, b) => {
+  return [...arr].sort((a, b) => {
     // 默认库恒在最前：它是未指定归属文档的兜底，排序/筛选都不该把它挤到后面
     if ((a.isDefault || 0) !== (b.isDefault || 0)) return (b.isDefault || 0) - (a.isDefault || 0)
     if (sort.value === 'name') return String(a.name || '').localeCompare(String(b.name || ''), 'zh')
     if (sort.value === 'docs') return Number(b.docTotal || 0) - Number(a.docTotal || 0)
     return Math.max(t(b.lastUsedAt), t(b.updateTime)) - Math.max(t(a.lastUsedAt), t(a.updateTime))
   })
-  return arr
 })
 
 const searchRef = ref(null)

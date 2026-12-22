@@ -118,6 +118,59 @@ const mkTool = (o, st) => ({
   error: o.error == null ? '' : String(o.error)
 })
 
+function parseObject (c) {
+  try {
+    const o = JSON.parse(c)
+    return o && typeof o === 'object' ? o : null
+  } catch { return null }
+}
+
+function handleToolStatus (c, out, settled, starts) {
+  const o = parseObject(c)
+  if (!o || !o.name) return
+  // 早产卡只是「入参还在生成」的进度帧：它和随后的 start/done 各画一行，一次调用会变三帧，
+  // 且那张 start 行永远停在转圈。抽屉只认正式起止。
+  if (o.preparing) return
+  const key = String(o.name) + '#' + (o.startedAtMs || 0)
+  if (o.status === 'start') {
+    if (starts.has(key)) return
+    starts.set(key, out.length)
+    out.push(mkTool(o, 'start'))
+    return
+  }
+  if (o.status === 'done' || o.status === 'error') {
+    if (settled.has(key)) return
+    settled.add(key)
+    const row = mkTool(o, o.status)
+    const pi = starts.get(key)
+    if (pi != null) { starts.delete(key); out[pi] = row } else out.push(row)
+  }
+}
+
+function retrievedTextOf (c) {
+  let terms = []
+  try {
+    const o = JSON.parse(c)
+    terms = Array.isArray(o?.terms) ? o.terms : (Array.isArray(o?.keywords) ? o.keywords : [])
+  } catch { /* 原样兜底 */ }
+  return terms.length ? '检索：' + trunc(terms.join('、'), 90) : (c ? trunc(c, 90) : '取得一批检索资料')
+}
+
+function artifactFrameOf (c) {
+  let name = ''
+  let size = 0
+  try {
+    const o = JSON.parse(c)
+    name = o.filename || o.file || o.name || ''
+    size = Number(o.size) || 0
+  } catch { name = trunc(c, 60) }
+  return { kind: 'artifact', text: name || '交付产物', size }
+}
+
+function holdFrameOf (t, c) {
+  return { kind: 'hold', text: (t === 'ask_user' ? '向人提问：' : '等待裁决：') + rawText(c) }
+}
+
 const rows = computed(() => {
   const out = []
   const settled = new Set()   // 已收终态的工具（双路去重）
@@ -126,53 +179,18 @@ const rows = computed(() => {
     const t = f.t || ''
     const c = typeof f.c === 'string' ? f.c : ''
     if (t === 'tool_status') {
-      let o = null
-      try { o = JSON.parse(c) } catch { /* 载荷残缺：跳过，少一行比一行乱强 */ }
-      if (!o || !o.name) continue
-      // 早产卡只是「入参还在生成」的进度帧：它和随后的 start/done 各画一行，一次调用会变三帧，
-      // 且那张 start 行永远停在转圈。抽屉只认正式起止。
-      if (o.preparing) continue
-      const key = String(o.name) + '#' + (o.startedAtMs || 0)
-      if (o.status === 'start') {
-        if (starts.has(key)) continue
-        starts.set(key, out.length)
-        out.push(mkTool(o, 'start'))
-        continue
-      }
-      if (o.status === 'done' || o.status === 'error') {
-        if (settled.has(key)) continue
-        settled.add(key)
-        const row = mkTool(o, o.status)
-        const pi = starts.get(key)
-        if (pi != null) { starts.delete(key); out[pi] = row } else out.push(row)
-      }
-      continue
+      handleToolStatus(c, out, settled, starts)
+    } else if (t === 'retrieved') {
+      out.push({ kind: 'retrieved', text: retrievedTextOf(c) })
+    } else if (t === 'artifact') {
+      out.push(artifactFrameOf(c))
+    } else if (t === 'warn') {
+      out.push({ kind: 'warn', text: rawText(c) })
+    } else if (t === 'approval_required' || t === 'ask_user') {
+      out.push(holdFrameOf(t, c))
+    } else {
+      out.push({ kind: 'raw', text: trunc(c, 200) })
     }
-    if (t === 'retrieved') {
-      let terms = []
-      try {
-        const o = JSON.parse(c)
-        terms = Array.isArray(o?.terms) ? o.terms : (Array.isArray(o?.keywords) ? o.keywords : [])
-      } catch { /* 原样兜底 */ }
-      out.push({ kind: 'retrieved', text: terms.length ? '检索：' + trunc(terms.join('、'), 90) : (c ? trunc(c, 90) : '取得一批检索资料') })
-      continue
-    }
-    if (t === 'artifact') {
-      let name = '', size = 0
-      try {
-        const o = JSON.parse(c)
-        name = o.filename || o.file || o.name || ''
-        size = Number(o.size) || 0
-      } catch { name = trunc(c, 60) }
-      out.push({ kind: 'artifact', text: name || '交付产物', size })
-      continue
-    }
-    if (t === 'warn') { out.push({ kind: 'warn', text: rawText(c) }); continue }
-    if (t === 'approval_required' || t === 'ask_user') {
-      out.push({ kind: 'hold', text: (t === 'ask_user' ? '向人提问：' : '等待裁决：') + rawText(c) })
-      continue
-    }
-    out.push({ kind: 'raw', text: trunc(c, 200) })
   }
   return out
 })

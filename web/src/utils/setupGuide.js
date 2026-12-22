@@ -70,6 +70,49 @@ let lastFetched = 0
 let lastProviderFetched = 0
 let inflight = null // 并发去重：AppLayout force 与页面 TTL 刷新同时发生时只发一次请求
 
+const collectModels = groups => {
+  const chatModels = []
+  let embeddingCount = 0
+  for (const g of groups || []) {
+    for (const m of g.models || []) {
+      if (m.type === 'chat' || m.type === 'omni') chatModels.push({ ref: m.ref, displayName: m.displayName, providerName: g.name })
+      else if (m.type === 'embedding') embeddingCount++
+    }
+  }
+  return { chatModels, embeddingCount }
+}
+
+const applyFetchedState = ({ groups, prefRes, execRes }) => {
+  const { chatModels, embeddingCount } = collectModels(groups)
+  setupGuide.chatModels = chatModels
+  setupGuide.embeddingCount = embeddingCount
+  setupGuide.executors = (execRes && Array.isArray(execRes.data)) ? execRes.data : []
+  setupGuide.defaultModel = (prefRes && prefRes.data && prefRes.data.defaultModel) || ''
+  return chatModels
+}
+
+// 供应商列表只为区分空态：仅在没有聊天模型时拉，且 5 分钟内不重复拉
+// （/provider 会带用量与引用统计，不能跟着 15s TTL 频繁请求）
+const shouldFetchProviders = (known, chatModels) =>
+  known && chatModels.length === 0 &&
+  (!setupGuide.providersKnown || Date.now() - lastProviderFetched > 5 * 60 * 1000)
+
+const refreshProvidersIfNeeded = async (known, chatModels) => {
+  if (!shouldFetchProviders(known, chatModels)) return
+  try {
+    const providerRes = await listProviders()
+    if (providerRes && Array.isArray(providerRes.data)) {
+      setupGuide.providers = providerRes.data
+        .filter(p => p && p.enabled !== false)
+        .map(p => ({ name: p.name, typeCounts: p.typeCounts || {} }))
+      setupGuide.providersKnown = true
+      lastProviderFetched = Date.now()
+    }
+  } catch (e) {
+    // 无权限或网络失败：保持未知，文案退回通用说法
+  }
+}
+
 async function fetchOnce() {
   try {
     const known = Boolean(isAdminSync() || menuHasPath('/agents'))
@@ -78,36 +121,8 @@ async function fetchOnce() {
       getUserPreference(),
       executorVisible.value ? listExecutors().catch(() => null) : Promise.resolve(null)
     ])
-    const chatModels = []
-    let embeddingCount = 0
-    for (const g of groups || []) {
-      for (const m of g.models || []) {
-        if (m.type === 'chat' || m.type === 'omni') chatModels.push({ ref: m.ref, displayName: m.displayName, providerName: g.name })
-        else if (m.type === 'embedding') embeddingCount++
-      }
-    }
-    setupGuide.chatModels = chatModels
-    setupGuide.embeddingCount = embeddingCount
-    setupGuide.executors = (execRes && Array.isArray(execRes.data)) ? execRes.data : []
-    setupGuide.defaultModel = (prefRes && prefRes.data && prefRes.data.defaultModel) || ''
-    // 供应商列表只为区分空态：仅在没有聊天模型时拉，且 5 分钟内不重复拉
-    // （/provider 会带用量与引用统计，不能跟着 15s TTL 频繁请求）
-    const needProviders = known && chatModels.length === 0 &&
-      (!setupGuide.providersKnown || Date.now() - lastProviderFetched > 5 * 60 * 1000)
-    if (needProviders) {
-      try {
-        const providerRes = await listProviders()
-        if (providerRes && Array.isArray(providerRes.data)) {
-          setupGuide.providers = providerRes.data
-            .filter(p => p && p.enabled !== false)
-            .map(p => ({ name: p.name, typeCounts: p.typeCounts || {} }))
-          setupGuide.providersKnown = true
-          lastProviderFetched = Date.now()
-        }
-      } catch (e) {
-        // 无权限或网络失败：保持未知，文案退回通用说法
-      }
-    }
+    const chatModels = applyFetchedState({ groups, prefRes, execRes })
+    await refreshProvidersIfNeeded(known, chatModels)
     setupGuide.loaded = true
     lastFetched = Date.now()
   } catch (e) {
