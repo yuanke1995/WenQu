@@ -73,9 +73,9 @@ test('个人设置页能开：导航 + 六个面板能切 + 深链直达', async
     await expect(page.locator('.pf-nav-item').filter({ hasText: label })).toBeVisible()
   }
 
-  // 2) 个人资料（默认面板）：昵称与登录账号
-  await expect(page.locator('.pf-identity-name')).toBeVisible()
-  await expect(page.locator('.pf-label').filter({ hasText: '登录账号' })).toBeVisible()
+  // 2) 个人资料（默认面板）：昵称就地编辑框 + 登录账号（e8555dbe 已把独立昵称块改为输入框）
+  await expect(page.locator('#pf-nickname')).toBeVisible()
+  await expect(page.locator('.pf-identity-account').filter({ hasText: '登录账号' })).toBeVisible()
 
   // 3) 问答偏好：默认模型选择器 + 个人可覆盖配置分组
   await page.locator('.pf-nav-item').filter({ hasText: '问答偏好' }).click()

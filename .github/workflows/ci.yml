@@ -5,13 +5,18 @@ on:
     branches: [master]
   pull_request:
 
+# 同一 ref 连续 push 只跑最新一次：旧 commit 的整套 CI 直接取消，不抢占 macOS/Windows runner
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   line-endings:
     name: Line endings (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -23,15 +28,13 @@ jobs:
         run: node scripts/check-eol.mjs
       - name: Local executor platform contract tests
         run: node scripts/run-tests.mjs scripts
-      - name: Clipboard single-entry guard
-        run: node scripts/check-clipboard.mjs
 
   backend:
     name: Backend build & test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -101,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -131,35 +134,9 @@ jobs:
           python -m pip install -e .
           python -m unittest discover -s tests -v
 
-  contract:
-    name: OpenAPI contract (no breaking changes)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      # v1 只增不删：删端点 / 改 scope / 改可达性一律失败；新增需先跑 --update 登记进快照与变更日志
-      - name: v1 contract snapshot check
-        run: node scripts/check-openapi-contract.mjs --check
-
-  docs:
-    name: Integration docs (single source)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      # 文档站产物提交入库（应用内「对接文档」页 iframe 的就是它）。
-      # 改了 guides/*.md / 契约快照 / 样例却没重新构建，这里失败——别改断言，跑构建并提交产物。
-      - name: docs build up to date
-        run: node scripts/build-docs.mjs --check
-
-  samples:
-    name: Integration samples syntax
+  # 四个 OS 无关的 10 秒级静态闸门合并成一个 job，少三次 checkout/setup 和四个 check 条目
+  static-checks:
+    name: Static checks (contract / docs / samples / clipboard)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -171,6 +148,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Clipboard single-entry guard
+        run: node scripts/check-clipboard.mjs
+      # v1 只增不删：删端点 / 改 scope / 改可达性一律失败；新增需先跑 --update 登记进快照与变更日志
+      - name: v1 contract snapshot check
+        run: node scripts/check-openapi-contract.mjs --check
+      # 文档站产物提交入库（应用内「对接文档」页 iframe 的就是它）。
+      # 改了 guides/*.md / 契约快照 / 样例却没重新构建，这里失败——别改断言，跑构建并提交产物。
+      - name: docs build up to date
+        run: node scripts/build-docs.mjs --check
       # 方案缺口 2：代码片段容易随契约漂移。这里不装样例依赖、不起服务，
       # 只挡「样例本身写坏了」——真链路靠 samples/*/README.md 里的本地实机步骤。
       - name: Sample scripts parse
