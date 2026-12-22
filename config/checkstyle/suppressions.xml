@@ -16,15 +16,10 @@
   现状（2026-12-21）：
     - 文件级复杂度/解耦豁免、全局格式类豁免、ParameterNumber、ClassDataAbstractionCoupling、
       FullyQualifiedFieldType 已全部清零并删除；
-    - 仅保留 @Tool 工具方法蛇形命名（刻意约定）的两个文件级豁免。
+    - @Tool 工具方法的模型调用面仍为蛇形名（run_code / team_task_depend），但 Java 方法名已改为
+      驼峰并由 @Tool(name = ...) 显式声明工具名，MethodName 豁免清零。
   ==========================================================================
 -->
 <suppressions>
-
-    <!-- method 名：@Tool 工具方法的蛇形命名是刻意约定（方法名即模型调用面，与 wenqu_tools 脚本模块
-         的工具名对齐；OpenAiCompatToolCallsTest / streamReducer 等前后端测试锁了这些名字）。
-         只豁免这两个文件，其余方法的 MethodName 已恢复全局生效。 -->
-    <suppress files="[\\/]service[\\/]sandbox[\\/]SandboxTools\.java\z" checks="MethodName"/>
-    <suppress files="[\\/]agentx[\\/]team[\\/]TeamTaskDependTool\.java\z" checks="MethodName"/>
 
 </suppressions>

@@ -37,8 +37,9 @@ public class TeamTaskDependTool {
         return sid;
     }
 
-    @Tool(description = "给团队任务板上的两个任务加依赖：前置任务完成后，后继任务才可认领。用任务标题或 id。")
-    public String team_task_depend(
+    @Tool(name = "team_task_depend",
+            description = "给团队任务板上的两个任务加依赖：前置任务完成后，后继任务才可认领。用任务标题或 id。")
+    public String teamTaskDepend(
             @ToolParam(description = "前置任务标题（或 id）") String from,
             @ToolParam(description = "后继任务标题（或 id）") String to) {
         if (from == null || from.isBlank() || to == null || to.isBlank()) {

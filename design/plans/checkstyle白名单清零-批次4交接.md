@@ -1,7 +1,7 @@
 # Checkstyle 白名单清零——完工记录（2026-12-21 收尾）
 
 目标：`config/checkstyle/suppressions.xml` 白名单按用户拍板**全部清零**（不是放宽阈值）。
-最终状态：**全局豁免 0 条**；仅保留 `@Tool` 工具方法蛇形命名（`run_code` / `team_task_depend`）的两个文件级 `MethodName` 豁免（`SandboxTools.java` / `TeamTaskDependTool.java`，方法名即模型调用面，属刻意约定）。
+最终状态：**全局豁免 0 条、文件级豁免 0 条，suppressions.xml 条目全空**。`@Tool` 工具的模型调用面仍是蛇形名（`run_code` / `team_task_depend`，与 `wenqu_tools` 脚本模块对齐、前后端测试锁定），但 Java 方法名已改为驼峰（`runCode` / `teamTaskDepend`）并由 `@Tool(name = ...)` 显式声明工具名，`MethodName` 豁免已一并删除（2026-12-22 补清，`mvn -o -B verify` 0 Checkstyle violations）。
 
 - 收口提交：`85c5606d`（删除 `<suppress checks="ParameterNumber"/>` 与 `<suppress checks="ClassDataAbstractionCoupling"/>` 最后两条全局豁免）
 - 合入提交：`945c5f4c`（`merge: 合入 Checkstyle 存量债务清零分支`，2026-12-21 22:30）

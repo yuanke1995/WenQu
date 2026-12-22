@@ -120,7 +120,7 @@ public class SandboxTools {
             + "只有标准输出（print / console.log）会回到对话：只打印结论与关键数字，不要把整份资料打出来。"
             + "文件读写、列目录、deliver_artifact 不在模块里，请在脚本之外调用；脚本内也不能再跑命令行，要跑就单步调 execute。"
             + "写出的文件留在沙盒 /home/gem/user-data。")
-    public String run_code(
+    public String runCode(
             @ToolParam(description = "脚本正文（Python 3 或 JavaScript/Node）。结果请打印到标准输出") String script,
             @ToolParam(description = "语言：python（默认）或 javascript", required = false) String language,
             ToolContext toolContext) {
