@@ -1,9 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ref } from 'vue'
-import { useHeadStatus } from '../src/chat/useHeadStatus.js'
+import { useHeadStatus, TAB_STORAGE_KEY } from '../src/chat/useHeadStatus.js'
 
-const setup = ({ narrow = false, open = true, tab = 'process' } = {}) => {
+const makeStorage = (init = {}) => {
+  const map = new Map(Object.entries(init))
+  return {
+    getItem: k => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)) },
+    raw: () => map.get(TAB_STORAGE_KEY)
+  }
+}
+
+const setup = ({ narrow = false, open = true, tab = null, storage = null } = {}) => {
   const panelOpenRef = ref(open)
   const mPanelOpenRef = ref(false)
   const narrowRef = ref(narrow)
@@ -26,9 +35,10 @@ const setup = ({ narrow = false, open = true, tab = 'process' } = {}) => {
     sandboxErr: ref(''),
     sandboxLoading: ref(false),
     procCardVisible: ref(false),
-    messages: ref([])
+    messages: ref([]),
+    storage
   })
-  p.railTab.value = tab
+  if (tab) p.railTab.value = tab
   return { p, panelOpenRef, mPanelOpenRef, narrowRef, toggles }
 }
 
@@ -176,4 +186,88 @@ test('页签：右键关闭所有页签清空并收起整栏', () => {
   assert.equal(p.railTab.value, '')
   assert.equal(panelOpenRef.value, false)
   assert.equal(toggles.length, 1)
+})
+
+test('页签持久化：新开/激活/关闭都会写入存储，重挂后恢复页签集合与激活页签', () => {
+  const storage = makeStorage()
+  const first = setup({ storage })
+  first.p.openTab('files')
+  first.p.openTab('sources')
+  first.p.openTab('files')
+  first.p.activateTab(first.p.openTabs.value[2].id)   // sources
+  assert.equal(storage.raw(), JSON.stringify({ keys: ['process', 'files', 'sources', 'files'], active: 2 }))
+
+  const reloaded = setup({ storage })
+  assert.deepEqual(reloaded.p.openTabs.value.map(t => t.key), ['process', 'files', 'sources', 'files'])
+  assert.equal(reloaded.p.railTab.value, 'sources')
+  assert.equal(reloaded.p.activeId.value, 3)
+  // 恢复后新建实例：id 继续递增，不与恢复出来的实例撞号
+  reloaded.p.openTab('browser')
+  assert.equal(reloaded.p.openTabs.value[4].id, 5)
+})
+
+test('页签持久化：关闭页签也会落盘，刷新后不复活', () => {
+  const storage = makeStorage()
+  const first = setup({ storage })
+  first.p.openTab('sources')
+  first.p.openTab('files')
+  first.p.closeTab(first.p.openTabs.value[1].id)   // 关掉 sources
+  assert.equal(storage.raw(), JSON.stringify({ keys: ['process', 'files'], active: 1 }))
+
+  const reloaded = setup({ storage })
+  assert.deepEqual(reloaded.p.openTabs.value.map(t => t.key), ['process', 'files'])
+  assert.equal(reloaded.p.railTab.value, 'files')
+})
+
+test('页签持久化：无存储记录时走默认单「过程」，且不主动写盘', () => {
+  const storage = makeStorage()
+  const { p } = setup({ storage })
+  assert.deepEqual(p.openTabs.value, [{ id: 1, key: 'process' }])
+  assert.equal(p.activeId.value, 1)
+  assert.equal(p.railTab.value, 'process')
+  assert.equal(storage.raw(), undefined)
+})
+
+test('页签持久化：恢复时过滤未知类型、限制数量、active 越界回退首项', () => {
+  const storage = makeStorage({
+    [TAB_STORAGE_KEY]: JSON.stringify({
+      keys: ['bogus', 'files', 'sources', 'files', ...Array(15).fill('team')],
+      active: 99
+    })
+  })
+  const { p } = setup({ storage })
+  assert.equal(p.openTabs.value.length, 12)
+  assert.deepEqual(p.openTabs.value.slice(0, 3).map(t => t.key), ['files', 'sources', 'files'])
+  assert.equal(p.railTab.value, 'files')
+  assert.equal(p.activeId.value, 1)
+})
+
+test('页签持久化：脏数据/无有效类型回退默认；恢复空列表保持为空不复活', () => {
+  const broken = makeStorage({ [TAB_STORAGE_KEY]: '{not json' })
+  assert.deepEqual(setup({ storage: broken }).p.openTabs.value.map(t => t.key), ['process'])
+
+  const allInvalid = makeStorage({ [TAB_STORAGE_KEY]: JSON.stringify({ keys: ['bogus'], active: 0 }) })
+  assert.deepEqual(setup({ storage: allInvalid }).p.openTabs.value.map(t => t.key), ['process'])
+
+  const empty = makeStorage({ [TAB_STORAGE_KEY]: JSON.stringify({ keys: [], active: -1 }) })
+  const { p } = setup({ storage: empty })
+  assert.deepEqual(p.openTabs.value, [])
+  assert.equal(p.railTab.value, '')
+  assert.equal(p.activeId.value, 0)
+  // 空列表下点状态胶囊：按既有逻辑补开「过程」并展开
+  const { p: clicked, panelOpenRef } = setup({ storage: makeStorage({ [TAB_STORAGE_KEY]: JSON.stringify({ keys: [], active: -1 }) }), open: false })
+  clicked.headStatusClick()
+  assert.equal(panelOpenRef.value, true)
+  assert.deepEqual(clicked.openTabs.value.map(t => t.key), ['process'])
+})
+
+test('页签持久化：关闭所有页签写空列表，刷新后整栏仍收起', () => {
+  const storage = makeStorage()
+  const first = setup({ storage, open: true })
+  first.p.openTab('sources')
+  first.p.closeAllTabs()
+  assert.equal(storage.raw(), JSON.stringify({ keys: [], active: -1 }))
+  const reloaded = setup({ storage, open: false })
+  assert.deepEqual(reloaded.p.openTabs.value, [])
+  assert.equal(reloaded.p.railTab.value, '')
 })

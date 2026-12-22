@@ -1,8 +1,39 @@
 // @ts-check
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 // 右栏页签的固定顺序：页签栏与「+」菜单都按这个顺序渲染
 export const RAIL_TABS = ['process', 'sources', 'files', 'browser', 'team']
+// 页签集合与当前激活页签落 localStorage（刷新/重挂页面后恢复）；页签是页面级布局，不按会话分
+export const TAB_STORAGE_KEY = 'app_rail_tabs'
+const MAX_OPEN_TABS = 12
+
+const resolveStorage = storage => {
+  if (storage !== undefined) return storage
+  try { return typeof localStorage !== 'undefined' ? localStorage : null } catch (e) { return null }
+}
+
+// 读盘并清洗：只认 RAIL_TABS 里的类型、限制数量、active 越界回退首项。
+// 返回 null 表示没有可用记录（走默认单个「过程」）；返回空数组表示用户确实关光了所有页签。
+const readStoredTabs = storage => {
+  try {
+    const raw = storage && storage.getItem(TAB_STORAGE_KEY)
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    if (!data || !Array.isArray(data.keys)) return null
+    const rawActive = Number(data.active)
+    const keys = []
+    let active = -1
+    data.keys.forEach((k, i) => {
+      if (keys.length >= MAX_OPEN_TABS || !RAIL_TABS.includes(k)) return
+      if (i === rawActive) active = keys.length
+      keys.push(k)
+    })
+    // 有记录但一条有效页签都没有（脏数据/旧类型）：按无记录处理，避免右栏空着
+    if (data.keys.length && !keys.length) return null
+    if (active < 0 && keys.length) active = 0
+    return { keys, active }
+  } catch (e) { return null }
+}
 
 /**
  * ChatPage 顶栏状态胶囊 + 右栏分段计数：只读最后一条 AI 消息算过程步，
@@ -13,10 +44,12 @@ export const RAIL_TABS = ['process', 'sources', 'files', 'browser', 'team']
  * @param panelOpen/mPanelOpen/isNarrow 右栏开合与窄屏判定 getter
  * @param togglePanel 开合右栏动作
  * @param deliveryPackages/sandboxCount/procs/sandboxErr/sandboxLoading/procCardVisible/messages 右栏各页签计数源
+ * @param storage localStorage 等价物（测试注入；不传用全局 localStorage，null 关闭持久化）
  */
 export function useHeadStatus ({
   processMsg, roundSteps, panelOpen, mPanelOpen, isNarrow, togglePanel,
-  deliveryPackages, sandboxCount, procs, sandboxErr, sandboxLoading, procCardVisible, messages
+  deliveryPackages, sandboxCount, procs, sandboxErr, sandboxLoading, procCardVisible, messages,
+  storage
 }) {
   // processMsg / panelOpen / mPanelOpen / isNarrow 用 getter 注入：它们有的定义在 useChatChrome 之后，
   // getter 延迟到调用时才解引用，避开 setup 期的 TDZ。
@@ -41,10 +74,32 @@ export function useHeadStatus ({
   // 右栏页签：openTabs 是实例列表（{id, key}），同类型可重复打开（如多个「文件」）；
   // 默认只开一个「过程」。railTab 是当前激活实例的类型（内容区按类型渲染），
   // activeId 标记页签栏里哪个实例亮着。关闭最后一个页签时整栏收起。
-  const railTab = ref('process')
-  const openTabs = ref([{ id: 1, key: 'process' }])
-  const activeId = ref(1)
-  let nextTabId = 2
+  // 初始化优先恢复上次的页签集合与激活页签（见 TAB_STORAGE_KEY）。
+  const tabStorage = resolveStorage(storage)
+  const restored = readStoredTabs(tabStorage)
+  let initTabs
+  let initActive
+  if (restored) {
+    initTabs = restored.keys.map((key, i) => ({ id: i + 1, key }))
+    initActive = restored.active
+  } else {
+    initTabs = [{ id: 1, key: 'process' }]
+    initActive = 0
+  }
+  const railTab = ref(initActive >= 0 ? initTabs[initActive].key : '')
+  const openTabs = ref(initTabs)
+  const activeId = ref(initActive >= 0 ? initTabs[initActive].id : 0)
+  let nextTabId = initTabs.length + 1
+  // 落盘只存页签类型序列与激活下标（id 是运行期实例编号，恢复时重排）
+  const persistTabs = () => {
+    try {
+      if (!tabStorage) return
+      const keys = openTabs.value.map(t => t.key)
+      const active = openTabs.value.findIndex(t => t.id === activeId.value)
+      tabStorage.setItem(TAB_STORAGE_KEY, JSON.stringify({ keys, active }))
+    } catch (e) { /* 隐私模式等存储不可用：本次会话内页签照常可用 */ }
+  }
+  watch([openTabs, activeId], persistTabs, { flush: 'sync' })
   const findTab = id => openTabs.value.find(t => t.id === id)
   const tabsOfKey = key => openTabs.value.filter(t => t.key === key)
   const activateInstance = tab => {

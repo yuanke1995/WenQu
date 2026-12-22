@@ -13,10 +13,13 @@
           <div class="tp-sub">本会话派出、可被消息唤醒的成员</div>
         </div>
       </div>
-      <a-switch :checked="enabled" size="small" @change="onToggle" />
+      <a-switch v-if="ready" :checked="enabled" size="small" @change="onToggle" />
     </header>
 
-    <div v-if="!enabled" class="tp-off">
+    <div v-if="!ready" class="tp-off">
+      <div class="tp-off-s">加载中…</div>
+    </div>
+    <div v-else-if="!enabled" class="tp-off">
       <div class="tp-off-ic">◎</div>
       <div class="tp-off-t">团队未开启</div>
       <div class="tp-off-s">开启后，本会话派出的子助手会变成可继续、可发消息的成员</div>
@@ -167,6 +170,8 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import * as api from '../api'
+import { uidSync } from '../utils/auth'
+import { getCachedAgents, loadAgentsShared, getEnabled, setEnabled, getPanel, setPanel } from '../chat/teamPanelCache'
 import TaskDagBoard from './TaskDagBoard.vue'
 import AgentAvatar from './AgentAvatar.vue'
 import { dispatchArgsOf, dispatchMemberOf } from '../chat/consult'
@@ -183,11 +188,13 @@ const props = defineProps({
 const router = useRouter()
 
 const enabled = ref(false)
+// ready：本会话开关状态是否已知（缓存命中或接口已返回）；未知时不渲染开关，避免误画成关闭态
+const ready = ref(false)
 const members = ref([])
 const tasks = ref({ nodes: [], edges: [] })
 const messages = ref([])
 const feed = ref([])
-const extraAgents = ref([])
+const extraAgents = ref(getCachedAgents(uidSync()))
 const loading = ref(false)
 const msgTo = ref('')
 const msgText = ref('')
@@ -347,68 +354,115 @@ const summary = computed(() => {
   return parts.join(' · ') || '暂无成员'
 })
 
-// 成员头像需要子智能体的 icon：/agent/list（管理端，含全部+icon）；失败回退可咨询列表
-async function loadExtraAgentsIfNeeded() {
-  if (extraAgents.value.length) return
-  try {
-    const r = await api.listAgents()
-    const arr = Array.isArray(r && r.data) ? r.data : (Array.isArray(r) ? r : [])
-    if (arr.length) extraAgents.value = arr
-  } catch (e) {
-    try {
-      const r2 = await api.listConsultableAgents()
-      const arr2 = Array.isArray(r2 && r2.data) ? r2.data : (Array.isArray(r2) ? r2 : [])
-      if (arr2.length) extraAgents.value = arr2
-    } catch (e2) { /* 无权限则回退机器人图标 */ }
+// 成员头像需要子智能体的 icon：/agent/list（含全部+icon），失败回退可咨询列表；
+// 清单按账号缓存并共享在途请求（见 chat/teamPanelCache.js）
+function loadExtraAgentsIfNeeded () {
+  return loadAgentsShared(uidSync(), {
+    listAgents: () => api.listAgents(),
+    listConsultable: () => api.listConsultableAgents()
+  }).then(arr => { if (arr.length) extraAgents.value = arr })
+}
+
+function applyCachedPanel (sid) {
+  const c = getPanel(uidSync(), sid)
+  if (c) {
+    members.value = c.members
+    tasks.value = c.tasks
+    messages.value = c.messages
+    feed.value = c.feed
+  } else {
+    members.value = []
+    tasks.value = { nodes: [], edges: [] }
+    messages.value = []
+    feed.value = []
   }
 }
 
-async function load() {
-  if (!props.sessionId) return
+function rememberPanel (sid) {
+  setPanel(uidSync(), sid, {
+    members: members.value, tasks: tasks.value, messages: messages.value, feed: feed.value
+  })
+}
+
+// 先用上次已知状态渲染首帧（名册/任务/消息/开关），未知会话则置未就绪等接口
+function primeFromCache (sid) {
   loading.value = true
+  applyCachedPanel(sid)
+  const cachedOn = getEnabled(uidSync(), sid)
+  const known = cachedOn !== undefined
+  enabled.value = known ? cachedOn : false
+  ready.value = known
+}
+
+async function load() {
+  const sid = props.sessionId
+  if (!sid) { enabled.value = false; ready.value = true; loading.value = false; return }
+  primeFromCache(sid)
   try {
-    const on = await api.getTeamEnabled(props.sessionId)
+    const on = await api.getTeamEnabled(sid)
+    if (sid !== props.sessionId) return
     enabled.value = !!(on && on.enabled)
-  } catch (e) { /* 读不到按关闭 */ }
+  } catch (e) {
+    if (sid !== props.sessionId) return
+    /* 读不到按关闭 */
+  }
+  setEnabled(uidSync(), sid, enabled.value)
+  ready.value = true
   if (!enabled.value) { loading.value = false; return }
+  // 成员行要按智能体 icon 渲染头像：清单与成员并行拉，等清单就绪再挂成员，
+  // 否则会先出兜底字母头像、清单回来再换成真图标（闪一下）
+  const agentsP = loadExtraAgentsIfNeeded()
   try {
-    const res = await api.getTeamMembers(props.sessionId)
+    const [res] = await Promise.all([api.getTeamMembers(sid), agentsP])
+    if (sid !== props.sessionId) return
     members.value = Array.isArray(res) ? res : []
-  } catch (e) { members.value = [] } finally { loading.value = false }
+    rememberPanel(sid)
+  } catch (e) {
+    if (sid !== props.sessionId) return
+    members.value = []
+  } finally {
+    if (sid === props.sessionId) loading.value = false
+  }
   try {
-    const g = await api.getTeamTasks(props.sessionId)
+    const g = await api.getTeamTasks(sid)
+    if (sid !== props.sessionId) return
     tasks.value = g && g.nodes ? g : { nodes: [], edges: [] }
+    rememberPanel(sid)
   } catch (e) { /* 忽略 */ }
   try {
-    const msgs = await api.getTeamMessages(props.sessionId)
+    const msgs = await api.getTeamMessages(sid)
+    if (sid !== props.sessionId) return
     messages.value = Array.isArray(msgs) ? msgs : []
+    rememberPanel(sid)
   } catch (e) { /* 忽略 */ }
-  await loadExtraAgentsIfNeeded()
-  await buildFeed()
+  await buildFeed(sid)
 }
 
 // 团队动态：成员消息 + 任务事件合并（任务事件按 state 变化才拉，缓存避免每轮都打）
 const taskEvCache = new Map()
 function tsOf(at) { if (!at) return 0; const t = Date.parse(String(at).replace(' ', 'T')); return Number.isNaN(t) ? 0 : t }
-async function buildFeed() {
+async function buildFeed(sid) {
   const items = []
   for (const mm of messages.value) {
     items.push({ kind: 'msg', key: 'm' + mm.id, from: mm.from, to: mm.to, text: mm.text, at: mm.at })
   }
   for (const n of tasks.value.nodes.slice(0, 12)) {
-    let c = taskEvCache.get(n.id)
+    const c = taskEvCache.get(n.id)
     if (!c || c.state !== n.state) {
       let evs = c ? c.events : []
-      try { evs = await api.getTeamTaskEvents(props.sessionId, n.id) } catch (e) { /* 保留旧缓存 */ }
-      c = { state: n.state, events: Array.isArray(evs) ? evs : [] }
-      taskEvCache.set(n.id, c)
+      try { evs = await api.getTeamTaskEvents(sid, n.id) } catch (e) { /* 保留旧缓存 */ }
+      if (sid !== props.sessionId) return
+      taskEvCache.set(n.id, { state: n.state, events: Array.isArray(evs) ? evs : [] })
     }
-    ;(c.events || []).forEach((e, i) => {
+    const cc = taskEvCache.get(n.id) || { events: [] }
+    ;(cc.events || []).forEach((e, i) => {
       items.push({ kind: 'task', key: 't' + n.id + '-' + i, subject: n.subject, ekind: e.kind, detail: e.detail, at: e.at })
     })
   }
+  if (sid !== props.sessionId) return
   items.sort((a, b) => tsOf(b.at) - tsOf(a.at))
   feed.value = items.slice(0, 16)
+  rememberPanel(sid)
 }
 
 async function onToggle(v) {
@@ -416,6 +470,8 @@ async function onToggle(v) {
   try {
     await api.setTeamEnabled(props.sessionId, next)
     enabled.value = next
+    ready.value = true
+    setEnabled(uidSync(), props.sessionId, next)
     if (next) load()
   } catch (e) { message.error('团队开关设置失败') }
 }

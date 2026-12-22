@@ -17,10 +17,19 @@ export function useChatPageView ({ router, memberViewRoot, railTab, openOrActiva
     } catch (e) { /* 忽略 */ }
   }
 
-  // 成员会话页里「团队」页签不适用（团队是根会话的概念）：进入时自动让位到「过程」
-  watch(memberViewRoot, (v) => {
-    try { if (v && railTab.value === 'team') openOrActivateTab('process') } catch (e) { /* 忽略 */ }
-  })
+  // 成员会话页里「团队」页签不适用（团队是根会话的概念）：进入时自动让位到「过程」；
+  // 返回主会话时切回「团队」页签并保证右栏展开，从哪来回到哪去。
+  // immediate：初始直接进成员会话（刷新/书签）时也要让位，恢复出来的「团队」激活页签归这里管。
+  watch(memberViewRoot, (v, old) => {
+    try {
+      if (v) {
+        if (railTab.value === 'team') openOrActivateTab('process')
+      } else if (old) {
+        openOrActivateTab('team')
+        setPanelOpen(true)
+      }
+    } catch (e) { /* 忽略 */ }
+  }, { immediate: true })
 
   return { backToRootSession, openTeamPanel }
 }

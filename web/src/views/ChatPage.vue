@@ -349,7 +349,8 @@ const {
   processMsg: () => processMsg.value, roundSteps,
   panelOpen: () => panelOpen.value, mPanelOpen: () => mPanelOpen.value,
   isNarrow: () => isNarrow.value, togglePanel: (...a) => togglePanel(...a),
-  deliveryPackages, sandboxCount, procs, sandboxErr, sandboxLoading, procCardVisible, messages
+  deliveryPackages, sandboxCount, procs, sandboxErr, sandboxLoading, procCardVisible, messages,
+  storage: localStorage
 })
 agentTabSink.ensureTab = ensureTab
 
