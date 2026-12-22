@@ -1,3 +1,4 @@
+// @ts-check
 // 检索评估（新版资源型端点：总览 / 评估集 / 运行）
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
@@ -14,6 +15,7 @@ export const getEvalOverview = scopeKbId =>
 export const listEvalSets = () => request('/eval/sets')
 
 /** 用例列表：filter=all|miss|low|stale|unverified|verified|disabled，keyword 搜索问题/期望块标题 */
+/** @param {{ setId?: string, scopeKbId?: string, filter?: string, keyword?: string, page?: number, size?: number }} [filter] */
 export const getEvalCases = ({ setId, scopeKbId, filter = 'all', keyword = '', page = 1, size = 20 } = {}) => {
   const qs = new URLSearchParams({ filter, keyword, page: String(page), size: String(size) })
   if (setId) qs.set('setId', setId)

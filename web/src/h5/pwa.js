@@ -1,3 +1,4 @@
+// @ts-check
 // ==================== PWA 安装（A2HS = Add to Home Screen） ====================
 // 为什么需要这一段：manifest + Service Worker 齐了只代表「可安装」，不代表团聚入口——
 //   · Android / Chromium：beforeinstallprompt 必须被接住（不接住浏览器只在满足条件时自己弹一次，
@@ -28,7 +29,7 @@ export function registerPwa () {
 export const isStandalone = () => {
   try {
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-      || window.navigator.standalone === true
+      || /** @type {Navigator & { standalone?: boolean }} */ (window.navigator).standalone === true
   } catch (e) { return false }
 }
 

@@ -1,3 +1,4 @@
+// @ts-check
 import { sanitizeFileName } from './fileName.js'
 
 /**
@@ -49,7 +50,8 @@ export function installDownloadInterceptor () {
   if (typeof document === 'undefined') return
   document.addEventListener('click', ev => {
     if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return
-    const a = ev.target && ev.target.closest ? ev.target.closest('a[download]') : null
+    const t = ev.target
+    const a = t instanceof Element ? /** @type {HTMLAnchorElement|null} */ (t.closest('a[download]')) : null
     if (!a) return
     const href = a.getAttribute('href') || a.href
     if (!shouldInterceptDownload(href, window.location.origin)) return

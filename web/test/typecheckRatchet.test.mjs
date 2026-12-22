@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 // 没有这条守卫，谁把某个文件头的 @ts-check 一删，它就从 CI 里静默退出类型检查——
 // 表面上还是绿的，覆盖面却悄悄缩了。这里只许变多、不许变少。
 
-const BASELINE = 141
+const BASELINE = 343 // 2026-12-22 全量补齐 @ts-check：src 下除 eventContract.generated.js 外全部开启
 const MUST_STAY_TAGGED = [
   'streamAnswerHandlers.js',   // 2026-11 拆分事故的现场：回调表装配
   'streamBuffer.js',

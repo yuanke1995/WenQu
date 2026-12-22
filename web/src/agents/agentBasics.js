@@ -1,3 +1,4 @@
+// @ts-check
 // 智能体页共享的纯函数：无响应式状态、无 DOM，供 AgentsPage 与各 composable 共用同一口径。
 // 从 AgentsPage.vue 搬出，行为逐字不变。
 export const isDefault = a => a.isDefault === 1 || a.isDefault === true

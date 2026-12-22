@@ -1,3 +1,4 @@
+// @ts-check
 // 工作区图标/颜色：新建弹窗、工作区页设置、侧栏三处共用一份，避免各抄一张表后图标名对不上。
 import {
   FolderOutlined, FolderOpenOutlined, CoffeeOutlined, ExperimentOutlined, RobotOutlined,

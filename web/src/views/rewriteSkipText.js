@@ -1,3 +1,4 @@
+// @ts-check
 // 追问改写未执行的原因 → 用户能看懂的一句话（界面不出现 no-history 这类开发术语）。
 // 纯字典映射，从 ChatPage.vue 抽出；调试面板的「本轮未改写原因」用它。
 export const rewriteSkipText = r => ({

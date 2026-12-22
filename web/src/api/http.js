@@ -1,3 +1,4 @@
+// @ts-check
 // HTTP 内核：fetch 封装（超时/401/业务失败统一抛错）、XHR 上传、跨页签广播、二进制下载
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
@@ -38,8 +39,22 @@ export const raiseUnauthorized = token => {
 }
 
 /**
+ * @typedef {Object} RequestOptions
+ * @property {string} [method]
+ * @property {string} [body] 已序列化的请求体（调用方自己 JSON.stringify）
+ * @property {number} [timeout]
+ * @property {boolean} [silentForbidden]
+ */
+
+/** @typedef {Error & { status?: number }} HttpError 携带 HTTP 状态码的请求错误（供调用方按 status 分流） */
+/** @typedef {Error & { netClass?: boolean }} NetworkError 网络层错误（连不上/超时等），netClass 标记以便界面归入「网络不通」一档 */
+
+/**
  * 通用 JSON 请求：超时控制 + 401/业务失败统一抛出 Error(message)（附 status 供调用方分流）
  * silentForbidden: 403 时不派发全局 app:forbidden（归属类拒绝由调用方静默处理的场景）
+ * @param {string} path
+ * @param {RequestOptions} [options]
+ * @returns {Promise<any>} 后端 JSON 载荷（结构随端点变化，由调用方按端点约定消费）
  */
 export async function request(path, { method = 'GET', body, timeout = 30000, silentForbidden = false } = {}) {
   ensureNetworkWatch()
@@ -68,6 +83,7 @@ export async function request(path, { method = 'GET', body, timeout = 30000, sil
     if (!res.ok) {
       if (res.status === 401) raiseUnauthorized(token)
       if (res.status === 403 && !silentForbidden) window.dispatchEvent(new CustomEvent('app:forbidden', { detail: data?.msg }))
+      /** @type {HttpError} */
       const err = new Error(data?.msg || `请求失败(${res.status})`)
       err.status = res.status
       bail(null, err)
@@ -86,6 +102,7 @@ export async function request(path, { method = 'GET', body, timeout = 30000, sil
     // 原始的 "Failed to fetch" 不该出现在界面上：它既不说清后果也不说该做什么，而这一路的调用方
     // 都是直接把 e.message 摊给用户看的（会话列表、会话历史、错误卡）。
     // 换成一句读得懂的中文，原文挂在 cause 上留给排障。
+    /** @type {NetworkError} */
     const friendly = new Error('网络请求没有成功，请检查网络后重试')
     friendly.cause = e
     friendly.netClass = true

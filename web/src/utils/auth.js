@@ -1,3 +1,4 @@
+// @ts-check
 // ==================== 身份与权限（前端） ====================
 // 本地登录 → 持有 JWT（localStorage），请求头 Authorization: Bearer <token>；
 // 管理员由后端按「管理员级角色」判定（内置 admin/superadmin 或自定义 admin_flag=1），

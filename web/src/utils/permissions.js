@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * 权限域展示工具：业务域分组、中文名回退、三态统计、菜单树。
  * <p>分组按 code 前缀（业务域）而不是 Controller module——同一业务动作跨 Controller

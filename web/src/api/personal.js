@@ -1,3 +1,4 @@
+// @ts-check
 // 个人设置：偏好 / 思考档位 / 记忆 / 资料上传 / 沙盒 / 图谱 / 通知 / Web Push / 工具审批
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
@@ -151,6 +152,7 @@ export const graphChunk = (kbId, chunkId) => request(`/graph/${kbId}/chunk/${chu
 // ---------- 站内通知（铃铛；解析/工作流/网页源刷新等异步事件的用户可感知面） ----------
 // list 支持筛选/搜索/游标分页：{limit, type, types, q, unreadOnly, cursor}
 // 返回 {items,nextCursor,hasMore,total,unreadCount}；types 为数组，后端按逗号串解析。
+/** @param {{ limit?: number, type?: string, types?: string[], q?: string, unreadOnly?: boolean, cursor?: number }} [filter] */
 export const notificationList = ({ limit = 50, type, types, q, unreadOnly, cursor = 0 } = {}) => {
   const params = new URLSearchParams()
   params.set('limit', String(limit))

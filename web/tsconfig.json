@@ -16,5 +16,5 @@
     "noImplicitAny": false,
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.js"]
+  "include": ["src/**/*.js", "src/**/*.d.ts"]
 }

@@ -1,3 +1,4 @@
+// @ts-check
 import { ref, computed, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { createWorkflowFromAgent } from '../api'

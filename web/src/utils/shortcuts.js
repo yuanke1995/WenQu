@@ -1,3 +1,4 @@
+// @ts-check
 import { onBeforeUnmount, onMounted } from 'vue'
 
 /** 平台判断只用于展示快捷键符号；业务功能永远同时响应 Ctrl 与 ⌘。 */

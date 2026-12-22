@@ -1,3 +1,4 @@
+// @ts-check
 // 「批量管理」勾选态的唯一实现：智能体 / MCP / 服务商 / 工作流 / 定时任务 / 技能六个运营页共用。
 // 这五件套（batchMode、selected、allChecked、someChecked、toggleAll）若各页各写一份，
 // 必然漂出「退出批量时忘了清空勾选」这类单页 bug，且从界面上看不出来。
@@ -71,7 +72,7 @@ export const useBatchSelect = (selectableIds, { keyOf = item => (item !== null &
  * @param r 后端返回（形如 { data: { succeeded: [], failed: [{ name, id, error }] } }）
  * @param verb 动作名，如「删除」「启用」
  * @param unit 量词，如「个智能体」
- * @param ui { message, Modal }（由调用方注入，composable 不去全局取 antd 实例）
+ * @param {{message: any, Modal: any}} ui （由调用方注入，composable 不去全局取 antd 实例）
  */
 export const reportBatchResult = (r, verb, unit, { message, Modal }) => {
   const data = (r && r.data) || {}

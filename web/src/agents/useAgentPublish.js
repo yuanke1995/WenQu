@@ -1,3 +1,4 @@
+// @ts-check
 import { ref, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import { getAgentPublish, publishAgent, revokeAgentPublish } from '../api'

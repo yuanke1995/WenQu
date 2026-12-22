@@ -1,3 +1,4 @@
+// @ts-check
 // 浏览器快照栈（从 ChatPage.vue 抽出）：内嵌浏览器每次截图推入栈顶，最多留 MAX 张。
 // 只用一个 ref 数组，无外部依赖。clearBrowserSnapshots 在开新一轮时清空。
 import { ref } from 'vue'

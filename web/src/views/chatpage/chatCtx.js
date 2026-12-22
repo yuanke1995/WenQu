@@ -1,3 +1,4 @@
+// @ts-check
 // 聊天页子组件（chatpage/*.vue）共享的上下文键清单。
 // 单独成文件的原因：键有 481 个，摊在 ChatPage.vue 里会把父页顶过 max-lines 阈值。
 // 值是「从 setup 作用域里按名取」——父页用 Object.fromEntries 组装后 provide 出去。

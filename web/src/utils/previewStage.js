@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * 预览台：产物与工作区文件的统一预览出口。
  *
@@ -376,7 +377,7 @@ const openStage = (anchor, src, kind) => {
   widthInput.title = '自定义视口宽度（像素）'
   widthInput.placeholder = '宽'
 
-  layer = { mask, modal, body: null, canvas: null, frame: null, tier: '自适应', zoom: 'fit', reqSeq: 0 }
+  layer = { mask, modal, body: null, canvas: null, frame: null, tier: '自适应', zoom: 'fit', reqSeq: 0, onKey: () => {}, onResize: () => {} }
 
   const setTier = t => {
     layer.tier = t
@@ -555,13 +556,15 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     if (e.defaultPrevented || e.button !== 0) return
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    const a = e.target && e.target.closest ? e.target.closest('a[data-pv]') : null
+    const t = e.target
+    const a = t instanceof Element ? t.closest('a[data-pv]') : null
     if (a) openAnchorPreview(e, a)
   }, true)
   // 读字档里的代码块复制按钮：正文点击委托归各页面自己（它要带来源/图片上下文），
   // 预览台这份在 document 级补一次，只认 .code-copy 且不碰别的类名。
   document.addEventListener('click', e => {
-    const btn = e.target && e.target.closest ? e.target.closest('.ps-doc .code-copy') : null
+    const t = e.target
+    const btn = t instanceof Element ? t.closest('.ps-doc .code-copy') : null
     if (btn) { e.preventDefault(); copyCode(btn) }
   })
 }

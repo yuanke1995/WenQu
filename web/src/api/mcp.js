@@ -1,3 +1,4 @@
+// @ts-check
 // MCP 外部工具（个人资产）、执行 Trace 与采样池（运营闭环）
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
@@ -71,7 +72,12 @@ export const invokeMcpTool = (id, tool, args) =>
 /** 个人近 N 天出站调用统计（1..30，默认 7） */
 export const getMcpSelfStats = (days = 7) => request(`/mcp/stats/self?days=${days}`)
 
+/** @typedef {{ channel?: string, tool?: string, success?: string | boolean, page?: number, size?: number }} McpAuditFilter */
+/** @typedef {{ taskName?: string, success?: string | boolean, page?: number, size?: number }} ScheduleRunFilter */
+/** @typedef {{ kind?: string, page?: number, size?: number, keyword?: string, hasCitation?: string | boolean, rating?: string | number, days?: number, agentId?: string }} TraceListFilter */
+/** @typedef {{ status?: string, page?: number, size?: number }} TracePoolFilter */
 /** MCP 调用审计（仅管理员）：外部客户端调用 /ai/mcp 端点的每次工具执行 */
+/** @param {McpAuditFilter} [filter] */
 export const getMcpAuditLogs = ({ channel, tool, success, page, size } = {}) => {
   const q = new URLSearchParams()
   if (channel) q.set('channel', channel)
@@ -90,6 +96,7 @@ export const getScheduleTasks = () => request('/schedule/tasks')
 export const triggerScheduleTask = name =>
   request('/schedule/tasks/trigger', { method: 'POST', body: JSON.stringify({ name }) })
 
+/** @param {ScheduleRunFilter} [filter] */
 export const getScheduleRuns = ({ taskName, success, page, size } = {}) => {
   const q = new URLSearchParams()
   if (taskName) q.set('taskName', taskName)
@@ -102,6 +109,7 @@ export const getScheduleRuns = ({ taskName, success, page, size } = {}) => {
 export const clearScheduleRuns = () => request('/schedule/runs', { method: 'DELETE' })
 
 // ---------- 执行 Trace 与采样池（运营闭环；管理员） ----------
+/** @param {TraceListFilter} [filter] */
 export const listTraces = ({ kind, page, size, keyword, hasCitation, rating, days, agentId } = {}) => {
   const q = new URLSearchParams()
   if (kind) q.set('kind', kind)
@@ -119,6 +127,7 @@ export const getChatTrace = id => request(`/trace/chat/${id}`)
 
 export const getWorkflowTrace = runId => request(`/trace/workflow/${runId}`)
 
+/** @param {TracePoolFilter} [filter] */
 export const listTracePool = ({ status, page, size } = {}) => {
   const q = new URLSearchParams()
   if (status) q.set('status', status)

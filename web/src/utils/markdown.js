@@ -1,3 +1,4 @@
+// @ts-check
 // ==================== Markdown 渲染公共模块（汇总出口） ====================
 // 问答页（Chat.vue）与文档管理（Documents.vue）共用同一渲染管线：
 // markdown-it + DOMPurify + highlight.js，图文交错、引用角标、代码复制按钮、富渲染。

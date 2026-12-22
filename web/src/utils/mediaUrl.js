@@ -1,3 +1,4 @@
+// @ts-check
 // 后端返回的媒体地址（/ai/images/**、/ai/artifacts/**）解析：
 //   开发态：vite dev server 用 /proxy 转发到后端 context-path(/ai)，故需剥掉 /ai 再挂 /proxy；
 //   生产态：nginx 已有 location /ai/ 直通后端，路径原样可用。

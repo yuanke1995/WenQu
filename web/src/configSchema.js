@@ -1,3 +1,4 @@
+// @ts-check
 // 配置字段定义（运行时由后端下发，前端不再持有副本）
 //
 // 字段/面板/文案的唯一来源是后端的 src/main/resources/config-schema.json

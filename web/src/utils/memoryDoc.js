@@ -1,3 +1,4 @@
+// @ts-check
 // MEMORY.md 的结构化解析与序列化。
 //
 // 背景：MEMORY.md 由框架的 consolidation 按稳定格式生成——「## 小节 / ### 子题 / - 要点」

@@ -1,3 +1,4 @@
+// @ts-check
 import { ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { listAgentVersions, rollbackAgent } from '../api'

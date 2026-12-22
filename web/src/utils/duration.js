@@ -1,3 +1,4 @@
+// @ts-check
 /** 人读时长：<1s 说「不到 1 秒」，秒级留一位小数，≥60s 说「N 分 M 秒」。 */
 export const durZh = ms => {
   const n = Math.max(0, Number(ms) || 0)

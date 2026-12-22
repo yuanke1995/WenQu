@@ -1,3 +1,4 @@
+// @ts-check
 import { createRouter, createWebHistory } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ensureAuth, isAdminSync, isLoggedIn, menuHasPath, profileSync } from './utils/auth'
@@ -9,6 +10,7 @@ import { authVeil, beginAuthEnter, coverAuthVeil, revealAuthVeil } from './utils
 // AppLayout 被多条路由引用，rollup 按 module id 去重，只打包/下载一次。
 const page = loader => () => loader()
 
+/** @type {import('vue-router').RouteRecordRaw[]} */
 const routes = [
   { path: '/', redirect: '/chat' },
   { path: '/login', component: page(() => import('./views/LoginPage.vue')), meta: { title: '登录' } },

@@ -1,3 +1,4 @@
+// @ts-check
 // 目标条的文本口径（从 ChatPage.vue 抽出）：已跑时长、轮数、下一版标签。
 // 纯 computed，只依赖 sessionGoal（会话级目标对象）。供摘要条与就地编辑确认框使用。
 import { computed } from 'vue'

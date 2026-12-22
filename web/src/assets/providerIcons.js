@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * 内置厂商品牌图标：SVG path 数据以 simple-icons（CC0 协议，自包含无外网依赖）为主，
  * simple-icons 未收录的品牌从官方渠道取矢量（zhipu=z.ai 官网 logo 的 Z 字形、

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * 下载文件名净化：与后端 FileNameSanitizer 同口径。
  * 平台判断只用于文件名规则，功能逻辑不依赖 UA。

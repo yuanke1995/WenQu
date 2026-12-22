@@ -1,3 +1,4 @@
+// @ts-check
 /** API 返回的路径可能来自本机执行器（Windows 用反斜杠），统一成 POSIX 形态再折目录。 */
 export const toPosix = p => String(p == null ? '' : p).replace(/\\/g, '/')
 

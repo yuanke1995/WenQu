@@ -1,3 +1,4 @@
+// @ts-check
 import { createApp } from 'vue'
 // antd 不再全量注册：模板里的 a-xxx 由 unplugin-vue-components 在编译期按需解析
 // （见 vite.config.js 的 AntDesignVueResolver）。js 侧命令式 API（message/Modal/theme）

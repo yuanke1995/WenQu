@@ -1,3 +1,4 @@
+// @ts-check
 // ==================== 登录 ⇄ 工作台 过渡（从品牌标收放）====================
 // 登录页与工作台本是两套独立页面，路由一切就是硬切。这里在两者之间的唯一一道
 // 边界上盖一层全屏遮罩，并做成同一个镜头的两个方向：
@@ -42,7 +43,7 @@ function applyAnchor () {
   const nodes = document.querySelectorAll('[data-brand-anchor]')
   for (const el of nodes) {
     const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0 && el.offsetParent !== null) {
+    if (r.width > 0 && r.height > 0 && /** @type {HTMLElement} */ (el).offsetParent !== null) {
       ax = r.left + r.width / 2
       ay = r.top + r.height / 2
       break

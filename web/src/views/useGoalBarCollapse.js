@@ -1,3 +1,4 @@
+// @ts-check
 // 目标条折叠：收起时只留身份行，并撤掉取消确认；进编辑态/换目标时自动展开。
 // 从 ChatPage.vue 抽出，只操作入参 ref。
 import { watch } from 'vue'

@@ -1,3 +1,4 @@
+// @ts-check
 // ==================== 主题（亮色/暗色）====================
 // 事实源：<html data-theme="light|dark">——所有 --app-* token 的双套值定义在 app.css，
 // 组件样式一律走 token，不感知主题；antd 组件主题由 App.vue 的 ConfigProvider 对齐。

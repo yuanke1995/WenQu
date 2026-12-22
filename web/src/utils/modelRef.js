@@ -1,3 +1,4 @@
+// @ts-check
 import { listAvailableModels } from '../api.js'
 
 /**

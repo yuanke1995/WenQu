@@ -1,3 +1,4 @@
+// @ts-check
 /** 文件体积的展示口径（列表、附件 chip、交付包共用）：1 KB 以下按字节，其余保留一位小数。 */
 export const fmtSize = n => {
   if (!n && n !== 0) return ''

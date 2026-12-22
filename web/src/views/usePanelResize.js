@@ -1,3 +1,4 @@
+// @ts-check
 // 右栏宽度拖拽（从 ChatPage.vue 抽出）：宽屏两栏此消彼长，拖动只改 --rp-w（作用在 .chat2 上）。
 // 上限 = 视口宽的 2/3（同时消息区至少留 360px），下限 280。宽度存 localStorage，刷新保留。
 // 自洽的一块：只碰 window/document/localStorage 与 .chat2 的 DOM ref，不依赖页面其它状态。

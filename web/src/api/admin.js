@@ -1,3 +1,4 @@
+// @ts-check
 // 检索索引运维、回收站、成员与部门
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
@@ -79,6 +80,7 @@ export const getUserOverview = () => request('/user/overview')
  *  authSource=local 表示只看本地账号（无外部身份绑定），否则为认证源 id；
  *  roleSource=manual|idp 按角色授予来源过滤。 */
 /** 成员分页的筛选条件 → 查询串（每项只在有值时上送；status 允许 0，判空只认 undefined/null/空串） */
+/** @param {{ kw?: string, departmentId?: string, status?: number | string, locked?: boolean, minFail?: number, inactiveDays?: number, loggedInToday?: boolean, authSource?: string, roleSource?: string, unassigned?: boolean, page: number, size: number }} filters */
 const userPageQuery = ({ kw, departmentId, status, locked, minFail, inactiveDays, loggedInToday,
   authSource, roleSource, unassigned, page, size }) => {
   const q = new URLSearchParams({ page: String(page), size: String(size) })
@@ -99,6 +101,7 @@ const userPageQuery = ({ kw, departmentId, status, locked, minFail, inactiveDays
  *  status 允许 0，判空只认 undefined/空串，别写成 falsy；
  *  authSource=local 表示只看本地账号（无外部身份绑定），否则为认证源 id；
  *  roleSource=manual|idp 按角色授予来源过滤。 */
+/** @param {{ kw?: string, departmentId?: string, status?: number | string, locked?: boolean, minFail?: number, inactiveDays?: number, loggedInToday?: boolean, authSource?: string, roleSource?: string, unassigned?: boolean, page?: number, size?: number }} [filters] */
 export const pageUsers = (filters = {}) => {
   const f = { page: 1, size: 20, ...filters }
   return request(`/user/page?${userPageQuery(f)}`)

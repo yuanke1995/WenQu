@@ -1,3 +1,4 @@
+// @ts-check
 // ==================== Web Push（浏览器系统级推送）的浏览器侧 ====================
 // 这一层只干三件事：判断这台设备到底能不能订阅（并把原因说准）、向浏览器要订阅、把订阅交给平台。
 //
@@ -11,7 +12,11 @@ import { computed, ref } from 'vue'
 import { webpushConfig, webpushSubscribe, webpushUnsubscribe, webpushTest } from '../api'
 import { isIos, isStandalone } from '../h5/pwa'
 
-/** 平台侧状态（/webpush/config）：configured=env 里有可用密钥，enabled=总闸开着 */
+/**
+ * @typedef {{ loaded: boolean, configured: boolean, enabled: boolean, publicKey: string|null, devices: any[], error?: string }} PlatformState
+ */
+/** 平台侧状态（/webpush/config）：configured=env 里有可用密钥，enabled=总闸开着
+ *  @type {import('vue').Ref<PlatformState>} */
 const platform = ref({ loaded: false, configured: false, enabled: false, publicKey: null, devices: [] })
 /** 本机订阅状态：unknown=还没查过（首屏不许闪任何结论） */
 const local = ref({ state: 'unknown', subscribed: false })
@@ -76,7 +81,7 @@ export async function refreshPushState () {
 
 /**
  * 在这台设备上开启推送。浏览器会弹一次授权框（用户拒绝就是 denied）。
- * @returns {ok, reason} —— reason 失败时与 pushCapability 同一套词
+ * @returns {Promise<{ok: boolean, reason: string, error?: string}>} —— reason 失败时与 pushCapability 同一套词
  */
 export async function enablePush () {
   const cap = await pushCapability()
