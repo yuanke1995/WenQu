@@ -1,0 +1,130 @@
+package com.wenqu.ai.agentx.team;
+
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.user.UserIdentityService;
+import io.agentscope.harness.agent.team.TeamClient;
+
+/**
+ * 团队成员 spawn 的智能体解析硬闸：显式 agent_ref 必须在 lead 的委派清单里（或就是 lead 自己），
+ * 清单为空（默认不派遣）时编一个 id 建成员会被拒；未指定 agent_ref 仍回落 lead/默认智能体。
+ */
+class TeamMemberOperationsTest {
+
+    private WenquMysqlBaseStore store;
+    private SessionService sessionService;
+    private AgentService agentService;
+    private TeamWakeService teamWakeService;
+    private UserIdentityService userIdentityService;
+    private TeamClient client;
+    private TeamMemberOperations ops;
+
+    @BeforeEach
+    void setUp() {
+        store = mock(WenquMysqlBaseStore.class);
+        sessionService = mock(SessionService.class);
+        agentService = mock(AgentService.class);
+        teamWakeService = mock(TeamWakeService.class);
+        userIdentityService = mock(UserIdentityService.class);
+        client = mock(TeamClient.class);
+        ops = new TeamMemberOperations(store, sessionService, agentService,
+                teamWakeService, userIdentityService, client);
+        doAnswer(inv -> {
+            ((Runnable) inv.getArgument(1)).run();
+            return null;
+        }).when(userIdentityService).asUser(eq("u1"), any(Runnable.class));
+    }
+
+    private static Agent agent(String id, String name) {
+        Agent a = new Agent();
+        a.setId(id);
+        a.setName(name);
+        return a;
+    }
+
+    private Session root(String agentId) {
+        Session s = new Session();
+        s.setId("root-1");
+        s.setUserId("u1");
+        s.setAgentId(agentId);
+        when(sessionService.sessionById("root-1")).thenReturn(s);
+        when(sessionService.findTeamMember("root-1", "reviewer")).thenReturn(null);
+        when(sessionService.createTeamSession(eq("u1"), eq("root-1"), eq("root-1"),
+                eq("reviewer"), anyString())).thenReturn("child-1");
+        return s;
+    }
+
+    @Test
+    @DisplayName("显式 agent_ref 在 lead 委派清单内 → 正常建成员")
+    void explicitRefInListSpawns() {
+        Agent lead = agent("lead-a", "主助手");
+        Agent sub = agent("sub-a", "智报助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.resolveForTurn("sub-a", null)).thenReturn(sub);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of(sub));
+
+        ops.spawnMemberSession("root-1", "reviewer", "sub-a");
+
+        verify(sessionService).createTeamSession("u1", "root-1", "root-1", "reviewer", "sub-a");
+    }
+
+    @Test
+    @DisplayName("显式 agent_ref 就是 lead 自己 → 放行（提示词允许拿不准用根助手 id）")
+    void explicitRefSelfAllowed() {
+        Agent lead = agent("lead-a", "主助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of());
+
+        ops.spawnMemberSession("root-1", "reviewer", "lead-a");
+
+        verify(sessionService).createTeamSession("u1", "root-1", "root-1", "reviewer", "lead-a");
+    }
+
+    @Test
+    @DisplayName("显式 agent_ref 不在 lead 清单（空清单默认不派遣）→ 403 不建成员")
+    void explicitRefOutsideListRejected() {
+        Agent lead = agent("lead-a", "主助手");
+        Agent stranger = agent("stranger", "野助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.resolveForTurn("stranger", null)).thenReturn(stranger);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of());
+
+        assertThatThrownBy(() -> ops.spawnMemberSession("root-1", "reviewer", "stranger"))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("未列入当前根智能体的委派清单");
+        verify(sessionService, never()).createTeamSession(anyString(), anyString(), anyString(),
+                anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("未指定 agent_ref → 回落 lead 自己，不受清单限制")
+    void unspecifiedRefFallsBackToLead() {
+        Agent lead = agent("lead-a", "主助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of());
+
+        ops.spawnMemberSession("root-1", "reviewer", null);
+
+        verify(sessionService).createTeamSession("u1", "root-1", "root-1", "reviewer", "lead-a");
+    }
+}

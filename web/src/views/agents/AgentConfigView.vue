@@ -283,7 +283,7 @@
                       <partition-outlined /> 转成工作流
                     </button>
                   </div>
-                  <div v-else class="ap-hint">不选则不限制可派遣的助手；选了就只派遣勾选的这几位。</div>
+                  <div v-else class="ap-hint">未勾选则不派遣任何助手；对话里 @ 点名视为当场授权。</div>
                 </div>
                 <div class="ap-adv-field ap-adv-full">
                   <label class="ap-field-label">工具黑名单</label>

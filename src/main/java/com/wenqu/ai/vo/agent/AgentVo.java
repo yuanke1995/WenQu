@@ -79,7 +79,7 @@ public record AgentVo(
         boolean callbackSecretSet,
         @Schema(description = "是否子智能体：0=主智能体（可对话页选用） 1=子智能体（仅可被委派）")
         Integer isSubagent,
-        @Schema(description = "主智能体可委派的子智能体 ID（逗号分隔；空=不设限）")
+        @Schema(description = "主智能体可委派的子智能体 ID（逗号分隔；空=不派遣任何助手）")
         String subAgentIds,
         @Schema(description = "是否默认智能体：1=是 0=否")
         Integer isDefault,

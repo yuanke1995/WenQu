@@ -51,6 +51,8 @@ public class SubAgentConsultService {
     /**
      * 跑一次咨询所需的父轮上下文（一轮内不变）。
      *
+     * @param mentionAgentId 用户本轮 @ 点名的那位助手 id（本轮当场授权，不受委派清单限制）；
+     *                       空串 = 未点名。与 preConsultedAgentId 分开：后者是「已咨询过、别重复问」。
      * @param parentScopeKbIds 父轮本轮实际解析出的检索库集合（「父 ∪ 子」口径的父侧，随分支下传）；
      *                    null = 父轮无墙。
      * @param onConsulted 一次咨询真跑通之后的回调（id, 名称）——问答侧用它发「本轮咨询了谁」的可见事件。
@@ -58,18 +60,19 @@ public class SubAgentConsultService {
      */
     public record Ctx(String parentSessionId, String parentTurnId, String userId, String modelRef,
                       boolean guestMode, int depth, String selfAgentId, String preConsultedAgentId,
+                      String mentionAgentId,
                       java.util.Collection<String> parentScopeKbIds,
                       java.util.function.BiConsumer<String, String> onConsulted,
                       boolean teamMode, String teamRootSessionId, String memberName,
                       String parentBrief) {
 
-        /** 兼容既有调用：非团队模式、无父摘要。 */
+        /** 兼容既有调用：非团队模式、无父摘要、无 @ 点名。 */
         public Ctx(String parentSessionId, String parentTurnId, String userId, String modelRef,
                    boolean guestMode, int depth, String selfAgentId, String preConsultedAgentId,
                    java.util.Collection<String> parentScopeKbIds,
                    java.util.function.BiConsumer<String, String> onConsulted) {
             this(parentSessionId, parentTurnId, userId, modelRef, guestMode, depth, selfAgentId,
-                    preConsultedAgentId, parentScopeKbIds, onConsulted, false, null, null, "");
+                    preConsultedAgentId, "", parentScopeKbIds, onConsulted, false, null, null, "");
         }
     }
 
@@ -231,7 +234,7 @@ public class SubAgentConsultService {
     private record Resolution(Agent agent, String error) {
     }
 
-    /** 按 id 解析目标助手并核对本轮派遣清单。 */
+    /** 按 id 解析目标助手并核对本轮派遣清单（用户 @ 点名的那位视为已授权）。 */
     private Resolution resolveTarget(Ctx ctx, String id) {
         Agent a = agentService.resolveForTurn(id, null);
         if (a == null) {
@@ -242,9 +245,11 @@ public class SubAgentConsultService {
             return new Resolution(null,
                     "查无这位助手：id=" + id + " 不在派遣助手清单里。请按清单里的 agent_id 逐字使用，不要猜。");
         }
-        if (!agentService.consultCandidates(ctx.selfAgentId()).stream().anyMatch(x -> x.getId().equals(id))) {
+        boolean mentioned = id.equals(ctx.mentionAgentId());
+        if (!mentioned
+                && !agentService.consultCandidates(ctx.selfAgentId()).stream().anyMatch(x -> x.getId().equals(id))) {
             // 存在但不在本轮派遣清单：要么读不到，要么父智能体配了委派清单（subAgentIds）而没勾它。
-            // 与"猜错 id"分开报，排查方向完全不同（前者是权限/配置，后者是模型编了个号）
+            // 用户 @ 点名是本轮当场授权（不受清单限制）；与"猜错 id"分开报，排查方向完全不同
             return new Resolution(null,
                     "不能咨询「" + a.getName() + "」：不在本轮派遣清单里（当前智能体的委派清单未包含它，或你无权读取）。"
                             + "请改问清单里的其他助手。");

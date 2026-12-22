@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
@@ -44,9 +47,15 @@ class TeamMemberOperations {
     private final UserIdentityService userIdentityService;
     private final TeamClient client;
 
+    /** 根会话最近一轮实际作答的 lead 智能体 id：会话行 agent_id 可能为空/过时，以每轮装配期记录为准。 */
+    private final Map<String, String> leadAgentByRoot = new ConcurrentHashMap<>();
+
     /** 确保团队存在并把 lead 名册种下。幂等：已存在吞掉冲突。 */
     void ensureTeam(String rootSessionId, String leadAgentRef) {
         if (rootSessionId == null || rootSessionId.isBlank()){ return; }
+        if (leadAgentRef != null && !leadAgentRef.isBlank()) {
+            leadAgentByRoot.put(rootSessionId, leadAgentRef);
+        }
         try {
             client.createTeam(new TeamCreateSpec(WenquTeamGateway.teamName(rootSessionId),
                     WenquTeamGateway.namespace(),
@@ -125,26 +134,44 @@ class TeamMemberOperations {
     }
 
     /**
-     * 解析成员智能体：显式 agentRef 必须真实可读，解析失败 fail-loud（回给 lead 一句能改的话），
-     * 不再静默回落成「无 agent 成员」。未指定时才用根会话自己的智能体，再退到平台默认智能体。
+     * 解析成员智能体：显式 agentRef 必须真实可读，且落在 lead 自己的委派清单里（或就是 lead 自己——
+     * 提示词允许「拿不准就用当前根助手自己的 id」）；不在清单里 fail-loud 回给 lead 一句能改的话。
+     * 未指定时才用 lead 自己，再退到平台默认智能体（不受清单限制——这不是委派某位指定助手）。
      */
     private String resolveMemberAgent(Session root, String agentRef) {
         if (agentRef != null && !agentRef.isBlank()) {
-            com.wenqu.ai.model.Agent a = agentService.resolveForTurn(agentRef.trim(), null);
+            Agent a = agentService.resolveForTurn(agentRef.trim(), null);
             if (a == null) {
-                throw new com.wenqu.ai.common.BizException(404,
+                throw new BizException(404,
                         "agent_ref「" + agentRef + "」不存在、已停用或当前用户无权使用；未创建团队成员");
+            }
+            String leadId = leadAgentId(root);
+            boolean self = leadId != null && leadId.equals(a.getId());
+            boolean delegated = leadId != null && agentService.consultCandidates(leadId).stream()
+                    .anyMatch(x -> x.getId().equals(a.getId()));
+            if (!self && !delegated) {
+                throw new BizException(403,
+                        "agent_ref「" + agentRef + "」未列入当前根智能体的委派清单；未创建团队成员");
             }
             return a.getId();
         }
-        if (root.getAgentId() != null && !root.getAgentId().isBlank()) {
-            com.wenqu.ai.model.Agent a = agentService.resolveForTurn(root.getAgentId(), null);
+        String leadId = leadAgentId(root);
+        if (leadId != null){ return leadId; }
+        throw new BizException(409,
+                "根会话没有可用的智能体，且平台没有默认智能体；未创建团队成员");
+    }
+
+    /** 根会话当前 lead 身份：装配期记录的本轮智能体 → 会话行 → 平台默认智能体。 */
+    private String leadAgentId(Session root) {
+        String candidate = leadAgentByRoot.get(root.getId());
+        if (candidate == null || candidate.isBlank()){ candidate = root.getAgentId(); }
+        if (candidate != null && !candidate.isBlank()) {
+            Agent a = agentService.resolveForTurn(candidate, null);
             if (a != null){ return a.getId(); }
         }
-        com.wenqu.ai.model.Agent def = agentService.defaultAgent();
+        Agent def = agentService.defaultAgent();
         if (def != null && def.getId() != null && !def.getId().isBlank()){ return def.getId(); }
-        throw new com.wenqu.ai.common.BizException(409,
-                "根会话没有可用的智能体，且平台没有默认智能体；未创建团队成员");
+        return null;
     }
 
     /** 框架 {@code team(action=shutdownMember)}：把成员标 STOPPED（会话与历史保留，可再唤醒）。 */

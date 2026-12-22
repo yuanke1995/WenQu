@@ -23,8 +23,8 @@ import com.wenqu.ai.service.org.RoleService;
 /**
  * 派遣候选清单判据单测：{@code subAgentIds} 是运行时的派遣白名单，不是只给编排图看的声明。
  * <p>
- * 不起 Spring 上下文：Mapper/可见性全部 Mockito 假件。覆盖空清单不设限（且主智能体也在候选里，
- * 「@ 助手」靠的正是它）、显式清单收窄、清单里已删除或读不到的 id 逐个跳过。
+ * 不起 Spring 上下文：Mapper/可见性全部 Mockito 假件。覆盖空清单默认拒绝（不派遣任何助手）、
+ * 显式清单收窄、清单里已删除或读不到的 id 逐个跳过。@ 点名授权不在这份清单的判据里（由问答侧按点名 id 放行）。
  *
  * @author yuanke
  */
@@ -73,8 +73,8 @@ class AgentConsultCandidatesTest {
     }
 
     @Test
-    @DisplayName("空清单不设限：列出全部可读助手（含主智能体，@ 助手要靠它）")
-    void emptyListKeepsAllReadableExceptSelf() {
+    @DisplayName("空清单默认拒绝：不派遣任何助手（含可读主智能体与子智能体）")
+    void emptyListDispatchesNobody() {
         Agent self = agent("main", 0, null);
         Agent otherMain = agent("other-main", 0, null);
         Agent sub = agent("sub", 1, null);
@@ -83,7 +83,17 @@ class AgentConsultCandidatesTest {
 
         List<Agent> out = agentService.consultCandidates("main");
 
-        assertThat(out).extracting(Agent::getId).containsExactlyInAnyOrder("other-main", "sub");
+        assertThat(out).isEmpty();
+    }
+
+    @Test
+    @DisplayName("空清单且查不到自身（agentId 为空/不存在）同样不派遣")
+    void emptyDeclaredWithUnknownSelfStillDenies() {
+        Agent sub = agent("sub", 1, "main");
+        givenRows(sub);
+
+        assertThat(agentService.consultCandidates("")).isEmpty();
+        assertThat(agentService.consultCandidates("missing")).isEmpty();
     }
 
     @Test

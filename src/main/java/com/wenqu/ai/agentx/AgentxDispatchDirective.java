@@ -1,6 +1,5 @@
 package com.wenqu.ai.agentx;
 
-import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.dto.ChatRequest;
@@ -9,9 +8,10 @@ import com.wenqu.ai.service.agents.AgentService;
 /**
  * 「@ 提及某位助手」的派遣指令拼装（从 {@link WenquAgentxTools} 抽出）。
  *
- * <p>用户点了名，模型就必须照办或者如实说明为什么办不了——不能一声不响。所以三种结局各自有明确文本：
- * 未授权委派 → 如实告诉用户；已授权 → 用 agent_spawn 把落在它职责内的问题交过去；
- * 助手根本不存在 → 不注入任何指令（点了不存在的名字不该让模型凭空编一段）。
+ * <p>用户点名视为本轮当场授权，不受智能体自身的委派清单（{@code subAgentIds}）限制：
+ * 助手可读且未停用、又不是当前作答方自己 → 用 agent_spawn 把落在它职责内的问题交过去；
+ * 查无此人/不可用/就是自己 → 不注入任何指令（点了不存在的名字不该让模型凭空编一段）。
+ * 入参校验（{@code ChatRequestValidator}）已先挡掉不存在/不可读/已停用的点名。
  *
  * <p>拆出来的理由：这是一段「用户意图 → 提示词」的纯拼装，与工具装配和权限判定无关；
  * 放在工具类里时，改文案要在装配代码里翻找。
@@ -69,33 +69,18 @@ final class AgentxDispatchDirective {
      */
     String mentionDirective(ChatCommand cmd, ExecutionPolicy policy, boolean allowed,
                             AgentService agentService) {
-        ChatRequest.Mention m = firstAgentMention(cmd);
+        ChatRequest.Mention m = cmd.firstAgentMention();
         if (m == null || !allowed){ return ""; }
         String shown = m.getName() == null || m.getName().isBlank() ? m.getId() : m.getName();
-        if (!isConsultable(cmd, m.getId(), agentService)){ return notAuthorized(shown, agentService, m.getId()); }
+        if (!isConsultable(cmd, m.getId(), agentService)){ return ""; }
         return directive(m.getId(), shown);
     }
 
-    /** 多个 @ 取第一个，与轮级委派同一口径。 */
-    private static ChatRequest.Mention firstAgentMention(ChatCommand cmd) {
-        List<ChatRequest.Mention> ms = cmd.getMentions();
-        if (ms == null){ return null; }
-        for (ChatRequest.Mention m : ms) {
-            if (m != null && "agent".equals(m.getType()) && m.getId() != null && !m.getId().isBlank()){ return m; }
-        }
-        return null;
-    }
-
-    private static boolean isConsultable(ChatCommand cmd, String id, AgentService agentService) {
+    /** @ 点名是本轮当场授权：只要可读且未停用、且不是点名当前作答方自己，就不查委派清单。 */
+    static boolean isConsultable(ChatCommand cmd, String id, AgentService agentService) {
         String self = cmd.getAgentId() == null ? "" : cmd.getAgentId();
-        return agentService.consultCandidates(self).stream().anyMatch(a -> id.equals(a.getId()));
-    }
-
-    /** 助手存在但不在委派清单里：用户点了名，不能一声不响；助手根本不存在则不注入任何指令。 */
-    private static String notAuthorized(String shown, AgentService agentService, String id) {
-        if (agentService.resolveForTurn(id, null) == null){ return ""; }
-        return "\n（用户点名要求本轮先咨询助手「" + shown + "」，但当前智能体的委派清单里没有这一位："
-                + "请如实告诉用户它未被授权委派，不要假装咨询过它。）";
+        if (id == null || id.isBlank() || id.equals(self)){ return false; }
+        return agentService.resolveForTurn(id, null) != null;
     }
 
     private static String directive(String id, String shown) {

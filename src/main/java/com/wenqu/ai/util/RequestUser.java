@@ -128,6 +128,9 @@ public final class RequestUser {
     public static <T> T callAs(Snapshot s, java.util.function.Supplier<T> action) {
         try (AutoCloseable ignored = restore(s)) {
             return action.get();
+        } catch (RuntimeException e) {
+            // 业务异常（BizException 等）原样透出：统一包成「恢复用户身份失败」会让调用方看不到真实拒绝原因
+            throw e;
         } catch (Exception e) {
             throw new IllegalStateException("恢复用户身份失败", e);
         }

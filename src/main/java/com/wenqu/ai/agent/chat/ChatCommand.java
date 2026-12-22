@@ -252,6 +252,22 @@ public final class ChatCommand {
     }
 
     /**
+     * 本轮 @ 提及里<b>首位</b> {@code type=agent} 的引用（kb/doc 不参与）；没有返回 null。
+     * <p>提示词注入、派遣目标补全、执行期点名授权三处必须共用这一份口径——各写一遍
+     * 迟早会在「先 @ 文档再 @ 助手」时一处取到文档 id、另一处取到助手 id。
+     */
+    public ChatRequest.Mention firstAgentMention() {
+        if (mentions == null){ return null; }
+        for (ChatRequest.Mention m : mentions) {
+            if (m != null && "agent".equals(m.getType())
+                    && m.getId() != null && !m.getId().isBlank()) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /**
      * 本轮附件该去谁的目录取：显式指定了上传归属者就用它，否则与提问用户同人
      * （登录态、定时任务、工作流节点、MCP 调用都是这一档；只有免登录分享会显式指定）。
      */

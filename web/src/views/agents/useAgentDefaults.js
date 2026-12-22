@@ -147,7 +147,7 @@ export function useAgentDefaults(deps) {
   const summaryDelegation = computed(() => {
     if (runMode.value === 'sub') return '被委派：跑完整问答，能办事'
     const n = (form.value.subAgentIds || []).length
-    return n ? `${n} 个子智能体` : '不限'
+    return n ? `${n} 个子智能体` : '不派遣'
   })
   /** 高级设置的覆盖数（与右侧摘要同口径：记忆域/轮终回调历史上不计入差异数，维持不变） */
   const advOverriddenCount = computed(() => {

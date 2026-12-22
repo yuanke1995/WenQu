@@ -216,11 +216,12 @@ public class AgentService {
     }
 
     /**
-     * 本轮可派遣的助手清单（提示词清单、执行期鉴权、@ 点名三处共用这一份判据）。
+     * 本轮可派遣的助手清单（模型自主派遣的唯一判据：提示词清单与执行期鉴权共用）。
      * <p>清单由主智能体自己的 {@code subAgentIds} 决定（配置页「子智能体委派」）：
-     * 非空 = 只允许这几位；空 = 不设限（本租户全部可读助手）。
-     * <p>默认档为什么不剔掉主智能体：对话里「@ 助手」的候选就是主智能体（{@link #available()} 只放主智能体），
-     * 剔掉等于把 @ 强制咨询整条掐死。白名单一旦显式勾选就只认勾选的那几位。
+     * 非空 = 只允许这几位；空 = 不派遣任何助手（默认拒绝，必须显式勾选才授权）。
+     * <p>用户 @ 点名是另一种授权（本轮当场生效、不受这份清单限制），由问答侧在
+     * {@code AgentxDispatchDirective} / {@code WenquAgentxSubagentService} / {@code SubAgentConsultService}
+     * 三处按点名 id 放行，不混进本清单——本清单回答的是「模型自主可以派谁」。
      * <p>配置里点着已删除或读不到的行时逐个跳过（不留空转位）；失效项在委派编排视图里显形，不会静默。
      * <p>递归靠深度硬顶与每轮咨询上限收口（见问答侧的咨询台账），不在清单里做——清单要按"这人能不能读"
      * 判，与调用链无关，把链算进可读集合会让缓存与权限判定搅在一起。
@@ -228,13 +229,14 @@ public class AgentService {
     public List<Agent> consultCandidates(String selfAgentId) {
         Agent self = StringUtils.hasText(selfAgentId) ? get(selfAgentId) : null;
         List<String> declared = AgentCodecs.splitIds(self == null ? null : self.getSubAgentIds());
+        if (declared.isEmpty()){ return List.of(); }
         List<Agent> out = new ArrayList<>();
         for (Agent a : list()) {
             if (!readable(a)){ continue; }
             // 停用即不可派遣/咨询：候选清单是模型路由的唯一来源，漏一个就会让主智能体继续用它
             if (isDisabled(a)){ continue; }
             if (selfAgentId != null && selfAgentId.equals(a.getId())){ continue; }
-            if (!declared.isEmpty() && !declared.contains(a.getId())){ continue; }
+            if (!declared.contains(a.getId())){ continue; }
             out.add(a);
         }
         return out;

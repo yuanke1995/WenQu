@@ -57,15 +57,15 @@ public class ChatRequest {
      * <ul>
      *   <li>{@code kb}：本轮检索范围收窄到被引库；</li>
      *   <li>{@code doc}：该文档的内容块**不经检索直接前置**进上下文（用户认为它相关，不该被相关性门/排序挡掉）；</li>
-     *   <li>{@code agent}：临时委派该智能体作答本轮——人设/知识库/工具集整轮按它执行，
-     *       会话绑定不变（仅本轮覆盖，不落 session）。子智能体不可被直接提及。</li>
+     *   <li>{@code agent}：本轮点名先咨询该助手（子智能体也可被点名）——视为当场授权，不受该智能体的
+     *       委派清单限制；一轮只取首位助手点名（多传直接拒绝），执行期仍按完整问答子轮运行。</li>
      * </ul>
      * 服务端会按当前用户做可见性校验（fail-loud：不可见/不存在直接拒绝，不静默忽略）。
      */
     @Data
     @Schema(description = "@ 引用项")
     public static class Mention {
-        @Schema(description = "类型：kb=知识库 / doc=文档 / agent=智能体（轮级委派）", example = "doc")
+        @Schema(description = "类型：kb=知识库 / doc=文档 / agent=智能体（本轮点名咨询）", example = "doc")
         private String type;
 
         @Schema(description = "资源 ID", example = "uuid-xxxx")

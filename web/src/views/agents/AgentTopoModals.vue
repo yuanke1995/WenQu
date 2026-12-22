@@ -45,12 +45,12 @@
                   <span v-for="s in r.subs.slice(0, 3)" :key="s.id" class="ap-topo-tg">{{ s.name }}</span>
                   <span v-if="r.subs.length > 3" class="ap-topo-tg more">+{{ r.subs.length - 3 }}</span>
                 </template>
-                <span v-else class="ap-topo-unb">不限（全部可派遣）</span>
+                <span v-else class="ap-topo-unb">未配置委派（不派遣）</span>
               </span>
               <span class="c-st">
                 <span v-if="r.missingIds.length" class="ap-topo-badge err">失效引用 {{ r.missingIds.length }}</span>
                 <span v-else-if="r.subs.length" class="ap-topo-badge ok">已配置</span>
-                <span v-else class="ap-topo-badge">默认不限</span>
+                <span v-else class="ap-topo-badge">未配置</span>
               </span>
             </div>
             <div :style="{ height: topoWin.padBottom + 'px' }"></div>
@@ -70,7 +70,7 @@
           <span class="sep">/</span>
           <b>{{ topoFocus.agent.name }}</b>
           <span class="sep">/</span>
-          <span>{{ topoFocus.subs.length ? `委派 ${topoFocus.subs.length} 个子智能体` : '未配置委派（默认不限）' }}</span>
+          <span>{{ topoFocus.subs.length ? `委派 ${topoFocus.subs.length} 个子智能体` : '未配置委派（不派遣）' }}</span>
           <span class="sp"></span>
           <a-select :value="topoFocus.agent.id" :options="topoMainOptions" size="small" show-search
                     option-filter-prop="label" style="width: 200px" @change="v => (topoFocusId = v)" />
@@ -84,7 +84,7 @@
           <span class="ap-lg">悬停高亮链路 · 点击节点进配置</span>
         </div>
         <div v-if="!topoGraph.nodes.length" class="ap-topo-empty">
-          这一位没有配置委派：清单为空时默认允许派遣全部子智能体。到「高级设置 → 子智能体委派」里勾选即可收窄。
+          这一位没有配置委派：清单为空即不派遣任何助手，对话里 @ 点名除外。到「高级设置 → 子智能体委派」里勾选即可启用。
         </div>
         <div v-else class="ap-topo-canvas">
           <svg :viewBox="`0 0 ${topoGraph.W} ${topoGraph.H}`" :width="topoGraph.W" :height="topoGraph.H" class="ap-topo-svg">
@@ -103,14 +103,14 @@
               <rect :x="topoGraph.mainX" :y="topoGraph.mainY" :width="TOPO.nodeW" :height="TOPO.rowH" rx="8" class="ap-nrect main" />
               <text class="ap-nname" :x="topoGraph.mainX + 12" :y="topoGraph.mainY + 22">{{ trunc(topoFocus.agent.name, MAIN_NAME) }}</text>
               <text class="ap-ndesc" :x="topoGraph.mainX + 12" :y="topoGraph.mainY + 40">{{ trunc(topoFocus.agent.description || '未填写描述', MAIN_LINE) }}</text>
-              <text class="ap-nmeta" :x="topoGraph.mainX + 12" :y="topoGraph.mainY + 56">{{ topoFocus.subs.length ? `委派 ${topoFocus.subs.length} 个子智能体` : '委派不限（默认全部）' }}</text>
+              <text class="ap-nmeta" :x="topoGraph.mainX + 12" :y="topoGraph.mainY + 56">{{ topoFocus.subs.length ? `委派 ${topoFocus.subs.length} 个子智能体` : '未配置委派（不派遣）' }}</text>
             </g>
           </svg>
         </div>
         <div v-if="topoSummary.orphans" class="ap-topo-note">
           <span>{{ topoSummary.orphans }} 个子智能体没进入任何委派清单：{{ topoOrphanNames }}</span>
           <span class="sp"></span>
-          <span>{{ topoSummary.defaultMains ? '清单为空的主智能体派遣不受限' : '所有主智能体都配了清单，它们暂时派不动' }}</span>
+          <span>{{ topoSummary.defaultMains ? '清单为空的主智能体不派遣助手' : '所有主智能体都配了清单' }}</span>
         </div>
       </template>
     </a-modal>

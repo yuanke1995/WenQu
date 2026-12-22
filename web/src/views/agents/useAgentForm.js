@@ -178,7 +178,7 @@ const toolFields = f => ({
 /** 委派与检索覆盖（「设为默认」是页头的独立星标动作，保存不带 isDefault） */
 const delegationFields = (f, runMode) => ({
   isSubagent: runMode === 'sub' ? 1 : 0,
-  // 子智能体没有委派对象；问答助手一个都没选 → 空串（后端归一为 null → 编排走多视角策略）。
+  // 子智能体没有委派对象；问答助手一个都没选 → 空串（后端归一为 null → 不派遣任何助手，@ 点名除外）。
   // 子智能体不参与委派，但仍保留已存名单：切回问答助手时不用重新配
   subAgentIds: runMode === 'sub' ? null : (f.subAgentIds || []).join(','),
   // 检索开关覆盖：跟随全局 → 空串 → 后端存 null；开启/关闭写 rerank.enabled

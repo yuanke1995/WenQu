@@ -160,6 +160,38 @@ class SubAgentConsultServiceTest {
         }
 
         @Test
+        @DisplayName("用户 @ 点名放行：不在委派清单里也能咨询")
+        void mentionAgentBypassesCandidates() {
+            when(agentService.resolveForTurn("agent-zhibao", null)).thenReturn(targetAgent);
+            // 清单为空（默认不派遣）也必须放行点名的那一位
+            when(agentService.consultCandidates("self-agent-id")).thenReturn(List.of());
+            BranchRunner runner = mock(BranchRunner.class);
+            when(runner.run(any())).thenReturn(doneReport("智报的回报正文", List.of()));
+            SubAgentConsultService.Ctx ctxWithMention = new SubAgentConsultService.Ctx(
+                    "parent-sess", "parent-turn", "user-1", "model-v1", false, 0,
+                    "self-agent-id", "", "agent-zhibao", null, null, false, null, null, "");
+            String r = service.consult(new ConsultReq(newLedger(), ctxWithMention, runner, null,
+                    "agent-zhibao", "查询数据"));
+            assertTrue(r.contains("智报的回报正文"), "实际: " + r);
+            verify(runner, times(1)).run(any());
+        }
+
+        @Test
+        @DisplayName("点名的是别人：未在清单里的助手仍然被拒")
+        void mentionOtherDoesNotAuthorizeTarget() {
+            when(agentService.resolveForTurn("agent-zhibao", null)).thenReturn(targetAgent);
+            when(agentService.consultCandidates("self-agent-id")).thenReturn(List.of());
+            BranchRunner runner = mock(BranchRunner.class);
+            SubAgentConsultService.Ctx ctxWithMention = new SubAgentConsultService.Ctx(
+                    "parent-sess", "parent-turn", "user-1", "model-v1", false, 0,
+                    "self-agent-id", "", "other-agent", null, null, false, null, null, "");
+            String r = service.consult(new ConsultReq(newLedger(), ctxWithMention, runner, null,
+                    "agent-zhibao", "查询数据"));
+            assertTrue(r.contains("不在本轮派遣清单里"), "实际: " + r);
+            verify(runner, never()).run(any());
+        }
+
+        @Test
         @DisplayName("preConsulted 已强制咨询过 → 拦截避免重复开销")
         void preConsulted() {
             SubAgentConsultService.Ctx ctxWithPre = new SubAgentConsultService.Ctx(

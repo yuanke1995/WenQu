@@ -65,10 +65,7 @@ public class ChatRequestValidator {
     public List<ChatRequest.Mention> validateMentions(List<ChatRequest.Mention> mentions,
                                                        HttpServletRequest httpRequest) {
         if (mentions == null || mentions.isEmpty()){ return null; }
-        int max = Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_MENTIONS_PER_MESSAGE, 10));
-        if (mentions.size() > max) {
-            throw new BizException("一次最多引用 " + max + " 个知识库/文档/智能体");
-        }
+        validateMentionLimits(mentions);
         boolean admin = adminGuard.isAdmin(httpRequest);
         var principal = new ResourceVisibilityService.Principal(
                 RequestUser.uid(), RequestUser.departmentId(), RequestUser.role());
@@ -90,6 +87,23 @@ public class ChatRequestValidator {
             out.add(normalized);
         }
         return out.isEmpty() ? null : out;
+    }
+
+    /** @ 引用的数量上限与「一轮至多一位助手」判据（抽出去避免 validateMentions 分支复杂度膨胀）。 */
+    private void validateMentionLimits(List<ChatRequest.Mention> mentions) {
+        int max = Math.max(1, configService.getInt(ConfigKeys.CHAT_MAX_MENTIONS_PER_MESSAGE, 10));
+        if (mentions.size() > max) {
+            throw new BizException("一次最多引用 " + max + " 个知识库/文档/智能体");
+        }
+        int agents = 0;
+        for (ChatRequest.Mention m : mentions) {
+            String type = m == null || m.getType() == null ? "" : m.getType().trim();
+            if ("agent".equalsIgnoreCase(type)){ agents++; }
+        }
+        if (agents > 1) {
+            // 一轮只授权一位点名助手（提示词/目标清单/执行期鉴权都只认首位）；多传直接拒绝，不静默丢
+            throw new BizException("一轮只能 @ 一位助手，请只保留一位");
+        }
     }
 
     /**

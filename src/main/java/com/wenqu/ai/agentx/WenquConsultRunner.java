@@ -10,6 +10,7 @@ import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.agent.subagent.SubagentConversation;
+import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.agents.AgentService;
@@ -69,13 +70,15 @@ class WenquConsultRunner {
                 && cmd.getMemberName() != null && !cmd.getMemberName().isBlank()) {
             memberName = cmd.getMemberName() + "/" + memberName;
         }
+        ChatRequest.Mention mention = cmd.firstAgentMention();
         return new SubAgentConsultService.Ctx(
                 parentSession, t.turnId(), cmd.getUserId(), hooks.modelRef(),
                 cmd.isGuestMode(), cmd.getSubagentDepth(),
                 cmd.getAgentId() == null ? "" : cmd.getAgentId(),
-                // @ 提及强制咨询那一位：框架引擎这一侧没有 mentions 那一段编排，如实留空
-                //（后果只是「模型可以再问一次同一位」，由台账的去重兜住）
+                // @ 提及强制咨询那一位已经在上游强制注入过提示词；这里不再重复消费
                 "",
+                // 用户 @ 点名的那一位：本轮当场授权，执行期鉴权按它放行（与提示词/目标清单同一口径）
+                mention == null ? "" : mention.getId(),
                 // 「父 ∪ 子」口径的父侧：父轮本轮解析出的库级墙（内置问渠=默认库+手册库；
                 // 普通登录轮=null 无墙，子轮随之不限库）
                 t.scope() == null || t.scope().kbIds() == null

@@ -103,7 +103,7 @@ export function useDelegationTopo ({ agents, editingId, route, router }) {
     return [
       { key: 'all', label: '全部', count: rows.length },
       { key: 'configured', label: '已配置', count: rows.filter(r => r.configured).length },
-      { key: 'default', label: '默认不限', count: rows.filter(r => !r.configured).length },
+      { key: 'default', label: '未配置', count: rows.filter(r => !r.configured).length },
       { key: 'dangling', label: '有失效引用', count: rows.filter(r => r.missingIds.length).length }
     ]
   })

@@ -1,9 +1,12 @@
 package com.wenqu.ai.agentx;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.subagent.SubagentConversation;
 import com.wenqu.ai.agent.tool.ToolMountContext;
@@ -53,14 +56,24 @@ class WenquAgentxSubagentService {
 
     /**
      * 可派遣的助手（派遣改由框架的 {@code agent_spawn} 驱使，问渠不再自己挂一把咨询工具）。
+     * <p>清单 = 主智能体委派清单（未勾选为空即不派遣）+ 用户 @ 点名的那一位（本轮当场授权）。
+     * 点名者必须进这份 target 清单：框架的 {@code agent_spawn} 只认这里登记的 id，漏了它就派不出去。
      */
     public List<WenquAgentxTools.SubagentTarget> consultSubagentTargets(ChatCommand cmd, ExecutionPolicy policy,
                                                                         AgentxTurnSlot slot) {
-        List<Agent> candidates = dispatchAllowed(cmd, policy)
-                ? agentService.consultCandidates(cmd.getAgentId() == null ? "" : cmd.getAgentId())
-                : List.of();
-        List<WenquAgentxTools.SubagentTarget> out = new ArrayList<>(candidates.size());
-        for (Agent a : candidates) {
+        if (!dispatchAllowed(cmd, policy)){ return List.of(); }
+        Map<String, Agent> byId = new LinkedHashMap<>();
+        for (Agent a : agentService.consultCandidates(cmd.getAgentId() == null ? "" : cmd.getAgentId())) {
+            byId.put(a.getId(), a);
+        }
+        ChatRequest.Mention mention = cmd.firstAgentMention();
+        if (mention != null && !byId.containsKey(mention.getId())
+                && AgentxDispatchDirective.isConsultable(cmd, mention.getId(), agentService)) {
+            Agent mentioned = agentService.resolveForTurn(mention.getId(), null);
+            if (mentioned != null){ byId.put(mentioned.getId(), mentioned); }
+        }
+        List<WenquAgentxTools.SubagentTarget> out = new ArrayList<>(byId.size());
+        for (Agent a : byId.values()) {
             String name = a.getName() == null ? a.getId() : a.getName();
             // 连续对话句柄必须按「这一次 spawn」新建，不能在 target 上只建一份：
             // 同一个助手可以被独立派两次（两条并行任务），共用一份句柄会把第二条并到第一条会话里。
