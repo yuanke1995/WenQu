@@ -54,9 +54,20 @@
             <div v-for="(row, i) in headerRows" :key="i" class="hdr-row">
               <a-input v-model:value="row.key" placeholder="键名，如 Authorization" class="hdr-key"
                        autocomplete="off" />
-              <a-input-password v-model:value="row.value" class="hdr-value"
-                                :placeholder="form.id && form.hasHeaders ? '留空即沿用已存值' : '值'"
-                                autocomplete="new-password" />
+              <!-- 不用 a-input-password：type=password 会被 Chrome 密码管理器挂「保存的密码」快选面板，
+                   autocomplete 关不掉；文本框 + -webkit-text-security 遮罩可彻底避开 -->
+              <a-input v-model:value="row.value" class="hdr-value" :class="{ shown: revealed.has(row) }"
+                       :placeholder="form.id && form.hasHeaders ? '留空即沿用已存值' : '值'"
+                       autocomplete="off">
+                <template #suffix>
+                  <span class="hdr-eye" role="button" tabindex="0"
+                        :title="revealed.has(row) ? '隐藏值' : '显示值'"
+                        @click="toggleReveal(row)">
+                    <eye-outlined v-if="revealed.has(row)" />
+                    <eye-invisible-outlined v-else />
+                  </span>
+                </template>
+              </a-input>
               <button class="app-icon-btn" aria-label="删除这一行" title="删除这一行" @click="headerRows.splice(i, 1)">
                 <delete-outlined />
               </button>
@@ -152,9 +163,10 @@
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { inject, reactive } from 'vue'
 import {
-  DeleteOutlined, DownloadOutlined, ReloadOutlined, DownOutlined, WarningOutlined, DatabaseOutlined
+  DeleteOutlined, DownloadOutlined, ReloadOutlined, DownOutlined, WarningOutlined, DatabaseOutlined,
+  EyeOutlined, EyeInvisibleOutlined
 } from '@ant-design/icons-vue'
 import McpInvokeModal from '../../components/McpInvokeModal.vue'
 import McpStatsDrawer from '../../components/McpStatsDrawer.vue'
@@ -171,6 +183,13 @@ const {
   invokeOpen, invokeServer, invokeTool, onInvoked, statsOpen,
   stats, statsLoading, toolLabels
 } = inject('mcpCtx')
+
+// 请求头值的明文显示状态：按行对象记录，删行不会错位；纯展示，不进提交载荷
+const revealed = reactive(new Set())
+const toggleReveal = row => {
+  if (revealed.has(row)) revealed.delete(row)
+  else revealed.add(row)
+}
 </script>
 
 <style scoped src="./McpPanel.css"></style>

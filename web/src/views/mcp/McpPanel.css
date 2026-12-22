@@ -119,6 +119,11 @@
 .hdr-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .hdr-key { flex: none; width: 132px; }
 .hdr-value { flex: 1; min-width: 0; }
+/* 值输入框用文本框 + 字体遮罩模拟密码框，避免 Chrome 密码管理器弹「保存的密码」快选 */
+.hdr-value :deep(input) { -webkit-text-security: disc; letter-spacing: .5px; }
+.hdr-value.shown :deep(input) { -webkit-text-security: none; letter-spacing: normal; }
+.hdr-eye { display: inline-flex; align-items: center; cursor: pointer; color: var(--app-text3); }
+.hdr-eye:hover { color: var(--app-text2); }
 .hdr-actions { display: flex; gap: 10px; margin-top: 8px; font-size: 11.5px; }
 .hdr-actions .danger { color: var(--app-danger); }
 .hdr-extra { margin-top: 8px; font-size: 11px; color: var(--app-text3); line-height: 1.6; }
