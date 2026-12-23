@@ -54,7 +54,7 @@
 <script setup>
 import { computed } from 'vue'
 import AgentAvatar from '../AgentAvatar.vue'
-import { buildWorkItems, buildTaskFlow, feedDisplayItems, agentOfMember, displayNameOf, initialOf } from '../../chat/teamView.js'
+import { buildWorkItems, buildTaskFlow, feedDisplayItems, avatarAgentOfMember, displayNameOf, initialOf } from '../../chat/teamView.js'
 import { taskStateClass, avatarClass } from '../../chat/teamStatus.js'
 
 const props = defineProps({
@@ -69,7 +69,7 @@ defineEmits(['open-member', 'interrupt', 'open-task', 'open-dag', 'open-tab'])
 const workItems = computed(() => buildWorkItems(props.members, props.tasks, props.pending, props.feed))
 const taskFlow = computed(() => buildTaskFlow(props.tasks, props.members, props.feed))
 const recentFeed = computed(() => feedDisplayItems(props.feed).slice(0, 2))
-function agentOf (m) { return agentOfMember(m, props.agents) }
+function agentOf (m) { return avatarAgentOfMember(m, props.agents) }
 function memberIndex (m) {
   const i = props.members.findIndex(x => x.sessionId === m.sessionId)
   return i < 0 ? 0 : i

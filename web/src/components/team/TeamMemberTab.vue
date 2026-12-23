@@ -62,7 +62,7 @@ import { computed } from 'vue'
 import AgentAvatar from '../AgentAvatar.vue'
 import { dispatchArgsOf, dispatchMemberOf } from '../../chat/consult.js'
 import {
-  displayNameOf, initialOf, agentOfMember, currentTaskOf, lastDoneTaskOf, memberKeys
+  displayNameOf, initialOf, avatarAgentOfMember, currentTaskOf, lastDoneTaskOf, memberKeys
 } from '../../chat/teamView.js'
 import { memberStateLabel, memberStateClass, memberIsBusy, avatarClass } from '../../chat/teamStatus.js'
 
@@ -79,7 +79,7 @@ const props = defineProps({
 })
 defineEmits(['open-member', 'interrupt', 'delegate'])
 
-const agentOf = m => agentOfMember(m, props.agents)
+const agentOf = m => avatarAgentOfMember(m, props.agents)
 const isBusy = s => memberIsBusy(s)
 const pendingOf = m => props.pending.filter(p => p && p.memberSessionId === m.sessionId)
 

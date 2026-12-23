@@ -99,7 +99,7 @@ import {
   teamDrawer, teamStateOf, loadTeam, closeMemberDrawer, sendTeamMsg, interruptTeamMember
 } from '../../chat/teamStore'
 import {
-  displayNameOf, initialOf, agentOfMember, pendingOfMember, currentTaskOf, latestEventForTask
+  displayNameOf, initialOf, agentOfMember, avatarAgentOfMember, pendingOfMember, currentTaskOf, latestEventForTask
 } from '../../chat/teamView.js'
 import {
   memberStateLabel, memberStateClass, memberIsBusy, taskStateLabel, taskStateClass, avatarClass
@@ -161,7 +161,7 @@ function scrollSoon () {
   nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
 }
 
-function agentOf (m) { return agentOfMember(m, props.agents) }
+function agentOf (m) { return avatarAgentOfMember(m, props.agents) }
 function previewArgs (args) {
   const s = String(args || '').replace(/\s+/g, ' ').trim()
   return s.length > 220 ? s.slice(0, 220) + '…' : s

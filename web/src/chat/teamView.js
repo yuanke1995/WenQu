@@ -23,6 +23,14 @@ export function agentOfMember (m, agents) {
     agents.find(a => a && (a.name === m.agentName || a.name === m.name)) || null
 }
 
+/** 成员头像可用的智能体：仅当智能体配有自己的图标（非问渠品牌标）时返回，否则 null 走首字兜底。 */
+export function avatarAgentOfMember (m, agents) {
+  const a = agentOfMember(m, agents)
+  if (!a) return null
+  const icon = String(a.icon || '').trim()
+  return icon && icon !== 'wenqu' ? a : null
+}
+
 /** 成员绑定的智能体显示名（与成员名重复时返回空串）。 */
 export function agentLabelOf (m) {
   const name = m && m.agentName

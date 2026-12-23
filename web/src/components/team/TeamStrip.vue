@@ -28,7 +28,7 @@ import AgentAvatar from '../AgentAvatar.vue'
 import { getCachedAgents, loadAgentsShared } from '../../chat/teamPanelCache'
 import { uidSync } from '../../utils/auth'
 import { teamStateOf, useTeamSync, openMemberDrawer } from '../../chat/teamStore'
-import { teamSummary, agentOfMember, displayNameOf, initialOf } from '../../chat/teamView.js'
+import { teamSummary, avatarAgentOfMember, displayNameOf, initialOf } from '../../chat/teamView.js'
 import { avatarClass } from '../../chat/teamStatus.js'
 
 const store = inject('chatCtx', null)
@@ -48,7 +48,7 @@ const summary = computed(() => teamSummary(members.value, tasks.value, pending.v
 const topMembers = computed(() => members.value.slice(0, 4))
 const visible = computed(() => !!(sid.value && state.value && state.value.ready && state.value.enabled && members.value.length))
 
-function agentOf (m) { return agentOfMember(m, agents.value) }
+function agentOf (m) { return avatarAgentOfMember(m, agents.value) }
 function openPanel () { if (store && typeof store.openTeamPanel === 'function') store.openTeamPanel() }
 function openPending () {
   openPanel()

@@ -19,7 +19,7 @@ import AgentAvatar from '../components/AgentAvatar.vue'
 import { getCachedAgents, loadAgentsShared } from '../chat/teamPanelCache'
 import { uidSync } from '../utils/auth'
 import { teamStateOf, useTeamSync } from '../chat/teamStore'
-import { teamSummary, agentOfMember, initialOf } from '../chat/teamView.js'
+import { teamSummary, avatarAgentOfMember, initialOf } from '../chat/teamView.js'
 import { avatarClass } from '../chat/teamStatus.js'
 
 const props = defineProps({
@@ -38,7 +38,7 @@ const pending = computed(() => (state.value && Array.isArray(state.value.pending
 const summary = computed(() => teamSummary(members.value, tasks.value, pending.value))
 const topMembers = computed(() => members.value.slice(0, 3))
 const visible = computed(() => !!(sidRef.value && state.value && state.value.ready && state.value.enabled && members.value.length))
-function agentOf (m) { return agentOfMember(m, agents.value) }
+function agentOf (m) { return avatarAgentOfMember(m, agents.value) }
 onMounted(() => {
   loadAgentsShared(uidSync(), {
     listAgents: () => api.listAgents(),

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildWorkItems, buildTaskFlow, feedDisplayItems, teamSummary, pendingOfMember,
-  currentTaskOf, displayNameOf
+  currentTaskOf, displayNameOf, avatarAgentOfMember
 } from '../src/chat/teamView.js'
 import { memberIsBusy, taskStateLabel, taskStateBarClass, memberStateLabel } from '../src/chat/teamStatus.js'
 
@@ -65,4 +65,16 @@ test('动态与成员归属：消息/任务统一形状，owner 精确匹配成�
   assert.equal(currentTaskOf(members[0], tasks).id, 'task-1')
   assert.equal(pendingOfMember(members[1], pending).length, 1)
   assert.equal(displayNameOf(members[0]), '取数助手')
+})
+
+test('成员头像：问渠品牌标/无图标回退首字，仅带自己图标的智能体才用头像', () => {
+  const agents = [
+    { id: 'a-wenqu', name: '问渠', isBuiltin: 1, icon: '' },
+    { id: 'a-brand', name: '品牌', isBuiltin: 1, icon: 'wenqu' },
+    { id: 'a-emoji', name: '分析师', icon: '🧑‍💻' }
+  ]
+  assert.equal(avatarAgentOfMember({ agentId: 'a-wenqu' }, agents), null)
+  assert.equal(avatarAgentOfMember({ agentId: 'a-brand' }, agents), null)
+  assert.equal(avatarAgentOfMember({ agentId: 'a-emoji' }, agents), agents[2])
+  assert.equal(avatarAgentOfMember({ agentId: 'unknown' }, agents), null)
 })
