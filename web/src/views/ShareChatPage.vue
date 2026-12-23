@@ -111,6 +111,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { fetchToDataUrl } from '../utils/blob.js'
 import { message } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 // 只留本页自己画的两个图标：发送/停止、引用箭头、复制/评价/重生成、降级感叹号、附件图标
@@ -681,17 +682,7 @@ function stop () {
 // ==================== 回答动作：复制 / 评价 / 重新生成 ====================
 /** 服务端图片 URL → data URL：重新生成要把原图原样带走，而历史回放的图只剩带签名的 URL，
  *  直接发出去会被服务端的 data:image/ 前缀校验拒掉。签名有效期内 fetch 得到，过期就放弃这张 */
-const fetchToDataUrl = async url => {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error('HTTP ' + r.status)
-  const b = await r.blob()
-  return new Promise((resolve, reject) => {
-    const fr = new FileReader()
-    fr.onload = () => resolve(fr.result)
-    fr.onerror = () => reject(new Error('读取失败'))
-    fr.readAsDataURL(b)
-  })
-}
+// fetchToDataUrl 统一收口在 utils/blob.js
 
 
 /**

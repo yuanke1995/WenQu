@@ -5,18 +5,8 @@ import { ref, reactive, computed, nextTick } from 'vue'
 import { seedEditRows, editResendPayload, editResendArgs, editKeydownIntent,
          toggleMentionRows, toggleHistRefRows, addSkillRows } from './editResend.js'
 
-/** 服务端图片 URL → data URL；失败抛给调用方，由编辑卡决定保留 URL 还是要提示。 */
-const imageUrlToDataUrl = async url => {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error('HTTP ' + r.status)
-  const b = await r.blob()
-  return new Promise((resolve, reject) => {
-    const fr = new FileReader()
-    fr.onload = () => resolve(fr.result)
-    fr.onerror = () => reject(new Error('读取失败'))
-    fr.readAsDataURL(b)
-  })
-}
+import { fetchToDataUrl as imageUrlToDataUrl } from '../utils/blob.js'
+
 
 const probeEditAttsWith = async ({ editAtts, splitAtts, notify }) => {
   const at = editAtts.value

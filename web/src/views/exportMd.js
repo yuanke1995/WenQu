@@ -8,6 +8,7 @@ import { getHistory } from '../api'
 import { resolveImg, snapshotEChart } from '../utils/markdown'
 import { sanitizeFileName } from '../utils/fileName'
 import { downloadBlob } from '../utils/download'
+import { blobToDataUrl } from '../utils/blob.js'
 
 const imgToDataUri = async u => {
   if (!u) return null
@@ -16,12 +17,7 @@ const imgToDataUri = async u => {
     const r = await fetch(resolveImg(u))
     if (!r.ok) return null
     const blob = await r.blob()
-    return await new Promise((res, rej) => {
-      const fr = new FileReader()
-      fr.onload = () => res(fr.result)
-      fr.onerror = rej
-      fr.readAsDataURL(blob)
-    })
+    return await blobToDataUrl(blob)
   } catch (e) {
     return null
   }
