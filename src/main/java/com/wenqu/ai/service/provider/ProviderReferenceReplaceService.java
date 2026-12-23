@@ -20,7 +20,6 @@ import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.ScheduledJobMapper;
 import com.wenqu.ai.mapper.UserMapper;
-import com.wenqu.ai.service.model.ModelReferenceScanner;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.workflow.WorkflowRefReplacer;
 import lombok.RequiredArgsConstructor;
@@ -58,7 +57,7 @@ public class ProviderReferenceReplaceService {
     private final UserMapper userMapper;
     private final AgentShareMapper agentShareMapper;
     private final ModelRegistryService registry;
-    private final ModelReferenceScanner scanner;
+    private final ProviderRefTxRunner txRunner;
 
     /** 一处替换结果 */
     private record Outcome(List<ProviderReplaceItemVo> replaced, List<ProviderReplaceItemVo> failed) {
@@ -81,18 +80,19 @@ public class ProviderReferenceReplaceService {
         List<ProviderReplaceItemVo> replaced = new ArrayList<>();
         List<ProviderReplaceItemVo> failed = new ArrayList<>();
 
-        replaceKbs(prefix, target, uid, replaced, failed);
-        replaceDocs(prefix, target, uid, replaced, failed);
-        replaceScheduledJobs(prefix, target, uid, replaced, failed);
-        workflowReplacer.replaceWorkflows(new WorkflowRefReplacer.ReplaceContext(
-                prefix, target, uid, replaced, failed, this::mapRef));
-        replaceUserDefault(prefix, target, uid, replaced, failed);
-        replaceAgentShares(prefix, target, uid, replaced, failed);
+        // 每个引用域一个事务：域内多行写失败整体回滚，并作为一条失败项如实上报（其余域继续）
+        txRunner.run("知识库", replaced, failed, (r, f) -> replaceKbs(prefix, target, uid, r, f));
+        txRunner.run("文档", replaced, failed, (r, f) -> replaceDocs(prefix, target, uid, r, f));
+        txRunner.run("定时任务", replaced, failed, (r, f) -> replaceScheduledJobs(prefix, target, uid, r, f));
+        txRunner.run("工作流", replaced, failed, (r, f) -> workflowReplacer.replaceWorkflows(
+                new WorkflowRefReplacer.ReplaceContext(prefix, target, uid, r, f, this::mapRef)));
+        txRunner.run("用户默认", replaced, failed, (r, f) -> replaceUserDefault(prefix, target, uid, r, f));
+        txRunner.run("智能体分享", replaced, failed, (r, f) -> replaceAgentShares(prefix, target, uid, r, f));
 
         registry.refreshProviderCache();
         log.info("[RefReplace] 供应商 {} → {} 批量替换：成功 {} 处，失败 {} 处",
                 providerId, targetProviderId, replaced.size(), failed.size());
-        return new ProviderReplaceResultVo(null, replaced, failed, scanner.countOf(providerId, uid));
+        return new ProviderReplaceResultVo(null, replaced, failed, txRunner.remainingOf(providerId, uid));
     }
 
     // ==================== 各引用源 ====================
