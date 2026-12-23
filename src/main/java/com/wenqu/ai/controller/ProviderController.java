@@ -1,6 +1,7 @@
 package com.wenqu.ai.controller;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +24,7 @@ import com.wenqu.ai.service.provider.ProviderCheckService;
 import com.wenqu.ai.service.provider.ProviderCommandService;
 import com.wenqu.ai.service.provider.ProviderConnectionService;
 import com.wenqu.ai.service.provider.ProviderQueryService;
+import com.wenqu.ai.thread.ThreadPoolManager;
 import com.wenqu.ai.vo.common.BatchResultVo;
 import com.wenqu.ai.vo.provider.ProviderClearedSessionsVo;
 import com.wenqu.ai.vo.provider.ProviderGroupVo;
@@ -87,18 +89,19 @@ public class ProviderController {
             + "核验成功不清额度标记（/models 不花 token，不能当作已充值的证据）。返回 {verifyStatus,lastVerifyMs,verifyMessage}")
     @Permission("provider:write")
     @PostMapping("/{id}/verify")
-    public ResultJson<ProviderVerifyVo> verify(
+    public CompletableFuture<ResultJson<ProviderVerifyVo>> verify(
             @Parameter(description = "供应商ID")
             @PathVariable("id") String id) {
-        return checkService.verify(id);
+        return ThreadPoolManager.future(() -> checkService.verify(id));
     }
 
     @Operation(summary = "批量核验供应商", description = "body: {ids:[...]}；逐条判权后并行探测（免费 /models）。"
             + "用于批量管理模式的「批量核验」；返回逐家结果列表")
     @Permission("provider:write")
     @PostMapping("/verify-batch")
-    public ResultJson<List<ProviderVerifyVo>> verifyBatch(@RequestBody ProviderBatchRequest body) {
-        return checkService.verifyBatch(body);
+    public CompletableFuture<ResultJson<List<ProviderVerifyVo>>> verifyBatch(
+            @RequestBody ProviderBatchRequest body) {
+        return ThreadPoolManager.future(() -> checkService.verifyBatch(body));
     }
 
     @Operation(summary = "核验陈旧项（页面打开时调用）", description = "对请求者可见、启用中且上次核验超过新鲜窗口"
@@ -106,8 +109,8 @@ public class ProviderController {
             + "返回本次实际核验的逐家结果（可能为空列表）")
     @Permission("provider:read")
     @PostMapping("/verify-stale")
-    public ResultJson<List<ProviderVerifyVo>> verifyStale() {
-        return checkService.verifyStale();
+    public CompletableFuture<ResultJson<List<ProviderVerifyVo>>> verifyStale() {
+        return ThreadPoolManager.future(() -> checkService.verifyStale());
     }
 
     @Operation(summary = "引用批量替换", description = "body: {targetProviderId}；把仍引用本供应商的位置一次换成"

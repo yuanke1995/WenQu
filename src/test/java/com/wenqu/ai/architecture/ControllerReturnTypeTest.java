@@ -40,7 +40,7 @@ class ControllerReturnTypeTest {
 
     /** 允许的返回类型简单名（不含泛型部分）。 */
     private static final Set<String> ALLOWED_RETURN_TYPES = Set.of(
-            "ResultJson", "SseEmitter", "ResponseEntity", "void", "Object");
+            "ResultJson", "SseEmitter", "ResponseEntity", "void", "Object", "CompletableFuture");
 
     /**
      * 协议端点：按清单 §2.2 保持上游原生 JSON，不套 ResultJson、不要求 VO。

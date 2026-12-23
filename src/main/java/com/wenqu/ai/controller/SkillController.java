@@ -2,6 +2,7 @@ package com.wenqu.ai.controller;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,7 @@ import com.wenqu.ai.dto.SkillRollbackRequest;
 import com.wenqu.ai.dto.SkillUpdateRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.skill.SkillCommandService;
+import com.wenqu.ai.thread.ThreadPoolManager;
 import com.wenqu.ai.service.skill.SkillDownloadService;
 import com.wenqu.ai.service.skill.SkillQueryService;
 import com.wenqu.ai.vo.skill.SkillBatchResultVo;
@@ -124,8 +126,8 @@ public class SkillController {
             description = "body: {url, name?, overwrite?}；仅 http/https 的 SKILL.md 原文（须含 frontmatter），来源域名白名单见系统设置")
     @Permission("skill:write")
     @PostMapping("/install")
-    public ResultJson<SkillRowVo> install(@RequestBody SkillInstallRequest body) {
-        return commandService.install(body);
+    public CompletableFuture<ResultJson<SkillRowVo>> install(@RequestBody SkillInstallRequest body) {
+        return ThreadPoolManager.future(() -> commandService.install(body));
     }
 
     @Operation(summary = "上传 zip 安装技能",

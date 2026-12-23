@@ -3,6 +3,9 @@ package com.wenqu.ai.thread;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Supplier;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadFactory;
@@ -87,6 +90,30 @@ public class ThreadPoolManager {
         }
         POOL.execute(wrap(runnable));
         return true;
+    }
+
+    /** 异步执行并返回 CompletableFuture（继承请求身份/租户上下文，供 MVC 异步返回值释放请求线程）。 */
+    public static <T> CompletableFuture<T> future(Supplier<T> task) {
+        CompletableFuture<T> cf = new CompletableFuture<>();
+        boolean accepted = execute(() -> {
+            try {
+                cf.complete(task.get());
+            } catch (Exception t) {
+                cf.completeExceptionally(t);
+            }
+        });
+        if (!accepted) {
+            cf.completeExceptionally(new RejectedExecutionException("后台线程池繁忙，请稍后重试"));
+        }
+        return cf;
+    }
+
+    /** 无返回值异步执行（继承请求上下文）。 */
+    public static CompletableFuture<Void> run(Runnable task) {
+        return future(() -> {
+            task.run();
+            return null;
+        });
     }
 
     // 提交Callable获取结果（更合理的返回值设计）
