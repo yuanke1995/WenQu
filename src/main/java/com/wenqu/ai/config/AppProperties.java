@@ -61,7 +61,8 @@ public class AppProperties {
         /** 召回引擎：mysql | meilisearch（默认 mysql，切换后需先 reindex 建索引） */
         private String engine = "mysql";
         /** Meilisearch 服务地址 */
-        private String baseUrl = "http://localhost:7700";
+        /** Meilisearch 服务地址（默认由 application.yml 的 ai.keyword.base-url 提供） */
+        private String baseUrl;
         /** Meilisearch master key（仅 env/yml 配置，不入 DB） */
         private String apiKey = "";
         /** 索引名 */

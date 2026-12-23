@@ -110,6 +110,9 @@ mybatis-plus:
 
 # 自定义 AI 配置
 ai-app:
+  sandbox:
+    # 沙盒 provisioner 地址默认值（仅部署/本地配置；运行期可在系统设置 sandbox.provisionerUrl 调整）
+    provisioner-url: ${SANDBOX_PROVISIONER_URL:http://127.0.0.1:8002}
   # 文档分块
   chunk:
     max-size: 800

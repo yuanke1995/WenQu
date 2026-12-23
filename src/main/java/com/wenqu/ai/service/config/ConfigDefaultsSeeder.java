@@ -236,7 +236,8 @@ public class ConfigDefaultsSeeder {
         //   SANDBOX_PROVISIONER_URL / SANDBOX_PROVISIONER_TOKEN / SANDBOX_VIRTUAL_PATH_PREFIX /
         //   SANDBOX_CALLBACK_BASE_URL
         // token 仍走敏感项（.token 后缀 ⇒ RSA 密文入库 + 快照只回显后 4 位）。
-        d.put("sandbox.provisionerUrl", env("SANDBOX_PROVISIONER_URL", "http://127.0.0.1:8002"));
+        d.put("sandbox.provisionerUrl", env("SANDBOX_PROVISIONER_URL",
+                environment.getProperty("ai-app.sandbox.provisioner-url", "")));
         d.put("sandbox.token", env("SANDBOX_PROVISIONER_TOKEN", ""));
         d.put("sandbox.virtualPathPrefix", env("SANDBOX_VIRTUAL_PATH_PREFIX", "/home/gem/user-data"));
         // 单条命令超时（秒）

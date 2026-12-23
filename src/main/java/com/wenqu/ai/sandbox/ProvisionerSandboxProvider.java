@@ -49,8 +49,6 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class ProvisionerSandboxProvider {
 
-    /** provisioner 默认地址：本机回环（回环在 macOS 系统代理的例外列表内，可避免出站请求被代理劫持）。 */
-    private static final String DEFAULT_PROVISIONER_URL = "http://127.0.0.1:8002";
 
     /**
      * health / discover / touch 的请求超时（秒）。
@@ -161,7 +159,7 @@ public class ProvisionerSandboxProvider {
     private String provisionerUrl() {
         String url = configService.get("sandbox.provisionerUrl");
         if (url == null || url.strip().isEmpty()) {
-            return DEFAULT_PROVISIONER_URL;
+            throw new com.wenqu.ai.common.BizException("沙盒 provisioner 地址未配置（sandbox.provisionerUrl）");
         }
         return url.strip();
     }
