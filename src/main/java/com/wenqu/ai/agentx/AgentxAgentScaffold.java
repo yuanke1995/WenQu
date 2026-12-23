@@ -59,7 +59,7 @@ public class AgentxAgentScaffold {
                 .sessionId(cmd.getSessionId())
                 .build();
         Toolkit toolkit = new Toolkit();
-        boolean interactive = !cmd.isGuestMode() && !cmd.isApiKey() && AgentxTextUtil.interactiveTurn(cmd);
+        boolean interactive = AgentxTextUtil.canInteract(cmd);
         boolean sandboxReady = sandboxEnabled && sessions.sandboxAttached(sessions.key(cmd));
         List<Object> holders = tools.frameworkTools(new WenquAgentxToolsApiC.FrameworkToolsSpec(
                 cmd, policy, slot, (code, message) -> {

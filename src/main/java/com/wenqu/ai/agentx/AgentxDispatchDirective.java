@@ -55,8 +55,8 @@ final class AgentxDispatchDirective {
     private static boolean policyAllowsDispatch(com.wenqu.ai.agent.tool.ToolMountContext mc,
                                                 boolean teamMember) {
         if (!mc.masterOn() || mc.approvalOff()){ return false; }
-        // 成员的审批档是 ask 时不因此禁止其继续派：团队里有人在看面板，不能按“没人答”处理。
-        if (mc.branchTurn() && mc.approvalAsk() && !teamMember){ return false; }
+        // 分支轮与团队成员轮都没有可应答的审批通道：ask 档下派遣同样不挂，避免弹无人应答的确认卡。
+        if (mc.approvalAsk() && (mc.branchTurn() || teamMember)){ return false; }
         var p = mc.permissionPolicy();
         if (p != null && p.sandboxMode() == com.wenqu.ai.agent.permission.SandboxMode.READ_ONLY){ return false; }
         return !mc.deniesTool(FRAMEWORK_SPAWN_TOOL);

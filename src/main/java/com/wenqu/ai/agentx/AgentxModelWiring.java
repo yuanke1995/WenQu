@@ -53,7 +53,7 @@ public class AgentxModelWiring {
                 // 模型自己在推理中调用 plan_enter 决定。问渠不做「按消息意图预判」，
                 // 计划怎么执行全交框架的 plan_enter/write/exit + 只读拦截。
                 // 历史计划卡的多版本落库仍由 AgentxTurnRecording.planVersions 负责，与意图判定无关。
-                .enablePlanMode(!cmd.branchTurn())
+                .enablePlanMode(!cmd.branchTurn() && !AgentxTextUtil.memberTurn(cmd))
                 // 目标模式（Goal Mode）：不借框架的任务上下文投影（Scope/要求/验证）——
                 // 目标由问渠自己带进模型输入（交互轮拼目标上下文，续跑轮用 GoalPromptBuilder 的续跑提示词），
                 // task_requirement_propose 也不注册（模型没有地方、也没有必要「提议验收标准」）。

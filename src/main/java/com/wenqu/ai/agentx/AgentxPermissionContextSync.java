@@ -33,7 +33,7 @@ public class AgentxPermissionContextSync {
         var agent = sessions.agentOf(uid, sessionId);
         if (agent == null){ return; }
         PermissionContextState expected = AgentxPermissions.contextOf(policy, cmd.getGuestMcpServers(),
-                agent.getToolkit());
+                agent.getToolkit(), AgentxTextUtil.canInteract(cmd));
         try {
             var state = agent.getDelegate().getAgentState(uid, sessionId);
             if (state == null || expected.equals(state.getPermissionContext())){ return; }

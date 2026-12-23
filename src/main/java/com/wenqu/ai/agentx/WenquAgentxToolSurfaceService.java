@@ -54,7 +54,7 @@ class WenquAgentxToolSurfaceService {
         var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
                 policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                 cmd.branchTurn(), cmd.getWfDepth(), (code, message) -> {
-                }, policy, cmd.getGuestMcpServers(), true));
+                }, policy, cmd.getGuestMcpServers(), AgentxTextUtil.canInteract(cmd)));
         Set<String> out = new LinkedHashSet<>();
         for (var family : AgentxToolSurface.GROUPED_FAMILIES) {
             for (var d : toolRegistry.ofFamily(family)) {

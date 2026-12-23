@@ -157,7 +157,7 @@ final class AgentxToolSurface {
         var registeredNames = spec.registeredNames();
         var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
                 agent, cmd.getUserId(), cmd.isGuestMode(), cmd.branchTurn(), cmd.getWfDepth(),
-                (code, message) -> {}, policy, cmd.getGuestMcpServers(), true));
+                (code, message) -> {}, policy, cmd.getGuestMcpServers(), AgentxTextUtil.canInteract(cmd)));
         Set<String> allow = new LinkedHashSet<>();
         if (registeredNames != null) {
             for (String name : registeredNames) {

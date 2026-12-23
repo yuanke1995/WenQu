@@ -96,8 +96,22 @@ public final class AgentxTextUtil {
     /** 计划正文取不到时给用户的那句话（同时也是 announcePending 里「该记一条日志」的判据）。 */
     public static final String NO_PLAN_BODY = "（这一轮没有取到计划内容，可以直接重试，或把要求写得更具体一些）";
 
-    /** 本轮的「有可见交互」判定：空来源/用户/团队成员为真，定时任务/工作流/评测/API Key 为 headless。 */
+    /** 是否为团队成员轮（与根会话 lead 轮区分：成员轮没有直接面向用户的交互面）。 */
+    public static boolean memberTurn(com.wenqu.ai.agent.chat.ChatCommand cmd) {
+        return cmd != null && cmd.getMemberSessionId() != null && !cmd.getMemberSessionId().isBlank();
+    }
+
+    /** 本轮是否有可直接应答的用户交互通道（guest/API Key/团队成员轮都没有）。 */
+    public static boolean canInteract(com.wenqu.ai.agent.chat.ChatCommand cmd) {
+        return cmd != null && !cmd.isGuestMode() && !cmd.isApiKey() && interactiveTurn(cmd);
+    }
+
+    /**
+     * 本轮的「有可见交互」判定：空来源/用户/根团队轮为真；定时任务/工作流/评测/API Key/团队成员轮为 headless。
+     * 团队成员只能通过任务结果/消息把需要人判断的事交给 lead，不直接向用户提问或弹审批/计划卡（对齐 ZCode）。
+     */
     public static boolean interactiveTurn(com.wenqu.ai.agent.chat.ChatCommand cmd) {
+        if (memberTurn(cmd)){ return false; }
         String src = cmd == null ? null : cmd.getSource();
         return src == null || src.isBlank()
                 || TurnSource.USER.equalsIgnoreCase(src)

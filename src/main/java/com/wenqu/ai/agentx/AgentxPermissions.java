@@ -89,6 +89,16 @@ public final class AgentxPermissions {
      */
     public static PermissionContextState contextOf(ExecutionPolicy policy, java.util.Set<String> guestMcpAllow,
                                                    io.agentscope.core.tool.Toolkit toolkit) {
+        return contextOf(policy, guestMcpAllow, toolkit, true);
+    }
+
+    /**
+     * 同上，并区分本轮是否存在可应答的人：团队成员/后台轮没有审批通道，ask 档下不能给 passthrough
+     * 工具补 ASK 规则（否则 claimTask 等团队内部动作会逐次弹卡并挂死），改按免确认口径补 ALLOW，
+     * 需要确认的外部工具由各自的 checkPermissions 在 approvalCanAsk=false 时拒绝/不挂。
+     */
+    public static PermissionContextState contextOf(ExecutionPolicy policy, java.util.Set<String> guestMcpAllow,
+                                                   io.agentscope.core.tool.Toolkit toolkit, boolean canAskHuman) {
         PermissionMode mode = modeOf(policy, guestMcpAllow);
         PermissionContextState.Builder builder = PermissionContextState.builder().mode(mode);
         if (policy != null && policy.deny() != null) {
@@ -100,11 +110,11 @@ public final class AgentxPermissions {
         if (toolkit != null) {
             // 探测上下文只有「即将下发的 mode」：各工具 checkPermissions 读的正是 mode，规则此时还没生成
             PermissionContextState probe = PermissionContextState.builder().mode(mode).build();
-            boolean allowAll = noConfirmation(policy);
+            boolean allowAll = noConfirmation(policy) || !canAskHuman;
             // ask 档显式补 ASK 规则：没有规则时上下文 isTrivial，框架会跳过 PermissionEngine 直调
             // 工具的 checkPermissions，passthrough 被当「无意见」放行、不弹卡。补了 ASK 规则让上下文非
             // trivial，框架才走完整判定链、按 askRules 弹卡。只读档（EXPLORE）不加——它自己按只读位裁。
-            boolean askAll = !allowAll && mode == PermissionMode.DEFAULT;
+            boolean askAll = canAskHuman && !allowAll && mode == PermissionMode.DEFAULT;
             if (allowAll || askAll) {
                 for (String name : toolkit.getToolNames()) {
                     io.agentscope.core.tool.AgentTool tool = toolkit.getTool(name);

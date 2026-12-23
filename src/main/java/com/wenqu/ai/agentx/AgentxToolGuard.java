@@ -30,7 +30,7 @@ public class AgentxToolGuard {
         Toolkit toolkit = agent.getToolkit();
         if (toolkit == null){ return; }
         // 游客分享/API Key 轮没有审批卡通道：污点触发时直接拒，别挂一张没人答的卡等超时
-        boolean canAsk = !cmd.isGuestMode() && !cmd.isApiKey() && AgentxTextUtil.interactiveTurn(cmd);
+        boolean canAsk = AgentxTextUtil.canInteract(cmd);
         // 根会话级放行：用户在父轮点过「本会话都允许」的工具，这一支的污点确认不再问
         String grantScope = tools.toolGrantScope(cmd);
         WrapCtx ctx = new WrapCtx(toolkit, slot, roots, canAsk, grantScope);
