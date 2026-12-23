@@ -427,6 +427,8 @@ import { listApiKeys, createApiKey, setApiKeyDisabled, setApiKeyMcp, deleteApiKe
 import { authUser } from '../utils/auth'
 import { writeClipboard } from '../utils/clipboard'
 import { publicUrl } from '../utils/publicUrl'
+import { FUNNEL_DAYS, fmtPct, buildFunnelBars, KEY_COLS as keyCols, AUDIT_COLS as auditCols,
+         SCOPE_LABELS, KEY_TEMPLATES, scopeNamesOf, fmtTs, fmtTokens, fmtDate, expirePayload } from './apikeys/keyFormat.js'
 
 const keys = ref([])
 const keysLoading = ref(false)
@@ -436,14 +438,12 @@ const keysLoading = ref(false)
 // 免得同一个比率在两端各算一遍、迟早对不上。
 const funnel = ref(null)
 const funnelOpen = ref(false)
-const FUNNEL_DAYS = 30
 const loadInsights = async () => {
   try {
     const r = await getApiKeyInsights(FUNNEL_DAYS)
     if (r.success && r.data) funnel.value = r.data
   } catch (e) { /* 看板是增强信息：拉取失败不挡 Key 列表，也不弹错 */ }
 }
-const fmtPct = v => (v === null || v === undefined ? '—' : (v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0) + '%')
 /** 该 Key 窗口内的失败次数（0 不显示）：逐把 Key 看比看整体成功率更能定位问题 */
 const keyFailed = id => {
   const row = funnel.value?.perKey?.[id]
@@ -453,26 +453,7 @@ const keyFailed = id => {
  * 趋势柱：一天一根，成功在下、失败在上（堆叠顺序与视觉一致）。
  * 高度按窗口内单日最大值归一，不写死固定高度——月初只有 1 次调用时也能看出「那天开始接上了」。
  */
-const funnelBars = computed(() => {
-  const daily = funnel.value?.daily || []
-  if (!daily.length) return []
-  const max = Math.max(...daily.map(d => d.calls), 1)
-  const H = 26
-  return daily.map(d => {
-    const total = Math.max(d.calls, 0)
-    if (!total) {
-      // 没调用的日子只留一道 1px 基线：既让时间轴完整，又不至于把「空窗」画成有数据
-      return { date: d.date, empty: true, okH: 0, badH: 0, title: `${d.date}：无调用` }
-    }
-    return {
-      date: d.date,
-      empty: false,
-      okH: Math.max(2, Math.round((d.ok / max) * H)),
-      badH: d.failed > 0 ? Math.max(2, Math.round((d.failed / max) * H)) : 0,
-      title: `${d.date}：${d.calls} 次（成功 ${d.ok}，失败 ${d.failed}）`
-    }
-  })
-})
+const funnelBars = computed(() => buildFunnelBars(funnel.value?.daily || []))
 // 列宽只能走 :columns + table-layout="fixed"：写成 <a-table-column width="..."> 不进 colgroup，
 // 浏览器按内容排宽——点「眼睛」回显 48 字明文时 Key 列被撑到 500px，其余列挤成竖排两行字，行高翻三倍。
 // scroll.x 必须 ≥ 固定列宽总和（850）+ 名称列保底（96）：定宽列之和超过 scroll.x 时，
@@ -480,28 +461,6 @@ const funnelBars = computed(() => {
 // 列宽按内容实测收紧（Key 密文态约 200px）：留太宽会在 Key 列里空出一大片，
 // 总宽超过卡片宽度还会平白多出横向滚动条。
 // 「代表账号」列不展示：服务端把 actAsUid 恒写成签发人，列表又只返回本人建的 Key，每行都是同一个 uid。
-const keyCols = [
-  { title: '名称', key: 'name', ellipsis: true },
-  { title: 'Key', key: 'prefix', width: 230 },
-  { title: '启用', key: 'status', width: 50 },
-  { title: '范围', key: 'scopes', width: 64 },
-  { title: 'MCP 入口', key: 'mcp', width: 76 },
-  { title: '最近使用', key: 'lastUsed', width: 128 },
-  { title: '近30天用量', key: 'usage30d', width: 110 },
-  { title: '创建时间', key: 'created', width: 86 },
-  { title: '有效期', key: 'expire', width: 86 },
-  { title: '操作', key: 'act', width: 124 }
-]
-const auditCols = [
-  { title: '时间', key: 'time', width: 118 },
-  { title: '渠道', key: 'channel', width: 100 },
-  { title: '工具', key: 'tool', width: 170, ellipsis: true },
-  { title: '凭据', key: 'cred', width: 150, ellipsis: true },
-  { title: '归属', key: 'owner', width: 110, ellipsis: true },
-  { title: '调用者 IP', key: 'ip', width: 110, ellipsis: true },
-  { title: '耗时', key: 'dur', width: 70 },
-  { title: '结果', key: 'ok', width: 80 }
-]
 const keyKeyword = ref('')
 const keyTogglingId = ref('')
 const keyMcpTogglingId = ref('')
@@ -514,22 +473,6 @@ const copiedKey = ref(false)
 // 名册由后端下发（GET /api-key/scopes）：合法值与默认集以后端为唯一真源，前端不硬编码名单。
 // scope 只约束 API Key 通道（登录态不受约束）；默认集=除「知识库写入」外全部，写库需显式勾选。
 const scopeCatalog = ref({ all: [], default: [] })
-const SCOPE_LABELS = {
-  chat: '问答', embedding: '向量化', 'kb.read': '知识库只读',
-  'kb.write': '知识库写入', 'workflow.run': '工作流触发',
-  'runs.read': '运行读取', 'runs.write': '运行控制'
-}
-/**
- * 签发向导的用途模板（B4）：四个入口自动预选 scope，省掉「五个勾选项分别是什么意思」。
- * 「全量」刻意等于后端默认集（不含 kb.write）：写库是唯一会改动资料的能力，仍需显式勾选。
- * 名单以后端 GET /api-key/scopes 为真源，这里只描述组合，不硬编码合法值。
- */
-const KEY_TEMPLATES = [
-  { key: 'chat', label: '问答', name: '问答对接', scopes: ['chat'], hint: '只发问：chat。适合业务系统里内嵌一个提问入口。' },
-  { key: 'retrieval', label: '检索', name: '知识检索对接', scopes: ['kb.read'], hint: '只读检索：kb.read。适合把问渠当检索引擎做自己的 RAG。' },
-  { key: 'workflow', label: '工作流', name: '工作流对接', scopes: ['workflow.run'], hint: '触发已发布工作流：workflow.run。适合把固定流程当 RPC 调。' },
-  { key: 'all', label: '全量', name: '系统对接', scopes: null, hint: '平台默认集（除知识库写入外全部）；写库需另行勾选 kb.write。' }
-]
 const createTemplate = ref('')
 const currentTemplateHint = computed(() =>
   (KEY_TEMPLATES.find(t => t.key === createTemplate.value)?.hint)
@@ -542,7 +485,7 @@ const applyKeyTemplate = t => {
     createForm.value.name = t.name
   }
 }
-const scopeNames = list => (list || scopeCatalog.value.default || []).map(s => SCOPE_LABELS[s] || s)
+const scopeNames = list => scopeNamesOf(list, scopeCatalog.value.default)
 const isDefaultScopes = list => {
   const d = scopeCatalog.value.default
   if (!d.length) return true
@@ -620,12 +563,6 @@ const filteredKeys = computed(() => {
 const lastUsedKey = computed(() => keys.value
     .filter(k => k.lastUsedAt)
     .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)))[0] || null)
-const fmtTs = s => (s ? String(s).replace('T', ' ').slice(0, 16) : '—')
-const fmtTokens = n => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M'
-  : n >= 1000 ? (n / 1000).toFixed(1) + 'K' : String(n))
-
-const fmtDate = s => (s ? String(s).slice(0, 10) : '长期')
-
 const loadKeys = async () => {
   keysLoading.value = true
   try {
@@ -636,20 +573,6 @@ const loadKeys = async () => {
 }
 /** 工具栏刷新：列表与漏斗一起拉（一个是凭据清单，一个是凭据的使用情况，只刷一半会显示矛盾的数据） */
 const refreshAll = () => { loadKeys(); loadInsights() }
-/** 有效期选择 → 提交给后端的 expireAt（yyyy-MM-dd；空串=长期）。创建与编辑两个弹窗共用 */
-const expirePayload = form => {
-  const m = form.expireMode
-  if (m === 'never') return ''
-  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  if (m === 'custom') {
-    const d = form.expireDate
-    if (!d) return ''
-    return d.format ? d.format('YYYY-MM-DD') : ymd(new Date(d))
-  }
-  const d = new Date()
-  d.setDate(d.getDate() + Number(m))
-  return ymd(d)
-}
 /** 示例随第一个 Key 的前缀变化，让用户一眼看到"在哪儿带" */
 const curlSample = computed(() => {
   const k = keys.value[0]?.keyPrefix || 'sk-你的Key'

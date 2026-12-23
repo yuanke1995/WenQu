@@ -255,6 +255,7 @@ import FlowEditor from './FlowEditor.vue'
 import WorkflowRunHistory from './WorkflowRunHistory.vue'
 import { parseJsonFile } from '../utils/json'
 import { useBatchSelect, reportBatchResult } from '../utils/useBatchSelect'
+import { useWorkflowBatch } from './workflow/useWorkflowBatch.js'
 import { fmtClock } from '../utils/format'
 import {
   listWorkflows, deleteWorkflow, publishWorkflow, unpublishWorkflow,
@@ -292,87 +293,15 @@ const draftCount = computed(() => totalCount.value - publishedCount.value)
 /** 是否可管理（编辑/发布/删除）；个人资产恒为真，字段保留与后端回填对齐 */
 const canManage = r => r.myPermission === 'MANAGE'
 
-// ---- 批量操作：卡片勾选 + 全选 + 批量发布/下线/导出/删除 ----
-const batchBusy = ref(false)
-/** 工作流页的可勾选集合恒为「我的」列表（个人资产，无需再过滤） */
-const selectableItems = computed(() => mine.value)
+// ---- 批量操作：勾选 + 全选 + 批量发布/下线/导出/删除（见 useWorkflowBatch.js） ----
 const {
-  batchMode, selected, allChecked, someChecked, toggleSelect, toggleBatchMode, toggleAll
-} = useBatchSelect(selectableItems)
-
-/** 批量结果汇报：全成功走 message；有失败条目逐条弹 Modal 列出原因（不静默吞） */
-const reportBatch = (r, verb) => reportBatchResult(r, verb, '个工作流', { message, Modal })
-
-const doBatchDelete = () => {
-  Modal.confirm({
-    title: `删除选中的 ${selected.value.length} 个工作流？`,
-    content: '工作流定义会被删除；已产生的运行记录会保留（回放与审计价值独立于定义存在）。',
-    okText: '删除', okType: 'danger', cancelText: '取消',
-    onOk: async () => {
-      batchBusy.value = true
-      try {
-        const r = await batchDeleteWorkflows([...selected.value])
-        reportBatch(r, '删除')
-        await load()
-      } catch (e) {
-        message.error('批量删除失败：' + (e.message || ''))
-      } finally {
-        batchBusy.value = false
-      }
-    }
-  })
-}
-
-const doBatchPublish = async () => {
-  batchBusy.value = true
-  try {
-    const r = await batchPublishWorkflows([...selected.value], '')
-    reportBatch(r, '发布')
-    await load()
-  } catch (e) {
-    message.error('批量发布失败：' + (e.message || ''))
-  } finally {
-    batchBusy.value = false
-  }
-}
-
-const doBatchUnpublish = async () => {
-  batchBusy.value = true
-  try {
-    const r = await batchUnpublishWorkflows([...selected.value])
-    reportBatch(r, '下线')
-    await load()
-  } catch (e) {
-    message.error('批量下线失败：' + (e.message || ''))
-  } finally {
-    batchBusy.value = false
-  }
-}
-
-/** 批量导出：逐条走导出端点（{name,description,dsl} 单一事实源），合并为一个 {items:[...]} 文件下载（导入端识别 items 循环创建） */
-const doBatchExport = async () => {
-  batchBusy.value = true
-  try {
-    const items = []
-    for (const id of selected.value) {
-      const r = await exportWorkflow(id)
-      const wf = (r && r.data) || {}
-      if (!wf.dsl) { message.error(`「${wf.name || id}」没有工作流定义可导出，已中止`); return }
-      items.push({ name: wf.name, description: wf.description, dsl: JSON.parse(wf.dsl) })
-    }
-    const payload = {
-      exportedFrom: 'wenqu-workflow',
-      exportedAt: new Date().toISOString(),
-      items
-    }
-    downloadBlob(JSON.stringify(payload, null, 2), `workflows-${items.length}.workflow.json`, 'application/json')
-    message.success(`已导出 ${items.length} 个工作流`)
-  } catch (e) {
-    message.error('批量导出失败：' + (e.message || ''))
-  } finally {
-    batchBusy.value = false
-  }
-}
+  batchBusy, selectableItems, batchMode, selected, allChecked, someChecked,
+  toggleSelect, toggleBatchMode, toggleAll,
+  doBatchDelete, doBatchPublish, doBatchUnpublish, doBatchExport,
+} = useWorkflowBatch({
+  mine, load: () => load(), message, Modal, downloadBlob, useBatchSelect, reportBatchResult,
+  batchDeleteWorkflows, batchPublishWorkflows, batchUnpublishWorkflows, exportWorkflow,
+})
 
 const load = async () => {
   loading.value = true

@@ -199,6 +199,7 @@ import { useChatEngine } from '../chat/useChatEngine'
 import { useChatSearch } from '../chat/useChatSearch'
 import { useMobileGoalPlan } from './mobilechat/useMobileGoalPlan'
 import { useMobileLightbox } from './mobilechat/useMobileLightbox'
+import { useMobileOverlays } from './mobilechat/useMobileOverlays.js'
 import MobileComposer from './mobilechat/MobileComposer.vue'
 import MobileOverlays from './mobilechat/MobileOverlays.vue'
 import MobileTeamBar from './MobileTeamBar.vue'
@@ -314,6 +315,12 @@ const notifUnread = notif.unreadCount
 
 // ==================== 引擎（与 PC 同一份） ====================
 // 刻意不传 focusInput：移动端挂载即弹软键盘是反模式（PC 传它是为了键盘用户开箱可打）。
+// 审批定位浮层在下方初始化，这里用函数转发避免 setup 期间 TDZ；引擎在交互时才回调。
+let overlaysApi = null
+function revealApprovalCard (id) {
+  return overlaysApi?.revealApprovalCard?.(id)
+}
+
 const engine = useChatEngine({
   chatPath: '/m/chat',
   scrollFollow: scroll,
@@ -621,32 +628,7 @@ const onGoPage = path => { closeSheets(); router.push(path).catch(() => {}) }
 // 目标下标记在 roundIdx 上、sheet 只读它——不读 activeIdx：sheet 关掉后用户上翻，选中态变化不该影响已关闭的 sheet
 const openRound = i => { activeIdx.value = i; roundIdx.value = i; roundOpen.value = true }
 
-// ==================== 过程回放（事件账本） ====================
-// 顶栏入口=这个会话最近几轮跑了什么；单轮 sheet 的入口=只看那一轮（带消息的 turnId）。
-// 从单轮过来先收掉操作 sheet：两层面板叠着没有意义，用户此刻要看的是过程不是操作项
-const eventsOpen = ref(false)
-const eventsTurnId = ref('')
-// 对照视图的那一半：从单轮 sheet 进来时带上了那条回答与它的问题
-const eventsMsg = ref(null)
-const eventsQuestion = ref('')
-const openEvents = (turnId, msg, question) => {
-  eventsTurnId.value = typeof turnId === 'string' ? turnId : ''
-  eventsMsg.value = eventsTurnId.value ? (msg || null) : null
-  eventsQuestion.value = eventsTurnId.value ? (question || '') : ''
-  eventsOpen.value = true
-}
-const openRoundEvents = turnId => {
-  roundOpen.value = false
-  const mi = roundIdx.value
-  const ai = messages.value[mi]
-  let q = ''
-  for (let i = mi - 1; i >= 0; i--) {
-    const r = messages.value[i]?.role
-    if (r === 'user') { q = messages.value[i].content || ''; break }
-    if (r === 'assistant' || r === 'ai') break
-  }
-  openEvents(turnId, ai, q)
-}
+// ==================== 过程回放（事件账本）：状态与开关在 useMobileOverlays ====================
 
 // ==================== 会话内查找 ====================
 // 与 PC 的 Ctrl/⌘+F 是同一份实现（src/chat/useChatSearch.js）：行契约统一为 [data-row-index]
@@ -688,142 +670,21 @@ watch(currentSessionId, () => {
   searchPos.value = 0   // 换会话后查找从头开始，避免停在上一个会话的偏移上
 })
 
-// 来源详情（移动端用 sheet 展示，替代 PC 的弹窗）
-const src = reactive({ visible: false, title: '', snippet: '', content: '', images: [], url: '', loading: false })
-// 「状态与来源」里点「等你作答 / 等你批准」那一行：先关掉这层 sheet（底下就是裁决区），
-// 审批卡长在气泡里的那一种再滚到那张卡。落点找不到就不动，不假装跳转。
-function focusHitlM (kind) {
-  refOpen.value = false
-  if (kind !== 'approval') return
-  nextTick(() => {
-    const el = box.value && box.value.querySelector('.approval')
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  })
-}
-
-// 通知深链落到审批卡：引擎挂好卡后回调这里，滚到那一张并闪一圈（不新增常驻 UI）
-function revealApprovalCard (id) {
-  nextTick(() => {
-    const key = String(id || '')
-    const safe = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(key) : key
-    const el = box.value && box.value.querySelector('.approval[data-approval-id="' + safe + '"]')
-    if (!el) return
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    el.classList.remove('flash')
-    void el.offsetWidth
-    el.classList.add('flash')
-    setTimeout(() => el.classList.remove('flash'), 1800)
-  })
-}
-
-/** 外部来源（联网 / MCP）：只展示摘要与原网页，不去拉知识块原文 */
-function fillExternalSource(s) {
-  src.title = (s.siteName || (s.origin === 'MCP' ? 'MCP 来源' : '联网来源')) + (s.title ? ' §' + s.title : '')
-  src.snippet = s.snippet || '（该来源未提供摘要）'
-  src.url = s.url || ''
-}
-
-/** 站内知识块来源：先给标题与片段，再拉原文（失败就停在片段上） */
-async function fillKnowledgeSource(s) {
-  src.title = (s.fileName || (s.docId ? '来源文档不可用' : '手动补充的知识')) + (s.title ? ' §' + s.title : '')
-  src.snippet = s.snippet || '（无原文片段）'
-  src.images = Array.isArray(s.images) ? s.images : []
-  src.loading = true
-  try {
-    const r = await getKnowledgeDetail(s.knowledgeId)
-    if (r.success && r.data) {
-      src.content = r.data.content || ''
-      if (Array.isArray(r.data.images)) src.images = r.data.images
-      if (r.data.title) src.title = (s.fileName || '来源') + ' §' + r.data.title
-    }
-  } catch (e) { /* 接口失败回退 snippet */ } finally { src.loading = false }
-}
-
-const openSourceDetail = async s => {
-  if (!s) return
-  src.visible = true
-  src.url = ''
-  src.images = []
-  src.content = ''
-  src.loading = false
-  if (s.origin === 'WEB' || s.origin === 'MCP') { fillExternalSource(s); return }
-  await fillKnowledgeSource(s)
-}
-
-// 反馈：移动端用 sheet（可选补充说明）
-const fb = reactive({ open: false, rating: 1, text: '', busy: false, msg: null })
-const submitFeedback = (m, rating) => {
-  if (m.fb != null) { message.warning('同一回答只能评价一次'); return }
-  fb.msg = m; fb.rating = rating; fb.text = ''; fb.open = true
-}
-const doFeedback = async () => {
-  const m = fb.msg
-  if (!m || !m.messageId) { message.warning('该回答不可反馈'); return }
-  fb.busy = true
-  try {
-    const r = await apiSubmitFeedback(m.messageId, fb.rating, fb.text.trim())
-    if (r.success) { m.fb = fb.rating; message.success('感谢反馈'); fb.open = false }
-    else message.error(r.msg || '提交失败')
-  } catch (e) { message.error(e.message || '提交失败') } finally { fb.busy = false }
-}
-
-// 编辑重发（全屏编辑，正文可改；随行的技能/@/历史/深度思考沿用原轮）
-const edit = reactive({ open: false, idx: null, mid: '', text: '' })
-const startEdit = mi => {
-  const m = messages.value[mi]
-  if (!m || m.role !== 'user') return
-  if (loading.value) { message.warning('当前正在回答，请先停止或稍候'); return }
-  if (!m.messageId) { message.warning('该消息尚未落库，暂不能编辑重发'); return }
-  edit.idx = mi; edit.mid = m.messageId; edit.text = m.content || ''; edit.open = true
-}
-const closeEdit = () => { edit.open = false; edit.idx = null; edit.mid = ''; edit.text = '' }
-// 编辑态按下标定位，而切会话/新建/切分支/删当前会话都会整体替换消息列表。不绑回原消息
-// 就会让全屏编辑开在另一个会话的第 N 条上，确认时把新分支建在错的会话里
-watch(messages, () => {
-  if (edit.idx == null) return
-  if ((messages.value[edit.idx] || {}).messageId !== edit.mid) closeEdit()
+// 来源详情 / 反馈 / 编辑重发浮层逻辑已抽到 mobilechat/useMobileOverlays.js
+const overlays = useMobileOverlays({
+  box, refOpen, messages, loading, streamAnswer, message,
+  getKnowledgeDetail, apiSubmitFeedback, addSheet, removeSheet, roundOpen, roundIdx,
 })
+overlaysApi = overlays
+const {
+  src, focusHitlM, openSourceDetail, closeSource,
+  eventsOpen, eventsTurnId, eventsMsg, eventsQuestion, openEvents, openRoundEvents,
+  fb, submitFeedback, doFeedback, closeFeedback,
+  edit, startEdit, closeEdit, confirmEdit,
+} = overlays
 
-// ==================== 两个全屏覆盖层接进 sheet 栈 ====================
-// 图片查看与全屏编辑不是 BottomSheet（整屏、无抓手，形状不同），但同样得吃系统返回键，
-// 所以按同一套 API 各登记一层。baseZ 与它们各自的 CSS 对齐（1300 / 1250），
-// 保证「后开的在上面」与「后开的先关」是同一个顺序——事件 sheet 里点图就是这种叠法。
-// 图片查看层接进 sheet 栈（返回键先复位缩放再关闭）
+// 图片查看层接进 sheet 栈（返回键先复位缩放再关闭）；编辑全屏层由 useMobileOverlays 自管
 lbStack.bindSheetStack(addSheet, removeSheet)
-let editToken = 0
-watch(() => edit.open, v => {
-  if (v && !editToken) editToken = addSheet(closeEdit, 1250)
-  else if (!v && editToken) { removeSheet(editToken); editToken = 0 }
-})
-const confirmEdit = () => {
-  const mi = edit.idx
-  const old = mi != null ? messages.value[mi] : null
-  const txt = edit.text.trim()
-  if (!old || old.role !== 'user') { closeEdit(); return }
-  if (!txt) { message.warning('内容不能为空'); return }
-  if (txt === old.content) { closeEdit(); return }   // 无改动：不产生新分支
-  if (loading.value) { message.warning('当前正在回答，请先停止或稍候'); return }
-  const editMessageId = old.messageId
-  if (!editMessageId) { message.warning('该消息尚未落库，暂不能编辑重发'); return }
-  closeEdit()
-  const skills = Array.isArray(old.skills) ? old.skills : []
-  const historyRefs = Array.isArray(old.historyRefs) ? old.historyRefs : []
-  const deep = !!old.deepThink
-  const atts = Array.isArray(old.attachData) ? old.attachData : []
-  const attsMeta = Array.isArray(old.attachments) ? old.attachments : []
-  const mentionsNew = Array.isArray(old.mentions) ? old.mentions : []
-  const imgsAll = old.images || []
-  const imgs = imgsAll.filter(u => String(u).startsWith('data:'))
-  messages.value = messages.value.slice(0, mi)
-  const verN = (old.variantCount || 1) + 1
-  const nu = reactive({
-    role: 'user', content: txt, images: imgsAll, attachments: attsMeta, attachData: atts,
-    skills, mentions: mentionsNew, historyRefs, deepThink: deep,
-    time: Date.now(), messageId: null, variantCount: verN, variantIndex: verN
-  })
-  messages.value.push(nu)
-  streamAnswer(txt, imgs, null, false, 1, deep, atts, skills, mentionsNew, null, historyRefs, editMessageId, nu)
-}
 
 // 流式结束后补画 mermaid（v-html 之后；流式期间围栏是半截代码，画必然失败）
 watch([messages, loading], async () => {
@@ -853,7 +714,6 @@ onUnmounted(() => {
   if (mAskTimer) { clearInterval(mAskTimer); mAskTimer = null }
   // 全屏层随页面走：栈里不能留死条目，否则下一次返回会去关一个已经不存在的界面
   unbindLightbox()
-  if (editToken) { removeSheet(editToken); editToken = 0 }
 })
 
 // ==================== 子视图的开关收口 ====================
@@ -867,12 +727,10 @@ const closeSheet = key => {
   else if (key === 'round') roundOpen.value = false
   else if (key === 'events') eventsOpen.value = false
 }
-const closeSource = () => { src.visible = false }
 const closeCompactSummary = () => { compactSummaryOpen.value = false }
 const toggleCsumInstr = () => { csumInstrOpen.value = !csumInstrOpen.value }
 const closeCsumInstr = () => { csumInstrOpen.value = false }
 const closePasteView = () => { pasteView.open = false }
-const closeFeedback = () => { fb.open = false }
 const closeGoalEdit = () => { goalEditing.value = false }
 const closeGoalActions = () => { goalActionsOpen.value = false }
 const askGoalCancel = () => { goalCancelAsk.value = true }

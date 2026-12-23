@@ -1,5 +1,5 @@
 // @ts-check
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { EVENTS } from '../utils/events.js'
 import { useRoute, useRouter } from 'vue-router'
 import { isAdminSync, isLoggedIn } from '../utils/auth'
@@ -76,6 +76,7 @@ import { planCardFromRecord, linkPlanLineage } from './planCards.js'
 import { usePendingCards } from './usePendingCards.js'
 import { useApprovalClock } from './useApprovalClock.js'
 import { useSessionTodos } from './useSessionTodos.js'
+import { makeTurnMessage, msgByTurnOf } from './turnMessage.js'
 import { useGoalState } from './useGoalState.js'
 import { useHistoryRefs } from './useHistoryRefs.js'
 import { usePendingPlan } from './usePendingPlan.js'
@@ -446,24 +447,7 @@ const {
  */
 // 提问卡构建/排队/撤卡在 ./askReducer.js（reducer 层）。
 // 早产卡收场在 ./streamReducer.js（reducer 层）。
-/**
- * 恢复出来的卡片挂到哪条气泡——按记录带的 turnId 认（一问一答共用一个 id，与 c_ai_message 同源）。
- * 挂「这台设备手上的那一轮」会让更早一轮的待决卡挂到最新的气泡上：
- * 用户答的是上一轮的题，屏幕上指的却是这一轮，裁决送得回去但看着是错的。
- *   - 这台设备有在跑的流，且它要么没有轮身份（本轮助手消息还没落库，实时气泡拿不到 turnId），
- *     要么正是这一轮 → 挂它；轮身份未知时不另造气泡，宁可照旧挂；
- *   - 明确不是这一轮 → 去找那一轮已落库的气泡；找不到返回 null，调用方补占位泡并盖上 turnId，
- *     下次恢复仍回到同一颗（不叠第二颗）。
- */
-const msgByTurn = turnId => {
-  if (!turnId) return null
-  const list = messages.value || []
-  for (let i = list.length - 1; i >= 0; i--) {
-    const m = list[i]
-    if (m && (m.role === 'ai' || m.role === 'assistant') && m.turnId === turnId) return m
-  }
-  return null
-}
+const msgByTurn = turnId => msgByTurnOf(messages.value, turnId)
 const cardTargetFor = (st, turnId) => {
   if (st && st.msg && (!turnId || !st.msg.turnId || st.msg.turnId === turnId)) return st.msg
   return msgByTurn(turnId)
@@ -542,15 +526,7 @@ const streamAnswer = (question, imgs, replaceMsg, isFirstMessage, ...rest) => {
 }
 
 /** 开一轮：建气泡、登记通道、装配 deps 与两个回调工厂。返回本轮上下文。 */
-/** 建（或复用被替换的）本轮 AI 气泡：接流时沿用原起表点，避免数字跳回 0。 */
-function makeTurnMessage (replaceMsg, resume, agentId, turnAgentName) {
-  const fresh = { role: 'ai', content: '', images: [], sources: [], related: [], degradations: [], warnMsg: '', loading: true, retrying: false, thinking: '', thinkLoading: false, time: Date.now(), turnClockFromServer: false, turnMs: 0, humanWaitMs: 0, artifacts: [], toolCalls: [], skillHits: [], plan: null, planCard: null, timeline: [], errorCard: null, model: '', goalWaiting: false, agentId: agentId || '', agentName: turnAgentName }
-  const heldStartAt = resume && replaceMsg ? Number(replaceMsg.time) || 0 : 0
-  const msg = replaceMsg ? Object.assign(replaceMsg, fresh, { messageId: null, fb: null }) : reactive(fresh)
-  if (heldStartAt) msg.time = heldStartAt
-  return msg
-}
-
+// 本轮 AI 气泡构造已抽到 turnMessage.js
 function openTurn (t) {
   const { question, imgs, replaceMsg, isFirstMessage, deepThink, attachments, skills, mentions,
     prev, historyRefs, editMessageId, editUserMsg, planMode, resume, fromSteer, planBase, autoRetry } = t

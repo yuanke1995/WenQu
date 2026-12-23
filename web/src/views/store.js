@@ -10,15 +10,15 @@
 //   store 负责「按工作区取数 + 重新摊平」，视图只决定怎么渲染。
 import { ref, reactive, shallowReactive } from 'vue'
 import { message } from 'ant-design-vue'
-import { listSessions, listProjects, listScheduledJobs, getNewSessionProject, setNewSessionProject, listLiveSessionProcs } from '../api'
+import { listSessions, listProjects, listScheduledJobs, getNewSessionProject, setNewSessionProject } from '../api'
 import { announce, onAnnounce } from '../utils/tabSync'
 import { getToken } from '../utils/auth'
 import { resetTeamPanelCache } from '../chat/teamPanelCache'
 import { resetTeamStore } from '../chat/teamStore'
 import { clearPlanUi } from '../chat/planUiState'
-import { EVENTS } from '../utils/events.js'
 import { projectOnThisComputer } from '../utils/localExecutor'
 import { STORAGE_KEYS } from '../utils/storageKeys.js'
+import { createSessionRowOps } from './sessionRowOps.js'
 
 // 每个工作区首屏铺几条。4 条与基准稿（任务/工作区各 4 条后接「查看更多」）一致：
 // 再多一进来就是长列表，再少又看不出这个工作区最近在聊什么。
@@ -90,58 +90,7 @@ export const sessionStore = reactive({
 // 已是 reactive(fresh)，模板响应性不受影响。
 export const chatStreams = shallowReactive(new Map())
 
-// ==================== 后台进程标记（模块级单例，跨路由存活） ====================
-// sid → 这条会话还在跑的进程树数（本机执行器 + 沙盒两路汇总）。模型「起个服务自己看效果」
-// 留下的是不会自己退的进程，端口一直占着，光看会话列表并不知道它还背着进程，所以在会话行上给个标记。
-// 视觉直接复用会话行的「生成中」呼吸（同一套语言，不另开第二套），区别写在 hover 提示里。
-export const procSessions = shallowReactive(new Map())
-
-let procInFlight = false
-let procListenersBound = false
-
-/** 扫一遍两路来源（活着的沙盒 + 在线执行器），把「谁还背着进程」刷进 procSessions。
- *  前端聚焦/回前台/沙盒运行事件触发刷新，不再定时轮询。 */
-export async function refreshProcBadges() {
-  if (procInFlight) return
-  procInFlight = true
-  try {
-    const r = await listLiveSessionProcs()
-    const sessions = (r && r.data && r.data.sessions) || {}
-    if (r && r.data && r.data.partial) {
-      // 这轮没扫全：只写查到的。据此摘掉别的标记 = 把一个可能正占着端口的服务读成「已经没了」
-      for (const [sid, n] of Object.entries(sessions)) procSessions.set(sid, n)
-    } else {
-      for (const sid of [...procSessions.keys()]) if (!(sid in sessions)) procSessions.delete(sid)
-      for (const [sid, n] of Object.entries(sessions)) procSessions.set(sid, n)
-    }
-  } catch (e) {
-    // 拉不到就留着上一次的结果：这条是软提示，进对话后右栏那张「后台进程」卡才是权威；
-    // 每 60 秒为它弹一次红字只会变成噪音（没有本机会话、沙盒也没开启时这条口本来就是空的）
-  } finally {
-    procInFlight = false
-  }
-}
-
-const onProcVisibility = () => { if (!document.hidden) refreshProcBadges() }
-const onProcFocus = () => refreshProcBadges()
-const onProcSandboxRan = () => refreshProcBadges()
-
-export function startProcBadgePoll() {
-  if (procListenersBound) return
-  procListenersBound = true
-  document.addEventListener('visibilitychange', onProcVisibility)
-  window.addEventListener('focus', onProcFocus)
-  window.addEventListener(EVENTS.SANDBOX_RAN, onProcSandboxRan)
-  refreshProcBadges()
-}
-
-export function stopProcBadgePoll() {
-  if (!procListenersBound) return
-  procListenersBound = false
-  document.removeEventListener('visibilitychange', onProcVisibility)
-  window.removeEventListener('focus', onProcFocus)
-  window.removeEventListener(EVENTS.SANDBOX_RAN, onProcSandboxRan)
-}
+export { procSessions, refreshProcBadges, startProcBadgePoll, stopProcBadgePoll } from '../chat/procBadge.js'
 
 // ==================== 任务清单快照（模块级单例，跨路由存活） ====================
 // sid → { turnId, items:[{content,status}], updatedAt }：writeTodo 每次整表覆盖，后端只存最新一份。
@@ -485,138 +434,9 @@ export function toggleArchived () {
 // 所以删除/改名/置顶/移动/新会话这些「喊话里就带着答案」的走补丁；
 // 只有工作区结构变了、或收到认不出的喊话，才走 resyncSessions 的静默对齐。
 
-/** 本地补进去的行：乐观抬进列表的新会话、从工作区页点进来的旧会话、别的页签喊来的新行。
-    服务端那一窗里可能还没有它们（首条消息还没落库 / 本来就排在窗口之外），
-    静默对齐不许把它们抹掉——行一没，转圈状态和高亮跟着没。服务端认账后即从这份名单里划掉。 */
-const localRows = new Set()
-
-/** 某条会话此刻躺在哪个工作区的已加载行里（含已归档区：它展开时同样有行） */
-function locateRow (sid) {
-  for (const space of [...sessionStore.spaces, ...sessionStore.archived]) {
-    const idx = space.items.findIndex(s => s.id === sid)
-    if (idx >= 0) return { space, idx }
-  }
-  return null
-}
-
-/** 按归属找已加载出来的工作区；空归属 = 侧栏第一段「会话」 */
-function findSpace (projectId) {
-  const key = projectId || NO_SPACE_KEY
-  return [...sessionStore.spaces, ...sessionStore.archived]
-    .find(s => s.key === key || (projectId && s.id === projectId))
-}
-
-/**
- * 从某个工作区的两份视图里摘掉一行。首屏快照必须一起摘，
- * 否则「收起」会把刚删掉的会话原样放回来（收起走的是快照，不发请求）。
- */
-function detachRow (space, sid) {
-  const i = space.items.findIndex(s => s.id === sid)
-  if (i < 0) return false
-  if (i < (space.firstCount || 0)) space.firstCount = Math.max(0, (space.firstCount || 0) - 1)
-  space.items.splice(i, 1)
-  space.count = Math.max(0, (space.count || 0) - 1)
-  localRows.delete(sid)
-  return true
-}
-
-/** 把本地补的行抬回这一窗：按 rowOrder 归位，并把它算进段首计数（服务端那份计数还不认它） */
-function carryLocalRows (space, prevItems) {
-  const missing = prevItems.filter(s => localRows.has(s.id) && !space.items.some(x => x.id === s.id))
-  if (!missing.length) return
-  space.items = [...missing, ...space.items].sort(rowOrder)
-  space.firstCount = (space.firstCount || 0) + missing.length
-  space.count = (space.count || 0) + missing.length
-}
-
-const ROW_PATCH_KEYS = ['title', 'updateTime', 'isPinned', 'isFavorite', 'shared', 'messageCount']
-
-const buildRowPatch = p => {
-  const patch = {}
-  for (const k of ROW_PATCH_KEYS) {
-    if (p[k] !== undefined) patch[k] = p[k]
-  }
-  return patch
-}
-
-const isProjectChanged = (space, p) =>
-  p.projectId !== undefined && (space.id || '') !== (p.projectId || '')
-
-const moveRowToSpace = (hit, sid, projectId) => {
-  // 换了归属：从旧区摘掉、插进新区头部。新区还没加载出来（例如归档区折着）就只摘不插，
-  // 下次整表刷新会把它放回该在的地方——比凭空造一个计数不对的工作区诚实。
-  const row = hit.space.items[hit.idx]
-  detachRow(hit.space, sid)
-  const to = findSpace(projectId)
-  if (!to) return
-  row.projectId = to.id || ''
-  to.items.unshift(row)
-  to.firstCount = (to.firstCount || 0) + 1
-  to.count = (to.count || 0) + 1
-}
-
-const updateExistingRow = (hit, sid, p) => {
-  const patch = buildRowPatch(p)
-  Object.assign(hit.space.items[hit.idx], patch)
-  if (isProjectChanged(hit.space, p)) {
-    moveRowToSpace(hit, sid, p.projectId)
-  } else if (patch.updateTime !== undefined || patch.isPinned !== undefined) {
-    hit.space.items.sort(rowOrder)
-  }
-}
-
-const canInsertRemoteRow = p =>
-  p.title !== undefined && p.projectId !== undefined && !sessionStore.keyword
-
-const insertRemoteRow = (p, sid) => {
-  // 本地还没有这一行。只有「新会话抬进列表」那种喊话补得出来——标题和归属得到齐一样，
-  // 缺一样就不知道该插进哪个区、显示什么，宁可等静默对齐去服务端取权威的那一份。
-  if (!canInsertRemoteRow(p)) return
-  const space = findSpace(p.projectId)
-  if (!space) return
-  const row = {
-    id: sid,
-    title: p.title,
-    messageCount: p.messageCount ?? 1,
-    updateTime: p.updateTime || new Date().toISOString(),
-    isPinned: p.isPinned ?? 0,
-    isFavorite: p.isFavorite ?? 0,
-    shared: p.shared ?? 0,
-    projectId: space.id || ''
-  }
-  space.items.unshift(row)
-  space.firstCount = (space.firstCount || 0) + 1
-  space.count = (space.count || 0) + 1
-  localRows.add(sid)
-  rebuildFlat()
-}
-
-/**
- * 别的页签改了一行：只改它喊出来的那几个字段。
- * 「只改带了的那几个」是重点——重命名的喊话不带置顶标记，照单全收等于把别人的置顶抹了。
- */
-function applyRemoteRow (p) {
-  const sid = String(p.sid || '')
-  if (!sid) return
-  const hit = locateRow(sid)
-  if (hit) {
-    updateExistingRow(hit, sid, p)
-    rebuildFlat()
-    return
-  }
-  insertRemoteRow(p, sid)
-}
-
-/** 别的页签删了会话：按 id 摘行，段首计数与摊平视图一起结算，不留「行没了但 (N) 还是旧的」 */
-function applyRemoteDrop (ids) {
-  let changed = false
-  for (const sid of (ids || []).map(String).filter(Boolean)) {
-    for (const space of [...sessionStore.spaces, ...sessionStore.archived]) {
-      if (detachRow(space, sid)) { changed = true; break }
-    }
-  }
-  if (changed) rebuildFlat()
-}
+const {
+  localRows, locateRow, carryLocalRows, applyRemoteRow, applyRemoteDrop,
+} = createSessionRowOps({ sessionStore, rebuildFlat, rowOrder })
 
 const RESYNC_DEBOUNCE_MS = 1200
 // 页签被浏览器挂起（bfcache）期间喊话会整段丢，切回前台按这条判据自己补一次
