@@ -67,3 +67,9 @@ export const setPlanReplanned = (sid, cardId, at = Date.now()) => {
   c[slot(sid, 'replanned:' + cardId)] = { at: Number(at) || Date.now() }
   write()
 }
+
+/** 身份切换/会话复位时清空：这些展开态与版本记忆属于上一个账号，不能带给下一个账号 */
+export function clearPlanUi () {
+  cache = {}
+  try { localStorage.removeItem(KEY) } catch (e) { /* 存储不可用忽略 */ }
+}

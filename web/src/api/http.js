@@ -113,6 +113,57 @@ export async function request(path, { method = 'GET', body, timeout = 30000, sil
 }
 
 /**
+ * 二进制下载请求：与 {@link request} 共用鉴权、超时、401 失效与网络错误归一，
+ * 成功返回 Blob（下载类端点用，避免各调用点自己 fetch 丢掉这些语义）。
+ * @param {string} path
+ * @param {{ timeout?: number }} [options]
+ * @returns {Promise<Blob>}
+ */
+export async function requestBlob(path, { timeout = 30000 } = {}) {
+  ensureNetworkWatch()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  let gotResponse = false
+  const token = authToken()
+  try {
+    const res = await fetch(BASE + path, {
+      headers: authHeaders(null, token),
+      signal: controller.signal
+    })
+    gotResponse = true
+    markRequestOutcome(true)
+    if (!res.ok) {
+      let msg = ''
+      try { const data = await res.json(); msg = data && data.msg } catch (e) { /* 非 JSON */ }
+      if (res.status === 401) raiseUnauthorized(token)
+      clearUnreachable()
+      /** @type {HttpError} */
+      const err = new Error(msg || `下载失败(${res.status})`)
+      err.status = res.status
+      throw err
+    }
+    return await res.blob()
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      clearUnreachable()
+      throw new Error('请求超时，请稍后重试')
+    }
+    if (gotResponse) {
+      clearUnreachable()
+      throw e
+    }
+    markRequestOutcome(false)
+    /** @type {NetworkError} */
+    const friendly = new Error('网络请求没有成功，请检查网络后重试')
+    friendly.cause = e
+    friendly.netClass = true
+    throw friendly
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * 写成功后喊一句给同源其它页签的侧栏（通道见 utils/tabSync.js，收到后怎么补丁见 views/store.js）。
  * 集中挂在接口层而不是每个调用点：会话的写操作有侧栏、聊天页、H5 sheet、工作区页四个入口，
  * 挨个点喊必漏——漏掉的那个入口就退化成「另一个页签要刷新页面才看得见」。

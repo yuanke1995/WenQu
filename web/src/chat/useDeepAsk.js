@@ -11,8 +11,8 @@ import { goalEntryAllowed, goalStartText, goalEditKeydownIntent, askOptionParts,
 const read = v => typeof v === 'function' ? v()
   : v && typeof v === 'object' && 'value' in v ? v.value : v
 
-const stubDocument = { querySelector: () => null, activeElement: null, addEventListener: () => {} }
-const stubWindow = { addEventListener: () => {} }
+const stubDocument = { querySelector: () => null, activeElement: null, addEventListener: () => {}, removeEventListener: () => {} }
+const stubWindow = { addEventListener: () => {}, removeEventListener: () => {} }
 
 const createAskPanel = ({ ctx, doc, messages, isNarrow, now, setTicker, clearTicker }) => {
   // 当前会话存在挂起中的提问时，底部聊天输入框整块让位给提问面板（模型在等答案，此刻也没法发新消息）；
@@ -151,7 +151,16 @@ const createAskPanel = ({ ctx, doc, messages, isNarrow, now, setTicker, clearTic
 }
 
 const createInitializer = ({ win, doc, ctx, query, text, skillList, pickedSkills, agentList, currentSessionId, notify }) => {
+  const removeListeners = () => {
+    win.removeEventListener?.('keydown', ctx.onGlobalKeydown)
+    win.removeEventListener?.('paste', ctx.onGlobalPaste)
+    win.removeEventListener?.('resize', ctx.onWindowResize)
+    win.removeEventListener?.('orientationchange', ctx.onOrientationChange)
+    doc.removeEventListener?.('pointerdown', ctx.onDocPointerDown)
+  }
   const initialize = async () => {
+    // 先摘再挂：重复 initialize 不会叠加同一组监听（addEventListener 同函数引用本会去重，这里显式兜底）
+    removeListeners()
     win.addEventListener('keydown', ctx.onGlobalKeydown)
     win.addEventListener('paste', ctx.onGlobalPaste)
     win.addEventListener('resize', ctx.onWindowResize)
@@ -206,7 +215,7 @@ const createInitializer = ({ win, doc, ctx, query, text, skillList, pickedSkills
     nextTick(ctx.syncScrollbarGutter)
   }
 
-  return initialize
+  return { initialize, dispose: removeListeners }
 }
 
 export const useDeepAsk = ctx => {
@@ -334,13 +343,17 @@ export const useDeepAsk = ctx => {
   })
 
   // ==================== 初始化 ====================
-  const initialize = createInitializer({
+  const lifecycle = createInitializer({
     win, doc, ctx, query, text, skillList, pickedSkills, agentList, currentSessionId, notify
   })
+  const initialize = lifecycle.initialize
 
   if (getCurrentInstance()) {
     onMounted(initialize)
-    onUnmounted(disposeAskTimer)
+    onUnmounted(() => {
+      lifecycle.dispose()
+      disposeAskTimer()
+    })
   }
 
   return {

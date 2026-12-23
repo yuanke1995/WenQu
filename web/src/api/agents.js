@@ -4,7 +4,7 @@
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
 // 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
 
-import { request, upload, saveBlob, authToken, BASE } from './http.js'
+import { request, requestBlob, upload, saveBlob } from './http.js'
 
 // ==================== API 密钥（对外开放问答能力） ====================
 export const listApiKeys = () => request('/api-key/list')
@@ -119,14 +119,6 @@ export const batchSkills = (body) =>
 
 /** 下载技能 zip（备份/分享）：带登录令牌取 blob，避免 window.open 丢 Authorization */
 export async function downloadSkillZip(name) {
-  const bt = authToken()
-  const res = await fetch(BASE + '/skill/download?name=' + encodeURIComponent(name || ''), {
-    headers: bt ? { Authorization: 'Bearer ' + bt } : {}
-  })
-  if (!res.ok) {
-    let msg = ''
-    try { const data = await res.json(); msg = data && data.msg } catch (e) { /* 非 JSON */ }
-    throw new Error(msg || ('下载失败(' + res.status + ')'))
-  }
-  saveBlob(await res.blob(), (name || 'skill') + '.zip')
+  const blob = await requestBlob('/skill/download?name=' + encodeURIComponent(name || ''))
+  saveBlob(blob, (name || 'skill') + '.zip')
 }
