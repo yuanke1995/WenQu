@@ -20,6 +20,14 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.condition.PathPatternsRequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import com.wenqu.ai.vo.protocol.OpenApiInfoVo;
+import com.wenqu.ai.vo.protocol.OpenApiMediaTypeVo;
+import com.wenqu.ai.vo.protocol.OpenApiOperationVo;
+import com.wenqu.ai.vo.protocol.OpenApiParamVo;
+import com.wenqu.ai.vo.protocol.OpenApiRequestBodyVo;
+import com.wenqu.ai.vo.protocol.OpenApiResponseVo;
+import com.wenqu.ai.vo.protocol.OpenApiServerVo;
+import com.wenqu.ai.vo.protocol.OpenApiSpecVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -204,65 +212,73 @@ public class OpenApiRegistry {
     }
 
     /** 生成 OpenAPI 3.1 文档（只含 v1，字段不编造：请求体 schema 未声明即不写死） */
-    public Map<String, Object> spec(String contextPath) {
-        Map<String, Object> root = new LinkedHashMap<>();
-        root.put("openapi", "3.1.0");
-        root.put("info", Map.of("title", "问渠开放 API", "version", "1.0.0",
-                "description", "由服务端开放契约注册表实时生成；路径、方法、scope 与鉴权判定同源"));
-        root.put("servers", List.of(Map.of("url", contextPath == null ? "" : contextPath)));
-        root.put("security", List.of(Map.of("ApiKeyAuth", List.of()), Map.of("BearerKey", List.of())));
+    public OpenApiSpecVo spec(String contextPath) {
+        OpenApiInfoVo info = new OpenApiInfoVo("问渠开放 API", "1.0.0",
+                "由服务端开放契约注册表实时生成；路径、方法、scope 与鉴权判定同源");
+        List<OpenApiServerVo> servers = List.of(new OpenApiServerVo(contextPath == null ? "" : contextPath));
+        List<Map<String, List<String>>> security = List.of(Map.of("ApiKeyAuth", List.of()),
+                Map.of("BearerKey", List.of()));
 
-        Map<String, Object> paths = new LinkedHashMap<>();
+        Map<String, Map<String, OpenApiOperationVo>> paths = new LinkedHashMap<>();
         for (Endpoint ep : endpoints) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> item = (Map<String, Object>) paths.computeIfAbsent(
-                    ep.path(), k -> new LinkedHashMap<String, Object>());
-            Map<String, Object> op = new LinkedHashMap<>();
-            op.put("operationId", ep.operationId());
-            op.put("summary", ep.summary());
-            if (!ep.keyAccessible()) {
-                op.put("security", List.of());
-                op.put("description", "不走 API Key 通道（令牌即凭据的入站 webhook）");
-            } else {
-                op.put("description", ep.scope().isBlank()
-                        ? "任意有效 API Key 可读（无需额外 scope）"
-                        : "API Key 需开通 scope: " + ep.scope());
-            }
-            List<Map<String, Object>> params = pathParams(ep.path());
-            if (!params.isEmpty()){ op.put("parameters", params); }
-            if (!"GET".equals(ep.method())) {
-                op.put("requestBody", Map.of("required", true, "content",
-                        Map.of("application/json", Map.of("schema", Map.of("type", "object")))));
-            }
-            op.put("responses", Map.of(
-                    "200", Map.of("description", "成功"),
-                    "default", Map.of("description", "错误", "content", Map.of("application/json",
-                            Map.of("schema", Map.of("$ref", "#/components/schemas/Error"))))));
+            Map<String, OpenApiOperationVo> item = paths.computeIfAbsent(ep.path(), k -> new LinkedHashMap<>());
+            OpenApiOperationVo op = operationOf(ep);
             item.put(ep.method().toLowerCase(), op);
         }
-        root.put("paths", paths);
-        root.put("components", Map.of(
-                "securitySchemes", Map.of(
-                        "ApiKeyAuth", Map.of("type", "apiKey", "in", "header", "name", "X-Api-Key"),
-                        "BearerKey", Map.of("type", "http", "scheme", "bearer",
-                                "description", "Bearer sk-…（OpenAI SDK 默认鉴权头）")),
-                "schemas", Map.of("Error", Map.of("type", "object", "properties", Map.of(
-                        "error", Map.of("type", "object", "properties", Map.of(
-                                "message", Map.of("type", "string"),
-                                "type", Map.of("type", "string"),
-                                "code", Map.of("type", "string"),
-                                "request_id", Map.of("type", "string"))))))));
-        return root;
+        Map<String, Object> components = components();
+        return new OpenApiSpecVo("3.1.0", info, servers, security, paths, components);
+    }
+
+    private static Map<String, Object> components() {
+        Map<String, Object> schemes = new LinkedHashMap<>();
+        schemes.put("ApiKeyAuth", Map.of("type", "apiKey", "in", "header", "name", "X-Api-Key"));
+        schemes.put("BearerKey", Map.of("type", "http", "scheme", "bearer",
+                "description", "Bearer sk-…（OpenAI SDK 默认鉴权头）"));
+        Map<String, Object> errorProps = new LinkedHashMap<>();
+        errorProps.put("message", Map.of("type", "string"));
+        errorProps.put("type", Map.of("type", "string"));
+        errorProps.put("code", Map.of("type", "string"));
+        errorProps.put("request_id", Map.of("type", "string"));
+        Map<String, Object> errorSchema = Map.of("type", "object", "properties", errorProps);
+        Map<String, Object> schemas = new LinkedHashMap<>();
+        schemas.put("Error", Map.of("type", "object", "properties", Map.of("error", errorSchema)));
+        Map<String, Object> components = new LinkedHashMap<>();
+        components.put("securitySchemes", schemes);
+        components.put("schemas", schemas);
+        return components;
+    }
+
+    private static OpenApiOperationVo operationOf(Endpoint ep) {
+        List<Map<String, List<String>>> opSecurity = null;
+        String description;
+        if (!ep.keyAccessible()) {
+            opSecurity = List.of();
+            description = "不走 API Key 通道（令牌即凭据的入站 webhook）";
+        } else {
+            description = ep.scope().isBlank()
+                    ? "任意有效 API Key 可读（无需额外 scope）"
+                    : "API Key 需开通 scope: " + ep.scope();
+        }
+        List<OpenApiParamVo> params = pathParams(ep.path());
+        OpenApiRequestBodyVo requestBody = "GET".equals(ep.method()) ? null
+                : new OpenApiRequestBodyVo(true, Map.of("application/json",
+                        new OpenApiMediaTypeVo(Map.of("type", "object"))));
+        Map<String, OpenApiResponseVo> responses = new LinkedHashMap<>();
+        responses.put("200", new OpenApiResponseVo("成功", null));
+        responses.put("default", new OpenApiResponseVo("错误",
+                Map.of("application/json", new OpenApiMediaTypeVo(
+                        Map.of("$ref", "#/components/schemas/Error")))));
+        return new OpenApiOperationVo(ep.operationId(), ep.summary(), opSecurity, description,
+                params.isEmpty() ? null : params, requestBody, responses);
     }
 
     private static final Pattern PATH_VAR = Pattern.compile("\\{([A-Za-z0-9_]+)}");
 
-    private static List<Map<String, Object>> pathParams(String path) {
-        List<Map<String, Object>> out = new ArrayList<>();
+    private static List<OpenApiParamVo> pathParams(String path) {
+        List<OpenApiParamVo> out = new ArrayList<>();
         Matcher m = PATH_VAR.matcher(path);
         while (m.find()) {
-            out.add(Map.of("name", m.group(1), "in", "path", "required", true,
-                    "schema", Map.of("type", "string")));
+            out.add(new OpenApiParamVo(m.group(1), "path", true, Map.of("type", "string")));
         }
         return out;
     }

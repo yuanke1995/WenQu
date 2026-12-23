@@ -72,22 +72,15 @@ class OpenApiRegistryTest {
     @Test
     @DisplayName("OpenAPI 文档由同一份条目生成，含路径参数与两种凭据形态")
     void specIsGeneratedFromSameEndpoints() {
-        Map<String, Object> spec = registry.spec("/ai");
-        assertThat(spec).containsEntry("openapi", "3.1.0");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> paths = (Map<String, Object>) spec.get("paths");
-        assertThat(paths).containsKeys("/api/ai/v1/kbs", "/api/ai/v1/kbs/{id}",
+        com.wenqu.ai.vo.protocol.OpenApiSpecVo spec = registry.spec("/ai");
+        assertThat(spec.openapi()).isEqualTo("3.1.0");
+        assertThat(spec.paths()).containsKeys("/api/ai/v1/kbs", "/api/ai/v1/kbs/{id}",
                 "/api/ai/v1/workflows/webhook/{token}");
+        assertThat(spec.paths().get("/api/ai/v1/kbs")).containsKeys("get", "post");
+        var getById = spec.paths().get("/api/ai/v1/kbs/{id}").get("get");
+        assertThat(getById.parameters()).hasSize(1);
         @SuppressWarnings("unchecked")
-        Map<String, Object> kbs = (Map<String, Object>) paths.get("/api/ai/v1/kbs");
-        assertThat(kbs).containsKeys("get", "post");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> byId = (Map<String, Object>) paths.get("/api/ai/v1/kbs/{id}");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> getById = (Map<String, Object>) byId.get("get");
-        assertThat((List<?>) getById.get("parameters")).hasSize(1);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> components = (Map<String, Object>) spec.get("components");
+        Map<String, Object> components = spec.components();
         @SuppressWarnings("unchecked")
         Map<String, Object> schemes = (Map<String, Object>) components.get("securitySchemes");
         assertThat(schemes).containsKeys("ApiKeyAuth", "BearerKey");

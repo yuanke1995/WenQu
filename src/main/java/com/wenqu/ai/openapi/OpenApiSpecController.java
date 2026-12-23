@@ -1,9 +1,9 @@
 package com.wenqu.ai.openapi;
 
-import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.vo.protocol.OpenApiSpecVo;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -21,7 +21,7 @@ public class OpenApiSpecController {
 
     @OpenApi(summary = "开放 API 契约（OpenAPI 3.1）")
     @GetMapping("/api/ai/v1/openapi.json")
-    public Map<String, Object> spec(HttpServletRequest request) {
+    public OpenApiSpecVo spec(HttpServletRequest request) {
         return registry.spec(request.getContextPath());
     }
 }
