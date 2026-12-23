@@ -26,25 +26,26 @@
     </div>
 
     <template v-else>
-      <div class="pc-head">
+      <!-- 卡头整行可点收起；行内版本号 / 血缘标各自 stop，不误触折叠 -->
+      <div class="pc-head" :class="{ foldable: !isLive }" @click="onHeadClick">
         <ordered-list-outlined class="pc-ic" />
         <span class="pc-title">{{ deep ? '目标计划' : '执行计划' }}</span>
         <span v-if="chain.length > 1" class="pc-vers">
           <template v-for="(vi, xi) in shownVers" :key="vi">
             <button type="button" class="pc-vbtn" :class="{ on: vi === chain.length - 1 }"
                     :title="'查看第 ' + (vi + 1) + ' 版'"
-                    @click="emit('open', vi)">v{{ vi + 1 }}</button>
+                    @click.stop="emit('open', vi)">v{{ vi + 1 }}</button>
             <span v-if="xi < shownVers.length - 1" class="pc-arr">›</span>
           </template>
         </span>
         <span v-else class="pc-ver">v{{ version }}</span>
         <button v-if="lineage" type="button" class="pc-src" title="回到旧计划的执行记录"
-                @click="emit('locate-source')">{{ lineage }} ↗</button>
+                @click.stop="emit('locate-source')">{{ lineage }} ↗</button>
         <span class="pc-state" :class="'st-' + stateTone" aria-live="polite">{{ stateText }}</span>
         <span v-if="countdown && isLive" class="pc-timer" :class="{ warn: expired }">
           <clock-circle-outlined /> {{ countdown }}
         </span>
-        <button v-if="!isLive" type="button" class="pc-fold" title="收起为一行" @click="toggleLine">
+        <button v-if="!isLive" type="button" class="pc-fold" title="收起为一行" aria-label="收起为一行">
           <up-outlined />
         </button>
       </div>
@@ -354,6 +355,10 @@ const toggleLine = async () => {
   const delta = root.getBoundingClientRect().top - before
   if (delta) scrollParentOf(root).scrollTop += delta
 }
+/** 展开态卡头整行可点收起（收起键本身也走冒泡到这里的同一次点击） */
+const onHeadClick = () => {
+  if (!isLive.value) toggleLine()
+}
 </script>
 
 <style scoped>
@@ -368,6 +373,8 @@ const toggleLine = async () => {
 .plan-card.plan-superseded { border-color: var(--app-border); background: var(--app-panel); opacity: .86; }
 
 .pc-head { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 9px 12px; font-size: 12.5px; font-weight: 600; color: var(--app-warn-text); }
+.pc-head.foldable { cursor: pointer; }
+.pc-head.foldable:hover .pc-fold { color: var(--app-accent); background: var(--app-accent-weak); }
 .plan-card.plan-approved .pc-head { color: var(--app-ok); }
 .plan-card.plan-approved.is-failed .pc-head { color: var(--app-danger, #cf1322); }
 .plan-card.plan-rejected .pc-head, .plan-card.plan-superseded .pc-head { color: var(--app-text2); }
