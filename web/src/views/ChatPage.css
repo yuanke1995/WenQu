@@ -1319,7 +1319,7 @@
 }
 .gb-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .goal-bar.editing .gb-row { align-items: flex-start; }
-/* 目标 pill：身份锚点；编辑态保留，说明这条展开的是「深度执行的那条目标」 */
+/* 目标 pill：身份锚点；编辑态保留，说明这条展开的是「目标模式的那条目标」 */
 .gb-pill {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
   font-size: 11.5px; line-height: 20px; padding: 0 8px; border-radius: 999px;

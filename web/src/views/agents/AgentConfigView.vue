@@ -177,12 +177,12 @@
               <div class="ap-cap-list">
                 <template v-for="g in CAP_GROUPS" :key="g">
                   <div class="ap-cap-grp-h">{{ g }}</div>
-                  <!-- 深度执行：资源级二态（没有「跟随」档），这一格就是唯一判据 -->
+                  <!-- 目标模式：资源级二态（没有「跟随」档），这一格就是唯一判据 -->
                   <div v-if="g === '执行与交付'" class="ap-cap" :class="{ overridden: form.goalEnabled === 0 }">
                     <span class="ap-cap-ic"><aim-outlined /></span>
                     <div class="ap-cap-l">
-                      <div class="ap-cap-name">允许深度执行 <span v-if="form.goalEnabled === 0" class="ap-cap-badge">已关闭</span></div>
-                      <div class="ap-cap-desc" title="允许把这个助手交出去做长任务：输入框打 /deep 即可把一件事交出去，助手自己跨轮推进、做完就停；关掉时入口与执行面板都不出现。">
+                      <div class="ap-cap-name">允许目标模式 <span v-if="form.goalEnabled === 0" class="ap-cap-badge">已关闭</span></div>
+                      <div class="ap-cap-desc" title="允许把这个助手交出去做长任务：输入框打 /goal 即可把一件事交出去，助手自己跨轮推进、做完就停；关掉时入口与执行面板都不出现。">
                         把长任务交出去：跨轮自动推进，做完就停
                       </div>
                     </div>

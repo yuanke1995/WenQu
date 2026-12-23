@@ -132,7 +132,7 @@ const makeCtx = (over = {}) => {
 }
 
 const ALL_KEYS = [
-  'armGoal', 'inlineSlash', 'sendNow',
+  'armGoal', 'inlineSlash', 'sendNow', 'runPlanCommand',
   'steerDragIdx', 'steerDragOver', 'onSteerDragStart', 'onSteerDragOver', 'onSteerDragEnd', 'onSteerDrop', 'steerExtras',
   'searchOpen', 'searchQuery', 'searchPos', 'searchInputRef', 'matchedIdxs', 'searchPosShown',
   'openSearch', 'closeSearch', 'gotoMatch', 'paintSearchHighlight', 'scrollToMatch',
@@ -264,16 +264,11 @@ test('纯判据：调试阶段投影六段齐全并补标签', () => {
   assert.deepEqual(pure.projectDebugStages(null), [])
 })
 
-test('纯判据：/deep 兜底意图', () => {
-  assert.deepEqual(pure.deepCommandIntent({ matched: false, task: '' }, true, false), { matched: false })
-  assert.deepEqual(pure.deepCommandIntent({ matched: true, task: '调研' }, true, false),
-    { matched: true, kind: 'start', task: '调研' })
-  assert.deepEqual(pure.deepCommandIntent({ matched: true, task: '' }, true, false),
-    { matched: true, kind: 'toggleArm', armed: true })
-  assert.deepEqual(pure.deepCommandIntent({ matched: true, task: '' }, true, true),
-    { matched: true, kind: 'toggleArm', armed: false })
-  assert.deepEqual(pure.deepCommandIntent({ matched: true, task: 'x' }, false, false),
-    { matched: true, kind: 'unsupported' })
+test('纯判据：/goal 兜底意图', () => {
+  assert.deepEqual(pure.goalCommandIntent('调研', true, false), { kind: 'start', task: '调研' })
+  assert.deepEqual(pure.goalCommandIntent('', true, false), { kind: 'toggleArm', armed: true })
+  assert.deepEqual(pure.goalCommandIntent('', true, true), { kind: 'toggleArm', armed: false })
+  assert.deepEqual(pure.goalCommandIntent('x', false, false), { kind: 'unsupported' })
 })
 
 test('composable：返回区间全部顶层绑定，初始状态正确', () => {
@@ -296,7 +291,7 @@ test('composable：返回区间全部顶层绑定，初始状态正确', () => {
   assert.deepEqual(a.solidifyForm.name, '')
 })
 
-test('composable：armGoal 互斥、inlineSlash 解析 /deep、sendNow 拦下深度命令', async () => {
+test('composable：armGoal 互斥、inlineSlash 解析 /goal 与别名、sendNow 拦下深度命令', async () => {
   const c = makeCtx()
   const a = useChatActions(c.ctx)
   c.state.planModeOn = true
@@ -304,22 +299,65 @@ test('composable：armGoal 互斥、inlineSlash 解析 /deep、sendNow 拦下深
   assert.equal(c.state.goalArmed, true)
   assert.ok(c.log.some(x => x[0] === 'setPlanMode' && x[1] === false))
 
-  c.setText('/deep 做个调研')
-  assert.equal(a.inlineSlash(), true)
-  assert.equal(c.getText(), '')
-  assert.ok(c.log.some(x => x[0] === 'startGoalNow' && x[1] === '做个调研'))
+  for (const line of ['/goal 做个调研', '/目标 做个调研']) {
+    c.log.length = 0
+    c.setText(line)
+    assert.equal(a.inlineSlash(), true, line)
+    assert.equal(c.getText(), '')
+    assert.ok(c.log.some(x => x[0] === 'startGoalNow' && x[1] === '做个调研'), line)
+  }
 
   c.log.length = 0
-  c.setText('/deep 任务2')
+  c.setText('/goal 任务2')
   await a.sendNow()
   assert.equal(c.getText(), '')
   assert.ok(c.log.some(x => x[0] === 'startGoalNow' && x[1] === '任务2'))
   assert.ok(c.log.some(x => x[0] === 'closeAllPanels'))
 
   c.state.goalModeOn = false
-  c.setText('/deep x')
+  c.setText('/goal x')
   await a.sendNow()
-  assert.ok(c.log.some(x => x[0] === 'info' && /没有开启深度执行/.test(x[1])))
+  assert.ok(c.log.some(x => x[0] === 'info' && /没有开启目标模式/.test(x[1])))
+
+  // 已退役的 /deep 不再被本地命令拦截，按普通问题送出去
+  c.state.goalModeOn = true
+  c.setText('/deep 做个调研')
+  assert.equal(a.inlineSlash(), false)
+})
+
+test('composable：/plan 翻转计划模式（与目标互斥），带任务直接以计划模式发送', () => {
+  const c = makeCtx()
+  const a = useChatActions(c.ctx)
+  c.state.goalArmed = true
+  c.setText('/plan')
+  assert.equal(a.inlineSlash(), true)
+  assert.equal(c.getText(), '')
+  assert.equal(c.state.goalArmed, false)
+  assert.ok(c.log.some(x => x[0] === 'setPlanMode' && x[1] === true))
+
+  c.log.length = 0
+  c.state.planModeOn = true
+  c.setText('/plan')
+  assert.equal(a.inlineSlash(), true)
+  assert.ok(c.log.some(x => x[0] === 'setPlanMode' && x[1] === false))
+  assert.equal(c.log.some(x => x[0] === 'send'), false)
+
+  const c2 = makeCtx()
+  const a2 = useChatActions(c2.ctx)
+  c2.setText('/plan 做个方案')
+  assert.equal(a2.inlineSlash(), true)
+  assert.ok(c2.log.some(x => x[0] === 'setPlanMode' && x[1] === true))
+  assert.ok(c2.log.some(x => x[0] === 'send'))
+  assert.equal(c2.getText(), '做个方案')
+  assert.equal(c2.log.some(x => x[0] === 'info'), false)
+
+  const c3 = makeCtx()
+  const a3 = useChatActions(c3.ctx)
+  c3.state.loading = true
+  c3.setText('/plan 做个方案')
+  assert.equal(a3.inlineSlash(), true)
+  assert.equal(c3.log.some(x => x[0] === 'send'), false)
+  assert.ok(c3.log.some(x => x[0] === 'info' && /生成中/.test(x[1])))
 })
 
 test('composable：sendNow 目标创建兜底、外部工作区拦截与普通发送', async () => {

@@ -14,13 +14,16 @@ const createSlashActions = ({
   ctx, message, slashOpen, slashQuery, slashHi, panelTriggerPos, panelTriggerCh,
   addOpen, histOpen, stripTriggerToken, closeAllPanels
 }) => {
-  const { CompressOutlined, AimOutlined, FileTextOutlined, PlusOutlined } = ctx.icons || {}
+  const { CompressOutlined, AimOutlined, OrderedListOutlined, FileTextOutlined, PlusOutlined } = ctx.icons || {}
   const localCommands = computed(() => [
     { key: 'act-compact', cmd: 'compact', icon: CompressOutlined, name: '压缩上下文',
       desc: '早期对话压缩为摘要，腾出上下文空间',
       run: () => ctx.compactContext() },
-    ...(ctx.goalEntryVisible() ? [{ key: 'act-deep', cmd: 'deep', aliases: ['深度'], icon: AimOutlined,
-      noGate: true, args: true, name: '深度执行', desc: '跨轮自动推进，直到完成',
+    { key: 'act-plan', cmd: 'plan', aliases: ['计划'], icon: OrderedListOutlined, noGate: true, args: true,
+      name: ctx.planModeOn() ? '关闭计划' : '计划', desc: '先出计划，可跟任务',
+      run: args => ctx.runPlanCommand(args) },
+    ...(ctx.goalEntryVisible() ? [{ key: 'act-goal', cmd: 'goal', aliases: ['目标'], icon: AimOutlined,
+      noGate: true, args: true, name: '目标模式', desc: '跨轮自动推进，直到完成',
       run: args => {
         const task = String(args || '').trim()
         if (task) { ctx.startGoalNow(task); return }
@@ -137,7 +140,7 @@ const buildAddRootRows = ({ addStore, addOnEdit, switchAddTab, icons }) => compu
       badge: () => s.histPicked().length, run: () => switchAddTab('hist') }
   ]
   if (!edit) rows.push({ key: 'cmd', name: '快捷命令', icon: ThunderboltOutlined, kbd: '/',
-    desc: '输入 / 选择命令（如 /team on），选中即执行', badge: () => 0, run: () => switchAddTab('cmd') })
+    desc: '输入 / 选择命令（如 /plan、/team）', badge: () => 0, run: () => switchAddTab('cmd') })
   return rows
 })
 

@@ -3,7 +3,7 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-/** 深度执行计划裁决请求。 */
+/** 计划裁决请求。 */
 @Data
 @Schema(description = "计划审批裁决请求")
 public class HitlPlanApprovalRequest {

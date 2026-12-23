@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * 目标视图（右栏、目标条与 {@code deep_state} 帧共用同一份）。
  * <p>帧里也直接序列化本视图，故字段名与取值口径必须与改造前逐键一致。
  */
-@Schema(description = "深度执行目标视图（右栏/目标条/deep_state 帧共用）")
+@Schema(description = "目标视图（右栏/目标条/deep_state 帧共用）")
 public record GoalVo(
         @Schema(description = "目标 ID") String goalId,
         @Schema(description = "目标状态：RUNNING/QUEUED/PAUSED/ACHIEVED/FAILED/CANCELLED") String status,

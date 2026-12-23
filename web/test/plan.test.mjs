@@ -119,7 +119,7 @@ test('planTodosOfTurn：新回合气泡还没有轮身份时，不能认上一�
   assert.equal(planTodosOfTurn(null, liveAi, []), false)
 })
 
-test('planCardExpanded：本轮在跑时点收起必须真收起（深度执行里点不动的那颗折叠键）', () => {
+test('planCardExpanded：本轮在跑时点收起必须真收起（目标模式里点不动的那颗折叠键）', () => {
   // 没表态：执行中自动铺开，跑完收回一行
   assert.equal(planCardExpanded({ live: false, running: true, choice: undefined }), true)
   assert.equal(planCardExpanded({ live: false, running: false, choice: undefined }), false)

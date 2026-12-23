@@ -108,7 +108,7 @@ export const usePlanActions = ({
 
   const adjustPlanAfterApproval = (m, text, mode) => adjustPlanAfterApprovalImpl(m, text, mode,
     { replan: (mm, t) => replanAfterApproval(mm, t), messages: () => messages.value, loading: () => loading.value, steer: q => steer(q),
-      // 送不进去时的落点：只有目标还在跑（深度执行会自己起下一轮）才值得排队；否则把原因交回面板
+      // 送不进去时的落点：只有目标还在跑（目标模式会自己起下一轮）才值得排队；否则把原因交回面板
       queuePlanAdjust: t => goalRunning.value
         ? enqueuePlanAdjust(t, currentSessionId.value) : null })
   return { submitPlanApproval, revisePlanInPlace, continuePlanConversation, steerPlanAdjustment,

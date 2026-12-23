@@ -1,5 +1,5 @@
 // @ts-check
-// ChatPage 的深度执行入口、智能体提问面板、摘要重新压缩与收尾副作用。
+// ChatPage 的目标模式入口、智能体提问面板、摘要重新压缩与收尾副作用。
 // 引擎值、页面动作与 DOM 全局全部经 ctx 注入；纯判据在 deepAsk.js。
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, getCurrentInstance } from 'vue'
 import { goalEntryAllowed, goalStartText, goalEditKeydownIntent, askOptionParts, curAskAt,
@@ -256,20 +256,20 @@ export const useDeepAsk = ctx => {
   const goalEditing = ctx.goalEditing || ref(false)
   const searchPos = ctx.searchPos || ref(0)
 
-  // ==================== 深度执行 ====================
-  // 入口显隐：当前智能体允许深度执行 + 本会话还没有执行（终态后允许再起一条）
+  // ==================== 目标模式 ====================
+  // 入口显隐：当前智能体允许目标模式 + 本会话还没有执行（终态后允许再起一条）
   const goalEntryVisible = computed(() =>
     goalEntryAllowed(goalModeOn(), sessionGoal(), goalTerminal()))
 
-  // 一句话创建（/deep 与工具条入口共用）：不弹表单，取正文直接进入深度执行
+  // 一句话创建（/goal 与工具条入口共用）：不弹表单，取正文直接进入目标模式
   const startGoalNow = async prefill => {
     const obj = goalStartText(prefill, text.value)
     if (!obj) {
-      notify.info('先在输入框写下这件事要做到什么，或打 /deep 深度')
+      notify.info('先在输入框写下这件事要做到什么，或打 /goal')
       ctx.focusInput()
       return null
     }
-    // 深度执行接管这一轮：挂着的旧计划标记当场收掉，避免两颗模式标记同时亮
+    // 目标模式接管这一轮：挂着的旧计划标记当场收掉，避免两颗模式标记同时亮
     if (planModeOn()) ctx.setPlanMode(false)
     // 建目标是一次异步请求，请求发出前就清框：用户不会盯着满框文字和亮着的发送键以为没发出去
     if (prefill == null) text.value = ''

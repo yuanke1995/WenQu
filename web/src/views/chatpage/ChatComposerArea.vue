@@ -72,7 +72,7 @@
           <div v-if="store.goalBarVisible" class="goal-bar" :class="{ editing: store.goalEditing }" data-goal-bar>
             <!-- 取消二次确认就地长开（不弹层）：说清「取消 ≠ 删除」，点错一次也回得来 -->
             <div v-if="store.goalCancelArmed && store.goalOpen" class="gb-confirm">
-              <div class="gb-confirm-t"><exclamation-circle-outlined /> 取消这次深度执行？</div>
+              <div class="gb-confirm-t"><exclamation-circle-outlined /> 取消这个目标？</div>
               <div class="gb-confirm-s">停止自动推进，已经跑出的 <b>{{ store.goalRoundsCount }} 轮</b>、正文与过程都会保留。之后可以在消息流里查看，也可以重新设定目标。</div>
               <div class="gb-confirm-actions">
                 <button type="button" class="gb-btn ghost" @click="set('goalCancelArmed', false)">继续推进</button>
@@ -81,8 +81,8 @@
             </div>
             <!-- 第一行：身份（胶囊 + 原文 + 版本 + 状态） -->
             <div class="gb-row gb-identity">
-              <span class="gb-pill" title="深度执行：助手会自己接着往下推进，直到宣布完成">
-                <aim-outlined /><span>深度</span>
+              <span class="gb-pill" title="目标：助手会自己接着往下推进，直到宣布完成">
+                <aim-outlined /><span>目标</span>
               </span>
               <span v-if="!store.goalEditing" class="gb-objective" :title="store.goalBarTitle">{{ store.sessionGoal.objective }}</span>
               <span v-else class="gb-objective one">修改这件事要做到什么</span>
@@ -91,7 +91,7 @@
               <!-- 折叠键只在只读态出：编辑整段必须摊开；收起后整条只剩这一行身份 -->
               <button v-if="!store.goalEditing" type="button" class="gb-fold" :class="{ open: store.goalOpen }"
                       :title="store.goalOpen ? '收起进度与操作' : '展开进度与操作'"
-                      :aria-expanded="store.goalOpen ? 'true' : 'false'" aria-label="深度执行进度与操作"
+                      :aria-expanded="store.goalOpen ? 'true' : 'false'" aria-label="目标进度与操作"
                       @click="store.toggleGoalBar"><caret-right-outlined /></button>
             </div>
             <!-- 编辑态：就地长开，版本轨与生效时点一起说清 -->
@@ -336,8 +336,8 @@
         就地编辑卡的「+」也开这里：同一块面板按写入目标（addTarget）决定选中结果落到
         主输入框还是编辑卡的随行内容上，编辑态下整块 Teleport 进卡内的挂载点。
         技能不占一级菜单的行，它是「引用」页的第 4 个子页签——和库/文档/智能体一样只对当轮生效。
-        深度执行在这里只占快捷命令列表的一行（/deep），不另设页签——它的开启态也不在工具条上，
-        就是正文里那颗「计划」chip（删掉 chip 等于关闭）。
+        目标模式在这里只占快捷命令列表的一行（/goal），不另设页签——它的开启态也不在工具条上，
+        就是正文里那颗「目标」chip（删掉 chip 等于关闭）。
         键盘：↑↓ 选择 · Enter 确认/进入 · Tab 进/退层级 · Esc 关闭（由一级进入的二级先退回一级）。
         行式交互与样式复用 .mention-panel / .mention-item -->
         <Teleport v-if="store.addOpen" :to="store.EDIT_ADD_MOUNT" :disabled="!store.addOnEdit">

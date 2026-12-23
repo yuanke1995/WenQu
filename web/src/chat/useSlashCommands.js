@@ -1,6 +1,6 @@
 // @ts-check
 // 服务端斜杠命令：目录拉取（按是否有会话缓存）、执行、effects 分发与发送前 inline 拦截。
-// 本地命令（/deep、/compact、导出、新建会话）仍由 useCommandPanels 的本地表承担，
+// 本地命令（/goal、/plan、/compact、导出、新建会话）仍由本地命令表承担，
 // 这里只消费服务端目录并把结果转成面板命令 / toast 语义。
 
 import { ref, watch } from 'vue'

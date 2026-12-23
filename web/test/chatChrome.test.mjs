@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ref, nextTick } from 'vue'
 import {
-  GOAL_KEY, OVERLAY_ROOT_CLASSES, MENTION_TIP,
+  GOAL_KEY, TEAM_KEY, PLAN_KEY, OVERLAY_ROOT_CLASSES, MENTION_TIP,
   fileKeyOf, imgKeyOf, menKeyOf, skillKeyOf, histKeyOf,
   questionForIndex, processMsgOf, composerPlaceholderOf, anchorQOf, anchorAOf,
   panelOpenOf, panelStoredOf, hitsOverlayPath, inPanelPath, globalKeydownIntent,
@@ -106,6 +106,8 @@ test('chip 键映射：各类 keyOf 与应有集合（目标 chip 只在三条�
                                     teamEnabled: true }), ['team'])
   assert.deepEqual(desiredChipKeys({ goalModeOn: true, goalArmed: true, hasSessionGoal: false,
                                     teamEnabled: true }), [GOAL_KEY, 'team'])
+  assert.deepEqual(desiredChipKeys({ goalModeOn: false, goalArmed: false, hasSessionGoal: false,
+                                    planModeOn: true, teamEnabled: true }), ['team', PLAN_KEY])
 })
 
 test('chip 描述：目标/附件/图片/@/技能/历史各类型与上传态', () => {
@@ -122,6 +124,8 @@ test('chip 描述：目标/附件/图片/@/技能/历史各类型与上传态', 
   }
   assert.equal(chipDescriptorOf(null, state, deps), null)
   assert.equal(chipDescriptorOf(GOAL_KEY, state, deps).kind, 'goal')
+  assert.equal(chipDescriptorOf(PLAN_KEY, state, deps).kind, 'plan')
+  assert.equal(chipDescriptorOf(PLAN_KEY, state, deps).name, '计划')
   const team = chipDescriptorOf('team', state, deps)
   assert.equal(team.kind, 'team')
   assert.equal(team.name, '智能体团队')
@@ -148,7 +152,7 @@ test('chip 描述：目标/附件/图片/@/技能/历史各类型与上传态', 
   assert.equal(chipDescriptorOf('?x', state, deps), null)
 })
 
-test('chip 剪枝判据：只列被删的键，深度执行 chip 被删即退出模式', () => {
+test('chip 剪枝判据：只列被删的键，目标模式 chip 被删即退出模式', () => {
   const r = prunedChipKeys(['goal', 'f1'], ['goal', 'f1', 'f2'])
   assert.deepEqual(r.removed, ['f2'])
   assert.equal(r.goalOff, false)
@@ -159,6 +163,9 @@ test('chip 剪枝判据：只列被删的键，深度执行 chip 被删即退出
   assert.deepEqual(t.removed, ['team'])
   assert.equal(t.teamOff, true)
   assert.equal(prunedChipKeys(['team', 'f1'], ['team', 'f1']).teamOff, false)
+  const pl = prunedChipKeys(['f1'], ['plan', 'f1'])
+  assert.equal(pl.planOff, true)
+  assert.equal(prunedChipKeys(['plan', 'f1'], ['plan', 'f1']).planOff, false)
   assert.deepEqual(prunedChipKeys([], []).removed, [])
 })
 
@@ -224,7 +231,7 @@ const makeCtx = (over = {}) => {
   const calls = { addFiles: [], closeAddPanel: [], closeAllPanels: [], stop: [], openDispatchCard: [],
                   openPlanViewer: [], openImages: [], ensureRefCandidates: [], stopTick: [],
                   attachUploaded: [], attachImage: [], toggleMention: [], toggleSkill: [],
-                  toggleHistoryRef: [], feedback: [], takePastedFiles: [], takePastedText: [] }
+                  toggleHistoryRef: [], feedback: [], takePastedFiles: [], takePastedText: [], setPlanMode: [] }
   const stubs = makeStubs()
   const hostStyle = { v: '', getPropertyValue (k) { return k === '--chat-sbw' ? this.v : '' },
                       setProperty (k, v) { if (k === '--chat-sbw') this.v = v } }
@@ -303,6 +310,7 @@ const makeCtx = (over = {}) => {
     ensureRefCandidates: () => calls.ensureRefCandidates.push(1),
     stopTick: () => calls.stopTick.push(1),
     stop: () => calls.stop.push(1),
+    setPlanMode: v => { calls.setPlanMode.push(v); ctx.planModeOn.value = !!v },
     takePastedFiles: e => { calls.takePastedFiles.push(e); return false },
     takePastedText: e => { calls.takePastedText.push(e); return false },
     isPastedText: f => !!f.paste,
@@ -470,6 +478,13 @@ test('输入框 chip：desiredKeys/chipOf/onKeys/syncChips/onChipClick 联动', 
   assert.equal(api.goalArmed.value, true)
   api.onKeys(['f1', 's:s1'])
   assert.equal(api.goalArmed.value, false)
+
+  ctx.planModeOn.value = true
+  assert.ok(api.desiredKeys().includes(PLAN_KEY))
+  assert.equal(api.chipOf(PLAN_KEY).kind, 'plan')
+  api.inlineKeys.value = ['f1', PLAN_KEY]
+  api.onKeys(['f1'])
+  assert.deepEqual(calls.setPlanMode, [false])
 
   const synced = []
   api.composerRef.value = { ...composerStubs, sync: k => synced.push(k),

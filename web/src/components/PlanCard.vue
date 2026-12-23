@@ -11,7 +11,7 @@
     <div v-if="!expanded && !isLive" class="pc-line-wrap">
       <button type="button" class="pc-line" :title="lineTitle" @click="toggleLine">
         <ordered-list-outlined class="pc-ic" />
-        <span class="pc-line-t">{{ deep ? '深度执行' : '执行计划' }}</span>
+        <span class="pc-line-t">{{ deep ? '目标计划' : '执行计划' }}</span>
         <span class="pc-ver">v{{ version }}</span>
         <span class="pc-state" :class="'st-' + stateTone">{{ stateText }}</span>
         <span class="pc-line-meta">
@@ -28,7 +28,7 @@
     <template v-else>
       <div class="pc-head">
         <ordered-list-outlined class="pc-ic" />
-        <span class="pc-title">{{ deep ? '深度执行' : '执行计划' }}</span>
+        <span class="pc-title">{{ deep ? '目标计划' : '执行计划' }}</span>
         <span v-if="chain.length > 1" class="pc-vers">
           <template v-for="(vi, xi) in shownVers" :key="vi">
             <button type="button" class="pc-vbtn" :class="{ on: vi === chain.length - 1 }"
@@ -170,7 +170,7 @@ import { planLineChoiceOf, setPlanLineOpen } from '../chat/planUiState'
 const props = defineProps({
   /** 引擎挂在这一轮助手消息上的计划卡记录：{plan,status,versions,feedback,id} */
   card: { type: Object, required: true },
-  /** 深度执行上下文：这张卡就是本次执行的过程卡（不再另起一张） */
+  /** 目标模式上下文：这张卡就是本次执行的过程卡（不再另起一张） */
   deep: { type: Boolean, default: false },
   /** 会话 id + 本条计划在本会话里的稳定键：旧计划的展开态按这两个维度记住 */
   sid: { type: String, default: '' },
@@ -194,7 +194,7 @@ const emit = defineEmits(['open', 'adjust', 'locate-replanned', 'locate-source']
 
 const rootEl = ref(null)
 // 待确认/生成中的计划常驻展开；批准之后默认收成一行，避免历史计划把消息流刷满。
-// 「这一轮正在跑」自动铺开步骤进度，但用户手动收起要算数：深度执行后台续跑时
+// 「这一轮正在跑」自动铺开步骤进度，但用户手动收起要算数：目标模式后台续跑时
 // 卡上的进度常常已经 5/5，如果收起被自动展开顶掉，那颗折叠键就成了摆设。
 const isLive = computed(() => props.card.status === 'pending' || props.card.status === 'drafting')
 const runningNow = computed(() => !!(props.progress && props.progress.running))
@@ -202,7 +202,7 @@ const lineChoice = ref(planLineChoiceOf(props.sid, props.pkey))
 const expanded = computed(() => planCardExpanded({
   live: isLive.value, running: runningNow.value, choice: lineChoice.value
 }))
-// 深度执行里消息对象会被整条替换（列表按消息对象做键），卡片可能重挂：跟着槽位重读用户选择
+// 目标模式里消息对象会被整条替换（列表按消息对象做键），卡片可能重挂：跟着槽位重读用户选择
 watch(() => [props.sid, props.pkey], () => { lineChoice.value = planLineChoiceOf(props.sid, props.pkey) })
 
 const outline = computed(() => planOutline(props.card.plan))

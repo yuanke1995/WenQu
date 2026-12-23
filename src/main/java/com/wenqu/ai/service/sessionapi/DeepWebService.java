@@ -14,7 +14,7 @@ import com.wenqu.ai.vo.goal.GoalPendingVo;
 import com.wenqu.ai.vo.goal.GoalVo;
 import lombok.RequiredArgsConstructor;
 
-/** 深度执行 REST：开始/动作/当前目标/会话目标/事件账本。 */
+/** 目标模式 REST：开始/动作/当前目标/会话目标/事件账本。 */
 @Service
 @RequiredArgsConstructor
 public class DeepWebService {

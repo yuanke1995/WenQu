@@ -3,7 +3,7 @@
             :closable="true" :body-style="{ padding: '0' }" @close="$emit('close')">
     <template #title>
       <div class="gv-head">
-        <span class="gv-title">深度执行过程</span>
+        <span class="gv-title">目标过程</span>
         <span v-if="goal" class="gv-state" :class="'st-' + stateClass">{{ stateLabel }}</span>
       </div>
     </template>

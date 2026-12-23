@@ -11,7 +11,7 @@ import { SSE_LABELS, SSE_TONES } from './eventContract.generated.js'
 const LEDGER_LABELS = {
   tool: '工具', approval: '工具审批', subagent: '子智能体', subagent_route: '派遣路由',
   agent: '智能体', stop: '用户停止', interrupted: '中断收尾', detach: '断线中止',
-  deep_verify: '完成申请', deep_note: '深度执行进展', deep_outcome: '深度执行结果'
+  deep_verify: '完成申请', deep_note: '目标进展', deep_outcome: '目标结果'
 }
 const LEDGER_TONES = {
   tool: 'tool', approval: 'card', subagent: 'sub', subagent_route: 'sub', agent: 'sub',

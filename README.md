@@ -259,7 +259,7 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 3. 在「知识库」新建库（绑定向量模型）→ 上传文档（或粘贴网页 URL）→ 等待解析完成
 4. 回到「对话」提问：句末 `[N]` 角标点开即见来源全文与原文图片
 5. 在「智能体 → 技能 / MCP 外部工具」装配能力，或在智能体高级设置导入 HTTP 工具 / 挂载已发布工作流，或在系统设置开启沙盒后让助手执行命令、交付产物（`/artifacts` 查看下载）
-6. 需要把一件事的对话、文件与产物放在一起时，在侧栏新建**工作区**（选你电脑上的文件夹，可多个）；需要长任务自动推进、先出计划再执行时用 `/deep`（或 `/深度`）
+6. 需要把一件事的对话、文件与产物放在一起时，在侧栏新建**工作区**（选你电脑上的文件夹，可多个）；需要长任务自动推进用 `/goal`（别名 `/目标`），只想先出计划不自动推进用 `/plan`
 
 ## 功能详解
 
@@ -272,8 +272,9 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 - **上下文管理**：悬浮模型行可设置思考强度，并显示该模型登记的上下文窗口；输入框右下的容量圆环展示本轮上下文占用（最终轮那一次请求的输入）占窗口比例，并列出网关实测的用量去向（本轮送入及其未缓存输入 / 缓存读取 / 缓存写入、输出及其中思考）——只报实测值，不按消息结构估分类；接近窗口容量时自动折叠早期轮次为摘要，也可 `/compact` 手动压缩或带一句摘要要求重新压缩，压缩位置在对话流中留「已压缩上下文」分隔线
 - **多模态输入**：图片（一轮最多 20 张、单张 ≤50MB，经视觉模型理解后参与回答；`chat.maxImagesPerMessage` / `chat.maxImageMb`）与文件附件（一轮最多 5 个、单个 ≤15MB，`chat.maxAttachmentsPerMessage` / `chat.maxAttachmentMb`，含 PDF / Word / Excel / PPT 与文本代码类）读出正文作为该问材料；支持粘贴、拖拽与「+」上传，长文本粘贴自动收为附件卡片
 - **引用资料**：`@` 或「+」面板的引用页，四类内容按当轮生效——知识库（收窄检索范围）、文档（相关内容直接带入）、智能体（本轮强制咨询一次）、技能（正文逐字带入）；`#` 另可引用历史问答（最多 10 条）
-- **深度执行**：`/deep`（或 `/深度`，手机在「+」→ 本轮模式）把一件事交出去：先产出执行计划卡，批准后自动跨轮推进。卡上只放「目标 + 前三步 + 卡脚」，完整计划、版本轨、逐版意见与步骤级 diff 在右侧抽屉（PC 560px / H5 全屏），历史版本只读、只有当前版可裁决。确认栏提供**确认 / 提修改意见 / 取消**：同一轮内按意见升版、消息流不新增气泡；挂起有倒计时。批准后仍可在输入框继续调整：执行中的插话只影响尚未执行的步骤、不改计划正文；需要重排则按新意见重新规划，新卡标出血缘（基于哪一版、已执行到 N/M），旧卡执行记录与产物保留。执行进度以会话任务清单为数据源（校验清单与消息轮次一致），卡上只报进度摘要，逐条清单归位底部任务清单；执行详情抽屉按步骤展示工具、产物与失败步骤，无对应清单时退回计划步骤预览
-- **深度执行条**：计划批准后输入一句话即入队自动续跑，不需要逐轮点继续。输入框顶部执行条分「身份 / 进度 / 动作」三段：显示任务原文与版本、轮次与预算进度，提供暂停、继续、修改原文与取消；取消需就地二次确认，历史、过程与终态卡都保留。运行中插话时目标让位，当前轮答完自动接续；终态卡留在对应执行回声下不消失，可查看过程与删除记录。助手通过 `goal_submit` 提交完成申请并附证据（产物 / 文件 / 命令 / 测试），平台逐条核验结构、环境与退出码后才判定完成；无法自行解决时转「已暂停」并写明原因。自动推进轮数上限 20 轮（代码常量）与软阈值收敛提示兜底
+- **计划模式**：`/plan`（别名 `/计划`）或 `/` 面板里的「计划」让普通一轮先出执行计划：输入框出现「计划」chip，删除即关闭；发送即消费，只影响本轮，批准或修改后在同一轮继续回答。卡上只放「目标 + 前三步 + 卡脚」，完整计划、版本轨、逐版意见与步骤级 diff 在右侧抽屉（PC 560px / H5 全屏），历史版本只读、只有当前版可裁决。确认栏提供**确认 / 提修改意见 / 取消**：同一轮内按意见升版、消息流不新增气泡；挂起有倒计时。
+- **目标模式**：`/goal`（别名 `/目标`，手机在「+」→ 本轮模式）把长任务交出去：首轮与计划模式共用同一张执行计划卡，批准后在同一轮继续执行并自动跨轮推进。批准后仍可在输入框继续调整：执行中的插话只影响尚未执行的步骤、不改计划正文；需要重排则按新意见重新规划，新卡标出血缘（基于哪一版、已执行到 N/M），旧卡执行记录与产物保留。执行进度以会话任务清单为数据源（校验清单与消息轮次一致），卡上只报进度摘要，逐条清单归位底部任务清单；执行详情抽屉按步骤展示工具、产物与失败步骤，无对应清单时退回计划步骤预览
+- **目标条**：计划批准后输入一句话即入队自动续跑，不需要逐轮点继续。输入框顶部执行条分「身份 / 进度 / 动作」三段：显示任务原文与版本、轮次与预算进度，提供暂停、继续、修改原文与取消；取消需就地二次确认，历史、过程与终态卡都保留。运行中插话时目标让位，当前轮答完自动接续；终态卡留在对应执行回声下不消失，可查看过程与删除记录。助手通过 `goal_submit` 提交完成申请并附证据（产物 / 文件 / 命令 / 测试），平台逐条核验结构、环境与退出码后才判定完成；无法自行解决时转「已暂停」并写明原因。自动推进轮数上限 20 轮（代码常量）与软阈值收敛提示兜底
 - **人在回路**：工具执行确认卡（批准 / 拒绝 / 超时按拒绝）、智能体提问卡（单选与多选，未作答不自动选择）、计划确认卡三类卡片随流弹出并落库，关闭页面后重新进入仍在原处，未处理期间铃铛提示待办
 - **过程可视化**：整轮「文本段 + 工具段 + 产物段」编为消息时间线随消息落库，完成后折叠为一行总览（只报整轮墙钟耗时），展开是一行一步的执行清单；工具大输出超上限时整份留存，可在卡上「查看完整输出」读回或检索；会话事件账本按轮记录工具步与耗时、审批 / 提问 / 计划三张卡、产物、编排与轮终态，界面按人话渲染并以时间轴回放，会话级与单轮级都能打开，支持导出
 - **代码与图表**：回答中的 HTML / SVG 代码块可弹层预览，Python / Node / Shell 可一键在沙盒运行并回填输出；`echarts` 与 `mermaid` 代码块在正文原位渲染为交互图表与示意图，配色跟随主题
@@ -472,7 +473,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `POST /api/ai/chat/attachment`、`/attachment/live` | 聊天附件上传换 fileId / 批量校验附件是否仍可重发 |
 | `POST /api/ai/tool-approval/{approvalId}`、`GET /tool-approval/pending` | 工具执行确认裁决 / 待裁决卡恢复 |
 | `POST /api/ai/ask-user/{askId}`、`GET /ask-user/pending` | 回答智能体提问 / 待答提问卡恢复 |
-| `POST /api/ai/deep/plan-approval/{planApprovalId}`、`GET /deep/plan-approval/pending` | 深度执行计划裁决（批准 / 取消 / `supersede` 继续对话）/ 待批准计划恢复 |
+| `POST /api/ai/deep/plan-approval/{planApprovalId}`、`GET /deep/plan-approval/pending` | 计划裁决（批准 / 取消 / `supersede` 继续对话）/ 待批准计划恢复 |
 | `POST /api/ai/session/{id}/compact`、`GET /session/{id}/history-summary` | 手动压缩上下文（可带摘要要求）/ 当前生效摘要 |
 | `GET /api/ai/session/{id}/events`、`GET /session/{id}/todos` | 会话事件账本（按轮过程回放）/ 任务清单快照 |
 | `GET /api/ai/tool-output/{spillId}`、`GET /tool-output/{spillId}/search` | 工具大输出外溢原文读回 / 在留存原文中检索 |
@@ -481,7 +482,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `GET /api/ai/session/{id}/model`、`PUT /session/{id}/permission`、`GET /session/{id}/workspace` | 会话记录的模型与档位 / 会话级权限档位（research·standard·autonomous，空=跟随智能体）/ 所属工作区与源文件夹 |
 | `GET+POST+DELETE /api/ai/session/{id}/share`、`GET /session-shares`、`DELETE /session-shares/{sessionId}`、`DELETE /session-shares/{sessionId}/record` | 会话只读分享：查询 / 开启（返回 token）/ 关闭 / 列表管理 / 清除记录 |
 | `DELETE /api/ai/message-group/{assistantMessageId}`、`POST /message-group/undo`、`POST /message-group/switch` | 按消息组删除本轮 / 撤销删除 / 切换回答版本 |
-| `POST /api/ai/chat/deep`、`POST /chat/deep/{goalId}`、`GET /chat/deep/pending`、`GET /chat/session/{id}/deep`、`/deep/events` | 深度执行：创建（`{sessionId,objective}`）/ 动作（`pause`·`resume`·`edit`·`cancel`·`delete`）/ 待处理执行恢复 / 会话当前执行视图 / 执行过程账本 |
+| `POST /api/ai/chat/deep`、`POST /chat/deep/{goalId}`、`GET /chat/deep/pending`、`GET /chat/session/{id}/deep`、`/deep/events` | 目标模式：创建（`{sessionId,objective}`）/ 动作（`pause`·`resume`·`edit`·`cancel`·`delete`）/ 待处理执行恢复 / 会话当前执行视图 / 执行过程账本 |
 | `POST /api/ai/v1/chat/completions`、`POST /api/ai/v1/responses` | OpenAI 兼容端点：`model` 填智能体 id；Chat Completions 支持非流式 / 真增量流式 / usage / 只读 function calling，Responses 使用 `input` / `instructions` 并支持 `response.created` / `output_text.delta` / `completed` 流事件；临时会话跑完即删，用量按 API Key 归属计量 |
 | `POST /api/ai/v1/embeddings`、`GET /api/ai/v1/models/embeddings`、`GET /api/ai/v1/me` | 对外嵌入模型 / 可用嵌入模型清单 / 当前 API Key 身份与可用 scope |
 | `POST /api/ai/v1/retrieval`、`GET /api/ai/v1/kbs`、`/kbs/{id}`、`/kbs/{id}/documents`、`POST /api/ai/v1/kbs`、`/kbs/{id}/documents` | 对外知识库检索与知识库 / 文档读写（受 API Key scope `kb.read` / `kb.write` 管控） |
@@ -572,7 +573,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `tool_status` | 调用工具 | 工具名 / 状态（done\|error）/ 结果或错误（含尝试次数 `attempts`） |
 | `tool_output` | 沙盒命令执行中 | 命令输出逐行增量（实时流式） |
 | `approval_required` | 有副作用工具执行前等待确认 | `{approvalId,tool,args,timeoutMs}`（批准 / 拒绝经 `POST /api/ai/tool-approval/{id}`） |
-| `deep_plan_delta` | 深度执行产出计划时 | 计划文本增量（执行计划卡流式成形） |
+| `deep_plan_delta` | 计划产出时 | 计划文本增量（执行计划卡流式成形） |
 | `deep_plan_approval` | 计划生成完毕、等待确认 | `{planApprovalId,plan,timeoutMs,auto?}`（确认 / 取消 / 带稿批准经 `POST /api/ai/deep/plan-approval/{id}`，继续对话走同端点 `supersede`） |
 | `deep_plan_cancelled` | 计划未批准（取消或超时收尾） | `{}`（卡片定格「未批准」，本轮停止） |
 | `deep_plan_superseded` | 用户提修改意见、本版被取代 | `{}`（卡片定格「已被取代」，意见作为新消息在同会话继续） |
@@ -698,7 +699,7 @@ spring:
 | 工作流定时触发 | 内置节拍(30s) | 扫描到期的定时工作流并派发已发布版本运行（先推进 `next_run_at` 防重复） |
 | Trace 线上采样 | `trace.samplingIntervalMs`(1d) | 线上对话按规则入采样池（差评必采 + 无引用 / 随机限额），供标注回流评测集 |
 
-**深度执行调度器**独立于 `ScheduleCenter`：`GoalScheduler` 按 `chat.goal.tickMs`（默认 2s）节拍批量认领（`claimBatch` 5）到期的目标轮次，用 DB 租约条件更新（`leaseSeconds` 300）保证同一目标只有一个副本在执行，心跳超过 `heartbeatStaleSeconds` 判失活并在 `staleGraceSeconds` 宽限后恢复或转暂停；`workers`（4）为并发执行线程数（改动需重启）。
+**目标调度器**独立于 `ScheduleCenter`：`GoalScheduler` 按 `chat.goal.tickMs`（默认 2s）节拍批量认领（`claimBatch` 5）到期的目标轮次，用 DB 租约条件更新（`leaseSeconds` 300）保证同一目标只有一个副本在执行，心跳超过 `heartbeatStaleSeconds` 判失活并在 `staleGraceSeconds` 宽限后恢复或转暂停；`workers`（4）为并发执行线程数（改动需重启）。
 
 **MCP 连接巡检**由 `McpClientService` 自身的 `@Scheduled` 驱动（固定 60s 节拍、内部按 `mcp.patrolIntervalMs` 节流），只检查非空闲池里处于 connected 的服务；`listTools` 失败才翻红并接退避重试，远程调用一律在锁外执行。
 
@@ -827,7 +828,7 @@ curl -X POST http://localhost:8090/ai/api/ai/v1/chat/completions \
 1. 知识库上传含图片 docx → 解析进度 → 问答引用 `[N]` 溯源与图片展示
 2. 智能体对话：开启工具后让模型执行计算 / 生成产物卡片 → 定时任务触发一次执行看历史
 3. 沙盒：对话中要求「用 Python 生成数据并统计」→ 观察工具状态与实时输出流 → 产物交付卡 → 预览台整屏预览 → `/artifacts` 可下载
-4. 长任务：`/deep` 起一次深度执行 → 计划卡改意见看同轮升版与版本抽屉 → 批准后自动跨轮推进 → 执行条暂停 / 继续 / 取消 → 终态卡与过程抽屉可回看
+4. 长任务：`/goal` 起一次目标模式 → 计划卡改意见看同轮升版与版本抽屉 → 批准后自动跨轮推进 → 执行条暂停 / 继续 / 取消 → 终态卡与过程抽屉可回看
 5. 设置页修改检索参数 → 检索调试对比前后召回差异 → 检索评估页验证指标
 6. 租户：`/apply` 提交开通申请 → `/tenants` 批准 → 用返回的管理员口令登录走首登引导 → 生成邀请 → `/join/{token}` 注册新成员
 7. 通知：配置 SMTP → 发送测试邮件 → 勾选个人通知偏好 → 触发一条待审批通知；配置 VAPID 后在个人设置订阅 Web Push 并发送测试推送

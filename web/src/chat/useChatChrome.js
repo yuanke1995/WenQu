@@ -89,7 +89,7 @@ const createBaseState = (ctx, env, tools) => {
   const router = ctx.router
   const route = ctx.route
 
-  // 深度执行是否已上膛（还没发出去）：靠输入框里那颗 chip 表示，× 退出。
+  // 目标模式是否已上膛（还没发出去）：靠输入框里那颗 chip 表示，× 退出。
   // ctx 给了 ref 就共用同一份状态，否则本 composable 自持一份。
   const goalArmed = isRef(ctx.goalArmed) ? ctx.goalArmed : ref(!!read(ctx.goalArmed))
   const goalStarting = isRef(ctx.goalStarting) ? ctx.goalStarting : ref(!!read(ctx.goalStarting))
@@ -499,6 +499,7 @@ const createChipActions = (ctx, tools, base, input) => {
     goalArmed: base.goalArmed.value,
     hasSessionGoal: !!read(ctx.sessionGoal),
     teamEnabled: !!read(ctx.teamEnabled),
+    planModeOn: !!read(ctx.planModeOn),
     files: read(ctx.pendingFiles) || [],
     images: read(ctx.pendingImages) || [],
     mentions: read(ctx.pendingMentions) || [],
@@ -517,7 +518,7 @@ const createChipActions = (ctx, tools, base, input) => {
   })
   // 只剪「上一次在 DOM 里、这一次不在了」的：程序化新增的条目 DOM 还没同步，全量比会误剪。
   const onKeys = keys => {
-    const { removed, goalOff, teamOff } = prunedChipKeys(keys, inlineKeys.value)
+    const { removed, goalOff, teamOff, planOff } = prunedChipKeys(keys, inlineKeys.value)
     inlineKeys.value = keys
     if (!removed.length) return
     const gone = new Set(removed)
@@ -531,6 +532,7 @@ const createChipActions = (ctx, tools, base, input) => {
     prune(ctx.pendingHistoryRefs, histKeyOf)
     prune(ctx.pickedSkills, skillKeyOf)
     if (goalOff) base.goalArmed.value = false
+    if (planOff && read(ctx.planModeOn)) ctx.setPlanMode(false)
     // 团队 chip 被用户删掉才算关闭；状态驱动移除（服务端已关）时 teamEnabled 已是 false，不重复调接口
     if (teamOff && read(ctx.teamEnabled)) ctx.closeTeam?.()
   }

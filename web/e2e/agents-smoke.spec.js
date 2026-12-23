@@ -103,7 +103,7 @@ test('智能体页能开：卡片渲染 + 进配置 + 回列表 + 新建入口',
   await expect(page.locator('.ap-title')).toHaveText('冒烟助手')
   // 能力行与生效摘要都在（两处都吃 agentDefaults + CAPS）
   await expect(page.getByText('运行方式')).toBeVisible()
-  await expect(page.getByText('深度执行', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('目标模式', { exact: false }).first()).toBeVisible()
 
   // 3) 返回列表
   await page.getByRole('button', { name: '取消' }).click()

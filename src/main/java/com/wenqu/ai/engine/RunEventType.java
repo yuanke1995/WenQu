@@ -35,14 +35,14 @@ public enum RunEventType {
     ASK_USER("ask_user", "onAskUser", "提问卡", "card", true, false),
     PLAN("plan", "onPlan", "本轮步骤", "card", true, true),
     DEEP_PLAN_DELTA("deep_plan_delta", "onDeepPlanDelta", null, null, false, false),
-    DEEP_PLAN_APPROVAL("deep_plan_approval", "onDeepPlanApproval", "深度执行计划待批准", "card", true, false),
-    DEEP_PLAN_CANCELLED("deep_plan_cancelled", "onDeepPlanCancelled", "深度执行计划未批准", "card", true, false),
-    DEEP_PLAN_SUPERSEDED("deep_plan_superseded", "onDeepPlanSuperseded", "深度执行计划被取代", "card", true, false),
+    DEEP_PLAN_APPROVAL("deep_plan_approval", "onDeepPlanApproval", "计划待批准", "card", true, false),
+    DEEP_PLAN_CANCELLED("deep_plan_cancelled", "onDeepPlanCancelled", "计划未批准", "card", true, false),
+    DEEP_PLAN_SUPERSEDED("deep_plan_superseded", "onDeepPlanSuperseded", "计划被取代", "card", true, false),
     TODO("todo", "onTodo", "任务清单", null, false, true),
-    /** 深度执行态变更：进镜像（断线重连要能重建执行面板）；账本由 GoalService 按执行 ID 单独写。 */
-    DEEP_STATE("deep_state", "onDeepState", "深度执行态", null, false, true),
-    /** 深度执行跨轮续跑开了新的一轮（后台轮）：前端据此自动接流。 */
-    DEEP_TURN("deep_turn", "onDeepTurn", "深度执行续跑", null, false, false),
+    /** 目标模式态变更：进镜像（断线重连要能重建执行面板）；账本由 GoalService 按执行 ID 单独写。 */
+    DEEP_STATE("deep_state", "onDeepState", "目标状态", null, false, true),
+    /** 目标模式跨轮续跑开了新的一轮（后台轮）：前端据此自动接流。 */
+    DEEP_TURN("deep_turn", "onDeepTurn", "目标续跑", null, false, false),
     RETRIEVED("retrieved", "onRetrieved", "检索", "retr", true, true),
     /** 本轮有一条技能被读取（点名注入或模型按需读取）；刷新后回看要能重建「已按技能 X 执行」芯片。 */
     SKILL_HIT("skill_hit", "onSkillHit", "技能命中", null, true, false),

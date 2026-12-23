@@ -96,7 +96,7 @@ public class AgentxContinuationSession {
         }
     }
 
-    /** 深度执行第 1 轮：进计划位（与手动计划模式同一道 plan 门禁）。 */
+    /** 目标模式第 1 轮：进计划位（与手动计划模式同一道 plan 门禁）。 */
     public void engagePlan(ChatCommand cmd, boolean planFirst, com.wenqu.ai.engine.RunChannel channel) {
         if (!planFirst){ return; }
         boolean engaged = sessions.setPlanMode(cmd, true);

@@ -3,8 +3,8 @@ package com.wenqu.ai.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-/** 开始深度执行请求。 */
-@Schema(description = "开始深度执行请求")
+/** 开始目标模式请求。 */
+@Schema(description = "开始目标模式请求")
 @Data
 public class DeepStartRequest  {
     @Schema(description = "会话 ID")

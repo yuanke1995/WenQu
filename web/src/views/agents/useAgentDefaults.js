@@ -117,7 +117,7 @@ export function useAgentDefaults(deps) {
   })
   /** 能力摘要只列与系统默认不同的项（与徽标同一判据）；没有任何差异时说明其余跟随全局 */
   const summaryCapsList = computed(() => {
-    const goal = form.value.goalEnabled === 0 ? '深度执行关闭' : '深度执行'
+    const goal = form.value.goalEnabled === 0 ? '目标模式关闭' : '目标模式'
     const parts = []
     for (const c of CAPS) {
       if (!capOverridden(c)) continue

@@ -185,7 +185,6 @@ import { useChatScroll } from '../chat/useChatScroll'
 import { useChatPanels } from '../chat/useChatPanels'
 import { useHeadStatus } from '../chat/useHeadStatus'
 import { useRunSettings } from '../chat/useRunSettings'
-import { parseDeepCommand } from '../chat/deepCommand'
 import TurnChangesCard from '../components/TurnChangesCard.vue'
 import { splitAtts } from '../chat/attachments'
 import { useEditResend } from '../chat/useEditResend'
@@ -237,7 +236,7 @@ const api = { debugRetrieval, deleteMessageGroup, submitFeedback: apiSubmitFeedb
               addEvalCase, getSessionShare, enableSessionShare, disableSessionShare,
               getSessionWorkspace, getPermissionPresets, setSessionPermission,
               openProjectFolder, updateProjectItem, createSkill }
-const icons = { CompressOutlined, AimOutlined, FileTextOutlined, PlusOutlined,
+const icons = { CompressOutlined, AimOutlined, OrderedListOutlined, FileTextOutlined, PlusOutlined,
                 PaperClipOutlined, BookOutlined, HistoryOutlined, ThunderboltOutlined,
                 DatabaseOutlined, RobotOutlined, AppstoreOutlined }
 const slashApi = { listSlashCommands, executeSlashCommand }
@@ -388,7 +387,7 @@ const g = {
   win: window, doc: document, window, document, storage: localStorage,
   isNarrow, isCoarse,
   api, apiSubmitFeedback, updateProjectItem,
-  copyText, exportAnswerMd, exportSessionMarkdown, parseDeepCommand,
+  copyText, exportAnswerMd, exportSessionMarkdown,
   resolveImg, openImages, previewUrl, openSource, hoveredRef,
   fmtSize, fmtWindow, oneLine, histItemDigest, histItemTitle, isPastedText,
   pasteTitle, pasteSub, histChipLabel: histItemTitle,
@@ -558,6 +557,8 @@ const {
     focusInput: () => page.chrome?.focusInput?.(),
     pickAttachments: () => page.chrome?.pickAttachments?.(),
     serverCommands: () => slash.serverCommands.value,
+    planModeOn: () => planModeOn.value,
+    runPlanCommand: (...a) => page.actions?.runPlanCommand?.(...a),
     armGoal: (...a) => page.actions?.armGoal?.(...a),
     startGoalNow: (...a) => page.deepask?.startGoalNow?.(...a),
     goalEntryVisible: () => page.deepask?.goalEntryVisible.value ?? false,
@@ -740,7 +741,7 @@ const {
     notify: message
   }))
 
-// ---- 深度执行、提问面板与初始化 ----
+// ---- 目标模式、提问面板与初始化 ----
 const {
   goalEntryVisible, startGoalNow, onGoalEditKeydown, pendingAsk,
   askQueueCount, askPage, askCustomRef, askNow,

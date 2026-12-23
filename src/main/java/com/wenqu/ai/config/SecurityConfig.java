@@ -159,7 +159,7 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     private static boolean isChatCoreEndpoint(String method, String path) {
         if ("POST".equals(method) && path.equals("/api/ai/chat")){ return true; }
-        // 问答链路的其余端点（附件/停止/插话/接流/审批卡/提问卡/深度执行）：见 isChatFlowEndpoint
+        // 问答链路的其余端点（附件/停止/插话/接流/审批卡/提问卡/目标模式）：见 isChatFlowEndpoint
         if (isChatFlowEndpoint(method, path)){ return true; }
         if ("POST".equals(method) && path.equals("/api/ai/feedback")){ return true; }
         return false;
@@ -551,7 +551,7 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     /**
      * 问答链路端点（登录用户可用；各端点的资源归属在 Service 层按 uid 严格校验）：
-     * 附件上传、消息 diff、停止/插话/接流、工具审批与外溢读回、提问卡、深度执行、会话深度面板。
+     * 附件上传、消息 diff、停止/插话/接流、工具审批与外溢读回、提问卡、目标模式、会话目标面板。
      */
     private static boolean isChatFlowEndpoint(String method, String path) {
         if (isChatAttachmentEndpoint(method, path)){ return true; }
@@ -601,7 +601,7 @@ public class SecurityConfig implements WebMvcConfigurer {
         // GET /ask-user/pending 是卡片恢复入口（会话加载时取自己的待答提问），同样只按 uid 过滤。
         if (("POST".equals(method) || "GET".equals(method)) && (path.equals("/api/ai/ask-user")
                 || path.startsWith("/api/ai/ask-user/"))) { return true; }
-        // 深度执行的人在回路（计划裁决 + 目标卡）：POST /deep/plan-approval/{id} 归属由
+        // 目标模式的人在回路（计划裁决 + 目标卡）：POST /deep/plan-approval/{id} 归属由
         // resolvePlanApproval 按"裁决人 uid == 发起轮次用户"严格校验；等待窗口默认 10 分钟，
         // 放行保证等待期间 JWT 过期能拿到干净的「已失效」错误。GET /deep/plan-approval/pending 是
         // 卡片恢复入口（会话加载时取自己的待批准计划），同样只按 uid 过滤。
@@ -611,7 +611,7 @@ public class SecurityConfig implements WebMvcConfigurer {
     }
 
     private static boolean isDeepExecutionEndpoint(String method, String path) {
-        // 深度执行：POST /chat/deep（创建即开始）、POST /chat/deep/{id}（暂停/继续/改目标）、
+        // 目标模式：POST /chat/deep（创建即开始）、POST /chat/deep/{id}（暂停/继续/改目标）、
         // GET /chat/deep/pending（目标卡恢复）、GET /chat/session/{id}/deep 与 .../deep/events
         // （右栏面板与过程深链）——归属一律按登录 uid 严格校验（目标行带 user_id，非本人一律拒）；
         // 放行是为了普通用户能用。会话路径挂在 /chat/session 下，不在上面的 /api/ai/session/ 白名单里，

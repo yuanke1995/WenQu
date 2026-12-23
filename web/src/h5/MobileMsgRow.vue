@@ -14,7 +14,7 @@
              与输入框上方那条目标条同源）。/deep 那串字收进悬浮行；状态词只在这一条就是当前目标时才给 -->
         <div v-if="m.goalCommand || m.goalPending" class="cmd-pill"
              :class="cmdState ? 'st-' + cmdState.cls : ''" :title="goalEchoTipOf(goal, m.goalCommand)">
-          <aim-outlined class="cmd-ic" /><span>深度</span><span v-if="cmdState"> · {{ cmdState.label }}</span>
+          <aim-outlined class="cmd-ic" /><span>目标</span><span v-if="cmdState"> · {{ cmdState.label }}</span>
         </div>
         <div class="ububble">
           <div v-if="m.content" class="u-text">{{ m.content }}</div>

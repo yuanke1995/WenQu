@@ -156,10 +156,10 @@ export const projectDebugStages = d => {
   ]
 }
 
-/** 发送时的 /deep 兜底意图：无匹配放行、未开启提示、带任务立目标、无任务翻转上膛。 */
-export const deepCommandIntent = (parsed, goalModeOn, goalArmed) => {
-  if (!parsed || !parsed.matched) return { matched: false }
-  if (!goalModeOn) return { matched: true, kind: 'unsupported' }
-  if (parsed.task) return { matched: true, kind: 'start', task: parsed.task }
-  return { matched: true, kind: 'toggleArm', armed: !goalArmed }
+/** 发送时的 /goal 兜底意图：未开启提示、带任务立目标、无任务翻转上膛。 */
+export const goalCommandIntent = (task, goalModeOn, goalArmed) => {
+  if (!goalModeOn) return { kind: 'unsupported' }
+  const text = String(task || '').trim()
+  if (text) return { kind: 'start', task: text }
+  return { kind: 'toggleArm', armed: !goalArmed }
 }

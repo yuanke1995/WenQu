@@ -144,7 +144,7 @@
     </div>
   </BottomSheet>
   <!-- 目标操作：第一行只留主行动，其余动作收在这里（触屏点不开 hover，也不能把四颗图标挤在一行） -->
-  <BottomSheet :open="goalActionsOpen" title="深度执行操作" max-height="60dvh" @close="closeGoalActions()">
+  <BottomSheet :open="goalActionsOpen" title="目标操作" max-height="60dvh" @close="closeGoalActions()">
     <div class="m-goalact">
       <button v-if="goalDelivery" type="button" class="m-goalact-row" @click="actFromGoalSheet('delivery')">
         <folder-open-outlined class="m-goalact-ic" />
@@ -167,7 +167,7 @@
         <span class="m-goalact-s">结束并留痕：历史与过程都保留</span>
       </button>
       <div v-if="goalCancelAsk" class="m-goalact-confirm">
-        <div class="m-goalact-ct">取消这次深度执行？</div>
+        <div class="m-goalact-ct">取消这个目标？</div>
         <div class="m-goalact-cs">停止自动推进，已经跑出的 <b>{{ mGoalRounds }} 轮</b>、正文与过程都会保留；以后想看，终态卡还在这儿。</div>
         <div class="m-goalact-ca">
           <button type="button" class="m-rec-btn ghost" @click="unaskGoalCancel()">继续推进</button>

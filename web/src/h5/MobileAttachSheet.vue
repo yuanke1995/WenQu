@@ -1,19 +1,19 @@
 <template>
-  <!-- 「+」菜单 sheet：顶部一块「本轮模式」（深度执行），下面技能 / 引用(@) / 历史(#) / 附件
-       四个分页。PC 上 @ 与 # 由输入框敲字符唤起（桌面习惯），深度执行走 /deep；移动端这些
+  <!-- 「+」菜单 sheet：顶部一块「本轮模式」（目标模式），下面技能 / 引用(@) / 历史(#) / 附件
+       四个分页。PC 上 @ 与 # 由输入框敲字符唤起（桌面习惯），目标模式走 /goal；移动端这些
        键盘路径都没有，这些入口统一收进这里。选中项以 chip 形式回显在输入框上方
        （由主壳渲染），本 sheet 只管挑选。 -->
   <BottomSheet :open="open" :title="TABS.find(t => t.key === tab).title" max-height="78dvh" @close="$emit('close')">
     <div class="as">
       <!-- ==================== 本轮模式 ====================
-           深度执行是唯一模式入口：点了就把输入框那句交出去，跨轮自动推进，
+           目标模式是唯一模式入口：点了就把输入框那句交出去，跨轮自动推进，
            没有正文就在主壳里提示先写一句。工具条上不放它——四颗药丸固定要 360px，
            360px 屏会把送出键挤出输入卡。 -->
       <div class="as-mode">
         <button v-if="goalModeOn && (!sessionGoal || goalTerminal)" class="as-row" type="button" @click="$emit('goal')">
           <aim-outlined class="as-ic" />
           <span class="as-main">
-            <span class="as-name">深度执行</span>
+            <span class="as-name">目标模式</span>
             <span class="as-desc">跨轮自动推进，可随时停止</span>
           </span>
         </button>
@@ -161,7 +161,7 @@ const {
   histPool, isHistPicked, toggleHistoryRef,
   pendingFiles, pendingImages, addFiles, removePendingFile, removePendingImage,
   pendingHistoryRefs, pendingMentions,
-  // 深度执行入口吃引擎那份共享状态。显隐与 PC 同一条判据：这一条会话已有活执行时
+  // 目标模式入口吃引擎那份共享状态。显隐与 PC 同一条判据：这一条会话已有活执行时
   // 不再出现（换任务走执行条上的编辑/删除），结束之后可以再起一条新的。
   goalModeOn, sessionGoal, goalTerminal
 } = engine

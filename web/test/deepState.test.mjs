@@ -6,7 +6,7 @@ import {
   goalCanPauseOf, goalCanResumeOf, goalCanEditOf, goalVersionLabelOf
 } from '../src/chat/deepState.js'
 
-test('深度执行：状态词与色调覆盖六档', () => {
+test('目标模式：状态词与色调覆盖六档', () => {
   assert.equal(goalStateLabelOf({ status: 'RUNNING' }), '进行中')
   assert.equal(goalStateClassOf({ status: 'RUNNING' }), 'running')
   assert.equal(goalStateLabelOf({ status: 'RUNNING', phase: 'COMPLETION_CHECK' }), '确认中')
@@ -18,27 +18,27 @@ test('深度执行：状态词与色调覆盖六档', () => {
   assert.equal(goalStateLabelOf({ status: 'ENDED_INCOMPLETE' }), '已取消')
 })
 
-test('深度执行：轮次只报已跑轮数，不暴露兜底上限', () => {
+test('目标模式：轮次只报已跑轮数，不暴露兜底上限', () => {
   assert.equal(goalRoundLineOf(null), '')
   assert.equal(goalRoundLineOf({ round: 0, maxRounds: 40 }), '准备开始')
   assert.equal(goalRoundLineOf({ round: 3, maxRounds: 40 }), '第 3 轮')
 })
 
-test('深度执行：停因只在真停住时挂上限，其他人话可读', () => {
+test('目标模式：停因只在真停住时挂上限，其他人话可读', () => {
   assert.equal(goalBlockReasonOf({ status: 'PAUSED', endReason: 'round-limit', round: 40 }), '已到自动推进上限（第 40 轮），先停在这里')
   assert.equal(goalBlockReasonOf({ status: 'RUNNING', endReason: 'round-limit', round: 40 }), '')
   assert.equal(goalBlockReasonOf({ status: 'PAUSED', endReason: 'blocked' }), '受阻：助手报告目标无法继续')
   assert.equal(goalBlockReasonOf({ status: 'PAUSED', endReason: 'turn-failed', blockedReason: '模型超时' }), '这一轮没跑完：模型超时')
 })
 
-test('深度执行：预算百分比取整并夹在 0–100', () => {
+test('目标模式：预算百分比取整并夹在 0–100', () => {
   assert.equal(goalProgressPercentOf({ budget: { percent: 0.426 } }), 43)
   assert.equal(goalProgressPercentOf({ budget: { percent: 1.5 } }), 100)
   assert.equal(goalProgressPercentOf({ budget: { percent: -1 } }), 0)
   assert.equal(goalProgressPercentOf({}), null)
 })
 
-test('深度执行：终态卡与动作判据', () => {
+test('目标模式：终态卡与动作判据', () => {
   assert.equal(goalTerminalCardOf({ status: 'ACHIEVED' }), true)
   assert.equal(goalTerminalCardOf({ status: 'CANCELLED', endReason: 'cleared' }), false)
   assert.equal(goalTerminalCardOf({ status: 'RUNNING' }), false)
@@ -50,7 +50,7 @@ test('深度执行：终态卡与动作判据', () => {
   assert.equal(goalCanEditOf({ status: 'ACHIEVED' }), false)
 })
 
-test('深度执行：目标版本号按数值相加，不拼成 v01', () => {
+test('目标模式：目标版本号按数值相加，不拼成 v01', () => {
   assert.equal(goalVersionLabelOf(null), '')
   assert.equal(goalVersionLabelOf({ objectiveVersion: 0 }), 'v1')
   assert.equal(goalVersionLabelOf({ objectiveVersion: 2 }), 'v3')

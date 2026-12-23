@@ -71,7 +71,7 @@ export function useAgentListModel({ agents, kbOptions, isAdmin }) {
         if (n) parts.push(`技能 ${n}`)
       } else parts.push(c.label)
     }
-    if (a.goalEnabled === 0) parts.push('深度执行关')
+    if (a.goalEnabled === 0) parts.push('目标模式关')
     return parts
   }
   const capSummary = a => {

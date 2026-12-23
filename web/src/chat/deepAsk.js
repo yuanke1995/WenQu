@@ -1,8 +1,8 @@
 // @ts-check
-// 深度执行与智能体提问面板的纯判据：入口准入、正文选取、键盘意图、分页与选项投影、
+// 目标模式与智能体提问面板的纯判据：入口准入、正文选取、键盘意图、分页与选项投影、
 // 倒计时三态、提交准入、压缩收起判据。引擎值与动作由调用方注入，视图状态在 useDeepAsk.js。
 
-/** 深度执行入口是否可起：当前智能体允许，且本会话没有进行中的执行（终态后允许再起一条）。 */
+/** 目标模式入口是否可起：当前智能体允许，且本会话没有进行中的执行（终态后允许再起一条）。 */
 export const goalEntryAllowed = (goalModeOn, sessionGoal, goalTerminal) =>
   !!goalModeOn && (!sessionGoal || !!goalTerminal)
 

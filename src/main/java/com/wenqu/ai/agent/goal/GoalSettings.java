@@ -9,7 +9,7 @@ import com.wenqu.ai.config.ConfigDefaults;
  * <p>为什么单独一个类：这些值此前散落在 {@code GoalService} / {@code GoalScheduler} /
  * {@code GoalVerifier} 的调用点，改一个默认值要全仓搜。这里集中默认值、范围钳制与语义命名。
  *
- * <p>预算类参数已退役为代码常量（2026-11-14）：深度执行设置面板整体下线，
+ * <p>预算类参数已退役为代码常量（2026-11-14）：目标模式设置面板整体下线，
  * 自动推进轮数上限恒为 {@link #MAX_ROUNDS}=20；token/时长/工具调用三项硬预算
  * 整个机制随设置退役（目标行 budget_* 列已随 V15 迁移删除）。
  *

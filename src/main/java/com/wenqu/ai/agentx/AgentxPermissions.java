@@ -84,7 +84,7 @@ public final class AgentxPermissions {
      * <p><b>免确认名单由工具自己声明，不问渠维护名单</b>：遍历本轮工具表，逐把探测它的
      * {@code checkPermissions}——返回 {@link PermissionBehavior#PASSTHROUGH} 才表示工具把决定权交给框架默认分支，
      * 这类才需要问渠在免确认档补 ALLOW；返回 ASK/DENY/ALLOW 的工具已有自己的主张，问渠一律尊重。
-     * 于是 {@code plan_exit} 恒返回 ASK（深度执行计划卡）自动不会被吞，框架新增/改名任何工具都按自身声明
+     * 于是 {@code plan_exit} 恒返回 ASK（计划卡）自动不会被吞，框架新增/改名任何工具都按自身声明
      * 自动适配，不再需要「先全发再按名摘」这类名单补丁——那才是新增一把恒 ASK 工具就破功的根源。
      */
     public static PermissionContextState contextOf(ExecutionPolicy policy, java.util.Set<String> guestMcpAllow,

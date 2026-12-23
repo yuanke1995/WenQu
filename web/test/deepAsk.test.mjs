@@ -9,7 +9,7 @@ import { useDeepAsk } from '../src/chat/useDeepAsk.js'
 
 // ---------- 纯判据 ----------
 
-test('准入：允许深度执行且无进行中目标才显示入口，终态可再起一条', () => {
+test('准入：允许目标模式且无进行中目标才显示入口，终态可再起一条', () => {
   assert.equal(goalEntryAllowed(true, null, false), true)
   assert.equal(goalEntryAllowed(true, { id: 'g' }, false), false)
   assert.equal(goalEntryAllowed(true, { id: 'g' }, true), true)
@@ -294,9 +294,9 @@ test('一句话创建：失败归还正文、用户已打字不覆盖、prefill 
 
   const c3 = build()
   c3.refs.text.value = '输入框内容'
-  await c3.e.startGoalNow('/deep 预填')
+  await c3.e.startGoalNow('/goal 预填')
   assert.equal(c3.refs.text.value, '输入框内容')
-  assert.deepEqual(c3.log.startGoal, ['/deep 预填'])
+  assert.deepEqual(c3.log.startGoal, ['/goal 预填'])
 })
 
 test('就地编辑键盘：Enter 保存、Esc 取消并阻止冒泡、忙时不取消', () => {

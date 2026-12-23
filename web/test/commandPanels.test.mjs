@@ -5,7 +5,7 @@ import * as P from '../src/chat/commandPanels.js'
 import { useCommandPanels } from '../src/chat/useCommandPanels.js'
 
 const icons = {
-  CompressOutlined: 'CompressOutlined', AimOutlined: 'AimOutlined',
+  CompressOutlined: 'CompressOutlined', AimOutlined: 'AimOutlined', OrderedListOutlined: 'OrderedListOutlined',
   FileTextOutlined: 'FileTextOutlined', PlusOutlined: 'PlusOutlined',
   PaperClipOutlined: 'PaperClipOutlined', BookOutlined: 'BookOutlined',
   HistoryOutlined: 'HistoryOutlined', ThunderboltOutlined: 'ThunderboltOutlined',
@@ -46,7 +46,7 @@ const makeCtx = (over = {}) => {
   }
   const editing = { focus() { calls.editFocus++ } }
   const refs = {
-    text: ref(''), loading: ref(false), goalArmed: ref(false), goalEntryVisible: ref(false),
+    text: ref(''), loading: ref(false), goalArmed: ref(false), goalEntryVisible: ref(false), planModeOn: ref(false),
     sid: ref('s1'), title: ref('标题'), skills: ref([]), agents: ref([]),
     kbs: ref([]), docs: ref([]), agentFs: ref([]), kbFs: ref([]), docFs: ref([]),
     editingIdx: ref(null),
@@ -63,6 +63,7 @@ const makeCtx = (over = {}) => {
     loading: () => refs.loading.value,
     goalArmed: () => refs.goalArmed.value,
     goalEntryVisible: () => refs.goalEntryVisible.value,
+    planModeOn: () => refs.planModeOn.value,
     currentSessionId: () => refs.sid.value,
     currentSessionTitle: () => refs.title.value,
     skillList: () => refs.skills.value,
@@ -97,6 +98,7 @@ const makeCtx = (over = {}) => {
     compactContext: () => calls.runs.push('compact'),
     startGoalNow: t => calls.runs.push(['goal', t]),
     armGoal: v => calls.runs.push(['arm', v]),
+    runPlanCommand: args => calls.runs.push(['plan', args]),
     exportSessionMarkdown: (id, t) => calls.runs.push(['export', id, t]),
     createNewSession: () => calls.runs.push('new'),
     pickEditFiles: () => calls.runs.push('pickEditFiles'),
@@ -149,7 +151,7 @@ test('带参判定：别名+空格才认，普通空白/非 args 命令不认', 
 test('/ 命令过滤：别名前缀、别名+参数、名称/描述包含，空词返回全部', () => {
   const cmds = [
     { cmd: 'compact', name: '压缩上下文', desc: '腾出空间' },
-    { cmd: 'deep', aliases: ['深度'], args: true, name: '深度执行', desc: '跨轮' }
+    { cmd: 'deep', aliases: ['深度'], args: true, name: '目标模式', desc: '跨轮' }
   ]
   assert.equal(P.filterSlashCommands(cmds, 'com').length, 1)
   assert.equal(P.filterSlashCommands(cmds, 'com')[0].cmd, 'compact')
@@ -161,7 +163,7 @@ test('/ 命令过滤：别名前缀、别名+参数、名称/描述包含，空�
 })
 
 test('命令页/技能页过滤：名称描述别名合并匹配，技能按 name+description', () => {
-  const cmds = [{ cmd: 'compact', name: '压缩上下文', desc: '腾空间' }, { cmd: 'deep', name: '深度执行', desc: '' }]
+  const cmds = [{ cmd: 'compact', name: '压缩上下文', desc: '腾空间' }, { cmd: 'deep', name: '目标模式', desc: '' }]
   assert.equal(P.filterAddCommands(cmds, 'compact').length, 1)
   assert.equal(P.filterAddCommands(cmds, '腾空间').length, 1)
   assert.equal(P.filterAddCommands(cmds, 'zz').length, 0)
@@ -257,7 +259,7 @@ test('返回区间全部绑定，初始态干净', () => {
   assert.equal(p.addQuery.value, '')
   assert.equal(p.addListSize.value, 4)
   assert.equal(p.addRootRows.value.length, 4)
-  assert.equal(p.slashCommands.value.length, 3)
+  assert.equal(p.slashCommands.value.length, 4)
   assert.equal(p.EDIT_ADD_MOUNT, '.msg-inline-edit .add-mount')
 })
 
@@ -291,7 +293,7 @@ test('高亮导航：按当前面板取 ref、循环移动、筛空时不越界'
   p.setPanelHi(2)
   assert.equal(p.slashHi.value, 2)
   p.movePanelHi(1)
-  assert.equal(p.slashHi.value, 0)
+  assert.equal(p.slashHi.value, 3)
   p.movePanelHi(-1)
   assert.equal(p.slashHi.value, 2)
   p.slashQuery.value = 'zzzz'
@@ -422,18 +424,26 @@ test('命令执行：生成中被闸挡（noGate 例外）、参数先取、摘�
   assert.ok(calls.runs.includes('noGate'))
 })
 
-test('命令集按目标态现算，筛选词按别名/名称/描述命中', () => {
+test('命令集按计划/目标态现算，筛选词按别名/名称/描述命中', () => {
   const { ctx, refs, calls } = makeCtx()
   const p = useCommandPanels(ctx)
-  assert.deepEqual(p.slashCommands.value.map(c => c.key), ['act-compact', 'act-export', 'act-new'])
+  assert.deepEqual(p.slashCommands.value.map(c => c.key), ['act-compact', 'act-plan', 'act-export', 'act-new'])
+  const plan = p.slashCommands.value[1]
+  assert.equal(plan.cmd, 'plan')
+  assert.equal(plan.name, '计划')
+  plan.run('先出个方案')
+  assert.deepEqual(calls.runs.at(-1), ['plan', '先出个方案'])
+  refs.planModeOn.value = true
+  assert.equal(p.slashCommands.value[1].name, '关闭计划')
   refs.goalEntryVisible.value = true
-  assert.equal(p.slashCommands.value.length, 4)
-  const deep = p.slashCommands.value[1]
-  assert.equal(deep.cmd, 'deep')
-  deep.run('一句任务')
+  assert.equal(p.slashCommands.value.length, 5)
+  const goal = p.slashCommands.value[2]
+  assert.equal(goal.cmd, 'goal')
+  assert.deepEqual(goal.aliases, ['目标'])
+  goal.run('一句任务')
   assert.deepEqual(calls.runs.at(-1), ['goal', '一句任务'])
   refs.goalArmed.value = true
-  deep.run('')
+  goal.run('')
   assert.deepEqual(calls.runs.at(-1), ['arm', false])
   p.slashQuery.value = 'com'
   assert.equal(p.slashFiltered.value.length, 1)

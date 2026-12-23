@@ -95,7 +95,7 @@ function questionFor (i) {
       <div v-if="m.role === 'user' && (m.goalCommand || m.goalPending)"
            class="cmd-pill" :class="cmdState(m) ? 'st-' + cmdState(m).cls : ''"
            :title="goalEchoTipOf(goal, m.goalCommand)">
-        <aim-outlined class="cmd-ic" /><span>深度</span><span v-if="cmdState(m)"> · {{ cmdState(m).label }}</span>
+        <aim-outlined class="cmd-ic" /><span>目标</span><span v-if="cmdState(m)"> · {{ cmdState(m).label }}</span>
       </div>
       <div class="bubble" :class="m.role">
         <!-- 提问随行材料（图片/附件）：与主对话页、分享页共用同一个叶子 -->

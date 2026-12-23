@@ -150,7 +150,7 @@ public class ChatHitlController {
         return hitlWebService.listSessionEvents(sessionId, turns, turn);
     }
 
-    @Operation(summary = "深度执行计划裁决", description = "批准/退回重出/继续对话取代/拒绝 deep_plan_approval 事件下发的执行计划（人在回路）："
+    @Operation(summary = "计划裁决", description = "批准/退回重出/继续对话取代/拒绝 deep_plan_approval 事件下发的执行计划（人在回路）："
             + "批准可带编辑后的计划全文（body {approved:true,plan:\"...\"}，plan 空串=按模型原稿执行）；"
             + "退回重出（body {revise:true,plan:\"修改意见\"}）＝用户不满意本版，同一轮内模型按意见产出下一版，"
             + "可反复直到批准/拒绝/超时；继续对话（body {supersede:true,plan:\"修改意见\"}）＝用户带着修改意见继续对话，本版作废"

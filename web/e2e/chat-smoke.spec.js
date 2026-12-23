@@ -143,6 +143,46 @@ test('发问 → 流式回答 → done；刷新后历史仍在', async ({ page }
   expect(pageErrors, `刷新后页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })
 
+test('斜杠命令：/plan 打开计划模式 chip；带任务直接以 planMode=true 发送', async ({ page }) => {
+  const pageErrors = []
+  page.on('pageerror', e => pageErrors.push(e.message))
+  const chatBodies = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().endsWith('/proxy/api/ai/chat')) chatBodies.push(req.postDataJSON())
+  })
+
+  const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))
+  await page.goto('/chat')
+  await prefLoaded
+  const editor = page.locator('.composer-edit')
+  await expect(editor).toBeVisible()
+
+  await editor.fill('/plan')
+  await editor.press('Enter')
+  const chip = editor.locator('.cchip-plan')
+  await expect(chip).toBeVisible()
+  await expect(chip).toContainText('计划')
+  await expect(editor).not.toContainText('/plan')
+  expect(chatBodies).toEqual([])
+
+  await chip.locator('.cchip-del').click()
+  await expect(chip).toHaveCount(0)
+
+  await editor.fill('/plan 出个方案')
+  await editor.press('Enter')
+  await expect.poll(() => chatBodies.length).toBe(1)
+  expect(chatBodies[0]).toMatchObject({ question: '出个方案', planMode: true })
+  await expect(page.getByText(ANSWER, { exact: false }).first()).toBeVisible()
+
+  // 已退役的 /deep 不再拦截，按普通问题发送
+  await editor.fill('/deep 做个调研')
+  await editor.press('Enter')
+  await expect.poll(() => chatBodies.length).toBe(2)
+  expect(chatBodies[1]).toMatchObject({ question: '/deep 做个调研' })
+  expect(chatBodies[1].planMode).toBeUndefined()
+  expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
+})
+
 test('斜杠命令：/team 走命令接口，不进入问答流，聊天窗出现团队 chip', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))

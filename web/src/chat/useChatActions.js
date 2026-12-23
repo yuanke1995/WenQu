@@ -1,13 +1,13 @@
 // @ts-check
-// 会话动作出口：深度执行、插话排序、查找/分享、复制与导出、固化技能、删除与调试。
+// 会话动作出口：目标模式、插话排序、查找/分享、复制与导出、固化技能、删除与调试。
 // 纯判据在 chatActions.js；引擎值、提示、动作与 hooks 由 ctx 注入。
 import { ref, reactive, computed, watch, onMounted, onUnmounted, getCurrentInstance, h } from 'vue'
-import { parseDeepCommand } from './deepCommand.js'
+import { parseLocalCommand } from './localCommand.js'
 import {
   steerDropTarget, steerExtrasText, hitsNoteText, findQuestion, evalKnowledgeIds,
   moreActionPlan, isSessionShared, solidifyNameValid, solidifySlug as makeSlug,
   seedSolidifyForm, solidifyPayload, searchHotkeyIntent, docEscShouldClose,
-  panelNavIntent, panelTriggerChar, projectDebugStages, deepCommandIntent
+  panelNavIntent, panelTriggerChar, projectDebugStages, goalCommandIntent
 } from './chatActions.js'
 
 const createGoalEntry = (ctx, notify) => {
@@ -17,14 +17,36 @@ const createGoalEntry = (ctx, notify) => {
     if (v && ctx.planModeOn()) ctx.setPlanMode(false)
   }
 
-  /** 发送时兜底解析 /deep、/深度（本地深度入口）与服务端斜杠命令；未命中照常发问。 */
+  /** 计划模式开关：开启时收掉挂着的目标，保证一轮只有一个模式标记。 */
+  const armPlan = v => {
+    ctx.setPlanMode(!!v)
+    if (v && ctx.goalArmed()) ctx.setGoalArmed(false)
+  }
+
+  /** /plan：无参翻转计划模式；带任务则打开计划模式并直接发送这句任务。 */
+  const runPlanCommand = args => {
+    const task = String(args || '').trim()
+    if (!task) { armPlan(!ctx.planModeOn()); return }
+    if (ctx.loading()) { notify.info('生成中，请等这轮回答结束后再发送计划任务'); return }
+    if (!ctx.planModeOn()) armPlan(true)
+    ctx.setText(task)
+    ctx.send()
+  }
+
+  /** 发送时兜底解析本地斜杠命令（/goal、/plan）与服务端斜杠命令；未命中照常发问。 */
   const inlineSlash = () => {
-    const intent = deepCommandIntent(parseDeepCommand(ctx.text()), ctx.goalModeOn(), ctx.goalArmed())
-    if (intent.matched) {
-      if (intent.kind === 'unsupported') { notify.info('这个助手没有开启深度执行'); return true }
+    const local = parseLocalCommand(ctx.text())
+    if (local && local.kind === 'goal') {
+      const intent = goalCommandIntent(local.task, ctx.goalModeOn(), ctx.goalArmed())
+      if (intent.kind === 'unsupported') { notify.info('这个助手没有开启目标模式'); return true }
       ctx.setText('')
       if (intent.kind === 'start') ctx.startGoalNow(intent.task)
       else armGoal(intent.armed)
+      return true
+    }
+    if (local && local.kind === 'plan') {
+      ctx.setText('')
+      runPlanCommand(local.task)
       return true
     }
     if (typeof ctx.tryRunInline === 'function' && ctx.tryRunInline(ctx.text())) {
@@ -54,7 +76,7 @@ const createGoalEntry = (ctx, notify) => {
     ctx.send()
   }
 
-  return { armGoal, inlineSlash, sendNow }
+  return { armGoal, inlineSlash, sendNow, runPlanCommand }
 }
 
 const createShare = (ctx, { notify, domWindow }) => {
@@ -221,8 +243,8 @@ export const useChatActions = ctx => {
   const domWindow = ctx.window || (typeof window !== 'undefined' ? window : undefined)
   const HTMLElementCtor = ctx.HTMLElement || (typeof HTMLElement !== 'undefined' ? HTMLElement : class {})
 
-  // ==================== 深度执行入口 ====================
-  const { armGoal, inlineSlash, sendNow } = createGoalEntry(ctx, notify)
+  // ==================== 目标模式 / 计划入口 ====================
+  const { armGoal, inlineSlash, sendNow, runPlanCommand } = createGoalEntry(ctx, notify)
 
   // ==================== 插话队列拖动排序 ====================
   const steerDragIdx = ref(-1)
@@ -374,7 +396,7 @@ export const useChatActions = ctx => {
   } = createDebug(ctx, { notify, api })
 
   return {
-    armGoal, inlineSlash, sendNow,
+    armGoal, inlineSlash, sendNow, runPlanCommand,
     steerDragIdx, steerDragOver, onSteerDragStart, onSteerDragOver, onSteerDragEnd, onSteerDrop, steerExtras,
     searchOpen, searchQuery, searchPos, searchInputRef, matchedIdxs, searchPosShown,
     openSearch, closeSearch, gotoMatch, paintSearchHighlight, scrollToMatch,
