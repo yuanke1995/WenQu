@@ -1,8 +1,6 @@
 package com.wenqu.ai.service.document;
 
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -32,16 +30,17 @@ public class DocumentUploadWriter {
     private final DocumentVectorOps vectorOps;
     private final DocumentParseState parseState;
     private final DocumentUploadValidator validator;
+    private final DocumentUploadLock uploadLock;
 
-    /** 同名上传串行锁：避免并发上传同一文件名时双方都判定"无可复用"而产生重复文档（单实例内有效） */
-    private final Map<String, Object> uploadLocks = new ConcurrentHashMap<>();
-
+    /** 同名上传串行锁（跨实例 Redis 租约，见 DocumentUploadLock）。 */
     Object lockFor(String key) {
-        return uploadLocks.computeIfAbsent(key, k -> new Object());
+        return uploadLock.acquire(key);
     }
 
-    void unlock(String key, Object lock) {
-        uploadLocks.remove(key, lock);
+    void unlock(Object lock) {
+        if (lock instanceof DocumentUploadLock.Lease lease) {
+            uploadLock.release(lease);
+        }
     }
 
     /** 解析进度上报（委托解析状态，节流语义见 DocumentParseState） */

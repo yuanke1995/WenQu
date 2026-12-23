@@ -103,7 +103,8 @@ public class DocumentVectorOps {
      */
     public void reembedKbAsync(String kbId, List<String> docIds, String oldRef, String newRef) {
         Thread t = new Thread(() -> {
-            if (!reembedLock.acquire()) {
+            String lease = reembedLock.acquire();
+            if (lease == null) {
                 log.warn("[FAIL-LOUD] [KB-Reembed] 全量重嵌入正在进行，知识库 {} 的按库重嵌未执行（请稍后重试）", kbId);
                 return;
             }
@@ -112,7 +113,7 @@ public class DocumentVectorOps {
             } catch (Exception e) {
                 log.error("[FAIL-LOUD] [KB-Reembed] 知识库 {} 按库重嵌失败: {}", kbId, e.getMessage(), e);
             } finally {
-                reembedLock.release();
+                reembedLock.release(lease);
             }
         }, "reembed-kb-" + kbId);
         t.setDaemon(true);
@@ -139,7 +140,8 @@ public class DocumentVectorOps {
      */
     public void rebuildKbVectorsAsync(String kbId) {
         Thread t = new Thread(() -> {
-            if (!reembedLock.acquire()) {
+            String lease = reembedLock.acquire();
+            if (lease == null) {
                 log.warn("[FAIL-LOUD] [KB-Rebuild] 全量重嵌入正在进行，知识库 {} 的重建未执行（请稍后重试）", kbId);
                 return;
             }
@@ -163,7 +165,7 @@ public class DocumentVectorOps {
             } catch (Exception e) {
                 log.error("[FAIL-LOUD] [KB-Rebuild] 知识库 {} 重建失败: {}", kbId, e.getMessage(), e);
             } finally {
-                reembedLock.release();
+                reembedLock.release(lease);
             }
         }, "rebuild-kb-" + kbId);
         t.setDaemon(true);

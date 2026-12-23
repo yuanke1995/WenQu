@@ -59,7 +59,7 @@ public class DocumentUploadCoordinator {
                         docVisionRef.isBlank() ? null : docVisionRef, contentSha));
             }
         } finally {
-            writer.unlock(fileName, lock);
+            writer.unlock(lock);
         }
     }
 
@@ -94,7 +94,7 @@ public class DocumentUploadCoordinator {
                 return doc;
             }
         } finally {
-            writer.unlock(fileName, lock);
+            writer.unlock(lock);
         }
     }
 
@@ -212,7 +212,7 @@ public class DocumentUploadCoordinator {
                         existing.getFileName(), "md", "由工作流更新", parser, null, null, null));
             }
         } finally {
-            writer.unlock(existing.getFileName(), lock);
+            writer.unlock(lock);
         }
     }
 
@@ -231,7 +231,7 @@ public class DocumentUploadCoordinator {
                         fileName, "md", "由工作流写入", parser, targetKbId, null));
             }
         } finally {
-            writer.unlock(fileName, lock);
+            writer.unlock(lock);
         }
     }
 }
