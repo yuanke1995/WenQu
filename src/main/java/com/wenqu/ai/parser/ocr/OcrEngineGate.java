@@ -3,6 +3,7 @@ package com.wenqu.ai.parser.ocr;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.parser.DocumentParser;
@@ -59,25 +60,25 @@ public class OcrEngineGate {
         syncPermits(engineId);
         Gate gate = gates.computeIfAbsent(engineId, k -> new Gate(1));
         long waitedMs = 0;
+        if (gate.tryAcquire()) {
+            return;
+        }
+        // 阻塞式带超时 acquire：不空转轮询；每 5 秒超时一次顺便上报排队进度
         while (true) {
-            if (Thread.currentThread().isInterrupted()) {
-                Thread.currentThread().interrupt();
-                throw new BizException("「" + fileName + "」排队等待 " + label + " 时被取消");
-            }
-            if (gate.tryAcquire()) {
-                if (waitedMs > 0) {
-                    log.info("[OCR-GATE] {} 排队 {} 秒后获得 {} 独占权", fileName, waitedMs / 1000, label);
-                }
-                return;
-            }
             try {
-                Thread.sleep(500);
-                waitedMs += 500;
+                if (gate.tryAcquire(5, TimeUnit.SECONDS)) {
+                    log.info("[OCR-GATE] {} 排队 {} 秒后获得 {} 独占权", fileName, waitedMs / 1000, label);
+                    return;
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new BizException("「" + fileName + "」排队等待 " + label + " 时被取消");
             }
-            if (cb != null && waitedMs % 5000 == 0) {
+            waitedMs += 5000;
+            if (Thread.currentThread().isInterrupted()) {
+                throw new BizException("「" + fileName + "」排队等待 " + label + " 时被取消");
+            }
+            if (cb != null) {
                 cb.onProgress(10, "排队等待 " + label + " 空闲（已等 " + (waitedMs / 1000)
                         + " 秒；该引擎一次只解析一份，避免并发打满服务）");
             }
