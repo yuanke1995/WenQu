@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.agents.VisionService;
+import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.util.ImageCompressor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -40,7 +40,7 @@ public class DocxImageFiles {
         ImageCompressor.CompressedImage ci = ImageCompressor.compress(data, ext,
                 ConfigDefaults.IMAGES_MAX_WIDTH, ConfigDefaults.IMAGES_QUALITY);
         // 内容寻址文件名（sha256 原图字节）：同图跨重解析 URL 稳定 → 块 images 列表稳定 → 块级 diff 可复用；变更图生成新文件
-        String url = persistImage(data, ext, docId, sha256Hex(data));
+        String url = persistImage(data, ext, docId, Hashes.sha256Hex(data));
         return new ImagePayload(ci.bytes(), ci.ext(), url);
     }
 
@@ -85,17 +85,4 @@ public class DocxImageFiles {
         return properties.getImages().getUrlPrefix() + "/" + docId + "/" + filename;
     }
 
-    /** 图片字节 SHA-256（hex） */
-    private static String sha256Hex(byte[] bytes) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] d = md.digest(bytes);
-            StringBuilder sb = new StringBuilder(64);
-            for (byte b : d){ sb.append(String.format("%02x", b)); }
-            return sb.toString();
-        } catch (Exception e) {
-            // MessageDigest 正常不会失败；极端兜底保证文件名唯一
-            return "img" + Long.toHexString(System.nanoTime());
-        }
-    }
 }

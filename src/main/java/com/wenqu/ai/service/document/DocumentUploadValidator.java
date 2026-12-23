@@ -7,6 +7,7 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.parser.DocumentParser;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import lombok.RequiredArgsConstructor;
@@ -92,15 +93,13 @@ public class DocumentUploadValidator {
 
     /** 文件字节 SHA-256（流式读，不把整个文件读进内存） */
     static String sha256(MultipartFile file) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        MessageDigest digest = Hashes.newDigest();
         try (DigestInputStream in = new DigestInputStream(file.getInputStream(), digest)) {
             byte[] buf = new byte[8192];
             while (in.read(buf) != -1) {
                 // 只读以喂给摘要
             }
         }
-        StringBuilder sb = new StringBuilder(64);
-        for (byte b : digest.digest()){ sb.append(String.format("%02x", b & 0xff)); }
-        return sb.toString();
+        return Hashes.toHex(digest.digest());
     }
 }

@@ -1,11 +1,10 @@
 package com.wenqu.ai.service.ops;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import com.wenqu.ai.model.AuditEvent;
+import com.wenqu.ai.util.Hashes;
 
 /**
  * 审计事件行哈希：把一行业务字段按固定顺序拼成规范串后取 SHA-256。
@@ -31,9 +30,7 @@ final class AuditEventHasher {
 
     static String hash(AuditEvent row) {
         try {
-            byte[] d = MessageDigest.getInstance("SHA-256")
-                    .digest(canonicalOf(row).getBytes(StandardCharsets.UTF_8));
-            return toHex(d);
+            return Hashes.sha256Hex(canonicalOf(row));
         } catch (Exception e) {
             return "HASH_ERROR";
         }
@@ -60,12 +57,4 @@ final class AuditEventHasher {
         return v == null ? "" : v;
     }
 
-    private static String toHex(byte[] d) {
-        StringBuilder hex = new StringBuilder(64);
-        for (byte b : d) {
-            hex.append(Character.forDigit((b >> 4) & 0xF, 16))
-                    .append(Character.forDigit(b & 0xF, 16));
-        }
-        return hex.toString();
-    }
 }

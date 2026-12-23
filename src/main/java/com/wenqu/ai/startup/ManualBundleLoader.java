@@ -1,10 +1,10 @@
 package com.wenqu.ai.startup;
 
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import com.wenqu.ai.util.Hashes;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -31,7 +31,7 @@ final class ManualBundleLoader {
                 if (bytes.length == 0) {
                     continue;
                 }
-                out.add(new ManualSeedService.ManualFile(name, bytes, sha256Hex(bytes)));
+                out.add(new ManualSeedService.ManualFile(name, bytes, Hashes.sha256Hex(bytes)));
             }
         } catch (Exception e) {
             log.error("[ManualSeed] 读取 classpath 手册资源失败: {}", e.getMessage(), e);
@@ -40,16 +40,4 @@ final class ManualBundleLoader {
         return out;
     }
 
-    private static String sha256Hex(byte[] data) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            StringBuilder sb = new StringBuilder(64);
-            for (byte b : md.digest(data)) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return String.valueOf(data.length);
-        }
-    }
 }

@@ -3,13 +3,13 @@ package com.wenqu.ai.service.auth;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
-import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.wenqu.ai.util.Hashes;
 
 /**
  * SAML 证书 / 私钥 / 配置指纹工具（从 {@link SamlService} 抽出）。
@@ -56,7 +56,7 @@ final class SamlCryptoSupport {
     static String briefFingerprint(JsonNode c) {
         if (c == null){ return "null"; }
         try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(c.toString().getBytes(StandardCharsets.UTF_8));
+            byte[] d = Hashes.newDigest().digest(c.toString().getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(d).substring(0, 8);
         } catch (Exception e) {
             return "err";
