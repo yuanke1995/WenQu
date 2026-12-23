@@ -76,7 +76,9 @@ public class SkillStatsStore {
             @Value("${wenqu.skills.stats-dir:user-data/skill-stats}") String statsDir) {
         this.root = Paths.get(statsDir == null || statsDir.isBlank() ? "user-data/skill-stats" : statsDir)
                 .toAbsolutePath().normalize();
-        try { Files.createDirectories(root); } catch (IOException ignored) {}
+        try { Files.createDirectories(root); } catch (IOException e) {
+            log.warn("[SKILL-STATS] 技能统计目录创建失败（落盘将不可用） root={}: {}", root, e.toString());
+        }
         io.scheduleWithFixedDelay(this::flushAll, 5, 30, TimeUnit.SECONDS);
     }
 
@@ -282,7 +284,9 @@ public class SkillStatsStore {
                     long ago = java.time.temporal.ChronoUnit.DAYS.between(d, today);
                     if (ago >= 0 && ago < 7){ reads7d += v; }
                     if (ago >= 0 && ago < 30){ reads30d += v; }
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    log.debug("[SKILL-STATS] 忽略非法日期键 {}: {}", k, ex.toString());
+                }
             }
         }
         out.put("reads7d", reads7d);

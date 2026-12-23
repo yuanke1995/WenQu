@@ -207,7 +207,8 @@ public class GraphRagExtractor {
             rec.setCreatedAt(LocalDateTime.now());
             try {
                 extractMapper.insert(rec);
-            } catch (DuplicateKeyException ignored) {
+            } catch (DuplicateKeyException dup) {
+                log.debug("[GRAPH] 抽取记录已存在，跳过重复写入: doc={} chunk={}", c.getDocId(), c.getId());
             }
         }
     }

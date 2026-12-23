@@ -253,7 +253,8 @@ public class MemoryService {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
-            throw new BizException(500, "写入记忆文件失败: " + e.getMessage());
+            log.error("[MEMORY] 写入记忆文件失败 file={}: {}", file, e.toString());
+            throw new BizException(500, "写入记忆文件失败，请稍后重试");
         }
     }
 

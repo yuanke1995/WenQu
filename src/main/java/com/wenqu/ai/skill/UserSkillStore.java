@@ -298,7 +298,8 @@ public class UserSkillStore {
         try {
             writeSkillMd(dir, doc);
         } catch (IOException e) {
-            throw new BizException("写入技能失败: " + e.getMessage());
+            log.error("[SKILL] 写入技能失败 uid={} skill={}: {}", uid, dirName, e.toString());
+            throw new BizException("写入技能失败，请稍后重试");
         }
         audit.record("[AUDIT] 编辑技能 uid={} skill={}", uid, dirName);
         return find(uid, dirName);
@@ -396,7 +397,8 @@ public class UserSkillStore {
         try {
             writeSkillMd(dir, doc);
         } catch (IOException e) {
-            throw new BizException("回滚失败: " + e.getMessage());
+            log.error("[SKILL] 回滚技能失败 uid={} skill={} ts={}: {}", uid, dirName, ts, e.toString());
+            throw new BizException("回滚失败，请稍后重试");
         }
         audit.record("[AUDIT] 回滚技能 uid={} skill={} ts={}", uid, dirName, ts);
         return find(uid, dirName);
@@ -462,7 +464,8 @@ public class UserSkillStore {
         try {
             return installZipStream(uid, file.getInputStream(), nameOverride, overwrite, reserved);
         } catch (IOException e) {
-            throw new BizException("读取上传文件失败：" + e.getMessage());
+            log.warn("[SKILL] 读取上传技能包失败 uid={}: {}", uid, e.toString());
+            throw new BizException("读取上传技能包失败，请稍后重试");
         }
     }
 
@@ -480,7 +483,8 @@ public class UserSkillStore {
         try {
             size = Files.size(zip);
         } catch (IOException e) {
-            throw new BizException("物品包读取失败：" + e.getMessage());
+            log.warn("[SKILL] 物品包读取失败 uid={} zip={}: {}", uid, zip, e.toString());
+            throw new BizException("物品包读取失败，请稍后重试");
         }
         if (size > MAX_ZIP_BYTES) {
             throw new BizException("技能包过大（上限 " + (MAX_ZIP_BYTES / 1024 / 1024) + "MB）");
@@ -488,7 +492,8 @@ public class UserSkillStore {
         try (InputStream in = Files.newInputStream(zip)) {
             return installZipStream(uid, in, nameOverride, overwrite, reserved);
         } catch (IOException e) {
-            throw new BizException("物品包读取失败：" + e.getMessage());
+            log.warn("[SKILL] 物品包读取失败 uid={} zip={}: {}", uid, zip, e.toString());
+            throw new BizException("物品包读取失败，请稍后重试");
         }
     }
 
@@ -698,7 +703,8 @@ public class UserSkillStore {
         } catch (BizException e) {
             throw e;
         } catch (IOException e) {
-            throw new BizException("保存技能失败：" + e.getMessage());
+            log.error("[SKILL] 保存技能失败 uid={} skill={}: {}", uid, name, e.toString());
+            throw new BizException("保存技能失败，请稍后重试");
         } finally {
             deleteQuietly(tmp);
         }
@@ -745,7 +751,8 @@ public class UserSkillStore {
             String raw = Files.readString(md, StandardCharsets.UTF_8);
             return SkillMarkdown.readDocFromString(raw, fallbackName, strict);
         } catch (IOException e) {
-            throw new BizException("读取 SKILL.md 失败：" + e.getMessage());
+            log.warn("[SKILL] 读取 SKILL.md 失败 file={}: {}", md, e.toString());
+            throw new BizException("读取技能文件失败，请稍后重试");
         }
     }
 
@@ -810,7 +817,8 @@ public class UserSkillStore {
             }
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new BizException("读取文件失败：" + e.getMessage());
+            log.warn("[SKILL] 读取技能文件失败: {}", e.toString());
+            throw new BizException("读取文件失败，请稍后重试");
         }
     }
 
@@ -864,7 +872,8 @@ public class UserSkillStore {
                 Files.move(tmp, dir.resolve(DISABLED_FILE), StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
-            throw new BizException("保存个人停用清单失败：" + e.getMessage());
+            log.error("[SKILL] 保存个人停用清单失败: {}", e.toString());
+            throw new BizException("保存个人停用清单失败，请稍后重试");
         }
     }
 

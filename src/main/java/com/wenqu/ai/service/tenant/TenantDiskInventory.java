@@ -172,7 +172,8 @@ public class TenantDiskInventory {
                     perTable.add(new TenantInventoryTableVo(table, rows, null));
                 }
             } catch (Exception e) {
-                perTable.add(new TenantInventoryTableVo(table, null, e.getMessage()));
+                log.warn("[TENANT] 租户 {} 表 {} 行数统计失败: {}", tenantId, table, e.toString());
+                perTable.add(new TenantInventoryTableVo(table, null, "统计失败，详见服务端日志"));
             }
         }
         return new TableScan(perTable, totalRows);

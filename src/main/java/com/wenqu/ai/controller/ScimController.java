@@ -278,7 +278,7 @@ public class ScimController {
             return error(new ScimService.ScimException(403, e.getMessage()));
         } catch (Exception e) {
             log.error("[SCIM] 处理异常 provider={}", p.getId(), e);
-            return error(new ScimService.ScimException(500, "SCIM 处理异常: " + e.getMessage()));
+            return error(new ScimService.ScimException(500, "SCIM 处理异常，请稍后重试"));
         }
     }
 
