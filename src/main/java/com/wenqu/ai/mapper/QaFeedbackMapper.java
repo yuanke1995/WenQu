@@ -3,6 +3,7 @@ package com.wenqu.ai.mapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -16,6 +17,12 @@ import com.wenqu.ai.model.QaFeedback;
  */
 @Mapper
 public interface QaFeedbackMapper extends BaseMapper<QaFeedback> {
+
+    /** 按 message_id 原子 upsert（并发重复提交不再撞 uk_message 抛 500） */
+    @Insert("INSERT INTO c_ai_qa_feedback (id, message_id, rating, feedback_text, created_at) "
+            + "VALUES (#{id}, #{messageId}, #{rating}, #{feedbackText}, NOW()) "
+            + "ON DUPLICATE KEY UPDATE rating = VALUES(rating), feedback_text = VALUES(feedback_text)")
+    int upsert(QaFeedback feedback);
 
     /** 反馈表聚合：总数 / 点赞数（rating=1） */
     @Select("SELECT COUNT(*) AS total, SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END) AS likes FROM c_ai_qa_feedback")

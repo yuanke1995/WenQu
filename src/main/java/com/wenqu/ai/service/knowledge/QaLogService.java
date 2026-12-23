@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -100,19 +101,12 @@ public class QaLogService {
         if (rating != 0 && rating != 1) {
             throw new com.wenqu.ai.common.BizException("rating 仅支持 0/1");
         }
-        QaFeedback existing = feedbackMapper.selectOne(
-                new LambdaQueryWrapper<QaFeedback>().eq(QaFeedback::getMessageId, messageId).last("limit 1"));
-        if (existing != null) {
-            existing.setRating(rating);
-            existing.setFeedbackText(feedbackText);
-            feedbackMapper.updateById(existing);
-        } else {
-            QaFeedback f = new QaFeedback();
-            f.setMessageId(messageId);
-            f.setRating(rating);
-            f.setFeedbackText(feedbackText);
-            feedbackMapper.insert(f);
-        }
+        QaFeedback f = new QaFeedback();
+        f.setId(UUID.randomUUID().toString().replace("-", ""));
+        f.setMessageId(messageId);
+        f.setRating(rating);
+        f.setFeedbackText(feedbackText);
+        feedbackMapper.upsert(f);
     }
 
     /**
