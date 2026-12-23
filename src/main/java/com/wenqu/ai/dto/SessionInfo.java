@@ -47,4 +47,10 @@ public class SessionInfo {
             + "说清「这条聊到了哪」。只认用户消息——回答可能又长又是排版过的，一句提问才是这条对话"
             + "在做什么的最短概括。取不到（异常/空会话）为 null，前端按无预览处理")
     private String lastMessage;
+
+    @Schema(description = "归档时间（仅归档列表返回；恢复时清空。主列表不返回）")
+    private LocalDateTime archivedTime;
+
+    @Schema(description = "所属工作区名称快照（仅归档列表分组展示用；没挂工作区为 null）")
+    private String projectName;
 }

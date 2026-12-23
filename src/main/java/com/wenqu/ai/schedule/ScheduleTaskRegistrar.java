@@ -109,6 +109,9 @@ class ScheduleTaskRegistrar {
                         return 0;
                     });
                     steps.put("访客会话", () -> cleanup.sessionService.purgeStaleVisitorSessions(days));
+                    // 会话自动归档：按用户个人设置（session.autoArchiveEnabled/Days）搬状态不删数据，
+                    // 与保留期清理无关（归档会话仍走本组的保留期口径），每日一次即可（内置节拍，逐用户读设置）
+                    steps.put("会话自动归档", () -> cleanup.sessionArchiveService.autoArchiveInactive());
                     steps.put("会话事件账本", () -> cleanup.sessionEventService.purgeExpired(days));
                     steps.put("站内通知", () -> cleanup.notificationService.cleanupExpired(days));
                     // cleanupExpiredRuns 不自己兜 ≤0（负天数会算成未来时刻＝全删），这里必须先守住

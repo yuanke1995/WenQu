@@ -172,6 +172,7 @@
                             <a-menu-item key="share"><share-alt-outlined /> 分享</a-menu-item>
                             <a-menu-item v-if="s.shared" key="share-manage"><share-alt-outlined /> 分享管理</a-menu-item>
                             <a-menu-item key="move"><folder-open-outlined /> 移动到工作区…</a-menu-item>
+                            <a-menu-item key="archive"><inbox-outlined /> 归档</a-menu-item>
                             <a-menu-item key="batch"><check-square-outlined /> 批量管理</a-menu-item>
                             <a-menu-divider />
                             <a-menu-item key="delete" danger><delete-outlined /> 删除</a-menu-item>

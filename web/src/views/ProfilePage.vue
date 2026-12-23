@@ -17,6 +17,7 @@
         <ProfileMemoryPane v-else-if="current === 'memory'" />
         <ProfileSecurityPane v-else-if="current === 'security'" />
         <ProfileSharesPane v-else-if="current === 'shares'" />
+        <ProfileArchivesPane v-else-if="current === 'archives'" />
         <ApiKeysPanel v-else-if="current === 'apikeys'" class="app-card akp-card" />
       </section>
     </div>
@@ -33,7 +34,7 @@ import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureAuth } from '../utils/auth'
 import {
-  BellOutlined, KeyOutlined, ReadOutlined, SafetyCertificateOutlined,
+  BellOutlined, InboxOutlined, KeyOutlined, ReadOutlined, SafetyCertificateOutlined,
   SettingOutlined, ShareAltOutlined, UserOutlined
 } from '@ant-design/icons-vue'
 import ApiKeysPanel from '../components/ApiKeysPanel.vue'
@@ -44,12 +45,14 @@ import ProfileNotifyPane from './profile/ProfileNotifyPane.vue'
 import ProfileMemoryPane from './profile/ProfileMemoryPane.vue'
 import ProfileSecurityPane from './profile/ProfileSecurityPane.vue'
 import ProfileSharesPane from './profile/ProfileSharesPane.vue'
+import ProfileArchivesPane from './profile/ProfileArchivesPane.vue'
 import { fmtSize, fmtTime } from './profile/profileFormat'
 import { useProfileIdentity } from './profile/useProfileIdentity'
 import { useProfileChat } from './profile/useProfileChat'
 import { useProfileNotify } from './profile/useProfileNotify'
 import { useProfileMemory } from './profile/useProfileMemory'
 import { useProfileShares } from './profile/useProfileShares'
+import { useProfileArchives } from './profile/useProfileArchives'
 import { shareUrlOf } from './shareSession'
 import { pushBusy, pushSubscribedHere } from '../utils/webpush'
 import { isNarrow } from '../h5/mobile'
@@ -62,6 +65,7 @@ const chat = useProfileChat({})
 const notify = useProfileNotify()
 const memory = useProfileMemory()
 const shares = useProfileShares({ router })
+const archives = useProfileArchives({ router })
 
 // 导航清单与当前面板（?panel= 深链；未知值回落个人资料）
 const NAV_GROUPS = [
@@ -76,6 +80,7 @@ const NAV_GROUPS = [
   { label: '数据与应用', items: [
     { key: 'memory', label: '我的记忆', icon: ReadOutlined },
     { key: 'shares', label: '分享管理', icon: ShareAltOutlined },
+    { key: 'archives', label: '归档管理', icon: InboxOutlined },
     { key: 'apikeys', label: 'API 密钥', icon: KeyOutlined }
   ] }
 ]
@@ -102,6 +107,7 @@ watch(current, v => {
     shares.focusSid.value = String(route.query.sid || '')
     shares.loadShares()
   }
+  if (v === 'archives') archives.openArchives()
   if (v === 'memory') { memory.loadMemory(); memory.loadMemAgents(); chat.load() }
 })
 // 从别处回到这一屏（切 Tab、通知中心点「通知与推送设置」跳来）重新判一次能力：
@@ -113,6 +119,7 @@ onMounted(() => {
   ensureAuth().then(me => identity.seedIdentity(me))
   // 深链直达（?panel=xxx）时 watch 不会触发，首拉在这里补齐
   if (current.value === 'shares') shares.loadShares()
+  if (current.value === 'archives') archives.openArchives()
   if (current.value === 'memory') memory.loadMemory()
   if (current.value === 'chat') chat.loadChat()
   notify.initNotify()
@@ -131,6 +138,8 @@ const pageCtx = {
   ...memory,
   // 分享管理
   ...shares,
+  // 归档管理
+  ...archives,
   // 模板要用的纯函数 / 常量
   fmtSize, fmtTime, shareUrlOf, isNarrow
 }

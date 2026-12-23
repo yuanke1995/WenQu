@@ -128,5 +128,27 @@ export const deleteSessionApi = sid =>
 export const batchDeleteSessionsApi = ids =>
   said(request('/sessions/batch-delete', { method: 'POST', body: JSON.stringify({ ids }) }), { k: 'drop', ids })
 
+/** 归档会话（移出主列表，到个人设置「归档管理」找回） */
+export const archiveSessionApi = sid =>
+  said(request(`/session/${sid}/archive`, { method: 'PUT' }), { k: 'archive', sid })
+
+/** 恢复归档会话（回到主列表） */
+export const unarchiveSessionApi = sid => request(`/session/${sid}/unarchive`, { method: 'PUT' })
+
+/** 归档列表（分页）：{items, hasMore, nextCursor} */
+export const listArchivedSessions = (keyword = '', cursor = null, size = 20) => {
+  const q = new URLSearchParams({ size: String(size) })
+  if (keyword) q.set('keyword', keyword)
+  if (cursor != null) q.set('cursor', String(cursor))
+  return request(`/session-archives?${q.toString()}`)
+}
+
+/** 归档会话总数：{count} */
+export const countArchivedSessions = () => request('/session-archives/count')
+
+/** 永久删除归档会话（ids 批量 / all=true 删全部；物理删除不可恢复） */
+export const purgeArchivedSessions = (ids = [], all = false) =>
+  request('/session-archives/purge', { method: 'POST', body: JSON.stringify({ ids, all }) })
+
 /** 文档列表 */
 export const listDocuments = kbId => request('/document/list' + (kbId ? '?kbId=' + encodeURIComponent(kbId) : ''))

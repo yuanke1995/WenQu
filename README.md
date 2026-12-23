@@ -189,7 +189,7 @@ export AI_VAPID_PRIVATE_KEY=              # VAPID 私钥；多副本必须同一
 export AI_VAPID_SUBJECT=mailto:admin@wenqu.local  # 推送服务要求的联系标识
 ```
 
-> **行为参数与模型配置不走环境变量**：检索 / 解析 / 上下文 / 工具 / 联网搜索 / HTTP 工具 / 工作流工具 / 智能体回调与记忆 / 沙盒 / 记忆 / 定时任务 / 通知外发 / 限流等 **80 项**行为参数统一在**系统设置页**维护，另有 **14 项个人专属项**（知识块填充上限 + 浏览器执行位置 + 后台运行 + 联网搜索整套：`provider`/`apiKey`/`model`/`maxResults`/`custom*`，无全局槽位）在**个人设置**维护；另有 50 个隐藏/部署项在 `defaults()` 登记，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，**无全局兜底**——聊天模型缺失或引用无效会 fail-loud 引导选择）。`application.yml` 不存任何模型网关与密钥。Web Push 的 VAPID 私钥只从环境变量读取；SMTP 口令走设置页（RSA 加密入库、不回显明文）。
+> **行为参数与模型配置不走环境变量**：检索 / 解析 / 上下文 / 工具 / 联网搜索 / HTTP 工具 / 工作流工具 / 智能体回调与记忆 / 沙盒 / 记忆 / 定时任务 / 通知外发 / 限流等 **80 项**行为参数统一在**系统设置页**维护，另有 **16 项个人专属项**（知识块填充上限 + 浏览器执行位置 + 后台运行 + 联网搜索整套：`provider`/`apiKey`/`model`/`maxResults`/`custom*`，无全局槽位）在**个人设置**维护；另有 50 个隐藏/部署项在 `defaults()` 登记，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，**无全局兜底**——聊天模型缺失或引用无效会 fail-loud 引导选择）。`application.yml` 不存任何模型网关与密钥。Web Push 的 VAPID 私钥只从环境变量读取；SMTP 口令走设置页（RSA 加密入库、不回显明文）。
 
 **本机执行器（工作区文件）**：工作区的文件在用户电脑上，需要在**那台电脑**上跑执行器：
 ```bash
@@ -460,7 +460,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 
 ## API 参考
 
-> 完整接口文档见 **Swagger UI**（`SPRINGDOC_ENABLED=true` 时访问 `/ai/swagger-ui.html`，随代码自动更新）。当前共 **56 个控制器、499 个 REST 端点**（含 SCIM 入站），另有 MCP 两条非 MVC 路由（`/ai/mcp`、`/ai/mcp/{token}`）与 SAML ACS 等不进控制器统计的协议路由。下表按域给出核心端点速查；**对外集成方请看机器可读契约** `GET /ai/api/ai/v1/openapi.json`（OpenAPI 3.1，生产默认可读，只含 `/api/ai/v1/**`，由服务端注册表的路径/方法/scope 实时生成），内部全量端点以 Swagger 为准：
+> 完整接口文档见 **Swagger UI**（`SPRINGDOC_ENABLED=true` 时访问 `/ai/swagger-ui.html`，随代码自动更新）。当前共 **57 个控制器、505 个 REST 端点**（含 SCIM 入站），另有 MCP 两条非 MVC 路由（`/ai/mcp`、`/ai/mcp/{token}`）与 SAML ACS 等不进控制器统计的协议路由。下表按域给出核心端点速查；**对外集成方请看机器可读契约** `GET /ai/api/ai/v1/openapi.json`（OpenAPI 3.1，生产默认可读，只含 `/api/ai/v1/**`，由服务端注册表的路径/方法/scope 实时生成），内部全量端点以 Swagger 为准：
 
 | 端点 | 说明 |
 |------|------|
@@ -475,6 +475,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `GET /api/ai/session/{id}/events`、`GET /session/{id}/todos` | 会话事件账本（按轮过程回放）/ 任务清单快照 |
 | `GET /api/ai/tool-output/{spillId}`、`GET /tool-output/{spillId}/search` | 工具大输出外溢原文读回 / 在留存原文中检索 |
 | `GET /api/ai/sessions`、`POST /session/new`、`GET /session/{id}`、`PUT /session/{id}/rename\|pin\|favorite\|model\|project`、`DELETE /session/{id}`、`DELETE /sessions`、`POST /sessions/batch-delete` | 会话列表（游标分页 + 搜索）/ 新建 / 历史恢复 / 重命名 / 置顶 / 收藏 / 模型覆盖 / 移动到工作区 / 删除 / 清空 / 批量删除 |
+| `PUT /api/ai/session/{id}/archive\|unarchive`、`GET /session-archives`、`GET /session-archives/count`、`POST /session-archives/purge`、`DELETE /session/{id}/purge` | 会话归档：归档 / 恢复 / 归档列表（标题搜索 + 分页，带工作区名）/ 归档计数 / 批量与全部永久删除（物理删除不可恢复）/ 单条永久删除；自动归档按个人设置每日调度（置顶与收藏除外） |
 | `GET /api/ai/session/{id}/model`、`PUT /session/{id}/permission`、`GET /session/{id}/workspace` | 会话记录的模型与档位 / 会话级权限档位（research·standard·autonomous，空=跟随智能体）/ 所属工作区与源文件夹 |
 | `GET+POST+DELETE /api/ai/session/{id}/share`、`GET /session-shares`、`DELETE /session-shares/{sessionId}`、`DELETE /session-shares/{sessionId}/record` | 会话只读分享：查询 / 开启（返回 token）/ 关闭 / 列表管理 / 清除记录 |
 | `DELETE /api/ai/message-group/{assistantMessageId}`、`POST /message-group/undo`、`POST /message-group/switch` | 按消息组删除本轮 / 撤销删除 / 切换回答版本 |
@@ -731,7 +732,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   ├── config/                      # SecurityConfig（JWT + RBAC）· SchemaMigrator（存量库补列补索引）·
 │   │                                #   ApiEndpointScanner（启动扫描接口清单）· ConfigSchemaService ·
 │   │                                #   OpenApiConfig / OpenApiCorsConfig · GlobalExceptionHandler · McpEndpointConfig
-│   ├── controller/                  # 56 个控制器、499 个端点（完整契约以 Swagger 为准）
+│   ├── controller/                  # 57 个控制器、505 个端点（完整契约以 Swagger 为准）
 │   ├── agentx/                      # AgentScope 适配层：问答引擎、工具注入与挂载过滤、权限档位、步数预算、
 │   │                                #   框架工具中文名、流式刷新、事件日志归档与换代、目标控制工具
 │   ├── agent/                       # 工具族与注册中心 · 权限档位 · 目标模式（调度、提示装配、证据核验）

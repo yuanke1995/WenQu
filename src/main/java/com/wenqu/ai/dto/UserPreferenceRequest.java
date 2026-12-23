@@ -11,10 +11,18 @@ public class UserPreferenceRequest {
     private Object defaultModel;
     @Schema(description = "是否启用长期记忆")
     private Object memoryEnabled;
+    @Schema(description = "会话自动归档开关")
+    private Object autoArchiveEnabled;
+    @Schema(description = "会话自动归档的不活跃天数（3/7/15/30）")
+    private Object autoArchiveDays;
     @Schema(description = "请求体中是否显式出现 defaultModel 键")
     private boolean defaultModelPresent;
     @Schema(description = "请求体中是否显式出现 memoryEnabled 键")
     private boolean memoryEnabledPresent;
+    @Schema(description = "请求体中是否显式出现 autoArchiveEnabled 键")
+    private boolean autoArchiveEnabledPresent;
+    @Schema(description = "请求体中是否显式出现 autoArchiveDays 键")
+    private boolean autoArchiveDaysPresent;
 
     public void setDefaultModel(Object v) { this.defaultModel = v;
     this.defaultModelPresent = true;
@@ -22,5 +30,13 @@ public class UserPreferenceRequest {
 
     public void setMemoryEnabled(Object v) { this.memoryEnabled = v;
     this.memoryEnabledPresent = true;
+    }
+
+    public void setAutoArchiveEnabled(Object v) { this.autoArchiveEnabled = v;
+    this.autoArchiveEnabledPresent = true;
+    }
+
+    public void setAutoArchiveDays(Object v) { this.autoArchiveDays = v;
+    this.autoArchiveDaysPresent = true;
     }
 }

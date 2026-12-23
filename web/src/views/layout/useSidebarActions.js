@@ -8,8 +8,8 @@
 import { ref, reactive, computed, nextTick, onUnmounted } from 'vue'
 import {
   deleteSessionApi, renameSessionApi, pinSession, favoriteSession, batchDeleteSessionsApi,
-  setNewSessionProject, updateProject, deleteProject, setProjectStatus, listProjects,
-  moveSessionProject, openProjectFolder, listExecutors
+  archiveSessionApi, setNewSessionProject, updateProject, deleteProject, setProjectStatus,
+  listProjects, moveSessionProject, openProjectFolder, listExecutors
 } from '../../api'
 import { localExecutorId, setLocalExecutorId } from '../../utils/localExecutor'
 import { sessionStore, loadSessions, chatStreams } from '../store'
@@ -152,6 +152,24 @@ export function useSidebarActions(deps) {
     }
   }
 
+  // ---- 归档会话：移出主列表（非破坏操作，到个人设置「归档管理」可恢复），无需确认弹窗 ----
+  const archiveSession = async s => {
+    try {
+      const st = chatStreams.get(s.id)
+      if (st) {
+        chatStreams.delete(s.id)
+        st.abort.abort()
+      }
+      await archiveSessionApi(s.id)
+      message.success('已归档，到个人设置「归档管理」可找回')
+      await loadSessions()
+      if (route.query.sid === s.id) {
+        router.push('/chat').catch(() => {})
+        sessionStore.autoPickTick++
+      }
+    } catch (e) { message.error(e.message || '归档失败') }
+  }
+
   // ---- 会话 ⋯ 菜单分派 ----
   const sessionMenu = (s, key) => {
     if (key === 'rename') startSessionRename(s)
@@ -160,12 +178,13 @@ export function useSidebarActions(deps) {
     else if (key === 'share') requestShareOpen(s)
     else if (key === 'share-manage') openShareManage(s.id)
     else if (key === 'move') openMoveSession(s)
+    else if (key === 'archive') archiveSession(s)
     else if (key === 'batch') batch.enterBatchMode()
     else if (key === 'delete') confirmDelete(s)
   }
 
   return {
-    togglePin, toggleFavorite,
+    togglePin, toggleFavorite, archiveSession,
     renameSessionId, renameSessionDraft, setRenameSessionInputEl, autoGrowRenameInput,
     startSessionRename, cancelSessionRename, commitSessionRename, sessionMenu,
     delSession, confirmDelete,

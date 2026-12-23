@@ -11,6 +11,7 @@ import com.wenqu.ai.service.org.NotificationService;
 import com.wenqu.ai.service.ops.OpsCheckupService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import com.wenqu.ai.service.ops.ScheduledJobService;
+import com.wenqu.ai.service.session.SessionArchiveService;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.agents.ToolSpillService;
@@ -30,6 +31,7 @@ class ScheduleCleanupDeps {
     final ToolSpillService toolSpillService;
     final SandboxService sandboxService;
     final SessionService sessionService;
+    final SessionArchiveService sessionArchiveService;
     final SessionEventService sessionEventService;
     final NotificationService notificationService;
     final WorkflowService workflowService;

@@ -172,6 +172,8 @@ public class SessionListQuery {
                                                     String projectId, String noSpaceImplicitId) {
         LambdaQueryWrapper<Session> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Session::getUserId, uid);
+        // 主列表只看未归档的会话：归档会话收敛到个人设置「归档管理」，不占侧栏
+        wrapper.eq(Session::getArchived, 0);
         wrapper.ne(Session::getKind, SessionService.KIND_TEMP);
         wrapper.ne(Session::getKind, SessionService.KIND_TEAM);
         wrapper.gt(Session::getMessageCount, 0);

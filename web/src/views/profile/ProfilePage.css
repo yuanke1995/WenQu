@@ -283,6 +283,41 @@
   justify-content: flex-end; max-width: 320px;
 }
 .shm-off-note { font-size: 11px; color: var(--app-text3); }
+
+/* ---- 归档管理（ProfileArchivesPane） ---- */
+.pf-arch-head { align-items: center; }
+.pf-arch-purge-all {
+  border: 0; background: none; cursor: pointer; font-size: 13px;
+  color: #b0322f; background: #fdeceb; border-radius: 8px; padding: 6px 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.pf-arch-purge-all:hover { background: #fcd5db; }
+.pf-arch-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pf-arch-search { flex: 1; max-width: 360px; }
+.pf-arch-sort { width: 130px; }
+.pf-arch-groups { display: flex; flex-direction: column; }
+.pf-arch-group-head {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  border: 0; background: none; cursor: pointer; text-align: left;
+  padding: 12px 8px; border-radius: 8px; font-size: 14px; color: var(--app-text);
+}
+.pf-arch-group-head:hover { background: var(--app-panel-2); }
+.pf-arch-group-name { font-weight: 600; }
+.pf-arch-arrow { font-size: 11px; color: var(--app-text3); transition: transform .15s; }
+.pf-arch-arrow.open { transform: rotate(90deg); }
+.pf-arch-group-count { margin-left: auto; font-size: 12px; color: var(--app-text3); }
+.pf-arch-sessions { padding: 0 8px 8px 32px; display: flex; flex-direction: column; }
+.pf-arch-sess {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
+  font-size: 13px; color: var(--app-text);
+}
+.pf-arch-sess:hover { background: var(--app-panel-2); }
+.pf-arch-sess-ico { color: var(--app-text3); flex: none; }
+.pf-arch-sess-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-arch-sess-meta { flex: none; font-size: 11px; color: var(--app-text3); white-space: nowrap; }
+.pf-arch-sess-ops { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; flex: none; }
+.pf-arch-sess:hover .pf-arch-sess-ops { opacity: 1; }
+.pf-arch-more { text-align: center; padding: 8px 0 2px; }
 .mem-meta { flex: none; font-size: 11px; color: var(--app-text3); }
 /* 编辑态：文本域 + 底部按钮行（计数靠左、按钮靠右，互不重叠） */
 .mem-edit-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
@@ -433,6 +468,10 @@
     border-top: 1px dashed var(--app-border); padding-top: 6px; }
   /* 链接式小按钮原本 18px 高，手指点不准（本页其它可点元素已统一 34px 下限） */
   .shm-acts .app-link-btn { min-height: 34px; padding: 6px 2px; }
+  /* 归档管理：行内操作常显（触屏无 hover），标题与元信息纵向堆叠 */
+  .pf-arch-sess { flex-wrap: wrap; }
+  .pf-arch-sess-title { flex: 1 1 100%; }
+  .pf-arch-sess-ops { opacity: 1; }
   /* 我的记忆：按钮行换行，统计信息独占一行 */
   .mem-toolbar { gap: 6px; }
   .mem-toolbar .mem-meta { width: 100%; }

@@ -68,6 +68,11 @@ public interface MessageMapper extends BaseMapper<Message> {
     @Delete("DELETE FROM c_ai_message WHERE deleted = 1 AND create_time < #{cutoff}")
     int purgeDeletedOlderThan(@Param("cutoff") LocalDateTime cutoff);
 
+    /** 物理删除指定会话的全部消息行（归档管理「永久删除」连带删除，先于会话行执行） */
+    @Delete("<script>DELETE FROM c_ai_message WHERE session_id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int purgeBySessionIds(@Param("ids") java.util.List<String> ids);
+
     /**
      * 会话内带版本组标记的全部消息（**含已软删**，自定义 SQL 不经 @TableLogic 改写）：
      * 分支切换/历史回填按组聚合版本序列用。只取轻量列，行数=编辑/重新生成过的代表数，量级很小。

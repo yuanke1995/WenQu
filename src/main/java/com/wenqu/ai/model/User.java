@@ -71,6 +71,12 @@ public class User {
     /** 用户级长期记忆自动提炼开关（个人设置「我的记忆」页可改）: 1=开, 0=关；null 视为开（历史行为兜底口径） */
     private Integer memoryEnabled;
 
+    /** 会话自动归档开关（个人偏好，「归档管理」页可改）: 1=开, 0=关；null 视为关 */
+    private Integer autoArchiveEnabled;
+
+    /** 会话自动归档的不活跃天数（个人偏好，可选 3/7/15/30；NULL/越界值按 7 处理） */
+    private Integer autoArchiveDays;
+
     /** 用户头像：空=昵称首字；emoji 字符=表情头像；以 / 开头=上传图片 URL（/ai/images/avatar/...）。
      *  清空（回落昵称首字）需将列置 null，故更新走 LambdaUpdateWrapper 字符串 set，绕过 MP 默认 NOT_NULL 跳过 null 的策略 */
     private String avatar;

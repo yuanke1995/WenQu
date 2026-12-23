@@ -35,6 +35,12 @@ public class Session {
     @TableLogic
     private Integer deleted;
 
+    /** 是否已归档: 0=否, 1=是（归档后不进会话主列表，到个人设置「归档管理」找回） */
+    private Integer archived;
+
+    /** 归档时间（恢复时清空；NULL=未归档） */
+    private LocalDateTime archivedTime;
+
     /** 是否置顶: 0=否,1=是 */
     private Integer isPinned;
 

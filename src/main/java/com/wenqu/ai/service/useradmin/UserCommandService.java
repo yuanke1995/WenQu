@@ -127,13 +127,27 @@ public class UserCommandService {
         String uid = RequestUser.uid();
         Boolean memoryEnabled = body != null && body.isMemoryEnabledPresent()
                 ? bool(body.getMemoryEnabled()) : null;
+        Boolean autoArchiveEnabled = body != null && body.isAutoArchiveEnabledPresent()
+                ? bool(body.getAutoArchiveEnabled()) : null;
+        Integer autoArchiveDays = body != null && body.isAutoArchiveDaysPresent()
+                ? intOrNull(body.getAutoArchiveDays()) : null;
         orgService.setPreference(uid,
                 body != null && body.isDefaultModelPresent() ? str(body.getDefaultModel()) : null,
-                memoryEnabled);
+                memoryEnabled, autoArchiveEnabled, autoArchiveDays);
         if (memoryEnabled != null) {
             frameworkSessions.markConfigStale(uid);
         }
         return ResultJson.ok("已保存");
+    }
+
+    /** 数字偏好解析：非数字（含字符串数字以外形态）返回 null，由 OrgService 的白名单校验兜底。 */
+    private static Integer intOrNull(Object v) {
+        if (v instanceof Number n){ return n.intValue(); }
+        try {
+            return v == null ? null : Integer.parseInt(String.valueOf(v).trim());
+        } catch (NumberFormatException e) {
+            throw new com.wenqu.ai.common.BizException("归档天数仅支持 3/7/15/30");
+        }
     }
 
     public ResultJson<String> updateOwnProfile(UserProfileRequest body) {

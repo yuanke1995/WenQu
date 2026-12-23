@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会话归档管理 — 原型（ZCode 风格）</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --border: #e5e7eb; --text: #1f2329;
+    --text2: #8a9099; --primary: #3370ff; --danger: #e34d59; --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 14px; }
+  .page { max-width: 980px; margin: 32px auto; padding: 0 16px; }
+  .proto-note { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 8px;
+                padding: 10px 14px; margin-bottom: 16px; color: #614700; font-size: 13px; }
+
+  .layout { display: flex; gap: 16px; align-items: flex-start; }
+  .nav { width: 180px; background: var(--card); border-radius: var(--radius);
+         border: 1px solid var(--border); padding: 12px 8px; flex-shrink: 0; }
+  .nav-group-title { font-size: 12px; color: var(--text2); padding: 10px 12px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 8px; width: 100%;
+              padding: 9px 12px; border: 0; background: none; border-radius: 8px;
+              cursor: pointer; font-size: 14px; color: var(--text); text-align: left; }
+  .nav-item:hover { background: #f2f3f5; }
+  .nav-item.active { background: #e8f0ff; color: var(--primary); font-weight: 600; }
+  .nav-item .ico { width: 16px; text-align: center; }
+
+  .panel { flex: 1; background: var(--card); border-radius: var(--radius);
+           border: 1px solid var(--border); padding: 24px; min-width: 0; }
+  .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .panel-title { font-size: 20px; font-weight: 600; }
+  .panel-sub { color: var(--text2); font-size: 13px; margin-top: 4px; margin-bottom: 18px; }
+
+  /* 自动归档块 */
+  .grp { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 20px; }
+  .grp-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hint { color: var(--text2); font-size: 12px; margin-top: 8px; }
+  .switch { position: relative; width: 40px; height: 22px; border-radius: 11px;
+            background: #ccc; cursor: pointer; transition: background .2s; border: 0; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px;
+                   height: 18px; border-radius: 50%; background: #fff; transition: left .2s;
+                   box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .switch.on { background: var(--primary); }
+  .switch.on::after { left: 20px; }
+  select { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px;
+           font-size: 14px; background: #fff; cursor: pointer; }
+
+  /* 工具行 */
+  .toolbar { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border);
+            border-radius: 10px; padding: 9px 14px; flex: 1; background: #fff; }
+  .search:focus-within { border-color: var(--primary); }
+  .search input { border: 0; outline: 0; background: none; font-size: 14px; flex: 1; }
+  .toolbar-label { color: var(--text); white-space: nowrap; }
+  .toolbar select { padding: 8px 12px; border-radius: 10px; min-width: 110px; }
+
+  /* 全部永久删除按钮 */
+  .purge-all { display: inline-flex; align-items: center; gap: 6px; color: var(--danger);
+               background: #fdecef; border: 0; border-radius: 8px; padding: 8px 14px;
+               font-size: 14px; cursor: pointer; margin-bottom: 10px; }
+  .purge-all:hover { background: #fcd5db; }
+
+  /* 工作区分组 */
+  .pgroup { display: flex; align-items: center; gap: 10px; padding: 14px 8px;
+            border-radius: 8px; cursor: pointer; }
+  .pgroup:hover { background: #f7f8fa; }
+  .pgroup .name { font-weight: 600; font-size: 15px; }
+  .pgroup .arrow { color: var(--text2); font-size: 12px; transition: transform .15s; }
+  .pgroup.open .arrow { transform: rotate(90deg); }
+  .pgroup .right { margin-left: auto; display: flex; align-items: center; gap: 12px;
+                   color: var(--text2); font-size: 13px; }
+  .pgroup .more { visibility: hidden; }
+  .pgroup:hover .more { visibility: visible; }
+  .sess-list { display: none; padding: 0 8px 6px 34px; }
+  .pgroup-wrap.open .sess-list { display: block; }
+  .sess { display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+          border-radius: 8px; font-size: 14px; }
+  .sess:hover { background: #f2f3f5; }
+  .sess .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sess .meta { margin-left: auto; color: var(--text2); font-size: 12px; white-space: nowrap; }
+  .sess .ops { display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+  .sess:hover .ops { opacity: 1; }
+  .btn { padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border);
+         background: #fff; cursor: pointer; font-size: 12px; white-space: nowrap; }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* 右键菜单 + 弹窗 + toast */
+  .ctxmenu { position: fixed; background: #fff; border: 1px solid var(--border);
+             border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 4px;
+             min-width: 150px; display: none; z-index: 100; }
+  .ctxmenu div { padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .ctxmenu div:hover { background: #f2f3f5; }
+  .ctxmenu div.danger { color: var(--danger); }
+  .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none;
+                align-items: center; justify-content: center; z-index: 200; }
+  .modal { background: #fff; border-radius: 12px; padding: 24px; width: 400px; }
+  .modal h3 { font-size: 16px; margin-bottom: 10px; }
+  .modal p { color: var(--text2); font-size: 13px; line-height: 1.6; margin-bottom: 20px; }
+  .modal-ops { display: flex; justify-content: flex-end; gap: 10px; }
+  .btn.danger-solid { background: var(--danger); color: #fff; border-color: var(--danger);
+                      padding: 6px 16px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="proto-note">原型说明：归档管理按「工作区」分组（对齐 ZCode 归档页布局）——搜索、排序方式、项目筛选、右上「全部永久删除」；点工作区展开会话条目，按行「恢复 / 永久删除」。可交互：开关自动归档、搜索、展开分组、右键工作区分组菜单。</div>
+  <div class="layout">
+
+    <nav class="nav">
+      <div class="nav-group-title">账号</div>
+      <button class="nav-item"><span class="ico">👤</span>个人资料</button>
+      <button class="nav-item"><span class="ico">🛡️</span>账号安全</button>
+      <div class="nav-group-title">偏好</div>
+      <button class="nav-item"><span class="ico">⚙️</span>问答偏好</button>
+      <button class="nav-item"><span class="ico">🔔</span>通知与推送</button>
+      <div class="nav-group-title">数据与应用</div>
+      <button class="nav-item"><span class="ico">📖</span>我的记忆</button>
+      <button class="nav-item"><span class="ico">🔗</span>分享管理</button>
+      <button class="nav-item active"><span class="ico">🗄️</span>归档管理</button>
+      <button class="nav-item"><span class="ico">🔑</span>API 密钥</button>
+    </nav>
+
+    <main class="panel">
+      <div class="head">
+        <h2 class="panel-title">归档管理</h2>
+        <button class="purge-all" onclick="purgeAll()">🗑 全部永久删除</button>
+      </div>
+      <p class="panel-sub">归档的会话不再显示在会话列表</p>
+
+      <div class="grp" style="border-top:0;margin-top:0;padding-top:0">
+        <div class="grp-title">自动归档</div>
+        <div class="row">
+          <button class="switch on" id="autoSw" onclick="toggleAuto()"></button>
+          <span>归档不活跃的会话</span>
+          <select id="daysSel" onchange="daysChanged()">
+            <option>3 天</option><option selected>7 天</option>
+            <option>15 天</option><option>30 天</option>
+          </select>
+        </div>
+        <p class="hint" id="autoHint">超过 7 天没有新消息的普通会话会移入归档（置顶和收藏的会话除外）</p>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title">已归档的会话</div>
+        <div class="toolbar">
+          <div class="search">🔍 <input id="kw" placeholder="搜索已归档会话" oninput="render()"></div>
+          <span class="toolbar-label">排序方式</span>
+          <select onchange="render()"><option>更新时间</option><option>归档时间</option><option>标题</option></select>
+          <select id="projFilter" onchange="render()">
+            <option>所有项目</option><option>问渠AI</option><option>DTBD</option><option>未归类</option>
+          </select>
+        </div>
+        <div id="groups"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="ctxmenu" id="ctxmenu">
+  <div onclick="toast('展开该工作区全部归档会话')">展开</div>
+  <div onclick="toast('已恢复该工作区全部归档会话')">全部恢复</div>
+  <div class="danger" onclick="toast('需二次确认，永久删除该工作区全部归档会话')">全部永久删除</div>
+</div>
+
+<div class="modal-mask" id="modal" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <h3 id="modalTitle">永久删除会话</h3>
+    <p id="modalText">永久删除后，该会话及其消息不可恢复。</p>
+    <div class="modal-ops">
+      <button class="btn" style="padding:6px 16px;font-size:14px" onclick="closeModal()">取消</button>
+      <button class="btn danger-solid" onclick="confirmPurge()">永久删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let pendingPurge = null, pendingKey = null;
+const data = [
+  { proj: '问渠AI', sessions: [
+    { t: '旧版接口迁移讨论', meta: '归档于 12-20 · 32 条消息' },
+    { t: '向量模型选型对比', meta: '归档于 12-18 · 14 条消息' },
+  ] },
+  { proj: 'DTBD', sessions: [
+    { t: '表单设计器撤销重做排查', meta: '归档于 12-02 · 21 条消息' },
+    { t: 'dev-tenant 租户联调', meta: '归档于 11-28 · 9 条消息' },
+  ] },
+  { proj: '未归类', sessions: [
+    { t: '10 月值班安排草稿', meta: '归档于 11-30 · 5 条消息' },
+    { t: '客户需求梳理（华东）', meta: '归档于 11-12 · 21 条消息' },
+  ] },
+];
+function toggleAuto() {
+  const on = document.getElementById('autoSw').classList.toggle('on');
+  document.getElementById('daysSel').style.display = on ? '' : 'none';
+  document.getElementById('autoHint').textContent = on
+    ? '超过 ' + document.getElementById('daysSel').value + ' 没有新消息的普通会话会移入归档（置顶和收藏的会话除外）'
+    : '已关闭，已归档的会话保持不变';
+}
+function daysChanged() { toggleAuto(); toggleAuto(); }
+function render() {
+  const kw = document.getElementById('kw').value.trim();
+  const filter = document.getElementById('projFilter').value;
+  const root = document.getElementById('groups');
+  root.innerHTML = '';
+  data.filter(g => filter === '所有项目' || filter === g.proj)
+      .filter(g => !kw || g.sessions.some(s => s.t.includes(kw)) || g.proj.includes(kw))
+      .forEach(g => {
+        const wrap = document.createElement('div'); wrap.className = 'pgroup-wrap';
+        const head = document.createElement('div'); head.className = 'pgroup';
+        head.innerHTML = '📂 <span class="name">' + g.proj + '</span><span class="arrow">▶</span>'
+          + '<div class="right"><span>' + g.sessions.length + ' 个会话</span><span class="more">⋯</span></div>';
+        head.onclick = () => wrap.classList.toggle('open');
+        head.oncontextmenu = e => { e.preventDefault(); ctx(e, g.proj); };
+        const list = document.createElement('div'); list.className = 'sess-list';
+        g.sessions.filter(s => !kw || s.t.includes(kw)).forEach(s => {
+          const d = document.createElement('div'); d.className = 'sess';
+          d.innerHTML = '💬 <span class="t">' + s.t + '</span><span class="meta">' + s.meta + '</span>'
+            + '<div class="ops"><button class="btn" data-a="restore">恢复</button>'
+            + '<button class="btn danger" data-a="purge">永久删除</button></div>';
+          d.querySelector('[data-a=restore]').onclick = () => {
+            g.sessions.splice(g.sessions.indexOf(s), 1); render(); toast('已恢复到会话列表');
+          };
+          d.querySelector('[data-a=purge]').onclick = () => {
+            pendingPurge = () => { g.sessions.splice(g.sessions.indexOf(s), 1); render(); };
+            pendingKey = s.t;
+            document.getElementById('modalTitle').textContent = '永久删除会话';
+            document.getElementById('modalText').textContent = '「' + s.t + '」永久删除后，该会话及其消息不可恢复。';
+            document.getElementById('modal').style.display = 'flex';
+          };
+          list.appendChild(d);
+        });
+        wrap.appendChild(head); wrap.appendChild(list); root.appendChild(wrap);
+      });
+}
+function purgeAll() {
+  pendingPurge = () => { data.forEach(g => g.sessions = []); render(); };
+  pendingKey = '全部归档会话';
+  document.getElementById('modalTitle').textContent = '全部永久删除';
+  document.getElementById('modalText').textContent = '所有归档会话及其消息将永久删除，不可恢复。';
+  document.getElementById('modal').style.display = 'flex';
+}
+function confirmPurge() { pendingPurge && pendingPurge(); closeModal(); toast('已永久删除'); }
+function closeModal() { document.getElementById('modal').style.display = 'none'; }
+function ctx(e, name) {
+  const m = document.getElementById('ctxmenu');
+  m.style.display = 'block';
+  m.style.left = Math.min(e.clientX, innerWidth - 170) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - 140) + 'px';
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ctxmenu')) document.getElementById('ctxmenu').style.display = 'none';
+});
+let toastTimer;
+function toast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast';
+    el.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#1f2329;color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;z-index:300;transition:opacity .3s';
+    document.body.appendChild(el); }
+  el.textContent = msg; el.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = 0, 1800);
+}
+render();
+</script>
+</body>
+</html>

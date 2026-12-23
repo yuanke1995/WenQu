@@ -19,6 +19,7 @@ import com.wenqu.ai.vo.user.MemberOverviewVo;
 import com.wenqu.ai.vo.user.UserBatchVo;
 import com.wenqu.ai.vo.user.UserCreatedVo;
 import com.wenqu.ai.vo.user.UserPageVo;
+import com.wenqu.ai.service.session.SessionArchivePreference;
 import com.wenqu.ai.vo.user.UserPreferenceVo;
 import com.wenqu.ai.vo.user.UserRowVo;
 import com.wenqu.ai.service.model.ModelRegistryService;
@@ -246,6 +247,9 @@ public class OrgService {
                 issue,
                 // 用户级长期记忆开关（null=历史行缺省，视为开）：个人设置「长期记忆」页开关数据源
                 u == null || !Integer.valueOf(0).equals(u.getMemoryEnabled()),
+                // 会话自动归档（null=历史行缺省，视为关）：个人设置「归档管理」页数据源
+                SessionArchivePreference.enabledOf(u),
+                SessionArchivePreference.daysOf(u),
                 modelRegistryService.available(ModelRegistryService.TYPE_CHAT, uid, role));
     }
 
@@ -256,7 +260,8 @@ public class OrgService {
      * 向量不提供个人默认（向量空间与索引一一对应，归知识库）；重排/视觉也不提供个人默认
      * （重排归知识库检索设置；聊天图片理解只看模型能力位，见 ChatService）。
      */
-    public void setPreference(String uid, String chatRef, Boolean memoryEnabled) {
+    public void setPreference(String uid, String chatRef, Boolean memoryEnabled,
+                              Boolean autoArchiveEnabled, Integer autoArchiveDays) {
         User u = userMapper.selectById(uid);
         if (u == null){ throw new BizException("用户不存在"); }
         String role = userRoleService.primaryRole(uid);
@@ -268,10 +273,14 @@ public class OrgService {
         if (memoryEnabled != null) {
             u.setMemoryEnabled(Boolean.TRUE.equals(memoryEnabled) ? 1 : 0);
         }
+        SessionArchivePreference.apply(u, autoArchiveEnabled, autoArchiveDays);
         userMapper.updateById(u);
-        audit.record("[AUDIT] 个人偏好已更新 uid={} chat={} memoryEnabled={}", uid,
+        audit.record("[AUDIT] 个人偏好已更新 uid={} chat={} memoryEnabled={} autoArchive={}/{}",
+                uid,
                 chatRef == null ? "(未改)" : chatRef.isBlank() ? "(清空)" : chatRef,
-                memoryEnabled == null ? "(未改)" : memoryEnabled);
+                memoryEnabled == null ? "(未改)" : memoryEnabled,
+                autoArchiveEnabled == null ? "(未改)" : autoArchiveEnabled,
+                autoArchiveDays == null ? "(未改)" : autoArchiveDays);
     }
 
     /**

@@ -12,7 +12,7 @@ const json = data => ({
 })
 
 const ROUTES = [
-  { match: (m, p) => p === '/user/preference', reply: () => json({ defaultModel: '', defaultModelIssue: '', memoryEnabled: true }) },
+  { match: (m, p) => p === '/user/preference', reply: () => json({ defaultModel: '', defaultModelIssue: '', memoryEnabled: true, autoArchiveEnabled: false, autoArchiveDays: 7 }) },
   {
     match: (m, p) => p === '/user/settings',
     reply: () => json({
@@ -43,6 +43,13 @@ const ROUTES = [
   { match: (m, p) => p === '/config/public', reply: () => json({ ui: {} }) },
   { match: (m, p) => p === '/project/list', reply: () => json([]) },
   { match: (m, p) => p === '/sessions', reply: () => json({ items: [], nextCursor: '', hasMore: false, total: 0 }) },
+  // 归档管理：两条归档会话（不同工作区）验证分组渲染；count 供头部计数
+  { match: (m, p) => p === '/session-archives', reply: () => json({
+      items: [
+        { id: 'a1', title: '旧接口迁移讨论', messageCount: 12, archivedTime: '2026-12-20T10:00:00', updateTime: '2026-12-20T10:00:00', projectId: 'p1', projectName: '问渠AI' },
+        { id: 'a2', title: '租户联调记录', messageCount: 3, archivedTime: '2026-12-18T09:00:00', updateTime: '2026-12-18T09:00:00', projectId: null, projectName: null }
+      ], hasMore: false, nextCursor: null }) },
+  { match: (m, p) => p === '/session-archives/count', reply: () => json({ count: 2 }) },
   { match: (m, p) => p === '/provider/available', reply: () => json([]) }
 ]
 
@@ -101,6 +108,17 @@ test('个人设置页能开：导航 + 六个面板能切 + 深链直达', async
   // 7) 分享管理：空态
   await page.locator('.pf-nav-item').filter({ hasText: '分享管理' }).click()
   await expect(page.locator('.shm-card')).toBeVisible()
+
+  // 7.5) 归档管理：自动归档设置 + 按工作区分组的归档列表（装配错位就整块消失）
+  await page.locator('.pf-nav-item').filter({ hasText: '归档管理' }).click()
+  await expect(page.getByText('自动归档')).toBeVisible()
+  await expect(page.locator('.pf-arch-group')).toHaveCount(2)
+  await expect(page.locator('.pf-arch-group').filter({ hasText: '问渠AI' })).toBeVisible()
+  await expect(page.locator('.pf-arch-group').filter({ hasText: '未归类' })).toBeVisible()
+  // 展开分组可见会话行与操作
+  await page.locator('.pf-arch-group-head').filter({ hasText: '问渠AI' }).click()
+  await expect(page.locator('.pf-arch-sess').filter({ hasText: '旧接口迁移讨论' })).toBeVisible()
+  await expect(page.locator('.pf-arch-sess').filter({ hasText: '旧接口迁移讨论' }).locator('.app-link-btn', { hasText: '恢复' })).toBeVisible()
 
   // 8) API 密钥面板：工具条 + 空态（面板是独立组件，装配错位就整块消失）
   await page.locator('.pf-nav-item').filter({ hasText: 'API 密钥' }).click()
