@@ -2,7 +2,9 @@ package com.wenqu.ai.agent.chat;
 
 import java.time.Duration;
 import java.util.Collection;
+import java.util.List;
 import jakarta.annotation.PostConstruct;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.service.session.ReplicaCoordination;
 import com.wenqu.ai.util.RedisUtil;
@@ -29,6 +31,16 @@ public class RedisTurnStateStore implements TurnStateStore {
 
     private static final String PREFIX = "wenqu:turn:in-flight:";
     private static final Duration TTL = Duration.ofMinutes(130);
+
+    /** 接管失效锁：仅当锁仍属于刚观察到的死副本（或已过期）时，比较并换成自己的租约，全程原子。 */
+    private static final DefaultRedisScript<Long> TAKEOVER = new DefaultRedisScript<>(
+            "local v = redis.call('get', KEYS[1]) "
+                    + "if v == false or v == ARGV[1] then "
+                    + "  redis.call('set', KEYS[1], ARGV[2], 'PX', ARGV[3]) "
+                    + "  return 1 "
+                    + "end "
+                    + "return 0",
+            Long.class);
 
     private final ReplicaCoordination coordination;
     private final RedisUtil redisUtil;
@@ -69,8 +81,9 @@ public class RedisTurnStateStore implements TurnStateStore {
         // 启动清理与「旧进程刚死、租约未过期」之间有一个窗口，这里按同一判据在运行期接手。
         String holder = redisUtil.getString(key);
         if (coordination.ownerAlive(holder)){ return false; }
-        redisUtil.deleteObject(key);
-        return coordination.acquireOrThrow(key, TTL);
+        Long ok = redisUtil.execute(TAKEOVER, List.of(key),
+                holder == null ? "" : holder, coordination.replicaId(), String.valueOf(TTL.toMillis()));
+        return ok != null && ok == 1L;
     }
 
     @Override

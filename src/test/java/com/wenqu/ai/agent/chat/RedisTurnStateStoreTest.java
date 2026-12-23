@@ -65,13 +65,30 @@ class RedisTurnStateStoreTest {
 
     @Test
     void acquireReclaimsLockWhoseHolderIsGone() {
-        when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(false, true);
+        when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(false);
         when(redisUtil.getString("wenqu:turn:in-flight:s1")).thenReturn("gone-node#aaa");
         when(coordination.ownerAlive("gone-node#aaa")).thenReturn(false);
+        when(coordination.replicaId()).thenReturn("me#111");
+        when(redisUtil.execute(any(), any(), any(Object[].class))).thenReturn(1L);
         RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         assertTrue(store.tryAcquire("s1"));
-        verify(redisUtil).deleteObject("wenqu:turn:in-flight:s1");
+        verify(redisUtil).execute(any(), eq(java.util.List.of("wenqu:turn:in-flight:s1")),
+                eq("gone-node#aaa"), eq("me#111"),
+                eq(String.valueOf(Duration.ofMinutes(130).toMillis())));
+        verify(redisUtil, never()).deleteObject("wenqu:turn:in-flight:s1");
+    }
+
+    @Test
+    void acquireLosesTakeoverWhenAnotherReplicaWonFirst() {
+        when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(false);
+        when(redisUtil.getString("wenqu:turn:in-flight:s1")).thenReturn("gone-node#aaa");
+        when(coordination.ownerAlive("gone-node#aaa")).thenReturn(false);
+        when(coordination.replicaId()).thenReturn("me#111");
+        when(redisUtil.execute(any(), any(), any(Object[].class))).thenReturn(0L);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
+
+        assertFalse(store.tryAcquire("s1"));
     }
 
     @Test

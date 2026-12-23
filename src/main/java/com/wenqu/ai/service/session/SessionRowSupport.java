@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -32,6 +33,13 @@ import lombok.extern.slf4j.Slf4j;
 final class SessionRowSupport {
 
     private static final String EMPTY_LOCK_PREFIX = "empty-lock:";
+    private static final int EMPTY_LOCK_WAIT_ATTEMPTS = 40;
+    private static final long EMPTY_LOCK_WAIT_MS = 25;
+
+    /** 只有持有者能释放空会话锁（避免误删别人的锁） */
+    private static final DefaultRedisScript<Long> RELEASE_OWNED = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class);
 
     private final RedisUtil redisUtil;
     private final SessionMapper sessionMapper;
@@ -133,19 +141,8 @@ final class SessionRowSupport {
         // 目标工作区在加锁之前解析：解析失败要尽早暴露，不要让用户等一个锁
         final String targetProject = resolveTargetProject(uid, projectId);
         final String lockKey = SessionCacheKeys.PREFIX + EMPTY_LOCK_PREFIX + uid;
-        Boolean locked = null;
-        try {
-            locked = redisUtil.setCacheObjectIfAbsent(lockKey, "1", Duration.ofSeconds(5));
-            if (!Boolean.TRUE.equals(locked)) {
-                // 并发点击：等持锁方写完再查，避免两边都扑空各建一个
-                Thread.sleep(150);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (Exception e) {
-            // 加锁失败不阻断建会话（Redis 抖动不该让「新建对话」失败），退化为无锁查询
-            log.warn("空会话复用加锁失败: {}", e.getMessage());
-        }
+        final String token = UUID.randomUUID().toString();
+        final boolean locked = acquireEmptyLock(lockKey, token);
         try {
             Session empty = findEmptySession(uid);
             // 注意用 projectResolved=true：targetProject 为 null 表示用户显式要一条「不挂工作区」的
@@ -171,13 +168,40 @@ final class SessionRowSupport {
             }
             return empty.getId();
         } finally {
-            if (Boolean.TRUE.equals(locked)) {
-                try {
-                    redisUtil.deleteObject(lockKey);
-                } catch (Exception e) {
-                    log.warn("空会话复用锁释放失败: {}", e.getMessage());
-                }
+            if (locked) {
+                releaseEmptyLock(lockKey, token);
             }
+        }
+    }
+
+    /**
+     * 抢占空会话复用锁：并发点击时有限等待持锁方写完再查，避免两边都扑空各建一个。
+     * Redis 抖动不阻断建会话（退化为无锁查询）。
+     */
+    private boolean acquireEmptyLock(String lockKey, String token) {
+        for (int i = 0; i < EMPTY_LOCK_WAIT_ATTEMPTS; i++) {
+            try {
+                if (redisUtil.setStringIfAbsent(lockKey, token, Duration.ofSeconds(5))){ return true; }
+            } catch (Exception e) {
+                log.warn("空会话复用加锁失败: {}", e.getMessage());
+                return false;
+            }
+            try {
+                Thread.sleep(EMPTY_LOCK_WAIT_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        log.warn("空会话复用等待锁超时，按无锁继续: {}", lockKey);
+        return false;
+    }
+
+    private void releaseEmptyLock(String lockKey, String token) {
+        try {
+            redisUtil.execute(RELEASE_OWNED, List.of(lockKey), token);
+        } catch (Exception e) {
+            log.warn("空会话复用锁释放失败: {}", e.getMessage());
         }
     }
 
