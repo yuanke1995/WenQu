@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.sandbox;
 
 import java.nio.file.Path;
+import com.wenqu.ai.memory.MemoryPaths;
 import com.wenqu.ai.service.config.ConfigService;
 
 /**
@@ -13,8 +14,8 @@ class SandboxPaths {
      * 与 {@code AgentscopeChatEngine#buildAgent} 里 {@code .workspace(stateDir)} 同一个键同一份默认值，
      * 那边改了这里必须跟着改，否则「Path 口径」和「文件系统口径」又会对不上。
      */
-    private static final String KEY_STATE_DIR = "chat.agentscopeStateDir";
-    private static final String STATE_DIR_DEFAULT = "user-data/agentscope";
+    private static final String KEY_STATE_DIR = MemoryPaths.STATE_DIR_KEY;
+    private static final String STATE_DIR_DEFAULT = MemoryPaths.STATE_DIR_DEFAULT;
 
     private final ConfigService configService;
 
