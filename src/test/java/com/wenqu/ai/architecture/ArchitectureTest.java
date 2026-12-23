@@ -88,8 +88,7 @@ class ArchitectureTest {
     @Test
     @DisplayName("禁止 @Autowired / @Resource 字段注入")
     void noFieldInjection() {
-        assertRatchet(fieldInjectedClasses(), Set.of(
-                "UsageLedgerService"));
+        assertRatchet(fieldInjectedClasses(), Set.of());
     }
 
     /** 某包下直接依赖另一包的顶层类名。 */

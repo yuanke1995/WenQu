@@ -1,5 +1,7 @@
 package com.wenqu.ai.service.ops;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.mapper.UsageLogMapper;
 import com.wenqu.ai.model.UsageLog;
@@ -7,7 +9,6 @@ import com.wenqu.ai.service.chat.ShareBudgetService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.UsageAccumulator;
 import com.wenqu.ai.util.UsageAttr;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -27,17 +28,25 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class UsageLedgerService {
 
     private final UsageLogMapper usageLogMapper;
 
     /**
      * 分享游客额度（可空）：测试与无分享场景不注入也不影响记账。
-     * 用字段注入而不是构造器，避免把台账的构造签名与分享域强绑。
      */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private ShareBudgetService shareBudgetService;
+    private final ShareBudgetService shareBudgetService;
+
+    @Autowired
+    public UsageLedgerService(UsageLogMapper usageLogMapper, ObjectProvider<ShareBudgetService> shareBudgetProvider) {
+        this.usageLogMapper = usageLogMapper;
+        this.shareBudgetService = shareBudgetProvider.getIfAvailable();
+    }
+
+    public UsageLedgerService(UsageLogMapper usageLogMapper) {
+        this.usageLogMapper = usageLogMapper;
+        this.shareBudgetService = null;
+    }
 
     /**
      * 非流式调用记账（即刻浏览器式：usage 随响应一次返回）。
