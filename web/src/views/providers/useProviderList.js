@@ -1,4 +1,5 @@
 // @ts-check
+import { STORAGE_KEYS } from '../../utils/storageKeys.js'
 // 「健康判定与列表视图」域（从 ProvidersPage.vue 抽出）：状态点口径、筛选/排序/搜索、
 // 主动核验（单家 / 可见批量 / 勾选批量）、模型矩阵。
 //
@@ -86,10 +87,10 @@ export function useProviderList({ api, message, Modal, list, selected, batchBusy
   const sortKey = ref('health')     // health | usage | name
   const searchKw = ref('')
   // 视图选择记 localStorage：这是个人浏览习惯，不该每次进页都回到默认
-  const view = ref(localStorage.getItem('wenqu.provider.view') === 'table' ? 'table' : 'card')
+  const view = ref(localStorage.getItem(STORAGE_KEYS.PROVIDER_VIEW) === 'table' ? 'table' : 'card')
   const setView = v => {
     view.value = v
-    try { localStorage.setItem('wenqu.provider.view', v) } catch (e) { /* 隐私模式写不进就算了 */ }
+    try { localStorage.setItem(STORAGE_KEYS.PROVIDER_VIEW, v) } catch (e) { /* 隐私模式写不进就算了 */ }
   }
   // 首屏用骨架屏而不是整页转圈：先见结构再见数据；后续刷新仍走 a-spin
   const firstLoad = ref(true)

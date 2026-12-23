@@ -5,6 +5,7 @@
 // 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
 
 import { request, requestBlob, upload, saveBlob } from './http.js'
+import { withQuery } from '../utils/query.js'
 
 // ==================== API 密钥（对外开放问答能力） ====================
 export const listApiKeys = () => request('/api-key/list')
@@ -50,12 +51,11 @@ export const listConsultableAgents = () => request('/agent/consultable')
 /** 可用技能清单（只读）：内置 + 本人技能目录 +（带会话时）沙盒工作区技能。
  *  技能内容的写入已由框架的 skill_manage 工具承担，这里给的是「有哪些、哪条已停用」与下面的正文查看。 */
 export const listAvailableSkills = sessionId =>
-  request(`/skill/available${sessionId ? '?sessionId=' + encodeURIComponent(sessionId) : ''}`)
+  request(withQuery('/skill/available', { sessionId }))
 
 /** 技能正文（SKILL.md 全文）：与模型本轮吃到的那份同源；已停用的也查得到 */
 export const getSkillContent = (name, sessionId) =>
-  request(`/skill/content?name=${encodeURIComponent(name || '')}`
-    + (sessionId ? '&sessionId=' + encodeURIComponent(sessionId) : ''))
+  request(withQuery('/skill/content', { name: name || '', sessionId }))
 
 // ---- 技能管理（用户自助安装 / 编辑 / 删除 / 个人停用）----
 /** 管理清单：来源（我的/内置/工作区）、停用标记、可否编辑删除、体积/文件数 + 远程安装开关与安装限制 */
@@ -98,11 +98,11 @@ export const installSkillZip = (file, opts = {}, onProgress) => {
 
 /** 用户自装技能目录下的文本文件（references/scripts 预览） */
 export const getSkillFile = (name, path) =>
-  request(`/skill/file?name=${encodeURIComponent(name || '')}&path=${encodeURIComponent(path || '')}`)
+  request(withQuery('/skill/file', { name: name || '', path: path || '' }))
 
 /** 技能使用统计（列表页数据行 + 统计条用） */
 export const getSkillStats = (name) =>
-  request(`/skill/stats?name=${encodeURIComponent(name || '')}`)
+  request(withQuery('/skill/stats', { name: name || '' }))
 
 /** 技能版本列表（详情抽屉「版本」Tab） */
 export const listSkillVersions = (name) =>

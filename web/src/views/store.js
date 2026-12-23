@@ -17,6 +17,7 @@ import { resetTeamPanelCache } from '../chat/teamPanelCache'
 import { resetTeamStore } from '../chat/teamStore'
 import { clearPlanUi } from '../chat/planUiState'
 import { projectOnThisComputer } from '../utils/localExecutor'
+import { STORAGE_KEYS } from '../utils/storageKeys.js'
 
 // 每个工作区首屏铺几条。4 条与基准稿（任务/工作区各 4 条后接「查看更多」）一致：
 // 再多一进来就是长列表，再少又看不出这个工作区最近在聊什么。
@@ -34,7 +35,7 @@ export const NO_SPACE_KEY = '__nospace__'
 
 // 「已归档」分组的展开状态跨刷新记忆：它是一个低频但需要稳定位置的分区，
 // 每次进来都自动折回去等于让用户每次多点一下。
-const ARCHIVED_OPEN_KEY = 'app_archived_open'
+const ARCHIVED_OPEN_KEY = STORAGE_KEYS.ARCHIVED_OPEN
 const readArchivedOpen = () => {
   try { return localStorage.getItem(ARCHIVED_OPEN_KEY) === '1' } catch (e) { return false }
 }

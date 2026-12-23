@@ -5,7 +5,9 @@
  * 这些偏好不属于后端数据，也不该写进消息对象（刷新/切会话后消息对象会按落库记录重建，
  * 一写就丢）。放 localStorage：同会话同一条计划的展开态、同一次裁决看的版本，回来还在。
  */
-const KEY = 'wenqu_plan_ui'
+import { STORAGE_KEYS } from '../utils/storageKeys.js'
+
+const KEY = STORAGE_KEYS.PLAN_UI
 let cache = null
 
 function read () {

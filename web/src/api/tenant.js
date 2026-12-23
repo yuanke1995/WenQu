@@ -5,6 +5,7 @@
 // 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
 
 import { request, upload } from './http.js'
+import { withQuery } from '../utils/query.js'
 
 /** 租户（多租户）：清单/开通/启停/成员归属变更 */
 export const listTenants = () => request('/tenant')
@@ -17,7 +18,7 @@ export const setTenantStatus = (id, enabled) =>
 export const applyTenant = body => request('/tenant/apply', { method: 'POST', body: JSON.stringify(body) })
 
 export const listTenantRequests = status =>
-  request('/tenant/requests' + (status ? '?status=' + encodeURIComponent(status) : ''))
+  request(withQuery('/tenant/requests', { status }))
 
 export const approveTenantRequest = (id, tenantId) =>
   request(`/tenant/requests/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify({ tenantId: tenantId || '' }) })
@@ -35,15 +36,15 @@ export const getTenantInventory = id =>
 /* ==================== 租户功能完善（P0–P2） ==================== */
 /** 工作区标识可用性（免登录，边输边校验） */
 export const checkTenantId = desiredId =>
-  request(`/tenant/availability?desiredId=${encodeURIComponent(desiredId || '')}`)
+  request(withQuery('/tenant/availability', { desiredId: desiredId || '' }))
 
 /** 申请进度查询（免登录，编号 + 邮箱双因子） */
 export const getTenantRequestStatus = (id, email) =>
-  request(`/tenant/requests/status?id=${encodeURIComponent(id)}&email=${encodeURIComponent(email)}`)
+  request(withQuery('/tenant/requests/status', { id, email }))
 
 /** 驳回后重新申请预填 */
 export const getTenantResubmitPreview = (id, email) =>
-  request(`/tenant/requests/resubmit?id=${encodeURIComponent(id)}&email=${encodeURIComponent(email)}`)
+  request(withQuery('/tenant/requests/resubmit', { id, email }))
 
 /** 待审申请数量（侧栏角标） */
 export const getTenantPendingCount = () => request('/tenant/requests/pending-count')

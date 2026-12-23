@@ -301,6 +301,7 @@
 </template>
 
 <script setup>
+import { STORAGE_KEYS } from '../utils/storageKeys.js'
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
@@ -411,7 +412,7 @@ async function reloadMenus () {
 // ==================== 侧栏折叠（持久化） ====================
 // 读写在 try 里：存储被禁（cookie 全禁/安全策略）时 setup 顶层裸奔会当场抛错整壳白屏，
 // 兜底成默认态只是丢了记忆，页面照用
-const collapsed = ref((() => { try { return localStorage.getItem('app_sidebar') === '1' } catch (e) { return false } })())
+const collapsed = ref((() => { try { return localStorage.getItem(STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1' } catch (e) { return false } })())
 
 // ==================== 会话搜索（300ms 防抖走后端 keyword 检索） ====================
 const searchKw = ref('')
@@ -448,7 +449,7 @@ const tree = useSidebarTree({ searchKw })
 // 带文字和开关的行在图标条里必然溢出。未保存的草稿直接丢弃，语义同「点编辑按钮退出」。
 function toggleFold () {
   collapsed.value = !collapsed.value
-  try { localStorage.setItem('app_sidebar', collapsed.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
+  try { localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
   if (collapsed.value) navEdit.exitNavEdit()
 }
 

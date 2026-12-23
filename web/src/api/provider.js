@@ -1,4 +1,5 @@
 // @ts-check
+import { withQuery } from '../utils/query.js'
 // 模型供应商与模型登记（含可用模型清单）
 //
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
@@ -78,6 +79,6 @@ export const replaceProviderReferences = (id, targetProviderId) =>
 /** 可用模型清单（登录即可用；type 过滤如 chat/vision/embedding/rerank，期望 chat 时全模态 omni 一并入选）：[{providerId,name,icon,models:[{ref,modelId,displayName,type}]}]。
  *  此处解包信封直接返回数组（ModelSelect/modelRef 两处消费方都按数组用，漏解包会静默变空态） */
 export const listAvailableModels = async (type = '') => {
-  const r = await request('/provider/available' + (type ? '?type=' + encodeURIComponent(type) : ''))
+  const r = await request(withQuery('/provider/available', { type }))
   return (r && r.success && Array.isArray(r.data)) ? r.data : []
 }
