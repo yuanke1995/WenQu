@@ -1,8 +1,8 @@
 // @ts-check
 // 会话目标（目标模式）状态 + 后台续跑轮轮询 + 占位气泡（从 useChatEngine 抽出）。
-// 目标由 SSE goal_state 帧写入、切会话/刷新按需回捞；RUNNING 时 2.5s 一跳探测接流轮、每三跳取一次面板。
+// 目标态由 SSE goal_state 帧与会话级推送 goal_state 写入、切会话/刷新按需回捞；后台目标轮由推送 turn_started 触发接流。
 // goalPlaceholder 是本模块私有可变状态，对外经 dropGoalPlaceholderIfOther / goalPlaceholderFor 暴露。
-import { ref, reactive, computed, watch, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { chatStreams } from '../views/store'
 import { ensureTick } from './projections'
 import { getChatRun, getPendingGoalApi, getSessionGoalApi } from './chatTransport.js'
@@ -27,13 +27,10 @@ const goalModeOn = computed(() => {
  * <p>后台续跑轮由服务端自己起（没有浏览器发起通道），它登记在运行总线上，但「有没有人在看」
  * 只能由这一侧决定：本地没有这一轮的流、服务端却还在跑，就开一条接流通道。不接的表现为
  * 目标自己跑了好几轮、聊天区一颗气泡都没长——正文全在库里，刷新才读得到。
- * <p>只有 RUNNING 才可能有轮在飞：暂停与终态都不开轮询、也不去探测（白跑请求）。
- * 接流探测要勤（2.5 秒一跳，一轮通常跑一两分钟，太慢就等于没接上），面板取数不必（每三跳一次）。
- * 有动作在飞时不覆盖（busy 态是本地的乐观锁，被轮询冲掉会让人以为按钮没生效）。
+ * <p>只有 RUNNING 才可能有轮在飞：暂停与终态都不探测（白跑请求）。
+ * 服务端经会话级长期订阅推送 goal_state / turn_started，不再定时轮询。
  */
 const goalRunning = computed(() => sessionGoal.value?.status === 'RUNNING')
-let goalPollTimer = null
-let goalTick = 0
 /**
  * 目标轮的占位气泡。从「按下回车」到「总线上探得到这一轮」之间有一段真空：调度器一拍 2 秒，
  * 加上实例冷启动装配（模型客户端 / MCP / 记忆 / 沙盒供给）5 秒起、可拖到数十秒，
@@ -97,51 +94,10 @@ const loadGoalFor = async sid => {
   if (g && g.success && g.data && g.data.goalId) return g.data
   return null
 }
-const pollGoal = () => {
-  const sid = currentSessionId.value
-  if (!sid) return
-  const cur = goalsMap.value[sid]
-  if (cur && cur.busy) return
-  getPendingGoalApi(sid).then(r => {
-    if (!r || !r.success || !r.data) return
-    if (currentSessionId.value !== sid) return
-    const g = r.data.goal
-    if (!g) {
-      // 服务端已经没有「还归用户管」的这一条了（跑完/失败/被删），本地那份 RUNNING 是陈的：
-      // 不结算的话目标条永远「进行中」、占位气泡的秒数永远涨。后台标签页回来必现——
-      // setInterval 被浏览器掐住的那几分钟里终态那帧 goal_state 没人收，只能靠这一跳对账。
-      const prev = goalsMap.value[sid]
-      if (!prev || !prev.goalId) return
-      getSessionGoalApi(sid).then(t => {
-        if (!t || !t.success) return                       // 拉取失败≠没有目标：不许盖成空态
-        if (currentSessionId.value !== sid) return
-        const term = t.data && t.data.goalId === prev.goalId ? t.data : null
-        setGoal(sid, term)                                 // 库里真没这条了就直接撤下（term=null）
-      }).catch(() => {})
-      return
-    }
-    const prev = goalsMap.value[sid]
-    if (prev && prev.busy) return
-    // 同一目标同一档不重写，避免无谓的响应式抖动；轮次/提示/停因变了是实质进展，要收下
-    if (prev && prev.goalId === g.goalId && prev.status === g.status && prev.round === g.round
-        && prev.hint === g.hint && prev.endReason === g.endReason) return
-    setGoal(sid, { ...g })
-  }).catch(() => { /* 拉不动不提示：目标面板下次帧/下次轮询再试 */ })
-}
 watch(goalRunning, v => {
-  if (v && !goalPollTimer) {
-    goalTick = 2   // 第一跳就取一次面板（接流探测不必等）
-    goalPollTimer = setInterval(() => {
-      const sid = currentSessionId.value
-      if (!sid) return
-      if (goalRunning.value) watchGoalTurn(sid)
-      if (goalTick++ % 3 === 0) pollGoal()
-    }, 2500)
-  }
-  if (!v && goalPollTimer) { clearInterval(goalPollTimer); goalPollTimer = null }
-  if (!v) dropGoalPlaceholder()   // 不再自动推进＝这一轮不会再来了，占位那一行必须跟着撤
+  // 目标停/终态：占位那一行必须跟着撤（RUNNING 时的接流由会话推送 turn_started / goal_state 驱动）
+  if (!v) dropGoalPlaceholder()
 })
-onUnmounted(() => { if (goalPollTimer) clearInterval(goalPollTimer) })
   /** 切会话时：占位气泡不属于新会话就清掉（旧的占位不能跨会话留一行假状态）。 */
   const dropGoalPlaceholderIfOther = sid => {
     if (goalPlaceholderSid !== sid) { goalPlaceholder = null; goalPlaceholderSid = null }

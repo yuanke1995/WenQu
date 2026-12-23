@@ -441,7 +441,7 @@ const {
 /** 造一张提问卡（SSE 实时下发与刷新/换设备后重建共用这份形状）。
  * @param remainingMs 倒计时剩余毫秒；不传则按 j.timeoutMs 从此刻起算（实时路径没有时差）
  * j.restored=true 表示这张卡是从服务端待答记录重建的：本设备没有这一轮的流式通道，答完后回答在
- * 后台生成，要靠 pollRestoredAnswer 轮询历史取回。
+ * 后台生成，完成由会话级推送 turn_finished 触发历史重载（pollRestoredAnswer 只挂久等提示）。
  */
 // 提问卡构建/排队/撤卡在 ./askReducer.js（reducer 层）。
 // 早产卡收场在 ./streamReducer.js（reducer 层）。
@@ -493,7 +493,7 @@ const {
   pollRestoredAnswer, askSubmitAll, ignoreAsk,
 } = useHitlRestore({
   chatStreams, currentSessionId, messages, hooks, text, send: () => send(), switchSession,
-  listPendingApprovals, getToolApproval, getHistory, answerAgentAsk, ignoreAgentAsk,
+  listPendingApprovals, getToolApproval, answerAgentAsk, ignoreAgentAsk,
   retireAskCard, emitNotifChanged, submitAskImpl, ignoreAskImpl,
   cardTargetFor, approvalStatusText, clearApprovalCard, clearApprovalQuery, notify: message,
 })
@@ -510,7 +510,13 @@ useSessionLive({
   currentSessionId, chatStreams, attachRunningTurn,
   reloadHistory: sid => { if (sid === currentSessionId.value) return switchSession(sid) },
   onTeamEvent: () => dispatchTeamEvent(),
-  onTeamRefresh: () => { try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ } }
+  onTeamRefresh: () => { try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ } },
+  // 目标态推送到会话级订阅：直接写面板（替代 2.5s 轮询）；RUNNING 且没接上流时挂占位并探一次接流
+  onGoalState: (sid, doc) => {
+    if (!doc || sid !== currentSessionId.value) return
+    setGoal(sid, doc)
+    if (goalRunning.value && !chatStreams.has(sid)) watchGoalTurn(sid)
+  }
 })
 
 // 接流快照 reducer 在 ./streamReducer.js（reducer 层），引擎只注入状态与派生函数。

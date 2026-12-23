@@ -1,7 +1,7 @@
 // @ts-check
-// HITL 恢复（从 useChatEngine 抽出）：待批准审批卡的恢复、通知深链落点、恢复态答案轮询、
+// HITL 恢复（从 useChatEngine 抽出）：待批准审批卡的恢复、通知深链落点、恢复态答案等待、
 // 以及提问卡动作上下文（askCtx/askSubmitAll/ignoreAsk）。restoredPoll 这个「同一时刻只留一份」
-// 的轮询句柄随块一起搬进来，因此 stopRestoredPoll/pollRestoredAnswer 由本模块导出、主文件解构接回。
+// 的等待句柄随块一起搬进来，因此 stopRestoredPoll/pollRestoredAnswer 由本模块导出、主文件解构接回。
 // 依赖全部显式注入；reactive 从 vue 引入。
 import { reactive } from 'vue'
 
@@ -41,13 +41,13 @@ function alreadyLive (st, onlyId) {
 
 export const useHitlRestore = ({
   chatStreams, currentSessionId, messages, hooks, text, send, switchSession,
-  listPendingApprovals, getToolApproval, getHistory, answerAgentAsk, ignoreAgentAsk,
+  listPendingApprovals, getToolApproval, answerAgentAsk, ignoreAgentAsk,
   retireAskCard, emitNotifChanged, submitAskImpl, ignoreAskImpl,
   cardTargetFor, approvalStatusText, clearApprovalCard, clearApprovalQuery, notify,
 }) => {
-  /** 恢复态轮询句柄（同一时刻只留一份：切会话/答完即停） */
+  /** 恢复态等待计时器（同一时刻只留一份：切会话/答完即停；完成由会话级推送 turn_finished 触发历史重载） */
   let restoredPoll = null
-  const stopRestoredPoll = () => { if (restoredPoll) { clearInterval(restoredPoll); restoredPoll = null } }
+  const stopRestoredPoll = () => { if (restoredPoll) { clearTimeout(restoredPoll); restoredPoll = null } }
 
   const hydratePendingApprovals = async (sid, onlyId = '') => {
     if (!sid) return 'none'
@@ -157,32 +157,17 @@ export const useHitlRestore = ({
 
   /**
    * 恢复态卡片答完后的答案取回：本设备没有这一轮的流式通道，回答在后台生成。
-   * 先记下当前历史条数，每 4s 比一次——多出那条（助手回答落库）即完成，重载会话视图。
+   * 完成由会话级长期订阅的 turn_finished 推送触发历史重载（见 useSessionLive）；
+   * 这里只挂一个久等提示计时器，不再轮询历史条数。
    */
-  const pollRestoredAnswer = async sid => {
+  const pollRestoredAnswer = sid => {
     stopRestoredPoll()
-    let baseline = -1
-    try {
-      const r = await getHistory(sid, { silentForbidden: true })
-      baseline = Array.isArray(r?.data) ? r.data.length : -1
-    } catch (e) { /* 拿不到基线就不轮询，用户自己回到会话仍能看到答案 */ }
-    if (baseline < 0) return
-    let ticks = 0
-    restoredPoll = setInterval(async () => {
-      if (currentSessionId.value !== sid) { stopRestoredPoll(); return }
-      if (++ticks > 45) {
-        stopRestoredPoll()
+    restoredPoll = setTimeout(() => {
+      restoredPoll = null
+      if (currentSessionId.value === sid) {
         notify.warning('这一轮回答还在生成，稍后回到本会话查看')
-        return
       }
-      try {
-        const r = await getHistory(sid, { silentForbidden: true })
-        const list = Array.isArray(r?.data) ? r.data : null
-        if (!list || list.length <= baseline) return
-        stopRestoredPoll()
-        await switchSession(sid)
-      } catch (e) { /* 单次失败等下一轮 */ }
-    }, 4000)
+    }, 3 * 60 * 1000)
   }
 
   // 提问卡动作在 ./askActions.js（actions 层），依赖经 ctx 注入。

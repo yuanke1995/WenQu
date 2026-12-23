@@ -7,7 +7,7 @@ import { createSessionLiveStream } from './sessionLive.js'
 import { BASE, authHeaders, authToken, raiseUnauthorized } from '../api/http.js'
 
 /** @param {any} opts */
-export function useSessionLive ({ currentSessionId, chatStreams, attachRunningTurn, reloadHistory, onTeamEvent, onTeamRefresh }) {
+export function useSessionLive ({ currentSessionId, chatStreams, attachRunningTurn, reloadHistory, onTeamEvent, onTeamRefresh, onGoalState }) {
   let stream = null
   let reloadTimer = 0
   const parseSnap = content => {
@@ -37,6 +37,11 @@ export function useSessionLive ({ currentSessionId, chatStreams, attachRunningTu
     }
     if (type.startsWith('team_')) {
       if (onTeamEvent) onTeamEvent(sid)
+      return
+    }
+    if (type === 'goal_state') {
+      const doc = parseSnap(frame.content)
+      if (onGoalState) onGoalState(sid, doc)
       return
     }
     if (type === 'turn_started') { attach(sid); return }
