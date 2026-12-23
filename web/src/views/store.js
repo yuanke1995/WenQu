@@ -182,8 +182,8 @@ function makeSpace ({ id = '', key = '', name, isImplicit = false, status = 'act
     selectable,
     // 当前铺开的会话（首屏 4 条，查看更多后追加）
     items: [],
-    // 首屏快照：「收起」按它还原，不重新请求
-    firstItems: [],
+    // 首屏条数：「收起」按 items 前 N 条还原，不维护第二份数组
+    firstCount: 0,
     count: 0,
     nextCursor: '',
     firstNextCursor: '',
@@ -253,7 +253,7 @@ function applyFirstPage (space, page) {
   return {
     ...space,
     ...page,
-    firstItems: page.items.slice(),
+    firstCount: page.items.length,
     firstNextCursor: page.nextCursor,
     firstHasMore: page.hasMore,
     loaded: true,
@@ -435,7 +435,7 @@ export async function loadSpaceMore (space) {
 /** 收起某个工作区：回到首屏快照，不重新请求 */
 export function collapseSpace (space) {
   if (!space) return
-  space.items = space.firstItems.slice()
+  space.items = space.items.slice(0, space.firstCount || 0)
   space.nextCursor = space.firstNextCursor
   space.hasMore = space.firstHasMore
   space.expanded = false
@@ -513,9 +513,8 @@ function findSpace (projectId) {
 function detachRow (space, sid) {
   const i = space.items.findIndex(s => s.id === sid)
   if (i < 0) return false
+  if (i < (space.firstCount || 0)) space.firstCount = Math.max(0, (space.firstCount || 0) - 1)
   space.items.splice(i, 1)
-  const j = space.firstItems.findIndex(s => s.id === sid)
-  if (j >= 0) space.firstItems.splice(j, 1)
   space.count = Math.max(0, (space.count || 0) - 1)
   localRows.delete(sid)
   return true
@@ -526,7 +525,7 @@ function carryLocalRows (space, prevItems) {
   const missing = prevItems.filter(s => localRows.has(s.id) && !space.items.some(x => x.id === s.id))
   if (!missing.length) return
   space.items = [...missing, ...space.items].sort(rowOrder)
-  space.firstItems = [...missing, ...space.firstItems].sort(rowOrder)
+  space.firstCount = (space.firstCount || 0) + missing.length
   space.count = (space.count || 0) + missing.length
 }
 
@@ -552,20 +551,17 @@ const moveRowToSpace = (hit, sid, projectId) => {
   if (!to) return
   row.projectId = to.id || ''
   to.items.unshift(row)
-  to.firstItems.unshift(row)
+  to.firstCount = (to.firstCount || 0) + 1
   to.count = (to.count || 0) + 1
 }
 
 const updateExistingRow = (hit, sid, p) => {
   const patch = buildRowPatch(p)
   Object.assign(hit.space.items[hit.idx], patch)
-  const snap = hit.space.firstItems.find(s => s.id === sid)
-  if (snap) Object.assign(snap, patch)
   if (isProjectChanged(hit.space, p)) {
     moveRowToSpace(hit, sid, p.projectId)
   } else if (patch.updateTime !== undefined || patch.isPinned !== undefined) {
     hit.space.items.sort(rowOrder)
-    hit.space.firstItems.sort(rowOrder)
   }
 }
 
@@ -589,7 +585,7 @@ const insertRemoteRow = (p, sid) => {
     projectId: space.id || ''
   }
   space.items.unshift(row)
-  space.firstItems.unshift(row)
+  space.firstCount = (space.firstCount || 0) + 1
   space.count = (space.count || 0) + 1
   localRows.add(sid)
   rebuildFlat()
@@ -687,7 +683,7 @@ export async function resyncSessions ({ withProjects = false } = {}) {
         if (gen !== loadGen) return
         page.items.forEach(s => localRows.delete(s.id))
         space.items = page.items
-        space.firstItems = page.items.slice(0, head)
+        space.firstCount = Math.min(head, page.items.length)
         space.count = page.count
         space.hasMore = page.hasMore
         space.nextCursor = page.nextCursor
@@ -828,14 +824,8 @@ export function markSessionShared (sid, shared) {
   if (!sid) return
   const flag = shared ? 1 : 0
   const touch = item => { if (item && item.id === sid) item.shared = flag }
-  for (const space of sessionStore.spaces) {
-    space.items.forEach(touch)
-    space.firstItems.forEach(touch)
-  }
-  for (const space of sessionStore.archived) {
-    space.items.forEach(touch)
-    space.firstItems.forEach(touch)
-  }
+  for (const space of sessionStore.spaces) space.items.forEach(touch)
+  for (const space of sessionStore.archived) space.items.forEach(touch)
   sessionStore.list.forEach(touch)
 }
 
@@ -873,7 +863,7 @@ export function markSessionActive (sid, question) {
   }
   // 首屏快照同步：不同步的话「收起」会把刚抬进来的会话抹掉
   space.items.unshift(item)
-  space.firstItems.unshift(item)
+  space.firstCount = (space.firstCount || 0) + 1
   space.count = (space.count || 0) + 1
   localRows.add(sid)
   rebuildFlat()
@@ -896,10 +886,7 @@ export function touchSessionRow (sid) {
   if (!hit) return
   const now = new Date().toISOString()
   hit.space.items[hit.idx].updateTime = now
-  const snap = hit.space.firstItems.find(s => s.id === sid)
-  if (snap) snap.updateTime = now
   hit.space.items.sort(rowOrder)
-  hit.space.firstItems.sort(rowOrder)
   rebuildFlat()
   announce({ k: 'row', sid, updateTime: now })
 }
@@ -926,8 +913,8 @@ export function rememberSession (session, projectId) {
   // 插在置顶行之后：置顶由后端整段返回，永远不会落在这个「没加载到」的分支里
   const pinnedCount = space.items.filter(s => s.isPinned === 1).length
   space.items.splice(pinnedCount, 0, item)
-  // 首屏快照也带上：用户点「收起」时当前会话不该跟着消失
-  space.firstItems.splice(pinnedCount, 0, item)
+  // 首屏计数同步 +1：用户点「收起」时当前会话不该跟着消失
+  space.firstCount = (space.firstCount || 0) + 1
   localRows.add(session.id)
   rebuildFlat()
 }
