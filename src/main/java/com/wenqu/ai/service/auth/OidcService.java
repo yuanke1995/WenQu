@@ -1,16 +1,20 @@
 package com.wenqu.ai.service.auth;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.OidcProvider;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.util.Hashes;
+import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.vo.auth.PublicProvidersVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +42,7 @@ public class OidcService {
 
     private final OidcProviderService providerService;
     private final OidcLoginFinalizer loginFinalizer;
+    private final RedisUtil redisUtil;
 
     /** 授权 state 有效期（IdP 侧完成认证的耗时上限） */
     private static final long STATE_TTL_MS = 5 * 60 * 1000L;
@@ -57,8 +62,8 @@ public class OidcService {
 
     private final OidcProtocolSupport protocol = new OidcProtocolSupport();
 
-    /** state → 授权上下文（一次性，消费即删）；state 携带 providerId 以路由回调 */
-    private final Map<String, StateEntry> states = new ConcurrentHashMap<>();
+    /** state 键前缀：Redis 存授权上下文（PX 过期 + GETDEL 一次性消费），state 携带 providerId 以路由回调 */
+    private static final String STATE_PREFIX = "wenqu:oidc:state:";
 
     /** 元数据缓存（按 providerId）：键含配置值，改配置即失效 */
     private final Map<String, MetadataCache> metadataCache = new ConcurrentHashMap<>();
@@ -87,10 +92,16 @@ public class OidcService {
                     ? "授权端点不可用" : lastMetadataError(p.getId())));
         }
         String state = protocol.newToken();
-        states.put(state, new StateEntry(providerId, redirectPath == null
-            || redirectPath.isBlank() ? "/" : redirectPath,
-                System.currentTimeMillis() + STATE_TTL_MS));
-        sweep();
+        JSONObject stateBody = new JSONObject();
+        stateBody.put("providerId", providerId);
+        stateBody.put("redirectPath", redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath);
+        try {
+            redisUtil.setString(STATE_PREFIX + state, stateBody.toJSONString(),
+                    Duration.ofMillis(STATE_TTL_MS));
+        } catch (Exception e) {
+            log.error("[AUTH] OIDC state 存储失败（Redis 不可用）: {}", e.toString());
+            throw new BizException(503, "登录状态存储不可用，请稍后重试");
+        }
 
         StringBuilder q = new StringBuilder();
         OidcProtocolSupport.appendQuery(q, "response_type", "code");
@@ -112,8 +123,8 @@ public class OidcService {
      * @return 要让浏览器跳转的目标地址（成功=前端回调页，失败=前端登录页带 oidc_error）
      */
     public String handleCallback(String code, String state, HttpServletRequest request) {
-        StateEntry se = state == null ? null : states.remove(state);
-        if (se == null || se.expiresAt() < System.currentTimeMillis()) {
+        StateEntry se = consumeState(state);
+        if (se == null) {
             return loginWithError("登录会话已过期，请返回登录页重试");
         }
         String providerId = se.providerId();
@@ -304,9 +315,27 @@ public class OidcService {
         return "";
     }
 
-    private void sweep() {
-        long now = System.currentTimeMillis();
-        states.entrySet().removeIf(e -> e.getValue().expiresAt() < now);
+    /** 一次性取出 state 上下文（GETDEL）；不存在/已过期/解析失败返回 null */
+    private StateEntry consumeState(String state) {
+        if (state == null || state.isBlank()) {
+            return null;
+        }
+        try {
+            String raw = redisUtil.getAndDeleteString(STATE_PREFIX + state);
+            if (raw == null || raw.isBlank()) {
+                return null;
+            }
+            JSONObject o = JSON.parseObject(raw);
+            String providerId = o == null ? null : o.getString("providerId");
+            if (providerId == null || providerId.isBlank()) {
+                return null;
+            }
+            String redirectPath = o.getString("redirectPath");
+            return new StateEntry(providerId, redirectPath == null || redirectPath.isBlank() ? "/" : redirectPath);
+        } catch (Exception e) {
+            log.warn("[AUTH] OIDC state 读取失败: {}", e.toString());
+            return null;
+        }
     }
 
     private static String text(JsonNode node, String field) {
@@ -343,7 +372,7 @@ public class OidcService {
     }
 
     /** 授权上下文（state → 认证源 + 前端目标路径） */
-    private record StateEntry(String providerId, String redirectPath, long expiresAt) {
+    private record StateEntry(String providerId, String redirectPath) {
     }
 
     /** 一次性登录结果存储已抽到 {@link SsoLoginCodeService}（SAML 共用） */
