@@ -21,10 +21,10 @@
 | 智能对话 | SSE 流式回答、随时停止与断线重连接流、运行中插话、句末 `[N]` 引用溯源、深度思考（思考强度五档）、上下文容量计量与手动/自动压缩、正文与过程分离（过程块可展开）、图片与文件多模态输入、`@` 引用资料与 `#` 历史引用、回答末尾下一步建议 |
 | 长任务执行 | 计划模式（计划卡「目标 + 前三步 + 卡脚」、完整计划与版本轨右侧抽屉、同轮按意见升版、执行中调整与血缘保留）；目标模式（输入区目标条、自动续跑、暂停/继续/取消、插话让位接续、终态卡留痕、证据逐条核验）；轮数上限 20 与软阈值收敛、任务清单步骤级进度、工具执行确认与智能体提问卡（人在回路） |
 | 知识库（RAG） | docx / pdf / xlsx / ppt / pptx / txt / md / csv 解析与网页导入（扫描件 OCR）、混合检索（向量 + 中文分词词面）+ GraphRAG 图谱扩展、父子分块与问答对增强、网页定时刷新、文档版本与回收站、知识块预览与单块编辑、检索低分保底 |
-| 智能体 | 人设 / 知识范围 / 能力开关可配、会话级不锁定、按需委派（跨主题问题派给职责对口助手）、子智能体两种执行形态、配置历史版本回滚、公开发布与 MCP 端点、定时执行、三级记忆域、HTTP 工具集、工作流工具、轮终回调、发布前评测门禁 |
+| 智能体 | 人设 / 知识范围 / 能力开关可配、会话级不锁定、按需委派（跨主题问题派给职责对口助手）、子智能体两种执行形态、会话级智能体团队（任务指挥台 / 成员抽屉 / 会话事件推送）、配置历史版本回滚、公开发布与 MCP 端点、定时执行、三级记忆域、HTTP 工具集、工作流工具、轮终回调、发布前评测门禁 |
 | 工作区 | 你电脑上的一个或多个真实文件夹 + 一份工作区记忆；文件只在本机（本机执行器读写，服务器不存副本），支持多目录、单层浏览 / 预览 / 下载 / 在电脑上打开 / 应用内编辑；会话级权限档位（仅可查看 / 工作区内修改 / 完全权限）、图标与颜色、会话与自动化在侧栏按工作区归集、记忆隔离；事项清单（记下 → 去聊 → 勾掉）与模板复制（复制事项、记忆骨架、目录别名，不带文件/会话） |
 | 工具与沙盒 | 人在回路提问 + 联网搜索（Tavily / 博查 / SearXNG）+ 技能包 + MCP 工具 + OpenAPI 导入的 HTTP 工具 + 已发布工作流工具 + 本机浏览器；Docker 沙盒与本机执行器隔离执行命令与读写文件（输出实时回传）、本机/沙盒后台进程查看与停止、脚本批量执行；产物与沙盒文件整屏预览台 |
-| 可视化工作流 | DSL 唯一真源 + StateGraph 执行引擎、13 类节点（含技能节点与 MCP 工具节点）、画布编辑器与节点级 trace 回放、版本发布 / 回滚、API 触发、Webhook 触发、cron 定时触发、终态回调、运行实时流；游客可跑只读工作流 |
+| 可视化工作流 | DSL 唯一真源 + StateGraph 执行引擎、14 类节点（含技能节点、MCP 工具节点与知识写入节点）、画布编辑器与节点级 trace 回放、版本发布 / 回滚、API 触发、Webhook 触发、cron 定时触发、终态回调、运行实时流；游客可跑只读工作流 |
 | 技能与市场 | 技能三层来源（内置 / 我的 / 工作区）、zip 与 URL 安装、个人停用；团队内市场分发技能、应用模板与工作流，安装即复制并提示「有更新」 |
 | MCP 双向 | 接入任意外部 MCP Server（请求头凭据加密、JSON 粘贴导入、工具逐条命名、定时健康巡检）；智能体发布为 MCP 端点，平台级 MCP 入口对外提供四项工具；入站与出站调用统一审计 |
 | 多租户与企业身份 | 租户开通 / 启停 / 归档 / 恢复、成员归属、租户品牌、邀请注册、首登引导、自助开通申请；OIDC / SAML / SCIM / LDAP 认证源、组→角色 / 部门映射、目录同步与同步日志、服务账号 |
@@ -117,13 +117,13 @@ docker run -d --name redis-stack -p 6379:6379 redis/redis-stack-server:latest
 
 > 宿主端口按实际部署自行映射，后端以 `REDIS_HOST`/`REDIS_PORT` 指向该端口（docker-compose 的映射见 `docker-compose.yml`）。RedisVectorStore 自动配置使用 **Jedis** 客户端，工作区已引入 `redis.clients:jedis` 且 `spring.data.redis.client-type: jedis`。Redis 同时承载框架会话状态，连不上时应用启动即失败，不做降级运行。
 
-**数据库**：库需预先存在（库名按环境配置，默认 `wenqu_ai`）。表结构由 Flyway 管理：空库首次启动执行 `db/migration/V1__baseline.sql`（2026-12-21 已把 V1~V52 合并为单一基线，空库一次建出全部 96 张表），之后不再重放；存量库自动 baseline 到 V1（不执行历史清理 DML），并把已应用迁移的 checksum 对齐本地基线（`FlywayConfig` 启动时 repair 后 migrate）。新增结构变更一律追加 `V2+` 迁移，不再改 V1。存量库缺列缺索引仍由 `SchemaMigrator` 启动期补齐（只加不删）。也可手动执行：
+**数据库**：库需预先存在（库名按环境配置，默认 `wenqu_ai`）。表结构由 Flyway 管理：空库首次启动执行 `db/migration/V1__baseline.sql`（2026-12-21 已把 V1~V52 合并为单一基线，空库一次建出全部 96 张表），之后不再重放；存量库自动 baseline 到 V1（不执行历史清理 DML），并把已应用迁移的 checksum 对齐本地基线（`FlywayConfig` 启动时 repair 后 migrate）。新增结构变更一律追加 `V2+` 迁移（现有 `V2__session_archive.sql`、`V3__webhook_turn_idempotency.sql`），不再改 V1。存量库缺列缺索引仍由 `SchemaMigrator` 启动期补齐（只加不删）。也可手动执行：
 
 ```bash
 mysql -h<db-host> -P<db-port> -uroot -p wenqu_ai < src/main/resources/db/migration/V1__baseline.sql
 ```
 
-**模型供应商**（聊天 / 视觉 / 向量 / 重排 / OCR / 语音 / 全模态 / 其他八类模型，含图片描述、扫描件 OCR 与图谱抽取）：不需要任何本地部署——在「智能体 → 模型供应商」登记 OpenAI 兼容网关（网关地址 / API Key / 补全与向量路径），按类型登记模型（对话类需声明上下文窗口与最大输出）后**按归属绑定**：聊天模型在对话页（会话级切换）与「个人设置 → 默认模型」选择；知识库编辑里绑定向量（必选）/ 重排 / 视觉 / OCR / 图谱抽取模型；评估评判模型在系统设置登记（重排模型归知识库绑定）（API Key RSA 加密入库）。个人供应商只有登记人自己可见可用。若本机装了 Ollama，也可按「本地网关」供应商登记使用，但非必需。
+**模型供应商**（聊天 / 视觉 / 向量 / 重排 / OCR / 语音 / 全模态 / 其他八类模型，含图片描述、扫描件 OCR 与图谱抽取）：不需要任何本地部署——在「智能体 → 模型供应商」登记 OpenAI 兼容网关（网关地址 / API Key / 补全与向量路径），按类型登记模型（对话类需声明上下文窗口与最大输出）后**按归属绑定**：聊天模型在对话页（会话级切换）与「个人设置 → 问答偏好」选择；知识库编辑里绑定向量（必选）/ 重排 / 视觉 / OCR / 图谱抽取模型；评估评判模型在系统设置登记（重排模型归知识库绑定）（API Key RSA 加密入库）。个人供应商只有登记人自己可见可用。若本机装了 Ollama，也可按「本地网关」供应商登记使用，但非必需。
 
 **沙盒 provisioner**（可选，隔离执行环境）：
 
@@ -189,7 +189,7 @@ export AI_VAPID_PRIVATE_KEY=              # VAPID 私钥；多副本必须同一
 export AI_VAPID_SUBJECT=mailto:admin@wenqu.local  # 推送服务要求的联系标识
 ```
 
-> **行为参数与模型配置不走环境变量**：检索 / 解析 / 上下文 / 工具 / 联网搜索 / HTTP 工具 / 工作流工具 / 智能体回调与记忆 / 沙盒 / 记忆 / 定时任务 / 通知外发 / 限流等 **80 项**行为参数统一在**系统设置页**维护，另有 **16 项个人专属项**（知识块填充上限 + 浏览器执行位置 + 后台运行 + 联网搜索整套：`provider`/`apiKey`/`model`/`maxResults`/`custom*`，无全局槽位）在**个人设置**维护；另有 50 个隐藏/部署项在 `defaults()` 登记，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，**无全局兜底**——聊天模型缺失或引用无效会 fail-loud 引导选择）。`application.yml` 不存任何模型网关与密钥。Web Push 的 VAPID 私钥只从环境变量读取；SMTP 口令走设置页（RSA 加密入库、不回显明文）。
+> **行为参数与模型配置不走环境变量**：`config-schema.json` 共 **98 个字段**（15 项 `personalOnly` 在**个人设置**维护，83 项管理端字段中 **74 项**在**系统设置页**可见、9 项为隐藏字段）；个人专属项含知识块填充上限、浏览器执行位置、问答推荐追问开关与联网搜索整套。内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，无全局兜底）。`application.yml` 不存任何模型网关与密钥；Web Push 的 VAPID 私钥只从环境变量读取，SMTP 口令走设置页（RSA 加密入库、不回显明文）。
 
 **本机执行器（工作区文件）**：工作区的文件在用户电脑上，需要在**那台电脑**上跑执行器：
 ```bash
@@ -222,9 +222,10 @@ mvn spring-boot:run
 mvn clean package -DskipTests
 java -jar target/wenqu.jar
 
-# 方式三：Docker Compose（含 redis-stack + meilisearch + 内置 MySQL，自包含）
+# 方式三：Docker Compose（含 redis-stack + 内置 MySQL，自包含；meilisearch 为可选 profile）
 docker compose up -d
-# 使用外部 MySQL：先 docker compose up -d redis-stack meilisearch，
+# 启用可选 Meilisearch：先设 AI_MEILI_KEY，再 docker compose --profile meili up -d
+# 使用外部 MySQL：先 docker compose up -d redis-stack，
 # 再以 DB_HOST/DB_PORT/DB_NAME/DB_USERNAME 指向外部库启动 app（或改 compose 环境变量）
 ```
 
@@ -254,7 +255,7 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 ### 5. 五分钟上手
 
 1. 访问 `http://localhost:5800/chat`，按引导创建管理员账号；接入 OIDC 后可单点登录
-2. 在「智能体 → 模型供应商」登记模型网关与模型，再到「个人设置 → 默认模型」绑定个人默认聊天模型（对话页可随时切换）
+2. 在「智能体 → 模型供应商」登记模型网关与模型，再到「个人设置 → 问答偏好」绑定个人默认聊天模型（对话页可随时切换）
 3. 在「知识库」新建库（绑定向量模型）→ 上传文档（或粘贴网页 URL）→ 等待解析完成
 4. 回到「对话」提问：句末 `[N]` 角标点开即见来源全文与原文图片
 5. 在「智能体 → 技能 / MCP 外部工具」装配能力，或在智能体高级设置导入 HTTP 工具 / 挂载已发布工作流，或在系统设置开启沙盒后让助手执行命令、交付产物（`/artifacts` 查看下载）
@@ -264,12 +265,12 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 
 ### 对话与长任务（`/chat` · 移动端 `/m/chat`）
 
-- **流式回答**：SSE 逐段下发，可随时停止本轮；中止同样留痕，已产出的正文、已执行的工具与用量一并落库。刷新页面、换设备或断线后由 `GET /api/ai/chat/resume` 接回同一轮运行总线，过程、待裁决卡片与计划原样恢复
+- **流式回答**：SSE 逐段下发，可随时停止本轮；中止同样留痕，已产出的正文、已执行的工具与用量一并落库。刷新页面、换设备或断线后由 `GET /api/ai/chat/resume` 接回同一轮运行总线，过程、待裁决卡片与计划原样恢复；断线重连按服务端轮次状态与副本租约恢复，无在跑轮次时正常结束
 - **运行中插话**：回答进行中可继续输入，新内容先排在输入框上方，点「立即发送」即作为插话送进正在执行的这一轮，在下一次调用模型前生效；未赶上本轮的内容在本轮结束时自动补发
 - **引用溯源**：回答句末 `[N]` 角标点开弹窗，展示来源知识块全文（图文交错）与关联截图；回答下方的检索状态行可展开查看全部命中来源。知识库来源、联网搜索结果与外部 MCP 工具返回**共用同一套编号**；命中图片经相关性校验后按编号位置级插入正文
 - **深度思考**：思考与工具调用统一收在本轮顶部的过程块，点开「已完成」查看每一段全文；最终答案始终连续展示。思考强度五档（低 / 中 / 高 / 超高 / 极致）与「关闭 / 开启 / 恒思考」按模型记忆，登录后随本人跨设备同步（`c_ai_user_model_think`，一人一模型一行，未登录/分享页退回本机记忆），强度经 `reasoning_effort` 等厂商方言贯通到请求
 - **上下文管理**：悬浮模型行可设置思考强度，并显示该模型登记的上下文窗口；输入框右下的容量圆环展示本轮上下文占用（最终轮那一次请求的输入）占窗口比例，并列出网关实测的用量去向（本轮送入及其未缓存输入 / 缓存读取 / 缓存写入、输出及其中思考）——只报实测值，不按消息结构估分类；接近窗口容量时自动折叠早期轮次为摘要，也可 `/compact` 手动压缩或带一句摘要要求重新压缩，压缩位置在对话流中留「已压缩上下文」分隔线
-- **多模态输入**：图片（一轮最多 5 张）经视觉模型理解后参与回答；文件（一轮最多 5 个、单个 ≤15MB，含 PDF / Word / Excel / PPT 与文本代码类）读出正文作为该问材料；支持粘贴、拖拽与「+」上传，长文本粘贴自动收为附件卡片
+- **多模态输入**：图片（一轮最多 20 张、单张 ≤50MB，经视觉模型理解后参与回答；`chat.maxImagesPerMessage` / `chat.maxImageMb`）与文件附件（一轮最多 5 个、单个 ≤15MB，`chat.maxAttachmentsPerMessage` / `chat.maxAttachmentMb`，含 PDF / Word / Excel / PPT 与文本代码类）读出正文作为该问材料；支持粘贴、拖拽与「+」上传，长文本粘贴自动收为附件卡片
 - **引用资料**：`@` 或「+」面板的引用页，四类内容按当轮生效——知识库（收窄检索范围）、文档（相关内容直接带入）、智能体（本轮强制咨询一次）、技能（正文逐字带入）；`#` 另可引用历史问答（最多 10 条）
 - **深度执行**：`/deep`（或 `/深度`，手机在「+」→ 本轮模式）把一件事交出去：先产出执行计划卡，批准后自动跨轮推进。卡上只放「目标 + 前三步 + 卡脚」，完整计划、版本轨、逐版意见与步骤级 diff 在右侧抽屉（PC 560px / H5 全屏），历史版本只读、只有当前版可裁决。确认栏提供**确认 / 提修改意见 / 取消**：同一轮内按意见升版、消息流不新增气泡；挂起有倒计时。批准后仍可在输入框继续调整：执行中的插话只影响尚未执行的步骤、不改计划正文；需要重排则按新意见重新规划，新卡标出血缘（基于哪一版、已执行到 N/M），旧卡执行记录与产物保留。执行进度以会话任务清单为数据源（校验清单与消息轮次一致），卡上只报进度摘要，逐条清单归位底部任务清单；执行详情抽屉按步骤展示工具、产物与失败步骤，无对应清单时退回计划步骤预览
 - **深度执行条**：计划批准后输入一句话即入队自动续跑，不需要逐轮点继续。输入框顶部执行条分「身份 / 进度 / 动作」三段：显示任务原文与版本、轮次与预算进度，提供暂停、继续、修改原文与取消；取消需就地二次确认，历史、过程与终态卡都保留。运行中插话时目标让位，当前轮答完自动接续；终态卡留在对应执行回声下不消失，可查看过程与删除记录。助手通过 `goal_submit` 提交完成申请并附证据（产物 / 文件 / 命令 / 测试），平台逐条核验结构、环境与退出码后才判定完成；无法自行解决时转「已暂停」并写明原因。自动推进轮数上限 20 轮（代码常量）与软阈值收敛提示兜底
@@ -280,6 +281,7 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 - **会话后台进程**：助手起的、不会自行退出的进程（本机执行器上的 `命令 &` / `nohup` 常驻进程与沙盒里超时后仍存活的进程）合成一张清单，标出来源、命令行、运行时长、占用端口与进程树数量，可逐条停止或全部停止（连同其子进程）；本机侧端口可直接点开 `localhost:<端口>`，执行器/后端重启后清单仍在；执行器离线、版本过旧或读不到进程表时分别写明原因，不显示成「没有进程」。会话列表用与「正在回答」相同的动效标出仍持有后台进程的会话，计数为两路之和
 - **会话管理**：侧栏会话与工作区支持右键菜单（置顶 / 收藏 / 重命名 / 删除等），重命名就地编辑、回车或失焦保存、Esc 取消；置顶 / 收藏 / 全文搜索 / 批量删除 / 清空、导出自包含 Markdown（图片内嵌、统计图绘制成图、mermaid 保留源码）、只读分享链接（可换链、停止、查看访问次数）、重新生成与多版本切换、按消息组删除与撤销、赞 / 踩反馈；逻辑删除保留期（默认 30 天）即撤销删除窗口
 - **模型可用性提示**：会话记录的模型被停用或移除时，模型胶囊原地标红并写明原因，发问自动改用个人默认模型并留下一条说明；未设置默认模型时停止该轮并指引设置位置，不静默猜测
+- **降级提示**：回答下方的降级说明仅在本轮调用相关能力且发生异常时呈现（MCP 服务被审批档拦下，或本机文件 / 命令类工具在执行器离线时使用）；显示受「调试设置 → 检索调试入口」统一控制
 
 ### 工作区（`/project/{id}`）
 
@@ -308,7 +310,7 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 
 ### 智能体（`/agents`，全员开放）
 
-页内七个 Tab（清单与顺序由菜单数据驱动，可逐项授权）：**模型供应商 · 智能体 · 技能 Skills · MCP 外部工具 · 工作流 · 定时任务 · 评测**。
+页内六个 Tab（清单与顺序由菜单数据驱动，可逐项授权）：**模型供应商 · 智能体 · 技能 Skills · MCP 外部工具 · 工作流 · 定时任务**。
 
 - **配置分节**：运行方式（问答助手 / 子智能体 / 工作流三选一，子智能体可选被委派时的执行方式）、身份与角色（图标、名称、描述、系统提示词；智能体不绑定模型）、资料范围（全部知识库 / 指定知识库 / 不使用，可再按标签收窄）、能力开关（按用途分三组——检索与知识：知识库检索、联网搜索与网页抓取；工具与扩展：MCP 外部工具、HTTP 工具、工作流工具；执行与交付：目标模式、向用户提问、产物交付、技能。除目标模式只有开 / 关外，每项都可留「跟随系统」，例外项改为开 / 关 / 指定）
 - **高级设置**（独立卡片，全部配置项平铺）：权限档位（仅可查看 / 工作区内修改 / 完全权限）、工具执行确认（跟随档位 / 自动执行 / 执行前确认 / 禁用）、记忆域（跟随用户级记忆 / 专属 / 叠加）、子智能体委派关系（勾选谁才能派谁，未勾选不派遣，@ 点名除外）、单轮工具步数上限、检索重排强制关、工具黑名单、轮终回调地址与签名密钥。右侧「生效摘要」列出与系统默认不同的 N 处并可一键恢复跟随
@@ -320,17 +322,18 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 - **发布前评测门禁**：智能体可建评测套件与用例，跑回归后按「较基线」给出通过 / 低于门槛 / 有变更未评测等门禁状态；保存前检查会列出本次改动与门禁结论（详见「运营闭环与质控」）
 - **按需委派**：当前助手缺少资料而另一位助手的职责范围明显匹配时，模型把该问委派给对方查询——对方在自己的知识范围内执行一条完整问答子轮并交回结论、文件与引用；顶栏状态条显示本轮派出几位、几位在跑与最长一支耗时，执行中可查看当前步骤
 - **资料收敛**：交回的资料按**本轮问题**再过一道相关度门与引用配额，未通过的条数如实告知模型；免登录分享页与被委派的助手本身不再向外委派
-- **公开发布**：智能体卡片可发布为 `/s/{token}` 免登录对话与 iframe 嵌入，游客侧可选开放对话模型、允许发图与上传附件；可另开 MCP 端点，停用或撤销立即失效。分享链接有**游客额度闸**：每条分享每日轮次上限、每访客每日轮次上限与每日 token 上限（跨副本 Redis 计数，默认 200 轮 / 20 轮 / 200 万 token），超限返回 429；Redis 不可用时 fail-closed
+- **智能体团队（会话级）**：按会话开关启用，本会话派出的子助手成为持续存在的成员，可再次唤醒与接收消息；团队配置仅作用于该会话（详见内置手册《智能体》）。右栏「团队」协作台提供进度总览、待确认项与「总览 / 成员 / 任务 / 动态」页签及快捷发送；主会话顶部的团队任务条显示执行与待确认状态，成员抽屉支持直播、叫停与发消息。会话级事件推送（`GET /api/ai/session/{id}/live`）驱动状态同步；成员轮以非交互方式执行
+- **公开发布**：智能体卡片可发布为 `/s/{token}` 免登录对话与 iframe 嵌入，游客侧可选开放对话模型、允许发图与上传附件；可另开 MCP 端点，停用或撤销立即失效。分享链接设有**游客额度闸**：每条分享每日轮次上限、每访客每日轮次上限与每日 token 上限（跨副本 Redis 计数，默认均为 0 即关闭），超限返回 429；Redis 不可用时 fail-closed
 - **定时执行**：按 cron（5 段 + 时区）或固定间隔自动执行，结果落进该任务的专属会话；调度中心先推进 `next_run_at` 再执行（单实例防重复），同任务串行防重叠，支持立即执行与执行记录
 - **工具执行确认**：沙盒与 MCP 类有副作用工具可设执行前确认（批准 / 拒绝 / 超时按拒绝）或禁用；联网搜索不纳入执行前确认，开启后直接执行
 
 ### 工具生态与沙盒执行
 
-- **工具开关**：问渠工具总开关 `tool.enabled` 默认**开**（基础工具开箱即用）；沙盒执行 `tool.sandbox.enabled` 与沙盒脚本 `tool.runcode.enabled` 默认**关**，联网搜索 `webSearch.enabled` 默认**关**，需管理员在系统设置「工具调用」显式开启。**新增的四族刻意不再各配开关**（不为低风险能力再长出一排设置项）：文档处理、历史对话检索、MCP 资源只受总闸 + 权限档位 + 停用名单收口，桌面操作（Computer Use）改由**会话档位**当闸门——只在「完全权限」档挂载，standard / research 档整族不进模型工具表。HTTP 工具与工作流工具无平台开关（总闸/内网开关已退役、内网地址恒允许调用），智能体轮终回调与智能体级记忆默认**开**（没有配置的智能体天然无工具可出）；低风险工具族不再各留平台开关，按智能体三态设置或平台停用名单收口
-- **工具族**：提问（人在回路）、知识库精确检索（命中块进引用流）、产物交付、技能、任务清单、联网搜索（搜索结果 + 按网址抓正文，同一开关与单轮配额）、沙盒执行、MCP 外部工具、MCP 资源（resources 列表/读取）、HTTP 工具、工作流、本机浏览器、文档处理（格式转换/Excel 重算/渲染，转 PDF 需 LibreOffice）、桌面操作（Computer Use，仅 macOS 本机执行器）、历史对话检索共十五类，设置页提供只读工具名册
+- **工具开关**：问渠工具总开关 `tool.enabled` 默认**开**（基础工具开箱即用）；沙盒执行 `tool.sandbox.enabled`、沙盒脚本 `tool.runcode.enabled` 与联网搜索 `webSearch.enabled` 默认**关**，由管理员在系统设置开启。文档处理、历史对话检索、MCP 资源受总闸、权限档位与智能体工具黑名单约束；桌面操作（Computer Use）仅在「完全权限」档挂载，standard / research 档不进入模型工具表。HTTP 工具、工作流工具、智能体轮终回调与智能体级记忆默认**开**
+- **工具族**：提问（人在回路）、知识库精确检索（命中块进引用流）、产物交付、技能、任务清单、联网搜索（搜索结果 + 按网址抓正文，同一开关与单轮配额）、沙盒执行、MCP 外部工具、MCP 资源（resources 列表/读取）、HTTP 工具、工作流、文档处理（格式转换/Excel 重算/渲染，转 PDF 需 LibreOffice）、桌面操作（Computer Use，仅 macOS 本机执行器）、历史对话检索、智能体团队、SSH 远程命令、统一浏览器操作共十七类，设置页提供只读工具名册
 - **HTTP 工具**：按智能体导入 OpenAPI 规格（`POST /api/ai/agent/http-tools/preview` 先预览再保存），一个工具集可含多个操作；地址、方法、参数与鉴权来自规格，鉴权值加密入库、运行期才解出；调用受超时、权限档位与工具黑名单约束
 - **工作流工具**：智能体可把已发布工作流挂成对话工具（最多 8 条），运行走工作流引擎并受嵌套深度与分支闸约束；游客分享只挂「只读工作流」
-- **本机浏览器**：用户本机执行器在线时挂载 `localBrowser*` 工具，让模型在用户电脑上打开网址、读页面快照、点击、填写与截图，可访问 localhost 与内网；执行器离线时不挂本机族，此时仍可用云端 `browser_*`（只能看公网）；两者工具名不撞，执行器在线时云端浏览器让位，避免两套浏览器给出两种结论
+- **浏览器操作**：统一 `browser_*` 工具族，执行位置由个人设置指定。内置浏览器在平台云端运行，仅可访问公网；本机执行器在线时可在用户电脑上打开网址、读取页面快照、点击、填写与截图，支持 localhost 与内网；执行器离线时使用云端浏览器
 - **沙盒隔离执行**：模型在隔离 Linux 容器内使用命令执行、读文件、写文件、编辑文件、列目录、检索内容、按模式查找文件与交付产物（后两类由框架原生工具承担，界面统一给中文名），命令输出实时流式回传；作用域挂在会话上，同会话文件跨轮保留，空闲默认 60 分钟回收容器
 - **沙盒脚本**：开启后模型可写一段 Python 或 JavaScript 在沙盒中批量执行本轮已挂载的同类调用（如逐份文档汇总），只把打印结果带回对话；脚本内调用走同一套管控与配额，不是旁路，停止本轮时运行凭据当场作废
 - **权限档位**：仅可查看（只留读文件与列目录，命令执行与写入不进入工具表，外部工具逐项确认）、工作区内修改（可执行命令、在工作区目录内读写，越界写入被拒）、完全权限（不收束路径、不逐项确认；会话选择时需二次确认并标红）。智能体未选档时按平台默认档 standard 执行；每个会话还可以在输入框左侧单独覆盖（DSH 的会话级 permission/preset）
@@ -346,11 +349,10 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 ### 可视化工作流（`/agents?tab=workflow`）
 
 - **DSL 唯一真源**：节点、边、变量引用与画布坐标全在 JSON DSL 中，画布只是编辑器，引擎只按 DSL 执行；结构校验器 fail-loud（节点数与边数有上限，条件 / 审核 / 循环三类路由器节点的分支出边必须连线）
-- **13 类节点**：`开始` / `结束`；`LLM 调用`（模型引用过判权，token 流式透传）与 `子智能体`（复用完整问答管线，临时会话执行完即删）；`知识检索` / `HTTP 请求`（SSRF 逐跳校验、2MB 读取上限）/ `代码执行`（Python / Node 走沙盒，非 0 退出码 fail-loud）/ `模板转换`；`条件分支`（SpEL 安全求值，禁 `T()` 与构造器）/ `人工审核`（挂起 → 审批卡裁决 → 按快照续跑，已完成节点短路回放）/ `循环`（maxLoops 编译期与运行期双闸）；`技能`（把所选技能正文注入下游上下文）与 `MCP 工具`（调用名下一个外部工具）。变量引用统一写法 `{{nodeId.key}}`，HTTP Header 值可写 `{{credential:名称}}` 引用凭据
+- **14 类节点**：`开始` / `结束`；`LLM 调用`（模型引用过判权，token 流式透传）与 `子智能体`（复用完整问答管线，临时会话执行完即删）；`知识检索` / `HTTP 请求`（SSRF 逐跳校验、2MB 读取上限）/ `代码执行`（Python / Node 走沙盒，非 0 退出码 fail-loud）/ `模板转换` / `知识写入`（把上游文本提交进知识库，提交即返回、解析异步进行）；`条件分支`（SpEL 安全求值，禁 `T()` 与构造器）/ `人工审核`（挂起 → 审批卡裁决 → 按快照续跑，已完成节点短路回放）/ `循环`（maxLoops 编译期与运行期双闸）；`技能`（把所选技能正文注入下游上下文）与 `MCP 工具`（调用名下一个外部工具）。变量引用统一写法 `{{nodeId.key}}`，HTTP Header 值可写 `{{credential:名称}}` 引用凭据
 - **画布编辑器**：左侧节点面板按用途分组（流程 / 模型 / 数据 / 控制 / 生态），拖拽或点击添加、右键快捷菜单、连线校验、网格吸附与小地图；右侧抽屉分「属性 / 运行输出」；画布内调试填参即同步运行、逐节点 trace 染色回放
 - **运行与版本**：草稿可继续修改，发布冻结成一版，回滚以历史 DSL 再发一版；运行读已发布快照，未发布或已下线不执行；每次运行锁定当时的 DSL 快照，改画布不影响已跑的 run
-- **触发方式**：画布手动运行、**定时触发**（5 段 cron + 时区，只跑已发布版本）、**运行终态回调**（地址 + HMAC-SHA256 签名密钥，不得指向内网）、**API 触发**（`POST /api/ai/v1/workflows/{id}/run` 持 API Key 跑已发布版本；含人工审核节点的工作流一律拒绝）、**Webhook 触发**（自动化弹窗生成 `/api/ai/v1/workflows/webhook/{token}` 地址，令牌即凭据，同样只跑已发布版本、含审核节点拒绝）、**chatflow 绑定**（智能体绑定已发布工作流后对话由工作流驱动，结束节点 `answer` 即回答）
-- **游客只读放行**：分享页绑定的 chatflow 若只含 `start / end / llm / retrieval / condition / loop / template` 节点，游客可正常对话；含代码执行、HTTP、MCP、知识写入、人工审核、子智能体或技能注入的工作流一律 fail-closed，工具装配与执行入口各有一次校验
+- **触发方式**：画布手动运行、**定时触发**（5 段 cron + 时区，只跑已发布版本）、**运行终态回调**（地址 + HMAC-SHA256 签名密钥，不得指向内网）、**API 触发**（`POST /api/ai/v1/workflows/{id}/run` 持 API Key 跑已发布版本；含人工审核节点的工作流一律拒绝）、**Webhook 触发**（自动化弹窗生成 `/api/ai/v1/workflows/webhook/{token}` 地址，令牌即凭据，同样只跑已发布版本、含审核节点拒绝）。工作流以对话工具与对外 API 形式提供。
 - **运行治理**：独立运行历史页提供 run 列表与节点级 trace 回放、待审批运行就地裁决、实时进度流（SSE）；单次运行超时、最大图步数、并发上限与排队容量、运行记录保留期均可配；批量发布 / 下线 / 导出 / 删除与模板库、导入导出（跨环境迁移）
 
 ### MCP 双向互联
@@ -397,11 +399,11 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 - **会话治理**：与成员管理共用名单，支持单个与批量强制下线，离职即踢、疑似盗号即断
 - **分工明确**：系统设置管参数（配什么），安全与运维管运行状态与人（现在好不好、谁在线上、全员该知道什么）
 
-### 运营闭环与质控（`/dashboard` · `/evaluation` · `/agents?tab=eval`）
+### 运营闭环与质控（`/quality`）
 
-- **数据看板**四个页签：**总览**（问答总数、无命中率、有引用标注率、反馈满意率；检索质量自动体检；热门问题与无命中问题 TOP10；差评样本可加入评估集或补知识块；知识库缺口汇总可直接入库）、**执行 Trace**（按对话 / 工作流、时间、引用、评分与关键词筛选，详情抽屉回放）、**采样池**（差评必采 + 无引用 / 随机入池，待标注样本可回流评测集或忽略）、**费用**
-- **检索评估**：评估集落库并按版本演进（历史问答引用回放 / 导入 / 手工维护，逐条人工确认与失效标签修复）→ 多参数组（单路 / 多路，预设关键词优先 / 向量优先 / 向量+重排 / 多路，可自定义权重、阈值、topK、低置信策略与重排）**异步实验**对比 **recall@k / MRR / 命中率 / 答案充分率**，结果逐题落库、可取消、可回看；运行历史支持趋势、基线、跨次逐题对比、置信区间与按标签/知识库分群；「应用此组」进入 24 小时灰度观察，核心指标明显下滑自动回滚；另提供**答案质量评测**（只测检索落空/低分题，按评判模型给出忠实度与相关性均分，逐条附问题说明），评估集为空/失效期望块/参数漂移/超时组均在页面显性提示
-- **智能体评测与发布门禁**（`/agents?tab=eval`）：按智能体建评测套件与用例，可从历史会话采样（差评优先、自动带入当时引用作为期望），也可手写期望知识块 / 文档；支持批量增删改、启动回归、取消运行、设为基线、两次运行逐用例 A/B 对比；门禁五态（未评测 / 有变更未评测 / 运行中 / 通过 / 低于门槛）在智能体列表与编辑器同源显示，保存前检查会列出本次改动与门禁结论；评测默认只读，需人工确认的副作用工具自动拒绝
+- **数据看板**（`/quality?view=dashboard`）三个页签：**总览**（问答总数、无命中率、有引用标注率、反馈满意率；检索质量自动体检；热门问题与无命中问题 TOP10；差评样本可加入评估集或补知识块；知识库缺口汇总可直接入库）、**执行记录**（按对话 / 工作流、时间、引用、评分与关键词筛选，详情抽屉回放）、**采样标注**（差评必采 + 无引用 / 随机入池，待标注样本可回流评测集或忽略）
+- **检索评估**（`/quality?view=eval`）：评估集落库并按版本演进（历史问答引用回放 / 导入 / 手工维护，逐条人工确认与失效标签修复）→ 多参数组（单路 / 多路，预设关键词优先 / 向量优先 / 向量+重排 / 多路，可自定义权重、阈值、topK、低置信策略与重排）**异步实验**对比 **recall@k / MRR / 命中率 / 答案充分率**，结果逐题落库、可取消、可回看；运行历史支持趋势、基线、跨次逐题对比、置信区间与按标签/知识库分群；另提供**答案质量评测**（只测检索落空/低分题，按评判模型给出忠实度与相关性均分，逐条附问题说明），评估集为空/失效期望块/参数漂移/超时组均在页面显性提示
+- **智能体评测与发布门禁**（`/quality?view=agent`）：按智能体建评测套件与用例，可从历史会话采样（差评优先、自动带入当时引用作为期望），也可手写期望知识块 / 文档；支持批量增删改、启动回归、取消运行、设为基线、两次运行逐用例 A/B 对比；门禁五态（未评测 / 有变更未评测 / 运行中 / 通过 / 低于门槛）在智能体列表与编辑器同源显示，保存前检查会列出本次改动与门禁结论；评测默认只读，需人工确认的副作用工具自动拒绝
 - **检索调试**：`POST /api/ai/debug/retrieval` 分步展示检索词元 / 关键词 / 向量 / 合并 / 重排 / 最终结果；问答页每条回答的「更多」菜单可直接打开「检索调试（为什么这么答）」，并受「调试设置 → 检索调试入口」统一门控（同时管回答区的归属徽标、路由提示与降级提示）
 - **反馈闭环**：问答日志 + 赞 / 踩反馈 + 看板聚合 + 采样回流评测集，形成「发现问题 → 评估 → 优化 → 验证」闭环
 
@@ -460,13 +462,13 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 
 ## API 参考
 
-> 完整接口文档见 **Swagger UI**（`SPRINGDOC_ENABLED=true` 时访问 `/ai/swagger-ui.html`，随代码自动更新）。当前共 **57 个控制器、505 个 REST 端点**（含 SCIM 入站），另有 MCP 两条非 MVC 路由（`/ai/mcp`、`/ai/mcp/{token}`）与 SAML ACS 等不进控制器统计的协议路由。下表按域给出核心端点速查；**对外集成方请看机器可读契约** `GET /ai/api/ai/v1/openapi.json`（OpenAPI 3.1，生产默认可读，只含 `/api/ai/v1/**`，由服务端注册表的路径/方法/scope 实时生成），内部全量端点以 Swagger 为准：
+> 完整接口文档见 **Swagger UI**（`SPRINGDOC_ENABLED=true` 时访问 `/ai/swagger-ui.html`，随代码自动更新）。当前共 **78 个控制器、637 个 REST 端点**（含 SCIM 入站与执行器端点），另有 MCP 两条非 MVC 路由（`/ai/mcp`、`/ai/mcp/{token}`）与 SAML ACS 等不进控制器统计的协议路由。下表按域给出核心端点速查；**对外集成方请看机器可读契约** `GET /ai/api/ai/v1/openapi.json`（OpenAPI 3.1，生产默认可读，只含 `/api/ai/v1/**`，由服务端注册表的路径/方法/scope 实时生成），内部全量端点以 Swagger 为准：
 
 | 端点 | 说明 |
 |------|------|
 | `POST /api/ai/chat` | SSE 流式问答（事件见下方 SSE 事件表） |
 | `POST /api/ai/chat/stop`、`POST /api/ai/chat/steer` | 停止本轮 / 运行中插话 |
-| `GET /api/ai/chat/run`、`GET /api/ai/chat/resume` | 探测是否有轮在跑 / 断线重连接流（SSE） |
+| `GET /api/ai/chat/run`、`GET /api/ai/chat/resume`、`GET /api/ai/session/{id}/live` | 探测是否有轮在跑 / 断线重连接流（SSE）/ 会话级事件推送（SSE，仅会话拥有者） |
 | `POST /api/ai/chat/attachment`、`/attachment/live` | 聊天附件上传换 fileId / 批量校验附件是否仍可重发 |
 | `POST /api/ai/tool-approval/{approvalId}`、`GET /tool-approval/pending` | 工具执行确认裁决 / 待裁决卡恢复 |
 | `POST /api/ai/ask-user/{askId}`、`GET /ask-user/pending` | 回答智能体提问 / 待答提问卡恢复 |
@@ -481,8 +483,10 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `DELETE /api/ai/message-group/{assistantMessageId}`、`POST /message-group/undo`、`POST /message-group/switch` | 按消息组删除本轮 / 撤销删除 / 切换回答版本 |
 | `POST /api/ai/chat/deep`、`POST /chat/deep/{goalId}`、`GET /chat/deep/pending`、`GET /chat/session/{id}/deep`、`/deep/events` | 深度执行：创建（`{sessionId,objective}`）/ 动作（`pause`·`resume`·`edit`·`cancel`·`delete`）/ 待处理执行恢复 / 会话当前执行视图 / 执行过程账本 |
 | `POST /api/ai/v1/chat/completions`、`POST /api/ai/v1/responses` | OpenAI 兼容端点：`model` 填智能体 id；Chat Completions 支持非流式 / 真增量流式 / usage / 只读 function calling，Responses 使用 `input` / `instructions` 并支持 `response.created` / `output_text.delta` / `completed` 流事件；临时会话跑完即删，用量按 API Key 归属计量 |
+| `POST /api/ai/v1/embeddings`、`GET /api/ai/v1/models/embeddings`、`GET /api/ai/v1/me` | 对外嵌入模型 / 可用嵌入模型清单 / 当前 API Key 身份与可用 scope |
+| `POST /api/ai/v1/retrieval`、`GET /api/ai/v1/kbs`、`/kbs/{id}`、`/kbs/{id}/documents`、`POST /api/ai/v1/kbs`、`/kbs/{id}/documents` | 对外知识库检索与知识库 / 文档读写（受 API Key scope `kb.read` / `kb.write` 管控） |
+| `POST /api/ai/v1/agents/{agentId}/runs`、`GET /api/ai/v1/runs/{id}`、`/runs/{id}/events`（SSE）、`/runs/{id}/artifacts`、`POST /api/ai/v1/runs/{id}/approvals`、`/runs/{id}/steer`、`/runs/{id}/stop` | 对外运行原语：创建 run / 查状态与事件流 / 产物清单 / 审批裁决 / 插话 / 停止（受 `runs.read` / `runs.write` 管控，需显式授权） |
 | `GET /api/ai/auth/me`、`POST /auth/login`、`/auth/logout`、`/auth/password`、`GET /auth/first-run`、`POST /auth/initialize`、`GET /auth/brand` | 当前身份与菜单树 / 本地登录 / 退出 / 改密 / 首启判定 / 创建管理员 / 登录页租户品牌 |
-| `GET /api/ai/oidc/list`、`POST /oidc`、`PUT /oidc/{id}`、`PUT /oidc/{id}/enabled`、`DELETE /oidc/{id}`、`DELETE /user/{uid}/oidc-binding` | OIDC 认证源（多 IdP）管理与按账号解绑（`clientSecret` 仅回显后 4 位；仍有账号绑定时拒绝删除） |
 | `GET /api/ai/auth/oidc/config`、`/login-url`、`/callback`、`POST /auth/oidc/exchange-code` | 登录页公开认证源清单 / 生成授权跳转 / IdP 回调 / 授权码换身份 |
 | `GET /api/ai/identity/providers`、`POST /identity/providers`、`PUT /{id}`、`DELETE /{id}`、`POST /providers/{id}/test`、`GET+POST+PUT+DELETE /identity/mappings`、`POST /identity/sync/{providerId}`、`GET /identity/sync/logs` | 企业认证源：OIDC / SAML / SCIM / LDAP 清单、增删改、LDAP 连接测试、组→角色 / 部门映射、立即同步与同步日志 |
 | `GET /api/ai/auth/saml/config`、`GET /api/ai/auth/saml/login/{providerId}` | SAML 可用认证源清单 / 发起 SAML 登录（ACS 由 Spring Security SAML2 过滤链处理） |
@@ -491,6 +495,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `GET /api/ai/tenant`、`POST /tenant`、`POST /tenant/{id}/status`、`/member`、`/archive`、`/restore`、`/brand`、`/{id}/inventory` | 租户管理：清单 / 开通 / 启停 / 成员归属 / 归档恢复 / 品牌 / 数据落点清单 |
 | `GET /api/ai/tenant/requests`、`POST /tenant/apply`、`POST /tenant/requests/{id}/approve`、`/reject` | 自助开通：免登录申请、待审清单、批准（开租户并建首位管理员）与驳回 |
 | `POST /api/ai/tenant/invites`、`GET /tenant/invites`、`POST /tenant/invites/{id}/revoke`、`GET /tenant/onboarding` | 邀请生成 / 在途邀请 / 撤销 / 首登引导状态 |
+| `GET+POST /api/ai/tenant/auto-approve`、`GET+POST /api/ai/tenant/open-invites` | 自助开通自动批准与开放邀请配置 |
 | `GET /api/ai/join/{token}`、`POST /join/{token}` | 邀请落地页：预览租户品牌与预选角色 / 接受邀请并注册（免登录，按 IP 限流） |
 | `GET /api/ai/kb/list`、`POST /kb`、`PUT /kb/{id}`、`DELETE /kb/{id}`、`GET /kb/{id}/export`、`POST /kb/{id}/import`、`PUT /kb/doc/{docId}` | 知识库 CRUD（库级解析与检索参数稀疏覆盖，换绑向量模型时按库异步重嵌入）/ 整库导出导入 / 移动文档 |
 | `GET /api/ai/kb/param-defaults`、`/kb/param-tips` | 全局解析与检索参数模板 / 参数说明（新建库预填与悬浮提示） |
@@ -500,18 +505,19 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `GET /api/ai/document/{id}/versions`、`/recycle`、`POST /recycle/purge\|batch/restore\|batch/purge`、`PUT /{id}/status\|refresh-config\|tags`、`DELETE /{id}` | 版本历史 / 回收站及批量处置 / 启停用 / 网页自动刷新配置 / 标签 / 删除（进回收站） |
 | `GET /api/ai/knowledge/list?docId=`、`/knowledge/search`、`/knowledge/{id}`、`/knowledge/unmatched`、`POST /knowledge`、`PUT /knowledge/{id}`、`/{id}/status`、`DELETE /{id}` | 知识块预览（切片列表 / 结构导图）/ 跨文档搜索 / 详情 / 无命中问题 / 手动建块 / 编辑（自动重向量化）/ 启停用 / 删除 |
 | `POST /api/ai/debug/retrieval` | 检索链路分步调试 |
-| `GET /api/ai/eval/overview`、`/sets`、`/set`、`/cases`、`/runs`、`/runs/{id}`、`/runs/{id}/results`、`/runs/{id}/compare`、`/runs/{id}/export`、`/apply/status`、`/last-report`、`/answer/report`；`POST /eval/generate`、`/case(s)`、`/cases/import`、`/runs`、`/runs/{id}/cancel`、`/runs/{id}/baseline`、`/apply`、`/apply/rollback`、`/run-auto`、`/answer/run`；`PATCH/DELETE /eval/cases/{id}` | 检索评估总览 / 评估集版本与用例管理 / 异步参数组实验、历史、基线、跨次对比与导出 / 灰度应用与回滚 / 自动体检 / 答案质量评测 |
+| `GET /api/ai/eval/overview`、`/sets`、`/set`、`/cases`、`/runs`、`/runs/{id}`、`/runs/{id}/results`、`/runs/{id}/compare`、`/runs/{id}/export`、`/last-report`、`/answer/report`；`POST /eval/generate`、`/case(s)`、`/cases/import`、`/runs`、`/runs/{id}/cancel`、`/runs/{id}/baseline`、`/run-auto`、`/answer/run`；`PATCH/DELETE /eval/cases/{id}` | 检索评估总览 / 评估集版本与用例管理 / 异步参数组实验、历史、基线、跨次对比与导出 / 自动体检 / 答案质量评测 |
 | `POST /api/ai/graph/{kbId}/build`、`GET /graph/{kbId}/status\|view\|triples\|search\|entity/{id}\|neighbor/{id}\|chunk/{id}`、`DELETE /graph/{kbId}` | GraphRAG 构建、状态、图谱视图、三元组与实体查询、按块溯源、清空 |
 | `GET /api/ai/search-index/stats`、`POST /search-index/reindex`、`DELETE /search-index` | 关键词索引状态 / 全量重建 / 清空 |
 | `GET /api/ai/desc-cache/stats`、`POST /desc-cache/prune`、`DELETE /desc-cache` | 图片描述缓存运维 |
 | `GET /api/ai/ocr/health` | PDF 深度解析引擎（PP-StructureV3 / MinerU）逐引擎探活 |
 | `GET /api/ai/kb/parse-engines?refresh=` | 版面引擎可用性目录（普通用户可读；知识库编辑页二级选择用，只回状态与修复文案） |
-| `GET /api/ai/provider/list`、`/available`、`/{id}/models`、`/{id}/references`、`POST /provider`、`/models/fetch`、`/test`、`/batch-enabled`、`/batch-delete`、`/{id}/clear-session-models`、`PUT /{id}`、`/{id}/models`、`/{id}/enabled`、`DELETE /{id}` | 模型供应商：登记（平台级 / 个人级）/ 可用列表 / 模型清单 / 引用清单 / 新建 / 拉取候选模型 / 连通测试 / 批量启停与删除 / 清除历史会话选择 / 编辑 / 保存模型 / 单个启停 / 删除 |
+| `GET /api/ai/provider`、`/available`、`/{id}/models`、`/{id}/references`、`POST /provider`、`/models/fetch`、`/test`、`/batch-enabled`、`/batch-delete`、`/{id}/clear-session-models`、`PUT /{id}`、`/{id}/models`、`/{id}/enabled`、`DELETE /{id}` | 模型供应商：登记（平台级 / 个人级）/ 可用列表 / 模型清单 / 引用清单 / 新建 / 拉取候选模型 / 连通测试 / 批量启停与删除 / 清除历史会话选择 / 编辑 / 保存模型 / 单个启停 / 删除 |
 | `GET /api/ai/agent/list`、`/available`、`/consultable`、`/sub`、`/config-defaults`、`/tool-catalog`、`/permission-presets`、`/{id}/versions`、`POST /agent`、`/{id}/rollback`、`/{id}/default`、`/batch-delete`、`PUT /{id}`、`DELETE /{id}` | 智能体 CRUD / 对话页精简列表 / 可咨询列表 / 子智能体列表 / 默认值 / 工具目录 / 权限档位选项 / 配置版本与回滚 / 设默认 / 批量删除 / 删除 |
 | `GET /POST /DELETE /api/ai/agent/{id}/publish` | 公开发布：查询 / 发布（生成 token 与 iframe 嵌入，可另开 MCP 端点）/ 撤销 |
 | `POST /api/ai/agent/http-tools/preview` | HTTP 工具集导入预览：解析 OpenAPI JSON / YAML，返回建议名称、地址、操作清单与告警，供勾选后保存 |
+| `GET+POST /api/ai/team/{sessionId}/enabled`、`GET /api/ai/team/{rootId}/members\|messages\|tasks\|feed\|pending`、`GET /api/ai/team/member/{memberId}/live`、`POST /api/ai/team/{rootId}/send\|interrupt\|drain` | 会话级智能体团队：开关 / 成员列表与消息 / 任务图与时间线 / 成员轮直播流（SSE）/ 发消息、叫停当前轮、收起团队树；成员会话回放与任务详情见 Swagger |
 | `GET /api/ai/agent-eval/summary`、`GET+POST /agent-eval/agents/{agentId}/suite`、`POST /agent-eval/agents/{agentId}/cases`、`/cases/generate`、`POST /agent-eval/agents/{agentId}/runs`、`GET /agent-eval/agents/{agentId}/runs`、`GET /agent-eval/runs/{runId}`、`POST /agent-eval/runs/{runId}/cancel`、`POST /agent-eval/agents/{agentId}/set-baseline`、`GET /agent-eval/agents/{agentId}/compare`、`GET+POST /agent-eval/agents/{agentId}/gate` | 智能体评测：总览与门禁状态、套件与用例、从会话采样、启动 / 取消回归、运行详情、设基线、A / B 对比、保存前检查 |
-| `GET /api/ai/share/{token}/info`、`/history`、`/session/{token}`、`/artifact`、`POST /share/{token}/chat`（SSE）、`/attachment`、`/feedback`、`/chat/stop`、`GET /chat/run`、`/chat/resume`、`GET/DELETE /{token}/sessions` | 游客通道（免登录）：分享信息 / 历史 / 产物 / 流式对话 / 附件 / 反馈 / 停止 / 断线重连 / 游客会话查询与删除 |
+| `GET /api/ai/share/{token}/info`、`/history`、`/session/{token}`、`/session/{token}/artifact`，`POST /share/{token}/chat`（SSE）、`/attachment`、`/feedback`、`/chat/stop`，`GET /chat/run`、`/chat/resume`，`GET+DELETE /{token}/sessions` | 游客通道（免登录）：分享信息 / 历史 / 会话与产物 / 流式对话 / 附件 / 反馈 / 停止 / 断线重连 / 游客会话查询与删除 |
 | `GET /api/ai/skill/available`、`/list`、`/detail`、`/content`、`/file`、`/download`、`POST /skill`、`/install`、`/install/zip`、`PUT /skill/{name}`、`/{name}/disabled`、`DELETE /skill/{name}` | 技能：对话选用清单 / 管理页列表（来源、停用、体积、可否编辑）/ 详情（正文 + 文件清单）/ 正文 / 附属文件 / 下载 zip / 新建 / URL 安装 / zip 安装 / 编辑 / 个人停用 / 删除 |
 | `GET /api/ai/market/list`、`/{id}`、`/{id}/download`、`POST /market/publish`、`/{id}/install`、`PUT /{id}/status`、`DELETE /{id}` | 市场：浏览与搜索 / 详情（含内容全文）/ 下载物品包 / 上架 / 安装（技能复制、模板 fork、工作流复制草稿）/ 上下架 / 删除 |
 | `GET /api/ai/mcp/status`、`/audit/logs`、`/audit/summary`、`POST /mcp/servers`、`/servers/import`、`/servers/batch-delete`、`/servers/batch-enabled`、`/servers/{id}/enabled`、`/reload`、`/servers/{id}/reconnect`、`/probe`、`PUT /mcp/servers/{id}`、`/{id}/tool-label`、`DELETE /mcp/servers/{id}` | MCP Client：状态 / 调用审计（入站 + 出站）与汇总 / 登记 / JSON 批量导入 / 批量删除与启停 / 单个启停 / 整体重连 / 单个重连 / 连通性探测（可带临时 headers 或复用已存凭据）/ 编辑 / 工具中文名 / 删除 |
@@ -530,7 +536,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `GET /api/ai/session/procs`、`/procs/live`；`POST /api/ai/session/procs/kill`、`/killAll` | 会话后台进程：本机执行器 + 沙盒两路合成清单（来源/命令行/时长/端口/进程树）/ 侧栏计数 / 单棵与全部停止（连子进程一起） |
 | `POST /api/ai/sandbox/tool-call` | 沙盒脚本回程调用本服务工具（一次性运行令牌） |
 | `GET /api/ai/artifact/list`、`/{id}/content`、`PUT /artifact/{id}/project`、`POST /refresh-sign`、`/batch-delete`、`DELETE /{id}` | 我的产物：列表 / 读文本原文（预览台用，只回前 256KB 带 `truncated`）/ 移动到其他工作区 / 换发新鲜签名下载地址 / 批量删除 / 删除 |
-| `GET /api/ai/api-key/list`、`POST /api-key`、`PUT /{id}`、`/{id}/disabled`、`/{id}/mcp`、`DELETE /{id}` | 对外 API Key：列表 / 签发（明文仅一次）/ 改名称与有效期 / 吊销 / MCP 授权 / 删除 |
+| `GET /api/ai/api-key/list`、`/scopes`、`POST /api-key`、`PUT /{id}`、`/{id}/scopes`、`/{id}/disabled`、`/{id}/mcp`、`POST /{id}/rotate`、`GET /{id}/reveal`、`DELETE /{id}` | 对外 API Key：列表 / scope 名册 / 签发 / 修改与吊销 / MCP 授权 / 轮换 / 回显 / 删除 |
 | `GET /api/ai/notification/list`、`/unread-count`、`/counts`、`/preferences`、`POST /notification/read`、`/read-all`、`/delete`、`/clear`、`PUT /preferences` | 站内通知：列表（类型筛选 / 仅未读 / 游标分页）/ 未读数 / 各类型未读计数 / 静音与邮件偏好读取和保存 / 标记已读 / 全部已读 / 删除 / 清空（全部或仅已读） |
 | `POST /api/ai/notify/mail/test`、`GET /notify/mail/deliveries` | 邮件外发：向当前管理员邮箱发送测试邮件 / 投递台账（按状态筛选，含尝试次数与最后错误） |
 | `GET /api/ai/webpush/config`、`POST /webpush/subscribe`、`/unsubscribe`、`/test`、`/keys` | Web Push：能力与设备清单 / 订阅本机 / 退订 / 测试推送 / 生成 VAPID 密钥对（仅管理员，只回显不落库） |
@@ -540,16 +546,17 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 | `GET /api/ai/audit`、`GET /audit/export`、`GET /audit/verify` | 审计事件：分页查询 / CSV 合规导出 / 哈希链校验 |
 | `GET /api/ai/stats/usage` | 个人使用统计聚合（统计卡 / 热力图 / 每日趋势 / 模型用量 / 用途分项） |
 | `GET /api/ai/trace/list`、`/chat/{id}`、`/workflow/{runId}`、`/pool`、`/stats`、`POST /trace/pool/{id}/label\|dismiss`、`/sample/run` | 执行 Trace：列表与详情 / 采样池 / 采样统计 / 标注回流 / 忽略 / 立即采样 |
-| `GET /api/ai/user/list`、`/user/page`、`/preference`、`/settings`、`POST /user`、`PUT /user/{uid}`、`/{uid}/password`、`/preference`、`/profile`、`/email`、`/settings`、`DELETE /{uid}`、`/{uid}/oidc-binding` | 成员列表 / 成员分页（关键字·部门·状态库侧过滤，供万级名单的「会话治理」用）/ 个人偏好（默认模型、记忆开关）读取与保存 / 个人配置覆盖通道（schema 标记 personal 的 13 个字段，含 12 项个人专属）/ 新建用户 / 编辑成员与重置密码 / 保存资料与头像 / 设置本人通知邮箱 / 删除 / 解绑单点登录 |
-| `GET /api/ai/role/list`、`/options`、`/{code}/permissions`、`POST /role`、`PUT /{code}`、`/{code}/permissions`、`DELETE /{code}` | 角色管理与统一权限读写（权限 = 菜单 + 名下接口，单棵树勾选） |
+| `GET /api/ai/user/list`、`/user/page`、`/preference`、`/settings`、`POST /user`、`PUT /user/{uid}`、`/{uid}/password`、`/preference`、`/profile`、`/email`、`/settings`、`DELETE /{uid}`、`/{uid}/oidc-binding` | 成员列表 / 成员分页（关键字·部门·状态库侧过滤，供万级名单的「会话治理」用）/ 个人偏好（默认模型、记忆开关、自动归档开关与天数）读取与保存 / 个人配置覆盖通道（schema 标记 `personalOnly` 的 15 个字段）/ 新建用户 / 编辑成员与重置密码 / 保存资料与头像 / 设置本人通知邮箱 / 删除 / 解绑单点登录 |
+| `GET /api/ai/role/list`、`/options`、`/{code}/permissions`、`/{code}/data-scope`、`POST /role`、`PUT /{code}`、`/{code}/permissions`、`/{code}/data-scope`、`DELETE /{code}` | 角色管理与统一权限读写（权限 = 菜单 + 名下接口，单棵树勾选）/ 角色数据范围读写 |
 | `GET /api/ai/menu/list`、`/my-layout`、`POST /menu`、`PUT /{id}`、`/my-layout`、`DELETE /{id}` | 菜单维护与个人侧栏布局（顺序、显隐）读写 |
 | `GET /api/ai/department/list`、`POST /department`、`PUT /{id}`、`DELETE /{id}` | 部门树维护 |
 | `GET /api/ai/api/list`、`POST /api`、`PUT /{id}`、`DELETE /{id}` | RBAC 接口清单维护（启动期由 `ApiEndpointScanner` 自动扫描登记，可按菜单归属分组） |
 | `GET /api/ai/memory`、`/content`、`POST /memory/compact`、`PUT /memory`、`DELETE /memory`、`/daily` | 个人长期记忆面板：概览与 `MEMORY.md` 读取 / 保存 / 按上限裁剪 / 清空 / 删除日账 |
-| `GET /api/ai/config`、`/schema`、`/public`、`/keyword/check`、`POST /config/probe`、`/reset`、`PUT /config` | 配置读写（脱敏）/ 设置项 schema 下发 / 免登录公开项 / 关键词引擎连通检查 / 用未保存值先测后存 / 恢复分组默认 |
+| `GET /api/ai/config`、`/schema`、`/public`、`/keyword/check`、`/trace`，`POST /config/probe`、`/reset`，`PUT /config` | 配置读写（脱敏）/ 设置项 schema 下发 / 免登录公开项 / 关键词引擎连通检查 / 调用链跟踪 / 用未保存值先测后存 / 恢复分组默认 |
 | `POST /api/ai/feedback`、`GET /analytics/summary`、`GET /analytics/badcases` | 赞 / 踩反馈回流 / 看板聚合 / 差评样本 |
 | `GET /api/ai/schedule/tasks`、`/runs`、`POST /schedule/tasks/trigger`、`DELETE /schedule/runs` | 调度中心：任务运行状态快照 / 执行日志 / 手动触发 / 清空日志 |
 | `GET /api/ai/manual/documents`、`/documents/{id}/content`、`POST /manual/sync` | 帮助中心数据源：篇目列表 / 单篇 Markdown 原文 / 管理员手动同步官方手册入库（内容未变逐篇跳过） |
+| `GET+POST /api/ai/executor/**` | 本机执行器接入：设备授权、目录浏览与心跳、任务轮询与结果回投、SSH 别名浏览 |
 
 ### SSE 事件（`POST /api/ai/chat`）
 
@@ -590,31 +597,26 @@ ai-app:
   chunk:
     max-size: 800
     overlap: 100                           # 分块重叠（只进向量化文本，不入库）
-    max-chunks: 3000                       # 单文档解析最大知识块数（0=不限制）
     structural: true                       # 结构感知切分（docx，需重解析生效）
     heading-depth: 4                       # 章节标题识别上限层级 1~6（需重解析生效）
-  retrieval:
-    vector-weight: 0.6                     # 混合检索：向量权重
-    keyword-weight: 0.4                    # 混合检索：关键词权重
-    # 重排平台层已整体退役：重排模型与窗口归各知识库检索设置（rerank.model/minHits/maxHits，选了才重排），
-    # rerank.enabled 仅剩智能体级「强制关」；运行时调优走 DB 隐藏键 rerank.timeoutMillis / failCooldownMs
+  # 检索/解析参数与重排模型、窗口均下放知识库设置
   keyword:                                 # 关键词召回引擎（mysql|meilisearch）
     engine: ${AI_KEYWORD_ENGINE:mysql}
     base-url: ${AI_MEILI_BASE_URL:http://localhost:7700}
     api-key: ${AI_MEILI_KEY:}
     index: ${AI_MEILI_INDEX:wenqu-chunks}  # 只从 env/yml 读，永不入库
   ratelimit:                               # 接口限流（Redis 固定窗口）
-    enabled: ${AI_RATELIMIT_ENABLED:true}
+    enabled: ${AI_RATELIMIT_ENABLED:false}
     chat-per-minute: ${AI_RATELIMIT_CHAT:10}
     upload-per-minute: ${AI_RATELIMIT_UPLOAD:10}
   images:
     dir: ${AI_IMAGES_DIR:./data}           # 数据根目录（源文件 / 图片 / 产物 / 密钥都在此）
-    auth-enabled: ${AI_IMAGES_AUTH_ENABLED:true}
+    auth-expire-seconds: 3600              # 图片签名 URL 有效期
   auth:
     jwt-secret: ${AI_JWT_SECRET:}          # 多副本必须一致；非 local profile 缺失即启动失败
-    token-ttl-hours: 168
-    max-login-failures: 5                  # 连续失败次数
-    lock-minutes: 15                       # 锁定时长
+    token-ttl-hours: ${AI_TOKEN_TTL_HOURS:168}
+    max-login-failures: ${AI_MAX_LOGIN_FAILURES:5}
+    lock-minutes: ${AI_LOCK_MINUTES:15}
 
 spring:
   servlet.multipart: { max-file-size: 256MB, max-request-size: 260MB }
@@ -637,9 +639,9 @@ spring:
 
 > **模型配置无兜底**：`spring.ai.openai.*` 不配置；聊天 / 视觉 / 向量 / 重排 / OCR 模型引用解析不出时显式报错并引导到可修改的位置，不静默回落任何全局默认。记忆提炼复用本轮会话模型，不单独配置引用。
 
-### 系统设置（79 项行为参数 + 15 项个人专属）
+### 系统设置（98 个 schema 字段 / 74 项设置页可见）
 
-设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`：后端据此校验并下发前端渲染设置页，缺失即启动失败。共 98 个字段，按**层级**标注（必需 1 项 / 调优 32 项 / 工程参数 65 项）；其中 15 项 `personalOnly`（知识块填充上限 + 浏览器执行位置 + 后台运行 + 联网搜索整套 + 「接下来可以」推荐追问开关）不下发管理端设置页、只在**个人设置**维护，管理端可见 83 项。设置页默认全部铺开（工程参数可在面板头整体收起）；另有 50 项内部键只从 `ConfigService.defaults()` 读取、不进设置页（如 `chat.resumeEnabled`、`ratelimit.chatPerMinute`、`sandbox.provisionerUrl`、`share.guestDailyTurns`、`webpush.enabled` 等）。
+设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **98 个字段**：必需 1 / 调优 32 / 工程参数 65。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **83 项**（9 项为 `hidden`，设置页可见 **74 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
 
 **归属分层**：
 
@@ -653,45 +655,22 @@ spring:
 
 按前缀列主要项（括号内为出厂默认值）。**唯一真源是 `config-schema.json` 的 `def` 与 `ConfigService.defaults()`**；本表是概览，已退役键不再列出，遇到不一致以真源为准：
 
-| 前缀 | 主要键（默认值） | 生效方式 |
-|------|------------------|----------|
-| `chat.*` | `sseTimeoutMs`(0=不限制)、`approvalTimeoutMs`(600000)、`askTimeoutMs`(3600000)、`planTimeoutMs`(3600000)、`modelStallTimeoutMs`(0=不限制)、`maxImagesPerMessage`(9)、`maxImageMb`(10)、`uploadRetentionHours`(24)、`uploadCleanupIntervalMs`(1h)、`retrievalDebugEnabled`(true) | 聊天模型走「会话选择 > 个人默认」；行为项保存即生效。「超时与等待」提供**耐心档位**（标准 / 长任务 / 无人值守）一次写齐四个超时，也可逐项微调；`modelStallTimeoutMs` 管的是一次模型调用**停住不动**多久判这条流已断（还在出字就不算，长回答不受约束），故不随档位调整；回答温度、断线重连、流水线线程数为内部键 |
-| `memory.*` | `flushThrottleMinutes`(10，0=每轮)、`maxMdTokens`(3000) | 长期记忆的提炼节拍与预算；是否自动提炼由个人设置在个人维度控制；合并时给模型的目标预算按上限的 2/3 推导，写入落盘再按上限强制裁剪；日账保留期沿用框架默认 90 天 |
-| `retrieval.*` / `graphrag.expandTopK` | `keyword.engine`(meilisearch)、`keyword.baseUrl`、`keyword.apiKey`(敏感)；其余检索参数（双路权重、召回量、阈值门槛、低分保底）与图谱扩展规模已下沉**知识库检索设置**逐库生效（`aclTopKSupplant` 为内部键） | 设置页只剩关键词引擎连接；同一组检索参数也可在知识库编辑里逐库覆盖 |
-| `rerank.*` | `timeoutMillis`(5000 生效超时)、`failCooldownMs`(60000 失败冷却) 为内部键 | 重排平台层已退役：重排模型与窗口归知识库检索设置（选了才重排，多库按命中收敛）；`rerank.enabled` 仅剩智能体级「强制关」；未绑模型按融合分排序并提示，不阻塞问答 |
-| `keyword.*` | `engine`(mysql)、`baseUrl`、`apiKey` | 保存即生效；切换引擎需全量重建一次索引；漂移在「定时任务 → 索引与健康」按计数差观察，需要时全量重建对齐 |
-| `context.*` | —（`maxContextHits` 已下放个人设置 → 问答偏好，默认 8；`maxBlocksPerDoc`(3)、`maxBlocksPerKb`(4) 为平台常量） | 历史压缩由框架按模型窗口触发，无独立开关 |
-| `chunk.*` / `parse.*` / `upload.*` | 分块、问答对与解析参数已全部下沉**知识库解析设置**（新建库按默认模板预填，逐库可改）；平台层只剩 `parse.qaConcurrency`(2) 管问答对生成并发；解析队列与上传参数（`concurrency`(3)、`queue.capacity`(500)、`taskTimeoutMs`(20min)、`upload.maxFileSizeMB`(200) 等）照旧 | 解析参数只影响之后的解析（**需重解析或新上传才生效**） |
-| `vision.*` | `concurrency`(2)、`userImageConcurrency`(2)、`timeoutMillis`(30000)、`retryCount`(1)、`descCacheVersion`("1")、`descCacheTtlDays`(180) | 保存即生效（`timeoutMillis` 需重启）；`vision.prompt` 已退役，描述提示词固化为平台常量；视觉模型按知识库绑定，无全局键；未绑定模型的知识库解析时跳过图片描述 |
-| `images.*` | `maxWidth`(1280)、`quality`(0.9)、`authExpireSeconds`(3600)、`chatCleanupIntervalMs`(1d)、`chatRetentionMillis`(7d) | 保存即生效 |
-| `tool.*` | `enabled`(true)、`knowledgeRetrieval.maxHits`(5)、`sandbox.enabled`(false)、`runcode.enabled`(false)、`runcode.maxSubCalls`(50)、`maxParallel`(8)、`timeoutSeconds`(120)、`subCallTimeoutMs`(60000)、`spillCleanupIntervalMs`(1h)、`spillMaxMbPerUser`(200) | 保存即生效。知识检索 / 产物交付 / 内置 / 联网搜索 / 任务清单随总闸启用，由智能体三态限定；工具大输出超上限时整份留存供读回，按人配额 |
-| `agent.*` | `maxToolSteps`(15，0=不限制)、`consultMaxPerTurn`(3)、`consultTimeoutMs`(300000)、`versionKeep`(20) | 保存即生效；权限档位取值 research / standard / autonomous（未选档按 standard） |
-| `httpTool.*` | `timeoutMs`(10000) | 无总闸（`httpTool.enabled` 已退役，工具族只受 `tool.enabled` 制约、内网地址恒允许调用）；超时为工具集未单独配置时的默认值 |
-| `apiOpen.*` | `allowedOrigins`("") | OpenAI 兼容端点与开放 API 的 CORS 白名单（逗号分隔；空=不放开跨域） |
-| `notify.mail.*` | `enabled`(false)、`host`、`port`(587)、`security`(starttls)、`username`、`smtpPassword`(敏感)、`from`、`fromName`(问渠)、`types`(审批 / 提问 / 计划 / 工作流 / 租户申请 / 额度)、`minIntervalMs`(5min 聚合窗口)、`retryDelaysSeconds`(60,300,900)、`webBaseUrl` | 保存即生效；口令 RSA 加密；总闸关闭时全站零外发，站内通知与 Web Push 不受影响 |
-| `ops.*` | `checkupIntervalMs`、`checkupRetentionDays`、`checkupAlertEnabled` | 系统巡检节拍、报告保留期与失败告警；手动巡检不受间隔限制 |
-| `share.guest*`（内部键） | `share.guestDailyTurns`(200)、`share.guestDailyTurnsPerVisitor`(20)、`share.guestDailyTokens`(200 万) | 分享链接的游客轮次与 token 日额度，跨副本 Redis 计数；0=关闭该层 |
-| `webSearch.*` | `enabled`(false)、`maxCallsPerTurn`(0=不限)；`provider`(generic)/`apiKey`/`model`/`custom*` 等 11 项是**个人专属**，只在个人设置维护 | 服务商 generic（平台内置 SearXNG，免费兜底）/ tavily / bocha / custom；平台全局 `baseUrl` 只供 generic 使用，个人显式覆盖的服务地址对所有服务商生效且必须指向公网；个人设置失焦即存，探测按钮按已存值真打一次 |
-| `skill.*` | —（平台停用清单与 URL 安装域名白名单已退役：停用只留个人层，在「智能体 → 技能」自助；URL 安装不限制来源域名，服务端仍逐跳公网校验） | 正文读取上限 20000 字为平台常量；技能目录 `WENQU_SKILLS_USERS_DIR` |
-| `chat.goal.*`（深度执行调度参数，代码常量） | 自动推进轮数上限恒 20（`GoalSettings.MAX_ROUNDS`）；其余旋钮值固定在 `ConfigDefaults.GOAL_*`：`nextRoundDelayMs`(2000)、`maxCompletionChecks`(不限)、`maxVerifyFailures`(不限)、`maxRetries`(2)、`maxRecoveries`(3)、`retryBaseSeconds`(15)、`retryMaxSeconds`(120)、`softBudgetRatio`(0.8)、`claimBatch`(5)、`workers`(4)、`tickMs`(2000)、`leaseSeconds`(300)、`heartbeatStaleSeconds`(90)、`staleGraceSeconds`(90)、`verifyLocalFiles`(false)、`initialTickDelayMs`(1000) | 深度执行设置面板已整体退役（2026-11-14）：Token/时长/工具调用三项硬预算机制随设置一并下线；软阈值决定轮数预算用到几成开始在提示里要求收敛；租约与心跳参数由 `GoalScheduler` 用于多副本抢占执行权 |
-| `workflow.*` | `maxSteps`(1000)、`runTimeoutSeconds`(600)、`subagentTimeoutMs`(180000)、`maxConcurrentRuns`(4)、`runQueueCapacity`(50)、`runLogRetentionDays`(30)、`runCleanupIntervalMs`(1d)、`approvalReapIntervalMs`(60s)、`scheduleScanIntervalMs`(30s) | 保存即生效；`maxConcurrentRuns` 与 `runQueueCapacity` 需重启 |
-| `scheduled.*` | `maxPerUser`(20)、`scanIntervalMs`(30000)、`timeoutMs`(300000) | 定时执行智能体；是否执行由每个任务自己的启用状态决定 |
-| `web.*` | `refreshScanIntervalMs`(60s) | 网页源定时刷新扫描间隔；是否刷新由文档自己的自动刷新开关决定 |
-| `graphrag.*` | `batchChunks`(3)、`maxTriplesPerChunk`(10)；`expandTopK` 已下沉知识库检索设置 | 抽取成本与图扩展规模；开关归知识库 `graph_enabled`（默认关） |
-| `cleanup.*` | `sessionRetentionDays`(30)、`sessionCleanupIntervalMs`(1d)、`sessionEventRetentionDays`(30)、`toolSpillRetentionDays`(7)、`visitorIdleDays`(30) | 会话、事件账本、工具外溢原文与游客会话的保留期 |
-| `eval.*` / `trace.*` | `autoIntervalMs`(1d)、`autoThresholdPct`(10)、`judgeEnabled`(false)、`judgeModel`、`answerModel`、`samplingIntervalMs`(1d)、`sampleRandomDaily`(20)、`sampleNoHitDaily`(10) | 自动体检、评判模型与线上采样；`eval.judgeModel` 未配置时体检跳过评分 |
-| `notification.*` | `retentionDays`(30)、`dedupWindow`(1440 分钟)、`cleanupIntervalMs`(1d) | 站内通知保留期、同类去重窗口与清理间隔 |
-| `artifact.*` | `retentionDays`(90)、`cleanupIntervalMs`(1d) | 产物超期清理 |
-| `schedule.*` | `runLogRetentionDays`(7)、`runLogCleanupIntervalMs`(1d) | 调度中心执行日志 |
-| `sandbox.*` | `projectUploadMaxMb`(100)、`commandTimeoutSeconds`(180)、`idleReleaseMinutes`(60)；`cleanupIntervalMs`(10min)、`maxOutputBytes`(256KB)、`keepaliveIntervalSeconds`(30)、`deleteTimeoutSeconds`(120) 为内部默认 | 保存即生效（客户端懒构建）。连接地址 / 令牌 / 回调地址 / 虚拟根走环境变量；`projectUploadMaxMb` 服务端再钳到 256（multipart 上限）；工作区内多条会话可同时改，文件冲突由本机执行器按文件判定 |
-| `mcp.*` | `server.enabled`(**false**)、`server.timeoutMs`(50000)、`server.allowedOrigins`("")、`patrolIntervalMs`(5min) | `server.allowedOrigins` 为空时仅允许本机回环（Origin 校验防 DNS rebinding）；`server.timeoutMs` 压在多数 MCP 客户端自身的 60 秒请求超时之下；`patrolIntervalMs` 为连接健康巡检间隔（0=关闭） |
-| `chat.agentscope*` / `chat.sessionLogArchive.*`（调试设置） | `agentscopeMaxIters`(12，0=不限制)、`agentscopeStateDir`(`user-data/agentscope`)、`agentscopeRedisPrefix`(`agentscope:session:`)、`sessionLogArchive.enabled`(true)、`.keepDays`(90)、`agentscopeJournalRotateEvents`(12000)、`agentscopeJournalRotateKeepDays`(30) | 框架引擎推理步数上限、状态目录与 Redis 前缀、会话事件日志归档与换代；多副本必须把状态与归档目录指向共享卷 |
+| 前缀 | 主要项（括号内为默认值） | 生效方式 |
+|------|------|------|
+| `chat.*` / `debug.*` | `turnResumeWindowMinutes`(60)、`modelStallTimeoutMs`(0=不限)、`retrievalDebugEnabled`(true)；超时与框架状态目录等隐藏字段见 schema | 保存即生效；聊天模型走「会话选择 > 个人默认」 |
+| `keyword.*` / `context.maxContextHits` | `engine`(mysql)、`baseUrl`、`apiKey`、`maxContextHits`(8，`personalOnly`) | 保存即生效；检索与图谱参数逐库配置 |
+| `tool.*` / `browser.*` / `webSearch.*` | `tool.enabled`(true)、`tool.sandbox.enabled`(false)、`tool.runcode.enabled`(false)、`webSearch.enabled`(false)、`maxCallsPerTurn`(0=不限)；浏览器与联网搜索服务商配置在个人设置 | 保存即生效 |
+| `ratelimit.*` / `notify.mail.*` / `mcp.*` | `ratelimit.enabled`(false)、`notify.mail.enabled`(false)、`mcp.server.enabled`(false)、`mcp.server.allowedOrigins`("") | 保存即生效；密钥加密入库，敏感项不回显 |
+| `parse.*` / `upload.*` | `parse.concurrency`(3)、`queue.capacity`(5000)、`taskTimeoutMs`(1800000)、`qaConcurrency`(4) | 解析参数逐库配置，改后需重解析或新上传 |
+| `eval.*` / `trace.*` / `cleanup.*` | `eval.autoIntervalMs`(1d)、`eval.judgeEnabled`(false)、`eval.governanceIntervalMs`(30d)、`trace.samplingIntervalMs`(1d)、`cleanup.intervalMs`(1h) 与三档保留期（7 / 30 / 90 天） | 保存即生效 |
+| `scheduled.*` / `workflow.*` / `sandbox.*` / `ops.*` / `dashboard.*` / `notification.*` | `scheduled.maxPerUser`(0=不限)、`workflow.maxSteps`(1000)、`workflow.runTimeoutSeconds`(0=不限)、`sandbox.commandTimeoutSeconds`(900)、`sandbox.idleReleaseMinutes`(60)、`ops.checkupIntervalMs`(1h)、`notification.dedupWindow`(1440 分钟) | 保存即生效；`workflow.maxConcurrentRuns` 与 `runQueueCapacity` 需重启 |
+| 内部键 | 图片、视觉、GraphRAG、分享游客额度、记忆提炼、`chat.goal.*` 等由 `ConfigDefaults` / `ConfigService.defaults()` 定义 | 不进设置页；默认值以代码为准 |
 
-### 设置页导航（10 个配置面板，78 项参数）
+### 设置页导航（10 个配置面板 / 9 个导航项 / 74 项可见参数）
 
-**对话模型**（6）· **检索设置**（3，关键词引擎连接；双路权重 / 召回量 / 阈值 / 保底已下沉知识库检索设置）· **工具调用**（2 页签：总开关 1 / 联网搜索 3（服务商配置已下放个人设置），底部附只读工具名册；沙盒相关设置归「沙盒」面板）· **接口限流**（1）· **定时任务**（36，4 页签：参数配置 / 运行状态 / 执行日志 / 索引与健康）· **通知外发（邮件）**（10）· **沙盒**（10，首节「能力开关」）· **MCP 服务（双向）**（3）· **调试设置**（5）。（深度执行面板已整体退役：四项预算旋钮下线，自动推进轮数上限恒为代码常量 20；内容安全面板已随功能整体退役；轮终回调重试次数已退役，固定 4 次 / 每次 60s）
+**对话模型**（2）· **检索设置**（3，关键词引擎连接；双路权重 / 召回量 / 阈值 / 保底已下沉知识库检索设置）· **工具调用**（2 页签：总开关 2；联网搜索 3 与服务商连接并入此页，底部附只读工具名册；沙盒相关设置归「沙盒」面板）· **接口限流**（1）· **定时任务**（40，4 页签：参数配置 / 运行状态 / 执行日志 / 索引与健康）· **通知外发（邮件）**（10）· **沙盒**（9，首节「能力开关」）· **MCP 服务（双向）**（3）· **调试设置**（1）。（深度执行与内容安全面板已退役；自动推进轮数上限恒为代码常量 20，轮终回调重试固定 4 次 / 每次 60s）
 
-`webSearch` 并入「工具调用」页签，导航不单列；页头「保存配置」一次性提交全部改动，支持参数搜索与「恢复本组默认」（定时任务、调试设置两组不提供整组恢复）。模型不在设置页登记——统一走「智能体 → 模型供应商」；深度思考也不设全局面板，思考强度在对话页按模型选择。企业认证源与服务账号在「权限管理」各页签维护；智能体评测在「智能体 → 评测」；审计事件与系统巡检在「安全与运维」。
+`webSearch` 并入「工具调用」页签，导航不单列；页头「保存配置」一次性提交全部改动，支持参数搜索与「恢复本组默认」（定时任务、调试设置两组不提供整组恢复）。模型不在设置页登记——统一走「智能体 → 模型供应商」；深度思考也不设全局面板，思考强度在对话页按模型选择。企业认证源与服务账号在「权限管理」各页签维护；智能体评测在「质量」页维护；审计事件与系统巡检在「安全与运维」。
 
 ## 后台定时任务
 
@@ -706,7 +685,8 @@ spring:
 | 检索评估自动体检 | `eval.autoIntervalMs`(1d) | 按线上参数跑评估集、落一条 scheduled 运行历史并与上期对比，下滑写预警结论供看板红绿灯；评估集为空自动跳过 |
 | 系统巡检 | `ops.checkupIntervalMs` | 按节拍全面体检并把报告落库；失败时给管理员发站内通知，手动巡检不受间隔限制 |
 | 数据看板阈值告警 | `dashboard.alertIntervalMs`(6h) | 近 7 天无命中率 / 满意率越过阈值时给管理员发站内通知（同类未读合并，不刷屏） |
-| 数据看板周报 | `dashboard.weeklyReportIntervalMs`(1d) | 每天检查一次，只在周一且当天未发时发「健康度 + 待办 + 费用」摘要（防重启后周期漂移） |
+| 数据看板周报 | `dashboard.weeklyReportIntervalMs`(1d) | 每天检查一次，只在周一且当天未发时发「健康度 + 待办」摘要（防重启后周期漂移） |
+| 检索评估标签治理 | `eval.governanceIntervalMs`(30d) | 定期核对评估集用例标签有效性并清理失效标签 |
 | 智能体回调重试 | 内置节拍（退避 60s / 5min / 30min / 2h） | 扫描到期的轮终 Webhook 投递行并补发；耗尽后通知智能体主人 |
 | 长任务接续扫描 | 内置节拍(2min) | 把「发出去却再没有过回答」的轮按中断收口，留下已生成部分并提示发「继续」（窗口 `chat.turnResumeWindowMinutes`） |
 | 配置缓存兜底刷新 | 内置节拍(5min) | 补齐 Redis 订阅断线期间错过的配置变更 |
@@ -732,7 +712,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   ├── config/                      # SecurityConfig（JWT + RBAC）· SchemaMigrator（存量库补列补索引）·
 │   │                                #   ApiEndpointScanner（启动扫描接口清单）· ConfigSchemaService ·
 │   │                                #   OpenApiConfig / OpenApiCorsConfig · GlobalExceptionHandler · McpEndpointConfig
-│   ├── controller/                  # 57 个控制器、505 个端点（完整契约以 Swagger 为准）
+│   ├── controller/                  # 78 个控制器、637 个端点（完整契约以 Swagger 为准）
 │   ├── agentx/                      # AgentScope 适配层：问答引擎、工具注入与挂载过滤、权限档位、步数预算、
 │   │                                #   框架工具中文名、流式刷新、事件日志归档与换代、目标控制工具
 │   ├── agent/                       # 工具族与注册中心 · 权限档位 · 目标模式（调度、提示装配、证据核验）
@@ -740,8 +720,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   │                                #   RetrievalGate / GraphRagService）· 知识库与文档 · 工作流（DSL / Validator /
 │   │                                #   Engine / 运行流）· 智能体与市场 · 沙盒与工具 · 开放接入（httptool /
 │   │                                #   workflowtool / webhook）· 企业治理（TenantService / MailDispatchService /
-│   │                                #   DirectorySyncService / AuditService /
-│   │                                #   contentsafety）· 基础设施（ModelRegistryService / ConfigCryptoService /
+│   │                                #   DirectorySyncService / AuditService）· 基础设施（ModelRegistryService / ConfigCryptoService /
 │   │                                #   ScheduleCenter / NotificationService / WebPushNotifier /
 │   │                                #   UsageLedgerService / ToolSpillService）
 │   ├── sandbox/                     # 沙盒客户端：provisioner 连接、命令与文件通道、路径校验、宿主事件日志存储
@@ -758,7 +737,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 ├── src/main/resources/
 │   ├── application.yml              # 配置（关键密钥无默认值：DB_PASSWORD 缺失 fail-fast）
 │   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 98 字段，缺失即启动失败）
-│   ├── db/migration/V1__baseline.sql # Flyway V1 单一基线（空库首次启动一次建全 96 表，之后只追加 V2+）
+│   ├── db/migration/                # Flyway V1 单一基线（空库首次启动一次建全 96 表）+ V2 会话归档 + V3 webhook 幂等
 │   ├── manual/*.md                  # 《问渠使用手册》16 篇（随包分发，同步后成为官方内置知识库）
 │   └── skills/*/SKILL.md            # 内置技能
 ├── data/                            # 运行时生成：files/{docId}/ 源文件 + images/ + artifacts/{uid}/{yyyyMM}/ + secret/rsa/vN.key
@@ -780,8 +759,8 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
     ├── vite.config.js               # /proxy → http://localhost:8090/ai（端口固定 5800，strictPort）
     ├── src/router.js                # 路由：/chat /m/chat /project/:id /knowledge /knowledge/:kbId/docs /agents
     │                                #   /market /artifacts /stats /notifications /profile /help /docs /error
-    │                                #   + 管理页 /members /tenants /security /permissions /dashboard /settings
-    │                                #   /evaluation（带守卫）
+    │                                #   + 管理页 /members /tenants /security /permissions /quality /settings
+    │                                #   （/quality 含检索评估、智能体评测、数据看板三个页签，带守卫）
     │                                #   + 免登录 /login /apply /join/:token /pair /auth/oidc/callback
     │                                #   /s/:token /shared/:token
     ├── src/chat/                    # 对话装配：Composer（内联 chip）/ ChatThread / TurnBar / SourceList /
@@ -811,14 +790,14 @@ curl http://localhost:8090/ai/actuator/health          # 期望 {"status":"UP"}
 cd web && npm run build
 
 # 3. 检索链路调试（无需重新解析，直接验证召回质量）
-curl -X POST http://localhost:8090/api/ai/debug/retrieval \
+curl -X POST http://localhost:8090/ai/api/ai/debug/retrieval \
   -H "Content-Type: application/json" \
   -d '{"question":"如何删除报表"}'                      # 返回分词/关键词/向量/合并/重排分步结果
 
 # 4. 检索量化评估
-curl -X POST http://localhost:8090/api/ai/eval/generate \
+curl -X POST http://localhost:8090/ai/api/ai/eval/generate \
   -H "Content-Type: application/json" -d '{"maxCases":100}'
-curl -X POST http://localhost:8090/api/ai/eval/run \
+curl -X POST http://localhost:8090/ai/api/ai/eval/run \
   -H "Content-Type: application/json" -d '{
     "kList":[5,10,20],
     "groups":[
@@ -829,7 +808,7 @@ curl -X POST http://localhost:8090/api/ai/eval/run \
 
 # 5. Meilisearch 关键词引擎（可选）
 scripts/mac/dev-stack.sh start meili    # 开发机：起 wenqu-meilisearch（索引在卷 wenqu-meili-data）
-docker compose up meilisearch           # 全栈 Compose 部署：需先设置 AI_MEILI_KEY
+docker compose --profile meili up -d meilisearch  # 全栈 Compose 部署：需先设置 AI_MEILI_KEY
 curl http://localhost:7700/health       # 期望 {"status":"available"}；两套 compose 同名同端口，同机只起一个
 
 # 6. 沙盒（隔离执行环境）
@@ -839,7 +818,7 @@ bash deploy/sandbox-provisioner/run.sh status
 # 工作流「代码执行」节点同样依赖该开关
 
 # 7. OpenAI 兼容端点（任选一种 SDK，base_url 指向 /api/ai/v1）
-curl -X POST http://localhost:8090/api/ai/v1/chat/completions \
+curl -X POST http://localhost:8090/ai/api/ai/v1/chat/completions \
   -H "Authorization: Bearer sk-..." -H "Content-Type: application/json" \
   -d '{"model":"<智能体id>","messages":[{"role":"user","content":"你好"}],"stream":false}'
 ```
@@ -858,7 +837,7 @@ curl -X POST http://localhost:8090/api/ai/v1/chat/completions \
 **默认关闭项（安全边界）**
 - `tool.sandbox.enabled` / `tool.runcode.enabled` / `webSearch.enabled` / `mcp.server.enabled` / `notify.mail.enabled` / `webpush.enabled` 默认关闭，需管理员显式开启；**问渠工具总开关 `tool.enabled` 默认开**，基础工具开箱即用；HTTP 工具、工作流工具、智能体轮终回调、智能体级记忆默认开（未配置的智能体天然无能力可出）
 - 智能体无全局启用开关（全员默认可用）；MCP 客户端无全局开关（每人登记自己的 Server）；MCP 健康巡检默认开（`mcp.patrolIntervalMs` 5 分钟）
-- 高风险工具的范围由**权限档位**（仅可查看 / 工作区内修改 / 完全权限）与逐工具黑名单收敛，管理员另可设平台上限与平台停用名单
+- 高风险工具的范围由**权限档位**（仅可查看 / 工作区内修改 / 完全权限）与逐工具黑名单收敛，管理员另可设平台上限；技能停用仅个人层
 - 沙盒 token：应用侧环境变量 `SANDBOX_PROVISIONER_TOKEN` 须与 provisioner 侧一致且 ≥32 字符（不足 fail-closed 拒绝启用）；token 校验推迟到首次使用，未启用沙盒的部署不因缺 token 起不来
 - OpenAI 兼容端点默认不放开跨域；`apiOpen.allowedOrigins` 为空时仅同源可用
 - Web Push 未配置 VAPID 密钥时不展示订阅入口；邮件总闸关闭时全站零外发，站内通知与 Web Push 不受影响
