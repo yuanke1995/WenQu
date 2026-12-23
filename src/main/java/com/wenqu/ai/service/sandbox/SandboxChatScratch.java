@@ -65,7 +65,7 @@ class SandboxChatScratch {
                 log.info("[SANDBOX] 聊天档 scratch 目录: {}（多副本请确保为共享卷）",
                         paths.chatScratchRoot().toAbsolutePath());
             }
-            LocalFilesystem scratch = new LocalFilesystem(root, true, 64);
+            LocalFilesystem scratch = new HiddenRuntimeFilesystem(root, true, 64);
             Path memRoot = paths.memoryRoot(uid, memoryAgentId);
             AbstractFilesystem memoryMd = new MemoryCappedFilesystem(
                     memRoot, MEMORY_MAX_FILE_MB, MemoryBudget.maxChars(configService));
